@@ -61,6 +61,25 @@ TEST(an_item_event_is_a_pickup_once_and_a_power_s_pulses_its_row) {
   CHECK(in.pickup_swell_since == 2000);
 }
 
+TEST(a_held_item_used_is_centred_by_its_name_and_nothing_held_says_so) {
+  client::Q3HudMemory m;
+  auto ps = armed();
+  client::q3_hud_see(m, ps, 1000);
+  ps.events[0] = int(cl::kQ3EvUseItem0) + cl::kQ3HoldMedkit;
+  ps.event_sequence = 1;
+  client::q3_hud_see(m, ps, 3000);
+  CHECK(m.centre == "Use Medkit" && m.centre_since == 3000);
+  CHECK(m.centre_y == 144 && m.centre_cell == 16);
+  ps.events[1] = int(cl::kQ3EvUseItem0) | cl::kQ3EventBit1;
+  ps.event_sequence = 2;
+  client::q3_hud_see(m, ps, 4000);
+  CHECK(m.centre == "No item to use" && m.centre_since == 4000);
+  ps.events[0] = (int(cl::kQ3EvUseItem0) + cl::kQ3HoldTeleporter) | cl::kQ3EventBit1;
+  ps.event_sequence = 3;
+  client::q3_hud_see(m, ps, 5000);
+  CHECK(m.centre == "Use Personal Teleporter");
+}
+
 TEST(a_blow_jolts_the_head_from_its_side_and_shows_the_attacker) {
   client::Q3HudMemory m;
   auto ps = armed();  // looking along +x

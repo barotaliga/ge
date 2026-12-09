@@ -222,7 +222,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | missing | rank 3: not read |
 | sc.loaddefered | `loaddefered` | load the figures put off | missing | rank 3: not read |
 | sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | missing | rank 3: not read |
-| sc.unknown | any other word | prints "Unknown client game command: <word>" | missing | rank 3: an unknown word is dropped silently |
+| sc.unknown | any other word | prints "Unknown client game command: <word>" | done | printed (`games/shooters_edge/q3/client/q3_demo_play.cpp`); the connection's own words and the quiet ones listed here are not |
 | cs.serverinfo | config string 0 | the game type, the limits, the map's name, the server's flags (fixed FOV, no footsteps), max clients, the team names | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`read_server_info`, the limits and game type in `own_view`) |
 | cs.music | config string 2 | the level's music: an intro track and a loop, started when the level begins and when it changes | done | read into the recording's and the join's music line (games/shooters_edge/q3/client/q3_demo_play.cpp), played by `play_music_line` (games/shooters_edge/client/take_in.cpp) |
 | cs.message | config string 3 | the level's long name (shown while loading) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the title) |
@@ -272,9 +272,9 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.noammo | the weapon in hand ran dry | the player's best weapon with ammunition is taken in hand, highest first, never the gauntlet's turn first | done | a trigger pulled on an empty weapon moves to the highest weapon with rounds (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | ev.change-weapon | weapon changed | the change sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.fire-weapon | weapon fired | the weapon's shot sound (one of four for the machinegun), the quad's sound with it, the muzzle flash started, a shell thrown; the lightning gun sounds only on the first press | done | the shot's sounds and the quad's (`q3_event_cues`, games/shooters_edge/q3/client/q3_event_sounds.cpp), the flash (`q3_flash_shown`), a shell (`cg_brassTime`); a lightning gun already firing a frame ago is not heard again, only its arc hums (`Q3SoundAsk::held_beam`, q3_demo_play.cpp) |
-| ev.use-item.none | use with nothing held | "No item to use" centred, the use-nothing sound | missing | rank 3: the sound is played; the centred words are missing |
-| ev.use-item.teleporter | personal teleporter used | "Use Personal Teleporter" centred; no sound of its own | missing | rank 3: the centred words are missing |
-| ev.use-item.medkit | medkit used | "Use Medkit" centred, the medkit sound; the player's own medkit time noted | missing | rank 3: the sound is played; the centred words are missing |
+| ev.use-item.none | use with nothing held | "No item to use" centred, the use-nothing sound | done | the sound (`q3_event_sounds.cpp`) and the centred words (`games/shooters_edge/q3/client/q3_hud_feed.cpp`) |
+| ev.use-item.teleporter | personal teleporter used | "Use Personal Teleporter" centred; no sound of its own | done | the centred words (`games/shooters_edge/q3/client/q3_hud_feed.cpp`) |
+| ev.use-item.medkit | medkit used | "Use Medkit" centred, the medkit sound; the player's own medkit time noted | done | the sound and the centred words (`games/shooters_edge/q3/client/q3_hud_feed.cpp`) |
 | ev.player-teleport-in | a player arrives | the teleport-in sound, the teleport flash | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp`, `q3_effects.cpp`, `q3_effect_meshes.cpp` |
 | ev.player-teleport-out | a player leaves | the teleport-out sound, the teleport flash | done | as `ev.player-teleport-in` |
 | ev.item-pop | an item drops into the world | the respawn sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
@@ -625,10 +625,10 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.frag.ffa | `You fragged <victim>` then `<place> place with <score>` | centred for the killer in a free for all | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_fragged_line`) |
 | msg.frag.team | `You fragged <victim>` | centred for the killer in a team game | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_fragged_line`) |
 | msg.place | `1st`, `2nd`, `3rd`, `<n>th`, with `Tied for ` before | the place's words (1st blue, 2nd red, 3rd yellow) | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` (`q3_place_words`) |
-| msg.use.none | `No item to use` | centred when use is pressed with nothing held | missing | rank 3: not centred |
-| msg.use.item | `Use <item>` | centred when a held item is used | missing | rank 3: not centred |
+| msg.use.none | `No item to use` | centred when use is pressed with nothing held | done | `games/shooters_edge/q3/client/q3_hud_feed.cpp` |
+| msg.use.item | `Use <item>` | centred when a held item is used | done | `games/shooters_edge/q3/client/q3_hud_feed.cpp`: the holdable's pickup name |
 | msg.fight | `FIGHT!` | centred in giant letters when a match restarts without a warm-up | done | `games/shooters_edge/q3/client/q3_game_screen.cpp`: at 120, letters 64 wide |
-| msg.unknown-command | `Unknown client game command: <word>` | a server command the client does not know | missing | rank 3: dropped silently |
+| msg.unknown-command | `Unknown client game command: <word>` | a server command the client does not know | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | msg.viewpos | `(<x> <y> <z>) : <yaw>` | the `viewpos` command's answer | done | `games/shooters_edge/client/place_seen.cpp` (our own words for the same) |
 
 ## Menus: every page and every row
@@ -848,13 +848,13 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.ingame.teamorders | `TEAM ORDERS` | opens TEAM ORDERS; grey unless in a team game on a team | done | dimmed outside a team game or while the player watches (q3/hud/q3_roster.hpp, the match joined as the game screen draws it) |
 | menu.ingame.setup | `SETUP` | opens SETUP | done | P |
 | menu.ingame.serverinfo | `SERVER INFO` | opens SERVER INFO | missing | rank 3: ours opens the hosted match's settings page; a joined server's own info lines are not listed (verify) |
-| menu.ingame.restart | `RESTART ARENA` | asks `RESTART ARENA?`, then starts the match again; grey unless this is the local server | missing | rank 3: the row runs `map_restart` without asking (P) |
+| menu.ingame.restart | `RESTART ARENA` | asks `RESTART ARENA?`, then starts the match again; grey unless this is the local server | done | asks `RESTART ARENA?`, YES runs `map_restart` on the window's own server (`games/shooters_edge/q3/menu/q3_pages.cpp`); lit wherever the window can host |
 | menu.ingame.resume | `RESUME GAME` | closes the page | done | P |
 | menu.ingame.leave | `LEAVE ARENA` | leaves the match for the main page | done | P |
 | menu.ingame.exit | `EXIT GAME` | asks `EXIT GAME?`, then quits | done | P |
-| menu.team.joinred | `JOIN RED` | grey outside a team game | missing | rank 3: the row is there (P); it is not greyed by the game type |
-| menu.team.joinblue | `JOIN BLUE` | grey outside a team game | missing | rank 3: as `JOIN RED` |
-| menu.team.joingame | `JOIN GAME` | grey in a team game | missing | rank 3: as `JOIN RED` |
+| menu.team.joinred | `JOIN RED` | grey outside a team game | done | grey outside a team game, worked out at each opening (`games/shooters_edge/q3/menu/q3_pages.cpp`, `fill_team`) |
+| menu.team.joinblue | `JOIN BLUE` | grey outside a team game | done | as `JOIN RED` |
+| menu.team.joingame | `JOIN GAME` | grey in a team game | done | grey in a team game (`games/shooters_edge/q3/menu/q3_pages.cpp`, `fill_team`) |
 | menu.team.spectate | `SPECTATE` | watch the match | done | P |
 | menu.addbots.page | `ADD BOTS` | the bots' names in a list of seven with arrows | done | the bots of `g_botsFile`'s list or scripts/bots.txt and every scripts/*.bot, sorted, in a BOT choice row (q3/menu/q3_bot_names.cpp); one name is shown at a time, not a column of seven |
 | menu.addbots.skill | `Skill:` `I Can Win` to `Nightmare!` | the skill of the bot added | done | SKILL in the five words, BRING IT ON first (q3_pages.cpp `kBotSkills`); g_spSkill does not set the first pick |

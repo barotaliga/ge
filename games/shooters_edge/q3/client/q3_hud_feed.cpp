@@ -133,6 +133,18 @@ void rewards(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
   --m.rewards_waiting;
 }
 
+// A holdable used (or use pressed with none held): its words centred, "No item to use" when
+// nothing answers to the number.
+void item_used(Q3HudMemory& m, int event, int time) {
+  const int32_t row = cl::q3_find_item(cl::kQ3ItemHoldable, event - cl::kQ3EvUseItem0);
+  const auto items = cl::q3_items();
+  if (event == cl::kQ3EvUseItem0 || row <= 0) {  // the number of no holdable
+    q3_hud_centre(m, "No item to use", time);
+    return;
+  }
+  q3_hud_centre(m, "Use " + std::string(items[static_cast<size_t>(row)].pickup_name), time);
+}
+
 }  // namespace
 
 std::string_view q3_reward_icon(int kind) {
@@ -157,6 +169,7 @@ bool q3_hud_see(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
       const int event = ps.events[at] & ~cl::kQ3EventBits;
       if (event == cl::kQ3EvItemPickup || event == cl::kQ3EvGlobalItemPickup)
         item_picked(m, ps.event_parms[at], time);
+      if (event >= cl::kQ3EvUseItem0 && event <= cl::kQ3EvUseItem15) item_used(m, event, time);
     }
     if (ps.damage_event != m.damage_event && ps.damage_count != 0) {
       m.hurt_since = time;

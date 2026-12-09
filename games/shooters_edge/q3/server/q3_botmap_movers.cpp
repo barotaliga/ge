@@ -31,6 +31,8 @@ constexpr float kBoardReach = 192, kBoardUp = 32, kBoardDown = 128, kBoardStep =
 constexpr float kBlastRise = 64, kBlastRun = 300;
 // A body's origin above the floor it stands on, as a bobbing platform's top is reckoned.
 constexpr float kStandHeight = 24;
+// A train's round of stops is read this far at most.
+constexpr size_t kTrainStops = 64;
 
 float number_of(const br::Entity& e, const char* key) {
   return std::strtof(e.get(key).c_str(), nullptr);
@@ -276,10 +278,11 @@ namespace {
 // A platform that travels along one axis (0 x, 1 y, 2 up) between two ends, its middle at
 // `ends[0]` and `ends[1]`: `mins`..`maxs` is its box anywhere (only its size counts). Every area
 // that boards its top at one end and every area it leaves at the other are joined as a bobbing
-// platform's way (up and down: carried up only; level: both ways), named by `flags` (whose low bits
-// give the axis) and `model`.
+// platform's way (up and down: carried up only; level: both ways, unless `one_way`), named by
+// `flags` (whose low bits give the axis) and `model`.
 void carry(const Q3BotMoverAsk& ask, std::vector<Q3BotWayMade>& out, int32_t model, int32_t flags,
-           int axis, sh::Vec3f mins, sh::Vec3f maxs, std::array<sh::Vec3f, 2> ends) {
+           int axis, sh::Vec3f mins, sh::Vec3f maxs, std::array<sh::Vec3f, 2> ends,
+           bool one_way = false) {
   const Q3Aas& aas = ask.aas;
   const sh::Vec3f mid = (mins + maxs) * 0.5f;
   std::array<std::array<sh::Vec3f, 4>, 2> tops;
@@ -295,7 +298,7 @@ void carry(const Q3BotMoverAsk& ask, std::vector<Q3BotWayMade>& out, int32_t mod
     stand[k] = {c.x, c.y, z};
   }
   if (q3_aas_area_at(aas, stand[0]) == 0 || q3_aas_area_at(aas, stand[1]) == 0) return;
-  const int passes = axis == 2 ? 1 : 2;
+  const int passes = axis == 2 || one_way ? 1 : 2;
   for (int pass = 0; pass < passes; ++pass) {
     const auto board = static_cast<size_t>(pass), leave = 1 - board;
     const std::vector<Meeting> ons = meetings(ask, tops[board], true);
@@ -371,23 +374,40 @@ void q3_botmap_trains(const Q3BotMoverAsk& ask, const br::Map& map,
     sh::Vec3f mins, maxs;
     const int32_t model = model_box(map, e, mins, maxs);
     if (model == 0) continue;
-    const br::Entity* first = named(map, e.get("target"));
-    const br::Entity* second = first ? named(map, first->get("target")) : nullptr;
-    if (second == nullptr || second == first || named(map, second->get("target")) != first)
-      continue;
-    const sh::Vec3f p = q3_botmap_point(first->get("origin")),
-                    q = q3_botmap_point(second->get("origin"));
-    const sh::Vec3f along = q - p;
-    int axis = -1;
-    for (int k = 0; k < 3; ++k) {
-      if (along[k] == 0) continue;
-      axis = axis < 0 ? k : 3;
+    // The round of stops: back to the first, every stop one the train leaves again on its own.
+    std::vector<const br::Entity*> stops;
+    const br::Entity* at = named(map, e.get("target"));
+    while (at != nullptr && stops.size() < kTrainStops &&
+           std::find(stops.begin(), stops.end(), at) == stops.end()) {
+      stops.push_back(at);
+      at = named(map, at->get("target"));
     }
-    if (axis < 0 || axis > 2) continue;
+    if (stops.size() < 2 || at != stops.front()) continue;
+    const bool round = stops.size() > 2;
+    bool held = false;
+    for (const br::Entity* s : stops) held = held || (round && number_of(*s, "wait") < 0);
+    if (held) continue;
     const sh::Vec3f mid = (mins + maxs) * 0.5f;
-    const std::array<sh::Vec3f, 2> ends = {p - mins + mid, q - mins + mid};
-    const int32_t flags = axis == 0 ? 1 : axis == 1 ? 2 : 0;
-    carry(ask, out, model, flags, axis, mins, maxs, ends);
+    const size_t legs = round ? stops.size() : 1;
+    for (size_t i = 0; i < legs; ++i) {
+      const br::Entity& next = *stops[(i + 1) % stops.size()];
+      // A Quake II stop that jumps the train there is no ride.
+      if (map.family == br::Family::v38 &&
+          (static_cast<int32_t>(number_of(next, "spawnflags")) & 1))
+        continue;
+      const sh::Vec3f p = q3_botmap_point(stops[i]->get("origin")),
+                      q = q3_botmap_point(next.get("origin"));
+      const sh::Vec3f along = q - p;
+      int axis = -1;
+      for (int k = 0; k < 3; ++k) {
+        if (along[k] == 0) continue;
+        axis = axis < 0 ? k : 3;
+      }
+      if (axis < 0 || axis > 2) continue;
+      const std::array<sh::Vec3f, 2> ends = {p - mins + mid, q - mins + mid};
+      const int32_t flags = (axis == 0 ? 1 : axis == 1 ? 2 : 0) | (round ? kQ3BotTrainLeg : 0);
+      carry(ask, out, model, flags, axis, mins, maxs, ends, round);
+    }
   }
 }
 
