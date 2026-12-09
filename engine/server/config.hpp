@@ -6,8 +6,11 @@
 // 2. the BASE game directory's `server.cfg` (`<root>/<base>/server.cfg`);
 // 3. each MOD's `server.cfg`, lowest first (`<root>/<mod>/server.cfg`, `--mod=a,b`);
 // 4. a named PROFILE (`--cfg=duel`: `duel.cfg` from the highest directory that has one);
-// 5. the COMMAND LINE: the flags (each a `+set`), then any `+commands`;
-// 6. at RUN TIME: the server's own console, never written back.
+// 5. the PORT's own file, `servers/<port>.cfg`: the base game's, then each mod's, lowest first
+//    (`<root>/<base>/servers/27500.cfg`), so one folder serves several servers and each port
+//    changes only what it sets (`--ports=27500,27501` hosts them in one process: main.hpp);
+// 6. the COMMAND LINE: the flags (each a `+set`), then any `+commands`;
+// 7. at RUN TIME: the server's own console, never written back.
 //
 // A file that is not there is skipped. The files are read through the console's reader
 // (`Console::read_file`: the search directories, or a host's own), by names relative to the root
@@ -21,7 +24,8 @@
 //
 // ge:summary A server's settings in layers: base and mod server.cfg, a profile, the command line
 // ge:keywords server-cfg layers base mod profile command-line explain history origin override
-// ge:keywords load_server_cfg server-cfg-history cfg-layer value-source
+// ge:keywords load_server_cfg server-cfg-history cfg-layer value-source port-cfg servers-folder
+// ge:keywords per-port-config
 // ge:skill net console
 // ge:test tests/server_cfg_test.cpp
 #pragma once
@@ -36,8 +40,8 @@
 
 namespace ge::server {
 
-enum class Layer : uint8_t { fallback, base, mod, profile, command_line, run_time };
-// "fallback", "base", "mod", "profile", "command line", "run time".
+enum class Layer : uint8_t { fallback, base, mod, profile, port, command_line, run_time };
+// "fallback", "base", "mod", "profile", "port", "command line", "run time".
 const char* layer_name(Layer layer);
 
 // One set of a cvar: by which layer, where (a file and its line; "" and 0 for the command line or
@@ -63,7 +67,7 @@ struct ServerCfg {
   Layer layer = Layer::fallback;  // the layer setting values now
 };
 
-// Layers 2 to 5 run on `console` (whose server cvars are registered), each value's source kept
+// Layers 2 to 6 run on `console` (whose server cvars are registered), each value's source kept
 // in `cfg`, which must outlive the console's later sets (layer 6 is kept too). The command line
 // `line` is `+commands` (the flags already turned into `+set`). False with the first error's file,
 // line and next action in `error`.
