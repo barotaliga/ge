@@ -1154,9 +1154,12 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     };
     double step = 0.25;
     while ((box[2] - box[0]) * (box[3] - box[1]) / (step * step) > 40000) step *= 1.5;
-    for (double x = box[0] + step / 2; x < box[2]; x += step)
-      for (double z = box[1] + step / 2; z < box[3]; z += step)
-        if (!covered(x, z)) return false;
+    const int nx = int((box[2] - box[0]) / step) + 1, nz = int((box[3] - box[1]) / step) + 1;
+    for (int i = 0; i < nx; ++i)
+      for (int j = 0; j < nz; ++j)
+        if (!covered(std::min(box[0] + (i + 0.5) * step, box[2]),
+                     std::min(box[1] + (j + 0.5) * step, box[3])))
+          return false;
     return true;
   };
   // Pools of one kind and level a few metres apart (a room's water parted by pillars or a
