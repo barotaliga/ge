@@ -41,7 +41,10 @@ constexpr int32_t kCostCrouchIn = 300, kCostWaterJump = 400, kCostBarrier = 100,
 constexpr float kInStart = 0.1f, kInEnd = 5, kInWater = 15, kIn = 2;
 constexpr float kStepGap = 8;   // the widest sliver a step's bevel leaves between two floors
 constexpr float kLipReach = 4;  // how far past an overhanging floor edge its water jump starts
+<<<<<<< HEAD
 constexpr float kLandIn = 64;   // how far onto its floor a drop that a slow start burns is aimed
+=======
+>>>>>>> origin/main
 constexpr float kFloorUp = 0.7f, kOnePlane = 0.1f, kNear = 10, kGrid = 256;
 // The highest fall a jump is planned to land from (its distance follows from it).
 constexpr float kJumpFallMost = 450;
