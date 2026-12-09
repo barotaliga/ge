@@ -686,20 +686,18 @@ bool q3_botmap_areas(const Q3BotSpace& space, int32_t map_checksum, Q3BotAreas& 
 namespace {
 
 // Whether a wall's middle is within reach of a ladder brush (the standing box's half width on the
-// level, its feet under and its head over).
+// level, its feet under and its head over): no farther below, beside or above any of them.
 bool on_ladder(const Q3BotSpace& space, const Winding& w) {
-  if (w.empty() || space.ladders.empty()) return false;
-  V3 mid = {0, 0, 0};
-  for (const V3& c : w)
-    for (size_t i = 0; i < 3; ++i) mid[i] += c[i];
-  for (double& x : mid) x /= static_cast<double>(w.size());
-  for (const auto& b : space.ladders) {
-    if (mid[0] < b[0][0] - kLadderReachSide || mid[0] > b[1][0] + kLadderReachSide) continue;
-    if (mid[1] < b[0][1] - kLadderReachSide || mid[1] > b[1][1] + kLadderReachSide) continue;
-    if (mid[2] < b[0][2] - kLadderReachDown || mid[2] > b[1][2] + kLadderReachUp) continue;
-    return true;
-  }
-  return false;
+  if (w.empty()) return false;
+  const V3 at = mapc::centre(w);
+  static constexpr V3 kBelow = {kLadderReachSide, kLadderReachSide, kLadderReachDown};
+  static constexpr V3 kAbove = {kLadderReachSide, kLadderReachSide, kLadderReachUp};
+  return std::any_of(space.ladders.begin(), space.ladders.end(), [&](const auto& brush) {
+    bool near = true;
+    for (size_t axis = 0; axis < 3 && near; ++axis)
+      near = at[axis] + kBelow[axis] >= brush[0][axis] && at[axis] - kAbove[axis] <= brush[1][axis];
+    return near;
+  });
 }
 
 }  // namespace
