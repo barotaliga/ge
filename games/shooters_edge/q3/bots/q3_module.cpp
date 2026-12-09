@@ -107,13 +107,17 @@ bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
           std::string& error) {
   server::Q3Server& q = *server::q3_of(rules);
   std::vector<std::string> w = words_of(line);
+  if (w.empty()) {
+    error = "Usage: addbot <botname> [skill 1-5] [team] [msec delay] [altname]";
+    return false;
+  }
   if (!server::q3_bots_enabled(q)) {
     error = "Bots are turned off on this server (bot_enable is 0).";
     return false;
   }
-  // No name, or a skill first (`addbot`, `addbot expert`, `addbot 5`): a bot of the roster no
-  // one plays yet, at that skill.
-  if (w.empty() || skill_of_word(w[0]) != 0.0f) {
+  // A skill first, no name (`addbot expert`, `addbot 5`): a bot of the roster no one plays yet,
+  // at that skill.
+  if (skill_of_word(w[0]) != 0.0f) {
     std::string name = server::q3_bot_unseated(q, -1);
     if (name.empty()) {
       error = "Every bot in the bots' list is already playing.";

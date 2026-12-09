@@ -450,9 +450,10 @@ bool run_own(Game& g, std::string_view line) {
     return true;
   }
   if (g.own_bots && q3_same_word(word, "addbot")) {
-    // No name: a bot of the list no one plays yet (q3/bots/q3_module.cpp).
+    // No name: a bot of the list no one plays yet, at the skill a bot is given when none is
+    // named (a skill alone picks one: q3/bots/q3_module.cpp).
     std::string why;
-    if (!q3_serve_bots_add(g.bots, g.serve, words.size() < 2 ? "" : rest_of(words, 1), why))
+    if (!q3_serve_bots_add(g.bots, g.serve, words.size() < 2 ? "4" : rest_of(words, 1), why))
       g.said.push_back(why);
     return true;
   }
