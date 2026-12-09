@@ -623,3 +623,37 @@ TEST(game_server_offers_the_limits_of_the_game_type_picked) {
   CHECK(!ran("sv fraglimit 0"));
   CHECK(!w.ran.empty() && w.ran.back() == "map q3ctf1");
 }
+
+// CINEMATICS: the logo and the opening film always, a tier's film once its tier is won, the
+// closing film once the final is; a film plays over the page, which stays open beneath it.
+TEST(cinematics_lights_the_films_seen_and_plays_one_over_the_page) {
+  World w;
+  w.command("cinematic");
+  w.con.cvars().add({.name = "g_spVideos", .kind = ge::console::CvarKind::text});
+  w.con.cvars().set("g_spVideos", "\\tier1\\1\\tier3\\1", ge::console::Source::local);
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  g.show(host, "cinematics");
+  Menu& m = g.main();
+  CHECK(item(m, "main", "cinematics") != nullptr &&
+        item(m, "main", "cinematics")->opens == "cinematics");
+  CHECK(m.page("cinematics") != nullptr && m.page("cinematics")->title == "CINEMATICS");
+  sm::refresh(m, host);
+  CHECK(!item(m, "cinematics", "idlogo")->disabled && !item(m, "cinematics", "intro")->disabled);
+  CHECK(!item(m, "cinematics", "tier1")->disabled && item(m, "cinematics", "tier2")->disabled);
+  CHECK(!item(m, "cinematics", "tier3")->disabled && item(m, "cinematics", "end")->disabled);
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "cinematics", .item = "tier3"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran == std::vector<std::string>({"cinematic tier3.roq"}));
+  // Opened by name from the console, as `ui_cinematics` does.
+  g.show(host, "main");
+  w.con.execute("pushmenu cinematics");
+  g.update(MenuInput{}, false, host, 0.016);
+  CHECK_MSG(g.main().top().id == "cinematics", g.main().top().id);
+  // The closing film is the final arena's, kept as the eighth tier.
+  Page shown = *m.page("cinematics");
+  sm::q3_fill_cinematics("\\tier8\\1", shown);
+  CHECK(!shown.find("end")->disabled && shown.find("tier1")->disabled);
+}

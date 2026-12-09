@@ -643,7 +643,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.main.multiplayer | `MULTIPLAYER` | opens ARENA SERVERS | done | P, `games/shooters_edge/menu/servers_page.cpp` (through our JOIN A GAME / NEW GAME page) |
 | menu.main.setup | `SETUP` | opens SETUP | done | P |
 | menu.main.demos | `DEMOS` | opens DEMOS | done | P, `games/shooters_edge/menu/demos_page.cpp` |
-| menu.main.cinematics | `CINEMATICS` | opens CINEMATICS | missing | rank 3: dim: no `cinematic` command; ours would play the intro alone, there is no page |
+| menu.main.cinematics | `CINEMATICS` | opens CINEMATICS | done | CINEMATICS opens the films' page: ID LOGO, INTRO, TIER 1 to 7, END, a tier's film lit once `g_spVideos` holds it, each played over the page (`q3_fill_cinematics`; games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp) |
 | menu.main.teamarena | `TEAM ARENA` | shown when the mission pack is installed: restarts into it | missing | rank 3: no such row; a mission pack is picked on SELECT GAME |
 | menu.main.mods | `MODS` | opens MODS | done | P (opens SELECT GAME, which lists the install's mods, `docs/goals/M74g.md`) |
 | menu.main.exit | `EXIT` | asks `EXIT GAME?`, then the credits and out | done | P (`quit` page: EXIT GAME?, YES, NO) |
@@ -882,7 +882,7 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | sp.arenas | the arenas' list | read from the packs' arena files: each map's long name, bots, frag limit, game types and place in the ladder | done | `games/shooters_edge/q3/menu/q3_arenas.cpp` (`read_q3_arenas`) |
-| sp.bots | the bots' list | read from the packs' bot files: each bot's name, figure and character | missing | rank 2: verify: not read by the menus (the server's bots are the server reader's rows) |
+| sp.bots | the bots' list | read from the packs' bot files: each bot's name, figure and character | done | the menus read the packs' bot lists for each bot's name and figure (`q3_bot_names`, `q3_bot_model`; games/shooters_edge/q3/menu/q3_bot_names.cpp); a bot's character is the server's (the brain reads it) |
 | sp.tiers | the ladder | a training arena, seven tiers of four arenas, and the final arena | done | `q3_ladder` (`games/shooters_edge/q3/menu/q3_postgame.cpp`): whole tiers of four, the training, the final |
 | sp.unlock | tiers opened | a tier opens when every arena of the tier before is won; `ACCESS DENIED` until then | done | `q3_current_level`, `q3_tier_of` (`q3/menu/q3_postgame.cpp`), read by CHOOSE LEVEL (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | sp.skill | `g_spSkill 2` | the skill picked for the ladder, 1 to 5 | done | an archived setting of the window, 1 to 5, handed to the server with the arena (`q3/client/q3_cvars.cpp`, `q3_arena_line`) |
@@ -906,6 +906,6 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | sp.cmd.levelselect | `levelselect` | opens the level select | done | `levelselect` opens CHOOSE LEVEL (`q3/client/q3_cvars.cpp`) |
 | sp.cmd.postgame | `postgame <numbers>` | sent by the rules at a single-player match's end: opens the end page with the match's numbers | done | sent only to the player on the server's own machine (q3/net/q3_serve.cpp), read by the client (q3/client/q3_demo_play.cpp) and opened as `menu_own` (q3_report_line in q3/net/q3_remote.cpp, menu/own_screen.hpp) |
 | sp.cmd.ui-cache | `ui_cache` | loads every menu picture ahead | not-taken | our design: no meaning in our program (a loading aid of the original's menus) |
-| sp.cmd.ui-cinematics | `ui_cinematics` | opens CINEMATICS | missing | rank 3: no such command |
+| sp.cmd.ui-cinematics | `ui_cinematics` | opens CINEMATICS | done | `ui_cinematics` opens CINEMATICS (`q3/client/q3_cvars.cpp`) |
 | sp.cmd.ui-teamorders | `ui_teamOrders` | opens TEAM ORDERS | missing | rank 3: no such command |
 | sp.cmd.ui-cdkey | `ui_cdkey` | opens CD KEY | not-taken | our design: no CD key |
