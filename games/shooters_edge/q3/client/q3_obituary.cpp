@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
+#include <string>
 #include <utility>
 
 #include "shooters_edge/q3/defs/q3_arms.hpp"
@@ -144,6 +146,38 @@ void q3_obituaries(ge::shooter::ObituaryBook& book) {
     for (const gc::Q3Voice v : {gc::Q3Voice::male, gc::Q3Voice::female, gc::Q3Voice::neuter})
       book.add(std::string("self_") + word, q3_death_line(means, "%1", "", true, v));
   book.add("world_", q3_death_line(gc::kQ3MeansUnknown, "%1", "", false, {}));
+}
+
+namespace {
+
+struct Voices {
+  const gc::content::SearchPath* files = nullptr;
+  std::map<std::string, gc::Q3Voice, std::less<>> read;  // by figure, once each
+};
+Voices& voices() {
+  static Voices v;
+  return v;
+}
+
+}  // namespace
+
+gc::Q3Voice q3_figure_voice(std::string_view figure) {
+  Voices& v = voices();
+  if (v.files == nullptr || figure.empty()) return gc::Q3Voice::male;
+  if (const auto it = v.read.find(figure); it != v.read.end()) return it->second;
+  gc::Q3AnimTable table;
+  std::string why;
+  const gc::Q3Voice voice = gc::content::open_q3_anim_table(*v.files, figure, table, why)
+                                ? table.voice
+                                : gc::Q3Voice::male;
+  v.read.emplace(std::string(figure), voice);
+  return voice;
+}
+
+void q3_read_voices_from(const gc::content::SearchPath* files) {
+  Voices& v = voices();
+  v.files = files;
+  v.read.clear();
 }
 
 }  // namespace shooters_edge::client

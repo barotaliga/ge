@@ -521,7 +521,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fig.voice.standin | a figure with no voice | speaks with the default figure's | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (`q3_voice_stand_in`) |
 | fig.steps | a figure's steps | the step sounds of the kind its table names | done | `games/shooters_edge/q3/client/q3_adapter.cpp`, `q3_event_sounds.cpp` |
 | fig.colours | a player's two colours | read from the player's string; a rail's line and mark wear them | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3_effects.cpp` |
-| fig.gender | a figure's sex | read from its table; picks the words of a self-kill line | missing | rank 2: the table's word is read (`q3_figure.cpp`); no death line is printed to use it |
+| fig.gender | a figure's sex | read from its table; picks the words of a self-kill line | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_figure_voice`) |
 | fig.between | between snapshots | other players glide between their two last places; a teleport is never glided | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
 | view.predict | the player run ahead | the player's own moves run here before the server answers, a wrong guess glided away | done | `games/shooters_edge/q3/net/q3_predict.hpp` |
 | view.predict.solids | run ahead through things | doors, lifts and other players stop the run ahead as they stop the server's move | missing | rank 2: the level's brushes alone (`games/shooters_edge/q3/net/q3_remote.hpp`); a door or a player in the way is a correction |
@@ -602,11 +602,11 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.obit.lava | `<victim> does a back flip into the lava.` | lava | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.laser | `<victim> saw the light.` | a level's laser | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.hurt | `<victim> was in the wrong place.` | a hurt trigger | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
-| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
-| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
-| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
+| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
+| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
 | msg.obit.self-bfg | `<victim> should have used a smaller gun.` | the player's own BFG | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
-| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
 | msg.obit.grapple | `<victim> was caught by <killer>` | the hook | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.gauntlet | `<victim> was pummeled by <killer>` | the gauntlet | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.machinegun | `<victim> was machinegunned by <killer>` | the machinegun | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
