@@ -244,6 +244,43 @@ TEST(a_step_is_walked_a_barrier_jumped_and_a_wall_left) {
   CHECK(wall.clusters.size() == 2 && wall.clusters[1].way_area_count > 0);
 }
 
+// A pool in the near half of a room, its water 8 under the far half's floor, and that floor's
+// edge (a slab `lip` deep) reaching `over` out above the water.
+sv::Q3Aas pool_room(float over) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -144, 272, 272, -128), box(-16, -16, 256, 272, 272, 272),
+      box(-16, -16, -128, 0, 272, 256),    box(256, -16, -128, 272, 272, 256),
+      box(0, -16, -128, 256, 0, 256),      box(0, 256, -128, 256, 272, 256),
+      box(128, 0, -128, 256, 256, 0),      box(0, 0, -128, 128, 256, -8, 32),
+  };
+  if (over > 0) world.push_back(box(128 - over, 0, -4, 128, 256, 0));
+  w.models.push_back(world);
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "192 128 24"}};
+  w.entities = {spawn};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::Q3BotWays ways;
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  return areas.aas;
+}
+
+TEST(a_water_jump_climbs_out_under_a_floor_edge_that_overhangs_the_pool) {
+  const auto water_jump = static_cast<int32_t>(sv::Q3Travel::water_jump);
+  for (const float over : {0.0f, 8.0f}) {
+    const sv::Q3Aas pool = pool_room(over);
+    CHECK(way_kind(pool, {64, 128, -40}, {192, 128, 30}) == water_jump);
+  }
+}
+
 // A tall room whose far part is a ledge 160 high, with `entities` beside the spawn and `model`
 // (when given) as brush model 1; its ways built.
 sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities,
