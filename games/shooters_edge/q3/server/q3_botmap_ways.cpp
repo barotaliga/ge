@@ -579,6 +579,10 @@ struct Build {
     const std::vector<int32_t> from = marked_in(t, kQ3AasTeleporter);
     if (from.empty()) return;
     sh::Vec3f lands = q3_botmap_point(dest.get("origin"));
+    // A destination standing on its own pad (a map of the 38 family) sends a body out a little
+    // over its origin, one of the 29 family higher still (the classic games' lifts: 10 and 27).
+    for (const float lift : {10.0f, 17.0f})
+      if (q3_aas_area_at(aas, lands) <= 0) lands.z += lift;
     int32_t to = q3_aas_area_at(aas, lands);
     const bool marked = to > 0 && (aas.settings[static_cast<size_t>(to)].contents &
                                    (kQ3AasTeleporter | kQ3AasJumpPad));
@@ -741,6 +745,16 @@ void triggers(Build& b, const br::Map& map) {
       continue;
     }
     std::string target;
+    if (cls == "misc_teleporter") {  // a point entity: the box over its pad sends
+      target = e.get("target");
+      const sh::Vec3f at = q3_botmap_point(e.get("origin"));
+      t.mins = at + sh::Vec3f{-8, -8, 8};
+      t.maxs = at + sh::Vec3f{8, 8, 24};
+      t.middle = (t.mins + t.maxs) * 0.5f;
+      const br::Entity* dest = named(map, target);
+      if (dest != nullptr && !dest->get("origin").empty()) b.teleporter(t, *dest);
+      continue;
+    }
     if (cls == "trigger_teleport") {
       target = e.get("target");
     } else if (cls == "trigger_multiple") {
