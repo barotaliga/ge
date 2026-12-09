@@ -67,7 +67,10 @@ struct Q3SoundAsk {
   int32_t parm = 0;    // the event's own number: an item's row, the health left, a holdable
   int32_t weapon = 0;  // the weapon the entity holds, or the one a shot came from
   bool quad = false;   // the entity carries quad damage
-  uint32_t roll = 0;   // the chance, the same for the same moment
+  // The entity was already firing a held beam a frame ago: the lightning gun's shot and quad sound
+  // start only on the first press (its arc hums on while it is held).
+  bool held_beam = false;
+  uint32_t roll = 0;  // the chance, the same for the same moment
 };
 
 // The cues of `ask`, added to `out` in the order they start; none for an event that is silent
