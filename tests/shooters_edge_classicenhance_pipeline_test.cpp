@@ -39,6 +39,7 @@
 #include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classicenhance/lightmaps.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
@@ -617,4 +618,58 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
   CHECK(!report.stages[5].ran && report.stages[5].note == "up to date");
   ge::test::clear_dir(game);
   ge::test::clear_dir(root);
+}
+
+TEST(a_46_maps_lights_come_from_its_materials_in_their_light_pictures_colour) {
+  const fs::path cache = fs::temp_directory_path() / "shooters_edge_classicenhance_lights_46";
+  ge::test::clear_dir(cache);
+  // The light picture's enhanced albedo in the cache: pure red.
+  {
+    ge::lab::Picture red{2, 2, std::vector<uint8_t>(16, 0)};
+    for (size_t i = 0; i < 16; i += 4) red.rgba[i] = 255, red.rgba[i + 3] = 255;
+    const fs::path at =
+        cache / "textures" / ge::classic::safe_name("textures/sfx/red") / "albedo.png";
+    fs::create_directories(at.parent_path());
+    CHECK(ge::lab::write_png(at.string(), red));
+  }
+  const ge::brush::ScriptFile script{
+      "scripts/t.shader",
+      "textures/base/lamp\n{\nq3map_surfacelight 400\nq3map_lightimage textures/sfx/red.tga\n"
+      "{ map $whiteimage }\n}\n"
+      "textures/base/blue\n{\nq3map_surfacelight 100\n{ map $whiteimage }\n}\n"
+      "textures/skies/sky\n{\nsurfaceparm sky\nq3map_sun 1 1 1 80 0 90\n{ map $whiteimage }\n}\n"};
+  const ge::brush::MaterialBook book = ge::brush::read_materials({&script, 1});
+  ge::brush::Map map;
+  map.family = ge::brush::Family::v46;
+  for (const char* name :
+       {"textures/base/lamp", "textures/base/blue", "textures/skies/sky", "textures/base/wall"}) {
+    ge::brush::Texture t;
+    t.name = name;
+    map.textures.push_back(t);
+  }
+  for (uint32_t t = 0; t < 3; t++) {
+    for (int i = 0; i < 3; i++) {
+      ge::brush::Vertex v;
+      v.pos[0] = float(t * 100 + (i == 1 ? 32 : 0));
+      v.pos[1] = float(i == 2 ? 32 : 0);
+      v.nrm[2] = 1;
+      map.indices.push_back(uint32_t(map.vertices.size()));
+      map.vertices.push_back(v);
+    }
+    ge::brush::Surface s;
+    s.texture = t;
+    s.first = t * 3;
+    s.count = 3;
+    map.surfaces.push_back(s);
+  }
+  const ge::brush::Map46Lights lit = ce::lights_46(map, book, ce::picture_means(cache, nullptr));
+  // Two lit faces, one piece and a backsplash each; the sky's sun last.
+  CHECK_MSG(lit.pieces == 2 && lit.backsplash == 2 && lit.lights.size() == 5,
+            std::to_string(lit.lights.size()));
+  // The lamp in its light picture's red; a face with no picture to be found lights white.
+  const ge::bake::Light& lamp = lit.lights[0];
+  CHECK(lamp.colour[0] > 0 && lamp.colour[1] == 0 && lamp.colour[2] == 0);
+  const ge::bake::Light& blue = lit.lights[2];
+  CHECK(blue.colour[0] > 0 && blue.colour[0] == blue.colour[1] && blue.colour[1] == blue.colour[2]);
+  CHECK(lit.lights.back().kind == ge::bake::LightKind::sun);
 }

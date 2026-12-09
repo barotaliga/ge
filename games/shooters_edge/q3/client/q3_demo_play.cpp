@@ -73,6 +73,9 @@ struct Play final : DemoModuleState {
   gc::Q3Blow blow;
   int32_t damage_seen = 0;
   std::array<int32_t, gc::kQ3MaxClients> pained = {};
+  // Each player firing (a held beam) as of the last frame read: a lightning gun's shot is heard
+  // only when its firing starts.
+  std::array<bool, gc::kQ3MaxClients> firing = {};
   // The announcer's: how the watched player (`stood_for`, -1 none yet) stood a frame ago, and
   // what has been said this level.
   Q3Standing stood;
@@ -476,6 +479,7 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   }
   Q3SoundAsk ask;
   ask.event = h.event, ask.parm = h.parm, ask.weapon = h.weapon, ask.quad = h.quad;
+  ask.held_beam = h.entity >= 0 && h.entity < gc::kQ3MaxClients && p.firing[size_t(h.entity)];
   // The chance: folded from the moment and the entity, the same on every playing.
   ask.roll = (uint32_t(time) * 2654435761u ^ uint32_t(h.entity) * 40503u ^ uint32_t(h.event)) >> 7;
   std::vector<Q3SoundCue> cues;
@@ -804,6 +808,15 @@ void read_snapshot(Demo& d, Play& p) {
   }
   for (size_t n = 0; n < seen.size(); n++)
     if (!seen[n]) p.event[n] = 0;
+  // Who is firing now, for the next frame's shots (this frame's were heard against the last).
+  p.firing = {};
+  for (int i = 0; i < snap.entity_count; i++) {
+    const net::Q3EntityState& e = stream.entity(snap, i);
+    if (e.type == gc::kQ3KindPlayer && e.number >= 0 && e.number < gc::kQ3MaxClients)
+      p.firing[size_t(e.number)] = (e.flags & gc::kQ3EfFiring) != 0;
+  }
+  if (me.client >= 0 && me.client < gc::kQ3MaxClients && !seen[size_t(me.client)])
+    p.firing[size_t(me.client)] = (me.entity_flags & gc::kQ3EfFiring) != 0;
   // The watched player is in no entity of the frame: their own weapon hums where they stand.
   if (me.client >= 0 && me.client < gc::kQ3MaxClients && !seen[size_t(me.client)] &&
       !s.intermission && me.stats[gc::kQ3StatHealth] > 0) {

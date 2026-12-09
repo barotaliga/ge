@@ -189,6 +189,39 @@ Went sun(Reader& r) {
   return Went::on;
 }
 
+// The compile's light from the material's faces: their strength, the largest piece a face is
+// cut into, and the picture whose colour is the light's.
+Went surface_light(Reader& r) {
+  const std::string_view word = r.cur.word(true);
+  if (word.empty())
+    r.note("q3map_surfacelight gives no strength");
+  else
+    r.out.surface_light = number(word);
+  return Went::on;
+}
+
+Went light_subdivide(Reader& r) {
+  const std::string_view word = r.cur.word(true);
+  if (!word.empty()) r.out.light_subdivide = number(word);
+  return Went::on;
+}
+
+// A picture's name, lower case, into `out`; nothing given leaves it as it was.
+Went picture_name(Reader& r, std::string& out) {
+  const std::string_view word = r.cur.word(true);
+  if (word.empty()) return Went::on;
+  out.clear();
+  for (const char c : word) out += lower(c);
+  return Went::on;
+}
+
+Went light_image(Reader& r) { return picture_name(r, r.out.light_image); }
+
+Went editor_image(Reader& r) {
+  picture_name(r, r.out.editor_image);
+  return rest_of_line(r);
+}
+
 // A kind of deform: its word (`text` is the start of `text0` to `text7`), and how the rest of
 // its line fills the deform (null: the word is all of it); false when a value is missing.
 struct DeformWord {
@@ -408,8 +441,12 @@ struct GeneralWord {
   Went (*read)(Reader&);
 };
 constexpr GeneralWord kGeneralWords[] = {
+    {"qer_editorimage", false, editor_image},
     {"qer", true, rest_of_line},  // an editor's words
     {"q3map_sun", false, sun},
+    {"q3map_surfacelight", false, surface_light},
+    {"q3map_lightsubdivide", false, light_subdivide},
+    {"q3map_lightimage", false, light_image},
     {"deformvertexes", false, deform},
     {"tesssize", false, rest_of_line},
     {"clamptime", false, clamp_time},

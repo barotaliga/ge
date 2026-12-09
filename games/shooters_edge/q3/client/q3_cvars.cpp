@@ -533,6 +533,10 @@ void add_q3_config_names(con::Console& c) {
   c.add_command_synonym("vstr", "setting_run");
   // The game's numbered buttons: the second is the held item's use. (A spelling stands whether
   // or not ours is registered yet: it finds its command when typed.)
+  // Its jump is an up move, so its `+moveup` is our `+jump`: either key jumps, and a bind of it
+  // is saved as `+jump` (Quake's `+moveup` only swims up).
+  c.add_command_own("+moveup", "+jump");
+  c.add_command_own("-moveup", "-jump");
   c.add_command_synonym("+button2", "+use");
   c.add_command_synonym("-button2", "-use");
   // Its spellings of commands ours has under another name.
@@ -667,8 +671,21 @@ void add_q3_roster_commands(con::Console& c) {
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
   // A line typed in the console with no slash: a command when its first word is one (or an alias
-  // or a setting), else said to everyone, as the game says a bare line in a match.
-  if (b.console_view != nullptr) b.console_view->game_chat = 2;
+  // or a setting), else said to everyone, as the game says a bare line in a match (con_chat 2;
+  // the view's `game_chat` is another game's own scale, where 2 says every line to the team).
+  if (c.cvars().find("con_chat") != nullptr)
+    c.cvars().add({.name = "con_chat",
+                   .fallback = "2",
+                   .help = "What a line typed in the console without a / is: a command, or "
+                           "something said.",
+                   .kind = con::CvarKind::integer,
+                   .min = 0,
+                   .max = 3,
+                   .values = "0: a command; 1: said to everyone; 2: a command when its first word "
+                             "is a command, alias or setting, else said (the default); 3: said to "
+                             "the team",
+                   .overlap = con::Overlap::same,
+                   .related = "say say_team"});
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   add_q3_view_cvars(c.cvars());
   // Its music from its packs: `music <file> [loop]` and the level's music line (q3_music.hpp).
@@ -788,6 +805,11 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .help = "The tiers whose film you have seen, kept by the game.",
                  .kind = con::CvarKind::text,
                  .related = "g_spScores1"});
+  c.cvars().add({.name = "com_errorMessage",
+                 .fallback = "",
+                 .help = "Why the last game joined was left (a kick, a refusal, a lost "
+                         "connection), shown over the main page until a key is pressed.",
+                 .kind = con::CvarKind::text});
   c.cvars().add({.name = "ui_spSelection",
                  .fallback = "",
                  .help = "The arena CHOOSE LEVEL opens on: its tier times four and its place in "

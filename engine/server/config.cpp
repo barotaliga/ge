@@ -44,6 +44,37 @@ bool first_error(const cn::Console& con, std::string& error) {
   return false;
 }
 
+// The port the server will listen on: the command line's `+set net_port N` (or any spelling the
+// console knows for it, `sv_port`), the last one winning, else what the layers so far left.
+int port_of(const cn::Console& con, const std::vector<std::string>& line) {
+  const cn::Cvar* net_port = con.cvars().find("net_port");
+  if (net_port == nullptr) return 0;
+  // The line's words, whichever way it was split (one per argument, or a `+command` and its
+  // arguments in one).
+  std::vector<std::string> words;
+  for (const std::string& part : line) {
+    size_t at = 0;
+    while ((at = part.find_first_not_of(" \t", at)) != std::string::npos) {
+      const size_t end = part.find_first_of(" \t", at);
+      std::string w = part.substr(at, end == std::string::npos ? std::string::npos : end - at);
+      if (w.size() >= 2 && w.front() == '"' && w.back() == '"') w = w.substr(1, w.size() - 2);
+      words.push_back(std::move(w));
+      at = end;
+    }
+  }
+  std::string value = net_port->value;
+  for (size_t i = 0; i + 2 < words.size(); i++) {
+    if ((words[i] == "+set" || words[i] == "+seta") && con.cvars().find(words[i + 1]) == net_port)
+      value = words[i + 2];
+  }
+  int port = 0;
+  for (const char ch : value) {
+    if (ch < '0' || ch > '9' || port > 65535) return 0;
+    port = port * 10 + (ch - '0');
+  }
+  return port <= 65535 ? port : 0;
+}
+
 std::string in_quotes(std::string_view v) {
   std::string out = "\"";
   out.append(v).append("\"");
@@ -62,6 +93,8 @@ const char* layer_name(Layer layer) {
       return "mod";
     case Layer::profile:
       return "profile";
+    case Layer::port:
+      return "port";
     case Layer::command_line:
       return "command line";
     case Layer::run_time:
@@ -140,6 +173,16 @@ bool load_server_cfg(cn::Console& con, ServerCfg& cfg, const std::vector<std::st
       run_file(con, cfg, found, Layer::profile);
       return true;
     }));
+  // THE PORT'S OWN FILE: `servers/<port>.cfg` from the base game, then from each mod.
+  order.push_back(layer([&] {
+    const int port = port_of(con, line);
+    if (port <= 0) return true;
+    const std::string file = "servers/" + std::to_string(port) + ".cfg";
+    run_file(con, cfg, cfg.base + "/" + file, Layer::port);
+    for (const std::string& mod : cfg.mods)
+      run_file(con, cfg, std::string(mod).append("/").append(file), Layer::port);
+    return true;
+  }));
   order.push_back(layer([&] {
     cfg.layer = Layer::command_line;
     con.append_command_line(line);

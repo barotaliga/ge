@@ -242,3 +242,59 @@ TEST(server_cfg_a_meta_cvar_fills_what_no_layer_set_and_explain_names_it) {
   CHECK(squeezed(line_of(text, "sv_countdown")) == "sv_countdown \"5\" fallback");
   CHECK(r.config.countdown_s == 5 && r.config.timeout_s == 40 && r.config.intermission_s == 9);
 }
+
+TEST(server_cfg_a_ports_own_file_overrides_server_cfg_and_the_command_line_still_wins) {
+  // servers/<port>.cfg, the base game's then each mod's, after server.cfg and a profile.
+  Files f = fixture();
+  f["base/servers/27500.cfg"] = "sv_hostname \"Edge Duel\"\nsv_maxclients 2\n";
+  f["arena/servers/27500.cfg"] = "sv_map dm6\n";
+  f["base/servers/27501.cfg"] = "sv_hostname \"Edge FFA\"\n";
+  Run r;
+  configure(r, {"--port=27500", "--mod=arena", "--cfg=duel", "--motd=hi"}, f);
+  CHECK_MSG(r.ok, r.error);
+  CHECK(r.cfg.read ==
+        (std::vector<std::string>{"base/server.cfg", "arena/server.cfg", "arena/duel.cfg",
+                                  "base/servers/27500.cfg", "arena/servers/27500.cfg"}));
+  CHECK(r.config.port == 27500);
+  CHECK(r.config.hostname == "Edge Duel");  // the port's over arena's server.cfg
+  CHECK(r.config.maxclients == 2);
+  CHECK(r.config.map == "dm6");                 // the mod's port file over the mod's server.cfg
+  CHECK(r.config.description == "one on one");  // only the profile set it
+  CHECK(r.config.motd == "hi");                 // the command line over every file
+  const std::string text = explain(r.con, r.cfg);
+  CHECK_MSG(squeezed(line_of(text, "sv_hostname")) ==
+                "sv_hostname \"Edge Duel\" base/servers/27500.cfg:1 (over arena/server.cfg:1 "
+                "\"Arena Night\")",
+            line_of(text, "sv_hostname"));
+  CHECK(r.cfg.history.at("sv_map").back().layer == Layer::port);
+  CHECK(std::string(layer_name(Layer::port)) == "port");
+  // Another port reads its own file and none of 27500's.
+  Run other;
+  configure(other, {"--port=27501"}, f);
+  CHECK(other.ok);
+  CHECK(other.config.hostname == "Edge FFA" && other.config.maxclients == 16);
+  // The command line's port spelled as a setting counts too, and a mod switch reads it again.
+  Run set;
+  configure(set, {"--mod=arena", "+set sv_port 27500"}, f);
+  CHECK(set.ok);
+  CHECK(set.config.hostname == "Edge Duel" && set.config.map == "dm6");
+  CHECK(server_switch_mods(set.con, set.cfg, set.config, {}, set.error));
+  CHECK(set.config.hostname == "Edge Duel" && set.config.map == "ring");
+}
+
+TEST(server_cfg_the_port_server_cfg_sets_picks_the_ports_file) {
+  // No port on the command line: the one the files before set (or the game's default).
+  Files f;
+  f["base/server.cfg"] = "net_port 27555\n";
+  f["base/servers/27555.cfg"] = "sv_hostname \"from 27555\"\n";
+  f["base/servers/27600.cfg"] = "sv_hostname \"from the default\"\n";
+  Run r;
+  configure(r, {}, f);
+  CHECK(r.ok);
+  CHECK(r.config.hostname == "from 27555");
+  f.erase("base/server.cfg");
+  Run d;
+  configure(d, {}, f);
+  CHECK(d.ok);
+  CHECK(d.config.hostname == "from the default");  // the sample game's 27600
+}

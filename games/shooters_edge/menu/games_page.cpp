@@ -22,6 +22,8 @@ extern const unsigned char se_game_name_classic[];
 extern const std::size_t se_game_name_classic_size;
 extern const unsigned char se_game_name_q2[];
 extern const std::size_t se_game_name_q2_size;
+extern const unsigned char se_game_name_q3[];
+extern const std::size_t se_game_name_q3_size;
 
 namespace shooters_edge::menu {
 
@@ -80,7 +82,8 @@ float picture(ui::DrawList& list, const ui::Image& img, float x, float y, float 
 const ui::Image& game_name_picture(std::string_view id) {
   static const std::map<std::string_view, ui::Image> kNames = {
       {"q1", decoded(se_game_name_classic, se_game_name_classic_size)},
-      {"q2", decoded(se_game_name_q2, se_game_name_q2_size)}};
+      {"q2", decoded(se_game_name_q2, se_game_name_q2_size)},
+      {"q3", decoded(se_game_name_q3, se_game_name_q3_size)}};
   static const ui::Image kNone;
   const auto it = kNames.find(id);
   return it == kNames.end() ? kNone : it->second;
