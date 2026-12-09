@@ -2,12 +2,15 @@
 // the only miss, the drawn player keeps up, events come once.
 //
 // ge:summary Tests of Quake III Arena's prediction over the simulated network
-// ge:keywords q3 prediction test miss shove behind events replay
+// ge:keywords q3 prediction test miss shove behind events replay item-pickup
 // ge:skill net shooter
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/q3/defs/q3_body.hpp"
+#include "shooters_edge/q3/net/q3_predict.hpp"
 #include "shooters_edge/q3/net/q3_predict_trial.hpp"
 
 namespace cn = shooters_edge::net;
@@ -104,4 +107,85 @@ TEST(a_session_replays_to_the_bit) {
   cn::Q3PredictTrialOptions o;
   o.preset = "bad";
   CHECK(cn::run_q3_predict_trial(o).digest == cn::run_q3_predict_trial(o).digest);
+}
+
+namespace {
+
+// A world with nothing in it: every box runs its whole way.
+ge::classic::Q3Trace open_trace(void*, ge::shooter::Vec3f, ge::shooter::Vec3f, ge::shooter::Vec3f,
+                                ge::shooter::Vec3f end, int32_t, int32_t) {
+  ge::classic::Q3Trace t;
+  t.end = end;
+  return t;
+}
+int32_t no_contents(void*, ge::shooter::Vec3f, int32_t) { return 0; }
+
+// The first row of the item table of `kind` (and `quantity`, when not 0).
+int32_t item_row(int32_t kind, int32_t quantity = 0) {
+  const auto items = ge::classic::q3_items();
+  for (size_t i = 1; i < items.size(); i++)
+    if (items[i].kind == kind && (quantity == 0 || items[i].quantity == quantity))
+      return int32_t(i);
+  return 0;
+}
+
+}  // namespace
+
+// The run ahead takes an item it touches and may hold: its pickup heard at once, the item out of
+// the frame, a weapon in hand; one it may not hold (health at full) stays, and with the switch
+// off nothing is taken ahead of the server.
+TEST(a_pickup_runs_ahead_of_the_server_once_a_frame) {
+  namespace gc = ge::classic;
+  cn::Q3ClientEnd end;
+  end.stage = cn::Q3ClientStage::active;
+  cn::Q3Snapshot& snap = end.stream.newest;
+  snap.valid = true;
+  snap.message = 1;
+  snap.server_time = 1000;
+  gc::Q3PlayerState& ps = snap.player;
+  ps.command_time = 1000;
+  ps.origin[2] = 24;
+  ps.stats[gc::kQ3StatHealth] = 100;
+  ps.stats[gc::kQ3StatMaxHealth] = 100;
+  const int32_t weapon = item_row(gc::kQ3ItemWeapon), health = item_row(gc::kQ3ItemHealth, 25);
+  CHECK(weapon > 0 && health > 0);
+  const auto item = [&](int i, int32_t number, int32_t row, float x) {
+    gc::Q3EntityState& e = end.stream.entities[size_t(i)];
+    e = {};
+    e.number = number;
+    e.type = gc::kQ3KindItem;
+    e.model = row;
+    e.pos.base[0] = x;
+    e.pos.base[2] = 24;
+  };
+  item(0, 5, weapon, 20);
+  item(1, 6, health, -20);
+  snap.entity_count = 2;
+  end.move_number = 2;
+  for (int n = 1; n <= 2; n++) {
+    end.moves[size_t(n)] = {};
+    end.moves[size_t(n)].server_time = 1000 + 16 * n;
+  }
+
+  cn::Q3Predict p;
+  p.world.trace = &open_trace;
+  p.world.contents = &no_contents;
+  ge::shooter::Vec3f drawn;
+  CHECK(cn::q3_predict_step(p, end, 0.016, drawn));
+  CHECK(p.taken == std::vector<int32_t>{5});
+  const auto picked = std::count_if(p.events.begin(), p.events.end(), [&](const auto& e) {
+    return (e.event & ~gc::kQ3EventBits) == gc::kQ3EvItemPickup && e.parm == weapon;
+  });
+  CHECK(picked == 1);  // two moves touch it, one pickup
+  const gc::Q3Item& row = gc::q3_items()[size_t(weapon)];
+  CHECK((p.state.stats[gc::kQ3StatWeapons] & (1 << row.tag)) != 0 && p.state.ammo[row.tag] == 1);
+  // The next frame runs the same moves again: the item is still out, the pickup not heard twice.
+  CHECK(cn::q3_predict_step(p, end, 0.016, drawn));
+  CHECK(p.taken == std::vector<int32_t>{5} && p.events.empty());
+  // The switch off: nothing taken ahead.
+  cn::Q3Predict off;
+  off.world = p.world;
+  off.items = false;
+  CHECK(cn::q3_predict_step(off, end, 0.016, drawn));
+  CHECK(off.taken.empty() && off.events.empty());
 }

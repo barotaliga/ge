@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_trajectory.hpp"
 
 namespace shooters_edge::net {
 
@@ -32,10 +34,38 @@ bool runs_on(const gc::Q3PlayerState& ps) {
   return (ps.move_flags & gc::kQ3MfFollow) == 0 && ps.move_type != gc::kQ3MoveIntermission;
 }
 
+// The items of `snap` the run ahead at `ps` touches at `at_ms` and may take, taken: the event
+// raised, the entity kept in `p.taken`, a weapon put in hand.
+void touch_items(Q3Predict& p, const Q3ServerStream& stream, const Q3Snapshot& snap,
+                 gc::Q3PlayerState& ps, int32_t at_ms) {
+  const auto items = gc::q3_items();
+  for (int i = 0; i < snap.entity_count; i++) {
+    const Q3EntityState& e = stream.entity(snap, i);
+    if (e.type != gc::kQ3KindItem || (e.flags & gc::kQ3EfNoDraw) != 0) continue;
+    if (e.model < 1 || size_t(e.model) >= items.size()) continue;
+    if (std::find(p.taken.begin(), p.taken.end(), e.number) != p.taken.end()) continue;
+    if (!gc::q3_touches_item(ps, gc::q3_at(e.pos, at_ms))) continue;
+    if (!gc::q3_can_grab(p.game_type, e.model, e.model2 != 0, ps)) continue;
+    const gc::Q3Item& item = items[size_t(e.model)];
+    const int32_t team = ps.persistant[gc::kQ3PersTeam];
+    const bool own_flag = p.game_type == gc::kQ3GameCaptureTheFlag &&
+                          ((team == gc::kQ3TeamRed && item.tag == gc::kQ3PowerRedFlag) ||
+                           (team == gc::kQ3TeamBlue && item.tag == gc::kQ3PowerBlueFlag));
+    if (item.kind == gc::kQ3ItemTeam && own_flag) continue;
+    gc::q3_add_event(ps, gc::kQ3EvItemPickup, e.model);
+    p.taken.push_back(e.number);
+    if (item.kind == gc::kQ3ItemWeapon) {  // in hand at once, so the switch to it can run ahead
+      ps.stats[gc::kQ3StatWeapons] |= 1 << item.tag;
+      if (ps.ammo[item.tag] == 0) ps.ammo[item.tag] = 1;
+    }
+  }
+}
+
 }  // namespace
 
 bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& drawn) {
   p.events.clear();
+  p.taken.clear();
   p.replayed = 0;
   p.predicted = false;
   const Q3Snapshot& snap = end.stream.newest;
@@ -105,6 +135,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
         move.no_footsteps = p.no_footsteps;
         move.worn = p.worn;
         gc::q3_move(ps, move, p.world);
+        if (p.items) touch_items(p, end.stream, snap, ps, move.cmd.server_time);
         lifted = carried(move.cmd.server_time);
         p.guesses[size_t(number & (kQ3MovesHeld - 1))] = {move.cmd.server_time, place(ps) + lifted};
         p.replayed++;
