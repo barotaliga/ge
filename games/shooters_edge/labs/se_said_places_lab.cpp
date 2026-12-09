@@ -127,9 +127,9 @@ void run(gl::Lab& lab) {
     if (!written && static_cast<int>(i % static_cast<size_t>(parts)) != part) continue;
     cl::Demo d;
     std::string error;
-    std::vector<uint8_t> bytes = written ? written_match() : la::read_whole(paths[i]);
-    if (bytes.empty() || !cl::open_demo(std::move(bytes), d, error) ||
-        !cl::said_places(d, said, error)) {
+    const bool opened =
+        cl::open_demo(written ? written_match() : la::read_whole(paths[i]), d, error);
+    if (!opened || !cl::said_places(d, said, error)) {
       if (broken++ < 3) lab.note("skipped " + (written ? "the match" : paths[i]) + ": " + error);
       continue;
     }
@@ -169,7 +169,8 @@ void run(gl::Lab& lab) {
   for (const auto& [map, lines] : by_map) {
     sh::Locs known;
     if (!locs_dir.empty()) {
-      const std::vector<uint8_t> text = la::read_whole(locs_dir + "/" + map + ".loc");
+      const std::vector<uint8_t> text =
+          la::read_whole(std::string(locs_dir).append("/").append(map).append(".loc"));
       ge::classic::parse_locs(
           std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), known);
     } else if (written) {
@@ -207,10 +208,11 @@ void run(gl::Lab& lab) {
                          std::to_string(known_folded.size()), std::to_string(built.size()),
                          std::to_string(built_lines)});
     if (!out_dir.empty() && !built.empty()) {
-      std::ofstream file(out_dir + "/" + map + ".loc", std::ios::trunc);
+      const std::string path = std::string(out_dir).append("/").append(map).append(".loc");
+      std::ofstream file(path, std::ios::trunc);
       file << ge::classic::locs_text(ours);
       if (!file) {
-        lab.fail("se-said-places: " + out_dir + "/" + map + ".loc does not open for writing",
+        lab.fail("se-said-places: " + path + " does not open for writing",
                  "next: pass --write-locs=<a folder that exists>");
         return;
       }
