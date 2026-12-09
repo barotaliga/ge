@@ -289,8 +289,9 @@ bool ready(Q3Brains& br, Q3Server& s) {
   q3_brain_wear(br);
   for (auto& m : br.minds)  // the doors' areas opened again before the map starts afresh
     if (m && br.lib.lib) q3_brain_drop_openers(br, *m);
+  if (br.lib.lib) q3_brain_drop_traps(br);
   if (!same_map) {
-    br.lib.entities = s.map->entity_text;
+    br.lib.entities = s.entities.empty() ? s.map->entity_text : s.entities;
     q3_bot_setting_set(br.lib.settings, "mapname", s.game.set.map_name);
     br.map_ok = q3_bots_load_map(br.lib, s.game.set.map_name) == 0;
   }
@@ -799,6 +800,7 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
     if (br.lib_left_ms <= 0) {
       br.lib_left_ms += std::max(every, elapsed);
       library_frame(br, s);
+      q3_brain_watch_traps(br);
     }
   }
   const int32_t elapsed = m->last_ms == 0 ? msec : s.time_ms - m->last_ms;

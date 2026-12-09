@@ -1,13 +1,14 @@
 // Quake III Arena's own bot brain: the weapon rows it weighs, the rows its chat reads, a name as
 // bots speak it, its field of view, how keen what it holds makes it to fight, and a seat without
 // the game's bot folder handed to the shared bots; a flag game's leader's orders, an order
-// taken up again and the line for what a bot is doing; a map's own rules for its crusher.
+// taken up again and the line for what a bot is doing; a map's own rules for its crusher; a trap
+// floor's shape.
 // The brain on a real map plays in the `se-q3-brain` lab (the game's paks are not in the tree).
 //
 // ge:summary Tests Quake III Arena's bot brain: arm rows, field of view, keenness, no bot folder
 // ge:keywords q3 bot-brain brain-arms keenness field-of-view q3_brain_seat own-brain
 // ge:keywords opening-weapon held-items bot-chat easy-name flag-plan team-tasks last-order
-// ge:keywords map-script crusher-button
+// ge:keywords map-script crusher-button trap-floor
 // ge:skill bots shooter
 #include <memory>
 #include <set>
@@ -233,6 +234,15 @@ TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
   int held = 0;
   for (const sv::Q3BrainHeld& h : a->br.arms.held) held += !h.item.empty() && h.below > 0 ? 1 : 0;
   CHECK(held == 2);
+}
+
+// A thin broad door that a button opens is a trap floor; one that opens on its own, a thick one
+// and a narrow one are not.
+TEST(a_trap_floor_is_a_thin_broad_door_something_else_opens) {
+  CHECK(sv::q3_trap_shape({0, 0, -16}, {256, 128, -6}, true));
+  CHECK(!sv::q3_trap_shape({0, 0, -16}, {256, 128, -6}, false));
+  CHECK(!sv::q3_trap_shape({0, 0, -16}, {256, 128, 96}, true));
+  CHECK(!sv::q3_trap_shape({0, 0, -16}, {16, 128, -6}, true));
 }
 
 // A map's own rules are found by its name in any case; a crusher's button is shot from outside its

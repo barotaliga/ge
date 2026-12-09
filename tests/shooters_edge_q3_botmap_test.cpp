@@ -369,8 +369,9 @@ TEST(a_long_drop_over_lava_is_aimed_onto_the_floor_beyond_its_edge) {
 }
 
 // A room split by a lava pit that a flat door (brush model 1) lies over, with `flags` as the
-// door's spawn flags; its areas built.
-sv::Q3Aas trap_door_room(const std::string& flags) {
+// door's spawn flags and `name` its name (empty: none, so it opens when someone comes near); its
+// areas built.
+sv::Q3Aas trap_door_room(const std::string& flags, const std::string& name = "trap") {
   br::BrushWorld w;
   std::vector<br::WorldBrush> world = {
       box(-16, -16, -144, 528, 272, -128), box(-16, -16, 256, 528, 272, 272),
@@ -385,6 +386,7 @@ sv::Q3Aas trap_door_room(const std::string& flags) {
   spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "64 128 24"}};
   br::Entity door;
   door.pairs = {{"classname", "func_door"}, {"model", "*1"}, {"spawnflags", flags}};
+  if (!name.empty()) door.pairs.emplace_back("targetname", name);
   w.entities = {spawn, door};
   std::vector<uint8_t> bytes;
   std::string error;
@@ -398,9 +400,10 @@ sv::Q3Aas trap_door_room(const std::string& flags) {
   return areas.aas;
 }
 
-// A shut door lying flat over lava is a floor a bot walks; one left out of deathmatch is not
-// there at all, so the pit stays open.
-TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_of_deathmatch) {
+// A shut door lying flat over lava that something else opens is a floor a bot walks; one left
+// out of deathmatch is not there at all, and one that opens when someone comes near slides away
+// under whoever steps on it, so the pit stays open.
+TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_or_opens_on_its_own) {
   const sv::Q3Aas shut = trap_door_room("0");
   const int32_t on_door = sv::q3_aas_area_at(shut, {256, 128, 30});
   CHECK(on_door > 0);
@@ -408,6 +411,9 @@ TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_of_deathmatch) {
   const sv::Q3Aas gone = trap_door_room("2048");
   const int32_t over_pit = sv::q3_aas_area_at(gone, {256, 128, 30});
   CHECK(over_pit <= 0 || sv::q3_aas_ground_face(gone, over_pit, {256, 128, 30}) <= 0);
+  const sv::Q3Aas sliding = trap_door_room("0", "");
+  const int32_t over_slide = sv::q3_aas_area_at(sliding, {256, 128, 30});
+  CHECK(over_slide <= 0 || sv::q3_aas_ground_face(sliding, over_slide, {256, 128, 30}) <= 0);
 }
 
 // Two ledges with a pit too wide to jump between them, and a train (brush model 1) shuttling

@@ -508,11 +508,15 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
     int32_t kind = entity_kind(m, e);
     const int index = std::atoi(model.c_str() + 1);
     if (kind == 0 || index <= 0 || static_cast<size_t>(index) >= m.models.size()) continue;
-    // A door lying flat over lava or slime is a floor while it is shut (a trap that opens under
-    // whoever crosses it): a bot walks on it as a player does. Over a floor it is a hatch.
+    // A door lying flat over lava or slime is a floor while it is shut, when something else
+    // opens it (a button, a trigger, a shot: a trap sprung under whoever crosses it): a bot walks
+    // on it as a player does, and keeps off it while it is open. One that opens on its own when
+    // someone comes near is no floor: it slides away under whoever steps on it. Over a floor it is
+    // a hatch.
     const br::Model& md = m.models[static_cast<size_t>(index)];
-    if (kind == kMover && md.maxs[2] - md.mins[2] <= 16 && md.maxs[0] - md.mins[0] >= 32 &&
-        md.maxs[1] - md.mins[1] >= 32 && over_harm(tracer, md))
+    const bool sprung = !e.get("targetname").empty() || std::atoi(e.get("health").c_str()) > 0;
+    if (kind == kMover && sprung && md.maxs[2] - md.mins[2] <= 16 &&
+        md.maxs[0] - md.mins[0] >= 32 && md.maxs[1] - md.mins[1] >= 32 && over_harm(tracer, md))
       kind = gc::kQ3Solid;
     const V3 at = origin_of(e);
     for (const uint32_t b : model_brushes(m, static_cast<uint32_t>(index))) {
