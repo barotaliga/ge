@@ -185,7 +185,12 @@ constexpr double kBacksplashShare = 0.05;    // a whole face's light thrown from
 constexpr double kBacksplashUnits = 23;      // that far out
 constexpr double kReachMax = 64;             // m
 
-double length3(const double v[3]) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+// How long the arrow `a` is: the square root of its dot with itself.
+double reach_of(const double a[3]) {
+  double sq = 0;
+  for (int k = 0; k < 3; ++k) sq += a[k] * a[k];
+  return std::sqrt(sq);
+}
 
 // A point light of `strength` (bytes at one unit squared) at `at` (file frame) in `colour`, as
 // the bake's: one over the distance's square, held at `near_units`, fading out where it gives
@@ -219,7 +224,7 @@ void cut_triangle(const double a[3], const double b[3], const double c[3], doubl
     const double* u = p[i];
     const double* v = p[(i + 1) % 3];
     const double e[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]};
-    const double l = length3(e);
+    const double l = reach_of(e);
     if (l > longest) longest = l, at = i;
   }
   if (longest <= piece || depth >= 16) {
@@ -229,7 +234,7 @@ void cut_triangle(const double a[3], const double b[3], const double c[3], doubl
                          e1[0] * e2[1] - e1[1] * e2[0]};
     const double mid[3] = {(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3,
                            (a[2] + b[2] + c[2]) / 3};
-    each(length3(x) / 2, mid);
+    each(reach_of(x) / 2, mid);
     return;
   }
   const double* u = p[at];
@@ -282,7 +287,7 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
     if (const auto t = named.find(e.get("target")); t != named.end()) {
       const double q[3] = {t->second[0] - o[0], t->second[1] - o[1], t->second[2] - o[2]};
       double aim[3];
-      const double dist = std::max(length3(q), 1.0);
+      const double dist = std::max(reach_of(q), 1.0);
       if (engine_dir(q, aim)) {
         const double radius = std::max(number(e.get("radius"), 64), 1.0);
         const double outer = libm::atan2(radius + 16, dist);
@@ -323,7 +328,7 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
       double n[3] = {0, 0, 0};
       for (int i = 0; i < 3; ++i)
         for (int k = 0; k < 3; ++k) n[k] += p[i]->nrm[k];
-      if (!(length3(n) > 0)) {
+      if (!(reach_of(n) > 0)) {
         double e1[3], e2[3];
         sub3(p[1]->pos, p[0]->pos, e1);
         sub3(p[2]->pos, p[0]->pos, e2);
@@ -331,7 +336,7 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
         n[1] = e1[2] * e2[0] - e1[0] * e2[2];
         n[2] = e1[0] * e2[1] - e1[1] * e2[0];
       }
-      const double nl = length3(n);
+      const double nl = reach_of(n);
       if (!(nl > 0)) continue;
       for (double& x : n) x /= nl;
       double aim[3];
@@ -358,7 +363,7 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
     // A face the compile left whole throws a little light from in front of it.
     const double span = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
     const double whole = sl.subdivide > 0 ? sl.subdivide : 999;
-    const double nl = length3(normal);
+    const double nl = reach_of(normal);
     if (total > 0 && span <= whole && nl > 0) {
       double at[3];
       for (int k = 0; k < 3; ++k) at[k] = centre[k] / total + normal[k] / nl * kBacksplashUnits;
@@ -370,7 +375,7 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
   // The sky's sun: from its yaw and elevation, its light falling the other way.
   if (sun != nullptr && sun->set && sun->intensity > 0) {
     const double c[3] = {sun->colour[0], sun->colour[1], sun->colour[2]};
-    const double cl = length3(c);
+    const double cl = reach_of(c);
     if (cl > 0) {
       const double a = sun->degrees * kDeg, el = sun->elevation * kDeg;
       const double to_sun[3] = {libm::cos(a) * libm::cos(el), libm::sin(a) * libm::cos(el),
