@@ -103,20 +103,29 @@ constexpr uint64_t kArchiveLimit = uint64_t(1) << 31;
 // The release's words by key, as the game reads them (files.cpp `localized_text`).
 constexpr std::string_view kWordsFile = "localization/loc_english.txt";
 
-// The folders a game reads loose files from.
+// The folders a game's own release keeps loose beside its packs: Quake II's movies and players'
+// models, the multiplayer client's skins and a release's words by key. Anything else loose in an
+// install (maps, textures, sounds a player or a client added) is not the game's and stays behind.
 bool content_folder(std::string_view first) {
-  static const char* kFolders[] = {"maps",    "sound", "music",      "progs",        "models",
-                                   "gfx",     "pics",  "textures",   "env",          "sprites",
-                                   "players", "skins", "video",      "localization", "scripts",
-                                   "menu",    "icons", "levelshots", "botfiles",     "vm"};
+  static const char* kFolders[] = {"video", "players", "skins", "localization"};
   const std::string f = lower(first);
   return std::any_of(std::begin(kFolders), std::end(kFolders),
                      [&](const char* k) { return f == k; });
 }
 
-bool archive_name(std::string_view name) {
-  const std::string e = lower(fs::path(std::string(name)).extension().string());
-  return e == ".pak" || e == ".pk3" || e == ".pkz";
+// Whether `name` is one of the game's numbered packs ("pak0.pak", "PAK1.PAK"; Quake III's
+// "pak8.pk3") or the content zip standing in for one ("pak0.pk3"): the only archives taken. Any
+// other archive (a client's, a mod's, a player's own maps) is not the game's.
+bool numbered_pack(const classic::content::Profile& game, std::string_view name) {
+  const std::string l = lower(name);
+  const std::string stem = lower(game.pack_stem);
+  if (!l.starts_with(stem)) return false;
+  const size_t dot = l.rfind('.');
+  if (dot == std::string::npos || dot == stem.size()) return false;
+  for (size_t i = stem.size(); i < dot; i++)
+    if (l[i] < '0' || l[i] > '9') return false;
+  const std::string ext = l.substr(dot);
+  return ext == lower(game.pack_ext) || ext == lower(game.zip_ext);
 }
 
 bool music_folder(std::string_view name) {
@@ -606,7 +615,6 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   struct Root {
     std::string at, name;
     bool archives;
-    bool mod = false;  // a mod's folder: its loose programs and configs at its top come too
   };
   std::vector<Root> roots;
   if (out->base) {
@@ -626,27 +634,6 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       for (const TreeFile& t : tree.files)
         if (t.path == f.pack_file)
           singles.emplace_back(folder + "/" + classic::content::pack_name(*game, 0), &t);
-  }
-  // A mod beside the base folder (a folder that is no pack of the game's, with archives or
-  // game programs at its top) comes in with the game under its own name, to be picked as a mission
-  // pack is.
-  out->mods.clear();
-  for (const TreeFile& f : tree.files) {
-    if (!out->base) break;
-    const std::string l = lower(f.path);
-    if (!l.starts_with(lp)) continue;
-    const std::string rest = l.substr(lp.size());
-    const size_t cut = rest.find('/');
-    if (cut == std::string::npos || rest.find('/', cut + 1) != std::string::npos ||
-        !(archive_name(rest.substr(cut + 1)) || ext_of(rest) == ".dat"))
-      continue;
-    const std::string at = lp + rest.substr(0, cut + 1);
-    if (base_like(rest.substr(0, cut)) || music_folder(rest.substr(0, cut)) ||
-        classic::content::find_pack(*game, rest.substr(0, cut)) != nullptr ||
-        std::any_of(roots.begin(), roots.end(), [&](const Root& r) { return r.at == at; }))
-      continue;
-    out->mods.push_back(f.path.substr(lp.size(), cut));
-    roots.push_back({at, out->mods.back(), true, true});
   }
   const auto put = [&](const std::string& rel, const std::vector<uint8_t>& bytes) {
     say("copying " + rel);
@@ -671,8 +658,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       if (!l.starts_with(root.at)) continue;
       const std::string rest = l.substr(root.at.size());
       const size_t slash = rest.find('/');
-      const bool loose = root.mod && (ext_of(rest) == ".dat" || ext_of(rest) == ".cfg");
-      const bool keep = slash == std::string::npos ? (root.archives && archive_name(rest)) || loose
+      const bool keep = slash == std::string::npos ? root.archives && numbered_pack(*game, rest)
                                                    : content_folder(rest.substr(0, slash));
       if (!keep) continue;
       picks.push_back({root.name + "/" + rest, &f,
