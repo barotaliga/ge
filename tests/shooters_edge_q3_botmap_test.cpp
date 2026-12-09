@@ -357,6 +357,51 @@ TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_of_deathmatch) {
   CHECK(over_pit <= 0 || sv::q3_aas_ground_face(gone, over_pit, {256, 128, 30}) <= 0);
 }
 
+// Two ledges with a pit too wide to jump between them, and a train (brush model 1) shuttling
+// across at the ledges' height between two path corners: ridden both ways.
+TEST(a_train_between_two_corners_carries_across_a_pit_both_ways) {
+  const auto train_entity = [](std::vector<std::pair<std::string, std::string>> pairs) {
+    br::Entity e;
+    e.pairs = std::move(pairs);
+    return e;
+  };
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -272, 912, 272, -256), box(-16, -16, 256, 912, 272, 272),
+      box(-16, -16, -256, 0, 272, 256),    box(896, -16, -256, 912, 272, 256),
+      box(0, -16, -256, 896, 0, 256),      box(0, 256, -256, 896, 272, 256),
+      box(0, 0, -256, 256, 256, 0),        box(640, 0, -256, 896, 256, 0),
+  };
+  w.models.push_back(world);
+  w.models.push_back({box(256, 64, -16, 352, 192, 0)});
+  w.entities = {
+      train_entity({{"classname", "info_player_deathmatch"}, {"origin", "128 128 24"}}),
+      train_entity({{"classname", "func_train"}, {"model", "*1"}, {"target", "near"}}),
+      train_entity({{"classname", "path_corner"},
+                    {"targetname", "near"},
+                    {"target", "far"},
+                    {"origin", "256 64 -16"}}),
+      train_entity({{"classname", "path_corner"},
+                    {"targetname", "far"},
+                    {"target", "near"},
+                    {"origin", "544 64 -16"}}),
+  };
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::Q3BotWays ways;
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  const auto bob = static_cast<int32_t>(sv::Q3Travel::func_bob);
+  CHECK(way_kind(areas.aas, {128, 128, 30}, {768, 128, 30}) == bob);
+  CHECK(way_kind(areas.aas, {768, 128, 30}, {128, 128, 30}) == bob);
+}
+
 // A tall room whose far part is a ledge 160 high, with `entities` beside the spawn and `model`
 // (when given) as brush model 1; its ways built.
 sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities,

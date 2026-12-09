@@ -300,6 +300,8 @@ constexpr Entry kQ3[] = {
     row(Switch{"input", "m_invert", "INVERT MOUSE", "Mouse forward looks down."}),
     row(Switch{"input", "cl_run", "ALWAYS RUN", "Run unless the walk key is held."}),
     row(Switch{"input", "cl_freelook", "FREE LOOK", "The mouse looks up and down."}),
+    row(Switch{"input", "cg_autoswitch", "AUTOSWITCH WEAPONS",
+               "A weapon you pick up is taken in hand at once."}),
     leave("input"),
 
     // Sound.
@@ -886,6 +888,43 @@ bool host_offers(const Host& host, std::string_view map, const ge::ui::Page& pag
 
 }  // namespace
 
+// CUSTOMIZE CONTROLS: the game's moves in its own order, each bound by our name for it (the game's
+// `+scores`, `+button2` and `+button3` are its spellings of these, and count as their keys).
+constexpr Control kQ3Controls[] = {
+    {"+showscores", "SHOW SCORES"},
+    {"+use", "USE ITEM"},
+    {"+speed", "RUN / WALK"},
+    {"+forward", "WALK FORWARD"},
+    {"+back", "BACKPEDAL"},
+    {"+moveleft", "STEP LEFT"},
+    {"+moveright", "STEP RIGHT"},
+    {"+moveup", "UP / JUMP"},
+    {"+movedown", "DOWN / CROUCH"},
+    {"+left", "TURN LEFT"},
+    {"+right", "TURN RIGHT"},
+    {"+strafe", "SIDESTEP / TURN"},
+    {"+lookup", "LOOK UP"},
+    {"+lookdown", "LOOK DOWN"},
+    {"+mlook", "MOUSE LOOK"},
+    {"centerview", "CENTER VIEW"},
+    {"+zoom", "ZOOM VIEW"},
+    {"weapon 1", "GAUNTLET"},
+    {"weapon 2", "MACHINEGUN"},
+    {"weapon 3", "SHOTGUN"},
+    {"weapon 4", "GRENADE LAUNCHER"},
+    {"weapon 5", "ROCKET LAUNCHER"},
+    {"weapon 6", "LIGHTNING"},
+    {"weapon 7", "RAILGUN"},
+    {"weapon 8", "PLASMA GUN"},
+    {"weapon 9", "BFG"},
+    {"+attack", "ATTACK"},
+    {"weapprev", "PREV WEAPON"},
+    {"weapnext", "NEXT WEAPON"},
+    {"+gesture", "GESTURE"},
+    {"messagemode", "CHAT"},
+    {"messagemode2", "CHAT - TEAM"},
+};
+
 void q3_fill_cinematics(std::string_view videos, ge::ui::Page& page) {
   const std::string seen(videos);
   for (int tier = 1; tier <= 8; tier++) {
@@ -933,7 +972,8 @@ const MenuTable& q3_menu() {
                                .look = &q3_look(),
                                .own_screen = &q3_own_screens(),
                                .host_map = host_offers,
-                               .fill = fill_pages};
+                               .fill = fill_pages,
+                               .controls = kQ3Controls};
   return table;
 }
 

@@ -521,7 +521,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fig.voice.standin | a figure with no voice | speaks with the default figure's | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (`q3_voice_stand_in`) |
 | fig.steps | a figure's steps | the step sounds of the kind its table names | done | `games/shooters_edge/q3/client/q3_adapter.cpp`, `q3_event_sounds.cpp` |
 | fig.colours | a player's two colours | read from the player's string; a rail's line and mark wear them | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3_effects.cpp` |
-| fig.gender | a figure's sex | read from its table; picks the words of a self-kill line | missing | rank 2: the table's word is read (`q3_figure.cpp`); no death line is printed to use it |
+| fig.gender | a figure's sex | read from its table; picks the words of a self-kill line | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_figure_voice`) |
 | fig.between | between snapshots | other players glide between their two last places; a teleport is never glided | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
 | view.predict | the player run ahead | the player's own moves run here before the server answers, a wrong guess glided away | done | `games/shooters_edge/q3/net/q3_predict.hpp` |
 | view.predict.solids | run ahead through things | doors, lifts and other players stop the run ahead as they stop the server's move | missing | rank 2: the level's brushes alone (`games/shooters_edge/q3/net/q3_remote.hpp`); a door or a player in the way is a correction |
@@ -602,11 +602,11 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.obit.lava | `<victim> does a back flip into the lava.` | lava | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.laser | `<victim> saw the light.` | a level's laser | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.hurt | `<victim> was in the wrong place.` | a hurt trigger | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
-| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
-| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
-| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
+| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
+| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
 | msg.obit.self-bfg | `<victim> should have used a smaller gun.` | the player's own BFG | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
-| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
 | msg.obit.grapple | `<victim> was caught by <killer>` | the hook | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.gauntlet | `<victim> was pummeled by <killer>` | the gauntlet | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.machinegun | `<victim> was machinegunned by <killer>` | the machinegun | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
@@ -755,7 +755,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.look.mouselook | `mouse look` | `+mlook`, `/` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.look.freelook | `free look` | `cl_freelook` | missing | rank 3: dim: our setting is `freelook`; the row asks for `cl_freelook`, which is not registered |
 | menu.controls.look.centerview | `center view` | `centerview`, END | done | `games/shooters_edge/menu/controls_page.cpp` |
-| menu.controls.look.zoomview | `zoom view` | `+zoom` | missing | rank 2: no row |
+| menu.controls.look.zoomview | `zoom view` | `+zoom` | done | ZOOM VIEW binds `+zoom` (the game's own CUSTOMIZE CONTROLS list, `MenuTable::controls`, games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.controls.look.joystick | `joystick` | `in_joystick` | not-taken | our design: game controllers are found and bound by the engine's input devices (`docs/input.md`); no on/off switch |
 | menu.controls.look.joythreshold | `joystick threshold` | `joy_threshold`, 0.05 to 0.75 | not-taken | our design: dead zones are the engine's input devices' (`docs/input.md`) |
 | menu.controls.move.alwaysrun | `always run` | `cl_run` | done | P |
@@ -765,26 +765,26 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.move.moveleft | `step left` | `+moveleft`, `,` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.moveright | `step right` | `+moveright`, `.` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.moveup | `up / jump` | `+moveup`, SPACE | done | `games/shooters_edge/menu/controls_page.cpp` (JUMP and SWIM UP) |
-| menu.controls.move.movedown | `down / crouch` | `+movedown`, `c` | done | `games/shooters_edge/menu/controls_page.cpp` (the row reads SWIM DOWN; it crouches in this game) |
+| menu.controls.move.movedown | `down / crouch` | `+movedown`, `c` | done | the game's own list reads DOWN / CROUCH (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | menu.controls.move.left | `turn left` | `+left`, LEFTARROW | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.right | `turn right` | `+right`, RIGHTARROW | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.strafe | `sidestep / turn` | `+strafe`, ALT | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.shoot.attack | `attack` | `+attack`, CTRL | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.shoot.weapprev | `prev weapon` | `weapprev`, `[` | done | the controls page's PREV WEAPON row binds `weapprev` (impulse 12) (games/shooters_edge/menu/controls_page.cpp) |
 | menu.controls.shoot.weapnext | `next weapon` | `weapnext`, `]` | done | the controls page's NEXT WEAPON row binds `weapnext` (impulse 10), which the join reads as the next weapon (games/shooters_edge/menu/controls_page.cpp) |
-| menu.controls.shoot.autoswitch | `autoswitch weapons` | `cg_autoswitch` | missing | rank 2: no row and no setting |
-| menu.controls.shoot.weapon1 | `gauntlet` | `weapon 1`, `1` | missing | rank 3: no row; the number keys pick weapons by their default binds |
-| menu.controls.shoot.weapon2 | `machinegun` | `weapon 2`, `2` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon3 | `shotgun` | `weapon 3`, `3` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon4 | `grenade launcher` | `weapon 4`, `4` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon5 | `rocket launcher` | `weapon 5`, `5` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon6 | `lightning` | `weapon 6`, `6` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon7 | `railgun` | `weapon 7`, `7` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon8 | `plasma gun` | `weapon 8`, `8` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon9 | `BFG` | `weapon 9`, `9` | missing | rank 3: as `gauntlet` |
-| menu.controls.misc.scores | `show scores` | `+scores`, TAB | missing | rank 3: no row; ours is `+showscores` |
-| menu.controls.misc.useitem | `use item` | `+button2`, ENTER | missing | rank 2: no row; ours is `+use`, and `+button2` is unknown |
-| menu.controls.misc.gesture | `gesture` | `+button3`, MOUSE3 | missing | rank 3: no row; the gesture button is never sent |
+| menu.controls.shoot.autoswitch | `autoswitch weapons` | `cg_autoswitch` | done | AUTOSWITCH WEAPONS on the controls' `input` page writes `cg_autoswitch` (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon1 | `gauntlet` | `weapon 1`, `1` | done | a row binding `weapon 1` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon2 | `machinegun` | `weapon 2`, `2` | done | a row binding `weapon 2` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon3 | `shotgun` | `weapon 3`, `3` | done | a row binding `weapon 3` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon4 | `grenade launcher` | `weapon 4`, `4` | done | a row binding `weapon 4` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon5 | `rocket launcher` | `weapon 5`, `5` | done | a row binding `weapon 5` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon6 | `lightning` | `weapon 6`, `6` | done | a row binding `weapon 6` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon7 | `railgun` | `weapon 7`, `7` | done | a row binding `weapon 7` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon8 | `plasma gun` | `weapon 8`, `8` | done | a row binding `weapon 8` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon9 | `BFG` | `weapon 9`, `9` | done | a row binding `weapon 9` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.misc.scores | `show scores` | `+scores`, TAB | done | SHOW SCORES binds `+showscores`; a key bound to the game's `+scores` shows as its key (`bound_keys` reads the command synonyms; games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.misc.useitem | `use item` | `+button2`, ENTER | done | USE ITEM binds `+use`; `+button2` is the game's spelling of it and counts (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.misc.gesture | `gesture` | `+button3`, MOUSE3 | done | GESTURE binds `+gesture`; `+button3` counts (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.controls.misc.chat | `chat` | `messagemode`, `t` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.misc.chat2 | `chat - team` | `messagemode2` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.misc.chat3 | `chat - target` | `messagemode3`: a line to the player under the crosshair | missing | rank 3: ours binds `messagemode3` as CHAT NEARBY |

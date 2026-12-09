@@ -752,10 +752,11 @@ fn dynamic_light(p: vec3f, own: vec3f) -> vec3f {
 // without end), matches the classic's middle light at kDlightMatchM, and is let down smoothly to
 // nothing at its reach; a face takes it by how squarely it faces the light (a floor under a blast
 // bright, the far walls of a long room dim). A light with a cube lights only what its walls let
-// it see; one marked `info.w` adds a share of `own`, as the classic's does.
+// it see, and one with a row of the moving casters' cube (`more.x`) throws the figures' shadows
+// too, soft by its source's size; one marked `info.w` adds a share of `own`, as the classic's does.
 const kDlightCoreM = 0.6;
 const kDlightMatchM = 3.0;
-fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f) -> vec3f {
+fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f) -> vec3f {
   var e = vec3f();
   let count = u32(bsp.info.z);
   for (var i = 0u; i < count; i++) {
@@ -778,7 +779,8 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f) -> vec3f {
     var f = at_match * (kDlightMatchM * kDlightMatchM + core2) / (d * d + core2) * edge * edge *
             facing;
     if (l.info.x >= 0.0 && f > 0.0) {
-      f *= world_lit(q / max(d, 1e-4), d / max(l.info.y, 1e-3) - 0.004, i32(l.info.x));
+      // The walls' cube, and with a row of the moving casters' (more.x) the figures' shadows too.
+      f *= soft_shadow(q, max(l.info.y, 1e-3), l, spin).y;
     }
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
   }
@@ -2246,7 +2248,8 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
     e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(f.k.dpx, f.k.dpy, ng), e,
                          disc_spin(in.clip.xy));
   }
-  e = e * directional_scale(d, nd, ng0) + modern_dynamic_light(in.world, nd, e);
+  e = e * directional_scale(d, nd, ng0) +
+      modern_dynamic_light(in.world, nd, e, disc_spin(in.clip.xy));
   e = floor_light(e, bsp.info3.x);
   out.colour = vec4f(lit_face(f.albedo, e) * white + f.albedo * white * f.glow +
                          finish_lit(in, f, e) * white,
@@ -2265,7 +2268,7 @@ fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
     lit *= lightmap_shadow(in.world + n * 0.03, flat_normal(f.k.dpx, f.k.dpy, n), lit,
                            disc_spin(in.clip.xy));
   }
-  lit += modern_dynamic_light(in.world, n, own);
+  lit += modern_dynamic_light(in.world, n, own, disc_spin(in.clip.xy));
   lit = floor_light(lit, bsp.info3.x);
   lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
   let wl = weathered(in.world, n, f.albedo, f.k.eye_dir);
