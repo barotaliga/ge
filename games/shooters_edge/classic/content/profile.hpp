@@ -207,7 +207,7 @@ inline constexpr Profile kProfiles[] = {
     },
     {
         // Quake II: its maps keep their textures in wall texture files (`textures/*.wal`,
-        // genres/brush/wal.hpp), its models are the second triangle-model family, its pictures
+        // kits/brush/wal.hpp), its models are the second triangle-model family, its pictures
         // are PCX files, and its palette is the one at the end of a PCX picture.
         .id = "q2",
         .what = "Quake II",

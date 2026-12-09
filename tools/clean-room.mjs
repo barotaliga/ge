@@ -47,7 +47,7 @@ const SOURCE_EXT =
   /\b[\w./-]*\w\.(c|h|cc|cpp|cxx|hpp|hh|hxx|inl|qc|qh|asm|inc|py|java|kt|cs|mm|rs|go|lua|js|ts|gd|shader|glsl|hlsl)\b/;
 const SOURCE_DIR = /(^|[\s(`"'])(src|source|code|game|neo|idlib|framework|renderer|sys|server|client)\/\w/;
 // Our own tree: a reader may read it and cite it, so its paths are spared before the path rules.
-const OURS = /\b(engine|genres|games|tests|tools|docs|porting|cmake|templates|scaffold|consumer-skills|\.agents)\/[\w./-]+/g;
+const OURS = /\b(engine|genres|kits|games|tests|tools|docs|porting|cmake|templates|scaffold|consumer-skills|\.agents)\/[\w./-]+/g;
 const LINE_REF = /\blines?\s+\d+(\s*[-–]\s*\d+)?\s+(of|in)\b|\bat lines?\s+\d+/i;
 // Internal identifiers: PREFIX_Name (two or more letters before the underscore, a capital after),
 // a camelCase or PascalCase word with a call's parentheses, any word with `()`, and the member
@@ -244,7 +244,7 @@ let gplCache = null;
 function gplDirs() {
   if (gplCache) return gplCache;
   gplCache = [];
-  for (const top of ["genres", "games"]) {
+  for (const top of ["genres", "kits", "games"]) {
     const d = resolve(ROOT, top);
     if (!existsSync(d)) continue;
     for (const e of readdirSync(d, { withFileTypes: true })) {
@@ -290,7 +290,7 @@ export function licenceOf(path) {
 
 function selftest() {
   const names = ["Example Engine", "exengine"];
-  const good = `# Step-up: answers\n\n## 1\n\nThe step is 18 units high (read). Friction applies before the jump (read); ours is in genres/shooter/slide.hpp and genres/move/step.cpp (read), the server at quake.example:27500 (measured), "Line 2" of the board (seen). Run it with --seed=3 (measured).\n\n## 2\n\nThe console prints "Sys_Error: bad step" (printed) when it fails (read).\n\n## 3\n\nOpen: the reference does not settle it.\n`;
+  const good = `# Step-up: answers\n\n## 1\n\nThe step is 18 units high (read). Friction applies before the jump (read); ours is in genres/shooter/slide.hpp and kits/move/step.cpp (read), the server at quake.example:27500 (measured), "Line 2" of the board (seen). Run it with --seed=3 (measured).\n\n## 2\n\nThe console prints "Sys_Error: bad step" (printed) when it fails (read).\n\n## 3\n\nOpen: the reference does not settle it.\n`;
   const bad = [
     ["code", "## 1\n\nif (x == 1) { y = 2; } (read)\n"],
     ["source-path", "## 1\n\nIn game/physics.cpp the step is 18 (read).\n"],
@@ -356,7 +356,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
         const l = licenceOf(a);
         console.log(`${a}: ${l.side} (${l.at}); ${l.side === "MPL-2.0" ? "GPL source reaches this code only through a clean room" : "GPL source may be read directly for this code"}`);
       }
-      if (!ok) console.error("clean-room licence: name a path; next: node tools/clean-room.mjs licence genres/brush");
+      if (!ok) console.error("clean-room licence: name a path; next: node tools/clean-room.mjs licence kits/brush");
       break;
     case "selftest":
       ok = selftest();

@@ -36,13 +36,17 @@ struct DemoScript {
   int rockets = 25;
   // Multiview: lines the server stuffed to everyone, each after its frame's record (frame, line).
   std::vector<std::pair<size_t, std::string>> stuffed;
+  // Client recording: lines printed at the chat level after a frame (frame, line), as
+  // "(name): text\n" a team line.
+  std::vector<std::pair<size_t, std::string>> printed;
 };
 
 // The single-player demo: the music track line, a signon block, a block a frame, a disconnect.
 std::vector<uint8_t> write_single_demo(const DemoScript& script);
 // The client recording: the signon packets, then a command and a packet a frame; `cmd_size` 24
 // or 28 (a client that pads its command struct). The recorder's info carries his command (his
-// yaw, a forward move) in `protocol`'s form: 28, or 26 (the yaw always, a byte a move).
+// yaw, a forward move) in `protocol`'s form: 28, or 26 (the yaw always, a byte a move); 25 and 24
+// also write the model and sound lists in one piece, and 24 has no movement settings.
 std::vector<uint8_t> write_client_demo(const DemoScript& script, int cmd_size = 24,
                                        int protocol = 28);
 // A scripted walk round `map`'s floor: `frames` frames along a closed loop of `radius` units

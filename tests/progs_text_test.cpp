@@ -1,4 +1,4 @@
-// Tests: QC's text rules (genres/progs/text.hpp): ftos's whole numbers and its five-wide one
+// Tests: QC's text rules (kits/progs/text.hpp): ftos's whole numbers and its five-wide one
 // decimal, the same text for NaN and the infinities everywhere, the largest float, vtos, stof's
 // decimal, hexadecimal and character readings, and the words of tokenize with the arguments line,
 // quotes, comments and the limits.

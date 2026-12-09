@@ -9,4 +9,4 @@ Foundation, either version 2 of the License, or (at your option) any later versi
 of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
 A working-area tool (deleted when porting ends): it is built against Quake III Arena's GPL source
-(a checkout beside this one) (its bundled JPEG decoder) and against `genres/brush`, and ships in nothing.
+(a checkout beside this one) (its bundled JPEG decoder) and against `kits/brush`, and ships in nothing.

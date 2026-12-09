@@ -1,7 +1,7 @@
 ---
 title: The software look is scored per map, and Quake II's worst maps are staging, not the look
 date: 2026-11-30
-scope: genres/brush/app/
+scope: kits/brush/app/
 concepts: [r-software, colormap, se-original, within4, quake2, staging, pixel-match]
 ---
 

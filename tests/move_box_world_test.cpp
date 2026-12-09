@@ -1,4 +1,4 @@
-// The box world (genres/move/box_world.hpp): a box dropped onto the floor stops a skin above it
+// The box world (kits/move/box_world.hpp): a box dropped onto the floor stops a skin above it
 // with an upward normal; one swept into a wall stops short of it facing back; a ramp's slanted
 // face answers its own normal at the height its slope says; a box already inside is start-solid
 // (all-solid when it never gets out); a sweep past everything touches nothing; stairs are a box a

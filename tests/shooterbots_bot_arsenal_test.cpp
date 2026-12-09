@@ -1,4 +1,4 @@
-// The reach a bot's loaded weapons give it (genres/shooterbots/bot_arsenal.hpp `loaded_reach`):
+// The reach a bot's loaded weapons give it (kits/shooterbots/bot_arsenal.hpp `loaded_reach`):
 // a blade alone is a reach of its own range, a gun carried with no ammunition adds nothing, and a
 // loaded gun's range is the reach. The fighter turns from a foe kept in sight past a blade's reach
 // (`outreach`): on e1m4 a bot out of shells held a fight with the axe for nine minutes against a

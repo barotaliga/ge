@@ -424,11 +424,14 @@ struct ServerGame {
   // over at each frame, so nothing piles up while no recording runs. With `sv_demo_inputs` 1 a
   // recording keeps them on a commands track whose header names `command_buttons`' bits (from
   // bit 0 up, spaces between: "attack jump use") and the angles' and moves' units (null: the
-  // engine's words). Null: the game's recordings hold no input.
+  // engine's words). Null: the game's recordings hold no input. A game that fills each command's
+  // `weapon` (in hand as it ran) and `fired` (the weapon that shot during it) names its weapons in
+  // `command_weapons`, from number 1 up ("axe shotgun"); null: the header names none.
   void (*tv_commands)(const void* game, std::vector<replay::PlayerCommand>& out) = nullptr;
   const char* command_buttons = "";
   const char* command_view = nullptr;
   const char* command_move = nullptr;
+  const char* command_weapons = nullptr;
 
   // WATCHING A RECORDING (record.hpp, playback.hpp): the game's viewer, started from a keyframe's
   // bytes and stepped by each frame's; how many players it holds; and what one player sees in it,

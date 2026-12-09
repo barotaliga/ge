@@ -1,7 +1,7 @@
 # Shooter's Edge, the engine's second game (docs/shooters-edge.md). Its simulation (sim/) is one
 # static library the labs and the tests link: the native game program, the test arena and the
 # scripted match over genres/shooter's classic loop (skill: shooter), and the adapter that lets a
-# loaded progs (genres/progs) drive that loop (skill: progs), and the host of a C++ mod on the
+# loaded progs (kits/progs) drive that loop (skill: progs), and the host of a C++ mod on the
 # same seam (sim/mod_host.hpp, skill: mod). Its content registry
 # (content/) is data and builds nothing. Its sound (sound/) is a second library: what the game
 # plays on the engine's synth, over the brush world's leaves. Its server (server/) is a library and
@@ -176,7 +176,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
                                                                         -Wno-bitwise-instead-of-logical)
 endif()
 
-# Its bots (bots/): the pilot (genres/shooterbots/pilot.hpp) played on the game's maps, on the nav
+# Its bots (bots/): the pilot (kits/shooterbots/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
 # `se-pilot` lab (skills: shooter, bots).
 file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp)
@@ -342,12 +342,12 @@ ge_add_mod(shooters_edge_mod_vampire NAME vampire VERSION 1.0.0 GAME shooters_ed
 ge_add_mod(shooters_edge_rules_arena NAME arena VERSION 1.0.0 GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_ARENA} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_arena.cpp
-  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres)
+  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits)
 ge_add_mod(shooters_edge_rules_campaign_package NAME campaign VERSION 1.0.0
   GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_CAMPAIGN} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_campaign.cpp
-  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres)
+  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits)
 target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES_CAMPAIGN=1)
 
 # Its client (client/): the listen server and its local player (listen.hpp), the search path over
@@ -360,7 +360,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_effect_meshes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_models|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_effect_meshes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_models|ragdolls|burning|demo_video|title|map_load)\.cpp$")
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
@@ -408,14 +408,15 @@ if(GE_GPU AND TARGET ge_brush_app)
       client/world_fx_scene.cpp client/world_fx_screen.cpp client/world_fx_shells.cpp
       client/world_fx_wounds.cpp
       client/world_fx_shot.cpp client/world_lasers.cpp client/world_materials.cpp
-      client/world_models.cpp client/burning.cpp
+      client/world_models.cpp client/ragdolls.cpp client/burning.cpp
       client/demo_video.cpp client/title.cpp client/map_load.cpp)
   se_drop_unbuilt(se_client_gpu_sources)
   add_library(shooters_edge_client_gpu STATIC ${se_client_gpu_sources})
   target_link_libraries(shooters_edge_client_gpu PUBLIC shooters_edge_client shooters_edge_app
                                                         shooters_edge_livemap
                                                         ge_brush_app shooters_edge_enhance ge_render
-                                                        ge_ui ge_morph ge_play ge_detail)
+                                                        ge_ui ge_morph ge_play ge_detail
+                                                        ge_ragdoll)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_client_gpu)
 endif()
 # The maps' stills under the hub's match cards (hub/still.cpp): each map drawn from its intermission
@@ -427,7 +428,7 @@ if(TARGET shooters_edge_client_gpu)
   target_link_libraries(shooters_edge_hub_gpu PUBLIC shooters_edge_hub shooters_edge_client_gpu)
   ge_source_stamp(shooters_edge_hub_gpu still_code_stamp CONSTANT kStillCodeStamp SHADERS
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
-                       genres/brush games/shooters_edge/classic/app engine/render engine/gpu)
+                       kits/brush games/shooters_edge/classic/app engine/render engine/gpu)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_hub_gpu)
   target_link_libraries(shooters_edge_hub_bin PRIVATE shooters_edge_hub_gpu)
   target_compile_definitions(shooters_edge_hub_bin PRIVATE SE_HUB_STILLS=1)
@@ -469,7 +470,8 @@ endif()
 if(TARGET ge_gamecli)
   add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp
-                                           cli/bots_train.cpp cli/archive_source.cpp)
+                                           cli/bots_train.cpp cli/bots_keys.cpp
+                                           cli/archive_source.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
                                                      shooters_edge_classic shooters_edge_sim)
   # `hotspots` draws its pictures over the live map's plate where that is built (cli/hotspots.hpp).

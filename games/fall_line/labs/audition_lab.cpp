@@ -156,7 +156,7 @@ void beds(ge::lab::Lab& lab) {
     if (m[i].peak_db > -0.5f) {
       lab.fail(
           std::string("bed-") + kMoments[i].id + " reaches " + fmt(m[i].peak_db, 1) + " dBFS peak",
-          "A bed sits well under the limiter: take its levels down in genres/skier/app/. "
+          "A bed sits well under the limiter: take its levels down in kits/skier/app/. "
           "Skill: audio.");
     }
   }
@@ -182,7 +182,7 @@ void beds(ge::lab::Lab& lab) {
   if (m[0].loudest_db > -60) {
     lab.fail(
         "stood still the bed is at " + fmt(m[0].loudest_db, 1) + " dBFS",
-        "Nothing sounds at rest in still air: read the ramps in genres/skier/app/. Skill: audio.");
+        "Nothing sounds at rest in still air: read the ramps in kits/skier/app/. Skill: audio.");
   }
 }
 
@@ -250,7 +250,7 @@ const ge::lab::LabSpec kSpec{
     "audition",
     ge::lab::LabKind::sim,
     "game:fall_line",
-    "games/fall_line/sound (the bank, the route), genres/skier/app (the beds)",
+    "games/fall_line/sound (the bank, the route), kits/skier/app (the beds)",
     "audio",
     "What does every sound in Fall Line's bank, every moment of its ride bed and a whole run "
     "sound like, metered, with no speakers?",

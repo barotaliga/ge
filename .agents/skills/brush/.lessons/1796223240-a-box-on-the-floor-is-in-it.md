@@ -1,7 +1,7 @@
 ---
 title: A box placed exactly on a floor is in the solid by the position test: lift it before asking
 date: 2026-12-02
-scope: genres/brush/trace_q3.cpp, genres/brush/labs/collision_view.cpp
+scope: kits/brush/trace_q3.cpp, kits/brush/labs/collision_view.cpp
 concepts: [trace, position-test, start-solid, spawn, slice, lab]
 ---
 

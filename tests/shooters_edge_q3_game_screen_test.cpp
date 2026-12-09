@@ -19,6 +19,7 @@
 #include "console/view.hpp"
 #include "hud/net_graph.hpp"
 #include "shooter/controls.hpp"
+#include "shooter/demo_transport.hpp"
 #include "shooter/mouse_feel.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
@@ -128,6 +129,41 @@ TEST(the_matchs_half_names_every_player_with_a_head_and_a_picture) {
   CHECK(in.faces[1].name.empty() && !in.faces[1].playing);
   CHECK(in.faces[2].head_icon == "models/players/sarge/icon_default" && !in.faces[2].playing);
   CHECK(in.frag_limit == 20 && in.leader == 7 && in.runner_up == 3 && in.level_start == 1000);
+}
+
+TEST(the_match_joined_is_kept_for_the_in_game_pages_and_their_lines) {
+  client::DemoState ds = frame(5000);
+  ds.names[0] = "Visor";
+  ds.names[3] = "^1Anarki";
+  client::Q3DemoView view = *client::q3_demo_view(ds);  // a copy the test can change
+  view.game_type = 4;
+  view.cards[0].team = 1;
+  view.cards[3] = {.team = 1, .bot_skill = 3};
+  hud::Q3Roster roster;
+  roster.players.resize(9);  // what the last frame held goes
+  client::q3_roster_of(ds, view, roster);
+  CHECK(roster.players.size() == 2 && roster.own_slot == view.player.client);
+  CHECK(roster.game_type == 4 && roster.players[1].slot == 3 && roster.players[1].bot_skill == 3);
+
+  // The in-game pages' lines: a bot sent away by its slot on the server this machine started,
+  // an order said in team chat.
+  hud::q3_roster() = roster;
+  hud::q3_roster().own_slot = 0;
+  ge::console::Console con;
+  std::vector<std::string> sent;
+  for (const char* word : {"hostline", "say_team"})
+    con.add_command(word, "", [&sent, word](ge::console::Console&, const ge::console::Args& a) {
+      sent.push_back(std::string(word) + " " + a.rest(0));
+    });
+  client::add_q3_roster_commands(con);
+  con.execute("kickbot Anarki");
+  con.execute("kickbot Doom");
+  con.execute("teamorder Anarki CampHere");
+  con.execute("teamorder Everyone IAmTheLeader");
+  const std::vector<std::string> want = {"hostline clientkick 3", "say_team \"Anarki camp here\"",
+                                         "say_team \"i am the leader\""};
+  CHECK(sent == want);
+  hud::q3_roster() = {};
 }
 
 TEST(a_centre_message_is_remembered_once_and_the_memory_starts_over_with_the_recording) {
@@ -289,6 +325,23 @@ TEST(the_games_mouse_sound_console_and_graph_names_set_ours) {
   c.execute("timegraph 1; debuggraph 1; graphheight 48; graphscale 2; graphshift -4\n");
   CHECK(shared.time_graph && shared.debug_graph && shared.graph_height == 48);
   CHECK(shared.graph_scale == 2 && shared.graph_shift == -4);
+}
+
+TEST(the_games_demo_freeze_holds_the_demo_playing) {
+  ge::console::Console c;
+  ge::shooter::DemoTransport t;
+  ge::shooter::add_demo_transport(c, t, {});
+  c.cvars().set_layer("game:q3");
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  c.execute("cl_freezeDemo 1\n");
+  CHECK(t.paused);
+  c.execute("cl_freezeDemo 1; demo_pause 1\n");  // held already: still held
+  CHECK(t.paused);
+  c.execute("cl_freezeDemo 0\n");
+  CHECK(!t.paused);
+  c.execute("demo_pause\n");  // ours alone still turns it over
+  CHECK(t.paused);
 }
 
 TEST(the_graph_along_the_bottom_is_drawn_over_the_games_screen) {

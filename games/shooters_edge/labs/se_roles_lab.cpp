@@ -1,14 +1,17 @@
 // The `se-roles` lab: who held what in a recorded team match, and the team's plan over time
-// (genres/shooterbots/roles.hpp): every player's track read off a multiview recording, the map's
-// key items as the areas, each player's role every 0.5 s and each team's strategy, as a table and a
+// (kits/shooterbots/roles.hpp): every player's track read off a multiview recording, the map's
+// key items as the areas, each player's role every 0.5 s and each team's plan, as a table and a
 // timeline. With no recording it runs a made-up match of two teams (the smoke).
 //
 // ge:summary Lab: players' roles (an area held, or roaming) and each team's plan off a recording
-// ge:keywords lab roles holding area-held team-strategy camp take free multiview timeline m82h
+// ge:keywords lab roles holding area-held team-plan camp take free multiview timeline m82h
+// ge:keywords item-clock strategy-rows
 // ge:skill shooterbots labs
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -17,6 +20,8 @@
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
+#include "shooterbots/match_strategy.hpp"
+#include "shooterbots/net_view.hpp"
 #include "shooterbots/roles.hpp"
 #include "shooterbots/team_talk.hpp"
 #include "shooters_edge/bots/talk.hpp"
@@ -53,6 +58,7 @@ struct Player {
   std::string name, team;  // plain text
   std::vector<sb::RolePoint> track;
   std::vector<sb::HeldArea> roles;
+  std::vector<int32_t> frags;  // beside each track point
 };
 
 // The key items a team holds, by classname (Quake's; a map's own spawnflags aside).
@@ -109,6 +115,7 @@ void made_up(std::vector<Player>& players, std::vector<sb::KeyArea>& areas) {
         at = pace(areas[2].centre, t);
       }
       p.track.push_back({t, at});
+      p.frags.push_back(i < 4 ? static_cast<int32_t>(t / 20) : static_cast<int32_t>(t / 30));
     }
     players.push_back(std::move(p));
   }
@@ -145,10 +152,49 @@ void team_lines(const std::vector<cl::DemoPrint>& prints, double now, std::vecto
   }
 }
 
+// The timed items whose clocks a strategy row carries, in its column order.
+constexpr const char* kClockKinds[] = {"quad", "pent", "ra", "ya", "mh"};
+constexpr size_t kClocks = std::size(kClockKinds);
+
+// The timed items' clocks at a moment: for each kind, the seconds since the map's last one of
+// that kind was taken (0 while one stands, -1 when the map has none), off the recording's own
+// entities: an item stands while an entity with a model is on its spot.
+struct ItemClock {
+  double t = 0;
+  std::array<float, kClocks> gone{};
+};
+
+// Is an entity with a model standing on the key area's spot (the item, dropped to the floor)?
+bool item_stands(const cl::DemoState& s, const sb::KeyArea& a) {
+  for (const cl::DemoEntity& e : s.entities) {
+    if (!e.present || e.model == 0) continue;
+    const float dx = e.origin.x - a.centre.x, dy = e.origin.y - a.centre.y;
+    const float dz = e.origin.z - a.centre.z;
+    if (dx * dx + dy * dy < 24 * 24 && dz < 16 && dz > -64) return true;
+  }
+  return false;
+}
+
 bool from_recording(const std::string& path, const std::string& basedir, const std::string& game,
                     std::vector<Player>& players, std::vector<sb::KeyArea>& areas, std::string& map,
-                    std::vector<Line>& lines, std::string& error) {
+                    std::vector<Line>& lines, std::vector<ItemClock>& clocks, std::string& error) {
   map.clear();
+  cl::SearchPath files;
+  if (!cl::open_game_dir(basedir, game, files, error)) return false;
+  // The map's key areas, once its name is known (the first frame); each one's time taken.
+  const auto load_areas = [&](const std::string& name) {
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> bsp = cl::find_file(files, "maps/" + name + ".bsp", store);
+    std::unique_ptr<cl::LoadedMap> loaded =
+        bsp.empty() ? nullptr : cl::map_from_bytes(bsp, name, error);
+    if (!loaded) {
+      error = "no maps/" + name + ".bsp under " + basedir + (error.empty() ? "" : ": " + error);
+      return false;
+    }
+    areas = key_areas(loaded->spec.entities);
+    return true;
+  };
+  std::vector<double> taken;  // by area: when its item went (-1 standing)
   std::vector<uint8_t> bytes = la::read_whole(path);
   if (bytes.empty()) {
     error = "cannot read " + path;
@@ -165,41 +211,54 @@ bool from_recording(const std::string& path, const std::string& basedir, const s
     const cl::TimedemoStep st = cl::timedemo_step(t, error);
     if (st == cl::TimedemoStep::error) return false;
     if (st == cl::TimedemoStep::end) break;
-    if (map.empty()) map = s.map;
+    if (map.empty() && !s.map.empty()) {
+      map = s.map;
+      if (!load_areas(map)) return false;
+      taken.assign(areas.size(), -1);
+    }
     if (s.map != map) break;  // the first level only
     const double now = t.timeline.t;
     team_lines(t.heard.prints, now, lines);
     t.heard.clear();
     if (now < next || s.intermission || s.paused) continue;
     next = now + 0.1;
+    ItemClock clock{now, {}};
+    clock.gone.fill(-1);
+    for (size_t a = 0; a < areas.size(); a++) {
+      const bool stands = item_stands(s, areas[a]);
+      if (stands) taken[a] = -1;
+      if (!stands && taken[a] < 0) taken[a] = now;
+      const std::string kind = kind_of(areas[a].name);
+      for (size_t c = 0; c < kClocks; c++) {
+        if (kind != kClockKinds[c]) continue;
+        const float gone = stands ? 0.0f : static_cast<float>(now - taken[a]);
+        clock.gone[c] = clock.gone[c] < 0 ? gone : std::min(clock.gone[c], gone);
+      }
+    }
+    clocks.push_back(clock);
     for (size_t k = 0; k < s.players.size() && k < 32; k++) {
       const cl::DemoEntity& p = s.players[k];
-      if (!p.present || s.spectator[k] || p.dead || s.names[k].empty() || s.teams[k].empty())
-        continue;
+      if (!p.present || s.spectator[k] || p.dead || s.names[k].empty()) continue;
       const std::string name = plain(s.names[k]);
+      // A duel's sides are its two players: no team, the player's name stands for one.
+      const std::string team = s.teams[k].empty() ? name : plain(s.teams[k]);
       if (index[k] < 0 || players[static_cast<size_t>(index[k])].name != name) {
         index[k] = -1;
         for (size_t j = 0; j < players.size(); j++)
           if (players[j].name == name) index[k] = static_cast<int>(j);
         if (index[k] < 0) {
-          players.push_back({name, plain(s.teams[k]), {}, {}});
+          players.push_back({name, team, {}, {}, {}});
           index[k] = static_cast<int>(players.size()) - 1;
         }
       }
       players[static_cast<size_t>(index[k])].track.push_back({now, p.origin});
+      players[static_cast<size_t>(index[k])].frags.push_back(s.frags[k]);
     }
   }
-  cl::SearchPath files;
-  if (!cl::open_game_dir(basedir, game, files, error)) return false;
-  std::vector<uint8_t> store;
-  const std::span<const uint8_t> bsp = cl::find_file(files, "maps/" + map + ".bsp", store);
-  std::unique_ptr<cl::LoadedMap> loaded =
-      bsp.empty() ? nullptr : cl::map_from_bytes(bsp, map, error);
-  if (!loaded) {
-    error = "no maps/" + map + ".bsp under " + basedir + (error.empty() ? "" : ": " + error);
+  if (map.empty()) {
+    error = path + " holds no level";
     return false;
   }
-  areas = key_areas(loaded->spec.entities);
   return true;
 }
 
@@ -218,10 +277,11 @@ void run(gl::Lab& lab) {
   std::vector<sb::KeyArea> areas;
   std::string map = "made-up", error;
   std::vector<Line> lines;
+  std::vector<ItemClock> clocks;
   if (demo.empty()) {
     made_up(players, areas);
   } else if (!from_recording(demo, lab.arg("basedir"), lab.arg("game"), players, areas, map, lines,
-                             error)) {
+                             clocks, error)) {
     lab.fail("se-roles: " + error,
              "next: pass --demo=<a multiview recording> --basedir=<the folder holding id1>");
     return;
@@ -288,13 +348,13 @@ void run(gl::Lab& lab) {
           const int r = role_at(p, x);
           roles.push_back(r < 0 ? -1 : r);
         }
-      const sb::TeamPlan plan = sb::team_strategy(roles, static_cast<int>(areas.size()));
+      const sb::TeamPlan plan = sb::team_plan(roles, static_cast<int>(areas.size()));
       by_team[ti].push_back(plan);
       n++;
-      if (plan.strategy == sb::Strategy::take) {
+      if (plan.plan == sb::Plan::take) {
         counts[1]++;
         what["take " + areas[static_cast<size_t>(plan.area)].name]++;
-      } else if (plan.strategy == sb::Strategy::camp) {
+      } else if (plan.plan == sb::Plan::camp) {
         counts[2]++;
         std::string a = areas[static_cast<size_t>(plan.area)].name,
                     b = areas[static_cast<size_t>(plan.area2)].name;
@@ -313,6 +373,124 @@ void run(gl::Lab& lab) {
                           to_fixed(100.0 * counts[2] / std::max(n, 1), 0) + "%", best});
   }
   lab.table(plans);
+  // THE MATCH STRATEGY each side followed (match_strategy.hpp), when two sides play: its control
+  // (its share of the held key areas) and frags every step, labelled by the minute ahead.
+  std::vector<std::vector<sb::MatchStrategy>> strategies(teams.size());
+  std::vector<std::vector<sb::SideMoment>> sides(teams.size());
+  if (teams.size() == 2) {
+    // A player's frags at time t: the last known (dead players are not in the track).
+    const auto frags_at = [](const Player& p, double when) {
+      const auto it = std::upper_bound(p.track.begin(), p.track.end(), when,
+                                       [](double v, const sb::RolePoint& q) { return v < q.t; });
+      return it == p.track.begin() ? 0 : p.frags[static_cast<size_t>(it - p.track.begin()) - 1];
+    };
+    for (int step = 0; step * kStepS <= end; step++) {
+      const double x = step * kStepS;
+      std::vector<std::vector<bool>> held(2, std::vector<bool>(areas.size(), false));
+      int32_t frags[2] = {0, 0};
+      for (const Player& p : players) {
+        const size_t ti = p.team == teams[0] ? 0 : 1;
+        const int r = role_at(p, x);
+        if (r >= 0) held[ti][static_cast<size_t>(r)] = true;
+        frags[ti] += frags_at(p, x);
+      }
+      int count[2] = {0, 0};
+      for (size_t ti = 0; ti < 2; ti++)
+        for (const bool h : held[ti]) count[ti] += h ? 1 : 0;
+      for (size_t ti = 0; ti < 2; ti++) {
+        const int all = count[0] + count[1];
+        sides[ti].push_back(
+            {x, all > 0 ? static_cast<float>(count[ti]) / static_cast<float>(all) : 0.5f,
+             frags[ti]});
+      }
+    }
+    for (size_t ti = 0; ti < 2; ti++)
+      strategies[ti] = sb::match_strategies(sides[ti], sides[1 - ti]);
+    gl::LabTable st{
+        "each side's match strategy on " + map + " (share of the moments with a minute after them)",
+        {"side", "hold", "retake", "trade", "give", "control"},
+        {}};
+    int labelled = 0;
+    for (size_t ti = 0; ti < 2; ti++) {
+      int counts[sb::kMatchStrategies] = {}, n = 0;
+      double control = 0;
+      for (size_t i = 0; i < strategies[ti].size(); i++) {
+        control += sides[ti][i].control;
+        if (strategies[ti][i] == sb::MatchStrategy::none) continue;
+        counts[static_cast<int>(strategies[ti][i])]++;
+        n++;
+      }
+      labelled += n;
+      std::vector<std::string> row = {teams[ti]};
+      for (int c : counts) row.push_back(to_fixed(100.0 * c / std::max(n, 1), 0) + "%");
+      row.push_back(to_fixed(100.0 * control /
+                                 static_cast<double>(std::max<size_t>(strategies[ti].size(), 1)),
+                             0) +
+                    "%");
+      st.rows.push_back(row);
+    }
+    lab.table(st);
+    lab.metric("strategy-moments", static_cast<double>(labelled), "count");
+    // STRATEGY ROWS (`--strategy-rows`): every labelled moment of each side, what a strategy head
+    // would see then and the label. Columns: map, side, t, the side's size, time left (to the
+    // recording's end) in s, its lead in frags, its control, its plan (0 free, 1 take, 2 camp), the
+    // label (0 hold, 1 retake, 2 trade, 3 give); then what its members last typed, as the bot's
+    // view keeps it (`net_hear`): the alarm (0 none or stale past 30 s, 1 danger, 2 enemy, 3 safe,
+    // 4 coming), the status's health and armour (-1 none or stale), the seconds since the side
+    // last typed (-1 never); then the timed items' clocks off the recording (`ItemClock`: quad,
+    // pent, ra, ya, mh, each the seconds since taken, 0 standing, -1 none on the map). Typed
+    // timers are left out: 52 of 37,284 real team lines are one.
+    if (const std::string path = lab.arg("strategy-rows"); !path.empty()) {
+      const auto side_of = [&](const std::string& speaker) -> int {
+        for (const Player& p : players)
+          if (p.name == speaker) return p.team == teams[0] ? 0 : 1;
+        return -1;
+      };
+      std::FILE* f = std::fopen(path.c_str(), "a");
+      if (f == nullptr) {
+        lab.fail("se-roles: cannot write " + path, "next: pass --strategy-rows=<a writable file>");
+        return;
+      }
+      for (size_t ti = 0; ti < 2; ti++) {
+        int size = 0;
+        for (const Player& p : players) size += p.team == teams[ti] ? 1 : 0;
+        sb::NetTalk talk;
+        double last_line = -1;
+        size_t next_line = 0;
+        for (size_t i = 0; i < strategies[ti].size(); i++) {
+          const sb::SideMoment& m = sides[ti][i];
+          for (; next_line < lines.size() && lines[next_line].t <= m.t; next_line++) {
+            const Line& l = lines[next_line];
+            if (side_of(l.speaker) != static_cast<int>(ti)) continue;
+            sb::net_hear(talk, shooters_edge::bots::parse_say(l.text), l.t);
+            last_line = l.t;
+          }
+          if (strategies[ti][i] == sb::MatchStrategy::none) continue;
+          const sb::Plan plan = i < by_team[ti].size() ? by_team[ti][i].plan : sb::Plan::free;
+          const int plan_kind = plan == sb::Plan::take ? 1 : plan == sb::Plan::camp ? 2 : 0;
+          const auto fresh = [&](double at, double within) { return at >= 0 && m.t - at < within; };
+          const int alarm =
+              fresh(talk.alarm_t, sb::kNetTalkFreshS) ? static_cast<int>(talk.alarm) : 0;
+          const bool status = fresh(talk.status_t, sb::kNetTalkFreshS);
+          std::fprintf(
+              f, "%s\t%s\t%s\t%d\t%s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%s", map.c_str(),
+              teams[ti].c_str(), to_fixed(m.t, 1).c_str(), size, to_fixed(end - m.t, 1).c_str(),
+              m.frags - sides[1 - ti][i].frags, to_fixed(m.control, 3).c_str(), plan_kind,
+              static_cast<int>(strategies[ti][i]), alarm, status ? talk.health : -1,
+              status ? talk.armour : -1, to_fixed(last_line < 0 ? -1 : m.t - last_line, 1).c_str());
+          // The clocks at the moment: the last kept at or before it.
+          const auto at = std::upper_bound(clocks.begin(), clocks.end(), m.t,
+                                           [](double v, const ItemClock& c) { return v < c.t; });
+          for (size_t c = 0; c < kClocks; c++) {
+            const float gone = at == clocks.begin() ? -1.0f : std::prev(at)->gone[c];
+            std::fprintf(f, "\t%s", to_fixed(static_cast<double>(gone), 1).c_str());
+          }
+          std::fputc('\n', f);
+        }
+      }
+      std::fclose(f);
+    }
+  }
   // WHAT PLAYERS TYPED AGAINST WHAT WAS READ: a line saying where its speaker is ("ra safe",
   // "@ quad", "took mega") names an item; was he read as holding an area of that kind then, near
   // one at all, holding another, or roaming? A typed plan is held against the team's read plan
@@ -341,7 +519,7 @@ void run(gl::Lab& lab) {
   for (const Line& l : lines) {
     const Player* p = player_of(l.speaker);
     const sb::Said said = shooters_edge::bots::parse_say(l.text);
-    if (said.kind == sb::SayKind::plan && said.strategy != sb::Strategy::none && p != nullptr) {
+    if (said.kind == sb::SayKind::plan && said.plan != sb::Plan::none && p != nullptr) {
       plans_typed++;
       std::vector<sb::HeldArea> roles;
       for (const Player& q : players)
@@ -349,8 +527,7 @@ void run(gl::Lab& lab) {
           const int r = role_at(q, l.t + 15);
           if (r != -2) roles.push_back(r);
         }
-      plans_kept +=
-          sb::team_strategy(roles, static_cast<int>(areas.size())).strategy == said.strategy;
+      plans_kept += sb::team_plan(roles, static_cast<int>(areas.size())).plan == said.plan;
       continue;
     }
     if (said.kind != sb::SayKind::report && said.kind != sb::SayKind::safe &&
@@ -443,11 +620,9 @@ void run(gl::Lab& lab) {
           row += "\t" + to_fixed(best < 0 ? 2.0 : best / 2048.0, 3) + "\t" +
                  to_fixed(holding[k] / 4.0, 2) + "\t" + (within ? "1" : "0");
         }
-        const sb::TeamPlan plan = sb::team_strategy(team, static_cast<int>(areas.size()));
-        const int strategy = plan.strategy == sb::Strategy::take   ? 1
-                             : plan.strategy == sb::Strategy::camp ? 2
-                                                                   : 0;
-        row += "\t" + std::to_string(kind_index(p.roles[i])) + "\t" + std::to_string(strategy) +
+        const sb::TeamPlan plan = sb::team_plan(team, static_cast<int>(areas.size()));
+        const int plan_kind = plan.plan == sb::Plan::take ? 1 : plan.plan == sb::Plan::camp ? 2 : 0;
+        row += "\t" + std::to_string(kind_index(p.roles[i])) + "\t" + std::to_string(plan_kind) +
                "\t" + std::to_string(kind_index(plan.area)) + "\t" +
                std::to_string(kind_index(later)) + "\n";
         std::fputs(row.c_str(), f);
@@ -462,7 +637,7 @@ void run(gl::Lab& lab) {
 
   // The timeline: a row a player, a row a team's plan; each area its colour, roaming pale.
   const int left = 150, width = 900, rowh = 18;
-  const int rows = static_cast<int>(players.size() + teams.size()) + 1;
+  const int rows = static_cast<int>(players.size() + 2 * teams.size()) + 2;
   gl::Picture pic =
       gl::create_picture(left + width + 20, 60 + rows * (rowh + 4) + 40, {250, 249, 246, 255});
   gl::draw_text(pic, 10, 10, "WHO HELD WHAT ON " + map + " (" + to_fixed(end / 60, 1) + " MIN)",
@@ -496,9 +671,9 @@ void run(gl::Lab& lab) {
     gl::draw_text(pic, 10, y + 5, "TEAM " + teams[ti].substr(0, 8), {40, 40, 40, 255});
     double x = 0;
     for (const sb::TeamPlan& plan : by_team[ti]) {
-      if (plan.strategy == sb::Strategy::take) {
+      if (plan.plan == sb::Plan::take) {
         bar(x, plan.area);
-      } else if (plan.strategy == sb::Strategy::camp) {
+      } else if (plan.plan == sb::Plan::camp) {
         const gl::Rgba a = colour(plan.area), b = colour(plan.area2);
         gl::fill_rect(pic, x_of(x), y, x_of(x + kStepS) - x_of(x) + 0.5, rowh / 2.0, a);
         gl::fill_rect(pic, x_of(x), y + rowh / 2.0, x_of(x + kStepS) - x_of(x) + 0.5, rowh / 2.0,
@@ -507,6 +682,20 @@ void run(gl::Lab& lab) {
         bar(x, -1);
       }
       x += kStepS;
+    }
+    y += rowh + 4;
+  }
+  // Each side's match strategy below its plan: hold green, retake blue, trade amber, give red.
+  static const gl::Rgba kStrategy[] = {
+      {60, 160, 110, 255}, {64, 120, 200, 255}, {222, 170, 40, 255}, {196, 72, 60, 255}};
+  for (size_t ti = 0; ti < strategies.size(); ti++) {
+    if (strategies[ti].empty()) continue;
+    gl::draw_text(pic, 10, y + 5, "PLAYS " + teams[ti].substr(0, 8), {40, 40, 40, 255});
+    for (size_t i = 0; i < strategies[ti].size(); i++) {
+      if (strategies[ti][i] == sb::MatchStrategy::none) continue;
+      const double x = static_cast<double>(i) * kStepS;
+      gl::fill_rect(pic, x_of(x), y, x_of(x + kStepS) - x_of(x) + 0.5, rowh,
+                    kStrategy[static_cast<int>(strategies[ti][i])]);
     }
     y += rowh + 4;
   }
@@ -523,12 +712,24 @@ void run(gl::Lab& lab) {
   }
   gl::fill_rect(pic, kx, y, 12, 12, {225, 222, 215, 255});
   gl::draw_text(pic, kx + 16, y + 3, "roaming", {40, 40, 40, 255});
+  if (teams.size() == 2) {
+    kx = 10;
+    y += 20;
+    for (int k = 0; k < sb::kMatchStrategies; k++) {
+      const std::string name = sb::match_strategy_name(static_cast<sb::MatchStrategy>(k));
+      gl::fill_rect(pic, kx, y, 12, 12, kStrategy[k]);
+      gl::draw_text(pic, kx + 16, y + 3, name, {40, 40, 40, 255});
+      kx += 30 + gl::text_width(name);
+    }
+  }
   lab.shot({"roles-" + map,
             "WHO HELD WHAT ON " + map,
             "A row a player: each moment coloured by the key area he held (half of the " +
                 to_fixed(rules.window_s, 0) + " s before it within " + to_fixed(radius, 0) +
                 " units of the item), pale when roaming. Below, each team's plan: one colour is "
-                "TAKE (most of the team on one area), two halves CAMP (two areas held).",
+                "TAKE (most of the team on one area), two halves CAMP (two areas held). Last, each "
+                "side's match strategy read off the minute after: HOLD its control, RETAKE it, "
+                "or lacking it TRADE frags evenly or GIVE ground.",
             to_fixed(seen_total > 0 ? 100.0 * held_total / seen_total : 0, 0) +
                 "% of the players' time was spent holding a key area",
             {{"demo", demo.empty() ? "made up" : demo}}},
@@ -539,10 +740,11 @@ const gl::LabSpec kSpec{
     "se-roles",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/shooterbots/roles.hpp (games/shooters_edge/labs/se_roles_lab.cpp)",
+    "kits/shooterbots/roles.hpp (games/shooters_edge/labs/se_roles_lab.cpp)",
     "bots",
-    "Who held which key area in a recorded team match, and what was each team's plan (take, camp "
-    "or free) over time, read off the players' tracks alone?",
+    "Who held which key area in a recorded team match, what was each team's plan (take, camp "
+    "or free) over time, and which match strategy did each side follow (hold, retake, trade, "
+    "give), read off the players' tracks and frags alone?",
     {
         {"demo", "", "a multiview recording (empty: a made-up 4 on 4)"},
         {"basedir", "", "a folder holding the game folder, for the map's items"},
@@ -552,6 +754,8 @@ const gl::LabSpec kSpec{
         {"speed", "0", "and the average speed there under which it is held, units/s (0: any)"},
         {"radius", "512", "an area's radius around its item, units"},
         {"rows", "", "append each player's where-to-go rows to this file (tab-separated)"},
+        {"strategy-rows", "",
+         "append each side's match strategy rows to this file (tab-separated)"},
     },
     "",
     run,

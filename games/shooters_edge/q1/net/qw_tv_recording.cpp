@@ -53,7 +53,7 @@ size_t record_size(const std::vector<uint8_t>& b, size_t at, int cmd_size) {
   } else if (type == 1) {
     if (at + 9 > b.size()) return 0;
     const uint32_t len = u32_at(b, at + 5);
-    if (len < 8 || len > kMostPacket) return 0;
+    if (!client::client_packet_ok(b, at + 9, len, kMostPacket)) return 0;
     n += 4 + len;
   } else {
     return 0;

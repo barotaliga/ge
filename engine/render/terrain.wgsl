@@ -1,6 +1,6 @@
 // THE GROUND'S DEFAULT MATERIAL (render/terrain.hpp): the game's albedo lit by the sun and the
 // sky, the shape every material starts from. A game with a material of its own hands
-// `TerrainSource::shader` instead (Fall Line's snow: genres/mountain/app/snow.wgsl).
+// `TerrainSource::shader` instead (Fall Line's snow: kits/mountain/app/snow.wgsl).
 #include "render/wgsl/terrain_draw.wgsl"
 
 @fragment

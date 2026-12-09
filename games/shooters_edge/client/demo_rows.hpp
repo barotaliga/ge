@@ -1,4 +1,4 @@
-// A CLIENT RECORDING READ INTO TRAINING ROWS for the bots' net (genres/shooterbots/net_view.hpp,
+// A CLIENT RECORDING READ INTO TRAINING ROWS for the bots' net (kits/shooterbots/net_view.hpp,
 // docs/goals/M82.md): every command the recording player sent while alive and playing becomes a
 // row of what he could see of his place in the map (the net's view) and what his hands did (the
 // net's answer). A client recording alone keeps the commands themselves (`DemoState::commands`),
@@ -51,6 +51,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <vector>
@@ -74,7 +75,9 @@ struct RowSample {
   ge::shooterbots::NetAction action;
   ge::shooterbots::NetMatch match;
   ge::shooterbots::NetArms arms;  // what he carries (not known from a server recording yet)
+  ge::shooterbots::NetTalk talk;  // what his mates last said (their team lines; times as `t`)
   int segment = 0;
+  float sure = 1;  // how sure the hands are (1 read off commands; a guess's odds, mvd_keys.hpp)
 };
 
 struct RowTrack {
@@ -88,6 +91,10 @@ struct RowRead {
   std::string player;            // the recording player's name
   int64_t frames = 0, commands = 0;
   double seconds = 0;
+  // His mates' team lines heard, those that say something of a place (`net_spot_of`), and those
+  // whose place was found on the map (an item the recording shows, a place name it carries or the
+  // map's `.loc` file names: `RowLocs`).
+  int64_t lines = 0, lines_placed = 0, lines_found = 0;
 };
 
 // The match clock `match_of` keeps over one level.
@@ -96,6 +103,11 @@ struct MatchClock {
   double level_t = -1;  // the level's first frame
   std::string status;   // the `status` key last seen
 };
+
+// What a player carries by his stats (QuakeWorld's), and the weapon slot in his hand (1..8; 0
+// when the stats name none).
+ge::shooterbots::NetArms arms_of_stats(const int32_t (&stats)[kStatCount]);
+int weapon_slot_of_stats(const int32_t (&stats)[kStatCount]);
 
 // The match round `slot` in the frame `s` holds.
 ge::shooterbots::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock);
@@ -106,15 +118,26 @@ struct RowSet {
   int64_t rows() const { return static_cast<int64_t>(picks.size()) / ge::shooterbots::kNetHeads; }
 };
 
+// A map's place names from outside the recording (its `.loc` file: the game's `locs/<map>.loc`, or
+// a folder of them), added to `out`; the reader asks once a level. Empty: the recording's alone.
+using RowLocs = std::function<void(const std::string& map, ge::shooter::Locs& out)>;
+
 // `opened` (a client recording as `open_demo` left it) read to its end. False with the reason
 // and the next step when it is another format or a frame does not read.
-bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error);
-// `track`'s rows in `world` (its map's), added to `out`.
-void rows_of_track(const ge::shooter::MoveWorld& world, const RowTrack& track, RowSet& out);
+bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error,
+                     const RowLocs& locs = {});
+// `track`'s rows in `world` (its map's), added to `out`: a row for each sample at least `least`
+// sure (every sample still sets the goals of the rows before it).
+void rows_of_track(const ge::shooter::MoveWorld& world, const RowTrack& track, RowSet& out,
+                   float least = 0);
 // The rows file's header, and `rows` as its rows.
 inline constexpr int kRowsBlock = 65536;
 std::vector<uint8_t> rows_header();
 void append_rows(const RowSet& rows, std::vector<uint8_t>& file);
+// The same file for another view (the keys model's, mvd_keys.hpp): its version, its inputs and
+// its heads' sizes; `rows` holds `inputs` floats and `head_sizes.size()` picks a row.
+std::vector<uint8_t> rows_header_of(uint32_t version, int inputs, std::span<const int> head_sizes);
+void append_rows_of(const RowSet& rows, int inputs, int heads, std::vector<uint8_t>& file);
 // A rows file read back into `out` (its views through the halves). False with the reason and the
 // next step when it is not a rows file, is of another view than this build's, or is damaged.
 bool read_rows(std::span<const uint8_t> file, RowSet& out, std::string& error);

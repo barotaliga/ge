@@ -92,7 +92,7 @@ void run(gl::Lab& lab) {
     scratch = fs::temp_directory_path() / "ge_lab_se_q3_join";
     if (!write_install(scratch, error)) {
       lab.fail("se-q3-join: the fixture's map was not written: " + error,
-               "next: read genres/brush/write.hpp's `write_bsp`; skill: brush");
+               "next: read kits/brush/write.hpp's `write_bsp`; skill: brush");
       return;
     }
     root = scratch.string();

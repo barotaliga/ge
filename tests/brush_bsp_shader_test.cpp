@@ -1,4 +1,4 @@
-// THE BRUSH WORLD'S SHADER, CUT BY LOOK (genres/brush/app/bsp.wgsl, bsp_draw.hpp's
+// THE BRUSH WORLD'S SHADER, CUT BY LOOK (kits/brush/app/bsp.wgsl, bsp_draw.hpp's
 // `world_entries`): every pipeline of the world is compiled from an entry point that reaches only
 // its own look's code, so the source a GPU's compiler is handed for one look holds nothing of
 // another, and a look added to the shader grows no other look's pipeline. The shader compiler

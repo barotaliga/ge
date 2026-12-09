@@ -1,4 +1,4 @@
-// The light on what moves through a 46 map (genres/brush/app/grid_light.hpp): the light grid
+// The light on what moves through a 46 map (kits/brush/app/grid_light.hpp): the light grid
 // read at a place (the eight points blended, points in walls left out and made up for, a place
 // outside the box, the stored light shifted up, the way the light comes from), an entity's light
 // (the fixed least light, the cap, the way turned into its axes, a map with no grid) and a

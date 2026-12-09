@@ -35,10 +35,10 @@ contact or one world's cover are in that plugin or game.
 | `engine/snow/` | No GPU, simulation code: the layer (region, ground, cover, the deformed tiles), the one `sample` query and its batch form, `press` and the imprint record, the contact laws, the snow kinds, time (new snow, settling, filling, grooming, melt), the tiers and the budget, the snapshot |
 | `engine/render/snow*` | The snow drawn: the cover and deformation mirrored on the GPU, the shared snow light model (WGSL), the fine marks (sub-cell grooves, the trail maps generalised), the displaced near patch, snow as a sheet over any ground, snow on meshes |
 | `engine/audio/` | Snow's voices: the crunch of a step or a tyre by density and temperature (the squeak of cold dry snow), the hiss of a sliding base |
-| `genres/skier/` | The ski's contact: its planing law and tuned numbers, stated through the engine's laws; the skier's prints (`skier/app/tracks.hpp` becomes a caller of `press`) |
-| `genres/snowmobile/` | The tread's and the skis' contact, the trench |
-| `genres/mountain/` | A mountain's cover: the piste's packed share (R10), the drifts (R17), the kept ground round the lifts, machine snow; the corduroy and the lanes as the mountain's addition to the engine's snow material |
-| `genres/shooter/`, `genres/brush/` (M18) | A brush world's snow regions from its top faces; the boot's imprint and the footstep |
+| `kits/skier/` | The ski's contact: its planing law and tuned numbers, stated through the engine's laws; the skier's prints (`skier/app/tracks.hpp` becomes a caller of `press`) |
+| `kits/snowmobile/` | The tread's and the skis' contact, the trench |
+| `kits/mountain/` | A mountain's cover: the piste's packed share (R10), the drifts (R17), the kept ground round the lifts, machine snow; the corduroy and the lanes as the mountain's addition to the engine's snow material |
+| `genres/shooter/`, `kits/brush/` (M18) | A brush world's snow regions from its top faces; the boot's imprint and the footstep |
 | `games/fall_line/` | Which cover a map gets, the free ride's day (traffic, groomers, the fall), the snow dial, the look's tuning |
 
 ## The model: a column of snow over ground

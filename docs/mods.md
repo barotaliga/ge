@@ -7,7 +7,7 @@ page, and Shooter's Edge is Quake that offers hooks (`docs/goals.md` M52). Where
 is not built yet, this page is the plan; change it in the same PR that changes the plan.
 
 This is the engine's OWN mod format, for any game on it. It is not Shooter's Edge's
-compatibility with Quake's mods (`genres/progs`, M18p), which runs an existing
+compatibility with Quake's mods (`kits/progs`, M18p), which runs an existing
 mod's bytecode unchanged: those mods keep working, and this format sits beside them.
 
 ## What a mod is
@@ -518,7 +518,7 @@ program the classic server runs in place of a compiled one
 
 - **The declaration.** The program's form (multiplayer or single-player), its own globals and
   fields by name and type, its strings, and its functions by name with their parameters' sizes.
-  The server lays it out as a compiled program is laid out (`genres/progs/native.hpp`), so the
+  The server lays it out as a compiled program is laid out (`kits/progs/native.hpp`), so the
   game, the bots and the saves find `attack_finished` or `info_player_start` by name as they
   would in bytecode. `state_bytes` is 0: the program's state is its globals and fields, in the
   game's VM, so snapshots, saves and the digest already hold it.

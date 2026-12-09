@@ -55,7 +55,7 @@ A new piece a game must read goes in `games/shooters_edge/classic/enhance/`, nev
 - **Only the classic pack's own steps live here**: finding it, its palette's conventions (the
   fullbright range), what its texture names mean, and wiring its maps to the cache. A technique
   any game could use goes in the engine or the plugin that owns it (the light baker: `engine/`
-  and `genres/brush`, row M40; fog, reflections, glow, eye adaptation: the renderer), and this
+  and `kits/brush`, row M40; fog, reflections, glow, eye adaptation: the renderer), and this
   plugin calls it.
 - **Paths come from the profile.** A stage or reader never writes a folder, an archive name or
   an asset path itself: it asks the source's profile (`profile.hpp`), so a second classic game is a
@@ -81,7 +81,7 @@ A new piece a game must read goes in `games/shooters_edge/classic/enhance/`, nev
 | `classicenhance/models.hpp/.cpp` | The models stage: `enhance_models` (every model as glTF with enhanced skins, sprites' frames as PNGs, the index and `replaced.txt`), `drop_glowing` |
 | `shooters_edge/classic/enhance/replace.hpp` | `kReplacements`: the pack files the engine draws its own effect in place of (file, effect id, keep the glowing parts, why) |
 | `classicenhance/pictures.hpp/.cpp` | The pictures stage: `pack_pictures` (the wad's pictures and font sheet, the `gfx/` pictures; the palette and colour map left out), `picture_rgba` (index 255 see-through, index 0 in the font sheet), `enhance_picture` (upscaled by the textures' upscaler, the see-through texels kept: colours bled out, edge-padded, the font a cell at a time, the mask filtered apart); read back by `cached_picture` under `scr_upscale` |
-| `classicenhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` (a palette game's merged packs), `files_textures` (a full-colour game's maps' face pictures and glows through its search path); a stage with no full-colour half yet is skipped with a note |
+| `classicenhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` (a palette game's merged packs), `files_textures` (a full-colour game's maps' face pictures and glows through its search path); a full-colour game runs every stage in place: its maps rebaked, its WAVs, its model skins into `skins/`, its 2D pictures with their alpha into `pictures/enhanced/` |
 | `shooters_edge/classic/enhance/weapons.hpp/.cpp` | The held weapons (M48b): `held_from_morph` (the eye frame into the held frame, wound back out, the fullbright skin texels as glow), `classic_weapon_row`, `probe_under` (the lightmap under the player, 128 = 1), `muzzle_flash_light`, `flame_lights`, `pack_weapons`, `classic_fire_of` and `classic_fire_frame` (each weapon's muzzle-fire look and rate, the firing frames); the labs `classic-weapons` and `classic-weapons-fire` (GPU) |
 | `shooters_edge/classic/enhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `r_relief`, `r_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `s_upscale`) |
 | `shooters_edge/classic/enhance/shells.hpp/.cpp` | The spent cases (`r_shells`): the hull, brass and heavy brass; each one's bounce (`engine/detail/debris.hpp`'s shapes), its model coloured from the game's palette (`casing_model`), its landing sound by the surface's class (`casing_sound`, named `ce/shell/<case>/<class>/<variant>`); which gun throws which is each game's |
@@ -154,10 +154,10 @@ scratchpad in this container. The release zip's URL is kept in the working area
 
 ## The lightmap stage
 
-The baker (`engine/bake`) and its brush adapter (`genres/brush/rebake.hpp`) are the lightmaps
+The baker (`engine/bake`) and its brush adapter (`kits/brush/rebake.hpp`) are the lightmaps
 work's (rows M40a and M40b); this plugin only wires them to the cache. `light_map` fills
 `RebakeInput` with `texture_means` and `brush::map_bake_lights` (the map's light entities as
-`genres/brush/lights.hpp` reads them: the renderer's point lights read the same, so a light baked
+`kits/brush/lights.hpp` reads them: the renderer's point lights read the same, so a light baked
 and a light drawn live agree) and no sun or sky (the game draws both live, at the map's hour), and
 writes `write_rebaked`'s bytes (GERB version 2: irradiance, direction and the bounce alone). The
 stage's key carries its `LightmapOptions` and the textures stage's key, so new textures rebake.

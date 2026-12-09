@@ -9,21 +9,21 @@ build, check and survey maps. The player meets it as every level they walk; remi
 
 | Layer | File | What it gives |
 | --- | --- | --- |
-| Reader | `genres/brush/read.hpp`, `map.hpp`, `read_parts.hpp` | Every BSP family (29, BSP2, 38, 46) into ONE map view: surfaces, lightmaps, tree, clusters, PVS and PHS, entities, 46's patches tessellated; damage refused with what and where |
-| Reader | `genres/brush/pictures.hpp`, `wal.hpp`, `anim.hpp` | The map's own pictures, the 38 family's wall texture files, texture sequences |
-| Reader | `genres/brush/material.hpp`, `material_lex.hpp`; `games/shooters_edge/classic/content/materials.hpp` | A game's material scripts read into ONE book (stages, blends, colour and alpha sources, moving coordinates, deforms, sky, fog, surface flags), in the order the game lists its scripts, a damaged definition refused with its line; a material as text (`docs/levels.md` § The classic BSP families) |
-| Reader | `genres/brush/lights.hpp`, `light_probe.hpp`, `rebake.hpp` | Light entities, the baked light under a point, the lightmaps rebaked finer with bounce |
-| Reader | `genres/brush/survey.hpp`, `tool.hpp`, `content.hpp` | A map surveyed (leaf cells, liquid bodies, slices, entities near a point), `ge map` / `secli map`, the content scan |
-| Reader | `genres/brush/compile/*.hpp` | The map compiler: a plan, an SVG floor plan or `.map` text to a version 29 map with hulls and light |
-| Reader | `genres/brush/write.hpp` | Fixture maps of every family for tests |
+| Reader | `kits/brush/read.hpp`, `map.hpp`, `read_parts.hpp` | Every BSP family (29, BSP2, 38, 46) into ONE map view: surfaces, lightmaps, tree, clusters, PVS and PHS, entities, 46's patches tessellated; damage refused with what and where |
+| Reader | `kits/brush/pictures.hpp`, `wal.hpp`, `anim.hpp` | The map's own pictures, the 38 family's wall texture files, texture sequences |
+| Reader | `kits/brush/material.hpp`, `material_lex.hpp`; `games/shooters_edge/classic/content/materials.hpp` | A game's material scripts read into ONE book (stages, blends, colour and alpha sources, moving coordinates, deforms, sky, fog, surface flags), in the order the game lists its scripts, a damaged definition refused with its line; a material as text (`docs/levels.md` § The classic BSP families) |
+| Reader | `kits/brush/lights.hpp`, `light_probe.hpp`, `rebake.hpp` | Light entities, the baked light under a point, the lightmaps rebaked finer with bounce |
+| Reader | `kits/brush/survey.hpp`, `tool.hpp`, `content.hpp` | A map surveyed (leaf cells, liquid bodies, slices, entities near a point), `ge map` / `secli map`, the content scan |
+| Reader | `kits/brush/compile/*.hpp` | The map compiler: a plan, an SVG floor plan or `.map` text to a version 29 map with hulls and light |
+| Reader | `kits/brush/write.hpp` | Fixture maps of every family for tests |
 | Shooter kit | `genres/shooter/hull.hpp`, `brush_hull.hpp`, `bsp_world.hpp`, `cells.hpp` (brush) | Clip hulls (from the tree, or built from convex brushes), the version 29 cells as brushes |
-| Shooter kit | `genres/shooter/world.hpp`, `trace.hpp`, `hull_world.hpp`, `genres/brush/trace.hpp` | ONE TRACE for both families: `MoveWorld`'s solids are hulls or `brushes`, so `player_trace`, `box_free`, contents and `point_trace` answer on any map |
+| Shooter kit | `genres/shooter/world.hpp`, `trace.hpp`, `hull_world.hpp`, `kits/brush/trace.hpp` | ONE TRACE for both families: `MoveWorld`'s solids are hulls or `brushes`, so `player_trace`, `box_free`, contents and `point_trace` answer on any map |
 | Shooter kit | `genres/shooter/push.hpp`, `mover_motion.hpp` | Movers: doors, plats and trains on their own clock, the plain, accelerated and turning motion |
 | Shooter kit | `genres/shooter/map_spec.hpp` | A map as the rules start it: brush models with hulls, entity text |
-| Progs plugin | `genres/progs/entity_text.hpp` | The entity text: blocks of keys, a block's keys into fields |
+| Progs plugin | `kits/progs/entity_text.hpp` | The entity text: blocks of keys, a block's keys into fields |
 | Classic plugin | `games/shooters_edge/classic/locs.hpp` | Place names: the `.loc` format, macros, the nearest place |
 | Classic plugin | `games/shooters_edge/classic/content/map_versions.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
-| Engine | `engine/overview/plate.hpp` with `genres/brush/app/overview_floors.hpp` | The map from above for the live map (`features.md`) |
+| Engine | `engine/overview/plate.hpp` with `kits/brush/app/overview_floors.hpp` | The map from above for the live map (`features.md`) |
 | Engine | `engine/texgen/texture_map.hpp` | A map's painted textures replaced by procedural recipes (`.texmap`) |
 | Tools | `tools/mapsdk` | Maps written as Python scripts by agents, saved as `.map` text (`docs/levels.md` § The map SDK) |
 | Shell | `games/shooters_edge/server/bsp_map.hpp`, `client/map_load.hpp`, `client/map_line.hpp` | The map as the mod server plays it; loaded behind the window on a thread; a line's stop on either family |
@@ -40,7 +40,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 
 ## Adding a game
 
-1. The family's reader into `genres/brush`'s one view (a new family is a new reader beside the
+1. The family's reader into `kits/brush`'s one view (a new family is a new reader beside the
    others, its refusals named). Fixture writer in `write.hpp` and a fuzz case.
 2. Its collision behind `MoveWorld` (a new solid kind only if neither hulls nor brushes fit). Every
    `sv_playermove` value and every rules program must then run on the map.
@@ -56,9 +56,9 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- |
 | Place names and their macros in team chat | Quake's community | `locs.hpp`; a game without loc files names places off its items |
 | Brush collision exact to the authored solid | Quake II | the kit's trace, any rules on any family |
-| Curved surfaces that collide as curves (a solid of facets a patch) | Quake III | `genres/brush/patch_solid.hpp`, traced by either game's rules |
+| Curved surfaces that collide as curves (a solid of facets a patch) | Quake III | `kits/brush/patch_solid.hpp`, traced by either game's rules |
 | Lightmaps rebaked finer with colour bounce | ours, on every family | `rebake.hpp`, `r_rebake` |
-| A map's fog, sky box, liquids as real bodies | the later clients of both games, ours | `genres/brush/app/` |
+| A map's fog, sky box, liquids as real bodies | the later clients of both games, ours | `kits/brush/app/` |
 
 | Drawback left behind | How |
 | --- | --- |
@@ -83,7 +83,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
   moving lights; the scene's effects (bursts, blood, rails, bolts, teleport flashes, smoke) are
   meshes of the same frame (`q3/client/q3_effect_meshes.hpp`), and so are the marks shots leave
   on walls and the shadows under figures (`q3/client/q3_marks.hpp`), each a square cut out of
-  the map's surfaces (`genres/brush/mark_cut.hpp`, any family); a body burst apart is ten
+  the map's surfaces (`kits/brush/mark_cut.hpp`, any family); a body burst apart is ten
   pieces stepped through the map's brushes each frame (`q3/client/q3_gibs.hpp`). In the modern
   look the same meshes are played over the modern frame and the lights join its moving lights
   (`begin_materials_over`). Not there yet: the modern frame's shadows of them.

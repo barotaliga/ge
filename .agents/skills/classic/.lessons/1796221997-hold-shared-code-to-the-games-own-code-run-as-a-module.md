@@ -6,7 +6,7 @@ concepts: [module-vm, qvm, golden, recording, bit-exact, player-move, trap, harn
 ---
 
 Quake III Arena's move, item table and math compile, unchanged, into a module with the game's own
-module compiler; `genres/progs/qvm.hpp` runs it. A small `vmMain` hands the host the address of a
+module compiler; `kits/progs/qvm.hpp` runs it. A small `vmMain` hands the host the address of a
 player state and an io record, and the host answers the module's traps (trace, point contents,
 snap, sine, cosine, square root) from OUR world and libm. Every scenario is then stepped twice, by
 the module and by our C++, and compared line by line (the working area's `q3-move`). The golden

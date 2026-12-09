@@ -1,6 +1,6 @@
 // A MAP'S INTENT, DRAFTED from what lies on it: one `area` a room that holds a power item or a key
 // weapon, for a map nobody wrote a plan for (a proven map studied before a new one, map-design
-// skill section 0). The text is an `.intent` file (genres/brush/compile/plan.hpp's `read_intent`)
+// skill section 0). The text is an `.intent` file (kits/brush/compile/plan.hpp's `read_intent`)
 // the map-overview and map-intent labs read like a written one.
 //
 // - The items it looks for, by classname (Quake's and Quake II's names): the best

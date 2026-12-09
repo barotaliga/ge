@@ -2,6 +2,7 @@
 //
 // ge:summary Quake III Arena's HUD list drawn: pictures found and kept, letters cut from the sheet
 // ge:keywords q3 hud draw_q3_hud q3_hud_picture hud-art bigchars letters stretch
+// ge:keywords enhanced cached_picture r_quality scr_upscale
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_draw_test.cpp
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 
 namespace shooters_edge::client {
@@ -22,20 +24,38 @@ namespace {
 constexpr std::string_view kLetterSheet = "gfx/2d/bigchars";
 constexpr int kFigureMost = 512;  // pixels: the tallest a turned figure is drawn
 
+// `name` without a file ending ("gfx/2d/bigchars.tga" -> "gfx/2d/bigchars").
+std::string_view without_ending(std::string_view name) {
+  const size_t dot = name.rfind('.');
+  return dot != std::string_view::npos && name.find('/', dot) == std::string_view::npos
+             ? name.substr(0, dot)
+             : name;
+}
+
 Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
   Q3HudPicture out;
   if (art.files == nullptr) return out;
   std::optional<ge::assets::Image> file;
+  std::string_view opened = name;  // the picture file read, by the name the cache keeps it under
   // A script's material of that name first: its first picture stands for it.
   const ge::brush::Material* m = art.materials != nullptr ? art.materials->find(name) : nullptr;
   if (m != nullptr && !m->file.empty() && m->fault.empty() && !m->stages.empty() &&
       !m->stages[0].layers[0].frames.empty() &&
       m->stages[0].layers[0].frames[0].kind == ge::brush::PictureKind::file) {
-    file = ge::classic::content::open_picture(*art.files, m->stages[0].layers[0].frames[0].name);
+    opened = m->stages[0].layers[0].frames[0].name;
+    file = ge::classic::content::open_picture(*art.files, opened);
     out.own_colour = file && m->stages[0].colour == ge::brush::ColourFrom::identity;
   }
-  if (!file) file = ge::classic::content::open_picture(*art.files, name);
+  if (!file) file = ge::classic::content::open_picture(*art.files, opened = name);
   if (!file) return out;
+  // The enhanced copy in its place, at a whole multiple of the pack's size: every cut of it is
+  // a share of the picture, so it draws where the pack's would, only finer.
+  if (!art.cache.empty()) {
+    ge::assets::Image big;
+    if (ge::classic::cached_picture(art.cache, without_ending(opened), file->width, file->height,
+                                    &big) > 0)
+      *file = std::move(big);
+  }
   out.image.width = file->width;
   out.image.height = file->height;
   out.image.rgba = std::move(file->rgba);

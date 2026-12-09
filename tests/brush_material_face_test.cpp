@@ -1,4 +1,4 @@
-// A material read as one face (genres/brush/material_face.hpp): the stage that paints the
+// A material read as one face (kits/brush/material_face.hpp): the stage that paints the
 // surface is its picture whether the lightmap is drawn before it or after, a reflection under a
 // blended picture leaves the face whole, an alpha test makes a cutout, a blended first stage a
 // window, stages that only add light and a decal are hidden, as is a surface the map does not
@@ -250,6 +250,73 @@ textures/t/rings
 		depthFunc equal
 	}
 }
+textures/t/tin
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/t/tin.tga
+		blendFunc GL_DST_COLOR GL_SRC_ALPHA
+		rgbGen identity
+		alphaGen lightingSpecular
+	}
+}
+textures/t/grille
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/t/grille.tga
+		blendFunc GL_DST_COLOR GL_SRC_ALPHA
+		rgbGen identity
+		alphaGen lightingSpecular
+	}
+	{
+		map textures/t/chrome.tga
+		tcGen environment
+		blendFunc GL_ONE GL_ONE
+		rgbGen identity
+	}
+	{
+		map textures/t/grille.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+textures/t/chromed
+{
+	{
+		map textures/t/wall.tga
+	}
+	{
+		map textures/t/chrome.tga
+		tcGen environment
+		blendFunc GL_ONE GL_ONE
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
+textures/t/chrome_last
+{
+	{
+		map $lightmap
+	}
+	{
+		map textures/t/wall.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+	{
+		map textures/t/chrome.tga
+		tcGen environment
+		blendFunc GL_ONE GL_ONE
+	}
+}
 textures/t/mirror
 {
 	portal
@@ -281,8 +348,10 @@ bool picture(std::string_view name, ge::assets::Image* out) {
   const uint8_t solid[4] = {255, 255, 255, 255};
   const uint8_t holes[4] = {0, 255, 130, 100};
   const uint8_t glass[4] = {60, 100, 140, 180};
+  const uint8_t worn[4] = {255, 64, 0, 128};
   const uint8_t* alpha = name.find("grate") != std::string_view::npos  ? holes
                          : name.find("pane") != std::string_view::npos ? glass
+                         : name == "textures/t/tin.tga"                ? worn
                                                                        : solid;
   for (size_t i = 0; i < 4; ++i) out->rgba[i * 4 + 3] = alpha[i];
   if (name.find("lamp_lit") != std::string_view::npos) {
@@ -466,6 +535,54 @@ TEST(pictures_laid_over_the_first_or_multiplied_in_are_made_part_of_the_one) {
   CHECK(dark.rgba[1] == uint8_t((wall * 51 + 127) / 255));
   // One picture alone keeps no list.
   CHECK(face_of(b, "textures/t/wall").layers.empty());
+}
+
+TEST(a_stage_that_adds_the_light_again_by_its_highlight_makes_the_face_shine) {
+  const br::MaterialBook b = book();
+  // Its picture alone: the face is that picture, its shine the picture's alpha (how much of the
+  // highlight each texel lets through).
+  const br::MaterialFace tin = face_of(b, "textures/t/tin");
+  CHECK(tin.shine && tin.picture == "textures/t/tin.tga" && tin.layers.empty());
+  const br::MapPicture plain = br::face_picture("t", tin, picture);
+  CHECK(plain.shine.size() == 4 && plain.glow.empty());
+  if (plain.shine.size() == 4)
+    CHECK(plain.shine[0] == 255 && plain.shine[1] == 64 && plain.shine[2] == 0 &&
+          plain.shine[3] == 128);
+  // Multiplied in once more after: the face is the picture twice over, its shine the picture once.
+  const br::MaterialFace grille = face_of(b, "textures/t/grille");
+  CHECK(grille.shine && grille.layers.size() == 2);
+  if (grille.layers.size() == 2) CHECK(grille.layers[0].shines && !grille.layers[1].shines);
+  const br::MapPicture made = br::face_picture("g", grille, picture);
+  const auto t = int(std::string_view("textures/t/grille.tga").size() * 3);
+  CHECK(made.rgba[0] == uint8_t((t * t + 127) / 255));
+  CHECK(made.shine.size() == 4 && made.shine[0] == uint8_t(t));
+  // A face with no such stage has none.
+  CHECK(!face_of(b, "textures/t/wall").shine && face_of(b, "textures/t/tin").reflection.empty());
+  CHECK(br::face_picture("w", face_of(b, "textures/t/wall"), picture).shine.empty());
+}
+
+TEST(a_reflection_that_later_stages_multiply_is_carried_with_the_face) {
+  const br::MaterialBook b = book();
+  // Multiplied by the face's picture after it: the reflection is laid times that picture, unlit.
+  const br::MaterialFace grille = face_of(b, "textures/t/grille");
+  CHECK(grille.reflection == "textures/t/chrome.tga" && !grille.reflection_lit);
+  CHECK(grille.light_stages == 0);
+  if (grille.layers.size() == 2)
+    CHECK(!grille.layers[0].over_reflection && grille.layers[1].over_reflection);
+  const br::MapPicture made = br::face_picture("g", grille, picture);
+  const auto t = int(std::string_view("textures/t/grille.tga").size() * 3);
+  CHECK(made.reflection_name == "textures/t/chrome.tga" && made.reflection_width == 2 &&
+        made.reflection.size() == 16 && !made.reflection_lit);
+  CHECK(made.shine.size() == 4 && made.shine[0] == uint8_t(t));
+  // Multiplied by the map's light alone: laid whole, under the light.
+  const br::MaterialFace lit = face_of(b, "textures/t/chromed");
+  CHECK(lit.reflection == "textures/t/chrome.tga" && lit.reflection_lit && !lit.shine);
+  const br::MapPicture whole = br::face_picture("c", lit, picture);
+  CHECK(whole.shine.size() == 4 && whole.shine[0] == 255 && whole.reflection_lit);
+  // Added last, it is light over the finished face, played over it: no reflection carried.
+  const br::MaterialFace last = face_of(b, "textures/t/chrome_last");
+  CHECK(last.reflection.empty() && last.light_stages != 0);
+  CHECK(br::face_picture("l", last, picture).shine.empty());
 }
 
 TEST(light_added_to_the_finished_surface_is_played_over_it) {

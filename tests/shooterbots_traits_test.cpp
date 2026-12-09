@@ -1,4 +1,4 @@
-// A PLAYER'S PERSONALITY (genres/shooterbots/traits.hpp): the presets put every trait at the
+// A PLAYER'S PERSONALITY (kits/shooterbots/traits.hpp): the presets put every trait at the
 // skill's value and the temperament's aggression; the steps read a preset back as its skill; the
 // smooth reading hits the presets' rows exactly, so a preset's aim is the skill's to the bit; and
 // the text form reads back.

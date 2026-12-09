@@ -1,7 +1,7 @@
 ---
 title: Which surfaces a moving light falls on is state kept between frames, not a function of the frame
 date: 2026-12-03
-scope: genres/brush/app/material_light.cpp
+scope: kits/brush/app/material_light.cpp
 concepts: [moving-light, light-memory, first-leaf, stale, classic-picture, pixel-match, flicker]
 ---
 

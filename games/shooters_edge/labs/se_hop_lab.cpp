@@ -548,9 +548,9 @@ const gl::LabSpec kSpec{
     "se-hop",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "genres/shooterbots/pilot.hpp's hop (an expert's bunny hop) against walking and strafing on a "
+    "kits/shooterbots/pilot.hpp's hop (an expert's bunny hop) against walking and strafing on a "
     "real map's trips (games/shooters_edge/bots/pilot_run.hpp run_route), read by "
-    "genres/shooterbots/hops.hpp beside a recorded pro",
+    "kits/shooterbots/hops.hpp beside a recorded pro",
     "bots",
     "Do the bots get round a real map as fast as a pro when they hop, and where does the pro know "
     "a way the bots do not?",

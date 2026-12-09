@@ -20,6 +20,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include "brush/map.hpp"
 #include "brush/read.hpp"
@@ -32,13 +33,18 @@
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooters_edge/cli/archive_source.hpp"
+#include "shooters_edge/cli/bots_keys.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/ged_rows.hpp"
+#include "shooters_edge/client/mvd_keys.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_game_tv.hpp"
+#include "vfs/map_pack.hpp"
+#include "vfs/search.hpp"
+#include "vfs/unpack.hpp"
 
 namespace shooters_edge::cli {
 
@@ -55,7 +61,7 @@ using ge::core::json_obj;
 using ge::core::json_str;
 using ge::core::num::to_fixed;
 
-constexpr const char* kTrainer = "genres/shooterbots/train/botml_train.py";
+constexpr const char* kTrainer = "kits/shooterbots/train/botml_train.py";
 constexpr double kModeProbeS = 60;  // the players are counted over the recording's first minute
 
 bool read_bytes(const fs::path& f, std::vector<uint8_t>& out) {
@@ -132,26 +138,71 @@ std::vector<fs::path> gather(const std::vector<std::string>& words, std::string&
   return out;
 }
 
-// The recording's mode: `team` when the server plays teams, else `duel` when no more than two
-// players were in the game over its first minute, else `ffa`.
-std::string mode_of(const cl::Demo& opened) {
+// The recording's mode: `<n>on<n>` when the server plays teams (n the most players one team had
+// over the recording's first minute), else `solo` when one player was in the game (a trick or a run
+// alone), `1on1` when two, else `ffa`. A player is a named slot that is not a spectator: every
+// slot's userinfo reaches every client, so the players out of sight are counted too.
+std::string mode_of(const cl::Demo& opened, std::string& game) {
   cl::Demo d = opened;
   std::string error;
-  size_t most = 0;
-  while (cl::next_frame(d, error) == cl::DemoRead::frame && d.state.time < kModeProbeS) {
+  size_t most = 0, team_most = 0;
+  double first = -1;  // the recording's clock is the server's: the minute counts from its start
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    if (first < 0) first = d.state.time;
+    if (d.state.time - first >= kModeProbeS) break;
+    std::map<std::string, size_t> per_team;
     size_t n = 0;
-    for (const cl::DemoEntity& p : d.state.players) n += p.present ? 1 : 0;
+    for (size_t k = 0; k < d.state.names.size(); k++) {
+      if (d.state.names[k].empty() || d.state.spectator[k]) continue;
+      n++;
+      team_most = std::max(team_most, ++per_team[lower(d.state.teams[k])]);
+    }
     most = std::max(most, n);
   }
+  game = lower(d.state.game);  // the server data's, read with the first frame
   for (const auto& [k, v] : d.state.serverinfo)
-    if (lower(k) == "teamplay" && std::atoi(v.c_str()) != 0) return "team";
-  return most <= 2 ? "duel" : "ffa";
+    if (lower(k) == "teamplay" && std::atoi(v.c_str()) != 0 && team_most > 0)
+      return std::to_string(team_most) + "on" + std::to_string(team_most);
+  return most <= 1 ? "solo" : most == 2 ? "1on1" : "ffa";
+}
+
+// Whether a recording of `mode` is one `--modes` asks for: its own word, `duel` for `1on1`, `team`
+// for any team size (and a store's lines written before the sizes: `duel`, `team`).
+bool mode_wanted(const std::set<std::string>& wanted, const std::string& mode) {
+  if (wanted.empty() || wanted.count(mode) != 0) return true;
+  const bool duel = mode == "1on1" || mode == "duel";
+  const bool team = mode == "team" || mode.find("on") != std::string::npos;
+  return (duel && (wanted.count("duel") != 0 || wanted.count("1on1") != 0)) ||
+         (team && !duel && wanted.count("team") != 0);
+}
+
+// Whether a recording of the game folder `game` is one `--games` and `--skip-games` let in: in
+// `--games` when it is given, and not in `--skip-games`. A recording that does not say its folder
+// ("") passes `--skip-games` alone.
+bool game_wanted(const std::set<std::string>& only, const std::set<std::string>& skip,
+                 const std::string& game) {
+  if (!only.empty() && only.count(game) == 0) return false;
+  return skip.count(game) == 0;
+}
+
+// A `--modes` word: `1on1`, `<n>on<n>`, `ffa`, or `duel` and `team`.
+bool mode_word(const std::string& m) {
+  if (m == "duel" || m == "team" || m == "ffa" || m == "solo") return true;
+  const size_t on = m.find("on");
+  return on != std::string::npos && on > 0 && m.substr(0, on) == m.substr(on + 2) &&
+         m.find_first_not_of("0123456789", 0) == on && std::atoi(m.c_str()) > 0;
 }
 
 // One recording's samples: a client recording's player, or every player of a QuakeWorld server's
-// own recording (a .ged with its commands track, client/ged_rows.hpp). `mode` as `mode_of` says.
+// own recording (a .ged with its commands track, client/ged_rows.hpp). `mode` as `mode_of` says;
+// `game` the game folder the server ran (`fortress`, `ctf`, `arena`; `qw` for deathmatch on most
+// servers), lower case, "" when the recording does not say. A multiview recording's players go to
+// `multiview` (their keys guessed later, by the keys model: `guess_tracks`); with no `multiview`
+// it is refused.
 bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, std::string& mode,
-               std::string& error) {
+               std::string& game, std::string& error,
+               std::vector<cl::MvTrack>* multiview = nullptr) {
+  game.clear();
   ge::replay::StreamReader r;
   ge::replay::CommandLayout layout;
   std::string ignored;
@@ -165,7 +216,7 @@ bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, st
       return false;
     }
     for (cl::GedPlayerTrack& p : read.players) tracks.push_back(std::move(p.track));
-    mode = read.players.size() <= 2 ? "duel" : "ffa";
+    mode = read.players.size() <= 2 ? "1on1" : "ffa";
     return true;
   }
   cl::Demo demo;
@@ -173,13 +224,23 @@ bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, st
     error = "not a recording: " + error;
     return false;
   }
+  if (demo.state.format == cl::DemoFormat::multiview) {
+    if (multiview == nullptr) {
+      error =
+          "a multiview recording holds no commands: its players' keys are guessed by a keys "
+          "model (pass --keys=<model>, secli bots keys trains one)";
+      return false;
+    }
+    mode = mode_of(demo, game);
+    return cl::mvd_tracks(demo, *multiview, error);
+  }
   if (demo.state.format != cl::DemoFormat::client) {
     error =
-        "neither a client recording nor a server's own recording with its commands track "
-        "(only those keep players' keys today)";
+        "neither a client recording, a server's own recording with its commands track nor a "
+        "multiview recording (only those give players' keys)";
     return false;
   }
-  mode = mode_of(demo);
+  mode = mode_of(demo, game);
   cl::RowRead read;
   if (!cl::demo_row_tracks(demo, read, error)) return false;
   tracks = std::move(read.tracks);
@@ -200,6 +261,66 @@ struct Maps {
   std::string open_error;
   std::map<std::string, std::unique_ptr<LoadedMap>> loaded;
   std::map<std::string, std::string> failed;
+  // `--map-dirs`: folders searched, with their subfolders, for a map the install lacks: its
+  // `.bsp`, or an archive or packing of any kind the engine reads named for it (`<name>.pak`,
+  // `.pk3`, `.zip`, `.7z`, `.rar`, `.lzh`, `.tar.gz`, `.bsp.gz` ...: vfs/map_pack.hpp's endings),
+  // indexed by the files' names alone, once, on the first map missing. A name found twice: the
+  // first in path order, a loose .bsp before an archive.
+  bool indexed = false;
+  std::map<std::string, fs::path> elsewhere;
+
+  void index_dirs() {
+    indexed = true;
+    std::vector<fs::path> found;
+    std::stringstream list(ctx.flag("map-dirs"));
+    for (std::string dir; std::getline(list, dir, ',');) {
+      if (dir.empty()) continue;
+      std::error_code ec;
+      for (auto it = fs::recursive_directory_iterator(
+               dir, fs::directory_options::follow_directory_symlink, ec);
+           !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
+        if (it->is_regular_file(ec)) found.push_back(it->path());
+    }
+    std::sort(found.begin(), found.end());
+    for (const fs::path& f : found) {
+      const std::string file = f.filename().string();
+      const bool bsp = lower(f.extension().string()) == ".bsp";
+      std::string stem = bsp ? f.stem().string() : std::string(ge::vfs::map_pack_stem(file));
+      if (stem.empty()) continue;
+      if (lower(fs::path(stem).extension().string()) == ".bsp")  // `<name>.bsp.gz`
+        stem = fs::path(stem).stem().string();
+      const auto [it, added] = elsewhere.emplace(lower(stem), f);
+      if (!added && bsp && lower(it->second.extension().string()) != ".bsp") it->second = f;
+    }
+  }
+
+  // The map `name` out of `--map-dirs` (empty: not there).
+  std::vector<uint8_t> from_dirs(const std::string& name) {
+    if (!ctx.has("map-dirs")) return {};
+    if (!indexed) index_dirs();
+    const auto it = elsewhere.find(name);
+    std::vector<uint8_t> bytes;
+    if (it == elsewhere.end() || !read_bytes(it->second, bytes)) return {};
+    if (lower(it->second.extension().string()) == ".bsp") return bytes;
+    // A map pack (the map pathed from the game folder) mounted the way the game mounts one ...
+    const std::string map_file = "maps/" + name + ".bsp";
+    ge::vfs::SearchPath pack;
+    std::string error;
+    std::vector<uint8_t> out;
+    if (ge::vfs::open_map_pack(it->second.string(), bytes, map_file, &pack, &error)) {
+      const ge::vfs::FileRef* f = ge::vfs::find(pack, map_file);
+      if (f != nullptr && ge::vfs::read(pack, *f, &out, &error)) return out;
+    }
+    // ... else the one `<name>.bsp` anywhere in it, through every layer the engine peels.
+    const std::string want = name + ".bsp";
+    ge::vfs::Unpacked one;
+    const auto pick = [&](std::string_view entry) {
+      const std::string e = lower(std::string(entry));
+      return e == want || (e.size() > want.size() && e.ends_with("/" + want));
+    };
+    if (ge::vfs::unpack_one(std::move(bytes), one, error, pick)) return std::move(one.bytes);
+    return {};
+  }
 
   const sh::MoveWorld* get(const std::string& name, std::string& error) {
     if (auto it = loaded.find(name); it != loaded.end()) return &it->second->world;
@@ -212,14 +333,20 @@ struct Maps {
       game_files(ctx, "q1", files, open_error);
     }
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> bsp = open_error.empty()
-                                             ? cl::find_file(files, "maps/" + name + ".bsp", store)
-                                             : std::span<const uint8_t>();
+    std::span<const uint8_t> bsp = open_error.empty()
+                                       ? cl::find_file(files, "maps/" + name + ".bsp", store)
+                                       : std::span<const uint8_t>();
+    if (bsp.empty()) {
+      store = from_dirs(name);
+      bsp = store;
+    }
     auto m = std::make_unique<LoadedMap>();
-    if (!open_error.empty())
+    if (bsp.empty() && !open_error.empty() && !ctx.has("map-dirs"))
       error = open_error;
     else if (bsp.empty())
-      error = "the game's install holds no maps/" + name + ".bsp";
+      error = "the game's install holds no maps/" + name + ".bsp" +
+              (ctx.has("map-dirs") ? std::string(", nor does --map-dirs")
+                                   : std::string("; pass --map-dirs=<folder> holding it"));
     else if (ge::brush::read_bsp(std::vector<uint8_t>(bsp.begin(), bsp.end()), &m->map, &error) &&
              sh::bsp_world(m->map, &m->bsp, &error)) {
       sb::map_world(m->bsp.models[0], m->world);
@@ -230,10 +357,37 @@ struct Maps {
   }
 };
 
+// The keys model (`--keys`) and how sure a guess must be to make a row (`--keys-least`).
+struct KeysGuess {
+  sb::Net net;
+  float least = 0.5f;
+  sh::MoveSettings settings;
+};
+
+// A multiview recording's players' tracks, their keys guessed by the model, as row tracks; a track
+// whose map is missing is left out with its reason in `error` (the rest still guessed).
+void guess_tracks(Maps& maps, const KeysGuess& keys, const std::vector<cl::MvTrack>& multiview,
+                  std::vector<cl::RowTrack>& tracks, std::string& error) {
+  for (const cl::MvTrack& t : multiview) {
+    std::string why;
+    const sh::MoveWorld* world = maps.get(t.map, why);
+    if (world == nullptr) {
+      error = "its map " + t.map + ": " + why;
+      continue;
+    }
+    cl::RowTrack row;
+    if (cl::guess_track(*world, keys.settings, keys.net, t, row, why))
+      tracks.push_back(std::move(row));
+    else
+      error = why;
+  }
+}
+
 // A line of trained.tsv.
 struct Entry {
   std::string key, map, mode, added, file;
   int64_t rows = 0;
+  std::string game;  // the server's game folder ("": not said, or a line from before it was kept)
 };
 
 std::vector<Entry> read_trained(const fs::path& file) {
@@ -247,7 +401,8 @@ std::vector<Entry> read_trained(const fs::path& file) {
     std::string rows;
     if (std::getline(s, e.key, '\t') && std::getline(s, e.map, '\t') &&
         std::getline(s, e.mode, '\t') && std::getline(s, rows, '\t') &&
-        std::getline(s, e.added, '\t') && std::getline(s, e.file)) {
+        std::getline(s, e.added, '\t') && std::getline(s, e.file, '\t')) {
+      std::getline(s, e.game);  // the last column, absent from older stores' lines
       e.rows = std::atoll(rows.c_str());
       out.push_back(std::move(e));
     }
@@ -320,11 +475,11 @@ std::string quoted(const std::string& s) {
 
 constexpr const char* kArchivePrefix = "archive:";
 constexpr const char* kStoreHead =
-    "# the bots' training store (secli bots train): key\tmap\tmode\trows\tadded\tfile\n";
+    "# the bots' training store (secli bots train): key\tmap\tmode\trows\tadded\tfile\tgame\n";
 
 std::string line_of(const Entry& e) {
   return e.key + "\t" + e.map + "\t" + e.mode + "\t" + std::to_string(e.rows) + "\t" + e.added +
-         "\t" + e.file + "\n";
+         "\t" + e.file + "\t" + e.game + "\n";
 }
 
 // A recording's line in the store: an archive file as `archive:<item>/<file>`, a member of an
@@ -379,6 +534,17 @@ struct MapCount {
   int64_t rows_new = 0, rows_old = 0;
 };
 
+int cmd_keys(gc::Ctx& ctx) {
+  Maps maps{ctx, {}, false, {}, {}, {}, false, {}};
+  const fs::path botml = find_trainer(ctx);
+  const std::string trainer = ctx.has("trainer") ? ctx.flag("trainer")
+                              : botml.empty()    ? std::string()
+                                                 : (botml.parent_path() / "keys_train.py").string();
+  return run_bots_keys(
+      ctx, [&](const std::string& name, std::string& error) { return maps.get(name, error); },
+      trainer);
+}
+
 int cmd_train(gc::Ctx& ctx) {
   if (ctx.words.empty())
     return gc::refuse(ctx, 2, "bots train takes recordings or folders of them",
@@ -395,11 +561,14 @@ int cmd_train(gc::Ctx& ctx) {
     return gc::refuse(ctx, 1, "there is no file or folder " + missing,
                       "secli demos (lists the game folder's recordings)");
   const std::set<std::string> maps_only = list_flag(ctx, "maps"),
-                              modes_only = list_flag(ctx, "modes");
+                              modes_only = list_flag(ctx, "modes"),
+                              games_only = list_flag(ctx, "games"),
+                              games_skip = list_flag(ctx, "skip-games");
   for (const std::string& m : modes_only)
-    if (m != "duel" && m != "team" && m != "ffa")
-      return gc::refuse(ctx, 2, "there is no mode " + m,
-                        "pass --modes=duel,team,ffa (any of them)");
+    if (!mode_word(m))
+      return gc::refuse(
+          ctx, 2, "there is no mode " + m,
+          "pass --modes=1on1,2on2,4on4,ffa (any of them; duel, team and solo as well)");
   const double share = std::clamp(std::atof(ctx.flag("old", "0.2").c_str()), 0.0, 1.0);
   const fs::path store = ctx.flag("store", "bottrain");
   const std::string version = "v" + std::to_string(sb::kNetViewVersion);
@@ -458,18 +627,40 @@ int cmd_train(gc::Ctx& ctx) {
                         "check the folder's path on the item's archive.org page (case counts)");
   }
   const long long most = ctx.has("most") ? std::atoll(ctx.flag("most").c_str()) : -1;
+  std::unique_ptr<KeysGuess> guess;
+  if (ctx.has("keys")) {
+    guess = std::make_unique<KeysGuess>();
+    std::vector<uint8_t> bytes;
+    std::string error;
+    if (!read_bytes(ctx.flag("keys"), bytes) || !sb::read_net(bytes, guess->net, error) ||
+        guess->net.view_version != cl::kKeysViewVersion)
+      return gc::refuse(ctx, 1,
+                        "--keys=" + ctx.flag("keys") + " is not a keys model of this build" +
+                            (error.empty() ? std::string() : ": " + error),
+                        "train one with secli bots keys <folder of games recorded both ways>");
+    guess->least = static_cast<float>(std::atof(ctx.flag("keys-least", "0.5").c_str()));
+  }
+  const float least = guess ? guess->least : 0.0f;
 
-  Maps maps{ctx, {}, false, {}, {}, {}};
+  Maps maps{ctx, {}, false, {}, {}, {}, false, {}};
   std::map<std::string, MapCount> counts;
   std::vector<std::string> rows_files, skipped;
   std::vector<Entry> added;
   std::string skipped_text;
+  size_t reached = 0;
+  // Each recording's line as it is read, on stderr (the answer, and `--json`'s, stay on stdout), so
+  // a run over hundreds of recordings shows where it is.
+  const auto progress = [&](const fs::path& f, const std::string& what) {
+    std::fprintf(stderr, "  [%zu/%zu] %s: %s\n", reached, sources.size(),
+                 f.filename().string().c_str(), what.c_str());
+    std::fflush(stderr);
+  };
   const auto skip = [&](const fs::path& f, const std::string& why) {
     skipped.push_back(json_obj({{"file", json_str(f.string())}, {"why", json_str(why)}}));
     if (skipped.size() <= 20) skipped_text += "  skipped " + f.string() + ": " + why + "\n";
+    progress(f, "skipped, " + why);
   };
   int already = 0, filtered = 0, fetched_now = 0, read_new = 0;
-  size_t reached = 0;
   std::set<std::string> seen;
   for (const Entry& e : pending) {
     known.insert(e.key);
@@ -517,17 +708,33 @@ int cmd_train(gc::Ctx& ctx) {
       const std::string key = key_of(bytes);
       if (known.count(key) != 0 || !seen.insert(key).second) {
         already++;
+        progress(f, "already in the store");
         continue;
       }
       read_new++;
-      std::string error, mode;
+      const auto began = std::chrono::steady_clock::now();
+      std::string error, mode, game;
       std::vector<cl::RowTrack> tracks;
-      if (!tracks_of(std::move(bytes), tracks, mode, error)) {
+      std::vector<cl::MvTrack> multiview;
+      if (!tracks_of(std::move(bytes), tracks, mode, game, error, guess ? &multiview : nullptr)) {
         skip(f, error);
         continue;
       }
-      if (!modes_only.empty() && modes_only.count(mode) == 0) {
+      if (!multiview.empty()) {
+        guess_tracks(maps, *guess, multiview, tracks, error);
+        if (tracks.empty()) {
+          skip(f, error);
+          continue;
+        }
+      }
+      if (!mode_wanted(modes_only, mode)) {
         filtered++;
+        progress(f, "left out, its mode is " + mode);
+        continue;
+      }
+      if (!game_wanted(games_only, games_skip, game)) {
+        filtered++;
+        progress(f, "left out, its game folder is " + (game.empty() ? "unknown" : game));
         continue;
       }
       std::map<std::string, cl::RowSet> per_map;
@@ -542,12 +749,15 @@ int cmd_train(gc::Ctx& ctx) {
           skip(f, std::string("its map ").append(map).append(": ").append(error));
           continue;
         }
-        cl::rows_of_track(*world, track, per_map[map]);
+        cl::rows_of_track(*world, track, per_map[map], least);
       }
-      if (!kept) filtered++;
+      if (!kept) {
+        filtered++;
+        progress(f, "left out, none of its maps is asked for");
+      }
       for (const auto& [map, set] : per_map) {
         if (set.rows() == 0) {  // marked read, so it is not read again tomorrow
-          added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), 0});
+          added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), 0, game});
           continue;
         }
         const fs::path dir = rows_root / map, file = dir / (key + ".gerows");
@@ -561,10 +771,23 @@ int cmd_train(gc::Ctx& ctx) {
           return gc::refuse(ctx, 1, "cannot write " + file.string(),
                             "free disk space in the store");
         rows_files.push_back(file.string());
-        added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), set.rows()});
+        added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), set.rows(), game});
         counts[map].recordings_new++;
         counts[map].rows_new += set.rows();
       }
+      for (const auto& [map, set] : per_map)
+        progress(
+            f,
+            std::string(map)
+                .append(" ")
+                .append(mode)
+                .append(", ")
+                .append(std::to_string(set.rows()))
+                .append(" rows (")
+                .append(to_fixed(
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(),
+                    1))
+                .append(" s)"));
       // Kept as pending at once, so a run cut short (or a training that fails) reads it no more.
       std::string lines;
       for (size_t i = first_new; i < added.size(); ++i) lines += line_of(added[i]);
@@ -586,17 +809,21 @@ int cmd_train(gc::Ctx& ctx) {
   int lost = 0;
   for (const Entry& e : trained) {
     if (!maps_only.empty() && maps_only.count(e.map) == 0) continue;
-    if (!modes_only.empty() && modes_only.count(e.mode) == 0) continue;
+    if (!mode_wanted(modes_only, e.mode)) continue;
+    if (!game_wanted(games_only, games_skip, e.game)) continue;
     MapCount& c = counts[e.map];
     c.recordings_old++;
     if (e.rows == 0 || !drawn(e.key, e.map, seed, share)) continue;
     const fs::path file = rows_root / e.map / (e.key + ".gerows");
     if (!fs::is_regular_file(file, ec)) {
       std::vector<uint8_t> bytes;
-      std::string error, mode;
+      std::string error, mode, game;
       std::vector<cl::RowTrack> tracks;
+      std::vector<cl::MvTrack> multiview;
       const bool opened =
-          read_recording(e.file, net, bytes) && tracks_of(std::move(bytes), tracks, mode, error);
+          read_recording(e.file, net, bytes) &&
+          tracks_of(std::move(bytes), tracks, mode, game, error, guess ? &multiview : nullptr);
+      if (opened && !multiview.empty()) guess_tracks(maps, *guess, multiview, tracks, error);
       const sh::MoveWorld* world = opened ? maps.get(e.map, error) : nullptr;
       if (world == nullptr) {
         lost++;
@@ -604,7 +831,7 @@ int cmd_train(gc::Ctx& ctx) {
       }
       cl::RowSet set;
       for (const cl::RowTrack& track : tracks)
-        if (lower(track.map) == e.map) cl::rows_of_track(*world, track, set);
+        if (lower(track.map) == e.map) cl::rows_of_track(*world, track, set, least);
       fs::create_directories(file.parent_path(), ec);
       std::vector<uint8_t> out = cl::rows_header();
       cl::append_rows(set, out);
@@ -640,11 +867,39 @@ int cmd_train(gc::Ctx& ctx) {
     }
     std::string command = quoted(ctx.flag("python", "python3")) + " " + quoted(trainer.string()) +
                           " " + quoted("@" + list.string()) + " --out " + quoted(net_file.string());
-    const std::string from = ctx.has("fresh") ? std::string() : last_net(store);
-    if (!from.empty()) command += " --init " + quoted(from);
+    std::string from = ctx.has("fresh") ? std::string() : last_net(store);
+    // A net goes on only at its own size: `--width` or `--depth` other than the last net's starts
+    // a net of that size from nothing (the trainer would keep the last net's size and drop them).
+    std::string resized;
+    if (!from.empty()) {
+      std::vector<uint8_t> bytes;
+      sb::Net last;
+      std::string error;
+      if (read_bytes(from, bytes) && sb::read_net(bytes, last, error) && !last.layers.empty()) {
+        const long long width = last.layers.front().outputs;
+        const long long depth = static_cast<long long>(last.layers.size()) - 1;
+        const long long want_width =
+            ctx.has("width") ? std::atoll(ctx.flag("width").c_str()) : width;
+        const long long want_depth =
+            ctx.has("depth") ? std::atoll(ctx.flag("depth").c_str()) : depth;
+        if (want_width != width || want_depth != depth) {
+          resized = ", from nothing: the store's last net is " + std::to_string(width) +
+                    " wide and " + std::to_string(depth) + " deep, this one " +
+                    std::to_string(want_width) + " and " + std::to_string(want_depth);
+          from.clear();
+        }
+      }
+    }
+    if (!from.empty()) command += " --init " + quoted(std::as_const(from));
     for (const char* f : {"epochs", "width", "depth", "device", "batch", "lr"})
       if (ctx.has(f)) command += std::string(" --") + f + " " + quoted(ctx.flag(f));
+    std::fprintf(stderr, "training on %zu rows files (%lld rows)%s\n", rows_files.size(),
+                 static_cast<long long>(rows_total),
+                 !resized.empty() ? resized.c_str()
+                 : from.empty()   ? ", from nothing"
+                                  : (", going on from " + from).c_str());
     std::fflush(stdout);
+    std::fflush(stderr);
     if (std::system(command.c_str()) != 0 || !fs::is_regular_file(net_file, ec))
       return gc::refuse(ctx, 1,
                         "the trainer failed (" + command +
@@ -732,6 +987,10 @@ std::vector<gc::Command> bots_train_commands() {
        "new recordings read into the bots' training store and the net trained again on them and "
        "a share of the older ones",
        "bots train demos/new --store=bottrain --old=0.2", "shooters_edge", cmd_train},
+      {"bots keys", "<folder>...",
+       "the keys model trained on games recorded both as a multiview and by their players, so "
+       "bots train --keys reads every player of a multiview recording",
+       "bots keys demos/paired --out=keys.genet", "shooters_edge", cmd_keys},
   };
 }
 
@@ -742,13 +1001,44 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"out", "<file.genet>", "where the net goes (default: <store>/bot.genet)"},
         {"old", "<share>", "the share of the store's older recordings trained again (default 0.2)"},
         {"maps", "<a,b>", "only these maps"},
-        {"modes", "<duel,team,ffa>", "only these modes"},
+        {"map-dirs", "<dir,dir>",
+         "folders (and their subfolders) searched for a map the install lacks: <name>.bsp, or "
+         "an archive named for it (.pak, .pk3, .zip, .7z, .rar, .lzh, .tar.gz, ...)"},
+        {"modes", "<1on1,2on2,4on4,ffa>", "only these modes (duel: 1on1, team: any team size)"},
+        {"games", "<a,b>",
+         "only recordings whose server ran one of these game folders (qw, team, kteams: "
+         "deathmatch)"},
+        {"skip-games", "<a,b>",
+         "leave out recordings of these game folders (ctf, fortress, arena, frogbots ...)"},
         {"seed", "<n>", "draws the old share (default: the day's number)"},
         {"no-train", "", "the rows and the store's lines alone"},
         {"most", "<n>", "read at most this many new recordings this run (the rest wait)"},
         {"proxy", "<host:port>", "the web proxy for archive: items (default: https_proxy)"},
         {"fresh", "", "train from nothing, not on from the store's last net"},
         {"trainer", "<file.py>", "the trainer (default: the source tree's)"},
+        {"python", "<exe>", "the interpreter that runs it (default: python3)"},
+        {"epochs", "<n>", "passed to the trainer"},
+        {"width", "<n>", "passed to the trainer"},
+        {"depth", "<n>", "passed to the trainer"},
+        {"batch", "<n>", "passed to the trainer"},
+        {"lr", "<rate>", "passed to the trainer"},
+        {"device", "<auto|cpu|mps|cuda>", "passed to the trainer"},
+        {"keys", "<model.genet>",
+         "a keys model (bots keys): multiview recordings (.mvd) are read too, every player's "
+         "keys guessed"},
+        {"keys-least", "<odds>",
+         "a guessed command makes a row only when the model is this sure (default 0.5)"}}},
+      {"bots keys",
+       {{"out", "<file.genet>", "where the keys model goes (default: keys.genet)"},
+        {"rows", "<dir>", "the keys rows, a file a game (default: keys-rows)"},
+        {"fresh", "", "read every game again, its rows file there or not"},
+        {"every", "<n>", "keep every n-th stretch (default 2)"},
+        {"most", "<n>", "read at most this many games"},
+        {"held", "<share>", "the share of games held out and scored (default 0.2)"},
+        {"all", "", "once scored, train the model on every game"},
+        {"no-train", "", "the rows alone"},
+        {"map-dirs", "<dir,dir>", "folders searched for a map the install lacks"},
+        {"trainer", "<file.py>", "the keys trainer (default: the source tree's)"},
         {"python", "<exe>", "the interpreter that runs it (default: python3)"},
         {"epochs", "<n>", "passed to the trainer"},
         {"width", "<n>", "passed to the trainer"},

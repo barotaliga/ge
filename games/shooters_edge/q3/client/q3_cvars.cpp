@@ -20,6 +20,7 @@
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
 #include "shooters_edge/q3/defs/q3_keys.hpp"
 #include "shooters_edge/q3/defs/q3_video_modes.hpp"
+#include "shooters_edge/q3/hud/q3_roster.hpp"
 
 namespace shooters_edge::client {
 
@@ -636,6 +637,37 @@ void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory) {
       });
 }
 
+void add_q3_roster_commands(con::Console& c) {
+  // REMOVE BOTS's line: the bot of the match joined, by its label, sent away by the server this
+  // machine started (the one its bots are on).
+  c.add_command("kickbot",
+                "kickbot <bot>: Sends a bot of the match you host away, by the name REMOVE BOTS "
+                "shows.",
+                [](con::Console& k, const con::Args& a) {
+                  const int slot = hud::q3_roster_slot(hud::q3_roster(), a.size() > 1 ? a[1] : "");
+                  if (slot < 0) {
+                    k.print("No bot in this match is called " + (a.size() > 1 ? a[1] : "") + ".");
+                    return;
+                  }
+                  k.execute("hostline clientkick " + std::to_string(slot));
+                });
+  c.set_command_related("kickbot", "hostline addbot");
+  // TEAM ORDERS's line: the order said to the team in the bots' own words.
+  c.add_command("teamorder",
+                "teamorder <who> <order>: Tells Everyone, or one of your team's bots, an order "
+                "TEAM ORDERS shows.",
+                [](con::Console& k, const con::Args& a) {
+                  const std::string line = hud::q3_order_line(
+                      hud::q3_roster(), a.size() > 1 ? a[1] : "", a.size() > 2 ? a[2] : "");
+                  if (line.empty()) {
+                    k.print("There is no such order, or no such bot on your team.");
+                    return;
+                  }
+                  k.execute("say_team \"" + line + "\"");
+                });
+  c.set_command_related("teamorder", "say_team tcmd");
+}
+
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
   // A line typed in the console with no slash: a command when its first word is one (or an alias
@@ -730,7 +762,17 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
       add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
       add_q3_target_commands(c, static_cast<Q3GameScreen&>(*s).memory);
     }
+  add_q3_roster_commands(c);
   add_q3_net_cvars(c);
+  // The game's demo freeze: 1 holds the demo playing on its frame (our demo_pause), 0 plays on.
+  c.cvars().add({.name = "cl_freezeDemo",
+                 .fallback = "0",
+                 .help = "1 holds the demo playing on its frame; 0 lets it play on.",
+                 .values = "0 (the default) or 1",
+                 .related = "demo_pause timescale"});
+  c.cvars().on_change("cl_freezeDemo", [&c](const con::Cvar& cv) {
+    if (c.has_command("demo_pause")) c.run_now(cv.number != 0 ? "demo_pause 1" : "demo_pause 0");
+  });
   // The single-player ladder's own record, kept between sessions: the skill played, the best place
   // on each level at each skill, the medals counted over every arena (q3/menu/q3_postgame.hpp),
   // and whether the screen after an arena lists the placings.

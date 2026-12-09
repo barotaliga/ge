@@ -10,6 +10,7 @@
 #include "shooters_edge/client/demo_rows.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -17,6 +18,8 @@
 
 #include "core/deflate.hpp"
 #include "core/inflate.hpp"
+#include "shooters_edge/bots/talk.hpp"
+#include "shooters_edge/client/demo_caption.hpp"
 
 namespace shooters_edge::client {
 
@@ -51,6 +54,164 @@ int fire_slot(int impulse, const int32_t (&stats)[kStatCount]) {
   if (impulse >= 1 && impulse <= 8) return impulse;
   const int k = slot_of_item(stats[kStatActiveWeapon]);
   return k > 0 ? k : -1;
+}
+
+// The places a recording shows by name: its items where they stand (by model, from their
+// baselines) and the place names it carries (`//loc` lines). An item's word is the one people
+// type for it (parse_say's: "ra", "mh", "quad").
+struct ItemModel {
+  std::string_view word, model;
+  int skin;  // -1 any
+};
+constexpr ItemModel kItemModels[] = {
+    {"quad", "progs/quaddama.mdl", -1}, {"pent", "progs/invulner.mdl", -1},
+    {"ring", "progs/invisibl.mdl", -1}, {"ga", "progs/armor.mdl", 0},
+    {"ya", "progs/armor.mdl", 1},       {"ra", "progs/armor.mdl", 2},
+    {"rl", "progs/g_rock2.mdl", -1},    {"lg", "progs/g_light.mdl", -1},
+    {"gl", "progs/g_rock.mdl", -1},     {"sng", "progs/g_nail2.mdl", -1},
+    {"ng", "progs/g_nail.mdl", -1},     {"ssg", "progs/g_shot.mdl", -1},
+    {"mh", "maps/b_bh100.bsp", -1}};
+
+struct NamedSpot {
+  std::string name;
+  sh::Vec3f at;
+  bool item = false;
+};
+
+std::vector<NamedSpot> named_spots(const DemoState& s, const std::vector<DemoEntity>& baselines,
+                                   const sh::Locs& filed) {
+  std::vector<NamedSpot> out;
+  for (const DemoEntity& e : baselines) {
+    if (e.model <= 0 || static_cast<size_t>(e.model) >= s.models.size()) continue;
+    const std::string& model = s.models[static_cast<size_t>(e.model)];
+    for (const ItemModel& m : kItemModels)
+      if (model == m.model && (m.skin < 0 || m.skin == e.skin)) {
+        out.push_back({std::string(m.word), e.origin, true});
+        break;
+      }
+  }
+  for (const sh::Loc& l : s.places.points) out.push_back({l.name, l.at, false});
+  for (const sh::Loc& l : filed.points) out.push_back({l.name, l.at, false});
+  return out;
+}
+
+// Lower case, letters and digits only ("RA-water" "rawater").
+std::string fold_word(std::string_view w) {
+  std::string out;
+  for (const char c : w)
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+      out += c;
+    else if (c >= 'A' && c <= 'Z')
+      out += static_cast<char>(c - 'A' + 'a');
+  return out;
+}
+
+// The words of a name or a phrase, folded (`fold_word`), split where it is not a letter or digit
+// ("bridge-low" "bridge" "low").
+std::vector<std::string> words_of(std::string_view text) {
+  std::vector<std::string> out;
+  std::string w;
+  for (const char c : std::string(text) + " ") {
+    const std::string f = fold_word(std::string_view(&c, 1));
+    if (!f.empty()) {
+      w += f;
+    } else if (!w.empty()) {
+      out.push_back(w);
+      w.clear();
+    }
+  }
+  return out;
+}
+
+// Where the place a line names is: its place word (else its item word) as a place name the
+// recording carries (or the map's `.loc` file), else as an item, else an item's word it begins
+// with ("rawater": the red armour's place), else one of its words as one part of a place's name
+// or an item ("on bridge": "bridge-low"); of several, the one nearest `near`. False when none is.
+bool find_said_place(const std::vector<NamedSpot>& spots, const sb::Said& said,
+                     const sh::Vec3f& near, sh::Vec3f& out) {
+  const std::string word = fold_word(said.loc.empty() ? said.item : said.loc);
+  if (word.empty()) return false;
+  const auto nearest = [&](auto&& match) {
+    float best = -1;
+    for (const NamedSpot& n : spots) {
+      if (!match(n)) continue;
+      const sh::Vec3f d = n.at - near;
+      const float dd = sh::dot(d, d);
+      if (best < 0 || dd < best) {
+        best = dd;
+        out = n.at;
+      }
+    }
+    return best >= 0;
+  };
+  if (nearest([&](const NamedSpot& n) { return !n.item && fold_word(n.name) == word; }))
+    return true;
+  if (nearest([&](const NamedSpot& n) { return n.item && n.name == word; })) return true;
+  // An item's word the place begins with ("rawater": the red armour's), or one of the longer
+  // words people use for an item ("megamid": the mega's).
+  struct Alias {
+    std::string_view said, item;
+  };
+  static constexpr Alias kAliases[] = {{"mega", "mh"},    {"red", "ra"},       {"yellow", "ya"},
+                                       {"green", "ga"},   {"lightning", "lg"}, {"rocket", "rl"},
+                                       {"launcher", "rl"}};
+  std::string item;
+  for (const Alias& a : kAliases)
+    if (word.compare(0, a.said.size(), a.said) == 0) item = a.item;
+  if (item.empty())
+    for (const NamedSpot& n : spots)
+      if (n.item && n.name.size() > item.size() && word.compare(0, n.name.size(), n.name) == 0)
+        item = n.name;
+  if (!item.empty() && nearest([&](const NamedSpot& n) { return n.item && n.name == item; }))
+    return true;
+  // One word of a longer phrase ("on bridge", "geno rl") as one part of a place's name ("bridge"
+  // of "bridge-low") or as an item; the last word first (people put the place last).
+  const std::vector<std::string> said_words = words_of(said.loc.empty() ? said.item : said.loc);
+  for (auto w = said_words.rbegin(); w != said_words.rend(); ++w) {
+    if (nearest([&](const NamedSpot& n) {
+          if (n.item) return n.name == *w;
+          for (const std::string& part : words_of(n.name))
+            if (part == *w) return true;
+          return false;
+        }))
+      return true;
+  }
+  return false;
+}
+
+// The team lines of a frame (prints at the chat level, "(name): text") his mates said, heard
+// into `talk` at the frame's time; his own are what he decided, not what he was told. A line's
+// place is looked for near the speaker when the recording shows him, else near the player.
+void hear_team(const DemoState& s, const std::string& me, const std::vector<NamedSpot>& spots,
+               sb::NetTalk& talk, RowRead& count) {
+  for (const DemoPrint& p : s.prints) {
+    if (p.level != 3) continue;
+    const std::string text = plain_text(p.text);
+    size_t at = 0;
+    while (at < text.size()) {
+      const size_t end = std::min(text.find('\n', at), text.size());
+      std::string name, said;
+      if (shooters_edge::bots::split_team_line(std::string_view(text).substr(at, end - at), name,
+                                               said) &&
+          name != me) {
+        const sb::Said line = shooters_edge::bots::parse_say(said);
+        sh::Vec3f near = s.player >= 0 && static_cast<size_t>(s.player) < s.players.size()
+                             ? s.players[static_cast<size_t>(s.player)].origin
+                             : sh::Vec3f{};
+        for (size_t k = 0; k < s.players.size() && k < s.names.size(); ++k)
+          if (s.players[k].present && plain_text(s.names[k]) == name) near = s.players[k].origin;
+        sb::NetTalk::Spot spot;
+        sh::Vec3f place;
+        const bool placed = sb::net_spot_of(line, spot) && !(line.loc.empty() && line.item.empty());
+        const bool found = placed && find_said_place(spots, line, near, place);
+        ++count.lines;
+        count.lines_placed += placed ? 1 : 0;
+        count.lines_found += found ? 1 : 0;
+        sb::net_hear(talk, line, s.time, found ? &place : nullptr);
+      }
+      at = end + 1;
+    }
+  }
 }
 
 sb::NetArms arms_of(const int32_t (&stats)[kStatCount]) {
@@ -103,6 +264,11 @@ bool minutes_left(const std::string& status, int& n) {
 }
 
 }  // namespace
+
+sb::NetArms arms_of_stats(const int32_t (&stats)[kStatCount]) { return arms_of(stats); }
+int weapon_slot_of_stats(const int32_t (&stats)[kStatCount]) {
+  return slot_of_item(stats[kStatActiveWeapon]);
+}
 
 sb::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock) {
   sb::NetMatch m;
@@ -173,7 +339,7 @@ sb::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock) {
   return m;
 }
 
-bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
+bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error, const RowLocs& locs) {
   out = {};
   if (opened.state.format != DemoFormat::client) {
     error =
@@ -187,6 +353,11 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
   bool have_frame = false, have_cmd = false, cut = true;
   MatchClock clock;
   sb::NetMatch match;
+  sb::NetTalk talk;
+  std::vector<NamedSpot> spots;  // the level's named places, once its items are known
+  size_t spotted = 0;  // the baselines the spots were made from (they come over several frames)
+  sh::Locs filed;      // the level's `.loc` file's places (`locs`)
+  std::string filed_map;
   sh::Vec3f origin, velocity, last_angles;
   double frame_t = 0;
   for (;;) {
@@ -204,6 +375,19 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       have_cmd = false;
       cut = true;
       clock = {};
+      talk = {};
+      spots.clear();
+      spotted = 0;
+    }
+    if (locs && !s.map.empty() && s.map != filed_map) {
+      filed = {};
+      filed_map = s.map;
+      locs(s.map, filed);
+      spotted = SIZE_MAX;  // the spots again, with the file's places
+    }
+    if (d.baselines.size() != spotted && !s.models.empty()) {
+      spots = named_spots(s, d.baselines, filed);
+      spotted = d.baselines.size();
     }
     RowTrack& track = out.tracks.back();
     if (track.map.empty()) track.map = s.map;
@@ -237,6 +421,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
         m.action.yaw_rate = turn(last_angles.y, c.angles.y) / dt;
         m.action.pitch_rate = turn(last_angles.x, c.angles.x) / dt;
         m.match = match;
+        m.talk = talk;
         m.segment = track.segments - 1;
         track.samples.push_back(m);
       }
@@ -244,6 +429,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       have_cmd = true;
     }
     match = match_of(s, s.player, clock);
+    hear_team(s, plain_text(out.player), spots, talk, out);
     if (!playing) {
       cut = true;
       have_frame = false;
@@ -259,7 +445,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
   return true;
 }
 
-void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& out) {
+void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& out, float least) {
   const std::vector<RowSample>& v = track.samples;
   size_t begin = 0;
   while (begin < v.size()) {
@@ -273,6 +459,7 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
         const sh::Vec3f flat{v[i].velocity.x, v[i].velocity.y, 0};
         if (held.forward == 0 && held.side == 0 && !held.jump && sh::length(flat) < kRowIdleSpeed)
           continue;
+        if (v[i].sure < least) continue;
         near = std::max(near, i);
         far = std::max(far, i);
         while (near + 1 < end && sh::length(v[near].origin - v[i].origin) < sb::kNetGoalNear)
@@ -287,6 +474,8 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
         self.goal_far = v[far].origin;
         self.match = v[i].match;
         self.arms = v[i].arms;
+        self.talk = v[i].talk;
+        self.now = v[i].t;
         const size_t at = out.views.size();
         out.views.resize(at + static_cast<size_t>(sb::kNetInputs));
         sb::net_view(world, self, std::span<float>(out.views).subspan(at));
@@ -350,18 +539,26 @@ float float_of_half(uint16_t h) {
   return v;
 }
 
-std::vector<uint8_t> rows_header() {
+std::vector<uint8_t> rows_header_of(uint32_t version, int inputs, std::span<const int> head_sizes) {
   std::vector<uint8_t> b = {'G', 'E', 'R', 'O', 'W', 'S', '2', 0};
-  put_u32(b, sb::kNetViewVersion);
-  put_u32(b, static_cast<uint32_t>(sb::kNetInputs));
-  put_u32(b, static_cast<uint32_t>(sb::kNetHeads));
-  for (int size : sb::kNetHeadSizes) put_u32(b, static_cast<uint32_t>(size));
+  put_u32(b, version);
+  put_u32(b, static_cast<uint32_t>(inputs));
+  put_u32(b, static_cast<uint32_t>(head_sizes.size()));
+  for (int size : head_sizes) put_u32(b, static_cast<uint32_t>(size));
   return b;
 }
 
+std::vector<uint8_t> rows_header() {
+  return rows_header_of(sb::kNetViewVersion, sb::kNetInputs, sb::kNetHeadSizes);
+}
+
 void append_rows(const RowSet& rows, std::vector<uint8_t>& file) {
-  const size_t in = static_cast<size_t>(sb::kNetInputs), heads = static_cast<size_t>(sb::kNetHeads);
-  const size_t n = static_cast<size_t>(rows.rows());
+  append_rows_of(rows, sb::kNetInputs, sb::kNetHeads, file);
+}
+
+void append_rows_of(const RowSet& rows, int inputs, int head_count, std::vector<uint8_t>& file) {
+  const size_t in = static_cast<size_t>(inputs), heads = static_cast<size_t>(head_count);
+  const size_t n = rows.picks.size() / heads;
   std::vector<uint8_t> plain;
   for (size_t first = 0; first < n; first += kRowsBlock) {
     const size_t count = std::min(n - first, static_cast<size_t>(kRowsBlock));

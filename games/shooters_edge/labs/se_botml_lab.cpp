@@ -6,7 +6,7 @@
 //    his place in the map, what his hands did), each on its own map from `--basedir`/`--game`.
 //    Tabled a map: recordings, minutes played, rows, and how the hands' picks spread. With
 //    `--rows=<file>` the rows are written as a rows file for the trainer
-//    (genres/shooterbots/train/botml_train.py).
+//    (kits/shooterbots/train/botml_train.py).
 // 2. THE NET HELD AGAINST PEOPLE (`--net=<file.genet>`): each head's pick on every row against
 //    the person's (the share it agrees), beside the share the most common pick alone would get.
 // 3. THE NET AT THE CONTROLS (`--net`, `--drives`): on the longest stretches of the recordings
@@ -40,6 +40,7 @@
 #include "shooter/pmove.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
 #include "shooters_edge/client/demo_write.hpp"
@@ -230,12 +231,28 @@ void run(gl::Lab& lab) {
   }
 
   Maps maps{lab.arg("basedir"), lab.arg("game"), {}};
+  // `--locs`: a folder of `<map>.loc` files, the places mates name (else the install's `locs/`).
+  const std::string locs_dir = lab.arg("locs");
+  const cl::RowLocs locs = [&](const std::string& map, ge::shooter::Locs& out) {
+    std::vector<std::string> tries;
+    if (!locs_dir.empty()) tries.push_back(locs_dir + "/" + map + ".loc");
+    if (!maps.basedir.empty())
+      tries.push_back(maps.basedir + "/" + maps.game + "/locs/" + map + ".loc");
+    for (const std::string& path : tries) {
+      const std::vector<uint8_t> text = la::read_whole(path);
+      if (text.empty()) continue;
+      ge::classic::parse_locs(
+          std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), out);
+      return;
+    }
+  };
   std::map<std::string, MapTally> tally;
   std::vector<Stretch> stretches;
   sb::NetScratch scratch;
   if (have_net) sb::net_prepare(net, scratch);
   int read = 0, broken = 0, other = 0, no_map = 0;
   int64_t commands = 0;
+  int64_t lines = 0, lines_placed = 0, lines_found = 0;  // mates' team lines and their places
   const size_t count = written ? 1 : paths.size();
   for (size_t i = 0; i < count; ++i) {
     cl::Demo d;
@@ -254,12 +271,15 @@ void run(gl::Lab& lab) {
       continue;
     }
     cl::RowRead rr;
-    if (!cl::demo_row_tracks(d, rr, error)) {
+    if (!cl::demo_row_tracks(d, rr, error, locs)) {
       if (broken++ < 3) lab.note(std::string("skipped ").append(name).append(": ").append(error));
       continue;
     }
     ++read;
     commands += rr.commands;
+    lines += rr.lines;
+    lines_placed += rr.lines_placed;
+    lines_found += rr.lines_found;
     for (const cl::RowTrack& track : rr.tracks) {
       if (track.samples.empty()) continue;
       la::StudyMap* m = maps.get(track.map, error);
@@ -361,6 +381,11 @@ void run(gl::Lab& lab) {
   lab.table(mt);
   lab.metric("rows.recordings", read, "count");
   lab.metric("rows.commands", static_cast<double>(commands), "count");
+  // Mates' team lines heard, those that say something of a place, and those whose place the
+  // recording let us find on the map (an item it shows, a place name it carries).
+  lab.metric("rows.team-lines", static_cast<double>(lines), "count");
+  lab.metric("rows.team-lines-placed", static_cast<double>(lines_placed), "count");
+  lab.metric("rows.team-lines-found", static_cast<double>(lines_found), "count");
   lab.metric("rows.rows", static_cast<double>(all_rows), "count");
   lab.metric("rows.maps", static_cast<double>(tally.size()), "count");
   if (other + broken + no_map > 0)
@@ -460,7 +485,7 @@ const gl::LabSpec kSpec{
     "se-botml",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/demo_rows.hpp, genres/shooterbots/net_view.hpp and net.hpp "
+    "games/shooters_edge/client/demo_rows.hpp, kits/shooterbots/net_view.hpp and net.hpp "
     "(games/shooters_edge/labs/se_botml_lab.cpp)",
     "bots",
     "What do people's client recordings give a bot's net to learn from (rows a map, how the "
@@ -473,6 +498,8 @@ const gl::LabSpec kSpec{
          "a folder holding the game folder the recordings' maps are read from (empty: the "
          "fixture halls)"},
         {"game", "id1", "the game folder under --basedir"},
+        {"locs", "",
+         "a folder of <map>.loc files naming the maps' places (empty: <basedir>/<game>/locs)"},
         {"rows", "", "a path: the rows written as a rows file for the trainer"},
         {"net", "", "a .genet file: held against the rows and put at the controls"},
         {"drives", "6", "with --net: the longest stretches driven"},

@@ -12,7 +12,7 @@
 // kOpenS later. A table lists each step's weapon in hand and the column's cells; a chart follows
 // the column's open share through the sequence. Deterministic metrics, the pictures measured.
 //
-// The default map is the fixture halls (genres/brush's sample) with the free HUD art, so its
+// The default map is the fixture halls (kits/brush's sample) with the free HUD art, so its
 // pictures may go anywhere. `--game=<folder>` (a game folder of packs, `--map=<name>`) draws the
 // player's own map with the packs' own weapons and HUD pictures, for PRIVATE pictures only.
 //

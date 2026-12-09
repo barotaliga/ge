@@ -1,7 +1,7 @@
 ---
 title: Before claiming a faster load from fewer pipelines, count whose pipelines the load waits on
 date: 2026-12-03
-scope: genres/brush/app/bsp_draw.cpp
+scope: kits/brush/app/bsp_draw.cpp
 concepts: [load-time, pipelines, world-look, looks-for, shader-cut, software-adapter, measurement, load-step]
 ---
 

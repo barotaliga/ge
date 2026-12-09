@@ -346,6 +346,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // The game's mounted files (null: not told), for a module whose servers check a client's
   // packs (Quake III Arena's: q3/net/q3_remote.hpp).
   const ge::vfs::SearchPath* packs_from = nullptr;
+  // Set while joined to a server that checks packs, so the game's files give only the loose files
+  // such a server lets through (classic/content/files.hpp `SearchPath::pure`); null: not told.
+  bool* pure_files = nullptr;
   // A pack a server sent the window, kept in the game's folder and mounted, so the level that
   // needs it can be read: `name` as the server calls it ("baseq3/arena.pk3"). False with `why`
   // when it is not kept (a name that is no pack of this game's folder, one already there, a

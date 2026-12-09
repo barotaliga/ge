@@ -1,7 +1,7 @@
 ---
 title: A knot in a party's track picture may be swimming, not a bot stuck; read the trace first
 date: 2026-11-28
-scope: genres/shooterbots/party.cpp, games/shooters_edge/bots/coop_episode.cpp
+scope: kits/shooterbots/party.cpp, games/shooters_edge/bots/coop_episode.cpp
 concepts: [party, helper, stranded, kill, respawn, unstick, swim, pool, track, jitter, party-stranded]
 ---
 

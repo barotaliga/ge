@@ -1,7 +1,7 @@
 ---
 title: Bake real-world data in a lab, commit it as generated sources, and prove the bake reproduces
 date: 2026-10-22
-scope: genres/mountain/labs/real_faces_lab.cpp
+scope: kits/mountain/labs/real_faces_lab.cpp
 concepts: [real-face, bake, elevation-model, generated, geotiff, inflate]
 ---
 

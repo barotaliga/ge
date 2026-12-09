@@ -1,7 +1,7 @@
 # The QC language, specified
 
 The language a mod's game logic is written in, in our words (README.md, the rules), for our
-compiler (`genres/progs/qc_compile.hpp`, M18d). Sources: the language's public reference manual (the types, the
+compiler (`kits/progs/qc_compile.hpp`, M18d). Sources: the language's public reference manual (the types, the
 declarations, the statements, the frame macros, the project file) and the bytecode note
 (`progs.md`), which fixes what the compiled program must look like. No compiler's source was
 read for this note; where the manual leaves a choice open, this note makes it and says **Ours**.

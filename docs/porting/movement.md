@@ -10,7 +10,7 @@ move". The move's knobs for any genre are `docs/movement.md`.
 
 | Layer | File | What it gives |
 | --- | --- | --- |
-| Engine | `genres/move/` | The mover for any genre: knobs and presets (`classic_arena`, `strafe_arena`, ...), the step over a trace callback (`docs/movement.md`) |
+| Engine | `kits/move/` | The mover for any genre: knobs and presets (`classic_arena`, `strafe_arena`, ...), the step over a trace callback (`docs/movement.md`) |
 | Shooter kit | `genres/shooter/pmove.hpp`, `framemove.hpp`, `slide.hpp`, `vec.hpp` | Quake's move in 32-bit floats over clip hulls, every move type; the original frame move; the slide and step |
 | Shooter kit | `genres/shooter/collision.hpp`, `collision_sets.hpp`, `slide_legs.hpp` | The collision seam every body is carried over: a game's set (how a blocked slide turns, its steps, the ground under the feet, its trace's rules on brushes), the three games' sets by id and number, the slide's legs with the turning rule the set's own |
 | Shooter kit | `genres/shooter/ladder.hpp` | The ladder of a version 38 map (a brush with the ladder bit): taking hold, the wish on the rungs, holding on; one rule both moves run, so Quake's move climbs Quake II's ladders in remix |

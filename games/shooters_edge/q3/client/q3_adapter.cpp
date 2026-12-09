@@ -2,10 +2,12 @@
 // the game's own.
 //
 // - PICTURES: the game draws its own screen from its packs (q3_game_screen.hpp), so the shared
-//   HUD gets none, and says so. The console alone is shared: it is written in the game's own
-//   letters (`gfx/2d/bigchars`) over its own background, the `console` material's two pictures
-//   laid as the material lays them (the first twice across, the second added over it, both still),
-//   under a red line, its lines white and the chat in the colours the game says it in.
+//   HUD gets none, and says so; with scr_upscale the packs' enhanced cache is named, and the
+//   screen reads its pictures and figures' skins from it. The console alone is shared: it is
+//   written in the game's own letters (`gfx/2d/bigchars`) over its own background, the `console`
+//   material's two pictures laid as the material lays them (the first twice across, the second
+//   added over it, both still), under a red line, its lines white and the chat in the colours the
+//   game says it in.
 // - HELD WEAPONS: none through the shared hand yet; the window draws no weapon and is silent
 //   about it.
 // - RECORDINGS: only the game's own open; another game's is refused in words a player reads, and
@@ -26,6 +28,7 @@
 
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -87,9 +90,10 @@ ge::ui::ConsoleStyle console_style() {
 }
 
 ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bool enhance,
-                                 const std::filesystem::path&) {
+                                 const std::filesystem::path& cache_root) {
   ClassicPictures out;
   out.enhanced = enhance;
+  if (enhance) out.cache = ge::classic::content_cache(files, cache_root);
   out.hud_why = "Quake III Arena draws its own screen from its packs";
   namespace content = ge::classic::content;
   std::optional<ge::assets::Image> sheet = content::open_picture(files, "gfx/2d/bigchars.tga");

@@ -97,6 +97,8 @@ struct Entry {                 // NOLINT(clang-analyzer-optin.performance.Paddin
   // one picked when the row has `choices`); with one of them empty or dimmed the line is not run
   // and the page stays.
   std::string_view starts = {};
+  // action: a sound it plays when picked, by its name in the game's sound folder ("" none)
+  std::string_view sound = {};
 };
 
 // A page of a menu: its id and its title ("" for the root, which shows the game's own picture).

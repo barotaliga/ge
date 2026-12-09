@@ -24,7 +24,7 @@ Example: see `docs/architecture.md` § Diagnostics. Do not write bare error code
 (three words or more, and a next-action marker: `next:`, `skill:`, `make `, `run `, `rerun`,
 `see `, `docs/`) and finds the messages: `output::error`/`warn` (or through an `out` alias),
 `GE_ASSERT`, a lab's `fail`, and CMake's `message(FATAL_ERROR|SEND_ERROR|WARNING ...)`.
-`tests/cli_diagnostics_test.cpp` runs it over `engine/`, `genres/`, `games/`, `scaffold/`,
+`tests/cli_diagnostics_test.cpp` runs it over `engine/`, `genres/`, `kits/`, `games/`, `scaffold/`,
 `cmake/` and the root `CMakeLists.txt`; `ge doctor` runs it over a game repo. Only a call's
 string literals are judged, so put the next action in a literal, not in a variable.
 
@@ -93,7 +93,7 @@ example and consumer skill); the parser, `ge help` and `ge help --json` all read
   fails a text answer over its line budget: an agent pays for every line.
 - **ge carries what it writes.** `cmake/EmbedFiles.cmake` compiles every
   `consumer-skills/*/SKILL.md`, every `scaffold/**` and `templates/**` file, every
-  `genres/*/CMakeLists.txt` (so `ge use` knows each plugin's links) and `VERSION` into it. A
+  `genres/*/CMakeLists.txt` and `kits/*/CMakeLists.txt` (so `ge use` knows each plugin's links) and `VERSION` into it. A
   game repo builds the ge of the engine it pins; a ge of another release run in a repo hands
   the command to `build/<preset>/ge` once that is built (`main.cpp`'s `hand_to_pinned`), so
   the rules are always the pinned release's.
@@ -123,7 +123,7 @@ example and consumer skill); the parser, `ge help` and `ge help --json` all read
 `ge` is the developer's; `<game>_cli` (`secli`) is the player's agent's: settings,
 servers, players, the remote console, hosting, joining, logs. It is layered like everything else:
 the engine's rows and frame in `engine/gamecli/` (the table, the parser, `answer`/`refuse`, `help
---json`, `skill`), a plugin's group in `genres/<name>/cli/` (`ge_<name>_cli`: classic enhance's
+--json`, `skill`), a plugin's group in `genres/<name>/cli/` or `kits/<name>/cli/` (`ge_<name>_cli`: classic enhance's
 `content`), the game's `Spec` and own rows in `games/<game>/cli/`. The answer is the same shape as
 ge's (`ok`, `result`, `summary`, `next`; a refusal `error`, `next`), every flag is declared or the
 call is refused, and `skill` is generated from the rows. Settings go through the game's own

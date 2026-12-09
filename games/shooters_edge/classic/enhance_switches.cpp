@@ -98,6 +98,10 @@ const SwitchSpec kSwitches[] = {
      "A body hit sprays blood by the weapon that hit it, and it splashes the walls and floor near. "
      "Off: the classic red specks.",
      &S::blood, false},
+    {"v_ragdoll", "EFFECTS", "RAGDOLLS",
+     "A monster or a player that dies falls limp the way the blow that killed it sends it, and "
+     "lies as it lands; shot again, it moves. Off: the classic death animations.",
+     &S::ragdolls, false},
     {"r_shells", "EFFECTS", "SPENT SHELLS",
      "The shotguns and machine guns throw out their spent shells, which bounce, clatter and lie "
      "where they fall for a while. Off: none.",

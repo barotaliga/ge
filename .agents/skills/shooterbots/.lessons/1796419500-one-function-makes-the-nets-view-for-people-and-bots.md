@@ -1,7 +1,7 @@
 ---
 title: One function makes a trained net's input, for the recorded person and for the bot alike
 date: 2026-12-04
-scope: genres/shooterbots/net_view.hpp
+scope: kits/shooterbots/net_view.hpp
 concepts: [bot-ml, net, net-view, training-rows, imitation, client-recording, commands]
 ---
 

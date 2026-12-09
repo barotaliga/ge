@@ -1,4 +1,4 @@
-// Tests: the view through a 46 map's portal or mirror (genres/brush/app/material_portal.hpp). A
+// Tests: the view through a 46 map's portal or mirror (kits/brush/app/material_portal.hpp). A
 // vector across another is square to it and a turn about an axis goes counter-clockwise; a map's
 // portal-sorted surfaces come out with their planes (a flat face's stored normal, a mesh's first
 // triangle) and the material's range; a place stands at a surface within 64 units of its plane;

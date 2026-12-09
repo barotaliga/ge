@@ -91,6 +91,18 @@ namespace sh = ge::shooter;
 // (q3/client/q3_demo_play.cpp, which keeps its stream in `Demo::module_state`).
 enum class DemoFormat : uint8_t { single, client, multiview, q2, q2_multiview, q3 };
 
+// Whether a client recording's packet record of `len` bytes, its body starting at `body` in `b`,
+// is a packet: a sequenced one's 8 bytes of sequences and its messages, up to `most`, or an
+// out-of-band one (its first 4 bytes -1) of 4 bytes or more: some clients record the server's
+// short replies before the connection, 5 bytes. A body past the bytes held is judged by its length
+// alone (a file cut short or still arriving).
+inline bool client_packet_ok(std::span<const uint8_t> b, size_t body, uint32_t len, uint32_t most) {
+  if (len > most || len < 4) return false;
+  if (len >= 8) return true;
+  return body + 4 > b.size() ||
+         (b[body] == 0xFF && b[body + 1] == 0xFF && b[body + 2] == 0xFF && b[body + 3] == 0xFF);
+}
+
 // The voice formats' header (see above).
 inline constexpr uint8_t kVoiceMagic[4] = {'G', 'E', 'V', 'R'};
 inline constexpr size_t kVoiceHeader = 8;
@@ -245,7 +257,7 @@ inline constexpr size_t kKeptBlows = 8;
 
 // A death the game itself told everyone of (a format whose game sends one for each: Quake III
 // Arena's): who died and where, at whose hands, and by what in the hot spot file's words
-// (genres/shooterbots/hotspots.hpp: a weapon's, `telefrag`, or lava slime water self world).
+// (kits/shooterbots/hotspots.hpp: a weapon's, `telefrag`, or lava slime water self world).
 struct DemoNotice {
   int victim = 0;
   int killer = -1;  // a player's slot; -1 no player's, the victim's own for his own doing
@@ -254,7 +266,7 @@ struct DemoNotice {
 };
 
 inline constexpr size_t kKeptNotices = 32;
-// The light styles a level keeps (the renderer's, genres/brush/app/draw_data.hpp's kLightStyles).
+// The light styles a level keeps (the renderer's, kits/brush/app/draw_data.hpp's kLightStyles).
 inline constexpr size_t kDemoLightStyles = 64;
 
 // An item taken and coming back, as a live stream of our server tells it (the ge set's `item-back`,
@@ -608,6 +620,10 @@ struct Demo {
   // own stats (the stats records write them; the tracked one's are copied to `state.stats`).
   int track = -1;
   std::vector<std::array<int32_t, kStatCount>> player_stats;
+  // The multiview format: every record sent to some player is read, whoever it was for, so every
+  // player's own updates are seen (a player's place goes only to those who could see him); for a
+  // pass over every player (mvd_keys.hpp), never for a view.
+  bool every_player = false;
   // The client format: the recording's own slot, whether it was a spectator's, and since when no
   // player has matched its view (-1: one matches). A SPECTATOR'S recording that tracked a player
   // (its server data's slot with bit 7) rides that player: the file does not name him, so each

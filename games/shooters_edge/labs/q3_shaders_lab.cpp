@@ -412,7 +412,7 @@ const lab::LabSpec kSpec{
     "q3-shaders",
     lab::LabKind::scenario,
     "plugin:classic",
-    "genres/brush/material (the script reader) through "
+    "kits/brush/material (the script reader) through "
     "games/shooters_edge/classic/content/materials",
     "classic",
     "Read as the game reads them, what do a Quake III Arena folder's material scripts come to: "

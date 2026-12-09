@@ -1,5 +1,5 @@
 // THE CLASSIC ROW ON THE ENGINE'S MOVER: the classic player move's numbers as rows of the engine's
-// own mover (`genres/move`) and swimmer (`engine/water/swim`), and one classic command run
+// own mover (`kits/move`) and swimmer (`engine/water/swim`), and one classic command run
 // through them over a brush world (hull_world.hpp). What a game on the engine's generic movement
 // gets when it wants the classic feel; `player_move` (pmove.hpp) stays the bit-faithful one the
 // recordings hold to their bits, and this row is measured against the same recordings within

@@ -1,7 +1,7 @@
 ---
 title: A leaf's stored contents may miss its brushes; the extended mode ORs them in
 date: 2026-11-23
-scope: genres/brush/trace.cpp
+scope: kits/brush/trace.cpp
 concepts: [trace, leaf-contents, extended-contents, all-solid, extended-limits]
 ---
 

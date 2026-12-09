@@ -1,4 +1,4 @@
-// Tests: the map editors' .map text (genres/brush/compile/map_text.hpp): a classic-form room read
+// Tests: the map editors' .map text (kits/brush/compile/map_text.hpp): a classic-form room read
 // into brushes with their planes, contents and axial projections; the 220 form's axes; a source
 // written and read back to the same planes and projections; a room read from text compiled into a
 // map the reader takes; faults named by line.

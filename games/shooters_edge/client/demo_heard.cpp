@@ -122,10 +122,6 @@ bool DemoHearing::frame(const DemoState& s, DemoHeard& h, float dt, std::vector<
     const size_t end = partial_.rfind('\n');
     if (end == std::string::npos) continue;
     for (std::string& line : print_lines(partial_.substr(0, end + 1))) {
-      if (s.module != nullptr && s.module->print_shown != nullptr) {
-        line = s.module->print_shown(line);  // the game's own marks out (Quake III's colours)
-        if (blank(line)) continue;
-      }
       lines.push_back(std::move(line));
       if (chat != nullptr) chat->push_back(partial_chat_ || p.level == 3);
     }

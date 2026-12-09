@@ -39,7 +39,9 @@ float f32_at(const std::vector<uint8_t>& b, size_t at) {
   return f;
 }
 
-// The single format's first line: the music track as an optional sign and digits, a newline.
+// The single format's first line: the music track as an optional sign and digits, a newline; and
+// the first block's length after it a block's (when its 4 bytes are there). A client recording
+// whose first record's time reads as a digit and a newline (552.16 s: '4', '\n') is not one.
 size_t single_header(const std::vector<uint8_t>& b) {
   size_t i = 0;
   while (i < b.size() && i < 16 && b[i] == ' ') i++;
@@ -47,6 +49,10 @@ size_t single_header(const std::vector<uint8_t>& b) {
   const size_t digits = i;
   while (i < b.size() && i < 16 && b[i] >= '0' && b[i] <= '9') i++;
   if (i == digits || i >= b.size() || b[i] != '\n') return 0;
+  if (i + 5 <= b.size()) {
+    const uint32_t len = u32_at(b, i + 1);
+    if (len == 0 || len > kMostMessage) return 0;
+  }
   return i + 1;
 }
 
@@ -71,7 +77,7 @@ bool chain_ok(const std::vector<uint8_t>& b, size_t at, int cmd_size, int count)
     } else {
       if (at + 4 > b.size()) return true;  // cut short: the last record
       const uint32_t len = u32_at(b, at);
-      if (len < 8 || len > kMostMessage) return false;
+      if (!client_packet_ok(b, at + 4, len, static_cast<uint32_t>(kMostMessage))) return false;
       at += 4 + len;
     }
   }
@@ -234,7 +240,8 @@ DemoRead next_client(Demo& d, std::string& error) {
     } else if (type == 1) {
       if (at + 4 > b.size()) return DemoRead::end;
       const int32_t len = static_cast<int32_t>(u32_at(b, at));
-      if (len < 8 || static_cast<size_t>(len) > kMostMessage) {
+      if (len < 0 || !client_packet_ok(b, at + 4, static_cast<uint32_t>(len),
+                                       static_cast<uint32_t>(kMostMessage))) {
         error = "the packet length " + std::to_string(len) + at_offset(rec) +
                 " is not a packet's: the file is damaged, or not a client recording";
         return DemoRead::error;

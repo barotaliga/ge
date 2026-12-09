@@ -1,7 +1,7 @@
 // LAB `se-team`: does a team game of bots play like a team game? Two teams of four fighters
 // (qw_team.hpp: a client each over our server, the team's plan shooterbots/team.hpp) play the
 // baseline mod with `teamplay 1` for `--minutes`, recorded as a multiview demo. By default on the
-// fixture halls (genres/brush, a map written in code); `--basedir` with `--map` plays a map of a
+// fixture halls (kits/brush, a map written in code); `--basedir` with `--map` plays a map of a
 // game folder's instead (the classic small team map is `e1m2` of the shareware pack).
 //
 // Pictured: the map from above (the nav graph's floor shaded by height) with every player's trail
@@ -1904,7 +1904,7 @@ const gl::LabSpec kSpec{
     "se-team",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "genres/shooterbots/team.hpp (the roles, the key areas, the quad's timer) through "
+    "kits/shooterbots/team.hpp (the roles, the key areas, the quad's timer) through "
     "q1/net/qw_team.hpp: fighters on clients of our server, teamplay on the baseline mod",
     "bots",
     "Does a team game of bots play like a team game: does each team hold its key area, take the "

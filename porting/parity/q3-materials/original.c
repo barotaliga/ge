@@ -4,7 +4,7 @@
 // around Quake III Arena's own shader script reader (`renderer/tr_shader.c`, included whole so
 // its file-local state can be read), it loads the scripts given, looks each name up as a map
 // surface with a lightmap would (`R_FindShader`), and prints what the reader made of it in the
-// lines `brush material --out` prints (genres/brush/material_text.cpp), so the two are held to
+// lines `brush material --out` prints (kits/brush/material_text.cpp), so the two are held to
 // each other by text.
 //
 //   original --names=<file> [--pictures=<file>] [--videos=<file>] [--no-join] [--no-add]

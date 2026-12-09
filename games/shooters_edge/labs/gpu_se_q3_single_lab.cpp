@@ -200,7 +200,7 @@ void draw_stand(gl::Lab& lab, const cc::SearchPath& files, const br::Map& map,
   ba::create_material_draw(d, pipelines, draw, scene, w, h, room);
   if (!pipelines.finish(d)) {
     lab.fail("se-q3-single: the material pipelines did not build",
-             "Read the gpu: lines above (genres/brush/app/material.wgsl). Skill: render.");
+             "Read the gpu: lines above (kits/brush/app/material.wgsl). Skill: render.");
     return;
   }
   ge::gpu::end_load(d);

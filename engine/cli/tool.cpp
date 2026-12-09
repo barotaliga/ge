@@ -40,18 +40,27 @@ std::string answer_line(const std::string& output) {
   return last;
 }
 
+// Where a plugin's tool lives: genres/<name>/tool for a genre, kits/<name>/tool for a kit
+// (looked up from the working directory, the repository's root when ge runs).
+std::string tool_dir(const std::string& name) {
+  std::error_code ec;
+  return (fs::is_directory("kits/" + name, ec) ? "kits/" : "genres/") + name + "/tool";
+}
+
 }  // namespace
 
 std::vector<std::string> plugin_tools(const fs::path& repo) {
   std::vector<std::string> out;
   std::error_code ec;
-  for (const auto& p : fs::directory_iterator(repo / "genres", ec)) {
-    const fs::path tool = p.path() / "tool";
-    if (!fs::is_directory(tool, ec)) continue;
-    for (const auto& f : fs::directory_iterator(tool, ec)) {
-      if (f.path().extension() == ".cpp") {
-        out.push_back(p.path().filename().string());
-        break;
+  for (const char* top : {"genres", "kits"}) {
+    for (const auto& p : fs::directory_iterator(repo / top, ec)) {
+      const fs::path tool = p.path() / "tool";
+      if (!fs::is_directory(tool, ec)) continue;
+      for (const auto& f : fs::directory_iterator(tool, ec)) {
+        if (f.path().extension() == ".cpp") {
+          out.push_back(p.path().filename().string());
+          break;
+        }
       }
     }
   }
@@ -68,13 +77,13 @@ Outcome tool_answer(const std::string& name, int code, const std::string& output
     out.findings.push_back(
         {Severity::error,
          "tool " + name + " exited " + std::to_string(code) + " without a JSON answer",
-         "genres/" + name + "/tool", "ge tool " + name + " -- help"});
+         tool_dir(name), "ge tool " + name + " -- help"});
     return out;
   }
   if (code != 0) {
     const std::string error = string_field(line, "error");
     out.findings.push_back({Severity::error, error.empty() ? "the tool failed" : error,
-                            "genres/" + name + "/tool", "ge tool " + name + " -- help"});
+                            tool_dir(name), "ge tool " + name + " -- help"});
     if (code == 2) out.exit = 2;
     return out;
   }
@@ -97,7 +106,7 @@ Outcome run_tool(const BuildOptions& o, const std::string& name,
   const std::vector<std::string> tools = plugin_tools(o.repo);
   if (std::find(tools.begin(), tools.end(), name) == tools.end()) {
     out.findings.push_back({Severity::error, "no plugin carries a tool named '" + name + "'",
-                            "genres/", "ge tool lists them"});
+                            "genres/, kits/", "ge tool lists them"});
     out.exit = 2;
     return out;
   }

@@ -19,7 +19,7 @@
 # only as $<BUILD_INTERFACE:...> and never reaches a consumer.
 #
 # Headers install under include/gameengine2/ with the same layout as
-# engine/ and genres/, so an #include is spelled the same in-tree and installed.
+# engine/, genres/ and kits/, so an #include is spelled the same in-tree and installed.
 
 include_guard(GLOBAL)
 include(GNUInstallDirs)
@@ -57,11 +57,12 @@ endforeach()
 # A presentation half that is not published (or not built) installs no headers: they include
 # engine modules the package does not carry (gpu/, render/).
 set(_ge_app_excludes "")
-file(GLOB _ge_plugin_dirs LIST_DIRECTORIES true "${PROJECT_SOURCE_DIR}/genres/*")
+file(GLOB _ge_plugin_dirs LIST_DIRECTORIES true "${PROJECT_SOURCE_DIR}/genres/*"
+  "${PROJECT_SOURCE_DIR}/kits/*")
 foreach(_dir IN LISTS _ge_plugin_dirs)
   get_filename_component(_name ${_dir} NAME)
   if(IS_DIRECTORY "${_dir}/app" AND NOT "${_name}_app" IN_LIST _ge_published_apps)
-    list(APPEND _ge_app_excludes REGEX "/genres/${_name}/app$" EXCLUDE)
+    list(APPEND _ge_app_excludes REGEX "/(genres|kits)/${_name}/app$" EXCLUDE)
   endif()
 endforeach()
 
@@ -101,7 +102,7 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/engine/"
 # A plugin's headers install beside the engine's (a plugin's name never equals an engine
 # directory), so "racing/tape.hpp" is spelled the same in-tree and installed. Labs are not
 # published; a presentation half's headers install only when the half is published (above).
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/genres/"
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/genres/" "${PROJECT_SOURCE_DIR}/kits/"
   DESTINATION ${GE_INSTALL_INCLUDEDIR}
   FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h" PATTERN "*.inl"
   PATTERN "labs" EXCLUDE ${_ge_app_excludes})

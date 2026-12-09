@@ -1,4 +1,4 @@
-// genres/brush/app/bsp_draw.hpp's budget for the shadow cubes a frame draws: every cube on the
+// kits/brush/app/bsp_draw.hpp's budget for the shadow cubes a frame draws: every cube on the
 // map's first frame that shadows anything (no cube held yet), however many frames a look that
 // casts none drew before it; `fresh_cubes` a frame after that; `first_all` off keeps the budget
 // from the first frame on (a window that warms the map up itself).

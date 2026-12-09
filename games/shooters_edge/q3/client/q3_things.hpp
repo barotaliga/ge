@@ -11,7 +11,10 @@
 //   over each part (the quad's, the battle suit's, regeneration's blink), or the shimmer alone
 //   for one all but unseen. The viewer's own is drawn only in a mirror or through a portal. A
 //   client whose figure was not read wears the first that was (`stood_in`). One new to the frame
-//   (or back in it) stands whole in the clips its state plays, its parts facing its view.
+//   (or back in it) stands whole in the clips its state plays, its parts facing its view. With
+//   `v_ragdoll 1` one whose death has just begun falls limp (client/ragdolls.hpp's
+//   `ragdoll_points`): its three parts one body in the map's brushes, pushed by rockets' bursts,
+//   its shadow under where it lies and no weapon in its hands.
 // - **An item** bobs and turns on the frame's clock (health twice as fast), a weapon half as
 //   large again and turning about its middle, a power-up's ring or a health's sphere with it.
 //   One that has just come back for taking grows from nothing over its first second.
@@ -27,6 +30,7 @@
 // ge:summary Quake III's frame scene drawn in the classic picture: figures, items, shots, lights
 // ge:keywords q3 q3-things make_q3_things world-things classic-picture figure item missile shell
 // ge:keywords barrel-spin muzzle-flash item-bob stood-in moving-light power-up quad plasma sprite
+// ge:keywords ragdoll v_ragdoll limp-body
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #pragma once

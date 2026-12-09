@@ -1,7 +1,7 @@
 ---
 title: A snow line read off the air keeps a dealt map's fall only while its rain share is exactly 0
 date: 2026-10-31
-scope: genres/mountain/air/air.cpp
+scope: kits/mountain/air/air.cpp
 concepts: [snowline-at, snow-level, fall-at, rain-share, golden, digest]
 ---
 

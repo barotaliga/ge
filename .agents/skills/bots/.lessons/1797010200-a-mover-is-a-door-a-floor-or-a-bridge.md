@@ -1,7 +1,7 @@
 ---
 title: A mover is a door, a floor or a bridge to the nav, and what a bot shuts must be shut in the route and the reach alike
 date: 2026-11-09
-scope: genres/shooterbots/nav.cpp, genres/shooterbots/pilot.cpp, genres/shooterbots/pilot_movers.cpp, genres/shooterbots/map_nav.cpp, genres/shooterbots/buttons.cpp, genres/shooterbots/fighter.cpp
+scope: kits/shooterbots/nav.cpp, kits/shooterbots/pilot.cpp, kits/shooterbots/pilot_movers.cpp, kits/shooterbots/map_nav.cpp, kits/shooterbots/buttons.cpp, kits/shooterbots/fighter.cpp
 concepts: [door, button, errand, floor-door, plat, bridge, teleporter, shut-links, cut-links, nav-route, nav-reach, no-route, mover-in-the-way, client-fed, dm2]
 ---
 

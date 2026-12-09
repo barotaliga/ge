@@ -1,7 +1,7 @@
 ---
 title: A GPU twin matches its CPU raster by sharing its rules, and a cull is proved by the picture without it on the software adapter
 date: 2026-10-22
-scope: engine/render/ui_pass.hpp, engine/render/ui_pass.wgsl, engine/ui/draw.cpp, engine/ui/raster.cpp, engine/render/viewmodel.wgsl, engine/render/instances.hpp, engine/render/instances_cull.wgsl, genres/brush/app/bsp_cull.wgsl, genres/brush/app/bsp.wgsl, games/fall_line/labs/gpu_world_lab.cpp
+scope: engine/render/ui_pass.hpp, engine/render/ui_pass.wgsl, engine/ui/draw.cpp, engine/ui/raster.cpp, engine/render/viewmodel.wgsl, engine/render/instances.hpp, engine/render/instances_cull.wgsl, kits/brush/app/bsp_cull.wgsl, kits/brush/app/bsp.wgsl, games/fall_line/labs/gpu_world_lab.cpp
 concepts: [gpu-twin, cpu-reference, parity, 2d-pass, sdf, premultiplied, atlas, cull, occlusion, hi-z, cull-check, light-grid, macos, paravirtual]
 ---
 

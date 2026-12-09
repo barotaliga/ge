@@ -47,7 +47,20 @@ struct Seen {
   int commands = 0;  // this frame's
   int forward = 0, side = 0;
   bool attack = false, jump = false;
+  uint32_t weapon = 0, fired = 0;  // the game's numbers: in hand, and the last weapon fired
 };
+
+// The classic weapon slot (1 the axe .. 8 the arc, net_view.hpp) of the game's weapon `number`, by
+// the name the recording gives it; -1 when it names none or one no slot is.
+int fire_slot(const rp::CommandLayout& layout, uint32_t number) {
+  static constexpr std::string_view kSlots[8] = {
+      "axe",           "shotgun",          "super_shotgun",   "nailgun",
+      "super_nailgun", "grenade_launcher", "rocket_launcher", "lightning"};
+  const std::string name = rp::weapon_name(layout, number);
+  for (int k = 0; k < 8; ++k)
+    if (name == kSlots[k]) return k + 1;
+  return -1;
+}
 
 // An event of the pass: a frame or a commands chunk, in time order; a frame's commands first.
 struct Event {
@@ -152,6 +165,8 @@ bool ged_row_tracks(std::span<const uint8_t> file, const GedRowGame& g, GedRowRe
           p.forward = sign_of(c.move[0]);
           p.side = sign_of(c.move[1]);
           p.attack = p.attack || (attack_bit >= 0 && (c.buttons >> attack_bit & 1u) != 0);
+          if (c.weapon != 0) p.weapon = c.weapon;
+          if (c.fired != 0) p.fired = c.fired;
           p.jump = p.jump || c.move[2] > 0 || (jump_bit >= 0 && (c.buttons >> jump_bit & 1u) != 0);
         }
         continue;
@@ -175,13 +190,16 @@ bool ged_row_tracks(std::span<const uint8_t> file, const GedRowGame& g, GedRowRe
           m.yaw = p.place.yaw;
           m.action.forward = p.forward;
           m.action.side = p.side;
-          m.action.fire = p.attack ? -1 : 0;  // the weapon is not told yet
+          // Fired: the weapon that shot, else the one in hand, by the classic slot its name is;
+          // -1 when the recording names none.
+          m.action.fire = p.attack ? fire_slot(layout, p.fired != 0 ? p.fired : p.weapon) : 0;
           m.action.jump = p.jump;
           m.segment = track.segments - 1;
           track.samples.push_back(m);
         }
         p.commands = 0;
         p.attack = p.jump = false;
+        p.fired = 0;
       }
       if (!g.game->watch_frame(watch.get(), e.chunk->bytes, error)) return false;
       ++out.frames;

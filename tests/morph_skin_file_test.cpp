@@ -1,4 +1,4 @@
-// The skin file (genres/morph/skin_file.hpp): pairs of a surface's name and its material read
+// The skin file (kits/morph/skin_file.hpp): pairs of a surface's name and its material read
 // word by word (lower-case names, tags passed over, comments left out, quotes kept whole), a
 // comma that belongs to the word it touches, and the material a surface is drawn with: the
 // skin's first pair naming it, the default when the skin names others only, the surface's own

@@ -1,4 +1,4 @@
-// THE FIELDS TO A GOAL (genres/shooterbots/nav_field.hpp): times and ways off a hand-made graph, a
+// THE FIELDS TO A GOAL (kits/shooterbots/nav_field.hpp): times and ways off a hand-made graph, a
 // door only a button opens taken as an errand (the press, the way back through it), refused when
 // the door shuts before the way reaches it, a door anyone opens crossed at its penalty, a rocket
 // jump taken only by a jumper who takes it, and a field kept once built.

@@ -10,7 +10,7 @@
 // quarters above (`draw_figure`), its origin at the picture's middle, so a figure animates and
 // turns in place without its size jumping from frame to frame. The drawing is the engine's
 // (engine/overview/mesh_picture.hpp), a model's frame as a mesh the morph plugin's
-// (genres/morph/overview_mesh.hpp), a box's the brush plugin's; this file holds only what the
+// (kits/morph/overview_mesh.hpp), a box's the brush plugin's; this file holds only what the
 // game's things and colours mean.
 //
 // ge:summary The map picture's item icons: the pack's models drawn on the CPU, cut out

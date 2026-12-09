@@ -1,7 +1,7 @@
 ---
 title: The GL originals build their own mips, ripple liquids per vertex on a grid, and Quake's runs on the program's clock
 date: 2026-12-02
-scope: .agents/skills/classic-compare/, games/shooters_edge/labs/gpu_se_original_lab.cpp, genres/brush/app/
+scope: .agents/skills/classic-compare/, games/shooters_edge/labs/gpu_se_original_lab.cpp, kits/brush/app/
 concepts: [gl, mips, box-filter, warp, ripple, grid, realtime, wave-clock, pixel-match, q1, q2]
 ---
 

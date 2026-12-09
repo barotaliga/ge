@@ -1,7 +1,7 @@
 ---
 title: Quake II's client draws a server frame behind the level time; a per-texture mark can lie about one face
 date: 2026-12-02
-scope: .agents/skills/classic-compare/, games/shooters_edge/labs/gpu_se_original_lab.cpp, genres/brush/read_v38.cpp, genres/brush/app/
+scope: .agents/skills/classic-compare/, games/shooters_edge/labs/gpu_se_original_lab.cpp, kits/brush/read_v38.cpp, kits/brush/app/
 concepts: [ripple, water, clock, phase, flowing, texinfo, blend-table, see-through, pixel-match, q2]
 ---
 

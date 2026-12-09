@@ -10,7 +10,7 @@
 // them stop often is hard to hit from one. (The bursts themselves are gunfire's, a later row: the
 // halt is built here.)
 //
-// THE MACHINE is the free ride's own (`genres/snowmobile`): the same body, belt and engine,
+// THE MACHINE is the free ride's own (`kits/snowmobile`): the same body, belt and engine,
 // stepped on the same snow and the same trunks, carrying two men with their kit and the gun, and
 // ridden by the same hands the bot rides the player's with (`sled_pilot`).
 //

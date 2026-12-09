@@ -5,7 +5,7 @@
 // calls (client/adapter_parts.hpp: a file read by its kind) and the few that are its own.
 // The data that is only names (folders, packs, file names, extensions) stays in the profile rows
 // (profiles/game_profile.hpp, shooters_edge/classic/content/profile.hpp) the calls read; the
-// readers a family of files shares stay below (engine/vfs: folders, packs and zips; genres/brush:
+// readers a family of files shares stay below (engine/vfs: folders, packs and zips; kits/brush:
 // every map family).
 //
 // THE CALLS, and Quake's answer to each:
@@ -20,7 +20,7 @@
 // - **list_maps** and **map_info**: the maps the files hold (the start map first), and one map's
 //   name, title (the world's message), family and texture count.
 // - **map_textures**: a map's textures' pixels, one entry a texture in the map's order.
-//   Quake's maps carry them (genres/brush/pictures.hpp), and a PNG or TGA in the game's files
+//   Quake's maps carry them (kits/brush/pictures.hpp), and a PNG or TGA in the game's files
 //   stands in for one by its name, alpha and all: `textures/<map>/<name>` first, then
 //   `textures/<name>`, `.png` before `.tga`, a `*` in the name written `#`. A later game's
 //   pictures live in other files of its own and its adapter finds them by the texture names.
@@ -29,7 +29,7 @@
 //   and its bytes opened for playback (client/demo.hpp, the formats told by their first bytes).
 //
 // - **open_model**: a model the server names ("progs/armor.mdl") read into a shared FORM the
-//   window draws (genres/morph's `Model`, a sprite, a brush item), with a picture with alpha for
+//   window draws (kits/morph's `Model`, a sprite, a brush item), with a picture with alpha for
 //   each skin the files hold one for (`progs/player.mdl_0.png`, or `.tga`); an `.iqm` baked.
 // - **open_sound**: a sound the server or a demo names read to samples (`sound/*.wav`).
 // - **pictures**: the HUD's and the menus' pictures (client/classic_pictures.hpp), each from a PNG
