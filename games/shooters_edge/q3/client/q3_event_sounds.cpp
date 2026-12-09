@@ -191,6 +191,7 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
   };
   switch (ask.event) {
     case gc::kQ3EvFireWeapon:
+      if (ask.held_beam && ask.weapon == gc::kQ3LightningGun) break;
       if (ask.quad) add(out, "items/damage3.wav", kQ3ChanItem);
       if (arm != nullptr) add(out, drawn(arm->shot, arm->shots, ask.roll), kQ3ChanWeapon);
       break;
