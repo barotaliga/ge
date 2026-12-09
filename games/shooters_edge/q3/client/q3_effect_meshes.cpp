@@ -329,12 +329,12 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   materials_.bullet = q3_material_of(r, "bulletExplosion");
   materials_.grenade = q3_material_of(r, "grenadeExplosion");
   materials_.rocket = q3_material_of(r, "rocketExplosion");
-  const auto pace = [&r](std::string_view name) {
+  const auto pace_of = [&r](std::string_view name) {
     const ge::brush::Material* m = r.book != nullptr ? r.book->find(name) : nullptr;
     return m != nullptr && m->pace > 0 ? m->pace : 1.0f;
   };
-  materials_.rocket_pace = pace("rocketExplosion");
-  materials_.grenade_pace = pace("grenadeExplosion");
+  materials_.rocket_pace = pace_of("rocketExplosion");
+  materials_.grenade_pace = pace_of("grenadeExplosion");
   materials_.bfg = q3_material_of(r, "bfgExplosion");
   materials_.plasma = q3_material_of(r, "plasmaExplosion");
   materials_.rail = q3_material_of(r, "railExplosion");
@@ -367,6 +367,13 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   room_ += picture.times(2 * kQ3PlumMost * kPlumRoom);
   marks_.read(r);
   room_ += marks_.room();
+}
+
+float Q3EffectMeshes::pace(const Q3SceneEffect& e) const {
+  if (e.kind != Q3EffectKind::burst || !e.ball) return 1;
+  return e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket_pace
+         : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade_pace
+                                              : 1.0f;
 }
 
 void Q3EffectMeshes::begin(const Q3Scene& scene) {
@@ -559,10 +566,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
         mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket
                                  : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade
                                                                       : materials_.bfg);
-        const float pace = e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket_pace
-                           : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade_pace
-                                                                : 1.0f;
-        const float age = e.age * pace;
+        const float age = e.age * pace(e);
         if (age >= 1) return;  // its last frame played
         const Q3PictureLook look = q3_ball_look(age);
         mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;

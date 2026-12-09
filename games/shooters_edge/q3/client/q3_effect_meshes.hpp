@@ -142,6 +142,9 @@ class Q3EffectMeshes {
   void begin(const Q3Scene& scene);
   void muzzle(int32_t client, const std::array<float, 3>& at);
   void stands(const ge::shooter::Vec3f& origin, float yaw);
+  // The pace `e` is played at: a rocket's or a grenade's fireball at its material's
+  // (br::Material::pace), so it and its light end sooner; 1 for anything else.
+  float pace(const Q3SceneEffect& e) const;
   // The scene's effects and lines and the smoke kept from earlier frames, added to `list`
   // while they fit in `most`.
   void add(const ThingsFrame& f, const Q3Scene& scene, const ge::classic::app::Q3FrameEyes& eyes,
