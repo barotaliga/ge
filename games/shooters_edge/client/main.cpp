@@ -238,8 +238,9 @@ int run_main(int argc, char** argv) {
   console.cvars().set_layer(cl::kLayerEngine);
   shooters_edge::view::ViewSettings view_settings;
   shooters_edge::view::add_view_cvars(console.cvars(), view_settings);
+  cl::StrideSettings stride_cvars;       // v_stride...: Quake III's walk, any game's choice
   ge::camera::CameraCvars camera_cvars;  // v_bob, v_rollangle, v_kick... at the classic look's
-  cl::add_view_camera_cvars(console.cvars(), camera_cvars);
+  cl::add_view_camera_cvars(console.cvars(), camera_cvars, stride_cvars);
   controls.lens_fov = &camera_cvars.fov;  // m_autosens slows the mouse by the lens
   // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
   // the server is gone; recycle: reconnect, as one that comes back), then the window closes.
@@ -1024,7 +1025,8 @@ int run_main(int argc, char** argv) {
     first_pictures = {};
     world.reset();
     world_current = false;
-    cl::listen_stop(listen);
+    cl::listen_stop(listen), menu_host.server = nullptr;  // its settings are gone with it
+    sn::remote_leave_game(remote, menu_host.game_open);   // its server plays the game left
     files = std::move(fresh);
     menu_sounds.forget();  // the new game's own clicks
     args.basedir = basedir;
@@ -1350,10 +1352,9 @@ int run_main(int argc, char** argv) {
         if (!measured) {
           cl::start_begin(game_start, con_view, console, t,
                           cl::start_pack_lines(cl::archive_paths(files), basedir));
-          if (from_menu) {
-            on_title = true;
-            if (start_attract()) next_map.clear();
-          }
+          on_title = on_title || from_menu;  // a title demo, else no map: the main menu
+          if (from_menu && (start_attract() ? (next_map.clear(), false) : next_map.empty()))
+            game_menu.show(menu_host);
         }
       } else {
         con_view.set_full(false);
@@ -1458,7 +1459,7 @@ int run_main(int argc, char** argv) {
     }
     // A game started: its console let go once its recording is seen or its map is in.
     cl::start_step(game_start, con_view, t,
-                   (attract && bench.active && demo_shown) || listen.map != nullptr);
+                   (attract && bench.active && demo_shown) || listen.map || game_menu.open());
     // The microphone: opened the first time a voice key is held where voice is carried (a server
     // joined, or the window's own match), read every frame into it; the key names who hears it.
     const ge::console::TalkVoice talking = ge::console::talk_voice(talk);
@@ -1646,7 +1647,7 @@ int run_main(int argc, char** argv) {
       // No level of the demo's yet: the last frame stays (a joined game's world is its own).
       if (!world || (!drawn_remote && !demo_world)) continue;
       // Bob, roll and kick rebuilt on the recorded eye; a game joined by its prediction.
-      cl::apply_view_cvars(camera_cvars, shown);
+      cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
       cl::DemoBody body;
       if (drawn_remote && remote.predicted) {
         body.known = true;
@@ -1897,7 +1898,7 @@ int run_main(int argc, char** argv) {
     // The eyes on the player and what the world throws, then the overlay: the HUD, the console.
     shown.lerp = picture.lerp_move != 0;  // r_lerpmove: the eye between the server's frames too
     shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
-    cl::apply_view_cvars(camera_cvars, shown);
+    cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
     ge::render::FrameView view = cl::frame_view(listen, shown, frames, drawn_t, drawn_dt);
     const double behind = cl::third_person_view(  // cam_chase
         game_cvars.session, view,

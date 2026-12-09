@@ -7,6 +7,7 @@
 #include "shooters_edge/client/held.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "brush/map.hpp"
@@ -91,6 +92,22 @@ void sway_between(SwayTrack& s, ge::shooter::Vec3f& gun_angles, ge::shooter::Vec
   gun_angles = {s.eased[0], s.eased[1], s.eased[2]};
   gun_offset = {s.eased[3], s.eased[4], s.eased[5]};
 }
+
+namespace {
+
+// v_stride_gun: the stride's sway on the weapon in place of the hand's own.
+void stride_sway(const StrideSettings& st, const ge::classic::StrideClock& clock,
+                 ge::shooter::Vec3f velocity, bool dead, double t, double motion,
+                 view::HandInput& in) {
+  if (!st.gun) return;
+  const std::array<float, 3> a = stride_gun_angles(st, clock, velocity, dead, t, motion);
+  in.game_sway = true;
+  in.place.game_turn[0] = -a[1] * kDegRad;  // its yaw is to the left, ours to the right
+  in.place.game_turn[1] = -a[0] * kDegRad;  // its pitch is down, ours up
+  in.place.game_turn[2] = a[2] * kDegRad;
+}
+
+}  // namespace
 
 void q2_gun_sway(ge::shooter::Vec3f gun_angles, ge::shooter::Vec3f gun_offset,
                  ge::shooter::Vec3f view_angles, view::HandInput& in) {
@@ -230,6 +247,7 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
   if (p.on_ground && in.place.ground_speed > kWalking) s.stride_s += dt;
   in.place.stride_s = s.stride_s;
   in.place.bob_m = v.eyes.bob;  // the stride's bob, the weapon pushed forward by its share
+  stride_sway(v.stride, v.stride_clock, p.velocity, p.dead, t, v.motion, in);
   view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt, v.motion);
   if (hidden) f.drawn = false;
   return f;
@@ -323,6 +341,9 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     ge::shooter::Vec3f angles = s.gun_angles, offset = s.gun_offset;
     sway_between(h.sway, angles, offset, t, settings.lerp);
     q2_gun_sway(angles, offset, s.angles, in);
+  } else if (s.format != DemoFormat::q3 && walk != nullptr && walk->view != nullptr) {
+    stride_sway(walk->view->stride, walk->stride_clock, walk->velocity, in.dead, t,
+                walk->view->motion, in);
   }
   const double motion = walk != nullptr && walk->view != nullptr ? walk->view->motion : 1.0;
   view::HandFrame f = view::step_hand(h.hand, in, settings, models, pose, dt, motion);  // v_motion

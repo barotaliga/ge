@@ -25,6 +25,7 @@ Q3BotModelKind kind_named(const std::string& classname) {
   };
   static constexpr Row kRows[] = {{"func_bobbing", Q3BotModelKind::bob},
                                   {"func_plat", Q3BotModelKind::plat},
+                                  {"func_train", Q3BotModelKind::bob},
                                   {"func_door", Q3BotModelKind::door},
                                   {"func_static", Q3BotModelKind::still}};
   for (const Row& r : kRows) {

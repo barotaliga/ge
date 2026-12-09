@@ -12,6 +12,9 @@
 //   not more than 128 down, and onto an overlap or downwards) boards there, and every one it
 //   reaches the same way at the other end leaves there. Up and down platforms carry up only;
 //   level ones both ways. Each costs 300.
+// - **Trains** (`func_train`) of Quake's and Quake II's maps that shuttle between two path corners
+//   along one axis: ridden as a bobbing platform along that axis (the game sets a train's model
+//   with its lowest corner on each path corner).
 // - **Blast jumps**: from every ordinary grounded area to an area worth one (an item whose part
 //   is a heavy weapon, a big armour or health, or a power, and every jump pad area), onto its
 //   floor at least 64 higher, when the blast's lift and a run under 300 land the body there
@@ -19,7 +22,7 @@
 //
 // ge:summary A built bot map's lifts, bobbing platforms and blast jumps, from the map's entities
 // ge:keywords q3 bot-map aas-build botmap movers elevator func-plat func-bobbing rocket-jump
-// ge:keywords weapon-jump blast-jump q3_botmap_movers m83c
+// ge:keywords weapon-jump blast-jump q3_botmap_movers m83c func-train path-corner
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
@@ -67,6 +70,8 @@ void q3_botmap_lifts(const Q3BotMoverAsk& ask, const ge::brush::Map& map,
                      std::vector<Q3BotWayMade>& out);
 void q3_botmap_bobbing(const Q3BotMoverAsk& ask, const ge::brush::Map& map,
                        std::vector<Q3BotWayMade>& out);
+void q3_botmap_trains(const Q3BotMoverAsk& ask, const ge::brush::Map& map,
+                      std::vector<Q3BotWayMade>& out);
 // Marks the goal areas in `aas` (`kQ3AasBlastGoal`); returns the foresights run.
 int32_t q3_botmap_blast_jumps(const Q3BotMoverAsk& ask, Q3Aas& aas, const ge::brush::Map& map,
                               const Q3BotBlastGear& gear, std::vector<Q3BotWayMade>& out);

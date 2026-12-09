@@ -12,6 +12,7 @@
 
 #include "brush/cells.hpp"
 #include "brush/patch_solid.hpp"
+#include "brush/trace.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
@@ -227,7 +228,7 @@ V3 origin_of(const br::Entity& e) {
 int32_t entity_kind(const br::Map& m, const br::Entity& e) {
   const std::string& cls = e.get("classname");
   if (cls == "func_wall" || cls == "func_static") return gc::kQ3Solid;
-  if (cls == "func_door") return kMover;
+  if (cls == "func_door" || cls == "func_door_rotating") return kMover;
   if (cls == "trigger_push") return gc::kQ3JumpPad;
   if (cls == "trigger_teleport") return gc::kQ3Teleporter;
   if (cls == "trigger_hurt") return gc::kQ3Lava;
@@ -239,6 +240,53 @@ int32_t entity_kind(const br::Map& m, const br::Entity& e) {
         return gc::kQ3Teleporter;
   }
   return 0;
+}
+
+// Whether an entity stands in a deathmatch: Quake's and Quake II's maps leave out those whose
+// spawn flags say "not in deathmatch" (bots play deathmatch).
+bool in_deathmatch(const br::Map& m, const br::Entity& e) {
+  constexpr int32_t kNotInDeathmatch = 2048;
+  if (m.family == br::Family::v46) return true;
+  return (std::atoi(e.get("spawnflags").c_str()) & kNotInDeathmatch) == 0;
+}
+
+// Whether the first thing under a model's middle is lava or slime.
+bool over_harm(const br::BrushTracer& tracer, const br::Model& md) {
+  const float x = (md.mins[0] + md.maxs[0]) * 0.5f, y = (md.mins[1] + md.maxs[1]) * 0.5f;
+  for (int32_t step = 0; step < 128; ++step) {
+    const float p[3] = {x, y, md.mins[2] - 4 - static_cast<float>(step) * 8};
+    const int32_t c = tracer.contents(p);
+    if (c & (gc::kQ3Lava | gc::kQ3Slime)) return true;
+    if (c & gc::kQ3Solid) return false;
+  }
+  return false;
+}
+
+// An upright box as a solid, `lo` to `hi` about `at`.
+Solid box_solid(const V3& at, const V3& lo, const V3& hi, int32_t contents) {
+  Solid s;
+  for (size_t k = 0; k < 3; ++k) {
+    V3 n = {0, 0, 0};
+    n[k] = 1;
+    s.sides.push_back({n, at[k] + hi[k]});
+    n[k] = -1;
+    s.sides.push_back({n, -(at[k] + lo[k])});
+  }
+  s.contents = contents;
+  return s;
+}
+
+// The solids a point entity stands in the world: a teleporter's box that sends whoever stands
+// in it, and (where a map of the 38 family stands them) the pads under a teleporter and its
+// destination.
+void point_solids(const br::Map& m, const br::Entity& e, std::vector<Solid>& out) {
+  const std::string& cls = e.get("classname");
+  const bool sender = cls == "misc_teleporter" && !e.get("target").empty();
+  if (!sender && cls != "misc_teleporter_dest") return;
+  const V3 at = origin_of(e);
+  if (sender) out.push_back(box_solid(at, {-8, -8, 8}, {8, 8, 24}, gc::kQ3Teleporter));
+  if (m.family == br::Family::v38)
+    out.push_back(box_solid(at, {-32, -32, -24}, {32, 32, -16}, gc::kQ3Solid));
 }
 
 // A model's brushes: its own run (46) or every brush its tree's leaves hold.
@@ -434,13 +482,21 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
 
   // The solids: the world's, then the brush entities' a bot meets, then the patches.
   std::vector<Solid> solids;
+  const br::BrushTracer tracer(m);
   for (const uint32_t b : model_brushes(m, 0)) solids.push_back(solid_of(m, b, {0, 0, 0}));
   for (const br::Entity& e : m.entities) {
     const std::string& model = e.get("model");
     if (model.size() < 2 || model[0] != '*') continue;
-    const int32_t kind = entity_kind(m, e);
+    if (!in_deathmatch(m, e)) continue;
+    int32_t kind = entity_kind(m, e);
     const int index = std::atoi(model.c_str() + 1);
     if (kind == 0 || index <= 0 || static_cast<size_t>(index) >= m.models.size()) continue;
+    // A door lying flat over lava or slime is a floor while it is shut (a trap that opens under
+    // whoever crosses it): a bot walks on it as a player does. Over a floor it is a hatch.
+    const br::Model& md = m.models[static_cast<size_t>(index)];
+    if (kind == kMover && md.maxs[2] - md.mins[2] <= 16 && md.maxs[0] - md.mins[0] >= 32 &&
+        md.maxs[1] - md.mins[1] >= 32 && over_harm(tracer, md))
+      kind = gc::kQ3Solid;
     const V3 at = origin_of(e);
     for (const uint32_t b : model_brushes(m, static_cast<uint32_t>(index))) {
       Solid s = solid_of(m, b, at);
@@ -449,6 +505,8 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
       solids.push_back(std::move(s));
     }
   }
+  for (const br::Entity& e : m.entities)
+    if (in_deathmatch(m, e)) point_solids(m, e, solids);
   const size_t brushes = solids.size();
   patch_slabs(m, solids);
   out.patches = static_cast<int32_t>(solids.size() - brushes);

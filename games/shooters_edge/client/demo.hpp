@@ -155,6 +155,9 @@ struct DemoEntity {
   int solid = 0;
   bool present = false;  // updated this frame (single) or in the last entity list (client)
   bool dead = false, gib = false;  // a multiview player's state this frame (its dead and gib bits)
+  // Drawn by the game's own scene (a Quake III item, bobbing and turning there): the shared models
+  // leave it, though its model still names it to whoever reads the frame (the live map).
+  bool own_drawn = false;
   // Client: a player's visible weapon, an index into DemoState::vweps (0 none): his command's
   // impulse while the server offers the visible weapons (`*z_ext`), 0 for a gibbed one.
   int vwep = 0;

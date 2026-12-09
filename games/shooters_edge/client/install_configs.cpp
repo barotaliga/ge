@@ -126,10 +126,13 @@ std::string without_new_game_alias(const std::string& text) {
   return out;
 }
 
-// `text` run to its end, `wait`s included, as a config's lines (`from` its file).
+// `text` run to its end, `wait`s included, as a config's lines (`from` its file); ahead of a
+// recipe that sleeps, so a game opened by a recipe's line has its configs run at once.
 void run_text(con::Console& c, const std::string& text, const std::string& from = "config") {
-  c.append(text, con::Source::local, con::Origin{from, 1});
-  for (int n = 0; n < con::kMaxFrames && c.pending(); ++n) c.run();
+  c.past_sleep([&c, &text, &from] {
+    c.append(text, con::Source::local, con::Origin{from, 1});
+    for (int n = 0; n < con::kMaxFrames && c.pending(); ++n) c.run();
+  });
 }
 
 // The file at `path` run to its end; false when it is not there.
@@ -284,12 +287,11 @@ void run_defaults(con::Console& c, const fs::path& root, const std::string& game
                   const ge::classic::content::Profile& content, const LoadOrder& order,
                   ConfigsRun& out) {
   std::string text, from;
+  const KeptKeys kept = keep_console_keys(c);
   if (order.defaults_in_packs && defaults_from_packs(root, game, content, order, text, from)) {
-    const KeptKeys kept = keep_console_keys(c);
     const KeptKeys moves = keep_move_keys(c);
     const KeptSettings settings = keep_window_settings(c);
     run_text(c, without_new_game_alias(text), from);
-    restore_console_keys(c, kept);
     restore_move_keys(c, moves);
     restore_window_settings(c, settings);
     out.files.push_back(from);
@@ -297,6 +299,7 @@ void run_defaults(con::Console& c, const fs::path& root, const std::string& game
     run_named(c, con::kDefaultFile, out);
     if (!order.defaults_in_packs) run_mod_default_additions(c, root, game, content, order, out);
   }
+  restore_console_keys(c, kept);
 }
 
 // Whether default.cfg runs (`fs_default`): the command line's `+set fs_default` first, as it runs
@@ -335,6 +338,8 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   const fs::path own = settings_dir(basedir, game) / con::kConfigFile;
   ConfigsRun out;
+  // The console's own key closes it again whatever `unbindall` the files below run.
+  const KeptKeys console_keys = keep_console_keys(c);
   if (defaults_wanted(c, {})) {
     // The player's own binds laid over the new game's defaults, never the last game's defaults.
     const std::vector<con::BindChange> mine = c.binds().changes();
@@ -349,9 +354,11 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   }
   const bool ran = run_path(c, own);
   const con::Cvar* again = c.cvars().find("fs_autoexec");
-  if (again == nullptr || !again->on()) return ran;
-  run_folder_autoexecs(c, root, game, content, out);
-  run_named(c, kPostexecFile, out);
+  if (again != nullptr && again->on()) {
+    run_folder_autoexecs(c, root, game, content, out);
+    run_named(c, kPostexecFile, out);
+  }
+  restore_console_keys(c, console_keys);
   return ran;
 }
 
@@ -500,7 +507,9 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
     }
   }
   counting(true);
+  const KeptKeys console_keys = keep_console_keys(c);  // over every file's `unbindall`
   con::start(c, steps, plus);
+  restore_console_keys(c, console_keys);
   counting(false);
   if (order.start_films && !commands_given(plus)) out.films = start_films(c);
   return out;
