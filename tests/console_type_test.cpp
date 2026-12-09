@@ -1,4 +1,4 @@
-// `type <name>`: a preset's grid and a level's changes, a meta setting's levels, an alias opened
+// `type <name>`: a preset's grid and a level's changes, a macro setting's levels, an alias opened
 // with what it calls, a setting with what sets it, another name, a command and an unknown word.
 //
 // ge:summary Tests type: preset grid, would-change lists, metas, aliases opened, set-by lines
@@ -90,7 +90,7 @@ TEST(a_setting_names_the_presets_and_metas_that_set_it) {
   const auto out = f.run("type r_shade");
   CHECK_MSG(out[0] == "r_shade is a setting: \"1\" (default \"1\").", out[0]);
   CHECK_MSG(out[1] == "It takes 0 or 1.", out[1]);
-  CHECK_MSG(out[2] == "Set by r_quality (a preset) and sv_fast (a meta setting).", out[2]);
+  CHECK_MSG(out[2] == "Set by r_quality (a preset) and sv_fast (a macro setting).", out[2]);
 }
 
 TEST(a_meta_shows_its_levels_with_includes_opened_and_what_one_would_change) {
@@ -101,7 +101,7 @@ TEST(a_meta_shows_its_levels_with_includes_opened_and_what_one_would_change) {
       {{"0", {}}, {"1", {{"r_shade", "0"}}}, {"2", {{"sv_fast", "1"}, {"r_water", "low"}}}},
       error));
   const auto out = f.run("type sv_fast");
-  CHECK(out[0].starts_with("sv_fast is a meta setting: "));
+  CHECK(out[0].starts_with("sv_fast is a macro setting: "));
   CHECK_MSG(out[3] == "  2: r_shade 0, r_water low", out[3]);
   const auto two = f.run("type sv_fast 2");
   CHECK_MSG(two[0] == "sv_fast 2 would change 2 settings, from now to then:", two[0]);

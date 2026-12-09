@@ -227,7 +227,7 @@ std::string describe(const Console& c, std::string_view name) {
     if (parse_values(v->values, values))
       for (const ValueEntry& e : values) s += "\n  " + e.pattern + ": " + e.meaning;
     if (const Meta* m = c.cvars().meta(v->name)) {
-      s += "\n  a meta-cvar: each level sets the others below unless something set them";
+      s += "\n  a macro setting: each level sets the others below unless something set them";
       for (const MetaLevel& l : m->levels) {
         std::string sets;
         for (const MetaSet& e : l.sets)

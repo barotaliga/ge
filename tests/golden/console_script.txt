@@ -312,11 +312,11 @@ set_calc: division by zero (check the divisor's cvar; z is set to 999)
 plain
 
 === meta-explicit-beats-implied
-meta comp 0 "" 1 "fov 120; comp_rate 30"
+macro comp 0 "" 1 "fov 120; comp_rate 30"
 fov 100
 comp 1
 echo before: fov $fov rate $comp_rate
-meta pro 0 "" 1 "fov 130; pro_rate 40"
+macro pro 0 "" 1 "fov 130; pro_rate 40"
 pro 1
 pro_rate 50
 echo after: fov $fov rate $pro_rate
@@ -325,7 +325,7 @@ before: fov 100 rate 30
 after: fov 100 rate 50
 
 === meta-off-restores
-meta comp 0 "" 1 "fov 120; comp_rate 30"
+macro comp 0 "" 1 "fov 120; comp_rate 30"
 comp 1
 echo on: fov $fov rate $comp_rate
 comp 0
@@ -340,8 +340,8 @@ off: fov 90 rate
 set then on and off: fov 110
 
 === meta-nesting-and-help
-meta comp 0 "" 1 "fov 120; comp_rate 30" 2 "comp 1; comp_rate 60"
-meta pro 0 "" 1 "comp 2; pro_hud 1"
+macro comp 0 "" 1 "fov 120; comp_rate 30" 2 "comp 1; comp_rate 60"
+macro pro 0 "" 1 "comp 2; pro_hud 1"
 pro 1
 echo pro 1: fov $fov rate $comp_rate hud $pro_hud comp $comp
 help comp
@@ -360,27 +360,27 @@ Each level sets the settings below, unless something else set them:
   2: comp 1; comp_rate 60
 "fov" is "120" (default "90")
 Set by pro 1 (without it: "90").
-.......* comp "0" [meta]
+.......* comp "0" [macro]
 .......* comp_rate "60" [by pro]
 2 cvars
 pro 0: fov 90 rate  hud 
 
 === meta-loop-refused
-meta a 1 "b 1"
-meta b 1 "a 1"
-meta c 1 "c 2" 2 "c 1"
-meta d 1 "a 2"
-meta e 1 "fov"
-meta f 1
-meta a
+macro a 1 "b 1"
+macro b 1 "a 1"
+macro c 1 "c 2" 2 "c 1"
+macro d 1 "a 2"
+macro e 1 "fov"
+macro f 1
+macro a
 ---
-meta b refused: its levels loop: b 1 > a 1 > b 1 (take one of those includes out)
-meta c refused: its levels loop: c 1 > c 2 > c 1 (take one of those includes out)
-meta d refused: d 1 > a 2: a has no level 2 (declare it, or name a level it has)
-meta e: 'fov' in level 1 has no value (write each set as a name and a value, ; between them)
-meta f: level 1 has no sets (give each level its sets in quotes, "" for none)
+macro b refused: its levels loop: b 1 > a 1 > b 1 (take one of those includes out)
+macro c refused: its levels loop: c 1 > c 2 > c 1 (take one of those includes out)
+macro d refused: d 1 > a 2: a has no level 2 (declare it, or name a level it has)
+macro e: 'fov' in level 1 has no value (write each set as a name and a value, ; between them)
+macro f: level 1 has no sets (give each level its sets in quotes, "" for none)
 a "0" (default "0", text, flags .......*)
-  a meta-cvar: each level sets the others below unless something set them
+  a macro setting: each level sets the others below unless something set them
   level 1: b 1
 
 === classic-scripting
