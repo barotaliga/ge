@@ -1856,10 +1856,10 @@ int run_main(int argc, char** argv) {
     const bool paused = movie || (game_cvars.session.autopause && listen.server != nullptr &&
                                   ui_up && cl::listen_players(listen) <= 1);
     const double moved =
-        cl::session_game_dt(game_cvars.session, win.host_framerate, wall);   // its clock
-    cl::session_frame(console, game_cvars.session, remote, listen, paused);  // cl_beginmapcmd ...
+        cl::session_game_dt(game_cvars.session, win.host_framerate, wall);  // its clock
+    cl::session_frame(console, game_cvars.session, remote, listen, paused, game_menu.open());
     const int frames = paused ? 0 : cl::listen_advance(listen, moved, cmd);
-    const bool frozen = paused || (listen.server != nullptr && listen.server->paused);  // `pause`
+    const bool frozen = paused || cl::game_stands(remote, listen);  // `pause`, a menu's stand
     const double drawn_dt = frozen ? 0 : wall, drawn_t = t - (game_paused += wall - drawn_dt);
     cl::record_tick(recorder, listen, frames, console);
     hear_here(wall);
