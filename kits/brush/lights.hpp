@@ -30,10 +30,13 @@
 // ge:test tests/brush_lights_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <span>
 #include <vector>
 
 #include "bake/scene.hpp"
 #include "brush/map.hpp"
+#include "brush/material.hpp"
 
 namespace ge::brush {
 
@@ -68,5 +71,41 @@ bake::Light bake_light_of(const LightEntity& light, double strength = 1);
 
 // Every light entity of `map` as a bake's light.
 std::vector<bake::Light> map_bake_lights(const Map& map, double strength = 1);
+
+// THE THIRD FAMILY'S LIGHT (46): such a map is lit by its compile from three sources, each read
+// here the way that compile reads it, in the bake's units (1 = a lightmap byte of 128):
+// - **Its light entities** fall off as one over the distance's square: a `light` (or `_light`,
+//   300 when unset) of v gives v x 7500 / d^2 bytes at d units, held at d = 16 units nearest;
+//   the `spawnflags` bit 1 makes it straight instead (0.9375 v - d). The colour is `_color`
+//   scaled to a brightest channel of 1, white when unset. One aimed at a `target` is a spot whose
+//   cone is `radius` (64) + 16 units wide at the target, soft over its last 32.
+// - **Its faces whose material lights** (`SurfaceLight`, by texture): each face cut into pieces
+//   no longer than the material's `subdivide` (and kPieceUnits), each piece a lamp facing out of
+//   the face of strength x its area x 1/4, soft over the piece's own size; a face left whole
+//   also throws a twentieth of its light from a point a short way out in front of it (the
+//   compile's backsplash). A sky's material that lights lights through the sky faces instead
+//   (`sky`: three quarters of its strength under an open sky).
+// - **Its sky's sun** (`Sun`, the sky material's): the colour scaled to unit length times its
+//   intensity, from the yaw `degrees` (0 east, 90 north) and the `elevation` (90 overhead).
+struct SurfaceLight {
+  double strength = 0;           // 0: the texture's faces light nothing
+  double subdivide = 0;          // map units; 0: the compile's own (faces whole)
+  double colour[3] = {1, 1, 1};  // the light's colour, brightest channel 1
+  bool sky = false;              // the texture is the sky's
+};
+
+struct Map46Lights {
+  std::vector<bake::Light> lights;
+  float sky[3] = {0, 0, 0};                           // RebakeInput::sky
+  uint32_t entities = 0, pieces = 0, backsplash = 0;  // how many of each were made
+};
+
+// The longest edge of a piece a lighting face is cut into, map units.
+inline constexpr double kPieceUnits = 128;
+
+// `map`'s lights as its compile reads them (above). `by_texture` has one row a Map::textures
+// entry (missing rows light nothing); `sun` is the sky's, or null.
+Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_texture,
+                              const Sun* sun);
 
 }  // namespace ge::brush

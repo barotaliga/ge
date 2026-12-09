@@ -131,7 +131,7 @@ double session_game_dt(const Session& s, double host_framerate, double wall) {
 }
 
 void session_step(con::Console& c, Session& s, bool joined, std::string_view map, bool hosting,
-                  bool paused) {
+                  bool paused, int client_paused) {
   if (!joined) {
     if (s.joined) run(c, s.disconnect_cmd);
     s.joined = false;
@@ -143,7 +143,8 @@ void session_step(con::Console& c, Session& s, bool joined, std::string_view map
     s.map = std::string(map);
     fps_warning(c, s);  // in a game: a cl_maxfps changed since it was checked
   }
-  const int state = 1 | (paused ? 2 : 0) | (hosting ? 4 : 0) | (hosting && paused ? 8 : 0);
+  const bool held = client_paused < 0 ? paused : client_paused != 0;
+  const int state = 1 | (held ? 2 : 0) | (hosting ? 4 : 0) | (hosting && paused ? 8 : 0);
   if (state == s.state) return;
   s.state = state;
   for (int k = 0; k < 4; ++k)
@@ -151,15 +152,29 @@ void session_step(con::Console& c, Session& s, bool joined, std::string_view map
       c.cvars().set(kSessionStateNames[k], (state & (1 << k)) != 0 ? "1" : "0", con::Source::code);
 }
 
-void session_frame(con::Console& c, Session& s, const net::Remote& remote, const Listen& listen,
-                   bool paused) {
+void session_joined(con::Console& c, Session& s, net::Remote& remote, bool menu_open) {
+  if (!remote.active) return;
+  remote.menu_up = menu_open;
+  if (remote.own_server) {  // our server on this machine: it stands for the menu
+    session_step(c, s, true, remote.demo.state.map, true, remote.standing, menu_open ? 1 : 0);
+    return;
+  }
+  session_step(c, s, true, remote.demo.state.map, false, false);
+}
+
+void session_frame(con::Console& c, Session& s, net::Remote& remote, const Listen& listen,
+                   bool paused, bool ui_up) {
+  if (remote.active) return session_joined(c, s, remote, ui_up);
+  remote.menu_up = false;
   const LoadedMap* hosted = listen.server != nullptr ? listen.map.get() : nullptr;
   const bool hosting = hosted != nullptr;
-  const std::string& map = remote.active       ? remote.demo.state.map
-                           : hosted != nullptr ? hosted->name
-                                               : s.map;
-  session_step(c, s, remote.active || hosting, remote.active || hosting ? map : "", hosting,
+  const std::string& map = hosted != nullptr ? hosted->name : s.map;
+  session_step(c, s, hosting, hosting ? map : "", hosting,
                hosting && (paused || listen.server->paused));
+}
+
+bool game_stands(const net::Remote& remote, const Listen& listen) {
+  return (remote.active && remote.standing) || (listen.server != nullptr && listen.server->paused);
 }
 
 double third_person_view(const Session& s, ge::render::FrameView& view,

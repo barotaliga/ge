@@ -574,7 +574,8 @@ void report_path(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shipped)
     for (int step = 0; step < 200 && area > 0 && area != goal; ++step) {
       int32_t time = 0, way = 0;
       if (!sv::q3_aas_route(routes, area, &at, goal, sv::q3tfl::kDefault, time, way) || way <= 0) {
-        t.rows.push_back({which, std::to_string(step), "no route", corner(at), "-", "-"});
+        t.rows.push_back({which, std::to_string(step), "no route", corner(at),
+                          std::to_string(area) + ">" + std::to_string(goal), "-"});
         return;
       }
       const sv::Q3AasWay& w = aas.ways[static_cast<size_t>(way)];
@@ -697,10 +698,16 @@ void run(gl::Lab& lab) {
              ") is open to the void");
   }
 
-  // The areas, stored and read back.
+  // The areas, stored and read back, stamped with the map file's checksum as a match start
+  // stamps them, so a written bot map is one a match takes.
+  std::string bsp_file;
+  int32_t checksum = 0;
+  if (lb::packs_reader(pack, lab.arg("files"))("maps/" + name + ".bsp", bsp_file))
+    checksum = static_cast<int32_t>(
+        sv::md4_word({reinterpret_cast<const uint8_t*>(bsp_file.data()), bsp_file.size()}));
   sv::Q3BotAreas built;
   const auto areas_began = std::chrono::steady_clock::now();
-  if (!sv::q3_botmap_areas(space, 0, built, error)) {
+  if (!sv::q3_botmap_areas(space, checksum, built, error)) {
     lab.fail("no areas are made for " + name + ": " + error,
              "next: read q3_botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
     return;

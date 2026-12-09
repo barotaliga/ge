@@ -28,6 +28,8 @@
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
+#include "shooters_edge/q3/menu/q3_credits.hpp"
+#include "shooters_edge/q3/menu/q3_error_box.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -587,6 +589,36 @@ void run(gl::Lab& lab) {
                have_pack ? gl::Det::measured : gl::Det::deterministic);
     }
     lab.metric("postgame.awards", static_cast<double>(earned), "count");
+    // The way out: EXIT GAME?'s YES shows the makers' names until a key quits.
+    if (pg.look) {
+      ui::DrawList page;
+      page.begin(width, height);
+      sm::q3_credits_draw(*pg.look, page, frame);
+      ui::Image under = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
+      ui::render(page, under);
+      gl::Picture shot;
+      shot.width = under.width, shot.height = under.height;
+      shot.rgba = std::move(under.rgba);
+      lab.shot({"credits", "THE CREDITS",
+                "After EXIT GAME? is answered YES: each trade's heading and its names in white "
+                "capitals down the black screen, two red lines in the small letters at the foot.",
+                "white lines centred down the screen; two red lines near the bottom", inputs},
+               shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
+      // A game left for a reason: the main page shows it until a key.
+      ui::DrawList box;
+      box.begin(width, height);
+      sm::q3_error_draw(*pg.look, "Server disconnected for unknown reason", box, frame);
+      ui::Image boxed = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
+      ui::render(box, boxed);
+      gl::Picture told;
+      told.width = boxed.width, told.height = boxed.height;
+      told.rgba = std::move(boxed.rgba);
+      lab.shot({"error", "A GAME LEFT FOR A REASON",
+                "The reason the last game was left, over the main page's emblem and under its "
+                "banner, in place of the rows, until a key is pressed.",
+                "the banner, one white line in the middle, no rows", inputs},
+               told, have_pack ? gl::Det::measured : gl::Det::deterministic);
+    }
   }
   lab.table(std::move(table), gl::Det::deterministic);
 }

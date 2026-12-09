@@ -447,6 +447,12 @@ void q3_client_move(Q3ClientEnd& end, const Q3Command& move, int32_t now_ms) {
   write_message(end, now_ms);
 }
 
+void q3_client_idle(Q3ClientEnd& end, int32_t now_ms) {
+  if (end.stage < Q3ClientStage::primed) return;
+  const int32_t gap = 1000 / std::clamp(end.config.max_packets, 15, 125);
+  if (now_ms - end.last_send_ms >= gap) write_message(end, now_ms);
+}
+
 void q3_client_command(Q3ClientEnd& end, std::string_view text) {
   if (end.stage < Q3ClientStage::connected) return;
   // More unacknowledged than the ring holds: the link is broken.
