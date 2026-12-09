@@ -20,14 +20,13 @@
 //
 // **Release archives** and **mission packs**: below, at `open_tree` and `find_packs`.
 //
-// **What is copied**: the base folder's and the multiplayer folder's archives (`*.pak`, `*.pk3`,
-// `*.pkz`) and the loose files under the folders a game reads (maps, sound, music, progs, models,
-// gfx, pics, textures, env, sprites, players, skins, and video: Quake II's movies); never
-// programs, libraries, saves, configs or demos. A release that prints its words by key keeps their
-// table (`localization/loc_english.txt`) in its own archives beside the base folder (`*.kpf`):
-// that one file is taken out and kept loose in the base folder. A file already there with the same
-// size and SHA-256 is left alone; one that differs is replaced (each written through a `.part`
-// file).
+// **What is copied**: only what the game and its official mission packs need: the numbered packs
+// (`pak0.pak` ..., `pak0.pk3` ...) at the top of the base, multiplayer and pack folders, and the
+// folders a release ships loose (`video`, `players`, `skins`); never a client's or a mod's folder,
+// another archive, programs, saves, configs, demos or loose maps. The words-by-key table
+// (`localization/loc_english.txt`) is taken out of the release's `*.kpf` beside the base folder
+// and kept loose in it. A file already there with the same size and SHA-256 is left alone; one
+// that differs is replaced (each written through a `.part` file).
 //
 // **Taken in once** (`<data>/<profile id>/taken.txt`, or `taken-<pack folders>.txt` for a source
 // of packs alone, beside it): a finished take-in writes the source's
@@ -53,7 +52,7 @@
 // ge:keywords import copy install data-folder iso cue bin disc image mounted volume usb cd steam
 // ge:keywords gog store-install libraryfolders find_game open_tree import_game store_folders
 // ge:keywords resource lha installer soundtrack music kpf localization loc_english mission-pack
-// ge:keywords find_packs add-on expansion release-zip 7z mdf patch movies video mod mods
+// ge:keywords find_packs add-on expansion release-zip 7z mdf patch movies video only-needed
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_import_test.cpp
 #pragma once
@@ -146,10 +145,7 @@ struct ImportReport {
   std::vector<StoredTrack> tracks;  // the music kept (soundtrack.hpp)
   std::vector<std::string> notes;   // what was found and left (a track that did not decode ...)
   std::vector<const classic::content::MissionPack*> packs;  // the mission packs taken in with it
-  bool base = true;  // the source held the base game itself, not only its packs
-  // The mods taken in with the base game: each folder beside its base folder that holds archives
-  // or game programs and is none of its packs, under its own name.
-  std::vector<std::string> mods;
+  bool base = true;          // the source held the base game itself, not only its packs
   std::string music_folder;  // the tracks' folder under game_dir: "" the game's, else a pack's
   // The source was taken in before and has not changed since (`taken.txt` below): nothing was
   // read, copied or decoded, and `copied`, `same` and `tracks` are empty.
