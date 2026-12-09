@@ -239,6 +239,7 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
   for (int32_t i = 0; i < shape.bones; ++i) {
     const BoneDef& d = shape.bone[i];
     const double th = pose.thickness[i];
+    b.capsule[i] = pose.capsule[i] > 0 ? pose.capsule[i] : th;
     const Vec3 a = b.at[d.a], e = b.at[d.b];
     const Vec3 axis = normalized(sub(e, a));
     // The front: the body's forward off the axis; for a bone lying along it, the body's up.

@@ -11,11 +11,11 @@ Row: [M94](goals/M94.md).
 | Piece | What | File |
 | --- | --- | --- |
 | Shape | joints in a unit box, bones with a share of the mass, the angle range at each joint; `biped`, `quadruped`, `chain`, `lump` built in | `engine/ragdoll/shapes.hpp` |
-| Fit | the shape laid over the creature's mesh as it stood at death, in its frame (origin, up, forward); each joint drawn toward the mesh points nearest it, so it follows the pose it died in; each bone as thick as the mesh round it | `engine/ragdoll/shapes.hpp` |
+| Fit | the shape laid over the creature's mesh as it stood at death, in its frame (origin, up, forward); each joint drawn toward the mesh points nearest it, so it follows the pose it died in; then each bone fitted as a capsule: every point goes to the bone it lies deepest in (its distance from the axis as a share of the bone's radius), each bone is moved across its axis onto its points' middle and takes their mean distance as its radius, so an arm hanging against a chest lies in the arm and not in the flank; each bone as thick as the mesh round it (its girth in the body) | `engine/ragdoll/shapes.hpp` |
 | Body | Verlet points under the game's gravity, run as small steps (8 a step, 2 passes each); every bone four points (two ends shared at the joints, two fins for its turn) put back in its shape at death every pass; a bone's mass a sixth on each end and a third on each fin, so it swings as a solid limb; joint ranges and hinges as distance ranges between far ends; tone toward the death pose that runs out over `slack_s`; tissue damped while it touches the world | `engine/ragdoll/body.hpp` |
 | Blow | an impulse at a world point: part to the bone it lands on (shared by nearness, so it turns), the rest to the whole body | `strike` |
 | World | the game's sweep of a ball from a place to a place, once a step: where it stops and the plane it met; contacts keep a point on its side of the plane, lose its way into it, and rub along it with dry friction (`grip`, times what pressed it in) | `World`, `engine/ragdoll/box_world.hpp` for tests |
-| Skin | every mesh vertex bound to its nearest bone (blended with the next at a shared joint) in that bone's frame, posed from the body each frame; normals turn with it | `engine/ragdoll/skin.hpp` |
+| Skin | every mesh vertex bound to the bone it lies deepest in by the fit's capsule radii (blended with the next at a shared joint) in that bone's frame; by distance alone a chest's flanks went to the thin arms beside them and tore into sheets as the arms swung; posed from the body each frame; normals turn with it | `engine/ragdoll/skin.hpp` |
 
 **Why points and distances.** A body of four-point bones joined at shared points needs few angles
 and no matrices to step: joints are balls by construction (a point shared), joint limits are
@@ -92,4 +92,7 @@ The classic look keeps the original death animations: a game's ragdoll setting i
 blast from below, a shot toward a step and a body made with its feet in the floor, drawn as side-view onion skins with when each came to
 rest, when it went quiet (its energy under 0.5 units^2/s^2 for good), how many times its energy
 rose again after 0.6 s (wobble), how far it went, how deep any point sank, the worst stretch of a
-bone and its stretch at rest; and a chart of every death's energy over time.
+bone and its stretch at rest; and a chart of every death's energy over time. Beside each death a
+skinned figure (a torso as wide as a chest, the arms against its flanks) is fitted, bound and posed
+the same way: the worst stretch of any mesh edge over the death and at the end, and a sheet of the
+skins at rest from the side and from above, edges stretched past 25% in red.
