@@ -5,6 +5,10 @@
 // bot only what the bots can do.
 //
 // - **Swimming**: between two liquid areas that share a face, through its middle.
+// - **Ladders** (a version 38 map's): from a ladder area up into the area over it, down into a
+//   ladder area under it, and off the top onto a floor beside it no lower than its bottom (from a
+//   ladder area with a floor of its own, only a floor higher than a step); each ends 24 toward the
+//   rungs so a climber faces them, and costs 10.
 // - **On foot**: where a floor edge of one area and a floor edge of another stand in one upright
 //   plane and overlap along it, the smallest rise between them (the longest overlap on a tie) says
 //   the way: up to a step it is walked, up to a barrier it is jumped onto (never from or into a
@@ -28,8 +32,7 @@
 //   nearly straight up also reaches every floor above it a body can steer onto at under 150.
 // - **Never from a jump pad or a teleporter** into an ordinary area otherwise.
 // - **Lifts, bobbing platforms and blast jumps** come from q3_botmap_movers.hpp, with the gear a
-//   blast jump needs passed in (`q3_bot_blast_gear` gives Quake III Arena's own). Ladders are the
-//   next step.
+//   blast jump needs passed in (`q3_bot_blast_gear` gives Quake III Arena's own).
 // - **Clusters** last: the areas cut at their doorways into the routing's clusters
 //   (q3_botmap_clusters.hpp).
 //
@@ -39,7 +42,7 @@
 // ge:summary A bot map's ways built from its areas: swim, walk, step, barrier jump,
 // ge:summary water jump, ledges and jumps
 // ge:keywords q3 bot-map aas-build botmap ways reachability walk-off-ledge barrier-jump water-jump
-// ge:keywords jump travel-time q3_botmap_ways m83c
+// ge:keywords jump travel-time q3_botmap_ways m83c ladder climb
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once

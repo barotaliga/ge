@@ -186,7 +186,7 @@ TEST(import_copies_a_store_install_and_its_music_files) {
   content::ImportReport r;
   std::string error;
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
-  CHECK(fs::exists(data / "q1/id1/pak0.pak") && fs::exists(data / "q1/id1/maps/extra.bsp"));
+  CHECK(fs::exists(data / "q1/id1/pak0.pak") && !fs::exists(data / "q1/id1/maps/extra.bsp"));
   CHECK(!fs::exists(data / "q1/id1/autoexec.cfg"));
   CHECK(r.tracks.size() == 2 && r.tracks[0].track == 2 && r.tracks[1].track == 3);
   CHECK(r.tracks[0].from == "wav" && r.tracks[0].channels == 2 && r.tracks[0].rate == 44100);
@@ -278,14 +278,13 @@ TEST(import_takes_a_games_mission_packs_in_beside_it) {
   save(src / "Quake/HIPNOTIC/PAK0.PAK", pak("hip1m1"));
   save(src / "Quake/rogue/pak0.pak", pak("r1m1"));
   save(src / "Quake/rogue/progs.dat", {'p'});
-  save(src / "Quake/mymod/pak0.pak", pak("mine"));  // a mod, not a pack: under its own name
+  save(src / "Quake/mymod/pak0.pak", pak("mine"));  // a mod, not a pack: left behind
   content::ImportReport r;
   std::string error;
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
   CHECK(r.base && r.game->id == "q1" && r.packs.size() == 2);
   CHECK(fs::exists(data / "q1/hipnotic/pak0.pak") && fs::exists(data / "q1/rogue/pak0.pak"));
-  CHECK(!fs::exists(data / "q1/rogue/progs.dat") && fs::exists(data / "q1/mymod/pak0.pak"));
-  CHECK(r.mods == std::vector<std::string>{"mymod"});
+  CHECK(!fs::exists(data / "q1/rogue/progs.dat") && !fs::exists(data / "q1/mymod"));
   content::ImportReport again;
   CHECK(content::import_game(src.string(), data.string(), &again, &error));
   CHECK(again.unchanged && again.packs.size() == 2 && again.packs[0]->name == "Scourge of Armagon");
@@ -483,30 +482,52 @@ TEST(a_game_taken_in_before_packs_were_known_gets_them_offered_and_taken) {
   CHECK(content::find_offers({}, data.string()).empty());
 }
 
-TEST(a_mod_beside_the_base_folder_is_taken_in_under_its_own_name) {
-  const fs::path src = fresh("addon"), data = fresh("addon_data");
-  save(src / "Quake 2/baseq2/pak0.pak", pak("base1"));
-  save(src / "Quake 2/xatrix/pak0.pak", pak("xswamp"));
-  save(src / "Quake 2/Zaero/pak0.pak", pak("zbase1"));
-  save(src / "Quake 2/Zaero/maps/zloose.bsp", pak("zloose"));
-  save(src / "Quake 2/Zaero/zaero.cfg", pak("cfg"));
-  save(src / "Quake 2/Zaero/readme.txt", pak("words"));
-  save(src / "Quake 2/docs/readme.txt", pak("words"));  // no archives: no mod
+TEST(only_the_games_own_packs_its_mission_packs_and_their_loose_folders_are_taken) {
+  // A bundled install: a client's folder of its own packs beside the game, the multiplayer
+  // folder with the client's extras, a player's packs and maps in the base folder, and a mod.
+  const fs::path src = fresh("bundled"), data = fresh("bundled_data");
+  save(src / "nq/id1/pak0.pak", pak("start"));
+  save(src / "nq/id1/PAK1.PAK", pak("end"));
+  save(src / "nq/id1/pak2.pak.bak", pak("old"));  // not a numbered pack
+  save(src / "nq/id1/extras.pak", pak("extra"));  // a player's own
+  save(src / "nq/id1/textures.pk3", pak("tex"));  // a client's
+  save(src / "nq/id1/maps/custom.bsp", pak("custom"));
+  save(src / "nq/ezquake/pak0.pk3", pak("hud"));  // a client's folder
+  save(src / "nq/ezquake/textures/wall.png", {'p'});
+  save(src / "nq/qw/qwprogs.dat", {'q'});
+  save(src / "nq/qw/skins/base.pcx", {'s'});
+  save(src / "nq/qw/maps/aerowalk.bsp", pak("aerowalk"));
+  save(src / "nq/qw/frogbot.pk3", pak("bot"));
+  save(src / "nq/hipnotic/pak0.pak", pak("hip1m1"));
+  save(src / "nq/hipnotic/maps/extra.bsp", pak("x"));
+  save(src / "nq/fortress/pak0.pak", pak("2fort"));  // a mod
   content::ImportReport r;
   std::string error;
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
-  CHECK(r.packs.size() == 1 && r.notes.empty());
-  CHECK(r.mods == std::vector<std::string>{"Zaero"});
-  CHECK(fs::exists(data / "q2/Zaero/pak0.pak") && fs::exists(data / "q2/Zaero/maps/zloose.bsp"));
-  CHECK(fs::exists(data / "q2/Zaero/zaero.cfg") && !fs::exists(data / "q2/Zaero/readme.txt"));
-  CHECK(!fs::exists(data / "q2/docs"));
-  // A mission pack alone brings no mods.
-  const fs::path alone = fresh("addon_alone");
-  save(alone / "xatrix/pak0.pak", pak("xswamp"));
-  save(alone / "zaero/pak0.pak", pak("zbase1"));
-  content::ImportReport p;
-  content::import_game(alone.string(), fresh("addon_alone_data").string(), &p, &error);
-  CHECK(p.mods.empty());
+  CHECK(r.packs.size() == 1);
+  CHECK(fs::exists(data / "q1/id1/pak0.pak") && fs::exists(data / "q1/id1/pak1.pak"));
+  CHECK(fs::exists(data / "q1/hipnotic/pak0.pak") && fs::exists(data / "q1/qw/skins/base.pcx"));
+  CHECK(!fs::exists(data / "q1/id1/pak2.pak.bak") && !fs::exists(data / "q1/id1/extras.pak"));
+  CHECK(!fs::exists(data / "q1/id1/textures.pk3") && !fs::exists(data / "q1/id1/maps"));
+  CHECK(!fs::exists(data / "q1/ezquake") && !fs::exists(data / "q1/fortress"));
+  CHECK(!fs::exists(data / "q1/qw/qwprogs.dat") && !fs::exists(data / "q1/qw/maps"));
+  CHECK(!fs::exists(data / "q1/qw/frogbot.pk3") && !fs::exists(data / "q1/hipnotic/maps"));
+  CHECK(r.copied.size() == 4);
+  // Quake II keeps its movies and players' models loose; Zaero, a mod, stays behind.
+  const fs::path q2 = fresh("bundled_q2"), q2data = fresh("bundled_q2_data");
+  save(q2 / "Quake 2/baseq2/pak0.pak", pak("base1"));
+  save(q2 / "Quake 2/baseq2/video/ntro.cin", {'c'});
+  save(q2 / "Quake 2/baseq2/players/male/tris.md2", {'m'});
+  save(q2 / "Quake 2/baseq2/maps/q2dm9.bsp", pak("q2dm9"));
+  save(q2 / "Quake 2/xatrix/pak0.pak", pak("xswamp"));
+  save(q2 / "Quake 2/xatrix/video/xin.cin", {'c'});
+  save(q2 / "Quake 2/Zaero/pak0.pak", pak("zbase1"));
+  CHECK_MSG(content::import_game(q2.string(), q2data.string(), &r, &error), error);
+  CHECK(fs::exists(q2data / "q2/baseq2/video/ntro.cin"));
+  CHECK(fs::exists(q2data / "q2/baseq2/players/male/tris.md2"));
+  CHECK(fs::exists(q2data / "q2/xatrix/video/xin.cin"));
+  CHECK(!fs::exists(q2data / "q2/baseq2/maps") && !fs::exists(q2data / "q2/Zaero"));
+  CHECK(!fs::exists(q2data / "q2/zaero"));
 }
 
 TEST(a_pack_on_a_disc_image_or_in_a_zip_in_the_store_folders_is_offered_as_itself) {
@@ -573,7 +594,7 @@ TEST(import_takes_both_quake_packs_off_their_cd_image) {
   CHECK(b.packs.size() == 2 && fs::exists(into / "q1/rogue/pak0.pak"));
 }
 
-// Quake III Arena's install: its zips and its loose game folders are taken in under its own id,
+// Quake III Arena's install: its numbered zips are taken in under its own id (loose files are not),
 // and a caller that takes only some games in is refused before anything is copied.
 TEST(import_takes_a_game_of_zips_in_and_leaves_a_game_the_caller_does_not_take) {
   const fs::path src = fresh("q3"), data = fresh("q3_data");
@@ -593,6 +614,6 @@ TEST(import_takes_a_game_of_zips_in_and_leaves_a_game_the_caller_does_not_take) 
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error, opts), error);
   CHECK(r.game == content::find_profile("q3") && r.base);
   CHECK(fs::exists(data / "q3/baseq3/pak0.pk3") && fs::exists(data / "q3/baseq3/pak1.pk3"));
-  CHECK(fs::exists(data / "q3/baseq3/scripts/mine.shader"));
+  CHECK(!fs::exists(data / "q3/baseq3/scripts/mine.shader"));
   CHECK(!fs::exists(data / "q3/baseq3/q3config.cfg"));  // the player's own settings stay theirs
 }

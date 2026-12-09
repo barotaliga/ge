@@ -14,7 +14,7 @@
 //
 // ge:summary Quake III Arena's bot_minplayers: bots asked for or let go every ten seconds
 // ge:keywords q3 bots bot_minplayers g_spskill fill-server min-players q3_bot_wish
-// ge:keywords q3_ladder_start arena-bots
+// ge:keywords q3_ladder_start arena-bots q3_bot_unseated addbot-random
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_q3_bots_test.cpp
 #pragma once
@@ -40,6 +40,9 @@ void q3_ladder_start(Q3Server& s, bool restart);
 // Whether the rules may ask for bots at all: bots enabled, and `bot_minplayers` above 0 or an
 // arena's bots still to join.
 bool q3_bots_wanted(const Q3Server& s);
+// A roster bot that no bot on `side` (-1: any side) plays yet, picked by the rules' own random
+// draw; empty when every one plays. `addbot` with no name seats one of these.
+std::string q3_bot_unseated(Q3Server& s, int side);
 // The count's ask, once every ten seconds of the level (empty between counts); in single player,
 // the arena's bots whose time has come.
 Q3BotWish q3_bot_wish(Q3Server& s);

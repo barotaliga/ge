@@ -329,6 +329,12 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   materials_.bullet = q3_material_of(r, "bulletExplosion");
   materials_.grenade = q3_material_of(r, "grenadeExplosion");
   materials_.rocket = q3_material_of(r, "rocketExplosion");
+  const auto pace_of = [&r](std::string_view name) {
+    const ge::brush::Material* m = r.book != nullptr ? r.book->find(name) : nullptr;
+    return m != nullptr && m->pace > 0 ? m->pace : 1.0f;
+  };
+  materials_.rocket_pace = pace_of("rocketExplosion");
+  materials_.grenade_pace = pace_of("grenadeExplosion");
   materials_.bfg = q3_material_of(r, "bfgExplosion");
   materials_.plasma = q3_material_of(r, "plasmaExplosion");
   materials_.rail = q3_material_of(r, "railExplosion");
@@ -361,6 +367,13 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   room_ += picture.times(2 * kQ3PlumMost * kPlumRoom);
   marks_.read(r);
   room_ += marks_.room();
+}
+
+float Q3EffectMeshes::pace(const Q3SceneEffect& e) const {
+  if (e.kind != Q3EffectKind::burst || !e.ball) return 1;
+  return e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket_pace
+         : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade_pace
+                                              : 1.0f;
 }
 
 void Q3EffectMeshes::begin(const Q3Scene& scene) {
@@ -457,19 +470,23 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       plums_.push_back(plum);
     }
   }
-  // A shell or two from the breech of each shot new to this scene (the same scene drawn again
-  // throws none).
+  // A shell or two from the breech of each shot new to this scene, once a shot: every scene
+  // glided between the same two snapshots lists it as new, so the shot is known by its stamp (by
+  // the drawn moment where it has none).
   for (const Q3SceneFigure& fig : scene.figures) {
     if (fig.fired_ms != 0) continue;
-    int32_t& last = shelled_ms_[fig.entity];
-    if (last == now_ms_) continue;
-    last = now_ms_;
+    const int32_t shot = fig.shot_stamp != 0 ? fig.shot_stamp : now_ms_;
+    if (const auto had = shelled_ms_.find(fig.entity);
+        had != shelled_ms_.end() && had->second == shot)
+      continue;
+    shelled_ms_[fig.entity] = shot;
     const Vec3f view{fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]};
     const float breech[3] = {fig.origin.x, fig.origin.y, fig.origin.z + 24};
     const bool wet =
         world_ != nullptr && (uint32_t(world_->contents(breech)) & uint32_t(gc::kQ3Water)) != 0;
+    const Vec3f carry{fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]};
     const Q3Shells thrown = q3_shells_thrown(fig.weapon, fig.origin, view, now_ms_, on_.shells_ms,
-                                             wet, chance(fig.origin, now_ms_));
+                                             wet, chance(fig.origin, now_ms_), carry);
     for (uint32_t n = 0; n < thrown.count; ++n) {
       if (shells_.size() >= kShellRoom) shells_.erase(shells_.begin());
       shells_.push_back(thrown.shells[n]);
@@ -549,7 +566,9 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
         mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket
                                  : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade
                                                                       : materials_.bfg);
-        const Q3PictureLook look = q3_ball_look(e.age);
+        const float age = e.age * pace(e);
+        if (age >= 1) return;  // its last frame played
+        const Q3PictureLook look = q3_ball_look(age);
         mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;
         mesh.colour[3] = look.alpha;
         mesh.clock_from = clock;

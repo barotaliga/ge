@@ -142,3 +142,21 @@ TEST(the_menu_row_shows_the_level_or_custom) {
   CHECK(row->choice == 6 && row->choices.size() == sm::kQualityLevels);
 }
 #endif  // SE_CLASSIC_ENHANCE
+
+TEST(type_shows_every_setting_the_quality_levels_write) {
+  Window w;
+  w.con.execute("r_quality 5");
+  const size_t before = w.con.output().size();
+  w.con.execute("type r_quality");
+  const std::vector<std::string>& out = w.con.output();
+  CHECK_MSG(out[before].starts_with("r_quality is a preset: one command that sets "), out[before]);
+  CHECK(out[before + 1] == "The settings make level 5 now.");
+  // A row for each of the table's settings, between the grid's head and the closing hint.
+  CHECK(out.size() == before + 4 + sm::quality_table().rows.size());
+  for (const gc::PresetRow& r : sm::quality_table().rows) {
+    bool found = false;
+    for (size_t i = before + 3; i < out.size(); ++i)
+      found = found || out[i].starts_with("  " + std::string(r.cvar) + " ");
+    CHECK_MSG(found, std::string(r.cvar));
+  }
+}

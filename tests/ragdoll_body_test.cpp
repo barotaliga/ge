@@ -252,6 +252,54 @@ TEST(the_mesh_bound_at_death_poses_back_onto_itself) {
   }
 }
 
+// A figure as a game's model stands: a torso as wide as a chest and the arms hanging against its
+// flanks, each a tube of rings round its middle. The flanks lie nearer the arms' axes than the
+// spine's, so a bind by distance alone gave them to the arms and tore the torso into a sheet as
+// the arms swung.
+TEST(a_torso_with_arms_against_its_flanks_binds_to_the_trunk) {
+  std::vector<Vec3> mesh;
+  std::vector<int32_t> part;  // 0 the trunk, 1 an arm, 2 a leg
+  constexpr double kH = 0.70710678118654752;
+  constexpr double kRound[8][2] = {{1, 0},  {kH, kH},   {0, 1},  {-kH, kH},
+                                   {-1, 0}, {-kH, -kH}, {0, -1}, {kH, -kH}};
+  auto tube = [&](Vec3 a, Vec3 b, double rx, double rz, int32_t kind) {
+    for (int32_t r = 0; r <= 6; ++r)
+      for (const auto& d : kRound) {
+        const double t = r / 6.0;
+        mesh.push_back({a.x + (b.x - a.x) * t + rx * d[0], a.y + (b.y - a.y) * t,
+                        a.z + (b.z - a.z) * t + rz * d[1]});
+        part.push_back(kind);
+      }
+  };
+  tube({0, 25, 0}, {0, 45, 0}, 6, 4, 0);
+  tube({0, 45, 0}, {0, 55, 0.5}, 3.2, 3.4, 0);
+  for (const double s : {-1.0, 1.0}) {
+    tube({s * 3, 26, 0}, {s * 3.3, 14.5, 0.6}, 2.6, 2.6, 2);
+    tube({s * 3.3, 14.5, 0.6}, {s * 3.3, 1, 0}, 2.1, 2.1, 2);
+    tube({s * 8.4, 43.5, 0}, {s * 8.8, 33.5, 0}, 1.9, 1.9, 1);
+    tube({s * 8.8, 33.5, 0}, {s * 9.2, 24.5, 1.2}, 1.6, 1.6, 1);
+  }
+  const gr::Fit fit = gr::fit_shape(gr::biped(), mesh, gr::Frame{});
+  const gr::Body b = gr::make_body(gr::biped(), fit, {0, 0, 0}, quake_like());
+  const gr::Skin skin = gr::bind_skin(b, mesh, {});
+  // The trunk's bones: the spine, the neck, the hips and collarbones held to it.
+  auto trunk = [](int32_t bone) {
+    return bone == 0 || bone == 1 || bone == 2 || bone == 5 || bone == 8 || bone == 11;
+  };
+  auto arm = [](int32_t bone) {  // its bones, or the collarbone at the shoulder
+    return bone == 8 || bone == 9 || bone == 10 || bone == 11 || bone == 12 || bone == 13;
+  };
+  int32_t wrong = 0;
+  for (size_t v = 0; v < mesh.size(); ++v) {
+    const int32_t bone = skin.verts[v].bone[0];
+    if (part[v] == 0 && !trunk(bone)) ++wrong;
+    if (part[v] == 1 && !arm(bone)) ++wrong;
+  }
+  CHECK_MSG(wrong == 0, "a trunk vertex bound to a limb or an arm vertex to the trunk");
+  // The arms' bones lie in the arms, outside the torso's flanks (6 units from the middle).
+  for (const int32_t j : {10, 13}) CHECK(std::fabs(fit.joint[j].x) > 7.5);
+}
+
 TEST(a_sleeping_body_stands_still_until_struck) {
   gr::BoxWorld w;
   const gr::World world = gr::world_of(w);

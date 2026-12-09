@@ -884,7 +884,7 @@ void place_record(const float eye[3], const ScenePlace* place, StageRecord* reco
 StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const StageFog& fog,
                           float seconds) {
   StageRecord r;
-  if (m.clamp_time != 0 && seconds >= m.clamp_time) seconds = m.clamp_time;
+  seconds = material_seconds(m, seconds);
   set_all(r.sign, 0);
   for (int k = 0; k < 3; ++k) r.add[k] = volume.colour[k];
   r.add[3] = 255;
@@ -898,7 +898,7 @@ StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const Stage
 StageRecord fill_light_pass(const Material& m, float seconds, const float at[3], float radius,
                             const float colour[3]) {
   StageRecord r;
-  if (m.clamp_time != 0 && seconds >= m.clamp_time) seconds = m.clamp_time;
+  seconds = material_seconds(m, seconds);
   set_all(r.sign, 0);
   for (int k = 0; k < 3; ++k) r.add[k] = colour[k] * 255.0f;
   r.add[3] = 255;
@@ -1049,7 +1049,7 @@ StageRecord fill_stage(const Material& m, int stage, float seconds, const Materi
                        const StageFog* fog, const StageEntity* entity) {
   StageRecord r;
   if (stage < 0 || size_t(stage) >= m.stages.size()) return r;
-  if (m.clamp_time != 0 && seconds >= m.clamp_time) seconds = m.clamp_time;
+  seconds = material_seconds(m, seconds);
   const Stage& s = m.stages[size_t(stage)];
   fill_colour(s, seconds, look, entity, &r);
   fill_deforms(m, seconds, &r);

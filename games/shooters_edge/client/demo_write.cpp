@@ -553,6 +553,14 @@ std::vector<uint8_t> write_multiview_match(const MatchScript& s) {
         m.coord(rk.end.z);
       }
     multiview_record(file, i == 0 ? 0 : ms, kAll, 0, m);
+    for (const auto& [at_frame, line] : s.printed) {
+      if (at_frame != i) continue;
+      Out said;
+      said.u8(8);  // print, at the chat level
+      said.u8(3);
+      said.str(line);
+      multiview_record(file, 0, kAll, 0, said);
+    }
     for (size_t k = 0; k < s.players.size(); k++) {  // each player's stats as they change
       const MatchPlayer& p = s.players[k];
       const std::array<int, 3> now{held(p.health, f, 100), held(p.armour, f, 0),

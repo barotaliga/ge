@@ -908,6 +908,7 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   s.stop_reason.clear();
   s.console_read = 0;
   s.game.console.clear();
+  s.entities = map.entities;
   const std::string_view entities = map.entities.empty() ? s.map->entity_text : map.entities;
   q3_game_start(s.game, entities, q3_brush_collide(*s.tracer), s.time_ms, s.opt.seed + s.starts++,
                 restart);
@@ -1150,6 +1151,7 @@ std::unique_ptr<Q3Server> q3_borrowed_server(Q3Game& game, const Q3ServerOptions
 void q3_borrowed_level(Q3Server& s, std::shared_ptr<const ge::brush::Map> map,
                        const std::string& name, bool restart) {
   s.map = std::move(map);
+  s.entities.clear();
   s.tracer = s.map ? std::make_unique<ge::brush::BrushTracer>(*s.map) : nullptr;
   s.map_name = name;
   s.sv.set.maxclients = s.game.set.max_clients;

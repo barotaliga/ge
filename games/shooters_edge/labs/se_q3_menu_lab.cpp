@@ -149,6 +149,14 @@ const Scene kScenes[] = {
      "CUSTOMIZE CONTROLS IN THE GAME'S ORDER",
      "Show scores and use item first, the moves, a row for each weapon, the gesture, the chats.",
      "GAUNTLET is focused; each row's keys stand in the value column."},
+    {"defaults",
+     {"options", "defaults"},
+     "",
+     false,
+     false,
+     "SET TO DEFAULTS? ASKS FIRST",
+     "SETUP's DEFAULTS opens the question; YES puts every setting and key back.",
+     "The warning's two lines over YES; the BACK picture says no."},
     {"player",
      {"options", "setup"},
      "",
@@ -230,6 +238,15 @@ const Scene kScenes[] = {
      "Capture the flag picked: CAPTURE LIMIT stands lit where FRAG LIMIT is dimmed, and "
      "FRIENDLY FIRE is offered as in every team game.",
      "FRAG LIMIT is dim; CAPTURE LIMIT reads 8 and is focused; FRIENDLY FIRE is lit."},
+    {"hostbots",
+     {"multi", "host", "hostbots"},
+     "slot3",
+     false,
+     false,
+     "GAME SERVER'S BOTS, A TEAM GAME",
+     "The bots' skill in the game's five words, then the eleven places beside the player's: the "
+     "player's side's five, then the other side's six, each a bot by name, OPEN or shut.",
+     "BOT SKILL reads BRING IT ON; BLUE PLAYER 4 is focused and reads Visor; RED PLAYER 7 Sarge."},
     {"addbots",
      {"game", "addbots"},
      "bot",
@@ -338,6 +355,9 @@ void run(gl::Lab& lab) {
       if (ui::Item* friendly = host->find("g_friendlyfire"); friendly != nullptr)
         friendly->disabled = !flags;
     }
+    // PLAYER SETTINGS' name, as the page reads it from the setting when it opens.
+    if (ui::Page* setup = menu.page("setup"); setup != nullptr)
+      if (ui::Item* name = setup->find("name"); name != nullptr) name->entry = "Visor";
     // CUSTOMIZE CONTROLS' keys, as the game's own config binds them (`refresh` reads the binds).
     if (ui::Page* keys = menu.page("controls"); keys != nullptr) {
       constexpr const char* kKeys[] = {
@@ -392,6 +412,18 @@ void run(gl::Lab& lab) {
     // DIFFICULTY's rows, as the page's fill lights the skill `g_spSkill` holds.
     if (ui::Page* skill = menu.page("skill"); skill != nullptr)
       for (ui::Item& it : skill->items) it.on = it.id == "skill3";
+    // GAME SERVER's bots, as `fill_host_bots` sets them for a team deathmatch.
+    if (ui::Page* bots = menu.page("hostbots"); bots != nullptr) {
+      const char* const start[] = {"Grunt", "Major", "Visor", "----", "----", "Sarge",
+                                   "Grunt", "Major", "Visor", "----", "----"};
+      for (int n = 1; n <= 11; n++) {
+        ui::Item* it = bots->find("slot" + std::to_string(n));
+        if (it == nullptr) continue;
+        it->text = std::string(n <= 5 ? "BLUE" : "RED") + " PLAYER " + std::to_string(n + 1);
+        it->choices = {start[n - 1]};
+        it->choice = 0;
+      }
+    }
     // ADD BOTS's rows, as the packs' bot lists fill them.
     if (ui::Page* add = menu.page("addbots"); add != nullptr) {
       if (ui::Item* bot = add->find("bot"); bot != nullptr) {

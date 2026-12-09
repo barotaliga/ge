@@ -220,6 +220,7 @@ ge::net::MatchReport stats_report(const Q2Match& m, const std::array<sv::Q2SlotS
   const sv::StatsGame& g = sv::q2_stats_game();
   ge::net::MatchReport r;
   for (int k = 0; k < sv::stats_columns(g); k++) r.columns.push_back(sv::stats_column_name(g, k));
+  std::vector<const sv::PlayerStats*> stats;
   for (int i = 0; i < kSlots; i++) {
     const sv::Q2SlotStats& t = table[static_cast<size_t>(i)];
     const sv::ClientInfo& c = (*m.rules)->clients[i];  // a report: all who played, bots too
@@ -235,8 +236,10 @@ ge::net::MatchReport stats_report(const Q2Match& m, const std::array<sv::Q2SlotS
     p.team_kills = t.team_kills;
     p.columns = sv::stats_row(g, t.tally);
     r.players.push_back(std::move(p));
+    stats.push_back(&t.tally);
     if (slots != nullptr) slots->push_back(i);
   }
+  sv::stats_rivals(r, stats);
   return r;
 }
 
@@ -686,11 +689,7 @@ void make_report(Q2Match& m, const std::string& map) {
     std::stable_sort(r.teams.begin(), r.teams.end(),
                      [](const auto& a, const auto& b) { return a.score > b.score; });
   }
-  std::stable_sort(r.players.begin(), r.players.end(), [](const auto& a, const auto& b) {
-    if (a.score != b.score) return a.score > b.score;
-    if (a.deaths != b.deaths) return a.deaths < b.deaths;
-    return a.name < b.name;
-  });
+  ge::net::report_sort_players(r);  // the best first, the rivals following their places
   // How it ended: a limit reached, else a side gone, else broken off.
   const double fraglimit = number(m, "fraglimit"), timelimit = number(m, "timelimit");
   int sides = 0;

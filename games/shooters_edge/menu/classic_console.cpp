@@ -65,11 +65,13 @@ void classic_console(const ClassicArt& art, ClassicConsole& out) {
   out.font = ui::Font();
   out.style = {};
   out.back = nullptr;
+  out.back_at = nullptr;
   if (!art.console_glyphs.empty() && art.console_style) {  // a game's own console look
     if (!own_sheet_font(art.console_glyphs, art.console_glyph_width, out.font)) return;
     out.style = *art.console_style;
     out.style.font = &out.font;
     out.back = art.find("conback");
+    out.back_at = art.console_back_at;
     return;
   }
   if (art.glyphs.empty() || !ui::sheet_font(art.glyphs, out.font)) return;
@@ -104,10 +106,23 @@ const ui::Image* ClassicConsole::background() const {
   return read_ok_ ? &own_back_ : back;
 }
 
+const ui::Image* ClassicConsole::background_at(double time_s) const {
+  if (!back_at || !(back_name.empty() || back_name == "conback")) return background();
+  // Drawn anew no oftener than a fast display shows it: what it costs, paid once a picture.
+  constexpr double kAgainS = 1.0 / 120;
+  if (moving_back_.empty() || time_s < moving_at_ || time_s - moving_at_ >= kAgainS) {
+    back_at(time_s, moving_back_);
+    moving_back_.revision++;  // the GPU's copy is old
+    moving_at_ = time_s;
+  }
+  return moving_back_.empty() ? background() : &moving_back_;
+}
+
 void draw_game_console(ui::DrawList& list, const ge::console::ConsoleView& view,
                        const ClassicConsole& look, double t) {
   if (look.on())
-    ui::draw_console(list, view, look.style, look.background(), t);
+    ui::draw_console(list, view, look.style,
+                     view.cover() > 0 ? look.background_at(t) : look.background(), t);
   else
     ui::draw_console(list, view, {}, nullptr, t);
 }

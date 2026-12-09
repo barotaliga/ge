@@ -29,7 +29,10 @@
 //   tournament, team deathmatch, capture the flag) in place of Quake's rows for deathmatch or
 //   cooperative, teamplay and the monsters' skill.
 //   The MAP row offers the maps the packs' arena lists say were made for the game type picked
-//   (q3_arenas.hpp), and the look shows their pictures beside the rows.
+//   (q3_arenas.hpp), and the look shows their pictures beside the rows. BOTS opens the match's
+//   bots: their skill in the game's five words and the eleven places beside the player's, each
+//   open, shut or a bot by name (the arena's own at first; a team game's sides by halves). START
+//   hands the server `sv_mapstart`, the lines that seat them once the map is up.
 // - MULTIPLAYER has SPECIFY beside the browser: the page a server's address and port are typed
 //   on, and FIGHT, which joins it.
 // - Every row whose setting or command the game does not have yet is dimmed by its `needs`, so
@@ -40,13 +43,14 @@
 // ge:keywords hosting-page game-type g_gametype handicap crosshair simple-items marks brass
 // ge:keywords dynamic-lights fast-sky bots restart specify-server address port connect
 // ge:keywords choose-level single-player tiers training final fight skirmish add-bots bot-skill
-// ge:keywords remove-bots team-orders kickbot teamorder
+// ge:keywords remove-bots team-orders kickbot teamorder host-bots player-slots sv_mapstart
 // ge:skill ui console
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "shooters_edge/q3/hud/q3_roster.hpp"
@@ -83,6 +87,9 @@ constexpr Choice kHandicap[] = {{"NONE", "100"}, {"95", "95"}, {"90", "90"}, {"8
                                 {"20", "20"},    {"15", "15"}, {"10", "10"}, {"5", "5"}};
 
 // A bot's skill in the game's five words, by the number `addbot` takes.
+// The colour of the player's rail and its trail, in the order of the page's colour bar.
+constexpr Choice kEffects[] = {{"RED", "4"},  {"YELLOW", "6"},  {"GREEN", "2"}, {"TEAL", "3"},
+                               {"BLUE", "1"}, {"MAGENTA", "5"}, {"WHITE", "7"}};
 constexpr Choice kBotSkills[] = {{"I CAN WIN", "1"},
                                  {"BRING IT ON", "2"},
                                  {"HURT ME PLENTY", "3"},
@@ -126,6 +133,14 @@ constexpr Entry kHostFriendly = {.page = "host",
                                  .hint = "Whether a teammate's shots hurt.",
                                  .needs = "g_friendlyfire",
                                  .target = Target::server};
+
+// GAME SERVER's door to the bots' page, in place of Quake's count of bots.
+constexpr Entry kHostBots = {.page = "host",
+                             .id = "hostbots",
+                             .text = "BOTS",
+                             .hint = "The bots of the match by name, their skill and side.",
+                             .opens = "hostbots",
+                             .needs = "hostdedicated"};
 
 // MULTIPLAYER's door to the page a server's address is typed on.
 constexpr Entry kSpecify = {.page = "multi",
@@ -215,7 +230,8 @@ constexpr Entry film(std::string_view id, std::string_view text, std::string_vie
           .line = line,
           .needs = "cinematic"};
 }
-// A text setting typed in the console, its value shown beside its words.
+// A text setting typed in place on its page: read when the page opens, written by ENTER and when
+// the page is left.
 struct Typed {
   std::string_view page, cvar, text, hint;
 };
@@ -223,11 +239,18 @@ constexpr Entry row(const Typed& t) {
   return {.page = t.page,
           .id = t.cvar,
           .text = t.text,
+          .kind = ItemKind::text,
           .hint = t.hint,
-          .line = "toggleconsole",
           .needs = t.cvar,
-          .closes = true,
-          .field = true};
+          .target = Target::client};
+}
+// One of GAME SERVER's places beside the player's (`fill_host_bots` names it and fills it).
+constexpr Entry slot_row(std::string_view id) {
+  return {.page = "hostbots",
+          .id = id,
+          .text = "PLAYER",
+          .kind = ItemKind::choice,
+          .hint = "OPEN for a person to join, ---- shut, or the bot that plays here."};
 }
 constexpr Entry leave(std::string_view page, std::string_view text = "BACK") {
   return {.page = page, .id = "back", .text = text, .kind = ItemKind::back};
@@ -257,10 +280,8 @@ constexpr Entry kQ3[] = {
     row(Door{"options", "video", "SYSTEM", "video", "The picture."}),
     row(Door{"options", "sound", "SOUND", "sound", "How loud the game and its music are."}),
     row(Door{"options", "prefs", "GAME OPTIONS", "prefs", "What the game draws, and how."}),
-    {.page = "options",
-     .id = "reset",
-     .text = "DEFAULTS",
-     .hint = "Every setting on these pages and every key back to its default."},
+    row(Door{"options", "defaults", "DEFAULTS", "defaults",
+             "Every setting on these pages and every key back to its default."}),
     {.page = "options", .id = "gap", .kind = ItemKind::label},
     {.page = "options",
      .id = "screenshots",
@@ -273,10 +294,10 @@ constexpr Entry kQ3[] = {
     leave("options"),
 
     // The player.
-    row(Typed{"setup", "name", "NAME",
-              "Your name, from the next arena. Type \"name <yours>\" in the console."}),
+    row(Typed{"setup", "name", "NAME", "Your name, as the others see it."}),
     row(Pick{"setup", "handicap", "HANDICAP",
              "Play with less health and do less harm, to even a match.", kHandicap}),
+    row(Pick{"setup", "color1", "EFFECTS", "The colour of your rail and its trail.", kEffects}),
     // The figure and its skin (q3_figures.hpp), read off the game's files, written to `model`.
     {.page = "setup",
      .id = "model",
@@ -349,6 +370,29 @@ constexpr Entry kQ3[] = {
               "Leave the match for the main menu."}),
     row(Door{"game", "quit", "EXIT GAME", "quit", "Leave the game."}),
 
+    // GAME SERVER's bots: their skill, then the eleven places beside the player's, each open to a
+    // person, shut, or a bot by name (`fill_host_bots`: the arena's own bots at first, a team's
+    // side in each row's name in a team game). START seats them once the map is up (`host_rules`).
+    {.page = "hostbots",
+     .id = "botskill",
+     .text = "BOT SKILL",
+     .kind = ItemKind::choice,
+     .hint = "How well every bot of the match plays.",
+     .choices = kBotSkills,
+     .starts = "BRING IT ON"},
+    slot_row("slot1"),
+    slot_row("slot2"),
+    slot_row("slot3"),
+    slot_row("slot4"),
+    slot_row("slot5"),
+    slot_row("slot6"),
+    slot_row("slot7"),
+    slot_row("slot8"),
+    slot_row("slot9"),
+    slot_row("slot10"),
+    slot_row("slot11"),
+    leave("hostbots"),
+
     // CHOOSE LEVEL: the single-player arenas by tier (`fill_levels` fills the four rows).
     {.page = "single",
      .id = "tier",
@@ -417,6 +461,20 @@ constexpr Entry kQ3[] = {
      .needs = "menu_own",
      .closes = true},
     leave("skill"),
+    // DEFAULTS asks first: YES puts every setting and key back (`reset`, as Quake's row does).
+    {.page = "defaults",
+     .id = "ask",
+     .text = "WARNING: This will reset *ALL*",
+     .kind = ItemKind::label},
+    {.page = "defaults",
+     .id = "ask2",
+     .text = "options to their default values.",
+     .kind = ItemKind::label},
+    {.page = "defaults",
+     .id = "reset",
+     .text = "YES",
+     .hint = "Every setting and every key back to its default."},
+    {.page = "defaults", .id = "no", .text = "NO", .kind = ItemKind::back},
     // RESET asks first: YES forgets every place, medal and film (`menu_own newgame`).
     {.page = "spreset",
      .id = "ask",
@@ -562,8 +620,10 @@ constexpr PageTitle kQ3Pages[] = {
     {"multi", "MULTIPLAYER"},
     {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
+    {"hostbots", "GAME SERVER"},
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
+    {"defaults", "SET TO DEFAULTS?"},
     {"setup", "PLAYER SETTINGS"},
     {"input", "CONTROLS"},
     {"video", "SYSTEM SETUP"},
@@ -827,10 +887,123 @@ int host_game(const ge::ui::Page& page) {
   return kGameTypes[static_cast<size_t>(type->choice)].value[0] - '0';
 }
 
+// The match GAME SERVER's rows stand on: the map picked and the game type.
+struct HostPick {
+  std::string map;
+  int game = 0;
+};
+HostPick pick_of(const ge::ui::Page& page) {
+  HostPick p;
+  p.game = host_game(page);
+  if (const ge::ui::Item* map = page.find("map");
+      map != nullptr && map->choice >= 0 && static_cast<size_t>(map->choice) < map->choices.size())
+    p.map = map->choices[static_cast<size_t>(map->choice)];
+  return p;
+}
+// The one GAME SERVER showed last (`fill_host`), for the bots' page.
+HostPick& host_picked() {
+  static HostPick picked;
+  return picked;
+}
+
+constexpr int kSlots = 11;     // the places beside the player's
+constexpr int kOpenUpTo = 7;   // a match of no team: places past the arena's bots open to here
+constexpr int kTeamSlots = 5;  // a team game: the player's side's places, then the other's
+constexpr std::string_view kOpen = "OPEN", kShut = "----";
+
+// Each place's first words for `pick`: in a team game a few of the game's own bots a side (one
+// fewer in a flag game) and the rest shut; else the arena's own bots, then open places, then shut.
+std::vector<std::string> slot_defaults(const Host& host, const HostPick& pick) {
+  std::vector<std::string> out(kSlots, std::string(kShut));
+  if (pick.game >= 3) {
+    constexpr std::string_view kOwnSide[] = {"grunt", "major", "visor"};
+    constexpr std::string_view kOtherSide[] = {"sarge", "grunt", "major", "visor"};
+    const size_t cut = pick.game == 4 ? 1 : 0;  // the flag game leaves the last one out
+    for (size_t i = 0; i + cut < std::size(kOwnSide); i++) out[i] = kOwnSide[i];
+    for (size_t i = 0; i + cut < std::size(kOtherSide); i++) out[kTeamSlots + i] = kOtherSide[i];
+    return out;
+  }
+  size_t n = 0;
+  for (const Q3Arena& arena : arenas_of(host)) {
+    if (arena.map != pick.map) continue;
+    for (std::string_view rest = arena.bots; !rest.empty() && n < out.size();) {
+      const size_t gap = rest.find(' ');
+      if (const std::string_view bot = rest.substr(0, gap); !bot.empty()) out[n++] = bot;
+      rest = gap == rest.npos ? std::string_view() : rest.substr(gap + 1);
+    }
+    break;
+  }
+  for (; n < kOpenUpTo; n++) out[n] = kOpen;
+  return out;
+}
+
+bool same_letters(std::string_view a, std::string_view b) {
+  return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+           return (x | 0x20) == (y | 0x20);
+         });
+}
+
+// The bots' page for `pick`: each place's name (its side in a team game) and its picks (OPEN,
+// ----, every bot of the packs' lists); set to `slot_defaults` when the match it stands on moved
+// since it was last set, else each place kept.
+void fill_host_bots(const Host& host, ge::ui::Page& page, const HostPick& pick) {
+  if (page.id != "hostbots") return;
+  static std::string set_for;
+  const std::string key = pick.map + "/" + std::to_string(pick.game);
+  const ge::ui::Item* first = page.find("slot1");
+  const bool fresh = key != set_for || first == nullptr || first->choices.empty();
+  set_for = key;
+  std::vector<std::string> picks{std::string(kOpen), std::string(kShut)};
+  if (host.files != nullptr)
+    for (std::string& bot : q3_bot_names(*host.files, setting(host, "g_botsfile")))
+      picks.push_back(std::move(bot));
+  const std::vector<std::string> start = slot_defaults(host, pick);
+  for (int n = 1; n <= kSlots; n++) {
+    ge::ui::Item* it = page.find("slot" + std::to_string(n));
+    if (it == nullptr) continue;
+    const std::string side = pick.game < 3 ? "" : n <= kTeamSlots ? "BLUE " : "RED ";
+    it->text = side + "PLAYER " + std::to_string(n + 1);
+    const std::string was = fresh || it->choices.empty() || it->choice < 0
+                                ? start[static_cast<size_t>(n - 1)]
+                                : it->choices[static_cast<size_t>(it->choice)];
+    it->choices = picks;
+    it->choice = 1;  // a bot the lists lack shuts its place
+    for (size_t i = 0; i < picks.size(); i++)
+      if (same_letters(picks[i], was)) it->choice = static_cast<int>(i);
+  }
+}
+
+// START's lines for the server once the map is up: the bots of the last match let go, then each
+// place's bot added at the page's skill, on its side in a team game.
+std::vector<std::pair<std::string, std::string>> host_rules(const Host& host,
+                                                            const ge::ui::Menu& menu) {
+  const ge::ui::Page* host_page = menu.page("host");
+  const ge::ui::Page* shown = menu.page("hostbots");
+  if (host_page == nullptr || shown == nullptr) return {};
+  ge::ui::Page bots = *shown;  // filled again for the match GAME SERVER shows now
+  const HostPick pick = pick_of(*host_page);
+  fill_host_bots(host, bots, pick);
+  int skill = 2;
+  if (const ge::ui::Item* it = bots.find("botskill");
+      it != nullptr && it->choice >= 0 && static_cast<size_t>(it->choice) < std::size(kBotSkills))
+    skill = kBotSkills[static_cast<size_t>(it->choice)].value[0] - '0';
+  std::string lines = "kick allbots";
+  for (int n = 1; n <= kSlots; n++) {
+    const ge::ui::Item* it = bots.find("slot" + std::to_string(n));
+    if (it == nullptr || it->choice < 2 || static_cast<size_t>(it->choice) >= it->choices.size())
+      continue;  // open or shut
+    lines +=
+        ";addbot " + it->choices[static_cast<size_t>(it->choice)] + " " + std::to_string(skill);
+    if (pick.game >= 3) lines += n <= kTeamSlots ? " blue" : " red";
+  }
+  return {{"sv_mapstart", lines}};
+}
+
 // GAME SERVER's limits by the game type picked: a flag game ends on captures, not frags, and only
 // a team game has friendly fire.
 void fill_host(const Host& host, ge::ui::Page& page) {
   if (page.id != "host") return;
+  host_picked() = pick_of(page);
   const int game = host_game(page);
   const auto dim = [&](std::string_view id, bool plays) {
     if (ge::ui::Item* it = page.find(id)) it->disabled = !plays || !host_knows(host, id);
@@ -871,6 +1044,7 @@ void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_orders(page);
   fill_in_game(page);
   fill_host(host, page);
+  fill_host_bots(host, page, host_picked());
 }
 
 // GAME SERVER offers a map for the game type its row shows when the packs' arena lists say the
@@ -947,6 +1121,10 @@ const MenuTable& q3_menu() {
         continue;
       }
       if (e.page == "host" && (e.id == "teamplay" || e.id == "skill")) continue;
+      if (e.page == "host" && e.id == "sv_bots") {  // the bots by name, on a page of their own
+        out.push_back(kHostBots);
+        continue;
+      }
       if (e.page == "host" && e.id == "timelimit") {
         out.push_back(e);
         out.push_back(kHostCaptures);
@@ -972,6 +1150,7 @@ const MenuTable& q3_menu() {
                                .own_screen = &q3_own_screens(),
                                .host_map = host_offers,
                                .fill = fill_pages,
+                               .host_rules = host_rules,
                                .controls = kQ3Controls};
   return table;
 }

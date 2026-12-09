@@ -33,6 +33,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "console/console.hpp"
@@ -148,6 +149,11 @@ struct MenuTable {
   // Called for every page when the menu is refreshed, and for a page when one of its rows that
   // writes no setting changes.
   void (*fill)(const Host& host, ge::ui::Page& page) = nullptr;
+  // The hosting page's rules of the game's own beyond its rows, handed to the game's own server
+  // program with them at START (the bots seated by name once the map is up): each a setting and
+  // its value, read off the menu's pages; null: none.
+  std::vector<std::pair<std::string, std::string>> (*host_rules)(
+      const Host& host, const ge::ui::Menu& menu) = nullptr;
   // CUSTOMIZE CONTROLS' moves in the game's own order and words (controls_page.hpp); empty: the
   // moves every game shares (`controls()`).
   std::span<const Control> controls = {};
@@ -242,6 +248,9 @@ std::string host_value(const Host& host, std::string_view name);
 // `select_game` false: no SELECT GAME (one game's own build, profiles/built_games.hpp).
 ge::ui::Menu build_menu(const MenuTable& table = classic_menu(),
                         bool select_game = !profiles::one_game_build());
+// The text rows of `page` that are typed settings read again from their settings (the page
+// opened); typed words are written by ENTER and when the page is left (`apply_event`).
+void read_typed(ge::ui::Menu& menu, std::string_view page, const Host& host);
 
 // Every entry's dimming and value read from the host (on opening, and after the console changed
 // something); the NEW GAME map list rebuilt from `host.maps`. `hide_back`: the classic look, which

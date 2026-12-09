@@ -236,3 +236,36 @@ TEST(stats_page_a_hinted_column_reads_as_the_game_says_and_a_flagged_player_is_n
   CHECK(stats_answer(spec(), &h.svc, "/player/ann", kNow_s, plain));
   CHECK(has(plain, "aim spread (least)"));
 }
+
+TEST(stats_page_rivals_show_who_damaged_whom_across_every_game_for_every_player) {
+  Hub h;
+  CHECK(stats_path("/rivals") && stats_path("/v1/rivals"));
+  CHECK(nav(spec(), "").find("/rivals") != std::string::npos);
+  CHECK(has(h.get("/rivals"), "No damage counted"));
+  // A duel in this game, and a match in another game of a guest and a bot against ann.
+  gn::MatchReport duel = report(0x500, "1on1", "arena", kNow_s);
+  duel.players = {seat("ann", h.ann, 10, 5, 30, 0, 0, 0), seat("bob", h.bob, 5, 10, 30, 0, 0, 0)};
+  duel.players[0].rivals = {{1, 900, 400}};
+  duel.players[1].rivals = {{0, 400, 900}};
+  ga::matches_add(h.svc.matches, h.trusted, duel);
+  gn::MatchReport other = report(0x501, "ffa", "yard", kNow_s);
+  other.game = "other_game";
+  other.players = {seat("Annie", h.ann, 3, 3, 30, 0, 0, 0), seat("visitor", 0, 3, 3, 30, 0, 0, 0),
+                   seat("frogbot", 0, 3, 3, 30, 0, 0, 0)};
+  other.players[2].bot = true;
+  other.players[0].rivals = {{1, 50, 700}, {2, 20, 10}};
+  other.players[1].rivals = {{0, 700, 50}, {2, 300, 0}};
+  other.players[2].rivals = {{0, 10, 20}};
+  ga::matches_add(h.svc.matches, h.trusted, other);
+  const Answer page = h.get("/rivals");
+  CHECK_MSG(has(page, "Rivals: who damaged whom") && has(page, "<td>1300</td>"), page.body);
+  CHECK(has(page, "visitor") && has(page, "frogbot"));  // a guest and a bot are players here
+  // ann under another name in another game is one player: given 900 + 50 + 20 = 970.
+  CHECK_MSG(has(page, "<td>970</td>"), page.body);
+  const Answer one = h.get("/v1/rivals?game=other_game");
+  CHECK_MSG(has(one, "\"a_to_b\":700") && !has(one, "\"a_to_b\":900"), one.body);
+  CHECK(has(h.get("/v1/rivals"), "\"most_damaged_by_n\":700"));
+  // The Player page's rivals read across both games too.
+  const Answer ann = h.get("/player/ann");
+  CHECK_MSG(has(ann, "Rivals") && has(ann, "visitor"), ann.body);
+}

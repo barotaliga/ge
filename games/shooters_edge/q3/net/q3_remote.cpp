@@ -255,6 +255,39 @@ void tell_fetch(Remote& r, Q3Remote& q) {
   was = {name, size, count};
 }
 
+// How long the drawn clock takes to close most of a gap to where it should be, in seconds: long
+// enough that one snapshot come early or late is not seen as a lurch, short enough that a changed
+// ping or rate is caught up within a fraction of a second.
+constexpr double kDrawnEaseS = 0.2;
+
+// How long the view's tilt and stride take to close most of a jump, in seconds: a few frames, too
+// short to blunt the stride's own swing.
+constexpr double kKickEaseS = 0.03;
+
+// Where the frame drawn now falls between the last two snapshots (0: the older, 1: the newest),
+// off the drawn clock (Q3Remote::drawn_ms) moved to `now_s`; the newest came at `arrived_s`.
+double drawn_share(Q3Remote& q, double arrived_s, double now_s) {
+  const auto* older = dynamic_cast<const client::Q3DemoView*>(q.view_old.get());
+  const auto* newer = dynamic_cast<const client::Q3DemoView*>(q.view_new.get());
+  if (older == nullptr || newer == nullptr) return 1;
+  const double old_ms = older->scene.time_ms, new_ms = newer->scene.time_ms;
+  const double span = new_ms - old_ms;
+  if (!(span > 0)) return 1;
+  // Where it should be: one snapshot behind the newest and running on since it came;
+  // cl_timenudge moves it (below zero draws later than told, nearer the newest).
+  const double target = new_ms - span + (now_s - arrived_s) * 1e3 - q.time_nudge_ms;
+  if (q.drawn_ms < 0 || std::fabs(target - q.drawn_ms) > 2 * span + 100) {
+    q.drawn_ms = target;  // the first frame, or too far off to ease: there at once
+  } else {
+    const double dt = std::clamp(now_s - q.drawn_wall_s, 0.0, 0.25);
+    const double run = q.drawn_ms + dt * 1e3;
+    const double eased = run + (target - run) * std::min(1.0, dt / kDrawnEaseS);
+    q.drawn_ms = std::max(q.drawn_ms, eased);  // never backwards
+  }
+  q.drawn_wall_s = now_s;
+  return std::clamp((q.drawn_ms - old_ms) / span, 0.0, 1.0);
+}
+
 }  // namespace
 
 void q3_remote_start(Remote& r, const ClientConfig& cfg) {
@@ -521,6 +554,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       q.predict.no_footsteps =
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;
+      q.predict.game_type =
+          std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "g_gametype").c_str());
       q.move_time = 0;
       q.in_level = false;
       // Packs the level needs and the window lacks: fetched before anything of it is read.
@@ -683,6 +718,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       r.players_old.clear();
       r.frame_old_s = -1;
       q.view_old.reset();
+      q.drawn_ms = -1;
+      q.kick_wall_s = -1;
     }
   }
   if (q.view_new) st.module_view = q.view_new;  // as read, until it is drawn between below
@@ -702,10 +739,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   // Everything between the last two snapshots, one snapshot behind the newest (cl_lerp).
   r.lerped = 0;
   if (r.lerp && r.frame_old_s >= 0 && r.frame_new_s > r.frame_old_s) {
-    // cl_timenudge moves the drawn time: below zero draws later than told, nearer the newest.
-    const double f =
-        (now_s - q.time_nudge_ms * 1e-3 - r.frame_new_s) / (r.frame_new_s - r.frame_old_s);
-    const auto t = static_cast<float>(std::clamp(f, 0.0, 1.0));
+    const auto t = static_cast<float>(drawn_share(q, r.frame_new_s, now_s));
     r.lerped = drawn_between(st.entities, r.ents_old, r.ents_new, t) +
                drawn_between(st.players, r.players_old, r.players_new, t);
     // The game's scene: its figures, items, missiles and carried lights.
@@ -726,8 +760,10 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     }
   }
   // The player run ahead of the server, every window frame.
+  if (fresh) q.kick_told = st.kick;  // the snapshot's own, for a frame not run ahead
   r.predicted = false;
   sh::Vec3f drawn;
+  q.predict.items = !r.setting || r.setting("cg_predictItems") != "0";
   if (q.tracer && !st.intermission && q3_predict_step(q.predict, end, wall_s, drawn) &&
       q.predict.predicted) {
     r.predicted = true;
@@ -757,6 +793,11 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         fig.bob_cycle = ahead.bob_cycle;
         for (size_t k = 0; k < 3; k++) fig.pose.velocity[k] = ahead.velocity[k];
       }
+      // An item the run ahead picked up is gone from the frame until the snapshots say.
+      std::erase_if(q.view_ahead->scene.items, [&q](const client::Q3SceneItem& item) {
+        return std::find(q.predict.taken.begin(), q.predict.taken.end(), item.entity) !=
+               q.predict.taken.end();
+      });
       st.module_view = q.view_ahead;
     }
     if (r.weapon.predict && st.module_view) {
@@ -773,6 +814,20 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
                                         : 0;
     }
   }
+  // The run's tilt, the stride and a blow's kick eased to where they should be, so nothing that
+  // jumps between two frames jumps on the screen: the stride's count put back to its start as the
+  // player stops (its last tilt dropped at once), a run ahead corrected by the server, a frame
+  // not run ahead that falls back on the snapshot's.
+  const sh::Vec3f wanted = r.predicted ? st.kick : q.kick_told;
+  const double since = now_s - q.kick_wall_s;
+  if (q.kick_wall_s < 0 || st.intermission || since < 0 || since > 0.25) {
+    q.kick_drawn = wanted;
+  } else {
+    const auto eased = static_cast<float>(since / (kKickEaseS + since));
+    q.kick_drawn = q.kick_drawn + (wanted - q.kick_drawn) * eased;
+  }
+  q.kick_wall_s = now_s;
+  st.kick = q.kick_drawn;
   return fresh || r.predicted ? RemoteStep::frame : RemoteStep::waiting;
 }
 
