@@ -123,6 +123,17 @@ struct Q3Remote {
     std::string name;
     int32_t size = 0, count = 0;
   } told_fetch;
+  // THE DRAWN CLOCK, in the server's ms: it runs at the wall clock's pace every frame and is eased
+  // toward one snapshot behind the newest (its own pace kept when a snapshot comes early or late),
+  // so what is drawn between two snapshots moves as smoothly as the frames are drawn and never
+  // stands still while the next is on its way; -1 before the first. `drawn_wall_s` is the window's
+  // clock when it was last moved.
+  double drawn_ms = -1, drawn_wall_s = -1;
+  // The view's motion (DemoState::kick) as last drawn, eased toward the run ahead's or, on a frame
+  // not run ahead, the newest snapshot's (`kick_told`); `kick_wall_s` the window's clock then (-1:
+  // none yet, drawn where it should be).
+  ge::shooter::Vec3f kick_drawn{}, kick_told{};
+  double kick_wall_s = -1;
   int32_t time_nudge_ms = 0;  // cl_timenudge: the drawn time moved against the server's
   bool told_menu = false;     // the server was last told the menu is up (`menupause 1`)
 };

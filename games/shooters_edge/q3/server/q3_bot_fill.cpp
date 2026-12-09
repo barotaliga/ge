@@ -57,21 +57,10 @@ std::vector<int> playing(const Q3Server& s, int side, bool bots) {
 // A roster bot no bot on `side` plays yet, at random, as the words after `addbot`; empty when
 // every one plays.
 std::string pick(Q3Server& s, int side) {
-  std::vector<std::string> free;
-  const std::vector<int> bots = playing(s, side, true);
-  for (const Q3BotInfo& bot : q3_roster_of(s)) {
-    if (bot.name.empty() || bot.aifile.empty()) continue;  // addbot would refuse it
-    const bool taken = std::any_of(bots.begin(), bots.end(), [&](int i) {
-      const std::string now = bare(q3_info_get(s.game.user_info[i], "name"));
-      return now == bare(bot.name) || (!bot.funname.empty() && now == bare(bot.funname));
-    });
-    if (!taken) free.push_back(bot.name);
-  }
-  if (free.empty()) return {};
-  const auto at = std::min(
-      free.size() - 1, static_cast<size_t>(q3_random(s.game) * static_cast<float>(free.size())));
+  const std::string name = q3_bot_unseated(s, side);
+  if (name.empty()) return {};
   const con::Cvar* skill = q3_settings_of(s).find("g_spSkill");
-  std::string words = free[at] + " " + (skill != nullptr ? skill->value : std::string("2"));
+  std::string words = name + " " + (skill != nullptr ? skill->value : std::string("2"));
   if (side == gc::kQ3TeamRed) words += " red";
   if (side == gc::kQ3TeamBlue) words += " blue";
   return words;
@@ -89,6 +78,23 @@ void step(Q3Server& s, int side, int most, Q3BotWish& wish) {
 }
 
 }  // namespace
+
+std::string q3_bot_unseated(Q3Server& s, int side) {
+  std::vector<std::string> free;
+  const std::vector<int> bots = playing(s, side, true);
+  for (const Q3BotInfo& bot : q3_roster_of(s)) {
+    if (bot.name.empty() || bot.aifile.empty()) continue;  // addbot would refuse it
+    const bool taken = std::any_of(bots.begin(), bots.end(), [&](int i) {
+      const std::string now = bare(q3_info_get(s.game.user_info[i], "name"));
+      return now == bare(bot.name) || (!bot.funname.empty() && now == bare(bot.funname));
+    });
+    if (!taken) free.push_back(bot.name);
+  }
+  if (free.empty()) return {};
+  const auto at = std::min(
+      free.size() - 1, static_cast<size_t>(q3_random(s.game) * static_cast<float>(free.size())));
+  return free[at];
+}
 
 void q3_ladder_start(Q3Server& s, bool restart) {
   Q3Game& g = s.game;

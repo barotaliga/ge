@@ -22,7 +22,8 @@
 //   machinegun's breech for each shot (8 units ahead of the shooter's place, 4 to the right
 //   and 24 up; thrown 10 to 90 units a second to the right and 50 to 150 up, keeping four
 //   tenths of its speed off a surface), two from the shotgun's (8 ahead and 24 up; each 0 to
-//   120 ahead, 30 to 50 to one side, 50 to 150 up, keeping three tenths). A shell lies as long
+//   120 ahead, 30 to 50 to one side, 50 to 150 up, keeping three tenths), each also carried at
+//   the shooter's own speed, as a case leaving a moving gun is. A shell lies as long
 //   as the player's setting says and up to a quarter more (the shotgun's three to four times
 //   it), turned by up to 31 degrees on each axis and turning slowly on while it flies; thrown
 //   under water it has a tenth of its speed (and the machinegun's a tenth of its bounce).
@@ -112,15 +113,16 @@ Q3GibDrips q3_gib_drips(int32_t from_ms, int32_t to_ms);
 ge::shooter::Vec3f q3_gib_shown(const Q3Gib& gib, int32_t now_ms);
 
 // The shells `weapon` throws for one shot by a shooter standing at `at` and looking along
-// `view` (pitch, yaw, roll in degrees): none for a weapon that throws none, or when `lie_ms`
-// (the player's setting) is not above 0. `wet`: the breech is under water.
+// `view` (pitch, yaw, roll in degrees) and moving at `carry` (units a second, the shooter's own
+// speed, which every shell keeps on top of its throw): none for a weapon that throws none, or
+// when `lie_ms` (the player's setting) is not above 0. `wet`: the breech is under water.
 struct Q3Shells {
   std::array<Q3Gib, 2> shells;
   uint32_t count = 0;
 };
 Q3Shells q3_shells_thrown(int32_t weapon, const ge::shooter::Vec3f& at,
                           const ge::shooter::Vec3f& view, int32_t now_ms, int32_t lie_ms, bool wet,
-                          uint32_t seed);
+                          uint32_t seed, const ge::shooter::Vec3f& carry = {});
 // How a shell is turned where it is drawn: pitch, yaw and roll in degrees.
 ge::shooter::Vec3f q3_gib_turned(const Q3Gib& gib);
 
