@@ -147,6 +147,14 @@ const Scene kScenes[] = {
      "CUSTOMIZE CONTROLS IN THE GAME'S ORDER",
      "Show scores and use item first, the moves, a row for each weapon, the gesture, the chats.",
      "GAUNTLET is focused; each row's keys stand in the value column."},
+    {"defaults",
+     {"options", "defaults"},
+     "",
+     false,
+     false,
+     "SET TO DEFAULTS? ASKS FIRST",
+     "SETUP's DEFAULTS opens the question; YES puts every setting and key back.",
+     "The warning's two lines over YES; the BACK picture says no."},
     {"player",
      {"options", "setup"},
      "",
@@ -327,6 +335,9 @@ void run(gl::Lab& lab) {
       if (ui::Item* friendly = host->find("g_friendlyfire"); friendly != nullptr)
         friendly->disabled = !flags;
     }
+    // PLAYER SETTINGS' name, as the page reads it from the setting when it opens.
+    if (ui::Page* setup = menu.page("setup"); setup != nullptr)
+      if (ui::Item* name = setup->find("name"); name != nullptr) name->entry = "Visor";
     // CUSTOMIZE CONTROLS' keys, as the game's own config binds them (`refresh` reads the binds).
     if (ui::Page* keys = menu.page("controls"); keys != nullptr) {
       constexpr const char* kKeys[] = {
