@@ -580,8 +580,9 @@ struct Build {
     if (from.empty()) return;
     sh::Vec3f lands = q3_botmap_point(dest.get("origin"));
     // A destination standing on its own pad (a map of the 38 family) sends a body out a little
-    // over it.
-    if (q3_aas_area_at(aas, lands) <= 0) lands.z += 10;
+    // over its origin, one of the 29 family higher still (the classic games' lifts: 10 and 27).
+    for (const float lift : {10.0f, 17.0f})
+      if (q3_aas_area_at(aas, lands) <= 0) lands.z += lift;
     int32_t to = q3_aas_area_at(aas, lands);
     const bool marked = to > 0 && (aas.settings[static_cast<size_t>(to)].contents &
                                    (kQ3AasTeleporter | kQ3AasJumpPad));

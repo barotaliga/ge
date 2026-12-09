@@ -315,6 +315,48 @@ TEST(a_long_drop_over_lava_is_aimed_onto_the_floor_beyond_its_edge) {
         static_cast<int32_t>(sv::Q3Travel::walk_off_ledge));
 }
 
+// A room split by a lava pit that a flat door (brush model 1) lies over, with `flags` as the
+// door's spawn flags; its areas built.
+sv::Q3Aas trap_door_room(const std::string& flags) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -144, 528, 272, -128), box(-16, -16, 256, 528, 272, 272),
+      box(-16, -16, -128, 0, 272, 256),    box(512, -16, -128, 528, 272, 256),
+      box(0, -16, -128, 512, 0, 256),      box(0, 256, -128, 512, 272, 256),
+      box(0, 0, -128, 128, 256, 0),        box(384, 0, -128, 512, 256, 0),
+      box(128, 0, -128, 384, 256, -32, 8),
+  };
+  w.models.push_back(world);
+  w.models.push_back({box(128, 0, -8, 384, 256, 0)});
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "64 128 24"}};
+  br::Entity door;
+  door.pairs = {{"classname", "func_door"}, {"model", "*1"}, {"spawnflags", flags}};
+  w.entities = {spawn, door};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  return areas.aas;
+}
+
+// A shut door lying flat over lava is a floor a bot walks; one left out of deathmatch is not
+// there at all, so the pit stays open.
+TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_of_deathmatch) {
+  const sv::Q3Aas shut = trap_door_room("0");
+  const int32_t on_door = sv::q3_aas_area_at(shut, {256, 128, 30});
+  CHECK(on_door > 0);
+  CHECK(sv::q3_aas_ground_face(shut, on_door, {256, 128, 30}) > 0);
+  const sv::Q3Aas gone = trap_door_room("2048");
+  const int32_t over_pit = sv::q3_aas_area_at(gone, {256, 128, 30});
+  CHECK(over_pit <= 0 || sv::q3_aas_ground_face(gone, over_pit, {256, 128, 30}) <= 0);
+}
+
 // A tall room whose far part is a ledge 160 high, with `entities` beside the spawn and `model`
 // (when given) as brush model 1; its ways built.
 sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities,
