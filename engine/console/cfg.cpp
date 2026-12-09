@@ -31,6 +31,8 @@ void exec_if_there(Console& c, std::string_view name) {
   for (int f = 0; f < kMaxFrames && c.pending(); ++f) c.run();
 }
 
+}  // namespace
+
 std::string range_text(const Cvar& v) {
   if (v.kind == CvarKind::text) return "text";
   if (v.kind == CvarKind::boolean) return "0 or 1";
@@ -41,8 +43,6 @@ std::string range_text(const Cvar& v) {
   if (hi) return kind + " up to " + number_text(v.max);
   return kind;
 }
-
-}  // namespace
 
 std::vector<StartStep> client_order(const Console& c) {
   using K = StartStep::Kind;

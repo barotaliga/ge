@@ -89,7 +89,8 @@ TEST(a_setting_names_the_presets_and_metas_that_set_it) {
   CHECK(f.con.cvars().add_meta("sv_fast", {{"0", {}}, {"1", {{"r_shade", "0"}}}}, error));
   const auto out = f.run("type r_shade");
   CHECK_MSG(out[0] == "r_shade is a setting: \"1\" (default \"1\").", out[0]);
-  CHECK_MSG(out[1] == "Set by r_quality (a preset) and sv_fast (a meta setting).", out[1]);
+  CHECK_MSG(out[1] == "It takes 0 or 1.", out[1]);
+  CHECK_MSG(out[2] == "Set by r_quality (a preset) and sv_fast (a meta setting).", out[2]);
 }
 
 TEST(a_meta_shows_its_levels_with_includes_opened_and_what_one_would_change) {
@@ -131,4 +132,19 @@ TEST(commands_other_names_and_unknown_words) {
   CHECK(syn[1].starts_with("r_shade is a setting"));
   CHECK(f.run("type")[0] == "Usage: type <name> [<level>]");
   CHECK(f.run("type nosuchname")[0].starts_with("Nothing is called nosuchname."));
+}
+
+TEST(a_setting_shows_its_values_with_the_one_it_holds_marked) {
+  Fixture f;
+  f.con.cvars().add({.name = "r_glow",
+                     .fallback = "1",
+                     .kind = CvarKind::integer,
+                     .min = 0,
+                     .max = 2,
+                     .values = "0: no glow; 1: the classic glow; 2: glow and bloom"});
+  const auto out = f.run("type r_glow");
+  CHECK_MSG(out[1] == "It takes a whole number 0 to 2.", out[1]);
+  CHECK_MSG(out[2] == "  0: no glow", out[2]);
+  CHECK_MSG(out[3] == "> 1: the classic glow", out[3]);
+  CHECK_MSG(out[4] == "  2: glow and bloom", out[4]);
 }

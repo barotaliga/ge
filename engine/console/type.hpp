@@ -8,7 +8,8 @@
 //   `type <meta> <level>` what that level would change, the same way.
 // - AN ALIAS: what it runs, and under it each alias, preset or meta setting it calls, opened in
 //   turn (depth kTypeDepth, a loop named once).
-// - A SETTING: its value and default, and every preset and meta setting that writes it.
+// - A SETTING: its value and default, the values it takes and what each does (the one it holds
+//   marked), and every preset and meta setting that writes it.
 // - A FUNCTION, A COMMAND, ANOTHER NAME (a synonym of a setting or a command): what it is.
 //
 // The shell's `type` is the model: it says whether a word is an alias, a builtin or a file, and
