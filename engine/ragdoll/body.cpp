@@ -236,6 +236,8 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
   b.points = shape.joints;
   double total = 0;
   for (int32_t i = 0; i < shape.bones; ++i) total += shape.bone[i].mass;
+  std::array<int32_t, kMaxJoints> ends{};  // the bones meeting at each joint
+  for (int32_t i = 0; i < shape.bones; ++i) ++ends[shape.bone[i].a], ++ends[shape.bone[i].b];
   for (int32_t i = 0; i < shape.bones; ++i) {
     const BoneDef& d = shape.bone[i];
     const double th = pose.thickness[i];
@@ -256,8 +258,13 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
     b.at[bp.front] = mad(mid, front, kFinOffset * th);
     b.at[bp.side] = mad(mid, side, kFinOffset * th);
     b.radius[bp.front] = b.radius[bp.side] = kFinRadius * th;
-    b.radius[d.a] = th > b.radius[d.a] ? th : b.radius[d.a];
-    b.radius[d.b] = th > b.radius[d.b] ? th : b.radius[d.b];
+    // The balls at its ends: its girth; at a limb's free end (a foot, a hand, the head), as far as
+    // its skin reaches if that is farther, so a sole or a fist never lies through the floor. A ball
+    // that big at a joint in the trunk would roll the body: those keep the girth.
+    const double reach = pose.reach[i] > th ? pose.reach[i] : th;
+    const double end_a = ends[d.a] == 1 ? reach : th, end_b = ends[d.b] == 1 ? reach : th;
+    b.radius[d.a] = end_a > b.radius[d.a] ? end_a : b.radius[d.a];
+    b.radius[d.b] = end_b > b.radius[d.b] ? end_b : b.radius[d.b];
     const double m = shape.bone[i].mass / total;
     mass[bp.a] += kEndShare * m;
     mass[bp.b] += kEndShare * m;
