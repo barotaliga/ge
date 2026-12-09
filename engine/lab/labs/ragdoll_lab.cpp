@@ -223,7 +223,7 @@ void run(gl::Lab& lab) {
     const gr::Skin skin = gr::bind_skin(fb, fig.verts, {});
     std::vector<Vec3> posed(fig.verts.size());
     gr::strike(fb, hit, d.impulse);
-    double skin_worst = 0;
+    double skin_worst = 0, skin_sunk = 0;
     // The side view: z across, y up; 4 px a unit.
     constexpr double kScale = 4, kLeft = -60, kRight = 140, kTop = 90;
     const int width = static_cast<int>((kRight - kLeft) * kScale);
@@ -249,6 +249,8 @@ void run(gl::Lab& lab) {
       gr::pose_skin(fb, skin, posed, {});
       const double sk = skin_stretch(fig, posed);
       skin_worst = sk > skin_worst ? sk : skin_worst;
+      if (b.t_s >= 0.3 && !d.step)
+        for (const Vec3& p : posed) skin_sunk = -p.y > skin_sunk ? -p.y : skin_sunk;
       for (int32_t i = 0; i < b.points; ++i) {
         const double under = b.radius[i] - b.at[i].y;
         if (b.t_s >= 0.3) sunk = under > sunk ? under : sunk;  // a body made sunk gets 0.3 s
@@ -333,9 +335,10 @@ void run(gl::Lab& lab) {
     lab.metric(key + ".bumps", bumps, "bumps");
     lab.metric(key + ".skin_stretch", skin_worst * 100, "%");
     lab.metric(key + ".skin_rest_stretch", skin_end * 100, "%");
+    lab.metric(key + ".skin_sunk", skin_sunk, "units");
     rows.push_back({d.id, num(rest_s, 2), num(quiet_s, 2), std::to_string(bumps), num(moved, 1),
                     num(c1.y, 1), num(sunk, 2), num(stretch * 100, 2), num(rest_stretch * 100, 2),
-                    num(skin_worst * 100, 1), num(skin_end * 100, 1)});
+                    num(skin_worst * 100, 1), num(skin_end * 100, 1), num(skin_sunk, 2)});
     if (rest_s < 0)
       lab.fail(key + ": the body did not come to rest in 6 s",
                "Read step_body's sleep and friction in engine/ragdoll/body.cpp (skill: assets).");
@@ -373,7 +376,7 @@ void run(gl::Lab& lab) {
            skins);
   lab.table({"every death",
              {"death", "rest-s", "quiet-s", "bumps", "moved-units", "centre-height", "sunk-units",
-              "stretch-%", "rest-stretch-%", "skin-%", "skin-rest-%"},
+              "stretch-%", "rest-stretch-%", "skin-%", "skin-rest-%", "skin-sunk-units"},
              rows});
   const gl::Chart chart = gl::line_chart(energy_chart);
   lab.shot({"energy",
