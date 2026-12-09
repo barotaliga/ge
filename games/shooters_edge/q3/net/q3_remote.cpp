@@ -348,9 +348,19 @@ void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   q.predict.world = q.solids->world();
 }
 
+int q3_people_in(const Q3ClientEnd& end) {
+  int people = 0;
+  for (int k = 0; k < gc::kQ3MaxClients; k++) {
+    const std::string& info = end.stream.game.strings[size_t(client::kQ3CsPlayers) + size_t(k)];
+    if (!info.empty() && q3_info_value(info, "skill").empty()) people++;
+  }
+  return people;
+}
+
 void q3_remote_stop(Remote& r) {
   Q3Remote& q = q3_remote(r);
   if (r.pure_files != nullptr) *r.pure_files = false;
+  r.own_server = r.standing = false;
   if (!q.join) return;
   q3_client_disconnect(q.join->end, int32_t(r.now_us / 1000));
   q3_join_flush(*q.join, r.now_us);
@@ -434,14 +444,29 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     q.rate_delayed = (newest.flags & kQ3SnapRateDelayed) != 0;
     q.rate_delayed_count += q.rate_delayed ? 1 : 0;
   }
+  // The menu's stand: told to a server of ours here; while it stands, so does the window (its
+  // clock for the moves held, no move sent, the server's silence not counted).
+  r.own_server = q.join->tunnel != nullptr && q3_this_machine(r.server);
+  const bool menu = r.own_server && r.menu_up && end.stage == Q3ClientStage::active;
+  if (menu != q.told_menu && end.stage >= Q3ClientStage::primed) {
+    q3_client_command(end, menu ? "menupause 1" : "menupause 0");
+    q.told_menu = menu;
+  }
+  r.standing = q.told_menu && q3_people_in(end) <= 1;
+  if (r.standing) {
+    q.snapshot_ms = now_ms;
+    end.last_packet_ms = now_ms;
+  }
   q.snapshot_age_ms = q.snapshots_seen > 0 ? now_ms - q.snapshot_ms : -1;
   const int32_t gap = end.stage == Q3ClientStage::active ? kQ3MoveGapMs : kLoadingMoveMs;
-  if (end.stage >= Q3ClientStage::primed && now_ms - q.move_ms >= gap) {
+  if (end.stage >= Q3ClientStage::primed && !r.standing && now_ms - q.move_ms >= gap) {
     q.move_ms = now_ms;
     const Q3Command move = hands_move(r, q, now_ms);
     q.move_time = move.server_time;
     q3_client_move(end, move, now_ms);
     r.taps = 0;
+  } else if (r.standing) {
+    q3_client_idle(end, now_ms);
   }
   q3_join_flush(*q.join, r.now_us);
   // `activeAction`: a command line run once, on the first frame the player is in the level.
@@ -613,6 +638,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   }
   if (gone) {
     if (r.pure_files != nullptr) *r.pure_files = false;
+    r.own_server = r.standing = false;
     const std::string& words = dropped.empty() ? refused : dropped;
     r.why = words.empty() ? "the connection was lost" : words;
     remote_disconnect(r);

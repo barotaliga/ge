@@ -7,7 +7,9 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "net/address.hpp"
 #include "net/sim_network.hpp"
+#include "net/transport.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
@@ -465,4 +467,96 @@ TEST(the_server_info_says_the_match_s_phase_as_it_moves) {
   run(2);
   CHECK_MSG(status() == "In progress", status());
   CHECK(q3_serve_phase(*serve) == ge::server::LobbyPhase::match);
+}
+
+// The menu's pause: a window on this machine that says its menu is up stands the match while it
+// is the only person in, as a game of one's own does; a second person in runs it again, and the
+// one who asked leaving or shutting the menu lets it go.
+TEST(a_window_here_stands_the_match_under_its_menu_only_while_alone) {
+  namespace sv = shooters_edge::server;
+  namespace gn = ge::net;
+  std::string error;
+  std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
+  CHECK(hall != nullptr);
+  gn::Transport socket, mine, theirs;
+  CHECK_MSG(gn::open_udp_transport(socket, gn::ipv4(127, 0, 0, 1, 0), &error), error);
+  CHECK_MSG(gn::open_udp_transport(mine, gn::ipv4(127, 0, 0, 1, 0), &error), error);
+  CHECK_MSG(gn::open_udp_transport(theirs, gn::ipv4(127, 0, 0, 1, 0), &error), error);
+  const gn::Address at = socket.local;
+  auto serve = std::make_unique<Q3Serve>();
+  Q3ServeConfig config;
+  config.host.server.max_clients = 4;
+  CHECK(q3_serve_open(*serve, socket, config, error));
+  CHECK(q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
+                       sv::q3_brush_collide(*hall->tracer), &hall->map));
+  struct Player {
+    std::unique_ptr<Q3Join> join = std::make_unique<Q3Join>();
+    int32_t next_move = 0, snapshot_ms = 0;
+    bool moving = true;
+  };
+  Player me, other;
+  Q3ClientConfig cc;
+  cc.info = "\\name\\Alone\\rate\\25000\\snaps\\20";
+  q3_join_start(*me.join, mine, cc, at, false, 7, 0);
+  int64_t now_us = 0;
+  std::vector<Player*> in = {&me};
+  const auto run = [&](double seconds) {
+    const int64_t until = now_us + int64_t(seconds * 1e6);
+    while (now_us < until) {
+      now_us += 1000;
+      const int32_t now = int32_t(now_us / 1000);
+      for (Player* p : in) q3_join_frame(*p->join, now_us);
+      q3_serve_frame(*serve, now_us);
+      for (Player* p : in) {
+        Q3ClientEnd& end = p->join->end;
+        for (const Q3ClientEvent& e : end.events)
+          if (e.kind == Q3ClientEvent::Kind::snapshot) p->snapshot_ms = now;
+        end.events.clear();
+        if (p->moving && end.stage >= Q3ClientStage::primed && now >= p->next_move) {
+          p->next_move = now + 10;
+          q3_client_move(end, q3_scripted_move(end, 0, now, p->snapshot_ms, true), now);
+        } else if (!p->moving) {
+          q3_client_idle(end, now);  // the window under its menu: no new move
+        }
+        q3_join_flush(*p->join, now_us);
+      }
+    }
+  };
+  run(3);
+  CHECK(me.join->end.stage == Q3ClientStage::active);
+  CHECK(!serve->paused);
+  // The menu goes up: the window sends no move, and the match stands with its clock held.
+  q3_client_command(me.join->end, "menupause 1");
+  me.moving = false;
+  run(0.5);
+  CHECK(serve->paused);
+  const int32_t still = serve->time;
+  const uint64_t snapshots = me.join->end.snapshots;
+  run(2);
+  CHECK(serve->time == still);
+  CHECK(me.join->end.snapshots == snapshots);  // nothing sent while it stands
+  // A second person comes in: the match runs for them, the menu still up.
+  cc.info = "\\name\\Late\\rate\\25000\\snaps\\20";
+  cc.qport = uint16_t(cc.qport + 1);  // another program on the same machine
+  q3_join_start(*other.join, theirs, cc, at, false, 8, now_us);
+  in.push_back(&other);
+  run(3);
+  CHECK(other.join->end.stage == Q3ClientStage::active);
+  CHECK(!serve->paused);
+  CHECK(serve->time > still + 1000);
+  // They leave: alone again, it stands again.
+  q3_client_disconnect(other.join->end, int32_t(now_us / 1000));
+  q3_join_flush(*other.join, now_us);
+  in.pop_back();
+  run(1);
+  CHECK(serve->paused);
+  // The menu shut: the match runs on.
+  q3_client_command(me.join->end, "menupause 0");
+  me.moving = true;
+  run(1);
+  CHECK(!serve->paused);
+  CHECK(serve->held_by == -1);
+  const int32_t running = serve->time;
+  run(1);
+  CHECK(serve->time > running + 900);
 }
