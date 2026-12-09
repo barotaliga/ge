@@ -76,6 +76,10 @@ const char* stop_name(Stop stop);
 bool parse_look(std::string_view word, Look* out);
 const char* look_name(Look look);
 
+// The most moving lights that throw the map's own shadows at once (r_shadows_moving): each is a
+// cube of the walls drawn afresh every frame.
+inline constexpr int kMostMovingShadows = 4;
+
 // The picture as the player set it (the r_ cvars); the defaults are the modern look's tuning.
 struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a window, read by name
   std::string look = "modern";  // r_look
@@ -102,6 +106,13 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_fill_shadows: 1 lets every map light throw a figure's shadow and dims the bounce round him,
   // 0 (the default) only the lights whose source shows (brush/app/bsp_draw.hpp's fill_shadows)
   double fill_shadows = 0;
+  // r_shadows_lights: how many lights throw the figures' shadows at once, the ones that light them
+  // most (at the medium and high shadow levels; 1 to 16, 12 by default)
+  double shadows_lights = 12;
+  // r_shadows_moving: how many moving lights (a flash, a blast, a fireball going by) also throw
+  // the map's own shadows, the nearest first (at the medium and high shadow levels; 0 to 4, 2 by
+  // default)
+  double shadows_moving = 2;
   // r_reflections_strength: how strongly shiny floors mirror the room under r_reflections, 1 the
   // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
   // 2026-11-19)

@@ -129,7 +129,7 @@ struct Bsp {
   paint: vec4f,
   // the casters seen from each light with their cube (casters.hpp's caster_cones), four a row of
   // their atlas: an axis and the cosine of its half-angle widened by the search's reach (2: none)
-  caster_cones: array<vec4f, 32>,
+  caster_cones: array<vec4f, 64>,
   // the software look (bsp_draw.hpp's Options::software): x 1 on, y a style letter's share of the
   // 8.8 light, z 1 a luxel's light the brightest of its colours (else their mean), w unused
   soft: vec4f,
@@ -778,8 +778,9 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f) -> vec3f {
     let core2 = kDlightCoreM * kDlightCoreM;
     var f = at_match * (kDlightMatchM * kDlightMatchM + core2) / (d * d + core2) * edge * edge *
             facing;
-    if (l.info.x >= 0.0 && f > 0.0) {
-      // The walls' cube, and with a row of the moving casters' (more.x) the figures' shadows too.
+    if ((l.info.x >= 0.0 || l.more.x >= 0.0) && f > 0.0) {
+      // The walls' cube, and with a row of the moving casters' (more.x) the figures' shadows too
+      // (a light with no walls' cube: theirs alone).
       f *= soft_shadow(q, max(l.info.y, 1e-3), l, spin).y;
     }
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
@@ -1253,12 +1254,20 @@ fn in_caster_cone(n: vec3f, row: i32) -> bool {
   return inside;
 }
 
-// x: lit by the world alone, y: by the world and the moving casters.
-fn soft_shadow(q: vec3f, far: f32, l: Light, spin: vec2f) -> vec2f {
+// x: lit by the world alone, y: by the world and the moving casters. A light with no cube of the
+// world (info.x < 0: one of the moment's over the lightmaps) is lit by the world everywhere, and
+// its casters' cube is drawn to its reach.
+fn soft_shadow(q: vec3f, cube_far: f32, l: Light, spin: vec2f) -> vec2f {
   let d = length(q);
   let n = q / max(d, 1e-4);
+  var far = cube_far;
+  var world = 1.0;
+  if (l.info.x >= 0.0) {
+    world = world_lit(n, d / far - 0.004, i32(l.info.x));
+  } else {
+    far = max(l.pos.w, 1e-3);
+  }
   let ref_depth = d / far - 0.004;
-  let world = world_lit(n, ref_depth, i32(l.info.x));
   let row = i32(l.more.x);
   if (row < 0 || world <= 0.0) {
     return vec2f(world);

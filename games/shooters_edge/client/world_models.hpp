@@ -517,7 +517,9 @@ std::span<const Placed> filtered_models(const WorldModels& m, const ModelFilters
                                         std::span<const Placed> placed, std::vector<Placed>& kept);
 
 // THE MOVING CASTERS (the modern look's real-time lights, M54): the alias models of `placed`
-// within kCasterReachM of the eye (players, monsters, items; not a torch's flame, which is light),
+// within kCasterReachM of the eye (players, monsters, items, shots, gibs; not a torch's flame,
+// which is light) and the brush models of their own files (Quake's health and ammo boxes, its
+// exploding crates; a map's doors and lifts keep the shadows its lightmaps hold),
 // and `self` when given (the first-person player, never drawn, still casting), posed at `time_s`
 // as prepare_models poses them, into `out` as world triangles (m, nine floats a triangle) for the
 // BSP renderer's caster cubes (bsp_draw.hpp's set_shadow_casters).
