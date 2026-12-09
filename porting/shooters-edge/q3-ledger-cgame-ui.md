@@ -648,7 +648,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.main.mods | `MODS` | opens MODS | done | P (opens SELECT GAME, which lists the install's mods, `docs/goals/M74g.md`) |
 | menu.main.exit | `EXIT` | asks `EXIT GAME?`, then the credits and out | done | P (`quit` page: EXIT GAME?, YES, NO) |
 | menu.main.copyright | the rights line | `Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved` at the foot | done | L |
-| menu.main.error | the error box | the last error's text over the main page until a key is pressed | missing | rank 3: verify: a drop's reason is said in the console; no box on the page |
+| menu.main.error | the error box | the last error's text over the main page until a key is pressed | done | `q3_error_box.cpp`: a drop keeps its reason in `com_errorMessage` (`q3_remote.cpp`); the main page shows it in place of its rows until a key (`menu_own error`); lab `se-q3-menu` picture `error` |
 | menu.confirm | the yes/no question | a framed question with `YES` / `NO`, Y and N keys, an optional warning under it | done | P (`quit` page), S (ours asks on a page of its own) |
 | menu.confirm.ok | the one-button box | a framed message with `OK` (`Insert the CD`, `Bad CD Key`) | not-taken | our design: no CD and no CD key; the player's own packs are read |
 | menu.credits | the credits | the makers' names on the way out, a key press quits | done | `q3_credits.cpp`: EXIT GAME?'s YES runs `menu_own credits`, any key quits; lab `se-q3-menu` picture `credits` |

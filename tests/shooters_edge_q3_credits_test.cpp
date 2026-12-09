@@ -13,11 +13,19 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/q3/menu/q3_credits.hpp"
+#include "shooters_edge/q3/menu/q3_error_box.hpp"
+#include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace {
 
 namespace sm = shooters_edge::menu;
+
+std::span<const uint8_t> fixture(std::string_view path, std::vector<uint8_t>&) {
+  static const auto files = sm::q3_look_fixture();
+  const auto at = files.find(path);
+  return at != files.end() ? std::span<const uint8_t>(at->second) : std::span<const uint8_t>();
+}
 
 bool near(float a, float b) { return a - b < 0.001f && b - a < 0.001f; }
 
@@ -94,4 +102,55 @@ TEST(a_key_on_the_credits_in_the_window_quits) {
   CHECK(!g.open() && !g.own_screen_up());
   con.execute("");
   CHECK(ran == std::vector<std::string>({"quit"}));
+}
+
+TEST(the_reason_breaks_between_words_no_wider_than_six_hundred) {
+  const std::shared_ptr<const sm::Q3MenuArt> art = sm::load_q3_menu_art(&fixture);
+  CHECK(art != nullptr);
+  const float size = 27.0f * 0.75f / art->words.height;
+  const std::string text =
+      "Server disconnected for unknown reason after the map changed and the server stopped "
+      "answering the client for a long while";
+  const std::vector<std::string> lines = sm::q3_error_lines(art->words, size, text);
+  CHECK(lines.size() >= 2);
+  std::string joined;
+  for (const std::string& line : lines) {
+    CHECK(art->words.width(line) * size <= 600);
+    CHECK(!line.starts_with(' '));
+    joined += (joined.empty() ? "" : " ") + line;
+  }
+  CHECK(joined == text);
+  // A word wider than the box stands on a line of its own.
+  const std::string wide(80, 'W');
+  CHECK(sm::q3_error_lines(art->words, size, "a " + wide + " b") ==
+        std::vector<std::string>({"a", wide, "b"}));
+  CHECK(sm::q3_error_lines(art->words, size, "").empty());
+}
+
+TEST(a_game_left_for_a_reason_shows_it_on_the_main_page_until_a_key) {
+  ge::console::Console con;
+  sm::GameMenu g;
+  g.add_cvars(con);
+  g.set_table(sm::q3_menu());
+  con.cvars().add({.name = "com_errorMessage", .kind = ge::console::CvarKind::text});
+  sm::Host host{.console = &con, .table = &sm::q3_menu()};
+  // With nothing kept the main page is the root's rows.
+  g.show(host, "main");
+  con.execute("");
+  g.update(ge::ui::MenuInput{}, false, host, 0.016);
+  CHECK(!g.own_screen_up());
+  CHECK(sm::q3_own_screens().open({.console = &con, .words = "error"}) == nullptr);
+  // A kick's reason kept: the main page gives way to it.
+  con.cvars().set("com_errorMessage", "Kicked by the server.", ge::console::Source::local);
+  g.show(host, "main");
+  con.execute("");
+  g.update(ge::ui::MenuInput{}, false, host, 0.016);
+  CHECK(g.own_screen_up());
+  g.update(ge::ui::MenuInput{}, false, host, 0.016);
+  CHECK(g.own_screen_up());  // no key: it stays
+  g.update(ge::ui::MenuInput{.letter = 'x'}, false, host, 0.016);
+  con.execute("");
+  g.update(ge::ui::MenuInput{}, false, host, 0.016);
+  CHECK(con.cvars().find("com_errorMessage")->value.empty());
+  CHECK(!g.own_screen_up() && g.open() && g.main().top().id == "main");
 }
