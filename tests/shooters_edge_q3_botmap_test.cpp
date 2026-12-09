@@ -420,7 +420,7 @@ TEST(a_teleporter_and_a_jump_pad_lead_where_they_send_a_body) {
       entity({{"classname", "trigger_teleport"}, {"model", "*2"}, {"target", "there"}}),
       entity({{"classname", "misc_teleporter_dest"},
               {"targetname", "there"},
-              {"origin", "640 128 40"},
+              {"origin", "640 128 24"},
               {"angle", "0"}}),
   };
   std::vector<uint8_t> bytes;
@@ -439,7 +439,7 @@ TEST(a_teleporter_and_a_jump_pad_lead_where_they_send_a_body) {
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::teleport)] > 0);
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::jump_pad)] > 0);
   CHECK(way_kind(a, {32, 128, 30}, {208, 128, 190}) == kind(sv::Q3Travel::jump_pad));
-  CHECK(way_kind(a, {88, 40, 30}, {640, 128, 30}) == kind(sv::Q3Travel::teleport));
+  CHECK(way_kind(a, {88, 40, 30}, {640, 128, 40}) == kind(sv::Q3Travel::teleport));
 }
 
 }  // namespace
@@ -517,6 +517,47 @@ bool said_has(const std::vector<std::string>& said, const std::string& words) {
   for (const std::string& line : said)
     if (line.find(words) != std::string::npos) return true;
   return false;
+}
+
+TEST(a_teleporter_standing_on_its_own_pad_sends_to_its_destination) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -16, 272, 272, 0), box(-16, -16, 128, 272, 272, 144),
+      box(-16, -16, 0, 0, 272, 128),   box(256, -16, 0, 272, 272, 128),
+      box(0, -16, 0, 256, 0, 128),     box(0, 256, 0, 256, 272, 128),
+      box(496, -16, -16, 784, 272, 0), box(496, -16, 128, 784, 272, 144),
+      box(496, -16, 0, 512, 272, 128), box(768, -16, 0, 784, 272, 128),
+      box(512, -16, 0, 768, 0, 128),   box(512, 256, 0, 768, 272, 128),
+  };
+  w.models.push_back(world);
+  const auto entity = [](std::vector<std::pair<std::string, std::string>> pairs) {
+    br::Entity e;
+    e.pairs = std::move(pairs);
+    return e;
+  };
+  w.entities = {
+      entity({{"classname", "info_player_deathmatch"}, {"origin", "64 200 24"}}),
+      entity({{"classname", "info_player_deathmatch"}, {"origin", "640 200 24"}}),
+      entity({{"classname", "misc_teleporter"}, {"origin", "128 64 24"}, {"target", "there"}}),
+      entity({{"classname", "misc_teleporter_dest"},
+              {"targetname", "there"},
+              {"origin", "640 64 24"},
+              {"angle", "90"}}),
+  };
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::Q3BotWays ways;
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::teleport)] > 0);
+  CHECK(way_kind(areas.aas, {128, 64, 34}, {640, 200, 30}) ==
+        static_cast<int32_t>(sv::Q3Travel::teleport));
 }
 
 }  // namespace

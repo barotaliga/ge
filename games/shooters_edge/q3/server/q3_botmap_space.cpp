@@ -241,6 +241,33 @@ int32_t entity_kind(const br::Map& m, const br::Entity& e) {
   return 0;
 }
 
+// An upright box as a solid, `lo` to `hi` about `at`.
+Solid box_solid(const V3& at, const V3& lo, const V3& hi, int32_t contents) {
+  Solid s;
+  for (size_t k = 0; k < 3; ++k) {
+    V3 n = {0, 0, 0};
+    n[k] = 1;
+    s.sides.push_back({n, at[k] + hi[k]});
+    n[k] = -1;
+    s.sides.push_back({n, -(at[k] + lo[k])});
+  }
+  s.contents = contents;
+  return s;
+}
+
+// The solids a point entity stands in the world: a teleporter's box that sends whoever stands
+// in it, and (where a map of the 38 family stands them) the pads under a teleporter and its
+// destination.
+void point_solids(const br::Map& m, const br::Entity& e, std::vector<Solid>& out) {
+  const std::string& cls = e.get("classname");
+  const bool sender = cls == "misc_teleporter" && !e.get("target").empty();
+  if (!sender && cls != "misc_teleporter_dest") return;
+  const V3 at = origin_of(e);
+  if (sender) out.push_back(box_solid(at, {-8, -8, 8}, {8, 8, 24}, gc::kQ3Teleporter));
+  if (m.family == br::Family::v38)
+    out.push_back(box_solid(at, {-32, -32, -24}, {32, 32, -16}, gc::kQ3Solid));
+}
+
 // A model's brushes: its own run (46) or every brush its tree's leaves hold.
 std::vector<uint32_t> model_brushes(const br::Map& m, uint32_t model) {
   const br::Model& md = m.models[model];
@@ -449,6 +476,7 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
       solids.push_back(std::move(s));
     }
   }
+  for (const br::Entity& e : m.entities) point_solids(m, e, solids);
   const size_t brushes = solids.size();
   patch_slabs(m, solids);
   out.patches = static_cast<int32_t>(solids.size() - brushes);
