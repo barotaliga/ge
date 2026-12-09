@@ -12,6 +12,12 @@
 // once by its server's key and id, so one sent again (its answer lost) counts once. A guest
 // (account 0) and a bot add to no totals.
 //
+// RIVALS. A counted player's rivals in a report (the enemies they traded damage with,
+// net/report.hpp) are summed into their totals beside the columns: a rival who was logged in by
+// their account, a guest or a bot by the name they played under. `totals_most_damaged` and
+// `totals_most_damaged_by` read who an account damaged most, and who damaged it most, over whatever
+// the filter summed.
+//
 // THE LOG. Every report taken is a line appended to `log` (`report <server key> <bytes>`, both in
 // hex), and every duo asked for is a `duo` line (ladder.hpp), which the master writes to its file
 // and clears; reading the file back gives the same totals and ladders, counted by the trust the
@@ -29,7 +35,8 @@
 // ge:summary The matches a master keeps: reports by server, totals per account, trusted servers
 // ge:keywords match-report totals account-totals trusted-servers matches_add reports-log
 // ge:keywords ban anti-cheat flagged matches_ban
-// ge:keywords player-stats leaders
+// ge:keywords player-stats leaders rivals most-damaged most-damaged-by rival-totals
+// ge:keywords who-damaged-whom damage-pairs pairs_sum damage_by_player all-players
 // ge:skill net
 // ge:test tests/account_matches_test.cpp
 #pragma once
@@ -58,12 +65,36 @@ inline constexpr int kPingBands[] = {40, 80, 120, 200};
 constexpr int kPingBandCount = 5;
 int ping_band(int64_t ping_ms);
 
+// A rival at the master: their account, or 0 and the name a guest or a bot played under.
+struct RivalKey {
+  uint64_t account = 0;
+  std::string name;  // "" for an account
+  auto operator<=>(const RivalKey&) const = default;
+};
+struct RivalTotals {
+  int64_t given = 0, taken = 0;  // damage dealt to them, and taken from them
+  bool operator==(const RivalTotals&) const = default;
+};
+
+// Who dealt damage to whom in one game, mode and map: the game, mode, map, dealer, victim.
+using PairKey = std::tuple<std::string, std::string, std::string, RivalKey, RivalKey>;
+using DamagePairs = std::map<std::pair<RivalKey, RivalKey>, int64_t>;  // dealer, victim
+
+// A player's damage over the pairs summed: given and taken, and who they damaged most and who
+// damaged them most (`most_n` 0: nobody).
+struct PlayerDamage {
+  int64_t given = 0, taken = 0;
+  RivalKey most, most_by;
+  int64_t most_n = 0, most_by_n = 0;
+};
+
 // An account's part of the matches it played in one game, mode and map.
 struct Totals {
   int64_t matches = 0, wins = 0;  // a win: the best score, or on the best team
   int64_t score = 0, frags = 0, deaths = 0, suicides = 0, team_kills = 0;
   int64_t seconds = 0;
   std::map<std::string, int64_t> columns;  // the game's own, summed by name
+  std::map<RivalKey, RivalTotals> rivals;  // the enemies damage was traded with, summed
   bool operator==(const Totals&) const = default;
 };
 
@@ -103,6 +134,7 @@ struct Matches {
   std::set<std::pair<net::Key, uint64_t>> seen;  // every report taken, by server and id
   std::deque<KeptMatch> kept;                    // the last kMatchesKept, newest last
   std::map<TotalsKey, Totals> totals;
+  std::map<PairKey, int64_t> pairs;  // every player's damage to every other (counted reports)
   uint64_t taken = 0, counted = 0, again = 0;
   Ladder ladder;    // the ranked ladders the counted reports rate (ladder.hpp)
   std::string log;  // the lines since the master last wrote them
@@ -132,6 +164,15 @@ Totals totals_sum(const Matches& m, uint64_t account, const TotalsFilter& f);
 bool totals_keeps(const TotalsFilter& f, const TotalsKey& key);
 // `t` added to `to` (a `_max` column keeps the larger, a `_min` one the smaller known).
 void totals_add(Totals& to, const Totals& t);
+// The rival the totals dealt the most damage to, and the one who dealt the most to them (the
+// first of a tie by key); false when none.
+bool totals_most_damaged(const Totals& t, RivalKey& who, int64_t& damage);
+bool totals_most_damaged_by(const Totals& t, RivalKey& who, int64_t& damage);
+// The damage each pair traded under the filter's game, modes and map. `since_s` as for
+// `totals_by_account`.
+DamagePairs pairs_sum(const Matches& m, const TotalsFilter& f, int64_t since_s);
+// Each player's damage given and taken, and their two most, over `pairs`.
+std::map<RivalKey, PlayerDamage> damage_by_player(const DamagePairs& pairs);
 // Every account's totals the filter keeps. `since_s` 0: all the master holds; else only the
 // counted reports still kept (the last kMatchesKept) that started at or after it, Unix seconds.
 std::map<uint64_t, Totals> totals_by_account(const Matches& m, const TotalsFilter& f,

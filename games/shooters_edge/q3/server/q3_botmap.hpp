@@ -38,7 +38,7 @@ namespace shooters_edge::server {
 
 // The builder's version: raise it in any change that makes other bot maps from the same map, so
 // the bot maps kept from before are built again.
-inline constexpr int32_t kQ3BotMapRecipe = 5;
+inline constexpr int32_t kQ3BotMapRecipe = 6;
 
 // Where a match's bot map comes from: the game's files by path, and the bot maps kept from
 // earlier matches by key (no `keep_read`: nothing kept; no `keep_write`: nothing is kept).

@@ -96,6 +96,7 @@ gc::Q3World world_of(Q3Game& g) {
     Q3Game& game = *static_cast<Q3Game*>(ctx);
     return q3_point_contents(game.space, game.ents, point, pass);
   };
+  w.ladder = g.space.map.ladder;
   return w;
 }
 

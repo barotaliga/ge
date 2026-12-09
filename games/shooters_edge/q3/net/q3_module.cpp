@@ -136,6 +136,7 @@ JoinedEnd* on_end(Remote& r) {
 }
 
 void on_command(Remote& r, const std::string& line) {
+  if (q3_own_server_line(r, line)) return;
   if (Q3Join* join = q3_remote(r).join.get()) q3_client_command(join->end, line);
 }
 

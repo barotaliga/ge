@@ -218,11 +218,12 @@ void report_space(gl::Lab& lab, const sv::Q3BotSpace& s, const std::string& show
 // The built bot map's counts, beside the shipped one's where there is one.
 void report_areas(gl::Lab& lab, const sv::Q3BotAreas& b, const sv::Q3Aas& stored,
                   const sv::Q3Aas* shipped, const std::string& id) {
-  int64_t s_grounded = 0, s_ducked = 0, s_floors = 0;
+  int64_t s_grounded = 0, s_ducked = 0, s_floors = 0, s_ladders = 0;
   if (shipped != nullptr) {
     for (size_t a = 1; a < shipped->settings.size(); ++a) {
       s_grounded += (shipped->settings[a].flags & sv::kQ3AasGrounded) != 0;
       s_ducked += shipped->settings[a].presence == sv::kQ3AasPresenceCrouch;
+      s_ladders += (shipped->settings[a].flags & sv::kQ3AasLadder) != 0;
     }
     for (size_t f = 1; f < shipped->faces.size(); ++f)
       s_floors += (shipped->faces[f].flags & sv::kQ3AasFaceGround) != 0;
@@ -242,6 +243,7 @@ void report_areas(gl::Lab& lab, const sv::Q3BotAreas& b, const sv::Q3Aas& stored
   row("areas", b.areas, shipped ? size_of(shipped->areas.size()) : 0);
   row("grounded", b.grounded, s_grounded);
   row("ducked-only", b.ducked_only, s_ducked);
+  row("ladders", b.ladders, s_ladders);
   row("faces", b.faces, shipped ? size_of(shipped->faces.size()) : 0);
   row("floor-faces", b.floors, s_floors);
   row("nodes", size_of(stored.nodes.size()), shipped ? size_of(shipped->nodes.size()) : 0);
