@@ -538,6 +538,9 @@ bool monster_glow(MonsterShot k, const double p[3], const double dir[3], uint32_
   }
   for (int c = 0; c < 3; ++c) out->pos[c] = p[c] - dir[c] * 0.1;
   out->radius = reach;
+  // A shot's light throws the shadows of what it passes (the walls, a map's spikes, the bodies
+  // hanging there) at the high shadow stop, as a blast's does.
+  out->casts = true;
   constexpr double kFlameRgb[3] = {1.0, 0.6, 0.28};
   const double flick = k == MonsterShot::laser ? 1 : 0.8 + 0.2 * waver;
   for (int c = 0; c < 3; ++c)
