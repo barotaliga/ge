@@ -1126,22 +1126,86 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       parent[root(i)] = root(j);
     }
   }
+  // Whether a surface drawn over `box` at the tops' level shows only where the tops `mem` lie:
+  // where none does, the liquid going on under a cover (a bridge over it, a pillar standing in
+  // it) or a wall at the level hides it. A floor open below the level (e1m6's walkway) does not.
+  const auto box_of = [&](const std::vector<size_t>& mem, double box[4]) {
+    box[0] = box[1] = 1e30;
+    box[2] = box[3] = -1e30;
+    for (const size_t i : mem) {
+      for (int k = 0; k < 2; ++k) box[k] = std::min(box[k], tops[i].box[k]);
+      for (int k = 2; k < 4; ++k) box[k] = std::max(box[k], tops[i].box[k]);
+    }
+  };
+  const auto closed_over = [&](const std::vector<size_t>& mem, const double box[4]) {
+    const double level = tops[mem[0]].level;
+    const auto covered = [&](double x, double z) {
+      for (const size_t i : mem) {
+        const double* b = tops[i].box;
+        if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return true;
+      }
+      const auto cell = [&](double dy) {
+        const float f[3] = {float(x / kUnitM), float(z / kUnitM), float((level + dy) / kUnitM)};
+        return leaf_cell(m, m.leaves[leaf_at(m, f)]);
+      };
+      const Cell under = cell(-0.1);
+      return cell(0.05) == Cell::solid || under == Cell::water || under == Cell::slime ||
+             under == Cell::lava;
+    };
+    double step = 0.25;
+    while ((box[2] - box[0]) * (box[3] - box[1]) / (step * step) > 40000) step *= 1.5;
+    for (double x = box[0] + step / 2; x < box[2]; x += step)
+      for (double z = box[1] + step / 2; z < box[3]; z += step)
+        if (!covered(x, z)) return false;
+    return true;
+  };
+  // Pools of one kind and level a few metres apart (a room's water parted by pillars or a
+  // walkway's piers) are one body where the surface between them is hidden: every body is one
+  // of the few the renderer draws, and a pool left without one shows the rooms under it.
+  {
+    constexpr double kNearPools = 10;  // m
+    for (bool joined = true; joined;) {
+      joined = false;
+      std::vector<std::vector<size_t>> members(tops.size());
+      for (size_t i = 0; i < tops.size(); ++i) members[root(i)].push_back(i);
+      for (size_t r = 0; r < tops.size() && !joined; ++r) {
+        if (members[r].empty()) continue;
+        double rb[4];
+        box_of(members[r], rb);
+        for (size_t q = r + 1; q < tops.size() && !joined; ++q) {
+          if (members[q].empty() || tops[q].kind != tops[r].kind ||
+              std::fabs(tops[q].level - tops[r].level) > 0.02)
+            continue;
+          double qb[4];
+          box_of(members[q], qb);
+          if (rb[0] > qb[2] + kNearPools || qb[0] > rb[2] + kNearPools ||
+              rb[1] > qb[3] + kNearPools || qb[1] > rb[3] + kNearPools)
+            continue;
+          std::vector<size_t> both = members[r];
+          both.insert(both.end(), members[q].begin(), members[q].end());
+          double jb[4];
+          box_of(both, jb);
+          if (!closed_over(both, jb)) continue;
+          parent[q] = r;
+          joined = true;
+        }
+      }
+    }
+  }
   // A pool whose box its tops fill only in part (a C of lava round a walkway that lies below it:
   // e1m6's) is drawn as the rectangles its tops make, merged only while their box stays filled, so
-  // no surface is drawn over the floor between them; a pool that fills its box stays one.
+  // no surface is drawn over the floor between them; a pool that fills its box, or whose box is
+  // hidden where its tops are not, stays one.
   {
     const auto box_area = [](const double b[4]) { return (b[2] - b[0]) * (b[3] - b[1]); };
     std::vector<std::vector<size_t>> members(tops.size());
     for (size_t i = 0; i < tops.size(); ++i) members[root(i)].push_back(i);
     for (std::vector<size_t>& mem : members) {
       if (mem.size() < 2) continue;
-      double box[4] = {1e30, 1e30, -1e30, -1e30}, filled = 0;
-      for (const size_t i : mem) {
-        for (int k = 0; k < 2; ++k) box[k] = std::min(box[k], tops[i].box[k]);
-        for (int k = 2; k < 4; ++k) box[k] = std::max(box[k], tops[i].box[k]);
-        filled += box_area(tops[i].box);
-      }
-      if (box_area(box) <= kPoolFilled * filled) continue;
+      double box[4], filled = 0;
+      box_of(mem, box);
+      for (const size_t i : mem) filled += box_area(tops[i].box);
+      if (box_area(box) <= kPoolFilled * filled || closed_over(mem, box)) continue;
       // Rectangles: each top its own, two merged while their joint box is no bigger than both.
       struct Rect {
         double box[4], area;
