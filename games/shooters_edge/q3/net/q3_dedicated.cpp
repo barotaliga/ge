@@ -1,7 +1,7 @@
 // ge:summary Quake III Arena's dedicated server: the served match as the server core's game
 // ge:keywords q3 dedicated server-game map-change nextmap maprotation clientkick settings status
 // ge:keywords devmap spmap spdevmap sv_cheats kick sv_lanforcerate say path fdir whereis
-// ge:keywords vminfo vmprofile
+// ge:keywords vminfo vmprofile sv_mapstart map-start-lines
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
@@ -103,6 +103,10 @@ struct Game {
   bool beat_asked = false;     // `heartbeat`: the masters told at the next pass
   bool kill = false;           // sv_killserver: everyone is let go at the next pass
   bool single_player = false;  // ui_singlePlayerActive: no challenge and no info ask answered
+  // sv_mapstart: the lines run once a match a `map` line (or the server's start) began is up, the
+  // bots a hosting page seats by name; due from that line until the level's first pass.
+  std::string map_start;
+  bool map_start_due = false;
   bool show_packets = false, show_drop = false;  // showpackets, showdrop
   int32_t pad_packets = 0;                       // sv_padpackets
   bool pure_said = false;  // the console was told why the packs are not checked
@@ -339,8 +343,10 @@ bool run_own(Game& g, std::string_view line) {
                type != nullptr && type->integer() == gc::kQ3GameSinglePlayer) {
       g.cvars.set("g_gametype", "0", con::Source::code);
     }
-    if (change_map(g, words[1]) && g.serve.game != nullptr)
+    if (change_map(g, words[1]) && g.serve.game != nullptr) {
       g.serve.game->set.cheats = q3_same_word(word, "devmap");  // told with the level's settings
+      g.map_start_due = !single;  // a ladder's arena seats its own bots
+    }
     return true;
   }
   if (q3_same_word(word, "heartbeat")) {
@@ -663,6 +669,10 @@ void pass(Game& g, int64_t now_us) {
     q3_serve_bots_after(g.bots, g.serve);
     for (std::string& line : std::exchange(g.bots.said, {})) g.said.push_back(std::move(line));
   }
+  if (std::exchange(g.map_start_due, false) && g.serve.running && !g.map_start.empty()) {
+    const std::string lines = g.map_start;  // a line of it may set it anew
+    run_line(g, lines, [&g](std::string_view one) { q3_serve_console(g.serve, std::string(one)); });
+  }
   if (g.serve.game) sv::q3_settle_settings(g.cvars, g.serve.game->set);
   keep_log(g);
   drain(g);
@@ -686,6 +696,7 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
             ". Name another map in sv_map.";
     return false;
   }
+  g.map_start_due = true;
   drain(g);
   return true;
 }
@@ -919,6 +930,14 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                            "sets it back to 0",
                  .related = "g_gametype killserver"},
                 &g->single_player);
+  g->cvars.bind({.name = "sv_mapstart",
+                 .fallback = "",
+                 .help = "Lines run once a match the map command started is up, as typed at the "
+                         "console: the bots a hosting page seats by name, their skill and team.",
+                 .kind = con::CvarKind::text,
+                 .values = "\"\": nothing (the default); else lines apart by ;",
+                 .related = "map addbot"},
+                &g->map_start);
   g->cvars.bind({.name = "sv_padpackets",
                  .fallback = "0",
                  .flags = con::kServer,

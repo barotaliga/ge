@@ -33,6 +33,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "console/console.hpp"
@@ -148,6 +149,11 @@ struct MenuTable {
   // Called for every page when the menu is refreshed, and for a page when one of its rows that
   // writes no setting changes.
   void (*fill)(const Host& host, ge::ui::Page& page) = nullptr;
+  // The hosting page's rules of the game's own beyond its rows, handed to the game's own server
+  // program with them at START (the bots seated by name once the map is up): each a setting and
+  // its value, read off the menu's pages; null: none.
+  std::vector<std::pair<std::string, std::string>> (*host_rules)(
+      const Host& host, const ge::ui::Menu& menu) = nullptr;
 };
 // The game's own table `t` is, or was read over.
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }

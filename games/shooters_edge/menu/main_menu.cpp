@@ -1491,6 +1491,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     return e.kind == ge::ui::EventKind::changed && control_of(e.item) != nullptr ? Outcome::bind_key
                                                                                  : Outcome::none;
   }
+  // A page the game fills from what other pages picked is filled again as it opens.
+  if (e.kind == ge::ui::EventKind::opened && table_of(host).fill != nullptr)
+    if (ge::ui::Page* opened = menu.page(e.page)) table_of(host).fill(host, *opened);
   const Entry* entry = find_entry(e.page, e.item, table_of(host));
   ge::ui::Page* page = menu.page(e.page);
   if (entry == nullptr || page == nullptr) return Outcome::none;
@@ -1583,6 +1586,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
         else if (r->target == Target::host)  // the program's own name for it, quoted: a text's
           line += " " + std::string(r->id) + " " + console_word(host_setting(host, *r, row));
       }
+      if (const auto rules = table_of(host).host_rules)
+        for (const auto& [name, value] : rules(host, menu))
+          line += " " + name + " " + console_word(value);
       con.execute(line);
       return Outcome::close;
     }
