@@ -289,7 +289,7 @@ struct MaterialOptions {
   bool merge_layers = true;  // join the first two stages into one of two layers when they fit
   bool merge_add = true;     // and when the fit is an add (off: only a modulate joins)
   // A game's pace for each material read (Material::pace); null: every material at its own.
-  std::function<float(const Material&)> pace_of;
+  std::function<float(const Material&)> pace_of = nullptr;
 };
 
 // The material's own clock when the clock it is drawn by reads `seconds`: run at its pace, and
