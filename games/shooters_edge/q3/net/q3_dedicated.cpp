@@ -14,6 +14,7 @@
 #include <ctime>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -639,7 +640,8 @@ void pass(Game& g, int64_t now_us) {
   told.lan_force_rate = g.lan_unpaced;
   told.min_ping = g.min_ping;
   told.max_ping = g.max_ping;
-  told.timeout_ms = g.timeout_s * 1000;
+  // Standing under a window's menu, nobody's silence counts against them (q3_serve.hpp).
+  told.timeout_ms = g.serve.paused ? std::numeric_limits<int32_t>::max() : g.timeout_s * 1000;
   told.zombie_ms = g.zombie_s * 1000;
   told.reconnect_ms = g.reconnect_s * 1000;
   told.flood_protect = g.flood_protect;
@@ -662,7 +664,8 @@ void pass(Game& g, int64_t now_us) {
     empty_server(g, "Server was killed.");
     g.cvars.set("sv_killserver", "0", con::Source::local);
   }
-  const bool bots_think = g.own_bots && !g.serve.resting;  // resting, no brain runs either
+  // Resting or standing under a window's menu, no brain runs either.
+  const bool bots_think = g.own_bots && !g.serve.resting && !g.serve.paused;
   if (bots_think) q3_serve_bots_before(g.bots, g.serve, now_us);
   q3_serve_frame(g.serve, now_us);
   if (bots_think) {
@@ -674,6 +677,8 @@ void pass(Game& g, int64_t now_us) {
     run_line(g, lines, [&g](std::string_view one) { q3_serve_console(g.serve, std::string(one)); });
   }
   if (g.serve.game) sv::q3_settle_settings(g.cvars, g.serve.game->set);
+  if (g.serve.paused != (g.cvars.find("sv_paused")->integer() != 0))
+    g.cvars.set("sv_paused", g.serve.paused ? "1" : "0", con::Source::code);
   keep_log(g);
   drain(g);
   run_rcons(g);
@@ -965,7 +970,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->cvars.add({.name = "sv_paused",
                 .fallback = "0",
                 .flags = con::kServer | con::kReadOnly,
-                .help = "1 while the match is paused; a server of its own never pauses.",
+                .help =
+                    "1 while the match stands under the menu of the one person in, who plays on "
+                    "this machine.",
                 .kind = con::CvarKind::boolean,
                 .values = "written by the server",
                 .related = "sv_running"});

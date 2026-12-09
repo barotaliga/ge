@@ -170,6 +170,9 @@ void q3_client_receive(Q3ClientEnd& end, const ge::net::Address& from,
 void q3_client_frame(Q3ClientEnd& end, int32_t now_ms);
 // One frame's move, once primed: kept, and sent with the next message the pace allows.
 void q3_client_move(Q3ClientEnd& end, const Q3Command& move, int32_t now_ms);
+// A message with no new move (the menu's stand): the moves not yet answered and the commands
+// still owed ride again, at most cl_maxpackets a second, so the server hears the window.
+void q3_client_idle(Q3ClientEnd& end, int32_t now_ms);
 // A command to the server, sent with the next message and repeated until acknowledged.
 void q3_client_command(Q3ClientEnd& end, std::string_view text);
 // Ask the server for the pack `name` ("baseq3/arena.pk3", from `q3_packs_missing`): its

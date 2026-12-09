@@ -281,6 +281,40 @@ TEST(a_water_jump_climbs_out_under_a_floor_edge_that_overhangs_the_pool) {
   }
 }
 
+// A tall room: a platform 512 high, a lava pit 128 across at its foot, then a low floor.
+sv::Q3Aas lava_drop_room() {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -144, 528, 272, -128), box(-16, -16, 640, 528, 272, 656),
+      box(-16, -16, -128, 0, 272, 640),    box(512, -16, -128, 528, 272, 640),
+      box(0, -16, -128, 512, 0, 640),      box(0, 256, -128, 512, 272, 640),
+      box(0, 0, -128, 128, 256, 512),      box(256, 0, -128, 512, 256, 0),
+      box(128, 0, -128, 256, 256, -32, 8),
+  };
+  w.models.push_back(world);
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "384 128 24"}};
+  w.entities = {spawn};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::Q3BotWays ways;
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  return areas.aas;
+}
+
+TEST(a_long_drop_over_lava_is_aimed_onto_the_floor_beyond_its_edge) {
+  const sv::Q3Aas a = lava_drop_room();
+  CHECK(way_kind(a, {64, 128, 540}, {384, 128, 30}) ==
+        static_cast<int32_t>(sv::Q3Travel::walk_off_ledge));
+}
+
 // A tall room whose far part is a ledge 160 high, with `entities` beside the spawn and `model`
 // (when given) as brush model 1; its ways built.
 sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities,

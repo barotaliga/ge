@@ -23,6 +23,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -65,7 +66,6 @@ constexpr int32_t kStepMs = 25;     // a frame drawn
 constexpr int32_t kKillMs = 300;    // the rocket that kills it
 constexpr int32_t kAgainMs = 1500;  // the rocket by the corpse
 constexpr int32_t kBurstShowMs = 600;
-constexpr float kAhead = 160;     // units from the eye to the figure
 constexpr float kAside = 40;      // and to its left
 constexpr float kPushBack = 220;  // units a second the first blast throws it back
 constexpr float kPushUp = 160;    // and up
@@ -87,7 +87,7 @@ ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double
 
 // The scene at `now_ms`: the figure side on to the eye, alive until kKillMs, then dying; a
 // rocket's burst at its chest then, another by the corpse at kAgainMs.
-cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle) {
+cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle, float ahead) {
   cl::Q3Scene scene;
   scene.time_ms = now_ms;
   const double yaw = double(v.eye.yaw) * std::numbers::pi / 180;
@@ -96,7 +96,7 @@ cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle) {
   fig.entity = 1;
   fig.client = 0;
   // A little to the eye's left: the blast throws it across the picture to the right.
-  fig.origin = {v.origin[0] + ax * kAhead - ay * kAside, v.origin[1] + ay * kAhead + ax * kAside,
+  fig.origin = {v.origin[0] + ax * ahead - ay * kAside, v.origin[1] + ay * ahead + ax * kAside,
                 v.origin[2]};
   // Side on: it faces across the eye's way, to the eye's left.
   fig.pose.view = {0, v.eye.yaw + 90, 0};
@@ -130,6 +130,22 @@ cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle) {
     e.at = at;
     scene.effects.push_back(e);
   };
+  // Rounds that draw blood on the side the eye sees, before the rocket and as it strikes: the
+  // wounds they leave ride the body (q3_wounds.hpp).
+  for (const auto& [at_ms, lift, along] :
+       {std::tuple{100, 18.0f, 4.0f}, std::tuple{200, 6.0f, -5.0f},
+        std::tuple{kKillMs, 12.0f, 0.0f}}) {
+    if (now_ms < at_ms || now_ms >= at_ms + kBurstShowMs) continue;
+    cl::Q3SceneEffect e;
+    e.kind = cl::Q3EffectKind::blood;
+    e.fresh = now_ms < at_ms + kStepMs;
+    e.owner = fig.client;
+    e.born_ms = at_ms;
+    e.age = float(now_ms - at_ms) / float(kBurstShowMs);
+    e.at = {fig.origin.x - ax * 12 - ay * along, fig.origin.y - ay * 12 + ax * along,
+            fig.origin.z + lift};
+    scene.effects.push_back(e);
+  }
   const double face = double(v.eye.yaw + 90) * std::numbers::pi / 180;
   const float fx = float(ge::core::libm::cos(face)), fy = float(ge::core::libm::sin(face));
   // The first in front of its chest, the second beyond where it lies.
@@ -144,6 +160,7 @@ void run(gl::Lab& lab) {
   std::string figure = lab.arg("figure");
   const auto w = uint32_t(lab.arg_num("width")), h = uint32_t(lab.arg_num("height"));
   const double seconds = lab.arg_num("seconds");
+  const auto ahead = float(lab.arg_num("ahead"));
   const cc::Profile* content = cc::find_profile("q3");
   cl::SearchPath files;
   std::string error;
@@ -189,6 +206,7 @@ void run(gl::Lab& lab) {
     shooters_edge::look::Picture& picture = pictures[k];
     picture.look = "modern";
     picture.ce.ragdolls = k == 1;
+    picture.fill_shadows = lab.arg_num("fill-shadows");
     cl::ModelLoad models;
     models.figures = figure_files;
     drawn[k] = cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture,
@@ -206,7 +224,7 @@ void run(gl::Lab& lab) {
   std::vector<std::vector<gl::Picture>> moments;
   const auto end_ms = int32_t(seconds * 1000);
   for (int32_t now = 0; now <= end_ms; now += kStepMs) {
-    const cl::Q3Scene scene = staged(v, now, 0);
+    const cl::Q3Scene scene = staged(v, now, 0, ahead);
     cl::FxFrame fx;
     fx.q3 = &scene;
     fx.q3_figures = figure_names;
@@ -263,6 +281,8 @@ const gl::LabSpec kSpec{
      {"map", "q3dm1", "the map, with --basedir"},
      {"figure", "sarge", "the figure, with --basedir"},
      {"seconds", "2.4", "how long it is filmed"},
+     {"ahead", "160", "units from the eye to the figure"},
+     {"fill-shadows", "0", "1: every map light throws the figures' shadows (r_fill_shadows)"},
      {"width", "400", "the picture's width"},
      {"height", "250", "the picture's height"}},
     "--seconds=0.6 --width=160 --height=100",

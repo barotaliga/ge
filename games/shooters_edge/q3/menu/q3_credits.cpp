@@ -9,6 +9,7 @@
 #include <memory>
 #include <utility>
 
+#include "shooters_edge/q3/menu/q3_error_box.hpp"
 #include "shooters_edge/q3/menu/q3_postgame.hpp"
 #include "vfs/search.hpp"
 
@@ -97,9 +98,11 @@ void q3_credits_draw(const Q3MenuArt& look, ui::DrawList& list, const OwnLookFra
 
 namespace {
 
-// What `menu_own` opened: the credits, or one of the single-player screen's.
+// What `menu_own` opened: the credits, the reason a game was left, or one of the single-player
+// screen's.
 struct Opened {
   bool credits = false;
+  std::string error;            // the reason shown; "" when not the reason's box
   std::shared_ptr<void> other;  // the single-player screen's, when not the credits
   Q3CreditsScreen screen;
   std::shared_ptr<const Q3MenuArt> art;
@@ -109,11 +112,15 @@ struct Opened {
 std::shared_ptr<void> open_screen(const OwnScreenOpen& o) {
   const OwnScreen& sp = q3_postgame_screen();
   auto up = std::make_shared<Opened>();
-  if (o.words != "credits") {
+  if (o.words == "error") {
+    if (o.console == nullptr) return nullptr;
+    up->error = q3_error_kept(*o.console);
+    if (up->error.empty()) return nullptr;  // nothing kept: the root stays as it is
+  } else if (o.words != "credits") {
     up->other = sp.open(o);
     return up->other ? up : nullptr;
   }
-  up->credits = true;
+  up->credits = up->error.empty();
   up->console = o.console;
   const ge::classic::content::SearchPath* files = o.files;
   up->art = load_q3_menu_art([files](std::string_view path, std::vector<uint8_t>& store) {
@@ -128,6 +135,7 @@ std::shared_ptr<void> open_screen(const OwnScreenOpen& o) {
 
 bool update_screen(void* screen, const ui::MenuInput& in, double dt) {
   Opened& up = *static_cast<Opened*>(screen);
+  if (!up.error.empty()) return q3_error_step(up.console, in);
   if (!up.credits) return q3_postgame_screen().update(up.other.get(), in, dt);
   const bool open = q3_credits_step(up.screen, in);
   for (const std::string& line : std::exchange(up.screen.lines, {}))
@@ -137,12 +145,14 @@ bool update_screen(void* screen, const ui::MenuInput& in, double dt) {
 
 void draw_screen(void* screen, ui::DrawList& list, int width, int height, double t) {
   Opened& up = *static_cast<Opened*>(screen);
-  if (!up.credits) {
+  if (up.other) {
     q3_postgame_screen().draw(up.other.get(), list, width, height, t);
     return;
   }
   const OwnLookFrame frame{.width = width, .height = height, .t = t};
-  if (up.art) {
+  if (up.art && !up.error.empty()) {
+    q3_error_draw(*up.art, up.error, list, frame);
+  } else if (up.art) {
     q3_credits_draw(*up.art, list, frame);
   } else {
     list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)}, ui::hex(0x000000));
@@ -151,7 +161,7 @@ void draw_screen(void* screen, ui::DrawList& list, int width, int height, double
 
 void take_screen_sounds(void* screen, std::vector<std::string>& names) {
   Opened& up = *static_cast<Opened*>(screen);
-  if (!up.credits) q3_postgame_screen().take_sounds(up.other.get(), names);
+  if (up.other) q3_postgame_screen().take_sounds(up.other.get(), names);
 }
 
 }  // namespace
