@@ -198,6 +198,27 @@ shows:
 recording the window makes shows at `http://localhost:28080/`. A community's hub sets
 `hub_servers ""` and `hub_demos ""` and names its masters.
 
+**Watching and playing on this machine** (M101). `make run:hub` first builds the web viewer and
+player (`make build:web`: the `web` preset, Emscripten installed once into `.cache/deps/emsdk` by
+`tools/emsdk.sh`), links their files and the packs of `HUB_PAKS` (a folder holding `pak0.pak`,
+by default `~/Games/Quake/id1` when it exists) into `build/<preset>/hub-viewer/`, and serves that
+folder (`hub_viewer`); `HUB_WEB=0` skips it. The sample `hub.cfg` runs the master of this machine
+(`hub_serve_master 27900`), which the headless programs report to. Each has its make target,
+`make build:<tool>` and `make run:<tool>`, run in the build's folder with `ARGS` (`ARGS=--help`
+lists its flags; any `ARGS` replace the defaults):
+
+| Target | Program | Started with no ARGS as |
+| --- | --- | --- |
+| `run:server` | `sesv` | the dedicated server on 27500 with three bots |
+| `run:tv` | `setv` | a TV node watching 127.0.0.1:27500, its browser stream on TCP 27951, listed on the master: the live match's Watch page |
+| `run:forward` | `sefwd` | a forward on 27800 to the servers here, WebTransport on UDP 4433 and WebSocket on TCP 4434, listed on the master: a server card's Play here |
+| `run:proxy` | `seproxy` | the near and far proxy in one process on 27700 in front of 127.0.0.1:27500 |
+| `run:hub` | `sehub` | the hub with `hub.cfg`, the viewer and the packs |
+
+So four terminals (`make run:server`, `run:tv`, `run:forward`, `run:hub`) give a hub whose front
+page lists the match and its broadcast, whose Watch page draws the live match, whose Demos draw
+the window's recordings and whose Play page plays a map against bots, all in the page.
+
 ## Match cards
 
 A live match's card on the Servers page is a picture of the match as the game shows it, not an
