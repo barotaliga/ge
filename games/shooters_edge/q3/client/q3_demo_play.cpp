@@ -14,6 +14,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -451,6 +452,90 @@ struct Happened {
   ge::shooter::Vec3f at;
 };
 
+// Each event's name for the debugging print, by its number (`Q3Event`'s order).
+constexpr std::array<std::string_view, size_t(gc::kQ3EventCount)> kEventWords = [] {
+  std::array<std::string_view, size_t(gc::kQ3EventCount)> w{};
+  const auto name = [&w](gc::Q3Event e, std::string_view word) { w[size_t(e)] = word; };
+  name(gc::kQ3EvNone, "nothing");
+  name(gc::kQ3EvFootstep, "footstep");
+  name(gc::kQ3EvFootstepMetal, "footstep on metal");
+  name(gc::kQ3EvFootSplash, "foot splash");
+  name(gc::kQ3EvFootWade, "foot wade");
+  name(gc::kQ3EvSwim, "swim stroke");
+  name(gc::kQ3EvStep4, "step up 4");
+  name(gc::kQ3EvStep8, "step up 8");
+  name(gc::kQ3EvStep12, "step up 12");
+  name(gc::kQ3EvStep16, "step up 16");
+  name(gc::kQ3EvFallShort, "short fall");
+  name(gc::kQ3EvFallMedium, "medium fall");
+  name(gc::kQ3EvFallFar, "far fall");
+  name(gc::kQ3EvJumpPad, "jump pad");
+  name(gc::kQ3EvJump, "jump");
+  name(gc::kQ3EvWaterTouch, "feet in water");
+  name(gc::kQ3EvWaterLeave, "feet out of water");
+  name(gc::kQ3EvWaterUnder, "head under water");
+  name(gc::kQ3EvWaterClear, "head out of water");
+  name(gc::kQ3EvItemPickup, "item picked up");
+  name(gc::kQ3EvGlobalItemPickup, "item picked up, heard by all");
+  name(gc::kQ3EvNoAmmo, "out of ammo");
+  name(gc::kQ3EvChangeWeapon, "weapon changed");
+  name(gc::kQ3EvFireWeapon, "weapon fired");
+  for (int32_t i = 0; i <= 15; ++i) w[size_t(gc::kQ3EvUseItem0) + size_t(i)] = "held item used";
+  name(gc::kQ3EvItemRespawn, "item back");
+  name(gc::kQ3EvItemPop, "item popped");
+  name(gc::kQ3EvPlayerTeleportIn, "teleported in");
+  name(gc::kQ3EvPlayerTeleportOut, "teleported out");
+  name(gc::kQ3EvGrenadeBounce, "grenade bounced");
+  name(gc::kQ3EvGeneralSound, "sound");
+  name(gc::kQ3EvGlobalSound, "sound heard by all");
+  name(gc::kQ3EvGlobalTeamSound, "team call");
+  name(gc::kQ3EvBulletHitFlesh, "bullet hit a body");
+  name(gc::kQ3EvBulletHitWall, "bullet hit a wall");
+  name(gc::kQ3EvMissileHit, "missile hit a body");
+  name(gc::kQ3EvMissileMiss, "missile hit a wall");
+  name(gc::kQ3EvMissileMissMetal, "missile hit metal");
+  name(gc::kQ3EvRailTrail, "rail");
+  name(gc::kQ3EvShotgun, "shotgun blast");
+  name(gc::kQ3EvBullet, "bullet");
+  name(gc::kQ3EvPain, "pain");
+  name(gc::kQ3EvDeath1, "death 1");
+  name(gc::kQ3EvDeath2, "death 2");
+  name(gc::kQ3EvDeath3, "death 3");
+  name(gc::kQ3EvObituary, "obituary");
+  name(gc::kQ3EvPowerupQuad, "quad hit");
+  name(gc::kQ3EvPowerupBattleSuit, "battle suit hit");
+  name(gc::kQ3EvPowerupRegeneration, "regeneration");
+  name(gc::kQ3EvGibPlayer, "gibbed");
+  name(gc::kQ3EvScorePlum, "score plum");
+  name(gc::kQ3EvProximityMineStick, "mine stuck");
+  name(gc::kQ3EvProximityMineTrigger, "mine set off");
+  name(gc::kQ3EvKamikaze, "kamikaze");
+  name(gc::kQ3EvObeliskExplode, "obelisk blown up");
+  name(gc::kQ3EvObeliskPain, "obelisk hit");
+  name(gc::kQ3EvInvulnerabilityImpact, "invulnerability hit");
+  name(gc::kQ3EvJuiced, "juiced");
+  name(gc::kQ3EvLightningBolt, "lightning bolt");
+  name(gc::kQ3EvDebugLine, "debug line");
+  name(gc::kQ3EvStopLoopingSound, "loop stopped");
+  name(gc::kQ3EvTaunt, "taunt");
+  name(gc::kQ3EvTauntYes, "taunt: yes");
+  name(gc::kQ3EvTauntNo, "taunt: no");
+  name(gc::kQ3EvTauntFollowMe, "taunt: follow me");
+  name(gc::kQ3EvTauntGetFlag, "taunt: get the flag");
+  name(gc::kQ3EvTauntGuardBase, "taunt: guard the base");
+  name(gc::kQ3EvTauntPatrol, "taunt: patrol");
+  return w;
+}();
+
+// cg_debugevents: the event's line, `entity <n> event <n> <name>`.
+std::string event_line(int32_t entity, int32_t event) {
+  const std::string_view word = event >= 0 && event < gc::kQ3EventCount
+                                    ? kEventWords[size_t(event)]
+                                    : std::string_view("unknown");
+  return "entity " + std::to_string(entity) + " event " + std::to_string(event) + " " +
+         std::string(word) + "\n";
+}
+
 // An event new this frame: its sounds are started. The map's own by the sound list, the
 // game's by the event (q3_event_sounds.hpp), a player's voice by the figure.
 void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
@@ -461,6 +546,7 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0)
     p.landed = time, p.land_dip = dip;  // the watched player's view dips
   if (p.hosted) return;                 // the mod's client game starts its own
+  if (q3_play_switches().debug_events) s.prints.push_back({2, event_line(h.entity, h.event)});
   if (!q3_play_switches().footsteps &&
       (h.event == gc::kQ3EvFootstep || h.event == gc::kQ3EvFootstepMetal ||
        h.event == gc::kQ3EvFootSplash || h.event == gc::kQ3EvFootWade || h.event == gc::kQ3EvSwim))

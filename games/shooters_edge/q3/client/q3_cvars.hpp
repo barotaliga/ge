@@ -85,6 +85,7 @@ struct Q3PlaySwitches {
   bool team_chats_only = false;  // only the team's lines printed
   // A bullet's tracer: the share of bullets drawn with one, its length and half width, units.
   float tracer_chance = 0.4f, tracer_length = 100, tracer_width = 1;
+  bool debug_events = false;  // each event printed as it is played
 };
 Q3PlaySwitches& q3_play_switches();
 

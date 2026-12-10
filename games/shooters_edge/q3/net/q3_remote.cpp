@@ -16,6 +16,7 @@
 
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
+#include "core/num_text.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/net/qw_match_record.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
@@ -425,6 +426,13 @@ int drawn_between(std::vector<client::DemoEntity>& shown,
   return placed;
 }
 
+// A debugging switch of the window's settings is on: set to anything but 0.
+bool switched_on(const Remote& r, const char* name) {
+  if (!r.setting) return false;
+  const std::string value = r.setting(name);
+  return !value.empty() && value != "0";
+}
+
 }  // namespace
 
 RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
@@ -547,6 +555,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         cvars.hold_cheats(!cheats);
         if (cheats) cvars.set("sv_cheats", "1", ge::console::Source::local);
       }
+      q.synchronous = std::atoi(q3_info_value(system, "g_synchronousClients").c_str()) != 0;
       if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
         q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
       if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear")))
@@ -740,6 +749,10 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   r.lerped = 0;
   if (r.lerp && r.frame_old_s >= 0 && r.frame_new_s > r.frame_old_s) {
     const auto t = static_cast<float>(drawn_share(q, r.frame_new_s, now_s));
+    // cg_stats: each frame's snapshot count and how far it is drawn between the last two.
+    if (switched_on(r, "cg_stats"))
+      said.push_back("Frame " + std::to_string(q.frames) + " drawn " +
+                     ge::core::num::to_fixed(t, 2) + " of the way");
     r.lerped = drawn_between(st.entities, r.ents_old, r.ents_new, t) +
                drawn_between(st.players, r.players_old, r.players_new, t);
     // The game's scene: its figures, items, missiles and carried lights.
@@ -764,11 +777,19 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   r.predicted = false;
   sh::Vec3f drawn;
   q.predict.items = !r.setting || r.setting("cg_predictItems") != "0";
-  q.predict.off = r.setting && r.setting("cg_nopredict") == "1";
+  q.predict.off = q.synchronous || (r.setting && r.setting("cg_nopredict") == "1");
   const std::string decay = r.setting ? r.setting("cg_errordecay") : std::string();
   q.predict.error_decay_ms = decay.empty() ? 100 : std::atoi(decay.c_str());
-  if (q.tracer && !st.intermission && q3_predict_step(q.predict, end, wall_s, drawn) &&
-      q.predict.predicted) {
+  const int64_t misses_were = q.predict.misses, puts_were = q.predict.puts;
+  const bool ran = q.tracer && !st.intermission && q3_predict_step(q.predict, end, wall_s, drawn);
+  // cg_showmiss: each answer the run ahead missed is printed with its size, and each time the
+  // server put the player somewhere at once.
+  if (switched_on(r, "cg_showmiss")) {
+    if (q.predict.puts != puts_were) said.emplace_back("Run ahead: put somewhere new");
+    if (q.predict.misses != misses_were)
+      said.push_back("Run ahead missed by " + ge::core::num::to_fixed(q.predict.miss_units, 2));
+  }
+  if (ran && q.predict.predicted) {
     r.predicted = true;
     r.replayed = q.predict.replayed;
     const float* at = q.predict.state.origin;

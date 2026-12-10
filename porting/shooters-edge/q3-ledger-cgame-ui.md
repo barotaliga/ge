@@ -64,11 +64,11 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | done | `cg_animspeed 0` holds every figure on frame 0 (`Q3FigureInput::still`) |
 | cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
 | cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | missing | rank 3: no setting |
-| cvar.cg_debugevents | `cg_debugevents 0` | prints every event by name as it is played (cheat) | missing | rank 3: no setting |
+| cvar.cg_debugevents | `cg_debugevents 0` | prints every event by name as it is played (cheat) | done | every event played prints `entity <n> event <n> <name>` (`event_line` in `games/shooters_edge/q3/client/q3_demo_play.cpp`) |
 | cvar.cg_errordecay | `cg_errordecay 100` | milliseconds over which a prediction error is glided away | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the glide in a straight line over it, a miss inside one adding to what is left (`games/shooters_edge/q3/net/q3_predict.cpp`) |
 | cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `games/shooters_edge/q3/net/q3_remote.cpp` (`Q3Predict::off`) |
 | cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | done | `cg_noplayeranims 1` holds every figure on frame 0 (`Q3FigureInput::still`) |
-| cvar.cg_showmiss | `cg_showmiss 0` | prints prediction misses | missing | rank 3: no setting |
+| cvar.cg_showmiss | `cg_showmiss 0` | prints prediction misses | done | a miss prints `Run ahead missed by <units>`, a put `Run ahead: put somewhere new` (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | done | `cg_footsteps` (1, a cheat): 0 drops the steps, splashes, wading and strokes (q3_demo_play.cpp `take_event`) |
 | cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | done | `cg_tracerChance` (cheat) in `q3_cvars.cpp`, read by `q3_effects.cpp`'s `tracer` |
 | cvar.cg_tracerwidth | `cg_tracerwidth 1` | a tracer's width (cheat) | done | `cg_tracerWidth` (cheat): the strip's half width (`q3_effect_meshes.cpp`) |
@@ -83,7 +83,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_deferplayers | `cg_deferPlayers 1` | a newcomer's figure loaded at the next death or scoreboard, a stand-in until then | missing | rank 3: no setting; ours always stands the newcomer in the first figure read until the world is read again (`games/shooters_edge/q3/client/q3_things.hpp`) |
 | cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | done | games/shooters_edge/q3/client/q3_net_cvars.cpp, q3/net/q3_remote.cpp (set from `cg_drawTeamOverlay`) |
-| cvar.cg_stats | `cg_stats 0` | prints each frame's number and how far it was drawn between snapshots | missing | rank 3: no setting |
+| cvar.cg_stats | `cg_stats 0` | prints each frame's number and how far it was drawn between snapshots | done | each drawn frame prints `Frame <n> drawn <share> of the way` (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.cg_drawfriend | `cg_drawFriend 1` | a mark over team mates' heads | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_teamchatsonly | `cg_teamChatsOnly 0` | chat lines from everyone are dropped, only the team's shown | done | `cg_teamChatsOnly` (0): 1 drops every `chat` line, the team's `tchat` still printed (q3_demo_play.cpp) |
 | cvar.cg_novoicechats | `cg_noVoiceChats 0` | voice chats not played (Team Arena's voices; the base game has none) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
@@ -91,7 +91,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.com_buildscript | `com_buildScript 0` | a release build's switch: load every file and fail on a missing one | not-taken | our design: no meaning in our program (a 1999 build step) |
 | cvar.cl_paused | `cl_paused 0` | read-only: the game is paused (the menu is up in a local game); hides the scoreboard | done | read by `q3_game_screen.cpp`: no board while it is 1 (set by `menupause`) |
 | cvar.com_blood | `com_blood 1` | blood where a body is struck and the pieces of one that bursts | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3/defs/q3_fx_switches.hpp` |
-| cvar.g_synchronousclients | `g_synchronousClients 0` | read from the server: moves are run on the server's clock, so nothing is run ahead | missing | rank 3: verify: the run ahead is not switched off when the server says so |
+| cvar.g_synchronousclients | `g_synchronousClients 0` | read from the server: moves are run on the server's clock, so nothing is run ahead | done | read from the system info; on, the player is drawn as sent, never run ahead (`Q3Remote::synchronous`) |
 | cvar.cg_cameraorbit | `cg_cameraOrbit 0` | the third-person eye circles the figure at this many degrees a step (cheat) | missing | rank 3: no setting |
 | cvar.cg_cameraorbitdelay | `cg_cameraOrbitDelay 50` | milliseconds between the circling eye's steps | missing | rank 3: no setting |
 | cvar.cg_timescalefadeend | `cg_timescaleFadeEnd 1` | the game speed a fade ends at | missing | rank 3: no setting |
