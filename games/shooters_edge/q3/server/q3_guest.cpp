@@ -60,7 +60,7 @@ void pair_up(Q3Guest& g, const RulesCommon& host) {
   Q3Game& game = g.q->game;
   const std::vector<sh::WorldEntity>& rows = host.world.entities;
   std::vector<bool> taken(rows.size(), false);
-  const auto first = static_cast<size_t>(1 + host.world.max_clients);  // the players' rows before
+  const auto first = static_cast<size_t>(host.world.max_clients) + 1;  // the players' rows before
   for (int32_t n = gc::kQ3MaxClients; n < gc::kQ3MaxEntities; ++n) {
     Q3Ent& e = game.ents[n];
     if (!e.in_use) continue;

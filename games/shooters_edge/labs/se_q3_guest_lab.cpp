@@ -162,14 +162,21 @@ void run(gl::Lab& lab) {
     call.skill = i % 2 == 0 ? sb::AimSkill::expert : sb::AimSkill::average;
     const int slot = bt::bot_seats_add(seats, r, spec, call, 0, error);
     if (slot < 0) {
-      for (const std::string& line : r->console) error += " " + line;
-      lab.fail("bot " + std::to_string(i + 1) + " was not seated on " + name + ": " + error,
-               "next: read bot_seats_add (bots/bot_seats.cpp). Skill: bots.");
+      std::string why = "bot " + std::to_string(i + 1) + " was not seated on " + name + ": ";
+      why += error;
+      for (const std::string& line : r->console) {
+        why += ' ';
+        why += line;
+      }
+      lab.fail(why, "next: read bot_seats_add (bots/bot_seats.cpp). Skill: bots.");
       return;
     }
     if (!seats.bots[static_cast<size_t>(slot)]->brain) {
       std::string said;
-      for (const std::string& line : r->console) said += line + " ";
+      for (const std::string& line : r->console) {
+        said += line;
+        said += ' ';
+      }
       lab.fail("bot " + std::to_string(i + 1) + " plays without Quake III Arena's mind: " + said,
                "next: read q3_guest_open and q3_guest_seat (q3/server/q3_guest.cpp). Skill: bots.");
       return;
@@ -188,7 +195,7 @@ void run(gl::Lab& lab) {
     r.frame(packets.data(), static_cast<int>(packets.size()));
     for (int slot = 1; slot <= bots; slot++) {
       Watch& o = watch[static_cast<size_t>(slot)];
-      const sh::WorldEntity& e = w.entities[static_cast<size_t>(slot + 1)];
+      const sh::WorldEntity& e = w.entities[static_cast<size_t>(slot) + 1];
       const bool alive = w.clients[static_cast<size_t>(slot)].numbers.health > 0;
       if (o.was_alive && !alive) {
         o.deaths++;
