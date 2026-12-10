@@ -254,6 +254,12 @@ struct ListenOptions {
   // A campaign in coop is served to others on `port` (or `transport`) through this door
   // (q1/net/qw_coop.hpp's `qw_coop()`); null: a coop game is the window's alone.
   const CampaignDoor* door = nullptr;
+  // A campaign's text save written and read (q1/server/q1_save.hpp's `q1_save_text` and
+  // `q1_load_text`); null: a campaign keeps no text save.
+  bool (*save_text)(const sv::Campaign& c, std::string& out, std::string& error) = nullptr;
+  bool (*load_text)(sv::Campaign& c, const ge::progs::Progs& progs, const sv::CampaignOptions& opt,
+                    std::string_view text, std::string_view name, const std::string& player,
+                    std::string& error) = nullptr;
   // Classic remix's files and choices (remix.hpp), or null: a campaign's own change of map (a
   // level's exit, the start map's skill gates) reads the next map through it, so its monsters are
   // `cr_monsters`'s as a map the console asked for is (outlives the listen).
