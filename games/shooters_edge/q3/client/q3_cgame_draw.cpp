@@ -49,6 +49,7 @@ int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3ScreenModule* 
     b.image = &pic->image;
     b.uv = {p.s1 * iw, p.t1 * ih, (p.s2 - p.s1) * iw, (p.t2 - p.t1) * ih};
     b.feather = 0;
+    b.blend = pic->adds ? ge::ui::Blend::add : ge::ui::Blend::over;
     dl.box(b);
   }
   return missing;
