@@ -17,8 +17,8 @@
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "core/num_text.hpp"
+#include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q1/net/qw_match_record.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -113,7 +113,7 @@ bool read_kept(Remote& r, Q3Remote& q, std::vector<std::string>& said) {
     d.pos = 0;
   }
   d.bytes.insert(d.bytes.end(), kept.begin(), kept.end());
-  // The level so far for `record` (q1/net/qw_match_record.hpp): the same blocks, from the newest
+  // The level so far for `record` (net/match_record.hpp): the same blocks, from the newest
   // game state on.
   Q3Recording& rec = q.join->end.recording;
   if (std::vector<uint8_t>* level = q.shared.level_record) {

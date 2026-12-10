@@ -1,4 +1,4 @@
-// The window's secure join (qw_remote.hpp, `remote_token_step`): a sealed server's native offer
+// The window's secure join (remote.hpp, `remote_token_step`): a sealed server's native offer
 // answered with a connect token the account file's ticket buys from the server's own master, so
 // the node connects; with no account at that master, the classic way.
 //
@@ -14,7 +14,7 @@
 #include "net/token.hpp"
 #include "net/udp_socket.hpp"
 #include "shooters_edge/net/native.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 

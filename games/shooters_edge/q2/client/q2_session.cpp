@@ -114,7 +114,7 @@ void add_q2_session_cvars(con::Cvars& v, Session& s) {
          .max = 3,
          .values = "0..3: that many (1 the default)",
          .related = "cl_batchcmds"});
-  // The packets a second, our `cl_c2spps` (q1/net/qw_remote.cpp), its `cl_maxpackets` the same
+  // The packets a second, our `cl_c2spps` (net/remote.cpp), its `cl_maxpackets` the same
   // setting: 0 one a move, else at most that many; its 30 by default, and room for more.
   v.add({.name = "cl_c2spps",
          .fallback = "30",
