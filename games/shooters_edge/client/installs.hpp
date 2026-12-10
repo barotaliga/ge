@@ -118,7 +118,8 @@ std::string_view edition_words(Edition e, const ge::classic::content::Profile& c
 // ("" none). Each with its edition. A game never added is not listed: ADD GAME adds it. Under a
 // game's row, a row for each of its mission packs that install holds (`<install>/<pack folder>/`
 // with its first pack), the one playing when `playing_folder` (the game folder playing over the
-// install) is the pack's.
+// install) is the pack's. Mods are not listed (Niclas, 2026-12-10: "only show expansions in the
+// select game menu, don't show mods"): the console's `gamedir` plays them (install_search.hpp).
 std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::string_view playing,
                                                     const std::string& playing_install,
                                                     std::string_view remixed = {},

@@ -30,13 +30,16 @@ using ge::detail::sub;
 
 namespace {
 
-constexpr double kRoundReachM = 1.0;  // a round's blow reaches a body this near where it struck
-constexpr double kBlastReachM = 4.0;  // an explosion's push: a rocket's splash and a bit
-constexpr double kBlastSpeed = 9.0;   // m/s at the blast's heart
-constexpr double kBlastLift = 0.5;    // the push's share turned upward (the floor throws it up)
-constexpr double kBornBlowsS = 0.5;   // a body just dead takes the blows of this long before
-constexpr double kWayWindowS = 0.15;  // s: a figure's way is measured over this, or longer
-constexpr double kMaxSpeed = 8.0;     // m/s: the most a figure's own way lends its body
+constexpr double kRoundReachM = 1.0;   // a round's blow reaches a body this near where it struck
+constexpr double kBlastReachM = 4.0;   // an explosion's push: a rocket's splash and a bit
+constexpr double kBlastSpeed = 9.0;    // m/s at the blast's heart
+constexpr double kBlastLift = 0.5;     // the push's share turned upward (the floor throws it up)
+constexpr double kBornBlowsS = 0.5;    // a body just dead takes the blows of this long before
+constexpr double kWayWindowS = 0.15;   // s: a figure's way is measured over this, or longer
+constexpr double kMaxSpeed = 8.0;      // m/s: the most a figure's own way lends its body
+constexpr double kMoverReachM = 0.15;  // a mover's top this near the feet carries the figure
+constexpr double kMoverSlackM = 0.3;   // and the feet this far past its edge in the plan
+constexpr double kDropReachM = 100.0;  // how far down a body that died in the air looks for the map
 // A body is dense and soft: it lands dead, without a bounce, and its flesh soaks up the fall. From
 // the moment it lies on the ground (touching it, and no part higher than kLyingHigh of its height
 // above it) the body as a whole slides on only while ground friction
@@ -296,6 +299,16 @@ struct BodyStart {
   bool born_blows = true;
 };
 
+// Whether a figure whose feet are at `feet` (world m) over (`x`, `z`) stands on one of `movers`:
+// its top within a few centimetres of the feet and the point inside its plan.
+bool on_mover(std::span<const LimpMover> movers, double x, double feet, double z) {
+  for (const LimpMover& m : movers)
+    if (x >= m.lo[0] - kMoverSlackM && x <= m.hi[0] + kMoverSlackM && z >= m.lo[2] - kMoverSlackM &&
+        z <= m.hi[2] + kMoverSlackM && std::abs(m.hi[1] - feet) <= kMoverReachM)
+      return true;
+  return false;
+}
+
 Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
                    std::vector<Vec3>& scratch) {
   rg::Frame frame;
@@ -309,18 +322,25 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   b.body = rg::make_body(*s.shape, fit, s.velocity, settings);
   for (int32_t i = 0; i < b.body.points; i++)
     b.body.radius[size_t(i)] = std::max(b.body.radius[size_t(i)], kMinRadiusM);
-  b.skin = rg::bind_skin(b.body, s.verts, {});
+  b.skin = rg::bind_skin(b.body, s.verts, {}, s.tris);
   b.normal_sign = winding_sign(s.verts, s.tris, scratch);
   b.place[0] = s.origin.x;
   b.place[1] = s.origin.y;
   b.place[2] = s.origin.z;
-  // Nothing of the map under its feet: it stood on something that moves; it lies at that height.
+  // It lies on a level ground at its feet's height when it stood on one of the moving brushes (a
+  // lift, a door: the map holds none of them), or when the map shows nothing under it at all (it
+  // died with its feet in the floor, where a sweep starts inside it). With nothing of the map under
+  // its feet but the map further down, it died in the air (a scrag shot down, a player killed
+  // mid-jump) and falls: taken for a lift whenever the map was not right under its feet, a dead
+  // scrag hung where it died.
   double feet = 1e30;
   for (const Vec3& v : s.verts) feet = std::min(feet, v.y);
-  const Vec3 below{s.origin.x, feet - 0.05, s.origin.z};
   b.ground_y = feet;
   const Sweep map_only{world.hull, world.brushes, world.brush_mask, false, 0};
-  b.ground = !sweep_map(map_only, s.origin, add(below, Vec3{0, -0.3, 0}), 0).hit;
+  const bool near = sweep_map(map_only, s.origin, Vec3{s.origin.x, feet - 0.35, s.origin.z}, 0).hit;
+  const bool further =
+      sweep_map(map_only, s.origin, Vec3{s.origin.x, feet - kDropReachM, s.origin.z}, 0).hit;
+  b.ground = on_mover(world.movers, s.origin.x, feet, s.origin.z) || (!near && !further);
   b.born_t = t;
   b.blows_t = t;
   if (s.born_blows) blows_on(b.body, world.blows, t - kBornBlowsS, t);
