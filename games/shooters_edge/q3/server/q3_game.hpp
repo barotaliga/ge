@@ -129,6 +129,7 @@ struct Q3Settings {
   // each gives back, the seconds a destroyed one stays down; the seconds a dropped cube lies.
   int32_t obelisk_health = 2500, obelisk_regen_period = 1, obelisk_regen_amount = 15,
           obelisk_respawn_delay = 10, cube_timeout = 30;
+  int32_t prox_mine_timeout = 20000;  // ms an armed mine waits before it goes off by itself
   // A host's looks inside the rules, each printed on the console: what every player's move met,
   // every hit's numbers, and the whole entity table once (the rules clear it after the list).
   bool debug_move = false, debug_damage = false, list_entities = false;

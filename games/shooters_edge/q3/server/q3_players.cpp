@@ -44,7 +44,7 @@ constexpr int32_t kBodyRestsMs = 5000, kBodyGoneMs = 6500;  // a corpse lies, th
 constexpr int32_t kLungsMs = 12000;
 constexpr int32_t kStartHoldMs = 100;
 // Every weapon's bit but the one for no weapon.
-constexpr uint32_t kRealWeapons = (1u << static_cast<uint32_t>(gc::kQ3WeaponCount)) - 2u;
+constexpr uint32_t kRealWeapons = (1u << static_cast<uint32_t>(gc::kQ3TeamArenaWeaponCount)) - 2u;
 
 bool would_telefrag(Q3Game& g, const Q3Ent& spot) {
   const sh::Vec3f at = gc::q3_vec(spot.s.origin);
