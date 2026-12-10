@@ -145,6 +145,22 @@ void take_nav(BotSeats& b, NavBuilt& built, const std::string& name, const void*
   b.nav_from = from;
 }
 
+// The arsenal the match's players are read by: its game module's, else the programs' first.
+const BotArsenal& match_arsenal(const sv::RulesRunner& rules) {
+  const BotModule* bm = bot_module_of(rules);
+  return bm != nullptr ? bm->arsenal(rules) : first_arsenal();
+}
+
+// The module whose bots play the match as guests (`cr_bots`): named by the seats, able to, and
+// not the match's own game; null when none.
+const BotModule* guest_module(const BotSeats& b, const BotModule* own) {
+  if (b.guest_game.empty() || b.guest_map == nullptr || b.guest_map->brushes == nullptr)
+    return nullptr;
+  for (const BotModule* m : bot_modules())
+    if (m != own && m->guest != nullptr && b.guest_game == m->id) return m;
+  return nullptr;
+}
+
 // The bots' nav for `map`: built at once (true when the map has a floor), or, with `background`,
 // asked of a thread of its own (true; `bot_seats_land` takes it, or empties the seats when it finds
 // no floor). Already built, or building, for the same loaded map: nothing more.
@@ -159,7 +175,7 @@ bool ensure_nav(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& ma
   b.job.reset();  // another map's, still building: waited out and dropped
   forget_nav(b);
   const BotModule* bm = bot_module_of(rules);  // a game module's own rules: its arsenal, its move
-  b.arsenal = bm != nullptr ? &bm->arsenal(rules) : &first_arsenal();
+  b.arsenal = &match_arsenal(rules);
   sh::MoveSettings move;
   if (bm != nullptr) move = bm->nav_move(rules);
   if (!b.background) {
@@ -298,8 +314,11 @@ int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& 
   m->name = call.name.empty() ? "bot" + std::to_string(b.named + 1) : call.name;
   m->call = call;
   m->call.name = m->name;
-  if (const BotModule* mod = bot_module_of(rules); mod != nullptr && mod->brain != nullptr)
-    m->brain = mod->brain(rules, slot, m->call);
+  const BotModule* own = bot_module_of(rules);
+  if (own != nullptr && own->brain != nullptr) m->brain = own->brain(rules, slot, m->call);
+  if (const BotModule* guest = guest_module(b, own); !m->brain && guest != nullptr)
+    m->brain =
+        guest->guest(rules, *b.guest_map, slot, m->call, match_arsenal(rules), b.guest_files);
   if (!m->brain && !ensure_nav(b, rules, map, error)) return -1;
   if (call.name.empty()) ++b.named;
   seat(rules, slot, m->call);
