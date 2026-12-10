@@ -1052,12 +1052,61 @@ std::vector<std::pair<std::string, std::string>> host_rules(const Host& host,
   return {{"sv_mapstart", lines}};
 }
 
+// Each game type's own limits, kept between matches: the row and the setting it is kept in.
+struct KeptLimit {
+  int game;
+  std::string_view row, kept;
+};
+constexpr KeptLimit kKeptLimits[] = {
+    {0, "fraglimit", "ui_ffa_fraglimit"},      {0, "timelimit", "ui_ffa_timelimit"},
+    {1, "fraglimit", "ui_tourney_fraglimit"},  {1, "timelimit", "ui_tourney_timelimit"},
+    {3, "fraglimit", "ui_team_fraglimit"},     {3, "timelimit", "ui_team_timelimit"},
+    {3, "g_friendlyfire", "ui_team_friendly"}, {4, "capturelimit", "ui_ctf_capturelimit"},
+    {4, "timelimit", "ui_ctf_timelimit"},      {4, "g_friendlyfire", "ui_ctf_friendly"}};
+
+// The limits rows of game type `game` shown from what that type kept (`load`), or kept from
+// what they show.
+void keep_limits(const Host& host, ge::ui::Page& page, int game, bool load) {
+  if (host.console == nullptr) return;
+  const MenuTable& table = host.table != nullptr ? *host.table : q3_menu();
+  for (const KeptLimit& k : kKeptLimits) {
+    if (k.game != game) continue;
+    ge::ui::Item* it = page.find(k.row);
+    const Entry* e = find_entry("host", k.row, table);
+    ge::console::Cvar* kept = host.console->cvars().find(k.kept);
+    if (it == nullptr || e == nullptr || kept == nullptr) continue;
+    if (e->kind == ItemKind::toggle) {
+      if (load) {
+        it->on = server::q3_read_int(kept->value) != 0;
+      } else {
+        host.console->cvars().set(std::string(k.kept), it->on ? "1" : "0",
+                                  ge::console::Source::local);
+      }
+      continue;
+    }
+    if (load) {
+      const int want = server::q3_read_int(kept->value);
+      for (size_t i = 0; i < e->choices.size(); i++)
+        if (server::q3_read_int(e->choices[i].value) == want) it->choice = static_cast<int>(i);
+    } else if (it->choice >= 0 && static_cast<size_t>(it->choice) < e->choices.size()) {
+      host.console->cvars().set(std::string(k.kept),
+                                std::string(e->choices[static_cast<size_t>(it->choice)].value),
+                                ge::console::Source::local);
+    }
+  }
+}
+
 // GAME SERVER's limits by the game type picked: a flag game ends on captures, not frags, and only
-// a team game has friendly fire.
+// a team game has friendly fire. Each type shows the limits it kept when it was last played
+// (opening the page, or picking another type) and keeps what is picked for it.
 void fill_host(const Host& host, ge::ui::Page& page) {
   if (page.id != "host") return;
+  static int shown_game = -1;
+  const int picked_game = host_game(page);
+  keep_limits(host, page, picked_game, host.reading || picked_game != shown_game);
+  shown_game = picked_game;
   host_picked() = pick_of(page);
-  const int game = host_game(page);
+  const int game = picked_game;
   const auto dim = [&](std::string_view id, bool plays) {
     if (ge::ui::Item* it = page.find(id)) it->disabled = !plays || !host_knows(host, id);
   };

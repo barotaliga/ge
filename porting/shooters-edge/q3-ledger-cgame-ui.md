@@ -120,16 +120,16 @@ Every setting the client's game registers, with its default. `ours` names where 
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cvar.ui_ffa_fraglimit | `ui_ffa_fraglimit 20` | the frag limit GAME SERVER offers for a free for all | missing | rank 3: not kept per game type |
-| cvar.ui_ffa_timelimit | `ui_ffa_timelimit 0` | its time limit | missing | rank 3: as above |
-| cvar.ui_tourney_fraglimit | `ui_tourney_fraglimit 0` | a tournament's frag limit | missing | rank 3: as above |
-| cvar.ui_tourney_timelimit | `ui_tourney_timelimit 15` | its time limit | missing | rank 3: as above |
-| cvar.ui_team_fraglimit | `ui_team_fraglimit 0` | a team game's frag limit | missing | rank 3: as above |
-| cvar.ui_team_timelimit | `ui_team_timelimit 20` | its time limit | missing | rank 3: as above |
-| cvar.ui_team_friendly | `ui_team_friendly 1` | its friendly fire | missing | rank 3: as above |
-| cvar.ui_ctf_capturelimit | `ui_ctf_capturelimit 8` | a flag game's capture limit | missing | rank 3: as above |
-| cvar.ui_ctf_timelimit | `ui_ctf_timelimit 30` | its time limit | missing | rank 3: as above |
-| cvar.ui_ctf_friendly | `ui_ctf_friendly 0` | its friendly fire | missing | rank 3: as above |
+| cvar.ui_ffa_fraglimit | `ui_ffa_fraglimit 20` | the frag limit GAME SERVER offers for a free for all | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_ffa_timelimit | `ui_ffa_timelimit 0` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_tourney_fraglimit | `ui_tourney_fraglimit 0` | a tournament's frag limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_tourney_timelimit | `ui_tourney_timelimit 15` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_team_fraglimit | `ui_team_fraglimit 0` | a team game's frag limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_team_timelimit | `ui_team_timelimit 20` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_team_friendly | `ui_team_friendly 1` | its friendly fire | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_ctf_capturelimit | `ui_ctf_capturelimit 8` | a flag game's capture limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_ctf_timelimit | `ui_ctf_timelimit 30` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_ctf_friendly | `ui_ctf_friendly 0` | its friendly fire | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
 | cvar.g_arenasfile | `g_arenasFile ""` | another file of arenas to read (set at start only) | missing | rank 3: the arenas' list is not read by the menus |
 | cvar.g_botsfile | `g_botsFile ""` | another file of bots to read (set at start only) | done | the menus read it: `q3_bot_names(files, g_botsfile)` in `q3_pages.cpp` (ADD BOTS, SELECT BOT) |
 | cvar.g_spscores | `g_spScores1` to `g_spScores5` `""` | the ladder's best places a skill | done | archived text settings of the window (`q3/client/q3_cvars.cpp`), kept by the end page (see `sp.scores`) |
@@ -705,9 +705,9 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.create.gametype | `Game Type:` `Free For All` / `Team Deathmatch` / `Tournament` / `Capture the Flag` | the game type; the map list is held to the maps made for it | done | the hosting page's GAME TYPE row offers the four types by `g_gametype` (0, 1, 3, 4) in place of Quake's (games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp); the map list is not held to the type's maps |
 | menu.create.maps | the map pictures | four pictures a page with each map's name, arrows to the next four, the picked one framed; `NO MAPS FOUND` | done | the look draws four map pictures beside GAME SERVER's rows, the picked one framed (q3_look.cpp, #2015; re-checked 12-06) |
 | menu.create.buttons | `BACK` / `NEXT` | back, or on to the server's options | missing | rank 3: ours has one page with START |
-| menu.create.fraglimit | `Frag Limit:` | 0 to 999, typed; kept per game type (`ui_ffa_fraglimit` 20, `ui_tourney_fraglimit` 0, `ui_team_fraglimit` 0) | missing | rank 3: ours picks FRAG LIMIT from a list of eleven; not kept per game type |
+| menu.create.fraglimit | `Frag Limit:` | 0 to 999, typed; kept per game type (`ui_ffa_fraglimit` 20, `ui_tourney_fraglimit` 0, `ui_team_fraglimit` 0) | missing | rank 3: kept per game type now (`keep_limits`); picked from a list, never typed 0 to 999 |
 | menu.create.capturelimit | `Capture Limit:` | 0 to 100 in a flag game (`ui_ctf_capturelimit` 8) | done | CAPTURE LIMIT picks `capturelimit` from a list (NONE to 100), offered in CAPTURE THE FLAG in place of FRAG LIMIT (games/shooters_edge/q3/menu/q3_pages.cpp `fill_host`, tests/shooters_edge_q3_menu_test.cpp); not kept per game type |
-| menu.create.timelimit | `Time Limit:` | 0 to 999 minutes; kept per game type (`ui_ffa_timelimit` 0, `ui_tourney_timelimit` 15, `ui_team_timelimit` 20, `ui_ctf_timelimit` 30) | missing | rank 3: ours picks TIME LIMIT from a list of eight; not kept per game type |
+| menu.create.timelimit | `Time Limit:` | 0 to 999 minutes; kept per game type (`ui_ffa_timelimit` 0, `ui_tourney_timelimit` 15, `ui_team_timelimit` 20, `ui_ctf_timelimit` 30) | missing | rank 3: kept per game type now (`keep_limits`); picked from a list, never typed 0 to 999 |
 | menu.create.nolimit | `0 = NO LIMIT` | the hint under the limits | done | S (the lists' first choice is NONE) |
 | menu.create.friendlyfire | `Friendly Fire:` | in a team game (`ui_team_friendly` 1, `ui_ctf_friendly` 0) | done | FRIENDLY FIRE sets `g_friendlyfire`, offered in TEAM DEATHMATCH and CAPTURE THE FLAG (games/shooters_edge/q3/menu/q3_pages.cpp `fill_host`); it starts from the server's setting, not a remembered one per game type |
 | menu.create.pure | `Pure Server:` | clients held to the server's packs | missing | rank 3: no row; `sv_pure` in the console (`games/shooters_edge/q3/net/q3_dedicated.cpp`) |
