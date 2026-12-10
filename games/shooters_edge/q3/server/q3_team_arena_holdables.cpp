@@ -124,10 +124,12 @@ void shake(Q3Game& g, Q3Ent& blast) {
 
 void blast_grows(Q3Game& g, Q3Ent& blast) {
   const int32_t age = blast.count += kTickMs;
-  ring(g, blast, static_cast<float>(age * kShockWidest / kBlastEndsMs), false);
+  // Each ring's reach in whole units.
+  const int32_t shock = age * kShockWidest / kBlastEndsMs;
+  ring(g, blast, static_cast<float>(shock), false);
   if (age >= kBurnFromMs) {
-    const int32_t burnt = age - kBurnFromMs;
-    ring(g, blast, static_cast<float>(burnt * kBurnWidest / (kBlastEndsMs - kBurnFromMs)), true);
+    const int32_t burn = (age - kBurnFromMs) * kBurnWidest / (kBlastEndsMs - kBurnFromMs);
+    ring(g, blast, static_cast<float>(burn), true);
   }
   if (age >= kBlastEndsMs) return q3_free(g, blast);
   blast.next_think = g.level.time + kTickMs;
