@@ -43,6 +43,8 @@ constexpr Choice kTimeLimit[] = {{"NONE", "0"},    {"5 MIN", "5"},   {"10 MIN", 
                                  {"45 MIN", "45"}, {"60 MIN", "60"}};
 // Where NEW GAME hosts: in the window, or the game's own server program (client/host_dedicated).
 constexpr Choice kServerKind[] = {{"THIS WINDOW", "window"}, {"DEDICATED", "dedicated"}};
+// Where the hosted server is found: the internet's server lists, or this network's alone.
+constexpr Choice kListed[] = {{"INTERNET", "1"}, {"LAN ONLY", "0"}};
 constexpr Choice kMaxPlayers[] = {{"2", "2"}, {"4", "4"}, {"8", "8"}, {"16", "16"}};
 // A text setting's row shows its value beside its words, cut to this many glyphs in all (the
 // classic look's label column).
@@ -279,6 +281,21 @@ constexpr Entry kEntries[] = {
      .closes = true,
      .target = Target::host,
      .field = true},
+    {.page = "host",
+     .id = "sv_pure",
+     .text = "PURE SERVER",
+     .kind = ItemKind::toggle,
+     .hint = "Players must play from the server's own packs.",
+     .needs = "sv_pure",
+     .target = Target::server},
+    {.page = "host",
+     .id = "sv_public",
+     .text = "LISTED",
+     .kind = ItemKind::choice,
+     .hint = "Told to the internet's server lists, or found only on this network.",
+     .needs = "sv_public",
+     .target = Target::server,
+     .choices = kListed},
     {.page = "host",
      .id = "server",
      .text = "SERVER",
