@@ -500,6 +500,8 @@ bool q3_brain_carrying_cubes(const Q3Brains& br, const Q3Mind& m);
 bool q3_brain_carries_cubes(const Q3Brains& br, const Q3BotEntity& e);
 // The obelisk game's enemy obelisk, when it is in sight: its entity (-1: none).
 int32_t q3_brain_obelisk_in_sight(Q3Brains& br, const Q3Mind& m);
+// The obelisk entity `n` is down, waiting to stand again (false for anything else).
+bool q3_brain_obelisk_down(const Q3Brains& br, int32_t n);
 // The base a side's team holds: its flag, or its obelisk in the obelisk games.
 bool q3_brain_base_goal(const Q3Brains& br, int32_t side, Q3BotGoal& goal);
 // The team mate (or the mind itself) carrying the one flag (-1: none known).

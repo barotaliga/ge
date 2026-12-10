@@ -456,12 +456,21 @@ sh::Vec3f aim_round_corner(Q3Brains& br, Q3Mind& m, float skill, float& accuracy
 
 }  // namespace
 
+constexpr float kObeliskAimUp = 32;  // units above an obelisk's foot a bot aims
+
 void q3_brain_aim(Q3Brains& br, Q3Mind& m) {
   const Q3BotEntity* e = q3_brain_entity(br, m.enemy);
   const Q3BotWeapon* w = q3_brain_weapon(br, m.weapon);
   if (e == nullptr || w == nullptr) return;
   float accuracy = 0, skill = 0;
   aim_traits(br, m, accuracy, skill);
+  // A thing, not a player (an obelisk): aimed at straight, a little above its foot.
+  if (m.enemy >= gc::kQ3MaxClients) {
+    m.aim_at = e->state.origin;
+    if (q3_brain_is_obelisk(br, m.enemy)) m.aim_at.z += kObeliskAimUp;
+    m.ideal = gc::q3_to_angles(m.aim_at - m.eye);
+    return;
+  }
   const float now = q3_brain_now(br);
   if (still_reacting(br, m, skill, now)) return;
   if (hidden(*e) && q3_brain_random(br) < kAim.hidden_odds) accuracy *= kAim.hidden_spoil;
@@ -496,6 +505,7 @@ void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
   const Q3BotEntity* e = q3_brain_entity(br, m.enemy);
   const Q3BotWeapon* w = q3_brain_weapon(br, m.weapon);
   if (e == nullptr || w == nullptr) return;
+  if (q3_brain_obelisk_down(br, m.enemy)) return;  // nothing to hit until it stands again
   const float now = q3_brain_now(br);
   const float react = reaction(br, m);
   if (m.enemy_seen_at > now - react || m.teleported_at > now - react) return;

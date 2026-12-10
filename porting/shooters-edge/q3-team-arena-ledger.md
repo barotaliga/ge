@@ -86,7 +86,7 @@ rank 3).
 | bots.files | `botfiles/` of the pack | its bots' characters, items, weapons and team chat for the new game types | done | hosted: read through the bots' library (q3/server/q3_mod_bots.cpp) |
 | bots.addbot | `addbot` and `bot_minplayers` with the pack's rules | its rules seat its bots | done | lab: `se-q3-mod-bots`; the dedicated server puts the rules' `addbot` back to their console (q3/net/q3_dedicated.cpp `drain`, M96c) |
 | bots.team-types | bots playing One Flag, Overload and Harvester | goals for the flag, the obelisks and the skulls | done | hosted: all three score on mpteam1 |
-| bots.ours | the pack's game types with our C++ bots on our C++ rules | | missing | rank 2: M96f |
+| bots.ours | the pack's game types with our C++ bots on our C++ rules | | done | games/shooters_edge/q3/server/q3_brain_arena.cpp (goals, held items), q3_brain_plans.cpp (the leader's orders); lab `se-q3-brain --folder=missionpack`, test `team_arenas_leader_splits_its_team_by_the_one_flag_and_the_obelisks` |
 
 ## Menus
 

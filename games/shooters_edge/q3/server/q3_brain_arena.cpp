@@ -65,6 +65,7 @@ bool named_goal(const Q3Brains& br, const std::string& name, Q3BotGoal& goal) {
 constexpr std::array<std::string_view, 3> kObeliskClass{"team_redobelisk", "team_blueobelisk",
                                                         "team_neutralobelisk"};
 constexpr float kTiedWithin = 64;
+constexpr int32_t kObeliskDown = 2;  // the marker's frame while its obelisk is down
 int32_t raised_for(const Q3Game& g, int32_t marker) {
   for (int32_t n = gc::kQ3MaxClients; n < g.level.entity_count; ++n)
     if (n != marker && g.ents[n].in_use && g.ents[n].activator == marker &&
@@ -455,6 +456,13 @@ bool q3_brain_is_obelisk(const Q3Brains& br, int32_t n) {
   Q3BotGoal goal;
   return (obelisk_goal(br, kRedObelisk, goal) && goal.entity == n) ||
          (obelisk_goal(br, kBlueObelisk, goal) && goal.entity == n);
+}
+
+bool q3_brain_obelisk_down(const Q3Brains& br, int32_t n) {
+  if (!q3_brain_is_obelisk(br, n)) return false;
+  const Q3Game& g = *br.game;
+  const int32_t marker = g.ents[n].activator;
+  return marker > 0 && marker < g.level.entity_count && g.ents[marker].s.frame == kObeliskDown;
 }
 
 void q3_brain_one_flag_call(Q3Brains& br, Q3Mind& m, int32_t call) {
