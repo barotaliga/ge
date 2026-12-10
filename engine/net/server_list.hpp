@@ -67,6 +67,16 @@ struct ServerPlayer {
   bool spectator = false;
 };
 
+// A broadcast of a server's match carried by a relay that speaks the game's own stream protocol
+// (not the engine's TV, engine/tv): where the relay listens and its stream there, as the server's
+// reply names them. A hub watches one in a page by starting its own TV node on it (hub/relays.hpp).
+struct ServerRelay {
+  std::string id;     // the stream's name or number at the relay, as the game's protocol says it
+  std::string title;  // what the relay calls it
+  Address at;         // the relay's stream port
+  int viewers = 0;
+};
+
 // What a server says about itself, in the engine's words; the game's reader fills what its
 // protocol carries and leaves the rest.
 struct ServerInfo {
@@ -82,6 +92,7 @@ struct ServerInfo {
   std::vector<std::string> mods;  // the mod packages it runs, each "name version"
   std::vector<ServerPlayer> roster;
   std::vector<std::pair<std::string, std::string>> keys;  // every key it sent, in its order
+  std::vector<ServerRelay> relays;  // the game's own relays broadcasting this match
 };
 
 // THE GAME'S PROTOCOL. Each writer returns the bytes written (at most `cap`); each reader returns

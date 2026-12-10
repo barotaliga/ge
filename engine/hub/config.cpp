@@ -119,6 +119,12 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
   number(con, "hub_demos_every", &o.demos_every, 1, kAny,
          "Seconds between looks through the demo folders.");
   text(con, "hub_games", &o.games, "The games whose servers and demos are shown (\"\": all).");
+  integer(con, "hub_relays", &o.relays, 0, 64,
+          "TV nodes the hub may start at once on other relays' broadcasts (0: none).");
+  integer(con, "hub_relay_port", &o.relay_port, 1, 65400,
+          "The first port of those TV nodes; each takes two from here.");
+  number(con, "hub_relay_idle", &o.relay_idle_s, 10, kAny,
+         "Seconds one of them runs with no viewer before it is stopped.");
 }
 
 std::string hub_cfg_path(const std::vector<std::string>& args) {

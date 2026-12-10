@@ -25,6 +25,7 @@
 #include "hub/demo_folders.hpp"
 #include "hub/http.hpp"
 #include "hub/poller.hpp"
+#include "hub/relays.hpp"
 #include "hub/stills.hpp"
 #include "hub/watch.hpp"
 #include "net/address.hpp"
@@ -32,6 +33,7 @@
 #include "net/rendezvous.hpp"
 #include "net/transport.hpp"
 #include "net/udp_socket.hpp"
+#include "server/process.hpp"
 
 namespace ge::hub {
 
@@ -130,6 +132,14 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
       ok = number(value, out.demos_every) && out.demos_every >= 1;
     } else if (key == "--games") {
       out.games = value;
+    } else if (key == "--relays") {
+      ok = number(value, d) && d >= 0 && d <= 64 && d == static_cast<int>(d);
+      out.relays = static_cast<int>(d);
+    } else if (key == "--relay-port") {
+      ok = number(value, d) && d >= 1 && d <= 65400 && d == static_cast<int>(d);
+      out.relay_port = static_cast<int>(d);
+    } else if (key == "--relay-idle") {
+      ok = number(value, out.relay_idle_s) && out.relay_idle_s >= 10;
     } else if (key == "--cfg") {
       continue;  // read before the flags (config.hpp)
     } else if (key == "--for") {
@@ -220,6 +230,12 @@ std::string hub_help(const HubSpec& spec) {
          (spec.games.empty() ? std::string(" (this hub has one)")
                              : " (" + join_words(spec.games) + "; default all)") +
          "\n"
+         "  --relays=<n>              TV nodes the hub may start at once on the broadcasts of "
+         "relays the game's own servers name, so a visitor watches them in the page (default 4; "
+         "0 none)\n"
+         "  --relay-port=<n>          the first port of those TV nodes, two each (default 27970)\n"
+         "  --relay-idle=<s>          one of them with no viewer this long is stopped (default "
+         "120)\n"
          "  --cfg=<file>              the settings file read first (default hub.cfg in the "
          "folder the hub starts in): each flag is a setting there, hub_ and the name with _ for "
          "- (hub_http 28080), the flags winning\n"
@@ -497,6 +513,24 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     browse_init(browse, bc, spec.browse, browse_port, 0);
     http.results = &browse.results;
   }
+  // THE HUB'S OWN RELAYS (relays.hpp): only where the game's own servers are read and the game
+  // can carry another relay's broadcast.
+  Relays relays;
+  if (browsing && o.relays > 0 && spec.relay_args && !spec.relay_program.empty()) {
+    RelayConfig rc;
+    rc.most = o.relays;
+    rc.first_port = o.relay_port;
+    rc.idle_us = static_cast<int64_t>(o.relay_idle_s * 1e6);
+    rc.program = ge::server::program_path(ge::server::self_dir(argv[0]), spec.relay_program);
+    relays_init(relays, rc, spec);
+    http.relays = true;
+    http.own = [&](std::string_view target, int64_t at_us, Answer& out) {
+      return relay_answer(relays, p, site_spec, target, at_us, out);
+    };
+    std::printf("%s_hub: up to %d relays' broadcasts carried by %s on ports %d-%d\n",
+                spec.id.c_str(), o.relays, rc.program.c_str(), o.relay_port,
+                o.relay_port + 2 * o.relays - 1);
+  }
   std::printf("%s_hub: reading %zu master(s) and %zu of the game's own, serving http://%s/\n",
               spec.id.c_str(), pc.masters.size(), bc.masters.size() + bc.servers.size(),
               gn::to_string(http_at).c_str());
@@ -564,6 +598,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
         }
       }
     }
+    if (!relays.runs.empty()) relays_update(relays, p, now);
     http_update(http, p, site_spec, now);
     if (now >= next_line) {
       std::printf(
@@ -587,6 +622,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
+  relays_stop_all(relays, p);
   close_accounts();
   http_close(http);
   close_rendezvous();

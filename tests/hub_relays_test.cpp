@@ -1,0 +1,262 @@
+// engine/hub/relays.hpp: the hub's own relays. A server that names a relay gets one TV node started
+// on the first ask with the game's arguments and two ports of its own; a second ask renews it; the
+// pool refuses past its size; a node pinned on the poller and its viewers keep it; idle, ended
+// and silent nodes are stopped and unpinned with the reason kept for the page; the /relay page
+// waits, then sends the reader to the Watch page once the broadcast is on the server's card; the
+// servers page offers that Watch only when the pool is on.
+//
+// ge:summary Test: the hub's own relays (start, renew, pool cap, idle, ended, silent, the page)
+// ge:keywords test hub relays relay qtv pool idle stop pin page watch
+// ge:skill net testing
+#include "hub/relays.hpp"
+
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "hub/pages.hpp"
+#include "hub/spec.hpp"
+
+using namespace ge::net;
+using namespace ge::hub;
+
+namespace {
+
+constexpr int64_t kS = 1'000'000;
+
+HubSpec spec() {
+  HubSpec s;
+  s.game = "Test Game";
+  s.id = "test_game";
+  s.relay_program = "tvnode";
+  s.relay_args = [](const RelayAsk& a) {
+    return std::vector<std::string>{"--port=" + std::to_string(a.port),
+                                    "--web=" + std::to_string(a.web_port),
+                                    "--relay=" + to_string(a.relay.at), "--stream=" + a.relay.id,
+                                    "--source=" + to_string(a.server)};
+  };
+  return s;
+}
+
+HubNode server(uint32_t at, bool with_relay) {
+  HubNode n;
+  n.address = sim_address(at, 27500);
+  n.kind = NodeKind::game;
+  n.listed = n.have = true;
+  n.status.name = "Duel <" + std::to_string(at) + ">";
+  n.status.map = "dm2";
+  n.status.max_players = 2;
+  StatusPlayer pl;
+  pl.name = "someone";
+  n.status.players.push_back(pl);
+  if (with_relay) {
+    ServerRelay r;
+    r.id = "7";
+    r.title = "Duel cup";
+    r.at = sim_address(at, 28000);
+    r.viewers = 3;
+    n.relays.push_back(r);
+  }
+  return n;
+}
+
+struct Fake {
+  std::vector<std::vector<std::string>> spawned;
+  std::vector<long> stopped;
+  std::vector<long> dead;
+  long next_pid = 100;
+  bool refuse = false;
+};
+
+Relays pool(Fake& f, int most) {
+  Relays r;
+  r.spawn = [&f](const std::vector<std::string>& argv, const std::string&, long& pid,
+                 std::string& error) {
+    if (f.refuse) {
+      error = "no such program";
+      return false;
+    }
+    f.spawned.push_back(argv);
+    pid = f.next_pid++;
+    return true;
+  };
+  r.alive = [&f](long pid) {
+    for (long d : f.dead)
+      if (d == pid) return false;
+    return true;
+  };
+  r.stop = [&f](long pid) { f.stopped.push_back(pid); };
+  RelayConfig c;
+  c.most = most;
+  c.first_port = 27970;
+  c.idle_us = 60 * kS;
+  c.start_us = 20 * kS;
+  c.program = "/bin/tvnode";
+  relays_init(r, c, spec());
+  return r;
+}
+
+Poller poller() {
+  Poller p;
+  p.config.max_nodes = 64;
+  p.nodes.push_back(server(10, true));
+  p.nodes.push_back(server(11, true));
+  p.nodes.push_back(server(12, false));
+  return p;
+}
+
+// The pinned node of a run answers, with `viewers` people watching through it.
+void answer(Poller& p, const RelayRun& run, int viewers) {
+  for (HubNode& n : p.nodes) {
+    if (!(n.address == run.node)) continue;
+    n.have = true;
+    n.kind = NodeKind::tv;
+    n.status.keys = {{"viewers", std::to_string(viewers)}};
+  }
+}
+
+}  // namespace
+
+TEST(starts_on_first_ask_and_renews) {
+  Fake f;
+  Relays r = pool(f, 2);
+  Poller p = poller();
+  std::string error;
+  const RelayRun* run = relays_want(r, p, p.nodes[0], 1 * kS, error);
+  CHECK(run != nullptr);
+  CHECK(f.spawned.size() == 1);
+  CHECK(f.spawned[0].front() == "/bin/tvnode");
+  CHECK(f.spawned[0][1] == "--port=27970");
+  CHECK(f.spawned[0][2] == "--web=27971");
+  CHECK(f.spawned[0][4] == "--stream=7");
+  CHECK(poller_find(p, run->node) != nullptr);
+  CHECK(poller_find(p, run->node)->pinned);
+  // A second ask is the same run.
+  const RelayRun* again = relays_want(r, p, p.nodes[0], 5 * kS, error);
+  CHECK(again == &r.runs.front());
+  CHECK(f.spawned.size() == 1);
+  CHECK(r.runs.front().wanted_us == 5 * kS);
+}
+
+TEST(pool_refuses_past_size_and_no_relay) {
+  Fake f;
+  Relays r = pool(f, 1);
+  Poller p = poller();
+  std::string error;
+  CHECK(relays_want(r, p, p.nodes[0], kS, error) != nullptr);
+  CHECK(relays_want(r, p, p.nodes[1], kS, error) == nullptr);
+  CHECK(error.find("as many as it may") != std::string::npos);
+  CHECK(r.stats.refused == 1);
+  CHECK(relays_want(r, p, p.nodes[2], kS, error) == nullptr);
+  CHECK(error.find("names no relay") != std::string::npos);
+  CHECK(!relays_offered(r, p.nodes[2]));
+  CHECK(relays_offered(r, p.nodes[0]));
+}
+
+TEST(viewers_keep_idle_stops_ports_free) {
+  Fake f;
+  Relays r = pool(f, 2);
+  Poller p = poller();
+  std::string error;
+  const RelayRun* run = relays_want(r, p, p.nodes[0], 0, error);
+  const Address node = run->node;
+  answer(p, *run, 2);
+  relays_update(r, p, 50 * kS);
+  CHECK(r.runs.size() == 1);
+  CHECK(r.runs.front().answered);
+  relays_update(r, p, 100 * kS);  // viewers renew it
+  CHECK(r.runs.size() == 1);
+  answer(p, r.runs.front(), 0);
+  relays_update(r, p, 159 * kS);
+  CHECK(r.runs.size() == 1);
+  relays_update(r, p, 161 * kS);
+  CHECK(r.runs.empty());
+  CHECK(f.stopped.size() == 1);
+  CHECK(poller_find(p, node) == nullptr);
+  CHECK(r.stats.stopped_idle == 1);
+  CHECK(r.failed.empty());  // idle is no failure
+  run = relays_want(r, p, p.nodes[1], 170 * kS, error);
+  CHECK(run != nullptr);
+  CHECK(run->port == 27970);
+}
+
+TEST(ended_or_silent_stopped_reason_kept) {
+  Fake f;
+  Relays r = pool(f, 2);
+  Poller p = poller();
+  std::string error;
+  relays_want(r, p, p.nodes[0], 0, error);
+  relays_want(r, p, p.nodes[1], 0, error);
+  f.dead.push_back(r.runs.front().pid);
+  relays_update(r, p, kS);
+  CHECK(r.runs.size() == 1);
+  CHECK(r.stats.ended == 1);
+  relays_update(r, p, 21 * kS);  // never answered
+  CHECK(r.runs.empty());
+  CHECK(r.stats.silent == 1);
+  CHECK(r.failed.size() == 2);
+  CHECK(r.failed[1].second.find("did not answer") != std::string::npos);
+  f.refuse = true;
+  CHECK(relays_want(r, p, p.nodes[0], 30 * kS, error) == nullptr);
+  CHECK(error.find("no such program") != std::string::npos);
+}
+
+TEST(page_waits_says_why_and_sends_on) {
+  Fake f;
+  Relays r = pool(f, 1);
+  Poller p = poller();
+  const HubSpec s = spec();
+  Answer a;
+  CHECK(!relay_answer(r, p, s, "/watch/x/0", 0, a));
+  CHECK(relay_answer(r, p, s, "/relay/" + to_string(p.nodes[0].address), 0, a));
+  CHECK(a.code == 200);
+  CHECK(a.body.find("Starting the broadcast") != std::string::npos);
+  CHECK(a.body.find("Duel cup") != std::string::npos);
+  CHECK(a.body.find("Duel &lt;10&gt;") != std::string::npos);
+  CHECK(f.spawned.size() == 1);
+  // The pool is full: the second server's page says so.
+  CHECK(relay_answer(r, p, s, "/relay/" + to_string(p.nodes[1].address), 0, a));
+  CHECK(a.code == 503);
+  CHECK(a.body.find("as many as it may") != std::string::npos);
+  // No such server.
+  CHECK(relay_answer(r, p, s, "/relay/1.2.3.4:5", 0, a));
+  CHECK(a.code == 404);
+  // The broadcast reached the server's card: on to its Watch page.
+  StatusStream st;
+  st.node = r.runs.front().node;
+  st.stream = 1;
+  p.nodes[0].status.streams.push_back(st);
+  CHECK(relay_answer(r, p, s, "/relay/" + to_string(p.nodes[0].address), kS, a));
+  CHECK(a.code == 200);
+  CHECK(a.body.find("url=/watch/" + to_string(st.node) + "/1") != std::string::npos);
+}
+
+TEST(failed_relay_restarts_only_when_asked) {
+  Fake f;
+  Relays r = pool(f, 1);
+  Poller p = poller();
+  const HubSpec s = spec();
+  std::string error;
+  relays_want(r, p, p.nodes[0], 0, error);
+  f.dead.push_back(r.runs.front().pid);
+  relays_update(r, p, kS);
+  Answer a;
+  const std::string at = to_string(p.nodes[0].address);
+  CHECK(relay_answer(r, p, s, "/relay/" + at, 2 * kS, a));
+  CHECK(a.code == 503);
+  CHECK(a.body.find("Try again") != std::string::npos);
+  CHECK(f.spawned.size() == 1);
+  CHECK(relay_answer(r, p, s, "/relay/" + at + "?again=1", 3 * kS, a));
+  CHECK(a.code == 200);
+  CHECK(f.spawned.size() == 2);
+}
+
+TEST(servers_page_offers_relay_watch_when_on) {
+  Poller p = poller();
+  const HubSpec s = spec();
+  const std::string off = servers_page(p, s, "", 0, nullptr, false);
+  const std::string on = servers_page(p, s, "", 0, nullptr, true);
+  CHECK(off.find("/relay/") == std::string::npos);
+  CHECK(on.find("/relay/" + to_string(p.nodes[0].address)) != std::string::npos);
+  CHECK(on.find("/relay/" + to_string(p.nodes[2].address)) == std::string::npos);
+}

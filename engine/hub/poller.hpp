@@ -31,6 +31,7 @@
 
 #include "net/address.hpp"
 #include "net/master.hpp"
+#include "net/server_list.hpp"
 #include "net/status.hpp"
 #include "net/transport.hpp"
 
@@ -71,6 +72,9 @@ struct HubNode {
   bool browsed = false;      // read by the game's own protocol (browse.hpp), never asked here
   bool pinned = false;       // named by hand (`PollerConfig::servers`): never dropped
   bool hidden = false;       // its record is of a game the hub does not show (`shown`)
+  // The game's own relays broadcasting its match (browse.hpp: read by the game's status query);
+  // a hub with relays on (relays.hpp) starts its own TV node on one when a visitor asks.
+  std::vector<net::ServerRelay> relays;
 };
 
 struct PollerStats {
@@ -111,6 +115,11 @@ inline constexpr uint8_t kStreamNamedByNode = 0x80;
 // those of the last call taken off first; `poller_update` calls it. A source on loopback or
 // "any" is the TV node's own host.
 void poller_attach_broadcasts(Poller& p);
+// A node asked for its record by hand from now on, as `PollerConfig::servers` are (a TV node the
+// hub started itself, relays.hpp); false when the hub holds as many nodes as it may. Pinned
+// already: nothing changes. `poller_unpin` drops it again.
+bool poller_pin(Poller& p, const net::Address& address, int64_t now_us);
+void poller_unpin(Poller& p, const net::Address& address);
 
 // Whether the hub shows a record (`PollerConfig::shown`).
 bool record_shown(const Poller& p, const net::Status& s);
