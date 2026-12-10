@@ -238,6 +238,9 @@ constexpr Class kClasses[] = {
     {"team_CTF_blueplayer", q3_sp_nothing},
     {"team_CTF_redspawn", q3_sp_nothing},
     {"team_CTF_bluespawn", q3_sp_nothing},
+    {"team_redobelisk", q3_sp_obelisk},
+    {"team_blueobelisk", q3_sp_obelisk},
+    {"team_neutralobelisk", q3_sp_obelisk},
     {"item_botroam", q3_sp_nothing},
 };
 

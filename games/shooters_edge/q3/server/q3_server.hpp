@@ -170,6 +170,8 @@ void q3_borrowed_after(Q3Server& s);
 // field of `set` the rules read: for any server that holds the rules (the runner's own are these
 // and its frame rate and seats).
 void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set);
+// Team Arena's own among them (q3_team_arena_settings.cpp).
+void q3_bind_team_arena_settings(ge::console::Cvars& cvars, Q3Settings& set);
 // The items a server keeps out of its maps, read as a map starts: every setting of the config's
 // own named `disable_<item class>` that is not 0 (`set disable_weapon_bfg 1`); and whose weapons
 // the slots fire (`sv_wear`, q3_worn_arms.hpp).

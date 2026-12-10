@@ -1,0 +1,53 @@
+// Team Arena's own settings of the rules (q3_obelisks.cpp reads them): Overload's obelisks and
+// Harvester's cubes, each bound by the name the pack's configs set it by.
+//
+// ge:summary Team Arena's rules settings: obelisk health, regrowth, respawn, cube time
+// ge:keywords q3 team-arena settings cvars g_obeliskhealth g_obeliskregenperiod
+// ge:keywords g_obeliskregenamount g_obeliskrespawndelay g_cubetimeout overload harvester
+// ge:skill shooter classic console
+// ge:test tests/shooters_edge_q3_game_test.cpp
+#include "shooters_edge/q3/server/q3_server.hpp"
+
+namespace shooters_edge::server {
+
+namespace con = ge::console;
+
+void q3_bind_team_arena_settings(con::Cvars& c, Q3Settings& set) {
+  c.bind({.name = "g_obeliskhealth",
+          .fallback = "2500",
+          .flags = con::kServer,
+          .help = "Team Arena's Overload: the health each side's obelisk stands with.",
+          .values = "2500 by default",
+          .related = "g_obeliskregenperiod g_obeliskregenamount g_obeliskrespawndelay"},
+         &set.obelisk_health);
+  c.bind({.name = "g_obeliskregenperiod",
+          .fallback = "1",
+          .flags = con::kServer,
+          .help = "Team Arena's Overload: the seconds between an obelisk's regrowths.",
+          .values = "1 by default",
+          .related = "g_obeliskregenamount g_obeliskhealth"},
+         &set.obelisk_regen_period);
+  c.bind({.name = "g_obeliskregenamount",
+          .fallback = "15",
+          .flags = con::kServer,
+          .help = "Team Arena's Overload: the health an obelisk grows back each time.",
+          .values = "15 by default",
+          .related = "g_obeliskregenperiod g_obeliskhealth"},
+         &set.obelisk_regen_amount);
+  c.bind({.name = "g_obeliskrespawndelay",
+          .fallback = "10",
+          .flags = con::kServer | con::kServerInfo,
+          .help = "Team Arena's Overload: the seconds a destroyed obelisk stays down.",
+          .values = "10 by default",
+          .related = "g_obeliskhealth"},
+         &set.obelisk_respawn_delay);
+  c.bind({.name = "g_cubetimeout",
+          .fallback = "30",
+          .flags = con::kServer,
+          .help = "Team Arena's Harvester: the seconds a cube lies before it fades.",
+          .values = "30 by default",
+          .related = "g_gametype"},
+         &set.cube_timeout);
+}
+
+}  // namespace shooters_edge::server
