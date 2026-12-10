@@ -92,8 +92,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cl_paused | `cl_paused 0` | read-only: the game is paused (the menu is up in a local game); hides the scoreboard | done | read by `q3_game_screen.cpp`: no board while it is 1 (set by `menupause`) |
 | cvar.com_blood | `com_blood 1` | blood where a body is struck and the pieces of one that bursts | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3/defs/q3_fx_switches.hpp` |
 | cvar.g_synchronousclients | `g_synchronousClients 0` | read from the server: moves are run on the server's clock, so nothing is run ahead | done | read from the system info; on, the player is drawn as sent, never run ahead (`Q3Remote::synchronous`) |
-| cvar.cg_cameraorbit | `cg_cameraOrbit 0` | the third-person eye circles the figure at this many degrees a step (cheat) | missing | rank 3: no setting |
-| cvar.cg_cameraorbitdelay | `cg_cameraOrbitDelay 50` | milliseconds between the circling eye's steps | missing | rank 3: no setting |
+| cvar.cg_cameraorbit | `cg_cameraOrbit 0` | the third-person eye circles the figure at this many degrees a step (cheat) | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
+| cvar.cg_cameraorbitdelay | `cg_cameraOrbitDelay 50` | milliseconds between the circling eye's steps | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
 | cvar.cg_timescalefadeend | `cg_timescaleFadeEnd 1` | the game speed a fade ends at | missing | rank 3: no setting |
 | cvar.cg_timescalefadespeed | `cg_timescaleFadeSpeed 0` | how fast the game speed fades to its end | missing | rank 3: no setting |
 | cvar.timescale | `timescale 1` | the game's speed (the client game moves it during a fade) | missing | rank 3: verify: the fade is not played; `timescale` itself is the engine reader's |
@@ -173,7 +173,7 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.vtell_target | `vtell_target <id>` | a voice chat to the player under the crosshair (Team Arena's voices) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
 | cmd.vtell_attacker | `vtell_attacker <id>` | a voice chat to the last attacker (Team Arena's voices) | not-taken | our design: as `vtell_target` |
 | cmd.tcmd | `tcmd` | a command sent to the game with the crosshair's player as its target (`gc <n> <order>`) | done | `tcmd <order>` sends `gc <n> <order>` for the player aimed at; nobody aimed at sends nothing (also for the first client, whom the original passed over) |
-| cmd.startorbit | `startOrbit` | starts the circling third-person eye (after a single-player match) | missing | rank 3: no such command |
+| cmd.startorbit | `startOrbit` | starts the circling third-person eye (after a single-player match) | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
 | cmd.loaddeferred | `loaddeferred` | loads the figures put off since they joined | missing | rank 3: no such command; ours reads late figures when the world is read again |
 | cmd.fwd.kill | `kill` | sent to the server: the player dies | done | `games/shooters_edge/q1/net/qw_remote_words.cpp` (a word the window does not know goes to the server joined) |
 | cmd.fwd.say | `say <text>` | sent to the server: a chat line to all | done | `games/shooters_edge/client/team_chat.cpp`, `net/window_words.cpp` |
