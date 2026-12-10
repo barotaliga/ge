@@ -31,7 +31,10 @@ bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
 FrameThings frame_things(const DemoState& s) {
   const Q3DemoView* view = q3_demo_view(s);
   if (view == nullptr) return {};
-  return {.q3 = &view->scene, .figures = s.figures, .skins = s.skins};
+  return {.q3 = &view->scene,
+          .figures = s.figures,
+          .skins = s.skins,
+          .material_swaps = view->material_swaps};
 }
 
 }  // namespace

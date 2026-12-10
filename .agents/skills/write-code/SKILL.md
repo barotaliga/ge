@@ -41,11 +41,12 @@ source is written, commented and tagged as if it had been written here first:
 - **Files of 500 to 800 lines; over 1000 is split; 2000 is the hard cap.** A file past 1000
   lines is split by subject into files of 500 to 800 lines (the maintainer's rule, 2026-12-10):
   the 2000 cap is the backstop that fails the build, never the size to aim for.
-  `tools/check-agents.sh` warns about a file past 1000 lines (M97e: the warning to say 500 to 800 too) and fails one past 2000, unless it
+  `tools/check-agents.sh` warns about a file past 1000 lines and fails one past 2000, unless it
   carries `agents:allow-large-file: <reason>` (generated data, a vendored library). Split along
   the file's own subjects (a page of the menu, a family of monsters, a pass of the draw), each
   new file with its own `ge:` tags and test line, and in a PR of its own: a split changes no
-  behaviour and moves no golden or digest. The files over 1000 today are rows M97e1-M97e3.
+  behaviour and moves no golden or digest. How to split one is the `split-big-files` skill, which the check and the size hook
+  (`tools/size-guard.mjs`, after every Edit or Write) name.
 - **Headers declare the whole API with comments.** Small hot math is `inline` in the
   header. Everything else is declared in `.hpp` and defined in `.cpp`.
 - **Names**: `snake_case` for files, functions and variables; `PascalCase` for types;

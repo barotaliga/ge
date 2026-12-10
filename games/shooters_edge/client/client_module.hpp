@@ -96,6 +96,7 @@ struct JoinedRecord;
 struct FrameThings {
   const Q3Scene* q3 = nullptr;
   std::span<const std::string> figures, skins;
+  std::string_view material_swaps;  // the map materials the rules swap now (46 maps)
 };
 
 struct ClientModule {

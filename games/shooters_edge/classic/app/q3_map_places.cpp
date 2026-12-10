@@ -96,4 +96,76 @@ std::vector<ba::PortalPlace> q3_rest_portals(const brush::Map& map) {
   return out;
 }
 
+namespace {
+
+// A material's name as a lookup holds it: lower case, the extension dropped.
+std::string looked_up(std::string_view name) {
+  std::string out(name);
+  for (char& c : out) c = (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
+  const size_t dot = out.rfind('.');
+  if (dot != std::string::npos && out.find('/', dot) == std::string::npos) out.resize(dot);
+  return out;
+}
+
+// The team textures the teams' names repaint, each team's two.
+constexpr std::string_view kTeamTextures[] = {"textures/ctf2/redteam01", "textures/ctf2/redteam02",
+                                              "textures/ctf2/blueteam01",
+                                              "textures/ctf2/blueteam02"};
+
+}  // namespace
+
+std::vector<std::string> q3_swap_targets(const brush::Map& map,
+                                         std::span<const std::string> team_pictures) {
+  std::vector<std::string> out;
+  const auto add = [&out](std::string_view name) {
+    std::string held = looked_up(name);
+    if (!held.empty() && std::find(out.begin(), out.end(), held) == out.end())
+      out.push_back(std::move(held));
+  };
+  for (const brush::Entity& e : map.entities) add(e.get_any_case("targetShaderNewName"));
+  const bool teams = std::any_of(map.textures.begin(), map.textures.end(), [](const auto& t) {
+    return std::find(std::begin(kTeamTextures), std::end(kTeamTextures), looked_up(t.name)) !=
+           std::end(kTeamTextures);
+  });
+  if (teams)
+    for (const std::string& picture : team_pictures) add(picture);
+  return out;
+}
+
+std::vector<Q3MaterialSwap> q3_read_swaps(std::string_view text) {
+  std::vector<Q3MaterialSwap> out;
+  while (!text.empty()) {
+    const size_t end = std::min(text.find('@'), text.size());
+    const std::string_view piece = text.substr(0, end);
+    text.remove_prefix(std::min(end + 1, text.size()));
+    const size_t equals = piece.find('=');
+    if (equals == std::string_view::npos) continue;
+    const size_t colon = std::min(piece.find(':', equals), piece.size());
+    Q3MaterialSwap swap;
+    swap.from = looked_up(piece.substr(0, equals));
+    swap.to = looked_up(piece.substr(equals + 1, colon - equals - 1));
+    if (colon < piece.size())
+      swap.since = float(std::strtod(std::string(piece.substr(colon + 1)).c_str(), nullptr));
+    if (!swap.from.empty() && !swap.to.empty()) out.push_back(std::move(swap));
+  }
+  return out;
+}
+
+std::vector<ba::MaterialSwap> q3_swap_rows(const ba::MaterialScene& scene,
+                                           std::span<const Q3MaterialSwap> swaps) {
+  std::vector<ba::MaterialSwap> out;
+  for (const Q3MaterialSwap& swap : swaps) {
+    uint32_t to = ~0u;
+    for (const auto& [name, row] : scene.entity_materials)
+      if (looked_up(name) == swap.to) to = row;
+    for (uint32_t row = 0; row < scene.materials.size() && to == ~0u; ++row)
+      if (scene.materials[row].material.name == swap.to) to = row;
+    if (to == ~0u) continue;
+    for (uint32_t row = 0; row < scene.materials.size(); ++row)
+      if (row != to && scene.materials[row].material.name == swap.from)
+        out.push_back({.from = row, .to = to, .clock_from = swap.since});
+  }
+  return out;
+}
+
 }  // namespace ge::classic::app
