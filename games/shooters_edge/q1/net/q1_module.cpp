@@ -1,0 +1,148 @@
+// Quake's row of the game modules' network table (net/net_module.hpp): QuakeWorld's server game,
+// which the dedicated server runs; the window joined to a QuakeWorld server or to a Quake server
+// of protocol 15 (q1_join.hpp: the start, the step, the user info, `user`, the net graph and its
+// icon); and the match recorded on its server (its phase, the facts a file is named by, the input
+// kept beside it). Its TV node is the shared relay the TV program opens itself.
+//
+// ge:summary Quake's row of the network module table: its server game and the window's join
+// ge:keywords net-module q1 module-row server-game quake-join qwd match-facts
+// ge:skill shooter net
+// ge:test tests/shooters_edge_game_module_test.cpp
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "shooters_edge/classic/rulesets.hpp"
+#include "shooters_edge/client/match_name.hpp"
+#include "shooters_edge/net/match_record.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_login.hpp"
+
+namespace shooters_edge::net {
+
+namespace {
+
+constexpr int kTvPort = 27900;  // the TV node's face when none is given
+
+void* on_new() { return new Q1Join(); }
+void on_free(void* state) { delete static_cast<Q1Join*>(state); }
+
+std::vector<uint8_t> record_tail() { return {}; }
+
+std::string record_stopped(const std::string& path, int64_t bytes) {
+  return "Recorded " + path + " (" + std::to_string(bytes / 1024) + " KiB).";
+}
+
+// `stop`'s line: the file and its size, and the player's input kept beside a plain recording.
+std::string record_closed(Remote& r, const std::string& path, int64_t bytes, bool plain) {
+  const long kib = std::lround(static_cast<double>(bytes) / 1024);
+  std::string line = "Recorded " + path + " (" + std::to_string(kib) +
+                     " KiB). Play it with playdemo " + path + ".";
+  std::filesystem::path ged;
+  std::string error;
+  if (plain && remote_write_inputs(r, path, ged, error))
+    line += " Your input is in " + ged.string() + ".";
+  else if (plain)
+    line += " Your input could not be kept: " + error;
+  return line;
+}
+
+std::string account_tag(const Remote& r) {
+  return info_get(q1_join(r).end.serverinfo, kAccountKeyInfo);
+}
+
+bool match_phase(const Remote& r, std::string& status) {
+  status = info_get(q1_join(r).end.serverinfo, "status");
+  return true;
+}
+
+void match_facts(const Remote& r, client::MatchFacts& f) {
+  const QwClientEnd& e = q1_join(r).end;
+  for (const std::string& u : e.userinfos) {
+    client::NamedPlayer p;
+    p.name = info_get(u, "name");
+    p.team = info_get(u, "team");
+    p.spectator = !info_get(u, "*spectator").empty() && info_get(u, "*spectator") != "0";
+    f.players.push_back(p);
+  }
+  f.me = e.playernum;
+  f.spectating = e.cfg.spectator;
+  f.map = r.demo.state.map;
+  f.gamedir = e.gamedir.empty() ? "qw" : e.gamedir;
+  const auto num = [&](const char* key, int fallback) {
+    const std::string v = info_get(e.serverinfo, key);
+    return v.empty() ? fallback : std::atoi(v.c_str());
+  };
+  f.teamplay = num("teamplay", 0);
+  f.timelimit = num("timelimit", 0);
+  f.fraglimit = num("fraglimit", 0);
+  f.deathmatch = num("deathmatch", 1);
+  f.race = !f.map.empty() && info_get(e.serverinfo, "race") == f.map;
+}
+
+std::string no_weapon_command(int) { return {}; }
+void no_settings(Remote&, const std::function<std::string(const char*, const char*)>&) {}
+std::string no_frame(Remote&, double, std::vector<std::string>&) { return {}; }
+void no_teleporters(Remote&, const ge::brush::Map*) {}
+void no_world(Remote&, const ge::brush::Map*) {}
+
+}  // namespace
+
+extern const NetModule q1_net_module;
+const NetModule q1_net_module{
+    .id = "q1",
+    .name = "Quake",
+    .server_game = &qw_game,
+    .tv_port = kTvPort,
+    .tv_open = nullptr,  // the TV program opens the shared relay for Quake itself
+    .port = kPortServer,
+    .rcon_unjoined = "You must either be connected or set rcon_address to send rcon commands.",
+    .connect_second = "Second argument to connect is ignored.",
+    .record_ext = "qwd",
+    .base_folder = "qw",
+    .record_tail = &record_tail,
+    .record_stopped = &record_stopped,
+    .login_by_message = false,
+    .stuffed_local = false,
+    .proxy_chain = true,
+    .rulesets = &ge::classic::qw_rulesets,
+    .remote_new = &on_new,
+    .remote_free = &on_free,
+    .remote_start = &q1_remote_start,
+    .remote_step = &q1_remote_step,
+    .remote_stop = &q1_remote_stop,
+    .remote_end = &q1_remote_end,
+    .remote_command = &q1_remote_command,
+    .remote_foot = &q1_remote_foot,
+    .remote_live_mic = &q1_remote_live_mic,
+    .remote_spectator = &q1_remote_spectator,
+    .remote_user_info = &q1_remote_user_info,
+    .weapon_command = &no_weapon_command,
+    .remote_commands = &q1_remote_commands,
+    .remote_settings = &no_settings,
+    .remote_frame = &no_frame,
+    .remote_status = &q1_remote_status,
+    .remote_teleporters = &no_teleporters,
+    .remote_world = &no_world,
+    .quirks =
+        {
+            .client_port = false,
+            .skins_by_look = false,
+            .counts_unanswered = false,
+            .rules_words = false,
+            .net_graph = &q1_remote_net,
+            .net_icon = &q1_remote_trouble,
+            .each_frame = &q1_remote_console,
+            .account_tag = &account_tag,
+            .phase = &match_phase,
+            .facts = &match_facts,
+            .closed_line = &record_closed,
+        },
+};
+
+}  // namespace shooters_edge::net

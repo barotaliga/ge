@@ -39,6 +39,7 @@
 #include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
@@ -258,18 +259,18 @@ Session run_session(uint32_t seed, double seconds, double login_time_s) {
           ours->login->fresh_ctx = &fresh_n;
         }
         if (next_typed[i] < p.typed.size() && t >= p.typed[next_typed[i]].first &&
-            ours->end.stage == se::ClientStage::active) {
+            shooters_edge::net::q1_join(*ours).end.stage == se::ClientStage::active) {
           const std::string& line = p.typed[next_typed[i]].second;
           p.console.push_back("]" + (line.rfind("say ", 0) == 0 ? line.substr(4) : line));
-          se::client_command(ours->end, line);
+          se::client_command(shooters_edge::net::q1_join(*ours).end, line);
           next_typed[i]++;
         }
         se::remote_step(*ours, s[0].frame_s, ours_said);
         // The console: what the client said, then what the server printed, as they came.
         for (std::string& line : ours_said) p.console.push_back(line);
         ours_said.clear();
-        for (; ours_heard < ours->end.prints.size(); ours_heard++) {
-          std::string line = ours->end.prints[ours_heard];
+        for (; ours_heard < shooters_edge::net::q1_join(*ours).end.prints.size(); ours_heard++) {
+          std::string line = shooters_edge::net::q1_join(*ours).end.prints[ours_heard];
           while (!line.empty() && line.back() == '\n') line.pop_back();
           p.console.push_back(line);
         }
@@ -317,7 +318,7 @@ Session run_session(uint32_t seed, double seconds, double login_time_s) {
   const std::vector<std::string> codes = {niclas_own, ann_own, niclas_master};
   for (size_t i = 0; i < n; i++) {
     Player& p = r.players[i];
-    const se::QwClientEnd& e = p.ours ? ours->end : ends[i];
+    const se::QwClientEnd& e = p.ours ? shooters_edge::net::q1_join(*ours).end : ends[i];
     p.dropped = e.stage != se::ClientStage::active;
     if (e.playernum >= 0 && e.playernum < 32) {
       // As another client on its server sees it: the first other player's view of this seat.

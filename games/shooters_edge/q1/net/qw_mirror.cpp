@@ -200,7 +200,7 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
   // The newest frame's entities (and, with `baselines`, the rest at their baselines).
   const ClientFrame* f = nullptr;
   if (c.valid_frame >= 0) {
-    const ClientFrame& vf = c.frames[c.valid_frame & 63];
+    const ClientFrame& vf = c.ring[c.valid_frame & 63];
     if (vf.valid && vf.sequence == static_cast<uint32_t>(c.valid_frame)) f = &vf;
   }
   m.entities_sent = 0;

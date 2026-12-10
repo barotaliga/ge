@@ -742,7 +742,7 @@ void on_entities(QwClientEnd& c, gn::Reader& r, bool delta) {
   if (delta) {
     const auto b = static_cast<uint32_t>(read_byte(r));
     const uint32_t full = seq - ((seq - b) & 0xffu);
-    const ClientFrame& f = c.frames[full & 63];
+    const ClientFrame& f = c.ring[full & 63];
     if (f.valid && f.sequence == full)
       from = &f.ents;
     else
@@ -754,7 +754,7 @@ void on_entities(QwClientEnd& c, gn::Reader& r, bool delta) {
     c.error = "a damaged entity list";
     return;
   }
-  ClientFrame& f = c.frames[seq & 63];
+  ClientFrame& f = c.ring[seq & 63];
   f.sequence = seq;
   f.valid = ok;
   f.ents = std::move(out);
@@ -773,7 +773,7 @@ void on_entities(QwClientEnd& c, gn::Reader& r, bool delta) {
 // against the one acked.
 bool native_frame(QwClientEnd& c) {
   const uint32_t seq = c.ch.incoming_sequence;
-  ClientFrame& f = c.frames[seq & 63];
+  ClientFrame& f = c.ring[seq & 63];
   NativeEntsClient& e = c.native_ents;
   if (!native_ents_read(e, f.ents, &e.players)) return false;
   // The other players came on it too: each as his playerinfo would have set him, his time the
@@ -819,7 +819,7 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
         if (family_of_magic(magic, f)) c.ext[f] = bits;
       }
       for (size_t i = 0; i < 10 && i < m.floats.size(); i++) c.movevars[i] = m.floats[i];
-      if (c.level_record) c.level_from = c.level_record->bytes.size();  // a new level
+      if (c.level_recorder) c.level_from = c.level_recorder->bytes.size();  // a new level
       c.spawncount = m.ints[1];
       c.playernum = m.ints[2] & 0x7f;
       c.gamedir = m.strings[0];
@@ -988,8 +988,8 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
   size_t kept_size = size;
   const auto recorded = [&] {
     if (c.record) record_packet(*c.record, c.now, {kept, at}, {kept, kept_size}, messages);
-    if (c.level_record)
-      record_packet(*c.level_record, c.now, {kept, at}, {kept, kept_size}, messages);
+    if (c.level_recorder)
+      record_packet(*c.level_recorder, c.now, {kept, at}, {kept, kept_size}, messages);
   };
   while (remaining(r) > 0 && c.stage != ClientStage::dropped) {
     const size_t from = r.at;
@@ -1015,7 +1015,7 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
   // (and the window's view, which reads it live) gets them as the packet's playerinfo and full
   // entity list, as the classic road would have carried them.
   std::vector<uint8_t> with;
-  if (c.native_ents.on && native_frame(c) && (c.record || c.level_record)) {
+  if (c.native_ents.on && native_frame(c) && (c.record || c.level_recorder)) {
     with.assign(data, data + size);
     with.resize(size + kMaxMsgLen);
     gn::Writer w = gn::make_writer(with.data() + size, kMaxMsgLen);
@@ -1024,7 +1024,7 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
       write_playerinfo(w, p, c.ext);
     }
     gn::write_u8(w, svc::packetentities);
-    write_packet_entities(w, nullptr, c.frames[c.valid_frame & 63].ents, c.baselines, c.ext);
+    write_packet_entities(w, nullptr, c.ring[c.valid_frame & 63].ents, c.baselines, c.ext);
     if (!w.overflow) {
       with.resize(size + w.size);
       messages.emplace_back(size, with.size());
@@ -1599,7 +1599,7 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
       c.sent_at[seq & 63] = c.now;
       clock_note(c, false, seq, cmd);
       if (c.record) record_command(*c.record, c.now, cmd);
-      if (c.level_record) record_command(*c.level_record, c.now, cmd);
+      if (c.level_recorder) record_command(*c.level_recorder, c.now, cmd);
       if (c.cfg.voice && c.ext.has(ExtFamily::x2, kX2Voice))
         speak(c, cmd.msec * gn::kVoiceRate / 1000);  // sent with the next packet
       return;
@@ -1615,7 +1615,7 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     c.sent_at[c.ch.outgoing_sequence & 63] = c.now;
     clock_note(c, false, c.ch.outgoing_sequence, cmd);
     if (c.record) record_command(*c.record, c.now, cmd);
-    if (c.level_record) record_command(*c.level_record, c.now, cmd);
+    if (c.level_recorder) record_command(*c.level_recorder, c.now, cmd);
     if (c.tmove) {  // a spectator's teleport (qw_follow.hpp)
       ClcMsg t;
       t.id = clc::tmove;

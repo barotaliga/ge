@@ -2,7 +2,7 @@
 // the shared network code (the dedicated server, the TV node, the status queries), as
 // server/game_module.hpp is for the rules. `SE_GAMES` (cmake) picks the modules; the table holds a
 // row for each one with a network side (`net_modules.cpp`, written at configure time). Quake and
-// QuakeWorld are the shared code's own and have no row.
+// QuakeWorld's row is q1/net/q1_module.cpp.
 //
 // - **Its dedicated server**: the server game a module's own protocol serves (`server_game`), so
 //   `sesv +set fs_basegame <id>` runs it, and the reference manual's pass for it.
@@ -34,6 +34,7 @@
 #include "net/address.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/client_stage.hpp"
+#include "shooters_edge/net/join_quirks.hpp"
 
 namespace ge::brush {
 struct Map;
@@ -170,6 +171,9 @@ struct NetModule {
   // community's masters a public server reports to. The shipped program calls it; a debug build,
   // a test and a lab never do, so their servers report nowhere. Null: none.
   void (*release_defaults)() = nullptr;
+
+  // Where its join differs from the rest (net/join_quirks.hpp; Quake's sets them).
+  JoinQuirks quirks{};
 };
 
 // The module's state on `r` (NetModule::remote_new), made on the first ask.

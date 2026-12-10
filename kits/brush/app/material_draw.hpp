@@ -103,11 +103,23 @@ struct MeshRoom {
   uint32_t lights = 0;
 };
 
+// A material drawn in another's place while the map plays (a game's swap of one map texture for
+// another): the runs of scene row `from` are drawn by row `to` (added by `add_entity_material`
+// before the draw was made), keeping their own place in the drawing order, the stages played on
+// `to`'s clock counted from `clock_from` seconds.
+struct MaterialSwap {
+  uint32_t from = 0, to = 0;
+  float clock_from = 0;
+};
+
 struct MaterialView {
   float eye[3] = {};
   float pitch = 0, yaw = 0, roll = 0;  // degrees
   float fov_x = 90, fov_y = 73.74f;    // degrees
   float seconds = 0;                   // the materials' clock
+  // The materials swapped now (a row twice: the first holds). A swap to or from a sky is not
+  // drawn: the run keeps its own.
+  std::span<const MaterialSwap> swaps;
   float near_units = 4;
   // The brush models to draw, in the game's entity order: of two models' surfaces of one
   // material, the earlier one's are drawn first, the world's last.

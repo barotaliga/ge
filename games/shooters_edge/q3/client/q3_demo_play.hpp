@@ -126,6 +126,9 @@ struct Q3DemoView final : DemoModuleView {
   int32_t red_flag = -1, blue_flag = -1;              // a flag's state 0..2 in a flag game
   int32_t vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
   std::string vote_text;
+  // The map materials the rules swap now, as the server sends them ("from=to:time@" each:
+  // classic/app/q3_map_places.hpp reads it).
+  std::string material_swaps;
   int32_t fights = 0;  // the match restarted in place with no warm-up, "FIGHT!" this many times
   bool level_shot = false;  // the server takes the level's picture next (`clientLevelShot`): no HUD
   // The vote among the player's own team, as the vote above (none off a team).
@@ -167,7 +170,7 @@ inline constexpr int kQ3CsMusic = 2, kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSo
 // and the flags' states.
 inline constexpr int kQ3CsWarmUp = 5, kQ3CsScores1 = 6, kQ3CsScores2 = 7, kQ3CsVoteTime = 8,
                      kQ3CsVoteText = 9, kQ3CsVoteYes = 10, kQ3CsVoteNo = 11, kQ3CsLevelStart = 21,
-                     kQ3CsFlagStatus = 23;
+                     kQ3CsFlagStatus = 23, kQ3CsShaderState = 24;
 // A team's vote: two strings of each kind, red's then blue's.
 inline constexpr int kQ3CsLocations = kQ3CsPlayers + 64, kQ3LocationsMost = 64;
 inline constexpr int kQ3CsTeamVoteTime = 12, kQ3CsTeamVoteText = 14, kQ3CsTeamVoteYes = 16,

@@ -55,6 +55,19 @@ endif()
 option(GE_HOST_TOOLS "Build the host tools: ge, labs, assets, the tests, play, plugin tools"
   ${ge_host_tools_default})
 set(GE_MOBILE_GAME "fall_line" CACHE STRING "The game a mobile target builds (games/<name>)")
+# FALL LINE IS SWITCHED OFF while the work is on the shooters (docs/goals/M99.md): its game
+# (games/fall_line) is not added, and no test or lab of it or of the kits only it uses (the ski
+# mountain, the skier, the snowmobile, the helicopter, the paramotor) is built or run, here, in CI
+# or in precheck. The kits' libraries are still built and published. -DGE_FALL_LINE=ON brings it
+# all back; a mobile or web build of Fall Line turns it on by itself.
+option(GE_FALL_LINE "Build Fall Line, its tests and its labs, and the tests and labs of the kits only it uses" OFF)
+if((GE_MOBILE AND GE_MOBILE_GAME STREQUAL "fall_line") OR (GE_WEB AND GE_WEB_GAME STREQUAL "fall_line"))
+  set(GE_FALL_LINE ON)
+endif()
+# What GE_FALL_LINE leaves out: the directories, and the include prefixes that reach into them.
+set(GE_FALL_LINE_TREES games/fall_line kits/mountain kits/skier kits/snowmobile kits/helicopter
+  kits/paramotor)
+set(GE_FALL_LINE_INCLUDES fall_line mountain skier snowmobile helicopter paramotor)
 
 # Two flag sets. ge_fp and ge_isa (cmake/Fp.cmake) are the floating-point half of the
 # DETERMINISM CONTRACT and the instruction-set baseline, and travel with ge_core into an installed
@@ -141,6 +154,22 @@ function(ge_without_off_modules var)
       list(APPEND kept ${src})
     endif()
   endforeach()
+  # Fall Line switched off (GE_FALL_LINE): its trees' files, and those that include their headers.
+  if(NOT GE_FALL_LINE)
+    list(JOIN GE_FALL_LINE_TREES "|" trees)
+    list(JOIN GE_FALL_LINE_INCLUDES "|" prefixes)
+    set(on "")
+    foreach(src IN LISTS kept)
+      if(src MATCHES "/(${trees})/")
+        continue()
+      endif()
+      file(STRINGS ${src} hits REGEX "^#include \"(${prefixes})/")
+      if(NOT hits)
+        list(APPEND on ${src})
+      endif()
+    endforeach()
+    set(kept ${on})
+  endif()
   set(${var} ${kept} PARENT_SCOPE)
 endfunction()
 
@@ -156,6 +185,10 @@ if(PROJECT_IS_TOP_LEVEL)
     set(GE_GAME_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/games/${GE_WEB_GAME}/CMakeLists.txt)
   endif()
   set(GE_GAME_PATHS "")
+  if(NOT GE_FALL_LINE)
+    list(FILTER GE_GAME_DIRS EXCLUDE REGEX "/games/fall_line/")
+    message(STATUS "Fall Line is off (GE_FALL_LINE): its game, tests and labs are not built")
+  endif()
   foreach(game_cmake ${GE_GAME_DIRS})
     get_filename_component(game_dir ${game_cmake} DIRECTORY)
     add_subdirectory(${game_dir})

@@ -4,6 +4,7 @@
 // ge:summary Test: serverstatus's block for both games' answers and refusals; download's checks
 // ge:keywords test serverstatus status-response players score ping
 // ge:skill net testing
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_serverstatus.hpp"
 
 #include <chrono>
@@ -115,6 +116,7 @@ TEST(download_checks_the_path_and_queues_it) {
   con.execute("skins");
   CHECK(con.output().back() == "Must be in a level to load skins.");
   r.active = true;  // a QuakeWorld game joined (no Quake II client): its skins read again too
+  r.joined = &shooters_edge::net::q1_net_module;  // a QuakeWorld server joined
   r.demo.state.map = "maps/dm2.bsp";
   r.demo.state.names[1] = "bob";
   r.demo.state.skins[1] = "red";
