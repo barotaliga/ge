@@ -277,7 +277,7 @@ void q2_votes_sheet(const Q2Votes& v, gs::SettingsSheet& out) {
   std::vector<gs::GameRule> rules;
   for (const ge::console::Cvar* c : (*v.rules)->cvars.sorted())
     rules.push_back({c->name.c_str(), c->help.c_str(), nullptr, c->values.c_str()});
-  QwSheetFacts f;
+  RulesSheetFacts f;
   f.rules = rules;
   f.value = [&v](std::string_view name) {
     const ge::console::Cvar* c = (*v.rules)->cvars.find(name);
@@ -287,7 +287,7 @@ void q2_votes_sheet(const Q2Votes& v, gs::SettingsSheet& out) {
   f.vote = &set;
   f.map = v.map ? v.map() : std::string();
   if (v.net != nullptr) f.ruleset = v.net->cfg.ruleset;
-  qw_sheet_rows(f, out);
+  rules_sheet_rows(f, out);
 }
 
 }  // namespace shooters_edge::net

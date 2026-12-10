@@ -38,8 +38,8 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // II's server; named effects (bit 1) on Quake II's server are Quake's looks of Quake's weapons
 // fired by its rules under classic remix, temporary entities 129 to 134 (q2/server/q2_wire.hpp's
 // `quake_looks`); the server's settings sheet (engine/server/sheet.hpp), svc id 125 in answer to
-// `ge_sheet` (net/sheet.hpp); the weapons the player holds and his ammunition of each kind on Quake
-// II's server, svc id 118 when they change (the window predicts a weapon change on them:
+// `ge_sheet` (q1/net/qw_sheet.hpp); the weapons the player holds and his ammunition of each kind on
+// Quake II's server, svc id 118 when they change (the window predicts a weapon change on them:
 // q2/net/q2_weapon.hpp); the native link on the QuakeWorld server (`native_config`): our client
 // asks `getchallenge native`, and a server with the link answers kMagicNative with the bit in the
 // challenge, which sends the client back to join through the server's node; no one else sees it;

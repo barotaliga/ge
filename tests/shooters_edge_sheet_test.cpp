@@ -5,7 +5,7 @@
 // out of the prints while it waits for them and leaves every other line.
 //
 // ge:summary Test: our server's settings sheet over the wire, and the window's view of a stock one
-// ge:keywords test settings-sheet ge_sheet qw_sheet_rows remote_sheet_take_print serversheet
+// ge:keywords test settings-sheet ge_sheet rules_sheet_rows remote_sheet_take_print serversheet
 // ge:skill net shooter testing
 #include "check.hpp"
 #include "net/sim_network.hpp"
@@ -99,12 +99,12 @@ TEST(a_client_without_the_bit_is_never_sent_the_sheet) {
 }
 
 TEST(the_rules_pages_by_name) {
-  CHECK(se::qw_sheet_group("fraglimit").empty() && se::qw_sheet_group("k_midair").empty());
-  CHECK(se::qw_sheet_group("sv_rjump") == "Player help");
-  CHECK(se::qw_sheet_group("pm_speedjump") == "Player help");
-  CHECK(se::qw_sheet_group("sv_gravity") == "Movement");
-  CHECK(se::qw_sheet_group("pm_ktjump") == "Movement");
-  CHECK(se::qw_sheet_group("sv_spectalk") == "Rules");
+  CHECK(se::rules_sheet_group("fraglimit").empty() && se::rules_sheet_group("k_midair").empty());
+  CHECK(se::rules_sheet_group("sv_rjump") == "Player help");
+  CHECK(se::rules_sheet_group("pm_speedjump") == "Player help");
+  CHECK(se::rules_sheet_group("sv_gravity") == "Movement");
+  CHECK(se::rules_sheet_group("pm_ktjump") == "Movement");
+  CHECK(se::rules_sheet_group("sv_spectalk") == "Rules");
 }
 
 TEST(the_window_takes_a_listing_s_lines_and_leaves_the_rest) {
