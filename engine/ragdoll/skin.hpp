@@ -1,9 +1,12 @@
 // A MESH CARRIED BY A LIMP BODY: every vertex of the creature's mesh, as it stood at death, bound
 // to the bone of the body nearest it (and, near a joint, to the next bone there as well, blended
 // by how near each is, so a knee bends as a knee and does not crease), in that bone's own frame;
-// then posed each frame from where the body's points are. The frame of a bone is its axis and
-// its front fin, so it carries the bone's turn as well as its direction. Normals turn the same
-// way.
+// given the mesh's triangles, each vertex's bones are then smoothed with those of the skin round
+// it (measured along the skin, a fifth of the body's height), so skin joining two parts the body
+// keeps apart (a hand on the hip) follows both and stretches rather than tears; then posed each
+// frame from where the body's points are, each vertex from up to four bones. The frame of a bone is
+// its axis and its front fin, so it carries the bone's turn as well as its direction. Normals turn
+// the same way.
 //
 // ge:summary A mesh bound to a limp body's bones at death and posed from the body each frame
 // ge:keywords ragdoll skin bind bind_skin pose_skin vertices normals blend bone-frame mesh
@@ -19,11 +22,16 @@
 
 namespace ge::ragdoll {
 
+// The bones a vertex follows, at most.
+inline constexpr int32_t kSkinBones = 4;
+
+// A vertex's bones, the heaviest first, and its place and normal in each one's frame.
 struct Bound {
-  uint8_t bone[2] = {0, 0};
-  double weight = 1;  // of bone[0]; bone[1] has the rest
-  Vec3 local[2]{};
-  Vec3 normal[2]{};
+  int32_t count = 1;
+  uint8_t bone[kSkinBones] = {0, 0, 0, 0};
+  double weight[kSkinBones] = {1, 0, 0, 0};  // summing to 1
+  Vec3 local[kSkinBones]{};
+  Vec3 normal[kSkinBones]{};
 };
 
 struct Skin {
@@ -38,7 +46,10 @@ struct BoneFrame {
 BoneFrame bone_frame(const Body& body, int32_t bone);
 
 // The mesh `verts` (with `normals`, the same count, or empty) bound to `body` as it is now.
-Skin bind_skin(const Body& body, std::span<const Vec3> verts, std::span<const Vec3> normals);
+// `triangles` (three indices into `verts` each, or empty) smooth the bones' shares along the mesh's
+// edges, so a triangle joining two parts the body keeps apart follows both rather than tearing.
+Skin bind_skin(const Body& body, std::span<const Vec3> verts, std::span<const Vec3> normals,
+               std::span<const uint32_t> triangles = {});
 
 // The bound mesh where the body is now: `verts` (and `normals`, when not empty) as many as bound.
 void pose_skin(const Body& body, const Skin& skin, std::span<Vec3> verts, std::span<Vec3> normals);
