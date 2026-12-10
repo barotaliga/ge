@@ -258,6 +258,31 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: models (the default); 1: icons",
           .related = "cg_marks"},
          &on.simple_items);
+  v.bind({.name = "cg_oldRail",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether a rail is its core alone, or rings in the shooter's second colour "
+                  "wound round it.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: the core alone (the default); 0: rings wound round it",
+          .related = "color2"},
+         &on.old_rail);
+  v.bind({.name = "cg_oldPlasma",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether a plasma ball flies alone, or throws sparks behind it.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: alone (the default); 0: sparks behind it",
+          .related = "cg_noProjectileTrail"},
+         &on.old_plasma);
+  v.bind({.name = "cg_oldRocket",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether a rocket's burst is its fireball alone, or a film of flame over it.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: the fireball alone (the default); 0: a film of flame over it",
+          .related = "cg_oldRail cg_oldPlasma"},
+         &on.old_rocket);
   v.bind({.name = "cg_swingSpeed",
           .fallback = "0.3",
           .flags = con::kCheat,
