@@ -107,6 +107,20 @@ mo::TagPose place_of(const Vec3f& at, const ge::shooter::ViewAxes& turned, float
 
 // A number 0..31 that changes from frame to frame and from entity to entity: a carried light's
 // flicker.
+}  // namespace
+
+void q3_rail_glow(const Q3SceneFigure& fig, uint8_t colour[4]) {
+  if (fig.weapon != gc::kQ3Railgun) return;
+  // Dark as it fires, back to the holder's colour over a second and a half.
+  constexpr int32_t kRechargeMs = 1500;
+  const float share =
+      fig.fired_ms >= 0 && fig.fired_ms < kRechargeMs ? float(fig.fired_ms) / kRechargeMs : 1.0f;
+  for (size_t k = 0; k < 3; ++k) colour[k] = uint8_t(float(fig.glow[k]) * share);
+  colour[3] = 255;
+}
+
+namespace {
+
 // The colour of the light a weapon's muzzle casts while its flash shows.
 std::array<float, 3> flash_colour(int32_t weapon) {
   switch (weapon) {
@@ -508,6 +522,7 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
   gun.model = &weapon.model;
   gun.look = &weapon.look;
   gun.place = mo::hung_on(torso, hand);
+  q3_rail_glow(fig, gun.colour);
   add(gun);
 
   // Where the weapon ends, for what is drawn from there (a bolt): the flash's tag, or for the
@@ -609,6 +624,7 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   gun.model = &weapon.model;
   gun.look = &weapon.look;
   gun.place = mo::hung_on(held, grip);
+  q3_rail_glow(fig, gun.colour);
   add(gun);
   mo::TagPose tag;
   if (arm.has_barrel && mo::tag_between(weapon.model.levels[0], "tag_barrel", 0, 0, 1, &tag)) {

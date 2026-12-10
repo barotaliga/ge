@@ -15,6 +15,7 @@
 // ge:test tests/shooters_edge_q3_mod_host_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -113,6 +114,11 @@ void run(gl::Lab& lab) {
   sv::RulesRunner r = sv::q3_runner(std::move(server));
   r.console("fraglimit 0");
   r.console("timelimit 0");
+  for (std::string_view rest = lab.arg("set"); !rest.empty();) {  // settings, a semicolon apart
+    const size_t at = std::min(rest.find(';'), rest.size());
+    r.console(std::string(rest.substr(0, at)));
+    rest.remove_prefix(std::min(at + 1, rest.size()));
+  }
   if (!r.start(spec, error)) {
     lab.fail("the mod's rules did not start " + spec.name + ": " + error,
              "Read the reason above. Skill: progs.");
@@ -162,10 +168,9 @@ void run(gl::Lab& lab) {
     }
   }
 
-  gl::LabTable table{
-      "the mod's bots after " + fixed(seconds, 0) + " s of free for all on " + spec.name,
-      {"slot", "bot", "score", "deaths", "units run"},
-      {}};
+  gl::LabTable table{"the mod's bots after " + fixed(seconds, 0) + " s on " + spec.name,
+                     {"slot", "bot", "score", "deaths", "units run"},
+                     {}};
   int bots = 0, still = 0;
   double score = 0, run_all = 0;
   std::vector<int> seated;
@@ -190,6 +195,13 @@ void run(gl::Lab& lab) {
   lab.metric("score", score, "frags");
   lab.metric("run", run_all, "units");
   lab.metric("chat-lines", static_cast<double>(said.size()), "lines");
+  // A team game's scores, as the rules hand them to every client (empty in free for all).
+  const std::string& red = s.game.config[sv::kQ3CsScores1];
+  const std::string& blue = s.game.config[sv::kQ3CsScores2];
+  if (sv::q3_info_get(s.game.config[sv::kQ3CsServerInfo], "g_gametype") != "0") {
+    lab.metric("team.red", std::atoi(red.c_str()), "points");
+    lab.metric("team.blue", std::atoi(blue.c_str()), "points");
+  }
   gl::LabTable chat{"what the bots said, the first 12 lines", {"line"}, {}};
   for (size_t i = 0; i < said.size() && i < 12; ++i) chat.rows.push_back({said[i]});
   lab.table(chat);
@@ -240,12 +252,13 @@ const gl::LabSpec kSpec{
     "a mod's own Quake III Arena bots in its own match, through the bots' library",
     "bots",
     "Does a hosted mod's addbot seat a bot that moves, fights and talks in its match?",
-    {{"seconds", "60", "seconds of free for all"},
+    {{"seconds", "60", "seconds of the match"},
      {"module", "", "a mod's pack holding vm/qagame.qvm, or the file (none: nothing plays)"},
      {"pack", "", "a pack of the game's (pak0.pk3) to read --map and the game's files from"},
      {"files", "", "more packs read over --pack, a comma between them, the last first"},
      {"map", "q3dm17", "the map played"},
-     {"addbot", "sarge 3,doom 3,xaero 3", "bots asked for, as addbot takes them"}},
+     {"addbot", "sarge 3,doom 3,xaero 3", "bots asked for, as addbot takes them"},
+     {"set", "", "server settings set before the map starts, a semicolon apart (g_gametype 5)"}},
     "--seconds=5",
     run,
 };

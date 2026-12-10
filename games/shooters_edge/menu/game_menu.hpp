@@ -196,6 +196,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
 
   // The sound this frame's presses (and opening or closing) made since the last call; none after.
   ge::ui::MenuCue take_cue() { return std::exchange(cue_, ge::ui::MenuCue::none); }
+  // A row that cannot be used was pressed since the last call (a game's own buzz).
+  bool take_blocked() { return std::exchange(blocked_, false); }
 
   // The next draw settles every animation where it is going (a lab's still).
   void settle() { settle_ = true; }
@@ -267,6 +269,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::deque<ge::ui::MenuInput> pressed_;
   bool open_ = false;
   ge::ui::MenuCue cue_ = ge::ui::MenuCue::none;  // the sound not yet taken
+  bool blocked_ = false;                         // a dimmed row pressed, not yet taken
   std::vector<std::string> picked_sounds_;       // the picked rows' own sounds, not yet taken
   void cue(ge::ui::MenuCue c) { cue_ = ge::ui::louder(cue_, c); }
   bool toggle_ = false;

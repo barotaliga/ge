@@ -160,5 +160,9 @@ bool q3_serve_view(Q3Serve& serve, int slot, Q3View& view);
 void q3_serve_settings_told(Q3Serve& serve);
 // A line typed at the server's own console, put to the rules.
 void q3_serve_console(Q3Serve& serve, std::string_view line);
+// A line the hosted rules asked for that the server does not run itself (a mod's `addbot` from its
+// bot_minplayers), put back to the rules' own console as the server's console runs a command it
+// does not know. False when no mod's rules run or they do not know it either.
+bool q3_serve_rules_take(Q3Serve& serve, std::string_view line);
 
 }  // namespace shooters_edge::net

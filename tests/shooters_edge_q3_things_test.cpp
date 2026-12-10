@@ -49,6 +49,29 @@ using q3_stage::standing;
 
 }  // namespace
 
+TEST(a_railgun_glows_in_its_holders_first_colour_and_recharges_after_a_shot) {
+  sc::Q3SceneFigure fig;
+  fig.weapon = gc::kQ3Railgun;
+  fig.glow = {0, 0, 255};
+  uint8_t colour[4] = {255, 255, 255, 255};
+  sc::q3_rail_glow(fig, colour);  // no shot known: the whole colour
+  CHECK(colour[0] == 0 && colour[1] == 0 && colour[2] == 255 && colour[3] == 255);
+  fig.fired_ms = 0;
+  sc::q3_rail_glow(fig, colour);
+  CHECK(colour[2] == 0);
+  fig.fired_ms = 750;
+  sc::q3_rail_glow(fig, colour);
+  CHECK(colour[2] == 127);
+  fig.fired_ms = 1500;
+  sc::q3_rail_glow(fig, colour);
+  CHECK(colour[2] == 255);
+  // Another weapon is left as it was.
+  uint8_t other[4] = {1, 2, 3, 4};
+  fig.weapon = gc::kQ3Shotgun;
+  sc::q3_rail_glow(fig, other);
+  CHECK(other[0] == 1 && other[3] == 4);
+}
+
 TEST(an_item_bobs_and_turns_on_the_frames_clock) {
   const sc::Q3ItemClock at_start = sc::q3_item_clock(0, 0);
   CHECK(near(at_start.lift, 4 + 4 * std::cos(5.0f)));
