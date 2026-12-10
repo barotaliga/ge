@@ -9,11 +9,15 @@
 // ge:skill shooterbots labs
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "brush/read.hpp"
@@ -21,9 +25,11 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooterbots/match_strategy.hpp"
+#include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooterbots/roles.hpp"
 #include "shooterbots/team_talk.hpp"
+#include "shooterbots/where.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -155,6 +161,28 @@ void team_lines(const std::vector<cl::DemoPrint>& prints, double now, std::vecto
 // The timed items whose clocks a strategy row carries, in its column order.
 constexpr const char* kClockKinds[] = {"quad", "pent", "ra", "ya", "mh"};
 constexpr size_t kClocks = std::size(kClockKinds);
+
+// The timed item a team line's place names, as a clock's column (-1 none): the place word (else
+// the item word) or one of its words is, or begins with, the item's word or a word people use for
+// it ("rawater": the red armour's place, "mega"/"100h" the mega, "666" the pentagram).
+int clock_of_said(const sb::Said& said) {
+  static constexpr std::pair<std::string_view, int> kWords[] = {
+      {"quad", 0}, {"pent", 1},   {"666", 1}, {"ra", 2},   {"red", 2},
+      {"ya", 3},   {"yellow", 3}, {"mh", 4},  {"mega", 4}, {"100h", 4}};
+  const std::string& text = said.loc.empty() ? said.item : said.loc;
+  std::string word;
+  for (size_t i = 0; i <= text.size(); i++) {
+    const char c = i < text.size() ? text[i] : ' ';
+    if (std::isalnum(static_cast<unsigned char>(c)) != 0) {
+      word += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      continue;
+    }
+    for (const auto& [w, k] : kWords)
+      if (word.compare(0, w.size(), w) == 0) return k;
+    word.clear();
+  }
+  return -1;
+}
 
 // The timed items' clocks at a moment: for each kind, the seconds since the map's last one of
 // that kind was taken (0 while one stands, -1 when the map has none), off the recording's own
@@ -576,22 +604,50 @@ void run(gl::Lab& lab) {
   // quad pent ring mh) the distance to its nearest one over 2048 (2: none on the map), the
   // teammates holding one over 4 and whether he is within its radius; his own held kind (0..7,
   // 8 roaming), his team's plan (0 free, 1 take, 2 camp) and its first area's kind (8 none), then
-  // the label: the kind held 10 s on (8 roaming).
+  // the label: the kind held 10 s on (8 roaming); then the timed items' clocks at that moment
+  // (quad, pent, ra, ya, mh: seconds since taken, 0 standing, -1 none on the map) and what his
+  // teammates last said of each one's place within 30 s (`net_spot_of`: 0 nothing, 1 ours, 2
+  // lost, 3 enemy there, 4 help wanted there, 5 a mate coming).
   if (const std::string rows_path = lab.arg("rows"); !rows_path.empty()) {
-    static const char* const kKinds[] = {"ra", "ya", "rl", "lg", "quad", "pent", "ring", "mh"};
-    const auto kind_index = [&](int area) {
-      if (area < 0) return 8;
-      const std::string k = kind_of(areas[static_cast<size_t>(area)].name);
-      for (int i = 0; i < 8; i++)
-        if (k == kKinds[i]) return i;
-      return 8;
+    struct SaidSpot {
+      double t;
+      std::string speaker;
+      int clock, spot;
     };
+    std::vector<SaidSpot> spoken;  // the lines that name a timed item's place, in time order
+    for (const Line& l : lines) {
+      const sb::Said said = shooters_edge::bots::parse_say(l.text);
+      sb::NetTalk::Spot spot;
+      if (const int c = clock_of_said(said); c >= 0 && sb::net_spot_of(said, spot))
+        spoken.push_back({l.t, l.speaker, c, static_cast<int>(spot) + 1});
+    }
+    const auto team_of = [&](const std::string& name) -> const std::string* {
+      for (const Player& q : players)
+        if (q.name == name) return &q.team;
+      return nullptr;
+    };
+    const auto kind_index = [&](int area) {
+      return area < 0 ? sb::kWhereRoam
+                      : sb::where_kind(kind_of(areas[static_cast<size_t>(area)].name));
+    };
+    // `--where-net`: a trained where head asked at every row, scored against its label.
+    std::shared_ptr<const sb::Net> where_net;
+    sb::NetScratch where_scratch;
+    if (const std::string net_path = lab.arg("where-net"); !net_path.empty()) {
+      std::string why;
+      where_net = sb::where_net_load(net_path, why);
+      if (!where_net) {
+        lab.fail("se-roles: " + why, "next: pass --where-net=<a .genet where_train.py wrote>");
+        return;
+      }
+    }
+    const bool asking = where_net != nullptr;
     std::FILE* f = std::fopen(rows_path.c_str(), "a");
     if (f == nullptr) {
       lab.fail("se-roles: cannot write " + rows_path, "next: pass --rows=<a writable file>");
       return;
     }
-    int written = 0;
+    int written = 0, right = 0, moved = 0, moved_right = 0;
     for (const Player& p : players)
       for (size_t i = 0; i < p.track.size(); i += 5) {  // the track is sampled every 0.1 s
         const double now = p.track[i].t;
@@ -600,36 +656,67 @@ void run(gl::Lab& lab) {
         const sh::Vec3f o = p.track[i].origin;
         std::string row = map + "\t" + p.name + "\t" + to_fixed(now, 1);
         std::vector<sb::HeldArea> team;
-        int holding[9] = {};
+        sb::WhereSeen seen;
         for (const Player& q : players)
           if (q.team == p.team) {
             const int r = role_at(q, now);
             if (r == -2) continue;
             team.push_back(r);
-            if (&q != &p) holding[kind_index(r)]++;
+            if (const int k = kind_index(r); &q != &p && k < sb::kWhereKinds)
+              seen.mates[static_cast<size_t>(k)]++;
           }
-        for (int k = 0; k < 8; k++) {
-          float best = -1;
-          bool within = false;
-          for (const sb::KeyArea& a : areas) {
-            if (kind_of(a.name) != kKinds[k]) continue;
-            const float d = sh::length(o - a.centre);
-            if (best < 0 || d < best) best = d;
-            within = within || d <= a.radius;
-          }
-          row += "\t" + to_fixed(best < 0 ? 2.0 : best / 2048.0, 3) + "\t" +
-                 to_fixed(holding[k] / 4.0, 2) + "\t" + (within ? "1" : "0");
+        seen.distance.fill(-1);
+        for (const sb::KeyArea& a : areas) {
+          const int k = sb::where_kind(kind_of(a.name));
+          if (k >= sb::kWhereKinds) continue;
+          const auto kk = static_cast<size_t>(k);
+          const float d = sh::length(o - a.centre);
+          if (seen.distance[kk] < 0 || d < seen.distance[kk]) seen.distance[kk] = d;
+          seen.within[kk] = seen.within[kk] || d <= a.radius;
         }
+        for (size_t k = 0; k < sb::kWhereKinds; k++)
+          row += "\t" + to_fixed(seen.distance[k] < 0 ? 2.0 : seen.distance[k] / 2048.0, 3) + "\t" +
+                 to_fixed(seen.mates[k] / 4.0, 2) + "\t" + (seen.within[k] ? "1" : "0");
         const sb::TeamPlan plan = sb::team_plan(team, static_cast<int>(areas.size()));
-        const int plan_kind = plan.plan == sb::Plan::take ? 1 : plan.plan == sb::Plan::camp ? 2 : 0;
-        row += "\t" + std::to_string(kind_index(p.roles[i])) + "\t" + std::to_string(plan_kind) +
-               "\t" + std::to_string(kind_index(plan.area)) + "\t" +
-               std::to_string(kind_index(later)) + "\n";
+        seen.held = kind_index(p.roles[i]);
+        seen.plan = plan.plan == sb::Plan::take ? 1 : plan.plan == sb::Plan::camp ? 2 : 0;
+        seen.plan_kind = kind_index(plan.area);
+        const int label = kind_index(later);
+        row += "\t" + std::to_string(seen.held) + "\t" + std::to_string(seen.plan) + "\t" +
+               std::to_string(seen.plan_kind) + "\t" + std::to_string(label);
+        if (asking) {
+          const int pick = sb::where_pick(*where_net, seen, where_scratch);
+          right += pick == label ? 1 : 0;
+          if (label != seen.held) {
+            moved++;
+            moved_right += pick == label ? 1 : 0;
+          }
+        }
+        const auto at = std::upper_bound(clocks.begin(), clocks.end(), now,
+                                         [](double v, const ItemClock& c) { return v < c.t; });
+        for (size_t c = 0; c < kClocks; c++)
+          row += "\t" + to_fixed(at == clocks.begin() ? -1.0 : std::prev(at)->gone[c], 1);
+        std::array<int, kClocks> said{};
+        for (const SaidSpot& l : spoken) {
+          if (l.t > now) break;
+          const std::string* side = team_of(l.speaker);
+          if (now - l.t < sb::kNetTalkFreshS && l.speaker != p.name && side != nullptr &&
+              *side == p.team)
+            said[static_cast<size_t>(l.clock)] = l.spot;
+        }
+        for (const int v : said) row += "\t" + std::to_string(v);
+        row += "\n";
         std::fputs(row.c_str(), f);
         written++;
       }
     std::fclose(f);
     lab.metric("rows", written, "count");
+    if (asking) {
+      lab.metric("where-net-right", written > 0 ? static_cast<double>(right) / written : 0,
+                 "share");
+      lab.metric("where-net-moved-right", moved > 0 ? static_cast<double>(moved_right) / moved : 0,
+                 "share");
+    }
   }
   lab.metric("players", static_cast<double>(players.size()), "count");
   lab.metric("held-share", seen_total > 0 ? static_cast<double>(held_total) / seen_total : 0,
@@ -754,6 +841,8 @@ const gl::LabSpec kSpec{
         {"speed", "0", "and the average speed there under which it is held, units/s (0: any)"},
         {"radius", "512", "an area's radius around its item, units"},
         {"rows", "", "append each player's where-to-go rows to this file (tab-separated)"},
+        {"where-net", "",
+         "with --rows: a trained where head (.genet) asked at every row, scored against the label"},
         {"strategy-rows", "",
          "append each side's match strategy rows to this file (tab-separated)"},
     },

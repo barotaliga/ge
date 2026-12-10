@@ -53,6 +53,7 @@
 #include "shooterbots/knowledge.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/team.hpp"
+#include "shooterbots/where.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -310,6 +311,16 @@ void run(gl::Lab& lab) {
     const std::string& own = lab.arg(k == 0 ? "features-red" : "features-blue");
     if (!own.empty()) o.teams[k].features += "," + own;
   }
+  // A trained where head for a side (`--where-red`, `--where-blue`; shooterbots/where.hpp).
+  for (int k = 0; k < 2; k++)
+    if (const std::string path = lab.arg(k == 0 ? "where-red" : "where-blue"); !path.empty()) {
+      std::string why;
+      o.teams[k].where = sb::where_net_load(path, why);
+      if (!o.teams[k].where) {
+        lab.fail("se-team: " + why, "next: pass a .genet that train/where_train.py wrote");
+        return;
+      }
+    }
   const std::string save = lab.arg("save");
   o.packed = save.ends_with("z");  // a `.mvdz`: recorded packed as it goes
   // EVERY COMMAND OF EVERY BOT, watched: the hop measured by skill (below, `team.hop.*`), and THE
@@ -1957,6 +1968,8 @@ const gl::LabSpec kSpec{
          "pilot's mode, the view's writer, link, reason, goal and press note at the takeoff; "
          "in the air, the mode's first change with why a hop ended, and the view's writer)"},
         {"trace-every", "4", "--trace's row every this many commands of a bot (77 a second)"},
+        {"where-red", "", "a trained where head (.genet) red's players claim key areas with"},
+        {"where-blue", "", "the same for blue"},
         {"sides", "0",
          "1: each side's fight apart (damage, accuracy, sightings, what it did not see), as when "
          "the sides' features differ"},
