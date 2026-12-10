@@ -240,6 +240,33 @@ TEST(a_figure_at_rest_faces_its_view_and_one_that_moves_turns_its_legs) {
   CHECK(fixed.head[0][2] < -0.6f);  // the head alone looks down the 40 degrees
 }
 
+TEST(a_slower_swing_lags_further_and_a_still_figure_shows_its_first_frames) {
+  const cl::Q3AnimTable t = sample_table();
+  const auto run = [&t](float rate, bool still, cl::Q3FigureMemory& m) {
+    cl::q3_reset_part(t, m.legs, cl::kQ3LegsRun, 0);
+    cl::q3_reset_part(t, m.torso, cl::kQ3TorsoStand, 0);
+    cl::Q3FigureInput in;
+    in.legs_anim = cl::kQ3LegsRun;
+    in.view = {0, 90, 0};
+    in.frame_ms = 10;
+    in.swing_rate = rate;
+    in.still = still;
+    cl::Q3FigurePose pose;
+    for (in.now_ms = 10; in.now_ms <= 100; in.now_ms += 10) pose = cl::q3_pose_figure(t, in, m);
+    return pose;
+  };
+  // A tenth of a second after the view turned 90 degrees: the usual rate has caught up further.
+  cl::Q3FigureMemory usual, slow, still;
+  run(cl::kQ3SwingRate, false, usual);
+  run(0.05f, false, slow);
+  CHECK(usual.legs_yaw.angle > slow.legs_yaw.angle + 10);
+  // Held still, every part shows frame 0 whole, its clocks running on underneath.
+  const cl::Q3FigurePose held = run(cl::kQ3SwingRate, true, still);
+  CHECK(held.legs_frame == 0 && held.legs_before == 0 && held.legs_back == 0);
+  CHECK(held.torso_frame == 0 && held.torso_before == 0 && held.torso_back == 0);
+  CHECK(still.legs.frame != 0);
+}
+
 TEST(the_three_parts_stand_on_their_tags) {
   // Legs whose torso tag rises from 20 to 24 units over two frames; a torso whose head tag is
   // 10 ahead and 30 up.

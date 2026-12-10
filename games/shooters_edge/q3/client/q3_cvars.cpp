@@ -257,6 +257,25 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: models (the default); 1: icons",
           .related = "cg_marks"},
          &on.simple_items);
+  v.bind({.name = "cg_swingSpeed",
+          .fallback = "0.3",
+          .flags = con::kCheat,
+          .help = "How fast a figure's torso and legs turn after where it looks, in degrees a "
+                  "millisecond."},
+         &on.swing_rate);
+  v.bind({.name = "cg_animspeed",
+          .fallback = "1",
+          .flags = con::kCheat,
+          .help = "Whether the figures play their animations; 0 holds every one on its first "
+                  "frame.",
+          .related = "cg_noplayeranims"},
+         &on.anim_speed);
+  v.bind({.name = "cg_noplayeranims",
+          .fallback = "0",
+          .flags = con::kCheat,
+          .help = "Whether every figure is held on its first frame.",
+          .related = "cg_animspeed"},
+         &on.no_player_anims);
   v.bind({.name = "cg_drawGun",
           .fallback = "1",
           .flags = con::kArchive,
@@ -837,6 +856,25 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .help = "Why the last game joined was left (a kick, a refusal, a lost "
                          "connection), shown over the main page until a key is pressed.",
                  .kind = con::CvarKind::text});
+  // GAME SERVER's limits kept for each game type, shown again when that type is picked.
+  struct Kept {
+    const char *name, *fallback, *help;
+  };
+  constexpr Kept kKept[] = {
+      {"ui_ffa_fraglimit", "20", "The frag limit GAME SERVER offers for a free for all."},
+      {"ui_ffa_timelimit", "0", "The time limit GAME SERVER offers for a free for all."},
+      {"ui_tourney_fraglimit", "0", "The frag limit GAME SERVER offers for a tournament."},
+      {"ui_tourney_timelimit", "15", "The time limit GAME SERVER offers for a tournament."},
+      {"ui_team_fraglimit", "0", "The frag limit GAME SERVER offers for team deathmatch."},
+      {"ui_team_timelimit", "20", "The time limit GAME SERVER offers for team deathmatch."},
+      {"ui_team_friendly", "1", "Whether GAME SERVER offers team deathmatch with friendly fire."},
+      {"ui_ctf_capturelimit", "8", "The capture limit GAME SERVER offers for capture the flag."},
+      {"ui_ctf_timelimit", "30", "The time limit GAME SERVER offers for capture the flag."},
+      {"ui_ctf_friendly", "0", "Whether GAME SERVER offers capture the flag with friendly fire."}};
+  for (const Kept& k : kKept)
+    if (c.cvars().find(k.name) == nullptr)
+      c.cvars().add(
+          {.name = k.name, .fallback = k.fallback, .flags = con::kArchive, .help = k.help});
   c.cvars().add({.name = "ui_spSelection",
                  .fallback = "",
                  .help = "The arena CHOOSE LEVEL opens on: its tier times four and its place in "

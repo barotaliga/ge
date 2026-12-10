@@ -60,14 +60,14 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_bobup | `cg_bobup 0.005` | the eye lifted by each stride | done | `cg_bobup` (a cheat), the stride's lift, at most 6 units (q3/defs/q3_view.cpp) |
 | cvar.cg_bobpitch | `cg_bobpitch 0.002` | the view pitched by each stride | done | as `cg_bobup`, tripled crouched |
 | cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | done | as `cg_bobup`, its side flipped each stride |
-| cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | missing | rank 3: fixed at the default (`games/shooters_edge/q3/defs/q3_figure.hpp`) |
-| cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | missing | rank 3: no setting |
+| cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | done | `cg_swingSpeed` (q3_cvars.cpp) sets `Q3FigureInput::swing_rate`, the torso's and legs' yaw trails in `q3_pose_figure` |
+| cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | done | `cg_animspeed 0` holds every figure on frame 0 (`Q3FigureInput::still`) |
 | cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
 | cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | missing | rank 3: no setting |
 | cvar.cg_debugevents | `cg_debugevents 0` | prints every event by name as it is played (cheat) | missing | rank 3: no setting |
 | cvar.cg_errordecay | `cg_errordecay 100` | milliseconds over which a prediction error is glided away | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the glide in a straight line over it, a miss inside one adding to what is left (`games/shooters_edge/q3/net/q3_predict.cpp`) |
 | cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `games/shooters_edge/q3/net/q3_remote.cpp` (`Q3Predict::off`) |
-| cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | missing | rank 3: no setting |
+| cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | done | `cg_noplayeranims 1` holds every figure on frame 0 (`Q3FigureInput::still`) |
 | cvar.cg_showmiss | `cg_showmiss 0` | prints prediction misses | missing | rank 3: no setting |
 | cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | done | `cg_footsteps` (1, a cheat): 0 drops the steps, splashes, wading and strokes (q3_demo_play.cpp `take_event`) |
 | cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | done | `cg_tracerChance` (cheat) in `q3_cvars.cpp`, read by `q3_effects.cpp`'s `tracer` |
@@ -120,16 +120,16 @@ Every setting the client's game registers, with its default. `ours` names where 
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cvar.ui_ffa_fraglimit | `ui_ffa_fraglimit 20` | the frag limit GAME SERVER offers for a free for all | missing | rank 3: not kept per game type |
-| cvar.ui_ffa_timelimit | `ui_ffa_timelimit 0` | its time limit | missing | rank 3: as above |
-| cvar.ui_tourney_fraglimit | `ui_tourney_fraglimit 0` | a tournament's frag limit | missing | rank 3: as above |
-| cvar.ui_tourney_timelimit | `ui_tourney_timelimit 15` | its time limit | missing | rank 3: as above |
-| cvar.ui_team_fraglimit | `ui_team_fraglimit 0` | a team game's frag limit | missing | rank 3: as above |
-| cvar.ui_team_timelimit | `ui_team_timelimit 20` | its time limit | missing | rank 3: as above |
-| cvar.ui_team_friendly | `ui_team_friendly 1` | its friendly fire | missing | rank 3: as above |
-| cvar.ui_ctf_capturelimit | `ui_ctf_capturelimit 8` | a flag game's capture limit | missing | rank 3: as above |
-| cvar.ui_ctf_timelimit | `ui_ctf_timelimit 30` | its time limit | missing | rank 3: as above |
-| cvar.ui_ctf_friendly | `ui_ctf_friendly 0` | its friendly fire | missing | rank 3: as above |
+| cvar.ui_ffa_fraglimit | `ui_ffa_fraglimit 20` | the frag limit GAME SERVER offers for a free for all | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_ffa_timelimit | `ui_ffa_timelimit 0` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_tourney_fraglimit | `ui_tourney_fraglimit 0` | a tournament's frag limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_tourney_timelimit | `ui_tourney_timelimit 15` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_team_fraglimit | `ui_team_fraglimit 0` | a team game's frag limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_team_timelimit | `ui_team_timelimit 20` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_team_friendly | `ui_team_friendly 1` | its friendly fire | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_ctf_capturelimit | `ui_ctf_capturelimit 8` | a flag game's capture limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_ctf_timelimit | `ui_ctf_timelimit 30` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
+| cvar.ui_ctf_friendly | `ui_ctf_friendly 0` | its friendly fire | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
 | cvar.g_arenasfile | `g_arenasFile ""` | another file of arenas to read (set at start only) | missing | rank 3: the arenas' list is not read by the menus |
 | cvar.g_botsfile | `g_botsFile ""` | another file of bots to read (set at start only) | done | the menus read it: `q3_bot_names(files, g_botsfile)` in `q3_pages.cpp` (ADD BOTS, SELECT BOT) |
 | cvar.g_spscores | `g_spScores1` to `g_spScores5` `""` | the ladder's best places a skill | done | archived text settings of the window (`q3/client/q3_cvars.cpp`), kept by the end page (see `sp.scores`) |
@@ -310,8 +310,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.powerup-regen | regeneration ticks | the regeneration sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.gib-player | a body bursts | the splat sound, ten pieces thrown (the skull or brain alone with `cg_gibs` 0, none with `com_blood` 0) | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp`, `q3_gibs.cpp` |
 | ev.scoreplum | a score rises over a kill | the number floats up over the place for four seconds, for the scorer alone | done | `games/shooters_edge/q3/client/q3_plum.cpp`, `q3_effects.cpp` |
-| ev.stoploopingsound | stop an entity's loop | the entity's looping sound is cut | missing | rank 3: verify: the event is not read; a loop ends when the entity's own loop field clears |
-| ev.debug-line | a debugging beam | a line drawn between two points | missing | rank 3: not drawn |
+| ev.stoploopingsound | stop an entity's loop | the entity's looping sound is cut | not-taken | nothing in the game's own code sends it; a loop ends when the entity's loop field clears |
+| ev.debug-line | a debugging beam | a line drawn between two points | not-taken | nothing in the game's own code sends it |
 
 ## HUD elements
 
@@ -337,7 +337,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.disconnect | `Connection Interrupted` | the words and a blinking plug when the server stops answering | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp` |
 | hud.ur.teamoverlay | the team overlay, upper right | each team mate's name, place, health, armour, weapon and powers | done | games/shooters_edge/q3/hud/q3_hud.cpp |
-| hud.ur.snapshot | the snapshot line | `time:<n> snap:<n> cmd:<n>` | missing | rank 3: not drawn |
+| hud.ur.snapshot | the snapshot line | `time:<n> snap:<n> cmd:<n>` | done | `cg_drawSnapshot` (see `cvar.cg_drawsnapshot`) |
 | hud.ur.fps | the frame rate | `<n>fps` | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.ur.timer | the match clock | minutes and seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.ur.attacker | the last attacker | their head and name for ten seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
@@ -466,14 +466,14 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.item.grow | an item back for taking | grows from nothing over a second | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.item.hidden | an item taken | not drawn until it is back | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
 | vis.item.simple | simple items | a flat icon facing the eye in place of the model (`cg_simpleItems`) | done | `cg_simpleItems` (PR 2277): `add_item` in q3_things.cpp draws the icon facing the eye |
-| vis.item.dropped | an item at rest on a slope | a dropped item lies as the ground does, not turning | missing | rank 3: verify: every item listed turns and bobs |
+| vis.item.dropped | an item at rest on a slope | a dropped item lies as the ground does, not turning | done | checked against the game: a dropped item turns and bobs as every other item does, as ours does (`q3_things.cpp`) |
 | vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | done | `games/shooters_edge/q3/net/q3_predict.cpp` (`touch_items`), the item left out of the frame in `q3_remote.cpp` |
 | vis.power.quad | quad damage on a figure | a blue shell over every part and the weapon, a blue light, the quad's sound with each shot | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_event_sounds.cpp` |
 | vis.power.battlesuit | battle suit on a figure | a golden shell over every part and the weapon | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.invis | invisibility on a figure | the figure drawn as a shimmer alone; no shadow, no name under the crosshair | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_crosshair_name.cpp` |
 | vis.power.regen | regeneration on a figure | a red shell blinking with each tick | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.haste | haste on a figure | puffs of smoke at the feet while running, animations half as fast again | missing | rank 3: the faster animations are played (`games/shooters_edge/q3/defs/q3_figure.hpp`); no puffs |
-| vis.power.flight | flight on a figure | the flight's hum carried by the flyer | missing | rank 3: no hum |
+| vis.power.flight | flight on a figure | the flight's hum carried by the flyer | done | `q3_flight_hum` (q3_event_sounds.cpp) goes round on whoever flies, over their weapon's hum (`q3_demo_play.cpp`) |
 | vis.power.redflag | the red flag carried | the flag on the carrier's back, running or standing with them, and a red light | done | `games/shooters_edge/q3/client/q3_things.cpp` (the flag's own model behind the carrier, and its light) |
 | vis.power.blueflag | the blue flag carried | the same in blue | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.neutralflag | the neutral flag carried | the same in white (a one-flag game) | not-taken | the neutral flag is Team Arena's one-flag game only; Quake III Arena has no such item |
@@ -482,7 +482,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.ent.mover | a door, lift or platform | the brush model where the game has it, with its second model riding | done | `games/shooters_edge/client/world_models.hpp`, `docs/goals/M65d1.md` |
 | vis.ent.beam | a beam entity | a line between two points | missing | rank 3: not drawn |
 | vis.ent.portal | a portal's camera | the view a portal surface shows, from where its entity says | done | `games/shooters_edge/classic/app/q3_map_places.hpp`, `docs/goals/M65d1.md` |
-| vis.ent.speaker | a speaker | a level sound started again at a random interval near the listener | missing | rank 3: verify: not played by the client |
+| vis.ent.speaker | a speaker | a level sound started again at a random interval near the listener | done | `speak` in q3_demo_play.cpp: a speaker with a spread sounds again once its wait is up, the wait spread either way by a folded chance |
 | vis.ent.loop | an entity's loop sound | the sound an entity carries, heard moving with it | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | vis.ent.light | an entity's own light | a colour and reach an entity carries | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
 | vis.ent.ride | riding a mover | a thing standing on a moving platform is carried with it between snapshots | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
@@ -532,7 +532,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.duck | crouching | the eye's height change is spread over 100 ms | done | a crouch or standing up glides the eye over 100 ms (`q3_glide_left`): the snapshot eye in `read_snapshot`, the eye run ahead in `q3_eye_glide` |
 | view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
-| view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | missing | rank 3: not held |
+| view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | done | `dmflags` 16 holds the lens at 90 across (`Q3GameScreen::demo_fov_y`) |
 | view.underwater | the view under water | the field of view wavers slowly | done | `q3_wet_lens` (q3/defs/q3_view.cpp) in `Q3GameScreen::demo_fov_y`: eye in water, slime or lava by the map read once (`level_named`); the height side only, the width follows the window |
 | view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | missing | rank 3: our own chase camera does it under our names (`cam_thirdperson`) |
 | view.intermission | the level's end | the eye at the level's intermission spot, at 90 degrees | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the player state's own place and angles) |
@@ -705,9 +705,9 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.create.gametype | `Game Type:` `Free For All` / `Team Deathmatch` / `Tournament` / `Capture the Flag` | the game type; the map list is held to the maps made for it | done | the hosting page's GAME TYPE row offers the four types by `g_gametype` (0, 1, 3, 4) in place of Quake's (games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp); the map list is not held to the type's maps |
 | menu.create.maps | the map pictures | four pictures a page with each map's name, arrows to the next four, the picked one framed; `NO MAPS FOUND` | done | the look draws four map pictures beside GAME SERVER's rows, the picked one framed (q3_look.cpp, #2015; re-checked 12-06) |
 | menu.create.buttons | `BACK` / `NEXT` | back, or on to the server's options | missing | rank 3: ours has one page with START |
-| menu.create.fraglimit | `Frag Limit:` | 0 to 999, typed; kept per game type (`ui_ffa_fraglimit` 20, `ui_tourney_fraglimit` 0, `ui_team_fraglimit` 0) | missing | rank 3: ours picks FRAG LIMIT from a list of eleven; not kept per game type |
+| menu.create.fraglimit | `Frag Limit:` | 0 to 999, typed; kept per game type (`ui_ffa_fraglimit` 20, `ui_tourney_fraglimit` 0, `ui_team_fraglimit` 0) | missing | rank 3: kept per game type now (`keep_limits`); picked from a list, never typed 0 to 999 |
 | menu.create.capturelimit | `Capture Limit:` | 0 to 100 in a flag game (`ui_ctf_capturelimit` 8) | done | CAPTURE LIMIT picks `capturelimit` from a list (NONE to 100), offered in CAPTURE THE FLAG in place of FRAG LIMIT (games/shooters_edge/q3/menu/q3_pages.cpp `fill_host`, tests/shooters_edge_q3_menu_test.cpp); not kept per game type |
-| menu.create.timelimit | `Time Limit:` | 0 to 999 minutes; kept per game type (`ui_ffa_timelimit` 0, `ui_tourney_timelimit` 15, `ui_team_timelimit` 20, `ui_ctf_timelimit` 30) | missing | rank 3: ours picks TIME LIMIT from a list of eight; not kept per game type |
+| menu.create.timelimit | `Time Limit:` | 0 to 999 minutes; kept per game type (`ui_ffa_timelimit` 0, `ui_tourney_timelimit` 15, `ui_team_timelimit` 20, `ui_ctf_timelimit` 30) | missing | rank 3: kept per game type now (`keep_limits`); picked from a list, never typed 0 to 999 |
 | menu.create.nolimit | `0 = NO LIMIT` | the hint under the limits | done | S (the lists' first choice is NONE) |
 | menu.create.friendlyfire | `Friendly Fire:` | in a team game (`ui_team_friendly` 1, `ui_ctf_friendly` 0) | done | FRIENDLY FIRE sets `g_friendlyfire`, offered in TEAM DEATHMATCH and CAPTURE THE FLAG (games/shooters_edge/q3/menu/q3_pages.cpp `fill_host`); it starts from the server's setting, not a remembered one per game type |
 | menu.create.pure | `Pure Server:` | clients held to the server's packs | missing | rank 3: no row; `sv_pure` in the console (`games/shooters_edge/q3/net/q3_dedicated.cpp`) |
