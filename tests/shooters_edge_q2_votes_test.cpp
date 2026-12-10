@@ -97,7 +97,7 @@ void join(Rig& r) {
   r.remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};
   };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(r.remote, r.ct, gn::sim_address(0, cn::kPortQ2), cfg);
 }

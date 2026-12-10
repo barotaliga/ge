@@ -131,7 +131,7 @@ TEST(the_window_through_the_node_moves_by_its_inputs_and_predicts_them) {
     remote.read_file = [](const std::string&, const std::string&) {
       return std::vector<uint8_t>{1};
     };
-    cn::ClientConfig cfg;
+    cn::JoinConfig cfg;
     cfg.name = "eve";
     cfg.native = true;
     cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);

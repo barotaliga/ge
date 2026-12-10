@@ -42,7 +42,7 @@ TEST(joining_again_from_the_same_window_is_not_ended_by_the_last_join) {
   cn::Remote first;
   first.game = [] { return cn::net_module("q2"); };
   first.read_file = read;
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(first, t1, gn::sim_address(0, cn::kPortQ2), cfg);
   steps(first, 150);

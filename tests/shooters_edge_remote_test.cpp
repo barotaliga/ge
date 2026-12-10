@@ -1069,7 +1069,7 @@ TEST(net_clientport_binds_the_client_s_socket_and_moves_it_at_once) {
     return name == "net_clientport" ? port : std::string();
   };
   std::string error;
-  CHECK_MSG(cn::remote_connect(remote, "127.0.0.1:9", {}, error), error);
+  CHECK_MSG(cn::remote_connect(remote, "127.0.0.1:9", cn::JoinConfig{}, error), error);
   CHECK(remote.own.local.port == first && remote.port_note.empty());
   // Another program holds the next port asked for: any free port, and the player told.
   gn::Transport held;
@@ -1097,9 +1097,10 @@ TEST(an_ipv6_server_is_joined_from_an_ipv6_socket) {
     return name == "net_ipv6" ? enable : std::string();
   };
   std::string error;
-  CHECK(!cn::remote_connect(remote, "[::1]:27911", {}, error));
+  CHECK(!cn::remote_connect(remote, "[::1]:27911", cn::JoinConfig{}, error));
   CHECK(error == "IPv6 is turned off; set net_ipv6 to 1 to join [::1]:27911.");
-  CHECK(!cn::remote_connect(remote, "::1", {}, error));  // a bare address read as IPv6
+  CHECK(
+      !cn::remote_connect(remote, "::1", cn::JoinConfig{}, error));  // a bare address read as IPv6
   CHECK(error == "IPv6 is turned off; set net_ipv6 to 1 to join ::1.");
   enable = "1";
   {
@@ -1109,12 +1110,14 @@ TEST(an_ipv6_server_is_joined_from_an_ipv6_socket) {
     if (!gn::open_udp_transport(probe, any, &error)) return;
     gn::close_transport(probe);
   }
-  CHECK_MSG(cn::remote_connect(remote, "::1", {}, error), error);  // the game's port added
+  CHECK_MSG(cn::remote_connect(remote, "::1", cn::JoinConfig{}, error),
+            error);  // the game's port added
   CHECK(remote.own_v6 && remote.own.local.family == gn::Family::ipv6);
   CHECK(remote.server.family == gn::Family::ipv6 && remote.server.port == 27910);
-  CHECK_MSG(cn::remote_connect(remote, "[::1]:27911", {}, error), error);
+  CHECK_MSG(cn::remote_connect(remote, "[::1]:27911", cn::JoinConfig{}, error), error);
   CHECK(remote.server.port == 27911 && remote.own_v6);
-  CHECK_MSG(cn::remote_connect(remote, "127.0.0.1:9", {}, error), error);  // IPv4 again
+  CHECK_MSG(cn::remote_connect(remote, "127.0.0.1:9", cn::JoinConfig{}, error),
+            error);  // IPv4 again
   CHECK(!remote.own_v6 && remote.own.local.family == gn::Family::ipv4);
   cn::remote_disconnect(remote);
 }

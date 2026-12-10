@@ -31,6 +31,9 @@ struct Q1Join {
   std::unique_ptr<NqClientEnd> nq;  // joined to a Quake server of protocol 15 (q1_remote.hpp)
   ClientRecorder recording;         // the live recording the window reads as a demo
   ClientRecorder level;             // the level kept for `record` (net/match_record.hpp)
+  // QuakeWorld's own config given whole for the next start (the overloads below), else the
+  // join's with the extensions its switches ask for.
+  std::unique_ptr<ClientConfig> given;
   QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
 };
 
@@ -45,6 +48,12 @@ const NqClientEnd* q1_nq(const Remote& r);
 
 // The row's calls (q1_join.cpp).
 void q1_remote_start(Remote& r, const JoinConfig& cfg);
+
+// The window's join started with QuakeWorld's own config, its extension asks and script as given
+// (the labs and tests that set them); the join's own (net/remote.hpp) takes the player's switches.
+bool remote_connect(Remote& r, const std::string& address, const ClientConfig& cfg,
+                    std::string& error);
+void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const ClientConfig& cfg);
 RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& said);
 void q1_remote_stop(Remote& r);
 JoinedEnd* q1_remote_end(Remote& r);

@@ -681,13 +681,33 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
 }
 
 void q1_remote_start(Remote& r, const JoinConfig& cfg) {
-  const ClientConfig c = quake_config(cfg);
+  Q1Join& qj = q1_join(r);
+  ClientConfig c = quake_config(cfg);
+  if (qj.given) {  // QuakeWorld's own asks kept as given, the join's part as the join passed it
+    c = *qj.given;
+    static_cast<JoinConfig&>(c) = cfg;
+    qj.given.reset();
+  }
   if (r.server.port == kPortNetQuake) {  // a server of Quake's own protocol 15
     nq_remote_start(r, c);
     return;
   }
   q1_join(r).nq.reset();
   quake_start(r, c);
+}
+
+bool remote_connect(Remote& r, const std::string& address, const ClientConfig& cfg,
+                    std::string& error) {
+  q1_join(r).given = std::make_unique<ClientConfig>(cfg);
+  const bool ok = remote_connect(r, address, static_cast<const JoinConfig&>(cfg), error);
+  q1_join(r).given.reset();  // not taken: another game's join
+  return ok;
+}
+
+void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const ClientConfig& cfg) {
+  q1_join(r).given = std::make_unique<ClientConfig>(cfg);
+  remote_start(r, t, server, static_cast<const JoinConfig&>(cfg));
+  q1_join(r).given.reset();
 }
 
 void q1_remote_stop(Remote& r) {
