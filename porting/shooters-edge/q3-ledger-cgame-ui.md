@@ -325,7 +325,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.bar.flag | the flag carried | the flag's model beside the head | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.bar.armour | the armour number and figure | the number and the spinning armour (its icon when flat) | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.bar.team | the team's band | the team's colour a third solid behind the bar | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
-| hud.ammowarning | `LOW AMMO WARNING` / `OUT OF AMMO` | the words above the middle, with a click when the state changes | missing | rank 3: the words are drawn (`q3/hud/q3_hud.cpp`); the click is not played (the feed's answer is not used, `q3/client/q3_game_screen.cpp`) |
+| hud.ammowarning | `LOW AMMO WARNING` / `OUT OF AMMO` | the words above the middle, with a click when the state changes | done | the words (`q3/hud/q3_hud.cpp`) and the click when the warning turns low or out (`games/shooters_edge/q3/client/q3_demo_play.cpp`, `warn`) |
 | hud.crosshair | the crosshair | one of ten pictures, sized, placed, coloured by health; swells for a fifth of a second on a pickup; none in third person | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.crosshairname | the name under the crosshair | the player aimed at, half solid, fading a second after | done | `games/shooters_edge/q3/client/q3_crosshair_name.cpp`, `q3/hud/q3_hud.cpp` (a figure hidden in fog is still named, `docs/goals/M65u.md`) |
 | hud.weaponselect | the weapon bar | the weapons owned in a row for 1.4 s after a change, the chosen framed and named, the empty ones crossed | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
@@ -344,7 +344,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.lr.teamoverlay | the team overlay, lower right | the same list above the scores | done | games/shooters_edge/q3/hud/q3_hud.cpp |
 | hud.lr.scores | the two scores and the limit | the leader's and the next (or the teams'), the player's own framed, the limit beside; the flags' states over them in a flag game | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.lr.powerups | the powers running | each with its seconds left, the soonest lowest, blinking in the last five seconds and swelling when just gained | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
-| hud.powerup.wearoff | a power running out | a beep each of the last five seconds | missing | rank 3: no beep |
+| hud.powerup.wearoff | a power running out | a beep each of the last five seconds | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `warn`: `items/wearoff.wav` as each of the last five whole seconds passes |
 | hud.ll.teamoverlay | the team overlay, lower left | the same list above the pickup | done | games/shooters_edge/q3/hud/q3_hud.cpp |
 | hud.ll.pickup | the item just picked up | its icon and name fading over three seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.spectator | a watcher's words | `SPECTATOR`, and `waiting to play` in a tournament or `press ESC and use the JOIN menu to play` in a team game | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
@@ -575,9 +575,9 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ann.silent.intermission | silence at the end | no award or lead words once the level is over | done | A |
 | ann.silent.teamchange | silence on a team change | nothing said in the frame the player changes side | done | A |
 | ann.pain | the player's own pain | a pain cry when health falls by more than one | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (by the player's own pain event) |
-| ann.noammo | the low-ammunition click | when the warning changes state | missing | rank 3: not played |
+| ann.noammo | the low-ammunition click | when the warning changes state | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `warn`: `weapons/noammo.wav`, not when the ammunition comes back |
 | ann.talk | the chat beep | with each chat line | done | `games/shooters_edge/client/chat_lines.cpp` (the shared chat's sound) |
-| ann.wearoff | a power running out | a beep each of its last five seconds | missing | rank 3: not played |
+| ann.wearoff | a power running out | a beep each of its last five seconds | done | as `hud.powerup.wearoff` |
 | ann.red-leads | "red leads" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ann.blue-leads | "blue leads" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ann.teams-tied | "teams are tied" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -237,8 +238,10 @@ std::vector<uint8_t> written() {
   return file;
 }
 
-// A recording made by a red player, each snapshot's message carrying the server's lines `said[k]`.
-std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said) {
+// A recording made by a red player, each snapshot's message carrying the server's lines `said[k]`
+// and the player's state as `each` leaves it for snapshot k.
+std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said,
+                               const std::function<void(cn::Q3PlayerState&, size_t)>& each = {}) {
   std::vector<uint8_t> file;
   std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
   cn::Q3GameState game;
@@ -262,6 +265,7 @@ std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said
     cn::Q3BitWriter w{buffer};
     w.write_long(0);
     for (const std::string& line : said[k]) cn::q3_write_server_command(w, ++command, line);
+    if (each) each(me, k);
     cn::Q3SnapshotOut to{9000 + int32_t(k) * 100, 0, {}, &me, {}};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
     w.write_byte(cn::kQ3SvcEnd);
@@ -291,6 +295,38 @@ TEST(a_match_restarted_with_no_warm_up_is_fought_at_once) {
   CHECK(cl::q3_demo_view(s)->fights == 1 && heard_times(s, "feedback/fight.wav") == 1);
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);  // a warm-up to come: no fight yet
   CHECK(cl::q3_demo_view(s)->fights == 1 && heard_times(s, "feedback/fight.wav") == 0);
+}
+
+TEST(the_ammunition_running_low_clicks_and_a_power_running_out_beeps_each_second) {
+  // Snapshots 100 ms apart from 9000: a machine gun with 30, 20 (low: four seconds of fire), 0
+  // (out), then 50 again (no click); a quad ending at 11150 counts its last seconds down.
+  const int32_t rounds[] = {30, 20, 0,  50, 50, 50, 50, 50, 50, 50, 50, 50,
+                            50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50};
+  std::vector<std::vector<std::string>> said(std::size(rounds));
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded(said,
+                                [&](cn::Q3PlayerState& me, size_t k) {
+                                  me.stats[gc::kQ3StatWeapons] = 1 << gc::kQ3Machinegun;
+                                  me.ammo[gc::kQ3Machinegun] = rounds[k];
+                                  me.powerups[gc::kQ3PowerQuad] = 11150;
+                                }),
+                      d, error));
+  const cl::DemoState& s = d.state;
+  std::vector<int> clicks, beeps;
+  for (size_t k = 0; k < std::size(rounds); k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    clicks.push_back(heard_times(s, "weapons/noammo.wav"));
+    beeps.push_back(heard_times(s, "items/wearoff.wav"));
+  }
+  // 30 rounds is six seconds of fire: no warning; then low, out, and back.
+  CHECK(clicks ==
+        std::vector<int>({0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
+  // 2.15 s left at 9000 (the first frame only notes the time): a beep as the time left passes
+  // 2 s (at 9200) and 1 s (at 10200), none once the power has run out at 11150.
+  int beeped = 0;
+  for (int b : beeps) beeped += b;
+  CHECK(beeps[2] == 1 && beeps[12] == 1 && beeped == 2);
 }
 
 TEST(a_word_the_client_game_does_not_know_is_told_and_its_own_quiet_ones_are_not) {

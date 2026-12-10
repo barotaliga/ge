@@ -75,6 +75,9 @@ struct Q3HudMemory {
   std::vector<hud::Q3ChatLine> team_chat;  // the team chat box's lines, oldest first
 };
 
+// How the ammunition of the guns `ps` owns stands: 0 enough (five seconds of fire or more), 1 low,
+// 2 none at all.
+int q3_ammo_warning(const ge::classic::Q3PlayerState& ps);
 // The moments in `ps`, the state at `time`, against the one seen before. True when ammunition
 // just ran low or out (the warning's sound is the caller's).
 bool q3_hud_see(Q3HudMemory& m, const ge::classic::Q3PlayerState& ps, int time);

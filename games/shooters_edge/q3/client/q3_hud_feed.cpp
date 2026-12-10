@@ -59,8 +59,9 @@ BlowPlace blow_place(int yaw_byte, int pitch_byte, const float view[3]) {
           static_cast<float>(std::clamp(unrolled.v / out, -1.0, 1.0))};
 }
 
-// 0 enough, 1 low, 2 out: the fire left in the guns owned, the machine gun up.
-int ammo_state(const cl::Q3PlayerState& ps) {
+}  // namespace
+
+int q3_ammo_warning(const cl::Q3PlayerState& ps) {
   int fire_ms = 0;
   for (int w = cl::kQ3Machinegun; w < cl::kQ3WeaponCount; ++w) {
     if (((ps.stats[cl::kQ3StatWeapons] >> w) & 1) == 0) continue;
@@ -71,6 +72,8 @@ int ammo_state(const cl::Q3PlayerState& ps) {
   }
   return fire_ms == 0 ? 2 : 1;
 }
+
+namespace {
 
 // A new place for the head to look, reached after a tenth of a second to two seconds.
 void head_turns(Q3HudMemory& m, int time) {
@@ -155,7 +158,7 @@ bool q3_hud_see(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
   m.seen_at = time;
   m.attacker = ps.persistant[cl::kQ3PersAttacker];
   rewards(m, ps, time);
-  const int ammo_now = ammo_state(ps);
+  const int ammo_now = q3_ammo_warning(ps);
   const bool warned = ammo_now != m.low_ammo && ammo_now != 0;
   if (m.begun) {
     if (ps.weapon != m.weapon) {
