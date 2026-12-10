@@ -186,8 +186,9 @@ struct Q3Layout {
   int fight = -1;        // DIFFICULTY's FIGHT, drawn as the packs' picture; -1: none
   bool bots = false;     // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
   bool configs = false;  // LOAD CONFIG: the files in the game's three columns
-  bool save_config = false;      // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
-  bool player_settings = false;  // PLAYER SETTINGS: the big labels, the name along the bottom
+  bool save_config = false;  // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
+  bool confirm = false;  // a question asked first: YES/NO in the cut frame, the warning under it
+  bool player_settings = false;     // PLAYER SETTINGS: the big labels, the name along the bottom
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);

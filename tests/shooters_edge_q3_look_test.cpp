@@ -525,6 +525,33 @@ TEST(specify_server_fields_stand_left_and_fight_is_the_corners_picture) {
   CHECK(l.fight >= 0 && box("fight").x == 640 - 128 && box("fight").y == 416);
 }
 
+// A question asked first as the game asks it: YES/NO on one line in the cut frame, YES left of
+// the slash and NO right of it, no way-back picture.
+TEST(a_question_asked_first_is_yes_slash_no_in_the_cut_frame) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  for (const char* id : {"defaults", "spreset"}) {
+    Menu menu = sm::build_menu(sm::q3_menu());
+    CHECK(menu.open(id));
+    const Page& page = menu.top();
+    const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0.0, false, false});
+    CHECK(l.confirm && l.back == -1);
+    Rect yes{}, no{};
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      if (page.items[i].kind == ItemKind::label) CHECK(l.items[i].w <= 0);
+      if (page.items[i].kind == ItemKind::back)
+        no = l.items[i];
+      else if (page.items[i].kind != ItemKind::label)
+        yes = l.items[i];
+    }
+    CHECK(yes.y == 264 && no.y == 264 && yes.right() < no.x);
+    CHECK(yes.x > 142 && no.right() < 142 + 359);
+  }
+  Menu other = sm::build_menu(sm::q3_menu());
+  CHECK(other.open("options"));
+  CHECK(!sm::layout_q3(other, *art, {640, 480, 0.0, false, false}).confirm);
+}
+
 TEST(a_set_of_pages_tabs_stand_left_and_its_rows_move_right) {
   const auto art = sm::load_q3_menu_art(find);
   Menu menu = sm::build_menu(sm::q3_menu());
