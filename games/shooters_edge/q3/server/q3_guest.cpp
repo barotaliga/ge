@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "brush/cells.hpp"
 #include "brush/map.hpp"
+#include "brush/read.hpp"
 #include "shooter/entity.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
@@ -147,6 +149,23 @@ int32_t q3_guest_weapon_key(const Q3Wear& wear, int32_t weapon) {
   if (profiles::fire_is_q2(row->fire))
     return static_cast<int32_t>(row->fire) - static_cast<int32_t>(profiles::kFireQ2First) + 1;
   return row->slot;
+}
+
+bool q3_guest_map(const std::function<bool(std::string_view, std::string&)>& read,
+                  const std::string& name, sh::MapSpec& out, std::string& error) {
+  std::string file;
+  if (!read || !read("maps/" + name + ".bsp", file)) {
+    error = "the map maps/" + name + ".bsp does not read";
+    return false;
+  }
+  auto map = std::make_shared<ge::brush::Map>();
+  const std::vector<uint8_t> bytes(file.begin(), file.end());
+  if (!ge::brush::read_bsp(bytes, map.get(), &error)) return false;
+  if (map->brushes.empty()) ge::brush::cells_as_brushes(*map);
+  out = sh::MapSpec{};
+  out.name = name;
+  out.brushes = std::move(map);
+  return true;
 }
 
 bool q3_guest_open(Q3Guest& g, const sh::MapSpec& map, std::string_view game,

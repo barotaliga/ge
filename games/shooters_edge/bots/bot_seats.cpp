@@ -154,8 +154,7 @@ const BotArsenal& match_arsenal(const sv::RulesRunner& rules) {
 // The module whose bots play the match as guests (`cr_bots`): named by the seats, able to, and
 // not the match's own game; null when none.
 const BotModule* guest_module(const BotSeats& b, const BotModule* own) {
-  if (b.guest_game.empty() || b.guest_map == nullptr || b.guest_map->brushes == nullptr)
-    return nullptr;
+  if (b.guest_game.empty() || !b.guest_files.read) return nullptr;
   for (const BotModule* m : bot_modules())
     if (m != own && m->guest != nullptr && b.guest_game == m->id) return m;
   return nullptr;
@@ -311,16 +310,27 @@ int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& 
   }
   auto m = std::make_unique<SeatBot>();
   m->skill = call.skill;
-  m->name = call.name.empty() ? "bot" + std::to_string(b.named + 1) : call.name;
   m->call = call;
-  m->call.name = m->name;
   const BotModule* own = bot_module_of(rules);
+  const BotModule* guest = guest_module(b, own);
+  // A guest brain picks its own roster name when none was asked for; anything else
+  // gets the next numbered name before its brain is made.
+  const bool guest_names = guest != nullptr && (own == nullptr || own->brain == nullptr);
+  bool numbered = false;
+  if (m->call.name.empty() && !guest_names) {
+    m->call.name = "bot" + std::to_string(b.named + 1);
+    numbered = true;
+  }
   if (own != nullptr && own->brain != nullptr) m->brain = own->brain(rules, slot, m->call);
-  if (const BotModule* guest = guest_module(b, own); !m->brain && guest != nullptr)
-    m->brain =
-        guest->guest(rules, *b.guest_map, slot, m->call, match_arsenal(rules), b.guest_files);
+  if (!m->brain && guest != nullptr)
+    m->brain = guest->guest(rules, slot, m->call, match_arsenal(rules), b.guest_files);
   if (!m->brain && !ensure_nav(b, rules, map, error)) return -1;
-  if (call.name.empty()) ++b.named;
+  if (m->call.name.empty()) {
+    m->call.name = "bot" + std::to_string(b.named + 1);
+    numbered = true;
+  }
+  if (numbered) ++b.named;
+  m->name = m->call.name;
   seat(rules, slot, m->call);
   b.bots[static_cast<size_t>(slot)] = std::move(m);
   make_fighter(b, s, slot);

@@ -82,17 +82,18 @@ struct RemixSettings {
   std::string menu;        // cr_menu: the same for the menu's pictures and its letters
   std::string announcer;   // cr_announcer: "" the played game's, q3 Quake III Arena's voice
   std::string awards;      // cr_awards: "" the played game's, q3 Quake III Arena's awards
+  std::string bots;        // cr_bots: "" the played game's own bots, q3 Quake III Arena's as guests
   profiles::RemixBalance
       balance;             // cr_items_strong_min, cr_items_strong_share, cr_items_pool_radius
   bool expansions = true;  // cr_expansions: the mission packs' maps and items taken too
 };
 
 // The parts the remix swaps, as the window compares them: cr_items, cr_models, cr_physics,
-// cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_announcer, cr_awards.
-using RemixParts = std::array<std::string, 9>;
+// cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_announcer, cr_awards, cr_bots.
+using RemixParts = std::array<std::string, 10>;
 inline RemixParts remix_parts(const RemixSettings& s) {
   return {s.items,    s.models, s.physics,   s.sounds, s.over_mods ? "1" : "0",
-          s.monsters, s.menu,   s.announcer, s.awards};
+          s.monsters, s.menu,   s.announcer, s.awards, s.bots};
 }
 
 // A remix setting changed while a map is played waits for the next map: the HUD and the held
@@ -202,6 +203,9 @@ struct RemixFiles {
   // The game whose announcer speaks (`cr_announcer`, `voice_game`) and whose awards a match gives
   // (`cr_awards`): "" while off or the played game's own.
   std::string_view voice, awards;
+  // The game whose own bots join a match as guests (`cr_bots`, `voice_game`'s rule): "" while off
+  // or the played game's own bots play.
+  std::string_view bots;
   // A mod's own module plays the rules (its qwprogs.qvm), or a mission pack's own program plays
   // its campaign (`rules_keep_own`): it sets the weapons, the HUD's numbers and the physics, so
   // `cr_items` and `cr_physics` take nothing; the maps and figures still swap.
@@ -339,7 +343,8 @@ std::string_view heard_game(const RemixSettings& s, const RemixState& state,
                             std::string_view played);
 
 // The game a voice setting (`cr_announcer`, `cr_awards`: `asked`) names while `state` is on and
-// another game is played: "q3" for Quake III Arena's, the one game with an announcer and awards;
+// another game is played: "q3" for Quake III Arena's, the one game with an announcer and awards
+// (and the one whose bots join another game's match, `cr_bots`);
 // "" while off, for any other word, and while Quake III Arena is itself played.
 std::string_view voice_game(std::string_view asked, const RemixState& state,
                             std::string_view played);

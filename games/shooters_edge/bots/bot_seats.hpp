@@ -91,11 +91,9 @@ struct BotSeats {
   // A trained net every bot moves with (`sv_botnet`, bot_net.hpp); null: their own pilot.
   std::shared_ptr<const ge::shooterbots::Net> net;
   // Classic remix's `cr_bots`: the game whose own bots play this match as guests (bot_module.hpp's
-  // `guest`; empty: the match's own), that game's files, and the map read whole for them (its
-  // brushes; null: no guests).
+  // `guest`; empty: the match's own) and its files over the played game's.
   std::string guest_game;
   GuestFiles guest_files;
-  std::shared_ptr<const sv::MapSpec> guest_map;
 };
 
 // A room's seats readied from the server's settings: the seed, and the net `sv_botnet` names under

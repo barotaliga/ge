@@ -31,6 +31,7 @@
 #include "shooter/map_repo.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/settings.hpp"
+#include "shooters_edge/bots/bot_guest.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/classic/content/web_serve.hpp"
@@ -466,6 +467,13 @@ bool open_room(Game& g, std::string& error, bool asked = false) {
   cl::Room& r = *g.room;
   r.map = &g.map->spec;
   bots::bot_seats_open(r.seats, c, "id1", g.rules->console);  // the seed, sv_botnet's net
+  // Classic remix's `cr_bots`: another game's own bots play the bots as guests, the window's
+  // choice its own, a dedicated server's from its cr_ rules and that game's fs_basedir.
+  const std::string guest = g.host != nullptr ? g.host->guest_bots : std::string(g.remix.bots);
+  const std::string guest_dir =
+      g.host != nullptr ? g.host->guest_bots_dir : cl::remix_install(c.rules, guest);
+  if (std::string said; !bots::bot_guest_open(r.seats, guest, guest_dir, &g.files, said))
+    g.rules->console.push_back(said);
   // The window's own server builds the bots' nav on a thread of its own, so adding one (or a map
   // change with bots in) never holds the picture for seconds; elsewhere it is built at once and a
   // run stays the same frame by frame.

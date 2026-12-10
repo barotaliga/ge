@@ -24,6 +24,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -54,6 +55,11 @@ struct Q3Guest {
   std::vector<Pair> items, movers;
   std::array<bool, ge::shooter::kMaxClients> in{};  // host slots let into the guest match
 };
+
+// The host's map `name` read whole through `read` ("maps/<name>.bsp"), a map that keeps no brushes
+// given its tree's cells as brushes; false with `error` when it does not read.
+bool q3_guest_map(const std::function<bool(std::string_view, std::string&)>& read,
+                  const std::string& name, ge::shooter::MapSpec& out, std::string& error);
 
 // The guest match for game `game` ("q1", "q2") on `map` (its brushes read whole; its entity text
 // the host's), with `opt`'s files (the bot folder, the bot maps' keep). False with `error` when

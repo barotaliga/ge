@@ -738,6 +738,10 @@ int run_main(int argc, char** argv) {
     remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
     const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
     listen.opt.remix_info = cl::remix_info_lines(remix);  // told to everyone who joins
+    listen.opt.guest_bots = std::string(remix.bots);      // cr_bots: from the install it names
+    listen.opt.guest_bots_dir.clear();
+    for (const cl::KnownGame& g : cl::known_games(base, args.profile, args.basedir))
+      if (!remix.bots.empty() && g.id == remix.bots) listen.opt.guest_bots_dir = g.basedir;
     if (!dressed && !reopened) return true;
     for (auto& sc : game_cvars.screens) sc->remix_reset(remix);  // read again from the files
     pictures_enhanced = !picture.ce.pictures;  // the pictures read again (cr_menu)
