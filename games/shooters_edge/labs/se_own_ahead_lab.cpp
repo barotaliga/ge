@@ -28,6 +28,7 @@
 #include "progs/file.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
@@ -157,14 +158,17 @@ Run run_session(double latency_ms, bool on, int fps, int presses) {
   if (!open_session(s, latency_ms, error)) return out;
   const int64_t window_us = 1000000 / fps;
   int64_t wall = 0;
-  for (int i = 0; i < 6 * fps && s.remote.end.stage != cn::ClientStage::active; i++)
+  for (int i = 0;
+       i < 6 * fps && shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active;
+       i++)
     window_frame(s, wall += window_us, window_us);
   for (int i = 0; i < fps; i++) window_frame(s, wall += window_us, window_us);  // picked up
-  if (s.remote.end.stage != cn::ClientStage::active) return out;
+  if (shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active) return out;
   cn::remote_world(s.remote, &s.models);
   s.remote.missiles.on = on;
   s.remote.predict_jump = on;
-  out.agreed = s.remote.end.ext.has(cn::ExtFamily::mvd, cn::kMvdWeaponPred);
+  out.agreed =
+      shooters_edge::net::q1_join(s.remote).end.ext.has(cn::ExtFamily::mvd, cn::kMvdWeaponPred);
   const dc::DemoState& d = s.remote.demo.state;
   const int cycle = static_cast<int>(kCycleS * fps);
   const int frames = cycle * presses;
@@ -204,7 +208,7 @@ Run run_session(double latency_ms, bool on, int fps, int presses) {
       out.dist.push_back(dist);
     }
   }
-  out.round_trip_ms = s.remote.end.latency_avg * 1000;
+  out.round_trip_ms = shooters_edge::net::q1_join(s.remote).end.latency_avg * 1000;
   out.first_rocket_ms /= out.presses;
   if (out.jumps > 0) out.first_jump_ms /= out.jumps;
   out.thrown = s.remote.missiles.thrown;

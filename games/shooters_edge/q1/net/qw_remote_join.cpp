@@ -15,6 +15,7 @@
 #include "net/udp_socket.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 
 namespace shooters_edge::net {
 
@@ -24,7 +25,8 @@ int64_t unix_now(const RemoteLogin& l) { return l.unix_us != nullptr ? l.unix_us
 
 void remote_token_step(Remote& r) {
   JoinedEnd* joined = joined_end(r);
-  NativeJoin* j = joined != nullptr ? &joined->join : &r.end.join;
+  if (joined == nullptr) return;
+  NativeJoin* j = &joined->join;
   RemoteLogin* l = r.login ? r.login.get() : nullptr;
   if (!j->waiting || j->have || j->skip) {
     if (l != nullptr && l->join_asked && !j->waiting) {

@@ -17,6 +17,7 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/q1_remote.hpp"
 #include "shooters_edge/q1/net/q1_tv_netgame.hpp"
 
@@ -148,7 +149,8 @@ TEST(the_client_signs_on_as_quakes_own_with_its_name_and_colours) {
           c[11] == 3);
   }
   h.accept();
-  CHECK(h.r.nq != nullptr && h.r.nq->stage == cn::ClientStage::signon);
+  CHECK(shooters_edge::net::q1_join(h.r).nq != nullptr &&
+        shooters_edge::net::q1_join(h.r).nq->stage == cn::ClientStage::signon);
   h.reliable({25, 1});
   h.step(3);
   CHECK(has(h.commands, "prespawn"));
@@ -160,7 +162,8 @@ TEST(the_client_signs_on_as_quakes_own_with_its_name_and_colours) {
   h.reliable({25, 3});
   h.step(3);
   CHECK(has(h.commands, "begin"));
-  CHECK(h.r.nq != nullptr && h.r.nq->stage == cn::ClientStage::active);
+  CHECK(shooters_edge::net::q1_join(h.r).nq != nullptr &&
+        shooters_edge::net::q1_join(h.r).nq->stage == cn::ClientStage::active);
   // A line for the server: the word, a space, the rest; a word alone ends in a newline.
   cn::remote_command(h.r, "say hello there");
   cn::remote_command(h.r, "kill");
@@ -221,13 +224,13 @@ TEST(the_game_is_joined_from_the_netgame_face_and_moves_go_out) {
     new_levels += s == cn::RemoteStep::new_level ? 1 : 0;
     frames += s == cn::RemoteStep::frame ? 1 : 0;
   }
-  CHECK(r.active && r.nq != nullptr);
-  if (r.nq == nullptr) return;
-  CHECK(r.nq->stage == cn::ClientStage::active);
+  CHECK(r.active && shooters_edge::net::q1_join(r).nq != nullptr);
+  if (shooters_edge::net::q1_join(r).nq == nullptr) return;
+  CHECK(shooters_edge::net::q1_join(r).nq->stage == cn::ClientStage::active);
   CHECK(new_levels == 1);
   CHECK(r.demo.state.map == "halls");
   CHECK_MSG(frames > 50, std::to_string(frames));
-  CHECK(r.nq->moves > 50);
+  CHECK(shooters_edge::net::q1_join(r).nq->moves > 50);
   CHECK(cn::udp_tv_netgame_viewers(tv) == 1);
   CHECK(has(said, "playing on " + r.server_name));
   cn::remote_disconnect(r);

@@ -2,7 +2,7 @@
 // the shared network code (the dedicated server, the TV node, the status queries), as
 // server/game_module.hpp is for the rules. `SE_GAMES` (cmake) picks the modules; the table holds a
 // row for each one with a network side (`net_modules.cpp`, written at configure time). Quake and
-// QuakeWorld are the shared code's own and have no row.
+// QuakeWorld's row is q1/net/q1_module.cpp.
 //
 // - **Its dedicated server**: the server game a module's own protocol serves (`server_game`), so
 //   `sesv +set fs_basegame <id>` runs it, and the reference manual's pass for it.
@@ -49,7 +49,11 @@ class ServersPage;
 
 namespace shooters_edge::client {
 struct GameBindings;
+struct MatchFacts;
 }  // namespace shooters_edge::client
+namespace ge::hud {
+struct NetHistory;
+}  // namespace ge::hud
 
 namespace shooters_edge::net {
 
@@ -170,6 +174,28 @@ struct NetModule {
   // community's masters a public server reports to. The shipped program calls it; a debug build,
   // a test and a lab never do, so their servers report nowhere. Null: none.
   void (*release_defaults)() = nullptr;
+
+  // WHERE A GAME'S JOIN DIFFERS FROM THE REST (Quake's, q1/net/q1_module.cpp): each null or at its
+  // usual value for a game that has no such difference.
+  bool client_port = true;    // `net_clientport` picks the client's port (false: any free one)
+  bool skins_by_look = true;  // `skins` lists the players' looks (false: their skins, every slot)
+  bool counts_unanswered = true;  // `remote_unanswered` counts its moves (Quake II's lag graph)
+  bool rules_words = true;        // the game's own words (`use`, `inven`) go to its server
+  // The packets as they came for the net graph (null hook: the end's `net`; the hook may answer
+  // null: none), and whether the net icon shows (null: never).
+  const ge::hud::NetHistory* (*remote_net)(const Remote& r) = nullptr;
+  bool (*remote_trouble)(const Remote& r) = nullptr;
+  // Every window frame, joined or not, with the console: what the game's join runs there.
+  void (*remote_console)(Remote& r, ge::console::Console& con) = nullptr;
+  // The account key its server names in its info ("" none), when it says it that way.
+  std::string (*account_tag)(const Remote& r) = nullptr;
+  // THE MATCH RECORDED: its phase as the server says it (false: not said this way), the facts a
+  // match's file is named by, and the line `stop` says, with the player's input kept beside a
+  // plain file (null: `record_stopped`).
+  bool (*match_phase)(const Remote& r, std::string& status) = nullptr;
+  void (*match_facts)(const Remote& r, client::MatchFacts& f) = nullptr;
+  std::string (*record_closed)(Remote& r, const std::string& path, int64_t bytes,
+                               bool plain) = nullptr;
 };
 
 // The module's state on `r` (NetModule::remote_new), made on the first ask.
