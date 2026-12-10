@@ -1354,7 +1354,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     const RagdollWorld limp{.hull = fx.hull,
                             .brushes = fx.brushes,
                             .blows = fx.blows,
-                            .gravity_m = kGravityUnits * ge::brush::kUnitM};
+                            .gravity_m = kGravityUnits * ge::brush::kUnitM,
+                            .movers = {}};  // prepare_models adds this frame's
     prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, o.minlight,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr);
