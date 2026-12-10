@@ -627,6 +627,9 @@ void give(const Typed& t) {
   for (const Stock& stock : kStocks) {
     if (!all && !q3_same_text(what, stock.name)) continue;
     stock.fill(t.e, ps);
+    if (stock.name == "weapons" && t.g.set.team_arena)  // Team Arena's weapons too
+      ps.stats[gc::kQ3StatWeapons] |=
+          (1 << gc::kQ3TeamArenaWeaponCount) - (1 << gc::kQ3WeaponCount);
     if (!all) return;
   }
   if (all) return;

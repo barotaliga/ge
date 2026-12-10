@@ -543,6 +543,8 @@ void q3_client_end_frame(Q3Game& g, Q3Ent& e) {
   c.ps.stats[gc::kQ3StatHealth] = e.health;
   const bool frying = e.water_level && (e.water_type & kGoo);
   c.ps.loop_sound = frying ? g.level.sound_fry : 0;
+  if (c.ps.entity_flags & gc::kQ3EfTicking)  // a mine stuck on him
+    c.ps.loop_sound = q3_sound_index(g, "sound/weapons/proxmine/wstbtick.wav");
   show(g, e, c);
   share_predicted_event(g, c.ps);
 }

@@ -301,6 +301,28 @@ void q3_weapon_hook_free(Q3Game& g, Q3Ent& hook);
 // A missile's frame, and what one does when its time is up.
 void q3_run_missile(Q3Game& g, Q3Ent& e);
 void q3_weapons_think(Q3Game& g, Q3Ent& e);
+// A missile of `weapon` on `path`, `owner`'s, by the numbers of `row`.
+Q3Ent& q3_launch_on(Q3Game& g, Q3Ent& owner, int32_t weapon, const gc::Q3Trajectory& path,
+                    const gc::Q3Missile& row);
+// A missile's time is up in the air: it goes off where it is.
+void q3_missile_time_out(Q3Game& g, Q3Ent& m);
+
+// TEAM ARENA'S WEAPONS (q3_team_arena_arms.cpp): the nailgun's nails and the proximity mines.
+
+void q3_fire_nails(Q3Game& g, Q3Ent& by, sh::Vec3f muzzle, const sh::ViewAxes& aim, float harm);
+void q3_fire_mine(Q3Game& g, Q3Ent& by, sh::Vec3f muzzle, sh::Vec3f aim, float harm);
+// A flying mine met `other` at `hit`: it sticks there, or on him.
+void q3_mine_land(Q3Game& g, Q3Ent& mine, const gc::Q3Trace& hit, Q3Ent& other);
+// Whom a missile's sweep passes through: its owner, until a mine has left him.
+int32_t q3_missile_pass(const Q3Ent& m);
+void q3_mine_left_owner(Q3Game& g, Q3Ent& mine);
+void q3_mine_think(Q3Game& g, Q3Ent& mine);
+void q3_mine_die(Q3Game& g, Q3Ent& mine);
+void q3_mine_touch(Q3Game& g, Q3Ent& watch, Q3Ent& other);
+// A player who dies takes the mine ticking on him with him.
+void q3_mine_dies_with(Q3Game& g, Q3Ent& player);
+// True when a mine's blast must leave `target` whole (its owner and his side).
+bool q3_mine_spares(const Q3Game& g, const Q3Ent& target, const Q3Strike& hit);
 
 // WHAT MOVES IN A MAP (q3_movers.cpp).
 

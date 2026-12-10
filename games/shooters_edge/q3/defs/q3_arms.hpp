@@ -24,6 +24,11 @@
 //   (`q3_bounce`): turned in the plane it hit; a grenade keeps 0.65 of its speed and comes to
 //   rest on a floor once slower than 40.
 // - **The damage power** multiplies a shot's damage and blast by 3 (`kQ3QuadFactor`).
+// - **Team Arena's weapons** (`kQ3TeamArenaArms`, numbered after the base game's): the nailgun
+//   throws 15 nails a shot round the aim, each at a speed of its own; the proximity launcher a
+//   mine (aim lifted by 0.2) that sticks where it lands, arms two seconds later and bursts by
+//   whoever comes near; the chaingun is a fast bullet with a wide spread. Their means of death
+//   come after the base game's, told on Team Arena's wire before the grapple's.
 //
 // What a hit does to the one it lands on is the body's (q3_body.hpp).
 //
@@ -74,8 +79,20 @@ enum Q3Means : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game'
   kQ3MeansTargetLaser,
   kQ3MeansTriggerHurt,
   kQ3MeansGrapple,
+  // Team Arena's (told before the grapple on its wire: `q3_means_told`).
+  kQ3MeansNail,
+  kQ3MeansChaingun,
+  kQ3MeansProximityMine,
+  kQ3MeansKamikaze,
+  kQ3MeansJuiced,
   kQ3MeansCount,
 };
+
+// The number a means is told to clients by: Team Arena's table puts its five before the grapple.
+inline constexpr int32_t q3_means_told(int32_t means, bool team_arena) {
+  if (!team_arena || means < kQ3MeansGrapple || means >= kQ3MeansCount) return means;
+  return means == kQ3MeansGrapple ? kQ3MeansJuiced : means - 1;
+}
 
 // How a weapon's shot is made.
 enum class Q3Shot : uint8_t {
@@ -87,6 +104,8 @@ enum class Q3Shot : uint8_t {
   beam,     // a line that hurts what it ends on
   rail,     // a line through bodies until something solid
   hook,     // the grapple's hook
+  nails,    // Team Arena's nailgun: a spread of nails at speeds of their own
+  mine,     // Team Arena's proximity launcher: a mine that sticks where it lands
 };
 
 struct Q3Arm {
@@ -147,8 +166,27 @@ inline constexpr std::array<Q3Arm, kQ3WeaponCount> kQ3Arms = {{
     {"Grappling Hook", Q3Shot::hook, 400, 0, 0, 0, 0, kQ3MeansGrapple},
 }};
 
-// The row of `weapon` (a Q3Weapon); the empty row for a number that is none.
+// Team Arena's weapons, numbered on from the base game's.
+inline constexpr std::array<Q3Arm, kQ3TeamArenaWeaponCount - kQ3WeaponCount> kQ3TeamArenaArms = {{
+    {"Nailgun", Q3Shot::nails, 1000, 20, 20, 0, 0, kQ3MeansNail},
+    {"Prox Launcher", Q3Shot::mine, 800, 0, 0, 0, 0, kQ3MeansProximityMine},
+    {"Chaingun", Q3Shot::bullet, 30, 7, 7, kQ3LineReach, 600, kQ3MeansChaingun},
+}};
+inline constexpr int kQ3NailCount = 15;
+inline constexpr float kQ3NailSpread = 500;
+inline constexpr float kQ3NailSpeedLeast = 555, kQ3NailSpeedMore = 1800;  // least + up to more
+inline constexpr float kQ3MineLoft = 0.2f;     // added to a mine's aim's z before it is thrown
+inline constexpr int32_t kQ3MineArmMs = 2000;  // a mine stuck somewhere arms after this
+inline constexpr int32_t kQ3MineFuseMs = 500;  // a mine set off bursts after this
+inline constexpr int32_t kQ3MineOnPlayerMs = 10000;  // a mine on a player bursts after this
+inline constexpr float kQ3MineBox = 4;               // a stuck mine's half size
+inline constexpr float kQ3MineChainGrowth = 1.5f;    // a second mine on a player widens the first
+
+// The row of `weapon` (a Q3Weapon, Team Arena's included); the empty row for a number that is
+// none.
 inline constexpr const Q3Arm& q3_arm(int32_t weapon) {
+  if (weapon >= kQ3WeaponCount && weapon < kQ3TeamArenaWeaponCount)
+    return kQ3TeamArenaArms[static_cast<size_t>(weapon - kQ3WeaponCount)];
   return kQ3Arms[weapon > 0 && weapon < kQ3WeaponCount ? static_cast<size_t>(weapon) : 0];
 }
 
@@ -165,6 +203,10 @@ inline constexpr Q3Missile q3_missile(int32_t weapon) {
       return {2000, 100, 100, 120, 10000, false, false, kQ3MeansBfg, kQ3MeansBfgSplash};
     case kQ3GrapplingHook:
       return {800, 0, 0, 0, 10000, false, false, kQ3MeansGrapple, kQ3MeansGrapple};
+    case kQ3Nailgun:  // each nail's speed is its own (kQ3NailSpeedLeast and more)
+      return {kQ3NailSpeedLeast, 20, 0, 0, 10000, false, false, kQ3MeansNail, kQ3MeansNail};
+    case kQ3ProxLauncher:
+      return {700, 0, 100, 150, 3000, true, false, kQ3MeansProximityMine, kQ3MeansProximityMine};
     default:
       return {};
   }
@@ -173,8 +215,9 @@ inline constexpr Q3Missile q3_missile(int32_t weapon) {
 // The weapon clock a shot of `weapon` adds, ms; `haste` is the power that shortens it. A number
 // that is no weapon takes the gauntlet's clock.
 inline constexpr int32_t q3_refire_ms(int32_t weapon, bool haste = false) {
-  const int32_t add = weapon > 0 && weapon < kQ3WeaponCount ? q3_arm(weapon).refire_ms
-                                                            : kQ3Arms[kQ3Gauntlet].refire_ms;
+  const int32_t add = weapon > 0 && weapon < kQ3TeamArenaWeaponCount
+                          ? q3_arm(weapon).refire_ms
+                          : kQ3Arms[kQ3Gauntlet].refire_ms;
   return haste ? static_cast<int32_t>(static_cast<float>(add) / kQ3HasteRefire) : add;
 }
 

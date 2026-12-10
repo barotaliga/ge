@@ -773,6 +773,103 @@ TEST(a_harvest_cube_rises_from_the_middle_is_gathered_and_brought_in) {
   CHECK(m.sent(-1, "print \"Bo^7 brought in 1 skulls.\n\""));
 }
 
+// The entities of a class in use.
+std::vector<int32_t> of_class(const sv::Q3Game& g, std::string_view name) {
+  std::vector<int32_t> out;
+  for (int32_t n = gc::kQ3MaxClients; n < g.level.entity_count; ++n)
+    if (g.ents[n].in_use && g.ents[n].class_name == name) out.push_back(n);
+  return out;
+}
+
+// Anna holds `weapon` and fires it once.
+void fire_once(Match& m, int32_t weapon) {
+  m.held[0].weapon = static_cast<uint8_t>(weapon);
+  m.frame(20);
+  CHECK(m.g.clients[0].ps.weapon == weapon);
+  m.held[0].buttons = gc::kQ3ButtonAttack;
+  m.frame();
+  m.held[0].buttons = 0;
+}
+
+TEST(the_nailgun_throws_a_spread_and_the_chaingun_fires_fast) {
+  Match m;
+  m.g.set.cheats = true;
+  m.g.set.team_arena = true;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.type(0, "give all");
+  m.place(0, {-200, 0, 24}, 0);
+  m.place(1, {-100, 0, 24}, 180);
+  const int32_t health = m.g.ents[1].health;
+  fire_once(m, gc::kQ3Nailgun);
+  CHECK(m.g.clients[0].accuracy_shots == gc::kQ3NailCount);
+  CHECK(!of_class(m.g, "nail").empty() || m.g.ents[1].health < health);
+  m.frame(4);
+  CHECK(m.g.ents[1].health < health - 20);  // more than one nail found him
+  CHECK(m.g.log.find("by MOD_NAIL") != std::string::npos || m.g.ents[1].health > 0);
+  // The chaingun waits 30 ms between shots: a held trigger fires every frame of 50.
+  m.held[0].weapon = gc::kQ3Chaingun;
+  m.frame(40);  // the nailgun's second, then the switch
+  const int32_t shots = m.g.clients[0].accuracy_shots;
+  m.held[0].buttons = gc::kQ3ButtonAttack;
+  m.frame(10);
+  m.held[0].buttons = 0;
+  CHECK(m.g.clients[0].accuracy_shots - shots == 10);
+}
+
+TEST(a_mine_sticks_arms_and_bursts_on_whom_it_finds_but_spares_its_owner) {
+  Match m;
+  m.g.set.cheats = true;
+  m.g.set.team_arena = true;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.type(0, "give all");
+  m.place(0, {-450, 0, 24}, 0);
+  m.place(1, {300, 300, 24}, 0);
+  fire_once(m, gc::kQ3ProxLauncher);
+  m.frame(10);
+  std::vector<int32_t> mines = of_class(m.g, "prox mine");
+  CHECK(mines.size() == 1);
+  sv::Q3Ent& mine = m.g.ents[mines[0]];
+  CHECK(mine.think == sv::Q3Think::mine_arm && mine.s.pos.kind == gc::kQ3TrStationary);
+  CHECK(!mine.take_damage);
+  m.frame(40);  // armed: it ticks and watches
+  CHECK(mine.take_damage && mine.s.loop_sound != 0 &&
+        of_class(m.g, "proxmine_trigger").size() == 1);
+  // Its owner walks over it: it goes off and leaves him whole.
+  const sh::Vec3f under = mine.r.origin;
+  m.place(0, under + sh::Vec3f{40, 0, 24}, 0);
+  m.frame();
+  CHECK(of_class(m.g, "proxmine_trigger").empty() && mine.s.loop_sound == 0);
+  const int32_t anna = m.g.ents[0].health;
+  m.place(1, under + sh::Vec3f{-40, 0, 24}, 0);
+  const int32_t bo = m.g.ents[1].health;
+  m.frame(20);
+  CHECK(of_class(m.g, "prox mine").empty());
+  CHECK(m.g.ents[0].health >= anna - 1);  // a second's count-down at most
+  CHECK(m.g.ents[1].health < bo - 30);
+  // One fired into a player sticks to him unseen, ticks, and bursts on him ten seconds later.
+  m.place(0, {-300, 0, 24}, 0, 10);
+  m.place(1, {-200, 0, 24}, 180);
+  m.frame(40);
+  m.type(1, "give health");
+  m.held[0].buttons = gc::kQ3ButtonAttack;
+  m.frame();
+  m.held[0].buttons = 0;
+  m.frame(4);
+  CHECK(m.g.clients[1].ps.entity_flags & gc::kQ3EfTicking);
+  mines = of_class(m.g, "prox mine");
+  CHECK(mines.size() == 1 && m.g.ents[mines[0]].think == sv::Q3Think::mine_on_player);
+  m.frame(210);
+  CHECK(of_class(m.g, "prox mine").empty() && !(m.g.clients[1].ps.entity_flags & gc::kQ3EfTicking));
+  CHECK(m.g.log.find("Anna killed Bo by MOD_PROXIMITY_MINE") != std::string::npos ||
+        m.g.ents[1].health < 100);
+}
+
 TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
   Match m;
   m.g.set.cheats = true;
