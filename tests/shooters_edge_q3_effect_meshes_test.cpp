@@ -127,10 +127,10 @@ TEST(a_ball_of_fire_and_a_puff_grow_as_they_thin) {
 }
 
 TEST(bubbles_line_a_way_under_water_and_rise_as_they_thin) {
-  const std::vector<sc::Q3Bubble> shot = sc::q3_bubbles_along({0, 0, 0}, {320, 0, 0}, 32, 7);
+  const std::vector<sc::Q3Mote> shot = sc::q3_bubbles_along({0, 0, 0}, {320, 0, 0}, 32, 7);
   CHECK(shot.size() == 10u);  // one a space, the first within the first space
   CHECK(shot[0].at.x == 7 && near(shot[1].at.x - shot[0].at.x, 32));
-  for (const sc::Q3Bubble& b : shot) {
+  for (const sc::Q3Mote& b : shot) {
     CHECK(b.drift.z > 0 && b.drift.z <= 11 && b.drift.x >= -5 && b.drift.x <= 5);
     CHECK(b.life_ms >= 1000 && b.life_ms <= 1250);
   }
@@ -138,6 +138,45 @@ TEST(bubbles_line_a_way_under_water_and_rise_as_they_thin) {
   CHECK(sc::q3_bubbles_along({0, 0, 0}, {10000, 0, 0}, 8, 3).size() == 64u);  // at most
   CHECK(sc::q3_bubble_look(0).alpha == 255 && near(sc::q3_bubble_look(0.5f).radius, 3));
   CHECK(sc::q3_bubble_look(1).alpha == 0);
+}
+
+TEST(a_rails_rings_wind_round_it_from_20_out_and_drift_away_from_it) {
+  const std::vector<sc::Q3Mote> rings = sc::q3_rail_rings({0, 0, 4}, {200, 0, 0});
+  CHECK(rings.size() == 20u);  // every other 5-unit step along 200 units
+  float turned = 0;
+  for (size_t i = 0; i < rings.size(); ++i) {
+    const sc::Q3Mote& r = rings[i];
+    // 4 out from the line (dropped 4 at the muzzle), 10 apart along it.
+    CHECK(near(r.at.x, 20 + 10 * float(i)));
+    CHECK(near(std::sqrt(r.at.y * r.at.y + r.at.z * r.at.z), 4));
+    CHECK(near(r.drift.x, 0) && near(ge::shooter::length(r.drift), 6));
+    CHECK(r.life_ms == 600 + 5 * int32_t(i));
+    if (i > 0) {
+      const float dot = (r.at.y * rings[i - 1].at.y + r.at.z * rings[i - 1].at.z) / 16;
+      turned = dot;
+    }
+  }
+  CHECK(near(turned, 0.9396926f));  // the next ring 20 degrees further round
+  CHECK(sc::q3_rail_rings({0, 0, 0}, {0, 0, -4}).empty());
+}
+
+TEST(a_plasma_spark_is_flung_mostly_up_and_falls_slower_in_water) {
+  float up = 0;
+  for (uint32_t seed = 1; seed < 200; ++seed) {
+    const sc::Q3Mote spark = sc::q3_plasma_spark({0, 0, 0}, {0, 0, 0}, seed * 7919u, false);
+    CHECK(near(spark.at, {2, 2, 2}) && spark.life_ms == 600);
+    CHECK(spark.drift.x >= -60.01f && spark.drift.x <= 180.01f);   // ahead
+    CHECK(spark.drift.y >= -40.01f && spark.drift.y <= 120.01f);   // to the left
+    CHECK(spark.drift.z >= -100.01f && spark.drift.z <= 300.01f);  // up
+    up += spark.drift.z;
+    const sc::Q3Mote wet = sc::q3_plasma_spark({0, 0, 0}, {0, 0, 0}, seed * 7919u, true);
+    CHECK(near(wet.drift, spark.drift * 0.1f, 0.01f));
+  }
+  CHECK(up / 199 > 50 && up / 199 < 150);
+  // Gravity pulls it down 400 t squared.
+  const sc::Q3Mote m{{0, 0, 0}, {0, 0, 100}, 600};
+  CHECK(near(sc::q3_mote_at(m, 500, true), {0, 0, -50}));
+  CHECK(near(sc::q3_mote_at(m, 500, false), {0, 0, 50}));
 }
 
 TEST(a_line_meets_a_bodys_box_where_it_enters_it) {

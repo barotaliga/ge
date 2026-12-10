@@ -106,9 +106,9 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_noprojectiletrail | `cg_noProjectileTrail 0` | no smoke behind rockets and grenades | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.ui_smallfont | `ui_smallFont 0.25` | Team Arena's HUD letter size | not-taken | our design: no meaning in our program: read only by Team Arena's HUD, inert in the base game |
 | cvar.ui_bigfont | `ui_bigFont 0.4` | Team Arena's HUD letter size | not-taken | our design: as `ui_smallFont` |
-| cvar.cg_oldrail | `cg_oldRail 1` | 1: a rail is its core alone; 0: rings wound round it in the second colour | missing | rank 3: the core alone is drawn (`docs/goals/M65d1.md`); no setting for the rings |
+| cvar.cg_oldrail | `cg_oldRail 1` | 1: a rail is its core alone; 0: rings wound round it in the second colour | done | `cg_oldRail` in `games/shooters_edge/q3/client/q3_cvars.cpp`; 0 winds the rings (`q3_rail_rings`, `games/shooters_edge/q3/client/q3_effect_meshes.cpp`) |
 | cvar.cg_oldrocket | `cg_oldRocket 1` | 0 adds a sprite animation to a rocket's burst | missing | rank 3: no setting; the default's burst is drawn |
-| cvar.cg_oldplasma | `cg_oldPlasma 1` | 0 adds sparks behind a plasma ball | missing | rank 3: no setting; the default's ball is drawn |
+| cvar.cg_oldplasma | `cg_oldPlasma 1` | 0 adds sparks behind a plasma ball | done | `cg_oldPlasma` in `games/shooters_edge/q3/client/q3_cvars.cpp`; 0 throws the sparks (`q3_plasma_spark`, `games/shooters_edge/q3/client/q3_effect_meshes.cpp`) |
 | cvar.cg_truelightning | `cg_trueLightning 0.0` | how far the player's own lightning bolt follows the crosshair, 0 the server's aim to 1 the view's | missing | rank 3: no setting; the bolt is laid along the view (`games/shooters_edge/q3/client/q3_scene.cpp`) |
 | cvar.model | `model sarge` | the player's figure and skin, told to the server | done | `games/shooters_edge/client/settings.cpp`, `games/shooters_edge/q3/menu/q3_figures.cpp` |
 | cvar.headmodel | `headmodel sarge` | the head worn, told to the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, told to the server; the figure's own head when empty |
@@ -433,13 +433,13 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.lg.flash | lightning gun flash | the flash model while firing; light blue-white | done | the flash model and its blue-white light while it shows (`flash_colour` in q3_things.cpp) |
 | fx.rg.sounds | railgun sounds | the shot, the charge hum while held, the plasma's burst sound where it ends | done | S |
 | fx.rg.core | the rail's core | a strip from the muzzle to the end in the shooter's first colour, fading over `cg_railTrailTime` | done | E |
-| fx.rg.rings | the rail's rings | discs wound round the core in the second colour, with `cg_oldRail` 0 | missing | rank 3: not drawn (`docs/goals/M65d1.md`); off by default in the original |
+| fx.rg.rings | the rail's rings | discs wound round the core in the second colour, with `cg_oldRail` 0 | done | `q3_rail_rings` and `Q3EffectMeshes::rail_rings` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp`, with `cg_oldRail` 0 |
 | fx.rg.impact | the rail's end | a ring model in the first colour, a radius 24 mark in the second | done | E, M |
 | fx.rg.glow | the railgun's glow | the held railgun's own surfaces tinted in the holder's first colour, dimming after a shot and recharging | missing | rank 3: not tinted |
 | fx.rg.flash | railgun flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.pg.sounds | plasma gun sounds | the shot, the ball's fizz in flight, the burst | done | S |
 | fx.pg.missile | the plasma ball | a picture facing the eye, 16 units | done | T |
-| fx.pg.trail | the plasma's sparks | sparks behind the ball, with `cg_oldPlasma` 0 | missing | rank 3: not drawn; off by default in the original |
+| fx.pg.trail | the plasma's sparks | sparks behind the ball, with `cg_oldPlasma` 0 | done | `q3_plasma_spark` and `Q3EffectMeshes::plasma_sparks` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp`, with `cg_oldPlasma` 0 |
 | fx.pg.impact | plasma burst | a ring model, a radius 16 mark that fades by growing clear | done | E, M |
 | fx.pg.flash | plasma gun flash | the flash model and a blue-white light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.bfg.sounds | BFG sounds | the shot, the hum while held, a rocket's roar in flight, a rocket's explosion | done | S |
