@@ -1,0 +1,41 @@
+// What a program asks one game's servers, held as one value in the game's network row
+// (`NetModule::asks`, net/net_module.hpp): the status and master queries the server browser sends,
+// the forwarders' lists, the LAN ports and the master's port, the remote console's packet and its
+// answer, and the masters an install names. The window's JOIN A GAME page (net/game_browse.cpp),
+// the player's CLI (cli/spec.cpp) and the hub (hub/main.cpp) read it off the row of the game they
+// serve, so none of them names a game's protocol; a hook left null is a thing the game has none of.
+//
+// ge:summary What a program asks one game's servers: queries, routes, LAN and master ports, rcon,
+// ge:summary an install's masters
+// ge:keywords server-asks net-module module-table server-query route-query lan-ports master-port
+// ge:keywords rcon install-masters server-browser
+// ge:skill shooter net
+// ge:test tests/shooters_edge_game_module_test.cpp
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "forward/routes.hpp"
+#include "net/server_list.hpp"
+
+namespace shooters_edge::net {
+
+struct ServerAsks {
+  ge::net::ServerQuery (*query)() = nullptr;      // its servers' status and masters' lists
+  ge::forward::RouteQuery (*routes)() = nullptr;  // its forwarders' lists (null: none)
+  uint16_t lan_first = 0, lan_last = 0;           // the ports a LAN scan asks
+  uint16_t master_port = 0;                       // a master's port when its address names none
+  // The remote console: a command packed with its password into `out` (its size, 0: no room),
+  // and the text of an answer (false: not one).
+  size_t (*rcon)(std::string_view password, std::string_view command, uint8_t* out,
+                 size_t cap) = nullptr;
+  bool (*read_rcon)(const uint8_t* data, size_t size, std::string& text) = nullptr;
+  // The masters an install's own files name (empty: none).
+  std::vector<std::string> (*install_masters)(const std::string& basedir) = nullptr;
+};
+
+}  // namespace shooters_edge::net

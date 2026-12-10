@@ -15,6 +15,9 @@
 //   item's own node; proven as one `script` link (nav_script.hpp `prove_script`).
 // - ITEM RULES (`ItemRule`): an item people never go for while another is to be had first; it is
 //   no goal while the item of call `after` is believed up or due within `due_s`.
+// - ITEM WORTHS (`ItemWorth`): a key item's share of the pickups the winning side made, over the
+//   recorded matches read, in duels and in team games (0: too few pickups read); winners take the
+//   items that decide a map, so an expert rates one up by its share (knowledge.hpp `map_weights`).
 // A map's name is its file's without folder or ".bsp" (`map_base`). A book with no table for a
 // kind (a null call) has none of it on any map.
 //
@@ -80,11 +83,17 @@ struct ItemRule {
   float due_s;
 };
 
+struct ItemWorth {
+  const char* item;  // its call ("ra")
+  float duel, team;  // the winners' share of its pickups (0: unknown)
+};
+
 struct MapBook {
   std::span<const RocketTrick> (*rocket_tricks)(std::string_view map) = nullptr;
   std::span<const GapTrick> (*gap_tricks)(std::string_view map) = nullptr;
   std::span<const ItemRoute> (*item_routes)(std::string_view map) = nullptr;
   std::span<const ItemRule> (*item_rules)(std::string_view map) = nullptr;
+  std::span<const ItemWorth> (*item_worths)(std::string_view map) = nullptr;
 };
 
 // The book's rows for map `map` (its base name); none where the book has no such table.
@@ -92,6 +101,7 @@ std::span<const RocketTrick> rocket_tricks(const MapBook& book, std::string_view
 std::span<const GapTrick> gap_tricks(const MapBook& book, std::string_view map);
 std::span<const ItemRoute> item_routes(const MapBook& book, std::string_view map);
 std::span<const ItemRule> item_rules(const MapBook& book, std::string_view map);
+std::span<const ItemWorth> item_worths(const MapBook& book, std::string_view map);
 
 // The rows as the nav's.
 std::vector<NavTrick> nav_tricks(std::span<const RocketTrick> tricks);

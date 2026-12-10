@@ -156,6 +156,13 @@ bool Q3GameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std
   return draw_q3_loading(dl, loading, art, map, width, height);
 }
 
+bool Q3GameScreen::draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, double t, int width,
+                                int height) {
+  (void)t;
+  if (shown.game != module->id) return false;
+  return draw_q3_connect(dl, loading, art, shown, width, height);
+}
+
 // The moves a join may leave unanswered before the connection is called interrupted.
 constexpr int kUnansweredCut = 63;
 
@@ -472,6 +479,9 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   q3_board_of(ds, *view, board);
   board.key = key_down;
   board.forced = view->player.move_type == ge::classic::kQ3MoveDead || in.intermission;
+  // A watcher who chose the scores sees the watcher's board in place of the view and the HUD.
+  const bool watcher_board =
+      in.watching && (view->player.move_flags & ge::classic::kQ3MfScoreboard) != 0;
   if (view->killed_at != killed_at_) {
     killed_at_ = view->killed_at;
     const auto who = static_cast<size_t>(view->killer);
@@ -479,7 +489,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   }
   // A server joined sends its scores when asked: asked while the board is wanted, and again
   // every two seconds it stays so (a recording has them written in it).
-  if (lag != nullptr && console_ != nullptr && (board.key || board.forced) &&
+  if (lag != nullptr && console_ != nullptr && (board.key || board.forced || watcher_board) &&
       (asked_at_ == 0 || time - asked_at_ >= kScoresEveryMs)) {
     console_->execute("cmd score");  // at once, whatever the console's buffer is waiting on
     asked_at_ = time;
@@ -500,6 +510,13 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
       console_ != nullptr ? console_->cvars().find("cl_paused") : nullptr;
   const bool show_board = draw2d != 3 && !solo_end && (paused == nullptr || paused->value != "1");
   std::vector<hud::Q3HudOp> board_ops;
+  if (watcher_board) {
+    ops.clear();
+    hud::q3_watcher_board_layout(board, view->motd, time, ops);
+    draw_q3_hud(dl, art, ops, width, height, &figures);
+    engine_lines();
+    return true;
+  }
   const bool board_up = show_board && hud::q3_scoreboard_layout(board, board_ops);
   if (!board_up && !(board.key || board.forced)) {
     board_up_at_ = 0;

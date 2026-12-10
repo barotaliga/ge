@@ -592,6 +592,29 @@ constexpr Entry kQ3[] = {
      .text = "YES",
      .hint = "Every setting and every key back to its default."},
     {.page = "defaults", .id = "no", .text = "NO", .kind = ItemKind::back},
+    // The controls' own SET TO DEFAULTS: the keys and the mouse's settings, asked first.
+    {.page = "controls",
+     .id = "keydefaults",
+     .text = "DEFAULTS",
+     .hint = "Every key and the mouse's settings back to the game's own.",
+     .opens = "keydefaults"},
+    {.page = "keydefaults",
+     .id = "ask",
+     .text = "WARNING: This will reset all",
+     .kind = ItemKind::label},
+    {.page = "keydefaults",
+     .id = "ask2",
+     .text = "controls to their default values.",
+     .kind = ItemKind::label},
+    {.page = "keydefaults",
+     .id = "reset",
+     .text = "YES",
+     .hint = "Every key and the mouse's settings back to the game's own.",
+     .line = "bind_defaults; reset sensitivity; reset m_filter; reset m_pitch; reset cl_run; "
+             "reset cl_freelook; reset cg_autoswitch",
+     .needs = "bind_defaults",
+     .answers = true},
+    {.page = "keydefaults", .id = "no", .text = "NO", .kind = ItemKind::back},
     // RESTART ARENA asks first: YES starts the match again on the window's own server.
     {.page = "restart",
      .id = "yes",
@@ -752,6 +775,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
     {"defaults", "SET TO DEFAULTS?"},
+    {"keydefaults", "SET TO DEFAULTS?"},
     {"loadconfig", "LOAD CONFIG"},
     {"saveconfig", "SAVE CONFIG"},
     {"restart", "RESTART ARENA?"},
@@ -786,14 +810,26 @@ bool has_page(std::string_view page) {
   return false;
 }
 
-// The packs' arena lists as last read (none with no files), read again when the files or the
-// count of maps change.
+// A setting of the window's server, else the client's ("" when neither has it).
+std::string setting(const Host& host, std::string_view name) {
+  if (host.server != nullptr)
+    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
+  if (host.console != nullptr)
+    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
+  return {};
+}
+
+// The packs' arena lists as last read (none with no files), read again when the files, the
+// count of maps or the server's main list (`g_arenasFile`) change.
 const std::vector<Q3Arena>& arenas_of(const Host& host) {
   static std::vector<Q3Arena> arenas;
   static const ge::vfs::SearchPath* read_for = nullptr;
   static size_t maps_then = 0;
-  if (host.files != read_for || host.maps.size() != maps_then) {
-    arenas = host.files != nullptr ? read_q3_arenas(*host.files) : std::vector<Q3Arena>();
+  static std::string list_then;
+  const std::string list = setting(host, "g_arenasFile");
+  if (host.files != read_for || host.maps.size() != maps_then || list != list_then) {
+    list_then = list;
+    arenas = host.files != nullptr ? read_q3_arenas(*host.files, list) : std::vector<Q3Arena>();
     read_for = host.files;
     maps_then = host.maps.size();
   }
@@ -820,15 +856,6 @@ std::string words_of(const Host& host, const std::string& name) {
   if (host.console == nullptr) return {};
   const ge::console::Cvar* v = host.console->cvars().find(name);
   return v != nullptr ? v->value : std::string();
-}
-
-// A setting of the window's server, else the client's ("" when neither has it).
-std::string setting(const Host& host, std::string_view name) {
-  if (host.server != nullptr)
-    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
-  if (host.console != nullptr)
-    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
-  return {};
 }
 
 // CHOOSE LEVEL's rows from the ladder (q3_postgame.hpp): the training, the tiers of four and the
@@ -1358,39 +1385,40 @@ bool host_offers(const Host& host, std::string_view map, const ge::ui::Page& pag
 
 // CUSTOMIZE CONTROLS: the game's moves in its own order, each bound by our name for it (the game's
 // `+scores`, `+button2` and `+button3` are its spellings of these, and count as their keys).
+// In the game's four tabs, LOOK first (the page opens on it).
 constexpr Control kQ3Controls[] = {
-    {"+showscores", "SHOW SCORES"},
-    {"+use", "USE ITEM"},
-    {"+speed", "RUN / WALK"},
-    {"+forward", "WALK FORWARD"},
-    {"+back", "BACKPEDAL"},
-    {"+moveleft", "STEP LEFT"},
-    {"+moveright", "STEP RIGHT"},
-    {"+moveup", "UP / JUMP"},
-    {"+movedown", "DOWN / CROUCH"},
-    {"+left", "TURN LEFT"},
-    {"+right", "TURN RIGHT"},
-    {"+strafe", "SIDESTEP / TURN"},
-    {"+lookup", "LOOK UP"},
-    {"+lookdown", "LOOK DOWN"},
-    {"+mlook", "MOUSE LOOK"},
-    {"centerview", "CENTER VIEW"},
-    {"+zoom", "ZOOM VIEW"},
-    {"weapon 1", "GAUNTLET"},
-    {"weapon 2", "MACHINEGUN"},
-    {"weapon 3", "SHOTGUN"},
-    {"weapon 4", "GRENADE LAUNCHER"},
-    {"weapon 5", "ROCKET LAUNCHER"},
-    {"weapon 6", "LIGHTNING"},
-    {"weapon 7", "RAILGUN"},
-    {"weapon 8", "PLASMA GUN"},
-    {"weapon 9", "BFG"},
-    {"+attack", "ATTACK"},
-    {"weapprev", "PREV WEAPON"},
-    {"weapnext", "NEXT WEAPON"},
-    {"+gesture", "GESTURE"},
-    {"messagemode", "CHAT"},
-    {"messagemode2", "CHAT - TEAM"},
+    {"+lookup", "LOOK UP", "LOOK"},
+    {"+lookdown", "LOOK DOWN", "LOOK"},
+    {"+mlook", "MOUSE LOOK", "LOOK"},
+    {"centerview", "CENTER VIEW", "LOOK"},
+    {"+zoom", "ZOOM VIEW", "LOOK"},
+    {"+speed", "RUN / WALK", "MOVE"},
+    {"+forward", "WALK FORWARD", "MOVE"},
+    {"+back", "BACKPEDAL", "MOVE"},
+    {"+moveleft", "STEP LEFT", "MOVE"},
+    {"+moveright", "STEP RIGHT", "MOVE"},
+    {"+moveup", "UP / JUMP", "MOVE"},
+    {"+movedown", "DOWN / CROUCH", "MOVE"},
+    {"+left", "TURN LEFT", "MOVE"},
+    {"+right", "TURN RIGHT", "MOVE"},
+    {"+strafe", "SIDESTEP / TURN", "MOVE"},
+    {"+attack", "ATTACK", "SHOOT"},
+    {"weapprev", "PREV WEAPON", "SHOOT"},
+    {"weapnext", "NEXT WEAPON", "SHOOT"},
+    {"weapon 1", "GAUNTLET", "SHOOT"},
+    {"weapon 2", "MACHINEGUN", "SHOOT"},
+    {"weapon 3", "SHOTGUN", "SHOOT"},
+    {"weapon 4", "GRENADE LAUNCHER", "SHOOT"},
+    {"weapon 5", "ROCKET LAUNCHER", "SHOOT"},
+    {"weapon 6", "LIGHTNING", "SHOOT"},
+    {"weapon 7", "RAILGUN", "SHOOT"},
+    {"weapon 8", "PLASMA GUN", "SHOOT"},
+    {"weapon 9", "BFG", "SHOOT"},
+    {"+showscores", "SHOW SCORES", "MISC"},
+    {"+use", "USE ITEM", "MISC"},
+    {"+gesture", "GESTURE", "MISC"},
+    {"messagemode", "CHAT", "MISC"},
+    {"messagemode2", "CHAT - TEAM", "MISC"},
 };
 
 void q3_fill_cinematics(std::string_view videos, ge::ui::Page& page) {

@@ -80,6 +80,7 @@ struct Entry {                 // NOLINT(clang-analyzer-optin.performance.Paddin
   std::string_view needs = {};  // a cvar or command the console must know, or "" (always there)
   bool built = true;            // false: dimmed even when `needs` is known (the hint says why)
   bool closes = false;          // action: the menu closes after the line runs
+  bool answers = false;         // action: a question's YES: its page closes after the line runs
   bool reversed =
       false;  // slider: shown 0..100 % from max (left) to min (right), as gamma brightens
   Target target = Target::none;

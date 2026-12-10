@@ -38,7 +38,7 @@
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/lobby_panel.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "ui/draw.hpp"
 #include "web/browser.hpp"
 #include "web/page_audio.hpp"
@@ -79,7 +79,8 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
                 error);
 
   cl::Listen l;
-  cl::ListenOptions opt = net::listen_options();
+  cl::ListenOptions opt;
+  net::home_listen(opt);
   opt.files = &files;
   opt.lobby = true;
   opt.lobby_settings.min_players = 1;
