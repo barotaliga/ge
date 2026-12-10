@@ -55,7 +55,7 @@ struct GameBindings;
 namespace shooters_edge::net {
 
 struct Remote;
-struct ClientConfig;
+struct JoinConfig;
 struct JoinedEnd;
 enum class RemoteStep : uint8_t;
 
@@ -124,7 +124,7 @@ struct NetModule {
   void (*remote_free)(void* state);
   // The join started on `r.transport` to `r.server`; the client stepped, stopped (its goodbye
   // sent), and its end's shared part (null while not joined).
-  void (*remote_start)(Remote& r, const ClientConfig& cfg);
+  void (*remote_start)(Remote& r, const JoinConfig& cfg);
   RemoteStep (*remote_step)(Remote& r, double wall_s, std::vector<std::string>& said);
   void (*remote_stop)(Remote& r);
   JoinedEnd* (*remote_end)(Remote& r);

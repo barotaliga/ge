@@ -13,7 +13,7 @@
 // ge:keywords cl_ping cl_lag cl_pps cl_mps net_uprate net_dnrate cl_server macros rates
 // ge:keywords remote-macros cl_fps cl_numentities cl_weaponmodel spectating
 // ge:skill net console
-// ge:test tests/shooters_edge_qw_remote_macros_test.cpp
+// ge:test tests/shooters_edge_remote_macros_test.cpp
 #pragma once
 
 #include <string>

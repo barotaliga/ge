@@ -1,11 +1,11 @@
-// games/shooters_edge/q1/net/qw_serverstatus.hpp: an answer of either game read into the block
+// games/shooters_edge/net/serverstatus.hpp: an answer of either game read into the block
 // serverstatus prints (info keys padded, players by score), and the command's refusals.
 //
 // ge:summary Test: serverstatus's block for both games' answers and refusals; download's checks
 // ge:keywords test serverstatus status-response players score ping
 // ge:skill net testing
+#include "shooters_edge/net/serverstatus.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_serverstatus.hpp"
 
 #include <chrono>
 #include <string>

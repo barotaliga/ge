@@ -144,7 +144,7 @@ void run(gl::Lab& lab) {
   remote.game = [] { return cn::net_module("q3"); };
   remote.packs_from = &files.vfs;
   remote.view = {0, float(lab.arg_num("yaw")), 0};
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "Windower";
   bool started = false;
 

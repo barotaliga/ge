@@ -246,7 +246,7 @@ TEST(q2_login_our_window_logs_itself_in_by_its_ticket) {
   gn::open_sim_transport(t_login, r->net, gn::sim_address(20, 5000));
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
-  cn::ClientConfig cc;
+  cn::JoinConfig cc;
   cc.name = "nic";
   cn::remote_start(remote, t_play, gn::sim_address(0, cn::kPortQ2), cc);
   cn::remote_login_from(remote, path, fixed_unix, &t_login);

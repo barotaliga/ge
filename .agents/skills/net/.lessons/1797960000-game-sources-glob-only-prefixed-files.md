@@ -7,5 +7,6 @@ concepts: [cmake, glob, undefined-symbol, source-prefix, net]
 
 `shooters_edge_classic` builds `q1/net/qw_*.cpp`, `net/q2_*.cpp` and `q1/net/q1_*.cpp` (and two named
 files), not every file in `net/`: a new `net/remote_macros.cpp` compiled into nothing and the test
-failed to link with "undefined symbol". Name a file there for the protocol family it serves
-(`qw_remote_macros.cpp` for the join that speaks both), or add it to the CMake list on purpose.
+failed to link with "undefined symbol". A shared file of the window's join goes in `net/` and in
+the `SHOOTERS_EDGE_NET_SHARED` list on purpose (M73d3 moved `remote_macros.cpp` there); a game's own
+file goes in its module's folder with its prefix.

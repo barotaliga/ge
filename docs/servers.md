@@ -635,7 +635,7 @@ grammar (`0: no limit; 1..N: that many frags`), `line` the words that change it 
   changes (a Quake II server is asked `info` again). Without the password they are dimmed. To a
   QuakeWorld server `rcon` sends a time-stamped hash of the password (`cl_crypt_rcon`, on by
   default), which a stock server may require; Quake II's servers get the password itself.
-- **The window's side** (`games/shooters_edge/q1/net/qw_remote_sheet.hpp`): `serversheet
+- **The window's side** (`games/shooters_edge/net/remote_sheet.hpp`): `serversheet
   open|refresh|changed|close` is what the page says; the window asks once when it opens, every
   half second while it is open, at once after a change, and lets the sheet go when the player
   leaves.

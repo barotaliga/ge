@@ -147,7 +147,7 @@ bool open_session(Session& s, const std::shared_ptr<const br::Map>& map, const s
   s.remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};  // it has every file
   };
-  cn::ClientConfig wc;
+  cn::JoinConfig wc;
   wc.name = "window";
   cn::remote_start(s.remote, s.ct, gn::sim_address(0, cn::kPortQ2), wc);
   return true;

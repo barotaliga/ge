@@ -162,7 +162,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     const std::span<const uint8_t> got = cl::find_file(files, path, store);
     return std::vector<uint8_t>(got.begin(), got.end());
   };
-  net::ClientConfig cfg;
+  net::JoinConfig cfg;
   cfg.name = "web player";
   cfg.voice = false;
   net::remote_start(remote, transport, server, cfg);
