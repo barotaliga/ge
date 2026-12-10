@@ -83,6 +83,8 @@ struct Q3PlaySwitches {
   int32_t rail_ms = 400;         // how long a rail's line stays
   bool footsteps = true;         // steps, splashes and strokes heard
   bool team_chats_only = false;  // only the team's lines printed
+  // A bullet's tracer: the share of bullets drawn with one, its length and half width, units.
+  float tracer_chance = 0.4f, tracer_length = 100, tracer_width = 1;
 };
 Q3PlaySwitches& q3_play_switches();
 

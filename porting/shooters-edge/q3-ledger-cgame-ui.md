@@ -70,9 +70,9 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | missing | rank 3: no setting |
 | cvar.cg_showmiss | `cg_showmiss 0` | prints prediction misses | missing | rank 3: no setting |
 | cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | done | `cg_footsteps` (1, a cheat): 0 drops the steps, splashes, wading and strokes (q3_demo_play.cpp `take_event`) |
-| cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | missing | rank 3: no tracers are drawn at all (see `fx.mg.tracer`) |
-| cvar.cg_tracerwidth | `cg_tracerwidth 1` | a tracer's width (cheat) | missing | rank 3: as `cg_tracerchance` |
-| cvar.cg_tracerlength | `cg_tracerlength 100` | a tracer's length (cheat) | missing | rank 3: as `cg_tracerchance` |
+| cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | done | `cg_tracerChance` (cheat) in `q3_cvars.cpp`, read by `q3_effects.cpp`'s `tracer` |
+| cvar.cg_tracerwidth | `cg_tracerwidth 1` | a tracer's width (cheat) | done | `cg_tracerWidth` (cheat): the strip's half width (`q3_effect_meshes.cpp`) |
+| cvar.cg_tracerlength | `cg_tracerlength 100` | a tracer's length (cheat) | done | `cg_tracerLength` (cheat): the streak's length |
 | cvar.cg_thirdpersonrange | `cg_thirdPersonRange 40` | how far behind the figure the third-person eye sits (cheat) | missing | rank 3: our `cam_dist`; this name is unknown |
 | cvar.cg_thirdpersonangle | `cg_thirdPersonAngle 0` | the third-person eye turned round the figure (cheat) | missing | rank 3: our `cam_chase_angle`; this name is unknown |
 | cvar.cg_thirdperson | `cg_thirdPerson 0` | the player seen from behind | missing | rank 3: our `cam_thirdperson`; this name is unknown, and the game's own dead-body view from behind is not played |
@@ -293,8 +293,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.global-team-sound.red-lead | red takes the lead | "red leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.global-team-sound.blue-lead | blue takes the lead | "blue leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.global-team-sound.tied | the teams are tied | "teams are tied" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
-| ev.bullet-hit-flesh | a bullet strikes a player | blood at the place; a tracer from the muzzle by chance | missing | rank 3: the blood is drawn (`q3_effects.cpp`); no tracer |
-| ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark and the ricochet are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`); no tracer, no bubble trail and no splash |
+| ev.bullet-hit-flesh | a bullet strikes a player | blood at the place; a tracer from the muzzle by chance | done | blood (`q3_effects.cpp`) and a tracer by chance (`fx.mg.tracer`) |
+| ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark, the ricochet and the tracer are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`); no bubble trail and no splash |
 | ev.missile-hit | a missile strikes a player | blood; a rocket and a grenade burst as on a wall | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_event_sounds.cpp` |
 | ev.missile-miss | a missile strikes a wall | the weapon's burst, sound, light and mark (the `fx.*` rows) | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_effect_meshes.cpp`, `q3_marks.cpp` |
 | ev.missile-miss-metal | a missile strikes metal | the same burst (the base game sounds it no differently) | done | `games/shooters_edge/q3/client/q3_effects.cpp` |
@@ -408,7 +408,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.mg.sounds | machinegun sounds | one of four shot sounds; one of three ricochets on a wall | done | S |
 | fx.mg.barrel | machinegun barrel | the barrel spins while firing and coasts a second | done | T |
 | fx.mg.brass | machinegun shells | a shell thrown from the breech, bouncing, lying for `cg_brassTime` | done | `games/shooters_edge/q3/client/q3_gibs.cpp` (`q3_shells_thrown`), `q3_effect_meshes.cpp`; the bounce is not heard |
-| fx.mg.tracer | machinegun tracers | a streak along some bullets' way (four in ten), with a whizz past the listener | missing | rank 3: no tracers |
+| fx.mg.tracer | machinegun tracers | a streak along some bullets' way (four in ten), with a whizz past the listener | done | `q3_effects.cpp` `tracer`: by chance, 100 units somewhere from 50 out along the way from the muzzle (`muzzle_of` in `q3_demo_play.cpp`), drawn as a `gfx/misc/tracer` strip for the snapshot it came in, `buletby1.wav` at its middle |
 | fx.mg.impact | machinegun impact | the bullet's small flash model on the wall, radius 8 mark | done | E, M |
 | fx.mg.flash | machinegun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.sg.sounds | shotgun sounds | the shot sound; no impact sound | done | S |

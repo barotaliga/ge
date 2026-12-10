@@ -335,6 +335,25 @@ void add_q3_view_cvars(con::Cvars& v) {
           .values = "0: everyone's (the default); 1: your team's alone",
           .related = "cg_teamChatTime"},
          &play.team_chats_only);
+  v.bind({.name = "cg_tracerChance",
+          .fallback = "0.4",
+          .flags = con::kCheat,
+          .help = "The share of machinegun bullets drawn with a streak along their way.",
+          .values = "0: none; 0.4 (the default); 1: every bullet",
+          .related = "cg_tracerLength cg_tracerWidth"},
+         &play.tracer_chance);
+  v.bind({.name = "cg_tracerLength",
+          .fallback = "100",
+          .flags = con::kCheat,
+          .help = "How long a bullet's streak is, in units.",
+          .related = "cg_tracerChance"},
+         &play.tracer_length);
+  v.bind({.name = "cg_tracerWidth",
+          .fallback = "1",
+          .flags = con::kCheat,
+          .help = "How wide a bullet's streak is to each side of its line, in units.",
+          .related = "cg_tracerChance"},
+         &play.tracer_width);
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
   for (const ViewFeelRow& row : kViewFeelRows) {
