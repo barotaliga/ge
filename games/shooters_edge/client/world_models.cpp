@@ -1497,6 +1497,30 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   // The nearest first, so a crowded map drops the far ones.
   std::sort(m.near.begin(), m.near.end());
   const double t = view.time_s;
+  // The bodies' world with this frame's moving brushes (lifts, doors) in it: their boxes as they
+  // stand, the map's own boxes moved by each entity's origin.
+  RagdollWorld limp_world;
+  if (ragdolls != nullptr) {
+    limp_world = *ragdolls;
+    m.movers.clear();
+    for (const Placed& p : placed) {
+      if (p.modelindex <= 0 || size_t(p.modelindex) >= m.brush_of.size()) continue;
+      const uint32_t n = m.brush_of[size_t(p.modelindex)];
+      if (n == 0 || n >= map.models.size()) continue;
+      const br::Model& bm = map.models[n];
+      const float lo[3] = {bm.mins[0] + p.origin.x, bm.mins[1] + p.origin.y,
+                           bm.mins[2] + p.origin.z};
+      const float hi[3] = {bm.maxs[0] + p.origin.x, bm.maxs[1] + p.origin.y,
+                           bm.maxs[2] + p.origin.z};
+      double a[3], b[3];
+      br::to_engine(lo, a);
+      br::to_engine(hi, b);
+      LimpMover mv;
+      for (int k = 0; k < 3; k++) mv.lo[k] = std::min(a[k], b[k]), mv.hi[k] = std::max(a[k], b[k]);
+      m.movers.push_back(mv);
+    }
+    limp_world.movers = m.movers;
+  }
   if (ragdolls != nullptr)
     begin_ragdolls(m.ragdolls, t);
   else if (!m.ragdolls.bodies.empty())
@@ -1626,7 +1650,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       in.base = m.morph_base[g.model];
       in.pose = &g.now;
       gr::MorphPose limp;
-      if (ragdoll_pose(&d, &m.morph, m.ragdolls, *ragdolls, in, t, limp)) g.now = limp;
+      if (ragdoll_pose(&d, &m.morph, m.ragdolls, limp_world, in, t, limp)) g.now = limp;
     }
     g.last = last == m.last_pose.end() || p.warp.shown < 1 ? g.now : last->second;
     g.warp = p.warp;
