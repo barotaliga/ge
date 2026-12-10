@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <string>
 
 namespace shooters_edge::hud {
 
@@ -219,6 +220,53 @@ bool q3_scoreboard_layout(const Q3BoardInput& in, std::vector<Q3HudOp>& out) {
     if (own != in.rows.end()) s.line(*own, y);
   }
   return true;
+}
+
+void q3_watcher_board_layout(const Q3BoardInput& in, std::string_view motd, int clock_ms,
+                             std::vector<Q3HudOp>& out) {
+  constexpr float kGiantW = 32, kGiantH = 48, kLeft = 8, kRight = 632, kFirst = 160, kStep = 64;
+  Q3HudOp& black = out.emplace_back();
+  black.kind = Q3HudOp::Kind::fill;
+  black.w = kQ3FieldWidth, black.h = kQ3FieldHeight;
+  black.tint = {0, 0, 0, 1};
+  const auto say = [&out](std::string_view line, float x, float y) {
+    Q3HudOp& op = out.emplace_back();
+    op.kind = Q3HudOp::Kind::text;
+    op.x = x, op.y = y, op.w = kGiantW, op.h = kGiantH;
+    op.tint = {1, 1, 1, 1};
+    op.text = line;
+    op.shadow = op.one_colour = true;
+  };
+  const auto wide = [](std::string_view line) {
+    return kGiantW * static_cast<float>(q3_hud_text_length(line));
+  };
+  const auto centred = [&](std::string_view line, float y) {
+    say(line, (kQ3FieldWidth - wide(line)) / 2, y);
+  };
+  const auto row = [&](std::string_view name, int score, float y) {
+    const std::string number = std::to_string(score);
+    say(name, kLeft, y);
+    say(number, kRight - wide(number), y);
+  };
+  centred(motd.empty() ? std::string_view("Scoreboard") : motd, 8);
+  const int seconds = std::max(clock_ms, 0) / 1000;
+  const int tens = seconds % 60 / 10, ones = seconds % 10;
+  centred(std::to_string(seconds / 60) + ":" + std::to_string(tens) + std::to_string(ones), 64);
+  float y = kFirst;
+  if (in.game_type >= 3) {
+    row("Red Team", in.red, y);
+    row("Blue Team", in.blue, y + kStep);
+    return;
+  }
+  std::vector<const Q3BoardRow*> players;  // in the match, by their slot's number
+  for (const Q3BoardRow& r : in.rows)
+    if (r.team == 0) players.push_back(&r);
+  std::sort(players.begin(), players.end(),
+            [](const Q3BoardRow* a, const Q3BoardRow* b) { return a->client < b->client; });
+  for (const Q3BoardRow* r : players) {
+    row(r->name, r->score, y);
+    y += kStep;
+  }
 }
 
 }  // namespace shooters_edge::hud
