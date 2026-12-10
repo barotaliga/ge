@@ -267,6 +267,7 @@ void act_on_events(Turn& t, int32_t first) {
         t.e.health = ps.stats[gc::kQ3StatMaxHealth] + gc::kQ3SpawnOver;
         break;
       default:
+        q3_use_team_arena_item(t.g, t.e, ps.events[i & (gc::kQ3MaxPlayerEvents - 1)]);
         break;
     }
 }
@@ -312,6 +313,7 @@ void run(Turn& t) {
     e.flags ^= kQ3FlForceGesture;
     t.cmd.buttons |= gc::kQ3ButtonGesture;
   }
+  q3_sphere_widen(g, e);
   m.cmd = t.cmd;
   m.feel = g.set.feel;
   m.collision = g.set.collision;
@@ -540,6 +542,7 @@ void q3_client_end_frame(Q3Game& g, Q3Ent& e) {
   // A persistent power shows as on (the figure's look).
   if (const int32_t held = gc::q3_persistent_of(c.ps.stats[gc::kQ3StatPersistent]))
     c.ps.powerups[held] = now;
+  if (c.invulnerable_until > now) c.ps.powerups[gc::kQ3PowerInvulnerability] = now;
   if (g.level.intermission_time) return;
 
   suffer_the_place(g, e, c);

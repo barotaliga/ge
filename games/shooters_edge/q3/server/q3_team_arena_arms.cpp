@@ -64,10 +64,34 @@ void arm(Q3Game& g, Q3Ent& mine) {
 }
 
 // A mine stuck on a player bursts on him.
+// A mine stuck on a player in the invulnerability sphere goes off sooner, and takes this much.
+constexpr int32_t kOnSphereMs = 2000, kJuicedHarm = 1000;
+
+bool in_sphere(const Q3Game& g, const Q3Ent& player) {
+  return player.is_client && g.client_of(player).invulnerable_until > g.level.time;
+}
+
 void burst_on_player(Q3Game& g, Q3Ent& mine) {
   Q3Ent& player = g.ents[mine.enemy];
   if (player.is_client) g.client_of(player).ps.entity_flags &= ~gc::kQ3EfTicking;
   player.activator = -1;
+  // In the invulnerability sphere it bursts the sphere: him with it, and nobody else.
+  if (in_sphere(g, player)) {
+    Q3Client& c = g.client_of(player);
+    const sh::Vec3f at = gc::q3_vec(mine.s.pos.base);
+    sh::Vec3f no_way{};
+    q3_damage(g, player,
+              {.damage = kJuicedHarm,
+               .means = gc::kQ3MeansJuiced,
+               .flags = kQ3DamageNoKnockback,
+               .inflictor = mine.parent,
+               .attacker = mine.parent,
+               .dir = &no_way,
+               .point = &at});
+    c.invulnerable_until = 0;
+    q3_temp_entity(g, gc::q3_vec(c.ps.origin), gc::kQ3EvJuiced);
+    return q3_free(g, mine);
+  }
   q3_set_origin(mine, gc::q3_vec(player.s.pos.base));
   mine.r.sv_flags &= ~kQ3SvNoClient;  // the blast is seen
   mine.splash_means = gc::kQ3MeansProximityMine;
@@ -95,7 +119,7 @@ void stick_on_player(Q3Game& g, Q3Ent& mine, Q3Ent& player) {
   gc::q3_put(mine.s.pos.delta, {});
   mine.enemy = q3_num(g, player);
   mine.think = Q3Think::mine_on_player;
-  mine.next_think = g.level.time + gc::kQ3MineOnPlayerMs;
+  mine.next_think = g.level.time + (in_sphere(g, player) ? kOnSphereMs : gc::kQ3MineOnPlayerMs);
 }
 
 }  // namespace

@@ -95,6 +95,9 @@ enum class Q3Think : uint8_t {
   mine_arm,          // a stuck mine starts watching
   mine_burst,        // a mine goes off where it is
   mine_on_player,    // a mine stuck on a player goes off on him
+  kamikaze,          // a kamikaze's blast grows, a tenth of a second at a time
+  kamikaze_timer,    // a dead holder's kamikaze goes off
+  portal_open,       // a portal's way in starts to work
   podium_place,      // the single-player winners' stand is put before the view again
   podium_celebrate,  // the winner on the stand gestures
   podium_rest,       // the winner's gesture is over
@@ -114,6 +117,7 @@ enum class Q3Touch : uint8_t {
   button,
   obelisk,       // a harvest's base: cubes brought in
   mine_trigger,  // the room a mine watches
+  portal,        // a portal's way in
   count
 };
 
@@ -139,7 +143,7 @@ enum class Q3Use : uint8_t {
   count
 };
 
-enum class Q3Die : uint8_t { none, player, body, obelisk, mine, count };
+enum class Q3Die : uint8_t { none, player, body, obelisk, mine, portal, count };
 enum class Q3Reached : uint8_t { none, mover, train, count };
 enum class Q3Blocked : uint8_t { none, door, count };
 
@@ -209,6 +213,8 @@ struct Q3Ent {
   int32_t means = 0,
           splash_means = 0;  // how a kill by it is told (shooters_edge/q3/defs/q3_arms.hpp)
   int32_t count = 0;
+  // A kamikaze's blast and its shock wave pass over an entity they reached until these times.
+  int32_t kamikaze_hit_until = 0, kamikaze_shock_until = 0;
   int32_t chain = -1, enemy = -1, activator = -1;
   int32_t team_chain = -1, team_master = -1;
   int32_t water_type = 0, water_level = 0;
