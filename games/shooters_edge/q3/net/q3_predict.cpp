@@ -61,6 +61,27 @@ void touch_items(Q3Predict& p, const Q3ServerStream& stream, const Q3Snapshot& s
   }
 }
 
+// The jump pads of `snap` the run ahead at `ps` stands in after a move (its box `mins`, `maxs`)
+// launch it as they would on the server: the pad's velocity whole and its event once. A command
+// that ends on no pad lets the last one go, so the next touch is a new launch.
+void touch_pads(const Q3Predict& p, const Q3ServerStream& stream, const Q3Snapshot& snap,
+                gc::Q3PlayerState& ps, Vec3f mins, Vec3f maxs) {
+  if (p.solids == nullptr || p.solids->map.sweep == nullptr) return;
+  if (ps.stats[gc::kQ3StatHealth] <= 0 || ps.move_type != gc::kQ3MoveNormal) return;
+  const server::Q3Collide& map = p.solids->map;
+  const Vec3f at{ps.origin[0], ps.origin[1], ps.origin[2]};
+  for (int i = 0; i < snap.entity_count; i++) {
+    const Q3EntityState& e = stream.entity(snap, i);
+    if (e.type != gc::kQ3KindPushTrigger || e.solid != server::kQ3SolidBrushModel) continue;
+    const gc::Q3Trace in =
+        map.sweep(map.ctx, at, at, mins, maxs, e.model, gc::q3_at(e.pos, snap.server_time),
+                  gc::q3_at(e.apos, snap.server_time), -1);
+    if (in.start_solid)
+      gc::q3_touch_jump_pad(ps, e.number, {e.origin2[0], e.origin2[1], e.origin2[2]});
+  }
+  if (ps.jumppad_frame != ps.move_frame_count) ps.jumppad_frame = 0, ps.jumppad_entity = 0;
+}
+
 // The share of the last miss's error still drawn: all of it at the miss, none once the glide's
 // time has passed (or with no glide at all).
 double left_of_glide(const Q3Predict& p) {
@@ -149,6 +170,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
         move.worn = p.worn;
         gc::q3_move(ps, move, p.world);
         if (p.items) touch_items(p, end.stream, snap, ps, move.cmd.server_time);
+        touch_pads(p, end.stream, snap, ps, move.mins, move.maxs);
         lifted = carried(move.cmd.server_time);
         p.guesses[size_t(number & (kQ3MovesHeld - 1))] = {move.cmd.server_time, place(ps) + lifted};
         p.replayed++;

@@ -155,6 +155,20 @@ void add_q3_net_cvars(con::Console& c) {
          .max = 1000,
          .values = "100: the default; 0: there at once; 1..1000: that many milliseconds",
          .related = "cg_nopredict"});
+  v.add({.name = "cg_showmiss",
+         .fallback = "0",
+         .help = "Whether each time the server answers your move somewhere other than your game "
+                 "guessed is printed, with how far off it was.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: quiet (the default); 1: printed",
+         .related = "cg_errordecay"});
+  v.add({.name = "cg_stats",
+         .fallback = "0",
+         .help = "Whether each frame drawn prints its snapshot count and how far it is drawn "
+                 "between the last two snapshots.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: quiet (the default); 1: printed",
+         .related = "cg_showmiss"});
   v.add({.name = "teamtask",
          .fallback = "0",
          .flags = con::kUserInfo,
