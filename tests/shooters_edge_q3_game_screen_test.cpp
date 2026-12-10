@@ -265,6 +265,31 @@ TEST(the_board_comes_up_by_the_key_names_the_killer_after_a_death_and_fades_when
   CHECK(says(q3.ops, "    9   30    4 Sarge") && !says(q3.ops, "Fragged by Sarge"));
 }
 
+TEST(no_board_is_drawn_while_the_game_is_paused_under_the_menu) {
+  ge::console::Console con;
+  con.cvars().add({.name = "cl_paused", .fallback = "0"});
+  client::ScreenSetup setup;
+  setup.console = &con;
+  const auto screen = client::make_q3_screen(setup);
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  const auto with_scores = [](int time) {
+    client::DemoState ds = frame(time);
+    ds.names[1] = "Sarge";
+    auto view = std::make_shared<client::Q3DemoView>(*client::q3_demo_view(ds));
+    view->scores = {{1, 9, 30, 4, 0}};
+    ds.module_view = std::move(view);
+    return ds;
+  };
+  q3.key_down = true;
+  screen->draw_recorded(dl, with_scores(5000), nullptr, 0, 0, 640, 480, "");
+  CHECK(says(q3.ops, "    9   30    4 Sarge"));
+  con.cvars().set("cl_paused", "1", ge::console::Source::local);
+  screen->draw_recorded(dl, with_scores(5100), nullptr, 0, 0, 640, 480, "");
+  CHECK(!says(q3.ops, "    9   30    4 Sarge"));
+}
+
 TEST(a_server_joined_is_asked_for_its_scores_while_the_board_is_wanted_every_two_seconds) {
   ge::console::Console con;
   std::vector<std::string> words;
