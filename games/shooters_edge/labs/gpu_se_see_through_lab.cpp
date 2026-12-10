@@ -204,9 +204,8 @@ void run(gl::Lab& lab) {
   for (const char* look_name : kLooks) {
     shooters_edge::look::Picture look;
     look.look = look_name;
-    cl::WorldDrawPtr frame =
-        cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look,
-                              {}, error, load, cl::qw_adapter());
+    cl::WorldDrawPtr frame = cl::create_world_draw(
+        *device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {}, error, load);
     if (!frame) {
       lab.fail(error, "Read the gpu: lines above. Skill: render.");
       return;
