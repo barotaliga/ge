@@ -37,6 +37,8 @@ constexpr int kLeastPiece = 6;               // no letter cut from touching ones
 
 // The column of capitals: its first row, the rows' pitch, and the same on the arena's page.
 constexpr float kColumnTop = 134, kColumnPitch = 34, kColumnFloor = 440, kColumnGap = 12;
+// A column too long for the game's pitch is drawn closer, its letters smaller, down to this.
+constexpr float kColumnPitchLeast = 28;
 constexpr float kArenaTop = 88, kArenaPitch = 28, kArenaSize = 0.75f;
 // The rows of small letters: 8 x 16 px a letter.
 constexpr float kSmallW = 8, kSmallH = 16;
@@ -49,7 +51,17 @@ constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
 constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
 // DIFFICULTY's: FIGHT as the packs' picture across from BACK, the skill's mark under the column.
 constexpr ui::Rect kSkillFight{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
+// LOAD CONFIG: the files in three columns of fourteen small letters (sixteen to a name, three
+// apart), the arrows under them, LOAD in the corner. SAVE CONFIG: the cut frame, its line of words
+// over the name's black field (twenty letters), SAVE in the corner.
+constexpr float kFilesLeft = 118, kFilesTop = 130, kFilesWide = 16, kFilesStep = 19;
+constexpr int kFilesColumns = 3, kFilesLines = 14;
 constexpr ui::Rect kSkillMark{256, 368, 128, 96}, kSkillFrame{142, 118, 359, 256};
+constexpr ui::Rect kFilesArrows{kMiddle - kBack.w / 2, 400, kBack.w, 48}, kSaveFrame = kSkillFrame;
+constexpr float kSaveLetters = 20;
+constexpr ui::Rect kSaveField{kMiddle - kSaveLetters * kSmallW / 2, 227, kSaveLetters* kSmallW,
+                              kSmallH};
+constexpr float kSaveWordsY = 192;
 constexpr float kSkillTop = 170, kSkillPitch = 28;
 // GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
 constexpr float kMapsMiddle = 168, kMapsLeft = 344, kMapsTop = 96, kMapW = 128, kMapH = 96;
@@ -60,11 +72,12 @@ constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
 constexpr std::string_view kRights =
     "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved";
 constexpr std::string_view kPictures[] = {
-    "frame2_l",    "frame1_r",    "back_0",     "back_1",           "cut_frame",
-    "switch_on",   "switch_off",  "slider2",    "sliderbutt_0",     "sliderbutt_1",
-    "refresh_0",   "fight_0",     "fight_1",    "arrows_vert_0",    "maps_selected",
-    "unknownmap",  "accept_0",    "accept_1",   "opponents_select", "opponents_selected",
-    "gs_arrows_0", "gs_arrows_l", "gs_arrows_r"};
+    "frame2_l",    "frame1_r",    "back_0",       "back_1",           "cut_frame",
+    "switch_on",   "switch_off",  "slider2",      "sliderbutt_0",     "sliderbutt_1",
+    "refresh_0",   "fight_0",     "fight_1",      "arrows_vert_0",    "maps_selected",
+    "unknownmap",  "accept_0",    "accept_1",     "opponents_select", "opponents_selected",
+    "gs_arrows_0", "gs_arrows_l", "gs_arrows_r",  "load_0",           "load_1",
+    "save_0",      "save_1",      "arrows_horz_0"};
 // CHOOSE LEVEL's: the mark over an arena won at each skill, and the medals counted under the maps.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
@@ -90,6 +103,7 @@ constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kYellow = ui::hex(0xffff00), kGrey = ui::hex(0x808080);
 constexpr ui::Color kWhite = ui::hex(0xffffff), kBlack = ui::hex(0x000000);
 constexpr ui::Color kDarkRed = ui::hex(0x800000);
+constexpr ui::Color kListBar{1, 0.4f, 0, 0.3f};  // the bar under a list's picked line
 
 constexpr Q3SheetRow kWordRows[] = {
     {4, "ABCDEFGHIJKLM"}, {34, "NOPQRSTUVWXY"}, {64, "Z0123456897"}, {94, "`-=~"},
@@ -123,7 +137,7 @@ bool column_page(const ui::Page& page, const Q3MenuArt& art) {
     }
     if (it.kind != ui::ItemKind::action && it.kind != ui::ItemKind::back) return false;
     if (!art.words.spells(it.text)) return false;
-    tall += kColumnPitch;
+    tall += kColumnPitchLeast;
   }
   return tall > 0 && tall <= kColumnFloor - kColumnTop + 2 * kColumnPitch;
 }
@@ -139,6 +153,12 @@ Q3Layout screen_of(const OwnLookFrame& frame) {
 }
 
 float small_width(std::string_view text) { return static_cast<float>(text.size()) * kSmallW; }
+
+std::string ascii_upper(std::string text) {
+  for (char& c : text)
+    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+  return text;
+}
 
 // The rows of small letters a page shows of its `n`: `first` on, as many as fit, the `focus`ed
 // one among them.
@@ -504,18 +524,62 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
       art.find("back_0") != nullptr)
     for (size_t i = 0; i < page.items.size(); ++i)
       if (page.items[i].kind == ui::ItemKind::back) l.back = static_cast<int>(i);
+  if (page.id == "loadconfig") {  // LOAD CONFIG: the game's list of files, a page of them
+    l.kind = Q3Layout::Kind::rows;
+    l.configs = true;
+    std::vector<size_t> rows;
+    size_t focus = 0;
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      if (static_cast<int>(i) == l.back) {
+        l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+        continue;
+      }
+      if (static_cast<int>(i) == page.focus) focus = rows.size();
+      rows.push_back(i);
+    }
+    constexpr size_t kShown = size_t(kFilesColumns) * size_t(kFilesLines);
+    const size_t first = focus / kShown * kShown;
+    for (size_t r = first; r < std::min(rows.size(), first + kShown); ++r) {
+      const size_t k = r - first, across = k / size_t(kFilesLines), line = k % size_t(kFilesLines);
+      l.items[rows[r]] =
+          at(kFilesLeft + kFilesStep * kSmallW * static_cast<float>(across),
+             kFilesTop + kSmallH * static_cast<float>(line), kFilesWide * kSmallW, kSmallH);
+    }
+    return l;
+  }
+  if (page.id == "saveconfig") {  // SAVE CONFIG: the name's field in the cut frame, SAVE
+    l.kind = Q3Layout::Kind::rows;
+    l.save_config = true;
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      const std::string& id = page.items[i].id;
+      if (static_cast<int>(i) == l.back)
+        l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+      else if (id == "file")
+        l.items[i] = at(kSaveField.x, kSaveField.y, kSaveField.w, kSaveField.h);
+      else if (id == "save")
+        l.items[i] = at(kSkillFight.x, kSkillFight.y, kSkillFight.w, kSkillFight.h);
+    }
+    return l;
+  }
   if (column) {
     const bool arena = l.kind == Q3Layout::Kind::arena;
     l.size = arena ? kArenaSize : 1.0f;
     const bool skill = page.id == "skill";  // DIFFICULTY's words closer, inside the cut frame
-    const float pitch = arena ? kArenaPitch : skill ? kSkillPitch : kColumnPitch;
-    float tall = 0;
+    float pitch = arena ? kArenaPitch : skill ? kSkillPitch : kColumnPitch;
+    float tall = 0, gaps = 0, doors = 0;
     const auto apart = [&page](size_t i) {  // DIFFICULTY's FIGHT stands apart from the column
       return page.id == "skill" && page.items[i].id == "fight";
     };
     for (size_t i = 0; i < page.items.size(); ++i)
       if (static_cast<int>(i) != l.back && !apart(i))
-        tall += page.items[i].kind == ui::ItemKind::label ? kColumnGap : pitch;
+        (page.items[i].kind == ui::ItemKind::label ? gaps : doors) += 1;
+    tall = gaps * kColumnGap + doors * pitch;
+    // More doors than the screen holds at the game's pitch (our SETUP): drawn closer and smaller.
+    if (!arena && !skill && doors > 0 && tall > kColumnFloor - kColumnTop) {
+      pitch = std::max(kColumnPitchLeast, (kColumnFloor - kColumnTop - gaps * kColumnGap) / doors);
+      l.size = pitch / kColumnPitch;
+      tall = gaps * kColumnGap + doors * pitch;
+    }
     float y = std::min(arena ? kArenaTop : skill ? kSkillTop : kColumnTop, kColumnFloor - tall);
     for (size_t i = 0; i < page.items.size(); ++i) {
       const ui::Item& it = page.items[i];
@@ -657,9 +721,19 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   if (layout.kind == Kind::arena) pen.picture(art.find("cut_frame"), kCutFrame);
   if (page.id == "skill") {  // DIFFICULTY's words stand in the cut frame
     pen.picture(art.find("cut_frame"), kSkillFrame);
+  } else if (layout.save_config) {
+    pen.picture(art.find("cut_frame"), kSaveFrame);
+    const float size = 0.75f;  // the game's small proportional letters
+    const std::string_view said = "Enter filename:";
+    pen.words(art.words, said, kMiddle - art.words.width(said) * size / 2, kSaveWordsY, size,
+              kOrange);
   } else if (layout.kind == Kind::doors || (layout.kind == Kind::rows && !layout.maps)) {
     pen.picture(art.find("frame2_l"), kFrameLeft);
     pen.picture(art.find("frame1_r"), kFrameRight);
+  }
+  if (layout.configs) {
+    pen.picture(art.find("arrows_horz_0"), kFilesArrows);
+    pen.picture(art.find("load_0"), kSkillFight);
   }
 
   // The top: the flaming banner on the root, the page's title on the others.
@@ -710,6 +784,30 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     }
     if (layout.bots) {  // SELECT BOT
       draw_bot_row(pen, art, it, focus, pulse);
+      continue;
+    }
+    if (layout.configs) {  // LOAD CONFIG: a file's name as the game lists it, in capitals
+      std::string name = it.text;
+      if (it.kind != ui::ItemKind::label && name.size() > 4 &&
+          ascii_upper(name.substr(name.size() - 4)) == ".CFG")
+        name.resize(name.size() - 4);
+      name = ascii_upper(name).substr(0, size_t(kFilesWide));
+      if (focus) list.rect(pen.at(x - 2, y, kFilesWide * kSmallW, kSmallH + 2), kListBar);
+      pen.small(art.small, name, x, y, focus ? shade(kYellow, 0.8f + 0.2f * pulse) : kOrange);
+      continue;
+    }
+    if (layout.save_config) {  // SAVE CONFIG: the name typed on black, SAVE as its picture
+      if (it.id == "file") {
+        list.rect(box, kBlack);
+        const std::string_view typed =
+            std::string_view(it.entry).substr(0, size_t(kSaveField.w / kSmallW) - 1);
+        const ui::Color ink = focus ? shade(kYellow, 0.8f + 0.2f * pulse) : kOrange;
+        pen.small(art.small, typed, x, y, ink);
+        if (focus && blink) pen.small(art.small, "_", x + small_width(typed), y, ink);
+      } else if (it.id == "save") {
+        pen.picture(art.find("save_0"), kSkillFight);
+        if (focus) pen.picture(art.find("save_1"), kSkillFight, shade(kWhite, 1, pulse));
+      }
       continue;
     }
     if (static_cast<int>(i) == layout.player) {  // CHOOSE LEVEL: the player's head and name
@@ -867,8 +965,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   }
   // The focused row's hint, centred between the way back and the screen's right edge, on two
   // lines when one does not hold it.
-  if (layout.kind == Kind::rows && !layout.bots && page.focus >= 0 &&
-      static_cast<size_t>(page.focus) < page.items.size()) {
+  if (layout.kind == Kind::rows && !layout.bots && !layout.configs && !layout.save_config &&
+      page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size()) {
     std::string_view hint = page.items[static_cast<size_t>(page.focus)].hint;
     const size_t fit = static_cast<size_t>((kScreenW - 2 * kBack.w) / kSmallW);
     float y = kHintTop;
