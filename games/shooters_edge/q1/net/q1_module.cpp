@@ -203,6 +203,8 @@ const NetModule q1_net_module{
             .facts = &match_facts,
             .closed_line = &record_closed,
             .level_kept = &level_kept,
+            .lobby_word = &q1_lobby_word,
+            .rules_word = &q1_rules_word,
             .own_sheet = &own_sheet,
             .sheet_info = &sheet_info,
             .watch_open = &watch_open,
