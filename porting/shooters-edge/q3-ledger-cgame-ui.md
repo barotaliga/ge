@@ -644,7 +644,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.main.setup | `SETUP` | opens SETUP | done | P |
 | menu.main.demos | `DEMOS` | opens DEMOS | done | P, `games/shooters_edge/menu/demos_page.cpp` |
 | menu.main.cinematics | `CINEMATICS` | opens CINEMATICS | done | CINEMATICS opens the films' page: ID LOGO, INTRO, TIER 1 to 7, END, a tier's film lit once `g_spVideos` holds it, each played over the page (`q3_fill_cinematics`; games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp) |
-| menu.main.teamarena | `TEAM ARENA` | shown when the mission pack is installed: restarts into it | missing | rank 3: no such row; a mission pack is picked on SELECT GAME |
+| menu.main.teamarena | `TEAM ARENA` | shown when the mission pack is installed: restarts into it | done | `pack_missionpack` on the root, built only when the pack is installed beside the game (`build_menu`, its packs); picked, the game starts again over the pack folder (`GameMenu::start_pack`); M96a |
 | menu.main.mods | `MODS` | opens MODS | done | P (opens SELECT GAME, which lists the install's mods, `docs/goals/M74g.md`) |
 | menu.main.exit | `EXIT` | asks `EXIT GAME?`, then the credits and out | done | P (`quit` page: EXIT GAME?, YES, NO) |
 | menu.main.copyright | the rights line | `Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved` at the foot | done | L |
