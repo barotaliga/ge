@@ -88,6 +88,18 @@ TEST(a_shot_ends_by_its_weapon_and_only_blasts_sound_on_a_player) {
   CHECK(cues(gc::kQ3EvMissileMiss, 0, gc::kQ3LightningGun, 2)[0].name ==
         "weapons/lightning/lg_hit3.wav");
   CHECK(cues(gc::kQ3EvBulletHitWall, 0, 0, 1)[0].name == "weapons/machinegun/ric2.wav");
+  // Each draws from four chances, one file favoured with two of them: the bolt's second hit, the
+  // third ricochet.
+  const auto share = [](int32_t event, int32_t weapon, const char* name) {
+    int count = 0;
+    for (uint32_t roll = 0; roll < 400; ++roll)
+      if (cues(event, 0, weapon, roll)[0].name == name) count++;
+    return count;
+  };
+  CHECK(share(gc::kQ3EvMissileMiss, gc::kQ3LightningGun, "weapons/lightning/lg_hit2.wav") == 200);
+  CHECK(share(gc::kQ3EvMissileMiss, gc::kQ3LightningGun, "weapons/lightning/lg_hit.wav") == 100);
+  CHECK(share(gc::kQ3EvBulletHitWall, 0, "weapons/machinegun/ric3.wav") == 200);
+  CHECK(share(gc::kQ3EvBulletHitWall, 0, "weapons/machinegun/ric1.wav") == 100);
   CHECK(cues(gc::kQ3EvBulletHitFlesh).empty());
   CHECK(cues(gc::kQ3EvRailTrail, 4).size() == 1 && cues(gc::kQ3EvRailTrail, cl::kQ3NoWall).empty());
 }
