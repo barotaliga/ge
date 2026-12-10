@@ -84,7 +84,8 @@ constexpr std::string_view kPictures[] = {
     "refresh_0",   "fight_0",     "fight_1",       "arrows_vert_0",    "maps_selected",
     "unknownmap",  "accept_0",    "accept_1",      "opponents_select", "opponents_selected",
     "gs_arrows_0", "gs_arrows_l", "gs_arrows_r",   "load_0",           "load_1",
-    "save_0",      "save_1",      "arrows_horz_0", "frame1_l",         "player_models_ports"};
+    "save_0",      "save_1",      "arrows_horz_0", "frame1_l",         "player_models_ports",
+    "specify_0",   "create_0"};
 // CHOOSE LEVEL's: the mark over an arena won at each skill, and the medals counted under the maps.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
@@ -1067,7 +1068,8 @@ constexpr size_t kNameFit = 28, kMapFit = 12, kPlayersFit = 5, kModeFit = 10, kP
 constexpr size_t kServerFit = kNameFit + kMapFit + kPlayersFit + kModeFit + kPingFit + 4;
 constexpr ui::Rect kArrows{551, 191, 64, 128};
 constexpr float kStateTop = 352, kFactsTop = 368, kKeysTop = 392;
-constexpr ui::Rect kRefresh{256, 416, 128, 64}, kFight{512, 416, 128, 64};
+constexpr ui::Rect kSpecifyButton{128, 416, 128, 64}, kRefresh{256, 416, 128, 64},
+    kCreate{384, 416, 128, 64}, kFight{512, 416, 128, 64};
 
 // A server's words as the small letters write them: colour marks and control bytes dropped.
 std::string plain(std::string_view said) {
@@ -1235,13 +1237,16 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
   }
   centred("ENTER joins  R refreshes  F E M P filter  LEFT RIGHT sort", kKeysTop, kGrey);
 
-  // The round buttons: the way back, the list asked again, the selected server joined.
+  // The round buttons: the way back, an address typed, the list asked again, a server hosted,
+  // the selected server joined.
   const struct {
     std::string_view picture, words;
     ui::Rect at;
     ServersPress press;
   } round[] = {{"back_0", "BACK", kBack, ServersPress::leave},
+               {"specify_0", "SPECIFY", kSpecifyButton, ServersPress::specify},
                {"refresh_0", "REFRESH", kRefresh, ServersPress::refresh},
+               {"create_0", "CREATE", kCreate, ServersPress::create},
                {"fight_0", "FIGHT", kFight, ServersPress::join}};
   for (const auto& b : round) {
     if (const ui::Image* img = art.find(b.picture)) {

@@ -689,9 +689,9 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.servers.status | the status line | `<n> of <m> Arena Servers.`, `Scanning For Servers.`, `No Response From Master Server.`, `No Servers Found.`, `hit refresh to update`, `Press SPACE to stop` | not-taken | our design: the shared server browser lists LAN, masters and favourites at once and keeps favourites in `sb_servers` (Niclas 12-10) |
 | menu.servers.maxping | the ping limit | servers above `cl_maxPing` are left out | done | `games/shooters_edge/menu/servers_page.cpp` (`sb_maxping`, `sb_hidehighping`) |
 | menu.servers.back | `BACK` | to the main page | done | `games/shooters_edge/menu/servers_page.cpp` |
-| menu.servers.specify | `SPECIFY` | opens SPECIFY SERVER | done | MULTIPLAYER's SPECIFY opens SPECIFY SERVER (q3_pages.cpp `kSpecify`, #2010; re-checked 12-06) |
+| menu.servers.specify | `SPECIFY` | opens SPECIFY SERVER | done | MULTIPLAYER's SPECIFY, and ARENA SERVERS' own SPECIFY button at 128,416 (`ServersPress::specify`, `ServersAction::door`) open SPECIFY SERVER |
 | menu.servers.refresh | `REFRESH` | asks the list again | done | `games/shooters_edge/menu/servers_page.cpp` (the R key) |
-| menu.servers.create | `CREATE` | opens GAME SERVER | done | S (NEW GAME on the multiplayer page) |
+| menu.servers.create | `CREATE` | opens GAME SERVER | done | ARENA SERVERS' CREATE button at 384,416 presses MULTIPLAYER's hosting row (`ServersPress::create`, `ServersAction::door`) |
 | menu.servers.fight | `FIGHT` | joins the picked server | done | `games/shooters_edge/menu/servers_page.cpp` (ENTER) |
 | menu.servers.remove | `DELETE` | takes the picked server off the favourites | not-taken | our design: the shared server browser lists LAN, masters and favourites at once and keeps favourites in `sb_servers` (Niclas 12-10) |
 | menu.servers.favorites | the sixteen favourites | kept in `server1` to `server16` | not-taken | our design: the shared server browser lists LAN, masters and favourites at once and keeps favourites in `sb_servers` (Niclas 12-10) |

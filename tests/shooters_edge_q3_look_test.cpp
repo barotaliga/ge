@@ -399,9 +399,13 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   CHECK(click(300, 80 + 3 * 16 + 8) == sm::ServersAction::none);
   CHECK(page.hides_full());
   sm::draw_q3_servers(list, page, *art, frame);
-  // The round buttons along the bottom: fight on the right, the way back on the left.
+  // The round buttons along the bottom: fight on the right, the way back on the left, and the
+  // doors to the address typed and to a server hosted between them.
   CHECK(click(576, 448) == sm::ServersAction::join);
   CHECK(click(64, 448) == sm::ServersAction::leave);
+  CHECK(click(192, 448) == sm::ServersAction::door && page.door() == "specify");
+  sm::draw_q3_servers(list, page, *art, frame);
+  CHECK(click(448, 448) == sm::ServersAction::door && page.door() == "host");
   // A click on nothing does nothing.
   CHECK(click(320, 300) == sm::ServersAction::none);
 }
