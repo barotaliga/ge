@@ -30,10 +30,12 @@ constexpr float kShadowReach = 128, kShadowHalf = 24;
 constexpr float kShadowMins[3] = {-15, -15, 0}, kShadowMaxs[3] = {15, 15, 2};
 constexpr uint32_t kShadowPoints = 1536;  // the most points a frame's shadows come to
 constexpr uint32_t kMostCorners = 9;
+constexpr float kWakeAbove = 32, kWakeBelow = 24, kWakeHalf = 32;
+constexpr uint32_t kMostWakes = 64;
 
 // A mark's row: the scene's kind of it, with the shadow where the scene has none and a
 // stain after the last.
-constexpr uint8_t kShadowRow = 0, kStainRow = 5;
+constexpr uint8_t kShadowRow = 0, kStainRow = 5, kWakeRow = 6;
 constexpr const char* kMaterialOf[kQ3MarkRows] = {
     "markShadow",               // the shadow under a figure
     "gfx/damage/hole_lg_mrk",   // Q3Mark::hole
@@ -41,6 +43,7 @@ constexpr const char* kMaterialOf[kQ3MarkRows] = {
     "gfx/damage/burn_med_mrk",  // Q3Mark::burn
     "gfx/damage/plasma_mrk",    // Q3Mark::energy
     "bloodMark",                // a stain of blood
+    "wake",                     // the ring round a figure wading
 };
 
 static_assert(int(Q3Mark::none) == 0 && int(Q3Mark::hole) == 1 && int(Q3Mark::bullet) == 2 &&
@@ -92,6 +95,18 @@ bool q3_shadow_under(br::BrushTracer& world, const Vec3f& origin, Q3Shadow* out)
   return true;
 }
 
+bool q3_wake_on(br::BrushTracer& world, const Vec3f& origin, Vec3f* at) {
+  const float feet[3] = {origin.x, origin.y, origin.z - kWakeBelow};
+  if ((world.contents(feet) & gc::kQ3MaskWater) == 0) return false;
+  const float head[3] = {origin.x, origin.y, origin.z + kWakeAbove};
+  if ((world.contents(head) & (gc::kQ3MaskWater | gc::kQ3Solid)) != 0) return false;
+  const float point[3] = {0, 0, 0};
+  const br::Trace down = world.trace(head, feet, point, point, gc::kQ3MaskWater);
+  if (!(down.fraction < 1)) return false;
+  *at = {down.end[0], down.end[1], down.end[2]};
+  return true;
+}
+
 void Q3Marks::read(const ThingsRead& r) {
   for (size_t row = 0; row < kQ3MarkRows; ++row)
     materials_[row] = q3_material_of(r, kMaterialOf[row]);
@@ -101,7 +116,7 @@ Q3ThingSize Q3Marks::room() const {
   // A piece of n corners is a fan of n - 2 triangles.
   Q3ThingSize all{kQ3MarkRows, kQ3MarkPieces * kMostCorners,
                   kQ3MarkPieces * (kMostCorners - 2) * 3};
-  all += {0, kShadowPoints, kShadowPoints * 3};
+  all += {0, kShadowPoints + kMostWakes * 4, kShadowPoints * 3 + kMostWakes * 6};
   return all;
 }
 
@@ -149,15 +164,37 @@ void Q3Marks::press(const br::Map& map, uint8_t row, const Vec3f& at, const Vec3
 }
 
 void Q3Marks::add(const br::Map& map, br::BrushTracer* world, int32_t now_ms,
-                  std::span<const Stands> standing, ca::Q3MeshList& list,
+                  std::span<const Stands> standing, Q3MarksShown shown, ca::Q3MeshList& list,
                   const ba::MeshRoom& most) {
   std::erase_if(pieces_, [&](const Piece& p) {
     return p.born_ms > now_ms || now_ms - p.born_ms > kQ3MarkLifeMs;
   });
 
   shadows_.clear();
-  uint32_t points = 0;
+  uint32_t points = 0, wakes = 0;
   for (const Stands& figure : standing) {
+    Vec3f surface;
+    if (shown.wakes && world != nullptr && wakes < kMostWakes &&
+        q3_wake_on(*world, figure.origin, &surface)) {
+      // Laid flat, its corners in turn round the square as the picture's corners go.
+      constexpr float kCorner[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
+      Piece piece;
+      piece.row = kWakeRow;
+      piece.colour = {1, 1, 1};
+      piece.facing = {0, 0, 1};
+      piece.count = 4;
+      for (size_t c = 0; c < 4; ++c) {
+        br::MarkPoint& point = piece.points[c];
+        point.pos[0] = surface.x + kCorner[c][0] * kWakeHalf;
+        point.pos[1] = surface.y + kCorner[c][1] * kWakeHalf;
+        point.pos[2] = surface.z;
+        point.s = kCorner[c][0] > 0 ? 1.0f : 0.0f;
+        point.t = kCorner[c][1] > 0 ? 1.0f : 0.0f;
+      }
+      shadows_.push_back(piece);
+      wakes++;
+    }
+    if (!shown.shadows) continue;
     Q3Shadow shadow;
     if (world == nullptr || !q3_shadow_under(*world, figure.origin, &shadow)) continue;
     const float place[3] = {shadow.at.x, shadow.at.y, shadow.at.z};
@@ -178,7 +215,9 @@ void Q3Marks::add(const br::Map& map, br::BrushTracer* world, int32_t now_ms,
 
   // A kind's pieces as one mesh: each a fan about its first point.
   for (uint8_t row = 0; row < kQ3MarkRows; ++row) {
-    const std::vector<Piece>& from = row == kShadowRow ? shadows_ : pieces_;
+    const bool made_now = row == kShadowRow || row == kWakeRow;
+    if (!made_now && !shown.marks) continue;
+    const std::vector<Piece>& from = made_now ? shadows_ : pieces_;
     uint32_t vertices = 0, indices = 0;
     for (const Piece& p : from) {
       if (p.row != row) continue;
@@ -197,9 +236,10 @@ void Q3Marks::add(const br::Map& map, br::BrushTracer* world, int32_t now_ms,
     for (const Piece& p : from) {
       if (p.row != row) continue;
       const std::array<uint8_t, 4> rgba =
-          row == kShadowRow  ? q3_mark_colour(Q3Mark::hole, 0, p.colour)
-          : row == kStainRow ? q3_stain_colour(now_ms - p.born_ms)
-                             : q3_mark_colour(Q3Mark(row), now_ms - p.born_ms, p.colour);
+          row == kWakeRow     ? std::array<uint8_t, 4>{255, 255, 255, 255}
+          : row == kShadowRow ? q3_mark_colour(Q3Mark::hole, 0, p.colour)
+          : row == kStainRow  ? q3_stain_colour(now_ms - p.born_ms)
+                              : q3_mark_colour(Q3Mark(row), now_ms - p.born_ms, p.colour);
       for (uint32_t c = 0; c < p.count; ++c) {
         ba::SceneVertex& out = open.vertices[v + c];
         const br::MarkPoint& point = p.points[c];
