@@ -70,6 +70,12 @@ struct Play final : DemoModuleState {
   // The watched player's last hard landing: when (0 never) and how far it dips the view.
   int32_t landed = 0;
   float land_dip = 0;
+  // The eye's glides: a crouch's change of height as the snapshots show it, and the run ahead's
+  // own step up and change of height (when each began, 0 never, and how far).
+  int32_t ducked = 0, ducked_ahead = 0, stepped = 0;
+  float duck_change = 0, duck_change_ahead = 0, step_change = 0;
+  int32_t height = 0, height_ahead = 0;  // the eye's height as last read
+  bool height_read = false, height_ahead_read = false;
   // The last blow's kick on the view, and the state's count of blows as last read.
   gc::Q3Blow blow;
   int32_t damage_seen = 0;
@@ -719,6 +725,11 @@ void read_snapshot(Demo& d, Play& p) {
   take_own_events(s, p, me, snap.server_time);
   // A hard landing dips the eye; a picture between snapshots glides it on from there.
   if (p.landed != 0) s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
+  // A crouch or standing up glides the eye to its new height.
+  if (p.height_read && me.view_height != p.height)
+    p.ducked = snap.server_time, p.duck_change = float(me.view_height - p.height);
+  p.height = me.view_height, p.height_read = true;
+  s.eye.z -= gc::q3_glide_left(p.duck_change, snap.server_time - p.ducked, gc::kQ3DuckGlideMs);
   announce(s, p, me, snap.server_time);
   warn(s, p, me, snap.server_time);
   // What the mod's own client game started since the last snapshot, as it named them.
@@ -946,16 +957,31 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
     if (h.event == 0 || (n < p->ahead_to && kept == h.event)) continue;
     kept = h.event;
     take_event(d.state, *p, h, ahead.command_time);
+    if (const float rise = gc::q3_step_rise(h.event); rise != 0) {
+      // A step up before the last one's glide is done rises from what is left of it.
+      const float left =
+          gc::q3_glide_left(p->step_change, ahead.command_time - p->stepped, gc::kQ3StepGlideMs);
+      p->step_change = std::min(gc::kQ3StepMost, left + rise);
+      p->stepped = ahead.command_time;
+    }
     started++;
   }
   p->ahead_to = std::max(p->ahead_to, ahead.event_sequence);
+  if (p->height_ahead_read && ahead.view_height != p->height_ahead) {
+    p->ducked_ahead = ahead.command_time;
+    p->duck_change_ahead = float(ahead.view_height - p->height_ahead);
+  }
+  p->height_ahead = ahead.view_height, p->height_ahead_read = true;
   return started;
 }
 
-float q3_land_eye(const Demo& d, int32_t time_ms) {
+float q3_eye_glide(const Demo& d, int32_t time_ms) {
   if (d.state.format != DemoFormat::q3 || !d.module_state.state) return 0;
   const auto& p = *static_cast<const Play*>(d.module_state.state.get());
-  return p.landed != 0 ? gc::q3_land_dip(p.land_dip, time_ms - p.landed) : 0;
+  float at = p.landed != 0 ? gc::q3_land_dip(p.land_dip, time_ms - p.landed) : 0;
+  at -= gc::q3_glide_left(p.step_change, time_ms - p.stepped, gc::kQ3StepGlideMs);
+  at -= gc::q3_glide_left(p.duck_change_ahead, time_ms - p.ducked_ahead, gc::kQ3DuckGlideMs);
+  return at;
 }
 
 ge::shooter::Vec3f q3_view_kick(const Demo& d, const gc::Q3PlayerState& me,

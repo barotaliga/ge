@@ -16,6 +16,9 @@
 // - **A hard landing** dips the view, and the weapon a quarter as far again (`q3_land_dip`,
 //   `kQ3HeldLandShare`): the fall's dip (8, 16 or 24 units down by how far it fell) is reached
 //   evenly over 150 ms, then given back evenly over the next 300.
+// - **A step up** run ahead of the server glides the eye up to the new floor over 200 ms (32 units
+//   at most behind), and **a crouch** or standing up glides it to the new height over 100 ms
+//   (`q3_glide_left`, `q3_step_rise`).
 // - **The flash at the muzzle** (`q3_flash_shown`, for any figure's weapon, not the viewer's
 //   alone): the lightning gun, the gauntlet and the grapple show it for as long as they fire;
 //   every other weapon for the fiftieth of a second after a shot left it.
@@ -25,7 +28,8 @@
 // ge:summary Quake III Arena's first-person weapon as numbers: the hands' frame, the sway, the drop
 // ge:keywords q3 held-weapon first-person view-weapon hands hand-frame sway bob drift fov-drop
 // ge:keywords q3_hands_frame q3_held_sway q3_held_drop q3_flash_shown muzzle-flash
-// ge:keywords q3_land_dip landing-dip land-change fall-dip
+// ge:keywords q3_land_dip landing-dip land-change fall-dip q3_glide_left q3_step_rise
+// ge:keywords step-glide duck-glide
 // ge:skill classic shooter
 // ge:test tests/classic_q3_held_test.cpp
 #pragma once
@@ -84,6 +88,23 @@ inline float q3_fall_dip(int32_t event) {
   if (event == kQ3EvFallMedium) return -16.0f;
   return event == kQ3EvFallFar ? -24.0f : 0.0f;
 }
+
+// What is left `since_ms` after it began of an eye's glide of `change` units over `span_ms`: all
+// of it at once, none from `span_ms` on, evenly between.
+inline float q3_glide_left(float change, int32_t since_ms, int32_t span_ms) {
+  if (since_ms < 0 || since_ms >= span_ms) return 0.0f;
+  return change * float(span_ms - since_ms) / float(span_ms);
+}
+// A step up run ahead glides the eye up over `kQ3StepGlideMs`: the step's rise (4 to 16 units by
+// its event, 0 for any other) joins what is left of the last one, `kQ3StepMost` at most.
+inline constexpr int32_t kQ3StepGlideMs = 200;
+inline constexpr float kQ3StepMost = 32;
+inline float q3_step_rise(int32_t event) {
+  if (event < kQ3EvStep4 || event > kQ3EvStep16) return 0.0f;
+  return 4.0f * float(event - kQ3EvStep4 + 1);
+}
+// A crouch or a rise to standing glides the eye to its new height over `kQ3DuckGlideMs`.
+inline constexpr int32_t kQ3DuckGlideMs = 100;
 
 // Whether `weapon` shows its flash: `firing` is the figure's firing flag, `fired_ms` the time
 // since a shot left the weapon (below 0: none known).

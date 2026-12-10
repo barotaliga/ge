@@ -776,7 +776,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     st.eye = {drawn.x, drawn.y, drawn.z + float(q.predict.state.view_height)};
     // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
     q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
-    st.eye.z += client::q3_land_eye(d, q.predict.state.command_time);  // a landing's dip
+    // A landing's dip, a step's and a crouch's glide.
+    st.eye.z += client::q3_eye_glide(d, q.predict.state.command_time);
     // The stride, the run's tilt and a blow's kick, off the run ahead every frame.
     float lift = 0;
     st.kick =
