@@ -38,9 +38,16 @@ constexpr float kBallOff = 16;                 // a ball of fire stands this far
 constexpr float kBloodRadius = 24;             // blood's picture, half its side
 constexpr float kRailHalf = 6, kBoltHalf = 8;  // a strip's reach to each side of its line
 constexpr float kRailDropNear = 12, kRailDropFar = 8;  // a rail lies lower than its shot went
-constexpr float kFlashDrop = 24;      // the teleport's model under the place it marks
-constexpr float kCrackleBack = 16;    // the crackle, short of what the bolt struck
-constexpr int32_t kPuffStepMs = 50;   // a puff of smoke this often
+constexpr float kFlashDrop = 24;     // the teleport's model under the place it marks
+constexpr float kCrackleBack = 16;   // the crackle, short of what the bolt struck
+constexpr int32_t kPuffStepMs = 50;  // a puff of smoke this often
+// A bubble: half its side, how fast it drifts each way and rises, how long it lasts at least and
+// how much longer at most; a shot's bubbles are this far apart, a missile's this near; the most
+// one line throws.
+constexpr float kBubbleRadius = 3, kBubbleDrift = 5, kBubbleRise = 6;
+constexpr int32_t kBubbleMs = 1000, kBubbleMoreMs = 250;
+constexpr float kShotBubbles = 32, kMissileBubbles = 8;
+constexpr size_t kBubbleMost = 64;
 constexpr float kSmokeSolid = 0.33f;  // smoke and fire at their most solid
 constexpr float kPadPuff = 32;        // a jump pad's puff, units to each side
 constexpr int32_t kPadPuffMs = 1000;  // and how long it takes to thin to nothing
@@ -125,6 +132,33 @@ Q3PictureLook q3_puff_look(float age, float full) {
 
 Q3PictureLook q3_muzzle_smoke_look(float age) {
   return {kMuzzleSmoke, byte_of(std::clamp(1.0f - age, 0.0f, 1.0f) * kSmokeSolid)};
+}
+
+std::vector<Q3Bubble> q3_bubbles_along(const Vec3f& from, const Vec3f& to, float spacing,
+                                       uint32_t seed) {
+  std::vector<Q3Bubble> out;
+  Vec3f way = to - from;
+  const float far = ge::shooter::normalize(way);
+  if (!(spacing >= 1) || !(far > 0)) return out;
+  uint32_t h = seed;
+  const auto next = [&h] {  // 0..1
+    h ^= h << 13, h ^= h >> 17, h ^= h << 5;
+    return float(h >> 8) / float(1u << 24);
+  };
+  const auto spread = [&next] { return (next() * 2 - 1) * kBubbleDrift; };
+  for (float along = float(seed % uint32_t(spacing)); along < far && out.size() < kBubbleMost;
+       along += spacing) {
+    Q3Bubble b;
+    b.at = ge::shooter::mad(from, along, way);
+    b.drift = {spread(), spread(), spread() + kBubbleRise};
+    b.life_ms = kBubbleMs + int32_t(next() * float(kBubbleMoreMs));
+    out.push_back(b);
+  }
+  return out;
+}
+
+Q3PictureLook q3_bubble_look(float age) {
+  return {kBubbleRadius, byte_of(1.0f - std::clamp(age, 0.0f, 1.0f))};
 }
 
 Vec3f q3_muzzle_smoke_at(const Vec3f& from, int32_t age_ms) {
@@ -348,6 +382,7 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   materials_.bolt = q3_material_of(r, later ? "lightningBoltNew" : "lightningBolt");
   materials_.teleport = q3_material_of(r, "teleportEffect");
   materials_.smoke = q3_material_of(r, "smokePuff");
+  materials_.bubble = q3_material_of(r, "waterBubble");
   materials_.muzzle_smoke = q3_material_of(r, "shotgunSmokePuff");
   materials_.drip = q3_material_of(r, "bloodTrail");
   for (uint8_t n = 0; n < kQ3PlumPictures; ++n) {
@@ -391,6 +426,37 @@ void Q3EffectMeshes::muzzle(int32_t client, const std::array<float, 3>& at) {
   muzzles_[client] = at;
 }
 
+void Q3EffectMeshes::bubbles(const Vec3f& from, const Vec3f& to, float spacing) {
+  if (on_.no_trails || materials_.bubble < 0) return;
+  for (const Q3Bubble& b : q3_bubbles_along(from, to, spacing, chance(to, now_ms_))) {
+    Kept kept;
+    kept.bubble = true;
+    kept.shown.at = b.at;
+    kept.drift = b.drift;
+    kept.born_ms = now_ms_;
+    kept.life_ms = b.life_ms;
+    keep(kept);
+  }
+}
+
+// A shot's way from `from` to `to`: bubbles along the stretch of it under water.
+void Q3EffectMeshes::wet_bubbles(const Vec3f& from, const Vec3f& to) {
+  if (world_ == nullptr) return;
+  const float a[3] = {from.x, from.y, from.z}, b[3] = {to.x, to.y, to.z};
+  const float point[3] = {0, 0, 0};
+  const bool wet_from = (world_->contents(a) & gc::kQ3Water) != 0;
+  const bool wet_to = (world_->contents(b) & gc::kQ3Water) != 0;
+  if (wet_from && wet_to) {
+    bubbles(from, to, kShotBubbles);
+  } else if (wet_from) {  // out of the water: up to where it leaves it
+    const ge::brush::Trace t = world_->trace(b, a, point, point, gc::kQ3Water);
+    bubbles(from, {t.end[0], t.end[1], t.end[2]}, kShotBubbles);
+  } else if (wet_to) {  // into it: from where it enters
+    const ge::brush::Trace t = world_->trace(a, b, point, point, gc::kQ3Water);
+    bubbles({t.end[0], t.end[1], t.end[2]}, to, kShotBubbles);
+  }
+}
+
 void Q3EffectMeshes::keep(const Kept& kept) {
   // The oldest makes way.
   if (kept_.size() >= kKeptRoom) kept_.erase(kept_.begin());
@@ -413,7 +479,15 @@ void Q3EffectMeshes::trails(const Q3Scene& scene) {
     trail_ms_[shot.entity] = scene.time_ms;
     if (shot.resting) continue;
     const float here[3] = {shot.origin.x, shot.origin.y, shot.origin.z};
-    if (world_ != nullptr && (world_->contents(here) & gc::kQ3MaskWater) != 0) continue;
+    if (world_ != nullptr && (world_->contents(here) & gc::kQ3MaskWater) != 0) {
+      // Under water it leaves bubbles in place of smoke, where it was in water all the way.
+      const Vec3f was =
+          ge::shooter::mad(shot.origin, float(last - scene.time_ms) * 0.001f, shot.velocity);
+      const float there[3] = {was.x, was.y, was.z};
+      if ((world_->contents(here) & world_->contents(there) & gc::kQ3Water) != 0)
+        bubbles(was, shot.origin, kMissileBubbles);
+      continue;
+    }
     for (int32_t t = kPuffStepMs * ((last + kPuffStepMs) / kPuffStepMs); t <= scene.time_ms;
          t += kPuffStepMs) {
       Kept puff;
@@ -455,6 +529,7 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
   for (size_t i = 0; i < scene.effects.size(); ++i) {
     const Q3SceneEffect& e = scene.effects[i];
     if (starts_[i] == 0) continue;
+    if (e.from_muzzle) wet_bubbles(e.to, e.at);
     if (e.kind == Q3EffectKind::gibs) {
       if (!on_.blood) continue;
       // The oldest body's pieces make way.
@@ -674,6 +749,7 @@ void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
   const Q3LineCut cut = q3_line_cut(world_.get(), d.scene, line);
   if (line.weapon == gc::kQ3Shotgun) {
     // A pellet counts on the frame its shot begins: what it leaves is kept here for its life.
+    wet_bubbles(line.from, cut.end);
     if (!cut.wall && !cut.body) return;
     if (cut.wall && on_.marks) {
       marks_.stamp(*d.f.map, Q3Mark::bullet, cut.end, cut.facing, kPelletDent,
@@ -787,6 +863,18 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   for (Kept& kept : kept_) {
     if (kept.drip) {
       drip(d, kept);
+      continue;
+    }
+    if (kept.bubble) {
+      const float age = float(now_ms_ - kept.born_ms) / float(std::max(1, kept.life_ms));
+      const Q3PictureLook look = q3_bubble_look(age);
+      ba::PlacedMesh mesh;
+      mesh.material = uint32_t(materials_.bubble);
+      mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;
+      mesh.colour[3] = look.alpha;
+      mesh.clock_from = d.clock_at(kept.born_ms);
+      d.picture(ge::shooter::mad(kept.shown.at, float(now_ms_ - kept.born_ms) * 0.001f, kept.drift),
+                look.radius, 0, mesh);
       continue;
     }
     if (kept.full > 0) {

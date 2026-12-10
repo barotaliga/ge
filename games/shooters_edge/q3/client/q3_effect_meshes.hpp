@@ -109,6 +109,18 @@ Q3PictureLook q3_muzzle_smoke_look(float age);      // a shotgun's smoke: one si
 ge::shooter::Vec3f q3_muzzle_smoke_at(const ge::shooter::Vec3f& from, int32_t age_ms);
 Q3PictureLook q3_drip_look(float age);  // blood dripped from a piece of a body
 
+// A bubble risen from what passed under water: where it starts, how it drifts (units a second)
+// and how long it lasts before it is gone.
+struct Q3Bubble {
+  ge::shooter::Vec3f at, drift;
+  int32_t life_ms = 0;
+};
+// The bubbles along `from` to `to`, one every `spacing` units from a start the `seed` picks
+// within the first space; each drifts a little and rises.
+std::vector<Q3Bubble> q3_bubbles_along(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to,
+                                       float spacing, uint32_t seed);
+Q3PictureLook q3_bubble_look(float age);  // one size, thinning
+
 // How far along `from` to `to` a line first meets a standing body's box about `origin` (mins
 // and maxs about it), 0 to 1; 1: it passes the box by. A line that starts inside meets it at 0.
 float q3_line_meets_box(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to,
@@ -159,6 +171,8 @@ class Q3EffectMeshes {
     bool drip = false;    // blood from a piece of a body
     bool muzzle = false;  // a shotgun's smoke: one size, rising as it thins
     bool still = false;   // a jump pad's smoke: one size, standing where it was thrown from
+    bool bubble = false;  // a bubble rising under water, drifting by `drift`
+    ge::shooter::Vec3f drift{};
   };
   struct Plum {
     int32_t score = 0, born_ms = 0;
@@ -172,6 +186,8 @@ class Q3EffectMeshes {
   void fall(const ge::brush::Map& map);
   void effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms);
   void puff(Draw& d, const Kept& kept);
+  void bubbles(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to, float spacing);
+  void wet_bubbles(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to);
   void drip(Draw& d, const Kept& kept);
   void line(Draw& d, const Q3SceneLine& line, bool begins);
 
@@ -181,7 +197,7 @@ class Q3EffectMeshes {
   struct Materials {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
-    int32_t muzzle_smoke = -1, tracer = -1;
+    int32_t muzzle_smoke = -1, tracer = -1, bubble = -1;
     // The pace a rocket's and a grenade's fireball play at (their material's, br::Material::pace):
     // the ball lives that much less long, so its last frame is its end.
     float rocket_pace = 1, grenade_pace = 1;

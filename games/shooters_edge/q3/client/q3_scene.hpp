@@ -155,8 +155,9 @@ enum class Q3Mark : uint8_t { none, hole, bullet, burn, energy };
 struct Q3SceneEffect {
   Q3EffectKind kind = Q3EffectKind::burst;
   Q3Mark mark = Q3Mark::none;
-  bool fresh = false;  // its first frame: a mark is stamped now, once
-  bool ball = false;   // a burst with a ball of fire
+  bool fresh = false;        // its first frame: a mark is stamped now, once
+  bool ball = false;         // a burst with a ball of fire
+  bool from_muzzle = false;  // a bullet's burst or blood: `to` is the muzzle it left
   int32_t weapon = 0;
   int32_t owner = -1;  // the player it is of: a rail's shooter, the one blood is struck from; or -1
   int32_t number = 0;

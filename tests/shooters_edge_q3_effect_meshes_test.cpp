@@ -126,6 +126,20 @@ TEST(a_ball_of_fire_and_a_puff_grow_as_they_thin) {
   CHECK(near(sc::q3_puff_look(0.5f, 32).radius, 24));
 }
 
+TEST(bubbles_line_a_way_under_water_and_rise_as_they_thin) {
+  const std::vector<sc::Q3Bubble> shot = sc::q3_bubbles_along({0, 0, 0}, {320, 0, 0}, 32, 7);
+  CHECK(shot.size() == 10u);  // one a space, the first within the first space
+  CHECK(shot[0].at.x == 7 && near(shot[1].at.x - shot[0].at.x, 32));
+  for (const sc::Q3Bubble& b : shot) {
+    CHECK(b.drift.z > 0 && b.drift.z <= 11 && b.drift.x >= -5 && b.drift.x <= 5);
+    CHECK(b.life_ms >= 1000 && b.life_ms <= 1250);
+  }
+  CHECK(sc::q3_bubbles_along({0, 0, 0}, {0, 0, 0}, 8, 1).empty());
+  CHECK(sc::q3_bubbles_along({0, 0, 0}, {10000, 0, 0}, 8, 3).size() == 64u);  // at most
+  CHECK(sc::q3_bubble_look(0).alpha == 255 && near(sc::q3_bubble_look(0.5f).radius, 3));
+  CHECK(sc::q3_bubble_look(1).alpha == 0);
+}
+
 TEST(a_line_meets_a_bodys_box_where_it_enters_it) {
   const float mins[3] = {-15, -15, -24}, maxs[3] = {15, 15, 32};
   CHECK(near(sc::q3_line_meets_box({-100, 0, 0}, {100, 0, 0}, {}, mins, maxs), 0.425f));

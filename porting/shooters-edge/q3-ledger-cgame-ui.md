@@ -294,12 +294,12 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.global-team-sound.blue-lead | blue takes the lead | "blue leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.global-team-sound.tied | the teams are tied | "teams are tied" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.bullet-hit-flesh | a bullet strikes a player | blood at the place; a tracer from the muzzle by chance | done | blood (`q3_effects.cpp`) and a tracer by chance (`fx.mg.tracer`) |
-| ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark, the ricochet and the tracer are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`); no bubble trail and no splash |
+| ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark, the ricochet, the tracer and the bubbles are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`, `q3_effect_meshes.cpp`); no splash |
 | ev.missile-hit | a missile strikes a player | blood; a rocket and a grenade burst as on a wall | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_event_sounds.cpp` |
 | ev.missile-miss | a missile strikes a wall | the weapon's burst, sound, light and mark (the `fx.*` rows) | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_effect_meshes.cpp`, `q3_marks.cpp` |
 | ev.missile-miss-metal | a missile strikes metal | the same burst (the base game sounds it no differently) | done | `games/shooters_edge/q3/client/q3_effects.cpp` |
 | ev.railtrail | a rail is fired | the line from the muzzle in the shooter's colours; the ring, the sound and the mark where it ended unless it struck sky or a player | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_effect_meshes.cpp` |
-| ev.shotgun | a shotgun is fired | eleven pellets by the event's seed, each traced here: a dent or blood where it ends, bubbles under water, smoke at the muzzle | missing | rank 3: the pellets, dents and blood are there (`q3_scene.cpp`, `q3_effect_meshes.cpp`); no bubbles and no smoke at the muzzle |
+| ev.shotgun | a shotgun is fired | eleven pellets by the event's seed, each traced here: a dent or blood where it ends, bubbles under water, smoke at the muzzle | done | the pellets, dents and blood (`q3_scene.cpp`, `q3_effect_meshes.cpp`), the muzzle smoke (`thrown`) and bubbles under water (`wet_bubbles`) |
 | ev.pain | a player is hurt | the figure's pain cry by health left (25, 50, 75, 100), at most one every half second; the torso twitches | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp`, `q3_demo_play.cpp`, `q3/defs/q3_figure.hpp` |
 | ev.death1 | death, first cry | the figure's first death cry | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.death2 | death, second cry | the figure's second death cry | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
@@ -401,7 +401,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.all.flash-light | the muzzle's light | a light in the weapon's flash colour at the muzzle while the flash shows | done | `games/shooters_edge/q3/client/q3_things.cpp` (cast from about the muzzle of a weapon held level) |
 | fx.all.held | the weapon in the viewer's own hands | on the hands' tags at the eye, swaying with the stride, lowered by a wide field of view, kicking with the torso's clips | done | T, `games/shooters_edge/q3/defs/q3_held.hpp` (its own depth range; a hard landing lowers it a quarter of the fall's dip, `q3_land_dip`; its own flash lights it) |
 | fx.all.ready-sound | a held weapon's hum | the weapon's ready loop on its holder, its firing loop while the trigger is held | done | S (`q3_weapon_hum`), `q3_demo_play.cpp` |
-| fx.all.impact-water | a shot crossing water | bubbles along a bullet's or pellet's way under water | missing | rank 3: no bubbles |
+| fx.all.impact-water | a shot crossing water | bubbles along a bullet's or pellet's way under water | done | `Q3EffectMeshes::bubbles` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp` (`wet_bubbles`: a bullet's or pellet's stretch under water) |
 | fx.gauntlet.sounds | gauntlet sounds | the blade's whirr while firing, the strike sound on a hit | done | S |
 | fx.gauntlet.barrel | gauntlet blade | the blade turns while the trigger is held and coasts after | done | T |
 | fx.gauntlet.flash | gauntlet flash | the flash model while it strikes; light blue-white | done | the flash model and its blue-white light while it shows (`flash_colour` in q3_things.cpp) |
@@ -418,13 +418,13 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.sg.flash | shotgun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.gl.sounds | grenade launcher sounds | the launch sound, one of two bounces, the explosion | done | S |
 | fx.gl.missile | the grenade | its model, tumbling in flight, still once at rest | done | T |
-| fx.gl.trail | the grenade's smoke | a puff every twentieth of a second, 32 units, seven tenths of a second; bubbles under water | missing | rank 3: the smoke is drawn (E); no bubbles under water |
+| fx.gl.trail | the grenade's smoke | a puff every twentieth of a second, 32 units, seven tenths of a second; bubbles under water | done | the smoke (E) and, under water, `Q3EffectMeshes::bubbles` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp` from `trails` |
 | fx.gl.impact | grenade burst | a ball of fire growing as it thins, an orange-yellow light of 300 units, a radius 64 burn | done | E, M |
 | fx.gl.flash | grenade launcher flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.rl.sounds | rocket launcher sounds | the launch sound, the rocket's roar in flight, the explosion | done | S |
 | fx.rl.missile | the rocket | its model along its flight, spinning | done | T |
 | fx.rl.light | the rocket's light | an orange light of 200 units carried with it | done | T |
-| fx.rl.trail | the rocket's smoke | a puff every twentieth of a second, 64 units, two seconds; bubbles under water | missing | rank 3: the smoke is drawn (E); no bubbles under water |
+| fx.rl.trail | the rocket's smoke | a puff every twentieth of a second, 64 units, two seconds; bubbles under water | done | the smoke (E) and, under water, `Q3EffectMeshes::bubbles` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp` from `trails` |
 | fx.rl.impact | rocket burst | a ball of fire for a second, an orange light of 300 units, a radius 64 burn | done | E, M |
 | fx.rl.flash | rocket launcher flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.lg.sounds | lightning gun sounds | the start sound on the first press, the arc's hum while held, the fist's hum at rest, one of three hit sounds | missing | rank 3: all are played (S); the start sound repeats with each event while held, and the three hit sounds are picked evenly where the original favours one |
