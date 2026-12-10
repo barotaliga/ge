@@ -28,6 +28,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
+#include "shooters_edge/q3/net/q3_server_sheet.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
@@ -303,6 +304,9 @@ void q3_remote_start(Remote& r, const JoinConfig& cfg) {
   q.sweep = std::move(sweep);
   q.join = std::make_unique<Q3Join>();
   r.demo = client::Demo{};  // the last join's level left behind
+  // SERVER INFO reads the server's own info (q3_server_sheet.hpp), never asks it in words.
+  r.sheet.info = [&r] { return q3_remote_server_info(r); };
+  r.sheet.from_info = &q3_sheet_from_info;
   client::q3_play_begin(r.demo);
   if (r.told) r.told("cl_currentserveraddress", gn::to_string(r.server));
   const auto clock = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
@@ -400,6 +404,8 @@ void q3_remote_stop(Remote& r) {
   Q3Remote& q = q3_remote(r);
   if (r.pure_files != nullptr) *r.pure_files = false;
   r.own_server = r.standing = false;
+  r.sheet.info = nullptr;
+  r.sheet.from_info = nullptr;
   if (!q.join) return;
   q3_client_disconnect(q.join->end, int32_t(r.now_us / 1000));
   q3_join_flush(*q.join, r.now_us);
