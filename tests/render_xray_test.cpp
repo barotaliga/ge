@@ -65,7 +65,7 @@ TEST(hidden_only_past_the_tolerance) {
 
 TEST(the_outline_rings_a_hidden_part_only) {
   constexpr uint32_t w = 9, h = 7;
-  std::vector<float> mask(w * h, 0);
+  std::vector<float> mask(size_t{w} * h, 0);
   // A hidden block at x 2..3, y 2..4; a seen block right of it at x 4..5, y 2..4.
   for (uint32_t y = 2; y <= 4; ++y) {
     for (uint32_t x = 2; x <= 3; ++x) mask[y * w + x] = gr::kMaskHidden;
