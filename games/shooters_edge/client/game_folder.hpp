@@ -114,6 +114,9 @@ struct GameContent {
   // (the mod's rules, physics and weapons: classic remix's other parts take only what it leaves);
   // empty: `progs` plays.
   std::vector<uint8_t> module;
+  // A mission pack's own compiled rules (Team Arena's game module), which play in place of ours of
+  // its game only while `sv_packrules` is 1 (ListenOptions' `pack_module`); empty: none.
+  std::vector<uint8_t> pack_module;
   // A mod folder's game library of Quake II's interface (q2/server/q2_native.hpp: the
   // community's mods built for Quake II), which plays a match in place of `progs` on any map,
   // classic remix's too; empty: none.
@@ -158,6 +161,9 @@ bool new_game_level(const std::string& cfg, std::string& map, std::string& shows
 bool load_programs(const GameAdapter& adapter, const SearchPath& files,
                    const std::string& progs_path, GameContent& out, std::string& error,
                    const profiles::GameProfile& game = profiles::q1_game());
+// The listen server's rules from `content`: a mod's compiled module or game library, and a
+// mission pack's own rules (`sv_packrules`); `content` outlives the listen.
+void point_at_rules(ListenOptions& opt, const GameContent& content);
 
 // A `cinematic` chain's films (`idlogo.RoQ+intro.RoQ`) in turn, empty names left out.
 std::vector<std::string_view> split_films(std::string_view chain);

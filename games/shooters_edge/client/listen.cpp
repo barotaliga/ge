@@ -415,6 +415,9 @@ bool start_map(Listen& l, std::string& error) {
   auto h = std::make_unique<ListenHost>();
   h->progs = l.progs;
   h->module = l.opt.module != nullptr && !l.opt.module->empty() ? l.opt.module : nullptr;
+  if (h->module == nullptr && l.opt.pack_rules && l.opt.pack_module != nullptr &&
+      !l.opt.pack_module->empty())
+    h->module = l.opt.pack_module;  // `sv_packrules 1`: the mission pack's own rules
   if (l.opt.native_library != nullptr) h->native_library = *l.opt.native_library;
   h->map = l.map;
   h->files = l.opt.files;
