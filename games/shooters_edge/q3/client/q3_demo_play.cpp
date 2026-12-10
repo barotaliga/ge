@@ -46,6 +46,9 @@ using gc::protocol::info_get;
 constexpr size_t kSlots = 32;        // the shared state's players
 constexpr int32_t kPainGapMs = 500;  // between one player's cries of pain
 constexpr size_t kAheadKept = 16;    // the player's own events heard ahead that are remembered
+constexpr float kMuzzleAhead = 14;   // a bullet's tracer starts this far ahead of the eye
+constexpr float kStandingEye = 26, kCrouchedEye = 12;  // another's eye over its place
+constexpr int kWorldEntity = gc::kQ3MaxEntities - 2;   // a sound of no one's
 
 struct Play final : DemoModuleState {
   Q3DemoReader reader;  // `reader.file` is set from the demo's bytes at each read
@@ -688,6 +691,33 @@ gc::Q3ViewMotion motion_of(const Play& p, const gc::Q3PlayerState& me, ge::shoot
   return gc::q3_view_motion(in, q3_view_feel());
 }
 
+// Where a bullet left `shooter`'s weapon, as its tracer is drawn from: 14 units ahead of the
+// eye (the watched player's own state, another's entity crouched or standing). False when the
+// shooter is not in the snapshot.
+bool muzzle_of(const net::Q3ServerStream& stream, const net::Q3Snapshot& snap, int32_t shooter,
+               ge::shooter::Vec3f& out) {
+  const net::Q3PlayerState& me = snap.player;
+  if (shooter == me.client) {
+    const ge::shooter::Vec3f eye = {me.origin[0], me.origin[1],
+                                    me.origin[2] + float(me.view_height)};
+    const ge::shooter::Vec3f view = {me.view_angles[0], me.view_angles[1], me.view_angles[2]};
+    out = ge::shooter::mad(eye, kMuzzleAhead, ge::shooter::angle_vectors(view).forward);
+    return true;
+  }
+  for (int i = 0; i < snap.entity_count; i++) {
+    const net::Q3EntityState& e = stream.entity(snap, i);
+    if (e.number != shooter) continue;
+    const int32_t legs = e.legs_anim & ~gc::kQ3AnimToggle;
+    const bool low = legs == gc::kQ3LegsWalkCrouched || legs == gc::kQ3LegsIdleCrouched;
+    ge::shooter::Vec3f eye = {e.pos.base[0], e.pos.base[1], e.pos.base[2]};
+    eye.z += low ? kCrouchedEye : kStandingEye;
+    const ge::shooter::Vec3f view = {e.apos.base[0], e.apos.base[1], e.apos.base[2]};
+    out = ge::shooter::mad(eye, kMuzzleAhead, ge::shooter::angle_vectors(view).forward);
+    return true;
+  }
+  return false;
+}
+
 void read_snapshot(Demo& d, Play& p) {
   DemoState& s = d.state;
   const net::Q3ServerStream& stream = p.reader.stream;
@@ -777,9 +807,28 @@ void read_snapshot(Demo& d, Play& p) {
       left.at = at, left.far = {e.origin2[0], e.origin2[1], e.origin2[2]};
       left.viewer = me.client;
       left.rail_ms = q3_play_switches().rail_ms;
+      const bool bullet = event == gc::kQ3EvBulletHitWall || event == gc::kQ3EvBulletHitFlesh;
+      if (bullet) {
+        left.has_muzzle = muzzle_of(stream, snap, e.other_entity, left.muzzle);
+        left.tracer_chance = q3_play_switches().tracer_chance;
+        left.tracer_length = q3_play_switches().tracer_length;
+        left.tracer_width = q3_play_switches().tracer_width;
+      }
+      const size_t before = p.effects.size();
       if (e.client >= 0 && e.client < int32_t(kSlots))
         left.colour = s.top[size_t(e.client)], left.colour2 = s.bottom[size_t(e.client)];
       q3_effects_start(left, snap.server_time, p.effects);
+      // A tracer whizzes by halfway along its streak.
+      for (size_t k = before; k < p.effects.size() && !p.hosted; ++k) {
+        const Q3SceneEffect& streak = p.effects[k].shown;
+        if (streak.kind != Q3EffectKind::tracer) continue;
+        DemoSound whizz;
+        whizz.entity = kWorldEntity;
+        whizz.origin = (streak.at + streak.to) * 0.5f;
+        whizz.channel = kQ3ChanAny;
+        whizz.name = "weapons/machinegun/buletby1.wav";
+        s.started.push_back(whizz);
+      }
       if (event == gc::kQ3EvItemRespawn) p.returned[n] = snap.server_time;
       // A death's notice: every one is kept for whoever reads the match (the hot spots).
       if (event == gc::kQ3EvObituary && e.other_entity >= 0 && e.other_entity < int32_t(kSlots)) {

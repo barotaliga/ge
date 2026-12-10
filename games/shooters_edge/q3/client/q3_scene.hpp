@@ -145,6 +145,7 @@ enum class Q3EffectKind : uint8_t {
   flash,   // a player arrived or left at `at`
   gibs,    // a body burst apart at `at`
   plum,    // `number`, the score, rises from `at` for the one who scored
+  tracer,  // a bullet's streak from `at` to `to`, `width` units to each side, one frame
 };
 // What a burst leaves on the wall it struck.
 enum class Q3Mark : uint8_t { none, hole, bullet, burn, energy };
@@ -163,6 +164,7 @@ struct Q3SceneEffect {
   std::array<float, 3> colour = {1, 1, 1};
   std::array<float, 3> colour2 = {1, 1, 1};
   float mark_radius = 0;  // units
+  float width = 0;        // a tracer's, units to each side of its line
   float age = 0;          // 0 new .. 1 gone
   float light_reach = 0;  // units at its light's brightest; 0: it casts none
   ge::shooter::Vec3f at{};

@@ -110,6 +110,53 @@ TEST(each_event_leaves_its_own) {
   CHECK(live.size() == 1);
 }
 
+TEST(a_bullet_by_chance_draws_a_tracer_along_its_way_for_one_listing) {
+  Q3EffectAsk ask;
+  ask.event = gc::kQ3EvBulletHitWall;
+  ask.at = {1000, 0, 0};
+  ask.has_muzzle = true;
+  ask.muzzle = {0, 0, 0};
+  ask.tracer_chance = 1;
+  std::vector<Q3LiveEffect> live;
+  for (int32_t t = 0; t < 20; ++t) {
+    ask.at.y = float(t);
+    q3_effects_start(ask, 1000 + t, live);
+  }
+  int tracers = 0;
+  for (const Q3LiveEffect& e : live) {
+    if (e.shown.kind != Q3EffectKind::tracer) continue;
+    ++tracers;
+    // 50 units out at least, 100 long unless the bullet's end comes first.
+    CHECK(e.shown.at.x >= 50 && e.shown.at.x <= 1000 - 10 + 0.01f);
+    CHECK(e.shown.to.x <= 1000.01f && e.shown.to.x - e.shown.at.x <= 100.01f);
+    CHECK(e.shown.width == 1.0f);
+  }
+  CHECK(tracers == 20);
+  Q3Scene a, b;
+  q3_effects_show(live, 1020, a);
+  q3_effects_show(live, 1021, b);
+  size_t streaks = 0;
+  for (const Q3SceneEffect& e : b.effects) streaks += e.kind == Q3EffectKind::tracer ? 1 : 0;
+  CHECK(a.effects.size() > b.effects.size() && streaks == 0);
+
+  // None at no chance, none without a muzzle, none from nearer than 100 units; about four in ten
+  // at the game's chance.
+  std::vector<Q3LiveEffect> none;
+  ask.tracer_chance = 0;
+  q3_effects_start(ask, 2000, none);
+  ask.tracer_chance = 1, ask.has_muzzle = false;
+  q3_effects_start(ask, 2001, none);
+  ask.has_muzzle = true, ask.at = {90, 0, 0};
+  q3_effects_start(ask, 2002, none);
+  for (const Q3LiveEffect& e : none) CHECK(e.shown.kind != Q3EffectKind::tracer);
+  std::vector<Q3LiveEffect> some;
+  ask.tracer_chance = 0.4f, ask.at = {1000, 0, 0};
+  for (int32_t t = 0; t < 500; ++t) q3_effects_start(ask, 3000 + t, some);
+  int drawn = 0;
+  for (const Q3LiveEffect& e : some) drawn += e.shown.kind == Q3EffectKind::tracer ? 1 : 0;
+  CHECK(drawn > 150 && drawn < 250);
+}
+
 TEST(a_spread_is_listed_once_and_a_clock_run_back_drops_the_later_born) {
   std::vector<Q3LiveEffect> live;
   Q3EffectAsk ask;

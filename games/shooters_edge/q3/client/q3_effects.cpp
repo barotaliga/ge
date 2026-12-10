@@ -7,6 +7,7 @@
 #include "shooters_edge/q3/client/q3_effects.hpp"
 
 #include <algorithm>
+#include <bit>
 
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -91,11 +92,38 @@ void burst(int32_t weapon, const Q3EffectAsk& ask, int32_t now, std::vector<Q3Li
   live.push_back(e);
 }
 
+// A share 0..1 that is the same for the same place, time and salt.
+float share_of(const ge::shooter::Vec3f& at, int32_t now, uint32_t salt) {
+  uint32_t h = uint32_t(now) * 2246822519u + salt * 3266489917u;
+  for (const float v : {at.x, at.y, at.z}) {
+    h ^= std::bit_cast<uint32_t>(v);
+    h *= 2654435761u;
+    h ^= h >> 15;
+  }
+  return float(h >> 8) / float(1u << 24);
+}
+
+// By the ask's chance, a bullet's tracer somewhere along its way from the muzzle.
+void tracer(const Q3EffectAsk& ask, int32_t now, std::vector<Q3LiveEffect>& live) {
+  if (!ask.has_muzzle || !(ask.tracer_chance > 0)) return;
+  ge::shooter::Vec3f way = ask.at - ask.muzzle;
+  const float far = ge::shooter::normalize(way);
+  if (far < 100 || !(share_of(ask.at, now, 1) < ask.tracer_chance)) return;
+  const float from = 50 + share_of(ask.at, now, 2) * (far - 60);
+  const float to = std::min(far, from + ask.tracer_length);
+  Q3LiveEffect e = born(Q3EffectKind::tracer, ask, now, 0);
+  e.shown.at = ge::shooter::mad(ask.muzzle, from, way);
+  e.shown.to = ge::shooter::mad(ask.muzzle, to, way);
+  e.shown.width = ask.tracer_width;
+  live.push_back(e);
+}
+
 }  // namespace
 
 void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3LiveEffect>& live) {
   switch (ask.event) {
     case gc::kQ3EvBulletHitWall:
+      tracer(ask, now_ms, live);
       burst(gc::kQ3Machinegun, ask, now_ms, live);
       break;
     case gc::kQ3EvMissileMiss:
@@ -103,6 +131,7 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
       burst(ask.weapon, ask, now_ms, live);
       break;
     case gc::kQ3EvBulletHitFlesh:
+      tracer(ask, now_ms, live);
       live.push_back(blood(ask, ask.parm, now_ms));
       break;
     case gc::kQ3EvMissileHit:

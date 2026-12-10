@@ -340,6 +340,7 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   materials_.rail = q3_material_of(r, "railExplosion");
   materials_.blood = q3_material_of(r, "bloodExplosion");
   materials_.core = q3_material_of(r, "railCore");
+  materials_.tracer = q3_material_of(r, "gfx/misc/tracer");
   // The bolt's later material where the files hold it, the first release's where they do not.
   const bool later = r.book->find("lightningBoltNew") != nullptr;
   materials_.bolt = q3_material_of(r, later ? "lightningBoltNew" : "lightningBolt");
@@ -602,6 +603,13 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       const Vec3f far = {e.to.x, e.to.y, e.to.z - kRailDropFar};
       const Vec3f near = {e.at.x, e.at.y, e.at.z - kRailDropNear};
       d.strips(far, near, kRailHalf, 1, 0.25f, mesh);
+      return;
+    }
+    case Q3EffectKind::tracer: {
+      // Seen only while the snapshot that brought it is drawn (it lives no longer).
+      mesh.material = uint32_t(materials_.tracer);
+      mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = mesh.colour[3] = 255;
+      d.strips(e.at, e.to, e.width, 1, 1.0f, mesh);
       return;
     }
     case Q3EffectKind::flash: {

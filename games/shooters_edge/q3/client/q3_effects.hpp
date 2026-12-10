@@ -13,6 +13,9 @@
 //                             and the railgun's burst where it ended, in them too, unless the
 //                             surface takes no mark (the direction byte 255)
 //   a shotgun                 its spread, for a drawer to scatter by the seed
+//   a bullet, by chance       a tracer: a streak of `tracer_length` somewhere along its way from
+//                             the muzzle (50 units out at least; none from nearer than 100),
+//                             one frame only
 //   a player in or out        a flash for half a second
 //   a body burst apart        its pieces for five seconds
 //   a score                   the number rising for four seconds, for the one who scored only
@@ -25,7 +28,7 @@
 //
 // ge:summary Quake III Arena's events turned into effects with a life: bursts, marks, rails
 // ge:keywords q3 effects q3_effects_start q3_effects_show burst mark rail-trail blood plum
-// ge:keywords teleport-flash gibs shotgun-spread explosion-light
+// ge:keywords teleport-flash gibs shotgun-spread explosion-light tracer cg_tracerchance
 // ge:skill shooter render
 // ge:test tests/shooters_edge_q3_effects_test.cpp
 #pragma once
@@ -53,6 +56,11 @@ struct Q3EffectAsk {
   // bit 1 green, bit 2 blue.
   int32_t colour = 7, colour2 = 7;
   int32_t rail_ms = 400;  // how long a rail's line stays (`cg_railTrailTime`)
+  // A bullet's: where it left its shooter's weapon (`has_muzzle`), and the tracer's chance,
+  // length and half width (`cg_tracerChance`, `cg_tracerLength`, `cg_tracerWidth`).
+  bool has_muzzle = false;
+  ge::shooter::Vec3f muzzle{};
+  float tracer_chance = 0.4f, tracer_length = 100, tracer_width = 1;
 };
 
 // An effect while it lives.
