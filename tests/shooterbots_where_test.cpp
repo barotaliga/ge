@@ -25,11 +25,11 @@ TEST(the_where_view_lays_out_kinds_then_one_hots) {
   sb::where_view(s, v);
   CHECK(sb::kWhereInputs == 45);
   CHECK(v[0] == 0.5f && v[1] == 0.f && v[2] == 1.f);  // ra: half of 2048 away, within
-  CHECK(v[3] == 2.f);                                  // ya: none on the map
-  CHECK(v[7] == 0.5f);                                 // rl: two mates of four
-  CHECK(v[24] == 1.f);                                 // holds ra
-  CHECK(v[33 + 2] == 1.f);                             // the plan is camp
-  CHECK(v[36 + 8] == 1.f);                             // with no area
+  CHECK(v[3] == 2.f);                                 // ya: none on the map
+  CHECK(v[7] == 0.5f);                                // rl: two mates of four
+  CHECK(v[24] == 1.f);                                // holds ra
+  CHECK(v[33 + 2] == 1.f);                            // the plan is camp
+  CHECK(v[36 + 8] == 1.f);                            // with no area
   float sum = 0;
   for (size_t i = 24; i < v.size(); i++) sum += v[i];
   CHECK(sum == 3.f);  // one hot in each of the three
@@ -45,7 +45,7 @@ TEST(the_where_pick_is_the_best_score_and_only_on_its_own_view) {
   l.outputs = sb::kWhereOutputs;
   l.weights.assign(static_cast<size_t>(l.inputs) * l.outputs, 0.f);
   l.biases.assign(l.outputs, 0.f);
-  l.weights[2] = 5.f;               // ra's answer from "within ra"
+  l.weights[2] = 5.f;              // ra's answer from "within ra"
   l.biases[sb::kWhereRoam] = 1.f;  // else roam
   net.layers.push_back(l);
   CHECK(sb::where_net_fits(net));

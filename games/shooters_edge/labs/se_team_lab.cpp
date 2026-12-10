@@ -33,8 +33,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
-#include <memory>
 #include <map>
 #include <string>
 #include <string_view>
@@ -314,21 +312,15 @@ void run(gl::Lab& lab) {
     if (!own.empty()) o.teams[k].features += "," + own;
   }
   // A trained where head for a side (`--where-red`, `--where-blue`; shooterbots/where.hpp).
-  for (int k = 0; k < 2; k++) {
-    const std::string path = lab.arg(k == 0 ? "where-red" : "where-blue");
-    if (path.empty()) continue;
-    std::ifstream file(path, std::ios::binary);
-    const std::vector<uint8_t> head((std::istreambuf_iterator<char>(file)),
-                                    std::istreambuf_iterator<char>());
-    auto net = std::make_shared<sb::Net>();
-    std::string why;
-    if (!sb::read_net(head, *net, why) || !sb::where_net_fits(*net)) {
-      lab.fail("se-team: " + path + " is not a where head (" + why + ")",
-               "next: pass a .genet that kits/shooterbots/train/where_train.py wrote");
-      return;
+  for (int k = 0; k < 2; k++)
+    if (const std::string path = lab.arg(k == 0 ? "where-red" : "where-blue"); !path.empty()) {
+      std::string why;
+      o.teams[k].where = sb::where_net_load(path, why);
+      if (!o.teams[k].where) {
+        lab.fail("se-team: " + why, "next: pass a .genet that train/where_train.py wrote");
+        return;
+      }
     }
-    o.teams[k].where = std::move(net);
-  }
   const std::string save = lab.arg("save");
   o.packed = save.ends_with("z");  // a `.mvdz`: recorded packed as it goes
   // EVERY COMMAND OF EVERY BOT, watched: the hop measured by skill (below, `team.hop.*`), and THE

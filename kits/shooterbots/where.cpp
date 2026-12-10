@@ -7,6 +7,9 @@
 #include "shooterbots/where.hpp"
 
 #include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <vector>
 
 #include "core/libm/libm.hpp"
 
@@ -40,6 +43,24 @@ bool where_net_fits(const Net& net) {
   return net.view_version == kWhereViewVersion &&
          net.inputs == static_cast<uint32_t>(kWhereInputs) &&
          net.outputs() == static_cast<uint32_t>(kWhereOutputs);
+}
+
+std::shared_ptr<const Net> where_net_load(const std::string& path, std::string& error) {
+  std::ifstream in(path, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
+                                   std::istreambuf_iterator<char>());
+  auto net = std::make_shared<Net>();
+  std::string why;
+  if (bytes.empty())
+    why = "it does not open";
+  else if (!read_net(bytes, *net, why))
+    why = "damaged: " + why;
+  else if (!where_net_fits(*net))
+    why = "not a where head of this view";
+  if (why.empty()) return net;
+  error = path;
+  error.append(" is not a where head we can use (").append(why).append(")");
+  return nullptr;
 }
 
 int where_pick(const Net& net, const WhereSeen& seen, NetScratch& scratch, float* share) {

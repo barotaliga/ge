@@ -929,8 +929,7 @@ int32_t where_claim(Fighter& f, double t, sh::Vec3f at) {
   int32_t pick = -1;
   float best = 0;
   for (const int32_t i : item_of) {
-    if (where_kind(item_call(f.items[static_cast<size_t>(i)])) != mn.where_kind ||
-        !reachable(f, i))
+    if (where_kind(item_call(f.items[static_cast<size_t>(i)])) != mn.where_kind || !reachable(f, i))
       continue;
     bool held_by_mate = false;
     for (const Mate& m : mn.mates)

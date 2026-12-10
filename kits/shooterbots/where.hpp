@@ -18,7 +18,7 @@
 // recorded matches they moved the share of right answers when a player moves on from 41.6% to
 // 43.1% and the whole from 82.3% to 82.4%.
 //
-// ge:summary The where head: a player's view of the key areas by kind, and the kind a trained net picks
+// ge:summary The where head: a player's view of the key areas by kind, and the kind its net picks
 // ge:keywords where-head where-to-go key-areas claim hold roam where_view where_pick genet m82n
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_where_test.cpp
@@ -26,7 +26,9 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "shooterbots/net.hpp"
@@ -57,6 +59,10 @@ void where_view(const WhereSeen& seen, std::span<float, kWhereInputs> out);
 
 // Whether `net` was trained on this view (its version, inputs and answers).
 bool where_net_fits(const Net& net);
+
+// The where head in the .genet file at `path`; null, with why in `error`, when it does not read
+// or was trained on another view.
+std::shared_ptr<const Net> where_net_load(const std::string& path, std::string& error);
 
 // The kind the net picks for `seen` (kWhereRoam: roam), with its share of the answer's weight
 // (softmax) in `share` when given.

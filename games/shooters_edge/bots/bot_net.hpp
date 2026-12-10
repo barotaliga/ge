@@ -13,7 +13,8 @@
 //   kind the head picks for what it sees (mind.hpp). Empty (the default): the bots' own rules.
 //
 // ge:summary sv_botnet: a server's bots driven by a trained net from a weights file
-// ge:keywords sv_botnet sv_botwhere where-head bot-net trained-net genet bot_net_open server-rule bot-ml
+// ge:keywords sv_botnet sv_botwhere where-head bot-net trained-net genet bot_net_open
+// ge:keywords server-rule bot-ml
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_bot_net_test.cpp
 #pragma once

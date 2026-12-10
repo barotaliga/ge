@@ -51,8 +51,8 @@ std::shared_ptr<const sb::Net> open_net(const ge::server::ServerConfig& config,
     return nullptr;
   }
   if (!fits(*net)) {
-    said = what + " " + path.string() + " was trained for another version of the game, so " +
-           before;
+    said =
+        what + " " + path.string() + " was trained for another version of the game, so " + before;
     return nullptr;
   }
   said = with + " " + path.string() + ".";
@@ -74,8 +74,8 @@ std::shared_ptr<const sb::Net> bot_net_open(const ge::server::ServerConfig& conf
 
 std::shared_ptr<const sb::Net> bot_where_open(const ge::server::ServerConfig& config,
                                               std::string_view folder, std::string& said) {
-  return open_net(config, folder, kBotNetRules[1].name, sb::where_net_fits,
-                  "The bots' where head", "the bots choose where to hold by their own rules.",
+  return open_net(config, folder, kBotNetRules[1].name, sb::where_net_fits, "The bots' where head",
+                  "the bots choose where to hold by their own rules.",
                   "The bots choose where to hold with the head", said);
 }
 

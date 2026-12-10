@@ -12,9 +12,9 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
-#include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -28,8 +28,8 @@
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooterbots/roles.hpp"
-#include "shooterbots/where.hpp"
 #include "shooterbots/team_talk.hpp"
+#include "shooterbots/where.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -167,8 +167,8 @@ constexpr size_t kClocks = std::size(kClockKinds);
 // it ("rawater": the red armour's place, "mega"/"100h" the mega, "666" the pentagram).
 int clock_of_said(const sb::Said& said) {
   static constexpr std::pair<std::string_view, int> kWords[] = {
-      {"quad", 0}, {"pent", 1}, {"666", 1}, {"ra", 2}, {"red", 2},  {"ya", 3},
-      {"yellow", 3}, {"mh", 4}, {"mega", 4}, {"100h", 4}};
+      {"quad", 0}, {"pent", 1},   {"666", 1}, {"ra", 2},   {"red", 2},
+      {"ya", 3},   {"yellow", 3}, {"mh", 4},  {"mega", 4}, {"100h", 4}};
   const std::string& text = said.loc.empty() ? said.item : said.loc;
   std::string word;
   for (size_t i = 0; i <= text.size(); i++) {
@@ -627,24 +627,21 @@ void run(gl::Lab& lab) {
       return nullptr;
     };
     const auto kind_index = [&](int area) {
-      return area < 0 ? sb::kWhereRoam : sb::where_kind(kind_of(areas[static_cast<size_t>(area)].name));
+      return area < 0 ? sb::kWhereRoam
+                      : sb::where_kind(kind_of(areas[static_cast<size_t>(area)].name));
     };
     // `--where-net`: a trained where head asked at every row, scored against its label.
-    sb::Net where_net;
+    std::shared_ptr<const sb::Net> where_net;
     sb::NetScratch where_scratch;
-    bool asking = false;
     if (const std::string net_path = lab.arg("where-net"); !net_path.empty()) {
-      std::ifstream in(net_path, std::ios::binary);
-      const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
-                                       std::istreambuf_iterator<char>());
       std::string why;
-      if (!sb::read_net(bytes, where_net, why) || !sb::where_net_fits(where_net)) {
-        lab.fail("se-roles: " + net_path + " is not a where head (" + why + ")",
-                 "next: pass --where-net=<a .genet where_train.py wrote>");
+      where_net = sb::where_net_load(net_path, why);
+      if (!where_net) {
+        lab.fail("se-roles: " + why, "next: pass --where-net=<a .genet where_train.py wrote>");
         return;
       }
-      asking = true;
     }
+    const bool asking = where_net != nullptr;
     std::FILE* f = std::fopen(rows_path.c_str(), "a");
     if (f == nullptr) {
       lab.fail("se-roles: cannot write " + rows_path, "next: pass --rows=<a writable file>");
@@ -678,8 +675,8 @@ void run(gl::Lab& lab) {
           seen.within[kk] = seen.within[kk] || d <= a.radius;
         }
         for (size_t k = 0; k < sb::kWhereKinds; k++)
-          row += "\t" + to_fixed(seen.distance[k] < 0 ? 2.0 : seen.distance[k] / 2048.0, 3) +
-                 "\t" + to_fixed(seen.mates[k] / 4.0, 2) + "\t" + (seen.within[k] ? "1" : "0");
+          row += "\t" + to_fixed(seen.distance[k] < 0 ? 2.0 : seen.distance[k] / 2048.0, 3) + "\t" +
+                 to_fixed(seen.mates[k] / 4.0, 2) + "\t" + (seen.within[k] ? "1" : "0");
         const sb::TeamPlan plan = sb::team_plan(team, static_cast<int>(areas.size()));
         seen.held = kind_index(p.roles[i]);
         seen.plan = plan.plan == sb::Plan::take ? 1 : plan.plan == sb::Plan::camp ? 2 : 0;
@@ -688,7 +685,7 @@ void run(gl::Lab& lab) {
         row += "\t" + std::to_string(seen.held) + "\t" + std::to_string(seen.plan) + "\t" +
                std::to_string(seen.plan_kind) + "\t" + std::to_string(label);
         if (asking) {
-          const int pick = sb::where_pick(where_net, seen, where_scratch);
+          const int pick = sb::where_pick(*where_net, seen, where_scratch);
           right += pick == label ? 1 : 0;
           if (label != seen.held) {
             moved++;
@@ -715,7 +712,8 @@ void run(gl::Lab& lab) {
     std::fclose(f);
     lab.metric("rows", written, "count");
     if (asking) {
-      lab.metric("where-net-right", written > 0 ? static_cast<double>(right) / written : 0, "share");
+      lab.metric("where-net-right", written > 0 ? static_cast<double>(right) / written : 0,
+                 "share");
       lab.metric("where-net-moved-right", moved > 0 ? static_cast<double>(moved_right) / moved : 0,
                  "share");
     }
