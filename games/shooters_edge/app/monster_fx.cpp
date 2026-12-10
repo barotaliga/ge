@@ -525,8 +525,10 @@ bool monster_glow(MonsterShot k, const double p[3], const double dir[3], uint32_
       reach = 4.5;
       break;
     case MonsterShot::lava:
-      level = 1.0;
-      reach = 6;
+      // A lamp thrown: as bright and as far-reaching as a map's own lamp (300 units), so the
+      // walls and the doorways it passes throw their shadows round it.
+      level = 4.0;
+      reach = 12;
       break;
     case MonsterShot::laser:
       rgb = kLaser;
