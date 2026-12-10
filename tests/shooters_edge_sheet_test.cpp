@@ -12,6 +12,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/sheet.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_ext.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -135,7 +136,8 @@ TEST(a_joined_server_s_sheet_wins_over_the_window_s_own_game) {
     return true;
   };
   r.active = true;
-  r.end.serverinfo = "\\map\\dm4\\deathmatch\\1\\timelimit\\10";
+  r.joined = &shooters_edge::net::q1_net_module;  // joined to a QuakeWorld server
+  shooters_edge::net::q1_join(r).end.serverinfo = "\\map\\dm4\\deathmatch\\1\\timelimit\\10";
   se::remote_sheet_command(r, "open", 0);
   CHECK(r.sheet.source != ge::classic::SheetSource::ours);
   CHECK(sheet_find(r.sheet.sheet, "own") == nullptr);

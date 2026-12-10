@@ -50,6 +50,7 @@
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
@@ -175,7 +176,7 @@ void window_frame(Session& s, int64_t wall_us, int64_t window_us) {
 bool joined(const Session& s) {
   return s.q2 ? cn::q2_remote(s.remote).end &&
                     cn::q2_remote(s.remote).end->stage == cn::ClientStage::active
-              : s.remote.end.stage == cn::ClientStage::active;
+              : shooters_edge::net::q1_join(s.remote).end.stage == cn::ClientStage::active;
 }
 
 // The server's own player: where he is, how deep in water, and a hand to set him somewhere still.
@@ -257,7 +258,9 @@ Run drive(Map& m, const Drive& dr, double latency_ms, bool foreseen, int fps) {
   } else {
     cn::remote_world(s.remote, &m.spec.models);
     cn::remote_teleporters(s.remote, &m.loaded->bsp.map);
-    me.qw = &s.rules->sv.edicts[static_cast<size_t>(s.remote.end.playernum) + 1];
+    me.qw =
+        &s.rules->sv
+             .edicts[static_cast<size_t>(shooters_edge::net::q1_join(s.remote).end.playernum) + 1];
   }
   s.remote.predict_teleports = true;
   s.remote.predict_pushes = foreseen;

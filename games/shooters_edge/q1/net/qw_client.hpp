@@ -263,7 +263,7 @@ struct ClientDownload {
   ge::vfs::ArchiveOrigin origin{};  // that archive
 };
 
-struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a client
+struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a client
   ClientConfig cfg;
   gn::Transport* transport = nullptr;  // the game's: `outer`, or the native tunnel's inner side
   gn::Transport* outer = nullptr;      // the socket it was started on
@@ -280,9 +280,6 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   double classic_at = -1;
   bool native_moved = false;
   uint32_t moved_seq = 0;
-  // A sealed node's offer (net/native.hpp): the window's remote sets `token` (or `skip`) from the
-  // player's account before the node connects.
-  NativeJoin join;
   gn::Address server;
   std::string refused;  // the server's reason when refused
   // A server that sent it elsewhere (a stuffed `connect <address>`, the server's `sv_redirect`):
@@ -290,10 +287,8 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::string sent_on;
   int redirects = 0;
   int32_t challenge = 0;
-  int tick = 0;
   Ext offered;  // what the challenge offered
   Ext ext;      // agreed (serverdata, and the z set)
-  Channel ch;
   double now = 0, last_ask = -1;
 
   // Signon.
@@ -310,7 +305,6 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // The stuffed lines the client does not answer itself, for the window's console to run as the
   // server's (remote.hpp `stuffed_run`): taken each frame, at most kStuffedKept held.
   std::vector<std::string> to_run;
-  ClientStage stage = ClientStage::challenge;
   bool begun = false;
   double connected_at = -1, active_at = -1;  // the network's times, s
   std::vector<std::string> wanted_skins;     // skins left to fetch before begin
@@ -346,7 +340,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool tmove = false;       // a spectator's teleport to `tmove_to` goes with the next move
   sh::Vec3f tmove_to;       // (qw_follow.hpp)
   std::vector<EntityState> baselines;
-  ClientFrame frames[64];
+  ClientFrame ring[64];  // the last 64 frames, by sequence
   PlayerState players[32];
   bool player_seen[32] = {};
   std::string userinfos[32];
@@ -383,8 +377,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   double latency_avg = 0;      // s: the round trip smoothed over about the last 16 acknowledged
   int64_t setangles = 0;       // turns read
   int lightstyles = 0, statics = 0, static_sounds = 0;
-  int valid_frame = -1;     // the newest frame's sequence held (-1: none)
-  ge::hud::NetHistory net;  // each packet as it came, or not (the net graph, scr_netgraph)
+  int valid_frame = -1;  // the newest frame's sequence held (-1: none)
 
   ClientDownload dl;
   int downloads_started =
@@ -403,7 +396,6 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   client::VoiceOut voice;     // the frames cut and coded (client/voice_out.hpp)
   std::vector<float> speech;  // the voice it speaks, looped
   size_t speech_at = 0;
-  std::vector<float> mic_in;         // live_mic: the microphone's samples not yet cut
   bool mic_talking = false;          // live_mic: the talk key held
   std::string voice_to;              // the voice's target the server was last told ("" none)
   std::vector<uint8_t> voice_out;    // this tick's voice message, sent with its move
@@ -412,8 +404,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   ClientRecorder* record = nullptr;  // a recording running (qw_record.hpp)
   // The level so far, plain (qw_record.hpp), for `record` while joined (remote.hpp): fed as
   // `record` is; `level_from` its byte where the newest level's server data begins.
-  ClientRecorder* level_record = nullptr;
-  size_t level_from = 0;
+  ClientRecorder* level_recorder = nullptr;
   // The client's clock for the server's copy of its recording (kGeClock, qw_pov_record.hpp): each
   // packet taken in and command made, by its own clock, sent with every move until the server has
   // a packet that carried it. Kept from the first packet: the bit is known only in the signon.
@@ -425,7 +416,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // Counts.
   int64_t svc_counts[256] = {};
   int64_t full_frames = 0, delta_frames = 0, delta_misses = 0, entities_last = 0;
-  int64_t datagrams_in = 0, bytes_in = 0, bytes_out = 0, chunks_oob = 0;
+  int64_t chunks_oob = 0;
   std::string error;  // a message it could not read
 };
 

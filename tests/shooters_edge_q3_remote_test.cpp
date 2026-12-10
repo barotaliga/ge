@@ -792,9 +792,9 @@ TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
   Remote r;
   add_remote_commands(con, r);
   con.execute("connect 127.0.0.1");  // no game of its own yet: the first game's protocol and port
-  CHECK(r.active && r.joined == nullptr && r.server_name == "127.0.0.1:27500");
+  CHECK(r.active && r.joined == net_module("q1") && r.server_name == "127.0.0.1:27500");
   remote_queue_frame(r, con);
-  CHECK(r.active && r.joined == nullptr);  // the same game still: the join goes on
+  CHECK(r.active && r.joined == net_module("q1"));  // the same game still: the join goes on
   r.game = [] { return net_module("q3"); };
   CHECK(remote_join_outlived_its_game(r));
   remote_queue_frame(r, con);

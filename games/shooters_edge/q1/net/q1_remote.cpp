@@ -7,6 +7,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q1_remote_test.cpp
 #include "shooters_edge/q1/net/q1_remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -274,8 +275,8 @@ void nq_stop(NqClientEnd& c, int64_t now) {
 }
 
 void nq_remote_start(Remote& r, const ClientConfig& cfg) {
-  r.nq = std::make_unique<NqClientEnd>();
-  NqClientEnd& c = *r.nq;
+  q1_join(r).nq = std::make_unique<NqClientEnd>();
+  NqClientEnd& c = *q1_join(r).nq;
   c.t = r.transport;
   c.server = r.server;
   c.name = cfg.name.empty() ? "player" : cfg.name;
@@ -298,7 +299,7 @@ void nq_remote_start(Remote& r, const ClientConfig& cfg) {
 }
 
 RemoteStep nq_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
-  NqClientEnd& c = *r.nq;
+  NqClientEnd& c = *q1_join(r).nq;
   client::DemoState& st = r.demo.state;
   // What the last frame showed is gone: this frame's news only.
   st.prints.clear();

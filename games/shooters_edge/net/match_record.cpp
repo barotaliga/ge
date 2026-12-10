@@ -36,22 +36,25 @@ std::string lower(std::string s) {
   return s;
 }
 
-bool joined_qw(const Remote& r) { return r.active && !r.watch && r.joined == nullptr; }
 bool joined_any(const Remote& r) { return r.active && !r.watch; }
 // The match's phase a server joined says, in every game's words (Standby, Countdown, In progress,
-// End): QuakeWorld's server info, Quake II's svc 116 (`*ge_ext` bit 65536), any other game's
-// server info as its stream reads it (Quake III's). `told` false: this server says none.
+// End): the game's row's own (Quake's server info), Quake II's svc 116 (`*ge_ext` bit 65536), any
+// other game's server info as its stream reads it (Quake III's). `told` false: this server says
+// none.
 std::string match_phase(const Remote& r, bool& told) {
   std::string status;
-  if (joined_qw(r)) {
-    status = info_get(r.end.serverinfo, "status");
-  } else if (r.demo.match_told) {
+  if (joined_any(r) && r.joined != nullptr && r.joined->quirks.phase != nullptr &&
+      r.joined->quirks.phase(r, status)) {
+    told = true;
+    return status;
+  }
+  if (r.demo.match_told) {
     status = r.demo.match_status;
   } else {
     for (const auto& [key, value] : r.demo.state.serverinfo)
       if (lower(key) == "status") status = value;
   }
-  told = joined_qw(r) || r.demo.match_told || !status.empty();
+  told = r.demo.match_told || !status.empty();
   return status;
 }
 
@@ -73,7 +76,7 @@ client::MatchSignals match_signals(const Remote& r) {
   bool told = false;
   s.standby = lower(match_phase(r, told)) == "standby";
   s.intermission = r.demo.state.intermission;
-  s.spectating = r.end.cfg.spectator;
+  s.spectating = r.joined != nullptr && r.joined->remote_spectator(r);
   s.recording_by_hand = !r.file.path.empty() && !r.match.recording;
   return s;
 }
@@ -98,12 +101,6 @@ client::MatchCalls match_calls(Remote& r) {
 
 double wall_s() {
   return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-// The newest level's first byte in the level kept, the joined game's.
-size_t* level_from(Remote& r) {
-  if (JoinedEnd* j = joined_end(r)) return &j->level_from;
-  return &r.end.level_from;
 }
 
 // The file closed, nothing said.
@@ -142,36 +139,14 @@ void close_file(Remote& r) {
 
 client::MatchFacts match_facts(const Remote& r) {
   client::MatchFacts f;
-  const QwClientEnd& e = r.end;
-  if (r.joined != nullptr) {  // a module's: the players' names as the recording says them
+  if (r.joined != nullptr && r.joined->quirks.facts != nullptr) {
+    r.joined->quirks.facts(r, f);    // the game's own (Quake's: its server info and user infos)
+  } else if (r.joined != nullptr) {  // the players' names as the recording says them
     for (const std::string& name : r.demo.state.names) f.players.push_back({name, "", false});
     f.me = r.demo.state.player;
     f.map = r.demo.state.map;
     f.gamedir = r.joined->base_folder;
   }
-  for (const std::string& u : e.userinfos) {
-    if (r.joined != nullptr) break;
-    client::NamedPlayer p;
-    p.name = info_get(u, "name");
-    p.team = info_get(u, "team");
-    p.spectator = !info_get(u, "*spectator").empty() && info_get(u, "*spectator") != "0";
-    f.players.push_back(p);
-  }
-  if (r.joined == nullptr) {
-    f.me = e.playernum;
-    f.spectating = e.cfg.spectator;
-    f.map = r.demo.state.map;
-    f.gamedir = e.gamedir.empty() ? "qw" : e.gamedir;
-  }
-  const auto num = [&](const char* key, int fallback) {
-    const std::string v = info_get(e.serverinfo, key);
-    return v.empty() ? fallback : std::atoi(v.c_str());
-  };
-  f.teamplay = num("teamplay", 0);
-  f.timelimit = num("timelimit", 0);
-  f.fraglimit = num("fraglimit", 0);
-  f.deathmatch = num("deathmatch", 1);
-  f.race = !f.map.empty() && info_get(e.serverinfo, "race") == f.map;
   f.fortress = lower(f.gamedir) == "fortress";
   const std::time_t now = std::time(nullptr);
   std::tm local{};
@@ -223,17 +198,10 @@ std::string remote_record_close(Remote& r, con::Console& c, double now_s) {
   const NetModule* module = r.file.module;
   const bool plain = !r.file.gzip;
   close_file(r);
-  if (module != nullptr) return module->record_stopped(path, r.file.bytes);
-  const long kib = std::lround(static_cast<double>(r.file.bytes) / 1024);
-  std::string line = "Recorded " + path + " (" + std::to_string(kib) +
-                     " KiB). Play it with playdemo " + path + ".";
-  fs::path ged;
-  std::string error;
-  if (plain && remote_write_inputs(r, path, ged, error))
-    line += " Your input is in " + ged.string() + ".";
-  else if (plain)
-    line += " Your input could not be kept: " + error;
-  return line;
+  if (module == nullptr) return "Recorded " + path + ".";
+  if (module->quirks.closed_line != nullptr)
+    return module->quirks.closed_line(r, path, r.file.bytes, plain);
+  return module->record_stopped(path, r.file.bytes);
 }
 
 void remote_record_restart(Remote& r) {
@@ -247,9 +215,7 @@ void remote_record_restart(Remote& r) {
   r.file.level = ClientRecorder{};
   record_start(r.file.level, false);
   r.file.written = 0;
-  r.end.level_record = r.joined != nullptr ? nullptr : &r.file.level;
-  r.end.level_from = 0;
-  if (JoinedEnd* j = joined_end(r)) {
+  if (JoinedEnd* j = joined_end(r)) {  // Quake's join reads `level` whole (q1_join.cpp)
     j->level_record = &r.file.level.bytes;
     j->level_from = 0;
   }
@@ -265,7 +231,9 @@ void remote_record_flush(Remote& r) {
     f.written = b.size();
   }
   if (r.file.module != r.joined && !f.path.empty()) return;  // the game it was begun in left
-  size_t& at = *level_from(r);
+  JoinedEnd* j = joined_end(r);  // the newest level's first byte in the level kept
+  if (j == nullptr) return;
+  size_t& at = j->level_from;
   const size_t from = std::min(at, b.size());  // the older levels let go
   if (from == 0) return;
   b.erase(b.begin(), b.begin() + static_cast<std::ptrdiff_t>(from));
