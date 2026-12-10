@@ -116,6 +116,7 @@ class Q3GameScreen final : public GameScreen {
   ge::classic::content::MaterialSet materials_;
   bool materials_read_ = false;
   int last_time_ = 0, last_client_ = -1;
+  int orbit_next_ = 0;   // when the circling camera next steps (q3_orbit_step)
   int board_up_at_ = 0;  // ms: when the board's fade began (0: not since it went away)
   bool key_was_ = false;
   double fps_from_ = 0;  // s: the window's clock when the frames began to be counted

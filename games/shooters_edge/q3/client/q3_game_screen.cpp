@@ -23,6 +23,7 @@
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -386,8 +387,10 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     team_said_ = view->team_said;
     lag_taken_ = lag != nullptr ? lag->count : 0;
     snapshot_time_ = time, snapshot_gap_ms_ = 0, snapshot_at_ = t;
+    orbit_next_ = 0;
   }
   last_time_ = time;
+  if (console_ != nullptr) q3_orbit_step(console_->cvars(), time, orbit_next_);
   last_client_ = view->player.client;
   q3_hud_see(memory, view->player, time);
   // Who the crosshair is on: the scene's figures, with the frame's world between when it is read.
