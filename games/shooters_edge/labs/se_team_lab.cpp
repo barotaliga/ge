@@ -33,6 +33,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <memory>
 #include <map>
 #include <string>
 #include <string_view>
@@ -53,6 +55,7 @@
 #include "shooterbots/knowledge.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/team.hpp"
+#include "shooterbots/where.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -309,6 +312,22 @@ void run(gl::Lab& lab) {
     o.teams[k].features = lab.arg("features");
     const std::string& own = lab.arg(k == 0 ? "features-red" : "features-blue");
     if (!own.empty()) o.teams[k].features += "," + own;
+  }
+  // A trained where head for a side (`--where-red`, `--where-blue`; shooterbots/where.hpp).
+  for (int k = 0; k < 2; k++) {
+    const std::string path = lab.arg(k == 0 ? "where-red" : "where-blue");
+    if (path.empty()) continue;
+    std::ifstream file(path, std::ios::binary);
+    const std::vector<uint8_t> head((std::istreambuf_iterator<char>(file)),
+                                    std::istreambuf_iterator<char>());
+    auto net = std::make_shared<sb::Net>();
+    std::string why;
+    if (!sb::read_net(head, *net, why) || !sb::where_net_fits(*net)) {
+      lab.fail("se-team: " + path + " is not a where head (" + why + ")",
+               "next: pass a .genet that kits/shooterbots/train/where_train.py wrote");
+      return;
+    }
+    o.teams[k].where = std::move(net);
   }
   const std::string save = lab.arg("save");
   o.packed = save.ends_with("z");  // a `.mvdz`: recorded packed as it goes
@@ -1957,6 +1976,8 @@ const gl::LabSpec kSpec{
          "pilot's mode, the view's writer, link, reason, goal and press note at the takeoff; "
          "in the air, the mode's first change with why a hop ended, and the view's writer)"},
         {"trace-every", "4", "--trace's row every this many commands of a bot (77 a second)"},
+        {"where-red", "", "a trained where head (.genet) red's players claim key areas with"},
+        {"where-blue", "", "the same for blue"},
         {"sides", "0",
          "1: each side's fight apart (damage, accuracy, sightings, what it did not see), as when "
          "the sides' features differ"},

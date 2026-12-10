@@ -12,6 +12,7 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <iterator>
 #include <map>
 #include <string>
@@ -24,8 +25,10 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooterbots/match_strategy.hpp"
+#include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooterbots/roles.hpp"
+#include "shooterbots/where.hpp"
 #include "shooterbots/team_talk.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -623,20 +626,31 @@ void run(gl::Lab& lab) {
         if (q.name == name) return &q.team;
       return nullptr;
     };
-    static const char* const kKinds[] = {"ra", "ya", "rl", "lg", "quad", "pent", "ring", "mh"};
     const auto kind_index = [&](int area) {
-      if (area < 0) return 8;
-      const std::string k = kind_of(areas[static_cast<size_t>(area)].name);
-      for (int i = 0; i < 8; i++)
-        if (k == kKinds[i]) return i;
-      return 8;
+      return area < 0 ? sb::kWhereRoam : sb::where_kind(kind_of(areas[static_cast<size_t>(area)].name));
     };
+    // `--where-net`: a trained where head asked at every row, scored against its label.
+    sb::Net where_net;
+    sb::NetScratch where_scratch;
+    bool asking = false;
+    if (const std::string net_path = lab.arg("where-net"); !net_path.empty()) {
+      std::ifstream in(net_path, std::ios::binary);
+      const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
+                                       std::istreambuf_iterator<char>());
+      std::string why;
+      if (!sb::read_net(bytes, where_net, why) || !sb::where_net_fits(where_net)) {
+        lab.fail("se-roles: " + net_path + " is not a where head (" + why + ")",
+                 "next: pass --where-net=<a .genet where_train.py wrote>");
+        return;
+      }
+      asking = true;
+    }
     std::FILE* f = std::fopen(rows_path.c_str(), "a");
     if (f == nullptr) {
       lab.fail("se-roles: cannot write " + rows_path, "next: pass --rows=<a writable file>");
       return;
     }
-    int written = 0;
+    int written = 0, right = 0, moved = 0, moved_right = 0;
     for (const Player& p : players)
       for (size_t i = 0; i < p.track.size(); i += 5) {  // the track is sampled every 0.1 s
         const double now = p.track[i].t;
@@ -645,31 +659,42 @@ void run(gl::Lab& lab) {
         const sh::Vec3f o = p.track[i].origin;
         std::string row = map + "\t" + p.name + "\t" + to_fixed(now, 1);
         std::vector<sb::HeldArea> team;
-        int holding[9] = {};
+        sb::WhereSeen seen;
         for (const Player& q : players)
           if (q.team == p.team) {
             const int r = role_at(q, now);
             if (r == -2) continue;
             team.push_back(r);
-            if (&q != &p) holding[kind_index(r)]++;
+            if (const int k = kind_index(r); &q != &p && k < sb::kWhereKinds)
+              seen.mates[static_cast<size_t>(k)]++;
           }
-        for (int k = 0; k < 8; k++) {
-          float best = -1;
-          bool within = false;
-          for (const sb::KeyArea& a : areas) {
-            if (kind_of(a.name) != kKinds[k]) continue;
-            const float d = sh::length(o - a.centre);
-            if (best < 0 || d < best) best = d;
-            within = within || d <= a.radius;
-          }
-          row += "\t" + to_fixed(best < 0 ? 2.0 : best / 2048.0, 3) + "\t" +
-                 to_fixed(holding[k] / 4.0, 2) + "\t" + (within ? "1" : "0");
+        seen.distance.fill(-1);
+        for (const sb::KeyArea& a : areas) {
+          const int k = sb::where_kind(kind_of(a.name));
+          if (k >= sb::kWhereKinds) continue;
+          const auto kk = static_cast<size_t>(k);
+          const float d = sh::length(o - a.centre);
+          if (seen.distance[kk] < 0 || d < seen.distance[kk]) seen.distance[kk] = d;
+          seen.within[kk] = seen.within[kk] || d <= a.radius;
         }
+        for (size_t k = 0; k < sb::kWhereKinds; k++)
+          row += "\t" + to_fixed(seen.distance[k] < 0 ? 2.0 : seen.distance[k] / 2048.0, 3) +
+                 "\t" + to_fixed(seen.mates[k] / 4.0, 2) + "\t" + (seen.within[k] ? "1" : "0");
         const sb::TeamPlan plan = sb::team_plan(team, static_cast<int>(areas.size()));
-        const int plan_kind = plan.plan == sb::Plan::take ? 1 : plan.plan == sb::Plan::camp ? 2 : 0;
-        row += "\t" + std::to_string(kind_index(p.roles[i])) + "\t" + std::to_string(plan_kind) +
-               "\t" + std::to_string(kind_index(plan.area)) + "\t" +
-               std::to_string(kind_index(later));
+        seen.held = kind_index(p.roles[i]);
+        seen.plan = plan.plan == sb::Plan::take ? 1 : plan.plan == sb::Plan::camp ? 2 : 0;
+        seen.plan_kind = kind_index(plan.area);
+        const int label = kind_index(later);
+        row += "\t" + std::to_string(seen.held) + "\t" + std::to_string(seen.plan) + "\t" +
+               std::to_string(seen.plan_kind) + "\t" + std::to_string(label);
+        if (asking) {
+          const int pick = sb::where_pick(where_net, seen, where_scratch);
+          right += pick == label ? 1 : 0;
+          if (label != seen.held) {
+            moved++;
+            moved_right += pick == label ? 1 : 0;
+          }
+        }
         const auto at = std::upper_bound(clocks.begin(), clocks.end(), now,
                                          [](double v, const ItemClock& c) { return v < c.t; });
         for (size_t c = 0; c < kClocks; c++)
@@ -689,6 +714,11 @@ void run(gl::Lab& lab) {
       }
     std::fclose(f);
     lab.metric("rows", written, "count");
+    if (asking) {
+      lab.metric("where-net-right", written > 0 ? static_cast<double>(right) / written : 0, "share");
+      lab.metric("where-net-moved-right", moved > 0 ? static_cast<double>(moved_right) / moved : 0,
+                 "share");
+    }
   }
   lab.metric("players", static_cast<double>(players.size()), "count");
   lab.metric("held-share", seen_total > 0 ? static_cast<double>(held_total) / seen_total : 0,
@@ -813,6 +843,8 @@ const gl::LabSpec kSpec{
         {"speed", "0", "and the average speed there under which it is held, units/s (0: any)"},
         {"radius", "512", "an area's radius around its item, units"},
         {"rows", "", "append each player's where-to-go rows to this file (tab-separated)"},
+        {"where-net", "",
+         "with --rows: a trained where head (.genet) asked at every row, scored against the label"},
         {"strategy-rows", "",
          "append each side's match strategy rows to this file (tab-separated)"},
     },

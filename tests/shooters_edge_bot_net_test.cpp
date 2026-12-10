@@ -56,5 +56,10 @@ TEST(sv_botnet_reads_a_net_under_the_game_folder) {
   const auto net = bt::bot_net_open(c, "id1", said);
   CHECK(net != nullptr && net->outputs() == static_cast<uint32_t>(sb::kNetOutputs));
   CHECK(bt::is_bot_net_rule("sv_botnet") && !bt::is_bot_net_rule("sv_bots"));
+  // The where head: a move net is not one.
+  c.rules["sv_botwhere"] = "nets/good.genet";
+  CHECK(bt::bot_where_open(c, "id1", said) == nullptr &&
+        said.find("another version") != std::string::npos);
+  CHECK(bt::is_bot_net_rule("sv_botwhere"));
   fs::remove_all(root);
 }

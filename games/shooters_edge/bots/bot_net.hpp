@@ -8,9 +8,12 @@
 //   under the game's folder in the server's root (`<root>/<folder>/<path>`), so `nets/dm.genet`
 //   is `id1/nets/dm.genet`. A file that does not read, or a net trained on another view, leaves
 //   the bots on their own pilot, with why.
+// - THE WHERE HEAD (`sv_botwhere`, `bot_where_open`; shooterbots/where.hpp): a second weights file,
+//   the where head, read the same way; with it, a bot past the match's opening claims the key area
+//   kind the head picks for what it sees (mind.hpp). Empty (the default): the bots' own rules.
 //
 // ge:summary sv_botnet: a server's bots driven by a trained net from a weights file
-// ge:keywords sv_botnet bot-net trained-net genet bot_net_open server-rule bot-ml
+// ge:keywords sv_botnet sv_botwhere where-head bot-net trained-net genet bot_net_open server-rule bot-ml
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_bot_net_test.cpp
 #pragma once
@@ -32,6 +35,13 @@ inline constexpr ge::server::GameRule kBotNetRules[] = {
      "empty: the bots' own pilot (the default); a path: that .genet file, under the game's folder "
      "unless absolute",
      false, nullptr},
+    {"sv_botwhere",
+     "A trained where head the server's bots choose the key area to hold with, learnt from "
+     "people's team recordings: a weights file the where trainer wrote.",
+     nullptr,
+     "empty: the bots' own rules (the default); a path: that .genet file, under the game's folder "
+     "unless absolute",
+     false, nullptr},
 };
 
 // Whether `rule` is one of `kBotNetRules`' (the server reads it, the game's rules never see it).
@@ -42,5 +52,10 @@ bool is_bot_net_rule(std::string_view rule);
 std::shared_ptr<const ge::shooterbots::Net> bot_net_open(const ge::server::ServerConfig& config,
                                                          std::string_view folder,
                                                          std::string& said);
+
+// The where head `sv_botwhere` names, the same way: null when unset or when it does not open.
+std::shared_ptr<const ge::shooterbots::Net> bot_where_open(const ge::server::ServerConfig& config,
+                                                           std::string_view folder,
+                                                           std::string& said);
 
 }  // namespace shooters_edge::bots

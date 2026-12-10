@@ -39,6 +39,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,6 +48,8 @@
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooterbots/bot_view.hpp"
+#include "shooterbots/net.hpp"
+#include "shooterbots/roles.hpp"
 #include "shooterbots/team_talk.hpp"
 
 namespace ge::shooterbots {
@@ -183,6 +186,14 @@ struct Mind {  // NOLINT(clang-analyzer-optin.performance.Padding): one a bot, r
   bool claimed_said = false;
   bool opened = false;       // its first plan alive is behind it (its spawn said)
   bool opening_due = false;  // the next plan is the match's opening: the claims, the quad first
+  // THE WHERE HEAD (where.hpp; `sv_botwhere`): with a trained head, the key area it claims after
+  // the opening is the kind the head picks for what it sees, and the head may move it on to
+  // another kind or let it roam; its own places at each plan over the last kWhereTrack_s are the
+  // track its held area is read off, as a recorded player's is.
+  std::shared_ptr<const ge::shooterbots::Net> where;
+  ge::shooterbots::NetScratch where_scratch;
+  std::vector<ge::shooterbots::RolePoint> where_track;
+  int where_kind = -1;  // the kind the head last picked (-1: not asked)
 };
 
 struct Fighter;
