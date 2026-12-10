@@ -38,6 +38,18 @@ constexpr ItemRule kE1m2Rules[] = {
     {"rox", 864, -312, 440, "quad", 30},
 };
 
+// The winners' share of each key item's pickups (se-roles --takes over 174 multiview recordings
+// of people's matches, 12-10; an item with fewer than 80 pickups read in a mode is left 0).
+constexpr ItemWorth kDm2Worths[] = {
+    {"mh", 0.62f, 0.51f}, {"ra", 0.56f, 0.55f}, {"ya", 0.47f, 0.50f},
+    {"quad", 0, 0.57f},   {"rl", 0, 0.58f},
+};
+constexpr ItemWorth kDm4Worths[] = {{"mh", 0.37f, 0}, {"ra", 0.47f, 0}, {"ya", 0.52f, 0}};
+constexpr ItemWorth kDm6Worths[] = {
+    {"lg", 0.80f, 0}, {"mh", 0.58f, 0.51f}, {"ra", 0.72f, 0.55f}, {"rl", 0.74f, 0}};
+constexpr ItemWorth kE1m2Worths[] = {
+    {"mh", 0, 0.53f}, {"quad", 0, 0.67f}, {"rl", 0, 0.54f}, {"ya", 0, 0.62f}};
+
 }  // namespace
 
 std::span<const ItemRoute> item_routes(std::string_view map) {
@@ -50,8 +62,18 @@ std::span<const ItemRule> item_rules(std::string_view map) {
   return {};
 }
 
+std::span<const ItemWorth> item_worths(std::string_view map) {
+  const std::string_view base = ge::shooterbots::map_base(map);
+  if (base == "dm2") return kDm2Worths;
+  if (base == "dm4") return kDm4Worths;
+  if (base == "dm6") return kDm6Worths;
+  if (base == "e1m2") return kE1m2Worths;
+  return {};
+}
+
 const ge::shooterbots::MapBook& quake_maps() {
-  static const ge::shooterbots::MapBook kBook{rocket_tricks, gap_tricks, item_routes, item_rules};
+  static const ge::shooterbots::MapBook kBook{rocket_tricks, gap_tricks, item_routes, item_rules,
+                                              item_worths};
   return kBook;
 }
 

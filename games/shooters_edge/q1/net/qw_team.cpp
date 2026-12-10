@@ -375,6 +375,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
       bt::Team& tm = teams[seat.team];
       tm.members.push_back(&seat.fighter);
       seat.fighter.team = &tm;
+      ge::shooterbots::map_weights(seat.fighter);  // rated again as a team game's player
       bt::team_init(tm);
       for (bt::Fighter* f : tm.members) f->bot.senses.friends = tm.friends;
     }
