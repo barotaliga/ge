@@ -32,6 +32,7 @@ namespace shooters_edge::client {
 struct Q3HudPicture {
   ge::ui::Image image;      // empty: not in the files
   bool own_colour = false;  // white by its script: drawn untinted, `white_gain` times as bright
+  bool adds = false;        // its script adds it onto what is drawn below (a glow over figures)
 };
 
 // The pictures a HUD has asked for so far, each read once.

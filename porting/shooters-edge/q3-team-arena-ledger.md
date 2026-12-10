@@ -103,7 +103,7 @@ rank 3).
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | hud.scripts | `cg_hudFiles ui/hud.txt` | the HUD as menu scripts | done | M96b: hosted cgame draws `ui/hud.menu` |
-| hud.numbers | health, ammunition and armour numbers | drawn under a screen overlay that adds its light | missing | rank 1: the overlay's added light is drawn over them as paint, hiding them; waits on an additive blend in the 2D layer (engine thread), then q3/client/q3_cgame_draw.cpp |
+| hud.numbers | health, ammunition and armour numbers | drawn under a screen overlay that adds its light | done | M96b: a HUD picture whose script's first stage adds (`dst` one) is drawn with `ui::Blend::add` (q3/client/q3_hud_draw `adds_onto`, q3_cgame_draw) |
 | hud.orders | team orders and taunts (`nextOrder`, `confirmOrder`, `taskOffense` ... `tauntPraise`) | commands to tell bots and team mates what to do | done | hosted cgame commands |
 | hud.selected | `cg_currentSelectedPlayer` | the team mate the HUD shows and orders go to | done | hosted |
 | hud.loadhud | `loadhud` | read the HUD scripts again | done | hosted |
