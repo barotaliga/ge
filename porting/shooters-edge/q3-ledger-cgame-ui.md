@@ -486,7 +486,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.ent.loop | an entity's loop sound | the sound an entity carries, heard moving with it | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | vis.ent.light | an entity's own light | a colour and reach an entity carries | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
 | vis.ent.ride | riding a mover | a thing standing on a moving platform is carried with it between snapshots | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
-| vis.splash.wake | a figure in water | a ring on the surface round a figure wading or swimming | missing | rank 3: no ring |
+| vis.splash.wake | a figure in water | a ring on the surface round a figure wading or swimming | done | a 64-unit `wake` square on the surface over a figure with its feet in a liquid and its head out, drawn with any `cg_shadows` (`q3_wake_on` in `games/shooters_edge/q3/client/q3_marks.cpp`) |
 | vis.spawn | a spawn or teleport flash | the teleport's model rising round the place for half a second | done | `games/shooters_edge/q3/client/q3_effect_meshes.cpp` |
 | vis.music | the level's music | the level's track played from its start, looping | done | the intro once, then the loop round and round (games/shooters_edge/client/take_in.cpp, lab se-q3-music) |
 
