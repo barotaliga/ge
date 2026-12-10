@@ -192,20 +192,17 @@ BoneFrame bone_frame(const Body& b, int32_t bone) {
   return f;
 }
 
-Skin bind_skin(const Body& b, std::span<const Vec3> verts, std::span<const Vec3> normals,
-               std::span<const uint32_t> triangles) {
+namespace {
+
+// The skin bound from every vertex's own shares, smoothed along the skin within `r` (0: not).
+Skin bind_shares(const Body& b, std::span<const Vec3> verts, std::span<const Vec3> normals,
+                 const std::vector<Shares>& own, std::span<const uint32_t> triangles, double r) {
   Skin s;
   s.verts.resize(verts.size());
   std::array<BoneFrame, kMaxBones> frames;
   for (int32_t i = 0; i < b.bones; ++i) frames[i] = bone_frame(b, i);
-  std::vector<Shares> own(verts.size());
-  for (size_t v = 0; v < verts.size(); ++v) own[v] = own_shares(b, verts[v]);
-  // SMOOTHED over the skin, when the game gives its triangles. A creature's mesh joins parts the
-  // body keeps apart (a gun hand on the hip, a fist on the belly, a weapon against the thigh):
-  // bound one bone each, a triangle across that seam tore into a long sheet the moment the two
-  // bones moved apart (Quake's soldier and ogre: edges stretched up to 7 times).
   const std::vector<Shares> mix =
-      triangles.empty() ? own : smoothed(verts, own, triangles, kSkinSmooth * b.height);
+      triangles.empty() || r <= 0 ? own : smoothed(verts, own, triangles, r);
   for (size_t v = 0; v < verts.size(); ++v) {
     // The heaviest few bones, while they matter, their shares summing to 1.
     Bound& out = s.verts[v];
@@ -231,6 +228,28 @@ Skin bind_skin(const Body& b, std::span<const Vec3> verts, std::span<const Vec3>
     }
   }
   return s;
+}
+
+}  // namespace
+
+Skin bind_skin(const Body& b, std::span<const Vec3> verts, std::span<const Vec3> normals,
+               std::span<const uint32_t> triangles) {
+  std::vector<Shares> own(verts.size());
+  for (size_t v = 0; v < verts.size(); ++v) own[v] = own_shares(b, verts[v]);
+  // SMOOTHED over the skin, when the game gives its triangles. A creature's mesh joins parts the
+  // body keeps apart (a gun hand on the hip, a fist on the belly, a weapon against the thigh):
+  // bound one bone each, a triangle across that seam tore into a long sheet the moment the two
+  // bones moved apart (Quake's soldier and ogre: edges stretched up to 7 times).
+  return bind_shares(b, verts, normals, own, triangles, kSkinSmooth * b.height);
+}
+
+Skin bind_skin_bones(const Body& b, std::span<const uint8_t> bone, std::span<const Vec3> verts,
+                     std::span<const Vec3> normals, std::span<const uint32_t> triangles,
+                     double smooth) {
+  std::vector<Shares> own(verts.size(), Shares{});
+  for (size_t v = 0; v < verts.size(); ++v)
+    own[v][v < bone.size() && bone[v] < b.bones ? bone[v] : 0] = 1;
+  return bind_shares(b, verts, normals, own, triangles, smooth * b.height);
 }
 
 void pose_skin(const Body& b, const Skin& s, std::span<Vec3> verts, std::span<Vec3> normals) {

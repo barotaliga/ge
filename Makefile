@@ -31,18 +31,77 @@ run:
 	@echo "make run:<game> builds a game and opens its window; the games: $(GAMES)"
 	@echo "make quake, make quake2, make quake3 build one classic game alone and open it (make build:quake only builds)"
 	@echo "make run:hub runs the hub on this machine (games/shooters_edge/hub/hub.cfg): http://localhost:28080/"
+	@echo "make run:server, run:tv, run:forward, run:proxy run Shooter's Edge's dedicated server, TV node, forward and proxy here (ARGS=--help lists each one's flags)"
+	@echo "make build:web builds the web viewer and player the hub's Watch, Demo and Play pages serve (installs Emscripten once)"
+
+# THE HEADLESS PROGRAMS ON THIS MACHINE (docs/hub.md § Hosting it): make build:<tool> builds one on
+# RUN_PRESET, make run:<tool> builds it and runs it in build/$(RUN_PRESET)/ with ARGS. With no ARGS
+# each starts the way this machine's hub (make run:hub) finds it: the dedicated server on 27500
+# with three bots (on dm2 of QUAKE_DIR, Quake's install, when there is one), a TV node watching it (its browser stream on TCP 27951), a forward that takes
+# browsers' pages to the servers here (WebTransport on UDP 4433, WebSocket on TCP 4434), a proxy
+# in front of the server on 27700; the TV node and the forward report to the hub's master
+# (HUB_MASTER). ARGS=--help lists a tool's flags; any ARGS replace the defaults whole.
+TOOLS := hub server tv forward proxy
+TOOL_TARGET_hub := shooters_edge_hub_bin
+TOOL_TARGET_server := shooters_edge_dedicated
+TOOL_TARGET_tv := shooters_edge_setv
+TOOL_TARGET_forward := shooters_edge_sefwd
+TOOL_TARGET_proxy := shooters_edge_seproxy
+TOOL_EXE_server := sesv
+TOOL_EXE_tv := setv
+TOOL_EXE_forward := sefwd
+TOOL_EXE_proxy := seproxy
+HUB_MASTER ?= 127.0.0.1:27900
+# Quake's install (the folder holding id1/): the server's game and the hub's packs.
+QUAKE_DIR ?= $(wildcard $(HOME)/Games/Quake)
+TOOL_ARGS_server := --port=27500 --bots=3 $(if $(QUAKE_DIR),--root=$(QUAKE_DIR) --map=dm2)
+TOOL_ARGS_tv := --port=27950 --watch=127.0.0.1:27500 --web=27951 --master=$(HUB_MASTER)
+TOOL_ARGS_forward := --port=27800 --allow=127.0.0.1:27500-27505,127.0.0.1:27910,127.0.0.1:27960 \
+  --webtransport=4433 --websocket=4434 --master=$(HUB_MASTER)
+TOOL_ARGS_proxy := --port=27700 --server=127.0.0.1:27500
+.PHONY: $(addprefix build\:,$(TOOLS) web) $(addprefix run\:,$(TOOLS))
+
+$(addprefix build\:,$(TOOLS)): build\:%:
+	@tools/ccache-share.sh restore
+	@[ -f build/$(RUN_PRESET)/build.ninja ] || cmake --preset $(RUN_PRESET)
+	cmake --build --preset $(RUN_PRESET) --target $(TOOL_TARGET_$*)
+	@tools/ccache-share.sh save
+
+$(addprefix run\:,server tv forward proxy): run\:%: build\:%
+	cd build/$(RUN_PRESET) && ./$(TOOL_EXE_$*) $(or $(ARGS),$(TOOL_ARGS_$*))
+
+# The web viewer and player (docs/hub.md § Watching in a browser, § Playing in a browser): the
+# engine built by Emscripten (tools/emsdk.sh installs it once into .cache/deps/emsdk) into
+# build/web/shooters_edge_viewer/, the folder a hub's hub_viewer serves.
+build\:web:
+	@dir=$$(tools/emsdk.sh) && EMSDK="$$dir" bash -c '. "$$EMSDK/emsdk_env.sh" >/dev/null 2>&1 && \
+	  { [ -f build/web/build.ninja ] || cmake --preset web; } && cmake --build build/web'
 
 # The hub on this machine (docs/hub.md § Hosting it): make run:hub builds Shooter's Edge's hub
 # (sehub) and runs it in build/$(RUN_PRESET)/ (its archive and pictures kept there), reading
 # HUB_CFG: every server hosted here and every recording the window makes show at
-# http://localhost:28080/. make run:hub HUB_CFG=~/my-hub.cfg ARGS=--http=8080 runs another.
+# http://localhost:28080/, and its master lists the TV nodes and forwards that make run:tv and
+# make run:forward start. With HUB_WEB=1 (the default) it first builds the web viewer and player
+# (make build:web) and serves them from build/$(RUN_PRESET)/hub-viewer/ with the game's packs
+# linked beside them from HUB_PAKS (folders of .pak and .pk3 files; one game's, since the packs
+# are searched as one game folder): the Watch and Demo pages then draw the match in the page and
+# the Play page plays a map there. HUB_WEB=0 skips the web build.
+# make run:hub HUB_CFG=~/my-hub.cfg ARGS=--http=8080 runs another.
 HUB_CFG ?= games/shooters_edge/hub/hub.cfg
-run\:hub:
-	@tools/ccache-share.sh restore
-	@[ -f build/$(RUN_PRESET)/build.ninja ] || cmake --preset $(RUN_PRESET)
-	cmake --build --preset $(RUN_PRESET) --target shooters_edge_hub_bin
-	@tools/ccache-share.sh save
-	cd build/$(RUN_PRESET) && ./sehub --cfg=$(abspath $(HUB_CFG)) $(ARGS)
+HUB_WEB ?= 1
+HUB_PAKS ?= $(if $(QUAKE_DIR),$(QUAKE_DIR)/id1)
+HUB_VIEWER := build/$(RUN_PRESET)/hub-viewer
+run\:hub: build\:hub $(if $(filter 1,$(HUB_WEB)),build\:web)
+	@if [ "$(HUB_WEB)" = 1 ]; then \
+	  mkdir -p $(HUB_VIEWER) && find $(HUB_VIEWER) -maxdepth 1 -type l -delete && \
+	  for f in $(abspath build/web/shooters_edge_viewer)/*; do ln -s "$$f" $(HUB_VIEWER)/; done && \
+	  for d in $(HUB_PAKS); do for f in "$$d"/*.pak "$$d"/*.PAK "$$d"/*.pk3; do \
+	    if [ -f "$$f" ]; then ln -sf "$$(cd "$$(dirname "$$f")" && pwd)/$$(basename "$$f")" $(HUB_VIEWER)/; fi; \
+	  done; done; \
+	  [ -n "$(HUB_PAKS)" ] || echo "make run:hub: no game packs beside the viewer, so demos and maps have nothing to draw; next: HUB_PAKS=<folder holding pak0.pak>, or QUAKE_DIR=<folder holding id1>"; \
+	fi
+	cd build/$(RUN_PRESET) && ./sehub --cfg=$(abspath $(HUB_CFG)) \
+	  $(if $(filter 1,$(HUB_WEB)),--viewer=$(abspath $(HUB_VIEWER))) $(ARGS)
 
 run\:%:
 	@[ -d games/$* ] || { echo "make run:$*: no game named $*; the games: $(GAMES)." >&2; exit 1; }

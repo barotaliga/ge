@@ -638,12 +638,6 @@
       "why": "struct: a position-based constraint's mass-weighted share between our own ragdoll points: dot products written by component"
     },
     {
-      "file": "tests/bake_bake_test.cpp",
-      "name": "inward_box",
-      "level": "warn",
-      "why": "struct: a box's six faces listed corner by corner for a test scene: the geometry of any box"
-    },
-    {
       "file": "tests/fall_line_heli_test.cpp",
       "name": "TEST",
       "level": "warn",
