@@ -477,6 +477,34 @@ void add_q3_config_names(con::Console& c) {
     spelled(
         theirs, ours,
         [&v, theirs, ours] { v.add_mapped_synonym(theirs, ours, {{"0", "1"}, {"1", "0"}}); }, true);
+  // Yourself seen from behind: free to switch in this game, the camera 40 units back; its range
+  // and its angle round you are cheats, the angle turning the other way to ours.
+  if (v.find("cam_chase") != nullptr)
+    v.add({.name = "cam_chase",
+           .fallback = "0",
+           .help = "Whether you see yourself from behind.",
+           .kind = con::CvarKind::boolean,
+           .values = "0: through your own eyes (the default); 1: from behind you",
+           .overlap = con::Overlap::same,
+           .related = "cam_dist cam_chase_angle"});
+  spelled("cg_thirdperson", "cam_chase", [&v] { v.add_synonym("cg_thirdperson", "cam_chase"); });
+  if (v.find("cam_dist") != nullptr)
+    v.add({.name = "cam_dist",
+           .fallback = "40",
+           .flags = con::kArchive,
+           .help = "How far behind the player the camera sits when he is seen from behind, in "
+                   "units.",
+           .min = 0,
+           .max = 1000,
+           .values = "40: the default; 0..1000: that many units, nearer where a wall is in the way",
+           .overlap = con::Overlap::same,
+           .related = "cam_chase cam_chase_angle"});
+  spelled(
+      "cg_thirdpersonrange", "cam_dist",
+      [&v] { v.add_scaled_synonym("cg_thirdpersonrange", "cam_dist", 1, true); }, true);
+  spelled(
+      "cg_thirdpersonangle", "cam_chase_angle",
+      [&v] { v.add_scaled_synonym("cg_thirdpersonangle", "cam_chase_angle", -1, true); }, true);
   // The mouse starts at the game's own speed.
   if (v.find("sensitivity") != nullptr)
     v.add({.name = "sensitivity",
