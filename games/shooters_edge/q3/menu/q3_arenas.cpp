@@ -52,7 +52,7 @@ std::vector<Q3Arena> parse_q3_arenas(std::string_view text) {
   return out;
 }
 
-std::vector<Q3Arena> read_q3_arenas(const vfs::SearchPath& files) {
+std::vector<Q3Arena> read_q3_arenas(const vfs::SearchPath& files, std::string_view main_list) {
   std::vector<Q3Arena> out;
   const auto take = [&](const vfs::FileRef& file) {
     std::vector<uint8_t> bytes;
@@ -65,7 +65,9 @@ std::vector<Q3Arena> read_q3_arenas(const vfs::SearchPath& files) {
       if (!listed) out.push_back(std::move(arena));
     }
   };
-  if (const vfs::FileRef* main = vfs::find(files, "scripts/arenas.txt")) take(*main);
+  if (const vfs::FileRef* main =
+          vfs::find(files, main_list.empty() ? "scripts/arenas.txt" : main_list))
+    take(*main);
   constexpr std::string_view kFolder = "scripts/", kEnding = ".arena";
   for (const vfs::Listed& file : vfs::list(files))
     if (file.name.starts_with(kFolder) && file.name.ends_with(kEnding)) take(file.ref);

@@ -634,7 +634,7 @@ void water_events(Q3Step& s) {
 
 // A weapon the player may hold up: a real one, and carried.
 bool carries(const Q3PlayerState& ps, int32_t weapon) {
-  return weapon > kQ3WeaponNone && weapon < kQ3WeaponCount &&
+  return weapon > kQ3WeaponNone && weapon < kQ3TeamArenaWeaponCount &&
          (ps.stats[kQ3StatWeapons] & (1 << weapon)) != 0;
 }
 

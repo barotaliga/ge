@@ -129,12 +129,7 @@ std::vector<Q3LoadingLine> q3_loading_lines(const Q3LoadingTold& told) {
   return lines;
 }
 
-namespace {
-
-// The told lines in the packs' capitals over the picture.
-void draw_lines(ge::ui::DrawList& dl, Q3Loading& loading, const Q3HudArt& art, int width,
-                int height) {
-  constexpr float kSize = 0.75f, kCentre = 320, kShadow = 2;
+const menu::Q3MenuArt* q3_loading_letters(Q3Loading& loading, const Q3HudArt& art) {
   if (!loading.letters_read) {
     loading.letters_read = true;
     const ge::classic::content::SearchPath* files = art.files;
@@ -144,8 +139,18 @@ void draw_lines(ge::ui::DrawList& dl, Q3Loading& loading, const Q3HudArt& art, i
           return ge::classic::content::find_file(*files, path, store);
         });
   }
-  if (loading.letters == nullptr) return;
-  const menu::Q3Letters& letters = loading.letters->words;
+  return loading.letters.get();
+}
+
+namespace {
+
+// The told lines in the packs' capitals over the picture.
+void draw_lines(ge::ui::DrawList& dl, Q3Loading& loading, const Q3HudArt& art, int width,
+                int height) {
+  constexpr float kSize = 0.75f, kCentre = 320, kShadow = 2;
+  const menu::Q3MenuArt* menu_art = q3_loading_letters(loading, art);
+  if (menu_art == nullptr) return;
+  const menu::Q3Letters& letters = menu_art->words;
   const menu::Q3Layout layout = menu::q3_screen({.width = width, .height = height});
   const menu::Q3Pen pen{dl, layout};
   for (const Q3LoadingLine& line : q3_loading_lines(q3_loading_told())) {
