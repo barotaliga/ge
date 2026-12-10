@@ -43,15 +43,19 @@ constexpr double kThingsLightReach = 0.5;
 // THE MODERN LOOK'S PACES (Material::pace): the classic look plays every material at its own
 // pace; the modern look's frame is lit and smooth, and a few of Quake III Arena's materials read
 // wrong at theirs there. The sky's clouds race across a sky lit as a real one (a fifth of their
-// pace); a flame cycles in slow motion beside a fire that flickers (2.5 times its pace, its
+// pace); a flame plays at the game's own flame pace (`flame`, r_fire_speed, in either look; its
 // frames still crossfaded by its own waves); a fireball swells too slowly for a blast (a
 // rocket's frames at 2.4 times their pace, a grenade's at 2, each ball's life the same share
 // shorter: q3_effect_meshes.cpp); the plasma gun's glowing coil churns too fast (half its pace).
-float modern_pace(const br::Material& m) {
+bool is_flame(const br::Material& m) {
+  const std::string_view name = m.name;
+  return name.starts_with("textures/sfx/") && name.find("flame") != std::string_view::npos;
+}
+
+float modern_pace(const br::Material& m, float flame) {
   if (m.sky) return 0.2f;
   const std::string_view name = m.name;
-  if (name.starts_with("textures/sfx/") && name.find("flame") != std::string_view::npos)
-    return 2.5f;
+  if (is_flame(m)) return flame;
   if (name == "rocketexplosion") return 2.4f;
   if (name == "grenadeexplosion") return 2.0f;
   if (name == "models/weapons2/plasma/plasma_glo") return 0.5f;
@@ -103,7 +107,7 @@ struct WorldMaterials {
 void WorldMaterialsDeleter::operator()(WorldMaterials* w) const { delete w; }
 
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
-                                std::span<const uint8_t> file, bool classic) {
+                                std::span<const uint8_t> file, bool classic, float flame_pace) {
   bool known = false;
   if (br::family_of(file, &known) != br::Family::v46 || !known) return nullptr;
   MaterialsReadPtr r(new MaterialsRead);
@@ -112,7 +116,12 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   r->pictures = cc::map_textures(files, name, file, r->store, !classic);
   br::MaterialOptions options;
   options.merge_add = !classic;  // the classic renderer multiplies two layers, never adds them
-  if (!classic) options.pace_of = modern_pace;
+  if (classic)
+    options.pace_of = [flame_pace](const br::Material& m) {
+      return is_flame(m) ? flame_pace : 1.0f;
+    };
+  else
+    options.pace_of = [flame_pace](const br::Material& m) { return modern_pace(m, flame_pace); };
   r->set = cc::open_materials(files, options);
   return r;
 }
