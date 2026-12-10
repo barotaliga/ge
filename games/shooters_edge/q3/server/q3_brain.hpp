@@ -110,6 +110,13 @@ struct Q3BrainArms {
   std::vector<std::string> busy_powers;
   // A capture-the-flag game's flags by their names in the item list, the red team's first.
   std::array<std::string, 2> flags;
+  // The one-flag game's flag, and the obelisks of the obelisk games (red, blue, then the middle
+  // one cubes rise from), by their names in the item list.
+  std::string neutral_flag;
+  std::array<std::string, 3> obelisks;
+  // The held items a team game's bot sets off by what it sees (its class names): the blast that
+  // takes the bot with it, and the shield that holds it still and unhurt.
+  std::string blast, shield;
 };
 
 // Quake III Arena's own rows.

@@ -151,6 +151,8 @@ enum class Q3Task : uint8_t {
   camp_order,   // waits where it was told to
   get_item,     // fetches one item
   kill,         // roams, until it has killed one enemy
+  attack_base,  // goes for the enemy's base (its obelisk, or its flag's place in one-flag)
+  harvest,      // gathers cubes at the middle obelisk
 };
 
 struct Q3TaskState {
@@ -166,6 +168,7 @@ struct Q3TaskState {
   float arrived_at = 0;    // 0: not there yet (1: there, without a word)
   float away_until = 0, away_range = 0;  // defending: off the spot until then, or this far
   float rush_away_until = 0;             // home without its flag there: walking about till then
+  float base_away_until = 0;             // attacking a base, harvesting: off the spot till then
   float keep_from = 0;                   // the distance kept to an accompanied mate
 };
 
@@ -213,6 +216,7 @@ struct Q3Mind {
   float strafe_for = 0, crouch_until = 0, jump_until = 0, chase_attack_until = 0;
   float throttle_wait_until = 0, throttle_shoot_until = 0, weapon_changed_at = 0;
   float teleported_at = 0, unblocked_at = 0, air_at = 0, killed_enemy_at = 0;
+  float set_off_looked_at = 0;  // when it next weighs setting off its blast or shield
   int32_t last_flags = 0;
   int32_t killed = -1;  // the last player it killed
   int32_t health_seen = 0, health_last_thought = 0, hits_last_thought = 0;
@@ -231,6 +235,9 @@ struct Q3Mind {
   float decide_at = 0, roam_until = 0, camped_at = 0;
   float ask_leader_at = 0, lead_at = 0, orders_at = 0, flag_taken_at = 0;
   int32_t mates = 0, carrier = -1;
+  // The one-flag game's flag as it knows it: 0 at home, 1 its team holds it, 2 the enemy does, 3
+  // the enemy dropped it.
+  int32_t neutral_flag = 0;
   gc::Q3PlayerState ps{};
   Q3Mood mood = Q3Mood::none;
   bool view_known = false;
@@ -300,7 +307,7 @@ struct Q3Brains {
   std::vector<Q3ArmKnown> known;  // by weapon number
   // Inventory slots the item list does not name, from the bot folder's inventory header.
   int32_t health_slot = -1, armor_slot = -1, enemy_far_slot = -1, enemy_up_slot = -1,
-          suit_slot = -1, keen_power_slot = -1;
+          suit_slot = -1, keen_power_slot = -1, blast_slot = -1, shield_slot = -1;
   std::vector<int32_t> held_slots;  // by `arms.held`
   std::vector<int32_t> busy_slots;  // by `arms.busy_powers`
   // The chat's numbers from the bot folder's headers: the synonyms' context for a line, the reply
@@ -455,13 +462,19 @@ bool q3_brain_flag_game(const Q3Brains& br);
 int32_t q3_brain_side(const Q3Brains& br, const Q3Mind& m);
 // The flag of side `side` at its base, as a goal; false when the map has none.
 bool q3_brain_flag_goal(const Q3Brains& br, int32_t side, Q3BotGoal& goal);
-// Who does what in a flag game, an order each: by whether each flag is away from its base, how
-// many the team is and how bold its leader is; `mates` come nearest their base first, the carrier
-// among them (-1: none known). A mate given two orders keeps the later.
-enum class Q3FlagRole : uint8_t { defend, take, escort };
+// Who does what in a flag game, an order each (q3_brain_plans.cpp): by whether each flag is away
+// from its base, how many the team is and how bold its leader is; `mates` come nearest their base
+// first, the carrier among them (-1: none known). A mate given two orders keeps the later.
+// Team Arena's add attacking the enemy's base, gathering cubes and getting the one flag back.
+enum class Q3FlagRole : uint8_t { defend, take, escort, attack, harvest, give_back };
 std::vector<std::pair<int32_t, Q3FlagRole>> q3_brain_flag_plan(const std::vector<int32_t>& mates,
                                                                int32_t carrier, bool own_away,
                                                                bool enemy_away, bool bold);
+// The same for Team Arena's games (`game_type`), by the one flag as the leader knows it
+// (`neutral_flag`, as Q3Mind keeps it).
+std::vector<std::pair<int32_t, Q3FlagRole>> q3_brain_arena_plan(const std::vector<int32_t>& mates,
+                                                                int32_t carrier, int32_t game_type,
+                                                                int32_t neutral_flag, bool bold);
 // The routing time from where the mind stands to `area` (0: no route).
 int32_t q3_brain_travel_time(Q3Brains& br, const Q3Mind& m, int32_t area);
 
@@ -474,11 +487,45 @@ Q3TaskGoal q3_brain_task_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& 
 // A flag game's own choices: the flag carried home, a carrier followed, the flag taken or the
 // base defended; while running off a fight only the first.
 void q3_brain_team_goals(Q3Brains& br, Q3Mind& m, bool retreat);
+// Team Arena's team games (q3_brain_arena.cpp): one flag, the obelisks, the cubes.
+// Whether the game is one of them (each needs its own goals).
+bool q3_brain_arena_game(const Q3Brains& br);
+// Their own choices, as q3_brain_team_goals makes the flag game's.
+void q3_brain_arena_goals(Q3Brains& br, Q3Mind& m, bool retreat);
+// The goal of a task in them (`items` when the task is not one of theirs).
+Q3TaskGoal q3_brain_arena_task_goal(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal);
+// Whether the mind carries the one flag, cubes; whether entity `e`'s player carries cubes.
+bool q3_brain_carrying_one_flag(const Q3Brains& br, const Q3Mind& m);
+bool q3_brain_carrying_cubes(const Q3Brains& br, const Q3Mind& m);
+bool q3_brain_carries_cubes(const Q3Brains& br, const Q3BotEntity& e);
+// The obelisk game's enemy obelisk, when it is in sight: its entity (-1: none).
+int32_t q3_brain_obelisk_in_sight(Q3Brains& br, const Q3Mind& m);
+// The base a side's team holds: its flag, or its obelisk in the obelisk games.
+bool q3_brain_base_goal(const Q3Brains& br, int32_t side, Q3BotGoal& goal);
+// The team mate (or the mind itself) carrying the one flag (-1: none known).
+int32_t q3_brain_one_flag_carrier(const Q3Brains& br, const Q3Mind& m);
+// Whether the game has what an order of `task` needs (its flags, its obelisks); a bot told to do
+// what the game cannot hold takes no notice.
+bool q3_brain_order_fits(const Q3Brains& br, Q3Task task);
+// A team game's blast or shield set off in a fight when what it sees calls for it: the blast by an
+// enemy carrier near and no own carrier near, or the enemy's obelisk near in sight; the shield
+// near the enemy's flag or obelisk in sight. True when the bot pressed use.
+bool q3_brain_set_off_held(Q3Brains& br, Q3Mind& m);
+// Whether entity `n` is an obelisk the obelisk game has the mind attack.
+bool q3_brain_is_obelisk(const Q3Brains& br, int32_t n);
+// A call to everyone of the one flag taken, returned or captured; and a player who died holding
+// it (`target`).
+void q3_brain_one_flag_call(Q3Brains& br, Q3Mind& m, int32_t call);
+void q3_brain_one_flag_died(Q3Brains& br, Q3Mind& m, int32_t target);
 // It may go and camp at a near camp spot; true when it set off.
 bool q3_brain_wants_camp(Q3Brains& br, Q3Mind& m);
 // Whether the mind carries a flag, whether entity `e`'s player does.
 bool q3_brain_carrying_flag(const Q3Mind& m);
 bool q3_brain_carries_flag(const Q3BotEntity& e);
+// A task of its own choosing (an order moments ago refused with a shake of the head); a team
+// mate in sight kept near.
+void q3_brain_own_task(Q3Brains& br, Q3Mind& m, Q3Task task, float seconds);
+void q3_brain_keep_near(Q3Brains& br, Q3Mind& m, int32_t mate);
 // The line for what it is doing now ("roaming", "defending" and the rest) and its word.
 void q3_brain_task_line(Q3Brains& br, Q3Mind& m, std::string& kind, std::string& word);
 // A task begun by an order of `asker` (remembered when `remember`), or of its own choosing.

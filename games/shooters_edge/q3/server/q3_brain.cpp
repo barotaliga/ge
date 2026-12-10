@@ -144,6 +144,10 @@ Q3BrainArms q3_brain_arms() {
   bfg.camps = true;
   a.flags[0] = "Red Flag";
   a.flags[1] = "Blue Flag";
+  a.neutral_flag = "Neutral Flag";
+  a.obelisks = {"Red Obelisk", "Blue Obelisk", "Neutral Obelisk"};
+  a.blast = "holdable_kamikaze";
+  a.shield = "holdable_invulnerability";
   chat_rows(a);
   return a;
 }
@@ -259,6 +263,8 @@ bool learn_folder(Q3Brains& br) {
   br.keen_power_slot = item_slot(br, br.arms.keen_power);
   br.held_slots.clear();
   for (const Q3BrainHeld& h : br.arms.held) br.held_slots.push_back(item_slot(br, h.item));
+  br.blast_slot = item_slot(br, br.arms.blast);
+  br.shield_slot = item_slot(br, br.arms.shield);
   br.busy_slots.clear();
   for (const std::string& power : br.arms.busy_powers)
     br.busy_slots.push_back(item_slot(br, power));
@@ -372,11 +378,21 @@ void library_frame(Q3Brains& br, const Q3Server& s) {
 void read_holdings(Q3Brains& br, Q3Mind& m) {
   const gc::Q3PlayerState& ps = m.ps;
   std::fill(m.inventory.begin(), m.inventory.end(), 0);
-  const auto items = gc::q3_items();
+  const auto items = gc::q3_items(br.game != nullptr && br.game->set.team_arena);
+  const int32_t side = q3_brain_side(br, m);
   for (size_t i = 1; i < items.size(); ++i) {
     const gc::Q3Item& it = items[i];
     int32_t count = 0;
     switch (it.kind) {
+      case gc::kQ3ItemPersistantPowerup:
+        count = ps.stats[gc::kQ3StatPersistent] == static_cast<int32_t>(i) ? 1 : 0;
+        break;
+      case gc::kQ3ItemTeam:  // a flag held is its power; cubes are counted for its side's colour
+        if (it.tag > 0)
+          count = ps.powerups[it.tag] != 0 ? 1 : 0;
+        else if (side >= 0 && it.class_name == (side == 0 ? "item_redcube" : "item_bluecube"))
+          count = ps.generic1;
+        break;
       case gc::kQ3ItemWeapon:
         count = (ps.stats[gc::kQ3StatWeapons] >> it.tag) & 1;
         break;
@@ -421,10 +437,13 @@ void read_events(Q3Brains& br, Q3Mind& m) {
         } else if (attacker == m.enemy && target == attacker) {
           m.enemy_suicide = true;
         }
+        q3_brain_one_flag_died(br, m, target);  // an enemy holding the one flag drops it
         break;
       }
       case gc::kQ3EvGlobalTeamSound:
         if (q3_brain_flag_game(br)) q3_brain_flag_call(br, m, s.event_parm);
+        if (br.game->set.game_type == gc::kQ3GameOneFlag)
+          q3_brain_one_flag_call(br, m, s.event_parm);
         break;
       case gc::kQ3EvPlayerTeleportIn:
         br.teleport_spot = {s.origin[0], s.origin[1], s.origin[2]};
