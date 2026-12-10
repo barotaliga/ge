@@ -1025,6 +1025,7 @@ TEST(system_setup_is_four_pages_reached_by_tabs_in_place_of_each_other) {
   const size_t depth = m.stack().size();
   sm::apply_event({.kind = EventKind::activated, .page = "video", .item = "tab:network"}, m, host);
   CHECK(m.top().id == "network" && m.stack().size() == depth);
+  CHECK(m.top().items[static_cast<size_t>(m.top().focus)].id == "tab:network");
   m.page("network")->find("rate")->choice = 2;
   sm::apply_event({.kind = EventKind::changed, .page = "network", .item = "rate"}, m, host);
   CHECK(w.con.cvars().find("rate")->value == "4000");

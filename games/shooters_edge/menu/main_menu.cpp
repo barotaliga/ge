@@ -1476,6 +1476,7 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     if (to != e.page && menu.page(to) != nullptr) {
       menu.close();
       menu.open(to);
+      menu.focus(e.item);  // the new page's own tab, as it would be had it been opened first
     }
     return Outcome::none;
   }
