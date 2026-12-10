@@ -66,6 +66,7 @@
 #include "shooters_edge/labs/team_set.hpp"
 #include "shooters_edge/labs/team_watch.hpp"
 #include "shooters_edge/labs/why_log.hpp"
+#include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/net/qw_team.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 

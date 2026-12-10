@@ -35,12 +35,12 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/search.hpp"
 

@@ -114,6 +114,7 @@
 #include "shooters_edge/client/game_start.hpp"
 #include "shooters_edge/client/gpu_debug.hpp"
 #include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/home_preset.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/install_ask.hpp"
@@ -163,7 +164,6 @@
 #include "shooters_edge/net/remote_rulesets.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -383,7 +383,7 @@ int run_main(int argc, char** argv) {
   cl::ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
   cl::UnderEar under_ear;        // the muffle under water (s_underwater, client/room_ear.hpp)
   cl::add_under_cvars(console, under_ear);
-  cl::NquakePreset nquake;  // cfg_nquake: nQuake's settings under the player's (nquake.hpp)
+  cl::HomePreset nquake;  // the home game's pack under the player's (Quake's cfg_nquake)
   cl::GameBindings bindings{.files = &files,
                             .crosshair = &hud.crosshair,
                             .controls = &controls,
@@ -391,7 +391,7 @@ int run_main(int argc, char** argv) {
                             .items_still = &picture.items_still,
                             .model_shadows = &picture.model_shadows,
                             .flash_blend = &picture.flash_blend,
-                            .nquake = &nquake.on,
+                            .nquake = nquake.on(),
                             .view = &view_settings,
                             .stuff_level = &remote.stuff.level,
                             .frame_cap = &pacing.settings.max_fps,
