@@ -217,8 +217,11 @@ void settle(Turn& t) {
                                                     : gc::kQ3MoveNormal;
   ps.gravity = static_cast<int32_t>(t.g.set.gravity);
   ps.speed = static_cast<int32_t>(t.g.set.worn_speed > 0 ? t.g.set.worn_speed : t.g.set.speed);
-  if (ps.powerups[gc::kQ3PowerHaste])
-    ps.speed = static_cast<int32_t>(static_cast<float>(ps.speed) * gc::kQ3HasteRefire);
+  const float faster = gc::q3_persistent_of(ps.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerScout
+                           ? gc::kQ3ScoutRefire
+                       : ps.powerups[gc::kQ3PowerHaste] ? gc::kQ3HasteRefire
+                                                        : 1;
+  if (faster != 1) ps.speed = static_cast<int32_t>(static_cast<float>(ps.speed) * faster);
 }
 
 void fall(Turn& t, int32_t damage) {
@@ -349,6 +352,7 @@ void count_seconds(Q3Game& g, Q3Ent& e, int32_t msec) {
   Q3Client& c = g.client_of(e);
   for (c.time_residual += msec; c.time_residual >= 1000; c.time_residual -= 1000)
     if (gc::q3_second(c.ps, e.health)) q3_add_event(g, e, gc::kQ3EvPowerupRegeneration, 0);
+  q3_regrow_ammo(c, msec);
 }
 
 void take_turn(Q3Game& g, Q3Ent& e) {
@@ -533,6 +537,9 @@ void q3_client_end_frame(Q3Game& g, Q3Ent& e) {
   if (c.sess.team == gc::kQ3TeamSpectator) return end_spectator_frame(g, e, c);
   const int32_t now = g.level.time;
   std::ranges::replace_if(c.ps.powerups, [now](int32_t until) { return until < now; }, 0);
+  // A persistent power shows as on (the figure's look).
+  if (const int32_t held = gc::q3_persistent_of(c.ps.stats[gc::kQ3StatPersistent]))
+    c.ps.powerups[held] = now;
   if (g.level.intermission_time) return;
 
   suffer_the_place(g, e, c);

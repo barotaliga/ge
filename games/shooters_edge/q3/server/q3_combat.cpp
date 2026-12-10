@@ -223,7 +223,7 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
       .dir = hit.dir && !c.noclip ? *hit.dir : sh::Vec3f{},
       .by_self = own,
       .by_other_player = by_player,
-      .dealer_max_health = by_player ? g.client_of(by).ps.stats[gc::kQ3StatMaxHealth] : 100,
+      .dealer_max_health = by_player ? q3_dealer_most(g.client_of(by).ps) : 100,
       .push_most = static_cast<int32_t>(hit.hits->push_most),
       .knock = hit.knock,
   };
@@ -274,7 +274,7 @@ int32_t strike_thing(const Q3Game& g, const Q3Ent& target, const Q3Ent& by, cons
   if (hit.dir) sh::normalize(*hit.dir);
   if ((target.flags & kQ3FlGodMode) && !(hit.flags & kQ3DamageNoProtection)) return 0;
   const int32_t scaled =
-      by.is_client ? hit.damage * g.client_of(by).ps.stats[gc::kQ3StatMaxHealth] / 100 : hit.damage;
+      by.is_client ? hit.damage * q3_dealer_most(g.client_of(by).ps) / 100 : hit.damage;
   return std::max(scaled, 1);
 }
 
@@ -359,6 +359,7 @@ void q3_die_player(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
     send_flag_home(g, c, false);
   else
     q3_toss_client_items(g, self);
+  q3_drop_persistent(g, self);
   if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, self);
 
   // The scores, for the dead and for whoever watches him.
