@@ -203,9 +203,17 @@ bool item_stands(const cl::DemoState& s, const sb::KeyArea& a) {
   return false;
 }
 
+// A key item taken: which area's, when, and the side of the player nearest its spot then.
+struct Pickup {
+  double t = 0;
+  size_t area = 0;
+  std::string team;
+};
+
 bool from_recording(const std::string& path, const std::string& basedir, const std::string& game,
                     std::vector<Player>& players, std::vector<sb::KeyArea>& areas, std::string& map,
-                    std::vector<Line>& lines, std::vector<ItemClock>& clocks, std::string& error) {
+                    std::vector<Line>& lines, std::vector<ItemClock>& clocks,
+                    std::vector<Pickup>& pickups, std::string& error) {
   map.clear();
   cl::SearchPath files;
   if (!cl::open_game_dir(basedir, game, files, error)) return false;
@@ -255,7 +263,25 @@ bool from_recording(const std::string& path, const std::string& basedir, const s
     for (size_t a = 0; a < areas.size(); a++) {
       const bool stands = item_stands(s, areas[a]);
       if (stands) taken[a] = -1;
-      if (!stands && taken[a] < 0) taken[a] = now;
+      if (!stands && taken[a] < 0) {
+        taken[a] = now;
+        // Its taker: the living player nearest the spot (within reach of a pickup's box).
+        float best = 96 * 96;
+        int who = -1;
+        for (size_t k = 0; k < s.players.size() && k < 32; k++) {
+          const cl::DemoEntity& q = s.players[k];
+          if (!q.present || s.spectator[k] || q.dead || s.names[k].empty()) continue;
+          const sh::Vec3f d = q.origin - areas[a].centre;
+          if (const float dd = sh::dot(d, d); dd < best) {
+            best = dd;
+            who = static_cast<int>(k);
+          }
+        }
+        if (who >= 0) {
+          const auto k = static_cast<size_t>(who);
+          pickups.push_back({now, a, s.teams[k].empty() ? plain(s.names[k]) : plain(s.teams[k])});
+        }
+      }
       const std::string kind = kind_of(areas[a].name);
       for (size_t c = 0; c < kClocks; c++) {
         if (kind != kClockKinds[c]) continue;
@@ -279,7 +305,7 @@ bool from_recording(const std::string& path, const std::string& basedir, const s
           index[k] = static_cast<int>(players.size()) - 1;
         }
       }
-      players[static_cast<size_t>(index[k])].track.push_back({now, p.origin});
+      players[static_cast<size_t>(index[k])].track.push_back({now, p.origin, s.frags[k]});
       players[static_cast<size_t>(index[k])].frags.push_back(s.frags[k]);
     }
   }
@@ -300,16 +326,19 @@ void run(gl::Lab& lab) {
   rules.window_s = std::atof(lab.arg("window").c_str());
   rules.hold_share = std::atof(lab.arg("share").c_str());
   rules.hold_speed = static_cast<float>(std::atof(lab.arg("speed").c_str()));
+  rules.hold_drift = static_cast<float>(std::atof(lab.arg("drift").c_str()));
+  rules.hold_kills = std::atoi(lab.arg("kills").c_str());
   const float radius = static_cast<float>(std::atof(lab.arg("radius").c_str()));
   std::vector<Player> players;
   std::vector<sb::KeyArea> areas;
   std::string map = "made-up", error;
   std::vector<Line> lines;
   std::vector<ItemClock> clocks;
+  std::vector<Pickup> pickups;
   if (demo.empty()) {
     made_up(players, areas);
   } else if (!from_recording(demo, lab.arg("basedir"), lab.arg("game"), players, areas, map, lines,
-                             clocks, error)) {
+                             clocks, pickups, error)) {
     lab.fail("se-roles: " + error,
              "next: pass --demo=<a multiview recording> --basedir=<the folder holding id1>");
     return;
@@ -598,6 +627,44 @@ void run(gl::Lab& lab) {
   lab.metric("said-held", stays > 0 ? static_cast<double>(typed[1][0]) / stays : 0, "share");
   lab.metric("said-near", stays > 0 ? static_cast<double>(typed[1][0] + typed[1][1]) / stays : 0,
              "share");
+  // WHO TAKES THE KEY ITEMS (`--takes`): each key item kind's pickups by the side that won (more
+  // frags at the end) and by the side that lost, a row per kind: map, kind, the winners' pickups,
+  // the losers', the final lead, the players a side, then the seconds the winners and the losers
+  // held its area (`player_roles`). The share the winners take, over many
+  // recordings, says how much an item matters on a map (health, ammunition and the lesser
+  // weapons are no key areas, so never counted).
+  if (const std::string takes_path = lab.arg("takes");
+      !takes_path.empty() && sides.size() == 2 && !sides[0].empty()) {
+    const int lead = sides[0].back().frags - sides[1].back().frags;
+    std::map<std::string, std::array<int, 2>> by_kind;  // [winners, losers]
+    std::map<std::string, std::array<double, 2>> held;  // seconds its area was held, the same
+    for (const Pickup& k : pickups) {
+      if (lead == 0) break;
+      const bool first = k.team == teams[0];
+      if (!first && k.team != teams[1]) continue;
+      by_kind[kind_of(areas[k.area].name)][first == (lead > 0) ? 0 : 1]++;
+    }
+    for (const Player& p : players)
+      for (size_t i = 1; i < p.track.size() && lead != 0; i++)
+        if (const int r = p.roles[i]; r >= 0 && p.track[i].t - p.track[i - 1].t < 1) {
+          const std::string kind = kind_of(areas[static_cast<size_t>(r)].name);
+          held[kind][(p.team == teams[0]) == (lead > 0) ? 0 : 1] += p.track[i].t - p.track[i - 1].t;
+          by_kind.try_emplace(kind, std::array<int, 2>{0, 0});
+        }
+    std::FILE* f = std::fopen(takes_path.c_str(), "a");
+    if (f == nullptr) {
+      lab.fail("se-roles: cannot write " + takes_path, "next: pass --takes=<a writable file>");
+      return;
+    }
+    const size_t per_side = (players.size() + 1) / 2;
+    for (const auto& [kind, n] : by_kind) {
+      const std::array<double, 2> h = held[kind];
+      std::fprintf(f, "%s\t%s\t%d\t%d\t%d\t%zu\t%.1f\t%.1f\n", map.c_str(), kind.c_str(), n[0],
+                   n[1], lead < 0 ? -lead : lead, per_side, h[0], h[1]);
+    }
+    std::fclose(f);
+    lab.metric("pickups", static_cast<double>(pickups.size()), "count");
+  }
   // WHERE-TO-GO ROWS (`--rows`): every 0.5 s, each player's view of the key areas by kind and
   // the area kind he holds 10 s later, the example a "where to hold or go" head learns from. All
   // map-independent: by kind, never by place. Columns: map, player, t, then per kind (ra ya rl lg
@@ -607,7 +674,8 @@ void run(gl::Lab& lab) {
   // the label: the kind held 10 s on (8 roaming); then the timed items' clocks at that moment
   // (quad, pent, ra, ya, mh: seconds since taken, 0 standing, -1 none on the map) and what his
   // teammates last said of each one's place within 30 s (`net_spot_of`: 0 nothing, 1 ours, 2
-  // lost, 3 enemy there, 4 help wanted there, 5 a mate coming).
+  // lost, 3 enemy there, 4 help wanted there, 5 a mate coming); then his side's lead in frags at
+  // the end and what its lead gained over the next minute (a head weighted to winners reads them).
   if (const std::string rows_path = lab.arg("rows"); !rows_path.empty()) {
     struct SaidSpot {
       double t;
@@ -705,7 +773,18 @@ void run(gl::Lab& lab) {
             said[static_cast<size_t>(l.clock)] = l.spot;
         }
         for (const int v : said) row += "\t" + std::to_string(v);
-        row += "\n";
+        // How his side did: its lead in frags at the recording's end, and what its lead gained
+        // over the next minute (to the end when less is left); 0 0 without two sides.
+        int final_lead = 0, gained = 0;
+        if (sides.size() == 2 && !sides[0].empty()) {
+          const size_t ti = p.team == teams[0] ? 0 : 1, last = sides[ti].size() - 1;
+          const auto lead = [&](size_t k) { return sides[ti][k].frags - sides[1 - ti][k].frags; };
+          const size_t at_now = std::min(static_cast<size_t>(now / kStepS + 0.5), last);
+          const size_t at_min = std::min(at_now + static_cast<size_t>(60 / kStepS), last);
+          final_lead = lead(last);
+          gained = lead(at_min) - lead(at_now);
+        }
+        row += "\t" + std::to_string(final_lead) + "\t" + std::to_string(gained) + "\n";
         std::fputs(row.c_str(), f);
         written++;
       }
@@ -839,8 +918,14 @@ const gl::LabSpec kSpec{
         {"window", "20", "how far back a role is judged, s"},
         {"share", "0.5", "the share of that time within an area that holds it"},
         {"speed", "0", "and the average speed there under which it is held, units/s (0: any)"},
+        {"drift", "0",
+         "and the net drift over the window (distance from where he was, over the time) under "
+         "which it is held, units/s (0: any)"},
+        {"kills", "0", "and the kills inside the area over the window it takes (0: none)"},
         {"radius", "512", "an area's radius around its item, units"},
         {"rows", "", "append each player's where-to-go rows to this file (tab-separated)"},
+        {"takes", "",
+         "append each key item kind's pickups by the winning and the losing side to this file"},
         {"where-net", "",
          "with --rows: a trained where head (.genet) asked at every row, scored against the label"},
         {"strategy-rows", "",

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "core/libm/libm.hpp"
 #include "shooterbots/roles.hpp"
 
 namespace sb = ge::shooterbots;
@@ -63,4 +64,29 @@ TEST(members_roles_add_up_to_the_teams_plan) {
   CHECK(p.plan == sb::Plan::take && p.area == 1);
   const std::vector<sb::HeldArea> free = {-1, 0, -1, -1};
   CHECK(sb::team_plan(free, 2).plan == sb::Plan::free);
+}
+
+TEST(a_holder_drifts_little_and_kills_inside_the_area) {
+  // Circling ra at 300 u/s (a 200-unit circle): fast, yet he ends where he began; a kill every 8 s.
+  const auto circling = track(60, [](double s) {
+    const double a = s * 1.5;
+    return ge::shooter::Vec3f{static_cast<float>(200 * ge::core::libm::cos(a)),
+                              static_cast<float>(200 * ge::core::libm::sin(a)), 0};
+  });
+  std::vector<sb::RolePoint> killing = circling;
+  for (sb::RolePoint& p : killing) p.frags = static_cast<int32_t>(p.t / 8);
+  sb::RoleRules drift;
+  drift.hold_drift = 60;
+  CHECK(sb::player_roles(circling, kAreas, drift)[400] == 0);  // circling is holding
+  // Standing at ra 10 s, then running off at 200 u/s: 6 s later still most of the window at ra,
+  // but 1,200 units from where he was 16 s before.
+  const auto leaving = track(40, [](double s) {
+    return ge::shooter::Vec3f{static_cast<float>(s < 10 ? 0 : 200 * (s - 10)), 0, 0};
+  });
+  CHECK(sb::player_roles(leaving, kAreas)[160] == 0);         // near enough by time alone
+  CHECK(sb::player_roles(leaving, kAreas, drift)[160] == -1);  // but leaving
+  sb::RoleRules kills;
+  kills.hold_kills = 1;
+  CHECK(sb::player_roles(circling, kAreas, kills)[400] == -1);  // no kills: not holding
+  CHECK(sb::player_roles(killing, kAreas, kills)[400] == 0);
 }
