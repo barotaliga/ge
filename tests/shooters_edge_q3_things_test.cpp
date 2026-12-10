@@ -26,6 +26,7 @@
 #include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -311,6 +312,34 @@ TEST(a_figure_back_in_the_frame_stands_whole_and_faces_the_way_it_looks) {
   const std::array<float, 2> first = legs_ahead(fresh, 5032, 60, true);
   CHECK(near(back[0], first[0]) && near(back[1], first[1]));
   CHECK(back[0] < 0.6f);
+}
+
+TEST(the_debug_switches_tell_each_figure_set_afresh_and_each_clip_it_starts) {
+  Stage stage;
+  CHECK(stage.open());
+  stage.picture.q3fx.debug_anim = stage.picture.q3fx.debug_position = true;
+  sc::q3_things_said().clear();
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure figure = standing(3, 0, 64);
+  figure.pose.view = {0, 90, 0};
+  scene.figures.push_back(figure);
+  stage.frame(scene);
+  CHECK(sc::q3_things_said().size() == 1u);
+  CHECK(sc::q3_things_said()[0] == "3 figure set afresh facing 90\n");
+  scene.time_ms = 5016;
+  scene.figures[0].pose.legs_anim = ge::classic::kQ3LegsWalk;
+  stage.frame(scene);
+  CHECK(sc::q3_things_said().size() == 2u);
+  CHECK(sc::q3_things_said()[1] ==
+        "3 figure starts animation " + std::to_string(ge::classic::kQ3LegsWalk) + "\n");
+  // Switched off, nothing is said.
+  stage.picture.q3fx = {};
+  scene.time_ms = 5032;
+  scene.figures[0].pose.legs_anim = ge::classic::kQ3LegsIdle;
+  stage.frame(scene);
+  CHECK(sc::q3_things_said().size() == 2u);
+  sc::q3_things_said().clear();
 }
 
 TEST(a_figure_that_was_not_read_wears_one_that_was) {
