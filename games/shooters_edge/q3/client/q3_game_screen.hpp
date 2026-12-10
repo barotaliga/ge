@@ -68,6 +68,7 @@ class Q3GameScreen final : public GameScreen {
   void pictures(const ClassicPictures& pics) override;
   // The lens held at 90 degrees across where the game holds it: over the scores at a match's end,
   // and on a server whose rules fix it for everyone (its `dmflags` 16). Otherwise the player's.
+  // With the eye in water, slime or lava the lens breathes slowly (q3_wet_lens).
   bool demo_fov_y(const DemoState& ds, double own, bool recording, int width, int height,
                   double& out) const override;
 
@@ -108,8 +109,10 @@ class Q3GameScreen final : public GameScreen {
   Q3HudFigures hosted_figures_;  // its HUD's models turned, each drawn when it changes
   const net::Q3ServerStream* hosted_stream_ = nullptr;
   int hosted_time_ = 0, hosted_width_ = 0, hosted_height_ = 0;
-  // The map the module traces through, read again when the stream names another.
-  std::unique_ptr<server::Q3MapLevel> hosted_level_;
+  // The map the module traces through and the lens asks the eye's liquid of, read again when the
+  // stream names another (`level_named`: one with no tracer when the packs hold no such map).
+  mutable std::unique_ptr<server::Q3MapLevel> hosted_level_;
+  const server::Q3MapLevel& level_named(const std::string& map) const;
   ge::classic::content::MaterialSet materials_;
   bool materials_read_ = false;
   int last_time_ = 0, last_client_ = -1;

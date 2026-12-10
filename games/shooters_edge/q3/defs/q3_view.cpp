@@ -9,6 +9,7 @@
 
 #include <algorithm>
 
+#include "core/libm/libm.hpp"
 #include "shooters_edge/classic/stride_view.hpp"
 
 namespace ge::classic {
@@ -86,6 +87,11 @@ double q3_zoom_lens(double from, double to, double since) {
   constexpr double kEaseS = 0.15;
   if (since < 0 || since >= kEaseS) return to;
   return from + (to - from) * (since / kEaseS);
+}
+
+double q3_wet_lens(double time_s) {
+  constexpr double kBreathsPerS = 0.4, kWidestDeg = 1, kTau = 6.28318530717958647692;
+  return kWidestDeg * ge::core::libm::sin(time_s * kBreathsPerS * kTau);
 }
 
 }  // namespace ge::classic
