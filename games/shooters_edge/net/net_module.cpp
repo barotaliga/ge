@@ -34,4 +34,9 @@ const JoinedEnd* joined_end(const Remote& r) {
 
 const NetModule* window_module(const Remote& r) { return r.game ? r.game() : nullptr; }
 
+const NetModule* home_net_module() {
+  const std::span<const NetModule* const> all = net_modules();
+  return all.empty() ? nullptr : all.front();
+}
+
 }  // namespace shooters_edge::net

@@ -20,6 +20,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
+#include "shooters_edge/q1/net/qw_browse.hpp"
 #include "shooters_edge/q1/net/qw_ext.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
@@ -163,6 +164,14 @@ const NetModule q1_net_module{
     .remote_status = &q1_remote_status,
     .remote_teleporters = &no_teleporters,
     .remote_world = &no_world,
+    .asks = {.query = &qw_query,
+             .routes = &qw_route_query,
+             .lan_first = kLanFirstPort,
+             .lan_last = kLanLastPort,
+             .master_port = kQwMasterPort,
+             .rcon = &qw_rcon,
+             .read_rcon = &qw_read_print,
+             .install_masters = &qw_install_masters},
     .quirks =
         {
             .client_port = false,
