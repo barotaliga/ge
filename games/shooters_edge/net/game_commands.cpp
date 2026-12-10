@@ -15,7 +15,6 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/qw_admin.hpp"
 
 namespace shooters_edge::net {
 
@@ -52,7 +51,7 @@ std::string keep_favourite(ge::console::Console& con, const Remote& r) {
 void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r) {
   using Con = ge::console::Console;
   using Args = ge::console::Args;
-  add_admin_commands(con, l, r);
+  home_listen_commands(con, l, r);  // the home game's administrator's words
   con.add_command("cmd", "cmd <line>: Sends the line to the game's rules as your own command.",
                   [&l, &r](Con& c, const Args& a) {
                     const std::string line = a.rest(0);

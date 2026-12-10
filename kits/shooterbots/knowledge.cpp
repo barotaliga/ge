@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_team_test.cpp
 #include "shooterbots/knowledge.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -208,6 +209,13 @@ void map_weights(Fighter& f) {
         break;
     }
   }
+  // (`itemworth`) WHAT WINNERS TAKE: where the game's book has the winners' share of an item's
+  // pickups on this map (a duel's, or a team game's once the player is on a team), its weight is
+  // that share against an even half: 0.72 rates it 1.44, 0.37 rates it 0.74.
+  if (!f.features[sb::Feature::itemworth]) return;
+  for (ItemSpot& it : f.items)
+    if (const float won = f.team != nullptr ? it.won_team : it.won_duel; won > 0)
+      it.weight = std::clamp(won / 0.5f, 0.7f, 1.6f);
 }
 
 ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me, sh::Vec3f eye,

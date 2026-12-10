@@ -126,6 +126,7 @@ struct Q3DemoView final : DemoModuleView {
   int32_t red_flag = -1, blue_flag = -1;              // a flag's state 0..2 in a flag game
   int32_t vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
   std::string vote_text;
+  std::string motd;  // the server's message of the day ("": none)
   // The map materials the rules swap now, as the server sends them ("from=to:time@" each:
   // classic/app/q3_map_places.hpp reads it).
   std::string material_swaps;
@@ -164,8 +165,8 @@ void q3_view_late(const DemoModuleView& to, float late_s, std::shared_ptr<DemoMo
 const Q3DemoView* q3_demo_view(const DemoState& ds);
 
 // The config strings a client's game reads, past the two every game of the protocol has.
-inline constexpr int kQ3CsMusic = 2, kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSounds = 288,
-                     kQ3CsPlayers = 544;
+inline constexpr int kQ3CsMusic = 2, kQ3CsMessage = 3, kQ3CsMotd = 4, kQ3CsModels = 32,
+                     kQ3CsSounds = 288, kQ3CsPlayers = 544;
 // The match's words: the warm-up, the two scores, a vote (when, what, yes, no), the clock's zero
 // and the flags' states.
 inline constexpr int kQ3CsWarmUp = 5, kQ3CsScores1 = 6, kQ3CsScores2 = 7, kQ3CsVoteTime = 8,

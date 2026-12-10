@@ -677,6 +677,199 @@ TEST(the_base_game_knows_no_one_flag) {
   CHECK(gc::q3_items().size() == 36 && gc::q3_items(true).size() == 52);
 }
 
+// Team Arena's goal games: each side's obelisk beside its flag, the middle one between.
+std::string obelisk_map() {
+  return std::string(kFlags) + R"({
+"classname" "team_redobelisk"
+"origin" "-400 200 0"
+}
+{
+"classname" "team_blueobelisk"
+"origin" "400 200 0"
+}
+{
+"classname" "team_neutralobelisk"
+"origin" "0 -300 0"
+}
+)";
+}
+
+// The goal standing at a side's marker: its slot, -1 when there is none.
+int goal_of(const Match& m, int32_t team) {
+  for (int n = 0; n < gc::kQ3MaxEntities; ++n) {
+    const sv::Q3Ent& e = m.g.ents[n];
+    if (e.in_use && e.activator >= 0 && e.spawn_flags == team &&
+        (e.die == sv::Q3Die::obelisk || e.touch == sv::Q3Touch::obelisk))
+      return n;
+  }
+  return -1;
+}
+
+TEST(an_obelisk_is_hurt_only_by_the_other_side_grows_back_falls_and_stands_again) {
+  Match m;
+  m.g.set.game_type = gc::kQ3GameObelisk;
+  m.g.set.team_arena = true;
+  m.start(obelisk_map());
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.type(0, "team red");
+  m.type(1, "team blue");
+  m.frame(4);
+  const int blue = goal_of(m, gc::kQ3TeamBlue);
+  CHECK(blue >= 0 && goal_of(m, gc::kQ3TeamFree) < 0);  // no middle goal in Overload
+  sv::Q3Ent& goal = m.g.ents[blue];
+  const sv::Q3Ent& marker = m.g.ents[goal.activator];
+  CHECK(goal.health == 2500 && goal.r.origin.z < 1.0f && marker.s.model2 == 255);
+  // Its own side's hit leaves it whole.
+  sv::q3_damage(m.g, goal, {.damage = 100, .means = gc::kQ3MeansRailgun, .attacker = 1});
+  CHECK(goal.health == 2500);
+  // The other side's hurts it and earns a tenth as points.
+  const int32_t before = m.g.clients[0].ps.persistant[gc::kQ3PersScore];
+  sv::q3_damage(m.g, goal, {.damage = 100, .means = gc::kQ3MeansRailgun, .attacker = 0});
+  CHECK(goal.health == 2400 && marker.s.frame == 1 && marker.s.model2 == 2400 * 255 / 2500);
+  CHECK(m.g.clients[0].ps.persistant[gc::kQ3PersScore] == before + 10);
+  m.frame(21);  // a second: it grows back 15
+  CHECK(goal.health == 2415 && marker.s.frame == 0);
+  // Destroyed: a point to red, a capture's points to Anna, down for ten seconds.
+  sv::q3_damage(m.g, goal, {.damage = 5000, .means = gc::kQ3MeansRailgun, .attacker = 0});
+  CHECK(m.g.level.team_scores[gc::kQ3TeamRed] == 1 && !goal.take_damage && marker.s.frame == 2);
+  CHECK(m.g.clients[0].ps.persistant[gc::kQ3PersCaptures] == 1);
+  CHECK(m.g.clients[0].ps.persistant[gc::kQ3PersScore] >= before + 10 + 100);
+  m.frame(205);
+  CHECK(goal.take_damage && goal.health == 2500 && marker.s.frame == 0);
+}
+
+TEST(a_harvest_cube_rises_from_the_middle_is_gathered_and_brought_in) {
+  Match m;
+  m.g.set.game_type = gc::kQ3GameHarvester;
+  m.g.set.team_arena = true;
+  m.start(obelisk_map());
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.type(0, "team red");
+  m.type(1, "team blue");
+  m.frame(4);
+  CHECK(goal_of(m, gc::kQ3TeamFree) == m.g.level.middle_obelisk && m.g.level.middle_obelisk >= 0);
+  m.place(0, {0, 300, 24}, 0);
+  m.place(1, {-200, -100, 24}, 0);
+  m.frame(2);
+  // Bo kills Anna: a red cube comes up out of the middle and lies there.
+  sh::Vec3f up{0, 0, 1};
+  sv::q3_damage(
+      m.g, m.g.ents[0],
+      {.damage = 500, .means = gc::kQ3MeansRailgun, .inflictor = 1, .attacker = 1, .dir = &up});
+  m.frame(40);
+  const int32_t cube = sv::q3_find_class(m.g, -1, "item_redcube");
+  CHECK(cube >= 0 && m.g.ents[cube].spawn_flags == gc::kQ3TeamRed);
+  // Bo gathers it and brings it into red's obelisk.
+  m.place(1, m.g.ents[cube].r.origin + sh::Vec3f{0, 0, 10}, 0);
+  m.frame(2);
+  CHECK(m.g.clients[1].ps.generic1 == 1 && !m.g.ents[cube].in_use);
+  m.place(1, {-400, 200, 24}, 0);
+  m.frame(2);
+  CHECK(m.g.clients[1].ps.generic1 == 0);
+  CHECK(m.g.level.team_scores[gc::kQ3TeamBlue] == 1);
+  CHECK(m.g.clients[1].ps.persistant[gc::kQ3PersCaptures] == 1);
+  CHECK(m.sent(-1, "print \"Bo^7 brought in 1 skulls.\n\""));
+}
+
+// The entities of a class in use.
+std::vector<int32_t> of_class(const sv::Q3Game& g, std::string_view name) {
+  std::vector<int32_t> out;
+  for (int32_t n = gc::kQ3MaxClients; n < g.level.entity_count; ++n)
+    if (g.ents[n].in_use && g.ents[n].class_name == name) out.push_back(n);
+  return out;
+}
+
+// Anna holds `weapon` and fires it once.
+void fire_once(Match& m, int32_t weapon) {
+  m.held[0].weapon = static_cast<uint8_t>(weapon);
+  m.frame(20);
+  CHECK(m.g.clients[0].ps.weapon == weapon);
+  m.held[0].buttons = gc::kQ3ButtonAttack;
+  m.frame();
+  m.held[0].buttons = 0;
+}
+
+TEST(the_nailgun_throws_a_spread_and_the_chaingun_fires_fast) {
+  Match m;
+  m.g.set.cheats = true;
+  m.g.set.team_arena = true;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.type(0, "give all");
+  m.place(0, {-200, 0, 24}, 0);
+  m.place(1, {-100, 0, 24}, 180);
+  const int32_t health = m.g.ents[1].health;
+  fire_once(m, gc::kQ3Nailgun);
+  CHECK(m.g.clients[0].accuracy_shots == gc::kQ3NailCount);
+  CHECK(!of_class(m.g, "nail").empty() || m.g.ents[1].health < health);
+  m.frame(4);
+  CHECK(m.g.ents[1].health < health - 20);  // more than one nail found him
+  CHECK(m.g.log.find("by MOD_NAIL") != std::string::npos || m.g.ents[1].health > 0);
+  // The chaingun waits 30 ms between shots: a held trigger fires every frame of 50.
+  m.held[0].weapon = gc::kQ3Chaingun;
+  m.frame(40);  // the nailgun's second, then the switch
+  const int32_t shots = m.g.clients[0].accuracy_shots;
+  m.held[0].buttons = gc::kQ3ButtonAttack;
+  m.frame(10);
+  m.held[0].buttons = 0;
+  CHECK(m.g.clients[0].accuracy_shots - shots == 10);
+}
+
+TEST(a_mine_sticks_arms_and_bursts_on_whom_it_finds_but_spares_its_owner) {
+  Match m;
+  m.g.set.cheats = true;
+  m.g.set.team_arena = true;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.type(0, "give all");
+  m.place(0, {-450, 0, 24}, 0);
+  m.place(1, {300, 300, 24}, 0);
+  fire_once(m, gc::kQ3ProxLauncher);
+  m.frame(10);
+  std::vector<int32_t> mines = of_class(m.g, "prox mine");
+  CHECK(mines.size() == 1);
+  sv::Q3Ent& mine = m.g.ents[mines[0]];
+  CHECK(mine.think == sv::Q3Think::mine_arm && mine.s.pos.kind == gc::kQ3TrStationary);
+  CHECK(!mine.take_damage);
+  m.frame(40);  // armed: it ticks and watches
+  CHECK(mine.take_damage && mine.s.loop_sound != 0 &&
+        of_class(m.g, "proxmine_trigger").size() == 1);
+  // Its owner walks over it: it goes off and leaves him whole.
+  const sh::Vec3f under = mine.r.origin;
+  m.place(0, under + sh::Vec3f{40, 0, 24}, 0);
+  m.frame();
+  CHECK(of_class(m.g, "proxmine_trigger").empty() && mine.s.loop_sound == 0);
+  const int32_t anna = m.g.ents[0].health;
+  m.place(1, under + sh::Vec3f{-40, 0, 24}, 0);
+  const int32_t bo = m.g.ents[1].health;
+  m.frame(20);
+  CHECK(of_class(m.g, "prox mine").empty());
+  CHECK(m.g.ents[0].health >= anna - 1);  // a second's count-down at most
+  CHECK(m.g.ents[1].health < bo - 30);
+  // One fired into a player sticks to him unseen, ticks, and bursts on him ten seconds later.
+  m.place(0, {-300, 0, 24}, 0, 10);
+  m.place(1, {-200, 0, 24}, 180);
+  m.frame(40);
+  m.type(1, "give health");
+  m.held[0].buttons = gc::kQ3ButtonAttack;
+  m.frame();
+  m.held[0].buttons = 0;
+  m.frame(4);
+  CHECK(m.g.clients[1].ps.entity_flags & gc::kQ3EfTicking);
+  mines = of_class(m.g, "prox mine");
+  CHECK(mines.size() == 1 && m.g.ents[mines[0]].think == sv::Q3Think::mine_on_player);
+  m.frame(210);
+  CHECK(of_class(m.g, "prox mine").empty() && !(m.g.clients[1].ps.entity_flags & gc::kQ3EfTicking));
+  CHECK(m.g.log.find("Anna killed Bo by MOD_PROXIMITY_MINE") != std::string::npos ||
+        m.g.ents[1].health < 100);
+}
+
 TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
   Match m;
   m.g.set.cheats = true;

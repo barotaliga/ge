@@ -235,6 +235,7 @@ void teleport_away(Turn& t) {
     q3_throw_power(t.g, t.e, item, flag, 0);
     ps.powerups[flag] = 0;
   }
+  if (t.g.set.game_type == gc::kQ3GameHarvester) q3_drop_cubes(t.g, t.e);
   sh::Vec3f origin, angles;
   q3_select_spawn_point(t.g, gc::q3_vec(ps.origin), origin, angles);
   q3_teleport_player(t.g, t.e, origin, angles);
@@ -542,6 +543,8 @@ void q3_client_end_frame(Q3Game& g, Q3Ent& e) {
   c.ps.stats[gc::kQ3StatHealth] = e.health;
   const bool frying = e.water_level && (e.water_type & kGoo);
   c.ps.loop_sound = frying ? g.level.sound_fry : 0;
+  if (c.ps.entity_flags & gc::kQ3EfTicking)  // a mine stuck on him
+    c.ps.loop_sound = q3_sound_index(g, "sound/weapons/proxmine/wstbtick.wav");
   show(g, e, c);
   share_predicted_event(g, c.ps);
 }

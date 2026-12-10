@@ -24,6 +24,7 @@
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_host.hpp"
+#include "shooters_edge/q3/client/q3_connect.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
@@ -62,6 +63,8 @@ class Q3GameScreen final : public GameScreen {
                      const ge::hud::CrosshairSettings* crosshair) override;
   void scores_key(bool held) override { key_down = held; }
   bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map, int width,
+                    int height) override;
+  bool draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, double t, int width,
                     int height) override;
   int view_size() const override { return view_share; }
   // classic-enhance's cache under scr_upscale (`pics.cache`, ClassicPictures), else the packs'

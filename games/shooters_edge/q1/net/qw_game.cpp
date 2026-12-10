@@ -1,5 +1,4 @@
-// Shooter's Edge's playable dedicated server, defined: the mod's server made from the settings,
-// its map loaded, the QuakeWorld endpoint started on the port the core hands it.
+// The QuakeWorld dedicated server: the mod's server, its map, the endpoint on the core's port.
 //
 // ge:summary Shooter's Edge's playable dedicated server's definitions: create, serve, the frames
 // ge:keywords qw_game serve net_frame create status
@@ -45,7 +44,6 @@
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/server_words.hpp"
-#include "shooters_edge/net/sheet.hpp"
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_admin.hpp"
@@ -60,6 +58,8 @@
 #include "shooters_edge/q1/net/qw_qtv.hpp"
 #include "shooters_edge/q1/net/qw_referee.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_sheet.hpp"
+#include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/dedicated.hpp"
@@ -147,7 +147,7 @@ struct Game {
   // The logins (sv_login, qw_login.hpp; null: none asked and no service handed in).
   std::unique_ptr<QwLogin> login;
   // The match tallied each frame; the last one's report, taken once by `match_report`.
-  MatchTally tally;
+  MatchTally tally{&qw_stats_game()};
   CheatWatch cheats;     // the speed check's cuts scored (qw_cheats.hpp), into the report
   StatsEyes stats_eyes;  // the weapon stats' last frame (qw_stats.hpp)
   ge::net::MatchReport report;
@@ -818,7 +818,7 @@ bool vote_check(void* ctx, std::string_view name, std::string_view value, gs::Vo
 
 // The settings sheet (sheet.hpp) as the server stands now, and sent to everyone keeping it.
 void sheet_rows(const Game& g, gs::SettingsSheet& out) {
-  QwSheetFacts f;
+  RulesSheetFacts f;
   f.rules = all_rules();
   f.value = [&g](std::string_view name) {
     if (const auto it = g.settings.rules.find(std::string(name)); it != g.settings.rules.end())
@@ -829,9 +829,9 @@ void sheet_rows(const Game& g, gs::SettingsSheet& out) {
   f.fixed = [](std::string_view name) { return is_endpoint_rule(std::string(name)); };
   f.vote = &g.vote.settings;
   f.map = g.map ? g.map->name : std::string();
-  f.players = g.qw.get();
   if (g.qw) f.ruleset = g.qw->cfg.ruleset;
-  qw_sheet_rows(f, out);
+  rules_sheet_rows(f, out);
+  if (g.qw) qw_sheet_aids(*g.qw, f.vote, out);
 }
 void sheet_resend(Game& g) {
   if (g.sheet_watchers == 0 || !g.qw) return;
@@ -1145,7 +1145,7 @@ void home_turn(Game& g) {
 void end_match(Game& g) {
   TallyFacts f;
   f.teams = rule_number(g, "teamplay") != 0;
-  f.mode = qw_mode(f.teams, false, g.settings.maxclients);
+  f.mode = match_mode(f.teams, false, g.settings.maxclients);
   f.fraglimit = rule_number(g, "fraglimit");
   f.timelimit = rule_number(g, "timelimit");
   f.stopped = g.rules->map_stopped;
@@ -1568,13 +1568,13 @@ uint8_t move_buttons(void* ctx, int slot, uint8_t buttons) {
   if (!tell.empty() && g.qw) client_print(*g.qw, slot, 2, tell);
   return buttons;
 }
-// The stats words the mod left (qw_stats.hpp `qw_stats_words`).
+// The stats words the mod left (net/tally.hpp `tally_stats_words`).
 bool stats_after(void* ctx, int slot, const std::string& line) {
   Game& g = *static_cast<Game*>(ctx);
   if (!g.qw || sv::qc_of(g.rules) == nullptr) return false;
   std::string out;
-  if (!qw_stats_words(g.tally, g.last_stats, g.rules->world, slot, rule_number(g, "teamplay") != 0,
-                      line, out))
+  if (!tally_stats_words(g.tally, g.last_stats, g.rules->world, slot,
+                         rule_number(g, "teamplay") != 0, line, out))
     return false;
   client_print(*g.qw, slot, 2, out + "\n");
   return true;
@@ -1792,8 +1792,8 @@ void fill_status(const void* g, ge::net::Status& st) {
     const ge::console::Cvar* v = game.rules ? game.rules->cvars.find(name) : nullptr;
     return v ? std::atoi(v->value.c_str()) : 0;
   };
-  st.mode =
-      qw_mode(number("teamplay") != 0, game.coop || number("coop") != 0, game.settings.maxclients);
+  st.mode = match_mode(number("teamplay") != 0, game.coop || number("coop") != 0,
+                       game.settings.maxclients);
   if (!game.held_map.empty()) st.phase = ge::net::StatusPhase::intermission;
   for (const char* name : {"fraglimit", "timelimit"}) {
     st.keys.emplace_back(name, std::to_string(number(name)));
