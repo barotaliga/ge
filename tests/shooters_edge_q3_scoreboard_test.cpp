@@ -201,4 +201,31 @@ TEST(a_lines_marker_is_a_flag_a_bots_skill_a_handicap_or_a_tournaments_record) {
   CHECK(line_with(ops, "0/0").y == 158);  // the flag's line has none; the bot's at its height
 }
 
+TEST(the_watchers_board_is_black_with_giant_lines_the_players_in_slot_order) {
+  hud::Q3BoardInput in = board(3);
+  in.rows[0].client = 5;  // the leader joined last
+  in.rows[2].team = 3;    // a watcher is not listed
+  Ops ops;
+  hud::q3_watcher_board_layout(in, "", 125'400, ops);
+  CHECK(ops.front().kind == Kind::fill && ops.front().w == 640 && ops.front().h == 480);
+  CHECK(ops.front().tint.r == 0 && ops.front().tint.a == 1);
+  const hud::Q3HudOp& title = line_with(ops, "Scoreboard");
+  CHECK(title.y == 8 && title.x == 160.0F && title.w == 32 && title.h == 48);
+  CHECK(title.shadow && title.one_colour);
+  CHECK(line_with(ops, "2:05").y == 64);
+  // Slot 1 (score 19) first at 160, slot 5 (score 20) under it; the scores end at 632.
+  const std::string first_name = in.rows[1].name, second_name = in.rows[0].name;
+  CHECK(line_with(ops, first_name).y == 160 && line_with(ops, first_name).x == 8);
+  CHECK(line_with(ops, second_name).y == 224);
+  CHECK(line_with(ops, "19").x == 632 - 2 * 32 && line_with(ops, "19").y == 160);
+  CHECK(count(ops, Kind::text) == 2 + 2 * 2);
+  // A team game: the two teams; the server's message of the day as the title.
+  in.game_type = 4, in.red = 3, in.blue = 12;
+  ops.clear();
+  hud::q3_watcher_board_layout(in, "Welcome", 0, ops);
+  CHECK(line_with(ops, "Welcome").y == 8 && line_with(ops, "0:00").y == 64);
+  CHECK(line_with(ops, "Red Team").y == 160 && line_with(ops, "Blue Team").y == 224);
+  CHECK(line_with(ops, "12").y == 224 && line_with(ops, "12").x == 632 - 64);
+}
+
 }  // namespace
