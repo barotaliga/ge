@@ -17,12 +17,14 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "console/console.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/join_shown.hpp"
 #include "shooters_edge/client/rules_view.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "ui/draw.hpp"
@@ -123,6 +125,13 @@ class GameScreen {
     (void)dl, (void)game, (void)map, (void)width, (void)height;
     return false;
   }
+  // While a server of the game `shown.game` is joined and before its level loads, the game's own
+  // connecting screen over the whole screen at `t` seconds; false: drawn nothing.
+  virtual bool draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, double t, int width,
+                            int height) {
+    (void)dl, (void)shown, (void)t, (void)width, (void)height;
+    return false;
+  }
   // The letters and the scale of the bar drawn last, which the chat lines under it are written
   // in; null: none.
   virtual const ge::ui::Image* chat_font() { return nullptr; }
@@ -146,6 +155,11 @@ GameScreens make_game_screens(const ScreenSetup& setup);
 // The first screen's loading picture that draws one (`draw_loading`); false: none did.
 bool draw_screens_loading(const GameScreens& screens, ge::ui::DrawList& dl, std::string_view game,
                           std::string_view map, int width, int height);
+
+// The first screen's connecting screen that draws one (`draw_joining`); false: none did, or
+// nothing is on its way in (`shown` empty).
+bool draw_screens_joining(const GameScreens& screens, ge::ui::DrawList& dl,
+                          const std::optional<JoinShown>& shown, double t, int width, int height);
 
 void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& view_size,
                    bool keys_free = false, const ControlSettings* keys = nullptr);
