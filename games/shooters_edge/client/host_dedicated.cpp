@@ -45,20 +45,29 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
 }
 
 void add_window_dedicated(ge::console::Console& con, const std::string& prefs,
-                          const std::string& root, std::string_view game_id) {
-  if (prefs.empty()) return;
+                          const std::string* root, const profiles::GameProfile* const* game) {
+  if (prefs.empty() || root == nullptr || game == nullptr) return;
   DedicatedHost host;
   host.program = gs::program_path(gs::self_dir(nullptr), "sesv");
-  host.root = root;
   host.state = (std::filesystem::path(prefs) / "cli").string();
   host.logs = (std::filesystem::path(prefs) / "logs").string();
-  const profiles::GameProfile& game = profiles::game_or_quake(game_id);
-  if (&game != &profiles::q1_game()) host.base_game = game.id;  // the profile's: it outlives us
-  host.only = game.module_rules;
+  host.now = [root, game](DedicatedHost& h) {
+    h.root = *root;
+    const profiles::GameProfile& loaded = *game != nullptr ? **game : profiles::q1_game();
+    h.base_game = &loaded != &profiles::q1_game() ? loaded.id : std::string_view();
+    h.only = loaded.module_rules;
+  };
   add_dedicated_commands(con, host);
 }
 
 namespace {
+
+// `host` with the window's game and install as they stand now (DedicatedHost::now).
+DedicatedHost current(const DedicatedHost& host) {
+  DedicatedHost h = host;
+  if (h.now) h.now(h);
+  return h;
+}
 
 // The match `a` names (a map, then rules and values) started on this machine's own server, or the
 // running one changed to it, and joined. `word` is the server's word for the map: `map`, or the
@@ -130,18 +139,22 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
       "hostdedicated <map> [<setting> <value>]...: Starts this game's own server program on this "
       "machine with those settings, and joins it.",
       [host](ge::console::Console& c, const ge::console::Args& a) {
-        host_match(c, host, a, "map");
+        host_match(c, current(host), a, "map");
       });
-  if (host.only)
-    con.add_command(
-        "hostspmap",
-        "hostspmap <map> [<setting> <value>]...: Starts a single-player arena on this game's own "
-        "server on this machine, and joins it.",
-        [host](ge::console::Console& c, const ge::console::Args& a) {
-          host_match(c, host, a, "spmap");
-        });
+  con.add_command(
+      "hostspmap",
+      "hostspmap <map> [<setting> <value>]...: Starts a single-player arena on this game's own "
+      "server on this machine, and joins it.",
+      [host](ge::console::Console& c, const ge::console::Args& a) {
+        const DedicatedHost h = current(host);
+        if (!h.only) {
+          c.print("This game has no single-player arenas of its own server's.");
+          return;
+        }
+        host_match(c, h, a, "spmap");
+      });
   con.set_command_related("hostdedicated", "stopdedicated");
-  if (host.only) con.set_command_related("hostspmap", "hostdedicated hostline");
+  con.set_command_related("hostspmap", "hostdedicated hostline");
   con.add_command(
       "stopdedicated", "stopdedicated: Stops the server this computer started from the host page.",
       [host](ge::console::Console& c, const ge::console::Args&) {
