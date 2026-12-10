@@ -664,6 +664,7 @@ void pass(Game& g, int64_t now_us) {
   }
   // Resting or standing under a window's menu, no brain runs either.
   const bool bots_think = g.own_bots && !g.serve.resting && !g.serve.paused;
+  g.bots.commands.clear();
   if (bots_think) q3_serve_bots_before(g.bots, g.serve, now_us);
   q3_serve_frame(g.serve, now_us);
   if (bots_think) {
@@ -1384,10 +1385,12 @@ const gs::ServerGame& make() {
     s.player_view = [](const void* state, int player, std::vector<uint8_t>& out) {
       q3_serve_player_view(of(state).serve, player, out);
     };
-    // The players' commands the last frame handed the rules, for the recording's commands track.
+    // The players' commands the last frame handed the rules (the clients', then the server's own
+    // bots'), for the recording's commands track.
     s.tv_commands = [](const void* state, std::vector<ge::replay::PlayerCommand>& out) {
-      const Q3Serve& serve = of(state).serve;
-      out.insert(out.end(), serve.commands.begin(), serve.commands.end());
+      const Game& g = of(state);
+      out.insert(out.end(), g.serve.commands.begin(), g.serve.commands.end());
+      out.insert(out.end(), g.bots.commands.begin(), g.bots.commands.end());
     };
     // The weapons a command names (`PlayerCommand::weapon`, `fired`), numbered as the game's own.
     s.command_weapons =

@@ -676,9 +676,12 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
   facts.game_folder = end.game_folder;
   facts.min_ping = end.config.min_ping;
   facts.max_ping = end.config.max_ping;
-  for (const Q3ServerSlot& slot : end.slots)
-    if (slot.state >= Q3SlotState::connected)
+  for (size_t n = 0; n < end.slots.size(); n++) {
+    const Q3ServerSlot& slot = end.slots[n];
+    const bool bot = n < 64 && ((end.bots >> n) & 1U) != 0;
+    if (slot.state >= Q3SlotState::connected || bot)
       facts.players.push_back({slot.score, slot.ping, slot.name});
+  }
   return facts;
 }
 

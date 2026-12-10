@@ -78,6 +78,10 @@ void q3_serve_bots_open(Q3ServeBots& b, Q3Serve& serve, const ge::console::Cvars
   Q3ServeBots* bp = &b;
   Q3Serve* sp = &serve;
   serve.rejoin = [bp, sp](bool restart) { rejoin(*bp, *sp, restart); };
+  // Each bot's command runs as the clients' do, and is kept for the broadcast and recordings.
+  rules_of(b).hand_over = [bp, sp](int slot, const ge::classic::Q3Command& cmd) {
+    q3_serve_command(*sp, slot, cmd, bp->commands);
+  };
 }
 
 bool q3_serve_bots_add(Q3ServeBots& b, Q3Serve& serve, std::string_view words, std::string& why) {
@@ -91,6 +95,7 @@ bool q3_serve_bots_add(Q3ServeBots& b, Q3Serve& serve, std::string_view words, s
   const int slot = bots::bot_seats_add(b.seats, b.rules, b.map, call, clients_held(serve), why);
   if (slot < 0) return false;
   serve.host.end.bots |= uint64_t{1} << slot;
+  if (size_t(slot) < serve.command_time.size()) serve.command_time[size_t(slot)] = -1;
   sv::q3_borrowed_after(rules_of(b));
   return true;
 }

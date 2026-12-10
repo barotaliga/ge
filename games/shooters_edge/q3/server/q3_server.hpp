@@ -135,6 +135,9 @@ struct Q3Server : RulesCommon {
   // Where the bots' settings are read (bot_enable, bot_minplayers, g_spSkill, g_botsFile): the
   // owner's console over a borrowed match, else null for the rules' own `cvars`.
   const ge::console::Cvars* settings = nullptr;
+  // Over a borrowed match: each command a seated bot hands in goes to the owner, which runs it as
+  // it runs its own players' and keeps it for its recordings (empty: straight to the match).
+  std::function<void(int slot, const gc::Q3Command& cmd)> hand_over;
   // The game's own bots' brains (q3_brain.hpp): made with the first mind, kept across maps.
   std::shared_ptr<Q3Brains> brains;
 };

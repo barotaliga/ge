@@ -12,6 +12,7 @@
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/net/q3_predict.hpp"
 #include "shooters_edge/q3/net/q3_predict_trial.hpp"
+#include "shooters_edge/q3/server/q3_entity.hpp"
 
 namespace cn = shooters_edge::net;
 
@@ -129,7 +130,68 @@ int32_t item_row(int32_t kind, int32_t quantity = 0) {
   return 0;
 }
 
+// A pad, brush model 7, that holds whoever stands below height 100.
+ge::classic::Q3Trace pad_sweep(void*, ge::shooter::Vec3f start, ge::shooter::Vec3f end,
+                               ge::shooter::Vec3f, ge::shooter::Vec3f, int32_t model,
+                               ge::shooter::Vec3f, ge::shooter::Vec3f, int32_t) {
+  ge::classic::Q3Trace t;
+  t.end = end;
+  t.start_solid = model == 7 && start.z < 100;
+  return t;
+}
+
 }  // namespace
+
+// A jump pad runs ahead too: the pad's launch taken as the server would, its event heard once
+// however many moves stand on it.
+TEST(a_jump_pad_launches_the_run_ahead_once) {
+  namespace gc = ge::classic;
+  cn::Q3ClientEnd end;
+  end.stage = cn::Q3ClientStage::active;
+  cn::Q3Snapshot& snap = end.stream.newest;
+  snap.valid = true;
+  snap.message = 1;
+  snap.server_time = 1000;
+  gc::Q3PlayerState& ps = snap.player;
+  ps.command_time = 1000;
+  ps.origin[2] = 24;
+  ps.stats[gc::kQ3StatHealth] = 100;
+  gc::Q3EntityState& pad = end.stream.entities[0];
+  pad = {};
+  pad.number = 9;
+  pad.type = gc::kQ3KindPushTrigger;
+  pad.solid = shooters_edge::server::kQ3SolidBrushModel;
+  pad.model = 7;
+  pad.origin2[2] = 800;
+  snap.entity_count = 1;
+  end.move_number = 2;
+  for (int n = 1; n <= 2; n++) {
+    end.moves[size_t(n)] = {};
+    end.moves[size_t(n)].server_time = 1000 + 16 * n;
+  }
+  cn::Q3SolidWorld solids;
+  solids.map.sweep = &pad_sweep;
+  const auto launches = [](const cn::Q3Predict& p) {
+    return std::count_if(p.events.begin(), p.events.end(), [](const auto& e) {
+      return (e.event & ~gc::kQ3EventBits) == gc::kQ3EvJumpPad;
+    });
+  };
+  cn::Q3Predict p;
+  p.world.trace = &open_trace;
+  p.world.contents = &no_contents;
+  p.solids = &solids;
+  ge::shooter::Vec3f drawn;
+  CHECK(cn::q3_predict_step(p, end, 0.016, drawn));
+  CHECK(launches(p) == 1);  // two moves on the pad, one launch
+  CHECK(p.state.velocity[2] > 700 && p.state.origin[2] > 24 && p.state.jumppad_entity == 9);
+  // Off the pad (the pad held below the start): no launch.
+  ps.origin[2] = 200;
+  cn::Q3Predict high;
+  high.world = p.world;
+  high.solids = &solids;
+  CHECK(cn::q3_predict_step(high, end, 0.016, drawn));
+  CHECK(launches(high) == 0 && high.state.jumppad_entity == 0);
+}
 
 // The run ahead takes an item it touches and may hold: its pickup heard at once, the item out of
 // the frame, a weapon in hand; one it may not hold (health at full) stays, and with the switch

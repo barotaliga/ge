@@ -1,19 +1,22 @@
 // Quake III Arena's bots on the dedicated server (q3/net/q3_serve_bots.hpp): `addbot` seats a
 // roster bot in the served match beside a client of the network, who is told of it and sees it;
-// the bot holds its slot, walks, stays through a map change, is listed by `status` and dropped by
-// `kick`; `bot_minplayers` fills the server around the client and lets the bots go again.
+// the bot holds its slot, walks, stays through a map change, is listed by `status` and by a
+// browser's status ask, and is dropped by `kick`; `bot_minplayers` fills the server around the
+// client and lets the bots go again.
 //
 // ge:summary Tests of Quake III Arena's bots on the dedicated server: addbot, kick, bot_minplayers
 // ge:keywords q3 dedicated-bots addbot bot_minplayers kick status serve-bots test
 // ge:skill bots net shooter
 #include <filesystem>
 #include <fstream>
+#include <functional>
 
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -60,6 +63,7 @@ struct Table {
   std::unique_ptr<Q3Join> join = std::make_unique<Q3Join>();
   int32_t next_move = 0, snapshot_ms = 0;
   std::string printed;
+  std::function<void()> each;  // after every server frame (unset: nothing)
 
   bool open(const gs::ServerConfig& c) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
@@ -90,6 +94,7 @@ struct Table {
       }
       q3_join_flush(*join, server.now_us);
       gs::server_frame(server);
+      if (each) each();
       std::vector<std::string> lines;
       q3_dedicated_game().console_lines(server.state, lines);
       for (const std::string& l : lines) printed += l + "\n";
@@ -154,6 +159,22 @@ TEST(addbot_seats_a_bot_in_the_served_match_beside_a_client) {
   t.run(0.1);
   CHECK_MSG(t.printed.find("Rook") != std::string::npos, t.printed);
   CHECK_MSG(t.printed.find(" bot ") != std::string::npos, t.printed);
+  // A browser's status ask lists him beside the client, at a ping of 0.
+  const std::string answer = q3_status_answer(q3_server_browse_facts(t.serve().host.end), "");
+  CHECK_MSG(answer.find(" 0 \"Rook\"\n") != std::string::npos, answer);
+  CHECK_MSG(answer.find("\"Walker\"") != std::string::npos, answer);
+  // His commands are handed to the recordings beside the client's.
+  int bot_commands = 0, client_commands = 0;
+  t.each = [&] {
+    std::vector<ge::replay::PlayerCommand> ran;
+    q3_dedicated_game().tv_commands(t.server.state, ran);
+    for (const ge::replay::PlayerCommand& cmd : ran)
+      (cmd.player == 1 ? bot_commands : client_commands)++;
+  };
+  t.run(1);
+  t.each = nullptr;
+  CHECK_MSG(bot_commands > 50, std::to_string(bot_commands));
+  CHECK_MSG(client_commands > 50, std::to_string(client_commands));
 
   // Through a map change he is let in again, beside the client.
   CHECK(t.type("map hall"));

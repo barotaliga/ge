@@ -18,6 +18,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/game_screen.hpp"
@@ -137,5 +138,9 @@ class Q3GameScreen final : public GameScreen {
 void q3_recording_line(const JoinedRecord* r, std::vector<hud::Q3HudOp>& ops);
 
 std::unique_ptr<GameScreen> make_q3_screen(const ScreenSetup& setup);
+
+// The lines the figures' debug switches said (`cg_debugAnim`, `cg_debugPosition`) as the scene
+// was drawn, taken into the console by the screen's next frame.
+std::vector<std::string>& q3_things_said();
 
 }  // namespace shooters_edge::client

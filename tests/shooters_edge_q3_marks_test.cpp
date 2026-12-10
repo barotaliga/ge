@@ -11,9 +11,11 @@
 #include <cmath>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "brush/app/material_draw.hpp"
+#include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "check.hpp"
 #include "shooter/vec.hpp"
@@ -230,7 +232,7 @@ TEST(a_stain_of_blood_is_kept_as_a_mark_is_and_clears_at_its_end) {
   marks.stain(stage.map, {600, 200, 0}, {0, 0, 1}, 20, 45, 1000);
   marks.stamp(stage.map, sc::Q3Mark::burn, {700, 200, 0}, {0, 0, 1}, 20, 0, kWhite, 1000);
   ca::Q3MeshList list;
-  marks.add(stage.map, nullptr, 2000, {}, list, most);
+  marks.add(stage.map, nullptr, 2000, {}, {}, list, most);
   CHECK(list.placed().size() == 2);
   const ba::PlacedMesh& stain = list.placed()[1];
   CHECK(stain.material != list.placed()[0].material);
@@ -240,12 +242,12 @@ TEST(a_stain_of_blood_is_kept_as_a_mark_is_and_clears_at_its_end) {
     CHECK(v.rgba[0] == 255 && v.rgba[3] == 255);
   }
   ca::Q3MeshList fading;
-  marks.add(stage.map, nullptr, 10500, {}, fading, most);
+  marks.add(stage.map, nullptr, 10500, {}, {}, fading, most);
   CHECK(fading.placed().size() == 2);
   CHECK(fading.placed()[1].vertices[0].rgba[0] == 255);
   CHECK(fading.placed()[1].vertices[0].rgba[3] == 127);
   ca::Q3MeshList gone;
-  marks.add(stage.map, nullptr, 11001, {}, gone, most);
+  marks.add(stage.map, nullptr, 11001, {}, {}, gone, most);
   CHECK(gone.placed().empty());
 }
 
@@ -272,12 +274,12 @@ TEST(marks_are_kept_up_to_their_room_and_shadows_are_made_anew_each_frame) {
   }
   CHECK(most_kept > sc::kQ3MarkPieces / 2);
   ca::Q3MeshList list;
-  marks.add(stage.map, &world, 2000, {}, list, most);
+  marks.add(stage.map, &world, 2000, {}, {}, list, most);
   CHECK(list.placed().size() == 1);
   CHECK(list.placed()[0].vertices.size() <= room.vertices);
   // A frame with too little room takes none of it.
   ca::Q3MeshList tight;
-  marks.add(stage.map, &world, 2000, {}, tight, ba::MeshRoom{1, 8, 12, 0});
+  marks.add(stage.map, &world, 2000, {}, {}, tight, ba::MeshRoom{1, 8, 12, 0});
   CHECK(tight.placed().empty());
 
   // Shadows: one under a figure standing in the hall, none under one too high.
@@ -285,7 +287,7 @@ TEST(marks_are_kept_up_to_their_room_and_shadows_are_made_anew_each_frame) {
   shadows.read(stage.read());
   const sc::Q3Marks::Stands standing[2] = {{{100, 64, 24}, 30}, {{300, 64, 200}, 0}};
   ca::Q3MeshList cast;
-  shadows.add(stage.map, &world, 1000, standing, cast, most);
+  shadows.add(stage.map, &world, 1000, standing, {}, cast, most);
   CHECK(cast.placed().size() == 1);
   const ba::PlacedMesh& shadow = cast.placed()[0];
   CHECK(near(area_of(shadow), 48.0f * 48.0f, 0.5f));
@@ -298,8 +300,52 @@ TEST(marks_are_kept_up_to_their_room_and_shadows_are_made_anew_each_frame) {
   CHECK(shadows.kept() == 0);
   // Without a world to stand on, no shadow.
   ca::Q3MeshList none;
-  shadows.add(stage.map, nullptr, 1000, standing, none, most);
+  shadows.add(stage.map, nullptr, 1000, standing, {}, none, most);
   CHECK(none.placed().empty());
+}
+
+TEST(a_figure_wading_rings_the_surface_and_one_under_or_out_of_the_water_does_not) {
+  // A pool whose surface is at height 16 over a floor at -64.
+  br::BrushWorld pool;
+  pool.models.resize(1);
+  const float water_lo[3] = {0, 0, -64}, water_hi[3] = {256, 256, 16};
+  const float floor_lo[3] = {0, 0, -80}, floor_hi[3] = {256, 256, -64};
+  pool.models[0].push_back(br::box_brush(water_lo, water_hi, gc::kQ3Water));
+  pool.models[0].push_back(br::box_brush(floor_lo, floor_hi));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK_MSG(br::write_brush_world(pool, &bytes, &error, br::Family::v46) &&
+                br::read_bsp(bytes, &map, &error),
+            error);
+  br::BrushTracer world(map);
+  Vec3f at;
+  // Feet in, head out: the ring lies on the surface over the figure.
+  CHECK(sc::q3_wake_on(world, {128, 128, 24}, &at));
+  CHECK(near(at.x, 128, 0.01f) && near(at.y, 128, 0.01f) && near(at.z, 16, 0.2f));
+  CHECK(!sc::q3_wake_on(world, {128, 128, -20}, &at));  // the head under too
+  CHECK(!sc::q3_wake_on(world, {128, 128, 60}, &at));   // the feet out
+  CHECK(!sc::q3_wake_on(world, {400, 128, 24}, &at));   // beside the pool
+
+  // Drawn as a flat square 64 units across when its material is read; not when wakes are off.
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Marks marks;
+  marks.read(stage.read());
+  const sc::Q3ThingSize room = marks.room();
+  const ba::MeshRoom most{room.meshes, room.vertices, room.indices, 0};
+  const sc::Q3Marks::Stands wading[1] = {{{128, 128, 24}, 0}};
+  sc::Q3MarksShown only_wakes;
+  only_wakes.marks = only_wakes.shadows = false;
+  ca::Q3MeshList ringed, still;
+  marks.add(map, &world, 1000, wading, only_wakes, ringed, most);
+  for (const ba::PlacedMesh& mesh : ringed.placed()) {
+    CHECK(mesh.vertices.size() == 4 && near(area_of(mesh), 64.0f * 64.0f, 0.5f));
+    for (const ba::SceneVertex& v : mesh.vertices) CHECK(near(v.pos[2], 16, 0.2f));
+  }
+  only_wakes.wakes = false;
+  marks.add(map, &world, 1000, wading, only_wakes, still, most);
+  CHECK(still.placed().empty());
 }
 
 TEST(marks_switched_off_leave_none_and_hide_those_made) {

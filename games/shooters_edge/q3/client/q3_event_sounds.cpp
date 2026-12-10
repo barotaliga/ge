@@ -70,17 +70,22 @@ struct WeaponRow {
   int32_t weapon = 0;
   int shots = 1, ending = 1;  // the files a `#` in each picks among
   bool on_players = false;    // the same when it meets a player
+  // Its end drawn from four even chances, one file each and this file the fourth too (0: the
+  // `ending` files drawn evenly): the ricochet and the bolt's hit favour one of their three.
+  int favoured = 0;
 };
 
 constexpr WeaponRow kByWeapon[] = {
     {"weapons/melee/fstatck.wav", {}, gc::kQ3Gauntlet},
-    {"weapons/machinegun/machgf#b.wav", "weapons/machinegun/ric#.wav", gc::kQ3Machinegun, 4, 3},
+    {"weapons/machinegun/machgf#b.wav", "weapons/machinegun/ric#.wav", gc::kQ3Machinegun, 4, 3,
+     false, 3},
     {"weapons/shotgun/sshotf1b.wav", {}, gc::kQ3Shotgun},
     {"weapons/grenade/grenlf1a.wav", "weapons/rocket/rocklx1a.wav", gc::kQ3GrenadeLauncher, 1, 1,
      true},
     {"weapons/rocket/rocklf1a.wav", "weapons/rocket/rocklx1a.wav", gc::kQ3RocketLauncher, 1, 1,
      true},
-    {"weapons/lightning/lg_fire.wav", "weapons/lightning/lg_hit#.wav", gc::kQ3LightningGun, 1, 3},
+    {"weapons/lightning/lg_fire.wav", "weapons/lightning/lg_hit#.wav", gc::kQ3LightningGun, 1, 3,
+     false, 2},
     {"weapons/railgun/railgf1a.wav", "weapons/plasma/plasmx1a.wav", gc::kQ3Railgun},
     {"weapons/plasma/hyprbf1a.wav", "weapons/plasma/plasmx1a.wav", gc::kQ3PlasmaGun},
     {"weapons/bfg/bfg_fire.wav", "weapons/rocket/rocklx1a.wav", gc::kQ3Bfg},
@@ -93,13 +98,17 @@ const WeaponRow* weapon_row(int32_t weapon) {
   return nullptr;
 }
 
-// `file` with its `#` drawn from 1..`count` by `roll`. The lightning gun's first hit has no
-// digit in its name.
-std::string drawn(std::string_view file, int count, uint32_t roll) {
+// `file` with its `#` drawn from 1..`count` by `roll`, or with `favoured` from four chances
+// (WeaponRow::favoured). The lightning gun's first hit has no digit in its name.
+std::string drawn(std::string_view file, int count, uint32_t roll, int favoured = 0) {
   std::string out(file);
   const size_t at = out.find('#');
   if (at == std::string::npos) return out;
-  const int pick = 1 + static_cast<int>(roll % static_cast<uint32_t>(count));
+  int pick = 1 + static_cast<int>(roll % static_cast<uint32_t>(count));
+  if (favoured > 0) {
+    const int chance = static_cast<int>(roll % 4u);
+    pick = chance < count ? chance + 1 : favoured;
+  }
   if (pick == 1 && file.starts_with("weapons/lightning/lg_hit"))
     out.erase(at, 1);
   else
@@ -187,7 +196,7 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
   const WeaponRow* arm = weapon_row(ask.weapon);
   const auto ends = [&](bool on_player) {
     if (arm != nullptr && (!on_player || arm->on_players))
-      add(out, drawn(arm->ends, arm->ending, ask.roll));
+      add(out, drawn(arm->ends, arm->ending, ask.roll, arm->favoured));
   };
   switch (ask.event) {
     case gc::kQ3EvFireWeapon:
@@ -210,9 +219,16 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
       arm = weapon_row(gc::kQ3Railgun);
       if (ask.parm != kQ3NoWall) ends(false);
       break;
-    case gc::kQ3EvItemPickup:
-      add(out, pickup_of(ask.parm));
+    case gc::kQ3EvItemPickup: {
+      // A power or a flag is heard by everyone with its own sound (its global event); the one
+      // who took it hears the plain health pickup's beside it.
+      const std::span<const gc::Q3Item> items = gc::q3_items();
+      const bool shared = ask.parm > 0 && static_cast<size_t>(ask.parm) < items.size() &&
+                          (items[static_cast<size_t>(ask.parm)].kind == gc::kQ3ItemPowerup ||
+                           items[static_cast<size_t>(ask.parm)].kind == gc::kQ3ItemTeam);
+      add(out, shared ? std::string("items/n_health.wav") : pickup_of(ask.parm));
       break;
+    }
     case gc::kQ3EvGlobalItemPickup:
       add(out, pickup_of(ask.parm), kQ3ChanAny, From::listener);
       break;
