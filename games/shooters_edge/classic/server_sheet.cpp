@@ -104,6 +104,15 @@ bool qw_mode_has(std::string_view mode, std::string_view suffix) {
   return false;
 }
 
+void info_sheet_rest(gs::SettingsSheet& sheet, const std::string& info, std::string_view group) {
+  std::vector<std::pair<std::string, std::string>> pairs;
+  if (!protocol::info_pairs(info, pairs)) return;  // malformed: nothing more is listed
+  for (auto& [key, value] : pairs) {
+    if (gs::sheet_find(sheet, key) != nullptr) continue;
+    gs::sheet_put(sheet, row(key, key, group, std::move(value), "TEXT: as the server says"));
+  }
+}
+
 SheetSource qw_sheet_source(const std::string& serverinfo, bool ours) {
   if (ours) return SheetSource::ours;
   return protocol::info_get(serverinfo, "ktxver").empty() ? SheetSource::qw_plain

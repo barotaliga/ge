@@ -98,6 +98,18 @@ void remote_sheet_command(Remote& r, const std::string& word, double now_s) {
     if (opening) ask_listings(r, now_s);
     return;
   }
+  if (s.info && s.from_info != nullptr) {
+    std::string info = s.info();
+    if (opening || s.source != gc::SheetSource::info || info != s.info_seen) {
+      s.source = gc::SheetSource::info;
+      s.info_seen = std::move(info);
+      if (s.info_seen.empty())
+        s.sheet = gs::SettingsSheet{};
+      else
+        s.from_info(s.sheet, s.info_seen);
+    }
+    return;
+  }
   if (opening) {
     if (s.source != gc::SheetSource::q2_match) s.source = gc::SheetSource::q2_plain;
     ask_listings(r, now_s);
