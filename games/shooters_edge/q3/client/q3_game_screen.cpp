@@ -467,7 +467,10 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   // 3: no scoreboard. A single-player arena's end shows the winners' stand and the menu's own
   // screen over it, not the board.
   const bool solo_end = in.intermission && in.game_type == ge::classic::kQ3GameSinglePlayer;
-  const bool show_board = draw2d != 3 && !solo_end;
+  // Nor while the game is paused under the menu (the session's `cl_paused`).
+  const ge::console::Cvar* paused =
+      console_ != nullptr ? console_->cvars().find("cl_paused") : nullptr;
+  const bool show_board = draw2d != 3 && !solo_end && (paused == nullptr || paused->value != "1");
   std::vector<hud::Q3HudOp> board_ops;
   const bool board_up = show_board && hud::q3_scoreboard_layout(board, board_ops);
   if (!board_up && !(board.key || board.forced)) {

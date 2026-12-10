@@ -65,8 +65,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
 | cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | missing | rank 3: no setting |
 | cvar.cg_debugevents | `cg_debugevents 0` | prints every event by name as it is played (cheat) | missing | rank 3: no setting |
-| cvar.cg_errordecay | `cg_errordecay 100` | milliseconds over which a prediction error is glided away | missing | rank 3: the glide is fixed (`games/shooters_edge/q3/net/q3_predict.hpp`) |
-| cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | missing | rank 3: our `cl_predict` does it; this name is unknown |
+| cvar.cg_errordecay | `cg_errordecay 100` | milliseconds over which a prediction error is glided away | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the glide in a straight line over it, a miss inside one adding to what is left (`games/shooters_edge/q3/net/q3_predict.cpp`) |
+| cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `games/shooters_edge/q3/net/q3_remote.cpp` (`Q3Predict::off`) |
 | cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | missing | rank 3: no setting |
 | cvar.cg_showmiss | `cg_showmiss 0` | prints prediction misses | missing | rank 3: no setting |
 | cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | done | `cg_footsteps` (1, a cheat): 0 drops the steps, splashes, wading and strokes (q3_demo_play.cpp `take_event`) |
@@ -89,7 +89,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_novoicechats | `cg_noVoiceChats 0` | voice chats not played (Team Arena's voices; the base game has none) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
 | cvar.cg_novoicetext | `cg_noVoiceText 0` | voice chats' text not printed (Team Arena's) | not-taken | our design: as `cg_noVoiceChats` |
 | cvar.com_buildscript | `com_buildScript 0` | a release build's switch: load every file and fail on a missing one | not-taken | our design: no meaning in our program (a 1999 build step) |
-| cvar.cl_paused | `cl_paused 0` | read-only: the game is paused (the menu is up in a local game); hides the scoreboard | missing | rank 3: verify: the board is not hidden while the menu is up |
+| cvar.cl_paused | `cl_paused 0` | read-only: the game is paused (the menu is up in a local game); hides the scoreboard | done | read by `q3_game_screen.cpp`: no board while it is 1 (set by `menupause`) |
 | cvar.com_blood | `com_blood 1` | blood where a body is struck and the pieces of one that bursts | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3/defs/q3_fx_switches.hpp` |
 | cvar.g_synchronousclients | `g_synchronousClients 0` | read from the server: moves are run on the server's clock, so nothing is run ahead | missing | rank 3: verify: the run ahead is not switched off when the server says so |
 | cvar.cg_cameraorbit | `cg_cameraOrbit 0` | the third-person eye circles the figure at this many degrees a step (cheat) | missing | rank 3: no setting |
@@ -371,7 +371,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | --- | --- | --- | --- | --- |
 | score.show | when it shows | by the scores key, on death and at the level's end; fading a fifth of a second after the key is let go; not on a death in the warm-up | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp`, `q3/client/q3_game_screen.cpp` |
 | score.ask | the scores asked for | the server is asked when the board comes up and every two seconds while it stays | done | `games/shooters_edge/q3/client/q3_game_screen.cpp` |
-| score.paused | hidden under the menu | no board while the game is paused | missing | rank 3: verify: not hidden while the menu is up |
+| score.paused | hidden under the menu | no board while the game is paused | done | `q3_game_screen.cpp` hides the board while `cl_paused` is 1 |
 | score.fraggedby | `Fragged by <name>` | the killer's name over the board after a death | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` |
 | score.place | `<place> place with <score>` | the player's own place (1st blue, 2nd red, 3rd yellow, `Tied for`) in a free for all | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` |
 | score.teamline | `Red leads <a> to <b>` / `Blue leads <a> to <b>` / `Teams are tied at <n>` | which team leads, in a team game | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` |
@@ -753,7 +753,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.look.lookup | `look up` | `+lookup`, PGDN | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.look.lookdown | `look down` | `+lookdown`, DEL | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.look.mouselook | `mouse look` | `+mlook`, `/` | done | `games/shooters_edge/menu/controls_page.cpp` |
-| menu.controls.look.freelook | `free look` | `cl_freelook` | missing | rank 3: dim: our setting is `freelook`; the row asks for `cl_freelook`, which is not registered |
+| menu.controls.look.freelook | `free look` | `cl_freelook` | done | `cl_freelook` is a synonym of `freelook` (`q3_cvars.cpp`); the row is lit |
 | menu.controls.look.centerview | `center view` | `centerview`, END | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.look.zoomview | `zoom view` | `+zoom` | done | ZOOM VIEW binds `+zoom` (the game's own CUSTOMIZE CONTROLS list, `MenuTable::controls`, games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.controls.look.joystick | `joystick` | `in_joystick` | not-taken | our design: game controllers are found and bound by the engine's input devices (`docs/input.md`); no on/off switch |
@@ -814,15 +814,15 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.page | `GAME OPTIONS` | what the game draws, and how | done | P |
 | menu.prefs.crosshair | `Crosshair:` | the crosshair's picture, shown beside the row, stepped by a click | done | P (by letter, A to J; the picture is not shown on the row) |
 | menu.prefs.simpleitems | `Simple Items:` | `cg_simpleItems` | done | `cg_simpleItems` is registered; the row is lit |
-| menu.prefs.wallmarks | `Marks on Walls:` | `cg_marks` | missing | rank 3: verify: the setting is registered now (`q3_cvars.cpp`), so the row should light |
-| menu.prefs.brass | `Ejecting Brass:` | `cg_brassTime` 2500 or 0 | missing | rank 3: verify: the setting is registered now (`q3_cvars.cpp`), so the row should light |
-| menu.prefs.dynamiclights | `Dynamic Lights:` | `r_dynamiclight` | missing | rank 3: dim: the setting is not registered |
+| menu.prefs.wallmarks | `Marks on Walls:` | `cg_marks` | done | `cg_marks` bound in `q3_cvars.cpp`; the row is lit |
+| menu.prefs.brass | `Ejecting Brass:` | `cg_brassTime` 2500 or 0 | done | `cg_brassTime` bound in `q3_cvars.cpp`; the row is lit |
+| menu.prefs.dynamiclights | `Dynamic Lights:` | `r_dynamiclight` | done | `r_dynamiclight` is a synonym of `r_dynamic` (`q3_cvars.cpp`); the row is lit |
 | menu.prefs.identifytarget | `Identify Target:` | `cg_drawCrosshairNames` | done | P |
 | menu.prefs.sky | `High Quality Sky:` | `r_fastsky` turned over | done | P, `games/shooters_edge/classic/app/look.cpp` |
 | menu.prefs.sync | `Sync Every Frame:` | `r_finish` | missing | rank 3: dim: the setting is not registered |
 | menu.prefs.forcemodel | `Force Player Models:` | `cg_forcemodel` | done | FORCE PLAYER MODELS over `cg_forceModel` (q3_pages.cpp, q3_cvars.cpp, #2144; re-checked 12-06) |
 | menu.prefs.teamoverlay | `Draw Team Overlay:` `off` / `upper right` / `lower right` / `lower left` | `cg_drawTeamOverlay` | done | games/shooters_edge/q3/menu/q3_pages.cpp |
-| menu.prefs.download | `Automatic Downloading:` | `cl_allowDownload` (and the server's) | missing | rank 3: dim: the setting is not registered; a pack a server names is always fetched (`games/shooters_edge/q3/net/q3_remote.hpp`) |
+| menu.prefs.download | `Automatic Downloading:` | `cl_allowDownload` (and the server's) | done | `cl_allowdownload` in `q3_net_cvars.cpp`, read by `q3_remote.cpp` before a pack is fetched |
 | menu.prefs.back | `BACK` | back | done | P |
 | menu.cdkey.page | `CD KEY` | `CD Key:` typed, with `Please enter your CD Key`, `The CD Key appears to be valid, thank you`, `The CD Key is not valid` | not-taken | our design: no CD key; the player's own packs are read |
 | menu.loadconfig.page | `LOAD CONFIG` | the `.cfg` files listed in columns with arrows; `No Files Found.`; GO runs the picked one | missing | rank 3: no such page; `exec <file>` in the console |

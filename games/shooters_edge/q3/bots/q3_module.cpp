@@ -4,16 +4,22 @@
 // the roster its rules read (bots.txt, or the list `g_botsFile` names) with a skill of 1 to 5 (4
 // when none is given; 1 and 2 aim as novices, 3 as an average player, 4 and 5 as experts), then a
 // team and a name to play under; it joins with the player info the roster makes for it, and none
-// joins while `bot_enable` is 0.
+// joins while `bot_enable` is 0. As guests in another game's match (classic remix's `cr_bots
+// q3`), its own bots play the seats of a Quake or Quake II match: each mind on one guest match the
+// match's bots share (q3/server/q3_guest.hpp), the roster's bots by slot.
 //
 // ge:summary Quake III Arena's row of the bots' module table: arsenal, nav move, view, addbot
 // ge:keywords bot-module q3 module-row q3_bot_module seat_view nav_move q3_nav_move addbot
-// ge:keywords bot-skill bot_enable bot_minplayers
+// ge:keywords bot-skill bot_enable bot_minplayers cr-bots guest-bots guest-match
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_bots_test.cpp
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,6 +30,7 @@
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_fill.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
+#include "shooters_edge/q3/server/q3_guest.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
 namespace shooters_edge::bots {
@@ -190,6 +197,88 @@ std::unique_ptr<BotBrain> brain(const server::RulesRunner& rules, int slot, cons
   return std::make_unique<OwnMind>(server::q3_brains_of(q), slot);
 }
 
+// THE BOTS AS GUESTS IN ANOTHER GAME'S MATCH (classic remix's `cr_bots q3`, q3_guest.hpp): one
+// guest match a host's match and map, shared by its guests' minds and mirrored once a host frame.
+struct GuestMatch {
+  server::Q3Guest guest;
+  const ge::shooterbots::BotArsenal* arsenal = nullptr;
+  double mirrored_at = -1;  // the host's time last mirrored
+};
+
+struct GuestKey {
+  const void* rules = nullptr;
+  const void* map = nullptr;
+  bool operator<(const GuestKey& o) const {
+    return rules != o.rules ? std::less<>()(rules, o.rules) : std::less<>()(map, o.map);
+  }
+};
+
+std::mutex guests_lock;
+std::map<GuestKey, std::weak_ptr<GuestMatch>> guests;
+
+class GuestMind final : public BotBrain {
+ public:
+  GuestMind(std::shared_ptr<GuestMatch> match, int slot) : match_(std::move(match)), slot_(slot) {}
+  GuestMind(const GuestMind&) = delete;
+  GuestMind& operator=(const GuestMind&) = delete;
+  ~GuestMind() override { server::q3_guest_leave(match_->guest, slot_); }
+
+  ge::shooter::MoveCmd think(const server::RulesRunner& rules, int slot, int msec,
+                             const ge::shooter::Vec3f* turned) override {
+    GuestMatch& m = *match_;
+    if (m.mirrored_at != rules->world.time) {
+      server::q3_guest_mirror(m.guest, rules, *m.arsenal);
+      m.mirrored_at = rules->world.time;
+    }
+    return server::q3_guest_think(m.guest, slot, msec, turned);
+  }
+
+ private:
+  std::shared_ptr<GuestMatch> match_;
+  int slot_;
+};
+
+// A Quake III Arena bot of the roster, picked by slot, as a guest on another game's rules.
+std::unique_ptr<BotBrain> guest(const server::RulesRunner& rules, const ge::shooter::MapSpec& map,
+                                int slot, const BotCall& c,
+                                const ge::shooterbots::BotArsenal& host_arsenal,
+                                const GuestFiles& files) {
+  const BotModule* own = bot_module_of(rules);
+  const std::string_view game = own != nullptr ? std::string_view(own->id) : "q1";
+  std::shared_ptr<GuestMatch> match;
+  {
+    const std::lock_guard<std::mutex> hold(guests_lock);
+    const GuestKey key{&*rules, map.brushes.get()};
+    match = guests[key].lock();
+    if (!match) {
+      match = std::make_shared<GuestMatch>();
+      server::Q3ServerOptions opt;
+      opt.read = files.read;
+      opt.folder = files.folder;
+      std::string error;
+      if (!server::q3_guest_open(match->guest, map, game, opt, error)) {
+        rules->console.push_back("Quake III Arena's bots cannot play here: " + error + ".");
+        return nullptr;
+      }
+      match->arsenal = &host_arsenal;
+      guests[key] = match;
+    }
+  }
+  const std::vector<server::Q3BotInfo> roster = server::q3_roster_of(*match->guest.q);
+  if (roster.empty()) return nullptr;
+  const server::Q3BotInfo& bot = roster[static_cast<size_t>(slot) % roster.size()];
+  std::string why;
+  const float skill = c.skill == ge::shooterbots::AimSkill::novice   ? 2.0f
+                      : c.skill == ge::shooterbots::AimSkill::expert ? 4.0f
+                                                                     : 3.0f;
+  if (!server::q3_guest_seat(match->guest, slot, bot.aifile, skill, why)) {
+    rules->console.push_back("The bot " + c.name + " plays without Quake III Arena's mind: " + why +
+                             ".");
+    return nullptr;
+  }
+  return std::make_unique<GuestMind>(std::move(match), slot);
+}
+
 bool wanted(const server::RulesRunner& rules) {
   return server::q3_bots_wanted(*server::q3_of(rules));
 }
@@ -212,6 +301,7 @@ const BotModule q3_bot_module{.id = "q3",
                               .seat = &seat,
                               .wanted = &wanted,
                               .wish = &wish,
-                              .brain = &brain};
+                              .brain = &brain,
+                              .guest = &guest};
 
 }  // namespace shooters_edge::bots

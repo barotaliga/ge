@@ -764,6 +764,9 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   r.predicted = false;
   sh::Vec3f drawn;
   q.predict.items = !r.setting || r.setting("cg_predictItems") != "0";
+  q.predict.off = r.setting && r.setting("cg_nopredict") == "1";
+  const std::string decay = r.setting ? r.setting("cg_errordecay") : std::string();
+  q.predict.error_decay_ms = decay.empty() ? 100 : std::atoi(decay.c_str());
   if (q.tracer && !st.intermission && q3_predict_step(q.predict, end, wall_s, drawn) &&
       q.predict.predicted) {
     r.predicted = true;

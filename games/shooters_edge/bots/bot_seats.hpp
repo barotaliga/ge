@@ -18,13 +18,15 @@
 // - each frame a bot's packet is made from what its client is sent and runs in the rules' frame in
 //   slot order; a view the rules turned (a spawn spot's, a teleport's) is taken as its own: sent
 //   back whole where the clients take the server's view, and on Quake II's own model (the view is
-//   the command's angles plus the rules' delta) the delta taken off every view it sends.
+//   the command's angles plus the rules' delta) the delta taken off every view it sends;
+// - with `guest_game` (classic remix's `cr_bots`) a bot is played by that game's own mind as a
+//   guest on the match's rules, where that game's module can make one (bot_module.hpp's `guest`).
 //
 // Deterministic: a bot's hands are seeded off the seats' seed and its slot.
 //
 // ge:summary The bots in a game's seats: fighters seated, their nav per map, their packets a frame
 // ge:keywords bot-seats sv_bots bot_seats_add bot_seats_enter bot_seats_packets fighters seats
-// ge:keywords dedicated-bots q2-bots addbot nav-per-map bot_seats_call bot-call
+// ge:keywords dedicated-bots q2-bots addbot nav-per-map bot_seats_call bot-call cr-bots guest-bots
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q2_bots_server_test.cpp
 #pragma once
@@ -88,6 +90,12 @@ struct BotSeats {
   std::string gone_why;
   // A trained net every bot moves with (`sv_botnet`, bot_net.hpp); null: their own pilot.
   std::shared_ptr<const ge::shooterbots::Net> net;
+  // Classic remix's `cr_bots`: the game whose own bots play this match as guests (bot_module.hpp's
+  // `guest`; empty: the match's own), that game's files, and the map read whole for them (its
+  // brushes; null: no guests).
+  std::string guest_game;
+  GuestFiles guest_files;
+  std::shared_ptr<const sv::MapSpec> guest_map;
 };
 
 // A room's seats readied from the server's settings: the seed, and the net `sv_botnet` names under

@@ -20,15 +20,21 @@
 //   command each frame in place of the shared fighter's; the seating stays the seats'. A module
 //   that cannot make one for a bot (no bot map for the map, say) answers null and the shared
 //   fighter plays it.
+// - **Its bots as guests** (optional): the classic remix's `cr_bots` names a game whose own bots
+//   play another game's match (Quake III Arena's on Quake's rules); that game's row makes the
+//   seated bot's mind on the other game's rules (`guest`), reading its own game's files through
+//   the seats' guest files.
 //
 // ge:summary The bots' module table: each built game's arsenal, nav move and seat view
 // ge:keywords bot-module module-table se_games modular-build bot_module bot_modules seat_view
 // ge:keywords nav_move arsenal bot-call addbot-words bot-wish fill-server own-brain bot-brain
+// ge:keywords guest-bots cr-bots guest-files
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -65,6 +71,13 @@ struct SeatView {
   const int16_t* delta = nullptr;  // the angles the rules add, in 65536ths of a turn (null: none)
 };
 
+// A game's own files where another game is played (classic remix's `cr_bots`): read by path, and
+// the folder its bot maps are kept in (empty: none kept).
+struct GuestFiles {
+  std::function<bool(std::string_view path, std::string& bytes)> read;
+  std::string folder;
+};
+
 // A seated bot's own mind, kept by its seat.
 struct BotBrain {
   virtual ~BotBrain() = default;
@@ -97,6 +110,13 @@ struct BotModule {
   // fighter plays it).
   std::unique_ptr<BotBrain> (*brain)(const server::RulesRunner& rules, int slot,
                                      const BotCall& call) = nullptr;
+  // The mind of a bot seated in `slot` of ANOTHER game's `rules` playing `map` (its brushes read
+  // whole), that game's players read by `arsenal`, this game's files by `files` (null, or a null
+  // answer: the shared fighter plays it).
+  std::unique_ptr<BotBrain> (*guest)(const server::RulesRunner& rules,
+                                     const ge::shooter::MapSpec& map, int slot, const BotCall& call,
+                                     const ge::shooterbots::BotArsenal& arsenal,
+                                     const GuestFiles& files) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.

@@ -15,9 +15,7 @@
 
 #include "brush/cells.hpp"
 #include "brush/read.hpp"
-#include "progs/entity_text.hpp"
-#include "shooters_edge/profiles/remix.hpp"
-#include "shooters_edge/q3/defs/q3_item_roles.hpp"
+#include "shooters_edge/q3/server/q3_dressed.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
@@ -86,64 +84,6 @@ std::function<bool(std::string_view, std::string&)> pack_reader(const std::strin
   };
 }
 
-namespace {
-
-// THE ITEMS OF ANOTHER GAME'S MAP AS QUAKE III ARENA'S: each item the map's game reads takes the
-// Quake III Arena item of its role, dropped where none has it, its floor's middle kept where it
-// was (a Quake III Arena item is a box 15 each way about its origin) and a unit above it; and a
-// teleporter's landing by Quake III Arena's name.
-bool dressed_in_q3(std::string_view text, std::string_view game, std::string& out,
-                   std::string& error) {
-  namespace pf = shooters_edge::profiles;
-  const ge::classic::GameItems* from = pf::game_items(game);
-  std::vector<ge::progs::EntityBlock> blocks;
-  const std::string owned(text);
-  if (from == nullptr || !ge::progs::parse_entity_text(owned.c_str(), blocks, error)) return false;
-  out.clear();
-  for (ge::progs::EntityBlock& b : blocks) {
-    std::string* cls = nullptr;
-    std::string* flags = nullptr;
-    std::string* origin = nullptr;
-    for (auto& [k, v] : b.pairs) {
-      if (k == "classname") cls = &v;
-      if (k == "spawnflags") flags = &v;
-      if (k == "origin") origin = &v;
-    }
-    // Quake's teleporter's landing is Quake III Arena's by its own name.
-    if (cls != nullptr && *cls == "info_teleport_destination") *cls = "misc_teleporter_dest";
-    if (cls != nullptr) {
-      const int32_t bits = flags != nullptr ? std::atoi(flags->c_str()) : 0;
-      const ge::classic::ItemSwap swap =
-          ge::classic::swap_item(*from, ge::classic::kQ3GameItems, *cls, bits);
-      if (swap.known && swap.becomes.empty()) continue;
-      if (swap.known) {
-        const float* foot = pf::item_foot(game, *cls);
-        float at[3] = {0, 0, 0};
-        if (origin != nullptr && foot != nullptr &&
-            std::sscanf(origin->c_str(), "%f %f %f", &at[0], &at[1], &at[2]) == 3) {
-          char place[96];
-          std::snprintf(place, sizeof place, "%g %g %g", double(at[0] + foot[0]),
-                        double(at[1] + foot[1]), double(at[2] + foot[2] + 15 + pf::kFootLift));
-          *origin = place;
-        }
-        *cls = std::string(swap.becomes);
-      }
-    }
-    out += "{\n";
-    for (const auto& [k, v] : b.pairs) {
-      out += '"';
-      out += k;
-      out += "\" \"";
-      out += v;
-      out += "\"\n";
-    }
-    out += "}\n";
-  }
-  return true;
-}
-
-}  // namespace
-
 bool match_map(gl::Lab& lab, sv::MapSpec& spec) {
   std::string error;
   const std::string pack_path = lab.arg("pack"), name = lab.arg("map");
@@ -181,8 +121,8 @@ bool match_map(gl::Lab& lab, sv::MapSpec& spec) {
   spec.brushes = map;
   // Another game's map gets Quake III Arena's items in place of its own, by their shared roles.
   if (map->family != br::Family::v46 &&
-      !dressed_in_q3(map->entity_text, map->family == br::Family::v38 ? "q2" : "q1", spec.entities,
-                     error)) {
+      !sv::q3_dressed_entities(map->entity_text, map->family == br::Family::v38 ? "q2" : "q1",
+                               spec.entities, error)) {
     lab.fail(entry_name + "'s entities do not read: " + error,
              "next: read the entity text's parse error. Skill: shooter.");
     return false;
