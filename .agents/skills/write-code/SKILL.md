@@ -1,6 +1,6 @@
 ---
 name: write-code
-description: "Use on every code change in gameengine2. How C++ is written here so the next agent can find and change it: the clean-slate rule (no legacy references), file shape and naming, the ge: discovery tags and docs/index.md, data-first design, comments, the edit loop, the line cap (advised 1000, capped 2000), and the structure check."
+description: "Use on every code change in gameengine2. How C++ is written here so the next agent can find and change it: the clean-slate rule (no legacy references), file shape and naming, the ge: discovery tags and docs/index.md, data-first design, comments, the edit loop, the line cap (a file over 1000 lines is split into files of 500 to 800; 2000 is the hard cap), and the structure check."
 ---
 
 # Write code
@@ -38,10 +38,14 @@ source is written, commented and tagged as if it had been written here first:
 
 - **One subject per file.** The first comment says what the file owns and where its test
   is, then ends with the file's `ge:` tag block (§ Discovery tags).
-- **Under 1000 lines, advised; 2000, the cap.** `tools/check-agents.sh` warns about a file
-  past 1000 lines and fails one past 2000, unless it carries `agents:allow-large-file:
-  <reason>`. A warning is not a reason to split mid-task: split by subject, when a second
-  subject has grown in the file, not by line count.
+- **Files of 500 to 800 lines; over 1000 is split; 2000 is the hard cap.** A file past 1000
+  lines is split by subject into files of 500 to 800 lines (the maintainer's rule, 2026-12-10):
+  the 2000 cap is the backstop that fails the build, never the size to aim for.
+  `tools/check-agents.sh` warns about a file past 1000 lines (M97e: the warning to say 500 to 800 too) and fails one past 2000, unless it
+  carries `agents:allow-large-file: <reason>` (generated data, a vendored library). Split along
+  the file's own subjects (a page of the menu, a family of monsters, a pass of the draw), each
+  new file with its own `ge:` tags and test line, and in a PR of its own: a split changes no
+  behaviour and moves no golden or digest. The files over 1000 today are rows M97e1-M97e3.
 - **Headers declare the whole API with comments.** Small hot math is `inline` in the
   header. Everything else is declared in `.hpp` and defined in `.cpp`.
 - **Names**: `snake_case` for files, functions and variables; `PascalCase` for types;

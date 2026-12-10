@@ -17,6 +17,7 @@
 #include "shooterbots/map_plan.hpp"
 #include "shooterbots/senses.hpp"
 #include "shooterbots/team.hpp"
+#include "shooterbots/where.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -873,6 +874,77 @@ bool gives_up(const Fighter& f, const ge::shooterbots::BotView& s, int me, int32
   return mate_near(f, it.at, for_quad ? 1200 : kGiveNear, t);
 }
 
+namespace {
+
+// THE WHERE HEAD's claim (where.hpp): what this player sees of the key areas by kind, as a
+// recorded player's row says it (its own track over the window, mates where last seen or said,
+// the team's plan), the kind the head picks, and that kind's nearest item it can reach that no
+// mate is believed to hold. -1: roam (or no such item).
+constexpr double kWhereTrack_s = 20;  // as long as a recorded role's window (roles.hpp)
+constexpr float kWhereRadius = 512;   // an area's radius around its item, as the rows were read
+
+int32_t where_claim(Fighter& f, double t, sh::Vec3f at) {
+  Mind& mn = f.mind;
+  std::vector<KeyArea> areas;
+  std::vector<int32_t> item_of;
+  for (size_t i = 0; i < f.items.size(); i++) {
+    const int k = where_kind(item_call(f.items[i]));
+    if (k >= kWhereKinds || !f.items[i].known) continue;
+    areas.push_back({kWhereKindNames[k], f.items[i].at, kWhereRadius});
+    item_of.push_back(static_cast<int32_t>(i));
+  }
+  WhereSeen seen;
+  seen.distance.fill(-1);
+  for (const KeyArea& a : areas) {
+    const auto k = static_cast<size_t>(where_kind(a.name));
+    const float d = dist(at, a.centre);
+    if (seen.distance[k] < 0 || d < seen.distance[k]) seen.distance[k] = d;
+    seen.within[k] = seen.within[k] || d <= a.radius;
+  }
+  const auto area_kind = [&](sh::Vec3f p) {  // the kind of the nearest area holding `p`
+    int kind = kWhereRoam;
+    float best = 0;
+    for (const KeyArea& a : areas)
+      if (const float d = dist(p, a.centre); d <= a.radius && (kind == kWhereRoam || d < best)) {
+        kind = where_kind(a.name);
+        best = d;
+      }
+    return kind;
+  };
+  for (const Mate& m : mn.mates) {
+    int k = kWhereRoam;
+    if (m.holds >= 0 && t - m.holds_t < kHoldsFresh_s)
+      k = where_kind(item_call(f.items[static_cast<size_t>(m.holds)]));
+    else if (t - m.at_t < mate_fresh_s(f))
+      k = area_kind(m.at);
+    if (k < kWhereKinds) seen.mates[static_cast<size_t>(k)]++;
+  }
+  const std::vector<HeldArea> held = player_roles(mn.where_track, areas);
+  if (!held.empty() && held.back() >= 0)
+    seen.held = where_kind(areas[static_cast<size_t>(held.back())].name);
+  seen.plan = mn.plan == Plan::take ? 1 : mn.plan == Plan::camp ? 2 : 0;
+  if (seen.plan > 0 && mn.plan_items[0] >= 0)
+    seen.plan_kind = where_kind(item_call(f.items[static_cast<size_t>(mn.plan_items[0])]));
+  mn.where_kind = where_pick(*mn.where, seen, mn.where_scratch);
+  int32_t pick = -1;
+  float best = 0;
+  for (const int32_t i : item_of) {
+    if (where_kind(item_call(f.items[static_cast<size_t>(i)])) != mn.where_kind || !reachable(f, i))
+      continue;
+    bool held_by_mate = false;
+    for (const Mate& m : mn.mates)
+      held_by_mate = held_by_mate || (m.holds == i && t - m.holds_t < kHoldsFresh_s);
+    const float d = dist(at, f.items[static_cast<size_t>(i)].at);
+    if (!held_by_mate && (pick < 0 || d < best)) {
+      pick = i;
+      best = d;
+    }
+  }
+  return pick;
+}
+
+}  // namespace
+
 void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& st, double t,
                ge::ai::Why* why) {
   Mind& mn = f.mind;
@@ -905,12 +977,18 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     }
     f.role = Role::free;
     mn.claim = -1;
+    mn.where_track.clear();
     if (mn.fetch >= 0) f.team->stats.fetch_end[3]++;
     mn.fetch = -1;
     if (mn.rl_fetch >= 0) f.team->stats.rl_fetch_end[3]++;
     mn.rl_fetch = -1;
     mn.claimed_said = false;
     return;
+  }
+  if (mn.where) {
+    mn.where_track.push_back({t, at});
+    while (t - mn.where_track.front().t > kWhereTrack_s + kPlan_s)
+      mn.where_track.erase(mn.where_track.begin());
   }
   // Its mates in sight: where they are, now.
   for (const Fighter* m : f.team->members) {
@@ -957,7 +1035,19 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     mn.claim = -1;
     opening = true;
   }
-  if (mn.claim < 0 && f.teamwork != MapSense::novice && !quad_mine && f.reach_at >= 0) {
+  // With the where head, past the opening and with no team plan, the head's pick is the claim: it
+  // moves the claim on to another kind, or drops it to roam, as the people it learnt from do.
+  const bool head = mn.where && !opening && mn.plan == Plan::none &&
+                    f.teamwork != MapSense::novice && !quad_mine && f.reach_at >= 0 &&
+                    f.role != Role::rush && f.role != Role::carry;
+  if (head) {
+    const int32_t w = where_claim(f, t, at);
+    if (w != mn.claim && (w < 0 || strong >= kHoldStrong)) {
+      mn.claim = w;
+      mn.claimed_said = false;
+    }
+  }
+  if (!head && mn.claim < 0 && f.teamwork != MapSense::novice && !quad_mine && f.reach_at >= 0) {
     const auto taken = [&](int32_t i) {
       for (const Mate& m : mn.mates)
         if ((m.holds == i && t - m.holds_t < kHoldsFresh_s) ||
@@ -1233,6 +1323,7 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     why->fact("rush_ahead", rush_ahead);
     why->fact("rush_held", rush_held ? 1 : 0);
     why->fact("claim", mn.claim);
+    if (mn.where) why->fact("where", mn.where_kind);
     why->fact("plan", static_cast<int>(mn.plan));
     const double due_in = q >= 0 ? due_of(f, q, t) - t : 1e30;
     const char* because = r == Role::carry ? "the quad is its own"

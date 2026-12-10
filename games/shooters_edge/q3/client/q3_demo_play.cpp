@@ -107,7 +107,8 @@ struct Play final : DemoModuleState {
   // The `fired` a scene has shown new, and that scene's clock.
   std::array<int32_t, gc::kQ3MaxEntities> flashed{}, flashed_at{};
   std::array<int32_t, gc::kQ3MaxEntities> returned{};  // ms: when an item came back; 0 never
-  bool forced = false;  // the figures were last written as `cg_forceModel` has them
+  bool forced = false;      // the figures were last written as `cg_forceModel` has them
+  bool level_shot = false;  // the level's picture is taken next: no HUD till another level
   // The team's lines said so far, and the last few of them (line n at n's place in the ring).
   int32_t team_said = 0;
   std::array<std::string, kQ3TeamSaidKept> team_lines;
@@ -229,6 +230,7 @@ void new_level(Demo& d, Play& p) {
     s.sounds[size_t(i)] = listed_sound(g.strings[size_t(kQ3CsSounds) + size_t(i)]);
   for (const std::string_view hum : q3_hums()) s.sounds.emplace_back(hum);
   p.stood_for = -1;
+  p.level_shot = false;
   p.announced = {};
   p.count_down = {};
   p.line = {};
@@ -387,6 +389,8 @@ void take_command(Demo& d, Play& p, std::string text) {
     read_mates(p, words);
   else if (words[0] == "map_restart")
     restart(s, p);
+  else if (words[0] == "clientLevelShot")
+    p.level_shot = true;
   else if (words[0] == "postgame")  // the single-player report, for the window's console
     d.stuffed.push_back(text);
   else if (!p.hosted && !known_word(words[0]))
@@ -581,6 +585,13 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   if (h.event == gc::kQ3EvGeneralSound || h.event == gc::kQ3EvGlobalSound) {
     if (h.parm <= 0 || h.parm >= kQ3NamedSounds) return;
     sound.sound = h.parm;
+    // A `*` name is said in a figure's own voice: the entity's when it is a player, else the
+    // first player's.
+    if (const std::string& named = s.sounds[size_t(h.parm)]; named.starts_with('*')) {
+      const size_t speaker = h.entity >= 0 && h.entity < gc::kQ3MaxClients ? size_t(h.entity) : 0;
+      sound.sound = 0;
+      sound.name = kept_name(q3_voice_file(s.figures[speaker % kSlots], named));
+    }
     sound.channel = h.event == gc::kQ3EvGlobalSound ? kQ3ChanAny : kQ3ChanVoice;
     sound.attenuation = h.event == gc::kQ3EvGlobalSound ? 0.0f : 1.0f;
     s.started.push_back(sound);
@@ -772,6 +783,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   for (size_t i = 1; i < size_t(kQ3LocationsMost); ++i)
     view->places[i] = words[size_t(kQ3CsLocations) + i];
   view->fights = p.fights;
+  view->level_shot = p.level_shot;
   if (const int side = own_vote_side(stream.game); side >= 0) {
     view->team_vote_since = number(kQ3CsTeamVoteTime + side);
     view->team_vote_yes = number(kQ3CsTeamVoteYes + side);
@@ -845,6 +857,13 @@ void read_snapshot(Demo& d, Play& p) {
   const net::Q3Snapshot& snap = stream.newest;
   const net::Q3PlayerState& me = snap.player;
   p.hosted = q3_hosted_sounds_on(&stream);
+  for (const Q3EffectSound& heard : q3_take_effect_sounds()) {
+    if (p.hosted) continue;  // the mod's client game sounds its own pieces
+    DemoSound sound;
+    sound.name = heard.name;
+    sound.origin = heard.at;
+    s.started.push_back(sound);
+  }
   s.time = double(snap.server_time) / 1000.0;
   // The snapshot's bits mark the areas hidden; the state keeps the areas shown.
   s.areas.resize(size_t(snap.area_bytes));
@@ -1059,8 +1078,14 @@ void read_snapshot(Demo& d, Play& p) {
     }
   }
   q3_scene_own(scene, me);
-  for (Q3SceneFigure& fig : scene.figures)
+  for (Q3SceneFigure& fig : scene.figures) {
     if (fig.own && p.landed != 0) fig.landed_ms = p.landed, fig.land_dip = p.land_dip;
+    // The first colour, one bit a channel; white outside 1 to 7.
+    const int32_t c1 =
+        fig.client >= 0 && size_t(fig.client) < kSlots ? s.top[size_t(fig.client)] : 0;
+    if (c1 >= 1 && c1 <= 7)
+      for (size_t k = 0; k < 3; ++k) fig.glow[k] = uint8_t((c1 >> k & 1) * 255);
+  }
   {
     // Who is on the viewer's team, where the game has teams.
     const std::vector<std::string>& told = p.reader.stream.game.strings;

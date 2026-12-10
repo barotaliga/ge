@@ -427,7 +427,8 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   if (lag != nullptr) feed_lag(*lag, time, view->held_back, t);
   const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
   ops.clear();
-  if (draw2d == 0) return true;  // its own frame, with nothing asked for on it
+  // Its own frame, with nothing asked for on it; or the level's picture about to be taken.
+  if (draw2d == 0 || view->level_shot) return true;
 
   if (!materials_read_ && art.files != nullptr) {
     materials_ = ge::classic::content::open_materials(*art.files);

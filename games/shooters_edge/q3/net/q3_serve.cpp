@@ -11,6 +11,7 @@
 
 #include "net/address.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -459,6 +460,16 @@ void q3_serve_console(Q3Serve& serve, std::string_view line) {
   if (!sv::q3_console_typed(*serve.game, words)) serve.asked.emplace_back(line);
   carry_asks(serve);
   run_console(serve);
+}
+
+bool q3_serve_rules_take(Q3Serve& serve, std::string_view line) {
+  if (!serve.running || !serve.game->module) return false;
+  std::vector<std::string> owned;
+  q3_words(line, owned);
+  if (owned.empty() || !sv::q3_mod_console(*serve.game, words_of(owned))) return false;
+  carry_asks(serve);
+  run_console(serve);
+  return true;
 }
 
 bool q3_serve_view(Q3Serve& serve, int slot, Q3View& view) {

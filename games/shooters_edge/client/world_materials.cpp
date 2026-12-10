@@ -86,6 +86,7 @@ struct WorldMaterials {
   bool looks_through = false;
   // The modern frame between its two halves (begin_materials_over, prepare_materials_over).
   bool begun = false;
+  float near_units = 4;  // the classic picture's last view's near plane
   ba::PortalView through;
   std::span<const ba::PlacedMesh> over_meshes;
   std::span<const ThingsCaster> over_casters;
@@ -288,6 +289,24 @@ void materials_casters(const WorldMaterials& w, const double eye_m[3], double re
   }
 }
 
+void materials_bodies(const WorldMaterials& w, const double eye_m[3], std::vector<float>& triangles,
+                      std::vector<gr::XrayBody>& bodies) {
+  std::vector<ba::CasterBox> boxes;
+  materials_casters(w, eye_m, 1e9, triangles, boxes);
+  for (const ba::CasterBox& b : boxes) bodies.push_back({b.first / 3, b.count / 3});
+}
+
+bool materials_classic_depth(const WorldMaterials& w, gr::XrayDepth& depth) {
+  const ba::MaterialDraw& d = w.draw;
+  if (!w.read->classic || !d.depth_view || d.far_units <= 0) return false;
+  depth.view = d.depth_view;
+  depth.width = d.width;
+  depth.height = d.height;
+  depth.near_m = w.near_units * br::kUnitM;
+  depth.far_m = double(d.far_units) * br::kUnitM;
+  return true;
+}
+
 std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const br::Map& map,
                                                        const ba::MaterialView& eye,
                                                        const FxFrame* fx) {
@@ -374,6 +393,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
                                ba::MaterialView eye, double gamma, const FxFrame* fx, bool placed) {
   MaterialsRead& r = *w.read;
   eye.sight = &map;
+  w.near_units = eye.near_units;
   if (!placed && eye.models.empty()) eye.models = r.models;
   if (eye.portals.empty()) eye.portals = r.portals;
   if (r.things != nullptr && fx != nullptr) {
@@ -391,6 +411,9 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     const ThingsDrawn drawn = r.things->frame(frame);
     eye.meshes = drawn.meshes;
     eye.lights = drawn.lights;
+    w.over_meshes = drawn.meshes;  // the figures seen through walls read them (materials_bodies)
+    w.over_casters = drawn.casters;
+    w.begun = true;
     w.things_meshes = uint32_t(drawn.meshes.size());
     w.things_lights = uint32_t(drawn.lights.size());
   }

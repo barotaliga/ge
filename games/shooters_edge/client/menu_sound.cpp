@@ -34,9 +34,32 @@ std::string_view menu_sound_name(MenuCue cue) {
   return {};
 }
 
+std::string_view menu_sound_name(MenuCue cue, const menu::MenuSoundNames* own) {
+  if (own == nullptr) return menu_sound_name(cue);
+  switch (cue) {
+    case MenuCue::move:
+      return own->move;
+    case MenuCue::change:
+      return own->change;
+    case MenuCue::enter:
+      return own->enter;
+    case MenuCue::back:
+      return own->back;
+    case MenuCue::none:
+      break;
+  }
+  return {};
+}
+
 void play_menu_frame(MenuSounds& sounds, menu::GameMenu& game_menu, const GameAdapter& game,
                      const SearchPath& files, float volume) {
-  sounds.play(game_menu.take_cue(), game, files, volume);
+  const menu::MenuSoundNames* own =
+      game.menu != nullptr ? menu::game_table(game.menu(game)).sounds : nullptr;
+  const MenuCue cue = game_menu.take_cue();
+  if (game_menu.take_blocked() && own != nullptr && !own->blocked.empty() && cue == MenuCue::none)
+    sounds.play_named(own->blocked, game, files, volume, true);
+  else
+    sounds.play_named(menu_sound_name(cue, own), game, files, volume, true);
   for (const std::string& name : game_menu.take_hosted_sounds())
     sounds.play_named(name, game, files, volume, false);
 }

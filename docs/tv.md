@@ -1047,6 +1047,21 @@ Quake II sends means "the player's own"). An item under a walkway is dimmed with
 Quake, which Quake II's maps of floors over floors show more often. The fly works the
 same over it.
 
+## Players through walls
+
+A match watched (on TV, in a recording played back, from a spectator's seat on a server, and in a
+demo exported as a video) can show the players the walls hide (`games/shooters_edge/client/xray.hpp`
+over `engine/render/xray.hpp`, M57n): a thin line round each one's silhouette, his model's
+wireframe, or both, in one colour, out to a range so a long view does not draw the whole map. Only
+what is hidden is drawn: a player in the open is left as he is. A player in a live match never sees
+it, as with the team overlay: the window hands the settings to the frame only while it watches.
+
+| Setting | What |
+| --- | --- |
+| `demo_xray 0\|1\|2\|3` | nothing (the default); outlines; wireframes; both |
+| `demo_xray_color` | the line's colour, "R G B" each 0 to 255 (one number: a grey); white |
+| `demo_xray_range` | the farthest a player is drawn, in map units (2000); 0: every player |
+
 ## Decisions
 
 | Decision | Taken | Considered and not taken |

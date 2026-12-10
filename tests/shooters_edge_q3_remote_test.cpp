@@ -9,6 +9,7 @@
 // ge:keywords q3 remote join window module dedicated pure packs fetch keep hands move say test
 // ge:skill net shooter
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -1240,4 +1241,12 @@ TEST(a_route_a_forwarder_refuses_drops_the_window_with_the_reason) {
            line.find("route") != std::string::npos;
   }
   CHECK_MSG(told, all);
+}
+
+TEST(a_fading_game_speed_moves_toward_its_end_by_game_time_and_stops_there) {
+  using shooters_edge::net::q3_timescale_fade;
+  CHECK(std::fabs(q3_timescale_fade(1.0f, 0.2f, 0.5f, 0.5) - 0.75f) < 1e-6f);
+  CHECK(q3_timescale_fade(0.3f, 0.2f, 0.5f, 1.0) == 0.2f);  // never past the end
+  CHECK(std::fabs(q3_timescale_fade(0.2f, 1.0f, 2.0f, 0.1) - 0.4f) < 1e-6f);
+  CHECK(q3_timescale_fade(0.9f, 1.0f, 2.0f, 1.0) == 1.0f);
 }

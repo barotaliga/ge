@@ -94,7 +94,12 @@ void q3_scene_add(Q3Scene& scene, const gc::Q3EntityState& e) {
               {.entity = e.number, .model = model, .origin = at, .angles = turned});
       break;
     }
-    default:  // a beam, a portal, a speaker, a trigger: nothing lit either
+    case gc::kQ3KindBeam:
+      scene.beams.push_back({.entity = e.number,
+                             .from = {e.pos.base[0], e.pos.base[1], e.pos.base[2]},
+                             .to = {e.origin2[0], e.origin2[1], e.origin2[2]}});
+      return;
+    default:  // a portal, a speaker, a trigger: nothing lit either
       return;
   }
   carried_light(scene, e, at);
@@ -129,6 +134,23 @@ void q3_scene_lines(Q3Scene& scene) {
                            .owner = f.client,
                            .from = from,
                            .to = ge::shooter::mad(from, gc::kQ3LightningReach, aim)});
+  }
+  // A grapple's hook out past arm's reach: a bolt back to its holder, from a little under the
+  // eye.
+  constexpr float kHookNear = 64, kHookUnderEye = 6;
+  for (const Q3SceneShot& s : scene.shots) {
+    if (!s.hook) continue;
+    for (const Q3SceneFigure& f : scene.figures) {
+      if (f.entity != s.owner) continue;
+      const Vec3f up =
+          ge::shooter::angle_vectors({f.pose.view[0], f.pose.view[1], f.pose.view[2]}).up;
+      const Vec3f from =
+          ge::shooter::mad(f.origin + Vec3f{0, 0, float(kStandingEye)}, -kHookUnderEye, up);
+      if (ge::shooter::length(s.origin - from) >= kHookNear)
+        scene.lines.push_back(
+            {.weapon = gc::kQ3GrapplingHook, .owner = f.client, .from = from, .to = s.origin});
+      break;
+    }
   }
 }
 

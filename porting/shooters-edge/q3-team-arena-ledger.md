@@ -1,0 +1,126 @@
+# Quake III Team Arena ledger: what the mission pack adds over the base game
+
+Reference: repository niclaslindstedt/quake3 (the game's source, built with the mission pack's
+switch on, and the menu code under `code/ui/`), and the pack's own files (Team Arena 1.27g plus
+the 1.32 point release: `missionpack/pak0`-`pak3.pk3`), read 2026-12-10. Our tree: origin/main at
+c18677023 (PR 2311). Row M96 (`docs/goals/M96.md`).
+
+Only what the pack adds is listed; the base game's ledgers (`q3-ledger-*.md`) hold the rest. A row
+is graded for a player who has the pack installed:
+
+- `done`: ours does the same. With the pack, its own compiled modules run (M96b menus and HUD,
+  M96c rules), so a row done through them says `hosted`; the note names where our C++ stands.
+- `missing`: ours lacks it or differs where a player would notice; the note starts with its rank
+  (1 noticed at once, 2 sometimes, 3 rare or cosmetic) and the row that owns it.
+- `not-taken`: no meaning in our program, or a doc of ours decides it.
+
+## Totals
+
+`make ledger` counts the rows (`porting/ledger-count.mjs`); no total is kept here by hand.
+
+Starting missing count, 2026-12-10, against main c18677023: 9 (1 at rank 1, 5 at rank 2, 3 at
+rank 3).
+
+## Taking it in
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| take.folder | `missionpack` | the pack is a mod folder over the base game, its first pack known by size and digest | done | M96a: `kQ3Packs` in games/shooters_edge/classic/content/profile.hpp; import.cpp takes it in beside the base game |
+| take.menu-row | TEAM ARENA on the main menu | a main-menu row shown only when the folder is installed; picking it runs the game with the pack | done | M96a: q3/menu/q3_pages.cpp `pack_missionpack`, menu/game_menu.cpp `start_pack` |
+| take.point-release | `pak1`-`pak3.pk3` | the point releases' packs layered over the first, the last one's modules winning | done | the content layer's load order of a mod folder |
+
+## Game types
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| gt.oneflag | `g_gametype 5` One Flag | one neutral flag in the middle, carried to the other team's base to score | done | hosted: `se-q3-mod-bots --set="g_gametype 5"` scores on mpteam1. Our C++ rules: M96d |
+| gt.overload | `g_gametype 6` Overload | each base has an obelisk with health; destroying the other team's scores, then it comes back | done | hosted: scores on mpteam1 (360 s, 1-0). Our C++ rules: M96d |
+| gt.harvester | `g_gametype 7` Harvester | a killed player leaves a skull at the middle generator; skulls of the other team taken to its obelisk score | done | hosted: scores on mpteam1 (120 s, 1-2). Our C++ rules: M96d |
+| gt.ctf-pack | CTF on the pack's maps | the base game's capture the flag played on its new maps and its remakes (`mpq3ctf1`-`4`) | done | hosted |
+| gt.browser | the game types in the browser and the server's info | the server says which of the new types it plays; the browser names them | missing | rank 2: verify: our browser and `secli` list words for 5-7 (M96c) |
+
+## Weapons
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| wp.nailgun | `weapon_nailgun` | a spread of nails that pass through, slow-ish | done | hosted. Our C++: M96d (shared with Quake's nailgun role for remix) |
+| wp.prox | `weapon_prox_launcher` | mines that stick to walls and players and burst when someone comes near | done | hosted. Our C++: M96d (the shared mine) |
+| wp.chaingun | `weapon_chaingun` | a bullet hose that spins up as it is held | done | hosted. Our C++: M96d |
+| wp.prox-timeout | `g_proxMineTimeout 20000` | how long a mine waits before it bursts on its own | done | hosted |
+| wp.look | the new weapons' models, flashes, trails and marks | the figures and effects drawn for them | done | hosted cgame. Our C++ look: M96e |
+
+## Items, holdables and powerups
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| it.kamikaze | `holdable_kamikaze` | a held charge: used (or on death) it blows up everything around | done | hosted. Our C++: M96d |
+| it.invuln | `holdable_invulnerability` | a held sphere that stops all harm for a while; shots bounce off | done | hosted. Our C++: M96d |
+| it.portal | `holdable_portal` | a held pair of gates (dropped first, then used to go back) | done | hosted (deathmatch maps place none). Our C++: M96d |
+| it.scout | `item_scout` | a powerup kept until death: faster, fires faster, no armour | done | hosted. Our C++: M96d |
+| it.guard | `item_guard` | kept until death: health regenerates up to 200, more health | done | hosted. Our C++: M96d |
+| it.doubler | `item_doubler` | kept until death: double damage | done | hosted. Our C++: M96d |
+| it.ammoregen | `item_ammoregen` | kept until death: ammunition comes back, fires faster | done | hosted. Our C++: M96d |
+| it.ammo | `ammo_nails`, `ammo_mines`, `ammo_belt` | the new weapons' ammunition | done | hosted |
+| it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted |
+| it.cubes | `item_redcube`, `item_bluecube` | Harvester's skulls | done | hosted |
+| it.obelisks | `team_redobelisk`, `team_blueobelisk`, `team_neutralobelisk` | Overload's targets, Harvester's skull generator and goals | done | hosted |
+| it.roles | the new items as roles for remix | each new weapon and item given a role so remix can swap it | missing | rank 2: M96d |
+
+## Rules' settings
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| cvar.g_obeliskhealth | `g_obeliskHealth 2500` | an obelisk's health | done | hosted |
+| cvar.g_obeliskregenperiod | `g_obeliskRegenPeriod 1` | seconds between an obelisk's heals | done | hosted |
+| cvar.g_obeliskregenamount | `g_obeliskRegenAmount 15` | health healed each time | done | hosted |
+| cvar.g_obeliskrespawndelay | `g_obeliskRespawnDelay 10` | seconds before a destroyed obelisk comes back | done | hosted |
+| cvar.g_cubetimeout | `g_cubeTimeout 30` | seconds a skull lies before it goes | done | hosted |
+| cvar.g_redteam | `g_redteam Stroggs`, `g_blueteam Pagans` | the teams' names, and their skins and colours | done | hosted (rules and HUD). The world's team materials swap with them: see look.remap |
+| cvar.g_enabledust | `g_enableDust 0`, `g_enableBreath 0` | dust kicked up and breath in the cold on the terrain maps | done | hosted |
+
+## Bots
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| bots.files | `botfiles/` of the pack | its bots' characters, items, weapons and team chat for the new game types | done | hosted: read through the bots' library (q3/server/q3_mod_bots.cpp) |
+| bots.addbot | `addbot` and `bot_minplayers` with the pack's rules | its rules seat its bots | done | lab: `se-q3-mod-bots`; the dedicated server puts the rules' `addbot` back to their console (q3/net/q3_dedicated.cpp `drain`, M96c) |
+| bots.team-types | bots playing One Flag, Overload and Harvester | goals for the flag, the obelisks and the skulls | done | hosted: all three score on mpteam1 |
+| bots.ours | the pack's game types with our C++ bots on our C++ rules | | missing | rank 2: M96f |
+
+## Menus
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| menu.scripts | `ui/*.menu` read through the preprocessor | every page a script: items, rectangles, actions, colours | done | M96b: q3/server/q3_module_core `load_source`, `read_source_token` |
+| menu.fonts | `fonts/fontImage_<size>.dat` | the pack's three letter sets | done | M96b: q3/client/q3_screen_module `register_font` |
+| menu.pointer | the pages driven by the pointer | an item answers a key only under the pointer, so the mouse drives them | done | the window passes the mouse (q3/client/q3_hosted_menus.cpp); lab `se-q3-ui --keys=at:x:y,MOUSE1` |
+| menu.films | the menu's films (`cinematic` items, the intro) | short RoQ films played in the pages | missing | rank 3: M96b |
+| menu.cdkey | the CD key page | | not-taken | our design: no CD keys (the base game's ledger) |
+| menu.servers | the pack's browser pages | LAN, internet and favourite servers | not-taken | our design: hosted menus leave the server lists to ours (q3-hosted-mod-modules) |
+
+## HUD
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| hud.scripts | `cg_hudFiles ui/hud.txt` | the HUD as menu scripts | done | M96b: hosted cgame draws `ui/hud.menu` |
+| hud.numbers | health, ammunition and armour numbers | drawn under a screen overlay that adds its light | missing | rank 1: the overlay's added light is drawn over them as paint, hiding them; waits on an additive blend in the 2D layer (engine thread), then q3/client/q3_cgame_draw.cpp |
+| hud.orders | team orders and taunts (`nextOrder`, `confirmOrder`, `taskOffense` ... `tauntPraise`) | commands to tell bots and team mates what to do | done | hosted cgame commands |
+| hud.selected | `cg_currentSelectedPlayer` | the team mate the HUD shows and orders go to | done | hosted |
+| hud.loadhud | `loadhud` | read the HUD scripts again | done | hosted |
+
+## Look
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| look.remap | `remapShader` and the shader-state config string | the rules swap one map material for another (mpteam1's `targetShaderName`, the teams' colours) | missing | rank 2: M96e (taken from the HUD thread's rows sc.remapshader, cs.shaderstate) |
+| look.terrain | the terrain maps' blended surfaces (`mpterra1`-`3`) | ground painted by several pictures blended by height | missing | rank 2: verify: M96e |
+| look.obelisk | obelisks, skull generator, skulls | the game types' models and their effects | done | hosted cgame. Our C++ look: M96e |
+| look.figures | the pack's figures and team skins | new characters, team-coloured skins by `g_redteam`/`g_blueteam` | done | hosted cgame. Our C++ look: M96e |
+
+## Maps
+
+| id | thing | what it is / does (one line, our words) | status | ours / note |
+| --- | --- | --- | --- | --- |
+| map.team | `mpteam1`-`8` | the team maps every game type plays | done | read and played (mpteam1 checked in every type) |
+| map.terra | `mpterra1`-`3` | the outdoor maps | missing | rank 3: verify: played (M96e for the look) |
+| map.remakes | `mpq3ctf1`-`4`, `mpq3tourney6`, `mptourney1`-`4` | remakes and duel maps | missing | rank 3: verify: played |

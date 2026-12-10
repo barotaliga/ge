@@ -354,6 +354,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
                          opt.seed + 31u * static_cast<uint32_t>(k),
                          r.players[static_cast<size_t>(k)].name);
       seat.fighter.bot.pilot.why = opt.why;
+      seat.fighter.mind.where = opt.teams[r.players[static_cast<size_t>(k)].team].where;
       seat.ready = true;
       if (r.locs_from.empty()) {
         r.locs_from = tn.locs.from;

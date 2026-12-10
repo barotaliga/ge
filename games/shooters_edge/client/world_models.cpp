@@ -1283,6 +1283,41 @@ bool brush_triangles(const WorldModels& m, const ModelKind& k, std::vector<float
 
 }  // namespace
 
+void placed_in_world(const WorldModels& m, const Placed& p, bool alias, std::span<const float> body,
+                     std::vector<float>& out) {
+  double w[3];
+  to_world(p.origin, w);
+  const float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
+  float q[4];
+  models::rotation_of(ang, alias && m.alias_pitch_up, q);
+  const double x = q[0], y = q[1], z = q[2], s = q[3];
+  for (size_t i = 0; i + 2 < body.size(); i += 3) {
+    const double v[3] = {body[i], body[i + 1], body[i + 2]};
+    const double t[3] = {2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]),
+                         2 * (x * v[1] - y * v[0])};
+    out.push_back(float(w[0] + v[0] + s * t[0] + (y * t[2] - z * t[1])));
+    out.push_back(float(w[1] + v[1] + s * t[1] + (z * t[0] - x * t[2])));
+    out.push_back(float(w[2] + v[2] + s * t[2] + (x * t[1] - y * t[0])));
+  }
+}
+
+void player_bodies(const WorldModels& m, std::span<const Placed> placed, double time_s,
+                   std::vector<float>& out, std::vector<ge::render::XrayBody>& bodies) {
+  std::vector<float> body;
+  for (const Placed& p : placed) {
+    if (p.entity <= 0 || p.entity > sh::kMaxClients || size_t(p.modelindex) >= m.kinds.size())
+      continue;
+    Worn worn_skin;
+    const ModelKind& k = drawn_kind(m, p, &worn_skin);
+    if (k.is != ModelKind::Is::alias || !(k.player || k.figure)) continue;
+    if (p.warp.shown <= 0 || p.alpha <= 0) continue;  // not in the world this frame
+    if (!body_triangles(m, p, time_s, body)) continue;
+    const size_t first = out.size();
+    placed_in_world(m, p, true, body, out);
+    bodies.push_back({uint32_t(first / 9), uint32_t((out.size() - first) / 9)});
+  }
+}
+
 void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
                     const gr::FrameView& view, std::vector<float>& out,
                     std::vector<ge::brush::app::CasterBox>& boxes) {
@@ -1302,19 +1337,8 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
     const double dx = w[0] - view.eye[0], dy = w[1] - view.eye[1], dz = w[2] - view.eye[2];
     if (dx * dx + dy * dy + dz * dz > kCasterReachM * kCasterReachM) return;
     if (brush ? !brush_triangles(m, k, body) : !body_triangles(m, p, view.time_s, body)) return;
-    const float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
-    float q[4];
-    models::rotation_of(ang, !brush && m.alias_pitch_up, q);
-    const double x = q[0], y = q[1], z = q[2], s = q[3];
     const size_t first = out.size();
-    for (size_t i = 0; i + 2 < body.size(); i += 3) {
-      const double v[3] = {body[i], body[i + 1], body[i + 2]};
-      const double t[3] = {2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]),
-                           2 * (x * v[1] - y * v[0])};
-      out.push_back(float(w[0] + v[0] + s * t[0] + (y * t[2] - z * t[1])));
-      out.push_back(float(w[1] + v[1] + s * t[1] + (z * t[0] - x * t[2])));
-      out.push_back(float(w[2] + v[2] + s * t[2] + (x * t[1] - y * t[0])));
-    }
+    placed_in_world(m, p, !brush, body, out);
     ge::brush::app::CasterBox box{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
     for (size_t i = first; i < out.size(); i += 3)
       for (int a = 0; a < 3; ++a) {

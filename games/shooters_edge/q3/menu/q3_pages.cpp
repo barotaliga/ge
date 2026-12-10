@@ -279,6 +279,12 @@ constexpr Entry kQ3[] = {
      .hint = "Watch a recorded match.",
      .needs = "playdemo"},
     row(Door{"main", "cinematics", "CINEMATICS", "cinematics", "The game's films."}),
+    // Shown only when the mission pack is installed beside the game (build_menu): it starts the
+    // game again over the pack's folder.
+    {.page = "main",
+     .id = "pack_missionpack",
+     .text = "TEAM ARENA",
+     .hint = "The mission pack: its team games, weapons and arenas."},
     {.page = "main", .id = "mods", .text = "MODS", .hint = "The mods beside the game."},
     row(Door{"main", "quit", "EXIT", "quit", "Leave the game."}),
 
@@ -1349,6 +1355,13 @@ const MenuTable& q3_menu() {
     for (const Entry& e : config_entries()) out.push_back(e);
     return out;
   }();
+  // A page opened chimes, the focus moved or a row changed ticks, a page closed clicks, a dimmed
+  // row buzzes.
+  static constexpr MenuSoundNames kQ3Sounds{.move = "misc/menu2.wav",
+                                            .change = "misc/menu2.wav",
+                                            .enter = "misc/menu1.wav",
+                                            .back = "misc/menu3.wav",
+                                            .blocked = "misc/menu4.wav"};
   static const MenuTable table{.pages = kQ3Pages,
                                .entries = rows,
                                .empty_slot = kEmptySlot,
@@ -1361,7 +1374,8 @@ const MenuTable& q3_menu() {
                                .fill = fill_pages,
                                .act = act_q3,
                                .host_rules = host_rules,
-                               .controls = kQ3Controls};
+                               .controls = kQ3Controls,
+                               .sounds = &kQ3Sounds};
   return table;
 }
 
