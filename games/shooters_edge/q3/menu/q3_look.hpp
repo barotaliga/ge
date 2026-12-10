@@ -31,9 +31,10 @@
 // - THE SERVER BROWSER (`draw_q3_servers`): ARENA SERVERS in the banner capitals; under it what
 //   is asked and shown, a row each, the label ending left of the middle and the value right of
 //   it (the source, the game type, the sort, full and empty servers as lamps; the ping's bound
-//   to their right), every row pressed to change it; the servers in the small letters, eleven
-//   rows of name, map, players, game and ping, the selected one yellow on its bar, the packs'
-//   arrows beside them; how the refresh stands and the selected server's address and players;
+//   to their right), every row pressed to change it; the servers in the small letters, ten
+//   rows of name, map, players, game (`q3_server_game`) and ping, the selected one yellow on its
+//   bar, the packs' arrows beside them; the selected server's map picture (or the unknown map's)
+//   in the top left corner; how the refresh stands and the selected server's address and players;
 //   and the packs' round buttons along the bottom: back, refresh and fight.
 //
 // Nothing here ships: the pictures are the player's.
@@ -59,6 +60,7 @@
 #include <map>
 #include <string>
 
+#include "net/server_list.hpp"
 #include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/q3/menu/q3_banner.hpp"
 #include "ui/draw.hpp"
@@ -213,6 +215,9 @@ struct Q3Pen {
 };
 void draw_q3(ge::ui::DrawList& list, const ge::ui::Menu& menu, const Q3MenuArt& art,
              const Q3Layout& layout, const OwnLookFrame& frame);
+
+// ARENA SERVERS' game column: the mod a server names, else its game type's short name.
+std::string q3_server_game(const ge::net::ServerInfo& info);
 
 // The server browser on the 640 x 480 screen (above), its boxes handed to `page`.
 void draw_q3_servers(ge::ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,

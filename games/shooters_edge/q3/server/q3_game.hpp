@@ -239,6 +239,10 @@ struct Q3Client {
   int32_t worn_ball_at = 0;
   int32_t switch_team_time = 0;
   int32_t time_residual = 0;
+  // Team Arena: the persistent power held (its item entity; -1: none), and the ammo regen's
+  // clock for each weapon.
+  int32_t persistent_item = -1;
+  int32_t ammo_times[gc::kQ3MaxWeapons] = {};
 };
 
 struct Q3Level {

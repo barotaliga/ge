@@ -72,8 +72,8 @@ TEST(a_map_of_another_family_asks_nothing_of_its_materials) {
   std::string error;
   CHECK(br::write_bsp(br::sample_fixture(), br::Family::v38, &file, &error));
   const cc::SearchPath files;
-  CHECK(sc::read_materials(files, "halls", file, true) == nullptr);
-  CHECK(sc::read_materials(files, "halls", file, false) == nullptr);
+  CHECK(sc::read_materials(files, "halls", file, true, 1.0f) == nullptr);
+  CHECK(sc::read_materials(files, "halls", file, false, 1.0f) == nullptr);
 }
 
 TEST(a_46_map_is_read_for_either_look) {
@@ -81,7 +81,7 @@ TEST(a_46_map_is_read_for_either_look) {
   CHECK(open(set));
   for (const bool classic : {true, false}) {
     sc::MaterialsReadPtr read =
-        sc::read_materials(set.files, cc::kFixtureMap, set.map_file, classic);
+        sc::read_materials(set.files, cc::kFixtureMap, set.map_file, classic, 1.0f);
     CHECK(read != nullptr);
     if (!read) continue;
     CHECK(sc::materials_pictures(*read).size() == set.map.textures.size());
@@ -98,7 +98,7 @@ TEST(the_games_things_are_made_with_the_scene_of_either_look) {
   const std::vector<std::string> figures = {"sarge/default", ""};
   for (const bool classic : {true, false}) {
     sc::MaterialsReadPtr read =
-        sc::read_materials(set.files, cc::kFixtureMap, set.map_file, classic);
+        sc::read_materials(set.files, cc::kFixtureMap, set.map_file, classic, 1.0f);
     CHECK(read != nullptr);
     if (!read) continue;
     things_made = 0;

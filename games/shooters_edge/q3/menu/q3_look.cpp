@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -157,6 +158,12 @@ Q3Layout screen_of(const OwnLookFrame& frame) {
 }
 
 float small_width(std::string_view text) { return static_cast<float>(text.size()) * kSmallW; }
+
+std::string ascii_lower(std::string text) {
+  for (char& c : text)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  return text;
+}
 
 std::string ascii_upper(std::string text) {
   for (char& c : text)
@@ -1026,8 +1033,8 @@ namespace {
 // The server browser's places on the screen.
 constexpr float kAskTop = 80, kAskLabelEnd = 312, kAskValue = 328;  // what is asked, a row each
 constexpr float kPingLabelEnd = 512, kPingValue = 528;              // the ping's bound, beside
-constexpr float kServersTop = 168, kServersLeft = 40;
-constexpr int kServersFit = 11;
+constexpr float kServersTop = kAskTop + 7 * kSmallH, kServersLeft = 40;  // under the map picture
+constexpr int kServersFit = 10;
 constexpr size_t kNameFit = 28, kMapFit = 12, kPlayersFit = 5, kModeFit = 10, kPingFit = 4;
 constexpr size_t kServerFit = kNameFit + kMapFit + kPlayersFit + kModeFit + kPingFit + 4;
 constexpr ui::Rect kArrows{551, 191, 64, 128};
@@ -1056,6 +1063,26 @@ std::string column(std::string text, size_t n, bool ends = false) {
 }
 
 }  // namespace
+
+// The game column's words: the mod a server names, else its game type's short name; mods
+// that once ran as their own game type numbers are told apart by number.
+std::string q3_server_game(const ge::net::ServerInfo& info) {
+  if (!info.game.empty()) return info.game;
+  static constexpr std::string_view kShort[] = {"DM",       "1v1",          "SP",
+                                                "Team DM",  "CTF",          "One Flag CTF",
+                                                "OverLoad", "Harvester",    "Rocket Arena 3",
+                                                "Q3F",      "Urban Terror", "OSP"};
+  for (const auto& [key, value] : info.keys) {
+    if (key != "g_gametype") continue;
+    int type = 0;
+    for (const char c : value) {
+      if (c < '0' || c > '9') break;
+      type = std::min(type * 10 + (c - '0'), 100);
+    }
+    return type < static_cast<int>(std::size(kShort)) ? std::string(kShort[type]) : "???";
+  }
+  return std::string(info.mode);
+}
 
 void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
                      const OwnLookFrame& frame) {
@@ -1132,12 +1159,20 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
         column(plain(e.info.name), kNameFit) + ' ' + column(plain(e.info.map), kMapFit) + ' ' +
         column(std::to_string(e.info.players) + "/" + std::to_string(e.info.max_players),
                kPlayersFit, true) +
-        ' ' + column(plain(e.info.mode), kModeFit) + ' ' +
+        ' ' + column(plain(q3_server_game(e.info)), kModeFit) + ' ' +
         column(e.ping_ms < 0 ? "-" : std::to_string(std::min(e.ping_ms, 999)), kPingFit, true);
     pen.small(art.small, line, kServersLeft, row_y,
               selected     ? kYellow
               : e.answered ? kOrange
                            : kGrey);
+  }
+  // The selected server's map, in the corner left of what is asked.
+  if (page.selected() < n) {
+    const gn::ServerEntry& e =
+        found.entries[static_cast<size_t>(shown[static_cast<size_t>(page.selected())])];
+    const ui::Image* shot = art.shot(ascii_lower(plain(e.info.map)));
+    pen.picture(shot != nullptr ? shot : art.find("unknownmap"),
+                {kServersLeft + 32, kAskTop, kMapW, kMapH});
   }
   if (const ui::Image* arrows = art.find("arrows_vert_0")) {
     pen.picture(arrows, kArrows);
