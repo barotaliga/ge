@@ -27,10 +27,12 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooterbots/aim.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/lobby.hpp"
@@ -43,12 +45,24 @@ namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
 namespace sv = shooters_edge::server;
 
+struct ListenHost;
+struct RemixFiles;
+
 struct Room {
   sv::Lobby lobby;
   sv::Announcer announcer;  // the lobby's words as the server's events (server/announce.hpp)
   bots::BotSeats seats;  // the bots (bots/bot_seats.hpp): `seats.held` a dedicated server's clients
   const sv::MapSpec* map = nullptr;  // the map played, for the bots the rules ask for (null: none)
 };
+
+// The room's seats readied for a server opened with `c` on the game folder `folder`: the seed and
+// `sv_botnet`'s net (bot_seats_open), then classic remix's `cr_bots` guests (bots/bot_guest.hpp),
+// the window's choice from `host`, a dedicated server's from `remix` and its rules' install;
+// `files` the match's own, which outlive the room. What they said is added to `console`.
+void room_seats_open(Room& r, const ge::server::ServerConfig& c, std::string_view folder,
+                     const ListenHost* host, const RemixFiles& remix,
+                     const ge::classic::content::SearchPath& files,
+                     std::vector<std::string>& console);
 
 // A fighter of `skill` seated in the lowest free slot of `s` (playing `map`) and the lobby, under
 // the server's player limit and outside `held`; its slot, or -1 with `error` (the server full, or

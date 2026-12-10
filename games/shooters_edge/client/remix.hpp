@@ -264,6 +264,11 @@ bool rules_keep_own(const GameContent& content, const RemixFiles& r, const Liste
 // `own` with `sv_wear` naming the game worn; then the lines of the physics taken (`cr_physics`).
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own);
 
+// What the window's match tells everyone who joins (`remix_info_lines`) and whose bots play its
+// bots as guests (`cr_bots`), with that game's install among `base`'s for `played` at `basedir`.
+void tell_remix(ListenOptions& opt, const RemixFiles& r, const BaseGame& base,
+                std::string_view played, const std::string& basedir);
+
 // The window's server lines while `r` is dressed: `opt.arsenal` (`worn_lines`) and, while a mod's
 // own rules play and `cr_over_mods` is on, `opt.over_mod`: the physics taken (`cr_physics`).
 void wear_lines(ListenOptions& opt, const RemixFiles& r, const std::vector<std::string>& own);

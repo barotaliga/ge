@@ -461,6 +461,16 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
   return s;
 }
 
+void tell_remix(ListenOptions& opt, const RemixFiles& r, const BaseGame& base,
+                std::string_view played, const std::string& basedir) {
+  opt.remix_info = remix_info_lines(r);
+  opt.guest_bots = std::string(r.bots);
+  opt.guest_bots_dir.clear();
+  if (r.bots.empty()) return;
+  for (const KnownGame& g : known_games(base, played, basedir))
+    if (g.id == r.bots) opt.guest_bots_dir = g.basedir;
+}
+
 void wear_lines(ListenOptions& opt, const RemixFiles& r, const std::vector<std::string>& own) {
   opt.arsenal = worn_lines(r, own);
   opt.remix_info = remix_info_lines(r);
