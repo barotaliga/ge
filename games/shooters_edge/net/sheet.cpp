@@ -1,18 +1,12 @@
-// Shooter's Edge's QuakeWorld server's settings sheet (sheet.hpp).
+// Our servers' settings sheet rows from their rules and votes (sheet.hpp).
 //
-// ge:summary The QuakeWorld server's sheet rows from its rules, votes and aids; svc ge_sheet
-// ge:keywords qw_sheet_rows qw_send_sheet qw_sheet_group
+// ge:summary Our servers' sheet rows from their rules and votes, each rule on its page
+// ge:keywords rules_sheet_rows rules_sheet_group settings-sheet
 // ge:skill net shooter
 // ge:test tests/shooters_edge_sheet_test.cpp
 #include "shooters_edge/net/sheet.hpp"
 
 #include <array>
-#include <cctype>
-
-#include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/q1/net/qw_admin.hpp"
-#include "shooters_edge/q1/net/qw_ext.hpp"
-#include "shooters_edge/q1/net/qw_svc.hpp"
 
 namespace shooters_edge::net {
 
@@ -25,11 +19,7 @@ constexpr std::array<std::string_view, 8> kFirstPage = {
     "deathmatch",          "teamplay", "timelimit", "fraglimit", "sv_overtime",
     "sv_overtime_minutes", "k_midair", "samelevel"};
 
-constexpr std::string_view kHelp = "Player help", kMoves = "Movement", kRules = "Rules";
-
-constexpr size_t kRowBytes = 700;  // a row's text at most: two fit a reliable message
-// The channel's waiting messages below which a sheet's next parts are sent (of kBackBuffers).
-constexpr int kSheetQueue = 3;
+constexpr std::string_view kMoves = "Movement", kRules = "Rules";
 
 // Our own rules' words on the pages; any other rule's come from its name (sheet_words_of).
 std::string words_of(std::string_view name) {
@@ -56,12 +46,12 @@ std::string words_of(std::string_view name) {
 
 }  // namespace
 
-std::string qw_sheet_group(std::string_view name) {
+std::string rules_sheet_group(std::string_view name) {
   for (const std::string_view first : kFirstPage)
     if (name == first) return {};
   if (name.starts_with("sv_rjump") || name.starts_with("sv_rrjump") ||
       name.starts_with("sv_aimhelp") || name == "pm_speedjump")
-    return std::string(kHelp);
+    return std::string(kSheetHelp);
   if (name.starts_with("pm_") || name == "sv_gravity" || name == "sv_friction" ||
       name == "sv_stopspeed" || name == "sv_maxspeed" || name == "sv_spectatormaxspeed" ||
       name == "sv_accelerate" || name == "sv_airaccelerate" || name == "sv_wateraccelerate" ||
@@ -70,7 +60,7 @@ std::string qw_sheet_group(std::string_view name) {
   return std::string(kRules);
 }
 
-void qw_sheet_rows(const QwSheetFacts& f, gs::SettingsSheet& out) {
+void rules_sheet_rows(const RulesSheetFacts& f, gs::SettingsSheet& out) {
   out.rows.clear();
   out.whole = true;
   out.revision++;
@@ -101,7 +91,7 @@ void qw_sheet_rows(const QwSheetFacts& f, gs::SettingsSheet& out) {
   const auto add = [&](const gs::GameRule& r) {
     const std::string name = r.name;
     if (gs::sheet_find(out, name) != nullptr || (f.fixed && f.fixed(name))) return;
-    const std::string group = qw_sheet_group(name);
+    const std::string group = rules_sheet_group(name);
     const gs::SheetHow how = gs::sheet_how_by_vote(votes, name);
     if (how == gs::SheetHow::fixed && !group.empty()) return;  // only what may change
     gs::SheetRow row;
@@ -119,59 +109,6 @@ void qw_sheet_rows(const QwSheetFacts& f, gs::SettingsSheet& out) {
     for (const gs::GameRule& r : f.rules)
       if (first == r.name) add(r);
   for (const gs::GameRule& r : f.rules) add(r);
-  // Each player's aids, a row a player and an aid.
-  if (f.players == nullptr) return;
-  for (const gs::AidKind& kind : qw_aids()) {
-    if (gs::sheet_how_by_vote(votes, kind.name) != gs::SheetHow::vote) continue;
-    for (int i = 0; i < sh::kMaxClients; i++) {
-      const QwClient& c = f.players->clients[i];
-      if (c.state != ConnState::spawned || c.spectator ||
-          !ge::classic::protocol::info_get(c.userinfo, "*bot").empty())
-        continue;
-      gs::SheetRow row;
-      row.name = gs::aid_vote_key(kind, c.userid);
-      std::string words = kind.words;
-      if (!words.empty())
-        words[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(words[0])));
-      row.words = words + " for " + c.name;
-      row.group = std::string(kHelp);
-      row.value = gs::aid_vote_word(kind, qw_aid_granted(*f.players, i, kind));
-      row.values = "off: not granted; on: granted";
-      row.line = "vote " + std::string(kind.name) + " " + std::to_string(c.userid) + " %v";
-      row.how = gs::SheetHow::vote;
-      gs::sheet_put(out, std::move(row));
-    }
-  }
-}
-
-void qw_send_sheet(QwServer& s, int slot, const gs::SettingsSheet& sheet, QwSheetOut& out) {
-  out = QwSheetOut{};
-  if (slot < 0 || slot >= sh::kMaxClients || s.clients[slot].local ||
-      !s.clients[slot].ext.has(ExtFamily::ge, kGeSettings))
-    return;  // a client that did not agree the bit would not read the message
-  out.parts.emplace_back(gs::SheetPart::begin, std::string());
-  for (const gs::SheetRow& r : sheet.rows)
-    out.parts.emplace_back(gs::SheetPart::row, gs::sheet_row_text(r, kRowBytes));
-  out.parts.emplace_back(gs::SheetPart::end, std::string());
-  qw_sheet_pump(s, slot, out);
-}
-
-void qw_sheet_pump(QwServer& s, int slot, QwSheetOut& out) {
-  if (out.next >= out.parts.size() || slot < 0 || slot >= sh::kMaxClients) return;
-  QwClient& c = s.clients[slot];
-  if (c.state == ConnState::free || c.local) {
-    out = QwSheetOut{};
-    return;
-  }
-  // A message's worth at a time, while the channel keeps at most half its queue waiting.
-  while (out.next < out.parts.size() && c.ch.pending_count < kSheetQueue) {
-    SvcMsg m;
-    m.id = svc::ge_sheet;
-    m.ints = {static_cast<int>(out.parts[out.next].first)};
-    m.strings = {out.parts[out.next].second};
-    reliable_svc(s, slot, m);
-    out.next++;
-  }
 }
 
 }  // namespace shooters_edge::net

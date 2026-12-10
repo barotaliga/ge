@@ -118,4 +118,23 @@ void unbind_control(ge::console::Console& con, std::string_view command) {
     con.binds().remove(ge::console::BindMode::game, k);
 }
 
+std::string controls_tab_page(std::string_view tab, bool first) {
+  if (first || tab.empty()) return "controls";
+  std::string id = "controls_";
+  for (const char c : tab) id += c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+  return id;
+}
+
+std::vector<std::string_view> controls_tabs(std::span<const Control> list) {
+  std::vector<std::string_view> tabs;
+  for (const Control& c : list)
+    if (std::find(tabs.begin(), tabs.end(), c.tab) == tabs.end()) tabs.push_back(c.tab);
+  if (tabs.empty()) tabs.emplace_back();
+  return tabs;
+}
+
+bool is_controls_page(std::string_view page) {
+  return page == "controls" || page.starts_with("controls_");
+}
+
 }  // namespace shooters_edge::menu

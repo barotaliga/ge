@@ -43,10 +43,10 @@ rank 3).
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| wp.nailgun | `weapon_nailgun` | a spread of nails that pass through, slow-ish | done | hosted. Our C++: M96d (shared with Quake's nailgun role for remix) |
-| wp.prox | `weapon_prox_launcher` | mines that stick to walls and players and burst when someone comes near | done | hosted. Our C++: M96d (the shared mine) |
-| wp.chaingun | `weapon_chaingun` | a bullet hose that spins up as it is held | done | hosted. Our C++: M96d |
-| wp.prox-timeout | `g_proxMineTimeout 20000` | how long a mine waits before it bursts on its own | done | hosted |
+| wp.nailgun | `weapon_nailgun` | a spread of nails that pass through, slow-ish | done | hosted; our C++ rules too (`q3_fire_nails`: 15 nails round the aim, each its own speed). Remix role: M96d |
+| wp.prox | `weapon_prox_launcher` | mines that stick to walls and players and burst when someone comes near | done | hosted; our C++ rules too (`q3_team_arena_arms.cpp`: stick, arm, watch, burst, on a player, owner's side spared). Carried by movers: open |
+| wp.chaingun | `weapon_chaingun` | a bullet hose that spins up as it is held | done | hosted; our C++ rules too (a bullet every 30 ms, spread 600; the spin is the client's look, M96e) |
+| wp.prox-timeout | `g_proxMineTimeout 20000` | how long a mine waits before it bursts on its own | done | hosted; our rules bind it (`g_proxminetimeout`) |
 | wp.look | the new weapons' models, flashes, trails and marks | the figures and effects drawn for them | done | hosted cgame. Our C++ look: M96e |
 
 ## Items, holdables and powerups

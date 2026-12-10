@@ -74,6 +74,10 @@ struct Q3Loading {
   bool letters_read = false;
 };
 
+// The menus' capitals (and the emblem) out of `art`'s files, read on the first ask and kept in
+// `loading`; null: the files do not carry them.
+const menu::Q3MenuArt* q3_loading_letters(Q3Loading& loading, const Q3HudArt& art);
+
 // The loading picture of the level `what` names over a `width` by `height` screen, from `art`'s
 // files; false: no picture (no level named, or the files hold none), nothing drawn.
 bool draw_q3_loading(ge::ui::DrawList& dl, Q3Loading& loading, Q3HudArt& art, std::string_view what,

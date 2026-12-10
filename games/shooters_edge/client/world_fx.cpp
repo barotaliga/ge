@@ -575,8 +575,17 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
         fx::Light light;
         if (fx::monster_glow(kind, to, now.dir, uint32_t(m.entity), t, &light))
           out.lights.push_back(light);
+        // A burning stone's flame streams behind it in the air and rises as it burns: its tail
+        // along the air's flow past it (against its flight) plus a hot gas's lift, so it swings
+        // up smoothly as the stone slows at the top of its arc instead of turning over there.
+        double flame_dir[3] = {now.dir[0], now.dir[1], now.dir[2]};
+        if (kind == fx::MonsterShot::lava) {
+          constexpr double kFlameLiftMps = 4;
+          for (int c = 0; c < 3; ++c) flame_dir[c] = now.dir[c] * speed;
+          flame_dir[1] -= kFlameLiftMps;  // engine y is up; the head points against the tail
+        }
         ge::render::MuzzleFire flame;
-        if (fx::monster_flame(kind, to, now.dir, uint32_t(m.entity), t, &flame))
+        if (fx::monster_flame(kind, to, flame_dir, uint32_t(m.entity), t, &flame))
           out.flames.push_back(flame);
       } else if (kind == fx::MonsterShot::lava) {
         out.lights.push_back(fx::rocket_light(to));  // the classic's light on a rocket's trail
