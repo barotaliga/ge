@@ -17,7 +17,9 @@
 //   its shadow under where it lies and no weapon in its hands.
 // - **An item** bobs and turns on the frame's clock (health twice as fast), a weapon half as
 //   large again and turning about its middle, a power-up's ring or a health's sphere with it.
-//   One that has just come back for taking grows from nothing over its first second.
+//   One that has just come back for taking grows from nothing over its first second. Under
+//   `cg_simpleItems` all but a flag is its icon facing the eye, still. The red team's quad
+//   shell glows red.
 // - **A shot** is its weapon's missile, nose along the way it left (so a grenade keeps its
 //   heading through its arc) and spinning a whole degree every four milliseconds; one at rest
 //   stands on end and is still. The plasma gun's is a picture facing the eye; a rocket lights

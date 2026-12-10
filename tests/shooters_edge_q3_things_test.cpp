@@ -411,6 +411,42 @@ TEST(the_muzzle_casts_a_light_while_its_flash_shows) {
   CHECK(stage.frame(scene).lights.size() == size_t{1});
 }
 
+TEST(the_red_teams_quad_glows_in_its_own_shell) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure figure = standing(3, 0, 64);
+  figure.powers = 1 << gc::kQ3PowerQuad;
+  scene.figures.push_back(figure);
+  const uint32_t blue = stage.frame(scene).meshes[1].material;
+  scene.figures[0].red_team = true;
+  const sc::ThingsDrawn red = stage.frame(scene);
+  CHECK(red.meshes[1].material != blue);
+  CHECK(red.meshes[1].material != red.meshes[0].material);
+}
+
+TEST(simple_items_are_their_icons_facing_the_eye) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  const int32_t rocket_gun = gc::q3_find_item(gc::kQ3ItemWeapon, gc::kQ3RocketLauncher);
+  scene.items.push_back({.entity = 41, .item = rocket_gun, .origin = {200, 64, 16}});
+  const sc::ThingsDrawn model = stage.frame(scene);
+  CHECK(model.meshes.size() == size_t{1});
+  const uint32_t weapon = model.meshes[0].material;
+  stage.picture.q3fx.simple_items = true;
+  const sc::ThingsDrawn icon = stage.frame(scene);
+  CHECK(icon.meshes.size() == size_t{1});
+  const ba::PlacedMesh& flat = icon.meshes[0];
+  CHECK(flat.vertices.size() == size_t{4} && flat.material != weapon);
+  // Where it rests, 14 units to each side: no bob.
+  float lo = 1e9f, hi = -1e9f;
+  for (const auto& v : flat.vertices) lo = std::min(lo, v.pos[2]), hi = std::max(hi, v.pos[2]);
+  CHECK(near(lo, 2, 0.01f) && near(hi, 30, 0.01f));
+}
+
 TEST(one_mark_stands_over_a_figures_head) {
   Stage stage;
   CHECK(stage.open());
