@@ -52,6 +52,8 @@ struct Q3FxSwitches {
   bool old_rail = true;                           // cg_oldRail: 0 winds rings round a rail
   bool old_plasma = true;                         // cg_oldPlasma: 0 throws sparks off a ball
   bool old_rocket = true;                         // cg_oldRocket: 0 plays a film in its burst
+  bool debug_anim = false;                        // cg_debuganim: each clip a figure starts, said
+  bool debug_position = false;                    // cg_debugposition: each figure set afresh, said
 };
 
 }  // namespace ge::classic

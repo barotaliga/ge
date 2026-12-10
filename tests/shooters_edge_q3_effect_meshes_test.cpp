@@ -9,6 +9,7 @@
 // ge:summary Tests for Quake III's effects in the classic picture: shapes, cuts, a frame's meshes
 // ge:keywords test q3 q3-effect-meshes strip burst blood rail bolt crackle pellet smoke item-grow
 // ge:skill render shooter testing
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -461,6 +462,39 @@ TEST(a_jump_pads_puff_stands_one_size_and_thins_over_a_second) {
   CHECK(half.meshes.size() == size_t{1} && near(half_side_of(half.meshes[0]), 32, 0.01f));
   CHECK(half.meshes[0].colour[3] == 42);
   CHECK(stage.frame(at_time(6000)).meshes.empty());
+}
+
+TEST(a_figure_running_under_haste_leaves_a_puff_at_its_feet_every_tenth_of_a_second) {
+  Stage stage;
+  CHECK(stage.open());
+  const auto with_runner = [](int32_t ms, bool haste, int32_t legs) {
+    sc::Q3Scene scene = at_time(ms);
+    sc::Q3SceneFigure runner = standing(4, 0, 300);
+    runner.pose.haste = haste;
+    runner.pose.legs_anim = legs;
+    scene.figures.push_back(runner);
+    return scene;
+  };
+  // The puffs: meshes about the runner's feet (16 under its place) no wider than a puff grows.
+  const auto puffs = [](const sc::ThingsDrawn& drawn) {
+    std::vector<float> sizes;
+    for (const ba::PlacedMesh& m : drawn.meshes)
+      if (near(middle_of(m), {300, 64, 8}, 0.01f) && half_side_of(m) <= 16.01f)
+        sizes.push_back(half_side_of(m));
+    std::sort(sizes.begin(), sizes.end());
+    return sizes;
+  };
+  const std::vector<float> first = puffs(stage.frame(with_runner(5000, true, gc::kQ3LegsRun)));
+  CHECK(first.size() == 1 && near(first[0], 8, 0.01f));
+  CHECK(puffs(stage.frame(with_runner(5050, true, gc::kQ3LegsRun))).size() == 1);
+  // A tenth of a second on, a new one, the first wider as it clears.
+  const std::vector<float> two =
+      puffs(stage.frame(with_runner(5100, true, gc::kQ3LegsBack | gc::kQ3AnimToggle)));
+  CHECK(two.size() == 2 && near(two[0], 8, 0.01f) && near(two[1], 9.6f, 0.01f));
+  // Standing, or running without haste: no more; the last thin away at half a second.
+  CHECK(puffs(stage.frame(with_runner(5200, true, gc::kQ3LegsIdle))).size() == 2);
+  CHECK(puffs(stage.frame(with_runner(5300, false, gc::kQ3LegsRun))).size() == 2);
+  CHECK(puffs(stage.frame(with_runner(5650, false, gc::kQ3LegsRun))).empty());
 }
 
 TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {

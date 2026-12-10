@@ -9,6 +9,13 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <span>
+#include <utility>
+
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::client {
 
@@ -84,6 +91,72 @@ ge::ui::Image q3_loading_compose(const ge::ui::Image& shot, const ge::ui::Image*
   return out;
 }
 
+Q3LoadingTold& q3_loading_told() {
+  static Q3LoadingTold told;
+  return told;
+}
+
+std::vector<Q3LoadingLine> q3_loading_lines(const Q3LoadingTold& told) {
+  constexpr float kFirst = 148, kStep = 27, kAfterServer = 10;
+  constexpr int kCaptureTheFlag = 4;
+  namespace pi = ge::classic::protocol;
+  std::vector<Q3LoadingLine> lines;
+  float y = kFirst;
+  const auto line = [&](std::string text) {
+    lines.push_back({std::move(text), y});
+    y += kStep;
+  };
+  const auto number = [&](const char* key) {
+    return std::atoi(pi::info_get(told.server_info, key).c_str());
+  };
+  if (!told.local) {
+    line(server::q3_clean_text(pi::info_get(told.server_info, "sv_hostname")));
+    if (pi::info_get(told.system_info, "sv_pure").starts_with('1')) line("Pure Server");
+    if (!told.motd.empty()) line(server::q3_clean_text(told.motd));
+    y += kAfterServer;
+  }
+  if (!told.message.empty()) line(server::q3_clean_text(told.message));
+  if (pi::info_get(told.system_info, "sv_cheats").starts_with('1')) line("CHEATS ARE ENABLED");
+  static constexpr const char* kTypes[] = {"Free For All", "Tournament", "Single Player",
+                                           "Team Deathmatch", "Capture The Flag"};
+  const int type = number("g_gametype");
+  line(type >= 0 && type <= kCaptureTheFlag ? kTypes[type] : "Unknown Gametype");
+  if (const int n = number("timelimit"); n != 0) line("timelimit " + std::to_string(n));
+  if (const int n = number("fraglimit"); n != 0 && type < kCaptureTheFlag)
+    line("fraglimit " + std::to_string(n));
+  if (const int n = number("capturelimit"); n != 0 && type >= kCaptureTheFlag)
+    line("capturelimit " + std::to_string(n));
+  return lines;
+}
+
+namespace {
+
+// The told lines in the packs' capitals over the picture.
+void draw_lines(ge::ui::DrawList& dl, Q3Loading& loading, const Q3HudArt& art, int width,
+                int height) {
+  constexpr float kSize = 0.75f, kCentre = 320, kShadow = 2;
+  if (!loading.letters_read) {
+    loading.letters_read = true;
+    const ge::classic::content::SearchPath* files = art.files;
+    loading.letters =
+        menu::load_q3_menu_art([files](std::string_view path, std::vector<uint8_t>& store) {
+          if (files == nullptr) return std::span<const uint8_t>{};
+          return ge::classic::content::find_file(*files, path, store);
+        });
+  }
+  if (loading.letters == nullptr) return;
+  const menu::Q3Letters& letters = loading.letters->words;
+  const menu::Q3Layout layout = menu::q3_screen({.width = width, .height = height});
+  const menu::Q3Pen pen{dl, layout};
+  for (const Q3LoadingLine& line : q3_loading_lines(q3_loading_told())) {
+    const float x = kCentre - letters.width(line.text) * kSize / 2;
+    pen.words(letters, line.text, x + kShadow, line.y + kShadow, kSize, {0, 0, 0, 1});
+    pen.words(letters, line.text, x, line.y, kSize, {1, 1, 1, 1});
+  }
+}
+
+}  // namespace
+
 bool draw_q3_loading(ge::ui::DrawList& dl, Q3Loading& loading, Q3HudArt& art, std::string_view what,
                      int width, int height) {
   const std::string map = q3_loading_map(what);
@@ -108,6 +181,7 @@ bool draw_q3_loading(ge::ui::DrawList& dl, Q3Loading& loading, Q3HudArt& art, st
           static_cast<float>(loading.picture.height)};
   b.feather = 0;
   dl.box(b);
+  if (q3_loading_told().map == map) draw_lines(dl, loading, art, width, height);
   return true;
 }
 
