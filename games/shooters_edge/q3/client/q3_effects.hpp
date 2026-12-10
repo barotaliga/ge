@@ -13,6 +13,7 @@
 //                             and the railgun's burst where it ended, in them too, unless the
 //                             surface takes no mark (the direction byte 255)
 //   a shotgun                 its spread, for a drawer to scatter by the seed
+//   a jump pad's throw        a puff of smoke where it threw from
 //   a bullet, by chance       a tracer: a streak of `tracer_length` somewhere along its way from
 //                             the muzzle (50 units out at least; none from nearer than 100),
 //                             one frame only

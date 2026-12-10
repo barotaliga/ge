@@ -23,9 +23,7 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/cells.hpp"
 #include "brush/map.hpp"
-#include "brush/read.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -58,23 +56,6 @@ struct Watch {
   bool was_alive = false, seen = false;
   sh::Vec3f last;
 };
-
-// The map `name` from `read`'s packs, whole (`cells`: Quake's tree cells given as brushes, which
-// Quake III Arena's rules trace).
-std::shared_ptr<const br::Map> read_map(
-    const std::function<bool(std::string_view, std::string&)>& read, const std::string& name,
-    bool cells, std::string& error) {
-  std::string file;
-  if (!read("maps/" + name + ".bsp", file)) {
-    error = "the host's packs hold no maps/" + name + ".bsp";
-    return nullptr;
-  }
-  auto map = std::make_shared<br::Map>();
-  const std::vector<uint8_t> bytes(file.begin(), file.end());
-  if (!br::read_bsp(bytes, map.get(), &error)) return nullptr;
-  if (cells && map->brushes.empty()) br::cells_as_brushes(*map);
-  return map;
-}
 
 // The host's rules for `game`: Quake's program from its packs, or a module's own rules.
 sv::RulesRunner host_rules(const std::string& game,
@@ -118,12 +99,11 @@ void run(gl::Lab& lab) {
                                                  : std::string_view());
   const std::string name = lab.arg("map");
   std::string error;
-  // The host's map as its server reads it (Quake's hulls), and whole for the guest match.
+  // The host's map as its server reads it (Quake's hulls); the guests read it whole themselves.
   std::string file;
-  const std::shared_ptr<const br::Map> guest_map = read_map(host_read, name, true, error);
   auto bsp = std::make_unique<sv::BspMap>();
   sv::MapSpec spec;
-  if (guest_map == nullptr || !host_read("maps/" + name + ".bsp", file) ||
+  if (!host_read("maps/" + name + ".bsp", file) ||
       !sv::read_bsp_map(std::span(reinterpret_cast<const uint8_t*>(file.data()), file.size()), name,
                         bsp.get(), &spec, error)) {
     lab.fail(name + " does not read: " + error,
@@ -152,10 +132,6 @@ void run(gl::Lab& lab) {
   seats.guest_game = "q3";
   // The bots read their own folder and the host's map (its bot map is built from it).
   seats.guest_files.read = lb::packs_reader(lab.arg("pack"), host_files);
-  auto gm = std::make_shared<sv::MapSpec>();
-  gm->name = name;
-  gm->brushes = guest_map;
-  seats.guest_map = gm;
   const int bots = std::clamp(static_cast<int>(lab.arg_num("bots")), 1, 7);
   for (int i = 0; i < bots; i++) {
     bt::BotCall call;

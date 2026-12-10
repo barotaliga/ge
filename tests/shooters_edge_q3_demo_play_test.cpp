@@ -329,6 +329,34 @@ TEST(the_ammunition_running_low_clicks_and_a_power_running_out_beeps_each_second
   CHECK(beeps[2] == 1 && beeps[12] == 1 && beeped == 2);
 }
 
+TEST(a_far_falls_cry_holds_back_a_cry_of_pain_right_after) {
+  // 100 ms apart from 9000: a far fall at 9100, a blow at 9200 (no cry), another at 9700.
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded(std::vector<std::vector<std::string>>(8),
+                                [](cn::Q3PlayerState& me, size_t k) {
+                                  if (k == 1)
+                                    me.events[0] = gc::kQ3EvFallFar, me.event_sequence = 1;
+                                  if (k == 2) me.events[1] = gc::kQ3EvPain, me.event_sequence = 2;
+                                  if (k == 7) me.events[0] = gc::kQ3EvPain, me.event_sequence = 3;
+                                  me.event_parms[0] = me.event_parms[1] = 60;
+                                }),
+                      d, error));
+  std::vector<int> falls, pains;
+  for (size_t k = 0; k < 8; k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    int fall = 0, pain = 0;
+    for (const cl::DemoSound& x : d.state.started) {
+      const std::string_view name = x.name != nullptr ? x.name : "";
+      fall += name.find("fall1") != std::string_view::npos ? 1 : 0;
+      pain += name.find("pain") != std::string_view::npos ? 1 : 0;
+    }
+    falls.push_back(fall), pains.push_back(pain);
+  }
+  CHECK(falls == std::vector<int>({0, 1, 0, 0, 0, 0, 0, 0}));
+  CHECK(pains == std::vector<int>({0, 0, 0, 0, 0, 0, 0, 1}));
+}
+
 TEST(a_crouch_glides_the_eye_and_a_step_run_ahead_glides_it_up) {
   // Snapshots 100 ms apart from 9000, the player standing at 0, then crouched from 9200.
   const int32_t heights[] = {26, 26, 12, 12};

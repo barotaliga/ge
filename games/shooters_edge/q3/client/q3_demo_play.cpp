@@ -498,6 +498,8 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
     return;
   }
   const bool voiced = h.voice >= 0 && h.voice < gc::kQ3MaxClients;
+  // A far fall's cry is the last for a while: no cry of pain right after it.
+  if (h.event == gc::kQ3EvFallFar && voiced) p.pained[size_t(h.voice)] = time;
   if (h.event == gc::kQ3EvPain && voiced) {  // at most two cries a second
     int32_t& last = p.pained[size_t(h.voice)];
     if (last != 0 && time >= last && time - last < kPainGapMs) return;

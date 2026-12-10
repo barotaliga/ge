@@ -18,7 +18,7 @@
 //
 // ge:summary Classic remix on a dedicated server: the cr_ rules, the games' installs, the remix
 // ge:keywords remix dedicated-server sesv fs_basedir fs_basegame remix_rules remix_of_rules
-// ge:keywords open_server_remix server_remix_lines other-install
+// ge:keywords open_server_remix server_remix_lines other-install remix_install cr_bots
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_dedicated_test.cpp
 #pragma once
@@ -50,6 +50,10 @@ RemixSettings remix_of_rules(const std::map<std::string, std::string>& rules);
 std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::string>& rules,
                               std::string_view played, const std::string& root,
                               const std::string& game, bool mod_rules);
+
+// The install of the game `id` the server's rules name (its `fs_basedir_<id>`, `~` and a
+// relative folder resolved from the folder the server runs in): "" when none, or `id` is "".
+std::string remix_install(const std::map<std::string, std::string>& rules, std::string_view id);
 
 // The lines a server's rules take each map while `r` is on, as the window's match takes them
 // (listen.cpp): the worn arsenal and physics (left out while a mod's own rules play, but for

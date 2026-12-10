@@ -56,11 +56,19 @@ std::span<const gs::GameRule> remix_rules() {
     helps.emplace_back("The game the server serves, given on its command line.");
     for (const auto& [id, dir] : base.dirs) {
       const ge::classic::content::Profile* p = ge::classic::content::find_profile(id);
-      if (p != nullptr && !remixes(*p)) continue;  // a game no server serves or remixes yet
+      // A game no server serves or remixes yet, but the one whose bots join others (cr_bots).
+      RemixState on;
+      on.on = true;
+      const bool lends_bots = p != nullptr && voice_game(id, on, "") == id;
+      if (p != nullptr && !remixes(*p) && !lends_bots) continue;
       names.push_back(basedir_setting(id));
-      helps.push_back("The folder " + whose(p, id) +
-                      " is installed in: served from there when the command line names no root, "
-                      "and read by classic remix while the other game is served.");
+      helps.push_back(lends_bots ? "The folder " + whose(p, id) +
+                                       " is installed in, read for its bots while cr_bots names "
+                                       "it."
+                                 : "The folder " + whose(p, id) +
+                                       " is installed in: served from there when the command "
+                                       "line names no root, and read by classic remix while the "
+                                       "other game is served.");
     }
     out.push_back({names[0].c_str(), helps[0].c_str(), nullptr,
                    "\"\" or q1: Quake (the default); q2: Quake II", false});
@@ -134,6 +142,12 @@ std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::st
   r.mod_rules = mod_rules;
   remix_dress(r, s, played);
   return "Classic remix is on: " + whose(other, other->id) + "'s maps can be played too.";
+}
+
+std::string remix_install(const std::map<std::string, std::string>& rules, std::string_view id) {
+  if (id.empty()) return "";
+  const auto at = rules.find(basedir_setting(id));
+  return at == rules.end() ? "" : resolve_basedir(at->second, "");
 }
 
 std::vector<std::string> server_remix_lines(const RemixFiles& r) {
