@@ -10,7 +10,9 @@
 //   their nav built again for a new map;
 // - `addbot <name> [skill 1-5] [team] [delay] [altname]` reads the roster as the window's server
 //   does, `bot_minplayers` adds and lets go bots every ten seconds of the level, `kick` and
-//   `clientkick` drop a bot as a client, and `status` lists them.
+//   `clientkick` drop a bot as a client, and `status` lists them;
+// - a browser's status ask lists them by name at a ping of 0, and each command a bot hands in runs
+//   as a client's does and is kept for the broadcast and recordings (`Q3ServeBots::commands`).
 //
 // Only the server's own rules seat bots this way; a mod's own compiled rules keep their own.
 //
@@ -27,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "replay/commands.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/q3/server/q3_bot_roster.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -46,6 +49,9 @@ struct Q3ServeBots {
   int64_t last_us = -1;           // the clock at the last pass
   int64_t residual_us = 0;        // clock passed that no bot command has filled yet
   std::vector<std::string> said;  // lines for the server's console
+  // The bots' commands the match ran in the last pass, kept as the clients' are
+  // (`Q3Serve::commands`), for the broadcast and recordings; the owner empties it each pass.
+  std::vector<ge::replay::PlayerCommand> commands;
 };
 
 // The bots made ready on `serve` (opened, its match made): their settings read from `settings`

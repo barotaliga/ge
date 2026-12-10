@@ -148,6 +148,11 @@ void q3_serve_restart(Q3Serve& serve);
 ge::server::LobbyPhase q3_serve_phase(const Q3Serve& serve);
 // One pass at the caller's clock.
 void q3_serve_frame(Q3Serve& serve, int64_t now_us);
+// Player `n`'s command `cmd` run by the match now, and kept on `out` as a recording's commands
+// track holds it (as `Q3Serve::commands` keeps the clients'): the server's own bots hand theirs
+// in through it.
+void q3_serve_command(Q3Serve& serve, int n, const ge::classic::Q3Command& cmd,
+                      std::vector<ge::replay::PlayerCommand>& out);
 // What `slot`'s client sees now; false for a slot with no player in the match.
 bool q3_serve_view(Q3Serve& serve, int slot, Q3View& view);
 // The rules' settings were changed by their owner: the two texts the server writes itself are

@@ -62,8 +62,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | done | as `cg_bobup`, its side flipped each stride |
 | cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | done | `cg_swingSpeed` (q3_cvars.cpp) sets `Q3FigureInput::swing_rate`, the torso's and legs' yaw trails in `q3_pose_figure` |
 | cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | done | `cg_animspeed 0` holds every figure on frame 0 (`Q3FigureInput::still`) |
-| cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
-| cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | missing | rank 3: no setting |
+| cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | done | `cg_debugAnim` in `games/shooters_edge/q3/client/q3_cvars.cpp`, said by `add_figure` in `q3/client/q3_things.cpp` (`q3_things_said`) |
+| cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | done | `cg_debugPosition` in `games/shooters_edge/q3/client/q3_cvars.cpp`, said by `add_figure` in `q3/client/q3_things.cpp` (`q3_things_said`) |
 | cvar.cg_debugevents | `cg_debugevents 0` | prints every event by name as it is played (cheat) | done | every event played prints `entity <n> event <n> <name>` (`event_line` in `games/shooters_edge/q3/client/q3_demo_play.cpp`) |
 | cvar.cg_errordecay | `cg_errordecay 100` | milliseconds over which a prediction error is glided away | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the glide in a straight line over it, a miss inside one adding to what is left (`games/shooters_edge/q3/net/q3_predict.cpp`) |
 | cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `games/shooters_edge/q3/net/q3_remote.cpp` (`Q3Predict::off`) |
@@ -73,9 +73,9 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | done | `cg_tracerChance` (cheat) in `q3_cvars.cpp`, read by `q3_effects.cpp`'s `tracer` |
 | cvar.cg_tracerwidth | `cg_tracerwidth 1` | a tracer's width (cheat) | done | `cg_tracerWidth` (cheat): the strip's half width (`q3_effect_meshes.cpp`) |
 | cvar.cg_tracerlength | `cg_tracerlength 100` | a tracer's length (cheat) | done | `cg_tracerLength` (cheat): the streak's length |
-| cvar.cg_thirdpersonrange | `cg_thirdPersonRange 40` | how far behind the figure the third-person eye sits (cheat) | missing | rank 3: our `cam_dist`; this name is unknown |
-| cvar.cg_thirdpersonangle | `cg_thirdPersonAngle 0` | the third-person eye turned round the figure (cheat) | missing | rank 3: our `cam_chase_angle`; this name is unknown |
-| cvar.cg_thirdperson | `cg_thirdPerson 0` | the player seen from behind | missing | rank 3: our `cam_thirdperson`; this name is unknown, and the game's own dead-body view from behind is not played |
+| cvar.cg_thirdpersonrange | `cg_thirdPersonRange 40` | how far behind the figure the third-person eye sits (cheat) | done | `add_q3_config_names` in `games/shooters_edge/q3/client/q3_cvars.cpp`: a cheat synonym of `cam_dist`, 40 in this game |
+| cvar.cg_thirdpersonangle | `cg_thirdPersonAngle 0` | the third-person eye turned round the figure (cheat) | done | `add_q3_config_names` in `games/shooters_edge/q3/client/q3_cvars.cpp`: a cheat synonym of `cam_chase_angle`, turned the other way |
+| cvar.cg_thirdperson | `cg_thirdPerson 0` | the player seen from behind | done | `add_q3_config_names` in `games/shooters_edge/q3/client/q3_cvars.cpp`: a synonym of `cam_chase`, no cheat in this game |
 | cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | done | games/shooters_edge/q3/client/q3_cvars.cpp, q3_demo_play.cpp (`wear_figures`; the watched player's figure stands for the viewer's own `model`) |
@@ -226,7 +226,7 @@ The words the client's game answers itself, then the words it only registers for
 | cs.serverinfo | config string 0 | the game type, the limits, the map's name, the server's flags (fixed FOV, no footsteps), max clients, the team names | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`read_server_info`, the limits and game type in `own_view`) |
 | cs.music | config string 2 | the level's music: an intro track and a loop, started when the level begins and when it changes | done | read into the recording's and the join's music line (games/shooters_edge/q3/client/q3_demo_play.cpp), played by `play_music_line` (games/shooters_edge/client/take_in.cpp) |
 | cs.message | config string 3 | the level's long name (shown while loading) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the title) |
-| cs.motd | config string 4 | the server's message of the day (shown while connecting) | missing | rank 3: not shown |
+| cs.motd | config string 4 | the server's message of the day (shown while connecting) | done | `q3_loading_told` in `games/shooters_edge/q3/net/q3_remote.cpp`, shown by `q3_loading_lines` (`q3/client/q3_loading.cpp`) |
 | cs.warmup | config string 5 | the warm-up: waiting, or the moment the match starts | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
 | cs.scores1 | config string 6 | the leading score (red's in a team game) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.scores2 | config string 7 | the next score (blue's) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
@@ -267,7 +267,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.water-under | head goes under | the under-water sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.water-clear | head comes up | the figure's gasp | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.item-pickup | an item picked up | the item's own pickup sound; for the player: the item shown at the lower left, the crosshair swells, a weapon picked up is taken in hand (`cg_autoswitch`) | done | the sound, the icon and the swell as before; a weapon picked up taken in hand by `cg_autoswitch` (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
-| ev.item-pickup.power | a power or a flag picked up, as run ahead | the plain health pickup's sound stands for it (the item's own comes with the global event) | missing | rank 3: ours plays the item's own sound here |
+| ev.item-pickup.power | a power or a flag picked up, as run ahead | the plain health pickup's sound stands for it (the item's own comes with the global event) | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (kQ3EvItemPickup: a power or team item plays the health pickup) |
 | ev.global-item-pickup | a power picked up, told to everyone | the item's own sound at full strength wherever the listener is | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.noammo | the weapon in hand ran dry | the player's best weapon with ammunition is taken in hand, highest first, never the gauntlet's turn first | done | a trigger pulled on an empty weapon moves to the highest weapon with rounds (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | ev.change-weapon | weapon changed | the change sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
@@ -360,8 +360,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | done | row M87: gfx/2d/backtile, 64 pixels a tile (games/shooters_edge/q3/client/q3_game_screen.cpp) |
 | hud.loading.levelshot | the loading screen's picture | the level's own picture (or the unknown-map one) under a detail layer | done | `games/shooters_edge/q3/client/q3_loading.cpp` (drawn by the screen's `draw_loading` while a new level loads, the shared spinner over it) |
 | hud.loading.icons | the loading screen's icons | each item's icon and each player's head as it is loaded, with the name being loaded as `Loading... <name>` then `Awaiting snapshot...` | missing | rank 3: not drawn |
-| hud.loading.server | the loading screen's server lines | the host's name, `Pure Server`, the message of the day, the level's long name, `CHEATS ARE ENABLED` | missing | rank 3: not drawn |
-| hud.loading.rules | the loading screen's rules | the game type (`Free For All`, `Single Player`, `Tournament`, `Team Deathmatch`, `Capture The Flag`, `Unknown Gametype`), `timelimit <n>`, `fraglimit <n>` or `capturelimit <n>` | missing | rank 3: not drawn |
+| hud.loading.server | the loading screen's server lines | the host's name, `Pure Server`, the message of the day, the level's long name, `CHEATS ARE ENABLED` | done | `q3_loading_lines` in `games/shooters_edge/q3/client/q3_loading.cpp` (another machine's server only) |
+| hud.loading.rules | the loading screen's rules | the game type (`Free For All`, `Single Player`, `Tournament`, `Team Deathmatch`, `Capture The Flag`, `Unknown Gametype`), `timelimit <n>`, `fraglimit <n>` or `capturelimit <n>` | done | `q3_loading_lines` in `games/shooters_edge/q3/client/q3_loading.cpp` |
 | hud.loading.announce | the loading screen's names | each player's name spoken as its figure loads in a single-player match | missing | rank 3: not played |
 
 ## Scoreboard parts
@@ -427,9 +427,9 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.rl.trail | the rocket's smoke | a puff every twentieth of a second, 64 units, two seconds; bubbles under water | missing | rank 3: the smoke is drawn (E); no bubbles under water |
 | fx.rl.impact | rocket burst | a ball of fire for a second, an orange light of 300 units, a radius 64 burn | done | E, M |
 | fx.rl.flash | rocket launcher flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
-| fx.lg.sounds | lightning gun sounds | the start sound on the first press, the arc's hum while held, the fist's hum at rest, one of three hit sounds | missing | rank 3: all are played (S); the start sound repeats with each event while held, and the three hit sounds are picked evenly where the original favours one |
+| fx.lg.sounds | lightning gun sounds | the start sound on the first press, the arc's hum while held, the fist's hum at rest, one of three hit sounds | done | all are played; the start sound once a press (`held_beam`), and the hits drawn from four chances with the second favoured, the ricochets likewise with the third (`WeaponRow::favoured` in `games/shooters_edge/q3/client/q3_event_sounds.cpp`) |
 | fx.lg.beam | the bolt | a beam from the muzzle to 768 units or the first thing struck, drawn every frame while firing | done | `q3_scene.cpp`, E |
-| fx.lg.impact | the bolt's end | a crackle model at the end, a radius 12 hole on a wall | missing | rank 3: the crackle is drawn (E); the hole in the wall under a bolt was not found (verify) |
+| fx.lg.impact | the bolt's end | a crackle model at the end, a radius 12 hole on a wall | done | the crackle is drawn (E); the server marks a wall the bolt ends on with a miss event of the lightning gun (`fire_beam` in `games/shooters_edge/q3/server/q3_weapons.cpp`), which stamps a radius 12 hole (`kBursts` in `games/shooters_edge/q3/client/q3_effects.cpp`) |
 | fx.lg.flash | lightning gun flash | the flash model while firing; light blue-white | done | the flash model and its blue-white light while it shows (`flash_colour` in q3_things.cpp) |
 | fx.rg.sounds | railgun sounds | the shot, the charge hum while held, the plasma's burst sound where it ends | done | S |
 | fx.rg.core | the rail's core | a strip from the muzzle to the end in the shooter's first colour, fading over `cg_railTrailTime` | done | E |
@@ -472,7 +472,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.power.battlesuit | battle suit on a figure | a golden shell over every part and the weapon | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.invis | invisibility on a figure | the figure drawn as a shimmer alone; no shadow, no name under the crosshair | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_crosshair_name.cpp` |
 | vis.power.regen | regeneration on a figure | a red shell blinking with each tick | done | `games/shooters_edge/q3/client/q3_things.cpp` |
-| vis.power.haste | haste on a figure | puffs of smoke at the feet while running, animations half as fast again | missing | rank 3: the faster animations are played (`games/shooters_edge/q3/defs/q3_figure.hpp`); no puffs |
+| vis.power.haste | haste on a figure | puffs of smoke at the feet while running, animations half as fast again | done | the faster animations are played (`games/shooters_edge/q3/defs/q3_figure.hpp`), and a figure running forward or back puffs `hastePuff` at its feet every tenth of a second, widening and clearing over half a second (`Q3EffectMeshes::hurries` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp`) |
 | vis.power.flight | flight on a figure | the flight's hum carried by the flyer | done | `q3_flight_hum` (q3_event_sounds.cpp) goes round on whoever flies, over their weapon's hum (`q3_demo_play.cpp`) |
 | vis.power.redflag | the red flag carried | the flag on the carrier's back, running or standing with them, and a red light | done | `games/shooters_edge/q3/client/q3_things.cpp` (the flag's own model behind the carrier, and its light) |
 | vis.power.blueflag | the blue flag carried | the same in blue | done | `games/shooters_edge/q3/client/q3_things.cpp` |
@@ -510,11 +510,11 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fig.turn.legs | the legs | turn toward the way the figure moves, one of eight directions | done | `games/shooters_edge/q3/defs/q3_figure.hpp` |
 | fig.lean | leaning | a moving figure leans into its speed | done | `games/shooters_edge/q3/defs/q3_figure.hpp` |
 | fig.paintwitch | the pain twitch | the torso rolls for a fifth of a second, to one side then the other | done | `games/shooters_edge/q3/defs/q3_figure.hpp` |
-| fig.dead | a dead figure | keeps its last turn, plays its death clip and lies; sinks into the floor when the body is cleared | missing | rank 3: the death clips are played; the body's sinking was not found (verify) |
+| fig.dead | a dead figure | keeps its last turn, plays its death clip and lies; sinks into the floor when the body is cleared | done | the death clips are played and the body queue sinks a unit a frame before it is taken out (`q3_think_body_sink` in `games/shooters_edge/q3/server/q3_players.cpp`); the client draws it where its state puts it |
 | fig.shadow | the shadow | a dark blob on the floor up to 128 units below, darker the nearer | done | `games/shooters_edge/q3/client/q3_marks.cpp` |
 | fig.own | the viewer's own figure | drawn only in a mirror or through a portal (and in third person) | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | fig.sprite.talk | the talk balloon | a balloon over a player who is typing or has the menu up | done | `games/shooters_edge/q3/client/q3_things.cpp` (drawn from the entity's flag; our client telling a server it is typing is the client's row) |
-| fig.sprite.connection | the lost-connection mark | a mark over a player whose connection is interrupted | missing | rank 3: not drawn |
+| fig.sprite.connection | the lost-connection mark | a mark over a player whose connection is interrupted | done | the server sets the mark on a player silent for a second (`games/shooters_edge/q3/server/q3_turn.cpp`); `add_mark` in `games/shooters_edge/q3/client/q3_things.cpp` draws `disconnected` over it |
 | fig.sprite.awards | award marks over heads | impressive, excellent, gauntlet, defend, assist and capture medals over a player's head while the flag for it is up | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | fig.sprite.friend | the friend mark | a mark over team mates in a team game (`cg_drawFriend`) | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | fig.voice.files | a figure's voice | thirteen sounds by fixed names in the figure's own folder: three deaths, jump, four pains, falling, gasp, drown, fall, taunt | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (`q3_voice_file`) |
@@ -525,7 +525,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fig.between | between snapshots | other players glide between their two last places; a teleport is never glided | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
 | view.predict | the player run ahead | the player's own moves run here before the server answers, a wrong guess glided away | done | `games/shooters_edge/q3/net/q3_predict.hpp` |
 | view.predict.solids | run ahead through things | doors, lifts and other players stop the run ahead as they stop the server's move | done | `games/shooters_edge/q3/net/q3_predict_solids.hpp` (doors, lifts and players off each snapshot) |
-| view.predict.triggers | run ahead on pads | a jump pad or a teleporter's touch is run ahead | missing | rank 3: verify: not run ahead |
+| view.predict.triggers | run ahead on pads | a jump pad or a teleporter's touch is run ahead | done | a jump pad stood in after a replayed move launches the run ahead by the pad's velocity, its event once (`touch_pads` in `games/shooters_edge/q3/net/q3_predict.cpp`); a teleporter's touch only marks the view, which ours draws at once anyway |
 | view.bob | the stride in the view | the eye rises and the view tilts with each step and with speed (`cg_bob*`, `cg_run*`) | done | the stride and the run's tilt laid on the view and the eye (`q3_view_motion`; q3_demo_play.cpp, and every frame off the run ahead in q3_remote.cpp); the shared rig's own bob is off for this game (client/demo_eyes.cpp) |
 | view.damage | the blow in the view | the view kicks in pitch and roll away from a blow, more at low health | done | `q3_blow`: 5..10 degrees by the damage and the health, out over 100 ms and back over 400 ms, read off the state's blow count |
 | view.land | the landing dip | the eye dips after a fall and comes back over 450 ms | done | T, `q3_land_dip` (`q3/defs/q3_held.hpp`): a snapshot's eye (`q3_demo_play.cpp`) and the eye run ahead (`q3_land_eye`, `q3/net/q3_remote.cpp`); the held weapon dips a quarter more |
@@ -534,7 +534,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
 | view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | done | `dmflags` 16 holds the lens at 90 across (`Q3GameScreen::demo_fov_y`) |
 | view.underwater | the view under water | the field of view wavers slowly | done | `q3_wet_lens` (q3/defs/q3_view.cpp) in `Q3GameScreen::demo_fov_y`: eye in water, slime or lava by the map read once (`level_named`); the height side only, the width follows the window |
-| view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | missing | rank 3: our own chase camera does it under our names (`cam_thirdperson`) |
+| view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | done | our chase camera under the game's names (`add_q3_config_names` in `games/shooters_edge/q3/client/q3_cvars.cpp`) |
 | view.intermission | the level's end | the eye at the level's intermission spot, at 90 degrees | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the player state's own place and angles) |
 | view.follow | watching another | the eye is the followed player's; their HUD is shown | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3_game_screen.cpp` (the `following` words are `hud.follow`) |
 | view.hyperspace | a teleport | the view jumps at once, nothing glided across it | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`jump_mark`), `q3_demo_play.cpp` (`teleport_bit`) |
