@@ -346,33 +346,21 @@ std::vector<int32_t> mates_by_base(Q3Brains& br, const Q3Mind& m) {
   return mates;
 }
 
+// The team line that orders each role (by Q3FlagRole); keeping near the carrier names him.
+constexpr std::array<std::string_view, 6> kRoleLine{
+    "cmd_defendbase", "cmd_getflag", "", "cmd_attackenemybase", "cmd_harvest", "cmd_returnflag"};
+
 void give_orders(Q3Brains& br, Q3Mind& m, const std::vector<std::pair<int32_t, Q3FlagRole>>& plan,
                  int32_t carrier) {
   for (const auto& [mate, role] : plan) {
-    const std::string name = q3_brain_shown_name(br, mate);
-    switch (role) {
-      case Q3FlagRole::defend:
-        tell(br, m, "cmd_defendbase", {name}, mate);
-        break;
-      case Q3FlagRole::take:
-        tell(br, m, "cmd_getflag", {name}, mate);
-        break;
-      case Q3FlagRole::attack:
-        tell(br, m, "cmd_attackenemybase", {name}, mate);
-        break;
-      case Q3FlagRole::harvest:
-        tell(br, m, "cmd_harvest", {name}, mate);
-        break;
-      case Q3FlagRole::give_back:
-        tell(br, m, "cmd_returnflag", {name}, mate);
-        break;
-      case Q3FlagRole::escort:
-        if (carrier == m.client)
-          tell(br, m, "cmd_accompanyme", {name}, mate);
-        else
-          tell(br, m, "cmd_accompany", {name, q3_brain_shown_name(br, carrier)}, mate);
-        break;
+    std::vector<std::string> words{q3_brain_shown_name(br, mate)};
+    std::string_view line = kRoleLine[static_cast<size_t>(role)];
+    if (role == Q3FlagRole::escort && carrier == m.client) line = "cmd_accompanyme";
+    if (role == Q3FlagRole::escort && carrier != m.client) {
+      line = "cmd_accompany";
+      words.push_back(q3_brain_shown_name(br, carrier));
     }
+    tell(br, m, line, words, mate);
   }
 }
 

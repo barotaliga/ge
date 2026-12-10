@@ -28,7 +28,6 @@
 
 namespace shooters_edge::server {
 
-
 std::vector<std::pair<int32_t, Q3FlagRole>> q3_brain_flag_plan(const std::vector<int32_t>& mates,
                                                                int32_t carrier, bool own_away,
                                                                bool enemy_away, bool bold) {
