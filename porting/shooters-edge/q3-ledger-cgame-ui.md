@@ -92,8 +92,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cl_paused | `cl_paused 0` | read-only: the game is paused (the menu is up in a local game); hides the scoreboard | done | read by `q3_game_screen.cpp`: no board while it is 1 (set by `menupause`) |
 | cvar.com_blood | `com_blood 1` | blood where a body is struck and the pieces of one that bursts | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3/defs/q3_fx_switches.hpp` |
 | cvar.g_synchronousclients | `g_synchronousClients 0` | read from the server: moves are run on the server's clock, so nothing is run ahead | done | read from the system info; on, the player is drawn as sent, never run ahead (`Q3Remote::synchronous`) |
-| cvar.cg_cameraorbit | `cg_cameraOrbit 0` | the third-person eye circles the figure at this many degrees a step (cheat) | missing | rank 3: no setting |
-| cvar.cg_cameraorbitdelay | `cg_cameraOrbitDelay 50` | milliseconds between the circling eye's steps | missing | rank 3: no setting |
+| cvar.cg_cameraorbit | `cg_cameraOrbit 0` | the third-person eye circles the figure at this many degrees a step (cheat) | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
+| cvar.cg_cameraorbitdelay | `cg_cameraOrbitDelay 50` | milliseconds between the circling eye's steps | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
 | cvar.cg_timescalefadeend | `cg_timescaleFadeEnd 1` | the game speed a fade ends at | missing | rank 3: no setting |
 | cvar.cg_timescalefadespeed | `cg_timescaleFadeSpeed 0` | how fast the game speed fades to its end | missing | rank 3: no setting |
 | cvar.timescale | `timescale 1` | the game's speed (the client game moves it during a fade) | missing | rank 3: verify: the fade is not played; `timescale` itself is the engine reader's |
@@ -106,9 +106,9 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_noprojectiletrail | `cg_noProjectileTrail 0` | no smoke behind rockets and grenades | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.ui_smallfont | `ui_smallFont 0.25` | Team Arena's HUD letter size | not-taken | our design: no meaning in our program: read only by Team Arena's HUD, inert in the base game |
 | cvar.ui_bigfont | `ui_bigFont 0.4` | Team Arena's HUD letter size | not-taken | our design: as `ui_smallFont` |
-| cvar.cg_oldrail | `cg_oldRail 1` | 1: a rail is its core alone; 0: rings wound round it in the second colour | missing | rank 3: the core alone is drawn (`docs/goals/M65d1.md`); no setting for the rings |
-| cvar.cg_oldrocket | `cg_oldRocket 1` | 0 adds a sprite animation to a rocket's burst | missing | rank 3: no setting; the default's burst is drawn |
-| cvar.cg_oldplasma | `cg_oldPlasma 1` | 0 adds sparks behind a plasma ball | missing | rank 3: no setting; the default's ball is drawn |
+| cvar.cg_oldrail | `cg_oldRail 1` | 1: a rail is its core alone; 0: rings wound round it in the second colour | done | `cg_oldRail` in `games/shooters_edge/q3/client/q3_cvars.cpp`; 0 winds the rings (`q3_rail_rings`, `games/shooters_edge/q3/client/q3_effect_meshes.cpp`) |
+| cvar.cg_oldrocket | `cg_oldRocket 1` | 0 adds a sprite animation to a rocket's burst | done | `cg_oldRocket` in `games/shooters_edge/q3/client/q3_cvars.cpp`; 0 plays the film `explode1` over a rocket's burst (`q3_rocket_film`, `games/shooters_edge/q3/client/q3_effect_meshes.cpp`) |
+| cvar.cg_oldplasma | `cg_oldPlasma 1` | 0 adds sparks behind a plasma ball | done | `cg_oldPlasma` in `games/shooters_edge/q3/client/q3_cvars.cpp`; 0 throws the sparks (`q3_plasma_spark`, `games/shooters_edge/q3/client/q3_effect_meshes.cpp`) |
 | cvar.cg_truelightning | `cg_trueLightning 0.0` | how far the player's own lightning bolt follows the crosshair, 0 the server's aim to 1 the view's | missing | rank 3: no setting; the bolt is laid along the view (`games/shooters_edge/q3/client/q3_scene.cpp`) |
 | cvar.model | `model sarge` | the player's figure and skin, told to the server | done | `games/shooters_edge/client/settings.cpp`, `games/shooters_edge/q3/menu/q3_figures.cpp` |
 | cvar.headmodel | `headmodel sarge` | the head worn, told to the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, told to the server; the figure's own head when empty |
@@ -173,7 +173,7 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.vtell_target | `vtell_target <id>` | a voice chat to the player under the crosshair (Team Arena's voices) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
 | cmd.vtell_attacker | `vtell_attacker <id>` | a voice chat to the last attacker (Team Arena's voices) | not-taken | our design: as `vtell_target` |
 | cmd.tcmd | `tcmd` | a command sent to the game with the crosshair's player as its target (`gc <n> <order>`) | done | `tcmd <order>` sends `gc <n> <order>` for the player aimed at; nobody aimed at sends nothing (also for the first client, whom the original passed over) |
-| cmd.startorbit | `startOrbit` | starts the circling third-person eye (after a single-player match) | missing | rank 3: no such command |
+| cmd.startorbit | `startOrbit` | starts the circling third-person eye (after a single-player match) | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
 | cmd.loaddeferred | `loaddeferred` | loads the figures put off since they joined | missing | rank 3: no such command; ours reads late figures when the world is read again |
 | cmd.fwd.kill | `kill` | sent to the server: the player dies | done | `games/shooters_edge/q1/net/qw_remote_words.cpp` (a word the window does not know goes to the server joined) |
 | cmd.fwd.say | `say <text>` | sent to the server: a chat line to all | done | `games/shooters_edge/client/team_chat.cpp`, `net/window_words.cpp` |
@@ -294,12 +294,12 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.global-team-sound.blue-lead | blue takes the lead | "blue leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.global-team-sound.tied | the teams are tied | "teams are tied" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.bullet-hit-flesh | a bullet strikes a player | blood at the place; a tracer from the muzzle by chance | done | blood (`q3_effects.cpp`) and a tracer by chance (`fx.mg.tracer`) |
-| ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark, the ricochet and the tracer are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`); no bubble trail and no splash |
+| ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark, the ricochet, the tracer and the bubbles are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`, `q3_effect_meshes.cpp`); no splash |
 | ev.missile-hit | a missile strikes a player | blood; a rocket and a grenade burst as on a wall | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_event_sounds.cpp` |
 | ev.missile-miss | a missile strikes a wall | the weapon's burst, sound, light and mark (the `fx.*` rows) | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_effect_meshes.cpp`, `q3_marks.cpp` |
 | ev.missile-miss-metal | a missile strikes metal | the same burst (the base game sounds it no differently) | done | `games/shooters_edge/q3/client/q3_effects.cpp` |
 | ev.railtrail | a rail is fired | the line from the muzzle in the shooter's colours; the ring, the sound and the mark where it ended unless it struck sky or a player | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_effect_meshes.cpp` |
-| ev.shotgun | a shotgun is fired | eleven pellets by the event's seed, each traced here: a dent or blood where it ends, bubbles under water, smoke at the muzzle | missing | rank 3: the pellets, dents and blood are there (`q3_scene.cpp`, `q3_effect_meshes.cpp`); no bubbles and no smoke at the muzzle |
+| ev.shotgun | a shotgun is fired | eleven pellets by the event's seed, each traced here: a dent or blood where it ends, bubbles under water, smoke at the muzzle | done | the pellets, dents and blood (`q3_scene.cpp`, `q3_effect_meshes.cpp`), the muzzle smoke (`thrown`) and bubbles under water (`wet_bubbles`) |
 | ev.pain | a player is hurt | the figure's pain cry by health left (25, 50, 75, 100), at most one every half second; the torso twitches | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp`, `q3_demo_play.cpp`, `q3/defs/q3_figure.hpp` |
 | ev.death1 | death, first cry | the figure's first death cry | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.death2 | death, second cry | the figure's second death cry | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
@@ -401,7 +401,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.all.flash-light | the muzzle's light | a light in the weapon's flash colour at the muzzle while the flash shows | done | `games/shooters_edge/q3/client/q3_things.cpp` (cast from about the muzzle of a weapon held level) |
 | fx.all.held | the weapon in the viewer's own hands | on the hands' tags at the eye, swaying with the stride, lowered by a wide field of view, kicking with the torso's clips | done | T, `games/shooters_edge/q3/defs/q3_held.hpp` (its own depth range; a hard landing lowers it a quarter of the fall's dip, `q3_land_dip`; its own flash lights it) |
 | fx.all.ready-sound | a held weapon's hum | the weapon's ready loop on its holder, its firing loop while the trigger is held | done | S (`q3_weapon_hum`), `q3_demo_play.cpp` |
-| fx.all.impact-water | a shot crossing water | bubbles along a bullet's or pellet's way under water | missing | rank 3: no bubbles |
+| fx.all.impact-water | a shot crossing water | bubbles along a bullet's or pellet's way under water | done | `Q3EffectMeshes::bubbles` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp` (`wet_bubbles`: a bullet's or pellet's stretch under water) |
 | fx.gauntlet.sounds | gauntlet sounds | the blade's whirr while firing, the strike sound on a hit | done | S |
 | fx.gauntlet.barrel | gauntlet blade | the blade turns while the trigger is held and coasts after | done | T |
 | fx.gauntlet.flash | gauntlet flash | the flash model while it strikes; light blue-white | done | the flash model and its blue-white light while it shows (`flash_colour` in q3_things.cpp) |
@@ -418,13 +418,13 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.sg.flash | shotgun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.gl.sounds | grenade launcher sounds | the launch sound, one of two bounces, the explosion | done | S |
 | fx.gl.missile | the grenade | its model, tumbling in flight, still once at rest | done | T |
-| fx.gl.trail | the grenade's smoke | a puff every twentieth of a second, 32 units, seven tenths of a second; bubbles under water | missing | rank 3: the smoke is drawn (E); no bubbles under water |
+| fx.gl.trail | the grenade's smoke | a puff every twentieth of a second, 32 units, seven tenths of a second; bubbles under water | done | the smoke (E) and, under water, `Q3EffectMeshes::bubbles` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp` from `trails` |
 | fx.gl.impact | grenade burst | a ball of fire growing as it thins, an orange-yellow light of 300 units, a radius 64 burn | done | E, M |
 | fx.gl.flash | grenade launcher flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.rl.sounds | rocket launcher sounds | the launch sound, the rocket's roar in flight, the explosion | done | S |
 | fx.rl.missile | the rocket | its model along its flight, spinning | done | T |
 | fx.rl.light | the rocket's light | an orange light of 200 units carried with it | done | T |
-| fx.rl.trail | the rocket's smoke | a puff every twentieth of a second, 64 units, two seconds; bubbles under water | missing | rank 3: the smoke is drawn (E); no bubbles under water |
+| fx.rl.trail | the rocket's smoke | a puff every twentieth of a second, 64 units, two seconds; bubbles under water | done | the smoke (E) and, under water, `Q3EffectMeshes::bubbles` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp` from `trails` |
 | fx.rl.impact | rocket burst | a ball of fire for a second, an orange light of 300 units, a radius 64 burn | done | E, M |
 | fx.rl.flash | rocket launcher flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.lg.sounds | lightning gun sounds | the start sound on the first press, the arc's hum while held, the fist's hum at rest, one of three hit sounds | done | all are played; the start sound once a press (`held_beam`), and the hits drawn from four chances with the second favoured, the ricochets likewise with the third (`WeaponRow::favoured` in `games/shooters_edge/q3/client/q3_event_sounds.cpp`) |
@@ -433,13 +433,13 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.lg.flash | lightning gun flash | the flash model while firing; light blue-white | done | the flash model and its blue-white light while it shows (`flash_colour` in q3_things.cpp) |
 | fx.rg.sounds | railgun sounds | the shot, the charge hum while held, the plasma's burst sound where it ends | done | S |
 | fx.rg.core | the rail's core | a strip from the muzzle to the end in the shooter's first colour, fading over `cg_railTrailTime` | done | E |
-| fx.rg.rings | the rail's rings | discs wound round the core in the second colour, with `cg_oldRail` 0 | missing | rank 3: not drawn (`docs/goals/M65d1.md`); off by default in the original |
+| fx.rg.rings | the rail's rings | discs wound round the core in the second colour, with `cg_oldRail` 0 | done | `q3_rail_rings` and `Q3EffectMeshes::rail_rings` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp`, with `cg_oldRail` 0 |
 | fx.rg.impact | the rail's end | a ring model in the first colour, a radius 24 mark in the second | done | E, M |
 | fx.rg.glow | the railgun's glow | the held railgun's own surfaces tinted in the holder's first colour, dimming after a shot and recharging | missing | rank 3: not tinted |
 | fx.rg.flash | railgun flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.pg.sounds | plasma gun sounds | the shot, the ball's fizz in flight, the burst | done | S |
 | fx.pg.missile | the plasma ball | a picture facing the eye, 16 units | done | T |
-| fx.pg.trail | the plasma's sparks | sparks behind the ball, with `cg_oldPlasma` 0 | missing | rank 3: not drawn; off by default in the original |
+| fx.pg.trail | the plasma's sparks | sparks behind the ball, with `cg_oldPlasma` 0 | done | `q3_plasma_spark` and `Q3EffectMeshes::plasma_sparks` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp`, with `cg_oldPlasma` 0 |
 | fx.pg.impact | plasma burst | a ring model, a radius 16 mark that fades by growing clear | done | E, M |
 | fx.pg.flash | plasma gun flash | the flash model and a blue-white light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.bfg.sounds | BFG sounds | the shot, the hum while held, a rocket's roar in flight, a rocket's explosion | done | S |
@@ -726,8 +726,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.setup.system | `SYSTEM` | opens SYSTEM SETUP | done | P |
 | menu.setup.game | `GAME OPTIONS` | opens GAME OPTIONS | done | P |
 | menu.setup.cdkey | `CD Key` | opens CD KEY | not-taken | our design: no CD key; the player's own packs are read |
-| menu.setup.load | `LOAD` | opens LOAD CONFIG (not while in a game) | missing | rank 3: no such row; `exec <file>` in the console |
-| menu.setup.save | `SAVE` | opens SAVE CONFIG (not while in a game) | missing | rank 3: no such row; `writeconfig <file>` in the console |
+| menu.setup.load | `LOAD` | opens LOAD CONFIG (not while in a game) | done | SETUP's LOAD opens LOAD CONFIG, dimmed in a level (games/shooters_edge/q3/menu/q3_pages.cpp; the shared pages in games/shooters_edge/menu/config_pages.cpp) |
+| menu.setup.save | `SAVE` | opens SAVE CONFIG (not while in a game) | done | SETUP's SAVE opens SAVE CONFIG, dimmed in a level (games/shooters_edge/q3/menu/q3_pages.cpp; games/shooters_edge/menu/config_pages.cpp) |
 | menu.setup.defaults | `DEFAULTS` | asks `SET TO DEFAULTS?` with "WARNING: This will reset *ALL* options to their default values." | done | DEFAULTS opens SET TO DEFAULTS? with the warning; YES resets every setting and key and goes back (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.setup.back | `BACK` | back | done | P |
 | menu.player.page | `PLAYER SETTINGS` | the player's name, handicap, colour and figure | done | P |
@@ -825,8 +825,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.download | `Automatic Downloading:` | `cl_allowDownload` (and the server's) | done | `cl_allowdownload` in `q3_net_cvars.cpp`, read by `q3_remote.cpp` before a pack is fetched |
 | menu.prefs.back | `BACK` | back | done | P |
 | menu.cdkey.page | `CD KEY` | `CD Key:` typed, with `Please enter your CD Key`, `The CD Key appears to be valid, thank you`, `The CD Key is not valid` | not-taken | our design: no CD key; the player's own packs are read |
-| menu.loadconfig.page | `LOAD CONFIG` | the `.cfg` files listed in columns with arrows; `No Files Found.`; GO runs the picked one | missing | rank 3: no such page; `exec <file>` in the console |
-| menu.saveconfig.page | `SAVE CONFIG` | `Enter filename:` and SAVE writes the settings and binds to that file | missing | rank 3: no such page; `writeconfig <file>` in the console |
+| menu.loadconfig.page | `LOAD CONFIG` | the `.cfg` files listed in columns with arrows; `No Files Found.`; GO runs the picked one | done | a shared page any game may open: the configs in the player's folders and at the top of the packs, a row each in name order, "No Files Found." when none; ENTER runs one and goes back (games/shooters_edge/menu/config_pages.cpp, tests/shooters_edge_q3_menu_test.cpp); one column, not the original's columns and arrows |
+| menu.saveconfig.page | `SAVE CONFIG` | `Enter filename:` and SAVE writes the settings and binds to that file | done | a shared page: the name typed after "Enter filename:", ENTER or SAVE runs `writeconfig <name>` and goes back; nothing typed writes nothing (games/shooters_edge/menu/config_pages.cpp) |
 | menu.demos.page | `DEMOS` | the recordings of this protocol listed in columns with arrows; `No Demos Found.` | done | `games/shooters_edge/menu/demos_page.cpp` (the folder and the packs' own, `docs/goals/M74g.md`) |
 | menu.demos.buttons | `BACK` / `PLAY` | back, or the picked recording played | done | `games/shooters_edge/menu/demos_page.cpp` |
 | menu.cinematics.page | `CINEMATICS` | the game's films | done | the page lists the films; a tier lit once its film is seen (`g_spVideos`), chosen ones played over it (`q3_fill_cinematics`, `q3_pages.cpp`; lab `se-q3-menu` picture `cinematics`) |

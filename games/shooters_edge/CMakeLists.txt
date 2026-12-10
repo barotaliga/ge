@@ -195,9 +195,11 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 # GAME's protocol by game (net/game_browse): net/host_*
 # belong to the host's own library.
 # The pieces every game's protocol shares (M60l), by name: the antilag, a client's stage, the
-# window's weapon prediction, the settings sheet, the match's tally, the voice route.
+# window's weapon prediction, the settings sheet, the match's tally, the voice route, the
+# window's join (remote), its ruleset and its `record` (remote_rulesets, match_record).
 set(SHOOTERS_EDGE_NET_SHARED)
-foreach(name antilag client_stage remote_weapon sheet tally voice_route)
+foreach(name antilag client_stage match_record remote remote_rulesets remote_weapon sheet tally
+             voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS

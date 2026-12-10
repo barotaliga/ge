@@ -16,7 +16,7 @@
 
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -257,7 +257,7 @@ void q2_remote_start(Remote& r, const ClientConfig& cfg) {
     r.stuff.patterns = ge::classic::read_stuff_whitelist(text.str());
   }
   q2_client_start(*q2_remote(r).end, *r.transport, r.server, q2_config(r, cfg), 0);
-  remote_record_restart(r);  // the level kept for `record` (qw_match_record.hpp)
+  remote_record_restart(r);  // the level kept for `record` (match_record.hpp)
   r.active = true;
   r.now_us = 0;
   r.owed_s = 0;
@@ -291,7 +291,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   if (key >= 1 && key <= server::kSqWeaponCount && c.stage == ClientStage::active)
     q2_client_command(c, std::string("use ") + server::kSqWeapons[key - 1].name);
   r.hands.impulse = 0;
-  if (c.cfg.live_mic) {  // the voice keys, as on Quake's server (qw_remote.cpp)
+  if (c.cfg.live_mic) {  // the voice keys, as on Quake's server (remote.cpp)
     c.mic_talking = remote_talking(r);
     if (c.mic_talking && r.talk != nullptr && ge::console::talk_voice(*r.talk).on)
       q2_voice_target(c,
@@ -335,7 +335,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   // The ignore lists, the team tags and the regex triggers (chat_ignore.hpp).
   r.ignore.chat.relay = false;                  // a game joined: Quake II's message triggers run
   remote_sheet_step(r, d.state.prints, now_s);  // `info` asked for the settings page
-  remote_fair_step(r, d.state.prints, now_s);   // f_ruleset answered (qw_remote_rulesets.hpp)
+  remote_fair_step(r, d.state.prints, now_s);   // f_ruleset answered (remote_rulesets.hpp)
   client::drop_ignored(r.ignore, d.state, d.state.prints, now_s, &d.state.centre);
   // The cheat lock: in a game of more than one player slot no cheat holds, whatever the local
   // sv_cheats says (let go by remote_disconnect).

@@ -1,9 +1,9 @@
-// The window joined to a server (qw_remote.hpp).
+// The window joined to a server (remote.hpp).
 //
 // ge:summary The window joined to a server: the QuakeWorld client driven by hands, drawn as a demo
 // ge:keywords remote_connect remote_step remote_disconnect remote_status
 // ge:skill net shooter
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/classic/teleporters.hpp"
 
 #include <algorithm>
@@ -23,13 +23,13 @@
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/net/download_cvars.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
 #include "shooters_edge/q1/net/q1_remote.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
 #include "shooters_edge/q1/net/qw_remote_macros.hpp"
 #include "shooters_edge/q1/net/qw_remote_movers.hpp"
 #include "shooters_edge/q1/net/qw_remote_predict.hpp"
-#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
 
 namespace shooters_edge::net {
@@ -110,7 +110,7 @@ void start(Remote& r, const ClientConfig& cfg) {
   record_start(r.recording, false);
   r.recording.live = true;  // read at once by the view (never written to a file)
   r.end.record = &r.recording;
-  remote_record_restart(r);  // the level kept for `record` (qw_match_record.hpp)
+  remote_record_restart(r);  // the level kept for `record` (match_record.hpp)
   open_live(r.demo);
   r.active = true;
   r.now_us = 0;
@@ -1169,7 +1169,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
       if (!r.port_note.empty()) said.push_back(r.port_note);
     }
     const RemoteStep step = r.joined->remote_step(r, wall_s, said);
-    remote_record_flush(r);  // `record`'s file (qw_match_record.hpp)
+    remote_record_flush(r);  // `record`'s file (match_record.hpp)
     remote_token_step(r);    // a sealed server's token, before its node connects
     login_step(r, said);     // logged in by the account file, and seen by friends, as below
     presence_step(r, said);
@@ -1260,7 +1260,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   client::Demo& d = r.demo;
   d.bytes.insert(d.bytes.end(), r.recording.bytes.begin(), r.recording.bytes.end());
   r.recording.bytes.clear();
-  remote_record_flush(r);  // `record`'s file (qw_match_record.hpp)
+  remote_record_flush(r);  // `record`'s file (match_record.hpp)
   bool any = false;
   std::string error;
   // Every frame read's own news, kept together (next_frame empties it for each frame).
@@ -1314,7 +1314,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   r.ignore.chat.relay = false;
   // A listing asked for the settings page (qw_remote_sheet.hpp), on the tick clock its asks keep.
   remote_sheet_step(r, prints, static_cast<double>(r.now_us) * 1e-6 + r.owed_s);
-  remote_fair_step(r, prints, wall_s);  // f_ruleset answered (qw_remote_rulesets.hpp)
+  remote_fair_step(r, prints, wall_s);  // f_ruleset answered (remote_rulesets.hpp)
   for (std::string& line : std::exchange(r.follow.said, {})) prints.push_back({2, std::move(line)});
   client::drop_ignored(r.ignore, d.state, prints, wall_s, &centre);  // chat_ignore.hpp
   d.state.prints = std::move(prints);
@@ -1476,7 +1476,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
   using Args = ge::console::Args;
   client::add_qw_ignore(con, r.ignore, r.demo.state);
   add_remote_macros(con, r);    // $cl_server, $cl_ping, $cl_lag and the rates
-  add_remote_rulesets(con, r);  // ruleset, rulesets, f_ruleset (qw_remote_rulesets.hpp)
+  add_remote_rulesets(con, r);  // ruleset, rulesets, f_ruleset (remote_rulesets.hpp)
   add_serverstatus_command(con, r);
   add_skins_command(con, r);                                            // skins: every game's
   for (const NetModule* m : net_modules()) m->remote_commands(con, r);  // Quake II's download ...
@@ -1553,7 +1553,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     [i](const auto& kv) { return kv.first == kGameInfoSettings[i]; });
       cfg.extra_info.emplace_back(kGameInfoSettings[i], now);
     }
-    cfg.ruleset = cvar("ruleset", "default");  // the competition ruleset (qw_remote_rulesets.hpp)
+    cfg.ruleset = cvar("ruleset", "default");  // the competition ruleset (remote_rulesets.hpp)
     cfg.password = cvar("password", "");       // a closed server's password
     // `spectator 1` joins to watch; any other word but 0 is a spectators' password as well.
     const std::string watch = cvar("spectator", "");

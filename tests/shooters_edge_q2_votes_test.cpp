@@ -16,7 +16,7 @@
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/sheet.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q1/net/qw_remote_sheet.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"

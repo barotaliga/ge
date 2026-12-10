@@ -26,7 +26,7 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // q2/net/q2_predict.hpp); the easy jump's share on Quake II's server, svc id 126 when it
 // changes (the client strafes at it: q2/net/q2_remote.hpp); the tag of the key its logins'
 // tickets are signed with, svc id 127 once known (Quake II has no server info to carry
-// `*accountkey`: our client logs itself in by it, q1/net/qw_remote.hpp); the feel Quake II's
+// `*accountkey`: our client logs itself in by it, net/remote.hpp); the feel Quake II's
 // server runs every player's move on (shooters_edge/q2/defs/q2_move.hpp's Q2Feel), svc id 122 when
 // it changes (the client predicts on it: q2/net/q2_predict.hpp); voice on Quake II's server, the
 // first game's voice message as svc id 121 down and clc id 83 up (net/voice_route.hpp);

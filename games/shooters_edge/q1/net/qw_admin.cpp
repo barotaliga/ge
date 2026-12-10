@@ -24,7 +24,7 @@
 #include "server/lrcon.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 
