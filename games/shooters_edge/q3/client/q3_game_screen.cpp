@@ -246,16 +246,7 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     host.core.cvars = console_ != nullptr ? &console_->cvars() : &hosted_cvars_;
     host.core.read = ge::classic::content::file_reader(*art.files);
     host.width = width, host.height = height;
-    const std::string map = net::q3_info_value(stream.game.strings[0], "mapname");
-    if (!hosted_level_ || hosted_level_->name != map) {
-      hosted_level_ = std::make_unique<server::Q3MapLevel>();
-      std::vector<uint8_t> store;
-      const std::span<const uint8_t> bytes =
-          ge::classic::content::find_file(*art.files, "maps/" + map + ".bsp", store);
-      std::string why;
-      if (bytes.empty() || !server::q3_read_map_level(bytes, map, *hosted_level_, why))
-        hosted_level_->name = map;  // none: its traces are clear
-    }
+    level_named(net::q3_info_value(stream.game.strings[0], "mapname"));
     if (hosted_level_->tracer) {
       host.map = &hosted_level_->collide;
       host.inline_models = static_cast<int32_t>(hosted_level_->map.models.size());
@@ -306,6 +297,21 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
   return true;
 }
 
+const server::Q3MapLevel& Q3GameScreen::level_named(const std::string& map) const {
+  if (!hosted_level_ || hosted_level_->name != map) {
+    hosted_level_ = std::make_unique<server::Q3MapLevel>();
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> bytes =
+        art.files != nullptr
+            ? ge::classic::content::find_file(*art.files, "maps/" + map + ".bsp", store)
+            : std::span<const uint8_t>{};
+    std::string why;
+    if (bytes.empty() || !server::q3_read_map_level(bytes, map, *hosted_level_, why))
+      hosted_level_->name = map;  // none: its traces are clear
+  }
+  return *hosted_level_;
+}
+
 bool Q3GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, int width,
                               int height, double& out) const {
   (void)recording, (void)width, (void)height;
@@ -314,9 +320,14 @@ bool Q3GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, i
   constexpr int32_t kFixedLens = 16;  // the server's rule bit that fixes everyone's lens
   constexpr double kHeldLensDeg = 90, kDeg = 3.14159265358979323846 / 180;
   const std::string& info = view->stream->game.strings[size_t(net::kQ3CsServerInfo)];
+  // The eye in a liquid: the lens breathes over whatever the rest makes it.
+  const server::Q3MapLevel& level = level_named(net::q3_info_value(info, "mapname"));
+  const float eye[3] = {ds.eye.x, ds.eye.y, ds.eye.z};
+  const bool wet = level.tracer && (level.tracer->contents(eye) & ge::classic::kQ3MaskWater) != 0;
+  const double breath = wet ? ge::classic::q3_wet_lens(ds.time) * kDeg : 0;
   const bool fixed = (net::q3_number(net::q3_info_value(info, "dmflags")) & kFixedLens) != 0;
   if (fixed || ds.intermission) {
-    out = ge::camera::fov_y_of(kHeldLensDeg * kDeg, 4.0 / 3.0);
+    out = ge::camera::fov_y_of(kHeldLensDeg * kDeg, 4.0 / 3.0) - breath;
     return true;
   }
   // The player's lens moved (the zoom key, or a new fov): eased there from the last one.
@@ -326,11 +337,15 @@ bool Q3GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, i
     lens_from_ = lens_to_, lens_to_ = own, lens_at_ = ds.time;
   }
   const double shown = ge::classic::q3_zoom_lens(lens_from_, lens_to_, ds.time - lens_at_);
-  if (shown == own || own <= 0 || shown <= 0) return false;
+  if (shown == own || own <= 0 || shown <= 0) {
+    out -= breath;
+    return breath != 0;
+  }
   // `out` holds the window's height for `own` on this window: the eased lens is that height scaled
   // by the two lenses' widths.
   namespace lm = ge::core::libm;
-  out = 2 * lm::atan(lm::tan(out / 2) * lm::tan(shown * kDeg / 2) / lm::tan(own * kDeg / 2));
+  out =
+      2 * lm::atan(lm::tan(out / 2) * lm::tan(shown * kDeg / 2) / lm::tan(own * kDeg / 2)) - breath;
   return true;
 }
 

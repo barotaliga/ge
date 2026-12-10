@@ -404,7 +404,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.all.impact-water | a shot crossing water | bubbles along a bullet's or pellet's way under water | missing | rank 3: no bubbles |
 | fx.gauntlet.sounds | gauntlet sounds | the blade's whirr while firing, the strike sound on a hit | done | S |
 | fx.gauntlet.barrel | gauntlet blade | the blade turns while the trigger is held and coasts after | done | T |
-| fx.gauntlet.flash | gauntlet flash | the flash model while it strikes; light blue-white | missing | rank 3: the flash model is drawn (T); no light |
+| fx.gauntlet.flash | gauntlet flash | the flash model while it strikes; light blue-white | done | the flash model and its blue-white light while it shows (`flash_colour` in q3_things.cpp) |
 | fx.mg.sounds | machinegun sounds | one of four shot sounds; one of three ricochets on a wall | done | S |
 | fx.mg.barrel | machinegun barrel | the barrel spins while firing and coasts a second | done | T |
 | fx.mg.brass | machinegun shells | a shell thrown from the breech, bouncing, lying for `cg_brassTime` | done | `games/shooters_edge/q3/client/q3_gibs.cpp` (`q3_shells_thrown`), `q3_effect_meshes.cpp`; the bounce is not heard |
@@ -430,7 +430,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.lg.sounds | lightning gun sounds | the start sound on the first press, the arc's hum while held, the fist's hum at rest, one of three hit sounds | missing | rank 3: all are played (S); the start sound repeats with each event while held, and the three hit sounds are picked evenly where the original favours one |
 | fx.lg.beam | the bolt | a beam from the muzzle to 768 units or the first thing struck, drawn every frame while firing | done | `q3_scene.cpp`, E |
 | fx.lg.impact | the bolt's end | a crackle model at the end, a radius 12 hole on a wall | missing | rank 3: the crackle is drawn (E); the hole in the wall under a bolt was not found (verify) |
-| fx.lg.flash | lightning gun flash | the flash model while firing; light blue-white | missing | rank 3: the flash model is drawn (T); no light |
+| fx.lg.flash | lightning gun flash | the flash model while firing; light blue-white | done | the flash model and its blue-white light while it shows (`flash_colour` in q3_things.cpp) |
 | fx.rg.sounds | railgun sounds | the shot, the charge hum while held, the plasma's burst sound where it ends | done | S |
 | fx.rg.core | the rail's core | a strip from the muzzle to the end in the shooter's first colour, fading over `cg_railTrailTime` | done | E |
 | fx.rg.rings | the rail's rings | discs wound round the core in the second colour, with `cg_oldRail` 0 | missing | rank 3: not drawn (`docs/goals/M65d1.md`); off by default in the original |
@@ -465,7 +465,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.item.second | an item's second model | a health's sphere inside its cross, a power's ring turning the other way | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.item.grow | an item back for taking | grows from nothing over a second | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.item.hidden | an item taken | not drawn until it is back | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
-| vis.item.simple | simple items | a flat icon facing the eye in place of the model (`cg_simpleItems`) | missing | rank 3: not drawn so |
+| vis.item.simple | simple items | a flat icon facing the eye in place of the model (`cg_simpleItems`) | done | `cg_simpleItems` (PR 2277): `add_item` in q3_things.cpp draws the icon facing the eye |
 | vis.item.dropped | an item at rest on a slope | a dropped item lies as the ground does, not turning | missing | rank 3: verify: every item listed turns and bobs |
 | vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | done | `games/shooters_edge/q3/net/q3_predict.cpp` (`touch_items`), the item left out of the frame in `q3_remote.cpp` |
 | vis.power.quad | quad damage on a figure | a blue shell over every part and the weapon, a blue light, the quad's sound with each shot | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_event_sounds.cpp` |
@@ -476,7 +476,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.power.flight | flight on a figure | the flight's hum carried by the flyer | done | `q3_flight_hum` (q3_event_sounds.cpp) goes round on whoever flies, over their weapon's hum (`q3_demo_play.cpp`) |
 | vis.power.redflag | the red flag carried | the flag on the carrier's back, running or standing with them, and a red light | done | `games/shooters_edge/q3/client/q3_things.cpp` (the flag's own model behind the carrier, and its light) |
 | vis.power.blueflag | the blue flag carried | the same in blue | done | `games/shooters_edge/q3/client/q3_things.cpp` |
-| vis.power.neutralflag | the neutral flag carried | the same in white (a one-flag game) | missing | rank 3: as `vis.power.redflag` |
+| vis.power.neutralflag | the neutral flag carried | the same in white (a one-flag game) | not-taken | the neutral flag is Team Arena's one-flag game only; Quake III Arena has no such item |
 | vis.power.teamquad | quad in a team game | red team's quad shell is drawn in red | done | `Q3SceneFigure::red_team` (set in `q3_demo_play.cpp` in team games); `q3_things.cpp` draws the red quad shell (`powerups/blueflag`) |
 | vis.ent.general | a placed model | a level's named model at its place and frame | done | `games/shooters_edge/q3/client/q3_scene.cpp` (props) |
 | vis.ent.mover | a door, lift or platform | the brush model where the game has it, with its second model riding | done | `games/shooters_edge/client/world_models.hpp`, `docs/goals/M65d1.md` |
@@ -533,7 +533,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
 | view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | done | `dmflags` 16 holds the lens at 90 across (`Q3GameScreen::demo_fov_y`) |
-| view.underwater | the view under water | the field of view wavers slowly | missing | rank 3: not played |
+| view.underwater | the view under water | the field of view wavers slowly | done | `q3_wet_lens` (q3/defs/q3_view.cpp) in `Q3GameScreen::demo_fov_y`: eye in water, slime or lava by the map read once (`level_named`); the height side only, the width follows the window |
 | view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | missing | rank 3: our own chase camera does it under our names (`cam_thirdperson`) |
 | view.intermission | the level's end | the eye at the level's intermission spot, at 90 degrees | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the player state's own place and angles) |
 | view.follow | watching another | the eye is the followed player's; their HUD is shown | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3_game_screen.cpp` (the `following` words are `hud.follow`) |

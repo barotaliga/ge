@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "brush/write.hpp"
 #include "camera/pose.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
@@ -21,6 +22,7 @@
 #include "shooter/controls.hpp"
 #include "shooter/demo_transport.hpp"
 #include "shooter/mouse_feel.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/listen_record.hpp"
@@ -31,6 +33,8 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
+#include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 
 namespace shooters_edge::client {
 extern const ClientModule q3_client_module;
@@ -615,6 +619,43 @@ TEST(the_lens_is_held_at_90_where_the_server_fixes_it_and_at_the_end) {
   stream.game.strings[size_t(net::kQ3CsServerInfo)] = "\\dmflags\\0";
   ds.intermission = true;
   CHECK(screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+}
+
+TEST(an_eye_under_water_breathes_the_lens_and_one_in_the_air_does_not) {
+  // A map that is one pool of water round the origin, in the game's packs.
+  namespace br = ge::brush;
+  const float lo[3] = {-64, -64, -64}, hi[3] = {64, 64, 64};
+  br::BrushWorld world;
+  world.models.push_back({br::box_brush(lo, hi, ge::classic::kQ3Water)});
+  std::vector<uint8_t> bsp, pak;
+  std::string error;
+  CHECK_MSG(br::write_brush_world(world, &bsp, &error, br::Family::v46), error);
+  CHECK_MSG(ge::vfs::write_pak({{"maps/pool.bsp", bsp}}, &pak, &error), error);
+  ge::classic::content::SearchPath files;
+  CHECK_MSG(ge::vfs::add_archive(&files.vfs, "pak0.pak", pak, "baseq3", &error), error);
+  client::ScreenSetup setup;
+  setup.files = &files;
+  const auto screen = client::make_q3_screen(setup);
+  client::DemoState ds = frame(5000);
+  net::Q3ServerStream stream;
+  stream.game.strings.resize(size_t(net::kQ3CsServerInfo) + 1);
+  stream.game.strings[size_t(net::kQ3CsServerInfo)] = "\\mapname\\pool";
+  auto& view = const_cast<client::Q3DemoView&>(*client::q3_demo_view(ds));
+  view.stream = &stream;
+  constexpr double kHeight = 1.2, kDeg = 3.14159265358979323846 / 180;
+  // In the air the player's lens stands.
+  ds.eye = {0, 0, 200};
+  ds.time = 0.625;
+  double out = kHeight;
+  CHECK(!screen->demo_fov_y(ds, 110, true, 1280, 720, out) && out == kHeight);
+  // Under the water: a quarter breath narrows the height a degree, three quarters widen it.
+  ds.eye = {0, 0, 0};
+  CHECK(screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+  CHECK(std::abs(out - (kHeight - kDeg)) < 1e-6);
+  out = kHeight;
+  ds.time = 1.875;
+  CHECK(screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+  CHECK(std::abs(out - (kHeight + kDeg)) < 1e-6);
 }
 
 TEST(the_zoom_eases_the_lens_over_150_ms_each_way) {
