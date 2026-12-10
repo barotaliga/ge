@@ -276,6 +276,18 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .help = "Whether every figure is held on its first frame.",
           .related = "cg_animspeed"},
          &on.no_player_anims);
+  v.bind({.name = "cg_debugAnim",
+          .fallback = "0",
+          .flags = con::kCheat,
+          .help = "Whether the console tells each animation a figure starts.",
+          .related = "cg_debugPosition"},
+         &on.debug_anim);
+  v.bind({.name = "cg_debugPosition",
+          .fallback = "0",
+          .flags = con::kCheat,
+          .help = "Whether the console tells each figure set afresh where it faces.",
+          .related = "cg_debugAnim"},
+         &on.debug_position);
   v.bind({.name = "cg_drawGun",
           .fallback = "1",
           .flags = con::kArchive,
