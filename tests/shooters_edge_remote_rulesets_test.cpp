@@ -6,6 +6,7 @@
 // ge:keywords test ruleset rulesets remote playing standby f_ruleset
 // ge:skill net testing
 #include "shooters_edge/net/remote_rulesets.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 
 #include <string>
 #include <vector>
@@ -67,12 +68,13 @@ TEST(playing_is_joined_not_watching_and_not_standby) {
   cn::Remote r;
   CHECK(!cn::remote_playing(r));
   r.active = true;
+  r.joined = &shooters_edge::net::q1_net_module;  // a QuakeWorld server joined
   CHECK(cn::remote_playing(r));
   r.demo.state.serverinfo = {{"status", "Standby"}};
   CHECK(!cn::remote_playing(r));
   r.demo.state.serverinfo = {{"status", "Countdown"}};
   CHECK(cn::remote_playing(r));
-  r.end.cfg.spectator = true;
+  shooters_edge::net::q1_join(r).end.cfg.spectator = true;
   CHECK(!cn::remote_playing(r));
 }
 
@@ -83,14 +85,15 @@ TEST(the_team_overlay_is_kept_from_a_rulesets_match_but_not_from_watching) {
   cn::add_remote_commands(con, r);
   cn::remote_rulesets_frame(r, con);
   r.active = true;
-  CHECK(cn::remote_team_overlay_allowed(r));  // default: as the server allows
+  r.joined = &shooters_edge::net::q1_net_module;  // a QuakeWorld server joined
+  CHECK(cn::remote_team_overlay_allowed(r));      // default: as the server allows
   r.active = false;
   con.execute("ruleset smackdown");
   cn::remote_rulesets_frame(r, con);
   CHECK(cn::remote_team_overlay_allowed(r));  // a recording, TV
   r.active = true;
   CHECK(!cn::remote_team_overlay_allowed(r));  // a match played
-  r.end.cfg.spectator = true;
+  shooters_edge::net::q1_join(r).end.cfg.spectator = true;
   CHECK(cn::remote_team_overlay_allowed(r));  // a match watched
 }
 

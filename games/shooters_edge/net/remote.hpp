@@ -96,9 +96,7 @@
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
-#include "shooters_edge/q1/net/q1_end.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_follow.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_remote_sheet.hpp"
 #include "shooters_edge/q1/net/qw_serverstatus.hpp"
@@ -177,6 +175,11 @@ struct RconAway {
   bool opened = false;
 };
 
+// Settings of the game loaded that its server reads from a player's user info: told at the join
+// and whenever one moves. Quake III Arena's `cg_autoswitch` is whether a weapon picked up is
+// taken in hand, which that game's server decides for a seat sending the shared command.
+inline constexpr const char* kGameInfoSettings[] = {"cg_autoswitch"};
+
 struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the window's, by name
   // In the order that packs it (the lint holds the padding).
   gn::Transport* transport = nullptr;               // what it talks over (`own`, or remote_start's)
@@ -194,17 +197,18 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::filesystem::path rerecord;
   // `fullinfo`'s keys no window setting holds, sent in the user info at the next join.
   std::vector<std::pair<std::string, std::string>> extra_info;
-  // Joined to a server of a game module's own protocol (net_module.hpp): the module (null: none).
+  // Joined to a server: its game's module (net_module.hpp; null: none), whose state on this remote
+  // holds its client (Quake's: q1/net/q1_join.hpp).
   const NetModule* joined = nullptr;
-  std::unique_ptr<NqClientEnd> nq;  // joined to a Quake server of protocol 15 (nq_remote)
-  // The window's game's module (null: Quake's, the shared code's own): `connect` speaks its
-  // protocol (its port when none is given).
+  // The window's game's module (null: none built for it): `connect` speaks its protocol (its port
+  // when none is given).
   std::function<const NetModule*()> game;
   // Each module's own state on this remote (NetModule::remote_new), made when first asked.
   std::vector<std::pair<const NetModule*, std::shared_ptr<void>>> module_states;
-  int64_t now_us = 0;                         // the tick clock
-  double owed_s = 0;                          // wall time not yet a tick
-  int64_t setangles = 0;                      // the server's turns taken
+  RemoteSheet sheet;      // the server settings page's sheet (qw_remote_sheet.hpp), every game's
+  int64_t now_us = 0;     // the tick clock
+  double owed_s = 0;      // wall time not yet a tick
+  int64_t setangles = 0;  // the server's turns taken
   double frame_old_s = -1, frame_new_s = -1;  // lerp: the last two frames' times (network clock)
   const std::vector<sh::BrushModel>* world = nullptr;  // prediction: the level's models ([0] world)
   std::string server_name;                             // as asked ("host:port")
@@ -229,10 +233,8 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::vector<client::DemoEntity> ents_old, ents_new;
   std::vector<client::DemoEntity> players_old, players_new;  // Quake II's players, the same way
   gn::Transport own;                                         // remote_connect's UDP socket
-  ClientRecorder recording;
-  client::Demo demo;        // the recording read back: what the window draws
-  client::QwIgnore ignore;  // the chat ignore lists over its players (chat_ignore.hpp)
-  QwClientEnd end;
+  client::Demo demo;          // the recording read back: what the window draws
+  client::QwIgnore ignore;    // the chat ignore lists over its players (chat_ignore.hpp)
   int levels = 0;             // level starts drawn
   int replayed = 0;           // prediction: the moves it ran past the acknowledged one
   int others = 0;             // other players predicted the last step
@@ -294,7 +296,6 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool keys_caught = false;  // the console, a menu or a chat line has the keys
   double mouse_x = 0, mouse_y = 0;  // the pointer's counts since the last command sent
   std::vector<SentCommand> sent;    // this join's commands with their counts (match_record.hpp)
-  QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
   // The game's files as the server's game folder holds them (ClientConfig::read_file: the map's
   // checksum and the model checks a server asks for); unset, they are sent as 0 and unsent.
   std::function<std::vector<uint8_t>(const std::string& gamedir, const std::string& path)>
@@ -379,7 +380,6 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   ge::classic::StuffFilter stuff;
   std::filesystem::path stuff_file;
   double tick_frac_us = 0;
-  RemoteSheet sheet;  // the server settings page's sheet (qw_remote_sheet.hpp)
   // Quake II's `net_clientport`: the port `own` is bound to (-1 any free one), opened again on
   // another the frame the setting moves; `port_note` says a port that would not open (the join
   // prints it), the socket then on any free port.

@@ -109,6 +109,12 @@ void ServerPage::fill(ge::ui::Menu& menu, const gs::SettingsSheet* sheet,
     it.opens = group_page(g);
     first->items.push_back(std::move(it));
   }
+  // On a server: ADD TO FAVORITES keeps it among the servers JOIN A GAME always asks.
+  if (sheet != nullptr && !sheet->rows.empty())
+    first->items.push_back({.id = std::string(kFavouriteRow),
+                            .text = cased("Add to favorites", lower),
+                            .kind = ItemKind::action,
+                            .hint = "Keep this server among those JOIN A GAME always asks."});
   if (sheet == nullptr || (sheet->rows.empty() && !sheet->asked))
     first->items.push_back(
         {.id = "none", .text = cased("Not on a server", lower), .kind = ItemKind::label});
@@ -155,6 +161,11 @@ void ServerPage::event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, ge::conso
     open_ = true;
     since_ = 0;
     con.execute("serversheet open");
+    return;
+  }
+  if (e.page == kServerPage && e.kind == ge::ui::EventKind::activated && e.item == kFavouriteRow) {
+    con.execute("sb_favourite");  // the console says what came of it
+    menu.close();
     return;
   }
   if (e.page == kVotePage && e.kind == ge::ui::EventKind::activated) {

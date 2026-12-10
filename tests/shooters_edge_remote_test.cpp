@@ -52,6 +52,7 @@
 #include "shooters_edge/client/match_auto.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_mapsum.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
@@ -147,9 +148,11 @@ struct Rig {
   // Frames until the client plays and has drawn a level; false if it never does.
   bool join() {
     bool level = false;
-    for (int f = 0; f < 800 && !(level && remote.end.stage == cn::ClientStage::active); f++)
+    for (int f = 0; f < 800 && !(level && shooters_edge::net::q1_join(remote).end.stage ==
+                                              cn::ClientStage::active);
+         f++)
       if (frame() == cn::RemoteStep::new_level) level = true;
-    return level && remote.end.stage == cn::ClientStage::active;
+    return level && shooters_edge::net::q1_join(remote).end.stage == cn::ClientStage::active;
   }
 };
 
@@ -183,18 +186,20 @@ bool said_has(const std::vector<std::string>& said, const std::string& what) {
 TEST(the_remote_client_signs_on_and_draws_the_server_s_player_as_a_demo) {
   Rig rig;
   CHECK(rig.start());
-  CHECK_MSG(rig.join(),
-            "the client's stage: " + std::string(cn::client_stage_name(rig.remote.end.stage)) +
-                " " + rig.remote.end.refused);
+  CHECK_MSG(
+      rig.join(),
+      "the client's stage: " +
+          std::string(cn::client_stage_name(shooters_edge::net::q1_join(rig.remote).end.stage)) +
+          " " + shooters_edge::net::q1_join(rig.remote).end.refused);
   CHECK(said_has(rig.said, "playing on "));
   const shooters_edge::client::DemoState& ds = rig.remote.demo.state;
   CHECK_MSG(ds.map == "arena", "the map read: '" + ds.map + "'");
-  CHECK(ds.player == rig.remote.end.playernum);
+  CHECK(ds.player == shooters_edge::net::q1_join(rig.remote).end.playernum);
   // The eye rides the player's own origin as the server sent it.
   for (int f = 0; f < 20; f++) rig.frame();
-  const int slot = rig.remote.end.playernum;
+  const int slot = shooters_edge::net::q1_join(rig.remote).end.playernum;
   CHECK(slot >= 0);
-  const sh::Vec3f at = rig.remote.end.players[slot].origin;
+  const sh::Vec3f at = shooters_edge::net::q1_join(rig.remote).end.players[slot].origin;
   CHECK_MSG(std::fabs(ds.eye.x - at.x) < 1 && std::fabs(ds.eye.y - at.y) < 1,
             "the eye is not over the player");
   CHECK(cn::remote_status(rig.remote) == "playing on sim:0:27500");
@@ -227,16 +232,18 @@ TEST(a_model_list_in_pieces_loads_the_level_once) {
   CHECK(rig.start());
   int levels = 0;
   size_t first_models = 0;
-  for (int f = 0; f < 800 && rig.remote.end.stage != cn::ClientStage::active; f++)
+  for (int f = 0;
+       f < 800 && shooters_edge::net::q1_join(rig.remote).end.stage != cn::ClientStage::active; f++)
     if (rig.frame() == cn::RemoteStep::new_level && levels++ == 0)
       first_models = rig.remote.demo.state.models.size();
   for (int f = 0; f < 40; f++) levels += rig.frame() == cn::RemoteStep::new_level ? 1 : 0;
-  CHECK(rig.remote.end.stage == cn::ClientStage::active);
-  CHECK_MSG(rig.remote.end.models.size() >= 400, std::to_string(rig.remote.end.models.size()));
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.stage == cn::ClientStage::active);
+  CHECK_MSG(shooters_edge::net::q1_join(rig.remote).end.models.size() >= 400,
+            std::to_string(shooters_edge::net::q1_join(rig.remote).end.models.size()));
   CHECK_MSG(levels == 1, std::to_string(levels) + " levels loaded");
-  CHECK_MSG(first_models == rig.remote.end.models.size(),
+  CHECK_MSG(first_models == shooters_edge::net::q1_join(rig.remote).end.models.size(),
             std::to_string(first_models) + " models when the level loaded, of " +
-                std::to_string(rig.remote.end.models.size()));
+                std::to_string(shooters_edge::net::q1_join(rig.remote).end.models.size()));
 }
 
 // The scores key's board on a server joined shows each player's ping, packet loss and minutes as
@@ -247,7 +254,7 @@ TEST(a_joined_server_s_board_shows_the_pings_and_minutes_it_sends) {
   CHECK(rig.join());
   for (int f = 0; f < 400; f++) rig.frame();  // past the server's ping round (every 2 s)
   const shooters_edge::client::DemoState& ds = rig.remote.demo.state;
-  const int slot = rig.remote.end.playernum;
+  const int slot = shooters_edge::net::q1_join(rig.remote).end.playernum;
   CHECK(slot >= 0 && slot < 32);
   if (slot < 0 || slot >= 32) return;
   const shooters_edge::menu::Scoreboard b = shooters_edge::client::scores_of(ds);
@@ -269,7 +276,7 @@ TEST(the_view_takes_the_server_s_turn_and_walking_moves_the_eye_the_way_it_faces
   turn.id = cn::svc::setangle;
   turn.ints = {-1};
   turn.floats = {0, 135, 0};
-  cn::reliable_svc(rig.server, rig.remote.end.playernum, turn);
+  cn::reliable_svc(rig.server, shooters_edge::net::q1_join(rig.remote).end.playernum, turn);
   for (int f = 0; f < 40; f++) rig.frame();
   CHECK_MSG(rig.remote.setangles > 0 && std::fabs(rig.remote.view.y - 135) < 1,
             "the server's turn was not taken: yaw " + std::to_string(rig.remote.view.y));
@@ -296,11 +303,11 @@ TEST(the_rules_turn_of_the_player_reaches_the_window_and_keeps_the_mouse_s_turni
   CHECK(rig.start());
   CHECK(rig.join());
   for (int f = 0; f < 20; f++) rig.frame();
-  CHECK(rig.remote.end.ext.has(cn::ExtFamily::mvd, cn::kMvdTeleport));
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.ext.has(cn::ExtFamily::mvd, cn::kMvdTeleport));
   rig.remote.view = {0, 0, 0};
   for (int f = 0; f < 20; f++) rig.frame();
   // The rules turn him as a teleport does (alive before and after: a teleport's kind).
-  const int slot = rig.remote.end.playernum;
+  const int slot = shooters_edge::net::q1_join(rig.remote).end.playernum;
   sh::Edict& me = rig.qc->sv.edicts[static_cast<size_t>(slot) + 1];
   me.angles = {0, 120, 0};
   me.fixangle = true;
@@ -310,7 +317,7 @@ TEST(the_rules_turn_of_the_player_reaches_the_window_and_keeps_the_mouse_s_turni
   rig.remote.view.y += 7;
   for (int f = 0; f < 30 && rig.remote.setangles == before; f++) rig.frame();
   CHECK_MSG(rig.remote.setangles > before, "the server's turn never reached the window");
-  CHECK(rig.remote.end.set_kind == 1);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.set_kind == 1);
   CHECK_MSG(std::fabs(rig.remote.view.y - 127) < 0.5f,
             "the view after the turn: " + std::to_string(rig.remote.view.y));
   // The server turned the moves he made before it reached him.
@@ -341,7 +348,7 @@ TEST(a_server_that_drops_the_window_lets_it_go) {
   CHECK(rig.start());
   CHECK(rig.join());
   rig.remote.left = false;
-  cn::qw_drop(rig.server, rig.remote.end.playernum, "kicked");
+  cn::qw_drop(rig.server, shooters_edge::net::q1_join(rig.remote).end.playernum, "kicked");
   bool dropped = false;
   for (int f = 0; f < 40 && !dropped; f++) dropped = rig.frame() == cn::RemoteStep::dropped;
   CHECK(dropped);
@@ -365,7 +372,7 @@ void own_moves_predicted(bool native) {
   CHECK(rig.join());
   const std::vector<sh::BrushModel> models = sv::arena_models();
   cn::remote_world(rig.remote, &models);
-  const int slot = rig.remote.end.playernum;
+  const int slot = shooters_edge::net::q1_join(rig.remote).end.playernum;
   // Each prediction kept by the newest move it ran, then held to the server's answer to that move.
   std::vector<sh::Vec3f> predicted(1 << 16);
   std::vector<bool> kept(1 << 16, false);
@@ -378,7 +385,7 @@ void own_moves_predicted(bool native) {
     rig.remote.hands.buttons = f % 40 == 0 ? sh::kButtonJump : 0;
     rig.frame();
     if (!rig.remote.predicted) continue;
-    const cn::QwClientEnd& c = rig.remote.end;
+    const cn::QwClientEnd& c = shooters_edge::net::q1_join(rig.remote).end;
     const uint32_t newest = c.ch.outgoing_sequence - 1;
     predicted[newest & 0xffff] = rig.remote.prediction;
     kept[newest & 0xffff] = true;
@@ -406,11 +413,12 @@ void own_moves_predicted(bool native) {
   const cn::QwClient& on_server = rig.server.clients[slot];
   CHECK(on_server.native_moves == native);
   CHECK(on_server.classic_moves_ignored == 0);
-  CHECK(rig.remote.end.native_moved == native);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.native_moved == native);
   if (native) {
     CHECK_MSG(on_server.moves > uint64_t{154},
               std::to_string(on_server.moves));  // two seconds of 77 a second
-    CHECK(rig.remote.end.tunnel != nullptr && rig.remote.end.tunnel->stats.plain_out == 0);
+    CHECK(shooters_edge::net::q1_join(rig.remote).end.tunnel != nullptr &&
+          shooters_edge::net::q1_join(rig.remote).end.tunnel->stats.plain_out == 0);
   }
 }
 
@@ -433,9 +441,10 @@ TEST(cl_predict_0_draws_the_player_where_the_server_last_put_him) {
   rig.remote.hands.forward = 400;
   for (int f = 0; f < 40; f++) rig.frame();
   CHECK(!rig.remote.predicted);
-  const int slot = rig.remote.end.playernum;
+  const int slot = shooters_edge::net::q1_join(rig.remote).end.playernum;
   const shooters_edge::client::DemoState& ds = rig.remote.demo.state;
-  CHECK(std::fabs(ds.eye.x - rig.remote.end.players[slot].origin.x) < 1);
+  CHECK(std::fabs(ds.eye.x - shooters_edge::net::q1_join(rig.remote).end.players[slot].origin.x) <
+        1);
 }
 
 namespace {
@@ -443,8 +452,9 @@ namespace {
 // The other player's slot on the window's side (-1: not seen yet).
 int other_slot(const Rig& rig) {
   for (int i = 0; i < 32; i++)
-    if (i != rig.remote.end.playernum && rig.remote.end.player_seen[i] &&
-        rig.remote.end.players[i].has_command)
+    if (i != shooters_edge::net::q1_join(rig.remote).end.playernum &&
+        shooters_edge::net::q1_join(rig.remote).end.player_seen[i] &&
+        shooters_edge::net::q1_join(rig.remote).end.players[i].has_command)
       return i;
   return -1;
 }
@@ -476,7 +486,7 @@ OtherRun watch_other(Rig& rig, double seconds) {
     }
     cn::remote_step(rig.remote, window_us * 1e-6, rig.said);
     const sh::Vec3f drawn = rig.remote.demo.state.players[static_cast<size_t>(slot)].origin;
-    const sh::Vec3f framed = rig.remote.end.players[slot].origin;
+    const sh::Vec3f framed = shooters_edge::net::q1_join(rig.remote).end.players[slot].origin;
     const sh::NetPlayer truth = sh::net_player_of(rig.qc->sv, slot);
     const sh::Vec3f at{static_cast<float>(truth.origin8[0]) / 8.0f,
                        static_cast<float>(truth.origin8[1]) / 8.0f,
@@ -530,7 +540,8 @@ TEST(the_other_players_run_ahead_between_the_server_s_frames) {
                                            " units from the server's place, framed " +
                                            std::to_string(on.raw_err));
   CHECK(on.most_msec > 0 && on.most_msec <= 255);
-  CHECK(rig.remote.end.latency > 0 && rig.remote.end.latency < 0.1);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.latency > 0 &&
+        shooters_edge::net::q1_join(rig.remote).end.latency < 0.1);
 }
 
 TEST(missiles_are_drawn_between_the_last_two_frames) {
@@ -570,9 +581,10 @@ TEST(a_mods_named_effects_reach_the_game_s_own_client_by_name_and_no_classic_cli
   // The other player is a client that does not know the game's own set (a classic client's ask).
   CHECK(rig.join());
   for (int f = 0; f < 200 && rig.other.stage != cn::ClientStage::active; f++) rig.frame();
-  const int me = rig.remote.end.playernum;
+  const int me = shooters_edge::net::q1_join(rig.remote).end.playernum;
   CHECK(me >= 0 && rig.server.clients[me].ext.has(cn::ExtFamily::ge, cn::kGeNamedEffects));
-  CHECK(rig.remote.end.ext.has(cn::ExtFamily::ge, cn::kGeNamedEffects));
+  CHECK(
+      shooters_edge::net::q1_join(rig.remote).end.ext.has(cn::ExtFamily::ge, cn::kGeNamedEffects));
   sv::NetEvent point;
   point.kind = sv::EventKind::point_effect;
   point.to = ~0u;
@@ -615,7 +627,7 @@ TEST(an_item_taken_reaches_the_game_s_own_client_with_when_it_comes_back) {
   CHECK(rig.start());
   CHECK(rig.join());
   for (int f = 0; f < 200 && rig.other.stage != cn::ClientStage::active; f++) rig.frame();
-  CHECK(rig.remote.end.ext.has(cn::ExtFamily::ge, cn::kGeItemBack));
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.ext.has(cn::ExtFamily::ge, cn::kGeItemBack));
   sv::QcServer& q = *rig.qc;
   const auto& f = q.q.layout->f;
   // A thing of the player's model, hidden as a program hides an item it took.
@@ -625,7 +637,7 @@ TEST(an_item_taken_reaches_the_game_s_own_client_with_when_it_comes_back) {
   const auto put = [&](int field, float v) {
     *ge::progs::entity_field(q.q.vm, item, field) = std::bit_cast<uint32_t>(v);
   };
-  const int me = rig.remote.end.playernum + 1;
+  const int me = shooters_edge::net::q1_join(rig.remote).end.playernum + 1;
   const int model =
       static_cast<int>(std::bit_cast<float>(*ge::progs::entity_field(q.q.vm, me, f.modelindex)));
   CHECK(model > 0);
@@ -662,9 +674,10 @@ TEST(the_window_hears_the_other_player_talk_and_its_microphone_is_heard_while_vo
   CHECK(rig.start());
   CHECK(rig.join());
   for (int f = 0; f < 200 && rig.other.stage != cn::ClientStage::active; f++) rig.frame();
-  const int me = rig.remote.end.playernum;
+  const int me = shooters_edge::net::q1_join(rig.remote).end.playernum;
   const int other = rig.other.playernum;
-  CHECK(me >= 0 && other >= 0 && rig.remote.end.ext.has(cn::ExtFamily::x2, cn::kX2Voice));
+  CHECK(me >= 0 && other >= 0 &&
+        shooters_edge::net::q1_join(rig.remote).end.ext.has(cn::ExtFamily::x2, cn::kX2Voice));
   // A tone of a microphone, handed in every frame (13 ms of it); silent until +voip is held.
   std::vector<float> tone(static_cast<size_t>(48000 * cn::kTickUs / 1000000));
   for (size_t i = 0; i < tone.size(); i++)
@@ -688,9 +701,9 @@ TEST(the_window_hears_the_other_player_talk_and_its_microphone_is_heard_while_vo
   CHECK_MSG(rig.other.voice_heard[me] > 0, "the other player heard nothing of the window's mic");
   CHECK_MSG(heard_self == 0, std::to_string(heard_self) + " of the window's own voice played back");
   con.execute("-voip");
-  const int64_t sent = rig.remote.end.voice_sent;
+  const int64_t sent = shooters_edge::net::q1_join(rig.remote).end.voice_sent;
   run(20);
-  CHECK(rig.remote.end.voice_sent == sent);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.voice_sent == sent);
 }
 
 TEST(the_move_rate_is_the_servers_lowered_by_cl_physfps) {
@@ -780,14 +793,14 @@ TEST(a_window_at_cl_c2spps_sends_fewer_packets_and_the_server_still_runs_every_m
   rig.remote.view = {0, 0, 0};
   rig.frame();
   const sh::Vec3f from = ds.eye;
-  const uint64_t packets = rig.remote.end.ch.sent;
-  const int64_t held = rig.remote.end.moves_held;
+  const uint64_t packets = shooters_edge::net::q1_join(rig.remote).end.ch.sent;
+  const int64_t held = shooters_edge::net::q1_join(rig.remote).end.moves_held;
   rig.remote.hands.forward = 400;
   for (int f = 0; f < 77; f++) rig.frame();
   rig.remote.hands.forward = 0;
   for (int f = 0; f < 20; f++) rig.frame();
-  const uint64_t sent = rig.remote.end.ch.sent - packets;
-  CHECK_MSG(sent < 60 && rig.remote.end.moves_held - held > 30,
+  const uint64_t sent = shooters_edge::net::q1_join(rig.remote).end.ch.sent - packets;
+  CHECK_MSG(sent < 60 && shooters_edge::net::q1_join(rig.remote).end.moves_held - held > 30,
             std::to_string(sent) + " packets for 98 moves");
   // The held moves rode in the next packets: the walk is as far as at a packet a move.
   const float dx = ds.eye.x - from.x;
@@ -900,10 +913,10 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   con.cvars().set("match_auto_record", "2", ge::console::Source::local);
   con.cvars().set("match_format_solo", "solo/%n - [%M]", ge::console::Source::local);
   con.cvars().set("match_auto_logconsole", "2", ge::console::Source::local);
-  cn::info_set(r.end.serverinfo, "status", "Standby");
+  cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "Standby");
   cn::remote_match_frame(r, con, 1);
   CHECK(!r.match.running);
-  cn::info_set(r.end.serverinfo, "status", "Countdown");
+  cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "Countdown");
   cn::remote_match_frame(r, con, 2);
   CHECK(r.match.running && !r.file.path.empty());
   con.print("window was telefragged");  // a line of the match, kept in its log
@@ -923,12 +936,12 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   con.cvars().set("match_auto_logconsole", "1", ge::console::Source::local);
   // Cut short under the shortest length: not saved, kept for match_save.
   r.demo.state.intermission = false;
-  cn::info_set(r.end.serverinfo, "status", "Standby");
+  cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "Standby");
   cn::remote_match_frame(r, con, 10);
-  cn::info_set(r.end.serverinfo, "status", "10 min left");
+  cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "10 min left");
   cn::remote_match_frame(r, con, 11);
   CHECK(r.match.running);
-  cn::info_set(r.end.serverinfo, "status", "Standby");
+  cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "Standby");
   cn::remote_match_frame(r, con, 12);
   CHECK(!r.match.running && r.match.waiting);
   CHECK(!fs::exists(dir / "solo" / "window - [arena]_2.qwd"));
@@ -975,7 +988,7 @@ TEST(rate_colours_and_password_changed_while_joined_are_told_the_server) {
   CHECK_MSG(ip::info_get(me->userinfo, "rate") == "9000", me->userinfo);
   CHECK_MSG(ip::info_get(me->userinfo, "topcolor") == "4", me->userinfo);
   CHECK_MSG(ip::info_get(me->userinfo, "bottomcolor") == "12", me->userinfo);
-  CHECK(rig.remote.end.cfg.password == "door");
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.cfg.password == "door");
 }
 
 TEST(a_word_the_window_does_not_know_goes_to_the_quakeworld_server_joined) {
@@ -996,19 +1009,20 @@ TEST(the_consoles_foot_says_what_is_coming_while_a_game_is_joined) {
   double share = 0;
   CHECK(cn::remote_foot(r, share).empty() && share < 0);  // not joined
   r.active = true;
-  r.end.stage = cn::ClientStage::signon;
-  r.end.dl.active = true;
-  r.end.dl.name = "maps/dm2.bsp";
-  r.end.dl.percent = 40;
-  r.end.dl.size = 90 * 1024;
+  r.joined = &shooters_edge::net::q1_net_module;  // a QuakeWorld server joined
+  shooters_edge::net::q1_join(r).end.stage = cn::ClientStage::signon;
+  shooters_edge::net::q1_join(r).end.dl.active = true;
+  shooters_edge::net::q1_join(r).end.dl.name = "maps/dm2.bsp";
+  shooters_edge::net::q1_join(r).end.dl.percent = 40;
+  shooters_edge::net::q1_join(r).end.dl.size = 90 * 1024;
   CHECK(cn::remote_foot(r, share) == "maps/dm2.bsp" && share == 0.4);
-  r.end.dl.chunked = true;  // chunked: the share of the chunks held
-  r.end.dl.have = {true, false, false, false};
+  shooters_edge::net::q1_join(r).end.dl.chunked = true;  // chunked: the share of the chunks held
+  shooters_edge::net::q1_join(r).end.dl.have = {true, false, false, false};
   CHECK(cn::remote_foot(r, share) == "maps/dm2.bsp" && share == 0.25);
-  r.end.dl.active = false;
+  shooters_edge::net::q1_join(r).end.dl.active = false;
   r.demo.state.map = "dm2";
   CHECK(cn::remote_foot(r, share) == "Loading dm2..." && share < 0);
-  r.end.stage = cn::ClientStage::active;
+  shooters_edge::net::q1_join(r).end.stage = cn::ClientStage::active;
   CHECK(cn::remote_foot(r, share).empty());
 }
 
@@ -1019,16 +1033,18 @@ TEST(the_console_covers_the_screen_while_a_joined_server_s_files_come) {
   ge::console::ConsoleView view(con);
   cn::Remote r;
   r.active = true;
-  r.end.stage = cn::ClientStage::signon;
-  r.end.dl.active = r.end.dl.chunked = true;
-  r.end.dl.name = "maps/aerowalk.bsp";
-  r.end.dl.have = {true, true, false, false, false};
+  r.joined = &shooters_edge::net::q1_net_module;  // a QuakeWorld server joined
+  shooters_edge::net::q1_join(r).end.stage = cn::ClientStage::signon;
+  shooters_edge::net::q1_join(r).end.dl.active = shooters_edge::net::q1_join(r).end.dl.chunked =
+      true;
+  shooters_edge::net::q1_join(r).end.dl.name = "maps/aerowalk.bsp";
+  shooters_edge::net::q1_join(r).end.dl.have = {true, true, false, false, false};
   cn::remote_console_foot(r, view);
   CHECK_MSG(
       view.full() && view.foot() == "maps/aerowalk.bsp" && view.foot_progress() == 0.4,
       view.foot() + " " + std::to_string(view.foot_progress()) + " " + std::to_string(view.full()));
-  r.end.dl.active = false;
-  r.end.stage = cn::ClientStage::active;
+  shooters_edge::net::q1_join(r).end.dl.active = false;
+  shooters_edge::net::q1_join(r).end.stage = cn::ClientStage::active;
   cn::remote_console_foot(r, view);
   CHECK(!view.full() && view.foot().empty() && view.foot_progress() < 0);
 }
@@ -1193,7 +1209,10 @@ TEST(a_server_that_refuses_the_join_is_told_as_one_never_joined) {
   Rig rig;
   rig.serve = [](cn::ServerConfig& sc) { sc.password = "door"; };
   CHECK(rig.start());
-  for (int f = 0; f < 400 && rig.remote.end.stage != cn::ClientStage::dropped; f++) rig.frame();
+  for (int f = 0;
+       f < 400 && shooters_edge::net::q1_join(rig.remote).end.stage != cn::ClientStage::dropped;
+       f++)
+    rig.frame();
   rig.frame();
   std::string all;
   for (const std::string& line : rig.said) all += line + "\n";
@@ -1212,7 +1231,8 @@ TEST(connect_reads_the_windows_files_as_they_are_when_the_join_needs_them) {
   r.read_file = [](const std::string&, const std::string& path) {
     return path == "progs/player.mdl" ? std::vector<uint8_t>{1, 2, 3} : std::vector<uint8_t>{};
   };
-  CHECK(r.end.cfg.read_file && r.end.cfg.read_file("", "progs/player.mdl").size() == 3);
+  CHECK(shooters_edge::net::q1_join(r).end.cfg.read_file &&
+        shooters_edge::net::q1_join(r).end.cfg.read_file("", "progs/player.mdl").size() == 3);
   cn::remote_disconnect(r);
 }
 
@@ -1240,7 +1260,7 @@ TEST(a_map_the_window_lacks_is_fetched_before_it_asks_to_spawn) {
   };
   CHECK(rig.start());
   CHECK_MSG(rig.join(), "the window never played on the server");
-  CHECK(rig.remote.end.downloaded.count("maps/arena.bsp") == 1);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.downloaded.count("maps/arena.bsp") == 1);
   CHECK(!said_has(rig.said, "another version"));
 }
 
@@ -1277,7 +1297,7 @@ TEST(a_file_fetched_out_of_the_server_s_archive_never_drops_the_join) {
   };
   CHECK(rig.start());
   CHECK_MSG(rig.join(), "the window never played on the server");
-  CHECK(rig.remote.end.downloaded.count("maps/arena.bsp") == 1);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.downloaded.count("maps/arena.bsp") == 1);
   CHECK(told_origin);
   CHECK(!said_has(rig.said, "not one this reader knows"));
 }
@@ -1319,7 +1339,9 @@ TEST(a_map_change_on_the_server_joined_starts_the_window_s_prediction_over) {
 
   // Until the window has the new level, no frame of it is predicted through the old one.
   bool level = false, predicted_between = false;
-  for (int f = 0; f < 800 && !(level && rig.remote.end.stage == cn::ClientStage::active); f++) {
+  for (int f = 0; f < 800 && !(level && shooters_edge::net::q1_join(rig.remote).end.stage ==
+                                            cn::ClientStage::active);
+       f++) {
     if (rig.frame() == cn::RemoteStep::new_level) {
       level = true;
       cn::remote_world(rig.remote, &models);  // as the window hands the level it loaded
@@ -1328,12 +1350,12 @@ TEST(a_map_change_on_the_server_joined_starts_the_window_s_prediction_over) {
     }
   }
   CHECK_MSG(level, "the window never drew the server's next level");
-  CHECK(rig.remote.end.stage == cn::ClientStage::active);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.stage == cn::ClientStage::active);
   CHECK(rig.remote.levels > levels_before);
   CHECK_MSG(!predicted_between, "a frame of the new level was predicted through the old one");
 
   // On the new level: the eye starts at the server's place and each prediction meets the server.
-  const int slot = rig.remote.end.playernum;
+  const int slot = shooters_edge::net::q1_join(rig.remote).end.playernum;
   std::vector<sh::Vec3f> predicted(1 << 16);
   std::vector<bool> kept(1 << 16, false);
   int compared = 0;
@@ -1343,7 +1365,7 @@ TEST(a_map_change_on_the_server_joined_starts_the_window_s_prediction_over) {
     rig.remote.hands.side = f % 77 < 30 ? 200 : 0;
     rig.frame();
     if (!rig.remote.predicted) continue;
-    const cn::QwClientEnd& c = rig.remote.end;
+    const cn::QwClientEnd& c = shooters_edge::net::q1_join(rig.remote).end;
     if (first_gap < 0) first_gap = sh::length(rig.remote.demo.state.eye - rig.remote.prediction);
     const uint32_t newest = c.ch.outgoing_sequence - 1;
     predicted[newest & 0xffff] = rig.remote.prediction;
@@ -1397,7 +1419,7 @@ TEST(team_on_a_classic_quakeworld_server_sets_the_user_info_team) {
   CHECK(rig.start());
   CHECK(rig.join());
   CHECK(cn::remote_lobby(rig.remote, "team blue"));
-  CHECK(rig.remote.end.cfg.team == "blue");
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.cfg.team == "blue");
   for (int f = 0; f < 40; f++) rig.frame();
   const cn::QwClient* me = nullptr;
   for (const cn::QwClient& c : rig.server.clients)
@@ -1420,13 +1442,14 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
   rig.join_with = [](cn::ClientConfig& cc) { cc.native = true; };
   CHECK(rig.start());
   CHECK_MSG(rig.join(), "the window never played through the node");
-  CHECK(rig.remote.end.tunnel != nullptr && gn::tunnel_joined(*rig.remote.end.tunnel));
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.tunnel != nullptr &&
+        gn::tunnel_joined(*shooters_edge::net::q1_join(rig.remote).end.tunnel));
   CHECK(rig.server.tunnel != nullptr);
   CHECK(gn::tunnel_carried(*rig.server.tunnel, gn::sim_address(1, cn::kPortClient)));
   CHECK(!gn::tunnel_carried(*rig.server.tunnel, gn::sim_address(2, cn::kPortClient)));
   const std::vector<sh::BrushModel> models = sv::arena_models();
   cn::remote_world(rig.remote, &models);
-  const int slot = rig.remote.end.playernum;
+  const int slot = shooters_edge::net::q1_join(rig.remote).end.playernum;
   std::vector<sh::Vec3f> predicted(1 << 16);
   std::vector<bool> kept(1 << 16, false);
   int compared = 0;
@@ -1437,7 +1460,7 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
     rig.remote.hands.side = f % 77 < 30 ? 200 : 0;
     rig.frame();
     if (!rig.remote.predicted) continue;
-    const cn::QwClientEnd& c = rig.remote.end;
+    const cn::QwClientEnd& c = shooters_edge::net::q1_join(rig.remote).end;
     const uint32_t newest = c.ch.outgoing_sequence - 1;
     predicted[newest & 0xffff] = rig.remote.prediction;
     kept[newest & 0xffff] = true;
@@ -1458,7 +1481,7 @@ TEST(the_window_joins_through_the_node_beside_a_classic_player_on_one_port) {
       "carried in " + std::to_string(ts.carried_in) + ", out " + std::to_string(ts.carried_out));
   CHECK(rig.server.clients[0].native_moves || rig.server.clients[1].native_moves);
   CHECK(ts.plain_in > 100);  // the classic player's
-  CHECK(rig.remote.end.tunnel->stats.plain_out == 0);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.tunnel->stats.plain_out == 0);
 }
 
 // ENTITIES ON THE NODE'S SNAPSHOTS (M18x slice 3): the window through the node is sent no
@@ -1478,9 +1501,9 @@ TEST(the_window_through_the_node_reads_its_entities_off_the_snapshots) {
   for (int f = 0; f < 3 * 77; f++) {
     rig.remote.hands.buttons = f % 70 < 4 ? sh::kButtonAttack : 0;
     rig.frame();
-    const cn::QwClientEnd& w = rig.remote.end;
+    const cn::QwClientEnd& w = shooters_edge::net::q1_join(rig.remote).end;
     const cn::QwClientEnd& o = rig.other;
-    if (o.valid_frame >= 0 && !o.frames[o.valid_frame & 63].ents.empty()) other_seen++;
+    if (o.valid_frame >= 0 && !o.ring[o.valid_frame & 63].ents.empty()) other_seen++;
     // What the window's view draws (it reads the live recording): the rockets there too.
     const auto& view = rig.remote.demo.state.entities;
     for (size_t n = sh::kMaxClients + 1; n < view.size(); n++)
@@ -1500,7 +1523,7 @@ TEST(the_window_through_the_node_reads_its_entities_off_the_snapshots) {
         if (gn::quantize(schema.spec[k], truth[k]) != r.q[k]) off++;
     }
   }
-  const cn::QwClientEnd& w = rig.remote.end;
+  const cn::QwClientEnd& w = shooters_edge::net::q1_join(rig.remote).end;
   CHECK(w.svc_counts[cn::svc::packetentities] == 0 &&
         w.svc_counts[cn::svc::deltapacketentities] == 0);
   CHECK_MSG(seen > 10, "frames with a rocket through the node: " + std::to_string(seen));
@@ -1525,7 +1548,7 @@ TEST(the_window_through_the_node_reads_the_other_players_off_the_snapshots) {
   int known = 0, near = 0, drawn = 0;
   for (int f = 0; f < 3 * 77; f++) {
     rig.frame();
-    const cn::QwClientEnd& w = rig.remote.end;
+    const cn::QwClientEnd& w = shooters_edge::net::q1_join(rig.remote).end;
     const int other = rig.other.playernum;
     if (other < 0 || !w.player_seen[other]) continue;
     known++;
@@ -1535,7 +1558,7 @@ TEST(the_window_through_the_node_reads_the_other_players_off_the_snapshots) {
     if (static_cast<size_t>(other) < view.size() && view[static_cast<size_t>(other)].model != 0)
       drawn++;
   }
-  const cn::QwClientEnd& w = rig.remote.end;
+  const cn::QwClientEnd& w = shooters_edge::net::q1_join(rig.remote).end;
   const int other = rig.other.playernum;
   CHECK_MSG(known > 100, "frames knowing the other player: " + std::to_string(known));
   CHECK_MSG(near * 10 >= known * 9, std::to_string(near) + " of " + std::to_string(known) +
@@ -1629,7 +1652,8 @@ TEST(a_native_only_server_takes_the_window_and_refuses_a_classic_player) {
   rig.join_with = [](cn::ClientConfig& cc) { cc.native = true; };
   CHECK(rig.start());
   CHECK_MSG(rig.join(), "the window never played through the node");
-  CHECK(rig.remote.end.tunnel != nullptr && gn::tunnel_joined(*rig.remote.end.tunnel));
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.tunnel != nullptr &&
+        gn::tunnel_joined(*shooters_edge::net::q1_join(rig.remote).end.tunnel));
   for (int f = 0; f < 77 && rig.other.stage != cn::ClientStage::dropped; f++) rig.frame();
   CHECK_MSG(
       rig.other.stage == cn::ClientStage::dropped,
@@ -1643,7 +1667,7 @@ TEST(the_window_joins_classically_where_the_server_offers_no_node) {
   rig.join_with = [](cn::ClientConfig& cc) { cc.native = true; };
   CHECK(rig.start());
   CHECK(rig.join());
-  CHECK(rig.remote.end.tunnel == nullptr);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.tunnel == nullptr);
 }
 
 // Typed plainly in the window, the stats words go to our own QuakeWorld server (it agreed the ge
@@ -1651,8 +1675,9 @@ TEST(the_window_joins_classically_where_the_server_offers_no_node) {
 TEST(the_stats_words_go_to_our_own_server_alone) {
   cn::Remote r;
   r.active = true;
+  r.joined = &shooters_edge::net::q1_net_module;  // a QuakeWorld server joined
   CHECK(!cn::remote_rules_word(r, "stats"));
-  r.end.ext[cn::ExtFamily::ge] |= cn::kGeSettings;
+  shooters_edge::net::q1_join(r).end.ext[cn::ExtFamily::ge] |= cn::kGeSettings;
   CHECK(cn::remote_rules_word(r, "stats"));
   CHECK(cn::remote_rules_word(r, "teamstats"));
   CHECK(cn::remote_rules_word(r, "laststats"));

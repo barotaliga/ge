@@ -52,6 +52,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
@@ -196,14 +197,17 @@ Run walk(Map& m, const Tele& tl, sh::Vec3f start, float yaw, double latency_ms, 
   if (!open_session(s, m, latency_ms, mode, error)) return out;
   const int64_t window_us = 1000000 / fps;
   int64_t wall = 0;
-  for (int i = 0; i < 8 * fps && s.remote.end.stage != cn::ClientStage::active; i++)
+  for (int i = 0;
+       i < 8 * fps && shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active;
+       i++)
     window_frame(s, wall += window_us, window_us);
-  if (s.remote.end.stage != cn::ClientStage::active) return out;
+  if (shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active) return out;
   cn::remote_world(s.remote, &m.spec.models);
   s.remote.predict_teleports = mode == Mode::predicted;
   cn::remote_teleporters(s.remote, mode == Mode::predicted ? m.level : nullptr);
-  out.agreed = s.remote.end.ext.has(cn::ExtFamily::mvd, cn::kMvdTeleport);
-  const int slot = s.remote.end.playernum;
+  out.agreed =
+      shooters_edge::net::q1_join(s.remote).end.ext.has(cn::ExtFamily::mvd, cn::kMvdTeleport);
+  const int slot = shooters_edge::net::q1_join(s.remote).end.playernum;
   sh::Edict& me = s.rules->sv.edicts[static_cast<size_t>(slot) + 1];
   // Set on his spot facing the teleporter, a second to settle.
   s.remote.view = {0, yaw, 0};

@@ -35,6 +35,7 @@
 // ge:summary A classic server's settings sheet from its server info and its match mod's listings
 // ge:keywords server-settings settings-sheet serverinfo match-mod mode status1 status2 votemap
 // ge:keywords dmflags q2-info opentdm-settings server-settings-menu stock-server ktxver
+// ge:keywords info_sheet_rest server-info
 // ge:skill classic net
 // ge:test tests/classic_server_sheet_test.cpp
 #pragma once
@@ -49,7 +50,9 @@
 namespace ge::classic {
 
 // Which kind of server a sheet is read from (the listings to ask for depend on it).
-enum class SheetSource : uint8_t { none, ours, qw_plain, qw_match, q2_plain, q2_match };
+// `info`: a server whose joined client keeps its server info (Quake III Arena's), read by the
+// game's module (net_module.hpp `sheet_from_info`) each time the page asks.
+enum class SheetSource : uint8_t { none, ours, qw_plain, qw_match, q2_plain, q2_match, info };
 
 // A QuakeWorld server's kind from its server info (`ours`: it offered our own sheet).
 SheetSource qw_sheet_source(const std::string& serverinfo, bool ours);
@@ -72,6 +75,11 @@ void q2_sheet_from_info(ge::server::SettingsSheet& sheet,
                         const std::vector<std::pair<std::string, std::string>>& info);
 // One printed line of the match mod's `settings` taken into the sheet (true when it was one).
 bool q2_match_listing_read(ge::server::SettingsSheet& sheet, std::string_view line);
+
+// Every pair of a server info that no row of `sheet` holds yet, a fixed row each in `group`,
+// named and worded by its key, in the info's order: a page lists all a server says of itself.
+void info_sheet_rest(ge::server::SettingsSheet& sheet, const std::string& info,
+                     std::string_view group);
 
 // The QuakeWorld match mod's `mode` without its suffixes ("1on1-midair": "1on1"), and whether a
 // suffix is on ("midair").

@@ -26,9 +26,7 @@ bool on(gc::Console& con, const char* name) {
   return v != nullptr && v->on();
 }
 
-bool watching(const Remote& r) {
-  return r.joined != nullptr ? r.joined->remote_spectator(r) : r.end.cfg.spectator;
-}
+bool watching(const Remote& r) { return r.joined != nullptr && r.joined->remote_spectator(r); }
 
 }  // namespace
 

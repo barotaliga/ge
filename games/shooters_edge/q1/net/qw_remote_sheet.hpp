@@ -10,7 +10,9 @@
 //   it changes; on its match mod, the listings `status1` and `status2` asked for the rest;
 // - a QUAKE II server: `info` asked (Quake II sends no server info to a joined client), and on its
 //   match mod `settings` once `info` names it. Nothing else is ever sent a stock Quake II server:
-//   its game says every word it does not know as the player's chat.
+//   its game says every word it does not know as the player's chat;
+// - a server whose module reads its sheet from the server info its joined client holds (Quake III
+//   Arena's: `RemoteSheet::info`): read again whenever the page asks and the info moved.
 //
 // A listing's lines are taken out of the prints for `kListenSeconds` after it was asked, so they
 // fill the page and never reach the console; any other line passes. The page's changes go out as
@@ -52,6 +54,12 @@ struct RemoteSheet {
   uint32_t ours_seen = 0;    // our server's sheet's revision last copied
   std::vector<std::pair<std::string, std::string>> q2_info;  // `info`'s pairs so far
   bool q2_match_asked = false;
+  // A joined server whose module reads the sheet from the server info the window already holds
+  // (Quake III Arena's): set by the module as its join starts, cleared as it ends. `info` says it
+  // now ("" none yet), `from_info` fills the sheet from it.
+  std::function<std::string()> info;
+  void (*from_info)(ge::server::SettingsSheet& sheet, const std::string& info) = nullptr;
+  std::string info_seen;  // the server info the sheet was last read from (SheetSource::info)
 };
 
 // `serversheet <open|refresh|changed|close>` on the window's `r` at `now_s`.

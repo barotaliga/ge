@@ -9,6 +9,7 @@
 // ge:summary Tests: the classic endpoint's logins: *auth, the account's name, a guest renamed
 // ge:keywords test classic-login login auth-key reserved-names sv_login
 // ge:skill net testing
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
 
 #include <cstdlib>
@@ -282,7 +283,7 @@ struct OwnClient {
         gn::rendezvous_update(rv, s.now_us);
         gn::directory_update(d, s.now_us);
       }
-      if (remote.end.cfg.name.empty()) continue;  // not started yet
+      if (shooters_edge::net::q1_join(remote).end.cfg.name.empty()) continue;  // not started yet
       se::remote_step(remote, static_cast<double>(s.now_us - before) * 1e-6, said);
     }
   }
@@ -290,7 +291,7 @@ struct OwnClient {
   bool told(const std::string& part) const {
     for (const std::string& l : said)
       if (l.find(part) != std::string::npos) return true;
-    for (const std::string& l : remote.end.prints)
+    for (const std::string& l : shooters_edge::net::q1_join(remote).end.prints)
       if (l.find(part) != std::string::npos) return true;
     return false;
   }
@@ -302,14 +303,14 @@ TEST(classic_login_our_client_logs_itself_in_by_its_ticket) {
   OwnClient w;
   CHECK(w.start(true));
   w.run(77 * 6);
-  CHECK(w.remote.end.stage == se::ClientStage::active);
+  CHECK(shooters_edge::net::q1_join(w.remote).end.stage == se::ClientStage::active);
   CHECK_MSG(w.told("Logging in as Niclas."), "the client did not try");
   CHECK_MSG(w.told("Niclas logged in."), "the server did not log it in");
-  const int me = w.remote.end.playernum;
+  const int me = shooters_edge::net::q1_join(w.remote).end.playernum;
   CHECK(me >= 0);
   if (me < 0) return;
-  CHECK(se::info_get(w.remote.end.userinfos[me], "*auth") == "Niclas");
-  CHECK(se::info_get(w.remote.end.serverinfo, se::kAccountKeyInfo) ==
+  CHECK(se::info_get(shooters_edge::net::q1_join(w.remote).end.userinfos[me], "*auth") == "Niclas");
+  CHECK(se::info_get(shooters_edge::net::q1_join(w.remote).end.serverinfo, se::kAccountKeyInfo) ==
         gn::key_to_hex(ga::service_key(w.own)).substr(0, 16));
 }
 
@@ -319,7 +320,7 @@ TEST(classic_login_our_client_shows_friends_where_it_plays_and_says_their_invite
   ga::friend_ask(w.own.friends, 1, 2);
   ga::friend_ask(w.own.friends, 2, 1);
   w.run(77 * 6);
-  CHECK(w.remote.end.stage == se::ClientStage::active);
+  CHECK(shooters_edge::net::q1_join(w.remote).end.stage == se::ClientStage::active);
   const ga::Presence seen = ga::presence_of(w.own.friends, 1, g_unix / 1000000, 2);
   CHECK(seen.state == ga::PresenceState::playing);
   CHECK(seen.game == "shooters_edge");
@@ -362,7 +363,7 @@ TEST(classic_login_our_client_with_another_masters_ticket_stays_a_guest) {
   OwnClient w;
   CHECK(w.start(false));
   w.run(77 * 6);
-  CHECK(w.remote.end.stage == se::ClientStage::active);
+  CHECK(shooters_edge::net::q1_join(w.remote).end.stage == se::ClientStage::active);
   CHECK(!w.told("Logging in as"));
   CHECK(!w.told("logged in."));
 }
@@ -374,11 +375,12 @@ TEST(classic_login_our_client_joins_a_sealed_node_with_its_accounts_token) {
   OwnClient w;
   CHECK(w.start(true, true));
   w.run(77 * 6);
-  CHECK(w.remote.end.stage == se::ClientStage::active);
-  CHECK_MSG(w.remote.end.tunnel != nullptr && gn::tunnel_joined(*w.remote.end.tunnel),
+  CHECK(shooters_edge::net::q1_join(w.remote).end.stage == se::ClientStage::active);
+  CHECK_MSG(shooters_edge::net::q1_join(w.remote).end.tunnel != nullptr &&
+                gn::tunnel_joined(*shooters_edge::net::q1_join(w.remote).end.tunnel),
             "the window did not join through the sealed node");
-  CHECK(w.remote.end.join.have);
-  CHECK(w.remote.end.tunnel->stats.plain_out == 0);
+  CHECK(shooters_edge::net::q1_join(w.remote).end.join.have);
+  CHECK(shooters_edge::net::q1_join(w.remote).end.tunnel->stats.plain_out == 0);
   CHECK_MSG(w.told("Niclas logged in."), "the server did not log it in");
 }
 
@@ -395,13 +397,15 @@ TEST(classic_login_a_sealed_match_behind_a_router_is_reached_with_the_accounts_t
   CHECK(a.host_id == w.jk.host_id);
   CHECK(a.tag == std::strtoull(w.jk.tag.c_str(), nullptr, 16));
   w.run(77 * 8);
-  CHECK(w.remote.end.join.have);
-  const gn::Tunnel* t = w.remote.end.tunnel.get();
+  CHECK(shooters_edge::net::q1_join(w.remote).end.join.have);
+  const gn::Tunnel* t = shooters_edge::net::q1_join(w.remote).end.tunnel.get();
   CHECK(t != nullptr && t->reach != nullptr);
   if (t == nullptr || t->reach == nullptr) return;
   CHECK_MSG(t->reach->state == gn::ReachState::connected, gn::reach_state_name(t->reach->state));
-  CHECK_MSG(w.remote.end.stage == se::ClientStage::active,
-            w.remote.end.refused.empty() ? "not active" : w.remote.end.refused);
+  CHECK_MSG(shooters_edge::net::q1_join(w.remote).end.stage == se::ClientStage::active,
+            shooters_edge::net::q1_join(w.remote).end.refused.empty()
+                ? "not active"
+                : shooters_edge::net::q1_join(w.remote).end.refused);
   CHECK(t->stats.plain_out == 0);
   CHECK_MSG(w.told("Niclas logged in."), "the server did not log it in");
 }
@@ -410,9 +414,9 @@ TEST(classic_login_another_masters_account_joins_a_sealed_server_classically) {
   OwnClient w;
   CHECK(w.start(false, true));
   w.run(77 * 6);
-  CHECK(w.remote.end.stage == se::ClientStage::active);
-  CHECK(w.remote.end.tunnel == nullptr);
-  CHECK(w.remote.end.join.skip);
+  CHECK(shooters_edge::net::q1_join(w.remote).end.stage == se::ClientStage::active);
+  CHECK(shooters_edge::net::q1_join(w.remote).end.tunnel == nullptr);
+  CHECK(shooters_edge::net::q1_join(w.remote).end.join.skip);
 }
 
 TEST(classic_login_on_the_window_s_own_match) {

@@ -5,6 +5,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_test.cpp
 #include "shooters_edge/q1/net/qw_remote_movers.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -38,7 +39,7 @@ std::vector<sh::ClientModel> remote_movers(const Remote& r) {
 
 const float* remote_mover_times(const Remote& r, uint32_t acked, const uint32_t* seqs,
                                 const sh::MoveCmd* cmds, int count, float* mover_at) {
-  const QwClientEnd& c = r.end;
+  const QwClientEnd& c = q1_join(r).end;
   const bool known = c.sent_seq[acked & 63] == acked;
   float sum = 0;
   for (int i = 0; i < count; i++) {
