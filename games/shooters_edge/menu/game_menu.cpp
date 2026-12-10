@@ -977,8 +977,19 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
   }
 }
 
+namespace {
+
+// The player page, or the other page the game's figures stand on (FigureBook::page).
+bool figure_page(const ui::Menu& menu, const MenuTable& table) {
+  const std::string_view top = menu.top().id;
+  return top == "setup" ||
+         (table.figures != nullptr && !table.figures->page.empty() && top == table.figures->page);
+}
+
+}  // namespace
+
 void GameMenu::update_figure(const ui::MenuInput& in, const Host& host, double dt) {
-  if (main_.top().id != "setup") {
+  if (!figure_page(main_, game_table(table_of(host)))) {
     figure_box_ = swatches_ = {};
     return;
   }
@@ -996,6 +1007,11 @@ void GameMenu::update_figure(const ui::MenuInput& in, const Host& host, double d
       book != nullptr && book->picture != nullptr) {
     const auto [model, skin] = split_look(host_value(host, book->setting), *book);
     look.picture = book->picture(model, skin);
+    if (book->mesh != nullptr) {
+      look.mesh = book->mesh;
+      look.model = model;
+      look.model_skin = skin;
+    }
   }
   figure_.set_files(host.files, art_.palette);
   figure_.set_look(look);
@@ -1087,7 +1103,7 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     const OwnLookFrame frame{width, height, t, in_level_,
                              in_level_ && main_.top().id == own_table.in_level};
     own_table.look->draw(own_art_.get(), list, main_, frame, &hits_);
-    if (main_.top().id == "setup" && figure_.ready()) {
+    if (figure_page(main_, own_table) && figure_.ready()) {
       figure_box_ = own_table.look->figure(frame);
       swatches_ = {};
       draw_figure(list);

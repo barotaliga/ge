@@ -24,6 +24,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
 

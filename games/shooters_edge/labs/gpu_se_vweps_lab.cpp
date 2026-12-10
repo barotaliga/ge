@@ -42,6 +42,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/q1/client/qw_adapter.hpp"
 
 namespace {
 

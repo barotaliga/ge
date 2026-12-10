@@ -415,7 +415,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     return false;
   }
   Timedemo t;
-  if (!timedemo_start(files, o.demo, t, error, o.game != nullptr ? *o.game : qw_adapter()))
+  if (!timedemo_start(files, o.demo, t, error, o.game != nullptr ? *o.game : home_adapter()))
     return false;
   t.demo.track = o.track;
   t.start.track = o.track;
@@ -469,7 +469,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   }
   hud.chat = nullptr;  // the window's chat lines are not the recording's
   // The frag feed's death lines, the recording's game's.
-  game_obituaries(hud, *(o.game != nullptr ? *o.game : qw_adapter()).game);
+  game_obituaries(hud, *(o.game != nullptr ? *o.game : home_adapter()).game);
   const PlaceNames no_places;  // the team overlay's places: none read for a video
   // The status bar as the window draws it with a classic game loaded: the packs' own pictures
   // (enhanced when scr_upscale is on and the cache has them), else the free art.
@@ -624,7 +624,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
       world.reset();
       world = create_world_draw(device, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, look,
                                 {}, error, {s.models, {}, demo_vweps(s)},
-                                o.game != nullptr ? *o.game : qw_adapter());
+                                o.game != nullptr ? *o.game : home_adapter());
       if (!world) return false;
       world_models = s.models.size();
     }

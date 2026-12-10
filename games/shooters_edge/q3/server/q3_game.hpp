@@ -243,6 +243,10 @@ struct Q3Client {
   // clock for each weapon.
   int32_t persistent_item = -1;
   int32_t ammo_times[gc::kQ3MaxWeapons] = {};
+  // Team Arena's held items: the sphere's end (level time), and the portal whose way out he
+  // dropped and whose way in he still holds (0: none).
+  int32_t invulnerable_until = 0;
+  int32_t portal_id = 0;
 };
 
 struct Q3Level {
@@ -263,6 +267,7 @@ struct Q3Level {
   // each side was last told its obelisk is under attack.
   int32_t middle_obelisk = -1;
   int32_t obelisk_called_time[gc::kQ3TeamSpectator] = {};
+  int32_t portal_sequence = 0;  // the last portal's number
   bool new_session = false;
   bool restarted = false;  // waiting for the restart it asked for
   // The gravity the map's world names: the server's setting from the next frame on. Empty once

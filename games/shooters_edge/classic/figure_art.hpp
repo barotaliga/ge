@@ -13,10 +13,14 @@
 // - **A skin picture of indices** (`wear_indexed_skin`): laid at the top left of a 320 x 200 field
 //   of index 0, and the field's top-left 296 x 194 stretched over the model's whole skin, whatever
 //   the skin's own size (porting/ notes: player-skins).
+// - **A model dressed by materials** (`skinned_mesh`): a third-family model whose surfaces name
+//   materials (through a skin file when one is given), each drawn with the picture the caller
+//   finds for it: Quake III Arena's HUD heads and its player page's figure.
 //
 // ge:summary A classic model read once and one frame of it as a CPU mesh in a player's colours
 // ge:keywords figure-art model_art art_mesh translate player-colours shirt pants top bottom
 // ge:keywords wear_indexed_skin skins-pcx join_meshes carried-weapon live-map player-page
+// ge:keywords skinned_mesh skin-file
 // ge:skill classic morph
 // ge:test tests/classic_figure_art_test.cpp
 #pragma once
@@ -29,6 +33,7 @@
 #include <vector>
 
 #include "morph/model.hpp"
+#include "morph/skin_file.hpp"
 #include "overview/mesh_picture.hpp"
 
 namespace ge::classic {
@@ -72,5 +77,12 @@ bool wear_indexed_skin(ModelArt& a, std::span<const uint8_t> indices, int w, int
 // `add` joined to `into`: its triangles, and its texture stacked under `into`'s (the rectangles
 // moved with it), so one picture draws both.
 void join_meshes(ge::overview::Mesh& into, const ge::overview::Mesh& add);
+
+// A model's frame `frame` (the last for one past it) dressed surface by surface: each surface's
+// material (by `skin` when given, else the model's own name for it) as the picture `picture`
+// gives, the pictures stacked into one; a surface with no picture is left out.
+using MaterialPicture = std::function<const ge::ui::Image*(std::string_view material)>;
+ge::overview::Mesh skinned_mesh(const ge::morph::Model& model, int frame,
+                                const ge::morph::SkinFile* skin, const MaterialPicture& picture);
 
 }  // namespace ge::classic
