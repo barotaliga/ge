@@ -164,7 +164,6 @@
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -637,7 +636,8 @@ int run_main(int argc, char** argv) {
   bool menu_at_start = on_title;
   bool attract_at_start = on_title && opened && !game_menu.attract().empty();
   if (next_map.empty() && !attract_at_start && !remote.active) next_map = game_content.first_map;
-  cl::ListenOptions listen_opt = shooters_edge::net::listen_options();
+  cl::ListenOptions listen_opt;
+  shooters_edge::net::home_listen(listen_opt);  // the home game's listen server
   listen_opt.files = &files;
   listen_opt.remix = &remix;          // a campaign's own map changes read through it (cr_monsters)
   listen_opt.bots_background = true;  // no frame waits for the bots' nav (bots/bot_seats.hpp)

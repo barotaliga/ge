@@ -235,6 +235,7 @@ void teleport_away(Turn& t) {
     q3_throw_power(t.g, t.e, item, flag, 0);
     ps.powerups[flag] = 0;
   }
+  if (t.g.set.game_type == gc::kQ3GameHarvester) q3_drop_cubes(t.g, t.e);
   sh::Vec3f origin, angles;
   q3_select_spawn_point(t.g, gc::q3_vec(ps.origin), origin, angles);
   q3_teleport_player(t.g, t.e, origin, angles);

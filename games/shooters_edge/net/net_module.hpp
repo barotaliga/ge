@@ -35,6 +35,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/join_quirks.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/server_asks.hpp"
 
 namespace ge::brush {
@@ -169,6 +170,8 @@ struct NetModule {
   // community's masters a public server reports to. The shipped program calls it; a debug build,
   // a test and a lab never do, so their servers report nowhere. Null: none.
   void (*release_defaults)() = nullptr;
+  // Its listen server (net/module_listen.hpp).
+  ModuleListen listen{};
 
   // Where its join differs from the rest (net/join_quirks.hpp; Quake's sets them).
   JoinQuirks quirks{};

@@ -677,6 +677,102 @@ TEST(the_base_game_knows_no_one_flag) {
   CHECK(gc::q3_items().size() == 36 && gc::q3_items(true).size() == 52);
 }
 
+// Team Arena's goal games: each side's obelisk beside its flag, the middle one between.
+std::string obelisk_map() {
+  return std::string(kFlags) + R"({
+"classname" "team_redobelisk"
+"origin" "-400 200 0"
+}
+{
+"classname" "team_blueobelisk"
+"origin" "400 200 0"
+}
+{
+"classname" "team_neutralobelisk"
+"origin" "0 -300 0"
+}
+)";
+}
+
+// The goal standing at a side's marker: its slot, -1 when there is none.
+int goal_of(const Match& m, int32_t team) {
+  for (int n = 0; n < gc::kQ3MaxEntities; ++n) {
+    const sv::Q3Ent& e = m.g.ents[n];
+    if (e.in_use && e.activator >= 0 && e.spawn_flags == team &&
+        (e.die == sv::Q3Die::obelisk || e.touch == sv::Q3Touch::obelisk))
+      return n;
+  }
+  return -1;
+}
+
+TEST(an_obelisk_is_hurt_only_by_the_other_side_grows_back_falls_and_stands_again) {
+  Match m;
+  m.g.set.game_type = gc::kQ3GameObelisk;
+  m.g.set.team_arena = true;
+  m.start(obelisk_map());
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.type(0, "team red");
+  m.type(1, "team blue");
+  m.frame(4);
+  const int blue = goal_of(m, gc::kQ3TeamBlue);
+  CHECK(blue >= 0 && goal_of(m, gc::kQ3TeamFree) < 0);  // no middle goal in Overload
+  sv::Q3Ent& goal = m.g.ents[blue];
+  const sv::Q3Ent& marker = m.g.ents[goal.activator];
+  CHECK(goal.health == 2500 && goal.r.origin.z < 1.0f && marker.s.model2 == 255);
+  // Its own side's hit leaves it whole.
+  sv::q3_damage(m.g, goal, {.damage = 100, .means = gc::kQ3MeansRailgun, .attacker = 1});
+  CHECK(goal.health == 2500);
+  // The other side's hurts it and earns a tenth as points.
+  const int32_t before = m.g.clients[0].ps.persistant[gc::kQ3PersScore];
+  sv::q3_damage(m.g, goal, {.damage = 100, .means = gc::kQ3MeansRailgun, .attacker = 0});
+  CHECK(goal.health == 2400 && marker.s.frame == 1 && marker.s.model2 == 2400 * 255 / 2500);
+  CHECK(m.g.clients[0].ps.persistant[gc::kQ3PersScore] == before + 10);
+  m.frame(21);  // a second: it grows back 15
+  CHECK(goal.health == 2415 && marker.s.frame == 0);
+  // Destroyed: a point to red, a capture's points to Anna, down for ten seconds.
+  sv::q3_damage(m.g, goal, {.damage = 5000, .means = gc::kQ3MeansRailgun, .attacker = 0});
+  CHECK(m.g.level.team_scores[gc::kQ3TeamRed] == 1 && !goal.take_damage && marker.s.frame == 2);
+  CHECK(m.g.clients[0].ps.persistant[gc::kQ3PersCaptures] == 1);
+  CHECK(m.g.clients[0].ps.persistant[gc::kQ3PersScore] >= before + 10 + 100);
+  m.frame(205);
+  CHECK(goal.take_damage && goal.health == 2500 && marker.s.frame == 0);
+}
+
+TEST(a_harvest_cube_rises_from_the_middle_is_gathered_and_brought_in) {
+  Match m;
+  m.g.set.game_type = gc::kQ3GameHarvester;
+  m.g.set.team_arena = true;
+  m.start(obelisk_map());
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.type(0, "team red");
+  m.type(1, "team blue");
+  m.frame(4);
+  CHECK(goal_of(m, gc::kQ3TeamFree) == m.g.level.middle_obelisk && m.g.level.middle_obelisk >= 0);
+  m.place(0, {0, 300, 24}, 0);
+  m.place(1, {-200, -100, 24}, 0);
+  m.frame(2);
+  // Bo kills Anna: a red cube comes up out of the middle and lies there.
+  sh::Vec3f up{0, 0, 1};
+  sv::q3_damage(
+      m.g, m.g.ents[0],
+      {.damage = 500, .means = gc::kQ3MeansRailgun, .inflictor = 1, .attacker = 1, .dir = &up});
+  m.frame(40);
+  const int32_t cube = sv::q3_find_class(m.g, -1, "item_redcube");
+  CHECK(cube >= 0 && m.g.ents[cube].spawn_flags == gc::kQ3TeamRed);
+  // Bo gathers it and brings it into red's obelisk.
+  m.place(1, m.g.ents[cube].r.origin + sh::Vec3f{0, 0, 10}, 0);
+  m.frame(2);
+  CHECK(m.g.clients[1].ps.generic1 == 1 && !m.g.ents[cube].in_use);
+  m.place(1, {-400, 200, 24}, 0);
+  m.frame(2);
+  CHECK(m.g.clients[1].ps.generic1 == 0);
+  CHECK(m.g.level.team_scores[gc::kQ3TeamBlue] == 1);
+  CHECK(m.g.clients[1].ps.persistant[gc::kQ3PersCaptures] == 1);
+  CHECK(m.sent(-1, "print \"Bo^7 brought in 1 skulls.\n\""));
+}
+
 TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
   Match m;
   m.g.set.cheats = true;
