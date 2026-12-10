@@ -14,7 +14,7 @@
 // A world is read for the look it is made in; `world_stale` asks for it again when the look
 // changes to the other.
 //
-//   MaterialsReadPtr m = read_materials(files, map.name, map.file, classic);   // any thread
+//   MaterialsReadPtr m = read_materials(files, map.name, map.file, classic, 2.5f);   // any thread
 //   source.pictures = &materials_pictures(*m);                                  // for load_scene
 //   read_materials_scene(*m, files, scene.map, sky, error);
 //   WorldMaterialsPtr w =
@@ -67,9 +67,9 @@ struct MaterialsReadDeleter {
 using MaterialsReadPtr = std::unique_ptr<MaterialsRead, MaterialsReadDeleter>;
 
 // What `file` (the map `name`) asks of its materials, for the classic picture or the modern
-// look; null when it is not a 46 map.
+// look, its flames played at `flame_pace` (1 as scripted); null when it is not a 46 map.
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
-                                std::span<const uint8_t> file, bool classic);
+                                std::span<const uint8_t> file, bool classic, float flame_pace);
 // The map's textures, one picture each in the map's order, for the scene's own read.
 const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
 // With the map read: the classic picture's scene, or what is played over the modern frame, and

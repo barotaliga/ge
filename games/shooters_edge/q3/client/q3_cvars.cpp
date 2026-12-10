@@ -354,6 +354,18 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   gun_offset("cg_gunX", "Moves your own weapon forward, in units (a cheat).", &on.gun_ahead);
   gun_offset("cg_gunY", "Moves your own weapon to the left, in units (a cheat).", &on.gun_left);
   gun_offset("cg_gunZ", "Moves your own weapon up, in units (a cheat).", &on.gun_up);
+  // Its maps' flames are pictures played in turn, not the fires our own looks grow: the setting
+  // is this game's own here, read when a map is loaded.
+  v.bind({.name = "r_fire_speed",
+          .fallback = "2.5",
+          .flags = con::kArchive,
+          .help = "How fast the maps' flames flicker, in either look. It takes hold on the next "
+                  "map.",
+          .min = 0,
+          .max = 5,
+          .values = "1: as the original game plays them; 2.5: livelier (the default); 0: frozen",
+          .overlap = con::Overlap::own},
+         &on.flame_pace);
 }
 
 ge::classic::Q3ViewFeel& q3_view_feel() {

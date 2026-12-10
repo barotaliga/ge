@@ -511,4 +511,10 @@ int32_t q3_holdable_of(int32_t item_index) {
   return kItems[item_index].tag;
 }
 
+int32_t q3_persistent_of(int32_t item_index) {
+  if (item_index <= 0 || item_index >= static_cast<int32_t>(std::size(kItems))) return kQ3PowerNone;
+  const Q3Item& item = kItems[item_index];
+  return item.kind == kQ3ItemPersistantPowerup ? item.tag : int32_t{kQ3PowerNone};
+}
+
 }  // namespace ge::classic

@@ -129,6 +129,7 @@ enum Q3Stat : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's
   kQ3StatDeadYaw,  // where a corpse's view looks: at its killer
   kQ3StatClientsReady,
   kQ3StatMaxHealth,
+  kQ3StatPersistent,  // Team Arena's persistent power held: its row's index in the item table
 };
 
 // The slots of a player state's `persistant`, kept through a death.

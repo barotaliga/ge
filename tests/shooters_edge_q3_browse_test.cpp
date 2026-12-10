@@ -263,6 +263,16 @@ TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
   CHECK(info.keys.size() == 7 && info.keys[0].first == "sv_hostname" &&
         info.keys[6].second == "osp");
   CHECK(!q3_read_status(bytes + 1, answer.size() - 1, info));
+  // A mod's server that names no folder names itself in `gamename`; the base game's is no mod.
+  const auto named = [&](std::string_view pairs) {
+    const std::string text =
+        std::string("\xff\xff\xff\xffstatusResponse\n") + std::string(pairs) + "\n";
+    gn::ServerInfo got;
+    CHECK(q3_read_status(reinterpret_cast<const uint8_t*>(text.data()), text.size(), got));
+    return got.game;
+  };
+  CHECK(named("\\sv_hostname\\x\\gamename\\cpma") == "cpma");
+  CHECK(named("\\sv_hostname\\x\\gamename\\baseq3").empty());
   const std::string other = "\xff\xff\xff\xffinfoResponse\n\\a\\b";
   CHECK(!q3_read_status(reinterpret_cast<const uint8_t*>(other.data()), other.size(), info));
 

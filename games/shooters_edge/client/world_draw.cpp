@@ -546,7 +546,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
   // A 46 map's come by its materials, made for the look the world is read in.
   r->materials =
-      read_materials(files, map.name, map.file, look::look_of(picture) == look::Look::classic);
+      read_materials(files, map.name, map.file, look::look_of(picture) == look::Look::classic,
+                     picture.q3fx.flame_pace);
   const std::vector<ge::brush::MapPicture> pictures =
       r->materials ? std::vector<ge::brush::MapPicture>{}
                    : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
