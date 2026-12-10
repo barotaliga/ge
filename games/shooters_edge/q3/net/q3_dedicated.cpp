@@ -98,6 +98,7 @@ struct Game {
   Q3Beats beats;
   int32_t max_rate = 0;     // sv_maxrate
   bool pure = true;         // sv_pure, from the next map
+  bool listed = true;       // sv_public: the masters told it is up
   bool sends = false;       // sv_allowdownload
   bool lan_unpaced = true;  // sv_lanforcerate
   bool flood_protect = true;
@@ -576,7 +577,7 @@ void beat(Game& g, int64_t now_us, bool force) {
       }
     }
   }
-  if (g.serve.host.socket == &g.idle) return;
+  if (g.serve.host.socket == &g.idle || !g.listed) return;
   const std::string_view text = q3_heartbeat_text();
   const std::vector<uint8_t> packet = q3_oob_text(text);
   for (const ge::net::Address& to : q3_beats_due(g.beats, now_us / 1000, seats_taken(g),
@@ -1012,6 +1013,15 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "0: quiet (the default); 1: a line a loss",
                  .related = "showpackets"},
                 &g->show_drop);
+  g->cvars.bind({.name = "sv_public",
+                 .fallback = "1",
+                 .flags = con::kServer,
+                 .help = "Whether the server tells the masters it is up, so the internet's server "
+                         "lists show it; else only this network's lists find it.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "1: told (the default); 0: this network only",
+                 .related = "sv_master1"},
+                &g->listed);
   for (size_t i = 0; i < std::size(g->masters); i++) {
     static constexpr const char* kNames[] = {"sv_master1", "sv_master2", "sv_master3", "sv_master4",
                                              "sv_master5"};

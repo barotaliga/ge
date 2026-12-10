@@ -522,7 +522,8 @@ dimmed over the water above the eye), what stands under the surface lit by the d
 way down; the bare eye's blur by distance; a ray that meets the surface first sees the world above
 within Snell's window (48.6 degrees round straight up, measured 48.9 off the `gpu-underwater`
 lab's picture) and the water mirrored past it; the eye adapts to the dark (the picture lifted up to
-six times so the veil reaches `adapt`); the wobble and a flat tint. The four presets below are
+six times so the veil reaches `adapt`, but never by more than the light the water over the eye has
+taken, so the view under the surface is never brighter than the same place seen from over it); the wobble and a flat tint. The four presets below are
 `underwater_look`'s; a game sets `Underwater::look` (Fall Line's frame owns one). Since M24h3 the
 surface itself is the water pass's own underside (below).
 
@@ -586,8 +587,11 @@ Judged in a classic map's flooded passage (dm3's, under the pent pool and 3 and 
 pool) through `se-client`, before and after (private pictures).
 
 Under a lit room (the "pool" look: `ambient`) the water's light is read off the room seen round
-the eye, in a third of the water's hue, and the eye adapts to it (at most three times), so the
-window is a few times brighter than the water rather than a lamp in a black sea. Seen from below,
+the eye, in a third of the water's hue, and the eye adapts to it (at most three times, and no more
+than the depth's dimming gives back), so the window is a few times brighter than the water rather
+than a lamp in a black sea. Lifted to the target alone, a dim hall's pool came out two to three
+times brighter than the hall over it (Niclas, 2026-12-10, dm3's big pool: mean luma 46 level and
+61 looking up under it against 25 over it; after: 20 and 31). Seen from below,
 the surface's coarse rings lift the vertices a finer ring covers (from above they sink): sunk, they
 hung between the eye and the bed and hid it.
 

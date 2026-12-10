@@ -44,6 +44,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/livemap/watch.hpp"
+#include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "vfs/pak.hpp"
 

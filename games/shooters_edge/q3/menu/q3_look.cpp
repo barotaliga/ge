@@ -443,6 +443,11 @@ Q3BotsShown& q3_bots_shown() {
   return shown;
 }
 
+Q3BotsShown& q3_models_shown() {
+  static Q3BotsShown shown;
+  return shown;
+}
+
 std::string q3_medal_count(int n) {
   if (n >= 1000000) return std::to_string(n / 1000000) + "m";
   if (n >= 1000) return std::to_string(n / 1000) + "k";
@@ -609,7 +614,8 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     }
     return l;
   }
-  if (page.id == "selectbot") {  // SELECT BOT: the heads in a grid, the arrows, ACCEPT
+  // SELECT BOT and PLAYER MODEL: the heads in a grid, the arrows, ACCEPT.
+  if (page.id == "selectbot" || page.id == "playermodel") {
     l.bots = true;
     for (size_t i = 0; i < page.items.size(); ++i) {
       const std::string& id = page.items[i].id;
@@ -684,8 +690,8 @@ namespace {
 
 // One of SELECT BOT's rows: a bot's head with its name under it (red when it already has a
 // place), the ring of the focused head and the mark of the picked one; the arrows' halves; ACCEPT.
-void draw_bot_row(const Q3Pen& pen, const Q3MenuArt& art, const ui::Item& it, bool focus,
-                  float pulse) {
+void draw_bot_row(const Q3Pen& pen, const Q3MenuArt& art, const Q3BotsShown& shown,
+                  const ui::Item& it, bool focus, float pulse) {
   const ui::Color lit = shade(kWhite, 1, pulse);
   if (it.id == "prev" || it.id == "next") {
     const bool prev = it.id == "prev";
@@ -699,7 +705,6 @@ void draw_bot_row(const Q3Pen& pen, const Q3MenuArt& art, const ui::Item& it, bo
     if (focus && !it.disabled) pen.picture(art.find("accept_1"), kBotAccept, lit);
     return;
   }
-  const Q3BotsShown& shown = q3_bots_shown();
   const size_t k = static_cast<size_t>(std::max(0, std::atoi(it.id.c_str() + 4) - 1));
   const size_t column = k % kBotColumns, line = k / kBotColumns;
   const float x = kBotLeft + kBotStep * static_cast<float>(column);
@@ -717,6 +722,7 @@ void draw_bot_row(const Q3Pen& pen, const Q3MenuArt& art, const ui::Item& it, bo
     pen.picture(art.find("opponents_select"),
                 {x - kBotRing, y - kBotRing, kBotHead + 2 * kBotRing, kBotHead + 2 * kBotRing},
                 lit);
+  if (!shown.names) return;
   const bool seated =
       std::find(shown.seated.begin(), shown.seated.end(), name) != shown.seated.end();
   const std::string_view words = std::string_view(name).substr(0, 15);
@@ -805,7 +811,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       continue;
     }
     if (layout.bots) {  // SELECT BOT
-      draw_bot_row(pen, art, it, focus, pulse);
+      draw_bot_row(pen, art, page.id == "playermodel" ? q3_models_shown() : q3_bots_shown(), it,
+                   focus, pulse);
       continue;
     }
     if (layout.configs) {  // LOAD CONFIG: a file's name as the game lists it, in capitals
@@ -962,6 +969,18 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     for (int k = 1; k <= kSkills; ++k)
       if (const ui::Item* it = page.find("skill" + std::to_string(k)); it != nullptr && it->on)
         pen.picture(art.find("level_complete" + std::to_string(k)), kSkillMark);
+  // PLAYER MODEL: the worn figure stands right of the grid (the menu draws it, or its head
+  // picture when it cannot be built); its name and skin under it.
+  if (page.id == "playermodel") {
+    const Q3BotsShown& shown = q3_models_shown();
+    const size_t slash = shown.picked.find('/');
+    const std::string figure = ascii_upper(shown.picked.substr(0, slash));
+    const std::string skin =
+        ascii_upper(slash == std::string::npos ? "default" : shown.picked.substr(slash + 1));
+    const float middle = kFigure.x + kFigure.w / 2, below = kFigure.y + kFigure.h;
+    pen.small(art.small, figure, middle - small_width(figure) / 2, below + kSmallH, kYellow);
+    pen.small(art.small, skin, middle - small_width(skin) / 2, below + 2 * kSmallH, kOrange);
+  }
   // CHOOSE LEVEL: the picked arena's bots by head under the rows, each name under its head.
   if (layout.maps && page.id == "single") {
     const auto& foes = q3_levels_shown().opponents;

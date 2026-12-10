@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/client/home_preset.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "temp_dir.hpp"
 
@@ -136,4 +137,19 @@ TEST(the_preset_runs_under_the_player_s_files_or_over_once_turned_on) {
     CHECK(sensitivity(c) == 7.4);
   }
   ge::test::clear_dir(dir);
+}
+
+// The window keeps the home game's pack through its client row: in a build of every game, Quake's
+// nQuake pack, laid once its switch is on.
+TEST(the_window_s_home_preset_is_quake_s_nquake_pack) {
+  con::Console c;
+  player_console(c);
+  cl::HomePreset p;
+  CHECK(p.on() != nullptr && !*p.on());
+  CHECK(static_cast<bool>(p.under(c)));
+  p.check(c);
+  CHECK(sensitivity(c) == 3);
+  *p.on() = true;
+  p.check(c);
+  CHECK(sensitivity(c) == 7.4);
 }

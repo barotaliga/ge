@@ -63,11 +63,12 @@ std::vector<Vec3> standing_mesh() {
 struct Death {
   const char* id;
   const char* title;
-  Vec3 at_share;  // where the blow lands, in the standing body's box
-  Vec3 impulse;   // units/s given to a body of mass 1
-  bool step;
-  double sink =
-      0;  // the mesh stands this far into the floor (a figure with its feet at floor height)
+  Vec3 at_share;       // where the blow lands, in the standing body's box
+  Vec3 impulse;        // units/s given to a body of mass 1
+  double sink = 0;     // the mesh stands this far into the floor (feet at floor height); < 0 raised
+  double brink = 4;    // with `ledge`: how far ahead of its feet the brink is, units
+  bool step = false;   // a step 18 units high ahead of it
+  bool ledge = false;  // it stands on a ledge 40 units high whose brink is ahead of it
 };
 
 double dist(const Vec3& a, const Vec3& b) {
@@ -80,10 +81,13 @@ double dist(const Vec3& a, const Vec3& b) {
 // figures stand), every tube's rings and the lines along it the mesh's edges. Bound to the body
 // fitted to it and posed each step, an edge's length against its length at death is the skin's
 // stretch: a vertex bound to the wrong bone (a flank to the arm beside it) is torn off its
-// neighbours as the limbs swing.
+// neighbours as the limbs swing. Each hand is joined to the hip by a strip of skin, as a model
+// holding a gun at its hip is: one piece of mesh across two parts the body keeps apart, torn into a
+// long sheet unless the skin's bind smooths across it.
 struct Figure {
   std::vector<Vec3> verts;
   std::vector<std::pair<int32_t, int32_t>> edges;
+  std::vector<uint32_t> tris;
 };
 
 void add_tube(Figure& f, const Vec3& a, const Vec3& b, double rx, double rz, int32_t rings) {
@@ -99,9 +103,32 @@ void add_tube(Figure& f, const Vec3& a, const Vec3& b, double rx, double rz, int
     for (int32_t k = 0; k < kAround; ++k) {
       f.verts.push_back({c.x + rx * kRound[k][0], c.y, c.z + rz * kRound[k][1]});
       const int32_t me = base + r * kAround + k;
-      f.edges.push_back({me, base + r * kAround + (k + 1) % kAround});
-      if (r > 0) f.edges.push_back({me, me - kAround});
+      const int32_t next = base + r * kAround + (k + 1) % kAround;
+      f.edges.push_back({me, next});
+      if (r > 0) {
+        f.edges.push_back({me, me - kAround});
+        f.tris.insert(f.tris.end(),
+                      {static_cast<uint32_t>(me - kAround), static_cast<uint32_t>(next - kAround),
+                       static_cast<uint32_t>(next)});
+        f.tris.insert(f.tris.end(), {static_cast<uint32_t>(me - kAround),
+                                     static_cast<uint32_t>(next), static_cast<uint32_t>(me)});
+      }
     }
+  }
+}
+
+// A strip of skin from the ring of 8 at `from` to the ring of 8 at `to`: the three of each facing
+// the other (`from_k`.. and `to_k`.., going round), joined in triangles.
+void add_strip(Figure& f, int32_t from, int32_t from_k, int32_t to, int32_t to_k) {
+  for (int32_t i = 0; i < 2; ++i) {
+    const auto a = static_cast<uint32_t>(from + (from_k + i) % 8);
+    const auto b = static_cast<uint32_t>(from + (from_k + i + 1) % 8);
+    const auto c = static_cast<uint32_t>(to + (to_k + 8 - i) % 8);
+    const auto d = static_cast<uint32_t>(to + (to_k + 8 - i - 1) % 8);
+    f.tris.insert(f.tris.end(), {a, b, c, b, d, c});
+    f.edges.push_back({static_cast<int32_t>(a), static_cast<int32_t>(c)});
+    f.edges.push_back({static_cast<int32_t>(b), static_cast<int32_t>(d)});
+    f.edges.push_back({static_cast<int32_t>(b), static_cast<int32_t>(c)});
   }
 }
 
@@ -114,7 +141,11 @@ Figure figure_mesh() {
     add_tube(f, {s * 3, 0.47 * h, 0}, {s * 3.3, 0.26 * h, 0.6}, 2.6, 2.6, 4);    // a thigh
     add_tube(f, {s * 3.3, 0.26 * h, 0.6}, {s * 3.3, 0.02 * h, 0}, 2.1, 2.1, 4);  // a shin
     add_tube(f, {s * 8.4, 0.78 * h, 0}, {s * 8.8, 0.60 * h, 0}, 1.9, 1.9, 3);    // an upper arm
+    const int32_t forearm = static_cast<int32_t>(f.verts.size());
     add_tube(f, {s * 8.8, 0.60 * h, 0}, {s * 9.2, 0.44 * h, 1.2}, 1.6, 1.6, 3);  // a forearm
+    // The hand on the hip: the forearm's last ring's inner side to the torso's lowest ring's flank
+    // (round from +x: 0 out, 4 in; the left side mirrored).
+    add_strip(f, forearm + 3 * 8, s > 0 ? 3 : 7, 0, s > 0 ? 1 : 5);
   }
   return f;
 }
@@ -173,13 +204,30 @@ void quiet_and_bumps(const std::vector<double>& t, const std::vector<double>& e,
 
 void run(gl::Lab& lab) {
   const Death deaths[] = {
-      {"slump", "NO BLOW: THE BODY JUST STOPS", {0, 0.7, 0}, {0, 0, 0}, false},
-      {"back", "SHOT IN THE BACK", {0, 0.72, -0.4}, {0, 40, 320}, false},
-      {"chest", "SHOT IN THE CHEST", {0, 0.72, 0.4}, {0, 40, -320}, false},
-      {"blast", "THROWN UP BY A BLAST BELOW", {0.1, 0.2, 0}, {0, 380, 60}, false},
-      {"step", "SHOT IN THE BACK TOWARD A STEP", {0, 0.72, -0.4}, {0, 40, 260}, true},
-      {"sunk", "NO BLOW, MADE WITH ITS FEET IN THE FLOOR", {0, 0.7, 0}, {0, 0, 0}, false, 4.5},
+      {"slump", "NO BLOW: THE BODY JUST STOPS", {0, 0.7, 0}, {0, 0, 0}},
+      {"back", "SHOT IN THE BACK", {0, 0.72, -0.4}, {0, 40, 320}},
+      {"chest", "SHOT IN THE CHEST", {0, 0.72, 0.4}, {0, 40, -320}},
+      {"blast", "THROWN UP BY A BLAST BELOW", {0.1, 0.2, 0}, {0, 380, 60}},
+      {"step", "SHOT IN THE BACK TOWARD A STEP", {0, 0.72, -0.4}, {0, 40, 260}, 0, 4, true},
+      {"sunk", "NO BLOW, MADE WITH ITS FEET IN THE FLOOR", {0, 0.7, 0}, {0, 0, 0}, 4.5},
+      {"ledge",
+       "SHOT IN THE BACK AT A LEDGE'S BRINK",
+       {0, 0.72, -0.4},
+       {0, 20, 160},
+       -40,
+       4,
+       false,
+       true},
+      {"over",
+       "SHOT IN THE BACK, FALLING ACROSS A LEDGE'S BRINK",
+       {0, 0.72, -0.4},
+       {0, 0, 90},
+       -40,
+       26,
+       false,
+       true},
   };
+
   const auto mesh = standing_mesh();
   gr::Settings set;
   set.gravity = {0, -800, 0};
@@ -204,6 +252,10 @@ void run(gl::Lab& lab) {
       w.boxes = 1;
       w.box[0] = {{-40, 0, 30}, {40, 18, 90}};
     }
+    if (d.ledge) {
+      w.boxes = 1;
+      w.box[0] = {{-40, 0, -80}, {40, 40, d.brink}};
+    }
     const gr::World world = gr::world_of(w);
     std::vector<Vec3> sunk_mesh = mesh;
     for (Vec3& p : sunk_mesh) p.y -= d.sink;
@@ -220,7 +272,7 @@ void run(gl::Lab& lab) {
     for (Vec3& p : fig.verts) p.y -= d.sink;
     gr::Body fb = gr::make_body(gr::biped(), gr::fit_shape(gr::biped(), fig.verts, gr::Frame{}),
                                 {0, 0, 0}, set);
-    const gr::Skin skin = gr::bind_skin(fb, fig.verts, {});
+    const gr::Skin skin = gr::bind_skin(fb, fig.verts, {}, fig.tris);
     std::vector<Vec3> posed(fig.verts.size());
     gr::strike(fb, hit, d.impulse);
     double skin_worst = 0, skin_sunk = 0;
@@ -249,7 +301,7 @@ void run(gl::Lab& lab) {
       gr::pose_skin(fb, skin, posed, {});
       const double sk = skin_stretch(fig, posed);
       skin_worst = sk > skin_worst ? sk : skin_worst;
-      if (b.t_s >= 0.3 && !d.step)
+      if (b.t_s >= 0.3 && !d.step && !d.ledge)
         for (const Vec3& p : posed) skin_sunk = -p.y > skin_sunk ? -p.y : skin_sunk;
       for (int32_t i = 0; i < b.points; ++i) {
         const double under = b.radius[i] - b.at[i].y;
@@ -339,6 +391,16 @@ void run(gl::Lab& lab) {
     rows.push_back({d.id, num(rest_s, 2), num(quiet_s, 2), std::to_string(bumps), num(moved, 1),
                     num(c1.y, 1), num(sunk, 2), num(stretch * 100, 2), num(rest_stretch * 100, 2),
                     num(skin_worst * 100, 1), num(skin_end * 100, 1), num(skin_sunk, 2)});
+    // Over a brink, what is past it hangs: the lowest point well under the ledge's top.
+    if (d.ledge && d.brink > 10) {
+      double low = 1e300;
+      for (int32_t i = 0; i < b.points; ++i) low = b.at[i].y < low ? b.at[i].y : low;
+      lab.metric(key + ".hangs", 40 - low, "units");
+      if (40 - low < 15)
+        lab.fail(key + ": what lies past the brink does not hang (lowest point " + num(low, 1) +
+                     ", the ledge's top 40)",
+                 "Read the joint ranges and tone in engine/ragdoll/body.cpp (skill: assets).");
+    }
     if (rest_s < 0)
       lab.fail(key + ": the body did not come to rest in 6 s",
                "Read step_body's sleep and friction in engine/ragdoll/body.cpp (skill: assets).");
@@ -353,7 +415,9 @@ void run(gl::Lab& lab) {
         {key,
          d.title,
          "A 56-unit biped seen from its right side, facing right (+z), the floor brown" +
-             std::string(d.step ? " and a step 18 units high ahead of it" : "") +
+             std::string(d.step    ? " and a step 18 units high ahead of it"
+                         : d.ledge ? ", standing on a ledge 40 units high with its brink just ahead"
+                                   : "") +
              ". The body is drawn every 0.1 s for 2 s, blue at death to orange at 2 s; "
              "the first and last poses thick.",
          "no scripted pose: the knees and neck give first, then the body folds the way the "
