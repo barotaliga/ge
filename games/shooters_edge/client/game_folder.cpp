@@ -201,6 +201,12 @@ bool qvm_of(const SearchPath& files, std::vector<uint8_t>& out) {
 
 }  // namespace
 
+void point_at_rules(ListenOptions& opt, const GameContent& content) {
+  opt.module = &content.module;
+  opt.pack_module = &content.pack_module;
+  opt.native_library = &content.native_library;
+}
+
 bool load_programs(const GameAdapter& adapter, const SearchPath& files,
                    const std::string& progs_path, GameContent& out, std::string& error,
                    const profiles::GameProfile& game) {
@@ -208,6 +214,7 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
   out.progs = {};
   out.pack_progs = {};
   out.module.clear();
+  out.pack_module.clear();
   out.native_library.clear();
   out.item_names.clear();
   out.arsenal.clear();
@@ -230,8 +237,18 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
   } else if (const sv::GameModule* m = sv::game_module(game.id);
              m != nullptr && m->mod_rules != nullptr &&
              mod_file(files, m->mod_rules, profiles::content_of(game).base_dir, out.module)) {
-    // A mod folder's own compiled rules: its game's rules play them in place of their own.
-    out::status("shooters_edge: the mod's own rules " + std::string(m->mod_rules) + " run");
+    // A mod folder's own compiled rules: its game's rules play them in place of their own. A
+    // mission pack's are kept aside: our rules play its game unless `sv_packrules` is 1.
+    const ge::classic::content::Profile& content = profiles::content_of(game);
+    if (ge::classic::content::find_pack(
+            content, std::filesystem::path(files.folder).filename().string()) != nullptr) {
+      out.pack_module = std::move(out.module);
+      out.module.clear();
+      out::status("shooters_edge: the mission pack plays on our rules (sv_packrules 1: its own " +
+                  std::string(m->mod_rules) + ")");
+    } else {
+      out::status("shooters_edge: the mod's own rules " + std::string(m->mod_rules) + " run");
+    }
     loaded = baseline_progs(out.progs, error);
   } else {
     FoundProgram found;

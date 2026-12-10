@@ -506,9 +506,10 @@ bool liquid_round_eye(const WorldExtras& x) { return x.liquids.eye_under >= 0; }
 
 void encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                    gr::FrameRecorder& rec, wgpu::CommandEncoder& e, const gr::FrameTargets& targets,
-                   const gr::FrameGroup& frame) {
+                   const gr::FrameGroup& frame, const ba::BspDraw* over) {
   if (x.bsp) ba::encode_bsp_views(*x.bsp, x.views, pipelines, rec, e);
   gr::encode_flames(x.flames, pipelines, rec, e, targets, frame);
+  if (over) ba::encode_bsp_over(*over, pipelines, rec, e, targets, frame);
   gr::encode_water(x.water, pipelines, rec, e, targets, frame);
   gr::encode_underwater(x.under, pipelines, rec, e, targets, frame);
   gr::encode_liquid(x.liquids, pipelines, rec, e, targets, frame);

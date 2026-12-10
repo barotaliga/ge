@@ -172,6 +172,10 @@ void q3_borrowed_after(Q3Server& s);
 void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set);
 // Team Arena's own among them (q3_team_arena_settings.cpp).
 void q3_bind_team_arena_settings(ge::console::Cvars& cvars, Q3Settings& set);
+// Whether `folder` (a name or a path) is Team Arena's own game folder: there our rules play its
+// game (`Q3Settings::team_arena`) unless the server sets `sv_packrules 1`, which hosts the pack's
+// own compiled rules instead.
+bool q3_team_arena_folder(std::string_view folder);
 // The items a server keeps out of its maps, read as a map starts: every setting of the config's
 // own named `disable_<item class>` that is not 0 (`set disable_weapon_bfg 1`); and whose weapons
 // the slots fire (`sv_wear`, q3_worn_arms.hpp).

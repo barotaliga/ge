@@ -1,0 +1,319 @@
+// LAB `ragdoll-derived`: limp bodies whose bones come from the model's own animation
+// (engine/ragdoll/derive.hpp). Four made-up vertex-animated models (a hinge, a limb of three, a
+// walking figure 56 units tall with its right hand on its hip, a breathing blob) are each split
+// into rigid parts; each is drawn in its first frame with every part its own colour, the skin
+// between parts grey, the joints as white discs and the bones as lines, with its part count and how
+// far its parts stray from rigid. Then the figure dies in a mid-stride pose, shot in the back,
+// twice: as a body of its derived rig with the skin bound by part, and as the generic biped fitted
+// over the same mesh with the skin bound the generic way. Each death's skin is drawn from the side
+// at rest, an edge stretched past 1.5 times its length at death red, and a chart draws both deaths'
+// worst edge stretch over time, measured on the mesh's own triangles. The lab fails if the figure
+// does not split into its ten limbs, the blob splits, or the derived skin stretches more than the
+// generic one.
+//
+// ge:summary Lab: ragdoll rigs derived from animation frames, parts and joints, vs the generic fit
+// ge:keywords lab ragdoll derive rig parts joints stretch generic biped figure hinge blob skin
+// ge:skill assets labs
+// ge:test tests/ragdoll_derive_test.cpp
+#include <cmath>
+#include <cstdio>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "lab/chart.hpp"
+#include "lab/lab.hpp"
+#include "lab/raster.hpp"
+#include "ragdoll/body.hpp"
+#include "ragdoll/box_world.hpp"
+#include "ragdoll/derive.hpp"
+#include "ragdoll/samples.hpp"
+#include "ragdoll/shapes.hpp"
+#include "ragdoll/skin.hpp"
+
+namespace {
+
+namespace gl = ge::lab;
+namespace gr = ge::ragdoll;
+using gr::Vec3;
+
+std::string num(double v, int places) {
+  char b[48];
+  std::snprintf(b, sizeof b, "%.*f", places, v);
+  return b;
+}
+
+double dist(const Vec3& a, const Vec3& b) {
+  return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) +
+                   (a.z - b.z) * (a.z - b.z));
+}
+
+constexpr gl::Rgba kPartColour[12] = {{230, 120, 90},  {90, 170, 230},  {120, 210, 120},
+                                      {230, 200, 90},  {190, 120, 230}, {90, 210, 200},
+                                      {240, 150, 190}, {170, 170, 90},  {130, 140, 240},
+                                      {240, 170, 110}, {150, 220, 170}, {220, 110, 150}};
+
+// The worst stretch of the mesh's own edges against their lengths in `bound` (posed over bound).
+double worst_stretch(const gr::SampleModel& m, std::span<const Vec3> bound,
+                     const std::vector<Vec3>& posed) {
+  double worst = 0;
+  for (size_t t = 0; t + 2 < m.triangles.size(); t += 3)
+    for (int e = 0; e < 3; ++e) {
+      const uint32_t i = m.triangles[t + e], j = m.triangles[t + (e + 1) % 3];
+      const double l0 = dist(bound[i], bound[j]);
+      if (l0 > 0) worst = std::fmax(worst, dist(posed[i], posed[j]) / l0);
+    }
+  return worst;
+}
+
+// One model drawn from the front (x across, y up) round its middle, `scale` px a unit.
+void draw_parts(gl::Picture& pic, int x0, int y0, int w, int h, const gr::SampleModel& m,
+                const gr::Rig& rig, double scale) {
+  Vec3 lo = m.frame[0], hi = m.frame[0];
+  for (int32_t v = 0; v < m.verts; ++v) {
+    const Vec3& p = m.frame[v];
+    lo = {std::fmin(lo.x, p.x), std::fmin(lo.y, p.y), std::fmin(lo.z, p.z)};
+    hi = {std::fmax(hi.x, p.x), std::fmax(hi.y, p.y), std::fmax(hi.z, p.z)};
+  }
+  const double cx = (lo.x + hi.x) / 2, cy = (lo.y + hi.y) / 2;
+  auto px = [&](const Vec3& p, double* x, double* y) {
+    *x = x0 + w / 2.0 + (p.x - cx) * scale;
+    *y = y0 + h / 2.0 + 10 - (p.y - cy) * scale;
+  };
+  for (size_t t = 0; t + 2 < m.triangles.size(); t += 3)
+    for (int e = 0; e < 3; ++e) {
+      const uint32_t i = m.triangles[t + e], j = m.triangles[t + (e + 1) % 3];
+      const int pi = rig.part.empty() ? 0 : rig.part[i], pj = rig.part.empty() ? 0 : rig.part[j];
+      const gl::Rgba col = pi == pj ? kPartColour[pi % 12] : gl::Rgba{110, 110, 115};
+      double ax, ay, bx, by;
+      px(m.frame[i], &ax, &ay);
+      px(m.frame[j], &bx, &by);
+      gl::draw_line(pic, ax, ay, bx, by, col, 1);
+    }
+  if (!rig.derived) return;
+  for (int32_t b = 0; b < rig.shape.bones; ++b) {
+    double ax, ay, bx, by;
+    px(rig.joint_rest[rig.shape.bone[b].a], &ax, &ay);
+    px(rig.joint_rest[rig.shape.bone[b].b], &bx, &by);
+    gl::draw_line(pic, ax, ay, bx, by, {250, 250, 250}, 2);
+  }
+  for (int32_t j = 0; j < rig.shape.joints; ++j) {
+    double x, y;
+    px(rig.joint_rest[j], &x, &y);
+    gl::fill_disc(pic, x, y, 3.5, {255, 255, 255});
+  }
+}
+
+// A skin drawn from the side (z across, y up) round its middle.
+void draw_skin(gl::Picture& pic, int x0, int y0, int w, int h, const gr::SampleModel& m,
+               std::span<const Vec3> bound, const std::vector<Vec3>& posed, double scale) {
+  Vec3 mid{0, 0, 0};
+  for (const Vec3& p : posed) mid = {mid.x + p.x, mid.y + p.y, mid.z + p.z};
+  const double count = static_cast<double>(posed.size());
+  mid = {mid.x / count, mid.y / count, mid.z / count};
+  for (size_t t = 0; t + 2 < m.triangles.size(); t += 3)
+    for (int e = 0; e < 3; ++e) {
+      const uint32_t i = m.triangles[t + e], j = m.triangles[t + (e + 1) % 3];
+      const double l0 = dist(bound[i], bound[j]);
+      const double s = l0 > 0 ? dist(posed[i], posed[j]) / l0 : 1;
+      const gl::Rgba col = s > 1.5 ? gl::Rgba{240, 80, 60} : gl::Rgba{200, 210, 220};
+      gl::draw_line(pic, x0 + w / 2.0 + (posed[i].z - mid.z) * scale,
+                    y0 + h / 2.0 - (posed[i].y - mid.y) * scale,
+                    x0 + w / 2.0 + (posed[j].z - mid.z) * scale,
+                    y0 + h / 2.0 - (posed[j].y - mid.y) * scale, col, 1);
+    }
+}
+
+// One death of the figure from frame `f` (lifted 2 units), shot in the back: a body of the
+// derived rig with the skin bound by part (blended `smooth` along it), or the generic biped.
+struct Death {
+  double worst = 0, end = 0, rest = -1;
+  int32_t bones = 0;
+  std::vector<Vec3> pose, posed;
+  gl::Trace trace;
+};
+
+Death die(const gr::SampleModel& fig, const gr::Rig& rig, int32_t f, bool derived, double smooth) {
+  Death out;
+  gr::Settings set;
+  set.gravity = {0, -800, 0};
+  out.pose.assign(fig.frame.begin() + static_cast<size_t>(f) * fig.verts,
+                  fig.frame.begin() + static_cast<size_t>(f + 1) * fig.verts);
+  for (Vec3& p : out.pose) p.y += 2;
+  gr::Body b;
+  gr::Skin skin;
+  if (derived) {
+    const gr::RigFit fit = gr::fit_rig(rig, out.pose, gr::Frame{});
+    b = gr::make_body(rig.shape, fit.fit, {0, 0, 0}, set);
+    skin = gr::bind_rig(b, fit, out.pose, {}, fig.triangles, smooth);
+  } else {
+    b = gr::make_body(gr::biped(), gr::fit_shape(gr::biped(), out.pose, gr::Frame{}), {0, 0, 0},
+                      set);
+    skin = gr::bind_skin(b, out.pose, {}, fig.triangles);
+  }
+  out.bones = b.bones;
+  gr::strike(b, {0, 40, -3}, {0, 40, 320});
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  out.posed.assign(fig.verts, Vec3{0, 0, 0});
+  out.trace.label = derived ? "derived" : "generic";
+  const int steps = static_cast<int>(6 / set.dt_s);
+  for (int s = 0; s <= steps; ++s) {
+    if (s > 0) gr::step_body(b, world);
+    gr::pose_skin(b, skin, out.posed, {});
+    const double st = worst_stretch(fig, out.pose, out.posed);
+    out.worst = std::fmax(out.worst, st);
+    if (out.rest < 0 && b.asleep) out.rest = b.t_s;
+    if (s % 4 == 0) out.trace.x.push_back(b.t_s), out.trace.y.push_back(st);
+  }
+  out.end = worst_stretch(fig, out.pose, out.posed);
+  return out;
+}
+
+void run(gl::Lab& lab) {
+  const gr::SampleModel models[] = {gr::sample_hinge(), gr::sample_limb(), gr::sample_figure(),
+                                    gr::sample_blob()};
+  constexpr int kCell = 280;
+  gl::Picture parts = gl::create_picture(kCell * 4, kCell, {24, 26, 30});
+  std::vector<std::vector<std::string>> rows;
+  gr::Rig figure_rig;
+  for (int i = 0; i < 4; ++i) {
+    const gr::SampleModel& m = models[i];
+    const gr::Rig rig = gr::derive_rig({m.frame, m.verts, m.triangles});
+    const std::string key = m.name;
+    lab.metric(key + ".parts", rig.derived ? rig.parts : 1, "parts");
+    lab.metric(key + ".joints", rig.derived ? rig.shape.joints : 0, "joints");
+    lab.metric(key + ".bones", rig.derived ? rig.shape.bones : 0, "bones");
+    // Rounded: a rigid part's stray is rounding, and its last bits are no measure.
+    lab.metric(key + ".mismatch", std::round(rig.mismatch * 1e6) / 1e4, "% of size");
+    rows.push_back({m.name, std::to_string(m.verts), std::to_string(m.frames),
+                    std::to_string(m.limbs), rig.derived ? std::to_string(rig.parts) : "-",
+                    rig.derived ? std::to_string(rig.shape.bones) : "-", num(rig.mismatch * 100, 2),
+                    rig.derived ? "derived" : rig.why});
+    const double scale = 220.0 / (m.name == std::string("figure") ? 60 : 30);
+    draw_parts(parts, i * kCell, 0, kCell, kCell, m, rig, scale);
+    gl::draw_text(parts, i * kCell + 6, 6, m.name, {230, 230, 230}, 2);
+    gl::draw_text(parts, i * kCell + 6, kCell - 16,
+                  rig.derived ? std::to_string(rig.parts) + " parts, stray " +
+                                    num(rig.mismatch * 100, 2) + "%"
+                              : std::string("not split: ") + rig.why,
+                  {230, 230, 230}, 1);
+    if (i == 2) figure_rig = rig;
+    if (i == 2 && rig.parts != m.limbs)
+      lab.fail("figure: split into " + std::to_string(rig.parts) + " parts, not its " +
+                   std::to_string(m.limbs) + " limbs",
+               "Read derive_rig's merge bar (Derive::rigid_share) in engine/ragdoll/derive.cpp "
+               "(skill: assets).");
+    if (i == 3 && rig.derived)
+      lab.fail("blob: a breathing blob split into " + std::to_string(rig.parts) + " parts",
+               "Read derive_rig's merge bar (Derive::rigid_share) in engine/ragdoll/derive.cpp "
+               "(skill: assets).");
+  }
+  lab.shot({"parts",
+            "EACH MODEL'S PARTS, DERIVED FROM ITS FRAMES",
+            "Four made-up vertex-animated models in their first frame, from the front (x across, "
+            "y up): every mesh edge in its part's colour, an edge between two parts grey; the "
+            "derived bones white lines, the joints white discs. Under each, its part count and the "
+            "worst part's RMS stray from one rigid motion, as a share of the model's size.",
+            "the hinge in two, the limb in three, the figure in ten (torso, head, two upper arms, "
+            "two forearms, two thighs, two shins) with a joint at each shoulder, elbow, hip, knee "
+            "and the neck; the blob in one, not split",
+            {}},
+           parts);
+  lab.table({"every model",
+             {"model", "verts", "frames", "limbs", "parts", "bones", "stray-%", "rig"},
+             rows});
+
+  // The figure's death, derived against generic: mid-stride (frame 9), shot in the back.
+  const gr::SampleModel& fig = models[2];
+  const Death dd = die(fig, figure_rig, 9, true, gr::kRigSmooth);
+  const Death gd = die(fig, figure_rig, 9, false, 0);
+  gl::LineChart chart;
+  chart.frame = {"THE FIGURE'S WORST SKIN EDGE STRETCH OVER ITS DEATH",
+                 "shot in the back mid-stride; edges of the mesh's own triangles",
+                 "time since death (s)", "worst edge length / length at death"};
+  chart.spikes = false;
+  chart.rules = {1.5};
+  chart.traces = {dd.trace, gd.trace};
+  const double dworst = dd.worst, gworst = gd.worst, dend = dd.end, gend = gd.end;
+  lab.metric("death.derived.worst", dworst, "x");
+  lab.metric("death.generic.worst", gworst, "x");
+  lab.metric("death.derived.rest_stretch", dend, "x");
+  lab.metric("death.generic.rest_stretch", gend, "x");
+  lab.metric("death.derived.rest", dd.rest, "s");
+  lab.metric("death.generic.rest", gd.rest, "s");
+  lab.table(
+      {"the figure's death",
+       {"fit", "bones", "worst-x", "at-rest-x", "rest-s"},
+       {{"derived", std::to_string(dd.bones), num(dworst, 2), num(dend, 2), num(dd.rest, 2)},
+        {"generic", std::to_string(gd.bones), num(gworst, 2), num(gend, 2), num(gd.rest, 2)}}});
+  // The blend along the skin swept, in three poses: what `kRigSmooth` was chosen by.
+  std::vector<std::vector<std::string>> sweep;
+  for (const int32_t f : {9, 20, 33}) {
+    std::vector<std::string> row{"frame " + std::to_string(f),
+                                 num(die(fig, figure_rig, f, false, 0).worst, 2)};
+    for (const double sm : {0.0, 0.08, 0.16, gr::kRigSmooth}) {
+      const double w = die(fig, figure_rig, f, true, sm).worst;
+      row.push_back(num(w, 2));
+      if (sm == gr::kRigSmooth) lab.metric("sweep.f" + std::to_string(f) + ".derived", w, "x");
+    }
+    sweep.push_back(row);
+  }
+  lab.table({"worst skin stretch by the blend along the skin",
+             {"death pose", "generic", "derived-0", "derived-0.08", "derived-0.16",
+              "derived-" + num(gr::kRigSmooth, 2)},
+             sweep});
+  const auto& pose = dd.pose;
+  const auto& dposed = dd.posed;
+  const auto& gposed = gd.posed;
+  gl::Picture skins = gl::create_picture(2 * kCell, kCell, {24, 26, 30});
+  draw_skin(skins, 0, 0, kCell, kCell, fig, pose, dposed, 3.2);
+  draw_skin(skins, kCell, 0, kCell, kCell, fig, pose, gposed, 3.2);
+  gl::draw_text(skins, 6, 6, "derived", {230, 230, 230}, 2);
+  gl::draw_text(skins, kCell + 6, 6, "generic", {230, 230, 230}, 2);
+  gl::draw_text(skins, 6, kCell - 16, "worst " + num(dworst, 2) + "x  rest " + num(dend, 2) + "x",
+                {230, 230, 230}, 1);
+  gl::draw_text(skins, kCell + 6, kCell - 16,
+                "worst " + num(gworst, 2) + "x  rest " + num(gend, 2) + "x", {230, 230, 230}, 1);
+  lab.shot({"death",
+            "THE FIGURE AT REST AFTER ITS DEATH: DERIVED RIG AGAINST THE GENERIC BIPED",
+            "The walking figure shot in the back mid-stride, 6 s later, from the side (z across, "
+            "y up), 3.2 px a unit: left its body of the derived rig with the skin bound by part, "
+            "right the generic biped fitted over the same mesh with the skin bound the generic "
+            "way. An edge longer than 1.5 times its length at death is red.",
+            "the derived skin keeps every tube round and whole, the joints bending where the "
+            "limbs meet; fewer red edges than the generic one, none between the right hand and "
+            "the hip",
+            {{"gravity", "800"}}},
+           skins);
+  const gl::Chart c = gl::line_chart(chart);
+  lab.shot({"stretch",
+            c.title,
+            "The worst edge of the figure's skin against its length at death, every 4 steps until "
+            "the body rests, for the derived rig and the generic biped; the dashed line is 1.5 "
+            "times.",
+            "the derived line peaks lower than the generic one and settles near 1.5; the generic "
+            "one climbs past it as the body lands",
+            {{"gravity", "800"}}},
+           gl::to_picture(c.plot));
+  if (dworst > gworst)
+    lab.fail("figure: the derived skin stretched " + num(dworst, 2) + "x, the generic " +
+                 num(gworst, 2) + "x",
+             "Read bind_rig and fit_rig in engine/ragdoll/derive.cpp (skill: assets).");
+}
+
+const gl::LabSpec kSpec{
+    "ragdoll-derived",
+    gl::LabKind::scenario,
+    "engine",
+    "engine/ragdoll (bones derived from a model's animation frames)",
+    "assets",
+    "Which parts and joints do a model's own frames give, and does a body of them keep its skin "
+    "whole better than the generic biped?",
+    {},
+    "",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace
