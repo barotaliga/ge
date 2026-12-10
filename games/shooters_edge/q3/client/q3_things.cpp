@@ -679,6 +679,10 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     }
     effects_.stands(under, memory.figure.legs_yaw.angle);
   }
+  // Haste puffs at the feet of a figure running, forward or back.
+  const int32_t legs = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
+  if (fig.pose.haste && !fig.pose.dead && (legs == gc::kQ3LegsRun || legs == gc::kQ3LegsBack))
+    effects_.hurries(fig.entity, fig.origin);
   add_carried_flags(f, fig);
   add_mark(f, fig);
 
