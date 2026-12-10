@@ -10,6 +10,10 @@
 #
 # EMSDK set in the environment to an installed SDK wins: nothing is downloaded. `make build:web`
 # runs this first, then `source <folder>/emsdk_env.sh` and the web preset's build.
+#
+# ge:summary Installs Emscripten once into .cache/deps/emsdk for the web viewer's build
+# ge:keywords emsdk emscripten web-build web-viewer wasm install toolchain build-web hub
+# ge:skill build
 set -euo pipefail
 
 EMSDK_VERSION="${EMSDK_VERSION:-7.0.1}"
