@@ -339,6 +339,14 @@ bool open_seven(const std::string& path, const std::string& scratch, Tree* out,
   return open_image(to.string(), out, error);
 }
 
+// Whether `name` (lower case) is the first numbered pack of a game with mission packs
+// ("pak0.pak"; Quake III Arena's "pak0.pk3").
+bool first_pack_name(std::string_view name) {
+  for (const classic::content::Profile& p : classic::content::kProfiles)
+    if (!p.packs.empty() && name == lower(classic::content::pack_name(p, 0))) return true;
+  return false;
+}
+
 // Whether the folder `l` (lower case, ending in '/') is a base or multiplayer folder of a profile.
 bool base_like(std::string_view folder) {
   for (const classic::content::Profile& p : classic::content::kProfiles)
@@ -452,13 +460,15 @@ std::vector<FoundPack> find_packs(const Tree& tree, const classic::content::Prof
       while (!src.empty() && src.back() == '/') src.pop_back();
       folder = lower(last_part(src));
     }
-    if (name != "pak0.pak" || base_like(folder)) continue;
+    if (!first_pack_name(name) || base_like(folder)) continue;
     // In a folder named after a pack: the game whose pack it is, told by the base folder beside
     // it, then by its digest, then by the one game with a pack of that name.
     std::vector<std::pair<const classic::content::Profile*, const classic::content::MissionPack*>>
         by;
     for (const classic::content::Profile& p : classic::content::kProfiles)
-      if (const auto* m = classic::content::find_pack(p, folder)) by.emplace_back(&p, m);
+      if (const auto* m = classic::content::find_pack(p, folder);
+          m != nullptr && name == lower(classic::content::pack_name(p, 0)))
+        by.emplace_back(&p, m);
     if (by.empty()) {
       unnamed.push_back(&f);
       continue;
@@ -955,10 +965,10 @@ std::vector<Offer> find_offers(const std::vector<std::string>& roots,
           if (other_base && !with_base) continue;
           out.push_back({(with_base ? dir.parent_path() : dir).string(), &g, m});
         }
-        const fs::path first = child(dir, "pak0.pak");
-        const uint64_t size = first.empty() ? 0 : fs::file_size(first, ec);
         for (const classic::content::Profile& g : classic::content::kProfiles)
           for (const classic::content::MissionPack& m : g.packs) {
+            const fs::path first = child(dir, classic::content::pack_name(g, 0));
+            const uint64_t size = first.empty() ? 0 : fs::file_size(first, ec);
             if (size != m.size || offered(&m) || taken(g, m) || base_like(name)) continue;
             fs::path top = dir;  // the folder under the root that holds it
             while (top.has_parent_path() && top.parent_path() != root && top != root)

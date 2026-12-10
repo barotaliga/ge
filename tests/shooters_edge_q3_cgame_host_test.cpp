@@ -13,6 +13,7 @@
 // ge:skill progs shooter testing
 #include <bit>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -238,4 +239,50 @@ TEST(the_shared_helpers_answer_settings_the_date_and_the_entity_text) {
   CHECK(sv::q3vm::word(m, 2) == "b c");
   CHECK(sv::q3vm::word(m, 5).empty());
   CHECK(sv::q3vm::words_after_first(m) == "a b c");
+}
+
+TEST(a_script_source_hands_out_its_tokens_through_the_preprocessor) {
+  // A mod's menu file: an include, a define for all, a define of its own, a sum.
+  const std::map<std::string, std::string> files = {
+      {"ui/menudef.h", "#define ITEM_TYPE_TEXT 0\n"},
+      {"ui/main.menu",
+       "#include \"ui/menudef.h\"\n#define W 640\n"
+       "menuDef { name \"main\" rect 0 0 W $evalint(W/2) type ITEM_TYPE_TEXT big BIG -1.5 }\n"}};
+  sv::Q3ModuleCore m;
+  m.host.read = [&files](std::string_view path, std::string& bytes) {
+    const auto it = files.find(std::string(path));
+    if (it == files.end()) return false;
+    bytes = it->second;
+    return true;
+  };
+  m.vm.mem.assign(8192, 0);
+  CHECK(sv::q3vm::add_global_define(m, "BIG 7") == 1);
+  CHECK(sv::q3vm::load_source(m, "ui/missing.menu") == 0);
+  const int32_t h = sv::q3vm::load_source(m, "ui/main.menu");
+  CHECK(h == 1);
+  struct Seen {
+    int32_t kind, sub, whole;
+    float value;
+    std::string text;
+  };
+  std::vector<Seen> seen;
+  while (sv::q3vm::read_source_token(m, h, 1024) == 1) {
+    const uint8_t* p = m.vm.mem.data() + 1024;
+    seen.push_back({sv::q3vm::take<int32_t>(p), sv::q3vm::take<int32_t>(p + 4),
+                    sv::q3vm::take<int32_t>(p + 8), sv::q3vm::take<float>(p + 12),
+                    std::string(reinterpret_cast<const char*>(p + 16))});
+  }
+  CHECK_MSG(seen.size() == 16, std::to_string(seen.size()));
+  CHECK(seen[0].kind == 4 && seen[0].text == "menuDef");  // a name
+  CHECK(seen[3].kind == 1 && seen[3].text == "main");     // a text, its quotes gone
+  CHECK(seen[7].kind == 3 && seen[7].whole == 640 && seen[7].sub == 0x1008);  // W
+  CHECK(seen[8].kind == 3 && seen[8].whole == 320);                           // the sum
+  CHECK(seen[10].whole == 0 && seen[12].whole == 7);  // the include's define, the global one
+  CHECK(seen[13].kind == 5 && seen[13].text == "-");  // a mark, then the fraction
+  CHECK(seen[14].kind == 3 && seen[14].sub == 0x0808 && seen[14].value == 1.5F);
+  CHECK(sv::q3vm::source_file_and_line(m, h, 2048, 2176) == 1);
+  CHECK(std::string(reinterpret_cast<const char*>(m.vm.mem.data() + 2048)) == "ui/main.menu");
+  CHECK(sv::q3vm::free_source(m, h) == 1 && sv::q3vm::free_source(m, h) == 0);
+  CHECK(sv::q3vm::read_source_token(m, h, 1024) == 0);
+  CHECK(sv::q3vm::load_source(m, "ui/main.menu") == 1);  // the freed handle taken again
 }

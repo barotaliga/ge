@@ -289,7 +289,13 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
 
   const MenuTable* table_ = &classic_menu();        // the pages built (set_table)
   bool select_game_ = !profiles::one_game_build();  // SELECT GAME on the root
-  std::unique_ptr<ScriptMenu> script_;              // the game's menu script read over it
+  std::vector<std::string> packs_;  // the mission packs installed beside the game (build_menu's)
+  // The loaded game's install and the folders of its mission packs installed beside it, from
+  // SELECT GAME's rows (`games_`'s lister).
+  std::vector<std::string> installed_packs(std::string* id, std::string* install) const;
+  // A root row's mission pack started over the game (Outcome::pack).
+  void start_pack(std::string_view folder);
+  std::unique_ptr<ScriptMenu> script_;  // the game's menu script read over it
   const ge::classic::content::SearchPath* game_files_ = nullptr;  // set_table's
   std::shared_ptr<void> hosted_;      // a mod's own menus started (hosted_menus.hpp), or null
   std::shared_ptr<void> own_screen_;  // the game's own screen up (own_screen.hpp), or null

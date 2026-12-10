@@ -98,6 +98,7 @@
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/xray.hpp"
 #include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "shooters_edge/view/hand.hpp"
 
@@ -451,6 +452,9 @@ struct LiquidHit {
 };
 
 struct FxFrame {
+  // The players seen through walls (xray.hpp's demo_xray): set only while the window watches (TV,
+  // a recording, a spectator's seat), never for a player in a live match; null draws none.
+  const XraySettings* xray = nullptr;
   effects::Particles births;
   std::vector<LiquidHit> liquid_hits;  // this frame's rounds into a liquid
   std::vector<uint8_t> areas;          // the areas the world draws (FxScene::areas); empty, all

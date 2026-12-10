@@ -2276,6 +2276,32 @@ so the raster and the GPU read the same numbers. On lavapipe the `menu-gpu` lab'
 panel is within 8 levels of the raster everywhere but one pixel a picture, at the needle's
 point, where an acute vertex's coverage swings on the last bit of a float.
 
+## Figures through walls
+
+A watcher's aid (`render/xray.hpp`, `xray.wgsl`; M57n): the parts of chosen figures the world
+hides, drawn over the finished picture as a thin outline round their silhouette, as the wireframe
+of their triangles, or both, in one colour. A game decides who may see it: Shooter's Edge draws it
+on TV, in a recording and from a spectator's seat (`demo_xray`), never for a player in a live
+match.
+
+- **The bodies.** A game hands each figure as world triangles (the soup its moving shadows take)
+  and a run of them a body. A body whose middle lies past the range is left out, the nearest kept
+  first up to the pass's room (65536 triangles), so a long view draws the few that matter.
+- **Hidden.** A fragment is hidden where the scene's depth, the nearest of the 3x3 texels under
+  it, lies nearer by more than 2 % of its distance and 5 cm. The scene's depth is the frame's
+  (reversed-z, infinite far) at the render size, or a picture's that keeps a far plane (a 46 map's
+  classic picture); each output pixel reads the texel under it, so the pass runs after the upscale.
+- **The mask.** Every body drawn into an R8 target the output's size, the larger mark kept:
+  hidden 0.5, seen 1. A pixel where any part of a figure shows is seen, so a figure in the open
+  draws nothing, its back faces neither.
+- **The outline.** A pixel outside every figure with a hidden-only pixel among its eight
+  neighbours takes the colour: a line one pixel wide round the hidden part, none where the hidden
+  part meets a seen one.
+- **The wireframe.** Each triangle's edges as lines, drawn where hidden and where no figure shows.
+- **The order.** After post, over the output and into the view's rectangle, under the 2D pass; the
+  colour is sRGB-encoded and blended by its alpha. Two passes, `xray.mask` and `xray`, both empty
+  when nothing is asked.
+
 ## Particles and figures
 
 - **Particles are simulated in compute** in fixed pools: emission appends to a ring, the

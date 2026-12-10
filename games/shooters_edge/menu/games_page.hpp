@@ -63,6 +63,8 @@ class GamesPage {
   // The rows in place of the lister's (a lab's, a test's).
   void set_games(std::vector<GameRow> rows) { rows_ = std::move(rows); }
   const std::vector<GameRow>& games() const { return rows_; }
+  // The rows as the lister gives them now (the rows set when there is none), the page untouched.
+  std::vector<GameRow> list() const { return lister_ ? lister_() : rows_; }
 
   // The page opened: the rows asked for, the focus on the game playing (else the first).
   void open();

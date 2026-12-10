@@ -2,13 +2,14 @@
 // (q3_cgame_host.hpp) and its menus (q3_ui_host.hpp) ask the renderer for the same things by the
 // same records, so one piece answers both: the screen's record (its size, its shape), names
 // registered by handle (pictures, models, skins, sounds, each from 1; a model or skin the host
-// says is missing is 0 so the module's own fallbacks run), the colour set and the pictures cut
-// from materials, the things laid down and the view that draws them, a tag's place, and what a
-// call collected (`Q3CgameFrame`).
+// says is missing is 0 so the module's own fallbacks run), a font's glyphs, the colour set and the
+// pictures cut from materials, the things laid down and the view that draws them, a tag's place,
+// and what a call collected (`Q3CgameFrame`).
 //
 // ge:summary What a hosted Quake III Arena client game and menu module share: screen, names, 2D
 // ge:keywords q3 screen-module hosted-module stretch-pic refdef refentity glconfig name-handle
 // ge:keywords q3screen draw_picture lay_thing draw_view give_screen mod-hud mod-menu
+// ge:keywords register_font font-image glyphs team-arena
 // ge:skill progs shooter ui
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
 #pragma once
@@ -111,6 +112,10 @@ int32_t draw_picture(Q3ScreenModule& m, const int32_t* a);
 int32_t set_colour(Q3ScreenModule& m, int32_t from);
 // The box of model handle `a[1]` written at `a[2]` (least) and `a[3]` (greatest); zero unknown.
 int32_t model_bounds(Q3ScreenModule& m, const int32_t* a);
+// A font of `points` points into the module's record at `to`: the game's `fonts/fontImage_<points>
+// .dat` (256 glyphs of 80 bytes, its scale, its name) copied as it lies, each glyph's picture
+// registered by the name it carries. Nothing is written when the game has no such file.
+int32_t register_font(Q3ScreenModule& m, int32_t points, int32_t to);
 // A tag's place written at `to`: at the model's origin, unturned.
 int32_t place_tag(Q3ScreenModule& m, int32_t to);
 

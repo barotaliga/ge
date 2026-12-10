@@ -178,6 +178,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
     bind_record_cvars(console, p.record);
   }
   add_video_cvars(console, &p.video);  // the engine's demo video (video.cfg)
+  bind_xray_cvars(console, p.xray);    // players through walls while watching
   {
     ge::console::CvarLayer classic(console.cvars(), kLayerClassic);
     console.cvars().bind({.name = "demo_keys",

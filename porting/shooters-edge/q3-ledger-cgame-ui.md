@@ -94,9 +94,9 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.g_synchronousclients | `g_synchronousClients 0` | read from the server: moves are run on the server's clock, so nothing is run ahead | done | read from the system info; on, the player is drawn as sent, never run ahead (`Q3Remote::synchronous`) |
 | cvar.cg_cameraorbit | `cg_cameraOrbit 0` | the third-person eye circles the figure at this many degrees a step (cheat) | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
 | cvar.cg_cameraorbitdelay | `cg_cameraOrbitDelay 50` | milliseconds between the circling eye's steps | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
-| cvar.cg_timescalefadeend | `cg_timescaleFadeEnd 1` | the game speed a fade ends at | missing | rank 3: no setting |
-| cvar.cg_timescalefadespeed | `cg_timescaleFadeSpeed 0` | how fast the game speed fades to its end | missing | rank 3: no setting |
-| cvar.timescale | `timescale 1` | the game's speed (the client game moves it during a fade) | missing | rank 3: verify: the fade is not played; `timescale` itself is the engine reader's |
+| cvar.cg_timescalefadeend | `cg_timescaleFadeEnd 1` | the game speed a fade ends at | done | `cg_timescaleFadeEnd` in q3_cvars.cpp; read by `fade_timescale` (q3_remote.cpp) |
+| cvar.cg_timescalefadespeed | `cg_timescaleFadeSpeed 0` | how fast the game speed fades to its end | done | `cg_timescaleFadeSpeed`: `q3_timescale_fade` moves the speed by game time; `hostline timescale` tells the window's own server every 50 ms and on arriving (another's server is not the player's to change) |
+| cvar.timescale | `timescale 1` | the game's speed (the client game moves it during a fade) | done | the fade moves the game speed of the server the window runs (`hostline timescale`); the window's own `timescale` is the client ledger's row |
 | cvar.cg_scoreplums | `cg_scorePlums 1` | the score that rises over a kill; told to the server | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`; sent in the user info |
 | cvar.cg_smoothclients | `cg_smoothClients 0` | other players drawn ahead along their speed between snapshots; told to the server | done | `cg_smoothClients` (userinfo) sets `scene.runs_on`: a player sent moving on (LinearStop) stands at its start unless on; on, `q3_view_late` runs it on past the last snapshot (`q3_scene_run_on`) |
 | cvar.com_cameramode | `com_cameraMode 0` | a scripted camera's switch (cheat; unused by the base game) | not-taken | our design: no meaning in our program (the scripted camera was never shipped) |
@@ -644,7 +644,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.main.setup | `SETUP` | opens SETUP | done | P |
 | menu.main.demos | `DEMOS` | opens DEMOS | done | P, `games/shooters_edge/menu/demos_page.cpp` |
 | menu.main.cinematics | `CINEMATICS` | opens CINEMATICS | done | CINEMATICS opens the films' page: ID LOGO, INTRO, TIER 1 to 7, END, a tier's film lit once `g_spVideos` holds it, each played over the page (`q3_fill_cinematics`; games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp) |
-| menu.main.teamarena | `TEAM ARENA` | shown when the mission pack is installed: restarts into it | missing | rank 3: no such row; a mission pack is picked on SELECT GAME |
+| menu.main.teamarena | `TEAM ARENA` | shown when the mission pack is installed: restarts into it | done | `pack_missionpack` on the root, built only when the pack is installed beside the game (`build_menu`, its packs); picked, the game starts again over the pack folder (`GameMenu::start_pack`); M96a |
 | menu.main.mods | `MODS` | opens MODS | done | P (opens SELECT GAME, which lists the install's mods, `docs/goals/M74g.md`) |
 | menu.main.exit | `EXIT` | asks `EXIT GAME?`, then the credits and out | done | P (`quit` page: EXIT GAME?, YES, NO) |
 | menu.main.copyright | the rights line | `Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved` at the foot | done | L |

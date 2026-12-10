@@ -92,7 +92,8 @@ struct DemoVideoOptions {
   bool autotrack = false;
   AutotrackSettings autotrack_set;
   bool hud = true;
-  const GameAdapter* game = nullptr;  // whose recordings it opens (null: Quake's)
+  const GameAdapter* game = nullptr;   // whose recordings it opens (null: Quake's)
+  const XraySettings* xray = nullptr;  // players through walls (demo_xray); null none
   bool text = true;      // the words in the upper left (demo_caption.hpp: the packs' console font)
   bool messages = true;  // the prints, the chat and the centre prints the recorded player read
   bool sound = true;
