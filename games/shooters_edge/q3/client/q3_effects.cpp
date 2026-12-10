@@ -130,6 +130,9 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
     case gc::kQ3EvMissileMissMetal:
       burst(ask.weapon, ask, now_ms, live);
       break;
+    case gc::kQ3EvJumpPad:
+      live.push_back(born(Q3EffectKind::pad_puff, ask, now_ms, 0));
+      break;
     case gc::kQ3EvBulletHitFlesh:
       tracer(ask, now_ms, live);
       live.push_back(blood(ask, ask.parm, now_ms));

@@ -42,6 +42,8 @@ constexpr float kFlashDrop = 24;      // the teleport's model under the place it
 constexpr float kCrackleBack = 16;    // the crackle, short of what the bolt struck
 constexpr int32_t kPuffStepMs = 50;   // a puff of smoke this often
 constexpr float kSmokeSolid = 0.33f;  // smoke and fire at their most solid
+constexpr float kPadPuff = 32;        // a jump pad's puff, units to each side
+constexpr int32_t kPadPuffMs = 1000;  // and how long it takes to thin to nothing
 // A shotgun's smoke: its size, how far ahead of the muzzle it starts, how fast it rises and
 // how long it hangs.
 constexpr float kMuzzleSmoke = 32, kMuzzleSmokeAhead = 32, kMuzzleSmokeRises = 8;
@@ -463,6 +465,14 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
         gibs_.push_back(gib);
         if (!on_.gibs) break;  // the skull or the brain alone
       }
+    } else if (e.kind == Q3EffectKind::pad_puff) {
+      Kept puff;
+      puff.shown = e;
+      puff.born_ms = now_ms_;
+      puff.life_ms = kPadPuffMs;
+      puff.full = kPadPuff;
+      puff.still = true;
+      keep(puff);
     } else if (e.kind == Q3EffectKind::plum) {
       if (plums_.size() >= kPlumRoom) plums_.erase(plums_.begin());
       Plum plum{e.number, now_ms_, e.at};
@@ -627,7 +637,11 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
 
 void Q3EffectMeshes::puff(Draw& d, const Kept& kept) {
   const float age = float(now_ms_ - kept.born_ms) / float(std::max(1, kept.life_ms));
-  const Q3PictureLook look = kept.muzzle ? q3_muzzle_smoke_look(age) : q3_puff_look(age, kept.full);
+  const Q3PictureLook look =
+      kept.still
+          ? Q3PictureLook{kept.full, byte_of(std::clamp(1.0f - age, 0.0f, 1.0f) * kSmokeSolid)}
+      : kept.muzzle ? q3_muzzle_smoke_look(age)
+                    : q3_puff_look(age, kept.full);
   const Vec3f at =
       kept.muzzle ? q3_muzzle_smoke_at(kept.shown.at, now_ms_ - kept.born_ms) : kept.shown.at;
   // An eye inside the smoke does not see it.
