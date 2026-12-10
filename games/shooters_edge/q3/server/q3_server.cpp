@@ -1115,7 +1115,10 @@ Q3Server::Q3Server() : own(std::make_unique<Q3Game>()), game(*own) {}
 Q3Server::Q3Server(Q3Game& borrowed) : game(borrowed) {}
 Q3Server::~Q3Server() = default;
 
-void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set) { bind_rules(cvars, set); }
+void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set) {
+  bind_rules(cvars, set);
+  q3_bind_team_arena_settings(cvars, set);
+}
 
 void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set) {
   const con::Cvar* wear = cvars.find("sv_wear");

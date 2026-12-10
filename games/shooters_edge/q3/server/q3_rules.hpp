@@ -322,6 +322,18 @@ void q3_teleport_player(Q3Game& g, Q3Ent& player, sh::Vec3f origin, sh::Vec3f an
 // TEAMS AND FLAGS (q3_team.cpp).
 
 bool q3_same_team(const Q3Game& g, const Q3Ent& a, const Q3Ent& b);
+// What each team deed is worth: the base game's points or Team Arena's.
+struct Q3TeamPoints {
+  int32_t capture, flag_brought_back, carrier_killed, carrier_avenged, base_held, carrier_guarded,
+      assist_by_return, assist_by_kill, mates, taking;
+};
+const Q3TeamPoints& q3_team_points(const Q3Game& g);
+// Points for a side, the call (scored, took the lead, tied) made at `at` for everyone.
+void q3_team_score(Q3Game& g, sh::Vec3f at, int32_t team, int32_t points);
+// Every player of `team` gestures.
+void q3_team_gesture(Q3Game& g, int32_t team);
+// A line for a console (-1: everyone's).
+void q3_team_tell(Q3Game& g, int32_t client, std::string line);
 // A capture game starts: both flags are told to be at their bases.
 void q3_team_flags_start(Q3Game& g);
 // What a kill earns the killer beyond the frag: for a carrier killed, a carrier or a base
@@ -342,6 +354,24 @@ void q3_team_flag_home(Q3Game& g, Q3Ent& flag);
 bool q3_team_place_text(Q3Game& g, const Q3Ent& e, std::string& text);
 // Once a second every team player's place is looked up and his team's state sent to him.
 void q3_team_check_status(Q3Game& g);
+
+// TEAM ARENA'S GOALS (q3_obelisks.cpp): Overload's obelisks and Harvester's cubes.
+
+// `team_redobelisk`, `team_blueobelisk`, `team_neutralobelisk`.
+void q3_sp_obelisk(Q3Game& g, Q3Ent& e);
+void q3_obelisk_think(Q3Game& g, Q3Ent& e);
+void q3_obelisk_touch(Q3Game& g, Q3Ent& e, Q3Ent& other);
+void q3_obelisk_die(Q3Game& g, Q3Ent& e, int32_t attacker);
+// A hit on an obelisk that leaves it standing.
+void q3_obelisk_pain(Q3Game& g, Q3Ent& e, int32_t attacker, int32_t take);
+// True when `e` is an obelisk the hit must leave whole (its own side's); a hit by the other side
+// is called out to the side it belongs to, at most every twenty seconds.
+bool q3_obelisk_spared(Q3Game& g, const Q3Ent& e, const Q3Ent& by);
+// A harvest player killed or gone: a cube of his side rises from the middle obelisk, and the
+// cubes he carried are lost.
+void q3_toss_cubes(Q3Game& g, Q3Ent& self);
+// A harvest player teleporting away: the cubes he carried fall where he stood.
+void q3_drop_cubes(Q3Game& g, Q3Ent& self);
 
 // WHAT PLAYERS TYPE (q3_commands.cpp).
 
@@ -368,6 +398,8 @@ void q3_spawn_item(Q3Game& g, Q3Ent& e, int32_t item);
 void q3_run_item(Q3Game& g, Q3Ent& e);
 // An item thrown from `from`, `angle` degrees round from where it faces: its entity.
 int32_t q3_drop_item(Q3Game& g, Q3Ent& from, int32_t item, float angle);
+// An item thrown from `origin` at `velocity`: its entity.
+int32_t q3_launch_item(Q3Game& g, int32_t item, sh::Vec3f origin, sh::Vec3f velocity);
 // A running power or a flag thrown likewise, with the whole seconds it had left (one at least).
 Q3Ent& q3_throw_power(Q3Game& g, Q3Ent& from, int32_t item, int32_t power, float angle);
 void q3_touch_item(Q3Game& g, Q3Ent& e, Q3Ent& other);
