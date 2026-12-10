@@ -20,7 +20,7 @@ namespace shooters_edge::net {
 // The game words go to the game's rules: a joined server's, or the window's own game's where its
 // rules answer them (client_module.hpp's `rules_words`).
 bool rules_take_words(const client::Listen& l, const Remote& r) {
-  if (r.active) return r.joined != nullptr && r.joined->rules_words;
+  if (r.active) return r.joined != nullptr && r.joined->quirks.rules_words;
   const client::ClientModule* m = client::listen_module(l);
   return m != nullptr && m->rules_words;
 }

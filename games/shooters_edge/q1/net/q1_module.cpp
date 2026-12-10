@@ -129,17 +129,20 @@ const NetModule q1_net_module{
     .remote_status = &q1_remote_status,
     .remote_teleporters = &no_teleporters,
     .remote_world = &no_world,
-    .client_port = false,
-    .skins_by_look = false,
-    .counts_unanswered = false,
-    .rules_words = false,
-    .remote_net = &q1_remote_net,
-    .remote_trouble = &q1_remote_trouble,
-    .remote_console = &q1_remote_console,
-    .account_tag = &account_tag,
-    .match_phase = &match_phase,
-    .match_facts = &match_facts,
-    .record_closed = &record_closed,
+    .quirks =
+        {
+            .client_port = false,
+            .skins_by_look = false,
+            .counts_unanswered = false,
+            .rules_words = false,
+            .net_graph = &q1_remote_net,
+            .net_icon = &q1_remote_trouble,
+            .each_frame = &q1_remote_console,
+            .account_tag = &account_tag,
+            .phase = &match_phase,
+            .facts = &match_facts,
+            .closed_line = &record_closed,
+        },
 };
 
 }  // namespace shooters_edge::net

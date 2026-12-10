@@ -43,8 +43,8 @@ bool joined_any(const Remote& r) { return r.active && !r.watch; }
 // none.
 std::string match_phase(const Remote& r, bool& told) {
   std::string status;
-  if (joined_any(r) && r.joined != nullptr && r.joined->match_phase != nullptr &&
-      r.joined->match_phase(r, status)) {
+  if (joined_any(r) && r.joined != nullptr && r.joined->quirks.phase != nullptr &&
+      r.joined->quirks.phase(r, status)) {
     told = true;
     return status;
   }
@@ -139,8 +139,8 @@ void close_file(Remote& r) {
 
 client::MatchFacts match_facts(const Remote& r) {
   client::MatchFacts f;
-  if (r.joined != nullptr && r.joined->match_facts != nullptr) {
-    r.joined->match_facts(r, f);     // the game's own (Quake's: its server info and user infos)
+  if (r.joined != nullptr && r.joined->quirks.facts != nullptr) {
+    r.joined->quirks.facts(r, f);    // the game's own (Quake's: its server info and user infos)
   } else if (r.joined != nullptr) {  // the players' names as the recording says them
     for (const std::string& name : r.demo.state.names) f.players.push_back({name, "", false});
     f.me = r.demo.state.player;
@@ -199,7 +199,8 @@ std::string remote_record_close(Remote& r, con::Console& c, double now_s) {
   const bool plain = !r.file.gzip;
   close_file(r);
   if (module == nullptr) return "Recorded " + path + ".";
-  if (module->record_closed != nullptr) return module->record_closed(r, path, r.file.bytes, plain);
+  if (module->quirks.closed_line != nullptr)
+    return module->quirks.closed_line(r, path, r.file.bytes, plain);
   return module->record_stopped(path, r.file.bytes);
 }
 

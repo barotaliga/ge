@@ -110,8 +110,8 @@ void login_step(Remote& r, std::vector<std::string>& said) {
     // no logins.
     const bool by_message = r.joined != nullptr && r.joined->login_by_message;
     const std::string tag = by_message ? r.demo.account_tag
-                            : r.joined != nullptr && r.joined->account_tag != nullptr
-                                ? r.joined->account_tag(r)
+                            : r.joined != nullptr && r.joined->quirks.account_tag != nullptr
+                                ? r.joined->quirks.account_tag(r)
                                 : std::string();
     if (tag.empty() && by_message) return;
     l.done = true;
@@ -210,20 +210,20 @@ std::string remote_coming_by_web(const ge::classic::content::WebDownloads& h, do
 
 const ge::hud::NetHistory* remote_net(const Remote& r) {
   if (!r.active || r.watch || r.joined == nullptr) return nullptr;
-  if (r.joined->remote_net != nullptr) return r.joined->remote_net(r);
+  if (r.joined->quirks.net_graph != nullptr) return r.joined->quirks.net_graph(r);
   const JoinedEnd* j = joined_end(r);
   return j != nullptr ? &j->net : nullptr;
 }
 
 bool remote_net_trouble(const Remote& r) {
-  if (!r.active || r.watch || r.joined == nullptr || r.joined->remote_trouble == nullptr)
+  if (!r.active || r.watch || r.joined == nullptr || r.joined->quirks.net_icon == nullptr)
     return false;
-  return r.joined->remote_trouble(r);
+  return r.joined->quirks.net_icon(r);
 }
 
 int remote_unanswered(const Remote& r) {
   const JoinedEnd* j = joined_end(r);
-  if (!r.active || r.watch || j == nullptr || !r.joined->counts_unanswered ||
+  if (!r.active || r.watch || j == nullptr || !r.joined->quirks.counts_unanswered ||
       j->stage != ClientStage::active)
     return 0;
   return static_cast<int>(j->ch.outgoing_sequence - 1 - j->ch.incoming_acknowledged);
@@ -328,7 +328,7 @@ bool remote_connect(Remote& r, const std::string& address, const ClientConfig& c
     return false;
   }
   r.own_v6 = to.family == gn::Family::ipv6;
-  if (!open_own(r, module->client_port ? wanted_port(r) : -1, error)) {
+  if (!open_own(r, module->quirks.client_port ? wanted_port(r) : -1, error)) {
     error =
         "the client's socket did not open: " + error + ". Check that the computer is on a network.";
     return false;
@@ -424,7 +424,7 @@ bool remote_join_outlived_its_game(const Remote& r) {
 
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
   for (const NetModule* m : net_modules())  // each game's join's own (Quake's follow and localid)
-    if (m->remote_console != nullptr) m->remote_console(r, con);
+    if (m->quirks.each_frame != nullptr) m->quirks.each_frame(r, con);
   // A server answered the join once it is past its first ask; one no server answered, sent before
   // the game opened, is asked again in the game's protocol.
   if (r.active && !r.asked.empty() && !r.asked_answered) {
@@ -721,7 +721,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   // net_clientport moved: the socket opened again on the new port, the connection carrying on
   // (the server knows the client by its qport).
   if (const int port = wanted_port(r);
-      r.joined->client_port && port != r.own_port && r.transport == &r.own) {
+      r.joined->quirks.client_port && port != r.own_port && r.transport == &r.own) {
     std::string error;
     if (!open_own(r, port, error)) said.emplace_back("Couldn't open a port for the client.");
     if (!r.port_note.empty()) said.push_back(r.port_note);
@@ -789,7 +789,7 @@ void add_skins_command(ge::console::Console& con, Remote& r) {
                       return;
                     }
                     r.kept = true;  // the level read again: every figure and skin drawn anew
-                    const bool by_look = r.joined == nullptr || r.joined->skins_by_look;
+                    const bool by_look = r.joined == nullptr || r.joined->quirks.skins_by_look;
                     for (size_t i = 0; i < st.names.size(); i++) {
                       const std::string& look = by_look ? st.looks[i] : st.skins[i];
                       if (st.names[i].empty() && look.empty()) continue;
