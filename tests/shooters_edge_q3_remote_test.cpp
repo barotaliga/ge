@@ -166,6 +166,7 @@ struct Session {
   fs::path window_base;  // the window's own install when it is not the server's
 
   bool sends_files = false;  // the server's sv_allowdownload
+  bool synchronous = false;  // the server's g_synchronousClients
   bool open(const fs::path& base, bool with_packs) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
     gn::open_sim_transport(mine, net, gn::sim_address(1, kPortQ3));
@@ -174,6 +175,7 @@ struct Session {
     c.map = map;
     c.maxclients = 4;
     if (sends_files) c.created["sv_allowdownload"] = "1";  // the game's default sends none
+    if (synchronous) c.created["g_synchronousClients"] = "1";
     std::string error;
     CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
     if (server.state == nullptr) return false;
@@ -444,6 +446,21 @@ TEST(with_the_level_loaded_the_players_own_moves_run_ahead_of_the_server) {
   net_module("q3")->remote_world(s.remote, nullptr);
   s.run(0.2);
   CHECK(!s.remote.predicted && q.tracer == nullptr);
+}
+
+TEST(a_server_that_runs_moves_on_its_own_clock_leaves_the_player_as_it_sends_him) {
+  Session s;
+  s.synchronous = true;
+  if (!s.open(game_folder("ge_q3_remote_synchronous"), true)) return;
+  s.run(2);
+  Q3Remote& q = q3_remote(s.remote);
+  CHECK(q.join != nullptr && q.synchronous);
+  if (!q.join) return;
+  const br::Map map = hall_map();
+  net_module("q3")->remote_world(s.remote, &map);
+  s.remote.hands.forward = 320;
+  s.run(1);
+  CHECK(q.tracer != nullptr && !s.remote.predicted);
 }
 
 // Three jumps by the hands: the jump's cry is heard once each, and with the player run ahead it
@@ -805,7 +822,7 @@ TEST(the_connections_words_say_what_the_join_holds) {
         q3_remote_strings(s.remote)[0] == "Not connected to a Quake III Arena server.");
   CHECK(q3_remote_client_info(s.remote).size() == 1 && q3_remote_packs_read(s.remote).size() == 1);
   s.remote.setting = [](const std::string& name) {
-    return name == "cl_showtimedelta" ? std::string("1") : std::string();
+    return name == "cl_showtimedelta" || name == "cg_stats" ? std::string("1") : std::string();
   };
   if (!s.open(game_folder("ge_q3_remote_words"), true)) return;
   s.run(3);
@@ -836,6 +853,11 @@ TEST(the_connections_words_say_what_the_join_holds) {
     return line.starts_with("time delta ") && line.size() > 11;
   });
   CHECK_MSG(deltas > 10, std::to_string(deltas));
+  // cg_stats: a line a drawn frame, its snapshot count and how far between the last two.
+  const auto frames = std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
+    return line.starts_with("Frame ") && line.ends_with(" of the way");
+  });
+  CHECK_MSG(frames > 10, std::to_string(frames));
   remote_disconnect(s.remote);
 }
 

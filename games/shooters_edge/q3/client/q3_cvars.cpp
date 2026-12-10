@@ -373,6 +373,13 @@ void add_q3_view_cvars(con::Cvars& v) {
           .help = "How wide a bullet's streak is to each side of its line, in units.",
           .related = "cg_tracerChance"},
          &play.tracer_width);
+  v.bind({.name = "cg_debugevents",
+          .fallback = "0",
+          .flags = con::kCheat,
+          .help = "Whether every event is printed by its entity, number and name as it is played.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: quiet (the default); 1: printed (a cheat)"},
+         &play.debug_events);
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
   for (const ViewFeelRow& row : kViewFeelRows) {
