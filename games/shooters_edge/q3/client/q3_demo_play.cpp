@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -59,6 +60,8 @@ struct Play final : DemoModuleState {
   // Each entity's event as last seen (0: none, or the entity was out of the snapshot), so an
   // event is acted on once.
   std::array<int32_t, gc::kQ3MaxEntities> event = {};
+  // When each speaker that sounds by itself sounds next (game time, ms; 0: when first seen).
+  std::array<int32_t, gc::kQ3MaxEntities> speaker_next = {};
   // What the game's own view carries from frame to frame: the last scores, the last death.
   std::vector<Q3ScoreLine> scores;
   int32_t team_scores[2] = {};
@@ -524,6 +527,30 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   }
 }
 
+// A level's speaker that sounds by itself (its `client` the spread, its `frame` the wait, both
+// in tenths of a second; `event_parm` the sound): its sound again once the wait is up, the next
+// wait spread either way by a chance folded from the moment and the speaker.
+void speak(DemoState& s, Play& p, const net::Q3EntityState& e, const ge::shooter::Vec3f& at,
+           int32_t time) {
+  if (e.client == 0 || e.number < 0 || e.number >= gc::kQ3MaxEntities) return;
+  constexpr int32_t kTenthMs = 100;
+  int32_t& next = p.speaker_next[size_t(e.number)];
+  const int32_t longest = (e.frame + std::abs(e.client)) * kTenthMs;
+  if (next > time + longest) next = 0;  // the clock ran back: heard at once
+  if (time < next) return;
+  if (e.event_parm > 0 && e.event_parm < kQ3NamedSounds) {
+    DemoSound sound;
+    sound.entity = e.number;
+    sound.origin = at;
+    sound.sound = e.event_parm;
+    sound.channel = kQ3ChanItem;
+    s.started.push_back(sound);
+  }
+  const uint32_t roll = (uint32_t(time) * 2654435761u ^ uint32_t(e.number) * 40503u) >> 8;
+  const double spread = double(roll % 2001u) / 1000.0 - 1.0;  // -1..1
+  next = time + e.frame * kTenthMs + int32_t(double(e.client * kTenthMs) * spread);
+}
+
 // The watched player's own warnings: a click when the ammunition runs low or out (not when it
 // comes back), and a beep at each of the last five whole seconds of every power held.
 void warn(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) {
@@ -911,7 +938,10 @@ void read_snapshot(Demo& d, Play& p) {
       case gc::kQ3KindGrapple:
         x.present = true;
         break;
-      default:  // a beam, a portal, a speaker, a trigger: nothing the shared state draws
+      case gc::kQ3KindSpeaker:  // nothing drawn; one that sounds by itself is heard
+        if (!p.hosted) speak(s, p, e, at, snap.server_time);
+        break;
+      default:  // a beam, a portal, a trigger: nothing the shared state draws
         break;
     }
   }
