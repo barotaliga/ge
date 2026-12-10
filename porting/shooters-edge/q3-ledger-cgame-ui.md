@@ -742,11 +742,11 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.model.figure | the picked figure drawn whole | beside the grid; `LOW MEMORY` when it cannot be shown | missing | rank 3: the head picture stands for it |
 | menu.model.writes | what a pick writes | `model`, `headmodel`, `team_model` and `team_headmodel` together | missing | rank 3: ours writes `model` alone |
 | menu.controls.page | `CONTROLS` | the keys and the mouse | done | P (the `input` page, then CUSTOMIZE CONTROLS in S) |
-| menu.controls.tabs | `LOOK` / `MOVE` / `SHOOT` / `MISC` | four lists of actions | missing | rank 3: ours is one list |
-| menu.controls.figure | the figure acting | the player's figure plays each action as its row is lit | missing | rank 3: not drawn |
+| menu.controls.tabs | `LOOK` / `MOVE` / `SHOOT` / `MISC` | four lists of actions | done | `Control::tab` splits the shared controls page into one page a tab (`controls`, `controls_move`, ...; `controls_tab_page`), led by `tab:` rows; LOOK opens first |
+| menu.controls.figure | the figure acting | the player's figure plays each action as its row is lit | not-taken | dropped with the group answers (12-10): the figure acting out each move is decoration; the turning figure stands on the player pages |
 | menu.controls.twokeys | two keys an action | `<key> or <key>`; a third replaces both; `???` when none | done | S (`---` when none; "a third key replaces both") |
 | menu.controls.hints | the page's hints | `Waiting for new key ... ESCAPE to cancel`, `Press ENTER or CLICK to change`, `Press BACKSPACE to clear`, `Use Arrow Keys or CLICK to change` | done | S (the same in our words: "ENTER, then the key for it. BACKSPACE clears it") |
-| menu.controls.defaults | the controls' defaults | `SET TO DEFAULTS?` with "WARNING: This will reset all controls to their default values." | missing | rank 3: verify: ours resets keys with every setting from SETUP's DEFAULTS; no question for the controls alone |
+| menu.controls.defaults | the controls' defaults | `SET TO DEFAULTS?` with "WARNING: This will reset all controls to their default values." | done | DEFAULTS under every tab opens `keydefaults` (the two warning lines, YES/NO); YES runs `bind_defaults` and resets the mouse settings (`Entry::answers` closes the question) |
 | menu.controls.look.sensitivity | `mouse speed` | `sensitivity`, 2 to 30 | done | P (MOUSE SPEED) |
 | menu.controls.look.smoothmouse | `smooth mouse` | `m_filter` | done | P |
 | menu.controls.look.invertmouse | `invert mouse` | `m_pitch` made negative | done | P (`m_invert`) |

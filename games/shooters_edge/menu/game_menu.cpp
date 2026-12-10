@@ -941,7 +941,7 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
         waiting_fresh_ = true;
         if (ui::Item* it = main_.top().find(e.item); it != nullptr) {
           it->choices = {"PRESS A KEY"};
-          if (e.page != "controls") it->hint = "Press the desired key, Escape to cancel";
+          if (!is_controls_page(e.page)) it->hint = "Press the desired key, Escape to cancel";
           it->choice = 0;
         }
         return;
