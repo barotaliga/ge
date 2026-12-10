@@ -56,10 +56,12 @@ constexpr ui::Rect kSkillFight{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
 // over the name's black field (twenty letters), SAVE in the corner.
 constexpr float kFilesLeft = 118, kFilesTop = 130, kFilesWide = 16, kFilesStep = 19;
 constexpr int kFilesColumns = 3, kFilesLines = 14;
-constexpr ui::Rect kFilesArrows{256, 400, 128, 48}, kSaveFrame{142, 118, 359, 256};
-constexpr ui::Rect kSaveField{240, 227, 20 * kSmallW, kSmallH};
-constexpr float kSaveWordsY = 192;
 constexpr ui::Rect kSkillMark{256, 368, 128, 96}, kSkillFrame{142, 118, 359, 256};
+constexpr ui::Rect kFilesArrows{kMiddle - kBack.w / 2, 400, kBack.w, 48}, kSaveFrame = kSkillFrame;
+constexpr float kSaveLetters = 20;
+constexpr ui::Rect kSaveField{kMiddle - kSaveLetters * kSmallW / 2, 227, kSaveLetters* kSmallW,
+                              kSmallH};
+constexpr float kSaveWordsY = 192;
 constexpr float kSkillTop = 170, kSkillPitch = 28;
 // GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
 constexpr float kMapsMiddle = 168, kMapsLeft = 344, kMapsTop = 96, kMapW = 128, kMapH = 96;
