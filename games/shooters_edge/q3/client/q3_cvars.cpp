@@ -359,11 +359,12 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   v.bind({.name = "r_fire_speed",
           .fallback = "2.5",
           .flags = con::kArchive,
-          .help = "How fast the maps' flames flicker, in either look. It takes hold on the next "
-                  "map.",
+          .help = "How fast the maps' torch flames flicker, in either look; a bigger fire "
+                  "flickers slower.",
           .min = 0,
           .max = 5,
-          .values = "1: as the original game plays them; 2.5: livelier (the default); 0: frozen",
+          .values = "1: every flame as the original game plays it; 2.5: livelier torches, a big "
+                    "fire near its original pace (the default); 0: frozen",
           .overlap = con::Overlap::own},
          &on.flame_pace);
 }

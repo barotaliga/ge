@@ -1762,7 +1762,9 @@ every pass, and judged by captioned screenshots:
   `connect` alike, and a demo played back never is (`app/look.hpp`'s `liquid_alphas`,
   `watervis_allowed`). Our server tells clients with `sv_watervis 1`. The world
   pass draws a see-through kind after the world, blended over it, testing the depth without
-  writing it, and at 0 not at all (`brush/app/bsp_draw.hpp`'s "bsp.liquids"). While one is
+  writing it, and at 0 not at all (`brush/app/bsp_draw.hpp`'s "bsp.liquids"); the window draws
+  that pass after the models and the flames (`encode_bsp_over`), which would otherwise be drawn
+  over a see-through face from behind it (the `se-see-through` lab). While one is
   see-through the cull leaves the map's potentially visible set out (the frustum and the depth
   pyramid still cull), since few maps were built to be seen through their water and the rooms
   under it would be missing. Where the modern look draws its own water, lava and slime, those

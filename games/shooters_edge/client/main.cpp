@@ -989,8 +989,8 @@ int run_main(int argc, char** argv) {
   cl::add_take_in_commands(console, &folder_ask, &args.basedir, &music, &args.game,
                            &game_cvars.session.remap_tracks);
   cl::add_home_dir(console, data_root);
-  if (!measured) cl::offer_packs(console, data_root);    // the packs here not yet taken in
-  cl::add_games_command(console, installs, folder_ask);  // `games`: the installs found, `games <n>`
+  if (!measured) cl::offer_packs(console, data_root);  // the packs here not yet taken in
+  cl::add_games_command(console, installs, folder_ask, pack_ask, args.game, game_menu);
   // A GAME SWITCHED SHOWS ITS LOADING: a console line and a frame before each long step of
   // `open_folder`, so the window never looks hung; the new game's look once its pictures are in.
   bool switching = false;
