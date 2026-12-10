@@ -125,6 +125,10 @@ struct Q3Settings {
   // The rules play Team Arena (its folder over the base game's): its item table (q3_items.hpp),
   // its game types and what they place. Off, nothing of the pack is met.
   bool team_arena = false;
+  // Team Arena's goals: an obelisk's health, the seconds between its regrowths and the health
+  // each gives back, the seconds a destroyed one stays down; the seconds a dropped cube lies.
+  int32_t obelisk_health = 2500, obelisk_regen_period = 1, obelisk_regen_amount = 15,
+          obelisk_respawn_delay = 10, cube_timeout = 30;
   // A host's looks inside the rules, each printed on the console: what every player's move met,
   // every hit's numbers, and the whole entity table once (the rules clear it after the list).
   bool debug_move = false, debug_damage = false, list_entities = false;
@@ -250,6 +254,10 @@ struct Q3Level {
   // out.
   int32_t flag_at[gc::kQ3TeamSpectator] = {};
   int32_t flag_called_time[gc::kQ3TeamSpectator] = {};
+  // Team Arena's goals: the harvest's middle obelisk (cubes rise from it; -1: none), and when
+  // each side was last told its obelisk is under attack.
+  int32_t middle_obelisk = -1;
+  int32_t obelisk_called_time[gc::kQ3TeamSpectator] = {};
   bool new_session = false;
   bool restarted = false;  // waiting for the restart it asked for
   // The gravity the map's world names: the server's setting from the next frame on. Empty once

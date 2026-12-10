@@ -589,6 +589,7 @@ void q3_client_disconnect(Q3Game& g, int32_t n) {
     Q3Ent& flash = q3_temp_entity(g, gc::q3_vec(c.ps.origin), gc::kQ3EvPlayerTeleportOut);
     flash.s.client = e.s.client;
     q3_toss_client_items(g, e);
+    if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, e);
   }
 
   q3_log(g, "ClientDisconnect: " + std::to_string(n));

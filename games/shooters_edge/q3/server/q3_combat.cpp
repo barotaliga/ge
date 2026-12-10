@@ -355,6 +355,7 @@ void q3_die_player(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
     send_flag_home(g, c, false);
   else
     q3_toss_client_items(g, self);
+  if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, self);
 
   // The scores, for the dead and for whoever watches him.
   q3_send_scores(g, self);
@@ -378,12 +379,16 @@ void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit) {
     return;
   }
   Q3Ent& by = g.ents[attacker];
+  if (g.set.game_type == gc::kQ3GameObelisk && q3_obelisk_spared(g, target, by)) return;
   const int32_t take =
       target.is_client ? strike_player(g, target, by, hit) : strike_thing(g, target, by, hit);
   if (!take) return;
   target.health -= take;
   if (target.is_client) g.client_of(target).ps.stats[gc::kQ3StatHealth] = target.health;
-  if (target.health > 0) return;
+  if (target.health > 0) {
+    if (target.die == Q3Die::obelisk) q3_obelisk_pain(g, target, attacker, take);
+    return;
+  }
   if (target.is_client) target.flags |= kQ3FlNoKnockback;
   target.health = std::max(target.health, kLeastHealth);
   target.enemy = attacker;

@@ -27,7 +27,6 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q1/defs/q1_arms.hpp"
-#include "shooters_edge/q1/server/q1_save.hpp"
 #include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
@@ -1057,15 +1056,23 @@ bool listen_save_text(const Listen& l, std::string& out, std::string& error) {
     error = "save: " + error;
     return false;
   }
-  return sv::q1_save_text(*l.campaign_host, out, error);
+  if (l.opt.save_text == nullptr) {
+    error = "save: This game keeps no text save.";
+    return false;
+  }
+  return l.opt.save_text(*l.campaign_host, out, error);
 }
 
 bool listen_load_text(Listen& l, const pg::Progs& progs, const ListenOptions& opt,
                       std::string_view text, std::string_view name, std::string& error,
                       std::unique_ptr<LoadedMap> map) {
+  if (opt.load_text == nullptr) {
+    error = "load: This game keeps no text save.";
+    return false;
+  }
   if (!load_game(l, progs, opt, std::move(map),
                  [&](sv::Campaign& c, const sv::CampaignOptions& co) {
-                   return sv::q1_load_text(c, progs, co, text, name, opt.player, error);
+                   return opt.load_text(c, progs, co, text, name, opt.player, error);
                  }))
     return false;
   // The text keeps no start: his level time from the settled start of the map.
