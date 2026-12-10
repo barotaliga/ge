@@ -390,6 +390,7 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
   FrameThings own;
   if (s.module != nullptr && s.module->frame_things != nullptr) own = s.module->frame_things(s);
   out.q3 = own.q3, out.q3_figures = own.figures, out.q3_skins = own.skins;
+  out.material_swaps = own.material_swaps;
 }
 
 std::vector<std::string> demo_figures(const DemoState& s) {
@@ -673,6 +674,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     if (s.module != nullptr && s.module->frame_things != nullptr) {
       const FrameThings own = s.module->frame_things(s);
       fx.q3 = own.q3, fx.q3_figures = own.figures, fx.q3_skins = own.skins;
+      fx.material_swaps = own.material_swaps;
     }
     fx.xray = o.xray;  // a recording is watched: demo_xray as in the window
     draw_world(device, *world, view, fx, nullptr, 1.0 / o.fps, overlay, out.view);

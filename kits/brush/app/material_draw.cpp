@@ -393,6 +393,23 @@ namespace {
 // The most records one drawing of a run stages: one a drawn stage (two over a frame that keeps
 // light) and one for its fog, each five times over for a sky's cloud faces, and six more for a
 // sky's box.
+// Runs a frame may draw by a swapped material, beyond their own records (`MaterialView::swaps`).
+constexpr size_t kSwappedRunsRoom = 256;
+
+// The swap that draws scene row `row` now, or null: none, a row past the scene, or a sky on
+// either side.
+const MaterialSwap* swap_of(const MaterialView& view, const MaterialScene& scene, uint32_t row) {
+  // The last swap of a row is the one in force: a later swap replaces an earlier one.
+  for (auto it = view.swaps.rbegin(); it != view.swaps.rend(); ++it) {
+    const MaterialSwap& swap = *it;
+    if (swap.from != row) continue;
+    if (swap.to >= scene.materials.size() || swap.to == row) return nullptr;
+    if (scene.materials[row].material.sky || scene.materials[swap.to].material.sky) return nullptr;
+    return &swap;
+  }
+  return nullptr;
+}
+
 size_t records_of(const SceneMaterial& m, bool over) {
   const size_t stages = size_t(m.material.drawn()) * (over ? 2 : 1);
   return (stages + 1) * (m.material.sky ? 5 : 1) + (m.sky_box ? 6 : 0);
@@ -480,6 +497,13 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   size_t widest = 0;
   for (const SceneMaterial& m : scene.materials) widest = std::max(widest, records_of(m, d.over));
   most += size_t(meshes.meshes) * widest;
+  // And the runs a swap draws by another material (`MaterialView::swaps`): the widest of those
+  // added for the map's swaps, as many runs as the scene has.
+  size_t widest_added = 0;
+  for (const auto& [name, row] : scene.entity_materials)
+    widest_added = std::max(widest_added, records_of(scene.materials[row], d.over));
+  if (widest_added > 0)
+    most += std::min<size_t>(scene.runs.size(), kSwappedRunsRoom) * widest_added;
   // The lights that move: a draw a light a run it reaches, some sixty runs a light.
   d.light_room = d.over ? 0 : std::min<uint32_t>(meshes.lights, uint32_t(kMostMovingLights));
   most += size_t(d.light_room) * 64;
@@ -860,8 +884,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       continue;
     }
     const SceneRun& run = scene.runs[item.run];
-    const SceneMaterial& sm = scene.materials[run.material];
+    // The material that draws it: its own, or the one a swap puts in its place.
+    const MaterialSwap* swap = swap_of(view, scene, run.material);
+    const SceneMaterial& sm = scene.materials[swap != nullptr ? swap->to : run.material];
     const Material& m = sm.material;
+    const float clock = view.seconds - (swap != nullptr ? swap->clock_from : 0.0f);
     // Room for everything the run can stage, or the frame stops here.
     if (d.staged.size() + records_of(sm, d.over) > d.record_room) break;
     const ScenePlace* place = item.placed >= 0 ? &d.places[size_t(item.placed)] : nullptr;
@@ -1013,7 +1040,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     }
     for (int s = 0; s < m.drawn() && d.staged.size() + 2 <= d.record_room; ++s) {
       const Stage& stage = m.stages[size_t(s)];
-      const float seconds = material_seconds(m, view.seconds);
+      const float seconds = material_seconds(m, clock);
       MaterialDraw::Call call;
       call.first_picture = shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
       call.second_picture = kWhitePicture;
@@ -1024,7 +1051,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       call.first = first;
       call.count = count;
       call.from = from;
-      StageRecord record = fill_stage(m, s, view.seconds, scene.look, fogged);
+      StageRecord record = fill_stage(m, s, clock, scene.look, fogged);
       StagePart parts[2];
       const int part_count = stage_parts(d.over, m, stage, parts);
       for (int p = 0; p < part_count; ++p) {
@@ -1045,7 +1072,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       call.count = count;
       call.from = from;
       d.calls.push_back(call);
-      StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds);
+      StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, clock);
       cover.over = own_light;
       keep(cover);
       ++d.fog_passes;
