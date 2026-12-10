@@ -1425,7 +1425,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);
-    if (f.has_map) ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
+    // The world without its see-through faces: they are blended in after the models and the
+    // flames (encode_extras), which would otherwise be drawn over them from behind.
+    if (f.has_map) ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame, false);
     encode_models(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
     if (ao) {  // over the map and its models as drawn, before the sky and what is see-through
       gr::encode_ao(f.ao, f.pipelines, f.rec, e);
@@ -1448,7 +1450,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     }
     if (f.materials)
       encode_materials_over(d, *f.materials, f.pipelines, f.rec, e, f.targets, f.frame);
-    if (f.extras) encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame);
+    const ba::BspDraw* over = f.has_map ? &f.bsp : nullptr;
+    if (f.extras)
+      encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over);
+    else if (over)
+      ba::encode_bsp_over(*over, f.pipelines, f.rec, e, f.targets, f.frame);
     gr::encode_particles(f.particles, f.pipelines, f.rec, e, f.targets, f.frame);
     gr::encode_explosions(f.explosions, f.pipelines, f.rec, e, f.targets, f.frame);
     // The beams' ribbons over the smoke they shine through.
