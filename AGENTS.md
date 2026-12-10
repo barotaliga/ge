@@ -538,6 +538,7 @@ and the directories agree.
 | --- | --- |
 | `start-work` | Before any task: a clean tree, synced with `origin/main`, the milestone row named |
 | `write-code` | On every code change: file shape, naming, comments, the edit loop, the line cap |
+| `split-big-files` | A source file past 1000 lines (the check or the size hook names it): split by subject into files of 500 to 800, behaviour unchanged |
 | `commit` | To end every session: the gates, the commit, the push, the PR, driving it to green, merging |
 | `skill-reflection` | At the start and end of a session: read and record a skill's lessons |
 | `determinism` | Anything in `engine/core`, any floating-point or RNG question, a golden failure |
