@@ -56,9 +56,9 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Packets sent shown | `showpackets` | `cl_showpackets` over the channel's trace (`shooters_edge/classic/protocol/channel.hpp`) | its own | its own |
 | Held weapon's sway | ours (`r_viewmodel_sway`) | the server's gun angles and place (`client/held.cpp`'s `q2_gun_sway` over `viewmodel/place.hpp`'s `game_turn`, `game_shift_m`), ours set aside | its own | its own |
 | Configs on a game change | `fs_default`'s default.cfg, the game's own settings | the same, then `fs_autoexec`'s autoexecs and postexec.cfg (`client/install_configs.cpp`) | the game's own settings | the engine's |
-| The connection's number | `qport` (from the name) | `qport` (from the name) | `qport`, 0 from the name (`q1/net/qw_remote.cpp`) | the classic layer's |
+| The connection's number | `qport` (from the name) | `qport` (from the name) | `qport`, 0 from the name (`net/remote.cpp`) | the classic layer's |
 | Floating items still | none | `cl_nobob` (the picture's `items_still`, `client/world_models.cpp`) | its own | its own |
-| The client's own port | `net_clientport` (its spelling `cl_net_clientport`), every game's | `net_clientport`, moved at once (`q1/net/qw_remote.cpp`'s `own_port`) | the classic layer's | the classic layer's |
+| The client's own port | `net_clientport` (its spelling `cl_net_clientport`), every game's | `net_clientport`, moved at once (`net/remote.cpp`'s `own_port`) | the classic layer's | the classic layer's |
 | The console's picture | the pack's `conback` | `con_background`, a picture under `pics/` (`menu/classic_console.hpp`) | its own | its own |
 | The console's stamps | `con_timestamps` on chat lines (`client/chat_lines.hpp`) | its own `con_timestamps` on every line, `con_timestampsformat`, `con_timestampscolor` (`console/view.hpp`'s stamps) | its own | its own |
 | Tab in the console | ours: the top suggestion | `com_completion_mode`, `com_completion_treshold`: the shared part, the matches listed (`console/view.hpp`'s `list_mode`) | its own | its own |
@@ -66,7 +66,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | The menus' size | the largest whole number that fits | `ui_scale` 1..10 that many times (`menu/classic_art.hpp`'s `scale`) | its own | its own |
 | The sound device | `s_device`, `s_devices` lists them (`platform/window_cvars.hpp`, every game) | `al_device` its spelling | the engine's | the engine's |
 | No sound | `s_enable` 0 (`platform/window_cvars.hpp`, every game) | the same | the engine's | the engine's |
-| IPv6 servers | `connect [addr]:port` from an IPv6 socket (`q1/net/qw_remote.cpp`) | `net_ipv6` 0 refuses one, `net_ip6` the socket's address | the same join | the same join |
+| IPv6 servers | `connect [addr]:port` from an IPv6 socket (`net/remote.cpp`) | `net_ipv6` 0 refuses one, `net_ip6` the socket's address | the same join | the same join |
 | Particles' size, shape, blend | each as made, a soft capsule, laid over | `gl_partscale` (grown with depth), `gl_partshape`, `gl_partstyle` (`render/particles.hpp`'s ParticleShape, `additive`) | as made | as made |
 | Beams, sky, textures, fog | the look's own | `gl_beamstyle`, `gl_drawsky`, `gl_bilerp_skies`, `gl_saturation`, `gl_invert`, `r_anisotropy`, `gl_fog` (`shooters_edge/q2/defs/q2_fx_switches.hpp`) | the look's own | the look's own |
 | Under water | the view breathes (`r_waterwarp`) | also `gl_waterwarp`, the view rippled (`render/post.hpp`'s PostRipple) | `r_waterwarp` | `r_waterwarp` |
@@ -109,7 +109,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Two ears for headphones (`s_hrtf`, Quake II's `al_hrtf`): the far ear later, softer and duller | Quake II's later client | `engine/audio/synth.hpp`'s `binaural`, `client/room_ear.hpp` |
 | The folder the game writes in (`+set fs_homedir`) | Quake II's later client, any game's here | `client/take_in.hpp` |
 | A hit's flash as a frame round the view's edge (`v_damagecshift_frac`; Quake 0, its flat flash) | Quake II's later client, every classic game's here | `engine/render/post.hpp`'s `set_post_edge_blend`, `app/look.hpp`'s `toned_tints`, `q2/server/q2_blend.hpp` |
-| The user info sent again the moment a setting in it changes (name, skin, hand, fov, msg) | Quake II's later client; Quake's colours, rate and password before | `q2/net/q2_remote.hpp`'s `q2_user_info_moved`, `q1/net/qw_remote.cpp`'s `user_info_step` |
+| The user info sent again the moment a setting in it changes (name, skin, hand, fov, msg) | Quake II's later client; Quake's colours, rate and password before | `q2/net/q2_remote.hpp`'s `q2_user_info_moved`, `net/remote.cpp`'s `user_info_step` |
 | Typed history kept to a length (`con_history`) | Quake II's client | `engine/console/view.hpp` |
 | The string commands (`alias_in`, `cvar_in`, `set_bind_str`, `hash` ...), `msg_trigger` levels, `$triggermatch` | Quake's later clients | `engine/console/script_strings.cpp`, `script.cpp` |
 | Alias arguments `$0`, `$@`, `${1-3}`, `%1`; `if ... eq/ne/isin` | Quake II's later client | `engine/console/lex.cpp`, `script.cpp` |

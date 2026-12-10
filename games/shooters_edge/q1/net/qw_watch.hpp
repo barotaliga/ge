@@ -7,7 +7,7 @@
 // with the request again and the response, and reads the records after `BEGIN` as a multiview
 // recording that grows: whole frames only are handed to the demo reader (client/demo.hpp), so it
 // never meets a frame half come. The window draws the match as it draws a joined game
-// (qw_remote.hpp's `watch` branch: the same view, sounds and lines, riding the lowest player
+// (remote.hpp's `watch` branch: the same view, sounds and lines, riding the lowest player
 // playing).
 //
 // Up from the viewer: what it says (`say <text>`), sent as the stream protocol's command.

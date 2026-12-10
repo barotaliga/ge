@@ -109,6 +109,29 @@ Q3PictureLook q3_muzzle_smoke_look(float age);      // a shotgun's smoke: one si
 ge::shooter::Vec3f q3_muzzle_smoke_at(const ge::shooter::Vec3f& from, int32_t age_ms);
 Q3PictureLook q3_drip_look(float age);  // blood dripped from a piece of a body
 
+// A mote that drifts as it thins, a bubble risen from what passed under water or a ring wound
+// round a rail: where it starts, how it drifts (units a second) and how long it lasts.
+struct Q3Mote {
+  ge::shooter::Vec3f at, drift;
+  int32_t life_ms = 0;
+};
+// The bubbles along `from` to `to`, one every `spacing` units from a start the `seed` picks
+// within the first space; each drifts a little and rises.
+std::vector<Q3Mote> q3_bubbles_along(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to,
+                                     float spacing, uint32_t seed);
+Q3PictureLook q3_bubble_look(float age);  // one size, thinning
+// The rings wound round a rail from `from` (its muzzle) to `to` with `cg_oldRail` 0: one every
+// other step of 5 units from 20 out, each turned a tenth of a turn on from the last round the
+// line, 4 units out from it and drifting outward, the farther ones lasting longer.
+std::vector<Q3Mote> q3_rail_rings(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to);
+// A spark thrown off a plasma ball at `origin` turned by `angles` (its own forward, left and up)
+// with `cg_oldPlasma` 0, each frame: from just off the ball, flung mostly up and ahead, a tenth as
+// fast in water (`wet`), falling under gravity for 600 ms; `seed` picks its way.
+Q3Mote q3_plasma_spark(const ge::shooter::Vec3f& origin, const ge::shooter::Vec3f& angles,
+                       uint32_t seed, bool wet);
+// Where a mote that `falls` is `age_ms` after it started.
+ge::shooter::Vec3f q3_mote_at(const Q3Mote& mote, int32_t age_ms, bool falls);
+
 // How far along `from` to `to` a line first meets a standing body's box about `origin` (mins
 // and maxs about it), 0 to 1; 1: it passes the box by. A line that starts inside meets it at 0.
 float q3_line_meets_box(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to,
@@ -124,10 +147,19 @@ struct Q3LineCut {
 Q3LineCut q3_line_cut(ge::brush::BrushTracer* world, const Q3Scene& scene, const Q3SceneLine& line);
 
 // A picture `radius` to each side, turned `degrees` in its own plane, facing `eye`: one mesh of
-// four vertices added to `list`.
+// four vertices added to `list`. `tall` times `radius` above and below (negative: upside down).
 void add_q3_picture(ge::classic::app::Q3MeshList& list, const ge::brush::app::SceneEye& eye,
                     const ge::shooter::Vec3f& at, float radius, float degrees,
-                    ge::brush::app::PlacedMesh mesh);
+                    ge::brush::app::PlacedMesh mesh, float tall = 1);
+
+// A rocket's burst played as a film of pictures with `cg_oldRocket` 0: which of its frames shows
+// `age_ms` after it began (-1: it is over), and its half width and half height then.
+inline constexpr int32_t kQ3RocketFilmFrames = 23;
+struct Q3FilmFrame {
+  int32_t frame = -1;
+  float half_wide = 0, half_tall = 0;
+};
+Q3FilmFrame q3_rocket_film(int32_t age_ms);
 
 class Q3EffectMeshes {
  public:
@@ -163,6 +195,14 @@ class Q3EffectMeshes {
     bool muzzle = false;  // a shotgun's smoke: one size, rising as it thins
     bool still = false;   // a jump pad's smoke: one size, standing where it was thrown from
     bool haste = false;   // haste's puff at the feet: solid at first, widening as it clears
+    bool mote = false;    // a bubble or a rail's ring, drifting by `drift` as it thins
+    int32_t mote_material = -1;
+    float mote_radius = 0, mote_alpha = 1;  // its alpha when new, 0..1
+    bool mote_falls = false;                // under gravity
+    bool film = false;                      // a rocket's burst played as pictures
+    float film_roll = 0;                    // degrees the film is turned in its own plane
+    std::array<uint8_t, 3> mote_rgb{255, 255, 255};
+    ge::shooter::Vec3f drift{};
   };
   struct Plum {
     int32_t score = 0, born_ms = 0;
@@ -176,6 +216,10 @@ class Q3EffectMeshes {
   void fall(const ge::brush::Map& map);
   void effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms);
   void puff(Draw& d, const Kept& kept);
+  void bubbles(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to, float spacing);
+  void rail_rings(const Q3SceneEffect& rail);
+  void plasma_sparks(const Q3Scene& scene);
+  void wet_bubbles(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to);
   void drip(Draw& d, const Kept& kept);
   void line(Draw& d, const Q3SceneLine& line, bool begins);
 
@@ -185,7 +229,8 @@ class Q3EffectMeshes {
   struct Materials {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
-    int32_t muzzle_smoke = -1, tracer = -1, haste = -1;
+    int32_t muzzle_smoke = -1, tracer = -1, bubble = -1, rings = -1, haste = -1;
+    std::array<int32_t, kQ3RocketFilmFrames> film{};
     // The pace a rocket's and a grenade's fireball play at (their material's, br::Material::pace):
     // the ball lives that much less long, so its last frame is its end.
     float rocket_pace = 1, grenade_pace = 1;

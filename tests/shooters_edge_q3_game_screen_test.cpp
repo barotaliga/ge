@@ -688,6 +688,65 @@ TEST(the_zoom_eases_the_lens_over_150_ms_each_way) {
   CHECK(ge::classic::q3_zoom_lens(30, 90, -1) == 90 && ge::classic::q3_zoom_lens(30, 90, 1) == 90);
 }
 
+TEST(the_games_third_person_names_set_our_chase_camera) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  bool chase = false;
+  double dist = 100, angle = 0;
+  v.add({.name = "sv_cheats", .fallback = "0", .kind = ge::console::CvarKind::boolean});
+  v.bind({.name = "cam_chase",
+          .fallback = "0",
+          .flags = ge::console::kCheat,
+          .kind = ge::console::CvarKind::boolean},
+         &chase);
+  v.bind({.name = "cam_dist", .fallback = "100", .flags = ge::console::kArchive, .max = 1000},
+         &dist);
+  v.bind({.name = "cam_chase_angle", .fallback = "0", .min = -360, .max = 360}, &angle);
+  v.set_layer("game:q3");
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  CHECK(dist == 40);  // the game's own distance
+  // Seen from behind with no cheats on: this game allows it.
+  c.execute("cg_thirdPerson 1\n");
+  CHECK(chase);
+  // Its range and angle are cheats; with cheats on they set ours, the angle turned round.
+  c.execute("cg_thirdPersonRange 80\n");
+  CHECK(dist == 40);
+  v.set("sv_cheats", "1", ge::console::Source::local);
+  c.execute("cg_thirdPersonRange 80; cg_thirdPersonAngle 90\n");
+  CHECK(dist == 80 && angle == -90);
+}
+
+TEST(start_orbit_sets_the_camera_circling_for_a_developer_and_stops_it) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  bool chase = false;
+  double dist = 100, angle = 0;
+  v.add({.name = "developer", .fallback = "0", .kind = ge::console::CvarKind::boolean});
+  v.bind({.name = "cam_chase", .fallback = "0", .kind = ge::console::CvarKind::boolean}, &chase);
+  v.bind({.name = "cam_dist", .fallback = "100", .max = 1000}, &dist);
+  v.bind({.name = "cam_chase_angle", .fallback = "0", .min = -360, .max = 360}, &angle);
+  v.set_layer("game:q3");
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  c.execute("startOrbit\n");  // not a developer: nothing
+  CHECK(!chase && !v.find("cg_cameraOrbit")->on());
+  c.execute("developer 1; cam_dist 30; startOrbit\n");
+  CHECK(chase && dist == 100 && v.find("cg_cameraOrbit")->number == 5);
+  // A step every 50 ms of game time, the camera turning the game's way round.
+  int next = 0;
+  client::q3_orbit_step(v, 1000, next);
+  CHECK(angle == -5 && next == 1050);
+  client::q3_orbit_step(v, 1040, next);
+  CHECK(angle == -5);
+  client::q3_orbit_step(v, 1060, next);
+  CHECK(angle == -10);
+  for (int t = 1200; t < 8000; t += 60) client::q3_orbit_step(v, t, next);
+  CHECK(angle > -360 && angle <= 0);  // kept within a turn
+  c.execute("startOrbit\n");
+  CHECK(!chase && !v.find("cg_cameraOrbit")->on());
+}
+
 TEST(the_games_lens_and_its_zoom_set_ours) {
   ge::console::Console c;
   ge::console::Cvars& v = c.cvars();

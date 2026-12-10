@@ -793,7 +793,7 @@ bit) among their messages. Without the header and the voice messages it is a pla
   `messagemode2`, `messagemode3`) or in the console. A `say` the rules take nothing of (the
   Quake II's have no chat) is routed by the server's own chat. `make lab LAB=se-talk ARGS="--basedir=<folder> --map=dm6"`
   pictures who hears a talker from above.
-- **The window joined to a server** (`connect`, `q1/net/qw_remote.hpp`) asks for voice with
+- **The window joined to a server** (`connect`, `net/remote.hpp`) asks for voice with
   `cl_voip 1` and hears what the server routes to the player through the same players, its own
   voice left out; while a voice key is held the microphone is sent. The live recording it reads
   (`ClientRecorder::live`) keeps the voices with no header; a file it records is unchanged.

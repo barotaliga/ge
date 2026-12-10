@@ -1,4 +1,4 @@
-// Tests: the player's input beside a joined QuakeWorld recording (q1/net/qw_match_record.hpp's
+// Tests: the player's input beside a joined QuakeWorld recording (net/match_record.hpp's
 // `remote_keep_sent`, `remote_write_inputs`). Each command sent is kept with the pointer's counts
 // since the one before; at `stop` the recording is packed beside it as `.ged`, its commands track
 // listing the recorder's commands, each with the counts while it was made, matched by what it
@@ -18,8 +18,8 @@
 #include "replay/commands.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_write.hpp"
-#include "shooters_edge/q1/net/qw_match_record.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/match_record.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;

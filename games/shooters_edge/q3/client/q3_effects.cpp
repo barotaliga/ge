@@ -118,6 +118,14 @@ void tracer(const Q3EffectAsk& ask, int32_t now, std::vector<Q3LiveEffect>& live
   live.push_back(e);
 }
 
+// A bullet's mark keeps the muzzle it left, for its way under water, as its tracer does: only
+// while tracers may be drawn.
+void from_muzzle(const Q3EffectAsk& ask, Q3LiveEffect& e) {
+  if (!ask.has_muzzle || !(ask.tracer_chance > 0)) return;
+  e.shown.from_muzzle = true;
+  e.shown.to = ask.muzzle;
+}
+
 }  // namespace
 
 void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3LiveEffect>& live) {
@@ -125,6 +133,7 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
     case gc::kQ3EvBulletHitWall:
       tracer(ask, now_ms, live);
       burst(gc::kQ3Machinegun, ask, now_ms, live);
+      from_muzzle(ask, live.back());
       break;
     case gc::kQ3EvMissileMiss:
     case gc::kQ3EvMissileMissMetal:
@@ -136,6 +145,7 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
     case gc::kQ3EvBulletHitFlesh:
       tracer(ask, now_ms, live);
       live.push_back(blood(ask, ask.parm, now_ms));
+      from_muzzle(ask, live.back());
       break;
     case gc::kQ3EvMissileHit:
       live.push_back(blood(ask, ask.other, now_ms));

@@ -8,7 +8,7 @@
 //   `sesv +set fs_basegame <id>` runs it, and the reference manual's pass for it.
 // - **Its TV node**: `setv +set fs_basegame <id>` relays the module's own protocol's server, or
 //   plays one of its recordings round and round (`tv_open`), behind four calls.
-// - **Joining its servers from the window** (`remote_*`): the window's remote (qw_remote.hpp)
+// - **Joining its servers from the window** (`remote_*`): the window's remote (remote.hpp)
 //   joins a server of the module's own protocol when the window plays that game, and asks the row
 //   for what differs: its start, its step, its stop, a command, the line under the loading screen,
 //   the voice, the user info, a weapon key's command, its console commands and settings, its
