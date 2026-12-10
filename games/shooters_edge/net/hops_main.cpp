@@ -2,11 +2,12 @@
 // player's client and a server as a process of its own, so any client (ours or an existing one)
 // goes through it. `SE_HOP` (set by the CMake target) picks the binary:
 //
-//   sefwd   a forward (engine/forward with the QuakeWorld face, qw_forward.hpp: the route in the
-//           connect's `prx`), or a fixed route to one server (fixed.hpp)
+//   sefwd   a forward (engine/forward with the home game's face, `NetModule::forward`: Quake's
+//           routes by the connect's `prx`), or a fixed route to one server (fixed.hpp)
 //   seproxy the near or far proxy (engine/proxy), or both with a lossy link between them
-//   setv    a TV node (qw_tv.hpp) relaying a server's stream port to QuakeWorld viewers, or with
-//           +set fs_basegame q2: Quake II's TV (q2_tv_relay.hpp, q2_tv_demo.hpp)
+//   setv    a TV node: the game's own (`NetModule::tv_open`; +set fs_basegame <id>, else the home
+//           game's: Quake's in q1_tv.hpp, Quake II's in q2_tv_relay.hpp and q2_tv_demo.hpp), or a
+//           playlist of recordings (client/tv_playlist_host.hpp)
 //
 // Each runs on the wall clock, a frame every millisecond, until stopped or `--seconds`, and writes
 // a status line every `--status` seconds.
@@ -84,11 +85,6 @@
 #include "proxy/proxy.hpp"
 #include "shooters_edge/client/tv_playlist_host.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q1/net/q1_tv_netgame.hpp"
-#include "shooters_edge/q1/net/qw_forward.hpp"
-#include "shooters_edge/q1/net/qw_tv.hpp"
-#include "shooters_edge/q1/net/qw_tv_recording.hpp"
-#include "shooters_edge/q1/net/qw_watch_tv.hpp"
 #include "webtransport/forward.hpp"
 
 namespace sn = shooters_edge::net;
@@ -187,19 +183,38 @@ void usage() {
       "  [--copies=3] [--name=<name>] [--seconds=<n>, 0 until stopped] [--status=10]\n");
 }
 
+// "host[:port]", the home game's server port when none; false when it is no address.
+bool destination(const std::string& text, gn::Address& out) {
+  if (text.empty()) return false;
+  if (gn::parse_address(text, out)) return out.port != 0;
+  const sn::NetModule* home = sn::home_net_module();
+  const size_t colon = text.rfind(':');
+  std::string host = text;
+  int port = home != nullptr ? home->port : 0;
+  if (colon != std::string::npos) {
+    host = text.substr(0, colon);
+    port = std::atoi(text.c_str() + colon + 1);
+  }
+  if (port < 1 || port > 65535) return false;
+  if (gn::parse_address(host + ":" + std::to_string(port), out)) return true;
+  return gn::resolve_ipv4(host, static_cast<uint16_t>(port), out, nullptr);
+}
+
 bool addresses(const std::string& list, std::vector<gn::Address>& out) {
   size_t at = 0;
   while (at <= list.size()) {
     const size_t end = std::min(list.find(',', at), list.size());
     if (end > at) {
       gn::Address a;
-      if (!sn::qw_destination(list.substr(at, end - at), a)) return false;
+      if (!destination(list.substr(at, end - at), a)) return false;
       out.push_back(a);
     }
     at = end + 1;
   }
   return !out.empty();
 }
+
+constexpr int kForwardPort = 30000;  // a forward's port when neither --port nor its game gives one
 
 bool open_upstream(gn::Transport& out) {
   return gn::open_udp_transport(out, gn::ipv4(0, 0, 0, 0, 0), nullptr);
@@ -261,29 +276,19 @@ struct Hops {
   gn::Transport fwd_port, near_client, near_link, far_link;
   gn::FakeLink near_fake, far_fake;
   fw::Forward fwd;
-  ge::webtransport::WebForward web;  // pages' sessions, when --webtransport
-  fw::WsForward ws;                  // pages' links, when --websocket
-  gn::MasterBeat beat;               // the forward listed at --master's masters
-  sn::QwFace face;
+  ge::webtransport::WebForward web;           // pages' sessions, when --webtransport
+  fw::WsForward ws;                           // pages' links, when --websocket
+  gn::MasterBeat beat;                        // the forward listed at --master's masters
+  const sn::NetModule* fwd_module = nullptr;  // the game whose face routes the forward's clients
+  void* fwd_face = nullptr;                   // its face (ModuleForward), when no --server
   fw::FixedFace fixed;
   px::ProxyNear near;
   px::ProxyFar far;
-  sn::TvNode tv;
-  sn::WatchTv watch;                           // --watch: a spectator's view broadcast live
   shooters_edge::client::PlaylistTv playlist;  // --playlist: recordings on a shared clock
   bool has_playlist = false;
-  sn::ModuleTv module_tv;  // a game module's own TV (fs_basegame <id>), when open
-  gn::Transport qw_face;   // tv --demo: the face for QuakeWorld clients fed from a recording
-  sn::QwTvUdp cl_demo_face;
-  gn::Transport nq_face;  // tv --demo: the netgame face for single-player clients
-  sn::NetgameTv nq;
-  bool has_nq = false;
-  sn::UdpTvRecording cl_demo;
-  sn::UdpTvMultiview cl_mv;  // --demo=<file.mvd>: every player's view on request
-  bool cl_multiview = false;
-  bool forward = false, has_near = false, has_far = false, has_tv = false;
+  sn::ModuleTv module_tv;  // the game's TV (fs_basegame <id>, else the home game's), when open
+  bool forward = false, has_near = false, has_far = false;
   bool has_web = false, has_ws = false, beating = false, fixed_route = false;
-  bool has_cl_demo = false, has_watch = false;
 };
 
 std::string status_line(const Hops& h) {
@@ -293,9 +298,8 @@ std::string status_line(const Hops& h) {
          std::to_string(h.fixed.clients) + ", proven " + std::to_string(h.fixed.proven) +
          ", answers held back " + std::to_string(h.fixed.held_back) + ". ";
   else if (h.forward)
-    s += "forward: clients " + std::to_string(h.fwd.clients.size()) + ", accepted " +
-         std::to_string(h.face.counts.accepted) + ", refused " +
-         std::to_string(h.face.counts.refused) + ". ";
+    s += "forward: clients " + std::to_string(h.fwd.clients.size()) + ", " +
+         h.fwd_module->forward.counts(h.fwd_face) + ". ";
   if (h.has_web) {
     uint64_t up = 0, down = 0;
     for (const auto& c : h.web.fwd.clients) {
@@ -339,33 +343,8 @@ std::string status_line(const Hops& h) {
   if (h.near_fake.lost + h.far_fake.lost > 0)
     s += "link frames lost " + std::to_string(h.near_fake.lost) + " up, " +
          std::to_string(h.far_fake.lost) + " down. ";
-  if (h.has_tv)
-    s += "tv: viewers " + std::to_string(sn::tv_watching(h.tv)) + ", records " +
-         std::to_string(h.tv.counts.records) + ", released " +
-         std::to_string(h.tv.counts.released) + ". ";
   if (h.module_tv.node != nullptr) s += h.module_tv.status(h.module_tv.node);
-  if (h.has_cl_demo && h.cl_multiview) {
-    int views = 0;
-    for (const auto& v : h.cl_mv.views) views += v.on ? 1 : 0;
-    s += "tv: multiview recording, views converting " + std::to_string(views) + ", started " +
-         std::to_string(h.cl_mv.started) + ", let go " + std::to_string(h.cl_mv.let_go) +
-         ", rounds " + std::to_string(h.cl_mv.rounds) + (h.cl_mv.ended ? " (ended)" : "") +
-         (h.cl_mv.autotrack ? ", following slot " + std::to_string(h.cl_mv.tracked) + " (cuts " +
-                                  std::to_string(h.cl_mv.cuts) + ")"
-                            : "") +
-         ", viewers " + std::to_string(sn::udp_tv_viewers(h.cl_demo_face)) + ". ";
-  } else if (h.has_cl_demo) {
-    s += "tv: recording packets " + std::to_string(h.cl_demo.packets) + ", rounds " +
-         std::to_string(h.cl_demo.rounds) + (h.cl_demo.ended ? " (ended)" : "") + ", viewers " +
-         std::to_string(sn::udp_tv_viewers(h.cl_demo_face)) + ". ";
-  }
-  if (h.has_watch) s += sn::watch_tv_status(h.watch) + ". ";
   if (h.has_playlist) s += shooters_edge::client::playlist_tv_status(h.playlist) + ". ";
-  if (h.has_nq)
-    s += "netgame tv: frames " + std::to_string(h.nq.frames) + ", rounds " +
-         std::to_string(h.nq.rounds) + ", viewers " +
-         std::to_string(sn::udp_tv_netgame_viewers(h.nq)) + sn::udp_tv_netgame_following(h.nq) +
-         ". ";
   return s;
 }
 
@@ -411,14 +390,13 @@ int run(int argc, char** argv) {
       const std::string n = argv[i + 2];
       i += 2;
       o.kind = "tv";
-      if (n != "q1") {
-        o.module = sn::net_module(n);
-        if (o.module == nullptr) {
-          std::string ids = "q1";
-          for (const sn::NetModule* m : sn::net_modules()) ids.append(", ").append(m->id);
-          return fail("fs_basegame " + n + " is no game in this build",
-                      "+set fs_basegame with one of " + ids);
-        }
+      o.module = sn::net_module(n);
+      if (o.module == nullptr) {
+        std::string ids;
+        for (const sn::NetModule* m : sn::net_modules())
+          ids.append(ids.empty() ? "" : ", ").append(m->id);
+        return fail("fs_basegame " + n + " is no game in this build",
+                    "+set fs_basegame with one of " + ids);
       }
     } else if (flag(a, "master", v)) {
       if (!addresses(v, o.masters))
@@ -429,11 +407,10 @@ int run(int argc, char** argv) {
     } else if (a == "--open") {
       o.open = true;
     } else if (flag(a, "server", v)) {
-      if (!sn::qw_destination(v, o.server))
-        return fail("--server=" + v + " is no address", "host:port");
+      if (!destination(v, o.server)) return fail("--server=" + v + " is no address", "host:port");
       o.has_server = true;
     } else if (kHop == Hop::tv && flag(a, "watch", v)) {
-      if (!sn::qw_destination(v, o.watch))
+      if (!destination(v, o.watch))
         return fail("--watch=" + v + " is no address", "--watch=<server host:port>");
       o.has_watch = true;
     } else if (kHop == Hop::tv && flag(a, "playlist", v)) {
@@ -458,7 +435,7 @@ int run(int argc, char** argv) {
       if (o.web <= 0 || o.web > 65535)
         return fail("--web=" + v + " is no port", "--web=<tcp port>");
     } else if (flag(a, "far", v)) {
-      if (!sn::qw_destination(v, o.far)) return fail("--far=" + v + " is no address", "host:port");
+      if (!destination(v, o.far)) return fail("--far=" + v + " is no address", "host:port");
       o.has_far = true;
     } else if (flag(a, "copies", v)) {
       o.copies = std::atoi(v.c_str());
@@ -486,13 +463,20 @@ int run(int argc, char** argv) {
       return fail("unknown argument '" + a + "'", std::string(kBinary) + " --help");
     }
   }
+  if (o.module == nullptr) o.module = sn::home_net_module();  // no fs_basegame: the home game's
   auto owned = std::make_unique<Hops>();
   Hops& h = *owned;
   std::string error;
   if (o.kind == "forward") {
     if (o.allow.empty() && !o.open && !o.has_server)
       return fail("a forward reaches only what it allows", "--allow=<host:port,...> or --open");
-    const gn::Address bind = at(o.bind, o.port > 0 ? o.port : sn::kForwardPort);
+    h.fwd_module = sn::home_net_module();
+    const sn::ModuleForward* face = h.fwd_module != nullptr ? &h.fwd_module->forward : nullptr;
+    if (!o.has_server && (face == nullptr || face->attach == nullptr))
+      return fail("no game in this build routes a forward's clients by their connect",
+                  "--server=<host:port>: every client to that server");
+    const int fwd_port = face != nullptr && face->port > 0 ? face->port : kForwardPort;
+    const gn::Address bind = at(o.bind, o.port > 0 ? o.port : fwd_port);
     if (!gn::open_udp_transport(h.fwd_port, bind, &error))
       return fail("the forward's socket did not open on " + gn::to_string(bind) + ": " + error,
                   "pick a free --port");
@@ -511,7 +495,8 @@ int run(int argc, char** argv) {
       std::printf("forward on %s, every client to %s\n", gn::to_string(bind).c_str(),
                   gn::to_string(o.server).c_str());
     } else {
-      sn::qw_forward_attach(h.fwd, h.face);
+      h.fwd_face = face->face_new();
+      face->attach(h.fwd, h.fwd_face);
       std::printf("forward on %s\n", gn::to_string(bind).c_str());
     }
     if (o.webtransport > 0) {
@@ -637,71 +622,6 @@ int run(int argc, char** argv) {
                 h.playlist.host.tv.playlist.entries.size(), h.playlist.host.tv.shelf.size(),
                 o.web > 0 ? (", browsers on tcp " + std::to_string(o.web)).c_str() : "",
                 o.masters.empty() ? "" : ", listed at the masters");
-  } else if (o.kind == "tv" && o.module == nullptr && o.has_watch) {
-    sn::WatchTvConfig wc;
-    if (!o.name.empty()) wc.name = o.name;
-    wc.server_password = o.server_password;
-    wc.delay_s = o.delay;
-    wc.web_port = static_cast<uint16_t>(o.web);
-    wc.masters = o.masters;
-    wc.seed = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
-    const gn::Address bind = at(o.bind, o.port > 0 ? o.port : 27900);
-    if (!sn::watch_tv_open(h.watch, bind, o.watch, wc, error))
-      return fail("the TV node did not open on " + gn::to_string(bind) + ": " + error,
-                  "pick a free --port (and --web)");
-    h.has_watch = true;
-    std::printf("tv on %s, watching %s, %.0f s behind%s%s\n", gn::to_string(bind).c_str(),
-                gn::to_string(o.watch).c_str(), o.delay,
-                o.web > 0 ? (", browsers on tcp " + std::to_string(o.web)).c_str() : "",
-                o.masters.empty() ? "" : ", listed at the masters");
-  } else if (o.kind == "tv" && o.module == nullptr && !o.demo.empty()) {
-    std::ifstream in(o.demo, std::ios::binary);
-    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
-                               std::istreambuf_iterator<char>());
-    if (bytes.empty())
-      return fail("the recording " + o.demo + " did not open",
-                  "name a client recording that exists");
-    // A multiview recording: every player's view on request, converted while watched.
-    std::string why;
-    const shooters_edge::client::AutotrackSettings track = sn::tv_autotrack_settings();
-    const std::vector<uint8_t> bytes_kept = bytes;  // the netgame face opens its own
-    h.cl_multiview =
-        sn::udp_tv_multiview_open(h.cl_mv, bytes, 8, true, why, o.autotrack ? &track : nullptr);
-    if (!h.cl_multiview && !sn::udp_tv_recording_open(h.cl_demo, std::move(bytes), true, error))
-      return fail(o.demo + ": " + error,
-                  "name a client recording, a single-player recording or a multiview recording");
-    const gn::Address bind = at(o.bind, o.port > 0 ? o.port : 27900);
-    if (!gn::open_udp_transport(h.qw_face, bind, &error))
-      return fail("the TV's socket did not open on " + gn::to_string(bind) + ": " + error,
-                  "pick a free --port");
-    sn::UdpTvConfig fc;
-    fc.name = o.name.empty() ? "Shooter's Edge TV" : o.name;
-    fc.password = o.password;
-    sn::udp_tv_start(h.cl_demo_face, h.qw_face, fc, h.cl_multiview ? 8 : 1);
-    h.cl_demo_face.views_on_request = h.cl_multiview;
-    h.has_cl_demo = true;
-    std::printf("tv on %s, playing %s round and round to QuakeWorld clients\n",
-                gn::to_string(bind).c_str(), o.demo.c_str());
-    if (o.netgame_port > 0) {  // the same recording to single-player clients, as a netgame
-      std::string nq_error;
-      const gn::Address nq_bind = at(o.bind, o.netgame_port);
-      if (!sn::udp_tv_netgame_open(h.nq, bytes_kept, true, nq_error)) {
-        std::printf("no netgame for single-player clients: %s\n", nq_error.c_str());
-      } else if (!gn::open_udp_transport(h.nq_face, nq_bind, &nq_error)) {
-        std::printf(
-            "no netgame for single-player clients: the socket did not open on %s: %s "
-            "(pick a free --netgame-port, or 0 for none)\n",
-            gn::to_string(nq_bind).c_str(), nq_error.c_str());
-      } else {
-        sn::NetgameTvConfig nc;
-        nc.name = fc.name;
-        nc.convert_in_background = true;  // a new view never holds up the play
-        sn::udp_tv_netgame_start(h.nq, h.nq_face, nc);
-        h.has_nq = true;
-        std::printf("netgame on %s for single-player clients: connect \"<host>:%d\"\n",
-                    gn::to_string(nq_bind).c_str(), o.netgame_port);
-      }
-    }
   } else if (o.kind == "tv" && o.module != nullptr) {
     sn::TvOpen to;
     to.bind = at(o.bind, o.port > 0 ? o.port : o.module->tv_port);
@@ -715,6 +635,9 @@ int run(int argc, char** argv) {
     to.delay_s = o.delay;
     to.masters = o.masters_given;
     to.demo = o.demo;
+    to.web_port = o.web;
+    to.autotrack = o.autotrack;
+    if (o.netgame_port > 0) to.netgame_bind = at(o.bind, o.netgame_port);
     if (!o.demo.empty()) {
       std::ifstream in(o.demo, std::ios::binary);
       to.demo_bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
@@ -725,20 +648,7 @@ int run(int argc, char** argv) {
     if (!o.module->tv_open(to, h.module_tv, said, error, next)) return fail(error, next);
     std::printf("%s\n", said.c_str());
   } else if (o.kind == "tv") {
-    if (!o.has_server)
-      return fail("a TV node relays one server's stream port", "--server=<host:port>");
-    sn::TvConfig tc;
-    tc.name = o.name.empty() ? "tv" : o.name;
-    tc.server_password = o.server_password;
-    tc.password = o.password;
-    tc.delay_s = o.delay;
-    const gn::Address bind = at(o.bind, o.port > 0 ? o.port : 27900);
-    if (!sn::tv_open(h.tv, bind, o.server, tc, error))
-      return fail("the TV node did not open on " + gn::to_string(bind) + ": " + error,
-                  "pick a free --port");
-    h.has_tv = true;
-    std::printf("tv on %s, relaying %s\n", gn::to_string(h.tv.listener.local).c_str(),
-                gn::to_string(o.server).c_str());
+    return fail("this build has no game with a TV", "build it with a game in SE_GAMES");
   } else {
     return fail("no hop '" + o.kind + "'", std::string(kBinary) + " --help");
   }
@@ -747,7 +657,7 @@ int run(int argc, char** argv) {
   std::signal(SIGTERM, on_signal);
   const auto start = std::chrono::steady_clock::now();
   double next_status = o.status;
-  size_t tv_log = 0, face_log = 0, web_log = 0, ws_log = 0;
+  size_t tv_log = 0, web_log = 0, ws_log = 0;
   std::vector<std::string> module_log;  // a game module's TV's new lines this pass
   while (g_stop == 0) {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -769,35 +679,16 @@ int run(int argc, char** argv) {
     }
     if (h.has_near) px::proxy_near_update(h.near, now_us);
     if (h.has_far) px::proxy_far_update(h.far, now_us);
-    if (h.has_tv) {
-      sn::tv_update(h.tv, now);
-      for (; tv_log < h.tv.log.size(); tv_log++) std::printf("tv: %s\n", h.tv.log[tv_log].c_str());
-    }
     if (h.module_tv.node != nullptr) {
       module_log.clear();
       h.module_tv.update(h.module_tv.node, now_us, module_log);
       for (const std::string& line : module_log) std::printf("tv: %s\n", line.c_str());
-    }
-    if (h.has_cl_demo) {
-      if (h.cl_multiview)
-        sn::udp_tv_multiview_update(h.cl_mv, h.cl_demo_face, now_us);
-      else
-        sn::udp_tv_recording_update(h.cl_demo, h.cl_demo_face, now_us);
-      sn::udp_tv_frame(h.cl_demo_face, now_us);
-      for (; face_log < h.cl_demo_face.log.size(); face_log++)
-        std::printf("tv: %s\n", h.cl_demo_face.log[face_log].c_str());
-    }
-    if (h.has_watch) {
-      sn::watch_tv_update(h.watch, now_us);
-      for (; tv_log < h.watch.log.size(); tv_log++)
-        std::printf("tv: %s\n", h.watch.log[tv_log].c_str());
     }
     if (h.has_playlist) {
       shooters_edge::client::playlist_tv_update(h.playlist, now_us);
       for (; tv_log < h.playlist.log.size(); tv_log++)
         std::printf("tv: %s\n", h.playlist.log[tv_log].c_str());
     }
-    if (h.has_nq) sn::udp_tv_netgame_frame(h.nq, now_us);
     if (o.status > 0 && now >= next_status) {
       next_status += o.status;
       std::printf("%.0f s: %s\n", now, status_line(h).c_str());
@@ -813,16 +704,10 @@ int run(int argc, char** argv) {
     gn::master_beat_stop(h.beat, h.fwd_port, end_us);
   }
   if (h.forward) fw::forward_close(h.fwd);
+  if (h.fwd_face != nullptr) h.fwd_module->forward.face_free(h.fwd_face);
   if (h.has_web) ge::webtransport::web_forward_close(h.web);
   if (h.has_ws) fw::ws_forward_close(h.ws);
   if (h.has_far) px::proxy_far_close(h.far);
-  if (h.has_tv) sn::tv_close(h.tv);
-  if (h.has_watch) {
-    const int64_t end_us = std::chrono::duration_cast<std::chrono::microseconds>(
-                               std::chrono::steady_clock::now() - start)
-                               .count();
-    sn::watch_tv_close(h.watch, end_us);
-  }
   if (h.has_playlist) {
     const int64_t end_us = std::chrono::duration_cast<std::chrono::microseconds>(
                                std::chrono::steady_clock::now() - start)
@@ -830,13 +715,6 @@ int run(int argc, char** argv) {
     shooters_edge::client::playlist_tv_close(h.playlist, end_us);
   }
   if (h.module_tv.node != nullptr) h.module_tv.close(h.module_tv.node);
-  if (h.has_cl_demo) sn::udp_tv_stop(h.cl_demo_face);
-  if (h.has_nq) {
-    const int64_t end_us = std::chrono::duration_cast<std::chrono::microseconds>(
-                               std::chrono::steady_clock::now() - start)
-                               .count();
-    sn::udp_tv_netgame_stop(h.nq, end_us);
-  }
   return 0;
 }
 

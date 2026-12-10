@@ -2,7 +2,7 @@
 // which the dedicated server runs; the window joined to a QuakeWorld server or to a Quake server
 // of protocol 15 (q1_join.hpp: the start, the step, the user info, `user`, the net graph and its
 // icon); and the match recorded on its server (its phase, the facts a file is named by, the input
-// kept beside it). Its TV node is the shared relay the TV program opens itself.
+// kept beside it). Its TV node and its face on the forward are q1_tv.hpp's.
 //
 // ge:summary Quake's row of the network module table: its server game and the window's join
 // ge:keywords net-module q1 module-row server-game quake-join qwd match-facts
@@ -20,9 +20,11 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
+#include "shooters_edge/q1/net/q1_tv.hpp"
 #include "shooters_edge/q1/net/qw_admin.hpp"
 #include "shooters_edge/q1/net/qw_browse.hpp"
 #include "shooters_edge/q1/net/qw_ext.hpp"
+#include "shooters_edge/q1/net/qw_forward.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
 #include "shooters_edge/q1/net/qw_watch.hpp"
@@ -32,7 +34,7 @@ namespace shooters_edge::net {
 
 namespace {
 
-constexpr int kTvPort = 27900;  // the TV node's face when none is given
+constexpr int kTvPort = 27900;  // the TV node's face when none is given (q1_tv.cpp's too)
 
 void* on_new() { return new Q1Join(); }
 void on_free(void* state) { delete static_cast<Q1Join*>(state); }
@@ -142,7 +144,7 @@ const NetModule q1_net_module{
     .name = "Quake",
     .server_game = &qw_game,
     .tv_port = kTvPort,
-    .tv_open = nullptr,  // the TV program opens the shared relay for Quake itself
+    .tv_open = &q1_tv_open,
     .port = kPortServer,
     .rcon_unjoined = "You must either be connected or set rcon_address to send rcon commands.",
     .connect_second = "Second argument to connect is ignored.",
@@ -181,6 +183,11 @@ const NetModule q1_net_module{
              .read_rcon = &qw_read_print,
              .install_masters = &qw_install_masters},
     .listen = {.options = &listen, .commands = &add_admin_commands},
+    .forward = {.port = kForwardPort,
+                .face_new = &q1_face_new,
+                .attach = &q1_face_attach,
+                .face_free = &q1_face_free,
+                .counts = &q1_face_counts},
     .quirks =
         {
             .client_port = false,
