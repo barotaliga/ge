@@ -773,14 +773,26 @@ bool has_page(std::string_view page) {
   return false;
 }
 
-// The packs' arena lists as last read (none with no files), read again when the files or the
-// count of maps change.
+// A setting of the window's server, else the client's ("" when neither has it).
+std::string setting(const Host& host, std::string_view name) {
+  if (host.server != nullptr)
+    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
+  if (host.console != nullptr)
+    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
+  return {};
+}
+
+// The packs' arena lists as last read (none with no files), read again when the files, the
+// count of maps or the server's main list (`g_arenasFile`) change.
 const std::vector<Q3Arena>& arenas_of(const Host& host) {
   static std::vector<Q3Arena> arenas;
   static const ge::vfs::SearchPath* read_for = nullptr;
   static size_t maps_then = 0;
-  if (host.files != read_for || host.maps.size() != maps_then) {
-    arenas = host.files != nullptr ? read_q3_arenas(*host.files) : std::vector<Q3Arena>();
+  static std::string list_then;
+  const std::string list = setting(host, "g_arenasFile");
+  if (host.files != read_for || host.maps.size() != maps_then || list != list_then) {
+    list_then = list;
+    arenas = host.files != nullptr ? read_q3_arenas(*host.files, list) : std::vector<Q3Arena>();
     read_for = host.files;
     maps_then = host.maps.size();
   }
@@ -807,15 +819,6 @@ std::string words_of(const Host& host, const std::string& name) {
   if (host.console == nullptr) return {};
   const ge::console::Cvar* v = host.console->cvars().find(name);
   return v != nullptr ? v->value : std::string();
-}
-
-// A setting of the window's server, else the client's ("" when neither has it).
-std::string setting(const Host& host, std::string_view name) {
-  if (host.server != nullptr)
-    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
-  if (host.console != nullptr)
-    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
-  return {};
 }
 
 // CHOOSE LEVEL's rows from the ladder (q3_postgame.hpp): the training, the tiers of four and the

@@ -9,7 +9,7 @@
 //
 // ge:summary Quake III Arena's arena lists read from the packs: map, name, bots, games made for
 // ge:keywords q3-menu arenas arena-list scripts map longname bots fraglimit game-type made-for
-// ge:keywords single-player tiers read_q3_arenas q3_arena_plays
+// ge:keywords single-player tiers read_q3_arenas q3_arena_plays g_arenasfile
 // ge:skill ui classic
 // ge:test tests/shooters_edge_q3_arenas_test.cpp
 #pragma once
@@ -34,8 +34,10 @@ struct Q3Arena {
 
 // The blocks of one list's text, in order; a block with no map is left out.
 std::vector<Q3Arena> parse_q3_arenas(std::string_view text);
-// Every arena the files list: the main list first, then each arena file in name order.
-std::vector<Q3Arena> read_q3_arenas(const ge::vfs::SearchPath& files);
+// Every arena the files list: the main list first (`main_list`, the server's `g_arenasFile`;
+// "" scripts/arenas.txt), then each arena file in name order.
+std::vector<Q3Arena> read_q3_arenas(const ge::vfs::SearchPath& files,
+                                    std::string_view main_list = {});
 
 // Whether `arena` was made for the game of that number (0 free for all, 1 tournament, 2 single
 // player, 3 team deathmatch, 4 capture the flag). An arena that names no game is a free for all.

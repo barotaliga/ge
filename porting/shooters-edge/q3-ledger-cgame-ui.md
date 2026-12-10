@@ -130,13 +130,13 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.ui_ctf_capturelimit | `ui_ctf_capturelimit 8` | a flag game's capture limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
 | cvar.ui_ctf_timelimit | `ui_ctf_timelimit 30` | its time limit | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
 | cvar.ui_ctf_friendly | `ui_ctf_friendly 0` | its friendly fire | done | kept per game type by GAME SERVER (`keep_limits` in q3/menu/q3_pages.cpp; registered in q3_cvars.cpp) |
-| cvar.g_arenasfile | `g_arenasFile ""` | another file of arenas to read (set at start only) | missing | rank 3: the arenas' list is not read by the menus |
+| cvar.g_arenasfile | `g_arenasFile ""` | another file of arenas to read (set at start only) | done | the menus read the server's `g_arenasFile` in place of scripts/arenas.txt, then the arena files (`read_q3_arenas`, q3/menu/q3_arenas.cpp; CHOOSE LEVEL, the postgame) |
 | cvar.g_botsfile | `g_botsFile ""` | another file of bots to read (set at start only) | done | the menus read it: `q3_bot_names(files, g_botsfile)` in `q3_pages.cpp` (ADD BOTS, SELECT BOT) |
 | cvar.g_spscores | `g_spScores1` to `g_spScores5` `""` | the ladder's best places a skill | done | archived text settings of the window (`q3/client/q3_cvars.cpp`), kept by the end page (see `sp.scores`) |
 | cvar.g_spawards | `g_spAwards ""` | the awards counted | done | an archived text setting of the window (`q3/client/q3_cvars.cpp`), counted on by the end page (see `sp.awards`) |
-| cvar.g_spvideos | `g_spVideos ""` | the films seen | missing | rank 3: see `sp.videos` |
+| cvar.g_spvideos | `g_spVideos ""` | the films seen | done | see `sp.videos` |
 | cvar.g_spskill | `g_spSkill 2` | the ladder's skill | done | see `sp.skill` |
-| cvar.ui_spselection | `ui_spSelection ""` | the arena picked | missing | rank 3: see `sp.selection` |
+| cvar.ui_spselection | `ui_spSelection ""` | the arena picked | done | see `sp.selection` |
 | cvar.ui_browsermaster | `ui_browserMaster 0` | the browser's list: local, internet, favourites | not-taken | our design: the shared server browser lists LAN, masters and favourites at once and keeps favourites in `sb_servers` (Niclas 12-10) |
 | cvar.ui_browsergametype | `ui_browserGameType 0` | the browser's game type filter | not-taken | our design: the shared server browser lists LAN, masters and favourites at once and keeps favourites in `sb_servers` (Niclas 12-10) |
 | cvar.ui_browsersortkey | `ui_browserSortKey 4` | the browser's order (4: by ping) | not-taken | our design: the shared server browser lists LAN, masters and favourites at once and keeps favourites in `sb_servers` (Niclas 12-10) |
