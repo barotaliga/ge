@@ -477,6 +477,9 @@ bool q3_serve_view(Q3Serve& serve, int slot, Q3View& view) {
   if (!serve.running || slot < 0 || slot >= g.set.max_clients) return false;
   if (g.clients[slot].pers.connected == sv::Q3Connected::no) return false;
   view.player = g.clients[slot].ps;
+  // Team Arena's clients read its persistent power third, every later number one slot on.
+  if (g.set.team_arena)
+    std::rotate(view.player.stats + 2, view.player.stats + 7, view.player.stats + 8);
   view.entities.clear();
   view.eyes = 0;
   std::fill(std::begin(view.areas), std::end(view.areas), uint8_t(0xff));

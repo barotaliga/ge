@@ -42,6 +42,7 @@
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_vm_words.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::net {
@@ -61,6 +62,7 @@ constexpr const char* kFirstMap = "q3dm1";
 constexpr gs::GameRule kRules[] = {
     {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
     shooters_edge::client::kHotRules[0],
+    {"sv_packrules", sv::kPackRulesHelp, "0", sv::kPackRulesValues, false},
 };
 
 // The match log kept as a file (g_log under the base folder; "" keeps none), each write pushed
@@ -732,8 +734,17 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   sv::Q3Settings& set = g->serve.game->set;
   sv::q3_bind_settings(g->cvars, set);
   // A mod folder's own compiled rules play in place of ours, reading its files and writing under
-  // its folder (q3/server/q3_mod_host.hpp); the base game's own module is never taken.
+  // its folder (q3/server/q3_mod_host.hpp); the base game's own module is never taken, nor Team
+  // Arena's unless `sv_packrules` asks: our rules play its game.
+  const auto pack_rules = c.rules.find("sv_packrules");
+  const bool team_arena =
+      sv::q3_team_arena_folder(mod) && (pack_rules == c.rules.end() || pack_rules->second != "1");
+  set.team_arena = team_arena;
+  if (team_arena)
+    g->said.push_back(
+        "Team Arena plays on this server's own rules (sv_packrules 1 plays the pack's own).");
   if (std::vector<uint8_t> rules;
+      !team_arena &&
       gc::content::mod_file(g->files, "vm/qagame.qvm", g->content->base_dir, rules)) {
     sv::Q3ModHost host;
     host.cvars = &g->cvars;

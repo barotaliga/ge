@@ -37,6 +37,14 @@
 
 namespace shooters_edge::server {
 
+// `sv_packrules`: whether a mission pack that ships its own compiled rules (Team Arena's game
+// module) plays on them rather than on our rules of its game, which are the default; read when a
+// server starts and, in the window, at each map.
+inline constexpr const char* kPackRulesHelp =
+    "Whether a mission pack that ships its own compiled rules plays on them instead of ours.";
+inline constexpr const char* kPackRulesValues =
+    "0: our rules of the pack's game (the default); 1: the pack's own compiled rules";
+
 // The numbers a server makes a module's rules from.
 struct ModuleRules {
   uint32_t seed = 1;
