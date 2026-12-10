@@ -5,7 +5,9 @@
 // own charset (hub/cards.hpp, hub/still.hpp; --content), and each demo's content pack names only
 // the files the demo draws from (client/demo_content.hpp), and a map played in the page its own
 // (client/play_content.hpp: the Play page). Built as `sehub` at the build's root by `ge_add_hub`;
-// `--help` lists its flags, and hub.cfg sets them (engine/hub/config.hpp; `make run:hub`).
+// `--help` lists its flags, and hub.cfg sets them (engine/hub/config.hpp; `make run:hub`). A
+// browsed server's match that a relay of the community's streams is watched through a `setv` the
+// hub starts beside it (`relay_args`; engine/hub/relays.hpp).
 //
 // ITS GAMES AND THIS MACHINE (`hub_games`, `hub_servers local`, `hub_demos local`): Quake (and
 // QuakeWorld), Quake II and Quake III Arena, a server's by its record's `*game`, a demo's by its
@@ -28,6 +30,7 @@
 
 #include "hub/card.hpp"
 #include "hub/main.hpp"
+#include "hub/relays.hpp"
 #include "net/packet.hpp"
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
@@ -71,6 +74,22 @@ ge::hub::HubSpec spec() {
   if (const shooters_edge::net::NetModule* home = shooters_edge::net::home_net_module();
       home != nullptr && home->asks.query != nullptr)
     s.browse = home->asks.query();
+  // A browsed server's match on a relay of the community's (engine/hub/relays.hpp): `setv`
+  // takes the relay's stream and broadcasts it on our TV wire and to browsers, as the match of
+  // that server (q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match back.
+  s.relay_program = "setv";
+  s.relay_args = [](const ge::hub::RelayAsk& a) {
+    std::vector<std::string> args = {
+        "--port=" + std::to_string(a.port),
+        "--server=" + ge::net::to_string(a.relay.at),
+        "--stream=" + a.relay.id,
+        "--web=" + std::to_string(a.web_port),
+        "--match-of=" + ge::net::to_string(a.server),
+        "--delay=0",
+        "--name=" + (a.relay.title.empty() ? std::string("relay") : a.relay.title)};
+    if (!a.master.empty()) args.push_back("--master=" + a.master);
+    return args;
+  };
   s.demo_files = shooters_edge::client::demo_files;
   s.file_needs = shooters_edge::client::content_needs;
   // Playing a map in the page: what a match on it with bots draws from (client/play_content.hpp).

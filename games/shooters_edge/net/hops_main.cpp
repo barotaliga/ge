@@ -21,7 +21,9 @@
 //   seproxy near --port=<p> --far=<host:port> --server=<host:port> [--copies=3]
 //   seproxy far --port=<p> --allow=<host[:port],...> | --open [--copies=3]
 //   setv --port=27900 --server=<host:stream port> [--server-password=<pw>] [--password=<pw>]
-//        [--delay=15] [--name=tv]
+//        [--delay=15] [--name=tv]   [--stream=<id>] one stream of a relay;
+//        [--web=<tcp port>] [--match-of=<server>] [--master=...] on our TV wire too, to game
+//        windows and browsers, as the match of that server (qw_relay_web.hpp)
 //   setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]
 //        a client recording played round and round to any QuakeWorld client, the oldest too,
 //        over plain protocol 28; a single-player one (.dem) converted for them; a multiview
@@ -158,7 +160,10 @@ void usage() {
         "      --source-refresh=<seconds> lists each source again so often (10 to 86400; off\n"
         "      by default): new recordings join their playlists, none is taken away\n"
         "  setv --port=27900 --server=<host:stream port> [--server-password=<pw>]\n"
-        "      [--password=<pw>] [--delay=15] [--name=tv]\n"
+        "      [--password=<pw>] [--delay=15] [--name=tv]: a server's stream port relayed;\n"
+        "      --stream=<id>: one stream of a relay; --web=<tcp port>: on our TV wire too, to\n"
+        "      game windows and browsers, --match-of=<server> naming the server whose match it\n"
+        "      is (a hub's Watch)\n"
         "  setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]: a\n"
         "      client recording played round and round to any QuakeWorld client, the oldest\n"
         "      too, over plain protocol 28; a single-player one (.dem) converted for\n"
@@ -233,6 +238,8 @@ struct Options {
   gn::Address server{}, far{};
   bool has_server = false, has_far = false, has_watch = false;
   gn::Address watch;      // setv --watch: the server a spectator broadcasts
+  std::string stream;     // setv --stream: one stream of a relay at --server
+  std::string match_of;   // setv --match-of: the server whose match the broadcast is
   std::string playlist;   // setv --playlist: the list of recordings broadcast on a shared clock
   std::string playlists;  // setv --playlists: a folder of playlist files viewers browse
   std::vector<std::string> sources;  // setv --source: demo sources whose recordings they browse
@@ -413,6 +420,13 @@ int run(int argc, char** argv) {
       if (!destination(v, o.watch))
         return fail("--watch=" + v + " is no address", "--watch=<server host:port>");
       o.has_watch = true;
+    } else if (kHop == Hop::tv && flag(a, "stream", v)) {
+      o.stream = v;
+    } else if (kHop == Hop::tv && flag(a, "match-of", v)) {
+      gn::Address m;
+      if (!destination(v, m))
+        return fail("--match-of=" + v + " is no address", "--match-of=<server host:port>");
+      o.match_of = gn::to_string(m);
     } else if (kHop == Hop::tv && flag(a, "playlist", v)) {
       o.playlist = v;
     } else if (kHop == Hop::tv && flag(a, "playlists", v)) {
@@ -629,6 +643,8 @@ int run(int argc, char** argv) {
     to.server = o.server;
     to.has_watch = o.has_watch;
     to.watch = o.watch;
+    to.stream = o.stream;
+    to.match_of = o.match_of;
     to.name = o.name;
     to.password = o.password;
     to.server_password = o.server_password;

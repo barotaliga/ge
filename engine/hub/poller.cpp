@@ -287,6 +287,8 @@ bool poller_read(Poller& p, gn::Transport& t, const uint8_t* data, size_t size,
   n->record_hash = h;
   if (!n->have || s.phase != n->status.phase) n->phase_us = now_us;
   n->status = std::move(s);
+  // A node pinned by hand has no master's list to say its kind: its record says it.
+  if (n->pinned) n->kind = n->status.kind;
   n->hidden = !record_shown(p, n->status);
   n->have = !n->hidden;
   poller_attach_broadcasts(p);

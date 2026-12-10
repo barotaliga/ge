@@ -102,6 +102,7 @@ Poller poller() {
   p.nodes.push_back(server(10, true));
   p.nodes.push_back(server(11, true));
   p.nodes.push_back(server(12, false));
+  p.nodes.shrink_to_fit();  // the pin moves the list: a page holding a node must look it up again
   return p;
 }
 

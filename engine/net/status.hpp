@@ -80,6 +80,16 @@ struct StatusTeam {
 // StatusStream::flags.
 constexpr uint8_t kStreamLocked = 1;  // watching takes a password
 
+// A broadcast of a server's match carried by a relay that speaks the game's own stream protocol
+// (not the engine's TV, engine/tv): where the relay listens and its stream there, as the server's
+// reply names them. A hub watches one in a page by starting its own TV node on it (hub/relays.hpp).
+struct ServerRelay {
+  std::string id;     // the stream's name or number at the relay, as the game's protocol says it
+  std::string title;  // what the relay calls it
+  Address at;         // the relay's stream port
+  int viewers = 0;
+};
+
 // A broadcast of this server's match: the TV node that carries it and its stream there.
 struct StatusStream {
   Address node;

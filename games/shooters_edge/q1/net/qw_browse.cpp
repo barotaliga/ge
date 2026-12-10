@@ -85,10 +85,23 @@ bool read_player(std::string_view line, gn::ServerPlayer& p) {
   return true;
 }
 
+// A stream line, `qtv <id> "<title>" "<stream>@<host>:<port>" <viewers>`: the relay carrying the
+// match, the stream named by the number before `@` (the one its viewers ask for).
+bool read_relay(std::string_view line, gn::ServerRelay& r) {
+  const std::vector<std::string> w = words(line);
+  if (w.size() < 4 || w[0] != "qtv") return false;
+  const size_t at = w[3].find('@');
+  r.id = at == std::string::npos ? w[1] : w[3].substr(0, at);
+  r.title = w[2];
+  if (!gn::parse_address(at == std::string::npos ? w[3] : w[3].substr(at + 1), r.at)) return false;
+  r.viewers = w.size() >= 5 ? std::atoi(w[4].c_str()) : 0;
+  return !r.id.empty();
+}
+
 }  // namespace
 
 size_t qw_status_query(uint8_t* out, size_t cap) {
-  return put(out, cap, std::string_view("\xff\xff\xff\xffstatus 23\n", 14));
+  return put(out, cap, std::string_view("\xff\xff\xff\xffstatus 55\n", 14));
 }
 
 size_t qw_master_query(uint8_t* out, size_t cap) {
@@ -153,8 +166,12 @@ bool qw_read_status(const uint8_t* data, size_t size, gn::ServerInfo& out) {
   while (at < text.size()) {
     size_t end = text.find('\n', at);
     if (end == std::string_view::npos) end = text.size();
+    const std::string_view line = text.substr(at, end - at);
     gn::ServerPlayer p;
-    if (read_player(text.substr(at, end - at), p)) {
+    gn::ServerRelay relay;
+    if (line.starts_with("qtv ")) {
+      if (read_relay(line, relay)) out.relays.push_back(std::move(relay));
+    } else if (read_player(line, p)) {
       (p.spectator ? out.spectators : out.players)++;
       out.roster.push_back(std::move(p));
     }

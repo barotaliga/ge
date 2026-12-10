@@ -31,7 +31,6 @@
 
 #include "net/address.hpp"
 #include "net/master.hpp"
-#include "net/server_list.hpp"
 #include "net/status.hpp"
 #include "net/transport.hpp"
 

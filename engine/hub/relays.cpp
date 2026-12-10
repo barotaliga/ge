@@ -99,8 +99,10 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
             " broadcasts, as many as it may (hub_relays); try again when one ends";
     return nullptr;
   }
+  // `server` lives in the poller's list, which the pin below may move: copied first.
+  const gn::Address at = server.address;
   RelayAsk ask;
-  ask.server = server.address;
+  ask.server = at;
   ask.relay = server.relays.front();
   ask.port = port;
   ask.web_port = port + 1;
@@ -117,11 +119,11 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
   long pid = 0;
   if (!r.spawn(argv, log, pid, error)) {
     error = "the relay's TV node did not start: " + error;
-    set_failed(r, server.address, error);
+    set_failed(r, at, error);
     return nullptr;
   }
   RelayRun run;
-  run.server = server.address;
+  run.server = at;
   run.id = ask.relay.id;
   gn::parse_address("127.0.0.1:" + std::to_string(port), run.node);
   run.port = port;
@@ -132,12 +134,12 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
   if (!poller_pin(p, run.node, now_us)) {
     r.stop(pid);
     error = "the hub lists as many nodes as it may, so it cannot ask the relay's TV node";
-    set_failed(r, server.address, error);
+    set_failed(r, at, error);
     return nullptr;
   }
   r.runs.push_back(run);
   r.stats.started++;
-  std::erase_if(r.failed, [&](const auto& f) { return f.first == server.address; });
+  std::erase_if(r.failed, [&](const auto& f) { return f.first == at; });
   return &r.runs.back();
 }
 
@@ -220,7 +222,8 @@ bool relay_answer(Relays& r, Poller& p, const HubSpec& spec, std::string_view ta
   }
   std::string error;
   const RelayRun* run = relays_want(r, p, *server, now_us, error);
-  if (run == nullptr) {
+  server = poller_find(p, at);  // the pin may have moved the poller's list
+  if (run == nullptr || server == nullptr) {
     h += "<p class=\"none\">This match cannot be watched here: " + html_escape(error) + ".</p>";
     out = html(503, h + "</main>" + foot(), 0);
     return true;
