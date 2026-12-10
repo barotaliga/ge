@@ -22,6 +22,7 @@
 namespace shooters_edge::menu {
 
 class ServersPage;
+class DemosPage;
 
 struct OwnLookFrame {
   int width = 0, height = 0;  // the window, px
@@ -47,6 +48,9 @@ struct OwnLook {
   // and its buttons' boxes handed back to the page (`ServersPage::set_boxes`). May be null.
   void (*servers)(const void* art, ge::ui::DrawList& list, ServersPage& page,
                   const OwnLookFrame& frame) = nullptr;
+  // DEMOS drawn whole by the look the same way (`DemosPage::set_boxes`). May be null.
+  void (*demos)(const void* art, ge::ui::DrawList& list, DemosPage& page,
+                const OwnLookFrame& frame) = nullptr;
 };
 
 }  // namespace shooters_edge::menu

@@ -652,22 +652,47 @@ void run(gl::Lab& lab) {
               "white rows, a red title and foot, the arrow beside the selected row", inputs},
              shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
     lab.metric("games.problems", static_cast<double>(games.problems().size()), "count");
-    // The recordings' page between the game's two frames.
-    sm::DemosPage demos;
-    ui::DrawList page;
-    page.begin(width, height);
-    page.rect({0, 0, static_cast<float>(width), static_cast<float>(height)}, ui::hex(0x000000));
-    demos.draw_classic(page, *lists, width, height, t);
-    ui::Image under = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
-    ui::render(page, under);
-    gl::Picture framed;
-    framed.width = under.width, framed.height = under.height;
-    framed.rgba = std::move(under.rgba);
-    lab.shot({"recordings", "THE RECORDINGS' PAGE BETWEEN THE GAME'S FRAMES",
-              "DEMOS with no folder to list: the title in the banner capitals, the game's two "
-              "frames either side, the rows' column between them.",
-              "a frame down each side, the title above, the foot's keys in red", inputs},
-             framed, have_pack ? gl::Det::measured : gl::Det::deterministic);
+    // The recordings' page the look draws itself: none to list, then the game's own recordings.
+    for (const bool packed : {false, true}) {
+      sm::DemosPage demos;
+      if (packed) {
+        std::vector<ge::vfs::FolderEntry> rows;
+        for (int k = 1; k <= 20; ++k)
+          rows.push_back({.name = "duel" + std::to_string(k) + ".dm_68",
+                          .path = "demos/duel" + std::to_string(k) + ".dm_68"});
+        demos.set_packed(std::move(rows));
+        demos.set_player_places({{"NOWHERE", "/nonexistent-se-q3-menu-lab"}});
+        demos.open();
+        ui::MenuInput right;
+        right.right = true;
+        demos.input(right);
+        ui::MenuInput down;
+        down.down = true;
+        for (int k = 0; k < 16; ++k) demos.input(down);
+      }
+      ui::DrawList page;
+      page.begin(width, height);
+      sm::draw_q3_demos(page, demos, *art, {width, height, t, false, false});
+      ui::Image under = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
+      ui::render(page, under);
+      gl::Picture framed;
+      framed.width = under.width, framed.height = under.height;
+      framed.rgba = std::move(under.rgba);
+      if (!packed)
+        lab.shot({"recordings", "DEMOS WITH NONE TO LIST",
+                  "DEMOS as the game lays it out with nothing to list: the banner over the frames, "
+                  "NO DEMOS FOUND. on its bar, the arrows under it, BACK in the corner.",
+                  "NO DEMOS FOUND. top left, the arrows at the foot, no PLAY", inputs},
+                 framed, have_pack ? gl::Det::measured : gl::Det::deterministic);
+      else
+        lab.shot({"recordings-packs", "DEMOS IN THREE COLUMNS",
+                  "The game's own recordings in three columns of fourteen, the seventeenth "
+                  "picked; its place's name over the list, its path under it, PLAY in the corner.",
+                  "DUEL17 on the bar in the second column, PLAY bottom right", inputs},
+                 framed, have_pack ? gl::Det::measured : gl::Det::deterministic);
+      lab.metric(packed ? "recordings-packs.problems" : "recordings.problems",
+                 static_cast<double>(demos.problems().size()), "count");
+    }
   }
   // The server browser the look draws itself, over servers of the lab's own.
   {

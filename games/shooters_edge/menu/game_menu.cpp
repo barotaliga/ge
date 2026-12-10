@@ -1080,7 +1080,10 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_demos_) {
-    if (const ClassicArt* art = list_art(); art != nullptr) {
+    const OwnLook* look = own() ? game_table(*table_).look : nullptr;
+    if (look != nullptr && look->demos != nullptr) {
+      look->demos(own_art_.get(), list, demos_, {width, height, t, in_level_, false});
+    } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       demos_.draw_classic(list, *art, width, height, t);
     } else

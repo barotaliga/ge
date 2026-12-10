@@ -84,7 +84,8 @@ constexpr std::string_view kPictures[] = {
     "refresh_0",   "fight_0",     "fight_1",       "arrows_vert_0",    "maps_selected",
     "unknownmap",  "accept_0",    "accept_1",      "opponents_select", "opponents_selected",
     "gs_arrows_0", "gs_arrows_l", "gs_arrows_r",   "load_0",           "load_1",
-    "save_0",      "save_1",      "arrows_horz_0", "frame1_l",         "player_models_ports"};
+    "save_0",      "save_1",      "arrows_horz_0", "frame1_l",         "player_models_ports",
+    "play_0",      "play_1"};
 // CHOOSE LEVEL's: the mark over an arena won at each skill, and the medals counted under the maps.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
@@ -1306,10 +1307,14 @@ void servers_own(const void* art, ui::DrawList& list, ServersPage& page,
   draw_q3_servers(list, page, *static_cast<const Q3MenuArt*>(art), frame);
 }
 
+void demos_own(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {
+  draw_q3_demos(list, page, *static_cast<const Q3MenuArt*>(art), frame);
+}
+
 }  // namespace
 
 const OwnLook& q3_look() {
-  static const OwnLook look{load_own, draw_own, figure_own, lists_own, servers_own};
+  static const OwnLook look{load_own, draw_own, figure_own, lists_own, servers_own, demos_own};
   return look;
 }
 
