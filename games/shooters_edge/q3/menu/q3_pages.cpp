@@ -500,7 +500,8 @@ constexpr Entry kQ3[] = {
      .text = "FIGHT",
      .hint = "Pick the bots' skill, then enter the arena.",
      .opens = "skill"},
-    row(Door{"single", "skirmish", "SKIRMISH", "host", "A match by your own rules.", "sv"}),
+    row(Door{"single", "skirmish", "SKIRMISH", "host", "Bots on any map, by your own rules.",
+             "sv"}),
     row(Door{"single", "reset", "RESET", "spreset", "Start the ladder over."}),
     // The player's head and name under the rows (`fill_levels` names it), a way to the player's
     // page.
@@ -1261,10 +1262,47 @@ void fill_select_bot(const Host& host, ge::ui::Page& page) {
   if (ge::ui::Item* accept = page.find("accept")) accept->disabled = shown.picked.empty();
 }
 
+// SKIRMISH opens GAME SERVER for a match against bots in this window, as the single-player menu's
+// own does: the rows only a server for others needs (its size, lobby, name, password, program)
+// are set aside, and put back in their places when MULTIPLAYER opens the page to host for others.
+// A menu built afresh holds them all again, so a stash is kept only while its rows are away.
+void host_for_others(ge::ui::Menu& menu, bool others) {
+  static constexpr std::string_view kServerOnly[] = {"maxclients",  "sv_lobby", "sv_hostname",
+                                                     "sv_password", "server",   "stop"};
+  static std::vector<std::pair<size_t, ge::ui::Item>> aside;
+  ge::ui::Page* page = menu.page("host");
+  if (page == nullptr) return;
+  const auto server_only = [](const ge::ui::Item& it) {
+    return std::find(std::begin(kServerOnly), std::end(kServerOnly), it.id) !=
+           std::end(kServerOnly);
+  };
+  auto& items = page->items;
+  if (others) {
+    for (auto& [at, it] : aside)
+      if (page->find(it.id) == nullptr)
+        items.insert(items.begin() + static_cast<std::ptrdiff_t>(std::min(at, items.size())),
+                     std::move(it));
+    aside.clear();
+  } else if (std::any_of(items.begin(), items.end(), server_only)) {
+    aside.clear();
+    for (size_t i = 0; i < items.size();) {
+      if (!server_only(items[i])) {
+        ++i;
+        continue;
+      }
+      aside.emplace_back(i + aside.size(), std::move(items[i]));
+      items.erase(items.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+  }
+  page->focus = -1;
+}
+
 // SELECT BOT's rows, kept by this game: opened from a place of GAME SERVER (its bot picked, the
 // others' bots marked seated, the page of heads that holds it shown); a head picked; the arrows;
 // ACCEPT puts the bot in the place and goes back.
 bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
+  if (e.page == "single" && e.item == "skirmish") host_for_others(menu, false);
+  if (e.page == "multi" && e.item == "host") host_for_others(menu, true);
   SelectBot& at = select_bot();
   Q3BotsShown& shown = q3_bots_shown();
   const auto bot_in = [](const ge::ui::Item& it) {

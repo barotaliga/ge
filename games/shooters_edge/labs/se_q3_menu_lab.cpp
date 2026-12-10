@@ -284,6 +284,16 @@ const Scene kScenes[] = {
      "The rows in the left half; to their right the four maps that hold the picked one, each "
      "picture over its name (the packs' picture of an unknown map where they hold none).",
      "The second map is under the selection picture, its name yellow; MAP is the focused row."},
+    {"skirmish",
+     {"single", "host"},
+     "map",
+     false,
+     false,
+     "SKIRMISH, A MATCH AGAINST BOTS HERE",
+     "SKIRMISH on CHOOSE LEVEL: GAME SERVER without the rows only a server for others needs (its "
+     "size, lobby, name, password and program); the game type, limits, map, bots and START.",
+     "No MAX PLAYERS, LOBBY, HOST NAME, PASSWORD or SERVER rows; the maps to the right as on "
+     "GAME SERVER."},
     {"hostctf",
      {"multi", "host"},
      "capturelimit",
@@ -401,6 +411,11 @@ void run(gl::Lab& lab) {
   for (const Scene& s : kScenes) {
     ui::Menu menu = sm::build_menu(sm::q3_menu(), !s.alone);
     for (const char* page : s.pages) menu.open(page);
+    // SKIRMISH's way in: the game's own hook sets the server-only rows aside.
+    if (std::string_view(s.id) == "skirmish") {
+      const sm::Host bare{.table = &sm::q3_menu()};
+      sm::q3_menu().act(bare, menu, {ui::EventKind::activated, "single", "skirmish"});
+    }
     // The hosting page's maps, as the window fills them from the files.
     if (ui::Page* host = menu.page("host"); host != nullptr)
       if (ui::Item* map = host->find("map"); map != nullptr) {

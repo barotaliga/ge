@@ -1071,3 +1071,22 @@ TEST(system_setup_is_four_pages_reached_by_tabs_in_place_of_each_other) {
   sm::apply_event({.kind = EventKind::changed, .page = "video", .item = "r_mode"}, m, host);
   CHECK(w.con.cvars().find("r_mode")->value == "6");
 }
+
+// SKIRMISH opens GAME SERVER for a match against bots here: the rows only a server for others
+// needs are away, and MULTIPLAYER's way in puts them back where they stood.
+TEST(skirmish_hosts_without_the_rows_a_server_for_others_needs) {
+  World w;
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  Menu m = sm::build_menu(sm::q3_menu());
+  std::vector<std::string> all;
+  for (const ge::ui::Item& it : m.page("host")->items) all.push_back(it.id);
+  sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "skirmish"}, m, host);
+  for (const char* gone : {"maxclients", "sv_lobby", "sv_hostname", "sv_password", "server"})
+    CHECK(item(m, "host", gone) == nullptr);
+  CHECK(item(m, "host", "map") != nullptr && item(m, "host", "start") != nullptr);
+  sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "skirmish"}, m, host);
+  sm::apply_event({.kind = EventKind::activated, .page = "multi", .item = "host"}, m, host);
+  std::vector<std::string> back;
+  for (const ge::ui::Item& it : m.page("host")->items) back.push_back(it.id);
+  CHECK(back == all);
+}
