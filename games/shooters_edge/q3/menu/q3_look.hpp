@@ -155,7 +155,8 @@ struct Q3BotsShown {
   std::vector<std::pair<std::string, std::string>> heads;
   std::string picked;
   std::vector<std::string> seated;
-  bool names = true;  // each head's name under it (PLAYER MODEL shows the worn one's apart)
+  bool names = true;   // each head's name under it (PLAYER MODEL shows the worn one's apart)
+  std::string player;  // PLAYER MODEL's player name, its colours dropped
 };
 Q3BotsShown& q3_bots_shown();
 // PLAYER MODEL's grid, kept apart from SELECT BOT's (each page is filled on every refresh).
