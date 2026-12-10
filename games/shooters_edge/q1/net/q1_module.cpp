@@ -20,6 +20,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
+#include "shooters_edge/q1/net/qw_admin.hpp"
 #include "shooters_edge/q1/net/qw_browse.hpp"
 #include "shooters_edge/q1/net/qw_ext.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -179,7 +180,7 @@ const NetModule q1_net_module{
              .rcon = &qw_rcon,
              .read_rcon = &qw_read_print,
              .install_masters = &qw_install_masters},
-    .listen = {.options = &listen},
+    .listen = {.options = &listen, .commands = &add_admin_commands},
     .quirks =
         {
             .client_port = false,

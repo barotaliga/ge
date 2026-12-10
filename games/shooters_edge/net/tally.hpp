@@ -1,12 +1,13 @@
-// A QUAKEWORLD MATCH'S TALLY AND REPORT (docs/accounts.md § The match report): what each player did
+// A MATCH'S TALLY AND REPORT (docs/accounts.md § The match report): what each player did
 // over a match, read off the rules' world every frame, and the match's report (net/report.hpp)
 // built from it when the match ends. The rules keep only the frags; the tally adds the rest by
 // watching them: a player whose health falls to nothing died, one whose frags fall on the frame of
 // that death killed themself, one whose frags fall while alive killed a team mate. A player who
 // leaves before the end stays in the report with the time played.
 //
-// With `TallyFacts::stats` the report's columns are each seat's weapon stats (qw_stats.hpp),
-// which the game reads into `TallySeat::stats` after `tally_frame` (`tally_stats`).
+// With `MatchTally::stats` (the game's weapon stats, server/match_stats.hpp) and
+// `TallyFacts::stats` the report's columns are each seat's weapon stats, which the game reads into
+// `TallySeat::stats` after `tally_frame` (`tally_stats`).
 //
 // The tally counts only while `counting` (a lobby's match, or always without a lobby); a frame
 // that does not count, a map that changes or a clock that goes back (a restart) starts it again.
@@ -16,7 +17,7 @@
 //
 //   tally_frame(t, world, counting, accounts)   once a frame, after the rules
 //   tally_end(t, world, facts, out) -> false    when nothing was counted
-//   qw_mode(teamplay, coop, seats)         "1on1", "ffa", "2on2", "4on4" or "coop"
+//   match_mode(teamplay, coop, seats)      "1on1", "ffa", "2on2", "4on4" or "coop"
 //
 // ge:summary A match's tally on any game's server (frags, deaths, suicides, team kills)
 // ge:summary and its report at the end
@@ -33,7 +34,7 @@
 #include "net/report.hpp"
 #include "shooter/aim_spread.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/q1/net/qw_stats.hpp"
+#include "shooters_edge/server/match_stats.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace shooters_edge::net {
@@ -50,12 +51,14 @@ struct TallySeat {
   int64_t ping_sum = 0, ping_n = 0, ping_min = 0, ping_max = 0;  // ms, each frame's ping
   int userid = 0;
   bool on = false, bot = false, alive = false;
-  SeatStats stats;             // the weapon stats (qw_stats.hpp), when the game reads them
-  std::string flagged;         // the cheat check's verdict (qw_cheats.hpp), "" when clean
+  server::PlayerStats stats;  // the weapon stats (server/match_stats.hpp), when the game reads them
+  std::string flagged;        // the cheat check's verdict (qw_cheats.hpp), "" when clean
   ge::shooter::AimSpread aim;  // where its shots crossed the players (shooter/aim_spread.hpp)
 };
 
 struct MatchTally {
+  MatchTally() = default;
+  explicit MatchTally(const server::StatsGame* game_stats) : stats(game_stats) {}
   std::array<TallySeat, ge::shooter::kMaxClients> seats{};
   std::vector<TallySeat> left;  // players who left before the end
   std::string map;
@@ -65,18 +68,20 @@ struct MatchTally {
   bool counting = false;
   bool ended = false;  // reported: held until the map changes or restarts
   int32_t ids = 0;     // the seats started this match: each seat's stats id (rivals) is the next
+  // The game's weapon stats' columns (Quake's `qw_stats_game()`); null: the report has none.
+  const server::StatsGame* stats = nullptr;
 };
 
 // What the game knows of the match that the world does not say.
 struct TallyFacts {
-  std::string mode;                     // qw_mode's
+  std::string mode;                     // match_mode's
   double fraglimit = 0, timelimit = 0;  // the rules' (timelimit in minutes; 0 none)
   bool teams = false;
   bool stopped = false;  // the map stopped on an error
   bool stats = false;    // the seats' weapon stats were read: the report's columns
 };
 
-const char* qw_mode(bool teamplay, bool coop, int seats);
+const char* match_mode(bool teamplay, bool coop, int seats);
 
 void tally_frame(MatchTally& t, const shooters_edge::server::RulesWorld& w, bool counting,
                  const std::array<uint64_t, ge::shooter::kMaxClients>& accounts);
@@ -94,7 +99,7 @@ std::array<ge::shooter::AimSpread*, ge::shooter::kMaxClients> tally_aims(MatchTa
 inline constexpr const char* kAimSpreadColumn = "aim_spread_min";
 
 // The seats `stats_frame` reads into: those counting now, null for the rest.
-std::array<SeatStats*, ge::shooter::kMaxClients> tally_stats(MatchTally& t);
+std::array<server::PlayerStats*, ge::shooter::kMaxClients> tally_stats(MatchTally& t);
 
 bool tally_end(MatchTally& t, const shooters_edge::server::RulesWorld& w, const TallyFacts& facts,
                ge::net::MatchReport& out);
@@ -103,9 +108,9 @@ bool tally_end(MatchTally& t, const shooters_edge::server::RulesWorld& w, const 
 bool tally_so_far(const MatchTally& t, double now, bool teams, ge::net::MatchReport& out);
 // A player's stats words (`stats`, `teamstats`, `laststats`: server/match_stats.hpp `stats_words`)
 // answered off the match counting now (`tally`) and the last one's report (`last`, no players:
-// none), for `slot` on `w`; false for any other line.
-bool qw_stats_words(const MatchTally& tally, const ge::net::MatchReport& last,
-                    const shooters_edge::server::RulesWorld& w, int slot, bool teams,
-                    const std::string& line, std::string& out);
+// none), for `slot` on `w`; false for any other line or a tally with no stats.
+bool tally_stats_words(const MatchTally& tally, const ge::net::MatchReport& last,
+                       const shooters_edge::server::RulesWorld& w, int slot, bool teams,
+                       const std::string& line, std::string& out);
 
 }  // namespace shooters_edge::net

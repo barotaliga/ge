@@ -45,4 +45,10 @@ void home_listen(client::ListenOptions& out) {
     home->listen.options(out);
 }
 
+void home_listen_commands(ge::console::Console& con, client::Listen& l, Remote& r) {
+  if (const NetModule* home = home_net_module();
+      home != nullptr && home->listen.commands != nullptr)
+    home->listen.commands(con, l, r);
+}
+
 }  // namespace shooters_edge::net

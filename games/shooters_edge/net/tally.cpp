@@ -61,7 +61,7 @@ int64_t played_s(const TallySeat& s, double end) {
       ge::core::num::round(std::max(0.0, std::min(s.until, end) - s.since)));
 }
 
-gn::ReportPlayer player_of(const TallySeat& s, bool teams, double end, bool stats) {
+gn::ReportPlayer player_of(const TallySeat& s, bool teams, double end, const sv::StatsGame* stats) {
   gn::ReportPlayer p;
   p.name = s.name;
   if (teams) p.team = s.team;
@@ -79,9 +79,7 @@ gn::ReportPlayer player_of(const TallySeat& s, bool teams, double end, bool stat
     p.ping_max = s.ping_max;
     p.ping_avg = (s.ping_sum + s.ping_n / 2) / s.ping_n;
   }
-  if (stats) {
-    p.columns = sv::stats_row(qw_stats_game(), s.stats);
-  }
+  if (stats != nullptr) p.columns = sv::stats_row(*stats, s.stats);
   const double rms = ge::shooter::aim_spread_rms(s.aim);
   p.columns.push_back(rms < 0 ? -1 : static_cast<int64_t>(ge::core::num::round(rms * 1000)));
   return p;
@@ -89,7 +87,7 @@ gn::ReportPlayer player_of(const TallySeat& s, bool teams, double end, bool stat
 
 }  // namespace
 
-const char* qw_mode(bool teamplay, bool coop, int seats) {
+const char* match_mode(bool teamplay, bool coop, int seats) {
   if (coop) return "coop";
   if (teamplay) return seats <= 4 ? "2on2" : "4on4";
   return seats <= 2 ? "1on1" : "ffa";
@@ -154,8 +152,8 @@ std::array<ge::shooter::AimSpread*, ge::shooter::kMaxClients> tally_aims(MatchTa
   return out;
 }
 
-std::array<SeatStats*, ge::shooter::kMaxClients> tally_stats(MatchTally& t) {
-  std::array<SeatStats*, ge::shooter::kMaxClients> out{};
+std::array<sv::PlayerStats*, ge::shooter::kMaxClients> tally_stats(MatchTally& t) {
+  std::array<sv::PlayerStats*, ge::shooter::kMaxClients> out{};
   if (!t.counting || t.ended) return out;
   for (size_t i = 0; i < t.seats.size(); i++)
     if (t.seats[i].on) out[i] = &t.seats[i].stats;
@@ -166,6 +164,8 @@ bool tally_end(MatchTally& t, const sv::RulesWorld& w, const TallyFacts& facts,
                gn::MatchReport& out) {
   if (t.ended || !t.counting || t.map != w.map_name) return false;
   t.ended = true;
+  // The seats' weapon stats as columns when the game read them.
+  const sv::StatsGame* game_stats = facts.stats ? t.stats : nullptr;
   // Where it ended: the time limit's moment, or the frag that reached the frag limit.
   int64_t best = INT64_MIN;
   int present = 0;
@@ -181,23 +181,24 @@ bool tally_end(MatchTally& t, const sv::RulesWorld& w, const TallyFacts& facts,
   const bool time_limit = facts.timelimit > 0 && w.time >= time_end;
   const double end = frag_limit ? t.scored : time_limit ? std::max(t.start, time_end) : w.time;
   std::vector<gn::ReportPlayer> players;
-  std::vector<const SeatStats*> stats;  // beside each player, for the rivals
+  std::vector<const sv::PlayerStats*> stats;  // beside each player, for the rivals
   players.reserve(t.left.size() + static_cast<size_t>(present));
   for (const TallySeat& s : t.left) {
-    players.push_back(player_of(s, facts.teams, end, facts.stats));
-    stats.push_back(facts.stats ? &s.stats : nullptr);
+    players.push_back(player_of(s, facts.teams, end, game_stats));
+    stats.push_back(game_stats != nullptr ? &s.stats : nullptr);
   }
   for (const TallySeat& s : t.seats)
     if (s.on) {
-      players.push_back(player_of(s, facts.teams, end, facts.stats));
-      stats.push_back(facts.stats ? &s.stats : nullptr);
+      players.push_back(player_of(s, facts.teams, end, game_stats));
+      stats.push_back(game_stats != nullptr ? &s.stats : nullptr);
     }
   out = {};
   out.mode = facts.mode;
   out.map = w.map_name;
   out.duration_ms = static_cast<int64_t>(ge::core::num::round((end - t.start) * 1000));
-  if (facts.stats)
-    for (int k = 0; k < kMatchStats; k++) out.columns.emplace_back(stat_name(k));
+  if (game_stats != nullptr)
+    for (int k = 0; k < sv::stats_columns(*game_stats); k++)
+      out.columns.emplace_back(sv::stats_column_name(*game_stats, k));
   out.columns.emplace_back(kAimSpreadColumn);
   if (facts.teams) {
     for (const gn::ReportPlayer& p : players) {
@@ -243,24 +244,27 @@ bool tally_end(MatchTally& t, const sv::RulesWorld& w, const TallyFacts& facts,
 bool tally_so_far(const MatchTally& t, double now, bool teams, gn::MatchReport& out) {
   if (!t.counting || t.ended) return false;
   out = {};
-  for (int k = 0; k < kMatchStats; k++) out.columns.emplace_back(stat_name(k));
-  std::vector<const SeatStats*> stats;
+  if (t.stats != nullptr)
+    for (int k = 0; k < sv::stats_columns(*t.stats); k++)
+      out.columns.emplace_back(sv::stats_column_name(*t.stats, k));
+  std::vector<const sv::PlayerStats*> stats;
   for (const TallySeat& s : t.left) {
-    out.players.push_back(player_of(s, teams, now, true));
+    out.players.push_back(player_of(s, teams, now, t.stats));
     stats.push_back(&s.stats);
   }
   for (const TallySeat& s : t.seats)
     if (s.on) {
-      out.players.push_back(player_of(s, teams, now, true));
+      out.players.push_back(player_of(s, teams, now, t.stats));
       stats.push_back(&s.stats);
     }
   sv::stats_rivals(out, stats);
   return true;
 }
 
-bool qw_stats_words(const MatchTally& tally, const gn::MatchReport& last, const sv::RulesWorld& w,
-                    int slot, bool teams, const std::string& line, std::string& out) {
-  if (slot < 0 || slot >= ge::shooter::kMaxClients) return false;
+bool tally_stats_words(const MatchTally& tally, const gn::MatchReport& last,
+                       const sv::RulesWorld& w, int slot, bool teams, const std::string& line,
+                       std::string& out) {
+  if (slot < 0 || slot >= ge::shooter::kMaxClients || tally.stats == nullptr) return false;
   gn::MatchReport now;
   sv::StatsAsk ask;
   if (tally_so_far(tally, w.time, teams, now)) ask.now = &now;
@@ -270,7 +274,7 @@ bool qw_stats_words(const MatchTally& tally, const gn::MatchReport& last, const 
   if (teams) ask.my_team = info(me, "team");
   for (const sv::WorldClient& c : w.clients)
     if (c.active && !c.spectator) ask.present.push_back(c.name);
-  if (!sv::stats_words(qw_stats_game(), line, ask, out)) return false;
+  if (!sv::stats_words(*tally.stats, line, ask, out)) return false;
   while (out.ends_with('\n')) out.pop_back();
   return true;
 }
