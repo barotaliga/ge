@@ -228,6 +228,16 @@ bool q3_brain_find_enemy(Q3Brains& br, Q3Mind& m, int32_t current) {
     }
   }
   const float now = q3_brain_now(br);
+  // The obelisk game: the enemy's obelisk in sight is the enemy.
+  if (const int32_t obelisk = q3_brain_obelisk_in_sight(br, m); obelisk >= 0) {
+    if (obelisk == current) return false;
+    m.enemy = obelisk;
+    m.enemy_seen_at = now;
+    m.enemy_suicide = false;
+    m.enemy_dead_at = 0;
+    m.enemy_visible_at = now;
+    return true;
+  }
   const float reach = sq(900 + alert * 4000);
   for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
     if (n == m.client || n == current) continue;
@@ -277,6 +287,17 @@ float q3_brain_keenness(Q3Brains& br, const Q3Mind& m) {
 }
 
 namespace {
+// How badly off it is for a fight: the gauntlet or the machinegun in hand, or low health.
+float feeling_bad(Q3Brains& br, const Q3Mind& m) {
+  const int32_t health = q3_brain_held(br, m, br.health_slot);
+  const Q3BrainArm* arm = arm_in_hand(br, m);
+  if (arm != nullptr && arm->close) return 100;
+  if (health < 40) return 100;
+  if (arm != nullptr && arm->poor) return 90;
+  if (health < 60) return 80;
+  return 0;
+}
+
 bool enemy_carries_flag(const Q3Brains& br, const Q3Mind& m) {
   const Q3BotEntity* e = m.enemy >= 0 ? q3_brain_entity(br, m.enemy) : nullptr;
   return e != nullptr && q3_brain_carries_flag(*e);
@@ -286,6 +307,15 @@ bool enemy_carries_flag(const Q3Brains& br, const Q3Mind& m) {
 // A flag carrier runs for home and never chases; an enemy carrying a flag is fought and chased;
 // a bot on its way to the enemy's flag does not stop to fight; else keenness decides.
 bool q3_brain_wants_retreat(Q3Brains& br, const Q3Mind& m) {
+  if (q3_brain_arena_game(br)) {
+    const int32_t type = br.game->set.game_type;
+    if (q3_brain_carrying_one_flag(br, m) || q3_brain_carrying_cubes(br, m)) return true;
+    if (type == gc::kQ3GameObelisk) {
+      // On its way to the enemy's obelisk it runs off every fight; badly off, it runs too.
+      if (m.task.task == Q3Task::attack_base) return true;
+      return feeling_bad(br, m) > 50;
+    }
+  }
   const bool flags = q3_brain_flag_game(br);
   if (flags && q3_brain_carrying_flag(m)) return true;
   if (enemy_carries_flag(br, m)) return false;
@@ -293,6 +323,12 @@ bool q3_brain_wants_retreat(Q3Brains& br, const Q3Mind& m) {
   return q3_brain_keenness(br, m) < 50;
 }
 bool q3_brain_wants_chase(Q3Brains& br, const Q3Mind& m) {
+  if (q3_brain_arena_game(br)) {
+    if (q3_brain_carrying_one_flag(br, m) || q3_brain_carrying_cubes(br, m)) return false;
+    if (br.game->set.game_type == gc::kQ3GameOneFlag && enemy_carries_flag(br, m)) return true;
+    if (br.game->set.game_type == gc::kQ3GameObelisk && m.task.task == Q3Task::attack_base)
+      return false;
+  }
   if (q3_brain_flag_game(br)) {
     if (q3_brain_carrying_flag(m)) return false;
     if (enemy_carries_flag(br, m)) return true;
@@ -420,12 +456,21 @@ sh::Vec3f aim_round_corner(Q3Brains& br, Q3Mind& m, float skill, float& accuracy
 
 }  // namespace
 
+constexpr float kObeliskAimUp = 32;  // units above an obelisk's foot a bot aims
+
 void q3_brain_aim(Q3Brains& br, Q3Mind& m) {
   const Q3BotEntity* e = q3_brain_entity(br, m.enemy);
   const Q3BotWeapon* w = q3_brain_weapon(br, m.weapon);
   if (e == nullptr || w == nullptr) return;
   float accuracy = 0, skill = 0;
   aim_traits(br, m, accuracy, skill);
+  // A thing, not a player (an obelisk): aimed at straight, a little above its foot.
+  if (m.enemy >= gc::kQ3MaxClients) {
+    m.aim_at = e->state.origin;
+    if (q3_brain_is_obelisk(br, m.enemy)) m.aim_at.z += kObeliskAimUp;
+    m.ideal = gc::q3_to_angles(m.aim_at - m.eye);
+    return;
+  }
   const float now = q3_brain_now(br);
   if (still_reacting(br, m, skill, now)) return;
   if (hidden(*e) && q3_brain_random(br) < kAim.hidden_odds) accuracy *= kAim.hidden_spoil;
@@ -460,6 +505,7 @@ void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
   const Q3BotEntity* e = q3_brain_entity(br, m.enemy);
   const Q3BotWeapon* w = q3_brain_weapon(br, m.weapon);
   if (e == nullptr || w == nullptr) return;
+  if (q3_brain_obelisk_down(br, m.enemy)) return;  // nothing to hit until it stands again
   const float now = q3_brain_now(br);
   const float react = reaction(br, m);
   if (m.enemy_seen_at > now - react || m.teleported_at > now - react) return;
@@ -622,12 +668,14 @@ void q3_brain_use_held(Q3Brains& br, Q3Mind& m) {
   bool carrying = false;
   for (size_t p = 0; p < std::size(m.ps.powerups); ++p)
     carrying = carrying || (((1 << p) & flags) != 0 && m.ps.powerups[p] != 0);
+  carrying = carrying || q3_brain_carrying_cubes(br, m);
   for (size_t k = 0; k < br.arms.held.size() && k < br.held_slots.size(); ++k) {
     const Q3BrainHeld& h = br.arms.held[k];
     if (health >= h.below || q3_brain_held(br, m, br.held_slots[k]) <= 0) continue;
     if (h.not_with_flag && carrying) continue;
     q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
   }
+  q3_brain_set_off_held(br, m);
 }
 
 // GETTING UNSTUCK.
