@@ -403,10 +403,11 @@ void monster_trail(MonsterShot k, const double from[3], const double to[3], uint
         out->push_back(s);
         if (rnd(r, 0, 1) < 0.5) {
           for (int c = 0; c < 3; ++c) v[c] = v[c] * 0.3 - dir[c] * 0.2;
-          Particle d = ember(p, v, rnd(r, 0.5, 1.5), 1700, 0.8, rnd(r, 0.8, 1.6), r);
+          // A spark as a blast's ember ball throws: white-hot when it leaves, small, cooling to
+          // orange as it falls (a cool, large drop reads as a flat square, never a spark).
+          Particle d = ember(p, v, rnd(r, 0.5, 1.5), 2500, rnd(r, 0.4, 0.6), rnd(r, 0.6, 1.2), r);
           d.fall = 1;
-          d.size = float(rnd(r, 0.03, 0.06));
-          d.streak = 0.03f;
+          d.size = float(rnd(r, 0.03, 0.045));
           d.bounce = 0.2f;
           out->push_back(d);
         }
@@ -466,7 +467,8 @@ void monster_head(MonsterShot k, const double p[3], const double dir[3], double 
       level = 3.5;
       break;
     case MonsterShot::lava:
-      // A molten ball, not a lamp: a dull core, its flame and the smoke round it the fire.
+      // A molten ball: its core a soft glowing dot (never a flat disc), its flame and the smoke
+      // round it the fire, its light (monster_glow) a lamp's.
       core = kFireHot;
       core_m = 0.15;
       level = 1.2;
@@ -486,6 +488,7 @@ void monster_head(MonsterShot k, const double p[3], const double dir[3], double 
   c.streak = k == MonsterShot::laser ? 0.035f : 0.012f;
   c.fall = 0;
   c.opacity = 0.9f;
+  if (k == MonsterShot::lava) c.glow = 1;
   if (k == MonsterShot::acid) {
     // A small round green-hot core in a wide soft green halo, the pack's glob inside.
     c.glow = 0.6f;
