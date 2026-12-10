@@ -259,7 +259,8 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
   c.damage_from_world = hit.dir == nullptr;
   c.damage_from = hit.dir ? *hit.dir : target.r.origin;
   c.ps.persistant[gc::kQ3PersAttacker] = by.s.number;
-  if (g.set.game_type == gc::kQ3GameCaptureTheFlag) q3_team_check_hurt_carrier(g, target, by);
+  if (g.set.game_type == gc::kQ3GameCaptureTheFlag || g.set.game_type == gc::kQ3GameOneFlag)
+    q3_team_check_hurt_carrier(g, target, by);
   c.last_hurt_means = hit.means;
   c.last_hurt_client = by.s.number;
   return hurt.take;
@@ -279,7 +280,8 @@ int32_t strike_thing(const Q3Game& g, const Q3Ent& target, const Q3Ent& by, cons
 int32_t q3_item_of_power(int32_t power) {
   for (const gc::Q3ItemKind kind :
        {gc::kQ3ItemPowerup, gc::kQ3ItemTeam, gc::kQ3ItemPersistantPowerup})
-    if (const int32_t item = gc::q3_find_item(kind, power)) return item;
+    if (const int32_t item = gc::q3_find_item(kind, power, true))
+      return item;  // the base game holds none of the pack's powers
   return 0;
 }
 

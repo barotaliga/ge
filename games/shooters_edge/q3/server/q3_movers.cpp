@@ -357,7 +357,7 @@ void door_blocked(Q3Game& g, Q3Ent& door, Q3Ent& other) {
     return;
   }
   const bool flag =
-      other.s.type == gc::kQ3KindItem && gc::q3_items()[other.item].kind == gc::kQ3ItemTeam;
+      other.s.type == gc::kQ3KindItem && gc::q3_items(true)[other.item].kind == gc::kQ3ItemTeam;
   if (flag) return q3_team_flag_home(g, other);
   q3_temp_entity(g, gc::q3_vec(other.s.origin), gc::kQ3EvItemPop);
   q3_free(g, other);
