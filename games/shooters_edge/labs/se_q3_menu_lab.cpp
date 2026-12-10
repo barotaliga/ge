@@ -230,25 +230,25 @@ const Scene kScenes[] = {
      "The address row is focused with its cursor; the port reads 27960."},
     {"single",
      {"single"},
-     "map",
+     "arena3",
      false,
      false,
      "CHOOSE LEVEL, A TIER'S ARENAS",
-     "The single-player arenas by tier: the tier, the arena picked among its four pictures, the "
-     "score it is played to, who waits there, FIGHT, SKIRMISH, RESET; an arena won marked with "
-     "the skill it was won at, the medals won so far under the maps; the arena's bots by head "
-     "under "
-     "the rows, the player's head and name below them.",
-     "The third arena is under the selection picture and marked 3; five medals under the maps, the "
-     "gauntlet not won; Orbb and Hunter by head, Sarge's head beside UnnamedPlayer."},
+     "The single-player arenas as the game lays them out: the tier at the top left, its four "
+     "pictures between the arrows, an arena won marked with the skill it was won at; the picked "
+     "arena's name and its bots by head; the player's name and head with the medals round it; "
+     "BACK, RESET, SKIRMISH and FIGHT along the bottom.",
+     "TIER 2; the third picture framed and marked 3, the first marked 1; Q3DM3's long name over "
+     "Orbb and Hunter; five medals round Sarge's head under UnnamedPlayer; four round buttons."},
     {"single-denied",
      {"single"},
-     "tier",
+     "prev",
      false,
      false,
      "CHOOSE LEVEL, A TIER NOT YET OPEN",
      "A tier past the first arena not yet won: ACCESS DENIED, no pictures, FIGHT dim.",
-     "The ARENA row reads ACCESS DENIED; FIGHT, FRAG LIMIT and OPPONENTS are dim."},
+     "ACCESS DENIED in red where the pictures stand, no right arrow (the last tier); FIGHT is "
+     "grey."},
     {"skill",
      {"single", "skill"},
      "fight",
@@ -473,16 +473,19 @@ void run(gl::Lab& lab) {
       };
       const bool shut = std::string_view(s.id) == "single-denied";
       set("tier", {"TRAINING", "TIER 1", "TIER 2"}, shut ? 2 : 1, false);
-      if (shut)
-        set("map", {"ACCESS DENIED"}, 0, true);
-      else
-        set("map", {"q3dm1", "q3dm2", "q3dm3", "q3tourney1"}, 2, false);
+      set("map", {"q3dm1", "q3dm2", "q3dm3", "q3tourney1"}, shut ? 0 : 2, shut);
       set("score", {shut ? "NONE" : "10"}, 0, shut);
       set("bots", {shut ? "NONE" : "ORBB HUNTER"}, 0, shut);
       if (ui::Item* fight = single->find("fight"); fight != nullptr) fight->disabled = shut;
+      if (ui::Item* next = single->find("next"); next != nullptr) next->disabled = shut;
+      for (int k = 1; k <= 4; ++k)
+        if (ui::Item* it = single->find("arena" + std::to_string(k)); it != nullptr) {
+          it->text = shut ? std::string() : single->find("map")->choices[size_t(k - 1)];
+          it->disabled = shut;
+        }
       // The ladder's record as the page's fill keeps it: two arenas won (at skills 1 and 3), the
-      // medals counted so far.
-      // The arena's bots by the figures the packs' lists give them, and the player as Sarge.
+      // medals counted so far; the arena's bots by the figures the packs' lists give them, and the
+      // player as Sarge.
       const auto head = [&](std::string_view look) {
         return have_pack ? sm::q3_head_picture(files, look) : std::string();
       };
@@ -495,7 +498,10 @@ void run(gl::Lab& lab) {
       sm::q3_levels_shown() = {.won_at = shut ? std::vector<int>{} : std::vector<int>{1, 0, 3, 0},
                                .medals = {1, 4, 2, 0, 200, 1},
                                .opponents = std::move(foes),
-                               .player_head = head("sarge")};
+                               .player_head = head("sarge"),
+                               .title = shut ? std::string() : "Q3DM3: ARENA OF DEATH",
+                               .set = 1,
+                               .shut = shut};
       if (ui::Item* player = single->find("player"); player != nullptr)
         player->text = "UnnamedPlayer";
     }

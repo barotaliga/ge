@@ -77,22 +77,17 @@ constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
 constexpr std::string_view kRights =
     "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved";
 constexpr std::string_view kPictures[] = {
-    "frame2_l",    "frame1_r",    "back_0",       "back_1",           "cut_frame",
-    "switch_on",   "switch_off",  "slider2",      "sliderbutt_0",     "sliderbutt_1",
-    "refresh_0",   "fight_0",     "fight_1",      "arrows_vert_0",    "maps_selected",
-    "unknownmap",  "accept_0",    "accept_1",     "opponents_select", "opponents_selected",
-    "gs_arrows_0", "gs_arrows_l", "gs_arrows_r",  "load_0",           "load_1",
-    "save_0",      "save_1",      "arrows_horz_0"};
-// CHOOSE LEVEL's: the mark over an arena won at each skill, and the medals counted under the maps.
+    "frame2_l",    "frame1_r",    "back_0",        "back_1",           "cut_frame",
+    "switch_on",   "switch_off",  "slider2",       "sliderbutt_0",     "sliderbutt_1",
+    "refresh_0",   "fight_0",     "fight_1",       "arrows_vert_0",    "maps_selected",
+    "unknownmap",  "accept_0",    "accept_1",      "opponents_select", "opponents_selected",
+    "gs_arrows_0", "gs_arrows_l", "gs_arrows_r",   "load_0",           "load_1",
+    "save_0",      "save_1",      "arrows_horz_0", "narrow_0",         "narrow_1",
+    "reset_0",     "reset_1",     "skirmish_0",    "skirmish_1",       "maps_select"};
+// CHOOSE LEVEL's (q3_levels_look.cpp): the mark over an arena won at each skill, and the medals.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
                                         "medal_gauntlet", "medal_frags",      "medal_victory"};
-constexpr float kMedalSize = 40, kMedalPitch = 44, kMedalsTop = 352;
-// Under its rows: the picked arena's bots by head with their names, and the player's own head
-// (a door to PLAYER SETTINGS) with the player's name beside it.
-constexpr float kFoeSize = 48, kFoePitch = kFoeSize + kSmallW, kFoesTop = 280;
-constexpr size_t kFoeNameFit = 7;
-constexpr ui::Rect kPlayerHead{kMapsMiddle - 64, kFoesTop + kFoeSize + 24, 64, 64};
 // SELECT BOT: four heads a line, four lines, each name under its head; the ring of the focused
 // head reaches a quarter of a head round it. The arrows' halves under the grid, ACCEPT across
 // from BACK.
@@ -492,6 +487,18 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
   for (const std::string_view name : kPictures)
     if (std::optional<ui::Image> img = picture(find, "menu/art/" + std::string(name) + ".tga"))
       art->pictures.emplace(name, std::move(*img));
+  for (const char* name : {"narrow_0", "narrow_1"})  // CHOOSE LEVEL's right arrow, turned round
+    if (const ui::Image* left = art->find(name)) {
+      ui::Image right = *left;
+      right.serial = ui::next_ui_serial();
+      const int w = right.width;
+      for (int y = 0; y < right.height; ++y)
+        for (int x = 0; x < w / 2; ++x)
+          for (int c = 0; c < 4; ++c)
+            std::swap(right.rgba[size_t((y * w + x) * 4 + c)],
+                      right.rgba[size_t((y * w + w - 1 - x) * 4 + c)]);
+      art->pictures.emplace(std::string(name) + "_r", std::move(right));
+    }
   for (int k = 1; k <= kSkills; ++k) {
     const std::string name = "level_complete" + std::to_string(k);
     if (std::optional<ui::Image> img = picture(find, "menu/art/" + name + ".tga"))
@@ -609,6 +616,10 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     }
     return l;
   }
+  if (page.id == "single") {  // CHOOSE LEVEL: the game's own layout
+    layout_q3_levels(page, l);
+    return l;
+  }
   if (page.id == "selectbot") {  // SELECT BOT: the heads in a grid, the arrows, ACCEPT
     l.bots = true;
     for (size_t i = 0; i < page.items.size(); ++i) {
@@ -648,18 +659,13 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
       l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
       continue;
     }
-    if (page.id == "single" && page.items[i].id == "player") {
-      l.player = static_cast<int>(i);
-      l.items[i] = at(kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, kPlayerHead.h);
-      continue;
-    }
     if (static_cast<int>(i) == page.focus) focus = rows.size();
     rows.push_back(i);
   }
   const auto [first, end] = shown_rows(rows.size(), focus);
   const float top = std::max(
       kRowsTop, std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
-  l.maps = (page.id == "host" || page.id == "single") && page.find("map") != nullptr;
+  l.maps = page.id == "host" && page.find("map") != nullptr;
   l.middle = l.maps ? kMapsMiddle : !tabs.empty() ? kTabsMiddle : kMiddle;
   const float label_end = l.middle - kSmallW, value_start = l.middle + kSmallW;
   for (size_t r = first; r < end; ++r) {
@@ -749,7 +755,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     const std::string_view said = "Enter filename:";
     pen.words(art.words, said, kMiddle - art.words.width(said) * size / 2, kSaveWordsY, size,
               kOrange);
-  } else if (layout.kind == Kind::doors || (layout.kind == Kind::rows && !layout.maps)) {
+  } else if (layout.kind == Kind::doors ||
+             (layout.kind == Kind::rows && !layout.maps && !layout.levels)) {
     pen.picture(art.find("frame2_l"), kFrameLeft);
     pen.picture(art.find("frame1_r"), kFrameRight);
   }
@@ -785,6 +792,10 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
               plate ? kWhite : kRed);
   }
 
+  if (layout.levels) {  // CHOOSE LEVEL draws all its own
+    draw_q3_levels(pen, page, art, pulse);
+    return;
+  }
   const auto screen_x = [&layout](const ui::Rect& r) { return (r.x - layout.x) / layout.scale; };
   const auto screen_y = [&layout](const ui::Rect& r) { return (r.y - layout.y) / layout.scale; };
   for (size_t i = 0; i < page.items.size(); ++i) {
@@ -830,22 +841,6 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
         pen.picture(art.find("save_0"), kSkillFight);
         if (focus) pen.picture(art.find("save_1"), kSkillFight, shade(kWhite, 1, pulse));
       }
-      continue;
-    }
-    if (static_cast<int>(i) == layout.player) {  // CHOOSE LEVEL: the player's head and name
-      if (const ui::Image* head = art.loose(q3_levels_shown().player_head))
-        pen.picture(head, kPlayerHead);
-      else
-        list.rect(pen.at(kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, kPlayerHead.h), kBlack);
-      if (focus)
-        for (const ui::Rect& edge :
-             {ui::Rect{kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, 2},
-              ui::Rect{kPlayerHead.x, kPlayerHead.y + kPlayerHead.h - 2, kPlayerHead.w, 2},
-              ui::Rect{kPlayerHead.x, kPlayerHead.y, 2, kPlayerHead.h},
-              ui::Rect{kPlayerHead.x + kPlayerHead.w - 2, kPlayerHead.y, 2, kPlayerHead.h}})
-          list.rect(pen.at(edge.x, edge.y, edge.w, edge.h), kYellow);
-      pen.small(art.small, it.text, kPlayerHead.x + kPlayerHead.w + kSmallW,
-                kPlayerHead.y + (kPlayerHead.h - kSmallH) / 2, focus ? kYellow : kOrange);
       continue;
     }
     if (layout.kind != Kind::rows || it.id.starts_with(kTabPrefix)) {
@@ -934,53 +929,13 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       const std::string_view shown = std::string_view(name).substr(0, 16);
       pen.small(art.small, shown, x + (kMapW - small_width(shown)) / 2, y + kMapH + 4,
                 i == picked ? kYellow : kOrange);
-      // CHOOSE LEVEL: an arena won shows the skill it was won at.
-      if (const std::vector<int>& won = q3_levels_shown().won_at;
-          page.id == "single" && static_cast<size_t>(i) < won.size() && won[size_t(i)] >= 1)
-        pen.picture(art.find("level_complete" + std::to_string(won[size_t(i)])),
-                    {x, y, kMapW, kMapH});
     }
   }
-  // CHOOSE LEVEL: the medals won so far in a row under the maps, each with its count.
-  if (layout.maps && page.id == "single") {
-    const std::array<int, 6>& medals = q3_levels_shown().medals;
-    const auto earned = static_cast<float>(
-        std::count_if(medals.begin(), medals.end(), [](int n) { return n > 0; }));
-    float x = kMapsLeft + (kMapsPitchX + kMapW - earned * kMedalPitch) / 2;
-    for (size_t m = 0; m < medals.size(); ++m) {
-      if (medals[m] <= 0) continue;
-      pen.picture(art.find(kMedals[m]), {x, kMedalsTop, kMedalSize, kMedalSize});
-      const std::string count = q3_medal_count(medals[m]);
-      pen.small(art.small, count, x + (kMedalSize - small_width(count)) / 2,
-                kMedalsTop + kMedalSize + 2, kYellow);
-      x += kMedalPitch;
-    }
-  }
-
   // DIFFICULTY: the mark of the skill picked under the column.
   if (page.id == "skill")
     for (int k = 1; k <= kSkills; ++k)
       if (const ui::Item* it = page.find("skill" + std::to_string(k)); it != nullptr && it->on)
         pen.picture(art.find("level_complete" + std::to_string(k)), kSkillMark);
-  // CHOOSE LEVEL: the picked arena's bots by head under the rows, each name under its head.
-  if (layout.maps && page.id == "single") {
-    const auto& foes = q3_levels_shown().opponents;
-    float x = kMapsMiddle - static_cast<float>(foes.size()) * kFoePitch / 2 + kSmallW / 2;
-    for (const auto& [head, name] : foes) {
-      if (const ui::Image* pic = art.loose(head)) {
-        pen.picture(pic, {x, kFoesTop, kFoeSize, kFoeSize});
-      } else {
-        list.rect(pen.at(x, kFoesTop, kFoeSize, kFoeSize), kBlack);
-        pen.small(art.small, "?", x + (kFoeSize - kSmallW) / 2, kFoesTop + (kFoeSize - kSmallH) / 2,
-                  kOrange);
-      }
-      const std::string_view shown = std::string_view(name).substr(0, kFoeNameFit);
-      pen.small(art.small, shown, x + (kFoeSize - small_width(shown)) / 2, kFoesTop + kFoeSize + 2,
-                kOrange);
-      x += kFoePitch;
-    }
-  }
-
   if (layout.kind == Kind::root) {
     pen.small(art.small, kRights, kMiddle - small_width(kRights) / 2, kRightsTop, kDarkRed);
     return;
