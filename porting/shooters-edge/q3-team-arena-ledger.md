@@ -34,8 +34,8 @@ rank 3).
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | gt.oneflag | `g_gametype 5` One Flag | one neutral flag in the middle, carried to the other team's base to score | done | hosted: `se-q3-mod-bots --set="g_gametype 5"` scores on mpteam1. Our C++ rules: games/shooters_edge/q3/server/q3_team.cpp (`Q3Settings::team_arena`, test `the_one_flag_is_taken_dropped_taken_again_and_scored_at_the_other_base`) |
-| gt.overload | `g_gametype 6` Overload | each base has an obelisk with health; destroying the other team's scores, then it comes back | done | hosted: scores on mpteam1 (360 s, 1-0). Our C++ rules: M96d |
-| gt.harvester | `g_gametype 7` Harvester | a killed player leaves a skull at the middle generator; skulls of the other team taken to its obelisk score | done | hosted: scores on mpteam1 (120 s, 1-2). Our C++ rules: M96d |
+| gt.overload | `g_gametype 6` Overload | each base has an obelisk with health; destroying the other team's scores, then it comes back | done | hosted: scores on mpteam1 (360 s, 1-0). Our C++ rules (M96d): q3/server/q3_obelisks.cpp, Team Arena's points table (`q3_team_points`) |
+| gt.harvester | `g_gametype 7` Harvester | a killed player leaves a skull at the middle generator; skulls of the other team taken to its obelisk score | done | hosted: scores on mpteam1 (120 s, 1-2). Our C++ rules (M96d): q3/server/q3_obelisks.cpp (cubes from the middle, gathered, brought in; skull carrier bonus) |
 | gt.ctf-pack | CTF on the pack's maps | the base game's capture the flag played on its new maps and its remakes (`mpq3ctf1`-`4`) | done | hosted |
 | gt.browser | the game types in the browser and the server's info | the server says which of the new types it plays; the browser names them | missing | rank 2: verify: our browser and `secli` list words for 5-7 (M96c) |
 
@@ -62,19 +62,19 @@ rank 3).
 | it.ammoregen | `item_ammoregen` | kept until death: ammunition comes back, fires faster | done | hosted. Our C++: M96d |
 | it.ammo | `ammo_nails`, `ammo_mines`, `ammo_belt` | the new weapons' ammunition | done | hosted |
 | it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted; our C++: Team Arena's rows of games/shooters_edge/q3/defs/q3_items.cpp (`q3_items(true)`) |
-| it.cubes | `item_redcube`, `item_bluecube` | Harvester's skulls | done | hosted |
-| it.obelisks | `team_redobelisk`, `team_blueobelisk`, `team_neutralobelisk` | Overload's targets, Harvester's skull generator and goals | done | hosted |
+| it.cubes | `item_redcube`, `item_bluecube` | Harvester's skulls | done | hosted; ours: `q3_toss_cubes`, `q3_drop_cubes`, `q3_team_pickup` |
+| it.obelisks | `team_redobelisk`, `team_blueobelisk`, `team_neutralobelisk` | Overload's targets, Harvester's skull generator and goals | done | hosted; ours: `q3_sp_obelisk` |
 | it.roles | the new items as roles for remix | each new weapon and item given a role so remix can swap it | missing | rank 2: M96d |
 
 ## Rules' settings
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cvar.g_obeliskhealth | `g_obeliskHealth 2500` | an obelisk's health | done | hosted |
-| cvar.g_obeliskregenperiod | `g_obeliskRegenPeriod 1` | seconds between an obelisk's heals | done | hosted |
-| cvar.g_obeliskregenamount | `g_obeliskRegenAmount 15` | health healed each time | done | hosted |
-| cvar.g_obeliskrespawndelay | `g_obeliskRespawnDelay 10` | seconds before a destroyed obelisk comes back | done | hosted |
-| cvar.g_cubetimeout | `g_cubeTimeout 30` | seconds a skull lies before it goes | done | hosted |
+| cvar.g_obeliskhealth | `g_obeliskHealth 2500` | an obelisk's health | done | hosted; ours: q3/server/q3_team_arena_settings.cpp |
+| cvar.g_obeliskregenperiod | `g_obeliskRegenPeriod 1` | seconds between an obelisk's heals | done | hosted; ours: q3/server/q3_team_arena_settings.cpp |
+| cvar.g_obeliskregenamount | `g_obeliskRegenAmount 15` | health healed each time | done | hosted; ours: q3/server/q3_team_arena_settings.cpp |
+| cvar.g_obeliskrespawndelay | `g_obeliskRespawnDelay 10` | seconds before a destroyed obelisk comes back | done | hosted; ours: q3/server/q3_team_arena_settings.cpp |
+| cvar.g_cubetimeout | `g_cubeTimeout 30` | seconds a skull lies before it goes | done | hosted; ours: q3/server/q3_team_arena_settings.cpp |
 | cvar.g_redteam | `g_redteam Stroggs`, `g_blueteam Pagans` | the teams' names, and their skins and colours | done | hosted (rules and HUD). The world's team materials swap with them: see look.remap |
 | cvar.g_enabledust | `g_enableDust 0`, `g_enableBreath 0` | dust kicked up and breath in the cold on the terrain maps | done | hosted |
 

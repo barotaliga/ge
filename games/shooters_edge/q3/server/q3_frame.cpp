@@ -285,6 +285,9 @@ void q3_run_think(Q3Game& g, Q3Ent& e) {
       return q3_movers_think(g, e);
     case Q3Think::team_return_flag:
       return q3_team_flag_home(g, e);
+    case Q3Think::obelisk_regen:
+    case Q3Think::obelisk_respawn:
+      return q3_obelisk_think(g, e);
     case Q3Think::podium_place:
     case Q3Think::podium_celebrate:
     case Q3Think::podium_rest:
@@ -300,6 +303,8 @@ void q3_touch(Q3Game& g, Q3Ent& self, Q3Ent& other) {
       return;
     case Q3Touch::item:
       return q3_touch_item(g, self, other);
+    case Q3Touch::obelisk:
+      return q3_obelisk_touch(g, self, other);
     case Q3Touch::multi:
     case Q3Touch::push:
     case Q3Touch::teleport:
@@ -324,6 +329,7 @@ void q3_use(Q3Game& g, Q3Ent& self, int32_t activator) {
 void q3_die(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
   if (self.die == Q3Die::player) return q3_die_player(g, self, how);
   if (self.die == Q3Die::body) q3_die_body(g, self);
+  if (self.die == Q3Die::obelisk) q3_obelisk_die(g, self, how.attacker);
 }
 
 }  // namespace shooters_edge::server
