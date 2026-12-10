@@ -51,6 +51,13 @@ BoneFrame bone_frame(const Body& body, int32_t bone);
 Skin bind_skin(const Body& body, std::span<const Vec3> verts, std::span<const Vec3> normals,
                std::span<const uint32_t> triangles = {});
 
+// The mesh bound with each vertex's bone given (`bone`, one a vertex: a rig's part membership)
+// rather than guessed, blended with the bones round it along the skin within `smooth` of the body's
+// height (0, or no triangles: each vertex its own bone alone).
+Skin bind_skin_bones(const Body& body, std::span<const uint8_t> bone, std::span<const Vec3> verts,
+                     std::span<const Vec3> normals, std::span<const uint32_t> triangles,
+                     double smooth);
+
 // The bound mesh where the body is now: `verts` (and `normals`, when not empty) as many as bound.
 void pose_skin(const Body& body, const Skin& skin, std::span<Vec3> verts, std::span<Vec3> normals);
 
