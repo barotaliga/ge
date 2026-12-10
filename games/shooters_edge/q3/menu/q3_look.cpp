@@ -37,6 +37,8 @@ constexpr int kLeastPiece = 6;               // no letter cut from touching ones
 
 // The column of capitals: its first row, the rows' pitch, and the same on the arena's page.
 constexpr float kColumnTop = 134, kColumnPitch = 34, kColumnFloor = 440, kColumnGap = 12;
+// A column too long for the game's pitch is drawn closer, its letters smaller, down to this.
+constexpr float kColumnPitchLeast = 28;
 constexpr float kArenaTop = 88, kArenaPitch = 28, kArenaSize = 0.75f;
 // The rows of small letters: 8 x 16 px a letter.
 constexpr float kSmallW = 8, kSmallH = 16;
@@ -133,7 +135,7 @@ bool column_page(const ui::Page& page, const Q3MenuArt& art) {
     }
     if (it.kind != ui::ItemKind::action && it.kind != ui::ItemKind::back) return false;
     if (!art.words.spells(it.text)) return false;
-    tall += kColumnPitch;
+    tall += kColumnPitchLeast;
   }
   return tall > 0 && tall <= kColumnFloor - kColumnTop + 2 * kColumnPitch;
 }
@@ -561,14 +563,21 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     const bool arena = l.kind == Q3Layout::Kind::arena;
     l.size = arena ? kArenaSize : 1.0f;
     const bool skill = page.id == "skill";  // DIFFICULTY's words closer, inside the cut frame
-    const float pitch = arena ? kArenaPitch : skill ? kSkillPitch : kColumnPitch;
-    float tall = 0;
+    float pitch = arena ? kArenaPitch : skill ? kSkillPitch : kColumnPitch;
+    float tall = 0, gaps = 0, doors = 0;
     const auto apart = [&page](size_t i) {  // DIFFICULTY's FIGHT stands apart from the column
       return page.id == "skill" && page.items[i].id == "fight";
     };
     for (size_t i = 0; i < page.items.size(); ++i)
       if (static_cast<int>(i) != l.back && !apart(i))
-        tall += page.items[i].kind == ui::ItemKind::label ? kColumnGap : pitch;
+        (page.items[i].kind == ui::ItemKind::label ? gaps : doors) += 1;
+    tall = gaps * kColumnGap + doors * pitch;
+    // More doors than the screen holds at the game's pitch (our SETUP): drawn closer and smaller.
+    if (!arena && !skill && doors > 0 && tall > kColumnFloor - kColumnTop) {
+      pitch = std::max(kColumnPitchLeast, (kColumnFloor - kColumnTop - gaps * kColumnGap) / doors);
+      l.size = pitch / kColumnPitch;
+      tall = gaps * kColumnGap + doors * pitch;
+    }
     float y = std::min(arena ? kArenaTop : skill ? kSkillTop : kColumnTop, kColumnFloor - tall);
     for (size_t i = 0; i < page.items.size(); ++i) {
       const ui::Item& it = page.items[i];
