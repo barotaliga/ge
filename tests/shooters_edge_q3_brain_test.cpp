@@ -190,6 +190,38 @@ TEST(a_flag_games_leader_splits_its_team_by_the_flags) {
   CHECK((sv::q3_brain_flag_plan({1, 2}, -1, true, true, false) == Plan{{1, R::take}}));
 }
 
+// Team Arena's leader: with the one flag at the centre the nearest defend and the farthest go for
+// it; with the team holding it the rest keep near the carrier; with the enemy holding it nearly
+// all defend. In the obelisk games the farthest attack the enemy's obelisk or gather cubes, more
+// of them when the leader is bold.
+TEST(team_arenas_leader_splits_its_team_by_the_one_flag_and_the_obelisks) {
+  using R = sv::Q3FlagRole;
+  using Plan = std::vector<std::pair<int32_t, R>>;
+  const int32_t one_flag = gc::kQ3GameOneFlag, obelisk = gc::kQ3GameObelisk,
+                cubes = gc::kQ3GameHarvester;
+  CHECK(sv::q3_brain_arena_plan({4}, -1, obelisk, 0, false).empty());
+  CHECK((sv::q3_brain_arena_plan({1, 2}, -1, one_flag, 0, false) ==
+         Plan{{1, R::defend}, {2, R::take}}));
+  CHECK((sv::q3_brain_arena_plan({1, 2, 3}, -1, obelisk, 0, true) ==
+         Plan{{1, R::defend}, {2, R::attack}, {3, R::attack}}));
+  CHECK((sv::q3_brain_arena_plan({1, 2, 3, 4}, -1, cubes, 0, false) ==
+         Plan{{1, R::defend}, {2, R::defend}, {4, R::harvest}, {3, R::harvest}}));
+  // The team holds the flag, its carrier 3 among them: never told anything, the rest near it.
+  const Plan held = sv::q3_brain_arena_plan({1, 2, 3, 4, 5}, 3, one_flag, 1, false);
+  int escorts = 0;
+  for (const auto& [mate, role] : held) {
+    CHECK(mate != 3);
+    escorts += role == R::escort ? 1 : 0;
+  }
+  CHECK(escorts == 3);
+  // The enemy holds it: a bold leader sends the farthest to get it back.
+  CHECK((sv::q3_brain_arena_plan({1, 2, 3}, -1, one_flag, 2, true) ==
+         Plan{{1, R::defend}, {2, R::defend}, {3, R::give_back}}));
+  // Overload's plan never reads the one flag.
+  CHECK(sv::q3_brain_arena_plan({1, 2}, -1, obelisk, 2, false) ==
+        sv::q3_brain_arena_plan({1, 2}, -1, obelisk, 0, false));
+}
+
 // An ordered task is remembered and taken up again with five minutes on it; the line for what a
 // bot does names the task.
 TEST(a_bot_takes_its_last_order_up_again_and_says_what_it_does) {

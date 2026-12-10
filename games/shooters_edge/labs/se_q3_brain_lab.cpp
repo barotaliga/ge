@@ -83,6 +83,8 @@ void run(gl::Lab& lab) {
   opt.clients_take_view = true;  // as the window's server holds a view
   opt.read = lb::packs_reader(lab.arg("pack"), lab.arg("files"));
   sv::RulesRunner r = sv::q3_runner(sv::make_q3_server(opt));
+  // A mission pack's folder plays its game on these rules (Team Arena's items and game types).
+  sv::q3_of(r)->game.set.team_arena = sv::q3_team_arena_folder(lab.arg("folder"));
   r.console("fraglimit 0");
   r.console("timelimit 0");
   for (std::string_view rest = lab.arg("set"); !rest.empty();) {  // settings, a semicolon apart
@@ -140,6 +142,22 @@ void run(gl::Lab& lab) {
     }
     s.sent.clear();
   };
+  // Overload: the least health each side's obelisk fell to (red, blue; -1: none on the map).
+  std::array<int32_t, 2> obelisk_least{-1, -1};
+  const auto look_at_obelisks = [&]() {
+    for (int32_t n = sh::kMaxClients; n < s.game.level.entity_count; ++n) {
+      // The obelisk shot at is the one raised for the map's marker of its class.
+      const sv::Q3Ent& e = s.game.ents[n];
+      if (!e.in_use || !e.take_damage || e.activator <= 0 ||
+          e.activator >= s.game.level.entity_count)
+        continue;
+      const std::string_view marker = s.game.ents[e.activator].class_name;
+      const bool red = marker == "team_redobelisk", blue = marker == "team_blueobelisk";
+      if (!red && !blue) continue;
+      int32_t& least = obelisk_least[red ? 0 : 1];
+      least = least < 0 ? e.health : std::min(least, e.health);
+    }
+  };
   for (int frame = 0; frame < frames; frame++) {
     std::vector<sh::Packet> packets;
     bt::bot_seats_packets(seats, r, bt::kPilotMsec, packets);
@@ -194,6 +212,7 @@ void run(gl::Lab& lab) {
           if (s.brains->minds[static_cast<size_t>(slot)]->mood == kMoods[k].mood) w.moods[k]++;
       if (frame % 8 == 0) w.path.push_back(at);
     }
+    if (s.game.set.game_type == gc::kQ3GameObelisk && frame % 8 == 0) look_at_obelisks();
   }
 
   std::vector<std::string> head{"bot", "score", "deaths", "units run", "firing"};
@@ -297,6 +316,8 @@ void run(gl::Lab& lab) {
   if (teams) {
     lab.metric("team.red", s.game.level.team_scores[gc::kQ3TeamRed], "points");
     lab.metric("team.blue", s.game.level.team_scores[gc::kQ3TeamBlue], "points");
+    if (obelisk_least[0] >= 0) lab.metric("obelisk.red.least", obelisk_least[0], "health");
+    if (obelisk_least[1] >= 0) lab.metric("obelisk.blue.least", obelisk_least[1], "health");
   }
   lab.table({"where the bots died (the way: its kind, from area > to area, where it starts)",
              {"bot", "time (s)", "place", "mood", "the last way out of a harmless area"},
@@ -399,6 +420,7 @@ const gl::LabSpec kSpec{
     {{"seconds", "60", "seconds of free for all"},
      {"pack", "", "a pack of the game's (pak0.pk3) to read --map and the bot folder from"},
      {"files", "", "the game's later packs over --pack, a comma apart, the last winning"},
+     {"folder", "", "the game folder played (missionpack: Team Arena's game on these rules)"},
      {"map", "q3dm17", "the map played"},
      {"addbot", "sarge 3,doom 3,xaero 3", "bots asked for, as addbot takes them"},
      {"set", "", "server settings set first, a semicolon apart (bot_fastchat 1)"},

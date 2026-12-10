@@ -487,6 +487,33 @@ TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
   CHECK(!sm::layout_q3(menu, *art, frame).maps);
 }
 
+// PLAYER MODEL as the game lays it out: the heads packed in the ports' picture from the left,
+// the arrows under them, the way back in the corner, the figure as tall as the game's own.
+TEST(player_model_packs_the_heads_left_and_the_figure_stands_tall) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("setup") && menu.open("playermodel"));
+  Page* page = menu.page("playermodel");
+  CHECK(page != nullptr);
+  if (page == nullptr) return;
+  for (int k = 1; k <= 16; ++k) page->find("pick" + std::to_string(k))->text = "sarge";
+  const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, frame);
+  const auto box = [&](std::string_view id) {
+    for (size_t i = 0; i < page->items.size(); ++i)
+      if (page->items[i].id == id) return l.items[i];
+    return Rect{};
+  };
+  CHECK(box("pick1").x == 50 && box("pick1").y == 59 && box("pick1").h == 64);
+  CHECK(box("pick16").x == 50 + 3 * 70 && box("pick16").y == 59 + 3 * 70);
+  CHECK(box("prev").x == 125 && box("prev").y == 340 && box("next").x == 125 + 61);
+  // The way back is the corner's picture where the packs carry it (the fixture does not).
+  if (art->find("back_0") != nullptr) CHECK(box("back").x == 0 && box("back").y == 416);
+  const Rect figure = sm::q3_look().figure(frame);
+  CHECK(figure.h >= 300 && figure.x > 324);
+}
+
 TEST(a_set_of_pages_tabs_stand_left_and_its_rows_move_right) {
   const auto art = sm::load_q3_menu_art(find);
   Menu menu = sm::build_menu(sm::q3_menu());
