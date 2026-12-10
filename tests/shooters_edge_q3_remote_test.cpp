@@ -29,6 +29,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/q1/net/qw_remote_sheet.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
@@ -36,6 +37,7 @@
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_remote_words.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_server_sheet.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -831,6 +833,14 @@ TEST(the_connections_words_say_what_the_join_holds) {
   CHECK(strings.size() > 3 && strings[0].starts_with("0: \\"));
   CHECK_MSG(strings[0].find("\\mapname\\") != std::string::npos, strings[0]);
   CHECK(strings.back() == std::to_string(strings.size() - 1) + " config strings set");
+  // SERVER INFO: the sheet read from that info, the map's row named as the page names it.
+  remote_sheet_command(s.remote, "open", 0);
+  const ge::server::SettingsSheet& sheet = s.remote.sheet.sheet;
+  const ge::server::SheetRow* map = ge::server::sheet_find(sheet, "map");
+  CHECK_MSG(map != nullptr && map->value == "hall", map != nullptr ? map->value : "no map row");
+  CHECK(ge::server::sheet_find(sheet, "mapname") == nullptr);
+  CHECK(ge::server::sheet_find(sheet, "protocol") != nullptr);
+  remote_sheet_command(s.remote, "close", 0);
   const std::vector<std::string> info = q3_remote_client_info(s.remote);
   CHECK(info.size() > 4 && info[0] == "state: active" && info[1].starts_with("server: "));
   const bool named = std::any_of(info.begin(), info.end(), [](const std::string& line) {
@@ -1240,4 +1250,21 @@ TEST(a_route_a_forwarder_refuses_drops_the_window_with_the_reason) {
            line.find("route") != std::string::npos;
   }
   CHECK_MSG(told, all);
+}
+
+TEST(server_info_lists_the_matchs_settings_first_then_every_other_pair) {
+  ge::server::SettingsSheet sheet;
+  q3_sheet_from_info(sheet,
+                     "\\sv_hostname\\Noisy\\g_gametype\\4\\mapname\\q3ctf1"
+                     "\\sv_maxclients\\12\\version\\Q3 1.32\\g_needpass\\1");
+  CHECK(sheet.whole && sheet.rows.size() == 9);
+  CHECK(sheet.rows[0].name == "map" && sheet.rows[0].value == "q3ctf1" &&
+        sheet.rows[0].how == ge::server::SheetHow::admin);
+  CHECK(ge::server::sheet_change_line(sheet.rows[0], "q3ctf2") == "map q3ctf2");
+  const ge::server::SheetRow* type = ge::server::sheet_find(sheet, "g_gametype");
+  CHECK(type != nullptr && type->value == "4" && type->group.empty());
+  CHECK(ge::server::sheet_find(sheet, "timelimit")->value == "0");  // left out: no limit
+  CHECK(ge::server::sheet_find(sheet, "sv_maxclients")->how == ge::server::SheetHow::fixed);
+  CHECK(sheet.rows[7].name == "version" && sheet.rows[7].group == "Server");
+  CHECK(sheet.rows[8].name == "g_needpass" && sheet.rows[8].value == "1");
 }

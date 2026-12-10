@@ -847,7 +847,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.ingame.removebots | `REMOVE BOTS` | opens REMOVE BOTS; grey as `ADD BOTS` | done | the in-game REMOVE BOTS row opens the page, dimmed while the match joined has no bot (q3/menu/q3_pages.cpp `fill_in_game`; tests/shooters_edge_q3_menu_test.cpp) |
 | menu.ingame.teamorders | `TEAM ORDERS` | opens TEAM ORDERS; grey unless in a team game on a team | done | dimmed outside a team game or while the player watches (q3/hud/q3_roster.hpp, the match joined as the game screen draws it) |
 | menu.ingame.setup | `SETUP` | opens SETUP | done | P |
-| menu.ingame.serverinfo | `SERVER INFO` | opens SERVER INFO | missing | rank 3: ours opens the hosted match's settings page; a joined server's own info lines are not listed (verify) |
+| menu.ingame.serverinfo | `SERVER INFO` | opens SERVER INFO | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (opens the shared SERVER SETTINGS page, `menu/server_page.cpp`, titled SERVER INFO) |
 | menu.ingame.restart | `RESTART ARENA` | asks `RESTART ARENA?`, then starts the match again; grey unless this is the local server | done | asks `RESTART ARENA?`, YES runs `map_restart` on the window's own server (`games/shooters_edge/q3/menu/q3_pages.cpp`); lit wherever the window can host |
 | menu.ingame.resume | `RESUME GAME` | closes the page | done | P |
 | menu.ingame.leave | `LEAVE ARENA` | leaves the match for the main page | done | P |
@@ -866,8 +866,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.teamorders.ctf | the flag game's orders | `I Am the Leader`, `Defend the Base`, `Follow Me`, `Get Enemy Flag`, `Camp Here`, `Report`, `I Relinquish Command` | done | q3/hud/q3_roster.cpp `q3_order_names` (game type 4) |
 | menu.teamorders.team | the team game's orders | `I Am the Leader`, `Follow Me`, `Roam`, `Camp Here`, `Report`, `I Relinquish Command` | done | the same, any other team game |
 | menu.teamorders.says | what an order says | a team chat line: `i am the leader`, `<bot> defend the base`, `<bot> follow me`, `<bot> get enemy flag`, `<bot> camp here`, `<bot> report`, `<bot> roam`, `i stop being the leader` | done | `teamorder <who> <order>` says it with `say_team` (q3/hud/q3_roster.cpp `q3_order_line`; tests/shooters_edge_q3_game_screen_test.cpp) |
-| menu.serverinfo.page | `SERVER INFO` | the joined server's settings, a name and a value a line | missing | rank 3: see `menu.ingame.serverinfo` |
-| menu.serverinfo.add | `ADD TO FAVORITES` | the server kept among the favourites (not for the local server) | missing | rank 3: no such row |
+| menu.serverinfo.page | `SERVER INFO` | the joined server's settings, a name and a value a line | done | `games/shooters_edge/q3/net/q3_server_sheet.cpp` (`q3_sheet_from_info`: the joined server's info, the match's settings first, every other pair by its key under SERVER; `RemoteSheet::info` set by the join) |
+| menu.serverinfo.add | `ADD TO FAVORITES` | the server kept among the favourites (not for the local server) | done | `games/shooters_edge/menu/server_page.cpp` (ADD TO FAVORITES, every game) runs `sb_favourite` (`games/shooters_edge/net/game_commands.cpp`): the joined server added to `sb_servers`, never the window's own |
 | menu.connect.screen | the connecting screen | `Connecting to <server>`, the server's message of the day, then `Awaiting challenge...<n>`, `Awaiting connection...<n>`, `Awaiting gamestate...`, `Loading <map>` | missing | rank 3: ours shows its own connecting and loading words |
 | menu.connect.download | a download's progress | `Downloading:` the file and percent, `Estimated time left:`, `Transfer rate:` in `<n> KB/Sec`, `(<n> of <m> copied)` | missing | rank 3: verify: a pack fetched is told in the console; no progress screen |
 | menu.connect.password | `Password:` | typed on the connecting screen | missing | rank 3: no field; `password` in the console |
