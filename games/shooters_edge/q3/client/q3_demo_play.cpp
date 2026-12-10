@@ -895,6 +895,8 @@ void read_snapshot(Demo& d, Play& p) {
         // The weapon in their hands hums, unless the server gave them a loop of its own.
         if (x.loop == 0 && !x.dead)
           x.loop = hum_index(q3_weapon_hum(e.weapon, (e.flags & gc::kQ3EfFiring) != 0));
+        // Whoever flies hums with it, over every other loop of theirs.
+        if ((e.powerups & (1 << gc::kQ3PowerFlight)) != 0) x.loop = hum_index(q3_flight_hum());
         // A player's entity has his own number; a body left lying only names whose it was.
         if (e.client >= 0 && size_t(e.client) < kSlots && e.number == e.client) {
           DemoEntity& body = s.players[size_t(e.client)];
@@ -928,7 +930,9 @@ void read_snapshot(Demo& d, Play& p) {
   if (me.client >= 0 && me.client < gc::kQ3MaxClients && !seen[size_t(me.client)] &&
       !s.intermission && me.stats[gc::kQ3StatHealth] > 0) {
     const bool firing = (me.entity_flags & gc::kQ3EfFiring) != 0;
-    if (const int hum = hum_index(q3_weapon_hum(me.weapon, firing)); hum != 0) {
+    const bool flying = me.powerups[gc::kQ3PowerFlight] != 0;
+    if (const int hum = hum_index(flying ? q3_flight_hum() : q3_weapon_hum(me.weapon, firing));
+        hum != 0) {
       DemoEntity& own = s.entities[size_t(me.client)];
       own = DemoEntity{};
       own.origin = {me.origin[0], me.origin[1], me.origin[2]};

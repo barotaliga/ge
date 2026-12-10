@@ -541,7 +541,7 @@ TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
 // A fight written here: the watched player (Ann, a sarge) jumps and picks armour up; Bo (a
 // visor) fires a machinegun, then is hurt twice within half a second.
 // `armour`: an armour lies beside them and comes back for taking on the third frame.
-std::vector<uint8_t> fought(bool armour = false) {
+std::vector<uint8_t> fought(bool armour = false, bool flying = false) {
   std::vector<uint8_t> file;
   std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
   cn::Q3GameState game;
@@ -582,6 +582,10 @@ std::vector<uint8_t> fought(bool armour = false) {
     }
     if (k == 4) bo.event = gc::kQ3EvPain | gc::kQ3EventBit1 | gc::kQ3EventBit2;  // 200 ms on
     if (k == 4) bo.weapon = gc::kQ3LightningGun, bo.flags |= gc::kQ3EfFiring;
+    if (flying && k == 2) {
+      bo.powerups |= 1 << gc::kQ3PowerFlight;
+      me.powerups[gc::kQ3PowerFlight] = 60000;  // when it runs out, ms
+    }
     cn::Q3BitWriter w{buffer};
     w.write_long(0);
     std::vector<cn::Q3EntityState> entities = {bo};
@@ -714,6 +718,23 @@ TEST(a_weapon_held_hums_on_whoever_holds_it_and_the_watched_player_too) {
   CHECK(hum(3).empty());                          // a machinegun is silent in the hand
   for (int k = 1; k < 5; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(hum(3) == "weapons/lightning/lg_hum.wav");  // the arc, while it fires
+}
+
+TEST(whoever_flies_hums_with_the_flight_over_their_weapons_hum) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(false, true), d, error));
+  const cl::DemoState& s = d.state;
+  const auto hum = [&s](size_t entity) -> std::string_view {
+    const cl::DemoEntity& e = s.entities[entity];
+    if (!e.present || e.loop <= 0 || size_t(e.loop) >= s.sounds.size()) return {};
+    return s.sounds[size_t(e.loop)];
+  };
+  for (int k = 0; k < 2; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(hum(0) == "weapons/railgun/rg_hum.wav" && hum(3).empty());  // not flying yet
+  for (int k = 2; k < 5; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(hum(0) == "sound/items/flight.wav");  // the watched player, and the lightning gun's
+  CHECK(hum(3) == "sound/items/flight.wav");  // holder too, while flying
 }
 
 }  // namespace

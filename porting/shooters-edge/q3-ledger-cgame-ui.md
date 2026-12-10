@@ -473,7 +473,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.power.invis | invisibility on a figure | the figure drawn as a shimmer alone; no shadow, no name under the crosshair | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_crosshair_name.cpp` |
 | vis.power.regen | regeneration on a figure | a red shell blinking with each tick | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.haste | haste on a figure | puffs of smoke at the feet while running, animations half as fast again | missing | rank 3: the faster animations are played (`games/shooters_edge/q3/defs/q3_figure.hpp`); no puffs |
-| vis.power.flight | flight on a figure | the flight's hum carried by the flyer | missing | rank 3: no hum |
+| vis.power.flight | flight on a figure | the flight's hum carried by the flyer | done | `q3_flight_hum` (q3_event_sounds.cpp) goes round on whoever flies, over their weapon's hum (`q3_demo_play.cpp`) |
 | vis.power.redflag | the red flag carried | the flag on the carrier's back, running or standing with them, and a red light | done | `games/shooters_edge/q3/client/q3_things.cpp` (the flag's own model behind the carrier, and its light) |
 | vis.power.blueflag | the blue flag carried | the same in blue | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.neutralflag | the neutral flag carried | the same in white (a one-flag game) | missing | rank 3: as `vis.power.redflag` |
@@ -532,7 +532,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.duck | crouching | the eye's height change is spread over 100 ms | done | a crouch or standing up glides the eye over 100 ms (`q3_glide_left`): the snapshot eye in `read_snapshot`, the eye run ahead in `q3_eye_glide` |
 | view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
-| view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | missing | rank 3: not held |
+| view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | done | `dmflags` 16 holds the lens at 90 across (`Q3GameScreen::demo_fov_y`) |
 | view.underwater | the view under water | the field of view wavers slowly | missing | rank 3: not played |
 | view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | missing | rank 3: our own chase camera does it under our names (`cam_thirdperson`) |
 | view.intermission | the level's end | the eye at the level's intermission spot, at 90 degrees | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the player state's own place and angles) |
