@@ -302,6 +302,16 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .help = "Whether every figure is held on its first frame.",
           .related = "cg_animspeed"},
          &on.no_player_anims);
+  // Read by the run ahead as it lays the player's own lightning (q3_scene_true_bolt).
+  v.add({.name = "cg_trueLightning",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "How far your own lightning follows where you look now rather than where the "
+                 "server last had you aim.",
+         .min = 0,
+         .max = 1,
+         .values = "0: the server's aim (the default); 1: the view's; between: that share of the "
+                   "way"});
   v.bind({.name = "cg_debugAnim",
           .fallback = "0",
           .flags = con::kCheat,
@@ -418,6 +428,14 @@ void add_q3_view_cvars(con::Cvars& v) {
           .kind = con::CvarKind::boolean,
           .values = "0: quiet (the default); 1: printed (a cheat)"},
          &play.debug_events);
+  v.bind({.name = "cg_smoothClients",
+          .fallback = "0",
+          .flags = con::kArchive | con::kUserInfo,
+          .help = "Whether players the server sends moving on are drawn along their line, and on "
+                  "past the newest frame for a moment when the next is late.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: each where it was sent (the default); 1: along its line"},
+         &play.smooth_clients);
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
   for (const ViewFeelRow& row : kViewFeelRows) {

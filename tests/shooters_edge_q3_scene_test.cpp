@@ -214,6 +214,53 @@ TEST(a_fresh_spread_gives_eleven_lines_and_a_firing_lightning_gun_one_each_frame
   CHECK(later.lines.empty());
 }
 
+TEST(a_player_sent_moving_on_stands_at_its_start_unless_smooth_clients_draws_it_along) {
+  cl::Q3EntityState e = entity(3, cl::kQ3KindPlayer);
+  e.pos.kind = cl::kQ3TrLinearStop;
+  e.pos.time = 3980, e.pos.duration = 50;
+  e.pos.base[0] = 100;
+  e.pos.delta[0] = 1000;  // units a second
+  client::Q3Scene plain;
+  plain.time_ms = 4000;
+  client::q3_scene_add(plain, e);
+  CHECK(plain.figures[0].origin.x == 100);  // where it was sent from
+  client::q3_scene_run_on(plain, 20);       // and it stays there however late the next frame is
+  CHECK(plain.figures[0].origin.x == 100);
+  client::Q3Scene smooth;
+  smooth.time_ms = 4000, smooth.runs_on = true;
+  client::q3_scene_add(smooth, e);
+  CHECK(std::fabs(smooth.figures[0].origin.x - 120) < 1e-3);  // 20 ms along its line
+  client::Q3Scene late = smooth;
+  client::q3_scene_run_on(late, 20);
+  CHECK(std::fabs(late.figures[0].origin.x - 140) < 1e-3);
+  client::q3_scene_run_on(smooth, 500);  // no farther than the line's 50 ms
+  CHECK(std::fabs(smooth.figures[0].origin.x - 150) < 1e-3);
+}
+
+TEST(true_lightning_turns_the_own_bolt_towards_the_view) {
+  client::Q3Scene scene;
+  client::Q3SceneFigure own, other;
+  own.client = 1, own.own = true, own.weapon = cl::kQ3LightningGun, own.firing = true;
+  own.pose.view = {0, 350, 0};  // the server's: 10 degrees to the right of +x
+  other = own;
+  other.client = 2, other.own = false;
+  scene.figures = {own, other};
+  client::q3_scene_lines(scene);
+  const auto aim_yaw = [](const client::Q3SceneLine& l) {
+    return std::atan2(l.to.y - l.from.y, l.to.x - l.from.x) * 180 / 3.14159265;
+  };
+  CHECK(std::fabs(aim_yaw(scene.lines[0]) + 10) < 0.01);
+  // Off: the server's aim kept.
+  client::q3_scene_true_bolt(scene, {0, 20, 0}, 0);
+  CHECK(std::fabs(aim_yaw(scene.lines[0]) + 10) < 0.01);
+  // Half way from 350 to 20 the short way round: 5 degrees; the other player's bolt untouched.
+  client::q3_scene_true_bolt(scene, {0, 20, 0}, 0.5f);
+  CHECK(std::fabs(aim_yaw(scene.lines[0]) - 5) < 0.01);
+  CHECK(std::fabs(aim_yaw(scene.lines[1]) + 10) < 0.01);
+  client::q3_scene_true_bolt(scene, {0, 20, 0}, 1);
+  CHECK(std::fabs(aim_yaw(scene.lines[0]) - 20) < 0.01);
+}
+
 TEST(a_scene_glides_between_two_snapshots_and_snaps_what_jumped) {
   client::Q3Scene before, after;
   before.time_ms = 1000, after.time_ms = 1100;

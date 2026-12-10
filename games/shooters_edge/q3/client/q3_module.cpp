@@ -46,6 +46,7 @@ const ClientModule q3_client_module{
     .adapter = &q3_adapter,
     .frame_things = &frame_things,
     .view_between = &q3_view_between,
+    .view_late = &q3_view_late,
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,
     .obituaries = &q3_obituaries,

@@ -93,6 +93,9 @@ struct Q3PlaySwitches {
   // A bullet's tracer: the share of bullets drawn with one, its length and half width, units.
   float tracer_chance = 0.4f, tracer_length = 100, tracer_width = 1;
   bool debug_events = false;  // each event printed as it is played
+  // cg_smoothClients: players the server sends moving on are drawn along their line, and on past
+  // the newest frame for a moment when the next is late; off, each where it was sent.
+  bool smooth_clients = false;
 };
 Q3PlaySwitches& q3_play_switches();
 
