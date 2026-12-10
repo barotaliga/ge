@@ -210,9 +210,16 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
       arm = weapon_row(gc::kQ3Railgun);
       if (ask.parm != kQ3NoWall) ends(false);
       break;
-    case gc::kQ3EvItemPickup:
-      add(out, pickup_of(ask.parm));
+    case gc::kQ3EvItemPickup: {
+      // A power or a flag is heard by everyone with its own sound (its global event); the one
+      // who took it hears the plain health pickup's beside it.
+      const std::span<const gc::Q3Item> items = gc::q3_items();
+      const bool shared = ask.parm > 0 && static_cast<size_t>(ask.parm) < items.size() &&
+                          (items[static_cast<size_t>(ask.parm)].kind == gc::kQ3ItemPowerup ||
+                           items[static_cast<size_t>(ask.parm)].kind == gc::kQ3ItemTeam);
+      add(out, shared ? std::string("items/n_health.wav") : pickup_of(ask.parm));
       break;
+    }
     case gc::kQ3EvGlobalItemPickup:
       add(out, pickup_of(ask.parm), kQ3ChanAny, From::listener);
       break;

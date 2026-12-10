@@ -226,7 +226,7 @@ The words the client's game answers itself, then the words it only registers for
 | cs.serverinfo | config string 0 | the game type, the limits, the map's name, the server's flags (fixed FOV, no footsteps), max clients, the team names | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`read_server_info`, the limits and game type in `own_view`) |
 | cs.music | config string 2 | the level's music: an intro track and a loop, started when the level begins and when it changes | done | read into the recording's and the join's music line (games/shooters_edge/q3/client/q3_demo_play.cpp), played by `play_music_line` (games/shooters_edge/client/take_in.cpp) |
 | cs.message | config string 3 | the level's long name (shown while loading) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the title) |
-| cs.motd | config string 4 | the server's message of the day (shown while connecting) | missing | rank 3: not shown |
+| cs.motd | config string 4 | the server's message of the day (shown while connecting) | done | `q3_loading_told` in `games/shooters_edge/q3/net/q3_remote.cpp`, shown by `q3_loading_lines` (`q3/client/q3_loading.cpp`) |
 | cs.warmup | config string 5 | the warm-up: waiting, or the moment the match starts | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
 | cs.scores1 | config string 6 | the leading score (red's in a team game) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.scores2 | config string 7 | the next score (blue's) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
@@ -267,7 +267,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.water-under | head goes under | the under-water sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.water-clear | head comes up | the figure's gasp | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.item-pickup | an item picked up | the item's own pickup sound; for the player: the item shown at the lower left, the crosshair swells, a weapon picked up is taken in hand (`cg_autoswitch`) | done | the sound, the icon and the swell as before; a weapon picked up taken in hand by `cg_autoswitch` (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
-| ev.item-pickup.power | a power or a flag picked up, as run ahead | the plain health pickup's sound stands for it (the item's own comes with the global event) | missing | rank 3: ours plays the item's own sound here |
+| ev.item-pickup.power | a power or a flag picked up, as run ahead | the plain health pickup's sound stands for it (the item's own comes with the global event) | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (kQ3EvItemPickup: a power or team item plays the health pickup) |
 | ev.global-item-pickup | a power picked up, told to everyone | the item's own sound at full strength wherever the listener is | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.noammo | the weapon in hand ran dry | the player's best weapon with ammunition is taken in hand, highest first, never the gauntlet's turn first | done | a trigger pulled on an empty weapon moves to the highest weapon with rounds (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | ev.change-weapon | weapon changed | the change sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
@@ -360,8 +360,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | done | row M87: gfx/2d/backtile, 64 pixels a tile (games/shooters_edge/q3/client/q3_game_screen.cpp) |
 | hud.loading.levelshot | the loading screen's picture | the level's own picture (or the unknown-map one) under a detail layer | done | `games/shooters_edge/q3/client/q3_loading.cpp` (drawn by the screen's `draw_loading` while a new level loads, the shared spinner over it) |
 | hud.loading.icons | the loading screen's icons | each item's icon and each player's head as it is loaded, with the name being loaded as `Loading... <name>` then `Awaiting snapshot...` | missing | rank 3: not drawn |
-| hud.loading.server | the loading screen's server lines | the host's name, `Pure Server`, the message of the day, the level's long name, `CHEATS ARE ENABLED` | missing | rank 3: not drawn |
-| hud.loading.rules | the loading screen's rules | the game type (`Free For All`, `Single Player`, `Tournament`, `Team Deathmatch`, `Capture The Flag`, `Unknown Gametype`), `timelimit <n>`, `fraglimit <n>` or `capturelimit <n>` | missing | rank 3: not drawn |
+| hud.loading.server | the loading screen's server lines | the host's name, `Pure Server`, the message of the day, the level's long name, `CHEATS ARE ENABLED` | done | `q3_loading_lines` in `games/shooters_edge/q3/client/q3_loading.cpp` (another machine's server only) |
+| hud.loading.rules | the loading screen's rules | the game type (`Free For All`, `Single Player`, `Tournament`, `Team Deathmatch`, `Capture The Flag`, `Unknown Gametype`), `timelimit <n>`, `fraglimit <n>` or `capturelimit <n>` | done | `q3_loading_lines` in `games/shooters_edge/q3/client/q3_loading.cpp` |
 | hud.loading.announce | the loading screen's names | each player's name spoken as its figure loads in a single-player match | missing | rank 3: not played |
 
 ## Scoreboard parts
