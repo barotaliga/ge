@@ -1,9 +1,11 @@
 // The lobby's console: the engine's lobby words and hosting settings (server/listen_console.hpp)
-// run on the window's listen server, and the lobby's keys.
+// run on the window's listen server, and the lobby's keys; and `sv_packrules`, which rules a
+// mission pack plays on.
 //
 // ge:summary The lobby's console commands and settings: ready, break, team, start, addbot
 // ge:keywords lobby console add_lobby_commands lobby_keys sv_lobby sv_countdown sv_minplayers
 // ge:keywords warmup sv_port sv_maxclients listen-server hosting sv_login sv_accountmaster
+// ge:keywords sv_packrules mission-pack-rules
 // ge:skill shooter console
 // ge:test tests/shooters_edge_lobby_test.cpp
 #include "shooters_edge/client/lobby_console.hpp"
@@ -11,6 +13,7 @@
 #include <string>
 
 #include "server/listen_console.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::client {
 
@@ -31,6 +34,13 @@ void add_lobby_commands(ge::console::Console& con, Listen& l, const LobbyElsewhe
                                              .masters = l.opt.masters,
                                              .rendezvous = l.opt.rendezvous,
                                              .visibility = l.opt.visibility});
+  con.cvars().bind({.name = "sv_packrules",
+                    .fallback = "0",
+                    .help = shooters_edge::server::kPackRulesHelp,
+                    .kind = ge::console::CvarKind::boolean,
+                    .values = shooters_edge::server::kPackRulesValues,
+                    .related = "fs_game"},
+                   &l.opt.pack_rules);
 }
 
 std::vector<uint16_t> lobby_taken_keys(const Listen& l) {

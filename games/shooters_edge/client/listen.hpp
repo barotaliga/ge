@@ -276,6 +276,10 @@ struct ListenOptions {
   // A mod's compiled module (GameContent's `module`) that plays a match in place of the program;
   // null or empty: the program (outlives the listen).
   const std::vector<uint8_t>* module = nullptr;
+  // A mission pack's own compiled rules (GameContent's `pack_module`), played in place of ours of
+  // its game while `pack_rules` (`sv_packrules`) is on, from the next map; null or empty: none.
+  const std::vector<uint8_t>* pack_module = nullptr;
+  bool pack_rules = false;
   // A mod folder's game library of Quake II's interface (GameContent's `native_library`) that
   // plays a match in place of the program; null or empty: none.
   const std::string* native_library = nullptr;
