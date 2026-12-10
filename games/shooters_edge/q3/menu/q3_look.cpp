@@ -962,21 +962,17 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     for (int k = 1; k <= kSkills; ++k)
       if (const ui::Item* it = page.find("skill" + std::to_string(k)); it != nullptr && it->on)
         pen.picture(art.find("level_complete" + std::to_string(k)), kSkillMark);
-  // PLAYER MODEL: the worn figure's head right of the grid, its name and skin under it.
+  // PLAYER MODEL: the worn figure stands right of the grid (the menu draws it, or its head
+  // picture when it cannot be built); its name and skin under it.
   if (page.id == "playermodel") {
     const Q3BotsShown& shown = q3_models_shown();
-    const float x = kBotLeft + kBotColumns * kBotStep + kSmallW * 2;
-    const float side = 2 * kBotHead;
-    if (const ui::Image* pic = art.loose(shown.picked_head))
-      pen.picture(pic, {x, kBotTop, side, side});
     const size_t slash = shown.picked.find('/');
     const std::string figure = ascii_upper(shown.picked.substr(0, slash));
     const std::string skin =
         ascii_upper(slash == std::string::npos ? "default" : shown.picked.substr(slash + 1));
-    pen.small(art.small, figure, x + (side - small_width(figure)) / 2, kBotTop + side + kSmallH,
-              kYellow);
-    pen.small(art.small, skin, x + (side - small_width(skin)) / 2, kBotTop + side + 2 * kSmallH,
-              kOrange);
+    const float middle = kFigure.x + kFigure.w / 2, below = kFigure.y + kFigure.h;
+    pen.small(art.small, figure, middle - small_width(figure) / 2, below + kSmallH, kYellow);
+    pen.small(art.small, skin, middle - small_width(skin) / 2, below + 2 * kSmallH, kOrange);
   }
   // CHOOSE LEVEL: the picked arena's bots by head under the rows, each name under its head.
   if (layout.maps && page.id == "single") {

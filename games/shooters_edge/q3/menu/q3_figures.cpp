@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/q3/menu/q3_figure_turn.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 
 namespace shooters_edge::menu {
@@ -89,7 +90,9 @@ const FigureBook& q3_figure_book() {
                                .skin = kFirstSkin,
                                .bare_model = true,
                                .picture = head_picture,
-                               .also = kAlsoWritten};
+                               .also = kAlsoWritten,
+                               .mesh = q3_built_figure,
+                               .page = "playermodel"};
   return book;
 }
 

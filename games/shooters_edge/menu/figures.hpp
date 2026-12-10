@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "overview/mesh_picture.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::menu {
@@ -38,7 +39,14 @@ std::pair<std::string, std::string> split_look(std::string_view skin);
 // picture a model in a skin is shown by on the page, for a game whose figures the page does not
 // draw live. `also`: the other settings a pick writes the same words to (a game that keeps the
 // head and the team's figure apart, picked together on this page). A table with no book reads
-// `player_figures` into `skin`.
+// `player_figures` into `skin`. `mesh`: a game whose figures are built of parts draws them live
+// on the player page's turntable (player_view.hpp) by this, its still `picture` standing in where
+// the files lack the figure; `page`: another page the figure stands on beside the player page.
+//
+// A FIGURE BUILT LIVE (`FigureMesh`): `model` in `skin` at `time_s` seconds of its standing, as one
+// mesh facing +x with its origin where it stands; false when the files cannot build it.
+using FigureMesh = bool (*)(const ge::vfs::SearchPath& files, std::string_view model,
+                            std::string_view skin, double time_s, ge::overview::Mesh& out);
 struct FigureBook {
   std::vector<Figure> (*read)(const ge::vfs::SearchPath& files) = nullptr;
   std::string_view setting;
@@ -46,6 +54,8 @@ struct FigureBook {
   bool bare_model = false;
   std::string (*picture)(std::string_view model, std::string_view skin) = nullptr;
   std::span<const std::string_view> also = {};
+  FigureMesh mesh = nullptr;
+  std::string_view page = {};
 };
 const FigureBook& players_folder_book();
 // The model and skin `value` names by `book`'s rules.

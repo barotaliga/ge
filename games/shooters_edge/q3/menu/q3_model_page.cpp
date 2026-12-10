@@ -65,8 +65,6 @@ void q3_fill_model_page(const Host& host, ge::ui::Page& page) {
   shown.seated.clear();
   shown.picked = worn(host);
   shown.names = false;
-  shown.picked_head =
-      host.files != nullptr ? q3_head_picture(*host.files, shown.picked) : std::string();
   for (size_t k = 0; k < kShown; k++) {
     const size_t n = first + k;
     const std::string look = n < all.size() ? all[n] : std::string();

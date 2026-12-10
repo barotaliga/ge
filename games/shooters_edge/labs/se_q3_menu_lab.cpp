@@ -26,6 +26,7 @@
 #include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
+#include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
@@ -198,8 +199,9 @@ const Scene kScenes[] = {
      false,
      false,
      "PLAYER SETTINGS",
-     "The name's row takes typed words; the figure's rows are choices.",
-     "The rows line up."},
+     "The name's row takes typed words; the figure's rows are choices; the worn figure stands "
+     "at the right, built from its parts.",
+     "The rows line up; Sarge stands at the right holding the machine gun."},
     {"specify",
      {"multi", "specify"},
      "address",
@@ -299,8 +301,10 @@ const Scene kScenes[] = {
      false,
      "PLAYER MODEL BY HEAD",
      "PLAYER SETTINGS' PLAYER MODEL: every figure in every skin the packs hold a head of, four by "
-     "four, the worn one marked and shown large beside the grid with its name and skin.",
-     "The first sixteen heads, Anarki's first; Sarge (worn, nothing set) large at the right."},
+     "four, the worn one marked; at the right the worn figure built from its parts, holding the "
+     "machine gun and turning, its name and skin under it.",
+     "The first sixteen heads, Anarki's first; Sarge (worn, nothing set) standing at the right, "
+     "facing out, SARGE and DEFAULT under him."},
     {"addbots",
      {"game", "addbots"},
      "bot",
@@ -327,13 +331,24 @@ const Scene kScenes[] = {
      "WHO reads Everyone; ORDER is focused and reads DEFEND THE BASE; GIVE ORDER is lit."},
 };
 
+// `figure`: the live figure the menu draws in the look's place for it (the player pages).
 gl::Picture draw(const sm::Q3MenuArt& art, const ui::Menu& menu, const sm::OwnLookFrame& frame,
-                 std::vector<ui::Rect>* hits) {
+                 std::vector<ui::Rect>* hits, sm::PlayerView* figure = nullptr) {
   ui::Image target = ui::make_image(frame.width, frame.height, ui::Color{0.3F, 0.32F, 0.35F, 1});
   ui::DrawList dl;
   dl.begin(frame.width, frame.height);
   const sm::Q3Layout l = sm::layout_q3(menu, art, frame);
   sm::draw_q3(dl, menu, art, l, frame);
+  if (figure != nullptr) {
+    const ui::Rect at = sm::q3_look().figure(frame);
+    if (const ui::Image* pic = figure->picture(static_cast<int>(at.w), static_cast<int>(at.h))) {
+      ui::Box b;
+      b.rect = at;
+      b.image = pic;
+      b.uv = {0, 0, static_cast<float>(pic->width), static_cast<float>(pic->height)};
+      dl.box(b);
+    }
+  }
   *hits = l.items;
   ui::render(dl, target);
   gl::Picture pic;
@@ -540,7 +555,22 @@ void run(gl::Lab& lab) {
       menu.move_focus(1);
     const sm::OwnLookFrame frame{width, height, t, s.arena, s.arena};
     std::vector<ui::Rect> hits;
-    const gl::Picture pic = draw(*art, menu, frame, &hits);
+    // PLAYER SETTINGS' and PLAYER MODEL's figure, built from the packs and turned a little, as
+    // the menu draws it.
+    sm::PlayerView figure;
+    const bool live = have_pack && (std::string_view(s.id) == "playermodel" ||
+                                    std::string_view(s.id) == "player");
+    if (live) {
+      const sm::FigureBook& book = sm::q3_figure_book();
+      figure.set_files(&files, std::vector<uint8_t>(768, 0));
+      sm::FigureLook look;
+      look.mesh = book.mesh;
+      look.model = "sarge";
+      look.model_skin = "default";
+      figure.set_look(look);
+      figure.hold(20, 0.4);
+    }
+    const gl::Picture pic = draw(*art, menu, frame, &hits, live ? &figure : nullptr);
     // A pack's pictures are the player's: their pixels are shown, never hashed.
     lab.shot({s.id, s.title, s.caption, s.look_for, inputs}, pic,
              have_pack ? gl::Det::measured : gl::Det::deterministic);

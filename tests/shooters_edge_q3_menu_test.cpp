@@ -389,7 +389,6 @@ TEST(the_player_model_page_lists_every_figure_by_its_head_and_wears_the_one_pick
   CHECK(m.top().id == "playermodel");
   const sm::Q3BotsShown& shown = sm::q3_models_shown();
   CHECK(shown.picked == "visor/red" && !shown.names);
-  CHECK(shown.picked_head == "models/players/visor/icon_red");
   CHECK(item(m, "playermodel", "pick1")->text == "sarge" &&
         item(m, "playermodel", "pick2")->text == "sarge/krusade" &&
         item(m, "playermodel", "pick4")->text == "visor/red");

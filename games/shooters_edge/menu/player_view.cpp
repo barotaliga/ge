@@ -55,6 +55,7 @@ constexpr float kClickSlopPx = 4;    // a press that moves less is a click
 constexpr double kFigureUnits = 64;  // the height a figure is fitted to (map units)
 constexpr double kOriginUp = 0.56;   // the origin's place down the picture
 constexpr double kElevation = 8;     // the eye above the figure's middle, degrees
+constexpr double kBuiltFps = 15;     // a built figure's steps a second
 
 // The frames named `prefix` and a number (`stand1`, `stand01`), in the file's order.
 std::vector<int> frames_named(const ge::morph::Model& m, std::string_view prefix) {
@@ -111,7 +112,8 @@ void PlayerView::set_look(const FigureLook& look) {
   if (look == look_) return;
   const bool models = look.q2 != look_.q2 || look.vweps != look_.vweps ||
                       look.weapon != look_.weapon || look.skin != look_.skin ||
-                      look.picture != look_.picture;
+                      look.picture != look_.picture || look.mesh != look_.mesh ||
+                      look.model != look_.model || look.model_skin != look_.model_skin;
   look_ = look;
   dirty_ = true;
   if (models) {
@@ -130,6 +132,16 @@ void PlayerView::load() {
   idle_.clear();
   attack_.clear();
   dirty_ = true;
+  still_ = false;
+  built_ = {};
+  built_step_ = -1;
+  if (files_ != nullptr && look_.mesh != nullptr &&
+      look_.mesh(*files_, look_.model, look_.model_skin, 0, built_) && !built_.idx.empty()) {
+    built_step_ = 0;
+    have_ = true;
+    return;
+  }
+  still_ = !look_.picture.empty();
   if (files_ == nullptr || palette_.size() < 768) return;
   const ge::vfs::SearchPath& sp = *files_;
   const gc::ReadFile read = [&sp](std::string_view path, std::vector<uint8_t>& store) {
@@ -291,12 +303,22 @@ int PlayerView::pick_frame() const {
 const ui::Image* PlayerView::picture(int w, int h) {
   if (!ready() || w <= 0 || h <= 0) return nullptr;
   if (still()) return &picture_;  // at its own size: the page fits it
-  frame_ = pick_frame();
+  const bool built = look_.mesh != nullptr && built_step_ >= 0;
+  frame_ = built ? static_cast<int>(t_ * kBuiltFps) : pick_frame();
   if (!dirty_ && w == drawn_w_ && h == drawn_h_ && frame_ == drawn_frame_ &&
       std::fabs(yaw_ - drawn_yaw_) < 0.5)
     return &picture_;
-  ge::overview::Mesh mesh = gc::art_mesh(body_, frame_, 0, look_.top, look_.bottom);
-  if (weapon_.ok) {
+  if (built && frame_ != built_step_) {
+    ge::overview::Mesh next;
+    if (look_.mesh(*files_, look_.model, look_.model_skin, static_cast<double>(frame_) / kBuiltFps,
+                   next) &&
+        !next.idx.empty())
+      built_ = std::move(next);
+    built_step_ = frame_;
+  }
+  ge::overview::Mesh mesh =
+      built ? built_ : gc::art_mesh(body_, frame_, 0, look_.top, look_.bottom);
+  if (!built && weapon_.ok) {
     const int wf = std::min(frame_, static_cast<int>(weapon_.model.frames.size()) - 1);
     gc::join_meshes(mesh, gc::art_mesh(weapon_, wf, 0, look_.top, look_.bottom));
   }

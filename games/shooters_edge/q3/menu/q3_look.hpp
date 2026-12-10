@@ -145,15 +145,15 @@ struct Q3LevelsShown {
   std::string player_head;  // the player's head picture by `model`, no extension
 };
 Q3LevelsShown& q3_levels_shown();
-// SELECT BOT's grid (and PLAYER MODEL's, q3_model_page.hpp, apart) as the pages fill it, for the look:
-// each shown bot's head picture (no extension; "" none known) and name, by the page's `pick<n>`
-// rows; the bot picked for the place and the names already seated in the other places (drawn red).
+// SELECT BOT's grid (and PLAYER MODEL's, q3_model_page.hpp, apart) as the pages fill it, for the
+// look: each shown bot's head picture (no extension; "" none known) and name, by the page's
+// `pick<n>` rows; the bot picked for the place and the names already seated in the other places
+// (drawn red).
 struct Q3BotsShown {
   std::vector<std::pair<std::string, std::string>> heads;
   std::string picked;
   std::vector<std::string> seated;
-  bool names = true;        // each head's name under it (PLAYER MODEL shows the worn one's apart)
-  std::string picked_head;  // PLAYER MODEL: the worn figure's head picture, shown beside
+  bool names = true;  // each head's name under it (PLAYER MODEL shows the worn one's apart)
 };
 Q3BotsShown& q3_bots_shown();
 // PLAYER MODEL's grid, kept apart from SELECT BOT's (each page is filled on every refresh).
