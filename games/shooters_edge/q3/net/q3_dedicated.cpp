@@ -534,6 +534,7 @@ void drain(Game& g) {
     g.serve.asked.clear();
     for (const std::string& lines : asked)  // a vote's line may hold several
       run_line(g, lines, [&g](std::string_view one) {
+        if (q3_serve_rules_take(g.serve, one)) return;
         g.said.push_back("The rules asked for \"" + std::string(one) +
                          "\", which this server does not run.");
       });
