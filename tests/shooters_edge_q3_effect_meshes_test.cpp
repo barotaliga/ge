@@ -21,6 +21,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
+#include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -446,6 +447,37 @@ TEST(a_bolt_runs_from_the_weapon_in_the_hands_to_what_it_struck) {
   }
 }
 
+TEST(a_laser_is_a_red_six_sided_tube_added_in_white_and_a_hook_line_is_not_cut) {
+  Stage stage;
+  stage.walled = true;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.beams.push_back({.entity = 30, .from = {100, 100, 100}, .to = {100, -300, 100}});
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  CHECK(drawn.meshes.size() == size_t{1});
+  const ba::PlacedMesh& tube = drawn.meshes[0];
+  CHECK(tube.vertices.size() == size_t{24} && tube.indices.size() == size_t{36});
+  CHECK(tube.colour[0] == 255 && tube.colour[1] == 0 && tube.colour[2] == 0);
+  // Four units round the line, its whole length: the wall it would reach is not asked.
+  for (const ba::SceneVertex& v : tube.vertices) {
+    CHECK(near(std::hypot(v.pos[0] - 100, v.pos[2] - 100), 4, 0.01f));
+    CHECK(near(v.pos[1], 100) || near(v.pos[1], -300));
+  }
+  const ge::brush::Material& m = stage.scene.materials[tube.material].material;
+  CHECK(m.stages.size() == size_t{1} && m.stages[0].src == ge::brush::Factor::one &&
+        m.stages[0].dst == ge::brush::Factor::one);
+
+  // A hook's line runs end to end through the wall: a bolt, no crackle.
+  scene.beams.clear();
+  scene.lines.push_back({.weapon = gc::kQ3GrapplingHook,
+                         .owner = 5,
+                         .from = {100, 100, 100},
+                         .to = {100, -300, 100}});
+  const sc::ThingsDrawn hook = stage.frame(scene);
+  CHECK(hook.meshes.size() == size_t{1} && hook.meshes[0].vertices.size() == size_t{16});
+  CHECK(near(hook.meshes[0].vertices[2].pos[1], -300, 0.5f));
+}
+
 TEST(a_jump_pads_puff_stands_one_size_and_thins_over_a_second) {
   Stage stage;
   CHECK(stage.open());
@@ -753,8 +785,13 @@ TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
   CHECK(half_gone);
 
   // They bounce, lie still or fall off the floor's edge; none lasts past eight seconds, and
-  // the last drip two more.
+  // the last drip two more. About every other piece splats as it first strikes, once.
+  (void)sc::q3_take_effect_sounds();
   for (int32_t ms = 6200; ms <= 9000; ms += 100) stage.frame(at_time(ms));
+  const std::vector<sc::Q3EffectSound> splats = sc::q3_take_effect_sounds();
+  CHECK(!splats.empty() && splats.size() < size_t{10});
+  for (const sc::Q3EffectSound& splat : splats)
+    CHECK(std::string_view(splat.name).starts_with("player/gibimp") && near(splat.at.z, 0, 2.0f));
   for (const ba::PlacedMesh& mesh : stage.frame(at_time(13100)).meshes) {
     CHECK(mesh.vertices.size() == size_t{4});
   }

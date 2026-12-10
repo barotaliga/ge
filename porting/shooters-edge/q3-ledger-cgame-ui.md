@@ -219,9 +219,9 @@ The words the client's game answers itself, then the words it only registers for
 | sc.scores | `scores <count> <red> <blue> <14 numbers a player>` | the scoreboard's lines: client, score, ping, minutes, flags, the powers held, accuracy, the five award counts, perfect, captures | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (client, score, ping, minutes and the powers are kept; the board draws those) |
 | sc.tinfo | `tinfo <count> <6 numbers a mate>` | team mates' place, health, armour, weapon and powers for the team overlay | done | games/shooters_edge/q3/client/q3_demo_play.cpp |
 | sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`restart`: effects cleared, the limits' warnings said again, the fight called), `q3_game_screen.cpp` (the centred line) |
-| sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | missing | rank 3: not read |
+| sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | missing | rank 3: only Team Arena uses it (mpteam1's targetShaderName keys, the team remaps): built with Team Arena's look, row M96e |
 | sc.loaddefered | `loaddefered` | load the figures put off | missing | rank 3: not read |
-| sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | missing | rank 3: not read |
+| sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | done | `Q3DemoView::level_shot` set by the word, cleared by a new level; `Q3GameScreen` draws no HUD while it is set |
 | sc.unknown | any other word | prints "Unknown client game command: <word>" | done | printed (`games/shooters_edge/q3/client/q3_demo_play.cpp`); the connection's own words and the quiet ones listed here are not |
 | cs.serverinfo | config string 0 | the game type, the limits, the map's name, the server's flags (fixed FOV, no footsteps), max clients, the team names | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`read_server_info`, the limits and game type in `own_view`) |
 | cs.music | config string 2 | the level's music: an intro track and a loop, started when the level begins and when it changes | done | read into the recording's and the join's music line (games/shooters_edge/q3/client/q3_demo_play.cpp), played by `play_music_line` (games/shooters_edge/client/take_in.cpp) |
@@ -238,7 +238,7 @@ The words the client's game answers itself, then the words it only registers for
 | cs.level_start | config string 21 | the match clock's zero | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.intermission | config string 22 | the level has ended (the announcer falls silent) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (told by the player's move type instead) |
 | cs.flagstatus | config string 23 | each flag at base, taken or dropped | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
-| cs.shaderstate | config string 24 | the materials remapped so far, for a client that joins late | missing | rank 3: not read |
+| cs.shaderstate | config string 24 | the materials remapped so far, for a client that joins late | missing | rank 3: with `sc.remapshader`, row M96e (Team Arena) |
 | cs.models | config strings 32 to 287 | the level's named models | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.sounds | config strings 288 to 543 | the level's named sounds (a name starting with `*` is a figure's own voice) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.players | config strings 544 on | a player: name, team, figure, head, two colours, bot skill, handicap, wins, losses, task, leader | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (name, team, figure, colours, skill, handicap, wins, losses; the task and leader are the overlay's, missing with it) |
@@ -280,7 +280,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.item-pop | an item drops into the world | the respawn sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.item-respawn | an item is back | the respawn sound; the item grows from nothing over a second | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp`, `q3_things.cpp` |
 | ev.grenade-bounce | a grenade bounces | one of two bounce sounds | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
-| ev.general-sound | a level's sound on an entity | the named sound on the voice channel (a `*` name in the figure's voice) | missing | rank 3: the named sound is played (`q3_demo_play.cpp`); a `*` name is not looked up in the figure's voice (verify) |
+| ev.general-sound | a level's sound on an entity | the named sound on the voice channel (a `*` name in the figure's voice) | done | the named sound on the voice channel; a `*` name in the entity's figure's voice (the first player's for any other entity), `q3_voice_file` (`q3_demo_play.cpp`) |
 | ev.global-sound | a level's sound for everyone | the named sound at full strength at the listener | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | ev.global-team-sound.red-capture | red captures | "your team" or "the enemy" capture call by the listener's side | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.global-team-sound.blue-capture | blue captures | the same for blue | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
@@ -294,7 +294,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.global-team-sound.blue-lead | blue takes the lead | "blue leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.global-team-sound.tied | the teams are tied | "teams are tied" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.bullet-hit-flesh | a bullet strikes a player | blood at the place; a tracer from the muzzle by chance | done | blood (`q3_effects.cpp`) and a tracer by chance (`fx.mg.tracer`) |
-| ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark, the ricochet, the tracer and the bubbles are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`, `q3_effect_meshes.cpp`); no splash |
+| ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | done | the flash, the mark, the ricochet, the tracer and the bubbles under water (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`, `q3_effect_meshes.cpp`); the game makes no water splash for a bullet (corrected 12-10: its "splash" is the impact) |
 | ev.missile-hit | a missile strikes a player | blood; a rocket and a grenade burst as on a wall | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_event_sounds.cpp` |
 | ev.missile-miss | a missile strikes a wall | the weapon's burst, sound, light and mark (the `fx.*` rows) | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_effect_meshes.cpp`, `q3_marks.cpp` |
 | ev.missile-miss-metal | a missile strikes metal | the same burst (the base game sounds it no differently) | done | `games/shooters_edge/q3/client/q3_effects.cpp` |
@@ -362,7 +362,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.loading.icons | the loading screen's icons | each item's icon and each player's head as it is loaded, with the name being loaded as `Loading... <name>` then `Awaiting snapshot...` | missing | rank 3: not drawn |
 | hud.loading.server | the loading screen's server lines | the host's name, `Pure Server`, the message of the day, the level's long name, `CHEATS ARE ENABLED` | done | `q3_loading_lines` in `games/shooters_edge/q3/client/q3_loading.cpp` (another machine's server only) |
 | hud.loading.rules | the loading screen's rules | the game type (`Free For All`, `Single Player`, `Tournament`, `Team Deathmatch`, `Capture The Flag`, `Unknown Gametype`), `timelimit <n>`, `fraglimit <n>` or `capturelimit <n>` | done | `q3_loading_lines` in `games/shooters_edge/q3/client/q3_loading.cpp` |
-| hud.loading.announce | the loading screen's names | each player's name spoken as its figure loads in a single-player match | missing | rank 3: not played |
+| hud.loading.announce | the loading screen's names | each player's name spoken as its figure loads in a single-player match | done | nothing is heard while loading: the game only loads `player/announce/<name>.wav` there (corrected 12-10: the row said spoken) |
 
 ## Scoreboard parts
 
@@ -435,7 +435,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.rg.core | the rail's core | a strip from the muzzle to the end in the shooter's first colour, fading over `cg_railTrailTime` | done | E |
 | fx.rg.rings | the rail's rings | discs wound round the core in the second colour, with `cg_oldRail` 0 | done | `q3_rail_rings` and `Q3EffectMeshes::rail_rings` in `games/shooters_edge/q3/client/q3_effect_meshes.cpp`, with `cg_oldRail` 0 |
 | fx.rg.impact | the rail's end | a ring model in the first colour, a radius 24 mark in the second | done | E, M |
-| fx.rg.glow | the railgun's glow | the held railgun's own surfaces tinted in the holder's first colour, dimming after a shot and recharging | missing | rank 3: not tinted |
+| fx.rg.glow | the railgun's glow | the held railgun's own surfaces tinted in the holder's first colour, dimming after a shot and recharging | done | `q3_rail_glow` (q3_things.cpp): the held railgun's model colour is the holder's first colour (white outside 1-7), dark as it fires and back over 1.5 s; the material's entity colour stages show it |
 | fx.rg.flash | railgun flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.pg.sounds | plasma gun sounds | the shot, the ball's fizz in flight, the burst | done | S |
 | fx.pg.missile | the plasma ball | a picture facing the eye, 16 units | done | T |
@@ -446,12 +446,12 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.bfg.missile | the BFG ball | its model in flight | done | T |
 | fx.bfg.impact | BFG burst | a ball of fire, a radius 32 burn | done | E, M |
 | fx.bfg.flash | BFG flash | the flash model and a pink-white light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
-| fx.hook.missile | the grappling hook | a rocket's model as the hook, an orange light, a bolt of lightning from the holder to it once farther than 64 units | missing | rank 3: the hook and its light are drawn (T); the line to it is left (`docs/goals/M74g.md` § Left) |
+| fx.hook.missile | the grappling hook | a rocket's model as the hook, an orange light, a bolt of lightning from the holder to it once farther than 64 units | done | the hook and its light (T); `q3_scene_lines` adds the bolt from six units under the holder's eye to the hook once 64 units out, drawn end to end with the lightning material (`Q3EffectMeshes::line`) |
 | fx.hook.sounds | grappling hook sounds | the fist's hum, the whirr while firing, a rocket's launch | done | S |
 | fx.mark.fade | marks on walls | a mark bends round corners, lasts ten seconds, the last of it fading; 256 at most | done | M, `kits/brush/mark_cut.hpp` |
 | fx.blood.hit | blood where a body is struck | a red burst for half a second | done | E |
 | fx.gibs.trail | a piece's blood | drips behind a flying piece, a stain where it first strikes | done | `q3_gibs.cpp`, E |
-| fx.gibs.sound | a piece's bounce | one of three wet sounds the first time a piece strikes | missing | rank 3: no bounce sound |
+| fx.gibs.sound | a piece's bounce | one of three wet sounds the first time a piece strikes | done | `Q3EffectMeshes::fall`: on a piece's first strike, by chance every other piece, one of `player/gibimp1-3.wav`; `q3_effect_sound` hands it to the next frame read (`q3_take_effect_sounds`) |
 | fx.missile.sound | a missile's loop | the weapon's flight sound carried by the missile, heard moving | done | S (`q3_missile_hum`), `q3_demo_play.cpp` |
 | fx.missile.predicted | a missile between snapshots | drawn ahead along its path at the frame's own time | done | `games/shooters_edge/q3/client/q3_scene.cpp` (each thing on its path at the frame's time) |
 
@@ -480,7 +480,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.power.teamquad | quad in a team game | red team's quad shell is drawn in red | done | `Q3SceneFigure::red_team` (set in `q3_demo_play.cpp` in team games); `q3_things.cpp` draws the red quad shell (`powerups/blueflag`) |
 | vis.ent.general | a placed model | a level's named model at its place and frame | done | `games/shooters_edge/q3/client/q3_scene.cpp` (props) |
 | vis.ent.mover | a door, lift or platform | the brush model where the game has it, with its second model riding | done | `games/shooters_edge/client/world_models.hpp`, `docs/goals/M65d1.md` |
-| vis.ent.beam | a beam entity | a line between two points | missing | rank 3: not drawn |
+| vis.ent.beam | a beam entity | a line between two points | done | `Q3SceneBeam` from the beam entity's place to its second origin; `Q3EffectMeshes::tube`: six sides 4 units out, red added in white (`*beam`) |
 | vis.ent.portal | a portal's camera | the view a portal surface shows, from where its entity says | done | `games/shooters_edge/classic/app/q3_map_places.hpp`, `docs/goals/M65d1.md` |
 | vis.ent.speaker | a speaker | a level sound started again at a random interval near the listener | done | `speak` in q3_demo_play.cpp: a speaker with a spread sounds again once its wait is up, the wait spread either way by a folded chance |
 | vis.ent.loop | an entity's loop sound | the sound an entity carries, heard moving with it | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
@@ -871,7 +871,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.connect.screen | the connecting screen | `Connecting to <server>`, the server's message of the day, then `Awaiting challenge...<n>`, `Awaiting connection...<n>`, `Awaiting gamestate...`, `Loading <map>` | missing | rank 3: ours shows its own connecting and loading words |
 | menu.connect.download | a download's progress | `Downloading:` the file and percent, `Estimated time left:`, `Transfer rate:` in `<n> KB/Sec`, `(<n> of <m> copied)` | missing | rank 3: verify: a pack fetched is told in the console; no progress screen |
 | menu.connect.password | `Password:` | typed on the connecting screen | missing | rank 3: no field; `password` in the console |
-| menu.sound.move | the menus' sounds | a tick moving between rows, a click going in and out, a buzz at a row that cannot be used | missing | rank 3: verify: the shared menu's own sounds are played, not the game's files |
+| menu.sound.move | the menus' sounds | a tick moving between rows, a click going in and out, a buzz at a row that cannot be used | done | `MenuTable::sounds` (main_menu.hpp): Quake III Arena's own (q3_pages.cpp): a page opened menu1, the focus moved or a row changed menu2, a page closed menu3, a dimmed row pressed menu4 (`GameMenu::take_blocked`); played by `play_menu_frame` |
 | menu.cursor | the mouse pointer | the game's own arrow moved by the mouse over every page | missing | rank 3: verify: the shared menu's pointer |
 
 ## The single-player game

@@ -298,6 +298,38 @@ TEST(a_match_restarted_with_no_warm_up_is_fought_at_once) {
   CHECK(cl::q3_demo_view(s)->fights == 1 && heard_times(s, "feedback/fight.wav") == 0);
 }
 
+TEST(the_servers_word_for_the_levels_picture_takes_the_hud_off_until_another_level) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{}, {"clientLevelShot"}, {}}), d, error));
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(!cl::q3_demo_view(d.state)->level_shot);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(cl::q3_demo_view(d.state)->level_shot);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(cl::q3_demo_view(d.state)->level_shot);
+}
+
+TEST(a_levels_sound_named_with_a_star_is_said_in_the_players_own_voice) {
+  // The level's sound 5 is "*gasp.wav"; the player (wearing keel) is put the event in snapshot 1.
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(
+      commanded({{"cs " + std::to_string(cl::kQ3CsSounds + 5) + " \"*gasp.wav\""}, {}, {}},
+                [](cn::Q3PlayerState& me, size_t k) {
+                  if (k != 1) return;
+                  me.external_event = int32_t(gc::kQ3EvGeneralSound) | 256;
+                  me.external_event_parm = 5;
+                }),
+      d, error));
+  bool heard = false;
+  for (int k = 0; k < 3; k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    heard = heard || heard_times(d.state, "player/keel/gasp.wav") == 1;
+  }
+  CHECK(heard);
+}
+
 TEST(the_ammunition_running_low_clicks_and_a_power_running_out_beeps_each_second) {
   // Snapshots 100 ms apart from 9000: a machine gun with 30, 20 (low: four seconds of fire), 0
   // (out), then 50 again (no click); a quad ending at 11150 counts its last seconds down.

@@ -160,6 +160,13 @@ struct MenuTable {
   // CUSTOMIZE CONTROLS' moves in the game's own order and words (controls_page.hpp); empty: the
   // moves every game shares (`controls()`).
   std::span<const Control> controls = {};
+  // The game's own menu sounds, under its sounds folder; null: Quake's (client/menu_sound.hpp).
+  const struct MenuSoundNames* sounds = nullptr;
+};
+// A game's menu sounds: the focus moved, a row changed, a page opened or a row run, a page closed,
+// and a row that cannot be used pressed ("" none).
+struct MenuSoundNames {
+  std::string_view move, change, enter, back, blocked;
 };
 // The game's own table `t` is, or was read over.
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }
