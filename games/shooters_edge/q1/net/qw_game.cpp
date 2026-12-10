@@ -60,7 +60,6 @@
 #include "shooters_edge/q1/net/qw_qtv.hpp"
 #include "shooters_edge/q1/net/qw_referee.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/q1_save.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/dedicated.hpp"
@@ -1995,8 +1994,6 @@ cl::ListenOptions listen_options() {
   cl::ListenOptions o;
   o.game = &qw_game();
   o.door = &qw_coop();
-  o.save_text = &server::q1_save_text;
-  o.load_text = &server::q1_load_text;
   return o;
 }
 
