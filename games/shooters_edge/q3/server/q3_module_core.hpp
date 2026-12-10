@@ -143,7 +143,7 @@ std::string words_after_first(const Q3ModuleCore& m);
 // as a float, its text without quotes, 1024 bytes). A define added for all is defined in every
 // source opened after it.
 int32_t add_global_define(Q3ModuleCore& m, std::string_view line);  // 1 done, 0 refused
-int32_t load_source(Q3ModuleCore& m, std::string path);             // its handle, 0 none
+int32_t load_source(Q3ModuleCore& m, const std::string& path);      // its handle, 0 none
 int32_t free_source(Q3ModuleCore& m, int32_t handle);               // 1 done, 0 no such
 // The next token into the record at `record`: 1, or 0 at the end, on a fault or a bad handle.
 int32_t read_source_token(Q3ModuleCore& m, int32_t handle, int32_t record);

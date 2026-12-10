@@ -2,9 +2,9 @@
 // (q3_cgame_host.hpp) and its menus (q3_ui_host.hpp) ask the renderer for the same things by the
 // same records, so one piece answers both: the screen's record (its size, its shape), names
 // registered by handle (pictures, models, skins, sounds, each from 1; a model or skin the host
-// says is missing is 0 so the module's own fallbacks run), a font's glyphs, the colour set and the pictures cut
-// from materials, the things laid down and the view that draws them, a tag's place, and what a
-// call collected (`Q3CgameFrame`).
+// says is missing is 0 so the module's own fallbacks run), a font's glyphs, the colour set and the
+// pictures cut from materials, the things laid down and the view that draws them, a tag's place,
+// and what a call collected (`Q3CgameFrame`).
 //
 // ge:summary What a hosted Quake III Arena client game and menu module share: screen, names, 2D
 // ge:keywords q3 screen-module hosted-module stretch-pic refdef refentity glconfig name-handle

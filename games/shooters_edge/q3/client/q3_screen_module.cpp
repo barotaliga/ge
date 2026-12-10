@@ -150,6 +150,7 @@ int32_t draw_view(Q3ScreenModule& m, int32_t from) {
 int32_t register_font(Q3ScreenModule& m, int32_t points, int32_t to) {
   constexpr size_t kGlyphs = 256, kGlyph = 80, kName = 32, kFont = kGlyphs * kGlyph + 4 + 64;
   std::string bytes;
+  if (points <= 0) points = 12;  // a size not given: the smallest font's
   if (!m.host.read || !m.host.read("fonts/fontImage_" + std::to_string(points) + ".dat", bytes) ||
       bytes.size() != kFont)
     return 0;

@@ -431,7 +431,12 @@ void GameMenu::show(Host& host, std::string_view page) {
   in_games_ = false;
   waiting_.clear();
   // A mission pack taken in or let go since the pages were built: its root row shown or not.
-  if (std::vector<std::string> packs = installed_packs(nullptr, nullptr); packs != packs_) {
+  const bool pack_rows =
+      std::any_of(table_->entries.begin(), table_->entries.end(),
+                  [](const Entry& e) { return !pack_row_folder(e.page, e.id).empty(); });
+  if (std::vector<std::string> packs =
+          pack_rows ? installed_packs(nullptr, nullptr) : std::vector<std::string>();
+      packs != packs_) {
     packs_ = std::move(packs);
     main_ = build_menu(*table_, select_game_, packs_);
   }
@@ -535,8 +540,8 @@ void GameMenu::start_pack(std::string_view folder) {
   std::string id, install;
   const std::vector<std::string> packs = installed_packs(&id, &install);
   if (std::find(packs.begin(), packs.end(), folder) == packs.end()) return;
-  game_ask_ = {.asked = true, .browse = false, .id = id, .install = install,
-               .pack = std::string(folder)};
+  game_ask_ = {
+      .asked = true, .browse = false, .id = id, .install = install, .pack = std::string(folder)};
   cue(ui::MenuCue::enter);
 }
 

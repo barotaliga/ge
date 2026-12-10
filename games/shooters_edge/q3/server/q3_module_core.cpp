@@ -12,8 +12,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <memory>
 #include <fstream>
+#include <memory>
 #include <utility>
 
 #include "console/cvar.hpp"
@@ -254,7 +254,7 @@ int32_t add_global_define(Q3ModuleCore& m, std::string_view line) {
   return 1;
 }
 
-int32_t load_source(Q3ModuleCore& m, std::string path) {
+int32_t load_source(Q3ModuleCore& m, const std::string& path) {
   auto reader = std::make_shared<Q3ScriptReader>([&m](const std::string& p, std::string& text) {
     return m.host.read && m.host.read(p, text);
   });
@@ -285,10 +285,18 @@ int32_t read_source_token(Q3ModuleCore& m, int32_t handle, int32_t record) {
   int32_t kind = kTokenMark, sub = 0, whole = 0;
   float value = 0;
   switch (t.kind) {
-    case Q3ScriptKind::text: kind = kTokenText; break;
-    case Q3ScriptKind::letter: kind = kTokenLetter; break;
-    case Q3ScriptKind::name: kind = kTokenName; break;
-    case Q3ScriptKind::mark: kind = kTokenMark; break;
+    case Q3ScriptKind::text:
+      kind = kTokenText;
+      break;
+    case Q3ScriptKind::letter:
+      kind = kTokenLetter;
+      break;
+    case Q3ScriptKind::name:
+      kind = kTokenName;
+      break;
+    case Q3ScriptKind::mark:
+      kind = kTokenMark;
+      break;
     case Q3ScriptKind::number:
       kind = kTokenNumber;
       sub = kNumberDecimal | (t.fraction ? kNumberFloat : kNumberWhole);
@@ -301,7 +309,7 @@ int32_t read_source_token(Q3ModuleCore& m, int32_t handle, int32_t record) {
   put<int32_t>(p + 8, whole);
   put<float>(p + 12, value);
   const size_t n = std::min(t.text.size(), static_cast<size_t>(kTokenChars - 1));
-  std::memcpy(p + 16, t.text.data(), n);
+  std::copy_n(t.text.data(), n, p + 16);  // the record was zeroed: its end is a zero
   return 1;
 }
 

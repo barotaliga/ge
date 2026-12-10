@@ -632,6 +632,7 @@ TEST(import_takes_quake_iiis_team_arena_in_beside_it) {
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error, opts), error);
   CHECK(r.game == content::find_profile("q3") && r.base && r.packs.size() == 1);
   CHECK(r.packs[0]->name == "Team Arena" && r.packs[0]->folder == "missionpack");
-  CHECK(fs::exists(data / "q3/missionpack/pak0.pk3") && fs::exists(data / "q3/missionpack/pak1.pk3"));
+  CHECK(fs::exists(data / "q3/missionpack/pak0.pk3") &&
+        fs::exists(data / "q3/missionpack/pak1.pk3"));
   CHECK(!fs::exists(data / "q3/missionpack/q3config.cfg"));
 }
