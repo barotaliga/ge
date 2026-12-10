@@ -30,7 +30,7 @@ namespace {
 
 constexpr uint16_t kTvPort = 27900;  // the TV node's face when none is given
 
-enum class Kind { relay, watch, recording };
+enum class Kind : uint8_t { relay, watch, recording };
 
 struct Q1Tv {
   Kind kind = Kind::relay;
