@@ -37,7 +37,7 @@ run:
 # THE HEADLESS PROGRAMS ON THIS MACHINE (docs/hub.md § Hosting it): make build:<tool> builds one on
 # RUN_PRESET, make run:<tool> builds it and runs it in build/$(RUN_PRESET)/ with ARGS. With no ARGS
 # each starts the way this machine's hub (make run:hub) finds it: the dedicated server on 27500
-# with three bots, a TV node watching it (its browser stream on TCP 27951), a forward that takes
+# with three bots (on dm2 of QUAKE_DIR, Quake's install, when there is one), a TV node watching it (its browser stream on TCP 27951), a forward that takes
 # browsers' pages to the servers here (WebTransport on UDP 4433, WebSocket on TCP 4434), a proxy
 # in front of the server on 27700; the TV node and the forward report to the hub's master
 # (HUB_MASTER). ARGS=--help lists a tool's flags; any ARGS replace the defaults whole.
@@ -52,7 +52,9 @@ TOOL_EXE_tv := setv
 TOOL_EXE_forward := sefwd
 TOOL_EXE_proxy := seproxy
 HUB_MASTER ?= 127.0.0.1:27900
-TOOL_ARGS_server := --port=27500 --bots=3
+# Quake's install (the folder holding id1/): the server's game and the hub's packs.
+QUAKE_DIR ?= $(wildcard $(HOME)/Games/Quake)
+TOOL_ARGS_server := --port=27500 --bots=3 $(if $(QUAKE_DIR),--root=$(QUAKE_DIR) --map=dm2)
 TOOL_ARGS_tv := --port=27950 --watch=127.0.0.1:27500 --web=27951 --master=$(HUB_MASTER)
 TOOL_ARGS_forward := --port=27800 --allow=127.0.0.1:27500-27505,127.0.0.1:27910,127.0.0.1:27960 \
   --webtransport=4433 --websocket=4434 --master=$(HUB_MASTER)
@@ -72,8 +74,8 @@ $(addprefix run\:,server tv forward proxy): run\:%: build\:%
 # engine built by Emscripten (tools/emsdk.sh installs it once into .cache/deps/emsdk) into
 # build/web/shooters_edge_viewer/, the folder a hub's hub_viewer serves.
 build\:web:
-	@dir=$$(tools/emsdk.sh) && . "$$dir/emsdk_env.sh" >/dev/null 2>&1 && \
-	  { [ -f build/web/build.ninja ] || cmake --preset web; } && cmake --build build/web
+	@dir=$$(tools/emsdk.sh) && EMSDK="$$dir" bash -c '. "$$EMSDK/emsdk_env.sh" >/dev/null 2>&1 && \
+	  { [ -f build/web/build.ninja ] || cmake --preset web; } && cmake --build build/web'
 
 # The hub on this machine (docs/hub.md § Hosting it): make run:hub builds Shooter's Edge's hub
 # (sehub) and runs it in build/$(RUN_PRESET)/ (its archive and pictures kept there), reading
@@ -87,7 +89,7 @@ build\:web:
 # make run:hub HUB_CFG=~/my-hub.cfg ARGS=--http=8080 runs another.
 HUB_CFG ?= games/shooters_edge/hub/hub.cfg
 HUB_WEB ?= 1
-HUB_PAKS ?= $(wildcard $(HOME)/Games/Quake/id1)
+HUB_PAKS ?= $(if $(QUAKE_DIR),$(QUAKE_DIR)/id1)
 HUB_VIEWER := build/$(RUN_PRESET)/hub-viewer
 run\:hub: build\:hub $(if $(filter 1,$(HUB_WEB)),build\:web)
 	@if [ "$(HUB_WEB)" = 1 ]; then \
@@ -96,7 +98,7 @@ run\:hub: build\:hub $(if $(filter 1,$(HUB_WEB)),build\:web)
 	  for d in $(HUB_PAKS); do for f in "$$d"/*.pak "$$d"/*.PAK "$$d"/*.pk3; do \
 	    if [ -f "$$f" ]; then ln -sf "$$(cd "$$(dirname "$$f")" && pwd)/$$(basename "$$f")" $(HUB_VIEWER)/; fi; \
 	  done; done; \
-	  [ -n "$(HUB_PAKS)" ] || echo "make run:hub: no game packs beside the viewer, so demos and maps have nothing to draw; next: HUB_PAKS=<folder holding pak0.pak>, such as ~/Games/Quake/id1"; \
+	  [ -n "$(HUB_PAKS)" ] || echo "make run:hub: no game packs beside the viewer, so demos and maps have nothing to draw; next: HUB_PAKS=<folder holding pak0.pak>, or QUAKE_DIR=<folder holding id1>"; \
 	fi
 	cd build/$(RUN_PRESET) && ./sehub --cfg=$(abspath $(HUB_CFG)) \
 	  $(if $(filter 1,$(HUB_WEB)),--viewer=$(abspath $(HUB_VIEWER))) $(ARGS)
