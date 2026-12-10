@@ -66,7 +66,11 @@ bool lab_reply(const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
   out.map = words[1];
   out.players = std::atoi(words[2].c_str());
   out.max_players = std::atoi(words[3].c_str());
-  out.mode = words[4];
+  // The last word is the game type's number, or a mod's name.
+  if (!words[4].empty() && words[4][0] >= '0' && words[4][0] <= '9')
+    out.keys.emplace_back("g_gametype", words[4]);
+  else
+    out.game = words[4];
   return true;
 }
 
@@ -610,9 +614,9 @@ void run(gl::Lab& lab) {
   {
     namespace gn = ge::net;
     constexpr std::string_view kServers[] = {
-        "!The Longest Yard all day|q3dm17|6|8|ffa", "!Tourney night|q3tourney2|2|2|duel",
-        "!Camping Grounds team|q3dm6|5|12|team",    "!Flags at the Courtyard|q3ctf2|8|8|ctf",
-        "!An empty arena|q3dm1|0|16|ffa",
+        "!The Longest Yard all day|q3dm17|6|8|0", "!Tourney night|q3tourney2|2|2|1",
+        "!Camping Grounds team|q3dm6|5|12|3",     "!Flags at the Courtyard|q3ctf2|8|8|4",
+        "!An empty arena|q3dm1|0|16|osp",
     };
     gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
     std::vector<gn::Transport> hosts(std::size(kServers));
@@ -650,8 +654,9 @@ void run(gl::Lab& lab) {
     lab.shot({"servers", "ARENA SERVERS AS THE GAME LAYS IT OUT",
               "The server browser drawn by the look: what is asked and shown a row each under the "
               "title, five servers of the lab's own in the small letters, the round buttons along "
-              "the bottom.",
-              "five rows of name, map, players, game and ping; the first on its bar; three buttons",
+              "the bottom, the selected server's map picture top left.",
+              "five rows of name, map, players, game (DM, 1v1, Team DM, CTF, a mod's name) and "
+              "ping; the first on its bar and its map's picture; three buttons",
               inputs},
              shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
     lab.metric("servers.rows", static_cast<double>(servers.rows().size()), "count");

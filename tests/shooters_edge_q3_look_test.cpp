@@ -390,9 +390,9 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
     in.pointer_y = 2 * y;
     return page.input(in, false);
   };
-  // The second row of servers (rows 16 apart from 168) is selected and joined by a click.
+  // The second row of servers (rows 16 apart from 192) is selected and joined by a click.
   CHECK(page.selected() == 0);
-  CHECK(click(100, 168 + 16 + 8) == sm::ServersAction::join);
+  CHECK(click(100, 192 + 16 + 8) == sm::ServersAction::join);
   CHECK(page.selected() == 1 && !page.chosen().empty());
   // What is shown is a row each from 80: the fourth is the full servers' switch.
   CHECK(!page.hides_full());
@@ -404,6 +404,24 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   CHECK(click(64, 448) == sm::ServersAction::leave);
   // A click on nothing does nothing.
   CHECK(click(320, 300) == sm::ServersAction::none);
+}
+
+// ARENA SERVERS' game column: the mod a server runs, else the game type's short name, and the
+// game type numbers that once meant a mod told apart by number.
+TEST(the_server_browsers_game_column_names_the_mod_or_the_game_type) {
+  ge::net::ServerInfo info;
+  info.mode = "ffa";
+  CHECK(sm::q3_server_game(info) == "ffa");
+  info.keys = {{"sv_hostname", "x"}, {"g_gametype", "3"}};
+  CHECK(sm::q3_server_game(info) == "Team DM");
+  info.keys[1].second = "1";
+  CHECK(sm::q3_server_game(info) == "1v1");
+  info.keys[1].second = "8";
+  CHECK(sm::q3_server_game(info) == "Rocket Arena 3");
+  info.keys[1].second = "40";
+  CHECK(sm::q3_server_game(info) == "???");
+  info.game = "osp";
+  CHECK(sm::q3_server_game(info) == "osp");
 }
 
 // GAME SERVER: the rows stand in the left half, clear of the maps' pictures to their right.
