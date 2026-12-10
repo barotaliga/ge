@@ -102,9 +102,11 @@ std::string clean_name(std::string_view in) {
   return shown ? out : "UnnamedPlayer";
 }
 
+constexpr int32_t kFullHealth = 100;
+
 int32_t handicap_of(std::string_view info) {
   const int32_t most = q3_read_int(q3_info_get(info, "handicap"));
-  return most < 1 || most > 100 ? 100 : most;
+  return most < 1 || most > kFullHealth ? kFullHealth : most;
 }
 
 std::string cut(std::string s, size_t chars) {
@@ -415,7 +417,8 @@ void q3_client_userinfo_changed(Q3Game& g, int32_t n) {
   if (c.pers.connected == Q3Connected::yes && old_name != c.pers.name)
     q3_send(g, -1, "print \"" + old_name + "^7 renamed to " + c.pers.name + "\n\"");
 
-  c.pers.max_health = handicap_of(info);
+  const bool guard = gc::q3_persistent_of(c.ps.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerGuard;
+  c.pers.max_health = guard ? 2 * kFullHealth : handicap_of(info);
   c.ps.stats[gc::kQ3StatMaxHealth] = c.pers.max_health;
 
   const bool team_game = g.set.game_type >= gc::kQ3GameTeam;
@@ -589,6 +592,7 @@ void q3_client_disconnect(Q3Game& g, int32_t n) {
     Q3Ent& flash = q3_temp_entity(g, gc::q3_vec(c.ps.origin), gc::kQ3EvPlayerTeleportOut);
     flash.s.client = e.s.client;
     q3_toss_client_items(g, e);
+    q3_drop_persistent(g, e);
     if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, e);
   }
 

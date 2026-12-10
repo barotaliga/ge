@@ -62,13 +62,14 @@ struct Shot {
   sh::ViewAxes aim;
   sh::Vec3f muzzle;
   bool quad = false;
+  float harm = 1;  // the damage power's, doubled by Team Arena's doubler
   // Whose rules its lines are tested by: the game's own unless the weapon is another game's.
   const sh::HitRules* hits = &sh::kQ3Hits;
 
   int32_t me() const { return by.s.number; }
   // A damage under the damage power, cut to a whole number.
   int32_t hurts(int32_t base) const {
-    return quad ? static_cast<int32_t>(static_cast<float>(base) * g.set.quad_factor) : base;
+    return harm != 1 ? static_cast<int32_t>(static_cast<float>(base) * harm) : base;
   }
   gc::Q3Trace line(sh::Vec3f end) const { return q3_shot_trace(g, *hits, muzzle, end, me()); }
   gc::Q3Trace reach(float far) const { return line(sh::mad(muzzle, far, aim.forward)); }
@@ -91,7 +92,10 @@ Shot take_aim(Q3Game& g, Q3Ent& e) {
   Q3Client& c = g.client_of(e);
   const sh::ViewAxes aim = gc::q3_view_axes(c.ps.view_angles);
   const sh::Vec3f muzzle = gc::q3_muzzle(gc::q3_vec(e.s.pos.base), c.ps.view_height, aim.forward);
-  return {g, e, c, aim, muzzle, c.ps.powerups[gc::kQ3PowerQuad] != 0};
+  const bool quad = c.ps.powerups[gc::kQ3PowerQuad] != 0;
+  const bool doubler = gc::q3_persistent_of(c.ps.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerDoubler;
+  const float harm = (quad ? g.set.quad_factor : 1) * (doubler ? 2.0f : 1.0f);
+  return {g, e, c, aim, muzzle, quad, harm};
 }
 
 // An event of its own where a line ended, facing off what it hit.
@@ -816,7 +820,7 @@ void q3_fire_weapon(Q3Game& g, Q3Ent& e) {
   }
   if (weapon != gc::kQ3Gauntlet && weapon != gc::kQ3GrapplingHook)
     shot.c.accuracy_shots += weapon == gc::kQ3Nailgun ? gc::kQ3NailCount : 1;
-  const float harm = shot.quad ? g.set.quad_factor : 1;
+  const float harm = shot.harm;
   switch (arm.shot) {
     case gc::Q3Shot::bullet:
       return fire_bullet(shot, arm);
