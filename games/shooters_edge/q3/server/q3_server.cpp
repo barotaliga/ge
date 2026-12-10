@@ -979,7 +979,11 @@ void take_packet(Q3Server& s, const sh::Packet& packet) {
   const int lost = gap > 2 ? 2 : static_cast<int>(gap);
   for (int i = 2 - lost; i <= 2; ++i) {
     s.sv.ran.push_back({slot, packet.cmds[i]});  // for a recording's commands track
-    q3_client_command_arrived(s.game, slot, q3_command_of(s, slot, packet.cmds[i]));
+    const gc::Q3Command cmd = q3_command_of(s, slot, packet.cmds[i]);
+    if (s.hand_over)
+      s.hand_over(slot, cmd);
+    else
+      q3_client_command_arrived(s.game, slot, cmd);
   }
   hand.last_sequence = packet.sequence;
 }

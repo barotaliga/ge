@@ -155,7 +155,8 @@ struct Q3ServerSlot {
   int32_t rate = 3000;        // bytes a second
   int32_t snapshot_ms = 50;   // the least time between its snapshots
   bool rate_delayed = false;  // its last message was held back by its rate
-  // His score and ping as the game last said them, for a browser's status ask.
+  // His score and ping as the game last said them, for a browser's status ask (a bot's slot,
+  // free to the channel, holds its name, score and ping here too).
   int32_t score = 0, ping = 999;
   // On a pure server: whether it has answered this game state with its packs' proof, and
   // whether the proof held. A pack going down to it.
@@ -280,7 +281,7 @@ void q3_server_level(Q3ServerEnd& end, int32_t server_id);
 void q3_server_restart(Q3ServerEnd& end, int32_t server_id);
 
 // What the end tells a browser of itself now (q3_browse.hpp): off the server info, the slots
-// and each client's score and ping as the game last wrote them.
+// and each client's (and each bot's) score and ping as the game last wrote them.
 Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end);
 
 // One datagram from `from` at the server's clock `now_ms`.
