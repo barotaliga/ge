@@ -88,6 +88,18 @@ TEST(a_shot_ends_by_its_weapon_and_only_blasts_sound_on_a_player) {
   CHECK(cues(gc::kQ3EvMissileMiss, 0, gc::kQ3LightningGun, 2)[0].name ==
         "weapons/lightning/lg_hit3.wav");
   CHECK(cues(gc::kQ3EvBulletHitWall, 0, 0, 1)[0].name == "weapons/machinegun/ric2.wav");
+  // Each draws from four chances, one file favoured with two of them: the bolt's second hit, the
+  // third ricochet.
+  const auto share = [](int32_t event, int32_t weapon, const char* name) {
+    int count = 0;
+    for (uint32_t roll = 0; roll < 400; ++roll)
+      if (cues(event, 0, weapon, roll)[0].name == name) count++;
+    return count;
+  };
+  CHECK(share(gc::kQ3EvMissileMiss, gc::kQ3LightningGun, "weapons/lightning/lg_hit2.wav") == 200);
+  CHECK(share(gc::kQ3EvMissileMiss, gc::kQ3LightningGun, "weapons/lightning/lg_hit.wav") == 100);
+  CHECK(share(gc::kQ3EvBulletHitWall, 0, "weapons/machinegun/ric3.wav") == 200);
+  CHECK(share(gc::kQ3EvBulletHitWall, 0, "weapons/machinegun/ric1.wav") == 100);
   CHECK(cues(gc::kQ3EvBulletHitFlesh).empty());
   CHECK(cues(gc::kQ3EvRailTrail, 4).size() == 1 && cues(gc::kQ3EvRailTrail, cl::kQ3NoWall).empty());
 }
@@ -97,6 +109,10 @@ TEST(an_item_sounds_as_its_row_says_and_a_global_one_at_the_listener) {
   CHECK(mega > 0);
   auto c = cues(gc::kQ3EvItemPickup, mega);
   CHECK(c.size() == 1 && c[0].name == "items/m_health.wav" && c[0].from == cl::Q3CueFrom::entity);
+  // A power taken: its own sound comes with its global event; the taker's own is the plain one.
+  const int32_t quad = gc::q3_find_item("item_quad");
+  CHECK(quad > 0);
+  CHECK(cues(gc::kQ3EvItemPickup, quad)[0].name == "items/n_health.wav");
   c = cues(gc::kQ3EvGlobalItemPickup, mega);
   CHECK(c.size() == 1 && c[0].from == cl::Q3CueFrom::listener);
   CHECK(cues(gc::kQ3EvItemPickup, 0).empty() && cues(gc::kQ3EvItemPickup, 9999).empty());

@@ -85,4 +85,29 @@ TEST(the_level_without_a_picture_shows_the_unknown_maps_and_none_at_all_draws_no
   CHECK(!client::draw_q3_loading(dl, none, bare, "", 640, 480));
 }
 
+TEST(the_lines_tell_another_machines_server_and_the_levels_rules) {
+  client::Q3LoadingTold told;
+  told.map = "q3dm7";
+  told.server_info = "\\sv_hostname\\^1Far ^7Away\\g_gametype\\1\\timelimit\\15\\fraglimit\\20";
+  told.system_info = "\\sv_pure\\1\\sv_cheats\\0";
+  told.motd = "be nice";
+  told.message = "Temple of Retribution";
+  const auto lines = client::q3_loading_lines(told);
+  CHECK(lines.size() == 7u);
+  CHECK(lines[0].text == "Far Away" && lines[1].text == "Pure Server");
+  CHECK(lines[2].text == "be nice" && lines[3].text == "Temple of Retribution");
+  CHECK(lines[4].text == "Tournament" && lines[5].text == "timelimit 15");
+  CHECK(lines[6].text == "fraglimit 20");
+  CHECK(lines[1].y - lines[0].y == lines[2].y - lines[1].y);  // even rows
+  CHECK(lines[3].y - lines[2].y > lines[2].y - lines[1].y);   // a gap after the server
+  // The window's own server: only the level's lines; flags count captures, cheats are said.
+  told.local = true;
+  told.server_info = "\\g_gametype\\4\\fraglimit\\20\\capturelimit\\8";
+  told.system_info = "\\sv_cheats\\1";
+  told.message.clear();
+  const auto own = client::q3_loading_lines(told);
+  CHECK(own.size() == 3u && own[0].text == "CHEATS ARE ENABLED");
+  CHECK(own[1].text == "Capture The Flag" && own[2].text == "capturelimit 8");
+}
+
 }  // namespace

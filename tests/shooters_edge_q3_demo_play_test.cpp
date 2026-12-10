@@ -4,6 +4,7 @@
 // ge:summary Tests: a Quake III Arena recording read by open_demo and next_frame, copied mid-way
 // ge:keywords q3 demo dm_68 open_demo next_frame demo-state copy seek scores config-string test
 // ge:skill shooter replay testing
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -748,6 +749,31 @@ TEST(a_speaker_that_sounds_by_itself_is_heard_each_time_its_wait_is_up) {
   // At once, then after 0.4 to 0.6 s: the third or fourth frame of 0.2 s each, and no more.
   CHECK_MSG(rang.size() == 2 && rang[0] == 0 && (rang[1] == 2 || rang[1] == 3),
             std::to_string(rang.size()));
+}
+
+TEST(with_cg_debugevents_every_event_is_printed_by_entity_number_and_name) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(false), d, error));
+  cl::q3_play_switches().debug_events = true;
+  std::vector<std::string> lines;
+  for (int k = 0; k < 5; k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    for (const cl::DemoPrint& line : d.state.prints)
+      if (line.text.starts_with("entity ")) lines.push_back(line.text);
+  }
+  cl::q3_play_switches().debug_events = false;
+  const bool fired = std::any_of(lines.begin(), lines.end(), [](const std::string& line) {
+    return line.ends_with(" event " + std::to_string(ge::classic::kQ3EvFireWeapon) +
+                          " weapon fired\n");
+  });
+  CHECK_MSG(fired, lines.empty() ? std::string("no lines") : lines[0]);
+  // Off again: nothing printed.
+  CHECK(cl::open_demo(fought(false), d, error));
+  for (int k = 0; k < 5; k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    for (const cl::DemoPrint& line : d.state.prints) CHECK(!line.text.starts_with("entity "));
+  }
 }
 
 TEST(whoever_flies_hums_with_the_flight_over_their_weapons_hum) {

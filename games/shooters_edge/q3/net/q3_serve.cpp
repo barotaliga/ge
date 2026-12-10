@@ -198,27 +198,7 @@ std::string ask_in(Q3Serve& s, int slot, const std::string& info, bool first_tim
 
 // A player's command handed to the rules, and kept for a recording (`Q3Serve::commands`).
 void arrived(Q3Serve& s, int n, const gc::Q3Command& cmd) {
-  if (s.command_time.size() <= size_t(n)) s.command_time.resize(size_t(n) + 1, -1);
-  int32_t& last = s.command_time[size_t(n)];
-  ge::replay::PlayerCommand c;
-  c.player = uint32_t(n);
-  c.msec = last < 0 ? 0u : uint32_t(std::clamp(cmd.server_time - last, 0, 1000));
-  last = cmd.server_time;
-  c.buttons = uint32_t(cmd.buttons);
-  for (int k = 0; k < 3; k++) c.view[k] = gc::q3_short_to_angle(int16_t(cmd.angles[k]));
-  c.move[0] = cmd.forward_move;
-  c.move[1] = cmd.right_move;
-  c.move[2] = cmd.up_move;
-  c.select = cmd.weapon;
-  // The move runs now: the weapon in hand after it, and a shot when it fired (its fire event).
-  const gc::Q3PlayerState& ps = s.game->clients[n].ps;
-  const int32_t before = ps.event_sequence;
-  sv::q3_client_command_arrived(*s.game, n, cmd);
-  c.weapon = ps.weapon > 0 ? uint32_t(ps.weapon) : 0u;
-  for (int32_t k = before; k < ps.event_sequence && k - before < gc::kQ3MaxPlayerEvents; k++)
-    if ((ps.events[k % gc::kQ3MaxPlayerEvents] & ~gc::kQ3EventBits) == gc::kQ3EvFireWeapon)
-      c.fired = c.weapon;
-  s.commands.push_back(c);
+  q3_serve_command(s, n, cmd, s.commands);
 }
 
 void take_events(Q3Serve& s) {
@@ -339,6 +319,31 @@ bool start_rules(Q3Serve& s, bool restart) {
 }
 
 }  // namespace
+
+void q3_serve_command(Q3Serve& s, int n, const gc::Q3Command& cmd,
+                      std::vector<ge::replay::PlayerCommand>& out) {
+  if (s.command_time.size() <= size_t(n)) s.command_time.resize(size_t(n) + 1, -1);
+  int32_t& last = s.command_time[size_t(n)];
+  ge::replay::PlayerCommand c;
+  c.player = uint32_t(n);
+  c.msec = last < 0 ? 0u : uint32_t(std::clamp(cmd.server_time - last, 0, 1000));
+  last = cmd.server_time;
+  c.buttons = uint32_t(cmd.buttons);
+  for (int k = 0; k < 3; k++) c.view[k] = gc::q3_short_to_angle(int16_t(cmd.angles[k]));
+  c.move[0] = cmd.forward_move;
+  c.move[1] = cmd.right_move;
+  c.move[2] = cmd.up_move;
+  c.select = cmd.weapon;
+  // The move runs now: the weapon in hand after it, and a shot when it fired (its fire event).
+  const gc::Q3PlayerState& ps = s.game->clients[n].ps;
+  const int32_t before = ps.event_sequence;
+  sv::q3_client_command_arrived(*s.game, n, cmd);
+  c.weapon = ps.weapon > 0 ? uint32_t(ps.weapon) : 0u;
+  for (int32_t k = before; k < ps.event_sequence && k - before < gc::kQ3MaxPlayerEvents; k++)
+    if ((ps.events[k % gc::kQ3MaxPlayerEvents] & ~gc::kQ3EventBits) == gc::kQ3EvFireWeapon)
+      c.fired = c.weapon;
+  out.push_back(c);
+}
 
 bool q3_serve_open(Q3Serve& serve, ge::net::Transport& socket, const Q3ServeConfig& config,
                    std::string& error) {
@@ -520,12 +525,15 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
   const int64_t passed_us = serve.last_us < 0 ? 0 : now_us - serve.last_us;
   serve.last_us = now_us;
   serve.commands.clear();
-  // What a browser's status ask is told of each client, as the rules hold it now.
+  // What a browser's status ask is told of each client, as the rules hold it now. A bot of the
+  // server's own is told too, by its name, at a ping of 0.
   if (serve.running)
     for (size_t n = 0; n < end.slots.size() && int(n) < serve.game->set.max_clients; n++) {
-      if (end.slots[n].state < Q3SlotState::connected) continue;
+      const bool bot = n < 64 && ((end.bots >> n) & 1U) != 0;
+      if (end.slots[n].state < Q3SlotState::connected && !bot) continue;
       end.slots[n].score = serve.game->clients[n].ps.persistant[gc::kQ3PersScore];
-      end.slots[n].ping = ping_of(end.slots[n]);
+      end.slots[n].ping = bot ? 0 : ping_of(end.slots[n]);
+      if (bot) end.slots[n].name = serve.game->clients[n].pers.name;
     }
   q3_host_frame(serve.host, now_us);
   if (!serve.running) {
