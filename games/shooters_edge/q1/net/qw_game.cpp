@@ -122,8 +122,7 @@ struct Game {
   // The masters it reports to (`setmaster`, `heartbeat`) and what they said for the console.
   ge::classic::protocol::Masters masters;
   std::vector<std::string> masters_said;
-  // A listen server (ServerConfig::host): the window's content and its view of the game; slot 0
-  // its player, a local seat. Null on a dedicated server.
+  // A listen server's window (ServerConfig::host; slot 0 its local seat); null when dedicated.
   cl::ListenHost* host = nullptr;
   // A dedicated server with `sv_coop 1`: the campaign in coop in place of the match (every call
   // below hands over to it; the match's own members stay empty).
@@ -148,8 +147,7 @@ struct Game {
   gs::WebFiles web;
   // The logins (sv_login, qw_login.hpp; null: none asked and no service handed in).
   std::unique_ptr<QwLogin> login;
-  // The match being played, tallied each frame, and the report of the one that just ended (taken
-  // once by the core: `match_report`).
+  // The match tallied each frame; the last one's report, taken once by `match_report`.
   MatchTally tally;
   CheatWatch cheats;     // the speed check's cuts scored (qw_cheats.hpp), into the report
   StatsEyes stats_eyes;  // the weapon stats' last frame (qw_stats.hpp)
@@ -1789,6 +1787,11 @@ uint64_t hash(const void* g) {
   return game.coop ? coop_hash(*game.coop) : sv::rules_hash(*game.rules);
 }
 
+// The classic game the match is of (its content id): the hub's cards and its recordings' game.
+std::string variant(const void* g) {
+  const sv::GameModule* gm = sv::rules_module(static_cast<const Game*>(g)->rules);
+  return gm != nullptr ? gm->id : "q1";
+}
 // The hub's record (docs/hub.md): the map, the mode the rules make, the phase, every client.
 void fill_status(const void* g, ge::net::Status& st) {
   const Game& game = *static_cast<const Game*>(g);
@@ -1805,10 +1808,7 @@ void fill_status(const void* g, ge::net::Status& st) {
   }
   if (const std::string mods = qw_mods_info(game.packages); !mods.empty())
     st.keys.emplace_back("*mods", mods);
-  // The classic game the match is of (its content id): the hub draws its map and its board from
-  // that game's files (hub/cards.hpp).
-  const sv::GameModule* gm = sv::rules_module(game.rules);
-  st.keys.emplace_back("*game", gm != nullptr ? gm->id : "q1");
+  st.keys.emplace_back("*game", variant(g));
   if (game.qw) status_players(*game.qw, st.players);
 }
 
@@ -1964,6 +1964,7 @@ gs::ServerGame make() {
   g.words = kQwServerWords;
   g.word_count = static_cast<int>(std::size(kQwServerWords));
   g.fill_status = fill_status;
+  g.variant = variant;
   g.version = 1;
   g.serve = serve;
   g.net_frame = net_frame;

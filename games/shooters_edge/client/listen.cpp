@@ -463,6 +463,9 @@ bool start_map(Listen& l, std::string& error) {
   c.bots = wants_campaign(l.opt) ? 0 : std::clamp(l.opt.bots, 0, std::max(0, c.maxclients - 1));
   c.lobby = lobby ? 1 : 0;
   c.port = l.opt.port;
+  // A hub on this machine asks the hosted match by hand (engine/hub/config.hpp's `hub_servers
+  // local`): the match server is let go before its socket (close_match).
+  c.answer_status = l.opt.port > 0 && l.opt.transport == nullptr;
   if (l.opt.voice) c.rules.emplace("sv_voip", "1");
   c.host = h.get();
   auto port = std::make_unique<ge::net::Transport>();

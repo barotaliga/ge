@@ -18,18 +18,12 @@
 //   unshadowed; a map's first frame draws them all unless `first_all` is off), the slots are
 //   reused least recently first, and a dynamic light (it moves or goes out) casts no shadow.
 //
-// - THE WEATHER (v2, `Options::weather`): a third orthographic map looks along the fall, so the
-//   faces the rain and the snow reach (a courtyard's flags, a sill, the floor inside a window as
-//   far as the wind drives it, a wall facing the wind) are wet, pooled with puddles that ripple
-//   while it rains, or snowed on, and the rooms behind stay dry; a lightning flash lights what
-//   is open to the sky. The same map is the fall's shelter (`bsp_shelter`).
-//
 // - THE RELIEF (v2, `Options::relief`): a scene with a surface atlas (draw_data.hpp's
 //   `Scene::surface`: an enhanced texture's normal, height and roughness) is lit texel by texel,
 //   its highlights by its roughness, and its height marched into along the eye's ray (parallax).
 //
 // THE WORLD'S PIPELINES, A SET A LOOK (`WorldLook`; bsp.wgsl's entries): the modern look
-// ("bsp.draw.lit" lit in real time with no weather, "bsp.draw" whole), the GL look ("bsp.draw.gl")
+// ("bsp.draw.lit" lit in real time, "bsp.draw" whole), the GL look ("bsp.draw.gl")
 // and the software look ("bsp.draw.soft"), each with its see-through pass's (".liquids"). Each is
 // compiled from the code of its own look alone, so a look added to the shader grows no other
 // look's pipeline; a frame takes the set its staged uniforms ask for (`world_look`).
@@ -40,7 +34,7 @@
 // load step, never a frame's (`gpu::begin_load`, `add_world_looks`, the set's `finish`,
 // `gpu::end_load`); a frame staged for a set that was not made draws no world and says so once.
 //
-// The passes, in a frame's order: "bsp.shadows" (v2 with lights or weather: the stale maps, timed
+// The passes, in a frame's order: "bsp.shadows" (v2 with lights: the stale maps, timed
 // as one), "bsp.ids" (the software look's face numbers, when it picks a mip a face), then with
 // r_cull "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp"; then "bsp.liquids"
 // (only with a see-through liquid: `Options::liquid_alpha`); then "bsp.sky" (v2); then the caller's
@@ -48,7 +42,7 @@
 //
 // ge:summary The BSP renderer: classic or v2 (our sky, our liquids, real-time lights and shadows)
 // ge:keywords bsp brush render renderer r_bspmode classic v2 lightmap point-light cube-shadow
-// ge:keywords sun-shadow sky-mask flicker lava-light weather rain snow puddles shelter bsp_shelter
+// ge:keywords sun-shadow sky-mask flicker lava-light
 // ge:keywords set_movers movers moving-brush-models doors plats
 // ge:keywords relief normal-map parallax-occlusion roughness specular ggx surface-atlas
 // ge:keywords shadow-cache shadow-slot fresh_slots fresh_cubes shadow-budget shadow-hitch
@@ -76,7 +70,6 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
-#include "render/precip.hpp"
 
 namespace ge::brush::app {
 
@@ -161,10 +154,16 @@ struct Options {
   // none, and no sun's tile of them either), their edges soft by the light's size (PCSS: a
   // blocker search and a disc of taps) or hard (one 2 x 2 compare), and whether the capsules
   // shadow the lights with no cube. Each is the uniforms' and the passes' counts: no pipeline.
-  int caster_lights = kCasterLights;
-  // THE MOVING LIGHTS' SHADOWS: how many of the frame's dynamic lights that ask (DynamicLight::
-  // casts) cast the walls' shadows, each a cube drawn afresh every frame (six passes of the
-  // world's casters). 0: none, every dynamic light unshadowed, as the classic's.
+  int caster_lights = kDefaultCasterLights;
+  // THE LIGHTS ROUND THE EYE OVER THE LIGHTMAPS (lightmap_shadows): how many of the map's nearest
+  // lights are picked to find the casters' lights among (the farthest left out first), each a
+  // kept cube of the walls; about twice caster_lights, so the cubes find the lights that light
+  // the figures most.
+  int overlay_lights = 16;
+  // THE MOVING LIGHTS' SHADOWS: how many of the frame's dynamic lights cast the walls' shadows,
+  // each a cube drawn afresh every frame (six passes of the world's casters): the nearest (over
+  // the lightmaps any of them; lit in real time those that ask, DynamicLight::casts). 0: none,
+  // every dynamic light unshadowed, as the classic's.
   int moving_casters = 0;
   bool soft_casters = true;
   bool capsules = true;
@@ -178,7 +177,7 @@ struct Options {
   // its room, as the map's own lightmaps do.
   bool fill_shadows = false;
   // THE FIGURES' SHADOWS ON THE LIGHTMAPS (v2 under `Lighting::lightmaps` or `rebaked`,
-  // r_shadows_live on a map lit by its own light): the map's nearest `kOverlayLights` lights are
+  // r_shadows_live on a map lit by its own light): the map's nearest `overlay_lights` lights are
   // picked as the real-time lights would be, their walls' cubes and the moving casters' drawn, and
   // each face's lightmap is dimmed by the share of those lights' light the casters hide there. The
   // light stays the map's own; only the figures' shadows are added to it.
@@ -308,14 +307,6 @@ struct Options {
   double specular = 0.35;
   double parallax = 0.03;
   double parallax_reach = 10;
-  // THE WEATHER (v2; bsp_weather.hpp): on, the rain falling now (0 .. 1: its ripples in the
-  // puddles), and the way it falls (unit, down and downwind), which a third orthographic map looks
-  // along so only what the fall reaches is wet, pooled or snowed on. How wet, how deep the
-  // puddles, how much snow and the lightning's flash are the frame's (render/view.hpp's Weather).
-  bool weather = false;
-  double raining = 0;
-  double spread = 0.3;  // the tangent of the spread of ways round `fall` the drops and flakes come
-  double fall[3] = {0, -1, 0};
   // r_cull: the world's faces culled by the eye's potentially visible set, the frustum and the
   // depth pyramid in two phases (bsp_cull.hpp); off draws every face.
   bool cull = true;
@@ -363,11 +354,11 @@ inline constexpr double kWidestAspect = 32.0 / 9.0;
 // The share of the light bounced round the room a figure dims by the share of the lights he hides
 // at a point, under Options::fill_shadows alone (bsp.wgsl's `indirect`).
 inline constexpr double kIndirectShadow = 0.8;
-inline constexpr uint32_t kOrthos = 3;  // the sun's, the zenith's and the fall's
+inline constexpr uint32_t kOrthos = 2;  // the sun's and the zenith's
 // The orthographic maps hold depth and a stencil: a map's level is closed but where its sky faces
 // open it, so a texel no sky face stands over is covered whatever lies under it (the seams, the
 // walls' thickness and the cracks between a closed level's faces show nothing above them, and
-// would read as open sky to the sun, the sky's light and the weather). encode_bsp_shadows.
+// would read as open sky to the sun and the sky's light). encode_bsp_shadows.
 inline constexpr wgpu::TextureFormat kOrthoFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 // THE MOVING CASTERS' CUBES (v2 lit in real time; `set_shadow_casters`): the models a frame hands
 // over (players, monsters, the first-person player who is not drawn), drawn each frame into a cube
@@ -430,11 +421,11 @@ struct GpuBsp {
   float info[4];
   float info2[4];
   float sky[4];
-  float info3[4];    // the floor (minlight), the bounce, the sky's light, filtered (1) or crisp
-  float info4[4];    // the bump's depth, m; the pack's sky under v2 (1); the parallax's reach, m;
-                     // the relief's highlights' strength
-  float veil[4];     // the sky faces' pixels times these (the sky's light, seen and tinted)
-  float weather[4];  // on (1), the rain falling now, the fall's spread, the glowing texels' share
+  float info3[4];  // the floor (minlight), the bounce, the sky's light, filtered (1) or crisp
+  float info4[4];  // the bump's depth, m; the pack's sky under v2 (1); the parallax's reach, m;
+                   // the relief's highlights' strength
+  float veil[4];   // the sky faces' pixels times these (the sky's light, seen and tinted)
+  float glow[4];   // the glowing texels' share under the real-time lights (x); y, z, w unused
   GpuJob ortho[kOrthos];
   // A lightmap layer's height in the atlas's uv, the layers, the relief on (1), the parallax's
   // depth, m.
@@ -519,7 +510,7 @@ uint32_t looks_for(const Options& options, const Scene& scene);
 // its colourmap (draw_data.hpp). Only then are the look's pipelines made and a frame staged for it.
 bool soft_scene(const Scene& scene);
 // The set of pipelines the frame staged in `d` draws through (prepare_bsp's uniforms: the mode,
-// how it is lit, the weather, the software look), so the pick and the shader never disagree.
+// how it is lit, the software look), so the pick and the shader never disagree.
 WorldLook world_look(const BspDraw& d);
 
 // THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides
@@ -667,6 +658,7 @@ struct BspDraw {
   std::vector<DynamicLight> dynamic;  // this frame's (set_dynamic_lights)
   std::vector<uint8_t> areas;  // the areas shown, one bit each (set_areas); empty: every area
   std::vector<PointLight> dynamic_points;  // the same as v2's point lights
+  std::vector<float> lamp_points;          // their places, xyz a light (mark_lamps)
   // Over the lightmaps: each dynamic light's cube (its first layer, -1 none) and the cube's far,
   // m, so the lightmaps' own path shadows it (bsp.wgsl's dynamic_light).
   std::vector<std::array<float, 2>> dynamic_cubes;
@@ -744,10 +736,6 @@ void encode_bsp(const BspDraw& draw, const gpu::PipelineSet& pipelines, render::
 void encode_bsp_veil(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                      const render::FrameTargets& targets);
-
-// THE FALL'S SHELTER for render/precip.hpp: the third orthographic map, so the rain and the snow
-// are drawn only where they reach (valid after `prepare_bsp` with the weather on).
-render::PrecipShelter bsp_shelter(const BspDraw& draw);
 
 // The lights the scene's lava gives off: a grid over each pool's top, each its share of the
 // pool's glow (physical, cd), just over the surface. `core_c` the melt's temperature, `cover` the

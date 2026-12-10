@@ -2,12 +2,6 @@
   "about": "Units of our own code that tools/similarity.mjs tree flags across the licence line (MPL-2.0 against our GPL directories, GPL-2.0 against GPL-3.0), each with why. A unit is matched by file and name; one that rises above its listed level is flagged again. `open: true` marks a hit not yet settled: the GPL side came first, so ours may carry GPL code; it prints as OPEN on every run until a clean-room rewrite removes it or a reviewer writes why it is an idiom. Never list a unit to make a rewrite pass.",
   "reviewed": [
     {
-      "file": "engine/camera/cvars.cpp",
-      "name": "add_camera_cvars",
-      "level": "fail",
-      "why": "struct, translation: ours is the older side (2026-10-24; kits/brush/app/bsp_weather.cpp add_weather_cvars, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
-    },
-    {
       "file": "engine/lab/labs/server_record_lab.cpp",
       "name": "colour_of",
       "level": "fail",

@@ -47,7 +47,7 @@ format notes (the clean-room rules there say what may be written where).
 | `app/material_light.hpp/.cpp` | The lights that move on that scene (a rocket's glow, a power-up's shine), on the CPU: the blob (`light_picture`), which materials take them (`takes_moving_lights`), which surfaces hold which lights by the map's tree (`walk_world_lights`, `mark_model_lights`, the `LightMemory` kept from frame to frame), the record of a light's draw (`material_scene.hpp`'s `fill_light_pass`); `material_draw` draws each held light over a run after its stages (`MaterialView::lights`); `grid_light.hpp`'s `entity_light` adds them to a model's own light; `tests/brush_material_light_test.cpp` |
 | `app/material_show.hpp/.cpp`, `app/material_show.wgsl` | The classic picture copied into a window's surface as the display showed it (`create_material_show`, `bind_material_show`, `set_material_show`, `encode_material_show`): a doubling a display bit stopped at the top, then the gamma; a surface of the picture's size holds its bytes. The game's window uses it at quality 0 (`games/shooters_edge/client/world_materials.hpp`) |
 | `app/material_portal.hpp/.cpp` | The view through a portal or mirror surface of that scene, on the CPU: `ScenePortal` (a portal-sorted surface's plane and range), what a game stands there (`PortalPlace`: a mirror, or a camera still, swaying or spinning), the one surface a frame looks through (`portal_seen`, `place_at`, `portal_view`) and the eye carried to it with the plane to keep (`through`); `material_draw` draws that view first and the frame over it |
-| `app/bsp_weather.hpp/.cpp`, `labs/gpu_bsp_weather_lab.cpp` | The weather on a map by cvars (`sv_weather` …), its shelter along the fall in `bsp_draw` and `bsp.wgsl`'s `weathered`; the `gpu-bsp-weather` lab |
+| `app/bsp_air.hpp/.cpp` | The air over a map by the server's cvars (`sv_wind`, `sv_wind_dir`, `sv_gust`, `sv_hour`): the wind a fire, its sparks and the pools are blown by (`wind_air`). No weather falls on a BSP map |
 
 ## Reading a new field or lump
 
@@ -89,16 +89,6 @@ format notes (the clean-room rules there say what may be written where).
 - **Clean room.** Code, comments and docs say "version 29", "BSP2", "version 38", "version 46" and
   describe the format in our own words; a game is named only to say which game uses the version
   (`docs/shooters-edge.md` § The games' names), and no other implementation's code.
-
-## The weather on a map
-
-- **The open sky decides.** Nothing about where it rains is authored: the renderer's third ortho
-  map looks along the fall (sky faces never block it) and everything wet, pooled, snowed on or
-  splashed reads it. A probe in `gpu-bsp-weather` that changes verdict means the fixture or the
-  fall's way moved; read the probes table before the pictures.
-- **Geometry is honest, not tidy.** At the steepest slant (75 degrees) a fall slants ten metres
-  into a hall through a window and on through a doorway in line with it; the weather fixture
-  keeps its store's door off that line rather than clamping the physics.
 
 ## Building a map
 

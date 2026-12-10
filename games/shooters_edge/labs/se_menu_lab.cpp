@@ -164,13 +164,6 @@ constexpr std::pair<const char*, const char*> kWindowCvars[] = {
     {"r_slime_glow", "1"},
     {"gamma", "1"},
     {"vid_fullscreen", "0"},
-    {"sv_weather", "0"},
-    {"sv_rain", "1"},
-    {"sv_precip", "0.5"},
-    {"sv_wind", "4"},
-    {"r_lightning", "1"},
-    {"r_snowcover", "1"},
-    {"r_wet", "1"},
     {"topcolor", "4"},
     {"bottomcolor", "12"},
     {"ruleset", "default"},
@@ -199,7 +192,7 @@ struct Game {
     shooters_edge::hud::add_cvars(con, hud);
     shooters_edge::view::add_view_cvars(con.cvars(), view);
     menu.add_cvars(con);
-    // The window's picture, weather and user-info cvars (app/look.cpp, brush/app/bsp_weather.cpp
+    // The window's picture, air and user-info cvars (app/look.cpp, brush/app/bsp_air.cpp
     // and client/main.cpp register them on the GPU's side) as stand-ins at their defaults.
     for (const auto& [name, value] : kWindowCvars)
       con.cvars().add({.name = name, .fallback = value});
@@ -270,9 +263,6 @@ constexpr PageShot kPages[] = {
     {"weapon", "r_viewmodel_hands",
      "HELD WEAPON: shown or not, the hands and arms, centred or to the right, the sway, the "
      "muzzle fire."},
-    {"r_weather", "sv_rain",
-     "WEATHER: on or off, rain or snow, how hard, the wind, the lightning, the snow cover, the "
-     "wet and the fog."},
     {"help", "",
      "HELP: the keys (in the classic look, the pack's help pages, turned with the "
      "arrows)."},

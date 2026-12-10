@@ -2440,34 +2440,22 @@ drain and dry by the wind and the sun). The picture reads the same numbers:
   on the water). The rain's sound by its rate is `engine/water/rain.hpp` (the `rain-audition`
   lab).
 
-**The weather on a BSP map (M36e).** `kits/brush/app/bsp_weather.hpp` turns thirteen cvars
-(`sv_weather`, `sv_precip`, `sv_rain`, `sv_wind`, `sv_wind_dir`, `sv_gust`, `sv_hour` the server's;
-`r_precip`, `r_precip_density`, `r_splashes`, `r_wet`, `r_snowcover`, `r_lightning` the player's)
-into a frame's weather (`sv_hour`, 0 to 24, sets the sun where that hour of a summer's day puts it
-at 46 N, `bsp_sky.hpp`'s `at_hour`; past dusk the map's own classic night; -1 the map's own pick):
-the wind off `engine/wind`'s field with its gusts and veer, the fall's
-way, the wet ground and the snow's cover for the whole map stepped by the clock, the flash, and
-a storm's deck over the sky. The v2 renderer draws a third orthographic map of its `orthos`
-array along the fall (the sky faces do not block it; every texel no sky face stands over is shut,
-below), binds it as the fall's shelter, and reads
-it in every face's material (`weathered` in `bsp.wgsl`): what faces the fall and the map reaches
-is wet, a flat's low noise pools into puddles that the drops ring while it rains, what faces up
-gathers the snow in drifts (a thin cover in the hollows first, the floor showing between), and a
-flash lights what is open overhead and a little round the rooms. The open sky and the windows
-decide all of it, through a cone of ways marched through the map whose spread is the eddies
-over the fall's pace (snow, slow, scatters wider than rain), with the wet and the snow struck in noise spots across it: lab `gpu-bsp-weather` (the weather fixture, a hall with windows onto a yard and
-a store behind it) shows eight weathers in four views and checks, with no GPU, that a ray back up
-the fall leaves by the sky from the yard and the window's patch and is stopped from the store.
+**No weather on a BSP map (M36e, removed 2026-12-09).** The classic levels keep the sky they were
+made with: no rain, snow, wet faces, puddles or lightning falls on them. What stays is the air,
+`kits/brush/app/bsp_air.hpp`: the server's `sv_wind`, `sv_wind_dir` and `sv_gust` (the wind off
+`engine/wind`'s field with its gusts and veer, `wind_air`), which blows a map's flames, their
+sparks and the pools' waves, and `sv_hour` (0 to 24 sets the sun where that hour of a summer's day
+puts it at 46 N, `bsp_sky.hpp`'s `at_hour`; past dusk the map's own classic night; -1 the map's
+own pick).
 
 A classic level is closed all round and its sky shows only through its sky faces, so its
-orthographic maps (the sun's, the zenith's, the fall's: `kOrthoFormat`, depth and stencil) are
+orthographic maps (the sun's and the zenith's: `kOrthoFormat`, depth and stencil) are
 drawn in three steps: the solid faces' depth; the sky faces that stand nearer the sky than them
 marking the stencil; and every texel left unmarked shut at the near plane. Without the last step
 a texel nothing was drawn into read as open sky: the thickness of every wall, the seams along a
-wall's top and the cracks between faces, so a closed room under a storm got streaks of rain, wet
-patches and the sky's light in its corners and down its walls (dm4, 2026-11-09). Now a map with
-no sky face over a place lets no sun, sky light, rain or snow in there, and a map with no sky at
-all has no weather inside.
+wall's top and the cracks between faces, so a closed room got the sky's light in its corners and
+down its walls (dm4, 2026-11-09). Now a map with no sky face over a place lets no sun or sky light
+in there.
 
 A classic map's own areas of fog (M38g, `kits/brush/app/bsp_fog.hpp`) are read when it loads
 into the engine's `FogVolume`s (§ Fog in an area): a `fog_volume` entity, a brush entity (its

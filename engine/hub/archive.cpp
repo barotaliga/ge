@@ -195,6 +195,10 @@ bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error) 
       out.server = v;
     } else if (k == "title") {
       out.title = v;
+    } else if (k == "variant") {
+      out.variant = v;
+    } else if (k == "format") {
+      out.format = v;
     } else if (k == "start") {
       out.start_s = to_i64(v, 0);
     } else if (k == "tag") {
@@ -244,9 +248,11 @@ bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error) 
 
 bool archive_open(Archive& a, const std::string& dir, std::string& error) {
   RunReader run_row = std::move(a.run_row);
+  std::function<bool(const DemoRow&)> shown = std::move(a.shown);
   a = Archive{};
   a.dir = dir;
   a.run_row = std::move(run_row);
+  a.shown = std::move(shown);
   std::error_code ec;
   fs::create_directories(fs::path(dir) / "d", ec);
   fs::create_directories(fs::path(dir) / "inbox", ec);
@@ -403,6 +409,7 @@ DemoPage archive_search(const Archive& a, const DemoQuery& q, int64_t now_s) {
   const std::string server = lower(q.server);
   std::vector<const DemoRow*> hits;
   for (const DemoRow& r : a.rows) {
+    if (a.shown && !a.shown(r)) continue;
     if (!q.mode.empty() && r.mode != q.mode) continue;
     if (!q.map.empty() && r.map != q.map) continue;
     if (!q.tag.empty() && std::find(r.tags.begin(), r.tags.end(), q.tag) == r.tags.end()) continue;

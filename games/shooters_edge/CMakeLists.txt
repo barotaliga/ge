@@ -236,7 +236,7 @@ target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
 ge_add_hub(shooters_edge_hub_bin OUTPUT_NAME sehub SOURCES hub/main.cpp
-           LINK shooters_edge_classic shooters_edge_hub)
+           LINK shooters_edge_classic shooters_edge_hub ge_gamecli)
 target_include_directories(shooters_edge_hub_bin PRIVATE ${PROJECT_SOURCE_DIR}/games)
 
 # The bot team, headless (net/bots_main.cpp), named `sebots` on disk at the build's
@@ -379,7 +379,7 @@ foreach(pair autoexec:autoexec.cfg default:settings.cfg config:configs/config.cf
   list(GET pair 1 file)
   ge_embed_binary(shooters_edge_client se_nq_${sym} ${CMAKE_CURRENT_SOURCE_DIR}/q1/client/nq/${file})
 endforeach()
-# The world's frame (client/world_draw.cpp), the modern look's water, liquids, flames and weather
+# The world's frame (client/world_draw.cpp), the modern look's water, liquids and flames
 # behind the classic-enhance switches (client/world_extras.cpp), the effects fed to it
 # (client/world_fx.cpp), the models standing in it (client/world_models.cpp, the packs' own) and
 # a demo turned into a video (client/demo_video.cpp, through engine/capture), the title's night

@@ -1,4 +1,4 @@
-// The bsp labs' views picked by hand (gpu-bsp, gpu-bsp-fog, gpu-bsp-weather; the last two take the
+// The bsp labs' views picked by hand (gpu-bsp, gpu-bsp-fog; the last takes the
 // heading form only): `--view=<map>:x,y,z,heading,pitch` (m, degrees), or
 // `<map>:x,y,z,sun[,lens]` and `<map>:x,y,z,moon[,lens]`, an eye aimed at the body with
 // `ge::render::aim_at` once the map's sky is dressed (its heading is not known before).

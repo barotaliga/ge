@@ -1,8 +1,8 @@
 // WHAT THE MODERN LOOK ADDS TO A MAP, EACH BEHIND ITS SWITCH: the passes the world frame
 // (world_draw.hpp) draws over the BSP renderer's walls in the modern look: the water (reflecting,
 // refracting, rippled), the lava and the slime (render/liquid.hpp), the torches' burning gas and
-// the braziers' bonfires throwing sparks into the wind (brush/app/bsp_flames.hpp, r_bonfires) and
-// the weather that falls through the open sky (brush/app/bsp_weather.hpp). Each reads the player's
+// the braziers' bonfires throwing sparks into the wind (brush/app/bsp_flames.hpp, r_bonfires,
+// the wind brush/app/bsp_air.hpp's). Each reads the player's
 // switch (games/shooters_edge/classicenhance's `Switches`, the switches' cvars) every frame, so
 // `r_water 0` in the console shows the pack's own warped water on the next frame; the classic look
 // draws none of them.
@@ -11,7 +11,7 @@
 // r_fumes), stirred into plumes round the bodies burning or fuming in them (`stir_extras`).
 //
 // The switches that change the BSP renderer's own options (the teleporters' and the pools' light)
-// are applied by `dress_extras`, with the weather's wet, puddles and fog. THE WATER'S STOP
+// are applied by `dress_extras`. THE WATER'S STOP
 // (app/look.hpp's Stops, read every frame): low a still surface lit by the room (no chop, no
 // reflection, no wet band at the waterline, no sun under it), medium the chop and the screen
 // marched for its reflection, high the map drawn again in the pool's plane for its mirror (the
@@ -21,16 +21,16 @@
 // map's visibility, which the map's tools often worked out with the liquids opaque.
 //
 // The water mirrors the room it lies in (the map drawn again in its plane,
-// brush/app/bsp_views.hpp), its waves grown by the weather's wind (sv_wind, sv_wind_dir) as far as
+// brush/app/bsp_views.hpp), its waves grown by the map's wind (sv_wind, sv_wind_dir) as far as
 // the pool is open to it (brush/app/bsp_liquids.hpp's pool site; r_wind 0: still air), and the eye
 // is in it when the map says so (the leaf at the eye), at any depth and in a flooded passage beyond
 // the top.
 //
-// ge:summary The modern look's water, lava, slime, flames and weather in the window, by switch
-// ge:keywords world-extras water lava slime liquids flames torches weather rain snow precip
+// ge:summary The modern look's water, lava, slime and flames in the window, by switch
+// ge:keywords world-extras water lava slime liquids flames torches wind
 // ge:keywords underwater warped-liquids planar-mirror bsp-views pool-wind
 // ge:keywords wade_extras wading r_wade plunge splash fireball lava-ball
-// ge:keywords classicenhance switches r_water r_lava r_slime r_flames r_weather r_shadows_live
+// ge:keywords classicenhance switches r_water r_lava r_slime r_flames r_shadows_live
 // ge:keywords bonfires r_bonfires sparks extras_births r_water_quality water-stop
 // ge:keywords r_heathaze r_fumes stir_extras extras_level_at heat-haze fumes
 // ge:skill render shooter classicenhance
@@ -39,8 +39,8 @@
 #include <memory>
 #include <span>
 
+#include "brush/app/bsp_air.hpp"
 #include "brush/app/bsp_draw.hpp"
-#include "brush/app/bsp_weather.hpp"
 #include "brush/app/draw_data.hpp"
 #include "gpu/device.hpp"
 #include "render/flame.hpp"
@@ -64,19 +64,19 @@ struct WorldExtrasDeleter {
 using WorldExtrasPtr = std::unique_ptr<WorldExtras, WorldExtrasDeleter>;
 
 // The passes for `scene` (its liquids found and laid out), their pipelines into `pipelines` while
-// the map loads. `switches` (the switches as drawn), `weather` and `stops` are read every frame
+// the map loads. `switches` (the switches as drawn), `air` and `stops` are read every frame
 // and must outlive the extras.
 WorldExtrasPtr create_extras(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
                              const wgpu::BindGroupLayout& frame, const ge::brush::app::Scene& scene,
                              const ge::classic::Switches& switches,
-                             const ge::brush::app::WeatherCvars& weather,
+                             const ge::brush::app::AirCvars& air,
                              const shooters_edge::look::Stops& stops, const ge::render::Sky& sky);
 // The same in parts, so a window can make one a frame (each parses its shaders: 10 to 20 ms):
 // `new_extras`, then every part from 0 to kExtrasParts - 1 in order (0 the water, 1 the lava and
-// slime, 2 the flames, the weather and the map's bodies laid out).
+// slime, 2 the flames and the map's bodies laid out).
 inline constexpr int kExtrasParts = 3;
 WorldExtrasPtr new_extras(const ge::brush::app::Scene& scene, const ge::classic::Switches& switches,
-                          const ge::brush::app::WeatherCvars& weather,
+                          const ge::brush::app::AirCvars& air,
                           const shooters_edge::look::Stops& stops);
 void create_extras_part(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
                         const wgpu::BindGroupLayout& frame, const ge::render::Sky& sky,
@@ -85,10 +85,10 @@ void create_extras_part(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines
 void bind_extras_targets(ge::gpu::Device& device, WorldExtras& x,
                          const ge::render::FrameTargets& targets);
 
-// Before the frame's uniforms are filled: the weather stepped to the view's time and laid on the
-// view (its wet, its fog, its flash), and the switches on the renderer's `options`.
-void dress_extras(WorldExtras& x, ge::render::FrameView& view, ge::brush::app::Options& options,
-                  double dt);
+// Before the frame's uniforms are filled: the switches on the renderer's `options`, the wind at
+// the view's time on the fires.
+void dress_extras(WorldExtras& x, const ge::render::FrameView& view,
+                  ge::brush::app::Options& options);
 // After the BSP renderer is prepared: each pass's upload (hidden by its switch or by the classic
 // look); `uniforms` the frame's own block as filled for this frame (the water's mirror is its
 // camera turned over).
@@ -136,11 +136,7 @@ bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit,
 bool liquid_round_eye(const WorldExtras& x);
 // m: the least an eye in a liquid sees (render/liquid.hpp's `under_reach`).
 inline constexpr double kUnderReach = 3;
-// Before the world: the fall's simulation.
-void encode_extras_sim(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
-                       ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
-// After the world's veil: the water's views of the map, the flames, the water, the liquids and the
-// fall.
+// After the world's veil: the water's views of the map, the flames, the water and the liquids.
 void encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                    ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                    const ge::render::FrameTargets& targets, const ge::render::FrameGroup& frame);

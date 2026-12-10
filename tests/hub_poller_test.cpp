@@ -211,3 +211,45 @@ TEST(a_tv_node_naming_its_server_puts_a_watch_on_that_servers_record) {
   poller_attach_broadcasts(p);
   CHECK(p.nodes[0].status.streams.empty());
 }
+
+TEST(a_server_named_by_hand_is_asked_with_no_master) {
+  // A match hosted on this machine (config.hpp's `hub_servers local`): no master lists it, the
+  // hub asks it anyway, shows it once it answers, keeps it when no master lists it, and shows it
+  // no more once it has been silent long enough.
+  PollerConfig c = quick();
+  c.servers = {sim_address(40, 27500), sim_address(41, 27500)};
+  World w(c);
+  Node& a = w.add(40, NodeKind::game, 1, 0);
+  master_beat_stop(a.beat, a.port, w.now);  // never heartbeats
+  CHECK(w.poller.nodes.size() == 2 && w.poller.nodes[0].pinned);
+  w.run_s(3);
+  const HubNode* n = poller_find(w.poller, sim_address(40, 27500));
+  CHECK(n && n->have && n->listed && n->status.name == "node 40");
+  const HubNode* none = poller_find(w.poller, sim_address(41, 27500));
+  CHECK(none && !none->have);  // nothing there yet: kept, asked again
+  a.answering = false;
+  w.run_s(20);
+  n = poller_find(w.poller, sim_address(40, 27500));
+  CHECK(n && !n->have && w.poller.nodes.size() == 2);
+  a.answering = true;
+  w.run_s(3);
+  n = poller_find(w.poller, sim_address(40, 27500));
+  CHECK(n && n->have);  // back within a busy period
+}
+
+TEST(a_record_of_a_game_not_shown_is_passed_by) {
+  PollerConfig c = quick();
+  c.shown = [](const Status& s) { return s.map != "hidden"; };
+  World w(c);
+  Node& a = w.add(10, NodeKind::game, 0, 1);
+  w.add(11, NodeKind::game, 0, 1);
+  a.status.map = "hidden";
+  w.run_s(3);
+  const HubNode* n = poller_find(w.poller, sim_address(10, 27500));
+  CHECK(n && !n->have && n->hidden);
+  CHECK(poller_count(w.poller, kind_bit(NodeKind::game)) == 1);
+  a.status.map = "start";
+  w.run_s(7);
+  n = poller_find(w.poller, sim_address(10, 27500));
+  CHECK(n && n->have && !n->hidden);
+}

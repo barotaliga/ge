@@ -139,6 +139,22 @@ void add_q3_net_cvars(con::Console& c) {
                  "touch them, so it sends them with your own moves' news.",
          .kind = con::CvarKind::boolean,
          .values = "1: told so (the default); 0: sent as everyone's news"});
+  v.add({.name = "cg_nopredict",
+         .fallback = "0",
+         .help = "Whether your own moves are drawn only as the server answers them, not run ahead "
+                 "of it.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: run ahead (the default); 1: as the server last had you",
+         .related = "cg_errordecay"});
+  v.add({.name = "cg_errordecay",
+         .fallback = "100",
+         .help = "How long your view takes to glide to where the server put you when it answers "
+                 "a move somewhere other than your game guessed, in milliseconds.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 1000,
+         .values = "100: the default; 0: there at once; 1..1000: that many milliseconds",
+         .related = "cg_nopredict"});
   v.add({.name = "teamtask",
          .fallback = "0",
          .flags = con::kUserInfo,

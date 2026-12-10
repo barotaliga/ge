@@ -152,6 +152,18 @@ void set4(float out[4], double a, double b, double c, double d) {
   out[3] = float(d);
 }
 
+// A point light's cube face `f` (cube_uv's order: +x, -x, +y, -y, +z, -z) seen from `key` (its
+// place and reach, m), as the shadow shader draws it.
+GpuJob cube_face_job(const float key[4], int f) {
+  const int i = f / 2;
+  GpuJob j{};
+  std::copy(key, key + 4, j.o);
+  j.x[(i + 1) % 3] = 1;
+  j.y[(i + 2) % 3] = 1;
+  j.z[i] = f % 2 ? -1.0f : 1.0f;
+  return j;
+}
+
 // An orthographic camera looking along `dir` (unit) at `centre`, `half` m across, `depth` m deep.
 GpuJob ortho_job(const double dir[3], const double centre[3], double half, double depth) {
   const double ref[3] = {0, std::fabs(dir[1]) < 0.99 ? 1.0 : 0.0,
@@ -195,8 +207,8 @@ bool soft_scene(const Scene& scene) {
 WorldLook world_look(const BspDraw& d) {
   const GpuBsp& u = d.staged;
   if (u.info[0] > 0.5f) {
-    // Lit in real time (`info.y` 1 exactly: neither the lightmaps nor the rebake) with no weather.
-    return u.info[1] == 1.0f && u.weather[0] < 0.5f ? WorldLook::lit : WorldLook::modern;
+    // Lit in real time (`info.y` 1 exactly: neither the lightmaps nor the rebake).
+    return u.info[1] == 1.0f ? WorldLook::lit : WorldLook::modern;
   }
   return u.soft[0] > 0.5f ? WorldLook::soft : WorldLook::gl;
 }
@@ -993,10 +1005,6 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
   d.culled_frames = 0;  // the new pyramid holds no frame yet
 }
 
-// The lights the figures' shadows on the lightmaps pick round the eye (Options::lightmap_shadows):
-// enough for the casters' kCasterLights cubes to find the ones that light them most.
-constexpr int kOverlayLights = 16;
-
 // Whether the figures' shadows dim the lightmaps (or the rebake) this frame: v2 lit by them, the
 // option on.
 static bool lightmap_overlay(const Options& o) {
@@ -1150,6 +1158,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   // then the pools', the teleporters' and the moment's.
   d.dynamic_points.clear();
   d.dynamic_cubes.assign(d.dynamic.size(), {-1.0f, 0.0f});
+  d.lamp_points.clear();  // a thing carrying a light of the moment casts no shadow (mark_lamps)
+  for (const DynamicLight& dl : d.dynamic)
+    d.lamp_points.insert(d.lamp_points.end(), dl.pos, dl.pos + 3);
+  mark_lamps(d.caster_boxes, d.lamp_points);
   if (lights || overlay) {
     // The pools' lights at the options' strengths, copied before any is offered.
     const auto scaled = [](const std::vector<PointLight>& from, double k,
@@ -1182,10 +1194,11 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     for (const PointLight& l : s.lights) offers.push_back({&l, false});
   }
   if (overlay && o.moving_casters > 0) {
-    // Over the lightmaps the dynamic lights add to the map's own light in the shader; the ones
-    // that ask, `casts`, are offered for a cube alone, so the walls keep their light in its room.
+    // Over the lightmaps every dynamic light (a flash, a blast, a fireball) is offered for a cube
+    // of the walls alone, the nearest `moving_casters` taking one: the map throws its shadows from
+    // it. The rest light through the walls, as the classic's did.
     for (size_t i = 0; i < d.dynamic_points.size(); ++i)
-      if (d.dynamic[i].casts) offers.push_back({&d.dynamic_points[i], true, true});
+      offers.push_back({&d.dynamic_points[i], true, true});
   }
   if (lights) {
     for (const PointLight& l : d.lava_points) offers.push_back({&l, false});
@@ -1201,7 +1214,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   rules.shadowed = d.options.shadowed;
   rules.moving = std::max(o.moving_casters, 0);
   rules.overlay = overlay;
-  rules.overlay_most = kOverlayLights;
+  rules.overlay_most = std::clamp(o.overlay_lights, 1, kMaxFrameLights);
   rules.bonfires = o.bonfires;
   rules.widest = kWidestAspect;
   LightChoice& choice = d.choice;
@@ -1312,22 +1325,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   // Every held slot's six faces, so the jobs buffer always says what its cubes hold.
   for (int k = 0; k < d.cube_slots; ++k) {
     if (!d.slots.held[size_t(k)]) continue;
-    const std::array<float, 4>& key = d.slots.key[size_t(k)];
-    for (int f = 0; f < 6; ++f) {
-      const int i = f / 2;
-      const double sign = f % 2 ? -1.0 : 1.0;
-      GpuJob j{};
-      set4(j.o, key[0], key[1], key[2], key[3]);
-      double ax[3] = {0, 0, 0}, ay[3] = {0, 0, 0}, az[3] = {0, 0, 0};
-      ax[(i + 1) % 3] = 1;
-      ay[(i + 2) % 3] = 1;
-      az[i] = sign;
-      set4(j.x, ax[0], ax[1], ax[2], 0);
-      set4(j.y, ay[0], ay[1], ay[2], 0);
-      set4(j.z, az[0], az[1], az[2], 0);
-      set4(j.info, 0, 0, 0, 0);
-      d.frame_jobs[size_t(k) * 6 + size_t(f)] = j;
-    }
+    for (int f = 0; f < 6; ++f)
+      d.frame_jobs[size_t(k) * 6 + size_t(f)] = cube_face_job(d.slots.key[size_t(k)].data(), f);
   }
   const int shadowed = int(casters.size());
   d.shadowed = shadowed;
@@ -1355,7 +1354,9 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       // x: its cube's first layer (-1 none), y: the cube's far, m.
       set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, dl.of_wall ? 1 : 0);
       set4(g.spot, 0, -1, 0, -2);
-      set4(g.more, -1, kPointSourceM, d.dynamic_cubes[i][0] >= 0 ? 1 : 0, 0);
+      // Every one throws the figures' shadows (a flash, a blast, a shot going by): a casters'
+      // cube needs no cube of the walls, which the moment's lights do without as the classic's.
+      set4(g.more, -1, kPointSourceM, 1, 0);
       d.frame_lights.push_back(g);
     }
   }
@@ -1372,8 +1373,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     bool runs_known = true;
     for (const CasterBox& b : d.caster_boxes) runs_known = runs_known && b.count > 0;
     // Only the lights that throw a figure's shadow get a cube of the casters, the moment's first.
-    for (const size_t c :
-         caster_order(d.frame_lights, casters, dynamic_first, d.caster_boxes, view.eye)) {
+    for (const size_t c : caster_order(d.frame_lights, casters, dynamic_first, d.caster_boxes,
+                                       view.eye, size_t(cast_by + 1) / 2)) {
       if (d.caster_lights >= cast_by) break;
       GpuLight& g = d.frame_lights[c];
       const int n = d.caster_lights++;
@@ -1392,7 +1393,9 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         }
         for (const CasterBox& b : d.caster_boxes) {
           const uint32_t end = std::min(b.first + b.count, d.caster_count);
-          if (b.first >= end || !box_in_face(b, g.pos, g.pos[3], f)) continue;
+          if (b.first >= end || b.lamp || !box_in_face(b, g.pos, g.pos[3], f) ||
+              box_holds(b, g.pos))
+            continue;
           // A run that follows the last one joins it.
           const size_t r = d.caster_runs.size();
           if (r > d.caster_face_first[n * 6 + f] &&
@@ -1404,11 +1407,9 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         }
       }
       d.caster_face_first[n * 6 + 6] = uint32_t(d.caster_runs.size());
-      for (int f = 0; f < 6; ++f) {
-        GpuJob j = d.frame_jobs[size_t(g.info[0]) + size_t(f)];  // the world cube's face
-        set4(j.o, g.pos[0], g.pos[1], g.pos[2], g.pos[3]);
-        d.frame_jobs[size_t(kMaxShadowed) * 6 + kOrthos + size_t(n) * 6 + size_t(f)] = j;
-      }
+      for (int f = 0; f < 6; ++f)  // turned as the world cube's (a moment's light may have none)
+        d.frame_jobs[size_t(kMaxShadowed) * 6 + kOrthos + size_t(n) * 6 + size_t(f)] =
+            cube_face_job(g.pos, f);
     }
   }
   // The sun's map and the zenith's over the whole map.
@@ -1427,23 +1428,15 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   d.staged.sun_caster.info[2] = d.sun_caster ? 1.0f : 0.0f;
   d.frame_jobs.back() = d.staged.sun_caster;
   d.staged.ortho[1] = ortho_job(down, centre, radius, radius);
-  // The fall's: along the way the rain and the snow come, kept off the level (a gale's snow
-  // driven near flat still comes from the sky).
-  double fall[3] = {o.fall[0], std::min(o.fall[1], -0.26), o.fall[2]};
-  const double fl = std::sqrt(fall[0] * fall[0] + fall[1] * fall[1] + fall[2] * fall[2]);
-  for (double& c : fall) c /= fl;
-  d.staged.ortho[2] = ortho_job(fall, centre, radius, radius);
   for (uint32_t k = 0; k < kOrthos; ++k)
     d.frame_jobs[size_t(kMaxShadowed) * 6 + k] = d.staged.ortho[k];
-  set4(d.staged.weather, o.weather && o.mode == Mode::v2 ? 1 : 0, std::clamp(o.raining, 0.0, 1.0),
-       std::clamp(o.spread, 0.0, 1.0), std::max(o.glow, 0.0));
-  // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the
-  // zenith's and the fall's under weather), drawn only when their camera moved.
+  set4(d.staged.glow, std::max(o.glow, 0.0), 0, 0, 0);
+  // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
+  // for its fog), drawn only when their camera moved.
   {
     const bool v2_lights = o.mode == Mode::v2 && o.lighting == Lighting::lights;
-    const bool weather_on = o.mode == Mode::v2 && o.weather;
     const bool fog_sun = o.mode == Mode::v2 && o.fog_sun;
-    const bool need[kOrthos] = {v2_lights || fog_sun, v2_lights || weather_on, weather_on};
+    const bool need[kOrthos] = {v2_lights || fog_sun, v2_lights};
     for (uint32_t k = 0; k < kOrthos; ++k) {
       const bool same = d.ortho_held[k] && same_job(d.ortho_drawn[k], d.staged.ortho[k]);
       d.ortho_fresh[k] = need[k] && !same;
@@ -1637,8 +1630,7 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
     pass.DrawIndexed(d.range[kSolid][1], 1, d.range[kSolid][0], 0, instance);
   };
   // Only the maps prepare_bsp found stale: the lights new to a slot, the orthographic cameras
-  // that moved (the zenith's also for the lightning, and the fall's, with the weather on); timed
-  // together as "bsp.shadows".
+  // that moved; timed together as "bsp.shadows".
   const int cube_passes = lights ? int(d.fresh_slots.size()) * 6 : 0;
   const int caster_passes = lights && (d.caster_lights > 0 || d.sun_caster) ? 1 : 0;
   int parts = cube_passes + caster_passes;
@@ -1670,10 +1662,10 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
       for (const int slot : d.fresh_slots)
         for (int f = 0; f < 6; ++f)
           shadow_pass(d.cube_layers[size_t(slot) * 6 + size_t(f)], uint32_t(slot * 6 + f), true);
-    // An orthographic map (the sun's, the zenith's, the fall's) sees its level's sky only through
+    // An orthographic map (the sun's, the zenith's) sees its level's sky only through
     // the sky faces: the solid faces' depth, the sky faces that stand nearer marking the stencil,
     // and every texel left unmarked shut at the near plane (kOrthoFormat). A closed level has no
-    // sky anywhere, so no light from it and no weather; its seams and cracks let none in.
+    // sky anywhere, so no light from it; its seams and cracks let none in.
     const auto ortho_pass = [&](const wgpu::TextureView& view, uint32_t job) {
       wgpu::RenderPassDepthStencilAttachment depth{};
       depth.view = view;
@@ -1975,24 +1967,6 @@ void encode_bsp_veil(const BspDraw& d, const gpu::PipelineSet& pipelines,
   pass.Draw(3);
   ++rec.current().draws;
   pass.End();
-}
-
-r::PrecipShelter bsp_shelter(const BspDraw& d) {
-  r::PrecipShelter h;
-  h.maps = d.orthos_view;
-  h.layer = 2;
-  const GpuJob& j = d.staged.ortho[2];
-  for (int k = 0; k < 3; ++k) {
-    h.o[k] = j.o[k];
-    h.x[k] = j.x[k];
-    h.y[k] = j.y[k];
-    h.z[k] = j.z[k];
-  }
-  h.half = j.o[3];
-  h.depth = j.info[1];
-  h.size = kOrthoSize;
-  h.spread = d.staged.weather[2];
-  return h;
 }
 
 }  // namespace ge::brush::app

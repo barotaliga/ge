@@ -24,6 +24,7 @@
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
+#include "shooters_edge/q3/client/q3_hud_feed.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -82,6 +83,10 @@ struct Play final : DemoModuleState {
   int32_t stood_for = -1;
   Q3Announced announced;
   Q3CountDown count_down;
+  // The warnings' (`warn`): the watched player's ammunition (q3_ammo_warning) and the game time
+  // as of the last frame, -1 before one.
+  int32_t ammo_warning = 0;
+  int32_t warned_at = -1;
   int32_t fights = 0;  // the match restarted in place without a warm-up: "FIGHT!" this many times
   Q3AnnouncerLine line;
   std::vector<Q3LiveEffect> effects;                // what events left to be seen, while each lives
@@ -315,6 +320,16 @@ bool vote_beeps(const net::Q3GameState& g, int index) {
   return since >= 0 && net::q3_number(g.strings[size_t(since)]) != 0;
 }
 
+// The words a server sends the client game, its own and the connection's (a long string's pieces
+// on their way); any other is told as unknown. Those read nowhere yet are still the game's words.
+bool known_word(std::string_view word) {
+  constexpr std::string_view kWords[] = {
+      "print",      "chat",        "tchat",    "cp",          "cs",          "scores",
+      "tinfo",      "map_restart", "postgame", "remapShader", "loaddefered", "clientLevelShot",
+      "disconnect", "bcs0",        "bcs1",     "bcs2"};
+  return std::ranges::find(kWords, word) != std::end(kWords);
+}
+
 void take_command(Demo& d, Play& p, std::string text) {
   DemoState& s = d.state;
   const int index = net::q3_take_string_command(p.reader.stream.game, p.long_string, text);
@@ -361,6 +376,8 @@ void take_command(Demo& d, Play& p, std::string text) {
     restart(s, p);
   else if (words[0] == "postgame")  // the single-player report, for the window's console
     d.stuffed.push_back(text);
+  else if (!p.hosted && !known_word(words[0]))
+    s.prints.push_back({2, "Unknown client game command: " + words[0] + "\n"});
 }
 
 // A sound's file kept for as long as the program runs, so a started sound may name it. Two
@@ -492,6 +509,32 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
     sound.channel = cue.channel;
     sound.entity = cue.from == Q3CueFrom::place ? 0 : h.entity;
     sound.attenuation = cue.from == Q3CueFrom::listener ? 0.0f : 1.0f;
+    s.started.push_back(sound);
+  }
+}
+
+// The watched player's own warnings: a click when the ammunition runs low or out (not when it
+// comes back), and a beep at each of the last five whole seconds of every power held.
+void warn(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) {
+  constexpr int32_t kBeepsMs = 5000;
+  const int32_t before = std::exchange(p.warned_at, time);
+  const int32_t was = p.ammo_warning;
+  p.ammo_warning = q3_ammo_warning(me);
+  if (p.hosted || before < 0) return;  // the mod's client game warns for itself
+  DemoSound sound;
+  sound.entity = me.client;
+  sound.origin = {me.origin[0], me.origin[1], me.origin[2]};
+  sound.attenuation = 0.0f;
+  if (p.ammo_warning != 0 && p.ammo_warning != was) {
+    sound.name = kept_name("weapons/noammo.wav");
+    sound.channel = kQ3ChanLocal;
+    s.started.push_back(sound);
+  }
+  for (const int32_t ends : me.powerups) {
+    if (ends <= time || ends - time >= kBeepsMs || (ends - time) / 1000 == (ends - before) / 1000)
+      continue;
+    sound.name = kept_name("items/wearoff.wav");
+    sound.channel = kQ3ChanItem;
     s.started.push_back(sound);
   }
 }
@@ -677,6 +720,7 @@ void read_snapshot(Demo& d, Play& p) {
   // A hard landing dips the eye; a picture between snapshots glides it on from there.
   if (p.landed != 0) s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
   announce(s, p, me, snap.server_time);
+  warn(s, p, me, snap.server_time);
   // What the mod's own client game started since the last snapshot, as it named them.
   for (Q3HostedSound& h : q3_hosted_sounds_take(&stream)) {
     DemoSound sound;

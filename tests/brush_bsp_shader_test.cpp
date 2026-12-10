@@ -5,7 +5,7 @@
 // emits what an entry reaches and no more, so the walk here (engine/shader's `reach` over the
 // embedded text, from each entry) is what each pipeline is made of. Held: every entry exists and
 // its two stages pass the same values; no look reaches another's functions; the lit frame reaches
-// no lightmap, rebake or weather code; no pipeline is cut by a constant (a constant leaves the
+// no lightmap or rebake code; no pipeline is cut by a constant (a constant leaves the
 // folded code in the source); each entry has its own `#budget` line in the shader and stays
 // inside it; and the module a load makes for a look (the text pruned to the set's entries) holds
 // no other look's code, a load asking for the set of the look in force alone.
@@ -117,15 +117,14 @@ const std::set<std::string_view> kSoftOnly = {
 // (`gl_texel` is not here: the sky every look draws filters through it.)
 const std::set<std::string_view> kGlOnly = {"shade_gl", "gl_filtered", "gl_ripple", "gl_frag"};
 const std::set<std::string_view> kModernOnly = {
-    "shade_lit",      "shade_modern",  "modern_face",   "modern_frag",     "real_time",
-    "rebaked",        "lightmapped",   "weathered",     "unweathered",     "teleport",
-    "parallax",       "surf_bilinear", "relief_normal", "room_in_face",    "area_fog",
-    "area_fogged",    "ggx",           "soft_shadow",   "lightmap_shadow", "capsule_one",
-    "sun_casters_lit"};
-// What the lit frame leaves out of the modern look: the lightmaps', the rebake's and the weather's.
-const std::set<std::string_view> kNotLit = {
-    "shade_modern", "rebaked",           "lightmapped",   "weathered",      "ripples",
-    "fall_reach",   "directional_scale", "relief_normal", "lightmap_shadow"};
+    "shade_lit",     "shade_modern",    "modern_face", "modern_frag",    "real_time",
+    "rebaked",       "lightmapped",     "teleport",    "parallax",       "surf_bilinear",
+    "relief_normal", "room_in_face",    "area_fog",    "area_fogged",    "ggx",
+    "soft_shadow",   "lightmap_shadow", "capsule_one", "sun_casters_lit"};
+// What the lit frame leaves out of the modern look: the lightmaps' and the rebake's.
+const std::set<std::string_view> kNotLit = {"shade_modern",  "rebaked",
+                                            "lightmapped",   "directional_scale",
+                                            "relief_normal", "lightmap_shadow"};
 
 const std::set<std::string_view>& own_of(ba::WorldLook look) {
   if (look == ba::WorldLook::soft) return kSoftOnly;
@@ -178,12 +177,12 @@ TEST(each_look_reaches_its_own_code) {
   CHECK(reached("fs_over_soft").contains("soft_blend"));
   CHECK(reached("fs_gl").contains("gl_filtered"));
   CHECK(reached("vs_gl").contains("gl_ripple"));
-  CHECK(reached("fs_modern").contains("weathered"));
+  CHECK(reached("fs_modern").contains("rebaked"));
   CHECK(reached("fs_modern").contains("real_time"));
   CHECK(reached("fs_lit").contains("real_time"));
 }
 
-TEST(the_lit_frame_reaches_no_lightmap_rebake_or_weather_code) {
+TEST(the_lit_frame_reaches_no_lightmap_or_rebake_code) {
   const Names all = functions();
   const Names got = reached("fs_lit");
   for (std::string_view name : kNotLit) {

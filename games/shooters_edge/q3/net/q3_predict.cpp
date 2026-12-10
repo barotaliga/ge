@@ -61,6 +61,19 @@ void touch_items(Q3Predict& p, const Q3ServerStream& stream, const Q3Snapshot& s
   }
 }
 
+// The share of the last miss's error still drawn: all of it at the miss, none once the glide's
+// time has passed (or with no glide at all).
+double left_of_glide(const Q3Predict& p) {
+  if (p.error_decay_ms <= 0) return 0;
+  return std::clamp((p.error_decay_ms - (p.clock_ms - p.error_ms)) / p.error_decay_ms, 0.0, 1.0);
+}
+
+// A guess the server answered elsewhere, by `off`: added to what is left of the glide before.
+void missed(Q3Predict& p, Vec3f off) {
+  p.error = p.error * float(left_of_glide(p)) + off;
+  p.error_ms = p.clock_ms;
+}
+
 }  // namespace
 
 bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& drawn) {
@@ -70,7 +83,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
   p.predicted = false;
   const Q3Snapshot& snap = end.stream.newest;
   if (!snap.valid || end.stage < Q3ClientStage::primed) return false;
-  ge::shooter::smoothing_decay(p.smooth, dt);
+  p.clock_ms += dt * 1000.0;
   const bool had = p.base_message >= 0;
   const bool fresh = snap.message != p.base_message;
 
@@ -81,7 +94,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
   if (fresh) p.put_mark = mark;
   if (put) {
     p.puts++;
-    p.smooth.correction = {};
+    p.error = {};
     for (Q3Predict::Guess& g : p.guesses) g = {};
   }
 
@@ -89,7 +102,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
   if (fresh && p.solids != nullptr)
     q3_solids_from(end.stream, snap, snap.player.client, p.solids->solids);
   const bool rode = p.solids != nullptr && q3_solid_moves(*p.solids, snap.player.ground_entity);
-  if (fresh && rode) p.smooth.correction = {};
+  if (fresh && rode) p.error = {};
 
   // A new snapshot answers one of the moves already guessed.
   if (fresh && had && !put && !rode) {
@@ -103,7 +116,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
         p.worst_miss = std::max(p.worst_miss, off);
         // The moves after the answered one carry the same error on: the drawing starts from
         // where the guess was and glides to the answer.
-        if (!p.smooth.off) ge::shooter::smoothing_frame(p.smooth, g.origin, place(snap.player));
+        if (!p.smooth.off) missed(p, g.origin - place(snap.player));
       }
       break;
     }
@@ -153,6 +166,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
   p.events_heard = std::max(p.events_heard, ps.event_sequence);
 
   p.state = ps;
+  p.smooth.correction = p.error * float(left_of_glide(p));
   drawn = ge::shooter::smoothed(p.smooth, place(ps) + lifted);
   return true;
 }

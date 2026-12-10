@@ -12,7 +12,8 @@
 // - **the head** looks about on its own: a new place to look every tenth of a second to two
 //   seconds, eased into, from the memory's own random stream.
 // - **the player under the crosshair**: who the line of sight last met, and when.
-// - **a centred message** the server printed, with when.
+// - **a centred message** the server printed, with when; and a held item used ("Use Medkit", or
+//   "No item to use" with nothing held), centred by the client itself.
 //
 // THE HUD'S CLOCK (`q3_hud_clock`) runs smoothly between snapshots: the newest snapshot's game
 // time plus the window's time since it came, never past one snapshot's gap ahead nor backwards,
@@ -22,7 +23,7 @@
 // ge:summary What Quake III Arena's HUD is fed: a player state, item names and remembered moments
 // ge:keywords q3 hud feed q3_hud_see q3_hud_fill q3_hud_names hud-memory pickup weapon-change
 // ge:keywords low-ammo attacker damage-side head-sway centre-print player-state q3_hud_aim
-// ge:keywords q3_hud_clock smooth-clock spin
+// ge:keywords q3_hud_clock smooth-clock spin use-item no-item-to-use
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_feed_test.cpp
 #pragma once
@@ -74,6 +75,9 @@ struct Q3HudMemory {
   std::vector<hud::Q3ChatLine> team_chat;  // the team chat box's lines, oldest first
 };
 
+// How the ammunition of the guns `ps` owns stands: 0 enough (five seconds of fire or more), 1 low,
+// 2 none at all.
+int q3_ammo_warning(const ge::classic::Q3PlayerState& ps);
 // The moments in `ps`, the state at `time`, against the one seen before. True when ammunition
 // just ran low or out (the warning's sound is the caller's).
 bool q3_hud_see(Q3HudMemory& m, const ge::classic::Q3PlayerState& ps, int time);

@@ -11,17 +11,20 @@
 //     rebaked light, the live flames' light, the glowing texels, our effects and the marks.
 //  2  drawn at half the window's size, crisp.
 //  3  smoothed and sharpened (r_scale_smooth, r_scale_sharpen 0.8); the surfaces' relief and
-//     depth, fog, weather, bloom; the live shadows, our water (still) and sky (its mean cloud),
+//     depth, fog, bloom; the live shadows, our water (still) and sky (its mean cloud),
 //     the heat haze and the fumes.
 //  4  the cloud layer, the water's chop and reflection, the glossy floors', the contact shade and
 //     the figures' shadows, still at half size.
 //  5  the window's full size, without the shadows, water, sky, haze and fumes.
 //  6  the live shadows, our water and sky, the depth, the haze and the fumes again.
 //  7  the cloud layer, the water's chop and reflection, the glossy floors' reflections.
-//  8  the contact shade, the figures' shadows hard-edged.
-//  9  the shadows soft and from every light, the room mirrored whole in the water, the sun's
-//     caustics and shafts under it, the far land: every default.
-//  10 every map light throwing the figures' shadows (r_fill_shadows).
+//  8  the contact shade, the figures' shadows hard-edged from 8 lights; the nearest moving light
+//     (a blast, a fireball) throws the map's shadows.
+//  9  the shadows soft and from every light (12 with the figures' cubes), two moving lights the
+//     map's shadows, the room mirrored whole in the water, the sun's caustics and shafts under
+//     it, the far land: every default.
+//  10 every map light throwing the figures' shadows (r_fill_shadows), 16 with their cubes, four
+//     moving lights the map's shadows.
 //
 // Measured (the span, ms): 10 6.84, 9 6.56, 8 5.71, 7 4.86, 6 4.15, 5 3.59, 4 3.11, 3 2.55,
 // 2 1.81, 1 1.32, 0 1.14: from 9 to 3 each step 13 to 18% less. Under about 2 ms a frame the CPU
@@ -87,14 +90,15 @@ constexpr PresetRow kRows[] = {
     {"r_missiles",        "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_burning",         "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_wind",            "0      1      1      1      1      1      1      1      1      1      1"},
-    // The surfaces' relief, fog, weather and bloom: from 3.
+    // The surfaces' relief, fog and bloom: from 3.
     {"r_relief",          "0      0      0      1      1      1      1      1      1      1      1"},
     {"r_fog",             "0      0      0      1      1      1      1      1      1      1      1"},
-    {"r_weather",         "0      0      0      1      1      1      1      1      1      1      1"},
     {"r_bloom",           "0      0      0      1      1      1      1      1      1      1      1"},
     // The dear rows: 3 and 4 at half size, again from 6 at full size.
     {"r_shadows_live",         "0      0      0      1      1      0      1      1      1      1      1"},
     {"r_shadows_live_quality", "low    low    low    low    medium low    low    low    medium high   high"},
+    {"r_shadows_lights",       "8      8      8      8      8      8      8      8      8      12     16"},
+    {"r_shadows_moving",       "0      0      0      0      0      0      0      0      1      2      4"},
     {"r_water",           "0      0      0      1      1      0      1      1      1      1      1"},
     {"r_water_quality",   "low    low    low    low    medium low    low    medium medium high   high"},
     {"r_skies",           "0      0      0      1      1      0      1      1      1      1      1"},
@@ -172,7 +176,7 @@ void add_quality(ge::console::Console& con, QualityAuto* automatic) {
       "every picture setting at once; change one of them yourself and the level reads custom.",
       "0: the classic look, drawn at a quarter of the window's size; 1: the modern look, enhanced "
       "textures, models and light, still a quarter size; 2: drawn at half the window's size; 3: "
-      "smoothed and sharpened, with relief, fog, weather, bloom and live shadows; 4: "
+      "smoothed and sharpened, with relief, fog, bloom and live shadows; 4: "
       "clouds, rippling water, reflections and the figures' shadows, at half size; 5: the full "
       "window's size, without the costly effects; 6: live shadows, water and sky again; 7: "
       "clouds, rippling water and reflections; 8: soft contact shadows and the figures' shadows; "

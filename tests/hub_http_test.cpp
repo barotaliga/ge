@@ -62,7 +62,8 @@ TEST(hub_reads_its_flags) {
   CHECK(hub_options({"--master=1.2.3.4:27900,sim:1:2", "--http=8080", "--list-every=5"}, o, err));
   CHECK(o.masters == "1.2.3.4:27900,sim:1:2" && o.http == 8080 && o.list_s == 5);
   HubOptions none;
-  CHECK(!hub_options({}, none, err) && err.find("--master") != std::string::npos);
+  CHECK(hub_options({"--server=", "--demos="}, none, err) && !hub_has_work(none, err) &&
+        err.find("--master") != std::string::npos);
   HubOptions bad;
   CHECK(!hub_options({"--master=x", "--http=99999"}, bad, err) &&
         err.find("--http") != std::string::npos);

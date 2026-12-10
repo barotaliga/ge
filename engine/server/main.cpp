@@ -503,6 +503,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   gn::Transport sock, lan;
   bool have_lan = false;
   std::string error;
+  c.answer_status = true;  // the process's socket outlives every server it opens: hubs may ask
   if (!c.offline) {
     gn::Address bind;
     const std::string where = (c.ip.empty() ? "0.0.0.0" : c.ip) + ":" + std::to_string(c.port);

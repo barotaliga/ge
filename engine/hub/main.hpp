@@ -16,7 +16,10 @@
 // --list-every / --status-every / --busy-every (seconds), --for (seconds; 0 runs until killed),
 // --status (seconds between status lines), --browse-master / --browse-server (host:port,...),
 // --browse-every (seconds), --content=<dir> and --stills=<dir> (the maps' stills under the
-// match cards: stills.hpp), --help.
+// match cards: stills.hpp), --server, --demos, --games, --cfg (config.hpp), --help.
+//
+// HUB.CFG (config.hpp): every flag is also a setting a `hub.cfg` sets (`hub_http 28080`), read
+// before the flags, which win.
 //
 // ge:summary A hub's process: flags, the poller's socket, the HTTP port, the loop, status lines
 // ge:keywords hub hub_main process flags master http port loop status ge_add_hub
@@ -57,12 +60,22 @@ struct HubOptions {
   // keys ("": none taken), and the largest file taken, in megabytes.
   std::string demo_servers;
   double upload_max_mb = 64;
+  // THE LOCAL MACHINE BY DEFAULT (config.hpp): the servers asked by hand on the engine's status
+  // query, no master between ("local": the game's own ports on this machine), the folders whose
+  // recordings the archive takes where they lie ("local": where the game keeps a player's), how
+  // often they are looked at, and the games shown ("" every one the hub knows).
+  std::string servers = "local", demos = "local", games;
+  double demos_every = 10;
+  std::string cfg;  // the hub.cfg read ("" none was)
   bool help = false;
 };
 
 // The flags (without the program's name) read into `out`; false with `error` (the flag and the
-// next action).
+// next action). `--cfg` is skipped here (config.hpp reads it first).
 bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::string& error);
+// Whether `out` has anything to read or keep: a master, a server, a browse, an archive or the
+// services; false with `error` saying what to pass.
+bool hub_has_work(const HubOptions& out, std::string& error);
 std::string hub_help(const HubSpec& spec);
 
 // The whole process: 0 done, 1 refused (a flag, a socket).
