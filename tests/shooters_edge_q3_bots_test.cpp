@@ -296,4 +296,34 @@ TEST(bot_minplayers_fills_the_room_and_lets_bots_go) {
   CHECK(bt::bot_seats_count(room.seats) == 1);  // 0 fills nothing and lets none go
 }
 
+// `addbot`'s delay: the bot is held back by the rules and joins once that many milliseconds of the
+// level have passed, in any game type.
+TEST(addbot_with_a_delay_joins_when_it_is_due) {
+  const std::unique_ptr<Hall> h = started(false);
+  cl::Room room;
+  room.lobby.phase = sv::LobbyPhase::match;
+  room.map = &h->spec;
+  bt::BotCall call;
+  std::string error;
+  CHECK_MSG(bt::bot_seats_call(h->rules, "rook 3 free 1500", call, error), error);
+  CHECK(call.later);
+  CHECK(cl::room_add_bot(room, h->rules, h->spec, call, error) == 0);
+  CHECK(bt::bot_seats_wanted(h->rules));
+  auto run = [&](int ms) {
+    for (int f = 0; f < ms / bt::kPilotMsec; f++) {
+      std::vector<sh::Packet> packets;
+      cl::room_packets(room, h->rules, bt::kPilotMsec, packets);
+      h->rules.frame(packets.data(), static_cast<int>(packets.size()));
+    }
+  };
+  run(1000);
+  CHECK(bt::bot_seats_count(room.seats) == 0);
+  run(1000);
+  CHECK(bt::bot_seats_count(room.seats) == 1);
+  for (const auto& b : room.seats.bots)
+    if (b) CHECK_MSG(b->name == "Rook the Bold", b->name);
+  CHECK_MSG(bt::bot_seats_call(h->rules, "gull 4 free 0", call, error), error);
+  CHECK(!call.later);  // no delay: seated at once
+}
+
 }  // namespace

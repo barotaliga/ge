@@ -87,6 +87,7 @@ bool q3_serve_bots_add(Q3ServeBots& b, Q3Serve& serve, std::string_view words, s
   }
   bots::BotCall call;
   if (!bots::bot_seats_call(b.rules, words, call, why)) return false;
+  if (call.later) return true;  // held back: the rules' wish seats it at its time
   const int slot = bots::bot_seats_add(b.seats, b.rules, b.map, call, clients_held(serve), why);
   if (slot < 0) return false;
   serve.host.end.bots |= uint64_t{1} << slot;
