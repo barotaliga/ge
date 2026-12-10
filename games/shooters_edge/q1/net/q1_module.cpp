@@ -173,7 +173,7 @@ const NetModule q1_net_module{
              .rcon = &qw_rcon,
              .read_rcon = &qw_read_print,
              .install_masters = &qw_install_masters},
-    .listen = &listen,
+    .listen = {.options = &listen},
     .quirks =
         {
             .client_port = false,

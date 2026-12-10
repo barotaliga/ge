@@ -41,8 +41,8 @@ const NetModule* home_net_module() {
 }
 
 void home_listen(client::ListenOptions& out) {
-  if (const NetModule* home = home_net_module(); home != nullptr && home->listen != nullptr)
-    home->listen(out);
+  if (const NetModule* home = home_net_module(); home != nullptr && home->listen.options != nullptr)
+    home->listen.options(out);
 }
 
 }  // namespace shooters_edge::net

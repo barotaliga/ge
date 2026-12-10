@@ -35,6 +35,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/join_quirks.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/server_asks.hpp"
 
 namespace ge::brush {
@@ -47,7 +48,6 @@ struct Ruleset;
 
 namespace shooters_edge::client {
 struct GameBindings;
-struct ListenOptions;
 }  // namespace shooters_edge::client
 
 namespace shooters_edge::net {
@@ -170,9 +170,8 @@ struct NetModule {
   // community's masters a public server reports to. The shipped program calls it; a debug build,
   // a test and a lab never do, so their servers report nowhere. Null: none.
   void (*release_defaults)() = nullptr;
-  // The window's own listen server on its rules (client/listen.hpp: the server game its matches run
-  // on, a coop campaign's door) filled into `out`. Null: the game hosts no listen server of ours.
-  void (*listen)(client::ListenOptions& out) = nullptr;
+  // Its listen server (net/module_listen.hpp).
+  ModuleListen listen{};
 
   // Where its join differs from the rest (net/join_quirks.hpp; Quake's sets them).
   JoinQuirks quirks{};
@@ -190,9 +189,6 @@ const NetModule* window_module(const Remote& r);
 std::span<const NetModule* const> net_modules();
 // The game a program serves when none is asked: the first SE_GAMES names (null: none built).
 const NetModule* home_net_module();
-// The listen server's options of the home game (`NetModule::listen`); the defaults when it has
-// none.
-void home_listen(client::ListenOptions& out);
 // The module of id `id`, or null when this build has none.
 const NetModule* net_module(std::string_view id);
 
