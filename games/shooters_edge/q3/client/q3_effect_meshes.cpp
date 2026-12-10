@@ -13,8 +13,10 @@
 #include <memory>
 #include <string>
 
+#include "brush/material.hpp"
 #include "core/libm/libm.hpp"
 #include "shooters_edge/classic/app/look.hpp"
+#include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 
@@ -410,6 +412,43 @@ struct Q3EffectMeshes::Draw {
       }
     });
   }
+  // A tube of `sides` faces `radius` round the line `from` to `to`, as one mesh a view: the same
+  // from every eye.
+  void tube(const Vec3f& from, const Vec3f& to, float radius, uint32_t sides,
+            const ba::PlacedMesh& mesh) const {
+    if (int32_t(mesh.material) < 0 || !fits({2, 8 * sides, 12 * sides})) return;
+    Vec3f along = to - from;
+    if (ge::shooter::normalize(along) == 0) return;
+    // Square to the line, off the axis it leans on least.
+    const float x = std::fabs(along.x), y = std::fabs(along.y), z = std::fabs(along.z);
+    const Vec3f least = x <= y && x <= z ? Vec3f{1, 0, 0}
+                        : y <= z         ? Vec3f{0, 1, 0}
+                                         : Vec3f{0, 0, 1};
+    Vec3f first = ge::shooter::cross(along, least);
+    ge::shooter::normalize(first);
+    first = first * radius;
+    by_each_eye([&](const ba::SceneEye& eye, uint8_t shown) {
+      ba::PlacedMesh seen = mesh;
+      seen.shown = shown;
+      const ca::Q3MeshList::Open open = list.add(seen, 4 * sides, 6 * sides);
+      Vec3f side = first;
+      for (uint32_t n = 0; n < sides; ++n) {
+        const Vec3f next = q3_side_turned(side, from, to, 360.0f / float(sides));
+        const Vec3f corners[4] = {from + side, to + side, from + next, to + next};
+        for (uint32_t corner = 0; corner < 4; ++corner) {
+          ba::SceneVertex& v = open.vertices[4 * n + corner];
+          v.pos[0] = corners[corner].x, v.pos[1] = corners[corner].y, v.pos[2] = corners[corner].z;
+          v.st[0] = v.st[1] = 0;
+          v.lm[0] = v.lm[1] = 0;
+          for (int k = 0; k < 3; ++k) v.nrm[k] = -eye.ahead[k];
+          for (size_t k = 0; k < 4; ++k) v.rgba[k] = mesh.colour[k];
+        }
+        const uint32_t order[6] = {0, 1, 2, 2, 1, 3};
+        for (uint32_t i = 0; i < 6; ++i) open.indices[6 * n + i] = 4 * n + order[i];
+        side = next;
+      }
+    });
+  }
   // A score's digits, laid out for each view's own eye.
   void plum(int32_t score, const Vec3f& from, float age,
             const std::array<int32_t, kQ3PlumPictures>& materials) const {
@@ -478,6 +517,12 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   materials_.muzzle_smoke = q3_material_of(r, "shotgunSmokePuff");
   materials_.haste = q3_material_of(r, "hastePuff");
   materials_.drip = q3_material_of(r, "bloodTrail");
+  // A laser's beam: the renderer's own white, added in its vertex colour, no script of the game's.
+  static const ge::brush::MaterialBook kBeamBook = ge::brush::read_materials(std::array{
+      ge::brush::ScriptFile{"scripts/beam.shader",
+                            "*beam\n{\n\tcull none\n\t{\n\t\tmap *white\n\t\tblendfunc add\n"
+                            "\t\trgbgen vertex\n\t}\n}\n"}});
+  materials_.beam = int32_t(ba::add_entity_material(*r.scene, kBeamBook, *r.pictures, "*beam"));
   for (uint8_t n = 0; n < kQ3PlumPictures; ++n) {
     materials_.digits[n] = q3_material_of(r, q3_plum_picture(n));
   }
@@ -774,6 +819,13 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
       gib.ends_ms = now_ms_;
       continue;
     }
+    // Every other piece makes one of three wet sounds as it first strikes, never again.
+    if (step.first) {
+      constexpr const char* kSplats[3] = {"player/gibimp1.wav", "player/gibimp2.wav",
+                                          "player/gibimp3.wav"};
+      const uint32_t roll = chance(step.at, now_ms_ + 1);
+      if ((roll & 1u) != 0) q3_effect_sound({kSplats[std::min((roll >> 1) & 3u, 2u)], step.at});
+    }
     if (step.first && on_.marks) {
       const uint32_t roll = chance(step.at, now_ms_);
       marks_.stain(map, step.at, step.facing, float(16u + (roll & 31u)), float((roll >> 8) % 360u),
@@ -912,6 +964,13 @@ void Q3EffectMeshes::drip(Draw& d, const Kept& kept) {
 
 void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
   if (line.weapon == gc::kQ3Shotgun && !begins) return;
+  if (line.weapon == gc::kQ3GrapplingHook) {  // the hook's line: the bolt, end to end
+    ba::PlacedMesh mesh;
+    mesh.material = uint32_t(materials_.bolt);
+    for (uint8_t& c : mesh.colour) c = 0;
+    d.strips(line.from, line.to, kBoltHalf, 4, 1, mesh);
+    return;
+  }
   const Q3LineCut cut = q3_line_cut(world_.get(), d.scene, line);
   if (line.weapon == gc::kQ3Shotgun) {
     // A pellet counts on the frame its shot begins: what it leaves is kept here for its life.
@@ -984,6 +1043,16 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     return plum.born_ms > now_ms_ || now_ms_ - plum.born_ms >= kQ3PlumMs;
   });
   stamped_ms_ = scene.time_ms;
+  // A laser: red, six sides four units out.
+  constexpr float kBeamRadius = 4;
+  constexpr uint32_t kBeamSides = 6;
+  for (const Q3SceneBeam& beam : scene.beams) {
+    ba::PlacedMesh mesh;
+    mesh.material = uint32_t(materials_.beam);
+    mesh.colour[0] = mesh.colour[3] = 255;
+    mesh.colour[1] = mesh.colour[2] = 0;
+    d.tube(beam.from, beam.to, kBeamRadius, kBeamSides, mesh);
+  }
   for (const Q3SceneLine& l : scene.lines) {
     // A shotgun's pellets are of the shot its shooter's spread lists.
     bool fired = false;

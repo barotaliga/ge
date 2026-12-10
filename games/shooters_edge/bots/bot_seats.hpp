@@ -90,6 +90,8 @@ struct BotSeats {
   std::string gone_why;
   // A trained net every bot moves with (`sv_botnet`, bot_net.hpp); null: their own pilot.
   std::shared_ptr<const ge::shooterbots::Net> net;
+  // A trained where head every bot claims its key area with (`sv_botwhere`); null: its own rules.
+  std::shared_ptr<const ge::shooterbots::Net> where;
   // Classic remix's `cr_bots`: the game whose own bots play this match as guests (bot_module.hpp's
   // `guest`; empty: the match's own) and its files over the played game's.
   std::string guest_game;

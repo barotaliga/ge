@@ -41,6 +41,7 @@
 #include <memory>
 
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
 
 namespace shooters_edge::client {
 
@@ -69,5 +70,9 @@ float q3_barrel_angle(Q3BarrelSpin& spin, int32_t now_ms, bool held);
 // A shot's axes (forward, left, up): forward along `flight` (straight up for one at rest), the
 // rest turned `degrees` about it.
 void q3_shot_axes(const float flight[3], float degrees, float axis[3][3]);
+
+// A railgun's glow in `fig`'s hands, its model's colour: the holder's first colour, dark the
+// moment it fires and back over a second and a half. Any other weapon keeps `colour` as it is.
+void q3_rail_glow(const Q3SceneFigure& fig, uint8_t colour[4]);
 
 }  // namespace shooters_edge::client

@@ -71,13 +71,30 @@ TEST(the_root_and_the_in_game_page_read_in_the_games_words) {
   const sm::MenuTable& t = sm::q3_menu();
   const std::vector<std::string_view> root = {"SELECT GAME", "SINGLE PLAYER", "MULTIPLAYER",
                                               "SETUP",       "DEMOS",         "CINEMATICS",
-                                              "MODS",        "EXIT"};
+                                              "TEAM ARENA",  "MODS",          "EXIT"};
   const std::vector<std::string_view> arena = {
       "START",       "ADD BOTS",      "REMOVE BOTS", "TEAM ORDERS", "SETUP",
       "SERVER INFO", "RESTART ARENA", "RESUME GAME", "LEAVE ARENA", "EXIT GAME"};
   CHECK(words(t, "main") == root);
   CHECK(words(t, "game") == arena);
   CHECK(words(t, "prefs").size() == 13);  // the game's eleven, the lagometer, back
+}
+
+TEST(team_arena_is_on_the_root_only_when_the_pack_is_installed) {
+  const sm::MenuTable& t = sm::q3_menu();
+  CHECK(item(sm::build_menu(t), "main", "pack_missionpack") == nullptr);
+  const std::vector<std::string> packs = {"missionpack"};
+  const Menu m = sm::build_menu(t, true, packs);
+  const Item* ta = item(m, "main", "pack_missionpack");
+  CHECK(ta != nullptr && ta->text == "TEAM ARENA");
+  CHECK(sm::pack_row_folder("main", "pack_missionpack") == "missionpack");
+  CHECK(sm::pack_row_folder("main", "mods").empty() && sm::pack_row_folder("x", "pack_a").empty());
+  // Picked, it asks the window for the game again over the pack's folder.
+  World w;
+  sm::Host host{.console = &w.con, .table = &t};
+  Menu menu = sm::build_menu(t, true, packs);
+  CHECK(sm::apply_event({EventKind::activated, "main", "pack_missionpack"}, menu, host) ==
+        sm::Outcome::pack);
 }
 
 TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {

@@ -51,6 +51,7 @@
 #include "render/frame.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
+#include "render/xray.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/world_things.hpp"
 
@@ -127,6 +128,13 @@ std::span<const ge::brush::app::DynamicLight> begin_materials_over(
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
                        std::vector<float>& triangles,
                        std::vector<ge::brush::app::CasterBox>& boxes);
+// THE FIGURES SEEN THROUGH WALLS (client/xray.hpp, demo_xray): the game's figures of the last
+// frame, in either look, as world triangles (m, nine floats a triangle) and a body each.
+void materials_bodies(const WorldMaterials& w, const double eye_m[3], std::vector<float>& triangles,
+                      std::vector<ge::render::XrayBody>& bodies);
+// The classic picture's depth of its last frame, for them; false in the modern look (the frame's
+// own depth is theirs) or before a frame.
+bool materials_classic_depth(const WorldMaterials& w, ge::render::XrayDepth& depth);
 // Then, after the frame's uniforms are written (`staged`) and the map prepared: what is played
 // over the frame from the same `eye`, the things with it, and the view through the portal.
 // `white_share`: bsp_draw.hpp's `Options::brightness`. A frame that began nothing has no things.

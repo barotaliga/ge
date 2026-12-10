@@ -217,6 +217,7 @@ void make_fighter(BotSeats& b, const sv::RulesCommon& s, int slot) {
                kBotHz, b.seed + 31u * static_cast<uint32_t>(slot), *b.arsenal);
   f.bot.yaw = s.sv.edicts[static_cast<size_t>(slot) + 1].v_angle.y;
   ge::shooterbots::net_pilot_init(f.bot.net, b.net, b.seed + 977u * static_cast<uint32_t>(slot));
+  f.mind.where = b.where;
   if (b.nav) {
     f.bot.pilot.world = &b.nav->world;
     if (b.nav->swim.leading > 0) f.swim = &b.nav->swim;
@@ -258,6 +259,9 @@ void bot_seats_open(BotSeats& b, const ge::server::ServerConfig& config, std::st
   b.seed = config.seed;
   std::string said;
   b.net = bot_net_open(config, folder, said);
+  if (!said.empty()) console.push_back(said);
+  said.clear();
+  b.where = bot_where_open(config, folder, said);
   if (!said.empty()) console.push_back(said);
 }
 

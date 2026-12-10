@@ -174,6 +174,10 @@ inline constexpr MissionPack kQ2Packs[] = {
     {"rogue", "Ground Zero", 109117652,
      "9de07d2722c7667c681319163edfd8dcd58e0640f8a4aa0c5917a9b19d8be02e"},
 };
+inline constexpr MissionPack kQ3Packs[] = {
+    {"missionpack", "Team Arena", 351623691,
+     "fdb5fe4f15f22bd270628d9b3153b733ca4548207722e768051c08c9dbff9135"},
+};
 
 inline constexpr Profile kProfiles[] = {
     {
@@ -261,6 +265,7 @@ inline constexpr Profile kProfiles[] = {
         .start_map = "q3dm0",
         .full_game = "",
         .words = {kQ3Metal, kQ3Wood, kQ3Stone},
+        .packs = kQ3Packs,
     },
 };
 

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <utility>
 
@@ -437,7 +438,34 @@ bool switched_on(const Remote& r, const char* name) {
   return !value.empty() && value != "0";
 }
 
+// How often a fading game speed is told to the window's own server, in seconds of the wall clock.
+constexpr double kFadeTellS = 0.05;
+
+// cg_timescaleFadeSpeed: while set, the game speed of the server this window runs fades toward
+// cg_timescaleFadeEnd, told to it a few times a second and once more on arriving. Only the
+// window's own server: another's speed is not the player's to change.
+void fade_timescale(Remote& r, Q3Remote& q, double wall_s, double now_s) {
+  if (!r.own_server || !r.setting || r.ignore.con == nullptr) return;
+  const float speed = std::strtof(r.setting("cg_timescaleFadeSpeed").c_str(), nullptr);
+  const std::string end_text = r.setting("cg_timescaleFadeEnd");
+  const float end = end_text.empty() ? 1.0f : std::strtof(end_text.c_str(), nullptr);
+  if (speed == 0 || q.timescale == end) return;
+  q.timescale = q3_timescale_fade(q.timescale, end, speed, wall_s * q.timescale);
+  if (q.timescale != end && q.timescale_told_s >= 0 && now_s - q.timescale_told_s < kFadeTellS)
+    return;
+  q.timescale_told_s = now_s;
+  char line[48];
+  std::snprintf(line, sizeof line, "hostline timescale %g", double(q.timescale));
+  r.ignore.con->execute(line);
+}
+
 }  // namespace
+
+float q3_timescale_fade(float now, float end, float speed, double game_s) {
+  const float by = std::fabs(speed) * float(game_s);
+  if (now < end) return std::min(now + by, end);
+  return std::max(now - by, end);
+}
 
 RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
   Q3Remote& q = q3_remote(r);
@@ -498,6 +526,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     q.told_menu = menu;
   }
   r.standing = q.told_menu && q3_people_in(end) <= 1;
+  if (end.stage == Q3ClientStage::active) fade_timescale(r, q, wall_s, double(r.now_us) * 1e-6);
   if (r.standing) {
     q.snapshot_ms = now_ms;
     end.last_packet_ms = now_ms;

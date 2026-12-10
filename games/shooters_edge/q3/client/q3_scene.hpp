@@ -82,6 +82,8 @@ struct Q3SceneFigure {
   // In a team game, on the viewer's own team (the viewer's own figure too).
   bool friend_of_viewer = false;
   bool red_team = false;  // in a team game, on the red team (its quad glows red)
+  // Its player's first colour, 0..255 a channel: what a railgun in its hands glows in.
+  std::array<uint8_t, 3> glow = {255, 255, 255};
   // ms since a shot left the weapon; 0 in the one scene the shot is new to; -1: none known.
   int32_t fired_ms = -1;
   // The shot's own stamp (when it left the weapon on the clock it was heard by; 0 none known):
@@ -129,6 +131,13 @@ struct Q3SceneShot {
   ge::shooter::Vec3f velocity{};  // units a second
   ge::shooter::Vec3f launch{};    // units a second: the way it left, kept while it arcs
   bool resting = false;           // it lies where it stopped
+};
+
+// A beam the server places (a laser): a straight line from `from` to `to`.
+struct Q3SceneBeam {
+  int32_t entity = 0;
+  ge::shooter::Vec3f from{};
+  ge::shooter::Vec3f to{};
 };
 
 struct Q3SceneLight {
@@ -179,7 +188,7 @@ struct Q3SceneEffect {
 };
 
 struct Q3SceneLine {
-  int32_t weapon = 0;  // the shotgun's pellet or the lightning gun's bolt
+  int32_t weapon = 0;  // the shotgun's pellet, the lightning gun's bolt or a grapple's line
   int32_t owner = -1;  // who fired: the line passes through nobody else's body before theirs
   ge::shooter::Vec3f from{};
   ge::shooter::Vec3f to{};
@@ -194,6 +203,7 @@ struct Q3Scene {
   std::vector<Q3SceneItem> items;
   std::vector<Q3SceneProp> props;
   std::vector<Q3SceneShot> shots;
+  std::vector<Q3SceneBeam> beams;
   std::vector<Q3SceneLight> lights;
   std::vector<Q3SceneEffect> effects;
   std::vector<Q3SceneLine> lines;

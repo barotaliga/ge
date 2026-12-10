@@ -139,7 +139,15 @@ struct Q3Remote {
   double kick_wall_s = -1;
   int32_t time_nudge_ms = 0;  // cl_timenudge: the drawn time moved against the server's
   bool told_menu = false;     // the server was last told the menu is up (`menupause 1`)
+  // cg_timescaleFadeSpeed: the game speed this window last set on its own server, and the
+  // window's clock when it did (-1: not yet).
+  float timescale = 1;
+  double timescale_told_s = -1;
 };
+
+// cg_timescaleFadeEnd and cg_timescaleFadeSpeed: the game speed `now` moved toward `end` by
+// `speed` a second of game time over `game_s` of it, never past `end`.
+float q3_timescale_fade(float now, float end, float speed, double game_s);
 
 // The people in the game the server last told of (its players' texts), the server's own bots
 // (those with a skill) not counted.
