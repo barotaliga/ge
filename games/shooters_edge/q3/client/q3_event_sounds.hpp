@@ -28,6 +28,7 @@
 // ge:keywords q3 event-sounds cues footsteps weapon-fire item-pickup impact voice pain
 // ge:keywords q3_event_cues q3_voice_file q3_pain_voice sound-channel
 // ge:keywords q3_weapon_hum q3_missile_hum q3_hums q3_voice_stand_in q3_figure_step q3_step_file
+// ge:keywords q3_flight_hum flight-hum
 // ge:keywords step-kind hum loop weapon-hum missile-hum
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_event_sounds_test.cpp
@@ -105,6 +106,9 @@ std::string_view q3_weapon_hum(int32_t weapon, bool firing);
 
 // The file that goes round on a missile `weapon` shot; none for one that flies silent.
 std::string_view q3_missile_hum(int32_t weapon);
+
+// The file that goes round on whoever flies (the flight power), in place of any other hum.
+std::string_view q3_flight_hum();
 
 // Every hum's file, each once.
 std::span<const std::string_view> q3_hums();

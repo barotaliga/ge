@@ -243,7 +243,7 @@ constexpr std::string_view kFist = "weapons/melee/fsthum.wav",
                            kRoar = "weapons/rocket/rockfly.wav",
                            kFizz = "weapons/plasma/lasfly.wav",
                            kCharge = "weapons/railgun/rg_hum.wav",
-                           kGlow = "weapons/bfg/bfg_hum.wav";
+                           kGlow = "weapons/bfg/bfg_hum.wav", kFlight = "sound/items/flight.wav";
 
 constexpr HumRow kHums[] = {
     {{}, kFistRun, {}, gc::kQ3Gauntlet},         {kFist, kArc, {}, gc::kQ3LightningGun},
@@ -252,7 +252,8 @@ constexpr HumRow kHums[] = {
     {kFist, kFistRun, {}, gc::kQ3GrapplingHook},
 };
 
-constexpr std::string_view kEveryHum[] = {kFist, kFistRun, kArc, kRoar, kFizz, kCharge, kGlow};
+constexpr std::string_view kEveryHum[] = {kFist, kFistRun, kArc,  kRoar,
+                                          kFizz, kCharge,  kGlow, kFlight};
 
 const HumRow* hum_row(int32_t weapon) {
   for (const HumRow& row : kHums)
@@ -272,6 +273,8 @@ std::string_view q3_missile_hum(int32_t weapon) {
   const HumRow* row = hum_row(weapon);
   return row != nullptr ? row->missile : std::string_view{};
 }
+
+std::string_view q3_flight_hum() { return kFlight; }
 
 std::span<const std::string_view> q3_hums() { return kEveryHum; }
 

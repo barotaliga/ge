@@ -541,7 +541,7 @@ TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
 // A fight written here: the watched player (Ann, a sarge) jumps and picks armour up; Bo (a
 // visor) fires a machinegun, then is hurt twice within half a second.
 // `armour`: an armour lies beside them and comes back for taking on the third frame.
-std::vector<uint8_t> fought(bool armour = false) {
+std::vector<uint8_t> fought(bool armour = false, bool flying = false, bool speakers = false) {
   std::vector<uint8_t> file;
   std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
   cn::Q3GameState game;
@@ -549,6 +549,7 @@ std::vector<uint8_t> fought(bool armour = false) {
   game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\77";
   game.strings[size_t(cl::kQ3CsPlayers) + 0] = "n\\Ann\\t\\0\\model\\sarge";
   game.strings[size_t(cl::kQ3CsPlayers) + 3] = "n\\Bo\\t\\0\\model\\visor/blue";
+  game.strings[size_t(cl::kQ3CsSounds) + 9] = "world/bell.wav";
   int32_t sequence = 20;
   {
     cn::Q3BitWriter w{buffer};
@@ -582,6 +583,10 @@ std::vector<uint8_t> fought(bool armour = false) {
     }
     if (k == 4) bo.event = gc::kQ3EvPain | gc::kQ3EventBit1 | gc::kQ3EventBit2;  // 200 ms on
     if (k == 4) bo.weapon = gc::kQ3LightningGun, bo.flags |= gc::kQ3EfFiring;
+    if (flying && k == 2) {
+      bo.powerups |= 1 << gc::kQ3PowerFlight;
+      me.powerups[gc::kQ3PowerFlight] = 60000;  // when it runs out, ms
+    }
     cn::Q3BitWriter w{buffer};
     w.write_long(0);
     std::vector<cn::Q3EntityState> entities = {bo};
@@ -592,6 +597,17 @@ std::vector<uint8_t> fought(bool armour = false) {
       lying.model = gc::q3_find_item("item_armor_combat");
       if (k >= 2) lying.event = gc::kQ3EvItemRespawn | gc::kQ3EventBit1;
       entities.push_back(lying);
+    }
+    if (speakers) {
+      cn::Q3EntityState bell = {};  // sounds every half second, a tenth either way
+      bell.number = 80;
+      bell.type = gc::kQ3KindSpeaker;
+      bell.client = 1, bell.frame = 5, bell.event_parm = 9;
+      bell.pos.base[0] = 40.0f;
+      cn::Q3EntityState quiet = bell;  // sounds only when triggered (as an event)
+      quiet.number = 81, quiet.client = 0;
+      entities.push_back(bell);
+      entities.push_back(quiet);
     }
     cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
@@ -714,6 +730,41 @@ TEST(a_weapon_held_hums_on_whoever_holds_it_and_the_watched_player_too) {
   CHECK(hum(3).empty());                          // a machinegun is silent in the hand
   for (int k = 1; k < 5; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(hum(3) == "weapons/lightning/lg_hum.wav");  // the arc, while it fires
+}
+
+TEST(a_speaker_that_sounds_by_itself_is_heard_each_time_its_wait_is_up) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(false, false, true), d, error));
+  const cl::DemoState& s = d.state;
+  std::vector<int> rang;  // the frames the bell was heard in
+  for (int k = 0; k < 5; k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    for (const cl::DemoSound& x : s.started) {
+      CHECK(x.entity != 81);  // the one waiting for a trigger is silent
+      if (x.entity == 80 && x.sound == 9 && x.origin.x == 40.0f) rang.push_back(k);
+    }
+  }
+  // At once, then after 0.4 to 0.6 s: the third or fourth frame of 0.2 s each, and no more.
+  CHECK_MSG(rang.size() == 2 && rang[0] == 0 && (rang[1] == 2 || rang[1] == 3),
+            std::to_string(rang.size()));
+}
+
+TEST(whoever_flies_hums_with_the_flight_over_their_weapons_hum) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(false, true), d, error));
+  const cl::DemoState& s = d.state;
+  const auto hum = [&s](size_t entity) -> std::string_view {
+    const cl::DemoEntity& e = s.entities[entity];
+    if (!e.present || e.loop <= 0 || size_t(e.loop) >= s.sounds.size()) return {};
+    return s.sounds[size_t(e.loop)];
+  };
+  for (int k = 0; k < 2; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(hum(0) == "weapons/railgun/rg_hum.wav" && hum(3).empty());  // not flying yet
+  for (int k = 2; k < 5; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(hum(0) == "sound/items/flight.wav");  // the watched player, and the lightning gun's
+  CHECK(hum(3) == "sound/items/flight.wav");  // holder too, while flying
 }
 
 }  // namespace

@@ -310,8 +310,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.powerup-regen | regeneration ticks | the regeneration sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.gib-player | a body bursts | the splat sound, ten pieces thrown (the skull or brain alone with `cg_gibs` 0, none with `com_blood` 0) | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp`, `q3_gibs.cpp` |
 | ev.scoreplum | a score rises over a kill | the number floats up over the place for four seconds, for the scorer alone | done | `games/shooters_edge/q3/client/q3_plum.cpp`, `q3_effects.cpp` |
-| ev.stoploopingsound | stop an entity's loop | the entity's looping sound is cut | missing | rank 3: verify: the event is not read; a loop ends when the entity's own loop field clears |
-| ev.debug-line | a debugging beam | a line drawn between two points | missing | rank 3: not drawn |
+| ev.stoploopingsound | stop an entity's loop | the entity's looping sound is cut | not-taken | nothing in the game's own code sends it; a loop ends when the entity's loop field clears |
+| ev.debug-line | a debugging beam | a line drawn between two points | not-taken | nothing in the game's own code sends it |
 
 ## HUD elements
 
@@ -337,7 +337,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.disconnect | `Connection Interrupted` | the words and a blinking plug when the server stops answering | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp` |
 | hud.ur.teamoverlay | the team overlay, upper right | each team mate's name, place, health, armour, weapon and powers | done | games/shooters_edge/q3/hud/q3_hud.cpp |
-| hud.ur.snapshot | the snapshot line | `time:<n> snap:<n> cmd:<n>` | missing | rank 3: not drawn |
+| hud.ur.snapshot | the snapshot line | `time:<n> snap:<n> cmd:<n>` | done | `cg_drawSnapshot` (see `cvar.cg_drawsnapshot`) |
 | hud.ur.fps | the frame rate | `<n>fps` | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.ur.timer | the match clock | minutes and seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.ur.attacker | the last attacker | their head and name for ten seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
@@ -466,14 +466,14 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.item.grow | an item back for taking | grows from nothing over a second | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.item.hidden | an item taken | not drawn until it is back | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
 | vis.item.simple | simple items | a flat icon facing the eye in place of the model (`cg_simpleItems`) | done | `cg_simpleItems` (PR 2277): `add_item` in q3_things.cpp draws the icon facing the eye |
-| vis.item.dropped | an item at rest on a slope | a dropped item lies as the ground does, not turning | missing | rank 3: verify: every item listed turns and bobs |
+| vis.item.dropped | an item at rest on a slope | a dropped item lies as the ground does, not turning | done | checked against the game: a dropped item turns and bobs as every other item does, as ours does (`q3_things.cpp`) |
 | vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | done | `games/shooters_edge/q3/net/q3_predict.cpp` (`touch_items`), the item left out of the frame in `q3_remote.cpp` |
 | vis.power.quad | quad damage on a figure | a blue shell over every part and the weapon, a blue light, the quad's sound with each shot | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_event_sounds.cpp` |
 | vis.power.battlesuit | battle suit on a figure | a golden shell over every part and the weapon | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.invis | invisibility on a figure | the figure drawn as a shimmer alone; no shadow, no name under the crosshair | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_crosshair_name.cpp` |
 | vis.power.regen | regeneration on a figure | a red shell blinking with each tick | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.haste | haste on a figure | puffs of smoke at the feet while running, animations half as fast again | missing | rank 3: the faster animations are played (`games/shooters_edge/q3/defs/q3_figure.hpp`); no puffs |
-| vis.power.flight | flight on a figure | the flight's hum carried by the flyer | missing | rank 3: no hum |
+| vis.power.flight | flight on a figure | the flight's hum carried by the flyer | done | `q3_flight_hum` (q3_event_sounds.cpp) goes round on whoever flies, over their weapon's hum (`q3_demo_play.cpp`) |
 | vis.power.redflag | the red flag carried | the flag on the carrier's back, running or standing with them, and a red light | done | `games/shooters_edge/q3/client/q3_things.cpp` (the flag's own model behind the carrier, and its light) |
 | vis.power.blueflag | the blue flag carried | the same in blue | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.neutralflag | the neutral flag carried | the same in white (a one-flag game) | not-taken | the neutral flag is Team Arena's one-flag game only; Quake III Arena has no such item |
@@ -482,7 +482,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.ent.mover | a door, lift or platform | the brush model where the game has it, with its second model riding | done | `games/shooters_edge/client/world_models.hpp`, `docs/goals/M65d1.md` |
 | vis.ent.beam | a beam entity | a line between two points | missing | rank 3: not drawn |
 | vis.ent.portal | a portal's camera | the view a portal surface shows, from where its entity says | done | `games/shooters_edge/classic/app/q3_map_places.hpp`, `docs/goals/M65d1.md` |
-| vis.ent.speaker | a speaker | a level sound started again at a random interval near the listener | missing | rank 3: verify: not played by the client |
+| vis.ent.speaker | a speaker | a level sound started again at a random interval near the listener | done | `speak` in q3_demo_play.cpp: a speaker with a spread sounds again once its wait is up, the wait spread either way by a folded chance |
 | vis.ent.loop | an entity's loop sound | the sound an entity carries, heard moving with it | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | vis.ent.light | an entity's own light | a colour and reach an entity carries | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
 | vis.ent.ride | riding a mover | a thing standing on a moving platform is carried with it between snapshots | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
@@ -532,7 +532,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.duck | crouching | the eye's height change is spread over 100 ms | done | a crouch or standing up glides the eye over 100 ms (`q3_glide_left`): the snapshot eye in `read_snapshot`, the eye run ahead in `q3_eye_glide` |
 | view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
-| view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | missing | rank 3: not held |
+| view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | done | `dmflags` 16 holds the lens at 90 across (`Q3GameScreen::demo_fov_y`) |
 | view.underwater | the view under water | the field of view wavers slowly | done | `q3_wet_lens` (q3/defs/q3_view.cpp) in `Q3GameScreen::demo_fov_y`: eye in water, slime or lava by the map read once (`level_named`); the height side only, the width follows the window |
 | view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | missing | rank 3: our own chase camera does it under our names (`cam_thirdperson`) |
 | view.intermission | the level's end | the eye at the level's intermission spot, at 90 degrees | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the player state's own place and angles) |
