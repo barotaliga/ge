@@ -56,12 +56,6 @@
       "why": "struct: our own mod interface (se_mod_services_v1, se_mod_hooks_v1), designed here: two C tables of function pointers that each take the host's context and entity numbers, and a list of field ids. Any C table of calls about entities reads alike under renaming; the layout is versioned and the mods built against it fix it. Declarations only"
     },
     {
-      "file": "games/shooters_edge/sim/rules_api.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "struct: our own rules-package interface, designed here: a C table of function pointers taking the host's context, as mod_api.hpp's; versioned, fixed by the packages built against it. Declarations only"
-    },
-    {
       "file": "kits/brush/app/sky_box.hpp",
       "name": "(file scope)",
       "level": "warn",

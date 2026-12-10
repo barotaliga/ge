@@ -301,6 +301,12 @@ void water_move(Q3Step& s) {
   q3_carry(s, sh::CollideMedium::water, false);
 }
 
+// The invulnerability sphere: the wish is dropped and the player stands where he is.
+void hold_still(Q3Step& s) {
+  s.m.cmd.forward_move = s.m.cmd.right_move = s.m.cmd.up_move = 0;
+  std::ranges::fill(s.ps.velocity, 0.0f);
+}
+
 // Flight (the power, and a spectator): friction, the wish in three dimensions, no gravity.
 void fly_move(Q3Step& s) {
   friction(s);
@@ -856,7 +862,9 @@ void move_in_world(Q3Step& s) {
     s.ladder = sh::ladder_ahead(t.fraction, (t.contents & s.world.ladder) ? sh::kSqLadder : 0);
   }
 
-  if (ps.powerups[kQ3PowerFlight]) {
+  if (ps.powerups[kQ3PowerInvulnerability]) {
+    hold_still(s);  // in the sphere nothing moves
+  } else if (ps.powerups[kQ3PowerFlight]) {
     fly_move(s);  // no jump, its own friction
   } else if (ps.move_flags & kQ3MfGrapplePull) {
     grapple_move(s);

@@ -153,6 +153,8 @@ int32_t taken(Q3Game& g, Q3Ent& e, Q3Ent& other, bool& predicted) {
     deny_others(g, e, c);
     predicted = false;
   }
+  if (kind == gc::kQ3ItemHoldable && row(e).tag == gc::kQ3HoldKamikaze)
+    c.ps.entity_flags |= gc::kQ3EfKamikaze;
   return back;
 }
 
@@ -293,12 +295,16 @@ void q3_think_item_respawn(Q3Game& g, Q3Ent& first) {
   e->r.sv_flags &= ~kQ3SvNoClient;
   q3_link(g.space, *e);
 
-  if (row(*e).kind == gc::kQ3ItemPowerup) {
-    // Heard by everyone, unless the map says only nearby.
+  // A power, and the kamikaze, are heard by everyone coming back, unless the map says only
+  // nearby.
+  const gc::Q3Item& back = row(*e);
+  const bool kamikaze = back.kind == gc::kQ3ItemHoldable && back.tag == gc::kQ3HoldKamikaze;
+  if (back.kind == gc::kQ3ItemPowerup || kamikaze) {
     const sh::Vec3f at = gc::q3_vec(e->s.pos.base);
     const bool local = e->speed != 0;
     Q3Ent& te = q3_temp_entity(g, at, local ? gc::kQ3EvGeneralSound : gc::kQ3EvGlobalSound);
-    te.s.event_parm = q3_sound_index(g, "sound/items/poweruprespawn.wav");
+    te.s.event_parm = q3_sound_index(
+        g, kamikaze ? "sound/items/kamikazerespawn.wav" : "sound/items/poweruprespawn.wav");
     te.r.sv_flags |= kQ3SvBroadcast;
   }
   q3_add_event(g, *e, gc::kQ3EvItemRespawn, 0);

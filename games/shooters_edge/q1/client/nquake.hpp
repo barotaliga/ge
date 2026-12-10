@@ -36,6 +36,7 @@
 #include <string_view>
 
 #include "console/console.hpp"
+#include "shooters_edge/client/home_preset.hpp"
 
 namespace shooters_edge::client {
 
@@ -71,5 +72,8 @@ struct NquakePreset {
   // next turned on.
   void check(ge::console::Console& con);
 };
+
+// The pack as Quake's client row gives it (`ClientModule::preset`, client/home_preset.hpp).
+extern const ConfigPreset kNquakePreset;
 
 }  // namespace shooters_edge::client

@@ -270,7 +270,7 @@ std::string demo_asked_by(bool for_attract, bool play);
 // `name` found and opened by the game's adapter (game_adapter.hpp); the run begins at the next
 // step.
 bool timedemo_start(const SearchPath& files, const std::string& name, Timedemo& t,
-                    std::string& error, const GameAdapter& game = qw_adapter());
+                    std::string& error, const GameAdapter& game = home_adapter());
 
 // The title loop's recordings in `list` that the game's files hold, in order: a game's own list
 // names every release's (Quake II's demo release has one, the full game two of its own), and each

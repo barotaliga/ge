@@ -85,6 +85,7 @@ void mark_near_capture(Q3Game& g, Q3Client& c, Q3Ent& by) {
 }
 
 void burst(Q3Game& g, Q3Ent& body, int32_t killer) {
+  q3_kamikaze_defused(g, body);
   q3_add_event(g, body, gc::kQ3EvGibPlayer, killer);
   body.r.contents = 0;
   body.s.type = gc::kQ3KindInvisible;
@@ -199,6 +200,7 @@ void lay_out(const Death& d, bool may_burst) {
     self.health = std::max<int32_t>(self.health, gc::kQ3GibHealth + 1);
     self.die = Q3Die::body;
     q3_add_event(g, self, gc::kQ3EvDeath1 + turn, d.killer);
+    if (s.flags & gc::kQ3EfKamikaze) q3_kamikaze_death_timer(g, self);
   }
   q3_link(g.space, self);
 }
@@ -208,6 +210,8 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
   Q3Client& c = g.client_of(target);
   const bool own = &by == &target;
   const bool mate = q3_same_team(g, target, by);
+  // A kamikaze reaches friends; a mine bursting in a sphere does too.
+  const bool wide = (hit.flags & kQ3DamageNoTeamProtection) || hit.means == gc::kQ3MeansJuiced;
   const bool by_player = by.is_client && !own;
   // Another game's weapon pushes by its own speed a point and its own most, under the server's
   // scale all the same.
@@ -230,8 +234,8 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
   const gc::Q3Target shield{
       .noclip = c.noclip,
       .no_knockback = (target.flags & kQ3FlNoKnockback) != 0,
-      .shielded = (target.flags & kQ3FlGodMode) || (mate && !own && !g.set.friendly_fire) ||
-                  q3_mine_spares(g, target, hit),
+      .shielded = (target.flags & kQ3FlGodMode) ||
+                  (mate && !own && !g.set.friendly_fire && !wide) || q3_mine_spares(g, target, hit),
   };
   const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, push_scale);
   // The caller's direction comes back at unit length (scaled once, as the push was), unless the
@@ -375,6 +379,7 @@ void q3_die_player(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
 
 void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit) {
   if (!target.take_damage || g.level.intermission_queued) return;
+  if (q3_sphere_spares(g, target, hit)) return;
   const int32_t inflictor = hit.inflictor < 0 ? gc::kQ3EntityWorld : hit.inflictor;
   const int32_t attacker = hit.attacker < 0 ? gc::kQ3EntityWorld : hit.attacker;
   // Shooting a door or a button at rest uses it, and that is all.

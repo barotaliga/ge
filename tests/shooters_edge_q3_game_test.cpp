@@ -940,6 +940,153 @@ TEST(the_ammo_regen_grows_rounds_back_and_quickens_the_weapon) {
   CHECK(anna.ammo[gc::kQ3RocketLauncher] == 1 && anna.ammo[gc::kQ3Machinegun] == 50);
 }
 
+// Gives player `n` the pack's held item `held` and has him use it.
+void use_held(Match& m, int n, int32_t held) {
+  gc::Q3PlayerState& ps = m.g.clients[n].ps;
+  if (held >= 0) ps.stats[gc::kQ3StatHoldable] = gc::q3_find_item(gc::kQ3ItemHoldable, held, true);
+  if (held == gc::kQ3HoldKamikaze) ps.entity_flags |= gc::kQ3EfKamikaze;
+  m.held[n].buttons = gc::kQ3ButtonUseHoldable;
+  m.frame();
+  m.held[n].buttons = 0;
+  m.frame();
+}
+
+std::string kamikaze_map() {
+  return std::string(kArena) + R"({
+"classname" "holdable_kamikaze"
+"origin" "-400 -400 24"
+}
+)";
+}
+
+TEST(the_kamikaze_kills_its_holder_and_everyone_near_and_a_dead_holder_goes_off_later) {
+  Match m;
+  m.g.set.team_arena = true;
+  m.start(kamikaze_map());
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.join(2, "Cy");
+  m.frame(4);
+  // Taken, it shows on its holder.
+  const int32_t item = sv::q3_find_class(m.g, -1, "holdable_kamikaze");
+  m.place(0, m.g.ents[item].r.origin, 0);
+  m.frame(2);
+  CHECK(m.g.clients[0].ps.entity_flags & gc::kQ3EfKamikaze);
+  m.place(0, {-200, 0, 24}, 0);
+  m.place(1, {-100, 0, 24}, 0);
+  m.place(2, {480, 480, 24}, 0);
+  use_held(m, 0, -1);
+  CHECK(m.g.ents[0].health <= 0 && m.g.log.find("by MOD_KAMIKAZE") != std::string::npos);
+  CHECK(of_class(m.g, "kamikaze").size() == 1);
+  const int32_t cy = m.g.ents[2].health;
+  // The shock wave knocks Bo away first; the burning sphere, growing faster than he flies,
+  // catches him. Cy, far off, only feels the shock wave.
+  m.frame(40);
+  CHECK(m.g.ents[1].health <= 0 &&
+        m.g.log.find("Anna killed Bo by MOD_KAMIKAZE") != std::string::npos);
+  CHECK(m.g.ents[2].health > 0 && m.g.ents[2].health <= cy - 25);
+  CHECK(of_class(m.g, "kamikaze").empty());
+  // Cy dies holding one: five seconds later it goes off from where he lies, his blast.
+  m.place(2, {0, 0, 24}, 0);
+  m.g.clients[2].ps.stats[gc::kQ3StatHoldable] =
+      gc::q3_find_item(gc::kQ3ItemHoldable, gc::kQ3HoldKamikaze, true);
+  m.g.clients[2].ps.entity_flags |= gc::kQ3EfKamikaze;
+  m.frame();
+  sh::Vec3f up{0, 0, 1};
+  sv::q3_damage(m.g, m.g.ents[2],
+                {.damage = m.g.ents[2].health + 10, .means = gc::kQ3MeansRailgun, .dir = &up});
+  CHECK(of_class(m.g, "kamikaze timer").size() == 1);
+  m.frame(40);  // he comes back: the timer waits on his body now
+  m.held[2].buttons = gc::kQ3ButtonAttack;
+  m.frame(2);
+  m.held[2].buttons = 0;
+  CHECK(m.g.ents[2].health > 0);
+  const std::vector<int32_t> timer = of_class(m.g, "kamikaze timer");
+  CHECK(timer.size() == 1 && m.g.ents[timer[0]].activator != 2);
+  m.frame(62);
+  const std::vector<int32_t> blast = of_class(m.g, "kamikaze");
+  CHECK(of_class(m.g, "kamikaze timer").empty() && blast.size() == 1);
+  CHECK(!blast.empty() && m.g.ents[blast[0]].activator == 2);
+}
+
+TEST(a_portal_drops_its_way_out_then_its_way_in_and_kills_once_the_way_out_is_broken) {
+  Match m;
+  m.g.set.team_arena = true;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.place(0, {-300, 300, 24}, 0);
+  use_held(m, 0, gc::kQ3HoldPortal);
+  const std::vector<int32_t> out = of_class(m.g, "hi_portal destination");
+  CHECK(out.size() == 1);
+  CHECK(m.g.clients[0].ps.stats[gc::kQ3StatHoldable] ==
+        gc::q3_find_item(gc::kQ3ItemHoldable, gc::kQ3HoldPortal, true));
+  m.place(0, {300, -300, 24}, 0);
+  use_held(m, 0, -1);
+  const std::vector<int32_t> in = of_class(m.g, "hi_portal source");
+  CHECK(in.size() == 1 && m.g.clients[0].ps.stats[gc::kQ3StatHoldable] == 0);
+  m.place(0, {0, 0, 24}, 0);
+  m.frame(25);  // open after a second
+  CHECK(m.g.ents[in[0]].touch == sv::Q3Touch::portal);
+  m.place(1, m.g.ents[in[0]].r.origin, 0);
+  m.frame();
+  CHECK(sh::length(m.at(1) - m.g.ents[out[0]].r.origin) < 40);
+  // The way out broken, the way in kills.
+  sv::q3_damage(m.g, m.g.ents[out[0]],
+                {.damage = 300, .means = gc::kQ3MeansRailgun, .attacker = 0});
+  CHECK(of_class(m.g, "hi_portal destination").empty());
+  m.place(1, m.g.ents[in[0]].r.origin, 0);
+  m.frame();
+  CHECK(m.g.ents[1].health <= 0 && m.g.log.find("by MOD_TELEFRAG") != std::string::npos);
+}
+
+TEST(the_sphere_holds_its_holder_still_and_unharmed_but_a_mine_on_him_bursts_it) {
+  Match m;
+  m.g.set.cheats = true;
+  m.g.set.team_arena = true;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.type(1, "give all");
+  m.place(0, {-200, 0, 24}, 180);
+  m.place(1, {-300, 0, 24}, 0, 10);
+  use_held(m, 0, gc::kQ3HoldInvulnerability);
+  const gc::Q3PlayerState& anna = m.g.clients[0].ps;
+  CHECK(anna.powerups[gc::kQ3PowerInvulnerability] == m.g.level.time);
+  // Nothing moves her, nothing hurts her; the hit ripples the sphere.
+  m.held[0].forward_move = 127;
+  m.frame(4);
+  m.held[0].forward_move = 0;
+  CHECK(sh::length(m.at(0) - sh::Vec3f{-200, 0, 24}) < 1);
+  const int32_t health = m.g.ents[0].health;
+  sh::Vec3f way{1, 0, 0};
+  const sh::Vec3f from{-260, 0, 40};
+  sv::q3_damage(
+      m.g, m.g.ents[0],
+      {.damage = 100, .means = gc::kQ3MeansRailgun, .attacker = 1, .dir = &way, .point = &from});
+  CHECK(m.g.ents[0].health == health);
+  bool rippled = false;
+  for (int32_t n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+    rippled |= m.g.ents[n].in_use &&
+               m.g.ents[n].s.type ==
+                   gc::kQ3KindEvents + static_cast<int32_t>(gc::kQ3EvInvulnerabilityImpact);
+  CHECK(rippled);
+  // A mine stuck on her bursts in two seconds, through the sphere, and ends it.
+  m.held[1].weapon = gc::kQ3ProxLauncher;
+  m.frame(20);
+  m.held[1].buttons = gc::kQ3ButtonAttack;
+  m.frame();
+  m.held[1].buttons = 0;
+  m.frame(4);
+  CHECK(anna.entity_flags & gc::kQ3EfTicking);
+  m.frame(40);
+  CHECK(m.g.ents[0].health <= 0 &&
+        m.g.log.find("Bo killed Anna by MOD_JUICED") != std::string::npos);
+  CHECK(m.g.clients[0].invulnerable_until == 0 && of_class(m.g, "prox mine").empty());
+}
+
 TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
   Match m;
   m.g.set.cheats = true;
