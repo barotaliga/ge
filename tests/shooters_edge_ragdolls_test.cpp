@@ -61,7 +61,7 @@ struct Run {
 // `seconds`; `blows` hit it as it dies. With `brushes` (a map of brushes) it stands at `at`
 // (engine axes, m) and its limbs sweep through that map instead.
 Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brushes = nullptr,
-         const float at[3] = nullptr) {
+         const float at[3] = nullptr, std::vector<cl::LimpMover> movers = {}) {
   const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
   const sh::Hull hull = floor.hull();
   gr::MorphModel mesh = column_figure();
@@ -70,6 +70,7 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
   world.hull = brushes == nullptr ? &hull : nullptr;
   world.brushes = brushes;
   world.blows = blows;
+  world.movers = movers;
   gr::MorphPose standing;
   if (at != nullptr)
     for (int k = 0; k < 3; k++) standing.position[k] = at[k];
@@ -148,6 +149,24 @@ TEST(a_figure_that_dies_standing_falls_and_lies_on_the_floor) {
   CHECK(run.fell);
   CHECK(run.top < 0.7);    // no longer standing: 1.4 m tall at death
   CHECK(run.low > -0.05);  // not through the floor
+}
+
+TEST(a_figure_killed_in_the_air_falls_to_the_floor_unless_a_lift_carries_it) {
+  // Niclas, 2026-12-10: "scrags for example they die in the air and stay in the air". A figure
+  // 3 m over the floor with nothing under its feet died in the air: it falls. The same figure on
+  // a lift (a moving brush whose top is at its feet) lies there.
+  const float high[3] = {0, 3, 0};
+  const Run flying = fall({}, 4, nullptr, high);
+  CHECK(flying.fell);
+  CHECK_MSG(flying.top < 0.7, "the body stayed in the air: its top " + std::to_string(flying.top));
+  CHECK(flying.low > -0.05);
+  cl::LimpMover lift;
+  lift.lo[0] = -1, lift.lo[1] = 2.8, lift.lo[2] = -1;
+  lift.hi[0] = 1, lift.hi[1] = 3, lift.hi[2] = 1;
+  const Run carried = fall({}, 4, nullptr, high, {lift});
+  CHECK(carried.fell);
+  CHECK_MSG(carried.low > 2.9,
+            "the body fell through its lift: its lowest " + std::to_string(carried.low));
 }
 
 TEST(a_body_that_lands_goes_still_soon_after_and_does_not_wobble_on) {

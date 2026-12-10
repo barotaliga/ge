@@ -214,6 +214,26 @@ TEST(the_listen_client_plays_a_single_player_program_on_the_campaign_host) {
   CHECK(!l.map_changed && l.failed.empty());
 }
 
+// Niclas, 2026-12-10: "map e1m2 renders me looking to the LEFT from the spawn ... then I bring up
+// the console, and it renders the spawn correctly". The `map` command's new map is seen from the
+// spawn's facing before any frame runs (under the console, autopause runs none): the program turns
+// the player in `angles` with `fixangle`, which the server copies to `v_angle` only at a frame's
+// end.
+TEST(a_map_entered_is_seen_from_the_spawn_s_facing_before_its_first_frame) {
+  ge::progs::Progs stub;
+  std::string error;
+  CHECK_MSG(sv::build_campaign_stub(stub, error), error);
+  cl::Listen l;
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.console = {"deathmatch 0"};
+  CHECK_MSG(cl::listen_start(l, stub, stub_map("first"), opt, error), error);
+  cl::listen_frame(l, {});
+  l.view = {0, 0, 0};
+  CHECK_MSG(cl::listen_change(l, stub_map("second"), error), error);
+  CHECK_MSG(std::fabs(l.view.y - 135) < 0.01f,
+            "entered looking along yaw " + std::to_string(l.view.y) + ", the spawn faces 135");
+}
+
 TEST(a_coop_campaign_seats_companions_carries_them_and_lets_them_go) {
   ge::progs::Progs stub;
   std::string error;

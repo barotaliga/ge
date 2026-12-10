@@ -354,6 +354,7 @@ struct WorldModels {
   // bodies falling limp (v_ragdoll), written into their models' spare frames.
   std::vector<uint64_t> morph_base;
   Ragdolls ragdolls;
+  std::vector<LimpMover> movers;  // scratch: the brush models standing this frame, for the bodies
   std::unordered_map<uint32_t, float> radius;  // by morph model: its frame 0's radius, m (shadows)
   std::vector<ge::render::MorphDraw> morph_draws;
   std::vector<ge::render::SpriteDraw> sprite_draws;

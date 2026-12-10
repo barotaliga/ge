@@ -14,8 +14,8 @@
 //   one near it, so a corpse shot again moves again.
 // - THE WORLD: the map's point hull (Quake's family) or its brushes (Quake II's and Quake III
 //   Arena's, with each game's mask), a ball the size of each bone swept through it; one that died
-//   on something that moves (a lift, a bridge: no map under its feet) lies on a level ground at its
-//   feet's height.
+//   on something that moves (a lift, a bridge: one of `RagdollWorld::movers` under its feet) lies
+//   on a level ground at its feet's height; one that died in the air (a scrag, a leap) falls.
 // - DRAWN: each model that can fall carries spare frames after its own (`kRagdollFrames`, two a
 //   body: this frame's pose and the last frame's, for the motion the temporal resolve reads), its
 //   vertices written each frame the body moves, posed in the world about the place it died. A
@@ -96,6 +96,11 @@ struct RagdollIn {
 // The contents of Quake II's brushes a limb cannot pass: solid and windows.
 inline constexpr uint32_t kLimpBrushMask = ge::shooter::kSqSolid | ge::shooter::kSqWindow;
 
+// A brush that moves (a lift, a door, a bridge), as it stands this frame: its box, world m.
+struct LimpMover {
+  double lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+};
+
 struct RagdollWorld {
   // What the limbs sweep through, one of the two (null both: no map, no ragdolls): the map's point
   // hull (Quake's family), or its brushes (Quake II's family).
@@ -104,6 +109,10 @@ struct RagdollWorld {
   uint32_t brush_mask = kLimpBrushMask;  // the brushes' contents a limb cannot pass
   std::span<const LimpBlow> blows;
   double gravity_m = 20;  // m/s^2 (kGravityUnits in metres)
+  // The map's moving brushes this frame: a figure dying with one under its feet lies on it (the
+  // map's hull and brushes hold none of them). Any other figure with no map under its feet (a
+  // scrag in the air, a player mid-jump) falls.
+  std::span<const LimpMover> movers;
 };
 
 struct Ragdoll {
