@@ -30,7 +30,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/window_words.hpp"
-#include "shooters_edge/q1/net/qw_remote_sheet.hpp"
+#include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
