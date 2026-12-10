@@ -737,7 +737,7 @@ void weapon(Q3Step& s) {
   const int32_t add = worn_add > 0 ? worn_add : q3_refire_ms(ps.weapon);
   // Team Arena's scout fires half again as fast; its ammo regen as haste does (not both).
   const int32_t held = q3_persistent_of(ps.stats[kQ3StatPersistent]);
-  const float quicker = held == kQ3PowerScout ? kQ3ScoutRefire
+  const float quicker = held == kQ3PowerScout                                     ? kQ3ScoutRefire
                         : held == kQ3PowerAmmoRegen || ps.powerups[kQ3PowerHaste] ? kQ3HasteRefire
                                                                                   : 1;
   ps.weapon_time += quicker == 1 ? add : static_cast<int32_t>(static_cast<float>(add) / quicker);

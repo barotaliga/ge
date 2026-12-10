@@ -151,7 +151,8 @@ inline constexpr float kQ3BounceRestSpeed = 40;
 inline constexpr float kQ3ShotEventReach = 4096;  // the aim a shotgun's event carries, × this
 inline constexpr int32_t kQ3QuadFactor = 3;    // the damage power's multiplier (a server setting)
 inline constexpr float kQ3HasteRefire = 1.3f;  // haste divides a weapon's clock by this
-inline constexpr float kQ3ScoutRefire = 1.5f;  // Team Arena's scout: its clock, and its speed times this
+inline constexpr float kQ3ScoutRefire =
+    1.5f;  // Team Arena's scout: its clock, and its speed times this
 
 inline constexpr std::array<Q3Arm, kQ3WeaponCount> kQ3Arms = {{
     {},

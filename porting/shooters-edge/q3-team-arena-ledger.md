@@ -56,10 +56,10 @@ rank 3).
 | it.kamikaze | `holdable_kamikaze` | a held charge: used (or on death) it blows up everything around | done | hosted. Our C++: M96d |
 | it.invuln | `holdable_invulnerability` | a held sphere that stops all harm for a while; shots bounce off | done | hosted. Our C++: M96d |
 | it.portal | `holdable_portal` | a held pair of gates (dropped first, then used to go back) | done | hosted (deathmatch maps place none). Our C++: M96d |
-| it.scout | `item_scout` | a powerup kept until death: faster, fires faster, no armour | done | hosted. Our C++: M96d |
-| it.guard | `item_guard` | kept until death: health regenerates up to 200, more health | done | hosted. Our C++: M96d |
-| it.doubler | `item_doubler` | kept until death: double damage | done | hosted. Our C++: M96d |
-| it.ammoregen | `item_ammoregen` | kept until death: ammunition comes back, fires faster | done | hosted. Our C++: M96d |
+| it.scout | `item_scout` | a powerup kept until death: faster, fires faster, no armour | done | hosted; our C++ rules too (`q3_team_arena_powers.cpp`: speed and refire ×1.5, armour taken and refused). The persistent stat sits in a slot of its own (7); Team Arena's own client reads it at 2: mapped at the switch |
+| it.guard | `item_guard` | kept until death: health regenerates up to 200, more health | done | hosted; our C++ rules too (most health and armour doubled by the handicap, regrowth toward the handicap, dealt damage at the handicap) |
+| it.doubler | `item_doubler` | kept until death: double damage | done | hosted; our C++ rules too (every shot's damage ×2, on top of the quad) |
+| it.ammoregen | `item_ammoregen` | kept until death: ammunition comes back, fires faster | done | hosted; our C++ rules too (each weapon's rounds grown back on its own clock, refire as haste) |
 | it.ammo | `ammo_nails`, `ammo_mines`, `ammo_belt` | the new weapons' ammunition | done | hosted |
 | it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted; our C++: Team Arena's rows of games/shooters_edge/q3/defs/q3_items.cpp (`q3_items(true)`) |
 | it.cubes | `item_redcube`, `item_bluecube` | Harvester's skulls | done | hosted; ours: `q3_toss_cubes`, `q3_drop_cubes`, `q3_team_pickup` |

@@ -333,8 +333,8 @@ inline bool q3_second(Q3PlayerState& ps, int32_t& health) {
   // Toward what the health grows back: the guard's half of its doubled most, the regeneration
   // power's whole most; 0: it does not.
   const int32_t grows_to = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard ? most / 2
-                           : ps.powerups[kQ3PowerRegeneration]                         ? most
-                                                                                       : 0;
+                           : ps.powerups[kQ3PowerRegeneration]                            ? most
+                                                                                          : 0;
   bool regen = false;
   if (grows_to) {
     if (health < grows_to) {

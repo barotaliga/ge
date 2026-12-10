@@ -34,9 +34,9 @@ struct Regrowth {
   int32_t weapon, most, step, every_ms;
 };
 constexpr Regrowth kRegrowth[] = {
-    {gc::kQ3Machinegun, 50, 4, 1000},     {gc::kQ3Shotgun, 10, 1, 1500},
+    {gc::kQ3Machinegun, 50, 4, 1000},      {gc::kQ3Shotgun, 10, 1, 1500},
     {gc::kQ3GrenadeLauncher, 10, 1, 2000}, {gc::kQ3RocketLauncher, 10, 1, 1750},
-    {gc::kQ3Lightning, 50, 5, 1500},       {gc::kQ3Railgun, 10, 1, 1750},
+    {gc::kQ3LightningGun, 50, 5, 1500},    {gc::kQ3Railgun, 10, 1, 1750},
     {gc::kQ3PlasmaGun, 50, 5, 1500},       {gc::kQ3Bfg, 10, 1, 4000},
     {gc::kQ3Nailgun, 10, 1, 1250},         {gc::kQ3ProxLauncher, 5, 1, 2000},
     {gc::kQ3Chaingun, 100, 5, 1000},
@@ -101,7 +101,8 @@ void q3_regrow_ammo(Q3Client& c, int32_t msec) {
 
 int32_t q3_dealer_most(const gc::Q3PlayerState& ps) {
   const int32_t most = ps.stats[gc::kQ3StatMaxHealth];
-  return gc::q3_persistent_of(ps.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerGuard ? most / 2 : most;
+  return gc::q3_persistent_of(ps.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerGuard ? most / 2
+                                                                                    : most;
 }
 
 }  // namespace shooters_edge::server

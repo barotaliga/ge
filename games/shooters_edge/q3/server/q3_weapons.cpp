@@ -37,6 +37,7 @@
 
 #include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -93,7 +94,8 @@ Shot take_aim(Q3Game& g, Q3Ent& e) {
   const sh::ViewAxes aim = gc::q3_view_axes(c.ps.view_angles);
   const sh::Vec3f muzzle = gc::q3_muzzle(gc::q3_vec(e.s.pos.base), c.ps.view_height, aim.forward);
   const bool quad = c.ps.powerups[gc::kQ3PowerQuad] != 0;
-  const bool doubler = gc::q3_persistent_of(c.ps.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerDoubler;
+  const bool doubler =
+      gc::q3_persistent_of(c.ps.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerDoubler;
   const float harm = (quad ? g.set.quad_factor : 1) * (doubler ? 2.0f : 1.0f);
   return {g, e, c, aim, muzzle, quad, harm};
 }

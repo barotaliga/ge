@@ -917,9 +917,9 @@ TEST(a_persistent_power_is_held_one_at_a_time_and_stands_again_when_its_holder_d
   CHECK(bo.stats[gc::kQ3StatArmor] == 0 && bo.speed == 480);
   // Anna dies: her guard stands at its place again, and she is plain again when she is back.
   sh::Vec3f up{0, 0, 1};
-  sv::q3_damage(m.g, m.g.ents[0],
-                {.damage = 1000, .means = gc::kQ3MeansRailgun, .inflictor = 1, .attacker = 1,
-                 .dir = &up});
+  sv::q3_damage(
+      m.g, m.g.ents[0],
+      {.damage = 1000, .means = gc::kQ3MeansRailgun, .inflictor = 1, .attacker = 1, .dir = &up});
   CHECK(anna.stats[gc::kQ3StatPersistent] == 0 && m.g.ents[guard].r.contents == gc::kQ3Trigger);
 }
 
