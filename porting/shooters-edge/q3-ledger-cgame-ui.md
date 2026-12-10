@@ -726,8 +726,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.setup.system | `SYSTEM` | opens SYSTEM SETUP | done | P |
 | menu.setup.game | `GAME OPTIONS` | opens GAME OPTIONS | done | P |
 | menu.setup.cdkey | `CD Key` | opens CD KEY | not-taken | our design: no CD key; the player's own packs are read |
-| menu.setup.load | `LOAD` | opens LOAD CONFIG (not while in a game) | missing | rank 3: no such row; `exec <file>` in the console |
-| menu.setup.save | `SAVE` | opens SAVE CONFIG (not while in a game) | missing | rank 3: no such row; `writeconfig <file>` in the console |
+| menu.setup.load | `LOAD` | opens LOAD CONFIG (not while in a game) | done | SETUP's LOAD opens LOAD CONFIG, dimmed in a level (games/shooters_edge/q3/menu/q3_pages.cpp; the shared pages in games/shooters_edge/menu/config_pages.cpp) |
+| menu.setup.save | `SAVE` | opens SAVE CONFIG (not while in a game) | done | SETUP's SAVE opens SAVE CONFIG, dimmed in a level (games/shooters_edge/q3/menu/q3_pages.cpp; games/shooters_edge/menu/config_pages.cpp) |
 | menu.setup.defaults | `DEFAULTS` | asks `SET TO DEFAULTS?` with "WARNING: This will reset *ALL* options to their default values." | done | DEFAULTS opens SET TO DEFAULTS? with the warning; YES resets every setting and key and goes back (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.setup.back | `BACK` | back | done | P |
 | menu.player.page | `PLAYER SETTINGS` | the player's name, handicap, colour and figure | done | P |
@@ -825,8 +825,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.download | `Automatic Downloading:` | `cl_allowDownload` (and the server's) | done | `cl_allowdownload` in `q3_net_cvars.cpp`, read by `q3_remote.cpp` before a pack is fetched |
 | menu.prefs.back | `BACK` | back | done | P |
 | menu.cdkey.page | `CD KEY` | `CD Key:` typed, with `Please enter your CD Key`, `The CD Key appears to be valid, thank you`, `The CD Key is not valid` | not-taken | our design: no CD key; the player's own packs are read |
-| menu.loadconfig.page | `LOAD CONFIG` | the `.cfg` files listed in columns with arrows; `No Files Found.`; GO runs the picked one | missing | rank 3: no such page; `exec <file>` in the console |
-| menu.saveconfig.page | `SAVE CONFIG` | `Enter filename:` and SAVE writes the settings and binds to that file | missing | rank 3: no such page; `writeconfig <file>` in the console |
+| menu.loadconfig.page | `LOAD CONFIG` | the `.cfg` files listed in columns with arrows; `No Files Found.`; GO runs the picked one | done | a shared page any game may open: the configs in the player's folders and at the top of the packs, a row each in name order, "No Files Found." when none; ENTER runs one and goes back (games/shooters_edge/menu/config_pages.cpp, tests/shooters_edge_q3_menu_test.cpp); one column, not the original's columns and arrows |
+| menu.saveconfig.page | `SAVE CONFIG` | `Enter filename:` and SAVE writes the settings and binds to that file | done | a shared page: the name typed after "Enter filename:", ENTER or SAVE runs `writeconfig <name>` and goes back; nothing typed writes nothing (games/shooters_edge/menu/config_pages.cpp) |
 | menu.demos.page | `DEMOS` | the recordings of this protocol listed in columns with arrows; `No Demos Found.` | done | `games/shooters_edge/menu/demos_page.cpp` (the folder and the packs' own, `docs/goals/M74g.md`) |
 | menu.demos.buttons | `BACK` / `PLAY` | back, or the picked recording played | done | `games/shooters_edge/menu/demos_page.cpp` |
 | menu.cinematics.page | `CINEMATICS` | the game's films | done | the page lists the films; a tier lit once its film is seen (`g_spVideos`), chosen ones played over it (`q3_fill_cinematics`, `q3_pages.cpp`; lab `se-q3-menu` picture `cinematics`) |

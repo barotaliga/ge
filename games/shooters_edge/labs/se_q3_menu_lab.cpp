@@ -23,6 +23,7 @@
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
@@ -157,6 +158,22 @@ const Scene kScenes[] = {
      "SET TO DEFAULTS? ASKS FIRST",
      "SETUP's DEFAULTS opens the question; YES puts every setting and key back.",
      "The warning's two lines over YES; the BACK picture says no."},
+    {"loadconfig",
+     {"options", "loadconfig"},
+     "cfg:q3config.cfg",
+     false,
+     false,
+     "LOAD CONFIG LISTS THE FILES FOUND",
+     "SETUP's LOAD: the configs in the player's folder and the packs, a row each; ENTER runs one.",
+     "Five files in name order, q3config.cfg focused; BACK after them."},
+    {"saveconfig",
+     {"options", "saveconfig"},
+     "file",
+     false,
+     false,
+     "SAVE CONFIG WRITES A FILE BY NAME",
+     "SETUP's SAVE: the name typed on the page; ENTER or SAVE writes the keys and settings there.",
+     "The name reads duel beside its words; SAVE and BACK under it."},
     {"player",
      {"options", "setup"},
      "",
@@ -416,6 +433,12 @@ void run(gl::Lab& lab) {
       if (ui::Item* player = single->find("player"); player != nullptr)
         player->text = "UnnamedPlayer";
     }
+    // LOAD CONFIG's files, as the page lists them when it opens; SAVE CONFIG's name typed.
+    if (ui::Page* load = menu.page("loadconfig"); load != nullptr)
+      sm::fill_load_config(*load, std::vector<std::string>{"autoexec.cfg", "default.cfg",
+                                                           "duel.cfg", "q3config.cfg", "rail.cfg"});
+    if (ui::Page* save = menu.page("saveconfig"); save != nullptr)
+      if (ui::Item* name = save->find("file"); name != nullptr) name->entry = "duel";
     // CINEMATICS' films, as the page's fill lights them: the first two tiers' films seen.
     if (ui::Page* films = menu.page("cinematics"); films != nullptr)
       sm::q3_fill_cinematics("\\tier1\\1\\tier2\\1", *films);
