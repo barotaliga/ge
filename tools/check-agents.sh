@@ -5,7 +5,7 @@
 #   - every skill dir has a SKILL.md whose front-matter `name` is its dir;
 #   - every skill is routed from AGENTS.md and listed in .agents/skills/README.md,
 #     and nothing is routed that does not exist;
-#   - no source file passes the 2000-line cap, and one past 1000 lines is warned about;
+#   - no source file passes the 2000-line cap, and one past 1000 lines is warned about (both name the split-big-files skill);
 #   - every source file carries its ge: tag block (docs/index.md is written)
 #     (tools/agents-index.mjs), and every lesson fragment is well formed
 #     (tools/skill-lessons.mjs);
@@ -69,9 +69,9 @@ while read -r f; do
   (( n > 1000 )) || continue
   grep -q 'agents:allow-large-file' "$f" && continue
   if (( n > 2000 )); then
-    err "$f has $n lines, over the cap of 2000: split it by subject (skill: write-code), or add an \`agents:allow-large-file: <reason>\` comment for an honest exception"
+    err "$f has $n lines, over the hard cap of 2000: load the split-big-files skill and split it by subject into files of 500 to 800 lines, bringing it below 1000 (\`agents:allow-large-file: <reason>\` is only for generated data or a vendored library)"
   else
-    warn "$f has $n lines, past the advised 1000 (the cap is 2000): split it by subject when you next work in it (skill: write-code)"
+    warn "$f has $n lines, past 1000: split it by subject into files of 500 to 800 lines with the split-big-files skill, in a PR of its own (the hard cap is 2000)"
   fi
 done < <(git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' '*.h' '*.mjs' '*.sh' '*.cmake' 'CMakeLists.txt')
 
