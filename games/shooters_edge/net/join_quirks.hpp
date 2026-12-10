@@ -54,6 +54,11 @@ struct JoinQuirks {
   // The level kept for `record` (net/match_record.hpp) where the game's own recorder keeps it
   // (null answer or hook: in the file's `level`, which the end's `level_record` writes).
   std::vector<uint8_t>* (*level_kept)(Remote&) = nullptr;
+  // A word typed for its server (net/remote_words.cpp): a lobby word taken its own way (true: done;
+  // usual: sent as it is), and a word the console does not know (1: sent, 0: not its server's
+  // word, so the window's own takes it; -1, and usual: sent as it is).
+  bool (*lobby_word)(Remote&, const std::string& line) = nullptr;
+  int (*rules_word)(Remote&, const std::string& line) = nullptr;
   // The server settings page (net/remote_sheet.hpp): the sheet our server sent this end, null when
   // the server is not ours (usual: the one a module's server offered as it entered), and the info
   // a stock server's settings are read from, null when this end has none (usual: not this way,

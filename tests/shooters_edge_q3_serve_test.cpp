@@ -560,3 +560,40 @@ TEST(a_window_here_stands_the_match_under_its_menu_only_while_alone) {
   run(1);
   CHECK(serve->time > running + 900);
 }
+
+TEST(team_arenas_clients_read_the_persistent_power_third_and_the_rest_one_slot_on) {
+  namespace sv = shooters_edge::server;
+  namespace gn = ge::net;
+  namespace gc = ge::classic;
+  std::string error;
+  std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
+  CHECK(hall != nullptr);
+  if (hall == nullptr) return;
+  const ge::brush::Map rooms = halls();
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport socket;
+  gn::open_sim_transport(socket, net, gn::sim_address(0, 27960));
+  auto serve = std::make_unique<Q3Serve>();
+  Q3ServeConfig config;
+  config.host.server.max_clients = 2;
+  CHECK(q3_serve_open(*serve, socket, config, error));
+  CHECK(q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
+                       sv::q3_brush_collide(*hall->tracer), &rooms));
+  sv::Q3Game& g = *serve->game;
+  g.user_info[0] = "\\name\\P0";
+  CHECK(sv::q3_client_connect(g, 0, true, false).empty());
+  sv::q3_client_begin(g, 0);
+  int32_t* stats = g.clients[0].ps.stats;
+  for (int32_t k = 0; k <= gc::kQ3StatPersistent; k++) stats[k] = 100 + k;
+  Q3View view;
+  CHECK(q3_serve_view(*serve, 0, view));  // the base game's order as the rules keep it
+  for (int32_t k = 0; k <= gc::kQ3StatPersistent; k++) CHECK(view.player.stats[k] == 100 + k);
+  g.set.team_arena = true;
+  CHECK(q3_serve_view(*serve, 0, view));
+  CHECK(view.player.stats[0] == 100 + gc::kQ3StatHealth);
+  CHECK(view.player.stats[1] == 100 + gc::kQ3StatHoldable);
+  CHECK(view.player.stats[2] == 100 + gc::kQ3StatPersistent);
+  CHECK(view.player.stats[3] == 100 + gc::kQ3StatWeapons);
+  CHECK(view.player.stats[7] == 100 + gc::kQ3StatMaxHealth);
+  CHECK(stats[gc::kQ3StatWeapons] == 100 + gc::kQ3StatWeapons);  // the rules' own stay as they were
+}

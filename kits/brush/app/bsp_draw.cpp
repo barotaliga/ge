@@ -1737,7 +1737,7 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
 
 void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const r::FrameTargets& targets,
-                const r::FrameGroup& frame) {
+                const r::FrameGroup& frame, bool with_over) {
   if (!world_look_made(d)) return;  // said once: no pipeline of this look in this load
   const bool v2 = d.options.mode == Mode::v2;
   encode_bsp_shadows(d, pipelines, rec, encoder);
@@ -1822,7 +1822,33 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
   } else {
     draw_pass("bsp", 0);
   }
-  // THE SEE-THROUGH LIQUIDS AND WINDOWS, over everything the passes above drew (both phases').
+  if (with_over) encode_bsp_over(d, pipelines, rec, encoder, targets, frame);
+  if (v2) {
+    wgpu::RenderPassDepthStencilAttachment depth{};
+    depth.view = targets.depth_view;
+    depth.depthLoadOp = wgpu::LoadOp::Load;
+    depth.depthStoreOp = wgpu::StoreOp::Store;
+    wgpu::RenderPassDescriptor desc{};
+    desc.depthStencilAttachment = &depth;
+    wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.sky");
+    pass.SetPipeline(pipelines.render(d.p_fix));
+    pass.SetBindGroup(0, d.fix_group);
+    pass.Draw(3);
+    ++rec.current().draws;
+    pass.End();
+  } else {
+    rec.compute(encoder, "bsp.sky").End();
+  }
+}
+
+void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
+                     wgpu::CommandEncoder& encoder, const r::FrameTargets& targets,
+                     const r::FrameGroup& frame) {
+  if (!world_look_made(d)) return;
+  const bool culled = d.options.cull && d.cull.chunks > 0;
+  // THE SEE-THROUGH LIQUIDS AND WINDOWS, over everything drawn before them (both cull phases'
+  // world, and in a game that draws them last, its models and flames: what lies behind shows
+  // through).
   if (see_through_pass(d)) {
     wgpu::RenderPassColorAttachment colours[3]{};
     colours[0].view = targets.hdr_view;
@@ -1926,22 +1952,6 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     } else {
       blend(nullptr, true);
     }
-  }
-  if (v2) {
-    wgpu::RenderPassDepthStencilAttachment depth{};
-    depth.view = targets.depth_view;
-    depth.depthLoadOp = wgpu::LoadOp::Load;
-    depth.depthStoreOp = wgpu::StoreOp::Store;
-    wgpu::RenderPassDescriptor desc{};
-    desc.depthStencilAttachment = &depth;
-    wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.sky");
-    pass.SetPipeline(pipelines.render(d.p_fix));
-    pass.SetBindGroup(0, d.fix_group);
-    pass.Draw(3);
-    ++rec.current().draws;
-    pass.End();
-  } else {
-    rec.compute(encoder, "bsp.sky").End();
   }
 }
 

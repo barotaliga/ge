@@ -5,7 +5,7 @@
 //
 // ge:summary Quake III Arena's row of the game module table: its rules for a map of family 46
 // ge:keywords game-module q3 module-row make_rules takes_map own_map family-46 q3_game_module
-// ge:keywords mod-module qagame-from-mod-folder
+// ge:keywords mod-module qagame-from-mod-folder team-arena-on-our-rules
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include <memory>
@@ -51,6 +51,9 @@ RulesRunner make_rules(const ModuleRules& opt) {
       s->console.push_back("The mod's own rules could not be loaded (" + error +
                            "), so the game's own rules play.");
   }
+  // Team Arena's folder: our rules play its game (its items, weapons, held items and game types)
+  // unless the pack's own module plays (`sv_packrules 1`).
+  s->game.set.team_arena = !s->game.module && q3_team_arena_folder(opt.folder);
   return q3_runner(std::move(s));
 }
 

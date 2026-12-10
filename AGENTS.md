@@ -465,7 +465,7 @@ characters.
 | `games/shooters_edge/server/` | Shooter's Edge's server: the host, its slots and input log, the dedicated binary; the mod server (QC builtins and extensions, hooks, the test and baseline mods, a progs from a path) | `shooter`, `progs` |
 | `games/shooters_edge/rules/` | Shooter's Edge's own rules in C++ as native programs (M52h): the classic server's calls typed for them; the arena and the campaign on the rules they share | `progs`, `shooter` |
 | `games/shooters_edge/livemap/` | Shooter's Edge's live map (`shooters_edge_livemap`, M62): a match from above on TV and in demos, the map alive; the window's keys and layouts | `map-design`, `replay` |
-| `games/shooters_edge/q1/` | Quake's and QuakeWorld's own files in a module's layout (M73b): `net/` the QuakeWorld protocol and the single-player netgame, `server/`, `client/`, `rules/`; always built until M73d | `shooter`, `net` |
+| `games/shooters_edge/q1/` | The Quake and QuakeWorld module (M73): `net/` the QuakeWorld protocol, the single-player netgame and the TV, `server/`, `client/`, `rules/`; left out by `SE_GAMES` like the others | `shooter`, `net` |
 | `games/shooters_edge/q2/` | Shooter's Edge's Quake II module (M60l): its own files beside the shared tree's layout (`net/`, `server/`, `client/`, `hud/`, `menu/`, `bots/`, `rules/`) | `shooter`, `net` |
 | `games/shooters_edge/hub/` | Shooter's Edge's hub binary (`sehub`): the engine's hub with the game's modes and words | `net` |
 | `games/fall_line/web/` | Fall Line's web viewer (`fall_line_viewer`, the `web` preset with `GE_WEB_GAME=fall_line`): a run's input log fetched, played again and drawn on the page's canvas | `net`, `render` |

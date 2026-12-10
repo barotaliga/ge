@@ -62,8 +62,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sound)
 # The game modules this build holds: SE_GAMES (every game when it is not set). A module's folder
 # (`<id>/`, the child that holds a LICENSE.md of its own, as cmake/Licence.cmake reads it) not
 # listed is left out of every library below (`se_drop_unbuilt`), so the shared code links without
-# it. Quake's folder (q1/) holds no LICENSE.md yet: its files are in the same layout as a module's
-# but are built whatever SE_GAMES names, since the shared code still reads them (M73d cuts it loose).
+# it.
 if(DEFINED SE_GAMES)
   set(se_module_ids ${SE_GAMES})
 else()
@@ -110,8 +109,7 @@ target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_
 # bots' seam and the input log, and the mod server over it (the builtins, hooks and extension
 # fields a multiplayer mod calls, skill: progs), as a library the labs and the tests link (skill:
 # shooter).
-file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/q1/server/*.cpp)
+file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp)
 se_module_sources(SHOOTERS_EDGE_SERVER_SOURCES server)
 se_drop_unbuilt(SHOOTERS_EDGE_SERVER_SOURCES)
 # The game module tables' rows (server/game_module.hpp, net/net_module.hpp): one for each game
@@ -199,11 +197,10 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 # window's join (remote), its ruleset and its `record` (remote_rulesets, match_record).
 set(SHOOTERS_EDGE_NET_SHARED)
 foreach(name antilag client_stage match_record remote remote_rulesets serverstatus sheet tally
-             remote_macros remote_predict remote_sheet voice_route)
+             remote_macros remote_predict remote_sheet remote_token remote_words voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
-     ${CMAKE_CURRENT_SOURCE_DIR}/q1/net/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/download_cvars.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
@@ -244,13 +241,18 @@ target_include_directories(shooters_edge_hub_bin PRIVATE ${PROJECT_SOURCE_DIR}/g
 # The bot team, headless (net/bots_main.cpp), named `sebots` on disk at the build's
 # root: a team of bots joins a classic server, any server (q1/net/qw_bot_team.hpp). `--help`
 # lists its flags.
-add_executable(shooters_edge_bots_cli net/bots_main.cpp)
-target_link_libraries(shooters_edge_bots_cli PRIVATE shooters_edge_classic ge_flags)
-set_target_properties(shooters_edge_bots_cli PROPERTIES OUTPUT_NAME sebots
-                      RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+# The team joins Quake's servers alone: a build without Quake has no `sebots`.
+if(q1 IN_LIST se_module_dirs)
+  add_executable(shooters_edge_bots_cli net/bots_main.cpp)
+  target_link_libraries(shooters_edge_bots_cli PRIVATE shooters_edge_classic ge_flags)
+  set_target_properties(shooters_edge_bots_cli PROPERTIES OUTPUT_NAME sebots
+                        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+endif()
 if(GE_WEB)  # a web build makes the viewers alone: no host tool is part of `all`
-  set_target_properties(shooters_edge_bots_cli shooters_edge_dedicated shooters_edge_hub_bin
-                        PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  set_target_properties(shooters_edge_dedicated shooters_edge_hub_bin PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  if(TARGET shooters_edge_bots_cli)
+    set_target_properties(shooters_edge_bots_cli PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  endif()
 endif()
 
 # The hops, headless (net/hops_main.cpp, one source built three times), at the build's root: our
@@ -357,12 +359,11 @@ target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES
 # the server (view.hpp): a library with no GPU, which the tests drive headless.
 # Then the `shooters_edge` window (client/main.cpp, the world drawn by client/world_draw.cpp) when
 # the GPU and the platform are built. Headers are spelled "shooters_edge/client/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/q1/client/*.cpp)
+file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp)
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|world_draw|world_extras|world_fx|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_effect_meshes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_models|ragdolls|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_extras|world_fx|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_effect_meshes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_models|ragdolls|burning|demo_video|title|map_load)\.cpp$")
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
@@ -374,8 +375,11 @@ target_link_libraries(shooters_edge_client PUBLIC shooters_edge_server shooters_
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_client)
 # The QuakeWorld bundle's configs, the pack `cfg_nquake` lays under the player's settings
 # (q1/client/nquake.hpp; q1/client/nq/README.md says which files and their licence).
-foreach(pair autoexec:autoexec.cfg default:settings.cfg config:configs/config.cfg
+foreach(pair IN ITEMS autoexec:autoexec.cfg default:settings.cfg config:configs/config.cfg
              preset:configs/preset.cfg)
+  if(NOT q1 IN_LIST se_module_dirs)
+    break()
+  endif()
   string(REPLACE ":" ";" pair "${pair}")
   list(GET pair 0 sym)
   list(GET pair 1 file)
@@ -450,9 +454,14 @@ endif()
 if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   # The window, `se` on disk at the build's root (build/<preset>/se) beside `sesv` and the hops;
   # the target keeps the game's name, so `make run:shooters_edge` builds it.
-  add_executable(shooters_edge client/main.cpp client/crash_note.cpp client/window_cvars.cpp client/bot_view.cpp
-                 client/bot_client.cpp
-                 client/install_ask.cpp)
+  # The bot client (`--bots`) joins Quake's servers alone: without Quake, a stand-in that says so.
+  if(q1 IN_LIST se_module_dirs)
+    set(se_bot_client client/bot_view.cpp client/bot_client.cpp)
+  else()
+    set(se_bot_client client/bot_client_none.cpp)
+  endif()
+  add_executable(shooters_edge client/main.cpp client/crash_note.cpp client/window_cvars.cpp
+                 ${se_bot_client} client/install_ask.cpp)
   set_target_properties(shooters_edge PROPERTIES OUTPUT_NAME se
                         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
   target_link_libraries(shooters_edge PRIVATE shooters_edge_client_gpu shooters_edge_classic
@@ -470,9 +479,15 @@ endif()
 # `secli` executable at the build's root beside the window and the dedicated server
 # (skills: agent-interface, shooter).
 if(TARGET ge_gamecli)
+  # `bots train` reads recordings through Quake's server game: without Quake, no such command.
+  if(q1 IN_LIST se_module_dirs)
+    set(se_bots_train cli/bots_train.cpp)
+  else()
+    set(se_bots_train cli/bots_train_none.cpp)
+  endif()
   add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp
-                                           cli/bots_train.cpp cli/bots_keys.cpp
+                                           ${se_bots_train} cli/bots_keys.cpp
                                            cli/archive_source.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
                                                      shooters_edge_classic shooters_edge_sim)

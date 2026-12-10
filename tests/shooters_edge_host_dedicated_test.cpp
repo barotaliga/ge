@@ -14,6 +14,7 @@
 #include "server/process.hpp"
 #include "server/spawn.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
@@ -139,3 +140,18 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
   ge::test::clear_dir(root);
 }
 #endif
+
+// The window's commands read the game loaded when they run: a game switched to in the window
+// (Quake III after Quake) starts its own single-player arenas, which Quake has none of.
+TEST(the_window_s_commands_follow_the_game_switched_to) {
+  ge::console::Console con;
+  const std::string root = "/games/install";
+  const shooters_edge::profiles::GameProfile* game = &shooters_edge::profiles::game_or_quake("q1");
+  cl::add_window_dedicated(con, "/prefs-nowhere", &root, &game);
+  CHECK(con.has_command("hostspmap"));
+  con.execute("hostspmap q3dm1");
+  CHECK(printed(con, "no single-player arenas"));
+  game = &shooters_edge::profiles::game_or_quake("q3");
+  con.execute("hostspmap q3dm1");
+  CHECK(printed(con, "server is not installed beside the game"));
+}
