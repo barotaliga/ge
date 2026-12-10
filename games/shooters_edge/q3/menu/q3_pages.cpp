@@ -278,6 +278,12 @@ constexpr Entry kQ3[] = {
      .hint = "Watch a recorded match.",
      .needs = "playdemo"},
     row(Door{"main", "cinematics", "CINEMATICS", "cinematics", "The game's films."}),
+    // Shown only when the mission pack is installed beside the game (build_menu): it starts the
+    // game again over the pack's folder.
+    {.page = "main",
+     .id = "pack_missionpack",
+     .text = "TEAM ARENA",
+     .hint = "The mission pack: its team games, weapons and arenas."},
     {.page = "main", .id = "mods", .text = "MODS", .hint = "The mods beside the game."},
     row(Door{"main", "quit", "EXIT", "quit", "Leave the game."}),
 

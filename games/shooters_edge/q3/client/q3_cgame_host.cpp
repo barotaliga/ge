@@ -399,7 +399,7 @@ std::array<Answer, kOwnCount> own_calls() {
   t[48] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::place_tag(m, a[1]); };
   t[73] = &nothing;  // no light sampled
   t[79] = &nothing;  // a material swapped: the host draws its own
-  t[59] = &nothing;  // fonts: none
+  t[59] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::register_font(m, a[2], a[3]); };
   // The screen, the stream and the player's commands.
   t[49] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::give_screen(m, a[1]); };
   t[50] = [](Q3CgameVm& m, const int32_t* a) { return give_game_state(m, a[1]); };
@@ -426,8 +426,16 @@ std::array<Answer, kOwnCount> own_calls() {
     return 0;
   };
   t[63] = [](Q3CgameVm&, const int32_t*) { return -1; };
-  // Script sources: none load.
-  t[64] = t[65] = t[66] = t[67] = t[68] = &nothing;
+  // Script sources: the mod's HUD scripts read through the game's preprocessor.
+  t[64] = [](Q3CgameVm& m, const int32_t* a) {
+    return vm3::add_global_define(m, text_of(m, a, 1));
+  };
+  t[65] = [](Q3CgameVm& m, const int32_t* a) { return vm3::load_source(m, text_of(m, a, 1)); };
+  t[66] = [](Q3CgameVm& m, const int32_t* a) { return vm3::free_source(m, a[1]); };
+  t[67] = [](Q3CgameVm& m, const int32_t* a) { return vm3::read_source_token(m, a[1], a[2]); };
+  t[68] = [](Q3CgameVm& m, const int32_t* a) {
+    return vm3::source_file_and_line(m, a[1], a[2], a[3]);
+  };
   t[70] = [](Q3CgameVm& m, const int32_t* a) { return vm3::tell_date(m, a[1]); };
   t[71] = [](Q3CgameVm& m, const int32_t* a) {
     if (uint8_t* p = gp::qvm_ptr(m.vm, a[1], 12, "a vector")) {

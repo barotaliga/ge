@@ -147,6 +147,25 @@ int32_t draw_view(Q3ScreenModule& m, int32_t from) {
   return 0;
 }
 
+int32_t register_font(Q3ScreenModule& m, int32_t points, int32_t to) {
+  constexpr size_t kGlyphs = 256, kGlyph = 80, kName = 32, kFont = kGlyphs * kGlyph + 4 + 64;
+  std::string bytes;
+  if (!m.host.read || !m.host.read("fonts/fontImage_" + std::to_string(points) + ".dat", bytes) ||
+      bytes.size() != kFont)
+    return 0;
+  uint8_t* p = ge::progs::qvm_ptr(m.vm, to, static_cast<uint32_t>(kFont), "a font's record");
+  if (p == nullptr) return 0;
+  std::memcpy(p, bytes.data(), kFont);
+  for (size_t g = 0; g < kGlyphs; g++) {
+    uint8_t* glyph = p + g * kGlyph;
+    const char* name = reinterpret_cast<const char*>(glyph + kGlyph - kName);
+    const std::string picture(name, strnlen(name, kName));
+    vm3::put<int32_t>(glyph + kGlyph - kName - 4,
+                      picture.empty() ? 0 : name_handle(m, Q3CgameName::picture, picture));
+  }
+  return 0;
+}
+
 int32_t draw_picture(Q3ScreenModule& m, const int32_t* a) {
   Q3CgamePicture pic;
   pic.x = f_at(a, 1);

@@ -10,13 +10,16 @@
 // - **Files**: read whole through the host's reader, written only under the host's folder by a
 //   path that stays inside it, a folder's names listed by the host's lister; handles from 1.
 // - **The words** the module was handed (a console line, a server command), by index.
+// - **Script sources**: a mod's menu files and HUD scripts read a token at a time through the
+//   game's preprocessor (q3_script_reader.hpp), with defines added for every source.
 // - **The map's entity text** a token at a time; **the date** as the module's broken-down record.
 // - **Memory and arithmetic**: fill, copy, a text into a buffer, the trigonometry, roots, floor
 //   and ceiling, on the VM's 32-bit floats.
 //
 // ge:summary What every hosted Quake III Arena module shares: settings, files, words, the date
 // ge:keywords q3 module-core q3modulecore q3modhost module-settings module-files entity-token
-// ge:keywords tell-date shared-calls hosted-module cgame qagame ui
+// ge:keywords tell-date shared-calls hosted-module cgame qagame ui script-source load_source
+// ge:keywords read_source_token pc-token global-define menu-files team-arena
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
 #pragma once
@@ -25,12 +28,14 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "progs/qvm.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/q3/server/q3_script_reader.hpp"
 
 namespace ge::console {
 class Cvars;
@@ -85,6 +90,10 @@ struct Q3ModuleCore {
   std::vector<std::string> words;  // the line the module was handed
   std::string entities;            // the map's entity text, handed out a token at a time
   size_t entity_at = 0;
+  // Script files read a token at a time (a mod's menu files and HUD scripts), by handle from 1
+  // (null once let go), and the defines every one opened after them starts with.
+  std::vector<std::shared_ptr<Q3ScriptReader>> sources;
+  std::vector<std::string> global_defines;
 };
 
 namespace q3vm {
@@ -128,6 +137,18 @@ int32_t list_files(Q3ModuleCore& m, std::string_view dir, std::string_view ext, 
 // The word at `i` of the line handed over ("" past its end), and the words from 1 joined.
 std::string word(const Q3ModuleCore& m, int32_t i);
 std::string words_after_first(const Q3ModuleCore& m);
+
+// SCRIPT SOURCES: a file of the game read through its preprocessor (q3_script_reader.hpp), one
+// token a call into the module's token record (its kind, its subkind, the number as a whole and
+// as a float, its text without quotes, 1024 bytes). A define added for all is defined in every
+// source opened after it.
+int32_t add_global_define(Q3ModuleCore& m, std::string_view line);  // 1 done, 0 refused
+int32_t load_source(Q3ModuleCore& m, std::string path);             // its handle, 0 none
+int32_t free_source(Q3ModuleCore& m, int32_t handle);               // 1 done, 0 no such
+// The next token into the record at `record`: 1, or 0 at the end, on a fault or a bad handle.
+int32_t read_source_token(Q3ModuleCore& m, int32_t handle, int32_t record);
+// The file being read (into 128 bytes at `name_to`) and its line (at `line_at`): 1, or 0.
+int32_t source_file_and_line(Q3ModuleCore& m, int32_t handle, int32_t name_to, int32_t line_at);
 
 // The map's entity text: the next token into `token`; false once it is spent.
 bool next_token(Q3ModuleCore& m, std::string& token);

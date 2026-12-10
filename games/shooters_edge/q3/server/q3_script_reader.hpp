@@ -77,6 +77,9 @@ class Q3ScriptReader {
   const std::vector<std::string>& warnings() const { return warnings_; }
   // The file and line read last.
   std::string where() const;
+  // The file being read and its line, apart ("" and 0 when nothing is open).
+  std::string file() const { return files_.empty() ? std::string() : files_.back().name; }
+  int32_t line() const { return files_.empty() ? 0 : files_.back().line; }
   // Faults with `why` at the place read last; always false.
   bool fail(const std::string& why);
 

@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <memory>
 #include <fstream>
 #include <utility>
 
@@ -229,6 +231,88 @@ std::string words_after_first(const Q3ModuleCore& m) {
 
 // THE MAP'S ENTITY TEXT, a token at a time: blanks and comments passed over, a quoted run one
 // token.
+namespace {
+
+// The token record's kinds and number subkinds, as a module reads them.
+constexpr int32_t kTokenText = 1, kTokenLetter = 2, kTokenNumber = 3, kTokenName = 4,
+                  kTokenMark = 5;
+constexpr int32_t kNumberDecimal = 0x0008, kNumberFloat = 0x0800, kNumberWhole = 0x1000;
+constexpr int32_t kTokenChars = 1024;
+constexpr int32_t kTokenRecord = 16 + kTokenChars;
+
+Q3ScriptReader* source_of(Q3ModuleCore& m, int32_t handle) {
+  if (handle < 1 || static_cast<size_t>(handle) > m.sources.size()) return nullptr;
+  return m.sources[static_cast<size_t>(handle) - 1].get();
+}
+
+}  // namespace
+
+int32_t add_global_define(Q3ModuleCore& m, std::string_view line) {
+  Q3ScriptReader check([](const std::string&, std::string&) { return false; });
+  if (!check.define(line)) return 0;
+  m.global_defines.emplace_back(line);
+  return 1;
+}
+
+int32_t load_source(Q3ModuleCore& m, std::string path) {
+  auto reader = std::make_shared<Q3ScriptReader>([&m](const std::string& p, std::string& text) {
+    return m.host.read && m.host.read(p, text);
+  });
+  for (const std::string& d : m.global_defines) reader->define(d);
+  if (!reader->start(path)) return 0;
+  for (size_t i = 0; i < m.sources.size(); i++)
+    if (!m.sources[i]) {
+      m.sources[i] = std::move(reader);
+      return static_cast<int32_t>(i) + 1;
+    }
+  m.sources.push_back(std::move(reader));
+  return static_cast<int32_t>(m.sources.size());
+}
+
+int32_t free_source(Q3ModuleCore& m, int32_t handle) {
+  if (source_of(m, handle) == nullptr) return 0;
+  m.sources[static_cast<size_t>(handle) - 1].reset();
+  return 1;
+}
+
+int32_t read_source_token(Q3ModuleCore& m, int32_t handle, int32_t record) {
+  uint8_t* p = gp::qvm_ptr(m.vm, record, static_cast<uint32_t>(kTokenRecord), "a script token");
+  if (p == nullptr) return 0;
+  std::memset(p, 0, kTokenRecord);
+  Q3ScriptReader* r = source_of(m, handle);
+  Q3ScriptToken t;
+  if (r == nullptr || !r->next(t)) return 0;
+  int32_t kind = kTokenMark, sub = 0, whole = 0;
+  float value = 0;
+  switch (t.kind) {
+    case Q3ScriptKind::text: kind = kTokenText; break;
+    case Q3ScriptKind::letter: kind = kTokenLetter; break;
+    case Q3ScriptKind::name: kind = kTokenName; break;
+    case Q3ScriptKind::mark: kind = kTokenMark; break;
+    case Q3ScriptKind::number:
+      kind = kTokenNumber;
+      sub = kNumberDecimal | (t.fraction ? kNumberFloat : kNumberWhole);
+      whole = static_cast<int32_t>(t.whole);
+      value = static_cast<float>(t.value);
+      break;
+  }
+  put<int32_t>(p, kind);
+  put<int32_t>(p + 4, sub);
+  put<int32_t>(p + 8, whole);
+  put<float>(p + 12, value);
+  const size_t n = std::min(t.text.size(), static_cast<size_t>(kTokenChars - 1));
+  std::memcpy(p + 16, t.text.data(), n);
+  return 1;
+}
+
+int32_t source_file_and_line(Q3ModuleCore& m, int32_t handle, int32_t name_to, int32_t line_at) {
+  Q3ScriptReader* r = source_of(m, handle);
+  if (r == nullptr) return 0;
+  hand_text(m, name_to, 128, r->file());
+  if (uint8_t* p = gp::qvm_ptr(m.vm, line_at, 4, "a script line")) put<int32_t>(p, r->line());
+  return 1;
+}
+
 bool next_token(Q3ModuleCore& m, std::string& token) {
   token.clear();
   const std::string& t = m.entities;
