@@ -43,6 +43,8 @@ constexpr Choice kTimeLimit[] = {{"NONE", "0"},    {"5 MIN", "5"},   {"10 MIN", 
                                  {"45 MIN", "45"}, {"60 MIN", "60"}};
 // Where NEW GAME hosts: in the window, or the game's own server program (client/host_dedicated).
 constexpr Choice kServerKind[] = {{"THIS WINDOW", "window"}, {"DEDICATED", "dedicated"}};
+// Where the hosted server is found: the internet's server lists, or this network's alone.
+constexpr Choice kListed[] = {{"INTERNET", "1"}, {"LAN ONLY", "0"}};
 constexpr Choice kMaxPlayers[] = {{"2", "2"}, {"4", "4"}, {"8", "8"}, {"16", "16"}};
 // A text setting's row shows its value beside its words, cut to this many glyphs in all (the
 // classic look's label column).
@@ -279,6 +281,21 @@ constexpr Entry kEntries[] = {
      .closes = true,
      .target = Target::host,
      .field = true},
+    {.page = "host",
+     .id = "sv_pure",
+     .text = "PURE SERVER",
+     .kind = ItemKind::toggle,
+     .hint = "Players must play from the server's own packs.",
+     .needs = "sv_pure",
+     .target = Target::server},
+    {.page = "host",
+     .id = "sv_public",
+     .text = "LISTED",
+     .kind = ItemKind::choice,
+     .hint = "Told to the internet's server lists, or found only on this network.",
+     .needs = "sv_public",
+     .target = Target::server,
+     .choices = kListed},
     {.page = "host",
      .id = "server",
      .text = "SERVER",
@@ -987,7 +1004,7 @@ void skin_row(ge::ui::Item& it, const Host& host) {
 }
 
 // The player page's model or skin changed: `skin` written as `<model>/<skin>`, a new model at its
-// first skin.
+// first skin; the book's other settings the same.
 void figure_changed(const ge::ui::Page& page, std::string_view changed, Host& host) {
   const ge::ui::Item* model = page.find("model");
   const ge::ui::Item* skin = page.find("figskin");
@@ -1006,8 +1023,11 @@ void figure_changed(const ge::ui::Page& page, std::string_view changed, Host& ho
       s = std::find(f.skins.begin(), f.skins.end(), was) != f.skins.end() ? was : f.skins.front();
       first = f.skins.front();
     }
-  if (!s.empty())
-    host.console->execute(std::string(book.setting) + " " + look_value(book, m, s, first));
+  if (s.empty()) return;
+  const std::string value = look_value(book, m, s, first);
+  host.console->execute(std::string(book.setting) + " " + value);
+  for (const std::string_view other : book.also)
+    host.console->execute(std::string(other) + " " + value);
 }
 
 }  // namespace

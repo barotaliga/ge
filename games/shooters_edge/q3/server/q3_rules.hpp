@@ -335,6 +335,25 @@ void q3_mine_dies_with(Q3Game& g, Q3Ent& player);
 // True when a mine's blast must leave `target` whole (its owner and his side).
 bool q3_mine_spares(const Q3Game& g, const Q3Ent& target, const Q3Strike& hit);
 
+// TEAM ARENA'S HELD ITEMS (q3_team_arena_holdables.cpp): the kamikaze, the portal and the
+// invulnerability sphere.
+
+// A held item of the pack's used (its use event; others are left alone).
+void q3_use_team_arena_item(Q3Game& g, Q3Ent& player, int32_t event);
+// The kamikaze goes off at `from` (a player, or the timer a dead one left behind).
+void q3_start_kamikaze(Q3Game& g, Q3Ent& from);
+// A player dying with the kamikaze leaves a timer that sets it off 5 seconds later; his body
+// carries it on, and a body that bursts takes it away.
+void q3_kamikaze_death_timer(Q3Game& g, Q3Ent& player);
+void q3_kamikaze_to_body(Q3Game& g, int32_t player, int32_t body);
+void q3_kamikaze_defused(Q3Game& g, const Q3Ent& body);
+void q3_holdables_think(Q3Game& g, Q3Ent& e);
+void q3_portal_touch(Q3Game& g, Q3Ent& gate, Q3Ent& other);
+// True while `target` is in the sphere and `hit` may not reach him (a juiced mine does).
+bool q3_sphere_spares(Q3Game& g, const Q3Ent& target, const Q3Strike& hit);
+// The sphere grows to its full size before a move unless that would trap another player in it.
+void q3_sphere_widen(Q3Game& g, Q3Ent& player);
+
 // WHAT MOVES IN A MAP (q3_movers.cpp).
 
 // A mover's frame, and what a door, a lift, a button or a train does when due, touched or used.

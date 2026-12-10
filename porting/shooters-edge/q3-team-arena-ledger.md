@@ -53,9 +53,9 @@ rank 3).
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| it.kamikaze | `holdable_kamikaze` | a held charge: used (or on death) it blows up everything around | done | hosted. Our C++: M96d |
-| it.invuln | `holdable_invulnerability` | a held sphere that stops all harm for a while; shots bounce off | done | hosted. Our C++: M96d |
-| it.portal | `holdable_portal` | a held pair of gates (dropped first, then used to go back) | done | hosted (deathmatch maps place none). Our C++: M96d |
+| it.kamikaze | `holdable_kamikaze` | a held charge: used (or on death) it blows up everything around | done | hosted. Our C++: M96d (`q3_team_arena_holdables.cpp`: the blast's two rings, the earthquake, the dead holder's timer carried by his body) |
+| it.invuln | `holdable_invulnerability` | a held sphere that stops all harm for a while; shots bounce off | done | hosted. Our C++: M96d (`q3_team_arena_holdables.cpp`: held still, unharmed, the ripple, widened where it traps nobody, a mine on its holder juiced in 2 s); shots and missiles do not bounce off it yet |
+| it.portal | `holdable_portal` | a held pair of gates (dropped first, then used to go back) | done | hosted (deathmatch maps place none). Our C++: M96d (`q3_team_arena_holdables.cpp`: way out, way in a second later, the carried flag dropped, death once the way out is broken) |
 | it.scout | `item_scout` | a powerup kept until death: faster, fires faster, no armour | done | hosted; our C++ rules too (`q3_team_arena_powers.cpp`: speed and refire ×1.5, armour taken and refused). The persistent stat sits in a slot of its own (7); Team Arena's own client reads it at 2: mapped at the switch |
 | it.guard | `item_guard` | kept until death: health regenerates up to 200, more health | done | hosted; our C++ rules too (most health and armour doubled by the handicap, regrowth toward the handicap, dealt damage at the handicap) |
 | it.doubler | `item_doubler` | kept until death: double damage | done | hosted; our C++ rules too (every shot's damage ×2, on top of the quad) |

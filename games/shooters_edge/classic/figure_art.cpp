@@ -14,6 +14,7 @@
 #include "assets/tga.hpp"
 #include "morph/overview_mesh.hpp"
 #include "morph/read.hpp"
+#include "morph/skin_file.hpp"
 
 namespace ge::classic {
 
@@ -140,6 +141,61 @@ void join_meshes(ge::overview::Mesh& into, const ge::overview::Mesh& add) {
   into.tex = std::move(tex);
   into.tw = tw;
   into.th = th;
+}
+
+ge::overview::Mesh skinned_mesh(const ge::morph::Model& model, int frame,
+                                const ge::morph::SkinFile* skin, const MaterialPicture& picture) {
+  ge::overview::Mesh out;
+  if (model.frames.empty()) return out;
+  const size_t shown =
+      static_cast<size_t>(std::clamp(frame, 0, static_cast<int>(model.frames.size()) - 1));
+  const std::vector<float>& at = model.frames[shown].positions;
+  // The pictures first: each one once, one under another.
+  struct Sheet {
+    const ge::ui::Image* image;
+    int top;
+  };
+  std::vector<Sheet> sheets;
+  std::vector<int> sheet_of(model.surfaces.size(), -1);
+  for (size_t s = 0; s < model.surfaces.size(); ++s) {
+    const ge::ui::Image* image = picture(ge::morph::surface_material(model.surfaces[s], skin, 0));
+    if (image == nullptr || image->empty()) continue;
+    const auto same = std::find_if(sheets.begin(), sheets.end(),
+                                   [&](const Sheet& sheet) { return sheet.image == image; });
+    if (same == sheets.end()) {
+      sheets.push_back({image, out.th});
+      out.tw = std::max(out.tw, image->width);
+      out.th += image->height;
+      sheet_of[s] = static_cast<int>(sheets.size()) - 1;
+    } else {
+      sheet_of[s] = static_cast<int>(same - sheets.begin());
+    }
+  }
+  if (sheets.empty()) return out;
+  out.tex.assign(static_cast<size_t>(out.tw) * static_cast<size_t>(out.th) * 4, 0);
+  for (const Sheet& sheet : sheets)
+    for (int y = 0; y < sheet.image->height; ++y)
+      std::copy_n(&sheet.image->rgba[static_cast<size_t>(y) * sheet.image->width * 4],
+                  static_cast<size_t>(sheet.image->width) * 4,
+                  &out.tex[static_cast<size_t>(sheet.top + y) * out.tw * 4]);
+  for (size_t s = 0; s < model.surfaces.size(); ++s) {
+    if (sheet_of[s] < 0) continue;
+    const ge::morph::Surface& surface = model.surfaces[s];
+    const Sheet& sheet = sheets[static_cast<size_t>(sheet_of[s])];
+    const auto w = static_cast<float>(sheet.image->width);
+    const auto h = static_cast<float>(sheet.image->height);
+    const auto base = static_cast<uint32_t>(out.pos.size() / 3);
+    for (size_t v = surface.first_vertex; v < size_t{surface.first_vertex} + surface.vertex_count;
+         ++v) {
+      out.pos.insert(out.pos.end(), {at[v * 3], at[v * 3 + 1], at[v * 3 + 2]});
+      out.st.insert(out.st.end(),
+                    {model.st[v * 2] * w, static_cast<float>(sheet.top) + model.st[v * 2 + 1] * h});
+      out.rect.insert(out.rect.end(), {0, static_cast<float>(sheet.top), w, h});
+    }
+    for (uint32_t i = surface.first_index; i < surface.first_index + surface.index_count; ++i)
+      out.idx.push_back(model.indices[i] - surface.first_vertex + base);
+  }
+  return out;
 }
 
 }  // namespace ge::classic
