@@ -10,7 +10,9 @@
 // ge:summary Test: ragdoll fit, fall, sleep, blows, hinges, ledge, skin round trip; golden
 // ge:keywords test ragdoll body fit fall sleep strike hinge skin golden box-world wobble crawl
 // ge:skill assets testing
+#include <algorithm>
 #include <cmath>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -298,6 +300,87 @@ TEST(a_torso_with_arms_against_its_flanks_binds_to_the_trunk) {
   CHECK_MSG(wrong == 0, "a trunk vertex bound to a limb or an arm vertex to the trunk");
   // The arms' bones lie in the arms, outside the torso's flanks (6 units from the middle).
   for (const int32_t j : {10, 13}) CHECK(std::fabs(fit.joint[j].x) > 7.5);
+}
+
+// A figure whose hand rests on its hip, joined to it by a strip of skin (a model holding a gun at
+// its hip). Bound one bone each, the strip tore into a long sheet as the arm swung away from the
+// hip; given the triangles, the bind smooths the bones' shares across the strip and it eases over
+// the gap. Tubes the mesh does not join (the arm and the chest beside it) keep their own bones.
+TEST(a_strip_of_skin_joining_hand_and_hip_stretches_rather_than_tears) {
+  std::vector<Vec3> mesh;
+  std::vector<uint32_t> tris;
+  constexpr double kH = 0.70710678118654752;
+  constexpr double kRound[8][2] = {{1, 0},  {kH, kH},   {0, 1},  {-kH, kH},
+                                   {-1, 0}, {-kH, -kH}, {0, -1}, {kH, -kH}};
+  auto tube = [&](Vec3 a, Vec3 b, double rx, double rz) {
+    const auto base = static_cast<uint32_t>(mesh.size());
+    for (uint32_t r = 0; r <= 6; ++r) {
+      uint32_t k = 0;
+      for (const auto& d : kRound) {
+        const double t = r / 6.0;
+        mesh.push_back({a.x + (b.x - a.x) * t + rx * d[0], a.y + (b.y - a.y) * t,
+                        a.z + (b.z - a.z) * t + rz * d[1]});
+        const uint32_t me = base + r * 8 + k, next = base + r * 8 + (k + 1) % 8;
+        ++k;
+        if (r == 0) continue;
+        tris.insert(tris.end(), {me - 8, next - 8, next, me - 8, next, me});
+      }
+    }
+    return base;
+  };
+  const uint32_t torso = tube({0, 25, 0}, {0, 45, 0}, 6, 4);
+  tube({0, 45, 0}, {0, 55, 0.5}, 3.2, 3.4);
+  uint32_t forearm = 0;
+  for (const double s : {-1.0, 1.0}) {
+    tube({s * 3, 26, 0}, {s * 3.3, 14.5, 0.6}, 2.6, 2.6);
+    tube({s * 3.3, 14.5, 0.6}, {s * 3.3, 1, 0}, 2.1, 2.1);
+    tube({s * 8.4, 43.5, 0}, {s * 8.8, 33.5, 0}, 1.9, 1.9);
+    forearm = tube({s * 8.8, 33.5, 0}, {s * 9.2, 24.5, 1.2}, 1.6, 1.6);
+  }
+  // The right hand's last ring, its inner side (round 3, 4, 5), to the torso's lowest ring's right
+  // flank (round 1, 0, 7).
+  std::vector<std::pair<uint32_t, uint32_t>> strip;
+  for (uint32_t i = 0; i < 2; ++i) {
+    const uint32_t a = forearm + 48 + 3 + i, b = a + 1;
+    const uint32_t c = torso + (1 + 8 - i) % 8, d = torso + (1 + 8 - i - 1) % 8;
+    tris.insert(tris.end(), {a, b, c, b, d, c});
+    strip.insert(strip.end(), {{a, c}, {b, d}, {b, c}});
+  }
+  const gr::Fit fit = gr::fit_shape(gr::biped(), mesh, gr::Frame{});
+  auto worst_after_a_blow = [&](std::span<const uint32_t> with) {
+    gr::Body b = gr::make_body(gr::biped(), fit, {0, 0, 0}, quake_like());
+    const gr::Skin skin = gr::bind_skin(b, mesh, {}, with);
+    gr::BoxWorld w;
+    const gr::World world = gr::world_of(w);
+    gr::strike(b, {9, 30, 0}, {300, 100, 0});  // the right arm thrown out from the hip
+    std::vector<Vec3> posed(mesh.size());
+    double worst = 0;
+    for (int i = 0; i < 240; ++i) {
+      gr::step_body(b, world);
+      gr::pose_skin(b, skin, posed, {});
+      for (const auto& [p, q] : strip)
+        worst = std::max(worst, dist(posed[p], posed[q]) / dist(mesh[p], mesh[q]));
+    }
+    return worst;
+  };
+  const double torn = worst_after_a_blow({}), eased = worst_after_a_blow(tris);
+  CHECK_MSG(eased < 0.5 * torn, "the strip stretched " + std::to_string(eased) +
+                                    " times with the triangles, " + std::to_string(torn) +
+                                    " without; next: the shares are not smoothed across it");
+  // The chest's flanks above the strip stay the trunk's: the arm hanging against them is near
+  // them through the air, far from them over the skin.
+  gr::Body b = gr::make_body(gr::biped(), fit, {0, 0, 0}, quake_like());
+  const gr::Skin with = gr::bind_skin(b, mesh, {}, tris), without = gr::bind_skin(b, mesh, {});
+  // The trunk's bones: the spine, the neck, the hips and collarbones held to it.
+  auto trunk = [](int32_t bone) {
+    return bone == 0 || bone == 1 || bone == 2 || bone == 5 || bone == 8 || bone == 11;
+  };
+  for (uint32_t v = torso + 24; v < torso + 56; ++v) {
+    CHECK(trunk(without.verts[v].bone[0]));
+    CHECK_MSG(trunk(with.verts[v].bone[0]), "flank vertex " + std::to_string(v - torso) +
+                                                " went to bone " +
+                                                std::to_string(with.verts[v].bone[0]));
+  }
 }
 
 TEST(a_sleeping_body_stands_still_until_struck) {
