@@ -4,7 +4,8 @@
 //
 // ge:summary Team Arena's rules settings: obelisk health, regrowth, respawn, cube time, mine wait
 // ge:keywords q3 team-arena settings cvars g_obeliskhealth g_obeliskregenperiod
-// ge:keywords g_obeliskregenamount g_obeliskrespawndelay g_cubetimeout g_proxminetimeout overload harvester
+// ge:keywords g_obeliskregenamount g_obeliskrespawndelay g_cubetimeout g_proxminetimeout
+// ge:keywords overload harvester
 // ge:skill shooter classic console
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include "shooters_edge/q3/server/q3_server.hpp"

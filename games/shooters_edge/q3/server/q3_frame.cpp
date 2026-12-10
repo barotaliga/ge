@@ -258,10 +258,24 @@ void q3_game_frame(Q3Game& g, int32_t time) {
   if (std::exchange(g.set.list_entities, false)) list_every_slot(g);
 }
 
+namespace {
+
+// A missile's, a hook's or a mine's own think: the weapons' to run.
+constexpr bool thrown_by_a_weapon(Q3Think think) {
+  constexpr Q3Think kThrown[] = {Q3Think::missile_explode, Q3Think::weapon_hook, Q3Think::mine_arm,
+                                 Q3Think::mine_burst, Q3Think::mine_on_player};
+  for (const Q3Think t : kThrown)
+    if (t == think) return true;
+  return false;
+}
+
+}  // namespace
+
 void q3_run_think(Q3Game& g, Q3Ent& e) {
   const auto due = static_cast<float>(e.next_think);
   if (due <= 0 || due > static_cast<float>(g.level.time)) return;
   e.next_think = 0;
+  if (thrown_by_a_weapon(e.think)) return q3_weapons_think(g, e);
   switch (e.think) {
     case Q3Think::none:
       return q3_fault(g, "an entity of class " + std::string(e.class_name) +
@@ -274,9 +288,6 @@ void q3_run_think(Q3Game& g, Q3Ent& e) {
       return q3_think_item_finish(g, e);
     case Q3Think::item_respawn:
       return q3_think_item_respawn(g, e);
-    case Q3Think::missile_explode:
-    case Q3Think::weapon_hook:
-      return q3_weapons_think(g, e);
     case Q3Think::mover_return:
     case Q3Think::mover_spawn_trigger:
     case Q3Think::mover_match_team:
@@ -288,10 +299,6 @@ void q3_run_think(Q3Game& g, Q3Ent& e) {
     case Q3Think::obelisk_regen:
     case Q3Think::obelisk_respawn:
       return q3_obelisk_think(g, e);
-    case Q3Think::mine_arm:
-    case Q3Think::mine_burst:
-    case Q3Think::mine_on_player:
-      return q3_mine_think(g, e);
     case Q3Think::podium_place:
     case Q3Think::podium_celebrate:
     case Q3Think::podium_rest:

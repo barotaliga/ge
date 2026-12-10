@@ -947,6 +947,7 @@ void q3_run_missile(Q3Game& g, Q3Ent& m) {
 }
 
 void q3_weapons_think(Q3Game& g, Q3Ent& e) {
+  if (e.s.weapon == gc::kQ3ProxLauncher) return q3_mine_think(g, e);  // Team Arena's mines
   if (e.think == Q3Think::missile_explode) return time_out(g, e);
   // A hook still flying when its time is up is lost; a landed one follows whom it caught, once.
   if (e.s.type != gc::kQ3KindGrapple) return q3_weapon_hook_free(g, e);
