@@ -257,6 +257,25 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: models (the default); 1: icons",
           .related = "cg_marks"},
          &on.simple_items);
+  v.bind({.name = "cg_swingSpeed",
+          .fallback = "0.3",
+          .flags = con::kCheat,
+          .help = "How fast a figure's torso and legs turn after where it looks, in degrees a "
+                  "millisecond."},
+         &on.swing_rate);
+  v.bind({.name = "cg_animspeed",
+          .fallback = "1",
+          .flags = con::kCheat,
+          .help = "Whether the figures play their animations; 0 holds every one on its first "
+                  "frame.",
+          .related = "cg_noplayeranims"},
+         &on.anim_speed);
+  v.bind({.name = "cg_noplayeranims",
+          .fallback = "0",
+          .flags = con::kCheat,
+          .help = "Whether every figure is held on its first frame.",
+          .related = "cg_animspeed"},
+         &on.no_player_anims);
   v.bind({.name = "cg_drawGun",
           .fallback = "1",
           .flags = con::kArchive,

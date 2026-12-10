@@ -25,6 +25,7 @@
 // ge:keywords cg_shadows cg_scoreplums cg_noprojectiletrail shadow-blob plum smoke-trail
 // ge:keywords cg_simpleitems simple-items
 // ge:keywords cg_drawgun cg_gunx cg_guny cg_gunz own-weapon-hidden own-weapon-offset
+// ge:keywords cg_swingspeed cg_animspeed cg_noplayeranims figure-cheats
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
 #pragma once
@@ -45,6 +46,9 @@ struct Q3FxSwitches {
   bool draw_gun = true;                           // cg_drawGun
   bool simple_items = false;                      // cg_simpleItems
   float gun_ahead = 0, gun_left = 0, gun_up = 0;  // cg_gunX, cg_gunY, cg_gunZ
+  float swing_rate = 0.3f;                        // cg_swingSpeed: degrees a millisecond
+  int32_t anim_speed = 1;                         // cg_animspeed: 0 holds every figure still
+  bool no_player_anims = false;                   // cg_noplayeranims: the same
 };
 
 }  // namespace ge::classic

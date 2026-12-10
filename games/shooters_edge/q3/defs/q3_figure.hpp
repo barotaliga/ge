@@ -149,7 +149,9 @@ struct Q3FigureInput {
   bool dead = false;
   bool haste = false;
   int32_t now_ms = 0;
-  int32_t frame_ms = 0;  // since the frame before
+  int32_t frame_ms = 0;             // since the frame before
+  float swing_rate = kQ3SwingRate;  // how fast the torso and the legs turn after the view
+  bool still = false;               // every part held on its first frame (a cheat to look at it)
 };
 
 using Q3Axes = std::array<std::array<float, 3>, 3>;  // forward, left, up

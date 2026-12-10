@@ -274,8 +274,10 @@ Q3FigurePose q3_pose_figure(const Q3AnimTable& table, const Q3FigureInput& in,
   const auto trail = [&](float to, const Q3Trail& rule, Q3Swing& part) {
     q3_swing(to, rule.slack, rule.limit, rule.rate, in.frame_ms, part);
   };
-  trail(float(double(head[1]) + kQ3TorsoShare * turn), kQ3TorsoYawTrail, memory.torso_yaw);
-  trail(head[1] + float(turn), kQ3LegsYawTrail, memory.legs_yaw);
+  const Q3Trail torso_yaw{kQ3TorsoYawTrail.slack, kQ3TorsoYawTrail.limit, in.swing_rate};
+  const Q3Trail legs_yaw{kQ3LegsYawTrail.slack, kQ3LegsYawTrail.limit, in.swing_rate};
+  trail(float(double(head[1]) + kQ3TorsoShare * turn), torso_yaw, memory.torso_yaw);
+  trail(head[1] + float(turn), legs_yaw, memory.legs_yaw);
   const float half_turn = 180, whole_turn = 360;
   const float pitch = head[0] > half_turn ? head[0] - whole_turn : head[0];
   trail(pitch * kQ3TorsoPitchShare, kQ3TorsoPitchTrail, memory.torso_pitch);
@@ -317,6 +319,7 @@ Q3FigurePose q3_pose_figure(const Q3AnimTable& table, const Q3FigureInput& in,
   const bool shuffles = memory.legs_yaw.turning && legs_clip == kQ3LegsIdle;
   q3_run_part(table, memory.legs, shuffles ? int32_t(kQ3LegsTurn) : in.legs_anim, in.now_ms, speed);
   q3_run_part(table, memory.torso, in.torso_anim, in.now_ms, speed);
+  if (in.still) return pose;  // every frame 0, nothing of another showing
   pose.legs_frame = memory.legs.frame;
   pose.legs_before = memory.legs.before;
   pose.legs_back = memory.legs.back;

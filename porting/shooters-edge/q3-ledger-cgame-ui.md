@@ -60,14 +60,14 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_bobup | `cg_bobup 0.005` | the eye lifted by each stride | done | `cg_bobup` (a cheat), the stride's lift, at most 6 units (q3/defs/q3_view.cpp) |
 | cvar.cg_bobpitch | `cg_bobpitch 0.002` | the view pitched by each stride | done | as `cg_bobup`, tripled crouched |
 | cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | done | as `cg_bobup`, its side flipped each stride |
-| cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | missing | rank 3: fixed at the default (`games/shooters_edge/q3/defs/q3_figure.hpp`) |
-| cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | missing | rank 3: no setting |
+| cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | done | `cg_swingSpeed` (q3_cvars.cpp) sets `Q3FigureInput::swing_rate`, the torso's and legs' yaw trails in `q3_pose_figure` |
+| cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | done | `cg_animspeed 0` holds every figure on frame 0 (`Q3FigureInput::still`) |
 | cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
 | cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | missing | rank 3: no setting |
 | cvar.cg_debugevents | `cg_debugevents 0` | prints every event by name as it is played (cheat) | missing | rank 3: no setting |
 | cvar.cg_errordecay | `cg_errordecay 100` | milliseconds over which a prediction error is glided away | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the glide in a straight line over it, a miss inside one adding to what is left (`games/shooters_edge/q3/net/q3_predict.cpp`) |
 | cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `games/shooters_edge/q3/net/q3_remote.cpp` (`Q3Predict::off`) |
-| cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | missing | rank 3: no setting |
+| cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | done | `cg_noplayeranims 1` holds every figure on frame 0 (`Q3FigureInput::still`) |
 | cvar.cg_showmiss | `cg_showmiss 0` | prints prediction misses | missing | rank 3: no setting |
 | cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | done | `cg_footsteps` (1, a cheat): 0 drops the steps, splashes, wading and strokes (q3_demo_play.cpp `take_event`) |
 | cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | done | `cg_tracerChance` (cheat) in `q3_cvars.cpp`, read by `q3_effects.cpp`'s `tracer` |

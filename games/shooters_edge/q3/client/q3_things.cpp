@@ -646,6 +646,10 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   Remembered& memory = memory_[fig.entity];
   gc::Q3FigureInput in = fig.pose;
   in.now_ms = scene.time_ms;
+  if (f.picture != nullptr) {
+    in.swing_rate = f.picture->q3fx.swing_rate;
+    in.still = f.picture->q3fx.anim_speed == 0 || f.picture->q3fx.no_player_anims;
+  }
   // Seen in the frame before this one, it moves on from where it was; new to the frame (or back
   // in it), it stands whole in the clips its state plays, its parts facing the way it looks.
   const bool carried_on = memory.known && memory.seen_ms >= before_ms_;
