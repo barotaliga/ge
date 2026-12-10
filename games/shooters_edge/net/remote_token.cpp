@@ -15,7 +15,6 @@
 #include "net/udp_socket.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
 
 namespace shooters_edge::net {
 

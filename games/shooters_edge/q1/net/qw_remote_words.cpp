@@ -1,8 +1,8 @@
-// The words a player types that go to the server joined (remote.hpp): the lobby's, with
-// `team` kept as the player's user info on a classic QuakeWorld server, and the rules' words a
-// classic server takes.
+// Quake's way with the words a player types for its server (net/join_quirks.hpp's `lobby_word`,
+// `rules_word`; net/remote_words.cpp sends the rest): `team` kept as the player's user info on a
+// classic QuakeWorld server, and only the words a classic server takes sent on.
 //
-// ge:summary The typed words sent to the server joined: the lobby's, team as user info, the rules'
+// ge:summary Quake's typed words for its server: team as user info, only its server's own words
 // ge:keywords remote_lobby remote_rules_word team setinfo lobby-words kill pause serverinfo
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_test.cpp tests/shooters_edge_lobby_test.cpp
@@ -14,8 +14,7 @@
 
 namespace shooters_edge::net {
 
-bool remote_lobby(Remote& r, const std::string& line) {
-  if (!r.active || r.watch) return false;
+bool q1_lobby_word(Remote& r, const std::string& line) {
   // On a classic QuakeWorld server `team` is the player's team in his user info, as Quake's
   // client has it: `team blue` sets it (the server tells everyone), `team` alone says it. Our own
   // server takes the lobby's word itself, and keeps the user info's meaning where no lobby runs.
@@ -36,16 +35,14 @@ bool remote_lobby(Remote& r, const std::string& line) {
     client_command(q1_join(r).end, "setinfo team \"" + c.team + "\"");
     return true;
   }
-  remote_command(r, line);
-  return true;
+  return false;
 }
 
-bool remote_rules_word(Remote& r, const std::string& line) {
-  if (!r.active || r.watch) return false;
+int q1_rules_word(Remote& r, const std::string& line) {
   if (NqClientEnd* nq = q1_nq(r)) {  // a server of protocol 15: the words it takes from a player
-    if (!nq_server_word(line.substr(0, line.find_first_of(" \t")))) return false;
+    if (!nq_server_word(line.substr(0, line.find_first_of(" \t")))) return 0;
     nq_command(*nq, line);
-    return true;
+    return 1;
   }
   if (q1_joined(r)) {  // Quake's client sends on only its server's own words, never any unknown one
     const std::string word = line.substr(0, line.find_first_of(" \t"));
@@ -53,10 +50,9 @@ bool remote_rules_word(Remote& r, const std::string& line) {
     const bool ours = q1_join(r).end.ext.has(ExtFamily::ge, kGeSettings);
     const bool stats_word = word == "stats" || word == "teamstats" || word == "laststats";
     if (word != "kill" && word != "pause" && word != "serverinfo" && !(ours && stats_word))
-      return false;
+      return 0;
   }
-  remote_command(r, line);  // Quake II's: every word the window does not know (`use Railgun`)
-  return true;
+  return -1;  // sent as it is
 }
 
 }  // namespace shooters_edge::net

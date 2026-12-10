@@ -308,7 +308,6 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
     };
     g.playing = on && std::none_of(packs.begin(), packs.end(), pack_playing);
     const std::string install = g.install;
-    const size_t own_row = rows.size();
     rows.push_back(std::move(g));
     for (const ge::classic::content::MissionPack* m : packs) {
       shooters_edge::menu::GameRow r;
@@ -317,18 +316,6 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
       r.pack = std::string(m->folder);
       r.pack_name = std::string(m->name);
       r.playing = pack_playing(m);
-      rows.push_back(std::move(r));
-    }
-    // Its mods after its packs: a folder beside the game's with packs or programs of its own.
-    if (!there) continue;
-    for (std::string& mod : mods_of(basedir, p)) {
-      shooters_edge::menu::GameRow r;
-      r.id = std::string(p.id);
-      r.install = install;
-      r.playing = on && playing_folder == mod;
-      if (r.playing) rows[own_row].playing = false;
-      r.pack_name = mod;
-      r.pack = std::move(mod);
       rows.push_back(std::move(r));
     }
   }

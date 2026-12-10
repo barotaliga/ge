@@ -38,7 +38,8 @@
 // as one), "bsp.ids" (the software look's face numbers, when it picks a mip a face), then with
 // r_cull "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp"; then "bsp.liquids"
 // (only with a see-through liquid: `Options::liquid_alpha`); then "bsp.sky" (v2); then the caller's
-// sky, clouds, water and liquids over the frame's targets.
+// sky, clouds, water and liquids over the frame's targets. A game that draws models or flames
+// moves "bsp.liquids" after them (`encode_bsp_over`), so they are seen through it, not over it.
 //
 // ge:summary The BSP renderer: classic or v2 (our sky, our liquids, real-time lights and shadows)
 // ge:keywords bsp brush render renderer r_bspmode classic v2 lightmap point-light cube-shadow
@@ -727,10 +728,18 @@ void set_light_style(BspDraw& draw, int style, std::string_view pattern);
 // draws them first; a window warming a map up offscreen draws only these).
 void encode_bsp_shadows(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                         render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
-// "bsp.shadows", "bsp" and "bsp.sky": the map into the cleared targets.
+// "bsp.shadows", "bsp", "bsp.liquids" and "bsp.sky": the map into the cleared targets.
+// `with_over` false leaves "bsp.liquids" out for the caller's `encode_bsp_over` after the models
+// and flames: that pass writes no depth, so whatever is drawn after it is drawn over the
+// see-through faces in front of it (a torch behind a teleporter's face shown in it).
 void encode_bsp(const BspDraw& draw, const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const render::FrameTargets& targets,
-                const render::FrameGroup& frame);
+                const render::FrameGroup& frame, bool with_over = true);
+// "bsp.liquids" alone (`encode_bsp` with `with_over` false drew the rest): the see-through faces
+// blended over the frame as it is, the depth tested and kept. Nothing when none is see-through.
+void encode_bsp_over(const BspDraw& draw, const gpu::PipelineSet& pipelines,
+                     render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                     const render::FrameTargets& targets, const render::FrameGroup& frame);
 // "bsp.veil", after the sky and the clouds: the sky faces' pixels times the options' sky light
 // and tint (nothing when both are 1, or in the classic mode).
 void encode_bsp_veil(const BspDraw& draw, const gpu::PipelineSet& pipelines,

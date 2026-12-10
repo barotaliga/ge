@@ -37,6 +37,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
 
 namespace ge::console {
 class Console;
@@ -139,8 +140,13 @@ std::string only_game_install(const std::vector<FoundInstall>& installs, const B
 std::string install_line(const FoundInstall& f, int n);
 
 // The console's `games`: the installs found listed; `games <n>` asks for the n-th's folder (into
-// `ask`, which the window opens at its next frame). Both must outlive `console`.
+// `ask`, which the window opens at its next frame). And `gamedir`: the game folder playing and the
+// mods its install holds listed (a folder beside the game's with packs or programs of its own);
+// `gamedir <folder>` asks for the install playing (`menu.game()`) with that folder over it (`ask`
+// and `pack_ask`), as SELECT GAME asks for a mission pack (the menu lists no mods). All must
+// outlive `console`.
 void add_games_command(ge::console::Console& console, const std::vector<FoundInstall>& installs,
-                       std::string& ask);
+                       std::string& ask, std::string& pack_ask, const std::string& playing_folder,
+                       const shooters_edge::menu::GameMenu& menu);
 
 }  // namespace shooters_edge::client

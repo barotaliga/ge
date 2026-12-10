@@ -557,6 +557,8 @@ void() SetChangeParms = { parm1 = self.health; parm2 = self.frags + 1; };
 void() ClientConnect = {};
 void() PutClientInServer = {
   self.classname = "player";
+  self.angles = '0 135 0';  // the spawn's facing, turned to as a map's start turns the player
+  self.fixangle = 1;
   self.health = parm1;
   self.frags = parm2;
 };
