@@ -114,6 +114,10 @@ struct Q3Remote {
   std::vector<std::string> fetching, fetched;
   // Packs the server would not send, played without: never asked for again on this server.
   std::vector<std::string> unsent;
+  // The file coming down the connection as the connecting screen times it: its name and the
+  // join's clock when it was first seen coming.
+  std::string fetch_seen;
+  int64_t fetch_since_us = 0;
   // The player run ahead of the server over the level the window loaded (null: as sent).
   std::shared_ptr<ge::brush::BrushTracer> tracer;
   std::shared_ptr<Q3SolidWorld> solids;  // the level and what stands in it, for the run ahead
@@ -161,6 +165,12 @@ const Q3Remote& q3_remote(const Remote& r);
 // with the share of it that has come (`progress` 0..1; -1 while its size is unknown), else the
 // level being loaded; "" once the match plays.
 std::string q3_remote_foot(const Q3Remote& q, double& progress);
+
+// The way in as the game's connecting screen shows it (client/join_shown.hpp), the server named
+// `server`, at the join's clock `now_us`: the step and its requests, the level once named, the
+// file coming; false once the level's own picture takes over (or nothing is joined).
+bool q3_join_shown(Q3Remote& q, const std::string& server, int64_t now_us,
+                   client::JoinShown& shown);
 
 // The user info a join sends: the player's name, rate, figure and password in the game's keys.
 std::string q3_user_info(const JoinConfig& cfg);

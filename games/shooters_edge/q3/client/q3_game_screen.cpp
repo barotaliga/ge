@@ -156,6 +156,13 @@ bool Q3GameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std
   return draw_q3_loading(dl, loading, art, map, width, height);
 }
 
+bool Q3GameScreen::draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, double t, int width,
+                                int height) {
+  (void)t;
+  if (shown.game != module->id) return false;
+  return draw_q3_connect(dl, loading, art, shown, width, height);
+}
+
 // The moves a join may leave unanswered before the connection is called interrupted.
 constexpr int kUnansweredCut = 63;
 

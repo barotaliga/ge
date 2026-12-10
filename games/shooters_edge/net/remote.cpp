@@ -239,6 +239,8 @@ std::string remote_foot(const Remote& r, double& progress) {
 void remote_console_foot(Remote& r, ge::console::ConsoleView& view) {
   double share = -1;
   std::string foot = remote_foot(r, share);  // first: it sets the share the call below reads
+  // The game's own connecting screen tells the way in: the console stays where it was.
+  if (remote_join_shown(r)) foot.clear();
   view.set_foot(std::move(foot), share);
   if (const bool joining = r.active && !view.foot().empty(); joining != r.console_held) {
     r.console_held = joining;

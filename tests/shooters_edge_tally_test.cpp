@@ -49,7 +49,7 @@ TEST(classic_report_tells_a_death_a_suicide_and_a_team_kill_apart) {
   seat(w, 3, "di", "blue", 4);
   std::array<uint64_t, ge::shooter::kMaxClients> accounts{};
   accounts[0] = 77;
-  se::MatchTally t;
+  se::MatchTally t{&se::qw_stats_game()};
   w.time = 1;
   se::tally_frame(t, w, true, accounts);
   auto step = [&](double at) {
@@ -98,7 +98,7 @@ TEST(classic_report_tells_a_death_a_suicide_and_a_team_kill_apart) {
   CHECK(shooters_edge::server::stats_words(se::qw_stats_game(), "stats cy", ask, out));
   CHECK_MSG(out == "The other team's stats are shown once the match is over.", out);
   se::TallyFacts f;
-  f.mode = se::qw_mode(true, false, 4);
+  f.mode = se::match_mode(true, false, 4);
   f.teams = true;
   f.fraglimit = 3;
   gn::MatchReport r;
@@ -136,13 +136,13 @@ TEST(classic_report_a_side_gone_is_a_forfeit_and_a_warmup_counts_nothing) {
   seat(w, 0, "ann", "", 1);
   seat(w, 1, "bo", "", 2);
   std::array<uint64_t, ge::shooter::kMaxClients> accounts{};
-  se::MatchTally t;
+  se::MatchTally t{&se::qw_stats_game()};
   se::tally_frame(t, w, false, accounts);  // the warmup
   w.clients[0].numbers.frags = 5;
   w.time = 5;
   se::tally_frame(t, w, false, accounts);
   se::TallyFacts f;
-  f.mode = se::qw_mode(false, false, 2);
+  f.mode = se::match_mode(false, false, 2);
   gn::MatchReport r;
   CHECK(!se::tally_end(t, w, f, r));  // nothing counted
   w.time = 0;                         // the match restarts the map

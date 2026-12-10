@@ -7,6 +7,7 @@
 //
 // ge:summary CUSTOMIZE CONTROLS: the moves, the keys bound to each, binding and clearing a move
 // ge:keywords customize-controls controls bind_control unbind_control bound_keys keys_text binds
+// ge:keywords controls-tabs controls_tab_page is_controls_page
 // ge:skill ui console input
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once
@@ -21,9 +22,12 @@
 namespace shooters_edge::menu {
 
 // CUSTOMIZE CONTROLS: one move a row, the command a key is bound to and the row's words.
+// `tab`: the set of rows it is listed in when a game splits the page (Quake III Arena's LOOK,
+// MOVE, SHOOT, MISC); a list with no tabs is one page.
 struct Control {
   std::string_view command = {};
   std::string_view text = {};
+  std::string_view tab = {};
 };
 // The moves every game shares, in the classic page's order.
 std::span<const Control> controls();
@@ -41,6 +45,13 @@ std::string keys_text(const std::vector<std::string>& keys);
 bool bind_control(ge::console::Console& con, std::string_view command, std::string_view key);
 // Every key bound to `command` unbound.
 void unbind_control(ge::console::Console& con, std::string_view command);
+// A split page's pages: the first tab is `controls` (the page every door opens), each other
+// `controls_<tab>` in lower case; their tab rows are `tab:<page>` (main_menu.hpp kTabPrefix).
+std::string controls_tab_page(std::string_view tab, bool first);
+// The tabs of `list` in the order they first come (one empty tab for a list with none).
+std::vector<std::string_view> controls_tabs(std::span<const Control> list);
+// `page` is CUSTOMIZE CONTROLS or one of its tabs.
+bool is_controls_page(std::string_view page);
 // The row `c<i>`'s move in `list`; null when `id` names none.
 const Control* control_of(std::string_view id, std::span<const Control> list = controls());
 
