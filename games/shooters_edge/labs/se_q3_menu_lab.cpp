@@ -616,28 +616,31 @@ void run(gl::Lab& lab) {
                           std::to_string(menu.top().items.size()), std::to_string(shown)});
     lab.metric(std::string(s.id) + ".shown", shown, "count");
   }
-  // A list page in the look's letters: SELECT GAME on black, written from the small letters.
-  if (const sm::ClassicArt* lists = sm::q3_look().lists(art.get()); lists != nullptr) {
+  // SELECT GAME drawn by the look itself, the game playing in focus, one pack under its game.
+  {
     sm::GamesPage games;
     games.set_games({{.id = "q1", .install = "quake", .edition = "Shareware"},
                      {.id = "q2", .install = "quake2"},
                      {.id = "q3", .install = "quake3", .playing = true}});
+    games.open();
     ui::DrawList list;
     list.begin(width, height);
-    list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)}, ui::hex(0x000000));
-    games.draw_classic(list, *lists, width, height, t);
+    sm::draw_q3_games(list, games, *art, {width, height, t, false, false});
     ui::Image img = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
     ui::render(list, img);
     gl::Picture shot;
     shot.width = img.width, shot.height = img.height;
     shot.rgba = std::move(img.rgba);
     lab.shot({"games", "SELECT GAME IN THE GAME'S LETTERS",
-              "A list page (SELECT GAME; the servers and the recordings are written the same way) "
-              "in the look's small letters on black, the title and the keys in the menu's red.",
-              "white rows, a red title and foot, the arrow beside the selected row", inputs},
+              "SELECT GAME drawn by the look: the banner over the two frames, each game's name "
+              "centred with its edition under it in the small proportional capitals, ADD GAME "
+              "in the red capitals, whose the games are along the rights line.",
+              "the game playing lit and pulsing, the others dimmer, a dark red foot", inputs},
              shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
     lab.metric("games.problems", static_cast<double>(games.problems().size()), "count");
-    // The recordings' page between the game's two frames.
+  }
+  // The recordings' page between the game's two frames, written from the small letters.
+  if (const sm::ClassicArt* lists = sm::q3_look().lists(art.get()); lists != nullptr) {
     sm::DemosPage demos;
     ui::DrawList page;
     page.begin(width, height);

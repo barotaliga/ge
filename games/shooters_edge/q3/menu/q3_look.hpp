@@ -222,6 +222,10 @@ std::string q3_server_game(const ge::net::ServerInfo& info);
 void draw_q3_servers(ge::ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
                      const OwnLookFrame& frame);
 
+// SELECT GAME on the 640 x 480 screen (q3_games_look.cpp), its rows' boxes handed to `page`.
+void draw_q3_games(ge::ui::DrawList& list, GamesPage& page, const Q3MenuArt& art,
+                   const OwnLookFrame& frame);
+
 // The labs' and the tests' stand-in: the three sheets and the small letters painted in code as
 // plain blocks in the packs' formats (every letter a block of its own width in its row), as path
 // and bytes. No frames, emblem or banner model: the look draws without them.

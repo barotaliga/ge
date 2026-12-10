@@ -406,6 +406,44 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   CHECK(click(320, 300) == sm::ServersAction::none);
 }
 
+// SELECT GAME the look draws itself: a box a row, the last ADD GAME, each picked by a click.
+TEST(select_game_is_the_looks_own_and_its_rows_are_pressed) {
+  const auto art = sm::load_q3_menu_art(find);
+  CHECK(art != nullptr && sm::q3_look().games != nullptr);
+  if (art == nullptr) return;
+  sm::GamesPage games;
+  games.set_games({{.id = "q1", .install = "quake", .edition = "Shareware"},
+                   {.id = "q2", .install = "quake2"},
+                   {.id = "q3", .install = "quake3", .playing = true}});
+  games.open();
+  CHECK(games.selected() == 2);
+  const sm::OwnLookFrame frame{1280, 960, 0.0, false, false};
+  DrawList list;
+  list.begin(frame.width, frame.height);
+  sm::draw_q3_games(list, games, *art, frame);
+  CHECK(games.problems().empty());
+  const auto click = [&](float x, float y) {
+    MenuInput in;
+    in.click = true;
+    in.pointer_moved = true;
+    in.pointer_x = 2 * x;
+    in.pointer_y = 2 * y;
+    return games.input(in);
+  };
+  // The rows stand centred between the frames, top to bottom: a click on the middle of the
+  // screen's upper part picks the first game, near the floor ADD GAME.
+  CHECK(click(320, 120) == sm::GamesAction::open && games.chosen().id == "q1");
+  CHECK(click(320, 360) == sm::GamesAction::browse);
+  CHECK(click(40, 240) == sm::GamesAction::none);
+  // Twenty packs run past the frames, and the page says so.
+  std::vector<sm::GameRow> many;
+  for (int i = 0; i < 20; ++i)
+    many.push_back({.id = "q1", .install = "quake", .pack = "p", .pack_name = "Pack"});
+  games.set_games(std::move(many));
+  sm::draw_q3_games(list, games, *art, frame);
+  CHECK(!games.problems().empty());
+}
+
 // ARENA SERVERS' game column: the mod a server runs, else the game type's short name, and the
 // game type numbers that once meant a mod told apart by number.
 TEST(the_server_browsers_game_column_names_the_mod_or_the_game_type) {
