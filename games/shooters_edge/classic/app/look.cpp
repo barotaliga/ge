@@ -319,6 +319,27 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .related = "r_dynamic"},
        &picture.fill_shadows);
   bind(cv,
+       {.name = "r_shadows_lights",
+        .flags = gc::kArchive,
+        .help = "How many lights throw the figures' shadows at once, the ones that light them "
+                "most, with r_shadows_live at medium or high.",
+        .min = 1,
+        .max = ba::kCasterLights,
+        .values = "1..16: that many lights, the farthest left out first (12 the default)",
+        .related = "r_shadows_moving r_shadows_live_quality"},
+       &picture.shadows_lights);
+  bind(cv,
+       {.name = "r_shadows_moving",
+        .flags = gc::kArchive,
+        .help = "How many moving lights, a muzzle flash, a blast or a fireball going by, throw "
+                "the map's own shadows too, with r_shadows_live at medium or high.",
+        .min = 0,
+        .max = kMostMovingShadows,
+        .values = "0: none, each lights through the walls as the classic's did; 1..4: the nearest "
+                  "that many (2 the default)",
+        .related = "r_shadows_lights r_shadows_live_quality"},
+       &picture.shadows_moving);
+  bind(cv,
        {.name = "r_reflections_strength",
         .flags = gc::kArchive,
         .help = "How strongly shiny floors mirror the room, with r_reflections on.",
@@ -840,12 +861,12 @@ namespace {
 // figures' from the kCasterLights lights that light them most, hard-edged (one compare: their
 // soft edges are nearly all of what the casters cost), with no capsules for the other lights; high
 // soft by each light's size, and the capsules.
-constexpr int kCasterLightsAt[] = {0, 0, ba::kCasterLights, ba::kCasterLights};
+// At medium and high r_shadows_lights says how many lights get the casters' cube and
+// r_shadows_moving how many moving lights a cube of the walls drawn afresh every frame (six passes
+// of the world's casters).
+constexpr bool kCastsAt[] = {false, false, true, true};
 constexpr bool kSoftAt[] = {false, false, false, true};
 constexpr bool kCapsulesAt[] = {false, false, false, true};
-// High alone: the one dynamic light that asks for it (a lightning bolt's hit) casts the walls'
-// shadows, its cube drawn afresh every frame (six passes of the world's casters).
-constexpr int kMovingCastersAt[] = {0, 0, 0, 1};
 
 // The map's lights softened near them over this share of their half reach (bsp_draw.hpp's
 // Options::near_soft): a torch's wall a few times its half-reach light, never a white disc.
@@ -1063,10 +1084,16 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.pack_sky = stops.skies == Stop::off;  // r_skies off: the pack's own scrolling sky
     const auto at = static_cast<size_t>(stops.shadows);
     if (stops.shadows == Stop::off) base.shadowed = 0;  // r_shadows_live off: none cast
-    base.caster_lights = kCasterLightsAt[at];
+    // The figures' shadows from the r_shadows_lights lights that light them most, found among
+    // twice as many round the eye (the farthest left out first); r_shadows_moving moving lights
+    // the walls' shadows too.
+    const int casters = std::clamp(int(picture.shadows_lights), 1, ba::kCasterLights);
+    base.caster_lights = kCastsAt[at] ? casters : 0;
+    base.overlay_lights = 2 * casters;
     base.soft_casters = kSoftAt[at];
     base.capsules = kCapsulesAt[at];
-    base.moving_casters = kMovingCastersAt[at];
+    base.moving_casters =
+        kCastsAt[at] ? std::clamp(int(picture.shadows_moving), 0, kMostMovingShadows) : 0;
     // r_relief and r_parallax: the enhanced textures' normal, roughness and height maps.
     base.relief = picture.ce.relief;
     if (!picture.ce.parallax) base.parallax = 0;

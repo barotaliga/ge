@@ -320,6 +320,16 @@ bool vote_beeps(const net::Q3GameState& g, int index) {
   return since >= 0 && net::q3_number(g.strings[size_t(since)]) != 0;
 }
 
+// The words a server sends the client game, its own and the connection's (a long string's pieces
+// on their way); any other is told as unknown. Those read nowhere yet are still the game's words.
+bool known_word(std::string_view word) {
+  constexpr std::string_view kWords[] = {
+      "print",      "chat",        "tchat",    "cp",          "cs",          "scores",
+      "tinfo",      "map_restart", "postgame", "remapShader", "loaddefered", "clientLevelShot",
+      "disconnect", "bcs0",        "bcs1",     "bcs2"};
+  return std::ranges::find(kWords, word) != std::end(kWords);
+}
+
 void take_command(Demo& d, Play& p, std::string text) {
   DemoState& s = d.state;
   const int index = net::q3_take_string_command(p.reader.stream.game, p.long_string, text);
@@ -366,6 +376,8 @@ void take_command(Demo& d, Play& p, std::string text) {
     restart(s, p);
   else if (words[0] == "postgame")  // the single-player report, for the window's console
     d.stuffed.push_back(text);
+  else if (!p.hosted && !known_word(words[0]))
+    s.prints.push_back({2, "Unknown client game command: " + words[0] + "\n"});
 }
 
 // A sound's file kept for as long as the program runs, so a started sound may name it. Two

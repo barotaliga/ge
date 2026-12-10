@@ -10,6 +10,7 @@
 // ge:summary Tests a bot map's space built from a map: standing, ducked-only, solid, outside, marks
 // ge:keywords q3 bot-map aas-build botmap q3_botmap_space test presence crawlway m83c
 // ge:skill bots shooter testing
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -418,8 +419,10 @@ TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_or_opens_on_its_own)
 
 // Two ledges with a pit too wide to jump between them, and a train (brush model 1) shuttling
 // across at the ledges' height between two path corners: ridden both ways.
-TEST(a_train_between_two_corners_carries_across_a_pit_both_ways) {
-  const auto train_entity = [](std::vector<std::pair<std::string, std::string>> pairs) {
+// A pit 384 wide between two floors and a train (brush model 1) over it from the near floor's
+// edge, its stops `stops` (name, next, origin, wait); its ways built.
+sv::Q3Aas pit_with_train(const std::vector<std::array<std::string, 4>>& stops) {
+  const auto pairs_of = [](std::vector<std::pair<std::string, std::string>> pairs) {
     br::Entity e;
     e.pairs = std::move(pairs);
     return e;
@@ -434,17 +437,15 @@ TEST(a_train_between_two_corners_carries_across_a_pit_both_ways) {
   w.models.push_back(world);
   w.models.push_back({box(256, 64, -16, 352, 192, 0)});
   w.entities = {
-      train_entity({{"classname", "info_player_deathmatch"}, {"origin", "128 128 24"}}),
-      train_entity({{"classname", "func_train"}, {"model", "*1"}, {"target", "near"}}),
-      train_entity({{"classname", "path_corner"},
-                    {"targetname", "near"},
-                    {"target", "far"},
-                    {"origin", "256 64 -16"}}),
-      train_entity({{"classname", "path_corner"},
-                    {"targetname", "far"},
-                    {"target", "near"},
-                    {"origin", "544 64 -16"}}),
+      pairs_of({{"classname", "info_player_deathmatch"}, {"origin", "128 128 24"}}),
+      pairs_of({{"classname", "func_train"}, {"model", "*1"}, {"target", stops[0][0]}}),
   };
+  for (const auto& [name, next, origin, wait] : stops)
+    w.entities.push_back(pairs_of({{"classname", "path_corner"},
+                                   {"targetname", name},
+                                   {"target", next},
+                                   {"origin", origin},
+                                   {"wait", wait}}));
   std::vector<uint8_t> bytes;
   std::string error;
   br::Map map;
@@ -456,9 +457,30 @@ TEST(a_train_between_two_corners_carries_across_a_pit_both_ways) {
   CHECK(sv::q3_botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
   sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  return areas.aas;
+}
+
+TEST(a_train_between_two_corners_carries_across_a_pit_both_ways) {
+  const sv::Q3Aas aas =
+      pit_with_train({{{"near", "far", "256 64 -16", "0"}, {"far", "near", "544 64 -16", "0"}}});
   const auto bob = static_cast<int32_t>(sv::Q3Travel::func_bob);
-  CHECK(way_kind(areas.aas, {128, 128, 30}, {768, 128, 30}) == bob);
-  CHECK(way_kind(areas.aas, {768, 128, 30}, {128, 128, 30}) == bob);
+  CHECK(way_kind(aas, {128, 128, 30}, {768, 128, 30}) == bob);
+  CHECK(way_kind(aas, {768, 128, 30}, {128, 128, 30}) == bob);
+}
+
+TEST(a_train_with_a_round_of_stops_carries_only_along_its_legs) {
+  // Across the pit, back halfway, then home: the far floor is reached, the near one not by train.
+  const sv::Q3Aas aas = pit_with_train({{{"near", "far", "256 64 -16", "0"},
+                                         {"far", "half", "544 64 -16", "0"},
+                                         {"half", "near", "400 64 -16", "0"}}});
+  const auto bob = static_cast<int32_t>(sv::Q3Travel::func_bob);
+  CHECK(way_kind(aas, {128, 128, 30}, {768, 128, 30}) == bob);
+  CHECK(way_kind(aas, {768, 128, 30}, {128, 128, 30}) != bob);
+  // A stop where the train waits for a trigger: no way at all.
+  const sv::Q3Aas held = pit_with_train({{{"near", "far", "256 64 -16", "0"},
+                                          {"far", "half", "544 64 -16", "-1"},
+                                          {"half", "near", "400 64 -16", "0"}}});
+  CHECK(way_kind(held, {128, 128, 30}, {768, 128, 30}) != bob);
 }
 
 // A tall room whose far part is a ledge 160 high, with `entities` beside the spawn and `model`

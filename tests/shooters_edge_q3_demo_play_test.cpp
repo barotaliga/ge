@@ -329,6 +329,20 @@ TEST(the_ammunition_running_low_clicks_and_a_power_running_out_beeps_each_second
   CHECK(beeps[2] == 1 && beeps[12] == 1 && beeped == 2);
 }
 
+TEST(a_word_the_client_game_does_not_know_is_told_and_its_own_quiet_ones_are_not) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{}, {"loaddefered", "clientLevelShot"}, {"frobnicate 3"}}), d,
+                      error));
+  const cl::DemoState& s = d.state;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.prints.empty());
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.prints.size() == 1 && s.prints[0].level == 2 &&
+        s.prints[0].text == "Unknown client game command: frobnicate\n");
+}
+
 TEST(a_vote_beeps_as_it_moves_and_the_players_own_teams_vote_is_shown) {
   cl::Demo d;
   std::string error;
