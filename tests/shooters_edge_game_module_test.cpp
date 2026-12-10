@@ -14,6 +14,7 @@
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -77,7 +78,8 @@ TEST(a_modules_rules_take_the_servers_numbers) {
 TEST(a_build_of_every_game_serves_quake_ii_on_its_own_protocol) {
   const shooters_edge::net::NetModule* m = shooters_edge::net::net_module("q2");
   CHECK(m != nullptr && &m->server_game() == &shooters_edge::net::q2_game());
-  CHECK(shooters_edge::net::net_module("q1") == nullptr);  // QuakeWorld's is the shared code's
+  const shooters_edge::net::NetModule* q1 = shooters_edge::net::net_module("q1");  // Quake's row
+  CHECK(q1 != nullptr && &q1->server_game() == &shooters_edge::net::qw_game());
 }
 
 TEST(a_modules_tv_with_neither_server_nor_recording_says_what_to_give) {

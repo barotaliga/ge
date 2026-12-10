@@ -980,6 +980,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
     place_brush_models(f.models, fx.models, materials_rest(*f.materials), f.placed_brushes);
     eye.models = f.placed_brushes;
   }
+  eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);

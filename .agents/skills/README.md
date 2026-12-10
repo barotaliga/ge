@@ -14,6 +14,7 @@ router's Skills table and the directories against each other.
 | --- | --- |
 | `start-work` | The preflight: clean tree, sync with main, name the milestone row |
 | `write-code` | File shape, naming, the `ge:` discovery tags, data-first design, comments, the edit loop |
+| `split-big-files` | A file past 1000 lines split by subject into files of 500 to 800: the subject map, the shapes, the proof nothing moved |
 | `commit` | Gates, the public-repo check, commit, PR, green then merge |
 | `skill-reflection` | Read lessons first; record, fix, prune, merge, promote and re-key at the end |
 

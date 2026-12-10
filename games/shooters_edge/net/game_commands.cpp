@@ -6,9 +6,11 @@
 // ge:test tests/shooters_edge_game_commands_test.cpp
 #include "shooters_edge/net/game_commands.hpp"
 
+#include <sstream>
 #include <utility>
 
 #include "console/console.hpp"
+#include "net/address.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -20,7 +22,7 @@ namespace shooters_edge::net {
 // The game words go to the game's rules: a joined server's, or the window's own game's where its
 // rules answer them (client_module.hpp's `rules_words`).
 bool rules_take_words(const client::Listen& l, const Remote& r) {
-  if (r.active) return r.joined != nullptr;
+  if (r.active) return r.joined != nullptr && r.joined->quirks.rules_words;
   const client::ClientModule* m = client::listen_module(l);
   return m != nullptr && m->rules_words;
 }
@@ -31,6 +33,20 @@ bool send_game_command(client::Listen& l, Remote& r, const std::string& line) {
     return true;
   }
   return client::listen_say(l, line);
+}
+
+std::string keep_favourite(ge::console::Console& con, const Remote& r) {
+  if (!r.active) return "You are on no server to keep among your favourites.";
+  if (r.own_server) return "The server you host is not kept among your favourites.";
+  ge::console::Cvar* kept = con.cvars().find("sb_servers");
+  if (kept == nullptr) return "This game keeps no favourite servers.";
+  const std::string address = ge::net::to_string(r.server);
+  std::istringstream words(kept->value);
+  for (std::string w; words >> w;)
+    if (w == address) return address + " is among your favourites already.";
+  const std::string now = kept->value.empty() ? address : kept->value + " " + address;
+  (void)con.cvars().set(*kept, now, ge::console::Source::local);
+  return "Kept " + address + " among your favourites.";
 }
 
 void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r) {
@@ -46,6 +62,11 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
                       c.print("You need to be in a game for that.");
                   });
   con.set_command_related("cmd", "complete");
+  con.add_command("sb_favourite",
+                  "sb_favourite: Keeps the server you are on among your favourites, the servers "
+                  "JOIN A GAME always asks (sb_servers).",
+                  [&r](Con& c, const Args&) { c.print(keep_favourite(c, r)); });
+  con.set_command_related("sb_favourite", "sb_servers");
   // The server settings page's sheet (qw_remote_sheet.hpp): the window's own match server's read in
   // process, else the server joined's.
   r.sheet.local = [&l, &r](ge::server::SettingsSheet& out) {

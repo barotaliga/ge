@@ -1533,7 +1533,7 @@ int run_main(int argc, char** argv) {
       bench.smooth = remote.lerp = bench.lerp.strides = picture.lerp_move != 0;
       const bool keys_free = !con_view.open() && !game_menu.open();  // else the bar's left alone
       const int zoom = keys_free ? cl::zoom_of(cl::button_moves(controls)) : 0;  // cam_zoomspeed
-      const bool watching = !drawn_remote || remote.end.cfg.spectator;  // TV, demos, spectating
+      const bool watching = !drawn_remote || sn::remote_watching(remote);  // TV, demos, spectating
       if (const int to = slm::watch_keys(live_map, input.pressed, bench.demo.state, tv_watch.on,
                                          keys_free && watching);
           to >= 0)
@@ -1655,7 +1655,7 @@ int run_main(int argc, char** argv) {
       const cl::DemoState& ds_read = drawn_remote ? remote.demo.state : bench.demo.state;
       const ge::shooter::BrushModel* ground =
           bench_map && !bench_map->spec.models.empty() ? &bench_map->spec.models[0] : nullptr;
-      cl::third_person_eyes(playback, !drawn_remote || remote.end.cfg.spectator, demo_eyes);
+      cl::third_person_eyes(playback, !drawn_remote || sn::remote_watching(remote), demo_eyes);
       ge::render::FrameView view = cl::demo_eyes_view(
           ds, ds_read, demo_eyes, shown.row, ground, body,
           cl::screens_demo_fov_y(game_cvars.screens, ds, camera_cvars.fov, !drawn_remote, w, h,

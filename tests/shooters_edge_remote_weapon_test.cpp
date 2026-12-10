@@ -20,6 +20,7 @@
 #include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
@@ -261,10 +262,12 @@ TEST(a_session_hears_the_predicted_shot_a_round_trip_before_the_server_s) {
       }
       cn::remote_step(remote, 0.01, said);
     };
-    for (int i = 0; i < 600 && remote.end.stage != cn::ClientStage::active; i++) frame();
+    for (int i = 0;
+         i < 600 && shooters_edge::net::q1_join(remote).end.stage != cn::ClientStage::active; i++)
+      frame();
     for (int i = 0; i < 100; i++) frame();
-    CHECK(remote.end.stage == cn::ClientStage::active);
-    CHECK(remote.end.ext.has(cn::ExtFamily::mvd, cn::kMvdWeaponPred));
+    CHECK(shooters_edge::net::q1_join(remote).end.stage == cn::ClientStage::active);
+    CHECK(shooters_edge::net::q1_join(remote).end.ext.has(cn::ExtFamily::mvd, cn::kMvdWeaponPred));
     cn::remote_world(remote, &models);
     remote.weapon.predict = on != 0;
     const dc::DemoState& d = remote.demo.state;

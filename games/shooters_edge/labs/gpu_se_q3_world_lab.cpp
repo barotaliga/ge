@@ -903,7 +903,9 @@ void run(gl::Lab& lab) {
         !set.empty() && cc::add_archive(files, "pak0.pk3", ge::vfs::write_stored_zip(set), error);
     map_name = cc::kFixtureMap;
   } else if (mounted) {
-    mounted = cc::open_game_dir(basedir, std::string(content->base_dir), files, error, *content);
+    const std::string& game = lab.arg("game");
+    mounted = cc::open_game_dir(basedir, game.empty() ? std::string(content->base_dir) : game,
+                                files, error, *content);
   }
   if (!mounted) {
     lab.fail("se-q3-world: the files did not mount: " + error,
@@ -939,6 +941,7 @@ void run(gl::Lab& lab) {
   }
   if (views.empty()) views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")));
   const double seconds = lab.arg_num("time");
+  const std::string swaps = lab.arg("swaps");
   // A figure doing something in the game: the rules' own player, seen from behind.
   const std::string acting = lab.arg("figure");
   Act act;
@@ -1104,6 +1107,7 @@ void run(gl::Lab& lab) {
                                                 effects ? tracer.get() : nullptr, shells)
                                        : held.scene;
       cl::FxFrame fx;
+      fx.material_swaps = swaps;
       if (by_rules) fx.models = held.movers;
       if (things || !acting.empty()) {
         fx.q3_figures = figure_names;
@@ -1313,6 +1317,10 @@ const gl::LabSpec kSpec{
     "Does the window's own world frame draw a Quake III Arena map as the game drew it at quality "
     "0, and keep its flames, fog, mirrors and sky in the modern look?",
     {{"basedir", "", "the install: the folder holding the game's packs (none: a set built here)"},
+     {"game", "", "a mod's folder of the install read over the game's own (missionpack)"},
+     {"swaps", "",
+      "map materials swapped as the rules send them, from=to:time@ each "
+      "(textures/ctf2/redteam01=team_icon/pagans_red:0@)"},
      {"map", "", "the map drawn (q3dm1); with --orig, only that map's views"},
      {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},

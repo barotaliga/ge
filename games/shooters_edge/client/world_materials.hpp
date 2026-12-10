@@ -106,6 +106,11 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush:
 // the draws; null: as made.
 void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture);
 bool materials_classic(const WorldMaterials& w);  // read for the classic picture
+// The swaps of the rules' text ("from=to:time@" each, classic/app/q3_map_places.hpp) as the
+// classic picture's rows (MaterialView::swaps), read again only when the text changes. Empty for
+// the modern frame.
+std::span<const ge::brush::app::MaterialSwap> materials_swaps(WorldMaterials& w,
+                                                              std::string_view text);
 // The last classic picture drew a figure with a look that is not its own (WorldThings::stood_in).
 bool materials_stood_in(const WorldMaterials& w);
 bool materials_own_sky(const WorldMaterials& w);  // the map's own sky is played: no engine sky

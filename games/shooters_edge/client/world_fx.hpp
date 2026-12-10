@@ -515,6 +515,8 @@ struct FxFrame {
   // frame is drawn and never kept: they live as long as the frame they came from.
   const Q3Scene* q3 = nullptr;
   std::span<const std::string> q3_figures, q3_skins;
+  // The map materials the rules swap now, as the server sends them ("" none; 46 maps).
+  std::string_view material_swaps;
 };
 
 // A player's dust and the sweep of his warp from where he stands (`origin`, `angles`: map units

@@ -31,6 +31,7 @@
 #include "progs/vm.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
@@ -181,13 +182,16 @@ Run run_session(double latency_ms, bool on, int fps, int presses) {
   if (!open_session(s, latency_ms, error)) return out;
   const int64_t window_us = 1000000 / fps;
   int64_t wall = 0;
-  for (int i = 0; i < 6 * fps && s.remote.end.stage != cn::ClientStage::active; i++)
+  for (int i = 0;
+       i < 6 * fps && shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active;
+       i++)
     window_frame(s, wall += window_us, window_us);
   for (int i = 0; i < fps; i++) window_frame(s, wall += window_us, window_us);  // picked up
-  if (s.remote.end.stage != cn::ClientStage::active) return out;
+  if (shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active) return out;
   cn::remote_world(s.remote, &s.models);
   s.remote.weapon.predict = on;
-  out.agreed = s.remote.end.ext.has(cn::ExtFamily::mvd, cn::kMvdWeaponPred);
+  out.agreed =
+      shooters_edge::net::q1_join(s.remote).end.ext.has(cn::ExtFamily::mvd, cn::kMvdWeaponPred);
   const dc::DemoState& d = s.remote.demo.state;
   const int frames = static_cast<int>(kCycleS * fps * presses);
   const int cycle = static_cast<int>(kCycleS * fps);
@@ -231,7 +235,7 @@ Run run_session(double latency_ms, bool on, int fps, int presses) {
       out.nails.push_back(d.stats[dc::kStatNails]);
     }
   }
-  out.round_trip_ms = s.remote.end.latency_avg * 1000;
+  out.round_trip_ms = shooters_edge::net::q1_join(s.remote).end.latency_avg * 1000;
   out.late = s.remote.weapon.filled_late;
   out.first_heard_ms /= out.presses;
   out.first_ammo_ms /= out.presses;
@@ -350,9 +354,11 @@ PackRun run_pack(const std::vector<uint8_t>& program, const PackGun& g, double l
   }
   const int64_t window_us = 1000000 / fps;
   int64_t wall = 0;
-  for (int i = 0; i < 6 * fps && s.remote.end.stage != cn::ClientStage::active; i++)
+  for (int i = 0;
+       i < 6 * fps && shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active;
+       i++)
     window_frame(s, wall += window_us, window_us);
-  if (s.remote.end.stage != cn::ClientStage::active) {
+  if (shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active) {
     out.why = "the window never reached play";
     return out;
   }
@@ -429,9 +435,11 @@ std::vector<Launched> launch_of(const std::vector<uint8_t>& program, const PackG
   constexpr int fps = 144;
   const int64_t window_us = 1000000 / fps;
   int64_t wall = 0;
-  for (int i = 0; i < 6 * fps && s.remote.end.stage != cn::ClientStage::active; i++)
+  for (int i = 0;
+       i < 6 * fps && shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active;
+       i++)
     window_frame(s, wall += window_us, window_us);
-  if (s.remote.end.stage != cn::ClientStage::active) return out;
+  if (shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active) return out;
   const auto impulse = [&](int i) {
     s.remote.hands.impulse = static_cast<uint8_t>(i);
     for (int k = 0; k < fps; k++) window_frame(s, wall += window_us, window_us);

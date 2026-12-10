@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "net/transport.hpp"
+#include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 
 namespace shooters_edge::net {
@@ -22,11 +23,10 @@ inline constexpr int kNqTries = 3;                // connect requests before "No
 inline constexpr int64_t kNqTryUs = 2500000;      // the wait after each
 inline constexpr int64_t kNqResendUs = 1000000;   // a reliable message unanswered, sent again
 
-struct NqClientEnd {
+struct NqClientEnd : JoinedEnd {  // the stage and the frames read are the shared part's
   gn::Transport* t = nullptr;
-  gn::Address server;                          // the port the accept named, once accepted
-  ClientStage stage = ClientStage::challenge;  // connect, signon, active (playing), dropped
-  std::string refused;                         // why it dropped, in the player's words
+  gn::Address server;   // the port the accept named, once accepted
+  std::string refused;  // why it dropped, in the player's words
   std::string name = "player";
   int top = 0, bottom = 0;
   int signon = 0;         // the last signon stage answered (3: begun)
@@ -36,7 +36,6 @@ struct NqClientEnd {
   int64_t tried_us = -1;  // when the last one went
   int64_t heard_us = -1;  // when the server's last packet came
   float server_time = 0;  // the last `time` read (each move carries it back)
-  int64_t frames = 0;     // unreliable frames read
   int64_t moves = 0;      // moves sent
   int setangles = 0;      // the server's turns read
   // The transport: the sequences, the reliable message being joined, the one in flight.

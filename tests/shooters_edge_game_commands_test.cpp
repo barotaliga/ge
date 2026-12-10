@@ -255,3 +255,23 @@ TEST(disconnect_while_hosting_ends_the_window_s_own_game) {
   CHECK(printed(con, "You left the game."));
   CHECK(!printed(con, "not connected"));
 }
+
+TEST(a_favourite_is_the_server_joined_kept_once_and_never_the_windows_own) {
+  Window w(false);
+  w.con.cvars().add({.name = "sb_servers",
+                     .fallback = "",
+                     .help = "The favourites.",
+                     .kind = ge::console::CvarKind::text});
+  CHECK(sn::keep_favourite(w.con, w.r).find("no server") != std::string::npos);
+  w.r.active = true;
+  CHECK(ge::net::parse_address("10.0.0.5:27960", w.r.server));
+  CHECK(sn::keep_favourite(w.con, w.r) == "Kept 10.0.0.5:27960 among your favourites.");
+  CHECK(w.con.cvars().find("sb_servers")->value == "10.0.0.5:27960");
+  CHECK(sn::keep_favourite(w.con, w.r).find("already") != std::string::npos);
+  w.r.own_server = true;
+  CHECK(sn::keep_favourite(w.con, w.r).find("you host") != std::string::npos);
+  w.r.own_server = false;
+  CHECK(ge::net::parse_address("10.0.0.6:27960", w.r.server));
+  w.con.run_now("sb_favourite");
+  CHECK(w.con.cvars().find("sb_servers")->value == "10.0.0.5:27960 10.0.0.6:27960");
+}

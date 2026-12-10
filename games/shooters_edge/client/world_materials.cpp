@@ -20,6 +20,7 @@
 #include "brush/material_face.hpp"
 #include "brush/read.hpp"
 #include "shooters_edge/classic/app/q3_map_places.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 
@@ -78,6 +79,9 @@ void MaterialsReadDeleter::operator()(MaterialsRead* r) const { delete r; }
 
 struct WorldMaterials {
   MaterialsReadPtr read;  // the scenes the draws point into
+  // The swaps the rules made, as last read (`materials_swaps`): the text and its rows.
+  std::string swaps_text;
+  std::vector<ba::MaterialSwap> swaps;
   ba::MaterialDraw draw;  // the classic picture
   ba::MaterialShow show;
   const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
@@ -141,6 +145,12 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   if (r.classic) {
     if (!ba::build_material_scene(map, r.set.book, source, r.look, &r.scene, &error)) return false;
     join(r.scene);
+    // What the rules may swap in while the map plays: a draw takes no material later either.
+    std::vector<std::string> teams = cc::files_in(files, ge::classic::app::kQ3TeamPictures, ".tga");
+    for (const br::Material& m : r.set.book.materials())  // a team's name with a space is scripted
+      if (m.name.starts_with(ge::classic::app::kQ3TeamPictures)) teams.push_back(m.name);
+    for (const std::string& name : ge::classic::app::q3_swap_targets(map, teams))
+      ba::add_entity_material(r.scene, r.set.book, source, name);
     return true;
   }
 
@@ -218,6 +228,15 @@ void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* pict
 }
 
 bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
+
+std::span<const ba::MaterialSwap> materials_swaps(WorldMaterials& w, std::string_view text) {
+  if (!w.read->classic) return {};  // the modern frame draws the map's own pictures
+  if (text != w.swaps_text) {
+    w.swaps_text = std::string(text);
+    w.swaps = ge::classic::app::q3_swap_rows(w.read->scene, ge::classic::app::q3_read_swaps(text));
+  }
+  return w.swaps;
+}
 
 bool materials_stood_in(const WorldMaterials& w) {
   return w.read->things != nullptr && w.read->things->stood_in();

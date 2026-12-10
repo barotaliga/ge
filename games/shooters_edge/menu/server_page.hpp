@@ -20,6 +20,9 @@
 //   lets it go when the player leaves the last of its pages (`serversheet close`). The lines that
 //   change a setting go to the server as the player's own (`cmd <line>`).
 //
+// - ADD TO FAVORITES, on the first page while on a server, keeps it among the servers JOIN A GAME
+//   always asks (`sb_favourite`, net/game_commands.hpp) and closes the page.
+//
 // Quake's pages write their words in capitals, Quake II's in small letters (`lower`).
 //
 // ge:summary OPTIONS > SERVER SETTINGS: the server's settings, votes marked, a vote asked on leave
@@ -43,6 +46,7 @@ namespace shooters_edge::menu {
 
 inline constexpr std::string_view kServerPage = "server";
 inline constexpr std::string_view kVotePage = "server/vote";
+inline constexpr std::string_view kFavouriteRow = "favourite";  // ADD TO FAVORITES
 
 class ServerPage {
  public:
