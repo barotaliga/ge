@@ -474,6 +474,28 @@ constexpr Entry kQ3[] = {
     {.page = "selectbot", .id = "accept", .text = "ACCEPT", .hint = "The bot takes the place."},
     leave("selectbot"),
 
+    // GAME SERVER's first step, as the game's: the game type and the map picked by its picture,
+    // four at a time (`pic<n>`) with the arrows between the fours, then NEXT to the match's rules
+    // and bots (the hosting page, whose GAME TYPE and MAP rows these set: `act_q3`).
+    {.page = "hostmap",
+     .id = "gametype",
+     .text = "GAME TYPE",
+     .kind = ItemKind::choice,
+     .hint = "Which game the match is, from its first map on.",
+     .choices = kGameTypes},
+    {.page = "hostmap", .id = "pic1", .hint = "The map the match starts on."},
+    {.page = "hostmap", .id = "pic2", .hint = "The map the match starts on."},
+    {.page = "hostmap", .id = "pic3", .hint = "The map the match starts on."},
+    {.page = "hostmap", .id = "pic4", .hint = "The map the match starts on."},
+    {.page = "hostmap", .id = "prev", .text = "<", .hint = "The maps before."},
+    {.page = "hostmap", .id = "next", .text = ">", .hint = "The maps after."},
+    leave("hostmap"),
+    {.page = "hostmap",
+     .id = "go",
+     .text = "NEXT",
+     .hint = "The match's rules and its bots.",
+     .opens = "host"},
+
     // CHOOSE LEVEL, laid out as the game's own: the arrows between the tiers round the tier's
     // arena pictures (`arena<n>`, a picture each, its name empty when the tier holds fewer), the
     // player's head under the arena's bots, and the four round buttons along the bottom. The tier,
@@ -494,7 +516,7 @@ constexpr Entry kQ3[] = {
     row(Door{"single", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
     leave("single"),
     row(Door{"single", "reset", "RESET", "spreset", "Start the ladder over."}),
-    row(Door{"single", "skirmish", "SKIRMISH", "host", "Bots on any map, by your own rules.",
+    row(Door{"single", "skirmish", "SKIRMISH", "hostmap", "Bots on any map, by your own rules.",
              "sv"}),
     {.page = "single",
      .id = "fight",
@@ -728,6 +750,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"multi", "MULTIPLAYER"},
     {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
+    {"hostmap", "GAME SERVER"},
     {"hostbots", "GAME SERVER"},
     {"selectbot", "SELECT BOT"},
     {"ranked", "RANKED GAME"},
@@ -1206,6 +1229,11 @@ void fill_host(const Host& host, ge::ui::Page& page) {
   keep_limits(host, page, picked_game, host.reading || picked_game != shown_game);
   shown_game = picked_game;
   host_picked() = pick_of(page);
+  if (const ge::ui::Item* map = page.find("map")) {  // for the first step's pictures
+    Q3HostMapsShown& maps = q3_host_maps_shown();
+    maps.maps = map->disabled ? std::vector<std::string>() : map->choices;
+    maps.picked = map->choice;
+  }
   const int game = picked_game;
   const auto dim = [&](std::string_view id, bool plays) {
     if (ge::ui::Item* it = page.find(id)) it->disabled = !plays || !host_knows(host, id);
@@ -1213,6 +1241,27 @@ void fill_host(const Host& host, ge::ui::Page& page) {
   dim("fraglimit", game != 4);
   dim("capturelimit", game == 4);
   dim("g_friendlyfire", game >= 3);
+}
+
+// GAME SERVER's first step: the game type the hosting page shows, its maps four at a time from the
+// first shown, the arrows dimmed at the ends.
+void fill_host_maps(ge::ui::Page& page) {
+  if (page.id != "hostmap") return;
+  Q3HostMapsShown& shown = q3_host_maps_shown();
+  const int count = static_cast<int>(shown.maps.size());
+  shown.first = std::clamp(shown.first, 0, std::max(0, (count - 1) / 4 * 4));
+  if (ge::ui::Item* type = page.find("gametype"))
+    for (size_t i = 0; i < std::size(kGameTypes); i++)
+      if (kGameTypes[i].value[0] - '0' == host_picked().game) type->choice = static_cast<int>(i);
+  for (int k = 0; k < 4; k++)
+    if (ge::ui::Item* pic = page.find("pic" + std::to_string(k + 1))) {
+      const int n = shown.first + k;
+      pic->text = n < count ? shown.maps[static_cast<size_t>(n)] : std::string();
+      pic->disabled = n >= count;
+    }
+  if (ge::ui::Item* prev = page.find("prev")) prev->disabled = shown.first == 0;
+  if (ge::ui::Item* next = page.find("next")) next->disabled = shown.first + 4 >= count;
+  if (ge::ui::Item* go = page.find("go")) go->disabled = count == 0;
 }
 
 // DIFFICULTY's rows: the skill `g_spSkill` holds (1 to 5) kept lit, the others not.
@@ -1314,11 +1363,59 @@ void host_for_others(ge::ui::Menu& menu, bool others) {
   page->focus = -1;
 }
 
+// GAME SERVER's first step opened: the four maps that hold the one the hosting page picked.
+void show_host_maps(const Host& host, ge::ui::Menu& menu) {
+  if (ge::ui::Page* page = menu.page("host")) fill_host(host, *page);
+  Q3HostMapsShown& shown = q3_host_maps_shown();
+  shown.first = std::max(0, shown.picked) / 4 * 4;
+  if (ge::ui::Page* page = menu.page("hostmap")) {
+    fill_host_maps(*page);
+    page->focus = -1;
+  }
+}
+
+// GAME SERVER's first step: its rows set the hosting page's (`changed` there, so the maps are
+// offered again for a new game type), and the arrows turn the maps four at a time.
+bool act_host_maps(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
+  ge::ui::Page* page = menu.page("hostmap");
+  ge::ui::Page* rows = menu.page("host");
+  if (page == nullptr || rows == nullptr) return false;
+  Q3HostMapsShown& shown = q3_host_maps_shown();
+  Host h = host;
+  const auto set_row = [&](std::string_view id, int choice) {
+    ge::ui::Item* it = rows->find(id);
+    if (it == nullptr || it->choices.empty()) return;
+    it->choice = std::clamp(choice, 0, static_cast<int>(it->choices.size()) - 1);
+    apply_event({.kind = ge::ui::EventKind::changed, .page = "host", .item = std::string(id)}, menu,
+                h);
+    fill_host(host, *rows);
+  };
+  if (e.kind == ge::ui::EventKind::changed && e.item == "gametype") {
+    if (const ge::ui::Item* type = page->find("gametype")) set_row("g_gametype", type->choice);
+    shown.first = std::max(0, shown.picked) / 4 * 4;
+  } else if (e.kind != ge::ui::EventKind::activated) {
+    return false;
+  } else if (e.item.starts_with("pic")) {
+    set_row("map", shown.first + server::q3_read_int(e.item.substr(3)) - 1);
+  } else if (e.item == "prev" || e.item == "next") {
+    shown.first += e.item == "next" ? 4 : -4;
+  } else {
+    return false;
+  }
+  fill_host_maps(*page);
+  return true;
+}
+
 // SELECT BOT's rows, kept by this game: opened from a place of GAME SERVER (its bot picked, the
 // others' bots marked seated, the page of heads that holds it shown); a head picked; the arrows;
 // ACCEPT puts the bot in the place and goes back.
 bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
-  if (e.page == "single" && e.item == "skirmish") host_for_others(menu, false);
+  if (e.page == "hostmap") return act_host_maps(host, menu, e);
+  if (e.kind != ge::ui::EventKind::activated) return false;
+  if ((e.page == "single" && e.item == "skirmish") || (e.page == "multi" && e.item == "host")) {
+    host_for_others(menu, e.page == "multi");
+    show_host_maps(host, menu);
+  }
   if (e.page == "single" && (e.item == "prev" || e.item == "next" || e.item.starts_with("arena"))) {
     ge::ui::Page* page = menu.page("single");
     ge::ui::Item* tier = page != nullptr ? page->find("tier") : nullptr;
@@ -1334,7 +1431,6 @@ bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
     fill_levels(host, *page);
     return true;
   }
-  if (e.page == "multi" && e.item == "host") host_for_others(menu, true);
   SelectBot& at = select_bot();
   Q3BotsShown& shown = q3_bots_shown();
   const auto bot_in = [](const ge::ui::Item& it) {
@@ -1396,6 +1492,7 @@ void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_in_game(page);
   fill_team(host, page);
   fill_host(host, page);
+  fill_host_maps(page);
   fill_host_bots(host, page, host_picked());
   fill_select_bot(host, page);
 }
@@ -1536,7 +1633,13 @@ const MenuTable& q3_menu() {
       // The game has no episodes: the map is picked by its picture.
       if (e.page == "host" && (e.id == "episode" || e.id == "level")) continue;
       // MULTIPLAYER: the server named by its address, after the browser's row.
-      if (e.page == "multi" && e.id == "host") out.push_back(kSpecify);
+      if (e.page == "multi" && e.id == "host") {  // CREATE opens the maps first, as the game's
+        out.push_back(kSpecify);
+        Entry create = e;
+        create.opens = "hostmap";
+        out.push_back(create);
+        continue;
+      }
       if (!own_page(e.page) && has_page(e.page) && (e.opens.empty() || has_page(e.opens)))
         out.push_back(e);
     }

@@ -83,7 +83,8 @@ constexpr std::string_view kPictures[] = {
     "unknownmap",  "accept_0",    "accept_1",      "opponents_select", "opponents_selected",
     "gs_arrows_0", "gs_arrows_l", "gs_arrows_r",   "load_0",           "load_1",
     "save_0",      "save_1",      "arrows_horz_0", "narrow_0",         "narrow_1",
-    "reset_0",     "reset_1",     "skirmish_0",    "skirmish_1",       "maps_select"};
+    "reset_0",     "reset_1",     "skirmish_0",    "skirmish_1",       "maps_select",
+    "next_0",      "next_1"};
 // CHOOSE LEVEL's (q3_levels_look.cpp): the mark over an arena won at each skill, and the medals.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
@@ -428,6 +429,11 @@ constexpr std::pair<std::string_view, std::string_view> kListTitles[] = {
 
 }  // namespace
 
+Q3HostMapsShown& q3_host_maps_shown() {
+  static Q3HostMapsShown shown;
+  return shown;
+}
+
 Q3LevelsShown& q3_levels_shown() {
   static Q3LevelsShown shown;
   return shown;
@@ -620,6 +626,10 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     layout_q3_levels(page, l);
     return l;
   }
+  if (page.id == "hostmap") {  // GAME SERVER's first step: the game's own layout
+    layout_q3_host_maps(page, l);
+    return l;
+  }
   if (page.id == "selectbot") {  // SELECT BOT: the heads in a grid, the arrows, ACCEPT
     l.bots = true;
     for (size_t i = 0; i < page.items.size(); ++i) {
@@ -794,6 +804,10 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
 
   if (layout.levels) {  // CHOOSE LEVEL draws all its own
     draw_q3_levels(pen, page, art, pulse);
+    return;
+  }
+  if (layout.host_maps) {  // and GAME SERVER's first step its own
+    draw_q3_host_maps(pen, page, art, pulse);
     return;
   }
   const auto screen_x = [&layout](const ui::Rect& r) { return (r.x - layout.x) / layout.scale; };

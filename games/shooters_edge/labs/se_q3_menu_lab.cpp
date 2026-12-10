@@ -285,12 +285,22 @@ const Scene kScenes[] = {
      "picture over its name (the packs' picture of an unknown map where they hold none).",
      "The second map is under the selection picture, its name yellow; MAP is the focused row."},
     {"skirmish",
-     {"single", "host"},
+     {"single", "hostmap"},
+     "pic2",
+     false,
+     false,
+     "SKIRMISH, THE MAP FIRST",
+     "SKIRMISH on CHOOSE LEVEL opens GAME SERVER's first step, as the game's: four maps between "
+     "the frames, the game type under them, the arrows to the next four, the picked map's name "
+     "large, BACK and NEXT.",
+     "Q3DM2 framed and ringed with focus; Game Type: Free For All; Q3DM2 large under the arrows."},
+    {"skirmish-rules",
+     {"single", "hostmap", "host"},
      "map",
      false,
      false,
      "SKIRMISH, A MATCH AGAINST BOTS HERE",
-     "SKIRMISH on CHOOSE LEVEL: GAME SERVER without the rows only a server for others needs (its "
+     "NEXT on the first step: GAME SERVER without the rows only a server for others needs (its "
      "size, lobby, name, password and program); the game type, limits, map, bots and START.",
      "No MAX PLAYERS, LOBBY, HOST NAME, PASSWORD or SERVER rows; the maps to the right as on "
      "GAME SERVER."},
@@ -411,17 +421,18 @@ void run(gl::Lab& lab) {
   for (const Scene& s : kScenes) {
     ui::Menu menu = sm::build_menu(sm::q3_menu(), !s.alone);
     for (const char* page : s.pages) menu.open(page);
-    // SKIRMISH's way in: the game's own hook sets the server-only rows aside.
-    if (std::string_view(s.id) == "skirmish") {
-      const sm::Host bare{.table = &sm::q3_menu()};
-      sm::q3_menu().act(bare, menu, {ui::EventKind::activated, "single", "skirmish"});
-    }
     // The hosting page's maps, as the window fills them from the files.
     if (ui::Page* host = menu.page("host"); host != nullptr)
       if (ui::Item* map = host->find("map"); map != nullptr) {
         map->choices = {"q3dm1", "q3dm2", "q3dm3", "q3dm4", "q3dm5", "q3dm6"};
         map->choice = 1;
       }
+    // SKIRMISH's way in: the game's own hook sets the server-only rows aside and shows the maps
+    // four at a time.
+    if (std::string_view(s.id).starts_with("skirmish")) {
+      const sm::Host bare{.table = &sm::q3_menu()};
+      sm::q3_menu().act(bare, menu, {ui::EventKind::activated, "single", "skirmish"});
+    }
     // The hosting page's game type and the limits it plays by, as `fill_host` leaves them: a
     // free for all's, or a flag game's in its own scene.
     if (ui::Page* host = menu.page("host"); host != nullptr) {
