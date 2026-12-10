@@ -13,8 +13,8 @@
 #include "core/num.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/classic/coop.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/net/qw_coop.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 

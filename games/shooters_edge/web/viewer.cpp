@@ -357,7 +357,7 @@ int main(int argc, char** argv) {
       // The recording's own game: its palette, its models' families.
       const cl::GameAdapter& game = s.module != nullptr && s.module->adapter != nullptr
                                         ? s.module->adapter()
-                                        : cl::qw_adapter();
+                                        : cl::home_adapter();
       world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look, {}, error,
                                     {s.models, {}, cl::demo_vweps(s)}, game);
       if (!world)

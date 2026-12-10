@@ -43,6 +43,7 @@
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "ui/font.hpp"
 #include "ui/raster.hpp"
 #include "vfs/lzma.hpp"
