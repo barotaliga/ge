@@ -1,16 +1,15 @@
-// The window's view of a server's settings sheet (qw_remote_sheet.hpp).
+// The window's view of a server's settings sheet (remote_sheet.hpp).
 //
 // ge:summary The server settings page's sheet kept from a listen, our server or a stock one
 // ge:keywords remote_sheet_command remote_sheet_step remote_sheet_take_print serversheet
 // ge:skill net shooter
 // ge:test tests/shooters_edge_sheet_test.cpp
-#include "shooters_edge/q1/net/qw_remote_sheet.hpp"
+#include "shooters_edge/net/remote_sheet.hpp"
 
 #include <algorithm>
 
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_ext.hpp"
+#include "shooters_edge/net/net_module.hpp"
 
 namespace shooters_edge::net {
 
@@ -19,14 +18,20 @@ namespace gs = ge::server;
 
 namespace {
 
-// Our server: QuakeWorld's agreed the bit; Quake II's offered its sheet (svc 120) as we entered.
-bool ours(const Remote& r) {
-  if (!r.active || r.joined == nullptr || q1_nq(r) != nullptr) return false;
-  if (!q1_joined(r)) return r.demo.sheet_offered;  // a module's sheet (svc 120)
-  return q1_join(r).end.ext.has(ExtFamily::ge, kGeSettings);
+// The sheet our server sent this end; null when the server is not ours. A game's row may say it
+// its own way (Quake's: the extension bit); else a module's server offered it as it entered.
+gs::SettingsSheet* ours_sent(Remote& r) {
+  if (!r.active || r.joined == nullptr) return nullptr;
+  if (r.joined->quirks.own_sheet != nullptr) return r.joined->quirks.own_sheet(r);
+  return r.demo.sheet_offered ? &r.demo.sheet : nullptr;  // a module's sheet (svc 120)
 }
-// The sheet our server sent this end.
-gs::SettingsSheet& sent(Remote& r) { return q1_joined(r) ? q1_join(r).end.sheet : r.demo.sheet; }
+bool ours(Remote& r) { return ours_sent(r) != nullptr; }
+
+// A stock server's settings read from the info this end holds (Quake's way); null: not this way.
+bool by_info(const Remote& r) { return r.joined != nullptr && r.joined->quirks.sheet_info != nullptr; }
+const std::string* info_of(const Remote& r) {
+  return by_info(r) ? r.joined->quirks.sheet_info(r) : nullptr;
+}
 
 void say(Remote& r, const std::string& line) { remote_command(r, line); }
 
@@ -47,9 +52,11 @@ void ask_listings(Remote& r, double now_s) {
 // A stock QuakeWorld server's sheet read from its info again, a listing's values kept where the
 // info says nothing of them.
 void read_qw_info(Remote& r) {
+  const std::string* info = info_of(r);
+  if (info == nullptr) return;
   RemoteSheet& s = r.sheet;
   const gs::SettingsSheet before = s.sheet;
-  gc::qw_sheet_from_info(s.sheet, q1_join(r).end.serverinfo);
+  gc::qw_sheet_from_info(s.sheet, *info);
   for (gs::SheetRow& row : s.sheet.rows)
     if (row.value.empty())
       if (const gs::SheetRow* was = gs::sheet_find(before, row.name)) row.value = was->value;
@@ -79,7 +86,8 @@ void remote_sheet_command(Remote& r, const std::string& word, double now_s) {
     s.source = gc::SheetSource::ours;
     return;
   }
-  if (!r.active || r.joined == nullptr || q1_nq(r) != nullptr) {
+  // No page: not joined, or an end that has neither our sheet nor an info to read it from.
+  if (!r.active || r.joined == nullptr || (by_info(r) && info_of(r) == nullptr && !ours(r))) {
     s.source = gc::SheetSource::none;
     s.sheet = gs::SettingsSheet{};
     return;
@@ -87,13 +95,13 @@ void remote_sheet_command(Remote& r, const std::string& word, double now_s) {
   if (ours(r)) {
     s.source = gc::SheetSource::ours;
     if (opening) {
-      sent(r).asked = true;
+      ours_sent(r)->asked = true;
       say(r, "ge_sheet");
     }
     return;
   }
-  if (q1_joined(r)) {
-    s.source = gc::qw_sheet_source(q1_join(r).end.serverinfo, false);
+  if (const std::string* info = info_of(r)) {
+    s.source = gc::qw_sheet_source(*info, false);
     read_qw_info(r);
     if (opening) ask_listings(r, now_s);
     return;
@@ -134,10 +142,11 @@ void remote_sheet_step(Remote& r, std::vector<client::DemoPrint>& prints, double
   RemoteSheet& s = r.sheet;
   if (!s.open) return;
   // The sheet as asked: a whole one, never the empty one offered before the window asked.
-  if (s.source == gc::SheetSource::ours && !s.local && ours(r) && sent(r).revision != s.ours_seen &&
-      sent(r).whole && !sent(r).asked) {
-    s.ours_seen = sent(r).revision;
-    s.sheet = sent(r);
+  const gs::SettingsSheet* sent = ours_sent(r);
+  if (s.source == gc::SheetSource::ours && !s.local && sent != nullptr &&
+      sent->revision != s.ours_seen && sent->whole && !sent->asked) {
+    s.ours_seen = sent->revision;
+    s.sheet = *sent;
   }
   if (s.source == gc::SheetSource::qw_plain || s.source == gc::SheetSource::qw_match) {
     read_qw_info(r);  // the info changes as the server's settings do
@@ -147,7 +156,7 @@ void remote_sheet_step(Remote& r, std::vector<client::DemoPrint>& prints, double
     ask_listings(r, now_s);
   }
   if (s.listen_until < 0 || now_s > s.listen_until) return;
-  const bool q2 = r.joined != nullptr && !q1_joined(r);  // its info lines read as Quake II's
+  const bool q2 = r.joined != nullptr && !by_info(r);  // its info lines read as Quake II's
   const size_t info_before = s.q2_info.size();
   for (client::DemoPrint& p : prints) {
     std::string keep;

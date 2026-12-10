@@ -20,6 +20,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote_rulesets.hpp"
 #include "shooters_edge/q1/net/q1_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote_weapon.hpp"
 #include "shooters_edge/q1/net/qw_remote_movers.hpp"
 #include "shooters_edge/q1/net/qw_remote_predict.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
@@ -435,6 +436,19 @@ void quake_user_info(Remote& r) {
   }
 }
 
+// The QuakeWorld client's config from the join's: the extensions asked for by the player's
+// switches.
+ClientConfig quake_config(const JoinConfig& join) {
+  ClientConfig c;
+  static_cast<JoinConfig&>(c) = join;
+  if (!join.vweps) c.ask[ExtFamily::z] &= ~kZVwep;  // neither the list nor the index sent
+  if (!join.weapon_state) c.ask[ExtFamily::mvd] &= ~kMvdWeaponPred;
+  // The high-lag teleport is not asked for when the moves in flight stay as made, nor when the
+  // client foresees the teleport and makes them the new way itself.
+  if (!join.lag_turn || join.predict_teleport) c.ask[ExtFamily::mvd] &= ~kMvdTeleport;
+  return c;
+}
+
 }  // namespace
 
 RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
@@ -573,7 +587,7 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   d.state.stopped = std::move(stopped);
   d.state.voice = std::move(voice);
   r.ignore.chat.relay = false;
-  // A listing asked for the settings page (qw_remote_sheet.hpp), on the tick clock its asks keep.
+  // A listing asked for the settings page (remote_sheet.hpp), on the tick clock its asks keep.
   remote_sheet_step(r, prints, static_cast<double>(r.now_us) * 1e-6 + r.owed_s);
   remote_fair_step(r, prints, wall_s);  // f_ruleset answered (remote_rulesets.hpp)
   for (std::string& line : std::exchange(qj.follow.said, {}))
@@ -665,13 +679,14 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   return RemoteStep::frame;
 }
 
-void q1_remote_start(Remote& r, const ClientConfig& cfg) {
+void q1_remote_start(Remote& r, const JoinConfig& cfg) {
+  const ClientConfig c = quake_config(cfg);
   if (r.server.port == kPortNetQuake) {  // a server of Quake's own protocol 15
-    nq_remote_start(r, cfg);
+    nq_remote_start(r, c);
     return;
   }
   q1_join(r).nq.reset();
-  quake_start(r, cfg);
+  quake_start(r, c);
 }
 
 void q1_remote_stop(Remote& r) {

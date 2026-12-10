@@ -1,10 +1,10 @@
-// The joined window's weapon predicted (remote_weapon.hpp).
+// QuakeWorld's weapon predicted in the joined window (qw_remote_weapon.hpp).
 //
 // ge:summary The joined window's weapon predicted: the shown command, shots, sounds, ammo drawn
-// ge:keywords weapon-prediction shown-command predicted-sound own_shots weapon_restore
+// ge:keywords weapon-prediction shown-command predicted-sound own_shots weapon_predict
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_weapon_test.cpp
-#include "shooters_edge/net/remote_weapon.hpp"
+#include "shooters_edge/q1/net/qw_remote_weapon.hpp"
 #include "shooters_edge/net/weapon_shown.hpp"
 
 #include <algorithm>
@@ -23,9 +23,6 @@ constexpr float kHitEvery = 0.6f;   // s: the lightning gun's hit heard at most 
 constexpr int32_t kMovedBy = 4;
 constexpr int kMostCommands = 62;
 
-// The stats the prediction draws over.
-constexpr int kDrawn[] = {dc::kStatWeapon,  dc::kStatAmmo,  dc::kStatShells,      dc::kStatNails,
-                          dc::kStatRockets, dc::kStatCells, dc::kStatActiveWeapon};
 
 int sound_index(const dc::DemoState& d, std::string_view sample) {
   for (size_t i = 1; i < d.sounds.size(); i++)
@@ -63,14 +60,6 @@ bool plays(const RemoteWeapon& w, cl::WeaponSound s) {
 }
 
 }  // namespace
-
-void weapon_restore(RemoteWeapon& w, dc::DemoState& d) {
-  if (!w.applied) return;
-  for (const int k : kDrawn) d.stats[k] = w.stats[k];
-  if (d.player >= 0 && static_cast<size_t>(d.player) < d.players.size())
-    d.players[static_cast<size_t>(d.player)].weapon_frame = w.frame;
-  w.applied = false;
-}
 
 void weapon_predict(RemoteWeapon& w, const QwClientEnd& c, dc::DemoState& d, int waterlevel,
                     const ge::shooter::Vec3f& origin, const std::string& w_rank) {
@@ -161,7 +150,7 @@ void weapon_predict(RemoteWeapon& w, const QwClientEnd& c, dc::DemoState& d, int
   if (static_cast<int32_t>(shown - w.played_to) > 0) w.played_to = shown;
   // Drawn: the predicted weapon, its frame and the ammunition, the server's kept to put back.
   w.shown = s;
-  for (const int k : kDrawn) w.stats[k] = d.stats[k];
+  for (const int k : kWeaponDrawn) w.stats[k] = d.stats[k];
   w.frame = d.players[static_cast<size_t>(me)].weapon_frame;
   w.applied = true;
   if (s.weapon == cl::kWeaponUnknown) return;  // a change only the server can say: its own drawn

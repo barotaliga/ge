@@ -281,12 +281,6 @@ bool open_own(Remote& r, int port, std::string& error) {
   return gn::open_udp_transport(r.own, any, &error);
 }
 
-// The game a join speaks: the window's, else the first this build holds (a test's remote, which
-// names no game).
-const NetModule* join_module(const Remote& r) {
-  if (const NetModule* m = window_module(r)) return m;
-  return net_modules().empty() ? nullptr : net_modules().front();
-}
 
 // "host", "host:port", "1.2.3.4", "[::1]:port", or a bare IPv6 address ("::1"), with the game's
 // port added where the text names none.
@@ -301,7 +295,12 @@ std::string with_port(const std::string& text, uint16_t port) {
 
 }  // namespace
 
-bool remote_connect(Remote& r, const std::string& address, const ClientConfig& cfg,
+const NetModule* join_module(const Remote& r) {
+  if (const NetModule* m = window_module(r)) return m;
+  return net_modules().empty() ? nullptr : net_modules().front();
+}
+
+bool remote_connect(Remote& r, const std::string& address, const JoinConfig& cfg,
                     std::string& error) {
   remote_disconnect(r);
   std::string text = address;
@@ -510,7 +509,7 @@ bool remote_rcon(Remote& r, const std::string& address, const std::string& text,
 }
 
 void remote_rcon_step(Remote& r, double now_s, std::vector<std::string>& said) {
-  serverstatus_step(r, now_s, said);  // `serverstatus`'s answer (qw_serverstatus.hpp)
+  serverstatus_step(r, now_s, said);  // `serverstatus`'s answer (serverstatus.hpp)
   if (!r.away || r.away->until_s < 0) return;
   RconAway& a = *r.away;
   gn::Transport& link = a.link != nullptr ? *a.link : a.own;
@@ -541,7 +540,7 @@ void remote_rcon_step(Remote& r, double now_s, std::vector<std::string>& said) {
   a.opened = false;
 }
 
-void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const ClientConfig& cfg) {
+void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const JoinConfig& cfg) {
   remote_disconnect(r);
   r.transport = &t;
   r.server = server;
@@ -839,7 +838,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
   };
   const auto join = [&r, own_recording_ends](Con& c, const std::string& address) {
     own_recording_ends(c);
-    ClientConfig cfg;
+    JoinConfig cfg;
     const auto cvar = [&c](const char* name, const std::string& fallback) {
       const ge::console::Cvar* v = c.cvars().find(name);
       return v != nullptr && !v->value.empty() ? v->value : fallback;
@@ -894,16 +893,11 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.spectator_password = cfg.spectator && watch != "1" ? watch : "";
     cfg.w_switch = cvar("w_switch", "");  // Quake's switch rules on a pickup
     cfg.b_switch = cvar("b_switch", "");
-    // cl_novweps 1: the visible weapons not asked for, so the server sends neither list nor index.
-    if (cvar("cl_novweps", "0") != "0") cfg.ask[ExtFamily::z] &= ~kZVwep;
-    // cl_pext_weaponprediction 0: the weapon's state not asked for (remote_weapon.hpp).
-    if (cvar("cl_pext_weaponprediction", "1") == "0") cfg.ask[ExtFamily::mvd] &= ~kMvdWeaponPred;
-    // cl_pext_lagteleport 0: the teleport's kind not asked for, the moves in flight left as made.
+    cfg.vweps = cvar("cl_novweps", "0") == "0";  // 1: the visible weapons not asked for
+    cfg.weapon_state = cvar("cl_pext_weaponprediction", "1") != "0";  // remote_weapon.hpp
+    // cl_pext_lagteleport 0: the moves in flight left as made over a teleport.
     cfg.lag_turn = cvar("cl_pext_lagteleport", "1") != "0";
-    if (!cfg.lag_turn) cfg.ask[ExtFamily::mvd] &= ~kMvdTeleport;
-    // cl_predict_teleport 1: the teleport foreseen, its moves made the new way from the first, so
-    // the server must not turn them again: the high-lag teleport is not asked for.
-    if (cvar("cl_predict_teleport", "1") != "0") cfg.ask[ExtFamily::mvd] &= ~kMvdTeleport;
+    cfg.predict_teleport = cvar("cl_predict_teleport", "1") != "0";
     // The lens Quake II's user info carries (`fov`): fov rounded, 0 (the rig's own) its 90.
     const double fov = std::atof(cvar("fov", "0").c_str());
     cfg.fov = fov > 0 ? static_cast<int>(std::lround(fov)) : 90;

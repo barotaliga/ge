@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
 
 namespace shooters_edge::net {
 

@@ -46,7 +46,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
                       c.print("You need to be in a game for that.");
                   });
   con.set_command_related("cmd", "complete");
-  // The server settings page's sheet (qw_remote_sheet.hpp): the window's own match server's read in
+  // The server settings page's sheet (remote_sheet.hpp): the window's own match server's read in
   // process, else the server joined's.
   r.sheet.local = [&l, &r](ge::server::SettingsSheet& out) {
     if (r.active || !l.match || l.match->game == nullptr || l.match->game->sheet == nullptr)

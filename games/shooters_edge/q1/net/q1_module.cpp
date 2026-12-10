@@ -21,6 +21,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_ext.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
 
 namespace shooters_edge::net {
@@ -50,6 +51,18 @@ std::string record_closed(Remote& r, const std::string& path, int64_t bytes, boo
   else if (plain)
     line += " Your input could not be kept: " + error;
   return line;
+}
+
+// The sheet our server sent: QuakeWorld's server agreed the extension bit (Quake's own protocol
+// has none).
+ge::server::SettingsSheet* own_sheet(Remote& r) {
+  if (q1_nq(r) != nullptr) return nullptr;
+  QwClientEnd& end = q1_join(r).end;
+  return end.ext.has(ExtFamily::ge, kGeSettings) ? &end.sheet : nullptr;
+}
+// A stock QuakeWorld server's settings are read from its server info.
+const std::string* sheet_info(const Remote& r) {
+  return q1_nq(r) != nullptr ? nullptr : &q1_join(r).end.serverinfo;
 }
 
 std::string account_tag(const Remote& r) {
@@ -142,6 +155,8 @@ const NetModule q1_net_module{
             .phase = &match_phase,
             .facts = &match_facts,
             .closed_line = &record_closed,
+            .own_sheet = &own_sheet,
+            .sheet_info = &sheet_info,
         },
 };
 

@@ -43,7 +43,7 @@ NqClientEnd* q1_nq(Remote& r);
 const NqClientEnd* q1_nq(const Remote& r);
 
 // The row's calls (q1_join.cpp).
-void q1_remote_start(Remote& r, const ClientConfig& cfg);
+void q1_remote_start(Remote& r, const JoinConfig& cfg);
 RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& said);
 void q1_remote_stop(Remote& r);
 JoinedEnd* q1_remote_end(Remote& r);

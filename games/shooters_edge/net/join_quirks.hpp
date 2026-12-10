@@ -20,6 +20,9 @@ class Console;
 namespace ge::hud {
 struct NetHistory;
 }  // namespace ge::hud
+namespace ge::server {
+struct SettingsSheet;
+}  // namespace ge::server
 namespace shooters_edge::client {
 struct MatchFacts;
 }  // namespace shooters_edge::client
@@ -44,6 +47,12 @@ struct JoinQuirks {
   void (*facts)(const Remote&, client::MatchFacts&) = nullptr;       // usual: the module's own path
   std::string (*closed_line)(Remote&, const std::string& path, int64_t bytes,
                              bool plain) = nullptr;  // usual: `record_stopped`
+  // The server settings page (net/remote_sheet.hpp): the sheet our server sent this end, null when
+  // the server is not ours (usual: the one a module's server offered as it entered), and the info
+  // a stock server's settings are read from, null when this end has none (usual: not this way,
+  // the server's listings asked instead).
+  ge::server::SettingsSheet* (*own_sheet)(Remote&) = nullptr;
+  const std::string* (*sheet_info)(const Remote&) = nullptr;
 };
 
 }  // namespace shooters_edge::net

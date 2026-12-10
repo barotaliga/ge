@@ -155,7 +155,7 @@ const Q3Remote& q3_remote(const Remote& r);
 std::string q3_remote_foot(const Q3Remote& q, double& progress);
 
 // The user info a join sends: the player's name, rate, figure and password in the game's keys.
-std::string q3_user_info(const ClientConfig& cfg);
+std::string q3_user_info(const JoinConfig& cfg);
 
 // The console line that shows a single-player report (`postgame ...`, as the server sent it):
 // `menu_own` with the report, then the level's `map` and each placed player's name, each in
@@ -168,7 +168,7 @@ std::string q3_report_line(std::string_view report, std::string_view map,
 // whether anything was sent.
 bool q3_remote_user_info(Remote& r);
 // The game's client started over `r.transport` to `r.server` with the player's settings.
-void q3_remote_start(Remote& r, const ClientConfig& cfg);
+void q3_remote_start(Remote& r, const JoinConfig& cfg);
 // One window frame of `wall_s` s (remote.hpp's `remote_step` for a server of the game).
 RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& said);
 // The level the window loaded for the join's newest level, for the player run ahead (nullptr,
