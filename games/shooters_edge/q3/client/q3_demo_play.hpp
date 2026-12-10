@@ -76,10 +76,11 @@ bool q3_demo_follow(Demo& d, int slot, std::string& error);
 // is not heard again. An event the server tells differently is heard as the server tells it.
 // The number started.
 int q3_hear_ahead(Demo& d, const ge::classic::Q3PlayerState& ahead);
-// How far the watched player's eye stands from where their state puts it at `time_ms` (units up,
-// below 0 for a while after a hard landing: q3/defs/q3_held.hpp's `q3_land_dip`). A snapshot's eye
-// has it already; an eye run ahead adds it.
-float q3_land_eye(const Demo& d, int32_t time_ms);
+// How far the watched player's eye run ahead stands from where its state puts it at `time_ms`
+// (units up; q3/defs/q3_held.hpp): below 0 for a while after a hard landing, a step up the run
+// ahead made, or a crouch it began (above 0 standing up). A snapshot's eye has its own landing
+// and crouch already; an eye run ahead adds this.
+float q3_eye_glide(const Demo& d, int32_t time_ms);
 
 // The view's motion on `me` at `time_ms` (q3/defs/q3_view.hpp), its view at `angles`: the angles
 // laid on the view (degrees), and in `lift` the eye raised by the stride (units).

@@ -158,6 +158,7 @@ class Q3EffectMeshes {
     float full = 0;       // a puff's size at its end; 0: not a puff
     bool drip = false;    // blood from a piece of a body
     bool muzzle = false;  // a shotgun's smoke: one size, rising as it thins
+    bool still = false;   // a jump pad's smoke: one size, standing where it was thrown from
   };
   struct Plum {
     int32_t score = 0, born_ms = 0;
@@ -180,7 +181,7 @@ class Q3EffectMeshes {
   struct Materials {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
-    int32_t muzzle_smoke = -1;
+    int32_t muzzle_smoke = -1, tracer = -1;
     // The pace a rocket's and a grenade's fireball play at (their material's, br::Material::pace):
     // the ball lives that much less long, so its last frame is its end.
     float rocket_pace = 1, grenade_pace = 1;

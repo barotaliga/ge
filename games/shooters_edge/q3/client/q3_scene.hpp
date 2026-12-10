@@ -81,6 +81,7 @@ struct Q3SceneFigure {
   int32_t marks = 0;
   // In a team game, on the viewer's own team (the viewer's own figure too).
   bool friend_of_viewer = false;
+  bool red_team = false;  // in a team game, on the red team (its quad glows red)
   // ms since a shot left the weapon; 0 in the one scene the shot is new to; -1: none known.
   int32_t fired_ms = -1;
   // The shot's own stamp (when it left the weapon on the clock it was heard by; 0 none known):
@@ -141,10 +142,12 @@ enum class Q3EffectKind : uint8_t {
   burst,  // a shot ended here: `weapon` says which burst, `facing` is the wall's (zero: in the air)
   blood,  // a body was struck at `at`: `owner` is whose (-1 unknown)
   rail,   // a rail's line from `at` (the muzzle) to `to`, in `owner`'s colours
-  spread,  // a shotgun fired from `at` towards `to`: the pellets scatter by `number`, its seed
-  flash,   // a player arrived or left at `at`
-  gibs,    // a body burst apart at `at`
-  plum,    // `number`, the score, rises from `at` for the one who scored
+  spread,    // a shotgun fired from `at` towards `to`: the pellets scatter by `number`, its seed
+  flash,     // a player arrived or left at `at`
+  gibs,      // a body burst apart at `at`
+  plum,      // `number`, the score, rises from `at` for the one who scored
+  pad_puff,  // a jump pad threw someone from `at`: a puff of smoke there
+  tracer,    // a bullet's streak from `at` to `to`, `width` units to each side, one frame
 };
 // What a burst leaves on the wall it struck.
 enum class Q3Mark : uint8_t { none, hole, bullet, burn, energy };
@@ -163,6 +166,7 @@ struct Q3SceneEffect {
   std::array<float, 3> colour = {1, 1, 1};
   std::array<float, 3> colour2 = {1, 1, 1};
   float mark_radius = 0;  // units
+  float width = 0;        // a tracer's, units to each side of its line
   float age = 0;          // 0 new .. 1 gone
   float light_reach = 0;  // units at its light's brightest; 0: it casts none
   ge::shooter::Vec3f at{};

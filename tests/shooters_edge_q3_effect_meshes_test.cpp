@@ -298,6 +298,24 @@ TEST(blood_a_rail_and_a_teleport_flash_are_drawn_where_the_scene_has_them) {
   CHECK(near(flash.meshes[0].clock_from, 5.0f - 0.375f));
 }
 
+TEST(a_tracer_is_a_strip_along_its_streak_as_wide_as_asked) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back(
+      {.kind = sc::Q3EffectKind::tracer, .width = 1, .at = {100, 100, 100}, .to = {100, 200, 100}});
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  CHECK(drawn.meshes.size() == size_t{1});
+  const std::span<const ba::SceneVertex> strip = drawn.meshes[0].vertices;
+  CHECK(strip.size() == size_t{4});
+  CHECK(near((strip[0].pos[1] + strip[1].pos[1]) * 0.5f, 100, 0.01f));
+  CHECK(near((strip[2].pos[1] + strip[3].pos[1]) * 0.5f, 200, 0.01f));
+  const Vec3f across = Vec3f{strip[0].pos[0], strip[0].pos[1], strip[0].pos[2]} -
+                       Vec3f{strip[1].pos[0], strip[1].pos[1], strip[1].pos[2]};
+  CHECK(near(ge::shooter::length(across), 2, 0.01f));
+  CHECK(strip[0].rgba[0] == 255 && strip[3].rgba[3] == 255);
+}
+
 TEST(a_bolt_runs_from_the_weapon_in_the_hands_to_what_it_struck) {
   Stage stage;
   stage.walled = true;
@@ -362,6 +380,24 @@ TEST(a_bolt_runs_from_the_weapon_in_the_hands_to_what_it_struck) {
     CHECK(ge::shooter::length(start - Vec3f{100, 100, 100}) < 48);
     CHECK(near(from_gun->vertices[2].pos[1], 300, 12.0f));
   }
+}
+
+TEST(a_jump_pads_puff_stands_one_size_and_thins_over_a_second) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back(
+      {.kind = sc::Q3EffectKind::pad_puff, .fresh = true, .born_ms = 5000, .at = {300, 300, 0}});
+  const sc::ThingsDrawn thrown = stage.frame(scene);
+  CHECK(thrown.meshes.size() == size_t{1});
+  CHECK(near(middle_of(thrown.meshes[0]), {300, 300, 0}, 0.01f));
+  CHECK(near(half_side_of(thrown.meshes[0]), 32, 0.01f));
+  CHECK(thrown.meshes[0].colour[3] == 84);
+  // Half a second on, as large and half as thick; gone at the second.
+  const sc::ThingsDrawn half = stage.frame(at_time(5500));
+  CHECK(half.meshes.size() == size_t{1} && near(half_side_of(half.meshes[0]), 32, 0.01f));
+  CHECK(half.meshes[0].colour[3] == 42);
+  CHECK(stage.frame(at_time(6000)).meshes.empty());
 }
 
 TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {

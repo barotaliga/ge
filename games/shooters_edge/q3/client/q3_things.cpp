@@ -58,6 +58,7 @@ constexpr size_t kPropNumbers = 256;      // the numbers a frame can name a mode
 constexpr float kWeaponItemScale = 1.5f;  // a weapon lying about is drawn half as large again
 constexpr float kWeaponItemLift = 8;      // and this much higher, units
 constexpr int32_t kItemGrowMs = 1000;     // an item back for taking is this long growing
+constexpr float kSimpleItemRadius = 14;   // an item's icon under cg_simpleItems, units to a side
 constexpr float kRingLift = 12;           // a power-up's ring over the power-up
 constexpr float kHiddenBoltDrop = 8;      // a bolt's start under the eye, own weapon hidden
 constexpr float kPlasmaRadius = 16;       // the plasma ball's picture, half its side
@@ -163,7 +164,8 @@ class Q3Things final : public WorldThings {
 
  private:
   struct Shells {
-    int32_t quad = -1, quad_weapon = -1, suit = -1, suit_weapon = -1, unseen = -1, regen = -1;
+    int32_t quad = -1, red_quad = -1, quad_weapon = -1, suit = -1, suit_weapon = -1, unseen = -1,
+            regen = -1;
   };
   const Figure* figure_of(const FxFrame& fx, int32_t client);
   bool fits(const Size& more) const;
@@ -190,6 +192,7 @@ class Q3Things final : public WorldThings {
   std::vector<Figure> figures_;
   std::vector<std::array<Thing, 2>> items_;  // by the item table's row
   std::vector<std::array<bool, 2>> item_read_;
+  std::vector<int32_t> icons_;  // by the item table's row: its icon, drawn under cg_simpleItems
   std::array<Arm, gc::kQ3WeaponCount> arms_{};
   std::array<Thing, gc::kQ3WeaponCount> missiles_{};
   std::array<bool, gc::kQ3WeaponCount> missile_read_{};
@@ -246,7 +249,10 @@ bool Q3Things::read(const ThingsRead& r) {
   const std::span<const gc::Q3Item> table = gc::q3_items();
   items_.resize(table.size());
   item_read_.assign(table.size(), {false, false});
+  icons_.assign(table.size(), -1);
   const auto read_item = [&](size_t row) {
+    if (icons_[row] < 0 && !table[row].icon.empty())
+      icons_[row] = q3_material_of(r, std::string(table[row].icon));
     for (size_t m = 0; m < 2; ++m) {
       if (item_read_[row][m] || table[row].models[m].empty()) continue;
       item_read_[row][m] = q3_read_thing(r, std::string(table[row].models[m]), items_[row][m]);
@@ -303,6 +309,7 @@ bool Q3Things::read(const ThingsRead& r) {
   for (size_t m = 0; m < kMarkCount; ++m) marks_[m] = q3_material_of(r, kMarkNames[m]);
   shot_size_ = shot_size_.larger({1, 4, 6});
   shells_.quad = q3_material_of(r, "powerups/quad");
+  shells_.red_quad = q3_material_of(r, "powerups/blueflag");
   shells_.quad_weapon = q3_material_of(r, "powerups/quadWeapon");
   shells_.suit = q3_material_of(r, "powerups/battleSuit");
   shells_.suit_weapon = q3_material_of(r, "powerups/battleWeapon");
@@ -683,7 +690,9 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   } else {
     int32_t shells[3] = {-1, -1, -1};
     size_t n = 0;
-    if ((fig.powers & 1 << gc::kQ3PowerQuad) != 0) shells[n++] = shells_.quad;
+    // The red team's quad glows in the flag shell's red; the weapon's glow is the same for all.
+    if ((fig.powers & 1 << gc::kQ3PowerQuad) != 0)
+      shells[n++] = fig.red_team && shells_.red_quad >= 0 ? shells_.red_quad : shells_.quad;
     const bool blink = scene.time_ms / kRegenBlinkMs % 10 == 1;
     if ((fig.powers & 1 << gc::kQ3PowerRegeneration) != 0 && blink) shells[n++] = shells_.regen;
     if ((fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0) shells[n++] = shells_.suit;
@@ -783,6 +792,17 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   need += q3_size_of(items_[row][1].model);
   if (!fits(need.times(eyes_.through != nullptr ? 2 : 1))) return;
   const gc::Q3Item& kind = gc::q3_items()[row];
+  // Under cg_simpleItems, all but a flag is its icon facing the eye where it rests: no bob, no
+  // turn.
+  if (f.picture != nullptr && f.picture->q3fx.simple_items && kind.kind != gc::kQ3ItemTeam &&
+      icons_[row] >= 0) {
+    if (!fits(Size{2, 8, 12})) return;
+    add_picture(eyes_.eye, item.origin, kSimpleItemRadius, icons_[row],
+                eyes_.through != nullptr ? 1 : 0, 255);
+    if (eyes_.through != nullptr)
+      add_picture(*eyes_.through, item.origin, kSimpleItemRadius, icons_[row], 2, 255);
+    return;
+  }
   const Q3ItemClock clock = q3_item_clock(scene.time_ms, item.entity);
   const bool health = kind.kind == gc::kQ3ItemHealth;
   const ge::shooter::ViewAxes turned =

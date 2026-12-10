@@ -329,6 +329,77 @@ TEST(the_ammunition_running_low_clicks_and_a_power_running_out_beeps_each_second
   CHECK(beeps[2] == 1 && beeps[12] == 1 && beeped == 2);
 }
 
+TEST(a_far_falls_cry_holds_back_a_cry_of_pain_right_after) {
+  // 100 ms apart from 9000: a far fall at 9100, a blow at 9200 (no cry), another at 9700.
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded(std::vector<std::vector<std::string>>(8),
+                                [](cn::Q3PlayerState& me, size_t k) {
+                                  if (k == 1)
+                                    me.events[0] = gc::kQ3EvFallFar, me.event_sequence = 1;
+                                  if (k == 2) me.events[1] = gc::kQ3EvPain, me.event_sequence = 2;
+                                  if (k == 7) me.events[0] = gc::kQ3EvPain, me.event_sequence = 3;
+                                  me.event_parms[0] = me.event_parms[1] = 60;
+                                }),
+                      d, error));
+  std::vector<int> falls, pains;
+  for (size_t k = 0; k < 8; k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    int fall = 0, pain = 0;
+    for (const cl::DemoSound& x : d.state.started) {
+      const std::string_view name = x.name != nullptr ? x.name : "";
+      fall += name.find("fall1") != std::string_view::npos ? 1 : 0;
+      pain += name.find("pain") != std::string_view::npos ? 1 : 0;
+    }
+    falls.push_back(fall), pains.push_back(pain);
+  }
+  CHECK(falls == std::vector<int>({0, 1, 0, 0, 0, 0, 0, 0}));
+  CHECK(pains == std::vector<int>({0, 0, 0, 0, 0, 0, 0, 1}));
+}
+
+TEST(a_crouch_glides_the_eye_and_a_step_run_ahead_glides_it_up) {
+  // Snapshots 100 ms apart from 9000, the player standing at 0, then crouched from 9200.
+  const int32_t heights[] = {26, 26, 12, 12};
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(
+      commanded(std::vector<std::vector<std::string>>(std::size(heights)),
+                [&](cn::Q3PlayerState& me, size_t k) { me.view_height = heights[k]; }),
+      d, error));
+  std::vector<float> eyes;
+  for (size_t k = 0; k < std::size(heights); k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    eyes.push_back(d.state.eye.z);
+  }
+  // The crouch's snapshot still has the eye standing; it is down 100 ms on.
+  CHECK(eyes == std::vector<float>({26, 26, 26, 12}));
+
+  // Run ahead: a step of 16 at 9350 starts the eye 16 under and gives it back over 200 ms.
+  gc::Q3PlayerState ahead{};
+  ahead.client = 2;
+  ahead.view_height = 12;
+  ahead.command_time = 9350;
+  ahead.event_sequence = 1;
+  ahead.events[0] = gc::kQ3EvStep16;
+  CHECK(cl::q3_hear_ahead(d, ahead) == 1);
+  CHECK(std::fabs(cl::q3_eye_glide(d, 9350) + 16) < 1e-5f);
+  CHECK(std::fabs(cl::q3_eye_glide(d, 9450) + 8) < 1e-5f);
+  CHECK(cl::q3_eye_glide(d, 9550) == 0);
+  // A step of 12 halfway through rises from the 8 left; heard again, it is not counted twice.
+  ahead.command_time = 9450;
+  ahead.event_sequence = 2;
+  ahead.events[1] = gc::kQ3EvStep12;
+  CHECK(cl::q3_hear_ahead(d, ahead) == 1 && cl::q3_hear_ahead(d, ahead) == 0);
+  CHECK(std::fabs(cl::q3_eye_glide(d, 9450) + 20) < 1e-5f);
+  // Standing up run ahead (12 to 26) starts the eye 14 under its new height for 100 ms.
+  ahead.command_time = 9700;
+  ahead.view_height = 26;
+  CHECK(cl::q3_hear_ahead(d, ahead) == 0);
+  CHECK(std::fabs(cl::q3_eye_glide(d, 9700) + 14) < 1e-5f);
+  CHECK(std::fabs(cl::q3_eye_glide(d, 9750) + 7) < 1e-5f);
+  CHECK(cl::q3_eye_glide(d, 9800) == 0);
+}
+
 TEST(a_word_the_client_game_does_not_know_is_told_and_its_own_quiet_ones_are_not) {
   cl::Demo d;
   std::string error;

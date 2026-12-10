@@ -16,12 +16,14 @@
 // - `cg_noProjectileTrail` 1: no smoke behind a rocket or a grenade.
 // - `cg_drawGun` 0: the viewer's own weapon is not drawn; a lightning bolt then starts a little
 //   under the eye.
+// - `cg_simpleItems` 1: an item lying about (all but a flag) is its icon facing the eye, still.
 // - `cg_gunX`, `cg_gunY`, `cg_gunZ` (cheats): the viewer's own weapon moved forward, to the left
 //   and up, in units along the view.
 //
 // ge:summary Quake III Arena's effect switches: blood and a burst body's pieces left out
 // ge:keywords q3 com_blood cg_gibs effect-switches q3_fx_switches blood gibs pieces cg_marks
 // ge:keywords cg_shadows cg_scoreplums cg_noprojectiletrail shadow-blob plum smoke-trail
+// ge:keywords cg_simpleitems simple-items
 // ge:keywords cg_drawgun cg_gunx cg_guny cg_gunz own-weapon-hidden own-weapon-offset
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
@@ -41,6 +43,7 @@ struct Q3FxSwitches {
   bool plums = true;                              // cg_scorePlums
   bool no_trails = false;                         // cg_noProjectileTrail
   bool draw_gun = true;                           // cg_drawGun
+  bool simple_items = false;                      // cg_simpleItems
   float gun_ahead = 0, gun_left = 0, gun_up = 0;  // cg_gunX, cg_gunY, cg_gunZ
 };
 
