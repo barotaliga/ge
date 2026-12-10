@@ -135,6 +135,8 @@ int32_t taken(Q3Game& g, Q3Ent& e, Q3Ent& other, bool& predicted) {
     case gc::kQ3ItemPowerup:
     case gc::kQ3ItemHoldable:
       break;
+    case gc::kQ3ItemPersistantPowerup:
+      return q3_take_persistent(g, e, other);
     default:
       return 0;
   }
@@ -224,6 +226,7 @@ void q3_spawn_item(Q3Game& g, Q3Ent& e, int32_t item) {
     q3_sound_index(g, "sound/items/poweruprespawn.wav");
     q3_spawn_float(g, "noglobalsound", "0", e.speed);
   }
+  if (def.kind == gc::kQ3ItemPersistantPowerup) e.s.generic1 = e.spawn_flags;  // whose side's
 }
 
 void q3_think_item_finish(Q3Game& g, Q3Ent& e) {
@@ -305,7 +308,7 @@ void q3_think_item_respawn(Q3Game& g, Q3Ent& first) {
 void q3_touch_item(Q3Game& g, Q3Ent& e, Q3Ent& other) {
   if (!other.is_client || other.health < 1) return;
   Q3Client& c = g.client_of(other);
-  if (!gc::q3_can_grab(g.set.game_type, e.s.model, e.s.model2 != 0, c.ps)) return;
+  if (!gc::q3_can_grab(g.set.game_type, e.s.model, e.s.model2 != 0, c.ps, e.s.generic1)) return;
   q3_log(g, "Item: " + std::to_string(other.s.number) + " " + std::string(e.class_name));
   bool predicted = c.pers.predict_item_pickup;
   const int32_t back = taken(g, e, other, predicted);
