@@ -10,6 +10,7 @@
 // ge:keywords test q3-menu own-look cut-letters layout root doors arena rows banner fixture
 // ge:skill ui testing
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -428,4 +429,26 @@ TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
   // Another page keeps the middle of the screen.
   menu.close();
   CHECK(!sm::layout_q3(menu, *art, frame).maps);
+}
+
+TEST(a_set_of_pages_tabs_stand_left_and_its_rows_move_right) {
+  const auto art = sm::load_q3_menu_art(find);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("options") && menu.open("display"));
+  const Page& page = menu.top();
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0, false, false});
+  CHECK(l.kind == sm::Q3Layout::Kind::rows && l.middle == 400);
+  float last = 0;
+  int tabs = 0;
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    const Rect& r = l.items[i];
+    if (!page.items[i].id.starts_with("tab:")) {
+      if (page.items[i].kind == ItemKind::slider) CHECK(r.x > 216);
+      continue;
+    }
+    ++tabs;
+    CHECK(r.w > 0 && std::fabs(r.right() - 216) < 0.01f && r.y > last);
+    last = r.y;
+  }
+  CHECK(tabs == 4);
 }

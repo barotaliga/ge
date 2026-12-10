@@ -995,3 +995,40 @@ TEST(load_config_runs_a_file_found_and_save_config_writes_one_by_name) {
   CHECK(item(m, "options", "loadconfig")->disabled && item(m, "options", "saveconfig")->disabled);
   std::filesystem::remove_all(dir);
 }
+
+TEST(system_setup_is_four_pages_reached_by_tabs_in_place_of_each_other) {
+  World w;
+  w.con.cvars().add({.name = "r_mode", .fallback = "3"});
+  w.con.cvars().add({.name = "r_picmip", .fallback = "1"});
+  w.con.cvars().add({.name = "rate", .fallback = "25000"});
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  g.show(host, "video");
+  Menu& m = g.main();
+  for (const char* page : {"video", "display", "sound", "network"}) {
+    CHECK_MSG(m.page(page) != nullptr && m.page(page)->title == "SYSTEM SETUP", page);
+    for (const char* tab : {"tab:video", "tab:display", "tab:sound", "tab:network"})
+      CHECK_MSG(item(m, page, tab) != nullptr, std::string(page) + " " + tab);
+  }
+  // GRAPHICS: the game's sizes by number, the walls' detail (full at the right), the filter.
+  const Item* mode = item(m, "video", "r_mode");
+  CHECK(mode != nullptr && mode->choices.size() == 12 && mode->choice == 3 &&
+        mode->choices[3] == "640x480" && mode->choices[11] == "856x480 wide screen");
+  CHECK(item(m, "video", "r_picmip") != nullptr && item(m, "video", "r_texturemode") != nullptr);
+  CHECK(item(m, "video", "r_quality") != nullptr);  // the shared picture page's rows after them
+  CHECK(item(m, "display", "r_gamma") != nullptr && item(m, "display", "cg_viewsize") != nullptr);
+  CHECK(item(m, "network", "rate")->choice == 4);  // LAN/CABLE/XDSL
+  CHECK(item(m, "options", "sound") == nullptr);   // SOUND is one of SYSTEM's pages
+  // A tab opens its page in place of the one up: BACK leaves the set.
+  const size_t depth = m.stack().size();
+  sm::apply_event({.kind = EventKind::activated, .page = "video", .item = "tab:network"}, m, host);
+  CHECK(m.top().id == "network" && m.stack().size() == depth);
+  m.page("network")->find("rate")->choice = 2;
+  sm::apply_event({.kind = EventKind::changed, .page = "network", .item = "rate"}, m, host);
+  CHECK(w.con.cvars().find("rate")->value == "4000");
+  m.page("video")->find("r_mode")->choice = 6;
+  sm::apply_event({.kind = EventKind::changed, .page = "video", .item = "r_mode"}, m, host);
+  CHECK(w.con.cvars().find("r_mode")->value == "6");
+}

@@ -21,6 +21,7 @@
 #include "core/libm/libm.hpp"
 #include "morph/read.hpp"
 #include "net/server_list.hpp"
+#include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 
@@ -42,6 +43,9 @@ constexpr float kArenaTop = 88, kArenaPitch = 28, kArenaSize = 0.75f;
 constexpr float kSmallW = 8, kSmallH = 16;
 constexpr float kRowsTop = 96, kRowsEase = 144, kRowPitch = 18, kRowsFloor = 410;
 constexpr float kMiddle = 320;
+// A set of pages' tabs (main_menu.hpp kTabPrefix): the big words ending at kTabsEnd, a pitch
+// apart, the set's middle on the screen's; the page's rows beside them about kTabsMiddle.
+constexpr float kTabsEnd = 216, kTabsPitch = 27, kTabsMiddle = 400;
 constexpr float kTrack = 96, kTravel = 72;  // a slider's track and its knob's way along it
 constexpr float kLamp = 16;                 // a switch's lamp, square
 constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
@@ -557,7 +561,18 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   }
   std::vector<size_t> rows;
   size_t focus = 0;
+  std::vector<size_t> tabs;
+  for (size_t i = 0; i < page.items.size(); ++i)
+    if (page.items[i].id.starts_with(kTabPrefix)) tabs.push_back(i);
+  for (size_t k = 0; k < tabs.size(); ++k) {
+    const ui::Item& it = page.items[tabs[k]];
+    const float w = art.words.width(it.text);
+    const float y =
+        kScreenH / 2 + (static_cast<float>(k) - static_cast<float>(tabs.size()) / 2) * kTabsPitch;
+    l.items[tabs[k]] = at(kTabsEnd - w, y, w, art.words.height);
+  }
   for (size_t i = 0; i < page.items.size(); ++i) {
+    if (page.items[i].id.starts_with(kTabPrefix)) continue;
     if (static_cast<int>(i) == l.back) {
       l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
       continue;
@@ -574,7 +589,7 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   const float top = std::max(
       kRowsTop, std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
   l.maps = (page.id == "host" || page.id == "single") && page.find("map") != nullptr;
-  l.middle = l.maps ? kMapsMiddle : kMiddle;
+  l.middle = l.maps ? kMapsMiddle : !tabs.empty() ? kTabsMiddle : kMiddle;
   const float label_end = l.middle - kSmallW, value_start = l.middle + kSmallW;
   for (size_t r = first; r < end; ++r) {
     const size_t i = rows[r];
@@ -728,8 +743,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
                 kPlayerHead.y + (kPlayerHead.h - kSmallH) / 2, focus ? kYellow : kOrange);
       continue;
     }
-    if (layout.kind != Kind::rows) {
-      const float size = layout.size;
+    if (layout.kind != Kind::rows || it.id.starts_with(kTabPrefix)) {
+      const float size = layout.kind == Kind::rows ? 1.0f : layout.size;
       pen.words(art.words, it.text, x + 2, y + 2, size, kBlack);
       if (it.disabled) {
         pen.words(art.words, it.text, x, y, size, kGrey);
