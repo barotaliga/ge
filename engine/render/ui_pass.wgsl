@@ -4,14 +4,15 @@
 // own turned frame, its fill a paint (times an image, whole or nine-sliced) and its border a ring
 // inside its edge; a segment's capsule; an arc's annular sector; a polygon's largest edge
 // distance. A glyph reads its coverage from the atlas. Colours stay sRGB-encoded and leave
-// premultiplied, so the blend (one, one minus source alpha) is the raster's straight "over".
+// premultiplied, so the blend (one, one minus source alpha) is the raster's straight "over"; a
+// box with Blend::add leaves with alpha 0, which makes the same blend an add.
 
 struct Screen {
   size: vec4f,  // width, height, 1 / width, 1 / height (px)
 }
 
 // The fields by kind (render/ui_pass.hpp's UiItem says the same):
-//   box:     info.w 1 samples the nearest texel; rect x, y, w, h; uv the image's u, v at the corner and du/dx, dv/dy (sliced: u, v,
+//   box:     info.w bits: kBoxNearest samples the nearest texel, kBoxAdd adds the box; rect x, y, w, h; uv the image's u, v at the corner and du/dx, dv/dy (sliced: u, v,
 //            and the uv's width and height); ink the border; shape radius, feather, border,
 //            opacity; turn cos, sin, pivot; src / dst the slice's source (uv) and box (px) insets
 //   glyph:   rect the mask's place; uv its atlas x, y (texels); ink the colour
@@ -25,7 +26,7 @@ struct Item {
   uv: vec4f,
   ink: vec4f,
   shape: vec4f,  // radius, feather, border, opacity
-  info: vec4u,   // kind, paint index, a box: sliced, nearest / a polygon: first point, its count
+  info: vec4u,   // kind, paint index, a box: sliced, nearest and add bits / a polygon: first point, its count
   turn: vec4f,
   src: vec4f,
   dst: vec4f,
@@ -52,6 +53,9 @@ const kSampled = 2u;
 const kSegment = 3u;
 const kArc = 4u;
 const kPolygon = 5u;
+// A box's info.w bits (ui_pass.cpp's kBoxNearest, kBoxAdd).
+const kBoxNearest = 1u;
+const kBoxAdd = 2u;
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -271,7 +275,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
       uv = vec2f(slice_map(local.x, it.rect.z, it.dst.x, it.dst.z, it.uv.x, it.uv.z, it.src.x, it.src.z),
                  slice_map(local.y, it.rect.w, it.dst.y, it.dst.w, it.uv.y, it.uv.w, it.src.y, it.src.w));
     }
-    if (it.info.w != 0u) {
+    if ((it.info.w & kBoxNearest) != 0u) {
       // The nearest texel, as ui::sample_nearest picks it: pixel art stays crisp.
       let size = vec2i(textureDimensions(image));
       let texel = clamp(vec2i(floor(uv * vec2f(size))), vec2i(0), size - vec2i(1));
@@ -290,6 +294,11 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let alpha = fill + ring - fill * ring;
   if (u32(paint.form.z) != 0u) {
     rgb += vec3f(dither(p) / 255.0 * fill * (1.0 - ring));
+  }
+  if ((it.info.w & kBoxAdd) != 0u) {
+    // Added: with alpha 0 the blend (one, one minus source alpha) is dst + rgb, the target's
+    // alpha kept, as ui::blend_add.
+    return vec4f(rgb, 0.0);
   }
   return vec4f(rgb, alpha);
 }

@@ -20,6 +20,8 @@ namespace {
 
 constexpr uint32_t kKindBox = 0, kKindGlyph = 1, kKindSampled = 2, kKindSegment = 3, kKindArc = 4,
                    kKindPolygon = 5;
+// A box's info[3] bits (ui_pass.wgsl's kBoxNearest, kBoxAdd).
+constexpr uint32_t kBoxNearest = 1, kBoxAdd = 2;
 constexpr uint32_t kPad = 1;  // texels between glyphs in the atlas, so no filter reads a neighbour
 
 bool srgb_format(wgpu::TextureFormat f) {
@@ -226,6 +228,7 @@ bool stage(gpu::Device& device, UiPass& pass, const ui::DrawList& list) {
       }
       set_bounds(it, ui::turned_bounds(turn, b, std::max(b.feather, 0.5f)));
       it.info[0] = kKindBox;
+      if (b.blend == ui::Blend::add) it.info[3] |= kBoxAdd;
       it.info[1] = static_cast<uint32_t>(pass.staged_paints.size());
       auto found = b.image ? pass.pictures.find(b.image) : pass.pictures.end();
       if (b.image != nullptr && !b.image->empty() &&
@@ -249,7 +252,7 @@ bool stage(gpu::Device& device, UiPass& pass, const ui::DrawList& list) {
           it.info[2] = 1;
         }
         it.info[0] = kKindSampled;
-        it.info[3] = b.nearest ? 1 : 0;
+        it.info[3] |= b.nearest ? kBoxNearest : 0u;
         current = &pic.group;
         open_range(current);
       }

@@ -1,11 +1,11 @@
 // The 2D layer's CPU raster, defined: a box's coverage from its rounded rectangle's signed
 // distance (in its own turned frame), its fill (paint times image, whole or nine-sliced), its
 // border; a segment's, an arc's and a polygon's coverage from theirs; a text run's glyphs; each
-// clipped and blended over the target.
+// clipped and blended over the target (a box with Blend::add added to it).
 //
 // ge:summary The CPU raster defined: box, segment, arc and polygon coverage, glyph blits, blending
 // ge:keywords ui raster coverage signed-distance rounded border glyph blend clip capsule
-// ge:keywords annular-sector convex-polygon rotation nine-slice
+// ge:keywords annular-sector convex-polygon rotation nine-slice additive
 // ge:skill ui
 // ge:test tests/ui_raster_test.cpp
 #include "ui/raster.hpp"
@@ -65,24 +65,40 @@ void draw_box(const Box& b, Rect clip, Image& target) {
   const bool sliced = sampled && !b.slice.empty();
   const Insets to = b.slice_to.empty() ? b.slice : b.slice_to;
   const float su = sampled ? b.uv.w / b.rect.w : 0, sv = sampled ? b.uv.h / b.rect.h : 0;
+  const bool add = b.blend == Blend::add;
+  // The fill's colour at a point of the box's own frame: the paint times the image.
+  auto fill_at = [&](Vec2 l) {
+    Color c = b.fill.at(l.x, l.y);
+    if (!sampled) return c;
+    const float u = sliced ? slice_map(l.x, b.rect.w, to.left, to.right, b.uv.x, b.uv.w,
+                                       b.slice.left, b.slice.right)
+                           : b.uv.x + l.x * su;
+    const float v = sliced ? slice_map(l.y, b.rect.h, to.top, to.bottom, b.uv.y, b.uv.h,
+                                       b.slice.top, b.slice.bottom)
+                           : b.uv.y + l.y * sv;
+    const Color s = b.nearest ? sample_nearest(*b.image, u, v) : sample(*b.image, u, v);
+    return Color{c.r * s.r, c.g * s.g, c.b * s.b, c.a * s.a};
+  };
   for_pixels(turned_bounds(turn, b, feather), clip, target, [&](float px, float py, uint8_t* at) {
     const Vec2 l = unturn(turn, b, {px, py});
     const float d = rounded_distance(l.x - hw, l.y - hh, hw, hh, r);
     const float outer = coverage(d, feather);
     if (outer <= 0) return;
     const float inner = b.border > 0 ? coverage(d + b.border, feather) : outer;
+    if (add) {
+      // The fill, then the border over it, folded into one premultiplied colour (as the GPU
+      // pass folds them) and added.
+      const Color c = inner > 0 ? fill_at(l) : Color{0, 0, 0, 0};
+      const float fill = c.a * inner * b.opacity;
+      const float ring = b.border > 0 ? b.border_color.a * (outer - inner) * b.opacity : 0.0f;
+      const float rgb[3] = {b.border_color.r * ring + c.r * fill * (1 - ring),
+                            b.border_color.g * ring + c.g * fill * (1 - ring),
+                            b.border_color.b * ring + c.b * fill * (1 - ring)};
+      blend_add(at, rgb);
+      return;
+    }
     if (inner > 0) {
-      Color c = b.fill.at(l.x, l.y);
-      if (sampled) {
-        const float u = sliced ? slice_map(l.x, b.rect.w, to.left, to.right, b.uv.x, b.uv.w,
-                                           b.slice.left, b.slice.right)
-                               : b.uv.x + l.x * su;
-        const float v = sliced ? slice_map(l.y, b.rect.h, to.top, to.bottom, b.uv.y, b.uv.h,
-                                           b.slice.top, b.slice.bottom)
-                               : b.uv.y + l.y * sv;
-        const Color s = b.nearest ? sample_nearest(*b.image, u, v) : sample(*b.image, u, v);
-        c = {c.r * s.r, c.g * s.g, c.b * s.b, c.a * s.a};
-      }
+      Color c = fill_at(l);
       c.a *= inner * b.opacity;
       blend_over(at, c);
     }
@@ -216,6 +232,13 @@ void blend_over(uint8_t* dst, Color src) {
     dst[k] = to_byte((s[k] * sa + d * keep) / oa);
   }
   dst[3] = to_byte(oa);
+}
+
+void blend_add(uint8_t* dst, const float (&rgb)[3]) {
+  for (int k = 0; k < 3; k++) {
+    if (rgb[k] <= 0) continue;
+    dst[k] = to_byte(static_cast<float>(dst[k]) / 255.0f + rgb[k]);
+  }
 }
 
 void render(const DrawList& list, Image& target) {
