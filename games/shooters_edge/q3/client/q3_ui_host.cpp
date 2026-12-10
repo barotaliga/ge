@@ -207,6 +207,15 @@ std::array<Answer, kOwnCount> own_calls() {
   t[27] = [](Q3UiVm& m, const int32_t* a) { return q3screen::draw_picture(m, a); };
   t[29] = [](Q3UiVm& m, const int32_t* a) { return q3screen::place_tag(m, a[1]); };
   t[56] = [](Q3UiVm& m, const int32_t* a) { return q3screen::model_bounds(m, a); };
+  t[55] = [](Q3UiVm& m, const int32_t* a) { return q3screen::register_font(m, a[2], a[3]); };
+  // Script sources: the mod's menu files read through the game's preprocessor.
+  t[57] = [](Q3UiVm& m, const int32_t* a) { return vm3::add_global_define(m, text_of(m, a, 1)); };
+  t[58] = [](Q3UiVm& m, const int32_t* a) { return vm3::load_source(m, text_of(m, a, 1)); };
+  t[59] = [](Q3UiVm& m, const int32_t* a) { return vm3::free_source(m, a[1]); };
+  t[60] = [](Q3UiVm& m, const int32_t* a) { return vm3::read_source_token(m, a[1], a[2]); };
+  t[61] = [](Q3UiVm& m, const int32_t* a) {
+    return vm3::source_file_and_line(m, a[1], a[2], a[3]);
+  };
   // Sound.
   t[31] = [](Q3UiVm& m, const int32_t* a) {
     return q3screen::name_handle(m, Q3CgameName::sound, text_of(m, a, 1));

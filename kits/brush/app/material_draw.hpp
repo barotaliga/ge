@@ -255,6 +255,7 @@ struct MaterialDraw {
   std::vector<StageRecord> staged;
   uint32_t record_room = 0;
   uint32_t sky_faces_drawn = 0;  // of the last frame prepared
+  float far_units = 0;           // the last frame's own view's far plane (its depth is 1 there)
   uint32_t fog_passes = 0, sprites_drawn = 0;
   uint32_t meshes_drawn = 0;     // meshes that are not the map
   uint32_t light_draws = 0;      // draws of a moving light over a run

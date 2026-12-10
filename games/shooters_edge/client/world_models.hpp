@@ -57,6 +57,7 @@
 #include "render/frame.hpp"
 #include "render/morph.hpp"
 #include "render/sprites.hpp"
+#include "render/xray.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -515,6 +516,16 @@ bool held_tip(const WorldModels& m, const Placed& p, double time_s, const double
 // `m.vweps` is on and draws) drawn as the list's body with the weapon right after him.
 std::span<const Placed> filtered_models(const WorldModels& m, const ModelFilters& f,
                                         std::span<const Placed> placed, std::vector<Placed>& kept);
+
+// The triangles `body` (nine floats a triangle, its model's own frame, m) of `p` stood in the world
+// as it is drawn (its origin, its angles; `alias` for a model that pitches as the game's models
+// do), appended to `out` (world m).
+void placed_in_world(const WorldModels& m, const Placed& p, bool alias, std::span<const float> body,
+                     std::vector<float>& out);
+// THE PLAYERS SEEN THROUGH WALLS (client/xray.hpp, demo_xray): every player's figure among
+// `placed` posed at `time_s` as world triangles into `out`, one body each into `bodies`.
+void player_bodies(const WorldModels& m, std::span<const Placed> placed, double time_s,
+                   std::vector<float>& out, std::vector<ge::render::XrayBody>& bodies);
 
 // THE MOVING CASTERS (the modern look's real-time lights, M54): the alias models of `placed`
 // within kCasterReachM of the eye (players, monsters, items, shots, gibs; not a torch's flame,

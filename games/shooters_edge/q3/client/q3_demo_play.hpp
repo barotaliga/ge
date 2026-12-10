@@ -127,6 +127,7 @@ struct Q3DemoView final : DemoModuleView {
   int32_t vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
   std::string vote_text;
   int32_t fights = 0;  // the match restarted in place with no warm-up, "FIGHT!" this many times
+  bool level_shot = false;  // the server takes the level's picture next (`clientLevelShot`): no HUD
   // The vote among the player's own team, as the vote above (none off a team).
   int32_t team_vote_since = 0, team_vote_yes = 0, team_vote_no = 0;
   std::string team_vote_text;
@@ -153,6 +154,9 @@ struct Q3DemoView final : DemoModuleView {
 // (q3_scene.hpp's `q3_scene_glide`); the rest is `to`'s.
 void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float f,
                      std::shared_ptr<DemoModuleView>& drawn, const DemoViewAround& around = {});
+// The module's `view_late`: `to`'s view `late_s` past its frame, its players sent moving on run
+// on along their line (q3_scene.hpp's `q3_scene_run_on`).
+void q3_view_late(const DemoModuleView& to, float late_s, std::shared_ptr<DemoModuleView>& drawn);
 // `ds`'s view when the frame is this format's, else null.
 const Q3DemoView* q3_demo_view(const DemoState& ds);
 

@@ -60,9 +60,15 @@ void q3_scene_add(Q3Scene& scene, const gc::Q3EntityState& e) {
   const Vec3f at = gc::q3_at(e.pos, scene.time_ms);
   const Vec3f turned = gc::q3_at(e.apos, scene.time_ms);
   switch (e.type) {
-    case gc::kQ3KindPlayer:
-      scene.figures.push_back(figure_of(e, at, turned, scene.time_ms));
+    case gc::kQ3KindPlayer: {
+      Q3SceneFigure f = figure_of(e, at, turned, scene.time_ms);
+      if (e.pos.kind == gc::kQ3TrLinearStop) {
+        f.path = e.pos;
+        if (!scene.runs_on) f.origin = {e.pos.base[0], e.pos.base[1], e.pos.base[2]};
+      }
+      scene.figures.push_back(f);
       break;
+    }
     case gc::kQ3KindItem:
       scene.items.push_back({.entity = e.number, .item = e.model, .origin = at, .angles = turned});
       break;
@@ -88,7 +94,12 @@ void q3_scene_add(Q3Scene& scene, const gc::Q3EntityState& e) {
               {.entity = e.number, .model = model, .origin = at, .angles = turned});
       break;
     }
-    default:  // a beam, a portal, a speaker, a trigger: nothing lit either
+    case gc::kQ3KindBeam:
+      scene.beams.push_back({.entity = e.number,
+                             .from = {e.pos.base[0], e.pos.base[1], e.pos.base[2]},
+                             .to = {e.origin2[0], e.origin2[1], e.origin2[2]}});
+      return;
+    default:  // a portal, a speaker, a trigger: nothing lit either
       return;
   }
   carried_light(scene, e, at);
@@ -123,6 +134,58 @@ void q3_scene_lines(Q3Scene& scene) {
                            .owner = f.client,
                            .from = from,
                            .to = ge::shooter::mad(from, gc::kQ3LightningReach, aim)});
+  }
+  // A grapple's hook out past arm's reach: a bolt back to its holder, from a little under the
+  // eye.
+  constexpr float kHookNear = 64, kHookUnderEye = 6;
+  for (const Q3SceneShot& s : scene.shots) {
+    if (!s.hook) continue;
+    for (const Q3SceneFigure& f : scene.figures) {
+      if (f.entity != s.owner) continue;
+      const Vec3f up =
+          ge::shooter::angle_vectors({f.pose.view[0], f.pose.view[1], f.pose.view[2]}).up;
+      const Vec3f from =
+          ge::shooter::mad(f.origin + Vec3f{0, 0, float(kStandingEye)}, -kHookUnderEye, up);
+      if (ge::shooter::length(s.origin - from) >= kHookNear)
+        scene.lines.push_back(
+            {.weapon = gc::kQ3GrapplingHook, .owner = f.client, .from = from, .to = s.origin});
+      break;
+    }
+  }
+}
+
+void q3_scene_run_on(Q3Scene& scene, int32_t late_ms) {
+  if (!scene.runs_on || late_ms <= 0) return;
+  bool moved = false;
+  for (Q3SceneFigure& f : scene.figures) {
+    if (f.own || f.path.kind != gc::kQ3TrLinearStop) continue;
+    f.origin = gc::q3_at(f.path, scene.time_ms + late_ms);
+    moved = true;
+  }
+  if (!moved) return;
+  scene.lines.clear();
+  q3_scene_lines(scene);
+}
+
+void q3_scene_true_bolt(Q3Scene& scene, const Vec3f& view, float truth) {
+  if (truth == 0) return;
+  constexpr int32_t kStandingEye = 26;
+  for (const Q3SceneFigure& f : scene.figures) {
+    if (!f.own || !f.firing || f.pose.dead || f.weapon != gc::kQ3LightningGun) continue;
+    float turned[3] = {};
+    for (int k = 0; k < 3; k++) {
+      float behind =
+          f.pose.view[size_t(k)] - view[k];  // the server's look from the view's, -180..180
+      behind -= 360.0f * float(behind > 180) - 360.0f * float(behind < -180);
+      turned[size_t(k)] = view[k] + behind * (1 - truth);
+    }
+    const Vec3f aim = ge::shooter::angle_vectors({turned[0], turned[1], turned[2]}).forward;
+    const Vec3f from = gc::q3_muzzle(f.origin, kStandingEye, aim);
+    for (Q3SceneLine& l : scene.lines)
+      if (l.weapon == gc::kQ3LightningGun && l.owner == f.client) {
+        l.from = from;
+        l.to = ge::shooter::mad(from, gc::kQ3LightningReach, aim);
+      }
   }
 }
 

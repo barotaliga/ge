@@ -617,3 +617,22 @@ TEST(import_takes_a_game_of_zips_in_and_leaves_a_game_the_caller_does_not_take) 
   CHECK(!fs::exists(data / "q3/baseq3/scripts/mine.shader"));
   CHECK(!fs::exists(data / "q3/baseq3/q3config.cfg"));  // the player's own settings stay theirs
 }
+
+TEST(import_takes_quake_iiis_team_arena_in_beside_it) {
+  // Quake III Arena's mission pack: a folder of zips beside `baseq3`, its first `pak0.pk3`.
+  const fs::path src = fresh("q3ta"), data = fresh("q3ta_data");
+  save(src / "Arena/baseq3/pak0.pk3", vfs::write_stored_zip({{"maps/q3dm1.bsp", {1, 2, 3}}}));
+  save(src / "Arena/missionpack/pak0.pk3", vfs::write_stored_zip({{"maps/mpteam1.bsp", {4}}}));
+  save(src / "Arena/missionpack/pak1.pk3", vfs::write_stored_zip({{"vm/ui.qvm", {5}}}));
+  save(src / "Arena/missionpack/q3config.cfg", {'x'});
+  content::ImportReport r;
+  std::string error;
+  content::ImportOptions opts;
+  opts.music = false;
+  CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error, opts), error);
+  CHECK(r.game == content::find_profile("q3") && r.base && r.packs.size() == 1);
+  CHECK(r.packs[0]->name == "Team Arena" && r.packs[0]->folder == "missionpack");
+  CHECK(fs::exists(data / "q3/missionpack/pak0.pk3") &&
+        fs::exists(data / "q3/missionpack/pak1.pk3"));
+  CHECK(!fs::exists(data / "q3/missionpack/q3config.cfg"));
+}

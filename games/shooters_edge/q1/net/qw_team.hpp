@@ -24,6 +24,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <utility>
@@ -34,6 +35,7 @@
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
 #include "shooterbots/features.hpp"
+#include "shooterbots/net.hpp"
 #include "shooterbots/pilot.hpp"
 #include "shooterbots/temper.hpp"
 #include "shooterbots/traits.hpp"
@@ -71,6 +73,9 @@ struct TeamSide {
   // "plain"; empty: the preset), for every player on it.
   std::string features;
   std::vector<std::string> names;  // the players' (empty: the team's name and a number)
+  // A trained where head its players claim their key areas with (shooterbots/where.hpp; null:
+  // the mind's own rules).
+  std::shared_ptr<const sb::Net> where;
 };
 
 struct TeamMatchOptions {

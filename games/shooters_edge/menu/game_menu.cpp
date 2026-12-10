@@ -366,7 +366,7 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
         for (const std::string& w : script_->warnings()) con_->print(w);
     }
   }
-  main_ = build_menu(*table_, select_game_);
+  main_ = build_menu(*table_, select_game_, packs_);
   // The game's own look, its pictures read from the same files.
   own_art_.reset();
   if (const OwnLook* own = game_table(*table_).look; own != nullptr && files != nullptr)
@@ -386,7 +386,7 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
 
 void GameMenu::set_select_game(bool on) {
   select_game_ = on;
-  main_ = build_menu(*table_, select_game_);
+  main_ = build_menu(*table_, select_game_, packs_);
 }
 
 void GameMenu::set_art(ClassicArt art) {
@@ -430,6 +430,16 @@ void GameMenu::show(Host& host, std::string_view page) {
   in_demos_ = false;
   in_games_ = false;
   waiting_.clear();
+  // A mission pack taken in or let go since the pages were built: its root row shown or not.
+  const bool pack_rows =
+      std::any_of(table_->entries.begin(), table_->entries.end(),
+                  [](const Entry& e) { return !pack_row_folder(e.page, e.id).empty(); });
+  if (std::vector<std::string> packs =
+          pack_rows ? installed_packs(nullptr, nullptr) : std::vector<std::string>();
+      packs != packs_) {
+    packs_ = std::move(packs);
+    main_ = build_menu(*table_, select_game_, packs_);
+  }
   main_.reset();
   quit_up_ = false;  // a quit box opened here picks a joke anew
   const bool gallery = page == "screenshots";
@@ -507,6 +517,32 @@ void GameMenu::hide() {
   in_servers_ = false;
   in_demos_ = false;
   in_games_ = false;
+}
+
+std::vector<std::string> GameMenu::installed_packs(std::string* id, std::string* install) const {
+  std::vector<std::string> out;
+  const std::vector<GameRow> rows = games_.list();
+  const GameRow* game = nullptr;  // the loaded game's own row, or its pack's
+  for (const GameRow& r : rows)
+    if (r.playing) game = &r;
+  if (game == nullptr) return out;
+  const ge::classic::content::Profile* p = ge::classic::content::find_profile(game->id);
+  for (const GameRow& r : rows)
+    if (r.id == game->id && r.install == game->install && !r.pack.empty() && p != nullptr &&
+        ge::classic::content::find_pack(*p, r.pack) != nullptr)
+      out.push_back(r.pack);
+  if (id != nullptr) *id = game->id;
+  if (install != nullptr) *install = game->install;
+  return out;
+}
+
+void GameMenu::start_pack(std::string_view folder) {
+  std::string id, install;
+  const std::vector<std::string> packs = installed_packs(&id, &install);
+  if (std::find(packs.begin(), packs.end(), folder) == packs.end()) return;
+  game_ask_ = {
+      .asked = true, .browse = false, .id = id, .install = install, .pack = std::string(folder)};
+  cue(ui::MenuCue::enter);
 }
 
 void GameMenu::show_games() {
@@ -872,6 +908,8 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
   // ENTER on a pick that names a page opens it (a place's bot picked by its head), where the
   // arrows still step through the picks.
   std::vector<ui::MenuEvent> events;
+  if (const ui::Item* row = main_.focused(); asked.accept && row != nullptr && row->disabled)
+    blocked_ = true;
   if (const ui::Item* pick = main_.focused(); asked.accept && pick != nullptr &&
                                               pick->kind == ui::ItemKind::choice &&
                                               !pick->opens.empty() && !pick->disabled) {
@@ -918,6 +956,9 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
         return;
       case Outcome::games:
         show_games();
+        return;
+      case Outcome::pack:
+        start_pack(pack_row_folder(e.page, e.item));
         return;
       case Outcome::none:
         break;

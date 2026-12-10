@@ -141,3 +141,35 @@ TEST(inline_colour_codes_colour_the_text_after_them) {
       CHECK(cmd.text.color.r == 1 && cmd.text.color.g == 1 && cmd.text.color.b == 1);
   }
 }
+
+// A code takes no width: a line with a code before every word wraps into as many rows as the same
+// line without them, and a wrapped row keeps the colour its earlier rows set.
+TEST(colour_codes_take_no_width_and_carry_onto_wrapped_rows) {
+  const auto rows_of = [](const std::string& line, bool check_green) {
+    console::Console c;
+    console::ConsoleView v(c);
+    v.add(console::LineKind::output, line);
+    v.toggle();
+    v.frame(10);
+    ui::DrawList dl;
+    dl.begin(640, 360);
+    ui::draw_console(dl, v);
+    int rows = 0;
+    for (const ui::Cmd& cmd : dl.cmds()) {
+      if (cmd.kind != ui::CmdKind::text || cmd.text.text.rfind("word", 0) != 0) continue;
+      ++rows;
+      if (check_green) CHECK(cmd.text.color.r == 0 && cmd.text.color.g == 1);
+    }
+    return rows;
+  };
+  std::string plain, coded = "^2";
+  for (int i = 0; i < 40; ++i) {
+    plain += "word" + std::to_string(i) + " ";
+    coded += "word" + std::to_string(i) + " ";
+  }
+  plain.pop_back();
+  coded.pop_back();
+  const int want = rows_of(plain, false);
+  CHECK(want > 1);
+  CHECK(rows_of(coded, true) == want);
+}
