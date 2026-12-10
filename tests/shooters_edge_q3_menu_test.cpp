@@ -148,21 +148,34 @@ TEST(customize_controls_lists_the_games_moves_and_reads_its_spellings) {
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   g.show(host, "controls");
   const Menu& m = g.main();
-  // The game's order: the scores and the held item first, the weapons by number, chat last.
-  CHECK(item(m, "controls", "c0")->text == "SHOW SCORES");
-  CHECK(item(m, "controls", "c0")->choices[0] == "TAB");  // bound by the game's own spelling
-  CHECK(item(m, "controls", "c1")->text == "USE ITEM");
-  CHECK(item(m, "controls", "c1")->choices[0] == "ENTER");
-  CHECK(item(m, "controls", "c16")->text == "ZOOM VIEW");
-  CHECK(item(m, "controls", "c17")->text == "GAUNTLET");
-  CHECK(item(m, "controls", "c17")->choices[0] == "1" && !item(m, "controls", "c17")->disabled);
-  CHECK(item(m, "controls", "c25")->text == "BFG");
-  CHECK(item(m, "controls", "c29")->text == "GESTURE");
-  CHECK(item(m, "controls", "c29")->choices[0] == "MOUSE3");
-  CHECK(item(m, "controls", "c31")->text == "CHAT - TEAM");
-  CHECK(item(m, "controls", "c32") == nullptr);
+  // The game's four tabs, LOOK first; each page leads with every tab and lists its own moves.
+  CHECK(m.top().id == "controls");
+  for (const char* page : {"controls", "controls_move", "controls_shoot", "controls_misc"}) {
+    CHECK_MSG(m.page(page) != nullptr, page);
+    if (m.page(page) == nullptr) continue;
+    CHECK(item(m, page, "tab:controls")->text == "LOOK" &&
+          item(m, page, "tab:controls_move")->text == "MOVE" &&
+          item(m, page, "tab:controls_shoot")->text == "SHOOT" &&
+          item(m, page, "tab:controls_misc")->text == "MISC");
+    CHECK(item(m, page, "keydefaults") != nullptr);  // DEFAULTS under every tab
+  }
+  CHECK(item(m, "controls", "c0")->text == "LOOK UP" &&
+        item(m, "controls", "c4")->text == "ZOOM VIEW");
+  CHECK(item(m, "controls", "c5") == nullptr);  // MOVE's
+  CHECK(item(m, "controls_move", "c5")->text == "RUN / WALK");
+  CHECK(item(m, "controls_shoot", "c18")->text == "GAUNTLET");
+  CHECK(item(m, "controls_shoot", "c18")->choices[0] == "1" &&
+        !item(m, "controls_shoot", "c18")->disabled);
+  CHECK(item(m, "controls_shoot", "c26")->text == "BFG");
+  CHECK(item(m, "controls_misc", "c27")->text == "SHOW SCORES");
+  CHECK(item(m, "controls_misc", "c27")->choices[0] == "TAB");  // bound by the game's spelling
+  CHECK(item(m, "controls_misc", "c28")->choices[0] == "ENTER");
+  CHECK(item(m, "controls_misc", "c29")->text == "GESTURE");
+  CHECK(item(m, "controls_misc", "c29")->choices[0] == "MOUSE3");
+  CHECK(item(m, "controls_misc", "c31")->text == "CHAT - TEAM");
+  CHECK(sm::controls_of(sm::q3_menu()).size() == 32);
   // A key the menu binds is ours; the move's keys under the game's spelling go with it.
-  CHECK(sm::bind_command(sm::q3_menu(), "controls", "c0") == "+showscores");
+  CHECK(sm::bind_command(sm::q3_menu(), "controls_misc", "c27") == "+showscores");
   CHECK(sm::bind_control(w.con, "+showscores", "f1"));
   CHECK(sm::bound_keys(w.con, "+showscores") == (std::vector<std::string>{"f1", "tab"}));
   sm::unbind_control(w.con, "+showscores");
@@ -172,6 +185,31 @@ TEST(customize_controls_lists_the_games_moves_and_reads_its_spellings) {
   // The weapon picked up in hand at once: a switch beside the mouse's.
   g.show(host, "input");
   CHECK(item(g.main(), "input", "cg_autoswitch")->on);
+}
+
+// The controls' own SET TO DEFAULTS: asked first, YES puts the keys and the mouse's settings back
+// and returns to the controls; every other setting stays.
+TEST(the_controls_defaults_ask_first_and_put_only_the_keys_and_mouse_back) {
+  World w;
+  w.con.cvars().add({.name = "sensitivity", .fallback = "5"});
+  w.con.cvars().add({.name = "cg_drawFPS", .fallback = "0"});
+  w.command("bind_defaults");
+  w.con.execute("sensitivity 9; cg_drawFPS 1");
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  Menu m = sm::build_menu(sm::q3_menu());
+  CHECK(m.open("controls") && m.focus("keydefaults"));
+  MenuInput enter;
+  enter.accept = true;
+  for (const MenuEvent& e : m.input(enter)) sm::apply_event(e, m, host);
+  CHECK(m.top().id == "keydefaults");
+  sm::refresh(m, host);
+  CHECK(item(m, "keydefaults", "ask")->text == "WARNING: This will reset all");
+  sm::apply_event({.kind = EventKind::activated, .page = "keydefaults", .item = "reset"}, m, host);
+  w.con.run();
+  CHECK(w.ran == std::vector<std::string>{"bind_defaults"});
+  CHECK(w.con.cvars().find("sensitivity")->value == "5");
+  CHECK(w.con.cvars().find("cg_drawFPS")->value == "1");
+  CHECK(m.top().id == "controls");
 }
 
 // PLAYER SETTINGS: the name typed on the page (written by ENTER or on leaving, never a key at a

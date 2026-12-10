@@ -784,6 +784,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->vote_yes = number(kQ3CsVoteYes);
   view->vote_no = number(kQ3CsVoteNo);
   view->vote_text = words[size_t(kQ3CsVoteText)];
+  view->motd = words[size_t(kQ3CsMotd)];
   view->places.assign(size_t(kQ3LocationsMost), std::string());
   for (size_t i = 1; i < size_t(kQ3LocationsMost); ++i)
     view->places[i] = words[size_t(kQ3CsLocations) + i];

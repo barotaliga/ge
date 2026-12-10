@@ -507,8 +507,9 @@ bool ladder_word(const OwnScreenOpen& o) {
     record.scores[size_t(k - 1)] = setting(c, "g_spScores" + std::to_string(k));
   record.awards = setting(c, "g_spAwards");
   record.videos = setting(c, "g_spVideos");
-  const std::vector<Q3Arena> arenas =
-      o.files != nullptr ? read_q3_arenas(o.files->vfs) : std::vector<Q3Arena>{};
+  const std::vector<Q3Arena> arenas = o.files != nullptr
+                                          ? read_q3_arenas(o.files->vfs, setting(c, "g_arenasFile"))
+                                          : std::vector<Q3Arena>{};
   const Q3Ladder ladder = q3_ladder(arenas);
   if (o.words == "fight") {  // DIFFICULTY's FIGHT: the arena picked, at the skill picked
     const int level = q3_selected_level(ladder, setting(c, "ui_spSelection"));
@@ -549,8 +550,9 @@ std::shared_ptr<void> open_up(const OwnScreenOpen& o) {
   std::vector<std::string> scores;
   for (int k = 1; k <= kQ3Skills; k++)
     scores.push_back(setting(c, "g_spScores" + std::to_string(k)));
-  const std::vector<Q3Arena> arenas =
-      o.files != nullptr ? read_q3_arenas(o.files->vfs) : std::vector<Q3Arena>{};
+  const std::vector<Q3Arena> arenas = o.files != nullptr
+                                          ? read_q3_arenas(o.files->vfs, setting(c, "g_arenasFile"))
+                                          : std::vector<Q3Arena>{};
   const Q3Ladder ladder = q3_ladder(arenas);
   const int level = ladder.level_of(report.map);
   const int skill = sv::q3_read_int(setting(c, "g_spSkill"));

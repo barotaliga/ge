@@ -8,6 +8,8 @@
 
 #include "check.hpp"
 #include "shooters_edge/q3/menu/q3_arenas.hpp"
+#include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 
 namespace sm = shooters_edge::menu;
 
@@ -60,4 +62,27 @@ TEST(a_list_cut_short_gives_what_it_held) {
   CHECK(sm::parse_q3_arenas("{ map \"q3dm2\" longname \"House").size() == 1);
   CHECK(sm::parse_q3_arenas("{ map").empty());
   CHECK(sm::parse_q3_arenas("").empty());
+}
+
+// The server's own main list (`g_arenasFile`) in place of the packs' scripts/arenas.txt; the arena
+// files are read after it either way.
+TEST(the_servers_own_main_list_stands_in_for_the_packs) {
+  const auto text = [](std::string_view s) { return std::vector<uint8_t>(s.begin(), s.end()); };
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"scripts/arenas.txt", text("{ map \"q3dm1\" }")},
+      {"scripts/mine.txt", text("{ map \"mymap\" }")},
+      {"scripts/extra.arena", text("{ map \"q3dm7\" }")}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+  const auto maps = [&sp](std::string_view list) {
+    std::string out;
+    for (const sm::Q3Arena& a : sm::read_q3_arenas(sp, list)) out += a.map + " ";
+    return out;
+  };
+  CHECK(maps("") == "q3dm1 q3dm7 ");
+  CHECK(maps("scripts/mine.txt") == "mymap q3dm7 ");
+  CHECK(maps("scripts/none.txt") == "q3dm7 ");  // a list the files lack: the arena files alone
 }

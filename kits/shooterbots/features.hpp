@@ -18,7 +18,7 @@
 // ge:keywords slopes counter backstep run-up runupkeys gapbuild curvekeys underway recipes chains
 // ge:keywords goal-chain retarget goal-change uturn turn-back reversal jumpfly run-up-dance gappast
 // ge:keywords lipjump airgap pilotcast aimhop airkeys airview chainhop airwall landwall airend
-// ge:keywords circlekeys
+// ge:keywords circlekeys itemworth winners-share
 // ge:keywords circleview circleaim leadwall leadmean leadarc airwalk airarc hopjump hopside noback
 // ge:keywords levelview hopopen fightway fight-way letgo aim-hold paceback retreatrun hide weapon-
 // ge:keywords hide nogoal tripkeep routetime fetch taker armour-taker pokestand button-shot
@@ -700,6 +700,10 @@ namespace ge::shooterbots {
 //   its force field, shot from the corridor through the room's south opening. Off for Quake's:
 //   e1m6 11/24 kills and 2/4 secrets without it, 7/24 and 0/4 with it (the shot button taken
 //   first, the secret on the ledge above it then missed). Judging for the matches.
+// - `itemworth`: AN EXPERT'S ITEM WEIGHTS TAKE THE MAP BOOK'S WINNERS' SHARES (knowledge.cpp
+//   `map_weights`, `ItemWorth`): an item the winning side takes more of across people's
+//   recordings weighs more (share / 0.5, held to 0.7..1.6), by duel or team. dm2 4on4 seeds 1-4,
+//   red with it: red-blue +5.0 a match against -6.0 without, red won 3 of 4. Judging.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -893,14 +897,15 @@ enum class Feature : uint8_t {
   airend,
   pressface,
   shotplace,
+  itemworth,
   trial,
 };
-constexpr size_t kFeatures = 192;
+constexpr size_t kFeatures = 193;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 
 struct Features {
-  uint64_t bits[3] = {0, 0, 0};  // room for 192, a bit a feature by its number
+  uint64_t bits[4] = {0, 0, 0, 0};  // room for 256, a bit a feature by its number
   constexpr bool operator[](Feature f) const {
     const auto k = static_cast<uint64_t>(f);
     return (bits[k >> 6] >> (k & 63)) & 1u;

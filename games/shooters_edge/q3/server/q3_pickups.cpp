@@ -25,6 +25,7 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <algorithm>
 #include <span>
+#include <string_view>
 
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -188,6 +189,10 @@ void q3_clear_registered_items(Q3Game& g) {
   // What everybody spawns with.
   q3_register_item(g, gc::q3_find_item(gc::kQ3ItemWeapon, gc::kQ3Machinegun));
   q3_register_item(g, gc::q3_find_item(gc::kQ3ItemWeapon, gc::kQ3Gauntlet));
+  // The harvest's cubes are never on the map, and always met.
+  if (g.set.game_type == gc::kQ3GameHarvester && g.set.team_arena)
+    for (const std::string_view cube : {"item_redcube", "item_bluecube"})
+      q3_register_item(g, gc::q3_find_item(cube, true));
 }
 
 void q3_save_registered_items(Q3Game& g) {
@@ -336,6 +341,10 @@ int32_t q3_drop_item(Q3Game& g, Q3Ent& from, int32_t item, float angle) {
   sh::Vec3f velocity = gc::q3_view_axes(angles).forward * 150.0f;
   velocity.z += 200.0f + q3_crandom(g) * 50.0f;
   return launch(g, item, gc::q3_vec(from.s.pos.base), velocity);
+}
+
+int32_t q3_launch_item(Q3Game& g, int32_t item, sh::Vec3f origin, sh::Vec3f velocity) {
+  return launch(g, item, origin, velocity);
 }
 
 void q3_run_item(Q3Game& g, Q3Ent& e) {

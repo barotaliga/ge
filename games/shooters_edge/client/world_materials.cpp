@@ -43,15 +43,17 @@ constexpr double kThingsLightReach = 0.5;
 // THE MODERN LOOK'S PACES (Material::pace): the classic look plays every material at its own
 // pace; the modern look's frame is lit and smooth, and a few of Quake III Arena's materials read
 // wrong at theirs there. The sky's clouds race across a sky lit as a real one (a fifth of their
-// pace); a torch's flame cycles in slow motion beside a fire that flickers (twice its pace, its
-// frames still crossfaded by its own waves); a rocket's or a grenade's fireball swells too slowly
-// for a blast (its frames at 1.6 times their pace, its ball's life the same share shorter:
-// q3_effect_meshes.cpp); the plasma gun's glowing coil churns too fast (half its pace).
+// pace); a flame cycles in slow motion beside a fire that flickers (2.5 times its pace, its
+// frames still crossfaded by its own waves); a fireball swells too slowly for a blast (a
+// rocket's frames at 2.4 times their pace, a grenade's at 2, each ball's life the same share
+// shorter: q3_effect_meshes.cpp); the plasma gun's glowing coil churns too fast (half its pace).
 float modern_pace(const br::Material& m) {
   if (m.sky) return 0.2f;
   const std::string_view name = m.name;
-  if (name.starts_with("textures/sfx/flame")) return 2.0f;
-  if (name == "rocketexplosion" || name == "grenadeexplosion") return 1.6f;
+  if (name.starts_with("textures/sfx/") && name.find("flame") != std::string_view::npos)
+    return 2.5f;
+  if (name == "rocketexplosion") return 2.4f;
+  if (name == "grenadeexplosion") return 2.0f;
   if (name == "models/weapons2/plasma/plasma_glo") return 0.5f;
   return 1.0f;
 }

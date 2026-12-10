@@ -16,6 +16,7 @@
 #include "shooter_loop_bench.hpp"
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/q1/net/qw_cheats.hpp"
+#include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace gn = ge::net;
@@ -107,7 +108,7 @@ TEST(classic_cheats_an_out_player_is_flagged_in_the_match_report) {
   }
   std::array<uint64_t, sh::kMaxClients> accounts{};
   accounts[1] = 42;
-  se::MatchTally t;
+  se::MatchTally t{&se::qw_stats_game()};
   world.time = 1;
   se::tally_frame(t, world, true, accounts);
   world.time = 30;

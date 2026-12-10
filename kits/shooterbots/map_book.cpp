@@ -24,6 +24,10 @@ std::span<const ItemRule> item_rules(const MapBook& book, std::string_view map) 
   return book.item_rules ? book.item_rules(map) : std::span<const ItemRule>{};
 }
 
+std::span<const ItemWorth> item_worths(const MapBook& book, std::string_view map) {
+  return book.item_worths ? book.item_worths(map) : std::span<const ItemWorth>{};
+}
+
 std::vector<NavTrick> nav_tricks(std::span<const RocketTrick> tricks) {
   std::vector<NavTrick> out;
   out.reserve(tricks.size());

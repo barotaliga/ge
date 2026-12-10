@@ -47,6 +47,14 @@ bool draw_screens_loading(const GameScreens& screens, ge::ui::DrawList& dl, std:
   return false;
 }
 
+bool draw_screens_joining(const GameScreens& screens, ge::ui::DrawList& dl,
+                          const std::optional<JoinShown>& shown, double t, int width, int height) {
+  if (!shown) return false;
+  for (const auto& s : screens)
+    if (s->draw_joining(dl, *shown, t, width, height)) return true;
+  return false;
+}
+
 GameScreen* draw_recorded_bar(const GameScreens& screens, ge::ui::DrawList& dl, const DemoState& ds,
                               const ge::hud::NetHistory* lag, int unanswered, double t, int width,
                               int height, std::string_view centre,
