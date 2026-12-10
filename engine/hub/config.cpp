@@ -122,7 +122,7 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
   integer(con, "hub_relays", &o.relays, 0, 64,
           "TV nodes the hub may start at once on other relays' broadcasts (0: none).");
   integer(con, "hub_relay_port", &o.relay_port, 1, 65400,
-          "The first port of those TV nodes; each takes two from here.");
+          "Where those TV nodes start: each one takes two numbers from here.");
   number(con, "hub_relay_idle", &o.relay_idle_s, 10, kAny,
          "Seconds one of them runs with no viewer before it is stopped.");
 }

@@ -21,9 +21,7 @@
 //   seproxy near --port=<p> --far=<host:port> --server=<host:port> [--copies=3]
 //   seproxy far --port=<p> --allow=<host[:port],...> | --open [--copies=3]
 //   setv --port=27900 --server=<host:stream port> [--server-password=<pw>] [--password=<pw>]
-//        [--delay=15] [--name=tv]   [--stream=<id>] one stream of a relay;
-//        [--web=<tcp port>] [--match-of=<server>] [--master=...] on our TV wire too, to game
-//        windows and browsers, as the match of that server (qw_relay_web.hpp)
+//        [--delay=15] [--name=tv] [--stream=<id>] [--web=<tcp port> --match-of=<server>]
 //   setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]
 //        a client recording played round and round to any QuakeWorld client, the oldest too,
 //        over plain protocol 28; a single-player one (.dem) converted for them; a multiview
