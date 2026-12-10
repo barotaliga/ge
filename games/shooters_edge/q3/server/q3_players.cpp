@@ -304,6 +304,11 @@ void q3_copy_to_body_queue(Q3Game& g, Q3Ent& e) {
   gc::Q3EntityState seen = e.s;
   seen.number = slot;
   seen.flags = gc::kQ3EfDead;
+  // A kamikaze's timer waits on the body now.
+  if (e.s.flags & gc::kQ3EfKamikaze) {
+    seen.flags |= gc::kQ3EfKamikaze;
+    q3_kamikaze_to_body(g, e.s.number, slot);
+  }
   seen.event = seen.loop_sound = seen.powerups = 0;
   seen.legs_anim = seen.torso_anim = lying_frame(seen.legs_anim);
   if (seen.ground_entity != gc::kQ3EntityNone) {
