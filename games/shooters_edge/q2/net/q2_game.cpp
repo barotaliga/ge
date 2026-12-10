@@ -1237,7 +1237,7 @@ void fill_status(const void* g, ge::net::Status& st) {
   st.keys.emplace_back("*game", "q2");
   if (!game.net) return;
   const Q2NetServer& s = *game.net;
-  st.mode = qw_mode(false, false, q2_public_slots(s));
+  st.mode = match_mode(false, false, q2_public_slots(s));
   st.max_players = q2_public_slots(s);
   for (int i = 0; i < q2_net_slots(s); i++) {
     const Q2NetClient& c = s.clients[i];

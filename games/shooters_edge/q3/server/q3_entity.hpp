@@ -90,6 +90,11 @@ enum class Q3Think : uint8_t {
   train_setup,       // a train finds its corners
   train_next,        // a train's wait at a corner is over
   team_return_flag,  // a dropped flag goes home
+  obelisk_regen,     // an obelisk grows back some health
+  obelisk_respawn,   // a destroyed obelisk stands again
+  mine_arm,          // a stuck mine starts watching
+  mine_burst,        // a mine goes off where it is
+  mine_on_player,    // a mine stuck on a player goes off on him
   podium_place,      // the single-player winners' stand is put before the view again
   podium_celebrate,  // the winner on the stand gestures
   podium_rest,       // the winner's gesture is over
@@ -107,6 +112,8 @@ enum class Q3Touch : uint8_t {
   plat_center,
   plat,
   button,
+  obelisk,       // a harvest's base: cubes brought in
+  mine_trigger,  // the room a mine watches
   count
 };
 
@@ -132,7 +139,7 @@ enum class Q3Use : uint8_t {
   count
 };
 
-enum class Q3Die : uint8_t { none, player, body, count };
+enum class Q3Die : uint8_t { none, player, body, obelisk, mine, count };
 enum class Q3Reached : uint8_t { none, mover, train, count };
 enum class Q3Blocked : uint8_t { none, door, count };
 

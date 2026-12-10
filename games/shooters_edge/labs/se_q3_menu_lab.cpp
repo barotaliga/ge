@@ -157,12 +157,29 @@ const Scene kScenes[] = {
      "GRAPHICS, the page's own tab, glows; the rows stand right of the tabs."},
     {"controls",
      {"options", "input", "controls"},
-     "c17",
+     "c3",
      false,
      false,
-     "CUSTOMIZE CONTROLS IN THE GAME'S ORDER",
-     "Show scores and use item first, the moves, a row for each weapon, the gesture, the chats.",
-     "GAUNTLET is focused; each row's keys stand in the value column."},
+     "CUSTOMIZE CONTROLS: LOOK",
+     "The game's four tabs at the left, LOOK open first: looking up and down, mouse look, center "
+     "view, zoom; DEFAULTS under them.",
+     "CENTER VIEW is focused; each row's keys stand in the value column; the four tabs dim."},
+    {"controls_shoot",
+     {"options", "input", "controls_shoot"},
+     "c18",
+     false,
+     false,
+     "CUSTOMIZE CONTROLS: SHOOT",
+     "SHOOT's tab: attack, the weapons stepped through, then a row for each weapon by number.",
+     "GAUNTLET is focused and reads 1; the weapons' keys by number."},
+    {"keydefaults",
+     {"options", "input", "controls", "keydefaults"},
+     "reset",
+     false,
+     false,
+     "THE CONTROLS' SET TO DEFAULTS?",
+     "DEFAULTS under the controls asks first: YES puts every key and the mouse's settings back.",
+     "The warning's two lines over YES; the BACK picture says NO."},
     {"defaults",
      {"options", "defaults"},
      "",
@@ -406,16 +423,29 @@ void run(gl::Lab& lab) {
     // PLAYER SETTINGS' name, as the page reads it from the setting when it opens.
     if (ui::Page* setup = menu.page("setup"); setup != nullptr)
       if (ui::Item* name = setup->find("name"); name != nullptr) name->entry = "Visor";
-    // CUSTOMIZE CONTROLS' keys, as the game's own config binds them (`refresh` reads the binds).
-    if (ui::Page* keys = menu.page("controls"); keys != nullptr) {
-      constexpr const char* kKeys[] = {
-          "TAB", "ENTER",     "SHIFT",      "UPARROW", "DOWNARROW", ",",      ".", "SPACE",
-          "C",   "LEFTARROW", "RIGHTARROW", "ALT",     "PGDN",      "DEL",    "/", "END",
-          "---", "1",         "2",          "3",       "4",         "5",      "6", "7",
-          "8",   "9",         "CTRL",       "[",       "]",         "MOUSE3", "T", "---"};
-      for (size_t i = 0; i < std::size(kKeys); i++)
-        if (ui::Item* row = keys->find("c" + std::to_string(i)); row != nullptr)
-          row->choices = {kKeys[i]};
+    // CUSTOMIZE CONTROLS' keys on every tab, as the game's own config binds them (`refresh` reads
+    // the binds).
+    {
+      constexpr std::pair<std::string_view, const char*> kKeys[] = {
+          {"+showscores", "TAB"},  {"+use", "ENTER"},        {"+speed", "SHIFT"},
+          {"+forward", "UPARROW"}, {"+back", "DOWNARROW"},   {"+moveleft", ","},
+          {"+moveright", "."},     {"+moveup", "SPACE"},     {"+movedown", "C"},
+          {"+left", "LEFTARROW"},  {"+right", "RIGHTARROW"}, {"+strafe", "ALT"},
+          {"+lookup", "PGDN"},     {"+lookdown", "DEL"},     {"+mlook", "/"},
+          {"centerview", "END"},   {"+attack", "CTRL"},      {"weapprev", "["},
+          {"weapnext", "]"},       {"+gesture", "MOUSE3"},   {"messagemode", "T"}};
+      const auto moves = sm::controls_of(sm::q3_menu());
+      for (const char* id : {"controls", "controls_move", "controls_shoot", "controls_misc"})
+        if (ui::Page* keys = menu.page(id); keys != nullptr)
+          for (size_t i = 0; i < moves.size(); i++)
+            if (ui::Item* row = keys->find("c" + std::to_string(i)); row != nullptr) {
+              std::string key = "---";
+              for (const auto& [command, k] : kKeys)
+                if (command == moves[i].command) key = k;
+              if (moves[i].command.starts_with("weapon "))
+                key = std::string(moves[i].command.substr(7));
+              row->choices = {key};
+            }
     }
     // CHOOSE LEVEL's rows, as the arena lists fill them.
     if (ui::Page* single = menu.page("single"); single != nullptr) {

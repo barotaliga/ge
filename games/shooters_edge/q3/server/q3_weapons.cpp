@@ -48,8 +48,8 @@ namespace {
 constexpr float kTrailBeside = 4, kTrailBelow = -1;  // a rail's trail starts nearer the drawn gun
 constexpr int32_t kNoMark = 255;                     // a rail's end that leaves no explosion
 constexpr float kPlayerTop = 32;                     // a standing player's box over his place
-constexpr std::string_view kMissileNames[gc::kQ3WeaponCount] = {
-    "", "", "", "", "grenade", "rocket", "", "", "plasma", "bfg", "hook"};
+constexpr std::string_view kMissileNames[gc::kQ3TeamArenaWeaponCount] = {
+    "", "", "", "", "grenade", "rocket", "", "", "plasma", "bfg", "hook", "nail", "prox mine", ""};
 
 bool takes_mark(const gc::Q3Trace& hit) { return !(hit.surface_flags & gc::kQ3SurfNoImpact); }
 bool is_flesh(const Q3Ent& e) { return e.take_damage && e.is_client; }
@@ -406,6 +406,7 @@ void strike(Q3Game& g, Q3Ent& m, gc::Q3Trace hit) {
                .knock = m.knock});
   }
   if (m.s.weapon == gc::kQ3GrapplingHook) return land_hook(g, m, hit, other);
+  if (m.s.weapon == gc::kQ3ProxLauncher) return q3_mine_land(g, m, hit, other);
 
   const int32_t facing = q3_dir_byte(hit.normal);
   if (is_flesh(other)) {
@@ -813,7 +814,9 @@ void q3_fire_weapon(Q3Game& g, Q3Ent& e) {
     shot.hits = g.set.wear->hits;
     return fire_worn(shot, *worn, weapon);
   }
-  if (weapon != gc::kQ3Gauntlet && weapon != gc::kQ3GrapplingHook) ++shot.c.accuracy_shots;
+  if (weapon != gc::kQ3Gauntlet && weapon != gc::kQ3GrapplingHook)
+    shot.c.accuracy_shots += weapon == gc::kQ3Nailgun ? gc::kQ3NailCount : 1;
+  const float harm = shot.quad ? g.set.quad_factor : 1;
   switch (arm.shot) {
     case gc::Q3Shot::bullet:
       return fire_bullet(shot, arm);
@@ -827,11 +830,22 @@ void q3_fire_weapon(Q3Game& g, Q3Ent& e) {
       return fire_missile(shot, weapon);
     case gc::Q3Shot::hook:
       return fire_hook(shot);
+    case gc::Q3Shot::nails:
+      return q3_fire_nails(g, e, shot.muzzle, shot.aim, harm);
+    case gc::Q3Shot::mine:
+      return q3_fire_mine(g, e, shot.muzzle, shot.aim.forward, harm);
     case gc::Q3Shot::melee:  // the gauntlet hurts while it is held, not when it "fires"
     case gc::Q3Shot::none:
       return;
   }
 }
+
+Q3Ent& q3_launch_on(Q3Game& g, Q3Ent& owner, int32_t weapon, const gc::Q3Trajectory& path,
+                    const gc::Q3Missile& row) {
+  return launch(g, owner, weapon, path, row);
+}
+
+void q3_missile_time_out(Q3Game& g, Q3Ent& m) { time_out(g, m); }
 
 Q3Ent& q3_launch_missile(Q3Game& g, Q3Ent& owner, int32_t weapon, sh::Vec3f start, sh::Vec3f aim) {
   return launch(g, owner, weapon, gc::q3_throw(weapon, start, aim, g.level.time));
@@ -906,7 +920,8 @@ void q3_run_missile(Q3Game& g, Q3Ent& m) {
   // Another game's missile meets a player in its own set's box.
   const auto sweep_to = [&](sh::Vec3f end) {
     if (m.hits != nullptr) return q3_shot_trace(g, *m.hits, m.r.origin, end, m.r.owner);
-    return q3_trace(g.space, g.ents, m.r.origin, m.r.mins, m.r.maxs, end, m.r.owner, m.clip_mask);
+    return q3_trace(g.space, g.ents, m.r.origin, m.r.mins, m.r.maxs, end, q3_missile_pass(m),
+                    m.clip_mask);
   };
   gc::Q3Trace hit = sweep_to(gc::q3_at(m.s.pos, g.level.time));
   if (hit.start_solid || hit.all_solid) {
@@ -926,11 +941,13 @@ void q3_run_missile(Q3Game& g, Q3Ent& m) {
     strike(g, m, hit);
     if (m.s.type != gc::kQ3KindMissile) return;
   }
+  q3_mine_left_owner(g, m);
   if (m.lasers_at != 0 && g.level.time >= m.lasers_at) ball_lasers(g, m);
   q3_run_think(g, m);
 }
 
 void q3_weapons_think(Q3Game& g, Q3Ent& e) {
+  if (e.s.weapon == gc::kQ3ProxLauncher) return q3_mine_think(g, e);  // Team Arena's mines
   if (e.think == Q3Think::missile_explode) return time_out(g, e);
   // A hook still flying when its time is up is lost; a landed one follows whom it caught, once.
   if (e.s.type != gc::kQ3KindGrapple) return q3_weapon_hook_free(g, e);

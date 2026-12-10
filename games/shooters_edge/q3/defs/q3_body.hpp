@@ -217,6 +217,7 @@ inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
                                                      : kQ3PowerNone;
         return theirs != kQ3PowerNone && item.tag == theirs && ps.powerups[kQ3PowerNeutralFlag];
       }
+      if (game_type == kQ3GameHarvester) return true;  // a cube, whichever side's
       if (game_type != kQ3GameCaptureTheFlag) return false;
       // The other team's flag always; one's own only where it fell, or at its base while
       // carrying the other's (the capture).

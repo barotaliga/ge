@@ -1051,7 +1051,7 @@ const Entry* find_entry(std::string_view page, std::string_view id, const MenuTa
 
 std::string_view bind_command(const MenuTable& table, std::string_view page,
                               std::string_view item) {
-  if (page == "controls") {
+  if (is_controls_page(page)) {
     const Control* c = control_of(item, controls_of(table));
     return c != nullptr ? c->command : std::string_view();
   }
@@ -1093,6 +1093,28 @@ std::string_view pack_row_folder(std::string_view page, std::string_view item) {
 ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
                         std::span<const std::string> packs) {
   ge::ui::Menu m;
+  // A table's row as the page's item.
+  const auto item_of = [](const Entry& e) {
+    ge::ui::Item it{.id = std::string(e.id), .text = std::string(e.text), .kind = e.kind};
+    it.hint = std::string(e.hint);
+    it.opens = std::string(e.opens);
+    it.entry = std::string(e.starts);
+    it.prominent = e.page == "host" && e.id == "start";
+    for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
+    for (size_t i = 0; e.kind == ItemKind::choice && !e.starts.empty() && i < e.choices.size(); i++)
+      if (e.choices[i].text == e.starts) it.choice = static_cast<int>(i);
+    if (!e.bind.empty()) {  // a key row: its keys are its one choice
+      it.kind = ItemKind::choice;
+      it.choices = {"???"};
+      if (it.hint.empty()) it.hint = "Press Enter to change, Backspace to clear";
+    }
+    it.min = e.min, it.max = e.max, it.step = e.step, it.unit = std::string(e.unit);
+    if (e.reversed) {  // shown 0 to 100 %, the cvar's max at 0 and its min at 100
+      it.min = 0, it.max = 100, it.unit = "%";
+      it.step = 100 * e.step / (e.max - e.min);
+    }
+    return it;
+  };
   for (const PageTitle& p : table.pages) {
     const std::string_view id = p.id;
     ge::ui::Page& page = m.add_page(std::string(id), std::string(p.title));
@@ -1103,39 +1125,32 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
       if (const std::string_view folder = pack_row_folder(e.page, e.id);
           !folder.empty() && std::find(packs.begin(), packs.end(), folder) == packs.end())
         continue;  // the pack is not installed
-      ge::ui::Item it{.id = std::string(e.id), .text = std::string(e.text), .kind = e.kind};
-      it.hint = std::string(e.hint);
-      it.opens = std::string(e.opens);
-      it.entry = std::string(e.starts);
-      it.prominent = e.page == "host" && e.id == "start";
-      for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
-      for (size_t i = 0; e.kind == ItemKind::choice && !e.starts.empty() && i < e.choices.size();
-           i++)
-        if (e.choices[i].text == e.starts) it.choice = static_cast<int>(i);
-      if (!e.bind.empty()) {  // a key row: its keys are its one choice
-        it.kind = ItemKind::choice;
-        it.choices = {"???"};
-        if (it.hint.empty()) it.hint = "Press Enter to change, Backspace to clear";
-      }
-      it.min = e.min, it.max = e.max, it.step = e.step, it.unit = std::string(e.unit);
-      if (e.reversed) {  // shown 0 to 100 %, the cvar's max at 0 and its min at 100
-        it.min = 0, it.max = 100, it.unit = "%";
-        it.step = 100 * e.step / (e.max - e.min);
-      }
-      page.items.push_back(std::move(it));
+      page.items.push_back(item_of(e));
     }
   }
   {
-    ge::ui::Page& page = m.add_page("controls", "CUSTOMIZE CONTROLS");
+    // One page, or one a tab in the order the tabs first come, each led by every tab's row.
     const std::span<const Control> moves = controls_of(table);
-    for (size_t i = 0; i < moves.size(); i++) {
-      ge::ui::Item it{
-          .id = control_id(i), .text = std::string(moves[i].text), .kind = ItemKind::choice};
-      it.hint = "ENTER, then the key for it. BACKSPACE clears it; a third key replaces both.";
-      it.choices = {"---"};
-      page.items.push_back(std::move(it));
+    const std::vector<std::string_view> tabs = controls_tabs(moves);
+    for (size_t t = 0; t < tabs.size(); t++) {
+      ge::ui::Page& page = m.add_page(controls_tab_page(tabs[t], t == 0), "CUSTOMIZE CONTROLS");
+      if (tabs.size() > 1)
+        for (size_t k = 0; k < tabs.size(); k++)
+          page.items.push_back({.id = std::string(kTabPrefix) + controls_tab_page(tabs[k], k == 0),
+                                .text = std::string(tabs[k]),
+                                .hint = "Another set of the controls."});
+      for (size_t i = 0; i < moves.size(); i++) {
+        if (moves[i].tab != tabs[t]) continue;
+        ge::ui::Item it{
+            .id = control_id(i), .text = std::string(moves[i].text), .kind = ItemKind::choice};
+        it.hint = "ENTER, then the key for it. BACKSPACE clears it; a third key replaces both.";
+        it.choices = {"---"};
+        page.items.push_back(std::move(it));
+      }
+      for (const Entry& e : table.entries)  // the game's own rows under the moves, on every tab
+        if (e.page == "controls") page.items.push_back(item_of(e));
+      page.items.push_back({.id = "back", .text = "BACK", .kind = ItemKind::back});
     }
-    page.items.push_back({.id = "back", .text = "BACK", .kind = ItemKind::back});
   }
   for (const auto& [id, title] : kSlotPages) {
     ge::ui::Page& page = m.add_page(id, title);
@@ -1410,7 +1425,10 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop())
       page->focus = -1;  // the menu moves it to the first stop
   }
-  if (ge::ui::Page* page = menu.page("controls"); page != nullptr) {
+  const std::vector<std::string_view> tabs = controls_tabs(controls_of(table_of(host)));
+  for (size_t t = 0; t < tabs.size(); t++) {
+    ge::ui::Page* page = menu.page(controls_tab_page(tabs[t], t == 0));
+    if (page == nullptr) continue;
     for (ge::ui::Item& it : page->items) {
       if (it.kind == ItemKind::back) {
         it.disabled = hide_back;
@@ -1492,7 +1510,7 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
         fill_load_config(*files, config_files(con, host.files));
     if (config_event(e, menu, con)) return Outcome::none;
   }
-  if (e.page == "controls") {
+  if (is_controls_page(e.page)) {
     return e.kind == ge::ui::EventKind::changed &&
                    control_of(e.item, controls_of(table_of(host))) != nullptr
                ? Outcome::bind_key
@@ -1661,6 +1679,10 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       rest.remove_prefix(shut + 1);
     }
     con.execute(line);
+    if (entry->answers) {
+      menu.close();
+      return Outcome::none;
+    }
     // A page that stays up shows what its line changed: the game's own rows filled again.
     if (!entry->closes)
       if (const auto fill = table_of(host).fill) fill(host, *page);

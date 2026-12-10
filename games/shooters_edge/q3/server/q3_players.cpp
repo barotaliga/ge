@@ -44,7 +44,7 @@ constexpr int32_t kBodyRestsMs = 5000, kBodyGoneMs = 6500;  // a corpse lies, th
 constexpr int32_t kLungsMs = 12000;
 constexpr int32_t kStartHoldMs = 100;
 // Every weapon's bit but the one for no weapon.
-constexpr uint32_t kRealWeapons = (1u << static_cast<uint32_t>(gc::kQ3WeaponCount)) - 2u;
+constexpr uint32_t kRealWeapons = (1u << static_cast<uint32_t>(gc::kQ3TeamArenaWeaponCount)) - 2u;
 
 bool would_telefrag(Q3Game& g, const Q3Ent& spot) {
   const sh::Vec3f at = gc::q3_vec(spot.s.origin);
@@ -589,6 +589,7 @@ void q3_client_disconnect(Q3Game& g, int32_t n) {
     Q3Ent& flash = q3_temp_entity(g, gc::q3_vec(c.ps.origin), gc::kQ3EvPlayerTeleportOut);
     flash.s.client = e.s.client;
     q3_toss_client_items(g, e);
+    if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, e);
   }
 
   q3_log(g, "ClientDisconnect: " + std::to_string(n));

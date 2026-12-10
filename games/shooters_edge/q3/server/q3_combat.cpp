@@ -98,7 +98,7 @@ int32_t weapon_left(const Q3Ent& self, const Q3Client& c) {
   int32_t weapon = self.s.weapon;
   if (common(weapon)) {
     if (c.ps.weapon_state == gc::kQ3WeaponDropping) weapon = c.pers.cmd.weapon;
-    if (weapon >= gc::kQ3WeaponCount) return gc::kQ3WeaponNone;
+    if (weapon >= gc::kQ3TeamArenaWeaponCount) return gc::kQ3WeaponNone;
     if (!(c.ps.stats[gc::kQ3StatWeapons] & (1 << weapon))) return gc::kQ3WeaponNone;
   }
   const bool worth = weapon > gc::kQ3Machinegun && !common(weapon) && c.ps.ammo[weapon];
@@ -117,12 +117,14 @@ struct Death {
 
 // How each means of death is written in the match's log.
 constexpr std::string_view kMeansLogged[gc::kQ3MeansCount] = {
-    "MOD_UNKNOWN", "MOD_SHOTGUN",        "MOD_GAUNTLET",     "MOD_MACHINEGUN",
-    "MOD_GRENADE", "MOD_GRENADE_SPLASH", "MOD_ROCKET",       "MOD_ROCKET_SPLASH",
-    "MOD_PLASMA",  "MOD_PLASMA_SPLASH",  "MOD_RAILGUN",      "MOD_LIGHTNING",
-    "MOD_BFG",     "MOD_BFG_SPLASH",     "MOD_WATER",        "MOD_SLIME",
-    "MOD_LAVA",    "MOD_CRUSH",          "MOD_TELEFRAG",     "MOD_FALLING",
-    "MOD_SUICIDE", "MOD_TARGET_LASER",   "MOD_TRIGGER_HURT", "MOD_GRAPPLE"};
+    "MOD_UNKNOWN", "MOD_SHOTGUN",        "MOD_GAUNTLET",       "MOD_MACHINEGUN",
+    "MOD_GRENADE", "MOD_GRENADE_SPLASH", "MOD_ROCKET",         "MOD_ROCKET_SPLASH",
+    "MOD_PLASMA",  "MOD_PLASMA_SPLASH",  "MOD_RAILGUN",        "MOD_LIGHTNING",
+    "MOD_BFG",     "MOD_BFG_SPLASH",     "MOD_WATER",          "MOD_SLIME",
+    "MOD_LAVA",    "MOD_CRUSH",          "MOD_TELEFRAG",       "MOD_FALLING",
+    "MOD_SUICIDE", "MOD_TARGET_LASER",   "MOD_TRIGGER_HURT",   "MOD_GRAPPLE",
+    "MOD_NAIL",    "MOD_CHAINGUN",       "MOD_PROXIMITY_MINE", "MOD_KAMIKAZE",
+    "MOD_JUICED"};
 
 // Everyone is told who died, by whom and how, and the log keeps it.
 void announce(const Death& d) {
@@ -138,7 +140,7 @@ void announce(const Death& d) {
   gc::Q3EntityState& s = notice.s;
   s.other_entity2 = d.killer;
   s.other_entity = d.self.s.number;
-  s.event_parm = d.means;
+  s.event_parm = gc::q3_means_told(d.means, d.g.set.team_arena);
 }
 
 // One down for a suicide, a team kill or the world's doing; one up for a kill, with its awards.
@@ -228,7 +230,8 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
   const gc::Q3Target shield{
       .noclip = c.noclip,
       .no_knockback = (target.flags & kQ3FlNoKnockback) != 0,
-      .shielded = (target.flags & kQ3FlGodMode) || (mate && !own && !g.set.friendly_fire),
+      .shielded = (target.flags & kQ3FlGodMode) || (mate && !own && !g.set.friendly_fire) ||
+                  q3_mine_spares(g, target, hit),
   };
   const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, push_scale);
   // The caller's direction comes back at unit length (scaled once, as the push was), unless the
@@ -307,7 +310,7 @@ void q3_add_score(Q3Game& g, Q3Ent& e, sh::Vec3f origin, int32_t score) {
 void q3_toss_client_items(Q3Game& g, Q3Ent& self) {
   const Q3Client& c = g.client_of(self);
   if (const int32_t weapon = weapon_left(self, c))
-    q3_drop_item(g, self, gc::q3_find_item(gc::kQ3ItemWeapon, weapon), 0);
+    q3_drop_item(g, self, gc::q3_find_item(gc::kQ3ItemWeapon, weapon, true), 0);
   if (g.set.game_type == gc::kQ3GameTeam) return;
   // The powers still running, fanned out, each with the time it had left.
   float angle = kPowerFan;
@@ -339,6 +342,7 @@ void q3_die_player(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
 
   mark_near_capture(g, c, d.by);
   if (c.hook >= 0) q3_weapon_hook_free(g, g.ents[c.hook]);
+  q3_mine_dies_with(g, self);
   c.ps.move_type = gc::kQ3MoveDead;
   announce(d);
   self.enemy = attacker;
@@ -355,6 +359,7 @@ void q3_die_player(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
     send_flag_home(g, c, false);
   else
     q3_toss_client_items(g, self);
+  if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, self);
 
   // The scores, for the dead and for whoever watches him.
   q3_send_scores(g, self);
@@ -378,12 +383,16 @@ void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit) {
     return;
   }
   Q3Ent& by = g.ents[attacker];
+  if (g.set.game_type == gc::kQ3GameObelisk && q3_obelisk_spared(g, target, by)) return;
   const int32_t take =
       target.is_client ? strike_player(g, target, by, hit) : strike_thing(g, target, by, hit);
   if (!take) return;
   target.health -= take;
   if (target.is_client) g.client_of(target).ps.stats[gc::kQ3StatHealth] = target.health;
-  if (target.health > 0) return;
+  if (target.health > 0) {
+    if (target.die == Q3Die::obelisk) q3_obelisk_pain(g, target, attacker, take);
+    return;
+  }
   if (target.is_client) target.flags |= kQ3FlNoKnockback;
   target.health = std::max(target.health, kLeastHealth);
   target.enemy = attacker;
