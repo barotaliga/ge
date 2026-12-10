@@ -21,10 +21,12 @@
 #include "shooters_edge/q1/net/qw_match_record.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/client/q3_loading.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "vfs/search.hpp"
@@ -539,6 +541,13 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     if (e.kind == Q3ClientEvent::Kind::game_state) {
       const auto& strings = end.stream.game.strings;
       q.loading = q3_info_value(strings[size_t(kQ3CsServerInfo)], "mapname");
+      // What the loading picture says of the level: the server's, unless it is the window's own.
+      client::q3_loading_told() = {.map = q.loading,
+                                   .server_info = strings[size_t(kQ3CsServerInfo)],
+                                   .system_info = strings[size_t(kQ3CsSystemInfo)],
+                                   .motd = strings[size_t(server::kQ3CsMotd)],
+                                   .message = strings[size_t(server::kQ3CsMessage)],
+                                   .local = r.own_server};
       // A new level: the old one's brushes are the window's to drop, and the server's step and
       // footsteps are told again.
       q.tracer.reset();

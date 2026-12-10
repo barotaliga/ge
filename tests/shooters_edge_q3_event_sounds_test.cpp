@@ -109,6 +109,10 @@ TEST(an_item_sounds_as_its_row_says_and_a_global_one_at_the_listener) {
   CHECK(mega > 0);
   auto c = cues(gc::kQ3EvItemPickup, mega);
   CHECK(c.size() == 1 && c[0].name == "items/m_health.wav" && c[0].from == cl::Q3CueFrom::entity);
+  // A power taken: its own sound comes with its global event; the taker's own is the plain one.
+  const int32_t quad = gc::q3_find_item("item_quad");
+  CHECK(quad > 0);
+  CHECK(cues(gc::kQ3EvItemPickup, quad)[0].name == "items/n_health.wav");
   c = cues(gc::kQ3EvGlobalItemPickup, mega);
   CHECK(c.size() == 1 && c[0].from == cl::Q3CueFrom::listener);
   CHECK(cues(gc::kQ3EvItemPickup, 0).empty() && cues(gc::kQ3EvItemPickup, 9999).empty());
