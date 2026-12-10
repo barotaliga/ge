@@ -66,7 +66,14 @@ struct Q3Predict {
   // The clocks of another game's weapons in the slots (the server's `sv_wear`, its system info;
   // q3/server/q3_worn_arms.hpp), null: the game's own.
   const ge::classic::Q3WornClock* worn = nullptr;
+  // A miss is glided away over `error_decay_ms` of drawing (the game's own setting; 0: none, the
+  // answer drawn at once): the error drawn shrinks in a straight line from all of it at the miss
+  // to none, and a miss inside the glide adds to what is left of the last. `smooth.correction`
+  // holds the part drawn this frame; `clock_ms` is the drawing's own clock.
   ge::shooter::Smoothing smooth;
+  int32_t error_decay_ms = 100;
+  ge::shooter::Vec3f error;
+  double error_ms = 0, clock_ms = 0;
 
   ge::classic::Q3PlayerState state =
       {};                     // the newest prediction (the snapshot's when not predicted)
