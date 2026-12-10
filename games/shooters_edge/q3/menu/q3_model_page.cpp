@@ -53,6 +53,23 @@ std::string worn(const Host& host) {
   return look_value(book, model, skin, book.skin);
 }
 
+// The player's name as the page writes it: the colour marks (^ and the character after it) and
+// what cannot be printed dropped, fifteen characters at most.
+std::string player_name(const Host& host) {
+  std::string value;
+  if (host.console != nullptr)
+    if (const ge::console::Cvar* c = host.console->cvars().find("name")) value = c->value;
+  std::string out;
+  for (size_t i = 0; i < value.size() && out.size() < 15; ++i) {
+    if (value[i] == '^' && i + 1 < value.size()) {
+      ++i;
+      continue;
+    }
+    if (value[i] >= ' ' && value[i] < 127) out += value[i];
+  }
+  return out;
+}
+
 }  // namespace
 
 void q3_fill_model_page(const Host& host, ge::ui::Page& page) {
@@ -65,6 +82,7 @@ void q3_fill_model_page(const Host& host, ge::ui::Page& page) {
   shown.seated.clear();
   shown.picked = worn(host);
   shown.names = false;
+  shown.player = player_name(host);
   for (size_t k = 0; k < kShown; k++) {
     const size_t n = first + k;
     const std::string look = n < all.size() ? all[n] : std::string();
