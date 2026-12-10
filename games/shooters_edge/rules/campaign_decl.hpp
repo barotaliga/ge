@@ -10,8 +10,11 @@
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <string_view>
 
+#include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
 #include "shooters_edge/rules/common_decl.hpp"
 
 namespace shooters_edge::server::rules::campaign {
@@ -300,6 +303,17 @@ enum Fd : uint8_t { SE_COMMON_FIELDS(SE_X) SE_CAMPAIGN_FIELDS(SE_X) kFieldCount 
 #define SE_X(name, ...) s_##name,
 enum St : uint16_t { SE_RULES_STRINGS(SE_X) kStringCount };
 #undef SE_X
+#define SE_X(name, text) std::string_view{text},
+// Every entry is its own literal (the list is long and alike, which the comma check misreads).
+// NOLINTNEXTLINE(bugprone-suspicious-missing-comma)
+inline constexpr std::string_view kStText[] = {SE_RULES_STRINGS(SE_X)};
+#undef SE_X
+// A string by its text (a table's model or sound); kStringCount when the rules have none such.
+constexpr St st_of(std::string_view text) {
+  for (size_t k = 0; k < std::size(kStText); k++)
+    if (kStText[k] == text) return static_cast<St>(k);
+  return kStringCount;
+}
 #define SE_X(name, ...) fn_##name,
 enum Fn : uint16_t {
   SE_COMMON_FUNCTIONS(SE_X) SE_CAMPAIGN_FUNCTIONS(SE_X) SE_CAMPAIGN_CALLS(SE_X) kFunctionCount
@@ -381,6 +395,10 @@ void aim_along(A& q, Vec3 dir);
 int32_t monster_missile(A& q, int32_t mdl, float spd, float points, float lob);
 void flinch(A& q, Fn again, float steps);
 void monster_kind(A& q, St sight, St death, St head, float gib_health, float walk, float run);
+// A kind of Quake's by its row (q1/defs/q1_monster_kinds.hpp): `begin` precaches what it uses and
+// sets its calls, its death and its frames; `start` puts it in the world by its body.
+void q1_kind_begin(A& q, const ge::classic::Q1MonsterKind& k);
+void q1_kind_start(A& q, const ge::classic::Q1MonsterKind& k);
 void lands_no_flag(A& q, int32_t e);
 // campaign_q2_kinds: Quake II's monsters decide by Quake II's mind
 // (games/shooters_edge/q2/defs/q2_monster_mind.hpp)

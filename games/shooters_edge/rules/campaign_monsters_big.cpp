@@ -14,11 +14,9 @@
 
 namespace shooters_edge::server::rules::campaign {
 
-namespace {
+namespace gc = ge::classic;
 
-void precache_sounds(A& q, std::initializer_list<St> list) {
-  for (St s : list) q.precache_sound(q.s(s));
-}
+namespace {
 
 bool on_ground(A& q) { return band(q.f(q.self(), q.L.f.flags), kFlOnground) != 0; }
 
@@ -117,26 +115,14 @@ void demon_pain(A& q) {
 
 void monster_demon1(A& q) {
   if (no_monsters_here(q)) return;
-  q.precache_model(q.s(s_demon_mdl));
-  q.precache_model(q.s(s_h_demon_mdl));
-  precache_sounds(q, {s_demon_ddeath_wav, s_demon_dhit2_wav, s_demon_djump_wav, s_demon_dpain1_wav,
-                      s_demon_idle1_wav, s_demon_sight2_wav, s_demon_dland2_wav});
-  monster_kind(q, s_demon_sight2_wav, s_demon_ddeath_wav, s_h_demon_mdl, -80, 8, 20);
+  const gc::Q1MonsterKind& k = *gc::q1_monster("monster_demon1");
+  q1_kind_begin(q, k);
   const int32_t me = q.self();
   q.set_i(me, f_th_melee, q.fn(fn_demon_melee));
   q.set_i(me, f_th_check, q.fn(fn_demon_check));
   q.set_i(me, f_th_pain, q.fn(fn_demon_pain));
   q.set_i(me, f_th_die, q.fn(fn_monster_die));
-  set_frames(q, f_fr_stand, 0, 12);
-  set_frames(q, f_fr_walk, 13, 20);
-  set_frames(q, f_fr_run, 21, 26);
-  set_frames(q, f_fr_melee, 54, 68);
-  set_frames(q, f_fr_leap, 27, 38);
-  set_frames(q, f_fr_pain, 39, 44);
-  set_frames(q, f_fr_death, 45, 53);
-  q.set_f(me, f_death_solid, 5);
-  q.set_i(me, f_gib_model, q.s(s_gib1_mdl));
-  walkmonster_start(q, q.s(s_demon_mdl), 300, {-32, -32, -24}, {32, 32, 64});
+  q1_kind_start(q, k);
 }
 
 // THE GIANT (monster_shambler): 600 health, claws, lightning; blasts do it half. A swipe (3
@@ -210,27 +196,14 @@ void shambler_pain(A& q) {
 
 void monster_shambler(A& q) {
   if (no_monsters_here(q)) return;
-  q.precache_model(q.s(s_shambler_mdl));
-  q.precache_model(q.s(s_h_shams_mdl));
-  precache_sounds(q, {s_shambler_sattck1_wav, s_shambler_sboom_wav, s_shambler_sdeath_wav,
-                      s_shambler_shurt2_wav, s_shambler_sidle_wav, s_shambler_ssight_wav,
-                      s_shambler_melee1_wav, s_shambler_melee2_wav, s_shambler_smack_wav});
-  monster_kind(q, s_shambler_ssight_wav, s_shambler_sdeath_wav, s_h_shams_mdl, -60, 8, 20);
+  const gc::Q1MonsterKind& k = *gc::q1_monster("monster_shambler");
+  q1_kind_begin(q, k);
   const int32_t me = q.self();
-  q.set_f(me, f_blast_share, 0.5f);
   q.set_i(me, f_th_melee, q.fn(fn_shambler_melee));
   q.set_i(me, f_th_missile, q.fn(fn_shambler_missile));
   q.set_i(me, f_th_pain, q.fn(fn_shambler_pain));
   q.set_i(me, f_th_die, q.fn(fn_monster_die));
-  set_frames(q, f_fr_stand, 0, 16);
-  set_frames(q, f_fr_walk, 17, 28);
-  set_frames(q, f_fr_run, 29, 34);
-  set_frames(q, f_fr_melee, 35, 46);
-  set_frames(q, f_fr_missile, 65, 76);
-  set_frames(q, f_fr_pain, 77, 82);
-  set_frames(q, f_fr_death, 83, 93);
-  q.set_f(me, f_death_solid, 2);
-  walkmonster_start(q, q.s(s_shambler_mdl), 600, {-32, -32, -24}, {32, 32, 64});
+  q1_kind_start(q, k);
 }
 
 // THE CASTER (monster_shalrath): 400 health, a homing ball. The ball turns toward its target
@@ -296,24 +269,13 @@ void caster_pain(A& q) {
 
 void monster_shalrath(A& q) {
   if (no_monsters_here(q)) return;
-  q.precache_model(q.s(s_shalrath_mdl));
-  q.precache_model(q.s(s_h_shal_mdl));
-  q.precache_model(q.s(s_v_spike_mdl));
-  precache_sounds(
-      q, {s_shalrath_attack_wav, s_shalrath_attack2_wav, s_shalrath_death_wav, s_shalrath_idle_wav,
-          s_shalrath_pain_wav, s_shalrath_sight_wav, s_weapons_r_exp3_wav});
-  monster_kind(q, s_shalrath_sight_wav, s_shalrath_death_wav, s_h_shal_mdl, -90, 6, 6);
+  const gc::Q1MonsterKind& k = *gc::q1_monster("monster_shalrath");
+  q1_kind_begin(q, k);
   const int32_t me = q.self();
   q.set_i(me, f_th_missile, q.fn(fn_caster_missile));
   q.set_i(me, f_th_pain, q.fn(fn_caster_pain));
   q.set_i(me, f_th_die, q.fn(fn_monster_die));
-  set_frames(q, f_fr_stand, 23, 34);
-  set_frames(q, f_fr_walk, 23, 34);
-  set_frames(q, f_fr_run, 23, 34);
-  set_frames(q, f_fr_missile, 0, 10);
-  set_frames(q, f_fr_pain, 11, 15);
-  set_frames(q, f_fr_death, 16, 22);
-  walkmonster_start(q, q.s(s_shalrath_mdl), 400, {-32, -32, -24}, {32, 32, 64});
+  q1_kind_start(q, k);
 }
 
 // THE TROOPER (monster_enforcer): 80 health, laser bolts. Aiming, two bolts (600, 15 each) a step
@@ -354,36 +316,13 @@ void enforcer_pain(A& q) {
 
 void monster_enforcer(A& q) {
   if (no_monsters_here(q)) return;
-  q.precache_model(q.s(s_enforcer_mdl));
-  q.precache_model(q.s(s_h_mega_mdl));
-  q.precache_model(q.s(s_laser_mdl));
-  precache_sounds(
-      q, {s_enforcer_death1_wav, s_enforcer_enfire_wav, s_enforcer_enfstop_wav,
-          s_enforcer_idle1_wav, s_enforcer_pain1_wav, s_enforcer_pain2_wav, s_enforcer_sight1_wav,
-          s_enforcer_sight2_wav, s_enforcer_sight3_wav, s_enforcer_sight4_wav});
-  const float r = q.random();  // one of four sight calls
-  St sight = s_enforcer_sight4_wav;
-  if (r < 0.25f)
-    sight = s_enforcer_sight1_wav;
-  else if (r < 0.5f)
-    sight = s_enforcer_sight2_wav;
-  else if (r < 0.75f)
-    sight = s_enforcer_sight3_wav;
-  monster_kind(q, sight, s_enforcer_death1_wav, s_h_mega_mdl, -35, 2, 14);
+  const gc::Q1MonsterKind& k = *gc::q1_monster("monster_enforcer");
+  q1_kind_begin(q, k);
   const int32_t me = q.self();
   q.set_i(me, f_th_missile, q.fn(fn_enforcer_missile));
   q.set_i(me, f_th_pain, q.fn(fn_enforcer_pain));
   q.set_i(me, f_th_die, q.fn(fn_monster_die));
-  set_frames(q, f_fr_stand, 0, 6);
-  set_frames(q, f_fr_walk, 7, 22);
-  set_frames(q, f_fr_run, 23, 30);
-  set_frames(q, f_fr_missile, 31, 40);
-  set_frames(q, f_fr_pain, 66, 69);
-  set_frames(q, f_fr_death, 41, 54);
-  set_frames(q, f_fr_death2, 55, 65);
-  q.set_f(me, f_death_solid, 2);
-  q.set_f(me, f_drop_ammo, kDropCells);
-  walkmonster_start(q, q.s(s_enforcer_mdl), 80, {-16, -16, -24}, {16, 16, 40});
+  q1_kind_start(q, k);
 }
 
 // THE SPAWN (monster_tarbaby): 80 health, bouncing leaps; it bursts when it dies. Each landing
@@ -458,17 +397,12 @@ void tarbaby_die(A& q) {
 
 void monster_tarbaby(A& q) {
   if (no_monsters_here(q)) return;
-  q.precache_model(q.s(s_tarbaby_mdl));
-  precache_sounds(q, {s_blob_death1_wav, s_blob_hit1_wav, s_blob_land1_wav, s_blob_sight1_wav});
-  monster_kind(q, s_blob_sight1_wav, s_empty, s_gib1_mdl, -1000, 2, 2);
+  const gc::Q1MonsterKind& k = *gc::q1_monster("monster_tarbaby");
+  q1_kind_begin(q, k);
   const int32_t me = q.self();
   q.set_i(me, f_th_check, q.fn(fn_tarbaby_check));
   q.set_i(me, f_th_die, q.fn(fn_tarbaby_die));
-  set_frames(q, f_fr_stand, 0, 24);
-  set_frames(q, f_fr_walk, 0, 24);
-  set_frames(q, f_fr_run, 25, 49);
-  set_frames(q, f_fr_leap, 50, 59);
-  walkmonster_start(q, q.s(s_tarbaby_mdl), 80, {-16, -16, -24}, {16, 16, 40});
+  q1_kind_start(q, k);
 }
 
 // THE HEAVY SWORDSMAN (monster_hell_knight): 250 health, a sword, a charge, magic bolts. Six steps
@@ -562,30 +496,15 @@ void hknight_pain(A& q) {
 
 void monster_hell_knight(A& q) {
   if (no_monsters_here(q)) return;
-  q.precache_model(q.s(s_hknight_mdl));
-  q.precache_model(q.s(s_h_hellkn_mdl));
-  q.precache_model(q.s(s_k_spike_mdl));
-  precache_sounds(
-      q, {s_hknight_attack1_wav, s_hknight_death1_wav, s_hknight_pain1_wav, s_hknight_sight1_wav,
-          s_hknight_hit_wav, s_hknight_slash1_wav, s_hknight_idle_wav, s_hknight_grunt_wav});
-  monster_kind(q, s_hknight_sight1_wav, s_hknight_death1_wav, s_h_hellkn_mdl, -40, 2, 16);
+  const gc::Q1MonsterKind& k = *gc::q1_monster("monster_hell_knight");
+  q1_kind_begin(q, k);
   const int32_t me = q.self();
   q.set_i(me, f_th_melee, q.fn(fn_hknight_melee));
   q.set_i(me, f_th_missile, q.fn(fn_hknight_missile));
   q.set_i(me, f_th_check, q.fn(fn_hknight_check));
   q.set_i(me, f_th_pain, q.fn(fn_hknight_pain));
   q.set_i(me, f_th_die, q.fn(fn_monster_die));
-  set_frames(q, f_fr_stand, 0, 8);
-  set_frames(q, f_fr_walk, 9, 28);
-  set_frames(q, f_fr_run, 29, 36);
-  set_frames(q, f_fr_melee, 112, 121);
-  set_frames(q, f_fr_missile, 155, 165);
-  set_frames(q, f_fr_leap, 63, 78);
-  set_frames(q, f_fr_pain, 37, 41);
-  set_frames(q, f_fr_death, 42, 53);
-  set_frames(q, f_fr_death2, 54, 62);
-  q.set_f(me, f_death_solid, 2);
-  walkmonster_start(q, q.s(s_hknight_mdl), 250, {-16, -16, -24}, {16, 16, 40});
+  q1_kind_start(q, k);
 }
 
 }  // namespace shooters_edge::server::rules::campaign
