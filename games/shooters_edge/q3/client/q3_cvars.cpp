@@ -312,6 +312,23 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
          .max = 1,
          .values = "0: the server's aim (the default); 1: the view's; between: that share of the "
                    "way"});
+  // Read by the join as it plays (q3_remote.cpp's fade_timescale): the game speed of the
+  // window's own server fades, told to it a few times a second.
+  v.add({.name = "cg_timescaleFadeEnd",
+         .fallback = "1",
+         .help = "The game speed a fade ends at, on a server of your own.",
+         .min = 0,
+         .max = 1000,
+         .values = "1: the usual speed (the default); 0..1000: that many times as fast",
+         .related = "cg_timescaleFadeSpeed"});
+  v.add({.name = "cg_timescaleFadeSpeed",
+         .fallback = "0",
+         .help = "How fast the game speed fades to cg_timescaleFadeEnd, a second.",
+         .min = 0,
+         .max = 1000,
+         .values = "0: no fade (the default); more: the speed moves by that much each second of "
+                   "game time",
+         .related = "cg_timescaleFadeEnd"});
   v.bind({.name = "cg_debugAnim",
           .fallback = "0",
           .flags = con::kCheat,
