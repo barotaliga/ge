@@ -801,6 +801,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   const float far_units = far_from(scene, eye);
   float rows[4][4];
   eye_clip_rows(pass.eye, view, far_units, rows);
+  if (pass.frame == 0) d.far_units = far_units;
   // Over another frame, that frame's own rows: its depth is what the stages are tested against.
   const float(*given)[4] = pass.frame == 0 ? view.clip : view.portal_clip;
   const float(*clip)[4] = d.over && given != nullptr ? given : rows;

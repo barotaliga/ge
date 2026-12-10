@@ -674,6 +674,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
       const FrameThings own = s.module->frame_things(s);
       fx.q3 = own.q3, fx.q3_figures = own.figures, fx.q3_skins = own.skins;
     }
+    fx.xray = o.xray;  // a recording is watched: demo_xray as in the window
     draw_world(device, *world, view, fx, nullptr, 1.0 / o.fps, overlay, out.view);
     const ge::gpu::Image img = ge::gpu::read_now(device, out);
     const ge::lab::Picture p{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
@@ -810,6 +811,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   o.curve = playback.lerp >= 2;
   o.autotrack = args.autotrack;
   o.picture = &picture;
+  o.xray = &playback.xray;  // a recording is watched: demo_xray as in the window
   DemoVideoReport r;
   std::string error;
   const auto shown = [](int64_t frame, double t, const ge::lab::Picture&) {

@@ -278,9 +278,7 @@ int run_main(int argc, char** argv) {
   sn::add_remote_commands(console, remote);
   const auto to_server = [&remote](const std::string& w) { return sn::remote_lobby(remote, w); };
   cl::add_lobby_commands(console, listen, to_server);  // a server joined takes the lobby's words
-  // Chat and voice (console/talk.hpp): said to the server joined, else to the window's own
-  // match's server; T, Y and U open the chat line, V, B and N talk.
-  ge::console::Talk talk;
+  ge::console::Talk talk;  // chat and voice (console/talk.hpp): T, Y, U chat; V, B, N talk
   ge::console::add_talk(console, con_view, talk);
   remote.talk = &talk;
   sn::add_server_commands(console, listen, remote);    // users, status, rcon, cmd, score, inven
@@ -1744,11 +1742,12 @@ int run_main(int argc, char** argv) {
       const double fx_t = playback.fx_t;
       cl::demo_fx_step(ds, bench_demo_fx, bench_map.get(), view, bench_fx_state, fx_t, fx_dt,
                        bench_fx);
+      bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
       // See-through liquids on a joined server where its `watervis` allows; a demo always may.
       bench_fx.see_through = !drawn_remote || shooters_edge::look::watervis_allowed(ds.serverinfo);
       // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
       in_hand.show = drawn_remote ? cl::quick_show(controls.quick, cl::demo_status(ds, t), t) : -1;
-      in_hand.recording = !drawn_remote || remote.end.cfg.spectator;  // r_viewmodel_lastfired
+      in_hand.recording = watching;  // r_viewmodel_lastfired
       auto hand =
           cl::step_demo_held(ds, in_hand, view_settings, weapons, view, fx_t, fx_dt, &demo_eyes);
       if (drawn_remote) cl::quick_hand(controls.quick, hand);
