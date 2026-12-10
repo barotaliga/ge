@@ -8,8 +8,8 @@
 
 #include <algorithm>
 
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q1/net/qw_ext.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
 
 namespace shooters_edge::net {
 

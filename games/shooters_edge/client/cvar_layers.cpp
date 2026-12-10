@@ -49,7 +49,7 @@ namespace {
 // no settings of its own yet, and its crosshair numbers the engine's marks. Its spelling of the
 // lens, `fov`, is one name in every game (90 in both); `cvar_reset` is `reset`, `viewalias` is
 // `alias`. `cl_novweps` keeps its servers from showing the weapons players carry (the connect
-// leaves the visible weapons' bit out: q1/net/qw_remote.cpp). Its servers' switch rules, `w_switch`
+// leaves the visible weapons' bit out: net/remote.cpp). Its servers' switch rules, `w_switch`
 // and `b_switch`, are user info a server reads on a pickup (the Quake II has none). Its weapon's
 // `r_viewmodel_size`, `r_viewmodeloffset` (its "right down forward" over r_viewmodel_x/y/z) and
 // `r_viewmodel_lastfired` (a recording's weapon the one that last fired). Its `r_lerpframes` (the

@@ -13,6 +13,7 @@
 #include <cmath>
 
 #include "console/cvar.hpp"
+#include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/episodes.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/player_view.hpp"
@@ -1299,6 +1300,8 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       }
       if (e->kind == ItemKind::label) continue;
       it.disabled = !shown(*e, host);
+      // A config run mid-match would change the match's own settings: not offered in a level.
+      if (config_page(e->opens) && host.in_level) it.disabled = true;
       if (!e->bind.empty()) {
         it.disabled = it.disabled || host.console == nullptr ||
                       !host_knows(host, e->bind.substr(0, e->bind.find(' ')));
@@ -1471,6 +1474,12 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       return Outcome::none;
     con.execute(e.page + " " + e.item);
     return Outcome::close;
+  }
+  if (config_page(e.page)) {
+    if (e.kind == ge::ui::EventKind::opened && e.page == kLoadConfigPage)
+      if (ge::ui::Page* files = menu.page(e.page))
+        fill_load_config(*files, config_files(con, host.files));
+    if (config_event(e, menu, con)) return Outcome::none;
   }
   if (e.page == "controls") {
     return e.kind == ge::ui::EventKind::changed &&

@@ -1,10 +1,10 @@
-// The ruleset on a server joined (qw_remote_rulesets.hpp).
+// The ruleset on a server joined (remote_rulesets.hpp).
 //
 // ge:summary The ruleset on a server joined: the book, the lock, f_ruleset answers said in chat
 // ge:keywords ruleset f_ruleset fair-play playing standby status
 // ge:skill classic net console
 // ge:test tests/shooters_edge_remote_rulesets_test.cpp
-#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
 
 #include <cstdlib>
 #include <memory>
@@ -13,7 +13,7 @@
 #include "console/ruleset.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 

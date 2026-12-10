@@ -64,6 +64,13 @@ void add_q3_view_cvars(ge::console::Cvars& v);
 // `+button3` (the gesture).
 void add_q3_config_names(ge::console::Console& c);
 
+// The camera seen from behind circling the player (`cg_cameraOrbit` degrees every
+// `cg_cameraOrbitDelay` ms, a cheat) and `startOrbit`, which sets it going or stops it while
+// `developer` is on; `q3_orbit_step` turns the camera at the frame's game time `time_ms`, `next_ms`
+// the time of its next step.
+void add_q3_orbit(ge::console::Console& c);
+void q3_orbit_step(ge::console::Cvars& v, int time_ms, int& next_ms);
+
 // The game's numbered buttons the window holds, bit n for `+button<n>` (3 the gesture, 4 the
 // walk, 5..10 the team's orders, 11..14 free for a mod): every join's moves carry them, and one
 // pressed and let go between two moves still reaches the next. One for the program, as the

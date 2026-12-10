@@ -13,7 +13,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 

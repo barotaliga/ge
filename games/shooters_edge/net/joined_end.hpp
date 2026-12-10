@@ -1,5 +1,5 @@
 // WHAT THE SHARED REMOTE READS OF A GAME MODULE'S CLIENT END: the part of a module's own client
-// (Quake II's `Q2ClientEnd`) the window's remote (qw_remote.hpp) reads and sets without knowing
+// (Quake II's `Q2ClientEnd`) the window's remote (remote.hpp) reads and sets without knowing
 // the game: the stage, the sealed node's offer, the channel, the moves made, the level kept for
 // `record`, the traffic and the voice. A module's end holds it as its first base; the module's
 // network row (net_module.hpp) answers the rest.
@@ -22,6 +22,9 @@
 
 namespace shooters_edge::net {
 
+// Whether a scripted client (a test's, a lab's) speaks at a tick: every game's client takes one.
+using ClientTalk = bool (*)(int tick, int seed);
+
 struct JoinedEnd {
   // A sealed node's offer (net/native.hpp): the window's remote sets `token` (or `skip`) from the
   // player's account before the node connects.
@@ -29,7 +32,7 @@ struct JoinedEnd {
   ClientStage stage = ClientStage::challenge;
   Channel ch;
   int tick = 0;  // the moves sent a second
-  // The level so far as the game's recording, for `record` while joined (qw_match_record.hpp):
+  // The level so far as the game's recording, for `record` while joined (match_record.hpp):
   // `level_from` its byte where the newest level's first payload begins.
   std::vector<uint8_t>* level_record = nullptr;
   size_t level_from = 0;

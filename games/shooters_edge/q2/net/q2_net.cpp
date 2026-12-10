@@ -8,7 +8,7 @@
 
 #include <cstring>
 
-#include "shooters_edge/q1/net/qw_wire.hpp"
+#include "shooters_edge/net/protocol.hpp"
 
 namespace shooters_edge::net {
 
@@ -107,8 +107,8 @@ Q2Cmd read_q2_cmd(gn::Reader& r, const Q2Cmd& from) {
 }
 
 uint8_t q2_move_checksum(const uint8_t* body, size_t size, uint32_t sequence) {
-  const size_t n = size < static_cast<size_t>(kChecksumCovered) ? size : kChecksumCovered;
-  uint8_t buf[kChecksumCovered + 4];
+  const size_t n = size < static_cast<size_t>(kQ2ChecksumCovered) ? size : kQ2ChecksumCovered;
+  uint8_t buf[kQ2ChecksumCovered + 4];
   if (n) std::memcpy(buf, body, n);
   std::memcpy(buf + n, kQ2ChecksumTable + (sequence % 1020u), 4);
   uint32_t sum = 0;

@@ -199,7 +199,7 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // THE EASY JUMP'S SHARE: a client that agreed it (`*ge_ext` bit 16) is told, reliably as svc 126
   // with its first frame and again whenever it changes, the share of the best strafe's gain its
   // easy jump may take (`pm_speedjump`, a u16 in thousandths; 0 the aid off), as Quake's
-  // server info states it (q1/net/qw_remote.hpp).
+  // server info states it (net/remote.hpp).
   bool moves_between = true;
   // VOICE (sv_voip, off unless set; sv_voipecho; sv_earshot, as on Quake's server): a
   // client that agreed it (`*ge_ext` bit 128) may talk and hear. Its voice

@@ -2,7 +2,7 @@
 // prediction fires a nail, a rocket or a grenade, a stand-in of it flies at once from where the
 // player was and along where he looked on that command, rather than a round trip later when the
 // server's copy arrives. Any game whose prediction knows its shots can throw them (QuakeWorld's
-// joined window today, q1/net/qw_remote.cpp off net/remote_weapon.hpp's `fired`).
+// joined window today, net/remote.cpp off net/remote_weapon.hpp's `fired`).
 //
 // - THE LAUNCH (`own_missile_fire`), by Quake's rules: a nail and a rocket leave 8 units ahead of
 //   the player's origin along the view and 16 up; the nailgun's nail 4 more to the right or the
