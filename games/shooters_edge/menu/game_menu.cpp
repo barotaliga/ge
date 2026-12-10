@@ -908,6 +908,8 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
   // ENTER on a pick that names a page opens it (a place's bot picked by its head), where the
   // arrows still step through the picks.
   std::vector<ui::MenuEvent> events;
+  if (const ui::Item* row = main_.focused(); asked.accept && row != nullptr && row->disabled)
+    blocked_ = true;
   if (const ui::Item* pick = main_.focused(); asked.accept && pick != nullptr &&
                                               pick->kind == ui::ItemKind::choice &&
                                               !pick->opens.empty() && !pick->disabled) {
