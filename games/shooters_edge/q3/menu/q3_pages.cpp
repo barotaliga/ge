@@ -53,6 +53,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_arenas.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
@@ -287,6 +288,9 @@ constexpr Entry kQ3[] = {
     row(Door{"options", "video", "SYSTEM", "video", "The picture."}),
     row(Door{"options", "sound", "SOUND", "sound", "How loud the game and its music are."}),
     row(Door{"options", "prefs", "GAME OPTIONS", "prefs", "What the game draws, and how."}),
+    row(Door{"options", "loadconfig", "LOAD", "loadconfig", "Run a config file of your own."}),
+    row(Door{"options", "saveconfig", "SAVE", "saveconfig",
+             "Write your keys and settings to a file."}),
     row(Door{"options", "defaults", "DEFAULTS", "defaults",
              "Every setting on these pages and every key back to its default."}),
     {.page = "options", .id = "gap", .kind = ItemKind::label},
@@ -664,6 +668,8 @@ constexpr PageTitle kQ3Pages[] = {
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
     {"defaults", "SET TO DEFAULTS?"},
+    {"loadconfig", "LOAD CONFIG"},
+    {"saveconfig", "SAVE CONFIG"},
     {"restart", "RESTART ARENA?"},
     {"setup", "PLAYER SETTINGS"},
     {"input", "CONTROLS"},
@@ -1339,6 +1345,8 @@ const MenuTable& q3_menu() {
       if (!own_page(e.page) && has_page(e.page) && (e.opens.empty() || has_page(e.opens)))
         out.push_back(e);
     }
+    // LOAD CONFIG and SAVE CONFIG, the pages every game may open (config_pages.hpp).
+    for (const Entry& e : config_entries()) out.push_back(e);
     return out;
   }();
   static const MenuTable table{.pages = kQ3Pages,

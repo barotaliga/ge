@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <utility>
 
 #include "brush/map.hpp"
@@ -22,6 +23,7 @@
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_loading.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
@@ -832,6 +834,10 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         return std::find(q.predict.taken.begin(), q.predict.taken.end(), item.entity) !=
                q.predict.taken.end();
       });
+      // The player's own lightning, as far towards the view's aim as cg_trueLightning asks.
+      if (r.setting)
+        client::q3_scene_true_bolt(q.view_ahead->scene, st.angles,
+                                   std::strtof(r.setting("cg_trueLightning").c_str(), nullptr));
       st.module_view = q.view_ahead;
     }
     if (r.weapon.predict && st.module_view) {

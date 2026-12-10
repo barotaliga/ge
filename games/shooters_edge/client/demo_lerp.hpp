@@ -45,7 +45,7 @@
 // frame (model_lerp.hpp's `frame_pace`). Every rule that snaps an entity ends its stride too.
 //
 // A format's module draws its own view of the frame between too (`ClientModule::view_between`:
-// Quake III Arena's scene of figures, items and shots).
+// Quake III Arena's scene of figures, items and shots), and past it (`ClientModule::view_late`).
 //
 // What is not drawn between: a model's animation frame (one frame drawn), the statics, the stats
 // and the HUD, the sounds and effects (they belong to the frame that carried them).
