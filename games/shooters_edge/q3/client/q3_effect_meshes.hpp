@@ -142,6 +142,9 @@ class Q3EffectMeshes {
   void begin(const Q3Scene& scene);
   void muzzle(int32_t client, const std::array<float, 3>& at);
   void stands(const ge::shooter::Vec3f& origin, float yaw);
+  // A figure (by its entity) running or running backwards under haste, standing at `origin`: a
+  // puff at its feet every tenth of a second, widening and thinning over half a second.
+  void hurries(int32_t entity, const ge::shooter::Vec3f& origin);
   // The pace `e` is played at: a rocket's or a grenade's fireball at its material's
   // (br::Material::pace), so it and its light end sooner; 1 for anything else.
   float pace(const Q3SceneEffect& e) const;
@@ -159,6 +162,7 @@ class Q3EffectMeshes {
     bool drip = false;    // blood from a piece of a body
     bool muzzle = false;  // a shotgun's smoke: one size, rising as it thins
     bool still = false;   // a jump pad's smoke: one size, standing where it was thrown from
+    bool haste = false;   // haste's puff at the feet: solid at first, widening as it clears
   };
   struct Plum {
     int32_t score = 0, born_ms = 0;
@@ -181,7 +185,7 @@ class Q3EffectMeshes {
   struct Materials {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
-    int32_t muzzle_smoke = -1, tracer = -1;
+    int32_t muzzle_smoke = -1, tracer = -1, haste = -1;
     // The pace a rocket's and a grenade's fireball play at (their material's, br::Material::pace):
     // the ball lives that much less long, so its last frame is its end.
     float rocket_pace = 1, grenade_pace = 1;
@@ -196,6 +200,7 @@ class Q3EffectMeshes {
   std::vector<Q3Gib> gibs_;
   std::vector<Q3Gib> shells_;                        // thrown from a breech, lying about
   std::unordered_map<int32_t, int32_t> shelled_ms_;  // a shooter's entity: its last shot's clock
+  std::unordered_map<int32_t, int32_t> hasted_ms_;   // a hastened figure: when its next puff is due
   std::vector<Plum> plums_;
   float plum_height_ = -1e30f;                     // where the last score was scored
   std::unordered_map<int32_t, int32_t> trail_ms_;  // a missile's entity: the clock of its last puff
