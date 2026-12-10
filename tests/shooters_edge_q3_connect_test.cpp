@@ -29,6 +29,12 @@ std::string at(const std::vector<client::Q3ConnectLine>& lines, Place place, flo
   return {};
 }
 
+// A download's lines, a row each from the label's top down.
+float row(int n) {
+  constexpr float kTop = 128, kPitch = 32;
+  return kTop + kPitch * static_cast<float>(n);
+}
+
 }  // namespace
 
 TEST(sizes_and_times_read_as_the_screen_tells_them) {
@@ -74,24 +80,24 @@ TEST(a_download_shows_the_file_its_share_the_time_left_and_the_rate) {
   shown.size = -1;
   shown.for_s = 0.5;
   auto lines = client::q3_connect_lines(shown);
-  CHECK(at(lines, Place::label, 128) == "Downloading:");
-  CHECK(at(lines, Place::label, 160) == "Estimated time left:");
-  CHECK(at(lines, Place::label, 224) == "Transfer rate:");
-  CHECK(at(lines, Place::centre, 128).empty());  // no step line beside a download
-  CHECK(at(lines, Place::value, 128) == "maps.pk3");
-  CHECK(at(lines, Place::value, 160) == "estimating");
-  CHECK(at(lines, Place::value, 192) == "(1 KB copied)");
-  CHECK(at(lines, Place::value, 224).empty());
+  CHECK(at(lines, Place::label, row(0)) == "Downloading:");
+  CHECK(at(lines, Place::label, row(1)) == "Estimated time left:");
+  CHECK(at(lines, Place::label, row(3)) == "Transfer rate:");
+  CHECK(at(lines, Place::centre, row(0)).empty());  // no step line beside a download
+  CHECK(at(lines, Place::value, row(0)) == "maps.pk3");
+  CHECK(at(lines, Place::value, row(1)) == "estimating");
+  CHECK(at(lines, Place::value, row(2)) == "(1 KB copied)");
+  CHECK(at(lines, Place::value, row(3)).empty());
   // A told size, a whole second past and enough come: the share, the guess and the rate.
   shown.size = 1024000;
   shown.got = 256000;
   shown.for_s = 4.7;
   lines = client::q3_connect_lines(shown);
-  CHECK(at(lines, Place::value, 128) == "maps.pk3 (25%)");
-  CHECK(at(lines, Place::value, 192) == "(250 KB of 1000 KB copied)");
-  CHECK(at(lines, Place::value, 224) == "62 KB/Sec");
+  CHECK(at(lines, Place::value, row(0)) == "maps.pk3 (25%)");
+  CHECK(at(lines, Place::value, row(2)) == "(250 KB of 1000 KB copied)");
+  CHECK(at(lines, Place::value, row(3)) == "62 KB/Sec");
   // 1024000 / 64000 = 16 s for all, 250 of 1000 KB come: 12 s left.
-  CHECK(at(lines, Place::value, 160) == "12 sec");
+  CHECK(at(lines, Place::value, row(1)) == "12 sec");
 }
 
 TEST(a_join_shows_its_steps_until_the_level_is_named) {
