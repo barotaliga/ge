@@ -763,12 +763,14 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
       s.list_visibility = vis;
       try_listing(s);
     }
-    // Only with masters to beat to: the hook and the bye touch the socket, which must then outlive
-    // the server (a dedicated process's does; a listen game may free its socket first).
-    if (!s.beat.config.masters.empty()) {
+    // Only with masters to beat to, or a host that says its socket outlives the server
+    // (`answer_status`): the hook and the bye touch the socket (a listen game may free its socket
+    // first).
+    if (!s.beat.config.masters.empty() || config.answer_status) {
       s.public_secret = (uint64_t{config.seed} + 0x51a7u) * 0x9e3779b97f4a7c15ull;
       transport->on_public = own_public;
       transport->public_ctx = &s;
+      s.public_hooked = true;
     }
     return true;
   }
@@ -963,11 +965,12 @@ void server_close(Server& s) {
     s.listing = false;
   }
   s.list_at = gn::Address{};
-  if (s.networked && s.own_protocol && !s.beat.config.masters.empty()) {
-    gn::master_beat_stop(s.beat, *s.port, s.now_us);
+  if (s.networked && s.own_protocol && s.public_hooked) {
+    if (!s.beat.config.masters.empty()) gn::master_beat_stop(s.beat, *s.port, s.now_us);
     s.port->on_public = nullptr;
     s.port->public_ctx = nullptr;
   }
+  s.public_hooked = false;
   s.networked = false;
   s.own_protocol = false;
   s.port = nullptr;

@@ -39,6 +39,8 @@ uint64_t record_hash(const gn::Status& s) {
 namespace {
 
 int64_t period(const Poller& p, const HubNode& n) {
+  // A server named by hand that has not answered yet (a match not hosted yet) is looked for often.
+  if (n.pinned && n.heard_us < 0) return p.config.busy_us;
   return n.have && humans(n.status) > 0 ? p.config.busy_us : p.config.status_us;
 }
 
@@ -62,7 +64,7 @@ HubNode* find(Poller& p, const gn::Address& a) {
 
 // The finished list read into the index: listed flags, new nodes added at once.
 void take_list(Poller& p, int64_t now_us) {
-  for (HubNode& n : p.nodes) n.listed = false;
+  for (HubNode& n : p.nodes) n.listed = n.pinned;
   for (const gn::MasterEntry& e : p.query.found) {
     if ((gn::kind_bit(e.kind) & p.config.kinds) == 0 || e.protocol != p.config.protocol) continue;
     p.stats.list_entries++;
@@ -113,6 +115,21 @@ void poller_init(Poller& p, const PollerConfig& config, int64_t now_us) {
   p.stats = {};
   p.serial = 0;
   p.rng = config.seed * 0x2545f4914f6cdd1dull + 11;
+  for (const gn::Address& a : config.servers) {
+    if (static_cast<int>(p.nodes.size()) >= config.max_nodes) break;
+    HubNode n;
+    n.address = a;
+    n.first_us = now_us;
+    n.due_us = now_us;
+    n.nonce = draw64(p.rng);
+    n.pinned = true;
+    n.listed = true;
+    p.nodes.push_back(std::move(n));
+  }
+}
+
+bool record_shown(const Poller& p, const gn::Status& s) {
+  return !p.config.shown || p.config.shown(s);
 }
 
 void poller_attach_broadcasts(Poller& p) {
@@ -166,11 +183,19 @@ void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
     if (p.query.done) take_list(p, now_us);
   }
 
+  // A server named by hand gone silent too long is shown no more, and looked for often again.
+  for (HubNode& n : p.nodes) {
+    if (!n.pinned || n.heard_us < 0 || now_us - n.heard_us <= p.config.drop_us) continue;
+    n.have = n.hidden = false;
+    n.heard_us = -1;
+    n.status = {};
+    p.serial++;
+  }
   // Drop what no master lists and has been silent too long.
   const size_t before = p.nodes.size();
   p.nodes.erase(std::remove_if(p.nodes.begin(), p.nodes.end(),
                                [&](const HubNode& n) {
-                                 if (n.browsed) return false;  // browse.hpp keeps its own
+                                 if (n.browsed || n.pinned) return false;  // kept elsewhere
                                  const int64_t last = n.heard_us >= 0 ? n.heard_us : n.first_us;
                                  return !n.listed && now_us - last > p.config.drop_us;
                                }),
@@ -236,7 +261,8 @@ bool poller_read(Poller& p, gn::Transport& t, const uint8_t* data, size_t size,
   n->record_hash = h;
   if (!n->have || s.phase != n->status.phase) n->phase_us = now_us;
   n->status = std::move(s);
-  n->have = true;
+  n->hidden = !record_shown(p, n->status);
+  n->have = !n->hidden;
   poller_attach_broadcasts(p);
   n->heard_us = now_us;
   n->asked_us = -1;

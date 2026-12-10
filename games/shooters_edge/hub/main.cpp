@@ -5,7 +5,13 @@
 // own charset (hub/cards.hpp, hub/still.hpp; --content), and each demo's content pack names only
 // the files the demo draws from (client/demo_content.hpp), and a map played in the page its own
 // (client/play_content.hpp: the Play page). Built as `sehub` at the build's root by `ge_add_hub`;
-// `--help` lists its flags.
+// `--help` lists its flags, and hub.cfg sets them (engine/hub/config.hpp; `make run:hub`).
+//
+// ITS GAMES AND THIS MACHINE (`hub_games`, `hub_servers local`, `hub_demos local`): Quake (and
+// QuakeWorld), Quake II and Quake III Arena, a server's by its record's `*game`, a demo's by its
+// header's `variant` (else its recording's format); the ports a match hosted from the window, or a
+// dedicated server, listens on here; and the window's data folder, where a player's recordings
+// land, each one packed into a replay file as the demo master packs it (client/demo_v2.hpp).
 //
 // voice: agent (a command-line tool's main: its errors are for whoever runs the hub)
 //
@@ -14,11 +20,17 @@
 // ge:skill net
 // ge:test tests/hub_api_test.cpp
 #include <cstdio>
+#include <string>
+#include <vector>
+
+#include "gamecli/gamecli.hpp"
+#include "hub/archive.hpp"
 
 #include "hub/card.hpp"
 #include "hub/main.hpp"
 #include "net/packet.hpp"
 #include "shooters_edge/client/demo_content.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/play_content.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/net/tally.hpp"
@@ -29,6 +41,18 @@
 #endif
 
 namespace {
+
+// The game a recording's file ending says made it ("" not one of theirs); a ".gz" after it read
+// through.
+std::string game_of_name(std::string_view name) {
+  if (name.size() > 3 && name.substr(name.size() - 3) == ".gz") name.remove_suffix(3);
+  const size_t dot = name.rfind('.');
+  const std::string_view end = dot == std::string_view::npos ? "" : name.substr(dot);
+  if (end == ".dem" || end == ".qwd" || end == ".mvd") return "q1";
+  if (end == ".dm2" || end == ".mvd2") return "q2";
+  if (end == ".dm_68" || end == ".dm_67" || end == ".dm_66") return "q3";
+  return "";
+}
 
 ge::hub::HubSpec spec() {
   ge::hub::HubSpec s;
@@ -76,6 +100,29 @@ ge::hub::HubSpec spec() {
     return shooters_edge::hub::draw_still(content, game, map, width, height, out.rgba, error);
   };
 #endif
+  // The games it shows (hub_games) and which each server and demo is of.
+  s.games = {"q1", "q2", "q3"};
+  s.game_of = shooters_edge::hub::hub_game_of;
+  s.demo_game = [](const ge::hub::DemoRow& r) -> std::string {
+    if (!r.variant.empty()) return r.variant;
+    return r.format == "q2" ? "q2" : r.format == "q3" ? "q3" : "q1";
+  };
+  // This machine: a hosted match's and a dedicated server's ports (QuakeWorld's six, Quake II's,
+  // Quake III Arena's), and the window's data folder, where a player's recordings land.
+  s.local_servers = "127.0.0.1:27500-27505 127.0.0.1:27910 127.0.0.1:27960";
+  s.local_demos = [] {
+    std::vector<std::string> out;
+    const std::string data = ge::gamecli::prefs_dir("gameengine2", "shooters_edge");
+    if (!data.empty()) out.push_back(data);
+    return out;
+  };
+  s.demo_endings = {".dem", ".qwd", ".mvd", ".dm2", ".mvd2", ".dm_68", ".dm_67", ".dm_66"};
+  s.demo_pack = [](std::string_view name, std::span<const uint8_t> recording,
+                   std::vector<uint8_t>& out, std::string& error) {
+    shooters_edge::client::DemoPackOptions o;
+    if (const std::string g = game_of_name(name); !g.empty()) o.meta.emplace_back("variant", g);
+    return shooters_edge::client::pack_demo(recording, out, error, o);
+  };
   return s;
 }
 

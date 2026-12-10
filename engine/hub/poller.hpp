@@ -7,6 +7,11 @@
 // time, so the same poller runs on the simulated network in labs and on a UDP socket in the hub's
 // process.
 //
+// SERVERS BY HAND (`servers`, config.hpp's `hub_servers`): asked as if a master listed them, from
+// the first update on and never dropped, so a server no master knows (a match hosted on this
+// machine) shows the moment it answers. THE GAMES SHOWN (`shown`): a record it refuses is kept
+// unread (`have` false, `hidden` true): the pages pass it by, and it is asked again in its turn.
+//
 // The periods follow the design: the list every `list_us`, each node's status every `status_us`,
 // or every `busy_us` while a human plays there (the pages want those fresh). A node whose last
 // answer is older than `drop_us` and that no master lists is dropped.
@@ -20,6 +25,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string_view>
 #include <vector>
 
@@ -42,6 +48,8 @@ struct PollerConfig {
   int64_t drop_us = 90000000;    // unlisted and silent this long: dropped
   int max_nodes = 4096;
   uint64_t seed = 0;
+  std::vector<net::Address> servers;              // asked by hand (above)
+  std::function<bool(const net::Status&)> shown;  // unset: every record
 };
 
 struct HubNode {
@@ -61,6 +69,8 @@ struct HubNode {
   uint64_t changes = 0;      // records that differed from the one before
   int64_t phase_us = -1;     // when the record's phase last changed
   bool browsed = false;      // read by the game's own protocol (browse.hpp), never asked here
+  bool pinned = false;       // named by hand (`PollerConfig::servers`): never dropped
+  bool hidden = false;       // its record is of a game the hub does not show (`shown`)
 };
 
 struct PollerStats {
@@ -102,6 +112,8 @@ inline constexpr uint8_t kStreamNamedByNode = 0x80;
 // "any" is the TV node's own host.
 void poller_attach_broadcasts(Poller& p);
 
+// Whether the hub shows a record (`PollerConfig::shown`).
+bool record_shown(const Poller& p, const net::Status& s);
 // The node at `address`, or null.
 const HubNode* poller_find(const Poller& p, const net::Address& address);
 // Nodes of these kinds that have answered.

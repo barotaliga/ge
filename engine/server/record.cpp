@@ -77,6 +77,9 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
             {"server", s.config.hostname},
             {"frame_us", std::to_string(std::llround(s.frame_s * 1e6))},
             {"start_frame", std::to_string(s.frame)}};
+  if (s.game->variant != nullptr) {
+    if (std::string v = s.game->variant(s.state); !v.empty()) h.meta.emplace_back("variant", v);
+  }
   h.tracks = {
       {kRecordKeyframeTrack, replay::TrackKind::keyframe, replay::TrackCodec::zstd, "state"},
       {kRecordFramesTrack, replay::TrackKind::state, replay::TrackCodec::zstd, "frames"}};

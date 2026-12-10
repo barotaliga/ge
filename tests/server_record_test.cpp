@@ -158,6 +158,35 @@ TEST(a_stream_that_saw_a_match_end_closes_with_its_report) {
   sv::server_close(s);
 }
 
+TEST(a_recording_names_the_game_its_match_is_of_when_the_game_says) {
+  // A program of many games says which one a match is of; the header carries it as `variant`, so
+  // a hub files the recording under that game. A game that says nothing writes no such word.
+  for (const bool says : {false, true}) {
+    sv::ServerGame g = sv::sample_game();
+    if (says) g.variant = [](const void*) { return std::string("q2"); };
+    sv::ServerConfig c;
+    c.map = "ring";
+    c.bots = 2;
+    c.offline = true;
+    sv::Server s;
+    std::string error;
+    CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
+    sv::Recording src;
+    CHECK_MSG(sv::record_begin(src, s, error), error);
+    sv::server_frame(s);
+    sv::record_frame(src, s);
+    sv::record_finish(src, s);
+    rp::StreamReader r;
+    CHECK_MSG(rp::read_stream_header(src.bytes, r, error), error);
+    std::string variant;
+    for (const auto& [k, v] : r.header.meta) {
+      if (k == "variant") variant = v;
+    }
+    CHECK(variant == (says ? "q2" : ""));
+    sv::server_close(s);
+  }
+}
+
 TEST(a_game_with_no_broadcast_is_refused_with_the_reason) {
   sv::ServerGame g = sv::sample_game();
   g.tv_frame = nullptr;
