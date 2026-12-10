@@ -347,6 +347,12 @@ const DemoState& lerp_at(DemoLerp& l, const DemoState& s, double time) {
   for (size_t n = 0; n < strides && l.between; n++)
     if (l.to.entities[n].present)
       stride_at(l.stride[n], l.to.entities[n], time, d.entities[n].origin, d.entities[n].angles);
+  // Past the newest frame with the next not in: the module's view carried on by itself.
+  if (l.f >= 1 && l.between && time > l.to.time && s.module != nullptr &&
+      s.module->view_late != nullptr && s.module_view) {
+    s.module->view_late(*s.module_view, static_cast<float>(time - l.to.time), l.view_drawn);
+    d.module_view = l.view_drawn;
+  }
   if (l.f >= 1) return d;
   const float f = static_cast<float>(l.f);
   const DemoPose& a = l.from;

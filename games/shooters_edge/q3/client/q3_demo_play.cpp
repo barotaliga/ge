@@ -907,6 +907,8 @@ void read_snapshot(Demo& d, Play& p) {
   const std::span<const gc::Q3Item> items = gc::q3_items();
   Q3Scene scene;
   scene.time_ms = snap.server_time;
+  // Players the server sends moving on (cg_smoothClients) are drawn where their line has them.
+  scene.runs_on = q3_play_switches().smooth_clients;
   for (int i = 0; i < snap.entity_count; i++) {
     const net::Q3EntityState& e = stream.entity(snap, i);
     if (e.number < 0 || e.number >= gc::kQ3MaxEntities) continue;
@@ -1209,6 +1211,13 @@ void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float
   };
   q3_scene_glide(static_cast<const Q3DemoView&>(from).scene, f, out.scene, scene_of(around.before),
                  scene_of(around.next), around.spans);
+}
+
+void q3_view_late(const DemoModuleView& to, float late_s, std::shared_ptr<DemoModuleView>& drawn) {
+  if (!drawn || drawn.use_count() != 1) drawn = std::make_shared<Q3DemoView>();
+  Q3DemoView& out = static_cast<Q3DemoView&>(*drawn);
+  out = static_cast<const Q3DemoView&>(to);
+  q3_scene_run_on(out.scene, int32_t(late_s * 1000));
 }
 
 const Q3DemoView* q3_demo_view(const DemoState& ds) {

@@ -97,6 +97,9 @@ struct Q3SceneFigure {
   // Flips each time the figure is put somewhere at once (a teleporter, a fresh start): a drawer
   // that sees it change stands the figure anew, trailing nothing from before.
   bool jump_mark = false;
+  // A player the server sends moving on (a kQ3TrLinearStop line): that line, for a picture drawn
+  // past its frame (`q3_scene_run_on`); kind 0 none.
+  ge::classic::Q3Trajectory path{};
 };
 
 struct Q3SceneItem {
@@ -184,6 +187,9 @@ struct Q3SceneLine {
 
 struct Q3Scene {
   int32_t time_ms = 0;
+  // cg_smoothClients: a player sent moving on is drawn where its line has it at `time_ms`; false:
+  // where it was sent from (the line's start), as a player sent resting is.
+  bool runs_on = false;
   std::vector<Q3SceneFigure> figures;
   std::vector<Q3SceneItem> items;
   std::vector<Q3SceneProp> props;
@@ -202,6 +208,13 @@ void q3_scene_own(Q3Scene& scene, const ge::classic::Q3PlayerState& own);
 // The scene's `lines`, from its figures and its effects as they stand. A figure's line starts
 // at its standing eye (a crouched one's is drawn from there too).
 void q3_scene_lines(Q3Scene& scene);
+// `scene` drawn `late_ms` past its frame: each other player sent moving on put where its line has
+// it then (it stops at the line's end), and the lines laid anew; nothing moves unless `runs_on`.
+void q3_scene_run_on(Q3Scene& scene, int32_t late_ms);
+// The viewer's own lightning laid `truth` of the way from where the server last had it aim (its
+// figure's look in the snapshot, 0) to where the view looks now (`view`, pitch yaw roll, 1), each
+// angle turned the shortest way round; 0 leaves the line as it is.
+void q3_scene_true_bolt(Q3Scene& scene, const ge::shooter::Vec3f& view, float truth);
 
 // How far an effect's light reaches at its age: whole for the first half of its life, then
 // falling to nothing at its end. A drawer that plays the effect at `pace` (its material's clock

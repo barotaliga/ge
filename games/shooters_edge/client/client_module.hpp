@@ -163,6 +163,11 @@ struct ClientModule {
   void (*view_between)(const DemoModuleView& from, const DemoModuleView& to, float f,
                        std::shared_ptr<DemoModuleView>& drawn,
                        const DemoViewAround& around) = nullptr;
+  // Its view drawn `late_s` seconds past the newest frame while the next is not in yet (a frame
+  // late or lost): what the format moves on by itself carried on from `to`'s, into `drawn` as
+  // above. Null: the newest frame's view stands until the next comes.
+  void (*view_late)(const DemoModuleView& to, float late_s,
+                    std::shared_ptr<DemoModuleView>& drawn) = nullptr;
   // ITS OWN SCREEN (game_screen.hpp): the 2D it draws itself, made once by the window.
   std::unique_ptr<GameScreen> (*make_screen)(const ScreenSetup& setup) = nullptr;
   // The HUD's status of the player on a server of its own joined (`s` the client's recording, read
