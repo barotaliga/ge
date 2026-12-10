@@ -195,6 +195,9 @@ const Entry* find_entry(std::string_view page, std::string_view id,
 // the listen server's cvars (null when no server runs), the maps NEW GAME offers.
 struct Host {
   ge::console::Console* console = nullptr;
+  // Set while a page's `fill` runs on its rows read afresh from the settings (the page opening, a
+  // refresh), not on a row the player changed (MenuTable::fill).
+  mutable bool reading = false;
   const ge::console::Cvars* server = nullptr;
   std::vector<std::string> maps = {};  // map names, `start` first when the packs hold it
   // Each save's line, in the order of `slot_names(table)`: its title, "" for an empty slot.

@@ -690,6 +690,59 @@ TEST(game_server_offers_the_limits_of_the_game_type_picked) {
   CHECK(!w.ran.empty() && w.ran.back() == "map q3ctf1");
 }
 
+// Each game type keeps its own limits: GAME SERVER shows what a type kept when it is picked or
+// the page opens, and keeps what is picked for it.
+TEST(game_server_keeps_each_game_types_own_limits) {
+  World w;
+  w.command("sv");
+  w.command("map");
+  for (const auto& [name, value] : {std::pair{"ui_ffa_fraglimit", "20"},
+                                    {"ui_ffa_timelimit", "0"},
+                                    {"ui_tourney_fraglimit", "0"},
+                                    {"ui_tourney_timelimit", "15"},
+                                    {"ui_team_fraglimit", "0"},
+                                    {"ui_team_timelimit", "20"},
+                                    {"ui_team_friendly", "1"},
+                                    {"ui_ctf_capturelimit", "8"},
+                                    {"ui_ctf_timelimit", "30"},
+                                    {"ui_ctf_friendly", "0"}})
+    w.con.cvars().add({.name = name, .fallback = value});
+  ge::console::Cvars server(true);
+  for (const char* name :
+       {"fraglimit", "timelimit", "capturelimit", "g_friendlyfire", "g_gametype", "maxclients"})
+    server.add({.name = name, .fallback = "0"});
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .server = &server, .maps = {"q3dm1"}, .table = &sm::q3_menu()};
+  g.show(host, "host");
+  Menu& m = g.main();
+  const auto shown = [&m](const char* row) {
+    const ge::ui::Item* it = item(m, "host", row);
+    return it->choices[static_cast<size_t>(it->choice)];
+  };
+  const auto pick = [&](const char* row, int choice) {
+    m.page("host")->find(row)->choice = choice;
+    sm::apply_event({.kind = EventKind::changed, .page = "host", .item = row}, m, host);
+  };
+  // A free for all opens on its own 20 frags, though the server has none.
+  CHECK(shown("fraglimit") == "20" && shown("timelimit") == "NONE");
+  // A tournament: no frags, 15 minutes; 20 picked is kept for it.
+  pick("g_gametype", 1);
+  CHECK(shown("fraglimit") == "NONE" && shown("timelimit") == "15 MIN");
+  pick("timelimit", 4);
+  CHECK(w.con.cvars().find("ui_tourney_timelimit")->value == "20");
+  // A team game: its own 20 minutes, friendly fire on.
+  pick("g_gametype", 2);
+  CHECK(shown("timelimit") == "20 MIN" && item(m, "host", "g_friendlyfire")->on);
+  pick("g_gametype", 3);  // capture the flag: eight captures, half an hour, no friendly fire
+  CHECK(shown("capturelimit") == "8" && shown("timelimit") == "30 MIN");
+  CHECK(!item(m, "host", "g_friendlyfire")->on);
+  pick("g_gametype", 1);  // back to the tournament: what was picked for it
+  CHECK(shown("timelimit") == "20 MIN");
+  CHECK(w.con.cvars().find("ui_ffa_fraglimit")->value == "20");  // never touched
+}
+
 // GAME SERVER's BOTS: the skill and the eleven places beside the player's, the arena's own bots
 // at first (open places to the eighth, the rest shut), a team game's sides by halves; START hands
 // the game's own server the lines that seat them once the map is up.

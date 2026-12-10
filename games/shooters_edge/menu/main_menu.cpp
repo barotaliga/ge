@@ -1390,7 +1390,11 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       }
     }
     if (id == "host") tie_levels(*page, host, "map");
-    if (const auto fill = table_of(host).fill) fill(host, *page);
+    if (const auto fill = table_of(host).fill) {
+      host.reading = true;
+      fill(host, *page);
+      host.reading = false;
+    }
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop())
       page->focus = -1;  // the menu moves it to the first stop
   }
@@ -1467,7 +1471,11 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   }
   // A page the game fills from what other pages picked is filled again as it opens.
   if (e.kind == ge::ui::EventKind::opened && table_of(host).fill != nullptr)
-    if (ge::ui::Page* opened = menu.page(e.page)) table_of(host).fill(host, *opened);
+    if (ge::ui::Page* opened = menu.page(e.page)) {
+      host.reading = true;
+      table_of(host).fill(host, *opened);
+      host.reading = false;
+    }
   const Entry* entry = find_entry(e.page, e.item, table_of(host));
   ge::ui::Page* page = menu.page(e.page);
   if (entry == nullptr || page == nullptr) return Outcome::none;
