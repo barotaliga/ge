@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/q3/menu/q3_figure_turn.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 
 namespace shooters_edge::menu {
@@ -79,13 +80,19 @@ std::string q3_head_picture(const ge::vfs::SearchPath& files, std::string_view l
   return head;
 }
 
+// A pick is the head and the team's figure too: one look on every server.
+constexpr std::string_view kAlsoWritten[] = {"headmodel", "team_model", "team_headmodel"};
+
 const FigureBook& q3_figure_book() {
   static const FigureBook book{.read = q3_player_figures,
                                .setting = "model",
                                .model = "sarge",
                                .skin = kFirstSkin,
                                .bare_model = true,
-                               .picture = head_picture};
+                               .picture = head_picture,
+                               .also = kAlsoWritten,
+                               .mesh = q3_built_figure,
+                               .page = "playermodel"};
   return book;
 }
 
