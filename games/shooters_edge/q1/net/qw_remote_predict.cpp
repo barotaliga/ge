@@ -7,7 +7,7 @@
 #include "shooters_edge/q1/net/qw_remote_predict.hpp"
 
 #include "console/console.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 

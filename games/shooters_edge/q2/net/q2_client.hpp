@@ -41,10 +41,10 @@
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/classic/protocol/stuff_filter.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/voice_out.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "shooters_edge/q2/net/q2_native_ents.hpp"
@@ -128,7 +128,7 @@ struct Q2ClientConfig {
   // does); the client asks our server for its share (`*ge_ext` bit 16, q2/net/q2_remote.hpp).
   bool speedjump = false;
   // `ask_login`: asks our server for the tag of its logins' key (`*ge_ext` bit 32), so the window
-  // logs itself in by its account file (q1/net/qw_remote.hpp).
+  // logs itself in by its account file (net/remote.hpp).
   bool ask_login = false;
   // `ask_feel`: asks our server for the feel it runs every move on (`*ge_ext` bit 64), so the
   // prediction runs the same move (q2/net/q2_predict.hpp).
@@ -212,7 +212,7 @@ struct Q2ClientConfig {
   // it comes, and the next time the file is asked for, the rest asked from the held length; dropped
   // once whole.
   ge::classic::content::HeldDownloads held;
-  // THE WINDOW'S JOIN (qw_remote.hpp): what the server sends is read into `into` (the
+  // THE WINDOW'S JOIN (remote.hpp): what the server sends is read into `into` (the
   // window's drawn recording) in place of the client's own `demo`, the read bytes dropped as they
   // are read, and each payload's prints, effects and sounds kept in `news` until the window takes
   // them, however many payloads come between its frames.

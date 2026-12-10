@@ -11,7 +11,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "hud/net_graph.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace cn = shooters_edge::net;
 

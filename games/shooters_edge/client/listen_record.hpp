@@ -145,7 +145,7 @@ std::string record_close(ListenRecorder& r);
 // ended (`match`); a frame recorded; at a map change or a restart the level added to the series and
 // the next begun; the game gone, the file closed (the lines printed to `console`).
 void record_tick(ListenRecorder& r, const Listen& l, int frames, ge::console::Console& console);
-// RECORDING A GAME JOINED (q1/net/qw_match_record.hpp fills it): while a server is joined,
+// RECORDING A GAME JOINED (net/match_record.hpp fills it): while a server is joined,
 // `record` and `stop` reach it, and `easyrecord [name]` names the file by the match
 // (client/match_name.hpp) with the first free `_NNN`; the file `<game folder>/<name>.qwd` (Quake
 // II's `.dm2`) holds the level from its start.

@@ -1,5 +1,5 @@
 // THE CLIENT END OF A JOIN TO A QUAKE SERVER OF PROTOCOL 15 (q1_remote.hpp): its state, kept
-// apart so the window's join (qw_remote.hpp's `Remote`) can hold one; the string commands it sends
+// apart so the window's join (remote.hpp's `Remote`) can hold one; the string commands it sends
 // and its goodbye.
 //
 // ge:summary The state of the window's join to a Quake server of protocol 15, its words, goodbye
