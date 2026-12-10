@@ -231,7 +231,7 @@ void fall(Turn& t, int32_t damage) {
 void teleport_away(Turn& t) {
   gc::Q3PlayerState& ps = t.c.ps;
   const int32_t flag = q3_carried_flag(ps);
-  if (const int32_t item = flag ? gc::q3_find_item(gc::kQ3ItemTeam, flag) : 0) {
+  if (const int32_t item = flag ? gc::q3_find_item(gc::kQ3ItemTeam, flag, true) : 0) {
     q3_throw_power(t.g, t.e, item, flag, 0);
     ps.powerups[flag] = 0;
   }

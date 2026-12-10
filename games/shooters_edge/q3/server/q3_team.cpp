@@ -154,7 +154,7 @@ void score_for_side(Q3Game& g, sh::Vec3f at, int32_t team, int32_t points) {
 
 // The flag a flag item is (its power's number), 0 for any other item.
 int32_t flag_of(const Q3Ent& e) {
-  const int32_t tag = gc::q3_items()[static_cast<size_t>(e.item)].tag;
+  const int32_t tag = gc::q3_items(true)[static_cast<size_t>(e.item)].tag;
   for (const Side& side : kSides)
     if (side.flag_power && side.flag_power == tag) return tag;
   return 0;
@@ -279,13 +279,19 @@ void share_capture(Q3Game& g, Q3Ent& scorer, sh::Vec3f at) {
   }
 }
 
-// One's own flag touched at its base while carrying the other side's.
+bool one_flag(const Q3Game& g) { return g.set.game_type == gc::kQ3GameOneFlag; }
+
+// The flag the scorer carried brought where it scores: one's own flag at its base in capture the
+// flag, the other side's flag at its base in the one-flag game. `team` is the side the call is
+// made for.
 void capture(Q3Game& g, Q3Ent& flag, Q3Ent& other, int32_t team, int32_t prize) {
   Q3Client& c = g.client_of(other);
   const int32_t side = c.sess.team;
   const sh::Vec3f base = gc::q3_vec(flag.s.pos.base), at = flag.r.origin;
   tell(g, -1,
-       c.pers.name + "^7 captured the " + std::string(kSides[rival(team)].name) + " flag!\n");
+       one_flag(g)
+           ? c.pers.name + "^7 captured the flag!\n"
+           : c.pers.name + "^7 captured the " + std::string(kSides[rival(team)].name) + " flag!\n");
   c.ps.powerups[prize] = 0;
   score_for_side(g, base, side, 1);
   for (int32_t n = 0; n < gc::kQ3MaxClients; ++n)
@@ -298,14 +304,22 @@ void capture(Q3Game& g, Q3Ent& flag, Q3Ent& other, int32_t team, int32_t prize) 
   share_capture(g, other, at);
   if (g.set.game_type == gc::kQ3GameCaptureTheFlag)
     for (const int32_t each : {kRed, kBlue}) send_home(g, each);
+  else if (one_flag(g))
+    send_home(g, gc::kQ3TeamFree);
   q3_calculate_ranks(g);
 }
 
+// A flag taken: `team`'s in capture the flag, the one flag (by a player of `team`) in the
+// one-flag game, where the flag's state says which side holds it.
 void take(Q3Game& g, Q3Ent& flag, Q3Ent& other, int32_t team) {
   Q3Client& c = g.client_of(other);
-  tell(g, -1, c.pers.name + "^7 got the " + std::string(kSides[team].name) + " flag!\n");
-  c.ps.powerups[kSides[team].flag_power] = std::numeric_limits<int32_t>::max();  // never runs out
-  flag_is_now(g, team, kQ3FlagTaken);
+  const bool neutral = one_flag(g);
+  tell(g, -1,
+       neutral ? c.pers.name + "^7 got the flag!\n"
+               : c.pers.name + "^7 got the " + std::string(kSides[team].name) + " flag!\n");
+  const int32_t held = neutral ? gc::kQ3TeamFree : team;
+  c.ps.powerups[kSides[held].flag_power] = std::numeric_limits<int32_t>::max();  // never runs out
+  flag_is_now(g, held, !neutral ? kQ3FlagTaken : team == kRed ? kQ3FlagTakenRed : kQ3FlagTakenBlue);
   q3_add_score(g, other, flag.r.origin, kForTaking);
   c.pers.team_notes.flag_since = static_cast<float>(g.level.time);
   call_taking(g, flag, team);
@@ -340,7 +354,7 @@ bool q3_same_team(const Q3Game& g, const Q3Ent& a, const Q3Ent& b) {
 }
 
 void q3_team_flags_start(Q3Game& g) {
-  g.level.flag_at[kRed] = g.level.flag_at[kBlue] = kQ3FlagAtBase;
+  g.level.flag_at[gc::kQ3TeamFree] = g.level.flag_at[kRed] = g.level.flag_at[kBlue] = kQ3FlagAtBase;
   tell_flags(g);
 }
 
@@ -400,13 +414,24 @@ void q3_team_dropped_flag(Q3Game& g, Q3Ent& dropped) {
 }
 
 int32_t q3_team_pickup(Q3Game& g, Q3Ent& flag, Q3Ent& other) {
-  int32_t team = kRed;
+  // The one flag is a flag only in the one-flag game.
+  int32_t team = one_flag(g) ? gc::kQ3TeamFree : kRed;
   while (team <= kBlue && flag.class_name != kSides[team].flag_class) ++team;
   if (team > kBlue) {
     tell(g, other.s.number, "Don't know what team the flag is on.\n");
     return 0;
   }
   Q3Client& c = g.client_of(other);
+  if (one_flag(g)) {
+    // The one flag is taken wherever it lies; it scores at the other side's flag.
+    if (team == gc::kQ3TeamFree) {
+      take(g, flag, other, c.sess.team);
+      return -1;
+    }
+    if (team != c.sess.team && c.ps.powerups[gc::kQ3PowerNeutralFlag])
+      capture(g, flag, other, c.sess.team, gc::kQ3PowerNeutralFlag);
+    return 0;
+  }
   if (team != c.sess.team) {
     take(g, flag, other, team);
     return -1;

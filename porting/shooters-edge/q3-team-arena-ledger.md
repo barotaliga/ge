@@ -33,7 +33,7 @@ rank 3).
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| gt.oneflag | `g_gametype 5` One Flag | one neutral flag in the middle, carried to the other team's base to score | done | hosted: `se-q3-mod-bots --set="g_gametype 5"` scores on mpteam1. Our C++ rules: M96d |
+| gt.oneflag | `g_gametype 5` One Flag | one neutral flag in the middle, carried to the other team's base to score | done | hosted: `se-q3-mod-bots --set="g_gametype 5"` scores on mpteam1. Our C++ rules: games/shooters_edge/q3/server/q3_team.cpp (`Q3Settings::team_arena`, test `the_one_flag_is_taken_dropped_taken_again_and_scored_at_the_other_base`) |
 | gt.overload | `g_gametype 6` Overload | each base has an obelisk with health; destroying the other team's scores, then it comes back | done | hosted: scores on mpteam1 (360 s, 1-0). Our C++ rules: M96d |
 | gt.harvester | `g_gametype 7` Harvester | a killed player leaves a skull at the middle generator; skulls of the other team taken to its obelisk score | done | hosted: scores on mpteam1 (120 s, 1-2). Our C++ rules: M96d |
 | gt.ctf-pack | CTF on the pack's maps | the base game's capture the flag played on its new maps and its remakes (`mpq3ctf1`-`4`) | done | hosted |
@@ -61,7 +61,7 @@ rank 3).
 | it.doubler | `item_doubler` | kept until death: double damage | done | hosted. Our C++: M96d |
 | it.ammoregen | `item_ammoregen` | kept until death: ammunition comes back, fires faster | done | hosted. Our C++: M96d |
 | it.ammo | `ammo_nails`, `ammo_mines`, `ammo_belt` | the new weapons' ammunition | done | hosted |
-| it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted |
+| it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted; our C++: Team Arena's rows of games/shooters_edge/q3/defs/q3_items.cpp (`q3_items(true)`) |
 | it.cubes | `item_redcube`, `item_bluecube` | Harvester's skulls | done | hosted |
 | it.obelisks | `team_redobelisk`, `team_blueobelisk`, `team_neutralobelisk` | Overload's targets, Harvester's skull generator and goals | done | hosted |
 | it.roles | the new items as roles for remix | each new weapon and item given a role so remix can swap it | missing | rank 2: M96d |
