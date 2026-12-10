@@ -22,6 +22,7 @@
 // ge:summary view
 // ge:keywords q3 view bob stride run-tilt cg_runpitch cg_runroll cg_bobup cg_bobpitch cg_bobroll
 // ge:keywords damage-kick blow dead-view q3_view_motion q3_blow view-feel
+// ge:keywords q3_wet_lens underwater-lens view-underwater
 // ge:skill shooter camera
 // ge:test tests/shooters_edge_q3_view_test.cpp
 #pragma once
@@ -74,5 +75,9 @@ Q3ViewMotion q3_view_motion(const Q3ViewIn& in, const Q3ViewFeel& feel);
 // The lens as it eases from `from` to `to` (degrees across) `since` seconds after the zoom key
 // went down or up: a straight line over 0.15 s, `to` from then on (and before a change is seen).
 double q3_zoom_lens(double from, double to, double since);
+
+// The eye in water, slime or lava: the lens narrows and widens by up to one degree, slowly (0.4
+// breaths a second), off the clock `time_s` (s); degrees taken from its height.
+double q3_wet_lens(double time_s);
 
 }  // namespace ge::classic

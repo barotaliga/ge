@@ -105,4 +105,11 @@ TEST(the_dead_view_lies_rolled_looking_up_toward_the_killer) {
   CHECK(near(m.angles.z, 40) && m.lift == 0);
 }
 
+TEST(under_water_the_lens_breathes_a_degree_each_way_every_two_and_a_half_seconds) {
+  CHECK(ge::classic::q3_wet_lens(0) == 0);
+  CHECK(near(float(ge::classic::q3_wet_lens(0.625)), 1));        // a quarter breath: widest
+  CHECK(near(float(ge::classic::q3_wet_lens(1.875)), -1));       // three quarters: narrowest
+  CHECK(near(float(ge::classic::q3_wet_lens(2.5 + 0.625)), 1));  // and again a breath later
+}
+
 }  // namespace
