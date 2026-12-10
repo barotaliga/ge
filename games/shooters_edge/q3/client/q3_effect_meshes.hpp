@@ -158,6 +158,7 @@ class Q3EffectMeshes {
     float full = 0;       // a puff's size at its end; 0: not a puff
     bool drip = false;    // blood from a piece of a body
     bool muzzle = false;  // a shotgun's smoke: one size, rising as it thins
+    bool still = false;   // a jump pad's smoke: one size, standing where it was thrown from
   };
   struct Plum {
     int32_t score = 0, born_ms = 0;

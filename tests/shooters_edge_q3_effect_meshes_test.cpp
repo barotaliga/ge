@@ -382,6 +382,24 @@ TEST(a_bolt_runs_from_the_weapon_in_the_hands_to_what_it_struck) {
   }
 }
 
+TEST(a_jump_pads_puff_stands_one_size_and_thins_over_a_second) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back(
+      {.kind = sc::Q3EffectKind::pad_puff, .fresh = true, .born_ms = 5000, .at = {300, 300, 0}});
+  const sc::ThingsDrawn thrown = stage.frame(scene);
+  CHECK(thrown.meshes.size() == size_t{1});
+  CHECK(near(middle_of(thrown.meshes[0]), {300, 300, 0}, 0.01f));
+  CHECK(near(half_side_of(thrown.meshes[0]), 32, 0.01f));
+  CHECK(thrown.meshes[0].colour[3] == 84);
+  // Half a second on, as large and half as thick; gone at the second.
+  const sc::ThingsDrawn half = stage.frame(at_time(5500));
+  CHECK(half.meshes.size() == size_t{1} && near(half_side_of(half.meshes[0]), 32, 0.01f));
+  CHECK(half.meshes[0].colour[3] == 42);
+  CHECK(stage.frame(at_time(6000)).meshes.empty());
+}
+
 TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {
   Stage stage;
   stage.walled = true;

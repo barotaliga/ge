@@ -258,8 +258,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.step | a step up of 4, 8, 12 or 16 units | the player's own eye glides up the step over 200 ms, 32 units at most, in a live game only | done | `q3_hear_ahead` (q3_demo_play.cpp) starts a step glide when the run ahead steps up (`q3_step_rise`, 32 at most with what is left); `q3_eye_glide` lowers the eye run ahead by what is left over 200 ms; a recording or a snapshot eye has none |
 | ev.fall-short | a short fall | the landing sound; the player's own eye dips 8 units | done | T, the sound (`q3_event_sounds.cpp`), the dip (view.land) |
 | ev.fall-medium | a medium fall | the figure's full-health pain cry; the eye dips 16 units | done | T, the sound and the dip (view.land) |
-| ev.fall-far | a far fall | the figure's fall cry, and no pain cry right after; the eye dips 24 units | missing | rank 3: the sound is played and the eye dips (view.land); the pain cry right after is not held back |
-| ev.jump-pad | thrown by a jump pad | a puff of smoke at the feet, the pad's sound at the place and the figure's jump cry | missing | rank 3: both sounds are played (`q3_event_sounds.cpp`); the smoke puff is missing |
+| ev.fall-far | a far fall | the figure's fall cry, and no pain cry right after; the eye dips 24 units | done | the cry and the dip (view.land); `take_event` (q3_demo_play.cpp) counts the fall as the last cry, so a pain cry within half a second is held back |
+| ev.jump-pad | thrown by a jump pad | a puff of smoke at the feet, the pad's sound at the place and the figure's jump cry | done | both sounds (`q3_event_sounds.cpp`) and the puff: `Q3EffectKind::pad_puff`, drawn by `q3_effect_meshes.cpp` as `smokePuff` 32 units to a side thinning over a second |
 | ev.jump | jump | the figure's jump cry | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.taunt | gesture | the figure's taunt | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.water-touch | feet enter water | the water-in sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |

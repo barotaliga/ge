@@ -142,11 +142,12 @@ enum class Q3EffectKind : uint8_t {
   burst,  // a shot ended here: `weapon` says which burst, `facing` is the wall's (zero: in the air)
   blood,  // a body was struck at `at`: `owner` is whose (-1 unknown)
   rail,   // a rail's line from `at` (the muzzle) to `to`, in `owner`'s colours
-  spread,  // a shotgun fired from `at` towards `to`: the pellets scatter by `number`, its seed
-  flash,   // a player arrived or left at `at`
-  gibs,    // a body burst apart at `at`
-  plum,    // `number`, the score, rises from `at` for the one who scored
-  tracer,  // a bullet's streak from `at` to `to`, `width` units to each side, one frame
+  spread,    // a shotgun fired from `at` towards `to`: the pellets scatter by `number`, its seed
+  flash,     // a player arrived or left at `at`
+  gibs,      // a body burst apart at `at`
+  plum,      // `number`, the score, rises from `at` for the one who scored
+  pad_puff,  // a jump pad threw someone from `at`: a puff of smoke there
+  tracer,    // a bullet's streak from `at` to `to`, `width` units to each side, one frame
 };
 // What a burst leaves on the wall it struck.
 enum class Q3Mark : uint8_t { none, hole, bullet, burn, energy };
