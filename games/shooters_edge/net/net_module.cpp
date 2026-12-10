@@ -9,6 +9,7 @@
 #include <memory>
 #include <utility>
 
+#include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
@@ -37,6 +38,11 @@ const NetModule* window_module(const Remote& r) { return r.game ? r.game() : nul
 const NetModule* home_net_module() {
   const std::span<const NetModule* const> all = net_modules();
   return all.empty() ? nullptr : all.front();
+}
+
+void home_listen(client::ListenOptions& out) {
+  if (const NetModule* home = home_net_module(); home != nullptr && home->listen != nullptr)
+    home->listen(out);
 }
 
 }  // namespace shooters_edge::net

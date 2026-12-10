@@ -35,7 +35,6 @@
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/tally.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #if defined(SE_HUB_STILLS)
 #include "shooters_edge/hub/still.hpp"
 #endif
@@ -79,8 +78,9 @@ ge::hub::HubSpec spec() {
                    std::vector<std::string>& names, std::string& error) {
     shooters_edge::client::SearchPath sp;
     sp.vfs = files;
-    return shooters_edge::client::play_files(sp, map, shooters_edge::net::listen_options(), names,
-                                             error);
+    shooters_edge::client::ListenOptions opt;
+    shooters_edge::net::home_listen(opt);
+    return shooters_edge::client::play_files(sp, map, opt, names, error);
   };
   s.map_shown = shooters_edge::client::map_playable;
   // The match cards (hub/cards.hpp): each match drawn over its map's intermission view, its board

@@ -125,6 +125,7 @@ void no_settings(Remote&, const std::function<std::string(const char*, const cha
 std::string no_frame(Remote&, double, std::vector<std::string>&) { return {}; }
 void no_teleporters(Remote&, const ge::brush::Map*) {}
 void no_world(Remote&, const ge::brush::Map*) {}
+void listen(client::ListenOptions& out) { out = listen_options(); }
 
 }  // namespace
 
@@ -172,6 +173,7 @@ const NetModule q1_net_module{
              .rcon = &qw_rcon,
              .read_rcon = &qw_read_print,
              .install_masters = &qw_install_masters},
+    .listen = &listen,
     .quirks =
         {
             .client_port = false,
