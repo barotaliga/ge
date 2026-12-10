@@ -355,7 +355,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.centerprint | the centred message | up to 50 letters a line, several lines, fading out after `cg_centertime`; none under the scoreboard | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.intermission | the level's end | the scoreboard alone, nothing else of the HUD and no lag graph (a single-player match draws no board: the winners' stand shows under the menu's own end screen) | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` (`solo_end`) |
 | hud.dead | while dead | no bar, crosshair or weapon row; the scoreboard comes up | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
-| hud.tourney-board | a tournament watcher's board | the server's message of the day (or "Scoreboard"), the clock, and the two players' or teams' scores in giant letters over a darkened view | missing | rank 3: not drawn |
+| hud.tourney-board | a tournament watcher's board | the server's message of the day (or "Scoreboard"), the clock, and the two players' or teams' scores in giant letters over a darkened view | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` `q3_watcher_board_layout`, shown by `q3_game_screen.cpp` for a watcher with the scoreboard flag (`team scoreboard`), the scores asked every 2 s |
 | hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | done | `games/shooters_edge/q3/hud/q3_hud.cpp` (laid on the HUD as the 90 degree view sees it, under the HUD; hidden with the 2D, which the game does not) |
 | hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | done | row M87: gfx/2d/backtile, 64 pixels a tile (games/shooters_edge/q3/client/q3_game_screen.cpp) |
 | hud.loading.levelshot | the loading screen's picture | the level's own picture (or the unknown-map one) under a detail layer | done | `games/shooters_edge/q3/client/q3_loading.cpp` (drawn by the screen's `draw_loading` while a new level loads, the shared spinner over it) |
@@ -789,28 +789,28 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.misc.chat2 | `chat - team` | `messagemode2` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.misc.chat3 | `chat - target` | `messagemode3`: a line to the player under the crosshair | missing | rank 3: ours binds `messagemode3` as CHAT NEARBY |
 | menu.controls.misc.chat4 | `chat - attacker` | `messagemode4`: a line to the last attacker | missing | rank 3: no row |
-| menu.system.page | `SYSTEM SETUP` with `GRAPHICS` / `DISPLAY` / `SOUND` / `NETWORK` | four pages by tabs at the left | missing | rank 3: ours has the picture's page under SYSTEM and SOUND as its own row of SETUP; no tabs |
+| menu.system.page | `SYSTEM SETUP` with `GRAPHICS` / `DISPLAY` / `SOUND` / `NETWORK` | four pages by tabs at the left | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (GRAPHICS, DISPLAY, SOUND, NETWORK as pages titled SYSTEM SETUP, reached by tab rows `tab:<page>` opened in place, shared in `menu/main_menu.cpp`; the look puts them left, `q3/menu/q3_look.cpp`) |
 | menu.graphics.preset | `Graphics Settings:` `High Quality` / `Normal` / `Fast` / `Fastest` / `Custom` | every row below set at once | not-taken | our design: the one quality slider `r_quality`, 0 the classic picture to 10 (`docs/goals/M65d1.md`) |
 | menu.graphics.driver | `GL Driver:` `Default` / `Voodoo` | the OpenGL library used | not-taken | our design: no OpenGL driver; the engine's GPU device (`docs/rendering.md`) |
 | menu.graphics.extensions | `GL Extensions:` `Off` / `On` | OpenGL extensions used or not | not-taken | our design: as `GL Driver` |
-| menu.graphics.mode | `Video Mode:` `320x240` to `2048x1536`, `856x480 wide screen` | the screen's size | missing | rank 3: no row; the window's own size is used |
+| menu.graphics.mode | `Video Mode:` `320x240` to `2048x1536`, `856x480 wide screen` | the screen's size | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (VIDEO MODE: `r_mode` by the game's own table, `q3/defs/q3_video_modes.hpp`) |
 | menu.graphics.colordepth | `Color Depth:` `Default` / `16 bit` / `32 bit` | the screen's colour depth | not-taken | our design: one colour depth; 16-bit screens have no meaning in our program |
 | menu.graphics.fullscreen | `Fullscreen:` | the whole screen or a window | done | S (FULLSCREEN, `vid_fullscreen`) |
 | menu.graphics.lighting | `Lighting:` `Lightmap` / `Vertex` | the map lit by its lightmaps or by its corners alone | not-taken | our design: our renderer always lights by the lightmaps; no vertex-light mode (Niclas 12-10) |
 | menu.graphics.geometry | `Geometric Detail:` `Low` / `Medium` / `High` | how finely curves and models are drawn | not-taken | our design: our renderer has no geometry detail setting (Niclas 12-10) |
-| menu.graphics.texturedetail | `Texture Detail:` | a slider of four steps (`r_picmip`) | missing | rank 3: no row (`r_picmip` is a console setting, `games/shooters_edge/classic/app/look.cpp`) |
+| menu.graphics.texturedetail | `Texture Detail:` | a slider of four steps (`r_picmip`) | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (TEXTURE DETAIL: `r_picmip` 0..3, full detail at the right) |
 | menu.graphics.texturequality | `Texture Quality:` `Default` / `16 bit` / `32 bit` | the textures' colour depth | not-taken | our design: one texture depth; 16-bit textures have no meaning in our program |
-| menu.graphics.filter | `Texture Filter:` `Bilinear` / `Trilinear` | how textures are smoothed | missing | rank 3: no row (`r_texturemode` is a console setting) |
+| menu.graphics.filter | `Texture Filter:` `Bilinear` / `Trilinear` | how textures are smoothed | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (TEXTURE FILTER: `r_texturemode` bilinear or trilinear) |
 | menu.graphics.driverinfo | `Driver Info` | opens DRIVER INFO: `VENDOR`, `PIXELFORMAT`, `EXTENSIONS` and the driver's own lines | not-taken | our design: no OpenGL driver to describe |
 | menu.graphics.apply | `APPLY` | the changes made at once by restarting the picture | not-taken | our design: the shared rows apply as they change (Niclas 12-10) |
 | menu.graphics.back | `BACK` | back | done | S |
-| menu.display.brightness | `Brightness:` | `r_gamma`, a slider from 0.5 to 2 | missing | rank 3: no row on this game's page (our `gamma` is a console setting) |
-| menu.display.screensize | `Screen Size:` | `cg_viewsize`, a slider from 30 to 100 | missing | rank 3: no row; the view is never shrunk |
+| menu.display.brightness | `Brightness:` | `r_gamma`, a slider from 0.5 to 2 | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (BRIGHTNESS: `r_gamma` 0.5..2) |
+| menu.display.screensize | `Screen Size:` | `cg_viewsize`, a slider from 30 to 100 | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (SCREEN SIZE: `cg_viewsize` 30..100) |
 | menu.sound.effects | `Effects Volume:` | `s_volume`, a slider | done | P (EFFECTS VOLUME, our `volume`) |
 | menu.sound.music | `Music Volume:` | `s_musicvolume`, a slider | done | P (MUSIC VOLUME, our `bgmvolume`) |
 | menu.sound.quality | `Sound Quality:` `Low` / `High` | 11 or 22 kHz samples | not-taken | our design: one sample rate, 48 kHz; a 1999 sound card's choice |
 | menu.sound.a3d | `A3D:` | Aureal's 3D sound hardware | not-taken | our design: no such hardware; no meaning in our program |
-| menu.network.rate | `Data Rate:` `<= 28.8K` / `33.6K` / `56K` / `ISDN` / `LAN/Cable/xDSL` | `rate` 2500, 3000, 4000, 5000 or 25000 | missing | rank 3: no row; `rate` is a console setting |
+| menu.network.rate | `Data Rate:` `<= 28.8K` / `33.6K` / `56K` / `ISDN` / `LAN/Cable/xDSL` | `rate` 2500, 3000, 4000, 5000 or 25000 | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (DATA RATE: `rate` 2500, 3000, 4000, 5000, 25000) |
 | menu.prefs.page | `GAME OPTIONS` | what the game draws, and how | done | P |
 | menu.prefs.crosshair | `Crosshair:` | the crosshair's picture, shown beside the row, stepped by a click | done | P (by letter, A to J; the picture is not shown on the row) |
 | menu.prefs.simpleitems | `Simple Items:` | `cg_simpleItems` | done | `cg_simpleItems` is registered; the row is lit |

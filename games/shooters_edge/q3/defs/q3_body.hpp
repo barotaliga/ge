@@ -192,7 +192,7 @@ inline bool q3_touches_item(const Q3PlayerState& ps, ge::shooter::Vec3f item) {
 // where it fell from one at its base. The server's rule and the client's prediction of it.
 inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
                         const Q3PlayerState& ps) {
-  const auto items = q3_items();
+  const auto items = q3_items(true);  // every base row at its own number, the pack's after
   if (item_index < 1 || item_index >= static_cast<int32_t>(items.size())) return false;
   const Q3Item& item = items[static_cast<size_t>(item_index)];
   const int32_t most = ps.stats[kQ3StatMaxHealth];
@@ -208,6 +208,15 @@ inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
       if (item.quantity == 5 || item.quantity == 100) return ps.stats[kQ3StatHealth] < most * 2;
       return ps.stats[kQ3StatHealth] < most;
     case kQ3ItemTeam:
+      if (game_type == kQ3GameOneFlag) {
+        // The one flag always; the other side's flag only while carrying the one flag.
+        if (item.tag == kQ3PowerNeutralFlag) return true;
+        const int32_t team = ps.persistant[kQ3PersTeam];
+        const int32_t theirs = team == kQ3TeamRed    ? kQ3PowerBlueFlag
+                               : team == kQ3TeamBlue ? kQ3PowerRedFlag
+                                                     : kQ3PowerNone;
+        return theirs != kQ3PowerNone && item.tag == theirs && ps.powerups[kQ3PowerNeutralFlag];
+      }
       if (game_type != kQ3GameCaptureTheFlag) return false;
       // The other team's flag always; one's own only where it fell, or at its base while
       // carrying the other's (the capture).
@@ -244,7 +253,7 @@ inline void q3_add_ammo(Q3PlayerState& ps, int32_t weapon, int32_t count) {
 // team rules').
 inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index,
                           const Q3Pickup& how) {
-  const auto items = q3_items();
+  const auto items = q3_items(true);  // every base row at its own number, the pack's after
   if (item_index < 1 || item_index >= static_cast<int32_t>(items.size())) return 0;
   const Q3Item& item = items[static_cast<size_t>(item_index)];
   const int32_t amount = how.count ? how.count : item.quantity;

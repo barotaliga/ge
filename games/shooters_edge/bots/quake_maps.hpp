@@ -56,6 +56,7 @@ namespace shooters_edge::bots {
 using ge::shooterbots::GapTrick;
 using ge::shooterbots::ItemRoute;
 using ge::shooterbots::ItemRule;
+using ge::shooterbots::ItemWorth;
 using ge::shooterbots::RocketTrick;
 
 // Each table's rows for map `name` (its base name, "dm2"); none for a map nobody read.
@@ -63,8 +64,9 @@ std::span<const RocketTrick> rocket_tricks(std::string_view name);
 std::span<const GapTrick> gap_tricks(std::string_view name);
 std::span<const ItemRoute> item_routes(std::string_view map);
 std::span<const ItemRule> item_rules(std::string_view map);
+std::span<const ItemWorth> item_worths(std::string_view map);
 
-// The four as one book.
+// The five as one book.
 const ge::shooterbots::MapBook& quake_maps();
 
 }  // namespace shooters_edge::bots

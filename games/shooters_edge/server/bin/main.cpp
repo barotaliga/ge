@@ -1,12 +1,12 @@
 // `sesv`: Shooter's Edge's headless dedicated server, the engine's dedicated process
 // (engine/server/main.hpp: server.cfg, the flags, the run loop, the status lines, the digest) over
 // one of the game's playable ServerGames, the one `fs_basegame` names on the command line
-// (`+set fs_basegame q2`, client/installs.hpp). By default (`q1`) QuakeWorld's
-// (q1/net/qw_game.hpp): the mod's deathmatch served over the QuakeWorld protocol, so a QuakeWorld
-// client connects and plays; `q2` serves Quake II's rules on its own protocol (q2/net/q2_game.hpp),
-// so an existing client of Quake II connects and plays; `q3` serves Quake III Arena's on its own
-// (q3/net/q3_dedicated.hpp). Its install is `fs_basedir_<id>` when `--root` is not
-// given.
+// (`+set fs_basegame q2`, client/installs.hpp). By default the home game's (the first SE_GAMES
+// names; `q1` in a full build: QuakeWorld's, q1/net/qw_game.hpp, the mod's deathmatch served over
+// the QuakeWorld protocol, so a QuakeWorld client connects and plays); `q2` serves Quake II's rules
+// on its own protocol (q2/net/q2_game.hpp), so an existing client of Quake II connects and plays;
+// `q3` serves Quake III Arena's on its own (q3/net/q3_dedicated.hpp). Its install is
+// `fs_basedir_<id>` when `--root` is not given.
 // `-game <folder>` runs a mod's folder over the base game, as each classic game names one (the
 // engine's `--mod=<folder>`). `--help` lists the flags.
 //
@@ -28,7 +28,6 @@
 #include "server/main.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 
 // The value `+set <name> <value>` (or `+<name> <value>`) gives on the command line, or "".
@@ -95,8 +94,10 @@ bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std:
     if (std::strncmp(argv[i], "--root=", 7) == 0) rooted = true;
     rest.push_back(argv[i]);
   }
-  if (const std::string dir = plus_value(
-          argc, argv, "fs_basedir_" + std::string(module != nullptr ? module->id : "q1"));
+  const shooters_edge::net::NetModule* served =
+      module != nullptr ? module : shooters_edge::net::home_net_module();
+  if (const std::string dir =
+          plus_value(argc, argv, "fs_basedir_" + std::string(served != nullptr ? served->id : ""));
       !rooted && !dir.empty())
     owned.push_back("--root=" + from_self(dir, argv[0]));
   return true;
@@ -120,8 +121,14 @@ int main(int argc, char** argv) {
   // A release build's server is found where the game's players look; a debug build's nowhere.
   if (module != nullptr && module->release_defaults != nullptr) module->release_defaults();
 #endif
-  const ge::server::ServerGame& game =
-      module != nullptr ? module->server_game() : shooters_edge::net::qw_game();
+  const shooters_edge::net::NetModule* served =
+      module != nullptr ? module : shooters_edge::net::home_net_module();
+  if (served == nullptr) {
+    std::fputs("sesv: this build holds no game to serve; next: build it with SE_GAMES naming one\n",
+               stderr);
+    return 1;
+  }
+  const ge::server::ServerGame& game = served->server_game();
   // The reference manual (`--manual=PATH`): the server's games, this run's pass and its own flags.
   ge::console::ManualInfo manual;
   manual.program = {"sesv", "Dedicated server", {}, {}};

@@ -33,8 +33,8 @@
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/play_content.hpp"
 #include "shooters_edge/hub/cards.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/tally.hpp"
-#include "shooters_edge/q1/net/qw_browse.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #if defined(SE_HUB_STILLS)
 #include "shooters_edge/hub/still.hpp"
@@ -68,7 +68,10 @@ ge::hub::HubSpec spec() {
                 "edge 1. A hand reads 0.6 to 0.8; near 0 every shot sits on one point."}};
   s.look = "arena";
   s.http_port = 28080;
-  s.browse = shooters_edge::net::qw_query();  // the classic servers already out there
+  // The classic servers already out there: the home game's (the first SE_GAMES names).
+  if (const shooters_edge::net::NetModule* home = shooters_edge::net::home_net_module();
+      home != nullptr && home->asks.query != nullptr)
+    s.browse = home->asks.query();
   s.demo_files = shooters_edge::client::demo_files;
   s.file_needs = shooters_edge::client::content_needs;
   // Playing a map in the page: what a match on it with bots draws from (client/play_content.hpp).

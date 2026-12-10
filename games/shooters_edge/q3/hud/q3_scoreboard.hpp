@@ -17,6 +17,7 @@
 // ge:summary Quake III Arena's scoreboard as pictures, lines and figures on the 640x480 field
 // ge:keywords q3 scoreboard scores-key place-words team-bands ping fragged-by fade own-line ready
 // ge:keywords q3_scoreboard_layout q3_place_words bot-skill handicap wins-losses
+// ge:keywords watcher-board tourney-board q3_watcher_board_layout motd giant-letters
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_scoreboard_test.cpp
 #pragma once
@@ -65,6 +66,14 @@ struct Q3BoardInput {
 
 // The board added to `out` in drawing order; false (and nothing added) when it is not up.
 bool q3_scoreboard_layout(const Q3BoardInput& in, std::vector<Q3HudOp>& out);
+
+// THE WATCHER'S BOARD: a watcher who chose the scores (`team scoreboard`) sees, in place of the
+// view, black with giant white letters (32 by 48, shadowed, one colour): the server's message of
+// the day (`Scoreboard` without one) centred at the top, the server's clock as `m:ss` under it,
+// then from 160 down, 64 apart, each player in the match (a team game: `Red Team` and `Blue
+// Team`) at the left with the score ending at 632. The scores are asked again every 2 s.
+void q3_watcher_board_layout(const Q3BoardInput& in, std::string_view motd, int clock_ms,
+                             std::vector<Q3HudOp>& out);
 
 // A place in words: "1st" in blue, "2nd" in red, "3rd" in yellow (colour marks), "4th", "11th",
 // "22nd" ...; `rank` counts from 1. Tied: "Tied for " before it.

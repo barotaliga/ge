@@ -35,6 +35,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/join_quirks.hpp"
+#include "shooters_edge/net/server_asks.hpp"
 
 namespace ge::brush {
 struct Map;
@@ -43,10 +44,6 @@ namespace ge::console {
 class Console;
 struct Ruleset;
 }  // namespace ge::console
-
-namespace shooters_edge::menu {
-class ServersPage;
-}  // namespace shooters_edge::menu
 
 namespace shooters_edge::client {
 struct GameBindings;
@@ -149,8 +146,9 @@ struct NetModule {
   // none) and its brushes.
   void (*remote_teleporters)(Remote& r, const ge::brush::Map* level);
   void (*remote_world)(Remote& r, const ge::brush::Map* brushes);
-  // JOIN A GAME in its words: the server list's query, routes, LAN ports and master's port.
-  void (*browse)(menu::ServersPage& page) = nullptr;
+  // What a program asks its servers (net/server_asks.hpp): the server list's query, routes, LAN
+  // ports, master's port, the remote console.
+  ServerAsks asks{};
   // Its joined game's own settings bound in `b` to its state on `r` (its prediction's and its
   // net's settings: cvar_layers.hpp's GameBindings). Null: it has none.
   void (*remote_bindings)(Remote& r, client::GameBindings& b) = nullptr;
@@ -186,6 +184,8 @@ const NetModule* window_module(const Remote& r);
 
 // Every module with a network side this build holds, in SE_GAMES's order.
 std::span<const NetModule* const> net_modules();
+// The game a program serves when none is asked: the first SE_GAMES names (null: none built).
+const NetModule* home_net_module();
 // The module of id `id`, or null when this build has none.
 const NetModule* net_module(std::string_view id);
 

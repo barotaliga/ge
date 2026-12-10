@@ -268,6 +268,14 @@ void fighter_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
           break;
         }
     }
+  // The map's item worths (the game's book): the winners' share of each key item's pickups.
+  for (const sb::ItemWorth& w : f.arsenal->maps ? sb::item_worths(*f.arsenal->maps, s.map_name)
+                                                : std::span<const sb::ItemWorth>{})
+    for (ItemSpot& it : f.items)
+      if (std::strcmp(item_call(it), w.item) == 0) {
+        it.won_duel = w.duel;
+        it.won_team = w.team;
+      }
   knowledge_init(f);
   buttons_init(f, g, s, entities);
   exits_init(f, g, s, entities);

@@ -62,6 +62,11 @@ struct Choice {
   std::string_view value = {};
 };
 
+// A TAB ROW: an action whose id is this prefix and a page's id opens that page in place of the
+// page up (a game's set of pages reached from each other, Quake III Arena's SYSTEM SETUP), so
+// BACK leaves the whole set; a game's look may draw the set apart from the page's rows.
+inline constexpr std::string_view kTabPrefix = "tab:";
+
 // One row of the menu's table (main_menu.cpp, `kEntries`); its fields stay in the order the
 // table's designated initializers read them.
 struct Entry {                 // NOLINT(clang-analyzer-optin.performance.Padding)

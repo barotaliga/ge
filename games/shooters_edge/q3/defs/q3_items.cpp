@@ -1,8 +1,9 @@
 // Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later)
-// Quake III Arena's item table's rows (q3_items.hpp): the game's own items, in its own order.
+// Quake III Arena's item table's rows (q3_items.hpp): the game's own items, in its own order, and
+// Team Arena's after them.
 //
 // ge:summary Quake III Arena's item table's rows and the lookups by class, kind and tag
-// ge:keywords q3 q3-items item-table rows classname lookup holdable
+// ge:keywords q3 q3-items item-table rows classname lookup holdable team-arena
 // ge:skill classic shooter
 // ge:test tests/classic_q3_move_test.cpp
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -331,21 +332,177 @@ constexpr Q3Item kItems[] = {
      "icons/iconf_blu1",
      {"models/flags/b_flag.md3", ""},
      ""},  // 35
+    // Team Arena's own rows from here on.
+    {"holdable_kamikaze",
+     "Kamikaze",
+     kQ3ItemHoldable,
+     kQ3HoldKamikaze,
+     60,
+     "sound/items/holdable.wav",
+     "icons/kamikaze",
+     {"models/powerups/kamikazi.md3", ""},
+     "sound/items/kamikazerespawn.wav"},  // 36
+    {"holdable_portal",
+     "Portal",
+     kQ3ItemHoldable,
+     kQ3HoldPortal,
+     60,
+     "sound/items/holdable.wav",
+     "icons/portal",
+     {"models/powerups/holdable/porter.md3", ""},
+     ""},  // 37
+    {"holdable_invulnerability",
+     "Invulnerability",
+     kQ3ItemHoldable,
+     kQ3HoldInvulnerability,
+     60,
+     "sound/items/holdable.wav",
+     "icons/invulnerability",
+     {"models/powerups/holdable/invulnerability.md3", ""},
+     ""},  // 38
+    {"ammo_nails",
+     "Nails",
+     kQ3ItemAmmo,
+     kQ3Nailgun,
+     20,
+     "sound/misc/am_pkup.wav",
+     "icons/icona_nailgun",
+     {"models/powerups/ammo/nailgunam.md3", ""},
+     ""},  // 39
+    {"ammo_mines",
+     "Proximity Mines",
+     kQ3ItemAmmo,
+     kQ3ProxLauncher,
+     10,
+     "sound/misc/am_pkup.wav",
+     "icons/icona_proxlauncher",
+     {"models/powerups/ammo/proxmineam.md3", ""},
+     ""},  // 40
+    {"ammo_belt",
+     "Chaingun Belt",
+     kQ3ItemAmmo,
+     kQ3Chaingun,
+     100,
+     "sound/misc/am_pkup.wav",
+     "icons/icona_chaingun",
+     {"models/powerups/ammo/chaingunam.md3", ""},
+     ""},  // 41
+    {"item_scout",
+     "Scout",
+     kQ3ItemPersistantPowerup,
+     kQ3PowerScout,
+     30,
+     "sound/items/scout.wav",
+     "icons/scout",
+     {"models/powerups/scout.md3", ""},
+     ""},  // 42
+    {"item_guard",
+     "Guard",
+     kQ3ItemPersistantPowerup,
+     kQ3PowerGuard,
+     30,
+     "sound/items/guard.wav",
+     "icons/guard",
+     {"models/powerups/guard.md3", ""},
+     ""},  // 43
+    {"item_doubler",
+     "Doubler",
+     kQ3ItemPersistantPowerup,
+     kQ3PowerDoubler,
+     30,
+     "sound/items/doubler.wav",
+     "icons/doubler",
+     {"models/powerups/doubler.md3", ""},
+     ""},  // 44
+    {"item_ammoregen",
+     "Ammo Regen",
+     kQ3ItemPersistantPowerup,
+     kQ3PowerAmmoRegen,
+     30,
+     "sound/items/ammoregen.wav",
+     "icons/ammo_regen",
+     {"models/powerups/ammo.md3", ""},
+     ""},  // 45
+    {"team_CTF_neutralflag",
+     "Neutral Flag",
+     kQ3ItemTeam,
+     kQ3PowerNeutralFlag,
+     0,
+     "",
+     "icons/iconf_neutral1",
+     {"models/flags/n_flag.md3", ""},
+     ""},  // 46
+    {"item_redcube",
+     "Red Cube",
+     kQ3ItemTeam,
+     0,
+     0,
+     "sound/misc/am_pkup.wav",
+     "icons/iconh_rorb",
+     {"models/powerups/orb/r_orb.md3", ""},
+     ""},  // 47
+    {"item_bluecube",
+     "Blue Cube",
+     kQ3ItemTeam,
+     0,
+     0,
+     "sound/misc/am_pkup.wav",
+     "icons/iconh_borb",
+     {"models/powerups/orb/b_orb.md3", ""},
+     ""},  // 48
+    {"weapon_nailgun",
+     "Nailgun",
+     kQ3ItemWeapon,
+     kQ3Nailgun,
+     10,
+     "sound/misc/w_pkup.wav",
+     "icons/iconw_nailgun",
+     {"models/weapons/nailgun/nailgun.md3", ""},
+     ""},  // 49
+    {"weapon_prox_launcher",
+     "Prox Launcher",
+     kQ3ItemWeapon,
+     kQ3ProxLauncher,
+     5,
+     "sound/misc/w_pkup.wav",
+     "icons/iconw_proxlauncher",
+     {"models/weapons/proxmine/proxmine.md3", ""},
+     "sound/weapons/proxmine/wstbtick.wav sound/weapons/proxmine/wstbactv.wav "
+     "sound/weapons/proxmine/wstbimpl.wav sound/weapons/proxmine/wstbimpm.wav "
+     "sound/weapons/proxmine/wstbimpd.wav sound/weapons/proxmine/wstbactv.wav"},  // 50
+    {"weapon_chaingun",
+     "Chaingun",
+     kQ3ItemWeapon,
+     kQ3Chaingun,
+     80,
+     "sound/misc/w_pkup.wav",
+     "icons/iconw_chaingun",
+     {"models/weapons/vulcan/vulcan.md3", ""},
+     "sound/weapons/vulcan/wvulwind.wav"},  // 51
 };
+
+// The base game's rows: every row before Team Arena's.
+constexpr size_t kBaseRows = 36;
+static_assert(kItems[kBaseRows - 1].tag == kQ3PowerBlueFlag,
+              "the base game's last row is its blue flag");
 
 }  // namespace
 
-std::span<const Q3Item> q3_items() { return kItems; }
+std::span<const Q3Item> q3_items(bool team_arena) {
+  return std::span<const Q3Item>(kItems).first(team_arena ? std::size(kItems) : kBaseRows);
+}
 
-int32_t q3_find_item(std::string_view class_name) {
-  for (size_t i = 1; i < std::size(kItems); ++i)
-    if (kItems[i].class_name == class_name) return static_cast<int32_t>(i);
+int32_t q3_find_item(std::string_view class_name, bool team_arena) {
+  const std::span<const Q3Item> rows = q3_items(team_arena);
+  for (size_t i = 1; i < rows.size(); ++i)
+    if (rows[i].class_name == class_name) return static_cast<int32_t>(i);
   return 0;
 }
 
-int32_t q3_find_item(Q3ItemKind kind, int32_t tag) {
-  for (size_t i = 1; i < std::size(kItems); ++i)
-    if (kItems[i].kind == kind && kItems[i].tag == tag) return static_cast<int32_t>(i);
+int32_t q3_find_item(Q3ItemKind kind, int32_t tag, bool team_arena) {
+  const std::span<const Q3Item> rows = q3_items(team_arena);
+  for (size_t i = 1; i < rows.size(); ++i)
+    if (rows[i].kind == kind && rows[i].tag == tag) return static_cast<int32_t>(i);
   return 0;
 }
 
