@@ -284,7 +284,7 @@ inline constexpr int kSkyBoxUp[6][3] = {{0, 1, 0}, {0, 1, 0}, {0, 0, 1},
 // The colours of the sky the map's own box shows (Scene::sky_box), in SkyColours' terms: the
 // mean of what is above the horizon (the top face and the sides' upper halves) as both layers,
 // half covered; `found` false when the scene has no box. A game whose sky is its box (Quake II)
-// picks its weather by these in place of its sky texture's.
+// picks its sky's look by these in place of its sky texture's.
 SkyColours sky_box_colours(const Scene& scene);
 
 // THE TEXTURE SOURCE: where a texture's pixels come from. The map's own (its miptex through the

@@ -329,7 +329,7 @@ void run(gl::Lab& lab) {
     menu.hide();
     if (menu.art().plates()) {
       // A page Quake II's pack has no banner for: its title written on one of its own.
-      menu.show(host, "r_weather");
+      menu.show(host, "remix");
       menu.settle();
       shot("written-banner", "A TITLE WRITTEN ON A BANNER",
            "A page the pack has no banner for: GAME's banner frame, its dirty metal tiled between, "

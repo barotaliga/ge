@@ -6,7 +6,7 @@
 // What it shows: a chart of RT60 and the echo's share at each spawn, and a table of every answer.
 // Its checks: every spot answers a finite room, the rooms are not all alike (the probe reads the
 // map, not a constant), and a spot under an open sky keeps more echo than the most closed one.
-// With no --basedir it probes the weather fixture's hall and yard.
+// With no --basedir it probes the yard fixture's hall and yard.
 //
 // ge:summary Lab: the room acoustics (s_acoustics) probed at a classic map's spawn points
 // ge:keywords lab s_acoustics acoustics reverb rt60 room-probe spawn se-acoustics
@@ -50,12 +50,12 @@ bool load(gl::Lab& lab, br::Map& map, std::vector<Spot>& spots, std::string& fro
   std::vector<uint8_t> bytes;
   const std::string basedir = lab.arg("basedir");
   if (basedir.empty()) {
-    if (!br::write_bsp(br::weather_fixture(), br::Family::v38, &bytes, &err)) {
-      lab.fail("se-acoustics: the weather fixture does not write: " + err,
+    if (!br::write_bsp(br::yard_fixture(), br::Family::v38, &bytes, &err)) {
+      lab.fail("se-acoustics: the yard fixture does not write: " + err,
                "next: run brush_write_test. Skill: brush.");
       return false;
     }
-    from = "the weather fixture";
+    from = "the yard fixture";
     spots = {{"hall", {320, -200, 32}}, {"yard", {320, 800, 32}}};
   } else {
     cl::SearchPath files;
@@ -173,7 +173,7 @@ const gl::LabSpec kSpec{
     "Does the room the synth is given follow the map round the listener: halls ringing, corridors "
     "short, open sky dying away?",
     {
-        {"basedir", "", "the folder holding the game's folder; empty: the weather fixture"},
+        {"basedir", "", "the folder holding the game's folder; empty: the yard fixture"},
         {"game", "id1", "the game folder under --basedir (baseq2 for Quake II)"},
         {"mapname", "e1m1", "the map probed"},
     },

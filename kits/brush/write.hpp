@@ -64,12 +64,12 @@ struct Fixture {
 // by three doorways, four lights.
 Fixture sample_fixture();
 
-// The weather's fixture: a hall with two windows and a door onto an open courtyard (its ceiling
-// the sky), and a store room behind the hall with no way to the sky, so rain, snow and their
-// marks have somewhere to reach, somewhere to slant in and somewhere to stay dry.
-Fixture weather_fixture();
+// The yard's fixture: a hall with two windows and a door onto an open courtyard (its ceiling
+// the sky), and a store room behind the hall with no way to the sky, so the sun and the sky's
+// light have somewhere to reach, somewhere to slant in and somewhere to stay dark.
+Fixture yard_fixture();
 
-// The fog's fixture (bsp_fog.hpp): the weather's, its hall filled with dust by a `fog_volume`
+// The fog's fixture (bsp_fog.hpp): the yard's, its hall filled with dust by a `fog_volume`
 // entity (the sun reaches it only through the windows), a pit sunk in the store's floor for a
 // pool of lava and a pond sunk in the yard for water.
 Fixture fog_fixture();

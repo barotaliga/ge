@@ -994,7 +994,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
                        cl::corner_readings(&l));
       const shooters_edge::view::HandFrame* shown_hand = in_hand && hand.drawn ? &hand : nullptr;
       for (int k = 0; k < 2; ++k) {
-        // The weather, the flames and the bonfires' sparks run a second in, ending on the view's
+        // The flames and the bonfires' sparks run a second in, ending on the view's
         // moment.
         for (int f = 0; f < 29; ++f) {
           ge::render::FrameView run_in = view;

@@ -116,7 +116,7 @@ TEST(menu_has_the_classic_pages_and_rows) {
               std::string(e.page) + "." + std::string(e.id));
   }
   CHECK(m.page("enhanced") == nullptr);
-  CHECK(item(m, "options", "weather") != nullptr);  // WEATHER is OPTIONS's own row
+  CHECK(item(m, "options", "weather") == nullptr);  // no weather over the classic levels
   CHECK((item(m, "video", "r_quality") != nullptr) == SE_CLASSIC_ENHANCE);
 }
 
@@ -800,7 +800,7 @@ TEST(both_looks_lay_every_page_out_clean) {
     if (std::string(look) == "classic") g.set_art(art);
     for (const char* page :
          {"main", "single", "multi", "host", "setup", "options", "video", "weapon", "controls",
-          "r_weather", "help", "quit", "load", "save", "games", "ranked"}) {
+          "help", "quit", "load", "save", "games", "ranked"}) {
       for (const auto& [width, height] : {std::pair{1280, 720}, std::pair{390, 844}}) {
         g.show(host, page);
         CHECK(g.classic() == (std::string(look) == "classic"));

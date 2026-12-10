@@ -149,7 +149,7 @@ struct WorldDraw {
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)
   ge::brush::LightProbe probe;
-  WorldExtrasPtr extras;  // the modern look's water, liquids, flames and weather (a map's only)
+  WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
   // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
   // the modern frame; null for a map of another family.
   WorldMaterialsPtr materials;
@@ -726,8 +726,8 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     GE_ZONE("load.models");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read.models));
   } else {
-    // The live switches and weather (read every frame), not the snapshot the world was made in.
-    if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->weather, f.stops);
+    // The live switches and air (read every frame), not the snapshot the world was made in.
+    if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops);
     create_extras_part(d, f.pipelines, f.layout, f.skypass, *f.extras, step - 4);
   }
   if (f.built >= kBuildSteps) f.pending.reset();
@@ -890,7 +890,7 @@ namespace {
 ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
   // At the map's own hour (-1) a dark sky texture is the map's night, a bright one its day.
   ba::SkyPick sky = f.dark ? f.night : f.sky;
-  if (f.picture->weather.hour >= 0) ba::at_hour(sky, f.night, f.picture->weather.hour);
+  if (f.picture->air.hour >= 0) ba::at_hour(sky, f.night, f.picture->air.hour);
   if (!f.own_sky) ba::dress_sky(view, sky, f.top_y, view.time_s);
   return sky;
 }
@@ -1051,11 +1051,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   o.sky_light = sky.sky_light;
   o.sky_seen = sky.sky_seen;
   for (int k = 0; k < 3; ++k) o.sky_tint[k] = sky.tint[k];
-  // The switches on the options and the weather on the view, before the uniforms take the view.
+  // The switches on the options, before the uniforms take the view.
   if (f.extras) {
     GE_ZONE("world.dress");
     if (f.picture) set_extras_flames(*f.extras, f.picture->draw_flame);
-    dress_extras(*f.extras, view, o, dt);
+    dress_extras(*f.extras, view, o);
   }
   // The contact shade (r_ao): its passes made the first frame it is on, off with no map.
   const bool ao = o.ao > 0 && f.has_map;
@@ -1378,7 +1378,6 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     gr::encode_particles_sim(f.particles, f.pipelines, f.rec, e);
     gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
-    if (f.extras) encode_extras_sim(*f.extras, f.pipelines, f.rec, e);
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);

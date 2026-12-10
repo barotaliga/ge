@@ -50,7 +50,7 @@ inline constexpr double kBonfireSparks = 12;
 // How the fires burn this frame.
 struct FireLook {
   bool bonfires = false;      // a large flame burns as a bonfire, with sparks
-  double air[3] = {0, 0, 0};  // m/s: the wind over the open map now (bsp_weather's wind_air)
+  double air[3] = {0, 0, 0};  // m/s: the wind over the open map now (bsp_air's wind_air)
   double draught = 0.15;      // m/s: the slow draught every fire wavers in, open sky or not
   double pace = kFirePace;    // the fires' pace: 1 a real fire's puffing (render/flame.hpp)
 };

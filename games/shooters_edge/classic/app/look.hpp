@@ -50,8 +50,8 @@
 #include <utility>
 #include <vector>
 
+#include "brush/app/bsp_air.hpp"
 #include "brush/app/bsp_draw.hpp"
-#include "brush/app/bsp_weather.hpp"
 #include "brush/map.hpp"
 #include "console/console.hpp"
 #include "render/post.hpp"
@@ -146,7 +146,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_shadows_live_quality, r_water_quality, r_skies_quality: low, medium or high, each its
   // switch's level when on (Stops).
   std::string shadows_quality = "high", water_quality = "high", skies_quality = "high";
-  ge::brush::app::WeatherCvars weather;  // r_weather and its kin: the rain and the storm
+  ge::brush::app::AirCvars air;  // sv_wind and its kin, sv_hour: the wind and the sun's hour
   // r_farland: the land round the map seen over its walls from high up (render/far_land.hpp):
   // auto (a kind dealt to suit the map's sky), off, or a kind's name; read when the world is made.
   std::string far_land = "auto";
@@ -330,7 +330,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
 // r_drawflat_wall, r_drawflat_floor, r_fastsky, r_fastsky_color, r_lightmap, r_fullbright,
 // r_dynamic, r_rocketlight, r_explosionlight, r_powerupglow, r_waterwarp, r_fullbrightskins,
 // r_lerpmodels, r_lerpmove, r_arrival, cl_fakeshaft, cl_gibfilter, cl_deadbodyfilter,
-// r_bubbles_share, r_water_specks, r_wateralpha and its kin, noskins, baseskin and the weather's
+// r_bubbles_share, r_water_specks, r_wateralpha and its kin, noskins, baseskin and the air's
 // cvars over `picture` (it must outlive `con`), and the `fog` and `allskins` commands. Each cvar's
 // default is the value `picture` holds now (a game's own; above).
 void add_cvars(ge::console::Console& con, Picture& picture);

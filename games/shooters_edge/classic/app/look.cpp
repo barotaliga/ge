@@ -771,7 +771,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "the default)",
         .related = "vid_hwgamma r_modulate"},
        &picture.gamma);
-  ge::brush::app::add_weather_cvars(cv, picture.weather);
+  ge::brush::app::add_air_cvars(cv, picture.air);
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {
       {"cl_deadbodyfilter", "cl_gibfilter"},
@@ -1047,7 +1047,6 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
       base.gl_mip_nearest = mip_nearest(picture);
       base.gl_glow = false;
     }
-    base.weather = false;
   } else {
     base.mode = ba::Mode::v2;
     // THE MODERN LOOK KEEPS THE CLASSIC'S LIGHT: a classic map is lit by its own lightmaps (the

@@ -129,7 +129,7 @@ TEST(a_march_up_meets_a_38_maps_sky_face_and_the_halls_ceiling) {
     std::vector<uint8_t> bytes;
     std::string error;
     br::Map m;
-    CHECK_MSG(br::write_bsp(br::weather_fixture(), family, &bytes, &error), error);
+    CHECK_MSG(br::write_bsp(br::yard_fixture(), family, &bytes, &error), error);
     CHECK_MSG(br::read_bsp(bytes, &m, &error), error);
     const double up[3] = {0, 0, 1}, yard[3] = {320, 800, 32}, hall[3] = {320, -200, 32};
     CHECK(br::march(m, yard, up, 4096, 8) == br::Cell::sky);

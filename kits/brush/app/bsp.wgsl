@@ -23,25 +23,17 @@
 // the texture is marched into along the eye's ray (parallax occlusion, within `info4.z` m of the
 // eye) and a shade in its crevices on the room's light.
 //
-// THE WEATHER (`bsp.weather.x` 1): a face the fall reaches (the fall's map, along the way it comes,
-// and the face turned toward it) takes the frame's wet ground (`frame.wet.x`: darker, a film that
-// mirrors the sky), its puddles on the flats (`frame.wet.y`: pools where a slow noise is lowest,
-// filling as it rises, level, sharp, rippled by the drops while it rains) and its snow
-// (`frame.wet.z`: on what faces up, settling first where the noise is highest), and a lightning
-// flash (`frame.wet.w`) lights what is open to the sky and leaks a little into the rooms.
-//
 // A light's strength is in the lightmap's units (1: a white face in the open day, so the map's
 // balance holds at any hour) or, for a glowing liquid's, physical (cd); `colour.w` says which.
 //
 // ge:summary A classic BSP map drawn: atlas textures, lightmaps or real-time lights, the sky mask
 // ge:keywords bsp brush render atlas mip lightmap point-light cube-shadow sun-shadow zenith
-// ge:keywords openness sky-mask classic v2 warp fullbright weather wet puddle ripples snow lightning
+// ge:keywords openness sky-mask classic v2 warp fullbright
 // ge:keywords relief normal-map parallax-occlusion pom height-map roughness specular ggx
 // ge:keywords cover cut-out alpha fence see-through
 // ge:keywords entry-point pipeline-a-look fs_lit fs_modern fs_gl fs_soft shader-cut
 // ge:skill brush render
 #include "render/wgsl/frame.wgsl"
-#include "render/wgsl/fall_shelter.wgsl"
 #include "render/wgsl/capsules.wgsl"
 #include "render/wgsl/mirror.wgsl"
 #include "render/wgsl/room_probe.wgsl"
@@ -80,11 +72,10 @@ struct Bsp {
   // the sky faces' pixels times these (bsp_fix.wgsl's veil); w the light a stage drawn at its full
   // colour shows at, the lightmaps' units (draw_data.hpp's Scene::full_light)
   veil: vec4f,
-  // the weather on (1), the rain falling now (0 .. 1), the fall's spread, the glowing texels' share
-  // under the real-time lights (Options::glow)
-  weather: vec4f,
-  // the sun's map, the zenith's and the fall's
-  ortho: array<Job, 3>,
+  // x the glowing texels' share under the real-time lights (Options::glow); y, z, w unused
+  glow: vec4f,
+  // the sun's map and the zenith's
+  ortho: array<Job, 2>,
   // a lightmap layer's height in the atlas's uv, the layers, the relief's strength (0 off), the
   // parallax's depth, m
   info5: vec4f,
@@ -1516,135 +1507,10 @@ fn sun_casters_lit(p: vec3f) -> f32 {
                                    0, z - 0.0005);
 }
 
-// THE SHARE OF THE FALL THAT REACHES `p` (0 .. 1): the fall's map (`bsp.ortho[2]`) marched along
-// a cone of ways round the fall's (`bsp.weather.z`, the spread's tangent: wider for snow than for
-// rain) by render/wgsl/fall_shelter.wgsl, the same test the flakes, the drops and the splashes
-// take, so a roofed room stays dry and a window's patch thins out, scattered, round its line.
-fn fall_reach(p: vec3f) -> f32 {
-  let j = bsp.ortho[2];
-  let m = FallMap(j.o.xyz, j.x.xyz, j.y.xyz, j.z.xyz, j.o.w, j.info.y, 2);
-  let turn = hash12(floor(p.xz * 40.0) + vec2f(floor(p.y * 40.0))) * 6.2831853;
-  return fall_share(orthos, shadow_cmp, m, p, bsp.weather.z, 8, turn);
-}
-
-// A smooth value noise in 0 .. 1 over the plane.
-fn noise2(p: vec2f) -> f32 {
-  let i = floor(p);
-  let f = fract(p);
-  let u = f * f * (3.0 - 2.0 * f);
-  let a = hash12(i);
-  let b = hash12(i + vec2f(1.0, 0.0));
-  let c = hash12(i + vec2f(0.0, 1.0));
-  let d = hash12(i + vec2f(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
 fn hash12(p: vec2f) -> f32 {
   let q = fract(p * vec2f(0.1031, 0.1030));
   let r = q + dot(q, q.yx + 33.33);
   return fract((r.x + r.y) * r.x);
-}
-
-// What the weather does to a face: its albedo, the light its wet film or puddle mirrors (added
-// after the lighting), and the normal it is lit with (a puddle's, level and rippled).
-struct Weathered {
-  albedo: vec3f,
-  sheen: vec3f,
-  n: vec3f,
-  // the lightning's light on the face, a white face's units
-  flash: f32,
-};
-
-// The rings a drop throws on a puddle round `xz` at time `t`: the surface's tilt (x, z).
-fn ripples(xz: vec2f, t: f32) -> vec2f {
-  var tilt = vec2f(0.0);
-  for (var k = 0; k < 2; k++) {
-    let cell = 0.22 + 0.1 * f32(k);
-    let g = xz / cell + vec2f(f32(k) * 0.37);
-    let id = floor(g);
-    for (var j = 0; j < 4; j++) {
-      let c = id + vec2f(f32(j & 1), f32(j >> 1)) - vec2f(0.5);
-      let h = hash12(c * 1.7 + 3.1);
-      let age = fract(t * 1.3 + h * 7.0);
-      let at = (c + vec2f(hash12(c + 9.2), hash12(c + 4.7))) * cell;
-      let d = xz - at;
-      let r = length(d);
-      let front = age * 0.11;
-      let x = (r - front) / 0.012;
-      let w = exp(-x * x) * (1.0 - age) * (1.0 - age);
-      tilt += d / max(r, 1e-4) * w * sin((r - front) * 300.0);
-    }
-  }
-  return tilt * 0.35;
-}
-
-// A face with no weather on it.
-fn unweathered(n: vec3f, albedo: vec3f) -> Weathered {
-  var w: Weathered;
-  w.albedo = albedo;
-  w.sheen = vec3f();
-  w.n = n;
-  w.flash = 0.0;
-  return w;
-}
-
-fn weathered(p: vec3f, n: vec3f, albedo: vec3f, eye_dir: vec3f) -> Weathered {
-  var w = unweathered(n, albedo);
-  if (bsp.weather.x < 0.5) {
-    return w;
-  }
-  let fall = bsp.ortho[2].z.xyz;
-  let facing = smoothstep(-0.05, 0.3, dot(n, -fall));
-  var reached = 0.0;
-  if (facing > 0.0) {
-    reached = fall_reach(p + n * 0.04 - fall * 0.04) * facing;
-  }
-  // Where only a share of the fall reaches, the drops' spots: wet where they landed, dry between.
-  let spots = noise2(p.xz * 9.0 + vec2f(p.y * 3.0)) * 0.6 + noise2(p.xz * 31.0) * 0.4;
-  let struck = smoothstep(spots - 0.2, spots + 0.2, reached * 1.25);
-  let up = n.y;
-  // The snow: what faces up and the fall reaches, the noise's highest first.
-  // A thin cover lies in the drifts first and the floor shows between; a deep one hides it all.
-  let drift = noise2(p.xz * 1.3) * 0.5 + noise2(p.xz * 5.1) * 0.3 + noise2(p.xz * 23.0) * 0.2;
-  let snowed = smoothstep(0.35, 0.75, up) * reached * frame.wet.z;
-  let snow = smoothstep(0.0, 0.2, snowed - 0.85 * (1.0 - drift) + 0.15);
-  // The wet: the film where the fall reaches, the puddles on the level where the noise is lowest.
-  let wet = frame.wet.x * struck * (1.0 - snow);
-  let low = noise2(p.xz * 0.55 + vec2f(17.0)) * 0.7 + noise2(p.xz * 1.9) * 0.3;
-  let level = smoothstep(0.93, 0.985, up);
-  let fill = frame.wet.y;
-  let pool = level * smoothstep(0.4, 0.9, reached) * (1.0 - snow) *
-             smoothstep(0.0, 0.08, fill * 0.75 - low + 0.2);
-  var a = albedo * (1.0 - 0.45 * wet);
-  a = mix(a, a * 0.55, pool);
-  // The snow's white, a little grey in its hollows, with a glint here and there.
-  let grain = noise2(p.xz * 61.0);
-  let white = vec3f(0.78, 0.81, 0.86) * (0.9 + 0.1 * drift) + vec3f(0.12 * step(0.93, grain));
-  a = mix(a, white, snow);
-  w.albedo = a;
-  // A pool lies level and the drops ring it while it rains.
-  var m = normalize(mix(n, vec3f(0.0, 1.0, 0.0), pool));
-  if (pool > 0.01 && bsp.weather.y > 0.0) {
-    let tilt = ripples(p.xz, bsp.info2.x) * bsp.weather.y * pool;
-    m = normalize(m + vec3f(tilt.x, 0.0, tilt.y));
-  }
-  w.n = m;
-  let v = -eye_dir;
-  let r = reflect(eye_dir, m);
-  let cos_v = clamp(dot(m, v), 0.0, 1.0);
-  let fresnel = 0.02 + 0.98 * pow(1.0 - cos_v, 5.0);
-  let sky = sky_luminance(normalize(vec3f(r.x, max(r.y, 0.02), r.z)));
-  let sharp = mix(60.0, 1500.0, pool);
-  let glint = pow(max(dot(r, frame.sun.xyz), 0.0), sharp) * mix(4.0, 60.0, pool) *
-              ortho_lit(bsp.ortho[0], 0, p + n * 0.05, 0.05);
-  w.sheen = (sky + sun_light(p.y, p.xz) * glint / PI) * fresnel * max(wet, pool) *
-            mix(0.5, 1.0, pool) * bsp.info3.z;
-  // The lightning: through what is open overhead, and a little round the rooms.
-  if (frame.wet.w > 0.0) {
-    let open = ortho_lit(bsp.ortho[1], 1, p + n * 0.3, 1.2);
-    w.flash = frame.wet.w * (0.04 + 1.6 * open * max(up * 0.5 + 0.5, 0.2));
-  }
-  return w;
 }
 
 struct FsOut {
@@ -1662,9 +1528,8 @@ fn second_view() -> bool {
 
 // THE FRAGMENT STAGE, AN ENTRY A LOOK. A pipeline's entry reaches only its own look's code, so the
 // source a GPU's compiler is handed for it holds nothing of another look (the shader compiler
-// emits what an entry reaches, and no more): `fs_lit` the modern look lit in real time with no
-// weather (its usual frame), `fs_modern` the modern look whole (lightmaps, the rebake, the
-// weather), `fs_gl` the classic look as the 3D cards drew it, `fs_soft` as the software renderers
+// emits what an entry reaches, and no more): `fs_lit` the modern look lit in real time (its usual
+// frame), `fs_modern` the modern look whole (lightmaps, the rebake, the lights), `fs_gl` the classic look as the 3D cards drew it, `fs_soft` as the software renderers
 // did; `fs_over_*` each look's see-through pass. bsp_draw.cpp picks one a frame from the staged
 // uniforms (`world_look`), so no entry tests which look it is. What the looks share is below as
 // plain functions; tests/brush_bsp_shader_test.cpp holds each entry to its own.
@@ -2076,8 +1941,8 @@ fn modern_face(in: Frag) -> ModernFace {
   return f;
 }
 
-// THE REAL-TIME LIGHTS on a modern face, `wl` what the weather made of it.
-fn real_time(in: Frag, f: ModernFace, wl: Weathered) -> FsOut {
+// THE REAL-TIME LIGHTS on a modern face.
+fn real_time(in: Frag, f: ModernFace) -> FsOut {
   var out = f.out;
   let n = f.ng;
   let ng = f.ng;
@@ -2142,7 +2007,7 @@ fn real_time(in: Frag, f: ModernFace, wl: Weathered) -> FsOut {
     if (aim <= 0.0) {
       continue;
     }
-    let ndl = max(dot(wl.n, to_light), 0.0);
+    let ndl = max(dot(f.nm, to_light), 0.0);
     let r = d / reach;
     let r4 = r * r * r * r;
     let window = (1.0 - r4) * (1.0 - r4);
@@ -2188,7 +2053,7 @@ fn real_time(in: Frag, f: ModernFace, wl: Weathered) -> FsOut {
     }
     var spec = 0.0;
     if (shine > 0.0) {
-      spec = ggx(wl.n, to_light, v, rough, sqrt(max(l.info.y, 0.04)) / (2.0 * d)) * shine;
+      spec = ggx(f.nm, to_light, v, rough, sqrt(max(l.info.y, 0.04)) / (2.0 * d)) * shine;
     }
     if (l.colour.w > 0.5) {
       phys += l.colour.rgb * ndl * fall;
@@ -2208,26 +2073,24 @@ fn real_time(in: Frag, f: ModernFace, wl: Weathered) -> FsOut {
     e += lightmap(in.lm, in.styles) * abs(bsp.info3.y) * indirect;
   }
   e = floor_light(e, bsp.info3.x * indirect);
-  e += wl.flash;
-  var c = lit_face(wl.albedo, e) * white;
+  var c = lit_face(f.albedo, e) * white;
   // The highlights: a light in the lightmaps' units is a white face's irradiance over pi.
   c += es * PI * white;
   // A physical light: illuminance (lx) on the face to its luminance in the frame's units.
-  c += (wl.albedo * phys / PI + phys_s) * frame.world.y / kSunLux;
+  c += (f.albedo * phys / PI + phys_s) * frame.world.y / kSunLux;
   // The sun through the sky faces, and the sky's light by how open the point is overhead.
   let sun_dir = frame.sun.xyz;
-  let sun_ndl = max(dot(wl.n, sun_dir), 0.0);
+  let sun_ndl = max(dot(f.nm, sun_dir), 0.0);
   if (sun_ndl > 0.0 && frame.sun.y > 0.0) {
     let lit = ortho_lit(bsp.ortho[0], 0, p, 0.05) * sun_casters_lit(p);
     let sun = sun_light(in.world.y, in.world.xz) * lit * bsp.info3.z;
     // No highlight: the classic's dark painted walls under a whole sky's sun would read as foil.
-    c += wl.albedo / PI * sun * sun_ndl;
+    c += f.albedo / PI * sun * sun_ndl;
   }
   let open = ortho_lit(bsp.ortho[1], 1, in.world + n * 0.3, 1.2);
-  c += wl.albedo / PI * sky_irradiance(wl.n) * open * bsp.info3.z * cavity;
-  c += wl.sheen;
+  c += f.albedo / PI * sky_irradiance(f.nm) * open * bsp.info3.z * cavity;
   c += room_in_face(in.world, ng, eye_dir, gloss_rough, relief);
-  c += albedo * white * glow * bsp.weather.w;
+  c += albedo * white * glow * bsp.glow.x;
   c += finish_lit(in, f, e) * white;
   out.colour = vec4f(c, 1.0);
   // A pixel whose light came out not a number (a degenerate face) or past a half float: black,
@@ -2280,21 +2143,20 @@ fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
   lit += modern_dynamic_light(in.world, n, own, disc_spin(in.clip.xy));
   lit = floor_light(lit, bsp.info3.x);
   lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
-  let wl = weathered(in.world, n, f.albedo, f.k.eye_dir);
-  out.colour = vec4f(lit_face(wl.albedo, lit + wl.flash) * white + wl.sheen +
+  out.colour = vec4f(lit_face(f.albedo, lit) * white +
                          room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief) +
                          finish_lit(in, f, lit) * white,
                      1.0);
   return out;
 }
 
-// The modern look lit in real time with no weather: its usual frame, and nothing else.
+// The modern look lit in real time: its usual frame, and nothing else.
 fn shade_lit(in: Frag) -> FsOut {
   let f = modern_face(in);
   if (f.done) {
     return f.out;
   }
-  return real_time(in, f, unweathered(f.nm, f.albedo));
+  return real_time(in, f);
 }
 
 // The modern look whole: by the frame's `info.y`, the rebake, the lightmaps or the lights.
@@ -2309,7 +2171,7 @@ fn shade_modern(in: Frag) -> FsOut {
   if (bsp.info.y < 0.5) {
     return lightmapped(in, f);
   }
-  return real_time(in, f, weathered(in.world, f.nm, f.albedo, f.k.eye_dir));
+  return real_time(in, f);
 }
 
 fn modern_fogged(in: Frag, shaded: FsOut) -> FsOut {
