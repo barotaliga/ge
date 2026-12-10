@@ -79,6 +79,7 @@
 #include "shooters_edge/client/record_cvars.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/video_cfg.hpp"
+#include "shooters_edge/client/xray.hpp"
 #include "ui/play_bar.hpp"
 
 namespace shooters_edge::client {
@@ -92,6 +93,7 @@ inline constexpr double kBarShowS = 3;  // the bar stays this long after the poi
 struct DemoPlayback : ge::shooter::DemoTransport {
   RecordSettings record;  // demo_pack, demo_pack_level (record_cvars.hpp)
   VideoSettings video;    // demovideo_ (video_cfg.hpp), read by -demovideo alone
+  XraySettings xray;      // demo_xray: players through walls while watching (xray.hpp)
   double rate = 1;        // times `speed`: the live map's fly (0 while it dives, then catching up)
   // The demo's own clock for its effects, the fire and the held weapon, s (playback_fx_step).
   double fx_t = 0;

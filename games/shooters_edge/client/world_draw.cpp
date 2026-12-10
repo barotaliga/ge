@@ -7,6 +7,7 @@
 // ge:keywords burning body-burn r_burning
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/xray.hpp"
 
 #include <algorithm>
 #include <array>
@@ -47,6 +48,7 @@
 #include "render/taa.hpp"
 #include "render/ui_pass.hpp"
 #include "render/viewmodel.hpp"
+#include "render/xray.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -129,10 +131,15 @@ struct WorldDraw {
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
-  std::vector<effects::Light> kept;         // this frame's lights less the kinds put out
-  std::vector<effects::Light> lit;          // and with the lights the game's own things light
-  std::vector<gr::BeamShape> beam_shapes;   // kMaxBeamDraws, built each frame
-  std::vector<gr::BeamLook> beam_looks;     // a laser's own look, beside its shape
+  // The players seen through walls while watching (demo_xray, xray.hpp): this frame's figures as
+  // world triangles, a body each.
+  gr::Xray xray;
+  std::vector<float> xray_soup;
+  std::vector<gr::XrayBody> xray_bodies;
+  std::vector<effects::Light> kept;        // this frame's lights less the kinds put out
+  std::vector<effects::Light> lit;         // and with the lights the game's own things light
+  std::vector<gr::BeamShape> beam_shapes;  // kMaxBeamDraws, built each frame
+  std::vector<gr::BeamLook> beam_looks;    // a laser's own look, beside its shape
   std::vector<gr::BeamDraw> beam_draws;
   // This frame's births, blasts and flames with the room's light on their smoke (light_at).
   std::vector<gr::Particle> lit_births;
@@ -701,6 +708,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     }
     if (f.has_map) f.probe = std::move(read.probe);
     gr::create_ui_pass(d, f.pipelines, f.ui, f.format);
+    gr::create_xray(d, f.pipelines, f.xray, f.format);
   } else if (!f.has_map) {
     f.built = kBuildSteps;  // no map: nothing more to make
   } else if (step == 2) {
@@ -931,6 +939,30 @@ void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
   if (!in_load) ge::gpu::end_load(d);
 }
 
+// The players seen through walls this frame (demo_xray, only while the window watches: `fx.xray`):
+// the figures among `drawn` and the game's own things' figures, tested against `depth` and drawn
+// into `rect` of the output after post.
+void prepare_players_xray(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view,
+                          const FxFrame& fx, std::span<const Placed> drawn,
+                          const gr::XrayDepth& depth, gr::XrayRect rect) {
+  GE_ZONE("world.xray");
+  f.xray_soup.clear();
+  f.xray_bodies.clear();
+  gr::XrayLook look;
+  if (fx.xray != nullptr) {
+    const XrayRead r = xray_read(*fx.xray);
+    look.mode = r.mode;
+    for (int k = 0; k < 4; ++k) look.colour[k] = r.colour[k];
+    look.range_m = r.range_m;
+  }
+  if (look.mode != 0) {
+    player_bodies(f.models, drawn, view.time_s, f.xray_soup, f.xray_bodies);
+    if (f.materials) materials_bodies(*f.materials, view.eye, f.xray_soup, f.xray_bodies);
+  }
+  gr::prepare_xray(d, f.xray, f.xray_soup, f.xray_bodies, view, look, depth, f.out_w, f.out_h,
+                   rect);
+}
+
 // A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
 // as the display showed it, the overlay over it. The player's `gamma` (under 1 brightens) is the
 // display's turned over.
@@ -951,6 +983,12 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);
+  if (gr::XrayDepth depth; fx.xray != nullptr && materials_classic_depth(*f.materials, depth)) {
+    gr::FrameView seen = view;
+    seen.shift_y = 0;  // the picture's own lens is not shifted over the bars
+    prepare_players_xray(d, f, seen, fx, {}, depth, {});
+    gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);
+  }
   if (overlay.size() > 0) {
     gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
     gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
@@ -1354,6 +1392,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // Quake II's viewsize under 100: the whole view drawn smaller in the middle.
   const ViewRect vr = view_rect(f.out_w, f.out_h, f.picture->view_size);
   gr::set_post_view(d, f.post[p], {vr.x, vr.y, vr.w, vr.h}, f.out_w, f.out_h);
+  prepare_players_xray(d, f, view, fx, drawn, {f.targets.depth_view, f.w, f.h, view.near_m, 0},
+                       {uint32_t(vr.x), uint32_t(vr.y), uint32_t(vr.w), uint32_t(vr.h)});
   const bool weapon = f.has_held && held != nullptr && held->drawn;
   if (weapon) {
     // The engine's fire burns in place of the file's flash, and its arc across a lightning gun's
@@ -1420,6 +1460,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     const int input = upscale ? f.taa.written : 0;
     gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);
     gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target);
+    gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture, under the 2D
     if (overlay.size() > 0) {
       gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
       gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
