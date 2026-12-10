@@ -69,9 +69,7 @@ constexpr ui::Rect kSaveField{kMiddle - kSaveLetters * kSmallW / 2, 227, kSaveLe
 constexpr float kSaveWordsY = 192;
 constexpr float kSkillTop = 170, kSkillPitch = 28;
 // GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
-constexpr float kMapsMiddle = 168, kMapsLeft = 344, kMapsTop = 96, kMapW = 128, kMapH = 96;
-constexpr float kMapsPitchX = 136, kMapsPitchY = 136;
-constexpr int kMapsShown = 4;
+constexpr float kMapW = 128, kMapH = 96;
 constexpr double kFlamesRate = 30;  // the banner's pictures a second
 constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
 constexpr std::string_view kRights =
@@ -635,6 +633,10 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     layout_q3_host_maps(page, l);
     return l;
   }
+  if (page.id == "host") {  // and its rules step
+    layout_q3_host_rules(page, l);
+    return l;
+  }
   // SELECT BOT and PLAYER MODEL: the heads in a grid, the arrows, ACCEPT.
   if (page.id == "selectbot" || page.id == "playermodel") {
     l.bots = true;
@@ -681,8 +683,7 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   const auto [first, end] = shown_rows(rows.size(), focus);
   const float top = std::max(
       kRowsTop, std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
-  l.maps = page.id == "host" && page.find("map") != nullptr;
-  l.middle = l.maps ? kMapsMiddle : !tabs.empty() ? kTabsMiddle : kMiddle;
+  l.middle = !tabs.empty() ? kTabsMiddle : kMiddle;
   const float label_end = l.middle - kSmallW, value_start = l.middle + kSmallW;
   for (size_t r = first; r < end; ++r) {
     const size_t i = rows[r];
@@ -772,7 +773,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     pen.words(art.words, said, kMiddle - art.words.width(said) * size / 2, kSaveWordsY, size,
               kOrange);
   } else if (layout.kind == Kind::doors ||
-             (layout.kind == Kind::rows && !layout.maps && !layout.levels)) {
+             (layout.kind == Kind::rows && !layout.host_rules && !layout.levels)) {
     pen.picture(art.find("frame2_l"), kFrameLeft);
     pen.picture(art.find("frame1_r"), kFrameRight);
   }
@@ -812,8 +813,12 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     draw_q3_levels(pen, page, art, pulse);
     return;
   }
-  if (layout.host_maps) {  // and GAME SERVER's first step its own
+  if (layout.host_maps) {  // and GAME SERVER's two steps their own
     draw_q3_host_maps(pen, page, art, pulse);
+    return;
+  }
+  if (layout.host_rules) {
+    draw_q3_host_rules(pen, page, art, pulse, blink);
     return;
   }
   const auto screen_x = [&layout](const ui::Rect& r) { return (r.x - layout.x) / layout.scale; };
@@ -923,35 +928,6 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       pen.sign(art.small, '_', vx + small_width(value), y, ink);
   }
 
-  // GAME SERVER: the four maps that hold the picked one, each picture over its name.
-  if (const ui::Item* map = layout.maps ? page.find("map") : nullptr;
-      map != nullptr && !map->disabled && !map->choices.empty()) {
-    const int n = static_cast<int>(map->choices.size());
-    const int picked = std::clamp(map->choice, 0, n - 1);
-    const int first = picked / kMapsShown * kMapsShown;
-    for (int i = first; i < n && i < first + kMapsShown; ++i) {
-      const std::string& name = map->choices[static_cast<size_t>(i)];
-      const int column = (i - first) % 2;
-      const int line = (i - first) / 2;
-      const float x = kMapsLeft + kMapsPitchX * static_cast<float>(column);
-      const float y = kMapsTop + kMapsPitchY * static_cast<float>(line);
-      const ui::Image* shot = art.shot(name);
-      pen.picture(shot != nullptr ? shot : art.find("unknownmap"), {x, y, kMapW, kMapH});
-      if (i == picked) {
-        if (const ui::Image* ring = art.find("maps_selected")) {
-          pen.picture(ring, {x, y, kMapW, kMapH});
-        } else {
-          for (const ui::Rect& edge :
-               {ui::Rect{x, y, kMapW, 2}, ui::Rect{x, y + kMapH - 2, kMapW, 2},
-                ui::Rect{x, y, 2, kMapH}, ui::Rect{x + kMapW - 2, y, 2, kMapH}})
-            list.rect(pen.at(edge.x, edge.y, edge.w, edge.h), kYellow);
-        }
-      }
-      const std::string_view shown = std::string_view(name).substr(0, 16);
-      pen.small(art.small, shown, x + (kMapW - small_width(shown)) / 2, y + kMapH + 4,
-                i == picked ? kYellow : kOrange);
-    }
-  }
   // DIFFICULTY: the mark of the skill picked under the column.
   if (page.id == "skill")
     for (int k = 1; k <= kSkills; ++k)

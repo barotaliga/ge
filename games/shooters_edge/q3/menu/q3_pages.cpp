@@ -150,13 +150,40 @@ constexpr Entry kHostFriendly = {.page = "host",
                                  .needs = "g_friendlyfire",
                                  .target = Target::server};
 
-// GAME SERVER's door to the bots' page, in place of Quake's count of bots.
-constexpr Entry kHostBots = {.page = "host",
-                             .id = "hostbots",
-                             .text = "BOTS",
-                             .hint = "The bots of the match by name, their skill and side.",
-                             .opens = "hostbots",
-                             .needs = "hostdedicated"};
+// GAME SERVER's bots, in place of Quake's count of them: their skill, then the eleven places
+// beside the player's, each open to a person, shut, or a bot by name (`fill_host_bots`: the
+// arena's own bots at first, a team's side in each row's name in a team game). START seats them
+// once the map is up (`host_rules`).
+constexpr Entry slot_row(std::string_view id) {
+  return {.page = "host",
+          .id = id,
+          .text = "PLAYER",
+          .kind = ItemKind::choice,
+          .hint =
+              "OPEN for a person to join, ---- shut, or the bot that plays here; ENTER "
+              "picks the bot by its head.",
+          .opens = "selectbot",
+          .needs = "hostdedicated"};
+}
+constexpr Entry kHostBots[] = {{.page = "host",
+                                .id = "botskill",
+                                .text = "BOT SKILL",
+                                .kind = ItemKind::choice,
+                                .hint = "How well every bot of the match plays.",
+                                .needs = "hostdedicated",
+                                .choices = kBotSkills,
+                                .starts = "BRING IT ON"},
+                               slot_row("slot1"),
+                               slot_row("slot2"),
+                               slot_row("slot3"),
+                               slot_row("slot4"),
+                               slot_row("slot5"),
+                               slot_row("slot6"),
+                               slot_row("slot7"),
+                               slot_row("slot8"),
+                               slot_row("slot9"),
+                               slot_row("slot10"),
+                               slot_row("slot11")};
 
 // MULTIPLAYER's door to the page a server's address is typed on.
 constexpr Entry kSpecify = {.page = "multi",
@@ -259,17 +286,6 @@ constexpr Entry row(const Typed& t) {
           .hint = t.hint,
           .needs = t.cvar,
           .target = Target::client};
-}
-// One of GAME SERVER's places beside the player's (`fill_host_bots` names it and fills it).
-constexpr Entry slot_row(std::string_view id) {
-  return {.page = "hostbots",
-          .id = id,
-          .text = "PLAYER",
-          .kind = ItemKind::choice,
-          .hint =
-              "OPEN for a person to join, ---- shut, or the bot that plays here; ENTER "
-              "picks the bot by its head.",
-          .opens = "selectbot"};
 }
 // One of SELECT BOT's sixteen heads (`fill_select_bot` names it; empty past the last bot).
 constexpr Entry pick_row(std::string_view id) {
@@ -463,29 +479,6 @@ constexpr Entry kQ3[] = {
     row(Order{"game", "disconnect", "LEAVE ARENA", "disconnect", "disconnect",
               "Leave the match for the main menu."}),
     row(Door{"game", "quit", "EXIT GAME", "quit", "Leave the game."}),
-
-    // GAME SERVER's bots: their skill, then the eleven places beside the player's, each open to a
-    // person, shut, or a bot by name (`fill_host_bots`: the arena's own bots at first, a team's
-    // side in each row's name in a team game). START seats them once the map is up (`host_rules`).
-    {.page = "hostbots",
-     .id = "botskill",
-     .text = "BOT SKILL",
-     .kind = ItemKind::choice,
-     .hint = "How well every bot of the match plays.",
-     .choices = kBotSkills,
-     .starts = "BRING IT ON"},
-    slot_row("slot1"),
-    slot_row("slot2"),
-    slot_row("slot3"),
-    slot_row("slot4"),
-    slot_row("slot5"),
-    slot_row("slot6"),
-    slot_row("slot7"),
-    slot_row("slot8"),
-    slot_row("slot9"),
-    slot_row("slot10"),
-    slot_row("slot11"),
-    leave("hostbots"),
 
     // SELECT BOT: the packs' bots by head, sixteen a page; a head picked and ACCEPT seats it in
     // the place the page was opened from (`act_q3`, `fill_select_bot`).
@@ -787,7 +780,6 @@ constexpr PageTitle kQ3Pages[] = {
     {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
     {"hostmap", "GAME SERVER"},
-    {"hostbots", "GAME SERVER"},
     {"selectbot", "SELECT BOT"},
     {"playermodel", "PLAYER MODEL"},
     {"ranked", "RANKED GAME"},
@@ -1156,11 +1148,26 @@ bool same_letters(std::string_view a, std::string_view b) {
          });
 }
 
+// A player's name as the menus write it: the colour marks (^ and the character after it) and
+// what cannot be printed dropped.
+std::string plain_name(std::string_view name) {
+  std::string out;
+  for (size_t i = 0; i < name.size(); ++i) {
+    if (name[i] == '^' && i + 1 < name.size()) {
+      ++i;
+      continue;
+    }
+    if (name[i] >= ' ' && name[i] < 127) out += name[i];
+  }
+  return out;
+}
+
 // The bots' page for `pick`: each place's name (its side in a team game) and its picks (OPEN,
 // ----, every bot of the packs' lists); set to `slot_defaults` when the match it stands on moved
 // since it was last set, else each place kept.
 void fill_host_bots(const Host& host, ge::ui::Page& page, const HostPick& pick) {
-  if (page.id != "hostbots") return;
+  if (page.id != "host") return;
+  q3_host_maps_shown().player = plain_name(setting(host, "name"));
   static std::string set_for;
   const std::string key = pick.map + "/" + std::to_string(pick.game);
   const ge::ui::Item* first = page.find("slot1");
@@ -1191,9 +1198,8 @@ void fill_host_bots(const Host& host, ge::ui::Page& page, const HostPick& pick) 
 std::vector<std::pair<std::string, std::string>> host_rules(const Host& host,
                                                             const ge::ui::Menu& menu) {
   const ge::ui::Page* host_page = menu.page("host");
-  const ge::ui::Page* shown = menu.page("hostbots");
-  if (host_page == nullptr || shown == nullptr) return {};
-  ge::ui::Page bots = *shown;  // filled again for the match GAME SERVER shows now
+  if (host_page == nullptr) return {};
+  ge::ui::Page bots = *host_page;  // filled again for the match GAME SERVER shows now
   const HostPick pick = pick_of(*host_page);
   fill_host_bots(host, bots, pick);
   int skill = 2;
@@ -1476,8 +1482,8 @@ bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
                ? it.choices[static_cast<size_t>(it.choice)]
                : std::string();
   };
-  if (e.page == "hostbots" && e.item.starts_with("slot")) {
-    const ge::ui::Page* bots = menu.page("hostbots");
+  if (e.page == "host" && e.item.starts_with("slot")) {
+    const ge::ui::Page* bots = menu.page("host");
     if (bots == nullptr) return false;
     at.slot = e.item;
     shown.picked.clear();
@@ -1506,7 +1512,7 @@ bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
   } else if (e.item == "next") {
     at.first += kHeadsShown;
   } else if (e.item == "accept") {
-    if (ge::ui::Page* bots = menu.page("hostbots"))
+    if (ge::ui::Page* bots = menu.page("host"))
       if (ge::ui::Item* slot = bots->find(at.slot))
         for (size_t i = 2; i < slot->choices.size(); i++)
           if (same_letters(slot->choices[i], shown.picked)) slot->choice = static_cast<int>(i);
@@ -1659,8 +1665,8 @@ const MenuTable& q3_menu() {
         continue;
       }
       if (e.page == "host" && (e.id == "teamplay" || e.id == "skill")) continue;
-      if (e.page == "host" && e.id == "sv_bots") {  // the bots by name, on a page of their own
-        out.push_back(kHostBots);
+      if (e.page == "host" && e.id == "sv_bots") {  // the bots by name, a place a row
+        out.insert(out.end(), std::begin(kHostBots), std::end(kHostBots));
         continue;
       }
       if (e.page == "host" && e.id == "timelimit") {

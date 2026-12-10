@@ -154,6 +154,7 @@ Q3LevelsShown& q3_levels_shown();
 // the one it picked and the first of the four shown.
 struct Q3HostMapsShown {
   std::vector<std::string> maps;
+  std::string player;  // the player's name, its colour marks dropped (the rules step's own place)
   int picked = 0;
   int first = 0;
 };
@@ -190,7 +191,6 @@ struct Q3Layout {
   enum class Kind : uint8_t { root, doors, arena, rows } kind = Kind::rows;
   float size = 1;        // the capitals' size on a column (the arena's page three quarters)
   float middle = 320;    // rows: the screen column the labels end left of and the values start at
-  bool maps = false;     // rows: the page a match's map is picked on, its pictures beside the rows
   int back = -1;         // the item drawn as the way back's picture; -1: none
   int player = -1;       // CHOOSE LEVEL's item drawn as the player's head and name; -1: none
   int fight = -1;        // DIFFICULTY's FIGHT, drawn as the packs' picture; -1: none
@@ -199,6 +199,7 @@ struct Q3Layout {
   bool save_config = false;  // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
   bool levels = false;       // CHOOSE LEVEL: the game's own layout (q3_levels_look.cpp)
   bool host_maps = false;    // GAME SERVER's first step: the maps four at a time (q3_host_look)
+  bool host_rules = false;   // GAME SERVER's rules step: the places left, the map's picture right
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);
@@ -232,6 +233,10 @@ void draw_q3_levels(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt&
 void layout_q3_host_maps(const ge::ui::Page& page, Q3Layout& l);
 void draw_q3_host_maps(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art,
                        float pulse);
+// GAME SERVER's rules step (q3_host_rules_look.cpp).
+void layout_q3_host_rules(const ge::ui::Page& page, Q3Layout& l);
+void draw_q3_host_rules(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art,
+                        float pulse, bool blink);
 void draw_q3(ge::ui::DrawList& list, const ge::ui::Menu& menu, const Q3MenuArt& art,
              const Q3Layout& layout, const OwnLookFrame& frame);
 
