@@ -35,6 +35,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/join_quirks.hpp"
+#include "shooters_edge/net/module_forward.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/server_asks.hpp"
 
@@ -72,6 +73,11 @@ struct TvOpen {
   std::vector<ge::net::Address> masters;  // listed there (port 0: the game's own master port)
   std::string demo;  // a recording's name, played instead of a server ("" none)
   std::vector<uint8_t> demo_bytes;
+  int web_port = 0;       // browsers' TCP port (0: none), for a TV that serves pages
+  bool autotrack = true;  // a multiview recording's followed view rides the hottest player
+  // A second face for the game's single-player clients, the recording played as a netgame
+  // (port 0: none), for a game whose TV has one.
+  ge::net::Address netgame_bind{};
 };
 
 // A module's open TV node, behind its calls: a step (new log lines appended to `log`), its status
@@ -172,6 +178,8 @@ struct NetModule {
   void (*release_defaults)() = nullptr;
   // Its listen server (net/module_listen.hpp).
   ModuleListen listen{};
+  // Its face on the forward (net/module_forward.hpp).
+  ModuleForward forward{};
 
   // Where its join differs from the rest (net/join_quirks.hpp; Quake's sets them).
   JoinQuirks quirks{};
