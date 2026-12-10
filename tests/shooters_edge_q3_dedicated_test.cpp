@@ -643,6 +643,27 @@ TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_f
   ge::test::clear_dir(root);
 }
 
+// SERVER LISTS: LAN ONLY (`sv_public 0`): the master is still looked up, but never told.
+TEST(a_server_for_this_network_alone_tells_no_master_it_is_up) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_lan";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.rules["sv_protocol"] = "classic";
+  c.created["sv_master1"] = "10.0.0.9:27950";
+  c.created["sv_public"] = "0";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(2);
+  CHECK_MSG(t.printed.find("The master 10.0.0.9:27950 is at") != std::string::npos &&
+                t.printed.find("Telling the master") == std::string::npos,
+            t.printed);
+  ge::test::clear_dir(root);
+}
+
 // A release build's server reports to the community's masters by default; any other (a debug
 // build, a test, a lab) to none. The setting is read without a frame, so nothing is looked up.
 TEST(a_shipped_release_server_defaults_to_the_community_masters_and_others_to_none) {
