@@ -62,8 +62,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | done | as `cg_bobup`, its side flipped each stride |
 | cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | done | `cg_swingSpeed` (q3_cvars.cpp) sets `Q3FigureInput::swing_rate`, the torso's and legs' yaw trails in `q3_pose_figure` |
 | cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | done | `cg_animspeed 0` holds every figure on frame 0 (`Q3FigureInput::still`) |
-| cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
-| cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | missing | rank 3: no setting |
+| cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | done | `cg_debugAnim` in `games/shooters_edge/q3/client/q3_cvars.cpp`, said by `add_figure` in `q3/client/q3_things.cpp` (`q3_things_said`) |
+| cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | done | `cg_debugPosition` in `games/shooters_edge/q3/client/q3_cvars.cpp`, said by `add_figure` in `q3/client/q3_things.cpp` (`q3_things_said`) |
 | cvar.cg_debugevents | `cg_debugevents 0` | prints every event by name as it is played (cheat) | done | every event played prints `entity <n> event <n> <name>` (`event_line` in `games/shooters_edge/q3/client/q3_demo_play.cpp`) |
 | cvar.cg_errordecay | `cg_errordecay 100` | milliseconds over which a prediction error is glided away | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the glide in a straight line over it, a miss inside one adding to what is left (`games/shooters_edge/q3/net/q3_predict.cpp`) |
 | cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `games/shooters_edge/q3/net/q3_remote.cpp` (`Q3Predict::off`) |
@@ -73,9 +73,9 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | done | `cg_tracerChance` (cheat) in `q3_cvars.cpp`, read by `q3_effects.cpp`'s `tracer` |
 | cvar.cg_tracerwidth | `cg_tracerwidth 1` | a tracer's width (cheat) | done | `cg_tracerWidth` (cheat): the strip's half width (`q3_effect_meshes.cpp`) |
 | cvar.cg_tracerlength | `cg_tracerlength 100` | a tracer's length (cheat) | done | `cg_tracerLength` (cheat): the streak's length |
-| cvar.cg_thirdpersonrange | `cg_thirdPersonRange 40` | how far behind the figure the third-person eye sits (cheat) | missing | rank 3: our `cam_dist`; this name is unknown |
-| cvar.cg_thirdpersonangle | `cg_thirdPersonAngle 0` | the third-person eye turned round the figure (cheat) | missing | rank 3: our `cam_chase_angle`; this name is unknown |
-| cvar.cg_thirdperson | `cg_thirdPerson 0` | the player seen from behind | missing | rank 3: our `cam_thirdperson`; this name is unknown, and the game's own dead-body view from behind is not played |
+| cvar.cg_thirdpersonrange | `cg_thirdPersonRange 40` | how far behind the figure the third-person eye sits (cheat) | done | `add_q3_config_names` in `games/shooters_edge/q3/client/q3_cvars.cpp`: a cheat synonym of `cam_dist`, 40 in this game |
+| cvar.cg_thirdpersonangle | `cg_thirdPersonAngle 0` | the third-person eye turned round the figure (cheat) | done | `add_q3_config_names` in `games/shooters_edge/q3/client/q3_cvars.cpp`: a cheat synonym of `cam_chase_angle`, turned the other way |
+| cvar.cg_thirdperson | `cg_thirdPerson 0` | the player seen from behind | done | `add_q3_config_names` in `games/shooters_edge/q3/client/q3_cvars.cpp`: a synonym of `cam_chase`, no cheat in this game |
 | cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | done | games/shooters_edge/q3/client/q3_cvars.cpp, q3_demo_play.cpp (`wear_figures`; the watched player's figure stands for the viewer's own `model`) |
@@ -534,7 +534,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
 | view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | done | `dmflags` 16 holds the lens at 90 across (`Q3GameScreen::demo_fov_y`) |
 | view.underwater | the view under water | the field of view wavers slowly | done | `q3_wet_lens` (q3/defs/q3_view.cpp) in `Q3GameScreen::demo_fov_y`: eye in water, slime or lava by the map read once (`level_named`); the height side only, the width follows the window |
-| view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | missing | rank 3: our own chase camera does it under our names (`cam_thirdperson`) |
+| view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | done | our chase camera under the game's names (`add_q3_config_names` in `games/shooters_edge/q3/client/q3_cvars.cpp`) |
 | view.intermission | the level's end | the eye at the level's intermission spot, at 90 degrees | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the player state's own place and angles) |
 | view.follow | watching another | the eye is the followed player's; their HUD is shown | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3_game_screen.cpp` (the `following` words are `hud.follow`) |
 | view.hyperspace | a teleport | the view jumps at once, nothing glided across it | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`jump_mark`), `q3_demo_play.cpp` (`teleport_bit`) |

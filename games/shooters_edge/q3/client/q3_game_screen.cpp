@@ -366,11 +366,20 @@ void q3_recording_line(const JoinedRecord* r, std::vector<hud::Q3HudOp>& ops) {
   ops.push_back(std::move(op));
 }
 
+std::vector<std::string>& q3_things_said() {
+  static std::vector<std::string> said;
+  return said;
+}
+
 bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                  const ge::hud::NetHistory* lag, int unanswered, double t,
                                  int width, int height, std::string_view centre,
                                  const ge::hud::CrosshairSettings* crosshair) {
   (void)crosshair;  // Quake III's own HUD draws its crosshair (q3_hud.hpp)
+  // What the figures' debug switches said in the frame drawn last.
+  for (const std::string& line : q3_things_said())
+    if (console_ != nullptr) console_->print(line);
+  q3_things_said().clear();
   const Q3DemoView* view = q3_demo_view(ds);
   if (view == nullptr) return false;
   const int time = view->server_time;
