@@ -86,7 +86,8 @@ int room_add_bot(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map,
                  const bots::BotCall& call, std::string& error) {
   const sv::RulesCommon& s = *rules;
   r.map = &map;
-  uint32_t taken = 0;  // the lobby's seats (its own player's too)
+  if (call.later) return 0;  // the rules ask for it at its time (room_packets takes their wish)
+  uint32_t taken = 0;        // the lobby's seats (its own player's too)
   for (int i = 0; i < sv::kLobbySeats && i < 32; i++)
     if (r.lobby.seats[static_cast<size_t>(i)].used) taken |= 1u << i;
   const int slot = bots::bot_seats_add(r.seats, rules, map, call, taken, error);

@@ -55,6 +55,9 @@ struct BotCall {
   ge::shooterbots::AimSkill skill = ge::shooterbots::AimSkill::average;
   std::string name;
   std::vector<std::pair<std::string, std::string>> info;
+  // The rules hold the bot back and ask for it themselves when its time comes (`addbot`'s delay,
+  // through the module's `wish`): nothing is seated now.
+  bool later = false;
 };
 
 // What a game's rules ask of the seats: bots to add (each as the words after `addbot`) and the

@@ -144,6 +144,14 @@ bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
   }
   float skill = w.size() > 1 ? skill_of_word(w[1]) : 0.0f;
   if (skill == 0.0f) skill = 4.0f;
+  // A delay in milliseconds: the bot waits in the rules' queue and joins when it is due.
+  if (const int delay = w.size() > 3 ? std::atoi(w[3].c_str()) : 0; delay > 0) {
+    std::string words = w[0] + " " + w[1];
+    for (size_t i = 2; i < w.size(); i++) words += " " + (i == 3 ? std::string("0") : w[i]);
+    q.arena_bots.push_back({std::move(words), q.game.level.time + delay});
+    out.later = true;
+    return true;
+  }
   out.skill = aim_of(skill);
   out.info = server::q3_bot_info(*bot, skill, w.size() > 4 ? std::string_view(w[4]) : "");
   if (w.size() > 2) out.info.emplace_back("team", w[2]);

@@ -126,7 +126,8 @@ struct Q3Server : RulesCommon {
   int player_model = 0, rocket_model = 0, grenade_model = 0;
   sh::Solid world_solid;        // the map's world model as the pool traces it (`sv.brushes`)
   int32_t bots_counted_at = 0;  // the level time `bot_minplayers` last counted the players
-  // The single-player arena's bots still to join, each at its level time (q3_arenas.hpp).
+  // The bots still to join, each at its level time: the single-player arena's (q3_arenas.hpp) and
+  // those `addbot` asked for with a delay.
   std::vector<Q3ArenaBot> arena_bots;
   // The last single-player report the rules asked the console to show (`postgame ...`), for the
   // menu that shows it; empty until a single-player match ends.
