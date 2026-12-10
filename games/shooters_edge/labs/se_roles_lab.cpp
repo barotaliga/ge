@@ -9,11 +9,14 @@
 // ge:skill shooterbots labs
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <iterator>
 #include <map>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "brush/read.hpp"
@@ -155,6 +158,28 @@ void team_lines(const std::vector<cl::DemoPrint>& prints, double now, std::vecto
 // The timed items whose clocks a strategy row carries, in its column order.
 constexpr const char* kClockKinds[] = {"quad", "pent", "ra", "ya", "mh"};
 constexpr size_t kClocks = std::size(kClockKinds);
+
+// The timed item a team line's place names, as a clock's column (-1 none): the place word (else
+// the item word) or one of its words is, or begins with, the item's word or a word people use for
+// it ("rawater": the red armour's place, "mega"/"100h" the mega, "666" the pentagram).
+int clock_of_said(const sb::Said& said) {
+  static constexpr std::pair<std::string_view, int> kWords[] = {
+      {"quad", 0}, {"pent", 1}, {"666", 1}, {"ra", 2}, {"red", 2},  {"ya", 3},
+      {"yellow", 3}, {"mh", 4}, {"mega", 4}, {"100h", 4}};
+  const std::string& text = said.loc.empty() ? said.item : said.loc;
+  std::string word;
+  for (size_t i = 0; i <= text.size(); i++) {
+    const char c = i < text.size() ? text[i] : ' ';
+    if (std::isalnum(static_cast<unsigned char>(c)) != 0) {
+      word += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      continue;
+    }
+    for (const auto& [w, k] : kWords)
+      if (word.compare(0, w.size(), w) == 0) return k;
+    word.clear();
+  }
+  return -1;
+}
 
 // The timed items' clocks at a moment: for each kind, the seconds since the map's last one of
 // that kind was taken (0 while one stands, -1 when the map has none), off the recording's own
@@ -576,8 +601,28 @@ void run(gl::Lab& lab) {
   // quad pent ring mh) the distance to its nearest one over 2048 (2: none on the map), the
   // teammates holding one over 4 and whether he is within its radius; his own held kind (0..7,
   // 8 roaming), his team's plan (0 free, 1 take, 2 camp) and its first area's kind (8 none), then
-  // the label: the kind held 10 s on (8 roaming).
+  // the label: the kind held 10 s on (8 roaming); then the timed items' clocks at that moment
+  // (quad, pent, ra, ya, mh: seconds since taken, 0 standing, -1 none on the map) and what his
+  // teammates last said of each one's place within 30 s (`net_spot_of`: 0 nothing, 1 ours, 2
+  // lost, 3 enemy there, 4 help wanted there, 5 a mate coming).
   if (const std::string rows_path = lab.arg("rows"); !rows_path.empty()) {
+    struct SaidSpot {
+      double t;
+      std::string speaker;
+      int clock, spot;
+    };
+    std::vector<SaidSpot> spoken;  // the lines that name a timed item's place, in time order
+    for (const Line& l : lines) {
+      const sb::Said said = shooters_edge::bots::parse_say(l.text);
+      sb::NetTalk::Spot spot;
+      if (const int c = clock_of_said(said); c >= 0 && sb::net_spot_of(said, spot))
+        spoken.push_back({l.t, l.speaker, c, static_cast<int>(spot) + 1});
+    }
+    const auto team_of = [&](const std::string& name) -> const std::string* {
+      for (const Player& q : players)
+        if (q.name == name) return &q.team;
+      return nullptr;
+    };
     static const char* const kKinds[] = {"ra", "ya", "rl", "lg", "quad", "pent", "ring", "mh"};
     const auto kind_index = [&](int area) {
       if (area < 0) return 8;
@@ -624,7 +669,21 @@ void run(gl::Lab& lab) {
         const int plan_kind = plan.plan == sb::Plan::take ? 1 : plan.plan == sb::Plan::camp ? 2 : 0;
         row += "\t" + std::to_string(kind_index(p.roles[i])) + "\t" + std::to_string(plan_kind) +
                "\t" + std::to_string(kind_index(plan.area)) + "\t" +
-               std::to_string(kind_index(later)) + "\n";
+               std::to_string(kind_index(later));
+        const auto at = std::upper_bound(clocks.begin(), clocks.end(), now,
+                                         [](double v, const ItemClock& c) { return v < c.t; });
+        for (size_t c = 0; c < kClocks; c++)
+          row += "\t" + to_fixed(at == clocks.begin() ? -1.0 : std::prev(at)->gone[c], 1);
+        std::array<int, kClocks> said{};
+        for (const SaidSpot& l : spoken) {
+          if (l.t > now) break;
+          const std::string* side = team_of(l.speaker);
+          if (now - l.t < sb::kNetTalkFreshS && l.speaker != p.name && side != nullptr &&
+              *side == p.team)
+            said[static_cast<size_t>(l.clock)] = l.spot;
+        }
+        for (const int v : said) row += "\t" + std::to_string(v);
+        row += "\n";
         std::fputs(row.c_str(), f);
         written++;
       }
