@@ -99,6 +99,9 @@ struct ItemSpot {
   float amount = 0;                    // health given, or ammunition (doubled by spawnflags 1)
   float weight = 1;      // how much it matters on this map, as the player rates it (knowledge.hpp)
   float respawn_s = 20;  // gone this long once taken
+  // The winners' share of its pickups on this map (the game's book, map_book.hpp `ItemWorth`) in
+  // duels and in team games; 0 unknown.
+  float won_duel = 0, won_team = 0;
   // Its words in the game's tables (BotArsenal::heard), read when it is learned: what a teammate
   // calls it ("ra", "rl") and the word its pickup sound is heard as.
   const char* call = "";

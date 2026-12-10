@@ -22,6 +22,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooter/hit_rules.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -604,6 +605,76 @@ TEST(a_flag_is_taken_carried_home_and_counted) {
   CHECK(sv::q3_team_place_text(m.g, m.g.ents[0], place));
   CHECK(place == "^1Red Base^7");
   CHECK(m.sent(0, "tinfo 1 "));
+}
+
+// The same map with the one flag between the bases.
+std::string one_flag_map() {
+  return std::string(kFlags) + R"({
+"classname" "team_CTF_neutralflag"
+"origin" "0 0 24"
+}
+)";
+}
+
+TEST(the_one_flag_is_taken_dropped_taken_again_and_scored_at_the_other_base) {
+  Match m;
+  m.g.set.game_type = gc::kQ3GameOneFlag;
+  m.g.set.team_arena = true;
+  m.start(one_flag_map());
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "0");
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.type(0, "team red");
+  m.type(1, "team blue");
+  m.frame(4);
+  // The other side's flag at its base is nothing to touch without the one flag.
+  m.place(0, {400, 0, 24}, 180);
+  m.frame(2);
+  CHECK(m.g.clients[0].ps.powerups[gc::kQ3PowerBlueFlag] == 0);
+  CHECK(m.g.level.team_scores[gc::kQ3TeamRed] == 0);
+  // Anna takes the one flag: the state says red holds it.
+  m.place(0, {0, 0, 24}, 0);
+  m.frame(2);
+  CHECK(m.g.clients[0].ps.powerups[gc::kQ3PowerNeutralFlag] != 0);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "2");
+  CHECK(m.sent(-1, "print \"Anna^7 got the flag!\n\""));
+  // She dies with it: it lies where she fell, and Bo takes it from there.
+  m.place(0, {0, 300, 24}, 0);
+  m.frame(2);
+  sh::Vec3f up{0, 0, 1};
+  sv::q3_damage(
+      m.g, m.g.ents[0],
+      {.damage = 500, .means = gc::kQ3MeansRailgun, .inflictor = 1, .attacker = 1, .dir = &up});
+  m.frame(2);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "4");
+  m.place(1, {0, 300, 24}, 0);
+  m.frame(6);
+  CHECK(m.g.clients[1].ps.powerups[gc::kQ3PowerNeutralFlag] != 0);
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "3");
+  // His own flag does nothing; the red flag scores.
+  m.place(1, {400, 0, 24}, 180);
+  m.frame(2);
+  CHECK(m.g.level.team_scores[gc::kQ3TeamBlue] == 0);
+  m.place(1, {-400, 0, 24}, 0);
+  m.frame(2);
+  CHECK(m.g.level.team_scores[gc::kQ3TeamBlue] == 1);
+  CHECK(m.g.clients[1].ps.persistant[gc::kQ3PersCaptures] == 1);
+  CHECK(m.g.clients[1].ps.powerups[gc::kQ3PowerNeutralFlag] == 0);
+  CHECK(m.sent(-1, "print \"Bo^7 captured the flag!\n\""));
+  CHECK(m.g.config[sv::kQ3CsFlagStatus] == "0");
+  CHECK(m.g.config[sv::kQ3CsScores1] == "0" && m.g.config[sv::kQ3CsScores2] == "1");
+}
+
+TEST(the_base_game_knows_no_one_flag) {
+  Match m;
+  m.g.set.game_type = gc::kQ3GameOneFlag;
+  m.start(one_flag_map());
+  // Its class is no item of the base game's table: nothing lies at the middle.
+  for (const sv::Q3Ent& e : m.g.ents)
+    CHECK(!e.in_use || e.class_name != std::string_view("team_CTF_neutralflag") || e.item == 0);
+  CHECK(gc::q3_find_item("team_CTF_neutralflag") == 0);
+  CHECK(gc::q3_find_item("team_CTF_neutralflag", true) == 46);
+  CHECK(gc::q3_items().size() == 36 && gc::q3_items(true).size() == 52);
 }
 
 TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {

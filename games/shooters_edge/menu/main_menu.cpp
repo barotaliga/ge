@@ -1469,6 +1469,17 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     menu.close();
     return Outcome::none;
   }
+  // A tab row (`tab:<page>`, a game's set of pages reached from each other): its page opened in
+  // place of the page up, so BACK leaves the whole set.
+  if (e.kind == ge::ui::EventKind::activated && e.item.starts_with(kTabPrefix)) {
+    const std::string to = e.item.substr(kTabPrefix.size());
+    if (to != e.page && menu.page(to) != nullptr) {
+      menu.close();
+      menu.open(to);
+      menu.focus(e.item);  // the new page's own tab, as it would be had it been opened first
+    }
+    return Outcome::none;
+  }
   if (slot_page(e.page)) {
     if (e.kind != ge::ui::EventKind::activated || e.item.empty() || e.item[0] != 's')
       return Outcome::none;

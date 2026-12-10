@@ -68,11 +68,17 @@ void chain_teams(Q3Game& g) {
 
 // A capture game on a map without one of the flags is played anyway: the console is told.
 void miss_flags(Q3Game& g) {
-  if (g.set.game_type != gc::kQ3GameCaptureTheFlag) return;
+  const bool one_flag = g.set.game_type == gc::kQ3GameOneFlag;
+  if (g.set.game_type != gc::kQ3GameCaptureTheFlag && !one_flag) return;
   q3_team_flags_start(g);
-  for (const std::string_view flag : {"team_CTF_redflag", "team_CTF_blueflag"})
-    if (const int32_t item = gc::q3_find_item(flag); !item || !g.level.items_registered[item])
+  const std::string_view flags[] = {"team_CTF_redflag", "team_CTF_blueflag",
+                                    one_flag ? "team_CTF_neutralflag" : ""};
+  for (const std::string_view flag : flags) {
+    if (flag.empty()) continue;
+    const int32_t item = gc::q3_find_item(flag, g.set.team_arena);
+    if (!item || !g.level.items_registered[item])
       q3_print(g, "The map has no " + std::string(flag) + ": nobody can capture it.\n");
+  }
 }
 
 // The line the log draws between two matches.

@@ -37,7 +37,8 @@ namespace {
 
 constexpr float kItemRadius = 15;
 
-const gc::Q3Item& row(const Q3Ent& e) { return gc::q3_items()[static_cast<size_t>(e.item)]; }
+// Team Arena's table holds every base row at its own number, so a row is read from it alone.
+const gc::Q3Item& row(const Q3Ent& e) { return gc::q3_items(true)[static_cast<size_t>(e.item)]; }
 
 // A power picked up: a rival who was after it (close, looking its way, nothing in between) is
 // told he was denied.
@@ -89,7 +90,7 @@ void bounce(Q3Game& g, Q3Ent& e, gc::Q3Trace& trace) {
 
 int32_t launch(Q3Game& g, int32_t item, sh::Vec3f origin, sh::Vec3f velocity) {
   Q3Ent& e = q3_spawn(g);
-  const gc::Q3Item& def = gc::q3_items()[static_cast<size_t>(item)];
+  const gc::Q3Item& def = gc::q3_items(true)[static_cast<size_t>(item)];
   e.s.type = gc::kQ3KindItem;
   e.s.model = item;
   e.s.model2 = 1;  // tells a predicting client it was dropped
@@ -105,7 +106,9 @@ int32_t launch(Q3Game& g, int32_t item, sh::Vec3f origin, sh::Vec3f velocity) {
   gc::q3_put(e.s.pos.delta, velocity);
   e.s.flags |= gc::kQ3EfBounceHalf;
   e.next_think = g.level.time + 30000;
-  if (g.set.game_type == gc::kQ3GameCaptureTheFlag && def.kind == gc::kQ3ItemTeam) {
+  const bool flags =
+      g.set.game_type == gc::kQ3GameCaptureTheFlag || g.set.game_type == gc::kQ3GameOneFlag;
+  if (flags && def.kind == gc::kQ3ItemTeam) {
     // A flag goes home after its time, and says it lies here.
     e.think = Q3Think::team_return_flag;
     q3_team_dropped_flag(g, e);
@@ -188,7 +191,7 @@ void q3_clear_registered_items(Q3Game& g) {
 }
 
 void q3_save_registered_items(Q3Game& g) {
-  const size_t count = gc::q3_items().size();
+  const size_t count = gc::q3_items(g.set.team_arena).size();
   std::string text(count, '0');
   int32_t kinds = 0;
   for (size_t i = 0; i < count; ++i)
@@ -204,7 +207,7 @@ void q3_spawn_item(Q3Game& g, Q3Ent& e, int32_t item) {
   q3_spawn_float(g, "random", "0", e.random);
   q3_spawn_float(g, "wait", "0", e.wait);
   q3_register_item(g, item);
-  const gc::Q3Item& def = gc::q3_items()[static_cast<size_t>(item)];
+  const gc::Q3Item& def = gc::q3_items(true)[static_cast<size_t>(item)];
   for (const std::string& off : g.set.disabled_items)
     if (off == def.class_name) return;
   e.item = item;
