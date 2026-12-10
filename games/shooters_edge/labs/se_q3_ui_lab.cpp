@@ -12,6 +12,7 @@
 // ge:test tests/shooters_edge_q3_ui_host_test.cpp
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
@@ -42,10 +43,10 @@ bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
   return true;
 }
 
-std::vector<std::string> words_of(const std::string& list) {
+std::vector<std::string> words_of(const std::string& list, char cut = ',') {
   std::vector<std::string> out;
   for (size_t at = 0; at < list.size();) {
-    const size_t comma = std::min(list.find(',', at), list.size());
+    const size_t comma = std::min(list.find(cut, at), list.size());
     if (comma > at) out.push_back(list.substr(at, comma - at));
     at = comma + 1;
   }
@@ -162,7 +163,15 @@ void run(gl::Lab& lab) {
   int shot = 0;
   for (const std::string& key : keys) {
     frame.clear();
-    if (!key.empty()) {
+    if (key.starts_with("at:")) {  // the pointer put at x:y of the 640x480 screen
+      const std::vector<std::string> xy = words_of(key.substr(3), ':');
+      if (xy.size() != 2) {
+        lab.fail("se-q3-ui: " + key + " is not at:<x>:<y>", "next: pass at:320:95");
+        return;
+      }
+      client::q3_ui_mouse(u, -4000, -4000, frame);  // to the corner first, where it stops
+      client::q3_ui_mouse(u, std::atoi(xy[0].c_str()), std::atoi(xy[1].c_str()), frame);
+    } else if (!key.empty()) {
       const int32_t n = cl::q3_key_number(key);
       if (n < 0) {
         lab.fail("se-q3-ui: no key is named " + key, "next: pass the game's key names");
@@ -222,7 +231,8 @@ const gl::LabSpec kSpec{
     "its own pages with the packs' pictures?",
     {{"pack", "", "the game's packs (comma-separated paths to .pk3 files)"},
      {"module", "", "a ui.qvm to host; the packs' own when empty"},
-     {"keys", "DOWNARROW,DOWNARROW,ENTER", "keys pressed one by one, a page drawn after each"}},
+     {"keys", "DOWNARROW,DOWNARROW,ENTER",
+      "keys pressed one by one, a page drawn after each; at:<x>:<y> puts the pointer there"}},
     "",
     run,
 };
