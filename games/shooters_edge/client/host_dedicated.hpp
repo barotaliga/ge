@@ -20,6 +20,7 @@
 // ge:test tests/shooters_edge_host_dedicated_test.cpp
 #pragma once
 
+#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -27,6 +28,10 @@
 
 #include "console/console.hpp"
 #include "server/spawn.hpp"
+
+namespace shooters_edge::profiles {
+struct GameProfile;
+}
 
 namespace shooters_edge::client {
 
@@ -42,6 +47,9 @@ struct DedicatedHost {
   // The game's matches are its own server's alone (profiles::GameProfile's `module_rules`): the
   // window cannot host one itself, so a missing server program is said and nothing is started.
   bool only = false;
+  // The window's: fills `root`, `base_game` and `only` from the game loaded when a command runs,
+  // since the window switches games without starting again; empty, the fields above stand.
+  std::function<void(DedicatedHost&)> now{};
 };
 
 // What starting a server for `map` with the page's `settings` asks: `sv_hostname`, `sv_password`
@@ -54,10 +62,11 @@ ge::server::SpawnAsk dedicated_ask(
 // them). A server started or found running is joined with `connect` on this machine's port.
 void add_dedicated_commands(ge::console::Console& console, const DedicatedHost& host);
 
-// The window's: `sesv` beside it, the install `root`, the state and logs under the player's
-// `prefs` folder (`<prefs>/cli`, `<prefs>/logs`), `+set fs_basegame q2` for Quake II's `game_id`;
-// nothing when there is no prefs folder.
+// The window's: `sesv` beside it, the state and logs under the player's `prefs` folder
+// (`<prefs>/cli`, `<prefs>/logs`), and the install `*root` and the game `*game` read each time a
+// command runs (`+set fs_basegame q2` for Quake II), so a game switched to hosts its own matches;
+// nothing when there is no prefs folder. Both pointers outlive the console's commands.
 void add_window_dedicated(ge::console::Console& console, const std::string& prefs,
-                          const std::string& root, std::string_view game_id);
+                          const std::string* root, const profiles::GameProfile* const* game);
 
 }  // namespace shooters_edge::client

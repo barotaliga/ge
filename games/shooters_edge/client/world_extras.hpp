@@ -136,9 +136,13 @@ bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit,
 bool liquid_round_eye(const WorldExtras& x);
 // m: the least an eye in a liquid sees (render/liquid.hpp's `under_reach`).
 inline constexpr double kUnderReach = 3;
-// After the world's veil: the water's views of the map, the flames, the water and the liquids.
+// After the world's veil: the water's views of the map, the flames, `over`'s see-through faces
+// (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the liquids. The
+// see-through faces after the flames, as the engine's water is: a flame behind a teleporter's face
+// is seen through it, never drawn over it.
 void encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                    ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                   const ge::render::FrameTargets& targets, const ge::render::FrameGroup& frame);
+                   const ge::render::FrameTargets& targets, const ge::render::FrameGroup& frame,
+                   const ge::brush::app::BspDraw* over);
 
 }  // namespace shooters_edge::client

@@ -73,13 +73,47 @@ arithmetic, square roots and the engine's own sine and cosine:
 a body is a pure function of its death and the blows it takes. Clients that see the same death
 see the same fall. `tests/golden/ragdoll_body.txt` holds a set of deaths bit for bit.
 
+## Bones from the model's own animation
+
+A vertex-animated model has no skeleton, but its frames show which vertices move together.
+`derive_rig` (`engine/ragdoll/derive.hpp`) reads a model's frames once and gives a rig the same
+`Body` takes:
+
+- **Parts.** Vertices at one place in every frame (a seam's copies) are welded. Neighbours along
+  the mesh's edges are merged, the cheapest first; a merge costs how much worse one rigid motion
+  fits the two together than each its own (each cluster keeps its sums, so a merge's fit is a
+  sum and a 4x4 eigenproblem a frame: Horn's quaternion). Merging stops when the mismatch would
+  pass `Derive::rigid_share` (1.2%) of the model's size; parts under `Derive::least_part` (2%) of
+  the vertices join their cheapest neighbour.
+- **Joints.** For every two parts, the point both carry alike over the frames (least squares),
+  drawn toward the skin between them where a hinge leaves it free along its axis. The tree is the
+  cheapest set of joints joining every part (Kruskal; pairs the mesh does not join cost three
+  times more, so a hand resting on a hip is jointed at the wrist), rooted at the steadiest of the
+  big parts.
+- **Bones and ranges.** A part runs from its joint to each child's joint, or to its tip; the
+  root's bones run from its middle, held rigid to each other. Each joint's range is what the
+  animations bend it through, widened 15 degrees. Mass by volume.
+- **At death** `fit_rig` places each part rigidly from its first-frame vertices onto the pose it
+  died in, and `bind_rig` binds each vertex to its part's bone, blended along the skin within
+  `kRigSmooth` (0.22) of the height.
+- **Not split.** A model whose frames move it as one piece (a fish's sway, a breathing blob) gives
+  no rig; the game keeps a generic shape.
+
+Measured on the lab's walking figure with a gun in the hand on its hip (three death poses), the
+skin's worst edge stretched 1.50-1.64 times against the generic biped's 1.72-1.87. Unblended, the
+derived skin stretched 5-6 times: the body still lets a limb turn about its own length and bend
+past what the animation does, so the bands of skin across the joints shear. Swing and twist limits
+per joint (anatomy for figures, the animation's reach for the rest) are the next step (M94j).
+
 ## For a game
 
 1. When a creature dies (and the game's setting for ragdolls is on), take its mesh as drawn that
    frame, its frame (origin, up, forward), its velocity, and the killing blow's point and
    impulse.
 2. `fit_shape` with the creature's shape (a game's table names one per model), `make_body`,
-   `strike`, `bind_skin`.
+   `strike`, `bind_skin`. Or, with a rig derived from the model's frames once per model
+   (`derive_rig`, kept beside the model): `fit_rig`, `make_body(rig.shape, ...)`, `strike`,
+   `bind_rig`.
 3. Step the body at its fixed step with the game's world as the sweep, and draw the mesh from
    `pose_skin` until the game takes the body away.
 
@@ -99,3 +133,11 @@ skinned figure (a torso as wide as a chest, the arms against its flanks, each ha
 hip by a strip of skin, its triangles given to the bind) is fitted, bound and posed
 the same way: the worst stretch of any mesh edge over the death and at the end, and a sheet of the
 skins at rest from the side and from above, edges stretched past 25% in red.
+
+`ragdoll-derived` (engine): four made-up vertex-animated models (a hinge, a limb of three, a
+walking figure with a gun in its hand on its hip, a breathing blob) split into parts, drawn with
+each part its colour and the derived joints and bones; the figure's death mid-stride with the
+derived rig against the generic biped (the skins at rest, the worst edge stretch over time on the
+mesh's own triangles), and a sweep of the blend along the skin over three death poses. It fails if
+the figure does not split into its ten limbs, the blob splits, or the derived skin stretches more
+than the generic.
