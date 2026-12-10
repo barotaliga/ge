@@ -47,7 +47,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_crosshairx | `cg_crosshairX 0` | the crosshair moved right of the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_crosshairy | `cg_crosshairY 0` | the crosshair moved below the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_brasstime | `cg_brassTime 2500` | how long a spent shell lies, in milliseconds (0: none thrown) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
-| cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | missing | rank 3: items are always models; not registered (menu row dim) |
+| cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | done | `cg_simpleItems` in `q3_cvars.cpp` (`Q3FxSwitches::simple_items`): `q3_things.cpp` draws an item as its icon, 14 units to a side, facing the eye |
 | cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: off hides the marks made and the blob, and stamps none |
 | cvar.cg_lagometer | `cg_lagometer 1` | the connection's graph at the lower right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_railtrailtime | `cg_railTrailTime 400` | how long a rail's line stays, in milliseconds | done | `cg_railTrailTime` (400) is how long the rail's line lives (`Q3PlaySwitches`, q3/client/q3_cvars.cpp; q3_effects.cpp; tests/shooters_edge_q3_effects_test.cpp) |
@@ -131,7 +131,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.ui_ctf_timelimit | `ui_ctf_timelimit 30` | its time limit | missing | rank 3: as above |
 | cvar.ui_ctf_friendly | `ui_ctf_friendly 0` | its friendly fire | missing | rank 3: as above |
 | cvar.g_arenasfile | `g_arenasFile ""` | another file of arenas to read (set at start only) | missing | rank 3: the arenas' list is not read by the menus |
-| cvar.g_botsfile | `g_botsFile ""` | another file of bots to read (set at start only) | missing | rank 3: verify: not read by the menus |
+| cvar.g_botsfile | `g_botsFile ""` | another file of bots to read (set at start only) | done | the menus read it: `q3_bot_names(files, g_botsfile)` in `q3_pages.cpp` (ADD BOTS, SELECT BOT) |
 | cvar.g_spscores | `g_spScores1` to `g_spScores5` `""` | the ladder's best places a skill | done | archived text settings of the window (`q3/client/q3_cvars.cpp`), kept by the end page (see `sp.scores`) |
 | cvar.g_spawards | `g_spAwards ""` | the awards counted | done | an archived text setting of the window (`q3/client/q3_cvars.cpp`), counted on by the end page (see `sp.awards`) |
 | cvar.g_spvideos | `g_spVideos ""` | the films seen | missing | rank 3: see `sp.videos` |
@@ -477,7 +477,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.power.redflag | the red flag carried | the flag on the carrier's back, running or standing with them, and a red light | done | `games/shooters_edge/q3/client/q3_things.cpp` (the flag's own model behind the carrier, and its light) |
 | vis.power.blueflag | the blue flag carried | the same in blue | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.neutralflag | the neutral flag carried | the same in white (a one-flag game) | missing | rank 3: as `vis.power.redflag` |
-| vis.power.teamquad | quad in a team game | red team's quad shell is drawn in red | missing | rank 3: verify: the shell is the blue one for both teams |
+| vis.power.teamquad | quad in a team game | red team's quad shell is drawn in red | done | `Q3SceneFigure::red_team` (set in `q3_demo_play.cpp` in team games); `q3_things.cpp` draws the red quad shell (`powerups/blueflag`) |
 | vis.ent.general | a placed model | a level's named model at its place and frame | done | `games/shooters_edge/q3/client/q3_scene.cpp` (props) |
 | vis.ent.mover | a door, lift or platform | the brush model where the game has it, with its second model riding | done | `games/shooters_edge/client/world_models.hpp`, `docs/goals/M65d1.md` |
 | vis.ent.beam | a beam entity | a line between two points | missing | rank 3: not drawn |
@@ -813,7 +813,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.network.rate | `Data Rate:` `<= 28.8K` / `33.6K` / `56K` / `ISDN` / `LAN/Cable/xDSL` | `rate` 2500, 3000, 4000, 5000 or 25000 | missing | rank 3: no row; `rate` is a console setting |
 | menu.prefs.page | `GAME OPTIONS` | what the game draws, and how | done | P |
 | menu.prefs.crosshair | `Crosshair:` | the crosshair's picture, shown beside the row, stepped by a click | done | P (by letter, A to J; the picture is not shown on the row) |
-| menu.prefs.simpleitems | `Simple Items:` | `cg_simpleItems` | missing | rank 3: dim: the setting is not registered |
+| menu.prefs.simpleitems | `Simple Items:` | `cg_simpleItems` | done | `cg_simpleItems` is registered; the row is lit |
 | menu.prefs.wallmarks | `Marks on Walls:` | `cg_marks` | done | `cg_marks` bound in `q3_cvars.cpp`; the row is lit |
 | menu.prefs.brass | `Ejecting Brass:` | `cg_brassTime` 2500 or 0 | done | `cg_brassTime` bound in `q3_cvars.cpp`; the row is lit |
 | menu.prefs.dynamiclights | `Dynamic Lights:` | `r_dynamiclight` | done | `r_dynamiclight` is a synonym of `r_dynamic` (`q3_cvars.cpp`); the row is lit |

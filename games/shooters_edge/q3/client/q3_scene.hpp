@@ -81,6 +81,7 @@ struct Q3SceneFigure {
   int32_t marks = 0;
   // In a team game, on the viewer's own team (the viewer's own figure too).
   bool friend_of_viewer = false;
+  bool red_team = false;  // in a team game, on the red team (its quad glows red)
   // ms since a shot left the weapon; 0 in the one scene the shot is new to; -1: none known.
   int32_t fired_ms = -1;
   // The shot's own stamp (when it left the weapon on the clock it was heard by; 0 none known):

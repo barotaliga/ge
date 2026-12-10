@@ -249,6 +249,14 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: smoke behind them (the default); 1: none",
           .related = "cg_marks"},
          &on.no_trails);
+  v.bind({.name = "cg_simpleItems",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Whether items lying about are drawn as their flat icons in place of their "
+                  "models.",
+          .values = "0: models (the default); 1: icons",
+          .related = "cg_marks"},
+         &on.simple_items);
   v.bind({.name = "cg_drawGun",
           .fallback = "1",
           .flags = con::kArchive,

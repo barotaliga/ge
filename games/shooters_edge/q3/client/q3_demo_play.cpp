@@ -886,7 +886,9 @@ void read_snapshot(Demo& d, Play& p) {
     for (Q3SceneFigure& fig : scene.figures) {
       if (!teams || fig.client < 0 || size_t(fig.client) >= kSlots) continue;
       const std::string& who = told[size_t(kQ3CsPlayers) + size_t(fig.client)];
-      fig.friend_of_viewer = !who.empty() && net::q3_number(info_get(who, "t")) == mine;
+      const int32_t team = who.empty() ? -1 : net::q3_number(info_get(who, "t"));
+      fig.friend_of_viewer = team >= 0 && team == mine;
+      fig.red_team = team == gc::kQ3TeamRed;
     }
   }
   for (Q3SceneFigure& fig : scene.figures) {
