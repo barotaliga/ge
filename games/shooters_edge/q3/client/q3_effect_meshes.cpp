@@ -55,6 +55,13 @@ constexpr float kRingsDrop = 4, kRingsFrom = 20, kRingStep = 5, kRingOut = 4, kR
 constexpr float kRingRadius = 1.1f, kRingTurn = 10;
 constexpr int32_t kRingFirstTurn = 18, kRingTurns = 36, kRingMs = 600;
 constexpr size_t kRingsMost = 256;
+// A rocket's film: how far off the wall it starts and how fast it drifts from it, how long it
+// plays, its half width and half height at the start and the end (the width grows by the
+// frames' own shape, the height to the end's size).
+constexpr float kFilmOff = 24, kFilmDrift = 64;
+constexpr int32_t kFilmMs = 1400;
+constexpr float kFilmWideFrom = 20, kFilmWideTo = 30 * 1.405f, kFilmTallFrom = 20 * 1.405f,
+                kFilmTallTo = 30;
 // A plasma ball's spark: how far off the ball along each of its axes it starts, its speed's
 // middle and spread along them, its life, size and colour (the plasma's light at a quarter) and
 // how solid it starts; how much slower in water; how fast things fall.
@@ -227,6 +234,14 @@ Vec3f q3_mote_at(const Q3Mote& mote, int32_t age_ms, bool falls) {
   return at;
 }
 
+Q3FilmFrame q3_rocket_film(int32_t age_ms) {
+  if (age_ms < 0 || age_ms >= kFilmMs) return {};
+  const float share = std::min(float(age_ms) / float(kFilmMs), 0.9999f);
+  return {int32_t(share * float(kQ3RocketFilmFrames)),
+          kFilmWideFrom + share * (kFilmWideTo - kFilmWideFrom),
+          kFilmTallFrom + share * (kFilmTallTo - kFilmTallFrom)};
+}
+
 Q3PictureLook q3_bubble_look(float age) {
   return {kBubbleRadius, byte_of(1.0f - std::clamp(age, 0.0f, 1.0f))};
 }
@@ -290,7 +305,7 @@ Q3LineCut q3_line_cut(ge::brush::BrushTracer* world, const Q3Scene& scene,
 }
 
 void add_q3_picture(ca::Q3MeshList& list, const ba::SceneEye& eye, const Vec3f& at, float radius,
-                    float degrees, ba::PlacedMesh mesh) {
+                    float degrees, ba::PlacedMesh mesh, float tall) {
   const ca::Q3MeshList::Open open = list.add(mesh, 4, 6);
   // The eye's left and up, turned in the picture's own plane.
   const auto c = float(ge::core::libm::cos(double(degrees) * kRadians));
@@ -298,7 +313,7 @@ void add_q3_picture(ca::Q3MeshList& list, const ba::SceneEye& eye, const Vec3f& 
   float left[3], up[3];
   for (int k = 0; k < 3; ++k) {
     left[k] = radius * (c * eye.left[k] - s * eye.up[k]);
-    up[k] = radius * (c * eye.up[k] + s * eye.left[k]);
+    up[k] = radius * tall * (c * eye.up[k] + s * eye.left[k]);
   }
   // Left and up of the middle, then round: the picture's top left corner first.
   const float side[4] = {1, -1, -1, 1}, rise[4] = {1, 1, -1, -1};
@@ -351,13 +366,13 @@ struct Q3EffectMeshes::Draw {
   }
   // `beyond`: in the view through a mirror or a portal alone, as the viewer's own figure is.
   void picture(const Vec3f& at, float radius, float degrees, const ba::PlacedMesh& mesh,
-               bool beyond = false) const {
+               bool beyond = false, float tall = 1) const {
     if (int32_t(mesh.material) < 0 || !fits({2, 8, 12})) return;
     by_each_eye([&](const ba::SceneEye& eye, uint8_t shown) {
       if (beyond && shown != 2) return;
       ba::PlacedMesh seen = mesh;
       seen.shown = shown;
-      add_q3_picture(list, eye, at, radius, degrees, seen);
+      add_q3_picture(list, eye, at, radius, degrees, seen, tall);
     });
   }
   // `count` strips about the line `from` to `to`, an eighth of a turn apart, as one mesh a view.
@@ -454,6 +469,8 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   materials_.smoke = q3_material_of(r, "smokePuff");
   materials_.bubble = q3_material_of(r, "waterBubble");
   materials_.rings = q3_material_of(r, "railDisc");
+  for (size_t n = 0; n < materials_.film.size(); ++n)
+    materials_.film[n] = q3_material_of(r, "explode1" + std::to_string(n + 1));
   materials_.muzzle_smoke = q3_material_of(r, "shotgunSmokePuff");
   materials_.drip = q3_material_of(r, "bloodTrail");
   for (uint8_t n = 0; n < kQ3PlumPictures; ++n) {
@@ -643,6 +660,17 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     if (starts_[i] == 0) continue;
     if (e.from_muzzle) wet_bubbles(e.to, e.at);
     if (e.kind == Q3EffectKind::rail) rail_rings(e);
+    if (e.kind == Q3EffectKind::burst && e.weapon == gc::kQ3RocketLauncher && !on_.old_rocket &&
+        materials_.film[0] >= 0) {
+      Kept film;
+      film.film = true;
+      film.film_roll = float(int32_t(chance(e.at, now_ms_) % 359u) - 179);
+      film.shown.at = ge::shooter::mad(e.at, kFilmOff, e.facing);
+      film.drift = e.facing * kFilmDrift;
+      film.born_ms = now_ms_;
+      film.life_ms = kFilmMs;
+      keep(film);
+    }
     if (e.kind == Q3EffectKind::gibs) {
       if (!on_.blood) continue;
       // The oldest body's pieces make way.
@@ -979,6 +1007,22 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   for (Kept& kept : kept_) {
     if (kept.drip) {
       drip(d, kept);
+      continue;
+    }
+    if (kept.film) {
+      const Q3FilmFrame shot = q3_rocket_film(now_ms_ - kept.born_ms);
+      if (shot.frame < 0) continue;
+      const Vec3f at =
+          ge::shooter::mad(kept.shown.at, float(now_ms_ - kept.born_ms) * 0.001f, kept.drift);
+      // An eye inside the film does not see it.
+      const Vec3f off = at - Vec3f{d.eyes.eye.at[0], d.eyes.eye.at[1], d.eyes.eye.at[2]};
+      if (ge::shooter::length(off) < shot.half_wide / 1.5f) continue;
+      ba::PlacedMesh mesh;
+      mesh.material = uint32_t(materials_.film[size_t(shot.frame)]);
+      for (uint8_t& c : mesh.colour) c = 255;
+      mesh.clock_from = d.clock_at(kept.born_ms);
+      // Its frames stand upside down to a plain picture's.
+      d.picture(at, shot.half_wide, kept.film_roll, mesh, false, -shot.half_tall / shot.half_wide);
       continue;
     }
     if (kept.mote) {

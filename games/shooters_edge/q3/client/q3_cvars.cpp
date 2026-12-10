@@ -274,6 +274,14 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "1: alone (the default); 0: sparks behind it",
           .related = "cg_noProjectileTrail"},
          &on.old_plasma);
+  v.bind({.name = "cg_oldRocket",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether a rocket's burst is its fireball alone, or a film of flame over it.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: the fireball alone (the default); 0: a film of flame over it",
+          .related = "cg_oldRail cg_oldPlasma"},
+         &on.old_rocket);
   v.bind({.name = "cg_swingSpeed",
           .fallback = "0.3",
           .flags = con::kCheat,

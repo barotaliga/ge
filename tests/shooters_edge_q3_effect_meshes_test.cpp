@@ -179,6 +179,16 @@ TEST(a_plasma_spark_is_flung_mostly_up_and_falls_slower_in_water) {
   CHECK(near(sc::q3_mote_at(m, 500, false), {0, 0, 50}));
 }
 
+TEST(a_rockets_film_runs_its_frames_over_its_time_and_widens) {
+  const sc::Q3FilmFrame first = sc::q3_rocket_film(0);
+  CHECK(first.frame == 0 && near(first.half_wide, 20) && near(first.half_tall, 28.1f));
+  const sc::Q3FilmFrame middle = sc::q3_rocket_film(700);
+  CHECK(middle.frame == 11 && middle.half_wide > first.half_wide);
+  const sc::Q3FilmFrame last = sc::q3_rocket_film(1399);
+  CHECK(last.frame == sc::kQ3RocketFilmFrames - 1 && near(last.half_tall, 30, 0.01f));
+  CHECK(sc::q3_rocket_film(1400).frame == -1 && sc::q3_rocket_film(-1).frame == -1);
+}
+
 TEST(a_line_meets_a_bodys_box_where_it_enters_it) {
   const float mins[3] = {-15, -15, -24}, maxs[3] = {15, 15, 32};
   CHECK(near(sc::q3_line_meets_box({-100, 0, 0}, {100, 0, 0}, {}, mins, maxs), 0.425f));

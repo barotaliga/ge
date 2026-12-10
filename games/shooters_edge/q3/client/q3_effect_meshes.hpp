@@ -147,10 +147,19 @@ struct Q3LineCut {
 Q3LineCut q3_line_cut(ge::brush::BrushTracer* world, const Q3Scene& scene, const Q3SceneLine& line);
 
 // A picture `radius` to each side, turned `degrees` in its own plane, facing `eye`: one mesh of
-// four vertices added to `list`.
+// four vertices added to `list`. `tall` times `radius` above and below (negative: upside down).
 void add_q3_picture(ge::classic::app::Q3MeshList& list, const ge::brush::app::SceneEye& eye,
                     const ge::shooter::Vec3f& at, float radius, float degrees,
-                    ge::brush::app::PlacedMesh mesh);
+                    ge::brush::app::PlacedMesh mesh, float tall = 1);
+
+// A rocket's burst played as a film of pictures with `cg_oldRocket` 0: which of its frames shows
+// `age_ms` after it began (-1: it is over), and its half width and half height then.
+inline constexpr int32_t kQ3RocketFilmFrames = 23;
+struct Q3FilmFrame {
+  int32_t frame = -1;
+  float half_wide = 0, half_tall = 0;
+};
+Q3FilmFrame q3_rocket_film(int32_t age_ms);
 
 class Q3EffectMeshes {
  public:
@@ -186,6 +195,8 @@ class Q3EffectMeshes {
     int32_t mote_material = -1;
     float mote_radius = 0, mote_alpha = 1;  // its alpha when new, 0..1
     bool mote_falls = false;                // under gravity
+    bool film = false;                      // a rocket's burst played as pictures
+    float film_roll = 0;                    // degrees the film is turned in its own plane
     std::array<uint8_t, 3> mote_rgb{255, 255, 255};
     ge::shooter::Vec3f drift{};
   };
@@ -215,6 +226,7 @@ class Q3EffectMeshes {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
     int32_t muzzle_smoke = -1, tracer = -1, bubble = -1, rings = -1;
+    std::array<int32_t, kQ3RocketFilmFrames> film{};
     // The pace a rocket's and a grenade's fireball play at (their material's, br::Material::pace):
     // the ball lives that much less long, so its last frame is its end.
     float rocket_pace = 1, grenade_pace = 1;
