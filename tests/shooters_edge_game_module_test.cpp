@@ -6,6 +6,7 @@
 // ge:keywords game-module module-table game_module module_for_map make_rules test
 // ge:skill shooter testing
 #include <memory>
+#include <span>
 #include <string>
 
 #include "brush/map.hpp"
@@ -80,6 +81,23 @@ TEST(a_build_of_every_game_serves_quake_ii_on_its_own_protocol) {
   CHECK(m != nullptr && &m->server_game() == &shooters_edge::net::q2_game());
   const shooters_edge::net::NetModule* q1 = shooters_edge::net::net_module("q1");  // Quake's row
   CHECK(q1 != nullptr && &q1->server_game() == &shooters_edge::net::qw_game());
+}
+
+TEST(every_network_row_says_what_a_program_asks_its_servers) {
+  // The home game is the first the build names, and each row has its servers' query, its LAN
+  // ports and its master's port, so a program serving any one of them names no game's protocol.
+  const std::span<const shooters_edge::net::NetModule* const> all =
+      shooters_edge::net::net_modules();
+  CHECK(!all.empty() && shooters_edge::net::home_net_module() == all.front());
+  for (const shooters_edge::net::NetModule* m : all) {
+    CHECK(m->asks.query != nullptr);
+    CHECK(m->asks.lan_first != 0 && m->asks.lan_first <= m->asks.lan_last);
+    CHECK(m->asks.master_port != 0);
+  }
+  // Quake's row alone lists forwarders and has a remote console and an install's masters.
+  const shooters_edge::net::NetModule* q1 = shooters_edge::net::net_module("q1");
+  CHECK(q1 != nullptr && q1->asks.routes != nullptr && q1->asks.rcon != nullptr &&
+        q1->asks.read_rcon != nullptr && q1->asks.install_masters != nullptr);
 }
 
 TEST(a_modules_tv_with_neither_server_nor_recording_says_what_to_give) {

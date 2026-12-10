@@ -247,7 +247,7 @@ bool spawn_by_class(Q3Game& g, Q3Ent& e) {
     q3_print(g, "A map entity names no class.\n");
     return false;
   }
-  if (const int32_t item = gc::q3_find_item(e.class_name)) {
+  if (const int32_t item = gc::q3_find_item(e.class_name, g.set.team_arena)) {
     q3_spawn_item(g, e, item);
     return true;
   }

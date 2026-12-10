@@ -17,7 +17,7 @@
 #include "net/sim_network.hpp"
 #include "server/sheet.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/qw_remote_sheet.hpp"
+#include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
@@ -97,7 +97,7 @@ void join(Rig& r) {
   r.remote.read_file = [](const std::string&, const std::string&) {
     return std::vector<uint8_t>{1};
   };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(r.remote, r.ct, gn::sim_address(0, cn::kPortQ2), cfg);
 }

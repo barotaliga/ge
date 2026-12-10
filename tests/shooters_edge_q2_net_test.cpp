@@ -829,7 +829,7 @@ TEST(the_window_joins_a_server_of_q2_and_plays) {
   remote.read_file = [](const std::string&, const std::string&) {  // it has every file
     return std::vector<uint8_t>{1};
   };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   CHECK(cn::q2_remote(remote).end != nullptr);
@@ -902,7 +902,7 @@ TEST(a_recording_of_a_q2_server_joined_late_plays_from_its_server_data) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;
@@ -1137,7 +1137,7 @@ TEST(the_window_predicts_its_moves_on_a_server_of_the_q2) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;
@@ -1239,7 +1239,7 @@ TEST(the_window_runs_the_other_players_forward_on_our_server_of_the_q2) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;
@@ -1315,7 +1315,7 @@ double circling_off(bool between, int* moves_read) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;
@@ -1380,7 +1380,7 @@ TEST(a_stock_server_s_players_run_on_from_its_frames) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;
@@ -1465,7 +1465,7 @@ TEST(an_item_taken_reaches_the_window_with_when_it_comes_back) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;
@@ -1516,7 +1516,7 @@ JumpRun easy_jump_run(const char* share, bool aid) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cfg.speedjump = aid;
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
@@ -1571,7 +1571,7 @@ TEST(a_joined_server_hears_a_new_name_skin_hand_fov_and_msg_at_once) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::map<std::string, std::string> live{{"name", "eve"}};
@@ -1779,7 +1779,7 @@ TEST(the_window_predicts_on_the_feel_our_server_of_q2_tells) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;
@@ -1941,7 +1941,7 @@ TEST(the_landing_and_surfacing_settings_reach_a_client_told_the_feel) {
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;

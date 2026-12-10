@@ -37,7 +37,7 @@ std::string q2_skin_word(const std::string& model, const std::string& skin) {
 }
 
 // The player's settings as Quake II's user info.
-Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
+Q2ClientConfig q2_config(Remote& r, const JoinConfig& cfg) {
   Q2ClientConfig s;
   s.name = cfg.name;
   s.skin = q2_skin_word(cfg.model, cfg.skin);
@@ -247,7 +247,7 @@ bool q2_user_info_moved(Q2ClientConfig& q,
          q.password != was.password;
 }
 
-void q2_remote_start(Remote& r, const ClientConfig& cfg) {
+void q2_remote_start(Remote& r, const JoinConfig& cfg) {
   q2_remote(r).end = std::make_unique<Q2ClientEnd>();
   r.demo = client::Demo{};      // the last join's level and its end left behind
   if (!r.stuff_file.empty()) {  // the whitelist read again at each join

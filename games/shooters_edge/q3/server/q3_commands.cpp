@@ -587,7 +587,7 @@ bool may_cheat(const Typed& t, bool alive_only = true) {
 
 // An item made where the player stands, taken at once.
 void give_item(const Typed& t, std::string_view pickup_name) {
-  const auto items = gc::q3_items();
+  const auto items = gc::q3_items(t.g.set.team_arena);
   size_t item = 1;
   while (item < items.size() && !q3_same_text(items[item].pickup_name, pickup_name)) ++item;
   if (item >= items.size()) return;

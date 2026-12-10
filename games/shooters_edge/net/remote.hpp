@@ -93,15 +93,13 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/join_shown.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
+#include "shooters_edge/net/join_config.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/q1/net/qw_remote_sheet.hpp"
-#include "shooters_edge/q1/net/qw_serverstatus.hpp"
-#include "shooters_edge/q1/net/qw_watch.hpp"
+#include "shooters_edge/net/serverstatus.hpp"
 
 namespace ge::vfs {
 struct SearchPath;
@@ -183,13 +181,14 @@ inline constexpr const char* kGameInfoSettings[] = {"cg_autoswitch"};
 
 struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the window's, by name
   // In the order that packs it (the lint holds the padding).
-  gn::Transport* transport = nullptr;               // what it talks over (`own`, or remote_start's)
-  const ge::console::Button* voip_key = nullptr;    // `+voip` (add_remote_commands)
-  const ge::console::Talk* talk = nullptr;          // the window's +voice keys (console/talk.hpp)
-  std::unique_ptr<StreamWatch> watch;               // watching a broadcast (`watch`), not playing
-  std::unique_ptr<RemoteLogin> login;               // logging in by the account file, when named
-  std::unique_ptr<RconAway> away;                   // rcon to `rcon_address`, not joined
-  std::unique_ptr<StatusAsk> status_ask;            // `serverstatus` waiting for its answer
+  gn::Transport* transport = nullptr;             // what it talks over (`own`, or remote_start's)
+  const ge::console::Button* voip_key = nullptr;  // `+voip` (add_remote_commands)
+  const ge::console::Talk* talk = nullptr;        // the window's +voice keys (console/talk.hpp)
+  const NetModule* watch_by = nullptr;    // the game whose broadcast it watches (JoinQuirks)
+  std::shared_ptr<void> watch;            // watching a broadcast (`watch`), not playing
+  std::unique_ptr<RemoteLogin> login;     // logging in by the account file, when named
+  std::unique_ptr<RconAway> away;         // rcon to `rcon_address`, not joined
+  std::unique_ptr<StatusAsk> status_ask;  // `serverstatus` waiting for its answer
   std::unique_ptr<ge::console::Rulesets> rulesets;  // the competition ruleset (qw_remote_rulesets)
   JoinedFile file;  // `record` while joined: the level kept and the file (match_record.hpp)
   MatchAuto match;  // the match recorded on its own (match_auto_record)
@@ -206,7 +205,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::function<const NetModule*()> game;
   // Each module's own state on this remote (NetModule::remote_new), made when first asked.
   std::vector<std::pair<const NetModule*, std::shared_ptr<void>>> module_states;
-  RemoteSheet sheet;      // the server settings page's sheet (qw_remote_sheet.hpp), every game's
+  RemoteSheet sheet;      // the server settings page's sheet (remote_sheet.hpp), every game's
   int64_t now_us = 0;     // the tick clock
   double owed_s = 0;      // wall time not yet a tick
   int64_t setangles = 0;  // the server's turns taken
@@ -229,7 +228,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // as last told.
   std::string seen_game_info[1];
   sp::ChannelTrace trace;  // showpackets, showdrop: the channel's lines (add_remote_commands)
-  ge::net::Rates rates;    // $cl_pps, $cl_mps, $net_uprate, $net_dnrate (qw_remote_macros.hpp)
+  ge::net::Rates rates;    // $cl_pps, $cl_mps, $net_uprate, $net_dnrate (remote_macros.hpp)
   // Lerp: the last two frames' entities as read (by number), before anything drawn moved them.
   std::vector<client::DemoEntity> ents_old, ents_new;
   std::vector<client::DemoEntity> players_old, players_new;  // Quake II's players, the same way
@@ -409,11 +408,15 @@ bool remote_watch(Remote& r, const std::string& address, const std::string& name
 // Port 26000
 // (`kPortNetQuake`) in Quake is a server of Quake's own protocol 15 (q1_remote.hpp).
 // False with the reason when the address or the socket does not open.
-bool remote_connect(Remote& r, const std::string& address, const ClientConfig& cfg,
+// The game a join speaks: the window's, else the first this build holds (a test's remote, which
+// names no game); null in a build with no game.
+const NetModule* join_module(const Remote& r);
+
+bool remote_connect(Remote& r, const std::string& address, const JoinConfig& cfg,
                     std::string& error);
 // Joins over a transport already open (the simulated network's, in tests and labs); on a module's
 // own protocol when `r.game` names one.
-void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const ClientConfig& cfg);
+void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const JoinConfig& cfg);
 // Logs in by the account file at `path` on every server whose master it names (the window's: the
 // game CLI's `<state>/account.txt`). `unix_us` is the wall clock (the ask runs on it, apart from
 // the game's tick clock); `link`, when given, is the socket the master is asked over (the simulated

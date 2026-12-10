@@ -1,10 +1,10 @@
-// serverstatus (qw_serverstatus.hpp).
+// serverstatus (serverstatus.hpp).
 //
 // ge:summary serverstatus's ask, the answer read and the block formatted
 // ge:keywords serverstatus format_status serverstatus_step
 // ge:skill net console
-// ge:test tests/shooters_edge_qw_serverstatus_test.cpp
-#include "shooters_edge/q1/net/qw_serverstatus.hpp"
+// ge:test tests/shooters_edge_serverstatus_test.cpp
+#include "shooters_edge/net/serverstatus.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -16,8 +16,8 @@
 
 #include "net/udp_socket.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/qw_wire.hpp"
 
 namespace shooters_edge::net {
 
@@ -133,11 +133,12 @@ void add_serverstatus_command(ge::console::Console& con, Remote& r) {
                       c.print("Usage: serverstatus [address]");
                       return;
                     }
-                    const NetModule* module = window_module(r);
-                    const uint16_t port = module != nullptr ? module->port : kPortServer;
+                    const NetModule* module = join_module(r);
+                    const uint16_t port = module != nullptr ? module->port : uint16_t{0};
                     std::string where = address;
                     if (where.rfind("localhost", 0) == 0) where = "127.0.0.1" + where.substr(9);
-                    if (where.find(':') == std::string::npos) where += ":" + std::to_string(port);
+                    if (where.find(':') == std::string::npos && port != 0)
+                      where += ":" + std::to_string(port);
                     gn::Address to;
                     if (std::string why;
                         !gn::parse_address(where, to) && !gn::resolve_ipv4(where, port, to, &why)) {

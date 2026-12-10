@@ -32,6 +32,12 @@ std::string_view without_ending(std::string_view name) {
              : name;
 }
 
+// A stage that keeps what is below whole and adds its own colour, by alpha or not.
+bool adds_onto(const ge::brush::Stage& st) {
+  return st.dst == ge::brush::Factor::one &&
+         (st.src == ge::brush::Factor::one || st.src == ge::brush::Factor::src_alpha);
+}
+
 Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
   Q3HudPicture out;
   if (art.files == nullptr) return out;
@@ -45,6 +51,7 @@ Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
     opened = m->stages[0].layers[0].frames[0].name;
     file = ge::classic::content::open_picture(*art.files, opened);
     out.own_colour = file && m->stages[0].colour == ge::brush::ColourFrom::identity;
+    out.adds = file && adds_onto(m->stages[0]);
   }
   if (!file) file = ge::classic::content::open_picture(*art.files, opened = name);
   if (!file) return out;
@@ -99,6 +106,7 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
     b.image = img;
     b.uv = {0, 0, static_cast<float>(img->width), static_cast<float>(img->height)};
     b.feather = 0;
+    b.blend = pic->adds ? ge::ui::Blend::add : ge::ui::Blend::over;
     dl.box(b);
   };
   std::vector<hud::Q3Letter> letters;

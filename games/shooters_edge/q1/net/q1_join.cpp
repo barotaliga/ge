@@ -18,10 +18,11 @@
 #include "shooters_edge/classic/teleporters.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/remote_predict.hpp"
 #include "shooters_edge/net/remote_rulesets.hpp"
 #include "shooters_edge/q1/net/q1_remote.hpp"
 #include "shooters_edge/q1/net/qw_remote_movers.hpp"
-#include "shooters_edge/q1/net/qw_remote_predict.hpp"
+#include "shooters_edge/q1/net/qw_remote_weapon.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
 
 namespace shooters_edge::net {
@@ -111,9 +112,10 @@ void quake_start(Remote& r, const ClientConfig& cfg) {
   record_start(qj.recording, false);
   qj.recording.live = true;  // read at once by the view (never written to a file)
   qj.end.record = &qj.recording;
-  qj.end.voice_on = c.voice;  // the voice asked for: our servers' only
-  remote_record_restart(r);   // the level kept for `record` (match_record.hpp)
-  qj.end.level_recorder = &r.file.level;
+  qj.end.voice_on = c.voice;      // the voice asked for: our servers' only
+  remote_record_restart(r);       // the level kept for `record` (match_record.hpp)
+  record_start(qj.level, false);  // kept by Quake's own recorder (JoinQuirks::level_kept)
+  qj.end.level_recorder = &qj.level;
   open_live(r.demo);
   r.active = true;
   r.now_us = 0;
@@ -435,6 +437,19 @@ void quake_user_info(Remote& r) {
   }
 }
 
+// The QuakeWorld client's config from the join's: the extensions asked for by the player's
+// switches.
+ClientConfig quake_config(const JoinConfig& join) {
+  ClientConfig c;
+  static_cast<JoinConfig&>(c) = join;
+  if (!join.vweps) c.ask[ExtFamily::z] &= ~kZVwep;  // neither the list nor the index sent
+  if (!join.weapon_state) c.ask[ExtFamily::mvd] &= ~kMvdWeaponPred;
+  // The high-lag teleport is not asked for when the moves in flight stay as made, nor when the
+  // client foresees the teleport and makes them the new way itself.
+  if (!join.lag_turn || join.predict_teleport) c.ask[ExtFamily::mvd] &= ~kMvdTeleport;
+  return c;
+}
+
 }  // namespace
 
 RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
@@ -573,7 +588,7 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   d.state.stopped = std::move(stopped);
   d.state.voice = std::move(voice);
   r.ignore.chat.relay = false;
-  // A listing asked for the settings page (qw_remote_sheet.hpp), on the tick clock its asks keep.
+  // A listing asked for the settings page (remote_sheet.hpp), on the tick clock its asks keep.
   remote_sheet_step(r, prints, static_cast<double>(r.now_us) * 1e-6 + r.owed_s);
   remote_fair_step(r, prints, wall_s);  // f_ruleset answered (remote_rulesets.hpp)
   for (std::string& line : std::exchange(qj.follow.said, {}))
@@ -665,13 +680,34 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   return RemoteStep::frame;
 }
 
-void q1_remote_start(Remote& r, const ClientConfig& cfg) {
+void q1_remote_start(Remote& r, const JoinConfig& cfg) {
+  Q1Join& qj = q1_join(r);
+  ClientConfig c = quake_config(cfg);
+  if (qj.given) {  // QuakeWorld's own asks kept as given, the join's part as the join passed it
+    c = *qj.given;
+    static_cast<JoinConfig&>(c) = cfg;
+    qj.given.reset();
+  }
   if (r.server.port == kPortNetQuake) {  // a server of Quake's own protocol 15
-    nq_remote_start(r, cfg);
+    nq_remote_start(r, c);
     return;
   }
   q1_join(r).nq.reset();
-  quake_start(r, cfg);
+  quake_start(r, c);
+}
+
+bool remote_connect(Remote& r, const std::string& address, const ClientConfig& cfg,
+                    std::string& error) {
+  q1_join(r).given = std::make_unique<ClientConfig>(cfg);
+  const bool ok = remote_connect(r, address, static_cast<const JoinConfig&>(cfg), error);
+  q1_join(r).given.reset();  // not taken: another game's join
+  return ok;
+}
+
+void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const ClientConfig& cfg) {
+  q1_join(r).given = std::make_unique<ClientConfig>(cfg);
+  remote_start(r, t, server, static_cast<const JoinConfig&>(cfg));
+  q1_join(r).given.reset();
 }
 
 void q1_remote_stop(Remote& r) {

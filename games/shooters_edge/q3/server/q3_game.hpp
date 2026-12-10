@@ -122,6 +122,9 @@ struct Q3Settings {
   bool allow_vote = true;
   bool cheats = false;
   bool blood = true;  // off: nobody is gibbed
+  // The rules play Team Arena (its folder over the base game's): its item table (q3_items.hpp),
+  // its game types and what they place. Off, nothing of the pack is met.
+  bool team_arena = false;
   // A host's looks inside the rules, each printed on the console: what every player's move met,
   // every hit's numbers, and the whole entity table once (the rules clear it after the list).
   bool debug_move = false, debug_damage = false, list_entities = false;

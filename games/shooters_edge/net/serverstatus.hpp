@@ -14,9 +14,9 @@
 //
 // ge:summary serverstatus: a server's info and players asked on a socket of its own and printed
 // ge:keywords serverstatus status-response server-status players score ping status-query
-// ge:keywords qw_serverstatus format_status
+// ge:keywords serverstatus format_status
 // ge:skill net console
-// ge:test tests/shooters_edge_qw_serverstatus_test.cpp
+// ge:test tests/shooters_edge_serverstatus_test.cpp
 #pragma once
 
 #include <string>

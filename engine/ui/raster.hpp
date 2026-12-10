@@ -27,6 +27,9 @@ void render(const DrawList& list, Image& target);
 
 // `src` over `dst` for one pixel, straight alpha: the blend every command uses.
 void blend_over(uint8_t* dst, Color src);
+// `rgb` (premultiplied: already times its coverage) added to `dst` for one pixel, each channel
+// clamped at 1; `dst`'s alpha is kept. A box with Blend::add.
+void blend_add(uint8_t* dst, const float (&rgb)[3]);
 
 // The signed distances (px, negative inside) the raster covers an arc and a convex polygon by;
 // the GPU pass (render/ui_pass.wgsl) works the same ones.

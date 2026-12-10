@@ -1,11 +1,11 @@
 // engine/render/ui_pass.hpp: the 2D pass draws what the CPU raster (ui/raster.hpp) draws. Each
 // list is drawn both ways and held within a level or two at almost every pixel: rounded boxes,
-// borders, feathered shadows, every paint, opacity and clips; text at several sizes, clipped;
-// images stretched and tinted, and sampled nearest at a whole scale for crisp pixel art; boxes
-// turned about their centre or a pivot and nine-sliced; lines, arcs and convex polygons; a whole
-// menu page over a backdrop. Then the bookkeeping: a list drawn again uploads no glyph again, a
-// list with no image is one draw, each image change another, and an atlas too small for a frame is
-// emptied and refilled.
+// borders, feathered shadows, every paint, opacity and clips, boxes added rather than laid over;
+// text at several sizes, clipped; images stretched and tinted, and sampled nearest at a whole
+// scale for crisp pixel art; boxes turned about their centre or a pivot and nine-sliced; lines,
+// arcs and convex polygons; a whole menu page over a backdrop. Then the bookkeeping: a list drawn
+// again uploads no glyph again, a list with no image is one draw, each image change another, and
+// an atlas too small for a frame is emptied and refilled.
 //
 // ge:summary Tests for the 2D pass: GPU pictures against the CPU raster, the atlas, the draws
 // ge:keywords test render ui 2d-pass raster parity glyph atlas image draws tolerance
@@ -153,6 +153,39 @@ TEST(boxes_paints_borders_and_clips_match_the_raster) {
   list.box(clipped);
   list.pop_clip();
   check_same(*rig, "ui_pass_boxes", list, w, h);
+}
+
+TEST(added_boxes_match_the_raster) {
+  auto rig = make_rig();
+  if (!rig) return;
+  constexpr int w = 120, h = 80;
+  u::DrawList list;
+  list.begin(w, h);
+  backdrop(list, w, h);
+  u::Box number;  // what an added sheen runs over: it must still show through
+  number.rect = {10, 10, 50, 30};
+  number.fill = u::solid(u::hex(0xd8312b));
+  list.box(number);
+  const u::Stop sheen[3] = {
+      {0, u::hex(0xffffff, 0)}, {0.5f, u::hex(0x80c0ff, 0.8f)}, {1, u::hex(0xffffff, 0)}};
+  u::Box over;
+  over.rect = {4, 4, 100, 40};
+  over.radius = 6;
+  over.fill = u::linear_at_angle(100, 40, 90, sheen, 3);
+  over.border = 2;
+  over.border_color = u::hex(0xffe080, 0.5f);
+  over.opacity = 0.9f;
+  over.blend = u::Blend::add;
+  list.box(over);
+  u::Box glow;  // a soft glow, turned, its sum past white on the backdrop's light end
+  glow.rect = {60, 44, 50, 30};
+  glow.radius = 12;
+  glow.feather = 8;
+  glow.rotation = 0.3f;
+  glow.fill = u::solid(u::hex(0xffc58a, 0.9f));
+  glow.blend = u::Blend::add;
+  list.box(glow);
+  check_same(*rig, "ui_pass_added", list, w, h);
 }
 
 TEST(text_matches_the_raster_at_every_size_and_clip) {

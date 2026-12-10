@@ -55,8 +55,6 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_browse.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zstd.hpp"
@@ -211,7 +209,9 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   out.install = a.basedir;
   out.settings = cl::settings_dir(a.basedir, a.game).string();
   out.series = series_file(ctx).string();
-  out.masters = shooters_edge::net::qw_install_masters(a.basedir);
+  if (const net::NetModule* home = net::home_net_module();
+      home != nullptr && home->asks.install_masters != nullptr)
+    out.masters = home->asks.install_masters(a.basedir);
   return true;
 }
 
@@ -931,15 +931,18 @@ gc::Spec make() {
   s.window = "se";
   s.server = "sesv";
   s.prefs_app = "shooters_edge";
-  s.default_port = 27500;
-  s.lan_first = shooters_edge::net::kLanFirstPort;
-  s.lan_last = shooters_edge::net::kLanLastPort;
-  s.master_port = 27000;
-  s.query = shooters_edge::net::qw_query();
-  s.routes = shooters_edge::net::qw_route_query();
-  s.server_game = &shooters_edge::net::qw_game();
-  s.rcon = shooters_edge::net::qw_rcon;
-  s.read_rcon = shooters_edge::net::qw_read_print;
+  // The servers it lists, queries and runs commands on: the home game's (the first SE_GAMES names).
+  if (const net::NetModule* home = net::home_net_module(); home != nullptr) {
+    s.default_port = home->port;
+    s.lan_first = home->asks.lan_first;
+    s.lan_last = home->asks.lan_last;
+    s.master_port = home->asks.master_port;
+    if (home->asks.query != nullptr) s.query = home->asks.query();
+    if (home->asks.routes != nullptr) s.routes = home->asks.routes();
+    s.server_game = &home->server_game();
+    s.rcon = home->asks.rcon;
+    s.read_rcon = home->asks.read_rcon;
+  }
   s.add_cvars = add_cvars;
   s.add_script = add_script;
   s.add_game_layer = add_game_layer;

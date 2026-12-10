@@ -1,6 +1,6 @@
 // Tests: Quake III Arena's HUD drawn (games/shooters_edge/q3/client/q3_hud_draw.cpp): the field
-// stretched over the screen each way by its own factor, a picture tinted, a fill, a figure drawn
-// as its flat picture, a head the files lack, a line cut letter by letter from the
+// stretched over the screen each way by its own factor, a picture tinted or added as light, a fill,
+// a figure drawn as its flat picture, a head the files lack, a line cut letter by letter from the
 // sheet, names the files lack, and classic-enhance's copy read in the pack's place only while its
 // cache is named.
 //
@@ -56,12 +56,18 @@ TEST(the_field_stretches_each_way_by_its_own_factor_and_a_picture_takes_its_tint
   CHECK(b.rect.x == 1184 && b.rect.y == 576 && b.rect.w == 96 && b.rect.h == 72);
   CHECK(b.image == &client::q3_hud_picture(art, "icons/quad")->image && b.uv.w == 64);
   CHECK(b.fill.stops[0].color.g == 0.5F && b.fill.stops[0].color.a == 0.5F);
+  CHECK(b.blend == ui::Blend::over);
   // A picture white by its script takes no tint, and the gain.
   art.pictures["icons/quad"].own_colour = true;
   dl.begin(1280, 720);
   client::draw_q3_hud(dl, art, ops, 1280, 720);
   CHECK(dl.cmds().back().box.fill.stops[0].color.g == 2 &&
         dl.cmds().back().box.fill.stops[0].color.a == 1);
+  // A picture its script adds onto what is below is drawn as added light, not paint.
+  art.pictures["icons/quad"].adds = true;
+  dl.begin(1280, 720);
+  client::draw_q3_hud(dl, art, ops, 1280, 720);
+  CHECK(dl.cmds().back().box.blend == ui::Blend::add);
 }
 
 TEST(a_fill_is_a_plain_box_a_figure_its_flat_picture_and_a_name_not_there_nothing) {

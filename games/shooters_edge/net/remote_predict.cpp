@@ -1,10 +1,10 @@
-// The prediction settings of a server joined (qw_remote_predict.hpp).
+// The prediction settings of a server joined (remote_predict.hpp).
 //
 // ge:summary The prediction settings of a server joined: cl_predict and its kin
 // ge:keywords cl_predict cl_lerp prediction smoothing qw-client remote-settings
 // ge:skill classic net console
 // ge:test tests/shooters_edge_remote_test.cpp
-#include "shooters_edge/q1/net/qw_remote_predict.hpp"
+#include "shooters_edge/net/remote_predict.hpp"
 
 #include "console/console.hpp"
 #include "shooters_edge/net/remote.hpp"

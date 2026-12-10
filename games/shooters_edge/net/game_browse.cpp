@@ -8,20 +8,20 @@
 
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q1/net/qw_browse.hpp"
 
 namespace shooters_edge::net {
 
 void browse_for(menu::ServersPage& page, std::string_view game_id, const std::string* basedir) {
-  if (basedir != nullptr) page.set_masters(qw_install_masters(*basedir));
-  if (const NetModule* m = net_module(game_id); m != nullptr && m->browse != nullptr) {
-    m->browse(page);  // the game module's own
-    return;
-  }
-  page.set_query(qw_query());
-  page.set_routes(qw_route_query());
-  page.set_lan_ports(kLanFirstPort, kLanLastPort);
-  page.set_master_port(kQwMasterPort);
+  const NetModule* home = home_net_module();
+  if (basedir != nullptr && home != nullptr && home->asks.install_masters != nullptr)
+    page.set_masters(home->asks.install_masters(*basedir));
+  const NetModule* m = net_module(game_id);
+  if (m == nullptr) m = home;  // a game with no row of its own: the home game's servers
+  if (m == nullptr || m->asks.query == nullptr) return;
+  page.set_query(m->asks.query());
+  page.set_routes(m->asks.routes != nullptr ? m->asks.routes() : ge::forward::RouteQuery{});
+  page.set_lan_ports(m->asks.lan_first, m->asks.lan_last);
+  page.set_master_port(m->asks.master_port);
 }
 
 }  // namespace shooters_edge::net

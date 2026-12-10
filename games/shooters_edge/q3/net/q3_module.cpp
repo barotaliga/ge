@@ -16,7 +16,6 @@
 
 #include "console/ruleset.hpp"
 #include "replay/stream.hpp"
-#include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
@@ -166,14 +165,6 @@ void on_status(const Remote& r, std::vector<std::string>& lines) {
                   (q3_join_carried(*q.join) ? "; inside the engine's link" : ""));
 }
 
-// JOIN A GAME in Quake III Arena's words: its asks, no routes, its LAN ports and master's port.
-void browse_page(menu::ServersPage& page) {
-  page.set_query(q3_query());
-  page.set_routes({});
-  page.set_lan_ports(kQ3LanFirstPort, kQ3LanLastPort);
-  page.set_master_port(kQ3MasterPort);
-}
-
 std::string stopped(const std::string&, int64_t) { return "Stopped demo."; }
 
 // ONE EYE OF A MATCH A SERVER KEPT, for the demo reader (q3/client/q3_demo_play.hpp): handed to
@@ -285,7 +276,10 @@ const NetModule q3_net_module{
     .remote_status = &on_status,
     .remote_teleporters = [](Remote&, const ge::brush::Map*) {},
     .remote_world = q3_remote_world,
-    .browse = &browse_page,
+    .asks = {.query = &q3_query,
+             .lan_first = kQ3LanFirstPort,
+             .lan_last = kQ3LanLastPort,
+             .master_port = kQ3MasterPort},
     .demo_convert = &demo_convert,
     .demo_export = &demo_export,
     .release_defaults = [] { q3_ship_masters(true); },

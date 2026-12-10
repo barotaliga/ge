@@ -30,6 +30,15 @@ namespace sh = ge::shooter;
 
 namespace {
 
+// The level kept so far: by the recording's game's own recorder where its row keeps it, else in
+// the file's own.
+std::vector<uint8_t>& level_kept(Remote& r) {
+  const NetModule* m = r.file.module != nullptr ? r.file.module : r.joined;
+  if (m != nullptr && m->quirks.level_kept != nullptr)
+    if (std::vector<uint8_t>* kept = m->quirks.level_kept(r)) return *kept;
+  return r.file.level;
+}
+
 std::string lower(std::string s) {
   for (char& c : s)
     if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
@@ -212,18 +221,17 @@ void remote_record_restart(Remote& r) {
   }
   r.sent.clear();
   r.mouse_x = r.mouse_y = 0;
-  r.file.level = ClientRecorder{};
-  record_start(r.file.level, false);
+  r.file.level.clear();
   r.file.written = 0;
-  if (JoinedEnd* j = joined_end(r)) {  // Quake's join reads `level` whole (q1_join.cpp)
-    j->level_record = &r.file.level.bytes;
+  if (JoinedEnd* j = joined_end(r)) {
+    j->level_record = &r.file.level;
     j->level_from = 0;
   }
 }
 
 void remote_record_flush(Remote& r) {
   JoinedFile& f = r.file;
-  std::vector<uint8_t>& b = f.level.bytes;
+  std::vector<uint8_t>& b = level_kept(r);
   if (!f.path.empty() && f.written < b.size()) {
     put(f, b.data() + f.written, b.size() - f.written);
     f.out.flush();

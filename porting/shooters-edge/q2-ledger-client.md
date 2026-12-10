@@ -58,7 +58,7 @@ Every command the client, its renderer, sound, menus and the shared core registe
 | cmd.passive | `passive` | toggles waiting for a server to connect to us (through a NAT) | done | `games/shooters_edge/q2/net/q2_pingservers.cpp` (`add_passive_command`): leaves any game, listens on a socket of its own, joins the server whose `passive_connect` comes |
 | cmd.rcon | `rcon <command>` | sends a remote-console command with `rcon_password` to the server or `rcon_address` | done | `games/shooters_edge/q1/net/qw_admin.cpp` |
 | cmd.pingservers | `pingservers` | pings the address book `adr0`..`adr15` and the LAN | done | `games/shooters_edge/q2/net/q2_pingservers.cpp`: `info 34` to the LAN broadcast and each address book entry, each answer printed (3 s broadcast, 6 s direct) |
-| cmd.serverstatus | `serverstatus [address]` | asks a server for its info and players and prints them by frags | done | `games/shooters_edge/q1/net/qw_serverstatus.cpp`: its own socket, joined or not; both games' answers |
+| cmd.serverstatus | `serverstatus [address]` | asks a server for its info and players and prints them by frags | done | `games/shooters_edge/net/serverstatus.cpp`: its own socket, joined or not; both games' answers |
 | cmd.pause | `pause` | pauses a single-player game or a demo | done | a game played alone on the window's own server (`client/listen.cpp`); over a played demo it stops and starts the demo where it is (`client/main.cpp` through `net/window_words.hpp`'s `first`, any game's demo; a timed demo runs on); on a joined server nothing stops, as on the original |
 | cmd.skins | `skins` | reloads every client's skin and prints "client n: name --> model/skin" | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/q2/net/q2_remote.cpp`: on a Quake II server joined, the level read again and a line a player; the right side is the look asked, not the stand-in drawn when it is missing |
 | cmd.userinfo | `userinfo` | prints the user info being sent | done | `engine/console/console_more.cpp`: "User info settings:" then each key padded to 20 |
@@ -545,17 +545,17 @@ A `$name` in a typed line, a bind, `say` or a `draw` is replaced by the macro's 
 | macro.cl_timer | `$cl_timer` | time on this level, m:ss or h:mm:ss | done | `games/shooters_edge/client/team_chat.cpp` (`engine/console/clock_macros.cpp` `level_clock`) |
 | macro.cl_demopos | `$cl_demopos` | the playing demo's position, m:ss.t | done | `games/shooters_edge/client/demo_playback.cpp` (`tenths_clock`) |
 | macro.cl_ups | `$cl_ups` | the player's speed along the ground, units a second (predicted when predicting) | done | `games/shooters_edge/client/place_seen.cpp` |
-| macro.cl_fps | `$cl_fps` | moves (client frames) a second | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp`: one move a frame, so the moves' rate |
+| macro.cl_fps | `$cl_fps` | moves (client frames) a second | done | `games/shooters_edge/net/remote_macros.cpp`: one move a frame, so the moves' rate |
 | macro.r_fps | `$r_fps` | drawn frames a second | done | `engine/platform/pacing.cpp`: frames drawn in the last second |
-| macro.cl_mps | `$cl_mps` | moves a second sent | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp`: the moves sent, the last whole second (`engine/net/rates.cpp`) |
-| macro.cl_pps | `$cl_pps` | packets a second sent | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp`: the packets sent, the last whole second (`engine/net/rates.cpp`) |
-| macro.cl_ping | `$cl_ping` | the round trip, ms | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp` |
-| macro.cl_lag | `$cl_lag` | packets lost, percent with 2 decimals | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp` |
+| macro.cl_mps | `$cl_mps` | moves a second sent | done | `games/shooters_edge/net/remote_macros.cpp`: the moves sent, the last whole second (`engine/net/rates.cpp`) |
+| macro.cl_pps | `$cl_pps` | packets a second sent | done | `games/shooters_edge/net/remote_macros.cpp`: the packets sent, the last whole second (`engine/net/rates.cpp`) |
+| macro.cl_ping | `$cl_ping` | the round trip, ms | done | `games/shooters_edge/net/remote_macros.cpp` |
+| macro.cl_lag | `$cl_lag` | packets lost, percent with 2 decimals | done | `games/shooters_edge/net/remote_macros.cpp` |
 | macro.cl_health | `$cl_health` | the health stat | done | `games/shooters_edge/client/team_chat.cpp` |
 | macro.cl_ammo | `$cl_ammo` | the ammo stat | done | `games/shooters_edge/client/team_chat.cpp` |
 | macro.cl_armor | `$cl_armor` | the armour stat | done | `games/shooters_edge/client/team_chat.cpp` |
-| macro.cl_weaponmodel | `$cl_weaponmodel` | the held weapon's model name | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/q1/net/qw_remote_macros.cpp`: on a Quake II server joined; a game played in the window reads "" |
-| macro.cl_numentities | `$cl_numentities` | entities in the frame | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/q1/net/qw_remote_macros.cpp`: on a server joined; a game played in the window reads 0 |
+| macro.cl_weaponmodel | `$cl_weaponmodel` | the held weapon's model name | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/net/remote_macros.cpp`: on a Quake II server joined; a game played in the window reads "" |
+| macro.cl_numentities | `$cl_numentities` | entities in the frame | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/net/remote_macros.cpp`: on a server joined; a game played in the window reads 0 |
 | macro.cl_surface | `$cl_surface` | the texture name and flags in the line of sight | done | `games/shooters_edge/client/face_hit.cpp` (`surface_ahead`), `client/place_seen.cpp`; every game |
 | macro.gl_viewcluster | `$gl_viewcluster` | the view's visibility cluster number | not-taken | `client-gaps.md`: developer tools left out |
 | macro.gl_viewleaf | `$gl_viewleaf` | the view's leaf number (a debug build's) | not-taken | `client-gaps.md`: developer tools left out |
@@ -565,8 +565,8 @@ A `$name` in a typed line, a bind, `say` or a `draw` is replaced by the macro's 
 | macro.com_uptime_long | `$com_uptime_long` | the same in words | done | `engine/console/clock_macros.cpp` |
 | macro.random | `$random` | a digit 0..9 | done | `engine/console/clock_macros.cpp` |
 | macro.com_maplist | `$com_maplist` | every map's name (the start-server page lists them) | done | `games/shooters_edge/client/game_adapter.cpp` |
-| macro.net_uprate | `$net_uprate` | bytes a second sent | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp` (`engine/net/rates.cpp`, the transport's counts) |
-| macro.net_dnrate | `$net_dnrate` | bytes a second received | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp` (`engine/net/rates.cpp`, the transport's counts) |
+| macro.net_uprate | `$net_uprate` | bytes a second sent | done | `games/shooters_edge/net/remote_macros.cpp` (`engine/net/rates.cpp`, the transport's counts) |
+| macro.net_dnrate | `$net_dnrate` | bytes a second received | done | `games/shooters_edge/net/remote_macros.cpp` (`engine/net/rates.cpp`, the transport's counts) |
 | macro.cvars | `$<any setting>` | any setting's value expands the same way (`$$` defers it in menu lines) | done | Checked 2026-11-23: the console language expands `$name` of a setting in typed and bound text (`engine/console/script.cpp`, `expand_text`). |
 
 ## Menu pages and rows
@@ -1121,9 +1121,9 @@ Lines the client prints in the console (and the notify lines), quoted as the ref
 | msg.rcon.nopass | "You must set 'rcon_password' before issuing an rcon command." | `rcon` without a password | done | Same meaning in our words (the player-text rule makes our words the intended ones). ours does it but says it in its own words (the exact line not found) |
 | msg.rcon.noaddr | "You must either be connected, or set the 'rcon_address' cvar to issue rcon commands." | `rcon` with nowhere to send | done | Same meaning in our words (the player-text rule makes our words the intended ones). ours does it but says it in its own words (the exact line not found) |
 | msg.rcon.badaddr | "Bad address: %s" | a bad `rcon_address`, `serverstatus` or `remotemode` address | done | Same meaning in our words (the player-text rule makes our words the intended ones). ours does it but says it in its own words (the exact line not found) |
-| msg.status.head | "Status response from %s" | `serverstatus` answer | done | `games/shooters_edge/q1/net/qw_serverstatus.cpp` |
-| msg.status.cols | "Num Score Ping Name" | `serverstatus` player table | done | `games/shooters_edge/q1/net/qw_serverstatus.cpp` |
-| msg.status.usage | "Usage: %s [address]" | `serverstatus` misuse | done | `games/shooters_edge/q1/net/qw_serverstatus.cpp` |
+| msg.status.head | "Status response from %s" | `serverstatus` answer | done | `games/shooters_edge/net/serverstatus.cpp` |
+| msg.status.cols | "Num Score Ping Name" | `serverstatus` player table | done | `games/shooters_edge/net/serverstatus.cpp` |
+| msg.status.usage | "Usage: %s [address]" | `serverstatus` misuse | done | `games/shooters_edge/net/serverstatus.cpp` |
 | msg.dl.progress | "[UDP] %s [%s] [%d remaining file%s]" | a download finished, with how many remain | done | `games/shooters_edge/q2/net/q2_client.cpp` (`take_downloads`): [DONE], [FAIL] (refused) and [STOP] (cut off) with the files left |
 | msg.dl.open | "[UDP] Couldn't open %s for writing: %s" | a download's file cannot be written | done | Same meaning in our words (the player-text rule makes our words the intended ones). ours does it but says it in its own words (the exact line not found) |
 | msg.dl.rename | "[UDP] Couldn't rename %s to %s: %s" | the finished `.tmp` cannot be renamed | not-taken | the `.tmp` is not renamed: a file fetched whole is kept in its archive or loose (`shooters_edge/classic/content/downloads.hpp`), and its `.tmp` removed |

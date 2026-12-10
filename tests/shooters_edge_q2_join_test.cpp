@@ -114,7 +114,7 @@ TEST(the_window_joining_a_stock_protocol_server_lets_its_own_load_s_console_go) 
   cn::Remote remote;
   remote.game = [] { return cn::net_module("q2"); };
   remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::q2_remote(remote).join.protocol = 34;
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);

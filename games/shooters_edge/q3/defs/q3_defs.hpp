@@ -193,6 +193,12 @@ enum Q3Weapon : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game
   kQ3Bfg,
   kQ3GrapplingHook,
   kQ3WeaponCount,
+  // Team Arena's weapons, numbered after the base game's (the base game's tables stop at
+  // kQ3WeaponCount, so it never meets them).
+  kQ3Nailgun = kQ3WeaponCount,
+  kQ3ProxLauncher,
+  kQ3Chaingun,
+  kQ3TeamArenaWeaponCount,
 };
 
 // The events. An entity state's `event` also carries a two-bit sequence above the number, so the

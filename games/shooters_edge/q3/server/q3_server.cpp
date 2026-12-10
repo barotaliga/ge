@@ -673,7 +673,7 @@ int model_of(Q3Server& s, std::string_view name) {
 void fill_lists(Q3Server& s) {
   s.models.assign(1, "");
   for (size_t i = 1; i < s.map->models.size(); ++i) s.models.push_back("*" + std::to_string(i));
-  const std::span<const gc::Q3Item> items = gc::q3_items();
+  const std::span<const gc::Q3Item> items = gc::q3_items(s.game.set.team_arena);
   s.item_models.assign(items.size(), 0);
   for (size_t i = 1; i < items.size(); ++i) s.item_models[i] = model_of(s, items[i].models[0]);
   s.player_model = model_of(s, "models/players/sarge/lower.md3");

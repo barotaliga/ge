@@ -33,7 +33,7 @@ rank 3).
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| gt.oneflag | `g_gametype 5` One Flag | one neutral flag in the middle, carried to the other team's base to score | done | hosted: `se-q3-mod-bots --set="g_gametype 5"` scores on mpteam1. Our C++ rules: M96d |
+| gt.oneflag | `g_gametype 5` One Flag | one neutral flag in the middle, carried to the other team's base to score | done | hosted: `se-q3-mod-bots --set="g_gametype 5"` scores on mpteam1. Our C++ rules: games/shooters_edge/q3/server/q3_team.cpp (`Q3Settings::team_arena`, test `the_one_flag_is_taken_dropped_taken_again_and_scored_at_the_other_base`) |
 | gt.overload | `g_gametype 6` Overload | each base has an obelisk with health; destroying the other team's scores, then it comes back | done | hosted: scores on mpteam1 (360 s, 1-0). Our C++ rules: M96d |
 | gt.harvester | `g_gametype 7` Harvester | a killed player leaves a skull at the middle generator; skulls of the other team taken to its obelisk score | done | hosted: scores on mpteam1 (120 s, 1-2). Our C++ rules: M96d |
 | gt.ctf-pack | CTF on the pack's maps | the base game's capture the flag played on its new maps and its remakes (`mpq3ctf1`-`4`) | done | hosted |
@@ -61,7 +61,7 @@ rank 3).
 | it.doubler | `item_doubler` | kept until death: double damage | done | hosted. Our C++: M96d |
 | it.ammoregen | `item_ammoregen` | kept until death: ammunition comes back, fires faster | done | hosted. Our C++: M96d |
 | it.ammo | `ammo_nails`, `ammo_mines`, `ammo_belt` | the new weapons' ammunition | done | hosted |
-| it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted |
+| it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted; our C++: Team Arena's rows of games/shooters_edge/q3/defs/q3_items.cpp (`q3_items(true)`) |
 | it.cubes | `item_redcube`, `item_bluecube` | Harvester's skulls | done | hosted |
 | it.obelisks | `team_redobelisk`, `team_blueobelisk`, `team_neutralobelisk` | Overload's targets, Harvester's skull generator and goals | done | hosted |
 | it.roles | the new items as roles for remix | each new weapon and item given a role so remix can swap it | missing | rank 2: M96d |
@@ -103,7 +103,7 @@ rank 3).
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | hud.scripts | `cg_hudFiles ui/hud.txt` | the HUD as menu scripts | done | M96b: hosted cgame draws `ui/hud.menu` |
-| hud.numbers | health, ammunition and armour numbers | drawn under a screen overlay that adds its light | missing | rank 1: the overlay's added light is drawn over them as paint, hiding them; waits on an additive blend in the 2D layer (engine thread), then q3/client/q3_cgame_draw.cpp |
+| hud.numbers | health, ammunition and armour numbers | drawn under a screen overlay that adds its light | done | M96b: a HUD picture whose script's first stage adds (`dst` one) is drawn with `ui::Blend::add` (q3/client/q3_hud_draw `adds_onto`, q3_cgame_draw) |
 | hud.orders | team orders and taunts (`nextOrder`, `confirmOrder`, `taskOffense` ... `tauntPraise`) | commands to tell bots and team mates what to do | done | hosted cgame commands |
 | hud.selected | `cg_currentSelectedPlayer` | the team mate the HUD shows and orders go to | done | hosted |
 | hud.loadhud | `loadhud` | read the HUD scripts again | done | hosted |

@@ -12,9 +12,9 @@
 // what the smoke run digests. When the packs hold a recording, it is also played through the game's
 // own screen (q3/client/q3_game_screen.hpp) as the window plays it, and three moments of it are
 // drawn. The scoreboard (q3/hud/q3_scoreboard.hpp) is staged twice: a free for all after a death,
-// and a flag game of eleven; the lagometer (q3/hud/q3_lagometer.hpp) once, over a troubled
-// connection. With the packs, the connecting screen (q3/client/q3_connect.hpp) twice: a challenge
-// asked, and a pack coming down.
+// and a flag game of eleven, then the watcher's board of a tournament; the lagometer
+// (q3/hud/q3_lagometer.hpp) once, over a troubled connection. With the packs, the connecting
+// screen (q3/client/q3_connect.hpp) twice: a challenge asked, and a pack coming down.
 //
 // ge:summary The se-q3-hud lab: Quake III Arena's HUD staged moment by moment, drawn with the packs
 // ge:keywords lab se-q3-hud q3 hud status-bar weapon-bar powerups scores warm-up spectator pk3
@@ -316,6 +316,22 @@ void boards(gl::Lab& lab, client::Q3HudArt& art, bool have_pack,
          "Eleven players: short lines, the leading team first, each team under a band of its "
          "colour, the watcher under both.",
          "Blue leads 3 to 2; a blue band over five lines, a red one under it, a flag by Keel", in);
+  }
+  {
+    // The watcher who chose the scores in a tournament: the board in place of the view.
+    hud::Q3BoardInput in;
+    in.game_type = 1;
+    in.rows = {row(3, 7, 0), row(1, 4, 0), row(0, 0, 3)};
+    std::vector<hud::Q3HudOp> ops;
+    hud::q3_watcher_board_layout(in, "Tourney Night", 754'000, ops);
+    int missing = 0;
+    lab.shot({"board-watcher", "THE WATCHER'S BOARD, A TOURNAMENT",
+              "A watcher who chose the scores: black, the server's message, the clock, then "
+              "each player of the match with the score at the right, in giant letters.",
+              "Tourney Night, 12:34, Visor 4 above Keel 7 (by slot); no watcher listed", inputs},
+             draw(ops, art, nullptr, missing),
+             have_pack ? gl::Det::measured : gl::Det::deterministic);
+    table.rows.push_back({"board-watcher", std::to_string(ops.size() - 1), "0"});
   }
   lab.table(std::move(table), gl::Det::deterministic);
 

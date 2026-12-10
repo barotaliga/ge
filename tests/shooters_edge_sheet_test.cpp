@@ -1,4 +1,4 @@
-// games/shooters_edge/net/sheet and qw_remote_sheet: a client of our QuakeWorld server that
+// games/shooters_edge/net/sheet and net/remote_sheet: a client of our QuakeWorld server that
 // agreed the settings-sheet bit asks with `ge_sheet` and is sent the sheet (the map and the match's
 // limits first, the votable rules marked, the server's own settings left out); a vote that passes
 // sends it again with the new value; the window's view takes a stock match mod's listing lines
@@ -11,12 +11,12 @@
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/net/sheet.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_ext.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_remote_sheet.hpp"
 
 using namespace ge::server;
 namespace gn = ge::net;

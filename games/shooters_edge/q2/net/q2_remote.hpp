@@ -93,7 +93,7 @@ void q2_remote_settings(Remote& r,
 // held to 10..125 (0: 125), rounded down.
 int q2_move_ms(int rate);
 // Quake II's client started over `r.transport` to `r.server` with the player's settings.
-void q2_remote_start(Remote& r, const ClientConfig& cfg);
+void q2_remote_start(Remote& r, const JoinConfig& cfg);
 // THE USER INFO KEPT UP TO DATE: the player's settings (`setting`, the console's value by name;
 // "" unset) as Quake II's user info: name, skin (as at the join: `skin` with a slash, else
 // `model`/`skin`, else male/grunt), hand, fov (fov rounded; 0 its 90), msg, gender (picked from
