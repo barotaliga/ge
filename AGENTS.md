@@ -282,6 +282,7 @@ tools/setup-macos.sh  # the same for a Mac, from a fresh install (Homebrew, the 
 powershell -ExecutionPolicy Bypass -File tools\setup-windows.ps1  # the same for Windows (MSVC's Build Tools, every tool by winget); not elevated
 make setup        # once per machine: the setup script above that fits it (sudo on Linux)
 make run:fall_line # a game's window, its executable built first on the release preset (make run lists them; ARGS go to the game)
+                  # Fall Line is SWITCHED OFF by default (GE_FALL_LINE, docs/goals/M99.md): no test or lab of it or its kits; -DGE_FALL_LINE=ON brings it back
 make quake3       # one classic game alone, built as its own client and opened (make quake, make quake2 the same; make build:quake3 only builds): the engine, the plugins and that one game module, in build/release-q3
 make build        # cmake --preset debug && cmake --build (PRESET=release for -O2, no sanitizers)
 make build-lean   # everything but the test executables (what a cloud session's start builds: the debug tests' executables overrun its disk)
