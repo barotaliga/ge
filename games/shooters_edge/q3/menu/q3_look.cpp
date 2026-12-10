@@ -73,17 +73,48 @@ constexpr float kMapsMiddle = 168, kMapsLeft = 344, kMapsTop = 96, kMapW = 128, 
 constexpr float kMapsPitchX = 136, kMapsPitchY = 136;
 constexpr int kMapsShown = 4;
 constexpr double kFlamesRate = 30;  // the banner's pictures a second
-constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
+// The player pages' figure: where the game's own stands, about 280 px tall (the figure is fitted
+// to the box's height, 64 units).
+constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{395, 80, 240, 320};
 constexpr std::string_view kRights =
     "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved";
-constexpr std::string_view kPictures[] = {
-    "frame2_l",    "frame1_r",    "back_0",        "back_1",           "cut_frame",
-    "switch_on",   "switch_off",  "slider2",       "sliderbutt_0",     "sliderbutt_1",
-    "refresh_0",   "fight_0",     "fight_1",       "arrows_vert_0",    "maps_selected",
-    "unknownmap",  "accept_0",    "accept_1",      "opponents_select", "opponents_selected",
-    "gs_arrows_0", "gs_arrows_l", "gs_arrows_r",   "load_0",           "load_1",
-    "save_0",      "save_1",      "arrows_horz_0", "narrow_0",         "narrow_1",
-    "reset_0",     "reset_1",     "skirmish_0",    "skirmish_1",       "maps_select"};
+constexpr std::string_view kPictures[] = {"frame2_l",
+                                          "frame1_r",
+                                          "back_0",
+                                          "back_1",
+                                          "cut_frame",
+                                          "switch_on",
+                                          "switch_off",
+                                          "slider2",
+                                          "sliderbutt_0",
+                                          "sliderbutt_1",
+                                          "refresh_0",
+                                          "fight_0",
+                                          "fight_1",
+                                          "arrows_vert_0",
+                                          "maps_selected",
+                                          "unknownmap",
+                                          "accept_0",
+                                          "accept_1",
+                                          "opponents_select",
+                                          "opponents_selected",
+                                          "gs_arrows_0",
+                                          "gs_arrows_l",
+                                          "gs_arrows_r",
+                                          "load_0",
+                                          "load_1",
+                                          "save_0",
+                                          "save_1",
+                                          "arrows_horz_0",
+                                          "narrow_0",
+                                          "narrow_1",
+                                          "reset_0",
+                                          "reset_1",
+                                          "skirmish_0",
+                                          "skirmish_1",
+                                          "maps_select",
+                                          "frame1_l",
+                                          "player_models_ports"};
 // CHOOSE LEVEL's (q3_levels_look.cpp): the mark over an arena won at each skill, and the medals.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
@@ -95,8 +126,24 @@ constexpr float kBotHead = 64, kBotRing = kBotHead / 4, kBotStep = kBotHead + 6;
 constexpr float kBotLine = kBotHead + kSmallH + 6, kBotLeft = 180, kBotTop = 80;
 constexpr int kBotColumns = 4;
 constexpr ui::Rect kBotArrows{260, 440, 2 * kBotHead, kBotHead / 2};
-constexpr ui::Rect kBotPrev{kBotArrows.x, kBotArrows.y, kBotHead, kBotArrows.h};
-constexpr ui::Rect kBotNext{kBotArrows.x + kBotHead - 3, kBotArrows.y, kBotHead, kBotArrows.h};
+// A grid of heads: its top left, the step across and down, the arrows under it.
+struct HeadGrid {
+  float left, top, step, line;
+  ui::Rect arrows;
+};
+constexpr HeadGrid kBotGrid{kBotLeft, kBotTop, kBotStep, kBotLine, kBotArrows};
+// PLAYER MODEL's: the heads packed 6 apart in the ports' picture, no names under them, the arrows
+// under the grid's middle.
+constexpr HeadGrid kModelGrid{50, 59, kBotStep, kBotStep, {125, 340, 2 * kBotHead, kBotHead / 2}};
+constexpr ui::Rect kModelPorts{kModelGrid.left, kModelGrid.top, 4 * kBotStep - 6, 4 * kBotStep - 6};
+constexpr float kModelNameX = 497, kModelNameY = 54, kSkinNameY = 394, kPlayerNameY = 440;
+const HeadGrid& grid_of(std::string_view page) {
+  return page == "playermodel" ? kModelGrid : kBotGrid;
+}
+ui::Rect prev_of(const HeadGrid& g) { return {g.arrows.x, g.arrows.y, kBotHead, g.arrows.h}; }
+ui::Rect next_of(const HeadGrid& g) {
+  return {g.arrows.x + kBotHead - 3, g.arrows.y, kBotHead, g.arrows.h};
+}
 constexpr ui::Rect kBotAccept{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
@@ -628,21 +675,24 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   // SELECT BOT and PLAYER MODEL: the heads in a grid, the arrows, ACCEPT.
   if (page.id == "selectbot" || page.id == "playermodel") {
     l.bots = true;
+    const HeadGrid& g = grid_of(page.id);
+    const ui::Rect prev = prev_of(g), next = next_of(g);
+    const float tall = page.id == "playermodel" ? kBotHead : kBotHead + kSmallH;
     for (size_t i = 0; i < page.items.size(); ++i) {
       const std::string& id = page.items[i].id;
-      if (static_cast<int>(i) == l.back) continue;
-      if (id == "prev") {
-        l.items[i] = at(kBotPrev.x, kBotPrev.y, kBotPrev.w, kBotPrev.h);
+      if (static_cast<int>(i) == l.back) {
+        l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+      } else if (id == "prev") {
+        l.items[i] = at(prev.x, prev.y, prev.w, prev.h);
       } else if (id == "next") {
-        l.items[i] = at(kBotNext.x, kBotNext.y, kBotNext.w, kBotNext.h);
+        l.items[i] = at(next.x, next.y, next.w, next.h);
       } else if (id == "accept") {
         l.items[i] = at(kBotAccept.x, kBotAccept.y, kBotAccept.w, kBotAccept.h);
       } else if (id.starts_with("pick") && !page.items[i].text.empty()) {
         const int k = std::atoi(id.c_str() + 4) - 1;
         const int across = k % kBotColumns, down = k / kBotColumns;
-        l.items[i] =
-            at(kBotLeft + kBotStep * static_cast<float>(across),
-               kBotTop + kBotLine * static_cast<float>(down), kBotHead, kBotHead + kSmallH);
+        l.items[i] = at(g.left + g.step * static_cast<float>(across),
+                        g.top + g.line * static_cast<float>(down), kBotHead, tall);
       }
     }
     return l;
@@ -697,13 +747,13 @@ namespace {
 // One of SELECT BOT's rows: a bot's head with its name under it (red when it already has a
 // place), the ring of the focused head and the mark of the picked one; the arrows' halves; ACCEPT.
 void draw_bot_row(const Q3Pen& pen, const Q3MenuArt& art, const Q3BotsShown& shown,
-                  const ui::Item& it, bool focus, float pulse) {
+                  const HeadGrid& g, const ui::Item& it, bool focus, float pulse) {
   const ui::Color lit = shade(kWhite, 1, pulse);
   if (it.id == "prev" || it.id == "next") {
     const bool prev = it.id == "prev";
-    if (prev) pen.picture(art.find("gs_arrows_0"), kBotArrows, it.disabled ? kGrey : kWhite);
+    if (prev) pen.picture(art.find("gs_arrows_0"), g.arrows, it.disabled ? kGrey : kWhite);
     if (focus && !it.disabled)
-      pen.picture(art.find(prev ? "gs_arrows_l" : "gs_arrows_r"), kBotArrows, lit);
+      pen.picture(art.find(prev ? "gs_arrows_l" : "gs_arrows_r"), g.arrows, lit);
     return;
   }
   if (it.id == "accept") {
@@ -713,8 +763,8 @@ void draw_bot_row(const Q3Pen& pen, const Q3MenuArt& art, const Q3BotsShown& sho
   }
   const size_t k = static_cast<size_t>(std::max(0, std::atoi(it.id.c_str() + 4) - 1));
   const size_t column = k % kBotColumns, line = k / kBotColumns;
-  const float x = kBotLeft + kBotStep * static_cast<float>(column);
-  const float y = kBotTop + kBotLine * static_cast<float>(line);
+  const float x = g.left + g.step * static_cast<float>(column);
+  const float y = g.top + g.line * static_cast<float>(line);
   const ui::Rect head{x, y, kBotHead, kBotHead};
   const std::string& name = it.text;
   if (const ui::Image* pic = k < shown.heads.size() ? art.loose(shown.heads[k].first) : nullptr) {
@@ -761,6 +811,10 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     const std::string_view said = "Enter filename:";
     pen.words(art.words, said, kMiddle - art.words.width(said) * size / 2, kSaveWordsY, size,
               kOrange);
+  } else if (page.id == "playermodel") {  // the ports' picture behind the heads
+    pen.picture(art.find("frame1_l"), kFrameLeft);
+    pen.picture(art.find("frame1_r"), kFrameRight);
+    pen.picture(art.find("player_models_ports"), kModelPorts);
   } else if (layout.kind == Kind::doors ||
              (layout.kind == Kind::rows && !layout.maps && !layout.levels)) {
     pen.picture(art.find("frame2_l"), kFrameLeft);
@@ -822,8 +876,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       continue;
     }
     if (layout.bots) {  // SELECT BOT
-      draw_bot_row(pen, art, page.id == "playermodel" ? q3_models_shown() : q3_bots_shown(), it,
-                   focus, pulse);
+      draw_bot_row(pen, art, page.id == "playermodel" ? q3_models_shown() : q3_bots_shown(),
+                   grid_of(page.id), it, focus, pulse);
       continue;
     }
     if (layout.configs) {  // LOAD CONFIG: a file's name as the game lists it, in capitals
@@ -944,16 +998,23 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       if (const ui::Item* it = page.find("skill" + std::to_string(k)); it != nullptr && it->on)
         pen.picture(art.find("level_complete" + std::to_string(k)), kSkillMark);
   // PLAYER MODEL: the worn figure stands right of the grid (the menu draws it, or its head
-  // picture when it cannot be built); its name and skin under it.
+  // picture when it cannot be built); its name over it, its skin under it, the player's name
+  // along the bottom, all in the orange capitals.
   if (page.id == "playermodel") {
     const Q3BotsShown& shown = q3_models_shown();
     const size_t slash = shown.picked.find('/');
     const std::string figure = ascii_upper(shown.picked.substr(0, slash));
     const std::string skin =
         ascii_upper(slash == std::string::npos ? "default" : shown.picked.substr(slash + 1));
-    const float middle = kFigure.x + kFigure.w / 2, below = kFigure.y + kFigure.h;
-    pen.small(art.small, figure, middle - small_width(figure) / 2, below + kSmallH, kYellow);
-    pen.small(art.small, skin, middle - small_width(skin) / 2, below + 2 * kSmallH, kOrange);
+    const auto centred = [&](const std::string& text, float x, float y) {
+      if (art.words.spells(text))
+        pen.words(art.words, text, x - art.words.width(text) / 2, y, 1, kOrange);
+      else
+        pen.small(art.small, text, x - small_width(text) / 2, y, kOrange);
+    };
+    centred(figure, kModelNameX, kModelNameY);
+    centred(skin, kModelNameX, kSkinNameY);
+    centred(ascii_upper(shown.player), kMiddle, kPlayerNameY);
   }
   if (layout.kind == Kind::root) {
     pen.small(art.small, kRights, kMiddle - small_width(kRights) / 2, kRightsTop, kDarkRed);

@@ -12,9 +12,12 @@
 //   In a flag game: three seconds after the size or a flag changed, by where the flags are: the
 //   mates nearest the base defend it, the farthest take the enemy's flag or keep near the team's
 //   carrier, more boldly when nothing was captured for four minutes and the leader switched.
+//   Team Arena's one flag the same, two seconds after; its obelisk and cube games five seconds
+//   after the size changed, then every thirty seconds. Who does what: q3_brain_plans.cpp.
 // - **Heard orders** are the bot folder's match templates over the line: help or keep near a
 //   mate, defend or camp at a place or an item, fetch an item, kill an enemy, take the flag, rush
-//   home, return the flag, leave the order, squads, who leads; an order to everyone, or to nobody
+//   home, return the flag, attack the enemy's base, gather cubes (each only where the game has
+//   what it needs), leave the order, squads, who leads; an order to everyone, or to nobody
 //   by name, is taken by one bot in so many.
 //
 // ge:summary Quake III Arena's own bots in a team game: the leader, its orders, the orders heard
@@ -109,6 +112,12 @@ enum Word : uint8_t {
   kVarSquad,
   kSynRed,
   kSynBlue,
+  kMsgAttackBase,
+  kMsgHarvest,
+  kSynObeliskRed,
+  kSynObeliskBlue,
+  kSynCubesRed,
+  kSynCubesBlue,
   kWords,
 };
 
@@ -176,6 +185,12 @@ constexpr std::array<std::string_view, kWords> kWordNames = {
     "TEAMNAME",
     "CONTEXT_CTFREDTEAM",
     "CONTEXT_CTFBLUETEAM",
+    "MSG_ATTACKENEMYBASE",
+    "MSG_HARVEST",
+    "CONTEXT_OBELISKREDTEAM",
+    "CONTEXT_OBELISKBLUETEAM",
+    "CONTEXT_HARVESTERREDTEAM",
+    "CONTEXT_HARVESTERBLUETEAM",
 };
 
 // Without these no order can be read; the rest only narrow what can.
@@ -192,7 +207,8 @@ constexpr float kKeepFrom = 3.5f * 32;  // units an accompanying bot keeps from 
 constexpr float kJoinedWithin = 10, kAskAfter = 5, kLeadAfter = 5, kLeadAfterAsking = 8,
                 kWaitSpread = 10;
 constexpr float kTeamOrdersAfter = 5, kTeamOrdersEvery = 120, kFlagOrdersAfter = 3,
-                kNoCaptureFor = 240, kSwitchOdds = 0.4f;
+                kOneFlagOrdersAfter = 2, kArenaOrdersEvery = 30, kNoCaptureFor = 240,
+                kSwitchOdds = 0.4f;
 constexpr size_t kGroupsUpTo = 10;  // more than this, a team game's leader groups nobody
 
 float now_of(const Q3Brains& br) { return q3_brain_now(br); }
@@ -313,7 +329,7 @@ int32_t likes(const Q3Brains& br, int32_t n) {
 std::vector<int32_t> mates_by_base(Q3Brains& br, const Q3Mind& m) {
   std::vector<int32_t> mates = team_mates(br, m);
   Q3BotGoal base;
-  if (q3_brain_flag_goal(br, q3_brain_side(br, m), base)) {
+  if (q3_brain_base_goal(br, q3_brain_side(br, m), base)) {
     std::vector<std::pair<int32_t, int32_t>> timed;
     timed.reserve(mates.size());
     for (const int32_t n : mates) timed.emplace_back(time_to(br, n, base), n);
@@ -330,25 +346,41 @@ std::vector<int32_t> mates_by_base(Q3Brains& br, const Q3Mind& m) {
   return mates;
 }
 
+// The team line that orders each role (by Q3FlagRole); keeping near the carrier names him.
+constexpr std::array<std::string_view, 6> kRoleLine{
+    "cmd_defendbase", "cmd_getflag", "", "cmd_attackenemybase", "cmd_harvest", "cmd_returnflag"};
+
+void give_orders(Q3Brains& br, Q3Mind& m, const std::vector<std::pair<int32_t, Q3FlagRole>>& plan,
+                 int32_t carrier) {
+  for (const auto& [mate, role] : plan) {
+    std::vector<std::string> words{q3_brain_shown_name(br, mate)};
+    std::string_view line = kRoleLine[static_cast<size_t>(role)];
+    if (role == Q3FlagRole::escort && carrier == m.client) line = "cmd_accompanyme";
+    if (role == Q3FlagRole::escort && carrier != m.client) {
+      line = "cmd_accompany";
+      words.push_back(q3_brain_shown_name(br, carrier));
+    }
+    tell(br, m, line, words, mate);
+  }
+}
+
 void give_flag_orders(Q3Brains& br, Q3Mind& m) {
   const int32_t side = q3_brain_side(br, m);
   if (side < 0) return;
-  const std::vector<int32_t> mates = mates_by_base(br, m);
   const bool own_away = m.flag_away[static_cast<size_t>(side)];
   const bool enemy_away = m.flag_away[static_cast<size_t>(1 - side)];
-  for (const auto& [mate, role] :
-       q3_brain_flag_plan(mates, m.carrier, own_away, enemy_away, m.bold)) {
-    const std::string name = q3_brain_shown_name(br, mate);
-    if (role == Q3FlagRole::defend) {
-      tell(br, m, "cmd_defendbase", {name}, mate);
-    } else if (role == Q3FlagRole::take) {
-      tell(br, m, "cmd_getflag", {name}, mate);
-    } else if (m.carrier == m.client) {
-      tell(br, m, "cmd_accompanyme", {name}, mate);
-    } else {
-      tell(br, m, "cmd_accompany", {name, q3_brain_shown_name(br, m.carrier)}, mate);
-    }
-  }
+  give_orders(br, m,
+              q3_brain_flag_plan(mates_by_base(br, m), m.carrier, own_away, enemy_away, m.bold),
+              m.carrier);
+}
+
+void give_arena_orders(Q3Brains& br, Q3Mind& m) {
+  if (q3_brain_side(br, m) < 0) return;
+  const int32_t carrier = q3_brain_one_flag_carrier(br, m);
+  give_orders(br, m,
+              q3_brain_arena_plan(mates_by_base(br, m), carrier, br.game->set.game_type,
+                                  m.neutral_flag, m.bold),
+              carrier);
 }
 
 // The others of a group keep near its first.
@@ -582,18 +614,17 @@ void hear_kill(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
 }
 
 void hear_flag_order(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match, Q3Task task) {
-  if (!q3_brain_flag_game(br)) return;
-  Q3BotGoal red, blue;
-  if (task != Q3Task::return_flag &&
-      (!q3_brain_flag_goal(br, 0, red) || !q3_brain_flag_goal(br, 1, blue)))
-    return;
-  if (!for_me(br, m, match)) return;
+  // In capture the flag, attacking the enemy's base is taking its flag.
+  if (task == Q3Task::attack_base && q3_brain_flag_game(br)) task = Q3Task::get_flag;
+  if (!q3_brain_order_fits(br, task) || !for_me(br, m, match)) return;
   const int32_t asker = find_player(br, m, var(br, match, kVarName), false);
-  const float usual = task == Q3Task::get_flag    ? kGetFlagFor
-                      : task == Q3Task::rush_base ? kRushBaseFor
-                                                  : kReturnFlagFor;
-  ordered(br, m, task, asker, 0, usual, task == Q3Task::get_flag);
-  m.task.rush_away_until = 0;
+  float usual = kReturnFlagFor;
+  if (task == Q3Task::get_flag || task == Q3Task::attack_base) usual = kGetFlagFor;
+  if (task == Q3Task::rush_base || task == Q3Task::harvest) usual = kRushBaseFor;
+  const bool remember =
+      task == Q3Task::get_flag || task == Q3Task::attack_base || task == Q3Task::harvest;
+  ordered(br, m, task, asker, 0, usual, remember);
+  m.task.rush_away_until = m.task.base_away_until = 0;
 }
 
 void hear_likes(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
@@ -686,70 +717,6 @@ void hear_doing(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
 
 // THE CALLS.
 
-std::vector<std::pair<int32_t, Q3FlagRole>> q3_brain_flag_plan(const std::vector<int32_t>& mates,
-                                                               int32_t carrier, bool own_away,
-                                                               bool enemy_away, bool bold) {
-  std::vector<std::pair<int32_t, Q3FlagRole>> plan;
-  const auto n = static_cast<int32_t>(mates.size());
-  if (n < 2) return plan;
-  const auto at = [&mates](int32_t i) { return mates[static_cast<size_t>(i)]; };
-  // The mate at `i`, or at `other` when the one at `i` carries the flag.
-  const auto not_carrier = [&](int32_t i, int32_t other) {
-    return at(i) != carrier ? at(i) : at(other);
-  };
-  // `tenths` of the team, to the nearest mate, at most `most`.
-  const auto share = [n](int32_t tenths, int32_t most) {
-    return std::min((n * tenths + 5) / 10, most);
-  };
-  const Q3FlagRole escort_or_take = carrier >= 0 ? Q3FlagRole::escort : Q3FlagRole::take;
-  // The first `defenders` at home, the last `takers` out; the carrier skipped when `skip`.
-  const auto split = [&](int32_t defenders, Q3FlagRole home, int32_t takers, Q3FlagRole out,
-                         bool skip) {
-    for (int32_t i = 0; i < std::min(defenders, n); ++i)
-      if (!skip || at(i) != carrier) plan.emplace_back(at(i), home);
-    for (int32_t i = 0; i < std::min(takers, n); ++i)
-      if (!skip || at(n - i - 1) != carrier) plan.emplace_back(at(n - i - 1), out);
-  };
-  if (!own_away && !enemy_away) {  // both flags home
-    if (n == 2) {
-      split(1, Q3FlagRole::defend, 1, Q3FlagRole::take, false);
-    } else if (n == 3) {
-      plan = {{at(0), Q3FlagRole::defend},
-              {at(1), bold ? Q3FlagRole::take : Q3FlagRole::defend},
-              {at(2), Q3FlagRole::take}};
-    } else if (bold) {
-      split(share(4, 4), Q3FlagRole::defend, share(5, 5), Q3FlagRole::take, false);
-    } else {
-      split(share(5, 5), Q3FlagRole::defend, share(4, 4), Q3FlagRole::take, false);
-    }
-  } else if (!own_away) {  // the team holds the enemy's flag
-    if (n == 2) {
-      plan = {{at(0) == carrier ? at(1) : at(0), Q3FlagRole::defend}};
-    } else if (n == 3) {
-      plan = {{not_carrier(0, 1), Q3FlagRole::defend}, {not_carrier(2, 1), Q3FlagRole::defend}};
-    } else {
-      split(share(6, 6), Q3FlagRole::defend, share(3, 3), escort_or_take, true);
-    }
-  } else if (!enemy_away) {  // the enemy holds the team's flag
-    if (n == 2) {
-      plan = {{at(0), bold ? Q3FlagRole::take : Q3FlagRole::defend}, {at(1), Q3FlagRole::take}};
-    } else if (n == 3) {
-      plan = {{at(0), Q3FlagRole::defend}, {at(1), Q3FlagRole::take}, {at(2), Q3FlagRole::take}};
-    } else if (bold) {
-      split(share(2, 2), Q3FlagRole::defend, share(7, 7), Q3FlagRole::take, false);
-    } else {
-      split(share(3, 3), Q3FlagRole::defend, share(7, 6), Q3FlagRole::take, false);
-    }
-  } else if (n == 2) {  // both flags away
-    plan = {{not_carrier(0, 1), Q3FlagRole::take}};
-  } else if (n == 3) {
-    plan = {{not_carrier(0, 1), escort_or_take}, {not_carrier(2, 1), Q3FlagRole::take}};
-  } else {
-    split(share(4, 4), escort_or_take, share(5, 5), Q3FlagRole::take, true);
-  }
-  return plan;
-}
-
 bool q3_brain_learn_team(Q3Brains& br) {
   br.team_words.assign(kWords, -1);
   std::string matches, synonyms;
@@ -757,7 +724,7 @@ bool q3_brain_learn_team(Q3Brains& br) {
       !br.lib.read("botfiles/syn.h", synonyms))
     return false;
   for (size_t w = 0; w < kWords; ++w) {
-    const bool syn = w == kSynRed || w == kSynBlue;
+    const bool syn = w == kSynRed || w == kSynBlue || w >= kSynObeliskRed;
     br.team_words[w] = q3_brain_header_number(syn ? synonyms : matches, kWordNames[w]);
   }
   // A folder from before the misc context named the entering of players on its own.
@@ -773,11 +740,25 @@ bool q3_brain_learn_team(Q3Brains& br) {
 
 uint32_t q3_brain_synonyms(const Q3Brains& br, const Q3Mind& m) {
   uint32_t context = br.chat_context;
-  if (q3_brain_flag_game(br)) {
-    const int32_t side = q3_brain_side(br, m);
-    const int32_t own = word(br, side == 0 ? kSynRed : kSynBlue);
-    if (side >= 0 && own > 0) context |= static_cast<uint32_t>(own);
+  const int32_t side = q3_brain_side(br, m);
+  if (br.game == nullptr || side < 0) return context;
+  Word red = kWords;
+  switch (br.game->set.game_type) {
+    case gc::kQ3GameCaptureTheFlag:
+    case gc::kQ3GameOneFlag:
+      red = kSynRed;
+      break;
+    case gc::kQ3GameObelisk:
+      red = kSynObeliskRed;
+      break;
+    case gc::kQ3GameHarvester:
+      red = kSynCubesRed;
+      break;
+    default:
+      return context;
   }
+  const int32_t own = word(br, static_cast<Word>(red + side));
+  if (own > 0) context |= static_cast<uint32_t>(own);
   return context;
 }
 
@@ -828,6 +809,10 @@ bool q3_brain_obey(Q3Brains& br, Q3Mind& m, const std::string& line) {
     hear_flag_order(br, m, match, Q3Task::rush_base);
   } else if (is(br, match, kMsgReturnFlag)) {
     hear_flag_order(br, m, match, Q3Task::return_flag);
+  } else if (is(br, match, kMsgAttackBase)) {
+    hear_flag_order(br, m, match, Q3Task::attack_base);
+  } else if (is(br, match, kMsgHarvest)) {
+    hear_flag_order(br, m, match, Q3Task::harvest);
   } else if (is(br, match, kMsgLikes)) {
     hear_likes(br, m, match);
   } else if (is(br, match, kMsgFlag)) {
@@ -893,7 +878,8 @@ void q3_brain_team(Q3Brains& br, Q3Mind& m) {
   m.ask_leader_at = m.lead_at = 0;
   if (!leads(br, m)) return;
   const auto mates = static_cast<int32_t>(team_mates(br, m).size());
-  if (q3_brain_flag_game(br)) {
+  const bool one_flag = br.game->set.game_type == gc::kQ3GameOneFlag;
+  if (q3_brain_flag_game(br) || one_flag) {
     if (m.mates != mates || m.flags_changed || m.orders_owed) {
       m.orders_at = now;
       m.mates = mates;
@@ -906,20 +892,28 @@ void q3_brain_team(Q3Brains& br, Q3Mind& m) {
         m.orders_at = now;
       }
     }
-    if (m.orders_at != 0 && m.orders_at < now - kFlagOrdersAfter) {
-      give_flag_orders(br, m);
+    if (m.orders_at != 0 &&
+        m.orders_at < now - (one_flag ? kOneFlagOrdersAfter : kFlagOrdersAfter)) {
+      if (one_flag)
+        give_arena_orders(br, m);
+      else
+        give_flag_orders(br, m);
       m.orders_at = 0;
     }
     return;
   }
+  const bool arena = q3_brain_arena_game(br);
   if (m.mates != mates || m.orders_owed) {
     m.orders_at = now;
     m.mates = mates;
     m.orders_owed = false;
   }
   if (m.orders_at != 0 && m.orders_at < now - kTeamOrdersAfter) {
-    give_team_orders(br, m);
-    m.orders_at = now + kTeamOrdersEvery;
+    if (arena)
+      give_arena_orders(br, m);
+    else
+      give_team_orders(br, m);
+    m.orders_at = now + (arena ? kArenaOrdersEvery : kTeamOrdersEvery);
   }
 }
 
