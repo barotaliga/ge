@@ -18,11 +18,11 @@
 #include "shooters_edge/classic/teleporters.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/remote_predict.hpp"
 #include "shooters_edge/net/remote_rulesets.hpp"
 #include "shooters_edge/q1/net/q1_remote.hpp"
-#include "shooters_edge/q1/net/qw_remote_weapon.hpp"
 #include "shooters_edge/q1/net/qw_remote_movers.hpp"
-#include "shooters_edge/q1/net/qw_remote_predict.hpp"
+#include "shooters_edge/q1/net/qw_remote_weapon.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
 
 namespace shooters_edge::net {
@@ -112,9 +112,10 @@ void quake_start(Remote& r, const ClientConfig& cfg) {
   record_start(qj.recording, false);
   qj.recording.live = true;  // read at once by the view (never written to a file)
   qj.end.record = &qj.recording;
-  qj.end.voice_on = c.voice;  // the voice asked for: our servers' only
-  remote_record_restart(r);   // the level kept for `record` (match_record.hpp)
-  qj.end.level_recorder = &r.file.level;
+  qj.end.voice_on = c.voice;      // the voice asked for: our servers' only
+  remote_record_restart(r);       // the level kept for `record` (match_record.hpp)
+  record_start(qj.level, false);  // kept by Quake's own recorder (JoinQuirks::level_kept)
+  qj.end.level_recorder = &qj.level;
   open_live(r.demo);
   r.active = true;
   r.now_us = 0;

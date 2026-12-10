@@ -20,10 +20,9 @@
 namespace shooters_edge::net {
 
 // The stats the prediction draws over.
-inline constexpr int kWeaponDrawn[] = {client::kStatWeapon,  client::kStatAmmo,
-                                       client::kStatShells,  client::kStatNails,
-                                       client::kStatRockets, client::kStatCells,
-                                       client::kStatActiveWeapon};
+inline constexpr int kWeaponDrawn[] = {
+    client::kStatWeapon,  client::kStatAmmo,  client::kStatShells,      client::kStatNails,
+    client::kStatRockets, client::kStatCells, client::kStatActiveWeapon};
 
 struct RemoteWeapon {
   // The settings (bound by add_remote_commands).

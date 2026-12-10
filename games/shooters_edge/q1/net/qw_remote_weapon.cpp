@@ -23,7 +23,6 @@ constexpr float kHitEvery = 0.6f;   // s: the lightning gun's hit heard at most 
 constexpr int32_t kMovedBy = 4;
 constexpr int kMostCommands = 62;
 
-
 int sound_index(const dc::DemoState& d, std::string_view sample) {
   for (size_t i = 1; i < d.sounds.size(); i++)
     if (d.sounds[i] == sample) return static_cast<int>(i);

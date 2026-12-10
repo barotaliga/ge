@@ -545,17 +545,17 @@ A `$name` in a typed line, a bind, `say` or a `draw` is replaced by the macro's 
 | macro.cl_timer | `$cl_timer` | time on this level, m:ss or h:mm:ss | done | `games/shooters_edge/client/team_chat.cpp` (`engine/console/clock_macros.cpp` `level_clock`) |
 | macro.cl_demopos | `$cl_demopos` | the playing demo's position, m:ss.t | done | `games/shooters_edge/client/demo_playback.cpp` (`tenths_clock`) |
 | macro.cl_ups | `$cl_ups` | the player's speed along the ground, units a second (predicted when predicting) | done | `games/shooters_edge/client/place_seen.cpp` |
-| macro.cl_fps | `$cl_fps` | moves (client frames) a second | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp`: one move a frame, so the moves' rate |
+| macro.cl_fps | `$cl_fps` | moves (client frames) a second | done | `games/shooters_edge/net/remote_macros.cpp`: one move a frame, so the moves' rate |
 | macro.r_fps | `$r_fps` | drawn frames a second | done | `engine/platform/pacing.cpp`: frames drawn in the last second |
-| macro.cl_mps | `$cl_mps` | moves a second sent | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp`: the moves sent, the last whole second (`engine/net/rates.cpp`) |
-| macro.cl_pps | `$cl_pps` | packets a second sent | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp`: the packets sent, the last whole second (`engine/net/rates.cpp`) |
-| macro.cl_ping | `$cl_ping` | the round trip, ms | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp` |
-| macro.cl_lag | `$cl_lag` | packets lost, percent with 2 decimals | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp` |
+| macro.cl_mps | `$cl_mps` | moves a second sent | done | `games/shooters_edge/net/remote_macros.cpp`: the moves sent, the last whole second (`engine/net/rates.cpp`) |
+| macro.cl_pps | `$cl_pps` | packets a second sent | done | `games/shooters_edge/net/remote_macros.cpp`: the packets sent, the last whole second (`engine/net/rates.cpp`) |
+| macro.cl_ping | `$cl_ping` | the round trip, ms | done | `games/shooters_edge/net/remote_macros.cpp` |
+| macro.cl_lag | `$cl_lag` | packets lost, percent with 2 decimals | done | `games/shooters_edge/net/remote_macros.cpp` |
 | macro.cl_health | `$cl_health` | the health stat | done | `games/shooters_edge/client/team_chat.cpp` |
 | macro.cl_ammo | `$cl_ammo` | the ammo stat | done | `games/shooters_edge/client/team_chat.cpp` |
 | macro.cl_armor | `$cl_armor` | the armour stat | done | `games/shooters_edge/client/team_chat.cpp` |
-| macro.cl_weaponmodel | `$cl_weaponmodel` | the held weapon's model name | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/q1/net/qw_remote_macros.cpp`: on a Quake II server joined; a game played in the window reads "" |
-| macro.cl_numentities | `$cl_numentities` | entities in the frame | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/q1/net/qw_remote_macros.cpp`: on a server joined; a game played in the window reads 0 |
+| macro.cl_weaponmodel | `$cl_weaponmodel` | the held weapon's model name | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/net/remote_macros.cpp`: on a Quake II server joined; a game played in the window reads "" |
+| macro.cl_numentities | `$cl_numentities` | entities in the frame | not-taken | Tail (decided 2026-11-23), debug, developer or admin extra: `games/shooters_edge/net/remote_macros.cpp`: on a server joined; a game played in the window reads 0 |
 | macro.cl_surface | `$cl_surface` | the texture name and flags in the line of sight | done | `games/shooters_edge/client/face_hit.cpp` (`surface_ahead`), `client/place_seen.cpp`; every game |
 | macro.gl_viewcluster | `$gl_viewcluster` | the view's visibility cluster number | not-taken | `client-gaps.md`: developer tools left out |
 | macro.gl_viewleaf | `$gl_viewleaf` | the view's leaf number (a debug build's) | not-taken | `client-gaps.md`: developer tools left out |
@@ -565,8 +565,8 @@ A `$name` in a typed line, a bind, `say` or a `draw` is replaced by the macro's 
 | macro.com_uptime_long | `$com_uptime_long` | the same in words | done | `engine/console/clock_macros.cpp` |
 | macro.random | `$random` | a digit 0..9 | done | `engine/console/clock_macros.cpp` |
 | macro.com_maplist | `$com_maplist` | every map's name (the start-server page lists them) | done | `games/shooters_edge/client/game_adapter.cpp` |
-| macro.net_uprate | `$net_uprate` | bytes a second sent | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp` (`engine/net/rates.cpp`, the transport's counts) |
-| macro.net_dnrate | `$net_dnrate` | bytes a second received | done | `games/shooters_edge/q1/net/qw_remote_macros.cpp` (`engine/net/rates.cpp`, the transport's counts) |
+| macro.net_uprate | `$net_uprate` | bytes a second sent | done | `games/shooters_edge/net/remote_macros.cpp` (`engine/net/rates.cpp`, the transport's counts) |
+| macro.net_dnrate | `$net_dnrate` | bytes a second received | done | `games/shooters_edge/net/remote_macros.cpp` (`engine/net/rates.cpp`, the transport's counts) |
 | macro.cvars | `$<any setting>` | any setting's value expands the same way (`$$` defers it in menu lines) | done | Checked 2026-11-23: the console language expands `$name` of a setting in typed and bound text (`engine/console/script.cpp`, `expand_text`). |
 
 ## Menu pages and rows

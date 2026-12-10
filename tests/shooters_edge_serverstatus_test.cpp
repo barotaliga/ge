@@ -4,8 +4,8 @@
 // ge:summary Test: serverstatus's block for both games' answers and refusals; download's checks
 // ge:keywords test serverstatus status-response players score ping
 // ge:skill net testing
-#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/net/serverstatus.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 
 #include <chrono>
 #include <string>

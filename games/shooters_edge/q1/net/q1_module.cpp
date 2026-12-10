@@ -20,9 +20,10 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_ext.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
+#include "shooters_edge/q1/net/qw_watch.hpp"
 
 namespace shooters_edge::net {
 
@@ -63,6 +64,26 @@ ge::server::SettingsSheet* own_sheet(Remote& r) {
 // A stock QuakeWorld server's settings are read from its server info.
 const std::string* sheet_info(const Remote& r) {
   return q1_nq(r) != nullptr ? nullptr : &q1_join(r).end.serverinfo;
+}
+
+// QuakeWorld's broadcasts (q1/net/qw_watch.hpp): a server's stream port or a TV relay.
+StreamWatch& watch_of(const Remote& r) { return *static_cast<StreamWatch*>(r.watch.get()); }
+bool watch_open(Remote& r, const gn::Address& to, const std::string& name,
+                const std::string& password, std::string& error) {
+  auto w = std::make_shared<StreamWatch>();
+  if (!shooters_edge::net::watch_open(*w, to, name, password, error)) return false;
+  r.watch = std::move(w);
+  watch_demo(r.demo);
+  return true;
+}
+bool watch_take(Remote& r) { return shooters_edge::net::watch_take(watch_of(r), r.demo); }
+std::string watch_why(const Remote& r) { return watch_of(r).why; }
+bool watch_live(const Remote& r) { return watch_of(r).state == WatchState::watching; }
+void watch_close(Remote& r) { shooters_edge::net::watch_close(watch_of(r)); }
+
+// The level kept for `record` by QuakeWorld's own recorder (Quake's protocol 15 keeps none).
+std::vector<uint8_t>* level_kept(Remote& r) {
+  return q1_nq(r) != nullptr ? nullptr : &q1_join(r).level.bytes;
 }
 
 std::string account_tag(const Remote& r) {
@@ -148,6 +169,7 @@ const NetModule q1_net_module{
             .skins_by_look = false,
             .counts_unanswered = false,
             .rules_words = false,
+            .weapon_model = false,
             .net_graph = &q1_remote_net,
             .net_icon = &q1_remote_trouble,
             .each_frame = &q1_remote_console,
@@ -155,8 +177,14 @@ const NetModule q1_net_module{
             .phase = &match_phase,
             .facts = &match_facts,
             .closed_line = &record_closed,
+            .level_kept = &level_kept,
             .own_sheet = &own_sheet,
             .sheet_info = &sheet_info,
+            .watch_open = &watch_open,
+            .watch_take = &watch_take,
+            .watch_why = &watch_why,
+            .watch_live = &watch_live,
+            .watch_close = &watch_close,
         },
 };
 

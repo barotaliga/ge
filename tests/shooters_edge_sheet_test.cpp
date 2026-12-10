@@ -11,12 +11,12 @@
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/net/sheet.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_ext.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/net/remote_sheet.hpp"
 
 using namespace ge::server;
 namespace gn = ge::net;

@@ -87,7 +87,7 @@ inline constexpr size_t kStuffedKept = 256;
 // protocol's extensions and what it does when no brain moves it.
 struct ClientConfig : JoinConfig {
   ClientExtMode mode = ClientExtMode::lines;
-  Ext ask = first_tier(true);      // what it understands (float coordinates too)
+  Ext ask = first_tier(true);  // what it understands (float coordinates too)
   ClientScript script = &default_script;
 };
 

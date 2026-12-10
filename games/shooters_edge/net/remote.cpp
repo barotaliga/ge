@@ -23,9 +23,9 @@
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/net/download_cvars.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/remote_macros.hpp"
+#include "shooters_edge/net/remote_predict.hpp"
 #include "shooters_edge/net/remote_rulesets.hpp"
-#include "shooters_edge/q1/net/qw_remote_macros.hpp"
-#include "shooters_edge/q1/net/qw_remote_predict.hpp"
 
 namespace shooters_edge::net {
 
@@ -281,7 +281,6 @@ bool open_own(Remote& r, int port, std::string& error) {
   return gn::open_udp_transport(r.own, any, &error);
 }
 
-
 // "host", "host:port", "1.2.3.4", "[::1]:port", or a bare IPv6 address ("::1"), with the game's
 // port added where the text names none.
 std::string with_port(const std::string& text, uint16_t port) {
@@ -483,8 +482,9 @@ bool remote_rcon(Remote& r, const std::string& address, const std::string& text,
   }
   std::string where = address;
   if (where.rfind("localhost", 0) == 0) where = "127.0.0.1" + where.substr(9);
-  const uint16_t port = module != nullptr ? module->port : kPortServer;
-  if (where.find(':') == std::string::npos) where += ":" + std::to_string(port);
+  const NetModule* speaks = join_module(r);  // the port its address leaves out
+  const uint16_t port = speaks != nullptr ? speaks->port : uint16_t{0};
+  if (where.find(':') == std::string::npos && port != 0) where += ":" + std::to_string(port);
   gn::Address to;
   if (std::string why; !gn::parse_address(where, to) && !gn::resolve_ipv4(where, port, to, &why)) {
     error = "Bad address: " + address;
@@ -579,8 +579,9 @@ void remote_disconnect(Remote& r) {
   r.left = true;
   if (r.ignore.con != nullptr) r.ignore.con->cvars().hold_cheats(false);  // Quake II's cheat lock
   if (r.watch) {
-    watch_close(*r.watch);
+    if (r.watch_by != nullptr) r.watch_by->quirks.watch_close(r);
     r.watch.reset();
+    r.watch_by = nullptr;
     r.active = false;
     return;
   }
@@ -622,7 +623,7 @@ namespace {
 // A broadcast watched: its whole frames read, their news kept together, nothing predicted.
 RemoteStep watch_step(Remote& r, std::vector<std::string>& said) {
   client::Demo& d = r.demo;
-  const bool live = watch_take(*r.watch, d);
+  const bool live = r.watch_by->quirks.watch_take(r);
   std::string error;
   bool any = false;
   std::vector<client::DemoSound> started;
@@ -661,7 +662,7 @@ RemoteStep watch_step(Remote& r, std::vector<std::string>& said) {
   d.bytes.erase(d.bytes.begin(), d.bytes.begin() + static_cast<std::ptrdiff_t>(d.pos));
   d.pos = 0;
   if (!live || d.ended) {
-    r.why = live ? std::string("the broadcast ended") : r.watch->why;
+    r.why = live ? std::string("the broadcast ended") : r.watch_by->quirks.watch_why(r);
     said.push_back(r.why);
     remote_disconnect(r);
     return RemoteStep::dropped;
@@ -689,10 +690,13 @@ bool remote_watch(Remote& r, const std::string& address, const std::string& name
             "watch 192.168.1.20:28000";
     return false;
   }
-  auto w = std::make_unique<StreamWatch>();
-  if (!watch_open(*w, to, name, password, error)) return false;
-  r.watch = std::move(w);
-  watch_demo(r.demo);
+  const NetModule* module = join_module(r);
+  if (module == nullptr || module->quirks.watch_open == nullptr) {
+    error = "this game has no broadcasts to watch";
+    return false;
+  }
+  if (!module->quirks.watch_open(r, to, name, password, error)) return false;
+  r.watch_by = module;
   r.server = to;
   r.server_name = text;
   r.active = true;
@@ -715,7 +719,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   if (!r.active) return RemoteStep::waiting;
   if (r.watch) return watch_step(r, said);
   if (r.joined == nullptr) return RemoteStep::waiting;
-  remote_rates_step(r, wall_s);  // $cl_pps and the other rates (qw_remote_macros.hpp)
+  remote_rates_step(r, wall_s);  // $cl_pps and the other rates (remote_macros.hpp)
   user_info_step(r);
   // net_clientport moved: the socket opened again on the new port, the connection carrying on
   // (the server knows the client by its qport).
@@ -736,8 +740,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
 std::string remote_status(const Remote& r) {
   if (!r.active) return "not connected";
   if (r.watch)
-    return (r.watch->state == WatchState::watching ? "watching " : "asking to watch ") +
-           r.server_name;
+    return (r.watch_by->quirks.watch_live(r) ? "watching " : "asking to watch ") + r.server_name;
   return remote_stage_words(stage_of(r)) + r.server_name;
 }
 
@@ -1094,7 +1097,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
   con.set_command_related("disconnect", "connect reconnect");
   r.trace.print = [&con](const std::string& line) { con.print(line); };
   add_match_record_commands(con, r);  // match_*, match_save; record while joined
-  add_remote_predict_cvars(con, r);   // cl_predict and its kin, cl_lerp (qw_remote_predict.hpp)
+  add_remote_predict_cvars(con, r);   // cl_predict and its kin, cl_lerp (remote_predict.hpp)
   {  // Quake's move rate, its servers' `maxfps` lowered (qw_client.hpp)
     const ge::console::CvarLayer qw(con.cvars(), "classic");
     con.cvars().add({.name = "cl_timeout",

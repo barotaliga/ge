@@ -30,6 +30,7 @@ struct Q1Join {
   QwClientEnd end;                  // the QuakeWorld client (also between joins: its last state)
   std::unique_ptr<NqClientEnd> nq;  // joined to a Quake server of protocol 15 (q1_remote.hpp)
   ClientRecorder recording;         // the live recording the window reads as a demo
+  ClientRecorder level;             // the level kept for `record` (net/match_record.hpp)
   QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
 };
 

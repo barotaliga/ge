@@ -199,7 +199,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 # window's join (remote), its ruleset and its `record` (remote_rulesets, match_record).
 set(SHOOTERS_EDGE_NET_SHARED)
 foreach(name antilag client_stage match_record remote remote_rulesets serverstatus sheet tally
-             remote_sheet voice_route)
+             remote_macros remote_predict remote_sheet voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS

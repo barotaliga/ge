@@ -16,8 +16,8 @@
 
 #include "net/udp_socket.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 

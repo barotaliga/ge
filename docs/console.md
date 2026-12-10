@@ -402,7 +402,7 @@ the older clients' fixed forms `$time` (14:05), `$date` (22.11.26), `$timestamp`
 `$dateiso` (2026-11-22_14-05) and `$rand` (0 to 1, six decimals);
 `level_clock` (`$cl_timer`, "4:05", "1:4:05") and `tenths_clock` (`$cl_demopos`, "3:07.4") are the
 forms a game's own clocks print in. A joined server's macros (Shooter's Edge,
-`q1/net/qw_remote_macros.hpp`): `$cl_ping` (also `$ping` and `$latency`), `$cl_lag` ("1.25%"),
+`net/remote_macros.hpp`): `$cl_ping` (also `$ping` and `$latency`), `$cl_lag` ("1.25%"),
 `$serverip`, `$connectiontype` (disconnected, spectator or player), and the last whole second's
 `$cl_pps`, `$cl_mps`, `$net_uprate`, `$net_dnrate` (`engine/net/rates.hpp` over the transport's
 counts). **The files and the network** (`engine/vfs/search_commands.hpp`, `engine/net/net_commands.hpp`):

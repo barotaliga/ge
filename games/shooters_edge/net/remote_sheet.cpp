@@ -8,8 +8,8 @@
 
 #include <algorithm>
 
-#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 
@@ -28,7 +28,9 @@ gs::SettingsSheet* ours_sent(Remote& r) {
 bool ours(Remote& r) { return ours_sent(r) != nullptr; }
 
 // A stock server's settings read from the info this end holds (Quake's way); null: not this way.
-bool by_info(const Remote& r) { return r.joined != nullptr && r.joined->quirks.sheet_info != nullptr; }
+bool by_info(const Remote& r) {
+  return r.joined != nullptr && r.joined->quirks.sheet_info != nullptr;
+}
 const std::string* info_of(const Remote& r) {
   return by_info(r) ? r.joined->quirks.sheet_info(r) : nullptr;
 }
