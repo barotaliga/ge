@@ -13,6 +13,7 @@
 #include <cmath>
 
 #include "console/cvar.hpp"
+#include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/episodes.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/player_view.hpp"
@@ -1084,7 +1085,13 @@ bool enhance_entry(const Entry& e) { return e.needs == "r_quality"; }
 
 }  // namespace
 
-ge::ui::Menu build_menu(const MenuTable& table, bool select_game) {
+std::string_view pack_row_folder(std::string_view page, std::string_view item) {
+  constexpr std::string_view kPack = "pack_";
+  return page == "main" && item.starts_with(kPack) ? item.substr(kPack.size()) : std::string_view();
+}
+
+ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
+                        std::span<const std::string> packs) {
   ge::ui::Menu m;
   for (const PageTitle& p : table.pages) {
     const std::string_view id = p.id;
@@ -1093,6 +1100,9 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game) {
       if (e.page != id) continue;
       if (!SE_CLASSIC_ENHANCE && enhance_entry(e)) continue;
       if (!select_game && e.page == "main" && e.id == "games") continue;  // one game's build
+      if (const std::string_view folder = pack_row_folder(e.page, e.id);
+          !folder.empty() && std::find(packs.begin(), packs.end(), folder) == packs.end())
+        continue;  // the pack is not installed
       ge::ui::Item it{.id = std::string(e.id), .text = std::string(e.text), .kind = e.kind};
       it.hint = std::string(e.hint);
       it.opens = std::string(e.opens);
@@ -1290,6 +1300,8 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       }
       if (e->kind == ItemKind::label) continue;
       it.disabled = !shown(*e, host);
+      // A config run mid-match would change the match's own settings: not offered in a level.
+      if (config_page(e->opens) && host.in_level) it.disabled = true;
       if (!e->bind.empty()) {
         it.disabled = it.disabled || host.console == nullptr ||
                       !host_knows(host, e->bind.substr(0, e->bind.find(' ')));
@@ -1463,6 +1475,12 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     con.execute(e.page + " " + e.item);
     return Outcome::close;
   }
+  if (config_page(e.page)) {
+    if (e.kind == ge::ui::EventKind::opened && e.page == kLoadConfigPage)
+      if (ge::ui::Page* files = menu.page(e.page))
+        fill_load_config(*files, config_files(con, host.files));
+    if (config_event(e, menu, con)) return Outcome::none;
+  }
   if (e.page == "controls") {
     return e.kind == ge::ui::EventKind::changed &&
                    control_of(e.item, controls_of(table_of(host))) != nullptr
@@ -1551,6 +1569,7 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (e.item == "demos" && entry->opens.empty()) return Outcome::demos;
   // SELECT GAME, and a game's own MODS row: the games, each with its packs and mods.
   if (e.page == "main" && (e.item == "games" || e.item == "mods")) return Outcome::games;
+  if (!pack_row_folder(e.page, e.item).empty()) return Outcome::pack;
   // NEW GAME with a game running: the question first (its YES runs `newgame`).
   if (e.page == "single" && e.item == "new" && host.server != nullptr && menu.open("newgame"))
     return Outcome::none;

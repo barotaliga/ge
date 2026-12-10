@@ -251,9 +251,14 @@ std::string host_value(const Host& host, std::string_view name);
 // `save1`..`save15` on LOAD and `save1`..`save15` on SAVE; then BACK; a slot activated runs `load
 // <name>` or `save <name>` and closes the menu; an empty slot is dimmed on LOAD); and `controls`
 // (CUSTOMIZE CONTROLS: a row `c<i>` a move of `controls()`, its value the keys bound to it).
-// `select_game` false: no SELECT GAME (one game's own build, profiles/built_games.hpp).
+// `select_game` false: no SELECT GAME (one game's own build, profiles/built_games.hpp). A row of
+// the root whose id is `pack_<folder>` (Quake III Arena's TEAM ARENA) is built only when `packs`
+// holds that mission pack's folder: the pack is installed beside the game.
 ge::ui::Menu build_menu(const MenuTable& table = classic_menu(),
-                        bool select_game = !profiles::one_game_build());
+                        bool select_game = !profiles::one_game_build(),
+                        std::span<const std::string> packs = {});
+// The mission pack's folder a root row starts (`pack_<folder>`), or "" for any other row.
+std::string_view pack_row_folder(std::string_view page, std::string_view item);
 // The text rows of `page` that are typed settings read again from their settings (the page
 // opened); typed words are written by ENTER and when the page is left (`apply_event`).
 void read_typed(ge::ui::Menu& menu, std::string_view page, const Host& host);
@@ -281,7 +286,8 @@ enum class Outcome : uint8_t {
   screenshots,
   servers,
   demos,
-  games
+  games,
+  pack  // a root row that starts a mission pack over the game (`pack_row_folder`)
 };
 
 // One menu event applied: a client setting's line run, NEW GAME's START running the rules and the

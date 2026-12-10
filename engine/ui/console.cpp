@@ -47,19 +47,63 @@ std::string fitted(const Font& f, float size, const std::string& text, float wid
 
 // INLINE COLOUR CODES: `^` and a digit in a line's text set the colour of what follows it (0 black,
 // 1 red, 2 green, 3 yellow, 4 blue, 5 cyan, 6 magenta, 7 white, 8 orange, 9 grey); the code itself
-// is not drawn. Before the first code the line's own colour holds. Returns the width drawn.
-float coloured_text(DrawList& list, const Font& font, float size, float x, float baseline,
-                    std::string_view text, Color base) {
+// is not drawn and takes no width, so wrapping, selection and clicks measure only the letters
+// shown.
+bool colour_code_at(std::string_view text, size_t i) {
+  return i + 1 < text.size() && text[i] == '^' && text[i + 1] >= '0' && text[i + 1] <= '9';
+}
+
+Color code_colour(char digit, Color base) {
   static constexpr std::array<uint32_t, 10> kCodes{0x000000, 0xff0000, 0x00ff00, 0xffff00,
                                                    0x0000ff, 0x00ffff, 0xff00ff, 0xffffff,
                                                    0xff8000, 0x808080};
+  return hex(kCodes[static_cast<size_t>(digit - '0')], base.a);
+}
+
+// The width of `text` as shown: its letters, never its codes.
+float shown_advance(const Font& f, float size, std::string_view text) {
+  float w = 0;
+  size_t from = 0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (!colour_code_at(text, i)) continue;
+    w += f.advance(text.substr(from, i - from), size);
+    from = i + 2;
+    ++i;
+  }
+  return w + f.advance(text.substr(std::min(from, text.size())), size);
+}
+
+// The bytes of `text` whose shown letters fit `width` px (a code costs nothing, so one the width
+// ends on is taken whole and never split from its digit).
+size_t shown_fit(const Font& f, float size, std::string_view text, float width) {
+  float used = 0;
+  size_t from = 0;
+  for (size_t i = 0; i <= text.size(); ++i) {
+    if (i < text.size() && !colour_code_at(text, i)) continue;
+    const std::string_view piece = text.substr(from, i - from);
+    const size_t n = f.fit(piece, size, std::max(0.0f, width - used));
+    if (n < piece.size()) return from + n;
+    used += f.advance(piece, size);
+    if (i == text.size()) break;
+    from = i + 2;
+    ++i;
+  }
+  return text.size();
+}
+
+// `text` drawn from `x` in colour runs; `before` is the line's text ahead of it (a wrapped row's
+// earlier rows), whose last code sets the colour it starts in. Returns the width drawn.
+float coloured_text(DrawList& list, const Font& font, float size, float x, float baseline,
+                    std::string_view text, Color base, std::string_view before = {}) {
   const float x0 = x;
   Color colour = base;
+  for (size_t i = 0; i < before.size(); ++i)
+    if (colour_code_at(before, i)) colour = code_colour(before[++i], base);
   size_t from = 0;
-  for (size_t i = 0; i + 1 < text.size(); ++i) {
-    if (text[i] != '^' || text[i + 1] < '0' || text[i + 1] > '9') continue;
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (!colour_code_at(text, i)) continue;
     if (i > from) x += list.text(font, size, x, baseline, text.substr(from, i - from), colour);
-    colour = hex(kCodes[static_cast<size_t>(text[i + 1] - '0')], base.a);
+    colour = code_colour(text[i + 1], base);
     from = i + 2;
     ++i;
   }
@@ -84,13 +128,13 @@ void draw_cursor(DrawList& list, const Font& font, int glyph, float size, float 
 std::vector<std::pair<size_t, size_t>> wrapped(const Font& f, float size, std::string_view text,
                                                float width) {
   std::vector<std::pair<size_t, size_t>> rows;
-  if (width <= 0 || f.advance(text, size) <= width + 0.5f) {
+  if (width <= 0 || shown_advance(f, size, text) <= width + 0.5f) {
     rows.emplace_back(0, text.size());
     return rows;
   }
   size_t from = 0;
   while (from < text.size()) {
-    size_t n = f.fit(text.substr(from), size, width);
+    size_t n = shown_fit(f, size, text.substr(from), width);
     if (from + n >= text.size()) {
       rows.emplace_back(from, text.size());
       break;
@@ -170,7 +214,8 @@ std::optional<con::TextSpot> console_spot(const con::ConsoleView& view, const Co
   const float half = 0.5f * p.font->advance("M", p.text);
   const float stamp_w = l.stamp.empty() ? 0.0f : p.font->advance(l.stamp, p.text);
   const std::string_view piece = std::string_view(l.text).substr(r.from, r.to - r.from);
-  const size_t col = p.font->fit(piece, p.text, std::max(0.0f, x - p.margin - stamp_w + half));
+  const size_t col =
+      shown_fit(*p.font, p.text, piece, std::max(0.0f, x - p.margin - stamp_w + half));
   return con::TextSpot{l.n, r.from + std::min(col, piece.size())};
 }
 
@@ -217,10 +262,11 @@ void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleSty
       // A line too long for the screen wraps onto the rows under it, each on its band.
       for (const auto& [from, to] : wrapped(font, text, l->text, w - 2 * margin - 8 * s)) {
         const std::string piece = l->text.substr(from, to - from);
-        const float tw = font.advance(piece, text);
+        const float tw = shown_advance(font, text, piece);
         list.rect({margin - 4 * s, y, tw + 8 * s, row}, style.notify_band, 3 * s);
         coloured_text(list, font, text, margin, y + (row + ascent) * 0.5f - 1 * s, piece,
-                      style.kinds[static_cast<size_t>(l->kind)]);
+                      style.kinds[static_cast<size_t>(l->kind)],
+                      std::string_view(l->text).substr(0, from));
         y += row;
       }
     }
@@ -318,13 +364,14 @@ void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleSty
       // The selection behind its letters; a row it runs past ends a letter's width beyond.
       const size_t a = l->n == sel_a.line ? std::clamp(sel_a.column, r.from, r.to) : r.from;
       const size_t b = l->n == sel_b.line ? std::clamp(sel_b.column, r.from, r.to) : r.to;
-      const float x0 = margin + sx + font.advance(piece.substr(0, a - r.from), text);
-      float x1 = margin + sx + font.advance(piece.substr(0, b - r.from), text);
+      const float x0 = margin + sx + shown_advance(font, text, piece.substr(0, a - r.from));
+      float x1 = margin + sx + shown_advance(font, text, piece.substr(0, b - r.from));
       if (l->n != sel_b.line || sel_b.column > r.to) x1 += 0.5f * font.advance("M", text);
       if (x1 > x0) list.rect({x0, y, x1 - x0, row}, style.selection);
     }
     coloured_text(list, font, text, margin + sx, y + ascent, piece,
-                  style.kinds[static_cast<size_t>(l->kind)]);
+                  style.kinds[static_cast<size_t>(l->kind)],
+                  std::string_view(l->text).substr(0, r.from));
     y += row;
   }
 

@@ -9,6 +9,8 @@
 // ge:skill ui testing
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,6 +18,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/player_view.hpp"
@@ -68,13 +71,30 @@ TEST(the_root_and_the_in_game_page_read_in_the_games_words) {
   const sm::MenuTable& t = sm::q3_menu();
   const std::vector<std::string_view> root = {"SELECT GAME", "SINGLE PLAYER", "MULTIPLAYER",
                                               "SETUP",       "DEMOS",         "CINEMATICS",
-                                              "MODS",        "EXIT"};
+                                              "TEAM ARENA",  "MODS",          "EXIT"};
   const std::vector<std::string_view> arena = {
       "START",       "ADD BOTS",      "REMOVE BOTS", "TEAM ORDERS", "SETUP",
       "SERVER INFO", "RESTART ARENA", "RESUME GAME", "LEAVE ARENA", "EXIT GAME"};
   CHECK(words(t, "main") == root);
   CHECK(words(t, "game") == arena);
   CHECK(words(t, "prefs").size() == 13);  // the game's eleven, the lagometer, back
+}
+
+TEST(team_arena_is_on_the_root_only_when_the_pack_is_installed) {
+  const sm::MenuTable& t = sm::q3_menu();
+  CHECK(item(sm::build_menu(t), "main", "pack_missionpack") == nullptr);
+  const std::vector<std::string> packs = {"missionpack"};
+  const Menu m = sm::build_menu(t, true, packs);
+  const Item* ta = item(m, "main", "pack_missionpack");
+  CHECK(ta != nullptr && ta->text == "TEAM ARENA");
+  CHECK(sm::pack_row_folder("main", "pack_missionpack") == "missionpack");
+  CHECK(sm::pack_row_folder("main", "mods").empty() && sm::pack_row_folder("x", "pack_a").empty());
+  // Picked, it asks the window for the game again over the pack's folder.
+  World w;
+  sm::Host host{.console = &w.con, .table = &t};
+  Menu menu = sm::build_menu(t, true, packs);
+  CHECK(sm::apply_event({EventKind::activated, "main", "pack_missionpack"}, menu, host) ==
+        sm::Outcome::pack);
 }
 
 TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {
@@ -911,4 +931,67 @@ TEST(cinematics_lights_the_films_seen_and_plays_one_over_the_page) {
   Page shown = *m.page("cinematics");
   sm::q3_fill_cinematics("\\tier8\\1", shown);
   CHECK(!shown.find("end")->disabled && shown.find("tier1")->disabled);
+}
+
+TEST(load_config_runs_a_file_found_and_save_config_writes_one_by_name) {
+  const std::filesystem::path dir =
+      std::filesystem::temp_directory_path() / "se_q3_menu_config_pages";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  std::ofstream(dir / "Mine.CFG") << "set color1 7\n";
+  std::ofstream(dir / "notes.txt") << "not a config\n";
+  World w;
+  w.con.set_search_path({dir});
+  w.con.cvars().add({.name = "color1", .fallback = "4"});
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"default.cfg", {'/', '/'}}, {"mine.cfg", {'/', '/'}}, {"scripts/deep.cfg", {1}}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+  // The folders' configs and the packs' top ones, each once (the folder's spelling), in name order.
+  const std::vector<std::string> found = sm::config_files(w.con, &sp);
+  CHECK((found == std::vector<std::string>{"default.cfg", "Mine.CFG"}));
+
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
+  g.show(host, "options");
+  Menu& m = g.main();
+  CHECK(item(m, "options", "loadconfig")->opens == "loadconfig");
+  CHECK(item(m, "options", "saveconfig")->opens == "saveconfig");
+  CHECK(!item(m, "options", "loadconfig")->disabled);
+  // LOAD CONFIG lists them as it opens; ENTER on one runs it and goes back.
+  m.open("loadconfig");
+  sm::apply_event({.kind = EventKind::opened, .page = "loadconfig", .item = {}}, m, host);
+  CHECK(m.page("loadconfig")->title == "LOAD CONFIG");
+  CHECK(item(m, "loadconfig", "cfg:Mine.CFG") != nullptr &&
+        item(m, "loadconfig", "none") == nullptr);
+  CHECK(m.page("loadconfig")->items.back().kind == ItemKind::back);
+  sm::apply_event({.kind = EventKind::activated, .page = "loadconfig", .item = "cfg:Mine.CFG"}, m,
+                  host);
+  w.con.run();
+  CHECK(w.con.cvars().find("color1")->value == "7");
+  CHECK(m.top().id == "options");
+  // With no files, the page says so.
+  sm::fill_load_config(*m.page("loadconfig"), {});
+  CHECK(item(m, "loadconfig", "none") != nullptr &&
+        item(m, "loadconfig", "cfg:Mine.CFG") == nullptr);
+  // SAVE CONFIG: nothing typed writes nothing; a name writes that file, its .cfg put back once.
+  m.open("saveconfig");
+  CHECK(item(m, "saveconfig", "file")->kind == ItemKind::text);
+  sm::apply_event({.kind = EventKind::activated, .page = "saveconfig", .item = "save"}, m, host);
+  CHECK(m.top().id == "saveconfig");
+  m.page("saveconfig")->find("file")->entry = "duel; quit.cfg";
+  sm::apply_event({.kind = EventKind::activated, .page = "saveconfig", .item = "save"}, m, host);
+  w.con.run();
+  CHECK(std::filesystem::exists(dir / "duelquit.cfg"));
+  CHECK(m.top().id == "options");
+  // In a match neither is offered.
+  host.in_level = true;
+  sm::refresh(m, host);
+  CHECK(item(m, "options", "loadconfig")->disabled && item(m, "options", "saveconfig")->disabled);
+  std::filesystem::remove_all(dir);
 }
