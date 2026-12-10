@@ -65,6 +65,8 @@ struct RulesCommon;
 
 namespace shooters_edge::client {
 
+struct ConfigPreset;
+
 struct Ejection;
 struct GameAdapter;
 struct GameBindings;
@@ -208,6 +210,8 @@ struct ClientModule {
   bool rules_words = false;
   bool fires_q2_arms =
       false;  // its rules fire Quake II's weapons whole (their trails, hits, blasts)
+  // Its settings pack laid under the player's own (client/home_preset.hpp). Null: none.
+  const ConfigPreset* preset = nullptr;
 };
 
 // The first module's map_version line for these (""; none says the map differs).

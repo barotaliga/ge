@@ -269,6 +269,12 @@ constexpr bool thrown_by_a_weapon(Q3Think think) {
   return false;
 }
 
+// A held item's own think: the kamikaze's blast and timer, a portal opening.
+constexpr bool left_by_a_held_item(Q3Think think) {
+  return think == Q3Think::kamikaze || think == Q3Think::kamikaze_timer ||
+         think == Q3Think::portal_open;
+}
+
 }  // namespace
 
 void q3_run_think(Q3Game& g, Q3Ent& e) {
@@ -276,6 +282,7 @@ void q3_run_think(Q3Game& g, Q3Ent& e) {
   if (due <= 0 || due > static_cast<float>(g.level.time)) return;
   e.next_think = 0;
   if (thrown_by_a_weapon(e.think)) return q3_weapons_think(g, e);
+  if (left_by_a_held_item(e.think)) return q3_holdables_think(g, e);
   switch (e.think) {
     case Q3Think::none:
       return q3_fault(g, "an entity of class " + std::string(e.class_name) +
@@ -318,6 +325,8 @@ void q3_touch(Q3Game& g, Q3Ent& self, Q3Ent& other) {
       return q3_obelisk_touch(g, self, other);
     case Q3Touch::mine_trigger:
       return q3_mine_touch(g, self, other);
+    case Q3Touch::portal:
+      return q3_portal_touch(g, self, other);
     case Q3Touch::multi:
     case Q3Touch::push:
     case Q3Touch::teleport:
@@ -344,6 +353,7 @@ void q3_die(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
   if (self.die == Q3Die::body) q3_die_body(g, self);
   if (self.die == Q3Die::obelisk) q3_obelisk_die(g, self, how.attacker);
   if (self.die == Q3Die::mine) q3_mine_die(g, self);
+  if (self.die == Q3Die::portal) q3_free(g, self);
 }
 
 }  // namespace shooters_edge::server

@@ -1004,7 +1004,7 @@ void skin_row(ge::ui::Item& it, const Host& host) {
 }
 
 // The player page's model or skin changed: `skin` written as `<model>/<skin>`, a new model at its
-// first skin.
+// first skin; the book's other settings the same.
 void figure_changed(const ge::ui::Page& page, std::string_view changed, Host& host) {
   const ge::ui::Item* model = page.find("model");
   const ge::ui::Item* skin = page.find("figskin");
@@ -1023,8 +1023,11 @@ void figure_changed(const ge::ui::Page& page, std::string_view changed, Host& ho
       s = std::find(f.skins.begin(), f.skins.end(), was) != f.skins.end() ? was : f.skins.front();
       first = f.skins.front();
     }
-  if (!s.empty())
-    host.console->execute(std::string(book.setting) + " " + look_value(book, m, s, first));
+  if (s.empty()) return;
+  const std::string value = look_value(book, m, s, first);
+  host.console->execute(std::string(book.setting) + " " + value);
+  for (const std::string_view other : book.also)
+    host.console->execute(std::string(other) + " " + value);
 }
 
 }  // namespace

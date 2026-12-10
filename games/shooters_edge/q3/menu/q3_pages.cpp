@@ -68,6 +68,7 @@
 #include "shooters_edge/q3/menu/q3_error_box.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
+#include "shooters_edge/q3/menu/q3_model_page.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "shooters_edge/q3/menu/q3_postgame.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
@@ -274,6 +275,14 @@ constexpr Entry slot_row(std::string_view id) {
 constexpr Entry pick_row(std::string_view id) {
   return {.page = "selectbot", .id = id, .text = "", .kind = ItemKind::action, .hint = "This bot."};
 }
+// One of PLAYER MODEL's sixteen heads (`q3_fill_model_page` names it; empty past the last).
+constexpr Entry model_row(std::string_view id) {
+  return {.page = "playermodel",
+          .id = id,
+          .text = "",
+          .kind = ItemKind::action,
+          .hint = "Wear this figure."};
+}
 constexpr Entry leave(std::string_view page, std::string_view text = "BACK") {
   return {.page = page, .id = "back", .text = text, .kind = ItemKind::back};
 }
@@ -351,7 +360,34 @@ constexpr Entry kQ3[] = {
      .kind = ItemKind::choice,
      .hint = "What that figure wears.",
      .needs = "model"},
+    {.page = "setup",
+     .id = "playermodel",
+     .text = "PLAYER MODEL",
+     .hint = "Every figure and skin by its head.",
+     .opens = "playermodel",
+     .needs = "model"},
     leave("setup"),
+
+    // PLAYER MODEL: every figure and skin by its head, sixteen a page (q3_model_page.hpp).
+    model_row("pick1"),
+    model_row("pick2"),
+    model_row("pick3"),
+    model_row("pick4"),
+    model_row("pick5"),
+    model_row("pick6"),
+    model_row("pick7"),
+    model_row("pick8"),
+    model_row("pick9"),
+    model_row("pick10"),
+    model_row("pick11"),
+    model_row("pick12"),
+    model_row("pick13"),
+    model_row("pick14"),
+    model_row("pick15"),
+    model_row("pick16"),
+    {.page = "playermodel", .id = "prev", .text = "<", .hint = "The figures before."},
+    {.page = "playermodel", .id = "next", .text = ">", .hint = "The figures after."},
+    leave("playermodel"),
 
     // The controls: the keys, then the mouse.
     row(Door{"input", "controls", "CUSTOMIZE CONTROLS", "controls",
@@ -730,6 +766,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"host", "GAME SERVER"},
     {"hostbots", "GAME SERVER"},
     {"selectbot", "SELECT BOT"},
+    {"playermodel", "PLAYER MODEL"},
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
     {"defaults", "SET TO DEFAULTS?"},
@@ -1318,6 +1355,7 @@ void host_for_others(ge::ui::Menu& menu, bool others) {
 // others' bots marked seated, the page of heads that holds it shown); a head picked; the arrows;
 // ACCEPT puts the bot in the place and goes back.
 bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
+  if (q3_act_model_page(host, menu, e)) return true;
   if (e.page == "single" && e.item == "skirmish") host_for_others(menu, false);
   if (e.page == "single" && (e.item == "prev" || e.item == "next" || e.item.starts_with("arena"))) {
     ge::ui::Page* page = menu.page("single");
@@ -1398,6 +1436,7 @@ void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_host(host, page);
   fill_host_bots(host, page, host_picked());
   fill_select_bot(host, page);
+  q3_fill_model_page(host, page);
 }
 
 // GAME SERVER offers a map for the game type its row shows when the packs' arena lists say the

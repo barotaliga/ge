@@ -17,6 +17,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
@@ -146,6 +147,19 @@ TEST(quakes_row_opens_its_tv_relay_and_routes_the_forward) {
   void* face = f.face_new();
   CHECK(f.counts(face) == "accepted 0, refused 0");
   f.face_free(face);
+}
+
+// Quake has a client row of its own, whose adapter is the home game's in a build of every game:
+// the web viewer, the demo video and a row with no adapter read Quake's content through it.
+TEST(quakes_client_row_gives_the_home_games_adapter) {
+  namespace cl = shooters_edge::client;
+  const cl::ClientModule* q1 = cl::client_module("q1");
+  CHECK(q1 != nullptr && q1->adapter != nullptr);
+  if (q1 == nullptr || q1->adapter == nullptr) return;
+  CHECK(&q1->adapter() == &cl::qw_adapter());
+  CHECK(&cl::home_adapter() == &cl::qw_adapter());
+  CHECK(&cl::adapter_of("q9") == &cl::qw_adapter());
+  CHECK(q1->listen_named == nullptr && q1->demo_unwrap == nullptr);  // the shared client's own
 }
 
 // The client's table: a build of every game has Quake II's row, which answers a gun's flash.
