@@ -91,6 +91,7 @@
 #include "shooters_edge/client/chat_ignore.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/join_shown.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/match_record.hpp"
@@ -380,6 +381,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::filesystem::path stuff_file;
   double tick_frac_us = 0;
   RemoteSheet sheet;  // the server settings page's sheet (qw_remote_sheet.hpp)
+  // The way in as the game's own connecting screen shows it (client/join_shown.hpp), set by a
+  // game's join that draws one; false (or unset): nothing to show, the console tells the join.
+  std::function<bool(client::JoinShown&)> join_shown;
   // Quake II's `net_clientport`: the port `own` is bound to (-1 any free one), opened again on
   // another the frame the setting moves; `port_note` says a port that would not open (the join
   // prints it), the socket then on any free port.
@@ -482,6 +486,14 @@ bool remote_stage_news(ClientStage was, ClientStage now);
 // and "40%" after the name), or "Loading dm2..." while signing on; "" (and `progress` -1) once
 // playing, watching or not joined.
 std::string remote_foot(const Remote& r, double& progress);
+// The way in as the joined game's own connecting screen shows it (`Remote::join_shown`); empty:
+// nothing joining, or the game draws no such screen (the console tells the join).
+inline std::optional<client::JoinShown> remote_join_shown(Remote& r) {
+  client::JoinShown shown;
+  if (!r.active || r.joined == nullptr || !r.join_shown || !r.join_shown(shown)) return {};
+  shown.game = r.joined->id;
+  return shown;
+}
 // The foot set on the console's view each frame, and the console held over the whole screen while
 // a server is joined and not yet played, as the classic client showed a connection; let go once in.
 void remote_console_foot(Remote& r, ge::console::ConsoleView& view);

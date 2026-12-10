@@ -13,12 +13,13 @@
 // own screen (q3/client/q3_game_screen.hpp) as the window plays it, and three moments of it are
 // drawn. The scoreboard (q3/hud/q3_scoreboard.hpp) is staged twice: a free for all after a death,
 // and a flag game of eleven; the lagometer (q3/hud/q3_lagometer.hpp) once, over a troubled
-// connection.
+// connection. With the packs, the connecting screen (q3/client/q3_connect.hpp) twice: a challenge
+// asked, and a pack coming down.
 //
 // ge:summary The se-q3-hud lab: Quake III Arena's HUD staged moment by moment, drawn with the packs
 // ge:keywords lab se-q3-hud q3 hud status-bar weapon-bar powerups scores warm-up spectator pk3
 // ge:keywords backdrop outlined-places q3_hud_layout draw_q3_hud q3_hud_fill recording game-screen
-// ge:keywords enhanced-cache
+// ge:keywords enhanced-cache connecting-screen
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #include <cstdio>
@@ -34,6 +35,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/q3/client/q3_connect.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
@@ -391,6 +393,50 @@ void joined_and_recorded(gl::Lab& lab, std::span<const uint8_t> bytes, client::Q
   }
 }
 
+// THE CONNECTING SCREEN (q3/client/q3_connect.hpp) at two moments of a join: the challenge asked
+// three times, and a pack coming down the connection with its time left and rate.
+void connecting(gl::Lab& lab, client::Q3HudArt& art,
+                const std::vector<std::pair<std::string, std::string>>& inputs) {
+  client::JoinShown asking;
+  asking.server = "arena.example.net:27960";
+  asking.asked = 3;
+  client::JoinShown fetching = asking;
+  fetching.step = client::JoinShown::Step::level;
+  fetching.map = "q3dm6";
+  fetching.file = "maps-extra.pk3";
+  fetching.got = 1258291, fetching.size = 4194304, fetching.for_s = 6.2;
+  const struct {
+    const char* id;
+    const char* title;
+    const char* caption;
+    const char* look_for;
+    const client::JoinShown* shown;
+  } moments[] = {
+      {"connect-challenge", "CONNECTING: THE CHALLENGE ASKED",
+       "A server joined before it answered: the menus' backdrop, the server's name and the step "
+       "with the requests sent so far.",
+       "Connecting to arena.example.net:27960 at the top third, Awaiting challenge...3 under it",
+       &asking},
+      {"connect-download", "CONNECTING: A PACK COMING DOWN",
+       "The server named its level and a pack it needs is coming: the level at the top, the "
+       "file with its share, the time left, the bytes come and the rate.",
+       "Loading q3dm6 large at the top; Downloading, Estimated time left and Transfer rate at "
+       "the left with their values past them",
+       &fetching},
+  };
+  client::Q3Loading loading;
+  for (const auto& m : moments) {
+    ui::DrawList dl;
+    dl.begin(640, 480);
+    if (!client::draw_q3_connect(dl, loading, art, *m.shown, 640, 480)) return;
+    ui::Image target = ui::make_image(640, 480, ui::Color{0, 0, 0, 1});
+    ui::render(dl, target);
+    gl::Picture pic;
+    pic.width = target.width, pic.height = target.height, pic.rgba = std::move(target.rgba);
+    lab.shot({m.id, m.title, m.caption, m.look_for, inputs}, pic, gl::Det::measured);
+  }
+}
+
 // THE PACKS' OWN RECORDING through the game's own screen (q3/client/q3_game_screen.hpp), as the
 // window plays it: read frame by frame, each frame shown to the screen, and the HUD the screen
 // laid out drawn at three moments of the match.
@@ -532,6 +578,7 @@ void run(gl::Lab& lab) {
   }
   lab.table(std::move(table), have_pack ? gl::Det::measured : gl::Det::deterministic);
   boards(lab, art, have_pack, inputs);
+  if (have_pack) connecting(lab, art, inputs);
   if (have_pack) recording(lab, files, art, inputs);
 }
 

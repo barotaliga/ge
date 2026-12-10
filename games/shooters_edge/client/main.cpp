@@ -544,6 +544,7 @@ int run_main(int argc, char** argv) {
                                          true);
     }
     if (!cl::draw_cinematic(overlay, listen.film, w, h)) game_menu.draw(overlay, w, h, t);
+    cl::draw_screens_joining(game_cvars.screens, overlay, sn::remote_join_shown(remote), t, w, h);
     con_view.frame(dt);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
     cl::draw_title_loading(overlay, loader, game_cvars.screens, caption, t - since, t, w, h);

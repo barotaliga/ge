@@ -336,6 +336,9 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
       q.join->route_failed = "The route in cl_proxyaddr does not read: " + route_error;
     }
   }
+  r.join_shown = [&r](client::JoinShown& shown) {
+    return q3_join_shown(q3_remote(r), r.server_name, r.now_us, shown);
+  };
   q.join->end.notes.push_back(r.server_name + " resolved to " + gn::to_string(r.server));
   (void)q3_remote_user_info(r);   // the game's own settings, before the connect carries the info
   q3_client_record(q.join->end);  // from the first game state on: what the window draws
@@ -370,6 +373,37 @@ std::string q3_remote_foot(const Q3Remote& q, double& progress) {
   return q.loading.empty() ? "Loading..." : "Loading " + q.loading + "...";
 }
 
+bool q3_join_shown(Q3Remote& q, const std::string& server, int64_t now_us,
+                   client::JoinShown& shown) {
+  if (!q.join) return false;
+  const Q3ClientEnd& end = q.join->end;
+  using Step = client::JoinShown::Step;
+  shown = {};
+  shown.server = server;
+  shown.map = q.loading;
+  shown.asked = end.tries;
+  if (q.join->dialling || end.stage <= Q3ClientStage::asking) {
+    shown.step = Step::challenge;
+  } else if (end.stage == Q3ClientStage::connecting) {
+    shown.step = Step::connection;
+  } else if (end.stage == Q3ClientStage::active) {
+    return false;
+  } else {
+    shown.step = Step::level;
+  }
+  const Q3ClientEnd::Fetch& pack = end.fetch;
+  if (pack.name != q.fetch_seen) q.fetch_seen = pack.name, q.fetch_since_us = now_us;
+  if (!pack.name.empty()) {
+    shown.file = pack.name;
+    shown.got = int64_t(pack.bytes.size());
+    shown.size = pack.size;
+    shown.for_s = double(now_us - q.fetch_since_us) / 1e6;
+    return true;
+  }
+  // The level named and nothing coming: its own loading picture is drawn from here on.
+  return shown.step != Step::level || q.loading.empty();
+}
+
 void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   Q3Remote& q = q3_remote(r);
   q.tracer.reset();
@@ -400,6 +434,7 @@ void q3_remote_stop(Remote& r) {
   Q3Remote& q = q3_remote(r);
   if (r.pure_files != nullptr) *r.pure_files = false;
   r.own_server = r.standing = false;
+  r.join_shown = nullptr;
   if (!q.join) return;
   q3_client_disconnect(q.join->end, int32_t(r.now_us / 1000));
   q3_join_flush(*q.join, r.now_us);
