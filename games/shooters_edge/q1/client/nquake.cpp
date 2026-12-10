@@ -163,4 +163,22 @@ void NquakePreset::check(con::Console& c) {
   c.print("nQuake's settings are loaded.");
 }
 
+namespace {
+
+void* preset_make() { return new NquakePreset(); }
+void preset_free(void* state) { delete static_cast<NquakePreset*>(state); }
+bool* preset_on(void* state) { return &static_cast<NquakePreset*>(state)->on; }
+std::function<void(std::span<const fs::path>)> preset_under(void* state, con::Console& c) {
+  return static_cast<NquakePreset*>(state)->under(c);
+}
+void preset_check(void* state, con::Console& c) { static_cast<NquakePreset*>(state)->check(c); }
+
+}  // namespace
+
+const ConfigPreset kNquakePreset{.make = &preset_make,
+                                 .free = &preset_free,
+                                 .on = &preset_on,
+                                 .under = &preset_under,
+                                 .check = &preset_check};
+
 }  // namespace shooters_edge::client

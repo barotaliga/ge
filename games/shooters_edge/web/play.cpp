@@ -111,7 +111,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   surface.configure(*device, w, h);
   const int iw = static_cast<int>(w), ih = static_cast<int>(h);
 
-  const cl::GameAdapter& game = cl::qw_adapter();
+  const cl::GameAdapter& game = cl::home_adapter();
   const look::Picture look;
   std::vector<ge::viewmodel::HeldModel> weapons;
   // The packs' own held weapons (a classic game is played with its own things alone).

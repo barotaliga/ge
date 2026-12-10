@@ -494,14 +494,19 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     let s = specks(frame.eye.xyz, ray, path, focal, t);
     colour += 5.0 * veil0 * s;
   }
-  // The eye adapts to the dark: the veil's luma lifted toward `fog.y`, at most six times.
+  // The eye adapts to the dark: the veil's luma lifted toward `fog.y`, at most six times, and never
+  // by more than the light the water over the eye has taken (its depth's dimming), so the picture
+  // under the surface is never brighter than the same place seen from over it: a shallow pool in
+  // a dark hall stays as dark as the hall, a deep lake is lifted as it darkens. Lifted to a target
+  // alone, a dim room's pool came out two to three times brighter than the room over it.
   if (under.fog.y > 0.0) {
-    // Under a lit room the eye adapts to the room's own light (a dim hall lifted, at most
-    // three times), so the window never blows out over a black sea.
+    // Under a lit room the eye adapts to the room's own light.
     let v = dot(under.veil.rgb * exp(-under.kd.rgb * eye_depth), luma_w);
     let open_lift = clamp(under.fog.y / max(v, 1e-4), 1.0, 6.0);
     let room_lift = clamp(1.5 * under.fog.y / max(dot(room_veil, luma_w), 1e-4), 1.0, 3.0);
-    colour *= mix(open_lift, room_lift, under.lit.x);
+    let dimmed = dot(exp(-under.kd.rgb * eye_depth), luma_w);
+    let won_back = 1.0 / max(dimmed, 1.0 / 6.0);
+    colour *= min(mix(open_lift, room_lift, under.lit.x), won_back);
   }
   let luma = dot(colour, vec3f(0.2126, 0.7152, 0.0722));
   colour = mix(colour, under.tint.rgb * luma, under.tint.w);
