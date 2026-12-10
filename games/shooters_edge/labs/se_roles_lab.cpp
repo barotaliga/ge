@@ -190,6 +190,7 @@ int clock_of_said(const sb::Said& said) {
 struct ItemClock {
   double t = 0;
   std::array<float, kClocks> gone{};
+  std::vector<char> up;  // per key area: its item stands at this moment
 };
 
 // Is an entity with a model standing on the key area's spot (the item, dropped to the floor)?
@@ -258,10 +259,12 @@ bool from_recording(const std::string& path, const std::string& basedir, const s
     t.heard.clear();
     if (now < next || s.intermission || s.paused) continue;
     next = now + 0.1;
-    ItemClock clock{now, {}};
+    ItemClock clock{now, {}, {}};
     clock.gone.fill(-1);
+    clock.up.assign(areas.size(), 0);
     for (size_t a = 0; a < areas.size(); a++) {
       const bool stands = item_stands(s, areas[a]);
+      clock.up[a] = stands ? 1 : 0;
       if (stands) taken[a] = -1;
       if (!stands && taken[a] < 0) {
         taken[a] = now;
@@ -630,7 +633,8 @@ void run(gl::Lab& lab) {
   // WHO TAKES THE KEY ITEMS (`--takes`): each key item kind's pickups by the side that won (more
   // frags at the end) and by the side that lost, a row per kind: map, kind, the winners' pickups,
   // the losers', the final lead, the players a side, then the seconds the winners and the losers
-  // held its area (`player_roles`). The share the winners take, over many
+  // held its area (`player_roles`), then the same seconds counted only while its item stands or
+  // comes back within 15 s (held at spawn time). The share the winners take, over many
   // recordings, says how much an item matters on a map (health, ammunition and the lesser
   // weapons are no key areas, so never counted).
   if (const std::string takes_path = lab.arg("takes");
@@ -644,12 +648,31 @@ void run(gl::Lab& lab) {
       if (!first && k.team != teams[1]) continue;
       by_kind[kind_of(areas[k.area].name)][first == (lead > 0) ? 0 : 1]++;
     }
+    // Held at spawn time: the area's item stands, or comes back within 15 s (people take the
+    // spot before the item returns). `next_up[a][j]`: the first clock at or after j it stands.
+    std::map<std::string, std::array<double, 2>> held_hot;
+    std::vector<std::vector<double>> next_up(areas.size());
+    for (size_t a = 0; a < areas.size(); a++) {
+      next_up[a].assign(clocks.size(), 1e9);
+      for (size_t j = clocks.size(); j-- > 0;)
+        next_up[a][j] = clocks[j].up[a] != 0    ? clocks[j].t
+                        : j + 1 < clocks.size() ? next_up[a][j + 1]
+                                                : 1e9;
+    }
     for (const Player& p : players)
       for (size_t i = 1; i < p.track.size() && lead != 0; i++)
         if (const int r = p.roles[i]; r >= 0 && p.track[i].t - p.track[i - 1].t < 1) {
-          const std::string kind = kind_of(areas[static_cast<size_t>(r)].name);
-          held[kind][(p.team == teams[0]) == (lead > 0) ? 0 : 1] += p.track[i].t - p.track[i - 1].t;
+          const auto a = static_cast<size_t>(r);
+          const std::string kind = kind_of(areas[a].name);
+          const size_t side = (p.team == teams[0]) == (lead > 0) ? 0 : 1;
+          const double dt = p.track[i].t - p.track[i - 1].t;
+          held[kind][side] += dt;
           by_kind.try_emplace(kind, std::array<int, 2>{0, 0});
+          const auto c = std::upper_bound(clocks.begin(), clocks.end(), p.track[i].t,
+                                          [](double v, const ItemClock& k) { return v < k.t; });
+          if (c == clocks.begin()) continue;
+          const auto j = static_cast<size_t>(c - clocks.begin()) - 1;
+          if (next_up[a][j] - clocks[j].t <= 15) held_hot[kind][side] += dt;
         }
     std::FILE* f = std::fopen(takes_path.c_str(), "a");
     if (f == nullptr) {
@@ -658,9 +681,10 @@ void run(gl::Lab& lab) {
     }
     const size_t per_side = (players.size() + 1) / 2;
     for (const auto& [kind, n] : by_kind) {
-      const std::array<double, 2> h = held[kind];
-      std::fprintf(f, "%s\t%s\t%d\t%d\t%d\t%zu\t%.1f\t%.1f\n", map.c_str(), kind.c_str(), n[0],
-                   n[1], lead < 0 ? -lead : lead, per_side, h[0], h[1]);
+      const std::array<double, 2> h = held[kind], hot = held_hot[kind];
+      std::fprintf(f, "%s\t%s\t%d\t%d\t%d\t%zu\t%.1f\t%.1f\t%.1f\t%.1f\n", map.c_str(),
+                   kind.c_str(), n[0], n[1], lead < 0 ? -lead : lead, per_side, h[0], h[1], hot[0],
+                   hot[1]);
     }
     std::fclose(f);
     lab.metric("pickups", static_cast<double>(pickups.size()), "count");
