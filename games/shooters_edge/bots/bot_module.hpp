@@ -71,8 +71,9 @@ struct SeatView {
   const int16_t* delta = nullptr;  // the angles the rules add, in 65536ths of a turn (null: none)
 };
 
-// A game's own files where another game is played (classic remix's `cr_bots`): read by path, and
-// the folder its bot maps are kept in (empty: none kept).
+// A game's own files where another game is played (classic remix's `cr_bots`): read by path (its
+// own files over the played game's, so the played map's file reads too), and the folder its bot
+// maps are kept in (empty: none kept).
 struct GuestFiles {
   std::function<bool(std::string_view path, std::string& bytes)> read;
   std::string folder;
@@ -110,11 +111,10 @@ struct BotModule {
   // fighter plays it).
   std::unique_ptr<BotBrain> (*brain)(const server::RulesRunner& rules, int slot,
                                      const BotCall& call) = nullptr;
-  // The mind of a bot seated in `slot` of ANOTHER game's `rules` playing `map` (its brushes read
-  // whole), that game's players read by `arsenal`, this game's files by `files` (null, or a null
-  // answer: the shared fighter plays it).
-  std::unique_ptr<BotBrain> (*guest)(const server::RulesRunner& rules,
-                                     const ge::shooter::MapSpec& map, int slot, const BotCall& call,
+  // The mind of a bot seated in `slot` of ANOTHER game's `rules`, that game's players read by
+  // `arsenal`, this game's files (and the map's) by `files`; it follows the rules from map to map
+  // and may name the bot in `call` (null, or a null answer: the shared fighter plays it).
+  std::unique_ptr<BotBrain> (*guest)(const server::RulesRunner& rules, int slot, BotCall& call,
                                      const ge::shooterbots::BotArsenal& arsenal,
                                      const GuestFiles& files) = nullptr;
 };

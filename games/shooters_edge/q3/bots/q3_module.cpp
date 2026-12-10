@@ -198,27 +198,45 @@ std::unique_ptr<BotBrain> brain(const server::RulesRunner& rules, int slot, cons
 }
 
 // THE BOTS AS GUESTS IN ANOTHER GAME'S MATCH (classic remix's `cr_bots q3`, q3_guest.hpp): one
-// guest match a host's match and map, shared by its guests' minds and mirrored once a host frame.
+// guest match a host's match, shared by its guests' minds, mirrored once a host frame and made
+// anew on each map the host plays (each mind then seated on it again).
 struct GuestMatch {
   server::Q3Guest guest;
   const ge::shooterbots::BotArsenal* arsenal = nullptr;
+  GuestFiles files;
+  std::string map;          // the host's map the guest match plays ("" none yet)
+  int generation = 0;       // one more each map made
   double mirrored_at = -1;  // the host's time last mirrored
 };
 
-struct GuestKey {
-  const void* rules = nullptr;
-  const void* map = nullptr;
-  bool operator<(const GuestKey& o) const {
-    return rules != o.rules ? std::less<>()(rules, o.rules) : std::less<>()(map, o.map);
-  }
-};
-
 std::mutex guests_lock;
-std::map<GuestKey, std::weak_ptr<GuestMatch>> guests;
+std::map<const void*, std::weak_ptr<GuestMatch>> guests;  // by the host's rules
+
+// The guest match on the host's map now; false with `why` when it cannot be played there.
+bool on_host_map(GuestMatch& m, const server::RulesRunner& rules, std::string_view game,
+                 std::string& why) {
+  if (m.map == rules->map_name && m.guest.q != nullptr) return true;
+  ge::shooter::MapSpec spec;
+  server::Q3ServerOptions opt;
+  opt.read = m.files.read;
+  opt.folder = m.files.folder;
+  m.map = rules->map_name;
+  ++m.generation;
+  m.mirrored_at = -1;
+  if (!server::q3_guest_map(m.files.read, rules->map_name, spec, why) ||
+      !server::q3_guest_open(m.guest, spec, game, opt, why)) {
+    m.guest = server::Q3Guest{};
+    return false;
+  }
+  return true;
+}
 
 class GuestMind final : public BotBrain {
  public:
-  GuestMind(std::shared_ptr<GuestMatch> match, int slot) : match_(std::move(match)), slot_(slot) {}
+  GuestMind(std::shared_ptr<GuestMatch> match, int slot, std::string character, float skill)
+      : match_(std::move(match)), character_(std::move(character)), slot_(slot), skill_(skill) {
+    seated_ = match_->generation;
+  }
   GuestMind(const GuestMind&) = delete;
   GuestMind& operator=(const GuestMind&) = delete;
   ~GuestMind() override { server::q3_guest_leave(match_->guest, slot_); }
@@ -226,57 +244,67 @@ class GuestMind final : public BotBrain {
   ge::shooter::MoveCmd think(const server::RulesRunner& rules, int slot, int msec,
                              const ge::shooter::Vec3f* turned) override {
     GuestMatch& m = *match_;
+    ge::shooter::MoveCmd idle;
+    idle.msec = static_cast<uint8_t>(std::clamp(msec, 0, 255));
+    std::string why;
+    if (!on_host_map(m, rules, m.guest.game, why)) return idle;
     if (m.mirrored_at != rules->world.time) {
       server::q3_guest_mirror(m.guest, rules, *m.arsenal);
       m.mirrored_at = rules->world.time;
     }
-    return server::q3_guest_think(m.guest, slot, msec, turned);
+    if (seated_ != m.generation) {  // a new map: seated on its guest match again
+      seated_ = m.generation;
+      ok_ = server::q3_guest_seat(m.guest, slot_, character_, skill_, why);
+    }
+    return ok_ ? server::q3_guest_think(m.guest, slot, msec, turned) : idle;
   }
 
  private:
   std::shared_ptr<GuestMatch> match_;
+  std::string character_;
   int slot_;
+  float skill_;
+  int seated_ = 0;
+  bool ok_ = true;
 };
 
-// A Quake III Arena bot of the roster, picked by slot, as a guest on another game's rules.
-std::unique_ptr<BotBrain> guest(const server::RulesRunner& rules, const ge::shooter::MapSpec& map,
-                                int slot, const BotCall& c,
+// A Quake III Arena bot of the roster, picked by slot, as a guest on another game's rules; named
+// as the roster names it when the call names none.
+std::unique_ptr<BotBrain> guest(const server::RulesRunner& rules, int slot, BotCall& c,
                                 const ge::shooterbots::BotArsenal& host_arsenal,
                                 const GuestFiles& files) {
   const BotModule* own = bot_module_of(rules);
-  const std::string_view game = own != nullptr ? std::string_view(own->id) : "q1";
+  const std::string game = own != nullptr ? own->id : "q1";
   std::shared_ptr<GuestMatch> match;
+  std::string why;
   {
     const std::lock_guard<std::mutex> hold(guests_lock);
-    const GuestKey key{&*rules, map.brushes.get()};
-    match = guests[key].lock();
+    match = guests[&*rules].lock();
     if (!match) {
       match = std::make_shared<GuestMatch>();
-      server::Q3ServerOptions opt;
-      opt.read = files.read;
-      opt.folder = files.folder;
-      std::string error;
-      if (!server::q3_guest_open(match->guest, map, game, opt, error)) {
-        rules->console.push_back("Quake III Arena's bots cannot play here: " + error + ".");
-        return nullptr;
-      }
       match->arsenal = &host_arsenal;
-      guests[key] = match;
+      match->files = files;
+      match->guest.game = game;
+      guests[&*rules] = match;
     }
+  }
+  if (!on_host_map(*match, rules, game, why)) {
+    rules->console.push_back("Quake III Arena's bots cannot play here: " + why + ".");
+    return nullptr;
   }
   const std::vector<server::Q3BotInfo> roster = server::q3_roster_of(*match->guest.q);
   if (roster.empty()) return nullptr;
   const server::Q3BotInfo& bot = roster[static_cast<size_t>(slot) % roster.size()];
-  std::string why;
   const float skill = c.skill == ge::shooterbots::AimSkill::novice   ? 2.0f
                       : c.skill == ge::shooterbots::AimSkill::expert ? 4.0f
                                                                      : 3.0f;
   if (!server::q3_guest_seat(match->guest, slot, bot.aifile, skill, why)) {
-    rules->console.push_back("The bot " + c.name + " plays without Quake III Arena's mind: " + why +
-                             ".");
+    rules->console.push_back("The bot " + bot.name +
+                             " plays without Quake III Arena's mind: " + why + ".");
     return nullptr;
   }
-  return std::make_unique<GuestMind>(std::move(match), slot);
+  if (c.name.empty()) c.name = bot.name;
+  return std::make_unique<GuestMind>(std::move(match), slot, bot.aifile, skill);
 }
 
 bool wanted(const server::RulesRunner& rules) {

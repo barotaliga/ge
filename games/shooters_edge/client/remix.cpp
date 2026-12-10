@@ -163,6 +163,16 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = kVoiceValues,
               .related = "cr_announcer"},
              &out->awards);
+  cvars.bind({.name = "cr_bots",
+              .fallback = "",
+              .flags = kServerSetting,
+              .help = "Whose bots play a match under classic remix: Quake III Arena's own bots, "
+                      "each with its character, skill and chat, join as guests, wearing this "
+                      "match's bodies and weapons and picking up its items, from the next map.",
+              .kind = ge::console::CvarKind::text,
+              .values = "\"\": the played game's own bots (the default); q3: Quake III Arena's",
+              .related = "cr_items cr_physics sv_bots"},
+             &out->bots);
   cvars.bind({.name = "cr_over_mods",
               .fallback = "0",
               .flags = kServerSetting,
@@ -380,10 +390,12 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const std::string_view charset = menu;  // the menu's game writes its letters too
   const std::string_view voice = voice_game(s.announcer, r.state, played);
   const std::string_view awards = voice_game(s.awards, r.state, played);
+  const std::string_view bots = voice_game(s.bots, r.state, played);
   if (worn == r.worn && looks == r.looks && arms == r.arms && figure == r.figure &&
       physics == r.physics && heard == r.heard && monsters == r.monsters && menu == r.menu &&
-      charset == r.charset && voice == r.voice && awards == r.awards)
+      charset == r.charset && voice == r.voice && awards == r.awards && bots == r.bots)
     return false;
+  r.bots = bots;
   r.voice = voice;
   r.awards = awards;
   r.heard = heard;
@@ -429,6 +441,7 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
   tell("cr_monsters", r.monsters);
   tell("cr_announcer", r.voice);
   tell("cr_awards", r.awards);
+  tell("cr_bots", r.bots);
   return out;
 }
 
@@ -443,8 +456,19 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
     if (k == "cr_monsters") s.monsters = v;
     if (k == "cr_announcer") s.announcer = v;
     if (k == "cr_awards") s.awards = v;
+    if (k == "cr_bots") s.bots = v;
   }
   return s;
+}
+
+void tell_remix(ListenOptions& opt, const RemixFiles& r, const BaseGame& base,
+                std::string_view played, const std::string& basedir) {
+  opt.remix_info = remix_info_lines(r);
+  opt.guest_bots = std::string(r.bots);
+  opt.guest_bots_dir.clear();
+  if (r.bots.empty()) return;
+  for (const KnownGame& g : known_games(base, played, basedir))
+    if (g.id == r.bots) opt.guest_bots_dir = g.basedir;
 }
 
 void wear_lines(ListenOptions& opt, const RemixFiles& r, const std::vector<std::string>& own) {

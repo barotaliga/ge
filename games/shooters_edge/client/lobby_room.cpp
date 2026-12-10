@@ -8,6 +8,9 @@
 
 #include <cmath>
 
+#include "shooters_edge/bots/bot_guest.hpp"
+#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/server/commands.hpp"
 
 namespace sb = ge::shooterbots;
@@ -59,6 +62,17 @@ bool companion_words(const std::string& words, sb::AimSkill& skill, bool& helper
     return false;
   }
   return true;
+}
+
+void room_seats_open(Room& r, const ge::server::ServerConfig& c, std::string_view folder,
+                     const ListenHost* host, const RemixFiles& remix,
+                     const ge::classic::content::SearchPath& files,
+                     std::vector<std::string>& console) {
+  bots::bot_seats_open(r.seats, c, folder, console);
+  const std::string guest = host != nullptr ? host->guest_bots : std::string(remix.bots);
+  const std::string dir = host != nullptr ? host->guest_bots_dir : remix_install(c.rules, guest);
+  if (std::string said; !bots::bot_guest_open(r.seats, guest, dir, &files, said))
+    console.push_back(said);
 }
 
 int room_add_bot(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map, sb::AimSkill skill,

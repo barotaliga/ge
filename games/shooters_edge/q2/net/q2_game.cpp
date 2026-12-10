@@ -36,6 +36,7 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/bots/bot_guest.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/fs_words.hpp"
@@ -656,6 +657,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   if (!g->rules.start(g->map->spec, error)) return nullptr;
   g->bots.seed = c.seed;
+  // Classic remix's `cr_bots`: another game's own bots play the bots as guests (bot_guest.hpp).
+  std::string guest_said;
+  if (!bots::bot_guest_open(g->bots, g->remix.bots, cl::remix_install(c.rules, g->remix.bots),
+                            &g->files, guest_said))
+    g->said.push_back(std::move(guest_said));
   if (!seat_bots(*g, c.bots, error)) return nullptr;
   q2_votes_rules(g->votes, g->rules, gs::vote_settings(c));
   g->match_cfg = c;

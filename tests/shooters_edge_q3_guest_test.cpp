@@ -2,19 +2,27 @@
 // host's weapons asked for by the host's number keys, the host's map dressed in Quake III Arena's
 // items by role, and the host's match mirrored into the guest's: its players where the host has
 // them with the host's weapons in the slots that wear them, its items showing while the host's do.
-// The brain itself needs the game's bot folder (the `se-q3-guest` lab plays it).
+// `cr_bots q3` names them, the server tells it, a dedicated server takes Quake III Arena's install
+// as a rule, and the guests refuse to open without one. The brain itself needs the game's bot
+// folder (the `se-q3-guest` lab plays it).
 //
-// ge:summary Tests Quake III Arena's bots as guests: weapon keys, dressed entities, the mirror
+// ge:summary Tests Quake III Arena's bots as guests: keys, dressed entities, mirror, cr_bots
 // ge:keywords q3 cr-bots guest-bots mirror q3_guest q3_dressed_entities weapon-key remix
+// ge:keywords bot_guest_open remix_install
 // ge:skill bots shooter
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/bots/bot_guest.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/q3/server/q3_dressed.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_guest.hpp"
@@ -29,6 +37,7 @@ namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace bt = shooters_edge::bots;
+namespace cl = shooters_edge::client;
 
 // The brain asks for a weapon by its own slot; the host is asked by its own number key.
 TEST(a_guest_asks_for_the_host_games_weapon_by_its_number_key) {
@@ -136,6 +145,55 @@ TEST(the_host_match_is_mirrored_into_the_guest_match) {
   host.frame(nullptr, 0);
   sv::q3_guest_mirror(guest, host, bm->arsenal(host));
   CHECK(!guest.in[1]);
+}
+
+// `cr_bots q3` names Quake III Arena's bots while another game is played, the server tells every
+// client, and a dedicated server takes the game's install as a rule.
+TEST(cr_bots_names_quake_iii_arenas_bots_and_the_server_tells_them) {
+  cl::RemixSettings s;
+  s.enabled = true;
+  s.bots = "q3";
+  cl::RemixFiles r;
+  r.state.on = true;
+  r.state.other = "q2";
+  r.played = "q1";
+  CHECK(cl::remix_dress(r, s, "q1"));
+  CHECK(r.bots == "q3");
+  const std::vector<std::string> lines = cl::remix_info_lines(r);
+  CHECK(lines == (std::vector<std::string>{"serverinfo cr_enabled 1", "serverinfo cr_bots q3"}));
+  const std::vector<std::pair<std::string, std::string>> info = {{"cr_enabled", "1"},
+                                                                 {"cr_bots", "q3"}};
+  CHECK(cl::remix_told(info).bots == "q3");
+  CHECK(cl::remix_parts(s) != cl::remix_parts(cl::RemixSettings{}));
+  cl::RemixFiles own;
+  own.state.on = true;
+  CHECK(!cl::remix_dress(own, s, "q3") || own.bots.empty());  // its own bots in Quake III Arena
+  CHECK(own.bots.empty());
+
+  CHECK(cl::is_remix_rule("cr_bots"));
+  CHECK(cl::is_remix_rule("fs_basedir_q3"));
+  const std::map<std::string, std::string> rules = {{"fs_basedir_q3", "/games/quake3"}};
+  CHECK(cl::remix_install(rules, "q3") == "/games/quake3");
+  CHECK(cl::remix_install(rules, "q2").empty());
+  CHECK(cl::remix_install(rules, "").empty());
+}
+
+// The guests open only where their game lends a mind and is installed; otherwise the seats keep
+// the match's own bots, with a line saying why.
+TEST(guest_bots_open_only_from_an_install) {
+  bt::BotSeats b;
+  std::string said;
+  CHECK(bt::bot_guest_open(b, "", "", nullptr, said));
+  CHECK(b.guest_game.empty() && !b.guest_files.read);
+  CHECK(!bt::bot_guest_open(b, "q1", "/nowhere", nullptr, said));  // no guest mind of its own
+  CHECK(!said.empty());
+  said.clear();
+  CHECK(!bt::bot_guest_open(b, "q3", "", nullptr, said));
+  CHECK(said.find("installed") != std::string::npos);
+  said.clear();
+  CHECK(!bt::bot_guest_open(b, "q3", "/nowhere/at/all", nullptr, said));
+  CHECK(!said.empty());
+  CHECK(b.guest_game.empty() && !b.guest_files.read);
 }
 
 }  // namespace
