@@ -737,10 +737,10 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.player.figure | the player's figure | the chosen figure drawn whole, turning to the mouse, with its weapon | missing | rank 3: ours shows the figure's head picture (`docs/goals/M74g.md`) |
 | menu.player.model | `MODEL` | opens PLAYER MODEL | done | P (MODEL and SKIN rows on the same page, `games/shooters_edge/q3/menu/q3_figures.cpp`) |
 | menu.player.back | `BACK` | back, the changes kept | done | P |
-| menu.model.page | `PLAYER MODEL` | a grid of every figure's and skin's head picture, sixteen a page, with arrows | missing | rank 3: ours picks the figure and the skin as two rows of names; no grid |
+| menu.model.page | `PLAYER MODEL` | a grid of every figure's and skin's head picture, sixteen a page, with arrows | done | `games/shooters_edge/q3/menu/q3_model_page.cpp`: PLAYER MODEL from PLAYER SETTINGS, every figure and skin by its head, sixteen a page in SELECT BOT's grid with the arrows, the worn head large beside it |
 | menu.model.names | the picked model's and skin's names, the player's name | beside the figure | done | P (the two rows read the names) |
 | menu.model.figure | the picked figure drawn whole | beside the grid; `LOW MEMORY` when it cannot be shown | missing | rank 3: the head picture stands for it |
-| menu.model.writes | what a pick writes | `model`, `headmodel`, `team_model` and `team_headmodel` together | missing | rank 3: ours writes `model` alone |
+| menu.model.writes | what a pick writes | `model`, `headmodel`, `team_model` and `team_headmodel` together | done | `games/shooters_edge/menu/figures.hpp` `FigureBook::also`: a pick writes `model` and, for Quake III (`q3_figures.cpp`), `headmodel`, `team_model`, `team_headmodel` the same |
 | menu.controls.page | `CONTROLS` | the keys and the mouse | done | P (the `input` page, then CUSTOMIZE CONTROLS in S) |
 | menu.controls.tabs | `LOOK` / `MOVE` / `SHOOT` / `MISC` | four lists of actions | missing | rank 3: ours is one list |
 | menu.controls.figure | the figure acting | the player's figure plays each action as its row is lit | missing | rank 3: not drawn |

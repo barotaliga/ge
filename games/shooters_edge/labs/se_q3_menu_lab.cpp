@@ -33,6 +33,7 @@
 #include "shooters_edge/q3/menu/q3_error_box.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
+#include "shooters_edge/q3/menu/q3_model_page.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "shooters_edge/q3/menu/q3_postgame.hpp"
 #include "ui/raster.hpp"
@@ -291,6 +292,15 @@ const Scene kScenes[] = {
      "head; the place's own bot marked, the bots already seated elsewhere named in red.",
      "Major's head is marked as the place's; Grunt's name is red; the heads' focus ring pulses "
      "red (faint at this moment, Doom's); the arrows and ACCEPT under the grid."},
+    {"playermodel",
+     {"options", "setup", "playermodel"},
+     "pick3",
+     false,
+     false,
+     "PLAYER MODEL BY HEAD",
+     "PLAYER SETTINGS' PLAYER MODEL: every figure in every skin the packs hold a head of, four by "
+     "four, the worn one marked and shown large beside the grid with its name and skin.",
+     "The first sixteen heads, Anarki's first; Sarge (worn, nothing set) large at the right."},
     {"addbots",
      {"game", "addbots"},
      "bot",
@@ -483,6 +493,10 @@ void run(gl::Lab& lab) {
       shown.seated = {"Grunt"};
       if (ui::Item* prev = heads->find("prev")) prev->disabled = true;
     }
+    // PLAYER MODEL's heads, as the page fills them from the packs (no figure set: Sarge worn).
+    if (ui::Page* models = menu.page("playermodel");
+        models != nullptr && std::string_view(s.id) == "playermodel")
+      sm::q3_fill_model_page(sm::Host{.files = have_pack ? &files : nullptr}, *models);
     // GAME SERVER's bots, as `fill_host_bots` sets them for a team deathmatch.
     if (ui::Page* bots = menu.page("hostbots"); bots != nullptr) {
       const char* const start[] = {"Grunt", "Major", "Visor", "----", "----", "Sarge",

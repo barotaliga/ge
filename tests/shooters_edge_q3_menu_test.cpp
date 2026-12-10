@@ -332,6 +332,10 @@ TEST(the_player_page_picks_a_figure_and_its_skin_from_the_packs_head_pictures) {
   std::string model = "visor/blue";
   w.con.cvars().bind(
       {.name = "model", .fallback = "visor/blue", .kind = ge::console::CvarKind::text}, &model);
+  std::string head, team, team_head;
+  for (auto [name, at] : {std::pair{"headmodel", &head}, std::pair{"team_model", &team},
+                          std::pair{"team_headmodel", &team_head}})
+    w.con.cvars().bind({.name = name, .kind = ge::console::CvarKind::text}, at);
   sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
   Menu m = sm::build_menu(sm::q3_menu());
   sm::refresh(m, host);
@@ -346,11 +350,53 @@ TEST(the_player_page_picks_a_figure_and_its_skin_from_the_packs_head_pictures) {
   right.right = true;
   for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
   CHECK(model == "visor/red");
+  // The pick is the head and the team's figure too.
+  CHECK(head == "visor/red" && team == "visor/red" && team_head == "visor/red");
   CHECK(m.focus("model"));
   MenuInput left;
   left.left = true;
   for (const MenuEvent& e : m.input(left)) sm::apply_event(e, m, host);
   CHECK(model == "sarge");  // a new figure in its first skin, written as the figure alone
+}
+
+// PLAYER MODEL: every figure in every skin by its head, the worn one shown; a head picked is worn
+// as the figure, its head and the team's figure at once.
+TEST(the_player_model_page_lists_every_figure_by_its_head_and_wears_the_one_picked) {
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"models/players/visor/icon_default.tga", {1}},
+      {"models/players/visor/icon_red.tga", {1}},
+      {"models/players/sarge/icon_default.tga", {1}},
+      {"models/players/sarge/icon_krusade.tga", {1}}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+  World w;
+  std::string model, head, team, team_head;
+  w.con.cvars().bind(
+      {.name = "model", .fallback = "visor/red", .kind = ge::console::CvarKind::text}, &model);
+  for (auto [name, at] : {std::pair{"headmodel", &head}, std::pair{"team_model", &team},
+                          std::pair{"team_headmodel", &team_head}})
+    w.con.cvars().bind({.name = name, .kind = ge::console::CvarKind::text}, at);
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
+  Menu m = sm::build_menu(sm::q3_menu());
+  CHECK(m.open("setup") && m.focus("playermodel"));
+  MenuInput enter;
+  enter.accept = true;
+  for (const MenuEvent& e : m.input(enter)) sm::apply_event(e, m, host);
+  sm::refresh(m, host);
+  CHECK(m.top().id == "playermodel");
+  const sm::Q3BotsShown& shown = sm::q3_models_shown();
+  CHECK(shown.picked == "visor/red" && !shown.names);
+  CHECK(shown.picked_head == "models/players/visor/icon_red");
+  CHECK(item(m, "playermodel", "pick1")->text == "sarge" &&
+        item(m, "playermodel", "pick2")->text == "sarge/krusade" &&
+        item(m, "playermodel", "pick4")->text == "visor/red");
+  CHECK(item(m, "playermodel", "pick5")->disabled && item(m, "playermodel", "next")->disabled);
+  sm::apply_event({.kind = EventKind::activated, .page = "playermodel", .item = "pick2"}, m, host);
+  CHECK(model == "sarge/krusade" && head == model && team == model && team_head == model);
+  CHECK(shown.picked == "sarge/krusade");
 }
 
 // A 2 x 2 picture, 32 bits a pixel, uncompressed, its first row the top one.

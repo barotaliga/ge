@@ -11,6 +11,7 @@
 // ge:test tests/shooters_edge_menu_figures_test.cpp
 #pragma once
 
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -35,13 +36,16 @@ std::pair<std::string, std::string> split_look(std::string_view skin);
 // when it names none. `bare_model`: a value with no skin names a model in its first skin, and the
 // first skin is written as the model alone. `picture`: the file (no extension) of the still
 // picture a model in a skin is shown by on the page, for a game whose figures the page does not
-// draw live. A table with no book reads `player_figures` into `skin`.
+// draw live. `also`: the other settings a pick writes the same words to (a game that keeps the
+// head and the team's figure apart, picked together on this page). A table with no book reads
+// `player_figures` into `skin`.
 struct FigureBook {
   std::vector<Figure> (*read)(const ge::vfs::SearchPath& files) = nullptr;
   std::string_view setting;
   std::string_view model, skin;
   bool bare_model = false;
   std::string (*picture)(std::string_view model, std::string_view skin) = nullptr;
+  std::span<const std::string_view> also = {};
 };
 const FigureBook& players_folder_book();
 // The model and skin `value` names by `book`'s rules.
