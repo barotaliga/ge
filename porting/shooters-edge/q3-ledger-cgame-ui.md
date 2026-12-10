@@ -255,7 +255,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.footsplash | footstep in shallow water | one of four splashes | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.footwade | wading | one of four splashes | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.swim | swimming stroke | one of four splashes | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
-| ev.step | a step up of 4, 8, 12 or 16 units | the player's own eye glides up the step over 200 ms, 32 units at most, in a live game only | missing | rank 3: verify: the run ahead glides a correction away (`games/shooters_edge/q3/net/q3_predict.hpp`), but a stair is not smoothed by these events |
+| ev.step | a step up of 4, 8, 12 or 16 units | the player's own eye glides up the step over 200 ms, 32 units at most, in a live game only | done | `q3_hear_ahead` (q3_demo_play.cpp) starts a step glide when the run ahead steps up (`q3_step_rise`, 32 at most with what is left); `q3_eye_glide` lowers the eye run ahead by what is left over 200 ms; a recording or a snapshot eye has none |
 | ev.fall-short | a short fall | the landing sound; the player's own eye dips 8 units | done | T, the sound (`q3_event_sounds.cpp`), the dip (view.land) |
 | ev.fall-medium | a medium fall | the figure's full-health pain cry; the eye dips 16 units | done | T, the sound and the dip (view.land) |
 | ev.fall-far | a far fall | the figure's fall cry, and no pain cry right after; the eye dips 24 units | missing | rank 3: the sound is played and the eye dips (view.land); the pain cry right after is not held back |
@@ -529,7 +529,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.bob | the stride in the view | the eye rises and the view tilts with each step and with speed (`cg_bob*`, `cg_run*`) | done | the stride and the run's tilt laid on the view and the eye (`q3_view_motion`; q3_demo_play.cpp, and every frame off the run ahead in q3_remote.cpp); the shared rig's own bob is off for this game (client/demo_eyes.cpp) |
 | view.damage | the blow in the view | the view kicks in pitch and roll away from a blow, more at low health | done | `q3_blow`: 5..10 degrees by the damage and the health, out over 100 ms and back over 400 ms, read off the state's blow count |
 | view.land | the landing dip | the eye dips after a fall and comes back over 450 ms | done | T, `q3_land_dip` (`q3/defs/q3_held.hpp`): a snapshot's eye (`q3_demo_play.cpp`) and the eye run ahead (`q3_land_eye`, `q3/net/q3_remote.cpp`); the held weapon dips a quarter more |
-| view.duck | crouching | the eye's height change is spread over 100 ms | missing | rank 3: verify: the eye steps to the new height |
+| view.duck | crouching | the eye's height change is spread over 100 ms | done | a crouch or standing up glides the eye over 100 ms (`q3_glide_left`): the snapshot eye in `read_snapshot`, the eye run ahead in `q3_eye_glide` |
 | view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
 | view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | missing | rank 3: not held |

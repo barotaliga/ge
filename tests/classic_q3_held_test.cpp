@@ -59,6 +59,13 @@ TEST(a_hard_landing_sinks_the_view_for_150_ms_and_gives_it_back_over_300) {
   CHECK(gc::q3_land_dip(-16, 450) == 0 && gc::q3_land_dip(-16, 2000) == 0);
 }
 
+TEST(a_glide_gives_its_change_back_evenly_and_a_step_rises_four_units_an_event) {
+  CHECK(gc::q3_glide_left(16, 0, 200) == 16 && gc::q3_glide_left(16, 50, 200) == 12);
+  CHECK(gc::q3_glide_left(16, 200, 200) == 0 && gc::q3_glide_left(16, -5, 200) == 0);
+  CHECK(gc::q3_step_rise(gc::kQ3EvStep4) == 4 && gc::q3_step_rise(gc::kQ3EvStep16) == 16);
+  CHECK(gc::q3_step_rise(gc::kQ3EvFallShort) == 0);
+}
+
 TEST(a_single_shot_flashes_for_a_fiftieth_of_a_second_and_a_steady_weapon_while_it_fires) {
   CHECK(gc::q3_flash_shown(gc::kQ3Machinegun, false, 0));
   CHECK(gc::q3_flash_shown(gc::kQ3RocketLauncher, false, 20));
