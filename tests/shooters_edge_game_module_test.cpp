@@ -11,6 +11,7 @@
 
 #include "brush/map.hpp"
 #include "check.hpp"
+#include "net/address.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -118,6 +119,33 @@ TEST(a_modules_tv_with_neither_server_nor_recording_says_what_to_give) {
   CHECK(tv.node == nullptr);
   CHECK(next.find("--server=") != std::string::npos);
   CHECK(m->tv_port == 27911);
+}
+
+// Quake's row opens its own TV node (a server's stream port relayed) and routes a forward's
+// clients by their connect, so the TV program and the forward name no game.
+TEST(quakes_row_opens_its_tv_relay_and_routes_the_forward) {
+  const shooters_edge::net::NetModule* m = shooters_edge::net::net_module("q1");
+  CHECK(m != nullptr);
+  if (m == nullptr) return;
+  shooters_edge::net::ModuleTv tv;
+  std::string said, error, next;
+  CHECK(!m->tv_open(shooters_edge::net::TvOpen{}, tv, said, error, next));
+  CHECK(next.find("--server=") != std::string::npos);
+  shooters_edge::net::TvOpen o;
+  o.bind = ge::net::ipv4(127, 0, 0, 1, 0);
+  o.has_server = true;
+  o.server = ge::net::ipv4(127, 0, 0, 1, 1);
+  CHECK(m->tv_open(o, tv, said, error, next));
+  CHECK(tv.node != nullptr && said.find("relaying 127.0.0.1:1") != std::string::npos);
+  if (tv.node != nullptr) {
+    CHECK(tv.status(tv.node).find("tv: viewers 0") != std::string::npos);
+    tv.close(tv.node);
+  }
+  const shooters_edge::net::ModuleForward& f = m->forward;
+  CHECK(f.port == 30000 && f.face_new != nullptr && f.attach != nullptr);
+  void* face = f.face_new();
+  CHECK(f.counts(face) == "accepted 0, refused 0");
+  f.face_free(face);
 }
 
 // The client's table: a build of every game has Quake II's row, which answers a gun's flash.

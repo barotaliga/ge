@@ -870,6 +870,76 @@ TEST(a_mine_sticks_arms_and_bursts_on_whom_it_finds_but_spares_its_owner) {
         m.g.ents[1].health < 100);
 }
 
+std::string powers_map() {
+  return std::string(kArena) + R"({
+"classname" "item_guard"
+"origin" "0 -400 24"
+}
+{
+"classname" "item_scout"
+"origin" "-400 -400 24"
+}
+{
+"classname" "item_ammoregen"
+"origin" "400 -400 24"
+}
+)";
+}
+
+TEST(a_persistent_power_is_held_one_at_a_time_and_stands_again_when_its_holder_dies) {
+  Match m;
+  m.g.set.team_arena = true;
+  m.start(powers_map());
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  const int32_t guard = sv::q3_find_class(m.g, -1, "item_guard");
+  const int32_t scout = sv::q3_find_class(m.g, -1, "item_scout");
+  CHECK(guard >= 0 && scout >= 0);
+  // The guard: health, its most and armour all doubled.
+  m.place(0, m.g.ents[guard].r.origin, 0);
+  m.frame(2);
+  const gc::Q3PlayerState& anna = m.g.clients[0].ps;
+  CHECK(gc::q3_persistent_of(anna.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerGuard);
+  CHECK(anna.stats[gc::kQ3StatMaxHealth] == 200 && anna.stats[gc::kQ3StatArmor] == 200);
+  CHECK(m.g.ents[0].health >= 199 && m.g.ents[guard].r.contents == 0);
+  CHECK(anna.powerups[gc::kQ3PowerGuard] == m.g.level.time);
+  // One at a time: the scout stays where it is.
+  m.place(0, m.g.ents[scout].r.origin, 0);
+  m.frame(2);
+  CHECK(m.g.ents[scout].r.contents == gc::kQ3Trigger);
+  // Bo takes it: no armour, half again as fast.
+  m.place(0, {200, 200, 24}, 0);
+  m.place(1, m.g.ents[scout].r.origin, 0);
+  m.frame(2);
+  const gc::Q3PlayerState& bo = m.g.clients[1].ps;
+  CHECK(gc::q3_persistent_of(bo.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerScout);
+  CHECK(bo.stats[gc::kQ3StatArmor] == 0 && bo.speed == 480);
+  // Anna dies: her guard stands at its place again, and she is plain again when she is back.
+  sh::Vec3f up{0, 0, 1};
+  sv::q3_damage(
+      m.g, m.g.ents[0],
+      {.damage = 1000, .means = gc::kQ3MeansRailgun, .inflictor = 1, .attacker = 1, .dir = &up});
+  CHECK(anna.stats[gc::kQ3StatPersistent] == 0 && m.g.ents[guard].r.contents == gc::kQ3Trigger);
+}
+
+TEST(the_ammo_regen_grows_rounds_back_and_quickens_the_weapon) {
+  Match m;
+  m.g.set.team_arena = true;
+  m.start(powers_map());
+  m.join(0, "Anna");
+  m.frame(4);
+  const int32_t regen = sv::q3_find_class(m.g, -1, "item_ammoregen");
+  m.place(0, m.g.ents[regen].r.origin, 0);
+  m.frame(2);
+  gc::Q3PlayerState& anna = m.g.clients[0].ps;
+  CHECK(gc::q3_persistent_of(anna.stats[gc::kQ3StatPersistent]) == gc::kQ3PowerAmmoRegen);
+  anna.ammo[gc::kQ3RocketLauncher] = 0;
+  anna.ammo[gc::kQ3Machinegun] = 48;
+  m.frame(40);  // two seconds: a rocket every 1.75 s, four bullets a second up to 50
+  CHECK(anna.ammo[gc::kQ3RocketLauncher] == 1 && anna.ammo[gc::kQ3Machinegun] == 50);
+}
+
 TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
   Match m;
   m.g.set.cheats = true;

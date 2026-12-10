@@ -56,5 +56,7 @@ int32_t q3_find_item(Q3ItemKind kind, int32_t tag, bool team_arena = false);
 
 // The holdable a player state's holdable stat names (a row's index), or kQ3HoldNone.
 int32_t q3_holdable_of(int32_t item_index);
+// The persistent power a player state's persistent stat names (a row's index), or kQ3PowerNone.
+int32_t q3_persistent_of(int32_t item_index);
 
 }  // namespace ge::classic

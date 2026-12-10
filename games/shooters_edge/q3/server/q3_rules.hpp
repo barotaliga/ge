@@ -307,6 +307,17 @@ Q3Ent& q3_launch_on(Q3Game& g, Q3Ent& owner, int32_t weapon, const gc::Q3Traject
 // A missile's time is up in the air: it goes off where it is.
 void q3_missile_time_out(Q3Game& g, Q3Ent& m);
 
+// TEAM ARENA'S PERSISTENT POWERS (q3_team_arena_powers.cpp).
+
+// `taker` takes the persistent power `power`: the seconds until it is back (never).
+int32_t q3_take_persistent(Q3Game& g, Q3Ent& power, Q3Ent& taker);
+// A dying or leaving player's persistent power stands at its place again.
+void q3_drop_persistent(Q3Game& g, Q3Ent& player);
+// The ammo regen's rounds grown back over `msec`.
+void q3_regrow_ammo(Q3Client& c, int32_t msec);
+// The most health a dealer's handicap scales his blows by (the guard's halved).
+int32_t q3_dealer_most(const gc::Q3PlayerState& ps);
+
 // TEAM ARENA'S WEAPONS (q3_team_arena_arms.cpp): the nailgun's nails and the proximity mines.
 
 void q3_fire_nails(Q3Game& g, Q3Ent& by, sh::Vec3f muzzle, const sh::ViewAxes& aim, float harm);

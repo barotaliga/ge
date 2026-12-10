@@ -18,8 +18,12 @@
 //   topping its ammunition up to the weapon's amount (one round if already above it; the full
 //   amount when dropped by a player or in team deathmatch); a timed power adds its seconds to
 //   what is left; one holdable at a time. Each answers the seconds until the item returns.
+//   Team Arena's persistent powers: one at a time, and only by the side the map gives it to;
+//   it stays with the taker until he dies (it never comes back by time). The scout takes no
+//   armour; under the guard armour and health stop at the player's most.
 // - **A second** (`q3_second`): health above the most drains by 1, armour above it too; the
-//   regeneration power instead adds 15 up to 1.1 × the most, then 5 up to twice it.
+//   regeneration power instead adds 15 up to 1.1 × the most, then 5 up to twice it. The guard
+//   regenerates the same way toward half the most (which it doubled).
 // - **A spawn** (`q3_spawn_loadout`): the gauntlet and the machinegun with 100 rounds (50 in team
 //   deathmatch), health 25 above the most.
 //
@@ -169,6 +173,7 @@ inline ge::shooter::Vec3f q3_blast_dir(ge::shooter::Vec3f origin, ge::shooter::V
 }
 
 // The seconds until a picked-up item returns.
+inline constexpr int32_t kQ3ReturnNever = -1;  // a persistent power: back only when its taker dies
 inline constexpr int32_t kQ3ReturnArmour = 25, kQ3ReturnHealth = 35, kQ3ReturnAmmo = 40,
                          kQ3ReturnHoldable = 60, kQ3ReturnMegaHealth = 35, kQ3ReturnPower = 120,
                          kQ3ReturnWeapon = 5, kQ3ReturnWeaponTeam = 30;  // the last two: settings
@@ -188,14 +193,19 @@ inline bool q3_touches_item(const Q3PlayerState& ps, ge::shooter::Vec3f item) {
   return true;
 }
 
+// Which sides may take a persistent power (its entity's `generic1`, the map's spawn flags).
+inline constexpr int32_t kQ3ForRedOnly = 2, kQ3ForBlueOnly = 4;
+
 // Whether the player may pick the item of row `item_index` up; `dropped` tells a flag lying
-// where it fell from one at its base. The server's rule and the client's prediction of it.
+// where it fell from one at its base; `sides` a persistent power's kQ3For bits. The server's rule
+// and the client's prediction of it.
 inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
-                        const Q3PlayerState& ps) {
+                        const Q3PlayerState& ps, int32_t sides = 0) {
   const auto items = q3_items(true);  // every base row at its own number, the pack's after
   if (item_index < 1 || item_index >= static_cast<int32_t>(items.size())) return false;
   const Q3Item& item = items[static_cast<size_t>(item_index)];
   const int32_t most = ps.stats[kQ3StatMaxHealth];
+  const int32_t held = q3_persistent_of(ps.stats[kQ3StatPersistent]);
   switch (item.kind) {
     case kQ3ItemWeapon:
     case kQ3ItemPowerup:
@@ -203,10 +213,18 @@ inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
     case kQ3ItemAmmo:
       return ps.ammo[item.tag] < kQ3AmmoMost;
     case kQ3ItemArmor:
-      return ps.stats[kQ3StatArmor] < most * 2;
+      if (held == kQ3PowerScout) return false;
+      return ps.stats[kQ3StatArmor] < (held == kQ3PowerGuard ? most : most * 2);
     case kQ3ItemHealth:
-      if (item.quantity == 5 || item.quantity == 100) return ps.stats[kQ3StatHealth] < most * 2;
+      if (held != kQ3PowerGuard && (item.quantity == 5 || item.quantity == 100))
+        return ps.stats[kQ3StatHealth] < most * 2;
       return ps.stats[kQ3StatHealth] < most;
+    case kQ3ItemPersistantPowerup: {
+      if (ps.stats[kQ3StatPersistent]) return false;
+      const int32_t team = ps.persistant[kQ3PersTeam];
+      if ((sides & kQ3ForRedOnly) && team != kQ3TeamRed) return false;
+      return !(sides & kQ3ForBlueOnly) || team == kQ3TeamBlue;
+    }
     case kQ3ItemTeam:
       if (game_type == kQ3GameOneFlag) {
         // The one flag always; the other side's flag only while carrying the one flag.
@@ -277,13 +295,15 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
       q3_add_ammo(ps, item.tag, amount);
       return kQ3ReturnAmmo;
     case kQ3ItemArmor: {
-      const int32_t most = ps.stats[kQ3StatMaxHealth] * 2;
+      const bool guard = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard;
+      const int32_t most = ps.stats[kQ3StatMaxHealth] * (guard ? 1 : 2);
       ps.stats[kQ3StatArmor] += item.quantity;
       if (ps.stats[kQ3StatArmor] > most) ps.stats[kQ3StatArmor] = most;
       return kQ3ReturnArmour;
     }
     case kQ3ItemHealth: {
-      const bool over = item.quantity == 5 || item.quantity == 100;
+      const bool guard = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard;
+      const bool over = !guard && (item.quantity == 5 || item.quantity == 100);
       const int32_t most = over ? ps.stats[kQ3StatMaxHealth] * 2 : ps.stats[kQ3StatMaxHealth];
       health += amount;
       if (health > most) health = most;
@@ -298,6 +318,9 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
     case kQ3ItemHoldable:
       ps.stats[kQ3StatHoldable] = item_index;
       return kQ3ReturnHoldable;
+    case kQ3ItemPersistantPowerup:  // what each does to the taker's most is the rules'
+      ps.stats[kQ3StatPersistent] = item_index;
+      return kQ3ReturnNever;
     default:
       return 0;
   }
@@ -307,16 +330,21 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
 // sound plays).
 inline bool q3_second(Q3PlayerState& ps, int32_t& health) {
   const int32_t most = ps.stats[kQ3StatMaxHealth];
+  // Toward what the health grows back: the guard's half of its doubled most, the regeneration
+  // power's whole most; 0: it does not.
+  const int32_t grows_to = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard ? most / 2
+                           : ps.powerups[kQ3PowerRegeneration]                            ? most
+                                                                                          : 0;
   bool regen = false;
-  if (ps.powerups[kQ3PowerRegeneration]) {
-    if (health < most) {
+  if (grows_to) {
+    if (health < grows_to) {
       health += 15;
-      const float cap = static_cast<float>(most) * 1.1f;
+      const float cap = static_cast<float>(grows_to) * 1.1f;
       if (static_cast<float>(health) > cap) health = static_cast<int32_t>(cap);
       regen = true;
-    } else if (health < most * 2) {
+    } else if (health < grows_to * 2) {
       health += 5;
-      if (health > most * 2) health = most * 2;
+      if (health > grows_to * 2) health = grows_to * 2;
       regen = true;
     }
   } else if (health > most) {

@@ -64,6 +64,8 @@ bool q3_read_status(const uint8_t* data, size_t size, gn::ServerInfo& out) {
   out.name = q3_info_value(info, "sv_hostname");
   out.map = q3_info_value(info, "mapname");
   out.game = q3_info_value(info, "game");
+  // A mod names itself in `gamename` when its server does not say the folder.
+  if (out.game.empty()) out.game = q3_info_value(info, "gamename");
   if (out.game == "baseq3") out.game.clear();
   out.mode = mode_of(server::q3_read_int(q3_info_value(info, "g_gametype")));
   out.max_players = server::q3_read_int(q3_info_value(info, "sv_maxclients"));
