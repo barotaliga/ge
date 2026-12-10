@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <string>
+#include <unordered_map>
 #include <utility>
 
 #include "assets/image.hpp"
@@ -50,6 +52,49 @@ constexpr double kThingsLightReach = 0.5;
 bool is_flame(const br::Material& m) {
   const std::string_view name = m.name;
   return name.starts_with("textures/sfx/") && name.find("flame") != std::string_view::npos;
+}
+
+// A FLAME'S PACE BY ITS SIZE: a fire flickers slower the bigger it is (as one over the root of
+// its size), and the maps play the same eight pictures on a torch's flame and on a pit of fire
+// five times as tall. `flame` is the pace of a flame kTorchTall units tall; a taller one is slowed
+// by the root of the ratio, never below the scripted pace while `flame` is above it, so
+// r_fire_speed 1 plays every flame as scripted.
+constexpr float kTorchTall = 48;
+
+float flame_pace_of(float flame, float tall) {
+  if (!(tall > kTorchTall)) return flame;
+  const float sized = flame * std::sqrt(kTorchTall / tall);
+  return std::max(sized, std::min(flame, 1.0f));
+}
+
+// Each flame material's height on the map: the median of its faces' heights, units; a material
+// on no face of the map is not listed.
+std::unordered_map<std::string, float> flame_heights(std::span<const uint8_t> file) {
+  std::unordered_map<std::string, float> out;
+  br::Map map;
+  std::string error;
+  if (!br::read_bsp(file, &map, &error)) return out;
+  std::unordered_map<std::string, std::vector<float>> tall;
+  for (const br::Surface& s : map.surfaces) {
+    if (s.texture >= map.textures.size() || s.count == 0) continue;
+    std::string name = map.textures[s.texture].name;
+    std::ranges::transform(name, name.begin(),
+                           [](char c) { return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c; });
+    if (!name.starts_with("textures/sfx/") || name.find("flame") == std::string::npos) continue;
+    float low = 1e30f, high = -1e30f;
+    for (uint32_t k = s.first; k < s.first + s.count && k < map.indices.size(); ++k) {
+      const uint32_t v = map.indices[k];
+      if (v >= map.vertices.size()) continue;
+      low = std::min(low, map.vertices[v].pos[2]);
+      high = std::max(high, map.vertices[v].pos[2]);
+    }
+    if (high >= low) tall[name].push_back(high - low);
+  }
+  for (auto& [name, heights] : tall) {
+    std::ranges::nth_element(heights, heights.begin() + std::ptrdiff_t(heights.size() / 2));
+    out[name] = heights[heights.size() / 2];
+  }
+  return out;
 }
 
 float modern_pace(const br::Material& m, float flame) {
@@ -116,12 +161,17 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   r->pictures = cc::map_textures(files, name, file, r->store, !classic);
   br::MaterialOptions options;
   options.merge_add = !classic;  // the classic renderer multiplies two layers, never adds them
+  // Kept by the book's pace with it: a material may be looked up after this read.
+  const auto flame_of = [heights = flame_heights(file), flame_pace](const br::Material& m) {
+    const auto at = heights.find(m.name);
+    return flame_pace_of(flame_pace, at == heights.end() ? 0.0f : at->second);
+  };
   if (classic)
-    options.pace_of = [flame_pace](const br::Material& m) {
-      return is_flame(m) ? flame_pace : 1.0f;
+    options.pace_of = [flame_of](const br::Material& m) {
+      return is_flame(m) ? flame_of(m) : 1.0f;
     };
   else
-    options.pace_of = [flame_pace](const br::Material& m) { return modern_pace(m, flame_pace); };
+    options.pace_of = [flame_of](const br::Material& m) { return modern_pace(m, flame_of(m)); };
   r->set = cc::open_materials(files, options);
   return r;
 }
