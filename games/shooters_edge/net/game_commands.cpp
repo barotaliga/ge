@@ -67,7 +67,7 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
                   "JOIN A GAME always asks (sb_servers).",
                   [&r](Con& c, const Args&) { c.print(keep_favourite(c, r)); });
   con.set_command_related("sb_favourite", "sb_servers");
-  // The server settings page's sheet (qw_remote_sheet.hpp): the window's own match server's read in
+  // The server settings page's sheet (remote_sheet.hpp): the window's own match server's read in
   // process, else the server joined's.
   r.sheet.local = [&l, &r](ge::server::SettingsSheet& out) {
     if (r.active || !l.match || l.match->game == nullptr || l.match->game->sheet == nullptr)

@@ -151,7 +151,7 @@ Q3Remote& q3_remote(Remote& r) { return *static_cast<Q3Remote*>(remote_state(r, 
 
 const Q3Remote& q3_remote(const Remote& r) { return q3_remote(const_cast<Remote&>(r)); }
 
-std::string q3_user_info(const ClientConfig& cfg) {
+std::string q3_user_info(const JoinConfig& cfg) {
   std::string info;
   const std::string figure = cfg.model.empty() ? std::string("sarge") : cfg.model;
   q3_info_set(info, "name", cfg.name);
@@ -297,7 +297,7 @@ double drawn_share(Q3Remote& q, double arrived_s, double now_s) {
 
 }  // namespace
 
-void q3_remote_start(Remote& r, const ClientConfig& cfg) {
+void q3_remote_start(Remote& r, const JoinConfig& cfg) {
   Q3Remote& q = q3_remote(r);
   std::shared_ptr<Q3Sweep> sweep = std::move(q.sweep);  // a sweep outlives the join
   q = Q3Remote{};

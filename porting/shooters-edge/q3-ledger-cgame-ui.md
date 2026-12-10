@@ -219,7 +219,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.scores | `scores <count> <red> <blue> <14 numbers a player>` | the scoreboard's lines: client, score, ping, minutes, flags, the powers held, accuracy, the five award counts, perfect, captures | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (client, score, ping, minutes and the powers are kept; the board draws those) |
 | sc.tinfo | `tinfo <count> <6 numbers a mate>` | team mates' place, health, armour, weapon and powers for the team overlay | done | games/shooters_edge/q3/client/q3_demo_play.cpp |
 | sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`restart`: effects cleared, the limits' warnings said again, the fight called), `q3_game_screen.cpp` (the centred line) |
-| sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | missing | rank 3: not read |
+| sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | done | games/shooters_edge/q3/client/q3_demo_play.cpp (drawn after the shader state's swaps; a material not named by the map's entities is not loaded for it) |
 | sc.loaddefered | `loaddefered` | load the figures put off | not-taken | our design: our loader reads a newcomer's figure without a stall, so nothing is put off (Niclas 12-10) |
 | sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | done | `Q3DemoView::level_shot` set by the word, cleared by a new level; `Q3GameScreen` draws no HUD while it is set |
 | sc.unknown | any other word | prints "Unknown client game command: <word>" | done | printed (`games/shooters_edge/q3/client/q3_demo_play.cpp`); the connection's own words and the quiet ones listed here are not |
@@ -238,7 +238,7 @@ The words the client's game answers itself, then the words it only registers for
 | cs.level_start | config string 21 | the match clock's zero | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.intermission | config string 22 | the level has ended (the announcer falls silent) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (told by the player's move type instead) |
 | cs.flagstatus | config string 23 | each flag at base, taken or dropped | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
-| cs.shaderstate | config string 24 | the materials remapped so far, for a client that joins late | missing | rank 3: with `sc.remapshader`, row M96e (Team Arena) |
+| cs.shaderstate | config string 24 | the materials remapped so far, for a client that joins late | done | games/shooters_edge/classic/app/q3_map_places.cpp, games/shooters_edge/client/world_materials.cpp |
 | cs.models | config strings 32 to 287 | the level's named models | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.sounds | config strings 288 to 543 | the level's named sounds (a name starting with `*` is a figure's own voice) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.players | config strings 544 on | a player: name, team, figure, head, two colours, bot skill, handicap, wins, losses, task, leader | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (name, team, figure, colours, skill, handicap, wins, losses; the task and leader are the overlay's, missing with it) |

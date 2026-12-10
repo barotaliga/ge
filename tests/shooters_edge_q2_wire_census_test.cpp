@@ -286,7 +286,7 @@ TEST(a_window_joined_to_a_q2_server_of_many_slots_holds_its_cheats) {
     return std::vector<uint8_t>{1};
   };
   remote.ignore.con = &con;
-  cn::ClientConfig cfg;
+  cn::JoinConfig cfg;
   cfg.name = "eve";
   cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
   std::vector<std::string> said;

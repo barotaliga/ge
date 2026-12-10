@@ -58,6 +58,9 @@ struct Play final : DemoModuleState {
   // announcer are not (q3_hosted_sounds.hpp).
   bool hosted = false;
   std::string long_string;  // a long config string's pieces so far
+  // The swaps the server told by word (`remapShader from to time`), in the shader state's form,
+  // drawn after the shader state's own.
+  std::string said_swaps;
   // Each entity's event as last seen (0: none, or the entity was out of the snapshot), so an
   // event is acted on once.
   std::array<int32_t, gc::kQ3MaxEntities> event = {};
@@ -391,6 +394,8 @@ void take_command(Demo& d, Play& p, std::string text) {
     restart(s, p);
   else if (words[0] == "clientLevelShot")
     p.level_shot = true;
+  else if (words[0] == "remapShader" && words.size() == 4)
+    p.said_swaps += words[1] + "=" + words[2] + ":" + words[3] + "@";
   else if (words[0] == "postgame")  // the single-player report, for the window's console
     d.stuffed.push_back(text);
   else if (!p.hosted && !known_word(words[0]))
@@ -790,6 +795,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
     view->team_vote_no = number(kQ3CsTeamVoteNo + side);
     view->team_vote_text = words[size_t(kQ3CsTeamVoteText) + size_t(side)];
   }
+  view->material_swaps = words[size_t(kQ3CsShaderState)] + p.said_swaps;
   // The flags' states are two digits, red's then blue's.
   const std::string& flags = words[size_t(kQ3CsFlagStatus)];
   if (flags.size() >= 2) {

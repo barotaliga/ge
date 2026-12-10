@@ -62,8 +62,8 @@ struct UiItem {
   float uv[4];
   float ink[4];
   float shape[4];  // radius, feather, border, opacity
-  uint32_t
-      info[4];  // kind, paint index, a box: sliced, nearest / a polygon: first point, its count
+  // kind, paint index, a box: sliced, nearest and add bits / a polygon: first point, its count
+  uint32_t info[4];
   float turn[4];
   float src[4];
   float dst[4];

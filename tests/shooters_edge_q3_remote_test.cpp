@@ -29,8 +29,8 @@
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/net/window_words.hpp"
-#include "shooters_edge/q1/net/qw_remote_sheet.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
@@ -189,7 +189,7 @@ struct Session {
     remote.game = [] { return net_module("q3"); };
     if (with_packs) remote.packs_from = &files.vfs;
     if (with_packs) remote.pure_files = &files.pure;
-    ClientConfig cfg;
+    JoinConfig cfg;
     cfg.name = "Windower";
     if (!hops) {
       remote_start(remote, mine, gn::sim_address(0, kPortQ3), cfg);
@@ -700,7 +700,7 @@ TEST(a_recording_begun_while_joined_opens_at_the_levels_game_state) {
   CHECK_MSG(facts.snapshots > 45, std::to_string(facts.snapshots));
   // What is written is let go: the level kept does not grow with the match.
   s.run(1);
-  CHECK(s.remote.file.level.bytes.size() < size_t{65536});
+  CHECK(s.remote.file.level.size() < size_t{65536});
   remote_disconnect(s.remote);
   ge::test::clear_dir(dir);
 }

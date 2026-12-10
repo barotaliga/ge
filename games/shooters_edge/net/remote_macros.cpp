@@ -1,19 +1,19 @@
-// The joined server's macros (qw_remote_macros.hpp).
+// The joined server's macros (remote_macros.hpp).
 //
 // ge:summary The connection's macros and the rates stepped while joined
 // ge:keywords cl_ping cl_lag cl_pps cl_mps net_uprate net_dnrate remote_rates_step serverip
 // ge:keywords connectiontype latency ping
 // ge:skill net console
-// ge:test tests/shooters_edge_qw_remote_macros_test.cpp
-#include "shooters_edge/q1/net/qw_remote_macros.hpp"
+// ge:test tests/shooters_edge_remote_macros_test.cpp
+#include "shooters_edge/net/remote_macros.hpp"
 
 #include <cmath>
 #include <cstdint>
 #include <vector>
 
 #include "core/num_text.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
 
 namespace shooters_edge::net {
 
@@ -112,7 +112,8 @@ void add_remote_macros(ge::console::Console& con, Remote& r) {
   con.add_macro(
       "cl_weaponmodel",
       [&r] {
-        if (!r.active || r.watch || r.joined == nullptr || q1_joined(r) || r.demo.last_frame < 0)
+        if (!r.active || r.watch || r.joined == nullptr || !r.joined->quirks.weapon_model ||
+            r.demo.last_frame < 0)
           return std::string();
         const int gun = r.demo.views[static_cast<size_t>(r.demo.last_frame & 15)].gun_model;
         const std::vector<std::string>& models = r.demo.state.models;

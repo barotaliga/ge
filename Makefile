@@ -160,6 +160,8 @@ lab: build
 	$(LABS) $(LAB) $(ARGS)
 
 # Fall Line's headless sim CLI is the `sim` lab: make sim SEEDS=1,2,38 (empty: the reference seeds).
+# Fall Line is switched off by default (GE_FALL_LINE, docs/goals/M99.md): configure with
+# -DGE_FALL_LINE=ON for `sim`, `play` and `run:fall_line`.
 SEEDS ?=
 sim: build
 	$(LABS) sim $(if $(SEEDS),--seeds=$(SEEDS)) $(ARGS)
@@ -179,6 +181,7 @@ bot-why:
 # command: ARGS="sim --seeds=38", ARGS="replay runs/fall_line-38.inputs".
 play:
 	@$(MAKE) --no-print-directory build >&2
+	@test -x build/$(PRESET)/play || { echo "make play: Fall Line is switched off (GE_FALL_LINE, docs/goals/M99.md); cmake --preset $(PRESET) -DGE_FALL_LINE=ON brings it back." >&2; exit 2; }
 	@build/$(PRESET)/play $(ARGS)
 
 labs-smoke: build

@@ -56,7 +56,7 @@ file system's have their own tables below).
 | cvar.cl_nodelta | `cl_nodelta 0` | Asks the server for whole snapshots, never deltas | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read by `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cvar.cl_allowdownload | `cl_allowDownload 0` | Whether files the server names and the client lacks are fetched from it | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; off, a level lacked ends the join naming the setting (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.cl_maxping | `cl_maxPing 800` | The highest ping a server may have to be listed by the browser | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; servers slower are left out of the console's lists (`games/shooters_edge/q3/net/q3_remote_words.cpp`) |
-| cvar.cl_serverstatusresendtime | `cl_serverStatusResendTime 750` | Milliseconds before a server's status is asked again | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `serverstatus` asks again at that gap while no answer has come (`games/shooters_edge/q1/net/qw_serverstatus.cpp`) |
+| cvar.cl_serverstatusresendtime | `cl_serverStatusResendTime 750` | Milliseconds before a server's status is asked again | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `serverstatus` asks again at that gap while no answer has come (`games/shooters_edge/net/serverstatus.cpp`) |
 | cvar.cl_motd | `cl_motd 1` | Whether the message of the day is asked of the update server on a connect | not-taken | our design (triage 2026-12-05): id's update server is gone; nothing to ask. |
 | cvar.cl_motdstring | `cl_motdString ""` | The message of the day received, read-only | not-taken | our design (triage 2026-12-05): id's update server is gone; nothing to ask. |
 | cvar.cl_anonymous | `cl_anonymous 0` | Sent with the key check and in user info | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; sent in the join's user info (`games/shooters_edge/q3/net/q3_remote.cpp`) |
@@ -160,7 +160,7 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.rcon | `rcon <command>` | Sends a command to the server's console by the password set | done | `games/shooters_edge/q1/net/qw_admin.cpp` |
 | cmd.setenv | `setenv <name> [value]` | Sets or prints an environment variable of the process (for 3D card drivers) | not-taken | our design: no driver reads environment variables set from the console |
 | cmd.ping | `ping <server>` | Pings one server for the menus' list | done | `games/shooters_edge/q3/net/q3_remote_words.cpp` (one server, a line with its ping) |
-| cmd.serverstatus | `serverstatus [server]` | Prints a server's settings and its players (number, score, ping, name) | done | `games/shooters_edge/q1/net/qw_serverstatus.cpp` (asked with `getstatus` when this game is loaded, `statusResponse` read) |
+| cmd.serverstatus | `serverstatus [server]` | Prints a server's settings and its players (number, score, ping, name) | done | `games/shooters_edge/net/serverstatus.cpp` (asked with `getstatus` when this game is loaded, `statusResponse` read) |
 | cmd.showip | `showip` | Prints this computer's addresses | done | `engine/net/net_commands.cpp` |
 | cmd.fs_openedlist | `fs_openedList` | Prints the names of the packs opened | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `path`, which lists the packs opened |
 | cmd.fs_referencedlist | `fs_referencedList` | Prints the names of the packs the game has read from | done | `games/shooters_edge/q3/net/q3_remote_words.cpp` (the packs the level joined is played out of) |
@@ -650,7 +650,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.writeconfig | `Writing <file>.` | `writeconfig` | done | `engine/console/console_more.cpp` |
 | msg.servers.scan | `Scanning for servers on the local network...` | `localservers` | done | `localservers` says "Scanning for servers on the local network..." as it starts (`games/shooters_edge/q3/net/q3_remote_words.cpp`) |
 | msg.servers.master | `Requesting servers from the master...` then `<n> servers parsed (total <n>)` | `globalservers` | done | `globalservers` says "Requesting servers from the master..." and, as each list comes in, "<n> servers parsed (total <n>)" (`games/shooters_edge/q3/net/q3_remote_words.cpp`) |
-| msg.status.block | `Server settings:` / `Players:` / `num: score: ping: name:` | `serverstatus`'s answer | done | `games/shooters_edge/q1/net/qw_serverstatus.cpp` (`format_status`: the same block; checked against the original game's server) |
+| msg.status.block | `Server settings:` / `Players:` / `num: score: ping: name:` | `serverstatus`'s answer | done | `games/shooters_edge/net/serverstatus.cpp` (`format_status`: the same block; checked against the original game's server) |
 | msg.init | `----- Client Initialization -----` .. `----- Client Initialization Complete -----` | The start-up's banners in the console (the renderer's, the sound's and the file system's too) | not-taken | our design (triage 2026-12-05): Ours prints its own loading lines; s_show and s_testsound are covered by the synth and audition labs. |
 
 ## Demos

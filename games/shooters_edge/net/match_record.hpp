@@ -2,8 +2,8 @@
 // (client/listen_record.hpp's `JoinedRecord`), and each match recorded on its own.
 //
 // - **The level kept**: from each level's server data on, the client feeds a plain recording of
-//   its own (`QwClientEnd::level_record`, qw_record.hpp: the packets and the moves sent), trimmed
-//   to the newest level every frame. `record <name>` writes the level so far to
+//   its own (`QwClientEnd::level_recorder`, q1/net/qw_record.hpp: the packets and the moves sent),
+//   trimmed to the newest level every frame. `record <name>` writes the level so far to
 //   `<game folder>/<name>.qwd` and then each frame's new bytes, across later levels too, until
 //   `stop`, a disconnect or another recording.
 // - **The match on its own** (`match_auto_record`; the lifecycle is client/match_auto.hpp's, shared
@@ -49,6 +49,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "console/console.hpp"
 #include "core/deflate.hpp"
@@ -57,7 +58,6 @@
 #include "shooters_edge/client/match_auto.hpp"
 #include "shooters_edge/client/match_name.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
 
 namespace shooters_edge::net {
 
@@ -67,10 +67,10 @@ using client::kMatchEndHoldS;
 using client::MatchAuto;
 
 struct JoinedFile {
-  ClientRecorder level;  // the level so far (plain)
+  std::vector<uint8_t> level;  // the level so far, plain (or the game's own: level_kept)
   std::ofstream out;
   std::filesystem::path path;         // the file written ("" when none)
-  size_t written = 0;                 // of `level.bytes`
+  size_t written = 0;                 // of the level kept
   int64_t bytes = 0;                  // written to the file
   const NetModule* module = nullptr;  // a module's recording (Quake II's .dm2), null: Quake's
   // A file named `.gz`: written through gzip, `bytes` counting what went in (not the file's size).

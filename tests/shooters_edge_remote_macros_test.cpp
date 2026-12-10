@@ -1,10 +1,10 @@
-// games/shooters_edge/q1/net/qw_remote_macros.hpp: the connection's macros read 0 (and "0.00%")
+// games/shooters_edge/net/remote_macros.hpp: the connection's macros read 0 (and "0.00%")
 // with nothing joined, and `$cl_lag` is the packets lost over those that came, with two decimals.
 //
 // ge:summary Test: the connection's macros unjoined and the lag's words
 // ge:keywords test cl_lag cl_ping cl_pps net_uprate macros remote-macros spectating
 // ge:skill net testing
-#include "shooters_edge/q1/net/qw_remote_macros.hpp"
+#include "shooters_edge/net/remote_macros.hpp"
 
 #include <string>
 
