@@ -6,7 +6,8 @@
 //   - a BOX: a rectangle with rounded corners, filled with a paint (paint.hpp), optionally
 //     sampled from an image (a backdrop, a picture, the live game frame; whole or nine-sliced)
 //     and tinted, with a border, an edge feather (1 px is a crisp antialiased edge; 20 px is a
-//     soft drop shadow or a glow) and an opacity, turned by `rotation` about its `pivot`;
+//     soft drop shadow or a glow) and an opacity, turned by `rotation` about its `pivot`, laid
+//     over what is there or added to it (`blend`);
 //   - a TEXT run: a string in a font (font.hpp) at a pixel size, at a baseline, in a colour;
 //   - a SEGMENT: a line `width` px thick with round caps (a polyline is its segments, so its
 //     joins are round);
@@ -32,7 +33,7 @@
 // ge:summary arcs and convex polygons
 // ge:keywords ui draw draw-list immediate-mode box rect rounded radius border feather shadow
 // ge:keywords glow image tint clip text run align rotation pivot nine-slice slice line segment
-// ge:keywords polyline capsule arc ring gauge dial polygon convex needle
+// ge:keywords polyline capsule arc ring gauge dial polygon convex needle blend additive add
 // ge:skill ui
 // ge:test tests/ui_raster_test.cpp
 #pragma once
@@ -61,6 +62,12 @@ struct Insets {
   bool empty() const { return left <= 0 && top <= 0 && right <= 0 && bottom <= 0; }
 };
 
+// How a box meets what is under it. OVER paints it on top (straight alpha, what every other
+// command does); ADD adds its colour, times its coverage and opacity, to what is there and keeps
+// the target's alpha: a glow or a scrolling sheen brightens the numbers under it instead of
+// painting them out.
+enum class Blend : uint8_t { over, add };
+
 struct Box {
   Rect rect;
   float radius = 0;  // the corners', px (clamped to half the short side)
@@ -83,6 +90,7 @@ struct Box {
   // centre when unset), its paint, image and border turning with it.
   float rotation = 0;
   std::optional<Vec2> pivot;
+  Blend blend = Blend::over;  // the fill and the border alike
 };
 
 // A box's turn as the drawers read it: the cosine and sine of its rotation and the pivot on the

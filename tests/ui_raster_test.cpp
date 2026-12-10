@@ -1,11 +1,11 @@
 // engine/ui's draw list and CPU raster: a box covers its pixels with an antialiased edge, rounds
-// its corners, draws its border, blends by its alpha, samples an image, keeps to its clip, and
-// text lands at its baseline; images fit and blur as stated; a box turns about its pivot and
-// nine-slices its image; a line is a capsule, an arc covers its sweep with flat or round ends,
+// its corners, draws its border, blends by its alpha (or adds), samples an image, keeps to its
+// clip, and text lands at its baseline; images fit and blur as stated; a box turns about its pivot
+// and nine-slices its image; a line is a capsule, an arc covers its sweep with flat or round ends,
 // and a convex polygon fills inside its edges in either winding.
 //
 // ge:summary Tests the 2D draw list and CPU raster: boxes, corners, borders, clip, images, text
-// ge:keywords test ui raster draw-list box rounded border clip blend image fit blur text
+// ge:keywords test ui raster draw-list box rounded border clip blend additive image fit blur text
 // ge:keywords rotation pivot nine-slice line arc polygon
 // ge:skill ui testing
 #include <cmath>
@@ -77,6 +77,38 @@ TEST(alpha_blends_over_what_is_there) {
   dl.rect({0, 0, 4, 4}, hex(0xff0000, 0.5f));
   render(dl, clear);
   CHECK(px(clear, 1, 1)[0] == 255 && px(clear, 1, 1)[3] == 128);
+}
+
+TEST(an_added_box_brightens_what_is_there_and_keeps_its_alpha) {
+  Image img = make_image(8, 4, hex(0x204060));
+  DrawList dl;
+  dl.begin(8, 4);
+  Box glow;
+  glow.rect = {0, 0, 4, 4};
+  glow.fill = solid(hex(0x808080, 0.5f));
+  glow.blend = Blend::add;
+  dl.box(glow);
+  Box hot;  // past white: each channel stops at 255
+  hot.rect = {4, 0, 4, 4};
+  hot.fill = solid(hex(0xffffff));
+  hot.blend = Blend::add;
+  dl.box(hot);
+  render(dl, img);
+  // 0x20 + 0x80 * 0.5 = 0x60, 0x40 + 0x40 = 0x80, 0x60 + 0x40 = 0xa0.
+  CHECK(px(img, 1, 1)[0] == 0x60 && px(img, 1, 1)[1] == 0x80 && px(img, 1, 1)[2] == 0xa0);
+  CHECK(px(img, 1, 1)[3] == 255);
+  CHECK(px(img, 5, 1)[0] == 255 && px(img, 5, 1)[1] == 255 && px(img, 5, 1)[2] == 255);
+  // Over it paints the same colour out; added, black adds nothing and a transparent target keeps
+  // its alpha.
+  Image clear = make_image(4, 4, {0.25f, 0.25f, 0.25f, 0});
+  dl.begin(4, 4);
+  Box dark;
+  dark.rect = {0, 0, 4, 4};
+  dark.fill = solid(hex(0x000000));
+  dark.blend = Blend::add;
+  dl.box(dark);
+  render(dl, clear);
+  CHECK(px(clear, 1, 1)[0] == 64 && px(clear, 1, 1)[3] == 0);
 }
 
 TEST(the_clip_keeps_a_box_inside_it) {
