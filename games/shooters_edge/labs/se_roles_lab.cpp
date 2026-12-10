@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <iterator>
@@ -803,7 +804,7 @@ void run(gl::Lab& lab) {
         if (sides.size() == 2 && !sides[0].empty()) {
           const size_t ti = p.team == teams[0] ? 0 : 1, last = sides[ti].size() - 1;
           const auto lead = [&](size_t k) { return sides[ti][k].frags - sides[1 - ti][k].frags; };
-          const size_t at_now = std::min(static_cast<size_t>(now / kStepS + 0.5), last);
+          const size_t at_now = std::min(static_cast<size_t>(std::lround(now / kStepS)), last);
           const size_t at_min = std::min(at_now + static_cast<size_t>(60 / kStepS), last);
           final_lead = lead(last);
           gained = lead(at_min) - lead(at_now);

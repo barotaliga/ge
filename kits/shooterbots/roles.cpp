@@ -46,7 +46,8 @@ std::vector<HeldArea> player_roles(std::span<const RolePoint> track, std::span<c
     }
     const double span = track[i].t - track[from].t;
     if (span < rules.window_s / 2) continue;
-    if (rules.hold_drift > 0 && length(track[i].origin - track[from].origin) / span >= rules.hold_drift)
+    if (rules.hold_drift > 0 &&
+        length(track[i].origin - track[from].origin) / span >= rules.hold_drift)
       continue;  // leaving: not holding anything
     int best = -1;
     for (size_t a = 0; a < areas.size(); a++) {

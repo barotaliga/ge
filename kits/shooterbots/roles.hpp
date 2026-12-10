@@ -5,10 +5,11 @@
 // A PLAYER'S ROLE (`player_roles`) at each moment of his track: HOLDING a key area when over the
 // last `RoleRules::window_s` he spent at least `hold_share` of the time within its radius; else
 // ROAMING (`hold_drift` and `hold_kills` narrow it to a holder who stays and fights there: low
-// net drift over the window, kills made inside the area). Real holders keep moving (they dodge, pick up and peek out, measured on recorded 4on4
-// matches by the se-roles lab), so no speed limit is set by default; `hold_speed` adds one for
-// telling a camper from a holder. Areas are the map's key items as named places ("ra", "rl",
-// "quad": a game reads them off its entities), so a role carries to any map that has the item.
+// net drift over the window, kills made inside the area). Real holders keep moving (they dodge,
+// pick up and peek out, measured on recorded 4on4 matches by the se-roles lab), so no speed limit
+// is set by default; `hold_speed` adds one for telling a camper from a holder. Areas are the map's
+// key items as named places ("ra", "rl", "quad": a game reads them off its entities), so a role
+// carries to any map that has the item.
 //
 // THE TEAM'S PLAN (`team_plan`) at a moment, from its members' roles: two or more members
 // holding two or more different areas is CAMP (the two areas held by most); most of the team

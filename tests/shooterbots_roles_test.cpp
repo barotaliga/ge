@@ -83,7 +83,7 @@ TEST(a_holder_drifts_little_and_kills_inside_the_area) {
   const auto leaving = track(40, [](double s) {
     return ge::shooter::Vec3f{static_cast<float>(s < 10 ? 0 : 200 * (s - 10)), 0, 0};
   });
-  CHECK(sb::player_roles(leaving, kAreas)[160] == 0);         // near enough by time alone
+  CHECK(sb::player_roles(leaving, kAreas)[160] == 0);          // near enough by time alone
   CHECK(sb::player_roles(leaving, kAreas, drift)[160] == -1);  // but leaving
   sb::RoleRules kills;
   kills.hold_kills = 1;
