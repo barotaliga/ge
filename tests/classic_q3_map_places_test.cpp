@@ -5,10 +5,12 @@
 //
 // ge:summary Tests for a 46 map's brush models and portal cameras at rest
 // ge:keywords test classic q3 map-places q3_rest_models q3_rest_portals portal camera
+// ge:keywords material-swap q3_swap_targets q3_read_swaps q3_swap_rows
 // ge:skill classic testing
 #include <cmath>
 #include <vector>
 
+#include "brush/app/material_scene.hpp"
 #include "brush/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/app/q3_map_places.hpp"
@@ -71,4 +73,47 @@ TEST(a_portal_surface_mirrors_or_shows_its_camera) {
   // The third looks straight up and holds still.
   CHECK(!places[2].mirror && std::fabs(places[2].look[2] - 1) < 1e-3f);
   CHECK(places[2].turn == ba::PortalTurn::still && places[2].spin == 0);
+}
+
+TEST(swap_targets_are_the_entities_new_names_and_team_pictures_on_team_textures) {
+  br::Map map;
+  map.entities = {entity({{"classname", "func_button"}, {"targetShaderNewName", "Gold/Wall.TGA"}}),
+                  entity({{"classname", "func_door"}, {"targetshadernewname", "gold/wall"}})};
+  const std::vector<std::string> team = {"team_icon/pagans_red", "team_icon/the fallen_blue"};
+  std::vector<std::string> got = app::q3_swap_targets(map, team);
+  CHECK(got.size() == 1 && got[0] == "gold/wall");  // once, lower case, no extension
+  map.textures.resize(1);
+  map.textures[0].name = "textures/ctf2/RedTeam01";
+  got = app::q3_swap_targets(map, team);
+  CHECK(got.size() == 3 && got[1] == "team_icon/pagans_red" &&
+        got[2] == "team_icon/the fallen_blue");
+}
+
+TEST(the_servers_swap_text_is_read_piece_by_piece) {
+  const std::vector<app::Q3MaterialSwap> got =
+      app::q3_read_swaps("textures/a/b=Team_icon/The Fallen_red.tga:12.5@broken@=x:1@c/d=e/f:0@");
+  CHECK(got.size() == 2);
+  if (got.size() != 2) return;
+  CHECK(got[0].from == "textures/a/b" && got[0].to == "team_icon/the fallen_red" &&
+        got[0].since == 12.5f);
+  CHECK(got[1].from == "c/d" && got[1].to == "e/f" && got[1].since == 0);
+  CHECK(app::q3_read_swaps("").empty());
+}
+
+TEST(a_swap_becomes_rows_of_the_scene_only_when_its_target_is_held) {
+  ba::MaterialScene scene;
+  scene.materials.resize(4);
+  scene.materials[0].material.name = "wall/red";
+  scene.materials[1].material.name = "floor";
+  scene.materials[2].material.name = "wall/red";  // a second row of the same name
+  scene.materials[3].material.name = "wall/blue";
+  scene.entity_materials = {{"Team_icon/Pagans_red", 1}};
+  const std::vector<app::Q3MaterialSwap> swaps = {
+      {"wall/red", "team_icon/pagans_red", 3}, {"floor", "wall/blue", 0}, {"floor", "not/held", 0}};
+  const std::vector<ba::MaterialSwap> rows = app::q3_swap_rows(scene, swaps);
+  CHECK(rows.size() == 3);
+  if (rows.size() != 3) return;
+  CHECK(rows[0].from == 0 && rows[0].to == 1 && rows[0].clock_from == 3);
+  CHECK(rows[1].from == 2 && rows[1].to == 1);
+  CHECK(rows[2].from == 1 && rows[2].to == 3);
 }
