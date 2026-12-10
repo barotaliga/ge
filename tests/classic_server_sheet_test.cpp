@@ -135,3 +135,19 @@ TEST(quake_iis_match_mod_votes_and_lists_its_settings) {
   CHECK(q2_match_listing_read(s, "Weapon switch: faster") && value_of(s, "switchmode") == "fast");
   CHECK(!q2_match_listing_read(s, "Ann: gg"));
 }
+
+TEST(every_pair_no_row_holds_is_listed_after_them_fixed_in_its_group) {
+  gs::SettingsSheet s;
+  gs::SheetRow map;
+  map.name = "map";
+  map.value = "q3dm6";
+  gs::sheet_put(s, map);
+  info_sheet_rest(s, "\\map\\q3dm6\\version\\Q3 1.32\\g_needpass\\0", "Server");
+  CHECK(s.rows.size() == 3);
+  CHECK(s.rows[1].name == "version" && s.rows[1].words == "version" &&
+        s.rows[1].value == "Q3 1.32" && s.rows[1].group == "Server" &&
+        s.rows[1].how == gs::SheetHow::fixed);
+  CHECK(s.rows[2].name == "g_needpass" && s.rows[2].value == "0");
+  info_sheet_rest(s, "\\odd", "Server");  // malformed: nothing more
+  CHECK(s.rows.size() == 3);
+}

@@ -261,6 +261,29 @@ TEST(true_lightning_turns_the_own_bolt_towards_the_view) {
   CHECK(std::fabs(aim_yaw(scene.lines[0]) - 20) < 0.01);
 }
 
+TEST(a_hook_out_past_arms_reach_draws_a_line_back_to_its_holder) {
+  client::Q3Scene scene;
+  client::Q3SceneFigure holder;
+  holder.entity = 5, holder.client = 5, holder.origin = {0, 0, 24};
+  scene.figures = {holder};
+  client::Q3SceneShot hook;
+  hook.hook = true, hook.owner = 5, hook.origin = {40, 0, 44};  // still within arm's reach
+  scene.shots = {hook};
+  client::q3_scene_lines(scene);
+  CHECK(scene.lines.empty());
+  scene.shots[0].origin = {300, 0, 44};
+  client::q3_scene_lines(scene);
+  CHECK(scene.lines.size() == 1 && scene.lines[0].weapon == cl::kQ3GrapplingHook);
+  // From six units under the eye (level look: straight down), to the hook.
+  CHECK(std::fabs(scene.lines[0].from.z - 44) < 1e-4f && scene.lines[0].to.x == 300);
+  CHECK(scene.lines[0].owner == 5);
+  // Another's hook, or a shot that is no hook, draws none.
+  scene.lines.clear();
+  scene.shots[0].owner = 9;
+  client::q3_scene_lines(scene);
+  CHECK(scene.lines.empty());
+}
+
 TEST(a_scene_glides_between_two_snapshots_and_snaps_what_jumped) {
   client::Q3Scene before, after;
   before.time_ms = 1000, after.time_ms = 1100;

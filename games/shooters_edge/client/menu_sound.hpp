@@ -41,6 +41,9 @@ namespace shooters_edge::client {
 
 // The recording a cue plays, as the game names it (the table above); "" for none.
 std::string_view menu_sound_name(ge::ui::MenuCue cue);
+// The recording a cue plays in a game with its own menu sounds (main_menu.hpp's
+// `MenuTable::sounds`); null: Quake's above.
+std::string_view menu_sound_name(ge::ui::MenuCue cue, const menu::MenuSoundNames* own);
 
 struct MenuSoundStats {
   int played = 0;   // clicks started

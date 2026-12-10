@@ -170,7 +170,7 @@ TEST(a_viewer_with_no_extension_watches_seated_in_the_recorders_view) {
   CHECK_MSG(w.face.error.empty(), w.face.error);
   // Frames came, each with every entity the recorder saw.
   int valid = 0;
-  for (const cn::ClientFrame& fr : v.frames) valid += fr.valid ? 1 : 0;
+  for (const cn::ClientFrame& fr : v.ring) valid += fr.valid ? 1 : 0;
   CHECK(valid > 10);
   // The players move.
   const ge::shooter::Vec3f a = v.players[recorded().recorder].origin;

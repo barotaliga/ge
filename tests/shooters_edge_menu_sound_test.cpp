@@ -30,6 +30,19 @@ TEST(each_cue_names_the_classic_menu_recording) {
   CHECK(cl::menu_sound_name(MenuCue::back) == "misc/menu3.wav");
 }
 
+TEST(a_game_with_its_own_menu_sounds_names_its_own_recordings) {
+  const shooters_edge::menu::MenuSoundNames own{.move = "misc/menu2.wav",
+                                                .change = "misc/menu2.wav",
+                                                .enter = "misc/menu1.wav",
+                                                .back = "misc/menu3.wav",
+                                                .blocked = "misc/menu4.wav"};
+  CHECK(cl::menu_sound_name(MenuCue::move, &own) == "misc/menu2.wav");
+  CHECK(cl::menu_sound_name(MenuCue::enter, &own) == "misc/menu1.wav");
+  CHECK(cl::menu_sound_name(MenuCue::back, &own) == "misc/menu3.wav");
+  CHECK(cl::menu_sound_name(MenuCue::none, &own).empty());
+  CHECK(cl::menu_sound_name(MenuCue::move, nullptr) == "misc/menu1.wav");  // Quake's
+}
+
 TEST(every_cue_plays_from_the_game_s_recordings) {
   cl::SearchPath files;
   cl::OwnSounds own;

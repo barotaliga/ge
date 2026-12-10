@@ -27,7 +27,7 @@ struct World {
   ge::console::Console con;
   std::vector<std::string> ran;
   World() {
-    for (const char* c : {"cmd", "rcon", "serversheet"})
+    for (const char* c : {"cmd", "rcon", "serversheet", "sb_favourite"})
       con.add_command(c, "", [this, c](ge::console::Console&, const ge::console::Args& a) {
         ran.push_back(std::string(c) + (a.size() > 1 ? " " + a.rest(0) : ""));
       });
@@ -205,4 +205,21 @@ TEST(an_owners_row_is_changed_over_the_remote_console_by_its_password_holder) {
   for (const MenuEvent& e : m.input(MenuInput{.right = true})) page.event(e, m, w.con);
   CHECK_MSG(w.sent("rcon timelimit 11"), w.ran.empty() ? "" : w.ran.back());
   CHECK(!w.sent("cmd timelimit 11") && w.sent("serversheet changed"));
+}
+
+TEST(add_to_favorites_keeps_the_server_joined_and_shows_only_on_a_server) {
+  World w;
+  const gs::SettingsSheet s = sheet();
+  Menu m = sm::build_menu();
+  m.open("server");
+  sm::ServerPage page;
+  page.event({EventKind::opened, "server", ""}, m, w.con);
+  page.fill(m, &s, {}, false, false);
+  const Item* add = item(m, "server", "favourite");
+  CHECK(add != nullptr && add->text == "ADD TO FAVORITES" && !add->disabled);
+  page.event({EventKind::activated, "server", "favourite"}, m, w.con);
+  CHECK(w.sent("sb_favourite"));
+  Menu none = sm::build_menu();
+  page.fill(none, nullptr, {}, false, true);
+  CHECK(item(none, "server", "favourite") == nullptr);
 }

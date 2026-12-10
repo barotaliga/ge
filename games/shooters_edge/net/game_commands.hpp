@@ -13,11 +13,15 @@
 // - `help` alone in a Quake II game is the help computer, sent to its rules; `help <name>`
 //   explains the console's words.
 //
+// - `sb_favourite`: the server joined kept among the player's favourites (`sb_servers`, the
+//   servers JOIN A GAME always asks), in every game; the window's own server is never one. SERVER
+//   SETTINGS' ADD TO FAVORITES says it.
+//
 // `add_server_commands` adds these and the administrator's words (qw_admin.hpp).
 //
 // ge:summary The game's own commands from the window's console: cmd, Quake II's screen words
 // ge:keywords cmd client-command forward score inven putaway invnext invprev invuse invdrop
-// ge:keywords weapnext weapprev
+// ge:keywords weapnext weapprev sb_favourite favourites add-to-favorites
 // ge:keywords q2 game-commands console-words
 // ge:skill shooter console
 // ge:test tests/shooters_edge_game_commands_test.cpp
@@ -35,6 +39,10 @@ struct Listen;
 namespace shooters_edge::net {
 
 struct Remote;
+
+// `sb_favourite` on `r`: the joined server's address added to `con`'s `sb_servers` when it is
+// not there yet; the line the console says.
+std::string keep_favourite(ge::console::Console& con, const Remote& r);
 
 // Quake II's words (above), in the order `add_server_commands` adds them.
 inline constexpr const char* kQ2Words[] = {

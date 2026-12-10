@@ -10,6 +10,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/trouble_icons.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sn = shooters_edge::net;
@@ -50,10 +51,11 @@ TEST(the_net_icon_shows_with_63_packets_unacknowledged) {
   sn::Remote r;
   CHECK(!sn::remote_net_trouble(r));  // not joined
   r.active = true;
-  r.end.stage = sn::ClientStage::active;
-  r.end.ch.outgoing_sequence = 64;
-  r.end.ch.incoming_acknowledged = 1;
+  r.joined = &shooters_edge::net::q1_net_module;  // a QuakeWorld server joined
+  shooters_edge::net::q1_join(r).end.stage = sn::ClientStage::active;
+  shooters_edge::net::q1_join(r).end.ch.outgoing_sequence = 64;
+  shooters_edge::net::q1_join(r).end.ch.incoming_acknowledged = 1;
   CHECK(!sn::remote_net_trouble(r));  // 62
-  r.end.ch.outgoing_sequence = 65;
+  shooters_edge::net::q1_join(r).end.ch.outgoing_sequence = 65;
   CHECK(sn::remote_net_trouble(r));  // 63
 }

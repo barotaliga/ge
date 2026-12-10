@@ -25,6 +25,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 
 namespace shooters_edge::net {
 
@@ -651,7 +652,7 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
   con.add_command("users", "users: Lists the players on the server, with their user ids and aids.",
                   [&r, hosted](Con& c, const Args& a) {
                     if (r.active) {
-                      client_command(r.end, "users");
+                      if (q1_joined(r)) client_command(q1_join(r).end, "users");
                       return;
                     }
                     if (!hosted(c, a))
@@ -741,7 +742,8 @@ void add_admin_commands(ge::console::Console& con, client::Listen& l, Remote& r)
         // A QuakeWorld server is sent the password's time-stamped hash (cl_crypt_rcon); a Quake
         // II server knows only the password itself.
         const ge::console::Cvar* crypt = c.cvars().find("cl_crypt_rcon");
-        const bool module = r.active ? r.joined != nullptr : window_module(r) != nullptr;
+        const NetModule* game = r.active ? r.joined : window_module(r);
+        const bool module = game != nullptr && game != &q1_net_module;
         const bool hashed = !module && (crypt == nullptr || crypt->value != "0");
         const std::string text =
             hashed ? "rcon " + rcon_digest_field(password, line, unix_now()) + " " + line

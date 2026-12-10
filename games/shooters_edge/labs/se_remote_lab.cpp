@@ -29,6 +29,7 @@
 #include "progs/file.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
@@ -102,8 +103,9 @@ void window_frame(Session& s, int64_t wall_us, int64_t window_us) {
 
 int other_slot(const Session& s) {
   for (int i = 0; i < 32; i++)
-    if (i != s.remote.end.playernum && s.remote.end.player_seen[i] &&
-        s.remote.end.players[i].has_command)
+    if (i != shooters_edge::net::q1_join(s.remote).end.playernum &&
+        shooters_edge::net::q1_join(s.remote).end.player_seen[i] &&
+        shooters_edge::net::q1_join(s.remote).end.players[i].has_command)
       return i;
   return -1;
 }
@@ -128,7 +130,8 @@ Run run_session(double latency_ms, bool on, int fps, double seconds) {
     window_frame(s, wall += window_us, window_us);
   for (int i = 0; i < fps; i++) window_frame(s, wall += window_us, window_us);
   const int slot = other_slot(s);
-  if (slot < 0 || s.remote.end.stage != cn::ClientStage::active) return out;
+  if (slot < 0 || shooters_edge::net::q1_join(s.remote).end.stage != cn::ClientStage::active)
+    return out;
   cn::remote_world(s.remote, &s.models);
   s.remote.predict_players = on;
   s.remote.lerp = on;
@@ -139,7 +142,7 @@ Run run_session(double latency_ms, bool on, int fps, double seconds) {
     s.remote.hands.buttons = i % (fps / 2) < 2 ? sh::kButtonAttack : 0;  // a missile to lerp
     window_frame(s, wall += window_us, window_us);
     const sh::Vec3f drawn = s.remote.demo.state.players[at].origin;
-    const sh::Vec3f framed = s.remote.end.players[slot].origin;
+    const sh::Vec3f framed = shooters_edge::net::q1_join(s.remote).end.players[slot].origin;
     const sh::NetPlayer n = sh::net_player_of(s.qc->sv, slot);
     const sh::Vec3f truth{static_cast<float>(n.origin8[0]) / 8.0f,
                           static_cast<float>(n.origin8[1]) / 8.0f,
