@@ -159,12 +159,12 @@
 #include "shooters_edge/net/game_browse.hpp"
 #include "shooters_edge/net/game_commands.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
-#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -324,7 +324,7 @@ int run_main(int argc, char** argv) {
   // Installs around the game (client/install_search.hpp): listed for `games`, one game's build's.
   const std::string prefs = ge::platform::prefs_dir("gameengine2", "shooters_edge");
   // The game CLI's account file (`account signin`): our client logs itself in by it on a server
-  // whose master is the same (q1/net/qw_remote.hpp § Logging in).
+  // whose master is the same (net/remote.hpp § Logging in).
   if (!prefs.empty())
     sn::remote_login_from(
         remote, (std::filesystem::path(prefs) / "cli" / "account.txt").string(), [] {
@@ -797,7 +797,7 @@ int run_main(int argc, char** argv) {
       ge::platform::open_audio({.rate = ge::audio::kRate, .pull = pull, .user = &synth});
   cl::add_sound_status_commands(console, speaker ? speaker->driver() : nullptr, synth);
   // The microphone, opened the first time a talk key is held on a server joined (the system asks
-  // the player's leave then, never at start) and read every frame after (q1/net/qw_remote.hpp).
+  // the player's leave then, never at start) and read every frame after (net/remote.hpp).
   std::unique_ptr<ge::platform::AudioIn> mic;
   bool mic_tried = false;
   std::vector<float> mic_samples(static_cast<size_t>(sn::kMicMostSamples));

@@ -1,7 +1,7 @@
 ---
 title: The own missiles and jump come off the shown command, from the move's state on that command
 date: 2026-11-23
-scope: games/shooters_edge/q1/net/qw_remote.cpp
+scope: games/shooters_edge/net/remote.cpp
 concepts: [predicted-projectiles, own-missiles, jump-sound, shown-command, handover, smoothing, predict-player]
 ---
 

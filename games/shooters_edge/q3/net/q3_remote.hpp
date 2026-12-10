@@ -58,7 +58,7 @@
 #include <vector>
 
 #include "shooters_edge/net/joined_end.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q3/defs/q3_hand.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_predict.hpp"
@@ -169,7 +169,7 @@ std::string q3_report_line(std::string_view report, std::string_view map,
 bool q3_remote_user_info(Remote& r);
 // The game's client started over `r.transport` to `r.server` with the player's settings.
 void q3_remote_start(Remote& r, const ClientConfig& cfg);
-// One window frame of `wall_s` s (qw_remote.hpp's `remote_step` for a server of the game).
+// One window frame of `wall_s` s (remote.hpp's `remote_step` for a server of the game).
 RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& said);
 // The level the window loaded for the join's newest level, for the player run ahead (nullptr,
 // or a map of another family: the player is drawn as the server sends it). The map outlives

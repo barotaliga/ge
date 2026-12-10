@@ -1,4 +1,4 @@
-// Tests: the window joined to a server (games/shooters_edge/q1/net/qw_remote.hpp) over
+// Tests: the window joined to a server (games/shooters_edge/net/remote.hpp) over
 // engine/net's simulated network: the classic server on the test arena, the remote client driven by
 // "hands" instead of a script. It signs on, its recording read back names the map and puts the eye
 // on the player, the server's turn (setangle) is taken by the view, walking forward moves the eye
@@ -51,8 +51,8 @@
 #include "shooter/server.hpp"
 #include "shooters_edge/client/match_auto.hpp"
 #include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q1/net/qw_mapsum.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/server/messages.hpp"

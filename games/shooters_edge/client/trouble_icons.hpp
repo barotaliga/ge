@@ -2,7 +2,7 @@
 // corner of the view, as Quake and QuakeWorld warn of them. The turtle shows once the last three
 // frames have each taken 0.1 s or more (ten frames a second or fewer), only while `showturtle`
 // is on; the net picture, 64 classic pixels to its right, while the server is silent
-// (`q1/net/qw_remote.hpp`'s `remote_net_trouble`: a Quake server 0.3 s without a packet, a
+// (`net/remote.hpp`'s `remote_net_trouble`: a Quake server 0.3 s without a packet, a
 // QuakeWorld one with 63 of the client's packets unacknowledged). Both are the game's own
 // pictures (`hud::HudArt`'s `turtle` and `net`); a set without them draws nothing.
 //

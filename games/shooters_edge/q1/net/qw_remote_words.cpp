@@ -1,4 +1,4 @@
-// The words a player types that go to the server joined (qw_remote.hpp): the lobby's, with
+// The words a player types that go to the server joined (remote.hpp): the lobby's, with
 // `team` kept as the player's user info on a classic QuakeWorld server, and the rules' words a
 // classic server takes.
 //
@@ -9,7 +9,7 @@
 #include <string>
 
 #include "console/console.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 

@@ -7,6 +7,7 @@
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 #include <string_view>
@@ -257,6 +258,31 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: models (the default); 1: icons",
           .related = "cg_marks"},
          &on.simple_items);
+  v.bind({.name = "cg_oldRail",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether a rail is its core alone, or rings in the shooter's second colour "
+                  "wound round it.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: the core alone (the default); 0: rings wound round it",
+          .related = "color2"},
+         &on.old_rail);
+  v.bind({.name = "cg_oldPlasma",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether a plasma ball flies alone, or throws sparks behind it.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: alone (the default); 0: sparks behind it",
+          .related = "cg_noProjectileTrail"},
+         &on.old_plasma);
+  v.bind({.name = "cg_oldRocket",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether a rocket's burst is its fireball alone, or a film of flame over it.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: the fireball alone (the default); 0: a film of flame over it",
+          .related = "cg_oldRail cg_oldPlasma"},
+         &on.old_rocket);
   v.bind({.name = "cg_swingSpeed",
           .fallback = "0.3",
           .flags = con::kCheat,
@@ -761,8 +787,56 @@ void add_q3_roster_commands(con::Console& c) {
   c.set_command_related("teamorder", "say_team tcmd");
 }
 
+void add_q3_orbit(con::Console& c) {
+  con::Cvars& v = c.cvars();
+  v.add({.name = "cg_cameraOrbit",
+         .fallback = "0",
+         .flags = con::kCheat,
+         .help = "How many degrees the camera behind you circles you at each step.",
+         .values = "0: it stays (the default); any other: that many degrees a step",
+         .related = "cg_cameraOrbitDelay startOrbit cam_chase"});
+  v.add({.name = "cg_cameraOrbitDelay",
+         .fallback = "50",
+         .flags = con::kArchive,
+         .help = "How long the circling camera waits between its steps, in milliseconds.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 10000,
+         .values = "50: the default; 0..10000: that many milliseconds",
+         .related = "cg_cameraOrbit"});
+  if (c.has_command("startOrbit")) return;
+  c.add_command("startOrbit",
+                "startOrbit: Sets the camera circling you from behind, or stops it (developer "
+                "only).",
+                [](con::Console& k, const con::Args&) {
+                  con::Cvars& w = k.cvars();
+                  const con::Cvar* developer = w.find("developer");
+                  if (developer == nullptr || !developer->on()) return;
+                  const con::Cvar* orbit = w.find("cg_cameraOrbit");
+                  const bool going = orbit != nullptr && orbit->on();
+                  w.set("cg_cameraOrbit", going ? "0" : "5", con::Source::code);
+                  w.set("cam_chase", going ? "0" : "1", con::Source::code);
+                  if (going) return;
+                  w.set("cam_chase_angle", "0", con::Source::code);
+                  w.set("cam_dist", "100", con::Source::code);
+                });
+}
+
+void q3_orbit_step(con::Cvars& v, int time_ms, int& next_ms) {
+  const con::Cvar* orbit = v.find("cg_cameraOrbit");
+  if (orbit == nullptr || !orbit->on() || time_ms <= next_ms) return;
+  const con::Cvar* delay = v.find("cg_cameraOrbitDelay");
+  next_ms = time_ms + (delay != nullptr ? static_cast<int>(delay->number) : 0);
+  const con::Cvar* angle = v.find("cam_chase_angle");
+  if (angle == nullptr) return;
+  // The game's angle grows the other way to ours; kept within one turn either side.
+  const double turned = std::fmod(angle->number - orbit->number, 360.0);
+  v.set("cam_chase_angle", ge::core::num::to_string(turned), con::Source::code);
+}
+
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
+  add_q3_orbit(c);
   // A line typed in the console with no slash: a command when its first word is one (or an alias
   // or a setting), else said to everyone, as the game says a bare line in a match (con_chat 2;
   // the view's `game_chat` is another game's own scale, where 2 says every line to the team).

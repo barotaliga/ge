@@ -1,10 +1,10 @@
-// Recording a QuakeWorld server joined (qw_match_record.hpp).
+// Recording a QuakeWorld server joined (match_record.hpp).
 //
 // ge:summary The joined game's recording file, the match recorded on its own, their commands
 // ge:keywords remote_record_open remote_record_close remote_match_frame match_save match_forcestart
 // ge:skill net replay
 // ge:test tests/shooters_edge_remote_test.cpp
-#include "shooters_edge/q1/net/qw_match_record.hpp"
+#include "shooters_edge/net/match_record.hpp"
 
 #include <array>
 #include <chrono>
@@ -20,7 +20,7 @@
 #include "shooters_edge/client/demo_commands.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 
