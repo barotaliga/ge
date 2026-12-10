@@ -67,8 +67,8 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C18 | `+klook` / `-klook` (both) | the forward and back keys look up and down while held | done | genres/shooter/controls.cpp |  |
 | C19 | `+mlook` / `-mlook` (both) | the mouse looks up and down while held | done | genres/shooter/controls.cpp |  |
 | C20 | `entities` (q1) | list the client's entities with model, frame and place | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
-| C21 | `disconnect` (both) | leave the server or stop the demo | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
-| C22 | `record` (both) | record a demo of the game being played (a map may be named to start it) | done | games/shooters_edge/client/listen_record.cpp, q1/net/qw_match_record.hpp |  |
+| C21 | `disconnect` (both) | leave the server or stop the demo | done | games/shooters_edge/net/remote.cpp |  |
+| C22 | `record` (both) | record a demo of the game being played (a map may be named to start it) | done | games/shooters_edge/client/listen_record.cpp, net/match_record.hpp |  |
 | C23 | `stop` (both) | stop recording | done | games/shooters_edge/client/listen_record.cpp |  |
 | C24 | `playdemo` (both) | play a demo at its own pace | done | games/shooters_edge/client/demo_playback.cpp |  |
 | C25 | `timedemo` (both) | play a demo as fast as it draws and print the frame rate | done | games/shooters_edge/client/demo_playback.cpp, client/timedemo.cpp |  |
@@ -104,18 +104,18 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C55 | `restart` (q1) | start the map again | done | games/shooters_edge/client/listen.cpp (campaign), server/commands.cpp |  |
 | C56 | `changelevel` (q1) | go to another map keeping the players | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
 | C57 | `changelevel2` (q1) | the mission pack's change of level that keeps the level's state | not-taken | not in the stock build (a build switch the stock release leaves off) |  |
-| C58 | `connect` (both) | join a server by address | done | games/shooters_edge/q1/net/qw_remote.cpp (QuakeWorld and Quake II servers) |  |
-| C59 | `reconnect` (both) | join the same server again (and the next signon after a map change) | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C58 | `connect` (both) | join a server by address | done | games/shooters_edge/net/remote.cpp (QuakeWorld and Quake II servers) |  |
+| C59 | `reconnect` (both) | join the same server again (and the next signon after a map change) | done | games/shooters_edge/net/remote.cpp |  |
 | C60 | `name` (q1) | your name | done | engine/console/view.cpp (a setting; q1 has a command) |  |
 | C61 | `noclip` (q1) | cheat: pass through walls | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
-| C62 | `version` (both) | print the build's version and date | done | q1/net/qw_remote.cpp (`version` prints "Version ShootersEdge 0.1"; no build date, so builds stay reproducible: docs/porting/client.md) | 3 |
+| C62 | `version` (both) | print the build's version and date | done | net/remote.cpp (`version` prints "Version ShootersEdge 0.1"; no build date, so builds stay reproducible: docs/porting/client.md) | 3 |
 | C63 | `please` (q1) | id staff only: grant the god bits by address | not-taken | not in the stock build (built only with the staff switch) |  |
 | C64 | `say` (both) | chat to everyone | done | engine/console/talk.cpp |  |
 | C65 | `say_team` (both) | chat to your team | done | engine/console/talk.cpp |  |
 | C66 | `tell` (q1) | a private line to one player by name | done | q1/net/q1_remote.cpp (forwarded to a NetQuake server), client/listen.cpp (to the window's own Quake server) | 3 |
-| C67 | `color` (both) | your shirt and pants colours in one word | done | games/shooters_edge/client/settings.cpp (`color`: low four bits, past 13 held at 13; a change while joined goes out as setinfo, q1/net/qw_remote.cpp) |  |
-| C68 | `kill` (both) | suicide | done | q1/net/qw_remote.cpp (`remote_rules_word`: kill, pause and serverinfo go to the QuakeWorld server joined) |  |
-| C69 | `pause` (both) | pause or resume the game | done | q1/net/qw_remote.cpp (as C68) |  |
+| C67 | `color` (both) | your shirt and pants colours in one word | done | games/shooters_edge/client/settings.cpp (`color`: low four bits, past 13 held at 13; a change while joined goes out as setinfo, net/remote.cpp) |  |
+| C68 | `kill` (both) | suicide | done | net/remote.cpp (`remote_rules_word`: kill, pause and serverinfo go to the QuakeWorld server joined) |  |
+| C69 | `pause` (both) | pause or resume the game | done | net/remote.cpp (as C68) |  |
 | C70 | `spawn` (q1) | signon word the client sends; typed, it is refused | not-taken | a protocol word, not a player command (the SERVER section reads it) |  |
 | C71 | `begin` (q1) | signon word the client sends | not-taken | a protocol word (SERVER section) |  |
 | C72 | `prespawn` (q1) | signon word the client sends | not-taken | a protocol word (SERVER section) |  |
@@ -176,15 +176,15 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C127 | `centerview` (both) | level the view smoothly (v_centerspeed) | done | genres/shooter/controls.cpp |  |
 | C128 | `flush` (both) | empty the model cache | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
 | C129 | `changing` (qw) | the server's word before a map change: stop drawing, keep the connection | done | games/shooters_edge/q1/net/qw_client.cpp |  |
-| C130 | `rerecord` (qw) | reconnect and record from the start | done | q1/net/qw_match_record.cpp: the recording stopped, the last server joined again and recorded from the start of the join | 3 |
+| C130 | `rerecord` (qw) | reconnect and record from the start | done | net/match_record.cpp: the recording stopped, the last server joined again and recorded from the start of the join | 3 |
 | C131 | `skins` (qw) | fetch every player's skin again | done | games/shooters_edge/q1/net/qw_client.cpp (as the server stuffs it); typed, the shared `skins` (q2/net/q2_remote.cpp) reads every skin again |  |
 | C132 | `allskins` (qw) | one skin on everyone, or each their own | done | games/shooters_edge/classic/app/look.cpp |  |
 | C133 | `rcon` (qw) | a command to the server's console by password | done | games/shooters_edge/q1/net/qw_admin.cpp |  |
 | C134 | `packet` (qw) | send a connectionless packet to an address | done | games/shooters_edge/q1/net/qw_client.cpp (as stuffed); not a typed word |  |
-| C135 | `user` (qw) | one player's user info | done | q1/net/qw_remote.cpp (`user <name|id>`, from the user info the server last told; q1/net/qw_client.cpp keeps each slot's user id) | 3 |
+| C135 | `user` (qw) | one player's user info | done | net/remote.cpp (`user <name|id>`, from the user info the server last told; q1/net/qw_client.cpp keeps each slot's user id) | 3 |
 | C136 | `users` (qw) | every player's user id, frags and name | done | games/shooters_edge/q1/net/qw_admin.cpp |  |
 | C137 | `setinfo` (qw) | set or list your user info | done | engine/console/console_builtins.cpp |  |
-| C138 | `fullinfo` (qw) | the whole user info in one string (the server stuffs it at connect) | done | q1/net/qw_remote.cpp: each pair set (a setting's key sets it, others kept for the next join); pmodel and emodel skipped, star keys refused, MISSING VALUE | 3 |
+| C138 | `fullinfo` (qw) | the whole user info in one string (the server stuffs it at connect) | done | net/remote.cpp: each pair set (a setting's key sets it, others kept for the next join); pmodel and emodel skipped, star keys refused, MISSING VALUE | 3 |
 | C139 | `fullserverinfo` (qw) | the whole server info from the server | done | games/shooters_edge/q1/net/qw_client.cpp |  |
 | C140 | `download` (qw) | download a file from the server | done | games/shooters_edge/q1/net/qw_client.cpp (the missing files fetched at signon); not a typed word |  |
 | C141 | `nextul` (qw) | send the next piece of an upload the server asked for | not-taken | we refuse uploads (protocol.md, clc upload) |  |
@@ -215,7 +215,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C161 | `_cl_name` (q1, player) | the saved name an old config carries | done | Quake's spelling of name (client/cvar_layers.cpp) | 3 |
 | C162 | `_cl_color` (q1, 0) | the saved colours an old config carries | done | client/cvar_layers.cpp: shirt times 16 plus pants sets topcolor and bottomcolor; shown as one number | 3 |
 | C163 | `cl_shownet` (both, 0) | print each message's size or name as it is read | not-taken | a developer or profiling tool: ours are framestats, the labs and ge (showpackets is ours) |  |
-| C164 | `cl_nolerp` (q1, 0) | draw entities where the packet says, no smoothing | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C164 | `cl_nolerp` (q1, 0) | draw entities where the packet says, no smoothing | done | games/shooters_edge/net/remote.cpp |  |
 | C165 | `lookspring` (both, 0) | the view recentres when mouse look is released | done | genres/shooter/controls.cpp |  |
 | C166 | `lookstrafe` (both, 0) | mouse look also sidesteps | done | genres/shooter/controls.cpp |  |
 | C167 | `sensitivity` (both, 3) | mouse speed | done | genres/shooter/controls.cpp |  |
@@ -396,36 +396,36 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C342 | `cl_camera_maxpitch` (qw, 10) | the old tracking camera's pitch limit | not-taken | that camera is replaced by cam_thirdperson and the eyes |  |
 | C343 | `cl_camera_maxyaw` (qw, 30) | the old tracking camera's yaw limit | not-taken | as cl_camera_maxpitch |  |
 | C344 | `cl_nodelta` (qw, 0) | ask for full entity lists, never deltas | not-taken | a developer or profiling tool: ours are framestats, the labs and ge (a network debugging switch) |  |
-| C345 | `rcon_password` (qw, empty) | the password rcon sends | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
-| C346 | `rcon_address` (qw, empty) | where rcon goes when not joined | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
-| C347 | `cl_timeout` (qw, 60) | drop the server after this silence | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C345 | `rcon_password` (qw, empty) | the password rcon sends | done | games/shooters_edge/net/remote.cpp |  |
+| C346 | `rcon_address` (qw, empty) | where rcon goes when not joined | done | games/shooters_edge/net/remote.cpp |  |
+| C347 | `cl_timeout` (qw, 60) | drop the server after this silence | done | games/shooters_edge/net/remote.cpp |  |
 | C348 | `cl_sbar` (qw, 0) | the old opaque status bar instead of the overlay | done | its spelling of `hud_sbar` (games/shooters_edge/client/cvar_layers.cpp, the first game's layer): 0 the bar's pieces over the world with no panels, the guns owned and the four ammunition counts out of the inventory row into a column standing on its right end, where QuakeWorld stood it at the screen's right edge over its left-aligned bar (games/shooters_edge/hud/layout.cpp, `sbar_column`: seven 24 x 16 gun slots, each a gap when not owned, flashing on pickup; four 42 x 11 boxes cut from the inventory bar with their counts; q1-qw-console-facts.md § 28.8-28.9); 1 the bar on its panels. Default 1 (Quake's bar) where QuakeWorld's was 0; the bar stays centred where QuakeWorld's stood at the left edge | 3 |
 | C349 | `cl_hudswap` (qw, 0) | the status bar's side panels on the left | done | its spelling of `hud_swap` (games/shooters_edge/hud/layout.cpp): the see-through bar's column on the inventory row's left end (`sbar_column_left`); nothing else moves | 3 |
 | C350 | `cl_maxfps` (qw, 0) | the frame cap (and the moves a second) | done | engine/platform/pacing.cpp; the moves are cl_physfps (client-gaps.md) |  |
-| C351 | `entlatency` (qw, 20) | assumed entity lag | not-taken | our interpolation has its own rule (q1/net/qw_remote.cpp) |  |
-| C352 | `cl_predict_players` (qw, 1) | predict the other players' moves | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C351 | `entlatency` (qw, 20) | assumed entity lag | not-taken | our interpolation has its own rule (net/remote.cpp) |  |
+| C352 | `cl_predict_players` (qw, 1) | predict the other players' moves | done | games/shooters_edge/net/remote.cpp |  |
 | C353 | `cl_predict_players2` (qw, 1) | a second variant of the other players' prediction | not-taken | one rule, cl_predict_players |  |
-| C354 | `cl_solid_players` (qw, 1) | other players block your predicted move | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
-| C355 | `localid` (qw, empty) | an id a local server matches to trust the client | done | a command packet ('B') from this machine runs only with the id `localid` holds once the first accept came; a wrong id clears it; one from elsewhere is ignored; the lines as the game's (q1/net/qw_client.cpp, q1/net/qw_remote.cpp; tests/shooters_edge_qw_admin_test.cpp) | 3 |
-| C356 | `password` (qw, empty) | the server password sent in the user info | done | client/settings.cpp (`password`, user info, the classic layer), q1/net/qw_remote.cpp (sent at the join and again when changed) |  |
-| C357 | `spectator` (qw, empty) | join as a spectator (or the spectator password) | done | games/shooters_edge/q1/net/qw_remote.cpp (1 only; a spectator password is not sent) |  |
+| C354 | `cl_solid_players` (qw, 1) | other players block your predicted move | done | games/shooters_edge/net/remote.cpp |  |
+| C355 | `localid` (qw, empty) | an id a local server matches to trust the client | done | a command packet ('B') from this machine runs only with the id `localid` holds once the first accept came; a wrong id clears it; one from elsewhere is ignored; the lines as the game's (q1/net/qw_client.cpp, net/remote.cpp; tests/shooters_edge_qw_admin_test.cpp) | 3 |
+| C356 | `password` (qw, empty) | the server password sent in the user info | done | client/settings.cpp (`password`, user info, the classic layer), net/remote.cpp (sent at the join and again when changed) |  |
+| C357 | `spectator` (qw, empty) | join as a spectator (or the spectator password) | done | games/shooters_edge/net/remote.cpp (1 only; a spectator password is not sent) |  |
 | C358 | `name` (qw, unnamed) | your name (user info) | done | engine/console/view.cpp, q1/net/qw_client.cpp |  |
-| C359 | `team` (qw, empty) | your team (user info) | done | q1/net/qw_remote.cpp (`remote_lobby`: setinfo team on a classic server; `team` alone says it), q1/net/qw_game.cpp (our server with no lobby takes it as the user info), q1/net/qw_client.cpp (stuffed) | corrected 2026-11-26: it was sent to the server as a command, refused |
+| C359 | `team` (qw, empty) | your team (user info) | done | net/remote.cpp (`remote_lobby`: setinfo team on a classic server; `team` alone says it), q1/net/qw_game.cpp (our server with no lobby takes it as the user info), q1/net/qw_client.cpp (stuffed) | corrected 2026-11-26: it was sent to the server as a command, refused |
 | C360 | `skin` (qw, empty) | your skin (user info) | done | games/shooters_edge/client/settings.cpp |  |
 | C361 | `topcolor` (qw, 0) | shirt colour (user info) | done | games/shooters_edge/client/settings.cpp |  |
 | C362 | `bottomcolor` (qw, 0) | pants colour (user info) | done | games/shooters_edge/client/settings.cpp |  |
-| C363 | `rate` (qw, 2500) | bytes a second the server may send (user info) | done | client/settings.cpp (`rate`, the classic layer, 2500; Quake II says 15000), q1/net/qw_remote.cpp (setinfo rate when changed) |  |
+| C363 | `rate` (qw, 2500) | bytes a second the server may send (user info) | done | client/settings.cpp (`rate`, the classic layer, 2500; Quake II says 15000), net/remote.cpp (setinfo rate when changed) |  |
 | C364 | `noaim` (qw, 0) | ask the server for no aim help (user info) | done | client/settings.cpp, q1/net/qw_client.cpp (`noaim` in the user info, told again when it changes) | 3 |
 | C365 | `msg` (qw, 1) | the lowest print level you want (user info) | done | client/settings.cpp, q1/net/qw_client.cpp (`msg` 0..3, default 1, in the user info) | 3 |
 | C366 | `show_fps` (qw, 0) | the frame rate in a corner | done | its spelling of scr_showfps (games/shooters_edge/client/cvar_layers.cpp), held by tests/shooters_edge_cvar_layers_test.cpp |  |
-| C367 | `cl_nopred` (qw, 0) | no prediction of your own move | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C367 | `cl_nopred` (qw, 0) | no prediction of your own move | done | games/shooters_edge/net/remote.cpp |  |
 | C368 | `pushlatency` (qw, -999) | how far ahead the prediction runs | not-taken | our prediction runs to the newest move by its own rule |  |
 | C369 | `cl_warncmd` (qw, 0) | warn about unknown commands in configs | not-taken | our console always names an unknown word |  |
 | C370 | `r_netgraph` (qw, 0) | the packet graph | done | engine/hud/net_graph.hpp |  |
 | C371 | `scr_allowsnap` (qw, 1) | allow the server's screenshot request | not-taken | we never upload (as 0) |  |
-| C372 | `showpackets` (qw, 0) | print each packet sent and read | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
-| C373 | `showdrop` (qw, 0) | print each dropped packet | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
-| C374 | `qport` (qw, 0) | the port number that survives a NAT rebinding | done | chosen from the name at connect (q1/net/qw_remote.cpp), not a setting |  |
+| C372 | `showpackets` (qw, 0) | print each packet sent and read | done | games/shooters_edge/net/remote.cpp |  |
+| C373 | `showdrop` (qw, 0) | print each dropped packet | done | games/shooters_edge/net/remote.cpp |  |
+| C374 | `qport` (qw, 0) | the port number that survives a NAT rebinding | done | chosen from the name at connect (net/remote.cpp), not a setting |  |
 | C375 | `r_zgraph` (qw, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C376 | `baseskin` (qw, base) | the skin used when a player's is missing | done | games/shooters_edge/classic/app/look.cpp |  |
 | C377 | `noskins` (qw, 0) | do not fetch or draw skins | done | games/shooters_edge/classic/app/look.cpp |  |
@@ -506,8 +506,8 @@ and the campaign on our own host hands the client the same events without the wi
 | C435 | finale (31) (both) | the episode's end text | done | q1/net/qw_svc.cpp |  |
 | C436 | cdtrack (32) (both) | the music track (q1: and the loop track) | done | q1/net/qw_svc.cpp (the loop track dropped) |  |
 | C437 | sellscreen (33) (both) | the shareware ordering screen | done | client/campaign_view.cpp |  |
-| C438 | cutscene (34, q1) / smallkick (34, qw) (both) | q1: a text screen without the intermission tally; qw: a small view kick | done | demo_convert_single.cpp (cutscene as finale); q1/net/qw_remote.cpp (kick) |  |
-| C439 | bigkick (35) (qw) | a bigger view kick | done | q1/net/qw_remote.cpp |  |
+| C438 | cutscene (34, q1) / smallkick (34, qw) (both) | q1: a text screen without the intermission tally; qw: a small view kick | done | demo_convert_single.cpp (cutscene as finale); net/remote.cpp (kick) |  |
+| C439 | bigkick (35) (qw) | a bigger view kick | done | net/remote.cpp |  |
 | C440 | updateping (36) (qw) | a player's ping | done | q1/net/qw_svc.cpp |  |
 | C441 | updateentertime (37) (qw) | when a player entered | done | q1/net/qw_svc.cpp |  |
 | C442 | updatestatlong (38) (qw) | a stat of 32 bits | done | q1/net/qw_svc.cpp |  |
@@ -561,12 +561,12 @@ and the campaign on our own host hands the client the same events without the wi
 | C480 | Console (both) | slides down, scrollback with Page Up and Down, history, Tab completion, the pack's console background and version | done | engine/console/view.cpp, menu/classic_console.cpp |  |
 | C481 | Loading plaque (both) | LOADING over the screen while a map loads | done | client/campaign_view.cpp (B21 landed) |  |
 | C482 | Pause picture (both) | PAUSED in the middle | done | client/scores.cpp (showpause) |  |
-| C483 | Net and turtle icons (both) | a warning when the server is silent, and a slow-frame turtle | done | client/trouble_icons.cpp: the turtle and the net picture in the view's corner; q1/net/qw_remote.cpp remote_net_trouble (Quake 0.3 s silent, QuakeWorld 63 unacknowledged) | 3 |
+| C483 | Net and turtle icons (both) | a warning when the server is silent, and a slow-frame turtle | done | client/trouble_icons.cpp: the turtle and the net picture in the view's corner; net/remote.cpp remote_net_trouble (Quake 0.3 s silent, QuakeWorld 63 unacknowledged) | 3 |
 | C484 | Disc icon (q1) | shown while reading files | not-taken | files load in the background |  |
 | C485 | Crosshair (both) | a plus in the middle | done | engine/hud/crosshair.cpp |  |
 | C486 | Frame rate (qw) | show_fps in the corner | done | scr_showfps |  |
 | C487 | Net graph (qw) | per-packet bars of lag and loss | done | engine/hud/net_graph.hpp |  |
-| C488 | Download progress (qw) | the file name and a bar while downloading | done | q1/net/qw_remote.cpp remote_foot: the file's name, its share and size and a bar at the console's foot while it downloads | 3 |
+| C488 | Download progress (qw) | the file name and a bar while downloading | done | net/remote.cpp remote_foot: the file's name, its share and size and a bar at the console's foot while it downloads | 3 |
 | C489 | Damage tint (both) | a red to amber flash by how much armour took | done | games/shooters_edge/classic/app/effects.cpp (B5 landed) |  |
 | C490 | Bonus flash (both) | a gold flash on a pickup | done | games/shooters_edge/classic/app/effects.cpp (B3 landed) |  |
 | C491 | Contents tints (both) | water, slime and lava colour the view | done | games/shooters_edge/classic/app/effects.cpp (B6 landed) |  |
@@ -581,14 +581,14 @@ and the campaign on our own host hands the client the same events without the wi
 | C500 | Spectator tracking (qw) | a spectator rides a player (jump cycles), tracks the top fragger | done | client/demo_eyes.cpp, demo_autotrack.hpp; joined to a server, attack and jump pick by hand: q1/net/qw_follow.cpp `follow_by_hand` (M64 B95) |  |
 | C501 | Dynamic lights and trails (both) | rocket, grenade and blood trails; muzzle, quad and pentagram glows; flag glows (qw) | done | client/world_draw.cpp, games/shooters_edge/classic/app/effects.cpp |  |
 | C502 | Skins (qw) | player skins downloaded, colour-translated by top and bottom colour | done | games/shooters_edge/classic/app/look.cpp, q1/net/qw_client.cpp |  |
-| C503 | Prediction (qw) | your own move predicted, the others' run ahead | done | q1/net/qw_remote.cpp |  |
+| C503 | Prediction (qw) | your own move predicted, the others' run ahead | done | net/remote.cpp |  |
 | C504 | Ambient sound (both) | water and sky loops by the leaf you stand in | done | games/shooters_edge/sound/ambience.cpp |  |
 | C505 | Demo loop at start (q1) | demo1 to demo3 played full screen until a key brings the menu | done | client/main.cpp (B15 landed) |  |
 | C506 | Demos: .dem recorded and played (q1) | a single-player recording with its signon | done | client/demo_convert_single.cpp, demo_convert_single_out.cpp |  |
-| C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | q1/net/qw_match_record.hpp, client/demo_playback.cpp |  |
+| C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | net/match_record.hpp, client/demo_playback.cpp |  |
 | C508 | Screenshot files (both) | quakeNN.pcx (GL: .tga) in the game folder | done | engine/capture/screenshot.cpp (our own format and folder) |  |
 | C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demo_sound.cpp, games/shooters_edge/q2/defs/q2_loop_merge.hpp (classic_static_merge) |  |
-| C510 | Stuffed lines run in the console (qw) | what a server stuffs that the client does not answer itself (an alias, `echo`, a setting) runs in the console as the server's: only the commands a game lets a server run and the server's own settings; found while C414 read done with the lines dropped | done | q1/net/qw_client.cpp (`to_run`), q1/net/qw_remote.cpp (`remote_run_stuffed`) |  |
+| C510 | Stuffed lines run in the console (qw) | what a server stuffs that the client does not answer itself (an alias, `echo`, a setting) runs in the console as the server's: only the commands a game lets a server run and the server's own settings; found while C414 read done with the lines dropped | done | q1/net/qw_client.cpp (`to_run`), net/remote.cpp (`remote_run_stuffed`) |  |
 
 Count: 510 rows, 349 done, 0 missing, 161 not-taken.
 
@@ -662,8 +662,8 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S40 | `fly` (q1) | toggles fly mode, "flymode ON/OFF" | done | `server/commands.cpp` | |
 | S41 | `restart` (q1) | reloads the map with the parms it started with | done | `server/commands.cpp` | |
 | S42 | `changelevel <map>` (q1) | goes to the next map keeping the players' parms ("Only the server may changelevel" from a client) | done | `server/commands.cpp`, `bi_settings.cpp` | |
-| S43 | `connect <address>` (q1) | joins a server | done | client side: `q1/net/qw_remote.cpp` (the client reader's row) | |
-| S44 | `reconnect` (q1) | joins the server again after a level change | done | `q1/net/qw_remote.cpp`, `qw_client.cpp` | |
+| S43 | `connect <address>` (q1) | joins a server | done | client side: `net/remote.cpp` (the client reader's row) | |
+| S44 | `reconnect` (q1) | joins the server again after a level change | done | `net/remote.cpp`, `qw_client.cpp` | |
 | S45 | `name <text>` (q1) | sets the player's name; on a server everyone reads "<old> renamed to <new>" | done | the `name` key of the user info (`q1/net/qw_signon.cpp`, `engine/server/names.hpp`) | |
 | S46 | `version` (q1) | prints the build's version and date | done | engine/server/main.cpp (`version` prints the game's ServerGame::version_text) | 3 |
 | S47 | `tell <name> <text>` (q1) | a private line to one player, "<sender>: <text>" | done | server/commands.cpp (quake_tell: whole name ignoring case, the first in slot order, cut to 62 bytes; the console's refusal) | 3 |

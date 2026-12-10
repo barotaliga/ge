@@ -81,6 +81,7 @@ Q2Cmd read_q2_cmd(gn::Reader& r, const Q2Cmd& from);
 
 // The key table (q2_checksum_table.cpp): a wire constant measured for interop.
 constexpr int kQ2ChecksumTableSize = 1024;
+constexpr int kQ2ChecksumCovered = 60;  // bytes of the move's body the checksum covers
 extern const uint8_t kQ2ChecksumTable[kQ2ChecksumTableSize];
 // The checksum byte over `body` (the bytes after the checksum byte) for packet `sequence`.
 uint8_t q2_move_checksum(const uint8_t* body, size_t size, uint32_t sequence);

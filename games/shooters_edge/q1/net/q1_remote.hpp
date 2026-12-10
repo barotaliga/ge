@@ -29,14 +29,14 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 
 // Joins `r.server` over `r.transport` as Quake's own client would, with the player's name and
 // colours from `cfg`.
 void nq_remote_start(Remote& r, const ClientConfig& cfg);
-// One window frame of `wall_s` s (qw_remote.hpp's `remote_step` for such a server).
+// One window frame of `wall_s` s (remote.hpp's `remote_step` for such a server).
 RemoteStep nq_remote_step(Remote& r, double wall_s, std::vector<std::string>& said);
 
 }  // namespace shooters_edge::net

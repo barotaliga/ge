@@ -63,6 +63,7 @@
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/client/voice_out.hpp"
 #include "shooters_edge/net/client_stage.hpp"
+#include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_native_ents.hpp"
@@ -78,8 +79,6 @@ struct ClientRecorder;
 // The script's command at a tick (msec set by the client).
 using ClientScript = sh::MoveCmd (*)(int tick, int seed);
 sh::MoveCmd default_script(int tick, int seed);
-// Whether the client speaks at a tick.
-using ClientTalk = bool (*)(int tick, int seed);
 
 inline constexpr size_t kStuffedKept = 256;
 
@@ -309,7 +308,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int stufftexts = 0;
   std::vector<std::string> stuffed;  // the first kStuffedKept console lines stuffed, as sent
   // The stuffed lines the client does not answer itself, for the window's console to run as the
-  // server's (qw_remote.hpp `stuffed_run`): taken each frame, at most kStuffedKept held.
+  // server's (remote.hpp `stuffed_run`): taken each frame, at most kStuffedKept held.
   std::vector<std::string> to_run;
   ClientStage stage = ClientStage::challenge;
   bool begun = false;
@@ -411,7 +410,7 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int64_t voice_sent = 0;            // frames sent
   int64_t voice_heard[32] = {};      // voice messages received, by talker
   ClientRecorder* record = nullptr;  // a recording running (qw_record.hpp)
-  // The level so far, plain (qw_record.hpp), for `record` while joined (qw_remote.hpp): fed as
+  // The level so far, plain (qw_record.hpp), for `record` while joined (remote.hpp): fed as
   // `record` is; `level_from` its byte where the newest level's server data begins.
   ClientRecorder* level_record = nullptr;
   size_t level_from = 0;

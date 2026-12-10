@@ -5,7 +5,7 @@
 // HOW IT IS MADE: the protocol is the scripted Quake II client's (q2_client.hpp) driven by the
 // window's hands, reading straight into the window's drawn recording (`Remote::demo`), so the
 // window draws a game it plays as it draws a Quake II recording it watches. Everything a frame of
-// the window does not ask for is the QuakeWorld join's (qw_remote.hpp): the tick clock, the
+// the window does not ask for is the QuakeWorld join's (remote.hpp): the tick clock, the
 // console's `connect`, `disconnect`, `reconnect` and `netstatus`, the stages said on the console.
 //
 // ITS STATE ON THE REMOTE (`Q2Remote`, the module's: net_module.hpp's `remote_state`): the client
@@ -46,7 +46,7 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "shooters_edge/q2/net/q2_pingservers.hpp"
@@ -101,7 +101,7 @@ void q2_remote_start(Remote& r, const ClientConfig& cfg);
 // window sends the user info again so a joined server sees a new name or skin at once.
 bool q2_user_info_moved(Q2ClientConfig& q,
                         const std::function<std::string(const std::string&)>& setting);
-// One window frame of `wall_s` s (qw_remote.hpp's `remote_step` for a server of Quake II).
+// One window frame of `wall_s` s (remote.hpp's `remote_step` for a server of Quake II).
 RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& said);
 // `download <file>`: a file asked of the server joined (q2_client.hpp's `q2_download`), saying
 // "Must be connected to a server." when none is, "Downloads are permanently disabled." with

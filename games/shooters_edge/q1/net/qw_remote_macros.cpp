@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "core/num_text.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 

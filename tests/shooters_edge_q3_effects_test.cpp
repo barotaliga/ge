@@ -132,6 +132,9 @@ TEST(a_bullet_by_chance_draws_a_tracer_along_its_way_for_one_listing) {
     CHECK(e.shown.width == 1.0f);
   }
   CHECK(tracers == 20);
+  // Each bullet's burst keeps the muzzle it left, for its bubbles under water.
+  for (const Q3LiveEffect& e : live)
+    if (e.shown.kind == Q3EffectKind::burst) CHECK(e.shown.from_muzzle && e.shown.to.x == 0);
   Q3Scene a, b;
   q3_effects_show(live, 1020, a);
   q3_effects_show(live, 1021, b);
@@ -149,6 +152,8 @@ TEST(a_bullet_by_chance_draws_a_tracer_along_its_way_for_one_listing) {
   ask.has_muzzle = true, ask.at = {90, 0, 0};
   q3_effects_start(ask, 2002, none);
   for (const Q3LiveEffect& e : none) CHECK(e.shown.kind != Q3EffectKind::tracer);
+  // No muzzle kept at no chance or with none; a near one still keeps it.
+  for (const Q3LiveEffect& e : none) CHECK(e.shown.from_muzzle == (e.shown.at.x == 90));
   std::vector<Q3LiveEffect> some;
   ask.tracer_chance = 0.4f, ask.at = {1000, 0, 0};
   for (int32_t t = 0; t < 500; ++t) q3_effects_start(ask, 3000 + t, some);

@@ -49,6 +49,9 @@ struct Q3FxSwitches {
   float swing_rate = 0.3f;                        // cg_swingSpeed: degrees a millisecond
   int32_t anim_speed = 1;                         // cg_animspeed: 0 holds every figure still
   bool no_player_anims = false;                   // cg_noplayeranims: the same
+  bool old_rail = true;                           // cg_oldRail: 0 winds rings round a rail
+  bool old_plasma = true;                         // cg_oldPlasma: 0 throws sparks off a ball
+  bool old_rocket = true;                         // cg_oldRocket: 0 plays a film in its burst
   bool debug_anim = false;                        // cg_debuganim: each clip a figure starts, said
   bool debug_position = false;                    // cg_debugposition: each figure set afresh, said
 };

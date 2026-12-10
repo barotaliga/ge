@@ -26,7 +26,7 @@
 #include "console/console.hpp"
 #include "net/server_list.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 

@@ -26,11 +26,11 @@
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q1/net/qw_browse.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
 
 namespace ga = ge::account;
 namespace gn = ge::net;

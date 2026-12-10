@@ -1,6 +1,6 @@
-// THE WINDOW JOINED TO A SERVER: the `shooters_edge` window playing on a server somewhere else over
-// the QuakeWorld protocol (`connect <host>[:port]` in the console), as a client of it rather than
-// the player of its own listen server.
+// THE WINDOW JOINED TO A SERVER of any game (`connect <host>[:port]`), as its client rather than
+// the player of its own listen server: a game module with a protocol of its own answers through its
+// network row (net_module.hpp's `remote_*`); the QuakeWorld protocol is spoken when none does.
 //
 // HOW IT IS MADE: the protocol is the QuakeWorld client's (qw_client.hpp: the challenge, the
 // connect, the signon, the moves, the downloads), driven by the window's hands in place of a
@@ -48,7 +48,7 @@
 // his own left out. While `+voip` is held he speaks the microphone the window hands to
 // `remote_mic`. Our server of Quake II alike (q2/net/q2_client.hpp's voice).
 //
-// ge:summary The window joined to a server: the QuakeWorld client driven by hands, drawn as a demo
+// ge:summary The window joined to a server of any game, driven by hands and drawn as a demo
 // ge:keywords remote-client connect disconnect join-server qw-client live-demo network-play
 // ge:keywords remote_connect remote_step remote_disconnect setangle tick-clock reconnect
 // ge:keywords remote_hands add_remote_commands netstatus prediction predict cl_predict
@@ -93,12 +93,12 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
 #include "shooters_edge/net/joined_end.hpp"
+#include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
 #include "shooters_edge/q1/net/q1_end.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_follow.hpp"
-#include "shooters_edge/q1/net/qw_match_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_remote_sheet.hpp"
 #include "shooters_edge/q1/net/qw_serverstatus.hpp"
@@ -187,7 +187,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::unique_ptr<RconAway> away;                   // rcon to `rcon_address`, not joined
   std::unique_ptr<StatusAsk> status_ask;            // `serverstatus` waiting for its answer
   std::unique_ptr<ge::console::Rulesets> rulesets;  // the competition ruleset (qw_remote_rulesets)
-  JoinedFile file;  // `record` while joined: the level kept and the file (qw_match_record.hpp)
+  JoinedFile file;  // `record` while joined: the level kept and the file (match_record.hpp)
   MatchAuto match;  // the match recorded on its own (match_auto_record)
   client::JoinedRecord joined_record;  // the window's record commands reach the join through it
   // `rerecord <name>`: the file the next join records to from its start ("": none waiting).
@@ -215,7 +215,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   double asked_at_s = 0;
   bool asked_answered = false;
   std::string why;                    // why it dropped
-  ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (qw_remote_rulesets.hpp)
+  ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (remote_rulesets.hpp)
   ge::classic::FairReplies fair;      // when the last answer was said
   std::string fakeshaft_seen;         // cl_fakeshaft as last seen: a change in a match is said
   // The window's `topcolor` and `bottomcolor` last seen: a change of them is told the server.
@@ -293,7 +293,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool walking = false;      // the hands move at a walk (`cl_run` against `+speed`)
   bool keys_caught = false;  // the console, a menu or a chat line has the keys
   double mouse_x = 0, mouse_y = 0;  // the pointer's counts since the last command sent
-  std::vector<SentCommand> sent;    // this join's commands with their counts (qw_match_record.hpp)
+  std::vector<SentCommand> sent;    // this join's commands with their counts (match_record.hpp)
   QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
   // The game's files as the server's game folder holds them (ClientConfig::read_file: the map's
   // checksum and the model checks a server asks for); unset, they are sent as 0 and unsent.
@@ -424,7 +424,7 @@ bool remote_ranked_leave(Remote& r);
 // the game is found ("" otherwise).
 std::string remote_queue_step(Remote& r, std::vector<std::string>& said);
 // The window's frame of it: its news printed on the console, and `connect` run once found; then the
-// match recorded on its own (qw_match_record.hpp) and the answers to an rcon sent while not joined.
+// match recorded on its own (match_record.hpp) and the answers to an rcon sent while not joined.
 void remote_queue_frame(Remote& r, ge::console::Console& con);
 // A join no server answered that went out in another game's protocol than the window's now (asked
 // before the game's folder had opened), given up or not, in its first two minutes:

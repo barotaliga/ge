@@ -1,18 +1,18 @@
-// games/shooters_edge/q1/net/qw_remote_rulesets.hpp: the window's ruleset follows the loaded game's
+// games/shooters_edge/net/remote_rulesets.hpp: the window's ruleset follows the loaded game's
 // book, is locked while joined, and the match-only refusals hold while the player plays (joined,
 // not watching, the server's status not Standby).
 //
 // ge:summary Test: the ruleset on a server joined: the book, the lock while joined, playing
 // ge:keywords test ruleset rulesets remote playing standby f_ruleset
 // ge:skill net testing
-#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
 
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace cn = shooters_edge::net;

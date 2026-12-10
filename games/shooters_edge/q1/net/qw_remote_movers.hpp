@@ -1,4 +1,4 @@
-// THE MOVERS AND THE DRAWN ENTITIES OF A SERVER JOINED (qw_remote.hpp): the brush models the
+// THE MOVERS AND THE DRAWN ENTITIES OF A SERVER JOINED (remote.hpp): the brush models the
 // prediction runs over and where the window draws them.
 //
 // - `remote_movers`: the doors, plats and trains where the newest frame put them (never the drawn
@@ -29,7 +29,7 @@
 #include <vector>
 
 #include "shooter/predict.hpp"
-#include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {
 
