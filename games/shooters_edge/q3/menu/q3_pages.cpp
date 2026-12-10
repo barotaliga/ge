@@ -15,8 +15,12 @@
 //   arena not yet won is shut (ACCESS DENIED); RESET asks, then starts the ladder over.
 // - SETUP opens the player's page (name, handicap, the figure and its skin picked from the files),
 // the controls (the keys, then the
-//   mouse's rows), the system's picture and sound, and the game options: one row a setting, some
-//   inverted ("high quality sky" is the fast sky switched off).
+//   mouse's rows), SYSTEM, and the game options: one row a setting, some inverted ("high quality
+//   sky" is the fast sky switched off).
+// - SYSTEM SETUP is four pages, GRAPHICS (the shared picture page with the video mode by the
+//   game's own numbers, the walls' detail and their filter before it), DISPLAY (brightness and
+//   the view's size), SOUND and NETWORK (the data rate), each reached from the others by its tab
+//   row (`tab:<page>`, opened in place of the page up; the look puts them at the left).
 // - ESCAPE in an arena opens the in-game page `game` (`MenuTable::in_level`): start (the side
 //   joined), bots added and removed, setup, the server's settings, the arena restarted or left.
 // - ADD BOTS picks a bot by name from the packs' bot lists, its skill in the game's five words and
@@ -44,6 +48,8 @@
 // ge:keywords dynamic-lights fast-sky bots restart specify-server address port connect
 // ge:keywords choose-level single-player tiers training final fight skirmish add-bots bot-skill
 // ge:keywords remove-bots team-orders kickbot teamorder host-bots player-slots sv_mapstart
+// ge:keywords system-setup tabs graphics display network r_mode r_picmip r_texturemode r_gamma
+// ge:keywords cg_viewsize rate data-rate brightness screen-size
 // ge:skill ui console
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #include <algorithm>
@@ -54,6 +60,7 @@
 #include <vector>
 
 #include "shooters_edge/menu/config_pages.hpp"
+#include "shooters_edge/q3/defs/q3_video_modes.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_arenas.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
@@ -76,6 +83,13 @@ constexpr Choice kCrosshairs[] = {{"NONE", "0"}, {"A", "1"}, {"B", "2"}, {"C", "
                                   {"D", "4"},    {"E", "5"}, {"F", "6"}, {"G", "7"},
                                   {"H", "8"},    {"I", "9"}, {"J", "10"}};
 // How long a spent shell lies, in milliseconds: gone at once, or the game's two and a half seconds.
+constexpr Choice kFilters[] = {{"BILINEAR", "GL_LINEAR_MIPMAP_NEAREST"},
+                               {"TRILINEAR", "GL_LINEAR_MIPMAP_LINEAR"}};
+constexpr Choice kRates[] = {{"<= 28.8K", "2500"},
+                             {"33.6K", "3000"},
+                             {"56K", "4000"},
+                             {"ISDN", "5000"},
+                             {"LAN/CABLE/XDSL", "25000"}};
 constexpr Choice kBrass[] = {{"OFF", "0"}, {"ON", "2500"}};
 // Whose names the upper left lists in a team game.
 constexpr Choice kTeamOverlay[] = {
@@ -264,6 +278,16 @@ constexpr Entry leave(std::string_view page, std::string_view text = "BACK") {
   return {.page = page, .id = "back", .text = text, .kind = ItemKind::back};
 }
 
+// SYSTEM SETUP's four pages, each a tab row on all four (`tab:<page>`: opened in its place).
+constexpr Entry tab(std::string_view page, int which) {
+  constexpr std::string_view kIds[] = {"tab:video", "tab:display", "tab:sound", "tab:network"};
+  constexpr std::string_view kWords[] = {"GRAPHICS", "DISPLAY", "SOUND", "NETWORK"};
+  return {.page = page,
+          .id = kIds[which],
+          .text = kWords[which],
+          .hint = "Another page of the system's settings."};
+}
+
 constexpr Entry kQ3[] = {
     // The root.
     {.page = "main",
@@ -291,8 +315,7 @@ constexpr Entry kQ3[] = {
     // Setup.
     row(Door{"options", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
     row(Door{"options", "input", "CONTROLS", "input", "Your keys and the mouse."}),
-    row(Door{"options", "video", "SYSTEM", "video", "The picture."}),
-    row(Door{"options", "sound", "SOUND", "sound", "How loud the game and its music are."}),
+    row(Door{"options", "video", "SYSTEM", "video", "The picture, the sound and the network."}),
     row(Door{"options", "prefs", "GAME OPTIONS", "prefs", "What the game draws, and how."}),
     row(Door{"options", "loadconfig", "LOAD", "loadconfig", "Run a config file of your own."}),
     row(Door{"options", "saveconfig", "SAVE", "saveconfig",
@@ -342,7 +365,25 @@ constexpr Entry kQ3[] = {
                "A weapon you pick up is taken in hand at once."}),
     leave("input"),
 
-    // Sound.
+    // SYSTEM SETUP's DISPLAY, SOUND and NETWORK (GRAPHICS is the shared picture page: q3_menu).
+    tab("display", 0),
+    tab("display", 1),
+    tab("display", 2),
+    tab("display", 3),
+    row(Dial{"display", "r_gamma", "BRIGHTNESS", "How bright the picture is.", 0.5, 2, 0.1}),
+    row(Dial{"display", "cg_viewsize", "SCREEN SIZE", "How much of the screen the view fills.", 30,
+             100, 10}),
+    leave("display"),
+    tab("network", 0),
+    tab("network", 1),
+    tab("network", 2),
+    tab("network", 3),
+    row(Pick{"network", "rate", "DATA RATE", "How fast your connection is.", kRates}),
+    leave("network"),
+    tab("sound", 0),
+    tab("sound", 1),
+    tab("sound", 2),
+    tab("sound", 3),
     row(Dial{"sound", "volume", "EFFECTS VOLUME", "How loud the game's sounds are.", 0, 1, 0.1}),
     row(Dial{"sound", "bgmvolume", "MUSIC VOLUME", "How loud the music is.", 0, 1, 0.1}),
     leave("sound"),
@@ -681,7 +722,9 @@ constexpr PageTitle kQ3Pages[] = {
     {"input", "CONTROLS"},
     {"video", "SYSTEM SETUP"},
     {"weapon", "HELD WEAPON"},
-    {"sound", "SOUND"},
+    {"sound", "SYSTEM SETUP"},
+    {"display", "SYSTEM SETUP"},
+    {"network", "SYSTEM SETUP"},
     {"prefs", "GAME OPTIONS"},
     {"remix", "CLASSIC REMIX"},
     {"server", "SERVER INFO"},
@@ -1321,10 +1364,58 @@ void q3_fill_cinematics(std::string_view videos, ge::ui::Page& page) {
   }
 }
 
+// VIDEO MODE: the game's own sizes by number (`r_mode`), a choice each.
+std::span<const Choice> video_modes() {
+  static const std::vector<std::string> words = [] {
+    std::vector<std::string> out;
+    out.reserve(ge::classic::kQ3VideoModes.size());
+    for (const ge::classic::ClassicMode& m : ge::classic::kQ3VideoModes)
+      out.push_back(std::to_string(m.width) + "x" + std::to_string(m.height) +
+                    (m.note.empty() ? "" : " " + std::string(m.note) + " screen"));
+    return out;
+  }();
+  static const std::vector<std::string> numbers = [] {
+    std::vector<std::string> out;
+    out.reserve(ge::classic::kQ3VideoModes.size());
+    for (size_t i = 0; i < ge::classic::kQ3VideoModes.size(); ++i) out.push_back(std::to_string(i));
+    return out;
+  }();
+  static const std::vector<Choice> choices = [] {
+    std::vector<Choice> out;
+    for (size_t i = 0; i < words.size(); ++i) out.push_back({words[i], numbers[i]});
+    return out;
+  }();
+  return choices;
+}
+const Entry kVideoMode = row(Pick{"video", "r_mode", "VIDEO MODE",
+                                  "The window's size, by the game's own list.", video_modes()});
+// TEXTURE DETAIL: the walls' detail, full at the right (each step left halves it).
+constexpr Entry kTextureDetail = {.page = "video",
+                                  .id = "r_picmip",
+                                  .text = "TEXTURE DETAIL",
+                                  .kind = ItemKind::slider,
+                                  .hint = "How much detail the walls' textures keep.",
+                                  .needs = "r_picmip",
+                                  .reversed = true,
+                                  .target = Target::client,
+                                  .min = 0,
+                                  .max = 3,
+                                  .step = 1};
+
 const MenuTable& q3_menu() {
   static const std::vector<Entry> rows = [] {
     std::vector<Entry> out(std::begin(kQ3), std::end(kQ3));
+    bool graphics = false;
     for (const Entry& e : entries()) {
+      // GRAPHICS: the tabs, then the game's own rows, ahead of the shared picture page's.
+      if (e.page == "video" && !graphics) {
+        graphics = true;
+        for (int i = 0; i < 4; ++i) out.push_back(tab("video", i));
+        out.push_back(kVideoMode);
+        out.push_back(kTextureDetail);
+        out.push_back(row(Pick{"video", "r_texturemode", "TEXTURE FILTER",
+                               "How the walls' textures are smoothed.", kFilters}));
+      }
       // One renderer drew this game: the row that picks which of two to match has no place.
       if (e.page == "video" && e.id == "vid_ref") continue;
       // The hosting page: the game's own four types where Quake asks deathmatch or cooperative;
