@@ -30,6 +30,7 @@
 #include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
+#include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_marks.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
@@ -646,9 +647,12 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   Remembered& memory = memory_[fig.entity];
   gc::Q3FigureInput in = fig.pose;
   in.now_ms = scene.time_ms;
+  bool debug_anim = false, debug_position = false;
   if (f.picture != nullptr) {
     in.swing_rate = f.picture->q3fx.swing_rate;
     in.still = f.picture->q3fx.anim_speed == 0 || f.picture->q3fx.no_player_anims;
+    debug_anim = f.picture->q3fx.debug_anim;
+    debug_position = f.picture->q3fx.debug_position;
   }
   // Seen in the frame before this one, it moves on from where it was; new to the frame (or back
   // in it), it stands whole in the clips its state plays, its parts facing the way it looks.
@@ -662,10 +666,21 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     gc::q3_reset_part(look->files.table, memory.figure.torso, in.torso_anim, scene.time_ms);
     memory.figure.legs_yaw.angle = memory.figure.torso_yaw.angle = one_turn(in.view[1]);
     memory.figure.torso_pitch.angle = one_turn(in.view[0]);
+    if (debug_position)
+      q3_things_said().push_back(std::to_string(fig.entity) + " figure set afresh facing " +
+                                 std::to_string(static_cast<int>(memory.figure.torso_yaw.angle)) +
+                                 "\n");
   }
   memory.known = true;
   memory.seen_ms = scene.time_ms;
+  const int32_t legs_were = memory.figure.legs.playing, torso_were = memory.figure.torso.playing;
   const gc::Q3FigurePose pose = gc::q3_pose_figure(look->files.table, in, memory.figure);
+  if (debug_anim)
+    for (const auto& [was, part] :
+         {std::pair{legs_were, &memory.figure.legs}, std::pair{torso_were, &memory.figure.torso}})
+      if (part->playing != was)
+        q3_things_said().push_back(std::to_string(fig.entity) + " figure starts animation " +
+                                   std::to_string(part->playing & ~gc::kQ3AnimToggle) + "\n");
   const bool limp = limp_on_ && limp_pose(scene, fig, *look, pose, memory);
   // Whoever can be seen casts a shadow, the viewer's own figure too.
   if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0) {

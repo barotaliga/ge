@@ -62,8 +62,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | done | as `cg_bobup`, its side flipped each stride |
 | cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | done | `cg_swingSpeed` (q3_cvars.cpp) sets `Q3FigureInput::swing_rate`, the torso's and legs' yaw trails in `q3_pose_figure` |
 | cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | done | `cg_animspeed 0` holds every figure on frame 0 (`Q3FigureInput::still`) |
-| cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
-| cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | missing | rank 3: no setting |
+| cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | done | `cg_debugAnim` in `games/shooters_edge/q3/client/q3_cvars.cpp`, said by `add_figure` in `q3/client/q3_things.cpp` (`q3_things_said`) |
+| cvar.cg_debugposition | `cg_debugposition 0` | prints figures' positions (cheat) | done | `cg_debugPosition` in `games/shooters_edge/q3/client/q3_cvars.cpp`, said by `add_figure` in `q3/client/q3_things.cpp` (`q3_things_said`) |
 | cvar.cg_debugevents | `cg_debugevents 0` | prints every event by name as it is played (cheat) | done | every event played prints `entity <n> event <n> <name>` (`event_line` in `games/shooters_edge/q3/client/q3_demo_play.cpp`) |
 | cvar.cg_errordecay | `cg_errordecay 100` | milliseconds over which a prediction error is glided away | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the glide in a straight line over it, a miss inside one adding to what is left (`games/shooters_edge/q3/net/q3_predict.cpp`) |
 | cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `games/shooters_edge/q3/net/q3_remote.cpp` (`Q3Predict::off`) |
