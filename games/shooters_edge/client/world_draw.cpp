@@ -1141,10 +1141,14 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // r_scale_smooth 0: each drawn pixel a crisp square of the window's (no jitter, no history).
   // r_scale_smooth 2: each frame enlarged along its edges (FSR 1's upscale; no jitter, no history).
   const bool edge = upscale && f.picture->scale_smooth == 2;
-  const bool smooth = upscale && f.picture->scale_smooth == 1;
-  if (upscale && (f.taa.settings.blocks != (!smooth && !edge) || f.taa.settings.edge != edge)) {
+  // r_scale_smooth 3: as 1, through the temporal FSR resolve.
+  const bool fsr = upscale && f.picture->scale_smooth == 3;
+  const bool smooth = upscale && (f.picture->scale_smooth == 1 || fsr);
+  if (upscale && (f.taa.settings.blocks != (!smooth && !edge) || f.taa.settings.edge != edge ||
+                  f.taa.settings.temporal_fsr != fsr)) {
     f.taa.settings.blocks = !smooth && !edge;
     f.taa.settings.edge = edge;
+    f.taa.settings.temporal_fsr = fsr;
     gr::reset_taa(f.taa);
   }
   if (smooth) {

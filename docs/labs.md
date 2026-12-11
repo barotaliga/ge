@@ -96,11 +96,15 @@ make lab LAB=level ARGS=--compare=before      # every metric beside the kept run
 make lab LAB=world ARGS=--diff=before         # run nothing: the last run's pictures against the kept run's
 make lab LAB=world ARGS=--shots=vista         # only the named shots; the other pictures stay as they were
 make labs-smoke                               # every lab at its smoke flags, twice, digests checked
+build/release/labs --all --smoke --timing=t.tsv  # each lab's wall time, a TSV row a lab; the 5 slowest printed
 make labs-digests                             # rewrite tests/digests/ (a reviewed change)
 make ge ARGS="digest level --write"           # rewrite one lab's row only; no --write: just check it
 build/debug/labs --json                       # the list as one JSON array (what `ge lab` reads)
 make lab LAB=trace ARGS="--log=course=debug"  # any lab: the log spec's lines in previews/<id>/log.txt
 ```
+
+A lab whose `smoke` is `"off"` (`kNoSmoke`) is skipped by the smoke pass and keeps no digest: its
+feature is done and a test holds what it checked (the `lean-tests` skill). It still runs by name.
 
 `--shots=<id,...>` draws only the named shots of a picture lab while one look is iterated: every
 other picture under `previews/<id>/` (and its contact sheet) stays as the last whole run wrote

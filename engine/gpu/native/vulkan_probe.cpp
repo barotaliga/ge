@@ -60,10 +60,15 @@ constexpr const char* kSemaphoreExt = "VK_KHR_external_semaphore_fd";
 
 }  // namespace
 
+void* vulkan_loader() {
+  static const PFN_vkGetInstanceProcAddr gipa = open_loader();
+  return reinterpret_cast<void*>(gipa);
+}
+
 NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id) {
   NativeCaps caps;
   caps.api = "vulkan";
-  static const PFN_vkGetInstanceProcAddr gipa = open_loader();
+  const auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(vulkan_loader());
   if (gipa == nullptr) {
     caps.why = "No Vulkan driver is installed.";
     return caps;
@@ -155,6 +160,8 @@ NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id) {
 }
 
 #else
+
+void* vulkan_loader() { return nullptr; }
 
 NativeCaps probe_native(uint32_t, uint32_t) {
   NativeCaps caps;
