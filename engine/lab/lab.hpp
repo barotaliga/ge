@@ -45,6 +45,10 @@ enum class LabKind : uint8_t {
 
 std::string_view kind_name(LabKind kind);
 
+// A lab's `smoke` when the smoke pass skips it: the lab proved a finished feature and a test now
+// holds what it checked (the lean-tests skill). It keeps no digest row and still runs by name.
+inline constexpr std::string_view kNoSmoke = "off";
+
 // One flag a lab takes beyond the runner's own (runner.hpp lists those). `value` is the
 // default as it would be typed; a flag whose default is "" and `boolean` true is a switch.
 struct LabFlag {
@@ -64,7 +68,8 @@ struct LabSpec {
   const char* skill;     // the skill that says how to read what comes back
   const char* question;  // the one question it answers, a sentence
   std::vector<LabFlag> flags;
-  const char* smoke;  // the flags CI runs it with (`labs --all --smoke`): seconds, not minutes
+  const char* smoke;  // the flags CI runs it with (`labs --all --smoke`): seconds, not minutes;
+                      // kNoSmoke ("off"): CI runs it not at all (a test holds what it checks)
   void (*run)(Lab& lab);
 };
 
