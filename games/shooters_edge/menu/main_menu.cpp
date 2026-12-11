@@ -1549,6 +1549,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       table_of(host).fill(host, *opened);
       host.reading = false;
     }
+  if (const auto act = table_of(host).act;
+      e.kind == ge::ui::EventKind::changed && act != nullptr && act(host, menu, e))
+    return Outcome::none;
   const Entry* entry = find_entry(e.page, e.item, table_of(host));
   ge::ui::Page* page = menu.page(e.page);
   if (entry == nullptr || page == nullptr) return Outcome::none;

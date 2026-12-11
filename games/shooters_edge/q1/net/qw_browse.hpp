@@ -3,11 +3,14 @@
 // the same browser lists this game's own servers and the QuakeWorld servers already running on the
 // internet, whichever program serves them.
 //
-// - THE STATUS QUERY is a connectionless packet, `\xff\xff\xff\xff` then `status 23\n` (23 asks
-//   for the server info, the players, the spectators and each player's team). The reply is
+// - THE STATUS QUERY is a connectionless packet, `\xff\xff\xff\xff` then `status 55\n` (55 asks
+//   for the server info, the players, the spectators, each player's team and the relays carrying
+//   the match). The reply is
 //   `\xff\xff\xff\xff` `n`, the server info as `\key\value` pairs on one line, then one line a
 //   player: `userid frags minutes ping "name" "skin" top bottom "team"`, a spectator's name
-//   starting `\s\` (its frags `-9999` or `S`, its ping negative on some servers).
+//   starting `\s\` (its frags `-9999` or `S`, its ping negative on some servers). A server that
+//   a relay streams adds a line for each, `qtv <id> "<title>" "<stream>@<host>:<port>" <viewers>`,
+//   read into the info's relays (`ServerInfo::relays`: the stream by the number before `@`).
 // - THE INFO READ into the engine's words: `hostname` the name, `map`, `maxclients` and
 //   `maxspectators` the slots, `*gamedir` the game ("" when absent: the base game), `needpass` bit
 //   1 a password, `skill`, a match mod's `status` the match's state. The MODE is the server's
@@ -23,7 +26,7 @@
 // ge:summary The QuakeWorld status query and master list for the engine's server list
 // ge:keywords qw status-query master-server server-browser serverinfo hostname maxclients
 // ge:keywords needpass skill coop deathmatch teamplay mode players spectators team masters
-// ge:keywords rcon remote-console qw_rcon qw_read_print
+// ge:keywords rcon remote-console qw_rcon qw_read_print qtv-line stream-line relays
 // ge:keywords pingstatus forwarder route-finder qw_route_query
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_browse_test.cpp
