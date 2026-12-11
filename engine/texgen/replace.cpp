@@ -257,11 +257,6 @@ lab::Picture from_indexed(uint32_t w, uint32_t h, std::span<const uint8_t> index
 
 }  // namespace
 
-TextureMatch match_indexed(const Matcher& m, std::string_view name, uint32_t w, uint32_t h,
-                           std::span<const uint8_t> indexed, std::span<const uint8_t> palette) {
-  return match_texture(m, name, from_indexed(w, h, indexed, palette));
-}
-
 lab::Picture bake_ref(const Matcher& m, const TextureRef& ref, int w, int h,
                       std::vector<Diagnostic>& errors) {
   for (const Matcher::Entry& e : m.entries) {

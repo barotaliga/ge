@@ -4,7 +4,7 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
+.PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check dead-code clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
@@ -34,7 +34,7 @@ Build and test (PRESET=debug by default, PRESET=release)
   make fmt | fmt-check        clang-format in place | the check CI runs
   make lint | clang-syntax    clang-tidy | Clang's warnings (BASE=origin/main: only what the change reaches)
   make agents-check           the repository's structure, tags and skills
-  make libm-check | shaders-check | se-games-check | mapsdk-check | release-check
+  make libm-check | dead-code | shaders-check | se-games-check | mapsdk-check | release-check
   make clean                  delete build/
 
 Labs, bots and debugging
@@ -326,6 +326,10 @@ precheck:
 
 libm-check:
 	tools/check-libm.sh
+
+# Functions the build defines and nothing calls (tools/dead-code.mjs; M97f): report only.
+dead-code:
+	node tools/dead-code.mjs build/$(PRESET)
 
 # The labs (docs/labs.md, skill: labs). `labs` lists them; `lab` runs one:
 #   make lab LAB=level ARGS="--seeds=38,7"     (ARGS=--help for its flags)

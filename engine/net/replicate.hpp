@@ -397,8 +397,6 @@ uint32_t replicate_client_render_tick(const ReplicateClient& c);
 // replicate_client_input); its outcome comes back in `outcomes`.
 void replicate_client_predict_event(ReplicateClient& c, uint8_t kind, const uint8_t* payload,
                                     int size);
-// Whether entity `id` is predicted beside the own one now.
-bool replicate_client_predicts(const ReplicateClient& c, uint16_t id);
 // Entity `id` as drawn: predicted (THE PREDICTED WORLD) or at the render tick on the curve through
 // the snapshots, carried on (capped) past the newest and blended back; false when it is in no
 // snapshot around it.

@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "gpu/native/metal_side.hpp"
 #include "gpu/native/native_caps.hpp"
 
 #if defined(GE_GPU_NATIVE_VULKAN)
@@ -164,11 +165,11 @@ NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id) {
 void* vulkan_loader() { return nullptr; }
 
 NativeCaps probe_native(uint32_t, uint32_t) {
-  NativeCaps caps;
 #if defined(__APPLE__)
+  NativeCaps caps = probe_metal();  // the Mac's side path is Metal (metal_side.hpp)
   caps.api = "metal";
-  caps.why = "The Metal side path is not built yet.";
 #else
+  NativeCaps caps;
   caps.api = "vulkan";
   caps.why = "This build has no native side path (built without the Vulkan headers).";
 #endif

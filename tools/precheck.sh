@@ -7,6 +7,8 @@
 #   1. fmt-check     clang-format over every source
 #   2. agents-check  the links, the router, the line cap (warns past 1000, fails past 2000; skill: split-big-files), the ge: tags, the lessons
 #   3. libm-check    no <cmath> transcendental in simulation code
+#      dead-code     REPORT ONLY, after the build: functions defined and never called
+#                    (tools/dead-code.mjs, `make dead-code`), the change's own named
 #      se-games-check Shooter's Edge's licence for every SE_GAMES subset (tools/check-se-games.cmake)
 #   4. release       the changeset fragments valid
 #      mapsdk        the map SDK's Python tests (tools/mapsdk), all but the real builds
@@ -292,6 +294,14 @@ labs_digests() {
     xargs -P "$lab_jobs" -I{} \
     "$build/labs" {} --smoke --quiet --check-digests=tests/digests
 }
+# REPORT ONLY (M97f): functions the build defines and nothing calls (tools/dead-code.mjs), the
+# ones in this change's files named, the rest counted. Never a red gate.
+if dead="$(node tools/dead-code.mjs "$build" 2>/dev/null)"; then
+  mine="$(grep -F -f <(tr ',' '\n' <<<"$changed_cxx" | grep -v '^$' | sed 's/$/:/') <<<"$dead" || true)"
+  [[ -n "$mine" ]] && echo "precheck: dead code in this change's files (delete it, or give it a caller):" &&
+    echo "$mine"
+  echo "precheck: $(tail -n 1 <<<"$dead")"
+fi
 mapfile -t labs < <("$build/ge" digest --affected --list --preset="$preset" --base="$base" 2>/dev/null |
   grep -E '^[a-z0-9-]+$' || true)
 if ((${#labs[@]})); then

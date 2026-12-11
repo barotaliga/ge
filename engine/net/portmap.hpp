@@ -63,7 +63,6 @@ struct PortmapConfig {
 };
 
 enum class PortmapState : uint8_t { idle, asking, mapped, failed, closing, closed };
-const char* portmap_state_name(PortmapState s);
 enum class PortmapWhy : uint8_t { none, no_router, refused, lease_lost };
 const char* portmap_why_name(PortmapWhy w);
 

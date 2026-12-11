@@ -202,22 +202,6 @@ void drop(Forward& f, size_t i) {
 
 }  // namespace
 
-const char* answer_text(Answer a) {
-  switch (a) {
-    case Answer::ok:
-      return "ok";
-    case Answer::full:
-      return "full";
-    case Answer::not_allowed:
-      return "not allowed";
-    case Answer::bad_route:
-      return "bad route";
-    case Answer::unreachable:
-      return "unreachable";
-  }
-  return "?";
-}
-
 bool parse_route(std::string_view text, std::vector<net::Address>& out, std::string& error) {
   out.clear();
   if (text.empty() || text.size() > kMostRoute) {
