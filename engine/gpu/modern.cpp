@@ -88,8 +88,7 @@ ModernVerdict modern_verdict(const ModernInputs& in, ModernFeature f) {
     case ModernFeature::upscale_fsr:
       v.setting = "r_scale_smooth";
       v.row = "M105e";
-      v.support = Support::not_built;
-      v.why = "The temporal upscaler is not built yet.";
+      v.support = Support::yes;  // the temporal resolve's compute pass: every adapter
       break;
     case ModernFeature::upscale_metalfx:
       v.setting = "r_scale_smooth";
