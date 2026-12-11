@@ -164,12 +164,14 @@ void say(FILE* out, const char* format, ...) {
   va_list args;
   va_start(args, format);
   if (g_tag.empty()) {
+    // NOLINTNEXTLINE(clang-analyzer-valist.Uninitialized): va_start above
     std::vfprintf(out, format, args);
     va_end(args);
     return;
   }
   va_list copy;
   va_copy(copy, args);
+  // NOLINTNEXTLINE(clang-analyzer-valist.Uninitialized): va_copy above
   const int size = std::vsnprintf(nullptr, 0, format, copy);
   va_end(copy);
   std::string text(static_cast<size_t>(std::max(size, 0)) + 1, '\0');

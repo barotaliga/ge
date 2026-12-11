@@ -154,62 +154,63 @@ struct ServerRun {
   void print_lines();
   void log_check();
 
+  // The members are ordered to pack (largest alignment first, the flags last).
   const ServerGame& game;
   console::Console& con;
   ServerConfig& c;
   ServerCfg& cfg;
   Features& features;
-
-  gn::Transport sock, lan;
-  bool have_lan = false;
-  std::string error;
-  ServerAccounts accounts;
-  RouterKeep router;       // sv_open_port: the forward on the home router, a socket of its own
   int64_t router_now = 0;  // the server's clock at its last frame
-  Server s;
+  TerminalLines* terminal = nullptr;
+  TermEdit* edit_at = &own_edit;
   ErrorStorm storm_watch;  // recoverable errors in a row (error_storm.hpp)
+  std::vector<std::string> master_lines;
+  std::vector<std::string> asked;
+  std::vector<std::string> printed;  // the game's console lines of one frame
+  std::string error;
+  std::string match_path;
+  std::string quit_reason;  // the words after the command, joined by single spaces
+  std::string good_ip;      // `net_restart`: the last address that opened (good_port its port)
+  std::string history_file;
+  std::filesystem::path game_dir;
+  // The commands file, the terminal and its editor (`terminal`, `edit_at`, `own_edit`, `edit_on`;
+  // set as the loop starts).
+  console::CommandsFile commands;
+  // `$net_uprate` and `$net_dnrate`: the bytes a second sent and received.
+  gn::Rates rates;
+  SeriesKeeper lineups;  // kept across map and mod changes: a clan fight spans maps
+  TermEdit own_edit;
+  gn::Transport sock;
+  gn::Transport lan;
+  gn::Transport tv_sock;
   // THE RECORDING: the stream's bytes written as each block closes, so a server stopped hard
   // keeps every whole second before it; the same bytes feed the server's own TV (spectators.hpp).
   Recording rec;
-  std::ofstream rec_out;
-  gn::Transport tv_sock;
-  ServerTv tv;
-  bool want_tv = false;
-  // SENT TO A DEMO MASTER (demo_master.hpp): with sv_demo_master, each finished recording goes to
-  // that hub's archive, signed with this server's key.
-  DemoMaster demo_master;
-  std::vector<std::string> master_lines;
-  std::filesystem::path game_dir;
   // EVERY MATCH KEPT (autorecord.hpp): with sv_autorecord, each match to its own file under the
   // game folder's demos/, written as it goes; with 1, a match with the last one's line-up joins it
   // in one demo series.
   MatchRecorder matches;
-  SeriesKeeper lineups;  // kept across map and mod changes: a clan fight spans maps
+  std::ofstream rec_out;
   std::ofstream match_out;
-  std::string match_path;
-  // THE CONSOLE AT RUN TIME: `mod` asks for a switch, made between frames (the layers are read
-  // again outside the console's own run).
-  bool switch_asked = false;
-  std::vector<std::string> asked;
+  RouterKeep router;  // sv_open_port: the forward on the home router, a socket of its own
   // `serverrecord <name>` and `serverstop` (hand_record.hpp): the operator's own recording.
   HandRecording hand;
+  // SENT TO A DEMO MASTER (demo_master.hpp): with sv_demo_master, each finished recording goes to
+  // that hub's archive, signed with this server's key.
+  DemoMaster demo_master;
+  ServerTv tv;
+  ServerAccounts accounts;
+  Server s;
+  int good_port = 0;
+  bool have_lan = false;
+  bool want_tv = false;
+  // THE CONSOLE AT RUN TIME: `mod` asks for a switch (`asked`), made between frames (the layers
+  // are read again outside the console's own run).
+  bool switch_asked = false;
   // `quit [reason]` and `recycle [reason]`: the server ends after this frame.
   bool quit_asked = false;
   bool quit_restart = false;
-  std::string quit_reason;  // the words after the command, joined by single spaces
-  // `$net_uprate` and `$net_dnrate`: the bytes a second sent and received.
-  gn::Rates rates;
-  // `net_restart`: the last address and port that opened.
-  std::string good_ip;
-  int good_port = 0;
-  // The commands file, the terminal and its editor (set as the loop starts).
-  console::CommandsFile commands;
-  TerminalLines* terminal = nullptr;
-  std::string history_file;
-  TermEdit own_edit;
-  TermEdit* edit_at = &own_edit;
   bool edit_on = false;
-  std::vector<std::string> printed;  // the game's console lines of one frame
 };
 
 // One server's run (main_run.cpp).
