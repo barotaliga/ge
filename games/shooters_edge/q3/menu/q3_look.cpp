@@ -400,7 +400,7 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
         l.items[i] = at(kSkillFight.x, kSkillFight.y, kSkillFight.w, kSkillFight.h);
       } else if (it.kind != ui::ItemKind::label) {
         // The field's whole width is the bar, as long as the game lets the words run.
-        const float label = small_width(it.text), fit = it.id == "address" ? 38 : 6;
+        const float label = small_width(it.text), fit = it.id == "address" ? 38.0f : 6.0f;
         const float left = kSpecifyMiddle - kSmallW - label;
         l.items[i] = at(left, y, kSpecifyMiddle + kSmallW + fit * kSmallW - left, kSmallH);
         y += kSpecifyPitch;
