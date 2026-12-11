@@ -57,7 +57,8 @@ GE_LAB(kDrift);
 
 // A lab with no smoke run: the smoke pass skips it (a lab that runs would fail).
 void retired(Lab& lab) { lab.fail("ran", "A lab with smoke \"off\" runs only by name."); }
-const LabSpec kRetired{"retired", LabKind::picture, "engine", "a finished feature's proof",
+const LabSpec kRetired{"retired", LabKind::picture,
+                       "engine",  "a finished feature's proof",
                        "labs",    "Is a lab with no smoke run skipped?",
                        {},        "off",
                        retired};

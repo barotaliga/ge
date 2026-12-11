@@ -154,7 +154,7 @@ std::string usage(const LabSpec* spec) {
            std::string(kind_name(spec->kind)) + ", owner " + spec->owner + ", subject " +
            spec->subject + ", skill " + spec->skill + "\n  smoke: " +
            (std::string_view(spec->smoke) == kNoSmoke ? std::string("off (CI skips it)")
-                                                       : std::string(spec->smoke)) +
+                                                      : std::string(spec->smoke)) +
            "\n\nits flags:\n";
     for (const LabFlag& f : spec->flags) {
       out += "  --" + std::string(f.name) + (f.boolean ? "" : "=" + std::string(f.value)) + "  " +
@@ -502,9 +502,10 @@ int run_labs(int argc, const char* const* argv) {
     // checked: the smoke pass (CI) skips it, and it keeps no digest row. It still runs by name.
     if (smoke && std::string_view(s->smoke) == kNoSmoke) {
       if (!all) {
-        std::printf("labs: %s has no smoke run (smoke \"off\"): run it at its own flags, without "
-                    "--smoke.\n",
-                    s->id);
+        std::printf(
+            "labs: %s has no smoke run (smoke \"off\"): run it at its own flags, without "
+            "--smoke.\n",
+            s->id);
       }
       if (!write.empty()) {  // --write-digests drops its row (or its file)
         digests.erase(s->id);
@@ -610,9 +611,9 @@ int run_labs(int argc, const char* const* argv) {
         ok = false;
       }
     }
-    times.push_back({s, repeat,
-                     std::chrono::duration<double>(std::chrono::steady_clock::now() - started)
-                         .count()});
+    times.push_back(
+        {s, repeat,
+         std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count()});
     digests[s->id] = hex64(first);
     if (!check.empty()) {
       const auto it = baseline.find(s->id);
