@@ -28,7 +28,7 @@ using core::json_str;
 
 // ---- the ask ----
 
-int nibble(char c) {
+int hex_digit(char c) {
   if (c >= '0' && c <= '9') return c - '0';
   if (c >= 'a' && c <= 'f') return c - 'a' + 10;
   if (c >= 'A' && c <= 'F') return c - 'A' + 10;
@@ -40,8 +40,8 @@ std::string decode(std::string_view s) {
   for (size_t i = 0; i < s.size(); i++) {
     if (s[i] == '+') {
       out += ' ';
-    } else if (s[i] == '%' && i + 2 < s.size() && nibble(s[i + 1]) >= 0 && nibble(s[i + 2]) >= 0) {
-      out += static_cast<char>(nibble(s[i + 1]) * 16 + nibble(s[i + 2]));
+    } else if (s[i] == '%' && i + 2 < s.size() && hex_digit(s[i + 1]) >= 0 && hex_digit(s[i + 2]) >= 0) {
+      out += static_cast<char>(hex_digit(s[i + 1]) * 16 + hex_digit(s[i + 2]));
       i += 2;
     } else {
       out += s[i];
@@ -253,8 +253,8 @@ const gn::MatchReport* match_by_id(const ga::Service& svc, std::string_view hex,
   if (hex.size() != 16) return nullptr;
   uint64_t id = 0;
   for (char c : hex) {
-    if (nibble(c) < 0) return nullptr;
-    id = id * 16 + static_cast<uint64_t>(nibble(c));
+    if (hex_digit(c) < 0) return nullptr;
+    id = id * 16 + static_cast<uint64_t>(hex_digit(c));
   }
   for (auto it = svc.matches.kept.rbegin(); it != svc.matches.kept.rend(); ++it)
     if (it->report.id == id) {

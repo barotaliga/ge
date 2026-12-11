@@ -28,7 +28,7 @@ struct Weapon {
 };
 
 // ---- the ask ----
-int nibble(char c);
+int hex_digit(char c);
 std::string decode(std::string_view s);
 // Every value of `key` in the query, a comma-separated value split, empty ones left out.
 std::vector<std::string> params(std::string_view target, std::string_view key);
