@@ -3,7 +3,7 @@
 // Quake II's rules (the demo pack's map with `--pak` and `--map`, else a test hall), recorded from
 // the first's view through the server-side wire. The recording is attached twice: packed as the
 // replay file (match.ged) and as Quake II's own client demo (match.dm2), the file a stock client
-// of that game plays. The match is also broadcast as it is recorded (q2/client/q2_tv.hpp) through
+// of that game plays. The match is also broadcast as it is recorded (q2/net/q2_tv.hpp) through
 // a TV node held 2 s, to a viewer there from the start and one who joins half way. It answers how
 // many frames and bytes the match took, whether Quake II's reader walks every block, whether the
 // replay file unpacks to the same bytes, and whether both viewers get the whole match.
@@ -26,7 +26,7 @@
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_demo.hpp"
-#include "shooters_edge/q2/client/q2_tv.hpp"
+#include "shooters_edge/q2/net/q2_tv.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 #include "tv/node.hpp"
