@@ -116,8 +116,8 @@ rank 3).
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | look.remap | `remapShader` and the shader-state config string | the rules swap one map material for another (mpteam1's `targetShaderName`, the teams' colours) | done | games/shooters_edge/classic/app/q3_map_places.cpp (q3_swap_targets, q3_read_swaps, q3_swap_rows), kits/brush/app/material_draw.cpp (MaterialView::swaps); classic look only, the modern look draws the map's own |
-| look.terrain | the terrain maps' blended surfaces (`mpterra1`-`3`) | ground painted by several pictures blended by height | missing | rank 2: verify: M96e |
-| look.obelisk | obelisks, skull generator, skulls | the game types' models and their effects | done | hosted cgame. Our C++ look: M96e |
+| look.terrain | the terrain maps' blended surfaces (`mpterra1`-`3`) | ground painted by several pictures blended by height | done | M96e: the classic look's materials draw them; `se-q3-world --game=missionpack --map=mpterra1` against the original's frame from the same eye |
+| look.obelisk | obelisks, skull generator, skulls | the game types' models and their effects | done | hosted cgame; our C++ look: q3/client/q3_team_bases.cpp (flag stands, Overload's obelisk by health and state, Harvester's generators); the cubes: M96e |
 | look.figures | the pack's figures and team skins | new characters, team-coloured skins by `g_redteam`/`g_blueteam` | done | hosted cgame. Our C++ look: M96e |
 
 ## Maps
@@ -125,5 +125,5 @@ rank 3).
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | map.team | `mpteam1`-`8` | the team maps every game type plays | done | read and played (mpteam1 checked in every type) |
-| map.terra | `mpterra1`-`3` | the outdoor maps | missing | rank 3: verify: played (M96e for the look) |
-| map.remakes | `mpq3ctf1`-`4`, `mpq3tourney6`, `mptourney1`-`4` | remakes and duel maps | missing | rank 3: verify: played |
+| map.terra | `mpterra1`-`3` | the outdoor maps | done | read, drawn and played by two bots each (`se-q3-brain --folder=missionpack --map=mpterra1`) |
+| map.remakes | `mpq3ctf1`-`4`, `mpq3tourney6`, `mptourney1`-`4` | remakes and duel maps | done | each played by two bots (`se-q3-brain --folder=missionpack --map=<name>`): every one scores |

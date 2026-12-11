@@ -149,7 +149,10 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s) {
 // `page_forward`: a forwarder takes a browser page to this server (Play here opens /join/...).
 // `stills`: the card's top is its picture (the map's still, the board in the game's charset) when
 // the game has a board's look, the HTML board left out.
-std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const Stills* stills) {
+// `relays`: the hub starts its own TV node on a relay the server names (relays.hpp), so a match
+// no engine TV carries still gets a Watch, which opens /relay/<server>.
+std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const Stills* stills,
+                 bool relays) {
   const gn::Status& s = n.status;
   const Counts c = counts(s);
   const std::string addr = gn::to_string(n.address);
@@ -202,6 +205,8 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
     h += "<a class=\"btn watch\" href=\"" + watch_path(st.node, st.stream) + "\">Watch</a>";
     break;
   }
+  if (s.streams.empty() && relays && !n.relays.empty())
+    h += "<a class=\"btn watch\" href=\"/relay/" + html_escape(addr) + "\">Watch</a>";
   h += "<a class=\"small\" href=\"/scoreboard/" + html_escape(addr) + "\">overlay</a></p>";
   h += "<p class=\"addr\"><code>" + html_escape(addr) + "</code></p></article>\n";
   return h;
@@ -257,7 +262,7 @@ std::string html_escape(std::string_view s) {
 }
 
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
-                         int64_t now_us, const Stills* stills) {
+                         int64_t now_us, const Stills* stills, bool relays) {
   std::vector<std::pair<int64_t, const HubNode*>> live, empty;
   int people = 0, broadcasts = 0;
   for (const HubNode& n : p.nodes) {
@@ -289,7 +294,8 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
        sum_count(static_cast<size_t>(broadcasts), " broadcast", " broadcasts") + "</p>";
   h += stills ? "<section class=\"cards shots\">\n" : "<section class=\"cards\">\n";
   for (const auto& r : live)
-    h += card(spec, *r.second, poller_page_forward(p, r.second->address) != nullptr, stills);
+    h +=
+        card(spec, *r.second, poller_page_forward(p, r.second->address) != nullptr, stills, relays);
   h += "</section>";
   if (live.empty()) h += "<p class=\"none\">Nobody is playing right now.</p>";
   h += channels_html(p);
@@ -486,8 +492,9 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   while (path.size() > 1 && path.back() == '/') path.pop_back();
   if (path == "/demos") return html(200, demos_page(site, spec, target), 30);
   if (path == "/" || path.empty()) {
-    return html(200, servers_page(p, spec, query_param(target, "mode"), now_us, site.stills),
-                kPageRefreshS);
+    return html(
+        200, servers_page(p, spec, query_param(target, "mode"), now_us, site.stills, site.relays),
+        kPageRefreshS);
   }
   if (Answer a; stills_answer(p, spec, site.stills, path, a)) return a;
   if (path == "/players") return html(200, players_page(p, spec, now_us), kPageRefreshS);

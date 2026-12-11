@@ -262,6 +262,22 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 | The page glue | The few lines of script a page needs to start the viewer, hand it the stream's address and wire the buttons: platform glue, kept as small as the platform allows, as Apple's and Android's app shells are |
 | Content rights | A hub serves only content its operator may share. For Quake that is the free pack and the operator's own; a level whose content the hub may not serve is shown in the installed game instead |
 
+ANOTHER RELAY'S BROADCAST (M102, `engine/hub/relays.hpp`). A server the hub reads by the game's
+own status query (`--browse-master`) may name relays that carry its match on the game's own stream
+protocol (QuakeWorld's: the status answer's stream lines), which no page reads. The browse keeps
+them on the server's node (`ServerInfo::relays`: the stream's id, its title, the relay's address,
+its viewers), and when the hub may start relays (`hub_relays`, 4 by default, 0 none) the server's
+card offers Watch at `/relay/<server>`. That page starts the hub's own TV node on the relay
+(`HubSpec::relay_program`, Shooter's Edge's `setv`, with the game's `HubSpec::relay_args`) on two
+ports of its own from `hub_relay_port` (27970: the node's, then its browser stream's), pins it on
+the poller so it is asked for its record with no master between, and refreshes until the node's
+record (its `source`: the server's address) lays the broadcast on the server's card, then sends
+the reader on to the Watch page, which plays it like any other. The node is kept while anyone
+watches through it and stopped after `hub_relay_idle` seconds (120) with no viewer and no ask; one
+that ends, or does not answer within 30 s, is stopped and its reason stays on the server's page
+with a Try again, which is the only ask that starts it again. The pool's turn and page are tested
+with no process at all (`tests/hub_relays_test.cpp`).
+
 IN THE GAME'S WINDOW. The Watch page's "Open in the game" hands the player's client a
 `<game>://tv/<node>/<stream>` link; Shooter's Edge's game CLI turns it into `se -tv <host:port>`,
 and the window joins the TV node over UDP as a native spectator (`engine/tv/net_link.hpp`'s TV

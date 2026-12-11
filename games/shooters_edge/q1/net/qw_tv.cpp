@@ -97,6 +97,7 @@ QtvRequest up_request(const TvNode& n) {
   QtvRequest q;
   q.version = 1;
   q.receive = true;
+  q.source = n.cfg.source;
   q.userinfo = "\\name\\" + n.cfg.name;
   if (!n.cfg.server_password.empty()) q.offers = {QtvAuth::sha3_512, QtvAuth::plain};
   return q;
@@ -420,6 +421,7 @@ void release(TvNode& n, double now) {
       log_line(n, "a level began");
     }
     n.counts.released++;
+    if (n.on_release) n.on_release(got, level);
     for (const auto& v : n.viewers) {
       if (v->state != QtvState::streaming || v->gone) continue;
       if (v->waiting && !level) continue;

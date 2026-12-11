@@ -134,6 +134,23 @@ TEST(a_placed_model_and_what_a_mover_carries_are_props_and_ride_between_snapshot
   CHECK(scene.props[0].origin.z == 60 && scene.props[0].angles.y == 360);
 }
 
+TEST(a_team_base_is_a_base_with_its_side_its_obelisks_state_and_its_own_angles) {
+  client::Q3Scene scene;
+  cl::Q3EntityState marker = entity(60, cl::kQ3KindTeam);
+  marker.model = cl::kQ3TeamBlue;
+  marker.frame = 2;  // destroyed
+  marker.model2 = 140;
+  marker.angles[1] = 270;  // as the map turned it; its turning path stays still
+  marker.pos.base[0] = -480;
+  client::q3_scene_add(scene, marker);
+  CHECK(scene.bases.size() == 1);
+  if (scene.bases.size() != 1) return;
+  const client::Q3SceneBase& b = scene.bases[0];
+  CHECK(b.entity == 60 && b.team == cl::kQ3TeamBlue && b.state == 2 && b.health == 140);
+  CHECK(b.angles.y == 270 && b.origin.x == -480);
+  CHECK(scene.props.empty() && scene.items.empty());
+}
+
 TEST(a_carried_light_is_its_colour_and_four_units_a_step_of_reach) {
   client::Q3Scene scene;
   cl::Q3EntityState door = entity(50, cl::kQ3KindMover);
