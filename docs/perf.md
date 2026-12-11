@@ -260,13 +260,25 @@ copied as the server opens.
 
 ### The QC mirror
 
-The mirror is what is left of a Quake pack's frame: under Scourge of Armagon's own program it is
+The mirror was what was left of a Quake pack's frame: under Scourge of Armagon's own program it was
 about 90 % of the whole run (`mirror_in` and `mirror_out`, about 1,000 entities a call, one call for
-every think and touch). Each pass is memory bound: an entity's record in the program is hundreds of
-words, and the mirror touches about 70 of them all over it. The next step is to mirror only what a
-call can see: the entities the program reads or writes (its entity address opcodes and the builtins'
-field calls marking them) and the entities the loop moved since the last call, with each skip proved
-exact against the full mirror.
+every think and touch). It now copies only what changed (M98c). By entity it keeps the loop's bytes
+as they were copied in and whether the record and the loop's entity were last left equal both ways;
+the VM marks a record written (`Vm::touched`: a field pointer handed out, STOREP, a clear). An
+entity whose bytes still match and whose record is untouched is passed over in and out, since a
+copy would write what is there already. A pass compares an entity's bytes with one `memcmp` (an
+earlier try that compared the 61 mirrored values one by one skipped as many but cost as much as the
+copy). The QC interpreter's handlers are threaded too, as the compiled-module VM's are.
+
+Measured on the container's release build, `labs se-coop-sweep --game=<the full game> [--mod=...]
+[--progs=pack] --quiet` on the wall clock. Every run's digest was the same before and after, and a
+test runs a match with the kept mirror beside one that copies every entity at every call
+(`full_mirror`) and holds both sides equal frame by frame.
+
+| Change | Our campaign (32 maps) | Quake's own program | Dissolution of Eternity's | Scourge of Armagon's | Where |
+| --- | --- | --- | --- | --- | --- |
+| The QC interpreter's handlers threaded (alone: the sample interpreter 51 → 46 ms; a whole run unchanged, the mirror being most of it) | | | | | `kits/progs/vm.cpp` |
+| The mirror copies only the entities whose bytes or record changed | 4.7 → 3.7 s (−21%) | 5.3 → 4.0 s (−25%) | 4.7 → 3.4 s (−27%) | 43.0 → 24.2 s (−44%) | `games/shooters_edge/sim/qc_program.cpp`, `kits/progs/vm.cpp` |
 
 ## The flow step on threads
 

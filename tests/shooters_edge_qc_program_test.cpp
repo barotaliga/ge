@@ -129,7 +129,11 @@ struct Match {
     sh::physics_frame(b.sv, dt);
   }
 
-  float vm_float(int e, int field) { return pg::as_float(*pg::entity_field(q.vm, e, field)); }
+  // Read through the const accessor: a read marks no record written.
+  float vm_float(int e, int field) const {
+    const pg::Vm& vm = q.vm;
+    return pg::as_float(*pg::entity_field(vm, e, field));
+  }
 };
 
 }  // namespace
@@ -200,4 +204,44 @@ TEST(a_fault_in_a_think_is_counted_with_its_stack_and_the_match_goes_on) {
   CHECK(m.q.last_fault.find("crash") != std::string::npos);
   CHECK(pg::global_float(m.q.vm, m.mod.frames) == 2);
   CHECK(!m.q.vm.fault.set);
+}
+
+// The mirror skips an entity whose two sides agree with what it last copied; a match run with
+// every entity copied on every call (`full_mirror`) must leave the same bytes on both sides.
+TEST(the_kept_mirror_leaves_the_same_entities_as_copying_every_call) {
+  Match kept, full;
+  full.q.full_mirror = true;
+  for (Match* m : {&kept, &full}) {
+    const int e = sh::spawn_edict(m->b.sv);
+    m->b.ent(e).think = m->mod.tick;
+    m->b.ent(e).nextthink = static_cast<float>(m->b.sv.time + 0.05);
+    const int trig = m->b.spawn_box({0, 0, 32}, {-16, -16, -16}, {16, 16, 16}, sh::kSolidTrigger,
+                                    sh::kMovetypeNone);
+    m->b.ent(trig).touch = m->mod.bang;
+    m->b.spawn_box({200, 0, 32}, {-8, -8, -8}, {8, 8, 8}, sh::kSolidBbox, sh::kMovetypeNone);
+  }
+  const int box = kept.b.sv.num_edicts - 1;
+  for (int i = 0; i < 12; i++) {
+    for (Match* m : {&kept, &full}) {
+      // The loop changes an entity between calls, as the server's own code does.
+      m->b.ent(box).health = static_cast<float>(100 - i);
+      if (i == 4) {
+        sh::set_origin(m->b.sv, box, {4, 0, 32});
+        sh::link_edict(m->b.sv, box, true);
+      }
+      m->frame(0.1);
+    }
+    CHECK(kept.b.sv.num_edicts == full.b.sv.num_edicts);
+    for (int k = 0; k < kept.b.sv.num_edicts; k++) {
+      const auto& a = kept.b.ent(k);
+      const auto& b = full.b.ent(k);
+      CHECK(a.free == b.free);
+      CHECK(a.health == b.health && a.nextthink == b.nextthink);
+      CHECK(a.origin.x == b.origin.x && a.origin.y == b.origin.y && a.origin.z == b.origin.z);
+      CHECK(kept.vm_float(k, kept.mod.count) == full.vm_float(k, full.mod.count));
+      CHECK(kept.vm_float(k, pg::kFNextthink) == full.vm_float(k, pg::kFNextthink));
+    }
+  }
+  CHECK(kept.q.faults == 0 && full.q.faults == 0);
+  CHECK(kept.b.ent(box).health == full.b.ent(box).health);
 }

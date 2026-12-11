@@ -440,6 +440,8 @@ bool execute(Vm& vm, int32_t fn) {
           GE_QC_NEXT;
         }
         for (int k = 0; k < width; k++) ents[ptr / 4 + k] = g[a + k];
+        vm.touched[static_cast<size_t>(ptr / 4 / vm.entityfields)] = 1;
+        vm.touched[static_cast<size_t>((ptr / 4 + width - 1) / vm.entityfields)] = 1;
         GE_QC_NEXT;
       }
       GE_QC_OP(kOpNotF)
@@ -569,6 +571,7 @@ void create_vm(Vm& vm, const Progs& progs, const VmLimits& limits) {
   vm.max_entities = limits.max_entities;
   vm.entities.assign(
       static_cast<size_t>(limits.max_entities) * static_cast<size_t>(progs.entityfields), 0u);
+  vm.touched.assign(static_cast<size_t>(limits.max_entities), 1);
   vm.num_entities = 1;
   vm.world_locked = false;
   vm.builtins.assign(static_cast<size_t>(limits.max_builtins), BuiltinSlot{});
@@ -602,7 +605,10 @@ void create_vm(Vm& vm, const Progs& progs, const VmLimits& limits) {
 
 void reset_globals(Vm& vm) { vm.globals = vm.progs->globals; }
 
-void clear_entities(Vm& vm) { std::fill(vm.entities.begin(), vm.entities.end(), 0u); }
+void clear_entities(Vm& vm) {
+  std::fill(vm.entities.begin(), vm.entities.end(), 0u);
+  std::fill(vm.touched.begin(), vm.touched.end(), uint8_t{1});
+}
 
 void clear_entity(Vm& vm, int number) {
   std::fill_n(entity_field(vm, number, 0), static_cast<size_t>(vm.entityfields), 0u);
