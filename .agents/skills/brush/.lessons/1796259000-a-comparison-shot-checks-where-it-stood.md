@@ -1,7 +1,7 @@
 ---
 title: A comparison shot of a 46 map is trusted only after reading back where the original stood and what it left on the frame
 date: 2026-12-03
-scope: games/shooters_edge/labs/gpu_q3_look_lab.cpp, kits/brush/app/material_portal.hpp, porting/parity/q3-look/shots.sh
+scope: games/shooters_edge/q3/labs/gpu_q3_look_lab.cpp, kits/brush/app/material_portal.hpp, porting/parity/q3-look/shots.sh
 concepts: [q3-look, comparison-shot, portal, mirror, door, teleporter, entities, score]
 ---
 

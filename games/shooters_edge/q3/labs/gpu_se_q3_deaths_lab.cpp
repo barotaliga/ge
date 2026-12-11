@@ -45,10 +45,10 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_materials.hpp"
-#include "shooters_edge/labs/gpu_q3_views.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/labs/gpu_q3_views.hpp"
 #include "vfs/zip.hpp"
 
 namespace {

@@ -26,7 +26,7 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
-#include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"

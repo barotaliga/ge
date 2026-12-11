@@ -1,7 +1,7 @@
 ---
 title: A 2D picture whose script says plain white takes no tint and is lit twice as bright, before the blend
 date: 2026-12-03
-scope: games/shooters_edge/q3/client/q3_hud_draw.cpp, games/shooters_edge/q3/hud/q3_hud.cpp, games/shooters_edge/labs/se_q3_hud_lab.cpp
+scope: games/shooters_edge/q3/client/q3_hud_draw.cpp, games/shooters_edge/q3/hud/q3_hud.cpp, games/shooters_edge/q3/labs/se_q3_hud_lab.cpp
 concepts: [q3, hud, crosshair, material, white-gain, overbright, tint, blend, picture-lookup, compare-with-the-game]
 ---
 

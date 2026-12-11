@@ -18,7 +18,7 @@
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
-#include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
 namespace {
