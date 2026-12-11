@@ -91,7 +91,19 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
   releases it to the external queue family and Dawn imports the same allocation. Dawn's Vulkan
   backend signals an exportable semaphore on every submit that touches an imported image, so a
   driver without external semaphores (lavapipe) can import but not use one: `can_share` is false
-  there and the feature stays off.
+  there and the feature stays off. Each frame the image goes back and forth: `share` hands it to
+  Dawn (the release signals an exportable semaphore Dawn imports as a shared fence and waits on in
+  its begin-access; the memory is imported once, the same texture after), `give_back` ends Dawn's
+  access, and Dawn's end-of-access fences (opaque semaphore FDs or sync files) are imported as
+  temporary semaphores the side path's next submit on the image waits on, after taking it back
+  from the external queue family in the layout Dawn left. A fence the side path cannot import is
+  waited out on Dawn's queue instead. The round trip without fences runs on lavapipe; the fenced
+  one waits for a GPU driver with external semaphores. On Metal (`gpu::MetalSide`, Apple's
+  header-only metal-cpp pinned by `cmake/MetalCpp.cmake`) the image is an RGBA8 IOSurface with a
+  texture over it; every command buffer the side path commits signals one shared event, one value
+  higher each time, which Dawn imports once as its shared fence and begins access behind; Dawn's
+  end-of-access fences are Metal shared events too, which the side path's next command buffer on
+  the image waits on. Mesh pipelines come from MSL source (Metal 3).
 - **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
   the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
   Dawn drew into a shared texture, in place of Dawn's surface.
@@ -476,6 +488,23 @@ measures how much of the skier each outside lens sees in the densest wood of see
   that differs pixel to pixel reads one lane's texture for all (measured on lavapipe), so a
   per-pixel choice goes through the material buffer, not the table. A slot never filled or freed
   reads `hasResource` false. Where the tier is missing the arrays above stay the path.
+- **Virtual textures** (`render::VirtualTexture`, M105h): a texture far larger than memory,
+  read through a page table into an atlas of the pages that are in. The texture is cut into pages
+  (128 texels a side by default) at every mip down to the one that is a single page; the atlas
+  holds tiles of a page and a 4-texel border of its neighbours, so the bilinear read stays inside
+  its tile. A material's shader holds `VirtualTexture::wgsl(group)` and calls `vt_sample(uv)`:
+  the read picks the mip its footprint asks, sets that page's bit in a feedback buffer (an
+  `atomicOr` from the fragment), and reads the page table (an R32Uint texture with a mip per page
+  mip), whose entry names the tile of the page or, while the page is not in, of its nearest
+  ancestor that is: a read never misses, it is only coarser for a frame or two. The feedback is
+  copied out after the frame and mapped without a wait (a ring of three; a frame whose slot is
+  busy drops its feedback); `update` then streams in up to its budget of the pages asked, coarse
+  mips first, from the game's fill (an image's mips with `vt_fill`, the texture cache's pages),
+  evicts the tiles read longest ago, and writes the table again. The last mip's page is always in.
+  Plain WGSL, so every adapter runs it, the software one included (`render_virtual_texture_test`
+  on lavapipe: the fallback, the streaming, a zoom to mip 0, eviction in a full atlas). It reads
+  one mip (no blend between two) and no anisotropy: the pages are what the classic maps' enhanced
+  textures and baked light need first.
 - **Bind group frequency.** Group 0 is per frame (camera, sun, time, the sky tables),
   group 1 is per pass (the shadow maps, the snow-mark maps), group 2 is the material
   table and texture arrays, and group 3 is per draw (instance list, bucket offset).

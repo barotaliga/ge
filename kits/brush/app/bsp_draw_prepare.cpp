@@ -1,0 +1,572 @@
+// The BSP renderer's frame prepared (bsp_draw.hpp): the lights picked for the view, the shadow
+// cameras over them, the visible faces and the uniforms written.
+//
+// ge:summary The BSP renderer: a frame prepared (lights picked, shadow cameras, faces, uniforms)
+// ge:keywords bsp renderer prepare-bsp point-light cube-shadow sun-shadow
+// ge:skill brush render
+// ge:test tests/brush_bsp_draw_test.cpp
+#include "brush/app/bsp_draw.hpp"
+
+#include "brush/app/bsp_draw_internal.hpp"
+
+namespace ge::brush::app {
+
+using namespace detail::bsp_draw;
+
+// THE SOFTWARE LOOK'S SEE-THROUGH LAYERS (BspDraw::over_layers): the see-through faces that face
+// the eye, in the order Quake II's software renderer blended them: the brush models' faces first
+// (the last model's before the others', each one's from its last face to its first, whatever lies
+// behind what), then the world's from the farthest to the nearest (its tree walked back to front).
+// Cut into layers: a face joins the first layer it can, never before a face it may cover on the
+// screen (their boxes there meet): it goes in the layer after the last such one. Faces off the
+// screen are left out. Past kOverLayers layers the rest share the last.
+constexpr size_t kOverLayers = 24;
+void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
+  d.over_layers.clear();
+  if (d.staged.soft[3] < 0.5f) return;
+  bool any = false;
+  for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
+    any = any || (drawn_here(d.options, k) && d.range[k][1] > 0);
+  const brush::Map& m = s.map;
+  if (!any || m.models.empty() || m.node_surfaces.size() != m.nodes.size()) return;
+  // The view's own axes (heading 0 along +z, clockwise from above; pitch up; the roll left out:
+  // boxes on a turned screen overlap as they do on the level one, a little more).
+  const double fwd[3] = {std::sin(view.heading) * std::cos(view.pitch), std::sin(view.pitch),
+                         std::cos(view.heading) * std::cos(view.pitch)};
+  const double right[3] = {std::cos(view.heading), 0, -std::sin(view.heading)};
+  const double up[3] = {fwd[1] * right[2] - fwd[2] * right[1],
+                        fwd[2] * right[0] - fwd[0] * right[2],
+                        fwd[0] * right[1] - fwd[1] * right[0]};
+  // The screen's half size at a metre ahead, for a picture up to 2.4 wide a unit tall.
+  const double tall = std::tan(0.5 * view.fov_y), wide = tall * 2.4;
+  struct Box {
+    double lo[2], hi[2];
+  };
+  std::vector<std::vector<Box>> boxes;  // each layer's faces on the screen
+  // The face's box on the screen when it is a see-through one facing the eye and in the view.
+  const auto facing = [&](size_t si, Box* box) {
+    if (si >= s.face_runs.size() || si >= d.face_draws.size() || s.face_runs[si][1] < 3)
+      return false;
+    const auto [first, count] = s.face_runs[si];
+    const DrawVertex& v = s.vertices[s.indices[first]];
+    if (v.kind != kGlass && v.kind != kGlassThin && v.kind != kWarpGlass &&
+        v.kind != kWarpGlassThin)
+      return false;
+    double side = 0;
+    for (int a = 0; a < 3; ++a) side += double(v.nrm[a]) * (view.eye[a] - double(v.pos[a]));
+    if (side <= 0) return false;
+    // Its corners in the view's frame, its edges cut at the near plane.
+    *box = {{1e30, 1e30}, {-1e30, -1e30}};
+    const double near = std::max(view.near_m, 1e-3);
+    const auto seen = [&](const double p[3]) {
+      const double at[2] = {p[0] / p[2], p[1] / p[2]};
+      for (int a = 0; a < 2; ++a)
+        box->lo[a] = std::min(box->lo[a], at[a]), box->hi[a] = std::max(box->hi[a], at[a]);
+    };
+    for (uint32_t i = first; i + 2 < first + count; i += 3) {
+      double c[3][3];
+      for (int k = 0; k < 3; ++k) {
+        const DrawVertex& p = s.vertices[s.indices[i + uint32_t(k)]];
+        double to[3];
+        for (int a = 0; a < 3; ++a) to[a] = double(p.pos[a]) - view.eye[a];
+        c[k][0] = to[0] * right[0] + to[1] * right[1] + to[2] * right[2];
+        c[k][1] = to[0] * up[0] + to[1] * up[1] + to[2] * up[2];
+        c[k][2] = to[0] * fwd[0] + to[1] * fwd[1] + to[2] * fwd[2];
+      }
+      for (int k = 0; k < 3; ++k) {
+        const double* a = c[k];
+        const double* b = c[(k + 1) % 3];
+        if (a[2] >= near) seen(a);
+        if ((a[2] >= near) != (b[2] >= near)) {
+          const double t = (near - a[2]) / (b[2] - a[2]);
+          const double cut[3] = {a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), near};
+          seen(cut);
+        }
+      }
+    }
+    return box->lo[0] < wide && box->hi[0] > -wide && box->lo[1] < tall && box->hi[1] > -tall;
+  };
+  // A face goes in the layer after the last one holding a face it may cover.
+  const auto add = [&](size_t si) {
+    Box box{};
+    if (!facing(si, &box)) return;
+    size_t at = 0;
+    for (size_t l = boxes.size(); l-- > 0 && at == 0;) {
+      for (const Box& b : boxes[l]) {
+        if (b.lo[0] < box.hi[0] && box.lo[0] < b.hi[0] && b.lo[1] < box.hi[1] &&
+            box.lo[1] < b.hi[1]) {
+          at = l + 1;
+          break;
+        }
+      }
+    }
+    at = std::min(at, kOverLayers - 1);
+    if (at >= boxes.size()) {
+      boxes.resize(at + 1);
+      d.over_layers.resize(at + 1);
+    }
+    d.over_layers[at].push_back(d.face_draws[si]);
+    boxes[at].push_back(box);
+  };
+  // The eye in the map's frame (map.hpp's to_engine, back).
+  const double eye[3] = {view.eye[0] / brush::kUnitM, view.eye[2] / brush::kUnitM,
+                         view.eye[1] / brush::kUnitM};
+  // The brush models' first, the last model's before the others', each one's faces from its last
+  // to its first.
+  for (size_t mi = m.models.size(); mi-- > 1;) {
+    const brush::Model& model = m.models[mi];
+    for (uint32_t k = model.surface_count; k-- > 0;) add(model.first_surface + k);
+  }
+  // Then the world's, back to front: a node's far child, its own faces from the last to the first,
+  // its near child.
+  std::vector<std::pair<int32_t, bool>> stack;  // a node, and whether its far side is done
+  stack.push_back({m.models[0].head_node, false});
+  while (!stack.empty()) {
+    const auto [node, done] = stack.back();
+    stack.pop_back();
+    if (node < 0 || size_t(node) >= m.nodes.size()) continue;
+    const brush::Node& n = m.nodes[size_t(node)];
+    const brush::Plane& p = m.planes[n.plane];
+    const int near = eye[0] * p.n[0] + eye[1] * p.n[1] + eye[2] * p.n[2] - p.d >= 0 ? 0 : 1;
+    if (!done) {
+      stack.push_back({node, true});
+      stack.push_back({n.child[1 - near], false});
+      continue;
+    }
+    const auto [first, count] = m.node_surfaces[size_t(node)];
+    for (uint32_t k = count; k-- > 0;) add(first + k);
+    stack.push_back({n.child[near], false});
+  }
+}
+
+void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, const Options& o) {
+  const Scene& s = *d.scene;
+  d.options = o;
+  d.options.shadowed = std::clamp(o.shadowed, 0, d.cube_slots);
+  const bool lights = o.mode == Mode::v2 && o.lighting == Lighting::lights;
+  // The figures' shadows on the lightmaps (Options::lightmap_shadows): the map's own lights picked
+  // for their cubes alone; the pools', the teleporters' and the moment's lights stay off.
+  const bool overlay = lightmap_overlay(o);
+  const bool picked = lights || overlay;
+  // The lights offered: the map's own first (light_pick.hpp's reach lists follow their order),
+  // then the pools', the teleporters' and the moment's.
+  d.dynamic_points.clear();
+  d.dynamic_cubes.assign(d.dynamic.size(), {-1.0f, 0.0f});
+  d.lamp_points.clear();  // a thing carrying a light of the moment casts no shadow (mark_lamps)
+  for (const DynamicLight& dl : d.dynamic)
+    for (const double c : dl.pos) d.lamp_points.push_back(static_cast<float>(c));
+  mark_lamps(d.caster_boxes, d.lamp_points);
+  if (lights || overlay) {
+    // The pools' lights at the options' strengths, copied before any is offered.
+    const auto scaled = [](const std::vector<PointLight>& from, double k,
+                           std::vector<PointLight>& to) {
+      to.clear();
+      if (k <= 0) return;
+      for (PointLight l : from) {
+        for (double& c : l.colour) c *= k;
+        to.push_back(l);
+      }
+    };
+    scaled(d.lava, o.lava_lights ? o.lava_glow : 0, d.lava_points);
+    scaled(d.slime, o.slime_glow, d.slime_points);
+    // The dynamic lights as point lights of the classic's brightness: the radius its reach.
+    for (const DynamicLight& dl : d.dynamic) {
+      PointLight l;
+      for (int k = 0; k < 3; ++k) l.pos[k] = dl.pos[k];
+      // A light entity of this value reaches the radius; its colour scaled so that half way out
+      // it gives half its middle's light, as the classic's straight fall-off does.
+      l.value = std::max(dl.radius, 0.01) / kUnitM;
+      l.reach = dl.radius / 1.5;
+      for (int k = 0; k < 3; ++k)
+        l.colour[k] = 0.5 * dl.colour[k] * 256 / l.value * o.dynamic_strength * dl.boost;
+      d.dynamic_points.push_back(l);
+    }
+  }
+  std::vector<LightOffer>& offers = d.offers;
+  offers.clear();
+  if (picked) {
+    for (const PointLight& l : s.lights) offers.push_back({&l, false});
+  }
+  if (overlay && o.moving_casters > 0) {
+    // Over the lightmaps every dynamic light (a flash, a blast, a fireball) is offered for a cube
+    // of the walls alone, the nearest `moving_casters` taking one: the map throws its shadows from
+    // it. The rest light through the walls, as the classic's did.
+    for (size_t i = 0; i < d.dynamic_points.size(); ++i)
+      offers.push_back({&d.dynamic_points[i], true, true});
+  }
+  if (lights) {
+    for (const PointLight& l : d.lava_points) offers.push_back({&l, false});
+    for (const PointLight& l : d.slime_points) offers.push_back({&l, false});
+    if (o.portal_lights) {
+      for (const PointLight& l : d.portals) offers.push_back({&l, false});
+    }
+    for (size_t i = 0; i < d.dynamic_points.size(); ++i)
+      offers.push_back({&d.dynamic_points[i], true, d.dynamic[i].casts});
+  }
+  PickRules rules;
+  rules.most = o.most;
+  rules.shadowed = d.options.shadowed;
+  rules.moving = std::max(o.moving_casters, 0);
+  rules.overlay = overlay;
+  rules.overlay_most = std::clamp(o.overlay_lights, 1, kMaxFrameLights);
+  rules.bonfires = o.bonfires;
+  rules.widest = kWidestAspect;
+  LightChoice& choice = d.choice;
+  if (picked) {
+    GE_ZONE("bsp.pick");
+    choose_lights(s.map, offers, &d.reach, view, rules, choice);
+  } else {
+    choice.drawn.clear();
+    choice.casters.clear();
+  }
+  d.frame_lights.clear();
+  // The fires' lights swell and dim with their flames' puffs (bsp_flames.hpp's fire_flicker).
+  FireLook look;
+  look.bonfires = o.bonfires;
+  look.pace = o.fire_pace;
+  d.frame_jobs.assign(size_t(kMaxShadowed) * 6 + kOrthos + size_t(kCasterLights) * 6 + 1, GpuJob{});
+  // The cube slots (light_pick.hpp's deal_cubes): each caster keeps the slot that already holds
+  // its cube; the rest take the slot left unused longest, at most `fresh_cubes` a frame, and fade
+  // in from dark as their cube arrives: a light waiting for its cube lights nothing, never through
+  // the walls. The map's first frame that shadows draws every cube whole: it is the load's, not
+  // play's (unless the caller warms the map up over frames of its own: `first_all` off).
+  d.slots.slots = d.cube_slots;
+  const bool any_held = std::any_of(d.slots.held.begin(), d.slots.held.begin() + d.cube_slots,
+                                    [](bool held) { return held; });
+  const size_t budget = fresh_cube_budget(o, any_held, d.cube_slots);
+  std::vector<std::array<float, 4>>& keys = d.caster_keys;
+  keys.clear();
+  std::vector<uint8_t>& moving = d.caster_moving;
+  moving.clear();
+  for (const size_t c : choice.casters) {
+    moving.push_back(choice.drawn[c].dynamic ? 1 : 0);
+    double sphere[4];
+    light_sphere(*choice.drawn[c].light, o.bonfires, sphere);
+    keys.push_back({float(sphere[0]), float(sphere[1]), float(sphere[2]), float(sphere[3])});
+  }
+  // The time since the last frame (a still clock, a lab's, counts a frame at 60 Hz).
+  const double dt = view.time_s > d.last_time_s && view.time_s - d.last_time_s < 0.25
+                        ? view.time_s - d.last_time_s
+                        : 1.0 / 60;
+  d.last_time_s = view.time_s;
+  deal_cubes(d.slots, keys, budget, dt, o.light_fade_s, d.deal, moving);
+  d.fresh_slots = d.deal.fresh;
+  d.shadows_waiting = d.deal.waiting;
+  // Each drawn light's caster row (-1: not a caster).
+  std::vector<int>& row_of = d.caster_row;
+  row_of.assign(choice.drawn.size(), -1);
+  for (size_t k = 0; k < choice.casters.size(); ++k) row_of[choice.casters[k]] = int(k);
+  // The casters with their cube, by priority, as indices into frame_lights.
+  std::vector<size_t>& casters = d.frame_casters;
+  casters.clear();
+  for (size_t at = 0; at < choice.drawn.size(); ++at) {
+    const LightOffer& offer = choice.drawn[at];
+    const PointLight& l = *offer.light;
+    const int row = row_of[at];
+    const int slot = row >= 0 ? d.deal.slot[size_t(row)] : -1;
+    const double fade = row >= 0 ? d.deal.fade[size_t(row)] : 1.0;
+    if (overlay && offer.dynamic) {
+      // A dynamic light over the lightmaps: not one of the overlay's lights (the lightmaps never
+      // held its light), only its cube, read by the dynamic lights' own path (below).
+      const size_t i = size_t(offer.light - d.dynamic_points.data());
+      if (slot >= 0 && fade > 0 && i < d.dynamic_cubes.size()) {
+        double sphere[4];
+        light_sphere(*offer.light, o.bonfires, sphere);
+        d.dynamic_cubes[i] = {float(slot * 6), float(sphere[3])};
+      }
+      continue;
+    }
+    if (fade <= 0) continue;  // waiting for its cube: dark this frame
+    GpuLight g{};
+    double near = 0;  // m: what its light is softened over near it (`near_soft`)
+    double sphere[4];
+    light_sphere(l, o.bonfires, sphere);
+    if (l.physical) {
+      set4(g.colour, l.colour[0] * l.value, l.colour[1] * l.value, l.colour[2] * l.value, 1);
+    } else {
+      // The classic's light at half its reach, value / 2 of 128, matched by an inverse square:
+      // the strength a metre off is that times the half reach squared.
+      const double half = l.value * kUnitM / 2;
+      const double at1 =
+          l.value / 256.0 * half * half * l.gain * o.strength *
+          (o.flicker || l.flicker != Flicker::candle ? fire_flicker(l, view.time_s, look)
+                                                     : kFireFlickerMean) *
+          fire_light_gain(l, o.bonfires) * fade;
+      set4(g.colour, l.colour[0] * at1, l.colour[1] * at1, l.colour[2] * at1, 0);
+      near = o.near_soft * half;
+    }
+    set4(g.pos, sphere[0], sphere[1], sphere[2], sphere[3]);
+    // A fire lights the wall behind it from its whole flame: its light softened over its height.
+    const double soft = std::max(fire_light_size(l, o.bonfires), l.soft_m);
+    const double spread = std::max(soft, near);
+    // An aimed light: full inside info.w's cosine, none outside spot.w's; x its cube's first face
+    // (-1: none).
+    set4(g.info, slot >= 0 ? slot * 6 : -1, spread * spread, 0, l.spot ? l.cone_cos[0] : -1);
+    // Whether it throws a figure's shadow (Options::fill_shadows): a source he can see.
+    // Over the lightmaps every picked light throws one: a map lit by its lightmaps (Quake II's)
+    // names few of its lights' sources.
+    const bool figure = o.fill_shadows || overlay || offer.dynamic || (l.seen && !l.physical);
+    // Its shadows as soft as its source is big: a flame's over its size, a bulb's sharp; z 1 when
+    // it throws a figure's.
+    set4(g.more, -1, std::max(soft * kFlameWidthShare, kPointSourceM), figure ? 1 : 0, 0);
+    if (l.spot)
+      set4(g.spot, l.dir[0], l.dir[1], l.dir[2], l.cone_cos[1]);
+    else
+      set4(g.spot, 0, -1, 0, -2);
+    if (slot >= 0) casters.push_back(d.frame_lights.size());
+    d.frame_lights.push_back(g);
+  }
+  // Every held slot's six faces, so the jobs buffer always says what its cubes hold.
+  for (int k = 0; k < d.cube_slots; ++k) {
+    if (!d.slots.held[size_t(k)]) continue;
+    for (int f = 0; f < 6; ++f)
+      d.frame_jobs[size_t(k) * 6 + size_t(f)] = cube_face_job(d.slots.key[size_t(k)].data(), f);
+  }
+  const int shadowed = int(casters.size());
+  d.shadowed = shadowed;
+  // The moving casters as capsules: the nearest the eye, each its box's vertical capsule.
+  {
+    const std::vector<Capsule> caps =
+        lights && o.capsules ? shadow_capsules(d.caster_boxes, view.eye) : std::vector<Capsule>{};
+    // w: the share of the bounce a figure's shadow dims (Options::fill_shadows; bsp.wgsl).
+    set4(d.staged.capsule_info, double(caps.size()), o.soft_casters ? 0 : 1,
+         std::clamp(o.view_shadows, 0, 2), o.fill_shadows ? kIndirectShadow : 0);
+    for (size_t c = 0; c < caps.size(); ++c) {
+      set4(d.staged.capsules[c * 2], caps[c].a[0], caps[c].a[1], caps[c].a[2], caps[c].r);
+      set4(d.staged.capsules[c * 2 + 1], caps[c].b[0], caps[c].b[1], caps[c].b[2], 0);
+    }
+  }
+  // The classic's and v2's lightmaps: the dynamic lights added; one with a cube casts figures too.
+  const size_t dynamic_first = d.frame_lights.size();
+  if (!lights) {
+    for (size_t i = 0; i < d.dynamic.size() && i < size_t(kMaxDynamic); ++i) {
+      const DynamicLight& dl = d.dynamic[i];
+      GpuLight g{};
+      set4(g.pos, dl.pos[0], dl.pos[1], dl.pos[2], std::max(dl.radius, 0.01));
+      const double k = o.dynamic_strength * dl.boost;
+      set4(g.colour, dl.colour[0] * k, dl.colour[1] * k, dl.colour[2] * k, 0);
+      // x: its cube's first layer (-1 none), y: the cube's far, m.
+      set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, dl.of_wall ? 1 : 0);
+      set4(g.spot, 0, -1, 0, -2);
+      // Every one throws the figures' shadows (a flash, a blast, a shot going by): a casters'
+      // cube needs no cube of the walls, which the moment's lights do without as the classic's.
+      set4(g.more, -1, kPointSourceM, 1, 0);
+      d.frame_lights.push_back(g);
+    }
+  }
+  // The moving casters: the shadowed lights that light one of them most, each a cube of them
+  // this frame (the options' count of them at most).
+  d.caster_lights = 0;
+  d.caster_count = 0;
+  for (auto& c : d.staged.caster_cones) c[3] = 2;  // a row with no cube: no way inside
+  d.caster_runs.clear();
+  const int cast_by = std::clamp(o.caster_lights, 0, kCasterLights);
+  const bool casting = picked && !d.casters.empty() && cast_by > 0;
+  if (casting) {
+    d.caster_count = uint32_t(std::min<size_t>(d.casters.size() / 3, kMaxCasterVerts) / 3 * 3);
+    bool runs_known = true;
+    for (const CasterBox& b : d.caster_boxes) runs_known = runs_known && b.count > 0;
+    // Only the lights that throw a figure's shadow get a cube of the casters, the moment's first.
+    for (const size_t c : caster_order(d.frame_lights, casters, dynamic_first, d.caster_boxes,
+                                       view.eye, size_t(cast_by + 1) / 2)) {
+      if (d.caster_lights >= cast_by) break;
+      GpuLight& g = d.frame_lights[c];
+      const int n = d.caster_lights++;
+      g.more[0] = float(n);
+      const CasterCones cones = caster_cones(g, d.caster_boxes, kSearchWiden);
+      g.more[3] = cones.nearest;
+      for (int k = 0; k < kCasterCones; ++k)
+        for (int a = 0; a < 4; ++a)
+          d.staged.caster_cones[n * kCasterCones + k][a] = cones.cone[k][a];
+      // Each face draws only the casters that reach it (all of them when a box's run is unknown).
+      for (int f = 0; f < 6; ++f) {
+        d.caster_face_first[n * 6 + f] = uint32_t(d.caster_runs.size());
+        if (!runs_known) {
+          d.caster_runs.insert(d.caster_runs.end(), {0, d.caster_count});
+          continue;
+        }
+        for (const CasterBox& b : d.caster_boxes) {
+          const uint32_t end = std::min(b.first + b.count, d.caster_count);
+          if (b.first >= end || b.lamp || !box_in_face(b, g.pos, g.pos[3], f) ||
+              box_holds(b, g.pos))
+            continue;
+          // A run that follows the last one joins it.
+          const size_t r = d.caster_runs.size();
+          if (r > d.caster_face_first[n * 6 + f] &&
+              d.caster_runs[r - 2] + d.caster_runs[r - 1] == b.first) {
+            d.caster_runs[r - 1] = end - d.caster_runs[r - 2];
+          } else {
+            d.caster_runs.insert(d.caster_runs.end(), {b.first, end - b.first});
+          }
+        }
+      }
+      d.caster_face_first[n * 6 + 6] = uint32_t(d.caster_runs.size());
+      for (int f = 0; f < 6; ++f)  // turned as the world cube's (a moment's light may have none)
+        d.frame_jobs[size_t(kMaxShadowed) * 6 + kOrthos + size_t(n) * 6 + size_t(f)] =
+            cube_face_job(g.pos, f);
+    }
+  }
+  // The sun's map and the zenith's over the whole map.
+  const double centre[3] = {(s.mins[0] + s.maxs[0]) / 2, (s.mins[1] + s.maxs[1]) / 2,
+                            (s.mins[2] + s.maxs[2]) / 2};
+  const double ext[3] = {s.maxs[0] - s.mins[0], s.maxs[1] - s.mins[1], s.maxs[2] - s.mins[2]};
+  const double radius = 0.5 * std::sqrt(ext[0] * ext[0] + ext[1] * ext[1] + ext[2] * ext[2]) + 1;
+  double sun[3];
+  r::sun_direction(view, sun);
+  const double toward[3] = {-sun[0], -sun[1], -sun[2]};
+  const double down[3] = {0, -1, 0};
+  d.staged.ortho[0] = ortho_job(toward, centre, radius, radius);
+  // The moving casters along the sun, round the eye, the depth as deep as the map's.
+  d.sun_caster = lights && casting && sun[1] > 0;
+  d.staged.sun_caster = ortho_job(toward, view.eye, kSunCasterHalfM, 2 * radius);
+  d.staged.sun_caster.info[2] = d.sun_caster ? 1.0f : 0.0f;
+  d.frame_jobs.back() = d.staged.sun_caster;
+  d.staged.ortho[1] = ortho_job(down, centre, radius, radius);
+  for (uint32_t k = 0; k < kOrthos; ++k)
+    d.frame_jobs[size_t(kMaxShadowed) * 6 + k] = d.staged.ortho[k];
+  // r_raytrace: on, its rays a light, and the bodies they meet (the lamps left out).
+  const int bodies = o.raytrace > 0 ? ray_bodies(d.caster_boxes, d.staged.ray_bodies) : 0;
+  set4(d.staged.glow, std::max(o.glow, 0.0), std::clamp(o.raytrace, 0, 2),
+       std::clamp(o.raytrace_rays, 1, 16), bodies);
+  // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
+  // for its fog), drawn only when their camera moved.
+  {
+    const bool v2_lights = o.mode == Mode::v2 && o.lighting == Lighting::lights;
+    const bool fog_sun = o.mode == Mode::v2 && o.fog_sun;
+    const bool need[kOrthos] = {v2_lights || fog_sun, v2_lights};
+    for (uint32_t k = 0; k < kOrthos; ++k) {
+      const bool same = d.ortho_held[k] && same_job(d.ortho_drawn[k], d.staged.ortho[k]);
+      d.ortho_fresh[k] = need[k] && !same;
+      if (d.ortho_fresh[k]) {
+        d.ortho_drawn[k] = d.staged.ortho[k];
+        d.ortho_held[k] = true;
+      }
+    }
+  }
+
+  set4(d.staged.info, o.mode == Mode::v2 ? 1 : 0,
+       o.lighting == Lighting::lights    ? 1
+       : o.lighting == Lighting::rebaked ? 2
+                                         : 0,
+       double(d.frame_lights.size()), o.ambient);
+  set4(d.staged.info2, view.time_s, kCubeSize, kOrthoSize, o.brightness);
+  // The bounce's share; negative: the rebake's bounce in its place (this share where it has none).
+  const bool rebounce = o.rebake_bounce && o.mode == Mode::v2 && !s.rebaked.bounce.empty();
+  const double share = o.lighting == Lighting::lights ? o.bounce : 0;
+  const bool filter = o.mode == Mode::v2 ? !o.crisp : o.classic_filtered;
+  set4(d.staged.info3, o.minlight, rebounce && share > 0 ? -share : share, o.sky_light,
+       filter ? 1 : 0);
+  // The relief (v2, a scene with a surface atlas): on, the parallax's depth and reach.
+  const bool relief = o.relief && o.mode == Mode::v2 && !s.surface.levels.empty();
+  const double parallax = relief ? std::max(o.parallax, 0.0) : 0;
+  // The map's sky box: on, and half a texel of the atlas (each face's edge is inset by it).
+  const bool box = !s.sky_box.levels.empty() && s.sky_box_face > 0;
+  const double inset = box ? 0.5 / double(s.sky_box_face) : 0;
+  // w: how strongly a face reflects the room (r_reflections; v2 only).
+  set4(d.staged.sky_box, box ? 1 : 0, inset, inset, o.mode == Mode::v2 ? o.reflections : 0);
+  // Its turn by the level's clock (the map's skyaxis and skyrotate).
+  double turn[3][3];
+  sky_box_turn(s.sky_axis, s.sky_rotate, view.time_s, turn);
+  for (int r = 0; r < 3; ++r)
+    set4(d.staged.sky_turn[r], turn[r][0], turn[r][1], turn[r][2],
+         r == 0   ? (o.wave_clock >= 0 ? o.wave_clock : view.time_s)
+         : r == 1 ? d.warp_reach
+                  : 0);
+  // How opaque each liquid is (the see-through pass reads it).
+  set4(d.staged.liquid_alpha, o.liquid_alpha[0], o.liquid_alpha[1], o.liquid_alpha[2],
+       o.liquid_alpha[3]);
+  // The flat colours, linear (the shader multiplies them as it does a texel).
+  const auto lin = [](double c) { return srgb_decode(std::clamp(c, 0.0, 1.0)); };
+  set4(d.staged.flat_wall, lin(o.wall_colour[0]), lin(o.wall_colour[1]), lin(o.wall_colour[2]),
+       o.flat_walls ? 1 : 0);
+  set4(d.staged.flat_floor, lin(o.floor_colour[0]), lin(o.floor_colour[1]), lin(o.floor_colour[2]),
+       o.flat_floors ? 1 : 0);
+  set4(d.staged.fast_sky, lin(o.sky_colour[0]), lin(o.sky_colour[1]), lin(o.sky_colour[2]),
+       o.fast_sky ? 1 : 0);
+  // w: 1 the figures' shadows over the lightmaps by the picked lights.
+  set4(d.staged.detail, std::max(o.picmip, 0), o.fullbright ? 1 : 0, o.from_above ? 1 : 0,
+       lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
+  set4(d.staged.classic, o.classic_light, o.classic_lift, std::clamp(o.anisotropy, 1, 16),
+       o.crisp_sky ? 1 : 0);
+  const bool soft = o.software && o.mode == Mode::classic && soft_scene(s);
+  const bool face_mips = soft && o.software_view[0] > 0 && o.software_view[1] > 0;
+  if (face_mips) {
+    GE_ZONE("bsp.soft_mips");
+    soft_face_mips(d, view, o);
+    device.queue.WriteBuffer(d.soft_mips, 0, d.soft_mip_words.data(), d.soft_mip_words.size() * 4);
+  }
+  set4(d.staged.soft, soft ? 1 : 0, std::max(o.software_step, 0), o.software_brightest ? 1 : 0,
+       face_mips ? 1 : 0);
+  // The GL look's rules, the classic mode's alone (the software look's are its own).
+  const bool gl = o.mode == Mode::classic && !soft;
+  set4(d.staged.gl, gl ? std::max(o.gl_gamma, 0.01) : 1, gl ? std::max(o.gl_light_gain, 0.0) : 1,
+       gl ? std::max(o.gl_light_cap, 0.0) : 0,
+       (gl && !o.gl_glow ? 1 : 0) + (gl && o.gl_mip_nearest ? 2 : 0) +
+           (gl && o.gl_mip_nearest && d.boxed ? 4 : 0) + (gl && d.warp_grid ? 8 : 0));
+  set4(d.staged.faces, o.face_alpha && o.mode == Mode::classic ? 1 : 0,
+       gl && o.gl_intensity > 1 ? o.gl_intensity : 0, display_blend(d) ? 1 : 0,
+       o.painted_light && o.mode == Mode::v2
+           ? std::max(o.painted_gain, 0.01) * (o.software_brightest ? -1 : 1)
+           : 0);
+  set4(d.staged.paint, std::clamp(o.saturation, 0.0, 1.0), o.invert ? 1 : 0,
+       std::clamp(o.lightmap_saturation, 0.0, 1.0), std::clamp(o.dlight_falloff, 0, 2));
+  set4(d.staged.info4, o.bump, o.pack_sky ? 1 : 0, parallax > 0 ? o.parallax_reach : 0,
+       relief ? o.specular : 0);
+  set4(d.staged.info5, 1.0 / double(s.light_layers), s.light_layers,
+       relief ? std::max(o.relief_strength, 1e-3) : 0, parallax);
+  if (lights) {
+    GE_ZONE("bsp.grid");
+    d.grid_refs = bin_light_grid(d.frame_lights, view.eye, d.grid_rows, d.staged.grid);
+  } else {
+    d.grid_refs = 0;
+    set4(d.staged.grid, 0, 0, 0, 0);
+  }
+  over_layers(d, s, view);
+  if (o.cull) {
+    GE_ZONE("bsp.cull");
+    prepare_bsp_cull(device, d.cull, s, view.eye, d.culled_frames > 0, o.pvs && !see_through_any(o),
+                     d.areas);
+    ++d.culled_frames;
+  } else {
+    d.culled_frames = 0;
+  }
+  for (int k = 0; k < kLightStyles; ++k)
+    d.staged.styles[k] =
+        float(o.lerp_styles ? style_level_lerped(d.light_styles[size_t(k)], view.time_s)
+              : o.flicker && o.mode == Mode::v2
+                  ? style_level_glided(d.light_styles[size_t(k)], view.time_s)
+                  : style_level(d.light_styles[size_t(k)], view.time_s));
+  const double veil = o.sky_light * o.sky_seen;
+  set4(d.staged.veil, veil * o.sky_tint[0], veil * o.sky_tint[1], veil * o.sky_tint[2],
+       s.full_light);
+  if (s.sky_texture < s.map.textures.size()) {
+    // The sky texture's rectangle: any vertex of a sky face carries it.
+    for (size_t k = 0; k < s.vertices.size(); ++k) {
+      if (s.vertices[k].kind == kSky) {
+        std::memcpy(d.staged.sky, s.vertices[k].rect, sizeof d.staged.sky);
+        break;
+      }
+    }
+  }
+  GE_ZONE("bsp.upload");
+  device.queue.WriteBuffer(d.uniform, 0, &d.staged, sizeof d.staged);
+  if (!d.frame_lights.empty()) {
+    device.queue.WriteBuffer(d.lights, 0, d.frame_lights.data(),
+                             d.frame_lights.size() * sizeof(GpuLight));
+  }
+  if (d.staged.grid[3] > 0) {
+    device.queue.WriteBuffer(d.grid, 0, d.grid_rows.data(),
+                             (size_t(kGridCells) + 1 + d.grid_refs) * sizeof(uint32_t));
+  }
+  device.queue.WriteBuffer(d.jobs, 0, d.frame_jobs.data(), d.frame_jobs.size() * sizeof(GpuJob));
+  if (d.caster_lights > 0 || d.sun_caster)  // the sun's tile draws them too
+    device.queue.WriteBuffer(d.caster_vertices, 0, d.casters.data(),
+                             size_t(d.caster_count) * 3 * sizeof(float));
+  if (d.movers_dirty) {
+    device.queue.WriteBuffer(d.movers, 0, d.mover_rows.data(),
+                             d.mover_rows.size() * sizeof(GpuMover));
+    d.movers_dirty = false;
+  }
+}
+
+}  // namespace ge::brush::app

@@ -76,10 +76,22 @@ TEST(the_side_path_draws_an_image_and_dawn_takes_it_over) {
   CHECK(texture.GetFormat() == wgpu::TextureFormat::RGBA8Unorm);
   // Handed over: the side path no longer draws into it.
   CHECK(!side->clear(image, orange, &why));
+  // The next frame's exchange: given back (Dawn's access ended), drawn again, handed over again
+  // as the same texture.
+  CHECK(!side->give_back(image + 1, *d, &why));
+  CHECK(side->give_back(image, *d, &why));
+  CHECK(!side->give_back(image, *d, &why));
+  const float blue[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+  CHECK(side->clear(image, blue, &why));
+  CHECK(side->read_back(image, &pixels, &why));
+  if (pixels.size() >= 4) CHECK(pixels[0] == 0 && pixels[2] == 255);
+  const wgpu::Texture again = side->share(image, *d, &why);
+  CHECK(again.Get() == texture.Get());
+  CHECK(d->errors.load() == 0);
   if (!side->can_share(*d)) return;  // lavapipe: Dawn's first submit on it would lose the device
   const std::vector<uint8_t> seen = dawn_pixel(*d, texture);
   CHECK(seen.size() == 4u);
-  if (seen.size() == 4u) CHECK(seen[0] == 255 && seen[1] == 128 && seen[2] == 0 && seen[3] == 255);
+  if (seen.size() == 4u) CHECK(seen[0] == 0 && seen[1] == 0 && seen[2] == 255 && seen[3] == 255);
 }
 
 TEST(lavapipe_imports_but_cannot_share_without_semaphores) {

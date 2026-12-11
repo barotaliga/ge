@@ -11,9 +11,19 @@ if(GE_GPU)
   # found (the loader is opened at run time, so nothing is linked); without them it answers that
   # it was not built.
   target_sources(ge_gpu PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_probe.cpp
-                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side.cpp)
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side.cpp
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side.cpp)
+  # On Apple platforms the side path is Metal, through metal-cpp (cmake/MetalCpp.cmake).
+  if(APPLE)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/MetalCpp.cmake)
+    target_include_directories(ge_gpu SYSTEM PRIVATE ${GE_METAL_CPP_INCLUDE})
+    target_compile_definitions(ge_gpu PRIVATE GE_GPU_NATIVE_METAL=1)
+    target_link_libraries(ge_gpu PRIVATE "-framework Metal" "-framework Foundation"
+                                         "-framework QuartzCore" "-framework IOSurface"
+                                         "-framework CoreFoundation")
+  endif()
   find_path(GE_VULKAN_INCLUDE vulkan/vulkan_core.h)
-  if(GE_VULKAN_INCLUDE AND NOT EMSCRIPTEN)
+  if(GE_VULKAN_INCLUDE AND NOT EMSCRIPTEN AND NOT APPLE)
     target_include_directories(ge_gpu SYSTEM PRIVATE ${GE_VULKAN_INCLUDE})
     target_compile_definitions(ge_gpu PRIVATE GE_GPU_NATIVE_VULKAN=1)
     if(NOT WIN32)
