@@ -154,7 +154,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   d.dynamic_cubes.assign(d.dynamic.size(), {-1.0f, 0.0f});
   d.lamp_points.clear();  // a thing carrying a light of the moment casts no shadow (mark_lamps)
   for (const DynamicLight& dl : d.dynamic)
-    d.lamp_points.insert(d.lamp_points.end(), dl.pos, dl.pos + 3);
+    for (const double c : dl.pos) d.lamp_points.push_back(static_cast<float>(c));
   mark_lamps(d.caster_boxes, d.lamp_points);
   if (lights || overlay) {
     // The pools' lights at the options' strengths, copied before any is offered.
