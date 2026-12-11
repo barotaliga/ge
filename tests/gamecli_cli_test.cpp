@@ -494,14 +494,14 @@ TEST(a_started_program_is_kept_listed_and_stopped) {
 }
 #endif
 
-TEST(where_demos_and_content) {
+TEST(path_demos_and_content) {
   const fs::path root = fresh("ge_gamecli_where");
   fs::create_directories(root / "id1" / "demos");
   std::ofstream(root / "id1" / "final.mvd") << "x";
   std::ofstream(root / "id1" / "demos" / "duel.mvdz") << "xy";
   std::ofstream(root / "id1" / "notes.txt") << "no";
   std::string out;
-  CHECK(run({"where", "--json"}, out, root) == 0);
+  CHECK(run({"path", "--json"}, out, root) == 0);
   ge::core::FlatJson j = parse(out);
   CHECK(j["result.settings"].text.find("settings") != std::string::npos);
   CHECK(j["result.catalog"].boolean == false);
@@ -518,8 +518,49 @@ TEST(where_demos_and_content) {
   ge::test::clear_dir(root);
 }
 
+// `path <name>` lists one place's files newest first, with only the endings the place keeps;
+// `--path-only` prints the bare path for a script (`--files`: the files' paths); a game's word
+// first scopes to that game; an unknown name is a usage error that lists the names.
+TEST(path_lists_one_place_and_scopes_to_a_game) {
+  const fs::path root = fresh("ge_gamecli_path");
+  const fs::path shots = root / "id1" / "screenshots";
+  fs::create_directories(shots);
+  std::ofstream(shots / "old.png") << "a";
+  std::ofstream(shots / "new.jpg") << "bb";
+  std::ofstream(shots / "notes.txt") << "no";
+  const auto now = fs::file_time_type::clock::now();
+  fs::last_write_time(shots / "old.png", now - std::chrono::hours(2));
+  fs::last_write_time(shots / "new.jpg", now - std::chrono::hours(1));
+  std::string out;
+  CHECK(run({"path", "--json"}, out, root) == 0);
+  ge::core::FlatJson j = parse(out);
+  CHECK_MSG(j["result.game"].text == "Quake", out);
+  bool listed = false;
+  for (int i = 0; j.count("result.places." + std::to_string(i) + ".name") == 1; i++)
+    listed = listed || j["result.places." + std::to_string(i) + ".name"].text == "screenshots";
+  CHECK(listed);
+  CHECK(run({"path", "screenshots", "--json"}, out, root) == 0);
+  j = parse(out);
+  CHECK(j["result.exists"].boolean && j["result.folder"].boolean);
+  CHECK_MSG(j["result.files.0.name"].text == "new.jpg", out);
+  CHECK(j["result.files.1.name"].text == "old.png");
+  CHECK(j.count("result.files.2.name") == 0);  // notes.txt is no picture
+  CHECK(run({"path", "q1", "screenshots", "--path-only"}, out, root) == 0);
+  CHECK_MSG(fs::equivalent(out.substr(0, out.size() - 1), shots), out);
+  CHECK(out.find('\n') == out.size() - 1);
+  CHECK(run({"path", "screenshots", "--path-only", "--files"}, out, root) == 0);
+  CHECK_MSG(out.find("new.jpg") < out.find("old.png") && out.find("notes") == std::string::npos,
+            out);
+  CHECK(run({"path", "saves", "--path-only"}, out, root) == 1);  // not there yet: exit 1
+  CHECK(run({"path", "quake2", "--json"}, out, root) == 0);
+  CHECK_MSG(parse(out)["result.game"].text == "Quake II", out);
+  CHECK(run({"path", "nowhere"}, out, root) == 2);
+  CHECK(out.find("screenshots") != std::string::npos && out.find("quake3") != std::string::npos);
+  ge::test::clear_dir(root);
+}
+
 // A machine where the window never ran: Shooter's Edge's own folder is made by the first command,
-// so `where` and a setting work at once; an install the player named that is not there is refused.
+// so `path` and a setting work at once; an install the player named that is not there is refused.
 TEST(the_first_command_on_a_new_machine_makes_the_games_own_folder) {
   const fs::path root = fresh("ge_gamecli_first");
   own_home(root);
@@ -530,14 +571,14 @@ TEST(the_first_command_on_a_new_machine_makes_the_games_own_folder) {
     return gc::run(se(), args, out, (root / "bin").string());
   };
   std::string out;
-  CHECK(run_own({"where", "--json"}, out) == 0);
+  CHECK(run_own({"path", "--json"}, out) == 0);
   ge::core::FlatJson j = parse(out);
   CHECK(j["result.install_exists"].boolean == true);
   CHECK(fs::is_directory(j["result.install"].text));
   CHECK(run_own({"settings", "set", "sensitivity", "4.5", "--json"}, out) == 0);
   CHECK(run_own({"settings", "get", "sensitivity", "--json"}, out) == 0);
   CHECK(parse(out)["result.value"].text == "4.5");
-  CHECK(run_own({"--fs_basegame=q1", "--fs_basedir_q1=" + (root / "no-such").string(), "where",
+  CHECK(run_own({"--fs_basegame=q1", "--fs_basedir_q1=" + (root / "no-such").string(), "path",
                  "--json"},
                 out) == 1);
   CHECK(parse(out)["error"].text.find("is not a folder") != std::string::npos);

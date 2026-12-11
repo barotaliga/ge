@@ -17,7 +17,7 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 
 | Layer | Where | What it gives |
 | --- | --- | --- |
-| Engine | `engine/gamecli/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`) and every generic command: `where`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
+| Engine | `engine/gamecli/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
 | Toolkit | `engine/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the progs plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the brush plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
 | Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos play`, `demos pack`, `demos unpack` |
@@ -217,8 +217,23 @@ Each uses the ticket `account signin` kept.
 
 ## Places
 
-The game's `locate` says where its install, settings, logs and state are; `where` prints them
-and which programs exist. Shooter's Edge's are the window's own: the game `fs_basegame` names and the
+The game's `locate` says where its install, settings, logs and state are, and adds the game's own
+places (`Places::more`: Shooter's Edge's game folder, the player's files, screenshots, recordings,
+saves, console dumps, the server browser's lists, classic enhance's cache, the data folder, the
+hosted servers' accounts). `path` prints every one and which exist; `path <name>` prints one and
+lists a folder's files newest first, only those with the endings the place keeps (pictures for
+`screenshots`, the game's recording formats for `demos`). A CLI that serves a series names its
+games (`Spec::game_words`): a first word scopes the command to that game (`secli path quake3
+screenshots`), read as the flag it stands for (`--fs_basegame=q3`); a game with no install named is
+looked for where the window took it in (`<data folder>/<id>`). For a script, `--path-only` prints
+the bare path (exit 1 when it is not there yet), `--files` with it the files' paths one a line, and
+with no name each place as `<name>` TAB `<path>`:
+
+```sh
+cd "$(secli path q3 screenshots --path-only)"
+secli path quake demos --path-only --files | head -1   # the newest recording
+```
+ Shooter's Edge's are the window's own: the game `fs_basegame` names and the
 install its `fs_basedir_<id>` names, read from the series config and set over it by
 `--fs_basegame=<id>` and `--fs_basedir_<id>=<dir>`, the game folder over it, the
 settings in `<install>/<game folder>/settings/`. Logs and state default to the per-user folder

@@ -48,7 +48,7 @@ text, or one JSON object with `--json` (`ok`, `result`, `summary`, `next`; a ref
 
 ## Check it
 
-- `<game>_cli help`, `<game>_cli where --json`, and `<game>_cli skill`, which prints the SKILL.md a
+- `<game>_cli help`, `<game>_cli path --json`, and `<game>_cli skill`, which prints the SKILL.md a
   player's agent installs: it is generated from the rows, so a new row appears there at once.
 - Test the Spec with `ge::gamecli::run(spec, args, out, bin_dir)`: answers parse with
   `core/json_read.hpp`'s `read_flat(out, j, error, true)`. A stand-in server on the loopback

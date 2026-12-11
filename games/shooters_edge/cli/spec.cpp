@@ -1,7 +1,8 @@
 // Shooter's Edge's player CLI's Spec and its own commands (spec.hpp).
 //
 // ge:summary Shooter's Edge's player CLI: the Spec's functions and the demos commands
-// ge:keywords secli locate join_words listen_words demos demos-play demos-pack
+// ge:keywords secli locate join_words listen_words demos demos-play demos-pack add_places
+// ge:keywords path screenshots saves condumps game-words
 // ge:keywords demos-unpack ged replay-v2 demos-split demos-merge geds demo-series
 // ge:skill shooter agent-interface
 // ge:test tests/gamecli_cli_test.cpp
@@ -22,6 +23,7 @@
 #include "brush/cli/commands.hpp"
 #include "capture/screenshot.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classicenhance/cli/commands.hpp"
@@ -121,6 +123,16 @@ cl::Args folders(const gc::Ctx& ctx) {
   if (const std::string named = base.dir(base.game); a.ask_install && !named.empty()) {
     a.basedir = named;
     if (!a.game_set) a.game = cl::game_of(named, *ge::classic::content::find_profile(base.game));
+  } else if (const auto* content = ge::classic::content::find_profile(base.game);
+             a.ask_install && content != nullptr) {
+    // No install named (a game asked for by name, `path quake3`): its copy in the data folder,
+    // where the window took it in (client/take_in.hpp), when there is one.
+    std::string copy, why;
+    if (cl::check_game_folder((fs::path(data_folder(ctx)) / content->id).string(), &copy, &why,
+                              *content)) {
+      a.basedir = copy;
+      if (!a.game_set) a.game = cl::game_of(copy, *content);
+    }
   }
   std::error_code ec;
   fs::path abs = fs::absolute(a.basedir, ec).lexically_normal();
@@ -193,6 +205,42 @@ std::span<const ge::console::Ruleset> rulesets_of(const gc::Ctx& ctx) {
   return profiles::rulesets_of(profiles::game_or_quake(base_game(ctx).game));
 }
 
+// `path`'s rows beyond the engine's: the folders the window writes for the game played
+// (client/game_folder.hpp § Where the player's files go), each game's apart.
+void add_places(const gc::Ctx& ctx, const cl::Args& a, gc::Places& out) {
+  const cl::BaseGame base = base_game(ctx);
+  const auto* content = ge::classic::content::find_profile(base.game);
+  out.game = content != nullptr ? std::string(content->what) : "Shooter's Edge";
+  const fs::path game = fs::path(a.basedir) / a.game;
+  const fs::path own = base.own_files(a.profile, a.basedir, a.game);
+  const std::string prefs = gc::prefs_dir("gameengine2", "shooters_edge");
+  std::vector<std::string> demo_endings;
+  for (std::string_view e : profiles::game_or_quake(a.profile).demo_extensions)
+    demo_endings.emplace_back(e);
+  const auto add = [&](std::string name, const fs::path& path, std::string what,
+                       std::vector<std::string> also = {}, std::vector<std::string> endings = {}) {
+    out.more.push_back({std::move(name), path.lexically_normal().string(), std::move(what),
+                        std::move(also), std::move(endings)});
+  };
+  add("gamedir", game, "the game folder played over the install");
+  add("files", own, "the player's own files: saves, recordings, screenshots, console dumps");
+  add("screenshots", own / "screenshots", "the pictures F12 and `screenshot` take", {},
+      {".png", ".jpg", ".jpeg", ".tga", ".webp"});
+  add("demos", own, "the recordings: `record`'s, and those in the game folder",
+      {(own / "demos").string(), game.string(), (game / "demos").string()}, demo_endings);
+  add("saves", own / "saves", "the saved games (`save`), the classic text saves beside them",
+      {own.string()}, {".save", ".sav"});
+  add("condumps", own, "the console's text written out by `condump`", {}, {".txt"});
+  add("server-lists", own / "sb" / "cache", "the server browser's lists kept between starts");
+  add("enhanced", ge::classic::default_cache_root(),
+      "classic enhance's cache: the packs' pictures upscaled, shared by every game");
+  add("data", data_folder(ctx), "the data folder: every game's copy, settings and files");
+  if (!prefs.empty()) {
+    add("home", prefs, "the game's per-user folder, which holds the data folder");
+    add("accounts", fs::path(prefs) / "accounts", "the accounts of servers hosted in the window");
+  }
+}
+
 bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   const cl::Args a = folders(ctx);
   // Shooter's Edge's own folder is the game's to make: on a machine where the window never ran,
@@ -209,6 +257,7 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   out.install = a.basedir;
   out.settings = cl::settings_dir(a.basedir, a.game).string();
   out.series = series_file(ctx).string();
+  add_places(ctx, a, out);
   if (const net::NetModule* home = net::home_net_module();
       home != nullptr && home->asks.install_masters != nullptr)
     out.masters = home->asks.install_masters(a.basedir);
@@ -1046,6 +1095,11 @@ gc::Spec make() {
              {"fs_artifacts_basedir", "0|1",
               "1: the player's saves and recordings in the install (default: the window's)"},
              {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
+  s.game_words = {{"quake", "fs_basegame", "q1"},       {"q1", "fs_basegame", "q1"},
+                  {"quakeworld", "fs_basegame", "q1"},  {"qw", "fs_basegame", "q1"},
+                  {"quake2", "fs_basegame", "q2"},      {"q2", "fs_basegame", "q2"},
+                  {"quake3", "fs_basegame", "q3"},      {"q3", "fs_basegame", "q3"},
+                  {"shooters_edge", "fs_basegame", ""}, {"se", "fs_basegame", ""}};
   s.notes =
       "Shooter's Edge plays the player's own classic packs: `--fs_basedir_q1` and "
       "`--fs_basedir_q2` are their installs and `--fs_basegame` the game (the window's settings "

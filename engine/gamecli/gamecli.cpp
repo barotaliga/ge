@@ -33,8 +33,11 @@ constexpr Command kEngine[] = {
      "help servers", "engine", nullptr},
     {"skill", "", "print a SKILL.md an agent installs to drive this game through this CLI",
      "skill > ~/.claude/skills/game/SKILL.md", "engine", nullptr},
-    {"where", "", "where the game's install, settings, logs and programs are, and which exist",
-     "where --json", "engine", cmd_where},
+    {"path", "[<game>] [<name>]",
+     "the game's folders and files (install, settings, screenshots, recordings, saves, caches, "
+     "logs, programs) and which exist; a name prints that one and lists its files, a game's name "
+     "first scopes to that game",
+     "path quake3 screenshots", "engine", cmd_path},
     {"settings list", "[<prefix>]",
      "every setting with its value, default, kind, range and help (--changed: only those moved)",
      "settings list sensitivity --json", "engine", cmd_settings_list},
@@ -243,6 +246,11 @@ const std::vector<CommandFlags>& flag_table() {
       {"link open", {{"dry-run", "", "say what would be fetched and started, do neither"}}},
       {"link register", {{"dry-run", "", "say which files and commands it takes, do nothing"}}},
       {"logs", {{"lines", "<n>", "the last this many lines (default 30)"}}},
+      {"path",
+       {{"path-only", "",
+         "only the path, for a script: with a name, that place's; with --files, its files' paths "
+         "one a line"},
+        {"files", "", "with --path-only and a name: the files' paths, newest first"}}},
       {"account signup", kAccountFlags},
       {"account signin", kAccountFlags},
       {"account code", kAccountFlags},
@@ -481,8 +489,9 @@ std::string skill_text(const Spec& spec) {
       "## The loop\n\n"
       "1. `" +
       cli +
-      " where --json`: the install, the settings folder and which programs are "
-      "there. A refusal here says which folder to pass.\n"
+      " path --json`: the install, the settings folder, the player's files and which programs "
+      "are there (`path <name>` lists one folder's files). A refusal here says which folder to "
+      "pass.\n"
       "2. Run the command the person asked for, with `--json`; follow `next` when `ok` is false.\n"
       "3. Tell the person what changed in their words (the setting's help, the server's name), "
       "never the JSON.\n\n";
