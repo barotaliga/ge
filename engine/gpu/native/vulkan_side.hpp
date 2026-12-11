@@ -17,6 +17,7 @@
 // ge:keywords shared-texture-memory import begin-access clear read-back mesh-pipeline draw_mesh
 // ge:keywords shared-fence semaphore give_back end-access per-frame-exchange
 // ge:keywords storage-buffer push-constants make_buffer meshlet-draw
+// ge:keywords async-compute compute-queue compute_pipeline dispatch ticket read_buffer
 // ge:skill gpu
 // ge:test tests/gpu_vulkan_side_test.cpp
 #pragma once
@@ -83,6 +84,29 @@ class VulkanSide {
   bool draw_mesh(ImageId image, PipelineId pipeline, uint32_t groups, const float clear_rgba[4],
                  std::string* why, std::span<const BufferId> buffers = {},
                  std::span<const uint8_t> push = {});
+
+  // ASYNC COMPUTE (M105j). Whether dispatches run on a queue of their own, beside the drawing
+  // queue (a family that computes and does not draw). Where the GPU has none they run on the
+  // drawing queue instead: still returned from at once, but in turn with the draws.
+  bool async_compute() const;
+
+  // A compute pipeline from SPIR-V (entry `main`), its dispatches binding `inputs`: storage
+  // buffers at set 0, bindings 0.., and push constants. 0 with `why` where the driver refuses it.
+  PipelineId compute_pipeline(std::span<const uint32_t> code, std::string* why,
+                              MeshInputs inputs = {});
+
+  // `groups` workgroups of `pipeline` submitted over `buffers` with `push`, returned from before
+  // they end; the ticket (0 with `why` on a failure) is what `wait` blocks on. A buffer a
+  // dispatch writes is the dispatch's until its ticket is finished: no draw or read may use it.
+  using Ticket = uint32_t;
+  Ticket dispatch(PipelineId pipeline, const uint32_t groups[3], std::string* why,
+                  std::span<const BufferId> buffers = {}, std::span<const uint8_t> push = {});
+  // Block until the dispatch has ended (at once if it already has, or was waited on before).
+  bool finish(Ticket ticket, std::string* why);
+
+  // A buffer's bytes read back (host memory, so no copy on the GPU): a test's check, or the
+  // CPU's half of work computed on the side.
+  bool read_buffer(BufferId buffer, std::vector<uint8_t>* bytes, std::string* why);
 
   // The image's pixels read back on the side path itself (RGBA8, row after row): a test's check
   // that the native half drew what it was told, before any sharing.

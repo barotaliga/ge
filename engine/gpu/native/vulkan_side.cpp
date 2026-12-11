@@ -102,12 +102,23 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     *why = "The GPU's Vulkan driver has no queue that draws.";
     return nullptr;
   }
+  // Async compute: a family that computes and does not draw runs beside the drawing queue.
+  for (uint32_t i = 0; i < families && !impl->async; ++i) {
+    if ((queues[i].queueFlags & VK_QUEUE_COMPUTE_BIT) &&
+        !(queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) {
+      impl->compute_family = i;
+      impl->async = true;
+    }
+  }
   const float priority = 1.0f;
-  VkDeviceQueueCreateInfo queue{};
-  queue.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-  queue.queueFamilyIndex = impl->family;
-  queue.queueCount = 1;
-  queue.pQueuePriorities = &priority;
+  VkDeviceQueueCreateInfo queue_infos[2]{};
+  for (VkDeviceQueueCreateInfo& q : queue_infos) {
+    q.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    q.queueCount = 1;
+    q.pQueuePriorities = &priority;
+  }
+  queue_infos[0].queueFamilyIndex = impl->family;
+  queue_infos[1].queueFamilyIndex = impl->compute_family;
   std::vector<const char*> extensions = {"VK_KHR_external_memory_fd"};
   if (impl->caps.share_semaphores) extensions.push_back("VK_KHR_external_semaphore_fd");
   VkPhysicalDeviceMeshShaderFeaturesEXT mesh{};
@@ -123,8 +134,8 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   VkDeviceCreateInfo dev{};
   dev.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   dev.pNext = &features;
-  dev.queueCreateInfoCount = 1;
-  dev.pQueueCreateInfos = &queue;
+  dev.queueCreateInfoCount = impl->async ? 2 : 1;
+  dev.pQueueCreateInfos = queue_infos;
   dev.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
   dev.ppEnabledExtensionNames = extensions.data();
   if (vkCreateDevice(impl->gpu, &dev, nullptr, &impl->device) != VK_SUCCESS) {
@@ -149,10 +160,19 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
         vkGetDeviceProcAddr(m.device, "vkCmdDrawMeshTasksEXT"));
   }
   m.vkGetDeviceQueue(m.device, m.family, 0, &m.queue);
+  if (m.async) {
+    m.vkGetDeviceQueue(m.device, m.compute_family, 0, &m.compute_queue);
+  } else {
+    m.compute_family = m.family;
+    m.compute_queue = m.queue;
+  }
   VkCommandPoolCreateInfo pool{};
   pool.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
   pool.queueFamilyIndex = m.family;
-  if (m.vkCreateCommandPool(m.device, &pool, nullptr, &m.pool) != VK_SUCCESS) {
+  VkCommandPoolCreateInfo compute_pool = pool;
+  compute_pool.queueFamilyIndex = m.compute_family;
+  if (m.vkCreateCommandPool(m.device, &pool, nullptr, &m.pool) != VK_SUCCESS ||
+      m.vkCreateCommandPool(m.device, &compute_pool, nullptr, &m.compute_pool) != VK_SUCCESS) {
     *why = "The Vulkan side path could not make a command pool.";
     return nullptr;
   }

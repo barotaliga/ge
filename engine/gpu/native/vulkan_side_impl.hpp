@@ -9,6 +9,7 @@
 #pragma once
 
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -105,6 +106,20 @@ struct VulkanSide::Impl {
   std::vector<vk_side::Buffer> buffers;      // BufferId - 1
   VkDescriptorPool descriptors = VK_NULL_HANDLE;  // reset before each draw (draws wait idle)
 
+  // Async compute (M105j): a queue of a family that computes and does not draw, where the GPU has
+  // one (`async`); elsewhere dispatches go to the drawing queue, and still return before they end.
+  bool async = false;
+  uint32_t compute_family = 0;
+  VkQueue compute_queue = VK_NULL_HANDLE;
+  VkCommandPool compute_pool = VK_NULL_HANDLE;
+  VkDescriptorPool compute_sets = VK_NULL_HANDLE;  // reset when no dispatch is in flight
+  struct Dispatch {
+    VkFence fence = VK_NULL_HANDLE;
+    VkCommandBuffer cb = VK_NULL_HANDLE;
+  };
+  std::vector<Dispatch> dispatches;  // Ticket - 1; a waited one keeps null handles
+  uint32_t in_flight = 0;
+
 #define GE_VK_FN(name) PFN_##name name = nullptr;
   // clang-format off
 #define GE_VK_DEVICE_FNS(X) \
@@ -159,7 +174,12 @@ struct VulkanSide::Impl {
   X(vkAllocateDescriptorSets) \
   X(vkUpdateDescriptorSets) \
   X(vkCmdBindDescriptorSets) \
-  X(vkCmdPushConstants)
+  X(vkCmdPushConstants) \
+  X(vkCreateFence) \
+  X(vkDestroyFence) \
+  X(vkWaitForFences) \
+  X(vkCreateComputePipelines) \
+  X(vkCmdDispatch)
 #define GE_VK_FENCE_FNS(X) \
   X(vkCreateSemaphore) \
   X(vkDestroySemaphore) \
@@ -175,6 +195,11 @@ struct VulkanSide::Impl {
   ~Impl() {
     if (device != VK_NULL_HANDLE) {
       vkQueueWaitIdle(queue);
+      if (compute_queue != VK_NULL_HANDLE) vkQueueWaitIdle(compute_queue);
+      for (const Dispatch& d : dispatches)
+        if (d.fence != VK_NULL_HANDLE) vkDestroyFence(device, d.fence, nullptr);
+      if (compute_sets != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, compute_sets, nullptr);
+      if (compute_pool != VK_NULL_HANDLE) vkDestroyCommandPool(device, compute_pool, nullptr);
       // A handed-over image's memory is Dawn's too (it imported its own reference); freeing ours
       // leaves Dawn's alive.
       for (const vk_side::Pipeline& p : pipelines) {
@@ -204,6 +229,25 @@ struct VulkanSide::Impl {
       if ((bits >> i & 1u) && (memory.memoryTypes[i].propertyFlags & want) == want)
         return static_cast<int>(i);
     return -1;
+  }
+
+  // The buffers written into `set`, binding 0.. in order (ids already checked).
+  void write_buffers(VkDescriptorSet set, std::span<const BufferId> ids) {
+    constexpr size_t kMax = 8;
+    VkDescriptorBufferInfo infos[kMax]{};
+    VkWriteDescriptorSet writes[kMax]{};
+    const size_t n = ids.size() < kMax ? ids.size() : kMax;
+    for (size_t i = 0; i < n; ++i) {
+      const vk_side::Buffer& b = buffers[ids[i] - 1];
+      infos[i] = {b.buffer, 0, VK_WHOLE_SIZE};
+      writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+      writes[i].dstSet = set;
+      writes[i].dstBinding = static_cast<uint32_t>(i);
+      writes[i].descriptorCount = 1;
+      writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+      writes[i].pBufferInfo = &infos[i];
+    }
+    vkUpdateDescriptorSets(device, static_cast<uint32_t>(n), writes, 0, nullptr);
   }
 
   vk_side::Image* get(ImageId id) {

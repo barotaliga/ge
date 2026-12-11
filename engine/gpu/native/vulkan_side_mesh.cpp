@@ -45,19 +45,7 @@ bool bind_buffers(VulkanSide::Impl& m, const vk_side::Pipeline& p,
   alloc.descriptorSetCount = 1;
   alloc.pSetLayouts = &p.set_layout;
   if (m.vkAllocateDescriptorSets(m.device, &alloc, set) != VK_SUCCESS) return false;
-  VkDescriptorBufferInfo infos[kMaxBuffers]{};
-  VkWriteDescriptorSet writes[kMaxBuffers]{};
-  for (size_t i = 0; i < buffers.size(); ++i) {
-    const vk_side::Buffer& b = m.buffers[buffers[i] - 1];
-    infos[i] = {b.buffer, 0, VK_WHOLE_SIZE};
-    writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    writes[i].dstSet = *set;
-    writes[i].dstBinding = static_cast<uint32_t>(i);
-    writes[i].descriptorCount = 1;
-    writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    writes[i].pBufferInfo = &infos[i];
-  }
-  m.vkUpdateDescriptorSets(m.device, static_cast<uint32_t>(buffers.size()), writes, 0, nullptr);
+  m.write_buffers(*set, buffers);
   return true;
 }
 
@@ -71,7 +59,11 @@ VulkanSide::BufferId VulkanSide::make_buffer(std::span<const uint8_t> bytes, std
   bc.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
   bc.size = b.size;
   bc.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-  bc.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+  // With a compute queue apart, both queues use the buffer without handing it over.
+  const uint32_t families[2] = {m.family, m.compute_family};
+  bc.sharingMode = m.async ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE;
+  bc.queueFamilyIndexCount = m.async ? 2 : 0;
+  bc.pQueueFamilyIndices = families;
   if (m.vkCreateBuffer(m.device, &bc, nullptr, &b.buffer) != VK_SUCCESS) {
     *why = "The Vulkan side path could not make a buffer.";
     return 0;

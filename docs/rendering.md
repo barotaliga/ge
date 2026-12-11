@@ -3301,7 +3301,7 @@ any render-graph or scene library, and any shader cross-compiler.
 | Virtual shadow maps | They need a page table, sparse allocation and feedback; the horizon map plus cached cascades plus the figures' atlas give the same sharpness where it is seen, at a fraction of the complexity |
 | Meshlet (cluster) culling | Instances are many and small, so instance-level culling removes the work; clusters would pay off only for large unique meshes, which the game does not have |
 | Screen-space GI or reflections | Snow under open sky is lit by the sun and the sky's irradiance table; the look does not call for them |
-| Async compute | Dawn's API has one queue |
+| Async compute in Dawn | Dawn's API has one queue; the native side path's Vulkan device has its own compute queue instead (M105j) |
 
 Each of these can be revisited when a measurement on this workload shows the current
 technique is the bottleneck. Record the measurement in the PR that does it.
