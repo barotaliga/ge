@@ -1,7 +1,7 @@
 ---
 title: Prove an end against a live program both ways, and let a recording stand in for the game
 date: 2026-12-02
-scope: games/shooters_edge/labs/se_q3_interop_lab.cpp
+scope: games/shooters_edge/q3/labs/se_q3_interop_lab.cpp
 concepts: [interop, live-server, live-client, udp, recording, follow, flood-protection, rate, not-run, tap]
 ---
 

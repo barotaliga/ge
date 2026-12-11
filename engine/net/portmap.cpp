@@ -340,24 +340,6 @@ bool portmap_proto(std::string_view name, PortmapProto& out) {
   return false;
 }
 
-const char* portmap_state_name(PortmapState s) {
-  switch (s) {
-    case PortmapState::idle:
-      return "idle";
-    case PortmapState::asking:
-      return "asking";
-    case PortmapState::mapped:
-      return "mapped";
-    case PortmapState::failed:
-      return "failed";
-    case PortmapState::closing:
-      return "closing";
-    case PortmapState::closed:
-      return "closed";
-  }
-  return "?";
-}
-
 const char* portmap_why_name(PortmapWhy w) {
   switch (w) {
     case PortmapWhy::none:

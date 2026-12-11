@@ -50,7 +50,6 @@ class SimControllers final : public ControllerLayer {
                 const input::Source& source);
   // What the motors were last told, and whether the configurator is open.
   float rumble_low(ControllerHandle c) const;
-  float rumble_high(ControllerHandle c) const;
   bool configurator_open() const;
   void close_configurator();
 

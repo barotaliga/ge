@@ -71,7 +71,6 @@ inline constexpr int kMostHops = 8;
 enum class FwMsg : uint8_t { route = 1, cookie = 2, routed = 3, alive = 4 };
 
 enum class Answer : uint8_t { ok = 0, full = 1, not_allowed = 2, bad_route = 3, unreachable = 4 };
-const char* answer_text(Answer a);
 
 // "host:port@host:port" into addresses (each `net::parse_address`'s form); false with `error`.
 bool parse_route(std::string_view text, std::vector<net::Address>& out, std::string& error);

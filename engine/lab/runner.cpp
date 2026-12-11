@@ -47,6 +47,9 @@ const LabFlag kRunnerFlags[] = {
     {"diff-psnr", "40,36,32,28,28",
      "the diff's floor for each band, dB, nearest first and the sky last"},
     {"repeat", "1", "run each lab N times in this process; different digests fail the run"},
+    {"repeat-picture", "",
+     "run a picture lab this many times instead of --repeat's (CI's smoke pass: once, since a "
+     "picture lab's second run proves little a sim's does not, at the price of the whole run)"},
     {"timing", "",
      "write each lab's wall time to this file, one TSV row a lab (lab, kind, owner, runs, "
      "seconds), and print the slowest five: which labs CI's smoke pass spends its minutes on"},
@@ -394,6 +397,9 @@ int run_labs(int argc, const char* const* argv) {
   const bool smoke = get(runner, "smoke") == "1";
   const bool quiet = get(runner, "quiet") == "1";
   const int repeat = std::max(1, std::atoi(get(runner, "repeat").c_str()));
+  const std::string repeat_picture_text = get(runner, "repeat-picture");
+  const int repeat_picture =
+      repeat_picture_text.empty() ? repeat : std::max(1, std::atoi(repeat_picture_text.c_str()));
   const std::string out = get(runner, "out");
   const std::string tag = get(runner, "tag");
   const std::string compare = get(runner, "compare");
@@ -527,7 +533,8 @@ int run_labs(int argc, const char* const* argv) {
     std::vector<std::string> first_ledger;  // run 1's digest inputs (printed on a CI mismatch)
     bool ok = true;
     const auto started = std::chrono::steady_clock::now();
-    for (int r = 0; r < repeat; r++) {
+    const int runs = s->kind == LabKind::picture ? repeat_picture : repeat;
+    for (int r = 0; r < runs; r++) {
       Lab lab(*s, args);
       lab.only_shots(only);
       lab.use_cvars(get(runner, "cvars"));
@@ -612,7 +619,7 @@ int run_labs(int argc, const char* const* argv) {
       }
     }
     times.push_back(
-        {s, repeat,
+        {s, runs,
          std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count()});
     digests[s->id] = hex64(first);
     if (!check.empty()) {

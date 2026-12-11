@@ -189,6 +189,7 @@ void run(gl::Lab& lab) {
   const auto size = lab.arg_nums("size");
   const uint32_t w = size.size() > 0 ? static_cast<uint32_t>(size[0]) : 960;
   const uint32_t h = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 540;
+  const int settle = static_cast<int>(lab.arg_num("settle"));
   std::string error;
   cl::SearchPath files;
   ge::progs::Progs progs;
@@ -441,14 +442,13 @@ void run(gl::Lab& lab) {
       const double at = t + kFxSettle + (0.5 - left);
       cl::step_fx(l, shown, fx_state, at, 0, fx);
       for (const cl::Placed& m : fx.models) returning += m.entity == entity && m.holo_blue > 0;
-      gl::Picture pic;
       for (int f = 0; f < 8; f++) {  // the see-through pattern resolved over a few frames
         view.frame = uint64_t{1000} + uint64_t(f);
         view.time_s = at;
         cl::draw_world(*device, *frame, view, fx, nullptr, 0, {}, out.view);
-        const ge::gpu::Image img = ge::gpu::read_now(*device, out);
-        pic = gl::Picture{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
       }
+      const ge::gpu::Image img = ge::gpu::read_now(*device, out);
+      const gl::Picture pic{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
       pics.push_back(pic);
       names.push_back(back ? "back" : std::to_string(std::lround(left * 1000)) + " ms left");
     }
@@ -631,7 +631,7 @@ void run(gl::Lab& lab) {
       // (bsp_draw.hpp's fresh_cubes), as they do when a player walks into a room.
       if (device) {
         look.look = "modern";
-        for (int i = 0; i < 48; ++i)
+        for (int i = 0; i < settle; ++i)
           cl::draw_world(*device, *frame, v, fx, nullptr, 0, {}, out.view);
       }
       std::string caption = "The player ";
@@ -652,7 +652,7 @@ void run(gl::Lab& lab) {
           const bool had = fx.has_self;
           fx.has_self = with_him && had;
           look.look = "modern";
-          for (int i = 0; i < 48; ++i)
+          for (int i = 0; i < settle; ++i)
             cl::draw_world(*device, *frame, v, fx, nullptr, 0, {}, out.view);
           fx.has_self = had;
           return ge::gpu::read_now(*device, out);
@@ -763,7 +763,7 @@ void run(gl::Lab& lab) {
       if (device) {
         const auto side_settled = [&] {
           look.look = "modern";
-          for (int i = 0; i < 48; ++i)
+          for (int i = 0; i < settle; ++i)
             cl::draw_world(*device, *frame, side, fx, nullptr, 0, {}, out.view);
           return ge::gpu::read_now(*device, out);
         };
@@ -1165,8 +1165,10 @@ const gl::LabSpec kSpec{
      {"map", "e1m1", "the pack's map to stand in (with --pak)"},
      {"models", "mdl", "the fixture's models: mdl (classic) or iqm (a skeletal model, baked)"},
      {"progs", "", "a program of ours played as a single game: campaign (empty: the arena)"},
-     {"cvars", "", "picture cvars run before the frames (r_look is set per shot)"}},
-    "--size=480,270",
+     {"cvars", "", "picture cvars run before the frames (r_look is set per shot)"},
+     {"settle", "48",
+      "frames drawn at a new place before its pictures: the lights' cubes fill a few a frame"}},
+    "--size=480,270 --settle=4",
     run,
 };
 GE_LAB(kSpec);

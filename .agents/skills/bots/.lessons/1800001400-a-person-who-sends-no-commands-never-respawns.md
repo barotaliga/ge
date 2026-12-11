@@ -1,7 +1,7 @@
 ---
 title: A lab's person who sends no commands never respawns, and the bots' scores stall
 date: 2026-12-05
-scope: games/shooters_edge/labs/gpu_se_q3_single_lab.cpp
+scope: games/shooters_edge/q3/labs/gpu_se_q3_single_lab.cpp
 concepts: [lab-person, respawn, client-think, single-player, arena-bots, rules-ask-settings]
 ---
 

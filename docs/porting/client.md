@@ -145,7 +145,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 
 ## Labs and tests
 
-`se-menu`, `se-hud`, `se-q2-hud`, `se-pictures`, `se-console-words`, `se-keymap`,
+`se-menu`, `se-hud`, `se-q2-hud`, `se-console-words`, `se-keymap`,
 `se-client`; `tests/shooters_edge_cvar_layers_test.cpp`.
 
 ## Lessons

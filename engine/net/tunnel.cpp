@@ -269,13 +269,6 @@ void tunnel_flush(Tunnel& t, int64_t now_us) {
   if (t.node) node_flush(*t.node, now_us);
 }
 
-void tunnel_close(Tunnel& t, int64_t now_us) {
-  if (!t.node) return;
-  for (size_t i = 0; i < t.node->peers.size(); i++)
-    if (t.node->peers[i].state != PeerState::free)
-      node_disconnect(*t.node, static_cast<int>(i), now_us);
-}
-
 bool tunnel_carried(const Tunnel& t, const Address& address) { return peer_at(t, address) >= 0; }
 
 bool tunnel_joined(const Tunnel& t) {

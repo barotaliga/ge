@@ -70,7 +70,11 @@ struct Image {
   VkDeviceSize size = 0;
   uint32_t memory_type = 0;
   VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
-  bool handed_over = false;  // released to Dawn: the side path no longer touches it
+  bool handed_over = false;  // Dawn holds it now (access begun): the side path keeps off it
+  bool from_dawn = false;  // given back by Dawn: the next submit takes it from the external family
+  wgpu::SharedTextureMemory shared;  // Dawn's import of the memory, made at the first share
+  wgpu::Texture texture;             // Dawn's texture over it
+  std::vector<VkSemaphore> waits;    // Dawn's fences at its end of access: the next submit waits
 };
 
 }  // namespace
@@ -135,10 +139,17 @@ struct VulkanSide::Impl {
   X(vkCmdBindPipeline) \
   X(vkCmdSetViewport) \
   X(vkCmdSetScissor)
+#define GE_VK_FENCE_FNS(X) \
+  X(vkCreateSemaphore) \
+  X(vkDestroySemaphore) \
+  X(vkGetSemaphoreFdKHR) \
+  X(vkImportSemaphoreFdKHR)
   // clang-format on
   PFN_vkCmdDrawMeshTasksEXT vkCmdDrawMeshTasksEXT = nullptr;  // only with mesh shaders
   PFN_vkDestroyInstance vkDestroyInstance = nullptr;
   GE_VK_DEVICE_FNS(GE_VK_FN)
+  GE_VK_FENCE_FNS(GE_VK_FN)  // only with the driver's shared semaphores (`fences`)
+  bool fences = false;
 
   ~Impl() {
     if (device != VK_NULL_HANDLE) {
@@ -149,6 +160,7 @@ struct VulkanSide::Impl {
       if (layout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, layout, nullptr);
       if (pass != VK_NULL_HANDLE) vkDestroyRenderPass(device, pass, nullptr);
       for (Image& im : images) {
+        for (VkSemaphore s : im.waits) vkDestroySemaphore(device, s, nullptr);
         vkDestroyImage(device, im.image, nullptr);
         vkFreeMemory(device, im.memory, nullptr);
       }
@@ -168,8 +180,12 @@ struct VulkanSide::Impl {
   Image* get(ImageId id) { return id == 0 || id > images.size() ? nullptr : &images[id - 1]; }
 
   // One command buffer recorded by `record`, submitted, and waited on.
+  // With `im`, the submit first takes the image back from Dawn where Dawn gave it back (its fences
+  // waited on, the image acquired from the external family); with `signal`, it signals that
+  // semaphore when done.
   template <class Record>
-  bool run(Record&& record, std::string* why) {
+  bool run(Record&& record, std::string* why, Image* im = nullptr,
+           VkSemaphore signal = VK_NULL_HANDLE) {
     VkCommandBufferAllocateInfo alloc{};
     alloc.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     alloc.commandPool = pool;
@@ -184,17 +200,51 @@ struct VulkanSide::Impl {
     begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(cb, &begin);
+    if (im != nullptr && im->from_dawn) acquire(cb, *im);
     record(cb);
     vkEndCommandBuffer(cb);
+    std::vector<VkPipelineStageFlags> stages;
+    if (im != nullptr) stages.assign(im->waits.size(), VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
     VkSubmitInfo submit{};
     submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    if (im != nullptr && !im->waits.empty()) {
+      submit.waitSemaphoreCount = static_cast<uint32_t>(im->waits.size());
+      submit.pWaitSemaphores = im->waits.data();
+      submit.pWaitDstStageMask = stages.data();
+    }
     submit.commandBufferCount = 1;
     submit.pCommandBuffers = &cb;
+    if (signal != VK_NULL_HANDLE) {
+      submit.signalSemaphoreCount = 1;
+      submit.pSignalSemaphores = &signal;
+    }
     const bool ok = vkQueueSubmit(queue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
                     vkQueueWaitIdle(queue) == VK_SUCCESS;
     vkFreeCommandBuffers(device, pool, 1, &cb);
+    if (im != nullptr) {  // waited on (the queue is idle): the imported payloads are spent
+      for (VkSemaphore s : im->waits) vkDestroySemaphore(device, s, nullptr);
+      im->waits.clear();
+    }
     if (!ok) *why = "The Vulkan side path's queue failed (the device may be lost).";
     return ok;
+  }
+
+  // The image taken back from the external family (Dawn), in the layout Dawn left it in.
+  void acquire(VkCommandBuffer cb, Image& im) {
+    VkImageMemoryBarrier b{};
+    b.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    b.oldLayout = im.layout;
+    b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    b.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT |
+                      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
+    b.dstQueueFamilyIndex = family;
+    b.image = im.image;
+    b.subresourceRange = kWhole;
+    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &b);
+    im.layout = VK_IMAGE_LAYOUT_GENERAL;
+    im.from_dawn = false;
   }
 
   void barrier(VkCommandBuffer cb, Image& im, VkImageLayout to, VkAccessFlags src_access,
@@ -296,6 +346,7 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   queue.queueCount = 1;
   queue.pQueuePriorities = &priority;
   std::vector<const char*> extensions = {"VK_KHR_external_memory_fd"};
+  if (impl->caps.share_semaphores) extensions.push_back("VK_KHR_external_semaphore_fd");
   VkPhysicalDeviceMeshShaderFeaturesEXT mesh{};
   mesh.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
   VkPhysicalDeviceFeatures2 features{};
@@ -325,6 +376,10 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     return nullptr;                                                            \
   }
   GE_VK_DEVICE_FNS(GE_VK_D)
+  if (m.caps.share_semaphores) {
+    GE_VK_FENCE_FNS(GE_VK_D)
+    m.fences = true;
+  }
 #undef GE_VK_D
   if (m.caps.mesh_shaders) {
     m.vkCmdDrawMeshTasksEXT = reinterpret_cast<PFN_vkCmdDrawMeshTasksEXT>(
@@ -398,7 +453,7 @@ bool VulkanSide::clear(ImageId id, const float rgba[4], std::string* why) {
         m.vkCmdClearColorImage(cb, im->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &colour, 1,
                                &kWhole);
       },
-      why);
+      why, im);
 }
 
 VulkanSide::PipelineId VulkanSide::mesh_pipeline(std::span<const uint32_t> mesh,
@@ -567,7 +622,7 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
                     VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                     VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
         },
-        why);
+        why, im);
   }
   if (framebuffer != VK_NULL_HANDLE) m.vkDestroyFramebuffer(m.device, framebuffer, nullptr);
   if (view != VK_NULL_HANDLE) m.vkDestroyImageView(m.device, view, nullptr);
@@ -615,7 +670,7 @@ bool VulkanSide::read_back(ImageId id, std::vector<uint8_t>* rgba, std::string* 
                    m.vkCmdCopyImageToBuffer(cb, im->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                                             buffer, 1, &copy);
                  },
-                 why);
+                 why, im);
   void* mapped = nullptr;
   if (ok && m.vkMapMemory(m.device, memory, 0, bytes, 0, &mapped) == VK_SUCCESS) {
     const auto* p = static_cast<const uint8_t*>(mapped);
@@ -641,51 +696,178 @@ wgpu::Texture VulkanSide::share(ImageId id, Device& dawn, std::string* why) {
     *why = "The game's renderer cannot import memory from the side path on this GPU.";
     return {};
   }
+  // With both sides' shared semaphores, the release signals one Dawn waits on before it reads;
+  // without them the side path's queue going idle is the hand-over.
+  const bool fenced = m.fences && dawn.features.has(Feature::shared_fence);
+  VkSemaphore done = VK_NULL_HANDLE;
+  if (fenced) {
+    VkExportSemaphoreCreateInfo exportable{};
+    exportable.sType = VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO;
+    exportable.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT;
+    VkSemaphoreCreateInfo sc{};
+    sc.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    sc.pNext = &exportable;
+    if (m.vkCreateSemaphore(m.device, &sc, nullptr, &done) != VK_SUCCESS) {
+      *why = "The Vulkan side path could not make a semaphore to share.";
+      return {};
+    }
+  }
   // Release the image to whoever imports it, in the layout Dawn is told it starts in.
-  if (!m.run(
-          [&](VkCommandBuffer cb) {
-            m.barrier(cb, *im, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_TRANSFER_WRITE_BIT, 0,
-                      VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                      VK_QUEUE_FAMILY_EXTERNAL);
-          },
-          why)) {
+  const bool released = m.run(
+      [&](VkCommandBuffer cb) {
+        m.barrier(cb, *im, VK_IMAGE_LAYOUT_GENERAL,
+                  VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0,
+                  VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                  VK_QUEUE_FAMILY_EXTERNAL);
+      },
+      why, im, done);
+  wgpu::SharedFence fence;
+  if (released && fenced) {
+    VkSemaphoreGetFdInfoKHR get{};
+    get.sType = VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR;
+    get.semaphore = done;
+    get.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT;
+    int fd = -1;
+    if (m.vkGetSemaphoreFdKHR(m.device, &get, &fd) == VK_SUCCESS) {
+      wgpu::SharedFenceVkSemaphoreOpaqueFDDescriptor opaque{};
+      opaque.handle = fd;  // Dawn duplicates it; ours is closed below
+      wgpu::SharedFenceDescriptor fd_desc{};
+      fd_desc.nextInChain = &opaque;
+      fd_desc.label = "ge.native.fence";
+      fence = dawn.device.ImportSharedFence(&fd_desc);
+      close(fd);
+    }
+  }
+  if (done != VK_NULL_HANDLE) m.vkDestroySemaphore(m.device, done, nullptr);
+  if (!released) return {};
+  if (fenced && !fence) {
+    *why = "The game's renderer refused the side path's semaphore.";
     return {};
   }
-  VkMemoryGetFdInfoKHR get{};
-  get.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
-  get.memory = im->memory;
-  get.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
-  int fd = -1;
-  if (m.vkGetMemoryFdKHR(m.device, &get, &fd) != VK_SUCCESS) {
-    *why = "The Vulkan side path could not export an image's memory.";
-    return {};
-  }
-  wgpu::SharedTextureMemoryOpaqueFDDescriptor opaque{};
-  opaque.vkImageCreateInfo = &im->info->create;
-  opaque.memoryFD = fd;  // Dawn duplicates it; ours is closed below
-  opaque.memoryTypeIndex = im->memory_type;
-  opaque.allocationSize = im->size;
-  opaque.dedicatedAllocation = true;
-  wgpu::SharedTextureMemoryDescriptor desc{};
-  desc.nextInChain = &opaque;
-  desc.label = "ge.native.shared";
   const uint32_t errors = dawn.errors.load();
-  wgpu::SharedTextureMemory memory = dawn.device.ImportSharedTextureMemory(&desc);
-  close(fd);
-  wgpu::Texture texture = memory ? memory.CreateTexture() : wgpu::Texture{};
+  if (!im->shared) {  // the first share: Dawn imports the memory
+    VkMemoryGetFdInfoKHR get{};
+    get.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
+    get.memory = im->memory;
+    get.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    int fd = -1;
+    if (m.vkGetMemoryFdKHR(m.device, &get, &fd) != VK_SUCCESS) {
+      *why = "The Vulkan side path could not export an image's memory.";
+      return {};
+    }
+    wgpu::SharedTextureMemoryOpaqueFDDescriptor opaque{};
+    opaque.vkImageCreateInfo = &im->info->create;
+    opaque.memoryFD = fd;  // Dawn duplicates it; ours is closed below
+    opaque.memoryTypeIndex = im->memory_type;
+    opaque.allocationSize = im->size;
+    opaque.dedicatedAllocation = true;
+    wgpu::SharedTextureMemoryDescriptor desc{};
+    desc.nextInChain = &opaque;
+    desc.label = "ge.native.shared";
+    im->shared = dawn.device.ImportSharedTextureMemory(&desc);
+    close(fd);
+    im->texture = im->shared ? im->shared.CreateTexture() : wgpu::Texture{};
+  }
   wgpu::SharedTextureMemoryVkImageLayoutBeginState layout{};
   layout.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
   layout.newLayout = VK_IMAGE_LAYOUT_GENERAL;
   wgpu::SharedTextureMemoryBeginAccessDescriptor begin{};
   begin.nextInChain = &layout;
   begin.initialized = true;
-  if (!texture || memory.BeginAccess(texture, &begin) != wgpu::Status::Success ||
+  const uint64_t signalled = 1;
+  if (fence) {
+    begin.fenceCount = 1;
+    begin.fences = &fence;
+    begin.signaledValueCount = 1;
+    begin.signaledValues = &signalled;
+  }
+  if (!im->texture || im->shared.BeginAccess(im->texture, &begin) != wgpu::Status::Success ||
       dawn.errors.load() != errors) {
     *why = "The game's renderer refused the side path's image.";
     return {};
   }
   im->handed_over = true;
-  return texture;
+  return im->texture;
+}
+
+bool VulkanSide::give_back(ImageId id, Device& dawn, std::string* why) {
+  Impl& m = *impl_;
+  Image* im = m.get(id);
+  if (im == nullptr || !im->handed_over) {
+    *why = "That image is not Dawn's to give back.";
+    return false;
+  }
+  wgpu::SharedTextureMemoryVkImageLayoutEndState layout{};
+  wgpu::SharedTextureMemoryEndAccessState state{};
+  state.nextInChain = &layout;
+  if (im->shared.EndAccess(im->texture, &state) != wgpu::Status::Success) {
+    *why = "The game's renderer would not end its use of the side path's image.";
+    return false;
+  }
+  // Dawn's fences: each one's payload imported into a semaphore of ours that the next submit on
+  // the image waits on (a sync file of -1 is one already signalled).
+  bool ok = true;
+  for (size_t i = 0; i < state.fenceCount; ++i) {
+    wgpu::SharedFenceExportInfo kind{};
+    state.fences[i].ExportInfo(&kind);
+    int fd = -1;
+    VkExternalSemaphoreHandleTypeFlagBits type{};
+    if (kind.type == wgpu::SharedFenceType::VkSemaphoreOpaqueFD) {
+      wgpu::SharedFenceVkSemaphoreOpaqueFDExportInfo opaque{};
+      wgpu::SharedFenceExportInfo info{};
+      info.nextInChain = &opaque;
+      state.fences[i].ExportInfo(&info);
+      fd = opaque.handle;
+      type = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT;
+    } else if (kind.type == wgpu::SharedFenceType::SyncFD) {
+      wgpu::SharedFenceSyncFDExportInfo sync{};
+      wgpu::SharedFenceExportInfo info{};
+      info.nextInChain = &sync;
+      state.fences[i].ExportInfo(&info);
+      fd = sync.handle;
+      type = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+    } else {
+      ok = false;
+      continue;
+    }
+    if (fd < 0) continue;  // already signalled
+    if (!m.fences) {
+      ok = false;
+      continue;
+    }
+    VkSemaphoreCreateInfo sc{};
+    sc.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    VkSemaphore s = VK_NULL_HANDLE;
+    const int mine = dup(fd);  // Dawn's fence keeps its own; Vulkan takes ours on success
+    VkImportSemaphoreFdInfoKHR import{};
+    import.sType = VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_FD_INFO_KHR;
+    import.flags = VK_SEMAPHORE_IMPORT_TEMPORARY_BIT;
+    import.handleType = type;
+    import.fd = mine;
+    if (mine < 0 || m.vkCreateSemaphore(m.device, &sc, nullptr, &s) != VK_SUCCESS) {
+      if (mine >= 0) close(mine);
+      ok = false;
+      continue;
+    }
+    import.semaphore = s;
+    if (m.vkImportSemaphoreFdKHR(m.device, &import) != VK_SUCCESS) {
+      close(mine);
+      m.vkDestroySemaphore(m.device, s, nullptr);
+      ok = false;
+      continue;
+    }
+    im->waits.push_back(s);
+  }
+  if (!ok) {
+    // A fence the side path cannot wait on: keep off the image until Dawn's queue is idle.
+    wait(dawn, dawn.queue.OnSubmittedWorkDone(wgpu::CallbackMode::WaitAnyOnly,
+                                              [](wgpu::QueueWorkDoneStatus, wgpu::StringView) {}));
+  }
+  im->layout = layout.newLayout == 0 ? VK_IMAGE_LAYOUT_GENERAL
+                                     : static_cast<VkImageLayout>(layout.newLayout);
+  im->handed_over = false;
+  im->from_dawn = true;
+  return true;
 }
 
 #else
@@ -722,6 +904,7 @@ bool VulkanSide::draw_mesh(ImageId, PipelineId, uint32_t, const float*, std::str
   return false;
 }
 wgpu::Texture VulkanSide::share(ImageId, Device&, std::string*) { return {}; }
+bool VulkanSide::give_back(ImageId, Device&, std::string*) { return false; }
 
 #endif
 

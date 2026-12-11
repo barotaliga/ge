@@ -123,7 +123,6 @@ struct DirectoryFilter {
   uint8_t from = kFoundLan | kFoundListed;  // shown when found any of these ways
 };
 enum class DirectorySort : uint8_t { ping, players, name };
-const char* directory_sort_name(DirectorySort s);
 
 // The entries (their indices) the filter passes, in the sort's order: ping lowest first and the
 // unpinged last; players most first; name A to Z.

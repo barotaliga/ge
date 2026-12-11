@@ -1,7 +1,7 @@
 ---
 title: A lab that hands a bot the map's items must spawn only what the game type spawns, and throw it on jump pads
 date: 2026-12-05
-scope: games/shooters_edge/labs/se_q3_aas_lab.cpp
+scope: games/shooters_edge/q3/labs/se_q3_aas_lab.cpp
 concepts: [q3-bot-goals, level-items, notfree, jump-pad, item-entity, lab-world, bot-chat]
 ---
 

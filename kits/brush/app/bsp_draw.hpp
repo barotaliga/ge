@@ -63,6 +63,7 @@
 #include <string_view>
 #include <vector>
 
+#include "bake/trace.hpp"
 #include "brush/app/bsp_cull.hpp"
 #include "brush/app/casters.hpp"
 #include "brush/app/draw_data.hpp"
@@ -235,8 +236,10 @@ struct Options {
   double glow = 1;
   // r_raytrace: the real-time lights' shadows found by rays through the map's own faces and the
   // moving figures' capsules (BspDraw::trace) in place of the shadow cubes: 0 off, 1 on (every
-  // light casts, and the lightmaps' lights shadow the figures and the map alike). `raytrace_rays`
-  // rays a pixel a light, aimed over the light's disc, so a big source's edge is soft.
+  // light casts, and the lightmaps' lights shadow the figures and the map alike); 2 the shiny
+  // floors' reflections traced too; 3 the moving lights' light bounced off the walls they strike
+  // as well (world_rays.hpp's bounce_points). `raytrace_rays` rays a pixel a light, aimed over the
+  // light's disc, so a big source's edge is soft.
   int raytrace = 0;
   int raytrace_rays = 2;
   bool portal_lights = true;  // each teleporter's panel lights its room with a slow pulse
@@ -427,6 +430,8 @@ struct GpuMover {
 
 // The moving bodies r_raytrace's rays meet a frame at most (GpuBsp::ray_bodies).
 inline constexpr int kRayBodies = 16;
+// The points r_raytrace 3's moving lights bounce off a frame at most (GpuBsp::bounce).
+inline constexpr int kBouncePoints = 32;
 
 struct GpuBsp {
   float info[4];
@@ -495,6 +500,10 @@ struct GpuBsp {
   // Kept in the uniform block: the container's software GPU mis-reads a second storage buffer
   // walked in the same rays as the map's tree (lavapipe, 2026-12).
   float ray_bodies[kRayBodies * 2][4];
+  // r_raytrace 3's bounce points (world_rays.hpp's bounce_points): three rows each, the point and
+  // its share of the light (w), the face's normal, the light it took; how many in bounce_info.x.
+  float bounce[kBouncePoints * 3][4];
+  float bounce_info[4];
 };
 
 struct BspDraw;
@@ -616,6 +625,7 @@ struct BspDraw {
   // The map's faces as a tree of boxes and this frame's figures as capsules, which the rays of
   // r_raytrace walk (group 1 of the world's pass; set_bsp_trace, before create_bsp).
   render::TraceScene trace;
+  bake::Bvh ray_world;  // the same tree on the CPU, for r_raytrace 3's bounce rays
   wgpu::BindGroupLayout layout, fix_layout, shadow_layout;
   wgpu::BindGroup group, fix_group, shadow_group;
   // The room round the eye the shiny faces fall back to (render/room_probe.hpp; set_bsp_probe),

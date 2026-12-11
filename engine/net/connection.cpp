@@ -212,18 +212,6 @@ void receive_reliable(Connection& c, MessageSink sink, const MessageView& m) {
 
 }  // namespace
 
-const char* delivery_name(Delivery d) {
-  switch (d) {
-    case Delivery::unreliable:
-      return "unreliable";
-    case Delivery::sequenced:
-      return "sequenced";
-    case Delivery::reliable:
-      return "reliable";
-  }
-  return "unknown";
-}
-
 void connection_init(Connection& c, const ChannelConfig& channels, uint64_t key, int64_t now_us) {
   c = Connection{};
   c.channels = channels;

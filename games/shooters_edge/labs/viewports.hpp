@@ -1,5 +1,5 @@
 // THE SCREEN SIZES A LAB DRAWS AT: `--viewports=1280x720,1920x1080,...`, read once for the labs
-// that picture a page or the HUD at several sizes (se-browser, se-demos, se-gallery, se-hud,
+// that picture a page or the HUD at several sizes (se-browser, se-demos, se-hud,
 // se-menu). An item that is not `<w>x<h>` with both above 0 is skipped.
 //
 // ge:summary The labs' --viewports list: screen sizes as WxH, read into width and height

@@ -88,9 +88,6 @@ TextureMatch match_texture(const Matcher& m, std::string_view name, const lab::P
 // The same for packed RGB (w x h x 3 bytes).
 TextureMatch match_rgb(const Matcher& m, std::string_view name, std::span<const uint8_t> rgb,
                        uint32_t w, uint32_t h);
-// The same for an indexed texture: `indexed` w x h palette indices, `palette` 768 bytes of RGB.
-TextureMatch match_indexed(const Matcher& m, std::string_view name, uint32_t w, uint32_t h,
-                           std::span<const uint8_t> indexed, std::span<const uint8_t> palette);
 
 struct Replacement {
   lab::Picture picture;  // w x h, RGBA8, alpha 255

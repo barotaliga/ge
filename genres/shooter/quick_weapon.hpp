@@ -30,7 +30,7 @@
 //   weapon in hand as it is.
 //
 // Pure and allocation-free per frame (the lists are parsed when a setting changes). Held by
-// tests/shooter_quick_weapon_test.cpp and the `se-quickweapon` lab.
+// tests/shooter_quick_weapon_test.cpp.
 //
 // ge:summary Quick weapon for any shooter: a fire key fires the best weapon carried, then
 // ge:summary switches back

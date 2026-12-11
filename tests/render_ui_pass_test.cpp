@@ -220,7 +220,7 @@ TEST(every_layer_mode_and_a_tiled_sheet_match_the_raster) {
     u::Box b;
     b.rect = {4 + static_cast<float>((i - 1) % 5) * 39, (i > 5 ? 46.0f : 6.0f), 34, 34};
     b.radius = 8;
-    b.feather = i % 2 ? 1 : 4;
+    b.feather = i % 2 ? 1.0f : 4.0f;
     b.rotation = i == 4 ? 0.4f : 0;
     b.fill = u::linear_at_angle(34, 34, static_cast<float>(90 + 30 * i), ramp, 2);
     b.opacity = 0.9f;

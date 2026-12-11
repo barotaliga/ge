@@ -16,7 +16,7 @@
 //
 // A game's default groups are text, one list a group ("7 6": weapons 7 then 6), parsed by
 // `weapon_list` (quick_weapon.hpp). Pure and allocation-free per frame (the groups are parsed when
-// a setting changes). Held by tests/shooter_weapon_groups_test.cpp and the `se-weapongroups` lab.
+// a setting changes). Held by tests/shooter_weapon_groups_test.cpp.
 //
 // ge:summary Weapon groups for any shooter: a number key picks the best weapon of its group, again
 // ge:summary the next; the HUD's open group and its fold
