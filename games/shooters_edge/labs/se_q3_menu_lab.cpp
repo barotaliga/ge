@@ -229,8 +229,9 @@ const Scene kScenes[] = {
      false,
      false,
      "SPECIFY SERVER",
-     "The page a server's address is typed on: the address, the port it starts with, FIGHT.",
-     "The address row is focused with its cursor; the port reads 27960."},
+     "The page a server's address is typed on: the address and the port from the screen's "
+     "left third, FIGHT the corner's picture.",
+     "The address's bar runs the field's width; the port reads 27960."},
     {"single",
      {"single"},
      "arena3",
