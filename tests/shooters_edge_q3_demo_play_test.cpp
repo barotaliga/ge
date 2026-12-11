@@ -104,7 +104,7 @@ TEST(a_scripted_recording_opens_and_plays_frame_by_frame) {
   // The module hands the same scene to the world's drawer, with each client's look.
   CHECK(s.module != nullptr && s.module->frame_things != nullptr);
   const cl::FrameThings things = s.module->frame_things(s);
-  CHECK(things.q3 == &view->scene && things.figures.data() == s.figures.data());
+  CHECK(things.q3 == &view->scene && things.figures.data() == s.figure_keys.data());
   CHECK(things.skins.size() == s.skins.size());
   cl::DemoState other = s;
   other.format = cl::DemoFormat::q2;
@@ -491,6 +491,7 @@ TEST(forced_figures_wear_the_team_figure_in_their_own_skins_and_come_off_again) 
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(s.figures[4] == "sarge" && s.skins[4] == "blue");
   CHECK(s.figures[2] == "sarge" && s.skins[2].empty());
+  CHECK(s.figure_keys[4].starts_with("sarge/blue|sarge/default|"));
   cl::q3_force_figures() = false;
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(s.figures[4] == "doom" && s.skins[4] == "blue" && s.figures[2] == "keel");
@@ -544,6 +545,10 @@ TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
   CHECK(s.skins[0] == "red" && s.top[0] == 4 && s.bottom[0] == 5 && !s.spectator[0]);
   CHECK(s.names[3] == "Bo" && s.teams[3] == "blue" && s.figures[3] == "visor" &&
         s.skins[3].empty());
+  // Each whole figure: a team game dresses it by its side; a head not named is the body's own,
+  // in the default skin.
+  CHECK(s.figure_keys[0] == "sarge/red|/default|red|");
+  CHECK(s.figure_keys[3] == "visor/default|/default|blue|" && s.figure_keys[1].empty());
   CHECK(s.spectator[5] && s.teams[5].empty() && !s.spectator[1]);
   CHECK(s.stats[cl::kStatHealth] == 80 && s.stats[cl::kStatArmour] == 25);
   CHECK(s.sounds[9] == "world/bell.wav");  // as the sound list holds it: under the folder

@@ -43,6 +43,21 @@ std::string joined(std::initializer_list<std::string_view> parts) {
   return out;
 }
 
+// The folders a skin file is looked for under in turn: the team's own ("Stroggs/") when the game
+// names one, then the figure's.
+std::vector<std::string> team_folders(const Q3FigureAsk& ask) {
+  if (ask.team.empty()) return {std::string()};
+  return {ask.team + "/", std::string()};
+}
+
+// The team a side is dressed as when its own team's folders dress no part.
+std::string_view default_team(Q3Side side) { return side == Q3Side::blue ? "Pagans" : "Stroggs"; }
+
+// The figures a team game falls back to, the first the files hold: Team Arena's, then the base
+// game's. Each with its head.
+constexpr std::pair<std::string_view, std::string_view> kTeamFigures[] = {{"james", "*james"},
+                                                                          {"sarge", "sarge"}};
+
 // The first of `names` the files hold; empty when none.
 std::string first_held(const SearchPath& files, const std::vector<std::string>& names) {
   for (const std::string& name : names) {
@@ -61,6 +76,14 @@ bool open_skin(const SearchPath& files, const std::vector<std::string>& names,
                                  names.empty() ? std::string_view() : names.back(), ")"})
                        : joined({name, " pairs no surface with a material"});
   return false;
+}
+
+// The three parts' skin files.
+bool open_skins(const SearchPath& files, const Q3FigureAsk& ask, Q3FigureFiles& out,
+                std::string& error) {
+  return open_skin(files, q3_skin_file_names(ask, "lower"), "legs", out.legs_skin, error) &&
+         open_skin(files, q3_skin_file_names(ask, "upper"), "torso", out.torso_skin, error) &&
+         open_skin(files, q3_head_file_names(ask, "head", "skin"), "head", out.head_skin, error);
 }
 
 // The first of `names` that opens as a model; a file that is there but damaged is passed over
@@ -102,10 +125,13 @@ bool open_q3_model(const SearchPath& files, const std::string& name, Q3Model& ou
 std::vector<std::string> q3_skin_file_names(const Q3FigureAsk& ask, std::string_view part) {
   std::vector<std::string> names;
   const std::string_view side = side_word(ask.side);
+  const std::string_view last = ask.side == Q3Side::none ? std::string_view(ask.skin) : side;
   for (const std::string_view folder : {std::string_view(), std::string_view("characters/")}) {
-    const std::string stem = joined({kPlayers, folder, ask.model, "/", part, "_"});
-    names.push_back(joined({stem, ask.skin, "_", side, ".skin"}));
-    names.push_back(joined({stem, ask.side == Q3Side::none ? ask.skin : side, ".skin"}));
+    for (const std::string_view team : team_folders(ask)) {
+      const std::string stem = joined({kPlayers, folder, ask.model, "/", team, part, "_"});
+      names.push_back(joined({stem, ask.skin, "_", side, ".skin"}));
+      names.push_back(joined({stem, last, ".skin"}));
+    }
   }
   return names;
 }
@@ -117,12 +143,14 @@ std::vector<std::string> q3_head_file_names(const Q3FigureAsk& ask, std::string_
   const bool shared = !head.empty() && head.front() == '*';
   if (shared) head.remove_prefix(1);
   const std::string_view side = side_word(ask.side);
+  const std::string_view last = ask.side == Q3Side::none ? std::string_view(ask.head_skin) : side;
   for (const std::string_view folder : {std::string_view(), std::string_view("heads/")}) {
     if (shared && folder.empty()) continue;
-    const std::string stem = joined({kPlayers, folder, head, "/"});
-    names.push_back(joined({stem, ask.head_skin, "/", what, "_", side, ".", ending}));
-    names.push_back(
-        joined({stem, what, "_", ask.side == Q3Side::none ? ask.head_skin : side, ".", ending}));
+    for (const std::string_view team : team_folders(ask)) {
+      const std::string stem = joined({kPlayers, folder, head, "/"});
+      names.push_back(joined({stem, ask.head_skin, "/", team, what, "_", side, ".", ending}));
+      names.push_back(joined({stem, team, what, "_", last, ".", ending}));
+    }
   }
   return names;
 }
@@ -162,10 +190,12 @@ bool open_q3_figure(const SearchPath& files, const Q3FigureAsk& ask, Q3FigureFil
     return false;
   }
 
-  if (!open_skin(files, q3_skin_file_names(ask, "lower"), "legs", out.legs_skin, error) ||
-      !open_skin(files, q3_skin_file_names(ask, "upper"), "torso", out.torso_skin, error) ||
-      !open_skin(files, q3_head_file_names(ask, "head", "skin"), "head", out.head_skin, error)) {
-    return false;
+  // Skins a team's folders lack are looked for as the side's default team's.
+  if (!open_skins(files, ask, out, error)) {
+    if (ask.team.empty()) return false;
+    Q3FigureAsk dressed = ask;
+    dressed.team = default_team(ask.side);
+    if (!open_skins(files, dressed, out, error)) return false;
   }
 
   if (!open_q3_anim_table(files, ask.model, out.table, error)) return false;
@@ -187,15 +217,62 @@ bool open_q3_figure_or_default(const SearchPath& files, const Q3FigureAsk& ask, 
   if (stood_in != nullptr) *stood_in = false;
   if (open_q3_figure(files, ask, out, error)) return true;
   const std::string first = error;
-  // The default figure: in a team game it keeps the skin asked for, on both parts.
+  if (stood_in != nullptr) *stood_in = true;
+  // The default figure: in a team game the team figure, keeping the skin asked for on every part,
+  // dressed as the side's default team; else sarge in the default skin.
   Q3FigureAsk fallback;
   fallback.head_model = fallback.model;
-  fallback.side = ask.side;
-  if (ask.side != Q3Side::none) fallback.skin = fallback.head_skin = ask.skin;
-  if (stood_in != nullptr) *stood_in = true;
-  if (open_q3_figure(files, fallback, out, error)) return true;
+  if (ask.side != Q3Side::none) {
+    fallback.side = ask.side;
+    fallback.skin = fallback.head_skin = ask.skin;
+    fallback.team = default_team(ask.side);
+    for (const auto& [model, head] : kTeamFigures) {
+      fallback.model = model;
+      fallback.head_model = head;
+      if (open_q3_figure(files, fallback, out, error)) return true;
+    }
+  } else if (open_q3_figure(files, fallback, out, error)) {
+    return true;
+  }
   error = "the figure asked for did not open (" + first + "), nor did the default (" + error + ")";
   return false;
+}
+
+std::string q3_figure_key(const Q3FigureAsk& ask) {
+  std::string key = joined({ask.model, "/", ask.skin});
+  if (ask.head_model.empty() && ask.head_skin == ask.skin && ask.side == Q3Side::none &&
+      ask.team.empty()) {
+    return key;
+  }
+  const std::string_view side = ask.side == Q3Side::none ? std::string_view() : side_word(ask.side);
+  return joined({key, "|", ask.head_model, "/", ask.head_skin, "|", side, "|", ask.team});
+}
+
+Q3FigureAsk q3_figure_ask_of(std::string_view key) {
+  std::array<std::string_view, 4> fields{};
+  for (std::string_view& field : fields) {
+    const size_t bar = key.find('|');
+    field = key.substr(0, bar);
+    key = bar == std::string_view::npos ? std::string_view() : key.substr(bar + 1);
+  }
+  // "name/skin", the skin "default" when not named.
+  const auto split = [](std::string_view both, std::string& name, std::string& skin) {
+    const size_t slash = both.find('/');
+    name = std::string(both.substr(0, slash));
+    if (slash != std::string_view::npos && slash + 1 < both.size()) {
+      skin = std::string(both.substr(slash + 1));
+    }
+  };
+  Q3FigureAsk ask;
+  split(fields[0], ask.model, ask.skin);
+  ask.head_skin = ask.skin;
+  if (!fields[1].empty()) {
+    ask.head_skin = "default";
+    split(fields[1], ask.head_model, ask.head_skin);
+  }
+  ask.side = fields[2] == "red" ? Q3Side::red : fields[2] == "blue" ? Q3Side::blue : Q3Side::none;
+  ask.team = std::string(fields[3]);
+  return ask;
 }
 
 }  // namespace ge::classic::content

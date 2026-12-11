@@ -76,7 +76,7 @@ rank 3).
 | cvar.g_obeliskregenamount | `g_obeliskRegenAmount 15` | health healed each time | done | hosted; ours: q3/server/q3_team_arena_settings.cpp |
 | cvar.g_obeliskrespawndelay | `g_obeliskRespawnDelay 10` | seconds before a destroyed obelisk comes back | done | hosted; ours: q3/server/q3_team_arena_settings.cpp |
 | cvar.g_cubetimeout | `g_cubeTimeout 30` | seconds a skull lies before it goes | done | hosted; ours: q3/server/q3_team_arena_settings.cpp |
-| cvar.g_redteam | `g_redteam Stroggs`, `g_blueteam Pagans` | the teams' names, and their skins and colours | done | hosted (rules and HUD). The world's team materials swap with them: see look.remap |
+| cvar.g_redteam | `g_redteam Stroggs`, `g_blueteam Pagans` | the teams' names, and their skins and colours | done | hosted (rules and HUD). Our rules state both in the server info (q3_team_arena_settings.cpp) and our client dresses the figures by them (look.figures). The world's team materials swap with them: see look.remap |
 | cvar.g_enabledust | `g_enableDust 0`, `g_enableBreath 0` | dust kicked up and breath in the cold on the terrain maps | done | hosted |
 
 ## Bots
@@ -119,7 +119,7 @@ rank 3).
 | look.terrain | the terrain maps' blended surfaces (`mpterra1`-`3`) | ground painted by several pictures blended by height | done | M96e: the classic look's materials draw them; `se-q3-world --game=missionpack --map=mpterra1` against the original's frame from the same eye |
 | look.obelisk | obelisks, skull generator, skulls | the game types' models and their effects | done | hosted cgame; our C++ look: q3/client/q3_team_bases.cpp (flag stands, Overload's obelisk by health and state, Harvester's generators); the cubes as items |
 | look.films | `videoMap` | the arenas' screens play looping RoQ films (mpteam1's, mpteam3's, mpteam6's) | done | M96e: kits/brush/app/material_scene.cpp gives each film a picture row from its first frame, games/shooters_edge/client/world_films.cpp steps it by the clock and writes each frame over it (`show_video_frame`); `se-q3-world --game=missionpack --map=mpteam1 --orig=<the original's frame>` 99.3% within 4 levels with the screen in view (it was drawn white) |
-| look.figures | the pack's figures and team skins | new characters, team-coloured skins by `g_redteam`/`g_blueteam` | done | hosted cgame. Our C++ look: M96e |
+| look.figures | the pack's figures and team skins | new characters, team-coloured skins by `g_redteam`/`g_blueteam` | done | hosted cgame. Our C++ look (M96e): a player's whole figure (body, `hmodel` head, side, the team named by the server's `g_redteam`/`g_blueteam`) is read as one line (`q3_figure_key`); skins are looked for in the team's folder first (`james/Stroggs/`), a team lacking one is dressed as the side's default team (Stroggs, Pagans), and a team game's missing figure is james with the `*james` head (sarge without the pack's files). `se-q3-world --game=missionpack --figure="james/default\|*james/default\|red\|Stroggs"` matches the original's red Stroggs and blue Intruders/Pagans figures |
 
 ## Maps
 
