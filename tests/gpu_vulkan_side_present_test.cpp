@@ -83,3 +83,42 @@ TEST(a_swap_chain_of_another_size_scales_the_image_and_wrong_ids_are_refused) {
   CHECK(!side->present(presenter, image + 1, &why));
   CHECK(side->presenter_info(presenter + 1) == nullptr);
 }
+
+TEST(an_hdr_frame_is_shown_in_scrgb_where_the_window_has_it_and_clamped_where_not) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = VulkanSide::open(*d, &why);
+  if (!side || !side->can_present()) return;
+  const VulkanSide::ImageId image = side->make_image(8, 4, &why, ge::gpu::SideImageUse::hdr);
+  CHECK(image != 0);
+  const float bright[4] = {2.0f, 0.5f, 0.25f, 1.0f};  // red twice SDR white
+  CHECK(side->clear(image, bright, &why));
+  std::vector<uint8_t> raw;
+  CHECK(side->read_back(image, &raw, &why));
+  CHECK(raw.size() == size_t{8} * 4 * 8);  // half floats: 2.0 is 0x4000
+  if (raw.size() >= 8) CHECK(raw[0] == 0x00 && raw[1] == 0x40 && raw[2] == 0x00 && raw[3] == 0x38);
+
+  const VulkanSide::PresenterId presenter =
+      side->make_presenter(ge::platform::NativeWindow{}, 8, 4, true, &why, true);
+  CHECK(presenter != 0);
+  if (presenter == 0) return;
+  const ge::gpu::PresentInfo* info = side->presenter_info(presenter);
+  std::vector<uint8_t> shown;
+  CHECK(side->present(presenter, image, &why, &shown));
+  if (info->colour == ge::gpu::PresentColour::scrgb) {
+    CHECK(shown == raw);  // brighter than white kept for the display
+  } else {
+    // An 8-bit window: red clamped at white, the rest kept (0.5 and 0.25 of 255, rounded).
+    CHECK(shown.size() == size_t{8} * 4 * 4);
+    if (shown.size() >= 4) {
+      CHECK(shown[0] == 255 && shown[3] == 255);
+      CHECK(shown[1] >= 127 && shown[1] <= 128 && shown[2] >= 63 && shown[2] <= 64);
+    }
+  }
+  // An HDR image is presented, not drawn into by a mesh pipeline.
+  why.clear();
+  const float clear[4] = {0, 0, 0, 1};
+  CHECK(!side->draw_mesh(image, 1, 1, clear, &why));
+  CHECK(!why.empty());
+}

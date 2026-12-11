@@ -250,7 +250,8 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
                            std::span<const BufferId> buffers, std::span<const uint8_t> push) {
   Impl& m = *impl_;
   Image* im = m.get(id);
-  if (im == nullptr || im->handed_over || pipeline == 0 || pipeline > m.pipelines.size()) {
+  if (im == nullptr || im->handed_over || im->hdr || pipeline == 0 ||
+      pipeline > m.pipelines.size()) {
     *why = "That image or pipeline is not the side path's.";
     return false;
   }

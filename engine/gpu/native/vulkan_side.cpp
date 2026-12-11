@@ -207,8 +207,8 @@ VulkanSide::ImageId VulkanSide::make_image(uint32_t width, uint32_t height, std:
   Image im;
   im.info = std::make_unique<ImageInfo>();
   im.storage = use == SideImageUse::compute;
-  im.info->fill(width, height, im.storage, m.family,
-                m.async ? m.compute_family : VK_QUEUE_FAMILY_IGNORED);
+  im.hdr = use == SideImageUse::hdr;
+  im.info->fill(width, height, use, m.family, m.async ? m.compute_family : VK_QUEUE_FAMILY_IGNORED);
   if (m.vkCreateImage(m.device, &im.info->create, nullptr, &im.image) != VK_SUCCESS) {
     *why = "The Vulkan side path could not make a shared image.";
     return 0;
@@ -268,7 +268,7 @@ bool VulkanSide::read_back(ImageId id, std::vector<uint8_t>* rgba, std::string* 
     return false;
   }
   const VkExtent3D e = im->info->create.extent;
-  const VkDeviceSize bytes = VkDeviceSize{e.width} * e.height * 4;
+  const VkDeviceSize bytes = VkDeviceSize{e.width} * e.height * (im->hdr ? 8 : 4);
   VkBufferCreateInfo bi{};
   bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
   bi.size = bytes;

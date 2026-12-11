@@ -24,6 +24,7 @@ namespace ge::gpu {
 namespace vk_side {
 
 inline constexpr VkFormat kViewFormats[] = {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB};
+inline constexpr VkFormat kHdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
 inline constexpr VkImageSubresourceRange kWhole{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 
 // The image's create info with the chain it was made with: Dawn makes its own VkImage over the
@@ -34,23 +35,26 @@ struct ImageInfo {
   VkImageCreateInfo create{};
   uint32_t families[2]{};
 
-  // A compute image (`storage`) is written by dispatches: storage usage, so its views stay RGBA8
-  // (no sRGB storage), and where `share_with` names the compute family both queues use it.
-  void fill(uint32_t width, uint32_t height, bool storage = false,
+  // A compute image is written by dispatches: storage usage, so its views stay RGBA8 (no sRGB
+  // storage), and where `share_with` names the compute family both queues use it. An HDR image is
+  // RGBA16F, linear, with no other view.
+  void fill(uint32_t width, uint32_t height, SideImageUse use = SideImageUse::draw,
             uint32_t family = VK_QUEUE_FAMILY_IGNORED,
             uint32_t share_with = VK_QUEUE_FAMILY_IGNORED) {
+    const bool storage = use == SideImageUse::compute;
+    const bool hdr = use == SideImageUse::hdr;
     formats.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO;
-    formats.viewFormatCount = storage ? 1 : 2;
-    formats.pViewFormats = kViewFormats;
+    formats.viewFormatCount = storage || hdr ? 1 : 2;
+    formats.pViewFormats = hdr ? &kHdrFormat : kViewFormats;
     external.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
     external.pNext = &formats;
     external.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
     create.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     create.pNext = &external;
     // Dawn views an RGBA8 texture as sRGB too, so the format is mutable within the list.
-    create.flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+    create.flags = hdr ? 0 : VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
     create.imageType = VK_IMAGE_TYPE_2D;
-    create.format = VK_FORMAT_R8G8B8A8_UNORM;
+    create.format = hdr ? kHdrFormat : VK_FORMAT_R8G8B8A8_UNORM;
     create.extent = {width, height, 1};
     create.mipLevels = 1;
     create.arrayLayers = 1;
@@ -80,6 +84,7 @@ struct Image {
   VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
   VkImageView storage_view = VK_NULL_HANDLE;  // a compute image's view for dispatches, made once
   bool storage = false;                       // made for dispatches to write (SideImageUse)
+  bool hdr = false;                           // RGBA16F (SideImageUse::hdr)
   bool handed_over = false;  // Dawn holds it now (access begun): the side path keeps off it
   bool from_dawn = false;  // given back by Dawn: the next submit takes it from the external family
   wgpu::SharedTextureMemory shared;  // Dawn's import of the memory, made at the first share

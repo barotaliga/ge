@@ -88,8 +88,11 @@ VkSurfaceKHR make_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
 }
 
 // How well a surface format takes the copy: an 8-bit unorm one keeps the bits (an sRGB one would
-// encode them again); BGRA ranks first as the order most windows show directly. 0: unusable.
-int format_rank(const VkSurfaceFormatKHR& f) {
+// encode them again); BGRA ranks first as the order most windows show directly; scRGB above both
+// where HDR is asked for. 0: unusable.
+int format_rank(const VkSurfaceFormatKHR& f, bool hdr) {
+  if (f.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT)
+    return hdr && f.format == VK_FORMAT_R16G16B16A16_SFLOAT ? 3 : 0;
   if (f.colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) return 0;
   if (f.format == VK_FORMAT_B8G8R8A8_UNORM) return 2;
   return f.format == VK_FORMAT_R8G8B8A8_UNORM ? 1 : 0;
@@ -115,6 +118,7 @@ std::vector<const char*> vk_side::surface_extensions(PFN_vkGetInstanceProcAddr g
   out.push_back("VK_KHR_surface");
   for (const char* kind : kSurfaceKinds)
     if (has(kind)) out.push_back(kind);
+  if (has("VK_EXT_swapchain_colorspace")) out.push_back("VK_EXT_swapchain_colorspace");  // scRGB
   return out;
 }
 
@@ -161,7 +165,7 @@ bool VulkanSide::can_present() const { return impl_->swapchain; }
 
 VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow& from,
                                                    uint32_t width, uint32_t height, bool vsync,
-                                                   std::string* why) {
+                                                   std::string* why, bool hdr) {
   Impl& m = *impl_;
   if (!m.swapchain) {
     *why = "The GPU's Vulkan driver has no swap chains for the side path.";
@@ -185,11 +189,12 @@ VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow&
   m.vkGetPhysicalDeviceSurfaceFormatsKHR(m.gpu, p.surface, &n, nullptr);
   std::vector<VkSurfaceFormatKHR> formats(n);
   m.vkGetPhysicalDeviceSurfaceFormatsKHR(m.gpu, p.surface, &n, formats.data());
-  const auto best = std::max_element(formats.begin(), formats.end(),
-                                     [](const VkSurfaceFormatKHR& a, const VkSurfaceFormatKHR& b) {
-                                       return format_rank(a) < format_rank(b);
-                                     });
-  if (best == formats.end() || format_rank(*best) == 0)
+  const auto best =
+      std::max_element(formats.begin(), formats.end(),
+                       [hdr](const VkSurfaceFormatKHR& a, const VkSurfaceFormatKHR& b) {
+                         return format_rank(a, hdr) < format_rank(b, hdr);
+                       });
+  if (best == formats.end() || format_rank(*best, hdr) == 0)
     return fail("The window offers no 8-bit colour format the side path can copy into.");
   const VkSurfaceFormatKHR format = *best;
   m.vkGetPhysicalDeviceSurfacePresentModesKHR(m.gpu, p.surface, &n, nullptr);
@@ -254,6 +259,9 @@ VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow&
   p.info.images = n;
   p.info.bgra = format.format == VK_FORMAT_B8G8R8A8_UNORM;
   p.info.vsync = mode == VK_PRESENT_MODE_FIFO_KHR;
+  p.info.colour = format.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT
+                      ? PresentColour::scrgb
+                      : PresentColour::sdr;
   // `shown` needs the swap chain's images readable.
   p.info_readable = (sc.imageUsage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
   m.presenters.push_back(std::move(p));
@@ -294,7 +302,8 @@ bool VulkanSide::present(PresenterId id, ImageId image_id, std::string* why,
   m.vkResetFences(m.device, 1, &p.acquired);
   const VkImage target = p.images[index];
   const VkExtent3D from = im->info->create.extent;
-  const VkDeviceSize bytes = VkDeviceSize{p.info.width} * p.info.height * 4;
+  const VkDeviceSize bytes =
+      VkDeviceSize{p.info.width} * p.info.height * (p.info.colour == PresentColour::scrgb ? 8 : 4);
   vk_side::Buffer readback;
   if (shown != nullptr && !m.host_buffer(bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &readback)) {
     *why = "The side path could not make a read-back buffer.";
@@ -383,7 +392,7 @@ bool VulkanSide::present(PresenterId id, ImageId image_id, std::string* why,
 
 bool VulkanSide::can_present() const { return false; }
 VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow&, uint32_t,
-                                                   uint32_t, bool, std::string* why) {
+                                                   uint32_t, bool, std::string* why, bool) {
   *why = "This build has no Vulkan side path to present with.";
   return 0;
 }

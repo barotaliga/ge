@@ -49,9 +49,14 @@ struct SideMeshInputs {
   uint32_t shading_rate = 1;
 };
 
-// What an image is made for: drawn (and sampled by Dawn, also as sRGB), or written by side
-// dispatches (storage usage; its views stay RGBA8, since no GPU stores to sRGB).
-enum class SideImageUse : uint8_t { draw, compute };
+// What an image is made for: drawn (and sampled by Dawn, also as sRGB), written by side
+// dispatches (storage usage; its views stay RGBA8, since no GPU stores to sRGB), or an HDR frame
+// (RGBA16F, linear: Dawn draws it, the presenter shows it; read back as raw half floats).
+enum class SideImageUse : uint8_t { draw, compute, hdr };
+
+// The colour a presenter's swap chain shows: 8-bit sRGB, or scRGB (RGBA16F in extended linear
+// sRGB: 1.0 is SDR white, more is brighter, on an HDR display).
+enum class PresentColour : uint8_t { sdr, scrgb };
 
 // What a presenter's swap chain came out as.
 struct PresentInfo {
@@ -59,6 +64,7 @@ struct PresentInfo {
   uint32_t images = 0;  // in the swap chain
   bool bgra = false;    // B8G8R8A8 (true) or R8G8B8A8 (false), both stored 8-bit unorm
   bool vsync = true;    // FIFO; false: mailbox or immediate where the surface has one
+  PresentColour colour = PresentColour::sdr;  // scRGB only where asked and the window has it
 };
 
 class VulkanSide {
@@ -168,8 +174,11 @@ class VulkanSide {
   // headless surface, for tests and the container), `width` by `height` where the surface lets
   // the size be chosen (the window's own size otherwise). 0 with `why` in a player's words when
   // it cannot.
+  // With `hdr`, a window that offers scRGB (VK_EXT_swapchain_colorspace's extended linear sRGB in
+  // RGBA16F) gets it, for HDR images (SideImageUse::hdr) shown unclamped; any other window gets
+  // the 8-bit one, and `presenter_info` says which.
   PresenterId make_presenter(const platform::NativeWindow& window, uint32_t width, uint32_t height,
-                             bool vsync, std::string* why);
+                             bool vsync, std::string* why, bool hdr = false);
   const PresentInfo* presenter_info(PresenterId presenter) const;
   // `image` shown: copied into the swap chain's next image and queued for presenting. With
   // `shown`, the swap chain image's pixels as presented, in RGBA order (a test's check).
