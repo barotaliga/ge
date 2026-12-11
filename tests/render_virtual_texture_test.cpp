@@ -2,7 +2,8 @@
 // image's pages with their borders, and on a device a texture read through the page table: the
 // first frame falls back to the last mip, its feedback streams the pages it read and the next
 // frame reads them; a zoom asks finer pages; an atlas too small evicts the pages read longest ago
-// and a page left out still reads its nearest ancestor.
+// and a page left out still reads its nearest ancestor. A texel read (`vt_texel`) falls back the
+// same way and marks its page; an sRGB atlas reads back linear colour.
 //
 // ge:summary Tests for virtual textures: layout, borders, feedback, streaming, fallback, eviction
 // ge:keywords test virtual-texture page-table atlas feedback streaming eviction fallback
@@ -44,7 +45,7 @@ struct Rig {
   ge::gpu::Target target;
 };
 
-std::unique_ptr<Rig> make_rig(ge::gpu::Device& d, uint32_t tiles) {
+std::unique_ptr<Rig> make_rig(ge::gpu::Device& d, uint32_t tiles, bool srgb = false) {
   auto rig = std::make_unique<Rig>();
   ge::render::VirtualTextureDesc desc;
   desc.width = desc.height = 1024;
@@ -52,6 +53,7 @@ std::unique_ptr<Rig> make_rig(ge::gpu::Device& d, uint32_t tiles) {
   desc.border = 4;
   desc.atlas_tiles_x = desc.atlas_tiles_y = tiles;
   desc.lod_bias = 0.5f;  // a read whose footprint is exactly a mip's texel stays on that mip
+  desc.srgb = srgb;
   const uint32_t tile = desc.page + 2 * desc.border;
   std::string why;
   const bool made = rig->vt.create(
@@ -226,5 +228,99 @@ TEST(a_small_atlas_evicts_the_pages_read_longest_ago) {
   CHECK(rig->vt.update(*d, 16) == 3);  // mip 2's pages, not read now, make room
   CHECK(rig->vt.stats().evictions == 3);
   CHECK(rig->vt.stats().resident == 4);
+  CHECK(d->errors.load() == 0);
+}
+
+namespace {
+
+// Texel reads through `vt_texel` in a compute pass, each (x, y, mip) packed as RGBA8 in a word;
+// the pass's feedback back before it returns.
+std::vector<uint32_t> texels(ge::gpu::Device& d, Rig& rig, const std::vector<uint32_t>& asks) {
+  const std::string text = rig.vt.wgsl(1) + R"(
+@group(0) @binding(0) var<storage, read_write> io: array<u32>;
+@compute @workgroup_size(1) fn read_texels(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x * 3u;
+  io[i] = pack4x8unorm(vt_texel(vec2u(io[i], io[i + 1u]), io[i + 2u]));
+}
+)";
+  const wgpu::ShaderModule m = ge::gpu::create_shader(d, text, "test.vt.texel");
+  const wgpu::BindGroupLayout io_layout = ge::render::make_layout(
+      d, "test.vt.io", {ge::render::Slot::storage}, wgpu::ShaderStage::Compute);
+  const uint64_t bytes = asks.size() * 4;
+  const wgpu::Buffer io = ge::render::make_buffer(
+      d, "test.vt.io", bytes, wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopySrc);
+  d.queue.WriteBuffer(io, 0, asks.data(), bytes);
+  wgpu::ComputePipelineDescriptor cd{};
+  cd.layout = ge::render::make_pipeline_layout(d, "test.vt.texel", {io_layout, rig.vt.layout()});
+  cd.compute.module = m;
+  cd.compute.entryPoint = "read_texels";
+  const wgpu::ComputePipeline pipeline = d.device.CreateComputePipeline(&cd);
+  wgpu::BufferDescriptor rd{};
+  rd.size = bytes;
+  rd.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
+  const wgpu::Buffer back = d.device.CreateBuffer(&rd);
+  wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+  rig.vt.begin(e);
+  wgpu::ComputePassEncoder pass = e.BeginComputePass();
+  pass.SetPipeline(pipeline);
+  pass.SetBindGroup(0, ge::render::make_group(d, "test.vt.io", io_layout, {io}));
+  pass.SetBindGroup(1, rig.vt.group());
+  pass.DispatchWorkgroups(static_cast<uint32_t>(asks.size() / 3));
+  pass.End();
+  rig.vt.end(d, e);
+  e.CopyBufferToBuffer(io, 0, back, 0, bytes);
+  const wgpu::CommandBuffer commands = e.Finish();
+  d.queue.Submit(1, &commands);
+  rig.vt.after_submit(d);
+  bool mapped = false;
+  ge::gpu::wait(d, back.MapAsync(wgpu::MapMode::Read, 0, bytes, wgpu::CallbackMode::WaitAnyOnly,
+                                 [&](wgpu::MapAsyncStatus s, wgpu::StringView) {
+                                   mapped = s == wgpu::MapAsyncStatus::Success;
+                                 }));
+  rig.vt.wait_feedback(d);
+  if (!mapped) return {};
+  const auto* p = static_cast<const uint32_t*>(back.GetConstMappedRange(0, bytes));
+  std::vector<uint32_t> out;
+  for (size_t i = 0; i < asks.size(); i += 3) out.push_back(p[i]);
+  return out;
+}
+
+uint32_t rgb(uint32_t r, uint32_t g, uint32_t b) { return r | g << 8 | b << 16 | 255u << 24; }
+
+}  // namespace
+
+TEST(a_texel_read_falls_back_to_its_ancestor_then_reads_its_own_page) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  auto rig = make_rig(*d, 8);
+  if (!rig) return;
+  // Mip 0 texel (900, 100) is page (7, 0); mip 1 texel (300, 400) is page (2, 3). Only the last
+  // mip (3) is in: both read its one page.
+  const std::vector<uint32_t> asks = {900, 100, 0, 300, 400, 1};
+  std::vector<uint32_t> got = texels(*d, *rig, asks);
+  CHECK(got.size() == 2u);
+  if (got.size() == 2u) CHECK(got[0] == rgb(0, 0, 180) && got[1] == rgb(0, 0, 180));
+  CHECK(rig->vt.update(*d, 16) == 2);  // the two pages the reads marked
+  CHECK(rig->vt.resident(0, 7, 0) && rig->vt.resident(1, 2, 3));
+  got = texels(*d, *rig, asks);
+  if (got.size() == 2u) CHECK(got[0] == rgb(224, 0, 0) && got[1] == rgb(64, 96, 60));
+  // Past the edge: clamped (the texture does not repeat) to the last texel of mip 0.
+  got = texels(*d, *rig, {5000, 100, 0});
+  if (got.size() == 1u) CHECK(got[0] == rgb(224, 0, 0));
+  CHECK(d->errors.load() == 0);
+}
+
+TEST(an_srgb_atlas_reads_back_linear_colour) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  auto rig = make_rig(*d, 8, true);
+  if (!rig) return;
+  // The last mip's page holds (0, 0, 180) encoded as sRGB: 180 is 0.456 linear, 116 of 255.
+  const std::vector<uint32_t> got = texels(*d, *rig, {0, 0, 3});
+  CHECK(got.size() == 1u);
+  if (got.size() == 1u) {
+    const uint32_t blue = got[0] >> 16 & 255u;
+    CHECK((got[0] & 0xFFFFu) == 0 && blue >= 115 && blue <= 117);
+  }
   CHECK(d->errors.load() == 0);
 }

@@ -216,7 +216,7 @@ bool VirtualTexture::create(gpu::Device& device, const VirtualTextureDesc& desc,
   td.label = atlas_label.c_str();
   td.size = {desc.atlas_tiles_x * lay_.tile, desc.atlas_tiles_y * lay_.tile, 1};
   td.mipLevelCount = 1;
-  td.format = wgpu::TextureFormat::RGBA8Unorm;
+  td.format = desc.srgb ? wgpu::TextureFormat::RGBA8UnormSrgb : wgpu::TextureFormat::RGBA8Unorm;
   atlas_ = device.device.CreateTexture(&td);
 
   wgpu::SamplerDescriptor sd{};

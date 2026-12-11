@@ -42,6 +42,8 @@ struct VirtualTextureDesc {
   uint32_t atlas_tiles_x = 16, atlas_tiles_y = 16;  // at most 1024 each way
   float lod_bias = 0.0f;                            // added to the mip each read asks
   bool wrap = false;                                // the uv repeats (else clamped to the edge)
+  // The pages hold sRGB-encoded colour: the atlas is RGBA8 sRGB, so a read returns linear colour.
+  bool srgb = false;
 };
 
 // Where every page sits: the mips, each mip's pages and where its feedback bits start.
