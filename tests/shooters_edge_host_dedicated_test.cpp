@@ -141,6 +141,20 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
   con.execute("hostdedicated dm2");
   CHECK(printed(con, "already running on port 27942: joining it"));
   CHECK(joined == "127.0.0.1:27942");
+  // A game whose matches are its server's alone changes the running one to the map, with the
+  // match's rules on the map's own line, so they hold from its start.
+  {
+    cl::DedicatedHost only = h;
+    only.only = true;
+    ge::console::Console con2(false);
+    con2.add_command("connect", "connect", [](ge::console::Console&, const ge::console::Args&) {});
+    cl::add_dedicated_commands(con2, only);
+    con2.execute("hostdedicated dm2 g_gametype 4");
+    CHECK(printed(con2, "changes to dm2"));
+    std::ifstream f(ge::server::hosted_commands_path(h.state, 27942));
+    std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    CHECK_MSG(all.ends_with("map dm2 g_gametype \"4\"\n"), all);
+  }
   con.execute("stopdedicated");
   CHECK(printed(con, "Stopped your server on port 27942."));
   CHECK(!ge::server::process_alive(found[0].pid));

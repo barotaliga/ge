@@ -115,8 +115,12 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
         line.append(name).append(" \"").append(value).append("\"");
         told = told && gs::hosted_command(host.state, host.port, line, why);
       }
-      if (!told ||
-          !gs::hosted_command(host.state, host.port, std::string(word) + " " + a[1], why)) {
+      // The rules go on the map's line too: the server's console may hand the lines before it
+      // to the match only on its next frame, after the map has started.
+      std::string map_line = std::string(word) + " " + a[1];
+      for (const auto& [name, value] : rules)
+        map_line.append(" ").append(name).append(" \"").append(value).append("\"");
+      if (!told || !gs::hosted_command(host.state, host.port, map_line, why)) {
         c.print("Your server did not take the map: " + why + ".");
         return;
       }
