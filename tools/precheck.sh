@@ -142,7 +142,7 @@ fi
 # mid-build. Say so before the build starts, with the safe cleanup (link outputs only: the
 # objects stay, and only the executables a later build needs are linked again).
 free_gb=$(df -Pk "$build" 2>/dev/null | awk 'NR==2 {print int($4 / 1048576)}')
-cleanup="find $build/tests -maxdepth 1 -type f -name '*_test' -delete"
+cleanup="find $build/tests -maxdepth 1 -type f -name 'tests_*' -delete"
 if [[ -n "$free_gb" ]] && ((free_gb < ${PRECHECK_MIN_FREE_GB:-10})); then
   echo "precheck: only $free_gb GB free under $build; the build can fill the disk. Free space" \
     "first: $cleanup (the test executables, linked again as needed)." >&2
@@ -218,10 +218,11 @@ while read -r t; do
 done < <("$build/ge" test --affected --list --preset="$preset" --base="$base" 2>/dev/null || true)
 mapfile -t tests < <(printf '%s\n' "${tests[@]}" | sort -u)
 regex="^($(IFS='|'; echo "${tests[*]}"))\$"
-# Only the reached tests' executables are linked (lean_build linked none of them).
+# Only the executables holding the reached tests are linked (lean_build linked none of them): a
+# module's tests share one, tests_<group> (tools/test-targets.sh reads the map).
 mapfile -t test_targets < <(ninja -C "$build" -t targets all 2>/dev/null |
-  sed -n 's/^\(tests\/[a-z0-9_]*_test\): .*EXECUTABLE_LINKER.*/\1/p' |
-  grep -xF -f <(printf 'tests/%s\n' "${tests[@]}") || true)
+  sed -n 's/^\(tests\/tests_[a-z0-9_]*\): .*EXECUTABLE_LINKER.*/\1/p' |
+  grep -xF -f <(tools/test-targets.sh "$build" "${tests[@]}" | sed 's|^|tests/|') || true)
 # A change to a low library (engine/core) reaches every test, and their ASan executables (about
 # 200 MB each; 169 of them were 34 GB) outgrow a small
 # cloud disk. When the free space cannot hold them all with half to
@@ -245,9 +246,16 @@ else
   test_batch() {
     local rc=0 names=() t
     ninja -C "$build" "$@" || rc=1
-    for t in "$@"; do names+=("$(basename "$t")"); done
-    ctest --test-dir "$build" -R "^($(IFS='|'; echo "${names[*]}"))\$" -j "$jobs" \
-      --output-on-failure || rc=1
+    # The reached tests these executables hold.
+    for t in "${tests[@]}"; do
+      if printf '%s\n' "$@" | grep -qxF "tests/$(tools/test-targets.sh "$build" "$t")"; then
+        names+=("$t")
+      fi
+    done
+    if ((${#names[@]})); then
+      ctest --test-dir "$build" -R "^($(IFS='|'; echo "${names[*]}"))\$" -j "$jobs" \
+        --output-on-failure || rc=1
+    fi
     for t in "$@"; do rm -f "${build:?}/$t"; done
     return $rc
   }
@@ -257,9 +265,11 @@ else
     part=("${test_targets[@]:i:batch}")
     gate "tests $((i + 1))-$((i + ${#part[@]})) of ${#test_targets[@]}" test_batch "${part[@]}" || true
   done
-  # Tests the change reaches that are not one of those executables (none today) run last.
-  mapfile -t rest < <(printf '%s\n' "${tests[@]}" |
-    grep -vxF -f <(printf '%s\n' "${test_targets[@]}" | sed 's|^tests/||') || true)
+  # Tests the change reaches that none of those executables holds (none today) run last.
+  mapfile -t rest < <(for t in "${tests[@]}"; do
+    printf '%s\n' "${test_targets[@]}" | grep -qxF "tests/$(tools/test-targets.sh "$build" "$t")" ||
+      echo "$t"
+  done)
   if ((${#rest[@]})); then
     gate "tests (${#rest[@]} more)" ctest --test-dir "$build" \
       -R "^($(IFS='|'; echo "${rest[*]}"))\$" -j "$jobs" --output-on-failure || true

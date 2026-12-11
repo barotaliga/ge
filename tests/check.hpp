@@ -1,7 +1,8 @@
 // THE TEST HARNESS: no dependency, one header. A test file is a list of
 // TEST(name) blocks; CHECK records a failure and carries on, so one run
-// names every broken case. Each test file is its own executable, registered
-// with CTest by tests/CMakeLists.txt; exit code 1 on any failure.
+// names every broken case. A module's test files share one executable, and each
+// file is its own CTest case run as `<executable> --file=<topic>_test`
+// (tests/CMakeLists.txt); exit code 1 on any failure.
 //
 // ge:summary The test harness: TEST blocks, CHECK, CHECK_BITS, skip
 // ge:keywords test harness check check-bits assert skip
@@ -19,6 +20,7 @@ struct Case {
   const char* name;
   void (*fn)();
   Case* next;
+  const char* file;  // the test file's path (__FILE__), whose stem `--file=` picks
 };
 
 inline Case*& cases() {
@@ -32,7 +34,9 @@ inline int& failures() {
 
 struct Register {
   Case node;
-  Register(const char* name, void (*fn)()) : node{name, fn, cases()} { cases() = &node; }
+  Register(const char* name, void (*fn)(), const char* file) : node{name, fn, cases(), file} {
+    cases() = &node;
+  }
 };
 
 inline uint64_t bits(double v) {
@@ -76,9 +80,9 @@ inline void check_bits(double got, double want, bool any_nan, const char* expr, 
 
 #define GE_CAT2(a, b) a##b
 #define GE_CAT(a, b) GE_CAT2(a, b)
-#define TEST(name)                                                             \
-  static void GE_CAT(test_, name)();                                           \
-  static ::ge::test::Register GE_CAT(reg_, name)(#name, &GE_CAT(test_, name)); \
+#define TEST(name)                                                                       \
+  static void GE_CAT(test_, name)();                                                     \
+  static ::ge::test::Register GE_CAT(reg_, name)(#name, &GE_CAT(test_, name), __FILE__); \
   static void GE_CAT(test_, name)()
 
 #define CHECK(cond) ((cond) ? (void)0 : ::ge::test::fail(__FILE__, __LINE__, "CHECK(" #cond ")"))

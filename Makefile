@@ -276,13 +276,13 @@ build-lean:
 	@tools/ccache-share.sh save
 
 # Every test case in parallel, one per core (CTEST_PARALLEL_LEVEL overrides). T=<regex> runs only
-# the tests it names and builds only their targets (each test is its own executable).
+# the tests it names and builds only the executables that hold them (a module's tests share one).
 T ?=
 test:
 	@tools/ccache-share.sh restore
 	tools/configure.sh $(PRESET)
 	@if [ -n "$(T)" ]; then \
-	  targets=$$(ctest --preset $(PRESET) -N -R "$(T)" | sed -n 's/^ *Test *#[0-9]*: *//p' | sed 's/^labs_smoke.*/labs/' | sort -u); \
+	  targets=$$(tools/test-targets.sh build/$(PRESET) $$(ctest --preset $(PRESET) -N -R "$(T)" | sed -n 's/^ *Test *#[0-9]*: *//p')); \
 	  [ -n "$$targets" ] || { echo "make test: no test matches T=$(T); ctest --preset $(PRESET) -N lists them." >&2; exit 1; }; \
 	  cmake --build --preset $(PRESET) --target $$targets; \
 	else cmake --build --preset $(PRESET); fi
