@@ -55,6 +55,8 @@ enum class Feature : uint8_t {
   transient_attachments,
   resource_table,         // Dawn's experimental sampling resource table: bindless (M105g)
   subgroup_size_control,  // a compute entry's subgroup size fixed by @subgroup_size
+  shared_texture,         // a texture over memory the native side path allocated (M105m)
+  shared_fence,           // a fence the side path and Dawn both wait on and signal (M105m)
   count,
 };
 inline constexpr int kFeatureCount = static_cast<int>(Feature::count);
