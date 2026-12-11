@@ -96,13 +96,21 @@ constexpr float kBodyMins[3] = {-15, -15, -24}, kBodyMaxs[3] = {15, 15, 32};
 
 struct Trail {
   int32_t weapon;
-  float full;       // a puff's size at its end, units
-  int32_t life_ms;  // and how long it takes to get there
+  float full;         // a puff's size at its end, units
+  int32_t life_ms;    // and how long it takes to get there
+  bool nail = false;  // drawn as a nail's trail, not smoke
 };
 constexpr Trail kTrails[] = {
     {gc::kQ3RocketLauncher, 64, 2000},
     {gc::kQ3GrenadeLauncher, 32, 700},
+    {gc::kQ3ProxLauncher, 32, 700},
+    {gc::kQ3Nailgun, 16, 250, true},
 };
+
+// A launcher whose burst is the grenade's.
+bool grenade_like(int32_t weapon) {
+  return weapon == gc::kQ3GrenadeLauncher || weapon == gc::kQ3ProxLauncher;
+}
 
 // A number that is the same for the same place and salt, and unlike for any other.
 uint32_t chance(const Vec3f& at, int32_t salt) {
@@ -516,6 +524,7 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
     materials_.film[n] = q3_material_of(r, "explode1" + std::to_string(n + 1));
   materials_.muzzle_smoke = q3_material_of(r, "shotgunSmokePuff");
   materials_.haste = q3_material_of(r, "hastePuff");
+  materials_.nail = q3_material_of(r, "nailtrail");
   materials_.drip = q3_material_of(r, "bloodTrail");
   // A laser's beam: the renderer's own white, added in its vertex colour, no script of the game's.
   static const ge::brush::MaterialBook kBeamBook = ge::brush::read_materials(std::array{
@@ -547,9 +556,9 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
 
 float Q3EffectMeshes::pace(const Q3SceneEffect& e) const {
   if (e.kind != Q3EffectKind::burst || !e.ball) return 1;
-  return e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket_pace
-         : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade_pace
-                                              : 1.0f;
+  return e.weapon == gc::kQ3RocketLauncher ? materials_.rocket_pace
+         : grenade_like(e.weapon)          ? materials_.grenade_pace
+                                           : 1.0f;
 }
 
 void Q3EffectMeshes::begin(const Q3Scene& scene) {
@@ -693,6 +702,7 @@ void Q3EffectMeshes::trails(const Q3Scene& scene) {
       puff.born_ms = t;
       puff.life_ms = trail->life_ms;
       puff.full = trail->full;
+      puff.nail = trail->nail && materials_.nail >= 0;
       keep(puff);
     }
   }
@@ -863,9 +873,9 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       // Its material's clock starts a moment before it, by chance.
       const float clock = d.clock_at(born_ms - int32_t(roll >> 16 & 63u));
       if (e.ball) {
-        mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket
-                                 : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade
-                                                                      : materials_.bfg);
+        mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher ? materials_.rocket
+                                 : grenade_like(e.weapon)          ? materials_.grenade
+                                                                   : materials_.bfg);
         const float age = e.age * pace(e);
         if (age >= 1) return;  // its last frame played
         const Q3PictureLook look = q3_ball_look(age);
@@ -941,6 +951,7 @@ void Q3EffectMeshes::puff(Draw& d, const Kept& kept) {
   ba::PlacedMesh mesh;
   mesh.material = uint32_t(kept.haste    ? materials_.haste
                            : kept.muzzle ? materials_.muzzle_smoke
+                           : kept.nail   ? materials_.nail
                                          : materials_.smoke);
   mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;
   mesh.colour[3] = look.alpha;

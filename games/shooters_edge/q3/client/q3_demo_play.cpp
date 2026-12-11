@@ -1074,14 +1074,30 @@ void read_snapshot(Demo& d, Play& p) {
   for (size_t n = 0; n < seen.size(); n++)
     if (!seen[n]) p.event[n] = 0;
   // Who is firing now, for the next frame's shots (this frame's were heard against the last).
+  // A chaingun whose holder lets go winds down, heard once as its barrel slows.
+  const std::array<bool, gc::kQ3MaxClients> was_firing = p.firing;
+  std::array<int32_t, gc::kQ3MaxClients> held{};
   p.firing = {};
   for (int i = 0; i < snap.entity_count; i++) {
     const net::Q3EntityState& e = stream.entity(snap, i);
-    if (e.type == gc::kQ3KindPlayer && e.number >= 0 && e.number < gc::kQ3MaxClients)
+    if (e.type == gc::kQ3KindPlayer && e.number >= 0 && e.number < gc::kQ3MaxClients) {
       p.firing[size_t(e.number)] = (e.flags & gc::kQ3EfFiring) != 0;
+      held[size_t(e.number)] = e.weapon;
+    }
   }
-  if (me.client >= 0 && me.client < gc::kQ3MaxClients && !seen[size_t(me.client)])
+  if (me.client >= 0 && me.client < gc::kQ3MaxClients && !seen[size_t(me.client)]) {
     p.firing[size_t(me.client)] = (me.entity_flags & gc::kQ3EfFiring) != 0;
+    held[size_t(me.client)] = me.weapon;
+  }
+  for (size_t n = 0; n < held.size() && !p.hosted; n++) {
+    if (held[n] != gc::kQ3Chaingun || !was_firing[n] || p.firing[n]) continue;
+    DemoSound wind;
+    wind.entity = int32_t(n);
+    wind.origin = n < s.entities.size() && s.entities[n].present ? s.entities[n].origin : s.eye;
+    wind.channel = kQ3ChanWeapon;
+    wind.name = kept_name(std::string(q3_wind_down()));
+    s.started.push_back(wind);
+  }
   // The watched player is in no entity of the frame: their own weapon hums where they stand.
   if (me.client >= 0 && me.client < gc::kQ3MaxClients && !seen[size_t(me.client)] &&
       !s.intermission && me.stats[gc::kQ3StatHealth] > 0) {

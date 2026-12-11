@@ -110,6 +110,8 @@ std::string_view q3_missile_hum(int32_t weapon);
 
 // The file that goes round on whoever flies (the flight power), in place of any other hum.
 std::string_view q3_flight_hum();
+// A chaingun's barrel winding down once its holder lets go of the trigger.
+std::string_view q3_wind_down();
 
 // Every hum's file, each once.
 std::span<const std::string_view> q3_hums();

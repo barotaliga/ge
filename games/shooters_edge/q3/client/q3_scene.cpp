@@ -82,7 +82,8 @@ void q3_scene_add(Q3Scene& scene, const gc::Q3EntityState& e) {
                              .angles = turned,
                              .velocity = gc::q3_rate_at(e.pos, scene.time_ms),
                              .launch = {e.pos.delta[0], e.pos.delta[1], e.pos.delta[2]},
-                             .resting = e.pos.kind == gc::kQ3TrStationary});
+                             .resting = e.pos.kind == gc::kQ3TrStationary,
+                             .team = e.generic1});
       break;
     case gc::kQ3KindGeneral:
     case gc::kQ3KindMover: {

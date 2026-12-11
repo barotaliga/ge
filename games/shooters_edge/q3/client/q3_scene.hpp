@@ -142,6 +142,7 @@ struct Q3SceneShot {
   ge::shooter::Vec3f velocity{};  // units a second
   ge::shooter::Vec3f launch{};    // units a second: the way it left, kept while it arcs
   bool resting = false;           // it lies where it stopped
+  int32_t team = 0;               // a mine's: the side of whoever laid it
 };
 
 // A beam the server places (a laser): a straight line from `from` to `to`.
