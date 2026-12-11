@@ -62,8 +62,6 @@ struct KnownTrack {
 
 // The soundtrack of the game with content profile `game`; null when it has none.
 const Soundtrack* soundtrack_of(std::string_view game);
-// The tracks known by hash (empty until a release's tracks are recorded from a real disc).
-std::span<const KnownTrack> known_tracks();
 
 // "track02.flac".
 std::string track_file(int track);
