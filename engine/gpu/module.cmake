@@ -12,6 +12,7 @@ if(GE_GPU)
   # it was not built.
   target_sources(ge_gpu PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_probe.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side.cpp
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_mesh.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side.cpp)
   # On Apple platforms the side path is Metal, through metal-cpp (cmake/MetalCpp.cmake).
   if(APPLE)

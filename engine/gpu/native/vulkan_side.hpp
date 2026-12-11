@@ -16,6 +16,7 @@
 // ge:keywords gpu native-side-path vulkan shared-image external-memory opaque-fd vulkan_side
 // ge:keywords shared-texture-memory import begin-access clear read-back mesh-pipeline draw_mesh
 // ge:keywords shared-fence semaphore give_back end-access per-frame-exchange
+// ge:keywords storage-buffer push-constants make_buffer meshlet-draw
 // ge:skill gpu
 // ge:test tests/gpu_vulkan_side_test.cpp
 #pragma once
@@ -30,6 +31,12 @@
 #include "gpu/native/native_caps.hpp"
 
 namespace ge::gpu {
+
+// What a side mesh pipeline's draws bind (VulkanSide::mesh_pipeline).
+struct SideMeshInputs {
+  uint32_t storage_buffers = 0;  // at most 8
+  uint32_t push_bytes = 0;       // a multiple of 4, at most 128
+};
 
 class VulkanSide {
  public:
@@ -57,15 +64,25 @@ class VulkanSide {
   bool clear(ImageId image, const float rgba[4], std::string* why);
 
   // A mesh-shader pipeline (no task stage yet) drawing into one RGBA8 target, from SPIR-V words:
-  // the mesh stage's entry `main` and the fragment stage's. 0 with `why` on a GPU without mesh
-  // shaders or a driver that refuses the code.
+  // the mesh stage's entry `main` and the fragment stage's. `inputs` says what its draws bind:
+  // storage buffers at set 0, bindings 0.. (read by both stages), and push constants for the mesh
+  // stage. 0 with `why` on a GPU without mesh shaders or a driver that refuses the code.
   using PipelineId = uint32_t;
+  using MeshInputs = SideMeshInputs;
   PipelineId mesh_pipeline(std::span<const uint32_t> mesh, std::span<const uint32_t> fragment,
-                           std::string* why);
+                           std::string* why, MeshInputs inputs = {});
 
-  // Clear the image to `clear_rgba`, draw `groups` mesh workgroups of `pipeline` over it, and wait.
+  // A storage buffer holding `bytes`, for a mesh draw to read (meshlets, their vertices). 0 with
+  // `why` when the GPU has no memory for it.
+  using BufferId = uint32_t;
+  BufferId make_buffer(std::span<const uint8_t> bytes, std::string* why);
+
+  // Clear the image to `clear_rgba`, draw `groups` mesh workgroups of `pipeline` over it with its
+  // `buffers` bound in order and its push constants, and wait. The counts must match the
+  // pipeline's inputs.
   bool draw_mesh(ImageId image, PipelineId pipeline, uint32_t groups, const float clear_rgba[4],
-                 std::string* why);
+                 std::string* why, std::span<const BufferId> buffers = {},
+                 std::span<const uint8_t> push = {});
 
   // The image's pixels read back on the side path itself (RGBA8, row after row): a test's check
   // that the native half drew what it was told, before any sharing.
