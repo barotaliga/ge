@@ -267,6 +267,7 @@ bool seek(Q3Brains& br, Q3Mind& m) {
     m.long_until = 0;
   }
   q3_brain_blocked(br, m, r, true);
+  q3_brain_clear_path(br, m, r);
   if (take_move_view(m, r)) return true;
   if ((r.flags & q3mr::kWaiting) != 0) {
     if (q3_brain_random(br) < m.think * 0.8f) look_along(m, q3_brain_roam(br, m) - m.origin);
@@ -300,6 +301,7 @@ bool seek_near(Q3Brains& br, Q3Mind& m) {
     m.near_until = 0;
   }
   q3_brain_blocked(br, m, r, true);
+  q3_brain_clear_path(br, m, r);
   if (!take_move_view(m, r) && (m.bits & q3mind::kViewSet) == 0) {
     Q3BotGoal toward;
     if (!q3_bot_second_goal(m.goals, toward)) toward = goal;
@@ -575,6 +577,7 @@ bool opening(Q3Brains& br, Q3Mind& m) {
     }
     q3_brain_blocked(br, m, r, true);
   }
+  q3_brain_clear_path(br, m, r);
   Q3Opener& top = m.openers.back();  // the blocked walk may have put another on top
   if (top.shoot) {
     if ((r.flags & q3mr::kMovementView) == 0) {

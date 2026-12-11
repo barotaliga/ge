@@ -167,7 +167,8 @@ struct Q3BotsShown {
   std::vector<std::pair<std::string, std::string>> heads;
   std::string picked;
   std::vector<std::string> seated;
-  bool names = true;  // each head's name under it (PLAYER MODEL shows the worn one's apart)
+  bool names = true;   // each head's name under it (PLAYER MODEL shows the worn one's apart)
+  std::string player;  // PLAYER MODEL's player name, its colours dropped
 };
 Q3BotsShown& q3_bots_shown();
 // PLAYER MODEL's grid, kept apart from SELECT BOT's (each page is filled on every refresh).
@@ -200,6 +201,7 @@ struct Q3Layout {
   bool levels = false;       // CHOOSE LEVEL: the game's own layout (q3_levels_look.cpp)
   bool host_maps = false;    // GAME SERVER's first step: the maps four at a time (q3_host_look)
   bool host_rules = false;   // GAME SERVER's rules step: the places left, the map's picture right
+  bool player_settings = false;     // PLAYER SETTINGS: the big labels, the name along the bottom
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);
@@ -237,6 +239,10 @@ void draw_q3_host_maps(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuA
 void layout_q3_host_rules(const ge::ui::Page& page, Q3Layout& l);
 void draw_q3_host_rules(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art,
                         float pulse, bool blink);
+// PLAYER SETTINGS (q3_player_look.cpp).
+void layout_q3_player(const ge::ui::Page& page, const Q3MenuArt& art, Q3Layout& l);
+void draw_q3_player(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art, float pulse,
+                    bool blink);
 void draw_q3(ge::ui::DrawList& list, const ge::ui::Menu& menu, const Q3MenuArt& art,
              const Q3Layout& layout, const OwnLookFrame& frame);
 

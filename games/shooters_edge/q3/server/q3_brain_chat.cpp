@@ -132,15 +132,23 @@ const Q3BrainFate* fate_by_means(const Q3Brains& br, int32_t means) {
 std::string said_name(const Q3BrainArm& a) { return a.said.empty() ? a.weapon : a.said; }
 
 std::string weapon_said(const Q3Brains& br, int32_t means) {
-  const Q3BrainArm* a = arm_by_means(br, means);
-  return a != nullptr ? said_name(*a) : "[unknown weapon]";
+  if (const Q3BrainArm* a = arm_by_means(br, means)) return said_name(*a);
+  const Q3BrainFate* f = fate_by_means(br, means);
+  return f != nullptr && !f->said.empty() ? f->said : "[unknown weapon]";
 }
 
+// A weapon of the bot folder's list at random (the rows named in chat alone are left out).
 std::string any_weapon(Q3Brains& br) {
-  const std::vector<Q3BrainArm>& arms = br.arms.arms;
+  std::vector<const Q3BrainArm*> arms;
+  for (const Q3BrainArm& a : br.arms.arms)
+    for (const Q3BotWeapon& w : br.folder_weapons.weapons)
+      if (w.valid && w.name == a.weapon) {
+        arms.push_back(&a);
+        break;
+      }
   if (arms.empty()) return "[unknown weapon]";
   const auto at = static_cast<size_t>(q3_brain_random(br) * static_cast<float>(arms.size()));
-  return said_name(arms[std::min(at, arms.size() - 1)]);
+  return said_name(*arms[std::min(at, arms.size() - 1)]);
 }
 
 bool has_kind(const Q3Mind& m, const std::string& kind) {
@@ -259,8 +267,9 @@ bool died(Q3Brains& br, Q3Mind& m) {
   if (fate != nullptr && fate->by_place) {
     make(br, m, fate->death, {any_opponent(br, m)});
   } else if (m.own_death || (fate != nullptr && !fate->names_killer)) {
-    make(br, m, fate != nullptr ? fate->death : kSuicideKind, {any_opponent(br, m)});
-  } else if (fate != nullptr) {
+    const bool own_line = fate != nullptr && !fate->names_killer;
+    make(br, m, own_line ? fate->death : kSuicideKind, {any_opponent(br, m)});
+  } else if (fate != nullptr && has_kind(m, fate->death)) {
     make(br, m, fate->death, {killer});
   } else {
     const Q3BrainArm* arm = arm_by_means(br, m.death_means);

@@ -487,9 +487,16 @@ void flag_goals(Q3Brains& br, Q3Mind& m) {
 bool q3_brain_carrying_flag(const Q3Mind& m) {
   return m.ps.powerups[gc::kQ3PowerRedFlag] != 0 || m.ps.powerups[gc::kQ3PowerBlueFlag] != 0;
 }
-bool q3_brain_carries_flag(const Q3BotEntity& e) {
-  return (e.state.powerups & ((1 << gc::kQ3PowerRedFlag) | (1 << gc::kQ3PowerBlueFlag))) != 0;
+bool q3_brain_carries_flag(const Q3BotEntity& e) {  // any flag, the one-flag game's too
+  constexpr int32_t kFlags =
+      (1 << gc::kQ3PowerRedFlag) | (1 << gc::kQ3PowerBlueFlag) | (1 << gc::kQ3PowerNeutralFlag);
+  return (e.state.powerups & kFlags) != 0;
 }
+
+void q3_brain_own_task(Q3Brains& br, Q3Mind& m, Q3Task task, float seconds) {
+  own_task(br, m, task, seconds);
+}
+void q3_brain_keep_near(Q3Brains& br, Q3Mind& m, int32_t mate) { keep_near_carrier(br, m, mate); }
 
 void q3_brain_set_task(Q3Brains& br, Q3Mind& m, Q3Task task, int32_t asker, bool ordered,
                        float seconds) {
@@ -518,7 +525,9 @@ bool q3_brain_last_order(Q3Brains& br, Q3Mind& m) {
 }
 
 void q3_brain_team_goals(Q3Brains& br, Q3Mind& m, bool retreat) {
-  if (q3_brain_flag_game(br)) {
+  if (q3_brain_arena_game(br)) {
+    q3_brain_arena_goals(br, m, retreat);
+  } else if (q3_brain_flag_game(br)) {
     if (q3_brain_carrying_flag(m)) {
       if (m.task.task != Q3Task::rush_base) {
         own_task(br, m, Q3Task::rush_base, kRushBaseFor);
@@ -558,6 +567,7 @@ Q3TaskGoal q3_brain_task_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& 
         break;
     }
   }
+  if (q3_brain_arena_game(br)) return q3_brain_arena_task_goal(br, m, goal);
   if (!q3_brain_flag_game(br)) return Q3TaskGoal::items;
   switch (m.task.task) {
     case Q3Task::get_flag:
@@ -620,7 +630,9 @@ void q3_brain_task_line(Q3Brains& br, Q3Mind& m, std::string& kind, std::string&
     const char* kind;
     Names names;
   };
-  static constexpr std::array<Line, 10> kLines = {{
+  static constexpr std::array<Line, 12> kLines = {{
+      {Q3Task::attack_base, "attackingenemybase", Names::none},
+      {Q3Task::harvest, "harvesting", Names::none},
       {Q3Task::get_flag, "capturingflag", Names::none},
       {Q3Task::rush_base, "rushingbase", Names::none},
       {Q3Task::return_flag, "returningflag", Names::none},

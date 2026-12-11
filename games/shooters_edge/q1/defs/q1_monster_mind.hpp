@@ -20,9 +20,9 @@
 //   Quake II's rules run the scrag's test; the campaign's scrag keeps the usual one.
 // - **Hurt by another monster**: it turns on one of another kind (a rifleman on its own too).
 // - **Pain**: each kind its wait (most 1 s, the brute 1.5, the shambler 2, the vore 3) and its
-//   flinch (a scrag's only when 70 × a draw is within the blow, under Quake II's rules); a
-//   shambler above 400 health shrugs off half its blows; at the hardest skill every
-//   pain puts the next 5 s off.
+//   flinch, both rows of the roster (q1_monster_kinds.hpp); a scrag flinches only when 70 × a
+//   draw is within the blow, under Quake II's rules; a shambler above 400 health shrugs off half
+//   its blows; at the hardest skill every pain puts the next 5 s off.
 //
 // ge:summary Quake's monsters' decisions as any rules run them: ranges, sight, attacks, leaps
 // ge:keywords q1 monster-mind monster-ai cr_monsters remix real-ai check-attack attack-chance
@@ -34,6 +34,8 @@
 
 #include <cstdint>
 #include <string_view>
+
+#include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
 
 namespace shooters_edge::server::q1_mind {
 
@@ -156,17 +158,11 @@ struct Pain {
 inline constexpr float kShamblerStrong = 400;  // above this health a shambler may shrug a blow
 inline constexpr float kShamblerShrug = 0.5f;  // off, at this chance
 constexpr Pain pain_of(std::string_view classname) {
-  if (classname == "monster_ogre" || classname == "monster_ogre_marksman") return {1.5f, 4};
-  if (classname == "monster_wizard" || classname == "monster_fish") return {1, 2};
-  if (classname == "monster_shambler") return {2, 4};
-  if (classname == "monster_shalrath") return {3, 4};
-  if (classname == "monster_zombie") return {1, 0};
-  if (classname == "monster_army" || classname == "monster_dog" || classname == "monster_knight" ||
-      classname == "monster_demon1" || classname == "monster_enforcer" ||
-      classname == "monster_hell_knight")
-    return {1, 3};
-  return {};
+  const ge::classic::Q1MonsterKind* k = ge::classic::q1_monster(classname);
+  if (k == nullptr) return {};
+  return {k->pain_wait, k->pain_hold};
 }
+
 // Whether a blow is shrugged off: a strong shambler's, by one draw (taken for a shambler only).
 template <class Roll>
 bool shrugs(std::string_view classname, float health, Roll&& roll) {

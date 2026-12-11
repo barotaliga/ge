@@ -40,10 +40,17 @@ TEST(the_brains_weapon_rows_name_what_they_weigh) {
   const sv::Q3BrainArms arms = sv::q3_brain_arms();
   CHECK(!arms.keen_power.empty());
   std::set<std::string> names;
-  int keen = 0, jumps = 0, close = 0;
+  int keen = 0, jumps = 0, close = 0, chat_only = 0, lies = 0;
+  std::set<int32_t> clears;
   for (const sv::Q3BrainArm& a : arms.arms) {
-    CHECK(!a.weapon.empty() && !a.held.empty());
+    CHECK(!a.weapon.empty());
     CHECK(names.insert(a.weapon).second);
+    if (a.held.empty()) {  // named in chat only: never held, so never weighed
+      chat_only++;
+      CHECK(a.ammo.empty() && a.keen_above < 0 && a.opens == 0 && a.clears == 0 && !a.lies);
+    }
+    lies += a.lies ? 1 : 0;
+    if (a.clears > 0) CHECK(clears.insert(a.clears).second && !a.ammo.empty());
     CHECK(a.keenness >= 0 && a.keenness <= 100);
     if (a.keen_above >= 0) {
       keen++;
@@ -54,6 +61,7 @@ TEST(the_brains_weapon_rows_name_what_they_weigh) {
   }
   CHECK(keen == 7);
   CHECK(jumps == 1 && close == 1);
+  CHECK(chat_only == 1 && lies == 1 && (clears == std::set<int32_t>{1, 2, 3}));
   int camps = 0;
   for (const sv::Q3BrainArm& a : arms.arms) camps += a.camps ? 1 : 0;
   CHECK(camps == 3);
@@ -190,6 +198,38 @@ TEST(a_flag_games_leader_splits_its_team_by_the_flags) {
   CHECK((sv::q3_brain_flag_plan({1, 2}, -1, true, true, false) == Plan{{1, R::take}}));
 }
 
+// Team Arena's leader: with the one flag at the centre the nearest defend and the farthest go for
+// it; with the team holding it the rest keep near the carrier; with the enemy holding it nearly
+// all defend. In the obelisk games the farthest attack the enemy's obelisk or gather cubes, more
+// of them when the leader is bold.
+TEST(team_arenas_leader_splits_its_team_by_the_one_flag_and_the_obelisks) {
+  using R = sv::Q3FlagRole;
+  using Plan = std::vector<std::pair<int32_t, R>>;
+  const int32_t one_flag = gc::kQ3GameOneFlag, obelisk = gc::kQ3GameObelisk,
+                cubes = gc::kQ3GameHarvester;
+  CHECK(sv::q3_brain_arena_plan({4}, -1, obelisk, 0, false).empty());
+  CHECK((sv::q3_brain_arena_plan({1, 2}, -1, one_flag, 0, false) ==
+         Plan{{1, R::defend}, {2, R::take}}));
+  CHECK((sv::q3_brain_arena_plan({1, 2, 3}, -1, obelisk, 0, true) ==
+         Plan{{1, R::defend}, {2, R::attack}, {3, R::attack}}));
+  CHECK((sv::q3_brain_arena_plan({1, 2, 3, 4}, -1, cubes, 0, false) ==
+         Plan{{1, R::defend}, {2, R::defend}, {4, R::harvest}, {3, R::harvest}}));
+  // The team holds the flag, its carrier 3 among them: never told anything, the rest near it.
+  const Plan held = sv::q3_brain_arena_plan({1, 2, 3, 4, 5}, 3, one_flag, 1, false);
+  int escorts = 0;
+  for (const auto& [mate, role] : held) {
+    CHECK(mate != 3);
+    escorts += role == R::escort ? 1 : 0;
+  }
+  CHECK(escorts == 3);
+  // The enemy holds it: a bold leader sends the farthest to get it back.
+  CHECK((sv::q3_brain_arena_plan({1, 2, 3}, -1, one_flag, 2, true) ==
+         Plan{{1, R::defend}, {2, R::defend}, {3, R::give_back}}));
+  // Overload's plan never reads the one flag.
+  CHECK(sv::q3_brain_arena_plan({1, 2}, -1, obelisk, 2, false) ==
+        sv::q3_brain_arena_plan({1, 2}, -1, obelisk, 0, false));
+}
+
 // An ordered task is remembered and taken up again with five minutes on it; the line for what a
 // bot does names the task.
 TEST(a_bot_takes_its_last_order_up_again_and_says_what_it_does) {
@@ -214,8 +254,9 @@ TEST(a_bot_takes_its_last_order_up_again_and_says_what_it_does) {
   CHECK(kind == "camping");
 }
 
-// A button is shot with the first loaded weapon in the rows' opening order; none loaded: none.
-TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
+// A button is shot with the first loaded weapon in the rows' opening order, a mine with the first
+// loaded in their clearing order; none loaded: none.
+TEST(a_button_or_a_mine_is_shot_with_the_first_loaded_weapon_in_order) {
   std::unique_ptr<Armed> a = armed();
   auto give = [&a](int slot, int count) { a->m.inventory[static_cast<size_t>(slot)] = count; };
   auto number = [&a](const std::string& weapon) {
@@ -231,6 +272,15 @@ TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
   give(a->held("Machinegun"), 1);
   give(a->ammo("Machinegun"), 50);
   CHECK(sv::q3_brain_opening_weapon(a->br, a->m) == number("Machinegun"));
+  // A mine is set off with plasma first, then rockets, then the BFG, never a bullet.
+  CHECK(sv::q3_brain_clearing_weapon(a->br, a->m) == 0);
+  give(a->held("Rocket Launcher"), 1);
+  give(a->ammo("Rocket Launcher"), 5);
+  CHECK(sv::q3_brain_clearing_weapon(a->br, a->m) == number("Rocket Launcher"));
+  give(a->held("Plasma Gun"), 1);
+  CHECK(sv::q3_brain_clearing_weapon(a->br, a->m) == number("Rocket Launcher"));  // no cells
+  give(a->ammo("Plasma Gun"), 30);
+  CHECK(sv::q3_brain_clearing_weapon(a->br, a->m) == number("Plasma Gun"));
   int held = 0;
   for (const sv::Q3BrainHeld& h : a->br.arms.held) held += !h.item.empty() && h.below > 0 ? 1 : 0;
   CHECK(held == 2);

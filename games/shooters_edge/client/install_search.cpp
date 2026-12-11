@@ -191,7 +191,8 @@ std::string install_line(const FoundInstall& f, int n) {
 }
 
 void add_games_command(ge::console::Console& console, const std::vector<FoundInstall>& installs,
-                       std::string& ask) {
+                       std::string& ask, std::string& pack_ask, const std::string& playing_folder,
+                       const shooters_edge::menu::GameMenu& menu) {
   console.add_command("games",
                       "games: Lists the classic games found where this game was started or placed. "
                       "With a number, loads that one.",
@@ -212,6 +213,39 @@ void add_games_command(ge::console::Console& console, const std::vector<FoundIns
                           c.print(install_line(installs[i], static_cast<int>(i) + 1));
                       });
   console.set_command_related("games", "import");
+  console.add_command(
+      "gamedir",
+      "gamedir: Shows the game folder playing and the mods your game holds. With a folder's name "
+      "(gamedir fortress), plays that mod.",
+      [&ask, &pack_ask, &playing_folder, &menu](ge::console::Console& c,
+                                                const ge::console::Args& a) {
+        const std::string& at = menu.game();
+        std::string basedir, why;
+        const ge::classic::content::Profile* content =
+            at.empty() ? nullptr : played_install_of(at, &basedir, &why);
+        if (content == nullptr) {
+          c.print("No game is loaded. Load one first, then choose its mod.");
+          return;
+        }
+        const std::vector<std::string> mods = mods_of(basedir, *content);
+        if (a.size() < 2) {
+          c.print("Playing \"" +
+                  (playing_folder.empty() ? game_of(basedir, *content) : playing_folder) + "\".");
+          if (mods.empty()) c.print("No mods were found beside your game's own folder.");
+          for (const std::string& m : mods) c.print("  " + m);
+          return;
+        }
+        const std::string& want = a[1];
+        const bool own = want == game_of(basedir, *content);
+        if (!own && ge::classic::content::find_pack(*content, want) == nullptr &&
+            std::find(mods.begin(), mods.end(), want) == mods.end()) {
+          c.print("There is no mod \"" + want + "\" beside your game. Type gamedir to see them.");
+          return;
+        }
+        ask = at;
+        pack_ask = own ? std::string() : want;
+      });
+  console.set_command_related("gamedir", "games");
 }
 
 }  // namespace shooters_edge::client

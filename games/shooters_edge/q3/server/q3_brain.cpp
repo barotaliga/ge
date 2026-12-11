@@ -51,6 +51,10 @@ void chat_rows(Q3BrainArms& a) {
   names("Railgun", {gc::kQ3MeansRailgun}, "", "rail");
   names("Plasma Gun", {gc::kQ3MeansPlasma, gc::kQ3MeansPlasmaSplash}, "Plasmagun", "");
   names("BFG10K", {gc::kQ3MeansBfg, gc::kQ3MeansBfgSplash}, "", "bfg");
+  names("Nailgun", {gc::kQ3MeansNail}, "", "");
+  names("Chaingun", {gc::kQ3MeansChaingun}, "", "");
+  names("Prox Launcher", {gc::kQ3MeansProximityMine}, "Proximity Launcher", "");
+  names("Prox mine", {gc::kQ3MeansJuiced}, "", "");
   const auto place = [&a](int32_t means, std::string death) {
     Q3BrainFate& f = a.fates.emplace_back();
     f.means = means;
@@ -72,6 +76,12 @@ void chat_rows(Q3BrainArms& a) {
   telefrag.death = "death_telefrag";
   telefrag.kill = "kill_telefrag";
   telefrag.names_killer = true;
+  Q3BrainFate& blast = a.fates.emplace_back();  // said only when the chat has lines for it
+  blast.means = gc::kQ3MeansKamikaze;
+  blast.death = "death_kamikaze";
+  blast.kill = "kill_kamikaze";
+  blast.names_killer = true;
+  blast.said = "Kamikaze";
   a.busy_powers = {"item_quad", "item_haste", "item_invis", "item_regen", "item_flight"};
 }
 
@@ -108,13 +118,14 @@ Q3BrainArms q3_brain_arms() {
   gl.keen_above = 10;
   gl.keenness = 80;
   Q3BrainArm& rl = row("Rocket Launcher", "weapon_rocketlauncher", "ammo_rockets");
-  rl.opens = 6;
+  rl.opens = 8;
   rl.accuracy = kTraitAccuracyRocket;
   rl.skill = kTraitSkillRocket;
   rl.lobbed = rl.jumps = true;
   rl.keen_above = 5;
   rl.keenness = 90;
   rl.camps = true;
+  rl.clears = 2;
   Q3BrainArm& lg = row("Lightning Gun", "weapon_lightning", "ammo_lightning");
   lg.opens = 4;
   lg.accuracy = kTraitAccuracyLightning;
@@ -122,7 +133,7 @@ Q3BrainArms q3_brain_arms() {
   lg.keen_above = 50;
   lg.keenness = 90;
   Q3BrainArm& rg = row("Railgun", "weapon_railgun", "ammo_slugs");
-  rg.opens = 5;
+  rg.opens = 7;
   rg.accuracy = kTraitAccuracyRail;
   rg.line = true;
   rg.keen_above = 5;
@@ -134,16 +145,29 @@ Q3BrainArms q3_brain_arms() {
   pg.skill = kTraitSkillPlasma;
   pg.keen_above = 40;
   pg.keenness = 85;
+  pg.clears = 1;
   Q3BrainArm& bfg = row("BFG10K", "weapon_bfg", "ammo_bfg");
-  bfg.opens = 7;
+  bfg.opens = 9;
   bfg.accuracy = kTraitAccuracyBfg;
   bfg.skill = kTraitSkillBfg;
   bfg.lobbed = true;
   bfg.keen_above = 7;
   bfg.keenness = 100;
   bfg.camps = true;
+  bfg.clears = 3;
+  // Team Arena's weapons: fought with the general aim; the chaingun and the nailgun open buttons
+  // after the lightning gun.
+  row("Chaingun", "weapon_chaingun", "ammo_belt").opens = 5;
+  row("Nailgun", "weapon_nailgun", "ammo_nails").opens = 6;
+  row("Prox Launcher", "weapon_prox_launcher", "ammo_mines").lies = true;
+  // Named in chat only: a mine that stuck to its victim.
+  row("Prox mine", "", "");
   a.flags[0] = "Red Flag";
   a.flags[1] = "Blue Flag";
+  a.neutral_flag = "Neutral Flag";
+  a.obelisks = {"Red Obelisk", "Blue Obelisk", "Neutral Obelisk"};
+  a.blast = "holdable_kamikaze";
+  a.shield = "holdable_invulnerability";
   chat_rows(a);
   return a;
 }
@@ -259,6 +283,8 @@ bool learn_folder(Q3Brains& br) {
   br.keen_power_slot = item_slot(br, br.arms.keen_power);
   br.held_slots.clear();
   for (const Q3BrainHeld& h : br.arms.held) br.held_slots.push_back(item_slot(br, h.item));
+  br.blast_slot = item_slot(br, br.arms.blast);
+  br.shield_slot = item_slot(br, br.arms.shield);
   br.busy_slots.clear();
   for (const std::string& power : br.arms.busy_powers)
     br.busy_slots.push_back(item_slot(br, power));
@@ -372,11 +398,21 @@ void library_frame(Q3Brains& br, const Q3Server& s) {
 void read_holdings(Q3Brains& br, Q3Mind& m) {
   const gc::Q3PlayerState& ps = m.ps;
   std::fill(m.inventory.begin(), m.inventory.end(), 0);
-  const auto items = gc::q3_items();
+  const auto items = gc::q3_items(br.game != nullptr && br.game->set.team_arena);
+  const int32_t side = q3_brain_side(br, m);
   for (size_t i = 1; i < items.size(); ++i) {
     const gc::Q3Item& it = items[i];
     int32_t count = 0;
     switch (it.kind) {
+      case gc::kQ3ItemPersistantPowerup:
+        count = ps.stats[gc::kQ3StatPersistent] == static_cast<int32_t>(i) ? 1 : 0;
+        break;
+      case gc::kQ3ItemTeam:  // a flag held is its power; cubes are counted for its side's colour
+        if (it.tag > 0)
+          count = ps.powerups[it.tag] != 0 ? 1 : 0;
+        else if (side >= 0 && it.class_name == (side == 0 ? "item_redcube" : "item_bluecube"))
+          count = ps.generic1;
+        break;
       case gc::kQ3ItemWeapon:
         count = (ps.stats[gc::kQ3StatWeapons] >> it.tag) & 1;
         break;
@@ -400,10 +436,12 @@ void read_holdings(Q3Brains& br, Q3Mind& m) {
 }
 
 // What happened near the mind since it last looked: kills, a teleport's arrival, grenades to walk
-// round; its own player's event too.
+// round, mines and bodies in its way; its own player's event too.
 void read_events(Q3Brains& br, Q3Mind& m) {
   const Q3Game& g = *br.game;
   q3_bot_add_avoid_spot(m.move, {}, 0, kQ3AvoidClear);
+  m.mines.clear();
+  m.blast_body = -1;
   const float now = q3_brain_now(br);
   const auto read = [&br, &m, now](int32_t event, const gc::Q3EntityState& s) {
     switch (event) {
@@ -421,10 +459,13 @@ void read_events(Q3Brains& br, Q3Mind& m) {
         } else if (attacker == m.enemy && target == attacker) {
           m.enemy_suicide = true;
         }
+        q3_brain_one_flag_died(br, m, target);  // an enemy holding the one flag drops it
         break;
       }
       case gc::kQ3EvGlobalTeamSound:
         if (q3_brain_flag_game(br)) q3_brain_flag_call(br, m, s.event_parm);
+        if (br.game->set.game_type == gc::kQ3GameOneFlag)
+          q3_brain_one_flag_call(br, m, s.event_parm);
         break;
       case gc::kQ3EvPlayerTeleportIn:
         br.teleport_spot = {s.origin[0], s.origin[1], s.origin[2]};
@@ -443,6 +484,7 @@ void read_events(Q3Brains& br, Q3Mind& m) {
         q3_bot_add_avoid_spot(m.move, {e.s.pos.base[0], e.s.pos.base[1], e.s.pos.base[2]}, 160,
                               kQ3AvoidAlways);
     }
+    q3_brain_see_hazard(br, m, e);
     if (m.events_seen[static_cast<size_t>(n)] == e.event_time) continue;
     m.events_seen[static_cast<size_t>(n)] = e.event_time;
     const int32_t event = e.s.type > gc::kQ3KindEvents ? (e.s.type - gc::kQ3KindEvents) : e.s.event;
