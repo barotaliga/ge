@@ -31,7 +31,11 @@ constexpr float kNoteTop = 430, kFootTop = 450;
 constexpr float kNameTall = 44;      // a game's name picture, px of the 640 x 480 screen
 constexpr float kSmallSize = 0.75f;  // the game's small proportional capitals
 constexpr float kGap = 4;            // between a name and its edition
-constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
+// The two frames: the left one at the screen's edge, the right one eight short of the other edge,
+// two higher and five taller.
+constexpr float kFrameW = 256, kFrameTop = 78, kFrameTall = 329;
+constexpr ui::Rect kFrameLeft{0, kFrameTop, kFrameW, kFrameTall};
+constexpr ui::Rect kFrameRight{kScreenW - kFrameW - 8, kFrameTop - 2, kFrameW, kFrameTall + 5};
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kWhite = ui::hex(0xffffff), kDarkRed = ui::hex(0x800000);
