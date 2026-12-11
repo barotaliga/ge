@@ -2,7 +2,8 @@
 // build's steps, begun and finished, resized, read back, timed and marked stale.
 //
 // ge:summary The world built and kept: build steps, targets, resize, time, stale, the accessors
-// ge:keywords world-draw begin_world finish_world build_step resize_world time_refresh world_stale hear_worlds_on set_world_hdr
+// ge:keywords world-draw begin_world finish_world build_step resize_world time_refresh world_stale
+// ge:keywords hear_worlds_on set_world_hdr
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/xray.hpp"

@@ -1,8 +1,9 @@
 // The team chat's codes (team_chat.hpp): a line's percent codes filled from the player's status,
-// place and aim, the weapons held and needed, and the fun characters.
+// place and aim, and the weapons held and needed.
 //
-// ge:summary The team chat's codes: percent codes filled, weapons held and needed, fun characters
-// ge:keywords team-chat fill_team_codes percent-codes needed_count held_weapon_words fun_characters
+// ge:summary The team chat's codes: percent codes filled, weapons held and needed
+// ge:keywords team-chat fill_team_codes percent-codes needed_count held_weapon_words
+// ge:keywords hand_weapon_word
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/game_values.hpp"
@@ -173,9 +174,6 @@ std::string need(const con::Console& c, const hud::Status& s) {
 }  // namespace detail::team_chat
 
 namespace {
-
-// Glyphs of the classic 16x16 font sheet (team-messages facts, porting/).
-constexpr char kGoldOpen = 0x10, kGoldClose = 0x11;
 
 constexpr double kDeathPlace_s = 5;  // %L names where the player died for this long
 
@@ -359,31 +357,6 @@ std::string fit(const std::string& t, size_t width, char align) {
   return t + std::string(pad, ' ');
 }
 
-// The fun pairs: the letter after a `$` and the glyph of the game's font it stands for (the
-// coloured dots, the bar's pieces, the brackets, the arrows); `$$` and `$^` are the signs
-// themselves. A digit is the font's second set of digits (`kFunDigits` on).
-struct FunPair {
-  char letter;
-  int glyph;
-};
-
-constexpr FunPair kFunPairs[] = {
-    {'\\', 0x0D}, {':', 0x0A}, {'[', kGoldOpen}, {']', kGoldClose}, {'G', 0x86}, {'R', 0x87},
-    {'Y', 0x88},  {'B', 0x89}, {'W', 0x84},      {'(', 0x80},       {'=', 0x81}, {')', 0x82},
-    {'a', 0x83},  {'b', 0x8B}, {'c', 0x8D},      {'d', 0x8D},       {'<', 0x1D}, {'-', 0x1E},
-    {'>', 0x1F},  {',', 0x1C}, {'.', 0x9C},      {'$', '$'},        {'^', '^'},
-};
-
-constexpr int kFunDigits = 0x12;
-
-// The glyph a fun pair selects, -1 when `ch` after a `$` names none.
-int fun_glyph(char ch) {
-  if (ch >= '0' && ch <= '9') return kFunDigits + (ch - '0');
-  for (const FunPair& pair : kFunPairs)
-    if (pair.letter == ch) return pair.glyph;
-  return -1;
-}
-
 }  // namespace
 
 int needed_count(const con::Console& c, const hud::Status& s, bool rl) {
@@ -460,37 +433,6 @@ std::string fill_team_codes(const con::Console& con, const TeamChat& chat, std::
     }
     out += sized ? fit(got, width, align) : got;
     i = at + code.size() - 1;
-  }
-  return out;
-}
-
-std::string fun_characters(std::string_view text, bool chat) {
-  std::string out;
-  out.reserve(text.size());
-  for (size_t i = 0; i < text.size(); ++i) {
-    const char ch = text[i];
-    if (ch == '$' && i + 1 < text.size()) {
-      const char next = text[i + 1];
-      if (next == 'x') {
-        const int hi = i + 2 < text.size() ? ge::classic::protocol::hex_value(text[i + 2]) : -1;
-        const int lo = i + 3 < text.size() ? ge::classic::protocol::hex_value(text[i + 3]) : -1;
-        if (hi >= 0 && lo >= 0) {
-          const int b = hi * 16 + lo;
-          out += b == 0 ? ' ' : static_cast<char>(b);
-          i += 3;
-          continue;
-        }
-      } else if (const int g = fun_glyph(next); g >= 0) {
-        out += static_cast<char>(g);
-        ++i;
-        continue;
-      }
-    } else if (!chat && ch == '^' && i + 1 < text.size() && text[i + 1] != ' ') {
-      out += static_cast<char>(static_cast<unsigned char>(text[i + 1]) | 0x80u);
-      ++i;
-      continue;
-    }
-    out += ch;
   }
   return out;
 }

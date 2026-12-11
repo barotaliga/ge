@@ -2,7 +2,8 @@
 // rest made from the player's status, the team's, a demo's and a spectator's events.
 //
 // ge:summary The team chat's canned messages and its events
-// ge:keywords team-chat team_message canned report lost enemypwr team_event demo_event spectate_event carries_flag flooding
+// ge:keywords team-chat team_message canned report lost enemypwr team_event demo_event
+// ge:keywords spectate_event carries_flag flooding
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/game_values.hpp"

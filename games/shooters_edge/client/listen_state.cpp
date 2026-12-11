@@ -2,7 +2,8 @@
 // area bits, missiles, and entities' and globals' fields by name.
 //
 // ge:summary The listen server read by the window: player state, missiles, fields by name
-// ge:keywords listen-server player_state missiles_of field_named global_named area-bits aim_turn_points
+// ge:keywords listen-server player_state missiles_of field_named global_named area-bits
+// ge:keywords aim_turn_points
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "prof/zones.hpp"

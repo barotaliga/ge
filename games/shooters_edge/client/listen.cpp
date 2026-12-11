@@ -2,7 +2,8 @@
 // changed and stopped, the campaign begun, and each frame run.
 //
 // ge:summary The listen server: the mod server and its local player, maps loaded and changed
-// ge:keywords listen-server listen_frame listen_advance load_named_map baseline_progs forced-view listen_start listen_change
+// ge:keywords listen-server listen_frame listen_advance load_named_map baseline_progs forced-view
+// ge:keywords listen_start listen_change
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/listen.hpp"

@@ -1,7 +1,8 @@
 // What flies in the world's effects (world_fx.hpp): the monsters' missiles, the eye's aim turning,
 // the pieces of a body bleeding, Quake II's flies, and the missiles' trails, glows and lights.
 //
-// ge:summary The world's effects of what flies: monsters' missiles, gibs bleeding, trails, rocket lights
+// ge:summary The world's effects of what flies: monsters' missiles, gibs bleeding, trails, rocket
+// ge:summary lights
 // ge:keywords world-fx monster_missiles missiles trails rocket-glow haze bleeding gibs flies
 // ge:skill render shooter
 #include "brush/srgb.hpp"

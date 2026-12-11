@@ -2,8 +2,10 @@
 // their lights, the beams and the bolt's chain, the marks' glow, sparks and sprites, the powers'
 // glows, the screen and the limp bodies' world.
 //
-// ge:summary The world's effects that fade: flashes, blast lights, beams, mark glows, sprites, power glows
-// ge:keywords world-fx lights monster-flash blast-light beams bolt-chain mark-glow sprites power-glow ragdoll-world
+// ge:summary The world's effects that fade: flashes, blast lights, beams, mark glows, sprites,
+// ge:summary power glows
+// ge:keywords world-fx lights monster-flash blast-light beams bolt-chain mark-glow sprites
+// ge:keywords power-glow ragdoll-world
 // ge:skill render shooter
 #include "brush/srgb.hpp"
 #include "shooters_edge/client/world_fx.hpp"

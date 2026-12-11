@@ -2,8 +2,10 @@
 // weapons balanced and the pools laid, the remix's packs opened, the monsters swapped, a remixed
 // map loaded.
 //
-// ge:summary Classic remix's map: the entity text rewritten, weapons balanced, monsters, the map loaded
-// ge:keywords remix remix_entities entity-text spawnflags balance-weapons pools remix_monsters load_remixed_map open_remix
+// ge:summary Classic remix's map: the entity text rewritten, weapons balanced, monsters, the map
+// ge:summary loaded
+// ge:keywords remix remix_entities entity-text spawnflags balance-weapons pools remix_monsters
+// ge:keywords load_remixed_map open_remix
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #include "shooters_edge/client/remix.hpp"

@@ -2,7 +2,8 @@
 // shadowed, glowing) and encoded.
 //
 // ge:summary The window's models: created, prepared each frame and drawn
-// ge:keywords world-models create_models prepare_models encode_models bubbles r_bubbles_share shells hologram glow-discs
+// ge:keywords world-models create_models prepare_models encode_models bubbles r_bubbles_share
+// ge:keywords shells hologram glow-discs
 // ge:skill render shooter morph
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/client_module.hpp"

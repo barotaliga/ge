@@ -2,7 +2,8 @@
 // picture, and the whole frame drawn pass by pass.
 //
 // ge:summary The world's frame: sky, fog, x-ray, the classic picture, every pass drawn
-// ge:keywords world-draw draw_world dress_world_sky world_fog players-xray classic-picture world_sun
+// ge:keywords world-draw draw_world dress_world_sky world_fog players-xray classic-picture
+// ge:keywords world_sun
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/xray.hpp"

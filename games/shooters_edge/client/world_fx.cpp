@@ -1,8 +1,10 @@
 // The world's effects (world_fx.hpp): each frame's step through its stages; the models eased and
 // placed, the explosions, the players' warps; the held weapons' fire; the marks pressed.
 //
-// ge:summary The world's effects each frame: the stages in order, models, explosions, warps, held fire
-// ge:keywords world-fx step_fx explosions warps lerp-models holograms held-fire fire_held glow_mark player_dust fx_switches
+// ge:summary The world's effects each frame: the stages in order, models, explosions, warps, held
+// ge:summary fire
+// ge:keywords world-fx step_fx explosions warps lerp-models holograms held-fire fire_held glow_mark
+// ge:keywords player_dust fx_switches
 // ge:skill render shooter
 #include "shooters_edge/client/world_fx.hpp"
 #include "brush/srgb.hpp"

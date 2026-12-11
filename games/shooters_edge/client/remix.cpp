@@ -2,7 +2,8 @@
 // what is worn of which game, the lines told and the held weapons worn.
 //
 // ge:summary Classic remix: the cr_ settings, the two-full-games check, what is worn
-// ge:keywords remix cr_enabled cr_items remix_check worn_arsenal remix_dress tell_remix load_worn_held
+// ge:keywords remix cr_enabled cr_items remix_check worn_arsenal remix_dress tell_remix
+// ge:keywords load_worn_held
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #include "shooters_edge/client/remix.hpp"

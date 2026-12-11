@@ -1,8 +1,9 @@
-// The team chat (team_chat.hpp): the commands and settings it adds and each frame's watch for
-// what to say.
+// The team chat (team_chat.hpp): the fun characters, the commands and settings it adds and each
+// frame's watch for what to say.
 //
 // ge:summary The team chat: its commands and settings, and each frame's watch
-// ge:keywords team-chat add_team_chat team_frame cl_timer f_newmap f_spawn f_death f_respawn
+// ge:keywords team-chat add_team_chat team_frame fun_characters fun-characters cl_timer f_newmap
+// ge:keywords f_spawn f_death f_respawn
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/team_chat.hpp"
@@ -221,6 +222,31 @@ std::string picked_up(const hud::Status& was, const hud::Status& now) {
   return {};
 }
 
+// The fun pairs: the letter after a `$` and the glyph of the game's font it stands for (the
+// coloured dots, the bar's pieces, the brackets, the arrows); `$$` and `$^` are the signs
+// themselves. A digit is the font's second set of digits (`kFunDigits` on).
+struct FunPair {
+  char letter;
+  int glyph;
+};
+
+constexpr FunPair kFunPairs[] = {
+    {'\\', 0x0D}, {':', 0x0A}, {'[', kGoldOpen}, {']', kGoldClose}, {'G', 0x86}, {'R', 0x87},
+    {'Y', 0x88},  {'B', 0x89}, {'W', 0x84},      {'(', 0x80},       {'=', 0x81}, {')', 0x82},
+    {'a', 0x83},  {'b', 0x8B}, {'c', 0x8D},      {'d', 0x8D},       {'<', 0x1D}, {'-', 0x1E},
+    {'>', 0x1F},  {',', 0x1C}, {'.', 0x9C},      {'$', '$'},        {'^', '^'},
+};
+
+constexpr int kFunDigits = 0x12;
+
+// The glyph a fun pair selects, -1 when `ch` after a `$` names none.
+int fun_glyph(char ch) {
+  if (ch >= '0' && ch <= '9') return kFunDigits + (ch - '0');
+  for (const FunPair& pair : kFunPairs)
+    if (pair.letter == ch) return pair.glyph;
+  return -1;
+}
+
 double number_text_of(const std::string& t) {
   double x = 0;
   return con::parse_number(t, x) ? x : 0;
@@ -255,6 +281,37 @@ bool flooding(const con::Console& c, TeamChat& chat) {
 }
 
 }  // namespace
+
+std::string fun_characters(std::string_view text, bool chat) {
+  std::string out;
+  out.reserve(text.size());
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char ch = text[i];
+    if (ch == '$' && i + 1 < text.size()) {
+      const char next = text[i + 1];
+      if (next == 'x') {
+        const int hi = i + 2 < text.size() ? ge::classic::protocol::hex_value(text[i + 2]) : -1;
+        const int lo = i + 3 < text.size() ? ge::classic::protocol::hex_value(text[i + 3]) : -1;
+        if (hi >= 0 && lo >= 0) {
+          const int b = hi * 16 + lo;
+          out += b == 0 ? ' ' : static_cast<char>(b);
+          i += 3;
+          continue;
+        }
+      } else if (const int g = fun_glyph(next); g >= 0) {
+        out += static_cast<char>(g);
+        ++i;
+        continue;
+      }
+    } else if (!chat && ch == '^' && i + 1 < text.size() && text[i + 1] != ' ') {
+      out += static_cast<char>(static_cast<unsigned char>(text[i + 1]) | 0x80u);
+      ++i;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
 
 void add_team_chat(con::Console& c, TeamChat& chat) {
   add_team_macros(c, chat);  // $health, $bestweapon, $location and the rest (team_macros.hpp)

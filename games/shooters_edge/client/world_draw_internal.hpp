@@ -3,7 +3,7 @@
 // part of the API: world_draw.hpp is.
 //
 // ge:summary The world's draw state and helpers shared by its files
-// ge:keywords world-draw internal WorldDraw WorldRead
+// ge:keywords world-draw internal world-draw-state world-read
 // ge:skill render brush shooter
 #pragma once
 

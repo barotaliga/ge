@@ -32,6 +32,9 @@ namespace con = ge::console;
 
 namespace detail::team_chat {
 
+// Glyphs of the classic 16x16 font sheet (team-messages facts, porting/).
+constexpr char kGoldOpen = 0x10, kGoldClose = 0x11;
+
 std::string word(const con::Console& c, std::string_view name);
 
 double number(const con::Console& c, std::string_view name);

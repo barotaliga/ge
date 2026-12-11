@@ -3,7 +3,8 @@
 // casters.
 //
 // ge:summary The window's models placed: entities, worn pictures, brushes, bodies, shadow casters
-// ge:keywords world-models place_models place_returning hologram drawn_kind worn filtered_models body_triangles shadow_casters
+// ge:keywords world-models place_models place_returning hologram drawn_kind worn filtered_models
+// ge:keywords body_triangles shadow_casters
 // ge:skill render shooter morph
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/world_models.hpp"

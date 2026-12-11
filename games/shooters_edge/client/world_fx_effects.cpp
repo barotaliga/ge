@@ -2,7 +2,8 @@
 // teleport's flare, lava, a beam's end, and the named temporary entities of each game.
 //
 // ge:summary The world's effects of the server's events: hits, holes, blood, beams, named entities
-// ge:keywords world-fx effects gunshot spike bullet-holes blood teleport lava beam te_railtrail temp-entities
+// ge:keywords world-fx effects gunshot spike bullet-holes blood teleport lava beam te_railtrail
+// ge:keywords temp-entities
 // ge:skill render shooter
 #include "brush/srgb.hpp"
 #include "shooters_edge/client/world_fx.hpp"

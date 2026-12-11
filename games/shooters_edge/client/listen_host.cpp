@@ -2,8 +2,10 @@
 // taken in, the match closed and caught up, logins opened, a map started, the campaign's maps,
 // entry and companions, the door to other players.
 //
-// ge:summary The listen server's host side: events taken, a map started, the campaign and its companions
-// ge:keywords listen-server take_events start_map campaign_map seat_companion open_logins catch_up close_door
+// ge:summary The listen server's host side: events taken, a map started, the campaign and its
+// ge:summary companions
+// ge:keywords listen-server take_events start_map campaign_map seat_companion open_logins catch_up
+// ge:keywords close_door
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "prof/zones.hpp"

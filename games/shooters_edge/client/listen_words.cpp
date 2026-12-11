@@ -1,8 +1,10 @@
 // The listen server's settings and words (listen.hpp): its options read, cheats, the lobby, the
 // rules' and the campaign's words, admin lines, the voice and the microphone.
 //
-// ge:summary The listen server's settings and words: options, lobby, rules and campaign words, voice
-// ge:keywords listen-server listen_setting listen_lobby listen_say listen_rules_word listen_campaign_word listen_admin listen_mic
+// ge:summary The listen server's settings and words: options, lobby, rules and campaign words,
+// ge:summary voice
+// ge:keywords listen-server listen_setting listen_lobby listen_say listen_rules_word
+// ge:keywords listen_campaign_word listen_admin listen_mic
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "prof/zones.hpp"
