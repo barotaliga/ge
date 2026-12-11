@@ -48,6 +48,20 @@ constexpr std::array<wgpu::FeatureName, kFeatureCount> kFeatureNames = {
     wgpu::FeatureName::ChromiumExperimentalSamplingResourceTable,
 #endif
     wgpu::FeatureName::SubgroupSizeControl,
+// The native side path's hand-over, in the memory and fence each platform's native API shares.
+#if defined(__EMSCRIPTEN__)
+    wgpu::FeatureName{},
+    wgpu::FeatureName{},
+#elif defined(__APPLE__)
+    wgpu::FeatureName::SharedTextureMemoryIOSurface,
+    wgpu::FeatureName::SharedFenceMTLSharedEvent,
+#elif defined(_WIN32)
+    wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle,
+    wgpu::FeatureName::SharedFenceDXGISharedHandle,
+#else
+    wgpu::FeatureName::SharedTextureMemoryOpaqueFD,
+    wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD,
+#endif
 };
 
 std::string_view backend_name(wgpu::BackendType b) {
@@ -174,6 +188,8 @@ std::string_view feature_name(Feature f) {
       "transient-attachments",
       "resource-table",
       "subgroup-size-control",
+      "shared-texture",
+      "shared-fence",
   };
   const int i = static_cast<int>(f);
   return i >= 0 && i < kFeatureCount ? kNames[i] : "unknown";
@@ -223,6 +239,8 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options) {
   dev->report.driver = to_string(info.description);
   dev->report.backend = std::string(backend_name(info.backendType));
   dev->report.software = info.adapterType == wgpu::AdapterType::CPU;
+  dev->report.vendor_id = info.vendorID;
+  dev->report.device_id = info.deviceID;
   dev->adapter.GetLimits(&dev->limits);
 
   std::vector<wgpu::FeatureName> wanted;

@@ -131,3 +131,20 @@ lee are calm while the arrows bend at their edges. Read the `waves` lab's tables
 keeps nearly all of the asked Hs, the series measures it within a few per cent, and the
 surfaces show short-crested bands across the wind with no single stripe. The `fetch` lab's lee
 must be rougher than its windward shore.
+
+## Rules learned
+
+Promoted from the lessons (`skill-reflection`): each held once in a real change, now always true.
+
+- A lake reads as water only when it mirrors the scene; a sky-only reflection is a white sheet.
+- A line of impulse rings is Kelvin's wake only if its short diverging waves are kept.
+- A waterfall's curtain reads white only when it is lit as a scatterer, not as a face.
+- The lapping reads the whole sea (Sample::hs), not the laid band's surface.
+- A small lake lays no waves under the default Lay; a game repo's lake keeps them to 0.25 m.
+- A flash must not be reprojected into the frames after it.
+- Dirty water under a murky preset is one flat colour; pick the look, then add the specks.
+- Opaque water looked down on shows no crater and no rings; put the camera low.
+- Rain's rings show only within a few metres and only where the water mirrors the sky.
+- A surface's night cooling must fade after sunrise, not stop at it.
+- Slow a water by its own clock (WaterDraw::pace), and keep the wakes on the real one.
+- A water underside drawn physically reads as glass; draw the two surfaces a player knows.

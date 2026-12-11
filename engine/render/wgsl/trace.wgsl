@@ -129,9 +129,14 @@ fn trace_inverse(d: vec3f) -> vec3f {
 
 // Whether anything (the world or a body) lies along the ray within (t_min, t_max).
 fn trace_any(o: vec3f, d: vec3f, t_min: f32, t_max: f32) -> bool {
-  for (var i = 0u; i < trace_info.bodies; i++) {
-    if (trace_capsule(trace_bodies[i], o, d, t_min, t_max) < kTraceMiss) {
-      return true;
+  // Guarded by a test every ray passes: the software adapter (lavapipe) otherwise runs this loop
+  // with no lanes active (all of them left the shader early) and its read of the bodies
+  // follows a null buffer pointer.
+  if (t_max > t_min) {
+    for (var i = 0u; i < trace_info.bodies; i++) {
+      if (trace_capsule(trace_bodies[i], o, d, t_min, t_max) < kTraceMiss) {
+        return true;
+      }
     }
   }
   let inv = trace_inverse(d);
@@ -169,15 +174,20 @@ fn trace_nearest(o: vec3f, d: vec3f, t_min: f32, t_max_in: f32) -> TraceHit {
   var hit = TraceHit(kTraceMiss, vec3f(0.0, 1.0, 0.0), false);
   var t_max = t_max_in;
   var best_tri = 0xffffffffu;
-  for (var i = 0u; i < trace_info.bodies; i++) {
-    let t = trace_capsule(trace_bodies[i], o, d, t_min, t_max);
-    if (t < t_max) {
-      t_max = t;
-      let c = trace_bodies[i];
-      let ba = c.b.xyz - c.a.xyz;
-      let p = o + d * t - c.a.xyz;
-      let h = clamp(dot(p, ba) / max(dot(ba, ba), 1e-12), 0.0, 1.0);
-      hit = TraceHit(t, normalize(p - ba * h), true);
+  // Guarded by a test every ray passes: the software adapter (lavapipe) otherwise runs this loop
+  // with no lanes active (all of them left the shader early) and its read of the bodies
+  // follows a null buffer pointer.
+  if (t_max > t_min) {
+    for (var i = 0u; i < trace_info.bodies; i++) {
+      let t = trace_capsule(trace_bodies[i], o, d, t_min, t_max);
+      if (t < t_max) {
+        t_max = t;
+        let c = trace_bodies[i];
+        let ba = c.b.xyz - c.a.xyz;
+        let p = o + d * t - c.a.xyz;
+        let h = clamp(dot(p, ba) / max(dot(ba, ba), 1e-12), 0.0, 1.0);
+        hit = TraceHit(t, normalize(p - ba * h), true);
+      }
     }
   }
   let inv = trace_inverse(d);

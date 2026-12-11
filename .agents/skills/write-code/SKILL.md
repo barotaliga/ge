@@ -47,6 +47,8 @@ source is written, commented and tagged as if it had been written here first:
   new file with its own `ge:` tags and test line, and in a PR of its own: a split changes no
   behaviour and moves no golden or digest. How to split one is the `split-big-files` skill, which the check and the size hook
   (`tools/size-guard.mjs`, after every Edit or Write) name.
+  A game repo's cap is `ge doctor`'s (`kLineAdvice`, `kLineCap` in `engine/cli/doctor.cpp`): the
+  numbers change in both places at once.
 - **Headers declare the whole API with comments.** Small hot math is `inline` in the
   header. Everything else is declared in `.hpp` and defined in `.cpp`.
 - **Names**: `snake_case` for files, functions and variables; `PascalCase` for types;
@@ -82,7 +84,9 @@ leading comment with a block of `ge:` lines, which `make index` turns into
 | `ge:skill` | yes | The skill(s) that own the subject, space-separated; each must exist. A file in `genres/<name>/` or `kits/<name>/` names `<name>` first (`tools/check-plugins.mjs`). |
 | `ge:test` | when one exists | The test file(s) that hold it; each must exist. |
 
-- Use `#` instead of `//` in shell scripts. Tags must sit in the first 60 lines.
+- Use `#` instead of `//` in shell scripts. Tags must sit in the first 60 lines
+  (`SCAN_LINES` in `tools/agents-index.mjs`): a header comment that grows past them loses its
+  last tags ("missing ge:skill"), so shorten a paragraph above the block, never reorder the tags.
 - A tag line stays within 100 columns. Wrap by repeating the tag: repeated tags' values are
   joined. `.clang-format`'s `CommentPragmas` keeps `make fmt` from reflowing a `ge:` line (it used
   to wrap an over-long `ge:keywords` line into an untagged comment, pull the next tag up into it,
@@ -119,6 +123,33 @@ files alone. When a search misses, add the word you tried to the right file's `g
   ejected bot PRs from the queue twice.
 - **Errors are prompts.** A message names what failed, where, and the next action
   (`docs/architecture.md` § Diagnostics).
+
+## What the other compilers refuse
+
+Precheck is GCC on Linux; the macOS (Apple Clang), Windows (MSVC `/W4 /WX`) and web (Emscripten)
+rows run on main only, so what they refuse lands green and stops main a merge later. Write it
+their way from the start:
+
+- **Include every standard header a file uses.** GCC's headers and Apple's libc++ pull in
+  `<cstdlib>`, `<algorithm>` and `<cmath>` through others; Emscripten's libc++, Linux Clang and
+  MSVC do not. A library newly linked into a web target: `cmake --build build/web --target <lib>
+  -- -k 0` lists every such file at once.
+- **No `std::from_chars` into a `double`** (deleted in Apple's libc++): check the characters, then
+  `strtod`. **No helper named like a standard algorithm** (`distance`): MSVC's ADL picks `std::`'s.
+- **A float is no condition**: `scale == 0`, never `!scale` (Apple Clang's `-Wfloat-conversion`).
+- **GCC's `-Wconversion` is the strict one the other way**: `0.004f * float(i)` for an `int` `i`,
+  `static_cast<double>(n)` for a 64-bit count into a double; Apple Clang passes both, the queue's
+  GCC row ejects them. GCC 13's `-Wdangling-reference` fails a `const T&` bound to a call given a
+  temporary.
+- **MSVC's C4244 and C4611**: give a value its type (`std::exchange(b, uint8_t{0})`, float
+  literals, above); `setjmp` needs `#pragma warning(disable : 4611)` round its one function.
+- **An aggregate member skipped in a designated initializer has a default** (`Filter filter{};`):
+  GCC's `-Wmissing-field-initializers` fails it, Clang says nothing.
+- **A lambda's locals are named apart from the enclosing ones**: GCC's `-Wshadow` fails what Apple
+  Clang passes without `-Wshadow-all`.
+- Before marking ready a PR that adds whole files, pass them through the container's clang with
+  the tree's flags (`make clang-syntax BASE=origin/main`); a PR that fears Windows takes the
+  `full-ci` label.
 
 ## Comments
 

@@ -69,6 +69,7 @@ void run(ge::lab::Lab& lab) {
     return;
   }
   lab.note("adapter: " + gpu::adapter_line(*device));
+  lab.note("native side path: " + gpu::native_line(gpu::modern_inputs(*device).native));
   lab.table(verdicts("This machine's verdicts", {"here"}, {gpu::modern_inputs(*device)}),
             Det::measured);
   for (const std::string& l : gpu::modern_lines(gpu::modern_inputs(*device))) lab.note(l);

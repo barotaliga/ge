@@ -164,9 +164,16 @@ with `--check-digests=tests/labs_digests.txt`, and restore.
 **Names the tools take.** `tools/check-libm.sh` matches an unqualified `log(`, `exp(`, `pow(`,
 `sin(`... in code and in strings, so no function of ours is named after a transcendental (the log
 channel's writer is `output::log_on`) and a chart label spells "log scale" in words. The runner owns
-`--out`, `--tag`, `--compare`, `--diff*`, `--repeat`, `--smoke`, `--all`, `--shard`,
+`--out`, `--tag`, `--compare`, `--diff*`, `--repeat`, `--smoke`, `--all`, `--shard`, `--timing`,
 `--check-digests`, `--write-digests`, `--quiet` and `--debug` (`labs --help`); a lab's own flag of
 one of those names is shadowed, so name it something else (`--timings`).
+
+**What the smoke pass costs.** `labs --all --smoke --timing=<file>` writes each lab's wall time (one
+TSV row a lab: lab, kind, owner, runs, seconds) and prints the five slowest. Every `labs_smoke_N`
+slice writes `build/<preset>/lab-times/labs_smoke_N.tsv`, and CI keeps the folder as the
+`lab-times-*` artifact of each test row: read it before cutting or slimming a lab, and quote the
+lab's seconds before and after in the PR. A lab whose feature is done and whose promise a test
+holds gets `smoke` `"off"` (`kNoSmoke`): CI skips it and its digest file goes (`lean-tests` skill).
 
 **Registration lives in the executable.** `GE_LAB(spec)` registers from a static constructor, and the
 linker drops an unreferenced object from a static library, so a lab in a library vanishes with no
@@ -175,6 +182,44 @@ error. Lab files and the helpers they share live in `engine/lab/labs/`, `genres/
 
 **Reading a run back** takes its shots from that run's `report.json`, never the directory listing:
 `previews/<id>/` keeps an older run's files.
+
+## How a lab goes right
+
+What earlier labs got wrong, kept as rules:
+
+- **Script on whole frames.** A scripted event fires on a frame index (`(i - 36) % 66 == 0`),
+  never by comparing accumulated float time, which can skip it and every one after. A scan of
+  where something happens moves its start in steps finer than one command's travel, or every run
+  meets the event at one phase of a command. A thing thrown on one frame and seen lying on a later
+  one runs the frames between, over a floor where it can land.
+- **One clock a source.** Never shift a float clock far away to keep sources apart (at 2e6 a
+  float steps 0.25 s): tag each sample with its source. When a ranking surprises you, print raw
+  samples before trusting it.
+- **A line of sight from inside a wall reads clear**: clear only when `fraction >= 1 &&
+  !start_solid && !all_solid`, and ask for room round a camera.
+- **Stage the moment** in a scenario rather than hoping a bot reaches it; a run's moments step one
+  run and shoot in order. A view resets what earlier views of the same world set (power-ups,
+  lights) before it is drawn.
+- **Before and after**: draw each state a dozen frames before reading it back (the temporal
+  resolve carries the last one in), and judge a local effect from a DIFFERENCE picture plus a
+  99th-percentile metric. Before keeping a new input to a pass (casters, a light), measure the
+  frame's difference: no change, no code.
+- **Pictures that read at every scale**: thousands of lines are summed into a count and colour
+  (opacity by log count against the 99th percentile), never alpha-blended one by one; a CPU plan
+  shades a detail only at eight pixels or more to its period, else shoot a close-up. A subsystem
+  with nothing to draw (collision) is pictured from its answers to a query a pixel. A fit of one
+  model on another is judged on the CPU, orthographic, flat lit, the old part as a wire ghost.
+- **A GPU cost lab** waits for each frame's work (`OnSubmittedWorkDone`), warms about 30 frames,
+  and toggles the feature's settings between timed runs in one process (runs differ by 10 %).
+- **A GPU lab's digest is the same with and without an adapter**: run `GE_GPU_OFF=1 ge digest
+  <lab>` beside the plain one; the placeholders give the same ids in the same order, and a number
+  read off pixels is `Det::measured`.
+- **The runner owns `--log` and `--out`**: a lab's own flags take other names (`--file`,
+  `--after`). A plugin runner traced each step takes an optional per-step hook the lab fills;
+  empty, the run and its digests are unchanged.
+- **A few digests without the whole build**: build `labs` alone and run `labs <lab> --smoke
+  --check-digests=tests/digests`; a caption or an axis label moves a digest too, so show
+  `--tag=before`/`--compare=before` before rewriting one.
 
 ## Kinds still to build
 

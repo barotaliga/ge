@@ -7,4 +7,17 @@ if(GE_GPU)
   add_library(ge_gpu STATIC ${GE_GPU_SOURCES})
   target_link_libraries(ge_gpu PUBLIC ge_core ge_shader dawn::webgpu_dawn)
   ge_embed_wgsl(ge_gpu engine/gpu/test_scene.wgsl)
+  # The native side path (engine/gpu/native, M105m): its Vulkan probe and device where the Vulkan headers are
+  # found (the loader is opened at run time, so nothing is linked); without them it answers that
+  # it was not built.
+  target_sources(ge_gpu PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_probe.cpp
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side.cpp)
+  find_path(GE_VULKAN_INCLUDE vulkan/vulkan_core.h)
+  if(GE_VULKAN_INCLUDE AND NOT EMSCRIPTEN)
+    target_include_directories(ge_gpu SYSTEM PRIVATE ${GE_VULKAN_INCLUDE})
+    target_compile_definitions(ge_gpu PRIVATE GE_GPU_NATIVE_VULKAN=1)
+    if(NOT WIN32)
+      target_link_libraries(ge_gpu PRIVATE ${CMAKE_DL_LIBS})
+    endif()
+  endif()
 endif()

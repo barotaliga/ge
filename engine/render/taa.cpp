@@ -18,7 +18,7 @@ namespace {
 // taa.wgsl's `TaaParams`.
 struct Params {
   float output[4];  // width, height, 1/width, 1/height
-  float blend[4];   // alpha, clip gamma, blocks (1), edge (2) or temporal (0), 0
+  float blend[4];   // alpha, clip gamma, blocks (1), edge (2), temporal FSR (3) or TAA-U (0), 0
 };
 
 double halton(uint32_t i, uint32_t base) {
@@ -52,10 +52,10 @@ uint32_t taa_render_size(uint32_t output, double scale) {
 void create_taa(gpu::Device& device, gpu::PipelineSet& pipelines, Taa& taa,
                 const wgpu::BindGroupLayout& frame, const TaaSettings& settings) {
   taa.settings = settings;
-  taa.layout = make_layout(
-      device, "taa",
-      {Slot::uniform, Slot::texture, Slot::texture, Slot::depth, Slot::texture, Slot::store_2d},
-      wgpu::ShaderStage::Compute);
+  taa.layout = make_layout(device, "taa",
+                           {Slot::uniform, Slot::texture, Slot::texture, Slot::depth, Slot::texture,
+                            Slot::store_2d, Slot::texture_raw, Slot::store_r32},
+                           wgpu::ShaderStage::Compute);
   taa.params = make_buffer(device, "taa.params", sizeof(Params), wgpu::BufferUsage::Uniform);
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::taa, "taa");
   wgpu::ComputePipelineDescriptor desc{};
@@ -75,12 +75,17 @@ void create_taa_targets(gpu::Device& device, Taa& taa, const FrameTargets& targe
         device, k ? "taa.history.1" : "taa.history.0", output_width, output_height, 1, kHdrFormat,
         wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding);
     taa.history_views[k] = taa.history[k].CreateView();
+    taa.depth_history[k] =
+        make_texture(device, k ? "taa.depth.1" : "taa.depth.0", output_width, output_height, 1,
+                     wgpu::TextureFormat::R32Float,
+                     wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding);
+    taa.depth_history_views[k] = taa.depth_history[k].CreateView();
   }
   for (int k = 0; k < 2; ++k) {
-    taa.groups[k] =
-        make_group(device, "taa", taa.layout,
-                   {taa.params, targets.hdr_view, targets.motion_view, targets.depth_view,
-                    taa.history_views[1 - k], taa.history_views[k]});
+    taa.groups[k] = make_group(device, "taa", taa.layout,
+                               {taa.params, targets.hdr_view, targets.motion_view,
+                                targets.depth_view, taa.history_views[1 - k], taa.history_views[k],
+                                taa.depth_history_views[1 - k], taa.depth_history_views[k]});
   }
   reset_taa(taa);
 }
@@ -98,7 +103,21 @@ void encode_taa(gpu::Device& device, Taa& taa, const gpu::PipelineSet& pipelines
   p.output[3] = 1.0f / static_cast<float>(taa.height);
   p.blend[0] = static_cast<float>(std::max(taa.settings.alpha, 1.0 / (taa.age + 1)));
   p.blend[1] = static_cast<float>(kTaaClipGamma);
-  p.blend[2] = taa.settings.blocks ? 1.0f : taa.settings.edge ? 2.0f : 0.0f;
+  // A switch of resolve starts the history over: another resolve's history (and its alpha, which
+  // temporal FSR reads as its locks) is no history for this one.
+  const int mode = taa.settings.blocks         ? 1
+                   : taa.settings.edge         ? 2
+                   : taa.settings.temporal_fsr ? 3
+                                               : 0;
+  if (mode != taa.mode) {
+    taa.mode = mode;
+    taa.age = 0;
+    p.blend[0] = 1.0f;
+  }
+  p.blend[2] = taa.settings.blocks         ? 1.0f
+               : taa.settings.edge         ? 2.0f
+               : taa.settings.temporal_fsr ? 3.0f
+                                           : 0.0f;
   device.queue.WriteBuffer(taa.params, 0, &p, sizeof p);
   const int k = 1 - taa.written;
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "taa");
