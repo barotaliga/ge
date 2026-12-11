@@ -38,8 +38,9 @@ bool marked(const uint8_t* data, size_t size, std::string_view& text) {
 }
 
 const char* mode_of(int game_type) {
-  static constexpr const char* kModes[] = {"ffa", "duel", "single", "team", "ctf"};
-  return game_type >= 0 && game_type < 5 ? kModes[game_type] : "";
+  static constexpr const char* kModes[] = {"ffa", "duel",    "single",   "team",
+                                           "ctf", "oneflag", "overload", "harvester"};
+  return game_type >= 0 && game_type < 8 ? kModes[game_type] : "";
 }
 
 }  // namespace
