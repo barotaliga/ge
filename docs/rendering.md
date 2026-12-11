@@ -460,6 +460,15 @@ measures how much of the skier each outside lens sees in the densest wood of see
   by a material id. Textures of a size class live in one texture array indexed by a
   layer id. A draw selects both by an index, so draws of different materials do not
   change bind groups.
+- **Bindless where the driver has it** (`gpu::TextureTable`, M105g). On the `resource-table`
+  tier every texture sits in one table a shader reads by slot
+  (`getResource<texture_2d<f32>>(slot)` under `enable chromium_experimental_resource_table;`),
+  so textures of any size need no array per size class. The table takes one bind group slot of
+  the four, its pipelines are made on `table_layout`, and each pass sets it before drawing. The
+  slot must be the same across a draw (a material's, an instance's): on a Vulkan driver an index
+  that differs pixel to pixel reads one lane's texture for all (measured on lavapipe), so a
+  per-pixel choice goes through the material buffer, not the table. A slot never filled or freed
+  reads `hasResource` false. Where the tier is missing the arrays above stay the path.
 - **Bind group frequency.** Group 0 is per frame (camera, sun, time, the sky tables),
   group 1 is per pass (the shadow maps, the snow-mark maps), group 2 is the material
   table and texture arrays, and group 3 is per draw (instance list, bucket offset).

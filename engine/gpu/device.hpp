@@ -88,6 +88,7 @@ struct AdapterReport {
   std::string driver;   // "Mesa 25.2.8 (LLVM 20.1.2)"
   std::string backend;  // "vulkan", "metal", "d3d12"
   bool software = false;
+  uint32_t vendor_id = 0, device_id = 0;  // the PCI ids: how the native side path finds it
 };
 
 struct Device {

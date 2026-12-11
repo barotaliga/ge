@@ -24,3 +24,7 @@ concepts: [hdr, edr, scrgb, rgba16float, surface-color-management, resource-tabl
 - One table answers every modern feature (`gpu/modern.hpp`): yes, at the window, not built, not
   here, each with the reason a player reads, the setting and the row; `gpu_features` prints it and
   the `gpu-modern` lab digests the reference machines' verdicts (this machine's are measured).
+- A resource-table index must be the same across a draw: on lavapipe a slot taken from the pixel's
+  position read slot 0's texture for every pixel (Tint emits no NonUniform decoration). Pass the
+  slot as a draw's or an instance's value (`@interpolate(flat)` from `instance_index`), and test
+  each slot in its own draw (`gpu_texture_table_test`).

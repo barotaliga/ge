@@ -15,11 +15,27 @@ bool native_backend(std::string_view b) { return b == "metal" || b == "d3d12"; }
 
 }  // namespace
 
+namespace {
+
+// A feature of the native side path: not here when its probe found the GPU without it, else
+// waiting on its pass. The sentences are literals: a verdict's why is a view.
+ModernVerdict native_verdict(ModernVerdict v, const NativeCaps& native, bool has,
+                             std::string_view lack, std::string_view waits,
+                             std::string_view no_path) {
+  v.support = native.probed && !has ? Support::not_here : Support::not_built;
+  v.why = native.probed ? (has ? waits : lack) : no_path;
+  return v;
+}
+
+}  // namespace
+
 ModernInputs modern_inputs(const Device& device) {
   ModernInputs in;
   in.backend = device.report.backend;
   in.software = device.report.software;
   in.features = device.features;
+  static const NativeCaps probed = probe_native(device.report.vendor_id, device.report.device_id);
+  in.native = probed;
   return in;
 }
 
@@ -119,8 +135,10 @@ ModernVerdict modern_verdict(const ModernInputs& in, ModernFeature f) {
       break;
     case ModernFeature::async_compute:
       v.row = "M105j";
-      v.support = Support::not_built;
-      v.why = "Async compute needs the native side path, which is not built yet.";
+      v = native_verdict(v, in.native, in.native.async_compute,
+                         "This GPU has no compute queue apart from its graphics queue.",
+                         "Async compute runs on this GPU's own API; its pass is not built yet.",
+                         "Async compute needs the native side path, which is not built yet.");
       break;
     case ModernFeature::vendor_sdks:
       v.row = "M105k";
@@ -129,13 +147,17 @@ ModernVerdict modern_verdict(const ModernInputs& in, ModernFeature f) {
       break;
     case ModernFeature::mesh_shaders:
       v.row = "M105l";
-      v.support = Support::not_built;
-      v.why = "Mesh shaders need the native side path, which is not built yet.";
+      v = native_verdict(v, in.native, in.native.mesh_shaders, "This GPU has no mesh shaders.",
+                         "Mesh shaders run on this GPU's own API; its pass is not built yet.",
+                         "Mesh shaders need the native side path, which is not built yet.");
       break;
     case ModernFeature::variable_rate_shading:
       v.row = "M105l";
-      v.support = Support::not_built;
-      v.why = "Variable rate shading needs the native side path, which is not built yet.";
+      v = native_verdict(
+          v, in.native, in.native.vrs_draw || in.native.vrs_image,
+          "This GPU has no variable rate shading.",
+          "Variable rate shading runs on this GPU's own API; its pass is not built yet.",
+          "Variable rate shading needs the native side path, which is not built yet.");
       break;
     case ModernFeature::count:
       break;

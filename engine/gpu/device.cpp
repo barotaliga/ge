@@ -223,6 +223,8 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options) {
   dev->report.driver = to_string(info.description);
   dev->report.backend = std::string(backend_name(info.backendType));
   dev->report.software = info.adapterType == wgpu::AdapterType::CPU;
+  dev->report.vendor_id = info.vendorID;
+  dev->report.device_id = info.deviceID;
   dev->adapter.GetLimits(&dev->limits);
 
   std::vector<wgpu::FeatureName> wanted;

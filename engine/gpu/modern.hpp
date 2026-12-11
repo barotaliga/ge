@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "gpu/device.hpp"
+#include "gpu/native/native_caps.hpp"
 
 namespace ge::gpu {
 
@@ -68,8 +69,10 @@ struct ModernInputs {
   std::string_view backend;  // "metal", "vulkan", "d3d12", "opengl", ...
   bool software = false;     // a CPU adapter (lavapipe, SwiftShader)
   Features features;
+  NativeCaps native;  // the native side path's look at the same GPU (not probed: unknown)
 };
 
+// The device's inputs, the native side path's probe taken once a process (gpu/native).
 ModernInputs modern_inputs(const Device& device);
 ModernVerdict modern_verdict(const ModernInputs& in, ModernFeature f);
 inline ModernVerdict modern_verdict(const Device& device, ModernFeature f) {
