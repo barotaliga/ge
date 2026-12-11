@@ -38,7 +38,7 @@ rank 3).
 | gt.overload | `g_gametype 6` Overload | each base has an obelisk with health; destroying the other team's scores, then it comes back | done | hosted: scores on mpteam1 (360 s, 1-0). Our C++ rules (M96d): q3/server/q3_obelisks.cpp, Team Arena's points table (`q3_team_points`) |
 | gt.harvester | `g_gametype 7` Harvester | a killed player leaves a skull at the middle generator; skulls of the other team taken to its obelisk score | done | hosted: scores on mpteam1 (120 s, 1-2). Our C++ rules (M96d): q3/server/q3_obelisks.cpp (cubes from the middle, gathered, brought in; skull carrier bonus) |
 | gt.ctf-pack | CTF on the pack's maps | the base game's capture the flag played on its new maps and its remakes (`mpq3ctf1`-`4`) | done | hosted |
-| gt.browser | the game types in the browser and the server's info | the server says which of the new types it plays; the browser names them | missing | rank 2: verify: our browser and `secli` list words for 5-7 (M96c) |
+| gt.browser | the game types in the browser and the server's info | the server says which of the new types it plays; the browser names them | done | the server's info carries `g_gametype` 5-7; the browser's game column names them (q3/menu/q3_look.cpp `q3_server_game`), the server list's mode reads `oneflag`, `overload`, `harvester` (q3/net/q3_list.cpp), the dedicated server's status says the same (q3_dedicated.cpp), the loading screen names them; tests shooters_edge_q3_browse_test, shooters_edge_q3_loading_test |
 
 ## Weapons
 
@@ -65,7 +65,7 @@ rank 3).
 | it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted; our C++: Team Arena's rows of games/shooters_edge/q3/defs/q3_items.cpp (`q3_items(true)`) |
 | it.cubes | `item_redcube`, `item_bluecube` | Harvester's skulls | done | hosted; ours: `q3_toss_cubes`, `q3_drop_cubes`, `q3_team_pickup` |
 | it.obelisks | `team_redobelisk`, `team_blueobelisk`, `team_neutralobelisk` | Overload's targets, Harvester's skull generator and goals | done | hosted; ours: `q3_sp_obelisk` |
-| it.roles | the new items as roles for remix | each new weapon and item given a role so remix can swap it | missing | rank 2: M96d |
+| it.roles | the new items as roles for remix | each new weapon and item given a role so remix can swap it | done | q3/defs/q3_item_roles.hpp: the nailgun a scatter, the chaingun the heavy rapid weapon, the proximity launcher a lobber, their ammunition, invulnerability the invulnerable role; the kamikaze, the persistent powerups and the cubes have no other game's place and stay or drop as haste does; test classic_q3_item_roles_test |
 
 ## Rules' settings
 

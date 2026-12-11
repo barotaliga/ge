@@ -10,7 +10,10 @@
 // 5 that goes over the most and the everyday 25 are the small health, the 50 the large one. What
 // no other game has a place for is left where it lies
 // when the map is Quake III Arena's own and dropped when it is dressed as another's: haste,
-// regeneration, flight, the teleporter and the medkit.
+// regeneration, flight, the teleporter and the medkit; and Team Arena's kamikaze, its persistent
+// powerups (scout, guard, doubler, ammo regen) and its skull cubes. Team Arena's weapons, their
+// ammunition and its invulnerability are read, so its maps can be dressed as another game's;
+// a map dressed in this game's items gets the base game's.
 //
 // ge:summary Quake III Arena's items by shared role: what each map item is, what takes each role
 // ge:keywords q3 q3-item-roles item-roles remix reads spawns role-table weapon-roles ammo-roles
@@ -50,6 +53,16 @@ inline constexpr ItemReading kQ3Reads[] = {
     {"item_quad", 0, ItemRole::damage},
     {"item_enviro", 0, ItemRole::protect},
     {"item_invis", 0, ItemRole::stealth},
+    // Team Arena's own, found only on its maps: the nailgun's spread of nails is a scatter, the
+    // chaingun the heavy rapid weapon, the proximity launcher a lobber; invulnerability, held and
+    // set off, is the one powerup no other game's protection is nearer to.
+    {"weapon_nailgun", 0, ItemRole::scatter},
+    {"weapon_chaingun", 0, ItemRole::rapid_heavy},
+    {"weapon_prox_launcher", 0, ItemRole::lobber},
+    {"ammo_nails", 0, ItemRole::ammo_scatter},
+    {"ammo_belt", 0, ItemRole::ammo_rapid},
+    {"ammo_mines", 0, ItemRole::ammo_lobber},
+    {"holdable_invulnerability", 0, ItemRole::invulnerable},
 };
 
 inline constexpr ItemSpawn kQ3Spawns[] = {
