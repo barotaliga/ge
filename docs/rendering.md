@@ -476,6 +476,23 @@ measures how much of the skier each outside lens sees in the densest wood of see
   that differs pixel to pixel reads one lane's texture for all (measured on lavapipe), so a
   per-pixel choice goes through the material buffer, not the table. A slot never filled or freed
   reads `hasResource` false. Where the tier is missing the arrays above stay the path.
+- **Virtual textures** (`render::VirtualTexture`, M105h): a texture far larger than memory,
+  read through a page table into an atlas of the pages that are in. The texture is cut into pages
+  (128 texels a side by default) at every mip down to the one that is a single page; the atlas
+  holds tiles of a page and a 4-texel border of its neighbours, so the bilinear read stays inside
+  its tile. A material's shader holds `VirtualTexture::wgsl(group)` and calls `vt_sample(uv)`:
+  the read picks the mip its footprint asks, sets that page's bit in a feedback buffer (an
+  `atomicOr` from the fragment), and reads the page table (an R32Uint texture with a mip per page
+  mip), whose entry names the tile of the page or, while the page is not in, of its nearest
+  ancestor that is: a read never misses, it is only coarser for a frame or two. The feedback is
+  copied out after the frame and mapped without a wait (a ring of three; a frame whose slot is
+  busy drops its feedback); `update` then streams in up to its budget of the pages asked, coarse
+  mips first, from the game's fill (an image's mips with `vt_fill`, the texture cache's pages),
+  evicts the tiles read longest ago, and writes the table again. The last mip's page is always in.
+  Plain WGSL, so every adapter runs it, the software one included (`render_virtual_texture_test`
+  on lavapipe: the fallback, the streaming, a zoom to mip 0, eviction in a full atlas). It reads
+  one mip (no blend between two) and no anisotropy: the pages are what the classic maps' enhanced
+  textures and baked light need first.
 - **Bind group frequency.** Group 0 is per frame (camera, sun, time, the sky tables),
   group 1 is per pass (the shadow maps, the snow-mark maps), group 2 is the material
   table and texture arrays, and group 3 is per draw (instance list, bucket offset).
