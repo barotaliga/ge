@@ -1,0 +1,40 @@
+// QUAKE II'S PAGES IN THEIR OWN PLACES (`MenuTable::classic_pages`): each page drawn where the
+// game stood it, in the classic set's pictures (the glyph sheet, the banners, the quit picture),
+// on the window's classic screen (classic_view.hpp) with every place measured from its middle:
+//
+// - the page's banner centred, its top 110 px above the middle;
+// - a page's rows 10 px apart from its own top left: a row of the GAME and MULTIPLAYER pages and
+//   a save slot written from 16 px left of the page's x in white, the blinking cursor (the sheet's
+//   codes 12 and 13, four times a second) 24 px left of it; a setting's name written in the
+//   sheet's second set ending 8 px left of the page's x, its value from 16 px right of it, the
+//   cursor on the page's x; a gap row (an empty label) is a blank row; BACK is not drawn (ESCAPE);
+// - GAME and MULTIPLAYER centred down the screen on their rows' height, LOAD and SAVE 58 px above
+//   the middle;
+// - CREDITS scrolling its lines up from the window's foot, 25 px a second, centred, over again
+//   once the last has gone; QUIT the game's quit picture alone in the middle;
+// - every page over the game faded, dithered in the software renderer's look (a pixel in four
+//   left), and the window's foot an 8 px black band, the bar a status line would stand on.
+//
+// A page not listed here is left to the shared classic layout.
+//
+// ge:summary Quake II's menu pages drawn in their own places, banners, rows, credits and quit
+// ge:keywords q2-menu quake-ii menu look layout banner rows cursor credits quit dither fade
+// ge:keywords status-bar load save game multiplayer classic-pages
+// ge:skill ui
+// ge:test tests/shooters_edge_q2_menu_look_test.cpp
+#pragma once
+
+#include <span>
+#include <string_view>
+
+#include "shooters_edge/menu/classic_view.hpp"
+
+namespace shooters_edge::menu {
+
+// The hook Quake II's table hands the menu.
+const ClassicPages& q2_classic_pages();
+
+// The credits' lines in order, a heading's starting with `+` (q2_credits.cpp).
+std::span<const std::string_view> q2_credits();
+
+}  // namespace shooters_edge::menu

@@ -1124,6 +1124,16 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (classic()) {
+    if (main_.top().id != shown_page_) {
+      shown_page_ = main_.top().id;
+      shown_at_ = t;
+    }
+    if (const ClassicPages* own_pages = game_table(*table_).classic_pages; own_pages != nullptr) {
+      const ge::console::Cvar* ref = con_ != nullptr ? con_->cvars().find("vid_ref") : nullptr;
+      const ClassicPageFrame frame{width, height, t, t - shown_at_,
+                                   ref != nullptr && ref->value == "soft"};
+      if (own_pages->draw(list, main_, art_, frame, &hits_)) return;
+    }
     const ClassicLayout l = layout_classic(main_, art_, width, height);
     hits_ = l.items;
     problems_ = classic_problems(main_, l, width, height);
