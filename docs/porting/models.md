@@ -77,7 +77,7 @@ player carries in the third person. The held weapon in the first person is its o
 
 ## Labs and tests
 
-`morph`, `morph-joined`, `q3-look` (`--figure`), `gpu-morph`, `se-models`, `se-q2-models`, `se-skins`, `se-model-lerp`, `se-own-shadow`,
+`morph`, `morph-joined`, `q3-look` (`--figure`), `gpu-morph`, `se-models`, `se-q2-models`,
 `se-deaths`, `se-vweps`, `se-vweps-fit`; `tests/morph_*_test.cpp`.
 
 ## Lessons (from the carried weapons)

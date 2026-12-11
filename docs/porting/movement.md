@@ -91,8 +91,8 @@ game joins: the line that leaves the others names the missing rule.
 
 ## Labs and tests
 
-`pmove`, `q3-move`, `move-strafe`, `move-trace`, `se-moves`, `se-hop`, `se-rj`, `se-remix-physics`,
-`se-speedjump`, `se-q2-speedjump`, `se-rjump`; `tests/classic_q2_move_test.cpp`, `tests/classic_q3_move_test.cpp`,
+`pmove`, `q3-move`, `move-strafe`, `move-trace`, `se-moves`, `se-hop`, `se-rj`, `se-remix-physics`;
+`tests/classic_q2_move_test.cpp`, `tests/classic_q3_move_test.cpp`,
 `tests/shooter_ladder_test.cpp`.
 
 ## Lessons
