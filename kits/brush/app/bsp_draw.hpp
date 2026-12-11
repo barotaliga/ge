@@ -436,7 +436,7 @@ struct GpuBsp {
   float info4[4];  // the bump's depth, m; the pack's sky under v2 (1); the parallax's reach, m;
                    // the relief's highlights' strength
   float veil[4];   // the sky faces' pixels times these (the sky's light, seen and tinted)
-  float glow[4];   // the glowing texels' share (x); r_raytrace on (y), its rays (z), its bodies (w)
+  float glow[4];   // the glowing texels' share (x); r_raytrace's level (y), rays (z), bodies (w)
   GpuJob ortho[kOrthos];
   // A lightmap layer's height in the atlas's uv, the layers, the relief on (1), the parallax's
   // depth, m.
