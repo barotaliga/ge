@@ -104,16 +104,18 @@ std::vector<render::TraceBody> caster_bodies(std::span<const CasterBox> boxes) {
 }
 
 int ray_bodies(std::span<const CasterBox> boxes, float (*rows)[4]) {
-  int n = 0;
-  for (const render::TraceBody& b : caster_bodies(boxes)) {
-    if (n == kRayBodies) break;
-    float* a = rows[ptrdiff_t{n} * 2];
-    float* z = rows[(ptrdiff_t{n} * 2) + 1];
-    a[0] = b.a[0], a[1] = b.a[1], a[2] = b.a[2], a[3] = b.radius;
-    z[0] = b.b[0], z[1] = b.b[1], z[2] = b.b[2], z[3] = 0;
-    ++n;
+  const std::vector<render::TraceBody> bodies = caster_bodies(boxes);
+  const size_t kept = std::min(bodies.size(), size_t{kRayBodies});
+  // Two rows a capsule: its first end with the radius, then its second end.
+  std::span<float[4]> out(rows, kept * 2);
+  for (size_t i = 0; i < kept; ++i) {
+    const render::TraceBody& cap = bodies[i];
+    std::copy_n(cap.a, 3, out[2 * i]);
+    std::copy_n(cap.b, 3, out[(2 * i) + 1]);
+    out[2 * i][3] = cap.radius;
+    out[(2 * i) + 1][3] = 0;
   }
-  return n;
+  return int(kept);
 }
 
 void set_bsp_trace(gpu::Device& device, BspDraw& draw, const render::TracePack& pack) {
