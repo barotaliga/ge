@@ -1,0 +1,379 @@
+// The world built and kept (world_draw.hpp): the room's ear and the HDR white, the targets and the
+// build's steps, begun and finished, resized, read back, timed and marked stale.
+//
+// ge:summary The world built and kept: build steps, targets, resize, time, stale, the accessors
+// ge:keywords world-draw begin_world finish_world build_step resize_world time_refresh world_stale hear_worlds_on set_world_hdr
+// ge:skill render brush shooter
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/xray.hpp"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <numbers>
+#include <sstream>
+#include <vector>
+
+#include "assets/pcx.hpp"
+#include "brush/app/bsp_draw.hpp"
+#include "brush/app/bsp_fog.hpp"
+#include "brush/app/bsp_sky.hpp"
+#include "brush/app/bsp_views.hpp"
+#include "brush/app/draw_data.hpp"
+#include "brush/app/sky_box.hpp"
+#include "brush/app/world_rays.hpp"
+#include "brush/light_probe.hpp"
+#include "brush/map.hpp"
+#include "brush/survey.hpp"
+#include "camera/pose.hpp"
+#include "core/output.hpp"
+#include "prof/zones.hpp"
+#include "render/ao.hpp"
+#include "render/beams.hpp"
+#include "render/bloom.hpp"
+#include "render/clouds.hpp"
+#include "render/explosions.hpp"
+#include "render/far_land.hpp"
+#include "render/frame.hpp"
+#include "render/haze.hpp"
+#include "render/mirror.hpp"
+#include "render/particles.hpp"
+#include "render/post.hpp"
+#include "render/sky.hpp"
+#include "render/taa.hpp"
+#include "render/ui_pass.hpp"
+#include "render/viewmodel.hpp"
+#include "render/xray.hpp"
+#include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/client/burning.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/gpu_busy.hpp"
+#include "shooters_edge/client/picture_files.hpp"
+#include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/world_draw_internal.hpp"
+#include "shooters_edge/client/world_extras.hpp"
+#include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
+#include "viewmodel/light.hpp"
+
+namespace shooters_edge::client {
+
+namespace ba = ge::brush::app;
+namespace sv = shooters_edge::server;
+namespace gr = ge::render;
+
+using namespace detail::world_draw;
+
+namespace {
+
+constexpr float kParticleSoftM = 0.06f;  // the particles' softening against what is behind them
+
+// The build's steps, each a few to twenty ms (the shaders parsed, the textures uploaded): the
+// frame's passes; the effects, the weapon and the 2D layer; the map; its models; then the extras'
+// parts.
+constexpr int kBuildSteps = 4 + kExtrasParts;
+
+void build_step(ge::gpu::Device& d, WorldDraw& f) {
+  const look::Picture& made = f.made;
+  WorldRead& read = *f.pending;
+  const int step = f.built++;
+  if (step == 0) {
+    f.uniforms = gr::make_buffer(d, "shooters_edge.uniforms", sizeof(gr::FrameUniforms),
+                                 wgpu::BufferUsage::Uniform);
+    f.layout = gr::frame_layout(d);
+    gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
+    gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
+    gr::create_mirror(d, f.pipelines, f.mirror);
+    gr::create_ao_pipelines(d, f.pipelines, f.ao);  // r_ao's, run only while it is on
+    gr::create_ao_apply(d, f.pipelines, f.ao);
+    gr::BloomSettings bs;
+    bs.strength = made.ce.bloom ? look::post_settings(look::Look::modern, made).bloom : 0;
+    gr::create_bloom_pipelines(d, f.pipelines, f.bloom, bs);
+    // The sharpen after the upscale compiled in, so r_scale turns it on live (its strength is set
+    // every frame below: 0, off, at r_scale 1).
+    for (int p = 0; p < 2; ++p) {
+      gr::PostSettings ps =
+          look::post_settings(p == 0 ? look::Look::classic : look::Look::modern, made);
+      ps.look.sharpen = 1;
+      gr::create_post(d, f.pipelines, f.post[p], f.layout, f.format, ps);
+    }
+    f.sharpen = 1;  // the start strength above
+    // TAA-U's resolve, made whether r_scale is under 1 or not, so the setting turns it on live.
+    gr::create_taa(d, f.pipelines, f.taa, f.layout, gr::TaaSettings{});
+    f.gamma = f.picture->gamma;
+    f.classic_grade = std::move(read.classic_grade);
+    f.grade_software = f.picture->software();
+    gr::set_grade(
+        d, f.post[0],
+        look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
+    gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
+  } else if (step == 1) {
+    // Softened over a few centimetres only: a hit's dust and a scorch's smoke live a hand's width
+    // off the wall, where a wider softening would fade them to nothing.
+    gr::ParticleSettings ps;
+    ps.soft_m = kParticleSoftM;
+    ps.collide = true;  // sparks, chips and debris meet the map's brushes and its models
+    gr::create_particles(d, f.pipelines, f.particles, f.layout, ps);
+    gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
+    // The marks' burns too (world_fx.hpp's marks, render/marks.hpp).
+    gr::create_beams(d, f.pipelines, f.beams, f.layout, gr::mark_beam_settings(kMarks));
+    gr::create_haze(d, f.pipelines, f.haze, f.layout);
+    f.beam_shapes.resize(gr::kMaxBeamDraws);
+    f.beam_looks.resize(gr::kMaxBeamDraws);
+    f.beam_draws.reserve(gr::kMaxBeamDraws);
+    if (!f.weapons.empty()) {
+      if (gr::create_viewmodel(d, f.pipelines, f.held, f.layout, f.weapons))
+        f.has_held = true;
+      else
+        f.build_error = "the weapons did not upload: their skins do not fit the atlas";
+    }
+    if (f.has_map) f.probe = std::move(read.probe);
+    gr::create_ui_pass(d, f.pipelines, f.ui, f.format);
+    gr::create_xray(d, f.pipelines, f.xray, f.format);
+  } else if (!f.has_map) {
+    f.built = kBuildSteps;  // no map: nothing more to make
+  } else if (step == 2) {
+    GE_ZONE("load.bsp");
+    // The world's pipelines of the look the world is made in and no other look's (bsp_draw.hpp's
+    // looks); a look set later is added before its first frame (`world_look_step`). A 46 map read
+    // for the classic look is its materials' picture: no pipeline of the world's is made.
+    const look::Look in = look::look_of(made);
+    const bool pictured = read.materials && in == look::Look::classic;
+    ba::set_bsp_trace(d, f.bsp, read.trace);  // r_raytrace's world, before the pipelines
+    ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
+                   pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
+    // r_raytrace's contact shade: r_ao's search walks the same world's rays.
+    gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
+    ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,
+                         f.skypass);  // drawn under r_reflections_probe
+    gr::create_far_land(d, f.pipelines, f.far, f.layout);
+    if (read.far_kind != nullptr)
+      gr::set_far_land(d, f.far, *read.far_kind, read.far_site, read.far_mesh);
+    if (read.materials) {
+      f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
+                                     f.skypass, f.format);
+      materials_picture(*f.materials, f.picture);
+    }
+  } else if (step == 3) {
+    GE_ZONE("load.models");
+    create_models(d, f.pipelines, f.models, f.layout, std::move(read.models));
+  } else {
+    // The live switches and air (read every frame), not the snapshot the world was made in.
+    if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops);
+    create_extras_part(d, f.pipelines, f.layout, f.skypass, *f.extras, step - 4);
+  }
+  if (f.built >= kBuildSteps) f.pending.reset();
+}
+
+}  // namespace
+
+void WorldDrawDeleter::operator()(WorldDraw* w) const { delete w; }
+
+void set_world_hdr(double sdr_white, double headroom) {
+  g_hdr_white = sdr_white;
+  g_hdr_room = headroom;
+}
+
+void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under) {
+  g_ear = synth;
+  g_under = under;
+}
+
+WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, uint32_t height,
+                         wgpu::TextureFormat format, const look::Picture& picture,
+                         std::span<const ge::viewmodel::HeldModel> weapons, std::string& error) {
+  // A map's frame is made while the map loads, the first and every later one: its pipelines are
+  // the load's, not a hitch mid-run.
+  d.loading = true;
+  WorldDrawPtr f(new WorldDraw);
+  f->picture = &picture;
+  f->made = read->picture;
+  f->w = std::max(1u, width);
+  f->h = std::max(1u, height);
+  f->has_map = read->has_map;
+  f->scene = std::move(read->scene);
+  f->fog = ge::brush::map_fog(f->scene.map);
+  look::map_liquid_alphas(f->scene.map, f->liquid_alpha);
+  f->sky = read->sky;
+  f->night = read->night;
+  f->dark = read->dark;
+  f->top_y = read->top_y;
+  f->format = format;
+  f->weapons = weapons;
+  f->pending = std::move(read);
+  build_step(d, *f);
+  if (!f->build_error.empty()) {
+    error = f->build_error;
+    return nullptr;
+  }
+  return f;
+}
+
+bool world_compiled(ge::gpu::Device& d, WorldDraw& f) {
+  if (!f.build_error.empty()) return true;  // finish_world says it
+  if (f.built < kBuildSteps) {
+    GE_ZONE("load.build_step");  // one step of the world's GPU half a frame
+    build_step(d, f);
+    return false;
+  }
+  GE_ZONE("load.pipelines");  // asking whether the pipelines compiled
+  return f.pipelines.ready(d);
+}
+
+bool finish_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height,
+                  std::string& error) {
+  while (f.built < kBuildSteps && f.build_error.empty()) build_step(d, f);
+  if (!f.build_error.empty()) {
+    error = f.build_error;
+    return false;
+  }
+  if (!f.pipelines.finish(d)) {
+    error = "the world's pipelines did not build (the log's gpu: lines say why)";
+    return false;
+  }
+  ge::gpu::end_load(d);
+  f.rec.init(d, "shooters_edge.timer", gr::kMaxPasses);  // every pass timed
+  f.out_w = std::max(1u, width);
+  f.out_h = std::max(1u, height);
+  make_targets(d, f);
+  return true;
+}
+
+WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, const LoadedMap& map,
+                               uint32_t width, uint32_t height, wgpu::TextureFormat format,
+                               const look::Picture& picture,
+                               std::span<const ge::viewmodel::HeldModel> weapons,
+                               std::string& error, const ModelLoad& models,
+                               const GameAdapter& game) {
+  WorldReadPtr read = read_world(files, map, picture, models, error, game);
+  if (!read) return nullptr;
+  WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
+  if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
+  return f;
+}
+
+const WorldModels& world_models(const WorldDraw& w) { return w.models; }
+
+std::span<const ba::Mover> world_movers(const WorldDraw& w) { return w.movers; }
+
+std::span<const BehindMover> behind_movers(const WorldDraw* w,
+                                           const std::vector<ge::shooter::BrushModel>* models,
+                                           std::vector<BehindMover>& scratch) {
+  scratch.clear();
+  if (w == nullptr || models == nullptr) return {};
+  for (const ba::Mover& m : w->movers) {
+    if (m.hidden || m.model >= models->size()) continue;
+    BehindMover b{.model = &(*models)[m.model]};
+    const double unit = ge::brush::kUnitM;  // engine x, z, y to map x, y, z
+    b.offset[0] = m.offset[0] / unit;
+    b.offset[1] = m.offset[2] / unit;
+    b.offset[2] = m.offset[1] / unit;
+    scratch.push_back(b);
+  }
+  return scratch;
+}
+
+std::span<const ba::PointLight> world_lights(const WorldDraw& w) { return w.scene.lights; }
+
+std::vector<gr::Particle> world_particles(ge::gpu::Device& d, const WorldDraw& w) {
+  return gr::read_particles(d, w.particles);
+}
+
+void resize_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height) {
+  f.out_w = std::max(1u, width);
+  f.out_h = std::max(1u, height);
+  make_targets(d, f);
+}
+
+void own_sky(WorldDraw& f, bool own) { f.own_sky = own; }
+
+void wave_clock(WorldDraw& f, double seconds) { f.wave_clock = seconds; }
+
+void from_above(WorldDraw& f, bool on) { f.from_above = on; }
+
+double time_refresh(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
+                    int frames, bool one_frame, int width, int height,
+                    const std::function<wgpu::TextureView()>& acquire,
+                    const std::function<void()>& present) {
+  ge::ui::DrawList none;
+  none.begin(width, height);
+  const double heading = view.heading;
+  const auto from = std::chrono::steady_clock::now();
+  wgpu::TextureView target;
+  for (int i = 0; i < frames; ++i) {
+    if (!one_frame || !target) target = acquire();
+    if (!target) return 0;
+    view.heading = heading + 2 * std::numbers::pi * i / frames;
+    draw_world(d, f, view, fx, nullptr, 0, none, target);
+    if (!one_frame) present();
+  }
+  if (one_frame) present();
+  return std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+}
+
+bool world_stale(const WorldDraw& f) {
+  const look::Picture& a = f.made;
+  const look::Picture& b = *f.picture;
+  return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
+         a.ce.rebake != b.ce.rebake || a.ce.bloom != b.ce.bloom || a.bloom != b.bloom ||
+         a.far_land != b.far_land ||
+         // A 46 map's flames are paced when its materials are read (r_fire_speed).
+         (f.materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
+         // A 46 map is read for one look: the other look asks for it again.
+         (f.materials &&
+          materials_classic(*f.materials) != (look::look_of(b) == look::Look::classic));
+}
+
+bool look_stale(const WorldDraw* w, bool loading, bool loading_too) {
+  if (w == nullptr || loading || loading_too || !w->materials) return false;
+  return materials_classic(*w->materials) != (look::look_of(*w->picture) == look::Look::classic);
+}
+
+bool warm_world(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, int cubes) {
+  f.warm_cubes = std::max(cubes, 0);
+  draw_world(d, f, view, FxFrame{}, nullptr, 0, ge::ui::DrawList{}, {});
+  f.warm_cubes = -1;
+  return !f.has_map || f.bsp.shadows_waiting == 0;
+}
+
+gr::MorphBurn world_burn(const WorldDraw& f, int entity) { return burn_skin_of(f.burning, entity); }
+
+MaterialsStats world_materials_stats(const WorldDraw& w) {
+  return w.materials ? materials_stats(*w.materials) : MaterialsStats{};
+}
+
+void set_air_draws(WorldDraw& f, int n) {
+  if (f.extras) set_extras_air_draws(*f.extras, n);
+}
+
+const gr::FrameStats& world_stats(const WorldDraw& f) { return f.rec.stats; }
+
+double after_world_frame(const WorldDraw& w, gr::GpuWatch& watch,
+                         shooters_edge::menu::QualityAuto& quality, double wall,
+                         ge::console::Console& con, int width, int height) {
+  const gr::FrameStats& drawn = w.rec.stats;
+  gr::gpu_watch_frame(watch, drawn, wall, con);
+  const double ms = gpu_busy_ms(drawn.passes, drawn.count);  // the drawable wait left out
+  shooters_edge::menu::quality_auto_frame(con, quality, ms, width, height);
+  return ms;
+}
+
+void record_span(const WorldDraw& f, PassTimes& p) {
+  span_add(p, f.rec.stats.gpu_span_ms());
+  for (int i = 0; i < f.rec.stats.count; i++) {
+    const gr::PassStat& s = f.rec.stats.passes[size_t(i)];
+    if (s.draws > 0 || s.dispatches > 0) pass_add(p, s.name, s.gpu_ms);
+  }
+}
+
+}  // namespace shooters_edge::client
