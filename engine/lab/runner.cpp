@@ -1,17 +1,20 @@
-// The runner's flag parsing, its listing and help, the smoke pass, the repeat check, the digest
-// baseline, and the sink that prints the engine's log while a lab runs (and, with --log, keeps
-// every kept line for the lab's log.txt).
+// The runner's flag parsing, its listing and help, the smoke pass, the repeat check, each lab's
+// wall time (--timing), the digest baseline, and the sink that prints the engine's log while a lab
+// runs (and, with --log, keeps every kept line for the lab's log.txt).
 //
 // ge:summary The labs command line's parsing, listing, smoke pass, repeat and digest checks
 // ge:keywords lab runner cli usage smoke repeat digests baseline list help log-dump log-spec
+// ge:keywords timing lab-times slowest ci-minutes
 // ge:skill labs
 // ge:test tests/lab_runner_test.cpp
 #include "lab/runner.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -44,6 +47,9 @@ const LabFlag kRunnerFlags[] = {
     {"diff-psnr", "40,36,32,28,28",
      "the diff's floor for each band, dB, nearest first and the sky last"},
     {"repeat", "1", "run each lab N times in this process; different digests fail the run"},
+    {"timing", "",
+     "write each lab's wall time to this file, one TSV row a lab (lab, kind, owner, runs, "
+     "seconds), and print the slowest five: which labs CI's smoke pass spends its minutes on"},
     {"smoke", "", "run at the lab's smoke flags (what CI runs)", true},
     {"cvars", "",
      "console commands a lab with a console runs after its own (\"r_bloom 0; sv_hour 8\"): what "
@@ -72,6 +78,44 @@ const LabFlag kRunnerFlags[] = {
 
 // What the sink keeps while a lab runs under --log: every line as a dump writes it, and how many
 // of each channel and level, for the report's note.
+// One lab's wall time in a --timing run.
+struct LabTime {
+  const LabSpec* spec;
+  int runs;
+  double seconds;
+};
+
+// --timing's file: a header and one row a lab, in the order run (a CI shard's slice).
+bool write_times(const std::string& path, const std::vector<LabTime>& times) {
+  std::ofstream f(path, std::ios::binary);
+  if (!f) return false;
+  f << "lab\tkind\towner\truns\tseconds\n";
+  char secs[32];
+  for (const LabTime& t : times) {
+    std::snprintf(secs, sizeof secs, "%.3f", t.seconds);
+    f << t.spec->id << '\t' << kind_name(t.spec->kind) << '\t' << t.spec->owner << '\t' << t.runs
+      << '\t' << secs << '\n';
+  }
+  return static_cast<bool>(f);
+}
+
+// The `n` slowest labs of a --timing run, one line, dearest first.
+std::string format_slowest(std::vector<LabTime> times, size_t n) {
+  std::sort(times.begin(), times.end(),
+            [](const LabTime& a, const LabTime& b) { return a.seconds > b.seconds; });
+  double total = 0;
+  for (const LabTime& t : times) total += t.seconds;
+  char buf[96];
+  std::snprintf(buf, sizeof buf, "labs: %.1f s in %zu labs; slowest:", total, times.size());
+  std::string line = buf;
+  for (size_t k = 0; k < times.size() && k < n; k++) {
+    std::snprintf(buf, sizeof buf, "%s %s %.1f s", k ? "," : "", times[k].spec->id,
+                  times[k].seconds);
+    line += buf;
+  }
+  return line + "\n";
+}
+
 struct LogDump {
   bool on = false;
   std::string text;
@@ -108,7 +152,9 @@ std::string usage(const LabSpec* spec) {
   if (spec) {
     out += "labs " + std::string(spec->id) + ": " + spec->question + "\n  kind " +
            std::string(kind_name(spec->kind)) + ", owner " + spec->owner + ", subject " +
-           spec->subject + ", skill " + spec->skill + "\n  smoke: " + spec->smoke +
+           spec->subject + ", skill " + spec->skill + "\n  smoke: " +
+           (std::string_view(spec->smoke) == kNoSmoke ? std::string("off (CI skips it)")
+                                                       : std::string(spec->smoke)) +
            "\n\nits flags:\n";
     for (const LabFlag& f : spec->flags) {
       out += "  --" + std::string(f.name) + (f.boolean ? "" : "=" + std::string(f.value)) + "  " +
@@ -134,7 +180,9 @@ std::string list_text() {
   for (const LabSpec* s : registered_labs()) {
     char line[64];
     std::snprintf(line, sizeof line, "  %-14s %-9s ", s->id, kind_name(s->kind).data());
-    out += line + std::string(s->owner) + "  [" + s->skill + "]\n      " + s->question + "\n";
+    out += line + std::string(s->owner) + "  [" + s->skill + "]" +
+           (std::string_view(s->smoke) == kNoSmoke ? "  no smoke run" : "") + "\n      " +
+           s->question + "\n";
   }
   return out;
 }
@@ -351,6 +399,7 @@ int run_labs(int argc, const char* const* argv) {
   const std::string compare = get(runner, "compare");
   const std::string check = get(runner, "check-digests");
   const std::string write = get(runner, "write-digests");
+  const std::string timing = get(runner, "timing");
   DiffOptions diff_options;
   if (!parse_diff_options(get(runner, "diff-bands"), get(runner, "diff-psnr"), diff_options,
                           error)) {
@@ -427,6 +476,9 @@ int run_labs(int argc, const char* const* argv) {
   }
 
   int failed = 0;
+  // --timing: each lab's wall time over all its runs. Wall time is the point (what CI waits on),
+  // so it is measured here, outside every lab, and never reaches a digest.
+  std::vector<LabTime> times;
   // --write-digests rewrites the rows of the labs it runs and keeps every other row, so one lab's
   // baseline moves without running the others. Over every lab, the rows it keeps are the labs
   // this build does not register (a GPU-less build has no GPU labs), each named.
@@ -444,7 +496,26 @@ int run_labs(int argc, const char* const* argv) {
                    id.c_str(), write.c_str());
     }
   }
+  size_t skipped = 0;
   for (const LabSpec* s : labs) {
+    // A lab whose smoke flags are "off" proved a finished feature and has a test holding what it
+    // checked: the smoke pass (CI) skips it, and it keeps no digest row. It still runs by name.
+    if (smoke && std::string_view(s->smoke) == kNoSmoke) {
+      if (!all) {
+        std::printf("labs: %s has no smoke run (smoke \"off\"): run it at its own flags, without "
+                    "--smoke.\n",
+                    s->id);
+      }
+      if (!write.empty()) {  // --write-digests drops its row (or its file)
+        digests.erase(s->id);
+        if (!digest_file_form(write)) {
+          std::error_code ec;
+          std::filesystem::remove(std::filesystem::path(write) / (std::string(s->id) + ".txt"), ec);
+        }
+      }
+      skipped++;
+      continue;
+    }
     const Args args = lab_args(*s, smoke, typed, error);
     if (!error.empty()) {
       std::fprintf(stderr, "labs: %s\n", error.c_str());
@@ -454,6 +525,7 @@ int run_labs(int argc, const char* const* argv) {
     uint64_t first = 0;
     std::vector<std::string> first_ledger;  // run 1's digest inputs (printed on a CI mismatch)
     bool ok = true;
+    const auto started = std::chrono::steady_clock::now();
     for (int r = 0; r < repeat; r++) {
       Lab lab(*s, args);
       lab.only_shots(only);
@@ -538,6 +610,9 @@ int run_labs(int argc, const char* const* argv) {
         ok = false;
       }
     }
+    times.push_back({s, repeat,
+                     std::chrono::duration<double>(std::chrono::steady_clock::now() - started)
+                         .count()});
     digests[s->id] = hex64(first);
     if (!check.empty()) {
       const auto it = baseline.find(s->id);
@@ -572,10 +647,20 @@ int run_labs(int argc, const char* const* argv) {
       return 1;
     }
   }
+  if (!timing.empty()) {
+    if (!write_times(timing, times)) {
+      std::fprintf(stderr, "labs: could not write %s: is its directory there and writable?\n",
+                   timing.c_str());
+      return 1;
+    }
+    std::printf("%s", format_slowest(times, 5).c_str());
+  }
   core::output::set_output_sink(nullptr);
   core::output::configure("");
   if (all || labs.size() > 1 || failed) {
-    std::printf("labs: %zu run, %d failed\n", labs.size(), failed);
+    std::printf("labs: %zu run, %d failed", labs.size() - skipped, failed);
+    if (skipped) std::printf(", %zu with no smoke run skipped", skipped);
+    std::printf("\n");
   }
   return failed ? 1 : 0;
 }
