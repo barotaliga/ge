@@ -195,10 +195,10 @@ void speak(Q2ClientEnd& c, gn::Writer& w, int samples) {
   const bool talking =
       c.cfg.live_mic ? c.mic_talking : c.cfg.talk != nullptr && c.cfg.talk(c.tick, c.cfg.seed);
   std::vector<float> said;
-  cl::voice_out_said(c.mic_in, c.speech, c.speech_at, c.cfg.live_mic, talking, samples, said);
+  voice_out_said(c.mic_in, c.speech, c.speech_at, c.cfg.live_mic, talking, samples, said);
   std::vector<uint8_t> frames;
   int seq = 0;
-  const int n = cl::voice_out_cut(c.voice, said, talking, frames, seq);
+  const int n = voice_out_cut(c.voice, said, talking, frames, seq);
   if (n == 0 || frames.size() > kMostVoiceBytes) return;
   gn::write_u8(w, kClcGeVoice);
   gn::write_u8(w, static_cast<uint8_t>(cl::kVoiceOpus << 4));
@@ -336,7 +336,7 @@ void q2_client_start(Q2ClientEnd& c, gn::Transport& t, const gn::Address& server
   c.now = now;
   cl::q2_stream_begin(q2_demo(c));
   if (cfg.voice) {
-    cl::voice_out_open(c.voice);
+    voice_out_open(c.voice);
     if (!cfg.live_mic)
       c.speech = cfg.speech ? *cfg.speech
                             : gn::voice_trial_speech(static_cast<uint32_t>(cfg.seed) * 7919u + 17u,
