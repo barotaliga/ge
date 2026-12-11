@@ -135,6 +135,8 @@ constexpr std::string_view kPictures[] = {"frame2_l",
                                           "fx_teal",
                                           "fx_blue",
                                           "fx_cyan",
+                                          "play_0",
+                                          "play_1",
                                           "specify_0",
                                           "create_0",
                                           "fx_white"};
@@ -1400,10 +1402,15 @@ void games_own(const void* art, ui::DrawList& list, GamesPage& page, const OwnLo
   draw_q3_games(list, page, *static_cast<const Q3MenuArt*>(art), frame);
 }
 
+void demos_own(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {
+  draw_q3_demos(list, page, *static_cast<const Q3MenuArt*>(art), frame);
+}
+
 }  // namespace
 
 const OwnLook& q3_look() {
-  static const OwnLook look{load_own, draw_own, figure_own, lists_own, servers_own, games_own};
+  static const OwnLook look{load_own,    draw_own,  figure_own, lists_own,
+                            servers_own, games_own, demos_own};
   return look;
 }
 

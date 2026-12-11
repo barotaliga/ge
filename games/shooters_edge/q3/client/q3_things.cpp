@@ -215,6 +215,8 @@ class Q3Things final : public WorldThings {
   std::array<Arm, gc::kQ3TeamArenaWeaponCount> arms_{};
   std::array<Thing, gc::kQ3TeamArenaWeaponCount> missiles_{};
   std::array<bool, gc::kQ3TeamArenaWeaponCount> missile_read_{};
+  Thing blue_mine_;  // a mine the blue side laid
+  bool blue_mine_read_ = false;
   std::vector<std::unique_ptr<Thing>> props_;  // by the number a frame names a model with
   int32_t plasma_ = -1;
   std::array<int32_t, kMarkCount> marks_{};
@@ -324,6 +326,8 @@ bool Q3Things::read(const ThingsRead& r) {
       shot_size_ = shot_size_.larger(q3_size_of(missiles_[size_t(weapon)].model));
     }
   }
+  blue_mine_read_ = q3_read_thing(r, "models/weaphits/proxmineb.md3", blue_mine_);
+  if (blue_mine_read_) shot_size_ = shot_size_.larger(q3_size_of(blue_mine_.model));
   plasma_ = q3_material_of(r, "sprites/plasma1");
   static constexpr const char* kMarkNames[kMarkCount] = {
       "disconnected", "sprites/balloon3", "medal_impressive", "medal_excellent", "medal_gauntlet",
@@ -1020,7 +1024,8 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
     return;
   }
   if (!missile_read_[size_t(shot.weapon)]) return;
-  const Thing& missile = missiles_[size_t(shot.weapon)];
+  const bool blue = shot.weapon == gc::kQ3ProxLauncher && shot.team == gc::kQ3TeamBlue;
+  const Thing& missile = blue && blue_mine_read_ ? blue_mine_ : missiles_[size_t(shot.weapon)];
   ca::Q3ModelOnFrame on;
   on.model = &missile.model;
   on.look = &missile.look;
@@ -1035,6 +1040,9 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   for (size_t a = 0; a < 3; ++a) {
     for (size_t k = 0; k < 3; ++k) on.place.axis[a][k] = axis[a][k];
   }
+  // A mine at rest is drawn by its entity's own turn, not along the way it flew.
+  if (shot.resting && shot.weapon == gc::kQ3ProxLauncher)
+    on.place = place_of(shot.origin, ge::shooter::angle_vectors(shot.angles));
   on.lit_at = on.place.origin;
   const auto first = uint32_t(list_.size());
   ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);

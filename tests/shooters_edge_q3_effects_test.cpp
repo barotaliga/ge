@@ -220,3 +220,28 @@ TEST(a_glided_burst_s_light_follows_the_drawn_moment) {
   CHECK(std::fabs(scene.lights[0].reach - 225.0f) < 0.01f);
   CHECK(q3_effect_light_reach(scene.effects[0], 1.6f) < 0.01f);  // its paced ball is over
 }
+
+TEST(team_arenas_nail_marks_a_hole_and_its_mine_bursts_as_a_grenade_on_walls_and_bodies) {
+  std::vector<Q3LiveEffect> live;
+  Q3EffectAsk ask;
+  ask.at = {1, 2, 3};
+  ask.event = gc::kQ3EvMissileMiss, ask.weapon = gc::kQ3Nailgun;
+  q3_effects_start(ask, 0, live);
+  CHECK(live.size() == 1 && live[0].shown.mark == Q3Mark::hole && !live[0].shown.ball);
+  CHECK(live[0].shown.mark_radius == 12);
+  live.clear();
+  ask.weapon = gc::kQ3ProxLauncher;
+  q3_effects_start(ask, 0, live);
+  CHECK(live.size() == 1 && live[0].shown.mark == Q3Mark::burn && live[0].shown.ball);
+  CHECK(live[0].shown.mark_radius == 64 && live[0].light_reach == 300);
+  live.clear();
+  // In a body each leaves its blood and its burst.
+  ask.event = gc::kQ3EvMissileHit, ask.other = 2;
+  for (const int32_t weapon : {gc::kQ3Nailgun, gc::kQ3ProxLauncher}) {
+    ask.weapon = weapon;
+    q3_effects_start(ask, 0, live);
+    CHECK(live.size() == 2 && live[0].shown.kind == Q3EffectKind::blood);
+    CHECK(live[1].shown.kind == Q3EffectKind::burst && live[1].shown.weapon == weapon);
+    live.clear();
+  }
+}

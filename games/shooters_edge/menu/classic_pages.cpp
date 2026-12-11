@@ -116,6 +116,7 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   problems_.clear();
   cells_.clear();
   chips_.clear();
+  buttons_.clear();
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
   classic_list_frame(pen, "demos", "", "demos", "DEMOS");

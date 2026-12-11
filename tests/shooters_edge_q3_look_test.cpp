@@ -23,6 +23,7 @@
 #include "morph/model.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
@@ -526,6 +527,45 @@ TEST(player_model_packs_the_heads_left_and_the_figure_stands_tall) {
   if (art->find("back_0") != nullptr) CHECK(box("back").x == 0 && box("back").y == 416);
   const Rect figure = sm::q3_look().figure(frame);
   CHECK(figure.h >= 300 && figure.x > 324);
+}
+
+// DEMOS as the game lays it out: three columns of fourteen from (118, 130), the boxes drawn go
+// back to the page, so a click picks a row, PLAY plays it and BACK leaves.
+TEST(demos_stand_in_three_columns_and_its_boxes_are_pressed) {
+  const auto art = sm::load_q3_menu_art(find);
+  CHECK(art != nullptr && sm::q3_look().demos != nullptr);
+  if (art == nullptr) return;
+  sm::DemosPage page;
+  std::vector<ge::vfs::FolderEntry> rows;
+  for (int k = 1; k <= 20; ++k)
+    rows.push_back({.name = "d" + std::to_string(k) + ".dm_68",
+                    .path = "demos/d" + std::to_string(k) + ".dm_68"});
+  page.set_packed(std::move(rows));
+  page.set_player_places({{"NOWHERE", "/nonexistent-q3-look-test"}});
+  page.open();
+  ge::ui::MenuInput right;
+  right.right = true;
+  page.input(right);
+  CHECK(page.in_packs());
+  DrawList list;
+  list.begin(640, 480);
+  const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
+  sm::draw_q3_demos(list, page, *art, frame);
+  CHECK(page.problems().empty());
+  // The fifteenth recording heads the second column; a click there picks it.
+  ge::ui::MenuInput click;
+  click.click = click.pointer_moved = true;
+  click.pointer_x = 118 + 19 * 8 + 4;
+  click.pointer_y = 130 + 4;
+  CHECK(page.input(click) == sm::DemosAction::play);
+  CHECK(page.chosen() == "demos/d15.dm_68");
+  // PLAY in the right corner plays the one picked; BACK in the left one leaves.
+  sm::draw_q3_demos(list, page, *art, frame);
+  click.pointer_x = 640 - 64;
+  click.pointer_y = 450;
+  CHECK(page.input(click) == sm::DemosAction::play);
+  click.pointer_x = 64;
+  CHECK(page.input(click) == sm::DemosAction::leave);
 }
 
 // PLAYER SETTINGS as the game lays it out: NAME, HANDICAP and EFFECTS three big lines apart from

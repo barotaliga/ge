@@ -163,3 +163,31 @@ TEST(a_voice_is_the_figures_file_and_pain_is_by_the_health_left) {
 }
 
 }  // namespace
+
+TEST(team_arenas_weapons_sound_their_shots_their_ends_their_mines_and_the_chainguns_spin) {
+  std::set<std::string> fired;
+  for (uint32_t roll = 0; roll < 8; roll++)
+    fired.insert(cues(gc::kQ3EvFireWeapon, 0, gc::kQ3Chaingun, roll)[0].name);
+  CHECK(fired.size() == 4 && fired.count("weapons/vulcan/vulcanf1b.wav") == 1);
+  CHECK(cues(gc::kQ3EvFireWeapon, 0, gc::kQ3Nailgun)[0].name == "weapons/nailgun/wnalfire.wav");
+  CHECK(cues(gc::kQ3EvFireWeapon, 0, gc::kQ3ProxLauncher)[0].name ==
+        "weapons/proxmine/wstbfire.wav");
+  // A nail ends by what it meets: a wall, metal, a body.
+  CHECK(cues(gc::kQ3EvMissileMiss, 0, gc::kQ3Nailgun)[0].name == "weapons/nailgun/wnalimpd.wav");
+  CHECK(cues(gc::kQ3EvMissileMissMetal, 0, gc::kQ3Nailgun)[0].name ==
+        "weapons/nailgun/wnalimpm.wav");
+  CHECK(cues(gc::kQ3EvMissileHit, 0, gc::kQ3Nailgun)[0].name == "weapons/nailgun/wnalimpl.wav");
+  CHECK(cues(gc::kQ3EvMissileHit, 0, gc::kQ3ProxLauncher)[0].name ==
+        "weapons/proxmine/wstbexpl.wav");
+  // A mine sticks with the sound of what it sticks to, and wakes with its own.
+  CHECK(cues(gc::kQ3EvProximityMineStick, gc::kQ3SurfFlesh)[0].name ==
+        "weapons/proxmine/wstbimpl.wav");
+  CHECK(cues(gc::kQ3EvProximityMineStick, gc::kQ3SurfMetalSteps)[0].name ==
+        "weapons/proxmine/wstbimpm.wav");
+  CHECK(cues(gc::kQ3EvProximityMineStick, 0)[0].name == "weapons/proxmine/wstbimpd.wav");
+  CHECK(cues(gc::kQ3EvProximityMineTrigger)[0].name == "weapons/proxmine/wstbactv.wav");
+  // The chaingun hums only while it fires, and winds down by a sound of its own.
+  CHECK(cl::q3_weapon_hum(gc::kQ3Chaingun, true) == "weapons/vulcan/wvulfire.wav");
+  CHECK(cl::q3_weapon_hum(gc::kQ3Chaingun, false).empty());
+  CHECK(cl::q3_wind_down() == "weapons/vulcan/wvulwind.wav");
+}

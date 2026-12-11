@@ -195,6 +195,7 @@ class Q3EffectMeshes {
     bool muzzle = false;  // a shotgun's smoke: one size, rising as it thins
     bool still = false;   // a jump pad's smoke: one size, standing where it was thrown from
     bool haste = false;   // haste's puff at the feet: solid at first, widening as it clears
+    bool nail = false;    // a nail's trail: the smoke's growth, in its own material
     bool mote = false;    // a bubble or a rail's ring, drifting by `drift` as it thins
     int32_t mote_material = -1;
     float mote_radius = 0, mote_alpha = 1;  // its alpha when new, 0..1
@@ -230,6 +231,7 @@ class Q3EffectMeshes {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
     int32_t muzzle_smoke = -1, tracer = -1, bubble = -1, rings = -1, haste = -1, beam = -1;
+    int32_t nail = -1;  // a nail's trail
     std::array<int32_t, kQ3RocketFilmFrames> film{};
     // The pace a rocket's and a grenade's fireball play at (their material's, br::Material::pace):
     // the ball lives that much less long, so its last frame is its end.

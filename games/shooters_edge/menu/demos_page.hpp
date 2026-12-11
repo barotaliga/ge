@@ -53,6 +53,14 @@ namespace shooters_edge::menu {
 
 enum class DemosAction : uint8_t { none, leave, play };
 
+// What a click does on a box drawn by a look that draws the page itself (`set_boxes`): the page
+// left, the selected entry opened or played, the place before or after the one up.
+enum class DemosPress : uint8_t { leave, open, prev_place, next_place };
+struct DemosButton {
+  ge::ui::Rect box;
+  DemosPress press = DemosPress::leave;
+};
+
 class DemosPage {
  public:
   // Registers `menu_demo_dir` and `menu_demo_sort` on `con`, which must outlive the page.
@@ -88,6 +96,13 @@ class DemosPage {
   // the cursor.
   void draw_classic(ge::ui::DrawList& list, const ClassicArt& art, int width, int height, double t);
   const std::vector<std::string>& problems() const { return problems_; }
+
+  // FOR A LOOK THAT DRAWS THE PAGE ITSELF (own_look.hpp's `demos`): the first row shown, the
+  // selection kept among `fits` rows; then the boxes it drew, for the pointer (the rows' from that
+  // first row, and its buttons') and what it found wrong.
+  int first_row(int fits);
+  void set_boxes(std::vector<ge::ui::Rect> rows, std::vector<DemosButton> buttons,
+                 std::vector<std::string> problems);
 
   ge::vfs::FolderBrowser& browser() { return browser_; }
 
@@ -127,10 +142,11 @@ class DemosPage {
   std::string last_dir_;  // menu_demo_dir
   int order_ = -2;        // menu_demo_sort (vfs::sort_files)
   std::string facts_;
-  bool refused_ = false;             // the note is the check's refusal
-  int first_ = 0;                    // the first row shown
-  std::vector<ge::ui::Rect> cells_;  // the rows drawn last, from `first_`
-  std::vector<ge::ui::Rect> chips_;  // the places drawn last
+  bool refused_ = false;              // the note is the check's refusal
+  int first_ = 0;                     // the first row shown
+  std::vector<ge::ui::Rect> cells_;   // the rows drawn last, from `first_`
+  std::vector<ge::ui::Rect> chips_;   // the places drawn last
+  std::vector<DemosButton> buttons_;  // a look's own buttons drawn last (`set_boxes`)
   std::vector<std::string> problems_;
 };
 
