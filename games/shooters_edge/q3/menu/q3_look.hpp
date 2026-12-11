@@ -255,6 +255,9 @@ std::string q3_server_game(const ge::net::ServerInfo& info);
 void draw_q3_servers(ge::ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
                      const OwnLookFrame& frame);
 
+// SELECT GAME on the 640 x 480 screen (q3_games_look.cpp), its rows' boxes handed to `page`.
+void draw_q3_games(ge::ui::DrawList& list, GamesPage& page, const Q3MenuArt& art,
+                   const OwnLookFrame& frame);
 // DEMOS on the 640 x 480 screen (q3_demos_look.cpp), its boxes handed to `page`.
 void draw_q3_demos(ge::ui::DrawList& list, DemosPage& page, const Q3MenuArt& art,
                    const OwnLookFrame& frame);
