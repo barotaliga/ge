@@ -6,10 +6,13 @@
 // ge:test tests/shooters_edge_host_dedicated_test.cpp
 #include "shooters_edge/client/host_dedicated.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 
 #include "server/process.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::client {
@@ -26,6 +29,7 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
   ask.port = host.port;
   ask.map = map;
   if (!host.base_game.empty()) ask.extra = {"+set", "fs_basegame", std::string(host.base_game)};
+  if (!host.mod.empty()) ask.extra.push_back("--mod=" + host.mod);
   for (const auto& [name, value] : settings) {
     // The server's name, password and bots go on its command line, the password never into the
     // cfg file left on the disk; every other rule is a cfg line.
@@ -44,18 +48,36 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
   return ask;
 }
 
+namespace {
+
+bool same_folder(std::string_view a, std::string_view b) {
+  return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+           return std::tolower(static_cast<unsigned char>(x)) ==
+                  std::tolower(static_cast<unsigned char>(y));
+         });
+}
+
+}  // namespace
+
 void add_window_dedicated(ge::console::Console& con, const std::string& prefs,
-                          const std::string* root, const profiles::GameProfile* const* game) {
+                          const std::string* root, const profiles::GameProfile* const* game,
+                          const std::string* folder) {
   if (prefs.empty() || root == nullptr || game == nullptr) return;
   DedicatedHost host;
   host.program = gs::program_path(gs::self_dir(nullptr), "sesv");
   host.state = (std::filesystem::path(prefs) / "cli").string();
   host.logs = (std::filesystem::path(prefs) / "logs").string();
-  host.now = [root, game](DedicatedHost& h) {
+  host.now = [root, game, folder](DedicatedHost& h) {
     h.root = *root;
     const profiles::GameProfile& loaded = *game != nullptr ? **game : profiles::q1_game();
     h.base_game = &loaded != &profiles::q1_game() ? loaded.id : std::string_view();
     h.only = loaded.module_rules;
+    // A mod's folder over the base one: the server plays it too.
+    const ge::classic::content::Profile* content = ge::classic::content::find_profile(loaded.id);
+    h.mod.clear();
+    if (folder != nullptr && !folder->empty() && content != nullptr &&
+        !same_folder(*folder, content->base_dir))
+      h.mod = *folder;
   };
   add_dedicated_commands(con, host);
 }

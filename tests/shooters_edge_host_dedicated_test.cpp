@@ -42,6 +42,14 @@ TEST(the_host_pages_rules_are_handed_over_as_a_cfg) {
   CHECK(cl::dedicated_ask(h, "dm4", {}).extra.empty());
 }
 
+TEST(a_mods_folder_goes_to_the_server_so_it_plays_the_same_files) {
+  cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", "q3", 27500};
+  h.mod = "missionpack";
+  const ge::server::SpawnAsk ask = cl::dedicated_ask(h, "mpteam1", {{"g_gametype", "6"}});
+  CHECK(ask.extra.size() == 4 && ask.extra[2] == "q3" && ask.extra[3] == "--mod=missionpack");
+  CHECK_MSG(ask.cfg == "set g_gametype \"6\"\n", ask.cfg);
+}
+
 TEST(the_name_password_and_bots_are_flags_and_the_password_stays_out_of_the_cfg) {
   const cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", "",
                             27500};
@@ -147,7 +155,7 @@ TEST(the_window_s_commands_follow_the_game_switched_to) {
   ge::console::Console con;
   const std::string root = "/games/install";
   const shooters_edge::profiles::GameProfile* game = &shooters_edge::profiles::game_or_quake("q1");
-  cl::add_window_dedicated(con, "/prefs-nowhere", &root, &game);
+  cl::add_window_dedicated(con, "/prefs-nowhere", &root, &game, nullptr);
   CHECK(con.has_command("hostspmap"));
   con.execute("hostspmap q3dm1");
   CHECK(printed(con, "no single-player arenas"));

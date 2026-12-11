@@ -656,7 +656,7 @@ int run_main(int argc, char** argv) {
   // The saves (the campaign's whole game: listen.hpp's `listen_save`), `<game>/saves/<name>.save`.
   std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
   cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
-  cl::add_window_dedicated(console, prefs, &args.basedir, &adapter.game);  // NEW GAME, DEDICATED
+  cl::add_window_dedicated(console, prefs, &args.basedir, &adapter.game, &args.game);
   // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
                                                                 sp::content_of(*adapter.game))) {

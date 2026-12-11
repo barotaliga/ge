@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
+#include "shooters_edge/q3/client/q3_menu_match.hpp"
 #include "shooters_edge/q3/client/q3_ui_host.hpp"
 #include "shooters_edge/q3/defs/q3_keys.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
@@ -63,7 +64,21 @@ void hand_over(Menus& m) {
   size_t from = 0;
   for (size_t end; (end = m.frame.printed.find('\n', from)) != std::string::npos; from = end + 1)
     if (end > from) m.console->print(m.frame.printed.substr(from, end - from));
-  for (const std::string& line : m.frame.console) m.console->append(line + "\n");
+  // A match it starts is played on the game's own server: the settings it wrote that a server
+  // reads go with the map (q3_menu_match.hpp), with the window's choice of the pack's own rules.
+  std::string text;
+  for (const std::string& line : m.frame.console) text.append(line).append("\n");
+  if (!text.empty()) {
+    std::vector<std::pair<std::string, std::string>> rules;
+    for (const std::string& name : q3_ui_written(m.ui))
+      if (const ge::console::Cvar* c = m.console->cvars().find(name);
+          c != nullptr && q3_menu_rule_name(name))
+        rules.emplace_back(name, c->value);
+    if (const ge::console::Cvar* c = m.console->cvars().find("sv_packrules");
+        c != nullptr && c->value != c->fallback)
+      rules.emplace_back("sv_packrules", c->value);
+    m.console->append(q3_menu_match_text(text, rules));
+  }
   m.frame.clear();
 }
 

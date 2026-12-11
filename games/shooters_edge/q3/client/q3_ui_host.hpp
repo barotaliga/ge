@@ -86,5 +86,7 @@ bool q3_ui_fullscreen(Q3Ui& ui);
 bool q3_ui_console(Q3Ui& ui, std::span<const std::string_view> words, Q3CgameFrame& out);
 // The module's names and screen (what its frames are drawn by), null before it loads.
 const Q3ScreenModule* q3_ui_module(const Q3Ui& ui);
+// The settings it has set since it loaded, each once, in the order first set.
+std::span<const std::string> q3_ui_written(const Q3Ui& ui);
 
 }  // namespace shooters_edge::client
