@@ -113,8 +113,6 @@ void rain_bed_update(RainBed& bed, audio::Synth& synth, const RainHearing& heard
   rain_drops(synth, bed.rng, heard, dt * mix.level, bed.rack.bus);
 }
 
-void rain_bed_silence(RainBed& bed, audio::Synth& synth) { audio::rack_stop(bed.rack, synth); }
-
 int rain_drops(audio::Synth& synth, core::Rng& rng, const RainHearing& heard, float dt, int bus) {
   const double near = heard.drops * kNearDrops;
   if (near <= 0 || near > kMostSingles || dt <= 0) return 0;

@@ -61,7 +61,6 @@
 namespace ge::net {
 
 enum class Delivery : uint8_t { unreliable, sequenced, reliable };
-const char* delivery_name(Delivery d);
 
 // The biggest message a reliable channel can be configured to take, as pieces (BIG MESSAGES).
 constexpr size_t kMaxBigMessage = size_t{64} * 1024;

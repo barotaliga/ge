@@ -90,7 +90,6 @@ RainBed make_rain_bed(int bus, uint32_t seed = 1);
 // own elapsed time, s.
 void rain_bed_update(RainBed& bed, audio::Synth& synth, const RainHearing& heard, float dt,
                      const WaterMix& mix = {});
-void rain_bed_silence(RainBed& bed, audio::Synth& synth);
 
 // The drops landing within this many m^2 of the ear (a hood, a puddle at the feet) are heard one
 // by one, up to this many a frame; past it the layers carry them.

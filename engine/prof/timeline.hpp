@@ -68,7 +68,6 @@ struct Lane {
 void timeline_start(size_t most_slices);
 // Stops it; the slices stay readable.
 void timeline_stop();
-bool timeline_on();
 // The steady clock (now_ns) at timeline_start: a slice's start is after it.
 int64_t timeline_origin_ns();
 // Every lane that wrote a slice in this recording, in the order the threads first wrote.
