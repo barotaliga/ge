@@ -128,7 +128,8 @@ code now makes obvious.
 1. Write the test first when the behaviour is defined by a golden table (`testing` skill).
 2. Make the change.
 3. Build and run only the affected test executables:
-   `cmake --build build/debug && ./build/debug/tests/<topic>_test`.
+   `make test T=<topic>_test` (it builds the module's `tests_<module>` executable and runs that
+   file's cases, `--file=<topic>_test`).
 4. Before committing: `make fmt`, `make test`, `make agents-check` (the
    `commit` skill).
 
