@@ -365,8 +365,6 @@ Hearing water_bed_update(WaterBed& bed, audio::Synth& synth, const World& world,
   return heard;
 }
 
-void water_bed_silence(WaterBed& bed, audio::Synth& synth) { audio::rack_stop(bed.rack, synth); }
-
 double minnaert_hz(double radius) { return 3.26 / (radius > 1e-5 ? radius : 1e-5); }
 
 Tone bubble(double radius, float volume, float delay_ms, float pan) {

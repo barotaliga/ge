@@ -782,11 +782,6 @@ bool replicate_client_sample(const ReplicateClient& c, uint16_t id, double* out)
   return true;
 }
 
-bool replicate_client_predicts(const ReplicateClient& c, uint16_t id) {
-  const Predicted* p = find_predicted(c, id);
-  return p && p->active;
-}
-
 void replicate_client_predict_event(ReplicateClient& c, uint8_t kind, const uint8_t* payload,
                                     int size) {
   if (c.config.event_channel < 0) return;

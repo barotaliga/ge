@@ -198,15 +198,6 @@ std::string_view channel_name(Channel ch) {
   return ch < s.channel_count ? std::string_view(s.channels[ch].name) : std::string_view("engine");
 }
 
-std::vector<std::string_view> channel_names() {
-  const State& s = state();
-  std::vector<std::string_view> out;
-  out.reserve(static_cast<size_t>(s.channel_count));
-  for (int i = 0; i < s.channel_count; i++)
-    out.emplace_back(s.channels[static_cast<size_t>(i)].name);
-  return out;
-}
-
 bool enabled(Channel ch, Level level) { return needs(level) <= state().channels[ch].verbosity; }
 
 Verbosity verbosity(Channel ch) { return state().channels[ch].verbosity; }
@@ -261,8 +252,6 @@ std::string configure(std::string_view spec) {
 }
 
 void set_step(int64_t step) { state().step = step; }
-
-int64_t current_step() { return state().step; }
 
 std::string format_line(const LogLine& line) {
   std::string out;

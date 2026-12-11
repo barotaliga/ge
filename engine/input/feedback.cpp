@@ -89,15 +89,6 @@ void rumble(Feedback& f, DeviceId id, float low, float high, double duration_s, 
   d->rumble_until_s = duration_s > 0 ? now_s + duration_s : 0;
 }
 
-void rumble_triggers(Feedback& f, DeviceId id, float left, float right, double duration_s,
-                     double now_s) {
-  DeviceFeedback* d = f.get(id);
-  if (!d) return;
-  d->left = left;
-  d->right = right;
-  d->triggers_until_s = duration_s > 0 ? now_s + duration_s : 0;
-}
-
 void set_light(Feedback& f, DeviceId id, uint8_t r, uint8_t g, uint8_t b) {
   DeviceFeedback* d = f.get(id);
   if (!d) return;
