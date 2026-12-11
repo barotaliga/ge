@@ -40,7 +40,10 @@ namespace ge::gpu {
 struct SideMeshInputs {
   uint32_t storage_buffers = 0;  // at most 8
   uint32_t storage_images = 0;   // at most 4, a compute pipeline's only: rgba8, after the buffers
-  uint32_t push_bytes = 0;       // a multiple of 4, at most 128
+  // Bit b set: buffer binding b is a uniform buffer (a WGSL `var<uniform>`), a compute pipeline's
+  // only; the rest are storage buffers.
+  uint32_t uniform_mask = 0;
+  uint32_t push_bytes = 0;  // a multiple of 4, at most 128
   // Variable rate shading (M105l), a mesh pipeline's only: 1 shades every pixel; 2 or 4 shades
   // once for a 2 by 2 or 4 by 4 block, where the GPU shades at a rate per draw (`caps().vrs_draw`).
   uint32_t shading_rate = 1;
@@ -115,8 +118,10 @@ class VulkanSide {
   // A compute pipeline from SPIR-V (entry `main`), its dispatches binding `inputs`: storage
   // buffers at set 0, bindings 0.., then storage images (rgba8, the bindings after the buffers),
   // and push constants. 0 with `why` where the driver refuses it.
+  // `entry` is the entry point's name in the SPIR-V (an engine WGSL pass compiled by Tint keeps
+  // its own, `ge_wgsl_spirv`).
   PipelineId compute_pipeline(std::span<const uint32_t> code, std::string* why,
-                              MeshInputs inputs = {});
+                              MeshInputs inputs = {}, const char* entry = "main");
 
   // `groups` workgroups of `pipeline` submitted over `buffers` with `push`, returned from before
   // they end; the ticket (0 with `why` on a failure) is what `wait` blocks on. A buffer or image a
@@ -133,6 +138,9 @@ class VulkanSide {
   // A buffer's bytes read back (host memory, so no copy on the GPU): a test's check, or the
   // CPU's half of work computed on the side.
   bool read_buffer(BufferId buffer, std::vector<uint8_t>* bytes, std::string* why);
+  // `bytes` written over the start of a buffer (host memory): a pass's parameters for its next
+  // dispatch. Not while a dispatch that reads it is in flight.
+  bool write_buffer(BufferId buffer, std::span<const uint8_t> bytes, std::string* why);
 
   // The image's pixels read back on the side path itself (RGBA8, row after row): a test's check
   // that the native half drew what it was told, before any sharing.

@@ -115,6 +115,14 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
 - **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
   the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
   Dawn drew into a shared texture, in place of Dawn's surface.
+- **A WGSL pass on the side's compute queue** (M105j): a pass the engine writes in WGSL is also
+  compiled to SPIR-V by Tint at build time (`ge_wgsl_spirv` in cmake/Wgsl.cmake: its bindings keep
+  their numbers, uniforms are uniform buffers on the side, the entry point keeps its name), so the
+  same text runs in Dawn's frame or on the side device's compute queue, beside the frame. The
+  precip flight is the first (`render/precip_side.hpp`): from the same start and parameters its
+  particles match Dawn's bit for bit on lavapipe. Side dispatches also write images made for compute
+  (`SideImageUse::compute`: storage usage, RGBA8 views only, since no GPU stores to sRGB), which
+  Dawn's frame then reads as shared textures.
 - **Each feature asks the seam, never the API.** A feature finds what it needs through the side
   path's own verdicts (`gpu/modern.hpp`), and a GPU, driver or platform that lacks it turns that
   feature off, with its reason, and the frame is Dawn's alone as before.

@@ -48,6 +48,49 @@ function(ge_embed_wgsl target)
   target_include_directories(${target} PUBLIC "$<BUILD_INTERFACE:${gen_root}>")
 endfunction()
 
+# SPIR-V FOR THE NATIVE SIDE PATH (M105j): a pass the engine writes in WGSL also runs on the side
+# device's compute queue (engine/gpu/native).
+#
+#   ge_wgsl_spirv(<target> <file.wgsl> <entry>)
+#
+# compiles the resolved text (the file ge_embed_wgsl wrote, so the shader is embedded too) at entry
+# point <entry> with Tint into a generated header `<dir>/<name>_<entry>.spv.hpp`, holding
+#
+#   namespace ge::spirv { inline constexpr uint32_t <name>_<entry>[] = {...}; }
+#
+# The bindings keep their WGSL groups and numbers, and the entry point its name. Without Tint (a
+# web build) the array holds the one word 0, which no driver takes: the pass stays on Dawn.
+set(GE_SPIRV_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/SpirvEmbed.cmake")
+
+function(ge_wgsl_spirv target src entry)
+  set(gen_root "${PROJECT_BINARY_DIR}/gen")
+  get_filename_component(abs "${src}" ABSOLUTE)
+  file(RELATIVE_PATH rel "${PROJECT_SOURCE_DIR}" "${abs}")
+  string(REGEX REPLACE "^(engine|genres|kits|games)/" "" rel "${rel}")
+  get_filename_component(name "${abs}" NAME_WE)
+  get_filename_component(dir "${gen_root}/${rel}" DIRECTORY)
+  set(resolved "${dir}/${name}.wgsl")
+  set(spv "${dir}/${name}_${entry}.spv")
+  set(header "${dir}/${name}_${entry}.spv.hpp")
+  if(GE_TINT)
+    add_custom_command(OUTPUT "${header}"
+      COMMAND "${GE_TINT}" --format spirv --entry-point ${entry} -o "${spv}" "${resolved}"
+      COMMAND ${CMAKE_COMMAND} -DIN=${spv} -DHEADER=${header} -DNAME=${name}_${entry}
+              -P "${GE_SPIRV_SCRIPT}"
+      DEPENDS "${resolved}" "${GE_SPIRV_SCRIPT}"
+      COMMENT "spirv: ${rel} ${entry}"
+      VERBATIM)
+  else()
+    add_custom_command(OUTPUT "${header}"
+      COMMAND ${CMAKE_COMMAND} -DIN= -DHEADER=${header} -DNAME=${name}_${entry}
+              -P "${GE_SPIRV_SCRIPT}"
+      DEPENDS "${GE_SPIRV_SCRIPT}"
+      COMMENT "spirv: ${rel} ${entry} (no Tint: empty)"
+      VERBATIM)
+  endif()
+  target_sources(${target} PRIVATE "${header}")
+endfunction()
+
 # The shaders_check target, once every ge_embed_wgsl call has run (the root CMakeLists.txt calls
 # this last): every shader through `ge shader check` (engine/cli/shader.hpp). Each SET a shader
 # declares (`#set`, engine/shader/features.hpp; one empty set when it declares none) is cut from

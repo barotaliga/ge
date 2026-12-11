@@ -94,7 +94,8 @@ struct Pipeline {
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
   uint32_t buffers = 0;
-  uint32_t images = 0;  // a compute pipeline's storage images, bound after its buffers
+  uint32_t images = 0;        // a compute pipeline's storage images, bound after its buffers
+  uint32_t uniform_mask = 0;  // bit b: buffer binding b is a uniform buffer
   uint32_t push_bytes = 0;
 };
 
@@ -294,7 +295,8 @@ struct VulkanSide::Impl {
   }
 
   // The buffers written into `set`, binding 0.. in order (ids already checked).
-  void write_buffers(VkDescriptorSet set, std::span<const BufferId> ids) {
+  void write_buffers(VkDescriptorSet set, std::span<const BufferId> ids,
+                     uint32_t uniform_mask = 0) {
     constexpr size_t kMax = 8;
     VkDescriptorBufferInfo infos[kMax]{};
     VkWriteDescriptorSet writes[kMax]{};
@@ -306,7 +308,8 @@ struct VulkanSide::Impl {
       writes[i].dstSet = set;
       writes[i].dstBinding = static_cast<uint32_t>(i);
       writes[i].descriptorCount = 1;
-      writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+      writes[i].descriptorType = (uniform_mask >> i) & 1u ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
+                                                          : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
       writes[i].pBufferInfo = &infos[i];
     }
     vkUpdateDescriptorSets(device, static_cast<uint32_t>(n), writes, 0, nullptr);

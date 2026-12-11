@@ -58,7 +58,7 @@ VulkanSide::BufferId VulkanSide::make_buffer(std::span<const uint8_t> bytes, std
   VkBufferCreateInfo bc{};
   bc.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
   bc.size = b.size;
-  bc.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+  bc.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
   // With a compute queue apart, both queues use the buffer without handing it over.
   const uint32_t families[2] = {m.family, m.compute_family};
   bc.sharingMode = m.async ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE;

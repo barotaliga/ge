@@ -46,13 +46,14 @@ bool bind(VulkanSide::Impl& m, const vk_side::Pipeline& p,
           std::span<const VulkanSide::BufferId> buffers,
           std::span<const VulkanSide::ImageId> images, VkDescriptorSet* set) {
   if (m.compute_sets == VK_NULL_HANDLE) {
-    const VkDescriptorPoolSize sizes[2] = {
+    const VkDescriptorPoolSize sizes[3] = {
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kMaxBuffers * kMaxInFlight},
+        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kMaxBuffers * kMaxInFlight},
         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, kMaxImages * kMaxInFlight}};
     VkDescriptorPoolCreateInfo pool{};
     pool.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     pool.maxSets = kMaxInFlight;
-    pool.poolSizeCount = 2;
+    pool.poolSizeCount = 3;
     pool.pPoolSizes = sizes;
     if (m.vkCreateDescriptorPool(m.device, &pool, nullptr, &m.compute_sets) != VK_SUCCESS)
       return false;
@@ -64,7 +65,7 @@ bool bind(VulkanSide::Impl& m, const vk_side::Pipeline& p,
   alloc.descriptorSetCount = 1;
   alloc.pSetLayouts = &p.set_layout;
   if (m.vkAllocateDescriptorSets(m.device, &alloc, set) != VK_SUCCESS) return false;
-  m.write_buffers(*set, buffers);
+  m.write_buffers(*set, buffers, p.uniform_mask);
   VkDescriptorImageInfo infos[kMaxImages]{};
   VkWriteDescriptorSet writes[kMaxImages]{};
   for (size_t i = 0; i < images.size(); ++i) {
@@ -97,7 +98,8 @@ const char* refuse_image(vk_side::Image* im) {
 bool VulkanSide::async_compute() const { return impl_->async; }
 
 VulkanSide::PipelineId VulkanSide::compute_pipeline(std::span<const uint32_t> code,
-                                                    std::string* why, MeshInputs inputs) {
+                                                    std::string* why, MeshInputs inputs,
+                                                    const char* entry) {
   Impl& m = *impl_;
   if (inputs.storage_buffers > kMaxBuffers || inputs.storage_images > kMaxImages ||
       inputs.push_bytes > 128 || inputs.push_bytes % 4 != 0) {
@@ -110,13 +112,18 @@ VulkanSide::PipelineId VulkanSide::compute_pipeline(std::span<const uint32_t> co
   vk_side::Pipeline made;
   made.buffers = inputs.storage_buffers;
   made.images = inputs.storage_images;
+  made.uniform_mask = inputs.uniform_mask;
   made.push_bytes = inputs.push_bytes;
   const uint32_t count = inputs.storage_buffers + inputs.storage_images;
   VkDescriptorSetLayoutBinding bindings[kMaxBuffers + kMaxImages]{};
   for (uint32_t b = 0; b < count; ++b) {
     bindings[b].binding = b;
-    bindings[b].descriptorType = b < inputs.storage_buffers ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
-                                                            : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+    VkDescriptorType type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+    if (b < inputs.storage_buffers) {
+      type = (inputs.uniform_mask >> b) & 1u ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
+                                             : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    }
+    bindings[b].descriptorType = type;
     bindings[b].descriptorCount = 1;
     bindings[b].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
   }
@@ -149,7 +156,7 @@ VulkanSide::PipelineId VulkanSide::compute_pipeline(std::span<const uint32_t> co
   info.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
   info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
   info.stage.module = module;
-  info.stage.pName = "main";
+  info.stage.pName = entry;
   info.layout = made.layout;
   const bool ok =
       module != VK_NULL_HANDLE && m.vkCreateComputePipelines(m.device, VK_NULL_HANDLE, 1, &info,
@@ -294,11 +301,28 @@ bool VulkanSide::read_buffer(BufferId buffer, std::vector<uint8_t>* bytes, std::
   return true;
 }
 
+bool VulkanSide::write_buffer(BufferId buffer, std::span<const uint8_t> bytes, std::string* why) {
+  Impl& m = *impl_;
+  if (buffer == 0 || buffer > m.buffers.size() || bytes.size() > m.buffers[buffer - 1].size) {
+    *why = "That buffer is not the side path's, or the bytes do not fit it.";
+    return false;
+  }
+  const vk_side::Buffer& b = m.buffers[buffer - 1];
+  void* mapped = nullptr;
+  if (m.vkMapMemory(m.device, b.memory, 0, b.size, 0, &mapped) != VK_SUCCESS) {
+    *why = "The side path could not map its buffer.";
+    return false;
+  }
+  if (!bytes.empty()) std::memcpy(mapped, bytes.data(), bytes.size());
+  m.vkUnmapMemory(m.device, b.memory);
+  return true;
+}
+
 #else
 
 bool VulkanSide::async_compute() const { return false; }
 VulkanSide::PipelineId VulkanSide::compute_pipeline(std::span<const uint32_t>, std::string* why,
-                                                    MeshInputs) {
+                                                    MeshInputs, const char*) {
   *why = "This build has no Vulkan side path.";
   return 0;
 }
@@ -313,6 +337,10 @@ bool VulkanSide::finish(Ticket, std::string* why) {
   return false;
 }
 bool VulkanSide::read_buffer(BufferId, std::vector<uint8_t>*, std::string* why) {
+  *why = "This build has no Vulkan side path.";
+  return false;
+}
+bool VulkanSide::write_buffer(BufferId, std::span<const uint8_t>, std::string* why) {
   *why = "This build has no Vulkan side path.";
   return false;
 }
