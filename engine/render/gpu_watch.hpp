@@ -10,7 +10,7 @@
 //
 // ge:summary gpustats: any game's next frames measured off its recorder, the dearest passes first
 // ge:keywords gpustats gpu-watch frame-cost pass-times gpu-span median fps report
-// ge:keywords add_gpustats gpu_watch_frame gpu_watch_report gpu_notes
+// ge:keywords add_gpustats gpu_watch_frame gpu_watch_report gpu_notes gpu_features modern-features
 // ge:skill render perf
 // ge:test tests/render_gpu_watch_test.cpp
 #pragma once
@@ -56,6 +56,11 @@ std::vector<std::string> gpu_watch_report(const GpuWatch& w, size_t passes = 12)
 
 // `gpustats [frames] [all]` on `con` over `w` (which must outlive it): 60 frames by default.
 void add_gpustats(console::Console& con, GpuWatch& w);
+
+// `gpu_features` on `con`: each modern GPU feature (gpu/modern.hpp: HDR, the upscalers, bindless,
+// the low-latency mode, ...) and whether it runs on `device`, with the reason when not. `device`
+// must outlive the console; null prints that no GPU is drawing.
+void add_gpu_features(console::Console& con, const gpu::Device* device);
 
 // gpudebug's "# gpu" notes: the adapter (when `device` is given), then the report.
 std::vector<std::string> gpu_notes(const GpuWatch& w, const gpu::Device* device);

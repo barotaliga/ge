@@ -7,10 +7,15 @@
 // premultiplied, so the blend (one, one minus source alpha) is the raster's straight "over"; a
 // box with Blend::add leaves with alpha 0, which makes the same blend an add. A box in a layer
 // mode (multiply, screen, ...) leaves what its pipeline's blend state turns into that mode
-// (render/ui_pass.hpp § Blend modes; `layered` below, as ui::blend_layer works it).
+// (render/ui_pass.hpp § Blend modes; `layered` below, as ui::blend_layer works it). On a float
+// HDR target (screen.hdr.x > 0) each colour leaves linear and scaled to the display's SDR white,
+// so the 2D sits at paper white over the HDR frame; a layer mode's factor leaves linear, unscaled.
+
+#include "gpu/wgsl/colour.wgsl"
 
 struct Screen {
   size: vec4f,  // width, height, 1 / width, 1 / height (px)
+  hdr: vec4f,   // x: SDR white on a float HDR target (0: an 8-bit target, colours left encoded)
 }
 
 // The fields by kind (render/ui_pass.hpp's UiItem says the same):
@@ -291,8 +296,7 @@ fn dither(p: vec2f) -> f32 {
   return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))) - 0.5;
 }
 
-@fragment
-fn fs_main(in: VertexOut) -> @location(0) vec4f {
+fn shade(in: VertexOut) -> vec4f {
   let it = items[in.item];
   let p = in.position.xy;
   if (p.x < it.clip.x || p.x >= it.clip.z || p.y < it.clip.y || p.y >= it.clip.w) {
@@ -386,4 +390,31 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     return vec4f(rgb, 0.0);
   }
   return vec4f(rgb, alpha);
+}
+
+// What leaves for the target: shade's encoded premultiplied colour as it is, or on a float HDR
+// target, linear and at the SDR white (an added colour, alpha 0, is decoded as it stands).
+@fragment
+fn fs_main(in: VertexOut) -> @location(0) vec4f {
+  let o = shade(in);
+  let w = screen.hdr.x;
+  if (w <= 0.0) {
+    return o;
+  }
+  let it = items[in.item];
+  let mode = select(kOver, it.info.w >> 8u, it.info.x == 0u || it.info.x == kSampled);
+  if (mode == kMultiply || mode == kMultiplyInverse) {
+    // A factor D is multiplied by, not a colour: linear, never scaled to the white.
+    return vec4f(srgb_to_linear(o.rgb), o.a);
+  }
+  if (mode == kModulate2x) {
+    return vec4f(srgb_to_linear(o.rgb * 2.0) * 0.5, o.a);
+  }
+  if (mode == kScreen) {
+    return vec4f(srgb_to_linear(o.rgb) * w, o.a);
+  }
+  if (o.a <= 0.0) {
+    return vec4f(srgb_to_linear(o.rgb) * w, 0.0);
+  }
+  return vec4f(srgb_to_linear(o.rgb / o.a) * o.a * w, o.a);
 }

@@ -119,8 +119,9 @@ struct WorldDraw {
   // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
   // once on the read's thread.
   std::vector<float> classic_grade;
-  double gamma = 1;        // the gamma the grades were last made with
-  double sharpen = 1;      // the post passes' live sharpen strength (create_post starts them at 1)
+  double gamma = 1;    // the gamma the grades were last made with
+  double sharpen = 1;  // the post passes' live sharpen strength (create_post starts them at 1)
+  double hdr_white = 0, hdr_room = 1;  // the HDR the post passes were last set to (set_world_hdr)
   double wave_clock = -1;  // the GL look's sky and ripple clock when 0 or more (else the view's)
   look::Picture made;      // the picture as it was when the world was made
   gr::Particles particles;
@@ -181,6 +182,15 @@ namespace {
 ge::audio::Synth* g_ear = nullptr;  // the synth every world's room is heard on (hear_worlds_on)
 const UnderEar* g_under = nullptr;  // its muffle under water's settings (null: never muffled)
 }  // namespace
+
+namespace {
+double g_hdr_white = 0, g_hdr_room = 1;  // set_world_hdr's
+}  // namespace
+
+void set_world_hdr(double sdr_white, double headroom) {
+  g_hdr_white = sdr_white;
+  g_hdr_room = headroom;
+}
 
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under) {
   g_ear = synth;
@@ -994,6 +1004,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
     gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);
   }
   if (overlay.size() > 0) {
+    f.ui.hdr_white = static_cast<float>(g_hdr_white);
     gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
     gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
   }
@@ -1118,9 +1129,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // starts its history over so nothing of the last place is smeared over the new.
   double jitter[2] = {0, 0};
   // r_scale_smooth 0: each drawn pixel a crisp square of the window's (no jitter, no history).
-  const bool smooth = upscale && f.picture->scale_smooth;
-  if (upscale && f.taa.settings.blocks == smooth) {
-    f.taa.settings.blocks = !smooth;
+  // r_scale_smooth 2: each frame enlarged along its edges (FSR 1's upscale; no jitter, no history).
+  const bool edge = upscale && f.picture->scale_smooth == 2;
+  const bool smooth = upscale && f.picture->scale_smooth == 1;
+  if (upscale && (f.taa.settings.blocks != (!smooth && !edge) || f.taa.settings.edge != edge)) {
+    f.taa.settings.blocks = !smooth && !edge;
+    f.taa.settings.edge = edge;
     gr::reset_taa(f.taa);
   }
   if (smooth) {
@@ -1384,6 +1398,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     for (auto& post : f.post) gr::set_post_look(d, post, {.sharpen = sh});
     f.sharpen = sh;
   }
+  // HDR output (set_world_hdr): the classic look under the white, the modern one up to the room.
+  if (g_hdr_white != f.hdr_white || g_hdr_room != f.hdr_room) {
+    gr::set_post_hdr(d, f.post[0], g_hdr_white, 1);
+    gr::set_post_hdr(d, f.post[1], g_hdr_white, g_hdr_room);
+    f.hdr_white = g_hdr_white, f.hdr_room = g_hdr_room;
+  }
   // The local player's own arrival opens the whole view out of a flash and a warp (r_arrival).
   gr::set_post_warp(
       d, f.post[p],
@@ -1475,6 +1495,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target);
     gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture, under the 2D
     if (overlay.size() > 0) {
+      f.ui.hdr_white = static_cast<float>(g_hdr_white);
       gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
       gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
     }

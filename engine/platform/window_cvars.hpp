@@ -17,7 +17,7 @@
 // ge:keywords follow_window_cvars window_style borderless always-on-top vid_geometry
 // ge:keywords window_place_of window-size window-position geometry s_device s_devices
 // ge:keywords sound-device follow_sound_device al_device s_enable no-sound
-// ge:keywords vid_minimize vid_flip_on_switch minimise-on-focus-loss alt-tab
+// ge:keywords vid_minimize vid_flip_on_switch minimise-on-focus-loss alt-tab vid_hdr hdr edr
 // ge:skill platform console
 // ge:test tests/platform_window_cvars_test.cpp
 #pragma once
@@ -43,7 +43,11 @@ struct WindowCvars {
   // vid_minimize: a full-screen window minimises when another window takes the
   // focus, the display back in the desktop's own mode; followed each frame.
   bool minimize_on_focus_loss = true;  // the cvar's default: 0 on a Mac
-  int minimize_applied = -1;           // what `follow_window_cvars` last set (-1 not yet)
+  // vid_hdr: 1 asks for HDR output where the display shows it (platform::hdr_display) and the GPU's
+  // swap chain takes 16-bit float (gpu/modern.hpp's verdict); read when the window's surface is
+  // made, so a change takes the next start. 0 SDR (the default).
+  bool hdr = false;
+  int minimize_applied = -1;  // what `follow_window_cvars` last set (-1 not yet)
   double volume = 0.7;
   int sound = 1;       // s_enable: 0 no sound at all, 1 and 2 the sound on
   int auto_focus = 0;  // s_autofocus

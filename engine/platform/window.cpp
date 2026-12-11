@@ -15,6 +15,7 @@
 #include "platform/devices_sdl.hpp"
 
 #if defined(__APPLE__)
+#include <CoreGraphics/CGColorSpace.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 #endif
@@ -450,6 +451,40 @@ double refresh_hz(const Window& window) {
   if (id == 0) return 0;
   const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(id);
   return mode != nullptr && mode->refresh_rate > 0 ? static_cast<double>(mode->refresh_rate) : 0;
+}
+
+HdrDisplay hdr_display(const Window& window) {
+  HdrDisplay h;
+  const SDL_PropertiesID props = SDL_GetWindowProperties(window.impl_->window);
+  if (props == 0) return h;
+  h.on = SDL_GetBooleanProperty(props, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+  h.headroom = std::max(1.0, static_cast<double>(SDL_GetFloatProperty(
+                                 props, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 1.0f)));
+  h.sdr_white = std::max(1.0, static_cast<double>(SDL_GetFloatProperty(
+                                  props, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1.0f)));
+  if (h.headroom <= 1.0) h.on = false;  // nothing past white to show
+  return h;
+}
+
+void set_layer_hdr(const Window& window, bool on) {
+#if defined(__APPLE__)
+  if (window.impl_->metal_view == nullptr) return;
+  void* layer = SDL_Metal_GetLayer(window.impl_->metal_view);
+  if (layer == nullptr) return;
+  // Through the Objective-C runtime, so this file stays C++: the layer's colour space (extended
+  // linear sRGB: 1 is SDR white, above it the EDR range) and its wantsExtendedDynamicRangeContent.
+  CGColorSpaceRef space =
+      CGColorSpaceCreateWithName(on ? kCGColorSpaceExtendedLinearSRGB : kCGColorSpaceSRGB);
+  using SetSpace = void (*)(void*, SEL, CGColorSpaceRef);
+  reinterpret_cast<SetSpace>(objc_msgSend)(layer, sel_registerName("setColorspace:"), space);
+  CGColorSpaceRelease(space);
+  using SetBool = void (*)(void*, SEL, BOOL);
+  reinterpret_cast<SetBool>(objc_msgSend)(
+      layer, sel_registerName("setWantsExtendedDynamicRangeContent:"), on ? YES : NO);
+#else
+  (void)window;
+  (void)on;
+#endif
 }
 
 void set_swap_images(const Window& window, int images) {

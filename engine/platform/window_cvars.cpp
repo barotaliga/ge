@@ -83,6 +83,15 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                               "screen behind the other window (the default on a Mac)",
                     .related = "vid_alwaysontop"},
                    &w.minimize_on_focus_loss);
+  con.cvars().bind({.name = "vid_hdr",
+                    .fallback = "0",
+                    .flags = console::kArchive,
+                    .help = "Whether the picture uses an HDR display's range past white: brighter "
+                            "fire, lava and blasts. Takes effect when the game starts again.",
+                    .kind = console::CvarKind::boolean,
+                    .values = "0: SDR (the default); 1: HDR where the display and the GPU show it",
+                    .related = "gpu_features"},
+                   &w.hdr);
   con.cvars().bind({.name = "vid_display",
                     .fallback = "0",
                     .help = "The display vid_fullscreen covers.",

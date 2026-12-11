@@ -319,7 +319,7 @@ void create_ui_pass(gpu::Device& device, gpu::PipelineSet& pipelines, UiPass& pa
   sd.addressModeU = sd.addressModeV = sd.addressModeW = wgpu::AddressMode::ClampToEdge;
   sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
   pass.sampler = device.device.CreateSampler(&sd);
-  pass.uniforms = make_buffer(device, "ui.screen", 16, wgpu::BufferUsage::Uniform);
+  pass.uniforms = make_buffer(device, "ui.screen", 32, wgpu::BufferUsage::Uniform);
   pass.atlas =
       make_texture(device, "ui.atlas", kUiAtlasSize, kUiAtlasSize, 1, wgpu::TextureFormat::R8Unorm,
                    wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
@@ -418,9 +418,14 @@ void prepare_ui(gpu::Device& device, UiPass& pass, const ui::DrawList& list, uin
           "sizes of text a frame, or raise kUiAtlasSize (render/ui_pass.hpp); skill: render.");
     }
   }
-  const float screen[4] = {static_cast<float>(width), static_cast<float>(height),
+  const float screen[8] = {static_cast<float>(width),
+                           static_cast<float>(height),
                            1.0f / static_cast<float>(std::max<uint32_t>(width, 1)),
-                           1.0f / static_cast<float>(std::max<uint32_t>(height, 1))};
+                           1.0f / static_cast<float>(std::max<uint32_t>(height, 1)),
+                           pass.hdr_white,
+                           0.0f,
+                           0.0f,
+                           0.0f};
   device.queue.WriteBuffer(pass.uniforms, 0, screen, sizeof screen);
   const auto items = static_cast<uint32_t>(pass.staged_items.size());
   const auto paints = static_cast<uint32_t>(pass.staged_paints.size());

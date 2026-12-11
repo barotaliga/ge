@@ -40,6 +40,9 @@ struct Target {
   wgpu::TextureFormat format = wgpu::TextureFormat::RGBA8Unorm;
   uint32_t width = 0;
   uint32_t height = 0;
+  // An RGBA16Float HDR surface's SDR white (linear): its readback is the 8-bit sRGB picture an
+  // SDR screen would show, divided by the white, clipped at 1 and encoded.
+  float hdr_white = 1.0f;
 };
 
 // A colour target a pass can draw into, a shader can sample and a readback can copy.
@@ -66,6 +69,8 @@ class Readback {
   uint32_t width_ = 0, height_ = 0, row_bytes_ = 0;
   wgpu::Future future_{};
   bool bgra_ = false;
+  bool half_ = false;   // RGBA16Float: 8 bytes a texel, decoded in take_into
+  float white_ = 1.0f;  // the target's hdr_white
   bool mapped_ = false;
   bool failed_ = false;
 };

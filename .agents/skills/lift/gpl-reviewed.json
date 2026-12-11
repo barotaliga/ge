@@ -524,6 +524,12 @@
       "why": "numbers: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
     },
     {
+      "file": "engine/ui/raster.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: declarations of our own CPU raster's entry and its per-pixel blends (over, add, premultiplied, the layer modes) and two distances: prototypes one after another"
+    },
+    {
       "file": "engine/vfs/disc.cpp",
       "name": "put_utf8",
       "level": "warn",
@@ -720,6 +726,12 @@
       "name": "TEST",
       "level": "warn",
       "why": "numbers: a test's triangle depths (0.4, -0.2, 0.5, 0.6, 0.8): decimals chosen here"
+    },
+    {
+      "file": "engine/gpu/target.cpp",
+      "name": "encode_srgb8",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.0031308, 12.92, 1.055, 1/2.4, 0.055) fixed by IEC 61966-2-1, the same in engine/render/grade.cpp; a clamp, the standard's piecewise curve and a round to 8 bits"
     }
   ]
 }

@@ -96,6 +96,11 @@ bool world_compiled(ge::gpu::Device& device, WorldDraw& w);
 bool finish_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height,
                   std::string& error);
 
+// HDR output (vid_hdr on a float swap chain): every world's picture and 2D drawn at the display's
+// SDR white, the modern look's highlights up to `headroom` times it; the classic look keeps its
+// picture under the white. `sdr_white` 0 is SDR output (the default).
+void set_world_hdr(double sdr_white, double headroom);
+
 void resize_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height);
 // The models it draws (world_models.hpp): their shapes, for where a warp's ash lands.
 const WorldModels& world_models(const WorldDraw& w);

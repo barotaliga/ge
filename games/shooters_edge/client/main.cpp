@@ -487,8 +487,8 @@ int run_main(int argc, char** argv) {
   if (!window) return 1;
   auto device = ge::gpu::create_device();
   if (!device) return 1;
-  ge::gpu::Surface surface;
-  if (!surface.create(*device, window->native())) return 1;
+  ge::gpu::Surface surface;  // vid_hdr on an HDR display: a 16-bit float swap chain
+  if (!cl::open_surface(*device, *window, win.hdr, surface)) return 1;
   ge::render::WindowShots shot_copy(gpu_debug.shot);  // screenshot's and gpudebug's frames
   int w = 0, h = 0;
   window->pixel_size(w, h);
@@ -497,8 +497,8 @@ int run_main(int argc, char** argv) {
       args.width > 0 ? static_cast<float>(w) / static_cast<float>(args.width) : 1;
   // The frames the GPU may queue (vid_framelatency): waited on before each frame reads its input.
   ge::gpu::FrameGate gate;
-  bool vsync_applied = pacing.settings.vsync;
-  int32_t latency_applied = pacing.settings.latency;
+  bool vsync_applied = pacing.in_force().vsync;
+  int32_t latency_applied = pacing.in_force().latency;
   surface.configure(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h), vsync_applied);
   ge::platform::set_swap_images(*window, ge::platform::swap_images(pacing.settings));
   pacing.present = surface.present_mode();
@@ -811,8 +811,8 @@ int run_main(int argc, char** argv) {
   // The surface at the window's size, its present mode the player's vid_vsync (a timedemo's
   // unlocked one aside), its swap chain's images by vid_framelatency.
   const auto configure_surface = [&] {
-    vsync_applied = pacing.settings.vsync;
-    latency_applied = pacing.settings.latency;
+    vsync_applied = pacing.in_force().vsync;
+    latency_applied = pacing.in_force().latency;
     surface.configure(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h), vsync_applied);
     ge::platform::set_swap_images(*window, ge::platform::swap_images(pacing.settings));
     pacing.present = surface.present_mode();
@@ -1140,9 +1140,9 @@ int run_main(int argc, char** argv) {
     // the GPU's queue down to vid_framelatency, then the cap (a timedemo runs unpaced).
     if (vsync) {
       GE_ZONE("frame.wait");  // the GPU's queue and the cap: time waited, not spent
-      if (pacing.settings.vsync != vsync_applied || pacing.settings.latency != latency_applied)
+      if (pacing.in_force().vsync != vsync_applied || pacing.in_force().latency != latency_applied)
         configure_surface();
-      const double gpu_s = gate.wait(*device, pacing.settings.latency);
+      const double gpu_s = gate.wait(*device, latency_applied);
       frame_start_ns = ge::platform::pace(*window, pacing, gpu_s);
     }
     queue.clear();
@@ -1162,6 +1162,7 @@ int run_main(int argc, char** argv) {
       break;
     }
     ge::platform::follow_window_cvars(*window, win, speaker.get(), &console);  // and s_device
+    cl::follow_display_hdr(*window, surface);  // its white and room move with the window
     ge::input::update(held, queue);
     // What the console and menu ask this frame, against before (a demo held behind it, below).
     const std::string map_before = next_map;

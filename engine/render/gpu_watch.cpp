@@ -13,6 +13,7 @@
 
 #include "console/console.hpp"
 #include "gpu/device.hpp"
+#include "gpu/modern.hpp"
 
 namespace ge::render {
 
@@ -116,9 +117,28 @@ void add_gpustats(console::Console& con, GpuWatch& w) {
   con.set_command_related("gpustats", "gpudebug profile framestats");
 }
 
+void add_gpu_features(console::Console& con, const gpu::Device* device) {
+  con.add_command("gpu_features",
+                  "gpu_features: Lists the modern GPU features (HDR, upscaling, bindless, low "
+                  "latency and more), whether each runs on this machine, and why not.",
+                  [device](console::Console& c, const console::Args&) {
+                    if (device == nullptr) {
+                      c.print("gpu_features: no GPU is drawing this game.");
+                      return;
+                    }
+                    for (const std::string& l : gpu::modern_lines(gpu::modern_inputs(*device)))
+                      c.print("gpu_features: " + l);
+                  });
+  con.set_command_related("gpu_features", "gpustats gpudebug");
+}
+
 std::vector<std::string> gpu_notes(const GpuWatch& w, const gpu::Device* device) {
   std::vector<std::string> out = {"# gpu"};
-  if (device != nullptr) out.push_back("adapter " + gpu::adapter_line(*device));
+  if (device != nullptr) {
+    out.push_back("adapter " + gpu::adapter_line(*device));
+    for (const std::string& l : gpu::modern_lines(gpu::modern_inputs(*device)))
+      out.push_back("modern " + l);
+  }
   if (w.report.empty()) {
     out.push_back(
         "no frames measured (the frames before the picture drew no world: a menu, the "

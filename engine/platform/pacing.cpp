@@ -105,6 +105,19 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
        .values =
            "0..10: that many ms, lower less lag and too low missing refreshes (1 the default)"},
       &p.settings.late_margin_ms);
+  con.cvars().bind(
+      {.name = "vid_lowlatency",
+       .fallback = "0",
+       .flags = kArchive,
+       .help = "The least lag between your hands and the picture, over the frame settings.",
+       .kind = CvarKind::integer,
+       .min = 0,
+       .max = 2,
+       .values = "0: the frame settings as they are (the default); 1: one frame in flight, each "
+                 "started just in time for the refresh; 2: that with vsync off and the frame rate "
+                 "held just under the refresh, best on a display of variable refresh",
+       .related = "vid_framelatency vid_vsync_lagfix vid_vsync"},
+      &p.settings.low_latency);
   con.cvars().bind({.name = "scr_showfps",
                     .fallback = "0",
                     .flags = kArchive,
@@ -173,7 +186,7 @@ uint64_t pace(const Window& window, Pacing& p, double gpu_wait_s) {
   // Moved to a display on the other side of kThreeImagesHz: the swap chain's images again.
   if (was > 0 && (was >= kThreeImagesHz) != (p.refresh >= kThreeImagesHz))
     set_swap_images(window, swap_images(p.settings));
-  p.cap = loop::cap_hz(p.settings, p.refresh);
+  p.cap = loop::cap_hz(loop::in_force(p.settings), p.refresh);
   const uint64_t before = now_ns();
   const int64_t at = p.grid.start_at(static_cast<int64_t>(before), p.cap);
   if (at > static_cast<int64_t>(before)) wait_until_ns(static_cast<uint64_t>(at));
@@ -200,7 +213,8 @@ void acquired(Pacing& p, uint64_t before_ns, uint64_t after_ns) {
 }
 
 bool late_start_on(const Pacing& p) {
-  return p.settings.vsync && p.settings.late_start && p.refresh > 0;
+  const loop::PaceSettings s = loop::in_force(p.settings);
+  return s.vsync && s.late_start && p.refresh > 0;
 }
 
 void frame_cost(Pacing& p, uint64_t cpu_ns, uint64_t gpu_span_ns) {
@@ -208,7 +222,8 @@ void frame_cost(Pacing& p, uint64_t cpu_ns, uint64_t gpu_span_ns) {
 }
 
 double game_dt(Pacing& p, double dt) {
-  const bool on = p.settings.vsync && p.settings.steady && p.refresh > 0;
+  const loop::PaceSettings s = loop::in_force(p.settings);
+  const bool on = s.vsync && s.steady && p.refresh > 0;
   return p.steady.step(dt, on ? 1 / p.refresh : 0);
 }
 
@@ -217,9 +232,11 @@ std::string pacing_text(const Pacing& p) {
   std::string line = "framestats: " + loop::summary_text(p.times.summarize());
   line += "; display " + (p.refresh > 0 ? to_fixed(p.refresh, 2) + " Hz" : std::string("? Hz"));
   line += ", cap " + (p.cap > 0 ? to_fixed(p.cap, 2) + " fps" : std::string("none"));
-  line += ", vsync " + std::string(p.settings.vsync ? "on" : "off");
+  const loop::PaceSettings s = loop::in_force(p.settings);
+  line += ", vsync " + std::string(s.vsync ? "on" : "off");
   if (!p.present.empty()) line += " (" + p.present + ")";
-  line += ", framelatency " + std::to_string(p.settings.latency);
+  line += ", framelatency " + std::to_string(s.latency);
+  if (s.low_latency > 0) line += ", lowlatency " + std::to_string(s.low_latency);
   line += ", steady " + std::string(p.settings.steady ? "on" : "off");
   if (late_start_on(p) && p.phase.count < loop::VsyncPhase::kCosts)
     line +=

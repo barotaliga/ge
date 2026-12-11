@@ -14,7 +14,7 @@ namespace ge::gpu {
 
 namespace out = core::output;
 
-bool Surface::create(Device& device, const platform::NativeWindow& w) {
+bool Surface::create(Device& device, const platform::NativeWindow& w, bool hdr) {
   using Kind = platform::NativeWindow::Kind;
   wgpu::SurfaceDescriptor desc{};
 #if defined(__EMSCRIPTEN__)
@@ -78,6 +78,12 @@ bool Surface::create(Device& device, const platform::NativeWindow& w) {
       format_ = caps.formats[i];
       break;
     }
+  }
+  if (hdr) {  // HDR: a 16-bit float swap chain in linear light, where the surface has one
+    for (size_t i = 0; i < caps.formatCount; ++i)
+      if (caps.formats[i] == wgpu::TextureFormat::RGBA16Float) format_ = caps.formats[i];
+    if (format_ != wgpu::TextureFormat::RGBA16Float)
+      out::info("gpu: HDR asked for, but this surface has no 16-bit float swap chain: SDR output");
   }
   return true;
 }
@@ -163,6 +169,7 @@ Target Surface::frame_target() const {
   t.format = format_;
   t.width = width_;
   t.height = height_;
+  t.hdr_white = hdr_white_;
   return t;
 }
 
