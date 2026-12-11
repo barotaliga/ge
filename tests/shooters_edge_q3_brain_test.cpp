@@ -40,10 +40,17 @@ TEST(the_brains_weapon_rows_name_what_they_weigh) {
   const sv::Q3BrainArms arms = sv::q3_brain_arms();
   CHECK(!arms.keen_power.empty());
   std::set<std::string> names;
-  int keen = 0, jumps = 0, close = 0;
+  int keen = 0, jumps = 0, close = 0, chat_only = 0, lies = 0;
+  std::set<int32_t> clears;
   for (const sv::Q3BrainArm& a : arms.arms) {
-    CHECK(!a.weapon.empty() && !a.held.empty());
+    CHECK(!a.weapon.empty());
     CHECK(names.insert(a.weapon).second);
+    if (a.held.empty()) {  // named in chat only: never held, so never weighed
+      chat_only++;
+      CHECK(a.ammo.empty() && a.keen_above < 0 && a.opens == 0 && a.clears == 0 && !a.lies);
+    }
+    lies += a.lies ? 1 : 0;
+    if (a.clears > 0) CHECK(clears.insert(a.clears).second && !a.ammo.empty());
     CHECK(a.keenness >= 0 && a.keenness <= 100);
     if (a.keen_above >= 0) {
       keen++;
@@ -54,6 +61,7 @@ TEST(the_brains_weapon_rows_name_what_they_weigh) {
   }
   CHECK(keen == 7);
   CHECK(jumps == 1 && close == 1);
+  CHECK(chat_only == 1 && lies == 1 && (clears == std::set<int32_t>{1, 2, 3}));
   int camps = 0;
   for (const sv::Q3BrainArm& a : arms.arms) camps += a.camps ? 1 : 0;
   CHECK(camps == 3);
@@ -246,8 +254,9 @@ TEST(a_bot_takes_its_last_order_up_again_and_says_what_it_does) {
   CHECK(kind == "camping");
 }
 
-// A button is shot with the first loaded weapon in the rows' opening order; none loaded: none.
-TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
+// A button is shot with the first loaded weapon in the rows' opening order, a mine with the first
+// loaded in their clearing order; none loaded: none.
+TEST(a_button_or_a_mine_is_shot_with_the_first_loaded_weapon_in_order) {
   std::unique_ptr<Armed> a = armed();
   auto give = [&a](int slot, int count) { a->m.inventory[static_cast<size_t>(slot)] = count; };
   auto number = [&a](const std::string& weapon) {
@@ -263,6 +272,15 @@ TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
   give(a->held("Machinegun"), 1);
   give(a->ammo("Machinegun"), 50);
   CHECK(sv::q3_brain_opening_weapon(a->br, a->m) == number("Machinegun"));
+  // A mine is set off with plasma first, then rockets, then the BFG, never a bullet.
+  CHECK(sv::q3_brain_clearing_weapon(a->br, a->m) == 0);
+  give(a->held("Rocket Launcher"), 1);
+  give(a->ammo("Rocket Launcher"), 5);
+  CHECK(sv::q3_brain_clearing_weapon(a->br, a->m) == number("Rocket Launcher"));
+  give(a->held("Plasma Gun"), 1);
+  CHECK(sv::q3_brain_clearing_weapon(a->br, a->m) == number("Rocket Launcher"));  // no cells
+  give(a->ammo("Plasma Gun"), 30);
+  CHECK(sv::q3_brain_clearing_weapon(a->br, a->m) == number("Plasma Gun"));
   int held = 0;
   for (const sv::Q3BrainHeld& h : a->br.arms.held) held += !h.item.empty() && h.below > 0 ? 1 : 0;
   CHECK(held == 2);

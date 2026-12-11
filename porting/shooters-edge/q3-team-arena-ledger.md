@@ -87,6 +87,8 @@ rank 3).
 | bots.addbot | `addbot` and `bot_minplayers` with the pack's rules | its rules seat its bots | done | lab: `se-q3-mod-bots`; the dedicated server puts the rules' `addbot` back to their console (q3/net/q3_dedicated.cpp `drain`, M96c) |
 | bots.team-types | bots playing One Flag, Overload and Harvester | goals for the flag, the obelisks and the skulls | done | hosted: all three score on mpteam1 |
 | bots.ours | the pack's game types with our C++ bots on our C++ rules | | done | games/shooters_edge/q3/server/q3_brain_arena.cpp (goals, held items), q3_brain_plans.cpp (the leader's orders); lab `se-q3-brain --folder=missionpack`, test `team_arenas_leader_splits_its_team_by_the_one_flag_and_the_obelisks` |
+| bots.mines | bots walk round an enemy's prox mines and shoot clear those in the way; a body still wearing the Kamikaze shot to pieces | | done | games/shooters_edge/q3/server/q3_brain_mines.cpp; the nailgun, chaingun and prox launcher are brain rows (chat names, button order). Improvement: in a free-for-all every mine is walked round (they go off on anyone, the owner too) |
+| bots.dedicated | our bots on the pack's game types on the dedicated server | | done | lab `se-q3-serve-bots --root=<install> --mod=missionpack --map=mpteam1 --set="g_gametype 5"` (a network client beside them, team points reported) |
 
 ## Menus
 

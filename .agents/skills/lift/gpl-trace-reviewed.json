@@ -80,12 +80,6 @@
       "why": "numbers: kShellTints, the six shell tints' channel values as Quake II's picture shows them (0.56, 0.93, 0.56 the light green; 0.56, 0.59, 0.45 half damage; 0.9, 0.7 double damage), a table of colours in rows of our own shape; a colour cannot differ and still be the game's look at quality 0. The mixing is our loop over the rows"
     },
     {
-      "file": "games/shooters_edge/q2/defs/q2_monster_kinds.hpp",
-      "name": "(file scope)",
-      "level": "fail",
-      "why": "struct: the file scope is declarations and data only: two row types of plain members with defaults (Attack, Kind) and some 1,700 lines of rows in designated initialisers under our own member names (names kept 0.00); a long run of `type name = value;` members or `.name = value,` rows reads alike under renaming whatever it describes. No routine is in it"
-    },
-    {
       "file": "games/shooters_edge/q2/defs/q2_monster_poses.hpp",
       "name": "(file scope)",
       "level": "warn",
