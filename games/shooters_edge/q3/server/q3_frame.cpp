@@ -200,6 +200,7 @@ void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, i
     q3_print(g, "Not logging to disk.\n");
   level.sound_fry = q3_sound_index(g, "sound/player/fry.wav");
   // Sessions kept under another game type mean nothing here.
+  level.game_type = g.set.game_type;
   level.new_session = g.session_game_type != g.set.game_type;
   if (level.new_session) q3_print(g, "Gametype changed, clearing session data.\n");
   level.max_clients = g.set.max_clients;
@@ -222,7 +223,7 @@ void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, i
 }
 
 void q3_store_sessions(Q3Game& g) {
-  g.session_game_type = g.set.game_type;
+  g.session_game_type = g.level.game_type;
   for (int32_t n = 0; n < g.level.max_clients; ++n)
     if (g.clients[n].pers.connected == Q3Connected::yes) g.session_store[n] = g.clients[n].sess;
 }

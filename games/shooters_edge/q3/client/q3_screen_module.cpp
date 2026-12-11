@@ -183,6 +183,34 @@ int32_t draw_picture(Q3ScreenModule& m, const int32_t* a) {
   return 0;
 }
 
+int32_t film_call(Q3ScreenModule& m, int32_t which, const int32_t* a, int32_t now_ms) {
+  switch (which) {
+    case 0:
+      return q3_film_play(m.films, m.host.read, vm3::text_at(m.vm, a[1]), a[2], a[3], a[4], a[5],
+                          a[6], now_ms);
+    case 1:
+      return static_cast<int32_t>(q3_film_stop(m.films, a[1]));
+    case 2:
+      return static_cast<int32_t>(q3_film_run(m.films, a[1], now_ms));
+    case 3: {
+      if (a[1] < 0 || a[1] >= kQ3FilmSlots) return 0;
+      const Q3Film& f = m.films.slots[static_cast<size_t>(a[1])];
+      if (f.path.empty()) return 0;
+      // Placed in the module's 640 by 480 screen, drawn on the real one.
+      const float sx = static_cast<float>(m.width) / 640.0F;
+      const float sy = static_cast<float>(m.height) / 480.0F;
+      Q3CgamePicture pic;
+      pic.x = f.x * sx, pic.y = f.y * sy, pic.w = f.w * sx, pic.h = f.h * sy;
+      pic.film = a[1];
+      m.out->pictures.push_back(pic);
+      return 0;
+    }
+    default:
+      q3_film_place(m.films, a[1], a[2], a[3], a[4], a[5]);
+      return 0;
+  }
+}
+
 int32_t set_colour(Q3ScreenModule& m, int32_t from) {
   m.colour = hud::Q3Tint{};
   if (from == 0) return 0;

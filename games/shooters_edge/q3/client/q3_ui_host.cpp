@@ -29,7 +29,8 @@ struct Q3UiVm : Q3ScreenModule {
   Q3UiHost lent;
   Q3Ui* ui = nullptr;
   int32_t real_ms = 0;
-  std::array<bool, 256> down{};  // the keys held, as it was told
+  std::array<bool, 256> down{};      // the keys held, as it was told
+  std::vector<std::string> written;  // the settings it has set, each once, in order
 };
 
 namespace {
@@ -60,6 +61,12 @@ enum Entry : uint8_t {
 };
 
 std::string text_of(Q3UiVm& m, const int32_t* a, int i) { return vm3::text_at(m.vm, a[i]); }
+
+void note_written(Q3UiVm& m, const std::string& name) {
+  for (const std::string& w : m.written)
+    if (server::q3_same_text(w, name)) return;
+  m.written.push_back(name);
+}
 
 int32_t give_client(Q3UiVm& m, int32_t to) {
   uint8_t* p = gp::qvm_ptr(m.vm, to, ClientRecord::kSize, "the client's record");
@@ -125,7 +132,9 @@ std::array<Answer, kOwnCount> own_calls() {
   };
   t[2] = [](Q3UiVm& m, const int32_t*) { return m.real_ms; };
   t[3] = [](Q3UiVm& m, const int32_t* a) {
-    vm3::set_setting(m, text_of(m, a, 1), text_of(m, a, 2));
+    const std::string name = text_of(m, a, 1);
+    vm3::set_setting(m, name, text_of(m, a, 2));
+    note_written(m, name);
     return 0;
   };
   t[4] = [](Q3UiVm& m, const int32_t* a) {
@@ -136,7 +145,9 @@ std::array<Answer, kOwnCount> own_calls() {
     return vm3::hand_text(m, a[2], a[3], vm3::setting_value(m, text_of(m, a, 1)));
   };
   t[6] = [](Q3UiVm& m, const int32_t* a) {
-    vm3::set_setting(m, text_of(m, a, 1), number_text(vm3::as_float(a[2])));
+    const std::string name = text_of(m, a, 1);
+    vm3::set_setting(m, name, number_text(vm3::as_float(a[2])));
+    note_written(m, name);
     return 0;
   };
   t[7] = [](Q3UiVm& m, const int32_t* a) {
@@ -280,10 +291,15 @@ std::array<Answer, kOwnCount> own_calls() {
   t[49] = [](Q3UiVm& m, const int32_t* a) { return vm3::hand_text(m, a[2], a[3], ""); };
   t[66] = t[67] = [](Q3UiVm& m, const int32_t* a) { return vm3::hand_text(m, a[3], a[4], ""); };
   t[83] = [](Q3UiVm&, const int32_t*) { return -1; };
-  // No CD key is asked for; no film plays.
+  // No CD key is asked for.
   t[53] = &none_text_1;
   t[81] = [](Q3UiVm&, const int32_t*) { return 1; };
-  t[75] = [](Q3UiVm&, const int32_t*) { return -1; };
+  // Films: play, stop, run, draw, place.
+  t[75] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 0, a, m.real_ms); };
+  t[76] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 1, a, m.real_ms); };
+  t[77] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 2, a, m.real_ms); };
+  t[78] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 3, a, m.real_ms); };
+  t[79] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 4, a, m.real_ms); };
   return t;
 }
 const std::array<Answer, kOwnCount> kOwn = own_calls();
@@ -396,5 +412,9 @@ bool q3_ui_console(Q3Ui& ui, std::span<const std::string_view> words, Q3CgameFra
 }
 
 const Q3ScreenModule* q3_ui_module(const Q3Ui& ui) { return ui.vm.get(); }
+
+std::span<const std::string> q3_ui_written(const Q3Ui& ui) {
+  return ui.vm ? std::span<const std::string>(ui.vm->written) : std::span<const std::string>();
+}
 
 }  // namespace shooters_edge::client

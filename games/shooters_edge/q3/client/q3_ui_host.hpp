@@ -12,8 +12,9 @@
 // - **A refresh** (`q3_ui_refresh`): one frame of the open menu at a wall-clock time.
 // - **The client** it asks about: not connected unless the host lends the game state of a match
 //   being played, whose texts it then reads.
-// - **What it cannot have here**: no server is listed or pinged, no script source is read, no film
-//   plays, no CD key is asked for; each answers as the game does when it has none.
+// - **Films** it plays in a square (q3_films.hpp): stepped by the wall clock of its refreshes.
+// - **What it cannot have here**: no server is listed or pinged, no CD key is asked for; each
+//   answers as the game does when it has none.
 //
 // ge:summary A mod's own Quake III Arena menus (ui.qvm) hosted: keys in, its pages drawn
 // ge:keywords q3 ui ui-host menu-module hosted-module mod-menu q3_ui_start q3_ui_refresh q3_ui_key
@@ -85,5 +86,7 @@ bool q3_ui_fullscreen(Q3Ui& ui);
 bool q3_ui_console(Q3Ui& ui, std::span<const std::string_view> words, Q3CgameFrame& out);
 // The module's names and screen (what its frames are drawn by), null before it loads.
 const Q3ScreenModule* q3_ui_module(const Q3Ui& ui);
+// The settings it has set since it loaded, each once, in the order first set.
+std::span<const std::string> q3_ui_written(const Q3Ui& ui);
 
 }  // namespace shooters_edge::client

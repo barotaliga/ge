@@ -1585,6 +1585,7 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (e.kind == ge::ui::EventKind::changed && e.page == "host" &&
       (e.item == "episode" || e.item == "level" || e.item == "map")) {
     tie_levels(*page, host, e.item);
+    if (const auto fill = table_of(host).fill) fill(host, *page);  // what the game shows beside
     return Outcome::none;
   }
   // A game whose maps are made for some of its game types: the MAP row offered again.

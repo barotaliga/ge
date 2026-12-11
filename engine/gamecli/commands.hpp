@@ -1,13 +1,13 @@
 // The engine's commands of a player's game CLI, one function each, defined by subject:
 // settings.cpp (the player's config and the server's server.cfg), servers.cpp (the browser, one
-// server's info and players, the remote console), launch.cpp (hosting, joining, the logs) and
-// account.cpp (a player's account at a master's account service), script.cpp (the console
-// language's guide and live lists), toolkit.cpp (the toolkit's
+// server's info and players, the remote console), launch.cpp (hosting, joining, the logs), path.cpp
+// (the game's folders and files) and account.cpp (a player's account at a master's account
+// service), script.cpp (the console language's guide and live lists), toolkit.cpp (the toolkit's
 // groups, engine/toolkit, which ge runs too).
 // gamecli.cpp's table names them; nothing else calls them.
 //
 // ge:summary The engine's game CLI commands, declared for the table in gamecli.cpp
-// ge:keywords gamecli commands settings servers players rcon host join logs where account
+// ge:keywords gamecli commands settings servers players rcon host join logs path account
 // ge:skill agent-interface
 // ge:test tests/gamecli_cli_test.cpp tests/gamecli_settings_test.cpp
 #pragma once
@@ -76,6 +76,6 @@ std::string window_path(const Ctx& ctx);
 int start_window(Ctx& ctx, const std::vector<std::string>& argv, const std::string& log_name,
                  const std::string& what, const std::string& address);
 int cmd_logs(Ctx& ctx);
-int cmd_where(Ctx& ctx);
+int cmd_path(Ctx& ctx);  // path.cpp
 
 }  // namespace ge::gamecli
