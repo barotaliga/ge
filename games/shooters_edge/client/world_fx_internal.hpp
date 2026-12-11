@@ -1,0 +1,92 @@
+// What the world's effects files share (world_fx.cpp, world_fx_flights.cpp, world_fx_effects.cpp,
+// world_fx_lights.cpp): step_fx's stages in the order it runs them, and the helpers more than one
+// of them calls. Not part of the API: world_fx.hpp is.
+//
+// ge:summary The world's effects: step_fx's stages and the helpers shared by its files
+// ge:keywords world-fx internal step_fx stages
+// ge:skill render shooter
+#pragma once
+
+#include "brush/srgb.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+#include "brush/light_probe.hpp"
+#include "brush/map.hpp"
+#include "brush/trace.hpp"
+#include "camera/pose.hpp"
+#include "core/math.hpp"
+#include "core/prng.hpp"
+#include "detail/receivers.hpp"
+#include "detail/surfaces.hpp"
+#include "detail/vec.hpp"
+#include "prof/zones.hpp"
+#include "shooter/hull.hpp"
+#include "shooter/trace.hpp"
+#include "shooters_edge/app/monster_fx.hpp"
+#include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
+#include "shooters_edge/classic/enhance/weapons.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/face_hit.hpp"
+#include "shooters_edge/client/view.hpp"
+
+namespace shooters_edge::client {
+
+namespace fx = shooters_edge::effects;
+
+// step_fx's stages, in the order it runs them (world_fx.cpp's step_fx).
+void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed& self,
+                    bool has_self, std::vector<Missile>& missiles);
+void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame& out,
+                     std::vector<Missile>& missiles);  // world_fx_flights.cpp
+void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out);
+void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& out,
+                   const Placed& self, bool has_self);
+void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out);  // world_fx_effects.cpp
+void step_fx_lights(const FxScene& l, FxState& s, double t, double dt,
+                    FxFrame& out);  // world_fx_lights.cpp
+
+namespace detail::world_fx {
+
+constexpr double kUpWay[3] = {0, 1, 0};  // a scripted burst's way where nothing else gives one
+
+void put(const ge::camera::Vec3& v, double out[3]);
+
+// A direction in the map's axes as a unit one in the engine's.
+void engine_dir(const sh::Vec3f& d, double out[3]);
+
+// The surface nearest `at` (map units) within kNearSurfaceU along the six axes: its normal (out of
+// it, engine axes, unit) and how far off it is (m); false in the open.
+constexpr float kNearSurfaceU = 40;
+
+// A map of brushes (the 38 family) has no clip hulls to trace: the face a line through `at` from
+// `back` units behind it along `dir` crosses there (face_hit), its normal (engine axes).
+bool brush_face_near(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& dir, float back,
+                     double normal[3]);
+
+bool surface_near(const LoadedMap& m, const sh::Vec3f& at, double normal[3], double* off_m);
+
+// The floor under a hit at `at` (map units) by a round from `shooter`: the first solid a line
+// straight down from two units back along the round's line meets, as world y (m); far below when
+// none is within kFloorReachU.
+constexpr float kFloorReachU = 1024;
+
+double floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& shooter);
+
+int press(FxState& s, const ge::detail::DecalAt& placed);
+
+// The player's own arc gun's beam, turned to the aim (cl_fakeshaft): not the grappling beam, not
+// a rail's or a bolt's streak, and only with a map to trace and a player to be.
+bool turned_own(const FxScene& l, const FxState& s, const HeldBeam& b);
+
+// The edge `b` crossed since last frame, now pointing along `dir` from `from` (map units): kept in
+// `b.edges` for its burns (own_beam.hpp's `beam_edge`).
+void cross_edge(const FxScene& l, HeldBeam& b, const sh::Vec3f& from, const sh::Vec3f& dir);
+
+}  // namespace detail::world_fx
+
+}  // namespace shooters_edge::client

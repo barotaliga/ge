@@ -363,7 +363,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
@@ -406,7 +406,8 @@ if(GE_GPU AND TARGET ge_brush_app)
   se_module_table(client fx_module FxModule se_fx_modules_cpp world_fx)
   set(se_client_gpu_sources ${se_fx_modules_cpp} client/world_draw.cpp client/world_draw_read.cpp
       client/world_draw_build.cpp client/world_extras.cpp
-      client/world_fx.cpp client/world_fx_module.cpp client/world_fx_book.cpp
+      client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp
+      client/world_fx_lights.cpp client/world_fx_module.cpp client/world_fx_book.cpp
       client/world_fx_blood.cpp ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/q2_world_fx.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_world_fx.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_team_bases.cpp
