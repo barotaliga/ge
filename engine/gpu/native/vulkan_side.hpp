@@ -32,6 +32,7 @@
 
 #include "gpu/device.hpp"
 #include "gpu/native/native_caps.hpp"
+#include "platform/window.hpp"
 
 namespace ge::gpu {
 
@@ -42,16 +43,6 @@ struct SideMeshInputs {
   // Variable rate shading (M105l), a mesh pipeline's only: 1 shades every pixel; 2 or 4 shades
   // once for a 2 by 2 or 4 by 4 block, where the GPU shades at a rate per draw (`caps().vrs_draw`).
   uint32_t shading_rate = 1;
-};
-
-// The window a native presenter shows its frames in (VulkanSide::make_presenter), as the platform
-// layer gives it: an X11 display and window, a Wayland display and surface, or no window at all
-// (headless: frames are presented to nothing, for tests and the container).
-struct NativeSurface {
-  enum class Kind : uint8_t { headless, xlib, wayland };
-  Kind kind = Kind::headless;
-  void* display = nullptr;  // the X11 Display* or the wl_display*
-  void* window = nullptr;   // the wl_surface*; for X11 the window id cast to a pointer
 };
 
 // What a presenter's swap chain came out as.
@@ -154,9 +145,11 @@ class VulkanSide {
   using PresenterId = uint32_t;
   // Whether the driver has surfaces and swap chains for the side device.
   bool can_present() const;
-  // A swap chain on `surface`, `width` by `height` where the surface lets the size be chosen
-  // (a window's own size otherwise). 0 with `why` in a player's words when it cannot.
-  PresenterId make_presenter(const NativeSurface& surface, uint32_t width, uint32_t height,
+  // A swap chain on the window (an X11 or Wayland one; `Kind::none` presents to no window, a
+  // headless surface, for tests and the container), `width` by `height` where the surface lets
+  // the size be chosen (the window's own size otherwise). 0 with `why` in a player's words when
+  // it cannot.
+  PresenterId make_presenter(const platform::NativeWindow& window, uint32_t width, uint32_t height,
                              bool vsync, std::string* why);
   const PresentInfo* presenter_info(PresenterId presenter) const;
   // `image` shown: copied into the swap chain's next image and queued for presenting. With

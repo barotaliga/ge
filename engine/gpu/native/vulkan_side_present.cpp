@@ -47,33 +47,38 @@ constexpr const char* kSurfaceKinds[] = {"VK_EXT_headless_surface", "VK_KHR_xlib
                                          "VK_KHR_wayland_surface"};
 
 VkSurfaceKHR make_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
-                          const NativeSurface& from, std::string* why) {
+                          const platform::NativeWindow& from, std::string* why) {
+  using Kind = platform::NativeWindow::Kind;
   VkSurfaceKHR surface = VK_NULL_HANDLE;
   VkResult made = VK_ERROR_EXTENSION_NOT_PRESENT;
   switch (from.kind) {
-    case NativeSurface::Kind::headless: {
+    case Kind::none: {
       const auto create = reinterpret_cast<CreateSurface>(gipa(inst, "vkCreateHeadlessSurfaceEXT"));
       VkHeadlessSurfaceCreateInfoEXT info{};
       info.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT;
       if (create != nullptr) made = create(inst, &info, nullptr, &surface);
       break;
     }
-    case NativeSurface::Kind::xlib: {
+    case Kind::x11: {
       const auto create = reinterpret_cast<CreateSurface>(gipa(inst, "vkCreateXlibSurfaceKHR"));
       XlibSurfaceInfo info;
       info.display = from.display;
-      info.window = static_cast<unsigned long>(reinterpret_cast<uintptr_t>(from.window));
+      info.window = static_cast<unsigned long>(from.x11_window);
       if (create != nullptr) made = create(inst, &info, nullptr, &surface);
       break;
     }
-    case NativeSurface::Kind::wayland: {
+    case Kind::wayland: {
       const auto create = reinterpret_cast<CreateSurface>(gipa(inst, "vkCreateWaylandSurfaceKHR"));
       WaylandSurfaceInfo info;
       info.display = from.display;
-      info.surface = from.window;
+      info.surface = from.surface;
       if (create != nullptr) made = create(inst, &info, nullptr, &surface);
       break;
     }
+    case Kind::metal:
+    case Kind::win32:
+    case Kind::canvas:
+      break;  // not this side device's windows
   }
   if (made != VK_SUCCESS) {
     *why = "The GPU's Vulkan driver cannot show frames in this kind of window.";
@@ -154,8 +159,9 @@ void VulkanSide::Impl::drop_presenter(vk_side::Presenter& p) {
 
 bool VulkanSide::can_present() const { return impl_->swapchain; }
 
-VulkanSide::PresenterId VulkanSide::make_presenter(const NativeSurface& from, uint32_t width,
-                                                   uint32_t height, bool vsync, std::string* why) {
+VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow& from,
+                                                   uint32_t width, uint32_t height, bool vsync,
+                                                   std::string* why) {
   Impl& m = *impl_;
   if (!m.swapchain) {
     *why = "The GPU's Vulkan driver has no swap chains for the side path.";
@@ -376,8 +382,8 @@ bool VulkanSide::present(PresenterId id, ImageId image_id, std::string* why,
 #else  // no Vulkan side device in this build
 
 bool VulkanSide::can_present() const { return false; }
-VulkanSide::PresenterId VulkanSide::make_presenter(const NativeSurface&, uint32_t, uint32_t, bool,
-                                                   std::string* why) {
+VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow&, uint32_t,
+                                                   uint32_t, bool, std::string* why) {
   *why = "This build has no Vulkan side path to present with.";
   return 0;
 }

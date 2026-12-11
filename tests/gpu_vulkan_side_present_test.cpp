@@ -17,7 +17,6 @@
 
 namespace {
 
-using ge::gpu::NativeSurface;
 using ge::gpu::VulkanSide;
 
 bool orange(const std::vector<uint8_t>& px, size_t at) {
@@ -40,7 +39,7 @@ TEST(a_side_image_is_presented_by_the_side_devices_own_swap_chain) {
   CHECK(side->clear(image, colour, &why));
 
   const VulkanSide::PresenterId presenter =
-      side->make_presenter(NativeSurface{}, 8, 4, true, &why);
+      side->make_presenter(ge::platform::NativeWindow{}, 8, 4, true, &why);
   CHECK(presenter != 0);
   if (presenter == 0) return;
   const ge::gpu::PresentInfo* info = side->presenter_info(presenter);
@@ -70,7 +69,7 @@ TEST(a_swap_chain_of_another_size_scales_the_image_and_wrong_ids_are_refused) {
   const float colour[4] = {1.0f, 0.5f, 0.0f, 1.0f};
   CHECK(side->clear(image, colour, &why));
   const VulkanSide::PresenterId presenter =
-      side->make_presenter(NativeSurface{}, 32, 16, false, &why);
+      side->make_presenter(ge::platform::NativeWindow{}, 32, 16, false, &why);
   CHECK(presenter != 0);
   if (presenter == 0) return;
   std::vector<uint8_t> shown;
