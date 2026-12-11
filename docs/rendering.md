@@ -98,7 +98,12 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
   temporary semaphores the side path's next submit on the image waits on, after taking it back
   from the external queue family in the layout Dawn left. A fence the side path cannot import is
   waited out on Dawn's queue instead. The round trip without fences runs on lavapipe; the fenced
-  one waits for a GPU driver with external semaphores.
+  one waits for a GPU driver with external semaphores. On Metal (`gpu::MetalSide`, Apple's
+  header-only metal-cpp pinned by `cmake/MetalCpp.cmake`) the image is an RGBA8 IOSurface with a
+  texture over it; every command buffer the side path commits signals one shared event, one value
+  higher each time, which Dawn imports once as its shared fence and begins access behind; Dawn's
+  end-of-access fences are Metal shared events too, which the side path's next command buffer on
+  the image waits on. Mesh pipelines come from MSL source (Metal 3).
 - **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
   the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
   Dawn drew into a shared texture, in place of Dawn's surface.
