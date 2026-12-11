@@ -21,6 +21,7 @@
 // ge:summary TAA-U: the jitter, the history, the resolve at the output size, the reset
 // ge:keywords render taa taa-u temporal-anti-aliasing upscaling jitter halton history reproject
 // ge:keywords motion-vectors variance-clip ycocg catmull-rom reactive render-scale
+// ge:keywords easu fsr1 fsr edge-adaptive spatial-upscale
 // ge:keywords taa_jitter taa_phases taa_render_size create_taa encode_taa reset_taa taa_output
 // ge:skill render
 // ge:test tests/render_draw_test.cpp
@@ -44,6 +45,10 @@ struct TaaSettings {
   // filter; the caller draws with no jitter), so at a whole ratio every render pixel is a crisp
   // square of output pixels (2x2 at 0.5). Live: the resolve reads it each frame.
   bool blocks = false;
+  // EDGE (M105d): each output pixel from the 12 render pixels round it by the edge-adaptive spatial
+  // upscale (render/wgsl/easu.wgsl, the FSR 1 algorithm): no history, so the caller draws with no
+  // jitter, as for blocks; the post pass's sharpen follows it. Live, like blocks; blocks wins.
+  bool edge = false;
 };
 
 // The jitter cycle's length: 8 at full size, more as the scale drops (each output pixel wants

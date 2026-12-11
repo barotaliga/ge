@@ -137,6 +137,8 @@ struct WindowPlace {
 
 struct FullMode;
 
+struct HdrDisplay;  // below: the display's HDR under a window
+
 class Window {
  public:
   ~Window();
@@ -165,6 +167,8 @@ class Window {
   friend bool folder_picked(Window& window, std::string* path, std::string* error);
   friend double refresh_hz(const Window& window);
   friend void set_swap_images(const Window& window, int images);
+  friend HdrDisplay hdr_display(const Window& window);
+  friend void set_layer_hdr(const Window& window, bool on);
   std::unique_ptr<Impl> impl_;
 };
 
@@ -241,6 +245,25 @@ double refresh_hz(const Window& window);
 // calls it again when the window moves to a display on the other side of kThreeImagesHz.
 // The count taken is `swap_images_at(images, refresh_hz(window))`.
 void set_swap_images(const Window& window, int images);
+
+// THE DISPLAY'S HDR under the window (M105b), as the platform reports it; read it each frame or on
+// a change (it moves with the window and, on a Mac, with the screen's brightness):
+// - `on`: the display shows values past SDR white (an HDR or EDR display with HDR on);
+// - `headroom`: the brightest value it shows over SDR white (1 on an SDR display; up to 16 on an
+//   XDR panel at low brightness);
+// - `sdr_white`: SDR white in the swap chain's linear units (1 on a Mac's extended linear sRGB;
+//   Windows' scRGB counts 80 nits as 1, so a desktop's 200-nit white is 2.5).
+struct HdrDisplay {
+  bool on = false;
+  double headroom = 1;
+  double sdr_white = 1;
+};
+HdrDisplay hdr_display(const Window& window);
+
+// Ask the window's layer for values past SDR white (or back to SDR): on Apple, the Metal layer in
+// extended linear sRGB with extended dynamic range wanted, for a 16-bit float swap chain to show
+// them. Elsewhere it does nothing: Windows reads a 16-bit float swap chain as scRGB by itself.
+void set_layer_hdr(const Window& window, bool on);
 
 // A display this fast or faster always gets three images. At 120 Hz a refresh is 8.3 ms, less
 // than a frame's CPU and GPU time end to end on a laptop GPU (measured 12 ms on an M3 Max at

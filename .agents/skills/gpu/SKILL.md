@@ -22,8 +22,12 @@ there before the first edit.
 - **Keep to the standard header.** Use a Dawn-only entry point only behind a feature
   tier, with a path for when it is missing. Code that keeps to `webgpu.h` could still
   run on wgpu-native.
-- **No second graphics API.** If Dawn's core API blocks a measured goal, the answer is a Dawn
-  native extension behind a tier. Never add Vulkan, Metal or D3D12 code.
+- **Dawn first, the native side path for what it lacks.** A feature Dawn reaches is built on
+  Dawn behind a tier. What it does not reach (mesh shaders, variable rate shading, a second queue,
+  the vendors' SDKs, the swap chain itself) goes on the native side path, `engine/gpu/native`
+  (docs/rendering.md § What Dawn does not reach): a Metal, Vulkan or D3D12 device on the same GPU,
+  sharing textures and fences with Dawn's. Native API code lives there and nowhere else; a feature
+  asks the side path's verdicts (`gpu/modern.hpp`) and turns itself off where they say no.
 - Rows without a Dawn build yet use `GE_GPU=OFF` (everything except
   `engine/gpu`, `engine/render` and the app).
 - **On Windows, Dawn's DLLs load only from a path named in full.** Dawn opens a library at
