@@ -18,6 +18,9 @@
 #if SE_PROBE_Q1
 #include "shooters_edge/q1/net/qw_client.hpp"
 #endif
+#if SE_PROBE_Q2
+#include "shooters_edge/q2/net/q2_client.hpp"
+#endif
 #if SE_PROBE_Q3
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #endif
@@ -50,6 +53,21 @@ int main() {
     expect(start != nullptr && tick != nullptr && command != nullptr, "Quake's client calls");
     sn::QwClientEnd end;
     expect(end.record == nullptr, "Quake's client end starts with no recording");
+    games++;
+  }
+#endif
+#if SE_PROBE_Q2
+  {
+    namespace sn = shooters_edge::net;
+    void (*start)(sn::Q2ClientEnd&, ge::net::Transport&, const ge::net::Address&,
+                  const sn::Q2ClientConfig&, double) = &sn::q2_client_start;
+    void (*tick)(sn::Q2ClientEnd&, int64_t) = &sn::q2_client_tick;
+    void (*command)(sn::Q2ClientEnd&, const std::string&) = &sn::q2_client_command;
+    void (*stop)(sn::Q2ClientEnd&) = &sn::q2_client_stop;
+    expect(start != nullptr && tick != nullptr && command != nullptr && stop != nullptr,
+           "Quake II's client calls");
+    sn::Q2ClientEnd end;
+    expect(end.cfg.into == nullptr, "Quake II's client end reads into its own recording");
     games++;
   }
 #endif

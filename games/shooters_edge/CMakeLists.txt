@@ -113,8 +113,9 @@ target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_
 # taken out of the libraries their folders glob into, and linked back into those
 # (`shooters_edge_server`, `shooters_edge_classic`); `se_netclient_probe` (net/netclient_probe.cpp)
 # links every built game's client with nothing else, so a client that reaches past its library
-# fails the build. Quake II's client reads the server's stream through its recording reader, so
-# its library waits for the readers to leave the shared client (M93d).
+# fails the build. Quake II's client reads the server's stream as its recording, so its library
+# holds that format's reader and the recording's stream state (client/demo_stream.cpp), not the
+# formats' table (client/demo.cpp).
 add_library(shooters_edge_netbase STATIC ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
                                          ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
 target_link_libraries(shooters_edge_netbase PUBLIC ge_core ge_net)
@@ -125,10 +126,13 @@ set(se_netclient_q1 q1/net/qw_client q1/net/qw_client_downloads q1/net/qw_client
 set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs q3/server/q3_bits q3/server/q3_channel
     q3/server/q3_client_message q3/server/q3_oob q3/server/q3_server_message q3/server/q3_adaptive
     q3/server/q3_delta)
+set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum_table q2/net/q2_net
+    q2/net/q2_net_ext q2/net/q2_proto_in q2/net/q2_native_ents q2/client/q2_demo_dm2
+    q2/client/q2_demo_dm2_frames q2/client/q2_demo_dm2_temp client/demo_stream)
 set(se_netclient_files ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
 set(se_netclients)
-foreach(id q1 q3)
+foreach(id q1 q2 q3)
   if(NOT id IN_LIST se_module_ids)
     continue()
   endif()
@@ -147,6 +151,7 @@ add_executable(se_netclient_probe net/netclient_probe.cpp)
 target_link_libraries(se_netclient_probe PRIVATE ${se_netclients} ge_flags)
 target_compile_definitions(se_netclient_probe PRIVATE
                            $<$<TARGET_EXISTS:shooters_edge_q1_netclient>:SE_PROBE_Q1=1>
+                           $<$<TARGET_EXISTS:shooters_edge_q2_netclient>:SE_PROBE_Q2=1>
                            $<$<TARGET_EXISTS:shooters_edge_q3_netclient>:SE_PROBE_Q3=1>)
 add_test(NAME se_netclient_probe COMMAND se_netclient_probe)
 
@@ -412,6 +417,7 @@ se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
      "/client/(main|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_things_lights|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
+list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})
