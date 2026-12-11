@@ -488,7 +488,7 @@
       "why": "names: our own replay file's markers and a LEB128 varint writer: the local names are what any byte writer uses"
     },
     {
-      "file": "engine/server/main.cpp",
+      "file": "engine/server/main_terminal.cpp",
       "name": "terminal_make_raw",
       "level": "warn",
       "why": "struct: POSIX termios made raw (ICANON and ECHO cleared, VMIN 1, VTIME 0): the API's own names and the usual call order"
