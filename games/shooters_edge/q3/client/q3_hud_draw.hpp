@@ -33,6 +33,9 @@ struct Q3HudPicture {
   ge::ui::Image image;      // empty: not in the files
   bool own_colour = false;  // white by its script: drawn untinted, `white_gain` times as bright
   bool adds = false;        // its script adds it onto what is drawn below (a glow over figures)
+  // Its script only darkens and brightens what is below about its middle grey (a fine detail over
+  // a picture): the 2D layer cannot scale what is below, so it is left out, which is near.
+  bool details_below = false;
 };
 
 // The pictures a HUD has asked for so far, each read once.

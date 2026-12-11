@@ -79,6 +79,8 @@ constexpr ui::Rect kSaveField{kMiddle - kSaveLetters * kSmallW / 2, 227, kSaveLe
                               kSmallH};
 constexpr float kSaveWordsY = 192;
 constexpr float kSkillTop = 170, kSkillPitch = 28;
+// CINEMATICS' ten films stand higher and closer than the other columns, at full size.
+constexpr float kFilmsTop = 100, kFilmsPitch = 30;
 // GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
 constexpr float kMapW = 128, kMapH = 96;
 constexpr double kFlamesRate = 30;  // the banner's pictures a second
@@ -590,8 +592,8 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
       for (int y = 0; y < right.height; ++y)
         for (int x = 0; x < w / 2; ++x)
           for (int c = 0; c < 4; ++c)
-            std::swap(right.rgba[size_t((y * w + x) * 4 + c)],
-                      right.rgba[size_t((y * w + w - 1 - x) * 4 + c)]);
+            std::swap(right.rgba[((size_t(y) * size_t(w) + size_t(x)) * 4) + size_t(c)],
+                      right.rgba[((size_t(y) * size_t(w) + size_t(w - 1 - x)) * 4) + size_t(c)]);
       art->pictures.emplace(std::string(name) + "_r", std::move(right));
     }
   for (int k = 1; k <= kSkills; ++k) {
@@ -718,7 +720,8 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     const bool arena = l.kind == Q3Layout::Kind::arena;
     l.size = arena ? kArenaSize : 1.0f;
     const bool skill = page.id == "skill";  // DIFFICULTY's words closer, inside the cut frame
-    float pitch = arena ? kArenaPitch : skill ? kSkillPitch : kColumnPitch;
+    const bool films = page.id == "cinematics";
+    float pitch = arena ? kArenaPitch : skill ? kSkillPitch : films ? kFilmsPitch : kColumnPitch;
     float tall = 0, gaps = 0, doors = 0;
     const auto apart = [&page](size_t i) {  // DIFFICULTY's FIGHT stands apart from the column
       return page.id == "skill" && page.items[i].id == "fight";
@@ -728,12 +731,16 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
         (page.items[i].kind == ui::ItemKind::label ? gaps : doors) += 1;
     tall = gaps * kColumnGap + doors * pitch;
     // More doors than the screen holds at the game's pitch (our SETUP): drawn closer and smaller.
-    if (!arena && !skill && doors > 0 && tall > kColumnFloor - kColumnTop) {
+    if (!arena && !skill && !films && doors > 0 && tall > kColumnFloor - kColumnTop) {
       pitch = std::max(kColumnPitchLeast, (kColumnFloor - kColumnTop - gaps * kColumnGap) / doors);
       l.size = pitch / kColumnPitch;
       tall = gaps * kColumnGap + doors * pitch;
     }
-    float y = std::min(arena ? kArenaTop : skill ? kSkillTop : kColumnTop, kColumnFloor - tall);
+    float y = films ? kFilmsTop
+                    : std::min(arena   ? kArenaTop
+                               : skill ? kSkillTop
+                                       : kColumnTop,
+                               kColumnFloor - tall);
     for (size_t i = 0; i < page.items.size(); ++i) {
       const ui::Item& it = page.items[i];
       if (static_cast<int>(i) == l.back) {

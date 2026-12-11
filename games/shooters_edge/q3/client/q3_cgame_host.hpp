@@ -19,8 +19,8 @@
 // - **The world** it traces through is the host's map (`server::Q3Collide`): the world, its inline
 //   models moved and turned, a box it made; with no map every trace is clear and every point empty.
 // - **What it cannot have here**: keys are up, nothing catches them, no commands of the player are
-//   kept (it is watching), no light is sampled at a point, no marks are cut, no script source or
-//   film plays; each answers as the game does when it has none.
+//   kept (it is watching), no light is sampled at a point, no marks are cut, no script source is
+//   read; each answers as the game does when it has none. Its films play (q3_films.hpp).
 //
 // Everything it does is a function of its bytes, the stream, the settings, the host's answers and
 // the times it is handed.

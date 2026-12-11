@@ -337,6 +337,10 @@ bool run_own(Game& g, std::string_view line) {
       return true;
     }
     if (g.closing && q3_same_word(words[1], g.level->name)) return true;  // the same: no reload
+    // Settings after the map's name, each with its value, are the match's and are set before it
+    // starts: a launcher's one line, read whole however the lines before it reach the rules.
+    for (size_t i = 2; i + 1 < words.size(); i += 2)
+      g.cvars.set(words[i], words[i + 1], con::Source::local, true);
     // The single-player words play the ladder's game: no warm-up, cheats off (the seats stay the
     // server's, which the core opened). The other words leave it for free for all; each takes
     // effect with the map.

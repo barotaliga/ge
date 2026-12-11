@@ -271,6 +271,9 @@ struct Q3Level {
   int32_t middle_obelisk = -1;
   int32_t obelisk_called_time[gc::kQ3TeamSpectator] = {};
   int32_t portal_sequence = 0;  // the last portal's number
+  // The game played on this map: its sessions are kept under it, even when the next map's game
+  // type was set before this one ended.
+  int32_t game_type = 0;
   bool new_session = false;
   bool restarted = false;  // waiting for the restart it asked for
   // The gravity the map's world names: the server's setting from the next frame on. Empty once
