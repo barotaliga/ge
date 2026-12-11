@@ -11,7 +11,7 @@
 //
 // ge:summary Quake's own settings: its layer of the window's cvars, its spellings of ours, switches
 // ge:keywords q1 qw game-cvars cvar-layer game-q1 add_q1_cvars r_shadows gl_flashblend cfg_nquake
-// ge:keywords ambient_level ambient_fade s_level_sounds _cl_color _cl_name scr_consize scr_conalpha
+// ge:keywords ambient_level ambient_fade s_level_sounds cl-color-number scr_consize scr_conalpha
 // ge:keywords gl_consolefont r_drawparticles chase_active chase_back r_viewmodeloffset cl_bob
 // ge:keywords crosshairsize crosshaircolor cl_crossx cl_hightrack mvd_autotrack cl_nopred
 // ge:skill console shooter

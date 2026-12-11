@@ -29,6 +29,7 @@
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -119,8 +120,13 @@ struct PageTitle {
 // A GAME'S MAIN MENU: its pages in order and every page's rows. Each classic game has its own (its
 // adapter hands it out: client/game_adapter.hpp's `menu`), so a game shows its own pages, its own
 // modes (a game with no single-player campaign has no SINGLE PLAYER) and its own words.
-// Quake's is `classic_menu()`.
+// The shell's classic pages are `classic_menu()`, every game's fallback; Quake's table is them with
+// its quit box and episodes (q1/menu/q1_menu.hpp).
 struct Host;
+
+// A game's quit box: four lines of 24 characters as the game shows them (a blank last line spaces).
+inline constexpr size_t kQuitJokeLines = 4;
+using QuitJoke = std::array<std::string_view, kQuitJokeLines>;
 
 struct MenuTable {
   std::span<const PageTitle> pages;
@@ -173,6 +179,13 @@ struct MenuTable {
   std::span<const Control> controls = {};
   // The game's own menu sounds, under its sounds folder; null: Quake's (client/menu_sound.hpp).
   const struct MenuSoundNames* sounds = nullptr;
+  // The game's own quit boxes (Quake's jokes), one picked at random each time QUIT opens in the
+  // game's own look and kept while it stays open; Y quits, N or ESCAPE goes back, any other letter
+  // is ignored. Empty: the shell's question.
+  std::span<const QuitJoke> quit_jokes = {};
+  // The game's episodes and levels the host page picks a map from, for the maps the packs hold
+  // (episodes.hpp); null: none, EPISODE and LEVEL dimmed.
+  std::vector<struct Episode> (*episodes)(std::span<const std::string> maps) = nullptr;
 };
 // A game's menu sounds: the focus moved, a row changed, a page opened or a row run, a page closed,
 // and a row that cannot be used pressed ("" none).
@@ -186,16 +199,10 @@ inline std::span<const Control> controls_of(const MenuTable& t) {
   const std::span<const Control> own = game_table(t).controls;
   return own.empty() ? controls() : own;
 }
-// Quake's (an empty slot "--- UNUSED SLOT ---", as the original's); Quake II's is its module's
+// The shell's classic pages (an empty slot "--- UNUSED SLOT ---"): every game's fallback, and the
+// pages Quake's table hands out (q1/menu/q1_menu.hpp); Quake II's is its module's
 // (q2/menu/q2_pages.hpp).
 const MenuTable& classic_menu();
-
-// QUAKE'S QUIT BOX: one of its eight jokes, picked at random each time the box opens and kept while
-// it stays open, four lines of 24 characters as the game shows them (a blank last line spaces).
-// Y quits, N or ESCAPE goes back; any other letter is ignored.
-inline constexpr size_t kQuitJokes = 8;
-inline constexpr size_t kQuitJokeLines = 4;
-std::span<const std::string_view, kQuitJokeLines> quit_joke(size_t i);
 
 // The QUALITY row's levels, 0 to 10 (quality.hpp); both games' VIDEO pages show it, and CUSTOM
 // beside them when the settings make none (main_menu.cpp's `quality_row`).
