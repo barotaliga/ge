@@ -176,7 +176,7 @@ struct Rig {
   ge::gpu::Target* out = nullptr;
   uint32_t w = 0, h = 0;
   int64_t total = 0;
-  int stride = 1;  // draw every stride-th of the demo's frames (the price's runs; the rest stepped)
+  int stride = 1;  // draw every stride-th of the demo's frames (--stride, the price's runs)
 };
 
 bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bool shots,
@@ -301,8 +301,10 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
         for (size_t k = had; blast_at < 0 && k < demo_fx.explosions.size(); k++)
           if (in_front(bench.demo.state, demo_fx.explosions[k])) blast_at = p.frames + kBlastLag;
       }
-      // A frame between the stride's is stepped, never drawn nor timed.
-      const bool drawn = shots || rig.stride <= 1 || p.frames % rig.stride == 0;
+      // A frame between the stride's is stepped, never drawn nor timed; a picture's is drawn.
+      const bool pictured =
+          shots && ((shot < 3 && p.frames == picks[shot]) || p.frames == blast_at);
+      const bool drawn = pictured || rig.stride <= 1 || p.frames % rig.stride == 0;
       if (!drawn) bench.skip = std::max(bench.skip, 1);
       if (drawn) {
         cl::draw_world(*device, *world, view, fx, nullptr, 0, overlay, rig.out->view);
@@ -529,6 +531,7 @@ void run(gl::Lab& lab) {
   Rig rig{lab, files, name, device ? device.get() : nullptr, &out, w, h, total};
   Played base;
   base.zones = true;
+  rig.stride = std::max(1, static_cast<int>(lab.arg_num("stride")));
   if (!play(rig, picture, false, true, base)) return;
   if (!base.stop.empty()) lab.fail(base.stop, "Read the reason above. Skill: shooter.");
   const cl::Timedemo& bench = base.bench;
@@ -744,6 +747,8 @@ const gl::LabSpec kSpec{
       "the game folder under --basedir"},
      {"demo", "demo1", "the demo to play, by name or path"},
      {"look", "", "r_look for the run: classic or modern (empty: the game's default)"},
+     {"stride", "1",
+      "draw and time every Nth of the demo's frames (the rest stepped; the pictures always drawn)"},
      {"particles", "",
       "sample: a mod's own blast and rocket trail as effect text over the game's (classic look)"},
      {"price", "0",
@@ -764,7 +769,7 @@ const gl::LabSpec kSpec{
       "takes them: \"water low=r_water_quality low|no mirror shadows=...\", or a quality level: "
       "\"q5=r_quality 5\"), each "
       "between two all-on runs"}},
-    "--size=320,180",
+    "--size=320,180 --stride=8",
     run,
 };
 GE_LAB(kSpec);

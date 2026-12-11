@@ -130,7 +130,9 @@ The font is upper case, 5x7 and ASCII only. A character it lacks draws blank, so
 
 Every lab's digest hashes its deterministic metrics, its table cells and its pictures'
 pixels. `labs_smoke` (CTest, every CI row) runs each lab twice in one process and checks the
-result against `tests/digests/`:
+result against `tests/digests/`; a picture lab runs once (`--repeat-picture=1`, Niclas
+2026-12-11: its second run cost as much as the first and caught what the sims' second runs
+already catch), so its digest is held only against the committed one:
 
 - **Different digests between the two runs**: the lab or the code under it keeps state
   between runs or draws from an unseeded source. Load `determinism`.

@@ -1,0 +1,77 @@
+// A 46 map drawn by its materials, the parts its files share (material_draw.hpp): the depth
+// format and biases, the frame block, a stage's draw parts and the state helpers. Not part of the
+// public API.
+//
+// ge:summary A 46 map drawn by its materials: the helpers material_draw*.cpp share
+// ge:keywords material draw material-draw depth-bias frame-block stage-part
+// ge:skill brush render
+// ge:test tests/brush_material_scene_test.cpp
+#pragma once
+
+#include "brush/app/material_draw.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <string>
+
+#include "brush/app/material.wgsl.hpp"
+#include "render/frame.hpp"
+
+namespace ge::brush::app {
+namespace r = ge::render;
+
+namespace detail::material_draw {
+constexpr wgpu::TextureFormat kDepth = wgpu::TextureFormat::Depth24Plus;
+// Over another frame (its depth 1 at the near plane): how much nearer a stage is drawn, and a
+// decal, in the smallest steps the depth tells apart at the surface; and the share of a pixel's
+// own slope added to a stage's, for a surface seen edge on, whose depth runs far across a pixel.
+constexpr int32_t kOverBias = 96, kOverDecalBias = 512;
+constexpr float kOverSlope = 1.0f / 64.0f;
+
+struct GpuFrame {
+  float clip[16];  // column by column
+  float eye[4];
+  float keep[4];  // drawn where a point's dot with it, less its fourth, is not negative
+  float over[4];  // material.wgsl's Frame::over
+};
+
+// One draw of a stage: its pipeline's state and what its colour is to the frame.
+struct StagePart {
+  MaterialDraw::State state;
+  uint32_t over = 0;
+};
+// The eye's axes from its angles.
+struct Axes {
+  float forward[3], left[3], up[3];
+};
+// The far box's state: over whatever is there, no depth written.
+constexpr MaterialDraw::State kSkyBoxState{
+    uint8_t(Factor::unset), uint8_t(Factor::unset), false, 1, uint8_t(Cull::none), false};
+// A portal's surface over another frame: what it shows in place of what is there, its depth
+// taken.
+constexpr MaterialDraw::State kWindowState{
+    uint8_t(Factor::one), uint8_t(Factor::zero), true, 1, uint8_t(Cull::none), false};
+// Grid points a box face has each way, and the most vertices and indices one sky run stages: six
+// box faces and five cloud faces.
+constexpr uint32_t kFacePoints = 9;
+constexpr uint32_t kSkyRunVertices = 11 * kFacePoints * kFacePoints;
+constexpr uint32_t kSkyRunIndices = 11 * 8 * 8 * 6;
+
+MaterialDraw::State fog_state(const Material& m, bool over);
+MaterialDraw::State light_state(const Material& m, bool additive);
+MaterialDraw::State flipped(MaterialDraw::State state);
+int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[2],
+                bool mesh = false);
+Axes axes_of(float pitch, float yaw, float roll);
+std::pair<uint32_t, uint32_t> stage_sky_face(MaterialDraw& d, int face, const SkyFace& part,
+                                             const float eye[3], float box_units, bool clouds,
+                                             float cloud_height);
+uint32_t shown(const MaterialScene& scene, const SceneRun& run, const Layer& layer,
+               const std::vector<uint32_t>& frames, float seconds);
+const MaterialSwap* swap_of(const MaterialView& view, const MaterialScene& scene, uint32_t row);
+size_t records_of(const SceneMaterial& m, bool over);
+
+}  // namespace detail::material_draw
+
+}  // namespace ge::brush::app
