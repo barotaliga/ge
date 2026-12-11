@@ -2,7 +2,7 @@
 // and the record of how the frames came (the arithmetic is loop/pacing.hpp's). A game's part is
 // its wiring: `add_pacing_cvars` before its config runs, then a frame loop of
 //
-//   const double gpu_s = gate.wait(device, pacing.settings.latency);  // gpu/frame_gate.hpp
+//   const double gpu_s = gate.wait(device, loop::in_force(pacing.settings).latency);
 //   ge::platform::pace(window, pacing, gpu_s);   // the cap waited, the interval recorded
 //   ... poll the input, step, draw, present ... gate.submitted(device);
 //
@@ -27,6 +27,9 @@
 // - `vid_vsync_lagfix 0`: 1 starts each vsynced frame just in time for its refresh
 //   (loop::VsyncPhase): the least lag vsync can give, for frames well under a refresh.
 //   `vid_vsync_lagfix_spare 1` is the spare time it leaves, ms: raise it if the graph shows misses.
+// - `vid_lowlatency 0`: the low-latency mode over the settings above (loop::in_force): 1 one frame
+//   in flight and the just-in-time start; 2 that with vsync off under a cap just below the refresh.
+//   What a frame reads is `loop::in_force(settings)`: the surface's vsync, the gate's latency.
 // - `scr_showfps 0`: 1 the frame rate in a corner, 2 with the last frames' times as a graph.
 // - `framestats` (a command): the last frames summarised in one line (loop::summary_text), with the
 //   refresh, the cap and the present mode; `framestats clear` starts the record again.
@@ -35,6 +38,7 @@
 // ge:keywords pacing frame-pacing add_pacing_cvars vid_vsync cl_maxfps cl_maxfps_hz
 // ge:keywords vid_framelatency scr_showfps framestats frame-cap refresh-multiple pace
 // ge:keywords vid_steady game_dt vid_vsync_lagfix vid_vsync_lagfix_spare late-start acquired
+// ge:keywords vid_lowlatency low-latency in_force
 // ge:keywords frame_cost vsync-lag frame-cost gpu-span three-drawables swap-images
 // ge:skill platform perf
 // ge:test tests/platform_pacing_test.cpp
@@ -55,7 +59,9 @@ namespace ge::platform {
 
 struct Pacing {
   loop::PaceSettings settings;  // the cvars write it
-  int32_t show = 0;             // scr_showfps
+  // What a frame reads: the settings with vid_lowlatency's overrides (loop::in_force).
+  loop::PaceSettings in_force() const { return loop::in_force(settings); }
+  int32_t show = 0;  // scr_showfps
   loop::FramePacer grid;
   loop::FrameTimes times;
   double refresh = 0;    // the display's refresh, Hz, read by the last `pace` (0: unknown)
@@ -101,7 +107,9 @@ double game_dt(Pacing& p, double dt);
 
 // The swap chain's images the settings ask for: 2, or 3 at vid_framelatency 3 (a display of
 // kThreeImagesHz or more gets 3 whatever this says: set_swap_images, platform/window.hpp).
-inline int swap_images(const loop::PaceSettings& s) { return s.latency >= 3 ? 3 : 2; }
+inline int swap_images(const loop::PaceSettings& s) {
+  return loop::in_force(s).latency >= 3 ? 3 : 2;
+}
 
 // `framestats`'s line.
 std::string pacing_text(const Pacing& p);

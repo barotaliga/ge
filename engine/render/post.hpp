@@ -56,7 +56,7 @@
 // ge:keywords set_post_edge_blend edge_blend_share edge-blend damage-frame v_damagecshift_frac
 // ge:keywords arrival arrival_warp set_post_warp post-warp teleport-flash spawn-flash warp-in
 // ge:keywords ripple set_post_ripple underwater-warp waterwarp
-// ge:keywords set_post_view viewsize view-rect smaller-view
+// ge:keywords set_post_view viewsize view-rect smaller-view hdr edr set_post_hdr headroom scrgb
 // ge:skill render
 // ge:test tests/render_post_test.cpp
 #pragma once
@@ -187,6 +187,13 @@ struct PostRipple {
   double phase = 0;
 };
 void set_post_ripple(gpu::Device& device, const Post& post, const PostRipple& ripple);
+
+// HDR OUTPUT (M105b; docs/rendering.md § HDR output): into a 16-bit float target in linear light,
+// the tone curve's shoulder reaching `headroom` (the display's brightest over SDR white, platform's
+// HdrDisplay) instead of white, the grade and the blends kept on the SDR part, and everything times
+// `sdr_white` (SDR white in the target's units: 1 on a Mac's extended linear sRGB, Windows' scRGB
+// counts 80 nits as 1). `sdr_white` 0 is SDR output, the pass as it always was (the default).
+void set_post_hdr(gpu::Device& device, const Post& post, double sdr_white, double headroom);
 // THE VIEW IN A SMALLER RECTANGLE: the whole picture drawn into `rect` (pixels of the output,
 // `width` x `height`), the rest black for the 2D layer to cover (a classic game's screen size
 // under 100 %, its border tiled); the whole output (the start) draws it as it was.

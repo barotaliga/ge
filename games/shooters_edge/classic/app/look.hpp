@@ -223,8 +223,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // whole window pixels (2x2 or 4x4). Either look.
   double render_scale = 1;
   // r_scale_smooth: under r_scale 1, 0 shows each drawn pixel as a crisp square of the window's
-  // (the default); 1 smooths the picture over time (TAA-U) and sharpens it (r_scale_sharpen).
-  bool scale_smooth = false;
+  // (the default); 1 smooths the picture over time (TAA-U) and sharpens it (r_scale_sharpen); 2
+  // enlarges each frame on its own by the edge-adaptive upscale (FSR 1, render/wgsl/easu.wgsl)
+  // and sharpens it, on every GPU.
+  int scale_smooth = 0;
   // r_scale_sharpen: how much the smoothed upscale is sharpened by its contrast (the post pass's
   // CAS), 0..1, while r_scale is under 1 and r_scale_smooth is on; else nothing is. Either look.
   double scale_sharpen = 0.5;

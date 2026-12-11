@@ -65,9 +65,33 @@ struct PaceSettings {
   bool steady = true;         // vid_steady: at vsync, the game's time in whole refreshes
   bool late_start = false;    // vid_vsync_lagfix: at vsync, start each frame just in time
   double late_margin_ms = 1;  // vid_vsync_lagfix_spare: the spare time left before the refresh, ms
+  int32_t low_latency = 0;    // vid_lowlatency: 0 the settings above; 1 and 2 (`in_force`)
 };
 
 inline constexpr int32_t kMinLatency = 1, kMaxLatency = 3;
+
+// The cap the boosted low-latency mode holds, as a multiple of the refresh: just under it, where a
+// display of variable refresh shows each frame as it lands and the GPU's queue never fills.
+inline constexpr double kLowLatencyCap = 0.97;
+
+// THE LOW-LATENCY MODE (vid_lowlatency, docs/rendering.md § Frame pacing; M105c): the settings a
+// frame runs by. 0: the player's own. 1: one GPU frame in flight and, at vsync, each frame started
+// just in time for its refresh: the least lag vsync gives, on every platform. 2: that with vsync
+// off and a cap just under the refresh (unless the player's own is lower): the least lag of all,
+// whole on a display of variable refresh, tearing on another. The player's settings are kept as
+// they are; only what is read for a frame changes, so 0 gives them back.
+inline PaceSettings in_force(PaceSettings s) {
+  if (s.low_latency >= 1) {
+    s.latency = 1;
+    s.late_start = true;
+  }
+  if (s.low_latency >= 2) {
+    s.vsync = false;
+    s.late_start = false;
+    if (s.hz_mult <= 0 || s.hz_mult > kLowLatencyCap) s.hz_mult = kLowLatencyCap;
+  }
+  return s;
+}
 
 // The cap in force, frames a second: `hz_mult` times the refresh when both are known, else
 // `max_fps`; 0 when neither caps.
