@@ -46,7 +46,7 @@
 // client's own on a server that says nothing.
 //
 // Pure, allocation-free, transcendentals through core's libm. Held by
-// tests/shooter_speedjump_assist_test.cpp and the `se-speedjump` lab.
+// tests/shooter_speedjump_assist_test.cpp.
 //
 // ge:summary The easy jump: the client strafes for forward+jump, weaving the hops; the view's share
 // ge:keywords speedjump cl_speedjump cl_speedjump_view pm_speedjump easy-jump easy-bunnyhop assist
