@@ -48,7 +48,7 @@ rank 3).
 | wp.prox | `weapon_prox_launcher` | mines that stick to walls and players and burst when someone comes near | done | hosted; our C++ rules too (`q3_team_arena_arms.cpp`: stick, arm, watch, burst, on a player, owner's side spared). Carried by movers: a mine stuck on a door, lift or train rides with it (its watched room too; the original leaves the room behind) and goes off where it has no room, any other goes off when a mover crushes it (`q3_mine_meets_mover`, test `a_mine_stuck_on_a_door_rides_with_it`) |
 | wp.chaingun | `weapon_chaingun` | a bullet hose that spins up as it is held | done | hosted; our C++ rules too (a bullet every 30 ms, spread 600; the spin is the client's look, M96e) |
 | wp.prox-timeout | `g_proxMineTimeout 20000` | how long a mine waits before it bursts on its own | done | hosted; our rules bind it (`g_proxminetimeout`) |
-| wp.look | the new weapons' models, flashes, trails and marks | the figures and effects drawn for them | done | hosted cgame. Our C++ look: M96e |
+| wp.look | the new weapons' models, flashes, trails and marks | the figures and effects drawn for them | done | hosted cgame. Our C++ look: the client reads Team Arena's item rows (`q3_items(true)`), so the new weapons, items and cubes lie on the map, the weapons are held and their flash lights, nails and mines fly (`q3_things.cpp`); trails, marks and the chaingun's spin: M96e |
 
 ## Items, holdables and powerups
 
@@ -117,7 +117,7 @@ rank 3).
 | --- | --- | --- | --- | --- |
 | look.remap | `remapShader` and the shader-state config string | the rules swap one map material for another (mpteam1's `targetShaderName`, the teams' colours) | done | games/shooters_edge/classic/app/q3_map_places.cpp (q3_swap_targets, q3_read_swaps, q3_swap_rows), kits/brush/app/material_draw.cpp (MaterialView::swaps); classic look only, the modern look draws the map's own |
 | look.terrain | the terrain maps' blended surfaces (`mpterra1`-`3`) | ground painted by several pictures blended by height | done | M96e: the classic look's materials draw them; `se-q3-world --game=missionpack --map=mpterra1` against the original's frame from the same eye |
-| look.obelisk | obelisks, skull generator, skulls | the game types' models and their effects | done | hosted cgame; our C++ look: q3/client/q3_team_bases.cpp (flag stands, Overload's obelisk by health and state, Harvester's generators); the cubes: M96e |
+| look.obelisk | obelisks, skull generator, skulls | the game types' models and their effects | done | hosted cgame; our C++ look: q3/client/q3_team_bases.cpp (flag stands, Overload's obelisk by health and state, Harvester's generators); the cubes as items |
 | look.figures | the pack's figures and team skins | new characters, team-coloured skins by `g_redteam`/`g_blueteam` | done | hosted cgame. Our C++ look: M96e |
 
 ## Maps

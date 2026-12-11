@@ -124,7 +124,7 @@ void add(std::vector<Q3SoundCue>& out, std::string name, int channel = kQ3ChanAn
 
 // An item's own sound, as its row names it under the sound folder.
 std::string pickup_of(int32_t row) {
-  const std::span<const gc::Q3Item> items = gc::q3_items();
+  const std::span<const gc::Q3Item> items = gc::q3_items(true);
   if (row <= 0 || static_cast<size_t>(row) >= items.size()) return {};
   std::string_view file = items[static_cast<size_t>(row)].pickup_sound;
   if (file.starts_with("sound/")) file.remove_prefix(6);
@@ -223,7 +223,7 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
     case gc::kQ3EvItemPickup: {
       // A power or a flag is heard by everyone with its own sound (its global event); the one
       // who took it hears the plain health pickup's beside it.
-      const std::span<const gc::Q3Item> items = gc::q3_items();
+      const std::span<const gc::Q3Item> items = gc::q3_items(true);
       const bool shared = ask.parm > 0 && static_cast<size_t>(ask.parm) < items.size() &&
                           (items[static_cast<size_t>(ask.parm)].kind == gc::kQ3ItemPowerup ||
                            items[static_cast<size_t>(ask.parm)].kind == gc::kQ3ItemTeam);
