@@ -206,6 +206,8 @@ bool push_part(Push& push, Q3Ent& pusher, sh::Vec3f move, sh::Vec3f amove) {
   const bool crushes = pusher.s.pos.kind == gc::kQ3TrSine || pusher.s.apos.kind == gc::kQ3TrSine;
   for (const int32_t n : std::span(near).first(static_cast<size_t>(found))) {
     Q3Ent& check = g.ents[n];
+    const sh::Vec3f arm = gc::q3_vec(check.s.pos.base) - pusher.r.origin;
+    if (q3_mine_meets_mover(g, check, pusher, move + swing(arm, amove))) continue;
     const int32_t kind = check.s.type;
     const bool movable =
         check.physics_object || kind == gc::kQ3KindPlayer || kind == gc::kQ3KindItem;
