@@ -176,7 +176,7 @@
       "why": "numbers: kPowers, the timed powers' screen tints (red, green, blue, strength: 0, 0, 1, 0.08 the quad; 1, 1, 0, 0.08 invulnerability; 0, 1, 0, 0.08 the suit; 0.4, 1, 0.4, 0.04 the rebreather) and the dmflags bits that drop them, as Quake II's picture and its servers' settings fix them; one table of rows in our own row type, read by our own lookups"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_targets.cpp",
+      "file": "games/shooters_edge/q2/server/q2_targets_things.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kLaserColours, a laser's four palette indices by its colour's spawn flag (0xF2F2F0F0 red, 0xD0D1D2D3 green, 0xF3F3F1F1 blue, 0xDCDDDEDF yellow, 0xE0E1E2E3 orange), which the game's palette and its maps' spawn flags fix; a table of rows, read by our own loop"
@@ -222,6 +222,18 @@
       "name": "weights",
       "level": "warn",
       "why": "numbers: the four colour weights of the film format (1.402, 0.34414, 0.71414, 1.772: the standard ones for luma and two chromas) with the format's own rounding, which every film's cells were made for and another decoder's pictures were held to within two levels. Data the format fixes, kept in one table apart from the code; the reader itself (whole pages, a painter and a code reader of our own) shares no routine, structure or name"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_targets_internal.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: kFigures, each decoration's model, box and first and last animation frame (the tank's 254 to 292, the chicks' 208 to 246 and 248 to 286), which the models' own frame lists fix; rows of data in our own row type, read by our own think"
+    },
+    {
+      "file": "games/shooters_edge/q2/defs/q2_monster_kinds_base.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: kBaseKinds, each monster's health, box, speeds, attack chances and frame timings as Quake II plays them; a monster with other numbers plays differently. Rows of data in our own Kind row type, run by our own monster code"
     }
   ]
 }
