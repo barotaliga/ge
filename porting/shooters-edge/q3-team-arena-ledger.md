@@ -97,7 +97,8 @@ rank 3).
 | menu.scripts | `ui/*.menu` read through the preprocessor | every page a script: items, rectangles, actions, colours | done | M96b: q3/server/q3_module_core `load_source`, `read_source_token` |
 | menu.fonts | `fonts/fontImage_<size>.dat` | the pack's three letter sets | done | M96b: q3/client/q3_screen_module `register_font` |
 | menu.pointer | the pages driven by the pointer | an item answers a key only under the pointer, so the mouse drives them | done | the window passes the mouse (q3/client/q3_hosted_menus.cpp); lab `se-q3-ui --keys=at:x:y,MOUSE1` |
-| menu.films | the menu's films (`cinematic` items, the intro) | short RoQ films played in the pages | missing | rank 3: M96b |
+| menu.films | the menu's films (`cinematic` items, the intro) | short RoQ films played in the pages | done | hosted: the film calls of both modules answered (q3/client/q3_films.cpp: 30 pictures a second by the wall clock, looping, one decoder a film), drawn untinted over their square (q3_cgame_draw.cpp); lab `se-q3-ui` over the pack: the main menu's intro in its window, Start Server's map film |
+| menu.stages | menu pictures of several stages | the main menu's back layers: a scan-line detail scaling what is below by twice its colour, a filter darkening, a second added stage pulsing | missing | rank 3: M96b; the 2D layer draws a picture's first stage only, so a detail stage is left out (it hid the whole page) and the pulses and darkening are missing |
 | menu.cdkey | the CD key page | | not-taken | our design: no CD keys (the base game's ledger) |
 | menu.servers | the pack's browser pages | LAN, internet and favourite servers | not-taken | our design: hosted menus leave the server lists to ours (q3-hosted-mod-modules) |
 

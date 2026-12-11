@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/q3/client/q3_films.hpp"
 #include "shooters_edge/q3/hud/q3_hud.hpp"
 #include "shooters_edge/q3/server/q3_module_core.hpp"
 
@@ -33,6 +34,7 @@ struct Q3CgamePicture {
   float s1 = 0, t1 = 0, s2 = 1, t2 = 1;
   hud::Q3Tint tint;
   int32_t material = 0;  // a handle of `q3_cgame_name`'s pictures
+  int32_t film = -1;     // a film's handle (q3_films.hpp): its picture instead of a material's
 };
 
 // A model or a sprite in a scene, as the module laid it down (the renderer's record).
@@ -92,6 +94,7 @@ struct Q3ScreenModule : server::Q3ModuleCore {
   std::array<std::vector<std::string>, 4> names;  // by handle (0 none), one list each kind
   hud::Q3Tint colour;
   Q3CgameScene pending;  // the scene being laid down
+  Q3Films films;         // the films it plays
 };
 
 namespace q3screen {
@@ -106,6 +109,8 @@ int32_t give_screen(Q3ScreenModule& m, int32_t to);
 int32_t lay_thing(Q3ScreenModule& m, int32_t from);
 // The pending scene drawn by the view at `from`.
 int32_t draw_view(Q3ScreenModule& m, int32_t from);
+// The film calls, `a[0]` counted from the first (play, stop, run, draw, place), at `now_ms`.
+int32_t film_call(Q3ScreenModule& m, int32_t which, const int32_t* a, int32_t now_ms);
 // A picture: `a[1..8]` x, y, w, h, s1, t1, s2, t2 as floats' bits, `a[9]` its material.
 int32_t draw_picture(Q3ScreenModule& m, const int32_t* a);
 // The colour the next pictures are tinted, from four floats at `from` (0: white).
