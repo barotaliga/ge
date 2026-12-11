@@ -53,7 +53,8 @@ struct Options7 {
 };
 
 // The DXGI adapter Dawn draws on, matched by its PCI ids (0, 0: the first).
-ComPtr<IDXGIAdapter1> find_adapter(uint32_t vendor_id, uint32_t device_id, std::string* name) {
+ComPtr<IDXGIAdapter1> find_adapter(uint32_t vendor_id, uint32_t device_id, std::string* name,
+                                   uint32_t* vendor) {
   ComPtr<IDXGIFactory4> factory;
   if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return {};
   ComPtr<IDXGIAdapter1> adapter;
@@ -62,6 +63,7 @@ ComPtr<IDXGIAdapter1> find_adapter(uint32_t vendor_id, uint32_t device_id, std::
     adapter->GetDesc1(&desc);
     if ((vendor_id == 0 && device_id == 0) ||
         (desc.VendorId == vendor_id && desc.DeviceId == device_id)) {
+      *vendor = desc.VendorId;
       name->clear();
       for (const wchar_t* c = desc.Description; *c != 0; ++c)
         name->push_back(*c < 128 ? static_cast<char>(*c) : '?');
@@ -72,8 +74,8 @@ ComPtr<IDXGIAdapter1> find_adapter(uint32_t vendor_id, uint32_t device_id, std::
 }
 
 ComPtr<ID3D12Device> make_device(uint32_t vendor_id, uint32_t device_id, std::string* name,
-                                 std::string* why) {
-  ComPtr<IDXGIAdapter1> adapter = find_adapter(vendor_id, device_id, name);
+                                 uint32_t* vendor, std::string* why) {
+  ComPtr<IDXGIAdapter1> adapter = find_adapter(vendor_id, device_id, name, vendor);
   if (!adapter) {
     *why = "The GPU the game draws on was not found through DXGI.";
     return {};
@@ -95,7 +97,7 @@ Block option(ID3D12Device* device, int which) {
   return block;
 }
 
-NativeCaps read_caps(ID3D12Device* device, const std::string& name) {
+NativeCaps read_caps(ID3D12Device* device, const std::string& name, uint32_t vendor) {
   const int rate_tier = option<Options6>(device, kFeatureOptions6).shading_rate_tier;
   const int mesh_tier = option<Options7>(device, kFeatureOptions7).mesh_shader_tier;
   // Every Direct3D 12 device has compute queues of their own and shares textures and fences by
@@ -110,7 +112,12 @@ NativeCaps read_caps(ID3D12Device* device, const std::string& name) {
                   .vrs_image = rate_tier >= 2,
                   .async_compute = true,
                   .share_memory = true,
-                  .share_semaphores = true};
+                  .share_semaphores = true,
+                  .latency = {}};
+  // The vendors' latency marks on D3D12 come through their own SDKs (NVIDIA's Reflex, AMD's
+  // Anti-Lag 2), whose drivers take them on every GPU of that vendor Direct3D 12 runs on.
+  if (vendor == 0x10DE) caps.latency = "reflex";
+  if (vendor == 0x1002) caps.latency = "anti-lag";
   return caps;
 }
 
@@ -203,14 +210,15 @@ struct D3D12Side::Impl {
 NativeCaps probe_d3d12(uint32_t vendor_id, uint32_t device_id) {
   std::string name;
   std::string why;
-  ComPtr<ID3D12Device> device = make_device(vendor_id, device_id, &name, &why);
+  uint32_t vendor = 0;
+  ComPtr<ID3D12Device> device = make_device(vendor_id, device_id, &name, &vendor, &why);
   if (!device) {
     NativeCaps caps;
     caps.api = "d3d12";
     caps.why = why;
     return caps;
   }
-  return read_caps(device.Get(), name);
+  return read_caps(device.Get(), name, vendor);
 }
 
 D3D12Side::D3D12Side(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -224,9 +232,10 @@ std::unique_ptr<D3D12Side> D3D12Side::open(const Device& dawn, std::string* why)
   }
   auto impl = std::make_unique<Impl>();
   std::string name;
-  impl->device = make_device(dawn.report.vendor_id, dawn.report.device_id, &name, why);
+  uint32_t vendor = 0;
+  impl->device = make_device(dawn.report.vendor_id, dawn.report.device_id, &name, &vendor, why);
   if (!impl->device) return nullptr;
-  impl->caps = read_caps(impl->device.Get(), name);
+  impl->caps = read_caps(impl->device.Get(), name, vendor);
   D3D12_COMMAND_QUEUE_DESC qd{};
   qd.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
   ID3D12Device* dev = impl->device.Get();

@@ -34,6 +34,10 @@ struct NativeCaps {
   bool async_compute = false;     // a queue family with compute and without graphics
   bool share_memory = false;      // textures shared with Dawn (external memory by fd or handle)
   bool share_semaphores = false;  // fences shared with Dawn (external semaphores)
+  // The vendor's frame-latency marks the driver takes ("reflex": NVIDIA's VK_NV_low_latency2 or
+  // Reflex on D3D12; "anti-lag": AMD's VK_AMD_anti_lag or Anti-Lag 2 on D3D12); empty: none. Both
+  // mark the frame where it is presented, so they run on the native presenter (M105k).
+  std::string latency;
 };
 
 // Open the native API beside Dawn and read the adapter that has `vendor_id` and `device_id` (Dawn's
@@ -49,7 +53,8 @@ NativeCaps probe_vulkan(uint32_t vendor_id, uint32_t device_id);
 // under a driver's threads is unsafe); nullptr where there is none or the build has no side path.
 void* vulkan_loader();
 
-// One line for a log or the gpu-modern lab: "vulkan on <device>: mesh-shaders vrs-draw ...".
+// One line for a log or the gpu-modern lab: "vulkan on <device>: mesh-shaders vrs-draw ...", with
+// " latency-marks=<kind>" at the end where the driver takes them.
 std::string native_line(const NativeCaps& caps);
 
 }  // namespace ge::gpu

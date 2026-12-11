@@ -141,8 +141,11 @@ ModernVerdict modern_verdict(const ModernInputs& in, ModernFeature f) {
       break;
     case ModernFeature::vendor_sdks:
       v.row = "M105k";
-      v.support = Support::not_built;
-      v.why = "Reflex, Anti-Lag and DLSS need the native side path, which is not built yet.";
+      v = native_verdict(
+          v, in.native, !in.native.latency.empty(),
+          "This GPU's driver takes neither Reflex's nor Anti-Lag's latency marks.",
+          "This GPU takes Reflex or Anti-Lag; they wait on the native presenter, not built yet.",
+          "Reflex, Anti-Lag and DLSS need the native side path, which is not built yet.");
       break;
     case ModernFeature::mesh_shaders:
       v.row = "M105l";

@@ -149,6 +149,11 @@ NativeCaps probe_vulkan(uint32_t vendor_id, uint32_t device_id) {
   caps.vrs_image = has_rate && rate.attachmentFragmentShadingRate == VK_TRUE;
   caps.share_memory = has_extension(exts, kMemoryExt);
   caps.share_semaphores = has_extension(exts, kSemaphoreExt);
+  // The vendors' latency marks, named literally: older headers lack the second's macro.
+  if (has_extension(exts, "VK_NV_low_latency2"))
+    caps.latency = "reflex";
+  else if (has_extension(exts, "VK_AMD_anti_lag"))
+    caps.latency = "anti-lag";
 
   uint32_t families = 0;
   vkGetPhysicalDeviceQueueFamilyProperties(gpu, &families, nullptr);
@@ -211,6 +216,7 @@ std::string native_line(const NativeCaps& caps) {
   add(caps.async_compute, "async-compute");
   add(caps.share_memory, "share-memory");
   add(caps.share_semaphores, "share-semaphores");
+  if (!caps.latency.empty()) s += " latency-marks=" + caps.latency;
   return s;
 }
 

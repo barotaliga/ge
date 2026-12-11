@@ -57,3 +57,19 @@ TEST(the_probe_finds_the_gpu_dawn_draws_on) {
     CHECK(caps.share_memory);
   }
 }
+
+TEST(the_vendors_latency_marks_follow_the_driver) {
+  ge::gpu::ModernInputs in;
+  in.backend = "vulkan";
+  in.native.probed = true;
+  in.native.api = "vulkan";
+  in.native.device = "gpu";
+  CHECK(ge::gpu::modern_verdict(in, ModernFeature::vendor_sdks).support == Support::not_here);
+  CHECK(ge::gpu::native_line(in.native).find("latency") == std::string::npos);
+  in.native.latency = "reflex";
+  const auto v = ge::gpu::modern_verdict(in, ModernFeature::vendor_sdks);
+  CHECK(v.support == Support::not_built);
+  CHECK(v.why.find("native presenter") != std::string_view::npos);
+  const std::string line = ge::gpu::native_line(in.native);
+  CHECK(line.size() >= 21 && line.compare(line.size() - 21, 21, " latency-marks=reflex") == 0);
+}
