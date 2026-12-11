@@ -104,17 +104,20 @@ void fade(ui::DrawList& dl, const ClassicLayout& l, bool soft) {
   static const ui::Image tile = [] {
     ui::Image img;
     img.width = img.height = kTile;
-    img.rgba.assign(static_cast<size_t>(kTile * kTile * 4), 0);
+    img.rgba.assign(size_t{kTile} * kTile * 4, 0);
     for (int y = 0; y < kTile; y++)
       for (int x = 0; x < kTile; x++)
-        if ((x & 3) != ((y & 1) << 1)) img.rgba[static_cast<size_t>((y * kTile + x) * 4 + 3)] = 255;
+        if ((x & 3) != ((y & 1) << 1))
+          img.rgba[(static_cast<size_t>(y) * kTile + static_cast<size_t>(x)) * 4 + 3] = 255;
     return img;
   }();
   const float step = kTile * l.scale;
-  for (float y = 0; y < h; y += step)
-    for (float x = 0; x < w; x += step) {
+  const int rows = static_cast<int>(std::ceil(h / step)),
+            cols = static_cast<int>(std::ceil(w / step));
+  for (int r = 0; r < rows; r++)
+    for (int c = 0; c < cols; c++) {
       ui::Box b;
-      b.rect = {x, y, step, step};
+      b.rect = {static_cast<float>(c) * step, static_cast<float>(r) * step, step, step};
       b.image = &tile;
       b.uv = {0, 0, kTile, kTile};
       b.nearest = true;
@@ -521,6 +524,12 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
 const ClassicPages& q2_classic_pages() {
   static const ClassicPages pages{.draw = draw, .figure = setup_figure};
   return pages;
+}
+
+const OwnLook& q2_look() {
+  static const OwnLook look{
+      .load = nullptr, .draw = nullptr, .figure = nullptr, .classic = &q2_classic_pages()};
+  return look;
 }
 
 }  // namespace shooters_edge::menu

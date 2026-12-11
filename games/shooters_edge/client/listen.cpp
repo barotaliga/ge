@@ -1476,11 +1476,11 @@ void listen_mic(Listen& l, std::span<const float> samples, bool talking) {
   if (!listen_voice(l)) return;
   if (!l.voice_tried) {
     l.voice_tried = true;
-    voice_out_open(l.voice);
+    net::voice_out_open(l.voice);
   }
   std::vector<uint8_t> data;
   int seq = 0;
-  if (voice_out_cut(l.voice, samples, talking, data, seq) > 0)
+  if (net::voice_out_cut(l.voice, samples, talking, data, seq) > 0)
     l.host->speak(l.host->game, kVoiceOpus << 4, seq, data);
 }
 

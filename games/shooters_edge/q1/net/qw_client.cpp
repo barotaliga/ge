@@ -141,7 +141,7 @@ void client_start(QwClientEnd& c, gn::Transport& t, const gn::Address& server,
   }
   if (cfg.voice) {
     c.cfg.ask[ExtFamily::x2] |= kX2Voice;
-    cl::voice_out_open(c.voice);
+    voice_out_open(c.voice);
     if (!cfg.live_mic)
       c.speech = cfg.speech ? *cfg.speech
                             : gn::voice_trial_speech(static_cast<uint32_t>(cfg.seed) * 7919u + 17u,
@@ -487,8 +487,8 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
       c.sent_seq[seq & 63] = seq;
       c.sent_at[seq & 63] = c.now;
       clock_note(c, false, seq, cmd);
-      if (c.record) record_command(*c.record, c.now, cmd);
-      if (c.level_recorder) record_command(*c.level_recorder, c.now, cmd);
+      if (c.record) c.record->on_command(*c.record, c.now, cmd);
+      if (c.level_recorder) c.level_recorder->on_command(*c.level_recorder, c.now, cmd);
       if (c.cfg.voice && c.ext.has(ExtFamily::x2, kX2Voice))
         speak(c, cmd.msec * gn::kVoiceRate / 1000);  // sent with the next packet
       return;
@@ -503,8 +503,8 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     c.sent_seq[c.ch.outgoing_sequence & 63] = c.ch.outgoing_sequence;
     c.sent_at[c.ch.outgoing_sequence & 63] = c.now;
     clock_note(c, false, c.ch.outgoing_sequence, cmd);
-    if (c.record) record_command(*c.record, c.now, cmd);
-    if (c.level_recorder) record_command(*c.level_recorder, c.now, cmd);
+    if (c.record) c.record->on_command(*c.record, c.now, cmd);
+    if (c.level_recorder) c.level_recorder->on_command(*c.level_recorder, c.now, cmd);
     if (c.tmove) {  // a spectator's teleport (qw_follow.hpp)
       ClcMsg t;
       t.id = clc::tmove;

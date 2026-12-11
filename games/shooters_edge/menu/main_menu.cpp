@@ -1047,30 +1047,6 @@ void figure_changed(const ge::ui::Page& page, std::string_view changed, Host& ho
 
 }  // namespace
 
-constexpr std::string_view kQuitJokeText[kQuitJokes][kQuitJokeLines] = {
-    {"  Are you gonna quit    ", "  this game just like   ", "   everything else?     ",
-     "                        "},
-    {" Milord, methinks that  ", "   thou art a lowly     ", " quitter. Is this true? ",
-     "                        "},
-    {" Do I need to bust your ", "  face open for trying  ", "        to quit?        ",
-     "                        "},
-    {" Man, I oughta smack you", "   for trying to quit!  ", "     Press Y to get     ",
-     "      smacked out.      "},
-    {" Press Y to quit like a ", "   big loser in life.   ", "  Press N to stay proud ",
-     "    and successful!     "},
-    {"   If you press Y to    ", "  quit, I will summon   ", "  Satan all over your   ",
-     "      hard drive!       "},
-    {"  Um, Asmodeus dislikes ", " his children trying to ", " quit. Press Y to return",
-     "   to your Tinkertoys.  "},
-    {"  If you quit now, I'll ", "  throw a blanket-party ", "   for you next time!   ",
-     "                        "},
-};
-
-std::span<const std::string_view, kQuitJokeLines> quit_joke(size_t i) {
-  return std::span<const std::string_view, kQuitJokeLines>(kQuitJokeText[i % kQuitJokes],
-                                                           kQuitJokeLines);
-}
-
 const MenuTable& classic_menu() {
   static const MenuTable table{kPages, kEntries, kUnusedSlot};
   return table;
@@ -1242,7 +1218,9 @@ void tie_levels(ge::ui::Page& page, const Host& host, std::string_view from) {
   ge::ui::Item* lv = page.find("level");
   ge::ui::Item* map = page.find("map");
   if (ep == nullptr || lv == nullptr || map == nullptr) return;
-  const std::vector<Episode> list = episodes_for(host.maps);
+  const MenuTable& table = game_table(table_of(host));
+  const std::vector<Episode> list =
+      table.episodes != nullptr ? table.episodes(host.maps) : std::vector<Episode>{};
   if (list.empty() || map->disabled || map->choices.empty()) {
     ep->choices = lv->choices = {"NONE"};
     ep->choice = lv->choice = 0;
