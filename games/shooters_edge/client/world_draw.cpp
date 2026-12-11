@@ -738,6 +738,8 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::set_bsp_trace(d, f.bsp, read.trace);  // r_raytrace's world, before the pipelines
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
+    // r_raytrace's contact shade: r_ao's search walks the same world's rays.
+    gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
     ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,
                          f.skypass);  // drawn under r_reflections_probe
     gr::create_far_land(d, f.pipelines, f.far, f.layout);
@@ -1120,6 +1122,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // The contact shade (r_ao): its passes made the first frame it is on, off with no map.
   const bool ao = o.ao > 0 && f.has_map;
   if (ao) gr::set_ao(d, f.ao, {.strength = o.ao, .radius_m = o.ao_radius_m});
+  f.ao.traced = o.raytrace > 0 && f.ao.p_traced != 0;
   // From above (the live map's dive): faces seen from behind left out, every leaf's faces drawn.
   o.from_above = f.from_above;
   if (f.from_above) o.pvs = false;
@@ -1138,10 +1141,14 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // r_scale_smooth 0: each drawn pixel a crisp square of the window's (no jitter, no history).
   // r_scale_smooth 2: each frame enlarged along its edges (FSR 1's upscale; no jitter, no history).
   const bool edge = upscale && f.picture->scale_smooth == 2;
-  const bool smooth = upscale && f.picture->scale_smooth == 1;
-  if (upscale && (f.taa.settings.blocks != (!smooth && !edge) || f.taa.settings.edge != edge)) {
+  // r_scale_smooth 3: as 1, through the temporal FSR resolve.
+  const bool fsr = upscale && f.picture->scale_smooth == 3;
+  const bool smooth = upscale && (f.picture->scale_smooth == 1 || fsr);
+  if (upscale && (f.taa.settings.blocks != (!smooth && !edge) || f.taa.settings.edge != edge ||
+                  f.taa.settings.temporal_fsr != fsr)) {
     f.taa.settings.blocks = !smooth && !edge;
     f.taa.settings.edge = edge;
+    f.taa.settings.temporal_fsr = fsr;
     gr::reset_taa(f.taa);
   }
   if (smooth) {

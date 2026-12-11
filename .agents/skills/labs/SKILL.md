@@ -164,9 +164,16 @@ with `--check-digests=tests/labs_digests.txt`, and restore.
 **Names the tools take.** `tools/check-libm.sh` matches an unqualified `log(`, `exp(`, `pow(`,
 `sin(`... in code and in strings, so no function of ours is named after a transcendental (the log
 channel's writer is `output::log_on`) and a chart label spells "log scale" in words. The runner owns
-`--out`, `--tag`, `--compare`, `--diff*`, `--repeat`, `--smoke`, `--all`, `--shard`,
+`--out`, `--tag`, `--compare`, `--diff*`, `--repeat`, `--smoke`, `--all`, `--shard`, `--timing`,
 `--check-digests`, `--write-digests`, `--quiet` and `--debug` (`labs --help`); a lab's own flag of
 one of those names is shadowed, so name it something else (`--timings`).
+
+**What the smoke pass costs.** `labs --all --smoke --timing=<file>` writes each lab's wall time (one
+TSV row a lab: lab, kind, owner, runs, seconds) and prints the five slowest. Every `labs_smoke_N`
+slice writes `build/<preset>/lab-times/labs_smoke_N.tsv`, and CI keeps the folder as the
+`lab-times-*` artifact of each test row: read it before cutting or slimming a lab, and quote the
+lab's seconds before and after in the PR. A lab whose feature is done and whose promise a test
+holds gets `smoke` `"off"` (`kNoSmoke`): CI skips it and its digest file goes (`lean-tests` skill).
 
 **Registration lives in the executable.** `GE_LAB(spec)` registers from a static constructor, and the
 linker drops an unreferenced object from a static library, so a lab in a library vanishes with no
