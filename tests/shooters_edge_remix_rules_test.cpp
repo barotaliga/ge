@@ -3,7 +3,8 @@
 // mod's rules; a Quake II map plays on the classic rules with the classic items, and the classic
 // rules take another game's collision on a map of brushes.
 //
-// ge:summary Tests classic remix across rules: cr_sounds, cr_menu, cr_over_mods, another game's maps
+// ge:summary Tests classic remix across rules: cr_sounds, cr_menu, cr_over_mods, another game's
+// ge:summary maps
 // ge:keywords test remix cr_sounds cr_menu cr_over_mods cr_physics collision q2-map classic-rules
 // ge:skill shooter testing
 

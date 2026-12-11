@@ -3,7 +3,8 @@
 // names, skills and sides.
 //
 // ge:summary Tests: Quake III Arena's play pages: specify, levels, bots, game server limits
-// ge:keywords test q3-menu specify choose-level add-bots remove-bots team-orders game-server select-bot
+// ge:keywords test q3-menu specify choose-level add-bots remove-bots team-orders game-server
+// ge:keywords select-bot
 // ge:skill ui testing
 
 #include <algorithm>

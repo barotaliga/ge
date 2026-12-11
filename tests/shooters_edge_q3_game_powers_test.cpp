@@ -4,7 +4,8 @@
 // match.
 //
 // ge:summary Test: Team Arena's weapons and powers, the match's end and repeatability
-// ge:keywords test q3 team-arena nailgun chaingun prox-mine persistent-power ammo-regen kamikaze portal invulnerability
+// ge:keywords test q3 team-arena nailgun chaingun prox-mine persistent-power ammo-regen kamikaze
+// ge:keywords portal invulnerability
 // ge:skill shooter classic testing
 
 #include <algorithm>

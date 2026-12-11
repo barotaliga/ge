@@ -3,7 +3,8 @@
 // back; pads, teleporters and doors; votes and who hears what; an address filtered out.
 //
 // ge:summary Test: Quake III Arena's rules on a hall: spawns, kills, hit sets, items, pads, votes
-// ge:keywords test q3 rules hall spawn kill rocket hit-set item-respawn jump-pad teleporter door vote filter
+// ge:keywords test q3 rules hall spawn kill rocket hit-set item-respawn jump-pad teleporter door
+// ge:keywords vote filter
 // ge:skill shooter classic testing
 
 #include <algorithm>

@@ -5,7 +5,8 @@
 // showdrop and cl_solid_players; leaving ends the recording with its line.
 //
 // ge:summary Tests: the remote client in play: missiles, named effects, items, voice, rates, rcon
-// ge:keywords test remote-client missiles named-effect item-back voice voip cl_physfps cl_c2spps rcon showpackets
+// ge:keywords test remote-client missiles named-effect item-back voice voip cl_physfps cl_c2spps
+// ge:keywords rcon showpackets
 // ge:skill net shooter testing
 
 #include <algorithm>

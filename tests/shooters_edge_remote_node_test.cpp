@@ -4,8 +4,10 @@
 // beside a classic player and reads entities and players off the snapshots; native rows carry a
 // player's and an entity's state; a native-only server refuses a classic player; the stats words.
 //
-// ge:summary Tests: the remote client across map changes and through the server's node (native rows)
-// ge:keywords test remote-client map-change prediction movers team node hybrid native snapshot sv_protocol stats
+// ge:summary Tests: the remote client across map changes and through the server's node (native
+// ge:summary rows)
+// ge:keywords test remote-client map-change prediction movers team node hybrid native snapshot
+// ge:keywords sv_protocol stats
 // ge:skill net shooter testing
 
 #include <algorithm>

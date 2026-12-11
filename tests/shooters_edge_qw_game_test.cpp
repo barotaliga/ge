@@ -4,8 +4,10 @@
 // reach the endpoint; a whole session replays to the bit; the mod's own rules come in as settings
 // and every setting explains itself, each game's names for them; sv_entities_max and sv_protocol.
 //
-// ge:summary Test: Shooter's Edge's dedicated server on the core: one digest, a client plays, its settings
-// ge:keywords test classic-game dedicated-server classic-client simulated-network serve net_frame rendezvous settings sv_protocol
+// ge:summary Test: Shooter's Edge's dedicated server on the core: one digest, a client plays, its
+// ge:summary settings
+// ge:keywords test classic-game dedicated-server classic-client simulated-network serve net_frame
+// ge:keywords rendezvous settings sv_protocol
 // ge:skill net shooter testing
 
 #include <cstdio>

@@ -4,8 +4,10 @@
 // figure; a long page scrolling to its focus; both looks laying every page out clean; the menu's
 // size; the ruleset row; classic remix's one page.
 //
-// ge:summary Tests the main menu's pages: controls, pictures, load and save, setup, both looks, remix
-// ge:keywords test menu customize-controls brightness select-game classic-pictures load save setup scroll layout ruleset remix
+// ge:summary Tests the main menu's pages: controls, pictures, load and save, setup, both looks,
+// ge:summary remix
+// ge:keywords test menu customize-controls brightness select-game classic-pictures load save setup
+// ge:keywords scroll layout ruleset remix
 // ge:skill ui testing
 
 #include <algorithm>

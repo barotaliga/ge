@@ -4,7 +4,8 @@
 // packets out of turn; a watched connection; whole sessions over the simulated network under loss.
 //
 // ge:summary Tests: Quake III Arena's sessions: drops, reconnects, new levels, pieces, rate, loss
-// ge:keywords test q3 session zombie reconnect new-level gamestate-pieces rate loss simulated-network
+// ge:keywords test q3 session zombie reconnect new-level gamestate-pieces rate loss
+// ge:keywords simulated-network
 // ge:skill net shooter testing
 
 #include <cstdint>

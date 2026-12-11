@@ -3,8 +3,10 @@
 // map rewritten keeps what is not an item; cr_monsters pairs monsters by role; small pickups and
 // health resized; strong weapons added and lowered; cr_expansions; cr_items and cr_models.
 //
-// ge:summary Tests classic remix: the item table, the entity rewrite, the check, cr_items, cr_models
-// ge:keywords test remix cr_items cr_monsters cr_models cr_expansions item-table entity-rewrite strong-weapon
+// ge:summary Tests classic remix: the item table, the entity rewrite, the check, cr_items,
+// ge:summary cr_models
+// ge:keywords test remix cr_items cr_monsters cr_models cr_expansions item-table entity-rewrite
+// ge:keywords strong-weapon
 // ge:skill shooter testing
 
 #include <algorithm>

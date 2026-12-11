@@ -4,7 +4,8 @@
 // the commander's body; the classic monsters under Quake II's rules; ducking; the g_ settings.
 //
 // ge:summary Tests: Quake II's monsters: sight, noise, attack, death, corpse, gibs, path, waiting
-// ge:keywords test q2 monsters monster-ai sight noise corpse gib path-corner triggered-spawn medic boss makron duck
+// ge:keywords test q2 monsters monster-ai sight noise corpse gib path-corner triggered-spawn medic
+// ge:keywords boss makron duck
 // ge:skill shooter testing
 
 #include <memory>

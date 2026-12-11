@@ -6,8 +6,10 @@
 // server later puts him (`cl_predict 0` draws the server's place), and the other players run ahead
 // between the server's frames.
 //
-// ge:summary Tests: the remote client signs on, draws the server's state, walks, predicts, and leaves
-// ge:keywords test remote-client connect disconnect classic-server live-demo setangle walk predict cl_predict other-players
+// ge:summary Tests: the remote client signs on, draws the server's state, walks, predicts, and
+// ge:summary leaves
+// ge:keywords test remote-client connect disconnect classic-server live-demo setangle walk predict
+// ge:keywords cl_predict other-players
 // ge:skill net shooter testing
 
 #include <algorithm>

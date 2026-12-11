@@ -4,8 +4,10 @@
 // it in a partial of its pak, and a download cut short resumes; each client is sent only what it
 // may see.
 //
-// ge:summary Test: Quake II's live protocol over links: loss, forwarders, the window, recordings, downloads
-// ge:keywords test q2 protocol-34 loss forwarder window join recording download resume partial visibility pvs
+// ge:summary Test: Quake II's live protocol over links: loss, forwarders, the window, recordings,
+// ge:summary downloads
+// ge:keywords test q2 protocol-34 loss forwarder window join recording download resume partial
+// ge:keywords visibility pvs
 // ge:skill net shooter testing
 
 #include <algorithm>

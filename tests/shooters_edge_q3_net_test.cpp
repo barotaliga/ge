@@ -4,7 +4,8 @@
 // original program wrote them, taken by the server end; datagrams out of the original program's
 // channel read by ours.
 //
-// ge:summary Test: Quake III Arena's client getting in, its snapshots, recordings and the original's datagrams
+// ge:summary Test: Quake III Arena's client getting in, its snapshots, recordings and the
+// ge:summary original's datagrams
 // ge:keywords test q3 server-end client-end handshake snapshot delta recording datagram
 // ge:skill net shooter testing
 

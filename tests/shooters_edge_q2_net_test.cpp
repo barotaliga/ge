@@ -6,7 +6,8 @@
 // newcomers away; renames past the limit are refused.
 //
 // ge:summary Test: Quake II's live protocol: the signon, deltas, downloads offered, refusals
-// ge:keywords test q2 protocol-34 live client server signon move checksum delta refusal redirect vip idle-kick
+// ge:keywords test q2 protocol-34 live client server signon move checksum delta refusal redirect
+// ge:keywords vip idle-kick
 // ge:skill net shooter testing
 
 #include <algorithm>

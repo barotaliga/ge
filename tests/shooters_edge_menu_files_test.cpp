@@ -3,8 +3,10 @@
 // folder's recordings, refusing one the check refuses and playing one it passes, and the recordings
 // inside the packs under a place of their own.
 //
-// ge:summary Tests the main menu's file pages: enhanced pictures, screenshots, demos in folders and packs
-// ge:keywords test menu enhanced-pictures screenshots gallery menu_screenshots demos menu_demos take_demo
+// ge:summary Tests the main menu's file pages: enhanced pictures, screenshots, demos in folders and
+// ge:summary packs
+// ge:keywords test menu enhanced-pictures screenshots gallery menu_screenshots demos menu_demos
+// ge:keywords take_demo
 // ge:skill ui testing
 
 #include <algorithm>

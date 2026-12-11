@@ -4,7 +4,8 @@
 // Quake II recording keeps its remix and a coop game records every player's view.
 //
 // ge:summary Tests: the listen server across levels: changelevel, coop, companions, recordings kept
-// ge:keywords test listen-server changelevel coop companion helper sv_cheats single-player recording remix
+// ge:keywords test listen-server changelevel coop companion helper sv_cheats single-player
+// ge:keywords recording remix
 // ge:skill shooter progs testing
 
 #include <algorithm>

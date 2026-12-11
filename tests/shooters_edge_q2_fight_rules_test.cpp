@@ -4,7 +4,8 @@
 // and friendly fire.
 //
 // ge:summary Tests: Quake II's fight rules: falls, sounds, frag limit, drops, respawns, dmflags
-// ge:keywords test q2 fight falling lava sounds fraglimit grenade drop dmflags telefrag respawn coop friendly-fire
+// ge:keywords test q2 fight falling lava sounds fraglimit grenade drop dmflags telefrag respawn
+// ge:keywords coop friendly-fire
 // ge:skill shooter testing
 
 #include <algorithm>

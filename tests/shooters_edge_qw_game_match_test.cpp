@@ -4,8 +4,10 @@
 // and is heard talking; overtime, prewar, a spectator announced; setmaster; the move's settings
 // reach the client; the stats words; team with no lobby.
 //
-// ge:summary Test: the dedicated server's match: lobby, votes, intermission, voice, overtime, master
-// ge:keywords test classic-game sv_lobby lobby warmup ready vote timeout intermission voice overtime prewar setmaster team
+// ge:summary Test: the dedicated server's match: lobby, votes, intermission, voice, overtime,
+// ge:summary master
+// ge:keywords test classic-game sv_lobby lobby warmup ready vote timeout intermission voice
+// ge:keywords overtime prewar setmaster team
 // ge:skill net shooter testing
 
 #include <cstdio>

@@ -5,7 +5,8 @@
 // back out of it; Quake's menu words; every press's sound.
 //
 // ge:summary Tests the main menu: pages, dimming by the console, cvars, START, ESCAPE, sounds
-// ge:keywords test menu main-menu dimmed cvar console new-game start escape episodes quit-box menu-sound
+// ge:keywords test menu main-menu dimmed cvar console new-game start escape episodes quit-box
+// ge:keywords menu-sound
 // ge:skill ui testing
 
 #include <algorithm>

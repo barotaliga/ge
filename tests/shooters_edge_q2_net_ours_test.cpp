@@ -5,8 +5,10 @@
 // bounds is set back; the feel the server tells is predicted on; voice reaches whom the rules say;
 // lag compensation rewinds to the shooter's frame; the server is listed under the game's id.
 //
-// ge:summary Test: what our Quake II server tells our client and not a stock one: items, rate, feel, voice
-// ge:keywords test q2 extensions item-back rate sv_fps hit-report match-phase frags feel voice lag-compensation
+// ge:summary Test: what our Quake II server tells our client and not a stock one: items, rate,
+// ge:summary feel, voice
+// ge:keywords test q2 extensions item-back rate sv_fps hit-report match-phase frags feel voice
+// ge:keywords lag-compensation
 // ge:skill net shooter testing
 
 #include <algorithm>

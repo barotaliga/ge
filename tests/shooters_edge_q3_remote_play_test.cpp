@@ -3,7 +3,8 @@
 // lacking told, fetched and kept; the user info listed; a join asked before the game opened; the
 // connection's words.
 //
-// ge:summary Tests: the window on a Quake III Arena server in play: weapon clocks, lifts, packs, user info
+// ge:summary Tests: the window on a Quake III Arena server in play: weapon clocks, lifts, packs,
+// ge:summary user info
 // ge:keywords test q3 remote weapon-clock lift recording download pack userinfo connect-words
 // ge:skill net shooter
 

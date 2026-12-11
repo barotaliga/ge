@@ -3,8 +3,10 @@
 // frames between draws carried; blasts, temporary entities and flashes; a line in pieces; voices
 // outliving a stopped demo; players' own sounds and soundlist.
 //
-// ge:summary Tests: what a played demo keeps: sounds, voice, folders, lines, blasts, temporary entities
-// ge:keywords test demo sounds voice game-folder printed-lines team-lines blasts temp-entities soundlist
+// ge:summary Tests: what a played demo keeps: sounds, voice, folders, lines, blasts, temporary
+// ge:summary entities
+// ge:keywords test demo sounds voice game-folder printed-lines team-lines blasts temp-entities
+// ge:keywords soundlist
 // ge:skill shooter testing
 
 #include <algorithm>

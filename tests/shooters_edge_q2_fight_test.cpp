@@ -4,7 +4,8 @@
 // invulnerability; the power shield and power armour.
 //
 // ge:summary Tests: Quake II's fight: rail, rocket, rocket jump, bullets, changing, powers
-// ge:keywords test q2 fight railgun rocket rocket-jump bullets muzzle-flash aim-help quad power-shield
+// ge:keywords test q2 fight railgun rocket rocket-jump bullets muzzle-flash aim-help quad
+// ge:keywords power-shield
 // ge:skill shooter testing
 
 #include <algorithm>

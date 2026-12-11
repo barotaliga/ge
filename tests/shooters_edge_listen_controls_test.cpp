@@ -3,8 +3,10 @@
 // and colours reach the server; the next game's lines follow; an impulse is sent once; a click
 // inside one frame fires; spectator is a setting typed before joining.
 //
-// ge:summary Tests: the listen server's controls: keys, binds, the mouse, impulses, setup, spectator
-// ge:keywords test listen-server controls binds bind_defaults unbindall impulse mouse setup spectator
+// ge:summary Tests: the listen server's controls: keys, binds, the mouse, impulses, setup,
+// ge:summary spectator
+// ge:keywords test listen-server controls binds bind_defaults unbindall impulse mouse setup
+// ge:keywords spectator
 // ge:skill shooter progs testing
 
 #include <algorithm>

@@ -4,8 +4,10 @@
 // the gun sway is drawn between frames and sets ours aside; the next game's settings are known
 // before a server is up.
 //
-// ge:summary Tests: the listen server on Quake II's rules: brush maps, lifts, roll, weapons, gun sway
-// ge:keywords test listen-server q2 brush-rules lift view-roll weapon-groups gun-sway pads item-glow
+// ge:summary Tests: the listen server on Quake II's rules: brush maps, lifts, roll, weapons, gun
+// ge:summary sway
+// ge:keywords test listen-server q2 brush-rules lift view-roll weapon-groups gun-sway pads
+// ge:keywords item-glow
 // ge:skill shooter progs testing
 
 #include <algorithm>

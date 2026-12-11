@@ -4,7 +4,8 @@
 // monsters placed in the roof, stuck in a block, or a fish in a pool.
 //
 // ge:summary Tests: Quake II's monsters' ways: pains, deaths, idles, flies, placement
-// ge:keywords test q2 monsters pain death idle flies stance makron chaingun knockback placement fish
+// ge:keywords test q2 monsters pain death idle flies stance makron chaingun knockback placement
+// ge:keywords fish
 // ge:skill shooter testing
 
 #include <memory>

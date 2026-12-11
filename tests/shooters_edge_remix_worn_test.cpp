@@ -5,7 +5,8 @@
 // barrels are Quake's.
 //
 // ge:summary Tests classic remix's worn weapons, bars and physics between the classic games
-// ge:keywords test remix worn-weapons cr_items cr_physics status-bar arsenal hit-set weapon-keys next-map
+// ge:keywords test remix worn-weapons cr_items cr_physics status-bar arsenal hit-set weapon-keys
+// ge:keywords next-map
 // ge:skill shooter testing
 
 #include <algorithm>

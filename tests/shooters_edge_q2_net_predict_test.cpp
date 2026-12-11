@@ -2,8 +2,10 @@
 // own moves, runs the other players forward on our server and on a stock one, keeps a turning
 // runner closer with the moves between frames, and sends a stock client no other players' moves.
 //
-// ge:summary Test: the window's prediction on a Quake II server: its own moves, the other players run on
-// ge:keywords test q2 predict prediction other-players run-forward moves-between-frames stock-server
+// ge:summary Test: the window's prediction on a Quake II server: its own moves, the other players
+// ge:summary run on
+// ge:keywords test q2 predict prediction other-players run-forward moves-between-frames
+// ge:keywords stock-server
 // ge:skill net shooter testing
 
 #include <algorithm>

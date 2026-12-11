@@ -4,7 +4,8 @@
 // view height, the lens and each game's gun place.
 //
 // ge:summary Tests the window's cvar layers: no clash in any game, Quake II's crosshair, swaps
-// ge:keywords test cvar-layer game-cvars per-game-cvar clash one-name-one-meaning game-switch series-config one-config save-scope without_game_cvars
+// ge:keywords test cvar-layer game-cvars per-game-cvar clash one-name-one-meaning game-switch
+// ge:keywords series-config one-config save-scope without_game_cvars
 // ge:skill console shooter testing
 
 #include <cmath>

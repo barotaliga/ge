@@ -3,8 +3,10 @@
 // impact heard, grenades in hand, a berserker's and a tank's blows, path corners, the first shot's
 // wait, corpse boxes, the trail, idle sounds, a soldier's first sight and head shot.
 //
-// ge:summary Tests: Quake II's monsters fighting: blows, infighting, liquids, paths, trail, head shots
-// ge:keywords test q2 monsters infighting railgun rocket deathtarget lava slime drowning path-corner trail head-shot
+// ge:summary Tests: Quake II's monsters fighting: blows, infighting, liquids, paths, trail, head
+// ge:summary shots
+// ge:keywords test q2 monsters infighting railgun rocket deathtarget lava slime drowning
+// ge:keywords path-corner trail head-shot
 // ge:skill shooter testing
 
 #include <memory>

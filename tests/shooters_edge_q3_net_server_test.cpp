@@ -3,8 +3,10 @@
 // notes; refusals in words; a lost game state sent again; commands once and in order through loss;
 // a gap or too many unacknowledged commands dropping a client; flood protection.
 //
-// ge:summary Tests: Quake III Arena's server end: ping limits, remote console, slots, refusals, commands
-// ge:keywords test q3 server-end rcon reserved-slots refusal gamestate reliable commands flood-protection
+// ge:summary Tests: Quake III Arena's server end: ping limits, remote console, slots, refusals,
+// ge:summary commands
+// ge:keywords test q3 server-end rcon reserved-slots refusal gamestate reliable commands
+// ge:keywords flood-protection
 // ge:skill net shooter testing
 
 #include <cstdint>

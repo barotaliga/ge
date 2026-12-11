@@ -3,8 +3,10 @@
 // a server that sends no files; packs the server keeps; forwarders; the server info's order; a
 // fading game speed.
 //
-// ge:summary Tests: the window and Quake III Arena's servers: lookups, masters, downloads off, forwarders
-// ge:keywords test q3 remote server-list master buttons cl_maxpackets downloads forwarder serverinfo timescale
+// ge:summary Tests: the window and Quake III Arena's servers: lookups, masters, downloads off,
+// ge:summary forwarders
+// ge:keywords test q3 remote server-list master buttons cl_maxpackets downloads forwarder
+// ge:keywords serverinfo timescale
 // ge:skill net shooter
 
 #include <algorithm>

@@ -4,8 +4,10 @@
 // net_clientport; IPv6; a map of another version, a refused map, a refused join; connect reads the
 // files as they are; a map the window lacks is fetched before it spawns, never dropping the join.
 //
-// ge:summary Tests: the remote client joining: recording, user info, IPv6, map versions, fetched files
-// ge:keywords test remote-client record match-record userinfo net_clientport ipv6 map-version download refused-join
+// ge:summary Tests: the remote client joining: recording, user info, IPv6, map versions, fetched
+// ge:summary files
+// ge:keywords test remote-client record match-record userinfo net_clientport ipv6 map-version
+// ge:keywords download refused-join
 // ge:skill net shooter testing
 
 #include <algorithm>

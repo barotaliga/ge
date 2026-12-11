@@ -3,7 +3,8 @@
 // packs and on the search path; playback's pace and the timedemo's report.
 //
 // ge:summary Tests: every demo format read back frame by frame, demos found, the fps report
-// ge:keywords test demo dem qwd mvd read-back multiview damaged protocol search-path timedemo report
+// ge:keywords test demo dem qwd mvd read-back multiview damaged protocol search-path timedemo
+// ge:keywords report
 // ge:skill shooter testing
 
 #include <algorithm>

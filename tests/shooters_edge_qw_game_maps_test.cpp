@@ -4,7 +4,8 @@
 // mod; the mod's changelevel takes the players along; bots are players every client sees.
 //
 // ge:summary Test: the dedicated server's players and maps: spectators, guards, packs, mods, bots
-// ge:keywords test classic-game dedicated-server spectator ping name-guard pack-map entity-file mod-folder mission-pack changelevel bots
+// ge:keywords test classic-game dedicated-server spectator ping name-guard pack-map entity-file
+// ge:keywords mod-folder mission-pack changelevel bots
 // ge:skill net shooter testing
 
 #include <cstdio>

@@ -5,8 +5,10 @@
 // the hall on a rocket launcher ROCKET-JUMPS (held to the bit by its golden rows); a mod's compiled
 // module and a game library play the window's match; fall damage.
 //
-// ge:summary Tests: the listen server headless: a fixture map from a pack, hosting, a rocket jump, golden
-// ge:keywords test listen-server rocket-jump search-path pak baseline-mod listen_stop golden fixture hosting sv_master falldamage
+// ge:summary Tests: the listen server headless: a fixture map from a pack, hosting, a rocket jump,
+// ge:summary golden
+// ge:keywords test listen-server rocket-jump search-path pak baseline-mod listen_stop golden
+// ge:keywords fixture hosting sv_master falldamage
 // ge:skill shooter progs testing
 
 #include <algorithm>

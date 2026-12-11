@@ -3,7 +3,8 @@
 // one setting; the camera, the 2D switch, sound spellings, competitive settings and colours.
 //
 // ge:summary Tests: each classic game's spellings of our settings through the cvar layers
-// ge:keywords test cvar-layer spelling synonym q2 cl_maxfps intensity chat logfile screenshots competitive color
+// ge:keywords test cvar-layer spelling synonym q2 cl_maxfps intensity chat logfile screenshots
+// ge:keywords competitive color
 // ge:skill console shooter testing
 
 #include <cmath>

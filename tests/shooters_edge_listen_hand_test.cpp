@@ -5,7 +5,8 @@
 // the window hears its own game and a campaign's looping sounds.
 //
 // ge:summary Tests: the listen server's HUD status, powers, held weapon, named effects and sounds
-// ge:keywords test listen-server hud-status held-weapon step_held quad shield powers pointparticles trailparticles named-effect sounds
+// ge:keywords test listen-server hud-status held-weapon step_held quad shield powers pointparticles
+// ge:keywords trailparticles named-effect sounds
 // ge:skill shooter progs testing
 
 #include <algorithm>
