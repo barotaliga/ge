@@ -162,16 +162,18 @@ const Scene kScenes[] = {
      "c3",
      false,
      false,
-     "CUSTOMIZE CONTROLS: LOOK",
+     "CONTROLS: LOOK",
      "The game's four tabs at the left, LOOK open first: looking up and down, mouse look, center "
-     "view, zoom; DEFAULTS under them.",
-     "CENTER VIEW is focused; each row's keys stand in the value column; the four tabs dim."},
+     "view, zoom; DEFAULTS under them, the column about the middle; the worn figure at the right "
+     "and the player's name along the bottom.",
+     "CENTER VIEW is focused; each row's keys stand in the value column; the four tabs dim; "
+     "UNNAMEDPLAYER under the hint."},
     {"controls_shoot",
      {"options", "input", "controls_shoot"},
      "c18",
      false,
      false,
-     "CUSTOMIZE CONTROLS: SHOOT",
+     "CONTROLS: SHOOT",
      "SHOOT's tab: attack, the weapons stepped through, then a row for each weapon by number.",
      "GAUNTLET is focused and reads 1; the weapons' keys by number."},
     {"keydefaults",
@@ -583,6 +585,9 @@ void run(gl::Lab& lab) {
     if (ui::Page* models = menu.page("playermodel");
         models != nullptr && std::string_view(s.id) == "playermodel")
       sm::q3_fill_model_page(sm::Host{.files = have_pack ? &files : nullptr}, *models);
+    // The controls' name under their rows: the game's own name for a player who never set one.
+    if (std::string_view(s.id).starts_with("controls"))
+      sm::q3_models_shown().player = "UnnamedPlayer";
     // GAME SERVER's bots, as `fill_host_bots` sets them (sides in the flag game's scenes), and
     // the player's name.
     if (ui::Page* bots = menu.page("host"); bots != nullptr) {
@@ -631,11 +636,12 @@ void run(gl::Lab& lab) {
       menu.move_focus(1);
     const sm::OwnLookFrame frame{width, height, t, s.arena, s.arena};
     std::vector<ui::Rect> hits;
-    // PLAYER SETTINGS' and PLAYER MODEL's figure, built from the packs and turned a little, as
-    // the menu draws it.
+    // PLAYER SETTINGS', PLAYER MODEL's and the controls' figure, built from the packs and turned
+    // a little, as the menu draws it.
     sm::PlayerView figure;
     const bool live = have_pack && (std::string_view(s.id) == "playermodel" ||
-                                    std::string_view(s.id) == "player");
+                                    std::string_view(s.id) == "player" ||
+                                    std::string_view(s.id).starts_with("controls"));
     if (live) {
       const sm::FigureBook& book = sm::q3_figure_book();
       figure.set_files(&files, std::vector<uint8_t>(768, 0));

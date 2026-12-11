@@ -190,13 +190,14 @@ struct Q3Layout {
   float x = 0, y = 0;  // the 640 x 480 screen's top left in the window
   // How the page is drawn: the root, a page of doors, the page over an arena, or rows of values.
   enum class Kind : uint8_t { root, doors, arena, rows } kind = Kind::rows;
-  float size = 1;        // the capitals' size on a column (the arena's page three quarters)
-  float middle = 320;    // rows: the screen column the labels end left of and the values start at
-  int back = -1;         // the item drawn as the way back's picture; -1: none
-  int player = -1;       // CHOOSE LEVEL's item drawn as the player's head and name; -1: none
-  int fight = -1;        // DIFFICULTY's FIGHT, drawn as the packs' picture; -1: none
-  bool bots = false;     // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
-  bool configs = false;  // LOAD CONFIG: the files in the game's three columns
+  float size = 1;         // the capitals' size on a column (the arena's page three quarters)
+  float middle = 320;     // rows: the screen column the labels end left of and the values start at
+  int back = -1;          // the item drawn as the way back's picture; -1: none
+  int player = -1;        // CHOOSE LEVEL's item drawn as the player's head and name; -1: none
+  int fight = -1;         // DIFFICULTY's FIGHT, drawn as the packs' picture; -1: none
+  bool bots = false;      // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
+  bool configs = false;   // LOAD CONFIG: the files in the game's three columns
+  bool controls = false;  // the controls' tabs: rows about the middle, the figure and name beside
   bool save_config = false;  // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
   bool confirm = false;     // a question asked first: YES/NO in the cut frame, the warning under it
   bool levels = false;      // CHOOSE LEVEL: the game's own layout (q3_levels_look.cpp)

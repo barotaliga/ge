@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
@@ -73,6 +74,10 @@ std::string player_name(const Host& host) {
 }  // namespace
 
 void q3_fill_model_page(const Host& host, ge::ui::Page& page) {
+  if (is_controls_page(page.id)) {  // the controls show the player's name under their rows
+    q3_models_shown().player = player_name(host);
+    return;
+  }
   if (page.id != "playermodel") return;
   const std::vector<std::string> all = looks(host);
   Q3BotsShown& shown = q3_models_shown();
