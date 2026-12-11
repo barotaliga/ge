@@ -2,8 +2,10 @@
 // Shooter's Edge's effects (effects.hpp): each classic trail's and burst's particles, the lights,
 // the screen's blend, and the warp's dust.
 //
-// ge:summary Shooter's Edge's effects: classic trails and bursts, the lights, the screen blend, warp dust
-// ge:keywords effects particles trail explosion speck palette ramp blood teleport lava screen-blend dust dust_off dust_in ash flakes warp_field
+// ge:summary Shooter's Edge's effects: classic trails and bursts, the lights, the screen blend,
+// ge:summary warp dust
+// ge:keywords effects particles trail explosion speck palette ramp blood teleport lava screen-blend
+// ge:keywords dust dust_off dust_in ash flakes warp_field
 // ge:skill render shooter
 // ge:test tests/shooters_edge_effects_test.cpp
 #include "shooters_edge/app/effects.hpp"

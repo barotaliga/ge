@@ -2,8 +2,10 @@
 // Picture with a game's defaults, the look, the lights, the textures' filters; its second half
 // (look_cvars_world.cpp) the world's and the players'.
 //
-// ge:summary The classic look's settings: r_look, the lights, the textures' filters, bound with a game's defaults
-// ge:keywords look r_look r_fx_lights r_fx_glow r_bloom_strength scr_centertime r_modulate r_anisotropy
+// ge:summary The classic look's settings: r_look, the lights, the textures' filters, bound with a
+// ge:summary game's defaults
+// ge:keywords look r_look r_fx_lights r_fx_glow r_bloom_strength scr_centertime r_modulate
+// ge:keywords r_anisotropy
 // ge:keywords r_scale render-scale r_scale_sharpen upscale-sharpen r_particles bind_setting
 // ge:skill classic shooter render
 // ge:test tests/classic_look_test.cpp

@@ -2,9 +2,11 @@
 // flats, liquids, flames and particles, the damage tints, the players' skins and colours, fog,
 // the air, and what each setting's help names next.
 //
-// ge:summary The classic look's world and player settings: liquids, tints, skins, colours, fog, the air
+// ge:summary The classic look's world and player settings: liquids, tints, skins, colours, fog, the
+// ge:summary air
 // ge:keywords look r_farland r_farland_warm far-land r_bubbles_share bubbles r_water_specks
-// ge:keywords v_damagecshift_frac damage-frame r_skyfog fog-command map-fog r_wateralpha r_slimealpha r_lavaalpha r_telealpha
+// ge:keywords v_damagecshift_frac damage-frame r_skyfog fog-command map-fog r_wateralpha
+// ge:keywords r_slimealpha r_lavaalpha r_telealpha
 // ge:keywords noskins baseskin allskins player-skins teamskin enemyskin teamcolor enemycolor
 // ge:keywords r_muzzleflash muzzle-flash r_drawflame r_powershells r_itempulse power-shells
 // ge:skill classic shooter render

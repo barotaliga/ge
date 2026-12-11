@@ -2,7 +2,8 @@
 // the plasma's streak, their lights, the ion trail and the blaster's hit.
 //
 // ge:summary Shooter's Edge's enhanced beams: laser, rail, coil, spiral, plasma, blaster hit
-// ge:keywords weapon-fx beam laser rail rail-coil rail-spiral plasma ion-trail blaster-hit rail-lights
+// ge:keywords weapon-fx beam laser rail rail-coil rail-spiral plasma ion-trail blaster-hit
+// ge:keywords rail-lights
 // ge:skill render shooter
 // ge:test tests/shooters_edge_weapon_fx_test.cpp
 #include "shooters_edge/app/weapon_fx.hpp"

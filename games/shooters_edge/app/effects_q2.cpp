@@ -2,7 +2,8 @@
 // and splashes, bubbles, force walls, steam, trails, trackers, nukes, heat rings, flies and lava.
 //
 // ge:summary Quake II's effects' particles: teleports, specks, bubbles, trails, trackers, flies
-// ge:keywords effects q2 particles q2_trail q2_specks q2_bubbles q2_teleport_burst q2_tracker q2_flies q2_steam
+// ge:keywords effects q2 particles q2_trail q2_specks q2_bubbles q2_teleport_burst q2_tracker
+// ge:keywords q2_flies q2_steam
 // ge:skill render shooter
 // ge:test tests/shooters_edge_effects_test.cpp
 #include "brush/srgb.hpp"

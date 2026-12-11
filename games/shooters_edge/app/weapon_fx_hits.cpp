@@ -1,7 +1,8 @@
 // Shooter's Edge's enhanced hits (weapon_fx.hpp): a round's hit on a wall or a floor, blood's
 // spray, a bolt's hit and its sparks' light, a shot's glow and glowing trail.
 //
-// ge:summary Shooter's Edge's enhanced hits: wall and floor hits, blood spray, bolt hits, shot glows
+// ge:summary Shooter's Edge's enhanced hits: wall and floor hits, blood spray, bolt hits, shot
+// ge:summary glows
 // ge:keywords weapon-fx hit wall-hit floor blood-spray bolt-hit spark-light shot-glow glow-trail
 // ge:skill render shooter
 // ge:test tests/shooters_edge_weapon_fx_test.cpp

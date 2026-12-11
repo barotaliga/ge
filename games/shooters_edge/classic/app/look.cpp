@@ -2,9 +2,11 @@
 // the world's options and post settings by the look, the light scales and the palette grade. The
 // settings themselves are look_cvars.cpp's.
 //
-// ge:summary A shooter's looks: the switch's options, liquids' alphas, world options, post settings, the palette grade
+// ge:summary A shooter's looks: the switch's options, liquids' alphas, world options, post
+// ge:summary settings, the palette grade
 // ge:keywords look classic modern palette grade quantize see-through-liquids watervis liquid_alphas
-// ge:keywords parse_forced_colours world_options post_settings light_scale palette_grade gamma_grade
+// ge:keywords parse_forced_colours world_options post_settings light_scale palette_grade
+// ge:keywords gamma_grade
 // ge:skill classic shooter render
 // ge:test tests/classic_look_test.cpp
 #include "shooters_edge/classic/app/look.hpp"

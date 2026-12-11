@@ -3,7 +3,8 @@
 // table of commands.
 //
 // ge:summary Shooter's Edge's player CLI: the Spec's functions, places, launch words, import
-// ge:keywords secli locate join_words listen_words add_places path screenshots saves condumps game-words import
+// ge:keywords secli locate join_words listen_words add_places path screenshots saves condumps
+// ge:keywords game-words import
 // ge:skill shooter agent-interface
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/cli/spec.hpp"

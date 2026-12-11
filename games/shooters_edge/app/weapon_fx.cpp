@@ -2,7 +2,8 @@
 // blast thrown, its light, a rocket's launch, motor, exhaust and grenade glow, the fire and smoke
 // trails.
 //
-// ge:summary Shooter's Edge's enhanced weapon effects: layered blasts, exhaust, rocket launch, trails
+// ge:summary Shooter's Edge's enhanced weapon effects: layered blasts, exhaust, rocket launch,
+// ge:summary trails
 // ge:keywords weapon-fx blast billows embers exhaust rocket-trail grenade-trail launch motor-light
 // ge:skill render shooter
 // ge:test tests/shooters_edge_weapon_fx_test.cpp
