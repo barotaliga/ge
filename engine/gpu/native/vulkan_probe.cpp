@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "gpu/native/d3d12_side.hpp"
 #include "gpu/native/metal_side.hpp"
 #include "gpu/native/native_caps.hpp"
 
@@ -66,7 +67,7 @@ void* vulkan_loader() {
   return reinterpret_cast<void*>(gipa);
 }
 
-NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id) {
+NativeCaps probe_vulkan(uint32_t vendor_id, uint32_t device_id) {
   NativeCaps caps;
   caps.api = "vulkan";
   const auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(vulkan_loader());
@@ -160,12 +161,29 @@ NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id) {
   return caps;
 }
 
+NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id) {
+#if defined(GE_GPU_NATIVE_D3D12)
+  return probe_d3d12(vendor_id, device_id);  // Windows' side path is Direct3D 12 (d3d12_side.hpp)
+#else
+  return probe_vulkan(vendor_id, device_id);
+#endif
+}
+
 #else
 
 void* vulkan_loader() { return nullptr; }
 
-NativeCaps probe_native(uint32_t, uint32_t) {
-#if defined(__APPLE__)
+NativeCaps probe_vulkan(uint32_t, uint32_t) {
+  NativeCaps caps;
+  caps.api = "vulkan";
+  caps.why = "This build has no Vulkan side path (built without the Vulkan headers).";
+  return caps;
+}
+
+NativeCaps probe_native([[maybe_unused]] uint32_t vendor_id, [[maybe_unused]] uint32_t device_id) {
+#if defined(GE_GPU_NATIVE_D3D12)
+  NativeCaps caps = probe_d3d12(vendor_id, device_id);  // Windows' side path (d3d12_side.hpp)
+#elif defined(__APPLE__)
   NativeCaps caps = probe_metal();  // the Mac's side path is Metal (metal_side.hpp)
   caps.api = "metal";
 #else

@@ -104,6 +104,10 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
   higher each time, which Dawn imports once as its shared fence and begins access behind; Dawn's
   end-of-access fences are Metal shared events too, which the side path's next command buffer on
   the image waits on. Mesh pipelines come from MSL source (Metal 3).
+  On Direct3D 12 (`gpu::D3D12Side`) the image is an RGBA8 texture in a shared heap, at rest in the
+  common state; Dawn opens its DXGI shared handle as shared texture memory, behind a shared D3D12
+  fence every side submit signals, and the side path opens Dawn's end-of-access fences by their
+  shared handles and waits on them on its queue before the next submit on the texture.
 - **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
   the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
   Dawn drew into a shared texture, in place of Dawn's surface.

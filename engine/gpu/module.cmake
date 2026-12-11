@@ -14,7 +14,13 @@ if(GE_GPU)
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_mesh.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_compute.cpp
-                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side.cpp)
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side.cpp
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/d3d12_side.cpp)
+  # On Windows the side path is Direct3D 12 (the SDK's d3d12 and dxgi, in every Windows SDK).
+  if(WIN32)
+    target_compile_definitions(ge_gpu PRIVATE GE_GPU_NATIVE_D3D12=1)
+    target_link_libraries(ge_gpu PRIVATE d3d12 dxgi)
+  endif()
   # On Apple platforms the side path is Metal, through metal-cpp (cmake/MetalCpp.cmake).
   if(APPLE)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/MetalCpp.cmake)

@@ -1,0 +1,492 @@
+// The native side path's Direct3D 12 device (d3d12_side.hpp): the device on Dawn's adapter, its
+// direct queue and shared fence, textures in a shared heap, the clear, the read-back, and the
+// exchange with Dawn through DXGI shared handles (the texture's and the fence's). Windows builds
+// only; elsewhere every call answers that this build has no Direct3D 12.
+//
+// ge:summary Native Direct3D 12 device beside Dawn: shared textures, the clear, the fenced exchange
+// ge:keywords gpu native-side-path d3d12 direct3d-12 dxgi-shared-handle shared-fence d3d12_side
+// ge:keywords probe_d3d12 mesh-shader-tier variable-shading-rate-tier windows
+// ge:skill gpu
+// ge:test tests/gpu_d3d12_side_test.cpp
+#include "gpu/native/d3d12_side.hpp"
+
+#include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
+
+#if defined(GE_GPU_NATIVE_D3D12)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <d3d12.h>
+#include <dxgi1_4.h>
+#include <windows.h>
+#include <wrl/client.h>
+#endif
+
+namespace ge::gpu {
+
+#if defined(GE_GPU_NATIVE_D3D12)
+
+namespace {
+
+using Microsoft::WRL::ComPtr;
+
+// The two option blocks the probe reads, laid out as the D3D12 headers lay them out (some SDKs'
+// headers lack them): shading rates (options 6) and mesh shaders (options 7).
+constexpr int kFeatureOptions6 = 30;
+constexpr int kFeatureOptions7 = 32;
+struct Options6 {
+  BOOL additional_shading_rates = FALSE;
+  BOOL per_primitive_rate_with_viewport_index = FALSE;
+  int shading_rate_tier = 0;  // 0 none, 1 per draw, 2 per primitive and from an image
+  UINT rate_image_tile = 0;
+  BOOL background_processing = FALSE;
+};
+struct Options7 {
+  int mesh_shader_tier = 0;  // 0 none, 10 tier 1
+  int sampler_feedback_tier = 0;
+};
+
+// The DXGI adapter Dawn draws on, matched by its PCI ids (0, 0: the first).
+ComPtr<IDXGIAdapter1> find_adapter(uint32_t vendor_id, uint32_t device_id, std::string* name) {
+  ComPtr<IDXGIFactory4> factory;
+  if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return {};
+  ComPtr<IDXGIAdapter1> adapter;
+  for (UINT i = 0; factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND; ++i) {
+    DXGI_ADAPTER_DESC1 desc{};
+    adapter->GetDesc1(&desc);
+    if ((vendor_id == 0 && device_id == 0) ||
+        (desc.VendorId == vendor_id && desc.DeviceId == device_id)) {
+      name->clear();
+      for (const wchar_t* c = desc.Description; *c != 0; ++c)
+        name->push_back(*c < 128 ? static_cast<char>(*c) : '?');
+      return adapter;
+    }
+  }
+  return {};
+}
+
+ComPtr<ID3D12Device> make_device(uint32_t vendor_id, uint32_t device_id, std::string* name,
+                                 std::string* why) {
+  ComPtr<IDXGIAdapter1> adapter = find_adapter(vendor_id, device_id, name);
+  if (!adapter) {
+    *why = "The GPU the game draws on was not found through DXGI.";
+    return {};
+  }
+  ComPtr<ID3D12Device> device;
+  if (FAILED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)))) {
+    *why = "This GPU has no Direct3D 12.";
+    return {};
+  }
+  return device;
+}
+
+NativeCaps read_caps(ID3D12Device* device, const std::string& name) {
+  NativeCaps caps;
+  caps.probed = true;
+  caps.api = "d3d12";
+  caps.device = name;
+  Options6 o6;
+  if (SUCCEEDED(device->CheckFeatureSupport(static_cast<D3D12_FEATURE>(kFeatureOptions6), &o6,
+                                            sizeof(o6)))) {
+    caps.vrs_draw = o6.shading_rate_tier >= 1;
+    caps.vrs_primitive = o6.shading_rate_tier >= 2;
+    caps.vrs_image = o6.shading_rate_tier >= 2;
+  }
+  Options7 o7;
+  if (SUCCEEDED(device->CheckFeatureSupport(static_cast<D3D12_FEATURE>(kFeatureOptions7), &o7,
+                                            sizeof(o7))))
+    caps.mesh_shaders = o7.mesh_shader_tier >= 10;
+  // Every Direct3D 12 device has compute queues of their own, and shares textures and fences by
+  // handle.
+  caps.async_compute = true;
+  caps.share_memory = true;
+  caps.share_semaphores = true;
+  return caps;
+}
+
+D3D12_RESOURCE_BARRIER transition(ID3D12Resource* r, D3D12_RESOURCE_STATES from,
+                                  D3D12_RESOURCE_STATES to) {
+  D3D12_RESOURCE_BARRIER b{};
+  b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  b.Transition.pResource = r;
+  b.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  b.Transition.StateBefore = from;
+  b.Transition.StateAfter = to;
+  return b;
+}
+
+struct Image {
+  uint32_t width = 0;
+  uint32_t height = 0;
+  ComPtr<ID3D12Resource> texture;  // COMMON at rest, so Dawn may take it
+  ComPtr<ID3D12DescriptorHeap> rtv;
+  HANDLE handle = nullptr;  // the texture's DXGI shared handle (owned here)
+  bool handed_over = false;
+  wgpu::SharedTextureMemory shared;  // Dawn's import of the handle (the first share)
+  wgpu::Texture dawn_texture;        // and its texture, the same every frame
+  // Dawn's end-of-access fences: the next submit on the image waits on each.
+  std::vector<std::pair<ComPtr<ID3D12Fence>, uint64_t>> waits;
+};
+
+}  // namespace
+
+struct D3D12Side::Impl {
+  NativeCaps caps;
+  ComPtr<ID3D12Device> device;
+  ComPtr<ID3D12CommandQueue> queue;
+  ComPtr<ID3D12CommandAllocator> allocator;
+  ComPtr<ID3D12GraphicsCommandList> list;
+  // Signalled by every submit, one value higher each time: the fence Dawn's access to an image
+  // begins behind, shared with Dawn by its handle.
+  ComPtr<ID3D12Fence> done;
+  uint64_t done_value = 0;
+  HANDLE done_handle = nullptr;
+  HANDLE done_event = nullptr;
+  wgpu::SharedFence done_fence;  // `done` imported into Dawn's device (the first share)
+  WGPUDevice fence_device = nullptr;
+  std::vector<Image> images;
+
+  ~Impl() {
+    for (Image& im : images)
+      if (im.handle != nullptr) CloseHandle(im.handle);
+    if (done_handle != nullptr) CloseHandle(done_handle);
+    if (done_event != nullptr) CloseHandle(done_event);
+  }
+
+  Image* get(ImageId which) {
+    return which == 0 || which > images.size() ? nullptr : &images[which - 1];
+  }
+
+  // One submit: wait on the image's fences, record, signal `done`, and wait for it on the CPU.
+  template <class Record>
+  bool run(Image* im, Record&& record, std::string* why) {
+    if (FAILED(allocator->Reset()) || FAILED(list->Reset(allocator.Get(), nullptr))) {
+      *why = "The Direct3D 12 side path could not start its commands.";
+      return false;
+    }
+    record(list.Get());
+    if (FAILED(list->Close())) {
+      *why = "The Direct3D 12 side path's commands were refused.";
+      return false;
+    }
+    if (im != nullptr) {
+      for (const auto& [fence, value] : im->waits) queue->Wait(fence.Get(), value);
+      im->waits.clear();
+    }
+    ID3D12CommandList* lists[] = {list.Get()};
+    queue->ExecuteCommandLists(1, lists);
+    const uint64_t value = ++done_value;
+    if (FAILED(queue->Signal(done.Get(), value)) ||
+        FAILED(done->SetEventOnCompletion(value, done_event))) {
+      *why = "The Direct3D 12 side path lost its GPU.";
+      return false;
+    }
+    WaitForSingleObject(done_event, INFINITE);
+    if (FAILED(device->GetDeviceRemovedReason())) {
+      *why = "The Direct3D 12 side path's commands failed on the GPU.";
+      return false;
+    }
+    return true;
+  }
+};
+
+NativeCaps probe_d3d12(uint32_t vendor_id, uint32_t device_id) {
+  std::string name;
+  std::string why;
+  ComPtr<ID3D12Device> device = make_device(vendor_id, device_id, &name, &why);
+  if (!device) {
+    NativeCaps caps;
+    caps.api = "d3d12";
+    caps.why = why;
+    return caps;
+  }
+  return read_caps(device.Get(), name);
+}
+
+D3D12Side::D3D12Side(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+D3D12Side::~D3D12Side() = default;
+const NativeCaps& D3D12Side::caps() const { return impl_->caps; }
+
+std::unique_ptr<D3D12Side> D3D12Side::open(const Device& dawn, std::string* why) {
+  if (dawn.report.backend != "d3d12") {
+    *why = "The game's renderer does not draw with Direct3D 12 here.";
+    return nullptr;
+  }
+  auto impl = std::make_unique<Impl>();
+  std::string name;
+  impl->device = make_device(dawn.report.vendor_id, dawn.report.device_id, &name, why);
+  if (!impl->device) return nullptr;
+  impl->caps = read_caps(impl->device.Get(), name);
+  D3D12_COMMAND_QUEUE_DESC qd{};
+  qd.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
+  ID3D12Device* dev = impl->device.Get();
+  if (FAILED(dev->CreateCommandQueue(&qd, IID_PPV_ARGS(&impl->queue))) ||
+      FAILED(dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                         IID_PPV_ARGS(&impl->allocator))) ||
+      FAILED(dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, impl->allocator.Get(),
+                                    nullptr, IID_PPV_ARGS(&impl->list))) ||
+      FAILED(impl->list->Close()) ||
+      FAILED(dev->CreateFence(0, D3D12_FENCE_FLAG_SHARED, IID_PPV_ARGS(&impl->done))) ||
+      FAILED(dev->CreateSharedHandle(impl->done.Get(), nullptr, GENERIC_ALL, nullptr,
+                                     &impl->done_handle))) {
+    *why = "The Direct3D 12 side path could not make its queue and fence.";
+    return nullptr;
+  }
+  impl->done_event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  if (impl->done_event == nullptr) {
+    *why = "The Direct3D 12 side path could not make its wait event.";
+    return nullptr;
+  }
+  return std::unique_ptr<D3D12Side>(new D3D12Side(std::move(impl)));
+}
+
+bool D3D12Side::can_share(const Device& dawn) const {
+  return dawn.features.has(Feature::shared_texture) && dawn.features.has(Feature::shared_fence);
+}
+
+D3D12Side::ImageId D3D12Side::make_image(uint32_t width, uint32_t height, std::string* why) {
+  Impl& m = *impl_;
+  D3D12_HEAP_PROPERTIES heap{};
+  heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+  D3D12_RESOURCE_DESC rd{};
+  rd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  rd.Width = width;
+  rd.Height = height;
+  rd.DepthOrArraySize = 1;
+  rd.MipLevels = 1;
+  rd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  rd.SampleDesc.Count = 1;
+  rd.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+  rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+  Image im;
+  im.width = width;
+  im.height = height;
+  D3D12_DESCRIPTOR_HEAP_DESC hd{};
+  hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+  hd.NumDescriptors = 1;
+  if (FAILED(m.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_SHARED, &rd,
+                                               D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                               IID_PPV_ARGS(&im.texture))) ||
+      FAILED(m.device->CreateSharedHandle(im.texture.Get(), nullptr, GENERIC_ALL, nullptr,
+                                          &im.handle)) ||
+      FAILED(m.device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&im.rtv)))) {
+    if (im.handle != nullptr) CloseHandle(im.handle);
+    *why = "The Direct3D 12 side path could not make a shared texture.";
+    return 0;
+  }
+  m.device->CreateRenderTargetView(im.texture.Get(), nullptr,
+                                   im.rtv->GetCPUDescriptorHandleForHeapStart());
+  m.images.push_back(std::move(im));
+  return static_cast<ImageId>(m.images.size());
+}
+
+bool D3D12Side::clear(ImageId which, const float rgba[4], std::string* why) {
+  Impl& m = *impl_;
+  Image* im = m.get(which);
+  if (im == nullptr || im->handed_over) {
+    *why = "That image is not the side path's to draw.";
+    return false;
+  }
+  return m.run(
+      im,
+      [&](ID3D12GraphicsCommandList* cl) {
+        D3D12_RESOURCE_BARRIER b = transition(im->texture.Get(), D3D12_RESOURCE_STATE_COMMON,
+                                              D3D12_RESOURCE_STATE_RENDER_TARGET);
+        cl->ResourceBarrier(1, &b);
+        cl->ClearRenderTargetView(im->rtv->GetCPUDescriptorHandleForHeapStart(), rgba, 0, nullptr);
+        b = transition(im->texture.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+                       D3D12_RESOURCE_STATE_COMMON);
+        cl->ResourceBarrier(1, &b);
+      },
+      why);
+}
+
+bool D3D12Side::read_back(ImageId which, std::vector<uint8_t>* rgba, std::string* why) {
+  Impl& m = *impl_;
+  Image* im = m.get(which);
+  if (im == nullptr || im->handed_over) {
+    *why = "That image is not the side path's to read.";
+    return false;
+  }
+  const D3D12_RESOURCE_DESC td = im->texture->GetDesc();
+  D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
+  UINT64 size = 0;
+  m.device->GetCopyableFootprints(&td, 0, 1, 0, &footprint, nullptr, nullptr, &size);
+  D3D12_HEAP_PROPERTIES heap{};
+  heap.Type = D3D12_HEAP_TYPE_READBACK;
+  D3D12_RESOURCE_DESC bd{};
+  bd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+  bd.Width = size;
+  bd.Height = 1;
+  bd.DepthOrArraySize = 1;
+  bd.MipLevels = 1;
+  bd.SampleDesc.Count = 1;
+  bd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  ComPtr<ID3D12Resource> buffer;
+  if (FAILED(m.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &bd,
+                                               D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                               IID_PPV_ARGS(&buffer)))) {
+    *why = "The Direct3D 12 side path could not make a read-back buffer.";
+    return false;
+  }
+  const bool ok = m.run(
+      im,
+      [&](ID3D12GraphicsCommandList* cl) {
+        D3D12_RESOURCE_BARRIER b = transition(im->texture.Get(), D3D12_RESOURCE_STATE_COMMON,
+                                              D3D12_RESOURCE_STATE_COPY_SOURCE);
+        cl->ResourceBarrier(1, &b);
+        D3D12_TEXTURE_COPY_LOCATION src{};
+        src.pResource = im->texture.Get();
+        src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        src.SubresourceIndex = 0;
+        D3D12_TEXTURE_COPY_LOCATION dst{};
+        dst.pResource = buffer.Get();
+        dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        dst.PlacedFootprint = footprint;
+        cl->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+        b = transition(im->texture.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE,
+                       D3D12_RESOURCE_STATE_COMMON);
+        cl->ResourceBarrier(1, &b);
+      },
+      why);
+  if (!ok) return false;
+  void* mapped = nullptr;
+  if (FAILED(buffer->Map(0, nullptr, &mapped))) {
+    *why = "The Direct3D 12 side path could not map its read-back buffer.";
+    return false;
+  }
+  const size_t row = size_t{im->width} * 4;
+  rgba->resize(row * im->height);
+  const auto* p = static_cast<const uint8_t*>(mapped);
+  for (uint32_t y = 0; y < im->height; ++y)
+    std::copy_n(p + size_t{y} * footprint.Footprint.RowPitch, row, rgba->data() + row * y);
+  D3D12_RANGE none{0, 0};
+  buffer->Unmap(0, &none);
+  return true;
+}
+
+wgpu::Texture D3D12Side::share(ImageId which, Device& dawn, std::string* why) {
+  Impl& m = *impl_;
+  Image* im = m.get(which);
+  if (im == nullptr || im->handed_over) {
+    *why = "That image is not the side path's to share.";
+    return {};
+  }
+  if (!can_share(dawn)) {
+    *why = "The game's renderer cannot import textures from the side path on this GPU.";
+    return {};
+  }
+  const uint32_t errors = dawn.errors.load();
+  if (m.fence_device != dawn.device.Get()) {  // `done` imported once per Dawn device
+    wgpu::SharedFenceDXGISharedHandleDescriptor handle{};
+    handle.handle = m.done_handle;
+    wgpu::SharedFenceDescriptor fd{};
+    fd.nextInChain = &handle;
+    fd.label = "ge.native.fence";
+    m.done_fence = dawn.device.ImportSharedFence(&fd);
+    m.fence_device = dawn.device.Get();
+  }
+  if (!im->shared) {  // the first share: Dawn opens the texture's handle
+    wgpu::SharedTextureMemoryDXGISharedHandleDescriptor handle{};
+    handle.handle = im->handle;
+    handle.useKeyedMutex = false;
+    wgpu::SharedTextureMemoryDescriptor desc{};
+    desc.nextInChain = &handle;
+    desc.label = "ge.native.shared";
+    im->shared = dawn.device.ImportSharedTextureMemory(&desc);
+    im->dawn_texture = im->shared ? im->shared.CreateTexture() : wgpu::Texture{};
+  }
+  wgpu::SharedTextureMemoryBeginAccessDescriptor begin{};
+  begin.initialized = true;
+  const uint64_t signalled = m.done_value;
+  if (m.done_fence) {
+    begin.fenceCount = 1;
+    begin.fences = &m.done_fence;
+    begin.signaledValueCount = 1;
+    begin.signaledValues = &signalled;
+  }
+  if (!m.done_fence || !im->dawn_texture ||
+      im->shared.BeginAccess(im->dawn_texture, &begin) != wgpu::Status::Success ||
+      dawn.errors.load() != errors) {
+    *why = "The game's renderer refused the side path's texture.";
+    return {};
+  }
+  im->handed_over = true;
+  return im->dawn_texture;
+}
+
+bool D3D12Side::give_back(ImageId which, Device& dawn, std::string* why) {
+  Impl& m = *impl_;
+  Image* im = m.get(which);
+  if (im == nullptr || !im->handed_over) {
+    *why = "That image is not Dawn's to give back.";
+    return false;
+  }
+  wgpu::SharedTextureMemoryEndAccessState state{};
+  if (im->shared.EndAccess(im->dawn_texture, &state) != wgpu::Status::Success) {
+    *why = "The game's renderer would not end its use of the side path's texture.";
+    return false;
+  }
+  bool ok = true;
+  for (size_t i = 0; i < state.fenceCount; ++i) {
+    wgpu::SharedFenceDXGISharedHandleExportInfo handle{};
+    wgpu::SharedFenceExportInfo info{};
+    info.nextInChain = &handle;
+    state.fences[i].ExportInfo(&info);
+    ComPtr<ID3D12Fence> fence;
+    if (info.type != wgpu::SharedFenceType::DXGISharedHandle || handle.handle == nullptr ||
+        FAILED(
+            m.device->OpenSharedHandle(static_cast<HANDLE>(handle.handle), IID_PPV_ARGS(&fence)))) {
+      ok = false;
+      continue;
+    }
+    im->waits.emplace_back(std::move(fence), state.signaledValues[i]);
+  }
+  if (!ok) {
+    // A fence the side path cannot wait on: keep off the texture until Dawn's queue is idle.
+    wait(dawn, dawn.queue.OnSubmittedWorkDone(wgpu::CallbackMode::WaitAnyOnly,
+                                              [](wgpu::QueueWorkDoneStatus, wgpu::StringView) {}));
+  }
+  im->handed_over = false;
+  return true;
+}
+
+#else  // no Direct3D 12 in this build
+
+struct D3D12Side::Impl {
+  NativeCaps caps;
+};
+
+NativeCaps probe_d3d12(uint32_t, uint32_t) {
+  NativeCaps caps;
+  caps.api = "d3d12";
+  caps.why = "This build has no Direct3D 12 side path.";
+  return caps;
+}
+
+D3D12Side::D3D12Side(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+D3D12Side::~D3D12Side() = default;
+const NativeCaps& D3D12Side::caps() const { return impl_->caps; }
+std::unique_ptr<D3D12Side> D3D12Side::open(const Device&, std::string* why) {
+  *why = "This build has no Direct3D 12 side path.";
+  return nullptr;
+}
+bool D3D12Side::can_share(const Device&) const { return false; }
+D3D12Side::ImageId D3D12Side::make_image(uint32_t, uint32_t, std::string* why) {
+  *why = "This build has no Direct3D 12 side path.";
+  return 0;
+}
+bool D3D12Side::clear(ImageId, const float*, std::string*) { return false; }
+bool D3D12Side::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
+wgpu::Texture D3D12Side::share(ImageId, Device&, std::string*) { return {}; }
+bool D3D12Side::give_back(ImageId, Device&, std::string*) { return false; }
+
+#endif
+
+}  // namespace ge::gpu

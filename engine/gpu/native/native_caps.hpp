@@ -24,7 +24,7 @@ namespace ge::gpu {
 
 struct NativeCaps {
   bool probed = false;  // a native device was opened on the adapter (false: nothing below is known)
-  std::string api;      // "vulkan"
+  std::string api;      // "vulkan", "metal", "d3d12"
   std::string why;      // when not probed: why, in a player's words
   std::string device;   // the native API's name for the GPU
   bool mesh_shaders = false;      // task and mesh shaders (VK_EXT_mesh_shader)
@@ -40,6 +40,10 @@ struct NativeCaps {
 // AdapterInfo); 0, 0 takes the first. Never throws; on any machine without the API `probed` is
 // false and `why` says so.
 NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id);
+
+// The same look through Vulkan alone (what `probe_native` answers off Windows and Apple; the Vulkan
+// side device's own caps on every platform).
+NativeCaps probe_vulkan(uint32_t vendor_id, uint32_t device_id);
 
 // The Vulkan loader's vkGetInstanceProcAddr, opened once for the process and kept (closing it
 // under a driver's threads is unsafe); nullptr where there is none or the build has no side path.

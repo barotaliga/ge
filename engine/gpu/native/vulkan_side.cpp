@@ -36,7 +36,7 @@ const NativeCaps& VulkanSide::caps() const { return impl_->caps; }
 std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* why) {
   const auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(vulkan_loader());
   auto impl = std::make_unique<Impl>();
-  impl->caps = probe_native(dawn.report.vendor_id, dawn.report.device_id);
+  impl->caps = probe_vulkan(dawn.report.vendor_id, dawn.report.device_id);
   if (gipa == nullptr || !impl->caps.probed) {
     *why = impl->caps.why.empty() ? "No Vulkan driver is installed." : impl->caps.why;
     return nullptr;

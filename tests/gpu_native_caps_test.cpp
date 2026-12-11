@@ -44,7 +44,7 @@ TEST(a_gpu_without_mesh_shaders_is_not_here_and_one_with_them_waits_on_its_pass)
 TEST(the_probe_finds_the_gpu_dawn_draws_on) {
   auto d = ge::test::test_device();
   if (!d || d->report.backend != "vulkan") return;
-  const ge::gpu::NativeCaps caps = ge::gpu::probe_native(d->report.vendor_id, d->report.device_id);
+  const ge::gpu::NativeCaps caps = ge::gpu::probe_vulkan(d->report.vendor_id, d->report.device_id);
 #if defined(GE_TEST_NATIVE_VULKAN)
   CHECK(caps.probed);
 #endif
