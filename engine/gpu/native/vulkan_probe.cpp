@@ -134,10 +134,7 @@ NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id) {
     *tail = &mesh;
     tail = &mesh.pNext;
   }
-  if (has_rate) {
-    *tail = &rate;
-    tail = &rate.pNext;
-  }
+  if (has_rate) *tail = &rate;  // the chain's last link
   if (vkGetPhysicalDeviceFeatures2 != nullptr) vkGetPhysicalDeviceFeatures2(gpu, &features);
   caps.mesh_shaders = has_mesh && mesh.meshShader == VK_TRUE && mesh.taskShader == VK_TRUE;
   caps.vrs_draw = has_rate && rate.pipelineFragmentShadingRate == VK_TRUE;
