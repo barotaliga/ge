@@ -128,6 +128,26 @@ spend minutes compiling them. Record why it was chosen in `porting/research.md`.
 dependency is linked only by the layer that owns it: SDL only by `ge_platform`, and
 webgpu only by `ge_gpu`.
 
+In the cloud container the proxy refuses GitHub's source archives (`/archive/refs/tags/...`,
+codeload: 403) while release assets, `raw.githubusercontent.com/<owner>/<repo>/<commit>/<file>`
+and `git clone` over HTTPS work: a one-header dependency is a `file(DOWNLOAD)` from the raw URL at
+the tag's commit with its SHA-256 (`cmake/Cgltf.cmake`), one with no releases is cloned at a full
+commit hash with a stamp file (`cmake/Quic.cmake`'s picotls). Include such libraries' headers
+`SYSTEM` (the tree builds `-Wpedantic`).
+
+## A short disk and a cold cache
+
+- The debug test executables are ASan and static: link only those a task reaches (`make test
+  T=<regex>`, precheck does the same), and when the disk is short delete the linked tests (they
+  relink from the kept objects). With almost no room, a CPU-only change builds with `-DGE_GPU=OFF
+  -DCMAKE_CXX_FLAGS_DEBUG=-g0` and only its targets; say in the report that the full build was not
+  run.
+- The compiler cache outlives a container only through `tools/ccache-share.sh` (200 MB parts
+  behind a manifest: the shared folder drops a file past about 500 MB); a warm debug build is a
+  couple of minutes, and what is left is the links. `ccache --zero-stats` before a build makes
+  `--show-stats` that build's own hits. A worktree shares the main checkout's `.cache/deps/` and
+  hits the cache (`hash_dir=false` with `-fdebug-prefix-map`; `cmake/CompilerCache.cmake`).
+
 ## Flags
 
 - `ge_fp` (determinism, travels to consumers) and `ge_flags` (hygiene, this tree only)
