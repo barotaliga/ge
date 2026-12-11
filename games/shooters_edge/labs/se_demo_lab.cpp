@@ -281,7 +281,7 @@ const gl::LabSpec kSpec{
         {"track", "-1",
          "the slot the view rides in a multiview recording (-1: the lowest playing)"},
     },
-    "",
+    "off",  // no smoke run: tests/shooters_edge_demo_test.cpp holds what it checks
     run,
 };
 GE_LAB(kSpec);
