@@ -24,8 +24,11 @@ namespace {
 constexpr float kScreenW = 640;
 constexpr float kSmallW = 8, kSmallH = 16;
 constexpr float kButtonW = 128, kButtonH = 64, kButtonsY = 480 - kButtonH;
-constexpr ui::Rect kShot{352, 80, 160, 120};  // the picked map's picture
-constexpr ui::Rect kShotFrame{kShot.x - 38, kShot.y - 40, 320, 320};
+// The picked map's picture, a quarter of the screen each way, its left edge where the screen's
+// right half begins plus a fifth of the picture; the frame round it twice its width.
+constexpr float kShotW = kScreenW / 4, kShotH = kShotW * 3 / 4, kShotTop = kShotH * 2 / 3;
+constexpr ui::Rect kShot{kScreenW / 2 + kShotW / 5, kShotTop, kShotW, kShotH};
+constexpr ui::Rect kShotFrame{kShot.x - 38, kShot.y - 40, 2 * kShotW, 2 * kShotW};
 constexpr float kShotMiddle = kShot.x + kShot.w / 2, kUnder = 40;  // the black under it
 // The left: the bots' skill, then the player's place and the others 20 apart, each its kind, its
 // name and its side in columns.
