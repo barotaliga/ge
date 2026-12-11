@@ -573,6 +573,24 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(item(m, "single", "score")->choices[0] == "13");
   CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
   CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
+  // The game's own layout: the tier's arenas as pictures by name, the arrows to the tiers beside.
+  CHECK(item(m, "single", "arena1")->text == "q3dm1" &&
+        item(m, "single", "arena4")->text == "q3dm4");
+  CHECK(!item(m, "single", "prev")->disabled && !item(m, "single", "next")->disabled);
+  const auto press = [&](const char* id) {
+    return sm::apply_event({.kind = EventKind::activated, .page = "single", .item = id}, m, host);
+  };
+  CHECK(press("arena2") == sm::Outcome::none);
+  CHECK(map->choice == 1 && w.con.cvars().find("ui_spSelection")->value == "1");
+  press("prev");  // the training: one picture, no arrow further left
+  CHECK(w.con.cvars().find("ui_spSelection")->value == "-4");
+  CHECK(item(m, "single", "arena1")->text == "q3dm0" && item(m, "single", "arena2")->text.empty());
+  CHECK(item(m, "single", "arena2")->disabled && item(m, "single", "prev")->disabled);
+  CHECK(sm::q3_levels_shown().set == -1 && !sm::q3_levels_shown().shut);
+  press("next");
+  press("arena3");
+  CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
+  CHECK(sm::q3_levels_shown().title.starts_with("Q3DM3: "));
   // The arena's bots by head (Phobos is in no list: no head), the player by name and head.
   using Heads = std::vector<std::pair<std::string, std::string>>;
   const Heads heads = {{"models/players/ranger/icon_default", "RANGER"}, {"", "PHOBOS"}};
