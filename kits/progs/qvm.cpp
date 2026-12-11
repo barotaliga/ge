@@ -1,10 +1,10 @@
 // The compiled-module VM: the header and segment checks, the decode, the load-time rules that
-// measure each function's operand depth, the memory image, the interpreter loop with its checked
-// loads and stores, system calls and re-entry, and the fault with its frames (qvm.hpp says the
-// contract).
+// measure each function's operand depth, the memory image, the threaded interpreter loop (fused
+// pairs), its checked loads and stores, system calls and re-entry, and the fault with its frames
+// (qvm.hpp says the contract).
 //
 // ge:summary The compiled-module VM's loader, verifier and interpreter loop (qvm.hpp's contract)
-// ge:keywords qvm load_qvm verifier static-depth interpreter syscall reentry crc16 fault frames
+// ge:keywords qvm load_qvm verifier interpreter syscall fault threaded-dispatch fused-pairs
 // ge:skill progs
 // ge:test tests/progs_qvm_test.cpp
 #include "progs/qvm.hpp"
@@ -13,6 +13,36 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+
+// The threaded dispatch (qvm_call): GCC's and Clang's labels as values, the switch elsewhere.
+#if defined(__GNUC__) || defined(__clang__)
+#define GE_QVM_THREADED 1
+#if defined(__clang__)
+#define GE_QVM_PEDANTIC_OFF \
+  _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wgnu-label-as-value\"")
+#define GE_QVM_PEDANTIC_ON _Pragma("clang diagnostic pop")
+#else
+#define GE_QVM_PEDANTIC_OFF \
+  _Pragma("GCC diagnostic push") _Pragma("GCC diagnostic ignored \"-Wpedantic\"")
+#define GE_QVM_PEDANTIC_ON _Pragma("GCC diagnostic pop")
+#endif
+// The handlers by opcode, in QvmOp's order (the loader refuses any other byte), the refusal,
+// then the fused pairs in QvmRun's order.
+#define GE_QVM_TABLE                                                                               \
+  &&L_kOpUndef, &&L_kOpIgnore, &&L_kOpBreak, &&L_kOpEnter, &&L_kOpLeave, &&L_kOpCall, &&L_kOpPush, \
+      &&L_kOpPop, &&L_kOpConst, &&L_kOpLocal, &&L_kOpJump, &&L_kOpEq, &&L_kOpNe, &&L_kOpLti,       \
+      &&L_kOpLei, &&L_kOpGti, &&L_kOpGei, &&L_kOpLtu, &&L_kOpLeu, &&L_kOpGtu, &&L_kOpGeu,          \
+      &&L_kOpEqf, &&L_kOpNef, &&L_kOpLtf, &&L_kOpLef, &&L_kOpGtf, &&L_kOpGef, &&L_kOpLoad1,        \
+      &&L_kOpLoad2, &&L_kOpLoad4, &&L_kOpStore1, &&L_kOpStore2, &&L_kOpStore4, &&L_kOpArg,         \
+      &&L_kOpBlockCopy, &&L_kOpSex8, &&L_kOpSex16, &&L_kOpNegi, &&L_kOpAdd, &&L_kOpSub,            \
+      &&L_kOpDivi, &&L_kOpDivu, &&L_kOpModi, &&L_kOpModu, &&L_kOpMuli, &&L_kOpMulu, &&L_kOpBand,   \
+      &&L_kOpBor, &&L_kOpBxor, &&L_kOpBcom, &&L_kOpLsh, &&L_kOpRshi, &&L_kOpRshu, &&L_kOpNegf,     \
+      &&L_kOpAddf, &&L_kOpSubf, &&L_kOpDivf, &&L_kOpMulf, &&L_kOpCvif, &&L_kOpCvfi, &&L_default,   \
+      &&L_kRunLocalLoad4, &&L_kRunConstLoad4, &&L_kRunConstAdd, &&L_kRunConstJump
+#else
+#define GE_QVM_THREADED 0
+#endif
 
 namespace ge::progs {
 
@@ -21,6 +51,17 @@ namespace {
 constexpr int32_t kMaxMemory = 1 << 28;  // 256 MiB: the largest block a module may ask for
 constexpr int kStaticLimit = 30;         // words the static depth must stay under
 constexpr int kFrameLimit = 65536;       // bytes an ENTER may take
+
+// FUSED PAIRS: the commonest neighbours in the game, client game and menu modules, run by one
+// handler as both instructions (each counted, each fault placed at its own index). The second
+// never starts a pair, and a jump or a return that lands on it runs it alone by its own `run`.
+enum QvmRun : uint8_t {
+  kRunLocalLoad4 = kQvmOps + 1,  // LOCAL LOAD4: a word of the frame (14% of the pairs)
+  kRunConstLoad4,                // CONST LOAD4: a global word, proven inside the image at load
+  kRunConstAdd,                  // CONST ADD: an offset added (a field, an element)
+  kRunConstJump,                 // CONST JUMP: a jump to a target proven at load
+  kRunEnd,
+};
 
 const char* const kNames[kQvmOps] = {
     "UNDEF",  "IGNORE", "BREAK",  "ENTER", "LEAVE",      "CALL", "PUSH",  "POP",   "CONST", "LOCAL",
@@ -323,6 +364,25 @@ bool reset_qvm(std::span<const uint8_t> file, Qvm& vm, std::string& error) {
   return true;
 }
 
+namespace {
+
+// Each instruction's handler: its own, or a fused pair's where the pair's checks were proven at
+// load (`verify`: a constant load inside the image, a constant jump's target) or stay per step.
+void fuse(Qvm& vm) {
+  const size_t count = vm.code.size();
+  for (size_t i = 0; i < count; ++i) {
+    QvmInstr& in = vm.code[i];
+    in.run = in.op;
+    const int next = i + 1 < count ? vm.code[i + 1].op : -1;
+    if (in.op == kOpLocal && next == kOpLoad4) in.run = kRunLocalLoad4;
+    if (in.op == kOpConst && next == kOpLoad4) in.run = kRunConstLoad4;
+    if (in.op == kOpConst && next == kOpAdd) in.run = kRunConstAdd;
+    if (in.op == kOpConst && next == kOpJump) in.run = kRunConstJump;
+  }
+}
+
+}  // namespace
+
 bool load_qvm(std::span<const uint8_t> file, Qvm& vm, std::string& error) {
   Header h{};
   if (!read_header(file, h, error)) return false;
@@ -334,6 +394,7 @@ bool load_qvm(std::span<const uint8_t> file, Qvm& vm, std::string& error) {
     vm.code.clear();
     return false;
   }
+  fuse(vm);
   vm.crc = crc16(file);
   vm.instructions = 0;
   return true;
@@ -434,31 +495,59 @@ int32_t qvm_call(Qvm& vm, int32_t command, int32_t a0, int32_t a1, int32_t a2) {
     return false;
   };
 
+  // THE DISPATCH: every handler ends by fetching the next instruction and going straight to its
+  // handler (GE_QVM_NEXT). With GCC and Clang that is a jump through a table of the handlers'
+  // addresses at the end of each handler, so the branch predictor learns each opcode's successors;
+  // elsewhere it is the switch. The instructions run, their order and every check are the same.
+  int32_t here = 0;
+  const QvmInstr* in = code;
+  // One instruction begun: its index, its count, its function's count.
+#define GE_QVM_STEP                          \
+  do {                                       \
+    here = pc;                               \
+    in = &code[pc++];                        \
+    ++ran;                                   \
+    if (counts != nullptr) ++counts[in->fn]; \
+  } while (0)
+#if GE_QVM_THREADED
+#define GE_QVM_OP(OP) L_##OP:
+#define GE_QVM_NEXT          \
+  do {                       \
+    GE_QVM_STEP;             \
+    goto* kHandler[in->run]; \
+  } while (0)
+  GE_QVM_PEDANTIC_OFF
+  static void* const kHandler[] = {GE_QVM_TABLE};
+  static_assert(std::size(kHandler) == kRunEnd, "one handler for each opcode and fused pair");
+  GE_QVM_NEXT;
+  {
+    {
+#else
+#define GE_QVM_OP(OP) case OP:
+#define GE_QVM_NEXT continue
   for (;;) {
-    const int32_t here = pc;
-    const QvmInstr& in = code[pc++];
-    ++ran;
-    if (counts != nullptr) ++counts[in.fn];
-    switch (in.op) {
-      case kOpUndef:
-      case kOpIgnore:
-      case kOpBreak:
-        break;
-      case kOpEnter: {
-        const int64_t next = static_cast<int64_t>(ps) - in.v;
+    GE_QVM_STEP;
+    switch (in->run) {
+#endif
+      GE_QVM_OP(kOpUndef)
+      GE_QVM_OP(kOpIgnore)
+      GE_QVM_OP(kOpBreak)
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpEnter) {
+        const int64_t next = static_cast<int64_t>(ps) - in->v;
         if (next <= bottom || next <= 0) {
           fail(vm, here, static_cast<int32_t>(next), "program stack overflow");
           goto done;
         }
-        if (sp + in.aux >= kQvmOperandStack - 1) {
+        if (sp + in->aux >= kQvmOperandStack - 1) {
           fail(vm, here, static_cast<int32_t>(next), "operand stack overflow");
           goto done;
         }
         ps = static_cast<int32_t>(next);
-        break;
+        GE_QVM_NEXT;
       }
-      case kOpLeave: {
-        ps += in.v;
+      GE_QVM_OP(kOpLeave) {
+        ps += in->v;
         if (!check(ps, 4, here)) goto done;
         const int32_t ret = qvm_word(vm, ps);
         if (ret == -1) {
@@ -476,9 +565,9 @@ int32_t qvm_call(Qvm& vm, int32_t command, int32_t a0, int32_t a1, int32_t a2) {
           goto done;
         }
         pc = ret;
-        break;
+        GE_QVM_NEXT;
       }
-      case kOpCall: {
+      GE_QVM_OP(kOpCall) {
         const int32_t target = s[sp - 1];
         qvm_set_word(vm, ps, pc);
         if (target < 0) {
@@ -506,7 +595,7 @@ int32_t qvm_call(Qvm& vm, int32_t command, int32_t a0, int32_t a1, int32_t a2) {
             goto done;
           }
           s[sp - 1] = r;
-          break;
+          GE_QVM_NEXT;
         }
         if (target >= count || code[target].op != kOpEnter) {
           fail(vm, here, ps, "a CALL to an address that is not a function");
@@ -514,186 +603,223 @@ int32_t qvm_call(Qvm& vm, int32_t command, int32_t a0, int32_t a1, int32_t a2) {
         }
         --sp;
         pc = target;
-        break;
+        GE_QVM_NEXT;
       }
-      case kOpPush:
-        s[sp++] = 0;
-        break;
-      case kOpPop:
-        --sp;
-        break;
-      case kOpConst:
-        s[sp++] = in.v;
-        break;
-      case kOpLocal:
-        s[sp++] = ps + in.v;
-        break;
-      case kOpJump: {
+      GE_QVM_OP(kOpPush)
+      s[sp++] = 0;
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpPop)
+      --sp;
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpConst)
+      s[sp++] = in->v;
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpLocal)
+      s[sp++] = ps + in->v;
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpJump) {
         const int32_t t = s[--sp];
-        if (t < 0 || t >= count || code[t].fn != in.fn || code[t].aux != 0 ||
+        if (t < 0 || t >= count || code[t].fn != in->fn || code[t].aux != 0 ||
             code[t].op == kOpEnter) {
           fail(vm, here, ps, "a JUMP outside its function or into the middle of an expression");
           goto done;
         }
         pc = t;
-        break;
+        GE_QVM_NEXT;
       }
 #define GE_QVM_BRANCH(OP, TYPE, CMP) \
-  case OP: {                         \
+  GE_QVM_OP(OP) {                    \
     sp -= 2;                         \
     TYPE n, t;                       \
     std::memcpy(&n, &s[sp], 4);      \
     std::memcpy(&t, &s[sp + 1], 4);  \
-    if (n CMP t) pc = in.v;          \
-    break;                           \
+    if (n CMP t) pc = in->v;         \
+    GE_QVM_NEXT;                     \
   }
-        GE_QVM_BRANCH(kOpEq, int32_t, ==)
-        GE_QVM_BRANCH(kOpNe, int32_t, !=)
-        GE_QVM_BRANCH(kOpLti, int32_t, <)
-        GE_QVM_BRANCH(kOpLei, int32_t, <=)
-        GE_QVM_BRANCH(kOpGti, int32_t, >)
-        GE_QVM_BRANCH(kOpGei, int32_t, >=)
-        GE_QVM_BRANCH(kOpLtu, uint32_t, <)
-        GE_QVM_BRANCH(kOpLeu, uint32_t, <=)
-        GE_QVM_BRANCH(kOpGtu, uint32_t, >)
-        GE_QVM_BRANCH(kOpGeu, uint32_t, >=)
-        GE_QVM_BRANCH(kOpEqf, float, ==)
-        GE_QVM_BRANCH(kOpNef, float, !=)
-        GE_QVM_BRANCH(kOpLtf, float, <)
-        GE_QVM_BRANCH(kOpLef, float, <=)
-        GE_QVM_BRANCH(kOpGtf, float, >)
-        GE_QVM_BRANCH(kOpGef, float, >=)
+      GE_QVM_BRANCH(kOpEq, int32_t, ==)
+      GE_QVM_BRANCH(kOpNe, int32_t, !=)
+      GE_QVM_BRANCH(kOpLti, int32_t, <)
+      GE_QVM_BRANCH(kOpLei, int32_t, <=)
+      GE_QVM_BRANCH(kOpGti, int32_t, >)
+      GE_QVM_BRANCH(kOpGei, int32_t, >=)
+      GE_QVM_BRANCH(kOpLtu, uint32_t, <)
+      GE_QVM_BRANCH(kOpLeu, uint32_t, <=)
+      GE_QVM_BRANCH(kOpGtu, uint32_t, >)
+      GE_QVM_BRANCH(kOpGeu, uint32_t, >=)
+      GE_QVM_BRANCH(kOpEqf, float, ==)
+      GE_QVM_BRANCH(kOpNef, float, !=)
+      GE_QVM_BRANCH(kOpLtf, float, <)
+      GE_QVM_BRANCH(kOpLef, float, <=)
+      GE_QVM_BRANCH(kOpGtf, float, >)
+      GE_QVM_BRANCH(kOpGef, float, >=)
 #undef GE_QVM_BRANCH
-      case kOpLoad1:
-        if (!check(s[sp - 1], 1, here)) goto done;
-        s[sp - 1] = mem[static_cast<uint32_t>(s[sp - 1])];
-        break;
-      case kOpLoad2: {
+      GE_QVM_OP(kOpLoad1)
+      if (!check(s[sp - 1], 1, here)) goto done;
+      s[sp - 1] = mem[static_cast<uint32_t>(s[sp - 1])];
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpLoad2) {
         if (!check(s[sp - 1], 2, here)) goto done;
         uint16_t v;
         std::memcpy(&v, mem + static_cast<uint32_t>(s[sp - 1]), 2);
         s[sp - 1] = v;
-        break;
+        GE_QVM_NEXT;
       }
-      case kOpLoad4:
-        if (!check(s[sp - 1], 4, here)) goto done;
-        s[sp - 1] = qvm_word(vm, s[sp - 1]);
-        break;
-      case kOpStore1:
-        sp -= 2;
-        if (!check(s[sp], 1, here)) goto done;
-        mem[static_cast<uint32_t>(s[sp])] = static_cast<uint8_t>(s[sp + 1]);
-        break;
-      case kOpStore2: {
+      GE_QVM_OP(kOpLoad4)
+      if (!check(s[sp - 1], 4, here)) goto done;
+      s[sp - 1] = qvm_word(vm, s[sp - 1]);
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpStore1)
+      sp -= 2;
+      if (!check(s[sp], 1, here)) goto done;
+      mem[static_cast<uint32_t>(s[sp])] = static_cast<uint8_t>(s[sp + 1]);
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpStore2) {
         sp -= 2;
         if (!check(s[sp], 2, here)) goto done;
         const auto v = static_cast<uint16_t>(s[sp + 1]);
         std::memcpy(mem + static_cast<uint32_t>(s[sp]), &v, 2);
-        break;
+        GE_QVM_NEXT;
       }
-      case kOpStore4:
+      GE_QVM_OP(kOpStore4)
+      sp -= 2;
+      if (!check(s[sp], 4, here)) goto done;
+      qvm_set_word(vm, s[sp], s[sp + 1]);
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpArg)
+      qvm_set_word(vm, ps + in->v, s[--sp]);
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpBlockCopy) {
         sp -= 2;
-        if (!check(s[sp], 4, here)) goto done;
-        qvm_set_word(vm, s[sp], s[sp + 1]);
-        break;
-      case kOpArg:
-        qvm_set_word(vm, ps + in.v, s[--sp]);
-        break;
-      case kOpBlockCopy: {
-        sp -= 2;
-        const auto n = static_cast<uint32_t>(in.v);
+        const auto n = static_cast<uint32_t>(in->v);
         if (!check(s[sp], n, here) || !check(s[sp + 1], n, here)) goto done;
         std::memmove(mem + static_cast<uint32_t>(s[sp]), mem + static_cast<uint32_t>(s[sp + 1]), n);
-        break;
+        GE_QVM_NEXT;
       }
-      case kOpSex8:
-        s[sp - 1] = static_cast<int32_t>(static_cast<uint32_t>(s[sp - 1]) << 24) >> 24;
-        break;
-      case kOpSex16:
-        s[sp - 1] = static_cast<int32_t>(static_cast<uint32_t>(s[sp - 1]) << 16) >> 16;
-        break;
-      case kOpNegi:
-        s[sp - 1] = static_cast<int32_t>(0u - static_cast<uint32_t>(s[sp - 1]));
-        break;
+      GE_QVM_OP(kOpSex8)
+      s[sp - 1] = static_cast<int32_t>(static_cast<uint32_t>(s[sp - 1]) << 24) >> 24;
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpSex16)
+      s[sp - 1] = static_cast<int32_t>(static_cast<uint32_t>(s[sp - 1]) << 16) >> 16;
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpNegi)
+      s[sp - 1] = static_cast<int32_t>(0u - static_cast<uint32_t>(s[sp - 1]));
+      GE_QVM_NEXT;
 #define GE_QVM_UINT(OP, EXPR)                        \
-  case OP: {                                         \
+  GE_QVM_OP(OP) {                                    \
     --sp;                                            \
     const auto n = static_cast<uint32_t>(s[sp - 1]); \
     const auto t = static_cast<uint32_t>(s[sp]);     \
     s[sp - 1] = static_cast<int32_t>(EXPR);          \
-    break;                                           \
+    GE_QVM_NEXT;                                     \
   }
-        GE_QVM_UINT(kOpAdd, n + t)
-        GE_QVM_UINT(kOpSub, n - t)
-        GE_QVM_UINT(kOpMuli, n * t)
-        GE_QVM_UINT(kOpMulu, n * t)
-        GE_QVM_UINT(kOpBand, n & t)
-        GE_QVM_UINT(kOpBor, n | t)
-        GE_QVM_UINT(kOpBxor, n ^ t)
-        GE_QVM_UINT(kOpLsh, n << (t & 31))
-        GE_QVM_UINT(kOpRshu, n >> (t & 31))
+      GE_QVM_UINT(kOpAdd, n + t)
+      GE_QVM_UINT(kOpSub, n - t)
+      GE_QVM_UINT(kOpMuli, n * t)
+      GE_QVM_UINT(kOpMulu, n * t)
+      GE_QVM_UINT(kOpBand, n & t)
+      GE_QVM_UINT(kOpBor, n | t)
+      GE_QVM_UINT(kOpBxor, n ^ t)
+      GE_QVM_UINT(kOpLsh, n << (t & 31))
+      GE_QVM_UINT(kOpRshu, n >> (t & 31))
 #undef GE_QVM_UINT
-      case kOpRshi: {
+      GE_QVM_OP(kOpRshi) {
         --sp;
         // An arithmetic shift: C++20 defines >> on a negative signed value as sign-filling.
         s[sp - 1] = s[sp - 1] >> (s[sp] & 31);
-        break;
+        GE_QVM_NEXT;
       }
-      case kOpDivi:
-      case kOpModi:
-      case kOpDivu:
-      case kOpModu: {
+      GE_QVM_OP(kOpDivi)
+      GE_QVM_OP(kOpModi)
+      GE_QVM_OP(kOpDivu)
+      GE_QVM_OP(kOpModu) {
         --sp;
         const int32_t n = s[sp - 1], t = s[sp];
         if (t == 0) {
           fail(vm, here, ps, "division by zero");
           goto done;
         }
-        if ((in.op == kOpDivi || in.op == kOpModi) && n == INT32_MIN && t == -1) {
+        if ((in->op == kOpDivi || in->op == kOpModi) && n == INT32_MIN && t == -1) {
           fail(vm, here, ps, "division overflow");
           goto done;
         }
         const auto un = static_cast<uint32_t>(n), ut = static_cast<uint32_t>(t);
-        s[sp - 1] = in.op == kOpDivi   ? n / t
-                    : in.op == kOpModi ? n % t
-                    : in.op == kOpDivu ? static_cast<int32_t>(un / ut)
-                                       : static_cast<int32_t>(un % ut);
-        break;
+        s[sp - 1] = in->op == kOpDivi   ? n / t
+                    : in->op == kOpModi ? n % t
+                    : in->op == kOpDivu ? static_cast<int32_t>(un / ut)
+                                        : static_cast<int32_t>(un % ut);
+        GE_QVM_NEXT;
       }
-      case kOpBcom:
-        s[sp - 1] = ~s[sp - 1];
-        break;
-      case kOpNegf:
-        s[sp - 1] = static_cast<int32_t>(static_cast<uint32_t>(s[sp - 1]) ^ 0x80000000u);
-        break;
+      GE_QVM_OP(kOpBcom)
+      s[sp - 1] = ~s[sp - 1];
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpNegf)
+      s[sp - 1] = static_cast<int32_t>(static_cast<uint32_t>(s[sp - 1]) ^ 0x80000000u);
+      GE_QVM_NEXT;
 #define GE_QVM_FLOAT(OP, CALC)            \
-  case OP: {                              \
+  GE_QVM_OP(OP) {                         \
     --sp;                                 \
     const float n = qvm_float(s[sp - 1]); \
     const float t = qvm_float(s[sp]);     \
     s[sp - 1] = qvm_bits(CALC);           \
-    break;                                \
+    GE_QVM_NEXT;                          \
   }
-        GE_QVM_FLOAT(kOpAddf, n + t)
-        GE_QVM_FLOAT(kOpSubf, n - t)
-        GE_QVM_FLOAT(kOpMulf, n * t)
-        GE_QVM_FLOAT(kOpDivf, n / t)
+      GE_QVM_FLOAT(kOpAddf, n + t)
+      GE_QVM_FLOAT(kOpSubf, n - t)
+      GE_QVM_FLOAT(kOpMulf, n * t)
+      GE_QVM_FLOAT(kOpDivf, n / t)
 #undef GE_QVM_FLOAT
-      case kOpCvif:
-        s[sp - 1] = qvm_bits(static_cast<float>(s[sp - 1]));
-        break;
-      case kOpCvfi: {
+      GE_QVM_OP(kOpCvif)
+      s[sp - 1] = qvm_bits(static_cast<float>(s[sp - 1]));
+      GE_QVM_NEXT;
+      GE_QVM_OP(kOpCvfi) {
         const float f = qvm_float(s[sp - 1]);
         // In range: -2^31 <= f < 2^31 (both exact in a float); NaN fails both compares.
         s[sp - 1] =
             (f >= -2147483648.0f && f < 2147483648.0f) ? static_cast<int32_t>(f) : INT32_MIN;
-        break;
+        GE_QVM_NEXT;
       }
+      // The fused pairs: the first instruction's work, then the second begun and run.
+      GE_QVM_OP(kRunLocalLoad4) {
+        const int32_t addr = ps + in->v;
+        s[sp++] = addr;
+        GE_QVM_STEP;
+        if (!check(addr, 4, here)) goto done;
+        s[sp - 1] = qvm_word(vm, addr);
+        GE_QVM_NEXT;
+      }
+      GE_QVM_OP(kRunConstLoad4) {
+        const int32_t addr = in->v;  // inside the image (verify), so no check
+        GE_QVM_STEP;
+        s[sp++] = qvm_word(vm, addr);
+        GE_QVM_NEXT;
+      }
+      GE_QVM_OP(kRunConstAdd) {
+        const auto t = static_cast<uint32_t>(in->v);
+        GE_QVM_STEP;
+        s[sp - 1] = static_cast<int32_t>(static_cast<uint32_t>(s[sp - 1]) + t);
+        GE_QVM_NEXT;
+      }
+      GE_QVM_OP(kRunConstJump) {
+        const int32_t t = in->v;  // inside its function at depth 0, not an ENTER (verify)
+        GE_QVM_STEP;
+        pc = t;
+        GE_QVM_NEXT;
+      }
+#if GE_QVM_THREADED
+    L_default:
+#else
       default:
-        fail(vm, here, ps, "an opcode the loader should have refused");
-        goto done;
+#endif
+      fail(vm, here, ps, "an opcode the loader should have refused");
+      goto done;
     }
   }
+#if GE_QVM_THREADED
+  GE_QVM_PEDANTIC_ON
+#endif
+#undef GE_QVM_OP
+#undef GE_QVM_NEXT
+#undef GE_QVM_STEP
 done:
   vm.instructions += ran;
   vm.start_stack = saved_start;

@@ -219,6 +219,21 @@ digest (046dfeb9959ec726) held.
 | --- | --- | --- |
 | The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `kits/shooterbots/nav.cpp` `nav_fastest` |
 
+## Quake III Arena's compiled modules
+
+Every Quake III game, client game and menu module runs on the compiled-module VM
+(`kits/progs/qvm.cpp`). Measured with a standalone -O2 driver around `load_qvm` and `qvm_call`
+(the VM's sample `fib(27)` twenty times; the game's own `cgame.qvm` and `qagame.qvm` called with a
+host that answers every system call 0), the best of six runs of each build interleaved, in the
+4-core Linux x86-64 container. Every call's result, instruction count, system calls and fault
+were the same in both builds; the VM's tests and the Quake III labs' digests held.
+
+| Change | fib 27 x 20 | cgame | qagame | Where |
+| --- | --- | --- | --- | --- |
+| The handlers threaded: each ends by jumping through a table of the handlers' addresses (GCC's and Clang's labels as values; the switch stays elsewhere). Under valgrind's branch model the indirect jumps mispredicted 33% less and 7% fewer instructions ran | 457 → 412 ms (−10%) | | | `kits/progs/qvm.cpp` |
+| Four common pairs fused at load (LOCAL LOAD4 is 14% of the modules' neighbours, then CONST LOAD4, CONST ADD, CONST JUMP), each instruction still counted and its fault placed at its own index; the constant load's and the constant jump's checks proven by the loader instead of run each time | | | | `kits/progs/qvm.cpp` |
+| Both, together | 457 → 329 ms (−28%) | 11.0 → 7.9 ms (−28%) | 3.4 → 2.4 ms (−29%) | |
+
 ## The single-player campaigns
 
 Measured on the container's release build with monsters awake: `labs se-q2-map-sweep --game=<the
