@@ -343,6 +343,27 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .related = "r_shadows_lights r_shadows_live_quality"},
        &picture.shadows_moving);
   bind(cv,
+       {.name = "r_raytrace",
+        .flags = gc::kArchive,
+        .help = "Whether the modern look finds its shadows by tracing rays through the map and "
+                "the figures: every light casts, the moving ones too, and the corners' shade "
+                "(r_ao) is traced as well. Costly on a slow graphics card.",
+        .min = 0,
+        .max = 1,
+        .values = "0: off, the shadow maps (the default); 1: traced shadows and shade",
+        .related = "r_raytrace_rays r_shadows_live r_ao"},
+       &picture.raytrace);
+  bind(cv,
+       {.name = "r_raytrace_rays",
+        .flags = gc::kArchive,
+        .help = "How many rays each spot on screen sends toward each light with r_raytrace on: "
+                "more make the soft edges of the shadows smoother and cost more.",
+        .min = 1,
+        .max = 8,
+        .values = "1..8: that many rays (2 the default)",
+        .related = "r_raytrace"},
+       &picture.raytrace_rays);
+  bind(cv,
        {.name = "r_reflections_strength",
         .flags = gc::kArchive,
         .help = "How strongly shiny floors mirror the room, with r_reflections on.",
@@ -1107,6 +1128,9 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     // r_ao: the corners, creases and the floor under the figures darkened by how little they see.
     base.ao = picture.ce.ao ? std::clamp(picture.ao_strength, 0.0, 1.0) : 0;
     base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::brush::kUnitM;
+    // r_raytrace: the lights' shadows and the corners' shade by rays (bsp.wgsl's traced_shadow).
+    base.raytrace = picture.raytrace > 0.5 ? 1 : 0;
+    base.raytrace_rays = std::clamp(int(picture.raytrace_rays), 1, 8);
   }
   return base;
 }

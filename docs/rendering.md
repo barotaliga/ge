@@ -1306,6 +1306,51 @@ filled from their chart's neighbours, so bilinear reads never fetch black. The b
 same bits on any number of workers. The `bake` lab compares an old-style bake, the rebake
 and its directional reading on a test hall.
 
+### Ray tracing (`render/trace.hpp`, M104)
+
+The modern look can answer light by rays (`r_raytrace`, M104). The world's still triangles are
+built once at the load into the light bake's bounding volume hierarchy (binned surface-area
+splits, one fixed order) and uploaded as it is; the moving bodies (players, monsters, limbs,
+items) are up to `kTraceBodies` capsules a frame. A pass that traces binds the scene's group as
+its group 1 and includes `render/wgsl/trace.wgsl`: `trace_any` (does anything lie between two
+points: a shadow ray, which stops at its first hit) and `trace_nearest` (the nearest hit, its
+distance and normal, the nearer child searched first).
+
+**Tracing in compute, on every GPU.** Dawn's API has no ray tracing (the WebGPU group has no
+standard for it yet; the only Dawn work is an experiment on Vulkan alone), so the walk is a
+short-stack loop in plain WGSL. It runs on every adapter the engine has, the software one in the
+container included, so every traced picture is checked there. A hardware ray query is the
+answer to a measured need, as a Dawn extension behind a feature tier (M104f): `trace_any` and
+`trace_nearest` are the seam, and the passes that call them do not change.
+
+**What is traced, and in what order** (the order the industry ships them: shadows and ambient
+occlusion first, where a ray query with few materials is cheapest, then reflections where the
+screen misses, then bounce through probes):
+
+| `r_raytrace` | Traced | In place of |
+| --- | --- | --- |
+| 0 | nothing (the default; quality 0 always) | |
+| 1 | soft shadows from every shadowed light (M104b); ambient occlusion (M104c) | the lamps' shadow cubes; the depth-only AO search |
+| 2 | and reflections where the screen-space reflection misses (M104d) | the room probe's guess |
+| 3 | and the bounce of moving lights, through probes (M104e) | none: the maps' baked bounce stays as it is |
+
+The baked lightmaps already hold the still light's bounce, so tracing never adds light the
+classic look does not have: it decides where the light that is there reaches.
+
+**The world's pass traces inline.** The brush world's fragment (`kits/brush/app/bsp.wgsl`'s
+`traced_shadow`) walks the tree itself for each light that casts, its faces one-sided as the shadow
+cubes see them, and meets the figures as capsules kept in its own uniform block: on Mesa's
+lavapipe a second storage buffer walked beside the tree in one shader reads a null descriptor and
+crashes, so the container could not check the picture otherwise.
+
+**Traced AO** (`ao_trace.wgsl`) is the "ao" pass's search swapped for `kAoRays` short
+cosine-weighted rays a half-size texel over the hemisphere round the normal rebuilt from the
+depth; it writes the same target, so the smoothing and `sky_seen` read it unchanged, and a crease
+is shaded whether or not its blocker is on the screen.
+
+**Checked** by `tests/render_trace_test.cpp` (the GPU's walk against the CPU tracer ray for ray,
+the capsules, the empty world); priced on the reference machine through the `se-timedemo` lab.
+
 ## Sky, atmosphere and clouds
 
 - **A physically based sky from lookup tables** (the scheme of Hillaire, 2020), all

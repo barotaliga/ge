@@ -113,6 +113,11 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // the map's own shadows, the nearest first (at the medium and high shadow levels; 0 to 4, 2 by
   // default)
   double shadows_moving = 2;
+  // r_raytrace: the modern look's shadows and contact shade found by rays through the map and the
+  // figures (brush/app/bsp_draw.hpp's Options::raytrace): 0 off (the default), 1 every light's
+  // shadows and r_ao by rays. r_raytrace_rays: the rays a pixel a light (1 to 8, 2 by default).
+  double raytrace = 0;
+  double raytrace_rays = 2;
   // r_reflections_strength: how strongly shiny floors mirror the room under r_reflections, 1 the
   // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
   // 2026-11-19)

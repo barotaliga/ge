@@ -1,0 +1,122 @@
+// kits/brush/app/world_rays.hpp: the world model's faces become the rays' triangles in metres in
+// the engine's frame (y up), the sky and the liquids and the brush models left out, each corner
+// once, each triangle wound to its face's normal; the casters' boxes become capsules along their
+// longest side, lamps none.
+//
+// ge:summary Tests for r_raytrace's world: the map's faces and the casters' capsules
+// ge:keywords test brush raytrace r_raytrace world-trace trace-bodies capsule
+// ge:skill brush testing
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+#include "brush/app/bsp_draw.hpp"
+#include "brush/app/world_rays.hpp"
+#include "check.hpp"
+
+namespace {
+
+namespace b = ge::brush;
+namespace ba = ge::brush::app;
+
+void add_quad(b::Map& m, float z, uint32_t texture, b::SurfaceKind kind) {
+  const uint32_t base = uint32_t(m.vertices.size());
+  const float corners[4][2] = {{0, 0}, {40, 0}, {40, 40}, {0, 40}};
+  for (const auto& c : corners) {
+    b::Vertex v;
+    v.pos[0] = c[0];
+    v.pos[1] = c[1];
+    v.pos[2] = z;
+    v.nrm[2] = 1;  // the face looks up
+    m.vertices.push_back(v);
+  }
+  b::Surface s;
+  s.texture = texture;
+  s.kind = kind;
+  s.first = uint32_t(m.indices.size());
+  for (uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) m.indices.push_back(base + i);
+  s.count = 6;
+  m.surfaces.push_back(s);
+}
+
+// A floor, a sky face, a water face in the world model; a door's face in model 1.
+b::Map sample_map() {
+  b::Map m;
+  m.textures.resize(3);
+  m.textures[1].sky = true;
+  m.textures[2].liquid = b::Liquid::water;
+  add_quad(m, 0, 0, b::SurfaceKind::planar);
+  add_quad(m, 200, 1, b::SurfaceKind::planar);
+  add_quad(m, -40, 2, b::SurfaceKind::planar);
+  add_quad(m, 80, 0, b::SurfaceKind::planar);
+  m.models.resize(2);
+  m.models[0].first_surface = 0;
+  m.models[0].surface_count = 3;
+  m.models[1].first_surface = 3;
+  m.models[1].surface_count = 1;
+  return m;
+}
+
+TEST(world_keeps_the_solid_faces) {
+  std::vector<float> positions;
+  std::vector<uint32_t> indices;
+  ba::world_triangles(sample_map(), positions, indices);
+  CHECK(indices.size() == 6);             // the floor's two triangles alone
+  CHECK(positions.size() == size_t{12});  // its four corners, each once
+  for (uint32_t i : indices) CHECK(i < 4);
+  // The far corner (40, 40, 0) units: 1 m along x, height 0, 1 m along the map's y.
+  bool far = false;
+  for (size_t v = 0; v < positions.size(); v += 3) {
+    CHECK(std::fabs(positions[v + 1]) < 1e-6);  // the floor lies at height 0 (y up)
+    if (std::fabs(std::fabs(positions[v]) - 1) < 1e-6 &&
+        std::fabs(std::fabs(positions[v + 2]) - 1) < 1e-6)
+      far = true;
+  }
+  CHECK(far);
+  // Each triangle wound to its face's normal: the floor's look up (+y in the engine's frame).
+  for (size_t t = 0; t < indices.size(); t += 3) {
+    const float* a = &positions[size_t{indices[t]} * 3];
+    const float* b = &positions[size_t{indices[t + 1]} * 3];
+    const float* c = &positions[size_t{indices[t + 2]} * 3];
+    const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    const float e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+    CHECK(e1[2] * e2[0] - e1[0] * e2[2] > 0);
+  }
+  const ge::render::TracePack pack = ba::world_trace(sample_map());
+  CHECK(pack.tri_count == 2);
+  CHECK(pack.node_count >= 1);
+}
+
+TEST(empty_map_is_an_empty_world) {
+  const ge::render::TracePack pack = ba::world_trace(b::Map{});
+  CHECK(pack.tri_count == 0);
+  CHECK(pack.node_count >= 1);
+}
+
+TEST(boxes_become_capsules) {
+  std::vector<ba::CasterBox> boxes(3);
+  boxes[0] = {{-0.3f, 0, -0.3f}, {0.3f, 1.8f, 0.3f}};  // standing
+  boxes[1] = {{0, 0, 0}, {1.6f, 0.4f, 0.5f}};          // lying along x
+  boxes[2] = {{0, 0, 0}, {0.2f, 0.2f, 0.2f}};
+  boxes[2].lamp = true;
+  const auto bodies = ba::caster_bodies(boxes);
+  CHECK(bodies.size() == 2);
+  CHECK(std::fabs(bodies[0].radius - 0.3f) < 1e-6);
+  CHECK(std::fabs(bodies[0].a[1] - 0.3f) < 1e-6);
+  CHECK(std::fabs(bodies[0].b[1] - 1.5f) < 1e-6);
+  CHECK(bodies[0].a[0] == 0 && bodies[0].b[0] == 0);
+  CHECK(std::fabs(bodies[1].radius - 0.2f) < 1e-6);
+  CHECK(std::fabs(bodies[1].a[0] - 0.2f) < 1e-6);
+  CHECK(std::fabs(bodies[1].b[0] - 1.4f) < 1e-6);
+  CHECK(std::fabs(bodies[1].a[1] - 0.2f) < 1e-6);
+  // As the world's pass reads them: two rows a capsule, the radius in the first's w.
+  float rows[ba::kRayBodies * 2][4] = {};
+  CHECK(ba::ray_bodies(boxes, rows) == 2);
+  CHECK(rows[0][3] == bodies[0].radius && rows[1][1] == bodies[0].b[1]);
+  CHECK(rows[2][0] == bodies[1].a[0] && rows[3][3] == 0);
+  std::vector<ba::CasterBox> many(ge::render::kTraceBodies + 5, boxes[0]);
+  CHECK(ba::caster_bodies(many).size() == ge::render::kTraceBodies);
+  CHECK(ba::ray_bodies(many, rows) == ba::kRayBodies);
+}
+
+}  // namespace
