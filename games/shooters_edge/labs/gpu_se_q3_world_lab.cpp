@@ -387,7 +387,7 @@ std::vector<std::string> inline_names(const ge::brush::Map& map, const std::stri
 }
 
 bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, int32_t game_type,
-                 Stood& out, std::string& error) {
+                 bool team_arena, Stood& out, std::string& error) {
   namespace gc = ge::classic;
   namespace sv = shooters_edge::server;
   const sv::RulesRunner rules = sv::q3_runner(sv::make_q3_server({}));
@@ -396,6 +396,7 @@ bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, in
   spec.name = v.map;
   spec.brushes = std::shared_ptr<const ge::brush::Map>(std::shared_ptr<void>(), &map);
   sv::q3_of(rules)->game.set.game_type = game_type;
+  sv::q3_of(rules)->game.set.team_arena = team_arena;
   if (!rules.start(spec, error)) return false;
   sv::Q3Server& s = *sv::q3_of(rules);
   sv::Q3Ent& player = s.game.ents[0];
@@ -425,6 +426,7 @@ bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, in
   }
   out = {};
   out.scene.time_ms = at_ms;
+  out.scene.game_type = game_type;
   for (int32_t n = 1; n < gc::kQ3MaxEntities; ++n) {
     const sv::Q3Ent& e = s.game.ents[n];
     if (!e.in_use || !e.r.linked || (e.s.flags & gc::kQ3EfNoDraw) != 0 ||
@@ -643,6 +645,7 @@ bool rules_acted(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, co
   const auto kept = [&]() -> bool {
     Stood frame;
     frame.scene.time_ms = now;
+    frame.scene.game_type = s.game.set.game_type;
     for (int32_t n = 1; n < gc::kQ3MaxEntities; ++n) {
       const sv::Q3Ent& e = s.game.ents[n];
       if (!e.in_use) {
@@ -1012,7 +1015,7 @@ void run(gl::Lab& lab) {
       return;
     }
     if (rules_stood(map->bsp.map, views[k], int32_t(at_s * 1000), int32_t(lab.arg_num("gametype")),
-                    stood[k], error))
+                    shooters_edge::server::q3_team_arena_folder(lab.arg("game")), stood[k], error))
       continue;
     lab.note("The game's rules did not stand " + views[k].id + " (" + error +
              "): the map's doors and lifts are drawn at rest.");

@@ -110,6 +110,10 @@ struct Play final : DemoModuleState {
   // The `fired` a scene has shown new, and that scene's clock.
   std::array<int32_t, gc::kQ3MaxEntities> flashed{}, flashed_at{};
   std::array<int32_t, gc::kQ3MaxEntities> returned{};  // ms: when an item came back; 0 never
+  // Overload's obelisks: when each was first seen destroyed (0: standing), and whether the sound
+  // of its coming back has been heard since.
+  std::array<int32_t, gc::kQ3MaxEntities> base_down{};
+  std::array<bool, gc::kQ3MaxEntities> base_rung{};
   bool forced = false;      // the figures were last written as `cg_forceModel` has them
   bool level_shot = false;  // the level's picture is taken next: no HUD till another level
   // The team's lines said so far, and the last few of them (line n at n's place in the ring).
@@ -935,6 +939,14 @@ void read_snapshot(Demo& d, Play& p) {
   scene.time_ms = snap.server_time;
   // Players the server sends moving on (cg_smoothClients) are drawn where their line has them.
   scene.runs_on = q3_play_switches().smooth_clients;
+  {
+    const std::string& info = p.reader.stream.game.strings[size_t(net::kQ3CsServerInfo)];
+    scene.game_type = net::q3_number(info_get(info, "g_gametype"));
+    // Our rules' spelling, or the one a hosted module of the pack's sends.
+    for (const char* key : {"g_obeliskrespawndelay", "g_obeliskRespawnDelay"})
+      if (const std::string down = info_get(info, key); !down.empty())
+        scene.obelisk_down_s = net::q3_number(down);
+  }
   for (int i = 0; i < snap.entity_count; i++) {
     const net::Q3EntityState& e = stream.entity(snap, i);
     if (e.number < 0 || e.number >= gc::kQ3MaxEntities) continue;
@@ -1123,6 +1135,24 @@ void read_snapshot(Demo& d, Play& p) {
   for (Q3SceneItem& item : scene.items)
     if (const int32_t since = p.returned[size_t(item.entity)]; since != 0)
       item.back_ms = snap.server_time - since;
+  // A destroyed obelisk sounds as it starts coming back, five seconds before it stands.
+  for (const Q3SceneBase& base : scene.bases) {
+    const auto n = size_t(base.entity);
+    if (scene.game_type != gc::kQ3GameObelisk || base.state != 2) {
+      p.base_down[n] = 0, p.base_rung[n] = false;
+      continue;
+    }
+    if (p.base_down[n] == 0) p.base_down[n] = snap.server_time;
+    const int32_t dark_ms = (scene.obelisk_down_s - 5) * 1000;
+    if (p.base_rung[n] || p.hosted || snap.server_time - p.base_down[n] <= dark_ms) continue;
+    p.base_rung[n] = true;
+    DemoSound back;
+    back.entity = kWorldEntity;
+    back.origin = base.origin;
+    back.channel = kQ3ChanBody;
+    back.name = "items/obelisk_respawn.wav";
+    s.started.push_back(back);
+  }
   q3_effects_show(p.effects, snap.server_time, scene);
   q3_scene_lines(scene);
   const std::shared_ptr<Q3DemoView> view = own_view(p);

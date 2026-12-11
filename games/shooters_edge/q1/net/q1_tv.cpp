@@ -19,6 +19,7 @@
 #include "net/transport.hpp"
 #include "shooters_edge/q1/net/q1_tv_netgame.hpp"
 #include "shooters_edge/q1/net/qw_forward.hpp"
+#include "shooters_edge/q1/net/qw_relay_web.hpp"
 #include "shooters_edge/q1/net/qw_tv.hpp"
 #include "shooters_edge/q1/net/qw_tv_recording.hpp"
 #include "shooters_edge/q1/net/qw_tv_udp.hpp"
@@ -34,7 +35,9 @@ enum class Kind : uint8_t { relay, watch, recording };
 
 struct Q1Tv {
   Kind kind = Kind::relay;
-  TvNode tv;           // --server: a stream port relayed
+  TvNode tv;                      // --server: a stream port relayed
+  std::unique_ptr<RelayWeb> web;  // ... and on our TV wire to windows and browsers (--web)
+  size_t web_log_at = 0;
   WatchTv watch;       // --watch: a spectator's view broadcast live
   gn::Transport face;  // --demo: the face for QuakeWorld clients
   QwTvUdp demo_face;
@@ -59,6 +62,11 @@ void tv_update(void* node, int64_t now_us, std::vector<std::string>& log) {
   switch (n.kind) {
     case Kind::relay:
       tv_update(n.tv, static_cast<double>(now_us) / 1e6);
+      if (n.web) {
+        relay_web_update(*n.web, now_us);
+        for (; n.web_log_at < n.web->log.size(); n.web_log_at++)
+          log.push_back(n.web->log[n.web_log_at]);
+      }
       lines = &n.tv.log;
       break;
     case Kind::watch:
@@ -85,6 +93,7 @@ std::string tv_status(const void* node) {
     s += "tv: viewers " + std::to_string(tv_watching(n.tv)) + ", records " +
          std::to_string(n.tv.counts.records) + ", released " +
          std::to_string(n.tv.counts.released) + ". ";
+  if (n.kind == Kind::relay && n.web) s += relay_web_status(*n.web) + ". ";
   if (n.kind == Kind::watch) s += watch_tv_status(n.watch) + ". ";
   if (n.kind == Kind::recording && n.multiview) {
     int views = 0;
@@ -111,6 +120,7 @@ std::string tv_status(const void* node) {
 void tv_close(void* node) {
   auto* n = static_cast<Q1Tv*>(node);
   if (n->kind == Kind::relay) tv_close(n->tv);
+  if (n->web) relay_web_close(*n->web);
   if (n->kind == Kind::watch) watch_tv_close(n->watch, n->now_us);
   if (n->kind == Kind::recording) udp_tv_stop(n->demo_face);
   if (n->has_nq) udp_tv_netgame_stop(n->nq, n->now_us);
@@ -209,13 +219,34 @@ bool q1_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& 
     tc.server_password = o.server_password;
     tc.password = o.password;
     tc.delay_s = o.delay_s;
+    tc.source = o.stream;
     if (!tv_open(n->tv, bind, o.server, tc, error)) {
       error = "the TV node did not open on " + gn::to_string(bind) + ": " + error;
       next = "pick a free --port";
       return false;
     }
     n->kind = Kind::relay;
-    said = "tv on " + gn::to_string(n->tv.listener.local) + ", relaying " + gn::to_string(o.server);
+    said = "tv on " + gn::to_string(n->tv.listener.local) + ", relaying " +
+           (o.stream.empty() ? "" : "stream " + o.stream + " of ") + gn::to_string(o.server);
+    if (o.web_port > 0) {
+      RelayWebConfig wc;
+      if (!o.name.empty()) wc.name = o.name;
+      wc.match_of = o.match_of;
+      wc.web_port = static_cast<uint16_t>(o.web_port);
+      wc.masters = masters;
+      wc.seed = clock_seed();
+      n->web = std::make_unique<RelayWeb>();
+      if (!relay_web_open(*n->web, n->tv, n->tv.listener.local, wc, error)) {
+        tv_close(n->tv);
+        error = "the TV node's broadcast did not open on " + gn::to_string(n->tv.listener.local) +
+                ": " + error;
+        next = "pick a free --port (and --web)";
+        return false;
+      }
+      said += ", on our TV wire too, browsers on tcp " + std::to_string(o.web_port) +
+              (o.match_of.empty() ? "" : ", the match of " + o.match_of) +
+              (masters.empty() ? "" : ", listed at the masters");
+    }
   }
   out.node = n.release();
   out.update = &tv_update;
