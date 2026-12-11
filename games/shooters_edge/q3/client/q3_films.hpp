@@ -37,7 +37,7 @@ inline constexpr int kQ3FilmSlots = 16;
 inline constexpr int32_t kQ3FilmLoop = 2;  // the opening bit that makes a film start over
 
 // A film's state as the module numbers it.
-enum class Q3FilmState : int32_t { idle = 0, playing = 1, ended = 2 };
+enum class Q3FilmState : uint8_t { idle = 0, playing = 1, ended = 2 };
 
 struct Q3Film {
   std::string path;   // the file it was opened from; empty: the slot is free

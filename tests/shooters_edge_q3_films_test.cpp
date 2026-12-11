@@ -27,6 +27,7 @@ std::string film_bytes() {
   std::vector<cc::RoqCell> cells(kFrames);
   for (size_t k = 0; k < cells.size(); ++k) cells[k].luma.fill(uint8_t(40 * k + 20));
   std::vector<std::vector<uint8_t>> pictures;
+  pictures.reserve(kFrames);
   for (int k = 0; k < kFrames; ++k) pictures.emplace_back(size_t{8} * 8, uint8_t(k));
   const std::vector<uint8_t> bytes = cc::write_roq(16, 16, 30, cells, pictures, 0, {});
   return {bytes.begin(), bytes.end()};
