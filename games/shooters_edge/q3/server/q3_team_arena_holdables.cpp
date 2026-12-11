@@ -16,8 +16,8 @@
 //   gone it kills (at the place the way out stood, if it ever did).
 // - **The sphere**: ten seconds in which the holder cannot move and nothing harms him but a mine
 //   stuck on him, which then goes off in two seconds instead of ten, takes 1000 and ends the
-//   sphere. A hit that meets the sphere ripples it where it struck. It grows wide only where it
-//   traps nobody.
+//   sphere. It grows wide only where it traps nobody; what meets it glances off
+//   (q3_team_arena_sphere.cpp).
 //
 // ge:summary Team Arena's held items in the rules: kamikaze blast, portal pair, invulnerability
 // ge:keywords q3 team-arena holdable kamikaze shock-wave death-timer portal teleporter
@@ -55,7 +55,7 @@ constexpr int32_t kPortalLastsMs = 2 * 60 * 1000, kPortalOpensMs = 1000, kPortal
 constexpr std::string_view kWayOut = "hi_portal destination", kWayIn = "hi_portal source";
 
 constexpr int32_t kSphereMs = 10000;
-constexpr float kSphereRadius = 42, kSphereWide = 42;
+constexpr float kSphereWide = 42;
 
 // How far `at` lies from `e`'s box (0 inside it).
 float gap_to(const Q3Ent& e, sh::Vec3f at) {
@@ -193,25 +193,6 @@ void drop_way_in(Q3Game& g, Q3Ent& player) {
   if (const Q3Ent* out = way_out(g, gate.count)) gate.pos1 = gc::q3_vec(out->s.pos.base);
 }
 
-// The ripple a hit leaves on the sphere: where its line, run back from `point` against `dir`,
-// meets the sphere on the near side.
-void ripple(Q3Game& g, const Q3Ent& target, sh::Vec3f dir, sh::Vec3f point) {
-  const sh::Vec3f middle = gc::q3_vec(g.client_of(target).ps.origin);
-  sh::Vec3f back = -dir;
-  sh::normalize(back);
-  const sh::Vec3f off = point - middle;
-  const float b = 2 * sh::dot(back, off);
-  const float gap = b * b - 4 * (sh::dot(off, off) - kSphereRadius * kSphereRadius);
-  if (gap < 0) return;
-  const float run = (gap > 0 ? sh::root_of(gap) - b : -b) / 2;
-  const sh::Vec3f met = point + back * run;
-  Q3Ent& mark = q3_temp_entity(g, middle, gc::kQ3EvInvulnerabilityImpact);
-  sh::Vec3f facing = gc::q3_to_angles(met - middle);
-  facing.x += 90;
-  if (facing.x > 360) facing.x -= 360;
-  gc::q3_put(mark.s.angles, facing);
-}
-
 }  // namespace
 
 void q3_use_team_arena_item(Q3Game& g, Q3Ent& player, int32_t event) {
@@ -311,13 +292,6 @@ void q3_portal_touch(Q3Game& g, Q3Ent& gate, Q3Ent& other) {
              .flags = kQ3DamageNoProtection,
              .inflictor = other.s.number,
              .attacker = other.s.number});
-}
-
-bool q3_sphere_spares(Q3Game& g, const Q3Ent& target, const Q3Strike& hit) {
-  if (!target.is_client || hit.means == gc::kQ3MeansJuiced) return false;
-  if (g.client_of(target).invulnerable_until <= g.level.time) return false;
-  if (hit.dir && hit.point) ripple(g, target, *hit.dir, *hit.point);
-  return true;
 }
 
 void q3_sphere_widen(Q3Game& g, Q3Ent& player) {
