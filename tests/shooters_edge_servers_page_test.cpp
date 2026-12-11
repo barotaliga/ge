@@ -571,9 +571,9 @@ TEST(q2_browse_rows_open_the_browser_on_their_own_sources) {
     std::sort(out.begin(), out.end());
     return out;
   };
-  // The page's rows: the web list, and the address book, servers.lst and the LAN.
-  const sm::Entry* book = sm::find_entry("multi", "book", table);
-  CHECK(book != nullptr && sm::find_entry("multi", "q2servers", table) != nullptr &&
+  // MULTIPLAYER's more... page's rows: the web list, and the address book, servers.lst and the LAN.
+  const sm::Entry* book = sm::find_entry("multimore", "book", table);
+  CHECK(book != nullptr && sm::find_entry("multimore", "q2servers", table) != nullptr &&
         sm::find_entry("game", "q2servers", table) != nullptr);
   if (book == nullptr) return;
   CHECK(book->line == R"(pushmenu servers "favorites://" "file:///servers.lst" "broadcast://")");

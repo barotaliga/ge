@@ -7,9 +7,12 @@
 // game, the questions). A page Quake II defines here replaces Quake's page of the same id.
 //
 // - The root holds Quake II's five rows (game, multiplayer, options, video, quit) after SELECT
-// GAME;
-//   its quit leaves at once.
-// - The game page starts a new game at one of four skills; the deathmatch flags page toggles one
+//   GAME; its quit asks first, on the game's quit picture.
+// - Its pages stand where the game stood them (q2_menu_look.hpp); a page's rows beyond the game's
+// go on
+//   a page of their own (MULTIPLAYER's more...).
+// - The game page starts a new game at one of four skills, loads, saves and opens the credits;
+//   the deathmatch flags page toggles one
 //   bit of `dmflags` a row (`Entry::bit`, some rows inverted: "allow health" is the bit cleared).
 // - OPTIONS opens Quake II's setup pages: input, key bindings (the commands its game knows:
 //   `weapnext`, `inven`, `invuse`, `help`, `score`), legacy keys, weapon bindings (`use <item>`),
@@ -32,6 +35,8 @@
 #include <vector>
 
 #include "shooters_edge/q2/menu/q2_pages.hpp"
+
+#include "shooters_edge/q2/menu/q2_menu_look.hpp"
 
 namespace shooters_edge::menu {
 
@@ -162,46 +167,52 @@ constexpr Entry kQ2[] = {
     opens("main", "multi", "multiplayer", "multi"),
     opens("main", "options", "options", "options"),
     opens("main", "video", "video", "video"),
-    {.page = "main", .id = "quit", .text = "quit", .line = "quit", .needs = "quit"},
+    {.page = "main", .id = "quit", .text = "quit", .opens = "quit"},
 
-    // game: a new game at a skill, or a save.
+    // game: a new game at a skill (nightmare where the game leaves a blank row), a save, the
+    // credits.
     skill("easy", "easy", "sv skill 0; newgame"),
     skill("medium", "medium", "sv skill 1; newgame"),
     skill("hard", "hard", "sv skill 2; newgame"),
     skill("nightmare", "nightmare", "sv skill 3; newgame"),
-    {.page = "single", .id = "gap", .kind = ItemKind::label},
-    opens("single", "load", "load game...", "load", "load"),
-    opens("single", "save", "save game...", "save", "save"),
+    opens("single", "load", "load game", "load", "load"),
+    opens("single", "save", "save game", "save", "save"),
+    opens("single", "credits", "credits", "credits"),
     back("single"),
+    back("credits"),
 
-    // multiplayer.
+    // multiplayer: the game's three rows, then the other ways to a game on a page of their own.
     {.page = "multi",
      .id = "join",
-     .text = "browse servers",
+     .text = "join network server",
      .hint = "Servers on the LAN, the masters and the hub.",
      .needs = "connect"},
-    {.page = "multi",
+    opens("multi", "host", "start network server", "host", "sv"),
+    opens("multi", "setup", "player setup", "setup"),
+    {.page = "multi", .id = "gap", .kind = ItemKind::label},
+    opens("multi", "more", "more...", "multimore"),
+    back("multi"),
+    {.page = "multimore",
      .id = "q2servers",
      .text = "browse q2servers.com",
      .hint = "The servers q2servers.com lists.",
      .line = "pushmenu servers \"+http://q2servers.com/?raw=2\"",
      .needs = "connect"},
-    {.page = "multi",
+    {.page = "multimore",
      .id = "book",
      .text = "browse address book",
      .hint = "The address book, servers.lst and the LAN.",
      .line = "pushmenu servers \"favorites://\" \"file:///servers.lst\" \"broadcast://\"",
      .needs = "connect"},
-    {.page = "multi", .id = "demos", .text = "browse demos", .needs = "playdemo"},
-    opens("multi", "addresses", "address book", "addresses", "adr0"),
-    opens("multi", "host", "start server", "host", "sv"),
-    {.page = "multi",
+    {.page = "multimore", .id = "demos", .text = "browse demos", .needs = "playdemo"},
+    opens("multimore", "addresses", "address book", "addresses", "adr0"),
+    {.page = "multimore",
      .id = "ranked",
      .text = "ranked game",
      .hint = "Be matched with players of your rating. Sign in to your account first.",
      .opens = "ranked",
      .needs = "ranked"},
-    back("multi"),
+    back("multimore"),
 
     // The address book: the servers JOIN A GAME asks besides the LAN and the masters.
     book("adr0"),
@@ -486,6 +497,8 @@ constexpr PageTitle kQ2Pages[] = {
     {"main", ""},
     {"single", "Game"},
     {"multi", "Multiplayer"},
+    {"multimore", "More Multiplayer"},
+    {"credits", ""},
     {"addresses", "Address Book"},
     {"host", "Start Server"},
     {"gameflags", "Deathmatch Flags"},
@@ -541,14 +554,15 @@ const MenuTable& q2_menu() {
   }();
   static const MenuTable table{.pages = kQ2Pages,
                                .entries = rows,
-                               .empty_slot = kEmptySlot,
+                               .empty_slot = "<EMPTY>",
                                .in_level = "game",
                                .script = "q2pro.menu",
                                .load_slots = kQ2Load,
                                .save_slots = kQ2Save,
                                .game = "q2",
                                .own_figures = true,
-                               .lower_words = true};
+                               .lower_words = true,
+                               .classic_pages = &q2_classic_pages()};
   return table;
 }
 

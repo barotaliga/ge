@@ -141,6 +141,9 @@ struct MenuTable {
   bool lower_words = false;  // the server pages' words in lower case, as its own menus write them
   // The game's own menu look (own_look.hpp): its packs' menu pictures, drawn by its module.
   const struct OwnLook* look = nullptr;
+  // Its pages each in their own place in the classic look (classic_view.hpp), drawn by its
+  // module in the classic set's pictures; null: the shared classic layout draws them all.
+  const struct ClassicPages* classic_pages = nullptr;
   // The game's own menu code, run in place of these pages when the loaded mod carries it
   // (hosted_menus.hpp); null: the pages always show.
   const struct HostedMenus* hosted = nullptr;

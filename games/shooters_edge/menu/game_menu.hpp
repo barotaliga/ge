@@ -262,6 +262,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   ge::ui::MenuView view_;
   ge::ui::MenuStyle style_;
   std::vector<ge::ui::Rect> hits_;  // the last layout's rows, for the pointer
+  std::string shown_page_;          // the page drawn last, and the clock when it came up, s
+  double shown_at_ = 0;
   PlayerView figure_;
   ge::ui::Rect figure_box_, swatches_;  // the setup page's figure and colour picker, last drawn
   std::vector<std::string> problems_;
