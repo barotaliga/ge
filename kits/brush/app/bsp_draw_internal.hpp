@@ -1,0 +1,207 @@
+// The BSP renderer, the parts its files share (bsp_draw.hpp): which kinds a look draws and how
+// see-through, texture views and uploads, and the shadow cameras' jobs. Not part of the public
+// API.
+//
+// ge:summary The BSP renderer: the helpers bsp_draw*.cpp share
+// ge:keywords bsp renderer bsp-helpers shadow-jobs
+// ge:skill brush render
+// ge:test tests/brush_bsp_draw_test.cpp
+#pragma once
+
+#include "brush/app/bsp_draw.hpp"
+#include "brush/app/sky_box.hpp"
+#include "brush/srgb.hpp"
+#include "core/output.hpp"
+#include "prof/zones.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <iterator>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "brush/app/bsp.wgsl.hpp"
+#include "brush/app/bsp_fix.wgsl.hpp"
+#include "brush/app/bsp_flames.hpp"
+#include "brush/app/bsp_shadow.wgsl.hpp"
+#include "brush/app/world_rays.hpp"
+#include "render/room_probe.hpp"
+#include "render/sky.hpp"
+#include "render/view.hpp"
+#include "water/glow.hpp"
+
+namespace ge::brush::app {
+namespace r = ge::render;
+
+namespace detail::bsp_draw {
+// How far round a point's way from a light the soft shadow's taps reach, radians: bsp.wgsl's
+// soft_shadow keeps its search and its penumbra within 0.15 of the way's tangent (atan 0.149), and
+// a tap reads the nearest texel of a face 384 a side (half a texel's diagonal, 0.004); kept wide.
+constexpr double kSearchWiden = 0.16;
+
+// Whether this renderer draws kind `k`'s faces (v2 leaves the liquids to the engine's passes
+// unless their warped faces are asked for).
+inline bool drawn_here(const Options& o, Kind k) {
+  if (o.mode != Mode::v2) return true;
+  return !((k == kWater && !o.warped_water) || (k == kSlime && !o.warped_slime) ||
+           (k == kLava && !o.warped_lava));
+}
+
+// How opaque kind `k`'s faces are (1: not a liquid).
+inline double alpha_of(const Options& o, Kind k) {
+  switch (k) {
+    case kWater:
+    case kWarp:
+      return o.liquid_alpha[0];
+    case kSlime:
+      return o.liquid_alpha[1];
+    case kLava:
+      return o.liquid_alpha[2];
+    case kTele:
+      return o.liquid_alpha[3];
+    case kGlass:  // a window, as its map marks it (Texture::alpha)
+    case kWarpGlass:
+      return 2.0 / 3;
+    case kGlassThin:
+    case kWarpGlassThin:
+      return 1.0 / 3;
+    default:
+      return 1;
+  }
+}
+
+// Whether kind `k` is drawn see-through (or not at all, at 0 and under) rather than with the world.
+inline bool see_through(const Options& o, Kind k) { return alpha_of(o, k) < 1; }
+
+// Whether kind `k`'s faces are each at its own opacity (Options::face_alpha): drawn in both
+// passes, each face in the one its opacity picks.
+inline bool own_alpha(const Options& o, Kind k) {
+  return o.face_alpha && o.mode == Mode::classic && k != kGlass && k != kGlassThin &&
+         alpha_of(o, k) == 1;
+}
+
+// Whether any liquid drawn here is see-through (the visibility then cannot hide what lies past it).
+inline bool see_through_any(const Options& o) {
+  for (Kind k : {kWarp, kTele, kWater, kSlime, kLava})
+    if (drawn_here(o, k) && (see_through(o, k) || own_alpha(o, k))) return true;
+  return false;
+}
+
+// Whether the see-through pass runs: a see-through liquid, or a map with windows (kGlass) or
+// see-through warped faces (kWarpGlass).
+bool see_through_pass(const BspDraw& d);
+
+// Whether the see-through faces blend in the display's values over a copy of the frame (the
+// classic mode, as the originals' renderers blended), not by the target's blend in linear light.
+inline bool display_blend(const BspDraw& d) {
+  return d.options.mode == Mode::classic && d.scene_group && see_through_pass(d);
+}
+
+inline bool see_through_pass(const BspDraw& d) {
+  if (see_through_any(d.options)) return true;
+  for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
+    if (d.range[k][1] > 0) return true;
+  return false;
+}
+
+inline wgpu::Texture depth_array(gpu::Device& device, std::string_view label, uint32_t size,
+                                 uint32_t layers, wgpu::TextureFormat format = r::kDepthFormat) {
+  wgpu::TextureDescriptor desc{};
+  desc.label = wgpu::StringView(label.data(), label.size());
+  desc.size = {size, size, layers};
+  desc.format = format;
+  desc.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
+  return device.device.CreateTexture(&desc);
+}
+
+inline wgpu::TextureView layer_view(const wgpu::Texture& t, uint32_t k) {
+  wgpu::TextureViewDescriptor desc{};
+  desc.dimension = wgpu::TextureViewDimension::e2D;
+  desc.baseArrayLayer = k;
+  desc.arrayLayerCount = 1;
+  return t.CreateView(&desc);
+}
+
+// All the layers to sample: the depth alone (a depth and stencil map's stencil is the drawing's).
+inline wgpu::TextureView array_view(const wgpu::Texture& t, uint32_t layers) {
+  wgpu::TextureViewDescriptor desc{};
+  desc.dimension = wgpu::TextureViewDimension::e2DArray;
+  desc.arrayLayerCount = layers;
+  desc.aspect = wgpu::TextureAspect::DepthOnly;
+  return t.CreateView(&desc);
+}
+
+inline void upload(gpu::Device& device, const wgpu::Texture& t, const Atlas& a) {
+  for (uint32_t k = 0; k < a.mips; ++k) {
+    wgpu::TexelCopyTextureInfo dst{};
+    dst.texture = t;
+    dst.mipLevel = k;
+    wgpu::TexelCopyBufferLayout layout{};
+    const uint32_t w = a.width >> k, h = a.height >> k;
+    layout.bytesPerRow = uint32_t(a.levels[k].size() / std::max(h, 1u));  // 4 bytes a texel, or 1
+    layout.rowsPerImage = h;
+    const wgpu::Extent3D size{w, h, 1};
+    device.queue.WriteTexture(&dst, a.levels[k].data(), a.levels[k].size(), &layout, &size);
+  }
+}
+
+inline void set4(float out[4], double a, double b, double c, double d) {
+  out[0] = float(a);
+  out[1] = float(b);
+  out[2] = float(c);
+  out[3] = float(d);
+}
+
+// A point light's cube face `f` (cube_uv's order: +x, -x, +y, -y, +z, -z) seen from `key` (its
+// place and reach, m), as the shadow shader draws it.
+inline GpuJob cube_face_job(const float key[4], int f) {
+  const int i = f / 2;
+  GpuJob j{};
+  std::copy(key, key + 4, j.o);
+  j.x[(i + 1) % 3] = 1;
+  j.y[(i + 2) % 3] = 1;
+  j.z[i] = f % 2 ? -1.0f : 1.0f;
+  return j;
+}
+
+// An orthographic camera looking along `dir` (unit) at `centre`, `half` m across, `depth` m deep.
+inline GpuJob ortho_job(const double dir[3], const double centre[3], double half, double depth) {
+  const double ref[3] = {0, std::fabs(dir[1]) < 0.99 ? 1.0 : 0.0,
+                         std::fabs(dir[1]) < 0.99 ? 0.0 : 1.0};
+  double x[3] = {ref[1] * dir[2] - ref[2] * dir[1], ref[2] * dir[0] - ref[0] * dir[2],
+                 ref[0] * dir[1] - ref[1] * dir[0]};
+  const double l = std::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
+  for (double& c : x) c /= l;
+  const double y[3] = {dir[1] * x[2] - dir[2] * x[1], dir[2] * x[0] - dir[0] * x[2],
+                       dir[0] * x[1] - dir[1] * x[0]};
+  GpuJob j{};
+  set4(j.o, centre[0], centre[1], centre[2], half);
+  set4(j.x, x[0], x[1], x[2], 0);
+  set4(j.y, y[0], y[1], y[2], 0);
+  set4(j.z, dir[0], dir[1], dir[2], 0);
+  set4(j.info, 1, depth, 0, 0);
+  return j;
+}
+
+// Whether the figures' shadows dim the lightmaps (or the rebake) this frame: v2 lit by them, the
+// option on.
+inline bool lightmap_overlay(const Options& o) {
+  return o.mode == Mode::v2 && o.lighting != Lighting::lights && o.lightmap_shadows;
+}
+
+// Whether two shadow cameras are the same to the bit (the floats as the GPU gets them).
+inline bool same_job(const GpuJob& a, const GpuJob& b) {
+  const auto eq = [](const float(&x)[4], const float(&y)[4]) {
+    return std::equal(std::begin(x), std::end(x), std::begin(y));
+  };
+  return eq(a.o, b.o) && eq(a.x, b.x) && eq(a.y, b.y) && eq(a.z, b.z) && eq(a.info, b.info);
+}
+
+void make_bsp_group(gpu::Device& device, BspDraw& d);
+
+}  // namespace detail::bsp_draw
+
+}  // namespace ge::brush::app

@@ -1,0 +1,262 @@
+// Quake III Arena's things in the classic picture, the parts their files share (q3_things.hpp):
+// the models' places, the muzzle's light, and the things' state between frames (`Q3Things`). Not
+// part of the public API.
+//
+// ge:summary Quake III's scene as meshes and lights: the things' state q3_things*.cpp share
+// ge:keywords q3 q3-things things-state
+// ge:skill render shooter classic
+// ge:test tests/shooters_edge_q3_things_test.cpp
+#pragma once
+
+#include "shooters_edge/q3/client/q3_things.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "brush/trace.hpp"
+#include "core/libm/libm.hpp"
+#include "detail/vec.hpp"
+#include "morph/tags.hpp"
+#include "ragdoll/shapes.hpp"
+#include "shooter/vec.hpp"
+#include "shooters_edge/classic/app/look.hpp"
+#include "shooters_edge/classic/app/q3_model_meshes.hpp"
+#include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/client/ragdolls.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/q3/client/q3_effect_meshes.hpp"
+#include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/client/q3_marks.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/client/q3_team_arena_looks.hpp"
+#include "shooters_edge/q3/client/q3_team_bases.hpp"
+#include "shooters_edge/q3/client/q3_thing_read.hpp"
+#include "shooters_edge/q3/client/q3_wounds.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_figure.hpp"
+#include "shooters_edge/q3/defs/q3_held.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+
+namespace shooters_edge::client {
+namespace detail::q3_things {
+namespace gc = ge::classic;
+namespace cc = ge::classic::content;
+namespace ca = ge::classic::app;
+namespace ba = ge::brush::app;
+namespace mo = ge::morph;
+using ge::shooter::Vec3f;
+
+constexpr double kRadians = 3.14159265358979323846 / 180.0;
+
+// How many of each kind a frame has room for; what does not fit is left out, later entities first.
+constexpr uint32_t kFigureRoom = 16, kItemRoom = 64, kShotRoom = 32, kPropRoom = 24;
+constexpr size_t kPropNumbers = 256;      // the numbers a frame can name a model with
+constexpr float kWeaponItemScale = 1.5f;  // a weapon lying about is drawn half as large again
+constexpr float kWeaponItemLift = 8;      // and this much higher, units
+constexpr int32_t kItemGrowMs = 1000;     // an item back for taking is this long growing
+constexpr float kSimpleItemRadius = 14;   // an item's icon under cg_simpleItems, units to a side
+constexpr float kRingLift = 12;           // a power-up's ring over the power-up
+constexpr float kHiddenBoltDrop = 8;      // a bolt's start under the eye, own weapon hidden
+constexpr float kPlasmaRadius = 16;       // the plasma ball's picture, half its side
+constexpr float kMarkLift = 48, kMarkRadius = 10;  // the mark over a figure's head, units
+constexpr size_t kMarkCount = 9;
+// Wounds on a figure (q3_wounds.hpp): a hit pinned to skin this near where the blood was struck,
+// the most kept, and the hole and the stain round it (units).
+constexpr float kWoundReach = 16, kWoundHole = 1.6f, kWoundStain = 4.5f, kWoundLift = 0.35f;
+constexpr size_t kMostWounds = 64;  // the lost connection, talking, six awards, a friend
+constexpr float kFlagBehind = 16,
+                kFlagLift = 16;     // a carried flag from its carrier's origin, units
+constexpr float kFlashReach = 300;  // the muzzle's light, units
+// Where that light stands from its figure's origin: about the muzzle of a weapon held level.
+constexpr float kMuzzleAhead = 30, kMuzzleLift = 20;
+constexpr float kCarriedReach = 200;          // a rocket's, the quad's and a flag's light, units
+constexpr float kOwnEye = 26;                 // the viewer's eye over its figure's place, units
+constexpr float kOwnMuzzle[3] = {14, 6, -8};  // its weapon's end from there: ahead, right, up
+constexpr int32_t kRegenBlinkMs = 100;  // regeneration's shell shows one tenth of a second in ten
+
+// An angle kept within one turn, in the steps an angle is sent in.
+inline float one_turn(float degrees) {
+  return float(int32_t(double(degrees) * (65536.0 / 360.0)) & 65535) * (360.0f / 65536.0f);
+}
+
+using Thing = Q3Thing;
+using Size = Q3ThingSize;
+
+// "railgun.md3" with `tail` before its ending: "railgun_barrel.md3".
+inline std::string beside(std::string_view model, std::string_view tail) {
+  const size_t dot = model.rfind('.');
+  std::string name(model.substr(0, dot));
+  name += tail;
+  if (dot != std::string_view::npos) name += model.substr(dot);
+  return name;
+}
+
+inline mo::TagPose place_of(const Vec3f& at, const ge::shooter::ViewAxes& turned, float scale = 1) {
+  mo::TagPose p;
+  p.origin = {at.x, at.y, at.z};
+  p.axis = {{{turned.forward.x * scale, turned.forward.y * scale, turned.forward.z * scale},
+             {-turned.right.x * scale, -turned.right.y * scale, -turned.right.z * scale},
+             {turned.up.x * scale, turned.up.y * scale, turned.up.z * scale}}};
+  return p;
+}
+
+// A number 0..31 that changes from frame to frame and from entity to entity: a carried light's
+// flicker.
+
+// The colour of the light a weapon's muzzle casts while its flash shows.
+inline std::array<float, 3> flash_colour(int32_t weapon) {
+  switch (weapon) {
+    case gc::kQ3Machinegun:
+    case gc::kQ3Shotgun:
+    case gc::kQ3Chaingun:
+      return {1, 1, 0};
+    case gc::kQ3GrenadeLauncher:
+    case gc::kQ3ProxLauncher:
+      return {1, 0.7f, 0};
+    case gc::kQ3RocketLauncher:
+    case gc::kQ3Nailgun:
+      return {1, 0.75f, 0};
+    case gc::kQ3Railgun:
+      return {1, 0.5f, 0};
+    case gc::kQ3Bfg:
+      return {1, 0.7f, 1};
+    default:  // the gauntlet, the lightning gun, the plasma gun, the grapple
+      return {0.6f, 0.6f, 1};
+  }
+}
+
+inline float flicker(int32_t time_ms, int32_t entity) {
+  uint32_t h = uint32_t(time_ms) * 2654435761u ^ uint32_t(entity) * 40503u;
+  h ^= h >> 15;
+  return float(h & 31u);
+}
+
+struct Figure {
+  std::string key;  // the figure asked for, as one line (q3_figure_key)
+  cc::Q3FigureFiles files;
+  ca::Q3FigureLook look;
+  Size size;
+};
+
+// A weapon in a figure's hands: its item's model with what hangs on it.
+struct Arm {
+  int32_t item = 0;  // the item table's row whose first model is the weapon; 0: not read
+  Thing barrel, flash;
+  Thing hands;  // the tags the viewer's own weapon hangs on
+  bool has_barrel = false, has_flash = false, has_hands = false;
+  std::array<float, 3> middle{};  // of the weapon's model, what it turns about lying on the floor
+  Size size;
+};
+
+struct Remembered {
+  gc::Q3FigureMemory figure;
+  Q3BarrelSpin barrel;
+  int32_t seen_ms = 0;
+  bool known = false;
+};
+
+class Q3Things final : public WorldThings {
+ public:
+  bool read(const ThingsRead& r);
+  ba::MeshRoom room() const override { return room_; }
+  ThingsDrawn frame(const ThingsFrame& frame) override;
+  bool stood_in() const override { return stood_in_; }
+
+ private:
+  struct Shells {
+    int32_t quad = -1, red_quad = -1, quad_weapon = -1, suit = -1, suit_weapon = -1, unseen = -1,
+            regen = -1;
+  };
+  const Figure* figure_of(const FxFrame& fx, int32_t client);
+  bool fits(const Size& more) const;
+  void light(const Vec3f& at, float reach, float r, float g, float b);
+  void collect_lights(const Q3Scene& scene, std::span<const size_t> order);
+  void add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig);
+  void begin_limp(const ThingsFrame& f, const Q3Scene& scene);
+  bool limp_pose(const Q3Scene& scene, const Q3SceneFigure& fig, const Figure& look,
+                 const gc::Q3FigurePose& pose, const Remembered& memory);
+  void add_held(const ThingsFrame& f, const Q3SceneFigure& fig, const ca::Q3FigureOnFrame& on,
+                const mo::TagPose& torso, const cc::Q3Model& torso_model, int torso_before,
+                int torso_frame, float torso_back, Remembered& memory, int32_t now_ms);
+  void add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                      const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
+  void add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item);
+  void add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig);
+  void add_mark(const ThingsFrame& f, const Q3SceneFigure& fig);
+  void add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot);
+  void add_prop(const ThingsFrame& f, const Q3SceneProp& prop);
+  void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
+                   uint8_t shown, uint8_t tint = 0);
+  void add_wounds(const Q3Scene& scene);
+
+  std::vector<Figure> figures_;
+  std::vector<std::array<Thing, 2>> items_;  // by the item table's row
+  std::vector<std::array<bool, 2>> item_read_;
+  std::vector<int32_t> icons_;  // by the item table's row: its icon, drawn under cg_simpleItems
+  std::array<Arm, gc::kQ3TeamArenaWeaponCount> arms_{};
+  std::array<Thing, gc::kQ3TeamArenaWeaponCount> missiles_{};
+  std::array<bool, gc::kQ3TeamArenaWeaponCount> missile_read_{};
+  Thing blue_mine_;  // a mine the blue side laid
+  bool blue_mine_read_ = false;
+  std::vector<std::unique_ptr<Thing>> props_;  // by the number a frame names a model with
+  int32_t plasma_ = -1;
+  std::array<int32_t, kMarkCount> marks_{};
+  Shells shells_;
+  Size figure_size_, arm_size_, item_size_, shot_size_, prop_size_;
+  ba::MeshRoom room_;
+
+  Q3EffectMeshes effects_;
+  Q3TeamBases bases_;
+  Q3TeamArenaLooks looks_;
+  ca::Q3MeshList list_;
+  std::vector<ba::MovingLight> lights_;
+  std::vector<ThingsCaster> casters_;  // the figures' meshes, for their shadows
+  // The items' and the shots' meshes, which throw theirs too: after the figures' in the frame's
+  // list, so `cast_` keeps the figures' rows.
+  std::vector<ThingsCaster> thing_casters_;
+  // Each caster's figure (by `casters_`' row): its entity and whether it lies dying or dead.
+  struct Cast {
+    int32_t client = -1, entity = 0;
+    bool dead = false;
+  };
+  std::vector<Cast> cast_;
+  // The wounds on the figures (q3_wounds.hpp), and where they are drawn this frame.
+  struct Wound {
+    int32_t entity = 0;
+    Q3WoundPin pin;
+    int32_t born_ms = 0;
+  };
+  std::vector<Wound> wounds_;
+  std::unordered_map<int32_t, bool> was_dead_;  // by entity, as last drawn
+  int32_t wound_hole_ = -1, wound_stain_ = -1;
+  std::vector<size_t> order_;
+  std::unordered_map<int32_t, Remembered> memory_;
+  ca::Q3FrameEyes eyes_;
+  bool stood_in_ = false;
+  int32_t before_ms_ = 0, now_ms_ = 0;  // the frame before this one's clock, and this one's
+
+  // The dead fall limp (v_ragdoll, client/ragdolls.hpp): the bodies, the map's brushes they fall
+  // through, the explosions that push them, and the scratch a body's vertices are worked in.
+  Ragdolls ragdolls_;
+  bool limp_on_ = false;
+  std::unique_ptr<ge::brush::BrushTracer> tracer_;
+  const ge::brush::Map* tracer_map_ = nullptr;
+  std::vector<LimpBlow> blows_;
+  RagdollWorld limp_world_;
+  mo::Blended limp_scratch_;
+  std::vector<float> limp_points_, limp_positions_, limp_directions_;
+  std::vector<uint32_t> limp_tris_;
+  std::vector<ge::core::Vec3> limp_in_, limp_out_, limp_normals_;
+};
+
+}  // namespace detail::q3_things
+
+}  // namespace shooters_edge::client
