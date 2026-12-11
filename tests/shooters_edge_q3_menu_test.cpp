@@ -130,7 +130,10 @@ TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {
   const sm::Host none{};
   if (t.host_map != nullptr) CHECK(t.host_map(none, "q3dm1", *m.page("host")));
   CHECK(item(m, "main", "single")->opens == "single");
-  CHECK(item(m, "single", "skirmish") != nullptr && item(m, "single", "skirmish")->opens == "host");
+  CHECK(item(m, "single", "skirmish") != nullptr &&
+        item(m, "single", "skirmish")->opens == "hostmap");
+  CHECK(item(m, "multi", "host") != nullptr && item(m, "multi", "host")->opens == "hostmap");
+  CHECK(item(m, "hostmap", "go") != nullptr && item(m, "hostmap", "go")->opens == "host");
 }
 
 TEST(customize_controls_lists_the_games_moves_and_reads_its_spellings) {
@@ -1157,4 +1160,41 @@ TEST(skirmish_hosts_without_the_rows_a_server_for_others_needs) {
   std::vector<std::string> back;
   for (const ge::ui::Item& it : m.page("host")->items) back.push_back(it.id);
   CHECK(back == all);
+}
+
+// GAME SERVER's first step, as the game's: the hosting page's maps four at a time by picture, the
+// arrows between the fours, and the game type; each sets the hosting page's own rows.
+TEST(the_first_game_server_step_picks_the_map_and_game_type_of_the_hosting_page) {
+  World w;
+  w.command("map");  // the hosting page's MAP row needs it
+  sm::Host host{.console = &w.con,
+                .maps = {"q3dm1", "q3dm2", "q3dm3", "q3dm4", "q3dm5", "q3dm6"},
+                .table = &sm::q3_menu()};
+  Menu m = sm::build_menu(sm::q3_menu());
+  sm::refresh(m, host);
+  Item* map = m.page("host")->find("map");
+  CHECK(map != nullptr && map->choices.size() == 6);
+  if (map == nullptr || map->choices.size() != 6) return;
+  map->choice = 4;
+  sm::apply_event({.kind = EventKind::activated, .page = "multi", .item = "host"}, m, host);
+  // The four that hold the map picked: the fifth and sixth, then nothing; no arrow further on.
+  CHECK(item(m, "hostmap", "pic1")->text == "q3dm5" && item(m, "hostmap", "pic2")->text == "q3dm6");
+  CHECK(item(m, "hostmap", "pic3")->text.empty() && item(m, "hostmap", "pic3")->disabled);
+  CHECK(item(m, "hostmap", "next")->disabled && !item(m, "hostmap", "prev")->disabled);
+  const auto press = [&](const char* id) {
+    sm::apply_event({.kind = EventKind::activated, .page = "hostmap", .item = id}, m, host);
+  };
+  press("prev");
+  CHECK(item(m, "hostmap", "pic1")->text == "q3dm1" && item(m, "hostmap", "prev")->disabled);
+  press("pic3");  // a picture picks the hosting page's map
+  CHECK(map->choice == 2 && sm::q3_host_maps_shown().picked == 2);
+  // The game type picked here is the hosting page's: a flag game dims FRAG LIMIT there.
+  Item* type = m.page("hostmap")->find("gametype");
+  CHECK(type != nullptr && type->choice == 0);
+  if (type == nullptr) return;
+  type->choice = 3;
+  sm::apply_event({.kind = EventKind::changed, .page = "hostmap", .item = "gametype"}, m, host);
+  CHECK(item(m, "host", "g_gametype")->choice == 3);
+  CHECK(item(m, "host", "fraglimit")->disabled);
+  CHECK(item(m, "hostmap", "gametype")->choice == 3);  // the page shows the hosting page's type
 }
