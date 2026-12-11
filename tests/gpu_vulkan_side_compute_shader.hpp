@@ -14,7 +14,7 @@
 //     if (i < push.count) data.v[i] = data.v[i] * 3u + push.add;
 //   }
 //
-// ge:summary SPIR-V of the side path's compute test shaders (a word times 3 plus a constant; an image filled)
+// ge:summary SPIR-V of the side path's compute test shaders (scale a buffer, fill an image)
 // ge:keywords test spirv compute-shader async-compute vulkan_side dispatch
 // ge:skill gpu testing
 #pragma once
