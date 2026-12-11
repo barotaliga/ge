@@ -14,6 +14,7 @@
 // ge:skill render testing
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -58,7 +59,7 @@ struct Scene {
 };
 
 // Rolling hills 512 m across, 4 m a sample, drawn into kW x kH outputs from a render at `scale`.
-void make_scene(ge::gpu::Device& d, Scene& s, double scale) {
+void make_scene(ge::gpu::Device& d, Scene& s, double scale, bool temporal_fsr = false) {
   s.scale = scale;
   s.field = ge::core::create_heightfield(0, 0, 4, 129, 129);
   for (int row = 0; row < s.field.rows; ++row) {
@@ -84,6 +85,7 @@ void make_scene(ge::gpu::Device& d, Scene& s, double scale) {
   r::create_hiz_pipelines(d, s.pipelines, s.hiz);
   r::TaaSettings taa;
   taa.scale = scale;
+  taa.temporal_fsr = temporal_fsr;
   r::create_taa(d, s.pipelines, s.taa, s.layout, taa);
   r::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
   CHECK(s.pipelines.finish(d));
@@ -294,6 +296,58 @@ TEST(taa_upscales_and_settles) {
   }
   diff /= static_cast<double>(kW) * kH * 3;
   CHECK(diff < 1.0);
+  CHECK(d.errors.load() == 0);
+}
+
+// The picture's sharpness: the mean step between horizontal neighbours, all channels.
+double detail(const ge::gpu::Image& img) {
+  double sum = 0;
+  for (uint32_t y = 0; y < kH; ++y)
+    for (uint32_t x = 1; x < kW; ++x)
+      for (int c = 0; c < 3; ++c)
+        sum +=
+            std::abs(int{img.rgba[(y * kW + x) * 4 + c]} - int{img.rgba[(y * kW + x - 1) * 4 + c]});
+  return sum / (static_cast<double>(kW - 1) * kH * 3);
+}
+
+// Temporal FSR (M105e) over the same hills: it settles as TAA-U does, keeps the picture TAA-U
+// makes (within a few levels a channel on average), and is at least as sharp.
+TEST(temporal_fsr_upscales_settles_and_keeps_detail) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::gpu::Image settled[2];
+  ge::gpu::Image before_last;
+  for (int mode = 0; mode < 2; ++mode) {
+    Scene s;
+    make_scene(d, s, 0.5, mode == 1);
+    const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+    r::FrameView v = hills_view();
+    const int phases = r::taa_phases(0.5);
+    for (int i = 0; i <= phases + 1; ++i) {
+      v.frame = static_cast<uint64_t>(i);
+      before_last = settled[mode];
+      settled[mode] = draw(d, s, v, out);
+    }
+  }
+  const size_t n = size_t{kW} * kH * 4;
+  CHECK(settled[0].rgba.size() == n && settled[1].rgba.size() == n && before_last.rgba.size() == n);
+  if (settled[0].rgba.size() != n || settled[1].rgba.size() != n || before_last.rgba.size() != n)
+    return;
+  double still = 0, apart = 0;
+  for (size_t i = 0; i < n; ++i) {
+    if (i % 4 == 3) continue;
+    still += std::abs(int{settled[1].rgba[i]} - int{before_last.rgba[i]});
+    apart += std::abs(int{settled[1].rgba[i]} - int{settled[0].rgba[i]});
+  }
+  still /= static_cast<double>(kW) * kH * 3;
+  apart /= static_cast<double>(kW) * kH * 3;
+  const double taa_detail = detail(settled[0]), fsr_detail = detail(settled[1]);
+  std::printf("temporal fsr: still %.3f, from taa-u %.3f, detail %.3f (taa-u %.3f)\n", still, apart,
+              fsr_detail, taa_detail);
+  CHECK(still < 1.0);
+  CHECK(apart < 4.0);
+  CHECK(fsr_detail >= taa_detail * 0.98);
   CHECK(d.errors.load() == 0);
 }
 

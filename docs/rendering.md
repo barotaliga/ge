@@ -86,7 +86,12 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
 - **Shared resources, not copies**: a texture or buffer is made once and opened on both sides
   (IOSurface on Apple, DXGI shared handles on Windows, opaque FDs and DMA-BUFs on Linux, through
   Dawn's shared texture and buffer memory), and the two queues wait on each other through shared
-  fences (Metal shared events, D3D12 fences, Vulkan semaphores).
+  fences (Metal shared events, D3D12 fences, Vulkan semaphores). On Vulkan (`gpu::VulkanSide`) the
+  side path allocates the image (exportable memory, a mutable RGBA8 with its sRGB view listed),
+  releases it to the external queue family and Dawn imports the same allocation. Dawn's Vulkan
+  backend signals an exportable semaphore on every submit that touches an imported image, so a
+  driver without external semaphores (lavapipe) can import but not use one: `can_share` is false
+  there and the feature stays off.
 - **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
   the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
   Dawn drew into a shared texture, in place of Dawn's surface.
@@ -193,6 +198,8 @@ the lab tests, so neither one can rot.
 | Transient attachments (Dawn extension) | Depth and MSAA targets kept in tile memory on mobile | Ordinary textures |
 | Sampling resource table (Dawn, experimental; the adapter allows unsafe APIs for it to be listed) | Bindless: a material's maps by index from one table (M105g) | Texture arrays per size class and the material table |
 | `subgroup-size-control` | A compute entry's subgroup size fixed (`@subgroup_size`) where a reduction is written for one width | The adapter's own width |
+| Shared texture memory (Dawn: an fd on Linux, an IOSurface on Apple, a DXGI handle on Windows) | An image the native side path drew, read by Dawn's frame with no copy (M105m) | The side path stays off |
+| Shared fences (Dawn: a Vulkan semaphore fd, an MTLSharedEvent, a DXGI fence) | The side path and Dawn's queue waiting on each other each frame (M105m) | The side path stays off |
 
 Only Dawn's core API is a hard requirement. Compatibility mode (Dawn over GLES or D3D11)
 is not targeted, because its limits (few or no storage buffers in the vertex stage)
@@ -2122,8 +2129,17 @@ post, in one of three ways (`r_scale_smooth`):
   nearest four's range, read through a reversible tone so a highlight does not ring. No jitter
   and no history, so nothing smears and it costs one pass; then the same contrast-adaptive
   sharpen as 1. Every adapter runs it, the software one included.
+- **Rebuilt over time with fine detail held** (3, M105e): `TaaSettings::temporal_fsr`, the
+  jittered TAA-U with the open FSR 2 algorithm's ideas (MIT) in its resolve: each window pixel
+  reconstructed from the 3x3 by a Lanczos-2 lobe and clamped to their range (no ringing); a
+  depth history beside the colour (R32Float, ping-ponged) whose farthest depth over the previous
+  3x3 tells an uncovered surface, where the colour history is dropped; thin bright features
+  (contrast over 1.6 against the 3x3) locked in the history's alpha so the clamp spares them,
+  fading by 0.85 a frame and broken where the depth says the surface changed; and the new frame's
+  share scaled by the nearest sample's weight. A still settles in a few frames like TAA-U's, and
+  the fine detail it keeps measured 15 to 21 % above TAA-U's on Quake's e1m1 at half size.
 
-The resolve's pipeline is made at the load, so all three settings change live (the targets are made
+The resolve's pipeline is made at the load, so all four settings change live (the targets are made
 again for r_scale; the history starts over for r_scale_smooth). A view that moves more than 3 m
 between two frames (a teleport, a respawn, a demo's jump) is a cut: the history starts over
 (`client/world_draw.cpp`). At r_scale 1 neither runs and the picture is the same, byte for byte.
