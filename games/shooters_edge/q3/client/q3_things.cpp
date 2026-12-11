@@ -127,10 +127,13 @@ std::array<float, 3> flash_colour(int32_t weapon) {
   switch (weapon) {
     case gc::kQ3Machinegun:
     case gc::kQ3Shotgun:
+    case gc::kQ3Chaingun:
       return {1, 1, 0};
     case gc::kQ3GrenadeLauncher:
+    case gc::kQ3ProxLauncher:
       return {1, 0.7f, 0};
     case gc::kQ3RocketLauncher:
+    case gc::kQ3Nailgun:
       return {1, 0.75f, 0};
     case gc::kQ3Railgun:
       return {1, 0.5f, 0};
@@ -209,9 +212,9 @@ class Q3Things final : public WorldThings {
   std::vector<std::array<Thing, 2>> items_;  // by the item table's row
   std::vector<std::array<bool, 2>> item_read_;
   std::vector<int32_t> icons_;  // by the item table's row: its icon, drawn under cg_simpleItems
-  std::array<Arm, gc::kQ3WeaponCount> arms_{};
-  std::array<Thing, gc::kQ3WeaponCount> missiles_{};
-  std::array<bool, gc::kQ3WeaponCount> missile_read_{};
+  std::array<Arm, gc::kQ3TeamArenaWeaponCount> arms_{};
+  std::array<Thing, gc::kQ3TeamArenaWeaponCount> missiles_{};
+  std::array<bool, gc::kQ3TeamArenaWeaponCount> missile_read_{};
   std::vector<std::unique_ptr<Thing>> props_;  // by the number a frame names a model with
   int32_t plasma_ = -1;
   std::array<int32_t, kMarkCount> marks_{};
@@ -263,7 +266,7 @@ class Q3Things final : public WorldThings {
 };
 
 bool Q3Things::read(const ThingsRead& r) {
-  const std::span<const gc::Q3Item> table = gc::q3_items();
+  const std::span<const gc::Q3Item> table = gc::q3_items(true);
   items_.resize(table.size());
   item_read_.assign(table.size(), {false, false});
   icons_.assign(table.size(), -1);
@@ -282,11 +285,11 @@ bool Q3Things::read(const ThingsRead& r) {
   // What the map lays out, and every weapon (one may be dropped or held wherever the map has
   // none of it).
   for (const ge::brush::Entity& e : r.map->entities) {
-    const int32_t row = gc::q3_find_item(e.get("classname"));
+    const int32_t row = gc::q3_find_item(e.get("classname"), true);
     if (row > 0) read_item(size_t(row));
   }
-  for (int32_t w = gc::kQ3Gauntlet; w < gc::kQ3WeaponCount; ++w) {
-    const int32_t row = gc::q3_find_item(gc::kQ3ItemWeapon, w);
+  for (int32_t w = gc::kQ3Gauntlet; w < gc::kQ3TeamArenaWeaponCount; ++w) {
+    const int32_t row = gc::q3_find_item(gc::kQ3ItemWeapon, w, true);
     if (row <= 0) continue;
     read_item(size_t(row));
     if (!item_read_[size_t(row)][0]) continue;
@@ -312,6 +315,8 @@ bool Q3Things::read(const ThingsRead& r) {
       {gc::kQ3GrapplingHook, "models/ammo/rocket/rocket.md3"},
       {gc::kQ3GrenadeLauncher, "models/ammo/grenade1.md3"},
       {gc::kQ3Bfg, "models/weaphits/bfg.md3"},
+      {gc::kQ3Nailgun, "models/weaphits/nail.md3"},
+      {gc::kQ3ProxLauncher, "models/weaphits/proxmine.md3"},
   };
   for (const auto& [weapon, name] : thrown) {
     missile_read_[size_t(weapon)] = q3_read_thing(r, name, missiles_[size_t(weapon)]);
@@ -491,7 +496,7 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
                         const ca::Q3FigureOnFrame& on, const mo::TagPose& torso,
                         const cc::Q3Model& torso_model, int torso_before, int torso_frame,
                         float torso_back, Remembered& memory, int32_t now_ms) {
-  if (fig.weapon <= gc::kQ3WeaponNone || fig.weapon >= gc::kQ3WeaponCount) return;
+  if (fig.weapon <= gc::kQ3WeaponNone || fig.weapon >= gc::kQ3TeamArenaWeaponCount) return;
   const Arm& arm = arms_[size_t(fig.weapon)];
   // The barrel's clock runs whether it is drawn or not.
   const float roll = q3_barrel_angle(memory.barrel, now_ms, fig.firing);
@@ -571,7 +576,8 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
 void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                               const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose,
                               float roll) {
-  if (fig.pose.dead || fig.weapon <= gc::kQ3WeaponNone || fig.weapon >= gc::kQ3WeaponCount) {
+  if (fig.pose.dead || fig.weapon <= gc::kQ3WeaponNone ||
+      fig.weapon >= gc::kQ3TeamArenaWeaponCount) {
     return;
   }
   const ge::classic::Q3FxSwitches on =
@@ -783,7 +789,7 @@ void Q3Things::add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig)
   constexpr int32_t kFlags =
       1 << gc::kQ3PowerRedFlag | 1 << gc::kQ3PowerBlueFlag | 1 << gc::kQ3PowerNeutralFlag;
   if ((fig.powers & kFlags) == 0) return;
-  const std::span<const gc::Q3Item> table = gc::q3_items();
+  const std::span<const gc::Q3Item> table = gc::q3_items(true);
   for (size_t row = 1; row < table.size() && row < items_.size(); ++row) {
     const gc::Q3Item& kind = table[row];
     if (kind.kind != gc::kQ3ItemTeam || (fig.powers & 1 << kind.tag) == 0) continue;
@@ -834,7 +840,7 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   Size need = q3_size_of(items_[row][0].model);
   need += q3_size_of(items_[row][1].model);
   if (!fits(need.times(eyes_.through != nullptr ? 2 : 1))) return;
-  const gc::Q3Item& kind = gc::q3_items()[row];
+  const gc::Q3Item& kind = gc::q3_items(true)[row];
   // Under cg_simpleItems, all but a flag is its icon facing the eye where it rests: no bob, no
   // turn.
   if (f.picture != nullptr && f.picture->q3fx.simple_items && kind.kind != gc::kQ3ItemTeam &&
@@ -856,7 +862,7 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   const float grown =
       item.back_ms >= 0 && item.back_ms < kItemGrowMs ? float(item.back_ms) / kItemGrowMs : 1.0f;
   float scale = grown;
-  if (kind.kind == gc::kQ3ItemWeapon && kind.tag > 0 && kind.tag < gc::kQ3WeaponCount) {
+  if (kind.kind == gc::kQ3ItemWeapon && kind.tag > 0 && kind.tag < gc::kQ3TeamArenaWeaponCount) {
     // A weapon's model is made about its grip: it turns about its middle here.
     const std::array<float, 3>& middle = arms_[size_t(kind.tag)].middle;
     at = at - turned.forward * middle[0] + turned.right * middle[1] - turned.up * middle[2];
@@ -1003,7 +1009,7 @@ void Q3Things::add_wounds(const Q3Scene& scene) {
 }
 
 void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot) {
-  if (shot.weapon <= gc::kQ3WeaponNone || shot.weapon >= gc::kQ3WeaponCount) return;
+  if (shot.weapon <= gc::kQ3WeaponNone || shot.weapon >= gc::kQ3TeamArenaWeaponCount) return;
   if (!fits(shot_size_.times(2))) return;
   if (shot.weapon == gc::kQ3PlasmaGun) {
     // Each view sees it face on.
