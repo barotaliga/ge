@@ -231,6 +231,11 @@ void wear_figures(DemoState& s, Play& p) {
     const size_t slash = look.find('/');
     return slash == std::string::npos ? std::string() : look.substr(slash + 1);
   };
+  // A name with its skin, when there is one.
+  const auto look_with = [](std::string name, const std::string& skin) {
+    if (!skin.empty()) name.append("/").append(skin);
+    return name;
+  };
   for (size_t slot = 0; slot < kSlots; slot++) {
     if (s.names[slot].empty()) continue;
     const std::string look = look_of(slot);
@@ -240,7 +245,7 @@ void wear_figures(DemoState& s, Play& p) {
     if (force && teams) {  // the team figure, each part in the skin the player's own look names
       figure = "sarge";
       const std::string head_skin = skin_of(head);
-      head = head_skin.empty() ? figure : figure + "/" + head_skin;
+      head = look_with(figure, head_skin);
     } else if (force) {
       figure = own_look.substr(0, own_look.find('/'));
       skin = skin_of(own_look);
@@ -248,7 +253,7 @@ void wear_figures(DemoState& s, Play& p) {
     }
     s.figures[slot] = figure;
     s.skins[slot] = skin;
-    s.figure_keys[slot] = figure_key(s, slot, skin.empty() ? figure : figure + "/" + skin, head);
+    s.figure_keys[slot] = figure_key(s, slot, look_with(figure, skin), head);
   }
 }
 
