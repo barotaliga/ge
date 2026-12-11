@@ -1,0 +1,113 @@
+// The native side path's Vulkan device (engine/gpu/native/vulkan_side.hpp): opened on the GPU Dawn
+// draws on, it clears an image of exportable memory and reads the colour back on its own queue,
+// and Dawn imports that memory as a texture of the same size and begins access to it. Where the
+// driver also has the semaphores Dawn's submits need (any desktop GPU's driver; not lavapipe), Dawn
+// copies the texture out and finds the side path's colour: the hand-over proven end to end. On a GPU
+// with mesh shaders (lavapipe has them) a mesh pipeline draws one triangle into such an image.
+//
+// ge:summary Tests for the native Vulkan device beside Dawn and the image it shares
+// ge:keywords test gpu native-side-path vulkan shared-image external-memory import vulkan_side
+// ge:keywords mesh-shaders draw_mesh
+// ge:skill gpu testing
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "gpu/native/vulkan_side.hpp"
+#include "gpu_support.hpp"
+#include "gpu_vulkan_side_shaders.hpp"
+
+namespace {
+
+// The texture's top-left pixel through Dawn: copied to a buffer and mapped.
+std::vector<uint8_t> dawn_pixel(ge::gpu::Device& d, const wgpu::Texture& texture) {
+  wgpu::BufferDescriptor bd{};
+  bd.size = 256;
+  bd.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead;
+  wgpu::Buffer buffer = d.device.CreateBuffer(&bd);
+  wgpu::CommandEncoder enc = d.device.CreateCommandEncoder();
+  wgpu::TexelCopyTextureInfo src{};
+  src.texture = texture;
+  wgpu::TexelCopyBufferInfo dst{};
+  dst.buffer = buffer;
+  dst.layout.bytesPerRow = 256;
+  dst.layout.rowsPerImage = 1;
+  const wgpu::Extent3D one{1, 1, 1};
+  enc.CopyTextureToBuffer(&src, &dst, &one);
+  const wgpu::CommandBuffer cmd = enc.Finish();
+  d.queue.Submit(1, &cmd);
+  bool mapped = false;
+  ge::gpu::wait(d, buffer.MapAsync(wgpu::MapMode::Read, 0, 256, wgpu::CallbackMode::WaitAnyOnly,
+                                   [&](wgpu::MapAsyncStatus s, wgpu::StringView) {
+                                     mapped = s == wgpu::MapAsyncStatus::Success;
+                                   }));
+  if (!mapped) return {};
+  const auto* p = static_cast<const uint8_t*>(buffer.GetConstMappedRange(0, 4));
+  return {p, p + 4};
+}
+
+}  // namespace
+
+TEST(the_side_path_draws_an_image_and_dawn_takes_it_over) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = ge::gpu::VulkanSide::open(*d, &why);
+  if (!side) {
+    CHECK(!why.empty());
+    return;
+  }
+  const ge::gpu::VulkanSide::ImageId image = side->make_image(8, 4, &why);
+  CHECK(image != 0);
+  const float orange[4] = {1.0f, 0.5f, 0.0f, 1.0f};
+  CHECK(side->clear(image, orange, &why));
+  std::vector<uint8_t> pixels;
+  CHECK(side->read_back(image, &pixels, &why));
+  CHECK(pixels.size() == 8u * 4u * 4u);
+  if (pixels.size() < 4) return;
+  CHECK(pixels[0] == 255 && pixels[1] == 128 && pixels[2] == 0 && pixels[3] == 255);
+
+  if (!d->features.has(ge::gpu::Feature::shared_texture)) return;
+  const wgpu::Texture texture = side->share(image, *d, &why);
+  CHECK(texture != nullptr);
+  if (!texture) return;
+  CHECK(texture.GetWidth() == 8 && texture.GetHeight() == 4);
+  CHECK(texture.GetFormat() == wgpu::TextureFormat::RGBA8Unorm);
+  // Handed over: the side path no longer draws into it.
+  CHECK(!side->clear(image, orange, &why));
+  if (!side->can_share(*d)) return;  // lavapipe: Dawn's first submit on it would lose the device
+  const std::vector<uint8_t> seen = dawn_pixel(*d, texture);
+  CHECK(seen.size() == 4u);
+  if (seen.size() == 4u) CHECK(seen[0] == 255 && seen[1] == 128 && seen[2] == 0 && seen[3] == 255);
+}
+
+TEST(lavapipe_imports_but_cannot_share_without_semaphores) {
+  auto d = ge::test::test_device();
+  if (!d || !d->report.software || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = ge::gpu::VulkanSide::open(*d, &why);
+  if (!side || side->caps().device.find("llvmpipe") == std::string::npos) return;
+  CHECK(d->features.has(ge::gpu::Feature::shared_texture));
+  CHECK(!side->can_share(*d));
+}
+
+TEST(a_mesh_shader_draws_a_triangle_into_a_side_image) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = ge::gpu::VulkanSide::open(*d, &why);
+  if (!side || !side->caps().mesh_shaders) return;
+  const ge::gpu::VulkanSide::PipelineId pipeline =
+      side->mesh_pipeline(ge::test::kSideMeshSpirv, ge::test::kSideFragmentSpirv, &why);
+  CHECK(pipeline != 0);
+  const ge::gpu::VulkanSide::ImageId image = side->make_image(16, 16, &why);
+  const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  CHECK(side->draw_mesh(image, pipeline, 1, black, &why));
+  std::vector<uint8_t> px;
+  CHECK(side->read_back(image, &px, &why));
+  if (px.size() != 16u * 16u * 4u) return;
+  const auto at = [&](int x, int y) { return &px[static_cast<size_t>((y * 16 + x) * 4)]; };
+  CHECK(at(1, 1)[0] == 0 && at(1, 1)[1] == 255 && at(1, 1)[2] == 0);     // inside: green
+  CHECK(at(14, 14)[0] == 0 && at(14, 14)[1] == 0 && at(14, 14)[2] == 0);  // outside: the clear
+}
