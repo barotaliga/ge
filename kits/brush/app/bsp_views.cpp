@@ -77,7 +77,8 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, label, part, parts);
   pass.SetPipeline(pipelines.render(d.p_draw[size_t(world_look(d))]));
   pass.SetBindGroup(0, v.frame.ground);  // the part bsp.draw is laid out for
-  pass.SetBindGroup(1, d.group);
+  pass.SetBindGroup(1, d.trace.group);
+  pass.SetBindGroup(2, d.group);
   pass.SetVertexBuffer(0, d.vertices);
   pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
   const bool v2 = d.options.mode == Mode::v2;

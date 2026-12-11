@@ -37,13 +37,14 @@
 #include "render/wgsl/capsules.wgsl"
 #include "render/wgsl/mirror.wgsl"
 #include "render/wgsl/room_probe.wgsl"
+#include "render/wgsl/trace.wgsl"
 
 // WHAT EACH ENTRY MAY REACH, bytes of this text (`ge shader sizes`; make shaders-check holds
 // them): about an eighth over what each reached when its line was written. An entry past its
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
 #budget vs_modern 4700
-#budget fs_lit 44000
+#budget fs_lit 46000
 #budget fs_modern 56500
 #budget fs_over_modern 57000
 #budget vs_gl 5100
@@ -72,7 +73,8 @@ struct Bsp {
   // the sky faces' pixels times these (bsp_fix.wgsl's veil); w the light a stage drawn at its full
   // colour shows at, the lightmaps' units (draw_data.hpp's Scene::full_light)
   veil: vec4f,
-  // x the glowing texels' share under the real-time lights (Options::glow); y, z, w unused
+  // x the glowing texels' share under the real-time lights (Options::glow); y 1 r_raytrace on, z
+  // its rays a light, w the bodies in ray_bodies
   glow: vec4f,
   // the sun's map and the zenith's
   ortho: array<Job, 2>,
@@ -133,6 +135,9 @@ struct Bsp {
   // display's values under v2 (Options::painted_light): the light's gain (painted_gain), negative
   // for a luxel shown at its brightest colour's level (Options::software_brightest)
   faces: vec4f,
+  // r_raytrace's moving bodies (GpuBsp::ray_bodies): each capsule's two ends, the radius in the
+  // first's w; how many in glow.w
+  ray_bodies: array<vec4f, 32>,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -163,18 +168,18 @@ struct Light {
   more: vec4f,
 };
 
-@group(1) @binding(0) var<uniform> bsp: Bsp;
-@group(1) @binding(1) var atlas: texture_2d<f32>;
-@group(1) @binding(2) var light_atlas: texture_2d<f32>;
-@group(1) @binding(3) var light_sampler: sampler;
-@group(1) @binding(4) var<storage, read> lights: array<Light>;
-@group(1) @binding(5) var cubes: texture_depth_2d_array;
-@group(1) @binding(6) var shadow_cmp: sampler_comparison;
-@group(1) @binding(7) var orthos: texture_depth_2d_array;
-@group(1) @binding(8) var rebake_rgb: texture_2d<f32>;
-@group(1) @binding(9) var rebake_dir: texture_2d<f32>;
+@group(2) @binding(0) var<uniform> bsp: Bsp;
+@group(2) @binding(1) var atlas: texture_2d<f32>;
+@group(2) @binding(2) var light_atlas: texture_2d<f32>;
+@group(2) @binding(3) var light_sampler: sampler;
+@group(2) @binding(4) var<storage, read> lights: array<Light>;
+@group(2) @binding(5) var cubes: texture_depth_2d_array;
+@group(2) @binding(6) var shadow_cmp: sampler_comparison;
+@group(2) @binding(7) var orthos: texture_depth_2d_array;
+@group(2) @binding(8) var rebake_rgb: texture_2d<f32>;
+@group(2) @binding(9) var rebake_dir: texture_2d<f32>;
 // the animated textures' frames
-@group(1) @binding(10) var<storage, read> frames: array<vec4f>;
+@group(2) @binding(10) var<storage, read> frames: array<vec4f>;
 // The brush models: a run of vertices (first, end), 1 hidden; the offset it is drawn at now and
 // its turn about the map's origin before it (a quaternion, x y z w).
 struct Mover {
@@ -183,34 +188,34 @@ struct Mover {
   rotation: vec4f,
 };
 // [0] the world's
-@group(1) @binding(11) var<storage, read> movers: array<Mover>;
+@group(2) @binding(11) var<storage, read> movers: array<Mover>;
 // The textures' relief in the atlas's places: the normal's x and y, the height, the roughness.
-@group(1) @binding(12) var surface: texture_2d<f32>;
+@group(2) @binding(12) var surface: texture_2d<f32>;
 // the rebake's light bounced alone (rebake.hpp), or a 1 x 1 stand-in
-@group(1) @binding(13) var rebake_bounce: texture_2d<f32>;
+@group(2) @binding(13) var rebake_bounce: texture_2d<f32>;
 // how solid each texel is (Scene::cover), or a 1 x 1 stand-in
-@group(1) @binding(14) var cover: texture_2d<f32>;
+@group(2) @binding(14) var cover: texture_2d<f32>;
 // THE LIGHT GRID (bsp_draw.hpp): each cell's first entry (the last the lists' end), then the
 // lists of the lights that can reach the cell, in the lights' order
-@group(1) @binding(15) var<storage, read> grid: array<u32>;
+@group(2) @binding(15) var<storage, read> grid: array<u32>;
 // The moving casters' cubes (bsp_draw.hpp's kCasterLights of them): one atlas in layer 0, a light's
 // six faces a row, each face as the world's.
-@group(1) @binding(16) var caster_cubes: texture_depth_2d_array;
+@group(2) @binding(16) var caster_cubes: texture_depth_2d_array;
 // The map's sky box: six faces in an atlas three wide and two high (draw_data.hpp's
 // Scene::sky_box), or a 1 x 1 stand-in unread.
-@group(1) @binding(17) var sky_box: texture_2d<f32>;
+@group(2) @binding(17) var sky_box: texture_2d<f32>;
 // The room round the eye (render/room_probe.hpp, r_reflections_probe), or a 1-texel blank cube.
-@group(1) @binding(18) var room_probe: texture_cube<f32>;
+@group(2) @binding(18) var room_probe: texture_cube<f32>;
 // The software look's palette indices (draw_data.hpp's Scene::palette_indices: an index / 255 a texel, in
 // the atlas's places and mips) and its colourmap (Scene::colormap: 256 x 64, row 0 the brightest).
-@group(1) @binding(19) var palette_indices: texture_2d<f32>;
-@group(1) @binding(20) var colormap: texture_2d<f32>;
+@group(2) @binding(19) var palette_indices: texture_2d<f32>;
+@group(2) @binding(20) var colormap: texture_2d<f32>;
 // The software look's word a vertex (bsp_draw.hpp's soft_face_mips): its face's level in the low
 // two bits, its face's number (from 1) above.
-@group(1) @binding(21) var<storage, read> soft_mips: array<u32>;
+@group(2) @binding(21) var<storage, read> soft_mips: array<u32>;
 // The software look's face numbers ("bsp.ids", fs_ids): the number of the face nearest at each
 // pixel, or a 1 x 1 blank.
-@group(1) @binding(22) var face_ids: texture_2d<f32>;
+@group(2) @binding(22) var face_ids: texture_2d<f32>;
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
 const kGridCells = 16384u;
@@ -1245,10 +1250,151 @@ fn in_caster_cone(n: vec3f, row: i32) -> bool {
   return inside;
 }
 
+// SHADOWS BY RAYS (r_raytrace, Options::raytrace; glow.y 1): the share of light `l`'s source that
+// `p` (world m, already off its face) sees, by glow.z rays to points over the source's disc
+// against the world's tree (group 1, render/trace.hpp), x by the world alone and y by the world and
+// the moving bodies, as `soft_shadow` answers, in place of the cubes for the lights that cast (a
+// glowing pool's aside, `traced_light`): the penumbra is the source's own, sharp where a blocker
+// touches and wider away from it, and every figure near shadows every such light. A ray stops
+// short of the source by its radius and by kRayShortM at least, so neither the fitting round a
+// lamp nor the wall a blast struck hides it.
+
+// Whether a face's triangle that looks toward the ray's end lies along it within (0, t_max) (the
+// map's triangles are wound to their faces' normals: world_rays.hpp), the triangle grown by a hair
+// (kWallSeam of its own size each way): the map's faces meet at T-junctions and shared edges
+// where an exact test lets a ray slip between two of them, a line of light through a solid floor.
+const kWallSeam = 2e-3;
+fn wall_hit(tri: TraceTri, o: vec3f, d: vec3f, t_max: f32) -> bool {
+  let p = cross(d, tri.e2.xyz);
+  let det = dot(tri.e1.xyz, p);
+  if (abs(det) < 1e-12) {
+    return false;
+  }
+  let inv = 1.0 / det;
+  let s = o - tri.v0.xyz;
+  let u = dot(s, p) * inv;
+  let q = cross(s, tri.e1.xyz);
+  let v = dot(d, q) * inv;
+  if (u < -kWallSeam || v < -kWallSeam || u + v > 1.0 + kWallSeam) {
+    return false;
+  }
+  let t = dot(tri.e2.xyz, q) * inv;
+  // Only a face that looks toward the light blocks it, as the shadow maps drawn from the light
+  // see only the faces turned to it: a lamp set a little into its wall is not hidden by that wall.
+  return t > 0.0 && t < t_max && dot(cross(tri.e1.xyz, tri.e2.xyz), d) > 0.0;
+}
+
+// Whether the ray within (0, t_max) passes through a node's box grown by kWallPad m each way: a
+// leaf of one flat face has a box of no thickness, which an exact slab test misses by rounding.
+const kWallPad = 0.01;
+fn wall_box(n: TraceNode, o: vec3f, inv: vec3f, t_max: f32) -> bool {
+  let a = (n.lo.xyz - kWallPad - o) * inv;
+  let b = (n.hi.xyz + kWallPad - o) * inv;
+  let near = max(max(min(a.x, b.x), min(a.y, b.y)), max(min(a.z, b.z), 0.0));
+  let far = min(min(max(a.x, b.x), max(a.y, b.y)), min(max(a.z, b.z), t_max));
+  return near <= far;
+}
+
+// Whether the still world alone lies along the ray within (0, t_max).
+fn world_blocks(o: vec3f, d: vec3f, t_max: f32) -> bool {
+  let inv = trace_inverse(d);
+  var stack: array<u32, kTraceStack>;
+  var top = 1u;
+  stack[0] = 0u;
+  loop {
+    if (top == 0u) {
+      break;
+    }
+    top -= 1u;
+    let node = trace_nodes[stack[top]];
+    if (!wall_box(node, o, inv, t_max)) {
+      continue;
+    }
+    let first = bitcast<u32>(node.lo.w);
+    let count = bitcast<u32>(node.hi.w);
+    if (count == 0u) {
+      if (top + 2u <= kTraceStack) {
+        stack[top] = first + 1u;
+        stack[top + 1u] = first;
+        top += 2u;
+      }
+      continue;
+    }
+    for (var i = first; i < first + count; i++) {
+      if (wall_hit(trace_tris[i], o, d, t_max)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Whether a moving body's capsule lies along the ray within (0, t_max).
+fn bodies_block(o: vec3f, d: vec3f, t_max: f32) -> bool {
+  let n = min(u32(bsp.glow.w), 16u);
+  for (var i = 0u; i < n; i++) {
+    let body = TraceBodyGpu(bsp.ray_bodies[i * 2u], bsp.ray_bodies[i * 2u + 1u]);
+    if (trace_capsule(body, o, d, 0.0, t_max) < kTraceMiss) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const kRayShortM = 0.25;
+fn traced_shadow(p: vec3f, l: Light, spin: vec2f) -> vec2f {
+  let to = l.pos.xyz - p;
+  let dist = length(to);
+  let r = clamp(l.more.y, 0.02, 0.5);
+  if (dist <= r + 0.01) {
+    return vec2f(1.0);
+  }
+  let w = to / dist;
+  let side = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(w.y) > 0.9);
+  let ax = normalize(cross(side, w));
+  let ay = cross(w, ax);
+  let rays = max(u32(bsp.glow.z), 1u);
+  let turn = atan2(spin.y, spin.x) * 0.15915494 + 0.5;
+  var world = 0.0;
+  var both = 0.0;
+  for (var k = 0u; k < rays; k++) {
+    // A golden-angle spiral over the disc, turned by the pixel's spin.
+    let f = fract((f32(k) + 0.5) / f32(rays) + turn);
+    let a = f32(k) * 2.39996323 + turn * 6.28318531;
+    let at = l.pos.xyz + (ax * cos(a) + ay * sin(a)) * (sqrt(f) * r);
+    let d = at - p;
+    let len = length(d);
+    let dir = d / max(len, 1e-4);
+    // Stopped short of the source by kRayShortM at least: a blast's or a shot's light stands where
+    // it struck, at the wall's face or a hair behind it, and must not be shadowed by that wall.
+    let reach = max(len - max(r, kRayShortM), 0.0);
+    // Both walks run whatever the first finds: one straight line of calls, no branch between.
+    let by_world = world_blocks(p, dir, reach);
+    let by_body = bodies_block(p, dir, reach);
+    world += select(1.0, 0.0, by_world);
+    both += select(1.0, 0.0, by_world || by_body);
+  }
+  return vec2f(world, both) / f32(rays);
+}
+
+fn traced() -> bool {
+  return bsp.glow.y > 0.5;
+}
+
+// Whether light `l`'s shadows are traced: r_raytrace on, and not a glowing pool's (colour.w 1): a
+// pool is a wide surface whose glow these points only stand in for, so it keeps its light as the
+// shadow maps give it, unblocked by the ledge round its edge.
+fn traced_light(l: Light) -> bool {
+  return traced() && l.colour.w < 0.5;
+}
+
 // x: lit by the world alone, y: by the world and the moving casters. A light with no cube of the
 // world (info.x < 0: one of the moment's over the lightmaps) is lit by the world everywhere, and
 // its casters' cube is drawn to its reach.
 fn soft_shadow(q: vec3f, cube_far: f32, l: Light, spin: vec2f) -> vec2f {
+  if (traced_light(l)) {
+    return traced_shadow(l.pos.xyz + q, l, spin);
+  }
   let d = length(q);
   let n = q / max(d, 1e-4);
   var far = cube_far;
@@ -1428,7 +1574,7 @@ fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
   let count = u32(bsp.info.z);
   for (var i = 0u; i < count; i++) {
     let l = lights[i];
-    if (l.info.z > 0.5 || l.more.x < 0.0 || l.info.x < 0.0) {
+    if (l.info.z > 0.5 || (l.more.x < 0.0 || l.info.x < 0.0)) {
       continue;
     }
     let q = p - l.pos.xyz;

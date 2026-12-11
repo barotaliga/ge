@@ -27,6 +27,7 @@
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/sky_box.hpp"
+#include "brush/app/world_rays.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
@@ -488,7 +489,8 @@ struct WorldRead {
   std::vector<uint8_t> grade_palette;
   std::vector<float> classic_grade;  // the classic look's grade to the palette (look.hpp)
   ge::brush::LightProbe probe;
-  MaterialsReadPtr materials;  // a 46 map's (world_materials.hpp)
+  ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
+  MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
   ModelsRead models;
   // The far land (r_farland: render/far_land.hpp), its mesh built on the read's thread.
   const gr::FarLandKind* far_kind = nullptr;
@@ -639,6 +641,10 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
   }
   r->probe = ge::brush::make_light_probe(r->scene.map);
+  {
+    GE_ZONE("world.rays");
+    r->trace = ba::world_trace(r->scene.map);
+  }
   // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
   ModelLoad load = models;
   if (picture.ce.models) load.cache = cache;
@@ -719,6 +725,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     // for the classic look is its materials' picture: no pipeline of the world's is made.
     const look::Look in = look::look_of(made);
     const bool pictured = read.materials && in == look::Look::classic;
+    ba::set_bsp_trace(d, f.bsp, read.trace);  // r_raytrace's world, before the pipelines
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
     ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,

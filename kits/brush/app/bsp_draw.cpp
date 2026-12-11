@@ -23,6 +23,7 @@
 #include "brush/app/bsp_fix.wgsl.hpp"
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/bsp_shadow.wgsl.hpp"
+#include "brush/app/world_rays.hpp"
 #include "render/room_probe.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
@@ -297,7 +298,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
   vbl.attributeCount = std::size(kFields);
   vbl.attributes = attrs;
   const wgpu::PipelineLayout layout = r::make_pipeline_layout(
-      device, "bsp.draw", {r::frame_layout(device, r::kFrameGround), d.layout});
+      device, "bsp.draw", {r::frame_layout(device, r::kFrameGround), d.trace.layout, d.layout});
   wgpu::DepthStencilState depth{};
   depth.format = r::kDepthFormat;
   depth.depthWriteEnabled = true;
@@ -601,6 +602,7 @@ void set_bsp_probe(gpu::Device& device, BspDraw& d, const wgpu::TextureView* cub
 void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, const Scene& scene,
                 const wgpu::BindGroupLayout& frame, uint32_t looks) {
   d.scene = &scene;
+  if (!d.trace.group) r::create_trace_scene(device, d.trace, r::build_trace({}, {}));
   // The indices by kind, so a mode draws the ranges it wants, each kind's faces in the map's
   // order; a face is a chunk of the cull (bsp_cull.hpp).
   std::vector<uint32_t> sorted;
@@ -1430,7 +1432,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   d.staged.ortho[1] = ortho_job(down, centre, radius, radius);
   for (uint32_t k = 0; k < kOrthos; ++k)
     d.frame_jobs[size_t(kMaxShadowed) * 6 + k] = d.staged.ortho[k];
-  set4(d.staged.glow, std::max(o.glow, 0.0), 0, 0, 0);
+  // r_raytrace: on, its rays a light, and the bodies they meet (the lamps left out).
+  const int bodies = o.raytrace > 0 ? ray_bodies(d.caster_boxes, d.staged.ray_bodies) : 0;
+  set4(d.staged.glow, std::max(o.glow, 0.0), o.raytrace > 0 ? 1 : 0,
+       std::clamp(o.raytrace_rays, 1, 16), bodies);
   // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
   // for its fog), drawn only when their camera moved.
   {
@@ -1767,7 +1772,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
     pass.SetPipeline(pipelines.render(d.p_draw[size_t(world_look(d))]));
     pass.SetBindGroup(0, frame.ground);
-    pass.SetBindGroup(1, d.group);
+    pass.SetBindGroup(1, d.trace.group);
+    pass.SetBindGroup(2, d.group);
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
     const Kind drawn[] = {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava};
@@ -1803,7 +1809,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.ids");
     pass.SetPipeline(pipelines.render(d.p_ids));
     pass.SetBindGroup(0, frame.ground);
-    pass.SetBindGroup(1, d.ids_group);
+    pass.SetBindGroup(1, d.trace.group);
+    pass.SetBindGroup(2, d.ids_group);
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
     for (Kind k : {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava}) {
@@ -1887,7 +1894,8 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
         wgpu::RenderPassEncoder ip = rec.render(encoder, ids_desc, "bsp.ids.over");
         ip.SetPipeline(pipelines.render(d.p_ids_over));
         ip.SetBindGroup(0, frame.ground);
-        ip.SetBindGroup(1, d.ids_group);
+        ip.SetBindGroup(1, d.trace.group);
+        ip.SetBindGroup(2, d.ids_group);
         ip.SetVertexBuffer(0, d.vertices);
         ip.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
         for (const auto& [first, count] : *layer) {
@@ -1915,7 +1923,8 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
       wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.liquids");
       pass.SetPipeline(pipelines.render(d.p_liquid[size_t(world_look(d))]));
       pass.SetBindGroup(0, frame.ground);
-      pass.SetBindGroup(1, display ? d.scene_group : d.group);
+      pass.SetBindGroup(1, d.trace.group);
+      pass.SetBindGroup(2, display ? d.scene_group : d.group);
       pass.SetVertexBuffer(0, d.vertices);
       if (rest) {
         pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);

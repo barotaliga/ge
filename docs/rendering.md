@@ -1309,6 +1309,12 @@ screen misses, then bounce through probes):
 The baked lightmaps already hold the still light's bounce, so tracing never adds light the
 classic look does not have: it decides where the light that is there reaches.
 
+**The world's pass traces inline.** The brush world's fragment (`kits/brush/app/bsp.wgsl`'s
+`traced_shadow`) walks the tree itself for each light that casts, its faces one-sided as the shadow
+cubes see them, and meets the figures as capsules kept in its own uniform block: on Mesa's
+lavapipe a second storage buffer walked beside the tree in one shader reads a null descriptor and
+crashes, so the container could not check the picture otherwise.
+
 **Traced AO** (`ao_trace.wgsl`) is the "ao" pass's search swapped for `kAoRays` short
 cosine-weighted rays a half-size texel over the hemisphere round the normal rebuilt from the
 depth; it writes the same target, so the smoothing and `sky_seen` read it unchanged, and a crease

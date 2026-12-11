@@ -71,6 +71,7 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
+#include "render/trace.hpp"
 
 namespace ge::brush::app {
 
@@ -232,6 +233,12 @@ struct Options {
   // The glowing texels' light under the real-time lights (a window's, a lamp's panel), a share of
   // a white face's as the map lights it (the classic's fullbright: 1; the lightmaps' paths keep 1).
   double glow = 1;
+  // r_raytrace: the real-time lights' shadows found by rays through the map's own faces and the
+  // moving figures' capsules (BspDraw::trace) in place of the shadow cubes: 0 off, 1 on (every
+  // light casts, and the lightmaps' lights shadow the figures and the map alike). `raytrace_rays`
+  // rays a pixel a light, aimed over the light's disc, so a big source's edge is soft.
+  int raytrace = 0;
+  int raytrace_rays = 2;
   bool portal_lights = true;  // each teleporter's panel lights its room with a slow pulse
   // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, r_bonfires): from higher
   // up, softer and brighter (`fire_light_gain`).
@@ -418,6 +425,9 @@ struct GpuMover {
   float rotation[4] = {0, 0, 0, 1};
 };
 
+// The moving bodies r_raytrace's rays meet a frame at most (GpuBsp::ray_bodies).
+inline constexpr int kRayBodies = 16;
+
 struct GpuBsp {
   float info[4];
   float info2[4];
@@ -426,7 +436,7 @@ struct GpuBsp {
   float info4[4];  // the bump's depth, m; the pack's sky under v2 (1); the parallax's reach, m;
                    // the relief's highlights' strength
   float veil[4];   // the sky faces' pixels times these (the sky's light, seen and tinted)
-  float glow[4];   // the glowing texels' share under the real-time lights (x); y, z, w unused
+  float glow[4];   // the glowing texels' share (x); r_raytrace on (y), its rays (z), its bodies (w)
   GpuJob ortho[kOrthos];
   // A lightmap layer's height in the atlas's uv, the layers, the relief on (1), the parallax's
   // depth, m.
@@ -480,6 +490,11 @@ struct GpuBsp {
   // y the GL look's texture prescale an unlit warped or see-through face takes back (gl_intensity),
   // z 1 the see-through faces blended in the display's values (the classic mode).
   float faces[4];
+  // r_raytrace's moving bodies (world_rays.hpp's caster_bodies, kRayBodies at most, the order
+  // the casters come in): each capsule's two ends, the radius in the first's w; how many in glow.w.
+  // Kept in the uniform block: the container's software GPU mis-reads a second storage buffer
+  // walked in the same rays as the map's tree (lavapipe, 2026-12).
+  float ray_bodies[kRayBodies * 2][4];
 };
 
 struct BspDraw;
@@ -598,6 +613,9 @@ struct BspDraw {
   wgpu::TextureView ortho_layers[kOrthos];
   wgpu::TextureView cubes_view, orthos_view;
   wgpu::Sampler light_sampler, compare;
+  // The map's faces as a tree of boxes and this frame's figures as capsules, which the rays of
+  // r_raytrace walk (group 1 of the world's pass; set_bsp_trace, before create_bsp).
+  render::TraceScene trace;
   wgpu::BindGroupLayout layout, fix_layout, shadow_layout;
   wgpu::BindGroup group, fix_group, shadow_group;
   // The room round the eye the shiny faces fall back to (render/room_probe.hpp; set_bsp_probe),
@@ -694,6 +712,10 @@ inline constexpr int kMaxDynamic = 32;
 // `probe_cube`: the room's while it is drawn, else nullptr, the blank); the group made again
 // when it changes.
 void set_bsp_probe(gpu::Device& device, BspDraw& draw, const wgpu::TextureView* cube);
+// The map's faces for r_raytrace's rays (world_rays.hpp's `world_trace`); before create_bsp,
+// which otherwise makes an empty one. The figures' capsules go in each frame by prepare_bsp, from
+// the casters' boxes (GpuBsp::ray_bodies).
+void set_bsp_trace(gpu::Device& device, BspDraw& draw, const render::TracePack& pack);
 void set_dynamic_lights(BspDraw& draw, std::span<const DynamicLight> lights);
 // The areas this frame shows (a version 38 map's, one bit an area: brush/map.hpp's
 // `potentially_visible`); empty, every area. A leaf in an unshown area draws none of its faces.
