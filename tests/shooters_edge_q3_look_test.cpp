@@ -27,6 +27,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_banner.hpp"
+#include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "ui/draw.hpp"
@@ -424,8 +425,8 @@ TEST(the_server_browsers_game_column_names_the_mod_or_the_game_type) {
   CHECK(sm::q3_server_game(info) == "osp");
 }
 
-// GAME SERVER: the rows stand in the left half, clear of the maps' pictures to their right.
-TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
+// GAME SERVER's rules step: the places down the left, the rules under the map's picture.
+TEST(the_hosting_pages_places_stand_left_and_its_rules_under_the_map) {
   const auto art = sm::load_q3_menu_art(find);
   if (art == nullptr) return;
   Menu menu = sm::build_menu(sm::q3_menu());
@@ -437,8 +438,17 @@ TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
   map->choices = {"q3dm1", "q3dm2", "q3dm3"};
   const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
   const sm::Q3Layout l = sm::layout_q3(menu, *art, frame);
-  CHECK(l.maps && l.middle < 320);
-  for (const Rect& box : l.items) CHECK(box.w <= 0 || box.x + box.w <= 344 || box.y >= 416);
+  // The rules' rows stand under the map's picture (its frame from 40 to 360 across), the places
+  // down the left.
+  CHECK(l.host_rules);
+  for (size_t i = 0; i < host->items.size(); ++i) {
+    const Rect& box = l.items[i];
+    if (box.w <= 0 || box.y >= 416) continue;
+    if (host->items[i].id.starts_with("slot") || host->items[i].id == "botskill")
+      CHECK(box.x + box.w <= 300);
+    else
+      CHECK(box.y >= 240);
+  }
   // No picture of q3dm1 in the fixture: the look draws without it.
   CHECK(art->shot("q3dm1") == nullptr);
   DrawList list;
@@ -446,7 +456,7 @@ TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
   sm::draw_q3(list, menu, *art, l, frame);
   // Another page keeps the middle of the screen.
   menu.close();
-  CHECK(!sm::layout_q3(menu, *art, frame).maps);
+  CHECK(!sm::layout_q3(menu, *art, frame).host_rules);
 }
 
 // PLAYER MODEL as the game lays it out: the heads packed in the ports' picture from the left,
@@ -525,6 +535,33 @@ TEST(specify_server_fields_stand_left_and_fight_is_the_corners_picture) {
   CHECK(l.fight >= 0 && box("fight").x == 640 - 128 && box("fight").y == 416);
 }
 
+// A question asked first as the game asks it: YES/NO on one line in the cut frame, YES left of
+// the slash and NO right of it, no way-back picture.
+TEST(a_question_asked_first_is_yes_slash_no_in_the_cut_frame) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  for (const char* id : {"defaults", "spreset"}) {
+    Menu menu = sm::build_menu(sm::q3_menu());
+    CHECK(menu.open(id));
+    const Page& page = menu.top();
+    const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0.0, false, false});
+    CHECK(l.confirm && l.back == -1);
+    Rect yes{}, no{};
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      if (page.items[i].kind == ItemKind::label) CHECK(l.items[i].w <= 0);
+      if (page.items[i].kind == ItemKind::back)
+        no = l.items[i];
+      else if (page.items[i].kind != ItemKind::label)
+        yes = l.items[i];
+    }
+    CHECK(yes.y == 264 && no.y == 264 && yes.right() < no.x);
+    CHECK(yes.x > 142 && no.right() < 142 + 359);
+  }
+  Menu other = sm::build_menu(sm::q3_menu());
+  CHECK(other.open("options"));
+  CHECK(!sm::layout_q3(other, *art, {640, 480, 0.0, false, false}).confirm);
+}
+
 TEST(a_set_of_pages_tabs_stand_left_and_its_rows_move_right) {
   const auto art = sm::load_q3_menu_art(find);
   Menu menu = sm::build_menu(sm::q3_menu());
@@ -545,4 +582,32 @@ TEST(a_set_of_pages_tabs_stand_left_and_its_rows_move_right) {
     last = r.y;
   }
   CHECK(tabs == 4);
+}
+
+// CONTROLS as the game's own: its tabs end further left, the rows a small letter apart about the
+// screen's middle and centred top to bottom, the page titled CONTROLS, the worn figure beside.
+TEST(the_controls_rows_stand_about_the_middle_under_the_games_title) {
+  const auto art = sm::load_q3_menu_art(find);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("options") && menu.open("input") && menu.open("controls"));
+  const Page& page = menu.top();
+  CHECK(page.title == "CONTROLS");
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0, false, false});
+  CHECK(l.controls && l.middle == 320);
+  float top = 480, bottom = 0, last = -1;
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    const Rect& r = l.items[i];
+    if (page.items[i].id.starts_with("tab:")) {
+      CHECK(std::fabs(r.right() - 152) < 0.01f);
+      continue;
+    }
+    if (r.w <= 0) continue;  // (BACK is a row here: the fixture has no corner picture)
+    if (last >= 0) CHECK(r.y - last == 16);
+    last = r.y;
+    top = std::min(top, r.y);
+    bottom = std::max(bottom, r.bottom());
+  }
+  CHECK(std::fabs((top + bottom) / 2 - 240) < 0.01f);
+  CHECK(sm::q3_figure_book().stands != nullptr && sm::q3_figure_book().stands("controls_move") &&
+        sm::q3_figure_book().stands("playermodel") && !sm::q3_figure_book().stands("input"));
 }

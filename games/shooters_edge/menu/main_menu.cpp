@@ -1135,8 +1135,14 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
     }
     return it;
   };
+  // The controls' pages are built below; a game's title for them names them all.
+  std::string controls_title = "CUSTOMIZE CONTROLS";
   for (const PageTitle& p : table.pages) {
     const std::string_view id = p.id;
+    if (id == "controls") {
+      controls_title = p.title;
+      continue;
+    }
     ge::ui::Page& page = m.add_page(std::string(id), std::string(p.title));
     for (const Entry& e : table.entries) {
       if (e.page != id) continue;
@@ -1153,7 +1159,7 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
     const std::span<const Control> moves = controls_of(table);
     const std::vector<std::string_view> tabs = controls_tabs(moves);
     for (size_t t = 0; t < tabs.size(); t++) {
-      ge::ui::Page& page = m.add_page(controls_tab_page(tabs[t], t == 0), "CUSTOMIZE CONTROLS");
+      ge::ui::Page& page = m.add_page(controls_tab_page(tabs[t], t == 0), controls_title);
       if (tabs.size() > 1)
         for (size_t k = 0; k < tabs.size(); k++)
           page.items.push_back({.id = std::string(kTabPrefix) + controls_tab_page(tabs[k], k == 0),
