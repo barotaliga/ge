@@ -28,7 +28,7 @@
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"

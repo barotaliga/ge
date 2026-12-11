@@ -12,6 +12,7 @@
 #include <span>
 #include <vector>
 
+#include "bake/trace.hpp"
 #include "brush/app/casters.hpp"
 #include "brush/map.hpp"
 #include "render/trace.hpp"
@@ -34,5 +35,22 @@ std::vector<render::TraceBody> caster_bodies(std::span<const CasterBox> boxes);
 // `boxes`' capsules written as the world's pass reads them (bsp_draw.hpp's GpuBsp::ray_bodies:
 // two rows a capsule, the radius in the first's w), kRayBodies at most; how many.
 int ray_bodies(std::span<const CasterBox> boxes, float (*rows)[4]);
+
+// The same tree on the CPU (render::TracePack's nodes and corners back as a bake::Bvh), for the
+// rays a frame sends from the moving lights (bounce_points).
+bake::Bvh world_bvh(const render::TracePack& pack);
+
+struct DynamicLight;
+
+// R_RAYTRACE 3, THE MOVING LIGHTS' BOUNCE (instant radiosity): the brightest moving lights (two at
+// most) each send their share of kBouncePoints rays out over the sphere through `world`, and where
+// one strikes a wall within the light's reach, that spot becomes a small light of its own: the
+// light it took there (the modern look's falloff, bsp.wgsl's modern_dynamic_light, times
+// `strength`), given back off the wall by kBounceAlbedo over the patch of wall the ray stands
+// for. A fireball's glow so spills round the door it comes through and lights the corridor
+// beyond. Written as the world's pass reads them (GpuBsp::bounce: three rows a point: the spot
+// a hair off its wall, its share in w; the wall's normal toward the light; the light); how many.
+int bounce_points(const bake::Bvh& world, std::span<const DynamicLight> lights, double strength,
+                  float (*rows)[4]);
 
 }  // namespace ge::brush::app

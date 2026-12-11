@@ -23,7 +23,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/qvm.hpp"
-#include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"

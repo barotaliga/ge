@@ -3,7 +3,7 @@
 // ge:summary Lab helper: the figure stage opened, the third-person eye, a frame's meshes
 // ge:keywords lab q3 q3-figure figure-stage third_person_view stage_figure
 // ge:skill classic brush morph labs
-#include "shooters_edge/labs/gpu_q3_figure_stage.hpp"
+#include "shooters_edge/q3/labs/gpu_q3_figure_stage.hpp"
 
 #include <algorithm>
 #include <cmath>

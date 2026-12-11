@@ -1,7 +1,7 @@
 ---
 title: A bot driven over a map's brushes thinks it flies when the trace names no entity
 date: 2026-12-05
-scope: games/shooters_edge/labs/se_q3_aas_lab.cpp
+scope: games/shooters_edge/q3/labs/se_q3_aas_lab.cpp
 concepts: [q3-collide, brush-collide, ground-entity, bot-move, lab-world, foresight]
 ---
 

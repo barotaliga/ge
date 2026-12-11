@@ -1,7 +1,7 @@
 ---
 title: Every bot route picture is drawn on the live map's plate
 date: 2026-11-29
-scope: games/shooters_edge/labs/gpu_se_q2_unit_lab.cpp, games/shooters_edge/livemap/route.hpp
+scope: games/shooters_edge/q2/labs/gpu_se_q2_unit_lab.cpp, games/shooters_edge/livemap/route.hpp
 concepts: [route-picture, plate, draw-route, se-q2-unit, gpu-lab]
 ---
 

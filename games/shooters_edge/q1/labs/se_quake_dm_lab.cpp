@@ -19,8 +19,8 @@
 #include <utility>
 #include <vector>
 
-#include "arena_chart.hpp"
 #include "core/num_text.hpp"
+#include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/rules/arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"

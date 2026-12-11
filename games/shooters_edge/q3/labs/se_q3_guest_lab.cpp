@@ -31,7 +31,7 @@
 #include "progs/layout.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
-#include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/qc_server.hpp"
