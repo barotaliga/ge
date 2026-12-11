@@ -39,11 +39,16 @@ namespace ge::gpu {
 // What a side mesh pipeline's draws bind (VulkanSide::mesh_pipeline).
 struct SideMeshInputs {
   uint32_t storage_buffers = 0;  // at most 8
+  uint32_t storage_images = 0;   // at most 4, a compute pipeline's only: rgba8, after the buffers
   uint32_t push_bytes = 0;       // a multiple of 4, at most 128
   // Variable rate shading (M105l), a mesh pipeline's only: 1 shades every pixel; 2 or 4 shades
   // once for a 2 by 2 or 4 by 4 block, where the GPU shades at a rate per draw (`caps().vrs_draw`).
   uint32_t shading_rate = 1;
 };
+
+// What an image is made for: drawn (and sampled by Dawn, also as sRGB), or written by side
+// dispatches (storage usage; its views stay RGBA8, since no GPU stores to sRGB).
+enum class SideImageUse : uint8_t { draw, compute };
 
 // What a presenter's swap chain came out as.
 struct PresentInfo {
@@ -71,9 +76,11 @@ class VulkanSide {
   // and the driver has the semaphores Dawn signals on each submit that touches one.
   bool can_share(const Device& dawn) const;
 
-  // An RGBA8 image the side path draws and Dawn may import; its handle (0 is none).
+  // An RGBA8 image the side path draws (or its dispatches write, `use`) and Dawn may import; its
+  // handle (0 is none).
   using ImageId = uint32_t;
-  ImageId make_image(uint32_t width, uint32_t height, std::string* why);
+  ImageId make_image(uint32_t width, uint32_t height, std::string* why,
+                     SideImageUse use = SideImageUse::draw);
 
   // Fill the image with one colour (linear 0..1) and wait for it: the first pass a test can see.
   bool clear(ImageId image, const float rgba[4], std::string* why);
@@ -106,16 +113,20 @@ class VulkanSide {
   bool async_compute() const;
 
   // A compute pipeline from SPIR-V (entry `main`), its dispatches binding `inputs`: storage
-  // buffers at set 0, bindings 0.., and push constants. 0 with `why` where the driver refuses it.
+  // buffers at set 0, bindings 0.., then storage images (rgba8, the bindings after the buffers),
+  // and push constants. 0 with `why` where the driver refuses it.
   PipelineId compute_pipeline(std::span<const uint32_t> code, std::string* why,
                               MeshInputs inputs = {});
 
   // `groups` workgroups of `pipeline` submitted over `buffers` with `push`, returned from before
-  // they end; the ticket (0 with `why` on a failure) is what `wait` blocks on. A buffer a
+  // they end; the ticket (0 with `why` on a failure) is what `wait` blocks on. A buffer or image a
   // dispatch writes is the dispatch's until its ticket is finished: no draw or read may use it.
+  // `images` are images made for compute (SideImageUse::compute) and held by the side path: a
+  // pass computed here, then shared with Dawn's frame.
   using Ticket = uint32_t;
   Ticket dispatch(PipelineId pipeline, const uint32_t groups[3], std::string* why,
-                  std::span<const BufferId> buffers = {}, std::span<const uint8_t> push = {});
+                  std::span<const BufferId> buffers = {}, std::span<const uint8_t> push = {},
+                  std::span<const ImageId> images = {});
   // Block until the dispatch has ended (at once if it already has, or was waited on before).
   bool finish(Ticket ticket, std::string* why);
 

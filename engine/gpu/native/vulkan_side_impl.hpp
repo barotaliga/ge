@@ -32,10 +32,15 @@ struct ImageInfo {
   VkImageFormatListCreateInfo formats{};
   VkExternalMemoryImageCreateInfo external{};
   VkImageCreateInfo create{};
+  uint32_t families[2]{};
 
-  void fill(uint32_t width, uint32_t height) {
+  // A compute image (`storage`) is written by dispatches: storage usage, so its views stay RGBA8
+  // (no sRGB storage), and where `share_with` names the compute family both queues use it.
+  void fill(uint32_t width, uint32_t height, bool storage = false,
+            uint32_t family = VK_QUEUE_FAMILY_IGNORED,
+            uint32_t share_with = VK_QUEUE_FAMILY_IGNORED) {
     formats.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO;
-    formats.viewFormatCount = 2;
+    formats.viewFormatCount = storage ? 1 : 2;
     formats.pViewFormats = kViewFormats;
     external.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
     external.pNext = &formats;
@@ -53,7 +58,15 @@ struct ImageInfo {
     create.tiling = VK_IMAGE_TILING_OPTIMAL;
     create.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (storage) create.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
     create.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (storage && share_with != VK_QUEUE_FAMILY_IGNORED) {
+      families[0] = family;
+      families[1] = share_with;
+      create.sharingMode = VK_SHARING_MODE_CONCURRENT;
+      create.queueFamilyIndexCount = 2;
+      create.pQueueFamilyIndices = families;
+    }
     create.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
   }
 };
@@ -65,6 +78,8 @@ struct Image {
   VkDeviceSize size = 0;
   uint32_t memory_type = 0;
   VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
+  VkImageView storage_view = VK_NULL_HANDLE;  // a compute image's view for dispatches, made once
+  bool storage = false;                       // made for dispatches to write (SideImageUse)
   bool handed_over = false;  // Dawn holds it now (access begun): the side path keeps off it
   bool from_dawn = false;  // given back by Dawn: the next submit takes it from the external family
   wgpu::SharedTextureMemory shared;  // Dawn's import of the memory, made at the first share
@@ -79,6 +94,7 @@ struct Pipeline {
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
   uint32_t buffers = 0;
+  uint32_t images = 0;  // a compute pipeline's storage images, bound after its buffers
   uint32_t push_bytes = 0;
 };
 
@@ -231,7 +247,7 @@ struct VulkanSide::Impl {
   PFN_vkCmdDrawMeshTasksEXT vkCmdDrawMeshTasksEXT = nullptr;  // only with mesh shaders
   PFN_vkDestroyInstance vkDestroyInstance = nullptr;
   GE_VK_DEVICE_FNS(GE_VK_FN)
-  GE_VK_FENCE_FNS(GE_VK_FN)  // only with the driver's shared semaphores (`fences`)
+  GE_VK_FENCE_FNS(GE_VK_FN)             // only with the driver's shared semaphores (`fences`)
   GE_VK_PRESENT_INSTANCE_FNS(GE_VK_FN)  // only with a swap chain (`swapchain`)
   GE_VK_PRESENT_DEVICE_FNS(GE_VK_FN)
   bool fences = false;
@@ -260,6 +276,7 @@ struct VulkanSide::Impl {
       if (pass != VK_NULL_HANDLE) vkDestroyRenderPass(device, pass, nullptr);
       for (vk_side::Image& im : images) {
         for (VkSemaphore s : im.waits) vkDestroySemaphore(device, s, nullptr);
+        if (im.storage_view != VK_NULL_HANDLE) vkDestroyImageView(device, im.storage_view, nullptr);
         vkDestroyImage(device, im.image, nullptr);
         vkFreeMemory(device, im.memory, nullptr);
       }

@@ -201,11 +201,14 @@ bool VulkanSide::can_share(const Device& dawn) const {
   return dawn.features.has(Feature::shared_texture) && impl_->caps.share_semaphores;
 }
 
-VulkanSide::ImageId VulkanSide::make_image(uint32_t width, uint32_t height, std::string* why) {
+VulkanSide::ImageId VulkanSide::make_image(uint32_t width, uint32_t height, std::string* why,
+                                           SideImageUse use) {
   Impl& m = *impl_;
   Image im;
   im.info = std::make_unique<ImageInfo>();
-  im.info->fill(width, height);
+  im.storage = use == SideImageUse::compute;
+  im.info->fill(width, height, im.storage, m.family,
+                m.async ? m.compute_family : VK_QUEUE_FAMILY_IGNORED);
   if (m.vkCreateImage(m.device, &im.info->create, nullptr, &im.image) != VK_SUCCESS) {
     *why = "The Vulkan side path could not make a shared image.";
     return 0;
@@ -520,7 +523,9 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device&, std::string* why) {
 }
 
 bool VulkanSide::can_share(const Device&) const { return false; }
-VulkanSide::ImageId VulkanSide::make_image(uint32_t, uint32_t, std::string*) { return 0; }
+VulkanSide::ImageId VulkanSide::make_image(uint32_t, uint32_t, std::string*, SideImageUse) {
+  return 0;
+}
 bool VulkanSide::clear(ImageId, const float*, std::string*) { return false; }
 bool VulkanSide::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
 wgpu::Texture VulkanSide::share(ImageId, Device&, std::string*) { return {}; }
