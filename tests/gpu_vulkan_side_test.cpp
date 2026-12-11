@@ -104,6 +104,34 @@ TEST(lavapipe_imports_but_cannot_share_without_semaphores) {
   CHECK(!side->can_share(*d));
 }
 
+// A coarse shading rate draws the same triangle where the GPU shades per draw, and is refused
+// with a reason where it cannot (lavapipe), so the pass falls back to full rate.
+TEST(a_coarse_shading_rate_draws_where_the_gpu_has_it_and_is_refused_where_not) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = ge::gpu::VulkanSide::open(*d, &why);
+  if (!side || !side->caps().mesh_shaders) return;
+  ge::gpu::VulkanSide::MeshInputs coarse;
+  coarse.shading_rate = 2;
+  why.clear();
+  const ge::gpu::VulkanSide::PipelineId pipeline =
+      side->mesh_pipeline(ge::test::kSideMeshSpirv, ge::test::kSideFragmentSpirv, &why, coarse);
+  if (!side->caps().vrs_draw) {
+    CHECK(pipeline == 0);
+    CHECK(!why.empty());
+    return;
+  }
+  CHECK(pipeline != 0);
+  const ge::gpu::VulkanSide::ImageId image = side->make_image(16, 16, &why);
+  const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  CHECK(side->draw_mesh(image, pipeline, 1, black, &why));
+  std::vector<uint8_t> px;
+  CHECK(side->read_back(image, &px, &why));
+  if (px.size() != size_t{16} * 16 * 4) return;
+  CHECK(px[((16 + 1) * 4) + 1] == 255);  // (1, 1) inside the triangle: green
+}
+
 TEST(a_mesh_shader_draws_a_triangle_into_a_side_image) {
   auto d = ge::test::test_device();
   if (!d || d->report.backend != "vulkan") return;

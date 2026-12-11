@@ -17,6 +17,7 @@
 // ge:keywords shared-texture-memory import begin-access clear read-back mesh-pipeline draw_mesh
 // ge:keywords shared-fence semaphore give_back end-access per-frame-exchange
 // ge:keywords storage-buffer push-constants make_buffer meshlet-draw
+// ge:keywords variable-rate-shading vrs shading-rate fragment-shading-rate
 // ge:keywords async-compute compute-queue compute_pipeline dispatch ticket read_buffer
 // ge:skill gpu
 // ge:test tests/gpu_vulkan_side_test.cpp
@@ -37,6 +38,9 @@ namespace ge::gpu {
 struct SideMeshInputs {
   uint32_t storage_buffers = 0;  // at most 8
   uint32_t push_bytes = 0;       // a multiple of 4, at most 128
+  // Variable rate shading (M105l), a mesh pipeline's only: 1 shades every pixel; 2 or 4 shades
+  // once for a 2 by 2 or 4 by 4 block, where the GPU shades at a rate per draw (`caps().vrs_draw`).
+  uint32_t shading_rate = 1;
 };
 
 class VulkanSide {
@@ -67,7 +71,8 @@ class VulkanSide {
   // A mesh-shader pipeline (no task stage yet) drawing into one RGBA8 target, from SPIR-V words:
   // the mesh stage's entry `main` and the fragment stage's. `inputs` says what its draws bind:
   // storage buffers at set 0, bindings 0.. (read by both stages), and push constants for the mesh
-  // stage. 0 with `why` on a GPU without mesh shaders or a driver that refuses the code.
+  // stage, and the rate it shades at. 0 with `why` on a GPU without mesh shaders, a coarser rate
+  // where the GPU cannot shade per draw (the caller asks again at 1), or a driver that refuses.
   using PipelineId = uint32_t;
   using MeshInputs = SideMeshInputs;
   PipelineId mesh_pipeline(std::span<const uint32_t> mesh, std::span<const uint32_t> fragment,

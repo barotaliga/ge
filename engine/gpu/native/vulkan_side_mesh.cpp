@@ -104,6 +104,15 @@ VulkanSide::PipelineId VulkanSide::mesh_pipeline(std::span<const uint32_t> mesh,
     *why = "A mesh pipeline takes at most 8 storage buffers and 128 bytes of push constants.";
     return 0;
   }
+  const uint32_t r = inputs.shading_rate;
+  if (r != 1 && r != 2 && r != 4) {
+    *why = "A shading rate is 1, 2 or 4 pixels a side.";
+    return 0;
+  }
+  if (r > 1 && !m.caps.vrs_draw) {
+    *why = "This GPU cannot shade coarser than a pixel per draw.";
+    return 0;
+  }
   if (m.pass == VK_NULL_HANDLE) {
     VkAttachmentDescription colour{};
     colour.format = VK_FORMAT_R8G8B8A8_UNORM;
@@ -213,6 +222,14 @@ VulkanSide::PipelineId VulkanSide::mesh_pipeline(std::span<const uint32_t> mesh,
   info.pDynamicState = &dynamic;
   info.layout = made.layout;
   info.renderPass = m.pass;
+  // A coarser rate for every fragment the pipeline shades; the primitive's and the image's rates
+  // are kept out (KEEP), so the draw's rate is the one.
+  VkPipelineFragmentShadingRateStateCreateInfoKHR rate{};
+  rate.sType = VK_STRUCTURE_TYPE_PIPELINE_FRAGMENT_SHADING_RATE_STATE_CREATE_INFO_KHR;
+  rate.fragmentSize = {r, r};
+  rate.combinerOps[0] = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR;
+  rate.combinerOps[1] = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR;
+  if (r > 1) info.pNext = &rate;
   const bool ok = mesh_module != VK_NULL_HANDLE && frag_module != VK_NULL_HANDLE &&
                   m.vkCreateGraphicsPipelines(m.device, VK_NULL_HANDLE, 1, &info, nullptr,
                                               &made.pipeline) == VK_SUCCESS;

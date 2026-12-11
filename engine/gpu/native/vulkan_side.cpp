@@ -123,13 +123,22 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   if (impl->caps.share_semaphores) extensions.push_back("VK_KHR_external_semaphore_fd");
   VkPhysicalDeviceMeshShaderFeaturesEXT mesh{};
   mesh.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
+  VkPhysicalDeviceFragmentShadingRateFeaturesKHR rate{};
+  rate.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR;
   VkPhysicalDeviceFeatures2 features{};
   features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
   if (impl->caps.mesh_shaders) {
     extensions.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
     mesh.meshShader = VK_TRUE;
     mesh.taskShader = VK_TRUE;
+    mesh.pNext = features.pNext;
     features.pNext = &mesh;
+  }
+  if (impl->caps.vrs_draw) {  // a shading rate per draw (pipeline), for the mesh passes
+    extensions.push_back(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME);
+    rate.pipelineFragmentShadingRate = VK_TRUE;
+    rate.pNext = features.pNext;
+    features.pNext = &rate;
   }
   VkDeviceCreateInfo dev{};
   dev.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
