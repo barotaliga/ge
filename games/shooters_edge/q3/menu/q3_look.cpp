@@ -56,6 +56,8 @@ constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
 constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
 // DIFFICULTY's: FIGHT as the packs' picture across from BACK, the skill's mark under the column.
 constexpr ui::Rect kSkillFight{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
+// SPECIFY SERVER: the fields' column and their lines.
+constexpr float kSpecifyMiddle = 206, kSpecifyTop = 220, kSpecifyPitch = 30;
 // LOAD CONFIG: the files in three columns of fourteen small letters (sixteen to a name, three
 // apart), the arrows under them, LOAD in the corner. SAVE CONFIG: the cut frame, its line of words
 // over the name's black field (twenty letters), SAVE in the corner.
@@ -648,6 +650,27 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   }
   if (page.id == "setup") {  // PLAYER SETTINGS: the big labels down the middle
     layout_q3_player(page, art, l);
+    return l;
+  }
+  if (page.id == "specify") {  // SPECIFY SERVER: the two fields from x 206, FIGHT a picture
+    l.kind = Q3Layout::Kind::rows;
+    l.middle = kSpecifyMiddle;
+    float y = kSpecifyTop;
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      const ui::Item& it = page.items[i];
+      if (static_cast<int>(i) == l.back) {
+        l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+      } else if (it.id == "fight") {
+        l.fight = static_cast<int>(i);
+        l.items[i] = at(kSkillFight.x, kSkillFight.y, kSkillFight.w, kSkillFight.h);
+      } else if (it.kind != ui::ItemKind::label) {
+        // The field's whole width is the bar, as long as the game lets the words run.
+        const float label = small_width(it.text), fit = it.id == "address" ? 38 : 6;
+        const float left = kSpecifyMiddle - kSmallW - label;
+        l.items[i] = at(left, y, kSpecifyMiddle + kSmallW + fit * kSmallW - left, kSmallH);
+        y += kSpecifyPitch;
+      }
+    }
     return l;
   }
   if (column) {
