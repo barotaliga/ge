@@ -280,10 +280,15 @@ std::array<Answer, kOwnCount> own_calls() {
   t[49] = [](Q3UiVm& m, const int32_t* a) { return vm3::hand_text(m, a[2], a[3], ""); };
   t[66] = t[67] = [](Q3UiVm& m, const int32_t* a) { return vm3::hand_text(m, a[3], a[4], ""); };
   t[83] = [](Q3UiVm&, const int32_t*) { return -1; };
-  // No CD key is asked for; no film plays.
+  // No CD key is asked for.
   t[53] = &none_text_1;
   t[81] = [](Q3UiVm&, const int32_t*) { return 1; };
-  t[75] = [](Q3UiVm&, const int32_t*) { return -1; };
+  // Films: play, stop, run, draw, place.
+  t[75] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 0, a, m.real_ms); };
+  t[76] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 1, a, m.real_ms); };
+  t[77] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 2, a, m.real_ms); };
+  t[78] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 3, a, m.real_ms); };
+  t[79] = [](Q3UiVm& m, const int32_t* a) { return q3screen::film_call(m, 4, a, m.real_ms); };
   return t;
 }
 const std::array<Answer, kOwnCount> kOwn = own_calls();
