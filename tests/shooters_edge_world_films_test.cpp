@@ -23,6 +23,7 @@ std::vector<uint8_t> film_of(int frames) {
   std::vector<cc::RoqCell> cells(static_cast<size_t>(frames));
   for (size_t k = 0; k < cells.size(); ++k) cells[k].luma.fill(uint8_t(40 * k + 20));
   std::vector<std::vector<uint8_t>> pictures;
+  pictures.reserve(static_cast<size_t>(frames));
   for (int k = 0; k < frames; ++k) pictures.emplace_back(size_t{8} * 8, uint8_t(k));
   return cc::write_roq(16, 16, 10, cells, pictures, 0, {});
 }
