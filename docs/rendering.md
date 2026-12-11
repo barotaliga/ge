@@ -108,6 +108,10 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
   common state; Dawn opens its DXGI shared handle as shared texture memory, behind a shared D3D12
   fence every side submit signals, and the side path opens Dawn's end-of-access fences by their
   shared handles and waits on them on its queue before the next submit on the texture.
+  The native presenter (`VulkanSide::make_presenter`) is the side device's own swap chain on the
+  game's window (or a headless surface in the container): `present` copies a side image into the
+  next swap chain image with a blit (scaled where the sizes differ) and queues it, so what needs
+  the moment of presenting (the vendors' latency marks, frame generation, HDR on Vulkan) has it.
 - **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
   the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
   Dawn drew into a shared texture, in place of Dawn's surface.

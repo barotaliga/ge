@@ -52,6 +52,11 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   VkInstanceCreateInfo info{};
   info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   info.pApplicationInfo = &app;
+  // The native presenter's surfaces (vulkan_side_present.cpp): every kind the loader offers.
+  const std::vector<const char*> surfaces = vk_side::surface_extensions(gipa);
+  info.enabledExtensionCount = static_cast<uint32_t>(surfaces.size());
+  info.ppEnabledExtensionNames = surfaces.data();
+  impl->surfaces = !surfaces.empty();
   const auto create_instance =
       reinterpret_cast<PFN_vkCreateInstance>(gipa(nullptr, "vkCreateInstance"));
   if (create_instance(&info, nullptr, &impl->instance) != VK_SUCCESS) {
@@ -120,6 +125,9 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   queue_infos[0].queueFamilyIndex = impl->family;
   queue_infos[1].queueFamilyIndex = impl->compute_family;
   std::vector<const char*> extensions = {"VK_KHR_external_memory_fd"};
+  impl->swapchain =
+      impl->surfaces && vk_side::has_device_extension(gipa, inst, impl->gpu, "VK_KHR_swapchain");
+  if (impl->swapchain) extensions.push_back("VK_KHR_swapchain");
   if (impl->caps.share_semaphores) extensions.push_back("VK_KHR_external_semaphore_fd");
   VkPhysicalDeviceMeshShaderFeaturesEXT mesh{};
   mesh.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
@@ -168,6 +176,7 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     m.vkCmdDrawMeshTasksEXT = reinterpret_cast<PFN_vkCmdDrawMeshTasksEXT>(
         vkGetDeviceProcAddr(m.device, "vkCmdDrawMeshTasksEXT"));
   }
+  if (m.swapchain && !m.load_present(gipa, vkGetDeviceProcAddr)) m.swapchain = false;
   m.vkGetDeviceQueue(m.device, m.family, 0, &m.queue);
   if (m.async) {
     m.vkGetDeviceQueue(m.device, m.compute_family, 0, &m.compute_queue);
@@ -503,7 +512,7 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device&, std::string* why) {
 #if defined(__APPLE__)
   *why = "On Apple the side path is Metal (MetalSide), not Vulkan.";
 #elif defined(_WIN32)
-  *why = "The Windows side path is not built yet.";
+  *why = "On Windows the side path is Direct3D 12 (D3D12Side), not Vulkan.";
 #else
   *why = "This build has no native side path (built without the Vulkan headers).";
 #endif

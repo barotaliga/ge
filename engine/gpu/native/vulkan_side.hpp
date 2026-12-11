@@ -19,6 +19,7 @@
 // ge:keywords storage-buffer push-constants make_buffer meshlet-draw
 // ge:keywords variable-rate-shading vrs shading-rate fragment-shading-rate
 // ge:keywords async-compute compute-queue compute_pipeline dispatch ticket read_buffer
+// ge:keywords native-presenter swapchain present headless-surface make_presenter
 // ge:skill gpu
 // ge:test tests/gpu_vulkan_side_test.cpp
 #pragma once
@@ -41,6 +42,24 @@ struct SideMeshInputs {
   // Variable rate shading (M105l), a mesh pipeline's only: 1 shades every pixel; 2 or 4 shades
   // once for a 2 by 2 or 4 by 4 block, where the GPU shades at a rate per draw (`caps().vrs_draw`).
   uint32_t shading_rate = 1;
+};
+
+// The window a native presenter shows its frames in (VulkanSide::make_presenter), as the platform
+// layer gives it: an X11 display and window, a Wayland display and surface, or no window at all
+// (headless: frames are presented to nothing, for tests and the container).
+struct NativeSurface {
+  enum class Kind : uint8_t { headless, xlib, wayland };
+  Kind kind = Kind::headless;
+  void* display = nullptr;  // the X11 Display* or the wl_display*
+  void* window = nullptr;   // the wl_surface*; for X11 the window id cast to a pointer
+};
+
+// What a presenter's swap chain came out as.
+struct PresentInfo {
+  uint32_t width = 0, height = 0;
+  uint32_t images = 0;  // in the swap chain
+  bool bgra = false;    // B8G8R8A8 (true) or R8G8B8A8 (false), both stored 8-bit unorm
+  bool vsync = true;    // FIFO; false: mailbox or immediate where the surface has one
 };
 
 class VulkanSide {
@@ -126,6 +145,24 @@ class VulkanSide {
   // half of the exchange: Dawn's end-of-access fences become semaphores the side path's next
   // submit on the image waits on; a fence it cannot import is waited out on Dawn's queue instead.
   bool give_back(ImageId image, Device& dawn, std::string* why);
+
+  // THE NATIVE PRESENTER (M105m): a swap chain of the side device's own, shown in the game's
+  // window instead of Dawn's, so the features that need the moment a frame is presented (the
+  // vendors' latency marks, frame generation, HDR on Vulkan) have it. A frame Dawn drew reaches it
+  // as a side image (the shared image's exchange, `give_back`); `present` copies it into the
+  // swap chain's next image (scaled where the sizes differ) and queues it.
+  using PresenterId = uint32_t;
+  // Whether the driver has surfaces and swap chains for the side device.
+  bool can_present() const;
+  // A swap chain on `surface`, `width` by `height` where the surface lets the size be chosen
+  // (a window's own size otherwise). 0 with `why` in a player's words when it cannot.
+  PresenterId make_presenter(const NativeSurface& surface, uint32_t width, uint32_t height,
+                             bool vsync, std::string* why);
+  const PresentInfo* presenter_info(PresenterId presenter) const;
+  // `image` shown: copied into the swap chain's next image and queued for presenting. With
+  // `shown`, the swap chain image's pixels as presented, in RGBA order (a test's check).
+  bool present(PresenterId presenter, ImageId image, std::string* why,
+               std::vector<uint8_t>* shown = nullptr);
 
   struct Impl;
 
