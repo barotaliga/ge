@@ -1264,6 +1264,9 @@ fn in_caster_cone(n: vec3f, row: i32) -> bool {
 // (kWallSeam of its own size each way): the map's faces meet at T-junctions and shared edges
 // where an exact test lets a ray slip between two of them, a line of light through a solid floor.
 const kWallSeam = 2e-3;
+// A ray meets nothing nearer its start than this, m: some callers ask from the face itself (the
+// lightmap's share), which a ray leaving it at a slant would otherwise hit at once.
+const kRayStartM = 0.02;
 fn wall_hit(tri: TraceTri, o: vec3f, d: vec3f, t_max: f32) -> bool {
   let p = cross(d, tri.e2.xyz);
   let det = dot(tri.e1.xyz, p);
@@ -1281,7 +1284,7 @@ fn wall_hit(tri: TraceTri, o: vec3f, d: vec3f, t_max: f32) -> bool {
   let t = dot(tri.e2.xyz, q) * inv;
   // Only a face that looks toward the light blocks it, as the shadow maps drawn from the light
   // see only the faces turned to it: a lamp set a little into its wall is not hidden by that wall.
-  return t > 0.0 && t < t_max && dot(cross(tri.e1.xyz, tri.e2.xyz), d) > 0.0;
+  return t > kRayStartM && t < t_max && dot(cross(tri.e1.xyz, tri.e2.xyz), d) > 0.0;
 }
 
 // Whether the ray within (0, t_max) passes through a node's box grown by kWallPad m each way: a
