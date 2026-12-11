@@ -170,8 +170,15 @@ void q3_team_call_words(const Q3TeamCallAsk& ask, std::vector<Q3Word>& out) {
     case kQ3CallTeamsTied:
       say("feedback/teamstied.wav");
       break;
+    case kQ3CallRedObeliskAttacked:  // Team Arena's Overload: said to the side whose it is
+    case kQ3CallBlueObeliskAttacked:
+      if (ask.call == kQ3CallRedObeliskAttacked ? red : blue) say("teamplay/voc_base_attack.wav");
+      break;
+    case kQ3CallKamikaze:  // a kamikaze gone off anywhere: heard at once, holding nobody up
+      out.push_back({"items/kam_explode_far.wav", 0});
+      break;
     default:
-      break;  // a base under attack, a far blast: no word in this game
+      break;
   }
 }
 

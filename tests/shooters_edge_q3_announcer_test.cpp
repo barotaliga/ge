@@ -256,8 +256,23 @@ TEST(the_score_the_lead_and_a_draw_are_called_to_everyone) {
   CHECK(of(gc::kQ3CallRedTookLead) == Names{"feedback/redleads.wav"});
   CHECK(of(gc::kQ3CallBlueTookLead) == Names{"feedback/blueleads.wav"});
   CHECK(of(gc::kQ3CallTeamsTied) == Names{"feedback/teamstied.wav"});
-  CHECK(of(gc::kQ3CallRedObeliskAttacked).empty());
-  CHECK(of(gc::kQ3CallKamikaze).empty());
+  CHECK(of(gc::kQ3CallRedObeliskAttacked).empty());  // said to neither side here
+}
+
+TEST(team_arena_tells_a_side_its_obelisk_is_attacked_and_everyone_a_far_kamikaze) {
+  cl::Q3TeamCallAsk ask;
+  ask.call = gc::kQ3CallRedObeliskAttacked;
+  ask.team = gc::kQ3TeamRed;
+  CHECK(called(ask) == Names{"teamplay/voc_base_attack.wav"});
+  ask.team = gc::kQ3TeamBlue;
+  CHECK(called(ask).empty());
+  ask.call = gc::kQ3CallBlueObeliskAttacked;
+  CHECK(called(ask) == Names{"teamplay/voc_base_attack.wav"});
+  // The far blast holds the line for nobody.
+  ask.call = gc::kQ3CallKamikaze;
+  std::vector<cl::Q3SoundCue> cues;
+  cl::q3_team_call(ask, cues);
+  CHECK(cues.size() == 1 && cues[0].name == "items/kam_explode_far.wav" && cues[0].hold_ms == 0);
 }
 
 }  // namespace

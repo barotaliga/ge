@@ -93,6 +93,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/labs/gpu_q3_arena_stage.hpp"
 #include "shooters_edge/labs/gpu_q3_figure_stage.hpp"
 #include "shooters_edge/labs/gpu_q3_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
@@ -538,6 +539,8 @@ bool act_of(const std::string& line, Act& act, std::string& error) {
       walking = true;
     } else if (word == "+attack") {
       act.buttons |= gc::kQ3ButtonAttack;
+    } else if (word == "+button2") {
+      act.buttons |= gc::kQ3ButtonUseHoldable;
     } else if (word == "+button3") {
       act.buttons |= gc::kQ3ButtonGesture;
     } else if (word == "kill") {
@@ -1034,6 +1037,11 @@ void run(gl::Lab& lab) {
              "): the map's doors and lifts are drawn at rest.");
     by_rules = false;
   }
+  for (size_t k = 0; by_rules && k < views.size(); ++k) {
+    if (lm::stage_arena(lab.arg("arena"), stood[k].scene, error)) continue;
+    lab.fail("se-q3-world: --arena: " + error, "next: stage them with --figure, as blast:1200");
+    return;
+  }
   const std::vector<std::string> names = inline_names(map->bsp.map, map_name);
 
   std::vector<const LookRun*> runs;
@@ -1364,6 +1372,9 @@ const gl::LabSpec kSpec{
      {"act", "",
       "with --figure: what it is told, in the game's words (+forward; +speed, kill); words "
       "before a | are given as it is set down (give rocket launcher; weapon 5 | +attack)"},
+     {"arena", "",
+      "with --figure: Team Arena's blasts at it, each how long before the frame (blast:1200, "
+      "hit:300, juiced:4000, obelisk:200)"},
      {"act-ms", "0", "about how long it has been at it when the frame is taken, ms"},
      {"from", "",
       "where it is set down before it starts, x y z, and where it looks, pitch yaw (none: as the "

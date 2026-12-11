@@ -108,6 +108,7 @@ struct Play final : DemoModuleState {
   Q3AnnouncerLine line;
   std::vector<Q3LiveEffect> effects;                // what events left to be seen, while each lives
   std::array<int32_t, gc::kQ3MaxEntities> fired{};  // ms: when its weapon last fired; 0 never
+  std::array<int32_t, gc::kQ3MaxEntities> healed{};  // ms: when it last used a medkit; 0 never
   // The `fired` a scene has shown new, and that scene's clock.
   std::array<int32_t, gc::kQ3MaxEntities> flashed{}, flashed_at{};
   std::array<int32_t, gc::kQ3MaxEntities> returned{};  // ms: when an item came back; 0 never
@@ -602,6 +603,9 @@ std::string event_line(int32_t entity, int32_t event) {
 // An event new this frame: its sounds are started. The map's own by the sound list, the
 // game's by the event (q3_event_sounds.hpp), a player's voice by the figure.
 void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
+  if (h.event == int32_t(gc::kQ3EvUseItem0) + int32_t(gc::kQ3HoldMedkit) && h.entity >= 0 &&
+      h.entity < gc::kQ3MaxEntities)
+    p.healed[size_t(h.entity)] = time;
   if (h.event == gc::kQ3EvFireWeapon && h.entity >= 0 && h.entity < gc::kQ3MaxEntities) {
     p.fired[size_t(h.entity)] = time;  // the flash at its muzzle
     if (size_t(h.entity) < kSlots) s.fired[size_t(h.entity)] = s.time;
@@ -1021,6 +1025,7 @@ void read_snapshot(Demo& d, Play& p) {
       left.event = event, left.parm = e.event_parm, left.weapon = e.weapon;
       left.client = e.client, left.other = e.other_entity, left.count = e.time;
       left.at = at, left.far = {e.origin2[0], e.origin2[1], e.origin2[2]};
+      left.angles = {e.angles[0], e.angles[1], e.angles[2]};
       left.viewer = me.client;
       left.rail_ms = q3_play_switches().rail_ms;
       const bool bullet = event == gc::kQ3EvBulletHitWall || event == gc::kQ3EvBulletHitFlesh;
@@ -1187,6 +1192,9 @@ void read_snapshot(Demo& d, Play& p) {
   }
   for (Q3SceneFigure& fig : scene.figures) {
     if (fig.entity < 0 || fig.entity >= gc::kQ3MaxEntities) continue;
+    if (const int32_t healed = p.healed[size_t(fig.entity)];
+        healed != 0 && healed <= snap.server_time)
+      fig.medkit_ms = snap.server_time - healed;
     // A shot is new to one scene, the first made after it, however the clocks stand (the
     // player's own is fired ahead of the server's frames): there it has just left the weapon.
     const size_t n = size_t(fig.entity);
@@ -1217,6 +1225,20 @@ void read_snapshot(Demo& d, Play& p) {
     back.origin = base.origin;
     back.channel = kQ3ChanBody;
     back.name = "items/obelisk_respawn.wav";
+    s.started.push_back(back);
+  }
+  // A kamikaze's fire falls back in two seconds after it went off: heard everywhere.
+  for (Q3LiveEffect& blast : p.effects) {
+    if (blast.shown.kind != Q3EffectKind::kamikaze || blast.rung ||
+        snap.server_time < blast.born_ms + kQ3KamikazeFallsBackMs)
+      continue;
+    blast.rung = true;
+    if (p.hosted) continue;
+    DemoSound back;
+    back.entity = me.client;
+    back.origin = s.eye;
+    back.attenuation = 0.0f;
+    back.name = "items/kam_implode.wav";
     s.started.push_back(back);
   }
   q3_effects_show(p.effects, snap.server_time, scene);

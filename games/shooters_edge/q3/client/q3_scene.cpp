@@ -10,6 +10,7 @@
 
 #include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
@@ -232,6 +233,9 @@ const Row* same(const std::vector<Row>& list, int32_t entity) {
 }  // namespace
 
 float q3_effect_light_reach(const Q3SceneEffect& e, float pace) {
+  // A kamikaze's light is its ball of fire's: as wide as the ball is.
+  if (e.kind == Q3EffectKind::kamikaze)
+    return q3_kamikaze_look(int32_t(e.age * float(kQ3KamikazeMs))).light;
   const float age = e.age * pace;
   const float lit = age < 0.5f ? 1.0f : age < 1 ? 2.0f * (1.0f - age) : 0.0f;
   return e.light_reach * lit;

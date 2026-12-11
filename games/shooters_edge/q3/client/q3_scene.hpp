@@ -99,6 +99,9 @@ struct Q3SceneFigure {
   // Flips each time the figure is put somewhere at once (a teleporter, a fresh start): a drawer
   // that sees it change stands the figure anew, trailing nothing from before.
   bool jump_mark = false;
+  // ms since it used a medkit (Team Arena shows a cross rising through it for half a second);
+  // -1: none known.
+  int32_t medkit_ms = -1;
   // A player the server sends moving on (a kQ3TrLinearStop line): that line, for a picture drawn
   // past its frame (`q3_scene_run_on`); kind 0 none.
   ge::classic::Q3Trajectory path{};
@@ -172,6 +175,12 @@ enum class Q3EffectKind : uint8_t {
   plum,      // `number`, the score, rises from `at` for the one who scored
   pad_puff,  // a jump pad threw someone from `at`: a puff of smoke there
   tracer,    // a bullet's streak from `at` to `to`, `width` units to each side, one frame
+  // Team Arena's: a kamikaze's blast at `at` (its waves, its sphere and its light); a shot met
+  // an invulnerability sphere at `at`, turned by `angles`; a sphere's holder burst from within
+  // at `at` (the sphere swells, then the body flies apart).
+  kamikaze,
+  shield_hit,
+  juiced,
 };
 // What a burst leaves on the wall it struck.
 enum class Q3Mark : uint8_t { none, hole, bullet, burn, energy };
@@ -197,6 +206,7 @@ struct Q3SceneEffect {
   ge::shooter::Vec3f at{};
   ge::shooter::Vec3f to{};
   ge::shooter::Vec3f facing{};
+  ge::shooter::Vec3f angles{};  // a sphere's hit: how it is turned (pitch, yaw, roll)
 };
 
 struct Q3SceneLine {

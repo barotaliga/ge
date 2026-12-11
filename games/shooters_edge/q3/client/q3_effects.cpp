@@ -21,6 +21,8 @@ namespace gc = ge::classic;
 constexpr int32_t kBurstMs = 600, kBloodMs = 500, kFlashMs = 500;
 constexpr int32_t kGibsMs = 5000, kPlumMs = 4000;
 constexpr int32_t kNoMark = 255;  // a rail's direction byte on a surface that takes none
+constexpr int32_t kShieldHitMs = 1000, kObeliskBlastMs = 600;
+constexpr float kObeliskBlastLift = 64;
 
 // A weapon's burst: the mark and its radius, whether fire balls out, the light and the life.
 struct Burst {
@@ -132,7 +134,57 @@ void from_muzzle(const Q3EffectAsk& ask, Q3LiveEffect& e) {
   e.shown.to = ask.muzzle;
 }
 
+// How far through [from, to) `ms` is, 0..1; below 0 before it.
+float through(int32_t ms, int32_t from, int32_t to) { return float(ms - from) / float(to - from); }
+
+// A part's colour: whole until `fades`, then down to nothing at `ends`.
+float fading(int32_t ms, int32_t fades, int32_t ends) {
+  return ms <= fades ? 1.0f : std::max(0.0f, 1.0f - through(ms, fades, ends));
+}
+
+// When each part of the blast shows, ms, and how many times its model's size it reaches.
+struct Phase {
+  int32_t from, fades, ends;
+  float widest;
+};
+constexpr Phase kFirstWave{0, 1500, kQ3KamikazeFallsBackMs, 15};
+constexpr Phase kSecondWave{kQ3KamikazeFallsBackMs, 2500, kQ3KamikazeMs, 8};
+constexpr int32_t kBallFrom = 250, kBallGone = kQ3KamikazeFallsBackMs + 250;
+constexpr float kBallWidest = 10, kBallLight = 1000;
+constexpr int32_t kJuicedSwellsMs = 3000;
+constexpr float kJuicedWider = 0.3f, kJuicedLower = 0.3f;
+
 }  // namespace
+
+Q3KamikazeLook q3_kamikaze_look(int32_t ms) {
+  Q3KamikazeLook l;
+  const auto wave = [ms](const Phase& p, float& scale, float& fade) {
+    if (ms <= p.from || ms >= p.ends) return;
+    scale = through(ms, p.from, p.ends) * p.widest;
+    fade = fading(ms, p.fades, p.ends);
+  };
+  wave(kFirstWave, l.wave, l.wave_fade);
+  wave(kSecondWave, l.wave2, l.wave2_fade);
+  if (ms > kBallFrom && ms < kBallGone) {
+    const float share = ms < kQ3KamikazeFallsBackMs
+                            ? through(ms, kBallFrom, kQ3KamikazeFallsBackMs)
+                            : 1.0f - through(ms, kQ3KamikazeFallsBackMs, kBallGone);
+    l.ball = share * kBallWidest;
+    l.ball_fade = 1.0f - float(ms) / float(kQ3KamikazeMs);
+    l.ball_share = share;
+    l.light = share * kBallLight;
+  }
+  return l;
+}
+
+Q3JuicedLook q3_juiced_look(int32_t ms) {
+  Q3JuicedLook l;
+  if (ms <= kJuicedSwellsMs) return l;
+  const float swell = through(std::min(ms, kQ3JuicedMs), kJuicedSwellsMs, kQ3JuicedMs);
+  l.wide = 1 + kJuicedWider * swell;
+  l.tall = 1 - kJuicedLower * swell;
+  return l;
+}
 
 void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3LiveEffect>& live) {
   switch (ask.event) {
@@ -186,6 +238,27 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
     case gc::kQ3EvGibPlayer:
       live.push_back(born(Q3EffectKind::gibs, ask, now_ms, kGibsMs));
       break;
+    case gc::kQ3EvKamikaze:
+      live.push_back(born(Q3EffectKind::kamikaze, ask, now_ms, kQ3KamikazeMs));
+      break;
+    case gc::kQ3EvObeliskExplode: {
+      Q3EffectAsk over = ask;
+      over.at.z += kObeliskBlastLift;
+      over.parm = -1;  // in the air: it faces nothing
+      burst(gc::kQ3RocketLauncher, over, now_ms, live);
+      live.back().life_ms = kObeliskBlastMs;
+      live.back().shown.mark = Q3Mark::none;
+      break;
+    }
+    case gc::kQ3EvInvulnerabilityImpact: {
+      Q3LiveEffect hit = born(Q3EffectKind::shield_hit, ask, now_ms, kShieldHitMs);
+      hit.shown.angles = ask.angles;
+      live.push_back(hit);
+      break;
+    }
+    case gc::kQ3EvJuiced:
+      live.push_back(born(Q3EffectKind::juiced, ask, now_ms, kQ3JuicedMs));
+      break;
     case gc::kQ3EvScorePlum:
       if (ask.other >= 0 && ask.other == ask.viewer) {
         Q3LiveEffect plum = born(Q3EffectKind::plum, ask, now_ms, kPlumMs);
@@ -199,6 +272,20 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
 }
 
 void q3_effects_show(std::vector<Q3LiveEffect>& live, int32_t now_ms, Q3Scene& scene) {
+  // A juiced holder bursts as the sphere's swelling ends: its pieces from that moment.
+  const size_t count = live.size();
+  for (size_t k = 0; k < count; ++k) {
+    const Q3LiveEffect& e = live[k];
+    if (e.shown.kind != Q3EffectKind::juiced || !e.listed || now_ms < e.born_ms + e.life_ms ||
+        now_ms < e.born_ms)
+      continue;
+    Q3LiveEffect pieces = e;
+    pieces.shown.kind = Q3EffectKind::gibs;
+    pieces.born_ms = pieces.shown.born_ms = e.born_ms + e.life_ms;
+    pieces.life_ms = kGibsMs;
+    pieces.listed = false;
+    live.push_back(pieces);
+  }
   std::erase_if(live, [now_ms](const Q3LiveEffect& e) {
     return now_ms < e.born_ms || (now_ms >= e.born_ms + e.life_ms && e.listed);
   });
@@ -211,10 +298,13 @@ void q3_effects_show(std::vector<Q3LiveEffect>& live, int32_t now_ms, Q3Scene& s
     e.listed = true;
     scene.effects.push_back(e.shown);
     const float reach = q3_effect_light_reach(e.shown);
+    std::array<float, 3> colour = e.light_colour;
+    if (e.shown.kind == Q3EffectKind::kamikaze)
+      colour = {1, 1, q3_kamikaze_look(now_ms - e.born_ms).ball_share};
     if (reach > 0)
       scene.lights.push_back({.entity = -1,
                               .origin = e.shown.at,
-                              .colour = e.light_colour,
+                              .colour = colour,
                               .reach = reach,
                               .effect = int32_t(scene.effects.size() - 1)});
   }

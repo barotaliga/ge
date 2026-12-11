@@ -191,3 +191,24 @@ TEST(team_arenas_weapons_sound_their_shots_their_ends_their_mines_and_the_chaing
   CHECK(cl::q3_weapon_hum(gc::kQ3Chaingun, false).empty());
   CHECK(cl::q3_wind_down() == "weapons/vulcan/wvulwind.wav");
 }
+
+TEST(team_arena_s_obelisk_and_sphere_are_struck_the_kamikaze_heard_everywhere) {
+  std::multiset<std::string> struck;
+  for (uint32_t roll = 0; roll < 4; roll++) {
+    const auto c = cues(gc::kQ3EvObeliskPain, 0, 0, roll);
+    CHECK(c.size() == 1 && c[0].from == cl::Q3CueFrom::place && c[0].channel == cl::kQ3ChanBody);
+    struck.insert(c[0].name);
+  }
+  // The first file twice as often as each of the others.
+  CHECK(struck.count("items/obelisk_hit_01.wav") == 2 &&
+        struck.count("items/obelisk_hit_02.wav") == 1 &&
+        struck.count("items/obelisk_hit_03.wav") == 1);
+  CHECK(cues(gc::kQ3EvInvulnerabilityImpact, 0, 0, 3)[0].name == "items/invul_impact_03.wav");
+  auto c = cues(gc::kQ3EvKamikaze);
+  CHECK(c.size() == 1 && c[0].name == "items/kam_explode.wav" &&
+        c[0].from == cl::Q3CueFrom::listener);
+  c = cues(gc::kQ3EvJuiced);
+  CHECK(c.size() == 1 && c[0].name == "items/invul_juiced.wav");
+  c = cues(int32_t(gc::kQ3EvUseItem0) + int32_t(gc::kQ3HoldInvulnerability));
+  CHECK(c.size() == 1 && c[0].name == "items/invul_activate.wav");
+}

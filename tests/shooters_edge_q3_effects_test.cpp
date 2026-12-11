@@ -245,3 +245,68 @@ TEST(team_arenas_nail_marks_a_hole_and_its_mine_bursts_as_a_grenade_on_walls_and
     live.clear();
   }
 }
+
+TEST(a_kamikaze_s_waves_ball_and_light_come_and_go_on_its_clock) {
+  Q3KamikazeLook l = q3_kamikaze_look(0);
+  CHECK(l.wave == 0 && l.ball == 0 && l.wave2 == 0 && l.light == 0);
+  l = q3_kamikaze_look(1000);  // the first wave half out, whole; the ball growing
+  CHECK(std::fabs(l.wave - 7.5f) < 1e-4f && l.wave_fade == 1);
+  CHECK(l.ball > 0 && l.ball < 10 && l.light > 0 && l.light < 1000 && l.wave2 == 0);
+  l = q3_kamikaze_look(1750);  // the first wave fading halfway
+  CHECK(std::fabs(l.wave_fade - 0.5f) < 1e-4f);
+  l = q3_kamikaze_look(1999);  // the ball at its widest, its light with it
+  CHECK(l.ball > 9.9f && l.light > 990 && std::fabs(l.ball_fade - (1 - 1999.0f / 3000)) < 1e-4f);
+  l = q3_kamikaze_look(2125);  // falling back in; the second wave out
+  CHECK(std::fabs(l.ball - 5) < 1e-3f && std::fabs(l.ball_share - 0.5f) < 1e-4f);
+  CHECK(l.wave == 0 && l.wave2 > 0 && l.wave2_fade == 1);
+  l = q3_kamikaze_look(2750);
+  CHECK(l.ball == 0 && l.light == 0 && std::fabs(l.wave2 - 6) < 1e-4f);
+  CHECK(std::fabs(l.wave2_fade - 0.5f) < 1e-4f);
+  CHECK(q3_kamikaze_look(3000).wave2 == 0);
+}
+
+TEST(a_juiced_sphere_swells_and_squats_over_its_last_two_seconds) {
+  CHECK(q3_juiced_look(3000).wide == 1 && q3_juiced_look(3000).tall == 1);
+  const Q3JuicedLook l = q3_juiced_look(4000);
+  CHECK(std::fabs(l.wide - 1.15f) < 1e-5f && std::fabs(l.tall - 0.85f) < 1e-5f);
+  CHECK(std::fabs(q3_juiced_look(5000).wide - 1.3f) < 1e-5f);
+}
+
+TEST(team_arena_s_events_leave_a_blast_a_sphere_s_flare_and_a_burst_holder) {
+  std::vector<Q3LiveEffect> live;
+  Q3EffectAsk ask;
+  ask.at = {10, 20, 30};
+  ask.event = gc::kQ3EvKamikaze;
+  q3_effects_start(ask, 1000, live);
+  CHECK(live.size() == 1 && live[0].shown.kind == Q3EffectKind::kamikaze);
+  CHECK(live[0].life_ms == kQ3KamikazeMs);
+  Q3Scene scene;
+  q3_effects_show(live, 2000, scene);  // its ball's light, yellowing white to white
+  CHECK(scene.lights.size() == 1 && scene.lights[0].reach > 0);
+  CHECK(scene.lights[0].colour[0] == 1 && scene.lights[0].colour[2] > 0.4f);
+  live.clear();
+
+  ask.event = gc::kQ3EvObeliskExplode;  // a rocket's ball over its foot, no mark
+  q3_effects_start(ask, 0, live);
+  CHECK(live.size() == 1 && live[0].shown.weapon == gc::kQ3RocketLauncher && live[0].shown.ball);
+  CHECK(live[0].shown.at.z == 94 && live[0].shown.mark == Q3Mark::none);
+  CHECK(live[0].life_ms == 600 && live[0].light_reach == 300);
+  live.clear();
+
+  ask.event = gc::kQ3EvInvulnerabilityImpact, ask.angles = {90, 45, 0};
+  q3_effects_start(ask, 0, live);
+  CHECK(live.size() == 1 && live[0].shown.kind == Q3EffectKind::shield_hit);
+  CHECK(live[0].shown.angles.x == 90 && live[0].shown.angles.y == 45 && live[0].life_ms == 1000);
+  live.clear();
+
+  ask.event = gc::kQ3EvJuiced;
+  q3_effects_start(ask, 0, live);
+  Q3Scene early, late, after;
+  q3_effects_show(live, 4000, early);
+  CHECK(early.effects.size() == 1 && early.effects[0].kind == Q3EffectKind::juiced);
+  q3_effects_show(live, 5000, late);  // its holder bursts as it ends
+  CHECK(late.effects.size() == 1 && late.effects[0].kind == Q3EffectKind::gibs);
+  CHECK(late.effects[0].born_ms == 5000 && late.effects[0].fresh);
+  q3_effects_show(live, 5100, after);
+  CHECK(after.effects.size() == 1 && !after.effects[0].fresh);
+}
