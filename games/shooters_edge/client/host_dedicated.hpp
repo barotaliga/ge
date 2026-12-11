@@ -44,11 +44,14 @@ struct DedicatedHost {
   // `+set fs_basegame <id>`; "" the default.
   std::string_view base_game;
   int port = 27500;
+  // The mod's folder the window plays over the game's base folder (Team Arena's `missionpack`),
+  // passed as `--mod=<folder>`, so the server plays the same files; "" the base game.
+  std::string mod{};
   // The game's matches are its own server's alone (profiles::GameProfile's `module_rules`): the
   // window cannot host one itself, so a missing server program is said and nothing is started.
   bool only = false;
-  // The window's: fills `root`, `base_game` and `only` from the game loaded when a command runs,
-  // since the window switches games without starting again; empty, the fields above stand.
+  // The window's: fills `root`, `base_game`, `mod` and `only` from the game loaded when a command
+  // runs, since the window switches games without starting again; empty, the fields above stand.
   std::function<void(DedicatedHost&)> now{};
 };
 
@@ -65,8 +68,10 @@ void add_dedicated_commands(ge::console::Console& console, const DedicatedHost& 
 // The window's: `sesv` beside it, the state and logs under the player's `prefs` folder
 // (`<prefs>/cli`, `<prefs>/logs`), and the install `*root` and the game `*game` read each time a
 // command runs (`+set fs_basegame q2` for Quake II), so a game switched to hosts its own matches;
-// nothing when there is no prefs folder. Both pointers outlive the console's commands.
+// the mod's folder `*folder` too when it is not the game's base one (`--mod=missionpack`); nothing
+// when there is no prefs folder. The pointers outlive the console's commands.
 void add_window_dedicated(ge::console::Console& console, const std::string& prefs,
-                          const std::string* root, const profiles::GameProfile* const* game);
+                          const std::string* root, const profiles::GameProfile* const* game,
+                          const std::string* folder);
 
 }  // namespace shooters_edge::client
