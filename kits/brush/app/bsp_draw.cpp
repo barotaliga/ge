@@ -1434,7 +1434,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     d.frame_jobs[size_t(kMaxShadowed) * 6 + k] = d.staged.ortho[k];
   // r_raytrace: on, its rays a light, and the bodies they meet (the lamps left out).
   const int bodies = o.raytrace > 0 ? ray_bodies(d.caster_boxes, d.staged.ray_bodies) : 0;
-  set4(d.staged.glow, std::max(o.glow, 0.0), o.raytrace > 0 ? 1 : 0,
+  set4(d.staged.glow, std::max(o.glow, 0.0), std::clamp(o.raytrace, 0, 2),
        std::clamp(o.raytrace_rays, 1, 16), bodies);
   // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
   // for its fog), drawn only when their camera moved.

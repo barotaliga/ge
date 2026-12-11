@@ -166,3 +166,19 @@ contact sheet are written for an agent to read first. `labs play --stdio` (M5c, 
 in `games/fall_line/sim/play.hpp` and `docs/labs.md` § Drive labs) is the engine's playtest
 interface for agents. A game's labs run on the same contract through `ge::lab`: the scaffold's
 `labs/` directory and the `labs` consumer skill.
+
+## Rules learned
+
+Promoted from the lessons (`skill-reflection`): each held once in a real change, now always true.
+
+- A ge lab hashes only what no release or tag moves.
+- The scaffold's sources are formatted in a scaffolded repo, never in this tree.
+- An executable ge runs by path must be put at the build root.
+- A failed read_flat leaves the map empty.
+- A starting game keeps the names the ge add templates use.
+- An edited input log's line numbers are the original file's.
+- A CMake EXISTS check in a game repo sees a file ge just wrote.
+- Never range-for split_lines over a temporary string; hold the text first.
+- A line a player reads is a game's words; the prompt shape is the log's.
+- A key learned on first use belongs to the address it was learned from.
+- A command shared by ge and a game's CLI names the program that ran it.

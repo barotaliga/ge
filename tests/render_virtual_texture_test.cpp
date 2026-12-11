@@ -1,0 +1,230 @@
+// Virtual textures (engine/render/virtual_texture.hpp): the page layout and its refusals, an
+// image's pages with their borders, and on a device a texture read through the page table: the
+// first frame falls back to the last mip, its feedback streams the pages it read and the next
+// frame reads them; a zoom asks finer pages; an atlas too small evicts the pages read longest ago
+// and a page left out still reads its nearest ancestor.
+//
+// ge:summary Tests for virtual textures: layout, borders, feedback, streaming, fallback, eviction
+// ge:keywords test virtual-texture page-table atlas feedback streaming eviction fallback
+// ge:skill render testing
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "gpu/pipeline.hpp"
+#include "gpu/target.hpp"
+#include "gpu_support.hpp"
+#include "render/frame.hpp"
+#include "render/virtual_texture.hpp"
+
+namespace {
+
+constexpr uint32_t kSize = 256;
+
+// Each page one colour: its place in red and green, its mip in blue.
+void fill_by_place(uint32_t mip, uint32_t px, uint32_t py, uint8_t* rgba, uint32_t tile) {
+  for (uint32_t i = 0; i < tile * tile; ++i) {
+    rgba[i * 4 + 0] = static_cast<uint8_t>(px * 32);
+    rgba[i * 4 + 1] = static_cast<uint8_t>(py * 32);
+    rgba[i * 4 + 2] = static_cast<uint8_t>(mip * 60);
+    rgba[i * 4 + 3] = 255;
+  }
+}
+
+struct Rig {
+  ge::render::VirtualTexture vt;
+  wgpu::BindGroupLayout view_layout;
+  wgpu::Buffer view;
+  wgpu::BindGroup view_group;
+  wgpu::RenderPipeline pipeline;
+  ge::gpu::Target target;
+};
+
+std::unique_ptr<Rig> make_rig(ge::gpu::Device& d, uint32_t tiles) {
+  auto rig = std::make_unique<Rig>();
+  ge::render::VirtualTextureDesc desc;
+  desc.width = desc.height = 1024;
+  desc.page = 128;
+  desc.border = 4;
+  desc.atlas_tiles_x = desc.atlas_tiles_y = tiles;
+  desc.lod_bias = 0.5f;  // a read whose footprint is exactly a mip's texel stays on that mip
+  const uint32_t tile = desc.page + 2 * desc.border;
+  std::string why;
+  const bool made = rig->vt.create(
+      d, desc,
+      [tile](uint32_t mip, uint32_t px, uint32_t py, uint8_t* rgba) {
+        fill_by_place(mip, px, py, rgba, tile);
+      },
+      "test.vt", &why);
+  CHECK(made);
+  if (!made) return nullptr;
+  rig->view_layout = ge::render::make_layout(d, "test.vt.view", {ge::render::Slot::uniform},
+                                             wgpu::ShaderStage::Vertex);
+  rig->view = ge::render::make_buffer(d, "test.vt.view", 16, wgpu::BufferUsage::Uniform);
+  rig->view_group = ge::render::make_group(d, "test.vt.view", rig->view_layout, {rig->view});
+  const std::string text = rig->vt.wgsl(1, true);  // the debug view: a window of it
+  const wgpu::ShaderModule m = ge::gpu::create_shader(d, text, "test.vt");
+  wgpu::ColorTargetState target{};
+  target.format = wgpu::TextureFormat::RGBA8Unorm;
+  wgpu::FragmentState fragment{};
+  fragment.module = m;
+  fragment.entryPoint = "vt_view_fs";
+  fragment.targetCount = 1;
+  fragment.targets = &target;
+  wgpu::RenderPipelineDescriptor pd{};
+  pd.layout = ge::render::make_pipeline_layout(d, "test.vt", {rig->view_layout, rig->vt.layout()});
+  pd.vertex.module = m;
+  pd.vertex.entryPoint = "vt_view_vs";
+  pd.fragment = &fragment;
+  rig->pipeline = d.device.CreateRenderPipeline(&pd);
+  rig->target = ge::gpu::create_target(d, "test.vt", kSize, kSize);
+  return rig;
+}
+
+// One frame showing uv0..uv1 across the target; its feedback back before it returns.
+ge::gpu::Image frame(ge::gpu::Device& d, Rig& rig, float u0, float v0, float u1, float v1) {
+  const float uv[4] = {u0, v0, u1, v1};
+  d.queue.WriteBuffer(rig.view, 0, uv, sizeof uv);
+  wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+  rig.vt.begin(e);
+  wgpu::RenderPassColorAttachment colour{};
+  colour.view = rig.target.view;
+  colour.loadOp = wgpu::LoadOp::Clear;
+  colour.storeOp = wgpu::StoreOp::Store;
+  wgpu::RenderPassDescriptor rp{};
+  rp.colorAttachmentCount = 1;
+  rp.colorAttachments = &colour;
+  wgpu::RenderPassEncoder pass = e.BeginRenderPass(&rp);
+  pass.SetPipeline(rig.pipeline);
+  pass.SetBindGroup(0, rig.view_group);
+  pass.SetBindGroup(1, rig.vt.group());
+  pass.Draw(3);
+  pass.End();
+  rig.vt.end(d, e);
+  wgpu::CommandBuffer commands = e.Finish();
+  d.queue.Submit(1, &commands);
+  rig.vt.after_submit(d);
+  ge::gpu::Image img = ge::gpu::read_now(d, rig.target);
+  rig.vt.wait_feedback(d);
+  return img;
+}
+
+bool pixel_is(const ge::gpu::Image& img, uint32_t x, uint32_t y, int r, int g, int b) {
+  if (img.rgba.size() != size_t{kSize} * kSize * 4) return false;
+  const uint8_t* p = &img.rgba[(size_t{y} * kSize + x) * 4];
+  const bool ok = std::abs(p[0] - r) <= 1 && std::abs(p[1] - g) <= 1 && std::abs(p[2] - b) <= 1;
+  if (!ok)
+    std::fprintf(stderr, "pixel (%u, %u) is %d %d %d, not %d %d %d\n", x, y, p[0], p[1], p[2], r, g,
+                 b);
+  return ok;
+}
+
+}  // namespace
+
+TEST(the_layout_counts_every_mips_pages_and_refuses_odd_sizes) {
+  ge::render::VirtualTextureDesc d;
+  d.width = d.height = 1024;
+  d.page = 128;
+  const ge::render::VtLayout l = ge::render::vt_layout(d);
+  CHECK(l.mips == 4);
+  CHECK(l.pages == 64 + 16 + 4 + 1);
+  CHECK(l.first.size() == 4 && l.first[3] == 84);
+  CHECK(l.tile == 136);
+  d.width = 2048;  // 16 x 8 pages: the last mip is one page, 2 x 1 above it
+  const ge::render::VtLayout wide = ge::render::vt_layout(d);
+  CHECK(wide.mips == 5 && wide.pages_x[3] == 2 && wide.pages_y[3] == 1 && wide.pages_y[4] == 1);
+  std::string why;
+  d.width = 384;  // three pages across
+  CHECK(ge::render::vt_layout(d, &why).mips == 0);
+  CHECK(why.find("power of two") != std::string::npos);
+  d.width = 1000;
+  CHECK(ge::render::vt_layout(d, &why).mips == 0);
+  CHECK(why.find("whole number of pages") != std::string::npos);
+}
+
+TEST(an_images_pages_carry_their_neighbours_texels_as_a_border) {
+  std::vector<uint8_t> rgba(size_t{256} * 256 * 4);
+  for (uint32_t y = 0; y < 256; ++y) {
+    for (uint32_t x = 0; x < 256; ++x) {
+      uint8_t* p = &rgba[(size_t{y} * 256 + x) * 4];
+      p[0] = static_cast<uint8_t>(x);
+      p[1] = static_cast<uint8_t>(y);
+      p[2] = 7;
+      p[3] = 255;
+    }
+  }
+  auto image = std::make_shared<ge::render::VtImage>(ge::render::vt_image(256, 256, rgba));
+  CHECK(image->mips.size() == 9);
+  CHECK(image->mips[8].size() == 4);
+  ge::render::VirtualTextureDesc d;
+  d.width = d.height = 256;
+  d.page = 128;
+  d.border = 4;
+  std::vector<uint8_t> tile(size_t{136} * 136 * 4);
+  auto at = [&](uint32_t i, uint32_t j) { return &tile[(size_t{j} * 136 + i) * 4]; };
+  ge::render::vt_fill(image, d)(0, 1, 0, tile.data());
+  CHECK(at(0, 4)[0] == 124 && at(0, 4)[1] == 0);  // the left border: the page to the left's
+  CHECK(at(4, 0)[0] == 128 && at(4, 0)[1] == 0);  // above the top edge: clamped to row 0
+  CHECK(at(135, 4)[0] == 255);                    // past the right edge: clamped
+  CHECK(at(10, 20)[0] == 134 && at(10, 20)[1] == 16);
+  d.wrap = true;
+  ge::render::vt_fill(image, d)(0, 0, 0, tile.data());
+  CHECK(at(0, 4)[0] == 252);  // wrapped from the far side
+  CHECK(at(4, 0)[1] == 252);
+}
+
+TEST(a_frame_falls_back_then_streams_the_pages_it_read) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  auto rig = make_rig(*d, 8);
+  if (!rig) return;
+  CHECK(rig->vt.stats().resident == 1);
+  // The whole texture on 256 pixels: mip 2 (2 x 2 pages); only the last mip is in.
+  ge::gpu::Image img = frame(*d, *rig, 0, 0, 1, 1);
+  CHECK(pixel_is(img, 64, 64, 0, 0, 180));
+  CHECK(pixel_is(img, 192, 192, 0, 0, 180));
+  CHECK(rig->vt.update(*d, 16) == 4);
+  CHECK(rig->vt.stats().requested == 4);
+  CHECK(rig->vt.stats().missing == 0);
+  CHECK(rig->vt.resident(2, 1, 1));
+  CHECK(!rig->vt.resident(1, 0, 0));
+  img = frame(*d, *rig, 0, 0, 1, 1);
+  CHECK(pixel_is(img, 64, 64, 0, 0, 120));
+  CHECK(pixel_is(img, 192, 64, 32, 0, 120));
+  CHECK(pixel_is(img, 64, 192, 0, 32, 120));
+  CHECK(rig->vt.update(*d, 16) == 0);  // nothing new asked
+
+  // A quarter of it on 256 pixels: mip 0, pages 2 and 3 each way, first read from mip 2.
+  img = frame(*d, *rig, 0.25f, 0.25f, 0.5f, 0.5f);
+  CHECK(pixel_is(img, 64, 64, 0, 0, 120));
+  CHECK(rig->vt.update(*d, 16) == 4);
+  img = frame(*d, *rig, 0.25f, 0.25f, 0.5f, 0.5f);
+  CHECK(pixel_is(img, 64, 64, 64, 64, 0));
+  CHECK(pixel_is(img, 192, 192, 96, 96, 0));
+  CHECK(rig->vt.stats().uploads == 9);
+  CHECK(d->errors.load() == 0);
+}
+
+TEST(a_small_atlas_evicts_the_pages_read_longest_ago) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  auto rig = make_rig(*d, 2);  // four tiles: the last mip's and three more
+  if (!rig) return;
+  frame(*d, *rig, 0, 0, 1, 1);
+  CHECK(rig->vt.update(*d, 16) == 3);
+  CHECK(rig->vt.stats().missing == 1);
+  ge::gpu::Image img = frame(*d, *rig, 0, 0, 1, 1);
+  CHECK(!rig->vt.resident(2, 0, 0));        // the largest page number goes first: (0, 0) waits
+  CHECK(pixel_is(img, 64, 64, 0, 0, 180));  // left out: its ancestor, the last mip
+  CHECK(pixel_is(img, 192, 192, 32, 32, 120));
+  CHECK(rig->vt.update(*d, 16) == 0);  // every tile holds a page this frame read
+  frame(*d, *rig, 0.25f, 0.25f, 0.5f, 0.5f);
+  CHECK(rig->vt.update(*d, 16) == 3);  // mip 2's pages, not read now, make room
+  CHECK(rig->vt.stats().evictions == 3);
+  CHECK(rig->vt.stats().resident == 4);
+  CHECK(d->errors.load() == 0);
+}

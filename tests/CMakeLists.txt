@@ -264,10 +264,13 @@ add_test(NAME assets_check COMMAND assets check --root=${PROJECT_SOURCE_DIR})
 # The labs are cut into GE_LABS_SHARDS slices (labs_smoke_1 ... labs_smoke_N, every Nth lab
 # each), so a parallel ctest runs them side by side; together they run every lab once.
 set(GE_LABS_SHARDS 12 CACHE STRING "How many CTest cases the labs' smoke pass is split into")
+# Each slice writes its labs' wall times to lab-times/<slice>.tsv (CI keeps the folder as an
+# artifact): which labs the smoke pass spends its minutes on.
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/lab-times)
 foreach(i RANGE 1 ${GE_LABS_SHARDS})
   set(name labs_smoke_${i})
   add_test(NAME ${name} COMMAND labs --all --smoke --repeat=2 --quiet --shard=${i}/${GE_LABS_SHARDS}
-    --out=${PROJECT_BINARY_DIR}/previews
+    --out=${PROJECT_BINARY_DIR}/previews --timing=${PROJECT_BINARY_DIR}/lab-times/${name}.tsv
     --check-digests=${PROJECT_SOURCE_DIR}/tests/digests)
   # From the repository's root, where a lab finds its golden images (gpu-capture). With the GPU
   # in, the software driver's worker threads keep allocations past exit (as in the gpu_ tests).

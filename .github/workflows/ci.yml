@@ -416,6 +416,15 @@ jobs:
       - name: ctest
         if: runner.os != 'Linux' || runner.arch != 'X64'
         run: ctest --preset ${{ matrix.preset }}
+      # Each labs_smoke slice's per-lab wall times (tests/CMakeLists.txt, `labs --timing`): which
+      # labs the smoke pass spends the row's minutes on. Kept even when the row fails.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-times-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}${{ matrix.quarter && format('-{0}', matrix.quarter) || '' }}
+          path: build/${{ matrix.preset }}/lab-times
+          retention-days: 30
+          if-no-files-found: ignore
 
   # Linux GCC, compile only, on every queued group that changes more than prose, `skip-ci`
   # included: the release preset with the tree's -Werror, through main's compiler cache (all of
