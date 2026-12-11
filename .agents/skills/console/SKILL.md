@@ -86,3 +86,23 @@ built from the charset's atlases; `tests/ui_charset_font_test.cpp`). A `ConsoleS
 by the caller wins over it. A pixel charset draws at a whole multiple of its grid, so it can stand
 taller than the style's text size: `draw_console` sizes its rows from the font's drawn height,
 never from the style alone.
+
+## Rules learned
+
+Promoted from the lessons (`skill-reflection`): each held once in a real change, now always true.
+
+- `Args::rest` keeps the quotes the player typed; take a[1] for one quoted argument.
+- Only a button takes a +; tell a player the bare command.
+- A shared cvar takes its default from the game's settings, and its words follow.
+- A config feature lands with a player in the corpus that uses it.
+- A game wraps an engine command by keeping its fn, not by copying its body.
+- A meta-cvar sets values under the explicit ones; a set outside code is explicit.
+- A series' one config saves each setting with its value outside the loaded game.
+- A cvar lives at the layer of everything that reads it; a game extends the engine's struct.
+- A game's setting whose values mean other things binds an override field, not a synonym.
+- A game's own command is our command under our name, the game's spelling a layer synonym.
+- `msg_trigger` fires only on lines the game feeds it, each with its level.
+- A Quake mod's default.cfg in its pack runs as what it adds; its quake.rc gives only the title's demos.
+- A saved setting is written by its name, so a gone name leaves the next save.
+- A preset command takes a word of its own by being wrapped, not by growing the engine's.
+- A cvar added in code is a number unless its spec says text, and a fallback reader comes last.
