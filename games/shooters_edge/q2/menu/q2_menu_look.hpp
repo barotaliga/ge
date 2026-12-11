@@ -12,6 +12,10 @@
 //   the middle;
 // - CREDITS scrolling its lines up from the window's foot, 25 px a second, centred, over again
 //   once the last has gone; QUIT the game's quit picture alone in the middle;
+// - START SERVER centred on the game's rows (two picks, four typed boxes 18 px apart, the actions
+//   from 24 px right of the middle), no banner; DEATHMATCH FLAGS centred, no banner, its number
+//   ("dmflags = N") on the foot; the ADDRESS BOOK a 30-cell box a server, 18 px apart, from 142 px
+//   left of the middle and 58 px above it;
 // - every page over the game faded, dithered in the software renderer's look (a pixel in four
 //   left), and the window's foot an 8 px black band, the bar a status line would stand on.
 //
@@ -19,7 +23,7 @@
 //
 // ge:summary Quake II's menu pages drawn in their own places, banners, rows, credits and quit
 // ge:keywords q2-menu quake-ii menu look layout banner rows cursor credits quit dither fade
-// ge:keywords status-bar load save game multiplayer classic-pages
+// ge:keywords status-bar load save game multiplayer classic-pages start-server address-book dmflags
 // ge:skill ui
 // ge:test tests/shooters_edge_q2_menu_look_test.cpp
 #pragma once
@@ -33,6 +37,10 @@ namespace shooters_edge::menu {
 
 // The hook Quake II's table hands the menu.
 const ClassicPages& q2_classic_pages();
+
+// The `dmflags` number the rows of DEATHMATCH FLAGS (page `gameflags`) make as they stand
+// (q2_pages.cpp).
+int q2_dmflags(const ge::ui::Page& page);
 
 // The credits' lines in order, a heading's starting with `+` (q2_credits.cpp).
 std::span<const std::string_view> q2_credits();

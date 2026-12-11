@@ -87,8 +87,10 @@ struct Entry {                 // NOLINT(clang-analyzer-optin.performance.Paddin
   std::span<const Choice> choices = {};  // choice
   double min = 0, max = 1, step = 0.1;   // slider
   std::string_view unit = {};            // slider
-  int bit = -1;           // toggle: the one bit of the cvar's number it reads and writes (-1 none)
-  bool inverted = false;  // toggle: on writes 0 (or clears the bit)
+  // A toggle: the one bit of the cvar's number it reads and writes (-1 none); a choice: the
+  // lowest of the bits that hold its value (as many as its highest value takes).
+  int bit = -1;
+  bool inverted = false;       // toggle: on writes 0 (or clears the bit)
   std::string_view bind = {};  // a key row: the command a key is bound to (shown as its keys)
   // A choice of video modes: `choices` (one: the windowed row) then each mode of the cvar this
   // names (`vid_modelist`, words apart), and the choice's number written (0 windowed, N mode N).

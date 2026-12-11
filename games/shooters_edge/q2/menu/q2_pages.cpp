@@ -21,6 +21,8 @@
 //   the rail trail, screen, crosshair, remix, ruleset, server) on MORE OPTIONS; DOWNLOAD
 //   OPTIONS opens from PLAYER SETUP, as in the game. A key
 //   row shows its keys as "a or b", "???" with none (`Entry::bind`).
+// - START SERVER is built from Quake's hosting rows: the game's in its order and words, the rest
+//   on `hostmore` (START writes both); the address book types nine servers, the rest on the next.
 // - ESCAPE in a level opens the compact in-game page `game` (`MenuTable::in_level`).
 // - Every row whose setting the game does not have yet is dimmed by its `needs`, so it lights up
 //   the day the setting is registered.
@@ -33,6 +35,8 @@
 // ge:keywords in-game-page skill easy medium hard nightmare
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_test.cpp
+#include <cstdlib>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -155,17 +159,17 @@ constexpr Entry skill(std::string_view id, std::string_view text, std::string_vi
   return {
       .page = "single", .id = id, .text = text, .line = line, .needs = "newgame", .closes = true};
 }
-// A row of the address book: server `id` (`adr0`..`adr15`), its address shown beside it
-// (main_menu.cpp), typed in the console.
-constexpr Entry book(std::string_view id) {
-  return {.page = "addresses",
+// A row of the address book: server `id` (`adr0`..`adr15`), its address typed in the row's box.
+constexpr Entry book(std::string_view page, std::string_view id) {
+  return {.page = page,
           .id = id,
-          .text = id,
-          .hint = "A server JOIN A GAME always asks. Type it in the console: adr0 host:port.",
-          .line = "toggleconsole",
+          .kind = ItemKind::text,
+          .hint = "A server JOIN A GAME always asks: host:port.",
           .needs = id,
-          .closes = true};
+          .target = Target::client};
 }
+// The teams a deathmatch plays in, two bits of `dmflags` from the sixth.
+constexpr Choice kTeams[] = {{"disabled", "0"}, {"by skin", "1"}, {"by model", "2"}};
 constexpr Entry back(std::string_view page) {
   return {.page = page, .id = "back", .text = "back", .kind = ItemKind::back};
 }
@@ -227,24 +231,27 @@ constexpr Entry kQ2[] = {
      .needs = "ranked"},
     back("multimore"),
 
-    // The address book: the servers JOIN A GAME asks besides the LAN and the masters.
-    book("adr0"),
-    book("adr1"),
-    book("adr2"),
-    book("adr3"),
-    book("adr4"),
-    book("adr5"),
-    book("adr6"),
-    book("adr7"),
-    book("adr8"),
-    book("adr9"),
-    book("adr10"),
-    book("adr11"),
-    book("adr12"),
-    book("adr13"),
-    book("adr14"),
-    book("adr15"),
+    // The address book: the servers JOIN A GAME asks besides the LAN and the masters, nine on
+    // the page as in the game, the rest on the next.
+    book("addresses", "adr0"),
+    book("addresses", "adr1"),
+    book("addresses", "adr2"),
+    book("addresses", "adr3"),
+    book("addresses", "adr4"),
+    book("addresses", "adr5"),
+    book("addresses", "adr6"),
+    book("addresses", "adr7"),
+    book("addresses", "adr8"),
+    opens("addresses", "more", "more...", "moreaddresses"),
     back("addresses"),
+    book("moreaddresses", "adr9"),
+    book("moreaddresses", "adr10"),
+    book("moreaddresses", "adr11"),
+    book("moreaddresses", "adr12"),
+    book("moreaddresses", "adr13"),
+    book("moreaddresses", "adr14"),
+    book("moreaddresses", "adr15"),
+    back("moreaddresses"),
 
     // The deathmatch flags.
     flag("falling", "falling damage", 3, true),
@@ -256,9 +263,19 @@ constexpr Entry kQ2[] = {
     flag("farthest", "spawn farthest", 9),
     flag("samemap", "same map", 5),
     flag("respawn", "force respawn", 10),
+    {.page = "gameflags",
+     .id = "teams",
+     .text = "teamplay",
+     .kind = ItemKind::choice,
+     .needs = "dmflags",
+     .target = Target::server,
+     .choices = kTeams,
+     .bit = 6},
+    flag("exit", "allow exit", 12),
     flag("infinite", "infinite ammo", 13),
     flag("fixedfov", "fixed FOV", 15),
     flag("quaddrop", "quad drop", 14),
+    flag("friendly", "friendly fire", 8, true),
     back("gameflags"),
 
     // player setup.
@@ -546,6 +563,8 @@ constexpr PageTitle kQ2Pages[] = {
     {"credits", ""},
     {"addresses", "Address Book"},
     {"host", "Start Server"},
+    {"hostmore", "More Server Options"},
+    {"moreaddresses", "More Addresses"},
     {"gameflags", "Deathmatch Flags"},
     {"setup", "Player Setup"},
     {"ranked", "RANKED GAME"},
@@ -573,11 +592,61 @@ constexpr PageTitle kQ2Pages[] = {
     {"game", ""},
 };
 
-// The pages Quake II's rows above replace whole; every other page keeps Quake's rows.
+// The pages Quake II's rows above replace whole, and START SERVER (built from Quake's rows
+// below); every other page keeps Quake's rows.
 bool own_page(std::string_view page) {
+  if (page == "host") return true;
   for (const Entry& e : kQ2)
-    if (e.page == page) return page != "host";  // START SERVER keeps Quake's rows, flags added
+    if (e.page == page) return true;
   return false;
+}
+
+// START SERVER: Quake's rows the game had, in its order and words, the flags page, BEGIN; the
+// rest of Quake's (skill, bots, lobby, password, pure, listed, the server program) on the page
+// under it, which START writes too. Episode and level are Quake's own, teamplay is a flag here.
+struct HostRow {
+  std::string_view id, text, page = "host";
+};
+constexpr HostRow kHostRows[] = {
+    {"map", "initial map"},
+    {"deathmatch", "rules"},
+    {"timelimit", "time limit"},
+    {"fraglimit", "frag limit"},
+    {"maxclients", "max players"},
+    {"sv_hostname", "hostname"},
+    {"dmflags", ""},
+    {"start", "begin"},
+    {"more", ""},
+    {"back", ""},
+    {"skill", "skill", "hostmore"},
+    {"sv_bots", "bots", "hostmore"},
+    {"sv_lobby", "lobby", "hostmore"},
+    {"sv_password", "password", "hostmore"},
+    {"sv_pure", "pure server", "hostmore"},
+    {"sv_public", "listed", "hostmore"},
+    {"server", "server", "hostmore"},
+    {"stop", "stop your server", "hostmore"},
+    {"back", "", "hostmore"},
+};
+
+void add_host_rows(std::vector<Entry>& out) {
+  for (const HostRow& r : kHostRows) {
+    if (r.id == "dmflags") {
+      out.push_back(opens("host", "dmflags", "deathmatch flags", "gameflags", "dmflags"));
+    } else if (r.id == "more") {
+      out.push_back(opens("host", "more", "more...", "hostmore"));
+    } else if (r.id == "back") {
+      out.push_back(back(r.page));
+    } else {
+      for (const Entry& e : entries())
+        if (e.page == "host" && e.id == r.id) {
+          Entry row = e;
+          row.page = r.page;
+          row.text = r.text;
+          out.push_back(row);
+        }
+    }
+  }
 }
 
 // LOAD: the autosave a level start writes, a gap, then the fifteen a player saves to; SAVE: those
@@ -589,15 +658,28 @@ constexpr std::span<const std::string_view> kQ2Save = std::span(kQ2Load).subspan
 
 }  // namespace
 
+int q2_dmflags(const ge::ui::Page& page) {
+  int flags = 0;
+  for (const Entry& e : kQ2) {
+    const ge::ui::Item* it = e.page == "gameflags" && e.bit >= 0 ? page.find(e.id) : nullptr;
+    if (it == nullptr) continue;
+    if (e.kind == ItemKind::choice) {
+      if (it->choice >= 0 && static_cast<size_t>(it->choice) < e.choices.size())
+        flags |= std::atoi(std::string(e.choices[static_cast<size_t>(it->choice)].value).c_str())
+                 << e.bit;
+    } else if (it->on != e.inverted) {
+      flags |= 1 << e.bit;
+    }
+  }
+  return flags;
+}
+
 const MenuTable& q2_menu() {
   static const std::vector<Entry> rows = [] {
     std::vector<Entry> out(std::begin(kQ2), std::end(kQ2));
-    for (const Entry& e : entries()) {
-      if (own_page(e.page)) continue;
-      if (e.page == "host" && e.id == "start")  // the flags page before START
-        out.push_back(opens("host", "dmflags", "deathmatch flags...", "gameflags", "dmflags"));
-      out.push_back(e);
-    }
+    add_host_rows(out);
+    for (const Entry& e : entries())
+      if (!own_page(e.page)) out.push_back(e);
     return out;
   }();
   static const MenuTable table{.pages = kQ2Pages,

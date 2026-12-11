@@ -251,11 +251,12 @@ constexpr float kPlateX = 84, kPlateCursorX = 58, kPlaqueX = 16, kPlateTall = 32
 
 // Quake II's banner over each page that has one.
 constexpr std::pair<std::string_view, std::string_view> kBanners[] = {
-    {"single", "m_banner_game"},        {"multi", "m_banner_multiplayer"},
-    {"host", "m_banner_start_server"},  {"setup", "m_banner_plauer_setup"},
-    {"options", "m_banner_options"},    {"video", "m_banner_video"},
-    {"load", "m_banner_load_game"},     {"save", "m_banner_save_game"},
-    {"controls", "m_banner_customize"}, {"servers", "m_banner_join_server"},
+    {"single", "m_banner_game"},           {"multi", "m_banner_multiplayer"},
+    {"host", "m_banner_start_server"},     {"setup", "m_banner_plauer_setup"},
+    {"options", "m_banner_options"},       {"video", "m_banner_video"},
+    {"load", "m_banner_load_game"},        {"save", "m_banner_save_game"},
+    {"controls", "m_banner_customize"},    {"servers", "m_banner_join_server"},
+    {"addresses", "m_banner_addressbook"},
 };
 
 // A root row's own plate, or empty: the rows Quake II's main menu has words for.
