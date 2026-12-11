@@ -20,7 +20,6 @@
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
 
-
 namespace ge::classic::look {
 
 namespace ba = ge::brush::app;
@@ -418,4 +417,3 @@ std::vector<float> gamma_grade(std::vector<float> table, double gamma) {
 }
 
 }  // namespace ge::classic::look
-

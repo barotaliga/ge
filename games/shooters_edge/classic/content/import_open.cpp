@@ -18,12 +18,12 @@
 #include <string>
 
 #include "assets/sha256.hpp"
+#include "shooters_edge/classic/content/import_internal.hpp"
 #include "vfs/disc.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zip.hpp"
-#include "shooters_edge/classic/content/import_internal.hpp"
 
 namespace ge::classic::content {
 

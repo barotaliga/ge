@@ -11,7 +11,6 @@
 // ge:test tests/classic_look_test.cpp
 #include "shooters_edge/classic/app/look_internal.hpp"
 
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -22,7 +21,6 @@
 #include "brush/map_fog.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
-
 
 namespace ge::classic::look {
 
@@ -423,7 +421,6 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
   };
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
-
 
 }  // namespace detail::look
 

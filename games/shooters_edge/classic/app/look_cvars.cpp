@@ -10,7 +10,6 @@
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/app/look_internal.hpp"
 
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -21,7 +20,6 @@
 #include "brush/map_fog.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
-
 
 namespace ge::classic::look {
 
@@ -35,7 +33,6 @@ void bind_setting(gc::Cvars& cv, const gc::CvarSpec& spec, bool* field) { bind(c
 void bind_setting(gc::Cvars& cv, const gc::CvarSpec& spec, std::string* field) {
   bind(cv, spec, field);
 }
-
 
 void add_cvars(ge::console::Console& con, Picture& picture) {
   auto& cv = con.cvars();
