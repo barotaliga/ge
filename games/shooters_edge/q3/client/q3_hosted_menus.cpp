@@ -214,6 +214,7 @@ void draw(void* menus, ge::ui::DrawList& list, int width, int height, double t) 
     say(m, "The mod's own menus stopped: " + m.ui.fault);
     return;
   }
+  m.art.seconds = 0.001 * m.clock_ms;  // the menus' pictures move on their own clock
   draw_q3_cgame_frame(list, m.figures, m.art, q3_ui_module(m.ui), m.frame);
   hand_over(m);
 }

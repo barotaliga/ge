@@ -187,6 +187,7 @@ void run(gl::Lab& lab) {
       return;
     }
     int missing = 0;
+    art.seconds = 0.001 * now;
     const gl::Picture pic = draw(art, figures, u, frame, 640, 480, missing);
     size_t things = 0;
     for (const client::Q3CgameScene& s : frame.scenes) things += s.things.size();
