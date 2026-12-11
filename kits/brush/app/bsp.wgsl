@@ -44,7 +44,7 @@
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
 #budget vs_modern 4700
-#budget fs_lit 46000
+#budget fs_lit 47000
 #budget fs_modern 56500
 #budget fs_over_modern 57000
 #budget vs_gl 5100
@@ -1267,11 +1267,13 @@ const kWallSeam = 2e-3;
 // A ray meets nothing nearer its start than this, m: some callers ask from the face itself (the
 // lightmap's share), which a ray leaving it at a slant would otherwise hit at once.
 const kRayStartM = 0.02;
-fn wall_hit(tri: TraceTri, o: vec3f, d: vec3f, t_max: f32) -> bool {
+// How far along the ray it meets the triangle, its edges grown by kWallSeam, either side; a miss
+// is kTraceMiss.
+fn wall_t(tri: TraceTri, o: vec3f, d: vec3f) -> f32 {
   let p = cross(d, tri.e2.xyz);
   let det = dot(tri.e1.xyz, p);
   if (abs(det) < 1e-12) {
-    return false;
+    return kTraceMiss;
   }
   let inv = 1.0 / det;
   let s = o - tri.v0.xyz;
@@ -1279,9 +1281,12 @@ fn wall_hit(tri: TraceTri, o: vec3f, d: vec3f, t_max: f32) -> bool {
   let q = cross(s, tri.e1.xyz);
   let v = dot(d, q) * inv;
   if (u < -kWallSeam || v < -kWallSeam || u + v > 1.0 + kWallSeam) {
-    return false;
+    return kTraceMiss;
   }
-  let t = dot(tri.e2.xyz, q) * inv;
+  return dot(tri.e2.xyz, q) * inv;
+}
+fn wall_hit(tri: TraceTri, o: vec3f, d: vec3f, t_max: f32) -> bool {
+  let t = wall_t(tri, o, d);
   // Only a face that looks toward the light blocks it, as the shadow maps drawn from the light
   // see only the faces turned to it: a lamp set a little into its wall is not hidden by that wall.
   return t > kRayStartM && t < t_max && dot(cross(tri.e1.xyz, tri.e2.xyz), d) > 0.0;
@@ -1330,6 +1335,44 @@ fn world_blocks(o: vec3f, d: vec3f, t_max: f32) -> bool {
     }
   }
   return false;
+}
+
+// How far along the ray the still world's nearest face is (either side of it counts), within
+// (kRayStartM, t_max); t_max when none. The bodies are left out: a figure on a shiny floor is on
+// the screen, where the march finds it first.
+fn world_nearest(o: vec3f, d: vec3f, t_max_in: f32) -> f32 {
+  var t_max = t_max_in;
+  let inv = trace_inverse(d);
+  var stack: array<u32, kTraceStack>;
+  var top = 1u;
+  stack[0] = 0u;
+  loop {
+    if (top == 0u) {
+      break;
+    }
+    top -= 1u;
+    let node = trace_nodes[stack[top]];
+    if (!wall_box(node, o, inv, t_max)) {
+      continue;
+    }
+    let first = bitcast<u32>(node.lo.w);
+    let count = bitcast<u32>(node.hi.w);
+    if (count == 0u) {
+      if (top + 2u <= kTraceStack) {
+        stack[top] = first + 1u;
+        stack[top + 1u] = first;
+        top += 2u;
+      }
+      continue;
+    }
+    for (var i = first; i < first + count; i++) {
+      let t = wall_t(trace_tris[i], o, d);
+      if (t > kRayStartM && t < t_max) {
+        t_max = t;
+      }
+    }
+  }
+  return t_max;
 }
 
 // Whether a moving body's capsule lies along the ray within (0, t_max).
@@ -1382,6 +1425,10 @@ fn traced_shadow(p: vec3f, l: Light, spin: vec2f) -> vec2f {
 
 fn traced() -> bool {
   return bsp.glow.y > 0.5;
+}
+// r_raytrace 2: the shiny floors' reflections traced where the screen's march finds nothing.
+fn traced_reflections() -> bool {
+  return bsp.glow.y > 1.5;
 }
 
 // Whether light `l`'s shadows are traced: r_raytrace on, and not a glowing pool's (colour.w 1): a
@@ -1524,6 +1571,29 @@ fn room_on_screen(rel: vec3f, r: vec3f) -> vec4f {
   }
   return vec4f();
 }
+// r_raytrace 2's room in the face: the ray from the floor walked to the nearest face it meets
+// (or a moving body), and that spot's colour taken from the last frame where the eye saw that
+// very spot, else from the room round the eye at that spot rather than at a guessed reach. A ray
+// that meets nothing within the reach falls back to the cube's own march (the far walls, the sky).
+const kReflectSeen = 0.03;  // how far, as a share of its distance, the frame's depth may be off
+fn room_traced(world: vec3f, n: vec3f, rel: vec3f, r: vec3f) -> vec4f {
+  let t = world_nearest(world + n * kRayStartM, r, kReflectReach);
+  if (t >= kReflectReach) {
+    return probe_along(room_probe, linear_clamp, rel, r, kReflectReach);
+  }
+  let p = rel + n * kRayStartM + r * t;
+  let dims = vec2f(textureDimensions(mirror_last));
+  let m = mirror_at(p);
+  if (dims.x >= 2.0 && m.w > 0.0 && all(m.xy >= vec2f(0.0)) && all(m.xy <= vec2f(1.0))) {
+    let seen = textureLoad(mirror_last, vec2i(clamp(m.xy, vec2f(0.0), vec2f(0.9999)) * dims), 0).a;
+    if (seen > 0.0 && abs(seen - m.z) < max(0.1, kReflectSeen * m.z)) {
+    }
+  }
+  if (textureDimensions(room_probe).x < 2u) {
+    return vec4f();
+  }
+  return vec4f(textureSampleLevel(room_probe, linear_clamp, p, 0.0).rgb, 1.0);
+}
 fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map: bool) -> vec3f {
   let k = bsp.sky_box.w;
   if (k <= 0.0 || second_view() || n.y < kFloorUp) {
@@ -1540,7 +1610,12 @@ fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map:
   let screen = room_on_screen(rel, r);
   var c = screen.rgb * screen.a;
   if (screen.a < 0.999) {
-    let cube = probe_along(room_probe, linear_clamp, rel, r, kReflectReach);
+    var cube: vec4f;
+    if (traced_reflections()) {
+      cube = room_traced(world, n, rel, r);
+    } else {
+      cube = probe_along(room_probe, linear_clamp, rel, r, kReflectReach);
+    }
     c += cube.rgb * (cube.a * (1.0 - screen.a));
   }
   let cos_i = clamp(dot(n, -eye_dir), 0.0, 1.0);

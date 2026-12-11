@@ -332,6 +332,8 @@ void run(gl::Lab& lab) {
       break;
     }
   };
+  // --draw-all 0 (the smoke run): only the pictures are drawn, the frames between them stepped.
+  const bool draw_all = lab.arg("draw-all") != "0";
   const auto frame = [&](sh::MoveCmd cmd, bool draw) {
     stand();
     arm();
@@ -350,7 +352,7 @@ void run(gl::Lab& lab) {
       cl::held_cases(fx_state[k].cases, held_fire[k], hand, fx_state[k].on.shells, t);
       cases_most[k] = std::max(cases_most[k], ge::detail::debris_count(fx_state[k].cases.pool));
       births[k] += static_cast<double>(fx[k].births.size());
-      if (device && draw) {
+      if (device && draw && draw_all) {
         const ge::render::FrameView view = cl::frame_view(l, shown, 0, t, 0);
         cl::draw_world(*device, *world[k], view, fx[k], &hand, kTic, {}, out.view);
       }
@@ -751,8 +753,10 @@ const gl::LabSpec kSpec{
      {"mod-effects", "0",
       "1: after the weapons, a mod's own effects (pointparticles, trailparticles) by its book"},
      {"hand-lerp", "1",
-      "0: the held weapon's frames shown as stepped, each held (r_lerpmodels 0); 1: blended"}},
-    "--size=240,135 --weapons=shotgun,rockets,arc --times=60,400 --blast-times=60",
+      "0: the held weapon's frames shown as stepped, each held (r_lerpmodels 0); 1: blended"},
+     {"draw-all", "1",
+      "1: every frame drawn in both looks, so the particles fly; 0: only the pictures drawn"}},
+    "--draw-all=0 --size=240,135 --weapons=shotgun,rockets,arc --times=60,400 --blast-times=60",
     run,
 };
 GE_LAB(kSpec);

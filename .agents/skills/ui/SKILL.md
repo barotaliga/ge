@@ -132,3 +132,36 @@ camera, the REPRO line). It is never on a release path.
   look, a mock game screen) are M27a's.
 - M10c lands `screenshots`: every card at 1280x720, 390x844 and 844x390, each captioned with its
   state and what to look for (overlap, clipping, legibility).
+
+## Rules learned
+
+Promoted from the lessons (`skill-reflection`): each held once in a real change, now always true.
+
+- A glyph's margin is measured after the style, so wide and slanted letters are fitted, never hand-nudged. (engine/charset/pen.cpp, tests/charset_charset_test.cpp)
+- Banding seen in a lab picture may be the viewer's, not the raster's; read the PNG's pixels. (engine/ui/raster.cpp, engine/lab/labs/ui_menu_lab.cpp)
+- Designated initializers warn on members without a default under -Wextra; give each one `{}`. (engine/ui/menu.hpp)
+- A drop shadow alone does not carry white HUD words over white snow; outline them too. (engine/hud/face.cpp)
+- A state change made between steps has its event wiped by the next step; read it at once. (games/fall_line/labs/gpu_hud_lab.cpp)
+- A menu's root page shows the style's logo, not its own title. (engine/ui/menu_view.hpp, games/fall_line/app/menus.hpp)
+- A box sized from a text's advance can be a hair narrower than the advance; fit with slack. (engine/ui/console.cpp)
+- Floating-point from_chars does not build on Apple's standard library, so text numbers go through strtod. (engine/charset/design.cpp)
+- Prove a HUD rewritten as data by its draw commands, not by the hud lab's digest. (games/fall_line/hud/view.cpp)
+- A HUD child takes its parent's scale, so hang a picture from a picture. (engine/hud/layout.cpp)
+- Alarm on the weather's wind, not the felt one, for anything that moves fast. (engine/hud/instruments.cpp)
+- Before a menu row toggles a cvar, grep that the window reads it; a cvar that exists is not a feature that works. (games/shooters_edge/menu/main_menu.cpp, games/shooters_edge/classic/enhance_switches.hpp)
+- A pixel font draws taller than the size asked; space rows by what it draws. (engine/ui/console.cpp)
+- An image whose pixels change bumps its revision, or the GPU keeps the old texture. (engine/ui/image.hpp, engine/render/ui_pass.cpp, games/shooters_edge/menu/gallery_page.cpp)
+- A new HUD look is its own rows in the table plus a fill, and the se-hud lab is its layout check. (games/shooters_edge/hud/layout.cpp, games/shooters_edge/labs/se_hud_lab.cpp)
+- A file picker lists by name and checks by bytes; the client recording's plain extension is derived, never spelled. (engine/vfs/browse.hpp, games/shooters_edge/menu/demos_page.cpp, games/shooters_edge/client/demo_pack.cpp, games/shooters_edge/client/demo_check.cpp)
+- A menu view fades a page in; settle it before a still. (engine/ui/menu_view.cpp, games/shooters_edge/menu/game_menu.cpp)
+- Dim a menu row by the cvar or command it needs, not by a list of what is built. (games/shooters_edge/menu/main_menu.cpp)
+- The glyph sheet's second-set blank is a drawn glyph; skip it when reading text back. (games/shooters_edge/menu/scoreboard.cpp)
+- A glyph mask is drawn at its keyed size, or a lab's pixels depend on the lab before it. (engine/ui/font.cpp)
+- A draw list clips to its size, so one never begun draws nothing. (engine/ui/draw.hpp, engine/ui/debug_sheet.cpp, tests/ui_debug_sheet_test.cpp)
+- A swapped picture joins its set at the set's density, never at its own. (games/shooters_edge/menu/classic_art.cpp, games/shooters_edge/hud/classic_art.cpp, games/shooters_edge/q1/client/qw_adapter.cpp)
+- A game's main menu is its own table; a classic game's HUD has no free-art choice. (games/shooters_edge/menu/main_menu.hpp, games/shooters_edge/client/classic_pictures.hpp)
+- A classic menu row with no words in the pack is cut from the strips' letters; a demo frame needs its fx run up. (games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/labs/gpu_se_attract_lab.cpp)
+- Quake II's menu plates are monospaced cells; build a missing word as a plate of whole-height cells. (games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/q2/client/q2_adapter.cpp, games/shooters_edge/labs/gpu_se_attract_lab.cpp)
+- Set a missing carved word from letter pictures cut at load, not from runs of the strips. (games/shooters_edge/menu/carved_letters.cpp, games/shooters_edge/menu/classic_view.cpp)
+- Measure a classic strip's rows before aligning to them; its first band sits a pixel high. (games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/menu/carved_letters.cpp, games/shooters_edge/menu/games_page.cpp)
+- A carved letter missing in one size is the other size with its straightest lines doubled. (games/shooters_edge/menu/carved_letters.cpp)

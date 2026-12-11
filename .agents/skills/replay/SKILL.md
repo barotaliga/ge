@@ -102,3 +102,27 @@ stream, its log and the straight digest).
 - **The export is offline and steady.** It renders the synth on demand, never through the audio
   device, so the file's sound is the run's whatever the machine's speed; it plays at `--speed=1`
   only.
+
+## Rules learned
+
+Promoted from the lessons (`skill-reflection`): each held once in a real change, now always true.
+
+- A game's clone is checked by seeking off it, not by comparing copies. (engine/replay/player.cpp, games/fall_line/sim/play.cpp, games/fall_line/labs/replay_lab.cpp)
+- The instant replay lends the live keeper and starts from its first copy. (engine/replay/live.cpp, engine/replay/player.cpp, games/fall_line/labs/replay_file_lab.cpp)
+- A reel played off a fresh player steps the whole race again at its first cut. (games/fall_line/labs/replay_cut_lab.cpp, engine/replay/live.hpp, engine/replay/director.hpp)
+- A click's onset is its first non-silent sample, not its first loud one. (tests/capture_av_export_test.cpp, engine/lab/labs/capture_lab.cpp, engine/capture/sync_fixture.hpp)
+- An export's time is the game's CPU view, not the muxer or the sound. (engine/play/record.cpp, games/fall_line/sim/play.cpp, kits/mountain/picture/map_picture.cpp)
+- Pick the codec whose library builds with CMake everywhere. (cmake/Codecs.cmake, engine/capture/codecs.cpp)
+- A picture fed to an encoder is still to come until its packet comes out. (engine/capture/interleave.cpp, engine/capture/live.cpp)
+- A real-time lab's timing checks hold on a starved machine, or they flake. (engine/lab/labs/gpu_capture_live_lab.cpp)
+- A file cut short keeps its whole fragments; a player plays further, and a cut at half proves nothing on a short file. (engine/capture/mp4.cpp, engine/capture/mp4_read.cpp, engine/lab/labs/capture_lab.cpp)
+- A timing test bounds the typical call, never the slowest one. (tests/capture_live_test.cpp)
+- The screenshot gallery's logic is the engine's; a game writes only its page. (engine/capture/gallery.hpp, games/shooters_edge/menu/gallery_page.hpp)
+- An encoder that names its parameter sets only with a packet is probed at open. (engine/capture/videotoolbox.cpp, engine/capture/video.hpp)
+- A keyframe's cost is the models learning again, so make them learn fast. (engine/replay/codec.cpp, games/shooters_edge/client/demo_v2.cpp)
+- A player's view off a recording is checked against the live game's bytes at every frame. (engine/server/playback.cpp, engine/server/sample.cpp, tests/server_record_test.cpp, engine/lab/labs/server_record_lab.cpp)
+- A stream that already has a late viewer's catch-up has its keyframe for free. (games/shooters_edge/q1/net/qw_game_tv.cpp, games/shooters_edge/q1/net/qw_mv_state.hpp, engine/server/record.cpp)
+- The tree's libaom is realtime only, so a still is a realtime keyframe. (cmake/Codecs.cmake, engine/capture/codecs.cpp, engine/capture/still.cpp)
+- A new game's demo reader sets the state's module and keeps its own state in the demo's box. (games/shooters_edge/client/demo.hpp, games/shooters_edge/client/demo.cpp, games/shooters_edge/CMakeLists.txt)
+- Speed a demo up through its speed, never by scaling the frame's wall time. (games/shooters_edge/client/demo_playback.hpp)
+- Text that repeats the state is predicted from the state, not from the text. (games/shooters_edge/client/demo_v2.cpp)

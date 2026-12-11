@@ -109,7 +109,7 @@ places the pieces.
 
 ## Labs and tests
 
-`se-installs`, `se-load`, `se-pictures`, `content-scan` (a set's sounds, models and maps counted
+`se-installs`, `se-load`, `content-scan` (a set's sounds, models and maps counted
 off its packs or zips, each one a map names held to what the set ships), `content-open` (a game
 folder mounted by its content row, every map, model, picture, sound and script in it opened by
 the shared calls and counted, the refused ones listed with the reason: `labs content-open
