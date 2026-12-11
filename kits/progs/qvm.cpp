@@ -500,7 +500,7 @@ int32_t qvm_call(Qvm& vm, int32_t command, int32_t a0, int32_t a1, int32_t a2) {
   // addresses at the end of each handler, so the branch predictor learns each opcode's successors;
   // elsewhere it is the switch. The instructions run, their order and every check are the same.
   int32_t here = 0;
-  const QvmInstr* in = code;
+  const QvmInstr* in = nullptr;  // set by GE_QVM_STEP before any handler runs
   // One instruction begun: its index, its count, its function's count.
 #define GE_QVM_STEP                          \
   do {                                       \

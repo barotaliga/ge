@@ -3,6 +3,7 @@
 // the standalone bots (`sebot`) are, so a client that reaches past its library (a window, a HUD,
 // a recording, a server) fails the build. It runs as a test: Quake III Arena's client end asks a
 // server for a challenge through the send it was started with; Quake's names its calls.
+// voice: agent (a test program: its errors land in the test's log, read by agents)
 //
 // ge:summary Links each game's network client alone and drives its handshake's first step
 // ge:keywords netclient network-client sebot headless link-check probe client-end handshake
