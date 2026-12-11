@@ -910,6 +910,21 @@ bool same_value(std::string_view a, std::string_view b) {
 // The cvar a setting reads and writes: its id, or for a bit of a number the number's (`needs`).
 std::string_view cvar_of(const Entry& e) { return e.bit >= 0 ? e.needs : e.id; }
 
+// The bits from `Entry::bit` a row of a number holds: one for a toggle, as many as a choice's
+// highest value takes (three choices: two bits).
+long bits_of(const Entry& e) {
+  if (e.kind != ItemKind::choice) return 1;
+  long most = 0, mask = 1;
+  for (const Choice& c : e.choices) most = std::max(most, std::atol(std::string(c.value).c_str()));
+  while (mask < most) mask = mask << 1 | 1;
+  return mask;
+}
+
+// The page under START SERVER that holds the rest of its rows, when a game draws that page with
+// fewer (START writes both pages' rows).
+constexpr std::string_view kHostMore = "hostmore";
+bool host_page(std::string_view page) { return page == "host" || page == kHostMore; }
+
 bool shown(const Entry& e, const Host& host) {
   return e.built && (!e.needs_game || host.game_open) &&
          (e.needs.empty() || host_knows(host, e.needs));
@@ -1432,8 +1447,13 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
             e->bit >= 0 ? number && (static_cast<long>(x) >> e->bit & 1) != 0 : number && x != 0;
         it.on = set != e->inverted;
       } else if (e->kind == ItemKind::choice) {
+        double x = 0;
+        const std::string field =  // a choice of some bits of a number: those bits' value
+            e->bit >= 0 && ge::console::parse_number(v, x)
+                ? std::to_string(static_cast<long>(x) >> e->bit & bits_of(*e))
+                : v;
         for (size_t i = 0; i < e->choices.size(); i++)
-          if (same_value(v, e->choices[i].value)) it.choice = static_cast<int>(i);
+          if (same_value(field, e->choices[i].value)) it.choice = static_cast<int>(i);
       } else if (e->kind == ItemKind::slider) {
         double x = 0;
         if (ge::console::parse_number(v, x)) {
@@ -1591,12 +1611,15 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       con.execute("skin \"" + it->choices[static_cast<size_t>(it->choice)] + "\"");
     return Outcome::none;
   }
-  if (e.kind == ge::ui::EventKind::changed && entry->bit >= 0) {  // one bit of the number
+  if (e.kind == ge::ui::EventKind::changed && entry->bit >= 0) {  // some bits of the number
     double x = 0;
     long v =
         ge::console::parse_number(host_value(host, cvar_of(*entry)), x) ? static_cast<long>(x) : 0;
-    const long mask = 1L << entry->bit;
-    v = (it->on != entry->inverted) ? (v | mask) : (v & ~mask);
+    const long mask = bits_of(*entry) << entry->bit;
+    const long put = entry->kind == ItemKind::choice
+                         ? std::atol(item_text(*entry, *it).c_str()) << entry->bit
+                         : (it->on != entry->inverted ? mask : 0);
+    v = (v & ~mask) | (put & mask);
     con.execute((entry->target == Target::server ? "sv " : "") + std::string(cvar_of(*entry)) +
                 " " + std::to_string(v));
     if (entry->target == Target::server && host.server != nullptr) refresh(menu, host);
@@ -1615,7 +1638,7 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
         return Outcome::none;
       }
       con.execute(std::string(entry->id) + " " + (v.empty() ? std::string("\"\"") : v));
-    } else if (entry->target == Target::server && e.page != "host")  // START sets the host page's
+    } else if (entry->target == Target::server && !host_page(e.page))  // START sets the host's
       con.execute("sv " + std::string(entry->id) + " " + item_text(*entry, *it));
     return Outcome::none;
   }
@@ -1640,19 +1663,29 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     return Outcome::none;
   }
   if (e.page == "host" && e.item == "start") {
+    // The rows of START SERVER and of the page under it, each with its row of the table.
+    std::vector<std::pair<const ge::ui::Item*, const Entry*>> rows;
+    for (std::string_view id : {std::string_view("host"), kHostMore})
+      if (const ge::ui::Page* p = menu.page(id))
+        for (const ge::ui::Item& row : p->items)
+          if (const Entry* r = find_entry(id, row.id, table_of(host));
+              r != nullptr && !row.disabled)
+            rows.emplace_back(&row, r);
+    const auto row_of = [&rows](std::string_view id) -> const ge::ui::Item* {
+      for (const auto& [row, r] : rows)
+        if (row->id == id) return row;
+      return nullptr;
+    };
     // DEDICATED: the rules handed to the game's own server program, which the window then joins.
-    if (const ge::ui::Item* where = page->find("server");
-        where != nullptr && !where->disabled && where->choice == 1) {
-      const ge::ui::Item* map = page->find("map");
-      if (map == nullptr || map->disabled || map->choices.empty()) return Outcome::close;
+    if (const ge::ui::Item* where = row_of("server"); where != nullptr && where->choice == 1) {
+      const ge::ui::Item* map = row_of("map");
+      if (map == nullptr || map->choices.empty()) return Outcome::close;
       std::string line = "hostdedicated " + map->choices[static_cast<size_t>(map->choice)];
-      for (const ge::ui::Item& row : page->items) {
-        const Entry* r = find_entry("host", row.id, table_of(host));
-        if (r == nullptr || row.disabled) continue;
+      for (const auto& [row, r] : rows) {
         if (r->target == Target::server)
-          line += " " + std::string(r->id) + " " + item_text(*r, row);
+          line += " " + std::string(r->id) + " " + item_text(*r, *row);
         else if (r->target == Target::host)  // the program's own name for it, quoted: a text's
-          line += " " + std::string(r->id) + " " + console_word(host_setting(host, *r, row));
+          line += " " + std::string(r->id) + " " + console_word(host_setting(host, *r, *row));
       }
       if (const auto rules = table_of(host).host_rules)
         for (const auto& [name, value] : rules(host, menu))
@@ -1660,20 +1693,18 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       con.execute(line);
       return Outcome::close;
     }
-    for (const ge::ui::Item& row : page->items) {
-      const Entry* r = find_entry("host", row.id, table_of(host));
-      if (r == nullptr || row.disabled) continue;
+    for (const auto& [row, r] : rows) {
       if (r->target == Target::server)
-        con.execute("sv " + std::string(r->id) + " " + item_text(*r, row));
+        con.execute("sv " + std::string(r->id) + " " + item_text(*r, *row));
       else if (r->target == Target::host && !r->field)  // a text one is the console's already
-        con.execute(std::string(r->id) + " " + item_text(*r, row));
+        con.execute(std::string(r->id) + " " + item_text(*r, *row));
     }
-    const ge::ui::Item* map = page->find("map");
-    if (map == nullptr || map->disabled || map->choices.empty()) return Outcome::close;
+    const ge::ui::Item* map = row_of("map");
+    if (map == nullptr || map->choices.empty()) return Outcome::close;
     const std::string name = map->choices[static_cast<size_t>(map->choice)];
     // COOPERATIVE with a campaign to play: a new coop game on that map (coop on, so `addbot`
     // seats companions), not the map alone, which would be the single-player game.
-    const ge::ui::Item* type = page->find("deathmatch");
+    const ge::ui::Item* type = row_of("deathmatch");
     const Entry* type_entry = find_entry("host", "deathmatch", table_of(host));
     const bool coop = type != nullptr && !type->disabled && type_entry != nullptr &&
                       item_text(*type_entry, *type) == "0" && con.has_command("coopgame");

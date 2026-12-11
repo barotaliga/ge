@@ -1305,6 +1305,15 @@ TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {
   sm::apply_event({.kind = EventKind::changed, .page = "gameflags", .item = "health"}, g.main(),
                   host);
   CHECK(w.ran.back() == "sv dmflags 1");  // the flags go to the server, read from here
+  // TEAMPLAY picks two bits from the sixth: by model is 128, read back as its pick.
+  g.main().page("gameflags")->find("teams")->choice = 2;
+  sm::apply_event({.kind = EventKind::changed, .page = "gameflags", .item = "teams"}, g.main(),
+                  host);
+  CHECK_MSG(w.ran.back() == "sv dmflags 128", w.ran.back());
+  w.con.execute("dmflags 4160");  // by skin, allow exit
+  g.show(host, "gameflags");
+  CHECK(item(g.main(), "gameflags", "teams")->choice == 1);
+  CHECK(item(g.main(), "gameflags", "exit")->on && item(g.main(), "gameflags", "friendly")->on);
   // An inverted client toggle and a bit of a client cvar.
   g.show(host, "effects");
   CHECK(item(g.main(), "effects", "cl_noglow")->on);  // glowing: yes while cl_noglow is 0

@@ -49,6 +49,13 @@ constexpr Place kPlaces[] = {
     {"options", 0, -58, false, Column::right},
     {"video", -kGlyph, 0, true, Column::right},
     {"keys", 0, 0, true, Column::right, kRowStep - 1, "enter to change, backspace to clear"},
+    {.page = "gameflags",
+     .x = 0,
+     .y = 0,
+     .centred = true,
+     .column = Column::right,
+     .banner = false},
+    {.page = "hostmore", .x = 0, .y = 0, .centred = true, .column = Column::right, .banner = false},
     {.page = "downloads",
      .x = 0,
      .y = 0,
@@ -71,8 +78,13 @@ std::string value_of(const ui::Item& it) {
   switch (it.kind) {
     case ui::ItemKind::toggle:
       return it.on ? "yes" : "no";
-    case ui::ItemKind::choice:
-      return it.choices.empty() ? std::string() : it.choices[static_cast<size_t>(it.choice)];
+    case ui::ItemKind::choice: {  // in the game's small letters, as all its picks read
+      std::string v =
+          it.choices.empty() ? std::string() : it.choices[static_cast<size_t>(it.choice)];
+      for (char& c : v)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+      return v;
+    }
     case ui::ItemKind::text:
       return it.entry;
     default:
@@ -212,27 +224,40 @@ void text_box(const ClassicPen& pen, float x, float y, int cols, int rows) {
     }
 }
 
-// A typed row: its name read from the right of the column, the field's frame and the words in it
-// (a row typed in the console carries them after its name and two spaces).
-float field(const ClassicPen& pen, const ui::Item& it, float x, float y, bool focus, bool blink) {
-  constexpr size_t kShown = 20;
-  const size_t cut = it.text.find("  ");
-  const std::string name = it.text.substr(0, cut);
-  const std::string entry =
-      !it.entry.empty() || cut == std::string::npos ? it.entry : it.text.substr(cut + 2);
-  text_to(pen, name, x - 2 * kGlyph, y, true, 1);
+// A typed row: its name read from the right of the column (none on a row without one), the
+// field's frame `shown` cells long, and the words in it.
+float field(const ClassicPen& pen, std::string_view name, const std::string& entry, float x,
+            float y, size_t shown, bool focus, bool blink) {
+  if (!name.empty()) text_to(pen, name, x - 2 * kGlyph, y, true, 1);
   pen.glyph(18, x + 2 * kGlyph, y - 4);
   pen.glyph(24, x + 2 * kGlyph, y + 4);
-  for (size_t i = 0; i < kShown; i++) {
+  for (size_t i = 0; i < shown; i++) {
     pen.glyph(19, x + kGlyph * static_cast<float>(i + 3), y - 4);
     pen.glyph(25, x + kGlyph * static_cast<float>(i + 3), y + 4);
   }
-  pen.glyph(20, x + kGlyph * (kShown + 3), y - 4);
-  pen.glyph(26, x + kGlyph * (kShown + 3), y + 4);
-  const std::string shown = entry.size() > kShown ? entry.substr(entry.size() - kShown) : entry;
-  pen.text(shown, x + 3 * kGlyph, y, false);
-  if (focus) pen.glyph(blink ? 11 : ' ', x + kGlyph * static_cast<float>(shown.size() + 3), y);
-  return kGlyph * (kShown + 4);
+  pen.glyph(20, x + kGlyph * static_cast<float>(shown + 3), y - 4);
+  pen.glyph(26, x + kGlyph * static_cast<float>(shown + 3), y + 4);
+  const std::string words = entry.size() > shown ? entry.substr(entry.size() - shown) : entry;
+  pen.text(words, x + 3 * kGlyph, y, false);
+  if (focus) pen.glyph(blink ? 11 : ' ', x + kGlyph * static_cast<float>(words.size() + 3), y);
+  return kGlyph * static_cast<float>(shown + 4);
+}
+
+// A row's name and the words of its field: a text item's typed words, a choice's pick, or for a
+// row typed in the console the words after its name and two spaces.
+std::pair<std::string, std::string> name_and_words(const ui::Item& it) {
+  if (it.kind == ui::ItemKind::text) return {it.text, it.entry};
+  if (it.kind == ui::ItemKind::choice) return {it.text, value_of(it)};
+  const size_t cut = it.text.find("  ");
+  if (cut == std::string::npos) return {it.text, {}};
+  return {it.text.substr(0, cut), it.text.substr(cut + 2)};
+}
+
+int focus_of(const ui::Page& page) {
+  int focused = page.focus;
+  for (size_t i = 0; focused < 0 && i < page.items.size(); i++)
+    if (page.items[i].stop()) focused = static_cast<int>(i);
+  return focused;
 }
 
 void draw_setup(const ClassicPen& pen, const ui::Page& page, double t,
@@ -249,7 +274,8 @@ void draw_setup(const ClassicPen& pen, const ui::Page& page, double t,
     const float o = it.disabled ? 0.5f : 1;
     ui::Rect box;
     if (it.id == "name") {
-      const float w = field(pen, it, x, top, focus, blink);
+      const auto [name, words] = name_and_words(it);
+      const float w = field(pen, name, words, x, top, 20, focus, blink);
       box = pen.at(x - 6 * kGlyph, top, 6 * kGlyph + w, kGlyph);
     } else if (const auto at = std::find(std::begin(kSetupSpins), std::end(kSetupSpins), it.id);
                at != std::end(kSetupSpins)) {
@@ -272,6 +298,116 @@ void draw_setup(const ClassicPen& pen, const ui::Page& page, double t,
   }
   text_box(pen, kMidX - kGlyph, kMidY + kFigureTop - 5, static_cast<int>(kFigureW / kGlyph),
            static_cast<int>(kFigureH / kGlyph));
+}
+
+// START SERVER, centred on its rows as the game had them: two picks 20 px apart (the map, the
+// rules), four typed boxes 18 px apart from 36 px (the limits, the players, the name), then the
+// actions 20 px apart from 108 px written from 24 px right of the column; the page's middle on the
+// actions' first two rows. A row we add (more...) follows the actions.
+enum class HostKind : uint8_t { pick, box, act };
+struct HostLook {
+  std::string_view id;
+  HostKind kind;
+  size_t shown = 0;  // a box's cells
+};
+constexpr size_t kNumberCells = 3, kNameCells = 12;
+constexpr HostLook kHostLook[] = {
+    {"map", HostKind::pick},
+    {"deathmatch", HostKind::pick},
+    {"timelimit", HostKind::box, kNumberCells},
+    {"fraglimit", HostKind::box, kNumberCells},
+    {"maxclients", HostKind::box, kNumberCells},
+    {"sv_hostname", HostKind::box, kNameCells},
+    {"dmflags", HostKind::act},
+    {"start", HostKind::act},
+    {"more", HostKind::act},
+};
+constexpr float kPickStep = 20, kBoxTop = 36, kBoxStep = 18, kActStep = 20, kActX = 24;
+constexpr int kHostActs = 2;  // the actions the game had, which the page is centred on
+
+// A row's top from the page's top, by its kind and its place among its kind.
+float host_row_y(HostKind kind, int nth) {
+  const float act_top = kBoxTop + kBoxStep * 4;
+  switch (kind) {
+    case HostKind::pick:
+      return kPickStep * static_cast<float>(nth);
+    case HostKind::box:
+      return kBoxTop + kBoxStep * static_cast<float>(nth);
+    case HostKind::act:
+      return act_top + kActStep * static_cast<float>(nth);
+  }
+  return 0;
+}
+
+std::string_view draw_host(const ClassicPen& pen, const ui::Page& page, double t,
+                           std::vector<ui::Rect>* hits) {
+  const float height = host_row_y(HostKind::act, kHostActs - 1) + kRowStep;
+  const float x = kMidX, top = kMidY - std::floor(height / 2);
+  const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
+  const int focused = focus_of(page);
+  int nth[3] = {0, 0, 0};
+  std::string_view status;
+  for (const HostLook& look : kHostLook) {
+    const int k = nth[static_cast<int>(look.kind)]++;
+    const auto at = std::find_if(page.items.begin(), page.items.end(),
+                                 [&look](const ui::Item& it) { return it.id == look.id; });
+    if (at == page.items.end()) continue;
+    const ui::Item& it = *at;
+    const size_t i = static_cast<size_t>(at - page.items.begin());
+    const bool focus = static_cast<int>(i) == focused;
+    const float y = top + host_row_y(look.kind, k);
+    const float o = it.disabled ? 0.5f : 1;
+    ui::Rect box;
+    if (look.kind == HostKind::box) {
+      auto [name, words] = name_and_words(it);
+      if (words == "none") words = "0";  // no limit, as the game's box reads it
+      const float w = field(pen, name, words, x, y, look.shown, focus, blink);
+      box = pen.at(x - kGlyph * static_cast<float>(name.size() + 1), y,
+                   kGlyph * static_cast<float>(name.size() + 1) + w, kGlyph);
+      if (focus && look.shown == kNumberCells && it.id != "maxclients") status = "0 = no limit";
+    } else if (look.kind == HostKind::pick) {
+      text_to(pen, it.text, x - 2 * kGlyph, y, true, o);
+      const std::string v = value_of(it);
+      pen.text(v, x + 2 * kGlyph, y, false, o);
+      if (focus) pen.glyph(blink ? 13 : 12, x, y);
+      box = pen.at(x - kGlyph * static_cast<float>(it.text.size() + 1), y,
+                   kGlyph * static_cast<float>(it.text.size() + v.size() + 3), kGlyph);
+    } else {
+      pen.text(it.text, x + kActX - kGlyph, y, false, o);
+      if (focus) pen.glyph(blink ? 13 : 12, x, y);
+      box = pen.at(x, y, kActX - kGlyph + kGlyph * static_cast<float>(it.text.size()), kGlyph);
+    }
+    if (hits != nullptr) (*hits)[i] = box;
+  }
+  return status;
+}
+
+// The ADDRESS BOOK: a typed box 30 cells long a server, 18 px apart, from 142 px left of the
+// middle and 58 px above it, with no name; a row we add (more...) under the last.
+constexpr float kBookX = -142, kBookY = -58, kBookStep = 18;
+constexpr size_t kBookCells = 30;
+
+void draw_book(const ClassicPen& pen, const ui::Page& page, double t, std::vector<ui::Rect>* hits) {
+  const float x = kMidX + kBookX;
+  const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
+  const int focused = focus_of(page);
+  float y = kMidY + kBookY;
+  for (size_t i = 0; i < page.items.size(); i++) {
+    const ui::Item& it = page.items[i];
+    if (hidden(it)) continue;
+    const bool focus = static_cast<int>(i) == focused;
+    ui::Rect box;
+    if (it.kind == ui::ItemKind::text) {
+      const float w = field(pen, {}, it.entry, x, y, kBookCells, focus, blink);
+      box = pen.at(x + 2 * kGlyph, y - 4, w - 2 * kGlyph, kRowStep + 6);
+    } else {
+      pen.text(it.text, x + 2 * kGlyph, y, false, it.disabled ? 0.5f : 1);
+      if (focus) pen.glyph(blink ? 13 : 12, x, y);
+      box = pen.at(x, y, kGlyph * static_cast<float>(it.text.size() + 2), kGlyph);
+    }
+    if (hits != nullptr) (*hits)[i] = box;
+    y += kBookStep;
+  }
 }
 
 ui::Rect setup_figure(const ClassicArt& art, const ClassicPageFrame& f) {
@@ -305,8 +441,11 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
   const ui::Page& page = menu.top();
   const Place* p = place_of(page.id);
   const bool credits = page.id == "credits", setup = page.id == "setup";
+  const bool book = page.id == "addresses" || page.id == "moreaddresses", serve = page.id == "host";
   const ui::Image* quit = page.id == "quit" ? art.find("quit") : nullptr;
-  if ((p == nullptr && !credits && !setup && quit == nullptr) || art.glyphs.empty()) return false;
+  if ((p == nullptr && !credits && !setup && !book && !serve && quit == nullptr) ||
+      art.glyphs.empty())
+    return false;
   const ClassicLayout l = classic_screen(art, f.width, f.height);
   const ClassicPen pen{dl, art, l};
   fade(dl, l, f.soft);
@@ -325,11 +464,25 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
     foot(pen, {});
     return true;
   }
+  if (serve) {
+    foot(pen, draw_host(pen, page, f.t, hits));
+    return true;
+  }
+  if (book) {
+    if (const ui::Image* banner = art.find(banner_of("addresses")); banner != nullptr)
+      pen.picture(banner, std::floor(kMidX - art.width_of(*banner) / 2), kMidY - kBannerRise);
+    draw_book(pen, page, f.t, hits);
+    foot(pen, {});
+    return true;
+  }
   if (const ui::Image* banner = p->banner ? art.find(banner_of(page.id)) : nullptr;
       banner != nullptr)
     pen.picture(banner, std::floor(kMidX - art.width_of(*banner) / 2), kMidY - kBannerRise);
   draw_rows(pen, page, *p, f.t, hits);
-  foot(pen, p->status);
+  // DEATHMATCH FLAGS: the number its rows make, as the game showed it under them.
+  const std::string flags =
+      page.id == "gameflags" ? "dmflags = " + std::to_string(q2_dmflags(page)) : std::string();
+  foot(pen, page.id == "gameflags" ? std::string_view(flags) : p->status);
   return true;
 }
 

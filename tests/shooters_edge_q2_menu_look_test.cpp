@@ -169,3 +169,48 @@ TEST(q2_player_setup_stands_its_spins_under_titles_and_the_figure_right_of_the_m
   CHECK(m.page("downloads")->items[0].text == "Download Options");
   CHECK(draw(m, "downloads").own);
 }
+
+TEST(q2_start_server_stands_the_games_rows_centred_and_ours_on_the_page_under) {
+  Menu m = sm::build_menu(sm::q2_menu());
+  const Drawn d = draw(m, "host");
+  CHECK(d.own);
+  const sm::ClassicLayout l = sm::classic_screen(art(), kW, kH);
+  const Page& p = *m.page("host");
+  const std::vector<std::string_view> want = {"map",       "deathmatch", "timelimit",
+                                              "fraglimit", "maxclients", "sv_hostname",
+                                              "dmflags",   "start",      "more"};
+  CHECK(p.items.size() == want.size() + 1);
+  for (size_t i = 0; i < want.size() && i < p.items.size(); i++)
+    CHECK_MSG(p.items[i].id == want[i], p.items[i].id);
+  CHECK(item(m, "host", "episode") == nullptr && item(m, "host", "teamplay") == nullptr);
+  CHECK(item(m, "hostmore", "sv_bots") != nullptr && item(m, "hostmore", "stop") != nullptr);
+  // The page centred on its 138 px: the map 69 px above the middle, BEGIN 128 px under it, the
+  // boxes 18 px apart from 36 px, the actions' cursor on the middle.
+  CHECK(from_mid_y(l, d.hits[0].y) == -69);
+  CHECK(from_mid_y(l, d.hits[2].y) == -33 && from_mid_y(l, d.hits[5].y) == 21);
+  CHECK(from_mid_y(l, d.hits[7].y) == 59 && from_mid_x(l, d.hits[7].x) == 0);
+}
+
+TEST(q2_address_book_types_nine_servers_in_boxes_and_the_rest_on_the_next_page) {
+  Menu m = sm::build_menu(sm::q2_menu());
+  const Drawn d = draw(m, "addresses");
+  CHECK(d.own);
+  const sm::ClassicLayout l = sm::classic_screen(art(), kW, kH);
+  const Page& p = *m.page("addresses");
+  CHECK(p.items.size() == 11 && p.items[0].kind == ItemKind::text && p.items[9].id == "more");
+  CHECK(from_mid_x(l, d.hits[0].x) == -126 && from_mid_y(l, d.hits[0].y) == -62);
+  CHECK(from_mid_y(l, d.hits[1].y) == -44);
+  CHECK(item(m, "moreaddresses", "adr15") != nullptr && item(m, "addresses", "adr9") == nullptr);
+}
+
+TEST(q2_deathmatch_flags_add_the_games_rows_and_show_the_number) {
+  Menu m = sm::build_menu(sm::q2_menu());
+  const Page& p = *m.page("gameflags");
+  CHECK(p.find("teams") != nullptr && p.find("exit") != nullptr);
+  CHECK(p.items.size() >= 15 && p.items[14].id == "friendly");
+  Page shown = p;
+  for (Item& it : shown.items) it.on = false;
+  shown.find("teams")->choice = 2;
+  // Rows off: the inverted ones (falling, powerups, health, armor, friendly fire) set their bits.
+  CHECK(sm::q2_dmflags(shown) == 1 + 2 + 8 + 128 + 256 + 2048);
+}
