@@ -24,6 +24,7 @@ namespace shooters_edge::menu {
 
 class GamesPage;
 class ServersPage;
+class DemosPage;
 
 struct OwnLookFrame {
   int width = 0, height = 0;  // the window, px
@@ -52,6 +53,9 @@ struct OwnLook {
   // SELECT GAME drawn whole by the look in place of the list pages' layout, the rows' boxes
   // handed back to the page (`GamesPage::set_cells`). May be null.
   void (*games)(const void* art, ge::ui::DrawList& list, GamesPage& page,
+                const OwnLookFrame& frame) = nullptr;
+  // DEMOS drawn whole by the look the same way (`DemosPage::set_boxes`). May be null.
+  void (*demos)(const void* art, ge::ui::DrawList& list, DemosPage& page,
                 const OwnLookFrame& frame) = nullptr;
 };
 

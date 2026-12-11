@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <string_view>
+#include <utility>
 
 #include "console/console.hpp"
 #include "ui/font.hpp"
@@ -154,7 +155,39 @@ DemosAction DemosPage::input_packs(const ui::MenuInput& in) {
   return DemosAction::play;
 }
 
+int DemosPage::first_row(int fits) {
+  fits = std::max(1, fits);
+  browser_.set_page_rows(fits);
+  const int n = static_cast<int>(rows().size()), at = selected();
+  if (at < first_) first_ = at;
+  if (at >= first_ + fits) first_ = at - fits + 1;
+  first_ = std::clamp(first_, 0, std::max(0, n - fits));
+  return first_;
+}
+
+void DemosPage::set_boxes(std::vector<ui::Rect> rows, std::vector<DemosButton> buttons,
+                          std::vector<std::string> problems) {
+  cells_ = std::move(rows);
+  chips_.clear();
+  buttons_ = std::move(buttons);
+  problems_ = std::move(problems);
+}
+
 DemosAction DemosPage::input(const ui::MenuInput& in) {
+  if (in.click) {  // a look's own buttons first
+    for (const DemosButton& b : buttons_) {
+      if (!b.box.contains(in.pointer_x, in.pointer_y)) continue;
+      if (b.press == DemosPress::leave) return DemosAction::leave;
+      if (b.press == DemosPress::open) {
+        ui::MenuInput go;
+        go.accept = true;
+        return input(go);
+      }
+      ui::MenuInput turn;
+      (b.press == DemosPress::next_place ? turn.right : turn.left) = true;
+      return input(turn);
+    }
+  }
   if (in.click) {
     if (const int p = hit_place(in.pointer_x, in.pointer_y); p >= 0) {
       show_place(p);
@@ -206,6 +239,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   problems_.clear();
   cells_.clear();
   chips_.clear();
+  buttons_.clear();
   const float w = static_cast<float>(width), h = static_cast<float>(height);
   const float s = std::min(w, h) / 720.0f;
   const bool portrait = h > w;
