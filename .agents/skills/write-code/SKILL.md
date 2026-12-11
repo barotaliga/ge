@@ -133,6 +133,10 @@ their way from the start:
 - **No `std::from_chars` into a `double`** (deleted in Apple's libc++): check the characters, then
   `strtod`. **No helper named like a standard algorithm** (`distance`): MSVC's ADL picks `std::`'s.
 - **A float is no condition**: `scale == 0`, never `!scale` (Apple Clang's `-Wfloat-conversion`).
+- **GCC's `-Wconversion` is the strict one the other way**: `0.004f * float(i)` for an `int` `i`,
+  `static_cast<double>(n)` for a 64-bit count into a double; Apple Clang passes both, the queue's
+  GCC row ejects them. GCC 13's `-Wdangling-reference` fails a `const T&` bound to a call given a
+  temporary.
 - **MSVC's C4244 and C4611**: give a value its type (`std::exchange(b, uint8_t{0})`, float
   literals, above); `setjmp` needs `#pragma warning(disable : 4611)` round its one function.
 - **An aggregate member skipped in a designated initializer has a default** (`Filter filter{};`):
