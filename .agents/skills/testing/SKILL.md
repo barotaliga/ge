@@ -22,7 +22,10 @@ and prints `ok` or `FAIL` per test.
   executable holds. CTest's names, `make test T=`, precheck's reach and the per-test properties
   stay one a file. So a file's helpers live in an anonymous namespace (or are `static`): two
   files of one module that define the same name outside one no longer link, or worse, link one
-  definition for both. `tools/test-targets.sh` names the executable that holds a test.
+  definition for both. A file that registers a program-wide name (`GE_GAME`, `GE_RENDERER`,
+  `GE_LAB`, `GE_ASSET_DATA`, `GE_REPLAY_LOGS` at the start of a line) keeps its own executable,
+  `tests_<topic>_test`: a program holds one game, so two files' toys would meet.
+  `tools/test-targets.sh` names the executable that holds a test.
 - A test links the libraries its includes reach and no others (`cmake/TestLinks.cmake`: the
   directory of every header it includes, and what those directories' headers include; the list
   each test got is `build/<preset>/test-links.txt`). So a test of one game does not build another
