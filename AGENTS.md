@@ -554,6 +554,7 @@ and the directories agree.
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |
 | `testing` | Writing a test, a golden table or a golden generator |
+| `lean-tests` | A feature is done and its proof labs and tests are still in the tree, or asked to prune labs and tests: retire them into a few long-standing regression tests, CI time and coverage measured before and after |
 | `build` | CMake, presets, dependencies (`FetchContent`), compiler flags, CI workflows |
 | `release` | A changeset fragment, `cmake/Packaging.cmake`, a public target, cutting or dry-running a release |
 | `plugins` | Deciding where code lives (engine, plugin or game), adding a plugin, moving code between homes |

@@ -1,12 +1,12 @@
 // engine/lab's contract and runner, through the command line an agent types: the listing, an
 // unknown flag, a run's files (metrics.tsv, report.json, the contact sheet, the captioned
-// picture), --tag and --compare, --shots, the in-process repeat check, --shard and the digest
-// baseline. The
-// labs it runs are registered here, so the test holds the lab runner, not any one lab.
+// picture), --tag and --compare, --shots, the in-process repeat check, --shard, --timing and the
+// digest baseline. The labs it runs are registered here, so the test holds the lab runner, not any
+// one lab.
 //
 // ge:summary Tests the lab runner: flags, the report's files, tag and compare, repeat, digests
 // ge:keywords test lab runner registry report digest repeat compare caption smoke measured-shot
-// ge:keywords shard shots wants
+// ge:keywords shard shots wants timing
 // ge:skill labs testing
 #include <filesystem>
 #include <fstream>
@@ -54,6 +54,15 @@ const LabSpec kDrift{"drift",  LabKind::sim,
                      {},       "",
                      drift};
 GE_LAB(kDrift);
+
+// A lab with no smoke run: the smoke pass skips it (a lab that runs would fail).
+void retired(Lab& lab) { lab.fail("ran", "A lab with smoke \"off\" runs only by name."); }
+const LabSpec kRetired{"retired", LabKind::picture,
+                       "engine",  "a finished feature's proof",
+                       "labs",    "Is a lab with no smoke run skipped?",
+                       {},        "off",
+                       retired};
+GE_LAB(kRetired);
 
 // Two shots, shaded by --shade: `asked` is skipped by the lab when not wanted, `dropped` is left
 // to shot() to drop, so --shots holds both ways.
@@ -180,13 +189,36 @@ TEST(repeat_catches_hidden_state) {
 }
 
 TEST(shards_split_the_labs) {
-  // The registry here is {drift, pair, toy}: slice 1/2 is drift and toy (drift fails its
-  // repeat), 2/2 pair.
+  // The registry here is {drift, pair, retired, toy}: slice 1/2 is drift and retired (drift
+  // fails its repeat, retired has no smoke run), 2/2 pair and toy.
   CHECK(run({"--all", "--smoke", "--repeat=2", "--shard=1/2"}) == 1);
   CHECK(run({"--all", "--smoke", "--repeat=2", "--shard=2/2"}) == 0);
   CHECK(run({"--all", "--smoke", "--shard=3/2"}) == 2);
   CHECK(run({"--all", "--smoke", "--shard=2"}) == 2);
   CHECK(run({"toy", "--shard=1/2"}) == 2);  // a slice of one named lab means nothing
+}
+
+TEST(timing_writes_a_row_a_lab) {
+  const std::string path = dir() + "/times.tsv";
+  CHECK(run({"--all", "--smoke", "--shard=2/2", "--timing=" + path}) == 0);
+  const std::string text = slurp(path);
+  CHECK(text.rfind("lab\tkind\towner\truns\tseconds\n", 0) == 0);
+  CHECK(text.find("pair\t") != std::string::npos);
+  CHECK(text.find("drift\t") == std::string::npos);  // slice 1/2's
+  CHECK(run({"toy", "--timing=" + dir() + "/no/such/dir/times.tsv"}) == 1);
+}
+
+TEST(no_smoke_run_is_skipped) {
+  const std::string base = dir() + "/digests-off.txt";
+  CHECK(run({"toy", "--smoke", "--write-digests=" + base}) == 0);
+  CHECK(run({"retired", "--smoke", "--check-digests=" + base}) == 0);  // skipped: no row needed
+  CHECK(run({"retired"}) == 1);                                        // by name it runs
+  // Its committed digest file goes when the baseline is rewritten.
+  const std::string dir_base = dir() + "/digests-off";
+  ge::test::clear_dir(dir_base);
+  std::ofstream(dir_base + "/retired.txt", std::ios::binary) << "0123456789abcdef\n";
+  CHECK(run({"retired", "--smoke", "--write-digests=" + dir_base}) == 0);
+  CHECK(!fs::exists(dir_base + "/retired.txt"));
 }
 
 TEST(digest_baseline) {

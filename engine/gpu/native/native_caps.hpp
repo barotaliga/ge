@@ -41,6 +41,10 @@ struct NativeCaps {
 // false and `why` says so.
 NativeCaps probe_native(uint32_t vendor_id, uint32_t device_id);
 
+// The Vulkan loader's vkGetInstanceProcAddr, opened once for the process and kept (closing it
+// under a driver's threads is unsafe); nullptr where there is none or the build has no side path.
+void* vulkan_loader();
+
 // One line for a log or the gpu-modern lab: "vulkan on <device>: mesh-shaders vrs-draw ...".
 std::string native_line(const NativeCaps& caps);
 

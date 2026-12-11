@@ -10,6 +10,8 @@
 //   depth of the 3x3, so an edge moves with its foreground) and samples it Catmull-Rom;
 // - clips the history into the box of the 3x3's colours (YCoCg, mean +- kTaaClipGamma sigma), so
 //   what is no longer there is not ghosted;
+// - temporal FSR (`temporal_fsr`): Lanczos-2 weights clamped to the 3x3's range, the history
+//   dropped where it was made over a nearer surface, thin bright features locked (below);
 // - blends: `alpha` of the new frame, more where the motion target's reactive mask asks for it,
 //   all of it where the history is off the screen or after `reset_taa` (a cut, a resize). While
 //   the history is young the blend is a plain running mean, so a still converges in one cycle.
@@ -21,7 +23,8 @@
 // ge:summary TAA-U: the jitter, the history, the resolve at the output size, the reset
 // ge:keywords render taa taa-u temporal-anti-aliasing upscaling jitter halton history reproject
 // ge:keywords motion-vectors variance-clip ycocg catmull-rom reactive render-scale
-// ge:keywords easu fsr1 fsr edge-adaptive spatial-upscale
+// ge:keywords easu fsr1 fsr edge-adaptive spatial-upscale fsr2 temporal-fsr lanczos
+// ge:keywords disocclusion lock
 // ge:keywords taa_jitter taa_phases taa_render_size create_taa encode_taa reset_taa taa_output
 // ge:skill render
 // ge:test tests/render_draw_test.cpp
@@ -49,6 +52,12 @@ struct TaaSettings {
   // upscale (render/wgsl/easu.wgsl, the FSR 1 algorithm): no history, so the caller draws with no
   // jitter, as for blocks; the post pass's sharpen follows it. Live, like blocks; blocks wins.
   bool edge = false;
+  // TEMPORAL FSR (M105e, the FSR 2 algorithm's ideas, MIT): the temporal resolve with a Lanczos-2
+  // reconstruction clamped to its neighbourhood (no ringing), history dropped where the depth it
+  // was made at is nearer than this frame's (disocclusion), and locks on thin bright features (a
+  // wire, a distant light) that keep their history unclipped while their brightness holds. The
+  // caller jitters as for TAA-U. Live; blocks and edge win.
+  bool temporal_fsr = false;
 };
 
 // The jitter cycle's length: 8 at full size, more as the scale drops (each output pixel wants
@@ -65,12 +74,17 @@ struct Taa {
   uint32_t width = 0, height = 0;  // the output's size
   wgpu::Texture history[2];
   wgpu::TextureView history_views[2];
+  // The nearest depth (1/z, reverse-Z) each output pixel's history was made at, ping-ponged with
+  // the history: temporal FSR's disocclusion test reads last frame's.
+  wgpu::Texture depth_history[2];
+  wgpu::TextureView depth_history_views[2];
   wgpu::Buffer params;
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup groups[2];  // groups[k] reads history[1 - k] and writes history[k]
   uint32_t p_resolve = 0;
   int written = 1;  // the history the last resolve wrote
   int age = 0;      // frames resolved since the last reset (0: the next one starts over)
+  int mode = -1;    // the resolve the last frame ran (blocks 1, edge 2, temporal FSR 3, TAA-U 0)
 };
 
 // The pipeline (added to the manifest); `frame` is group 0's layout.
