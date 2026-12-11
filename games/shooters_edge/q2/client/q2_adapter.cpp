@@ -118,6 +118,15 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
     out.menu.glyphs = picture("conchars", std::move(glyphs));
   if (density == 0) density = 1;
   out.menu.density = static_cast<float>(density);
+  {  // the game's palette, which its colour map picture carries: the menu's fills
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> bytes = find_file(files, "pics/colormap.pcx", store);
+    ge::assets::IndexedImage map;
+    std::string error;
+    if (!bytes.empty() && ge::assets::decode_pcx(bytes, "pics/colormap.pcx", &map, &error) &&
+        map.palette.size() >= out.menu.palette.size())
+      std::copy_n(map.palette.begin(), out.menu.palette.size(), out.menu.palette.begin());
+  }
   if (ge::ui::Image back = pcx_picture(files, "conback", -1); !back.empty())
     out.menu.pictures.emplace("conback", picture("conback", std::move(back)));
   uint64_t print = 0xcbf29ce484222325ULL;

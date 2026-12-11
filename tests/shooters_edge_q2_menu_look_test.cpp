@@ -7,16 +7,21 @@
 // ge:summary Tests Quake II's menu pages drawn in their own places
 // ge:keywords test q2-menu quake-ii layout rows credits quit classic-pages
 // ge:skill ui testing
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "assets/pcx.hpp"
 #include "check.hpp"
+#include "console/console.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/q2/menu/q2_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/draw.hpp"
+#include "vfs/search.hpp"
 
 namespace sm = shooters_edge::menu;
 using namespace ge::ui;
@@ -213,4 +218,50 @@ TEST(q2_deathmatch_flags_add_the_games_rows_and_show_the_number) {
   shown.find("teams")->choice = 2;
   // Rows off: the inverted ones (falling, powerups, health, armor, friendly fire) set their bits.
   CHECK(sm::q2_dmflags(shown) == 1 + 2 + 8 + 128 + 256 + 2048);
+}
+
+TEST(q2_fill_names_the_map_shows_the_host_name_whole_and_the_skins_icon) {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::temp_directory_path() / "ge_q2_menu_fill";
+  fs::remove_all(dir);
+  fs::create_directories(dir / "players" / "male");
+  std::ofstream(dir / "maps.lst") << "base1 \"Outer Base\"\nq2dm1 \"The Edge\"\n";
+  ge::assets::IndexedImage icon;
+  icon.width = icon.height = 32;
+  icon.indices.assign(32 * 32, 255);
+  icon.indices[0] = 4;
+  icon.palette.assign(768, 0);
+  const std::vector<uint8_t> pcx = ge::assets::encode_pcx(icon);
+  std::ofstream(dir / "players" / "male" / "grunt_i.pcx", std::ios::binary)
+      .write(reinterpret_cast<const char*>(pcx.data()), static_cast<std::streamsize>(pcx.size()));
+  ge::vfs::SearchPath files;
+  std::string error;
+  CHECK_MSG(ge::vfs::add_directory(&files, dir.string(), "baseq2", &error), error);
+  ge::console::Console con;
+  con.cvars().add({.name = "sv_hostname",
+                   .fallback = "Friday night frags",
+                   .kind = ge::console::CvarKind::text});
+  sm::Host host{.console = &con, .files = &files};
+  Page start{.id = "host", .title = "", .items = {}};
+  start.items.push_back({.id = "map", .kind = ItemKind::choice, .choices = {"q2dm1"}});
+  start.items.push_back({.id = "sv_hostname", .text = "hostname  Frida.."});
+  sm::q2_fill(host, start);
+  CHECK_MSG(start.find("map")->hint == "The Edge", start.find("map")->hint);
+  CHECK_MSG(start.find("sv_hostname")->text == "hostname  Friday night frags",
+            start.find("sv_hostname")->text);
+  Page setup{.id = "setup", .title = "", .items = {}};
+  setup.items.push_back({.id = "model", .kind = ItemKind::choice, .choices = {"male"}});
+  setup.items.push_back({.id = "figskin", .kind = ItemKind::choice, .choices = {"grunt"}});
+  sm::q2_fill(host, setup);
+  const Image* pic = setup.find("figskin")->picture;
+  CHECK(pic != nullptr && pic->width == 32);
+  if (pic != nullptr) CHECK(pic->rgba[3] == 255 && pic->rgba[7] == 0);  // 255 see-through
+  // Start server draws the title on the map's row and the file's name under it.
+  Menu m = sm::build_menu(sm::q2_menu());
+  m.page("host")->find("map")->hint = "Outer Base";
+  const Drawn d = draw(m, "host");
+  const sm::ClassicLayout l = sm::classic_screen(art(), kW, kH);
+  // The row's pick reaches past the title's end: the name, a gap, the cursor, a gap, the title.
+  CHECK(d.hits[0].w == 8 * l.scale * (11 + 3 + 10));
+  fs::remove_all(dir);
 }
