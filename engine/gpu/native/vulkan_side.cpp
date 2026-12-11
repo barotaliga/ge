@@ -129,6 +129,13 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
       impl->surfaces && vk_side::has_device_extension(gipa, inst, impl->gpu, "VK_KHR_swapchain");
   if (impl->swapchain) extensions.push_back("VK_KHR_swapchain");
   if (impl->caps.share_semaphores) extensions.push_back("VK_KHR_external_semaphore_fd");
+  // Reflex on the presenter: the probe found VK_NV_low_latency2; it also needs present ids.
+  impl->reflex = impl->swapchain && impl->caps.latency == "reflex" &&
+                 vk_side::has_device_extension(gipa, inst, impl->gpu, "VK_KHR_present_id");
+  VkPhysicalDevicePresentIdFeaturesKHR present_id{};
+  present_id.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
+  VkPhysicalDeviceTimelineSemaphoreFeatures timeline{};
+  timeline.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES;
   VkPhysicalDeviceMeshShaderFeaturesEXT mesh{};
   mesh.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
   VkPhysicalDeviceFragmentShadingRateFeaturesKHR rate{};
@@ -147,6 +154,15 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     rate.pipelineFragmentShadingRate = VK_TRUE;
     rate.pNext = features.pNext;
     features.pNext = &rate;
+  }
+  if (impl->reflex) {
+    extensions.push_back("VK_NV_low_latency2");
+    extensions.push_back("VK_KHR_present_id");
+    present_id.presentId = VK_TRUE;
+    timeline.timelineSemaphore = VK_TRUE;
+    present_id.pNext = &timeline;
+    timeline.pNext = features.pNext;
+    features.pNext = &present_id;
   }
   VkDeviceCreateInfo dev{};
   dev.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;

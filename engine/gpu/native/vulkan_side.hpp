@@ -65,6 +65,17 @@ struct PresentInfo {
   bool bgra = false;    // B8G8R8A8 (true) or R8G8B8A8 (false), both stored 8-bit unorm
   bool vsync = true;    // FIFO; false: mailbox or immediate where the surface has one
   PresentColour colour = PresentColour::sdr;  // scRGB only where asked and the window has it
+  bool reflex = false;  // NVIDIA Reflex (VK_NV_low_latency2) paces and marks its frames
+};
+
+// The moments of a frame the vendor's low-latency mode is told of (Reflex's markers), besides the
+// present's own, which `present` marks.
+enum class LatencyMark : uint8_t {
+  simulation_start,
+  simulation_end,
+  render_start,
+  render_end,
+  input_sample
 };
 
 class VulkanSide {
@@ -177,8 +188,16 @@ class VulkanSide {
   // With `hdr`, a window that offers scRGB (VK_EXT_swapchain_colorspace's extended linear sRGB in
   // RGBA16F) gets it, for HDR images (SideImageUse::hdr) shown unclamped; any other window gets
   // the 8-bit one, and `presenter_info` says which.
+  // With `low_latency`, a driver with NVIDIA Reflex (VK_NV_low_latency2 and present ids) paces
+  // the frames: `latency_sleep` before input, `latency_mark` at each moment, the present marked.
   PresenterId make_presenter(const platform::NativeWindow& window, uint32_t width, uint32_t height,
-                             bool vsync, std::string* why, bool hdr = false);
+                             bool vsync, std::string* why, bool hdr = false,
+                             bool low_latency = false);
+  // REFLEX. Wait until the driver says the next frame should start (call it before reading the
+  // player's input); at once on a presenter without Reflex. False with `why` on a lost device.
+  bool latency_sleep(PresenterId presenter, std::string* why);
+  // Tell the driver a frame's moment came; nothing on a presenter without Reflex.
+  void latency_mark(PresenterId presenter, LatencyMark mark);
   const PresentInfo* presenter_info(PresenterId presenter) const;
   // `image` shown: copied into the swap chain's next image and queued for presenting. With
   // `shown`, the swap chain image's pixels as presented, in RGBA order (a test's check).

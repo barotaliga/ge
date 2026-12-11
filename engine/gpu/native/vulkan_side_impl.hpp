@@ -119,7 +119,11 @@ struct Presenter {
   VkFence acquired = VK_NULL_HANDLE;   // the image is ours to write
   VkSemaphore ready = VK_NULL_HANDLE;  // the blit is done: the presentation engine may show it
   PresentInfo info;
-  bool info_readable = false;  // the images can be copied out (a test's `shown`)
+  bool info_readable = false;
+  VkSemaphore sleep = VK_NULL_HANDLE;  // Reflex's timeline: the driver signals it when to start
+  uint64_t slept = 0;                  // its last value waited for
+  uint64_t frame = 1;  // the present id of the frame being built (Reflex)  // the images can be
+                       // copied out (a test's `shown`)
 };
 
 // The instance extensions the presenter's surfaces need, those the loader has (none without
@@ -179,6 +183,12 @@ struct VulkanSide::Impl {
   X(vkCmdBlitImage) \
   X(vkResetFences)
   // clang-format on
+  // Reflex (VK_NV_low_latency2 with present ids and timeline semaphores), where the driver has it.
+  bool reflex = false;
+  PFN_vkSetLatencySleepModeNV vkSetLatencySleepModeNV = nullptr;
+  PFN_vkLatencySleepNV vkLatencySleepNV = nullptr;
+  PFN_vkSetLatencyMarkerNV vkSetLatencyMarkerNV = nullptr;
+  PFN_vkWaitSemaphores vkWaitSemaphores = nullptr;
   PFN_vkCreateSemaphore present_semaphore = nullptr;  // core, loaded with the presenter
   PFN_vkDestroySemaphore drop_semaphore = nullptr;
   bool load_present(PFN_vkGetInstanceProcAddr gipa, PFN_vkGetDeviceProcAddr gdpa);

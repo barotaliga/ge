@@ -122,3 +122,33 @@ TEST(an_hdr_frame_is_shown_in_scrgb_where_the_window_has_it_and_clamped_where_no
   CHECK(!side->draw_mesh(image, 1, 1, clear, &why));
   CHECK(!why.empty());
 }
+
+TEST(a_low_latency_presenter_paces_with_reflex_where_the_driver_has_it_and_runs_freely_where_not) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = VulkanSide::open(*d, &why);
+  if (!side || !side->can_present()) return;
+  const VulkanSide::ImageId image = side->make_image(8, 4, &why);
+  const float colour[4] = {1.0f, 0.5f, 0.0f, 1.0f};
+  CHECK(side->clear(image, colour, &why));
+  const VulkanSide::PresenterId presenter =
+      side->make_presenter(ge::platform::NativeWindow{}, 8, 4, false, &why, false, true);
+  CHECK(presenter != 0);
+  if (presenter == 0) return;
+  const ge::gpu::PresentInfo* info = side->presenter_info(presenter);
+  CHECK(!info->reflex || side->caps().latency == "reflex");
+  if (d->report.software) CHECK(!info->reflex);  // lavapipe has no Reflex
+  for (int frame = 0; frame < 3; ++frame) {      // a frame's moments, in order
+    CHECK(side->latency_sleep(presenter, &why));
+    side->latency_mark(presenter, ge::gpu::LatencyMark::simulation_start);
+    side->latency_mark(presenter, ge::gpu::LatencyMark::input_sample);
+    side->latency_mark(presenter, ge::gpu::LatencyMark::simulation_end);
+    side->latency_mark(presenter, ge::gpu::LatencyMark::render_start);
+    side->latency_mark(presenter, ge::gpu::LatencyMark::render_end);
+    CHECK(side->present(presenter, image, &why));
+  }
+  why.clear();
+  CHECK(!side->latency_sleep(99, &why));
+  CHECK(!why.empty());
+}

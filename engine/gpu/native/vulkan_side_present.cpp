@@ -98,6 +98,15 @@ int format_rank(const VkSurfaceFormatKHR& f, bool hdr) {
   return f.format == VK_FORMAT_R8G8B8A8_UNORM ? 1 : 0;
 }
 
+// A Reflex marker for the presenter's frame being built.
+void mark(VulkanSide::Impl& m, const vk_side::Presenter& p, VkLatencyMarkerNV what) {
+  VkSetLatencyMarkerInfoNV info{};
+  info.sType = VK_STRUCTURE_TYPE_SET_LATENCY_MARKER_INFO_NV;
+  info.presentID = p.frame;
+  info.marker = what;
+  m.vkSetLatencyMarkerNV(m.device, p.swapchain, &info);
+}
+
 }  // namespace
 
 std::vector<const char*> vk_side::surface_extensions(PFN_vkGetInstanceProcAddr gipa) {
@@ -148,6 +157,16 @@ bool VulkanSide::Impl::load_present(PFN_vkGetInstanceProcAddr gipa, PFN_vkGetDev
   GE_VK_PRESENT_DEVICE_FNS(GE_VK_PD)
 #undef GE_VK_PI
 #undef GE_VK_PD
+  if (reflex) {
+#define GE_VK_PR(name) name = reinterpret_cast<PFN_##name>(gdpa(device, #name));
+    GE_VK_PR(vkSetLatencySleepModeNV)
+    GE_VK_PR(vkLatencySleepNV)
+    GE_VK_PR(vkSetLatencyMarkerNV)
+    GE_VK_PR(vkWaitSemaphores)
+#undef GE_VK_PR
+    reflex = vkSetLatencySleepModeNV != nullptr && vkLatencySleepNV != nullptr &&
+             vkSetLatencyMarkerNV != nullptr && vkWaitSemaphores != nullptr;
+  }
   present_semaphore = reinterpret_cast<PFN_vkCreateSemaphore>(gdpa(device, "vkCreateSemaphore"));
   drop_semaphore = reinterpret_cast<PFN_vkDestroySemaphore>(gdpa(device, "vkDestroySemaphore"));
   return all && present_semaphore != nullptr && drop_semaphore != nullptr;
@@ -157,6 +176,7 @@ void VulkanSide::Impl::drop_presenter(vk_side::Presenter& p) {
   if (p.swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, p.swapchain, nullptr);
   if (p.acquired != VK_NULL_HANDLE) vkDestroyFence(device, p.acquired, nullptr);
   if (p.ready != VK_NULL_HANDLE) drop_semaphore(device, p.ready, nullptr);
+  if (p.sleep != VK_NULL_HANDLE) drop_semaphore(device, p.sleep, nullptr);
   if (p.surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, p.surface, nullptr);
   p = vk_side::Presenter{};
 }
@@ -165,7 +185,7 @@ bool VulkanSide::can_present() const { return impl_->swapchain; }
 
 VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow& from,
                                                    uint32_t width, uint32_t height, bool vsync,
-                                                   std::string* why, bool hdr) {
+                                                   std::string* why, bool hdr, bool low_latency) {
   Impl& m = *impl_;
   if (!m.swapchain) {
     *why = "The GPU's Vulkan driver has no swap chains for the side path.";
@@ -240,6 +260,11 @@ VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow&
                           : VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
   sc.presentMode = mode;
   sc.clipped = VK_TRUE;
+  const bool reflex = low_latency && m.reflex;
+  VkSwapchainLatencyCreateInfoNV latency{};
+  latency.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV;
+  latency.latencyModeEnable = VK_TRUE;
+  if (reflex) sc.pNext = &latency;
   if (!(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT))
     return fail("The window's swap chain cannot be copied into.");
   if (m.vkCreateSwapchainKHR(m.device, &sc, nullptr, &p.swapchain) != VK_SUCCESS)
@@ -259,6 +284,20 @@ VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow&
   p.info.images = n;
   p.info.bgra = format.format == VK_FORMAT_B8G8R8A8_UNORM;
   p.info.vsync = mode == VK_PRESENT_MODE_FIFO_KHR;
+  if (reflex) {  // the driver paces the frames: on, boosted, no frame cap of its own
+    VkSemaphoreTypeCreateInfo type{};
+    type.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
+    type.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    VkSemaphoreCreateInfo ti{};
+    ti.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    ti.pNext = &type;
+    VkLatencySleepModeInfoNV sleep_mode{};
+    sleep_mode.sType = VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV;
+    sleep_mode.lowLatencyMode = VK_TRUE;
+    sleep_mode.lowLatencyBoost = VK_TRUE;
+    p.info.reflex = m.present_semaphore(m.device, &ti, nullptr, &p.sleep) == VK_SUCCESS &&
+                    m.vkSetLatencySleepModeNV(m.device, p.swapchain, &sleep_mode) == VK_SUCCESS;
+  }
   p.info.colour = format.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT
                       ? PresentColour::scrgb
                       : PresentColour::sdr;
@@ -273,6 +312,42 @@ const PresentInfo* VulkanSide::presenter_info(PresenterId id) const {
   if (id == 0 || id > m.presenters.size() || m.presenters[id - 1].swapchain == VK_NULL_HANDLE)
     return nullptr;
   return &m.presenters[id - 1].info;
+}
+
+bool VulkanSide::latency_sleep(PresenterId id, std::string* why) {
+  Impl& m = *impl_;
+  if (id == 0 || id > m.presenters.size()) {
+    *why = "That presenter is not the side path's.";
+    return false;
+  }
+  vk_side::Presenter& p = m.presenters[id - 1];
+  if (!p.info.reflex) return true;
+  VkLatencySleepInfoNV sleep{};
+  sleep.sType = VK_STRUCTURE_TYPE_LATENCY_SLEEP_INFO_NV;
+  sleep.signalSemaphore = p.sleep;
+  sleep.value = ++p.slept;
+  VkSemaphoreWaitInfo wait{};
+  wait.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO;
+  wait.semaphoreCount = 1;
+  wait.pSemaphores = &p.sleep;
+  wait.pValues = &p.slept;
+  constexpr uint64_t kSecond = 1000000000ull;  // a frame never waits longer
+  if (m.vkLatencySleepNV(m.device, p.swapchain, &sleep) != VK_SUCCESS ||
+      m.vkWaitSemaphores(m.device, &wait, kSecond) == VK_ERROR_DEVICE_LOST) {
+    *why = "The driver's low-latency pacing failed (the device may be lost).";
+    return false;
+  }
+  return true;
+}
+
+void VulkanSide::latency_mark(PresenterId id, LatencyMark at) {
+  Impl& m = *impl_;
+  if (id == 0 || id > m.presenters.size() || !m.presenters[id - 1].info.reflex) return;
+  constexpr VkLatencyMarkerNV kMarks[] = {
+      VK_LATENCY_MARKER_SIMULATION_START_NV, VK_LATENCY_MARKER_SIMULATION_END_NV,
+      VK_LATENCY_MARKER_RENDERSUBMIT_START_NV, VK_LATENCY_MARKER_RENDERSUBMIT_END_NV,
+      VK_LATENCY_MARKER_INPUT_SAMPLE_NV};
+  mark(m, m.presenters[id - 1], kMarks[static_cast<size_t>(at)]);
 }
 
 bool VulkanSide::present(PresenterId id, ImageId image_id, std::string* why,
@@ -371,14 +446,26 @@ bool VulkanSide::present(PresenterId id, ImageId image_id, std::string* why,
     m.vkFreeMemory(m.device, readback.memory, nullptr);
   }
   if (!ok) return false;
+  VkPresentIdKHR present_id{};
+  present_id.sType = VK_STRUCTURE_TYPE_PRESENT_ID_KHR;
+  present_id.swapchainCount = 1;
+  present_id.pPresentIds = &p.frame;
   VkPresentInfoKHR info{};
   info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+  if (p.info.reflex) {
+    info.pNext = &present_id;
+    mark(m, p, VK_LATENCY_MARKER_PRESENT_START_NV);
+  }
   info.waitSemaphoreCount = 1;
   info.pWaitSemaphores = &p.ready;
   info.swapchainCount = 1;
   info.pSwapchains = &p.swapchain;
   info.pImageIndices = &index;
   const VkResult shown_result = m.vkQueuePresentKHR(m.queue, &info);
+  if (p.info.reflex) {
+    mark(m, p, VK_LATENCY_MARKER_PRESENT_END_NV);
+    ++p.frame;  // the next frame's id, which its marks carry
+  }
   if (shown_result != VK_SUCCESS && shown_result != VK_SUBOPTIMAL_KHR) {
     *why = shown_result == VK_ERROR_OUT_OF_DATE_KHR
                ? "The window changed: make the presenter again at its new size."
@@ -392,7 +479,7 @@ bool VulkanSide::present(PresenterId id, ImageId image_id, std::string* why,
 
 bool VulkanSide::can_present() const { return false; }
 VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow&, uint32_t,
-                                                   uint32_t, bool, std::string* why, bool) {
+                                                   uint32_t, bool, std::string* why, bool, bool) {
   *why = "This build has no Vulkan side path to present with.";
   return 0;
 }
@@ -401,6 +488,12 @@ bool VulkanSide::present(PresenterId, ImageId, std::string* why, std::vector<uin
   *why = "This build has no Vulkan side path to present with.";
   return false;
 }
+
+bool VulkanSide::latency_sleep(PresenterId, std::string* why) {
+  *why = "This build has no Vulkan side path to present with.";
+  return false;
+}
+void VulkanSide::latency_mark(PresenterId, LatencyMark) {}
 
 #endif
 
