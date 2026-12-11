@@ -86,7 +86,7 @@ void head_turns(Q3HudMemory& m, int time) {
 }
 
 void item_picked(Q3HudMemory& m, int row, int time) {
-  const auto items = cl::q3_items();
+  const auto items = cl::q3_items(true);
   if (row <= 0 || static_cast<size_t>(row) >= items.size()) return;
   m.pickup_item = row;
   m.pickup_since = time;
@@ -139,8 +139,8 @@ void rewards(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
 // A holdable used (or use pressed with none held): its words centred, "No item to use" when
 // nothing answers to the number.
 void item_used(Q3HudMemory& m, int event, int time) {
-  const int32_t row = cl::q3_find_item(cl::kQ3ItemHoldable, event - cl::kQ3EvUseItem0);
-  const auto items = cl::q3_items();
+  const int32_t row = cl::q3_find_item(cl::kQ3ItemHoldable, event - cl::kQ3EvUseItem0, true);
+  const auto items = cl::q3_items(true);
   if (event == cl::kQ3EvUseItem0 || row <= 0) {  // the number of no holdable
     q3_hud_centre(m, "No item to use", time);
     return;
@@ -251,9 +251,9 @@ void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines
 }
 
 void q3_hud_names(hud::Q3HudInput& in) {
-  const auto items = cl::q3_items();
+  const auto items = cl::q3_items(true);
   const auto row = [&](cl::Q3ItemKind kind, int tag) -> const cl::Q3Item& {
-    return items[static_cast<size_t>(cl::q3_find_item(kind, tag))];  // row 0: all empty
+    return items[static_cast<size_t>(cl::q3_find_item(kind, tag, true))];  // row 0: all empty
   };
   for (int w = 1; w < hud::kQ3HudSlots; ++w) {
     const auto at = static_cast<size_t>(w);
@@ -300,7 +300,7 @@ int q3_hud_clock(Q3HudClock& c, int time, double t_s) {
 }
 
 void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hud::Q3HudInput& in) {
-  const auto items = cl::q3_items();
+  const auto items = cl::q3_items(true);
   in.time = time;
   in.client = ps.client;
   in.health = ps.stats[cl::kQ3StatHealth];

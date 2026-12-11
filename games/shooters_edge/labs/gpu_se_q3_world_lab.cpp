@@ -475,6 +475,8 @@ struct Act {
   float pitch = 0, yaw = 0;
   // How far into its clip each part is to be in the kept frame, ms (0: no matter).
   int32_t legs_ms = 0, torso_ms = 0;
+  int32_t game_type = 0;    // the game the rules play
+  bool team_arena = false;  // with Team Arena's rules
   // Host frames run before his first command. The rules' own frames come every 50 ms of the
   // host's clock and his commands every 13, so this moves the one against the other: how long
   // after he fires the rules' next frame comes, which the game's frame does not say either.
@@ -574,6 +576,8 @@ bool rules_acted(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, co
   sv::MapSpec spec;
   spec.name = v.map;
   spec.brushes = std::shared_ptr<const ge::brush::Map>(std::shared_ptr<void>(), &map);
+  sv::q3_of(rules)->game.set.game_type = act.game_type;
+  sv::q3_of(rules)->game.set.team_arena = act.team_arena;
   if (!rules.start(spec, error)) return false;
   sv::Q3Server& s = *sv::q3_of(rules);
   sv::Q3Ent& player = s.game.ents[0];
@@ -957,6 +961,8 @@ void run(gl::Lab& lab) {
       return;
     }
     act.ms = int32_t(lab.arg_num("act-ms"));
+    act.game_type = int32_t(lab.arg_num("gametype"));
+    act.team_arena = shooters_edge::server::q3_team_arena_folder(lab.arg("game"));
     act.legs_ms = int32_t(lab.arg_num("legs-ms"));
     act.torso_ms = int32_t(lab.arg_num("torso-ms"));
     if (!cc::open_q3_anim_table(files, acting, clips, error)) {
