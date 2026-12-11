@@ -523,4 +523,10 @@ const ClassicPages& q2_classic_pages() {
   return pages;
 }
 
+const OwnLook& q2_look() {
+  static const OwnLook look{
+      .load = nullptr, .draw = nullptr, .figure = nullptr, .classic = &q2_classic_pages()};
+  return look;
+}
+
 }  // namespace shooters_edge::menu

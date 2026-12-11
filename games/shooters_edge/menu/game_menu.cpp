@@ -369,7 +369,8 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
   main_ = build_menu(*table_, select_game_, packs_);
   // The game's own look, its pictures read from the same files.
   own_art_.reset();
-  if (const OwnLook* own = game_table(*table_).look; own != nullptr && files != nullptr)
+  if (const OwnLook* own = game_table(*table_).look;
+      own != nullptr && own->load != nullptr && files != nullptr)
     own_art_ = own->load([files](std::string_view path, std::vector<uint8_t>& store) {
       const ge::vfs::FileRef* f = ge::vfs::find(*files, path);
       if (f == nullptr || !ge::vfs::read(*files, *f, &store, nullptr)) store.clear();
@@ -1128,7 +1129,9 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
       shown_page_ = main_.top().id;
       shown_at_ = t;
     }
-    if (const ClassicPages* own_pages = game_table(*table_).classic_pages; own_pages != nullptr) {
+    const OwnLook* look = game_table(*table_).look;
+    if (const ClassicPages* own_pages = look != nullptr ? look->classic : nullptr;
+        own_pages != nullptr) {
       const ge::console::Cvar* ref = con_ != nullptr ? con_->cvars().find("vid_ref") : nullptr;
       const ClassicPageFrame frame{width, height, t, t - shown_at_,
                                    ref != nullptr && ref->value == "soft"};
