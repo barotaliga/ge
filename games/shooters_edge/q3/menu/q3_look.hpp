@@ -198,9 +198,10 @@ struct Q3Layout {
   bool bots = false;     // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
   bool configs = false;  // LOAD CONFIG: the files in the game's three columns
   bool save_config = false;  // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
-  bool levels = false;       // CHOOSE LEVEL: the game's own layout (q3_levels_look.cpp)
-  bool host_maps = false;    // GAME SERVER's first step: the maps four at a time (q3_host_look)
-  bool host_rules = false;   // GAME SERVER's rules step: the places left, the map's picture right
+  bool confirm = false;     // a question asked first: YES/NO in the cut frame, the warning under it
+  bool levels = false;      // CHOOSE LEVEL: the game's own layout (q3_levels_look.cpp)
+  bool host_maps = false;   // GAME SERVER's first step: the maps four at a time (q3_host_look)
+  bool host_rules = false;  // GAME SERVER's rules step: the places left, the map's picture right
   bool player_settings = false;     // PLAYER SETTINGS: the big labels, the name along the bottom
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
