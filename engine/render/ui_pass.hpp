@@ -8,7 +8,16 @@
 // glyph atlas; a segment, an arc and a convex polygon are one quad each over their bounds, their
 // signed distance worked per pixel. Every instance lives in one storage buffer, every paint in a
 // second and every polygon point in a third, so the whole list is one draw, split only where a
-// box's image changes (each image is a texture with its own small bind group).
+// box's image changes (each image is a texture with its own small bind group) or its blend mode
+// needs another of the four blend states (`ui_blend_pipeline`).
+//
+// BLEND MODES (ui/draw.hpp's `Blend`). The fragment folds the box's colour, alpha, opacity and
+// coverage into what one fixed blend state turns into the mode exactly: over, add, plus,
+// premultiplied, replace and darken all leave premultiplied for (one, one minus source alpha);
+// multiply and multiply_inverse hand (zero, source colour) the factor D is multiplied by, faded
+// toward 1; modulate2x hands half its factor to (destination colour, source colour), which
+// doubles it; screen hands S·a to (one minus destination colour, one). The three layer states
+// keep the target's alpha.
 //
 // THE SAME PIXELS AS THE CPU RASTER, within a level or two: coverage comes from the same signed
 // distance at the pixel's centre, the clip keeps the same centres, text is set by the same
@@ -35,7 +44,8 @@
 // ge:summary The 2D pass: the ui draw list as instanced quads over the frame, glyph atlas, images
 // ge:keywords render ui 2d draw-list overlay menu hud instanced quad rounded-rect sdf glyph
 // ge:keywords atlas glyph-atlas text image texture gradient dither premultiplied blend
-// ge:keywords create_ui_pass prepare_ui encode_ui ui_image ui_texture
+// ge:keywords create_ui_pass prepare_ui encode_ui ui_image ui_texture blend-mode multiply screen
+// ge:keywords modulate2x blend-state ui_blend_pipeline tile
 // ge:skill render ui
 // ge:test tests/render_ui_pass_test.cpp
 #pragma once
@@ -62,7 +72,8 @@ struct UiItem {
   float uv[4];
   float ink[4];
   float shape[4];  // radius, feather, border, opacity
-  // kind, paint index, a box: sliced, nearest and add bits / a polygon: first point, its count
+  // kind, paint index, a box: sliced, its bits (nearest, tile) and blend mode << 8 / a polygon:
+  // first point, its count
   uint32_t info[4];
   float turn[4];
   float src[4];
@@ -89,7 +100,9 @@ struct UiPass {
   wgpu::Buffer items, paints, points;
   uint32_t item_room = 0, paint_room = 0, point_room = 0;
   wgpu::BindGroup group;  // made again when a buffer grows
-  uint32_t p_draw = 0;
+  // The draw's pipeline by blend state: over (also add, plus, premultiplied, replace, darken),
+  // multiply (also multiply_inverse), modulate2x, screen (`ui_blend_pipeline`).
+  uint32_t p_blend[4] = {};
 
   // The glyph atlas and its shelves.
   wgpu::Texture atlas;
@@ -120,6 +133,7 @@ struct UiPass {
   struct Range {
     uint32_t first = 0, count = 0;
     const wgpu::BindGroup* image = nullptr;
+    uint32_t pipe = 0;  // the p_blend it draws with
   };
   std::vector<UiItem> staged_items;
   std::vector<UiPaint> staged_paints;
@@ -128,8 +142,11 @@ struct UiPass {
   uint32_t width = 0, height = 0;
 };
 
-// Add the pass's pipeline for an output of `format` (a UNORM format; above) to the manifest and
-// make its atlas and buffers.
+// Which of the pass's four blend states (UiPass::p_blend) a box in mode `b` draws with.
+uint32_t ui_blend_pipeline(ui::Blend b);
+
+// Add the pass's pipelines (one per blend state) for an output of `format` (a UNORM format;
+// above) to the manifest and make its atlas and buffers.
 void create_ui_pass(gpu::Device& device, gpu::PipelineSet& pipelines, UiPass& pass,
                     wgpu::TextureFormat format = wgpu::TextureFormat::RGBA8Unorm);
 
