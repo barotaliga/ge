@@ -145,6 +145,9 @@ struct Q3LevelsShown {
   // The picked arena's bots: each one's head picture (no extension; "" none known) and name.
   std::vector<std::pair<std::string, std::string>> opponents;
   std::string player_head;  // the player's head picture by `model`, no extension
+  std::string title;        // the picked arena as "MAP: LONG NAME"; "" none picked
+  int set = 0;              // the tier shown: -1 the training, the tiers' count the final
+  bool shut = false;        // the tier is past the ladder's reach (ACCESS DENIED)
 };
 Q3LevelsShown& q3_levels_shown();
 // SELECT BOT's grid (and PLAYER MODEL's, q3_model_page.hpp, apart) as the pages fill it, for the
@@ -187,6 +190,7 @@ struct Q3Layout {
   bool bots = false;     // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
   bool configs = false;  // LOAD CONFIG: the files in the game's three columns
   bool save_config = false;      // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
+  bool levels = false;           // CHOOSE LEVEL: the game's own layout (q3_levels_look.cpp)
   bool player_settings = false;  // PLAYER SETTINGS: the big labels, the name along the bottom
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
@@ -214,6 +218,9 @@ struct Q3Pen {
   void small(const ge::ui::Image& img, std::string_view text, float x, float y,
              ge::ui::Color c) const;
 };
+// CHOOSE LEVEL as the game lays it out: the items' places on `l`, then the page drawn over them.
+void layout_q3_levels(const ge::ui::Page& page, Q3Layout& l);
+void draw_q3_levels(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art, float pulse);
 // PLAYER SETTINGS (q3_player_look.cpp).
 void layout_q3_player(const ge::ui::Page& page, const Q3MenuArt& art, Q3Layout& l);
 void draw_q3_player(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art, float pulse,

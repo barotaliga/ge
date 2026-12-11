@@ -1073,6 +1073,30 @@ TEST(the_sphere_holds_its_holder_still_and_unharmed_but_a_mine_on_him_bursts_it)
                m.g.ents[n].s.type ==
                    gc::kQ3KindEvents + static_cast<int32_t>(gc::kQ3EvInvulnerabilityImpact);
   CHECK(rippled);
+  // A rail at her glances off the sphere: a trail to where it met it and one on from there (up,
+  // shot from above her middle), and she is still unharmed.
+  const auto events_of = [&m](int32_t event) {
+    std::vector<const sv::Q3Ent*> found;
+    for (int32_t n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+      if (m.g.ents[n].in_use && m.g.ents[n].s.type == gc::kQ3KindEvents + event)
+        found.push_back(&m.g.ents[n]);
+    return found;
+  };
+  m.held[1].weapon = gc::kQ3Railgun;
+  m.frame(20);
+  const int32_t before_rail = m.g.ents[0].health;  // more than 100 counts down by itself
+  m.held[1].buttons = gc::kQ3ButtonAttack;
+  m.frame();
+  m.held[1].buttons = 0;
+  const std::vector<const sv::Q3Ent*> trails = events_of(gc::kQ3EvRailTrail);
+  CHECK(trails.size() == 2);
+  if (trails.size() == 2) {
+    const sh::Vec3f second_from = gc::q3_vec(trails[1]->s.origin2);
+    CHECK(sh::length(second_from - m.at(0)) < 48);    // it starts at the sphere
+    CHECK(trails[1]->s.pos.base[2] > second_from.z);  // and goes up
+  }
+  CHECK(m.g.ents[0].health >= before_rail - 1);
+  m.frame(40);  // the railgun ready again
   // A mine stuck on her bursts in two seconds, through the sphere, and ends it.
   m.held[1].weapon = gc::kQ3ProxLauncher;
   m.frame(20);
@@ -1085,6 +1109,48 @@ TEST(the_sphere_holds_its_holder_still_and_unharmed_but_a_mine_on_him_bursts_it)
   CHECK(m.g.ents[0].health <= 0 &&
         m.g.log.find("Bo killed Anna by MOD_JUICED") != std::string::npos);
   CHECK(m.g.clients[0].invulnerable_until == 0 && of_class(m.g, "prox mine").empty());
+}
+
+// A mine stuck on a door rides up with it, its watched room too.
+TEST(a_mine_stuck_on_a_door_rides_with_it) {
+  Match m;
+  m.g.set.team_arena = true;
+  m.start();
+  m.join(0, "Anna");
+  m.frame(4);
+  int door = -1;
+  for (int n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+    if (m.g.ents[n].in_use && m.g.ents[n].class_name == "func_door") door = n;
+  CHECK(door >= 0);
+  if (door < 0) return;
+  const sv::Q3Ent& d = m.g.ents[door];
+  // Thrown, then stuck on the door's near face, facing the way it came from.
+  const sh::Vec3f face{(d.r.absmin.x + d.r.absmax.x) / 2, d.r.absmin.y - 1,
+                       (d.r.absmin.z + d.r.absmax.z) / 2};
+  sv::q3_fire_mine(m.g, m.g.ents[0], face - sh::Vec3f{0, 40, 0}, {0, 1, 0}, 1);
+  int mine = -1;
+  for (int n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+    if (m.g.ents[n].in_use && m.g.ents[n].s.weapon == gc::kQ3ProxLauncher) mine = n;
+  CHECK(mine >= 0);
+  if (mine < 0) return;
+  gc::Q3Trace hit{};
+  hit.end = face;
+  hit.normal = {0, -1, 0};
+  hit.entity = door;
+  sv::q3_mine_land(m.g, m.g.ents[mine], hit, m.g.ents[door]);
+  m.frame(50);  // armed: its room watched
+  const sv::Q3Ent& stuck = m.g.ents[mine];
+  CHECK(stuck.activator >= 0);
+  const float mine_z = stuck.s.pos.base[2], door_z = d.r.origin.z;
+  m.place(0, {0, -400, 24}, 90);  // far from the mine's room
+  m.frame(2);
+  sv::q3_use(m.g, m.g.ents[door], 0);  // the door opens upward
+  m.frame(30);
+  const float rose = d.r.origin.z - door_z;
+  CHECK(rose > 8);
+  CHECK(stuck.in_use && std::abs(stuck.s.pos.base[2] - mine_z - rose) < 0.01f);
+  if (stuck.activator >= 0)
+    CHECK(std::abs(m.g.ents[stuck.activator].r.origin.z - stuck.s.pos.base[2]) < 0.01f);
 }
 
 TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
