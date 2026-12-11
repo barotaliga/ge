@@ -132,8 +132,6 @@ bool tunnel_reach(Tunnel& t, Transport& outer, const Address& listed, const Reac
                   const TunnelConfig& config, int64_t now_us);
 void tunnel_update(Tunnel& t, int64_t now_us);
 void tunnel_flush(Tunnel& t, int64_t now_us);
-// Tell every peer the tunnel closes (the node's disconnects); the inner transport stays open.
-void tunnel_close(Tunnel& t, int64_t now_us);
 // Whether datagrams to and from `address` go through the node (a connected peer).
 bool tunnel_carried(const Tunnel& t, const Address& address);
 // A client's: its node accepted by the host.

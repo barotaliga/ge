@@ -187,8 +187,6 @@ void timeline_start(size_t most_slices) {
 // slice, so a thread's nesting is right when the next recording starts.
 void timeline_stop() { detail::g_timeline_on.store(false); }
 
-bool timeline_on() { return detail::g_timeline_on.load(std::memory_order_relaxed); }
-
 int64_t timeline_origin_ns() {
   Registry& r = registry();
   const std::lock_guard<std::mutex> guard(r.lock);

@@ -1,7 +1,7 @@
 ---
 title: Try a built bot map on the brain by packing it over the game's paks
 date: 2026-12-06
-scope: games/shooters_edge/labs/se_q3_botmap_lab.cpp
+scope: games/shooters_edge/q3/labs/se_q3_botmap_lab.cpp
 concepts: [bot-map, aas-build, botmap, jump-pad, teleporter, se-q3-brain, se-q3-botmap, m83c]
 ---
 

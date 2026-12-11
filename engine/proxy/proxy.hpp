@@ -124,8 +124,6 @@ void link_update(LinkEnd& e, int64_t now_us, const FrameOut& out);
 // A frame from the other end: 1 and `datagram` when it carried a new one, 0 when it carried none
 // (a repeat, an ack, a frame that cannot be unpacked), -1 when it is not a link frame.
 int link_receive(LinkEnd& e, std::span<const uint8_t> frame, std::vector<uint8_t>& datagram);
-// A frame's session (its first word after the kind), or 0.
-uint32_t frame_session(std::span<const uint8_t> frame);
 
 using OpenUpstream = std::function<bool(net::Transport& out)>;
 

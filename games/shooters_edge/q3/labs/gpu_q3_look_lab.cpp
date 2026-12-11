@@ -65,9 +65,9 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/content/q3_set_fixture.hpp"
-#include "shooters_edge/labs/gpu_q3_figure_stage.hpp"
-#include "shooters_edge/labs/gpu_q3_modern_view.hpp"
-#include "shooters_edge/labs/gpu_q3_views.hpp"
+#include "shooters_edge/q3/labs/gpu_q3_figure_stage.hpp"
+#include "shooters_edge/q3/labs/gpu_q3_modern_view.hpp"
+#include "shooters_edge/q3/labs/gpu_q3_views.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -322,9 +322,9 @@ void run(gl::Lab& lab) {
     const bool played = lab.arg_num("over") != 0;
     if (!lm::open_modern_view(d, files, map_name, bytes, w, h, {}, *modern, error,
                               played ? &over : nullptr)) {
-      lab.fail(
-          "q3-look: no modern view of " + map_name + ": " + error,
-          "Read the reason above (games/shooters_edge/labs/gpu_q3_modern_view.cpp). Skill: brush.");
+      lab.fail("q3-look: no modern view of " + map_name + ": " + error,
+               "Read the reason above (games/shooters_edge/q3/labs/gpu_q3_modern_view.cpp). Skill: "
+               "brush.");
       return;
     }
     lab.note("The modern look's sky: " + modern->sky.why);

@@ -105,24 +105,6 @@ void tally(StreamTally& t, Stream& s, uint32_t count, int64_t sent_us, int64_t n
 
 }  // namespace
 
-const char* chaos_kind_name(ChaosKind k) {
-  switch (k) {
-    case ChaosKind::link:
-      return "link";
-    case ChaosKind::restore:
-      return "restore";
-    case ChaosKind::host_down:
-      return "host_down";
-    case ChaosKind::host_up:
-      return "host_up";
-    case ChaosKind::rebind:
-      return "rebind";
-    case ChaosKind::skew:
-      return "skew";
-  }
-  return "?";
-}
-
 uint32_t traffic_protocol() { return protocol_id("ge-net-traffic", 1); }
 
 size_t sim_held_bytes(const SimNetwork& net) {
