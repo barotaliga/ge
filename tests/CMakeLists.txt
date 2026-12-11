@@ -145,7 +145,7 @@ foreach(src ${GE_TEST_SOURCES})
   # materials ("<game>/client/world_materials.hpp") links the game's GPU client library that holds
   # them, and is built only when it is.
   file(STRINGS ${src} game_world_includes
-       REGEX "^#include \"[a-z0-9_]+/client/world_(fx|materials)")
+       REGEX "^#include \"[a-z0-9_]+/client/world_(fx|materials|films)")
   foreach(line IN LISTS game_world_includes)
     string(REGEX REPLACE "^#include \"([a-z0-9_]+)/client/.*" "\\1" game "${line}")
     if(TARGET ${game}_client_gpu)

@@ -343,11 +343,28 @@ struct Builder {
     return &kept.value();
   }
 
+  // A video's row: its first frame as the source gives it, clamped, with no smaller levels.
+  uint32_t video(const std::string& name) {
+    for (const SceneVideo& v : scene.videos)
+      if (v.name == name) return v.picture;
+    assets::Image first;
+    if (!source || !source(name, &first)) return kWhitePicture;
+    ScenePicture made = prepare_picture(first, false, false, scene.look);
+    if (made.levels.empty()) return kWhitePicture;
+    made.name = name;
+    made.clamp = true;
+    const auto row = uint32_t(scene.pictures.size());
+    scene.pictures.push_back(std::move(made));
+    scene.videos.push_back({name, row});
+    return row;
+  }
+
   uint32_t picture(const Picture& p) {
     switch (p.kind) {
       case PictureKind::white:
-      case PictureKind::video:  // a video's frames are a game's to hand in
         return kWhitePicture;
+      case PictureKind::video:  // its frames are the game's to hand in; white when it has none
+        return video(p.name);
       case PictureKind::lightmap:
         return kRunLightmap;
       case PictureKind::stand_in:

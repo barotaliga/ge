@@ -25,6 +25,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/client/world_films.hpp"
 
 namespace shooters_edge::client {
 
@@ -124,6 +125,7 @@ struct MaterialsRead {
   std::vector<ba::PlacedModel> models;  // the map's own, at rest
   std::vector<ba::PortalPlace> portals;
   std::unique_ptr<WorldThings> things;  // the game's own, in either look, or none
+  WorldFilms films, over_films;         // the films the classic scene and the played-over one show
 };
 
 void MaterialsReadDeleter::operator()(MaterialsRead* r) const { delete r; }
@@ -183,6 +185,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
                           std::span<const std::string> figures,
                           std::span<const std::string> models) {
   const ba::PictureSource source = [&files](std::string_view name, ge::assets::Image* out) {
+    if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
     std::optional<ge::assets::Image> img = cc::open_picture(files, name);
     if (!img) return false;
     *out = std::move(*img);
@@ -206,6 +209,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   if (r.classic) {
     if (!ba::build_material_scene(map, r.set.book, source, r.look, &r.scene, &error)) return false;
     join(r.scene);
+    open_world_films(r.films, files, r.scene);
     // What the rules may swap in while the map plays: a draw takes no material later either.
     std::vector<std::string> teams = cc::files_in(files, ge::classic::app::kQ3TeamPictures, ".tga");
     for (const br::Material& m : r.set.book.materials())  // a team's name with a space is scripted
@@ -240,6 +244,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     return false;
   }
   join(r.over.scene);
+  open_world_films(r.over_films, files, r.over.scene);
   return true;
 }
 
@@ -448,6 +453,7 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   } else if (w.portal != nullptr) {
     ba::prepare_bsp_portal(device, *w.portal, staged, nullptr, nullptr, nullptr, nullptr);
   }
+  play_world_films(device, r.over_films, r.over.draw, r.over.scene.look, double(eye.seconds));
   ba::prepare_over(device, r.over, from, staged, white_share,
                    w.looks_through ? &w.portal->view.staged : nullptr);
 }
@@ -497,6 +503,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     w.things_meshes = uint32_t(drawn.meshes.size());
     w.things_lights = uint32_t(drawn.lights.size());
   }
+  play_world_films(device, r.films, w.draw, r.scene.look, double(eye.seconds));
   ba::prepare_material_draw(device, w.draw, eye);
   ba::set_material_show(device, w.show, r.look.display_bits, gamma);
 }

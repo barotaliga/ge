@@ -290,6 +290,10 @@ void size_material_draw(gpu::Device& device, MaterialDraw& draw, uint32_t width,
 bool material_portal(MaterialDraw& draw, const MaterialView& view, PortalView* out);
 // A frame's records and draws for `view`.
 void prepare_material_draw(gpu::Device& device, MaterialDraw& draw, const MaterialView& view);
+// A video's next frame (`SceneVideo::picture`), made as its first was (`prepare_picture`, no
+// smaller levels), written over its picture; a frame of another size is passed over.
+void show_video_frame(gpu::Device& device, MaterialDraw& draw, uint32_t picture,
+                      const ScenePicture& frame);
 // The frame drawn into `draw.colour`.
 void encode_material_draw(gpu::Device& device, MaterialDraw& draw,
                           const gpu::PipelineSet& pipelines, wgpu::CommandEncoder& encoder);

@@ -118,6 +118,7 @@ rank 3).
 | look.remap | `remapShader` and the shader-state config string | the rules swap one map material for another (mpteam1's `targetShaderName`, the teams' colours) | done | games/shooters_edge/classic/app/q3_map_places.cpp (q3_swap_targets, q3_read_swaps, q3_swap_rows), kits/brush/app/material_draw.cpp (MaterialView::swaps); classic look only, the modern look draws the map's own |
 | look.terrain | the terrain maps' blended surfaces (`mpterra1`-`3`) | ground painted by several pictures blended by height | done | M96e: the classic look's materials draw them; `se-q3-world --game=missionpack --map=mpterra1` against the original's frame from the same eye |
 | look.obelisk | obelisks, skull generator, skulls | the game types' models and their effects | done | hosted cgame; our C++ look: q3/client/q3_team_bases.cpp (flag stands, Overload's obelisk by health and state, Harvester's generators); the cubes as items |
+| look.films | `videoMap` | the arenas' screens play looping RoQ films (mpteam1's, mpteam3's, mpteam6's) | done | M96e: kits/brush/app/material_scene.cpp gives each film a picture row from its first frame, games/shooters_edge/client/world_films.cpp steps it by the clock and writes each frame over it (`show_video_frame`); `se-q3-world --game=missionpack --map=mpteam1 --orig=<the original's frame>` 99.3% within 4 levels with the screen in view (it was drawn white) |
 | look.figures | the pack's figures and team skins | new characters, team-coloured skins by `g_redteam`/`g_blueteam` | done | hosted cgame. Our C++ look: M96e |
 
 ## Maps

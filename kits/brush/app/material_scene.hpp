@@ -210,6 +210,13 @@ struct ScenePortal {
   float range = 0;                // a camera's view shows from no farther (the material's)
 };
 
+// A video a material plays (`videoMap`): its picture row, a frame the game hands in at a time
+// (`show_video_frame`). The game's picture source opened it for its first frame.
+struct SceneVideo {
+  std::string name;  // as the material names it
+  uint32_t picture = 0;
+};
+
 struct MaterialScene {
   MaterialLook look;
   std::vector<SceneVertex> vertices;  // in step with Map::vertices
@@ -230,6 +237,7 @@ struct MaterialScene {
   // turn among the runs; and the materials added for it, by the key their names look up.
   std::vector<float> order_sorts;
   std::vector<std::pair<std::string, uint32_t>> entity_materials;
+  std::vector<SceneVideo> videos;    // one a video, however many materials play it
   float mins[3] = {}, maxs[3] = {};  // the world model's box
   // What a lab says of the build.
   uint32_t scripted = 0, plain = 0, stand_ins = 0;  // materials by how they were found
