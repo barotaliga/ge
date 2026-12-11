@@ -38,7 +38,7 @@ rank 3).
 | gt.overload | `g_gametype 6` Overload | each base has an obelisk with health; destroying the other team's scores, then it comes back | done | hosted: scores on mpteam1 (360 s, 1-0). Our C++ rules (M96d): q3/server/q3_obelisks.cpp, Team Arena's points table (`q3_team_points`) |
 | gt.harvester | `g_gametype 7` Harvester | a killed player leaves a skull at the middle generator; skulls of the other team taken to its obelisk score | done | hosted: scores on mpteam1 (120 s, 1-2). Our C++ rules (M96d): q3/server/q3_obelisks.cpp (cubes from the middle, gathered, brought in; skull carrier bonus) |
 | gt.ctf-pack | CTF on the pack's maps | the base game's capture the flag played on its new maps and its remakes (`mpq3ctf1`-`4`) | done | hosted |
-| gt.browser | the game types in the browser and the server's info | the server says which of the new types it plays; the browser names them | missing | rank 2: verify: our browser and `secli` list words for 5-7 (M96c) |
+| gt.browser | the game types in the browser and the server's info | the server says which of the new types it plays; the browser names them | done | the server's info carries `g_gametype` 5-7; the browser's game column names them (q3/menu/q3_look.cpp `q3_server_game`), the server list's mode reads `oneflag`, `overload`, `harvester` (q3/net/q3_list.cpp), the dedicated server's status says the same (q3_dedicated.cpp), the loading screen names them; tests shooters_edge_q3_browse_test, shooters_edge_q3_loading_test |
 
 ## Weapons
 
@@ -65,7 +65,7 @@ rank 3).
 | it.neutralflag | `team_CTF_neutralflag` | One Flag's flag | done | hosted; our C++: Team Arena's rows of games/shooters_edge/q3/defs/q3_items.cpp (`q3_items(true)`) |
 | it.cubes | `item_redcube`, `item_bluecube` | Harvester's skulls | done | hosted; ours: `q3_toss_cubes`, `q3_drop_cubes`, `q3_team_pickup` |
 | it.obelisks | `team_redobelisk`, `team_blueobelisk`, `team_neutralobelisk` | Overload's targets, Harvester's skull generator and goals | done | hosted; ours: `q3_sp_obelisk` |
-| it.roles | the new items as roles for remix | each new weapon and item given a role so remix can swap it | missing | rank 2: M96d |
+| it.roles | the new items as roles for remix | each new weapon and item given a role so remix can swap it | done | q3/defs/q3_item_roles.hpp: the nailgun a scatter, the chaingun the heavy rapid weapon, the proximity launcher a lobber, their ammunition, invulnerability the invulnerable role; the kamikaze, the persistent powerups and the cubes have no other game's place and stay or drop as haste does; test classic_q3_item_roles_test |
 
 ## Rules' settings
 
@@ -99,6 +99,7 @@ rank 3).
 | menu.pointer | the pages driven by the pointer | an item answers a key only under the pointer, so the mouse drives them | done | the window passes the mouse (q3/client/q3_hosted_menus.cpp); lab `se-q3-ui --keys=at:x:y,MOUSE1` |
 | menu.films | the menu's films (`cinematic` items, the intro) | short RoQ films played in the pages | done | hosted: the film calls of both modules answered (q3/client/q3_films.cpp: 30 pictures a second by the wall clock, looping, one decoder a film), drawn untinted over their square (q3_cgame_draw.cpp); lab `se-q3-ui` over the pack: the main menu's intro in its window, Start Server's map film |
 | menu.stages | menu pictures of several stages | the main menu's back layers: a scan-line detail scaling what is below by twice its colour, a filter darkening, a second added stage pulsing | done | q3/client/q3_hud_stages.cpp: a picture of several (or moving, or pulsing) stages is drawn stage by stage, each its own box on the 2D layer's blend modes (multiply, twice-colour, add, over), its waves, slides, scales and turns by the clock, clipped to its square; test shooters_edge_q3_hud_stages_test; lab `se-q3-ui` over the pack: the main menu beside the original's |
+| menu.start | the Start Server page's match | the page sets the game type, the teams and the limits, runs `map` and then an `addbot` for each bot slot | done | M96c: the match is played on the game's server program (q3/client/q3_menu_match.cpp: the page's rules on the map's line, its `addbot` lines on the server's console; client/host_dedicated.cpp passes the pack's folder as `--mod`); played from the window: One Flag, Overload, Harvester, Capture the Flag on mpteam1 |
 | menu.cdkey | the CD key page | | not-taken | our design: no CD keys (the base game's ledger) |
 | menu.servers | the pack's browser pages | LAN, internet and favourite servers | not-taken | our design: hosted menus leave the server lists to ours (q3-hosted-mod-modules) |
 

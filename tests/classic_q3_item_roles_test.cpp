@@ -35,14 +35,14 @@ constexpr GameItems kOther{"other", kOtherReads, kOtherSpawns};
 
 TEST(every_class_the_tables_name_is_a_row_of_the_item_table) {
   for (const ItemReading& r : kQ3Reads)
-    CHECK_MSG(q3_find_item(r.class_name) > 0, "read: no item " + std::string(r.class_name));
+    CHECK_MSG(q3_find_item(r.class_name, true) > 0, "read: no item " + std::string(r.class_name));
   for (const ItemSpawn& s : kQ3Spawns)
     CHECK_MSG(q3_find_item(s.class_name) > 0, "spawn: no item " + std::string(s.class_name));
   CHECK(kQ3GameItems.game == "q3");
 }
 
 TEST(every_weapon_ammunition_health_and_armour_a_map_lays_down_is_read) {
-  for (const Q3Item& item : q3_items()) {
+  for (const Q3Item& item : q3_items(true)) {
     const bool wanted =
         (item.kind == kQ3ItemWeapon && item.tag != kQ3Gauntlet && item.tag != kQ3GrapplingHook) ||
         item.kind == kQ3ItemAmmo || item.kind == kQ3ItemHealth || item.kind == kQ3ItemArmor;
@@ -52,7 +52,8 @@ TEST(every_weapon_ammunition_health_and_armour_a_map_lays_down_is_read) {
   }
   // What no other game has a place for is not read: it stays where it lies or is dropped.
   for (const char* none : {"item_haste", "item_regen", "item_flight", "holdable_teleporter",
-                           "holdable_medkit", "weapon_gauntlet", "team_CTF_redflag"})
+                           "holdable_medkit", "weapon_gauntlet", "team_CTF_redflag",
+                           "holdable_kamikaze", "item_scout", "item_doubler", "item_redcube"})
     CHECK_MSG(read_item(kQ3GameItems, none, 0) == nullptr, std::string("read: ") + none);
 }
 
@@ -75,6 +76,9 @@ TEST(another_games_map_is_dressed_in_these_items_and_back) {
   CHECK(swap_item(kQ3GameItems, kOther, "ammo_lightning", 0).becomes == "ammo_belt");
   CHECK(swap_item(kQ3GameItems, kOther, "item_health", 0).becomes == "item_stim");
   CHECK(!swap_item(kQ3GameItems, kOther, "item_haste", 0).known);
+  // Team Arena's weapons on its own maps dressed as another game's.
+  CHECK(swap_item(kQ3GameItems, kOther, "weapon_chaingun", 0).becomes == "weapon_chain");
+  CHECK(swap_item(kQ3GameItems, kOther, "ammo_belt", 0).becomes == "ammo_belt");
 }
 
 }  // namespace

@@ -417,6 +417,32 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   ge::test::clear_dir(root);
 }
 
+// A launcher's one line: the settings after the map's name hold from the map's start.
+TEST(settings_after_the_map_s_name_hold_from_its_start) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_map_rules";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "yard";
+  c.maxclients = 4;
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(3);
+  const size_t before = t.printed.size();
+  CHECK(t.type("map hall g_gametype \"3\" fraglimit 7"));
+  t.run(3);
+  // The sessions kept under free for all are cleared for the team game.
+  CHECK_MSG(t.printed.find("Gametype changed", before) != std::string::npos, t.printed);
+  CHECK(t.serve().map_name == "hall");
+  CHECK_MSG(t.serve().game->set.game_type == 3, std::to_string(t.serve().game->set.game_type));
+  CHECK(q3_info_value(t.serve().host.end.game.strings[kQ3CsServerInfo], "fraglimit") == "7");
+  gs::server_close(t.server);
+  ge::test::clear_dir(root);
+}
+
 TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_spmap";
   ge::test::clear_dir(root);

@@ -108,6 +108,9 @@ TEST(the_lines_tell_another_machines_server_and_the_levels_rules) {
   const auto own = client::q3_loading_lines(told);
   CHECK(own.size() == 3u && own[0].text == "CHEATS ARE ENABLED");
   CHECK(own[1].text == "Capture The Flag" && own[2].text == "capturelimit 8");
+  told.server_info = "\\g_gametype\\7\\capturelimit\\8";  // Team Arena's types named too
+  const auto harvest = client::q3_loading_lines(told);
+  CHECK(harvest.size() == 3u && harvest[1].text == "Harvester");
 }
 
 }  // namespace
