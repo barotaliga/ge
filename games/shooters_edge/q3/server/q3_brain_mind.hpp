@@ -28,6 +28,7 @@
 
 namespace shooters_edge::server {
 
+struct Q3Ent;
 struct Q3Game;
 struct Q3Wear;
 
@@ -184,6 +185,7 @@ struct Q3Mind {
   // The ways it is opening, the last on top, and those it went for lately (entity, given up).
   std::vector<Q3Opener> openers;
   std::vector<std::pair<int32_t, float>> opened;
+  std::vector<int32_t> mines;  // the enemy mines it saw this thought, by entity
   // The squad a team mate put it in, and its team's leader by name.
   std::string squad, leader;
   int32_t client = 0;
@@ -217,6 +219,8 @@ struct Q3Mind {
   float throttle_wait_until = 0, throttle_shoot_until = 0, weapon_changed_at = 0;
   float teleported_at = 0, unblocked_at = 0, air_at = 0, killed_enemy_at = 0;
   float set_off_looked_at = 0;  // when it next weighs setting off its blast or shield
+  float mines_block_until = 0;  // until when mines in its way are shot clear
+  int32_t blast_body = -1;      // a body still wearing the blast, seen this thought
   int32_t last_flags = 0;
   int32_t killed = -1;  // the last player it killed
   int32_t health_seen = 0, health_last_thought = 0, hits_last_thought = 0;
@@ -412,6 +416,14 @@ void q3_brain_drop_openers(Q3Brains& br, Q3Mind& m);
 bool q3_brain_area_has_ways(const Q3Brains& br, int32_t area);
 // The weapon to shoot a button with (0: none loaded).
 int32_t q3_brain_opening_weapon(const Q3Brains& br, const Q3Mind& m);
+
+// What lies in the way (q3_brain_mines.cpp).
+// Notes entity `e` seen this thought: an enemy mine is walked round, a body wearing the blast kept.
+void q3_brain_see_hazard(Q3Brains& br, Q3Mind& m, const Q3Ent& e);
+// After a walking move: shoots a body wearing the blast, or a mine that blocks the way, clear.
+// The weapon that sets a mine off, first by the arms' turns (0: none loaded).
+int32_t q3_brain_clearing_weapon(const Q3Brains& br, const Q3Mind& m);
+void q3_brain_clear_path(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r);
 
 // Chat (q3_brain_chat.cpp).
 // The chat's numbers read from the bot folder's headers; false when they are missing.
