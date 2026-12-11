@@ -184,8 +184,15 @@ foreach(src ${GE_TEST_SOURCES})
   # names, -R and the properties below stay one a file while some fifty executables are linked
   # instead of one a file (linking every file's ASan executable was most of a debug build's
   # time and disk). What each test was given: test-links.txt; which executable holds it:
-  # test-groups.txt.
-  ge_test_group(group ${name})
+  # test-groups.txt. A file that registers into a program-wide registry (a game, a renderer,
+  # a lab, asset data, replay logs: one of each name a program) keeps an executable of its own,
+  # tests_<topic>_test, since two files' toys of one name would meet in one program.
+  file(READ ${src} test_text)
+  if(test_text MATCHES "\nGE_(GAME|RENDERER|LAB|ASSET_DATA|REPLAY_LOGS)\\(")
+    set(group ${name})
+  else()
+    ge_test_group(group ${name})
+  endif()
   ge_test_links(links ${src} ${GE_MODULE_TARGETS} ${GE_PLUGIN_TARGETS} ${GE_GAME_TARGETS})
   if(NOT group IN_LIST GE_TEST_GROUPS)
     list(APPEND GE_TEST_GROUPS ${group})
