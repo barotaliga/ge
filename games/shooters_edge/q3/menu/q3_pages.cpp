@@ -510,39 +510,33 @@ constexpr Entry kQ3[] = {
     {.page = "selectbot", .id = "accept", .text = "ACCEPT", .hint = "The bot takes the place."},
     leave("selectbot"),
 
-    // CHOOSE LEVEL: the single-player arenas by tier (`fill_levels` fills the four rows).
-    {.page = "single",
-     .id = "tier",
-     .text = "TIER",
-     .kind = ItemKind::choice,
-     .hint = "Four arenas a tier, then the next."},
-    {.page = "single",
-     .id = "map",
-     .text = "ARENA",
-     .kind = ItemKind::choice,
-     .hint = "The arena you fight in."},
-    {.page = "single",
-     .id = "score",
-     .text = "FRAG LIMIT",
-     .kind = ItemKind::choice,
-     .hint = "The score that wins the arena."},
-    {.page = "single",
-     .id = "bots",
-     .text = "OPPONENTS",
-     .kind = ItemKind::choice,
-     .hint = "Who waits for you there."},
+    // CHOOSE LEVEL, laid out as the game's own: the arrows between the tiers round the tier's
+    // arena pictures (`arena<n>`, a picture each, its name empty when the tier holds fewer), the
+    // player's head under the arena's bots, and the four round buttons along the bottom. The tier,
+    // the arena, its score and its bots are kept by `fill_levels` in the labels the look leaves
+    // out.
+    {.page = "single", .id = "prev", .text = "<", .hint = "The tier before."},
+    {.page = "single", .id = "arena1", .hint = "The arena you fight in."},
+    {.page = "single", .id = "arena2", .hint = "The arena you fight in."},
+    {.page = "single", .id = "arena3", .hint = "The arena you fight in."},
+    {.page = "single", .id = "arena4", .hint = "The arena you fight in."},
+    {.page = "single", .id = "next", .text = ">", .hint = "The tier after."},
+    {.page = "single", .id = "tier", .text = "TIER", .kind = ItemKind::label},
+    {.page = "single", .id = "map", .text = "ARENA", .kind = ItemKind::label},
+    {.page = "single", .id = "score", .text = "FRAG LIMIT", .kind = ItemKind::label},
+    {.page = "single", .id = "bots", .text = "OPPONENTS", .kind = ItemKind::label},
+    // The player's head and name under the arena's bots (`fill_levels` names it), a way to the
+    // player's page.
+    row(Door{"single", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
+    leave("single"),
+    row(Door{"single", "reset", "RESET", "spreset", "Start the ladder over."}),
+    row(Door{"single", "skirmish", "SKIRMISH", "host", "Bots on any map, by your own rules.",
+             "sv"}),
     {.page = "single",
      .id = "fight",
      .text = "FIGHT",
      .hint = "Pick the bots' skill, then enter the arena.",
      .opens = "skill"},
-    row(Door{"single", "skirmish", "SKIRMISH", "host", "Bots on any map, by your own rules.",
-             "sv"}),
-    row(Door{"single", "reset", "RESET", "spreset", "Start the ladder over."}),
-    // The player's head and name under the rows (`fill_levels` names it), a way to the player's
-    // page.
-    row(Door{"single", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
-    leave("single"),
     // DIFFICULTY: the bots' skill for the arena CHOOSE LEVEL picked (`g_spSkill`, the one kept
     // white), then FIGHT starts it (`menu_own fight` reads the arena from `ui_spSelection`).
     {.page = "skill",
@@ -986,6 +980,29 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
     bots->choice = 0;
     bots->disabled = arena == nullptr;
   }
+  // The arrows stand only where there is a tier beside.
+  if (ge::ui::Item* prev = page.find("prev")) prev->disabled = tier->choice <= 0;
+  if (ge::ui::Item* next = page.find("next"))
+    next->disabled = tier->choice + 1 >= static_cast<int>(tier->choices.size());
+  // The arena pictures: the tier's maps by name, the one picked focused when the page opens.
+  for (int k = 0; k < kQ3TierSize; ++k) {
+    ge::ui::Item* it = page.find("arena" + std::to_string(k + 1));
+    if (it == nullptr) continue;
+    const bool here = picked != nullptr && !shut && static_cast<size_t>(k) < picked->arenas.size();
+    it->text = here ? picked->arenas[static_cast<size_t>(k)]->map : std::string();
+    it->disabled = !here;
+    if (here && k == map->choice && page.focus < 0)
+      page.focus = static_cast<int>(it - page.items.data());
+  }
+  shown.title.clear();
+  if (arena != nullptr) {
+    for (const char c : arena->map) shown.title += (c >= 'a' && c <= 'z') ? char(c - 'a' + 'A') : c;
+    shown.title += ": ";
+    for (const char c : arena->longname)
+      shown.title += (c >= 'a' && c <= 'z') ? char(c - 'a' + 'A') : c;
+  }
+  shown.set = picked != nullptr ? picked->set : 0;
+  shown.shut = shut;
   if (ge::ui::Item* fight = page.find("fight"))  // its line starts the arena on this machine
     fight->disabled =
         arena == nullptr || host.console == nullptr || !host.console->has_command("hostspmap");
@@ -1341,6 +1358,21 @@ void host_for_others(ge::ui::Menu& menu, bool others) {
 bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
   if (q3_act_model_page(host, menu, e)) return true;
   if (e.page == "single" && e.item == "skirmish") host_for_others(menu, false);
+  if (e.page == "single" && (e.item == "prev" || e.item == "next" || e.item.starts_with("arena"))) {
+    ge::ui::Page* page = menu.page("single");
+    ge::ui::Item* tier = page != nullptr ? page->find("tier") : nullptr;
+    ge::ui::Item* map = page != nullptr ? page->find("map") : nullptr;
+    if (tier == nullptr || map == nullptr) return true;
+    if (e.item == "prev" || e.item == "next") {  // the tier beside, the arrows stop at the ends
+      const int last = std::max(0, static_cast<int>(tier->choices.size()) - 1);
+      tier->choice = std::clamp(tier->choice + (e.item == "next" ? 1 : -1), 0, last);
+      map->choice = 0;
+    } else {
+      map->choice = std::max(0, server::q3_read_int(e.item.substr(5)) - 1);
+    }
+    fill_levels(host, *page);
+    return true;
+  }
   if (e.page == "multi" && e.item == "host") host_for_others(menu, true);
   SelectBot& at = select_bot();
   Q3BotsShown& shown = q3_bots_shown();

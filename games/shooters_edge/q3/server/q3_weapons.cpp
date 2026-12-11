@@ -1,7 +1,7 @@
 // Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later)
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
-// QUAKE III ARENA'S WEAPONS FIRED AND ITS MISSILES FLOWN. What a weapon IS (its row, its spread,
+// QUAKE III ARENA'S WEAPONS FIRED. What a weapon IS (its row, its spread,
 // its missile's numbers, the muzzle) is shooters_edge/q3/defs/q3_arms.hpp's, shared with a client's
 // prediction and with other games' rules that wear these weapons; this file is what a shot does in
 // a match.
@@ -15,20 +15,15 @@
 //   and the blast counts as one hit at most. The lightning hurts what its line ends on. The rail
 //   goes through up to four bodies (each taken out of the space until the line is done) and
 //   every second hit in a row is rewarded.
-// - **A missile** is launched as its row says and flies by its trajectory. A frame sweeps it
-//   from where it was to where the trajectory puts it (its owner let through): a surface that
-//   takes no mark swallows it, something that takes no damage bounces one that bounces, and
-//   anything else ends it: the one it hit takes its damage, everyone else in reach its blast.
-//   Left alone, it goes off when its time is up. An ended missile stays as its explosion's
-//   event and is removed once clients were told.
-// - **The grapple's hook** is a missile that stays where it lands (on a player: at his middle,
-//   once) and tells its owner's move where to pull.
+// - **A missile** is launched as its row says; its flight to its end is q3_missile_flight.cpp's.
+// - **Team Arena's sphere**: a line that meets it glances off and goes on from there
+//   (q3_team_arena_sphere.cpp).
 // - **Accuracy**: a shot counts once when fired (not the gauntlet's, nor the hook's) and a hit
 //   once when it hurts a living player of another side.
 //
-// ge:summary Quake III Arena's weapons fired in a match and its missiles flown, bounced, burst
+// ge:summary Quake III Arena's weapons fired in a match: lines, pellets, rails, missiles launched
 // ge:keywords q3 q3-weapons fire-weapon gauntlet bullet shotgun pellets railgun impressive
-// ge:keywords lightning missile launch run-missile impact bounce explode splash grapple hook
+// ge:keywords lightning missile launch grapple hook sphere-glance
 // ge:keywords accuracy-hit quad muzzle rail-trail
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_game_test.cpp
@@ -48,6 +43,7 @@ namespace {
 
 constexpr float kTrailBeside = 4, kTrailBelow = -1;  // a rail's trail starts nearer the drawn gun
 constexpr int32_t kNoMark = 255;                     // a rail's end that leaves no explosion
+constexpr float kGlanceReach = 8192;                 // how far a line goes on off a sphere
 constexpr float kPlayerTop = 32;                     // a standing player's box over his place
 constexpr std::string_view kMissileNames[gc::kQ3TeamArenaWeaponCount] = {
     "", "", "", "", "grenade", "rocket", "", "", "plasma", "bfg", "hook", "nail", "prox mine", ""};
@@ -114,21 +110,33 @@ void mark_flesh(Shot& shot, const gc::Q3Trace& hit, const Q3Ent& target) {
   told.s.other_entity = target.s.number;
 }
 
+// A bullet's mark where it struck (or glanced), its end snapped toward where it came from; a
+// player struck counts as a hit.
+Q3Ent& bullet_mark(Shot& shot, gc::Q3Trace& hit, sh::Vec3f from) {
+  Q3Ent& target = shot.g.ents[hit.entity];
+  hit.end = gc::q3_snap_towards(hit.end, from);
+  const bool flesh = is_flesh(target);
+  Q3Ent& told =
+      q3_temp_entity(shot.g, hit.end, flesh ? gc::kQ3EvBulletHitFlesh : gc::kQ3EvBulletHitWall);
+  told.s.other_entity = shot.me();
+  told.s.event_parm = flesh ? target.s.number : q3_dir_byte(hit.normal);
+  if (target.take_damage) shot.count_hit(target);
+  return target;
+}
+
 void fire_bullet(Shot& shot, const gc::Q3Arm& arm) {
   Q3Game& g = shot.g;
   const bool team_match = g.set.game_type == gc::kQ3GameTeam;
-  gc::Q3Trace hit = shot.line(gc::q3_bullet_end(shot.muzzle, shot.aim, arm.spread, g.rand));
-  if (!takes_mark(hit)) return;
-  Q3Ent& target = g.ents[hit.entity];
-  hit.end = gc::q3_snap_towards(hit.end, shot.muzzle);
-  const bool flesh = is_flesh(target);
-  Q3Ent& told =
-      q3_temp_entity(g, hit.end, flesh ? gc::kQ3EvBulletHitFlesh : gc::kQ3EvBulletHitWall);
-  told.s.other_entity = shot.me();
-  told.s.event_parm = flesh ? target.s.number : q3_dir_byte(hit.normal);
+  const sh::Vec3f end = gc::q3_bullet_end(shot.muzzle, shot.aim, arm.spread, g.rand);
+  Q3ShotPath path = q3_shot_path(g, *shot.hits, shot.muzzle, end, shot.me(), kGlanceReach);
+  for (int32_t n = 0; n < path.glances; ++n) {
+    Q3ShotStretch& glanced = path.glanced[static_cast<size_t>(n)];
+    bullet_mark(shot, glanced.hit, glanced.from);
+  }
+  if (!path.struck || !takes_mark(path.hit)) return;
+  Q3Ent& target = bullet_mark(shot, path.hit, path.from);
   if (!target.take_damage) return;
-  shot.count_hit(target);
-  shot.hurt(target, hit.end, shot.hurts(team_match ? arm.damage_team : arm.damage), arm.means);
+  shot.hurt(target, path.hit.end, shot.hurts(team_match ? arm.damage_team : arm.damage), arm.means);
 }
 
 void fire_pellets(Shot& shot, const gc::Q3Arm& arm) {
@@ -144,9 +152,11 @@ void fire_pellets(Shot& shot, const gc::Q3Arm& arm) {
   // shot's one hit, counted there and then (a later pellet's kill tells the scores with it).
   bool counted = false;
   for (const sh::Vec3f& end : gc::q3_pellet_ends(shot.muzzle, event_aim, seed)) {
-    const gc::Q3Trace hit = shot.line(end);
+    const Q3ShotPath path = q3_shot_path(g, *shot.hits, shot.muzzle, end, shot.me(), kGlanceReach);
+    const gc::Q3Trace& hit = path.hit;
+    if (!path.struck || !takes_mark(hit)) continue;
     Q3Ent& target = g.ents[hit.entity];
-    if (!takes_mark(hit) || !target.take_damage) continue;
+    if (!target.take_damage) continue;
     shot.hurt(target, hit.end, shot.hurts(arm.damage), arm.means);
     if (counted || !q3_counts_as_hit(g, target, shot.me())) continue;
     counted = true;
@@ -155,8 +165,20 @@ void fire_pellets(Shot& shot, const gc::Q3Arm& arm) {
 }
 
 void fire_beam(Shot& shot, const gc::Q3Arm& arm) {
-  const gc::Q3Trace hit = shot.reach(arm.reach);
-  if (hit.entity == gc::kQ3EntityNone) return;
+  const sh::Vec3f end = sh::mad(shot.muzzle, arm.reach, shot.aim.forward);
+  const Q3ShotPath path = q3_shot_path(shot.g, *shot.hits, shot.muzzle, end, shot.me(), arm.reach);
+  // Each stretch after a glance is a bolt of its own (the first the client draws itself).
+  const auto bolt = [&shot](sh::Vec3f from, sh::Vec3f to) {
+    Q3Ent& told = q3_temp_entity(shot.g, from, gc::kQ3EvLightningBolt);
+    gc::q3_put(told.s.origin2, gc::q3_whole(to));
+  };
+  for (int32_t n = 1; n < path.glances; ++n) {
+    const Q3ShotStretch& glanced = path.glanced[static_cast<size_t>(n)];
+    bolt(glanced.from, glanced.hit.end);
+  }
+  if (path.glances > 0) bolt(path.from, path.hit.end);
+  const gc::Q3Trace& hit = path.hit;
+  if (!path.struck || hit.entity == gc::kQ3EntityNone) return;
   Q3Ent& target = shot.g.ents[hit.entity];
   if (target.take_damage) shot.hurt(target, hit.end, shot.hurts(arm.damage), arm.means);
   if (is_flesh(target)) {
@@ -183,17 +205,34 @@ void reward_rail(Shot& shot, int hits) {
 
 void fire_rail(Shot& shot, const gc::Q3Arm& arm, int32_t knock = -1) {
   Q3Game& g = shot.g;
-  const sh::Vec3f far = sh::mad(shot.muzzle, arm.reach, shot.aim.forward);
-  const sh::Vec3f seen_from =
-      sh::mad(sh::mad(shot.muzzle, kTrailBeside, shot.aim.right), kTrailBelow, shot.aim.up);
+  sh::Vec3f from = shot.muzzle, far = sh::mad(shot.muzzle, arm.reach, shot.aim.forward);
+  int32_t pass = shot.me();
+  // A trail from `start` (nearer the drawn gun) to where the line ended, whose colours it wears.
+  const auto trail = [&shot, &g](sh::Vec3f start, const gc::Q3Trace& end, int32_t parm) {
+    Q3Ent& told = q3_temp_entity(g, gc::q3_snap_towards(end.end, start), gc::kQ3EvRailTrail);
+    told.s.event_parm = parm;
+    told.s.client = shot.by.s.client;
+    gc::q3_put(told.s.origin2,
+               sh::mad(sh::mad(start, kTrailBeside, shot.aim.right), kTrailBelow, shot.aim.up));
+  };
   int32_t passed[gc::kQ3RailMaxHits];
   int through = 0, hits = 0;
   gc::Q3Trace hit;
   while (through < gc::kQ3RailMaxHits) {
-    hit = shot.line(far);
+    hit = q3_shot_trace(g, *shot.hits, from, far, pass);
     if (hit.entity >= gc::kQ3EntityWorld) break;
     Q3Ent& target = g.ents[hit.entity];
-    if (target.take_damage) {
+    sh::Vec3f along = far - from, met, off;
+    sh::normalize(along);
+    const Q3Glance glance = target.take_damage
+                                ? q3_sphere_glance(g, target, along, hit.end, met, off)
+                                : Q3Glance::passes;
+    if (glance == Q3Glance::bounces) {  // a trail to the sphere, then on from where it met it
+      trail(from, hit, kNoMark);
+      far = q3_glance_end(from, met, off, arm.reach);
+      from = met;
+      pass = gc::kQ3EntityNone;  // the one who fired may be hit by it
+    } else if (glance == Q3Glance::strikes) {
       hits += q3_counts_as_hit(g, target, shot.me());
       shot.hurt(target, hit.end, shot.hurts(arm.damage), arm.means, knock);
     }
@@ -204,10 +243,7 @@ void fire_rail(Shot& shot, const gc::Q3Arm& arm, int32_t knock = -1) {
   for (const int32_t n : std::span(passed).first(static_cast<size_t>(through)))
     q3_link(g.space, g.ents[n]);
 
-  Q3Ent& trail = q3_temp_entity(g, gc::q3_snap_towards(hit.end, shot.muzzle), gc::kQ3EvRailTrail);
-  trail.s.event_parm = takes_mark(hit) ? q3_dir_byte(hit.normal) : kNoMark;
-  trail.s.client = shot.by.s.client;  // whose colours the trail wears
-  gc::q3_put(trail.s.origin2, seen_from);
+  trail(from, hit, takes_mark(hit) ? q3_dir_byte(hit.normal) : kNoMark);
   reward_rail(shot, hits);
 }
 
@@ -261,171 +297,8 @@ void fire_hook(Shot& shot) {
   }
 }
 
-// THE END OF A FLIGHT.
-
-void credit_owner(Q3Game& g, const Q3Ent& m) {
-  if (Q3Client* owner = q3_player(g, m.r.owner)) ++owner->accuracy_hits;
-}
-
-// The hit set a missile lands and bursts by: its weapon's, the game's own unless it was brought.
-const sh::HitRules* set_of(const Q3Ent& m) { return m.hits != nullptr ? m.hits : &sh::kQ3Hits; }
-
-// The BFG ball's burst at `at`: every player within its reach that it and its owner can both
-// see, the owner spared, takes its strength less by the root of the distance's share of the
-// reach, pushed by none of it. True when it hurt someone the owner's hits count on.
-constexpr float kQ2BallReach = 1000;
-bool ball_burst(Q3Game& g, const Q3Ent& m, sh::Vec3f at) {
-  const sh::HitRules& hits = *set_of(m);
-  const Q3Ent* owner = m.parent >= 0 ? &g.ents[m.parent] : nullptr;
-  bool counted = false;
-  for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
-    Q3Ent& t = g.ents[n];
-    if (n == m.parent || !t.take_damage || !t.is_client || t.health <= 0) continue;
-    sh::Vec3f away = t.r.origin - at;
-    const float d = sh::length(away);
-    if (d > kQ2BallReach || !q3_can_damage(g, t, at, hits)) continue;
-    if (owner != nullptr && !q3_can_damage(g, t, owner->r.origin, hits)) continue;
-    const auto points =
-        static_cast<int32_t>(static_cast<float>(m.damage) * (1 - sh::root_of(d / kQ2BallReach)));
-    if (points <= 0) continue;
-    counted |= q3_counts_as_hit(g, t, m.parent);
-    q3_damage(g, t,
-              {.damage = points,
-               .means = m.means,
-               .inflictor = m.s.number,
-               .attacker = m.parent,
-               .dir = &away,
-               .point = &t.r.origin,
-               .hits = &hits,
-               .knock = 0});
-  }
-  return counted;
-}
-
-// A missile becomes its explosion at `at`, to go once clients were told, and its blast hurts
-// all in reach but `spared`. True when the blast hurt someone the owner's hits count on.
-bool burst(Q3Game& g, Q3Ent& m, sh::Vec3f at, int32_t spared) {
-  m.free_after_event = true;
-  m.s.type = gc::kQ3KindGeneral;
-  q3_set_origin(m, at);
-  const bool counted =
-      m.splash_damage && q3_radius_damage(g, {.origin = at,
-                                              .damage = static_cast<float>(m.splash_damage),
-                                              .radius = static_cast<float>(m.splash_radius),
-                                              .attacker = m.parent,
-                                              .ignore = spared,
-                                              .means = m.splash_means,
-                                              .hits = set_of(m)});
-  const bool burst_counted = m.lasers_at != 0 && ball_burst(g, m, at);
-  q3_link(g.space, m);
-  return counted || burst_counted;
-}
-
-// The BFG ball's lasers, a blow every tenth of a second: each player within their reach whom
-// the line from the ball meets first, the owner spared, takes a light blow that pushes not.
-constexpr int32_t kQ2LaserMs = 100;
-constexpr int32_t kQ2BallLifeMs = 20000;  // it flies 20 s before it goes off
-void ball_lasers(Q3Game& g, Q3Ent& m) {
-  m.lasers_at += kQ2LaserMs;
-  const sh::HitRules& hits = *set_of(m);
-  for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
-    Q3Ent& t = g.ents[n];
-    if (n == m.parent || !t.take_damage || !t.is_client || t.health <= 0) continue;
-    sh::Vec3f c = middle_of(t);
-    sh::Vec3f way = c - m.r.origin;
-    if (sh::length(way) > gc::kQ2BfgLaserReach) continue;
-    if (q3_shot_trace(g, hits, m.r.origin, c, m.r.owner).entity != n) continue;
-    q3_damage(g, t,
-              {.damage = gc::kQ2BfgLaserDm,
-               .means = m.means,
-               .inflictor = m.s.number,
-               .attacker = m.parent,
-               .dir = &way,
-               .point = &c,
-               .hits = &hits,
-               .knock = 0});
-  }
-}
-
-// Its time is up in the air: it goes off where it is, facing up.
-void time_out(Q3Game& g, Q3Ent& m) {
-  q3_add_event(g, m, gc::kQ3EvMissileMiss, q3_dir_byte({0, 0, 1}));
-  if (burst(g, m, gc::q3_whole(gc::q3_at(m.s.pos, g.level.time)), m.s.number)) credit_owner(g, m);
-}
-
-void rebound(Q3Game& g, Q3Ent& m, const gc::Q3Trace& hit) {
-  const Q3Level& level = g.level;
-  const bool keeps_part = m.s.flags & gc::kQ3EfBounceHalf;
-  const int32_t touched = gc::q3_hit_ms(level.previous_time, level.time, hit.fraction);
-  m.s.pos = m.other_bounce != nullptr
-                ? gc::q3_other_bounce(m.s.pos, touched, level.time, m.r.origin, hit.normal,
-                                      *m.other_bounce)
-                : gc::q3_bounce(m.s.pos, touched, level.time, m.r.origin, hit.normal, keeps_part);
-  m.r.origin = gc::q3_vec(m.s.pos.base);
-  q3_add_event(g, m, gc::kQ3EvGrenadeBounce, 0);
-}
-
-// The hook stays where it landed (on a player: at his middle, cut toward where it came from a
-// second time) and its owner is pulled there; a puff of its own tells the landing.
-void land_hook(Q3Game& g, Q3Ent& hook, const gc::Q3Trace& hit, const Q3Ent& other) {
-  const sh::Vec3f from = gc::q3_vec(hook.s.pos.base);
-  const bool caught = is_flesh(other);
-  Q3Ent& puff = q3_spawn(g);
-  puff.free_after_event = true;
-  q3_add_event(g, puff, caught ? gc::kQ3EvMissileHit : gc::kQ3EvMissileMiss,
-               q3_dir_byte(hit.normal));
-  if (caught) puff.s.other_entity = other.s.number;
-  hook.enemy = caught ? other.s.number : -1;
-  const sh::Vec3f rough = caught ? gc::q3_snap_towards(middle_of(other), from) : hit.end;
-  const sh::Vec3f at = gc::q3_snap_towards(rough, from);
-  for (Q3Ent* stays : {&hook, &puff}) q3_set_origin(*stays, at);
-  hook.s.type = gc::kQ3KindGrapple;
-  hook.next_think = g.level.time + kQ3FrameMs;
-
-  gc::Q3PlayerState& pulled = g.clients[hook.parent].ps;
-  pulled.move_flags |= gc::kQ3MfGrapplePull;
-  gc::q3_put(pulled.grapple_point, at);
-  for (Q3Ent* stays : {&hook, &puff}) q3_link(g.space, *stays);
-}
-
-// A missile met something on its way.
-void strike(Q3Game& g, Q3Ent& m, gc::Q3Trace hit) {
-  Q3Ent& other = g.ents[hit.entity];
-  const int32_t bouncy = m.s.flags & (gc::kQ3EfBounce | gc::kQ3EfBounceHalf);
-  if (bouncy && !other.take_damage) return rebound(g, m, hit);
-
-  bool counted = false;
-  if (m.damage && other.take_damage) {
-    counted = q3_counts_as_hit(g, other, m.r.owner);
-    if (counted) credit_owner(g, m);
-    sh::Vec3f way = gc::q3_rate_at(m.s.pos, g.level.time);
-    if (sh::dot(way, way) == 0) way.z = 1;  // a grenade at rest, stepped on
-    const sh::Vec3f at = gc::q3_vec(m.s.origin);
-    q3_damage(g, other,
-              {.damage = m.damage,
-               .means = m.means,
-               .inflictor = m.s.number,
-               .attacker = m.r.owner,
-               .dir = &way,
-               .point = &at,
-               .hits = set_of(m),
-               .knock = m.knock});
-  }
-  if (m.s.weapon == gc::kQ3GrapplingHook) return land_hook(g, m, hit, other);
-  if (m.s.weapon == gc::kQ3ProxLauncher) return q3_mine_land(g, m, hit, other);
-
-  const int32_t facing = q3_dir_byte(hit.normal);
-  if (is_flesh(other)) {
-    m.s.other_entity = other.s.number;
-    q3_add_event(g, m, gc::kQ3EvMissileHit, facing);
-  } else {
-    const bool metal = hit.surface_flags & gc::kQ3SurfMetalSteps;
-    q3_add_event(g, m, metal ? gc::kQ3EvMissileMissMetal : gc::kQ3EvMissileMiss, facing);
-  }
-  const sh::Vec3f at = gc::q3_snap_towards(hit.end, gc::q3_vec(m.s.pos.base));
-  // One with no damage of its own (another game's grenade) bursts on the one it met too.
-  if (burst(g, m, at, m.damage ? hit.entity : m.s.number) && !counted) credit_owner(g, m);
-}
+// How long another game's BFG ball flies before it goes off.
+constexpr int32_t kQ2BallLifeMs = 20000;
 
 // ANOTHER GAME'S WEAPONS (q3_worn_arms.hpp): a slot's row fired by its kind, its lines and
 // blasts by the set the weapons bring (`shot.hits`).
@@ -851,8 +724,6 @@ Q3Ent& q3_launch_on(Q3Game& g, Q3Ent& owner, int32_t weapon, const gc::Q3Traject
   return launch(g, owner, weapon, path, row);
 }
 
-void q3_missile_time_out(Q3Game& g, Q3Ent& m) { time_out(g, m); }
-
 Q3Ent& q3_launch_missile(Q3Game& g, Q3Ent& owner, int32_t weapon, sh::Vec3f start, sh::Vec3f aim) {
   return launch(g, owner, weapon, gc::q3_throw(weapon, start, aim, g.level.time));
 }
@@ -922,39 +793,9 @@ void q3_fire_charged(Q3Game& g, Q3Ent& e) {
   m.lasers_at = g.level.time + kQ2LaserMs;
 }
 
-void q3_run_missile(Q3Game& g, Q3Ent& m) {
-  // Another game's missile meets a player in its own set's box.
-  const auto sweep_to = [&](sh::Vec3f end) {
-    if (m.hits != nullptr) return q3_shot_trace(g, *m.hits, m.r.origin, end, m.r.owner);
-    return q3_trace(g.space, g.ents, m.r.origin, m.r.mins, m.r.maxs, end, q3_missile_pass(m),
-                    m.clip_mask);
-  };
-  gc::Q3Trace hit = sweep_to(gc::q3_at(m.s.pos, g.level.time));
-  if (hit.start_solid || hit.all_solid) {
-    hit = sweep_to(m.r.origin);  // what it is stuck in
-    hit.fraction = 0;
-  } else {
-    m.r.origin = hit.end;
-  }
-  q3_link(g.space, m);
-  if (hit.fraction != 1) {
-    if (!takes_mark(hit)) {
-      // Swallowed: a hook's owner may throw another.
-      if (Q3Client* owner = q3_player(g, m.parent); owner && owner->hook == m.s.number)
-        owner->hook = -1;
-      return q3_free(g, m);
-    }
-    strike(g, m, hit);
-    if (m.s.type != gc::kQ3KindMissile) return;
-  }
-  q3_mine_left_owner(g, m);
-  if (m.lasers_at != 0 && g.level.time >= m.lasers_at) ball_lasers(g, m);
-  q3_run_think(g, m);
-}
-
 void q3_weapons_think(Q3Game& g, Q3Ent& e) {
   if (e.s.weapon == gc::kQ3ProxLauncher) return q3_mine_think(g, e);  // Team Arena's mines
-  if (e.think == Q3Think::missile_explode) return time_out(g, e);
+  if (e.think == Q3Think::missile_explode) return q3_missile_time_out(g, e);
   // A hook still flying when its time is up is lost; a landed one follows whom it caught, once.
   if (e.s.type != gc::kQ3KindGrapple) return q3_weapon_hook_free(g, e);
   if (e.enemy >= 0) q3_set_origin(e, gc::q3_snap_towards(middle_of(g.ents[e.enemy]), e.r.origin));
