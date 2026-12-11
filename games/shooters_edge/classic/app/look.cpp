@@ -252,7 +252,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       {.name = "r_scale_sharpen",
        .flags = gc::kArchive,
        .help = "How much the picture is sharpened after it is smoothed and upscaled (r_scale under "
-               "1, r_scale_smooth 1), most "
+               "1, r_scale_smooth 1 or 2), most "
                "where it is flat and least at edges already sharp.",
        .min = 0,
        .max = 1,
@@ -261,10 +261,13 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   bind(cv,
        {.name = "r_scale_smooth",
         .flags = gc::kArchive,
-        .help = "With r_scale under 1, whether the smaller picture is smoothed as it is enlarged "
-                "or each of its pixels is shown as a crisp square.",
-        .kind = gc::CvarKind::boolean,
-        .values = "0: crisp squares (the default); 1: smoothed over time and sharpened"},
+        .help = "With r_scale under 1, how the smaller picture is enlarged to the window: each of "
+                "its pixels a crisp square, smoothed over time, or sharpened along its edges.",
+        .kind = gc::CvarKind::integer,
+        .min = 0,
+        .max = 2,
+        .values = "0: crisp squares (the default); 1: smoothed over time and sharpened; 2: each "
+                  "frame enlarged along its edges and sharpened (FSR 1)"},
        &picture.scale_smooth);
   bind(cv,
        {.name = "r_water_specks",
@@ -1151,7 +1154,7 @@ gr::PostSettings post_settings(Look look, const Picture& picture) {
 }
 
 double upscale_sharpen(const Picture& picture) {
-  return render_step(picture) < 1 && picture.scale_smooth
+  return render_step(picture) < 1 && picture.scale_smooth != 0
              ? std::clamp(picture.scale_sharpen, 0.0, 1.0)
              : 0.0;
 }

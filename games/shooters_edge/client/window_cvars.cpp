@@ -9,6 +9,7 @@
 #include "shooters_edge/client/window_cvars.hpp"
 
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/world_draw.hpp"
 
 namespace shooters_edge::client {
 
@@ -87,6 +88,23 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                         "so an input restart is never needed.");
                   });
   con.set_command_related("in_restart", "sensitivity");
+}
+
+bool open_surface(ge::gpu::Device& device, const ge::platform::Window& window, bool hdr,
+                  ge::gpu::Surface& surface) {
+  const bool want = hdr && ge::platform::hdr_display(window).on;
+  if (want) ge::platform::set_layer_hdr(window, true);
+  if (!surface.create(device, window.native(), want)) return false;
+  if (want && !surface.hdr()) ge::platform::set_layer_hdr(window, false);
+  follow_display_hdr(window, surface);
+  return true;
+}
+
+void follow_display_hdr(const ge::platform::Window& window, ge::gpu::Surface& surface) {
+  if (!surface.hdr()) return;
+  const ge::platform::HdrDisplay shown = ge::platform::hdr_display(window);
+  set_world_hdr(shown.sdr_white, shown.on ? shown.headroom : 1.0);
+  surface.set_hdr_white(static_cast<float>(shown.sdr_white));
 }
 
 }  // namespace shooters_edge::client

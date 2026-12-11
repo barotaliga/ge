@@ -53,6 +53,8 @@ enum class Feature : uint8_t {
   texture_compression_astc,
   texture_compression_etc2,
   transient_attachments,
+  resource_table,         // Dawn's experimental sampling resource table: bindless (M105g)
+  subgroup_size_control,  // a compute entry's subgroup size fixed by @subgroup_size
   count,
 };
 inline constexpr int kFeatureCount = static_cast<int>(Feature::count);

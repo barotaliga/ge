@@ -39,6 +39,7 @@ struct LookBlock {
   float h[4];  // the view's rectangle: its corner and 1 - its size, shares (0, 0, 0, 0: all)
   float i[4];  // the edge blend: an sRGB-encoded colour, its share at the edge
   float j[4];  // the edge blend's depth (a share of the shorter side; 0 flat), -, -, -
+  float k[4];  // HDR output: SDR white in the target's units (0: SDR), the headroom, -, -
 };
 
 }  // namespace
@@ -92,8 +93,10 @@ void create_post(gpu::Device& device, gpu::PipelineSet& pipelines, Post& post,
   set_post_look(device, post, settings.look);
 
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::post, "post");
+  // A target in linear light (an *Srgb one encodes on store; a 16-bit float one, HDR's, is linear).
   const bool srgb_target = output == wgpu::TextureFormat::RGBA8UnormSrgb ||
-                           output == wgpu::TextureFormat::BGRA8UnormSrgb;
+                           output == wgpu::TextureFormat::BGRA8UnormSrgb ||
+                           output == wgpu::TextureFormat::RGBA16Float;
   const PostLook& look = settings.look;
   // One pipeline for a bloom share `bloom` (0: compiled out); the rest of the switches the same.
   const auto build = [&](double bloom, const char* label) {
@@ -165,6 +168,7 @@ void set_post_look(gpu::Device& device, const Post& post, const PostLook& look) 
                         {0, 0, 0, 0},
                         {0, 0, 0, 0},
                         {0, 0, 0, 0},
+                        {0, 0, 0, 0},
                         {0, 0, 0, 0}};
   // The lens's and the film's strengths and the focus; the blend is the game's (set_post_blend).
   device.queue.WriteBuffer(post.look, 0, &block, offsetof(LookBlock, d));
@@ -210,6 +214,12 @@ void set_post_warp(gpu::Device& device, const Post& post, const PostWarp& warp) 
   const float ef[8] = {f(warp.share, 1),   f(warp.reveal, 2),  f(warp.zoom, 1),    f(warp.flash, 1),
                        f(warp.tint[0], 1), f(warp.tint[1], 1), f(warp.tint[2], 1), 0};
   device.queue.WriteBuffer(post.look, offsetof(LookBlock, e), ef, sizeof ef);
+}
+
+void set_post_hdr(gpu::Device& device, const Post& post, double sdr_white, double headroom) {
+  const float k[4] = {static_cast<float>(std::clamp(sdr_white, 0.0, 100.0)),
+                      static_cast<float>(std::clamp(headroom, 1.0, 64.0)), 0, 0};
+  device.queue.WriteBuffer(post.look, offsetof(LookBlock, k), k, sizeof k);
 }
 
 void set_post_ripple(gpu::Device& device, const Post& post, const PostRipple& ripple) {

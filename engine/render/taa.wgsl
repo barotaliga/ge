@@ -1,10 +1,13 @@
 // THE TAA-U RESOLVE (render/taa.hpp): this frame's jittered render-size samples and the
-// reprojected history into a new history at the output size.
+// reprojected history into a new history at the output size. Or, with no history, the render
+// pixels shown as crisp squares (blocks) or the edge-adaptive spatial upscale (edge, below).
 #include "render/wgsl/frame.wgsl"
+#include "render/wgsl/easu.wgsl"
 
 struct TaaParams {
   output: vec4f,  // width, height, 1/width, 1/height
-  blend: vec4f,   // the new frame's share (1: no history), the clip box's gamma, blocks (1)
+  blend: vec4f,   // the new frame's share (1: no history), the clip box's gamma, blocks (1) or
+                  // the edge upscale (2)
 }
 
 @group(1) @binding(0) var<uniform> taa: TaaParams;
@@ -72,6 +75,12 @@ fn resolve(@builtin(global_invocation_id) id: vec3u) {
   let uv = (vec2f(id.xy) + 0.5) * taa.output.zw;
   let render = vec2i(frame.size.xy);
   let rp = uv * frame.size.xy;  // the output pixel's centre in unjittered render pixels
+  if (taa.blend.z > 1.5) {  // EDGE: the spatial upscale, in the reversibly toned values
+    let e = exposure();
+    let c = easu(hdr, rp - 0.5, e);
+    textureStore(history_out, id.xy, vec4f(c / e, 1.0));
+    return;
+  }
   if (taa.blend.z > 0.0) {  // BLOCKS: the render pixel this one lies in, as it is
     let p = clamp(vec2i(floor(rp)), vec2i(0), vec2i(frame.size.xy) - 1);
     textureStore(history_out, id.xy, vec4f(textureLoad(hdr, p, 0).rgb, 1.0));

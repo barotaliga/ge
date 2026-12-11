@@ -75,18 +75,43 @@ build, the case rests on these reasons:
   environment and the CI runners have no GPU, and both can still run the renderer and
   capture screenshots (§ Where it is developed).
 
-**What we give up**, and why it is acceptable for this workload:
+**What Dawn does not reach, and the native side path.** Dawn's API has no ray queries, mesh
+shaders, variable rate shading or second queue, and its backends keep their device, queue and swap
+chain to themselves, so a vendor's SDK that records into the game's queue or replaces its swap chain
+(Reflex, Anti-Lag 2, DLSS, XeSS, frame generation) has no way in. These are built on THE NATIVE SIDE
+PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
 
-| Missing from Dawn's core API | What it would buy | Why the game does not need it |
+- **A native device on the same GPU**: Metal on Apple, Vulkan on Linux and Android, Direct3D 12 on
+  Windows, made on the adapter Dawn drew with (matched by its UUID or LUID).
+- **Shared resources, not copies**: a texture or buffer is made once and opened on both sides
+  (IOSurface on Apple, DXGI shared handles on Windows, opaque FDs and DMA-BUFs on Linux, through
+  Dawn's shared texture and buffer memory), and the two queues wait on each other through shared
+  fences (Metal shared events, D3D12 fences, Vulkan semaphores).
+- **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
+  the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
+  Dawn drew into a shared texture, in place of Dawn's surface.
+- **Each feature asks the seam, never the API.** A feature finds what it needs through the side
+  path's own verdicts (`gpu/modern.hpp`), and a GPU, driver or platform that lacks it turns that
+  feature off, with its reason, and the frame is Dawn's alone as before.
+- **Everything else stays on Dawn.** The pass table, the WGSL and the lab captures are Dawn's; a
+  native pass draws into a shared target that the next Dawn pass reads.
+
+| What | Through Dawn | On the native side path |
 | --- | --- | --- |
-| Bindless resources | Any texture from any shader with no binding | Few materials; texture arrays per size class and a material table cover it (§ Geometry and resources) |
-| Mesh shaders | Meshlet culling inside the pipeline | Compute culling plus indirect draws gets the same culling at instance granularity, which is what a forest of identical shapes needs; most phones lack mesh shaders anyway |
-| Hardware ray tracing | Rays walked by the GPU's own units | Traced in plain compute instead (§ Ray tracing, M104); a hardware ray query is the tier to add when a measurement asks for it (M104f) |
-| Async compute queues | Overlapping compute and graphics | One queue. Compute work is ordered so it sits where the GPU would otherwise be idle, and a frame is small enough that overlap gains little |
-| Explicit barriers | Hand-tuned synchronisation | Dawn places them. Passes are ordered so that independent work is not forced to wait |
+| Ray queries | Traced in compute over our own BVH (`r_raytrace`, M104) | Hardware ray queries as a tier |
+| Mesh shaders, variable rate shading | Compute culling plus indirect draws | Metal's mesh shaders and rasterization rate maps, Vulkan's `VK_EXT_mesh_shader` and fragment shading rate, D3D12's mesh shaders and VRS (M105l) |
+| Async compute | Compute ordered where the GPU would otherwise idle | A compute queue of the native device beside Dawn's (M105j) |
+| Vendor SDKs | The engine's own pacing (`vid_lowlatency`) and upscalers | Reflex and Anti-Lag 2 on the native presenter, DLSS and XeSS on shared textures (M105k) |
+| Frame generation | None | MetalFX's interpolator on Apple; FSR's frame generation on the native presenter (M105i) |
+| Explicit barriers | Dawn places them | Only at the side path's own hand-offs (the shared fences) |
 
-If one of these gaps ever blocks a measured goal, the escape hatch is a Dawn-native
-extension behind a feature tier, never a second graphics API.
+**What Dawn native adds over the API's core**, each a tier with a path for when it is missing
+(§ Feature tiers): a 16-bit float swap chain on Metal and Direct3D 12 (HDR and EDR output, M105b:
+Dawn refuses its own surface colour management natively, so the window puts the Metal layer in
+extended linear sRGB itself, and Windows reads a 16-bit float swap chain as scRGB), the
+experimental sampling resource table (bindless: any texture by index from any shader, M105g),
+subgroups and their size control, multi-draw indirect, and the shared texture, buffer and fence
+memory the native side path stands on.
 
 **Alternatives** (the full comparison is in `docs/research.md` § GPU API):
 
@@ -166,6 +191,8 @@ the lab tests, so neither one can rot.
 | `float32-filterable` | Filtering the height and sky tables in 32-bit | 16-bit float copies of those tables |
 | `texture-compression-bc` / `-astc` / `-etc2` | Compressed textures for authored assets (BC on the desktop, ASTC on Apple and most phones) | Uncompressed RGBA8 |
 | Transient attachments (Dawn extension) | Depth and MSAA targets kept in tile memory on mobile | Ordinary textures |
+| Sampling resource table (Dawn, experimental; the adapter allows unsafe APIs for it to be listed) | Bindless: a material's maps by index from one table (M105g) | Texture arrays per size class and the material table |
+| `subgroup-size-control` | A compute entry's subgroup size fixed (`@subgroup_size`) where a reduction is written for one width | The adapter's own width |
 
 Only Dawn's core API is a hard requirement. Compatibility mode (Dawn over GLES or D3D11)
 is not targeted, because its limits (few or no storage buffers in the vertex stage)
@@ -308,6 +335,7 @@ input read, the game stepped by the STEADY time, the frame drawn and presented, 
 | `cl_maxfps_hz` | 0 | The cap as a multiple of the display's refresh (`platform::refresh_hz`); wins over `cl_maxfps` |
 | `vid_vsync_lagfix` | 0 | With vsync, each frame starts just in time to finish before its refresh (`loop::VsyncPhase`): the refresh's phase from the acquires that block, the frame's cost the worst of the last 8 (start to the GPU's last work, less the acquire's wait), the start the next refresh less the cost and `vid_vsync_lagfix_spare`. The window waits for its GPU after each present to measure the cost, so a frame that takes more than a refresh runs as at `vid_framelatency 1` |
 | `vid_vsync_lagfix_spare` | 1 | The ms the lag fix leaves spare before the refresh: lower is less lag, too low misses refreshes |
+| `vid_lowlatency` | 0 | The low-latency mode over the settings above, which it leaves as the player set them (`loop::in_force`, M105c): 1 one GPU frame in flight and, at vsync, the just-in-time start (the least lag vsync gives, every platform); 2 that with vsync off and a cap at 0.97 of the refresh unless the player's own is lower (the least lag of all: whole on a display of variable refresh, tearing on another). The vendors' own modes (Reflex, Anti-Lag 2) wait on Dawn handing out its queue (M105k) |
 | `scr_showfps` | 0 | 1 the rate in the top-right corner; 2 with the last 120 frames' times as bars, the refresh's interval dashed, a missed refresh red |
 | `framestats` | | One line: the rate, the 1% low, the percentiles, the jitter, the hitches, the waits (the cap's, the GPU's queue's, and the swap chain's for a free image: a frame that waits there is held by the display, one that waits on the GPU is held by its own cost), the display's refresh, the cap, the present mode |
 | `profile [frames]` | 600 | The next frames timed part by part (`prof/frames.hpp` over the timing zones): the frame's median, p99 and worst; each part's own time (mean, median, p99, worst, share) and heap allocations a frame; the time in no part; and the five slowest frames with the parts that made each slow. `profile stop` reports at once. Beside `gpustats` (the GPU's passes), it says whether a slow frame is the CPU's and which part, on the player's own machine |
@@ -2070,7 +2098,7 @@ hard to tell from full size by eye; what each scale costs on a real GPU waits fo
 (any other value at the nearest of them by ratio, `render_step`): whole ratios only, so every
 drawn pixel covers a whole square of the window's (2x2, 4x4). The HUD is drawn after, at the
 window's size. The picture reaches the window through TAA-U's resolve, before the bloom and
-post, in one of two ways (`r_scale_smooth`):
+post, in one of three ways (`r_scale_smooth`):
 
 - **Crisp squares** (0, the default): `TaaSettings::blocks`. Each window pixel takes the drawn
   pixel it lies in, as it is: no jitter, no history, no filter. The cheapest upscale, and the
@@ -2079,7 +2107,14 @@ post, in one of two ways (`r_scale_smooth`):
   (the CAS, `r_scale_sharpen`, 0.5 by default). The sharpen is compiled into the post pass
   always and its strength set live, 0 otherwise, where the post pass skips it.
 
-The resolve's pipeline is made at the load, so both settings change live (the targets are made
+- **Sharpened along its edges** (2, M105d): `TaaSettings::edge`. Each window pixel is made from
+  the 12 drawn pixels round it by the edge-adaptive spatial upscale of the published FSR 1
+  algorithm (MIT; `render/wgsl/easu.wgsl`): a lobe stretched along the local edge, clamped to the
+  nearest four's range, read through a reversible tone so a highlight does not ring. No jitter
+  and no history, so nothing smears and it costs one pass; then the same contrast-adaptive
+  sharpen as 1. Every adapter runs it, the software one included.
+
+The resolve's pipeline is made at the load, so all three settings change live (the targets are made
 again for r_scale; the history starts over for r_scale_smooth). A view that moves more than 3 m
 between two frames (a teleport, a respawn, a demo's jump) is a cut: the history starts over
 (`client/world_draw.cpp`). At r_scale 1 neither runs and the picture is the same, byte for byte.
@@ -2107,6 +2142,15 @@ in tile memory):
   corners with a faint rim; no flash and no pull, so the aim is never covered or moved; a
   uniform too, its share 0 one uniform branch;
 - tone mapping, a blue-noise dither against banding, and the output transfer function.
+- **HDR and EDR output** (`set_post_hdr`, `vid_hdr`, M105b): on a 16-bit float swap chain the
+  pass writes linear light at the display's SDR white instead of the encoded 8-bit picture. The
+  tone curve's shoulder reaches the display's headroom over white (the same curve with its white
+  moved), the grade reads the part under white, and the highlights keep their colour scaled past
+  it; no dither (the float target has no bands to hide). The classic look is set with a headroom
+  of 1, so it shows the SDR picture at the display's white. The 2D pass decodes its colours to
+  linear at the same white (`UiPass::hdr_white`), and a screenshot of an HDR frame reads back as
+  the SDR picture (`Target::hdr_white`). The display's white and headroom come from the platform
+  each frame (`platform::hdr_display`: they move with the window and a Mac's brightness).
 
 **As built (M7a)** (`render/post.hpp`): the exposure maps a white Lambertian surface under
 the sun and the sky (read from the sky's light) to 0.78; the tone curve is the Khronos PBR

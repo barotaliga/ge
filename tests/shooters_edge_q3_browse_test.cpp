@@ -257,6 +257,12 @@ TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
   const auto* bytes = reinterpret_cast<const uint8_t*>(answer.data());
   CHECK(q3_read_status(bytes, answer.size(), info));
   CHECK(info.name == "Arena Night" && info.map == "q3dm6" && info.mode == "team");
+  f.server_info.replace(f.server_info.find("g_gametype\\3"), 12, "g_gametype\\6");
+  const std::string overload = "\xff\xff\xff\xff" + q3_status_answer(f, "");
+  gn::ServerInfo team_arena;
+  CHECK(q3_read_status(reinterpret_cast<const uint8_t*>(overload.data()), overload.size(),
+                       team_arena) &&
+        team_arena.mode == "overload");
   CHECK(info.game == "osp" && info.locked && info.max_players == 8 && info.players == 2);
   CHECK(info.roster.size() == 2 && info.roster[0].name == "Walker" && info.roster[0].frags == 12 &&
         info.roster[0].ping_ms == 48);

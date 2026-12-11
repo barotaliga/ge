@@ -5,6 +5,7 @@
 //
 // ge:summary Tests for headless capture: the test scene against its golden image, the timer
 // ge:keywords test gpu capture golden-image readback screenshot timestamp timer wgsl-include
+// ge:keywords hdr-readback rgba16float
 // ge:skill gpu testing
 #include <cmath>
 #include <string>
@@ -100,4 +101,33 @@ TEST(an_inert_timer_without_timestamps) {
   CHECK(timer.writes(0) == nullptr);
   draw_and_read(*d, &timer);
   CHECK(std::isnan(timer.ms(0)));
+}
+
+// An HDR surface's frame (RGBA16Float, linear, at an SDR white of 2) reads back as the SDR
+// picture: a value of 1 (half the white) is linear 0.5, sRGB code 188; past the white clips.
+TEST(a_float_hdr_frame_reads_back_as_the_sdr_picture) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  ge::gpu::Target target =
+      ge::gpu::create_target(*d, "test.hdr", 8, 4, wgpu::TextureFormat::RGBA16Float);
+  target.hdr_white = 2.0f;
+  wgpu::RenderPassColorAttachment colour{};
+  colour.view = target.view;
+  colour.loadOp = wgpu::LoadOp::Clear;
+  colour.storeOp = wgpu::StoreOp::Store;
+  colour.clearValue = {1.0, 6.0, 0.0, 1.0};
+  wgpu::RenderPassDescriptor pass{};
+  pass.colorAttachmentCount = 1;
+  pass.colorAttachments = &colour;
+  wgpu::CommandEncoder encoder = d->device.CreateCommandEncoder();
+  encoder.BeginRenderPass(&pass).End();
+  wgpu::CommandBuffer commands = encoder.Finish();
+  d->queue.Submit(1, &commands);
+  const ge::gpu::Image img = ge::gpu::read_now(*d, target);
+  CHECK(img.width == 8 && img.height == 4);
+  if (img.rgba.size() != size_t{8} * 4 * 4) return;
+  CHECK(img.rgba[0] == 188);  // 1 / 2 = linear 0.5
+  CHECK(img.rgba[1] == 255);  // 6 / 2 = 3, past white: clipped
+  CHECK(img.rgba[2] == 0);
+  CHECK(img.rgba[3] == 255);
 }

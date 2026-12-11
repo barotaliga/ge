@@ -43,6 +43,7 @@ struct Look {
   h: vec4f,  // the view's rectangle (`set_post_view`): its corner, 1 - its size; 0 all of it
   i: vec4f,  // the edge blend (`set_post_edge_blend`): an sRGB-encoded colour, its share at the edge
   j: vec4f,  // the edge blend's depth: a share of the view's shorter side (0: flat), -, -, -
+  k: vec4f,  // HDR output (`set_post_hdr`): SDR white in the target's units (0: SDR), headroom
 }
 @group(1) @binding(6) var<uniform> look: Look;
 // Motion blur's inputs at the render size (render/motion_blur.hpp): the motion target (rg the
@@ -92,6 +93,26 @@ fn tone(c: vec3f) -> vec3f {
   }
   let d = 1.0 - start;
   let np = 1.0 - d * d / (peak + d - start);
+  col *= np / peak;
+  let g = 1.0 - 1.0 / (desat * (peak - np) + 1.0);
+  return mix(col, vec3f(np), g);
+}
+
+// The tone curve with its shoulder reaching `w` (the display's headroom, above 1) instead of white:
+// the same curve below the shoulder's start, so the middle tones are the SDR picture's, and the
+// highlights an SDR display rolls off at white run on to the headroom. `tone` is this at w = 1.
+fn tone_to(c: vec3f, w: f32) -> vec3f {
+  let start = 0.8 - 0.04;
+  let desat = 0.15;
+  let x = min(c.r, min(c.g, c.b));
+  let offset = select(select(0.04, x - 6.25 * x * x, x < 0.08), 0.0, !kToe);
+  var col = c - offset;
+  let peak = max(col.r, max(col.g, col.b));
+  if (peak < start) {
+    return col;
+  }
+  let d = w - start;
+  let np = w - d * d / (peak + d - start);
   col *= np / peak;
   let g = 1.0 - 1.0 / (desat * (peak - np) + 1.0);
   return mix(col, vec3f(np), g);
@@ -352,6 +373,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     c *= vignette(uv, size);
   }
   var t = clamp(tone(c * e), vec3f(0.0), vec3f(1.0));
+  // HDR OUTPUT (look.k.x above 0): toned up to the headroom, the part past white kept as a scale
+  // over the SDR picture, which is graded and blended as ever; the scale and SDR white put back at
+  // the end. Off, `over` is 1 and the pass is the SDR pass.
+  var over = 1.0;
+  if (look.k.x > 0.0) {
+    let wide = max(tone_to(c * e, max(look.k.y, 1.0)), vec3f(0.0));
+    over = max(max(wide.r, max(wide.g, wide.b)), 1.0);
+    t = wide / over;
+  }
   if (kDisplay > 0.0) {
     t = clamp(c / (white_luminance() * kDisplay), vec3f(0.0), vec3f(1.0));
   }
@@ -372,6 +402,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   }
   if (!kEncodeSrgb) {
     o = srgb_to_linear(o);
+  }
+  if (look.k.x > 0.0) {  // a 16-bit float target in linear light: no banding to dither
+    return vec4f(o * over * look.k.x, 1.0);
   }
   o += vec3f(dither(in.position.xy) / 255.0);
   return vec4f(o, 1.0);

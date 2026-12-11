@@ -2,7 +2,7 @@
 // framestats. No window is opened.
 //
 // ge:summary Tests the window's pacing: the cvars, the precise wait, framestats' line
-// ge:keywords test pacing cvars vid_vsync cl_maxfps wait_until_ns framestats
+// ge:keywords test pacing cvars vid_vsync cl_maxfps wait_until_ns framestats vid_lowlatency
 // ge:skill platform testing
 #include "platform/pacing.hpp"
 
@@ -27,6 +27,29 @@ TEST(the_pacing_cvars_write_the_settings) {
   CHECK(line.find("display 120.00 Hz") != std::string::npos);
   CHECK(line.find("cap 240.00 fps") != std::string::npos);
   CHECK(line.find("vsync off") != std::string::npos);
+}
+
+TEST(the_low_latency_mode_overrides_what_a_frame_reads_and_keeps_the_players_settings) {
+  ge::console::Console con;
+  ge::platform::Pacing p;
+  ge::platform::add_pacing_cvars(con, p);
+  con.execute("vid_framelatency 3; vid_vsync 1; vid_lowlatency 1");
+  ge::loop::PaceSettings s = ge::loop::in_force(p.settings);
+  CHECK(s.latency == 1 && s.late_start && s.vsync);
+  CHECK(p.settings.latency == 3);                     // the player's own, kept
+  CHECK(ge::platform::swap_images(p.settings) == 2);  // one in flight needs no third image
+  p.refresh = 60;
+  CHECK(ge::platform::late_start_on(p));
+  con.execute("vid_lowlatency 2");
+  s = ge::loop::in_force(p.settings);
+  CHECK(!s.vsync && !s.late_start && s.latency == 1);
+  CHECK(ge::loop::cap_hz(s, 144) == 144 * ge::loop::kLowLatencyCap);
+  con.execute("cl_maxfps_hz 0.5");  // the player's lower cap stands
+  CHECK(ge::loop::cap_hz(ge::loop::in_force(p.settings), 144) == 72);
+  CHECK(ge::platform::pacing_text(p).find("lowlatency 2") != std::string::npos);
+  con.execute("vid_lowlatency 0");
+  s = ge::loop::in_force(p.settings);
+  CHECK(s.latency == 3 && s.vsync && !s.late_start);
 }
 
 TEST(a_display_of_120_hz_or_more_gets_three_swap_images) {
