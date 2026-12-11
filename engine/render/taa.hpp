@@ -23,7 +23,8 @@
 // ge:summary TAA-U: the jitter, the history, the resolve at the output size, the reset
 // ge:keywords render taa taa-u temporal-anti-aliasing upscaling jitter halton history reproject
 // ge:keywords motion-vectors variance-clip ycocg catmull-rom reactive render-scale
-// ge:keywords easu fsr1 fsr edge-adaptive spatial-upscale fsr2 temporal-fsr lanczos disocclusion lock
+// ge:keywords easu fsr1 fsr edge-adaptive spatial-upscale fsr2 temporal-fsr lanczos
+// ge:keywords disocclusion lock
 // ge:keywords taa_jitter taa_phases taa_render_size create_taa encode_taa reset_taa taa_output
 // ge:skill render
 // ge:test tests/render_draw_test.cpp

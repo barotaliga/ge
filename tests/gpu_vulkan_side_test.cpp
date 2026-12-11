@@ -64,7 +64,7 @@ TEST(the_side_path_draws_an_image_and_dawn_takes_it_over) {
   CHECK(side->clear(image, orange, &why));
   std::vector<uint8_t> pixels;
   CHECK(side->read_back(image, &pixels, &why));
-  CHECK(pixels.size() == 8u * 4u * 4u);
+  CHECK(pixels.size() == size_t{8} * 4 * 4);
   if (pixels.size() < 4) return;
   CHECK(pixels[0] == 255 && pixels[1] == 128 && pixels[2] == 0 && pixels[3] == 255);
 
@@ -106,8 +106,10 @@ TEST(a_mesh_shader_draws_a_triangle_into_a_side_image) {
   CHECK(side->draw_mesh(image, pipeline, 1, black, &why));
   std::vector<uint8_t> px;
   CHECK(side->read_back(image, &px, &why));
-  if (px.size() != 16u * 16u * 4u) return;
-  const auto at = [&](int x, int y) { return &px[static_cast<size_t>((y * 16 + x) * 4)]; };
+  if (px.size() != size_t{16} * 16 * 4) return;
+  const auto at = [&](int x, int y) {
+    return &px[((static_cast<size_t>(y) * 16) + static_cast<size_t>(x)) * 4];
+  };
   CHECK(at(1, 1)[0] == 0 && at(1, 1)[1] == 255 && at(1, 1)[2] == 0);      // inside: green
   CHECK(at(14, 14)[0] == 0 && at(14, 14)[1] == 0 && at(14, 14)[2] == 0);  // outside: the clear
 }
