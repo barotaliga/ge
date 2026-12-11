@@ -1,0 +1,200 @@
+// Quake III Arena's dedicated server, the parts its files share (q3_dedicated.hpp): the core's
+// rules, the match log, the served game's state and a line run as the console runs one. Not part
+// of the public API.
+//
+// ge:summary Quake III Arena's dedicated server: the game's state and helpers q3_dedicated*.cpp
+// ge:summary share
+// ge:keywords q3 dedicated server-game match-log run-line
+// ge:skill net shooter
+// ge:test tests/shooters_edge_q3_dedicated_test.cpp
+#pragma once
+
+#include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_pov_record.hpp"
+#include "shooters_edge/q3/net/q3_serve_tv.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cstring>
+#include <ctime>
+#include <fstream>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "console/cvar.hpp"
+#include "net/address.hpp"
+#include "net/transport.hpp"
+#include "net/tunnel.hpp"
+#include "net/udp_socket.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/fs_words.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/hot_append.hpp"
+#include "shooters_edge/net/native.hpp"
+#include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_serve_bots.hpp"
+#include "shooters_edge/q3/net/q3_serve_level.hpp"
+#include "shooters_edge/q3/server/q3_lines.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
+#include "shooters_edge/q3/server/q3_vm_words.hpp"
+#include "shooters_edge/server/game_module.hpp"
+#include "shooters_edge/server/md4.hpp"
+
+namespace shooters_edge::net {
+namespace detail::q3_dedicated {
+namespace gc = ge::classic;
+namespace gs = ge::server;
+namespace con = ge::console;
+namespace sv = shooters_edge::server;
+
+constexpr int64_t kPassUs = 5000;  // the core's frame: how often the port is read
+inline bool ship_masters = false;  // q3_ship_masters: sv_master1..3 default to the community's
+constexpr const char* kFirstMap = "q3dm1";
+
+// What the core registers for this game: who may join. The rules' own settings are the game's
+// (`Game::cvars`), set through its console.
+constexpr gs::GameRule kRules[] = {
+    {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
+    shooters_edge::client::kHotRules[0],
+    {"sv_packrules", sv::kPackRulesHelp, "0", sv::kPackRulesValues, false},
+};
+
+// The match log kept as a file (g_log under the base folder; "" keeps none), each write pushed
+// to the disk at once when g_logsync is on.
+struct MatchLog {
+  std::string name = "games.log";
+  std::string folder;  // where it is written: the root's base folder
+  std::string open;    // the path `file` is open on
+  std::ofstream file;
+  const sv::Q3Game* of = nullptr;  // the match `at` counts in
+  size_t at = 0;                   // how much of its log is written
+  bool sync = false;
+};
+
+struct Game {
+  con::Cvars cvars{true};
+  gc::content::SearchPath files;
+  const gc::content::Profile* content = nullptr;
+  Q3Serve serve;
+  Q3ServeConfig config;
+  std::unique_ptr<Q3ServeLevel> level;
+  ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
+  bool open = false;
+  int32_t fps = 20;
+  std::vector<std::string> rotation;  // sv_maprotation's maps, after the first
+  size_t rotation_at = 0;
+  std::string first_map;
+  std::vector<std::string> said;          // the console's lines the core has not printed yet
+  std::string fault_told;                 // the rules' fault the core was told of
+  std::string masters[5];                 // sv_master1..5: "host[:port]" each, "" none
+  std::string masters_read;               // the five as last resolved
+  std::vector<std::string> master_names;  // each resolved one's name, beside `beats.masters`
+  Q3Beats beats;
+  int32_t max_rate = 0;     // sv_maxrate
+  bool pure = true;         // sv_pure, from the next map
+  bool listed = true;       // sv_public: the masters told it is up
+  bool sends = false;       // sv_allowdownload
+  bool lan_unpaced = true;  // sv_lanforcerate
+  bool flood_protect = true;
+  // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
+  int32_t min_ping = 0, max_ping = 0, timeout_s = 200, zombie_s = 2, reconnect_s = 3;
+  bool beat_asked = false;     // `heartbeat`: the masters told at the next pass
+  bool kill = false;           // sv_killserver: everyone is let go at the next pass
+  bool single_player = false;  // ui_singlePlayerActive: no challenge and no info ask answered
+  // sv_mapstart: the lines run once a match a `map` line (or the server's start) began is up, the
+  // bots a hosting page seats by name; due from that line until the level's first pass.
+  std::string map_start;
+  bool map_start_due = false;
+  bool show_packets = false, show_drop = false;  // showpackets, showdrop
+  int32_t pad_packets = 0;                       // sv_padpackets
+  bool pure_said = false;  // the console was told why the packs are not checked
+  bool closing = false;    // the line a match's end runs is being run: a map it names is the next
+  int32_t reserved = 0;    // sv_privateclients
+  std::string reserved_password;  // sv_privatepassword
+  std::string keywords;           // sv_keywords
+  std::string mod;                // the mod folder ("" the base game alone)
+  int64_t clock_us = 0;           // an offline game's
+  uint64_t maps_served = 0;
+  // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
+  // const, so it is reached by pointers (`serve_ptr` is `&serve`).
+  std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
+  Q3Serve* serve_ptr = &serve;
+  bool reported = false;  // this match's report was handed to the core
+  MatchLog log;
+  // The server's own bots (q3_serve_bots.hpp), on the server's own rules only: a mod's compiled
+  // rules seat theirs themselves.
+  Q3ServeBots bots;
+  bool own_bots = false;
+  Q3PovRecorder pov;              // sv_demo_pov: every player's own recording (q3_pov_record.hpp)
+  std::vector<std::string> read;  // the files the rules read since the level began (its packs)
+};
+
+// The game's files as the rules and their bots read them, each name read kept for the level's
+// packs (`tell_packs`).
+inline std::function<bool(std::string_view, std::string&)> recorded_reader(Game& g) {
+  return [&g, files = gc::content::file_reader(g.files)](std::string_view name, std::string& out) {
+    if (!files(name, out)) return false;
+    if (std::find(g.read.begin(), g.read.end(), name) == g.read.end()) g.read.emplace_back(name);
+    return true;
+  };
+}
+
+inline Game& of(void* g) { return *static_cast<Game*>(g); }
+inline const Game& of(const void* g) { return *static_cast<const Game*>(g); }
+
+constexpr int32_t kClockEndMs = 0x70000000;  // about 21 days
+
+bool run_own(Game& g, std::string_view line);
+bool console_line(void* game, const std::string& line);
+bool bot_in(const Game& g, int n);
+void say_lines(Game& g, std::string_view text);
+std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, std::string& why);
+void tell_packs(Game& g, const std::string& map);
+bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh);
+std::string text_of(const Game& g, std::string_view name);
+void next_map(Game& g);
+void empty_server(Game& g, const std::string& told);
+bool open_on(Game& g, ge::net::Transport& port, std::string& error);
+void* create(const gs::ServerConfig& c, std::string& error);
+void destroy(void* g);
+void drain(Game& g);
+void pass(Game& g, int64_t now_us);
+bool serve(void* game, ge::net::Transport& port, std::string& error);
+void frame(void* game);
+int seated(const void* game);
+void rest(void* game, bool resting);
+void maps(const void* game, std::vector<std::string>& out);
+
+// A line as the console runs one (q3_lines.hpp): each command the server's own to run is run,
+// each other one goes to `other`. The line a match's end runs is the next map's.
+template <class Other>
+void run_line(Game& g, std::string_view line, Other&& other) {
+  std::vector<std::string> words;
+  q3_words(line, words);
+  if (words.size() == 2 && q3_same_word(words[0], "vstr") && q3_same_word(words[1], "nextmap")) {
+    next_map(g);
+    return;
+  }
+  const bool ended = sv::q3_run_line(
+      line, [&g](std::string_view name) { return text_of(g, name); },
+      [&](std::string_view one) {
+        if (!run_own(g, one)) other(one);
+      });
+  if (!ended)
+    g.said.push_back("The line \"" + std::string(line) +
+                     "\" runs itself without end. What was left of it was dropped.");
+}
+
+}  // namespace detail::q3_dedicated
+
+}  // namespace shooters_edge::net
