@@ -113,9 +113,9 @@ target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_
 # taken out of the libraries their folders glob into, and linked back into those
 # (`shooters_edge_server`, `shooters_edge_classic`); `se_netclient_probe` (net/netclient_probe.cpp)
 # links every built game's client with nothing else, so a client that reaches past its library
-# fails the build. Quake II's client reads the server's stream as its recording, so its library
-# holds that format's reader and the recording's stream state (client/demo_stream.cpp), not the
-# formats' table (client/demo.cpp).
+# fails the build. Quake II's client reads the server's stream as its recording and still reaches
+# into the server's wire, weapon names, the fetches and the voice route, so it has no library yet
+# (docs/goals/M100.md).
 add_library(shooters_edge_netbase STATIC ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
                                          ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
 target_link_libraries(shooters_edge_netbase PUBLIC ge_core ge_net)
@@ -126,13 +126,10 @@ set(se_netclient_q1 q1/net/qw_client q1/net/qw_client_downloads q1/net/qw_client
 set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs q3/server/q3_bits q3/server/q3_channel
     q3/server/q3_client_message q3/server/q3_oob q3/server/q3_server_message q3/server/q3_adaptive
     q3/server/q3_delta)
-set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum_table q2/net/q2_net
-    q2/net/q2_net_ext q2/net/q2_proto_in q2/net/q2_native_ents q2/client/q2_demo_dm2
-    q2/client/q2_demo_dm2_frames q2/client/q2_demo_dm2_temp client/demo_stream)
 set(se_netclient_files ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
 set(se_netclients)
-foreach(id q1 q2 q3)
+foreach(id q1 q3)
   if(NOT id IN_LIST se_module_ids)
     continue()
   endif()
@@ -151,7 +148,6 @@ add_executable(se_netclient_probe net/netclient_probe.cpp)
 target_link_libraries(se_netclient_probe PRIVATE ${se_netclients} ge_flags)
 target_compile_definitions(se_netclient_probe PRIVATE
                            $<$<TARGET_EXISTS:shooters_edge_q1_netclient>:SE_PROBE_Q1=1>
-                           $<$<TARGET_EXISTS:shooters_edge_q2_netclient>:SE_PROBE_Q2=1>
                            $<$<TARGET_EXISTS:shooters_edge_q3_netclient>:SE_PROBE_Q3=1>)
 add_test(NAME se_netclient_probe COMMAND se_netclient_probe)
 
