@@ -4,7 +4,7 @@
 // where its surface is, an empty world misses every ray, and the traced ambient occlusion reads
 // a corner closed and an open floor open.
 //
-// ge:summary Tests for rays on the GPU: the packing, GPU against CPU hits, capsules, the empty world
+// ge:summary Tests for rays on the GPU: packing, GPU against CPU hits, capsules, the empty world
 // ge:keywords test render ray-tracing bvh trace_any trace_nearest capsule probe_trace
 // ge:skill render testing
 #include <cmath>

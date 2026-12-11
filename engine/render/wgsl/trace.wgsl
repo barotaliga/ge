@@ -32,7 +32,11 @@ struct TraceInfo {
 
 @group(1) @binding(0) var<storage, read> trace_nodes: array<TraceNode>;
 @group(1) @binding(1) var<storage, read> trace_tris: array<TraceTri>;
-@group(1) @binding(2) var<storage, read> trace_bodies: array<TraceBodyGpu>;
+// The bodies are a uniform of the most a frame holds (render/trace.hpp's kTraceBodies), not a
+// storage buffer: a third storage binding read in a loop the count bounds crashed the software
+// adapter's shader compiler in a full map's passes, and a uniform this small costs nothing.
+const kTraceBodyRoom = 64u;
+@group(1) @binding(2) var<uniform> trace_bodies: array<TraceBodyGpu, kTraceBodyRoom>;
 @group(1) @binding(3) var<uniform> trace_info: TraceInfo;
 
 const kTraceStack = 32u;

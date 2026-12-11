@@ -1,3 +1,10 @@
+// Rays on the GPU, defined: the bake's tree packed for the walk, the trace group's buffers and
+// layout, the frame's bodies, and the probe the tests ask.
+//
+// ge:summary Rays on the GPU defined: the packed tree, the trace group, the bodies, the probe
+// ge:keywords ray-tracing bvh pack_trace build_trace trace-scene trace-bodies probe_trace
+// ge:skill render gpu
+// ge:test tests/render_trace_test.cpp
 #include "render/trace.hpp"
 
 #include <algorithm>
@@ -41,7 +48,7 @@ TracePack pack_trace(const bake::Bvh& bvh) {
   p.tris.assign(size_t{p.tri_count} * 12, 0.0f);
   for (uint32_t i = 0; i < p.tri_count; ++i)
     for (int v = 0; v < 3; ++v)
-      std::memcpy(&p.tris[size_t{i} * 12 + v * 4], &bvh.prim[size_t{i} * 9 + v * 3],
+      std::memcpy(&p.tris[size_t{i} * 12 + size_t{4} * v], &bvh.prim[size_t{i} * 9 + size_t{3} * v],
                   3 * sizeof(float));
   return p;
 }
@@ -62,14 +69,16 @@ void create_trace_scene(gpu::Device& device, TraceScene& scene, const TracePack&
   scene.nodes = make_buffer(device, "trace.nodes", p.nodes.size() * sizeof(float), storage);
   scene.tris = make_buffer(device, "trace.tris",
                            std::max<size_t>(p.tris.size(), 12) * sizeof(float), storage);
-  scene.bodies = make_buffer(device, "trace.bodies", kTraceBodies * 8 * sizeof(float), storage);
+  // A uniform of kTraceBodies capsules (wgsl/trace.wgsl says why it is not storage).
+  scene.bodies = make_buffer(device, "trace.bodies", size_t{kTraceBodies} * 8 * sizeof(float),
+                             wgpu::BufferUsage::Uniform);
   scene.info = make_buffer(device, "trace.info", 16, wgpu::BufferUsage::Uniform);
   device.queue.WriteBuffer(scene.nodes, 0, p.nodes.data(), p.nodes.size() * sizeof(float));
   if (!p.tris.empty())
     device.queue.WriteBuffer(scene.tris, 0, p.tris.data(), p.tris.size() * sizeof(float));
   scene.layout =
       make_layout(device, "trace",
-                  {Slot::storage_shade, Slot::storage_shade, Slot::storage_shade, Slot::uniform},
+                  {Slot::storage_shade, Slot::storage_shade, Slot::uniform, Slot::uniform},
                   wgpu::ShaderStage::Compute | wgpu::ShaderStage::Fragment);
   scene.group = make_group(device, "trace", scene.layout,
                            {scene.nodes, scene.tris, scene.bodies, scene.info});

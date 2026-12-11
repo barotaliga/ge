@@ -22,7 +22,7 @@
 // nearest hit, its distance and the face's normal). A world with no triangles gets a one-node
 // tree that every ray misses, so the passes need no second path.
 //
-// ge:summary Rays on the GPU: the still world's BVH and the moving bodies' capsules, traced in compute
+// ge:summary Rays on the GPU: the still world's BVH and the moving bodies' capsules, in compute
 // ge:keywords ray-tracing raytrace r_raytrace bvh trace_any trace_nearest capsule shadow-ray
 // ge:keywords compute-trace trace-scene trace-bodies acceleration-structure
 // ge:skill render gpu
@@ -38,7 +38,8 @@
 
 namespace ge::render {
 
-inline constexpr uint32_t kTraceBodies = 64;  // capsules a frame at most; the rest are dropped
+// Capsules a frame at most; the rest are dropped (wgsl/trace.wgsl kTraceBodyRoom).
+inline constexpr uint32_t kTraceBodies = 64;
 
 struct TraceBody {
   float a[3] = {0, 0, 0};  // one end, world m
