@@ -368,7 +368,7 @@ play:
 	@build/$(PRESET)/play $(ARGS)
 
 labs-smoke: build
-	$(LABS) --all --smoke --repeat=2 --quiet --check-digests=tests/digests
+	$(LABS) --all --smoke --repeat=2 --repeat-picture=1 --quiet --check-digests=tests/digests
 
 labs-digests: build
 	$(LABS) --all --smoke --quiet --write-digests=tests/digests

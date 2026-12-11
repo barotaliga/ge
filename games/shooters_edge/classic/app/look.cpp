@@ -350,10 +350,12 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .flags = gc::kArchive,
         .help = "Whether the modern look finds its shadows by tracing rays through the map and "
                 "the figures: every light casts, the moving ones too, and the corners' shade "
-                "(r_ao) is traced as well. Costly on a slow graphics card.",
+                "(r_ao) is traced as well; at 2 the shiny floors also mirror what is off screen. "
+                "Costly on a slow graphics card.",
         .min = 0,
-        .max = 1,
-        .values = "0: off, the shadow maps (the default); 1: traced shadows and shade",
+        .max = 2,
+        .values = "0: off, the shadow maps (the default); 1: traced shadows and shade; "
+                  "2: reflections traced too",
         .related = "r_raytrace_rays r_shadows_live r_ao"},
        &picture.raytrace);
   bind(cv,
@@ -1132,7 +1134,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.ao = picture.ce.ao ? std::clamp(picture.ao_strength, 0.0, 1.0) : 0;
     base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::brush::kUnitM;
     // r_raytrace: the lights' shadows and the corners' shade by rays (bsp.wgsl's traced_shadow).
-    base.raytrace = picture.raytrace > 0.5 ? 1 : 0;
+    base.raytrace = picture.raytrace > 1.5 ? 2 : picture.raytrace > 0.5 ? 1 : 0;
     base.raytrace_rays = std::clamp(int(picture.raytrace_rays), 1, 8);
   }
   return base;

@@ -211,7 +211,8 @@ endif()
 add_test(NAME assets_check COMMAND assets check --root=${PROJECT_SOURCE_DIR})
 
 # Every lab at its smoke flags, twice in one process (a digest that moves between the two runs
-# is a determinism break), and each digest against the committed baseline, which the same code
+# is a determinism break; a picture lab once, --repeat-picture=1: its second run costs as much as
+# the first and finds what the sims' second runs find), and each digest against the committed baseline, which the same code
 # must reproduce on every compiler row (docs/labs.md § Digests; `make labs-digests` rewrites it).
 # The labs are cut into GE_LABS_SHARDS slices (labs_smoke_1 ... labs_smoke_N, every Nth lab
 # each), so a parallel ctest runs them side by side; together they run every lab once.
@@ -221,7 +222,7 @@ set(GE_LABS_SHARDS 12 CACHE STRING "How many CTest cases the labs' smoke pass is
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/lab-times)
 foreach(i RANGE 1 ${GE_LABS_SHARDS})
   set(name labs_smoke_${i})
-  add_test(NAME ${name} COMMAND labs --all --smoke --repeat=2 --quiet --shard=${i}/${GE_LABS_SHARDS}
+  add_test(NAME ${name} COMMAND labs --all --smoke --repeat=2 --repeat-picture=1 --quiet --shard=${i}/${GE_LABS_SHARDS}
     --out=${PROJECT_BINARY_DIR}/previews --timing=${PROJECT_BINARY_DIR}/lab-times/${name}.tsv
     --check-digests=${PROJECT_SOURCE_DIR}/tests/digests)
   # From the repository's root, where a lab finds its golden images (gpu-capture). With the GPU

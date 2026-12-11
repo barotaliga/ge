@@ -95,7 +95,7 @@ make lab LAB=level ARGS=--tag=before          # keep this run as previews/level@
 make lab LAB=level ARGS=--compare=before      # every metric beside the kept run's, every picture diffed
 make lab LAB=world ARGS=--diff=before         # run nothing: the last run's pictures against the kept run's
 make lab LAB=world ARGS=--shots=vista         # only the named shots; the other pictures stay as they were
-make labs-smoke                               # every lab at its smoke flags, twice, digests checked
+make labs-smoke                               # every lab at its smoke flags, twice (a picture lab once), digests checked
 build/release/labs --all --smoke --timing=t.tsv  # each lab's wall time, a TSV row a lab; the 5 slowest printed
 make labs-digests                             # rewrite tests/digests/ (a reviewed change)
 make ge ARGS="digest level --write"           # rewrite one lab's row only; no --write: just check it
