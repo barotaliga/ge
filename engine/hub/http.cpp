@@ -359,10 +359,13 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
       } else if (Answer st; stats_answer(spec, s.accounts, req.target, s.unix_s, st)) {
         s.stats.answered++;
         send(c, http_response(st, req.method == "HEAD"));
+      } else if (Answer own; s.own && s.own(req.target, now_us, own)) {
+        s.stats.answered++;
+        send(c, http_response(own, req.method == "HEAD"));
       } else {
-        const Answer a =
-            hub_answer(p, spec, req.target, now_us,
-                       Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills});
+        const Answer a = hub_answer(
+            p, spec, req.target, now_us,
+            Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills, s.relays});
         if (a.events && a.code == 200) {
           const HubNode* n = poller_find(p, a.node);
           c.answered = false;

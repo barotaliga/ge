@@ -121,6 +121,17 @@ struct Q3SceneProp {
   ge::shooter::Vec3f angles{};
 };
 
+// A team's base marker (Team Arena's): drawn as a flag's stand, Overload's obelisk or Harvester's
+// skull generator by the game the match plays (`Q3Scene::game_type`).
+struct Q3SceneBase {
+  int32_t entity = 0;
+  int32_t team = 0;      // red, blue, or free: the one in the middle
+  int32_t state = 0;     // Overload's obelisk: 0 standing, 1 just hit, 2 destroyed
+  int32_t health = 255;  // Overload's obelisk: what is left of it, 0..255
+  ge::shooter::Vec3f origin{};
+  ge::shooter::Vec3f angles{};
+};
+
 struct Q3SceneShot {
   int32_t entity = 0;
   int32_t weapon = 0;
@@ -202,6 +213,9 @@ struct Q3Scene {
   std::vector<Q3SceneFigure> figures;
   std::vector<Q3SceneItem> items;
   std::vector<Q3SceneProp> props;
+  std::vector<Q3SceneBase> bases;
+  int32_t game_type = 0;        // g_gametype, which says what a base is drawn as
+  int32_t obelisk_down_s = 10;  // g_obeliskrespawndelay: how long a destroyed obelisk is down
   std::vector<Q3SceneShot> shots;
   std::vector<Q3SceneBeam> beams;
   std::vector<Q3SceneLight> lights;

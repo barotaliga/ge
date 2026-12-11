@@ -1,0 +1,121 @@
+// THE HUB'S OWN RELAYS (docs/hub.md § Watching another relay's broadcast): a match the hub lists
+// by the game's own status protocol (browse.hpp) may be broadcast by a relay that speaks the
+// game's own stream protocol, which no page can read. When a visitor asks to watch it, the hub
+// starts its own TV node on that relay as a process beside it (`HubSpec::relay_program` with
+// `HubSpec::relay_args`): the node takes the relay's stream, carries it on the engine's TV wire
+// with its browser stream, and says in its record (`source`) which server's match it is, so the
+// poller lays the broadcast on that server's card (poller_attach_broadcasts) and the Watch page
+// plays it in the page like any other.
+//
+// THE POOL: at most `most` relays run at once, each on two ports of its own from `first_port`
+// (the node's, then its browser stream's). A relay is pinned on the poller (poller_pin), so it is
+// asked for its record with no master between. It is stopped, and its ports freed, once it has had
+// no viewer and no page asking for it for `idle_us`, once its process ends, or when it has not
+// answered `start_us` after it was started (the error stays on the server's row until the next
+// ask, so the page says why).
+//
+//   relays_want(r, p, server, now)   the server's relay started, or the one running; why not
+//   relays_update(r, p, now)         idle, dead and silent relays stopped; viewers keep them
+//   relays_stop_all(r, p)            every relay stopped (the hub's end)
+//   relay_answer(r, p, spec, target, now, out)   `/relay/<server>`: wait, then on to its Watch
+//
+// The process calls are the caller's (`spawn`, `alive`, `stop`), so a test runs the pool with no
+// process at all.
+//
+// ge:summary The hub's own relays: a TV node started on another relay's broadcast when asked
+// ge:keywords hub relays relay qtv watch browse foreign-stream tv-node spawn idle stop pool
+// ge:keywords relays_want relays_update relay_answer relay-page hub_relays hub_relay_port
+// ge:keywords hub_relay_idle
+// ge:skill net
+// ge:test tests/hub_relays_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "hub/api.hpp"
+#include "hub/poller.hpp"
+#include "net/address.hpp"
+#include "net/server_list.hpp"
+
+namespace ge::hub {
+
+struct HubSpec;  // spec.hpp
+
+// What a game's relay arguments are made from: the server whose match it is, the relay and its
+// stream (as the server's reply names them), the ports the hub gives the TV node, and the hub's
+// master ("" none) the node may also report to.
+struct RelayAsk {
+  net::Address server;
+  net::ServerRelay relay;
+  int port = 0;      // the TV node's own (its record answers here)
+  int web_port = 0;  // its browser stream's (TCP)
+  std::string master;
+};
+
+struct RelayConfig {
+  int most = 0;  // relays at once (0: none: the cards offer no Watch for another relay's stream)
+  int first_port = 27970;
+  int64_t idle_us = 120'000'000;  // no viewer and no ask this long: stopped
+  int64_t start_us = 30'000'000;  // no record this long after the start: stopped, said why
+  std::string program;            // the TV node's program, its full path
+  std::string logs;               // the folder its log is written in ("": beside the hub)
+  std::string master;             // handed to the game's arguments (RelayAsk::master)
+};
+
+struct RelayRun {
+  net::Address server;  // whose match
+  std::string id;       // the stream at the relay
+  net::Address node;    // the TV node the hub started (127.0.0.1:<port>)
+  int port = 0, web_port = 0;
+  long pid = 0;
+  int64_t started_us = 0, wanted_us = 0;
+  bool answered = false;  // its record has come
+};
+
+struct RelayStats {
+  uint64_t started = 0, stopped_idle = 0, ended = 0, silent = 0, refused = 0;
+};
+
+struct Relays {
+  RelayConfig config;
+  std::vector<RelayRun> runs;
+  // The last reason a server's relay could not run (by the server's address), for its page.
+  std::vector<std::pair<net::Address, std::string>> failed;
+  RelayStats stats;
+  // The game's arguments for one relay (HubSpec::relay_args), argv[0] not among them.
+  std::function<std::vector<std::string>(const RelayAsk&)> args;
+  // The process calls: started detached with its output in `log` (true with the pid, false with
+  // why), still running, stopped.
+  std::function<bool(const std::vector<std::string>& argv, const std::string& log, long& pid,
+                     std::string& error)>
+      spawn;
+  std::function<bool(long pid)> alive;
+  std::function<void(long pid)> stop;
+};
+
+// The pool set from the config and the game's spec; its process calls are the engine's
+// (server/process.hpp) unless the caller set them already.
+void relays_init(Relays& r, const RelayConfig& config, const HubSpec& spec);
+// Whether a Watch is offered for `server`'s relays (the pool is on and the node names one).
+bool relays_offered(const Relays& r, const HubNode& server);
+// The relay for `server`'s first named stream: the one running (its ask renewed), or one started
+// now; null with `error` (the pool full, the server names no relay, the start refused).
+const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t now_us,
+                            std::string& error);
+// The run carrying `server`'s match, or null.
+const RelayRun* relays_find(const Relays& r, const net::Address& server);
+// One turn: runs whose node answered noted, viewers renew a run, idle, ended and silent runs
+// stopped and unpinned.
+void relays_update(Relays& r, Poller& p, int64_t now_us);
+void relays_stop_all(Relays& r, Poller& p);
+
+// `/relay/{server}`: the server's relay wanted (started on the first ask), and the page that waits
+// for its broadcast (refreshed every few seconds) and then sends the reader on to its Watch page;
+// the reason when it cannot run. False for any other path.
+bool relay_answer(Relays& r, Poller& p, const HubSpec& spec, std::string_view target,
+                  int64_t now_us, Answer& out);
+
+}  // namespace ge::hub

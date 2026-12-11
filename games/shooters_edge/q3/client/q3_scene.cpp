@@ -94,6 +94,14 @@ void q3_scene_add(Q3Scene& scene, const gc::Q3EntityState& e) {
               {.entity = e.number, .model = model, .origin = at, .angles = turned});
       break;
     }
+    case gc::kQ3KindTeam:
+      scene.bases.push_back({.entity = e.number,
+                             .team = e.model,
+                             .state = e.frame,
+                             .health = e.model2,
+                             .origin = at,
+                             .angles = {e.angles[0], e.angles[1], e.angles[2]}});
+      return;
     case gc::kQ3KindBeam:
       scene.beams.push_back({.entity = e.number,
                              .from = {e.pos.base[0], e.pos.base[1], e.pos.base[2]},

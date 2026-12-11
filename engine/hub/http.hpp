@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -101,6 +102,10 @@ struct HttpServer {
   const Results* results = nullptr;      // the classic servers' results (null: none read)
   const Stills* stills = nullptr;        // the maps' stills (stills.hpp; null: none drawn)
   int64_t unix_s = 0;                    // the wall clock's time, set by the process each turn
+  // Paths the process answers itself before the pages, with what the pages cannot change (the
+  // hub's own relays: relays.hpp's `/relay/...`); false passes the path on. Unset: none.
+  std::function<bool(std::string_view target, int64_t now_us, Answer& out)> own;
+  bool relays = false;  // the cards offer Watch through the hub's own relays (pages.hpp's Site)
 };
 
 // Listen on `bind`; false with `error` (the address, the OS's reason, the next action).

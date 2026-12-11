@@ -3,7 +3,8 @@
 // protocol will do) and serves it, delayed, to QuakeWorld viewers and to other relays over the same
 // protocol.
 //
-// UP: the node dials the server, asks for the match (`QTV`, `VERSION: 1`, `RECEIVE`, its name in
+// UP: the node dials the server, asks for the match (`QTV`, `VERSION: 1`, `RECEIVE`, `SOURCE: <id>`
+// when it asks a relay for one of its streams, its name in
 // `USERINFO`, every method it knows in `AUTH` when it has a password), answers a challenge with
 // the whole request again and the response, and reads the records after `BEGIN`. A connection
 // that closes, or never begins, is dialled again after 2 s, doubling to an hour, the wait reset
@@ -47,7 +48,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -64,6 +67,7 @@ struct TvConfig {
   std::string hostname;          // its name to viewers, `<it> (live: <server's>)` (empty: `name`)
   std::string server_password;   // the server's stream password (empty: none)
   std::string password;          // the node's own, for its viewers (empty: none)
+  std::string source;            // the stream asked for at a relay (`SOURCE`; empty: a server's)
   double delay_s = 15;           // a record's wait between arriving and going out
   int max_viewers = 1000;        // at once
   double pending_s = 5;          // a viewer's handshake
@@ -120,6 +124,9 @@ struct TvNode {
   int next_id = 1;
   ge::core::Rng rng{11};
   TvCounts counts;
+  // Each record as it is released, `level` on the one that begins a level (qw_relay_web.hpp
+  // broadcasts them on the engine's TV wire). Unset: none.
+  std::function<void(std::span<const uint8_t> record, bool level)> on_release;
   std::vector<std::string> log;  // dials, levels, viewers let in, refused and dropped
 };
 
