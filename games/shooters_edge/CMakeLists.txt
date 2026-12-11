@@ -489,7 +489,7 @@ if(TARGET ge_gamecli)
     set(se_bots_train cli/bots_train_none.cpp)
   endif()
   add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/map_pack.cpp
-                                           cli/demo_formats.cpp cli/hotspots.cpp
+                                           cli/demo_formats.cpp cli/hotspots.cpp cli/spec_demos.cpp
                                            ${se_bots_train} cli/bots_keys.cpp
                                            cli/archive_source.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
