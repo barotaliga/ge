@@ -218,8 +218,7 @@ TEST(every_layer_mode_and_a_tiled_sheet_match_the_raster) {
   const u::Stop ramp[2] = {{0, u::hex(0xff8020, 0.2f)}, {1, u::hex(0x2060ff, 1)}};
   for (int i = 1; i < u::kBlendModes; ++i) {
     u::Box b;
-    b.rect = {4 + static_cast<float>((i - 1) % 5) * 39, 6 + static_cast<float>((i - 1) / 5) * 40,
-              34, 34};
+    b.rect = {4 + static_cast<float>((i - 1) % 5) * 39, (i > 5 ? 46.0f : 6.0f), 34, 34};
     b.radius = 8;
     b.feather = i % 2 ? 1 : 4;
     b.rotation = i == 4 ? 0.4f : 0;
