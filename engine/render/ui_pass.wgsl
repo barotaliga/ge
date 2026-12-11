@@ -5,14 +5,17 @@
 // inside its edge; a segment's capsule; an arc's annular sector; a polygon's largest edge
 // distance. A glyph reads its coverage from the atlas. Colours stay sRGB-encoded and leave
 // premultiplied, so the blend (one, one minus source alpha) is the raster's straight "over"; a
-// box with Blend::add leaves with alpha 0, which makes the same blend an add.
+// box with Blend::add leaves with alpha 0, which makes the same blend an add. A box in a layer
+// mode (multiply, screen, ...) leaves what its pipeline's blend state turns into that mode
+// (render/ui_pass.hpp § Blend modes; `layered` below, as ui::blend_layer works it).
 
 struct Screen {
   size: vec4f,  // width, height, 1 / width, 1 / height (px)
 }
 
 // The fields by kind (render/ui_pass.hpp's UiItem says the same):
-//   box:     info.w bits: kBoxNearest samples the nearest texel, kBoxAdd adds the box; rect x, y, w, h; uv the image's u, v at the corner and du/dx, dv/dy (sliced: u, v,
+//   box:     info.w bits: kBoxNearest samples the nearest texel, kBoxTile repeats the image, and
+//            info.w >> 8 is its ui::Blend mode; rect x, y, w, h; uv the image's u, v at the corner and du/dx, dv/dy (sliced: u, v,
 //            and the uv's width and height); ink the border; shape radius, feather, border,
 //            opacity; turn cos, sin, pivot; src / dst the slice's source (uv) and box (px) insets
 //   glyph:   rect the mask's place; uv its atlas x, y (texels); ink the colour
@@ -53,9 +56,20 @@ const kSampled = 2u;
 const kSegment = 3u;
 const kArc = 4u;
 const kPolygon = 5u;
-// A box's info.w bits (ui_pass.cpp's kBoxNearest, kBoxAdd).
+// A box's info.w bits (ui_pass.cpp's kBoxNearest, kBoxTile) and its blend mode above them
+// (ui::Blend's order).
 const kBoxNearest = 1u;
-const kBoxAdd = 2u;
+const kBoxTile = 4u;
+const kOver = 0u;
+const kAdd = 1u;
+const kPlus = 2u;
+const kPremultiplied = 3u;
+const kReplace = 4u;
+const kDarken = 5u;
+const kMultiply = 6u;
+const kMultiplyInverse = 7u;
+const kModulate2x = 8u;
+const kScreen = 9u;
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -211,6 +225,67 @@ fn filled(c: vec4f, cov: f32, opacity: f32, gradient: bool, p: vec2f) -> vec4f {
   return vec4f(rgb, a);
 }
 
+// The image repeated past its edges at `uv` (the image's own 0..1 a repeat), as
+// ui::sample_wrap and ui::sample_nearest_wrap read it: the neighbours across an edge come from
+// the opposite edge.
+fn sample_tiled(uv: vec2f, nearest: bool) -> vec4f {
+  let size = vec2i(textureDimensions(image));
+  let fs = vec2f(size);
+  if (nearest) {
+    let f = floor(uv * fs);
+    let t = vec2i(f - floor(f / fs) * fs);
+    return textureLoad(image, clamp(t, vec2i(0), size - vec2i(1)), 0);
+  }
+  let f = uv * fs - 0.5;
+  let b = floor(f);
+  let w = f - b;
+  let t0 = clamp(vec2i(b - floor(b / fs) * fs), vec2i(0), size - vec2i(1));
+  let t1 = vec2i((t0.x + 1) % size.x, (t0.y + 1) % size.y);
+  let a = textureLoad(image, t0, 0);
+  let bx = textureLoad(image, vec2i(t1.x, t0.y), 0);
+  let cy = textureLoad(image, vec2i(t0.x, t1.y), 0);
+  let d = textureLoad(image, t1, 0);
+  let top = a + (bx - a) * w.x;
+  let bot = cy + (d - cy) * w.x;
+  return top + (bot - top) * w.y;
+}
+
+// A box's fill `c` (straight) at coverage times opacity `k`, as its mode's blend state wants it
+// (ui::blend_layer works the same on the CPU).
+fn layered(mode: u32, c: vec4f, k: f32) -> vec4f {
+  let a = c.a * k;
+  switch mode {
+    case kPlus: {
+      return vec4f(c.rgb * k, 0.0);
+    }
+    case kPremultiplied: {
+      return vec4f(c.rgb * k, a);
+    }
+    case kReplace: {
+      return vec4f(c.rgb * k, k);
+    }
+    case kDarken: {
+      return vec4f(0.0, 0.0, 0.0, a);
+    }
+    case kMultiply: {
+      return vec4f(vec3f(1.0 - a) + c.rgb * a, 1.0);
+    }
+    case kMultiplyInverse: {
+      return vec4f(vec3f(1.0) - c.rgb * a, 1.0);
+    }
+    case kModulate2x: {
+      // (destination colour, source colour) doubles it: D·(1 − a + 2S·a).
+      return vec4f(vec3f(0.5 - a * 0.5) + c.rgb * a, 1.0);
+    }
+    case kScreen: {
+      return vec4f(c.rgb * a, 1.0);
+    }
+    default: {
+      return vec4f(c.rgb * a, a);
+    }
+  }
+}
+
 // Interleaved gradient noise, -0.5 .. 0.5: half a level of dither on a gradient's fill.
 fn dither(p: vec2f) -> f32 {
   return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))) - 0.5;
@@ -275,7 +350,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
       uv = vec2f(slice_map(local.x, it.rect.z, it.dst.x, it.dst.z, it.uv.x, it.uv.z, it.src.x, it.src.z),
                  slice_map(local.y, it.rect.w, it.dst.y, it.dst.w, it.uv.y, it.uv.w, it.src.y, it.src.w));
     }
-    if ((it.info.w & kBoxNearest) != 0u) {
+    if ((it.info.w & kBoxTile) != 0u) {
+      c *= sample_tiled(uv, (it.info.w & kBoxNearest) != 0u);
+    } else if ((it.info.w & kBoxNearest) != 0u) {
       // The nearest texel, as ui::sample_nearest picks it: pixel art stays crisp.
       let size = vec2i(textureDimensions(image));
       let texel = clamp(vec2i(floor(uv * vec2f(size))), vec2i(0), size - vec2i(1));
@@ -283,6 +360,14 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     } else {
       c *= textureSampleLevel(image, lin, uv, 0.0);
     }
+  }
+  let mode = it.info.w >> 8u;
+  if (mode > kAdd) {
+    let k = inner * it.shape.w;
+    if (k <= 0.0) {
+      discard;
+    }
+    return layered(mode, c, k);
   }
   let fill = c.a * inner * it.shape.w;
   var ring = 0.0;
@@ -295,7 +380,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   if (u32(paint.form.z) != 0u) {
     rgb += vec3f(dither(p) / 255.0 * fill * (1.0 - ring));
   }
-  if ((it.info.w & kBoxAdd) != 0u) {
+  if (mode == kAdd) {
     // Added: with alpha 0 the blend (one, one minus source alpha) is dst + rgb, the target's
     // alpha kept, as ui::blend_add.
     return vec4f(rgb, 0.0);

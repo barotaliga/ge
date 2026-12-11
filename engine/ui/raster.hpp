@@ -30,6 +30,12 @@ void blend_over(uint8_t* dst, Color src);
 // `rgb` (premultiplied: already times its coverage) added to `dst` for one pixel, each channel
 // clamped at 1; `dst`'s alpha is kept. A box with Blend::add.
 void blend_add(uint8_t* dst, const float (&rgb)[3]);
+// `rgb` (already times its alpha) over `dst` by `a`: the GPU pass's (one, one minus source
+// alpha) blend on a straight-alpha pixel. A box with Blend::premultiplied, replace or darken.
+void blend_premultiplied(uint8_t* dst, const float (&rgb)[3], float a);
+// A box's fill colour `c` (straight, its image in it) at coverage times opacity `k`, blended
+// into `dst` by `mode` (ui/draw.hpp's table): what the raster does for a box past Blend::add.
+void blend_layer(uint8_t* dst, Blend mode, Color c, float k);
 
 // The signed distances (px, negative inside) the raster covers an arc and a convex polygon by;
 // the GPU pass (render/ui_pass.wgsl) works the same ones.
