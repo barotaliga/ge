@@ -27,19 +27,35 @@ constexpr float kGlyph = 8;
 constexpr float kScrollSpeed = 25;  // the credits' climb, classic px a second
 
 // Where a page's rows start: `x` from the middle, the cursor's column; `y` the first row's top from
-// the middle, unless `centred` (the rows' height halved above the middle).
+// the middle, unless `centred` (the rows' height halved above the middle); `step` px from a row to
+// the next; `status` the line on the window's foot; `title` where a page's own title row (a label
+// with words) ends, from `x`; `banner` false for a page the game drew no banner over.
 enum class Column : uint8_t { left, right };  // a row written from the left, or a setting's name
 struct Place {
   std::string_view page;
   float x, y;
   bool centred;
   Column column;
+  float step = kRowStep;
+  std::string_view status = {};
+  float title = 0;
+  bool banner = true;
 };
 constexpr Place kPlaces[] = {
     {"single", 0, 0, true, Column::left},
     {"multi", -64, 0, true, Column::left},
     {"load", -120, -58, false, Column::left},
     {"save", -120, -58, false, Column::left},
+    {"options", 0, -58, false, Column::right},
+    {"video", -kGlyph, 0, true, Column::right},
+    {"keys", 0, 0, true, Column::right, kRowStep - 1, "enter to change, backspace to clear"},
+    {.page = "downloads",
+     .x = 0,
+     .y = 0,
+     .centred = true,
+     .column = Column::right,
+     .title = 6 * kGlyph,
+     .banner = false},
 };
 
 const Place* place_of(std::string_view page) {
@@ -95,10 +111,17 @@ void fade(ui::DrawList& dl, const ClassicLayout& l, bool soft) {
     }
 }
 
-// The bar along the window's foot a status line stands on: black with none.
-void foot(ui::DrawList& dl, const ClassicLayout& l) {
-  const float h = static_cast<float>(dl.height()), tall = kGlyph * l.scale;
-  dl.rect({0, h - tall, static_cast<float>(dl.width()), tall}, ui::hex(0x000000));
+// The bar along the window's foot a status line stands on: black with none, else the palette's
+// dark grey under the line, centred.
+void foot(const ClassicPen& pen, std::string_view status) {
+  ui::DrawList& dl = pen.dl;
+  const float w = static_cast<float>(dl.width()), h = static_cast<float>(dl.height());
+  const float tall = kGlyph * pen.l.scale;
+  dl.rect({0, h - tall, w, tall}, status.empty() ? ui::hex(0x000000) : pen.art.colour(4));
+  if (status.empty()) return;
+  const float x = std::floor((w / 2 - pen.l.x) / pen.l.scale) -
+                  kGlyph * std::floor(static_cast<float>(status.size()) / 2);
+  pen.text(status, x, (h - tall - pen.l.y) / pen.l.scale, false);
 }
 
 // Text with its last letter's cell starting at `x` (a setting's name, read from the right).
@@ -121,9 +144,10 @@ float slider(const ClassicPen& pen, const ui::Item& it, float x, float y, float 
 
 void draw_rows(const ClassicPen& pen, const ui::Page& page, const Place& p, double t,
                std::vector<ui::Rect>* hits) {
-  float height = 0;
+  float rows = 0;
   for (const ui::Item& it : page.items)
-    if (!hidden(it)) height += kRowStep;
+    if (!hidden(it)) rows += 1;
+  const float height = rows > 0 ? (rows - 1) * p.step + kRowStep : 0;
   const float x = kMidX + p.x;
   float y = p.centred ? kMidY - std::floor(height / 2) : kMidY + p.y;
   const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
@@ -135,8 +159,12 @@ void draw_rows(const ClassicPen& pen, const ui::Page& page, const Place& p, doub
     const ui::Item& it = page.items[i];
     if (hidden(it)) continue;
     const float row = y;
-    y += kRowStep;
+    y += p.step;
     if (gap(it)) continue;
+    if (it.kind == ui::ItemKind::label) {  // the page's own title, in the second set
+      text_to(pen, it.text, x + p.title, row, true, 1);
+      continue;
+    }
     // A row the game greys is a setting; a row written from the left is never greyed (an empty
     // save slot reads <EMPTY> in white).
     const float o = it.disabled && p.column == Column::right ? 0.5f : 1;
@@ -165,6 +193,93 @@ void draw_rows(const ClassicPen& pen, const ui::Page& page, const Place& p, doub
   }
 }
 
+// PLAYER SETUP: the name in its box at the top, then each spin under its own title down the left
+// of the figure, 24 px apart, the figure turning in a text box to the right of the middle; a row
+// we add (the figure's weapon) takes the blank place before CONNECT SPEED.
+constexpr float kSetupX = -95, kSetupY = -97;   // the page's corner from the middle
+constexpr float kSpinTop = 70, kSpinStep = 24;  // the first spin's row, the step to the next
+constexpr float kSpinValue = -40, kSpinCursor = -48;
+constexpr std::string_view kSetupSpins[] = {"model", "figskin", "hand", "figweapon", "rate"};
+constexpr float kFigureTop = -72, kFigureW = 144, kFigureH = 168;  // the figure's view
+
+// The text box of the glyph sheet's frame pieces round `cols` x `rows` cells, its corner at (x, y).
+void text_box(const ClassicPen& pen, float x, float y, int cols, int rows) {
+  for (int r = -1; r <= rows; r++)
+    for (int c = -1; c <= cols; c++) {
+      const int across = c < 0 ? 0 : c == cols ? 2 : 1, down = r < 0 ? 0 : r == rows ? 2 : 1;
+      pen.glyph(static_cast<uint8_t>(1 + across + 3 * down), x + kGlyph * static_cast<float>(c + 1),
+                y + kGlyph * static_cast<float>(r + 1));
+    }
+}
+
+// A typed row: its name read from the right of the column, the field's frame and the words in it
+// (a row typed in the console carries them after its name and two spaces).
+float field(const ClassicPen& pen, const ui::Item& it, float x, float y, bool focus, bool blink) {
+  constexpr size_t kShown = 20;
+  const size_t cut = it.text.find("  ");
+  const std::string name = it.text.substr(0, cut);
+  const std::string entry =
+      !it.entry.empty() || cut == std::string::npos ? it.entry : it.text.substr(cut + 2);
+  text_to(pen, name, x - 2 * kGlyph, y, true, 1);
+  pen.glyph(18, x + 2 * kGlyph, y - 4);
+  pen.glyph(24, x + 2 * kGlyph, y + 4);
+  for (size_t i = 0; i < kShown; i++) {
+    pen.glyph(19, x + kGlyph * static_cast<float>(i + 3), y - 4);
+    pen.glyph(25, x + kGlyph * static_cast<float>(i + 3), y + 4);
+  }
+  pen.glyph(20, x + kGlyph * (kShown + 3), y - 4);
+  pen.glyph(26, x + kGlyph * (kShown + 3), y + 4);
+  const std::string shown = entry.size() > kShown ? entry.substr(entry.size() - kShown) : entry;
+  pen.text(shown, x + 3 * kGlyph, y, false);
+  if (focus) pen.glyph(blink ? 11 : ' ', x + kGlyph * static_cast<float>(shown.size() + 3), y);
+  return kGlyph * (kShown + 4);
+}
+
+void draw_setup(const ClassicPen& pen, const ui::Page& page, double t,
+                std::vector<ui::Rect>* hits) {
+  const float x = kMidX + kSetupX, top = kMidY + kSetupY;
+  const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
+  int focused = page.focus;
+  for (size_t i = 0; focused < 0 && i < page.items.size(); i++)
+    if (page.items[i].stop()) focused = static_cast<int>(i);
+  float last = top + kSpinTop;
+  for (size_t i = 0; i < page.items.size(); i++) {
+    const ui::Item& it = page.items[i];
+    const bool focus = static_cast<int>(i) == focused;
+    const float o = it.disabled ? 0.5f : 1;
+    ui::Rect box;
+    if (it.id == "name") {
+      const float w = field(pen, it, x, top, focus, blink);
+      box = pen.at(x - 6 * kGlyph, top, 6 * kGlyph + w, kGlyph);
+    } else if (const auto at = std::find(std::begin(kSetupSpins), std::end(kSetupSpins), it.id);
+               at != std::end(kSetupSpins)) {
+      const float y = top + kSpinTop + kSpinStep * static_cast<float>(at - std::begin(kSetupSpins));
+      last = y;
+      // The title ends at the column's left by its own length, as the game's titles stand.
+      text_to(pen, it.text, x - 6 * kGlyph + kGlyph * static_cast<float>(it.text.size()),
+              y - kRowStep, true, o);
+      const std::string v = value_of(it);
+      pen.text(v, x + kSpinValue, y, false, o);
+      if (focus) pen.glyph(blink ? 13 : 12, x + kSpinCursor, y);
+      box = pen.at(x + kSpinCursor, y, kGlyph * static_cast<float>(v.size() + 1), kGlyph);
+    } else if (it.kind == ui::ItemKind::action) {  // DOWNLOAD OPTIONS, written from the left
+      const float y = last + 2 * kRowStep;
+      pen.text(it.text, x - 5 * kGlyph, y, false, o);
+      if (focus) pen.glyph(blink ? 13 : 12, x - 6 * kGlyph, y);
+      box = pen.at(x - 6 * kGlyph, y, kGlyph * static_cast<float>(it.text.size() + 1), kGlyph);
+    }
+    if (hits != nullptr) (*hits)[i] = box;
+  }
+  text_box(pen, kMidX - kGlyph, kMidY + kFigureTop - 5, static_cast<int>(kFigureW / kGlyph),
+           static_cast<int>(kFigureH / kGlyph));
+}
+
+ui::Rect setup_figure(const ClassicArt& art, const ClassicPageFrame& f) {
+  const ClassicLayout l = classic_screen(art, f.width, f.height);
+  return {l.x + kMidX * l.scale, l.y + (kMidY + kFigureTop) * l.scale, kFigureW * l.scale,
+          kFigureH * l.scale};
+}
+
 // The window's foot on the classic screen, classic px down from its top.
 float window_foot(const ClassicLayout& l, int height) {
   return (static_cast<float>(height) - l.y) / l.scale;
@@ -189,9 +304,9 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
           std::vector<ui::Rect>* hits) {
   const ui::Page& page = menu.top();
   const Place* p = place_of(page.id);
-  const bool credits = page.id == "credits";
+  const bool credits = page.id == "credits", setup = page.id == "setup";
   const ui::Image* quit = page.id == "quit" ? art.find("quit") : nullptr;
-  if ((p == nullptr && !credits && quit == nullptr) || art.glyphs.empty()) return false;
+  if ((p == nullptr && !credits && !setup && quit == nullptr) || art.glyphs.empty()) return false;
   const ClassicLayout l = classic_screen(art, f.width, f.height);
   const ClassicPen pen{dl, art, l};
   fade(dl, l, f.soft);
@@ -205,17 +320,23 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
     draw_credits(pen, f);
     return true;
   }
-  if (const ui::Image* banner = art.find(banner_of(page.id)); banner != nullptr)
+  if (setup) {
+    draw_setup(pen, page, f.t, hits);
+    foot(pen, {});
+    return true;
+  }
+  if (const ui::Image* banner = p->banner ? art.find(banner_of(page.id)) : nullptr;
+      banner != nullptr)
     pen.picture(banner, std::floor(kMidX - art.width_of(*banner) / 2), kMidY - kBannerRise);
   draw_rows(pen, page, *p, f.t, hits);
-  foot(dl, l);
+  foot(pen, p->status);
   return true;
 }
 
 }  // namespace
 
 const ClassicPages& q2_classic_pages() {
-  static const ClassicPages pages{.draw = draw};
+  static const ClassicPages pages{.draw = draw, .figure = setup_figure};
   return pages;
 }
 

@@ -208,6 +208,8 @@ struct ClassicPages {
   // The page up drawn, `hits` filled index for index with its items (an empty box: not drawn).
   bool (*draw)(ge::ui::DrawList& list, const ge::ui::Menu& menu, const ClassicArt& art,
                const ClassicPageFrame& frame, std::vector<ge::ui::Rect>* hits);
+  // Where the player page's live figure stands in the window (player_view.hpp), px; may be null.
+  ge::ui::Rect (*figure)(const ClassicArt& art, const ClassicPageFrame& frame) = nullptr;
 };
 
 }  // namespace shooters_edge::menu

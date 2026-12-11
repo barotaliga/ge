@@ -12,20 +12,22 @@
 // go on
 //   a page of their own (MULTIPLAYER's more...).
 // - The game page starts a new game at one of four skills, loads, saves and opens the credits;
-//   the deathmatch flags page toggles one
-//   bit of `dmflags` a row (`Entry::bit`, some rows inverted: "allow health" is the bit cleared).
-// - OPTIONS opens Quake II's setup pages: input, key bindings (the commands its game knows:
-//   `weapnext`, `inven`, `invuse`, `help`, `score`), legacy keys, weapon bindings (`use <item>`),
-//   video, sound, effects, the rail trail, screen, crosshair and downloads. A key row shows its
-//   keys as "a or b", "???" with none (`Entry::bind`).
+//   the deathmatch flags page toggles one bit of `dmflags` a row (`Entry::bit`, some rows
+//   inverted: "allow health" is the bit cleared).
+// - OPTIONS holds the game's own settings (volume, music, mouse, run, look, crosshair) and opens
+//   CUSTOMIZE CONTROLS, the game's key actions in its order (the commands its game knows:
+//   `weapnext`, `inven`, `invuse`, `help`); our other keys (`weapprev`, `pause`, `score`, chat)
+//   are on MORE KEYS, and our setup pages (input, weapon bindings (`use <item>`), sound, effects,
+//   the rail trail, screen, crosshair, remix, ruleset, server) on MORE OPTIONS; DOWNLOAD
+//   OPTIONS opens from PLAYER SETUP, as in the game. A key
+//   row shows its keys as "a or b", "???" with none (`Entry::bind`).
 // - ESCAPE in a level opens the compact in-game page `game` (`MenuTable::in_level`).
 // - Every row whose setting the game does not have yet is dimmed by its `needs`, so it lights up
-// the
-//   day the setting is registered.
+//   the day the setting is registered.
 //
 // ge:summary Quake II's main menu table: its pages, rows, key rows, dmflags bits and in-game page
 // ge:keywords q2-menu quake-ii menu pages dmflags gameflags key-bindings weapon-bindings
-// ge:keywords legacy-keys
+// ge:keywords more-keys more-options customize-controls
 // ge:keywords input-setup sound-setup effects-setup railtrail screen-setup crosshair-setup
 // ge:keywords downloads address-book adr0
 // ge:keywords in-game-page skill easy medium hard nightmare
@@ -68,6 +70,17 @@ constexpr Choice kDemoBar[] = {{"no", "0"}, {"yes", "1"}, {"verbose", "2"}};
 constexpr Choice kScale[] = {{"auto", "0"}, {"1x", "1"}, {"2x", "2"}, {"4x", "4"}};
 constexpr Choice kCrosshair[] = {{"none", "0"}, {"cross", "1"}, {"dot", "2"}, {"angle", "3"}};
 constexpr Choice kChScale[] = {{"0.5x", "0.5"}, {"1x", "1"}, {"2x", "2"}};
+// OPTIONS' own spins, in the game's words.
+constexpr Choice kDisabledEnabled[] = {{"disabled", "0"}, {"enabled", "1"}};
+constexpr Choice kSoundQuality[] = {{"low", "1"}, {"high", "0"}};
+constexpr Choice kCompatibility[] = {{"max compatibility", "0"}, {"max performance", "1"}};
+constexpr Choice kInvertMouse[] = {{"no", "0.022"}, {"yes", "-0.022"}};
+// PLAYER SETUP's connect speed: the line's `rate` by its kind.
+constexpr Choice kRate[] = {{"28.8 Modem", "2500"},
+                            {"33.6 Modem", "3200"},
+                            {"Single ISDN", "5000"},
+                            {"Dual ISDN/Cable", "10000"},
+                            {"T1/LAN", "25000"}};
 constexpr Choice kHand[] = {{"right", "0"}, {"left", "1"}, {"center", "2"}};
 // The competition rulesets (shooters_edge/classic/rulesets.hpp's Quake II book, in its order).
 constexpr Choice kRulesets[] = {{"none", "default"}, {"duel", "duel"}};
@@ -257,30 +270,47 @@ constexpr Entry kQ2[] = {
     // The weapon the figure beside the rows holds (menu/player_view.hpp): the page's own, no
     // setting.
     {.page = "setup", .id = "figweapon", .text = "weapon", .kind = ItemKind::choice},
+    spin("setup", "rate", "connect speed", kRate),
+    opens("setup", "downloads", "download options", "downloads"),
     back("setup"),
 
-    // options.
-    opens("options", "setup", "player setup", "setup"),
-    opens("options", "input", "input setup", "input"),
-    opens("options", "keys", "key bindings", "keys", "+forward"),
-    opens("options", "weapons", "weapon bindings", "weapons", "use"),
-    opens("options", "video", "video setup", "video"),
-    opens("options", "sound", "sound setup", "sound"),
-    opens("options", "effects", "effects setup", "effects"),
-    opens("options", "screen", "screen setup", "screen"),
-    opens("options", "downloads", "download options", "downloads"),
-    {.page = "options", .id = "screenshots", .text = "screenshots", .needs = "screenshot"},
-    opens("options", "remix", "CLASSIC REMIX", "remix", "cr_enabled"),
-    spin("options", "ruleset", "ruleset", kRulesets),         // changed only while not on a server
-    opens("options", "server", "server settings", "server"),  // server_page.hpp
+    // options: the game's own settings and three actions, then ours on a page of their own.
+    slide("options", "s_volume", "effects volume", 0, 1, 0.1),
+    spin("options", "ogg_enable", "CD music", kDisabledEnabled),
+    spin("options", "s_loadas8bit", "sound quality", kSoundQuality),
+    spin("options", "s_primary", "sound compatibility", kCompatibility),
+    {.page = "options", .id = "gap", .kind = ItemKind::label},
+    slide("options", "sensitivity", "mouse speed", 1, 11, 0.5),
+    toggle("options", "cl_run", "always run"),
+    spin("options", "m_pitch", "invert mouse", kInvertMouse),
+    toggle("options", "lookspring", "lookspring"),
+    toggle("options", "lookstrafe", "lookstrafe"),
+    toggle("options", "freelook", "free look"),
+    spin("options", "crosshair", "crosshair", kCrosshair),
+    toggle("options", "in_joystick", "use joystick"),
+    {.page = "options", .id = "gap2", .kind = ItemKind::label},
+    opens("options", "keys", "customize controls", "keys", "+forward"),
+    {.page = "options", .id = "reset", .text = "reset defaults"},
     {.page = "options",
      .id = "console",
      .text = "go to console",
      .line = "toggleconsole",
      .needs = "toggleconsole",
      .closes = true},
-    {.page = "options", .id = "reset", .text = "reset to defaults"},
+    {.page = "options", .id = "gap3", .kind = ItemKind::label},
+    opens("options", "more", "more options...", "moreoptions"),
     back("options"),
+
+    opens("moreoptions", "input", "input setup", "input"),
+    opens("moreoptions", "weapons", "weapon bindings", "weapons", "use"),
+    opens("moreoptions", "sound", "sound setup", "sound"),
+    opens("moreoptions", "effects", "effects setup", "effects"),
+    opens("moreoptions", "screen", "screen setup", "screen"),
+    {.page = "moreoptions", .id = "screenshots", .text = "screenshots", .needs = "screenshot"},
+    opens("moreoptions", "remix", "CLASSIC REMIX", "remix", "cr_enabled"),
+    spin("moreoptions", "ruleset", "ruleset", kRulesets),  // changed only while not on a server
+    opens("moreoptions", "server", "server settings", "server"),  // server_page.hpp
+    back("moreoptions"),
 
     // input setup.
     slide("input", "sensitivity", "mouse sens", 0.5, 20, 0.5),
@@ -290,15 +320,22 @@ constexpr Entry kQ2[] = {
     toggle("input", "cl_run", "always run"),
     back("input"),
 
-    // key bindings.
+    // key bindings: the game's own actions in its order, then ours on a page of their own.
     key("keys", "attack", "attack", "+attack"),
-    key("keys", "weapnext", "next weapon", "weapnext"),
-    key("keys", "weapprev", "previous weapon", "weapprev"),
+    key("keys", "weapnext", "change weapon", "weapnext"),
     key("keys", "forward", "walk forward", "+forward"),
     key("keys", "back_", "backpedal", "+back"),
+    key("keys", "turnleft", "turn left", "+left"),
+    key("keys", "turnright", "turn right", "+right"),
     key("keys", "speed", "run", "+speed"),
     key("keys", "left", "step left", "+moveleft"),
     key("keys", "right", "step right", "+moveright"),
+    key("keys", "strafe", "sidestep", "+strafe"),
+    key("keys", "lookup", "look up", "+lookup"),
+    key("keys", "lookdown", "look down", "+lookdown"),
+    key("keys", "center", "center view", "centerview"),
+    key("keys", "mlook", "mouse look", "+mlook"),
+    key("keys", "klook", "keyboard look", "+klook"),
     key("keys", "up", "up / jump", "+jump"),  // its jump and swim up: our +jump
     key("keys", "down", "down / crouch", "+movedown"),
     key("keys", "inven", "inventory", "inven"),
@@ -307,21 +344,15 @@ constexpr Entry kQ2[] = {
     key("keys", "invprev", "prev item", "invprev"),
     key("keys", "invnext", "next item", "invnext"),
     key("keys", "help", "help computer", "cmd help"),  // as its default.cfg binds F1
-    key("keys", "pause", "pause game", "pause"),
-    key("keys", "score", "scoreboard", "score"),
-    key("keys", "chat", "chat", "messagemode"),
-    opens("keys", "legacy", "legacy keys...", "legacykeys"),
+    {.page = "keys", .id = "gap", .kind = ItemKind::label},
+    opens("keys", "more", "more keys...", "morekeys"),
     back("keys"),
 
-    key("legacykeys", "turnleft", "turn left", "+left"),
-    key("legacykeys", "turnright", "turn right", "+right"),
-    key("legacykeys", "strafe", "sidestep", "+strafe"),
-    key("legacykeys", "lookup", "look up", "+lookup"),
-    key("legacykeys", "lookdown", "look down", "+lookdown"),
-    key("legacykeys", "center", "center view", "centerview"),
-    key("legacykeys", "mlook", "mouse look", "+mlook"),
-    key("legacykeys", "klook", "keyboard look", "+klook"),
-    back("legacykeys"),
+    key("morekeys", "weapprev", "previous weapon", "weapprev"),
+    key("morekeys", "pause", "pause game", "pause"),
+    key("morekeys", "score", "scoreboard", "score"),
+    key("morekeys", "chat", "chat", "messagemode"),
+    back("morekeys"),
 
     // weapon bindings: `weapon <n>` by the weapon's number key, as every game's number keys are
     // bound (a list falls back: `weapon 7 8 6`); the BFG and the grenades by `use` and their names.
@@ -338,7 +369,8 @@ constexpr Entry kQ2[] = {
     key("weapons", "grenades", "grenades", "use Grenades"),
     back("weapons"),
 
-    // video setup, then Shooter's Edge's own looks.
+    // video: the game's rows (the renderer, the mode, the view's size, brightness, texture quality)
+    // and the quality, then ours on a page of their own.
     spin("video", "vid_ref", "driver", kDriver),
     {.page = "video",
      .id = "vid_fullscreen",
@@ -348,18 +380,10 @@ constexpr Entry kQ2[] = {
      .target = Target::client,
      .choices = kWindowed,
      .modes_from = "vid_modelist"},
-    spin("video", "cl_adjustfov", "fov scaling", kFovScale),
-    toggle("video", "gl_swapinterval", "vertical sync"),
-    spin("video", "gl_multisamples", "anti-aliasing", kMsaa),
-    slide("video", "vid_gamma", "texture gamma", 0.3, 1.3, 0.1, true),
-    toggle("video", "vid_hwgamma", "hardware gamma"),
+    slide("video", "viewsize", "screen size", 40, 100, 10),
+    slide("video", "vid_gamma", "brightness", 0.5, 1.3, 0.1, true),
+    {.page = "video", .id = "gap", .kind = ItemKind::label},
     slide("video", "r_picmip", "texture quality", 0, 3, 1, true),
-    spin("video", "r_texturemode", "texture filter", kFilter),
-    spin("video", "r_anisotropy", "anisotropic filter", kAniso),
-    slide("video", "gl_saturation", "texture saturation", 0, 1, 0.1),
-    spin("video", "intensity", "texture intensity", kIntensity),
-    slide("video", "gl_coloredlightmaps", "lightmap saturation", 0, 1, 0.1),
-    slide("video", "gl_brightness", "lightmap brightness", 0, 0.3, 0.03),
     {.page = "video",
      .id = "r_quality",
      .text = "quality",
@@ -369,8 +393,22 @@ constexpr Entry kQ2[] = {
      .needs = "r_quality",
      .target = Target::client,
      .choices = kQualityChoices},
-    opens("video", "weapon", "HELD WEAPON", "weapon", "r_viewmodel"),
+    {.page = "video", .id = "gap2", .kind = ItemKind::label},
+    opens("video", "more", "more video...", "morevideo"),
     back("video"),
+
+    spin("morevideo", "cl_adjustfov", "fov scaling", kFovScale),
+    toggle("morevideo", "gl_swapinterval", "vertical sync"),
+    spin("morevideo", "gl_multisamples", "anti-aliasing", kMsaa),
+    toggle("morevideo", "vid_hwgamma", "hardware gamma"),
+    spin("morevideo", "r_texturemode", "texture filter", kFilter),
+    spin("morevideo", "r_anisotropy", "anisotropic filter", kAniso),
+    slide("morevideo", "gl_saturation", "texture saturation", 0, 1, 0.1),
+    spin("morevideo", "intensity", "texture intensity", kIntensity),
+    slide("morevideo", "gl_coloredlightmaps", "lightmap saturation", 0, 1, 0.1),
+    slide("morevideo", "gl_brightness", "lightmap brightness", 0, 0.3, 0.03),
+    opens("morevideo", "weapon", "HELD WEAPON", "weapon", "r_viewmodel"),
+    back("morevideo"),
 
     // sound setup.
     spin("sound", "s_enable", "sound engine", kSoundEngine),
@@ -439,16 +477,23 @@ constexpr Entry kQ2[] = {
     slide("crosshair", "ch_alpha", "alpha channel", 0, 1, 0.1),
     back("crosshair"),
 
-    // download options.
+    // download options: the game's own rows under its title, then ours on a page of their own.
+    {.page = "downloads", .id = "title", .text = "Download Options", .kind = ItemKind::label},
+    {.page = "downloads", .id = "gap", .kind = ItemKind::label},
     toggle("downloads", "allow_download", "allow downloading"),
+    {.page = "downloads", .id = "gap2", .kind = ItemKind::label},
     toggle("downloads", "allow_download_maps", "maps"),
     toggle("downloads", "allow_download_players", "player models/skins"),
     toggle("downloads", "allow_download_models", "models"),
     toggle("downloads", "allow_download_sounds", "sounds"),
-    toggle("downloads", "allow_download_textures", "textures"),
-    toggle("downloads", "allow_download_pics", "pics"),
-    toggle("downloads", "cl_http", "HTTP downloads"),
+    {.page = "downloads", .id = "gap3", .kind = ItemKind::label},
+    opens("downloads", "more", "more...", "moredownloads"),
     back("downloads"),
+
+    toggle("moredownloads", "allow_download_textures", "textures"),
+    toggle("moredownloads", "allow_download_pics", "pics"),
+    toggle("moredownloads", "cl_http", "HTTP downloads"),
+    back("moredownloads"),
 
     // The in-game page ESCAPE opens in a level.
     {.page = "game",
@@ -505,11 +550,13 @@ constexpr PageTitle kQ2Pages[] = {
     {"setup", "Player Setup"},
     {"ranked", "RANKED GAME"},
     {"options", "Options"},
+    {"moreoptions", "More Options"},
     {"input", "Input Setup"},
     {"keys", "Key Bindings"},
-    {"legacykeys", "Legacy Key Bindings"},
+    {"morekeys", "More Key Bindings"},
     {"weapons", "Weapon Bindings"},
     {"video", "Video"},
+    {"morevideo", "More Video"},
     {"weapon", "HELD WEAPON"},
     {"sound", "Sound Setup"},
     {"effects", "Effects Setup"},
@@ -517,6 +564,7 @@ constexpr PageTitle kQ2Pages[] = {
     {"screen", "Screen Setup"},
     {"crosshair", "Crosshair Setup"},
     {"downloads", "Download Options"},
+    {"moredownloads", "More Download Options"},
     {"remix", "CLASSIC REMIX"},
     {"server", "Server Settings"},
     {"help", "HELP"},

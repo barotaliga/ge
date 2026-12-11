@@ -73,10 +73,11 @@ const Item* item(const Menu& m, std::string_view page, std::string_view id) {
 
 }  // namespace
 
+// Quake II's is on MORE OPTIONS, its OPTIONS holding the game's own rows.
 TEST(the_options_page_opens_server_settings_in_both_games) {
   for (const sm::MenuTable* t : {&sm::classic_menu(), &sm::q2_menu()}) {
     const Menu m = sm::build_menu(*t);
-    const Item* row = item(m, "options", "server");
+    const Item* row = item(m, t == &sm::q2_menu() ? "moreoptions" : "options", "server");
     CHECK(row != nullptr && row->opens == "server" && m.page("server") != nullptr);
   }
 }

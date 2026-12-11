@@ -1622,7 +1622,8 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (e.kind != ge::ui::EventKind::activated) return Outcome::none;
   if (const auto act = table_of(host).act; act != nullptr && act(host, menu, e))
     return Outcome::none;
-  if (e.page == "options" && e.item == "screenshots") return Outcome::screenshots;
+  if (e.item == "screenshots" && entry->opens.empty() && entry->line.empty())
+    return Outcome::screenshots;
   if (e.item == "join" && entry->opens.empty()) return Outcome::servers;
   if (e.item == "demos" && entry->opens.empty()) return Outcome::demos;
   // SELECT GAME, and a game's own MODS row: the games, each with its packs and mods.

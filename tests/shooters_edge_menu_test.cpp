@@ -1285,8 +1285,9 @@ TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {
   g.add_cvars(w.con);
   sm::Host host{.console = &w.con, .table = &sm::q2_menu()};
   g.set_table(sm::q2_menu());
-  for (const char* page : {"gameflags", "input", "keys", "legacykeys", "weapons", "sound",
-                           "effects", "railtrail", "screen", "crosshair", "downloads", "game"})
+  for (const char* page :
+       {"gameflags", "input", "keys", "morekeys", "moreoptions", "weapons", "sound", "effects",
+        "railtrail", "screen", "crosshair", "downloads", "game"})
     CHECK(g.main().page(page) != nullptr);
   // The game page: a skill, then a new game.
   g.show(host, "single");
@@ -1474,11 +1475,12 @@ TEST(the_game_sets_the_menus_size) {
 }
 
 TEST(the_ruleset_row_offers_the_games_book) {
+  // Quake II keeps it on MORE OPTIONS, its OPTIONS holding the game's own rows.
   const auto check = [](const shooters_edge::menu::MenuTable& table,
                         std::span<const ge::console::Ruleset> book) {
     const shooters_edge::menu::Entry* row = nullptr;
     for (const shooters_edge::menu::Entry& e : table.entries)
-      if (e.page == "options" && e.id == "ruleset") row = &e;
+      if ((e.page == "options" || e.page == "moreoptions") && e.id == "ruleset") row = &e;
     CHECK(row != nullptr && row->needs == "ruleset");
     if (row == nullptr) return;
     CHECK(row->choices.size() == book.size());

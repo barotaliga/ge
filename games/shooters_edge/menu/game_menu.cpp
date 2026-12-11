@@ -1132,7 +1132,15 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
       const ge::console::Cvar* ref = con_ != nullptr ? con_->cvars().find("vid_ref") : nullptr;
       const ClassicPageFrame frame{width, height, t, t - shown_at_,
                                    ref != nullptr && ref->value == "soft"};
-      if (own_pages->draw(list, main_, art_, frame, &hits_)) return;
+      if (own_pages->draw(list, main_, art_, frame, &hits_)) {
+        // The player page's live figure where the game's page stands it.
+        if (main_.top().id == "setup" && figure_.ready() && own_pages->figure != nullptr) {
+          figure_box_ = own_pages->figure(art_, frame);
+          swatches_ = {};
+          if (figure_box_.w > 0) draw_figure(list);
+        }
+        return;
+      }
     }
     const ClassicLayout l = layout_classic(main_, art_, width, height);
     hits_ = l.items;

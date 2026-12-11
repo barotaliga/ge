@@ -113,5 +113,59 @@ TEST(q2_credits_climb_from_the_foot_and_other_pages_are_left_to_the_shared_layou
   CHECK(multi.items.size() >= 5 && multi.items[0].id == "join" && multi.items[1].id == "host" &&
         multi.items[2].id == "setup" && multi.items[4].opens == "multimore");
   CHECK(item(m, "multimore", "q2servers") != nullptr);
-  CHECK(!draw(m, "options").own);
+  CHECK(!draw(m, "input").own);
+}
+
+TEST(q2_options_hold_the_games_settings_from_58_px_above_the_middle) {
+  Menu m = sm::build_menu(sm::q2_menu());
+  const Drawn d = draw(m, "options");
+  const sm::ClassicLayout l = sm::classic_screen(art(), kW, kH);
+  CHECK(d.own);
+  const Page& p = *m.page("options");
+  CHECK(p.items[0].id == "s_volume" && p.items[4].kind == ItemKind::label);
+  CHECK(from_mid_y(l, d.hits[0].y) == -58);
+  CHECK(from_mid_y(l, d.hits[5].y) == -8);  // mouse speed after the gap
+  // The setting's name ends 8 px left of the middle; the slider runs 16 px right of it.
+  CHECK(from_mid_x(l, d.hits[0].x + d.hits[0].w) == 16 + 8 * 12);
+  const Item* keys = item(m, "options", "keys");
+  CHECK(keys != nullptr && keys->text == "customize controls" && keys->opens == "keys");
+  CHECK(item(m, "options", "more")->opens == "moreoptions");
+  CHECK(item(m, "moreoptions", "remix") != nullptr);
+}
+
+TEST(q2_keys_list_the_games_actions_9_px_apart_and_ours_on_more_keys) {
+  Menu m = sm::build_menu(sm::q2_menu());
+  const Drawn d = draw(m, "keys");
+  const sm::ClassicLayout l = sm::classic_screen(art(), kW, kH);
+  CHECK(d.own);
+  const Page& p = *m.page("keys");
+  CHECK(p.items[0].id == "attack" && p.items[22].id == "help");
+  CHECK(from_mid_y(l, d.hits[1].y) - from_mid_y(l, d.hits[0].y) == 9);
+  CHECK(item(m, "morekeys", "weapprev") != nullptr && item(m, "keys", "weapprev") == nullptr);
+}
+
+TEST(q2_player_setup_stands_its_spins_under_titles_and_the_figure_right_of_the_middle) {
+  Menu m = sm::build_menu(sm::q2_menu());
+  const Drawn d = draw(m, "setup");
+  const sm::ClassicLayout l = sm::classic_screen(art(), kW, kH);
+  CHECK(d.own);
+  const Page& p = *m.page("setup");
+  size_t model = 0, rate = 0, downloads = 0;
+  for (size_t i = 0; i < p.items.size(); i++) {
+    if (p.items[i].id == "model") model = i;
+    if (p.items[i].id == "rate") rate = i;
+    if (p.items[i].id == "downloads") downloads = i;
+  }
+  CHECK(model > 0 && rate > model && downloads > rate);
+  CHECK(from_mid_y(l, d.hits[model].y) == -97 + 70);
+  CHECK(from_mid_y(l, d.hits[rate].y) == -97 + 166);
+  CHECK(from_mid_y(l, d.hits[downloads].y) == -97 + 186);
+  CHECK(from_mid_x(l, d.hits[model].x) == -95 - 48);
+  const sm::ClassicPageFrame f{kW, kH, 0, 0, true};
+  const Rect fig = sm::q2_classic_pages().figure(art(), f);
+  CHECK(from_mid_x(l, fig.x) == 0 && from_mid_y(l, fig.y) == -72 && fig.w == 144 * l.scale);
+  // DOWNLOAD OPTIONS opens from here, as in the game, and has the game's own rows under its title.
+  CHECK(item(m, "setup", "downloads")->opens == "downloads");
+  CHECK(m.page("downloads")->items[0].text == "Download Options");
+  CHECK(draw(m, "downloads").own);
 }
