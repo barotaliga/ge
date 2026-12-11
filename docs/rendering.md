@@ -91,7 +91,14 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
   releases it to the external queue family and Dawn imports the same allocation. Dawn's Vulkan
   backend signals an exportable semaphore on every submit that touches an imported image, so a
   driver without external semaphores (lavapipe) can import but not use one: `can_share` is false
-  there and the feature stays off.
+  there and the feature stays off. Each frame the image goes back and forth: `share` hands it to
+  Dawn (the release signals an exportable semaphore Dawn imports as a shared fence and waits on in
+  its begin-access; the memory is imported once, the same texture after), `give_back` ends Dawn's
+  access, and Dawn's end-of-access fences (opaque semaphore FDs or sync files) are imported as
+  temporary semaphores the side path's next submit on the image waits on, after taking it back
+  from the external queue family in the layout Dawn left. A fence the side path cannot import is
+  waited out on Dawn's queue instead. The round trip without fences runs on lavapipe; the fenced
+  one waits for a GPU driver with external semaphores.
 - **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
   the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
   Dawn drew into a shared texture, in place of Dawn's surface.
