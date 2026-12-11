@@ -41,7 +41,8 @@ std::pair<std::string, std::string> split_look(std::string_view skin);
 // head and the team's figure apart, picked together on this page). A table with no book reads
 // `player_figures` into `skin`. `mesh`: a game whose figures are built of parts draws them live
 // on the player page's turntable (player_view.hpp) by this, its still `picture` standing in where
-// the files lack the figure; `page`: another page the figure stands on beside the player page.
+// the files lack the figure; `stands`: the other pages the figure stands on beside the player
+// page (null: none).
 //
 // A FIGURE BUILT LIVE (`FigureMesh`): `model` in `skin` at `time_s` seconds of its standing, as one
 // mesh facing +x with its origin where it stands; false when the files cannot build it.
@@ -55,7 +56,7 @@ struct FigureBook {
   std::string (*picture)(std::string_view model, std::string_view skin) = nullptr;
   std::span<const std::string_view> also = {};
   FigureMesh mesh = nullptr;
-  std::string_view page = {};
+  bool (*stands)(std::string_view page) = nullptr;
 };
 const FigureBook& players_folder_book();
 // The model and skin `value` names by `book`'s rules.
