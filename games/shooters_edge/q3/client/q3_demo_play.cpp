@@ -258,7 +258,7 @@ void new_level(Demo& d, Play& p) {
   p.killer = -1, p.killed_at = 0;
   // What the level stood with is listed now, so the list grows no more when a door or an item
   // first comes into sight (a longer list has the window read its world again).
-  const std::span<const gc::Q3Item> items = gc::q3_items();
+  const std::span<const gc::Q3Item> items = gc::q3_items(true);
   for (const net::Q3EntityState& b : g.baselines) {
     if (b.solid == kQ3SolidBrush && b.model > 0) model_index(s, "*" + std::to_string(b.model));
     if (b.type != gc::kQ3KindItem || b.model <= 0 || size_t(b.model) >= items.size()) continue;
@@ -934,7 +934,7 @@ void read_snapshot(Demo& d, Play& p) {
   for (DemoEntity& e : s.entities) e.present = false;
   for (DemoEntity& e : s.players) e.present = false;
   std::array<bool, gc::kQ3MaxEntities> seen = {};
-  const std::span<const gc::Q3Item> items = gc::q3_items();
+  const std::span<const gc::Q3Item> items = gc::q3_items(true);
   Q3Scene scene;
   scene.time_ms = snap.server_time;
   // Players the server sends moving on (cg_smoothClients) are drawn where their line has them.

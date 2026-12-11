@@ -56,6 +56,11 @@ constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
 constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
 // DIFFICULTY's: FIGHT as the packs' picture across from BACK, the skill's mark under the column.
 constexpr ui::Rect kSkillFight{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
+// A question asked first: the frame cut round it, the question, YES/NO on one line, the warning
+// in yellow under the frame.
+constexpr ui::Rect kAskFrame{142, 118, 359, 256};
+constexpr float kAskQuestionTop = 204, kAskAnswersTop = 264, kAskWarningTop = 356, kAskLine = 27;
+constexpr float kAskWarningSize = 0.75f;
 // SPECIFY SERVER: the fields' column and their lines.
 constexpr float kSpecifyMiddle = 206, kSpecifyTop = 220, kSpecifyPitch = 30;
 // LOAD CONFIG: the files in three columns of fourteen small letters (sixteen to a name, three
@@ -214,6 +219,19 @@ Q3Layout screen_of(const OwnLookFrame& frame) {
 }
 
 float small_width(std::string_view text) { return static_cast<float>(text.size()) * kSmallW; }
+
+// A page that asks first: its way back is NO and it does one thing, YES.
+bool asks_first(const ui::Page& page) {
+  int answers = 0;
+  bool no = false;
+  for (const ui::Item& it : page.items) {
+    if (it.kind == ui::ItemKind::back)
+      no = it.id == "no";
+    else if (it.kind != ui::ItemKind::label)
+      ++answers;
+  }
+  return no && answers == 1;
+}
 
 std::string ascii_lower(std::string text) {
   for (char& c : text)
@@ -654,6 +672,21 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     layout_q3_player(page, art, l);
     return l;
   }
+  if (asks_first(page)) {  // YES/NO on one line in the cut frame, the slash between them
+    l.kind = Q3Layout::Kind::doors;
+    l.confirm = true;
+    l.back = -1;
+    const float yes = art.words.width("YES"), slash = art.words.width("/");
+    const float x = kMiddle - art.words.width("YES/NO") / 2;
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      const ui::Item& it = page.items[i];
+      if (it.kind == ui::ItemKind::back)
+        l.items[i] = at(x + yes + slash, kAskAnswersTop, art.words.width(it.text), kAskLine);
+      else if (it.kind != ui::ItemKind::label)
+        l.items[i] = at(x, kAskAnswersTop, yes, kAskLine);
+    }
+    return l;
+  }
   if (page.id == "specify") {  // SPECIFY SERVER: the two fields from x 206, FIGHT a picture
     l.kind = Q3Layout::Kind::rows;
     l.middle = kSpecifyMiddle;
@@ -854,7 +887,20 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   if (layout.kind == Kind::root && !art.logo.empty())
     pen.picture(&art.logo, {0, 0, kScreenW, kScreenH});
   if (layout.kind == Kind::arena) pen.picture(art.find("cut_frame"), kCutFrame);
-  if (page.id == "skill") {  // DIFFICULTY's words stand in the cut frame
+  if (layout.confirm) {  // the question in the cut frame, the slash, the warning under it
+    pen.picture(art.find("cut_frame"), kAskFrame);
+    const float x = kMiddle - art.words.width("YES/NO") / 2 + art.words.width("YES");
+    pen.words(art.words, page.title, kMiddle - art.words.width(page.title) / 2, kAskQuestionTop, 1,
+              kRed);
+    pen.words(art.words, "/", x, kAskAnswersTop, 1, shade(kRed, 0.7f));
+    float y = kAskWarningTop;
+    for (const ui::Item& it : page.items) {
+      if (it.kind != ui::ItemKind::label) continue;
+      const float w = art.words.width(it.text) * kAskWarningSize;
+      pen.words(art.words, it.text, kMiddle - w / 2, y, kAskWarningSize, kYellow);
+      y += kAskLine;
+    }
+  } else if (page.id == "skill") {  // DIFFICULTY's words stand in the cut frame
     pen.picture(art.find("cut_frame"), kSkillFrame);
   } else if (layout.save_config) {
     pen.picture(art.find("cut_frame"), kSaveFrame);
@@ -893,7 +939,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       art.flames_t = moment;
     }
     pen.cut(art.flames_shot, {0, 0, static_cast<float>(w), static_cast<float>(h)}, to, kWhite);
-  } else if (layout.kind != Kind::arena) {
+  } else if (layout.kind != Kind::arena && !layout.confirm) {
     const std::string_view title =
         page.title.empty() ? std::string_view("QUAKE III ARENA") : std::string_view(page.title);
     const bool plate = art.banner.ready() && art.banner.spells(title);

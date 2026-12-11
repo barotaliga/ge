@@ -38,7 +38,7 @@ bool runs_on(const gc::Q3PlayerState& ps) {
 // raised, the entity kept in `p.taken`, a weapon put in hand.
 void touch_items(Q3Predict& p, const Q3ServerStream& stream, const Q3Snapshot& snap,
                  gc::Q3PlayerState& ps, int32_t at_ms) {
-  const auto items = gc::q3_items();
+  const auto items = gc::q3_items(true);
   for (int i = 0; i < snap.entity_count; i++) {
     const Q3EntityState& e = stream.entity(snap, i);
     if (e.type != gc::kQ3KindItem || (e.flags & gc::kQ3EfNoDraw) != 0) continue;
