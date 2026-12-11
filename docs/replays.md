@@ -478,8 +478,7 @@ Shooter's Edge's page is OPTIONS ▸ SCREENSHOTS (`menu_screenshots` opens it fr
 in the footer, ENTER for the viewer, LEFT and RIGHT through the pictures, DELETE or BACKSPACE (a
 Mac's delete key) to delete after asking, O (or a click on the footer's SHOW IN FINDER,
 EXPLORER on Windows, FILES on Linux) to show the picture selected in its folder, ESC back; an
-empty folder offers O OPEN IN FINDER. The `se-gallery` lab walks it at three screen shapes
-(`--from=<folder>` over real screenshots). Fall Line's pause card is where its page goes, the same gallery under it.
+empty folder offers O OPEN IN FINDER (`tests/capture_gallery_test.cpp`). Fall Line's pause card is where its page goes, the same gallery under it.
 
 ## Broadcasting to a video service (M23e)
 

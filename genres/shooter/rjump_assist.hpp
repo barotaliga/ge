@@ -24,8 +24,7 @@
 // dead) drops it at once; the caller tells the player why.
 //
 // Pure and allocation-free. Held by tests/shooter_rjump_assist_test.cpp; the game's glue
-// (games/shooters_edge/server/rjump_rules.hpp) gates it by the server's settings and grants, and
-// the `se-rjump` lab shows it on real maps.
+// (games/shooters_edge/server/rjump_rules.hpp) gates it by the server's settings and grants.
 //
 // ge:summary The rocket jump helper: one press turns the shot down or back, fires and jumps
 // ge:keywords rocket-jump rjump rrjump reverse-rocket-jump rjump_command rjumpseat

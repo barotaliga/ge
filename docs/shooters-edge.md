@@ -663,8 +663,7 @@ walks in, on any server that runs the game's own rules. Its moves after that are
 so the high-lag teleport is not asked for while it is on; a server that does not teleport him
 (a teleporter waiting to be switched on, a mod's own rule) is believed two commands later, the
 turn taken back and that teleporter left out while he stands in it, and a server's turn to the
-same facing is the guess's own. `make lab LAB=se-teleport` and `make lab LAB=se-q2-teleport
-ARGS="--game=<base> --map=city1"` measure it. A push trigger (a jump pad, a wind tunnel) is
+same facing is the guess's own. `make lab LAB=se-teleport` measures it. A push trigger (a jump pad, a wind tunnel) is
 foreseen the same way (`cl_predict_push`). DOORS, PLATS AND TRAINS RUN ON in the prediction
 (`cl_predict_movers`, on by default; `shooter/predict.hpp`'s `MoverTrack`, `advance_movers`): each
 goes on at the speed its last two frames show, stops where it was seen standing (or where it was
@@ -674,11 +673,9 @@ the window draws them there too. Quake II's server moves them once a 100 ms fram
 there a frame at a time. `make lab LAB=se-control ARGS="--basedir=<base> --game=<folder>
 --map=dm2 --event=plat"` (or `door`, `push`, `water`, `train`; a Quake II install's folder for its
 maps) counts the yanks both ways. Your own eye rides the same clock as the models: drawn one server frame behind, between
-the server's last two states, and so does your own unseen figure, which casts your shadow
-(`make lab LAB=se-own-shadow` reads it against the eye in every picture). A played demo's walking monster glides over its strides too
-(`demo_lerp.hpp`'s stride rule). `r_lerpmodels 0` and `r_lerpmove 0` draw each state as held. `make lab LAB=se-model-lerp ARGS="--game=<base>/<folder>"`
-films a monster walking up to the player both ways side by side (a GIF) and measures the judder
-and the pose jumps.
+the server's last two states, and so does your own unseen figure, which casts your shadow.
+A played demo's walking monster glides over its strides too
+(`demo_lerp.hpp`'s stride rule). `r_lerpmodels 0` and `r_lerpmove 0` draw each state as held (`tests/shooters_edge_model_lerp_test.cpp`).
 
 ### A demo as a video
 
@@ -1037,15 +1034,14 @@ A stand-in picture's alpha cuts the face where it is under a half, as a fence te
 (`docs/rendering.md` § See-through texels on a BSP map); the TGA reader is
 `engine/assets/tga.hpp`, the PNG reader `engine/assets/image.hpp`. A model's skin picture does
 the same on the model: a texel under half opaque is a hole (`kMarkHole`, `docs/rendering.md` §
-Morph meshes), and a skin picture carries no tint rows, so it is drawn in its own colours (lab
-`se-skins`). Every model comes through `open_model`: the items (armour, health, ammunition), the
+Morph meshes), and a skin picture carries no tint rows, so it is drawn in its own colours. Every model comes through `open_model`: the items (armour, health, ammunition), the
 weapons lying about, the players and their skins. A later game's model families are new readers
 into the same shared forms, so the window that draws them does not change.
 
 The HUD's and the menus' pictures come through `pictures`: a picture file of a picture's name
 wins over classic-enhance's upscaled copy, and the set keeps one density (the first picture's
 scale; a copy at a whole step under it is scaled up nearest, any other picture is the pack's
-scaled up), so a player can swap the status bar or the glyph sheet alone (lab `se-pictures`).
+scaled up), so a player can swap the status bar or the glyph sheet alone.
 
 A config file the console's `exec` names is looked for in the player's settings folder, then the
 folder the game runs in, then the game's files through `find_config` (`read_configs_from`, the
@@ -2356,7 +2352,7 @@ weapon drawn with `HeldDraw::opacity` below 1: a screen door that moves each fra
 frame's TAA-U averages to a see-through gun. Through a tap of +attack the hand keeps holding the
 quick weapon: the ghost turns solid in 0.06 s, fires, stays solid 0.15 s more and eases back to the
 ghost over 0.25 s while the kept weapon comes back unseen, so no weapon switch is drawn. +attack2
-switches as any weapon key does. Lab: `se-quickweapon` (its `tap-chart`).
+switches as any weapon key does. Test: `tests/shooter_quick_weapon_test.cpp`.
 
 ### Weapon groups
 
@@ -2381,7 +2377,7 @@ The HUD's `wgroup` element, in every look (moved and sized by its `hud_wgroup_*`
 on the right edge: on a key it opens to the group's weapons carried, best first, the one asked for
 framed; the attack, or 2 s without a press, folds the others down into it over 0.2 s; folded it
 shows the weapon in hand alone, with a gold `+` while its group holds another weapon carried. A
-weapon without ammunition shows faded. Lab: `se-weapongroups`.
+weapon without ammunition shows faded. Test: `tests/shooter_weapon_groups_test.cpp`.
 
 ## Labs
 
