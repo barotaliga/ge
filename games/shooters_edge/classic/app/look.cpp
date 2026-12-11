@@ -1131,7 +1131,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.ao = picture.ce.ao ? std::clamp(picture.ao_strength, 0.0, 1.0) : 0;
     base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::brush::kUnitM;
     // r_raytrace: the lights' shadows and the corners' shade by rays (bsp.wgsl's traced_shadow).
-    base.raytrace = std::clamp(int(picture.raytrace + 0.5), 0, 2);
+    base.raytrace = picture.raytrace > 1.5 ? 2 : picture.raytrace > 0.5 ? 1 : 0;
     base.raytrace_rays = std::clamp(int(picture.raytrace_rays), 1, 8);
   }
   return base;
