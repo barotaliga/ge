@@ -624,6 +624,13 @@ void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
         host.console->execute("connect " + servers_.chosen());
       if (servers_.hide_on_join()) hide();  // sb_autohide
       return;
+    case ServersAction::door:
+      // A door drawn beside the list (SPECIFY, CREATE): the row of the page under it pressed.
+      cue(ui::MenuCue::enter);
+      in_servers_ = false;
+      refresh_main(host);
+      if (main_.focus(servers_.door())) pressed_.push_front(ui::MenuInput{.accept = true});
+      return;
     case ServersAction::none:
       return;
   }
@@ -1080,7 +1087,10 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_demos_) {
-    if (const ClassicArt* art = list_art(); art != nullptr) {
+    const OwnLook* look = own() ? game_table(*table_).look : nullptr;
+    if (look != nullptr && look->demos != nullptr) {
+      look->demos(own_art_.get(), list, demos_, {width, height, t, in_level_, false});
+    } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       demos_.draw_classic(list, *art, width, height, t);
     } else
@@ -1089,7 +1099,10 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_games_) {
-    if (const ClassicArt* art = list_art(); art != nullptr) {
+    const OwnLook* look = own() ? game_table(*table_).look : nullptr;
+    if (look != nullptr && look->games != nullptr) {
+      look->games(own_art_.get(), list, games_, {width, height, t, in_level_, false});
+    } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       games_.draw_classic(list, *art, width, height, t);
     } else

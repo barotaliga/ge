@@ -23,6 +23,7 @@
 #include "morph/model.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
@@ -400,11 +401,53 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   CHECK(click(300, 80 + 3 * 16 + 8) == sm::ServersAction::none);
   CHECK(page.hides_full());
   sm::draw_q3_servers(list, page, *art, frame);
-  // The round buttons along the bottom: fight on the right, the way back on the left.
+  // The round buttons along the bottom: fight on the right, the way back on the left, and the
+  // doors to the address typed and to a server hosted between them.
   CHECK(click(576, 448) == sm::ServersAction::join);
   CHECK(click(64, 448) == sm::ServersAction::leave);
+  CHECK(click(192, 448) == sm::ServersAction::door && page.door() == "specify");
+  sm::draw_q3_servers(list, page, *art, frame);
+  CHECK(click(448, 448) == sm::ServersAction::door && page.door() == "host");
   // A click on nothing does nothing.
   CHECK(click(320, 300) == sm::ServersAction::none);
+}
+
+// SELECT GAME the look draws itself: a box a row, the last ADD GAME, each picked by a click.
+TEST(select_game_is_the_looks_own_and_its_rows_are_pressed) {
+  const auto art = sm::load_q3_menu_art(find);
+  CHECK(art != nullptr && sm::q3_look().games != nullptr);
+  if (art == nullptr) return;
+  sm::GamesPage games;
+  games.set_games({{.id = "q1", .install = "quake", .edition = "Shareware"},
+                   {.id = "q2", .install = "quake2"},
+                   {.id = "q3", .install = "quake3", .playing = true}});
+  games.open();
+  CHECK(games.selected() == 2);
+  const sm::OwnLookFrame frame{1280, 960, 0.0, false, false};
+  DrawList list;
+  list.begin(frame.width, frame.height);
+  sm::draw_q3_games(list, games, *art, frame);
+  CHECK(games.problems().empty());
+  const auto click = [&](float x, float y) {
+    MenuInput in;
+    in.click = true;
+    in.pointer_moved = true;
+    in.pointer_x = 2 * x;
+    in.pointer_y = 2 * y;
+    return games.input(in);
+  };
+  // The rows stand centred between the frames, top to bottom: a click on the middle of the
+  // screen's upper part picks the first game, near the floor ADD GAME.
+  CHECK(click(320, 120) == sm::GamesAction::open && games.chosen().id == "q1");
+  CHECK(click(320, 360) == sm::GamesAction::browse);
+  CHECK(click(40, 240) == sm::GamesAction::none);
+  // Twenty packs run past the frames, and the page says so.
+  std::vector<sm::GameRow> many;
+  for (int i = 0; i < 20; ++i)
+    many.push_back({.id = "q1", .install = "quake", .pack = "p", .pack_name = "Pack"});
+  games.set_games(std::move(many));
+  sm::draw_q3_games(list, games, *art, frame);
+  CHECK(!games.problems().empty());
 }
 
 // ARENA SERVERS' game column: the mod a server runs, else the game type's short name, and the
@@ -484,6 +527,45 @@ TEST(player_model_packs_the_heads_left_and_the_figure_stands_tall) {
   if (art->find("back_0") != nullptr) CHECK(box("back").x == 0 && box("back").y == 416);
   const Rect figure = sm::q3_look().figure(frame);
   CHECK(figure.h >= 300 && figure.x > 324);
+}
+
+// DEMOS as the game lays it out: three columns of fourteen from (118, 130), the boxes drawn go
+// back to the page, so a click picks a row, PLAY plays it and BACK leaves.
+TEST(demos_stand_in_three_columns_and_its_boxes_are_pressed) {
+  const auto art = sm::load_q3_menu_art(find);
+  CHECK(art != nullptr && sm::q3_look().demos != nullptr);
+  if (art == nullptr) return;
+  sm::DemosPage page;
+  std::vector<ge::vfs::FolderEntry> rows;
+  for (int k = 1; k <= 20; ++k)
+    rows.push_back({.name = "d" + std::to_string(k) + ".dm_68",
+                    .path = "demos/d" + std::to_string(k) + ".dm_68"});
+  page.set_packed(std::move(rows));
+  page.set_player_places({{"NOWHERE", "/nonexistent-q3-look-test"}});
+  page.open();
+  ge::ui::MenuInput right;
+  right.right = true;
+  page.input(right);
+  CHECK(page.in_packs());
+  DrawList list;
+  list.begin(640, 480);
+  const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
+  sm::draw_q3_demos(list, page, *art, frame);
+  CHECK(page.problems().empty());
+  // The fifteenth recording heads the second column; a click there picks it.
+  ge::ui::MenuInput click;
+  click.click = click.pointer_moved = true;
+  click.pointer_x = 118 + 19 * 8 + 4;
+  click.pointer_y = 130 + 4;
+  CHECK(page.input(click) == sm::DemosAction::play);
+  CHECK(page.chosen() == "demos/d15.dm_68");
+  // PLAY in the right corner plays the one picked; BACK in the left one leaves.
+  sm::draw_q3_demos(list, page, *art, frame);
+  click.pointer_x = 640 - 64;
+  click.pointer_y = 450;
+  CHECK(page.input(click) == sm::DemosAction::play);
+  click.pointer_x = 64;
+  CHECK(page.input(click) == sm::DemosAction::leave);
 }
 
 // PLAYER SETTINGS as the game lays it out: NAME, HANDICAP and EFFECTS three big lines apart from

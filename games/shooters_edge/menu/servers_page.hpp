@@ -84,12 +84,26 @@ class Console;
 
 namespace shooters_edge::menu {
 
-enum class ServersAction : uint8_t { none, leave, join };
+enum class ServersAction : uint8_t { none, leave, join, door };
 
 // What a click does on a box drawn by a look that draws the page itself (`set_boxes`): the page
 // left, the list asked again, the selected server joined, the next sort, the selection a row up
-// or down, and the filters' keys (full, empty, the game's mode, the ping's bound).
-enum class ServersPress : uint8_t { leave, refresh, join, sort, up, down, full, empty, mode, ping };
+// or down, the filters' keys (full, empty, the game's mode, the ping's bound), and the page left
+// through one of the doors beside it on the page under it: the address typed, a server hosted.
+enum class ServersPress : uint8_t {
+  leave,
+  refresh,
+  join,
+  sort,
+  up,
+  down,
+  full,
+  empty,
+  mode,
+  ping,
+  specify,
+  create
+};
 struct ServersButton {
   ge::ui::Rect box;
   ServersPress press = ServersPress::leave;
@@ -165,6 +179,9 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   ServersAction input(const ge::ui::MenuInput& in, bool refresh);
   // The address to join (after ServersAction::join).
   const std::string& chosen() const { return chosen_; }
+  // The row of the page under this one to press in its place (after ServersAction::door):
+  // "specify" or "host".
+  std::string_view door() const { return door_; }
 
   void draw(ge::ui::DrawList& list, int width, int height, const ge::ui::MenuStyle& style);
   // The same in the loaded game's classic look, in its glyph sheet (classic_pages.hpp); `t` blinks
@@ -256,6 +273,7 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   std::string info_problem_;  // the first word the info filter could not read
   double live_s_ = 0;         // since the selected server was last asked
   std::string chosen_;
+  std::string_view door_;
   std::string note_;
   std::vector<ge::ui::Rect> cells_;     // the rows drawn last, from `first_`
   std::vector<ServersButton> buttons_;  // a look's own buttons drawn last (`set_boxes`)

@@ -28,6 +28,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "shooters_edge/menu/classic_art.hpp"
@@ -81,6 +82,12 @@ class GamesPage {
   void draw(ge::ui::DrawList& list, int width, int height, const ge::ui::MenuStyle& style);
   void draw_classic(ge::ui::DrawList& list, const ClassicArt& art, int width, int height, double t);
   const std::vector<std::string>& problems() const { return problems_; }
+  // A look that draws the page itself (own_look.hpp `games`) hands back the rows' boxes, index
+  // for index (the last: ADD GAME), and what it found wrong.
+  void set_cells(std::vector<ge::ui::Rect> cells, std::vector<std::string> problems) {
+    cells_ = std::move(cells);
+    problems_ = std::move(problems);
+  }
 
  private:
   int hit(float x, float y) const;
