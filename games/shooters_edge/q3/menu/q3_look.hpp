@@ -187,6 +187,7 @@ struct Q3Layout {
   bool bots = false;     // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
   bool configs = false;  // LOAD CONFIG: the files in the game's three columns
   bool save_config = false;  // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
+  bool controls = false;  // the controls' tabs: rows about the middle, the figure and name beside
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);

@@ -27,6 +27,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_banner.hpp"
+#include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "ui/draw.hpp"
@@ -496,4 +497,32 @@ TEST(a_set_of_pages_tabs_stand_left_and_its_rows_move_right) {
     last = r.y;
   }
   CHECK(tabs == 4);
+}
+
+// CONTROLS as the game's own: its tabs end further left, the rows a small letter apart about the
+// screen's middle and centred top to bottom, the page titled CONTROLS, the worn figure beside.
+TEST(the_controls_rows_stand_about_the_middle_under_the_games_title) {
+  const auto art = sm::load_q3_menu_art(find);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("options") && menu.open("input") && menu.open("controls"));
+  const Page& page = menu.top();
+  CHECK(page.title == "CONTROLS");
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0, false, false});
+  CHECK(l.controls && l.middle == 320);
+  float top = 480, bottom = 0, last = -1;
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    const Rect& r = l.items[i];
+    if (page.items[i].id.starts_with("tab:")) {
+      CHECK(std::fabs(r.right() - 152) < 0.01f);
+      continue;
+    }
+    if (r.w <= 0) continue;  // (BACK is a row here: the fixture has no corner picture)
+    if (last >= 0) CHECK(r.y - last == 16);
+    last = r.y;
+    top = std::min(top, r.y);
+    bottom = std::max(bottom, r.bottom());
+  }
+  CHECK(std::fabs((top + bottom) / 2 - 240) < 0.01f);
+  CHECK(sm::q3_figure_book().stands != nullptr && sm::q3_figure_book().stands("controls_move") &&
+        sm::q3_figure_book().stands("playermodel") && !sm::q3_figure_book().stands("input"));
 }
