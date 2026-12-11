@@ -32,7 +32,7 @@ FrameThings frame_things(const DemoState& s) {
   const Q3DemoView* view = q3_demo_view(s);
   if (view == nullptr) return {};
   return {.q3 = &view->scene,
-          .figures = s.figures,
+          .figures = s.figure_keys,
           .skins = s.skins,
           .material_swaps = view->material_swaps};
 }

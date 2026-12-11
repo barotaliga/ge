@@ -463,6 +463,9 @@ struct DemoState {
   std::array<int, 32> top{}, bottom{};  // each slot's colours (0..13)
   std::array<std::string, 32> skins;    // client, multiview: each slot's `skin` ("": none)
   std::array<std::string, 32> figures;  // client, multiview: each slot's `model` ("": none)
+  // Quake III: each slot's whole figure as one line (its body, head, side and team; the content
+  // layer's q3_figure_key), "": none.
+  std::array<std::string, 32> figure_keys;
   // The team lines the server stuffed (`//tinfo`, genres/shooter/team_overlay.hpp): the last one
   // of every slot and when it came on the demo's clock; emptied with each level's server data.
   ge::shooter::TeamBook team;

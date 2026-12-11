@@ -17,18 +17,22 @@
 //   (`models/players/heads/<name>/<name>.md3`), which a plain name falls back to as well.
 // - **The skin files** (`q3_skin_file_names`, `q3_head_file_names`): a part's file is the first
 //   the files hold of a short list, which a team game ends in the side's colour instead of the
-//   skin's name. A skin file that pairs no surface with a material is no skin.
+//   skin's name, and which looks in the team's own folder (`Stroggs/`) first when the game names
+//   teams; a team whose folder dresses no part is dressed as the side's default team. A skin file
+//   that pairs no surface with a material is no skin.
 // - **The table**: `animation.cfg` beside the body.
 // - **The icon**: the head's small picture for a scoreboard, found as the head's skin is.
 // - **All or nothing**: a figure missing any of these is not opened; the game then draws its
-//   default figure instead (`open_q3_figure_or_default`): sarge, in the default skin, or in a
-//   team game in the skin asked for.
+//   default figure instead (`open_q3_figure_or_default`): sarge, in the default skin; in a team
+//   game the team figure (Team Arena's james when its files are there, else sarge) in the skin
+//   asked for, dressed as the side's default team.
 //
 // A load-time call: a figure's files are read whole, a few hundred kilobytes.
 //
 // ge:summary A Quake III figure opened from a game's files: models, skin files, animation table
 // ge:keywords q3 q3-figure open_q3_figure open_q3_model player-model lower upper head skin-file
 // ge:keywords animation-config lod coarser-levels default-figure team-skin icon content-layer
+// ge:keywords team-name team-folder figure-key q3_figure_key team-figure g_redteam g_blueteam
 // ge:skill classic morph
 // ge:test tests/classic_content_q3_figure_files_test.cpp
 #pragma once
@@ -63,7 +67,17 @@ struct Q3FigureAsk {
   std::string head_model;  // empty: the body's own; "*<name>": one of the shared heads
   std::string head_skin = "default";
   Q3Side side = Q3Side::none;  // a team game's side; none: every figure for itself
+  // A team game's team name ("Stroggs"): a figure may keep a skin file for each team in a folder
+  // of that name, looked for before its own. Empty: none.
+  std::string team;
 };
+
+// An ask as one line ("sarge/default", or with a head, a side and a team
+// "james/default|*james/default|red|Stroggs"), so the figures a match shows can be listed, kept
+// and compared as names; `q3_figure_ask_of` reads it back, a line of the short form with the
+// rest at its defaults.
+std::string q3_figure_key(const Q3FigureAsk& ask);
+Q3FigureAsk q3_figure_ask_of(std::string_view key);
 
 struct Q3FigureFiles {
   Q3Model legs, torso, head;

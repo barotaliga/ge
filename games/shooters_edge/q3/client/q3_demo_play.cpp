@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
@@ -161,6 +162,39 @@ const char* team_name(int team) {
   }
 }
 
+// A server setting the level stated, by its name in any case ("" when not stated).
+std::string stated(const DemoState& s, std::string_view key) {
+  for (const auto& [name, value] : s.serverinfo) {
+    if (name.size() == key.size() &&
+        std::equal(name.begin(), name.end(), key.begin(),
+                   [](char a, char b) { return (a | 0x20) == (b | 0x20); })) {
+      return value;
+    }
+  }
+  return {};
+}
+
+// A slot's whole figure (q3_figure_key): its body and skin, its head and the head's skin, and in a
+// team game its side and the name of its team, which the server states for each side.
+std::string figure_key(const DemoState& s, size_t slot, std::string_view body,
+                       std::string_view head) {
+  namespace cc = gc::content;
+  cc::Q3FigureAsk ask;
+  const auto split = [](std::string_view both, std::string& name, std::string& skin) {
+    const size_t slash = both.find('/');
+    name = std::string(both.substr(0, slash));
+    skin = slash == std::string_view::npos ? "default" : std::string(both.substr(slash + 1));
+  };
+  split(body, ask.model, ask.skin);
+  split(head, ask.head_model, ask.head_skin);
+  if (net::q3_number(stated(s, "g_gametype")) >= gc::kQ3GameTeam) {
+    const bool blue = s.teams[slot] == "blue";
+    ask.side = blue ? cc::Q3Side::blue : cc::Q3Side::red;
+    ask.team = stated(s, blue ? "g_blueteam" : "g_redteam");
+  }
+  return cc::q3_figure_key(ask);
+}
+
 void read_player(DemoState& s, size_t slot, const std::string& info) {
   s.names[slot] = info_get(info, "n");
   const int team = net::q3_number(info_get(info, "t"));
@@ -170,6 +204,8 @@ void read_player(DemoState& s, size_t slot, const std::string& info) {
   const size_t slash = look.find('/');
   s.figures[slot] = look.substr(0, slash);
   s.skins[slot] = slash == std::string::npos ? std::string() : look.substr(slash + 1);
+  s.figure_keys[slot] =
+      info.empty() ? std::string() : figure_key(s, slot, look, info_get(info, "hmodel"));
   s.top[slot] = net::q3_number(info_get(info, "c1"));
   s.bottom[slot] = net::q3_number(info_get(info, "c2"));
 }
@@ -182,28 +218,42 @@ void wear_figures(DemoState& s, Play& p) {
   if (!force && !p.forced) return;
   p.forced = force;
   const std::vector<std::string>& told = p.reader.stream.game.strings;
-  const auto look_of = [&told](size_t slot) {
-    return info_get(told[size_t(kQ3CsPlayers) + slot], "model");
+  const auto look_of = [&told](size_t slot, const char* key = "model") {
+    return info_get(told[size_t(kQ3CsPlayers) + slot], key);
   };
   const bool teams =
       net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >= gc::kQ3GameTeam;
   const size_t own = size_t(p.reader.stream.game.client);
   const std::string own_look = own < kSlots ? look_of(own) : std::string();
+  const std::string own_head = own < kSlots ? look_of(own, "hmodel") : std::string();
+  // A look's skin: what follows the slash ("": none).
+  const auto skin_of = [](const std::string& look) {
+    const size_t slash = look.find('/');
+    return slash == std::string::npos ? std::string() : look.substr(slash + 1);
+  };
+  // A name with its skin, when there is one.
+  const auto look_with = [](std::string name, const std::string& skin) {
+    if (!skin.empty()) name.append("/").append(skin);
+    return name;
+  };
   for (size_t slot = 0; slot < kSlots; slot++) {
     if (s.names[slot].empty()) continue;
     const std::string look = look_of(slot);
-    const size_t slash = look.find('/');
-    std::string figure = look.substr(0, slash);
-    std::string skin = slash == std::string::npos ? std::string() : look.substr(slash + 1);
-    if (force && teams) {
+    std::string figure = look.substr(0, look.find('/'));
+    std::string skin = skin_of(look);
+    std::string head = look_of(slot, "hmodel");
+    if (force && teams) {  // the team figure, each part in the skin the player's own look names
       figure = "sarge";
+      const std::string head_skin = skin_of(head);
+      head = look_with(figure, head_skin);
     } else if (force) {
-      const size_t own_slash = own_look.find('/');
-      figure = own_look.substr(0, own_slash);
-      skin = own_slash == std::string::npos ? std::string() : own_look.substr(own_slash + 1);
+      figure = own_look.substr(0, own_look.find('/'));
+      skin = skin_of(own_look);
+      head = own_head;
     }
     s.figures[slot] = figure;
     s.skins[slot] = skin;
+    s.figure_keys[slot] = figure_key(s, slot, look_with(figure, skin), head);
   }
 }
 

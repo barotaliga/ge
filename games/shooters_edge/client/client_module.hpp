@@ -97,6 +97,8 @@ struct JoinedRecord;
 // skin as the frame names them ("": none).
 struct FrameThings {
   const Q3Scene* q3 = nullptr;
+  // Each slot's figure: a whole figure's line (Quake III's q3_figure_key), or a body's name with
+  // its skin in `skins`.
   std::span<const std::string> figures, skins;
   std::string_view material_swaps;  // the map materials the rules swap now (46 maps)
 };

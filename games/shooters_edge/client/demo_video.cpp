@@ -397,8 +397,12 @@ std::vector<std::string> demo_figures(const DemoState& s) {
   std::vector<std::string> out;
   if (s.module == nullptr || s.module->frame_things == nullptr) return out;
   out.reserve(s.figures.size());
-  for (size_t i = 0; i < s.figures.size(); i++)
-    out.push_back(s.figures[i].empty() ? std::string() : s.figures[i] + "/" + s.skins[i]);
+  for (size_t i = 0; i < s.figures.size(); i++) {
+    if (!s.figure_keys[i].empty())
+      out.push_back(s.figure_keys[i]);
+    else
+      out.push_back(s.figures[i].empty() ? std::string() : s.figures[i] + "/" + s.skins[i]);
+  }
   return out;
 }
 

@@ -510,7 +510,8 @@ struct FxFrame {
   bool see_through = true;
   bool has_self = false;
   // Quake III Arena's frame sorted for a drawer (shooters_edge/q3/client/q3_scene.hpp), and each
-  // client's figure and skin as the frame names them ("": none), for the game's things in a map
+  // client's figure as the frame names it (a whole figure's line, or a body's name with its skin
+  // beside it; "": none), for the game's things in a map
   // drawn by its materials (world_things.hpp); null and empty for another game. Read while the
   // frame is drawn and never kept: they live as long as the frame they came from.
   const Q3Scene* q3 = nullptr;

@@ -151,7 +151,7 @@ float flicker(int32_t time_ms, int32_t entity) {
 }
 
 struct Figure {
-  std::string model, skin;
+  std::string key;  // the figure asked for, as one line (q3_figure_key)
   cc::Q3FigureFiles files;
   ca::Q3FigureLook look;
   Size size;
@@ -351,17 +351,12 @@ bool Q3Things::read(const ThingsRead& r) {
   }
   for (const std::string& name : wanted) {
     if (name.empty()) continue;
-    const size_t slash = name.find('/');
+    const cc::Q3FigureAsk ask = cc::q3_figure_ask_of(name);
     Figure fig;
-    fig.model = name.substr(0, slash);
-    fig.skin = slash == std::string::npos ? std::string("default") : name.substr(slash + 1);
-    const bool have = std::any_of(figures_.begin(), figures_.end(), [&](const Figure& f) {
-      return f.model == fig.model && f.skin == fig.skin;
-    });
+    fig.key = cc::q3_figure_key(ask);
+    const bool have = std::any_of(figures_.begin(), figures_.end(),
+                                  [&](const Figure& f) { return f.key == fig.key; });
     if (have) continue;
-    cc::Q3FigureAsk ask;
-    ask.model = fig.model;
-    ask.skin = ask.head_skin = fig.skin;
     std::string why;
     bool other = false;
     if (!cc::open_q3_figure_or_default(*r.files, ask, fig.files, &other, why)) continue;
@@ -409,13 +404,20 @@ bool Q3Things::read(const ThingsRead& r) {
 const Figure* Q3Things::figure_of(const FxFrame& fx, int32_t client) {
   if (figures_.empty()) return nullptr;
   if (client >= 0 && size_t(client) < fx.q3_figures.size()) {
-    const std::string& model = fx.q3_figures[size_t(client)];
-    const std::string_view skin =
-        size_t(client) < fx.q3_skins.size() && !fx.q3_skins[size_t(client)].empty()
-            ? std::string_view(fx.q3_skins[size_t(client)])
-            : std::string_view("default");
+    // A whole figure's line, or a body's name with its skin beside it.
+    const std::string& name = fx.q3_figures[size_t(client)];
+    std::string key;
+    if (name.find('/') != std::string::npos) {
+      key = cc::q3_figure_key(cc::q3_figure_ask_of(name));
+    } else {
+      cc::Q3FigureAsk ask;
+      ask.model = name;
+      if (size_t(client) < fx.q3_skins.size() && !fx.q3_skins[size_t(client)].empty())
+        ask.skin = ask.head_skin = fx.q3_skins[size_t(client)];
+      key = cc::q3_figure_key(ask);
+    }
     for (const Figure& f : figures_) {
-      if (f.model == model && f.skin == skin) return &f;
+      if (f.key == key) return &f;
     }
   }
   stood_in_ = true;

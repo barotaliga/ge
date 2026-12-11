@@ -130,6 +130,9 @@ struct Q3Settings {
   int32_t obelisk_health = 2500, obelisk_regen_period = 1, obelisk_regen_amount = 15,
           obelisk_respawn_delay = 10, cube_timeout = 30;
   int32_t prox_mine_timeout = 20000;  // ms an armed mine waits before it goes off by itself
+  // Team Arena's teams' names, stated to every client, which dresses each side's figures from the
+  // folder of its team's name ("Stroggs/"); the rules read them not.
+  std::string red_team = "Stroggs", blue_team = "Pagans";
   // A host's looks inside the rules, each printed on the console: what every player's move met,
   // every hit's numbers, and the whole entity table once (the rules clear it after the list).
   bool debug_move = false, debug_damage = false, list_entities = false;

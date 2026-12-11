@@ -951,6 +951,11 @@ void run(gl::Lab& lab) {
   const std::string swaps = lab.arg("swaps");
   // A figure doing something in the game: the rules' own player, seen from behind.
   const std::string acting = lab.arg("figure");
+  // A figure's whole line names its head, side and team too (james/default|*james/default|red|
+  // Stroggs); its body's name alone wears the default skin.
+  const std::string acting_line =
+      acting.find('/') != std::string::npos ? acting : acting + "/default";
+  const std::string acting_body = cc::q3_figure_ask_of(acting_line).model;
   Act act;
   ge::classic::Q3AnimTable clips;
   if (!acting.empty()) {
@@ -965,7 +970,7 @@ void run(gl::Lab& lab) {
     act.team_arena = shooters_edge::server::q3_team_arena_folder(lab.arg("game"));
     act.legs_ms = int32_t(lab.arg_num("legs-ms"));
     act.torso_ms = int32_t(lab.arg_num("torso-ms"));
-    if (!cc::open_q3_anim_table(files, acting, clips, error)) {
+    if (!cc::open_q3_anim_table(files, acting_body, clips, error)) {
       lab.fail("se-q3-world: --figure=" + acting + " has no table of clips: " + error,
                "next: name a figure the files hold (--figure=sarge)");
       return;
@@ -994,10 +999,10 @@ void run(gl::Lab& lab) {
   // look when the files hold none of its own.
   const std::vector<std::string> figures =
       acting.empty() ? std::vector<std::string>{"sarge/default", "visor/default"}
-                     : std::vector<std::string>{acting + "/default"};
+                     : std::vector<std::string>{acting_line};
   const std::vector<std::string> figure_names = acting.empty()
                                                     ? std::vector<std::string>{"sarge", "visor"}
-                                                    : std::vector<std::string>{acting};
+                                                    : std::vector<std::string>{acting_line};
   const std::vector<std::string> figure_skins(figure_names.size());
 
   // What the game's rules hold at each view's moment; a map they cannot play stays at rest.
@@ -1350,8 +1355,9 @@ const gl::LabSpec kSpec{
       "the game the rules play (g_gametype): 0 free for all, 4 capture the flag (a flag stands "
       "in no other)"},
      {"figure", "",
-      "a figure doing something in the game (sarge): the rules' own player, seen from the eye "
-      "the game puts behind a figure; --orig then holds its third-person frames"},
+      "a figure doing something in the game (sarge), or a whole figure's line with its head, side "
+      "and team (james/default|*james/default|red|Stroggs): the rules' own player, seen from the "
+      "eye the game puts behind a figure; --orig then holds its third-person frames"},
      {"act", "",
       "with --figure: what it is told, in the game's words (+forward; +speed, kill); words "
       "before a | are given as it is set down (give rocket launcher; weapon 5 | +attack)"},
