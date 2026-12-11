@@ -1,14 +1,14 @@
 // The game CLI's programs (commands.hpp): a game hosted in the window or as a dedicated server
 // process, kept in the CLI's state folder (`hosted-<port>.txt`: its process, port, kind and log)
 // so `host list` and `host stop` find it from any later call; a friend's game joined; the logs of
-// everything started; and `where`, the places and programs the CLI works with.
+// everything started (path.cpp shows the places and programs the CLI works with).
 //
 // A program is started detached (process.hpp) with its output in `<logs>/<kind>-<port>.log`
 // (`join.log` for the window on a server); a dedicated server is then asked for its status once,
 // so `host` answers only when it serves (or with the end of its log when it died).
 //
-// ge:summary The game CLI's programs: hosting, the hosted servers' records, joining, logs, where
-// ge:keywords gamecli host host-list host-stop join logs where dedicated listen-server hosted
+// ge:summary The game CLI's programs: hosting, the hosted servers' records, joining, logs
+// ge:keywords gamecli host host-list host-stop join logs dedicated listen-server hosted
 // ge:keywords record pid port log-tail programs
 // ge:skill agent-interface net
 // ge:test tests/gamecli_cli_test.cpp
@@ -448,40 +448,6 @@ int cmd_logs(Ctx& ctx) {
   const std::string text = tail(file.string(), lines > 0 ? lines : 30);
   return answer(ctx, json_obj({{"file", json_str(file.string())}, {"text", json_str(text)}}), text,
                 "");
-}
-
-int cmd_where(Ctx& ctx) {
-  if (!need_places(ctx)) return 1;
-  const Places& p = ctx.places;
-  const auto exists = [](const std::string& f) { return !f.empty() && fs::exists(f); };
-  const std::string window = ctx.spec.window[0] ? program_path(bin_dir(ctx), ctx.spec.window) : "";
-  const std::string server = ctx.spec.server[0] ? program_path(bin_dir(ctx), ctx.spec.server) : "";
-  const std::string config = (fs::path(p.settings) / "config.cfg").string();
-  const std::string catalog = (fs::path(p.settings) / "cvars.txt").string();
-  std::string next;
-  if (!exists(catalog))
-    next = "start " + std::string(ctx.spec.title) +
-           " once and quit it: it writes the settings' "
-           "catalog the CLI checks names and ranges by";
-  return answer(ctx,
-                json_obj({{"install", json_str(p.install)},
-                          {"install_exists", json_bool(exists(p.install))},
-                          {"settings", json_str(p.settings)},
-                          {"config", json_bool(exists(config))},
-                          {"catalog", json_bool(exists(catalog))},
-                          {"logs", json_str(p.logs)},
-                          {"state", json_str(p.state)},
-                          {"window", json_str(window)},
-                          {"window_exists", json_bool(exists(window))},
-                          {"server", json_str(server)},
-                          {"server_exists", json_bool(exists(server))},
-                          {"masters", core::json_strs(p.masters)}}),
-                "install   " + p.install + (exists(p.install) ? "" : "  (missing)") +
-                    "\nsettings  " + p.settings + (exists(config) ? "" : "  (no config.cfg yet)") +
-                    "\nlogs      " + p.logs + "\nwindow    " + window +
-                    (exists(window) ? "" : "  (missing)") + "\nserver    " + server +
-                    (exists(server) || server.empty() ? "" : "  (missing)") + "\n",
-                "", next);
 }
 
 }  // namespace ge::gamecli

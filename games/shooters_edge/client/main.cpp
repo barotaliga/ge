@@ -656,7 +656,7 @@ int run_main(int argc, char** argv) {
   // The saves (the campaign's whole game: listen.hpp's `listen_save`), `<game>/saves/<name>.save`.
   std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
   cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
-  cl::add_window_dedicated(console, prefs, &args.basedir, &adapter.game);  // NEW GAME, DEDICATED
+  cl::add_window_dedicated(console, prefs, &args.basedir, &adapter.game, &args.game);
   // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
                                                                 sp::content_of(*adapter.game))) {
@@ -1209,7 +1209,8 @@ int run_main(int argc, char** argv) {
       // A benchmark's Escape stops the run (below) and opens nothing.
       const bool opening = (!con_keys.held && !was_open && (!bench.active || watched) &&
                             input.tapped(Key::escape)) ||
-                           (!first_pictures.valid() && std::exchange(menu_at_start, false));
+                           (!first_pictures.valid() && std::exchange(menu_at_start, false) &&
+                            !remote.active);  // a server joined meanwhile: its level, no menu
       const bool load_menu = cl::keep_autosave(listen, files);  // Quake II's; a death's ask
       if (opening || load_menu || game_menu.toggling())         // the slots' lines read again
         menu_host.saves = cl::save_slot_labels(
@@ -1490,8 +1491,7 @@ int run_main(int argc, char** argv) {
       const bool hands = playing && !game_menu.open();
       remote.speedjump_view = user_info.speedjump_view;  // cl_speedjump_view, live
       cl::Moves moves = hands ? cl::button_moves(controls) : cl::Moves{.caught = true};
-      if (remote.active) {  // the weapon groups and the quick weapon off what the server last
-                            // said (weapon_groups.hpp, quick_fire.hpp)
+      if (remote.active) {  // weapon groups, quick weapon: the server's last word (quick_fire.hpp)
         se::Status said = cl::demo_status(remote.demo.state, t);
         if (const cl::ClientModule* m =
                 remote.joined ? cl::client_module(remote.joined->id) : nullptr;

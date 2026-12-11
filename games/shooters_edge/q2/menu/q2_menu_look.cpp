@@ -260,7 +260,22 @@ int focus_of(const ui::Page& page) {
   return focused;
 }
 
-void draw_setup(const ClassicPen& pen, const ui::Page& page, double t,
+constexpr int kClearColour = 2;   // the software renderer's fill under a view with no world
+constexpr float kClearBelow = 4;  // the view drawn that much taller than its box
+
+// A picture at its own pixels (a skin's icon, never enhanced) with its corner at (x, y).
+void own_pixels(const ClassicPen& pen, const ui::Image* img, float x, float y) {
+  if (img == nullptr) return;
+  ui::Box b;
+  b.rect = pen.at(x, y, static_cast<float>(img->width), static_cast<float>(img->height));
+  b.image = img;
+  b.uv = {0, 0, static_cast<float>(img->width), static_cast<float>(img->height)};
+  b.nearest = true;
+  b.feather = 0;
+  pen.dl.box(b);
+}
+
+void draw_setup(const ClassicPen& pen, const ui::Page& page, double t, bool soft,
                 std::vector<ui::Rect>* hits) {
   const float x = kMidX + kSetupX, top = kMidY + kSetupY;
   const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
@@ -298,6 +313,13 @@ void draw_setup(const ClassicPen& pen, const ui::Page& page, double t,
   }
   text_box(pen, kMidX - kGlyph, kMidY + kFigureTop - 5, static_cast<int>(kFigureW / kGlyph),
            static_cast<int>(kFigureH / kGlyph));
+  // The figure's view: in the software look the renderer's fill over the box first (the view runs
+  // a little past the box's foot); the skin's icon left of the column, level with the view's top.
+  if (soft)
+    pen.dl.rect(pen.at(kMidX, kMidY + kFigureTop, kFigureW, kFigureH + kClearBelow),
+                pen.art.colour(kClearColour));
+  if (const ui::Item* skin = page.find("figskin"))
+    own_pixels(pen, skin->picture, x - 5 * kGlyph, kMidY + kFigureTop);
 }
 
 // START SERVER, centred on its rows as the game had them: two picks 20 px apart (the map, the
@@ -367,8 +389,16 @@ std::string_view draw_host(const ClassicPen& pen, const ui::Page& page, double t
       if (focus && look.shown == kNumberCells && it.id != "maxclients") status = "0 = no limit";
     } else if (look.kind == HostKind::pick) {
       text_to(pen, it.text, x - 2 * kGlyph, y, true, o);
-      const std::string v = value_of(it);
-      pen.text(v, x + 2 * kGlyph, y, false, o);
+      std::string v = value_of(it);
+      if (!it.hint.empty() && it.id == "map") {  // the map's title, its file's name under it
+        pen.text(it.hint, x + 2 * kGlyph, y, false, o);
+        for (char& c : v)
+          if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+        pen.text(v, x + 2 * kGlyph, y + kRowStep, false, o);
+        if (it.hint.size() > v.size()) v = it.hint;
+      } else {
+        pen.text(v, x + 2 * kGlyph, y, false, o);
+      }
       if (focus) pen.glyph(blink ? 13 : 12, x, y);
       box = pen.at(x - kGlyph * static_cast<float>(it.text.size() + 1), y,
                    kGlyph * static_cast<float>(it.text.size() + v.size() + 3), kGlyph);
@@ -460,7 +490,7 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
     return true;
   }
   if (setup) {
-    draw_setup(pen, page, f.t, hits);
+    draw_setup(pen, page, f.t, f.soft, hits);
     foot(pen, {});
     return true;
   }

@@ -38,6 +38,11 @@ bool adds_onto(const ge::brush::Stage& st) {
          (st.src == ge::brush::Factor::one || st.src == ge::brush::Factor::src_alpha);
 }
 
+// A stage that scales what is below by twice its own colour: mid grey keeps it as it is.
+bool details_onto(const ge::brush::Stage& st) {
+  return st.src == ge::brush::Factor::dst_colour && st.dst == ge::brush::Factor::src_colour;
+}
+
 Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
   Q3HudPicture out;
   if (art.files == nullptr) return out;
@@ -52,6 +57,7 @@ Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
     file = ge::classic::content::open_picture(*art.files, opened);
     out.own_colour = file && m->stages[0].colour == ge::brush::ColourFrom::identity;
     out.adds = file && adds_onto(m->stages[0]);
+    out.details_below = file && details_onto(m->stages[0]);
   }
   if (!file) file = ge::classic::content::open_picture(*art.files, opened = name);
   if (!file) return out;
@@ -95,7 +101,7 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
   };
   const auto whole = [&](std::string_view name, const hud::Q3HudOp& op) {
     const Q3HudPicture* pic = q3_hud_picture(art, name);
-    if (pic == nullptr) return;
+    if (pic == nullptr || pic->details_below) return;
     const ge::ui::Image* img = &pic->image;
     ge::ui::Box b;
     b.rect = on_screen(op.x, op.y, op.w, op.h);

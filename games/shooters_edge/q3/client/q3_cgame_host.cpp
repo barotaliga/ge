@@ -444,9 +444,12 @@ std::array<Answer, kOwnCount> own_calls() {
     }
     return 0;
   };
-  // Films: none play.
-  t[74] = [](Q3CgameVm&, const int32_t*) { return -1; };
-  t[75] = t[76] = t[77] = t[78] = &nothing;
+  // Films: play, stop, run, draw, place.
+  t[74] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::film_call(m, 0, a, m.real_ms); };
+  t[75] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::film_call(m, 1, a, m.real_ms); };
+  t[76] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::film_call(m, 2, a, m.real_ms); };
+  t[77] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::film_call(m, 3, a, m.real_ms); };
+  t[78] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::film_call(m, 4, a, m.real_ms); };
   return t;
 }
 const std::array<Answer, kOwnCount> kOwn = own_calls();

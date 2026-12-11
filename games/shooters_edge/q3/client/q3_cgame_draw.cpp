@@ -29,6 +29,19 @@ int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3ScreenModule* 
                      std::span<const Q3CgamePicture> pictures) {
   int missing = 0;
   for (const Q3CgamePicture& p : pictures) {
+    if (p.film >= 0) {  // a film's picture, untinted; nothing before its first is decoded
+      const ge::ui::Image* frame =
+          module != nullptr ? q3_film_picture(module->films, p.film) : nullptr;
+      if (frame == nullptr) continue;
+      ge::ui::Box b;
+      b.rect = {p.x, p.y, p.w, p.h};
+      b.fill = ge::ui::solid({1, 1, 1, 1});
+      b.image = frame;
+      b.uv = {0, 0, static_cast<float>(frame->width), static_cast<float>(frame->height)};
+      b.feather = 0;
+      dl.box(b);
+      continue;
+    }
     const std::string_view name = name_of(module, Q3CgameName::picture, p.material);
     const Q3HudPicture* pic = name.empty() ? nullptr : q3_hud_picture(art, name);
     if (pic == nullptr && server::q3_same_text(name, "white")) {  // the renderer's own plain white
@@ -39,6 +52,7 @@ int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3ScreenModule* 
       ++missing;
       continue;
     }
+    if (pic->details_below) continue;
     const auto iw = static_cast<float>(pic->image.width);
     const auto ih = static_cast<float>(pic->image.height);
     ge::ui::Box b;
