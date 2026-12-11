@@ -505,6 +505,26 @@ TEST(player_settings_stand_in_big_letters_and_model_opens_the_heads) {
   sm::draw_q3(list, menu, *art, l, frame);
 }
 
+// SPECIFY SERVER as the game lays it out: the fields from x 206 thirty apart, the address's bar
+// as wide as its words may run, FIGHT the corner's picture.
+TEST(specify_server_fields_stand_left_and_fight_is_the_corners_picture) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("multi") && menu.open("specify"));
+  const Page& page = menu.top();
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0.0, false, false});
+  CHECK(l.kind == sm::Q3Layout::Kind::rows && l.middle == 206);
+  const auto box = [&](std::string_view id) {
+    for (size_t i = 0; i < page.items.size(); ++i)
+      if (page.items[i].id == id) return l.items[i];
+    return Rect{};
+  };
+  CHECK(box("address").y == 220 && box("address").right() == 206 + 8 + 38 * 8);
+  CHECK(box("port").y == 250 && box("port").right() == 206 + 8 + 6 * 8);
+  CHECK(l.fight >= 0 && box("fight").x == 640 - 128 && box("fight").y == 416);
+}
+
 TEST(a_set_of_pages_tabs_stand_left_and_its_rows_move_right) {
   const auto art = sm::load_q3_menu_art(find);
   Menu menu = sm::build_menu(sm::q3_menu());
