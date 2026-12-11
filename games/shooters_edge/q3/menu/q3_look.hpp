@@ -186,7 +186,8 @@ struct Q3Layout {
   int fight = -1;        // DIFFICULTY's FIGHT, drawn as the packs' picture; -1: none
   bool bots = false;     // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
   bool configs = false;  // LOAD CONFIG: the files in the game's three columns
-  bool save_config = false;  // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
+  bool save_config = false;      // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
+  bool player_settings = false;  // PLAYER SETTINGS: the big labels, the name along the bottom
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);
@@ -213,6 +214,10 @@ struct Q3Pen {
   void small(const ge::ui::Image& img, std::string_view text, float x, float y,
              ge::ui::Color c) const;
 };
+// PLAYER SETTINGS (q3_player_look.cpp).
+void layout_q3_player(const ge::ui::Page& page, const Q3MenuArt& art, Q3Layout& l);
+void draw_q3_player(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art, float pulse,
+                    bool blink);
 void draw_q3(ge::ui::DrawList& list, const ge::ui::Menu& menu, const Q3MenuArt& art,
              const Q3Layout& layout, const OwnLookFrame& frame);
 

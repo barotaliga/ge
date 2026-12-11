@@ -1,6 +1,7 @@
 // LAB `se-q3-serve-bots`: QUAKE III ARENA'S BOTS ON THE DEDICATED SERVER. The dedicated server is
-// opened on a simulated network on the hall (or `--root`'s game folder and `--map`), a client of
-// the game's own protocol joins it, `--addbot` seats bots by name and `bot_minplayers` is set to
+// opened on a simulated network on the hall (or `--root`'s game folder, `--mod` over it and
+// `--map`, started with `--set`'s settings), a client of the game's own protocol joins it,
+// `--addbot` seats bots by name and `bot_minplayers` is set to
 // `--most`, then to `--fewer` for the run's last part. The chart is the players in the match over
 // time against the setting; the plan the paths every player took, the client's among the bots'; the
 // table every bot that joined or left and when.
@@ -116,6 +117,18 @@ void run(gl::Lab& lab) {
   gs::ServerConfig c;
   c.root = root.string();
   c.map = hall ? "hall" : lab.arg("map");
+  c.mod = lab.arg("mod");
+  // `--set` settings the server starts with ("g_gametype 5|sv_packrules 1"), as its command
+  // line's: the server's own (sv_) among its rules, the match's as made by `set`.
+  for (std::string sets = lab.arg("set"); !sets.empty();) {
+    const size_t bar = sets.find('|');
+    const std::string one = sets.substr(0, bar);
+    sets = bar == std::string::npos ? std::string() : sets.substr(bar + 1);
+    const size_t space = one.find(' ');
+    if (space == std::string::npos) continue;
+    const std::string name = one.substr(0, space);
+    (name.rfind("sv_", 0) == 0 ? c.rules : c.created)[name] = one.substr(space + 1);
+  }
   c.maxclients = 8;
   c.rules["sv_protocol"] = "classic";
   c.created["g_log"] = "";  // no match log written into the game folder
@@ -267,6 +280,10 @@ void run(gl::Lab& lab) {
         scores += " " + sv::q3_clean_text(sv::q3_info_get(s.game->user_info[slot], "name")) + " " +
                   std::to_string(s.game->clients[slot].ps.persistant[gc::kQ3PersScore]);
     lab.note(scores);
+    if (s.game->set.game_type >= gc::kQ3GameTeam) {  // a team game: its teams' points
+      lab.metric("team.red", s.game->level.team_scores[gc::kQ3TeamRed], "points");
+      lab.metric("team.blue", s.game->level.team_scores[gc::kQ3TeamBlue], "points");
+    }
   }
   for (const std::string& line : r.printed)  // a map with no bot map: the shared bots play
     if (line.find("without its own mind") != std::string::npos) lab.note(line);
@@ -277,7 +294,9 @@ void run(gl::Lab& lab) {
   if (r.join->end.stage != Q3ClientStage::active)
     lab.fail("the network client never played on the server",
              "Read q3_dedicated.cpp's pass and q3_serve_bots_before. Skill: net.");
-  if (typed.empty() && peak != std::max(most, 1 + int(asked.size())))
+  // In a team game bot_minplayers counts each team's players, so the peak is not held to it.
+  const bool team_game = r.serve().game->set.game_type >= gc::kQ3GameTeam;
+  if (typed.empty() && !team_game && peak != std::max(most, 1 + int(asked.size())))
     lab.fail("the match peaked at " + std::to_string(peak) + " players, not " +
                  std::to_string(std::max(most, 1 + int(asked.size()))),
              "Read q3_bot_wish (q3/server/q3_bot_fill.cpp) and q3_serve_bots_after. Skill: bots.");
@@ -301,6 +320,8 @@ const gl::LabSpec kSpec{
      {"addbot", "", "bots added by name first, comma separated: \"rook 5,gull 3\""},
      {"root", "", "a folder holding the game's baseq3 with its packs (none: the hall)"},
      {"map", "q3dm17", "the map played with --root"},
+     {"mod", "", "the mod folder under --root played over its baseq3 (\"missionpack\")"},
+     {"set", "", "settings the server starts with, '|' between: \"g_gametype 5|sv_packrules 1\""},
      {"type", "", "console lines typed as the client comes in, ';' between: \"spmap q3dm1\""},
      {"type-later", "", "console lines typed with the turn to --fewer: \"timelimit 1\""}},
     "--seconds=60",
