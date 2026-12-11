@@ -37,6 +37,7 @@ namespace ge::hub {
 struct DemoRow;      // archive.hpp
 struct CardLook;     // card.hpp
 struct CardPicture;  // card.hpp
+struct RelayAsk;     // relays.hpp
 
 // A MAP'S STILL AND A MATCH'S CARD (card.hpp, stills.hpp): what a game gives for the front page's
 // pictures. Each hook reads the game's own content under `content` (the hub's --content folder;
@@ -142,6 +143,12 @@ struct HubSpec {
   std::function<bool(std::string_view name, std::span<const uint8_t> recording,
                      std::vector<uint8_t>& out, std::string& error)>
       demo_pack;
+  // ANOTHER RELAY'S BROADCAST (relays.hpp): a server the browse reads may name relays carrying its
+  // match on the game's own stream protocol. The game's TV node program (found beside the hub)
+  // and its arguments for one, so the hub starts it when a visitor asks to watch; it must report
+  // the server's address as its record's `source`. Unset: no Watch for those.
+  std::string relay_program;
+  std::function<std::vector<std::string>(const RelayAsk& ask)> relay_args;
 };
 
 // A score as the page shows it: the number, or a time (`score_ms`) as m:ss.cc.

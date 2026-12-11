@@ -128,6 +128,32 @@ void poller_init(Poller& p, const PollerConfig& config, int64_t now_us) {
   }
 }
 
+bool poller_pin(Poller& p, const gn::Address& address, int64_t now_us) {
+  for (HubNode& n : p.nodes) {
+    if (!(n.address == address)) continue;
+    n.pinned = true;
+    n.listed = true;
+    return true;
+  }
+  if (static_cast<int>(p.nodes.size()) >= p.config.max_nodes) return false;
+  HubNode n;
+  n.address = address;
+  n.first_us = now_us;
+  n.due_us = now_us;
+  n.nonce = draw64(p.rng);
+  n.pinned = true;
+  n.listed = true;
+  p.nodes.push_back(std::move(n));
+  p.serial++;
+  return true;
+}
+
+void poller_unpin(Poller& p, const gn::Address& address) {
+  const size_t before = p.nodes.size();
+  std::erase_if(p.nodes, [&](const HubNode& n) { return n.pinned && n.address == address; });
+  if (p.nodes.size() != before) p.serial++;
+}
+
 bool record_shown(const Poller& p, const gn::Status& s) {
   return !p.config.shown || p.config.shown(s);
 }
@@ -261,6 +287,8 @@ bool poller_read(Poller& p, gn::Transport& t, const uint8_t* data, size_t size,
   n->record_hash = h;
   if (!n->have || s.phase != n->status.phase) n->phase_us = now_us;
   n->status = std::move(s);
+  // A node pinned by hand has no master's list to say its kind: its record says it.
+  if (n->pinned) n->kind = n->status.kind;
   n->hidden = !record_shown(p, n->status);
   n->have = !n->hidden;
   poller_attach_broadcasts(p);

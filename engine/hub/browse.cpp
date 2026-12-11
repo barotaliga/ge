@@ -117,6 +117,7 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
     if (!it->have || s.phase != it->status.phase || ended) it->phase_us = now_us;
     it->record_hash = h;
     it->status = std::move(s);
+    it->relays = e.info.relays;
     it->hidden = !record_shown(p, it->status);
     it->have = !it->hidden;
     it->heard_us = now_us;

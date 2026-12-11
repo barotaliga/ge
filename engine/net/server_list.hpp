@@ -55,6 +55,7 @@
 #include "net/address.hpp"
 #include "net/directory.hpp"
 #include "net/master.hpp"
+#include "net/status.hpp"
 #include "net/transport.hpp"
 
 namespace ge::net {
@@ -82,6 +83,7 @@ struct ServerInfo {
   std::vector<std::string> mods;  // the mod packages it runs, each "name version"
   std::vector<ServerPlayer> roster;
   std::vector<std::pair<std::string, std::string>> keys;  // every key it sent, in its order
+  std::vector<ServerRelay> relays;  // the game's own relays broadcasting this match
 };
 
 // THE GAME'S PROTOCOL. Each writer returns the bytes written (at most `cap`); each reader returns

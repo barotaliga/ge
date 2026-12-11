@@ -68,6 +68,9 @@ struct TvOpen {
   // module whose TV can take one.
   bool has_watch = false;
   ge::net::Address watch;
+  // One stream of a relay at `server` (`--stream`; "" a server's own match), and the game server
+  // whose match it is (`--match-of`; "" not said), for a module whose TV can take one.
+  std::string stream, match_of;
   std::string name, password, server_password;
   double delay_s = 15;
   std::vector<ge::net::Address> masters;  // listed there (port 0: the game's own master port)
