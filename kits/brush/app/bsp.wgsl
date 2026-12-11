@@ -43,8 +43,8 @@
 // them): about an eighth over what each reached when its line was written. An entry past its
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
-#budget vs_modern 4700
-#budget fs_lit 47000
+#budget vs_modern 4750
+#budget fs_lit 47400
 #budget fs_modern 56500
 #budget fs_over_modern 57000
 #budget vs_gl 5100
@@ -138,6 +138,10 @@ struct Bsp {
   // r_raytrace's moving bodies (GpuBsp::ray_bodies): each capsule's two ends, the radius in the
   // first's w; how many in glow.w
   ray_bodies: array<vec4f, 32>,
+  // r_raytrace 3's bounce points (GpuBsp::bounce): three rows each, the point and its share (w),
+  // its wall's normal, the light it took; how many in bounce_info.x
+  bounce: array<vec4f, 96>,
+  bounce_info: vec4f,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -781,7 +785,7 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f) -> vec3f {
     }
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
   }
-  return e;
+  return e + bounce_light(p + n * 0.03, n);
 }
 
 // V2's floor: no face darker than about `m`, a lit one nearly as it was (sqrt(e^2 + m^2)).
@@ -1425,6 +1429,31 @@ fn traced_shadow(p: vec3f, l: Light, spin: vec2f) -> vec2f {
 
 fn traced() -> bool {
   return bsp.glow.y > 0.5;
+}
+// R_RAYTRACE 3: the light the moving lights threw on the walls, given back off them (the bounce
+// points world_rays.hpp's bounce_points traced on the CPU), each a small light that lights
+// evenly the way its wall faces and is hidden by the walls between (a hall past a fireball's
+// door lit by the jamb it strikes). A point too faint here (under kBounceFaint) sends no ray.
+const kBounceFaint = 0.002;
+fn bounce_light(p: vec3f, n: vec3f) -> vec3f {
+  var e = vec3f();
+  let count = u32(bsp.bounce_info.x);
+  for (var i = 0u; i < count; i++) {
+    let a = bsp.bounce[i * 3u];
+    let to = a.xyz - p;
+    let d2 = max(dot(to, to), 0.25);
+    let len = sqrt(d2);
+    let dir = to / len;
+    let cx = max(dot(bsp.bounce[i * 3u + 1u].xyz, -dir), 0.0);
+    let cy = max(dot(n, dir), 0.0);
+    let c = bsp.bounce[i * 3u + 2u].rgb * (a.w * cx * cy / d2);
+    if (dot(c, vec3f(1.0)) < kBounceFaint) {
+      continue;
+    }
+    let hidden = world_blocks(p, dir, max(len - 0.1, 0.0));
+    e += select(c, vec3f(), hidden);
+  }
+  return e;
 }
 // r_raytrace 2: the shiny floors' reflections traced where the screen's march finds nothing.
 fn traced_reflections() -> bool {
@@ -2291,6 +2320,7 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
   // light (its light probes) at a share; dimmed where a moving caster hides the nearest lights.
   let hidden = select(0.0, 1.0 - cast_lit / cast_full, cast_full > 1e-6);
   let indirect = cavity * (1.0 - bsp.capsule_info.w * hidden);
+  e += bounce_light(p, ng) * cavity;
   if (bsp.info3.y < 0.0 && in.lm2.x >= 0.0) {
     e += textureSampleLevel(rebake_bounce, light_sampler, in.lm2, 0.0).rgb * indirect;
   } else {

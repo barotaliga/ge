@@ -73,7 +73,6 @@ enum class ChaosKind : uint8_t {
   rebind,     // each client's socket moves to a new port, as a NAT rebinding does
   skew,       // each client's clock runs `rate` times as fast as the network's
 };
-const char* chaos_kind_name(ChaosKind k);
 
 struct ChaosStep {
   double at_s = 0;

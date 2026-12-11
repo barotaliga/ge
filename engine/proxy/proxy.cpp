@@ -152,13 +152,6 @@ bool unpack_datagram(std::span<const uint8_t> packed, std::span<const uint8_t> r
   return true;
 }
 
-uint32_t frame_session(std::span<const uint8_t> f) {
-  net::Reader r = net::make_reader(f.data(), f.size());
-  Kind kind{};
-  uint32_t session = 0;
-  return read_kind(r, kind, session) ? session : 0;
-}
-
 namespace {
 
 // Every copy now due, oldest first: sent before a newer datagram so the far end receives them in

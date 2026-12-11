@@ -1,7 +1,7 @@
 ---
 title: A stand-in "at rest" hid that the game's frame was never asked; score with entities drawn too
 date: 2026-12-04
-scope: games/shooters_edge/client/world_draw.cpp, games/shooters_edge/client/world_models.cpp, games/shooters_edge/labs/gpu_se_q3_world_lab.cpp
+scope: games/shooters_edge/client/world_draw.cpp, games/shooters_edge/client/world_models.cpp, games/shooters_edge/q3/labs/gpu_se_q3_world_lab.cpp
 concepts: [classic-picture, brush-models, doors, lifts, movers, place-brush-models, at-rest, stand-in, rules-runner, se-q3-world, pixel-match, entities-drawn, model-list]
 ---
 

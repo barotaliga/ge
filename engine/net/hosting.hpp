@@ -81,7 +81,6 @@ struct HostingConfig {
 };
 
 enum class HostingState : uint8_t { idle, open, closing, closed };
-const char* hosting_state_name(HostingState s);
 
 struct HostingStats {
   uint64_t lan_answers = 0;  // LAN probes answered on the discovery socket

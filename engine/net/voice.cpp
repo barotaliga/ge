@@ -196,32 +196,6 @@ void take_down(VoiceListener& l, const uint8_t* down, size_t size, int64_t now_u
 
 }  // namespace
 
-const char* voice_mode_name(VoiceMode m) {
-  switch (m) {
-    case VoiceMode::push_to_talk:
-      return "push-to-talk";
-    case VoiceMode::activity:
-      return "activity";
-    case VoiceMode::open:
-      return "open";
-  }
-  return "?";
-}
-
-const char* voice_play_name(VoicePlay p) {
-  switch (p) {
-    case VoicePlay::silent:
-      return "silent";
-    case VoicePlay::played:
-      return "played";
-    case VoicePlay::recovered:
-      return "recovered";
-    case VoicePlay::concealed:
-      return "concealed";
-  }
-  return "?";
-}
-
 size_t voice_write_up(uint8_t* out, uint8_t flags, uint16_t seq, uint16_t clock, ChatScope scope,
                       int to, const uint8_t* frame, size_t size) {
   size = std::min(size, static_cast<size_t>(kVoiceMaxBytes));
@@ -398,12 +372,6 @@ void voice_talker_receive(VoiceTalker& t, uint16_t seq, uint16_t clock, uint8_t 
   s.size = static_cast<uint8_t>(std::min(size, static_cast<size_t>(kVoiceMaxBytes)));
   s.arrived_us = now_us;
   std::memcpy(s.bytes, frame, s.size);
-}
-
-int voice_talker_buffered(const VoiceTalker& t) {
-  int n = 0;
-  for (const VoiceSlot& s : t.slots) n += s.full;
-  return n;
 }
 
 VoicePulled voice_talker_pull(VoiceTalker& t, const VoiceConfig& c, float* pcm, int64_t now_us) {

@@ -67,6 +67,7 @@ games/shooters_edge/
     menu/         its menu pages
     bots/         its bots' module row: arsenal, the move its nav is walked with
     rules/        its own match rules, where it has them apart from the server's
+    labs/         its own labs (built into the one `labs` executable; left out with the game)
   client/ menu/ server/ rules/ net/ ...   the shell: the window, the menus, the game picker,
                   remix, the listen server. No game's own file lives here
 ```
