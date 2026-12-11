@@ -5,7 +5,7 @@
 //
 // ge:summary Tests for a 46 map's brush models and portal cameras at rest
 // ge:keywords test classic q3 map-places q3_rest_models q3_rest_portals portal camera
-// ge:keywords material-swap q3_swap_targets q3_read_swaps q3_swap_rows
+// ge:keywords material-swap q3_swap_targets q3_read_swaps q3_swap_rows q3_swap_sources
 // ge:skill classic testing
 #include <cmath>
 #include <vector>
@@ -87,6 +87,19 @@ TEST(swap_targets_are_the_entities_new_names_and_team_pictures_on_team_textures)
   got = app::q3_swap_targets(map, team);
   CHECK(got.size() == 3 && got[1] == "team_icon/pagans_red" &&
         got[2] == "team_icon/the fallen_blue");
+}
+
+TEST(swap_sources_are_the_textures_entities_name_and_the_team_textures) {
+  br::Map map;
+  map.entities = {entity({{"classname", "trigger_multiple"},
+                          {"targetShaderName", "Proto2/RedLight_Off.tga"},
+                          {"targetShaderNewName", "proto2/redlight_on"}})};
+  map.textures.resize(4);
+  map.textures[0].name = "proto2/wall";
+  map.textures[1].name = "proto2/redlight_off";
+  map.textures[2].name = "textures/ctf2/BlueTeam02";
+  map.textures[3].name = "proto2/redlight_on";
+  CHECK(app::q3_swap_sources(map) == (std::vector<uint32_t>{1, 2}));
 }
 
 TEST(the_servers_swap_text_is_read_piece_by_piece) {

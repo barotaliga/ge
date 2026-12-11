@@ -100,6 +100,9 @@ int32_t q3_find_class(const Q3Game& g, int32_t from, std::string_view match);
 int32_t q3_pick_target(Q3Game& g, std::string_view target_name);
 // Uses every entity `e`'s target names, in slot order, for `activator`.
 void q3_use_targets(Q3Game& g, Q3Ent& e, int32_t activator);
+// Team Arena: the team textures repainted with each side's team picture (`g_redteam`,
+// `g_blueteam`), as a level starts; nothing in the base game.
+void q3_swap_team_textures(Q3Game& g);
 // A map's angles as a direction: 0 -1 0 is up, 0 -2 0 down, else the angles' forward. The
 // angles are cleared.
 void q3_set_move_dir(sh::Vec3f& angles, sh::Vec3f& move_dir);

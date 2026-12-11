@@ -132,6 +132,23 @@ std::vector<std::string> q3_swap_targets(const brush::Map& map,
   return out;
 }
 
+std::vector<uint32_t> q3_swap_sources(const brush::Map& map) {
+  std::vector<std::string> named;
+  for (const brush::Entity& e : map.entities) {
+    std::string name = looked_up(e.get_any_case("targetShaderName"));
+    if (!name.empty()) named.push_back(std::move(name));
+  }
+  std::vector<uint32_t> out;
+  for (size_t i = 0; i < map.textures.size(); ++i) {
+    const std::string name = looked_up(map.textures[i].name);
+    const bool team = std::find(std::begin(kTeamTextures), std::end(kTeamTextures), name) !=
+                      std::end(kTeamTextures);
+    if (team || std::find(named.begin(), named.end(), name) != named.end())
+      out.push_back(uint32_t(i));
+  }
+  return out;
+}
+
 std::vector<Q3MaterialSwap> q3_read_swaps(std::string_view text) {
   std::vector<Q3MaterialSwap> out;
   while (!text.empty()) {

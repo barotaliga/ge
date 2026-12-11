@@ -107,8 +107,9 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush:
 void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture);
 bool materials_classic(const WorldMaterials& w);  // read for the classic picture
 // The swaps of the rules' text ("from=to:time@" each, classic/app/q3_map_places.hpp) as the
-// classic picture's rows (MaterialView::swaps), read again only when the text changes. Empty for
-// the modern frame.
+// rows (MaterialView::swaps) of the classic picture, or of the stages played over the modern
+// frame (where a swapped texture's runs are kept to draw what is swapped in), read again only when
+// the text changes.
 std::span<const ge::brush::app::MaterialSwap> materials_swaps(WorldMaterials& w,
                                                               std::string_view text);
 // The last classic picture drew a figure with a look that is not its own (WorldThings::stood_in).
