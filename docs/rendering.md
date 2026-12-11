@@ -488,6 +488,12 @@ measures how much of the skier each outside lens sees in the densest wood of see
   that differs pixel to pixel reads one lane's texture for all (measured on lavapipe), so a
   per-pixel choice goes through the material buffer, not the table. A slot never filled or freed
   reads `hasResource` false. Where the tier is missing the arrays above stay the path.
+- **Meshlets** (`render::build_meshlets`, M105l): a mesh cut into clusters of at most 64 vertices
+  and 124 triangles, the unit a mesh shader draws (one workgroup a meshlet) and a cluster cull
+  tests. The cut grows each meshlet from a seed by the neighbour adding the fewest new vertices,
+  nearest its centroid, so meshlets are compact patches (a 32 by 32 grid: 22 meshlets, 93 triangles
+  each on average). Each keeps a bounding sphere and a normal cone (axis, cutoff, apex) that skips it
+  whole when it faces away from the eye (`meshlet_backfacing`).
 - **Virtual textures** (`render::VirtualTexture`, M105h): a texture far larger than memory,
   read through a page table into an atlas of the pages that are in. The texture is cut into pages
   (128 texels a side by default) at every mip down to the one that is a single page; the atlas
