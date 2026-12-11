@@ -1,7 +1,7 @@
 ---
 title: To match a moving figure, run the drawer's own clocks over the frames and search; do not work the timing out by formula
 date: 2026-12-04
-scope: games/shooters_edge/labs/gpu_se_q3_world_lab.cpp, games/shooters_edge/labs/gpu_q3_look_lab.cpp, porting/parity/q3-look
+scope: games/shooters_edge/q3/labs/gpu_se_q3_world_lab.cpp, games/shooters_edge/q3/labs/gpu_q3_look_lab.cpp, porting/parity/q3-look
 concepts: [q3-figure, clip, part-clock, timing, third-person, pixel-match, q3-look, se-q3-world, shadow, marks]
 ---
 

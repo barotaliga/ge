@@ -1,14 +1,14 @@
 ---
 title: Hold a game's window to its renderer's lab from the same eyes, and know what the reference frames left out
 date: 2026-12-03
-scope: games/shooters_edge/client/world_materials.cpp, games/shooters_edge/labs/gpu_se_q3_world_lab.cpp, games/shooters_edge/labs/gpu_q3_views.hpp
+scope: games/shooters_edge/client/world_materials.cpp, games/shooters_edge/q3/labs/gpu_se_q3_world_lab.cpp, games/shooters_edge/q3/labs/gpu_q3_views.hpp
 concepts: [window, world-draw, lab, pixel-match, within-4-levels, doors, entities, shared-views, gpu-client, test-link]
 ---
 
 - A renderer proven in its own lab is not yet what a player sees. The window's lab makes the
   world with `create_world_draw` and draws with `draw_world`, nothing of its own, and scores
   from the SAME eyes as the renderer's lab: the views and the scoring are one file both labs
-  include (`labs/gpu_q3_views.hpp`), lifted out of the first lab, whose smoke digest must not
+  include (`q3/labs/gpu_q3_views.hpp`), lifted out of the first lab, whose smoke digest must not
   move.
 - When the window scores under the lab on a few views, look at the sheet before the code. Here
   it was three closed doors: the game's frames were taken with its entities left out, the lab

@@ -43,9 +43,9 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
-#include "shooters_edge/labs/gpu_q3_figure_stage.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/labs/gpu_q3_figure_stage.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
@@ -167,7 +167,7 @@ void draw_stand(gl::Lab& lab, const cc::SearchPath& files, const br::Map& map,
     if (!lm::open_figure_stage(files, f.model.empty() ? "sarge" : f.model, held_model(f.weapon),
                                scene, set.book, source, *stage, error)) {
       lab.fail("se-q3-single: no figure " + f.model + ": " + error,
-               "Read open_figure_stage (labs/gpu_q3_figure_stage.cpp). Skill: classic.");
+               "Read open_figure_stage (q3/labs/gpu_q3_figure_stage.cpp). Skill: classic.");
       return;
     }
     stages.push_back(std::move(stage));
