@@ -76,10 +76,9 @@ void create_trace_scene(gpu::Device& device, TraceScene& scene, const TracePack&
   device.queue.WriteBuffer(scene.nodes, 0, p.nodes.data(), p.nodes.size() * sizeof(float));
   if (!p.tris.empty())
     device.queue.WriteBuffer(scene.tris, 0, p.tris.data(), p.tris.size() * sizeof(float));
-  scene.layout =
-      make_layout(device, "trace",
-                  {Slot::storage_shade, Slot::storage_shade, Slot::uniform, Slot::uniform},
-                  wgpu::ShaderStage::Compute | wgpu::ShaderStage::Fragment);
+  scene.layout = make_layout(
+      device, "trace", {Slot::storage_shade, Slot::storage_shade, Slot::uniform, Slot::uniform},
+      wgpu::ShaderStage::Compute | wgpu::ShaderStage::Fragment);
   scene.group = make_group(device, "trace", scene.layout,
                            {scene.nodes, scene.tris, scene.bodies, scene.info});
   set_trace_bodies(device, scene, {});
