@@ -218,6 +218,7 @@ void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, i
     for (const std::string_view gulp : {"sound/player/gurp1.wav", "sound/player/gurp2.wav"})
       q3_sound_index(g, gulp);
   }
+  q3_swap_team_textures(g);
 }
 
 void q3_store_sessions(Q3Game& g) {

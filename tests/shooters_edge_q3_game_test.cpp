@@ -620,8 +620,14 @@ TEST(the_one_flag_is_taken_dropped_taken_again_and_scored_at_the_other_base) {
   Match m;
   m.g.set.game_type = gc::kQ3GameOneFlag;
   m.g.set.team_arena = true;
+  m.g.set.blue_team = "Intruders";
   m.start(one_flag_map());
   CHECK(m.g.config[sv::kQ3CsFlagStatus] == "0");
+  // The team textures wear each side's team picture from the level's start.
+  CHECK(m.g.config[sv::kQ3CsShaderState].starts_with(
+      "textures/ctf2/redteam01=team_icon/Stroggs_red:"));
+  CHECK(m.g.config[sv::kQ3CsShaderState].find(
+            "textures/ctf2/blueteam02=team_icon/Intruders_blue:") != std::string::npos);
   m.join(0, "Anna");
   m.join(1, "Bo");
   m.type(0, "team red");

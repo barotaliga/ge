@@ -1159,9 +1159,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // The game's own things of the frame (world_things.hpp) are made first: what they light
     // joins the moment's lights.
     std::span<const effects::Light> lit = lights;
+    // The stages played over the frame, with the materials the rules swap now.
+    ba::MaterialView over_eye = materials_view(view, f.w, f.h);
+    if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
     if (f.materials) {
       const std::span<const effects::Light> more =
-          begin_materials_over(*f.materials, f.scene.map, materials_view(view, f.w, f.h), &fx);
+          begin_materials_over(*f.materials, f.scene.map, over_eye, &fx);
       if (!more.empty()) {
         f.lit.assign(lights.begin(), lights.end());
         f.lit.insert(f.lit.end(), more.begin(), more.end());
@@ -1190,8 +1193,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     world_look_step(d, f, ba::looks_for(o, f.scene));
     ba::prepare_bsp(d, f.bsp, view, o);
     if (f.materials) {
-      prepare_materials_over(d, *f.materials, f.scene.map, materials_view(view, f.w, f.h), f.staged,
-                             o.brightness);
+      prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness);
     }
     // The far land shows through the sky faces where our sky does (the modern look's own sky), at
     // the skies' top stop.
