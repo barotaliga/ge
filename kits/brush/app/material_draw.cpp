@@ -1104,6 +1104,21 @@ bool material_portal(MaterialDraw& d, const MaterialView& view, PortalView* out)
   return portal_view(scene, view.portals, eye, rows, view.seconds, out, seen);
 }
 
+void show_video_frame(gpu::Device& device, MaterialDraw& d, uint32_t picture,
+                      const ScenePicture& frame) {
+  if (d.scene == nullptr || picture >= d.scene->pictures.size() || picture >= d.textures.size())
+    return;
+  const ScenePicture& kept = d.scene->pictures[picture];
+  if (frame.levels.empty() || frame.width != kept.width || frame.height != kept.height) return;
+  wgpu::TexelCopyTextureInfo to{};
+  to.texture = d.textures[picture];
+  wgpu::TexelCopyBufferLayout rows{};
+  rows.bytesPerRow = frame.width * 4;
+  rows.rowsPerImage = frame.height;
+  const wgpu::Extent3D size{frame.width, frame.height, 1};
+  device.queue.WriteTexture(&to, frame.levels[0].data(), frame.levels[0].size(), &rows, &size);
+}
+
 void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialView& view) {
   const MaterialScene& scene = *d.scene;
   d.calls.clear();
