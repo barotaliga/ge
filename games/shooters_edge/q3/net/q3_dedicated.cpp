@@ -1158,6 +1158,12 @@ const char* mode_of(int32_t game_type) {
       return "tdm";
     case gc::kQ3GameCaptureTheFlag:
       return "ctf";
+    case gc::kQ3GameOneFlag:
+      return "oneflag";
+    case gc::kQ3GameObelisk:
+      return "overload";
+    case gc::kQ3GameHarvester:
+      return "harvester";
     default:
       return "ffa";
   }

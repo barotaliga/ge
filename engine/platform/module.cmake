@@ -8,4 +8,7 @@ if(GE_PLATFORM)
     engine/platform/devices.cpp engine/platform/pacing.cpp engine/platform/window_cvars.cpp
     engine/platform/reveal.cpp)
   target_link_libraries(ge_platform PUBLIC ge_core ge_input ge_console ge_prof ge_ui PRIVATE ge_play SDL3::SDL3-static)
+  if(APPLE)
+    target_link_libraries(ge_platform PRIVATE "-framework CoreGraphics")  # the layer's HDR colour space
+  endif()
 endif()

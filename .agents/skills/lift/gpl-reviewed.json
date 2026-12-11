@@ -726,6 +726,12 @@
       "name": "TEST",
       "level": "warn",
       "why": "numbers: a test's triangle depths (0.4, -0.2, 0.5, 0.6, 0.8): decimals chosen here"
+    },
+    {
+      "file": "engine/gpu/target.cpp",
+      "name": "encode_srgb8",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.0031308, 12.92, 1.055, 1/2.4, 0.055) fixed by IEC 61966-2-1, the same in engine/render/grade.cpp; a clamp, the standard's piecewise curve and a round to 8 bits"
     }
   ]
 }

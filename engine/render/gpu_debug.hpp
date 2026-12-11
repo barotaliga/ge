@@ -53,6 +53,7 @@ struct GpuDebug {
 inline void add_gpu_debug(console::Console& con, GpuDebug& g, const gpu::Device* device,
                           std::function<std::vector<std::string>()> notes) {
   add_gpustats(con, g.watch);
+  add_gpu_features(con, device);
   g.shot.on_start = [&g](int frames) { start_gpu_watch(g.watch, frames, true); };
   g.shot.notes = [&g, device, notes = std::move(notes)] {
     std::vector<std::string> out = notes ? notes() : std::vector<std::string>{};

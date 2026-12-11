@@ -117,10 +117,11 @@ std::vector<Q3LoadingLine> q3_loading_lines(const Q3LoadingTold& told) {
   }
   if (!told.message.empty()) line(server::q3_clean_text(told.message));
   if (pi::info_get(told.system_info, "sv_cheats").starts_with('1')) line("CHEATS ARE ENABLED");
-  static constexpr const char* kTypes[] = {"Free For All", "Tournament", "Single Player",
-                                           "Team Deathmatch", "Capture The Flag"};
+  static constexpr const char* kTypes[] = {"Free For All",    "Tournament",       "Single Player",
+                                           "Team Deathmatch", "Capture The Flag", "One Flag CTF",
+                                           "Overload",        "Harvester"};
   const int type = number("g_gametype");
-  line(type >= 0 && type <= kCaptureTheFlag ? kTypes[type] : "Unknown Gametype");
+  line(type >= 0 && type < 8 ? kTypes[type] : "Unknown Gametype");
   if (const int n = number("timelimit"); n != 0) line("timelimit " + std::to_string(n));
   if (const int n = number("fraglimit"); n != 0 && type < kCaptureTheFlag)
     line("fraglimit " + std::to_string(n));

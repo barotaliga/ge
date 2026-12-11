@@ -93,6 +93,9 @@ static_assert(sizeof(UiPaint) == 192, "match ui_pass.wgsl");
 
 struct UiPass {
   wgpu::TextureFormat output = wgpu::TextureFormat::RGBA8Unorm;
+  // On a float HDR target: the display's SDR white the 2D leaves at, linear (0: an 8-bit target,
+  // colours leave sRGB-encoded). A game sets it each frame beside render::set_post_hdr.
+  float hdr_white = 0.0f;
   wgpu::BindGroupLayout layout;        // the uniforms, the items, the paints, the atlas, sampler
   wgpu::BindGroupLayout image_layout;  // one image
   wgpu::Sampler sampler;

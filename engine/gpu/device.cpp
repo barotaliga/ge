@@ -42,9 +42,12 @@ constexpr std::array<wgpu::FeatureName, kFeatureCount> kFeatureNames = {
     wgpu::FeatureName::TextureCompressionETC2,
 #if defined(__EMSCRIPTEN__)
     wgpu::FeatureName{},  // the browser's WebGPU has no transient attachments: never asked
+    wgpu::FeatureName{},  // nor the resource table
 #else
     wgpu::FeatureName::TransientAttachments,
+    wgpu::FeatureName::ChromiumExperimentalSamplingResourceTable,
 #endif
+    wgpu::FeatureName::SubgroupSizeControl,
 };
 
 std::string_view backend_name(wgpu::BackendType b) {
@@ -85,6 +88,16 @@ wgpu::Adapter request_adapter(wgpu::Instance& instance, bool fallback) {
   wgpu::RequestAdapterOptions options{};
   options.powerPreference = wgpu::PowerPreference::HighPerformance;
   options.forceFallbackAdapter = fallback;
+#if !defined(__EMSCRIPTEN__)
+  // Dawn lists an experimental feature (the sampling resource table, bindless's tier: M105g) only
+  // on an adapter that allows unsafe APIs. Allowing them turns nothing on: a feature is still on
+  // only when the device asks for it, and the tiers ask only for what has a missing path.
+  static constexpr const char* kUnsafe[] = {"allow_unsafe_apis"};
+  wgpu::DawnTogglesDescriptor toggles{};
+  toggles.enabledToggleCount = 1;
+  toggles.enabledToggles = kUnsafe;
+  options.nextInChain = &toggles;
+#endif
   wgpu::Adapter adapter;
   instance.WaitAny(instance.RequestAdapter(&options, wgpu::CallbackMode::WaitAnyOnly,
                                            [&adapter](wgpu::RequestAdapterStatus status,
@@ -159,6 +172,8 @@ std::string_view feature_name(Feature f) {
       "texture-compression-astc",
       "texture-compression-etc2",
       "transient-attachments",
+      "resource-table",
+      "subgroup-size-control",
   };
   const int i = static_cast<int>(f);
   return i >= 0 && i < kFeatureCount ? kNames[i] : "unknown";
