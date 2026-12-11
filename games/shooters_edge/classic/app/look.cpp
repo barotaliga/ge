@@ -348,14 +348,16 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   bind(cv,
        {.name = "r_raytrace",
         .flags = gc::kArchive,
-        .help = "Whether the modern look finds its shadows by tracing rays through the map and "
-                "the figures: every light casts, the moving ones too, and the corners' shade "
-                "(r_ao) is traced as well; at 2 the shiny floors also mirror what is off screen. "
-                "Costly on a slow graphics card.",
+        .help =
+            "Whether the modern look finds its shadows by tracing rays through the map and "
+            "the figures: every light casts, the moving ones too, and the corners' shade "
+            "(r_ao) is traced as well; at 2 the shiny floors also mirror what is off screen; at 3 "
+            "a fireball's or a blast's light also bounces off the walls it strikes, into the "
+            "rooms round them. Costly on a slow graphics card.",
         .min = 0,
-        .max = 2,
+        .max = 3,
         .values = "0: off, the shadow maps (the default); 1: traced shadows and shade; "
-                  "2: reflections traced too",
+                  "2: reflections traced too; 3: the moving lights' bounce too",
         .related = "r_raytrace_rays r_shadows_live r_ao"},
        &picture.raytrace);
   bind(cv,
@@ -1134,7 +1136,10 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.ao = picture.ce.ao ? std::clamp(picture.ao_strength, 0.0, 1.0) : 0;
     base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::brush::kUnitM;
     // r_raytrace: the lights' shadows and the corners' shade by rays (bsp.wgsl's traced_shadow).
-    base.raytrace = picture.raytrace > 1.5 ? 2 : picture.raytrace > 0.5 ? 1 : 0;
+    base.raytrace = picture.raytrace > 2.5   ? 3
+                    : picture.raytrace > 1.5 ? 2
+                    : picture.raytrace > 0.5 ? 1
+                                             : 0;
     base.raytrace_rays = std::clamp(int(picture.raytrace_rays), 1, 8);
   }
   return base;
