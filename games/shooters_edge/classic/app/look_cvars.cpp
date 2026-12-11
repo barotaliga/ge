@@ -1,0 +1,421 @@
+// The classic look's settings (look.hpp): add_cvars registers the picture's r_ cvars over a
+// Picture with a game's defaults, the look, the lights, the textures' filters; its second half
+// (look_cvars_world.cpp) the world's and the players'.
+//
+// ge:summary The classic look's settings: r_look, the lights, the textures' filters, bound with a game's defaults
+// ge:keywords look r_look r_fx_lights r_fx_glow r_bloom_strength scr_centertime r_modulate r_anisotropy
+// ge:keywords r_scale render-scale r_scale_sharpen upscale-sharpen r_particles bind_setting
+// ge:skill classic shooter render
+// ge:test tests/classic_look_test.cpp
+#include "shooters_edge/classic/app/look.hpp"
+#include "shooters_edge/classic/app/look_internal.hpp"
+
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
+#include <string>
+#include <utility>
+
+#include "brush/map_fog.hpp"
+#include "console/words.hpp"
+#include "core/libm/libm.hpp"
+
+
+namespace ge::classic::look {
+
+namespace ba = ge::brush::app;
+namespace gr = ge::render;
+namespace gc = ge::console;
+
+using namespace detail::look;
+
+void bind_setting(gc::Cvars& cv, const gc::CvarSpec& spec, bool* field) { bind(cv, spec, field); }
+void bind_setting(gc::Cvars& cv, const gc::CvarSpec& spec, std::string* field) {
+  bind(cv, spec, field);
+}
+
+
+void add_cvars(ge::console::Console& con, Picture& picture) {
+  auto& cv = con.cvars();
+  bind(cv,
+       {.name = "r_look",
+        .help = "The picture's look.",
+        .kind = gc::CvarKind::text,
+        .values = "classic: crisp texels, the lightmaps, the palette; modern: filtered, "
+                  "real-time lights, bloom (the default)",
+        .related = "r_quality r_enhance"},
+       &picture.look);
+  // The modern look's real-time lights, exposure and bloom make a spark or a blast's light at the
+  // classic's strength wash a room out, so its defaults turn them down.
+  bind(cv,
+       {.name = "r_fx_lights",
+        .help = "How much light explosions, rockets and shots throw in the modern look.",
+        .min = 0,
+        .max = 4,
+        .values = "0: none; 0..4: that many times the classic's (0.2 the default)"},
+       &picture.fx_lights);
+  bind(cv,
+       {.name = "scr_centertime",
+        .flags = gc::kArchive,
+        .help = "How long a message in the middle of the screen stays, in seconds.",
+        .min = 0,
+        .max = 60,
+        .values = "0..60: the seconds it stays (2 the default)",
+        .related = "scr_printspeed"},
+       &picture.centre_time);
+  bind(cv,
+       {.name = "r_fx_glow",
+        .help = "How bright sparks and embers glow in the modern look.",
+        .min = 0,
+        .max = 4,
+        .values = "0: unlit; 0..4: that many times the classic's (0.15 the default)"},
+       &picture.fx_glow);
+  // Every game's (docs/porting-games.md § One name, one meaning): the lightmaps' scale (Quake II's
+  // r_modulate and QuakeWorld's, 1 in both) and the textures' slant taps (QuakeWorld's and Quake
+  // II's r_anisotropy; Quake II's layer gives its 1).
+  bind(cv,
+       {.name = "r_modulate",
+        .flags = gc::kArchive,
+        .help = "How strongly the maps' light shows: their light times this.",
+        .min = 0,
+        .max = 1000000,
+        .values = "1: as the maps were lit; 2: twice as bright",
+        .related = "r_lightmap gamma"},
+       &picture.light_modulate);
+  bind(cv,
+       {.name = "r_anisotropy",
+        .flags = gc::kArchive,
+        .help = "How sharp the textures stay on surfaces seen at a slant, when they are smoothed.",
+        .min = 0,
+        .max = 16,
+        .values = "0: the renderer's own; 1: off; 2..16: that many samples, sharper",
+        .related = "r_texturemode r_picmip"},
+       &picture.anisotropy);
+  bind(cv,
+       {.name = "r_bloom_strength",
+        .help = "The modern look's bloom, read when the picture is built.",
+        .min = 0,
+        .max = 1,
+        .values = "0: none; 0..1: that strength (0.08 the default)"},
+       &picture.bloom);
+  bind(cv,
+       {.name = "r_lava_glow",
+        .help = "How much the lava lights the walls round it in the modern look.",
+        .min = 0,
+        .max = 4,
+        .values = "0: none; 0..4: that strength (0.02 the default)"},
+       &picture.lava_glow);
+  bind(cv,
+       {.name = "r_lava_bright",
+        .help = "How brightly the lava itself glows in the modern look.",
+        .min = 0,
+        .max = 8,
+        .values = "0: dark; 0..8: that many times the default (1)",
+        .related = "r_lava_glow"},
+       &picture.lava_bright);
+  bind(cv,
+       {.name = "r_lerpmodels",
+        .flags = gc::kArchive,
+        .help = "Whether the models' animation is drawn between their frames, so a figure moves "
+                "smoothly.",
+        .kind = gc::CvarKind::boolean,
+        .values = "0: each frame as the game steps it; 1: smoothly (the default)",
+        .related = "r_lerpmove"},
+       &picture.lerp_models);
+  bind(
+      cv,
+      {.name = "r_lerpmove",
+       .flags = gc::kArchive,
+       .help = "Whether what moves (players, monsters, missiles, doors and lifts, your own eye) is "
+               "drawn between the frames it is sent in, in your own game, on a server joined, in a "
+               "demo and on TV alike.",
+       .kind = gc::CvarKind::integer,
+       .min = 0,
+       .max = 2,
+       .values = "0: where each frame puts them; 1: straight between frames, a monster's strides "
+                 "over their time; 2: between frames with each move's speed carried on across "
+                 "them (the default)",
+       .related = "r_lerpmodels demo_speed"},
+      &picture.lerp_move);
+  // One setting in every mode: a joined server's spelling and a demo's are this one.
+  cv.add_synonym("cl_lerp", "r_lerpmove");
+  cv.add_synonym("demo_lerp", "r_lerpmove");
+  bind(cv,
+       {.name = "r_arrival",
+        .flags = gc::kArchive,
+        .help = "How strongly your own arrival, at a spawn or a teleporter's far end, tints "
+                "and streaks the edges of the view for a moment, with r_warps on in the "
+                "modern look.",
+        .min = 0,
+        .max = 1,
+        .values = "0: none; 0..1: that strength (1 the default)"},
+       &picture.arrival);
+  bind(cv,
+       {.name = "r_bubbles_share",
+        .flags = gc::kArchive,
+        .help = "The share of the bubbles rising under water that is drawn, in either look.",
+        .min = 0,
+        .max = 1,
+        .values = "0: none; 0..1: that share, 1 every one the game blows (0.3 the default)"},
+       &picture.bubbles_share);
+  bind(cv,
+       {.name = "r_blood_time",
+        .flags = gc::kArchive,
+        .help = "How long blood stays on the walls and the floors with r_blood on, darkening "
+                "as it dries.",
+        .min = 0,
+        .max = 3600,
+        .values = "0: until newer marks need its place; 1..3600: that many seconds, drying in "
+                  "the first half and fading at the end (120 the default)"},
+       &picture.blood_time);
+  bind(cv,
+       {.name = "r_blood_reflect",
+        .flags = gc::kArchive,
+        .help = "How strongly wet pools of blood mirror the room, with r_blood and "
+                "r_reflections on.",
+        .min = 0,
+        .max = 2,
+        .values = "0: no reflections; 0..2: that share of what the wet blood's gloss and the "
+                  "angle give, a dried pool mirroring nothing at any strength (1 the default)"},
+       &picture.blood_reflect);
+  bind(cv,
+       {.name = "r_ao_radius",
+        .flags = gc::kArchive,
+        .help = "How far a wall, a step or a figure still darkens the surface beside it, with "
+                "r_ao on.",
+        .min = 8,
+        .max = 256,
+        .values = "8..256: that many units (48 the default, about a crate's width)"},
+       &picture.ao_radius);
+  bind(cv,
+       {.name = "r_ao_strength",
+        .flags = gc::kArchive,
+        .help = "How dark the closed corners and the floor under figures grow, with r_ao on.",
+        .min = 0,
+        .max = 1,
+        .values = "0: no darkening; 0..1: that share of the light a closed corner loses (0.8 the "
+                  "default)"},
+       &picture.ao_strength);
+  bind(cv,
+       {.name = "r_blood_amount",
+        .flags = gc::kArchive,
+        .help = "How much bodies bleed with r_blood on: the spray, the splashes and pools, the "
+                "stains on the body and its drips.",
+        .min = 0,
+        .max = 3,
+        .values = "0: no blood; 0..3: that much of it, more drops, bigger splashes, pools and "
+                  "stains (1 the default)"},
+       &picture.blood_amount);
+  bind(cv,
+       {.name = "r_particles_scale",
+        .flags = gc::kArchive,
+        .help = "How large the specks the effects throw are: blood, sparks, where a shot or a "
+                "nail hits, trails.",
+        .min = 0.25,
+        .max = 8,
+        .values = "1: their own size (the default); 0.25..8: that many times it (2 or 3 shows "
+                  "plainly where a shot lands)"},
+       &picture.particle_scale);
+  bind(cv,
+       {.name = "r_scale",
+        .flags = gc::kArchive,
+        .help = "The size the 3D picture is drawn at against the window's; under 1 it is drawn "
+                "smaller, smoothed over time and upscaled, faster and a little softer.",
+        .min = 0.25,
+        .max = 1,
+        .values = "1: the window's size (the default); 0.5: half of it a side, a quarter of the "
+                  "pixels; 0.25: a quarter a side (any other value draws at the nearest of these)"},
+       &picture.render_scale);
+  bind(
+      cv,
+      {.name = "r_scale_sharpen",
+       .flags = gc::kArchive,
+       .help = "How much the picture is sharpened after it is smoothed and upscaled (r_scale under "
+               "1, r_scale_smooth 1 to 3), most "
+               "where it is flat and least at edges already sharp.",
+       .min = 0,
+       .max = 1,
+       .values = "0.5: about the detail r_scale 1 shows (the default); 0: none; 1: the most"},
+      &picture.scale_sharpen);
+  bind(cv,
+       {.name = "r_scale_smooth",
+        .flags = gc::kArchive,
+        .help =
+            "With r_scale under 1, how the smaller picture is enlarged to the window: each of "
+            "its pixels a crisp square, smoothed over time, sharpened along its edges, or rebuilt "
+            "over time with locks on fine detail.",
+        .kind = gc::CvarKind::integer,
+        .min = 0,
+        .max = 3,
+        .values = "0: crisp squares (the default); 1: smoothed over time and sharpened; 2: each "
+                  "frame enlarged along its edges and sharpened (FSR 1); 3: rebuilt over time "
+                  "with fine detail held and sharpened (FSR 2)"},
+       &picture.scale_smooth);
+  bind(cv,
+       {.name = "r_water_specks",
+        .flags = gc::kArchive,
+        .help = "How many specks float in the water round you while you swim under it in the "
+                "modern look.",
+        .min = 0,
+        .max = 1,
+        .values = "0: none (the default); 0..1: that share of the water's own"},
+       &picture.water_specks);
+  bind(cv,
+       {.name = "r_slime_glow",
+        .help = "How much the slime's green glow lights the walls round it in the modern look.",
+        .min = 0,
+        .max = 4,
+        .values = "0: none; 0..4: that strength (1 the default)"},
+       &picture.slime_glow);
+  bind(cv,
+       {.name = "r_slime_fumes",
+        .help = "How high the fumes stand over the slime in the modern look.",
+        .min = 0,
+        .max = 4,
+        .values = "0: none; 0..4: that many times the default (1)",
+        .related = "r_slime_glow"},
+       &picture.slime_fumes);
+  bind(cv,
+       {.name = "r_glow_strength",
+        .flags = gc::kArchive,
+        .help = "How bright the glowing parts of the walls, windows and lamps' panels, are in "
+                "the modern look.",
+        .min = 0,
+        .max = 2,
+        .values = "0: unlit; 0..2: that many times as the classic draws them (0.6 the default)"},
+       &picture.glow);
+  bind(cv,
+       {.name = "r_fire_glow",
+        .flags = gc::kArchive,
+        .help = "How bright the torches', braziers' and bonfires' flames burn in the modern look.",
+        .min = 0,
+        .max = 4,
+        .values = "0: unlit; 0..4: that many times as made (1 the default)"},
+       &picture.fire_glow);
+  bind(cv,
+       {.name = "r_fill_shadows",
+        .flags = gc::kArchive,
+        .help = "Whether every map light throws a figure's shadow, the unseen fill lights too.",
+        .min = 0,
+        .max = 1,
+        .values =
+            "0: only lights whose source shows, flames, globes and lamps at their glowing fittings "
+            "(the default); 1: every light, and a figure darkens the light bounced round him",
+        .related = "r_dynamic"},
+       &picture.fill_shadows);
+  bind(cv,
+       {.name = "r_shadows_lights",
+        .flags = gc::kArchive,
+        .help = "How many lights throw the figures' shadows at once, the ones that light them "
+                "most, with r_shadows_live at medium or high.",
+        .min = 1,
+        .max = ba::kCasterLights,
+        .values = "1..16: that many lights, the farthest left out first (12 the default)",
+        .related = "r_shadows_moving r_shadows_live_quality"},
+       &picture.shadows_lights);
+  bind(cv,
+       {.name = "r_shadows_moving",
+        .flags = gc::kArchive,
+        .help = "How many moving lights, a muzzle flash, a blast or a fireball going by, throw "
+                "the map's own shadows too, with r_shadows_live at medium or high.",
+        .min = 0,
+        .max = kMostMovingShadows,
+        .values = "0: none, each lights through the walls as the classic's did; 1..4: the nearest "
+                  "that many (2 the default)",
+        .related = "r_shadows_lights r_shadows_live_quality"},
+       &picture.shadows_moving);
+  bind(cv,
+       {.name = "r_raytrace",
+        .flags = gc::kArchive,
+        .help = "Whether the modern look finds its shadows by tracing rays through the map and "
+                "the figures: every light casts, the moving ones too, and the corners' shade "
+                "(r_ao) is traced as well; at 2 the shiny floors also mirror what is off screen. "
+                "Costly on a slow graphics card.",
+        .min = 0,
+        .max = 2,
+        .values = "0: off, the shadow maps (the default); 1: traced shadows and shade; "
+                  "2: reflections traced too",
+        .related = "r_raytrace_rays r_shadows_live r_ao"},
+       &picture.raytrace);
+  bind(cv,
+       {.name = "r_raytrace_rays",
+        .flags = gc::kArchive,
+        .help = "How many rays each spot on screen sends toward each light with r_raytrace on: "
+                "more make the soft edges of the shadows smoother and cost more.",
+        .min = 1,
+        .max = 8,
+        .values = "1..8: that many rays (2 the default)",
+        .related = "r_raytrace"},
+       &picture.raytrace_rays);
+  bind(cv,
+       {.name = "r_reflections_strength",
+        .flags = gc::kArchive,
+        .help = "How strongly shiny floors mirror the room, with r_reflections on.",
+        .min = 0,
+        .max = 2,
+        .values = "0: no reflections; 0..2: that share of what the floor's gloss and the angle "
+                  "give, rough stone and metal mirroring nothing at any strength (0.1 the "
+                  "default, a hint of the room)"},
+       &picture.reflect);
+  bind(cv,
+       {.name = "r_reflections_probe",
+        .flags = gc::kArchive,
+        .help = "Whether reflections keep what lies outside the screen, with r_reflections on.",
+        .min = 0,
+        .max = 1,
+        .values = "0: shiny floors, wet blood and water mirror only what is on the screen, the "
+                  "reflection fading as the view turns away (the default); 1: the room round "
+                  "the eye is drawn six more times a frame, small, and fills in the rest"},
+       &picture.reflect_probe);
+  bind(cv,
+       {.name = "r_fire_speed",
+        .flags = gc::kArchive,
+        .help = "How fast the torches', braziers' and bonfires' flames puff, churn and flicker "
+                "in the modern look.",
+        .min = 0,
+        .max = 2,
+        .values = "0: frozen; 0..2: that many times a real fire's of their size, a torch "
+                  "puffing about three times a second (1 the default)"},
+       &picture.fire_pace);
+  bind(cv,
+       {.name = "r_water_speed",
+        .flags = gc::kArchive,
+        .help = "How fast the pools' water moves, its swell, chop and ripples, in the modern look.",
+        .min = 0,
+        .max = 2,
+        .values = "0: still; 0..2: that many times a real water's (0.7 the default)"},
+       &picture.water_pace);
+  bind(cv,
+       {.name = "r_farland",
+        .help = "The land round the map seen over its walls from high up.",
+        .kind = gc::CvarKind::text,
+        .values = "auto: one to suit the map's sky (the default); off: none; alps: alpine "
+                  "peaks; fjord: a fjord; highlands: highlands; winter: a winter land; "
+                  "dolomites: dolomites; sierra: a sierra; volcano: volcanoes; arctic: arctic "
+                  "ice; xeno: an alien land; ember: an ember land; rime: a rime land"},
+       &picture.far_land);
+  bind(cv,
+       {.name = "r_skyname",
+        .flags = gc::kArchive,
+        .help = "A sky box drawn through every map's sky in place of the map's own.",
+        .kind = gc::CvarKind::text,
+        .values = "\"\": each map's own sky (the default); TEXT: the sky box of that name, "
+                  "its six pictures under env/ or gfx/env/",
+        .related = "sky r_skyfog"},
+       &picture.sky_name);
+  bind(cv,
+       {.name = "r_texturemode",
+        .flags = gc::kArchive,
+        .help = "How the walls' textures are smoothed.",
+        .kind = gc::CvarKind::text,
+        .values = "\"\": as the look draws them (the default); TEXT: GL_NEAREST and the other "
+                  "nearest modes for crisp square texels, GL_LINEAR_MIPMAP_LINEAR and the other "
+                  "linear modes for smooth ones",
+        .related = "r_anisotropy r_picmip"},
+       &picture.texture_mode);
+  detail::look::add_world_cvars(con, picture);
+}
+
+}  // namespace ge::classic::look

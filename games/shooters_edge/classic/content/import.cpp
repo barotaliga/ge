@@ -1,7 +1,8 @@
-// A classic game copied into its data folder (import.hpp).
+// A classic game taken into the data folder (import.hpp): its packs, music and words copied from
+// what was opened, what was taken before remembered, nothing taken twice.
 //
-// ge:summary Walks a folder or disc image, finds the game, copies its files and music into data/
-// ge:keywords import copy install data-folder disc image music steam volumes
+// ge:summary A classic game imported: packs, music and words copied into the data folder, once
+// ge:keywords import import_game taken-before taken.txt music packs data-folder
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_import_test.cpp
 #include "shooters_edge/classic/content/import.hpp"
@@ -22,12 +23,15 @@
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zip.hpp"
+#include "shooters_edge/classic/content/import_internal.hpp"
 
 namespace ge::classic::content {
 
 namespace fs = std::filesystem;
 
-namespace {
+using namespace detail::content_import;
+
+namespace detail::content_import {
 
 std::string lower(std::string_view s) {
   std::string o(s);
@@ -73,8 +77,6 @@ bool write_whole(const fs::path& p, std::span<const uint8_t> bytes, std::string*
   return true;
 }
 
-size_t depth(std::string_view p) { return size_t(std::count(p.begin(), p.end(), '/')); }
-
 std::string parent_of(std::string_view p) {
   const size_t s = p.rfind('/');
   return s == std::string_view::npos ? "" : std::string(p.substr(0, s));
@@ -89,16 +91,17 @@ std::string ext_of(std::string_view p) {
   return lower(fs::path(std::string(p)).extension().string());
 }
 
-// A file's size and last write time, as a disc image's or an archive's stamp.
-std::string stamp_of(const std::string& path) {
-  std::error_code ec;
-  return std::to_string(static_cast<unsigned long long>(fs::file_size(path, ec))) + " " +
-         std::to_string(
-             static_cast<long long>(fs::last_write_time(path, ec).time_since_epoch().count()));
+bool base_like(std::string_view folder) {
+  for (const classic::content::Profile& p : classic::content::kProfiles)
+    if (folder == lower(p.base_dir) ||
+        (!p.multiplayer_dir.empty() && folder == lower(p.multiplayer_dir)))
+      return true;
+  return false;
 }
 
-// The largest release archive read whole into memory: past any game's zip or 7z of its disc.
-constexpr uint64_t kArchiveLimit = uint64_t(1) << 31;
+}  // namespace detail::content_import
+
+namespace {
 
 // The release's words by key, as the game reads them (files.cpp `localized_text`).
 constexpr std::string_view kWordsFile = "localization/loc_english.txt";
@@ -131,33 +134,6 @@ bool numbered_pack(const classic::content::Profile& game, std::string_view name)
 bool music_folder(std::string_view name) {
   const std::string f = lower(name);
   return f == "music" || f == "cdtracks" || f == "soundtrack";
-}
-
-// An installer's LHA archives in the tree, their files joined to it under the archive's folder.
-void open_installers(Tree* t) {
-  std::vector<TreeFile> added;
-  for (const TreeFile& f : t->files) {
-    const std::string n = lower(last_part(f.path));
-    const bool named = n.rfind("resource.", 0) == 0 || n.ends_with(".lha") || n.ends_with(".lzh");
-    if (!named || f.size > (uint64_t(400) << 20)) continue;
-    auto bytes = std::make_shared<std::vector<uint8_t>>();
-    std::string error;
-    std::vector<vfs::LhaEntry> entries;
-    if (!f.read(bytes.get(), &error) || !vfs::read_lha(*bytes, &entries, &error)) continue;
-    const std::string at = parent_of(f.path);
-    for (const vfs::LhaEntry& e : entries) {
-      if (e.method == 'd') continue;
-      std::string name = e.name;
-      std::replace(name.begin(), name.end(), '\\', '/');
-      added.push_back({at.empty() ? name : std::string(at).append("/").append(name), e.size, 0,
-                       // A reader that throws (out of memory) ends the import.
-                       // NOLINTNEXTLINE(bugprone-exception-escape)
-                       [bytes, e](std::vector<uint8_t>* out, std::string* err) {
-                         return vfs::lha_unpack(*bytes, e, out, err);
-                       }});
-    }
-  }
-  t->files.insert(t->files.end(), added.begin(), added.end());
 }
 
 bool same_file(const fs::path& p, std::span<const uint8_t> bytes) {
@@ -264,288 +240,7 @@ void write_taken(const fs::path& dir, const std::string& from, const std::string
               std::span(reinterpret_cast<const uint8_t*>(text.data()), text.size()), &error);
 }
 
-// A release zip listed: its entries read out of it on demand, the archive held in memory.
-bool open_zip(const std::string& path, Tree* out, std::string* error) {
-  std::error_code ec;
-  if (fs::file_size(path, ec) > kArchiveLimit) {
-    *error = path + " is larger than a zip this reads whole (2 GiB); unpack it and give its folder";
-    return false;
-  }
-  auto bytes = std::make_shared<std::vector<uint8_t>>();
-  if (!read_whole(path, bytes.get(), error)) return false;
-  vfs::Zip zip;
-  std::string why;
-  if (!vfs::read_zip(*bytes, &zip, &why)) {
-    *error = path + " is not a zip this reads (" + why + "); unpack it and give its folder";
-    return false;
-  }
-  for (const vfs::ZipEntry& e : zip.entries) {
-    std::string name = e.name;
-    std::replace(name.begin(), name.end(), '\\', '/');
-    if (name.empty() || name.back() == '/') continue;
-    // A reader that throws (out of memory) ends the import.
-    // NOLINTNEXTLINE(bugprone-exception-escape)
-    out->files.push_back({name, e.size, 0, [bytes, e](std::vector<uint8_t>* b, std::string* err) {
-                            return vfs::zip_unpack(*bytes, e, b, err);
-                          }});
-  }
-  out->image_stamp = stamp_of(path);
-  return true;
-}
-
-// A disc image read from the tree at `path`.
-bool open_image(const std::string& path, Tree* out, std::string* error) {
-  auto disc = std::make_shared<vfs::Disc>();
-  if (!vfs::open_disc(path, disc.get(), error)) return false;
-  for (const vfs::DiscFile& f : disc->files) {
-    // A reader that throws (out of memory) ends the import.
-    // NOLINTNEXTLINE(bugprone-exception-escape)
-    out->files.push_back({f.path, f.size, 0, [disc, f](std::vector<uint8_t>* b, std::string* e) {
-                            return disc->read_file(f, b, e);
-                          }});
-  }
-  out->disc = disc;
-  return true;
-}
-
-// The one disc image a 7z holds, unpacked into `scratch` and read as the tree.
-bool open_seven(const std::string& path, const std::string& scratch, Tree* out,
-                std::string* error) {
-  std::error_code ec;
-  if (scratch.empty()) {
-    *error = path + " is a 7z; give a folder to unpack its disc image into, or unpack it yourself";
-    return false;
-  }
-  if (fs::file_size(path, ec) > kArchiveLimit) {
-    *error = path + " is larger than a 7z this reads whole (2 GiB); unpack it and give its image";
-    return false;
-  }
-  std::vector<uint8_t> bytes;
-  if (!read_whole(path, &bytes, error)) return false;
-  vfs::Unpacked one;
-  std::string why;
-  const auto image = [](std::string_view name) {
-    const std::string e = ext_of(name);
-    return e == ".mdf" || e == ".iso" || e == ".img" || e == ".bin";
-  };
-  if (!vfs::unpack_one(std::move(bytes), one, why, image)) {
-    *error = "no one disc image to read in " + path + " (" + why +
-             "); unpack it and give the game's folder or its image";
-    return false;
-  }
-  const fs::path to = fs::path(scratch) / ("unpacked" + ext_of(one.name));
-  if (!write_whole(to, one.bytes, error)) return false;
-  out->unpacked = to.string();
-  return open_image(to.string(), out, error);
-}
-
-// Whether `name` (lower case) is the first numbered pack of a game with mission packs
-// ("pak0.pak"; Quake III Arena's "pak0.pk3").
-bool first_pack_name(std::string_view name) {
-  for (const classic::content::Profile& p : classic::content::kProfiles)
-    if (!p.packs.empty() && name == lower(classic::content::pack_name(p, 0))) return true;
-  return false;
-}
-
-// Whether the folder `l` (lower case, ending in '/') is a base or multiplayer folder of a profile.
-bool base_like(std::string_view folder) {
-  for (const classic::content::Profile& p : classic::content::kProfiles)
-    if (folder == lower(p.base_dir) ||
-        (!p.multiplayer_dir.empty() && folder == lower(p.multiplayer_dir)))
-      return true;
-  return false;
-}
-
-// Whether `dir` lies inside the data folder (a pack there is taken in already).
-bool inside_data(const fs::path& dir, const std::string& data_root) {
-  if (data_root.empty()) return false;
-  std::error_code ec;
-  const std::string d = fs::weakly_canonical(dir, ec).generic_string();
-  const std::string r = fs::weakly_canonical(data_root, ec).generic_string();
-  return d == r || d.starts_with(r + "/");
-}
-
 }  // namespace
-
-bool open_tree(const std::string& path, Tree* out, std::string* error, const std::string& scratch) {
-  *out = Tree();
-  out->source = path;
-  std::error_code ec;
-  const std::string ext = ext_of(path);
-  if (fs::is_regular_file(path, ec) && vfs::is_disc_image(path)) {
-    if (!open_image(path, out, error)) return false;
-    out->image_stamp = stamp_of(path);
-  } else if (fs::is_regular_file(path, ec) && ext == ".zip") {
-    if (!open_zip(path, out, error)) return false;
-  } else if (fs::is_regular_file(path, ec) && ext == ".7z") {
-    if (!open_seven(path, scratch, out, error)) return false;
-    out->image_stamp = stamp_of(path);
-  } else if (fs::is_directory(path, ec)) {
-    const fs::path top(path);
-    for (auto it = fs::recursive_directory_iterator(
-             top, fs::directory_options::skip_permission_denied, ec);
-         it != fs::recursive_directory_iterator(); it.increment(ec)) {
-      if (ec) break;
-      if (it.depth() >= 6) it.disable_recursion_pending();
-      if (!it->is_regular_file(ec)) continue;
-      const fs::path p = it->path();
-      out->files.push_back(
-          {p.lexically_relative(top).generic_string(), it->file_size(ec),
-           static_cast<int64_t>(it->last_write_time(ec).time_since_epoch().count()),
-           // A reader that throws (out of memory) ends the import.
-           // NOLINTNEXTLINE(bugprone-exception-escape)
-           [p](std::vector<uint8_t>* b, std::string* e) { return read_whole(p, b, e); }});
-    }
-  } else {
-    *error = "there is no folder, disc image or release archive at " + path +
-             "; give a game's folder, a mounted disc, its .iso, .cue or .mdf, or its .zip or .7z";
-    return false;
-  }
-  std::string prefix;
-  if (find_game(*out, &prefix) == nullptr) open_installers(out);
-  return true;
-}
-
-const classic::content::Profile* find_game(const Tree& tree, std::string* prefix) {
-  const classic::content::Profile* best = nullptr;
-  size_t best_depth = ~size_t(0);
-  for (const classic::content::Profile& p : classic::content::kProfiles) {
-    const std::string base = lower(p.base_dir) + "/";
-    const std::string firsts[] = {base + classic::content::pack_name(p, 0),
-                                  base + classic::content::zip_name(p, 0)};
-    for (const TreeFile& f : tree.files) {
-      const std::string l = lower(f.path);
-      for (const std::string& want : firsts) {
-        if (!l.ends_with(want)) continue;
-        const size_t at = l.size() - want.size();
-        if (at != 0 && l[at - 1] != '/') continue;
-        if (depth(l) < best_depth) {
-          best_depth = depth(l);
-          best = &p;
-          *prefix = f.path.substr(0, at);
-        }
-      }
-    }
-  }
-  return best;
-}
-
-std::vector<FoundPack> find_packs(const Tree& tree, const classic::content::Profile* game,
-                                  const PackIdentifier& identify) {
-  std::vector<FoundPack> out;
-  const auto have = [&](const classic::content::MissionPack* m) {
-    return std::any_of(out.begin(), out.end(), [&](const FoundPack& f) { return f.pack == m; });
-  };
-  std::set<std::string> folders;  // every folder in the tree, lower case, '/' at the end
-  for (const TreeFile& f : tree.files) {
-    std::string d = lower(parent_of(f.path));
-    while (!d.empty()) {
-      if (!folders.insert(d + "/").second) break;
-      d = parent_of(d);
-    }
-  }
-  std::vector<const TreeFile*> unnamed;  // first packs in no pack's folder
-  struct Undecided {
-    std::vector<std::pair<const classic::content::Profile*, const classic::content::MissionPack*>>
-        by;
-    std::string root;
-  };
-  std::vector<Undecided> undecided;  // in a folder two games' packs are named, neither told apart
-  for (const TreeFile& f : tree.files) {
-    const std::string l = lower(f.path);
-    const std::string name = last_part(l);
-    std::string folder = last_part(parent_of(l));
-    if (folder.empty()) {  // the pack's own folder pointed at: its name is the source's
-      std::string src = fs::path(tree.source).generic_string();
-      while (!src.empty() && src.back() == '/') src.pop_back();
-      folder = lower(last_part(src));
-    }
-    if (!first_pack_name(name) || base_like(folder)) continue;
-    // In a folder named after a pack: the game whose pack it is, told by the base folder beside
-    // it, then by its digest, then by the one game with a pack of that name.
-    std::vector<std::pair<const classic::content::Profile*, const classic::content::MissionPack*>>
-        by;
-    for (const classic::content::Profile& p : classic::content::kProfiles)
-      if (const auto* m = classic::content::find_pack(p, folder);
-          m != nullptr && name == lower(classic::content::pack_name(p, 0)))
-        by.emplace_back(&p, m);
-    if (by.empty()) {
-      unnamed.push_back(&f);
-      continue;
-    }
-    const std::string above = parent_of(parent_of(l));
-    const std::string up = above.empty() ? "" : above + "/";
-    const classic::content::Profile* pick = nullptr;
-    const classic::content::MissionPack* pack = nullptr;
-    for (const auto& [p, m] : by) {
-      if (folders.contains(up + lower(p->base_dir) + "/") || (game == p && by.size() > 1)) {
-        pick = p;
-        pack = m;
-        break;
-      }
-    }
-    if (pick == nullptr && by.size() > 1) {
-      std::vector<uint8_t> bytes;
-      std::string why;
-      if (f.read(&bytes, &why)) {
-        const classic::content::Profile* g = nullptr;
-        if (const auto* m = identify(bytes.size(), assets::sha256_hex(bytes), &g)) {
-          pick = g;
-          pack = m;
-        }
-      }
-    }
-    if (pick == nullptr && by.size() == 1) {
-      pick = by[0].first;
-      pack = by[0].second;
-    }
-    const std::string root = parent_of(l);
-    if (pick == nullptr) undecided.push_back({std::move(by), root.empty() ? "" : root + "/"});
-    if (pick == nullptr || have(pack)) continue;
-    out.push_back({pick, pack, root.empty() ? "" : root + "/", "", "", "", true});
-  }
-  // A pack two games name alike with neither base folder beside it and an unknown digest (the
-  // Quake packs' disc, its second pack patched): the game of the other packs beside it, when they
-  // all agree on one.
-  const classic::content::Profile* beside = nullptr;
-  bool agreed = !out.empty();
-  for (const FoundPack& f : out) {
-    agreed = agreed && (beside == nullptr || beside == f.game);
-    beside = f.game;
-  }
-  for (const Undecided& u : undecided) {
-    if (!agreed) break;
-    for (const auto& [p, m] : u.by)
-      if (p == beside && !have(m)) out.push_back({p, m, u.root, "", "", "", true});
-  }
-  // Under another folder's name (a disc's `Data/all/pak0.pak`): known by its digest, its other
-  // files from the shallowest folder named after it, its patches to the base game from a
-  // `patch/<base folder>/` folder.
-  for (const TreeFile* f : unnamed) {
-    if (f->size > kArchiveLimit) continue;
-    std::vector<uint8_t> bytes;
-    std::string why;
-    if (!f->read(&bytes, &why)) continue;
-    const classic::content::Profile* g = nullptr;
-    const classic::content::MissionPack* m = identify(bytes.size(), assets::sha256_hex(bytes), &g);
-    if (m == nullptr || have(m)) continue;
-    FoundPack found{g, m, "", f->path, "", "", false};
-    for (const std::string& d : folders) {
-      const std::string name = last_part(d.substr(0, d.size() - 1));
-      if (name == m->folder && (found.loose.empty() || depth(d) < depth(found.loose)))
-        found.loose = d;
-      const std::string patch = "patch/" + lower(g->base_dir) + "/";
-      if (d.ends_with(patch) && (d.size() == patch.size() || d[d.size() - patch.size() - 1] == '/'))
-        found.patch = d;
-    }
-    out.push_back(found);
-  }
-  if (game != nullptr)
-    out.erase(
-        std::remove_if(out.begin(), out.end(), [&](const FoundPack& f) { return f.game != game; }),
-        out.end());
-  return out;
-}
 
 bool import_game(const std::string& from, const std::string& data_root, ImportReport* out,
                  std::string* error, const ImportOptions& opts) {
@@ -835,198 +530,6 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   }
   write_taken(dir, from, print, true, *out);
   return true;
-}
-
-std::vector<Offer> find_offers(const std::vector<std::string>& roots,
-                               const std::string& data_root) {
-  std::vector<Offer> out;
-  std::error_code ec;
-  // The sources games were taken in from look for packs too: a pack beside a base game taken in
-  // before packs were known.
-  std::vector<std::string> all = roots;
-  for (const classic::content::Profile& g : classic::content::kProfiles) {
-    const fs::path dir = fs::path(data_root) / std::string(g.id);
-    for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
-      const std::string n = e.path().filename().string();
-      if (!n.starts_with("taken") || !n.ends_with(".txt")) continue;
-      std::ifstream in(e.path());
-      for (std::string line; std::getline(in, line);)
-        if (line.starts_with("source ") && fs::is_directory(line.substr(7), ec) &&
-            std::find(all.begin(), all.end(), line.substr(7)) == all.end())
-          all.push_back(line.substr(7));
-    }
-  }
-  const auto taken = [&](const classic::content::Profile& g,
-                         const classic::content::MissionPack& m) {
-    return fs::is_regular_file(fs::path(data_root) / std::string(g.id) / std::string(m.folder) /
-                                   classic::content::pack_name(g, 0),
-                               ec);
-  };
-  const auto offered = [&](const classic::content::MissionPack* m) {
-    return std::any_of(out.begin(), out.end(), [&](const Offer& o) { return o.pack == m; });
-  };
-  const auto child = [&](const fs::path& dir, std::string_view name) {
-    for (const fs::directory_entry& e : fs::directory_iterator(dir, ec))
-      if (lower(e.path().filename().string()) == name) return e.path();
-    return fs::path();
-  };
-  // A disc image or a zip that holds a pack: its listing read by seeks, never the whole file.
-  using Listed = std::vector<std::pair<std::string, uint64_t>>;
-  const auto offer_listed = [&](const fs::path& file, const Listed& names) {
-    const auto has_folder = [&](std::string_view folder) {
-      const std::string seg = "/" + lower(folder) + "/";
-      return std::any_of(names.begin(), names.end(), [&](const auto& n) {
-        return ("/" + lower(n.first)).find(seg) != std::string::npos;
-      });
-    };
-    for (const auto& [n, size] : names) {
-      const std::string l = lower(n);
-      const std::string folder = last_part(parent_of(l));
-      for (const classic::content::Profile& g : classic::content::kProfiles) {
-        if (last_part(l) != lower(classic::content::pack_name(g, 0))) continue;
-        bool other_base = false;
-        for (const classic::content::Profile& o : classic::content::kProfiles)
-          other_base = other_base || (&o != &g && has_folder(o.base_dir));
-        const bool named_here = !other_base || has_folder(g.base_dir);
-        for (const classic::content::MissionPack& m : g.packs) {
-          if (size != m.size && (folder != lower(m.folder) || !named_here)) continue;
-          if (offered(&m) || taken(g, m)) continue;
-          out.push_back({file.string(), &g, &m});
-        }
-      }
-    }
-  };
-  const auto look_inside = [&](const fs::path& file) {
-    const std::string e = lower(file.extension().string());
-    Listed names;
-    std::string why;
-    if (e == ".zip") {
-      std::vector<vfs::ZipEntry> entries;
-      if (!vfs::list_zip_file(file.string(), &entries, &why)) return;
-      for (const vfs::ZipEntry& z : entries) {
-        std::string n = z.name;
-        std::replace(n.begin(), n.end(), '\\', '/');
-        names.emplace_back(std::move(n), z.size);
-      }
-    } else {
-      // A track's .bin beside its cue sheet is read through the sheet.
-      if (e == ".bin" && fs::exists(fs::path(file).replace_extension(".cue"), ec)) return;
-      vfs::Disc disc;
-      if (!vfs::open_disc(file.string(), &disc, &why)) return;
-      for (const vfs::DiscFile& f : disc.files) names.emplace_back(f.path, f.size);
-    }
-    offer_listed(file, names);
-  };
-  int seen = 0, looked = 0;
-  for (const std::string& r : all) {
-    const fs::path root(r);
-    if (!data_root.empty() && fs::weakly_canonical(root, ec) == fs::weakly_canonical(data_root, ec))
-      continue;
-    for (auto it = fs::recursive_directory_iterator(
-             root, fs::directory_options::skip_permission_denied, ec);
-         it != fs::recursive_directory_iterator() && seen < kOfferFolders; it.increment(ec)) {
-      if (ec) break;
-      if (it.depth() >= 3) it.disable_recursion_pending();
-      if (it->is_regular_file(ec)) {
-        const std::string e = lower(it->path().extension().string());
-        if ((e == ".zip" || vfs::is_disc_image(it->path().string())) &&
-            it->file_size(ec) >= kOfferImageBytes && looked < kOfferImages &&
-            !inside_data(it->path().parent_path(), data_root)) {
-          looked++;
-          look_inside(it->path());
-        }
-        continue;
-      }
-      if (!it->is_directory(ec)) continue;
-      seen++;
-      const fs::path dir = it->path();
-      const std::string name = lower(dir.filename().string());
-      if (!inside_data(dir, data_root)) {
-        for (const classic::content::Profile& g : classic::content::kProfiles) {
-          const classic::content::MissionPack* m = classic::content::find_pack(g, name);
-          if (m == nullptr || offered(m) || taken(g, *m)) continue;
-          const fs::path held = child(dir, classic::content::pack_name(g, 0));
-          if (held.empty()) continue;
-          // Two games name a pack's folder alike (rogue): a first pack the size of another
-          // game's known release is that one, not this game's.
-          const uint64_t held_size = fs::file_size(held, ec);
-          bool known_other = false;
-          for (const classic::content::Profile& o : classic::content::kProfiles)
-            for (const classic::content::MissionPack& p : o.packs)
-              known_other = known_other || (&p != m && held_size != m->size && p.size == held_size);
-          if (known_other) continue;
-          // The pack beside this game's base folder: the install; another game's base folder
-          // beside it: not this game's pack.
-          const bool with_base = !child(dir.parent_path(), lower(g.base_dir)).empty();
-          bool other_base = false;
-          for (const classic::content::Profile& o : classic::content::kProfiles)
-            other_base =
-                other_base || (&o != &g && !child(dir.parent_path(), lower(o.base_dir)).empty());
-          if (other_base && !with_base) continue;
-          out.push_back({(with_base ? dir.parent_path() : dir).string(), &g, m});
-        }
-        for (const classic::content::Profile& g : classic::content::kProfiles)
-          for (const classic::content::MissionPack& m : g.packs) {
-            const fs::path first = child(dir, classic::content::pack_name(g, 0));
-            const uint64_t size = first.empty() ? 0 : fs::file_size(first, ec);
-            if (size != m.size || offered(&m) || taken(g, m) || base_like(name)) continue;
-            fs::path top = dir;  // the folder under the root that holds it
-            while (top.has_parent_path() && top.parent_path() != root && top != root)
-              top = top.parent_path();
-            out.push_back({top.string(), &g, &m});
-          }
-      }
-    }
-  }
-  return out;
-}
-
-std::vector<std::string> store_folders() {
-  std::vector<fs::path> roots, out;
-  const char* home = std::getenv("HOME");
-  const fs::path h = home != nullptr ? fs::path(home) : fs::path();
-  std::vector<fs::path> steam;
-  if (!h.empty()) {
-    steam.push_back(h / "Library/Application Support/Steam");
-    steam.push_back(h / ".steam/steam");
-    steam.push_back(h / ".local/share/Steam");
-  }
-  steam.push_back("C:/Program Files (x86)/Steam");
-  std::error_code ec;
-  for (const fs::path& s : steam) {
-    if (!fs::is_directory(s / "steamapps", ec)) continue;
-    roots.push_back(s / "steamapps/common");
-    // The other libraries: each `"path"  "<folder>"` line of libraryfolders.vdf.
-    std::ifstream vdf(s / "steamapps/libraryfolders.vdf");
-    for (std::string line; std::getline(vdf, line);) {
-      const size_t k = line.find("\"path\"");
-      if (k == std::string::npos) continue;
-      const size_t a = line.find('"', k + 6),
-                   b = a == std::string::npos ? a : line.find('"', a + 1);
-      if (b == std::string::npos) continue;
-      std::string p = line.substr(a + 1, b - a - 1);
-      for (size_t at; (at = p.find("\\\\")) != std::string::npos;) p.replace(at, 2, "/");
-      roots.push_back(fs::path(p) / "steamapps/common");
-    }
-  }
-  roots.push_back("C:/GOG Games");
-  roots.push_back("C:/Program Files (x86)/GOG Galaxy/Games");
-  roots.push_back("/Volumes");
-  if (const char* user = std::getenv("USER"); user != nullptr) {
-    roots.push_back(fs::path("/media") / user);
-    roots.push_back(fs::path("/run/media") / user);
-  }
-#if defined(_WIN32)
-  for (char d = 'D'; d <= 'Z'; d++) roots.push_back(std::string(1, d) + ":/");
-#endif
-  std::set<std::string> seen;
-  std::vector<std::string> result;
-  for (const fs::path& r : roots) {
-    if (!fs::is_directory(r, ec)) continue;
-    const std::string s = fs::weakly_canonical(r, ec).generic_string();
-    if (seen.insert(s).second) result.push_back(s);
-  }
-  return result;
 }
 
 }  // namespace ge::classic::content
