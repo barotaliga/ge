@@ -428,7 +428,7 @@ All read unless marked.
 
 The checklist for our own server (the engine's referee in QuakeWorld's words,
 `games/shooters_edge/q1/net/qw_referee.hpp`, held by `tests/shooters_edge_qw_referee_test.cpp`).
-Statuses as in `q1-qw-ledger.md`: done, missing (rank 1 noticed at once, 2 sometimes, 3 rare),
+Statuses as in `q1-ledger-client.md`: done, missing (rank 1 noticed at once, 2 sometimes, 3 rare),
 not-taken (why named). Our own program runs these; a mod's program keeps its own admin.
 
 | Id | Item | Status | Ours | Rank |

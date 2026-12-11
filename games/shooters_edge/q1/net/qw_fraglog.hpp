@@ -6,7 +6,7 @@
 // passed since the last turnover and it holds a line; the last one filled is what the out-of-band
 // `log [<sequence>]` query answers with: "stdlog <sequence>", a newline, its lines and a zero byte,
 // or the one byte `m` when the asker has that sequence already or no file is open. Neither answer
-// carries the out-of-band marker. Facts: porting/shooters-edge/q1-qw-ledger.md S2 and S168.
+// carries the out-of-band marker. Facts: porting/shooters-edge/q1-ledger-server.md S2 and S168.
 //
 // ge:summary The classic endpoint's frag log: fraglogfile, the buffer and the `log` query
 // ge:keywords fraglogfile frag-log logfrag log-query stdlog frag_log qw_fraglog

@@ -14,4 +14,4 @@ switch is read in `worldspawn` BEFORE the map's entities spawn (item respawn tim
 `wait`, the triggers' sounds are decided at spawn). Things only the arena variant needs (a level
 exit's `map`, an intermission spot's `mangle`, a counter's `count`) go in `SE_ARENA_FIELDS`, not
 the common list, so the campaign's layout stays where it was. Work the gaps from the ledger
-(`porting/shooters-edge/q1-qw-ledger.md`): flip each row a PR fills, and recount.
+(`porting/shooters-edge/q1-ledger-*.md`): flip each row a PR fills, and recount.
