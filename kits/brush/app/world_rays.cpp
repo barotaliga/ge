@@ -107,8 +107,8 @@ int ray_bodies(std::span<const CasterBox> boxes, float (*rows)[4]) {
   int n = 0;
   for (const render::TraceBody& b : caster_bodies(boxes)) {
     if (n == kRayBodies) break;
-    float* a = rows[n * 2];
-    float* z = rows[n * 2 + 1];
+    float* a = rows[ptrdiff_t{n} * 2];
+    float* z = rows[(ptrdiff_t{n} * 2) + 1];
     a[0] = b.a[0], a[1] = b.a[1], a[2] = b.a[2], a[3] = b.radius;
     z[0] = b.b[0], z[1] = b.b[1], z[2] = b.b[2], z[3] = 0;
     ++n;
