@@ -624,6 +624,13 @@ void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
         host.console->execute("connect " + servers_.chosen());
       if (servers_.hide_on_join()) hide();  // sb_autohide
       return;
+    case ServersAction::door:
+      // A door drawn beside the list (SPECIFY, CREATE): the row of the page under it pressed.
+      cue(ui::MenuCue::enter);
+      in_servers_ = false;
+      refresh_main(host);
+      if (main_.focus(servers_.door())) pressed_.push_front(ui::MenuInput{.accept = true});
+      return;
     case ServersAction::none:
       return;
   }

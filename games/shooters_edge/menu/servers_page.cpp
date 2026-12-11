@@ -990,6 +990,12 @@ ServersAction ServersPage::input(const ui::MenuInput& given, bool refresh_key) {
         case ServersPress::ping:
           in.letter = 'p';
           break;
+        case ServersPress::specify:
+          door_ = "specify";
+          return ServersAction::door;
+        case ServersPress::create:
+          door_ = "host";
+          return ServersAction::door;
       }
       break;
     }
