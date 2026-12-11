@@ -194,4 +194,20 @@ SetupFigureBox setup_figure_box(const ge::ui::Page& page, const ClassicLayout& l
 // How many help pictures the art has (0: HELP is drawn as words).
 int help_pages(const ClassicArt& art);
 
+// A GAME'S OWN PAGE LAYOUTS IN THE CLASSIC LOOK (`MenuTable::classic_pages`): a game whose pages
+// stood each in a place of their own (Quake II's, q2/menu/q2_menu_look.hpp) draws them itself in
+// the classic set's pictures, over the game, and hands back the rows' boxes; a page it leaves
+// (false) is laid out and drawn above.
+struct ClassicPageFrame {
+  int width = 0, height = 0;  // the window, px
+  double t = 0;               // seconds on the clock, for what blinks and turns
+  double shown = 0;           // seconds the page up has been up
+  bool soft = false;          // the software renderer's look (`vid_ref soft`): dithered fades
+};
+struct ClassicPages {
+  // The page up drawn, `hits` filled index for index with its items (an empty box: not drawn).
+  bool (*draw)(ge::ui::DrawList& list, const ge::ui::Menu& menu, const ClassicArt& art,
+               const ClassicPageFrame& frame, std::vector<ge::ui::Rect>* hits);
+};
+
 }  // namespace shooters_edge::menu
