@@ -41,10 +41,10 @@
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/classic/protocol/stuff_filter.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/voice_out.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/voice_out.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "shooters_edge/q2/net/q2_native_ents.hpp"
@@ -330,7 +330,7 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   Q2News news;        // with `cfg.into`: what the window has not yet taken
 
   // Voice (Q2ClientConfig::voice).
-  client::VoiceOut voice;     // the frames cut and coded (client/voice_out.hpp)
+  VoiceOut voice;             // the frames cut and coded (net/voice_out.hpp)
   std::vector<float> speech;  // the voice it speaks, looped
   size_t speech_at = 0;
   bool mic_talking = false;      // live_mic: the talk key held

@@ -60,7 +60,27 @@ struct QwServer;
 // four-player match).
 inline constexpr int64_t kPackFlushBytes = int64_t{1} << 20;
 
+// A packet received at `time`: its channel header and its messages, each a span of the payload.
+// Voice messages are dropped from a plain recording (kept when `live`); own voice is appended to a
+// voice one. The game's own named effects are dropped unless `live`.
+struct ClientRecorder;
+void record_packet(ClientRecorder& r, double time, std::span<const uint8_t> header,
+                   std::span<const uint8_t> payload,
+                   std::span<const std::pair<size_t, size_t>> messages);
+// A command sent at `time`.
+void record_command(ClientRecorder& r, double time, const sh::MoveCmd& cmd);
+// The recorder's own voice, as the server would have sent it: `slot` the recorder's.
+void record_own_voice(ClientRecorder& r, int slot, const ClcMsg& m);
+
+// What a client records through: the calls below, kept on the recorder so the client
+// (qw_client.hpp) calls them through it and links no recording code of its own: a program that
+// never records (the standalone bots) links none.
 struct ClientRecorder {
+  void (*on_packet)(ClientRecorder& r, double time, std::span<const uint8_t> header,
+                    std::span<const uint8_t> payload,
+                    std::span<const std::pair<size_t, size_t>> messages) = &record_packet;
+  void (*on_command)(ClientRecorder& r, double time, const sh::MoveCmd& cmd) = &record_command;
+  void (*on_own_voice)(ClientRecorder& r, int slot, const ClcMsg& m) = &record_own_voice;
   bool voice = false;  // the voice format: the header, voice kept, own voice spliced in
   // A recording our own reader reads at once (the remote view's), never a file: the game's own
   // named effects (svc ge_point, ge_trail) and the voices relayed kept, with no voice header and
@@ -80,16 +100,6 @@ struct ClientRecorder {
 void record_start(ClientRecorder& r, bool voice, int pack_level = 0);
 // The recording ended: a packed one's stream ended, its whole file in `bytes`.
 void record_stop(ClientRecorder& r);
-// A packet received at `time`: its channel header and its messages, each a span of the payload.
-// Voice messages are dropped from a plain recording (kept when `live`); own voice is appended to a
-// voice one. The game's own named effects are dropped unless `live`.
-void record_packet(ClientRecorder& r, double time, std::span<const uint8_t> header,
-                   std::span<const uint8_t> payload,
-                   std::span<const std::pair<size_t, size_t>> messages);
-// A command sent at `time`.
-void record_command(ClientRecorder& r, double time, const sh::MoveCmd& cmd);
-// The recorder's own voice, as the server would have sent it: `slot` the recorder's.
-void record_own_voice(ClientRecorder& r, int slot, const ClcMsg& m);
 
 struct MultiviewRecorder {
   bool voice = false;   // the voice format: the header and every voice relayed

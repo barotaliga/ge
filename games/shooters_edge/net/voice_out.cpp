@@ -3,11 +3,11 @@
 // ge:summary The voice message cut: frames gathered, encoded while talking, the sequence kept
 // ge:keywords voice voice-out microphone opus frame
 // ge:skill net audio shooter
-#include "shooters_edge/client/voice_out.hpp"
+#include "shooters_edge/net/voice_out.hpp"
 
 #include <string>
 
-namespace shooters_edge::client {
+namespace shooters_edge::net {
 
 bool voice_out_open(VoiceOut& v) {
   v.encoder = std::make_unique<ge::net::VoiceEncoder>();
@@ -55,4 +55,4 @@ void voice_out_said(std::vector<float>& mic, const std::vector<float>& speech, s
   }
 }
 
-}  // namespace shooters_edge::client
+}  // namespace shooters_edge::net

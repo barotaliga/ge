@@ -4,7 +4,7 @@
 // ge:keywords q2 broadcast chunk keyframe stream_add replay-v2 live
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_q2_tv_test.cpp
-#include "shooters_edge/q2/client/q2_tv.hpp"
+#include "shooters_edge/q2/net/q2_tv.hpp"
 
 #include <memory>
 #include <string>

@@ -105,6 +105,51 @@ endforeach()
 list(JOIN se_module_ids "," se_built_games)
 target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_built_games}")
 
+# EACH GAME'S NETWORK CLIENT ALONE (docs/goals/M100.md, M100b0): the client end of a game's
+# protocol (the handshake, the messages both ways, the moves, the downloads) with no window, HUD,
+# demo, voice route or server in it, so a program that only joins servers (the standalone bots,
+# `sebot`) links these and the engine's libraries. `shooters_edge_netbase` holds what the clients
+# and the server share (the map checksum's MD4, the voice frames out). The files are named here,
+# taken out of the libraries their folders glob into, and linked back into those
+# (`shooters_edge_server`, `shooters_edge_classic`); `se_netclient_probe` (net/netclient_probe.cpp)
+# links every built game's client with nothing else, so a client that reaches past its library
+# fails the build. Quake II's client reads the server's stream through its recording reader, so
+# its library waits for the readers to leave the shared client (M93d).
+add_library(shooters_edge_netbase STATIC ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
+                                         ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
+target_link_libraries(shooters_edge_netbase PUBLIC ge_core ge_net)
+target_include_directories(shooters_edge_netbase PUBLIC ${PROJECT_SOURCE_DIR}/games)
+set(se_netclient_q1 q1/net/qw_client q1/net/qw_client_downloads q1/net/qw_client_messages
+    q1/net/qw_client_signon q1/net/qw_checksum_table q1/net/qw_delta q1/net/qw_ext q1/net/qw_mapsum
+    q1/net/qw_native_ents q1/net/qw_svc q1/net/qw_wire)
+set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs q3/server/q3_bits q3/server/q3_channel
+    q3/server/q3_client_message q3/server/q3_oob q3/server/q3_server_message q3/server/q3_adaptive
+    q3/server/q3_delta)
+set(se_netclient_files ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
+set(se_netclients)
+foreach(id q1 q3)
+  if(NOT id IN_LIST se_module_ids)
+    continue()
+  endif()
+  set(files)
+  foreach(name IN LISTS se_netclient_${id})
+    list(APPEND files ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cpp)
+  endforeach()
+  list(APPEND se_netclient_files ${files})
+  add_library(shooters_edge_${id}_netclient STATIC ${files})
+  target_link_libraries(shooters_edge_${id}_netclient PUBLIC shooters_edge_netbase ge_classic ge_shooter
+                        ge_progs ge_forward ge_net ge_vfs)
+  list(APPEND se_netclients shooters_edge_${id}_netclient)
+  set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_${id}_netclient)
+endforeach()
+add_executable(se_netclient_probe net/netclient_probe.cpp)
+target_link_libraries(se_netclient_probe PRIVATE ${se_netclients} ge_flags)
+target_compile_definitions(se_netclient_probe PRIVATE
+                           $<$<TARGET_EXISTS:shooters_edge_q1_netclient>:SE_PROBE_Q1=1>
+                           $<$<TARGET_EXISTS:shooters_edge_q3_netclient>:SE_PROBE_Q3=1>)
+add_test(NAME se_netclient_probe COMMAND se_netclient_probe)
+
 # Its server (server/): the host that runs the classic loop on the run clock with its slots, the
 # bots' seam and the input log, and the mod server over it (the builtins, hooks and extension
 # fields a multiplayer mod calls, skill: progs), as a library the labs and the tests link (skill:
@@ -112,6 +157,7 @@ target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_
 file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp)
 se_module_sources(SHOOTERS_EDGE_SERVER_SOURCES server)
 se_drop_unbuilt(SHOOTERS_EDGE_SERVER_SOURCES)
+list(REMOVE_ITEM SHOOTERS_EDGE_SERVER_SOURCES ${se_netclient_files})
 # The game module tables' rows (server/game_module.hpp, net/net_module.hpp): one for each game
 # SE_GAMES builds (every game when it is not set) that has a row in the layer,
 # `<id>/<layer>/<id>_module.cpp` defining `<id>_<table>`, written into <table>s.cpp at configure time.
@@ -137,7 +183,8 @@ endfunction()
 se_module_table(server game_module GameModule se_game_modules_cpp)
 list(APPEND SHOOTERS_EDGE_SERVER_SOURCES ${se_game_modules_cpp})
 add_library(shooters_edge_server STATIC ${SHOOTERS_EDGE_SERVER_SOURCES})
-target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim shooters_edge_rules ge_save ge_server)
+target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim shooters_edge_rules ge_save ge_server
+                      ${se_netclients})
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_server)
 
 # Its own rules in C++ (rules/, M52h): native programs on the mod server (progs/native.hpp), the
@@ -207,6 +254,7 @@ file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${SHOOTERS_EDGE_NET_SHARED})
 se_module_sources(SHOOTERS_EDGE_CLASSIC_SOURCES net)
 se_drop_unbuilt(SHOOTERS_EDGE_CLASSIC_SOURCES)
+list(REMOVE_ITEM SHOOTERS_EDGE_CLASSIC_SOURCES ${se_netclient_files})
 se_module_table(net net_module NetModule se_net_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLASSIC_SOURCES ${se_net_modules_cpp})
 add_library(shooters_edge_classic STATIC ${SHOOTERS_EDGE_CLASSIC_SOURCES})
