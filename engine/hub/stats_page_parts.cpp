@@ -157,7 +157,6 @@ bool ends_with(const std::string& s, std::string_view tail) {
 
 const char* const kWeaponParts[] = {"_attacks", "_hits", "_kills", "_deaths"};
 
-
 int64_t get(const std::map<std::string, int64_t>& c, const std::string& k) {
   const auto it = c.find(k);
   return it == c.end() ? 0 : it->second;

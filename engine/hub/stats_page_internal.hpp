@@ -22,12 +22,10 @@ namespace ge::hub::stats_detail {
 namespace ga = ge::account;
 namespace gn = ge::net;
 
-
 struct Weapon {
   std::string name;
   int64_t attacks = 0, hits = 0, kills = 0, deaths = 0;
 };
-
 
 // ---- the ask ----
 int nibble(char c);
