@@ -86,27 +86,31 @@ ComPtr<ID3D12Device> make_device(uint32_t vendor_id, uint32_t device_id, std::st
   return device;
 }
 
+// One option block as the device answers it; all zero (no tier) where the device does not know it.
+template <class Block>
+Block option(ID3D12Device* device, int which) {
+  Block block{};
+  if (FAILED(device->CheckFeatureSupport(static_cast<D3D12_FEATURE>(which), &block, sizeof block)))
+    block = Block{};
+  return block;
+}
+
 NativeCaps read_caps(ID3D12Device* device, const std::string& name) {
-  NativeCaps caps;
-  caps.probed = true;
-  caps.api = "d3d12";
-  caps.device = name;
-  Options6 o6;
-  if (SUCCEEDED(device->CheckFeatureSupport(static_cast<D3D12_FEATURE>(kFeatureOptions6), &o6,
-                                            sizeof(o6)))) {
-    caps.vrs_draw = o6.shading_rate_tier >= 1;
-    caps.vrs_primitive = o6.shading_rate_tier >= 2;
-    caps.vrs_image = o6.shading_rate_tier >= 2;
-  }
-  Options7 o7;
-  if (SUCCEEDED(device->CheckFeatureSupport(static_cast<D3D12_FEATURE>(kFeatureOptions7), &o7,
-                                            sizeof(o7))))
-    caps.mesh_shaders = o7.mesh_shader_tier >= 10;
-  // Every Direct3D 12 device has compute queues of their own, and shares textures and fences by
-  // handle.
-  caps.async_compute = true;
-  caps.share_memory = true;
-  caps.share_semaphores = true;
+  const int rate_tier = option<Options6>(device, kFeatureOptions6).shading_rate_tier;
+  const int mesh_tier = option<Options7>(device, kFeatureOptions7).mesh_shader_tier;
+  // Every Direct3D 12 device has compute queues of their own and shares textures and fences by
+  // handle; the tiers say the rest.
+  NativeCaps caps{.probed = true,
+                  .api = "d3d12",
+                  .why = {},
+                  .device = name,
+                  .mesh_shaders = mesh_tier >= 10,
+                  .vrs_draw = rate_tier >= 1,
+                  .vrs_primitive = rate_tier >= 2,
+                  .vrs_image = rate_tier >= 2,
+                  .async_compute = true,
+                  .share_memory = true,
+                  .share_semaphores = true};
   return caps;
 }
 
