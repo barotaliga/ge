@@ -120,6 +120,8 @@ constexpr std::string_view kPictures[] = {"frame2_l",
                                           "skirmish_0",
                                           "skirmish_1",
                                           "maps_select",
+                                          "next_0",
+                                          "next_1",
                                           "frame1_l",
                                           "player_models_ports",
                                           "model_0",
@@ -505,6 +507,11 @@ constexpr std::pair<std::string_view, std::string_view> kListTitles[] = {
 
 }  // namespace
 
+Q3HostMapsShown& q3_host_maps_shown() {
+  static Q3HostMapsShown shown;
+  return shown;
+}
+
 Q3LevelsShown& q3_levels_shown() {
   static Q3LevelsShown shown;
   return shown;
@@ -742,6 +749,10 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     layout_q3_levels(page, l);
     return l;
   }
+  if (page.id == "hostmap") {  // GAME SERVER's first step: the game's own layout
+    layout_q3_host_maps(page, l);
+    return l;
+  }
   // SELECT BOT and PLAYER MODEL: the heads in a grid, the arrows, ACCEPT.
   if (page.id == "selectbot" || page.id == "playermodel") {
     l.bots = true;
@@ -937,6 +948,10 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
 
   if (layout.levels) {  // CHOOSE LEVEL draws all its own
     draw_q3_levels(pen, page, art, pulse);
+    return;
+  }
+  if (layout.host_maps) {  // and GAME SERVER's first step its own
+    draw_q3_host_maps(pen, page, art, pulse);
     return;
   }
   if (layout.player_settings) {

@@ -150,6 +150,14 @@ struct Q3LevelsShown {
   bool shut = false;        // the tier is past the ladder's reach (ACCESS DENIED)
 };
 Q3LevelsShown& q3_levels_shown();
+// GAME SERVER's first step as the pages keep it for the look: the maps the hosting page offers,
+// the one it picked and the first of the four shown.
+struct Q3HostMapsShown {
+  std::vector<std::string> maps;
+  int picked = 0;
+  int first = 0;
+};
+Q3HostMapsShown& q3_host_maps_shown();
 // SELECT BOT's grid (and PLAYER MODEL's, q3_model_page.hpp, apart) as the pages fill it, for the
 // look: each shown bot's head picture (no extension; "" none known) and name, by the page's
 // `pick<n>` rows; the bot picked for the place and the names already seated in the other places
@@ -190,8 +198,9 @@ struct Q3Layout {
   bool bots = false;     // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
   bool configs = false;  // LOAD CONFIG: the files in the game's three columns
   bool save_config = false;  // SAVE CONFIG: the name's field in the cut frame, SAVE a picture
-  bool confirm = false;  // a question asked first: YES/NO in the cut frame, the warning under it
-  bool levels = false;   // CHOOSE LEVEL: the game's own layout (q3_levels_look.cpp)
+  bool confirm = false;    // a question asked first: YES/NO in the cut frame, the warning under it
+  bool levels = false;     // CHOOSE LEVEL: the game's own layout (q3_levels_look.cpp)
+  bool host_maps = false;  // GAME SERVER's first step: the maps four at a time (q3_host_look)
   bool player_settings = false;     // PLAYER SETTINGS: the big labels, the name along the bottom
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
@@ -222,6 +231,10 @@ struct Q3Pen {
 // CHOOSE LEVEL as the game lays it out: the items' places on `l`, then the page drawn over them.
 void layout_q3_levels(const ge::ui::Page& page, Q3Layout& l);
 void draw_q3_levels(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art, float pulse);
+// GAME SERVER's first step as the game lays it out (q3_host_look.cpp).
+void layout_q3_host_maps(const ge::ui::Page& page, Q3Layout& l);
+void draw_q3_host_maps(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art,
+                       float pulse);
 // PLAYER SETTINGS (q3_player_look.cpp).
 void layout_q3_player(const ge::ui::Page& page, const Q3MenuArt& art, Q3Layout& l);
 void draw_q3_player(const Q3Pen& pen, const ge::ui::Page& page, const Q3MenuArt& art, float pulse,

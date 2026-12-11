@@ -156,7 +156,8 @@ struct MenuTable {
   // writes no setting changes.
   void (*fill)(const Host& host, ge::ui::Page& page) = nullptr;
   // A row of the game's own pressed (a page of picks it keeps itself: Quake III Arena's SELECT
-  // BOT), before the rows every game shares: true when the game took it.
+  // BOT) or changed (a row that sets another page's: its first GAME SERVER step's game type),
+  // before the rows every game shares: true when the game took it.
   bool (*act)(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) = nullptr;
   // The hosting page's rules of the game's own beyond its rows, handed to the game's own server
   // program with them at START (the bots seated by name once the map is up): each a setting and
