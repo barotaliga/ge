@@ -220,9 +220,9 @@ const Scene kScenes[] = {
      false,
      false,
      "PLAYER SETTINGS",
-     "The name's row takes typed words; the figure's rows are choices; the worn figure stands "
-     "at the right, built from its parts.",
-     "The rows line up; Sarge stands at the right holding the machine gun."},
+     "NAME, HANDICAP and EFFECTS in the game's big letters, each value under its label; the "
+     "figure's rows small under them; the name large along the bottom; MODEL opens the heads.",
+     "The effects' marker sits on red; Sarge stands at the right holding the machine gun."},
     {"specify",
      {"multi", "specify"},
      "address",

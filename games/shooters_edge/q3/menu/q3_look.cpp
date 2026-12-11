@@ -85,7 +85,9 @@ constexpr std::string_view kPictures[] = {
     "unknownmap",  "accept_0",    "accept_1",      "opponents_select", "opponents_selected",
     "gs_arrows_0", "gs_arrows_l", "gs_arrows_r",   "load_0",           "load_1",
     "save_0",      "save_1",      "arrows_horz_0", "frame1_l",         "player_models_ports",
-    "play_0",      "play_1"};
+    "play_0",      "play_1",      "model_0",       "model_1",          "fx_base",
+    "fx_red",      "fx_yel",      "fx_grn",        "fx_teal",          "fx_blue",
+    "fx_cyan",     "fx_white"};
 // CHOOSE LEVEL's: the mark over an arena won at each skill, and the medals counted under the maps.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
@@ -596,6 +598,10 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     }
     return l;
   }
+  if (page.id == "setup") {  // PLAYER SETTINGS: the big labels down the middle
+    layout_q3_player(page, art, l);
+    return l;
+  }
   if (column) {
     const bool arena = l.kind == Q3Layout::Kind::arena;
     l.size = arena ? kArenaSize : 1.0f;
@@ -815,6 +821,16 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     const float size = std::min(1.0f, (kScreenW - 40) / std::max(1.0f, head.width(title)));
     pen.words(head, title, kMiddle - head.width(title) * size / 2, kBannerTop, size,
               plate ? kWhite : kRed);
+  }
+
+  if (layout.player_settings) {
+    draw_q3_player(pen, page, art, pulse, blink);
+    if (layout.back >= 0) {
+      const bool focus = page.focus == layout.back;
+      pen.picture(art.find("back_0"), kBack);
+      if (focus) pen.picture(art.find("back_1"), kBack, shade(kWhite, 1, pulse));
+    }
+    return;
   }
 
   const auto screen_x = [&layout](const ui::Rect& r) { return (r.x - layout.x) / layout.scale; };
