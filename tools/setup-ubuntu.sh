@@ -55,7 +55,7 @@ LIB_PKGS=(
   libx11-dev libxext-dev libxcursor-dev libxrandr-dev libxi-dev libxss-dev libxfixes-dev
   libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev
   libasound2-dev libpulse-dev libpipewire-0.3-dev
-  mesa-vulkan-drivers libvulkan1 xvfb xauth nasm ca-certificates
+  mesa-vulkan-drivers libvulkan1 libvulkan-dev xvfb xauth nasm ca-certificates
 )
 
 # The tools: `command minimum package-on-24.04 package-on-22.04 [exact]`. Present when the command
