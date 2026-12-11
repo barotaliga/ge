@@ -27,7 +27,11 @@ namespace {
 constexpr float kScreenW = 640, kMiddle = kScreenW / 2;
 constexpr float kSmallW = kQ3SmallW, kSmallH = kQ3SmallH;
 constexpr float kBannerTop = 16;
-constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
+// The two frames: the left one at the screen's edge, the right one eight short of the other edge,
+// two higher and five taller.
+constexpr float kFrameW = 256, kFrameTop = 78, kFrameTall = 329;
+constexpr ui::Rect kFrameLeft{0, kFrameTop, kFrameW, kFrameTall};
+constexpr ui::Rect kFrameRight{kScreenW - kFrameW - 8, kFrameTop - 2, kFrameW, kFrameTall + 5};
 // The list: three columns of fourteen lines from (118, 130), a name sixteen letters wide, the
 // columns nineteen letters apart.
 constexpr float kListLeft = 118, kListTop = 130, kNameFit = 16, kColumnStep = 19 * kSmallW;
