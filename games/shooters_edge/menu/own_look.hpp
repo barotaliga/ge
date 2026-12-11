@@ -4,7 +4,8 @@
 // hands every page of the main menu to the look's `draw`, which answers with the rows' boxes for
 // the pointer. The list pages (servers, recordings, SELECT GAME) are written in the look's
 // letters when it hands a glyph sheet over (`lists`), on black out of a level, the server browser
-// by the look itself when it has a hook for it (`servers`); the gallery keeps the engine's view.
+// and SELECT GAME by the look itself when it has a hook for them (`servers`, `games`); the gallery
+// keeps the engine's view.
 //
 // ge:summary The hooks of a game module's own menu look: load its pictures, draw a page
 // ge:keywords menu own-look hooks load draw menu_look game-module pictures pointer hit
@@ -21,6 +22,7 @@
 
 namespace shooters_edge::menu {
 
+class GamesPage;
 class ServersPage;
 
 struct OwnLookFrame {
@@ -47,6 +49,10 @@ struct OwnLook {
   // and its buttons' boxes handed back to the page (`ServersPage::set_boxes`). May be null.
   void (*servers)(const void* art, ge::ui::DrawList& list, ServersPage& page,
                   const OwnLookFrame& frame) = nullptr;
+  // SELECT GAME drawn whole by the look in place of the list pages' layout, the rows' boxes
+  // handed back to the page (`GamesPage::set_cells`). May be null.
+  void (*games)(const void* art, ge::ui::DrawList& list, GamesPage& page,
+                const OwnLookFrame& frame) = nullptr;
 };
 
 }  // namespace shooters_edge::menu
