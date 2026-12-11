@@ -255,22 +255,24 @@ void map_monster_touch(Q2Server& s, int entity) {
   if (b.gone || b.health <= 0) return;
   const sh::Vec3f lo = b.origin + b.mins, hi = b.origin + b.maxs;
   const sh::Vec3f facing = sh::angle_vectors({0, b.angles.y, 0}).forward;
-  for (Q2Entity& f : s.entities) {
-    if (f.gone) continue;
+  // One entity it may set off; true once the monster is done (dead, or teleported away).
+  const auto one = [&](Q2Entity& f) -> bool {
+    if (f.gone) return false;
     const Class c = class_of(f);
     // The triggers a monster sets off: a trigger_multiple with MONSTER (1), facing its way when
     // it has one; a hurt; a push.
     if (f.trigger && (c == kTriggerMultiple || c == kHurt || c == kPush || c == kPlat2Field)) {
-      if (!overlap(lo, hi, abs_min(f), abs_max(f))) continue;
+      if (!overlap(lo, hi, abs_min(f), abs_max(f))) return false;
       if (c == kPlat2Field) {
         gz_plat2_touch(s, f, b.origin.z);
       } else if (c == kTriggerMultiple) {
-        if ((f.spawnflags & 1) == 0) continue;
-        if ((f.dir.x != 0 || f.dir.y != 0 || f.dir.z != 0) && sh::dot(facing, f.dir) < 0) continue;
+        if ((f.spawnflags & 1) == 0) return false;
+        if ((f.dir.x != 0 || f.dir.y != 0 || f.dir.z != 0) && sh::dot(facing, f.dir) < 0)
+          return false;
         trigger_fire(s, f, -1);
       } else if (c == kHurt) {
         const double hold = (f.spawnflags & 16) != 0 ? 1 : kStep;
-        if (s.level_time + 0.001 < f.touched_at + hold) continue;
+        if (s.level_time + 0.001 < f.touched_at + hold) return false;
         f.touched_at = s.level_time;
         monster_damage(s, entity, -1, f.dmg, {});
       } else if (const int m = monster_index(s, entity); m >= 0) {
@@ -281,14 +283,14 @@ void map_monster_touch(Q2Server& s, int entity) {
           f.gone = true;
         }
       }
-      if (s.entities[size_t(entity)].health <= 0) return;
-      continue;
+      if (s.entities[size_t(entity)].health <= 0) return true;
+      return false;
     }
     if (f.trigger && c == kQuakeTeleporter) {
-      if (!overlap(lo, hi, abs_min(f), abs_max(f))) continue;
+      if (!overlap(lo, hi, abs_min(f), abs_max(f))) return false;
       const int m = monster_index(s, entity);
       const int dest = m >= 0 ? quake_teleport_dest(s, f) : -1;
-      if (dest < 0) continue;
+      if (dest < 0) return false;
       const Q2Entity& d = s.entities[size_t(dest)];
       const sh::Vec3f ahead = sh::angle_vectors(d.angles).forward;
       Q2Entity& mover = s.entities[size_t(entity)];
@@ -299,15 +301,36 @@ void map_monster_touch(Q2Server& s, int entity) {
       s.monsters[size_t(m)].ideal_yaw = d.angles.y;
       s.monsters[size_t(m)].velocity = ahead * ge::classic::kQ1TeleportSpeed;
       s.monsters[size_t(m)].on_ground = false;
-      return;  // its box is elsewhere now
+      return true;  // its box is elsewhere now
     }
-    if (c != kDoorField || f.owner < 0) continue;
-    if (!meets(lo, hi, abs_min(f), abs_max(f))) continue;
+    if (c != kDoorField || f.owner < 0) return false;
+    if (!meets(lo, hi, abs_min(f), abs_max(f))) return false;
     Q2Entity& door = s.entities[size_t(f.owner)];
-    if ((door.spawnflags & 8) != 0) continue;  // NOMONSTER
-    if (s.level_time + 0.001 < f.touched_at + 1) continue;
+    if ((door.spawnflags & 8) != 0) return false;  // NOMONSTER
+    if (s.level_time + 0.001 < f.touched_at + 1) return false;
     f.touched_at = s.level_time;
     door_use(s, door, -1);
+    return false;
+  };
+  if (!s.touch_listed) {
+    for (Q2Entity& f : s.entities)
+      if (one(f)) return;
+    return;
+  }
+  const size_t n = s.entities.size();  // as the scan over every entity would end
+  for (const int i : s.touch_triggers)
+    if (one(s.entities[size_t(i)])) return;
+  for (size_t i = s.touch_upto; i < n; i++)
+    if (one(s.entities[i])) return;
+}
+
+void map_list_touch(Q2Server& s) {
+  s.touch_triggers.clear();
+  for (size_t i = 0; i < s.entities.size(); i++) {
+    const Class c = class_of(s.entities[i]);
+    if (c == kTriggerMultiple || c == kHurt || c == kPush || c == kPlat2Field ||
+        c == kQuakeTeleporter || c == kDoorField)
+      s.touch_triggers.push_back(static_cast<int>(i));
   }
 }
 
@@ -386,7 +409,7 @@ void map_rows(Q2Server& s) {
     r.loop = loop_now(e, static_cast<int>(i));
     const Class c = class_of(e);
     if (is_door(c) || c == kRotating || c == kWall || c == kButton) r.effects = texture_effects(e);
-    if (e.solid || e.gone || class_of(e) == kWall) {
+    if (e.solid || e.gone || c == kWall) {
       r.free = e.gone;
       r.origin = e.origin;
       r.angles = e.angles;

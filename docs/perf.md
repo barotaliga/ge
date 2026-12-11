@@ -251,12 +251,29 @@ clock). Every digest held: the labs' smoke digests and each real run's.
 | --- | --- | --- | --- | --- |
 | The contents grid (`contents_cells`, every map's start: up to four million cubes, each walked down the tree alone) found by halving ranges of cubes from the nodes their box crossed, the same grid cube for cube (`contents_cells_by_cube` holds it); with it, the QC mirror (every entity copied into the program's records at each call in, and back at each call out) reading its field offsets once a pass instead of once a field | 14.4 → 8.0 | 11.3 → 8.6 | 69.6 → 63.6 | `plugins/shooter/hull.cpp`, `games/shooters_edge/sim/qc_program.cpp` |
 
+Quake II's leftovers (M98e), measured the same way (`--game=<a folder holding the base game and
+both packs> --seconds=10`, the mean of the maps' mean listen frames; the sweep's whole run on the
+wall clock, best of two). Every map's table matched before and after, the co-op sweep's pictures
+were byte for byte the same, and a build that checked each list against every entity's class at
+every monster's touch (104 maps, 20 s each) found none missing:
+
+| Change | Base game, mean frame (us) | Worst map (us) | The Reckoning | Ground Zero | Where |
+| --- | --- | --- | --- | --- | --- |
+| The native protocol's rows: a row equal to the one handed to the replication last frame is not set again (it would be normalized to the same values), and the rows' index by id built once a frame instead of a search for every entity seen | | | | | `games/shooters_edge/q1/net/qw_native_ents_server.cpp` |
+| What a monster's move can set off (jump pads, gravity, triggers, pushes, teleporters, door fields) listed once a frame by class, instead of every monster asking every entity its class; an entity appended later in the frame is still scanned | | | | | `games/shooters_edge/q2/server/q2_map.cpp`, `q2_targets.cpp`, `q2_monsters.cpp` |
+| All of the above | 152 → 117 (−23%) | 351 → 292 | 155 → 118 (−24%) | 168 → 119 (−29%) | |
+
+| Change | Every map started and run, base game (s) | The Reckoning (25 maps) | Ground Zero (32) | Where |
+| --- | --- | --- | --- | --- |
+| A listen server reads the window's game folder in place instead of copying it whole (about 190 MB of packs) at every map's start; Quake's listen too | 5.8 → 3.4 (−42%) | 4.4 → 2.4 (−47%) | 5.4 → 3.0 (−45%) | `games/shooters_edge/q1/net/qw_game_open.cpp` |
+
 ### Quake II's class names
 
-What is left in Quake II's frame after the tables (`perf record` over the base game's sweep): the
-map's traces for the monsters' moves and the players' (about 9 %), the rows of the world sent to
-the clients (5 %), the replication's quantizing (5 %). A map's start is the rest: the pack's files
-copied as the server opens.
+What is left in Quake II's frame after the tables and the leftovers (valgrind's callgrind over the
+listen frames of four base maps): the map's trace (27 %: each trace asks every entity whether it
+blocks; a list of the blockers needs every write of `box`, `pad` and `solid` kept to it), the rows
+of the world (`fill_rows`, 31 %: each entity's class looked up by name again each frame), the
+replication's tick and quantizing in the engine (11 %).
 
 ### The QC mirror
 

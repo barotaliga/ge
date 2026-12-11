@@ -28,12 +28,6 @@ bool sees(void* ctx, int client, int index) {
          e->seen[c][static_cast<size_t>(index)] != 0;
 }
 
-int index_of(const gn::ReplicateServer& rep, uint16_t id) {
-  for (size_t i = 0; i < rep.ids.size(); i++)
-    if (rep.ids[i] == id) return static_cast<int>(i);
-  return -1;
-}
-
 // A player whose state a frame sends (in the rules' game, not a spectator).
 bool in_game(const QwServer& s, int k) {
   return s.clients[k].rules_active && !s.clients[k].spectator &&
@@ -47,6 +41,8 @@ void native_ents_start(NativeEntsServer& e, gn::Node& node) {
   c.visible = sees;
   gn::replicate_server_init(e.rep, native_ents_schema(), c, node);
   e.id_of.assign(size_t{kNativeMaxRows} * 2, gn::kNoEntity);
+  e.last_row.assign(e.id_of.size() * size_t{kNativeRowFields}, 0.0);
+  e.last_id.assign(e.id_of.size(), gn::kNoEntity);
   e.seen.assign(gn::kMaxPeers, {});
   e.taken.assign(gn::kMaxPeers, 0);
   e.framed.assign(gn::kMaxPeers, 0);
@@ -109,10 +105,25 @@ void native_ents_frame(NativeEntsServer& e, const QwServer& s) {
       }
       native_row(st, row);
     }
-    if (id == gn::kNoEntity)
+    double* last = &e.last_row[static_cast<size_t>(n) * size_t{kNativeRowFields}];
+    uint16_t& last_id = e.last_id[static_cast<size_t>(n)];
+    if (id == gn::kNoEntity) {
       id = gn::replicate_spawn(e.rep, -1, row);
-    else
+    } else if (last_id == id && std::memcmp(last, row, sizeof(row)) == 0) {
+      continue;  // the same row as last frame: the replication holds it already
+    } else {
       gn::replicate_set(e.rep, id, row);
+    }
+    std::memcpy(last, row, sizeof(row));
+    last_id = id;
+  }
+  // The rows' index by id, once a frame (the sight pass asks it of every entity seen).
+  e.index_by_id.assign(e.index_by_id.size(), -1);
+  for (size_t i = 0; i < e.rep.ids.size(); i++) {
+    const uint16_t id = e.rep.ids[i];
+    if (id == gn::kNoEntity) continue;
+    if (id >= e.index_by_id.size()) e.index_by_id.resize(size_t{id} + 1, -1);
+    if (e.index_by_id[id] < 0) e.index_by_id[id] = static_cast<int32_t>(i);
   }
   // Each carried client's sight, by row index, from the classic frame's own choice.
   for (std::vector<uint8_t>& v : e.seen) v.assign(e.rep.ids.size(), 0);
@@ -134,7 +145,7 @@ void native_ents_frame(NativeEntsServer& e, const QwServer& s) {
     std::vector<uint8_t>& seen = e.seen[static_cast<size_t>(peer)];
     const auto see = [&](int number) {
       const uint16_t id = e.id_of[static_cast<size_t>(number)];
-      const int i = id == gn::kNoEntity ? -1 : index_of(e.rep, id);
+      const int i = id == gn::kNoEntity || id >= e.index_by_id.size() ? -1 : e.index_by_id[id];
       if (i >= 0) seen[static_cast<size_t>(i)] = 1;
     };
     for (const EntityState& st : e.scratch) see(st.number);
