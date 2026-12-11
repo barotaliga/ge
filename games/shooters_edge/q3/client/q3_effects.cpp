@@ -51,7 +51,13 @@ constexpr Burst kBursts[] = {
     {.weapon = gc::kQ3Railgun, .radius = 24, .mark = Q3Mark::energy},
     {.weapon = gc::kQ3PlasmaGun, .radius = 16, .mark = Q3Mark::energy},
     {.weapon = gc::kQ3Bfg, .radius = 32, .mark = Q3Mark::burn, .ball = true},
+    {.weapon = gc::kQ3Nailgun, .radius = 12, .mark = Q3Mark::hole},
+    {.weapon = gc::kQ3ProxLauncher, .radius = 64, .reach = 300, .mark = Q3Mark::burn, .ball = true},
 };
+
+// The weapons whose shot bursts on a body as on a wall, beside the blood.
+constexpr int32_t kBurstsOnBodies[] = {gc::kQ3GrenadeLauncher, gc::kQ3RocketLauncher,
+                                       gc::kQ3ProxLauncher, gc::kQ3Nailgun};
 
 Q3LiveEffect born(Q3EffectKind kind, const Q3EffectAsk& ask, int32_t now, int32_t life) {
   Q3LiveEffect e;
@@ -149,7 +155,7 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
       break;
     case gc::kQ3EvMissileHit:
       live.push_back(blood(ask, ask.other, now_ms));
-      if (ask.weapon == gc::kQ3GrenadeLauncher || ask.weapon == gc::kQ3RocketLauncher)
+      if (std::ranges::find(kBurstsOnBodies, ask.weapon) != std::end(kBurstsOnBodies))
         burst(ask.weapon, ask, now_ms, live);
       break;
     case gc::kQ3EvRailTrail: {

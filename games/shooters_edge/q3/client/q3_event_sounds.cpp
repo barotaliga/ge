@@ -56,6 +56,7 @@ constexpr EventRow kByEvent[] = {
     {"world/telein.wav", gc::kQ3EvPlayerTeleportIn},
     {"world/teleout.wav", gc::kQ3EvPlayerTeleportOut},
     {"weapons/grenade/hgrenb#a.wav", gc::kQ3EvGrenadeBounce, 2},
+    {"weapons/proxmine/wstbactv.wav", gc::kQ3EvProximityMineTrigger},
     {"*death1.wav", gc::kQ3EvDeath1, 1, kQ3ChanVoice},
     {"*death2.wav", gc::kQ3EvDeath2, 1, kQ3ChanVoice},
     {"*death3.wav", gc::kQ3EvDeath3, 1, kQ3ChanVoice},
@@ -74,6 +75,8 @@ struct WeaponRow {
   // Its end drawn from four even chances, one file each and this file the fourth too (0: the
   // `ending` files drawn evenly): the ricochet and the bolt's hit favour one of their three.
   int favoured = 0;
+  // Its end on metal and on a body, where it has its own (none: `ends`).
+  std::string_view on_metal = {}, on_flesh = {};
 };
 
 constexpr WeaponRow kByWeapon[] = {
@@ -91,7 +94,17 @@ constexpr WeaponRow kByWeapon[] = {
     {"weapons/plasma/hyprbf1a.wav", "weapons/plasma/plasmx1a.wav", gc::kQ3PlasmaGun},
     {"weapons/bfg/bfg_fire.wav", "weapons/rocket/rocklx1a.wav", gc::kQ3Bfg},
     {"weapons/rocket/rocklf1a.wav", {}, gc::kQ3GrapplingHook},
+    {"weapons/nailgun/wnalfire.wav", "weapons/nailgun/wnalimpd.wav", gc::kQ3Nailgun, 1, 1, true, 0,
+     "weapons/nailgun/wnalimpm.wav", "weapons/nailgun/wnalimpl.wav"},
+    {"weapons/vulcan/vulcanf#b.wav", {}, gc::kQ3Chaingun, 4},
+    {"weapons/proxmine/wstbfire.wav", "weapons/proxmine/wstbexpl.wav", gc::kQ3ProxLauncher, 1, 1,
+     true},
 };
+
+// Where a mine sticks, by what it sticks to.
+constexpr std::string_view kMineOnFlesh = "weapons/proxmine/wstbimpl.wav",
+                           kMineOnMetal = "weapons/proxmine/wstbimpm.wav",
+                           kMineOnWall = "weapons/proxmine/wstbimpd.wav";
 
 const WeaponRow* weapon_row(int32_t weapon) {
   for (const WeaponRow& row : kByWeapon)
@@ -195,9 +208,11 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
       add(out, drawn(row.file, row.count, ask.roll), row.channel, row.from);
 
   const WeaponRow* arm = weapon_row(ask.weapon);
-  const auto ends = [&](bool on_player) {
-    if (arm != nullptr && (!on_player || arm->on_players))
-      add(out, drawn(arm->ends, arm->ending, ask.roll, arm->favoured));
+  const auto ends = [&](bool on_player, bool on_metal = false) {
+    if (arm == nullptr || (on_player && !arm->on_players)) return;
+    const std::string_view own = on_player ? arm->on_flesh : on_metal ? arm->on_metal : "";
+    add(out,
+        own.empty() ? drawn(arm->ends, arm->ending, ask.roll, arm->favoured) : std::string(own));
   };
   switch (ask.event) {
     case gc::kQ3EvFireWeapon:
@@ -210,7 +225,12 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
       break;
     case gc::kQ3EvMissileMiss:
     case gc::kQ3EvMissileMissMetal:
-      ends(false);
+      ends(false, ask.event == gc::kQ3EvMissileMissMetal);
+      break;
+    case gc::kQ3EvProximityMineStick:
+      add(out, std::string((ask.parm & gc::kQ3SurfFlesh) != 0        ? kMineOnFlesh
+                           : (ask.parm & gc::kQ3SurfMetalSteps) != 0 ? kMineOnMetal
+                                                                     : kMineOnWall));
       break;
     case gc::kQ3EvBulletHitWall:
       arm = weapon_row(gc::kQ3Machinegun);
@@ -260,17 +280,19 @@ constexpr std::string_view kFist = "weapons/melee/fsthum.wav",
                            kRoar = "weapons/rocket/rockfly.wav",
                            kFizz = "weapons/plasma/lasfly.wav",
                            kCharge = "weapons/railgun/rg_hum.wav",
-                           kGlow = "weapons/bfg/bfg_hum.wav", kFlight = "sound/items/flight.wav";
+                           kGlow = "weapons/bfg/bfg_hum.wav", kFlight = "sound/items/flight.wav",
+                           kSpin = "weapons/vulcan/wvulfire.wav",
+                           kWindDown = "weapons/vulcan/wvulwind.wav";
 
 constexpr HumRow kHums[] = {
     {{}, kFistRun, {}, gc::kQ3Gauntlet},         {kFist, kArc, {}, gc::kQ3LightningGun},
     {{}, {}, kRoar, gc::kQ3RocketLauncher},      {{}, {}, kFizz, gc::kQ3PlasmaGun},
     {kCharge, {}, {}, gc::kQ3Railgun},           {kGlow, {}, kRoar, gc::kQ3Bfg},
-    {kFist, kFistRun, {}, gc::kQ3GrapplingHook},
+    {kFist, kFistRun, {}, gc::kQ3GrapplingHook}, {{}, kSpin, {}, gc::kQ3Chaingun},
 };
 
-constexpr std::string_view kEveryHum[] = {kFist, kFistRun, kArc,  kRoar,
-                                          kFizz, kCharge,  kGlow, kFlight};
+constexpr std::string_view kEveryHum[] = {kFist,   kFistRun, kArc,    kRoar, kFizz,
+                                          kCharge, kGlow,    kFlight, kSpin};
 
 const HumRow* hum_row(int32_t weapon) {
   for (const HumRow& row : kHums)
@@ -292,6 +314,8 @@ std::string_view q3_missile_hum(int32_t weapon) {
 }
 
 std::string_view q3_flight_hum() { return kFlight; }
+
+std::string_view q3_wind_down() { return kWindDown; }
 
 std::span<const std::string_view> q3_hums() { return kEveryHum; }
 
