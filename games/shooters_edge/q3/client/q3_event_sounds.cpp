@@ -64,7 +64,20 @@ constexpr EventRow kByEvent[] = {
     {"items/protect3.wav", gc::kQ3EvPowerupBattleSuit, 1, kQ3ChanItem},
     {"items/regen.wav", gc::kQ3EvPowerupRegeneration, 1, kQ3ChanItem},
     {"player/gibsplt1.wav", gc::kQ3EvGibPlayer, 1, kQ3ChanBody},
+    {"items/kam_explode.wav", gc::kQ3EvKamikaze, 1, kQ3ChanAny, From::listener},
+    {"items/invul_juiced.wav", gc::kQ3EvJuiced, 1, kQ3ChanBody, From::place},
 };
+
+// The struck sounds of an obelisk and of an invulnerability sphere: three files, the first
+// twice as likely as each of the others.
+std::string struck(std::string_view stem, uint32_t roll) {
+  const uint32_t chance = roll % 4u;
+  std::string out(stem);
+  out += "_0";
+  out += char('0' + (chance < 2 ? 1 : chance));
+  out += ".wav";
+  return out;
+}
 
 struct WeaponRow {
   std::string_view shot;       // fired
@@ -256,11 +269,18 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
     case gc::kQ3EvPain:
       add(out, std::string(q3_pain_voice(ask.parm)), kQ3ChanVoice);
       break;
+    case gc::kQ3EvObeliskPain:
+      add(out, struck("items/obelisk_hit", ask.roll), kQ3ChanBody, From::place);
+      break;
+    case gc::kQ3EvInvulnerabilityImpact:
+      add(out, struck("items/invul_impact", ask.roll), kQ3ChanBody, From::place);
+      break;
     default:
       if (ask.event >= gc::kQ3EvUseItem0 && ask.event <= gc::kQ3EvUseItem15) {
         const int32_t held = ask.event - gc::kQ3EvUseItem0;
         if (held == gc::kQ3HoldNone) add(out, "items/use_nothing.wav", kQ3ChanBody);
         if (held == gc::kQ3HoldMedkit) add(out, "items/use_medkit.wav", kQ3ChanBody);
+        if (held == gc::kQ3HoldInvulnerability) add(out, "items/invul_activate.wav", kQ3ChanBody);
       }
       break;
   }

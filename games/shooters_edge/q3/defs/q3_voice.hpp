@@ -24,7 +24,8 @@
 // listener by their side. A capture or a return is "your team" or "the opponent"; a flag taken is
 // "the enemy has your flag" or "your team has the enemy flag", said to neither the one who took it
 // nor anyone off the two teams; the flag's own words only in a game of capture the flag. Each
-// call holds the line three quarters of a second, as the lead does.
+// call holds the line three quarters of a second, as the lead does. Team Arena's Overload tells a
+// side its obelisk is under attack; its kamikaze gone off anywhere is a far blast, heard at once.
 //
 // ONE WORD AT A TIME. An award holds the line three seconds (its medal's time on the screen), a
 // word about the lead or the frags left three quarters of a second; the rest wait for nothing.

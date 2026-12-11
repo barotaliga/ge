@@ -20,6 +20,10 @@
 //   a player in or out        a flash for half a second
 //   a body burst apart        its pieces for five seconds
 //   a score                   the number rising for four seconds, for the one who scored only
+//   a kamikaze (Team Arena)   its blast for three seconds (q3_kamikaze_look says what shows when)
+//   an obelisk destroyed      a rocket's ball of fire 64 units over its foot, six tenths, no mark
+//   a sphere struck           the hit's flare on the invulnerability sphere for a second
+//   a sphere's holder juiced  the sphere swelling for five seconds, then the body's pieces
 //
 // `q3_effects_show` drops what has run out (and whatever was born after `now`, when the clock
 // ran back) and lists the rest in the scene, a burst's light with it: whole for the first half
@@ -59,6 +63,7 @@ struct Q3EffectAsk {
   int32_t rail_ms = 400;  // how long a rail's line stays (`cg_railTrailTime`)
   // A bullet's: where it left its shooter's weapon (`has_muzzle`), and the tracer's chance,
   // length and half width (`cg_tracerChance`, `cg_tracerLength`, `cg_tracerWidth`).
+  ge::shooter::Vec3f angles{};  // the entity's angles (a sphere's hit is turned by them)
   bool has_muzzle = false;
   ge::shooter::Vec3f muzzle{};
   float tracer_chance = 0.4f, tracer_length = 100, tracer_width = 1;
@@ -71,7 +76,34 @@ struct Q3LiveEffect {
   float light_reach = 0;  // units at its brightest; 0 none
   std::array<float, 3> light_colour{};
   bool listed = false;  // shown in a frame already
+  bool rung = false;    // a kamikaze's: its second sound (the fall back in) was heard
 };
+
+// A kamikaze's blast `ms` after it went off, as three parts that grow from its middle: the first
+// wave of heat out to its widest at two seconds, fading over its last half second; the ball of
+// fire swelling from a quarter second, falling back in from two seconds and gone at two and a
+// quarter, with a light as wide as a thousand units at its full size, yellowing white to
+// white as it shrinks; and a second, thinner wave (turned at random) from two seconds to three.
+// A scale is how many times its model's own size it is drawn at (0: not drawn); a fade is its
+// colour, 1 whole to 0 gone.
+struct Q3KamikazeLook {
+  float wave = 0, wave_fade = 0;
+  float ball = 0, ball_fade = 0;
+  float light = 0;  // units; its colour is (1, 1, `ball_share`)
+  float ball_share = 0;
+  float wave2 = 0, wave2_fade = 0;
+};
+inline constexpr int32_t kQ3KamikazeMs = 3000, kQ3KamikazeFallsBackMs = 2000;
+Q3KamikazeLook q3_kamikaze_look(int32_t ms);
+
+// A juiced sphere `ms` after its holder was struck: how wide (`wide`, across) and how tall it is
+// drawn, 1 its own size. Whole for three seconds, then for two it swells sideways by three
+// tenths and squats to seven tenths; at five its holder bursts.
+struct Q3JuicedLook {
+  float wide = 1, tall = 1;
+};
+inline constexpr int32_t kQ3JuicedMs = 5000;
+Q3JuicedLook q3_juiced_look(int32_t ms);
 
 void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3LiveEffect>& live);
 void q3_effects_show(std::vector<Q3LiveEffect>& live, int32_t now_ms, Q3Scene& scene);

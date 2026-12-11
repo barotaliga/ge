@@ -33,6 +33,7 @@
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_marks.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/client/q3_team_arena_looks.hpp"
 #include "shooters_edge/q3/client/q3_team_bases.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
 #include "shooters_edge/q3/client/q3_wounds.hpp"
@@ -226,6 +227,7 @@ class Q3Things final : public WorldThings {
 
   Q3EffectMeshes effects_;
   Q3TeamBases bases_;
+  Q3TeamArenaLooks looks_;
   ca::Q3MeshList list_;
   std::vector<ba::MovingLight> lights_;
   std::vector<ThingsCaster> casters_;  // the figures' meshes, for their shadows
@@ -380,6 +382,7 @@ bool Q3Things::read(const ThingsRead& r) {
   // With no figure read the items, the shots and the viewer's own weapon are drawn all the same.
   effects_.read(r);
   bases_.read(r);
+  looks_.read(r);
   wound_hole_ = q3_material_of(r, "gfx/damage/bullet_mrk");
   wound_stain_ = q3_material_of(r, "bloodMark");
 
@@ -393,6 +396,7 @@ bool Q3Things::read(const ThingsRead& r) {
   all += prop_size_.times(kPropRoom);
   all += effects_.room();
   all += bases_.room();
+  all += looks_.room();
   all += Size{2, uint32_t(4 * kMostWounds), uint32_t(6 * kMostWounds)};  // a hole and a stain each
   room_.meshes = all.meshes;
   room_.vertices = all.vertices;
@@ -666,6 +670,8 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
 }
 
 void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig) {
+  // Team Arena's sphere is seen round its holder, by the holder's own eyes too.
+  looks_.add_around(f, scene, fig, eyes_, list_, room_);
   const Figure* look = figure_of(*f.fx, fig.client);
   if (look == nullptr) {
     // No figure was read for the viewer: the weapon in their hands is drawn all the same, at
@@ -780,6 +786,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   };
   const gc::Q3FigurePlaces at = ca::add_q3_figure(list_, f.map->light_grid, *f.look, look->files,
                                                   look->look, pose, origin, on);
+  looks_.add_worn(f, scene, fig, at.torso, eyes_, list_, room_);
   if (limp) {
     casts();
     return;  // the weapon fell from its hands: the game drops it as an item
@@ -1195,6 +1202,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   }
   for (const Q3SceneProp& prop : scene->props) add_prop(f, prop);
   bases_.add(f, *scene, eyes_, list_, room_);
+  looks_.add_blasts(f, *scene, eyes_, list_, room_);
   add_wounds(*scene);
   // What the frame's events left, after everything that stands in it.
   effects_.add(f, *scene, eyes_, list_, room_);
