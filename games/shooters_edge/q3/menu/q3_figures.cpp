@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/q3/menu/q3_figure_turn.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 
@@ -41,6 +42,9 @@ std::string head_picture(std::string_view model, std::string_view skin) {
   std::string path(kRoot);
   return path.append(model).append("/").append(kPicture).append(skin);
 }
+
+// PLAYER MODEL and the controls' pages stand the worn figure beside their rows too.
+bool stands_on(std::string_view page) { return page == "playermodel" || is_controls_page(page); }
 
 }  // namespace
 
@@ -92,7 +96,7 @@ const FigureBook& q3_figure_book() {
                                .picture = head_picture,
                                .also = kAlsoWritten,
                                .mesh = q3_built_figure,
-                               .page = "playermodel"};
+                               .stands = stands_on};
   return book;
 }
 

@@ -22,6 +22,7 @@
 #include "core/libm/libm.hpp"
 #include "morph/read.hpp"
 #include "net/server_list.hpp"
+#include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
@@ -49,6 +50,9 @@ constexpr float kMiddle = 320;
 // A set of pages' tabs (main_menu.hpp kTabPrefix): the big words ending at kTabsEnd, a pitch
 // apart, the set's middle on the screen's; the page's rows beside them about kTabsMiddle.
 constexpr float kTabsEnd = 216, kTabsPitch = 27, kTabsMiddle = 400;
+// The controls' tabs end further left, their rows a small letter apart about the screen's middle,
+// the whole column centred on the screen's; the focused row's hint over the player's name.
+constexpr float kControlsTabsEnd = 152, kControlsHintTop = 374, kControlsNameTop = 440;
 constexpr float kTrack = 96, kTravel = 72;  // a slider's track and its knob's way along it
 constexpr float kLamp = 16;                 // a switch's lamp, square
 constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
@@ -56,6 +60,11 @@ constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
 constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
 // DIFFICULTY's: FIGHT as the packs' picture across from BACK, the skill's mark under the column.
 constexpr ui::Rect kSkillFight{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
+// A question asked first: the frame cut round it, the question, YES/NO on one line, the warning
+// in yellow under the frame.
+constexpr ui::Rect kAskFrame{142, 118, 359, 256};
+constexpr float kAskQuestionTop = 204, kAskAnswersTop = 264, kAskWarningTop = 356, kAskLine = 27;
+constexpr float kAskWarningSize = 0.75f;
 // SPECIFY SERVER: the fields' column and their lines.
 constexpr float kSpecifyMiddle = 206, kSpecifyTop = 220, kSpecifyPitch = 30;
 // LOAD CONFIG: the files in three columns of fourteen small letters (sixteen to a name, three
@@ -71,9 +80,7 @@ constexpr ui::Rect kSaveField{kMiddle - kSaveLetters * kSmallW / 2, 227, kSaveLe
 constexpr float kSaveWordsY = 192;
 constexpr float kSkillTop = 170, kSkillPitch = 28;
 // GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
-constexpr float kMapsMiddle = 168, kMapsLeft = 344, kMapsTop = 96, kMapW = 128, kMapH = 96;
-constexpr float kMapsPitchX = 136, kMapsPitchY = 136;
-constexpr int kMapsShown = 4;
+constexpr float kMapW = 128, kMapH = 96;
 constexpr double kFlamesRate = 30;  // the banner's pictures a second
 // The player pages' figure: where the game's own stands, about 280 px tall (the figure is fitted
 // to the box's height, 64 units).
@@ -214,6 +221,19 @@ Q3Layout screen_of(const OwnLookFrame& frame) {
 }
 
 float small_width(std::string_view text) { return static_cast<float>(text.size()) * kSmallW; }
+
+// A page that asks first: its way back is NO and it does one thing, YES.
+bool asks_first(const ui::Page& page) {
+  int answers = 0;
+  bool no = false;
+  for (const ui::Item& it : page.items) {
+    if (it.kind == ui::ItemKind::back)
+      no = it.id == "no";
+    else if (it.kind != ui::ItemKind::label)
+      ++answers;
+  }
+  return no && answers == 1;
+}
 
 std::string ascii_lower(std::string text) {
   for (char& c : text)
@@ -654,6 +674,21 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     layout_q3_player(page, art, l);
     return l;
   }
+  if (asks_first(page)) {  // YES/NO on one line in the cut frame, the slash between them
+    l.kind = Q3Layout::Kind::doors;
+    l.confirm = true;
+    l.back = -1;
+    const float yes = art.words.width("YES"), slash = art.words.width("/");
+    const float x = kMiddle - art.words.width("YES/NO") / 2;
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      const ui::Item& it = page.items[i];
+      if (it.kind == ui::ItemKind::back)
+        l.items[i] = at(x + yes + slash, kAskAnswersTop, art.words.width(it.text), kAskLine);
+      else if (it.kind != ui::ItemKind::label)
+        l.items[i] = at(x, kAskAnswersTop, yes, kAskLine);
+    }
+    return l;
+  }
   if (page.id == "specify") {  // SPECIFY SERVER: the two fields from x 206, FIGHT a picture
     l.kind = Q3Layout::Kind::rows;
     l.middle = kSpecifyMiddle;
@@ -720,6 +755,10 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     layout_q3_host_maps(page, l);
     return l;
   }
+  if (page.id == "host") {  // and its rules step
+    layout_q3_host_rules(page, l);
+    return l;
+  }
   // SELECT BOT and PLAYER MODEL: the heads in a grid, the arrows, ACCEPT.
   if (page.id == "selectbot" || page.id == "playermodel") {
     l.bots = true;
@@ -750,12 +789,14 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   std::vector<size_t> tabs;
   for (size_t i = 0; i < page.items.size(); ++i)
     if (page.items[i].id.starts_with(kTabPrefix)) tabs.push_back(i);
+  const bool controls = is_controls_page(page.id) && !tabs.empty();
+  l.controls = controls;
   for (size_t k = 0; k < tabs.size(); ++k) {
     const ui::Item& it = page.items[tabs[k]];
     const float w = art.words.width(it.text);
     const float y =
         kScreenH / 2 + (static_cast<float>(k) - static_cast<float>(tabs.size()) / 2) * kTabsPitch;
-    l.items[tabs[k]] = at(kTabsEnd - w, y, w, art.words.height);
+    l.items[tabs[k]] = at(controls ? kControlsTabsEnd - w : kTabsEnd - w, y, w, art.words.height);
   }
   for (size_t i = 0; i < page.items.size(); ++i) {
     if (page.items[i].id.starts_with(kTabPrefix)) continue;
@@ -767,15 +808,18 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     rows.push_back(i);
   }
   const auto [first, end] = shown_rows(rows.size(), focus);
-  const float top = std::max(
-      kRowsTop, std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
-  l.maps = page.id == "host" && page.find("map") != nullptr;
-  l.middle = l.maps ? kMapsMiddle : !tabs.empty() ? kTabsMiddle : kMiddle;
+  const float pitch = controls ? kSmallH : kRowPitch;
+  const float top =
+      controls
+          ? (kScreenH - static_cast<float>(end - first) * pitch) / 2
+          : std::max(kRowsTop,
+                     std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
+  l.middle = controls ? kMiddle : !tabs.empty() ? kTabsMiddle : kMiddle;
   const float label_end = l.middle - kSmallW, value_start = l.middle + kSmallW;
   for (size_t r = first; r < end; ++r) {
     const size_t i = rows[r];
     const ui::Item& it = page.items[i];
-    const float y = top + static_cast<float>(r - first) * kRowPitch;
+    const float y = top + static_cast<float>(r - first) * pitch;
     const float label = small_width(it.text);
     const std::string value = value_of(it);
     if (lone(it) && value.empty()) {
@@ -851,7 +895,20 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   if (layout.kind == Kind::root && !art.logo.empty())
     pen.picture(&art.logo, {0, 0, kScreenW, kScreenH});
   if (layout.kind == Kind::arena) pen.picture(art.find("cut_frame"), kCutFrame);
-  if (page.id == "skill") {  // DIFFICULTY's words stand in the cut frame
+  if (layout.confirm) {  // the question in the cut frame, the slash, the warning under it
+    pen.picture(art.find("cut_frame"), kAskFrame);
+    const float x = kMiddle - art.words.width("YES/NO") / 2 + art.words.width("YES");
+    pen.words(art.words, page.title, kMiddle - art.words.width(page.title) / 2, kAskQuestionTop, 1,
+              kRed);
+    pen.words(art.words, "/", x, kAskAnswersTop, 1, shade(kRed, 0.7f));
+    float y = kAskWarningTop;
+    for (const ui::Item& it : page.items) {
+      if (it.kind != ui::ItemKind::label) continue;
+      const float w = art.words.width(it.text) * kAskWarningSize;
+      pen.words(art.words, it.text, kMiddle - w / 2, y, kAskWarningSize, kYellow);
+      y += kAskLine;
+    }
+  } else if (page.id == "skill") {  // DIFFICULTY's words stand in the cut frame
     pen.picture(art.find("cut_frame"), kSkillFrame);
   } else if (layout.save_config) {
     pen.picture(art.find("cut_frame"), kSaveFrame);
@@ -864,7 +921,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     pen.picture(art.find("frame1_r"), kFrameRight);
     pen.picture(art.find("player_models_ports"), kModelPorts);
   } else if (layout.kind == Kind::doors ||
-             (layout.kind == Kind::rows && !layout.maps && !layout.levels)) {
+             (layout.kind == Kind::rows && !layout.host_rules && !layout.levels)) {
     pen.picture(art.find("frame2_l"), kFrameLeft);
     pen.picture(art.find("frame1_r"), kFrameRight);
   }
@@ -890,7 +947,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       art.flames_t = moment;
     }
     pen.cut(art.flames_shot, {0, 0, static_cast<float>(w), static_cast<float>(h)}, to, kWhite);
-  } else if (layout.kind != Kind::arena) {
+  } else if (layout.kind != Kind::arena && !layout.confirm) {
     const std::string_view title =
         page.title.empty() ? std::string_view("QUAKE III ARENA") : std::string_view(page.title);
     const bool plate = art.banner.ready() && art.banner.spells(title);
@@ -904,8 +961,12 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     draw_q3_levels(pen, page, art, pulse);
     return;
   }
-  if (layout.host_maps) {  // and GAME SERVER's first step its own
+  if (layout.host_maps) {  // and GAME SERVER's two steps their own
     draw_q3_host_maps(pen, page, art, pulse);
+    return;
+  }
+  if (layout.host_rules) {
+    draw_q3_host_rules(pen, page, art, pulse, blink);
     return;
   }
   if (layout.player_settings) {
@@ -1025,35 +1086,6 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       pen.sign(art.small, '_', vx + small_width(value), y, ink);
   }
 
-  // GAME SERVER: the four maps that hold the picked one, each picture over its name.
-  if (const ui::Item* map = layout.maps ? page.find("map") : nullptr;
-      map != nullptr && !map->disabled && !map->choices.empty()) {
-    const int n = static_cast<int>(map->choices.size());
-    const int picked = std::clamp(map->choice, 0, n - 1);
-    const int first = picked / kMapsShown * kMapsShown;
-    for (int i = first; i < n && i < first + kMapsShown; ++i) {
-      const std::string& name = map->choices[static_cast<size_t>(i)];
-      const int column = (i - first) % 2;
-      const int line = (i - first) / 2;
-      const float x = kMapsLeft + kMapsPitchX * static_cast<float>(column);
-      const float y = kMapsTop + kMapsPitchY * static_cast<float>(line);
-      const ui::Image* shot = art.shot(name);
-      pen.picture(shot != nullptr ? shot : art.find("unknownmap"), {x, y, kMapW, kMapH});
-      if (i == picked) {
-        if (const ui::Image* ring = art.find("maps_selected")) {
-          pen.picture(ring, {x, y, kMapW, kMapH});
-        } else {
-          for (const ui::Rect& edge :
-               {ui::Rect{x, y, kMapW, 2}, ui::Rect{x, y + kMapH - 2, kMapW, 2},
-                ui::Rect{x, y, 2, kMapH}, ui::Rect{x + kMapW - 2, y, 2, kMapH}})
-            list.rect(pen.at(edge.x, edge.y, edge.w, edge.h), kYellow);
-        }
-      }
-      const std::string_view shown = std::string_view(name).substr(0, 16);
-      pen.small(art.small, shown, x + (kMapW - small_width(shown)) / 2, y + kMapH + 4,
-                i == picked ? kYellow : kOrange);
-    }
-  }
   // DIFFICULTY: the mark of the skill picked under the column.
   if (page.id == "skill")
     for (int k = 1; k <= kSkills; ++k)
@@ -1078,6 +1110,12 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     centred(skin, kModelNameX, kSkinNameY);
     centred(ascii_upper(shown.player), kMiddle, kPlayerNameY);
   }
+  // The controls: the player's name under the rows in the orange capitals, as on PLAYER MODEL.
+  if (layout.controls) {
+    const std::string name = ascii_upper(q3_models_shown().player);
+    if (art.words.spells(name))
+      pen.words(art.words, name, kMiddle - art.words.width(name) / 2, kControlsNameTop, 1, kOrange);
+  }
   if (layout.kind == Kind::root) {
     pen.small(art.small, kRights, kMiddle - small_width(kRights) / 2, kRightsTop, kDarkRed);
     return;
@@ -1088,7 +1126,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size()) {
     std::string_view hint = page.items[static_cast<size_t>(page.focus)].hint;
     const size_t fit = static_cast<size_t>((kScreenW - 2 * kBack.w) / kSmallW);
-    float y = kHintTop;
+    float y = layout.controls ? kControlsHintTop : kHintTop;
     for (int line = 0; line < 2 && !hint.empty(); ++line, y += kSmallH) {
       size_t take = hint.size();
       if (take > fit) {

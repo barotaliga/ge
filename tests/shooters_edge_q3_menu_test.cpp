@@ -904,12 +904,10 @@ TEST(select_bot_seats_a_places_bot_picked_by_its_head) {
                 .files = &sp};
   g.show(host, "host");
   Menu& m = g.main();
-  m.open("hostbots");
-  sm::apply_event({.kind = EventKind::opened, .page = "hostbots", .item = ""}, m, host);
-  Page& places = *m.page("hostbots");
+  Page& places = *m.page("host");
   for (size_t i = 0; i < places.items.size(); i++)
     if (places.items[i].id == "slot1") places.focus = static_cast<int>(i);
-  CHECK(item(m, "hostbots", "slot1")->opens == "selectbot");
+  CHECK(item(m, "host", "slot1")->opens == "selectbot");
   MenuInput in;
   in.accept = true;
   g.update(in, false, host, 0.016);
@@ -926,8 +924,8 @@ TEST(select_bot_seats_a_places_bot_picked_by_its_head) {
   sm::apply_event({.kind = EventKind::activated, .page = "selectbot", .item = "pick3"}, m, host);
   CHECK(shown.picked == "Major" && !item(m, "selectbot", "accept")->disabled);
   sm::apply_event({.kind = EventKind::activated, .page = "selectbot", .item = "accept"}, m, host);
-  CHECK(m.top().id == "hostbots");
-  const Item* first = item(m, "hostbots", "slot1");
+  CHECK(m.top().id == "host");
+  const Item* first = item(m, "host", "slot1");
   CHECK(first->choices[static_cast<size_t>(first->choice)] == "Major");
 }
 
@@ -962,24 +960,25 @@ TEST(game_server_seats_bots_by_name_skill_and_side) {
   g.show(host, "host");
   Menu& m = g.main();
   CHECK(item(m, "host", "sv_bots") == nullptr);  // Quake's count of bots gives way
-  CHECK(item(m, "host", "hostbots") != nullptr && item(m, "host", "hostbots")->opens == "hostbots");
+  // The bots stand on the page itself, a place a row, each opening SELECT BOT.
+  CHECK(item(m, "host", "slot1") != nullptr && item(m, "host", "slot1")->opens == "selectbot");
   const auto pick = [&](std::string_view id) {
-    const Item* it = item(m, "hostbots", id);
+    const Item* it = item(m, "host", id);
     return it == nullptr || it->choice < 0 ? std::string()
                                            : it->choices[static_cast<size_t>(it->choice)];
   };
   // A free for all on q3dm1: its own two bots, open places to the eighth, the rest shut.
-  sm::apply_event({.kind = EventKind::opened, .page = "hostbots", .item = ""}, m, host);
+  sm::apply_event({.kind = EventKind::opened, .page = "host", .item = ""}, m, host);
   CHECK(pick("botskill") == "BRING IT ON");
   CHECK(pick("slot1") == "Anarki" && pick("slot2") == "Sarge");
   CHECK(pick("slot3") == "OPEN" && pick("slot7") == "OPEN" && pick("slot8") == "----");
-  CHECK(item(m, "hostbots", "slot1")->text == "PLAYER 2");
-  CHECK(item(m, "hostbots", "slot11")->text == "PLAYER 12");
+  CHECK(item(m, "host", "slot1")->text == "PLAYER 2");
+  CHECK(item(m, "host", "slot11")->text == "PLAYER 12");
   // A place picked stays while the match stands; START hands the server the lines.
-  Item* third = m.page("hostbots")->find("slot3");
+  Item* third = m.page("host")->find("slot3");
   third->choice = static_cast<int>(
       std::find(third->choices.begin(), third->choices.end(), "Major") - third->choices.begin());
-  m.page("hostbots")->find("botskill")->choice = 3;
+  m.page("host")->find("botskill")->choice = 3;
   sm::refresh(m, host);
   CHECK(pick("slot3") == "Major");
   m.page("host")->find("server")->choice = 1;  // the game's own server program
@@ -994,11 +993,10 @@ TEST(game_server_seats_bots_by_name_skill_and_side) {
   // Capture the flag: the game's own bots a side, the last place of each shut; sides by halves.
   m.page("host")->find("g_gametype")->choice = 3;
   sm::apply_event({.kind = EventKind::changed, .page = "host", .item = "g_gametype"}, m, host);
-  sm::apply_event({.kind = EventKind::opened, .page = "hostbots", .item = ""}, m, host);
   CHECK(pick("slot1") == "Grunt" && pick("slot2") == "Major" && pick("slot3") == "----");
   CHECK(pick("slot6") == "Sarge" && pick("slot8") == "Major" && pick("slot9") == "----");
-  CHECK(item(m, "hostbots", "slot5")->text == "BLUE PLAYER 6");
-  CHECK(item(m, "hostbots", "slot6")->text == "RED PLAYER 7");
+  CHECK(item(m, "host", "slot5")->text == "BLUE PLAYER 6");
+  CHECK(item(m, "host", "slot6")->text == "RED PLAYER 7");
   w.ran.clear();
   sm::apply_event({.kind = EventKind::activated, .page = "host", .item = "start"}, m, host);
   CHECK(!w.ran.empty());
