@@ -7,6 +7,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q1_remote_test.cpp
 #include "shooters_edge/q1/net/q1_remote.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
 
 #include <algorithm>

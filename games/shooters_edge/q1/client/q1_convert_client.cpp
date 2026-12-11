@@ -1,11 +1,12 @@
-// The client recording written for the oldest clients (demo_convert_client.hpp): the signon
+// The client recording written for the oldest clients (q1_convert_client.hpp): the signon
 // packets, the sequences record, a command record and a packet a frame, the end.
 //
 // ge:summary The client recording's writer for the oldest clients: signon, commands, frames
 // ge:keywords demo-convert client-recording protocol-28 old-client writer conv_write_delta
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_convert_test.cpp
-#include "shooters_edge/client/demo_convert_client.hpp"
+#include "shooters_edge/q1/client/q1_convert_client.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 #include <algorithm>
 #include <cmath>

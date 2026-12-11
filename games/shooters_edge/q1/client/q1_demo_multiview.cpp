@@ -1,6 +1,6 @@
 // The multiview recording's records (demo.hpp): the format told by its first record, then each
 // record walked and its messages read for the player the view rides. The messages themselves are
-// the multiplayer protocol's (demo_client.cpp).
+// the multiplayer protocol's (q1_demo_client.cpp).
 //
 // A RECORD is a milliseconds byte (the time since the record before it: 0 under 2 ms, 255 over
 // 255, so the clock is their sum and not exact), a type byte (the kind in the low 3 bits, a
@@ -22,7 +22,7 @@
 //
 // ge:summary The multiview recording's records walked into frames for the tracked player
 // ge:keywords multiview mvd record milliseconds multiple single stats all hidden track
-// ge:keywords is_multiview next_multiview player-mask
+// ge:keywords next_multiview player-mask
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_test.cpp
 #include <algorithm>
@@ -33,56 +33,16 @@
 
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
 
-constexpr int kCommand = 0, kRead = 1, kSet = 2, kMultiple = 3, kSingle = 4, kStats = 5, kAll = 6;
-
-constexpr uint32_t kMostMessage = 1u << 20;  // a body larger than this is damage, bytes
-constexpr int kServerData = 11;
-
-uint32_t u32_at(std::span<const uint8_t> b, size_t at) {
-  return static_cast<uint32_t>(b[at]) | static_cast<uint32_t>(b[at + 1]) << 8 |
-         static_cast<uint32_t>(b[at + 2]) << 16 | static_cast<uint32_t>(b[at + 3]) << 24;
-}
-
-// The record at `at`: its kind, its player mask (multiple) and its messages' span. False when
-// the file ends inside it or a length is not one.
-struct Record {
-  int ms = 0, kind = 0, target = 0;
-  uint32_t mask = 0;
-  size_t body = 0, size = 0, next = 0;
-};
-
-bool record_at(std::span<const uint8_t> b, size_t at, Record& r) {
-  if (at + 2 > b.size()) return false;
-  r.ms = b[at];
-  r.kind = b[at + 1] & 7;
-  r.target = b[at + 1] >> 3;
-  at += 2;
-  if (r.kind == kSet) {
-    if (at + 8 > b.size()) return false;
-    r.body = at;
-    r.size = 8;
-    r.next = at + 8;
-    return true;
-  }
-  if (r.kind == kCommand || r.kind > kAll) return false;
-  if (r.kind == kMultiple) {
-    if (at + 4 > b.size()) return false;
-    r.mask = u32_at(b, at);
-    at += 4;
-  }
-  if (at + 4 > b.size()) return false;
-  const uint32_t len = u32_at(b, at);
-  if (len > kMostMessage || at + 4 + len > b.size()) return false;
-  r.body = at + 4;
-  r.size = len;
-  r.next = r.body + len;
-  return true;
-}
+using Record = MvdRecord;
+constexpr int kCommand = MvdRecord::kCommand, kRead = MvdRecord::kRead, kSet = MvdRecord::kSet,
+              kMultiple = MvdRecord::kMultiple, kSingle = MvdRecord::kSingle,
+              kStats = MvdRecord::kStats, kAll = MvdRecord::kAll;
 
 std::string at_offset(size_t pos) { return " at byte " + std::to_string(pos); }
 
@@ -105,36 +65,6 @@ void take_team_lines(DemoState& s, std::span<const uint8_t> body) {
 
 }  // namespace
 
-// Whether the record's messages reach the server data past prints, stuffed text and nops only
-// (a converter's banner may stand before it).
-static bool opens_with_server_data(std::span<const uint8_t> body) {
-  size_t at = 0;
-  for (int k = 0; k < 64 && at < body.size(); k++) {
-    const uint8_t id = body[at];
-    if (id == kServerData) return true;
-    if (id == 1) {  // nop
-      at++;
-      continue;
-    }
-    if (id != 8 && id != 9) return false;  // a print (its level first) or stuffed text
-    at += id == 8 ? 2 : 1;
-    while (at < body.size() && body[at] != 0) at++;
-    at++;
-  }
-  return false;
-}
-
-bool is_multiview(std::span<const uint8_t> bytes) {
-  Record r;
-  if (!record_at(bytes, 0, r) || (r.kind != kAll && r.kind != kRead) || r.size == 0 ||
-      !opens_with_server_data(bytes.subspan(r.body, r.size)))
-    return false;
-  // The next record reads too (or the file ends on its edge); damage further on is the reader's
-  // to report with its place, not a reason to read the file as another format.
-  if (r.next < bytes.size() && !record_at(bytes, r.next, r)) return false;
-  return true;
-}
-
 DemoRead next_multiview(Demo& d, std::string& error) {
   const std::span<const uint8_t> b(d.bytes);
   DemoState& s = d.state;
@@ -146,7 +76,7 @@ DemoRead next_multiview(Demo& d, std::string& error) {
     }
     Record r;
     const size_t rec = d.pos;
-    if (!record_at(b, rec, r)) {
+    if (!mvd_record_at(b, rec, r)) {
       const int kind = rec + 1 < b.size() ? b[rec + 1] & 7 : kAll;
       if (kind == kCommand || kind > kAll) {
         error =

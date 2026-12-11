@@ -1,11 +1,13 @@
 // The recording's stream state, apart from the formats (demo.hpp): the message reader every
 // format's messages are read with, the voices in a message, the kept blows, notices and items taken
-// back, the map's name from its model. No format and no client module here, so a network client
-// that reads the server's stream as a recording (Quake II's, q2/net/q2_client.hpp) links this
-// alone.
+// back, the map's name from its model, and a multiview record walked (whether a file opens as
+// one, which the replay file and the command line ask). No reader and no client module here, so a
+// network client that reads the server's stream as a recording (Quake II's,
+// q2/net/q2_client.hpp) links this alone.
 //
 // ge:summary The recording's stream state: the message reader, voices, kept blows and notices
 // ge:keywords demo-msg demo-state stream message-reader voice take-blow take-notice item-back
+// ge:keywords is_multiview mvd_record_at multiview-record
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_test.cpp
 #include <algorithm>
@@ -162,6 +164,76 @@ void take_item_back(DemoState& s, const DemoItemBack& b) {
   std::erase_if(s.items_back,
                 [&](const DemoItemBack& k) { return k.entity == b.entity || k.at + 1 < s.time; });
   s.items_back.push_back(b);
+}
+
+namespace {
+
+constexpr uint32_t kMostRecord = 1u << 20;  // a multiview body larger than this is damage, bytes
+constexpr int kServerData = 11;
+
+uint32_t mvd_u32(std::span<const uint8_t> b, size_t at) {
+  return static_cast<uint32_t>(b[at]) | static_cast<uint32_t>(b[at + 1]) << 8 |
+         static_cast<uint32_t>(b[at + 2]) << 16 | static_cast<uint32_t>(b[at + 3]) << 24;
+}
+
+// Whether the record's messages reach the server data past prints, stuffed text and nops only
+// (a converter's banner may stand before it).
+bool opens_with_server_data(std::span<const uint8_t> body) {
+  size_t at = 0;
+  for (int k = 0; k < 64 && at < body.size(); k++) {
+    const uint8_t id = body[at];
+    if (id == kServerData) return true;
+    if (id == 1) {  // nop
+      at++;
+      continue;
+    }
+    if (id != 8 && id != 9) return false;  // a print (its level first) or stuffed text
+    at += id == 8 ? 2 : 1;
+    while (at < body.size() && body[at] != 0) at++;
+    at++;
+  }
+  return false;
+}
+
+}  // namespace
+
+bool mvd_record_at(std::span<const uint8_t> b, size_t at, MvdRecord& r) {
+  if (at + 2 > b.size()) return false;
+  r.ms = b[at];
+  r.kind = b[at + 1] & 7;
+  r.target = b[at + 1] >> 3;
+  at += 2;
+  if (r.kind == MvdRecord::kSet) {
+    if (at + 8 > b.size()) return false;
+    r.body = at;
+    r.size = 8;
+    r.next = at + 8;
+    return true;
+  }
+  if (r.kind == MvdRecord::kCommand || r.kind > MvdRecord::kAll) return false;
+  if (r.kind == MvdRecord::kMultiple) {
+    if (at + 4 > b.size()) return false;
+    r.mask = mvd_u32(b, at);
+    at += 4;
+  }
+  if (at + 4 > b.size()) return false;
+  const uint32_t len = mvd_u32(b, at);
+  if (len > kMostRecord || at + 4 + len > b.size()) return false;
+  r.body = at + 4;
+  r.size = len;
+  r.next = r.body + len;
+  return true;
+}
+
+bool is_multiview(std::span<const uint8_t> bytes) {
+  MvdRecord r;
+  if (!mvd_record_at(bytes, 0, r) || (r.kind != MvdRecord::kAll && r.kind != MvdRecord::kRead) ||
+      r.size == 0 || !opens_with_server_data(bytes.subspan(r.body, r.size)))
+    return false;
+  // The next record reads too (or the file ends on its edge); damage further on is the reader's
+  // to report with its place, not a reason to read the file as another format.
+  if (r.next < bytes.size() && !mvd_record_at(bytes, r.next, r)) return false;
+  return true;
 }
 
 }  // namespace shooters_edge::client

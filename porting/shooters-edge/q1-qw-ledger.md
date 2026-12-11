@@ -468,45 +468,45 @@ SINGLE PLAYER and MULTIPLAYER pages are only notices that it plays on the Intern
 ### 4. Server-to-client messages
 
 The single-player protocol (q1, version 15) and the QuakeWorld protocol (qw). Ours reads qw in
-q1/net/qw_svc.cpp and q1/net/qw_client.cpp; q1 recordings (.dem) are read by client/demo_convert_single.cpp,
+q1/net/qw_svc.cpp and q1/net/qw_client.cpp; q1 recordings (.dem) are read by q1/client/q1_convert_single.cpp,
 and the campaign on our own host hands the client the same events without the wire (client/listen.cpp).
 
 | id | item (the name a player, mapper or mod sees) | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
 | C405 | bad (0) (both) | never sent; an error to read | done | q1/net/qw_svc.cpp |  |
-| C406 | nop (1) (both) | keepalive | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
+| C406 | nop (1) (both) | keepalive | done | q1/net/qw_svc.cpp, q1_convert_single.cpp |  |
 | C407 | disconnect (2) (both) | the server dropped you | done | q1/net/qw_svc.cpp |  |
-| C408 | updatestat (3) (both) | one stat (q1: a long; qw: a byte) | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
-| C409 | version (4) (q1) | the protocol number | done | demo_convert_single.cpp |  |
-| C410 | setview (5) (both) | the entity the view rides | done | demo_convert_single.cpp (qw never sends it) |  |
-| C411 | sound (6) (both) | a sound on an entity's channel at a point, with volume and attenuation | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
-| C412 | time (7) (q1) | the server time of this frame | done | demo_convert_single.cpp |  |
+| C408 | updatestat (3) (both) | one stat (q1: a long; qw: a byte) | done | q1/net/qw_svc.cpp, q1_convert_single.cpp |  |
+| C409 | version (4) (q1) | the protocol number | done | q1_convert_single.cpp |  |
+| C410 | setview (5) (both) | the entity the view rides | done | q1_convert_single.cpp (qw never sends it) |  |
+| C411 | sound (6) (both) | a sound on an entity's channel at a point, with volume and attenuation | done | q1/net/qw_svc.cpp, q1_convert_single.cpp |  |
+| C412 | time (7) (q1) | the server time of this frame | done | q1_convert_single.cpp |  |
 | C413 | print (8) (both) | console text (qw: with a level, 3 is chat) | done | q1/net/qw_svc.cpp |  |
 | C414 | stufftext (9) (both) | a console line to run | done | q1/net/qw_client.cpp |  |
 | C415 | setangle (10) (both) | the server sets your view | done | q1/net/qw_svc.cpp |  |
-| C416 | serverinfo (11, q1) / serverdata (11, qw) (both) | q1: protocol, players, game type, level name, models, sounds; qw: protocol, server count, game folder, your slot, level name, movement numbers | done | q1/net/qw_signon.cpp, demo_convert_single.cpp |  |
-| C417 | lightstyle (12) (both) | a light style's pattern of letters | done | q1/net/qw_svc.cpp; kept from a server or a demo (`client/demo_client.cpp`) and stepped in the window (`client/world_draw.cpp`) |  |
-| C418 | updatename (13) (q1) | a player's name | done | demo_convert_single.cpp (into the slot's user info) |  |
+| C416 | serverinfo (11, q1) / serverdata (11, qw) (both) | q1: protocol, players, game type, level name, models, sounds; qw: protocol, server count, game folder, your slot, level name, movement numbers | done | q1/net/qw_signon.cpp, q1_convert_single.cpp |  |
+| C417 | lightstyle (12) (both) | a light style's pattern of letters | done | q1/net/qw_svc.cpp; kept from a server or a demo (`q1/client/q1_demo_client.cpp`) and stepped in the window (`client/world_draw.cpp`) |  |
+| C418 | updatename (13) (q1) | a player's name | done | q1_convert_single.cpp (into the slot's user info) |  |
 | C419 | updatefrags (14) (both) | a player's frags | done | q1/net/qw_svc.cpp |  |
-| C420 | clientdata (15) (q1) | your view height, ideal pitch, punch, velocity, items, ground and water bits, weapon frame and model, armour, health, ammo counts, active weapon | done | demo_convert_single.cpp |  |
+| C420 | clientdata (15) (q1) | your view height, ideal pitch, punch, velocity, items, ground and water bits, weapon frame and model, armour, health, ammo counts, active weapon | done | q1_convert_single.cpp |  |
 | C421 | stopsound (16) (both) | stop an entity's channel | done | q1/net/qw_svc.cpp |  |
-| C422 | updatecolors (17) (q1) | a player's shirt and pants | done | demo_convert_single.cpp |  |
-| C423 | particle (18) (q1) | a burst of particles of a colour with a direction | done | a recorded .dem keeps every colour: blood's two as before, any other a burst of the colour's row of 8 along its way, a count of 255 an explosion; the campaign's program asks the same (client/demo_single.cpp, app/effects.cpp `burst`, server/bi_message.cpp; tests/shooters_edge_demo_test.cpp, tests/shooters_edge_effects_test.cpp) | 3 |
-| C424 | damage (19) (both) | armour and blood taken and where from (the hurt tint and kick) | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
+| C422 | updatecolors (17) (q1) | a player's shirt and pants | done | q1_convert_single.cpp |  |
+| C423 | particle (18) (q1) | a burst of particles of a colour with a direction | done | a recorded .dem keeps every colour: blood's two as before, any other a burst of the colour's row of 8 along its way, a count of 255 an explosion; the campaign's program asks the same (q1/client/q1_demo_single.cpp, app/effects.cpp `burst`, server/bi_message.cpp; tests/shooters_edge_demo_test.cpp, tests/shooters_edge_effects_test.cpp) | 3 |
+| C424 | damage (19) (both) | armour and blood taken and where from (the hurt tint and kick) | done | q1/net/qw_svc.cpp, q1_convert_single.cpp |  |
 | C425 | spawnstatic (20) (both) | a fixed model with no number | done | q1/net/qw_svc.cpp |  |
 | C426 | spawnbaseline (22) (both) | an entity's first state | done | q1/net/qw_svc.cpp |  |
 | C427 | temp_entity (23) (both) | an effect (table below) | done | q1/net/qw_svc.cpp |  |
 | C428 | setpause (24) (both) | paused or not | done | q1/net/qw_svc.cpp |  |
-| C429 | signonnum (25) (q1) | the signon stage reached | done | demo_convert_single.cpp |  |
+| C429 | signonnum (25) (q1) | the signon stage reached | done | q1_convert_single.cpp |  |
 | C430 | centerprint (26) (both) | a message in the middle of the screen | done | q1/net/qw_svc.cpp |  |
 | C431 | killedmonster (27) (both) | one more monster killed | done | q1/net/qw_svc.cpp |  |
 | C432 | foundsecret (28) (both) | one more secret found | done | q1/net/qw_svc.cpp |  |
 | C433 | spawnstaticsound (29) (both) | an ambient loop at a point | done | q1/net/qw_svc.cpp |  |
-| C434 | intermission (30) (both) | the level is over (qw: the camera's place and angles) | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
+| C434 | intermission (30) (both) | the level is over (qw: the camera's place and angles) | done | q1/net/qw_svc.cpp, q1_convert_single.cpp |  |
 | C435 | finale (31) (both) | the episode's end text | done | q1/net/qw_svc.cpp |  |
 | C436 | cdtrack (32) (both) | the music track (q1: and the loop track) | done | q1/net/qw_svc.cpp (the loop track dropped) |  |
 | C437 | sellscreen (33) (both) | the shareware ordering screen | done | client/campaign_view.cpp |  |
-| C438 | cutscene (34, q1) / smallkick (34, qw) (both) | q1: a text screen without the intermission tally; qw: a small view kick | done | demo_convert_single.cpp (cutscene as finale); net/remote.cpp (kick) |  |
+| C438 | cutscene (34, q1) / smallkick (34, qw) (both) | q1: a text screen without the intermission tally; qw: a small view kick | done | q1_convert_single.cpp (cutscene as finale); net/remote.cpp (kick) |  |
 | C439 | bigkick (35) (qw) | a bigger view kick | done | net/remote.cpp |  |
 | C440 | updateping (36) (qw) | a player's ping | done | q1/net/qw_svc.cpp |  |
 | C441 | updateentertime (37) (qw) | when a player entered | done | q1/net/qw_svc.cpp |  |
@@ -523,7 +523,7 @@ and the campaign on our own host hands the client the same events without the wi
 | C452 | setinfo (51) (qw) | one key of a player's info | done | q1/net/qw_svc.cpp |  |
 | C453 | serverinfo (52) (qw) | one key of the server info | done | q1/net/qw_svc.cpp |  |
 | C454 | updatepl (53) (qw) | a player's packet loss | done | q1/net/qw_svc.cpp |  |
-| C455 | the entity update (high bit set) (q1) | a changed entity: the bits name the fields (model, frame, colours, skin, effects, origin, angles, no-lerp) | done | demo_convert_single.cpp |  |
+| C455 | the entity update (high bit set) (q1) | a changed entity: the bits name the fields (model, frame, colours, skin, effects, origin, angles, no-lerp) | done | q1_convert_single.cpp |  |
 
 ### Temporary entities (svc temp_entity)
 
@@ -584,7 +584,7 @@ and the campaign on our own host hands the client the same events without the wi
 | C503 | Prediction (qw) | your own move predicted, the others' run ahead | done | net/remote.cpp |  |
 | C504 | Ambient sound (both) | water and sky loops by the leaf you stand in | done | games/shooters_edge/sound/ambience.cpp |  |
 | C505 | Demo loop at start (q1) | demo1 to demo3 played full screen until a key brings the menu | done | client/main.cpp (B15 landed) |  |
-| C506 | Demos: .dem recorded and played (q1) | a single-player recording with its signon | done | client/demo_convert_single.cpp, demo_convert_single_out.cpp |  |
+| C506 | Demos: .dem recorded and played (q1) | a single-player recording with its signon | done | q1/client/q1_convert_single.cpp, q1_convert_single_out.cpp |  |
 | C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | net/match_record.hpp, client/demo_playback.cpp |  |
 | C508 | Screenshot files (both) | quakeNN.pcx (GL: .tga) in the game folder | done | engine/capture/screenshot.cpp (our own format and folder) |  |
 | C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demo_sound.cpp, games/shooters_edge/q2/defs/q2_loop_merge.hpp (classic_static_merge) |  |
