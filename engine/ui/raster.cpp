@@ -1,11 +1,13 @@
 // The 2D layer's CPU raster, defined: a box's coverage from its rounded rectangle's signed
 // distance (in its own turned frame), its fill (paint times image, whole or nine-sliced), its
 // border; a segment's, an arc's and a polygon's coverage from theirs; a text run's glyphs; each
-// clipped and blended over the target (a box with Blend::add added to it).
+// clipped and blended over the target (a box in another Blend mode added, multiplied or screened
+// into it, exactly as the GPU pass's fragment and blend state do).
 //
 // ge:summary The CPU raster defined: box, segment, arc and polygon coverage, glyph blits, blending
 // ge:keywords ui raster coverage signed-distance rounded border glyph blend clip capsule
-// ge:keywords annular-sector convex-polygon rotation nine-slice additive
+// ge:keywords annular-sector convex-polygon rotation nine-slice additive multiply screen
+// ge:keywords modulate2x blend-mode tile
 // ge:skill ui
 // ge:test tests/ui_raster_test.cpp
 #include "ui/raster.hpp"
@@ -66,6 +68,7 @@ void draw_box(const Box& b, Rect clip, Image& target) {
   const Insets to = b.slice_to.empty() ? b.slice : b.slice_to;
   const float su = sampled ? b.uv.w / b.rect.w : 0, sv = sampled ? b.uv.h / b.rect.h : 0;
   const bool add = b.blend == Blend::add;
+  const bool layer = b.blend != Blend::over && !add;
   // The fill's colour at a point of the box's own frame: the paint times the image.
   auto fill_at = [&](Vec2 l) {
     Color c = b.fill.at(l.x, l.y);
@@ -76,7 +79,10 @@ void draw_box(const Box& b, Rect clip, Image& target) {
     const float v = sliced ? slice_map(l.y, b.rect.h, to.top, to.bottom, b.uv.y, b.uv.h,
                                        b.slice.top, b.slice.bottom)
                            : b.uv.y + l.y * sv;
-    const Color s = b.nearest ? sample_nearest(*b.image, u, v) : sample(*b.image, u, v);
+    const Color s = b.tile && !sliced ? (b.nearest ? sample_nearest_wrap(*b.image, u, v)
+                                                   : sample_wrap(*b.image, u, v))
+                    : b.nearest       ? sample_nearest(*b.image, u, v)
+                                      : sample(*b.image, u, v);
     return Color{c.r * s.r, c.g * s.g, c.b * s.b, c.a * s.a};
   };
   for_pixels(turned_bounds(turn, b, feather), clip, target, [&](float px, float py, uint8_t* at) {
@@ -85,6 +91,14 @@ void draw_box(const Box& b, Rect clip, Image& target) {
     const float outer = coverage(d, feather);
     if (outer <= 0) return;
     const float inner = b.border > 0 ? coverage(d + b.border, feather) : outer;
+    if (layer) {
+      // A mode past add: the fill alone, folded into what the GPU pass's fragment hands its
+      // blend, then that blend.
+      const float k = inner * b.opacity;
+      if (k <= 0) return;
+      blend_layer(at, b.blend, fill_at(l), k);
+      return;
+    }
     if (add) {
       // The fill, then the border over it, folded into one premultiplied colour (as the GPU
       // pass folds them) and added.
@@ -239,6 +253,68 @@ void blend_add(uint8_t* dst, const float (&rgb)[3]) {
     if (rgb[k] <= 0) continue;
     dst[k] = to_byte(static_cast<float>(dst[k]) / 255.0f + rgb[k]);
   }
+}
+
+void blend_premultiplied(uint8_t* dst, const float (&rgb)[3], float a) {
+  a = std::clamp(a, 0.0f, 1.0f);
+  const float da = static_cast<float>(dst[3]) / 255.0f;
+  const float oa = a + da * (1 - a);
+  for (int k = 0; k < 3; k++) {
+    const float d = static_cast<float>(dst[k]) / 255.0f * da;
+    dst[k] = oa > 0 ? to_byte((rgb[k] + d * (1 - a)) / oa) : 0;
+  }
+  dst[3] = to_byte(oa);
+}
+
+void blend_layer(uint8_t* dst, Blend mode, Color c, float k) {
+  const float a = c.a * k;
+  const float s[3] = {c.r, c.g, c.b};
+  float out[3];
+  switch (mode) {
+    case Blend::over: {
+      Color o = c;
+      o.a = a;
+      blend_over(dst, o);
+      return;
+    }
+    case Blend::add: {
+      const float rgb[3] = {s[0] * a, s[1] * a, s[2] * a};
+      blend_add(dst, rgb);
+      return;
+    }
+    case Blend::plus: {
+      const float rgb[3] = {s[0] * k, s[1] * k, s[2] * k};
+      blend_add(dst, rgb);
+      return;
+    }
+    case Blend::premultiplied:
+    case Blend::replace:
+    case Blend::darken: {
+      const float m = mode == Blend::darken ? 0.0f : k;
+      const float rgb[3] = {s[0] * m, s[1] * m, s[2] * m};
+      blend_premultiplied(dst, rgb, mode == Blend::replace ? k : a);
+      return;
+    }
+    case Blend::multiply:
+    case Blend::multiply_inverse:
+    case Blend::modulate2x:
+      // D times a factor: the colour, its inverse or twice it, faded toward 1 by a. The GPU
+      // pass hands half of modulate2x's factor to a blend that doubles it; the sum is this.
+      for (int i = 0; i < 3; i++) {
+        const float f = mode == Blend::multiply           ? 1 - a + s[i] * a
+                        : mode == Blend::multiply_inverse ? 1 - s[i] * a
+                                                          : 2 * (0.5f - a / 2 + s[i] * a);
+        out[i] = static_cast<float>(dst[i]) / 255.0f * std::clamp(f, 0.0f, 2.0f);
+      }
+      break;
+    case Blend::screen:
+      for (int i = 0; i < 3; i++) {
+        const float d = static_cast<float>(dst[i]) / 255.0f;
+        out[i] = d + std::clamp(s[i] * a, 0.0f, 1.0f) * (1 - d);
+      }
+      break;
+  }
+  for (int i = 0; i < 3; i++) dst[i] = to_byte(out[i]);
 }
 
 void render(const DrawList& list, Image& target) {

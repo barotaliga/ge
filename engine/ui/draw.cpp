@@ -1,8 +1,10 @@
 // The 2D draw list, defined: commands appended with the clip in force, text aligned by its
-// measured advance, a box's turn, an arc's ends and a polygon's edge normals worked once a command.
+// measured advance, a box's turn, an arc's ends and a polygon's edge normals worked once a command;
+// the blend modes' names and the factor pairs each one is.
 //
 // ge:summary The 2D draw list defined: boxes, text, segments, arcs and polygons under the clips
 // ge:keywords ui draw draw-list clip push-clip text align measure rotation nine-slice arc polygon
+// ge:keywords blend-mode blend-factor blend_from_factors blend_name blend_named
 // ge:skill ui
 // ge:test tests/ui_raster_test.cpp
 #include "ui/draw.hpp"
@@ -26,7 +28,45 @@ Vec2 direction(double a) {
   return {static_cast<float>(core::libm::sin(a)), static_cast<float>(-core::libm::cos(a))};
 }
 
+constexpr const char* kBlendNames[kBlendModes] = {
+    "over",       "add",    "plus",     "premultiplied",
+    "replace",    "darken", "multiply", "multiply_inverse",
+    "modulate2x", "screen"};
+
 }  // namespace
+
+std::optional<Blend> blend_from_factors(BlendFactor src, BlendFactor dst) {
+  using F = BlendFactor;
+  if (src == F::src_alpha && dst == F::one_minus_src_alpha) return Blend::over;
+  if (src == F::src_alpha && dst == F::one) return Blend::add;
+  if (src == F::one && dst == F::one) return Blend::plus;
+  if (src == F::one && dst == F::one_minus_src_alpha) return Blend::premultiplied;
+  if (src == F::one && dst == F::zero) return Blend::replace;
+  if (src == F::zero && dst == F::one_minus_src_alpha) return Blend::darken;
+  if ((src == F::dst_color && dst == F::zero) || (src == F::zero && dst == F::src_color)) {
+    return Blend::multiply;
+  }
+  if (src == F::zero && dst == F::one_minus_src_color) return Blend::multiply_inverse;
+  if (src == F::dst_color && dst == F::src_color) return Blend::modulate2x;
+  // S·(1−D) + D and S + D·(1−S) are the same sum.
+  if ((src == F::one_minus_dst_color && dst == F::one) ||
+      (src == F::one && dst == F::one_minus_src_color)) {
+    return Blend::screen;
+  }
+  return std::nullopt;
+}
+
+const char* blend_name(Blend b) {
+  const auto i = static_cast<size_t>(b);
+  return i < static_cast<size_t>(kBlendModes) ? kBlendNames[i] : "over";
+}
+
+std::optional<Blend> blend_named(std::string_view name) {
+  for (int i = 0; i < kBlendModes; ++i) {
+    if (name == kBlendNames[i]) return static_cast<Blend>(i);
+  }
+  return std::nullopt;
+}
 
 Turn turn_of(const Box& b) {
   Turn t;

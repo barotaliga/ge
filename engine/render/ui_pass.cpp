@@ -2,6 +2,7 @@
 //
 // ge:summary The 2D pass defined: the draw list to instances and paints, atlas packing, the draw
 // ge:keywords render ui instances paints atlas shelf-packing glyph-upload image-upload ranges
+// ge:keywords blend-state blend-mode pipelines
 // ge:skill render ui
 // ge:test tests/render_ui_pass_test.cpp
 #include "render/ui_pass.hpp"
@@ -20,8 +21,8 @@ namespace {
 
 constexpr uint32_t kKindBox = 0, kKindGlyph = 1, kKindSampled = 2, kKindSegment = 3, kKindArc = 4,
                    kKindPolygon = 5;
-// A box's info[3] bits (ui_pass.wgsl's kBoxNearest, kBoxAdd).
-constexpr uint32_t kBoxNearest = 1, kBoxAdd = 2;
+// A box's info[3] bits (ui_pass.wgsl's kBoxNearest, kBoxTile) and its blend mode above them.
+constexpr uint32_t kBoxNearest = 1, kBoxTile = 4, kBlendShift = 8;
 constexpr uint32_t kPad = 1;  // texels between glyphs in the atlas, so no filter reads a neighbour
 
 bool srgb_format(wgpu::TextureFormat f) {
@@ -143,17 +144,22 @@ bool stage(gpu::Device& device, UiPass& pass, const ui::DrawList& list) {
   pass.ranges.clear();
   const wgpu::BindGroup* current = &pass.blank;
   bool fits = true;
-  auto open_range = [&](const wgpu::BindGroup* image) {
-    if (!pass.ranges.empty() && pass.ranges.back().image == image) return;
-    const auto first = static_cast<uint32_t>(pass.staged_items.size());
-    if (!pass.ranges.empty() && pass.ranges.back().count == 0) {
-      pass.ranges.back().image = image;  // an empty range takes the new image
+  auto open_range = [&](const wgpu::BindGroup* image, uint32_t pipe) {
+    if (!pass.ranges.empty() && pass.ranges.back().image == image &&
+        pass.ranges.back().pipe == pipe) {
       return;
     }
-    pass.ranges.push_back({first, 0, image});
+    const auto first = static_cast<uint32_t>(pass.staged_items.size());
+    if (!pass.ranges.empty() && pass.ranges.back().count == 0) {
+      pass.ranges.back().image = image;  // an empty range takes the new image and blend
+      pass.ranges.back().pipe = pipe;
+      return;
+    }
+    pass.ranges.push_back({first, 0, image, pipe});
   };
-  open_range(current);
+  open_range(current, 0);
   auto add_shape = [&](UiItem& it, const ui::Paint* fill) {
+    open_range(current, 0);
     if (fill) {
       it.info[1] = static_cast<uint32_t>(pass.staged_paints.size());
       pass.staged_paints.push_back(to_paint(*fill));
@@ -228,7 +234,8 @@ bool stage(gpu::Device& device, UiPass& pass, const ui::DrawList& list) {
       }
       set_bounds(it, ui::turned_bounds(turn, b, std::max(b.feather, 0.5f)));
       it.info[0] = kKindBox;
-      if (b.blend == ui::Blend::add) it.info[3] |= kBoxAdd;
+      it.info[3] |= static_cast<uint32_t>(b.blend) << kBlendShift;
+      const uint32_t pipe = ui_blend_pipeline(b.blend);
       it.info[1] = static_cast<uint32_t>(pass.staged_paints.size());
       auto found = b.image ? pass.pictures.find(b.image) : pass.pictures.end();
       if (b.image != nullptr && !b.image->empty() &&
@@ -253,15 +260,17 @@ bool stage(gpu::Device& device, UiPass& pass, const ui::DrawList& list) {
         }
         it.info[0] = kKindSampled;
         it.info[3] |= b.nearest ? kBoxNearest : 0u;
+        it.info[3] |= b.tile && b.slice.empty() ? kBoxTile : 0u;
         current = &pic.group;
-        open_range(current);
       }
+      open_range(current, pipe);
       pass.staged_paints.push_back(to_paint(b.fill));
       pass.staged_items.push_back(it);
       ++pass.ranges.back().count;
     } else {
       const ui::TextRun& t = c.text;
       if (t.font == nullptr || !t.font->loaded() || t.color.a <= 0) continue;
+      open_range(current, 0);
       ui::place_glyphs(*t.font, t.text, t.size, t.x, t.baseline, t.tracking,
                        [&](const ui::GlyphMask& m, int left, int top) {
                          if (m.w <= 0 || m.h <= 0 || !fits) return;
@@ -325,26 +334,53 @@ void create_ui_pass(gpu::Device& device, gpu::PipelineSet& pipelines, UiPass& pa
   pass.blank = blank.group;
 
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::ui_pass, "ui");
-  wgpu::BlendState blend{};
-  blend.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One,
-                 wgpu::BlendFactor::OneMinusSrcAlpha};
-  blend.alpha = blend.color;
-  wgpu::ColorTargetState colour{};
-  colour.format = format;
-  colour.blend = &blend;
-  wgpu::FragmentState fragment{};
-  fragment.module = module;
-  fragment.entryPoint = "fs_main";
-  fragment.targetCount = 1;
-  fragment.targets = &colour;
-  wgpu::RenderPipelineDescriptor desc{};
-  desc.label = "ui.draw";
-  desc.layout = make_pipeline_layout(device, "ui.draw", {pass.layout, pass.image_layout});
-  desc.vertex.module = module;
-  desc.vertex.entryPoint = "vs_main";
-  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-  desc.fragment = &fragment;
-  pass.p_draw = pipelines.add_render(device, desc);
+  // The four blend states (ui_blend_pipeline), each a pipeline of the one shader.
+  using F = wgpu::BlendFactor;
+  const wgpu::BlendComponent keep_alpha{wgpu::BlendOperation::Add, F::Zero, F::One};
+  const wgpu::BlendComponent colours[4] = {
+      {wgpu::BlendOperation::Add, F::One, F::OneMinusSrcAlpha},
+      {wgpu::BlendOperation::Add, F::Zero, F::Src},
+      {wgpu::BlendOperation::Add, F::Dst, F::Src},
+      {wgpu::BlendOperation::Add, F::OneMinusDst, F::One},
+  };
+  const char* labels[4] = {"ui.draw", "ui.draw.multiply", "ui.draw.modulate2x", "ui.draw.screen"};
+  const wgpu::PipelineLayout layout =
+      make_pipeline_layout(device, "ui.draw", {pass.layout, pass.image_layout});
+  for (int i = 0; i < 4; ++i) {
+    wgpu::BlendState blend{};
+    blend.color = colours[i];
+    blend.alpha = i == 0 ? colours[0] : keep_alpha;
+    wgpu::ColorTargetState colour{};
+    colour.format = format;
+    colour.blend = &blend;
+    wgpu::FragmentState fragment{};
+    fragment.module = module;
+    fragment.entryPoint = "fs_main";
+    fragment.targetCount = 1;
+    fragment.targets = &colour;
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.label = labels[i];
+    desc.layout = layout;
+    desc.vertex.module = module;
+    desc.vertex.entryPoint = "vs_main";
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.fragment = &fragment;
+    pass.p_blend[i] = pipelines.add_render(device, desc);
+  }
+}
+
+uint32_t ui_blend_pipeline(ui::Blend b) {
+  switch (b) {
+    case ui::Blend::multiply:
+    case ui::Blend::multiply_inverse:
+      return 1;
+    case ui::Blend::modulate2x:
+      return 2;
+    case ui::Blend::screen:
+      return 3;
+    default:
+      return 0;
+  }
 }
 
 void ui_image(gpu::Device& device, UiPass& pass, const ui::Image& image) {
@@ -422,10 +458,14 @@ void encode_ui(const UiPass& pass, const gpu::PipelineSet& pipelines, FrameRecor
   desc.colorAttachmentCount = 1;
   desc.colorAttachments = &colour;
   wgpu::RenderPassEncoder enc = rec.render(encoder, desc, "ui");
-  enc.SetPipeline(pipelines.render(pass.p_draw));
   enc.SetBindGroup(0, pass.group);
+  uint32_t bound = ~0u;
   for (const UiPass::Range& r : pass.ranges) {
     if (r.count == 0) continue;
+    if (r.pipe != bound) {
+      enc.SetPipeline(pipelines.render(pass.p_blend[r.pipe]));
+      bound = r.pipe;
+    }
     enc.SetBindGroup(1, *r.image);
     enc.Draw(6, r.count, 0, r.first);
     ++rec.current().draws;

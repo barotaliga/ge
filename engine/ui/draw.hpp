@@ -7,7 +7,8 @@
 //     sampled from an image (a backdrop, a picture, the live game frame; whole or nine-sliced)
 //     and tinted, with a border, an edge feather (1 px is a crisp antialiased edge; 20 px is a
 //     soft drop shadow or a glow) and an opacity, turned by `rotation` about its `pivot`, laid
-//     over what is there or added to it (`blend`);
+//     over what is there, added to it, multiplied or screened into it (`blend`), its image
+//     tiled or stretched;
 //   - a TEXT run: a string in a font (font.hpp) at a pixel size, at a baseline, in a colour;
 //   - a SEGMENT: a line `width` px thick with round caps (a polyline is its segments, so its
 //     joins are round);
@@ -34,6 +35,8 @@
 // ge:keywords ui draw draw-list immediate-mode box rect rounded radius border feather shadow
 // ge:keywords glow image tint clip text run align rotation pivot nine-slice slice line segment
 // ge:keywords polyline capsule arc ring gauge dial polygon convex needle blend additive add
+// ge:keywords blend-mode multiply modulate modulate2x screen darken premultiplied replace
+// ge:keywords blend-factor blendfunc blend_from_factors layer scan-lines tile repeat
 // ge:skill ui
 // ge:test tests/ui_raster_test.cpp
 #pragma once
@@ -62,11 +65,64 @@ struct Insets {
   bool empty() const { return left <= 0 && top <= 0 && right <= 0 && bottom <= 0; }
 };
 
-// How a box meets what is under it. OVER paints it on top (straight alpha, what every other
-// command does); ADD adds its colour, times its coverage and opacity, to what is there and keeps
-// the target's alpha: a glow or a scrolling sheen brightens the numbers under it instead of
-// painting them out.
-enum class Blend : uint8_t { over, add };
+// How a box meets what is under it: the blend modes a layered menu needs (a picture laid over,
+// a glow added, a vignette or a darkening layer multiplied in, a scan-line sheet screened or
+// modulated over a playing film). Each mode is exact at every pixel of the box's coverage: a
+// soft edge blends part of the way, the same on the CPU raster and the GPU pass. With S the
+// box's colour (its fill times its image), a its alpha times its opacity and coverage, and D
+// what is there:
+//
+//   OVER            D·(1−a) + S·a: painted on top, straight alpha (what every other command does)
+//   ADD             D + S·a: a glow or a sheen brightens the numbers under it, D's alpha kept
+//   PLUS            D + S, scaled by opacity and coverage only: S's alpha ignored (an image whose
+//                   black is its transparency)
+//   PREMULTIPLIED   D·(1−a) + S: over, for an image whose colours are already times its alpha
+//   REPLACE         S, opaque, laid over by opacity and coverage only: S's alpha ignored
+//   DARKEN          D·(1−a): only the alpha darkens; the colour is not used
+//   MULTIPLY        D·S (by a): a tint, a vignette, a shadow sheet; white leaves D as it was
+//   MULTIPLY_INVERSE D·(1−S) (by a): the image's light parts darken
+//   MODULATE2X      D·2S (by a): mid grey leaves D as it was, lighter brightens, darker darkens
+//   SCREEN          D + S·(1−D) (by a): lightens without passing white
+//
+// "(by a)" fades the effect toward D as a falls. Modes past ADD fill the box only: its border is
+// not drawn. `blend_from_factors` names the mode a pair of source and destination blend factors
+// (the classic fixed-function pairs a shader script states) is. Every mode draws in one of four
+// GPU pipelines, so a list that switches modes costs one more draw a switch.
+enum class Blend : uint8_t {
+  over,
+  add,
+  plus,
+  premultiplied,
+  replace,
+  darken,
+  multiply,
+  multiply_inverse,
+  modulate2x,
+  screen,
+};
+inline constexpr int kBlendModes = 10;
+
+// A fixed-function blend factor, as a shader script or a graphics API names it.
+enum class BlendFactor : uint8_t {
+  zero,
+  one,
+  src_color,
+  one_minus_src_color,
+  src_alpha,
+  one_minus_src_alpha,
+  dst_color,
+  one_minus_dst_color,
+  dst_alpha,
+  one_minus_dst_alpha,
+};
+// The mode the pair `src`, `dst` (result = source × src + destination × dst) is: (src_alpha,
+// one_minus_src_alpha) is over, (one, one) plus, (dst_color, zero) and (zero, src_color)
+// multiply, (one_minus_dst_color, one) screen, and so on. Empty for a pair no mode is (one
+// that reads the destination's alpha, say): draw it over and say so.
+std::optional<Blend> blend_from_factors(BlendFactor src, BlendFactor dst);
+// The mode's name, as above in lower case ("multiply_inverse"); `blend_named` reads it back.
+const char* blend_name(Blend b);
+std::optional<Blend> blend_named(std::string_view name);
 
 struct Box {
   Rect rect;
@@ -77,7 +133,10 @@ struct Box {
   const Image* image = nullptr;
   Rect uv;
   bool nearest = false;  // the image's nearest pixel, not the bilinear blend: crisp pixel art
-  float border = 0;      // px inside the edge, drawn in border_color
+  // The image repeats past `uv` instead of stretching its edge: a scan-line sheet or a pattern
+  // a few pixels big tiled over the whole box (scroll it by moving `uv`). Not with `slice`.
+  bool tile = false;
+  float border = 0;  // px inside the edge, drawn in border_color
   Color border_color{1, 1, 1, 1};
   float feather = 1;  // px of edge softness: 1 antialiases, more blurs it outward
   float opacity = 1;
@@ -90,7 +149,7 @@ struct Box {
   // centre when unset), its paint, image and border turning with it.
   float rotation = 0;
   std::optional<Vec2> pivot;
-  Blend blend = Blend::over;  // the fill and the border alike
+  Blend blend = Blend::over;  // the fill and the border alike (past add, the fill alone)
 };
 
 // A box's turn as the drawers read it: the cosine and sine of its rotation and the pivot on the
