@@ -428,8 +428,8 @@ TEST(the_server_browsers_game_column_names_the_mod_or_the_game_type) {
   CHECK(sm::q3_server_game(info) == "osp");
 }
 
-// GAME SERVER: the rows stand in the left half, clear of the maps' pictures to their right.
-TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
+// GAME SERVER's rules step: the places down the left, the rules under the map's picture.
+TEST(the_hosting_pages_places_stand_left_and_its_rules_under_the_map) {
   const auto art = sm::load_q3_menu_art(find);
   if (art == nullptr) return;
   Menu menu = sm::build_menu(sm::q3_menu());
@@ -441,8 +441,17 @@ TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
   map->choices = {"q3dm1", "q3dm2", "q3dm3"};
   const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
   const sm::Q3Layout l = sm::layout_q3(menu, *art, frame);
-  CHECK(l.maps && l.middle < 320);
-  for (const Rect& box : l.items) CHECK(box.w <= 0 || box.x + box.w <= 344 || box.y >= 416);
+  // The rules' rows stand under the map's picture (its frame from 40 to 360 across), the places
+  // down the left.
+  CHECK(l.host_rules);
+  for (size_t i = 0; i < host->items.size(); ++i) {
+    const Rect& box = l.items[i];
+    if (box.w <= 0 || box.y >= 416) continue;
+    if (host->items[i].id.starts_with("slot") || host->items[i].id == "botskill")
+      CHECK(box.x + box.w <= 300);
+    else
+      CHECK(box.y >= 240);
+  }
   // No picture of q3dm1 in the fixture: the look draws without it.
   CHECK(art->shot("q3dm1") == nullptr);
   DrawList list;
@@ -450,7 +459,7 @@ TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
   sm::draw_q3(list, menu, *art, l, frame);
   // Another page keeps the middle of the screen.
   menu.close();
-  CHECK(!sm::layout_q3(menu, *art, frame).maps);
+  CHECK(!sm::layout_q3(menu, *art, frame).host_rules);
 }
 
 // PLAYER MODEL as the game lays it out: the heads packed in the ports' picture from the left,
