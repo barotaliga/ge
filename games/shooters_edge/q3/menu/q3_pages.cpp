@@ -791,6 +791,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"restart", "RESTART ARENA?"},
     {"setup", "PLAYER SETTINGS"},
     {"input", "CONTROLS"},
+    {"controls", "CONTROLS"},
     {"video", "SYSTEM SETUP"},
     {"weapon", "HELD WEAPON"},
     {"sound", "SYSTEM SETUP"},

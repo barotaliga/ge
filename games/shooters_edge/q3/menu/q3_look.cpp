@@ -22,6 +22,7 @@
 #include "core/libm/libm.hpp"
 #include "morph/read.hpp"
 #include "net/server_list.hpp"
+#include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
@@ -49,6 +50,9 @@ constexpr float kMiddle = 320;
 // A set of pages' tabs (main_menu.hpp kTabPrefix): the big words ending at kTabsEnd, a pitch
 // apart, the set's middle on the screen's; the page's rows beside them about kTabsMiddle.
 constexpr float kTabsEnd = 216, kTabsPitch = 27, kTabsMiddle = 400;
+// The controls' tabs end further left, their rows a small letter apart about the screen's middle,
+// the whole column centred on the screen's; the focused row's hint over the player's name.
+constexpr float kControlsTabsEnd = 152, kControlsHintTop = 374, kControlsNameTop = 440;
 constexpr float kTrack = 96, kTravel = 72;  // a slider's track and its knob's way along it
 constexpr float kLamp = 16;                 // a switch's lamp, square
 constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
@@ -787,12 +791,14 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   std::vector<size_t> tabs;
   for (size_t i = 0; i < page.items.size(); ++i)
     if (page.items[i].id.starts_with(kTabPrefix)) tabs.push_back(i);
+  const bool controls = is_controls_page(page.id) && !tabs.empty();
+  l.controls = controls;
   for (size_t k = 0; k < tabs.size(); ++k) {
     const ui::Item& it = page.items[tabs[k]];
     const float w = art.words.width(it.text);
     const float y =
         kScreenH / 2 + (static_cast<float>(k) - static_cast<float>(tabs.size()) / 2) * kTabsPitch;
-    l.items[tabs[k]] = at(kTabsEnd - w, y, w, art.words.height);
+    l.items[tabs[k]] = at(controls ? kControlsTabsEnd - w : kTabsEnd - w, y, w, art.words.height);
   }
   for (size_t i = 0; i < page.items.size(); ++i) {
     if (page.items[i].id.starts_with(kTabPrefix)) continue;
@@ -804,14 +810,18 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     rows.push_back(i);
   }
   const auto [first, end] = shown_rows(rows.size(), focus);
-  const float top = std::max(
-      kRowsTop, std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
-  l.middle = !tabs.empty() ? kTabsMiddle : kMiddle;
+  const float pitch = controls ? kSmallH : kRowPitch;
+  const float top =
+      controls
+          ? (kScreenH - static_cast<float>(end - first) * pitch) / 2
+          : std::max(kRowsTop,
+                     std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
+  l.middle = controls ? kMiddle : !tabs.empty() ? kTabsMiddle : kMiddle;
   const float label_end = l.middle - kSmallW, value_start = l.middle + kSmallW;
   for (size_t r = first; r < end; ++r) {
     const size_t i = rows[r];
     const ui::Item& it = page.items[i];
-    const float y = top + static_cast<float>(r - first) * kRowPitch;
+    const float y = top + static_cast<float>(r - first) * pitch;
     const float label = small_width(it.text);
     const std::string value = value_of(it);
     if (lone(it) && value.empty()) {
@@ -1102,6 +1112,12 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     centred(skin, kModelNameX, kSkinNameY);
     centred(ascii_upper(shown.player), kMiddle, kPlayerNameY);
   }
+  // The controls: the player's name under the rows in the orange capitals, as on PLAYER MODEL.
+  if (layout.controls) {
+    const std::string name = ascii_upper(q3_models_shown().player);
+    if (art.words.spells(name))
+      pen.words(art.words, name, kMiddle - art.words.width(name) / 2, kControlsNameTop, 1, kOrange);
+  }
   if (layout.kind == Kind::root) {
     pen.small(art.small, kRights, kMiddle - small_width(kRights) / 2, kRightsTop, kDarkRed);
     return;
@@ -1112,7 +1128,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size()) {
     std::string_view hint = page.items[static_cast<size_t>(page.focus)].hint;
     const size_t fit = static_cast<size_t>((kScreenW - 2 * kBack.w) / kSmallW);
-    float y = kHintTop;
+    float y = layout.controls ? kControlsHintTop : kHintTop;
     for (int line = 0; line < 2 && !hint.empty(); ++line, y += kSmallH) {
       size_t take = hint.size();
       if (take > fit) {

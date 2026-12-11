@@ -986,11 +986,11 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
 
 namespace {
 
-// The player page, or the other page the game's figures stand on (FigureBook::page).
+// The player page, or another page the game's figures stand on (FigureBook::stands).
 bool figure_page(const ui::Menu& menu, const MenuTable& table) {
   const std::string_view top = menu.top().id;
-  return top == "setup" ||
-         (table.figures != nullptr && !table.figures->page.empty() && top == table.figures->page);
+  return top == "setup" || (table.figures != nullptr && table.figures->stands != nullptr &&
+                            table.figures->stands(top));
 }
 
 }  // namespace
