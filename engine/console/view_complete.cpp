@@ -2,7 +2,8 @@
 // cvar's value), the suggestions and the hint under it, TAB and its list.
 //
 // ge:summary The console's completion: values typed, suggestions, hints, TAB and the list
-// ge:keywords console complete completion tab suggest hint matches value-typed tab-list spellings alias
+// ge:keywords console complete completion tab suggest hint matches value-typed tab-list
+// ge:keywords spellings alias
 // ge:skill console
 // ge:test tests/console_view_test.cpp
 #include "console/view.hpp"
