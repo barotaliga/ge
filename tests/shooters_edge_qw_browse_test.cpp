@@ -41,9 +41,27 @@ TEST(classic_status_query_bytes) {
   uint8_t out[64];
   const size_t n = se::qw_status_query(out, sizeof out);
   CHECK(n == 14);
-  CHECK(std::memcmp(out, "\xff\xff\xff\xffstatus 23\n", 14) == 0);
+  CHECK(std::memcmp(out, "\xff\xff\xff\xffstatus 55\n", 14) == 0);
   CHECK(se::qw_master_query(out, sizeof out) == 3);
   CHECK(out[0] == 'c' && out[1] == '\n' && out[2] == 0);
+}
+
+TEST(classic_status_reply_reads_the_relays_streaming_the_match) {
+  gn::ServerInfo info;
+  CHECK(
+      read("\\hostname\\cup duel\\map\\dm4\\maxclients\\2\\deathmatch\\3\n"
+           "1 12 9 20 \"alpha\" \"\" 4 4 \"\"\n"
+           "qtv 1 \"cup duel (qtv)\" \"3@198.51.100.7:28000\" 14\n"
+           "2 7 9 30 \"bravo\" \"\" 13 13 \"\"\n"
+           "qtv 2 \"no address\" \"nowhere\" 0\n",
+           info));
+  CHECK(info.players == 2);
+  CHECK(info.roster.size() == 2);
+  CHECK(info.relays.size() == 1);
+  CHECK(info.relays.size() == 1 && info.relays[0].id == "3");
+  CHECK(info.relays.size() == 1 && info.relays[0].title == "cup duel (qtv)");
+  CHECK(info.relays.size() == 1 && gn::to_string(info.relays[0].at) == "198.51.100.7:28000");
+  CHECK(info.relays.size() == 1 && info.relays[0].viewers == 14);
 }
 
 TEST(classic_status_reply_read) {
