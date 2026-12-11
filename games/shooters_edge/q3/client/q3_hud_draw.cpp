@@ -38,9 +38,53 @@ bool adds_onto(const ge::brush::Stage& st) {
          (st.src == ge::brush::Factor::one || st.src == ge::brush::Factor::src_alpha);
 }
 
-// A stage that scales what is below by twice its own colour: mid grey keeps it as it is.
-bool details_onto(const ge::brush::Stage& st) {
-  return st.src == ge::brush::Factor::dst_colour && st.dst == ge::brush::Factor::src_colour;
+// A picture file of the packs, or classic-enhance's copy in its place at a whole multiple of the
+// pack's size: every cut of it is a share of the picture, so it draws where the pack's would.
+std::optional<ge::assets::Image> picture_file(const Q3HudArt& art, std::string_view name) {
+  std::optional<ge::assets::Image> file = ge::classic::content::open_picture(*art.files, name);
+  if (!file || art.cache.empty()) return file;
+  ge::assets::Image big;
+  if (ge::classic::cached_picture(art.cache, without_ending(name), file->width, file->height,
+                                  &big) > 0)
+    *file = std::move(big);
+  return file;
+}
+
+ge::ui::Image ui_image(ge::assets::Image&& file) {
+  ge::ui::Image out;
+  out.width = file.width;
+  out.height = file.height;
+  out.rgba = std::move(file.rgba);
+  return out;
+}
+
+// Each stage of a layered material with its picture read; a stage with none draws nothing.
+std::vector<Q3HudStage> stages_of(const Q3HudArt& art, const ge::brush::Material& m) {
+  std::vector<Q3HudStage> out;
+  for (const ge::brush::Stage& st : m.stages) {
+    if (!st.active) break;
+    Q3HudStage s;
+    const ge::brush::Layer& layer = st.layers[0];
+    if (!layer.frames.empty() && layer.frames[0].kind == ge::brush::PictureKind::file) {
+      if (std::optional<ge::assets::Image> file = picture_file(art, layer.frames[0].name))
+        s.image = ui_image(std::move(*file));
+      s.clamp = layer.frames[0].clamp;
+    }
+    s.blend = q3_stage_blend(st.src, st.dst).value_or(ge::ui::Blend::over);
+    // Unset, the default light for a stage laid over or adding, white for one that scales below.
+    s.colour = st.colour;
+    if (s.colour == ge::brush::ColourFrom::unset)
+      s.colour = st.src == ge::brush::Factor::unset || st.src == ge::brush::Factor::one ||
+                         st.src == ge::brush::Factor::src_alpha
+                     ? ge::brush::ColourFrom::identity_lighting
+                     : ge::brush::ColourFrom::identity;
+    s.alpha = st.alpha;
+    s.colour_wave = st.colour_wave, s.alpha_wave = st.alpha_wave;
+    for (int i = 0; i < 4; ++i) s.constant[i] = static_cast<float>(st.constant[i]) / 255;
+    s.moves = layer.moves;
+    out.push_back(std::move(s));
+  }
+  return out;
 }
 
 Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
@@ -57,21 +101,17 @@ Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
     file = ge::classic::content::open_picture(*art.files, opened);
     out.own_colour = file && m->stages[0].colour == ge::brush::ColourFrom::identity;
     out.adds = file && adds_onto(m->stages[0]);
-    out.details_below = file && details_onto(m->stages[0]);
+    if (file && q3_material_layered(*m)) out.stages = stages_of(art, *m);
   }
   if (!file) file = ge::classic::content::open_picture(*art.files, opened = name);
   if (!file) return out;
-  // The enhanced copy in its place, at a whole multiple of the pack's size: every cut of it is
-  // a share of the picture, so it draws where the pack's would, only finer.
   if (!art.cache.empty()) {
     ge::assets::Image big;
     if (ge::classic::cached_picture(art.cache, without_ending(opened), file->width, file->height,
                                     &big) > 0)
       *file = std::move(big);
   }
-  out.image.width = file->width;
-  out.image.height = file->height;
-  out.image.rgba = std::move(file->rgba);
+  out.image = ui_image(std::move(*file));
   return out;
 }
 
@@ -83,6 +123,27 @@ const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name) {
   auto it = art.pictures.find(name);
   if (it == art.pictures.end()) it = art.pictures.emplace(std::string(name), read(art, name)).first;
   return it->second.image.empty() ? nullptr : &it->second;
+}
+
+void q3_hud_draw_picture(ge::ui::DrawList& dl, const Q3HudArt& art, const Q3HudPicture& pic,
+                         ge::ui::Rect rect, float s1, float t1, float s2, float t2,
+                         ge::ui::Color tint) {
+  if (!pic.stages.empty()) {
+    q3_draw_stages(dl, art, pic, rect, s1, t1, s2, t2, tint);
+    return;
+  }
+  const auto iw = static_cast<float>(pic.image.width);
+  const auto ih = static_cast<float>(pic.image.height);
+  ge::ui::Box b;
+  b.rect = rect;
+  // A script-white picture is lit `white_gain` times a tinted one, before it is blended.
+  const float g = art.white_gain;
+  b.fill = ge::ui::solid(pic.own_colour ? ge::ui::Color{g, g, g, 1} : tint);
+  b.image = &pic.image;
+  b.uv = {s1 * iw, t1 * ih, (s2 - s1) * iw, (t2 - t1) * ih};
+  b.feather = 0;
+  b.blend = pic.adds ? ge::ui::Blend::add : ge::ui::Blend::over;
+  dl.box(b);
 }
 
 std::string_view q3_figure_picture(Q3HudArt& art, std::string_view name) {
@@ -101,19 +162,9 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
   };
   const auto whole = [&](std::string_view name, const hud::Q3HudOp& op) {
     const Q3HudPicture* pic = q3_hud_picture(art, name);
-    if (pic == nullptr || pic->details_below) return;
-    const ge::ui::Image* img = &pic->image;
-    ge::ui::Box b;
-    b.rect = on_screen(op.x, op.y, op.w, op.h);
-    // A script-white picture is lit `white_gain` times a tinted one, before it is blended.
-    b.fill = ge::ui::solid(pic->own_colour
-                               ? ge::ui::Color{art.white_gain, art.white_gain, art.white_gain, 1}
-                               : colour_of(op.tint));
-    b.image = img;
-    b.uv = {0, 0, static_cast<float>(img->width), static_cast<float>(img->height)};
-    b.feather = 0;
-    b.blend = pic->adds ? ge::ui::Blend::add : ge::ui::Blend::over;
-    dl.box(b);
+    if (pic == nullptr) return;
+    q3_hud_draw_picture(dl, art, *pic, on_screen(op.x, op.y, op.w, op.h), 0, 0, 1, 1,
+                        colour_of(op.tint));
   };
   std::vector<hud::Q3Letter> letters;
   int place = 0;  // figures drawn so far: each keeps its own picture

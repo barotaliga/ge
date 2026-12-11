@@ -21,9 +21,11 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "brush/material.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/q3/client/q3_hud_stages.hpp"
 #include "shooters_edge/q3/hud/q3_hud.hpp"
 #include "ui/draw.hpp"
 
@@ -33,9 +35,9 @@ struct Q3HudPicture {
   ge::ui::Image image;      // empty: not in the files
   bool own_colour = false;  // white by its script: drawn untinted, `white_gain` times as bright
   bool adds = false;        // its script adds it onto what is drawn below (a glow over figures)
-  // Its script only darkens and brightens what is below about its middle grey (a fine detail over
-  // a picture): the 2D layer cannot scale what is below, so it is left out, which is near.
-  bool details_below = false;
+  // A script of several layers, or of one that moves, pulses or scales what is below: each
+  // stage its own box (q3_hud_stages.hpp); empty, `image` is the whole picture.
+  std::vector<Q3HudStage> stages;
 };
 
 // The pictures a HUD has asked for so far, each read once.
@@ -43,6 +45,7 @@ struct Q3HudArt {
   const ge::classic::content::SearchPath* files = nullptr;  // the game's files; null: no art
   const ge::brush::MaterialBook* materials = nullptr;       // its materials; null: files only
   float white_gain = 2;  // how much brighter a plain white material is than a tinted picture
+  double seconds = 0;    // the clock a layered picture's slides, turns and pulses read
   // classic-enhance's cache of the packs (scr_upscale): each picture and figure skin it holds is
   // read from it in the pack's place. Empty: the packs' own, as the original draws them.
   std::filesystem::path cache;
@@ -51,6 +54,12 @@ struct Q3HudArt {
 
 // The picture `name` stands for, or null when the files hold none.
 const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name);
+
+// `pic` over `rect`, its share `s1,t1`-`s2,t2` (0 to 1), lit by `tint` where its script lets it:
+// one box, or its stages one by one.
+void q3_hud_draw_picture(ge::ui::DrawList& dl, const Q3HudArt& art, const Q3HudPicture& pic,
+                         ge::ui::Rect rect, float s1, float t1, float s2, float t2,
+                         ge::ui::Color tint);
 
 // The picture that stands for a figure whose flat picture is `name`. A player's head the files
 // lack (`models/players/<figure>/icon_<skin>`: the figure or its skin is not there) is the

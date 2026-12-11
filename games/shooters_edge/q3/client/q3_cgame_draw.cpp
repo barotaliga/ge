@@ -52,19 +52,8 @@ int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3ScreenModule* 
       ++missing;
       continue;
     }
-    if (pic->details_below) continue;
-    const auto iw = static_cast<float>(pic->image.width);
-    const auto ih = static_cast<float>(pic->image.height);
-    ge::ui::Box b;
-    b.rect = {p.x, p.y, p.w, p.h};
-    const float g = art.white_gain;
-    b.fill = ge::ui::solid(pic->own_colour ? ge::ui::Color{g, g, g, 1}
-                                           : ge::ui::Color{p.tint.r, p.tint.g, p.tint.b, p.tint.a});
-    b.image = &pic->image;
-    b.uv = {p.s1 * iw, p.t1 * ih, (p.s2 - p.s1) * iw, (p.t2 - p.t1) * ih};
-    b.feather = 0;
-    b.blend = pic->adds ? ge::ui::Blend::add : ge::ui::Blend::over;
-    dl.box(b);
+    q3_hud_draw_picture(dl, art, *pic, {p.x, p.y, p.w, p.h}, p.s1, p.t1, p.s2, p.t2,
+                        ge::ui::Color{p.tint.r, p.tint.g, p.tint.b, p.tint.a});
   }
   return missing;
 }

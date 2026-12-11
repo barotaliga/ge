@@ -289,6 +289,7 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     say("The mod's own HUD stopped: " + hosted_->fault);
     return false;
   }
+  art.seconds = 0.001 * view.server_time;  // its pictures move on the match's clock
   draw_q3_cgame_frame(dl, hosted_figures_, art, q3_cgame_module(*hosted_), hosted_frame_);
   // The sounds it started, heard in place of ours (q3_hosted_sounds.hpp).
   std::vector<Q3HostedSound> started;
