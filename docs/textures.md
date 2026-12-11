@@ -115,7 +115,7 @@ distance and the reference a level would store.
 ### Converting a map: references, never pixels
 
 A tool that converts another game's map into ours may copy its structure but not its painted
-textures. It asks `match_texture` (or `match_rgb`, `match_indexed`) for each texture and writes
+textures. It asks `match_texture` (or `match_rgb`) for each texture and writes
 the answer's `text`, a texture reference like any other:
 
 ```

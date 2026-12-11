@@ -5,7 +5,7 @@
 // ge:keywords lab q3 plan-view match-map pk3 real-map foreign-map dressed-items
 // ge:skill labs shooter
 // ge:test tests/shooters_edge_q3_server_test.cpp
-#include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 
 #include <algorithm>
 #include <cmath>

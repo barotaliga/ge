@@ -3,7 +3,7 @@
 // ge:summary Quake III labs' views read from the original frames' folder or the map's starts
 // ge:keywords lab view views_of starts_of parted brightness flat-json png
 // ge:skill classic labs
-#include "shooters_edge/labs/gpu_q3_views.hpp"
+#include "shooters_edge/q3/labs/gpu_q3_views.hpp"
 
 #include <algorithm>
 #include <cstdint>

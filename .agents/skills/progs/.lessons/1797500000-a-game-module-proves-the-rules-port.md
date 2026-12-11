@@ -1,7 +1,7 @@
 ---
 title: A game's own compiled module, hosted, proves our rules: mirror its world into the rules' record and play one match on each
 date: 2026-12-05
-scope: games/shooters_edge/q3/server/q3_mod_host.cpp, games/shooters_edge/labs/se_q3_fight_lab.cpp
+scope: games/shooters_edge/q3/server/q3_mod_host.cpp, games/shooters_edge/q3/labs/se_q3_fight_lab.cpp
 concepts: [qagame, module-host, mirror, parity, se-q3-fight, gpl-trace, call-table]
 ---
 

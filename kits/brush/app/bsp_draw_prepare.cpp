@@ -154,7 +154,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   d.dynamic_cubes.assign(d.dynamic.size(), {-1.0f, 0.0f});
   d.lamp_points.clear();  // a thing carrying a light of the moment casts no shadow (mark_lamps)
   for (const DynamicLight& dl : d.dynamic)
-    d.lamp_points.insert(d.lamp_points.end(), dl.pos, dl.pos + 3);
+    for (const double c : dl.pos) d.lamp_points.push_back(static_cast<float>(c));
   mark_lamps(d.caster_boxes, d.lamp_points);
   if (lights || overlay) {
     // The pools' lights at the options' strengths, copied before any is offered.
@@ -426,8 +426,13 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     d.frame_jobs[size_t(kMaxShadowed) * 6 + k] = d.staged.ortho[k];
   // r_raytrace: on, its rays a light, and the bodies they meet (the lamps left out).
   const int bodies = o.raytrace > 0 ? ray_bodies(d.caster_boxes, d.staged.ray_bodies) : 0;
-  set4(d.staged.glow, std::max(o.glow, 0.0), std::clamp(o.raytrace, 0, 2),
+  set4(d.staged.glow, std::max(o.glow, 0.0), std::clamp(o.raytrace, 0, 3),
        std::clamp(o.raytrace_rays, 1, 16), bodies);
+  // r_raytrace 3: the moving lights' bounce off the walls they strike (world_rays.hpp).
+  const int bounced =
+      o.raytrace > 2 ? bounce_points(d.ray_world, d.dynamic, o.dynamic_strength, d.staged.bounce)
+                     : 0;
+  set4(d.staged.bounce_info, bounced, 0, 0, 0);
   // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
   // for its fog), drawn only when their camera moved.
   {

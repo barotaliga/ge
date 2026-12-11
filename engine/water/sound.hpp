@@ -119,7 +119,6 @@ WaterBed make_water_bed(int bus, uint32_t seed = 1);
 // elapsed time, s. Returns the hearing, for the game to muffle its own beds by.
 Hearing water_bed_update(WaterBed& bed, audio::Synth& synth, const World& world, double x, double y,
                          double z, double t, double heading, float dt, const WaterMix& mix = {});
-void water_bed_silence(WaterBed& bed, audio::Synth& synth);
 
 // THE ONE-SHOTS.
 extern const std::span<const audio::SoundDef> kWaterBank;

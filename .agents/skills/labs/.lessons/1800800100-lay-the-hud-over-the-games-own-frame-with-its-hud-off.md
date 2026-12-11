@@ -1,7 +1,7 @@
 ---
 title: To hold a HUD against the game's own, draw ours over the game's frame taken with its HUD off
 date: 2026-12-03
-scope: games/shooters_edge/labs/se_q3_hud_lab.cpp, games/shooters_edge/q3/client/q3_hud_feed.hpp
+scope: games/shooters_edge/q3/labs/se_q3_hud_lab.cpp, games/shooters_edge/q3/client/q3_hud_feed.hpp
 concepts: [hud, backdrop, compare-with-the-game, paused-frame, pixel-difference, string-view-lifetime, scene, measured-shot]
 ---
 

@@ -110,7 +110,7 @@ the row when the file moves.
 | `games/shooters_edge/classic/protocol/info.cpp` | `porting/shooters-edge/protocol.md` (clean room) | info strings, star keys, names (§ User info) |
 | `games/shooters_edge/classic/protocol/wire.cpp` | `porting/shooters-edge/protocol.md` (clean room), `vectors/quantize.txt` | coords angles angle16 fields CRC-16 (§ Quantization) |
 | `games/shooters_edge/classic/rulesets.cpp` | `porting/shooters-edge/rulesets.md` (clean room) | the QuakeWorld rulesets' locks and match refusals, `*rsn`, the `f_ruleset` question, answer and 20 s pace (Part A) |
-| `games/shooters_edge/labs/gpu_q3_figure_stage.cpp`, `gpu_q3_figure_stage.hpp` | Quake III Arena `code/cgame/cg_view.c`, `cg_weapons.c` | CG_OffsetThirdPersonView (`third_person_view`) CG_AddPlayerWeapon CG_MachinegunSpinAngle (the gun on its tag, the barrel at rest) |
+| `games/shooters_edge/q3/labs/gpu_q3_figure_stage.cpp`, `gpu_q3_figure_stage.hpp` | Quake III Arena `code/cgame/cg_view.c`, `cg_weapons.c` | CG_OffsetThirdPersonView (`third_person_view`) CG_AddPlayerWeapon CG_MachinegunSpinAngle (the gun on its tag, the barrel at rest) |
 | `games/shooters_edge/net/antilag.cpp` | `porting/shooters-edge/protocol.md` (clean room) | sv_antilag the antilag ring and target time (§ Lag compensation) |
 | `games/shooters_edge/q1/net/qw_checksum_table.cpp` | `porting/shooters-edge/vectors/checksum_table.txt` (a wire constant) | the move checksum key table (§ The move checksum) |
 | `games/shooters_edge/q1/net/qw_delta.cpp` | `porting/shooters-edge/protocol.md` (clean room) | U_* PF_* packetentities deltapacketentities playerinfo (§ Entities, § Players) |

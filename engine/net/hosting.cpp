@@ -101,20 +101,6 @@ bool visibility_of(std::string_view name, Visibility& out) {
   return false;
 }
 
-const char* hosting_state_name(HostingState s) {
-  switch (s) {
-    case HostingState::idle:
-      return "idle";
-    case HostingState::open:
-      return "open";
-    case HostingState::closing:
-      return "closing";
-    case HostingState::closed:
-      return "closed";
-  }
-  return "?";
-}
-
 namespace {
 
 void start(Hosting& h, const HostingConfig& config, Node& node, SessionHost* session,

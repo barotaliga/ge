@@ -270,10 +270,6 @@ float SimControllers::rumble_low(ControllerHandle c) const {
   const Pad* p = impl_->find(c);
   return p ? p->low : 0;
 }
-float SimControllers::rumble_high(ControllerHandle c) const {
-  const Pad* p = impl_->find(c);
-  return p ? p->high : 0;
-}
 bool SimControllers::configurator_open() const { return impl_->configurator; }
 void SimControllers::close_configurator() {
   if (!impl_->configurator) return;

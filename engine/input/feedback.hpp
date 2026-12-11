@@ -103,8 +103,6 @@ struct Feedback {
 };
 
 void rumble(Feedback& f, DeviceId id, float low, float high, double duration_s, double now_s);
-void rumble_triggers(Feedback& f, DeviceId id, float left, float right, double duration_s,
-                     double now_s);
 void set_light(Feedback& f, DeviceId id, uint8_t r, uint8_t g, uint8_t b);
 // Start an effect; its handle (0 .. kMaxEffects-1), or -1 when every effect slot plays.
 int play_effect(Feedback& f, DeviceId id, const Effect& e, double now_s);

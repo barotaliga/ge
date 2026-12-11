@@ -97,7 +97,10 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/engine/"
   ${_ge_module_excludes} PATTERN "labs" EXCLUDE PATTERN "os_socket.hpp" EXCLUDE
   PATTERN "session_wire.hpp" EXCLUDE PATTERN "reach_wire.hpp" EXCLUDE PATTERN "portmap_wire.hpp" EXCLUDE
   PATTERN "replicate_wire.hpp" EXCLUDE PATTERN "to_view.hpp" EXCLUDE
-  PATTERN "sim_store_state.hpp" EXCLUDE)
+  PATTERN "sim_store_state.hpp" EXCLUDE
+  # The endpoint's connection half: it includes the QUIC library's own headers, which the
+  # package does not carry (they are built into ge_webtransport).
+  PATTERN "endpoint_conn.hpp" EXCLUDE)
 
 # A plugin's headers install beside the engine's (a plugin's name never equals an engine
 # directory), so "racing/tape.hpp" is spelled the same in-tree and installed. Labs are not

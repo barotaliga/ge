@@ -1,12 +1,13 @@
 // kits/brush/app/world_rays.hpp: the world model's faces become the rays' triangles in metres in
 // the engine's frame (y up), the sky and the liquids and the brush models left out, each corner
 // once, each triangle wound to its face's normal; the casters' boxes become capsules along their
-// longest side, lamps none.
+// longest side, lamps none; a moving light's rays strike the floor and give its bounce points.
 //
 // ge:summary Tests for r_raytrace's world: the map's faces and the casters' capsules
 // ge:keywords test brush raytrace r_raytrace world-trace trace-bodies capsule
 // ge:skill brush testing
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -117,6 +118,34 @@ TEST(boxes_become_capsules) {
   std::vector<ba::CasterBox> many(ge::render::kTraceBodies + 5, boxes[0]);
   CHECK(ba::caster_bodies(many).size() == ge::render::kTraceBodies);
   CHECK(ba::ray_bodies(many, rows) == ba::kRayBodies);
+}
+
+TEST(moving_light_bounces_off_the_floor) {
+  const ge::render::TracePack pack = ba::world_trace(sample_map());
+  const ge::bake::Bvh world = ba::world_bvh(pack);
+  CHECK(world.tris.size() == 2);
+  // The light a little over the floor's middle (the floor's corners give its middle).
+  std::vector<float> positions;
+  std::vector<uint32_t> indices;
+  ba::world_triangles(sample_map(), positions, indices);
+  float mid[3] = {0, 0, 0};
+  for (size_t v = 0; v < positions.size(); v += 3)
+    for (int k = 0; k < 3; ++k) mid[k] += positions[v + k] / 4;
+  ba::DynamicLight light;
+  light.pos[0] = mid[0], light.pos[1] = 0.25, light.pos[2] = mid[2];
+  light.radius = 8;
+  float rows[ba::kBouncePoints * 3][4] = {};
+  const int n = ba::bounce_points(world, {&light, 1}, 1.0, rows);
+  CHECK(n > 0 && n < ba::kBouncePoints);  // the rays downward strike it, the rest go free
+  for (ptrdiff_t i = 0; i < ptrdiff_t{n}; ++i) {
+    CHECK(std::fabs(rows[i * 3][1] - 0.05f) < 1e-3);    // a hair over the floor
+    CHECK(rows[i * 3][3] > 0);                          // a share of the light
+    CHECK(std::fabs(rows[(i * 3) + 1][1] - 1) < 1e-5);  // the floor's normal, up to the light
+    CHECK(rows[(i * 3) + 2][0] > 0);
+  }
+  // A light of its wall's (a share of the lightmap) bounces nothing.
+  light.of_wall = true;
+  CHECK(ba::bounce_points(world, {&light, 1}, 1.0, rows) == 0);
 }
 
 }  // namespace
