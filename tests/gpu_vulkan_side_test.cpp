@@ -2,8 +2,8 @@
 // draws on, it clears an image of exportable memory and reads the colour back on its own queue,
 // and Dawn imports that memory as a texture of the same size and begins access to it. Where the
 // driver also has the semaphores Dawn's submits need (any desktop GPU's driver; not lavapipe), Dawn
-// copies the texture out and finds the side path's colour: the hand-over proven end to end. On a GPU
-// with mesh shaders (lavapipe has them) a mesh pipeline draws one triangle into such an image.
+// copies the texture out and finds the side path's colour: the hand-over proven end to end. On a
+// GPU with mesh shaders (lavapipe has them) a mesh pipeline draws one triangle into such an image.
 //
 // ge:summary Tests for the native Vulkan device beside Dawn and the image it shares
 // ge:keywords test gpu native-side-path vulkan shared-image external-memory import vulkan_side
@@ -108,6 +108,6 @@ TEST(a_mesh_shader_draws_a_triangle_into_a_side_image) {
   CHECK(side->read_back(image, &px, &why));
   if (px.size() != 16u * 16u * 4u) return;
   const auto at = [&](int x, int y) { return &px[static_cast<size_t>((y * 16 + x) * 4)]; };
-  CHECK(at(1, 1)[0] == 0 && at(1, 1)[1] == 255 && at(1, 1)[2] == 0);     // inside: green
+  CHECK(at(1, 1)[0] == 0 && at(1, 1)[1] == 255 && at(1, 1)[2] == 0);      // inside: green
   CHECK(at(14, 14)[0] == 0 && at(14, 14)[1] == 0 && at(14, 14)[2] == 0);  // outside: the clear
 }

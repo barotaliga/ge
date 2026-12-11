@@ -2129,8 +2129,17 @@ post, in one of three ways (`r_scale_smooth`):
   nearest four's range, read through a reversible tone so a highlight does not ring. No jitter
   and no history, so nothing smears and it costs one pass; then the same contrast-adaptive
   sharpen as 1. Every adapter runs it, the software one included.
+- **Rebuilt over time with fine detail held** (3, M105e): `TaaSettings::temporal_fsr`, the
+  jittered TAA-U with the open FSR 2 algorithm's ideas (MIT) in its resolve: each window pixel
+  reconstructed from the 3x3 by a Lanczos-2 lobe and clamped to their range (no ringing); a
+  depth history beside the colour (R32Float, ping-ponged) whose farthest depth over the previous
+  3x3 tells an uncovered surface, where the colour history is dropped; thin bright features
+  (contrast over 1.6 against the 3x3) locked in the history's alpha so the clamp spares them,
+  fading by 0.85 a frame and broken where the depth says the surface changed; and the new frame's
+  share scaled by the nearest sample's weight. A still settles in a few frames like TAA-U's, and
+  the fine detail it keeps measured 15 to 21 % above TAA-U's on Quake's e1m1 at half size.
 
-The resolve's pipeline is made at the load, so all three settings change live (the targets are made
+The resolve's pipeline is made at the load, so all four settings change live (the targets are made
 again for r_scale; the history starts over for r_scale_smooth). A view that moves more than 3 m
 between two frames (a teleport, a respawn, a demo's jump) is a cut: the history starts over
 (`client/world_draw.cpp`). At r_scale 1 neither runs and the picture is the same, byte for byte.

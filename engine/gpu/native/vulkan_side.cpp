@@ -84,7 +84,7 @@ struct VulkanSide::Impl {
   uint32_t family = 0;
   VkCommandPool pool = VK_NULL_HANDLE;
   VkPhysicalDeviceMemoryProperties memory{};
-  std::vector<Image> images;  // ImageId - 1
+  std::vector<Image> images;           // ImageId - 1
   VkRenderPass pass = VK_NULL_HANDLE;  // one RGBA8 colour target, cleared, kept for drawing
   VkPipelineLayout layout = VK_NULL_HANDLE;
   std::vector<VkPipeline> pipelines;  // PipelineId - 1
@@ -555,8 +555,8 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
           begin.pClearValues = &clear;
           m.vkCmdBeginRenderPass(cb, &begin, VK_SUBPASS_CONTENTS_INLINE);
           m.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m.pipelines[pipeline - 1]);
-          const VkViewport port{0.0f, 0.0f, static_cast<float>(e.width),
-                                static_cast<float>(e.height), 0.0f, 1.0f};
+          const VkViewport port{
+              0.0f, 0.0f, static_cast<float>(e.width), static_cast<float>(e.height), 0.0f, 1.0f};
           const VkRect2D scissor{{0, 0}, {e.width, e.height}};
           m.vkCmdSetViewport(cb, 0, 1, &port);
           m.vkCmdSetScissor(cb, 0, 1, &scissor);
@@ -565,8 +565,7 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
           // The pass's writes made visible to the copies and the hand-over that follow.
           m.barrier(cb, *im, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                     VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
-                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                    VK_PIPELINE_STAGE_TRANSFER_BIT);
+                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
         },
         why);
   }
