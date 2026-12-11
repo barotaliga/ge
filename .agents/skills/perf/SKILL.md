@@ -62,6 +62,29 @@ The engine exists to be fast (G2). Speed is proven by measurement.
 - While porting, `porting/subsystems.md` § perf says how to time the reference on the
   same machine.
 
+### Measuring right (what earlier measurements got wrong)
+
+- **Noise**: time on an idle machine (on the Mac, the GPU idle too), and alternate the two builds
+  (base, change, base) reading each saving against its two neighbouring bases: the machine drifts
+  more than many savings. Report the first frame after a cut apart from the steady frames.
+- **Instruction counts hide a slow library call** (a lock, a syscall): sample wall time too. To
+  find what runs alone while the pool waits, sample the main thread's wall time.
+- **A frame bench that waits for each frame reads the GPU's round trip as CPU time**: zone the
+  frame (`cpu by zone`, `gpu.wait` against the span) before calling it CPU-bound, and keep the
+  picture frames that read back out of the timing. A window's present can be the display's clock:
+  time a benchmark offscreen.
+- **On a tiled GPU** (Apple's) every pass costs about 0.1 ms whatever it draws and passes overlap,
+  so a pass's own timer cannot rank them: price a pass by the frame with it switched off, merge
+  many small depth targets into one pass (`SetViewport` a face), and remember untaken shader
+  branches cost too. A cache kept between frames still hitches when it refills all at once.
+- **Threads**: name only the engine's own threads (`tell_os = false` for the main one, or every
+  library thread inherits its name). Put a pure reading on threads only once it keeps nothing
+  between calls (each call its own answer; run the tests once under `-fsanitize=thread`).
+- **Where the time hid**: a pure function called again with the same arguments (memo it), a
+  yes-or-no check that mounted a whole game at start (ask the archive's directory), a server
+  frame finding the same points' leaves again (remember them), a frame scanning class names
+  (table them). Approximate math buys nothing where the time is not in the math: skip the call.
+
 ## The proofs a speed-up owes
 
 1. **Same bits.** Every golden test is still green. An optimisation that changes a
