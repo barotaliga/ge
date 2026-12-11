@@ -24,6 +24,12 @@
 // sky each pixel sees, read as `sky_seen` reads it. That darkens all of a pixel's light, not only
 // the sky's: the right look for a world lit by its lightmaps, whose light is all bounced.
 //
+// TRACED (`create_ao_traced`, M104c): with a world's ray tree (render/trace.hpp) the search is
+// swapped for rays (`ao_trace.wgsl`: `kAoRays` short rays a texel over the hemisphere round its
+// normal, against the still world and the moving bodies), writing the same target, so the
+// smoothing, `sky_seen` and the pass applied after the fact read it unchanged. `Ao::traced`
+// picks which runs this frame; both pipelines are made at the load, so it changes live.
+//
 // What it costs: one full-size depth load for the texel, four for its normal and
 // 2 x kAoSlices x kAoSteps along the slices, a half-size texel each, then nine loads to smooth it;
 // the far ground's texels, whose radius on screen is under two pixels, stop after the normal.
@@ -46,6 +52,7 @@ namespace ge::render {
 
 inline constexpr uint32_t kAoSlices = 2;  // the slices round the view ray a texel a frame
 inline constexpr uint32_t kAoSteps = 4;   // the steps out each way along a slice
+inline constexpr uint32_t kAoRays = 4;    // traced: the rays a texel a frame
 
 struct AoSettings {
   double strength = 0;    // the occlusion's share taken off the sky's light, 0..1; 0: off
@@ -67,6 +74,11 @@ struct Ao {
   wgpu::BindGroupLayout apply_layout;
   wgpu::BindGroup apply_group;
   uint32_t p_apply = 0;
+  // Traced (`create_ao_traced`): its pipeline (0: not made), the world's ray group it binds as
+  // group 1, and whether this frame's search is the traced one.
+  uint32_t p_traced = 0;
+  wgpu::BindGroup trace_group;
+  bool traced = false;
 };
 
 // The half size for a render target of `width` x `height`.
@@ -81,6 +93,11 @@ void set_ao(gpu::Device& device, const Ao& ao, const AoSettings& settings);
 // The pass ("ao"): the search, then the smoothing.
 void encode_ao(const Ao& ao, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                wgpu::CommandEncoder& encoder);
+
+// The traced search, made once after `create_ao_pipelines`; it binds `trace` (a world's
+// `TraceScene::group`, render/trace.hpp) as its group 1 whenever `ao.traced` is set.
+void create_ao_traced(gpu::Device& device, gpu::PipelineSet& pipelines, Ao& ao,
+                      const wgpu::BindGroupLayout& trace_layout, const wgpu::BindGroup& trace);
 
 // The pass applied after the fact, made once after `create_ao_pipelines` (its group is then made
 // by every `create_ao_targets`).

@@ -11,6 +11,7 @@
 #include "render/ao.wgsl.hpp"
 #include "render/ao_apply.wgsl.hpp"
 #include "render/ao_blur.wgsl.hpp"
+#include "render/ao_trace.wgsl.hpp"
 
 namespace ge::render {
 
@@ -62,6 +63,22 @@ void create_ao_targets(gpu::Device& device, Ao& ao, uint32_t width, uint32_t hei
     ao.apply_group = make_group(device, "ao.apply", ao.apply_layout, {ao.view, depth});
 }
 
+void create_ao_traced(gpu::Device& device, gpu::PipelineSet& pipelines, Ao& ao,
+                      const wgpu::BindGroupLayout& trace_layout, const wgpu::BindGroup& trace) {
+  wgpu::ConstantEntry rays{};
+  rays.key = "kRays";
+  rays.value = kAoRays;
+  wgpu::ComputePipelineDescriptor desc{};
+  desc.label = "ao.traced";
+  desc.layout = make_pipeline_layout(device, "ao.traced", {ao.layout, trace_layout});
+  desc.compute.module = gpu::create_shader(device, wgsl::ao_trace, "ao_trace");
+  desc.compute.entryPoint = "main";
+  desc.compute.constantCount = 1;
+  desc.compute.constants = &rays;
+  ao.p_traced = pipelines.add_compute(device, desc);
+  ao.trace_group = trace;
+}
+
 void create_ao_apply(gpu::Device& device, gpu::PipelineSet& pipelines, Ao& ao) {
   ao.apply_layout = make_layout(device, "ao.apply", {Slot::texture_raw, Slot::depth},
                                 wgpu::ShaderStage::Fragment);
@@ -99,8 +116,10 @@ void set_ao(gpu::Device& device, const Ao& ao, const AoSettings& settings) {
 void encode_ao(const Ao& ao, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                wgpu::CommandEncoder& encoder) {
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "ao");
-  pass.SetPipeline(pipelines.compute(ao.pipeline));
+  const bool traced = ao.traced && ao.p_traced != 0;
+  pass.SetPipeline(pipelines.compute(traced ? ao.p_traced : ao.pipeline));
   pass.SetBindGroup(0, ao.group);
+  if (traced) pass.SetBindGroup(1, ao.trace_group);
   pass.DispatchWorkgroups((ao.width + 7) / 8, (ao.height + 7) / 8);
   pass.SetPipeline(pipelines.compute(ao.p_blur));
   pass.SetBindGroup(0, ao.blur_group);
