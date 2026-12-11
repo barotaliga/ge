@@ -9,6 +9,8 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -298,8 +300,10 @@ Q3Ent& q3_launch_missile(Q3Game& g, Q3Ent& owner, int32_t weapon, sh::Vec3f star
 // Whether the gauntlet touches someone (who is hurt at once).
 bool q3_check_gauntlet_attack(Q3Game& g, Q3Ent& e);
 void q3_weapon_hook_free(Q3Game& g, Q3Ent& hook);
-// A missile's frame, and what one does when its time is up.
+// A missile's frame (q3_missile_flight.cpp), and what one does when its time is up.
 void q3_run_missile(Q3Game& g, Q3Ent& e);
+// The beat of another game's BFG ball's lasers, ms.
+inline constexpr int32_t kQ2LaserMs = 100;
 void q3_weapons_think(Q3Game& g, Q3Ent& e);
 // A missile of `weapon` on `path`, `owner`'s, by the numbers of `row`.
 Q3Ent& q3_launch_on(Q3Game& g, Q3Ent& owner, int32_t weapon, const gc::Q3Trajectory& path,
@@ -324,12 +328,17 @@ void q3_fire_nails(Q3Game& g, Q3Ent& by, sh::Vec3f muzzle, const sh::ViewAxes& a
 void q3_fire_mine(Q3Game& g, Q3Ent& by, sh::Vec3f muzzle, sh::Vec3f aim, float harm);
 // A flying mine met `other` at `hit`: it sticks there, or on him.
 void q3_mine_land(Q3Game& g, Q3Ent& mine, const gc::Q3Trace& hit, Q3Ent& other);
-// Whom a missile's sweep passes through: its owner, until a mine has left him.
+// Whom a missile's sweep passes through: one whose sphere it glanced off, else its owner, until
+// a mine has left him.
 int32_t q3_missile_pass(const Q3Ent& m);
 void q3_mine_left_owner(Q3Game& g, Q3Ent& mine);
 void q3_mine_think(Q3Game& g, Q3Ent& mine);
 void q3_mine_die(Q3Game& g, Q3Ent& mine);
 void q3_mine_touch(Q3Game& g, Q3Ent& watch, Q3Ent& other);
+// A mine in `pusher`'s way as it moves (by `shift` where the mine is): one stuck on the mover
+// rides along or goes off where it has no room; any other goes off when crushed. True when
+// `mine` is a mine (the push is done with it).
+bool q3_mine_meets_mover(Q3Game& g, Q3Ent& mine, const Q3Ent& pusher, sh::Vec3f shift);
 // A player who dies takes the mine ticking on him with him.
 void q3_mine_dies_with(Q3Game& g, Q3Ent& player);
 // True when a mine's blast must leave `target` whole (its owner and his side).
@@ -349,10 +358,38 @@ void q3_kamikaze_to_body(Q3Game& g, int32_t player, int32_t body);
 void q3_kamikaze_defused(Q3Game& g, const Q3Ent& body);
 void q3_holdables_think(Q3Game& g, Q3Ent& e);
 void q3_portal_touch(Q3Game& g, Q3Ent& gate, Q3Ent& other);
-// True while `target` is in the sphere and `hit` may not reach him (a juiced mine does).
-bool q3_sphere_spares(Q3Game& g, const Q3Ent& target, const Q3Strike& hit);
 // The sphere grows to its full size before a move unless that would trap another player in it.
 void q3_sphere_widen(Q3Game& g, Q3Ent& player);
+
+// WHAT MEETS THE SPHERE (q3_team_arena_sphere.cpp).
+
+// True while `target` is in the sphere and `hit` may not reach him (a juiced mine does); a hit
+// with a direction and a point ripples it.
+bool q3_sphere_spares(Q3Game& g, const Q3Ent& target, const Q3Strike& hit);
+// What comes at `target` along `dir` and reaches `point`: strikes him (no sphere), glances off
+// the sphere at `met` (rippled there), which faces out along `off`, or passes him by.
+enum class Q3Glance : uint8_t { strikes, bounces, passes };
+Q3Glance q3_sphere_glance(Q3Game& g, const Q3Ent& target, sh::Vec3f dir, sh::Vec3f point,
+                          sh::Vec3f& met, sh::Vec3f& off);
+// Where a line from `from` that glanced off a sphere at `met` (facing out along `off`) goes on to,
+// `far` units on.
+sh::Vec3f q3_glance_end(sh::Vec3f from, sh::Vec3f met, sh::Vec3f off, float far);
+// A shot's line from `from` to `end` that glances off spheres, going on `far` units from where it
+// met one (ten glances at most): what it struck last, the start of its last stretch, and each
+// sphere it glanced off or passed (`struck` false: it ran out of glances and struck nothing).
+struct Q3ShotStretch {
+  gc::Q3Trace hit;
+  sh::Vec3f from;
+};
+struct Q3ShotPath {
+  gc::Q3Trace hit;
+  sh::Vec3f from;
+  std::array<Q3ShotStretch, 10> glanced{};
+  int32_t glances = 0;
+  bool struck = true;
+};
+Q3ShotPath q3_shot_path(Q3Game& g, const sh::HitRules& hits, sh::Vec3f from, sh::Vec3f end,
+                        int32_t pass, float far);
 
 // WHAT MOVES IN A MAP (q3_movers.cpp).
 
