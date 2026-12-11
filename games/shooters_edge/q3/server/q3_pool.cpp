@@ -258,6 +258,18 @@ void add_remap(Q3Game& g, std::string_view from, std::string_view to, float offs
 
 }  // namespace
 
+void q3_swap_team_textures(Q3Game& g) {
+  if (!g.set.team_arena) return;
+  const float now = static_cast<float>(g.level.time) * 0.001f;
+  const std::string red = "team_icon/" + g.set.red_team + "_red";
+  const std::string blue = "team_icon/" + g.set.blue_team + "_blue";
+  for (const std::string_view side : {"redteam01", "redteam02"})
+    add_remap(g, std::string("textures/ctf2/").append(side), red, now);
+  for (const std::string_view side : {"blueteam01", "blueteam02"})
+    add_remap(g, std::string("textures/ctf2/").append(side), blue, now);
+  q3_set_config(g, kQ3CsShaderState, remap_text(g));
+}
+
 void q3_use_targets(Q3Game& g, Q3Ent& e, int32_t activator) {
   if (q3_has(e.shader_name) && q3_has(e.shader_new_name)) {
     add_remap(g, e.shader_name, e.shader_new_name, static_cast<float>(g.level.time) * 0.001f);

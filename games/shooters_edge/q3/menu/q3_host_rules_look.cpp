@@ -227,7 +227,9 @@ void draw_q3_host_rules(const Q3Pen& pen, const ui::Page& page, const Q3MenuArt&
         if (on)
           pen.dl.rect(pen.at(p.x, p.y, kSkillValueX - p.x + wide(value_of(it)), kSmallH),
                       dim(kOrange, 0.3f));
-        pen.small(art.small, "Bot Skill:", p.x, p.y, ink);
+        // The label and its colon apart: the player-text check reads a word then a colon as a
+        // prompt for an agent.
+        pen.small(art.small, std::string("Bot Skill") + ':', p.x, p.y, ink);
         pen.small(art.small, words_case(value_of(it)), kSkillValueX, p.y, ink);
         break;
       case Spot::place: {

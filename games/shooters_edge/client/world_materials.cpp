@@ -35,6 +35,10 @@ namespace cc = ge::classic::content;
 namespace gr = ge::render;
 
 namespace {
+
+// A texture's played bits when none of its own stages is played but its runs are kept for the
+// material a swap may put on it: a bit past any stage.
+constexpr uint32_t kSwapOnly = 1u << 31;
 // The game's lights against the frame's dynamic strength: with `r_fx_lights` where it stands by
 // default (a fifth), a light of the game's adds to a wall what the game's own picture adds there
 // (measured on q3dm6: a rocket's light on the wall beside it). The player's setting still
@@ -206,15 +210,20 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.models = models;
     r.things = make_things(read);
   };
+  // The team pictures the rules may put on the team textures: a team's name with a space is
+  // scripted, the rest are pictures alone.
+  const auto team_pictures = [&] {
+    std::vector<std::string> teams = cc::files_in(files, ge::classic::app::kQ3TeamPictures, ".tga");
+    for (const br::Material& m : r.set.book.materials())
+      if (m.name.starts_with(ge::classic::app::kQ3TeamPictures)) teams.push_back(m.name);
+    return teams;
+  };
   if (r.classic) {
     if (!ba::build_material_scene(map, r.set.book, source, r.look, &r.scene, &error)) return false;
     join(r.scene);
     open_world_films(r.films, files, r.scene);
     // What the rules may swap in while the map plays: a draw takes no material later either.
-    std::vector<std::string> teams = cc::files_in(files, ge::classic::app::kQ3TeamPictures, ".tga");
-    for (const br::Material& m : r.set.book.materials())  // a team's name with a space is scripted
-      if (m.name.starts_with(ge::classic::app::kQ3TeamPictures)) teams.push_back(m.name);
-    for (const std::string& name : ge::classic::app::q3_swap_targets(map, teams))
+    for (const std::string& name : ge::classic::app::q3_swap_targets(map, team_pictures()))
       ba::add_entity_material(r.scene, r.set.book, source, name);
     return true;
   }
@@ -234,6 +243,11 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   if (const br::Sun* sun = br::map_sun(map, r.set.book)) {
     r.own_sun = ba::sun_at_maps(sky, double(sun->degrees), double(sun->elevation));
   }
+  // A texture the rules may swap keeps its runs in the played-over scene, none of its own stages
+  // drawn there: where a swap puts another material on it, that one is drawn over the frame.
+  const std::vector<uint32_t> swappable = ge::classic::app::q3_swap_sources(map);
+  for (const uint32_t t : swappable)
+    if (t < r.played.size() && r.played[t] == 0) r.played[t] = kSwapOnly;
   const bool fogged = std::any_of(map.surfaces.begin(), map.surfaces.end(),
                                   [](const br::Surface& s) { return s.fog >= 0; });
   // A game with things of its own plays them over the frame, whatever the map plays.
@@ -245,6 +259,10 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   }
   join(r.over.scene);
   open_world_films(r.over_films, files, r.over.scene);
+  if (!swappable.empty()) {
+    for (const std::string& name : ge::classic::app::q3_swap_targets(map, team_pictures()))
+      ba::add_entity_material(r.over.scene, r.set.book, source, name);
+  }
   return true;
 }
 
@@ -296,10 +314,13 @@ void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* pict
 bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
 
 std::span<const ba::MaterialSwap> materials_swaps(WorldMaterials& w, std::string_view text) {
-  if (!w.read->classic) return {};  // the modern frame draws the map's own pictures
+  // The classic picture's scene, or the one played over the modern frame.
+  const MaterialsRead& r = *w.read;
+  if (!r.classic && !w.made_over) return {};
   if (text != w.swaps_text) {
     w.swaps_text = std::string(text);
-    w.swaps = ge::classic::app::q3_swap_rows(w.read->scene, ge::classic::app::q3_read_swaps(text));
+    w.swaps = ge::classic::app::q3_swap_rows(r.classic ? r.scene : r.over.scene,
+                                             ge::classic::app::q3_read_swaps(text));
   }
   return w.swaps;
 }
