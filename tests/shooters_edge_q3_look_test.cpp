@@ -449,6 +449,82 @@ TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
   CHECK(!sm::layout_q3(menu, *art, frame).maps);
 }
 
+// PLAYER MODEL as the game lays it out: the heads packed in the ports' picture from the left,
+// the arrows under them, the way back in the corner, the figure as tall as the game's own.
+TEST(player_model_packs_the_heads_left_and_the_figure_stands_tall) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("setup") && menu.open("playermodel"));
+  Page* page = menu.page("playermodel");
+  CHECK(page != nullptr);
+  if (page == nullptr) return;
+  for (int k = 1; k <= 16; ++k) page->find("pick" + std::to_string(k))->text = "sarge";
+  const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, frame);
+  const auto box = [&](std::string_view id) {
+    for (size_t i = 0; i < page->items.size(); ++i)
+      if (page->items[i].id == id) return l.items[i];
+    return Rect{};
+  };
+  CHECK(box("pick1").x == 50 && box("pick1").y == 59 && box("pick1").h == 64);
+  CHECK(box("pick16").x == 50 + 3 * 70 && box("pick16").y == 59 + 3 * 70);
+  CHECK(box("prev").x == 125 && box("prev").y == 340 && box("next").x == 125 + 61);
+  // The way back is the corner's picture where the packs carry it (the fixture does not).
+  if (art->find("back_0") != nullptr) CHECK(box("back").x == 0 && box("back").y == 416);
+  const Rect figure = sm::q3_look().figure(frame);
+  CHECK(figure.h >= 300 && figure.x > 324);
+}
+
+// PLAYER SETTINGS as the game lays it out: NAME, HANDICAP and EFFECTS three big lines apart from
+// x 192, the figure's own rows small under them, MODEL (to the heads) in the right corner.
+TEST(player_settings_stand_in_big_letters_and_model_opens_the_heads) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("setup"));
+  const Page& page = menu.top();
+  const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, frame);
+  CHECK(l.player_settings && l.kind == sm::Q3Layout::Kind::rows);
+  const auto box = [&](std::string_view id) {
+    for (size_t i = 0; i < page.items.size(); ++i)
+      if (page.items[i].id == id) return l.items[i];
+    return Rect{};
+  };
+  CHECK(box("name").x == 192 && box("name").y == 144);
+  CHECK(box("handicap").x == 192 && box("handicap").y == 144 + 81);
+  CHECK(box("color1").y == 144 + 162 && box("color1").right() >= 192 + 64 + 128);
+  CHECK(box("model").w > 0 && box("model").y > box("color1").bottom());
+  CHECK(box("playermodel").x == 640 - 128 && box("playermodel").y == 416);
+  // The settings keep left of the figure.
+  const Rect figure = sm::q3_look().figure(frame);
+  for (const Rect& r : l.items) CHECK(r.w <= 0 || r.y >= 416 || r.right() <= figure.x);
+  DrawList list;
+  list.begin(640, 480);
+  sm::draw_q3(list, menu, *art, l, frame);
+}
+
+// SPECIFY SERVER as the game lays it out: the fields from x 206 thirty apart, the address's bar
+// as wide as its words may run, FIGHT the corner's picture.
+TEST(specify_server_fields_stand_left_and_fight_is_the_corners_picture) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("multi") && menu.open("specify"));
+  const Page& page = menu.top();
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0.0, false, false});
+  CHECK(l.kind == sm::Q3Layout::Kind::rows && l.middle == 206);
+  const auto box = [&](std::string_view id) {
+    for (size_t i = 0; i < page.items.size(); ++i)
+      if (page.items[i].id == id) return l.items[i];
+    return Rect{};
+  };
+  CHECK(box("address").y == 220 && box("address").right() == 206 + 8 + 38 * 8);
+  CHECK(box("port").y == 250 && box("port").right() == 206 + 8 + 6 * 8);
+  CHECK(l.fight >= 0 && box("fight").x == 640 - 128 && box("fight").y == 416);
+}
+
 TEST(a_set_of_pages_tabs_stand_left_and_its_rows_move_right) {
   const auto art = sm::load_q3_menu_art(find);
   Menu menu = sm::build_menu(sm::q3_menu());

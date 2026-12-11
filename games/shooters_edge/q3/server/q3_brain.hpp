@@ -75,6 +75,8 @@ struct Q3BrainArm {
   bool jumps = false;   // a bot with 3 rounds or more may blast-jump with it
   int32_t opens = 0;    // its turn when a button or a door must be shot (0: never; 1 first)
   bool camps = false;   // a bot with 10 rounds or more for it may go and camp
+  bool lies = false;    // its shots lie in wait where they land: an enemy's are walked round
+  int32_t clears = 0;   // its turn when a shot that lies in the way must be set off (0: never)
   // In chat: the obituary numbers its kills carry, its name in a line (empty: `weapon`), and the
   // ending of the chat file's kinds its kills and deaths have of their own ("rail": `kill_rail`,
   // `death_rail`; empty: none).
@@ -90,6 +92,7 @@ struct Q3BrainFate {
   std::string death, kill;
   bool by_place = false;
   bool names_killer = false;  // the line names the killer, not an opponent at random
+  std::string said;           // its name where a line names the weapon (empty: none)
 };
 
 // An item held to use later, as the brain uses it: in a fight, once its health is below
@@ -110,6 +113,13 @@ struct Q3BrainArms {
   std::vector<std::string> busy_powers;
   // A capture-the-flag game's flags by their names in the item list, the red team's first.
   std::array<std::string, 2> flags;
+  // The one-flag game's flag, and the obelisks of the obelisk games (red, blue, then the middle
+  // one cubes rise from), by their names in the item list.
+  std::string neutral_flag;
+  std::array<std::string, 3> obelisks;
+  // The held items a team game's bot sets off by what it sees (its class names): the blast that
+  // takes the bot with it, and the shield that holds it still and unhurt.
+  std::string blast, shield;
 };
 
 // Quake III Arena's own rows.

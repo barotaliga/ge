@@ -411,9 +411,12 @@ TEST(the_player_model_page_lists_every_figure_by_its_head_and_wears_the_one_pick
   ge::vfs::SearchPath sp;
   CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
   World w;
-  std::string model, head, team, team_head;
+  std::string model, head, team, team_head, player;
   w.con.cvars().bind(
       {.name = "model", .fallback = "visor/red", .kind = ge::console::CvarKind::text}, &model);
+  w.con.cvars().bind(
+      {.name = "name", .fallback = "^1Big^7 Bad\x01", .kind = ge::console::CvarKind::text},
+      &player);
   for (auto [name, at] : {std::pair{"headmodel", &head}, std::pair{"team_model", &team},
                           std::pair{"team_headmodel", &team_head}})
     w.con.cvars().bind({.name = name, .kind = ge::console::CvarKind::text}, at);
@@ -427,6 +430,8 @@ TEST(the_player_model_page_lists_every_figure_by_its_head_and_wears_the_one_pick
   CHECK(m.top().id == "playermodel");
   const sm::Q3BotsShown& shown = sm::q3_models_shown();
   CHECK(shown.picked == "visor/red" && !shown.names);
+  // The player's name along the bottom, its colour marks and what cannot be printed dropped.
+  CHECK(shown.player == "Big Bad");
   CHECK(item(m, "playermodel", "pick1")->text == "sarge" &&
         item(m, "playermodel", "pick2")->text == "sarge/krusade" &&
         item(m, "playermodel", "pick4")->text == "visor/red");
@@ -568,6 +573,24 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(item(m, "single", "score")->choices[0] == "13");
   CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
   CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
+  // The game's own layout: the tier's arenas as pictures by name, the arrows to the tiers beside.
+  CHECK(item(m, "single", "arena1")->text == "q3dm1" &&
+        item(m, "single", "arena4")->text == "q3dm4");
+  CHECK(!item(m, "single", "prev")->disabled && !item(m, "single", "next")->disabled);
+  const auto press = [&](const char* id) {
+    return sm::apply_event({.kind = EventKind::activated, .page = "single", .item = id}, m, host);
+  };
+  CHECK(press("arena2") == sm::Outcome::none);
+  CHECK(map->choice == 1 && w.con.cvars().find("ui_spSelection")->value == "1");
+  press("prev");  // the training: one picture, no arrow further left
+  CHECK(w.con.cvars().find("ui_spSelection")->value == "-4");
+  CHECK(item(m, "single", "arena1")->text == "q3dm0" && item(m, "single", "arena2")->text.empty());
+  CHECK(item(m, "single", "arena2")->disabled && item(m, "single", "prev")->disabled);
+  CHECK(sm::q3_levels_shown().set == -1 && !sm::q3_levels_shown().shut);
+  press("next");
+  press("arena3");
+  CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
+  CHECK(sm::q3_levels_shown().title.starts_with("Q3DM3: "));
   // The arena's bots by head (Phobos is in no list: no head), the player by name and head.
   using Heads = std::vector<std::pair<std::string, std::string>>;
   const Heads heads = {{"models/players/ranger/icon_default", "RANGER"}, {"", "PHOBOS"}};

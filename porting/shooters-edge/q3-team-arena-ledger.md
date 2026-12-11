@@ -45,7 +45,7 @@ rank 3).
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | wp.nailgun | `weapon_nailgun` | a spread of nails that pass through, slow-ish | done | hosted; our C++ rules too (`q3_fire_nails`: 15 nails round the aim, each its own speed). Remix role: M96d |
-| wp.prox | `weapon_prox_launcher` | mines that stick to walls and players and burst when someone comes near | done | hosted; our C++ rules too (`q3_team_arena_arms.cpp`: stick, arm, watch, burst, on a player, owner's side spared). Carried by movers: open |
+| wp.prox | `weapon_prox_launcher` | mines that stick to walls and players and burst when someone comes near | done | hosted; our C++ rules too (`q3_team_arena_arms.cpp`: stick, arm, watch, burst, on a player, owner's side spared). Carried by movers: a mine stuck on a door, lift or train rides with it (its watched room too; the original leaves the room behind) and goes off where it has no room, any other goes off when a mover crushes it (`q3_mine_meets_mover`, test `a_mine_stuck_on_a_door_rides_with_it`) |
 | wp.chaingun | `weapon_chaingun` | a bullet hose that spins up as it is held | done | hosted; our C++ rules too (a bullet every 30 ms, spread 600; the spin is the client's look, M96e) |
 | wp.prox-timeout | `g_proxMineTimeout 20000` | how long a mine waits before it bursts on its own | done | hosted; our rules bind it (`g_proxminetimeout`) |
 | wp.look | the new weapons' models, flashes, trails and marks | the figures and effects drawn for them | done | hosted cgame. Our C++ look: M96e |
@@ -55,7 +55,7 @@ rank 3).
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | it.kamikaze | `holdable_kamikaze` | a held charge: used (or on death) it blows up everything around | done | hosted. Our C++: M96d (`q3_team_arena_holdables.cpp`: the blast's two rings, the earthquake, the dead holder's timer carried by his body) |
-| it.invuln | `holdable_invulnerability` | a held sphere that stops all harm for a while; shots bounce off | done | hosted. Our C++: M96d (`q3_team_arena_holdables.cpp`: held still, unharmed, the ripple, widened where it traps nobody, a mine on its holder juiced in 2 s); shots and missiles do not bounce off it yet |
+| it.invuln | `holdable_invulnerability` | a held sphere that stops all harm for a while; shots bounce off | done | hosted. Our C++: M96d (`q3_team_arena_holdables.cpp`: held still, unharmed, the ripple, widened where it traps nobody, a mine on its holder juiced in 2 s); shots and missiles glance off it (`q3_team_arena_sphere.cpp`: bullets, pellets, the lightning and the rail go on from where they met it, missiles but mines bounce off whole and pass its holder from then on) |
 | it.portal | `holdable_portal` | a held pair of gates (dropped first, then used to go back) | done | hosted (deathmatch maps place none). Our C++: M96d (`q3_team_arena_holdables.cpp`: way out, way in a second later, the carried flag dropped, death once the way out is broken) |
 | it.scout | `item_scout` | a powerup kept until death: faster, fires faster, no armour | done | hosted; our C++ rules too (`q3_team_arena_powers.cpp`: speed and refire ×1.5, armour taken and refused). The persistent stat sits in a slot of its own (7); Team Arena's own client reads it at 2, so a served view moves it there (q3/net/q3_serve.cpp `q3_serve_view`, test `team_arenas_clients_read_the_persistent_power_third_and_the_rest_one_slot_on`) |
 | it.guard | `item_guard` | kept until death: health regenerates up to 200, more health | done | hosted; our C++ rules too (most health and armour doubled by the handicap, regrowth toward the handicap, dealt damage at the handicap) |
@@ -86,7 +86,9 @@ rank 3).
 | bots.files | `botfiles/` of the pack | its bots' characters, items, weapons and team chat for the new game types | done | hosted: read through the bots' library (q3/server/q3_mod_bots.cpp) |
 | bots.addbot | `addbot` and `bot_minplayers` with the pack's rules | its rules seat its bots | done | lab: `se-q3-mod-bots`; the dedicated server puts the rules' `addbot` back to their console (q3/net/q3_dedicated.cpp `drain`, M96c) |
 | bots.team-types | bots playing One Flag, Overload and Harvester | goals for the flag, the obelisks and the skulls | done | hosted: all three score on mpteam1 |
-| bots.ours | the pack's game types with our C++ bots on our C++ rules | | missing | rank 2: M96f |
+| bots.ours | the pack's game types with our C++ bots on our C++ rules | | done | games/shooters_edge/q3/server/q3_brain_arena.cpp (goals, held items), q3_brain_plans.cpp (the leader's orders); lab `se-q3-brain --folder=missionpack`, test `team_arenas_leader_splits_its_team_by_the_one_flag_and_the_obelisks` |
+| bots.mines | bots walk round an enemy's prox mines and shoot clear those in the way; a body still wearing the Kamikaze shot to pieces | | done | games/shooters_edge/q3/server/q3_brain_mines.cpp; the nailgun, chaingun and prox launcher are brain rows (chat names, button order). Improvement: in a free-for-all every mine is walked round (they go off on anyone, the owner too) |
+| bots.dedicated | our bots on the pack's game types on the dedicated server | | done | lab `se-q3-serve-bots --root=<install> --mod=missionpack --map=mpteam1 --set="g_gametype 5"` (a network client beside them, team points reported) |
 
 ## Menus
 
