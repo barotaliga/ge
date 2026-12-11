@@ -1,10 +1,10 @@
-// The interpreter (vm.hpp): the statement loop, the call convention, the guards, the strings and
-// the faults. The loop is compiled twice, with and without the trace hooks, so a run nobody
-// watches pays no branch for them.
+// The interpreter (vm.hpp): the threaded statement loop, the call convention, the guards, the
+// strings and the faults. The loop is compiled twice, with and without the trace hooks, so a run
+// nobody watches pays no branch for them.
 //
 // ge:summary The QC interpreter: the statement loop, calls, guards, strings, faults, profile
 // ge:keywords qc progs vm interpreter execute statement-loop opcodes enter leave runaway fault
-// ge:keywords bitand bitor truncation state address storep ieee
+// ge:keywords bitand bitor truncation state address storep ieee threaded-dispatch
 // ge:skill progs
 // ge:test tests/progs_vm_test.cpp tests/progs_ops_test.cpp
 #include "progs/vm.hpp"
@@ -12,9 +12,39 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include "progs/native.hpp"
 #include "progs/opcodes.hpp"
+
+// The threaded dispatch (execute): GCC's and Clang's labels as values, the switch elsewhere.
+#if defined(__GNUC__) || defined(__clang__)
+#define GE_QC_THREADED 1
+#if defined(__clang__)
+#define GE_QC_PEDANTIC_OFF \
+  _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wgnu-label-as-value\"")
+#define GE_QC_PEDANTIC_ON _Pragma("clang diagnostic pop")
+#else
+#define GE_QC_PEDANTIC_OFF \
+  _Pragma("GCC diagnostic push") _Pragma("GCC diagnostic ignored \"-Wpedantic\"")
+#define GE_QC_PEDANTIC_ON _Pragma("GCC diagnostic pop")
+#endif
+// The handlers by opcode, in opcodes.hpp's order, then the refusal of any other number.
+#define GE_QC_TABLE                                                                                \
+  &&L_kOpDone, &&L_kOpMulF, &&L_kOpMulV, &&L_kOpMulFV, &&L_kOpMulVF, &&L_kOpDivF, &&L_kOpAddF,     \
+      &&L_kOpAddV, &&L_kOpSubF, &&L_kOpSubV, &&L_kOpEqF, &&L_kOpEqV, &&L_kOpEqS, &&L_kOpEqE,       \
+      &&L_kOpEqFnc, &&L_kOpNeF, &&L_kOpNeV, &&L_kOpNeS, &&L_kOpNeE, &&L_kOpNeFnc, &&L_kOpLe,       \
+      &&L_kOpGe, &&L_kOpLt, &&L_kOpGt, &&L_kOpLoadF, &&L_kOpLoadV, &&L_kOpLoadS, &&L_kOpLoadEnt,   \
+      &&L_kOpLoadFld, &&L_kOpLoadFnc, &&L_kOpAddress, &&L_kOpStoreF, &&L_kOpStoreV, &&L_kOpStoreS, \
+      &&L_kOpStoreEnt, &&L_kOpStoreFld, &&L_kOpStoreFnc, &&L_kOpStorePF, &&L_kOpStorePV,           \
+      &&L_kOpStorePS, &&L_kOpStorePEnt, &&L_kOpStorePFld, &&L_kOpStorePFnc, &&L_kOpReturn,         \
+      &&L_kOpNotF, &&L_kOpNotV, &&L_kOpNotS, &&L_kOpNotEnt, &&L_kOpNotFnc, &&L_kOpIf,              \
+      &&L_kOpIfNot, &&L_kOpCall0, &&L_kOpCall1, &&L_kOpCall2, &&L_kOpCall3, &&L_kOpCall4,          \
+      &&L_kOpCall5, &&L_kOpCall6, &&L_kOpCall7, &&L_kOpCall8, &&L_kOpState, &&L_kOpGoto,           \
+      &&L_kOpAnd, &&L_kOpOr, &&L_kOpBitAnd, &&L_kOpBitOr, &&L_default
+#else
+#define GE_QC_THREADED 0
+#endif
 
 namespace ge::progs {
 
@@ -189,22 +219,61 @@ bool execute(Vm& vm, int32_t fn) {
     return s;
   };
 
+  // THE DISPATCH: every handler ends in GE_QC_NEXT, which checks the step (a fault, the next
+  // statement inside the program), begins the next statement (the runaway guard, the profile, the
+  // trace) and goes to its handler. With GCC and Clang that is a jump through a table of the
+  // handlers' addresses at the end of each handler, so the branch predictor learns each opcode's
+  // successors; elsewhere it is the switch. The statements run and every check are the same.
+  Statement s{};
+  int a = 0, b = 0, c = 0;
+  int32_t next = st;
+#define GE_QC_BEGIN                                                         \
+  vm.statement = st;                                                        \
+  if (++count >= kRunawayLimit) {                                           \
+    raise(vm, "runaway loop (100000 statements in one engine call)");       \
+    goto out;                                                               \
+  }                                                                         \
+  ++*counter;                                                               \
+  if constexpr (kTraced) {                                                  \
+    if (t->statement != nullptr) t->statement(t->ctx, vm, vm.function, st); \
+  }                                                                         \
+  s = code[st];                                                             \
+  a = s.a;                                                                  \
+  b = s.b;                                                                  \
+  c = s.c;                                                                  \
+  next = st + 1
+#define GE_QC_STEP                                                                            \
+  if (vm.fault.set) goto out;                                                                 \
+  if (next < 0 || next >= num_statements) {                                                   \
+    raisef(vm, "statement %lld is past the program's %lld statements", next, num_statements); \
+    goto out;                                                                                 \
+  }                                                                                           \
+  st = next;                                                                                  \
+  GE_QC_BEGIN
+#if GE_QC_THREADED
+#define GE_QC_OP(OP) L_##OP:
+#define GE_QC_NEXT                                 \
+  do {                                             \
+    GE_QC_STEP;                                    \
+    goto* kHandler[std::min<int>(s.op, kOpCount)]; \
+  } while (0)
+  GE_QC_PEDANTIC_OFF
+  static void* const kHandler[] = {GE_QC_TABLE};
+  static_assert(std::size(kHandler) == kOpCount + 1,
+                "one handler for each opcode, then the refusal");
+  GE_QC_BEGIN;
+  goto* kHandler[std::min<int>(s.op, kOpCount)];
+  {
+    {
+#else
+#define GE_QC_OP(OP) case OP:
+#define GE_QC_NEXT goto step
+  GE_QC_BEGIN;
   for (;;) {
-    vm.statement = st;
-    if (++count >= kRunawayLimit) {
-      raise(vm, "runaway loop (100000 statements in one engine call)");
-      break;
-    }
-    ++*counter;
-    if constexpr (kTraced) {
-      if (t->statement != nullptr) t->statement(t->ctx, vm, vm.function, st);
-    }
-    const Statement s = code[st];
-    const int a = s.a, b = s.b, c = s.c;
-    int32_t next = st + 1;
     switch (s.op) {
-      case kOpDone:
-      case kOpReturn: {
+#endif
+      GE_QC_OP(kOpDone)
+      GE_QC_OP(kOpReturn) {
         g[kGlobalReturn] = g[a];
         g[kGlobalReturn + 1] = g[a + 1];
         g[kGlobalReturn + 2] = g[a + 2];
@@ -219,257 +288,267 @@ bool execute(Vm& vm, int32_t fn) {
         }
         counter = &vm.profile[static_cast<size_t>(vm.function)].statements;
         next = next + 1;
-        break;
+        GE_QC_NEXT;
       }
-      case kOpMulF:
-        setF(c, F(a) * F(b));
-        break;
-      case kOpMulV:
-        setF(c, (F(a) * F(b) + F(a + 1) * F(b + 1)) + F(a + 2) * F(b + 2));
-        break;
-      case kOpMulFV: {
+      GE_QC_OP(kOpMulF)
+      setF(c, F(a) * F(b));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpMulV)
+      setF(c, (F(a) * F(b) + F(a + 1) * F(b + 1)) + F(a + 2) * F(b + 2));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpMulFV) {
         const float k = F(a);
         const float x = k * F(b), y = k * F(b + 1), z = k * F(b + 2);
         setF(c, x);
         setF(c + 1, y);
         setF(c + 2, z);
-        break;
+        GE_QC_NEXT;
       }
-      case kOpMulVF: {
+      GE_QC_OP(kOpMulVF) {
         const float k = F(b);
         const float x = F(a) * k, y = F(a + 1) * k, z = F(a + 2) * k;
         setF(c, x);
         setF(c + 1, y);
         setF(c + 2, z);
-        break;
+        GE_QC_NEXT;
       }
-      case kOpDivF:
-        setF(c, F(a) / F(b));
-        break;
-      case kOpAddF:
-        setF(c, F(a) + F(b));
-        break;
-      case kOpAddV: {
+      GE_QC_OP(kOpDivF)
+      setF(c, F(a) / F(b));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpAddF)
+      setF(c, F(a) + F(b));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpAddV) {
         const float x = F(a) + F(b), y = F(a + 1) + F(b + 1), z = F(a + 2) + F(b + 2);
         setF(c, x);
         setF(c + 1, y);
         setF(c + 2, z);
-        break;
+        GE_QC_NEXT;
       }
-      case kOpSubF:
-        setF(c, F(a) - F(b));
-        break;
-      case kOpSubV: {
+      GE_QC_OP(kOpSubF)
+      setF(c, F(a) - F(b));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpSubV) {
         const float x = F(a) - F(b), y = F(a + 1) - F(b + 1), z = F(a + 2) - F(b + 2);
         setF(c, x);
         setF(c + 1, y);
         setF(c + 2, z);
-        break;
+        GE_QC_NEXT;
       }
-      case kOpEqF:
-        setF(c, truth(F(a) == F(b)));
-        break;
-      case kOpEqV:
-        setF(c, truth(F(a) == F(b) && F(a + 1) == F(b + 1) && F(a + 2) == F(b + 2)));
-        break;
-      case kOpEqS:
-      case kOpNeS: {
+      GE_QC_OP(kOpEqF)
+      setF(c, truth(F(a) == F(b)));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpEqV)
+      setF(c, truth(F(a) == F(b) && F(a + 1) == F(b + 1) && F(a + 2) == F(b + 2)));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpEqS)
+      GE_QC_OP(kOpNeS) {
         const char* x = string_of(I(a));
         const char* y = x != nullptr ? string_of(I(b)) : nullptr;
-        if (y == nullptr) break;
+        if (y == nullptr) GE_QC_NEXT;
         const bool same = std::strcmp(x, y) == 0;
         setF(c, truth(s.op == kOpEqS ? same : !same));
-        break;
+        GE_QC_NEXT;
       }
-      case kOpEqE:
-      case kOpEqFnc:
-        setF(c, truth(g[a] == g[b]));
-        break;
-      case kOpNeF:
-        setF(c, truth(F(a) != F(b)));
-        break;
-      case kOpNeV:
-        setF(c, truth(F(a) != F(b) || F(a + 1) != F(b + 1) || F(a + 2) != F(b + 2)));
-        break;
-      case kOpNeE:
-      case kOpNeFnc:
-        setF(c, truth(g[a] != g[b]));
-        break;
-      case kOpLe:
-        setF(c, truth(F(a) <= F(b)));
-        break;
-      case kOpGe:
-        setF(c, truth(F(a) >= F(b)));
-        break;
-      case kOpLt:
-        setF(c, truth(F(a) < F(b)));
-        break;
-      case kOpGt:
-        setF(c, truth(F(a) > F(b)));
-        break;
-      case kOpLoadF:
-      case kOpLoadS:
-      case kOpLoadEnt:
-      case kOpLoadFld:
-      case kOpLoadFnc: {
+      GE_QC_OP(kOpEqE)
+      GE_QC_OP(kOpEqFnc)
+      setF(c, truth(g[a] == g[b]));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpNeF)
+      setF(c, truth(F(a) != F(b)));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpNeV)
+      setF(c, truth(F(a) != F(b) || F(a + 1) != F(b + 1) || F(a + 2) != F(b + 2)));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpNeE)
+      GE_QC_OP(kOpNeFnc)
+      setF(c, truth(g[a] != g[b]));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpLe)
+      setF(c, truth(F(a) <= F(b)));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpGe)
+      setF(c, truth(F(a) >= F(b)));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpLt)
+      setF(c, truth(F(a) < F(b)));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpGt)
+      setF(c, truth(F(a) > F(b)));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpLoadF)
+      GE_QC_OP(kOpLoadS)
+      GE_QC_OP(kOpLoadEnt)
+      GE_QC_OP(kOpLoadFld)
+      GE_QC_OP(kOpLoadFnc) {
         if (I(b) < 0) {  // a negative field reads 0 (a client's command can produce one)
           if (entity_number(vm, I(a)) < 0) {
             raisef(vm, "bad entity value %lld (not an entity in use)", I(a));
-            break;
+            GE_QC_NEXT;
           }
           g[c] = 0;
-          break;
+          GE_QC_NEXT;
         }
         const int64_t w = field_word(I(a), I(b), 1);
         if (w >= 0) g[c] = ents[w];
-        break;
+        GE_QC_NEXT;
       }
-      case kOpLoadV: {
+      GE_QC_OP(kOpLoadV) {
         const int64_t w = field_word(I(a), I(b), 3);
-        if (w < 0) break;
+        if (w < 0) GE_QC_NEXT;
         const uint32_t x = ents[w], y = ents[w + 1], z = ents[w + 2];
         g[c] = x;
         g[c + 1] = y;
         g[c + 2] = z;
-        break;
+        GE_QC_NEXT;
       }
-      case kOpAddress: {
+      GE_QC_OP(kOpAddress) {
         const int64_t w = field_word(I(a), I(b), 1);
-        if (w < 0) break;
+        if (w < 0) GE_QC_NEXT;
         if (vm.world_locked && I(a) == 0) {
           raise(vm, "assignment to world entity");
-          break;
+          GE_QC_NEXT;
         }
         g[c] = static_cast<uint32_t>(I(a) + I(b) * 4);
-        break;
+        GE_QC_NEXT;
       }
-      case kOpStoreF:
-      case kOpStoreS:
-      case kOpStoreEnt:
-      case kOpStoreFld:
-      case kOpStoreFnc:
-        g[b] = g[a];
-        break;
-      case kOpStoreV: {
+      GE_QC_OP(kOpStoreF)
+      GE_QC_OP(kOpStoreS)
+      GE_QC_OP(kOpStoreEnt)
+      GE_QC_OP(kOpStoreFld)
+      GE_QC_OP(kOpStoreFnc)
+      g[b] = g[a];
+      GE_QC_NEXT;
+      GE_QC_OP(kOpStoreV) {
         const uint32_t x = g[a], y = g[a + 1], z = g[a + 2];
         g[b] = x;
         g[b + 1] = y;
         g[b + 2] = z;
-        break;
+        GE_QC_NEXT;
       }
-      case kOpStorePF:
-      case kOpStorePS:
-      case kOpStorePEnt:
-      case kOpStorePFld:
-      case kOpStorePFnc:
-      case kOpStorePV: {
+      GE_QC_OP(kOpStorePF)
+      GE_QC_OP(kOpStorePS)
+      GE_QC_OP(kOpStorePEnt)
+      GE_QC_OP(kOpStorePFld)
+      GE_QC_OP(kOpStorePFnc)
+      GE_QC_OP(kOpStorePV) {
         const int width = s.op == kOpStorePV ? 3 : 1;
         const int32_t ptr = I(b);
         const int64_t words = static_cast<int64_t>(vm.num_entities) * vm.entityfields;
         if (ptr < 0 || (ptr & 3) != 0 || ptr / 4 + width > words) {
           raisef(vm, "bad pointer %lld (outside the %lld words of entities in use)", ptr, words);
-          break;
+          GE_QC_NEXT;
         }
         for (int k = 0; k < width; k++) ents[ptr / 4 + k] = g[a + k];
-        break;
+        GE_QC_NEXT;
       }
-      case kOpNotF:
-        setF(c, truth(F(a) == 0.0f));
-        break;
-      case kOpNotV:
-        setF(c, truth(F(a) == 0.0f && F(a + 1) == 0.0f && F(a + 2) == 0.0f));
-        break;
-      case kOpNotS: {
+      GE_QC_OP(kOpNotF)
+      setF(c, truth(F(a) == 0.0f));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpNotV)
+      setF(c, truth(F(a) == 0.0f && F(a + 1) == 0.0f && F(a + 2) == 0.0f));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpNotS) {
         const char* x = string_of(I(a));
         if (x != nullptr) setF(c, truth(x[0] == 0));
-        break;
+        GE_QC_NEXT;
       }
-      case kOpNotEnt:
-      case kOpNotFnc:
-        setF(c, truth(g[a] == 0));
-        break;
-      case kOpIf:
-        if (g[a] != 0) next = st + b;
-        break;
-      case kOpIfNot:
-        if (g[a] == 0) next = st + b;
-        break;
-      case kOpCall0:
-      case kOpCall1:
-      case kOpCall2:
-      case kOpCall3:
-      case kOpCall4:
-      case kOpCall5:
-      case kOpCall6:
-      case kOpCall7:
-      case kOpCall8: {
+      GE_QC_OP(kOpNotEnt)
+      GE_QC_OP(kOpNotFnc)
+      setF(c, truth(g[a] == 0));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpIf)
+      if (g[a] != 0) next = st + b;
+      GE_QC_NEXT;
+      GE_QC_OP(kOpIfNot)
+      if (g[a] == 0) next = st + b;
+      GE_QC_NEXT;
+      GE_QC_OP(kOpCall0)
+      GE_QC_OP(kOpCall1)
+      GE_QC_OP(kOpCall2)
+      GE_QC_OP(kOpCall3)
+      GE_QC_OP(kOpCall4)
+      GE_QC_OP(kOpCall5)
+      GE_QC_OP(kOpCall6)
+      GE_QC_OP(kOpCall7)
+      GE_QC_OP(kOpCall8) {
         const int32_t callee = I(a);
         if (callee == 0) {
           raise(vm, "NULL function");
-          break;
+          GE_QC_NEXT;
         }
         if (callee < 0 || callee >= num_functions) {
           raisef(vm, "bad function %lld (the progs has %lld)", callee, num_functions);
-          break;
+          GE_QC_NEXT;
         }
         const int argc = s.op - kOpCall0;
         const int32_t first = p.functions[static_cast<size_t>(callee)].first_statement;
         if (first <= 0) {  // a builtin: by its number, or one bound by its name (bind_by_name)
           const int32_t number = first < 0 ? -first : bound_builtin(vm, callee);
-          if (number == 0 || !run_builtin(vm, number, argc)) break;
+          if (number == 0 || !run_builtin(vm, number, argc)) GE_QC_NEXT;
           if constexpr (kTraced) {
             if (t->builtin != nullptr) t->builtin(t->ctx, vm, number, argc, vm.depth);
           }
           vm.statement = st;
-          break;
+          GE_QC_NEXT;
         }
         next = enter(vm, callee, st);
-        if (next < 0) break;
+        if (next < 0) GE_QC_NEXT;
         if constexpr (kTraced) {
           if (t->enter != nullptr) t->enter(t->ctx, vm, callee, vm.depth);
         }
         counter = &vm.profile[static_cast<size_t>(callee)].statements;
-        break;
+        GE_QC_NEXT;
       }
-      case kOpState: {
+      GE_QC_OP(kOpState) {
         const int self = entity_number(vm, I(vm.slots.self));
         if (self < 0) {
           raisef(vm, "STATE: self %lld is not an entity in use", I(vm.slots.self));
-          break;
+          GE_QC_NEXT;
         }
         const float time = F(vm.slots.time);
         *entity_field(vm, self, vm.slots.nextthink) =
             as_word(static_cast<float>(static_cast<double>(time) + 0.1));
         *entity_field(vm, self, vm.slots.frame) = g[a];
         *entity_field(vm, self, vm.slots.think) = g[b];
-        break;
+        GE_QC_NEXT;
       }
-      case kOpGoto:
-        next = st + a;
-        break;
-      case kOpAnd:
-        setF(c, truth(F(a) != 0.0f && F(b) != 0.0f));
-        break;
-      case kOpOr:
-        setF(c, truth(F(a) != 0.0f || F(b) != 0.0f));
-        break;
-      case kOpBitAnd:
-        setF(c, static_cast<float>(trunc_i32(F(a)) & trunc_i32(F(b))));
-        break;
-      case kOpBitOr:
-        setF(c, static_cast<float>(trunc_i32(F(a)) | trunc_i32(F(b))));
-        break;
+      GE_QC_OP(kOpGoto)
+      next = st + a;
+      GE_QC_NEXT;
+      GE_QC_OP(kOpAnd)
+      setF(c, truth(F(a) != 0.0f && F(b) != 0.0f));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpOr)
+      setF(c, truth(F(a) != 0.0f || F(b) != 0.0f));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpBitAnd)
+      setF(c, static_cast<float>(trunc_i32(F(a)) & trunc_i32(F(b))));
+      GE_QC_NEXT;
+      GE_QC_OP(kOpBitOr)
+      setF(c, static_cast<float>(trunc_i32(F(a)) | trunc_i32(F(b))));
+      GE_QC_NEXT;
+#if GE_QC_THREADED
+    L_default:
+#else
       default:
-        raisef(vm, "bad opcode %lld", s.op);
-        break;
+#endif
+      raisef(vm, "bad opcode %lld", s.op);
+      goto out;
     }
-    if (vm.fault.set) break;
-    if (next < 0 || next >= num_statements) {
-      raisef(vm, "statement %lld is past the program's %lld statements", next, num_statements);
-      break;
-    }
-    st = next;
+#if !GE_QC_THREADED
+  step:
+    GE_QC_STEP;
+#endif
   }
+#if GE_QC_THREADED
+  GE_QC_PEDANTIC_ON
+#endif
+#undef GE_QC_OP
+#undef GE_QC_NEXT
+#undef GE_QC_STEP
+#undef GE_QC_BEGIN
+out:
   vm.statements_run += count;
   unwind(vm, entry_depth);
   return false;
