@@ -524,6 +524,12 @@
       "why": "numbers: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
     },
     {
+      "file": "engine/ui/raster.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: declarations of our own CPU raster's entry and its per-pixel blends (over, add, premultiplied, the layer modes) and two distances: prototypes one after another"
+    },
+    {
       "file": "engine/vfs/disc.cpp",
       "name": "put_utf8",
       "level": "warn",
