@@ -1,6 +1,7 @@
 // engine/render/ui_pass.hpp: the 2D pass draws what the CPU raster (ui/raster.hpp) draws. Each
 // list is drawn both ways and held within a level or two at almost every pixel: rounded boxes,
-// borders, feathered shadows, every paint, opacity and clips, boxes added rather than laid over;
+// borders, feathered shadows, every paint, opacity and clips, boxes added rather than laid over,
+// every layer mode (multiply, screen, ...) over a picture and a tiled scan-line sheet;
 // text at several sizes, clipped; images stretched and tinted, and sampled nearest at a whole
 // scale for crisp pixel art; boxes turned about their centre or a pivot and nine-sliced; lines,
 // arcs and convex polygons; a whole menu page over a backdrop. Then the bookkeeping: a list drawn
@@ -186,6 +187,82 @@ TEST(added_boxes_match_the_raster) {
   glow.blend = u::Blend::add;
   list.box(glow);
   check_same(*rig, "ui_pass_added", list, w, h);
+}
+
+TEST(every_layer_mode_and_a_tiled_sheet_match_the_raster) {
+  auto rig = make_rig();
+  if (!rig) return;
+  constexpr int w = 200, h = 96;
+  // A film's frame to layer over: a picture with light and dark parts.
+  u::Image film = u::make_image(20, 12, {0, 0, 0, 1});
+  for (int y = 0; y < film.height; ++y) {
+    for (int x = 0; x < film.width; ++x) {
+      uint8_t* p = film.rgba.data() + (static_cast<size_t>(y) * film.width + x) * 4;
+      p[0] = static_cast<uint8_t>(x * 12), p[1] = static_cast<uint8_t>(255 - y * 18);
+      p[2] = static_cast<uint8_t>((x * y * 7) % 256), p[3] = 255;
+    }
+  }
+  // A scan-line sheet: one light row, one dark, half transparent.
+  u::Image lines = u::make_image(2, 2, u::hex(0xffffff, 0.5f));
+  for (int k = 8; k < 16; k += 4) lines.rgba[k] = lines.rgba[k + 1] = lines.rgba[k + 2] = 0;
+  u::DrawList list;
+  list.begin(w, h);
+  backdrop(list, w, h);
+  u::Box base;
+  base.rect = {0, 0, static_cast<float>(w), static_cast<float>(h)};
+  base.image = &film;
+  base.uv = {0, 0, 20, 12};
+  list.box(base);
+  // Each mode in a band of its own, a soft round edge to blend part of the way, a gradient fill
+  // whose alpha fades it, and a turned one.
+  const u::Stop ramp[2] = {{0, u::hex(0xff8020, 0.2f)}, {1, u::hex(0x2060ff, 1)}};
+  for (int i = 1; i < u::kBlendModes; ++i) {
+    u::Box b;
+    b.rect = {4 + static_cast<float>((i - 1) % 5) * 39, (i > 5 ? 46.0f : 6.0f), 34, 34};
+    b.radius = 8;
+    b.feather = i % 2 ? 1 : 4;
+    b.rotation = i == 4 ? 0.4f : 0;
+    b.fill = u::linear_at_angle(34, 34, static_cast<float>(90 + 30 * i), ramp, 2);
+    b.opacity = 0.9f;
+    b.blend = static_cast<u::Blend>(i);
+    list.box(b);
+  }
+  u::Box scan;  // the sheet tiled over everything, scrolled a part of a pixel, multiplied
+  scan.rect = {0, 0, static_cast<float>(w), static_cast<float>(h)};
+  scan.image = &lines;
+  scan.uv = {0.25f, 0.5f, static_cast<float>(w), static_cast<float>(h)};
+  scan.tile = true;
+  scan.blend = u::Blend::multiply;
+  list.box(scan);
+  u::Box dots;  // the same sheet nearest-sampled and screened over a corner, scaled 4 to 1
+  dots.rect = {150, 50, 44, 40};
+  dots.image = &lines;
+  dots.uv = {0, 0, 11, 10};
+  dots.tile = true;
+  dots.nearest = true;
+  dots.blend = u::Blend::screen;
+  list.box(dots);
+  check_same(*rig, "ui_pass_layers", list, w, h);
+  // A list switches pipeline only where a mode needs another blend state: over, add, plus,
+  // premultiplied, replace and darken share one.
+  u::DrawList same;
+  same.begin(32, 32);
+  backdrop(same, 32, 32);
+  for (u::Blend b : {u::Blend::add, u::Blend::plus, u::Blend::darken, u::Blend::replace}) {
+    u::Box x;
+    x.rect = {0, 0, 8, 8};
+    x.blend = b;
+    same.box(x);
+  }
+  r::prepare_ui(*rig->device, rig->pass, same, 32, 32);
+  CHECK(rig->pass.ranges.size() == 1);
+  u::Box m;
+  m.rect = {0, 0, 8, 8};
+  m.blend = u::Blend::multiply;
+  same.box(m);
+  same.rect({0, 0, 4, 4}, u::hex(0xffffff));
+  r::prepare_ui(*rig->device, rig->pass, same, 32, 32);
+  CHECK(rig->pass.ranges.size() == 3);  // over, multiply, over again
 }
 
 TEST(text_matches_the_raster_at_every_size_and_clip) {

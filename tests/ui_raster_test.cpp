@@ -1,14 +1,17 @@
 // engine/ui's draw list and CPU raster: a box covers its pixels with an antialiased edge, rounds
-// its corners, draws its border, blends by its alpha (or adds), samples an image, keeps to its
+// its corners, draws its border, blends by its alpha (or adds, multiplies, screens: every layer
+// mode and the factor pairs each is), samples an image (tiled too), keeps to its
 // clip, and text lands at its baseline; images fit and blur as stated; a box turns about its pivot
 // and nine-slices its image; a line is a capsule, an arc covers its sweep with flat or round ends,
 // and a convex polygon fills inside its edges in either winding.
 //
 // ge:summary Tests the 2D draw list and CPU raster: boxes, corners, borders, clip, images, text
 // ge:keywords test ui raster draw-list box rounded border clip blend additive image fit blur text
-// ge:keywords rotation pivot nine-slice line arc polygon
+// ge:keywords rotation pivot nine-slice line arc polygon multiply screen modulate2x tile
 // ge:skill ui testing
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <utility>
 
 #include "check.hpp"
@@ -109,6 +112,106 @@ TEST(an_added_box_brightens_what_is_there_and_keeps_its_alpha) {
   dl.box(dark);
   render(dl, clear);
   CHECK(px(clear, 1, 1)[0] == 64 && px(clear, 1, 1)[3] == 0);
+}
+
+TEST(layer_modes_multiply_screen_and_darken_what_is_there) {
+  // Each mode over the same grey 0x80: the pixel it leaves, by the table in ui/draw.hpp.
+  struct Case {
+    Blend mode;
+    uint32_t colour;
+    float alpha;
+    int want;  // the red channel left
+  };
+  const Case cases[] = {
+      {Blend::multiply, 0x808080, 1, 64},          // 128 * 0.5
+      {Blend::multiply, 0x000000, 0.5f, 64},       // faded half way toward 1: 128 * 0.5
+      {Blend::multiply, 0xffffff, 1, 128},         // white leaves it
+      {Blend::multiply_inverse, 0x404040, 1, 96},  // 128 * (1 - 0.25)
+      {Blend::modulate2x, 0x808080, 1, 129},       // mid grey (128/255 * 2) leaves it
+      {Blend::modulate2x, 0xffffff, 1, 255},       // doubled
+      {Blend::modulate2x, 0x404040, 1, 64},        // 128 * 2 * 0.25
+      {Blend::screen, 0x808080, 1, 192},           // 128 + 128 * (1 - 128/255)
+      {Blend::darken, 0xff0000, 0.25f, 96},        // 128 * 0.75, the colour unused
+      {Blend::plus, 0x404040, 0.25f, 192},         // alpha ignored: 128 + 64
+      {Blend::premultiplied, 0x202020, 0.5f, 96},  // 32 + 128 * 0.5
+      {Blend::replace, 0x204060, 0.25f, 32},       // alpha ignored: opaque
+  };
+  for (const Case& c : cases) {
+    Image img = make_image(4, 4, hex(0x808080));
+    DrawList dl;
+    dl.begin(4, 4);
+    Box b;
+    b.rect = {0, 0, 4, 4};
+    b.fill = solid(hex(c.colour, c.alpha));
+    b.blend = c.mode;
+    dl.box(b);
+    render(dl, img);
+    const int got = px(img, 1, 1)[0];
+    if (std::abs(got - c.want) > 1) {
+      CHECK(false && "a layer mode left the wrong level (see the table above)");
+      std::fprintf(stderr, "  %s: got %d, want %d\n", blend_name(c.mode), got, c.want);
+    }
+    CHECK(px(img, 1, 1)[3] == 255);
+  }
+  // Opacity fades a layer toward no change, and the edge's coverage does the same part way.
+  Image img = make_image(8, 4, hex(0x808080));
+  DrawList dl;
+  dl.begin(8, 4);
+  Box b;
+  b.rect = {0, 0, 4.5f, 4};  // the pixel at x 4 is half covered
+  b.fill = solid(hex(0x000000));
+  b.blend = Blend::multiply;
+  b.opacity = 0.5f;
+  dl.box(b);
+  render(dl, img);
+  CHECK(std::abs(px(img, 1, 1)[0] - 64) <= 1);
+  CHECK(std::abs(px(img, 4, 1)[0] - 96) <= 1);  // 128 * (1 - 0.25)
+  CHECK(px(img, 6, 1)[0] == 128);
+}
+
+TEST(blend_factor_pairs_name_their_modes) {
+  using F = BlendFactor;
+  CHECK(blend_from_factors(F::src_alpha, F::one_minus_src_alpha) == Blend::over);
+  CHECK(blend_from_factors(F::src_alpha, F::one) == Blend::add);
+  CHECK(blend_from_factors(F::one, F::one) == Blend::plus);
+  CHECK(blend_from_factors(F::dst_color, F::zero) == Blend::multiply);
+  CHECK(blend_from_factors(F::zero, F::src_color) == Blend::multiply);
+  CHECK(blend_from_factors(F::zero, F::one_minus_src_color) == Blend::multiply_inverse);
+  CHECK(blend_from_factors(F::dst_color, F::src_color) == Blend::modulate2x);
+  CHECK(blend_from_factors(F::one_minus_dst_color, F::one) == Blend::screen);
+  CHECK(blend_from_factors(F::one, F::one_minus_src_color) == Blend::screen);
+  CHECK(blend_from_factors(F::zero, F::one_minus_src_alpha) == Blend::darken);
+  CHECK(blend_from_factors(F::one, F::one_minus_src_alpha) == Blend::premultiplied);
+  CHECK(blend_from_factors(F::one, F::zero) == Blend::replace);
+  CHECK(!blend_from_factors(F::dst_alpha, F::one_minus_dst_alpha).has_value());
+  for (int i = 0; i < kBlendModes; ++i) {
+    const auto b = static_cast<Blend>(i);
+    CHECK(blend_named(blend_name(b)) == b);
+  }
+  CHECK(!blend_named("overlay").has_value());
+}
+
+TEST(a_tiled_image_repeats_past_its_edges) {
+  // A 1x2 sheet: a light row over a dark one, tiled down a box 8 px tall, scrolled by a row.
+  Image sheet = make_image(1, 2, hex(0xffffff));
+  sheet.rgba[4] = sheet.rgba[5] = sheet.rgba[6] = 0;
+  Image img = make_image(4, 8, hex(0x000000));
+  DrawList dl;
+  dl.begin(4, 8);
+  Box b;
+  b.rect = {0, 0, 4, 8};
+  b.image = &sheet;
+  b.uv = {0, 1, 4, 8};  // the box's pixels are the sheet's, starting a row down
+  b.tile = true;
+  b.nearest = true;
+  dl.box(b);
+  render(dl, img);
+  for (int y = 0; y < 8; ++y) CHECK(px(img, 2, y)[0] == (y % 2 == 0 ? 0 : 255));
+  // Bilinear, the half-texel between the last row and the first is their mean, not the edge's.
+  const Color mid = sample_wrap(sheet, 0.5f, 2.0f);
+  CHECK(std::abs(mid.r - 0.5f) < 0.01f);
+  const Color far = sample_nearest_wrap(sheet, -1000.5f, -3.5f);
+  CHECK(far.r == 1);  // far above the sheet, row -4 is row 0 again: the light one
 }
 
 TEST(the_clip_keeps_a_box_inside_it) {

@@ -75,6 +75,47 @@ Color sample_nearest(const Image& img, float x, float y) {
 
 namespace {
 
+int wrap(int i, int n) {
+  const int m = i % n;
+  return m < 0 ? m + n : m;
+}
+
+}  // namespace
+
+Color sample_wrap(const Image& img, float x, float y) {
+  if (img.empty()) return {0, 0, 0, 0};
+  const float fx = x - 0.5f, fy = y - 0.5f;
+  const float bx = std::floor(fx), by = std::floor(fy);
+  const float tx = fx - bx, ty = fy - by;
+  // Wrapped in floats first, so a far-off scroll does not overflow the int.
+  const auto w = static_cast<float>(img.width), h = static_cast<float>(img.height);
+  const int x0 = wrap(static_cast<int>(bx - std::floor(bx / w) * w), img.width);
+  const int y0 = wrap(static_cast<int>(by - std::floor(by / h) * h), img.height);
+  const int x1 = wrap(x0 + 1, img.width), y1 = wrap(y0 + 1, img.height);
+  auto at = [&](int px, int py, int k) {
+    return static_cast<float>(img.rgba[(static_cast<size_t>(py) * img.width + px) * 4 + k]);
+  };
+  float out[4];
+  for (int k = 0; k < 4; k++) {
+    const float top = at(x0, y0, k) + (at(x1, y0, k) - at(x0, y0, k)) * tx;
+    const float bot = at(x0, y1, k) + (at(x1, y1, k) - at(x0, y1, k)) * tx;
+    out[k] = (top + (bot - top) * ty) / 255.0f;
+  }
+  return {out[0], out[1], out[2], out[3]};
+}
+
+Color sample_nearest_wrap(const Image& img, float x, float y) {
+  if (img.empty()) return {0, 0, 0, 0};
+  const auto w = static_cast<float>(img.width), h = static_cast<float>(img.height);
+  const float fx = std::floor(x), fy = std::floor(y);
+  const int px = wrap(static_cast<int>(fx - std::floor(fx / w) * w), img.width);
+  const int py = wrap(static_cast<int>(fy - std::floor(fy / h) * h), img.height);
+  const uint8_t* c = &img.rgba[(static_cast<size_t>(py) * img.width + px) * 4];
+  return {c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f, c[3] / 255.0f};
+}
+
+namespace {
+
 // One box pass of half-width r along rows (step 4) or columns (step width*4), in integers.
 void box_pass(const std::vector<uint8_t>& src, std::vector<uint8_t>& dst, int count, int lines,
               size_t step, size_t line_step, int r) {

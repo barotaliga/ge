@@ -2329,6 +2329,26 @@ so the raster and the GPU read the same numbers. On lavapipe the `menu-gpu` lab'
 panel is within 8 levels of the raster everywhere but one pixel a picture, at the needle's
 point, where an acute vertex's coverage swings on the last bit of a float.
 
+**Layer modes (M22f).** A menu built in layers (a film playing, a darkening sheet over it, a
+pulsing glow, scan lines) needs more than "over" and "add", so a box has ten blend modes
+(`ui::Blend`): over, add, plus (added, its alpha ignored), premultiplied, replace, darken (only
+its alpha darkens), multiply, multiply_inverse, modulate2x (mid grey keeps, lighter brightens)
+and screen. `ui::blend_from_factors` names the mode a classic (source factor, destination factor)
+pair is, so a game reading a shader script's blend function draws it as a mode. Each mode is exact
+under partial coverage, which a fixed-function blend of an antialiased edge is not by itself: the
+fragment folds coverage, opacity and alpha into what one of FOUR blend states turns into the mode
+(over and its five relatives on the pass's own (one, one minus source alpha); the multiplies on
+(zero, source colour), D times a factor faded toward 1; modulate2x on (destination colour,
+source colour), which doubles half its factor; screen on (one minus destination colour, one)).
+So the pass has four pipelines, made at load, and a list switches between them only where a
+mode needs another state: one more draw a switch, nothing per pixel. A pulse is the caller's
+own: the list is rebuilt every frame, so a box's fill and opacity are whatever this frame's
+clock makes them. A box's image may also TILE (`Box::tile`): it repeats past `uv` instead of
+stretching its edge, sampled with wrapped neighbours (`ui::sample_wrap`), so a scan-line sheet
+two pixels tall covers a screen and scrolls by moving `uv`. The CPU raster draws every mode the
+same way (`ui::blend_layer`), and tests/render_ui_pass_test.cpp holds each mode, a tiled sheet
+multiplied over a picture and the pipeline switches against it.
+
 ## Figures through walls
 
 A watcher's aid (`render/xray.hpp`, `xray.wgsl`; M57n): the parts of chosen figures the world
