@@ -14,6 +14,9 @@
 //   (150), whom its blast could reach and who is not on its owner's side in a team game, sets it
 //   off: half a second later it bursts (blast 100). Left alone it bursts by itself after
 //   `g_proxMineTimeout` ms. Unarmed in the air it bursts after three seconds.
+// - **On a mover**: a mine stuck on a door, a lift or a train rides with it (its watched room
+//   too) and goes off where the move leaves it no room; any other mine a mover closes on goes off
+//   the same way.
 // - **A mine that hits a living player** sticks to him unseen and ticks; ten seconds later it
 //   bursts on him. A second one on a ticking player adds its blast to the first and widens its
 //   radius by half. A player who dies with one on him takes it with him unburst.
@@ -36,6 +39,7 @@ namespace shooters_edge::server {
 namespace {
 
 constexpr std::string_view kTick = "sound/weapons/proxmine/wstbtick.wav";
+constexpr float kMineFaceOff = 0.125f, kMineRoom = 2;  // the room a stuck mine needs off its face
 
 // The mine's room to watch, and the mine itself, gone.
 void drop_trigger(Q3Game& g, Q3Ent& mine) {
@@ -172,6 +176,7 @@ void q3_mine_land(Q3Game& g, Q3Ent& mine, const gc::Q3Trace& hit, Q3Ent& other) 
 }
 
 int32_t q3_missile_pass(const Q3Ent& m) {
+  if (m.target_ent >= 0) return m.target_ent;  // the one whose sphere it glanced off
   const bool loose_mine = m.s.weapon == gc::kQ3ProxLauncher && m.count;
   return loose_mine ? gc::kQ3EntityNone : m.r.owner;
 }
@@ -193,6 +198,46 @@ void q3_mine_think(Q3Game& g, Q3Ent& mine) {
       drop_trigger(g, mine);
       return q3_missile_time_out(g, mine);
   }
+}
+
+namespace {
+
+// Room for a stuck mine where it is: nothing solid from just off its face to two units out.
+bool has_room(Q3Game& g, const Q3Ent& mine) {
+  const sh::Vec3f at = gc::q3_vec(mine.s.pos.base);
+  const gc::Q3Trace t =
+      q3_trace(g.space, g.ents, sh::mad(at, kMineFaceOff, mine.move_dir), {}, {},
+               sh::mad(at, kMineRoom, mine.move_dir), mine.s.number, gc::kQ3MaskSolid);
+  return !t.start_solid && t.fraction >= 1;
+}
+
+}  // namespace
+
+bool q3_mine_meets_mover(Q3Game& g, Q3Ent& mine, const Q3Ent& pusher, sh::Vec3f shift) {
+  if (mine.s.type != gc::kQ3KindMissile || mine.s.weapon != gc::kQ3ProxLauncher) return false;
+  if (mine.think == Q3Think::mine_on_player) return true;  // its player carries it
+  if (mine.enemy == pusher.s.number) {  // stuck on this mover: it rides along, its watch too
+    const sh::Vec3f was = gc::q3_vec(mine.s.pos.base);
+    gc::q3_put(mine.s.pos.base, was + shift);
+    if (has_room(g, mine)) {
+      mine.r.origin = gc::q3_vec(mine.s.pos.base);
+      q3_link(g.space, mine);
+      if (mine.activator >= 0) {
+        Q3Ent& watch = g.ents[mine.activator];
+        q3_set_origin(watch, watch.r.origin + shift);
+        q3_link(g.space, watch);
+      }
+      return true;
+    }
+  } else if (has_room(g, mine)) {
+    return true;
+  }
+  // Crushed, or torn off: it goes off where it is.
+  mine.s.loop_sound = 0;
+  q3_add_event(g, mine, gc::kQ3EvProximityMineTrigger, 0);
+  drop_trigger(g, mine);
+  q3_missile_time_out(g, mine);
+  return true;
 }
 
 void q3_mine_die(Q3Game& g, Q3Ent& mine) {
