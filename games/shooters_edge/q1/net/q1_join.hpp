@@ -68,4 +68,8 @@ const ge::hud::NetHistory* q1_remote_net(const Remote& r);
 bool q1_remote_trouble(const Remote& r);
 void q1_remote_console(Remote& r, ge::console::Console& con);
 
+// Its typed words (qw_remote_words.cpp; net/join_quirks.hpp's `lobby_word`, `rules_word`).
+bool q1_lobby_word(Remote& r, const std::string& line);
+int q1_rules_word(Remote& r, const std::string& line);
+
 }  // namespace shooters_edge::net

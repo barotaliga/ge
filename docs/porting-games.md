@@ -99,6 +99,24 @@ left out of `SE_GAMES`):
 | Anything else of this game | `<id>/` under the folder for what it is |
 | The window, the menus, the picker, remix | the shell |
 
+**Three places, and only three.** Every file of Shooter's Edge's classic games is in one of them:
+
+- **`classic/`**: what every classic game shares with one meaning (the content layer, the protocol
+  family, the look). Code every game's module would otherwise write alike is lifted here, never
+  copied into each module and never left in the first game's.
+- **`<id>/`**: everything of one game, in the folders above. Two games that both need a thing get
+  it from `classic/` or a `defs/`, never from each other.
+- **The shell** (`client/`, `menu/`, `server/`, `net/`, `cli/`, `hub/`, `web/` at the top): the
+  glue that loads a game and remixes it. It names no game: it walks the module tables, and where a
+  program serves one game without being told which, it takes **the home game's** row, the first
+  `SE_GAMES` names (`home_net_module()`, `home_listen()`, `home_adapter()`, `HomePreset`).
+  A shell file that would need an `if` on a game asks for a hook in the row instead, in a small
+  struct of its own header (`net/join_quirks.hpp`, `net/server_asks.hpp`, `net/module_listen.hpp`,
+  `net/module_forward.hpp`, `client/home_preset.hpp`), and each game fills it in its module.
+
+A program that only one game has (Quake's bot team today) is built when that game is, and a shell
+command that leads to it says so in a build without the game.
+
 **Own, do not borrow.** A game's move, physics and collision are its own even where they came out
 equal to an earlier game's: the later game takes a COPY into its `defs/` (or a named set of its
 own in the kit's seam) and names it in its settings, so one game's feel can change without
@@ -106,11 +124,13 @@ another's. Sharing is for mechanisms (the trace, the slide's seam, prediction's 
 game's numbers or its order of steps. Quake's and QuakeWorld's player move is the pattern:
 `q1/defs/q1_move` is theirs, named by `MoveSettings::step`, and the kit's move is free to change.
 
-**Every game equally isolated.** No game is the default the others are written against. Where an
-earlier game's files still sit in a shared folder because later games were built on them, that is
-a debt on the roadmap (`docs/goals/M73.md`), not a pattern to follow: a new game is written to the
-structure above from its first file, and a shared file that needs an `if` on the game is split
-into each game's module.
+**Every game equally isolated.** No game is the default the others are written against. Quake,
+Quake II and Quake III Arena are each a module with a `LICENSE.md`, and a build of any subset of
+them links (`SE_GAMES`; the merge queue builds Quake III Arena alone). Where an earlier game's
+files still sit in a shared folder as the shell's defaults because later games were built on
+them, that is a debt on the roadmap (`docs/goals/M73.md`, `docs/goals/M93.md`), not a pattern to
+follow: a new game is written to the structure above from its first file, and a shared file that
+needs an `if` on the game is split into each game's module.
 
 **Porting a new game, first steps:** make `<id>/` with its `LICENSE.md` and `defs/`; add its id to
 the modules the build knows (`games/shooters_edge/CMakeLists.txt`); register its rows in the module
@@ -126,9 +146,9 @@ last three columns say where each game stands (row M93, `docs/goals/M93.md`, own
 
 | Area | The pattern | Best example | Quake (`q1/`) | Quake II (`q2/`) | Quake III Arena (`q3/`) |
 | --- | --- | --- | --- | --- | --- |
-| The module | One folder per game with the folders of § The module structure; each folder registers its rows through its own `<id>_module.cpp`; a `LICENSE.md`, and a place in `SE_GAMES` so a build can leave it out | `q3/` | Missing: server, client, HUD, menus and bots are still in shared folders, with no `LICENSE.md` (M73d) | Has it | Has it |
+| The module | One folder per game with the folders of § The module structure; each folder registers its rows through its own `<id>_module.cpp`; a `LICENSE.md`, and a place in `SE_GAMES` so a build can leave it out | `q3/` | Has it (M73d): its `LICENSE.md`, its net and client rows; its rules, HUD and menu pages are still the shell's defaults (M93), its bots wait for the standalone bot program (M100) | Has it | Has it |
 | Move and physics | The game's own move, frame steps and entity physics in `defs/`, named by its settings (§ Own, do not borrow) | `q1/defs/q1_move`, `q1_physics` | Has it (M73c) | Has it | Has it |
-| Rules and monsters | The game's rules in its `server/`; monsters as rows and tables in `defs/`; a mission pack's rules beside the base game's in the module | `q2/server`, `q2/defs` | Missing: rules in the shared `rules/` and `server/` (M73d), monsters in code (M73e) | Has it | Has it (no monsters) |
+| Rules and monsters | The game's rules in its `server/`; monsters as rows and tables in `defs/`; a mission pack's rules beside the base game's in the module | `q2/server`, `q2/defs` | Monsters as a table in `defs/` (M73e); its rules still in the shared `rules/` (M93) | Has it | Has it (no monsters) |
 | Settings | The game's cvars in a file of its module (`<id>_cvars`, the network's apart in `<id>_net_cvars`), each name that meets a lower layer declared `same` or `own` (§ One name, one meaning) | `q3/client/q3_cvars`, `q3_net_cvars` | Missing: no cvars file of its own | Needs: network cvars split out | Has it |
 | Menu look | The game's pages and look in its `menu/`, drawn through the `OwnLook` seam (`menu/own_look.hpp`); the shell's classic pages are only the fallback for a game with no look of its own | `q3/menu/q3_look` | Missing: no `q1/menu` | Needs: `q2/menu` moved onto `OwnLook` | Has it |
 | HUD | The status bar, scoreboard and the game's own screen in its `hud/` | `q3/hud`, `q2/hud` | Missing: in the shared `hud/` | Has it | Has it |

@@ -414,9 +414,12 @@ TEST(the_player_model_page_lists_every_figure_by_its_head_and_wears_the_one_pick
   ge::vfs::SearchPath sp;
   CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
   World w;
-  std::string model, head, team, team_head;
+  std::string model, head, team, team_head, player;
   w.con.cvars().bind(
       {.name = "model", .fallback = "visor/red", .kind = ge::console::CvarKind::text}, &model);
+  w.con.cvars().bind(
+      {.name = "name", .fallback = "^1Big^7 Bad\x01", .kind = ge::console::CvarKind::text},
+      &player);
   for (auto [name, at] : {std::pair{"headmodel", &head}, std::pair{"team_model", &team},
                           std::pair{"team_headmodel", &team_head}})
     w.con.cvars().bind({.name = name, .kind = ge::console::CvarKind::text}, at);
@@ -430,6 +433,8 @@ TEST(the_player_model_page_lists_every_figure_by_its_head_and_wears_the_one_pick
   CHECK(m.top().id == "playermodel");
   const sm::Q3BotsShown& shown = sm::q3_models_shown();
   CHECK(shown.picked == "visor/red" && !shown.names);
+  // The player's name along the bottom, its colour marks and what cannot be printed dropped.
+  CHECK(shown.player == "Big Bad");
   CHECK(item(m, "playermodel", "pick1")->text == "sarge" &&
         item(m, "playermodel", "pick2")->text == "sarge/krusade" &&
         item(m, "playermodel", "pick4")->text == "visor/red");

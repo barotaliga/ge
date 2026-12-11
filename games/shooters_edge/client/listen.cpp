@@ -267,8 +267,12 @@ void entered(Listen& l) {
   for (const sv::NetEvent& ev : l.server->out.events)
     if (ev.kind == sv::EventKind::ambient) take_sound(l, *l.server, ev);
   l.server->pending_map.clear();
+  // The view the spawn turned the player to: put in the server leaves it in `angles` with
+  // `fixangle` set, and only the end of the next server frame copies it to `v_angle`. Read from
+  // `v_angle` alone, the first frames looked along yaw 0, and under the console (autopause runs no
+  // server frame) the new map stayed seen that way until the console closed.
   const sh::Edict& me = l.server->sv.edicts[1];
-  l.view = me.v_angle;
+  l.view = me.fixangle ? sh::Vec3f{me.angles.x, me.angles.y, 0} : me.v_angle;
   l.forced = true;
   l.entered_at = l.server->sv.time;
   l.campaign = CampaignView{};
@@ -411,6 +415,9 @@ bool start_map(Listen& l, std::string& error) {
   auto h = std::make_unique<ListenHost>();
   h->progs = l.progs;
   h->module = l.opt.module != nullptr && !l.opt.module->empty() ? l.opt.module : nullptr;
+  if (h->module == nullptr && l.opt.pack_rules && l.opt.pack_module != nullptr &&
+      !l.opt.pack_module->empty())
+    h->module = l.opt.pack_module;  // `sv_packrules 1`: the mission pack's own rules
   if (l.opt.native_library != nullptr) h->native_library = *l.opt.native_library;
   h->map = l.map;
   h->files = l.opt.files;

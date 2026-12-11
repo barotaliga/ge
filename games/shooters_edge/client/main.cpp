@@ -651,8 +651,7 @@ int run_main(int argc, char** argv) {
   listen_opt.episodes = game_content.episodes;
   listen_opt.item_names = game_content.item_names;
   listen_opt.arsenal = game_content.arsenal;
-  listen_opt.module = &game_content.module;  // a mod folder's qwprogs.qvm plays its matches
-  listen_opt.native_library = &game_content.native_library;  // or its game library
+  cl::point_at_rules(listen_opt, game_content);  // a mod's module or library, a pack's own rules
   listen_opt.voice = remote.voip;  // cl_voip: the window's match relays its players' voices
   // The saves (the campaign's whole game: listen.hpp's `listen_save`), `<game>/saves/<name>.save`.
   std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
@@ -990,8 +989,8 @@ int run_main(int argc, char** argv) {
   cl::add_take_in_commands(console, &folder_ask, &args.basedir, &music, &args.game,
                            &game_cvars.session.remap_tracks);
   cl::add_home_dir(console, data_root);
-  if (!measured) cl::offer_packs(console, data_root);    // the packs here not yet taken in
-  cl::add_games_command(console, installs, folder_ask);  // `games`: the installs found, `games <n>`
+  if (!measured) cl::offer_packs(console, data_root);  // the packs here not yet taken in
+  cl::add_games_command(console, installs, folder_ask, pack_ask, args.game, game_menu);
   // A GAME SWITCHED SHOWS ITS LOADING: a console line and a frame before each long step of
   // `open_folder`, so the window never looks hung; the new game's look once its pictures are in.
   bool switching = false;

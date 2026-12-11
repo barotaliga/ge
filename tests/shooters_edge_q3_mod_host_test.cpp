@@ -346,3 +346,27 @@ TEST(only_a_mod_folders_rules_are_taken_never_the_base_games) {
   CHECK(cc::mod_file(path, "vm/qagame.qvm", "baseq3", found));
   CHECK(std::string(found.begin(), found.end()) == "mod");
 }
+
+TEST(team_arenas_folder_plays_its_game_on_our_rules_unless_its_own_module_is_handed_over) {
+  CHECK(sv::q3_team_arena_folder("missionpack"));
+  CHECK(sv::q3_team_arena_folder("/games/q3/MissionPack/"));  // a path, any letter case
+  CHECK(!sv::q3_team_arena_folder("baseq3"));
+  CHECK(!sv::q3_team_arena_folder("arena"));
+  CHECK(!sv::q3_team_arena_folder(""));
+  const sv::GameModule* q3 = sv::game_module("q3");
+  if (q3 == nullptr) return;
+  sv::ModuleRules opt;
+  opt.folder = "/games/q3/missionpack";
+  const sv::RulesRunner ours = q3->make_rules(opt);
+  CHECK(sv::q3_of(ours)->game.module == nullptr);
+  CHECK(sv::q3_of(ours)->game.set.team_arena);  // its items, weapons and game types
+  // `sv_packrules 1`: the server hands the pack's own module over, and it plays the game.
+  const std::vector<uint8_t> file = test_module();
+  opt.module = file;
+  const sv::RulesRunner its_own = q3->make_rules(opt);
+  CHECK(sv::q3_of(its_own)->game.module != nullptr);
+  CHECK(!sv::q3_of(its_own)->game.set.team_arena);
+  opt.module = {};
+  opt.folder = "/games/q3/baseq3";
+  CHECK(!sv::q3_of(q3->make_rules(opt))->game.set.team_arena);
+}

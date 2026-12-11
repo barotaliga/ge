@@ -368,6 +368,7 @@ std::string_view voice_game(std::string_view asked, const RemixState& state,
 
 bool rules_keep_own(const GameContent& content, const RemixFiles& r, const ListenOptions& next) {
   if (!content.module.empty() || !content.native_library.empty()) return true;
+  if (next.pack_rules && !content.pack_module.empty()) return true;       // a pack's own rules
   const bool campaign = !listen_rules_set(next) || wants_campaign(next);  // start_map's rule
   return campaign && content.campaign != nullptr && !r.pack.empty();
 }

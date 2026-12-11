@@ -2,7 +2,9 @@
 // this computer (client/installs.hpp: each `fs_basedir_<id>` set by ADD GAME, any folder loaded, or
 // the console), each named by a picture of its name (`menu/art/<profile id>.png`, compiled in; the
 // names are drawn, never written) with its edition under it. The game playing is in colour, one
-// classic remix plays with half in colour, the rest grey. A game never added is not listed.
+// classic remix plays with half in colour, the rest grey. A game never added is not listed;
+// under each game its mission packs, never its mods (the console's `gamedir` lists and plays those,
+// client/install_search.hpp).
 //
 // - ENTER on a game: the game playing now goes back to the main menu; another opens its install at
 //   once (`GamesAction::open`, `chosen().install`).

@@ -27,6 +27,7 @@ rank 3).
 | --- | --- | --- | --- | --- |
 | take.folder | `missionpack` | the pack is a mod folder over the base game, its first pack known by size and digest | done | M96a: `kQ3Packs` in games/shooters_edge/classic/content/profile.hpp; import.cpp takes it in beside the base game |
 | take.menu-row | TEAM ARENA on the main menu | a main-menu row shown only when the folder is installed; picking it runs the game with the pack | done | M96a: q3/menu/q3_pages.cpp `pack_missionpack`, menu/game_menu.cpp `start_pack` |
+| take.rules | which rules play the pack | our C++ rules of its game by default (maintainer's choice, 2026-12-10); a server setting hosts the pack's own compiled rules instead | done | `sv_packrules` (window: client/lobby_console.cpp, GameContent `pack_module`; dedicated: q3/net/q3_dedicated.cpp `kRules`); `q3_team_arena_folder` turns `Q3Settings::team_arena` on (q3/server/q3_module.cpp); test `team_arenas_folder_plays_its_game_on_our_rules_unless_its_own_module_is_handed_over` |
 | take.point-release | `pak1`-`pak3.pk3` | the point releases' packs layered over the first, the last one's modules winning | done | the content layer's load order of a mod folder |
 
 ## Game types
@@ -56,7 +57,7 @@ rank 3).
 | it.kamikaze | `holdable_kamikaze` | a held charge: used (or on death) it blows up everything around | done | hosted. Our C++: M96d (`q3_team_arena_holdables.cpp`: the blast's two rings, the earthquake, the dead holder's timer carried by his body) |
 | it.invuln | `holdable_invulnerability` | a held sphere that stops all harm for a while; shots bounce off | done | hosted. Our C++: M96d (`q3_team_arena_holdables.cpp`: held still, unharmed, the ripple, widened where it traps nobody, a mine on its holder juiced in 2 s); shots and missiles do not bounce off it yet |
 | it.portal | `holdable_portal` | a held pair of gates (dropped first, then used to go back) | done | hosted (deathmatch maps place none). Our C++: M96d (`q3_team_arena_holdables.cpp`: way out, way in a second later, the carried flag dropped, death once the way out is broken) |
-| it.scout | `item_scout` | a powerup kept until death: faster, fires faster, no armour | done | hosted; our C++ rules too (`q3_team_arena_powers.cpp`: speed and refire ×1.5, armour taken and refused). The persistent stat sits in a slot of its own (7); Team Arena's own client reads it at 2: mapped at the switch |
+| it.scout | `item_scout` | a powerup kept until death: faster, fires faster, no armour | done | hosted; our C++ rules too (`q3_team_arena_powers.cpp`: speed and refire ×1.5, armour taken and refused). The persistent stat sits in a slot of its own (7); Team Arena's own client reads it at 2, so a served view moves it there (q3/net/q3_serve.cpp `q3_serve_view`, test `team_arenas_clients_read_the_persistent_power_third_and_the_rest_one_slot_on`) |
 | it.guard | `item_guard` | kept until death: health regenerates up to 200, more health | done | hosted; our C++ rules too (most health and armour doubled by the handicap, regrowth toward the handicap, dealt damage at the handicap) |
 | it.doubler | `item_doubler` | kept until death: double damage | done | hosted; our C++ rules too (every shot's damage ×2, on top of the quad) |
 | it.ammoregen | `item_ammoregen` | kept until death: ammunition comes back, fires faster | done | hosted; our C++ rules too (each weapon's rounds grown back on its own clock, refire as haste) |
@@ -85,7 +86,9 @@ rank 3).
 | bots.files | `botfiles/` of the pack | its bots' characters, items, weapons and team chat for the new game types | done | hosted: read through the bots' library (q3/server/q3_mod_bots.cpp) |
 | bots.addbot | `addbot` and `bot_minplayers` with the pack's rules | its rules seat its bots | done | lab: `se-q3-mod-bots`; the dedicated server puts the rules' `addbot` back to their console (q3/net/q3_dedicated.cpp `drain`, M96c) |
 | bots.team-types | bots playing One Flag, Overload and Harvester | goals for the flag, the obelisks and the skulls | done | hosted: all three score on mpteam1 |
-| bots.ours | the pack's game types with our C++ bots on our C++ rules | | missing | rank 2: M96f |
+| bots.ours | the pack's game types with our C++ bots on our C++ rules | | done | games/shooters_edge/q3/server/q3_brain_arena.cpp (goals, held items), q3_brain_plans.cpp (the leader's orders); lab `se-q3-brain --folder=missionpack`, test `team_arenas_leader_splits_its_team_by_the_one_flag_and_the_obelisks` |
+| bots.mines | bots walk round an enemy's prox mines and shoot clear those in the way; a body still wearing the Kamikaze shot to pieces | | done | games/shooters_edge/q3/server/q3_brain_mines.cpp; the nailgun, chaingun and prox launcher are brain rows (chat names, button order). Improvement: in a free-for-all every mine is walked round (they go off on anyone, the owner too) |
+| bots.dedicated | our bots on the pack's game types on the dedicated server | | done | lab `se-q3-serve-bots --root=<install> --mod=missionpack --map=mpteam1 --set="g_gametype 5"` (a network client beside them, team points reported) |
 
 ## Menus
 

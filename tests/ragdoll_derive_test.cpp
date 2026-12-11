@@ -1,0 +1,267 @@
+// engine/ragdoll's rig derived from a model's frames: the best rigid motion is found back; a hinge
+// splits into its two tubes with the joint at the hinge and a range that holds its fold; a limb of
+// three splits into a chain; a walking figure splits into its ten limbs, rooted at the torso, each
+// joint at its pivot; a breathing blob does not split; the rig fitted to a pose puts its joints
+// where the pose has them; a body made from the rig falls, sleeps and keeps its skin whole, closer
+// to the death pose's edges than the generic biped's skin; the derivation is the same bits twice.
+//
+// ge:summary Test: ragdoll rigs derived from animation frames: parts, joints, tree, fit, fall
+// ge:keywords test ragdoll derive rig parts joints hinge limb figure blob stretch best_motion
+// ge:skill assets testing
+#include <cmath>
+#include <cstring>
+#include <map>
+#include <span>
+#include <vector>
+
+#include "check.hpp"
+#include "core/prng.hpp"
+#include "ragdoll/body.hpp"
+#include "ragdoll/box_world.hpp"
+#include "ragdoll/derive.hpp"
+#include "ragdoll/samples.hpp"
+#include "ragdoll/shapes.hpp"
+#include "ragdoll/skin.hpp"
+
+namespace {
+
+namespace gr = ge::ragdoll;
+using gr::Vec3;
+
+double dist(const Vec3& a, const Vec3& b) {
+  return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) +
+                   (a.z - b.z) * (a.z - b.z));
+}
+
+gr::Animation anim_of(const gr::SampleModel& m) { return {m.frame, m.verts, m.triangles}; }
+
+// The share of vertices whose part is the one most of their limb went to, and whether every limb's
+// most went to a part of its own.
+double agreement(const gr::SampleModel& m, const gr::Rig& rig, bool* one_to_one) {
+  std::vector<std::map<int, int>> votes(m.limbs);
+  for (int32_t v = 0; v < m.verts; ++v) ++votes[m.limb[v]][rig.part[v]];
+  std::vector<int> major(m.limbs);
+  std::vector<bool> used(rig.parts, false);
+  *one_to_one = true;
+  int agree = 0;
+  for (int32_t l = 0; l < m.limbs; ++l) {
+    int best = -1, n = 0;
+    for (const auto& [p, c] : votes[l])
+      if (c > n) n = c, best = p;
+    major[l] = best;
+    agree += n;
+    if (used[best]) *one_to_one = false;
+    used[best] = true;
+  }
+  return static_cast<double>(agree) / m.verts;
+}
+
+// The part most of limb `l` went to.
+int part_of_limb(const gr::SampleModel& m, const gr::Rig& rig, int32_t l) {
+  std::map<int, int> votes;
+  for (int32_t v = 0; v < m.verts; ++v)
+    if (m.limb[v] == l) ++votes[rig.part[v]];
+  int best = -1, n = 0;
+  for (const auto& [p, c] : votes)
+    if (c > n) n = c, best = p;
+  return best;
+}
+
+// The joint between part `a` and part `b`, or -1.
+int joint_between(const gr::Rig& rig, int a, int b) {
+  for (int32_t j = 0; j < rig.shape.joints; ++j)
+    if (rig.joint_parts[j] == 2 && ((rig.joint_part[j][0] == a && rig.joint_part[j][1] == b) ||
+                                    (rig.joint_part[j][0] == b && rig.joint_part[j][1] == a)))
+      return j;
+  return -1;
+}
+
+std::span<const Vec3> frame_of(const gr::SampleModel& m, int32_t f) {
+  return std::span<const Vec3>(m.frame).subspan(static_cast<size_t>(f) * m.verts, m.verts);
+}
+
+TEST(the_best_motion_finds_a_turn_and_shift_back) {
+  ge::core::Rng rng = ge::core::make_rng(7);
+  std::vector<Vec3> from, to;
+  const ge::core::Quat q = [] {
+    ge::core::Quat r = ge::core::from_axis_angle(0.48, 0.6, 0.64, 1.1);
+    ge::core::normalize(r);
+    return r;
+  }();
+  for (int i = 0; i < 30; ++i) {
+    const Vec3 p{ge::core::range(rng, -5, 5), ge::core::range(rng, -5, 5),
+                 ge::core::range(rng, -5, 5)};
+    from.push_back(p);
+    const Vec3 r = ge::core::rotate(q, p);
+    to.push_back({r.x + 3, r.y - 2, r.z + 7});
+  }
+  const gr::Motion m = gr::best_motion(from, to);
+  double worst = 0;
+  for (size_t i = 0; i < from.size(); ++i)
+    worst = std::fmax(worst, dist(gr::apply(m, from[i]), to[i]));
+  CHECK_MSG(worst < 1e-9, "the best motion carries every point onto its image");
+}
+
+TEST(a_hinge_splits_into_its_two_tubes_with_the_joint_at_the_hinge) {
+  const gr::SampleModel m = gr::sample_hinge();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK_MSG(rig.derived, rig.why);
+  CHECK(rig.parts == 2);
+  bool one = false;
+  CHECK(agreement(m, rig, &one) > 0.95);
+  CHECK(one);
+  const int j = joint_between(rig, part_of_limb(m, rig, 0), part_of_limb(m, rig, 1));
+  CHECK(j >= 0);
+  if (j >= 0) CHECK_MSG(dist(rig.joint_rest[j], m.pivot[1]) < 0.6, "the joint sits at the hinge");
+  // The fold reaches 0..1.6 rad: the angle at the joint 88..180 degrees; the range holds it.
+  CHECK(rig.shape.limits == 1);
+  if (rig.shape.limits == 1) {
+    CHECK(rig.shape.limit[0].min_deg < 88);
+    CHECK(rig.shape.limit[0].max_deg > 175);
+  }
+  CHECK(rig.mismatch < 0.012);
+}
+
+TEST(a_limb_of_three_splits_into_a_chain) {
+  const gr::SampleModel m = gr::sample_limb();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK_MSG(rig.derived, rig.why);
+  CHECK(rig.parts == 3);
+  bool one = false;
+  CHECK(agreement(m, rig, &one) > 0.95);
+  CHECK(one);
+  for (int32_t l = 1; l < 3; ++l) {
+    const int j = joint_between(rig, part_of_limb(m, rig, l - 1), part_of_limb(m, rig, l));
+    CHECK_MSG(j >= 0, "each tube is jointed to the one before it");
+    if (j >= 0) CHECK(dist(rig.joint_rest[j], m.pivot[l]) < 0.8);
+  }
+  CHECK(rig.shape.bones <= gr::kMaxBones);
+}
+
+TEST(a_walking_figure_splits_into_its_limbs_rooted_at_the_torso) {
+  const gr::SampleModel m = gr::sample_figure();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK_MSG(rig.derived, rig.why);
+  CHECK(rig.parts == m.limbs);
+  bool one = false;
+  CHECK(agreement(m, rig, &one) > 0.9);
+  CHECK(one);
+  CHECK_MSG(rig.parent[part_of_limb(m, rig, 0)] == -1, "the torso is the root");
+  for (int32_t l = 1; l < m.limbs; ++l) {
+    const int p = part_of_limb(m, rig, l);
+    CHECK_MSG(rig.parent[p] == part_of_limb(m, rig, m.parent[l]), "each limb hangs off its parent");
+    const int j = joint_between(rig, p, part_of_limb(m, rig, m.parent[l]));
+    CHECK(j >= 0);
+    // A limb's joint is free along a hinge's axis; it sits near the pivot, drawn to the skin.
+    if (j >= 0) CHECK_MSG(dist(rig.joint_rest[j], m.pivot[l]) < 2.5, "the joint is at the pivot");
+  }
+  CHECK(rig.shape.bones <= gr::kMaxBones);
+  CHECK(rig.shape.joints <= gr::kMaxJoints);
+}
+
+TEST(a_breathing_blob_does_not_split) {
+  const gr::SampleModel m = gr::sample_blob();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK(!rig.derived);
+  CHECK(std::strlen(rig.why) > 0);
+}
+
+TEST(models_without_frames_or_triangles_are_refused_with_a_reason) {
+  const gr::SampleModel m = gr::sample_hinge();
+  gr::Animation a = anim_of(m);
+  a.triangles = {};
+  CHECK(!gr::derive_rig(a).derived);
+  a = anim_of(m);
+  a.frames = frame_of(m, 0);
+  CHECK(!gr::derive_rig(a).derived);
+  a = anim_of(m);
+  a.verts = m.verts + 1;
+  CHECK(!gr::derive_rig(a).derived);
+}
+
+TEST(the_rig_fitted_to_a_pose_puts_its_joints_where_the_pose_has_them) {
+  const gr::SampleModel m = gr::sample_figure();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK(rig.derived);
+  // In a later frame, each limb's joint is where the truth's pivot went (its limb's motion).
+  const int32_t f = 17;
+  const auto pose = frame_of(m, f);
+  const gr::RigFit fit = gr::fit_rig(rig, pose, gr::Frame{});
+  for (int32_t l = 1; l < m.limbs; ++l) {
+    const int p = part_of_limb(m, rig, l);
+    const int j = joint_between(rig, p, part_of_limb(m, rig, m.parent[l]));
+    if (j < 0) continue;
+    std::vector<Vec3> from, to;
+    for (int32_t v = 0; v < m.verts; ++v)
+      if (m.limb[v] == l) from.push_back(m.frame[v]), to.push_back(pose[v]);
+    const Vec3 want = gr::apply(gr::best_motion(from, to), rig.joint_rest[j]);
+    CHECK(dist(fit.fit.joint[j], want) < 0.5);
+  }
+  CHECK(fit.bone.size() == static_cast<size_t>(m.verts));
+}
+
+// The worst stretch of the mesh's own edges against their lengths in `bound`.
+double worst_stretch(const gr::SampleModel& m, std::span<const Vec3> bound,
+                     const std::vector<Vec3>& posed) {
+  double worst = 0;
+  for (size_t t = 0; t + 2 < m.triangles.size(); t += 3)
+    for (int e = 0; e < 3; ++e) {
+      const uint32_t i = m.triangles[t + e], j = m.triangles[t + (e + 1) % 3];
+      const double l0 = dist(bound[i], bound[j]);
+      if (l0 <= 0) continue;
+      worst = std::fmax(worst, dist(posed[i], posed[j]) / l0);
+    }
+  return worst;
+}
+
+TEST(a_body_of_the_derived_rig_falls_sleeps_and_keeps_its_skin_whole) {
+  const gr::SampleModel m = gr::sample_figure();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK(rig.derived);
+  gr::Settings set;
+  set.gravity = {0, -800, 0};
+  const auto pose = frame_of(m, 9);
+  std::vector<Vec3> lifted(pose.begin(), pose.end());
+  for (Vec3& p : lifted) p.y += 2;
+  const gr::RigFit fit = gr::fit_rig(rig, lifted, gr::Frame{});
+  gr::Body b = gr::make_body(rig.shape, fit.fit, {0, 0, 0}, set);
+  const gr::Skin skin = gr::bind_rig(b, fit, lifted, {}, m.triangles);
+  gr::strike(b, {0, 40, -3}, {0, 40, 320});
+  // The generic biped over the same pose, its skin bound the generic way.
+  gr::Body g =
+      gr::make_body(gr::biped(), gr::fit_shape(gr::biped(), lifted, gr::Frame{}), {0, 0, 0}, set);
+  const gr::Skin gskin = gr::bind_skin(g, lifted, {}, m.triangles);
+  gr::strike(g, {0, 40, -3}, {0, 40, 320});
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  std::vector<Vec3> posed(m.verts), gposed(m.verts);
+  double worst = 0, gworst = 0, low = 1e300;
+  for (int s = 0; s < 6 * 120; ++s) {
+    gr::step_body(b, world);
+    gr::step_body(g, world);
+    gr::pose_skin(b, skin, posed, {});
+    gr::pose_skin(g, gskin, gposed, {});
+    worst = std::fmax(worst, worst_stretch(m, lifted, posed));
+    gworst = std::fmax(gworst, worst_stretch(m, lifted, gposed));
+    if (s > 60)
+      for (int32_t i = 0; i < b.points; ++i) low = std::fmin(low, b.at[i].y - b.radius[i]);
+  }
+  CHECK_MSG(b.asleep, "the derived body comes to rest");
+  CHECK_MSG(low > -1, "no point of it lies through the floor");
+  CHECK_MSG(worst < 1.8, "no edge of its skin stretches past 1.8 times");
+  CHECK_MSG(worst < gworst, "its skin stretches less than the generic biped's");
+}
+
+TEST(a_rig_is_the_same_bits_twice) {
+  const gr::SampleModel m = gr::sample_figure(24);
+  const gr::Rig a = gr::derive_rig(anim_of(m)), b = gr::derive_rig(anim_of(m));
+  CHECK(a.part == b.part);
+  CHECK(a.shape.joints == b.shape.joints);
+  for (int32_t j = 0; j < a.shape.joints; ++j) {
+    CHECK_BITS(a.joint_rest[j].x, b.joint_rest[j].x);
+    CHECK_BITS(a.joint_rest[j].y, b.joint_rest[j].y);
+    CHECK_BITS(a.joint_rest[j].z, b.joint_rest[j].z);
+  }
+}
+
+}  // namespace
