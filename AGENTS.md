@@ -280,6 +280,8 @@ porting ends, and nothing outside it may depend on it except `make golden`.
 sudo tools/setup-ubuntu.sh  # an Ubuntu 24.04/22.04 machine brought up to what the tree needs; a no-op when it is
 tools/setup-macos.sh  # the same for a Mac, from a fresh install (Homebrew, the Command Line Tools, every tool); never sudo
 powershell -ExecutionPolicy Bypass -File tools\setup-windows.ps1  # the same for Windows (MSVC's Build Tools, every tool by winget); not elevated
+make help         # every make target, one line each (a bare `make` prints it too)
+make install      # the games (se, quake, quake2, quake3) and the CLIs (ge, secli) on PATH as commands in INSTALL_DIR (~/.local/bin); make install:<name> one, make cli builds the CLIs
 make setup        # once per machine: the setup script above that fits it (sudo on Linux)
 make run:fall_line # a game's window, its executable built first on the release preset (make run lists them; ARGS go to the game)
                   # Fall Line is SWITCHED OFF by default (GE_FALL_LINE, docs/goals/M99.md): no test or lab of it or its kits; -DGE_FALL_LINE=ON brings it back

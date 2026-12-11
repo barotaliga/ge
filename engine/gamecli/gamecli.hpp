@@ -27,6 +27,7 @@
 // ge:summary A player's game CLI: the command table, the game's Spec, the answer, help and skill
 // ge:keywords gamecli game-cli player-cli secli agentic settings servers host join
 // ge:keywords rcon players logs command-table spec places answer json help skill catalog
+// ge:keywords place game_words game-word path-command
 // ge:keywords engine_commands locate join_words listen_words
 // ge:skill agent-interface
 // ge:test tests/gamecli_cli_test.cpp
@@ -51,14 +52,36 @@ struct Ruleset;
 
 namespace ge::gamecli {
 
+// One more of the game's folders or files that `path` shows (the screenshots, the recordings, the
+// saves): `path <name>` prints it and, for a folder, lists its files, newest first.
+struct Place {
+  std::string name;  // the word `path <name>` asks by: one word, lower case (`screenshots`)
+  std::string path;  // the folder or the file
+  std::string what;  // one line for people
+  // More folders whose files `path <name>` lists with the first (the recordings a game keeps in
+  // two places), and the endings a listed file has ("" none: every file).
+  std::vector<std::string> also;
+  std::vector<std::string> endings;
+};
+
 // Where a game keeps what its CLI reads and writes, as the game's `locate` works it out.
 struct Places {
+  std::string game;      // the game these are for, for people ("": the game's title)
   std::string install;   // the game's install: its content, server.cfg's directory under it
   std::string settings;  // the folder of the player's config.cfg and the catalog (cvars.txt)
   std::string series;    // a series' one config the game reads before config.cfg ("": none)
   std::string logs;      // where the programs the CLI starts write their output
   std::string state;     // where the CLI keeps the servers it hosts
   std::vector<std::string> masters;  // masters the install names, beside the player's sb_masters
+  std::vector<Place> more;           // the game's own folders and files beyond these (`path`)
+};
+
+// A word that names one of the games a CLI serves (`path quake3`): the flag it stands for, as if
+// `--<flag>=<value>` were given.
+struct GameWord {
+  const char* word;   // `quake3`
+  const char* flag;   // `fs_basegame`
+  const char* value;  // `q3`
 };
 
 struct Ctx;
@@ -154,6 +177,8 @@ struct Spec {
                      std::string& error) = nullptr;
   std::vector<Command> commands;  // the plugins' and the game's rows, after the engine's
   std::vector<Flag> flags;        // the game's own flags (`--basedir`), every command takes them
+  // The words naming each game this CLI serves, a series' games (`path <game>`); empty: one game.
+  std::vector<GameWord> game_words;
   std::vector<CommandFlags> command_flags;  // the flags of the plugins' and the game's commands
   // What the game offers the toolkit's rows that need it (engine/toolkit/call.hpp, `Row::needs`):
   // "qc" (the progs plugin's tool, which `tool` runs), "mod" (C++ mod packages); a row whose need

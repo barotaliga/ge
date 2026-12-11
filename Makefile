@@ -4,9 +4,61 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: setup run build build-lean test fmt fmt-check lint clang-syntax agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
+.PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
+
+# make help (and a bare make): every target, one line each. A new target adds its line here.
+define HELP_TEXT
+Play
+  make run                    list the games and the programs make run:<name> starts
+  make run:<game>             build a game on RUN_PRESET (release) and open it: run:shooters_edge, run:fall_line
+  make quake | quake2 | quake3  one classic game alone, built and opened (make build:quake3 only builds)
+  make run:hub                the hub on this machine, http://localhost:28080/ (HUB_WEB=0 skips the web build)
+  make run:server|tv|forward|proxy  Shooter's Edge's dedicated server, TV node, forward, proxy (build:<name> only builds)
+  make build:web              the browser viewer and player (installs Emscripten once)
+  make play                   an agent at the controls: the play protocol on stdio
+
+Command lines and install (INSTALL_DIR, default ~/.local/bin)
+  make cli                    build ge and secli on RUN_PRESET
+  make ge ARGS="..."          run ge from the PRESET build (ge help lists its commands)
+  make install                the games (se, quake, quake2, quake3) and the CLIs (ge, secli) on PATH
+  make install:<name>         one: shooters_edge, quake, quake2, quake3, cli, server, tv, forward, proxy, hub, fall_line
+  make uninstall              remove every command make install put in INSTALL_DIR
+
+Build and test (PRESET=debug by default, PRESET=release)
+  make setup                  this machine's setup script, once
+  make build | build-lean     everything | everything but the test executables
+  make test [T=<regex>]       build and run the tests (T: only those it names)
+  make precheck               the gates before every push (~40 s)
+  make fmt | fmt-check        clang-format in place | the check CI runs
+  make lint | clang-syntax    clang-tidy | Clang's warnings (BASE=origin/main: only what the change reaches)
+  make agents-check           the repository's structure, tags and skills
+  make libm-check | shaders-check | se-games-check | mapsdk-check | release-check
+  make clean                  delete build/
+
+Labs, bots and debugging
+  make labs | lab LAB=<id> ARGS="..."   list the labs | run one
+  make labs-smoke | labs-digests        every lab at its smoke flags against tests/digests/ | rewrite the digests
+  make sim SEEDS=<n>          the bot down a seed (Fall Line)
+  make bot-video | bot-why    a bot match video | why a bot did something (bots skill)
+
+Finding things and docs
+  make find Q="words"         files, skills, lessons and the porting map matching any word
+  make index                  write docs/index.md, docs/lab-list.md, docs/roadmap.md
+  make lessons ARGS="..."     a skill's lessons, filtered
+  make manual                 the player's manual: build/manual/user-manual.html
+
+Licences
+  make lift | clean-room | similarity   the licence gate's tools (lift and clean-room skills)
+  make gpl-audit | gpl-trace | gpl-tree the GPL audits
+
+Porting (working area)
+  make golden | golden-libm | ledger    regenerate the golden tables | the porting ledgers' counts
+endef
+export HELP_TEXT
+help:
+	@echo "$$HELP_TEXT"
 
 # A new machine, once: the platform's setup script installs every tool the build needs
 # (tools/setup-macos.sh, tools/setup-ubuntu.sh with sudo, tools/setup-windows.ps1); rerunning it
@@ -33,6 +85,7 @@ run:
 	@echo "make run:hub runs the hub on this machine (games/shooters_edge/hub/hub.cfg): http://localhost:28080/"
 	@echo "make run:server, run:tv, run:forward, run:proxy run Shooter's Edge's dedicated server, TV node, forward and proxy here (ARGS=--help lists each one's flags)"
 	@echo "make build:web builds the web viewer and player the hub's Watch, Demo and Play pages serve (installs Emscripten once)"
+	@echo "make cli builds ge and secli; make install puts the games and the CLIs on PATH (install:<game>, install:quake3, install:cli, install:server...; INSTALL_DIR=$(INSTALL_DIR))"
 
 # THE HEADLESS PROGRAMS ON THIS MACHINE (docs/hub.md § Hosting it): make build:<tool> builds one on
 # RUN_PRESET, make run:<tool> builds it and runs it in build/$(RUN_PRESET)/ with ARGS. With no ARGS
@@ -67,7 +120,10 @@ $(addprefix build\:,$(TOOLS)): build\:%:
 	cmake --build --preset $(RUN_PRESET) --target $(TOOL_TARGET_$*)
 	@tools/ccache-share.sh save
 
-$(addprefix run\:,server tv forward proxy): run\:%: build\:%
+# The build step is a sub-make, not a prerequisite: macOS's make 3.81 does not resolve an escaped
+# colon in a static pattern's prerequisite.
+$(addprefix run\:,server tv forward proxy): run\:%:
+	@$(MAKE) --no-print-directory build:$*
 	cd build/$(RUN_PRESET) && ./$(TOOL_EXE_$*) $(or $(ARGS),$(TOOL_ARGS_$*))
 
 # The web viewer and player (docs/hub.md § Watching in a browser, § Playing in a browser): the
@@ -91,7 +147,8 @@ HUB_CFG ?= games/shooters_edge/hub/hub.cfg
 HUB_WEB ?= 1
 HUB_PAKS ?= $(if $(QUAKE_DIR),$(QUAKE_DIR)/id1)
 HUB_VIEWER := build/$(RUN_PRESET)/hub-viewer
-run\:hub: build\:hub $(if $(filter 1,$(HUB_WEB)),build\:web)
+run\:hub:
+	@$(MAKE) --no-print-directory build:hub $(if $(filter 1,$(HUB_WEB)),build:web)
 	@if [ "$(HUB_WEB)" = 1 ]; then \
 	  mkdir -p $(HUB_VIEWER) && find $(HUB_VIEWER) -maxdepth 1 -type l -delete && \
 	  for f in $(abspath build/web/shooters_edge_viewer)/*; do ln -s "$$f" $(HUB_VIEWER)/; done && \
@@ -123,7 +180,8 @@ ONE_GAME_ID_quake2 := q2
 ONE_GAME_ID_quake3 := q3
 ONE_GAME_DIR = build/$(RUN_PRESET)-$(ONE_GAME_ID_$*)
 .PHONY: $(ONE_GAMES)
-$(ONE_GAMES): %: run\:%
+$(ONE_GAMES): %:
+	@$(MAKE) --no-print-directory run:$*
 
 $(addprefix build\:,$(ONE_GAMES)): build\:%:
 	@tools/ccache-share.sh restore
@@ -131,8 +189,70 @@ $(addprefix build\:,$(ONE_GAMES)): build\:%:
 	cmake --build $(ONE_GAME_DIR) --target shooters_edge
 	@tools/ccache-share.sh save
 
-$(addprefix run\:,$(ONE_GAMES)): run\:%: build\:%
+$(addprefix run\:,$(ONE_GAMES)): run\:%:
+	@$(MAKE) --no-print-directory build:$*
 	$(ONE_GAME_DIR)/se $(ARGS)
+
+# The command lines on RUN_PRESET: make cli builds ge (engine/cli) and Shooter's Edge's player CLI
+# (secli, engine/gamecli) at build/$(RUN_PRESET)/.
+CLIS := ge secli
+CLI_TARGET_ge := ge
+CLI_TARGET_secli := shooters_edge_cli
+.PHONY: cli
+cli:
+	@tools/ccache-share.sh restore
+	@[ -f build/$(RUN_PRESET)/build.ninja ] || cmake --preset $(RUN_PRESET)
+	cmake --build --preset $(RUN_PRESET) --target $(foreach c,$(CLIS),$(CLI_TARGET_$(c)))
+	@tools/ccache-share.sh save
+
+# ON THE PATH: make install:<name> builds a program on RUN_PRESET and puts a command for it in
+# INSTALL_DIR (default ~/.local/bin). The command is a two-line script that runs the built program
+# where it lies, since the programs find their mods, sibling programs and the engine's tree beside
+# the build; so rebuilding (make run:<game>, make quake) updates what is installed, and `make
+# clean` breaks it until the next install. make install does the games and the CLIs; make
+# uninstall removes every command it can put there.
+#   install:shooters_edge  se          install:quake, install:quake2, install:quake3  quake, quake2, quake3
+#   install:cli            ge, secli   install:server, :tv, :forward, :proxy, :hub    sesv, setv, sefwd, seproxy, sehub
+#   install:fall_line      fall_line (needs a build with -DGE_FALL_LINE=ON)
+INSTALL_DIR ?= $(HOME)/.local/bin
+INSTALL_GAMES := shooters_edge $(ONE_GAMES)
+TOOL_EXE_hub := sehub
+# $(call install_cmd,<command>,<program>): the script INSTALL_DIR/<command> that runs <program>.
+define install_cmd
+	@mkdir -p "$(INSTALL_DIR)"
+	@printf '#!/bin/sh\n# Installed by make install in %s\nexec "%s" "$$@"\n' "$(CURDIR)" "$(abspath $(2))" > "$(INSTALL_DIR)/$(1)"
+	@chmod +x "$(INSTALL_DIR)/$(1)"
+	@echo "installed $(INSTALL_DIR)/$(1) -> $(abspath $(2))"
+	@case ":$$PATH:" in *":$(INSTALL_DIR):"*) ;; *) echo "make install: $(INSTALL_DIR) is not on PATH; next: add it to your shell's profile (export PATH=\"$(INSTALL_DIR):\$$PATH\")" ;; esac
+endef
+.PHONY: install uninstall install\:cli install\:shooters_edge install\:fall_line \
+	$(addprefix install\:,$(ONE_GAMES) $(TOOLS))
+install: $(addprefix install\:,$(INSTALL_GAMES)) install\:cli
+
+install\:shooters_edge install\:fall_line: install\:%:
+	@tools/ccache-share.sh restore
+	@[ -f build/$(RUN_PRESET)/build.ninja ] || cmake --preset $(RUN_PRESET)
+	cmake --build --preset $(RUN_PRESET) --target $*
+	@tools/ccache-share.sh save
+	$(call install_cmd,$(or $(RUN_EXE_$*),$*),build/$(RUN_PRESET)/$(or $(RUN_EXE_$*),games/$*/$*))
+
+$(addprefix install\:,$(ONE_GAMES)): install\:%:
+	@$(MAKE) --no-print-directory build:$*
+	$(call install_cmd,$*,$(ONE_GAME_DIR)/se)
+
+$(addprefix install\:,$(TOOLS)): install\:%:
+	@$(MAKE) --no-print-directory build:$*
+	$(call install_cmd,$(TOOL_EXE_$*),build/$(RUN_PRESET)/$(TOOL_EXE_$*))
+
+install\:cli: cli
+	$(call install_cmd,ge,build/$(RUN_PRESET)/ge)
+	$(call install_cmd,secli,build/$(RUN_PRESET)/secli)
+
+uninstall:
+	@for c in se fall_line $(ONE_GAMES) $(CLIS) $(foreach t,$(TOOLS),$(TOOL_EXE_$(t))); do \
+	  f="$(INSTALL_DIR)/$$c"; \
+	  if [ -f "$$f" ] && grep -q '^# Installed by make install' "$$f"; then rm "$$f" && echo "removed $$f"; fi; \
+	done
 
 # A new cloud container first takes the shared build caches (tools/ccache-share.sh: the compiler
 # cache and .cache/deps; a no-op elsewhere and once the local caches have entries), and a good

@@ -16,6 +16,9 @@
 //   from 24 px right of the middle), no banner; DEATHMATCH FLAGS centred, no banner, its number
 //   ("dmflags = N") on the foot; the ADDRESS BOOK a 30-cell box a server, 18 px apart, from 142 px
 //   left of the middle and 58 px above it;
+// - PLAYER SETUP's skin icon at its own pixels left of the column level with the figure's view,
+//   and in the software look the renderer's fill (palette colour 2) behind the figure; START
+//   SERVER's map by its title with the file's name in capitals under it (q2_menu_fill.cpp);
 // - every page over the game faded, dithered in the software renderer's look (a pixel in four
 //   left), and the window's foot an 8 px black band, the bar a status line would stand on.
 //
@@ -32,11 +35,17 @@
 #include <string_view>
 
 #include "shooters_edge/menu/classic_view.hpp"
+#include "shooters_edge/menu/main_menu.hpp"
 
 namespace shooters_edge::menu {
 
 // The hook Quake II's table hands the menu.
 const ClassicPages& q2_classic_pages();
+
+// What the pages show beside their rows, from the game's files and settings (q2_menu_fill.cpp,
+// `MenuTable::fill`): START SERVER's map title (the map row's `hint`) and whole host name, PLAYER
+// SETUP's skin icon (the skin row's `picture`).
+void q2_fill(const Host& host, ge::ui::Page& page);
 
 // The `dmflags` number the rows of DEATHMATCH FLAGS (page `gameflags`) make as they stand
 // (q2_pages.cpp).
