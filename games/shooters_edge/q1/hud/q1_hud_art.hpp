@@ -1,4 +1,4 @@
-// THE CLASSIC PICTURES: the player's own copy of the classic content's status bar pictures read
+// QUAKE'S STATUS BAR PICTURES: the player's own copy of Quake's status bar pictures read
 // into the HUD's set (art.hpp) by what each shows, from either of two places that hold the same
 // pixels:
 //
@@ -21,36 +21,28 @@
 //
 // WHOSE PICTURES: the window draws a classic game's own whenever its folder is open, never the free
 // set in their place, and the free set only for Shooter's Edge's own content
-// (client/classic_pictures.hpp's `hud_art_of`). `pick_art` is a lab's choice between the two.
+// (client/classic_pictures.hpp's `hud_art_of`). Quake's adapter (q1/client/qw_adapter.cpp's
+// `pictures`) reads them for the window, the menu and the demo video; nothing shared calls here.
 //
 // Nothing here ships or is committed: the pictures are read at run time from the player's
 // packs or cache. The crosshair is the glyph sheet's '+', as Quake drew it; the pack
 // has no health icon, so the looks that show one show the portrait.
 //
-// ge:summary Shooter's Edge's HUD drawn from the player's classic pictures: the packs or the cache
+// ge:summary Quake's status bar pictures read from the player's packs or classic-enhance's cache
 // ge:keywords hud classic-art classic-enhance cache pictures png status-bar portrait digits
-// ge:keywords glyph-sheet conchars crosshair gfx-wad palette packs pick_art free-art
+// ge:keywords glyph-sheet conchars crosshair gfx-wad palette packs q1-hud
 // ge:keywords enhanced upgrade scr_upscale density upscaled
 // ge:skill ui
 // ge:test tests/shooters_edge_hud_test.cpp
 #pragma once
 
-#include <cstdint>
 #include <filesystem>
-#include <functional>
-#include <span>
 #include <string>
 #include <string_view>
-#include <vector>
 
-#include "console/console.hpp"
 #include "shooters_edge/hud/art.hpp"
 
 namespace shooters_edge::hud {
-
-// A picture by the pack's name (`sbar`, `num_0`, `conchars`) into `*out`; false when there is
-// none.
-using PictureFind = std::function<bool(std::string_view name, ge::ui::Image* out)>;
 
 // The classic set from whatever `find` reads; false with the first missing picture named in
 // `*error` (`where` says where the pictures were looked for).
@@ -61,26 +53,10 @@ bool classic_art(const PictureFind& find, std::string_view where, HudArt* out, s
 // unreadable picture named in `*error`.
 bool classic_art(const std::filesystem::path& dir, HudArt* out, std::string* error);
 
-// A file by its path in the game ("gfx.wad"): a view into `store` or into a pack, empty when no
-// place has it (the client's `find_file`).
-using FileFind =
-    std::function<std::span<const uint8_t>(std::string_view path, std::vector<uint8_t>& store)>;
-
-// A picture's enhanced copy by the pack's name (`sbar`, `conchars`) for the pack's `w` x `h`
-// into `*out`: the multiple of `w` x `h` it is at, or 0 to keep the pack's own (the window binds
-// classic-enhance's `cached_picture` over the packs' cache).
-using PictureUpgrade =
-    std::function<uint32_t(std::string_view name, int w, int h, ge::ui::Image* out)>;
-
 // The classic set straight from the packs' `gfx.wad` in `gfx/palette.lmp`'s colours, each picture
 // upgraded through `upgrade` when it is set (above); false with the reason when the packs lack the
 // palette, the archive or a picture of the set.
 bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* error,
                             const PictureUpgrade& upgrade = {});
-
-// The art a lab draws by `pick` (`auto`, `classic`, `free`) given the packs' set (`classic` empty
-// when the packs did not carry one): the packs' set or the free one. The window never chooses:
-// a classic game's HUD is its own (client/classic_pictures.hpp's hud_art_of).
-const HudArt& pick_art(std::string_view hud_art, const HudArt& classic, const HudArt& free);
 
 }  // namespace shooters_edge::hud

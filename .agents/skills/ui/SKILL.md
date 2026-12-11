@@ -158,7 +158,7 @@ Promoted from the lessons (`skill-reflection`): each held once in a real change,
 - The glyph sheet's second-set blank is a drawn glyph; skip it when reading text back. (games/shooters_edge/menu/scoreboard.cpp)
 - A glyph mask is drawn at its keyed size, or a lab's pixels depend on the lab before it. (engine/ui/font.cpp)
 - A draw list clips to its size, so one never begun draws nothing. (engine/ui/draw.hpp, engine/ui/debug_sheet.cpp, tests/ui_debug_sheet_test.cpp)
-- A swapped picture joins its set at the set's density, never at its own. (games/shooters_edge/menu/classic_art.cpp, games/shooters_edge/hud/classic_art.cpp, games/shooters_edge/q1/client/qw_adapter.cpp)
+- A swapped picture joins its set at the set's density, never at its own. (games/shooters_edge/menu/classic_art.cpp, games/shooters_edge/q1/hud/q1_hud_art.cpp, games/shooters_edge/q1/client/qw_adapter.cpp)
 - A game's main menu is its own table; a classic game's HUD has no free-art choice. (games/shooters_edge/menu/main_menu.hpp, games/shooters_edge/client/classic_pictures.hpp)
 - A classic menu row with no words in the pack is cut from the strips' letters; a demo frame needs its fx run up. (games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/labs/gpu_se_attract_lab.cpp)
 - Quake II's menu plates are monospaced cells; build a missing word as a plate of whole-height cells. (games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/q2/client/q2_adapter.cpp, games/shooters_edge/labs/gpu_se_attract_lab.cpp)

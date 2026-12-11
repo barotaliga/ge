@@ -103,7 +103,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
@@ -751,11 +751,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   free_art.finish();
   se::HudArt classic_art;
   {
-    const auto find = [&files](std::string_view p, std::vector<uint8_t>& store) {
-      return cl::find_file(files, p, store);
-    };
-    std::string why;
-    if (!se::classic_art_from_packs(find, &classic_art, &why)) lab.note(why);
+    // Quake's status bar pictures from its packs, through its adapter (q1/hud/q1_hud_art.hpp).
+    const cl::GameAdapter& quake = cl::qw_adapter();
+    cl::ClassicPictures pics = quake.pictures(quake, files, false, {});
+    if (pics.hud.bar.empty()) lab.note(pics.hud_why);
+    classic_art = std::move(pics.hud);
+    classic_art.finish();  // its pictures moved with it
   }
   ge::console::Console hud_con;  // `--hudcvars`: hud_style, viewsize and the hud_ cvars
   se::add_cvars(hud_con, hud);
