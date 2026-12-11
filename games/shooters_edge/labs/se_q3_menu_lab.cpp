@@ -286,10 +286,12 @@ const Scene kScenes[] = {
      "map",
      false,
      false,
-     "GAME SERVER, THE MAP PICKED BY ITS PICTURE",
-     "The rows in the left half; to their right the four maps that hold the picked one, each "
-     "picture over its name (the packs' picture of an unknown map where they hold none).",
-     "The second map is under the selection picture, its name yellow; MAP is the focused row."},
+     "GAME SERVER'S RULES AS THE GAME LAYS THEM OUT",
+     "The bots' skill and the places down the left (the player's own first), the picked map's "
+     "picture top right in its glowing frame with its name and game type under it, the rules' "
+     "rows under that, BACK and FIGHT along the bottom.",
+     "Q3DM2 in the frame over Free For All; Human first, then Bot Grunt, Major, Visor; MAP is "
+     "the focused row."},
     {"skirmish",
      {"single", "hostmap"},
      "pic2",
@@ -307,9 +309,9 @@ const Scene kScenes[] = {
      false,
      "SKIRMISH, A MATCH AGAINST BOTS HERE",
      "NEXT on the first step: GAME SERVER without the rows only a server for others needs (its "
-     "size, lobby, name, password and program); the game type, limits, map, bots and START.",
-     "No MAX PLAYERS, LOBBY, HOST NAME, PASSWORD or SERVER rows; the maps to the right as on "
-     "GAME SERVER."},
+     "size, lobby, name, password and program); the game type, limits and map under the map's "
+     "picture, the bots down the left, FIGHT.",
+     "No MAX PLAYERS, LOBBY, HOST NAME, PASSWORD or SERVER rows; six rows under the picture."},
     {"hostctf",
      {"multi", "host"},
      "capturelimit",
@@ -320,16 +322,17 @@ const Scene kScenes[] = {
      "FRIENDLY FIRE is offered as in every team game.",
      "FRAG LIMIT is dim; CAPTURE LIMIT reads 8 and is focused; FRIENDLY FIRE is lit."},
     {"hostbots",
-     {"multi", "host", "hostbots"},
+     {"multi", "host"},
      "slot3",
      false,
      false,
      "GAME SERVER'S BOTS, A TEAM GAME",
-     "The bots' skill in the game's five words, then the eleven places beside the player's: the "
-     "player's side's five, then the other side's six, each a bot by name, OPEN or shut.",
-     "BOT SKILL reads BRING IT ON; BLUE PLAYER 4 is focused and reads Visor; RED PLAYER 7 Sarge."},
+     "The bots' skill in the game's five words, then the player's place and the eleven beside "
+     "it down the left: the player's side's five, then the other side's six, each a bot by "
+     "name, open or shut, its side in the third column.",
+     "Bot Skill: Bring It On; the fourth place is focused and holds Visor, Blue; Sarge Red."},
     {"selectbot",
-     {"multi", "host", "hostbots", "selectbot"},
+     {"multi", "host", "selectbot"},
      "pick7",
      false,
      false,
@@ -464,7 +467,8 @@ void run(gl::Lab& lab) {
     // The hosting page's game type and the limits it plays by, as `fill_host` leaves them: a
     // free for all's, or a flag game's in its own scene.
     if (ui::Page* host = menu.page("host"); host != nullptr) {
-      const bool flags = std::string_view(s.id) == "hostctf";
+      const bool flags =
+          std::string_view(s.id) == "hostctf" || std::string_view(s.id) == "hostbots";
       if (ui::Item* type = host->find("g_gametype"); type != nullptr) type->choice = flags ? 3 : 0;
       if (ui::Item* frags = host->find("fraglimit"); frags != nullptr) frags->disabled = flags;
       if (ui::Item* captures = host->find("capturelimit"); captures != nullptr) {
@@ -584,17 +588,22 @@ void run(gl::Lab& lab) {
     // The controls' name under their rows: the game's own name for a player who never set one.
     if (std::string_view(s.id).starts_with("controls"))
       sm::q3_models_shown().player = "UnnamedPlayer";
-    // GAME SERVER's bots, as `fill_host_bots` sets them for a team deathmatch.
-    if (ui::Page* bots = menu.page("hostbots"); bots != nullptr) {
+    // GAME SERVER's bots, as `fill_host_bots` sets them (sides in the flag game's scenes), and
+    // the player's name.
+    if (ui::Page* bots = menu.page("host"); bots != nullptr) {
       const char* const start[] = {"Grunt", "Major", "Visor", "----", "----", "Sarge",
                                    "Grunt", "Major", "Visor", "----", "----"};
+      const bool sides =
+          std::string_view(s.id) == "hostctf" || std::string_view(s.id) == "hostbots";
       for (int n = 1; n <= 11; n++) {
         ui::Item* it = bots->find("slot" + std::to_string(n));
         if (it == nullptr) continue;
-        it->text = std::string(n <= 5 ? "BLUE" : "RED") + " PLAYER " + std::to_string(n + 1);
-        it->choices = {start[n - 1]};
-        it->choice = 0;
+        it->text =
+            std::string(sides ? n <= 5 ? "BLUE " : "RED " : "") + "PLAYER " + std::to_string(n + 1);
+        it->choices = {"OPEN", "----", start[n - 1]};
+        it->choice = std::string_view(start[n - 1]) == "----" ? 1 : 2;
       }
+      sm::q3_host_maps_shown().player = "Visor";
     }
     // ADD BOTS's rows, as the packs' bot lists fill them.
     if (ui::Page* add = menu.page("addbots"); add != nullptr) {
