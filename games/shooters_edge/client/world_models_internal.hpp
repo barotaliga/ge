@@ -1,0 +1,121 @@
+// What the window's model files share (world_models.cpp, world_models_read.cpp,
+// world_models_place.cpp): the sizes, the lighting shares and the small helpers each uses. Not part
+// of the API: world_models.hpp is.
+//
+// ge:summary The window's models' internal helpers shared by their files
+// ge:keywords world-models internal helpers frames_of entity_look
+// ge:skill render shooter morph
+#pragma once
+
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/world_models.hpp"
+
+#include "shooters_edge/client/burning.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "assets/image.hpp"
+#include "assets/tga.hpp"
+#include "brush/light_probe.hpp"
+#include "brush/read.hpp"
+#include "core/output.hpp"
+#include "morph/read.hpp"
+#include "render/sprite_shapes.hpp"
+#include "shooters_edge/app/effects.hpp"
+#include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/models.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
+#include "shooters_edge/classic/enhance/shells.hpp"
+#include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/model_shadow.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/server/qc_server.hpp"
+#include "vfs/search.hpp"
+
+namespace shooters_edge::client {
+
+namespace gr = ge::render;
+namespace mo = ge::morph;
+namespace br = ge::brush;
+namespace ba = ge::brush::app;
+
+namespace detail::world_models {
+
+// The made frames drawn for the pack's flare and bubble sprites (r_flares, r_bubbles): their
+// texels, their size in the world, and how far a bubble wobbles off its path as it rises.
+constexpr uint32_t kFlarePx = 64, kBubblePx = 32, kGlowDiscPx = 64;
+
+// The two frames of `k` a placed `p` is drawn between at `at` and the share of the way: its
+// animation between its last two frames when one is under way, else its group flowing between its
+// own frames (`Placed::lerp`), else the frame alone.
+inline void frames_of(const ModelKind& k, const Placed& p, double at, uint32_t& a, uint32_t& b,
+                      float& f) {
+  // Another figure's frame of the same name's kind (ModelKind::frame_map).
+  const auto mapped = [&k](int n) {
+    return n >= 0 && size_t(n) < k.frame_map.size() ? k.frame_map[size_t(n)] : n;
+  };
+  const int frame = mapped(p.frame);
+  if (p.frame_from >= 0 && p.frame_f < 1) {
+    a = models::frame_in(k.frames, mapped(p.frame_from), at);
+    b = models::frame_in(k.frames, frame, at);
+    f = std::clamp(p.frame_f, 0.0f, 1.0f);
+    return;
+  }
+  if (p.lerp) {
+    models::frames_between(k.frames, frame, at, a, b, f);
+    return;
+  }
+  a = b = models::frame_in(k.frames, frame, at);
+  f = 0;
+}
+
+// A Quake II entity's frame cycled by its animation bits (`q2_texture_frame`) on the picture's
+// clock `t`, shared so every such entity steps together; its own flow between frames set aside.
+inline Placed q2_cycled(const Placed& p, double t) {
+  Placed c = p;
+  c.frame = ge::classic::q2_texture_frame(uint32_t(p.q2_anim), p.frame, t);
+  c.frame_from = -1;
+  c.lerp = false;
+  return c;
+}
+
+inline void to_world(const sh::Vec3f& p, double out[3]) {
+  const float f[3] = {p.x, p.y, p.z};
+  br::to_engine(f, out);
+}
+
+// A skin drawn from the game's full-colour picture: its colours, a texel under half opaque a hole
+// (nothing drawn), the rest plain (a picture carries no tint rows or glow).
+inline void stand_in_skin(gr::MorphSkin& skin, const ge::assets::Image& img) {
+  skin.width = uint32_t(img.width);
+  skin.height = uint32_t(img.height);
+  skin.rgba = img.rgba;
+  skin.marks.assign(size_t(skin.width) * skin.height, gr::kMarkPlain);
+  for (size_t i = 0; i < skin.marks.size(); i++)
+    if (img.rgba[i * 4 + 3] < 128) skin.marks[i] = gr::kMarkHole;
+}
+
+// Says once why a file on the model list is not drawn.
+inline void not_drawn(std::string_view kind, const std::string& name, const std::string& error) {
+  std::string line = "shooters_edge: ";
+  line += kind;
+  line += ' ';
+  line += name;
+  line += " not drawn: ";
+  line += error;
+  ge::core::output::status(line);
+}
+
+}  // namespace detail::world_models
+
+}  // namespace shooters_edge::client
