@@ -211,7 +211,7 @@ hold it. Over eight seconds from 320 the easy jump reaches about 611 units/s at 
 and 803 at 1, the best weaving strafe the move allows; the heading sweeps about 62 degrees a
 flight at 0.8 and 72 at 1, where people hopping past 420 units/s sweep 60-90 and gain 12-20 a
 flight (`se-moves --dir` over the bots' 51 dm2 matches and an e1m2 4on4). The weave's width costs only forward distance: the speed comes from each
-command's wish angle (the `se-speedjump` lab). It is disclosed,
+command's wish angle (`tests/shooter_speedjump_assist_test.cpp`). It is disclosed,
 never hidden: the user info says `cl_speedjump 1`, so the server, its admins and the other
 players can see it. On a remote server it needs the prediction (`cl_predict 1`).
 
@@ -230,8 +230,8 @@ step short of the air's cap, so a flight turns less than the swing; never the cl
 so the hops go out to both sides in turn; and an aim more than 90 degrees off at a landing
 (`kSpeedJumpSteer`) is turned to on foot, the jump held back while the walk turns him, as a
 player lands and turns at speed. Over eight seconds from 300 it reaches about 866 units/s at
-0.5, 1077 at 0.8 and 1192 at 1 with the air acceleration 0, and 567, 688 and 761 with it 1 (the
-`se-q2-speedjump` lab). `pm_speedjump` is a setting of Quake II's rules too, and the
+0.5, 1077 at 0.8 and 1192 at 1 with the air acceleration 0, and 567, 688 and 761 with it 1
+(measured 2026-12). `pm_speedjump` is a setting of Quake II's rules too, and the
 endpoint's grants and votes (`*speedjump`) reach a map of brushes as any other.
 
 The labs: `se-moves` (any demo, any player: the map as a wireframe from above and at an angle,
