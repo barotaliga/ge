@@ -829,7 +829,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.saveconfig.page | `SAVE CONFIG` | `Enter filename:` and SAVE writes the settings and binds to that file | done | a shared page: the name typed after "Enter filename:", ENTER or SAVE runs `writeconfig <name>` and goes back; nothing typed writes nothing (games/shooters_edge/menu/config_pages.cpp) |
 | menu.demos.page | `DEMOS` | the recordings of this protocol listed in columns with arrows; `No Demos Found.` | done | `games/shooters_edge/menu/demos_page.cpp` (the folder and the packs' own, `docs/goals/M74g.md`) |
 | menu.demos.buttons | `BACK` / `PLAY` | back, or the picked recording played | done | `games/shooters_edge/menu/demos_page.cpp` |
-| menu.cinematics.page | `CINEMATICS` | the game's films | done | the page lists the films; a tier lit once its film is seen (`g_spVideos`), chosen ones played over it (`q3_fill_cinematics`, `q3_pages.cpp`; lab `se-q3-menu` picture `cinematics`) |
+| menu.cinematics.page | `CINEMATICS` | the game's films | done | the page lists the films; a tier lit once its film is seen (`g_spVideos`), chosen ones played over it (`q3_fill_cinematics`, `q3_pages.cpp`; lab `se-q3-menu` picture `cinematics`); the rows from y 100, 30 apart, at full size as the game's own (`q3_look.cpp` kFilmsTop; tests/shooters_edge_q3_look_test.cpp) |
 | menu.cinematics.idlogo | `ID LOGO` | the maker's logo film | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
 | menu.cinematics.intro | `INTRO` | the opening film | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
 | menu.cinematics.tier1 | `Tier 1` | the first tier's film, lit once the tier is won | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |

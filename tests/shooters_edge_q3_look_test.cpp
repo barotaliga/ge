@@ -182,6 +182,18 @@ TEST(the_page_over_an_arena_is_the_column_at_three_quarters) {
   CHECK(sm::layout_q3(menu, *art, {640, 480, 0, false, false}).kind != sm::Q3Layout::Kind::arena);
 }
 
+TEST(cinematics_films_stand_from_100_thirty_apart_at_full_size) {
+  const auto art = sm::load_q3_menu_art(find);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("cinematics"));
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0, false, false});
+  CHECK(l.kind == sm::Q3Layout::Kind::doors && l.size == 1.0f);
+  // ID LOGO at 100, END ninth after it, each centred on the screen's middle.
+  CHECK(screen_y(l, l.items[0]) == 100 && screen_y(l, l.items[1]) == 130);
+  CHECK(screen_y(l, l.items[9]) == 100 + 9 * 30);
+  CHECK(screen_x(l, l.items[0]) * 2 + l.items[0].w / l.scale == 640);
+}
+
 TEST(settings_are_rows_round_the_middle) {
   const auto art = sm::load_q3_menu_art(find);
   Menu menu = sm::build_menu(sm::q3_menu());
@@ -443,6 +455,7 @@ TEST(select_game_is_the_looks_own_and_its_rows_are_pressed) {
   CHECK(click(40, 240) == sm::GamesAction::none);
   // Twenty packs run past the frames, and the page says so.
   std::vector<sm::GameRow> many;
+  many.reserve(20);
   for (int i = 0; i < 20; ++i)
     many.push_back({.id = "q1", .install = "quake", .pack = "p", .pack_name = "Pack"});
   games.set_games(std::move(many));
