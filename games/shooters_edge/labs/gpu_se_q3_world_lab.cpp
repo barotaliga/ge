@@ -378,6 +378,7 @@ struct Stood {
   cl::Q3Scene scene;
   std::vector<cl::Placed> movers;
   std::vector<std::string> models;  // the models the rules numbered, by number
+  std::string swaps;                // the map materials the rules swapped ("from=to:time@" each)
 };
 
 std::vector<std::string> inline_names(const ge::brush::Map& map, const std::string& name) {
@@ -427,6 +428,7 @@ bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, in
   out = {};
   out.scene.time_ms = at_ms;
   out.scene.game_type = game_type;
+  out.swaps = s.game.config[sv::kQ3CsShaderState];
   for (int32_t n = 1; n < gc::kQ3MaxEntities; ++n) {
     const sv::Q3Ent& e = s.game.ents[n];
     if (!e.in_use || !e.r.linked || (e.s.flags & gc::kQ3EfNoDraw) != 0 ||
@@ -1121,7 +1123,8 @@ void run(gl::Lab& lab) {
                                                 effects ? tracer.get() : nullptr, shells)
                                        : held.scene;
       cl::FxFrame fx;
-      fx.material_swaps = swaps;
+      // The swaps asked for, else those the rules made.
+      fx.material_swaps = !swaps.empty() || !by_rules ? std::string_view(swaps) : held.swaps;
       if (by_rules) fx.models = held.movers;
       if (things || !acting.empty()) {
         fx.q3_figures = figure_names;
@@ -1334,7 +1337,7 @@ const gl::LabSpec kSpec{
      {"game", "", "a mod's folder of the install read over the game's own (missionpack)"},
      {"swaps", "",
       "map materials swapped as the rules send them, from=to:time@ each "
-      "(textures/ctf2/redteam01=team_icon/pagans_red:0@)"},
+      "(textures/ctf2/redteam01=team_icon/pagans_red:0@); none: with --rules, the rules' own"},
      {"map", "", "the map drawn (q3dm1); with --orig, only that map's views"},
      {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},

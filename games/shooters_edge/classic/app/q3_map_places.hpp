@@ -20,6 +20,7 @@
 // ge:keywords q3 map-places rest brush-model door portal mirror camera misc_portal_surface
 // ge:keywords q3_rest_models q3_rest_portals placed-model portal-place entities classic-picture
 // ge:keywords material-swap remap-shader shader-state q3_swap_targets q3_read_swaps q3_swap_rows
+// ge:keywords q3_swap_sources
 // ge:keywords targetshadernewname team-textures
 // ge:skill classic brush
 // ge:test tests/classic_q3_map_places_test.cpp
@@ -51,6 +52,9 @@ std::vector<brush::app::PortalPlace> q3_rest_portals(const brush::Map& map);
 inline constexpr std::string_view kQ3TeamPictures = "team_icon/";
 std::vector<std::string> q3_swap_targets(const brush::Map& map,
                                          std::span<const std::string> team_pictures);
+// The textures of `map` a swap may name (a button's own, the team textures), by their index in
+// the map's list: a draw that leaves a texture out keeps those, so a swap has a place to draw.
+std::vector<uint32_t> q3_swap_sources(const brush::Map& map);
 
 // One swap of the server's text: `from` drawn as `to` from `since` seconds of the game's clock.
 struct Q3MaterialSwap {
