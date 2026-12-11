@@ -14,12 +14,6 @@
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
     },
     {
-      "file": "engine/account/store_text.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "struct: declarations of our own store's text lines: prototypes one after another"
-    },
-    {
       "file": "engine/ai/human.cpp",
       "name": "check_axis",
       "level": "warn",
