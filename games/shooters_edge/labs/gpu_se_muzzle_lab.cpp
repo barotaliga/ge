@@ -289,7 +289,7 @@ const gl::LabSpec kSpec{
     {{"models", "games/shooters_edge/content/models/view", "the folder of the view models"},
      {"width", "480", "a panel's width, px (its height is 9/16 of it)"},
      {"settle", "4", "frames averaged a still (the march's jitter)"}},
-    "--width=160 --settle=1",
+    "off",  // no smoke run: tests/shooters_edge_muzzle_test.cpp holds what it checks
     run,
 };
 GE_LAB(kSpec);

@@ -3,7 +3,7 @@
 // Quake II over its own protocol 34, so a player watches a match through our TV with the client
 // they already have. The blocks come from wherever the caller takes them: a watcher of ours joined
 // to the server as a spectator (q2/net/q2_client.hpp), through a TV node's delay (engine/tv) and
-// back out of the replay file (q2/client/q2_tv.hpp).
+// back out of the replay file (q2/net/q2_tv.hpp).
 //
 // THE FACE KEEPS what a viewer needs to start: the server data, every configstring as it stands
 // now, the baselines, and the blocks since the newest whole frame (a frame that deltas from none;

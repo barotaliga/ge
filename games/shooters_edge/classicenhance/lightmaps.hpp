@@ -44,10 +44,6 @@ namespace ge::classicenhance {
 // 5: the 46 family's maps lit by their compile's rules (`lights_46`), not the first game's.
 inline constexpr int kLightmapStageVersion = 5;
 
-// Every lightmap of `map` shelf-packed into one picture, at most `max_width` texels wide (the map's
-// own light, for labs to show beside the rebake).
-assets::Image pack_lightmaps(const brush::Map& map, int max_width = 1024);
-
 // Each of `map`'s textures' mean colour in linear light: the cache's enhanced albedo
 // (`<cache>/textures/<name>/albedo.png`) where there is one, else the map's own pixels through
 // `palette` (768 bytes; empty: none), else mid grey.

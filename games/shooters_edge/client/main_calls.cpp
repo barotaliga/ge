@@ -1,0 +1,469 @@
+// THE WINDOW'S CALLS (main.cpp's run_main): what its frame stages and its console commands call,
+// each a function over the run's state (main_internal.hpp's MainRun): a game folder opened, the
+// benchmark ended, the remix worn, the first view of a new map, the demos' list started, the
+// effects' palette read, what was seen of the last map let go.
+//
+// ge:summary The window's calls over its run's state: open a game folder, end a benchmark, wear
+// ge:summary the remix, the new map's first view
+// ge:keywords main-calls open-folder end-bench remix-sync window-at start-attract forget-seen
+// ge:keywords frame-loop main-stages
+// ge:skill shooter
+#include "shooters_edge/client/main_internal.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <future>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include "capture/build_info.hpp"
+#include "capture/screenshot.hpp"
+#include "console/cfg.hpp"
+#include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
+#include "console/lex.hpp"
+#include "console/view.hpp"
+#include "core/output.hpp"
+#include "gpu/device.hpp"
+#include "gpu/frame_gate.hpp"
+#include "gpu/surface.hpp"
+#include "gpu/target.hpp"
+#include "hud/spinner.hpp"
+#include "input/names.hpp"
+#include "input/state.hpp"
+#include "net/voice_codec.hpp"
+#include "platform/audio.hpp"
+#include "platform/devices.hpp"
+#include "platform/menu_keys.hpp"
+#include "platform/pacing.hpp"
+#include "platform/reveal.hpp"
+#include "platform/window.hpp"
+#include "play/session_flags.hpp"
+#include "play/window_output.hpp"
+#include "render/gpu_debug.hpp"
+#include "shooters_edge/client/args.hpp"
+#include "shooters_edge/client/bot_client.hpp"
+#include "shooters_edge/client/cinematic.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/coop_mode.hpp"
+#include "shooters_edge/client/corners.hpp"
+#include "shooters_edge/client/crash_note.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/demo_check.hpp"
+#include "shooters_edge/client/demo_eyes.hpp"
+#include "shooters_edge/client/demo_free_look.hpp"
+#include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_pack.hpp"
+#include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/entity_debug.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/game_start.hpp"
+#include "shooters_edge/client/gpu_debug.hpp"
+#include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/home_preset.hpp"
+#include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
+#include "shooters_edge/client/install_ask.hpp"
+#include "shooters_edge/client/install_configs.hpp"
+#include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/late_start.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/listen_sound.hpp"
+#include "shooters_edge/client/lobby_console.hpp"
+#include "shooters_edge/client/manual.hpp"
+#include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_sounds.hpp"
+#include "shooters_edge/client/place_names.hpp"
+#include "shooters_edge/client/place_seen.hpp"
+#include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/remix_video.hpp"
+#include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/title.hpp"
+#include "shooters_edge/client/trouble_icons.hpp"
+#include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/view_from.hpp"
+#include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/hud/lobby_page.hpp"
+#include "shooters_edge/livemap/watch.hpp"
+#include "shooters_edge/menu/classic_console.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/level_screens.hpp"
+#include "shooters_edge/menu/lobby_screen.hpp"
+#include "shooters_edge/net/game_browse.hpp"
+#include "shooters_edge/net/game_commands.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
+#include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/server/words.hpp"
+#include "shooters_edge/view/weapons.hpp"
+#include "ui/console.hpp"
+#include "ui/console_keys.hpp"
+#include "ui/draw.hpp"
+
+namespace shooters_edge::client::detail::main_window {
+namespace {
+namespace out = ge::core::output;
+namespace cl = shooters_edge::client;
+namespace se = shooters_edge::hud;
+namespace sn = shooters_edge::net;
+namespace slm = shooters_edge::livemap;
+namespace sp = shooters_edge::profiles;
+}  // namespace
+
+bool open_folder(MainRun& r, const std::string& basedir) {
+  auto& adapter = r.adapter;
+  auto& args = r.args;
+  auto& base = r.base;
+  auto& base_seen = r.base_seen;
+  auto& bindings = r.bindings;
+  auto& con_view = r.con_view;
+  auto& console = r.console;
+  auto& error = r.error;
+  auto& files = r.files;
+  auto& first_pictures = r.first_pictures;
+  auto& fx_palette_read = r.fx_palette_read;
+  auto& game_content = r.game_content;
+  auto& game_cvars = r.game_cvars;
+  auto& game_menu = r.game_menu;
+  auto& game_start = r.game_start;
+  auto& held_fire = r.held_fire;
+  auto& in_hand = r.in_hand;
+  auto& listen = r.listen;
+  auto& load_ask = r.load_ask;
+  auto& loader = r.loader;
+  auto& measured = r.measured;
+  auto& menu_host = r.menu_host;
+  auto& menu_sounds = r.menu_sounds;
+  auto& model_dirs = r.model_dirs;
+  auto& next_map = r.next_map;
+  auto& nquake = r.nquake;
+  auto& pack_ask = r.pack_ask;
+  auto& pictures_enhanced = r.pictures_enhanced;
+  auto& places = r.places;
+  auto& remote = r.remote;
+  auto& shots = r.shots;
+  auto& switching = r.switching;
+  auto& weapons = r.weapons;
+  auto& world = r.world;
+  auto& world_current = r.world_current;
+  auto& held_names = r.held_names;
+  auto& load_pictures = r.load_pictures;
+  auto& save_settings = r.save_settings;
+  auto& switch_step = r.switch_step;
+  // The loading shown as it goes (switch_step): the menu gone, the console down over the screen.
+  struct Shown {
+    bool& on;
+    ~Shown() { on = false; }
+  } shown_while{switching};
+  if (!measured) {
+    game_menu.hide();
+    switching = true;
+    con_view.set_full(true);
+    switch_step("Opening " + std::filesystem::path(basedir).filename().string() + "...");
+  }
+  std::string root;  // whichever game the install is: its rows and adapter from here on
+  const ge::classic::content::Profile* content = cl::played_install_of(basedir, &root, &error);
+  if (content == nullptr) return false;
+  cl::SearchPath fresh;
+  const std::string game_folder = cl::folder_over(basedir, *content, &pack_ask);
+  if (!cl::open_game_dir(basedir, game_folder, fresh, error, *content)) return false;
+  cl::cancel_load(loader);  // its threads read the old packs
+  if (first_pictures.valid()) first_pictures.wait();
+  first_pictures = {};
+  world.reset();
+  world_current = false;
+  cl::listen_stop(listen), menu_host.server = nullptr;  // its settings are gone with it
+  sn::remote_leave_game(remote, menu_host.game_open);   // its server plays the game left
+  files = std::move(fresh);
+  menu_sounds.forget();  // the new game's own clicks
+  args.basedir = basedir;
+  args.profile = std::string(content->id);
+  args.game = game_folder;
+  files.own = base.own_files(args.profile, basedir, args.game);  // saves, recordings, pictures
+  game_menu.set_screenshots(shots.set_dir(files.own + "/screenshots"));
+  con_view.set_dump_folder(files.own);  // condump's, as at the start
+  places.locs = {};
+  places.map.clear();
+  places.game_dir = std::filesystem::path(basedir) / args.game;
+  const sp::GameProfile& was_game = *adapter.game;
+  adapter = cl::adapter_of(sp::game_or_quake(args.profile));
+  save_settings();  // the game left keeps its own settings in its folder
+  cl::start_switch_game(console, game_start, was_game, *adapter.game);
+  cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
+  menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);
+  menu_host.game_open = true;
+  console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
+  cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
+  switch_step("Loading the game's rules...");
+  if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
+    return false;
+  listen.opt.registered = game_content.registered;
+  listen.opt.episodes = game_content.episodes;
+  listen.opt.item_names = game_content.item_names;
+  listen.opt.arsenal = game_content.arsenal;
+  cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
+  cl::add_adapter_commands(console, adapter, files, basedir);
+  menu_host.maps = adapter.list_maps(adapter, files);
+  switch_step("Loading the game's pictures...");
+  pictures_enhanced = load_pictures(true);
+  switch_step("Loading the weapons...");  // the console in the new game's look from here
+  weapons.clear();
+  in_hand = {};
+  in_hand.hand.at_eye = cl::load_held_set(adapter, files, model_dirs, weapons);
+  if (std::string why; !cl::load_held_fire(held_fire, &why, held_names(in_hand.hand.at_eye)))
+    out::error("shooters_edge: " + why + "; next: fix the weapon's fire in its table");
+  fx_palette_read = false;
+  next_map = game_content.first_map;
+  game_menu.set_game(basedir);
+  shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
+  cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,
+                 cl::settings_dir(args.basedir, args.game).parent_path().string());
+  cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
+  save_settings();  // the player's settings go on in the new folder
+  out::status("shooters_edge: loaded " + basedir + " (" + files.folder + ")");
+  if (std::string why; game_menu.auto_enhance() && !game_menu.enhance_game(&why))
+    console.print("classic enhance: " + why);
+  return true;
+}
+
+bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player) {
+  auto& args = r.args;
+  auto& attract = r.attract;
+  auto& back_to_listen = r.back_to_listen;
+  auto& bench = r.bench;
+  auto& bench_failed = r.bench_failed;
+  auto& bench_in_flight = r.bench_in_flight;
+  auto& bench_off = r.bench_off;
+  auto& chat = r.chat;
+  auto& con_view = r.con_view;
+  auto& console = r.console;
+  auto& demo_hold = r.demo_hold;
+  auto& device = r.device;
+  auto& game_start = r.game_start;
+  auto& h = r.h;
+  auto& picture = r.picture;
+  auto& playback = r.playback;
+  auto& quit = r.quit;
+  auto& tv_watch = r.tv_watch;
+  auto& w = r.w;
+  auto& tell = r.tell;
+  attract = false;
+  if (std::exchange(demo_hold, false) && !game_start.loading)  // the next demo holds it again
+    con_view.set_full(false);
+  cl::demo_event(console, chat, false, !by_player);  // ran out: the game's nextdemo
+  cl::tv_watch_stop(tv_watch);
+  const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
+                            ", drawn offscreen, shown at 30 Hz, r_look " + picture.look + ", " +
+                            device->report.name + " on " + device->report.backend;
+  if (cl::bench_end_report(console, bench, why, by_player, setup, playback.bench_dumps,
+                           cl::settings_dir(args.basedir, args.game).parent_path() / "timedemo.log",
+                           [&](const std::string& line) { tell(line, now_s); }))
+    bench_failed = 1;
+  if (bench_in_flight.id != 0) ge::gpu::wait(*device, bench_in_flight);
+  bench_in_flight = {};
+  bench_off = {};
+  bench.active = false;
+  if (bench.quit_after) quit = true;
+  return back_to_listen();
+}
+
+bool remix_sync(MainRun& r) {
+  auto& args = r.args;
+  auto& base = r.base;
+  auto& console = r.console;
+  auto& game_content = r.game_content;
+  auto& listen = r.listen;
+  auto& loader = r.loader;
+  auto& remix = r.remix;
+  auto& remix_for = r.remix_for;
+  auto& remix_items = r.remix_items;
+  auto& remix_off = r.remix_off;
+  auto& remix_open = r.remix_open;
+  auto& remix_settings = r.remix_settings;
+  auto& remix_now = r.remix_now;
+  auto& remix_wear = r.remix_wear;
+  remix.balance = remix_settings.balance;  // the next map read weighs by them
+  const auto open = std::pair(remix_now().enabled, remix_now().expansions);
+  const bool same_files = open == remix_open && remix_for == args.basedir;
+  if (same_files && cl::remix_parts(remix_now()) == remix_items &&
+      remix.mod_rules == cl::rules_keep_own(game_content, remix, listen.opt))
+    return true;
+  if (cl::busy(loader)) return false;  // its threads may read the other game's files: next frame
+  remix_items = cl::remix_parts(remix_now());
+  // A cr_ setting changed while the remix is off takes nothing: the console says why.
+  if (same_files && !remix.state.on) return console.print(cl::remix_off_line(remix_off)), true;
+  if (same_files) return remix_wear(false);
+  remix_open = open;
+  remix_for = args.basedir;
+  if (const std::string said =
+          cl::open_remix_for(remix, remix_now(), base, args.profile, args.basedir, args.game);
+      !said.empty())
+    console.print(said), remix_off = remix.state.on ? "" : said;
+  return remix_wear(true);
+}
+
+bool remix_wear(MainRun& r, bool reopened) {
+  auto& adapter = r.adapter;
+  auto& args = r.args;
+  auto& base = r.base;
+  auto& console = r.console;
+  auto& files = r.files;
+  auto& game_content = r.game_content;
+  auto& game_cvars = r.game_cvars;
+  auto& in_hand = r.in_hand;
+  auto& listen = r.listen;
+  auto& model_dirs = r.model_dirs;
+  auto& picture = r.picture;
+  auto& pictures_enhanced = r.pictures_enhanced;
+  auto& remix = r.remix;
+  auto& weapons = r.weapons;
+  auto& worn_said = r.worn_said;
+  auto& remix_now = r.remix_now;
+  remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
+  const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
+  cl::tell_remix(listen.opt, remix, base, args.profile, args.basedir);  // info, cr_bots
+  if (!dressed && !reopened) return true;
+  for (auto& sc : game_cvars.screens) sc->remix_reset(remix);  // read again from the files
+  pictures_enhanced = !picture.ce.pictures;                    // the pictures read again (cr_menu)
+  cl::wear_lines(listen.opt, remix, game_content.arsenal);
+  listen.opt.files = remix.from_files() ? &remix.files : &files;
+  in_hand = {};
+  in_hand.hand.at_eye = cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
+  picture.all_figures = remix.figure != nullptr ? std::string(remix.figure->folder) : "";
+  if (const std::string news = cl::worn_news(remix, worn_said); !news.empty()) console.print(news);
+  return true;
+}
+
+shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
+  auto& adapter = r.adapter;
+  auto& device = r.device;
+  auto& files = r.files;
+  auto& game_content = r.game_content;
+  auto& h = r.h;
+  auto& listen = r.listen;
+  auto& picture = r.picture;
+  auto& surface = r.surface;
+  auto& w = r.w;
+  auto& weapons = r.weapons;
+  cl::LoadWindow at{device.get(),
+                    static_cast<uint32_t>(w),
+                    static_cast<uint32_t>(h),
+                    surface.format(),
+                    &picture,
+                    weapons,
+                    &files,
+                    &adapter,
+                    &game_content,
+                    {}};
+  at.view = [&, t] {
+    cl::ViewState first;
+    return cl::frame_view(listen, first, 0, t, 0);
+  };
+  return at;
+}
+
+void ready_fx(MainRun& r, cl::FxState& s) {
+  auto& console = r.console;
+  auto& files = r.files;
+  auto& fx_book = r.fx_book;
+  auto& fx_palette = r.fx_palette;
+  auto& fx_palette_read = r.fx_palette_read;
+  if (!fx_palette_read) {
+    cl::read_fx_palette(files, fx_palette);
+    fx_book = {};
+    std::vector<std::string> faults;
+    cl::load_effects(files, fx_book, faults);
+    for (const std::string& f : faults) console.print("particles: " + f);
+    fx_palette_read = true;
+    s.palette.clear();
+  }
+  if (s.palette.empty()) s.palette = fx_palette;
+  s.book = &fx_book;
+}
+
+bool start_attract(MainRun& r) {
+  auto& adapter = r.adapter;
+  auto& args = r.args;
+  auto& attract_asked = r.attract_asked;
+  auto& attract_next = r.attract_next;
+  auto& bench_ask = r.bench_ask;
+  auto& files = r.files;
+  auto& game_menu = r.game_menu;
+  auto& play_ask = r.play_ask;
+  auto& remote = r.remote;
+  auto& content_row = r.content_row;
+  const std::string list = cl::attract_list(game_menu.attract(), args.basedir, args.game,
+                                            content_row(), adapter.game->attract);
+  const std::vector<std::string> words = cl::attract_words(list, files, adapter);
+  if (words.empty() || cl::archive_paths(files).empty() || remote.active) return false;
+  bench_ask = words[attract_next++ % words.size()];
+  play_ask = true;
+  attract_asked = true;
+  return true;
+}
+
+void forget_seen(MainRun& r) {
+  auto& fx_state = r.fx_state;
+  auto& held_fire = r.held_fire;
+  auto& in_hand = r.in_hand;
+  auto& places = r.places;
+  auto& shown = r.shown;
+  auto& user_info = r.user_info;
+  shown = {};
+  fx_state = cl::fx_state_for(&places);
+  const bool at_eye = in_hand.hand.at_eye;  // the loaded set's, not the level's
+  in_hand = {};
+  in_hand.hand.at_eye = at_eye;
+  held_fire.shots = {};
+  user_info.sent_to = nullptr;  // the remix stays as worn for this map (dressed before it)
+}
+
+bool rebuild_world(MainRun& r, const cl::LoadedMap& map, const cl::ModelLoad& load,
+                   const cl::SearchPath& from, bool now, bool keep) {
+  auto& adapter = r.adapter;
+  auto& demo_load = r.demo_load;
+  auto& music = r.music;
+  auto& picture = r.picture;
+  auto& world = r.world;
+  auto& window_at = r.window_at;
+  if (!keep) world.reset();
+  cl::load_world(demo_load, from, map, picture, load.names, adapter, 0, load.vweps, load.figures);
+  cl::level_music(music, map.spec.entities);  // the level's own track
+  return !now || cl::step_demo_world(demo_load, window_at(0), true, world);
+}
+
+}  // namespace shooters_edge::client::detail::main_window

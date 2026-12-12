@@ -130,7 +130,8 @@ export function targetsOf(reached, commands, build, { linkTests = false, consume
     if (!reached.has(file) || !row.output) continue;
     const m = /(?:^|\/)CMakeFiles\/([^/]+)\.dir\//.exec(row.output);
     if (!m) continue;
-    if (/_test$/.test(m[1]) && row.output.startsWith("tests/")) out.add(linkTests ? m[1] : row.output);
+    // A module's tests share one executable, tests_<group> (tests/CMakeLists.txt).
+    if (/_test$|^tests_/.test(m[1]) && row.output.startsWith("tests/")) out.add(linkTests ? m[1] : row.output);
     else {
       out.add(m[1]);
       const lib = libFile(m[1]);
@@ -276,7 +277,7 @@ function main() {
     }
   }
   const consumers = (lib) =>
-    (users.get(lib) ?? []).filter((o) => programs.has(o) && !/^tests\/[a-z0-9_]+_test(\.exe)?$/.test(o));
+    (users.get(lib) ?? []).filter((o) => programs.has(o) && !/^tests\/([a-z0-9_]+_test|tests_[a-z0-9_]+)(\.exe)?$/.test(o));
   const targets = targetsOf(reached, JSON.parse(readFileSync(db, "utf8")), build, {
     linkTests: flag("link-tests"),
     consumers,

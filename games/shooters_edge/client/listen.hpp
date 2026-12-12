@@ -83,7 +83,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
-#include "shooters_edge/client/voice_out.hpp"
+#include "shooters_edge/net/voice_out.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/campaign.hpp"
 #include "shooters_edge/server/qc_server.hpp"
@@ -438,7 +438,7 @@ struct Listen {
   // A match's voices: what the server relayed to the player since the window last played them
   // (listen_sound.hpp empties it), and his own microphone cut into frames (`listen_mic`).
   std::vector<DemoVoice> voices;
-  VoiceOut voice;
+  net::VoiceOut voice;
   // A campaign's effects on this map (its temporary entities and particle bursts), in order; its
   // explosions are in `explosions` too.
   std::vector<Effect> effects;

@@ -76,6 +76,7 @@
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/lerp_spans.hpp"
+#include "shooters_edge/net/voice_out.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/unpack.hpp"
@@ -106,7 +107,7 @@ inline bool client_packet_ok(std::span<const uint8_t> b, size_t body, uint32_t l
 // The voice formats' header (see above).
 inline constexpr uint8_t kVoiceMagic[4] = {'G', 'E', 'V', 'R'};
 inline constexpr size_t kVoiceHeader = 8;
-inline constexpr int kVoiceOpus = 2;  // the voice message's codec (the generation's high nibble)
+inline constexpr int kVoiceOpus = net::kVoiceOpus;  // the voice message's codec (voice_out.hpp)
 
 // The header a voice format of `base` (client or multiview) opens with.
 std::vector<uint8_t> voice_header(DemoFormat base);

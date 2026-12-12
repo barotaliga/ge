@@ -10,8 +10,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <fstream>
 #include <optional>
 #include <regex>
+#include <set>
 #include <system_error>
 #include <thread>
 
@@ -131,9 +133,20 @@ std::vector<std::string> tests_matching(const BuildOptions& o, const std::string
   return names;
 }
 
-// Configure and build. With `filter`, only the targets of the tests it picks (a test is its own
-// executable, the smoke pass the labs executable); with `only`, those targets (space-separated);
-// the whole tree when neither names one or a target is unknown.
+// The executable that holds a CTest case: its module's tests_<group>, read from the build's
+// test-groups.txt (tests/CMakeLists.txt), the labs executable for the smoke pass, else the name.
+std::string test_target(const BuildOptions& o, const std::string& test) {
+  if (test == "labs_smoke" || test.starts_with("labs_smoke_")) return "labs";
+  std::ifstream in(o.repo / "build" / o.preset / "test-groups.txt");
+  for (std::string name, target; in >> name >> target;) {
+    if (name == test) return target;
+  }
+  return test;
+}
+
+// Configure and build. With `filter`, only the targets of the tests it picks (a module's tests
+// share one executable, the smoke pass is the labs executable); with `only`, those targets
+// (space-separated); the whole tree when neither names one or a target is unknown.
 bool build_step(const BuildOptions& o, Outcome& out, const std::string& filter = "",
                 const std::string& only = "") {
   const fs::path log = log_path(o, "ge-build");
@@ -142,8 +155,11 @@ bool build_step(const BuildOptions& o, Outcome& out, const std::string& filter =
   if (!configure(o, log, out)) return false;
   std::string targets = only.empty() ? "" : " " + only;
   if (!filter.empty()) {
-    for (const std::string& t : tests_matching(o, filter, log))
-      targets.append(" ").append(t == "labs_smoke" || t.starts_with("labs_smoke_") ? "labs" : t);
+    std::set<std::string> seen;
+    for (const std::string& t : tests_matching(o, filter, log)) {
+      const std::string target = test_target(o, t);
+      if (seen.insert(target).second) targets.append(" ").append(target);
+    }
   }
   Ran r{0, ""};
   if (!targets.empty()) {

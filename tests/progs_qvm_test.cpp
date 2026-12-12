@@ -291,6 +291,27 @@ TEST(a_computed_jump_must_stay_in_its_function) {
   CHECK(qvm_call(vm, 0, 5) == 0);  // into the middle of an expression (depth 1)
 }
 
+TEST(fused_pairs_run_and_count_as_two_instructions) {
+  // entry(a): goto 6; (skipped) ; 6: return the word at 16 + a + 4. Every pair the loader fuses is
+  // here: CONST JUMP, LOCAL LOAD4, CONST LOAD4, CONST ADD.
+  Module m;
+  m.op(kOpEnter, 8).op(kOpConst, 6).op(kOpJump);                             // 0..2
+  m.op(kOpConst, 1).op(kOpPop).op(kOpIgnore);                                // 3..5 never run
+  m.op(kOpLocal, 20).op(kOpLoad4).op(kOpConst, 16).op(kOpLoad4).op(kOpAdd);  // 6..10
+  m.op(kOpConst, 4).op(kOpAdd).op(kOpLeave, 8).op(kOpPush).op(kOpLeave, 8);  // 11..15
+  m.data = {0, 0, 0, 0, 30, 0, 0, 0};
+  Qvm vm;
+  CHECK(load(m, vm));
+  CHECK(qvm_call(vm, 0, 100) == 134);
+  CHECK(vm.instructions == 11);  // 0..2 and 6..13: one each, the fused ones too
+  // A fault in the second of a pair is placed at the second's own index.
+  Module r = entry([](Module& x) { x.op(kOpLocal, 260).op(kOpLoad4); });
+  Qvm vr;
+  CHECK(load(r, vr));
+  CHECK(qvm_call(vr, 0) == 0);  // the frame's top word lies past the memory: the LOAD4 faults
+  CHECK(vr.fault.find("at instruction 2 (LOAD4)") != std::string::npos);
+}
+
 TEST(the_loader_refuses_each_rule) {
   auto ok = [](Module& x) { x.op(kOpConst, 1); };
   CHECK(refusal(entry(ok)).empty());

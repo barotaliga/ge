@@ -79,6 +79,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   pass.SetBindGroup(0, v.frame.ground);  // the part bsp.draw is laid out for
   pass.SetBindGroup(1, d.trace.group);
   pass.SetBindGroup(2, d.group);
+  if (d.pages) pass.SetBindGroup(3, d.pages->group());
   pass.SetVertexBuffer(0, d.vertices);
   pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
   const bool v2 = d.options.mode == Mode::v2;

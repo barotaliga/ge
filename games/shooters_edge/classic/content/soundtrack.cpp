@@ -136,8 +136,6 @@ const Soundtrack* soundtrack_of(std::string_view game) {
   return nullptr;
 }
 
-std::span<const KnownTrack> known_tracks() { return kKnown; }
-
 std::string track_file(int track) {
   char b[24];
   std::snprintf(b, sizeof b, "track%02d.flac", track);

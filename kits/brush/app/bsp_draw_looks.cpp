@@ -124,8 +124,19 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
   vbl.arrayStride = sizeof(DrawVertex);
   vbl.attributeCount = std::size(kFields);
   vbl.attributes = attrs;
-  const wgpu::PipelineLayout layout = r::make_pipeline_layout(
-      device, "bsp.draw", {r::frame_layout(device, r::kFrameGround), d.trace.layout, d.layout});
+  // r_virtual_textures: the streamed atlas's group (3) beside the map's, its reads in the text (the
+  // shader's `vt` feature) and its pipelines under labels of their own.
+  const bool vt = static_cast<bool>(d.pages);
+  const wgpu::BindGroupLayout frame = r::frame_layout(device, r::kFrameGround);
+  const wgpu::PipelineLayout layout =
+      vt ? r::make_pipeline_layout(device, "bsp.draw.vt",
+                                   {frame, d.trace.layout, d.layout, d.pages->layout()})
+         : r::make_pipeline_layout(device, "bsp.draw", {frame, d.trace.layout, d.layout});
+  std::string text(wgsl::bsp);
+  if (vt) text += "\n" + d.pages->wgsl(3);
+  static constexpr std::string_view kVt[] = {"vt"};
+  const std::span<const std::string_view> features =
+      vt ? std::span<const std::string_view>(kVt) : std::span<const std::string_view>{};
   wgpu::DepthStencilState depth{};
   depth.format = r::kDepthFormat;
   depth.depthWriteEnabled = true;
@@ -150,7 +161,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kIdsOverEntry);
     }
     const wgpu::ShaderModule module =
-        gpu::create_shader(device, wgsl::bsp, gpu::ShaderCut{{}, entries}, set.module);
+        gpu::create_shader(device, text, gpu::ShaderCut{features, entries}, set.module);
     wgpu::RenderPipelineDescriptor desc{};
     desc.layout = layout;
     desc.vertex.module = module;
@@ -159,9 +170,11 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
     desc.primitive.cullMode = wgpu::CullMode::None;
     // One pipeline: the one another world on this set made under the label, else made now.
-    const auto pipeline = [&](const char* label, const char* vertex, const char* fragment,
+    const auto pipeline = [&](const char* plain, const char* vertex, const char* fragment,
                               std::span<const wgpu::ColorTargetState> targets,
                               const wgpu::DepthStencilState& pass_depth) {
+      const std::string named = vt ? std::string(plain) + "+vt" : std::string(plain);
+      const char* label = named.c_str();
       const uint32_t have = pipelines.find(label);
       if (have != gpu::PipelineSet::kNone) return have;
       wgpu::FragmentState stage{};

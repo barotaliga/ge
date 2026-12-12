@@ -1,5 +1,5 @@
 // LAB `se-q2-tv`: QUAKE II'S MATCH WATCHED THROUGH OUR TV NODE
-// (games/shooters_edge/q2/client/q2_tv.hpp, engine/tv/node.hpp). A client recording of Quake II
+// (games/shooters_edge/q2/net/q2_tv.hpp, engine/tv/node.hpp). A client recording of Quake II
 // (the demo pack's own with `--pak`, else a made-up one off `--seed`) is played as if live: a block
 // every 100 ms into the broadcast, its bytes into a TV node held by `--delay`, and viewers who join
 // at the given seconds. It answers what a late viewer is sent to start, the stream's bytes a second
@@ -22,7 +22,7 @@
 #include "lab/lab.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/q2/client/q2_demo.hpp"
-#include "shooters_edge/q2/client/q2_tv.hpp"
+#include "shooters_edge/q2/net/q2_tv.hpp"
 #include "tv/node.hpp"
 #include "vfs/pak.hpp"
 
@@ -155,7 +155,7 @@ const gl::LabSpec kSpec{
     "se-q2-tv",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q2/client/q2_tv: Quake II's match broadcast live through a TV node",
+    "games/shooters_edge/q2/net/q2_tv: Quake II's match broadcast live through a TV node",
     "replay",
     "Broadcast through our TV node to viewers who join at different times, what does Quake II's "
     "match cost a second, and does every viewer get the whole recording back exactly?",

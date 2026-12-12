@@ -108,7 +108,8 @@ void reach_from_deps(const fs::path& repo, const fs::path& build, std::string_vi
     return out;
   };
   auto library = [&](const Object& o) {
-    return libraries.empty() ? !o.target.ends_with("_test") : libraries.count(o.target) > 0;
+    return libraries.empty() ? !o.target.ends_with("_test") && !o.target.starts_with("tests_")
+                             : libraries.count(o.target) > 0;
   };
   // An object is reached when it compiles a changed file or a header a reached library object
   // passes on, until nothing more is reached.
@@ -126,6 +127,12 @@ void reach_from_deps(const fs::path& repo, const fs::path& build, std::string_vi
       reached[i] = grew = true;
       r.objects.insert(o.source);
       r.targets.insert(o.target);
+      // A module's tests share one executable (tests_<group>), each file its own CTest case: the
+      // case a reached test object holds is named for its file (tests/x_test.cpp: x_test).
+      if (o.target.starts_with("tests_") && o.source.starts_with("tests/") &&
+          o.source.ends_with("_test.cpp")) {
+        r.targets.insert(o.source.substr(6, o.source.size() - 6 - 4));
+      }
       if (std::any_of(o.deps.begin(), o.deps.end(),
                       [&](const std::string& d) { return r.changed.count(d) > 0; })) {
         r.sources.insert(o.source);

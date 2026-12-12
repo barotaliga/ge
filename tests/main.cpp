@@ -1,16 +1,20 @@
-// Runs every TEST registered in this executable, prints one line per test. Exit 0 all
-// passed, 1 any failed, 77 skipped (ge::test::skip: the machine cannot run it). A test that
-// throws fails with the exception's words and the rest still run; each line is flushed as it is
-// printed, so a test that kills the process leaves the names of those before it in the log.
+// Runs the TESTs registered in this executable, prints one line per test. A module's test files
+// share one executable: `--file=<topic>_test` runs only the TESTs of tests/<topic>_test.cpp (each
+// file is its own CTest case), `--list` prints every file and TEST it holds, and no argument runs
+// them all. Exit 0 all passed, 1 any failed, 77 skipped (ge::test::skip: the machine cannot run
+// it). A test that throws fails with the exception's words and the rest still run; each line is
+// flushed as it is printed, so a test that kills the process leaves the names of those before it in
+// the log.
 //
 // ge:summary Runs every TEST registered in a test executable
-// ge:keywords test runner main ctest exception
+// ge:keywords test runner main ctest exception file-filter list one-executable-a-module
 // ge:skill testing
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <string>
+#include <string_view>
 
 #include "check.hpp"
 
@@ -57,9 +61,36 @@ extern "C" void on_crash(int sig) {
 }
 #endif
 
+// A test file's topic from its path: "tests/core_math_test.cpp" is "core_math_test".
+std::string_view stem_of(std::string_view path) {
+  const size_t slash = path.find_last_of("/\\");
+  if (slash != std::string_view::npos) path.remove_prefix(slash + 1);
+  const size_t dot = path.rfind('.');
+  return dot == std::string_view::npos ? path : path.substr(0, dot);
+}
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  std::string_view only;  // "": every file
+  for (int i = 1; i < argc; i++) {
+    const std::string_view a = argv[i];
+    if (a == "--list") {
+      for (ge::test::Case* c = ge::test::cases(); c; c = c->next)
+        std::printf("%.*s %s\n", static_cast<int>(stem_of(c->file).size()), stem_of(c->file).data(),
+                    c->name);
+      return 0;
+    }
+    if (a.starts_with("--file=")) {
+      only = a.substr(7);
+      continue;
+    }
+    std::fprintf(stderr,
+                 "unknown argument '%s': the test runner takes --file=<topic>_test (one test "
+                 "file's TESTs) or --list\n",
+                 argv[i]);
+    return 2;
+  }
   std::set_terminate(on_terminate);
 #if defined(_WIN32)
   std::signal(SIGSEGV, on_crash);
@@ -70,6 +101,7 @@ int main() {
 #endif
   int ran = 0;
   for (ge::test::Case* c = ge::test::cases(); c; c = c->next) {
+    if (!only.empty() && stem_of(c->file) != only) continue;
     const int before = ge::test::failures();
     g_running = c->name;
     try {
@@ -82,6 +114,12 @@ int main() {
     ++ran;
     std::printf("%s %s\n", ge::test::failures() == before ? "ok  " : "FAIL", c->name);
     std::fflush(stdout);
+  }
+  if (ran == 0 && !only.empty()) {
+    std::fprintf(stderr,
+                 "no TEST of tests/%.*s.cpp in this executable: --list names the files it holds\n",
+                 static_cast<int>(only.size()), only.data());
+    return 1;
   }
   std::printf("%d tests, %d failures\n", ran, ge::test::failures());
   if (ge::test::failures() != 0) return 1;

@@ -1,0 +1,274 @@
+// WHAT THE MENU TOOK THIS FRAME: one stage of the window's frame loop (main.cpp). Escape opens
+// the main menu and goes back out of it; while it is up it has the keys and the pointer. Over a
+// played demo it pauses it, the demo's frame the backdrop, and closing it plays on. Then
+// something else asked for while a played demo is up (a map, a save, a game folder, a server,
+// another demo) stops the demo.
+//
+// ge:summary One stage of the window's frame loop: the main menu's keys and pointer, and a
+// ge:summary played demo stopped for what else was asked
+// ge:keywords menu-frame main-menu escape demo-gives-way frame-loop main-stages
+// ge:skill shooter
+#include "shooters_edge/client/main_internal.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <future>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include "capture/build_info.hpp"
+#include "capture/screenshot.hpp"
+#include "console/cfg.hpp"
+#include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
+#include "console/lex.hpp"
+#include "console/view.hpp"
+#include "core/output.hpp"
+#include "gpu/device.hpp"
+#include "gpu/frame_gate.hpp"
+#include "gpu/surface.hpp"
+#include "gpu/target.hpp"
+#include "hud/spinner.hpp"
+#include "input/names.hpp"
+#include "input/state.hpp"
+#include "net/voice_codec.hpp"
+#include "platform/audio.hpp"
+#include "platform/devices.hpp"
+#include "platform/menu_keys.hpp"
+#include "platform/pacing.hpp"
+#include "platform/reveal.hpp"
+#include "platform/window.hpp"
+#include "play/session_flags.hpp"
+#include "play/window_output.hpp"
+#include "render/gpu_debug.hpp"
+#include "shooters_edge/client/args.hpp"
+#include "shooters_edge/client/bot_client.hpp"
+#include "shooters_edge/client/cinematic.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/coop_mode.hpp"
+#include "shooters_edge/client/corners.hpp"
+#include "shooters_edge/client/crash_note.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/demo_check.hpp"
+#include "shooters_edge/client/demo_eyes.hpp"
+#include "shooters_edge/client/demo_free_look.hpp"
+#include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_pack.hpp"
+#include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/entity_debug.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/game_start.hpp"
+#include "shooters_edge/client/gpu_debug.hpp"
+#include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/home_preset.hpp"
+#include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
+#include "shooters_edge/client/install_ask.hpp"
+#include "shooters_edge/client/install_configs.hpp"
+#include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/late_start.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/listen_sound.hpp"
+#include "shooters_edge/client/lobby_console.hpp"
+#include "shooters_edge/client/manual.hpp"
+#include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_sounds.hpp"
+#include "shooters_edge/client/place_names.hpp"
+#include "shooters_edge/client/place_seen.hpp"
+#include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/remix_video.hpp"
+#include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/title.hpp"
+#include "shooters_edge/client/trouble_icons.hpp"
+#include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/view_from.hpp"
+#include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/hud/lobby_page.hpp"
+#include "shooters_edge/livemap/watch.hpp"
+#include "shooters_edge/menu/classic_console.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/level_screens.hpp"
+#include "shooters_edge/menu/lobby_screen.hpp"
+#include "shooters_edge/net/game_browse.hpp"
+#include "shooters_edge/net/game_commands.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
+#include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/server/words.hpp"
+#include "shooters_edge/view/weapons.hpp"
+#include "ui/console.hpp"
+#include "ui/console_keys.hpp"
+#include "ui/draw.hpp"
+
+namespace shooters_edge::client::detail::main_window {
+namespace {
+namespace out = ge::core::output;
+namespace cl = shooters_edge::client;
+namespace se = shooters_edge::hud;
+namespace sn = shooters_edge::net;
+namespace slm = shooters_edge::livemap;
+namespace sp = shooters_edge::profiles;
+}  // namespace
+
+FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
+  auto& adapter = r.adapter;
+  auto& attract = r.attract;
+  auto& attract_asked = r.attract_asked;
+  auto& attract_waits = r.attract_waits;
+  auto& base = r.base;
+  auto& bench = r.bench;
+  auto& bench_ask = r.bench_ask;
+  auto& con_keys = r.con_keys;
+  auto& con_view = r.con_view;
+  auto& controls = r.controls;
+  auto& demo_hold = r.demo_hold;
+  auto& files = r.files;
+  auto& first_pictures = r.first_pictures;
+  auto& folder_ask = r.folder_ask;
+  auto& game_cvars = r.game_cvars;
+  auto& game_menu = r.game_menu;
+  auto& game_start = r.game_start;
+  auto& held = r.held;
+  auto& input = r.input;
+  auto& last_pointer = r.last_pointer;
+  auto& listen = r.listen;
+  auto& load_ask = r.load_ask;
+  auto& menu_at_start = r.menu_at_start;
+  auto& menu_host = r.menu_host;
+  auto& menu_sounds = r.menu_sounds;
+  auto& mouse = r.mouse;
+  auto& next_map = r.next_map;
+  auto& on_title = r.on_title;
+  auto& paused_before_menu = r.paused_before_menu;
+  auto& picture = r.picture;
+  auto& play_ask = r.play_ask;
+  auto& playback = r.playback;
+  auto& px_per_unit = r.px_per_unit;
+  auto& queue = r.queue;
+  auto& remote = r.remote;
+  auto& synth = r.synth;
+  auto& world = r.world;
+  auto& end_bench = r.end_bench;
+  auto& heard = r.heard;
+  auto& load_listen_world = r.load_listen_world;
+  auto& save_settings = r.save_settings;
+  auto& start_attract = r.start_attract;
+  auto& demo_before = f.demo_before;
+  auto& joined_before = f.joined_before;
+  auto& map_before = f.map_before;
+  auto& t = f.t;
+  auto& wall = f.wall;
+  auto& was_open = f.was_open;
+  auto& watched = f.watched;
+  {
+    using ge::platform::Key;
+    ge::ui::MenuInput mi;
+    if (!con_keys.held && was_open) {
+      // the browser's filters, the quit box's Y and N, the screenshots page's O (show in Finder)
+      ge::platform::menu_keys(input, "efmnopy", mi);
+      if (mouse.pointer()) {  // a held pointer is frozen: the menu then reads only the keys
+        mi.pointer_x = input.pointer_x * px_per_unit;
+        mi.pointer_y = input.pointer_y * px_per_unit;
+        mi.pointer_moved = mi.pointer_x != last_pointer.x || mi.pointer_y != last_pointer.y;
+        last_pointer = {mi.pointer_x, mi.pointer_y};
+        mi.click = held.mouse.buttons.went_up(0);
+        mi.pointer_held = held.mouse.buttons.down(0);  // the setup page's figure turned
+      }
+    }
+    menu_host.server = cl::listen_settings(listen, base.game);
+    menu_host.in_level = (listen.server || remote.active) && !attract;  // ESCAPE's in-game page
+    menu_host.escape_held = ge::input::key_held(held, ge::input::key::escape);  // held: the menu
+    cl::screens_frame(game_cvars.screens,  // F1: the layout; ESCAPE puts it away first
+                      ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0,
+                      menu_host.screen_up, picture.view_size, !con_keys.held, &controls);
+    // A benchmark's Escape stops the run (below) and opens nothing.
+    const bool opening =
+        (!con_keys.held && !was_open && (!bench.active || watched) && input.tapped(Key::escape)) ||
+        (!first_pictures.valid() && std::exchange(menu_at_start, false) &&
+         !remote.active);  // a server joined meanwhile: its level, no menu
+    const bool load_menu = cl::keep_autosave(listen, files);  // Quake II's; a death's ask
+    if (opening || load_menu || game_menu.toggling())         // the slots' lines read again
+      menu_host.saves = cl::save_slot_labels(
+          files, shooters_edge::menu::slot_names(shooters_edge::menu::table_of(menu_host)));
+    game_menu.update(mi, opening, menu_host, wall);
+    if (load_menu) game_menu.show(menu_host, "load");
+    if (watched && !attract && !was_open &&
+        game_menu.open()) {  // (Escape or `togglemenu`): held behind it
+      paused_before_menu = playback.paused;
+      playback.paused = true;
+    }
+    cl::keys_to_menu(game_menu, menu_host, queue, held);  // CUSTOMIZE CONTROLS' key
+    // The clicks (and a mod's own menus' sounds), from the game's recordings, at its volume.
+    synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
+    cl::play_menu_frame(menu_sounds, game_menu, adapter, files, cl::kDemoVolume);
+    if (std::string demo = game_menu.take_demo(); !demo.empty()) {  // DEMOS: checked, played
+      bench_ask = std::move(demo);
+      play_ask = true;
+    }
+    if (was_open && !game_menu.open()) {
+      if (watched && !attract) playback.paused = paused_before_menu;  // the demo plays on
+      if (std::exchange(attract_waits, false) && next_map.empty() && !listen.map && !bench.active)
+        start_attract();
+      save_settings();   // what the menu changed is kept
+      on_title = false;  // the title's menu closed: the map is played (once it has loaded)
+      // A setting the world reads once (the enhanced textures and skins, the rebaked light, the
+      // bloom) changed: the world made again behind the window, the old one drawn meanwhile.
+      if (world && listen.server != nullptr && listen.map && cl::world_stale(*world))
+        load_listen_world(t);
+    }
+  }
+  // Something else asked for while a played demo is up (a map, a save, a game folder, a server,
+  // another demo): the demo stops (a title demo about to start is not started).
+  const cl::AskedElsewhere elsewhere_ask{next_map != map_before, !load_ask.empty(),
+                                         !folder_ask.empty(), remote.active && !joined_before,
+                                         bench_ask != demo_before};
+  if (cl::menu_gives_way(elsewhere_ask, attract_asked, game_menu.in_servers())) game_menu.hide();
+  if (watched && cl::demo_gives_way(elsewhere_ask)) {
+    bench.quit_after = false;  // `-playdemo`'s window stays for what was asked
+    if (!end_bench("the player asked for something else", t, true)) return exit_with(1);
+    game_menu.hide();
+  }
+  if (attract_asked && !bench.active && cl::demo_gives_way(elsewhere_ask)) {
+    if (bench_ask == demo_before) bench_ask.clear();  // another demo asked for plays instead
+    attract_asked = false;
+    play_ask = !bench_ask.empty();
+    if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
+  }
+  return kGoOn;
+}
+
+}  // namespace shooters_edge::client::detail::main_window

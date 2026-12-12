@@ -201,7 +201,7 @@ const gl::LabSpec kSpec{
     "common one, and does each mission-pack hit shine in its own colour?",
     {{"width", "480", "a panel's width, px (its height is 9/16 of it)"},
      {"settle", "3", "frames averaged a still (the march's jitter)"}},
-    "--width=128 --settle=1",
+    "off",  // no smoke run: tests/shooters_edge_weapon_fx_test.cpp holds what it checks
     run,
 };
 GE_LAB(kSpec);

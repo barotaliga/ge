@@ -1,5 +1,5 @@
-# Every tests/<topic>_test.cpp becomes its own executable and CTest case.
-# New test file = new topic; nothing to register by hand.
+# Every tests/<topic>_test.cpp is its own CTest case, run from its module's executable
+# (tests_<group>, ge_test_group below). New test file = new topic; nothing to register by hand.
 file(GLOB GE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp)
 ge_without_off_modules(GE_TEST_SOURCES)  # a module left out takes its tests with it
 # A test links the libraries its includes reach (cmake/TestLinks.cmake) among the engine's exported
@@ -28,8 +28,30 @@ target_compile_definitions(ge_test_main PRIVATE GE_SOURCE_DIR="${PROJECT_SOURCE_
 # game's rules packages) and finds their packages under GE_MOD_DIR.
 include(${PROJECT_SOURCE_DIR}/cmake/Mods.cmake)
 include(${PROJECT_SOURCE_DIR}/cmake/TestLinks.cmake)
-# What each test was given, one line a test: build/<preset>/test-links.txt.
+# What each test was given, one line a test: build/<preset>/test-links.txt; the executable that
+# holds it: build/<preset>/test-groups.txt ("<topic>_test tests_<group>").
 file(WRITE ${PROJECT_BINARY_DIR}/test-links.txt "")
+file(WRITE ${PROJECT_BINARY_DIR}/test-groups.txt "")
+set(GE_TEST_GROUPS)
+set(GE_TEST_GROUP_MODS)
+set(GE_TEST_GROUP_NATIVE)
+# The executable a test file joins: its module, the name's first word (core_math_test: core), with
+# Shooter's Edge's and Fall Line's tests by their part (shooters_edge_q3_*: shooters_edge_q3; the
+# rest shooters_edge; fall_line). The test that links a mod in ahead of time has its own.
+function(ge_test_group out name)
+  if(name STREQUAL "mod_linked_test")
+    set(${out} mod_linked PARENT_SCOPE)
+  elseif(name MATCHES "^shooters_edge_(q1|q2|q3|qw)_")
+    set(${out} shooters_edge_${CMAKE_MATCH_1} PARENT_SCOPE)
+  elseif(name MATCHES "^shooters_edge_")
+    set(${out} shooters_edge PARENT_SCOPE)
+  elseif(name MATCHES "^fall_line_")
+    set(${out} fall_line PARENT_SCOPE)
+  else()
+    string(REGEX REPLACE "_.*" "" first "${name}")
+    set(${out} ${first} PARENT_SCOPE)
+  endif()
+endfunction()
 ge_add_mod(ge_test_mod_abi_two NAME abi-two VERSION 1.0.0 GAME shooters_edge GAME_API 1
   SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/mod_abi_two_fixture.cpp
   INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games)
@@ -157,24 +179,43 @@ foreach(src ${GE_TEST_SOURCES})
   if(missing_app)
     continue()
   endif()
-  add_executable(${name} ${src} $<TARGET_OBJECTS:ge_test_main>)
+  # ONE EXECUTABLE A MODULE: a test file joins its module's executable, tests_<group>
+  # (ge_test_group), and is its own CTest case, `tests_<group> --file=<topic>_test`, so CTest's
+  # names, -R and the properties below stay one a file while some fifty executables are linked
+  # instead of one a file (linking every file's ASan executable was most of a debug build's
+  # time and disk). What each test was given: test-links.txt; which executable holds it:
+  # test-groups.txt. A file that registers into a program-wide registry (a game, a renderer,
+  # a lab, asset data, replay logs: one of each name a program) keeps an executable of its own,
+  # tests_<topic>_test, since two files' toys of one name would meet in one program.
+  file(READ ${src} test_text)
+  if(test_text MATCHES "\nGE_(GAME|RENDERER|LAB|ASSET_DATA|REPLAY_LOGS)\\(")
+    set(group ${name})
+  else()
+    ge_test_group(group ${name})
+  endif()
   ge_test_links(links ${src} ${GE_MODULE_TARGETS} ${GE_PLUGIN_TARGETS} ${GE_GAME_TARGETS})
-  target_link_libraries(${name} PRIVATE ge_core ${links} ${extra} ${cli})
+  if(NOT group IN_LIST GE_TEST_GROUPS)
+    list(APPEND GE_TEST_GROUPS ${group})
+  endif()
+  list(APPEND GE_TEST_GROUP_SOURCES_${group} ${src})
+  list(APPEND GE_TEST_GROUP_LINKS_${group} ${links} ${extra} ${cli})
   string(REPLACE ";" " " links_text "${links}")
   file(APPEND ${PROJECT_BINARY_DIR}/test-links.txt "${name} ${links_text}\n")
-  target_compile_definitions(${name} PRIVATE GE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-  add_test(NAME ${name} COMMAND ${name})
+  file(APPEND ${PROJECT_BINARY_DIR}/test-groups.txt "${name} tests_${group}\n")
+  add_test(NAME ${name} COMMAND tests_${group} --file=${name})
   # `ge shader check` runs the build's Tint: the test of it is given the path where there is one.
   if(name STREQUAL "cli_shader_test" AND GE_TINT)
-    target_compile_definitions(${name} PRIVATE GE_TINT_PATH="${GE_TINT}")
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS GE_TINT_PATH="${GE_TINT}")
   endif()
   if(name MATCHES "mod_|rules_package")
-    add_dependencies(${name} ${GE_MOD_TARGETS})
-    target_compile_definitions(${name} PRIVATE GE_MOD_DIR="${PROJECT_BINARY_DIR}/mods")
+    list(APPEND GE_TEST_GROUP_MODS ${group})
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS
+      GE_MOD_DIR="${PROJECT_BINARY_DIR}/mods")
   endif()
   if(name STREQUAL "shooters_edge_q2_native_test" OR name STREQUAL "shooters_edge_listen_test")
-    add_dependencies(${name} ge_test_q2_native_game ge_test_q2_native_game_new)
-    target_compile_definitions(${name} PRIVATE GE_NATIVE_ROOT="${PROJECT_BINARY_DIR}/q2_native")
+    list(APPEND GE_TEST_GROUP_NATIVE ${group})
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS
+      GE_NATIVE_ROOT="${PROJECT_BINARY_DIR}/q2_native")
   endif()
   if(name MATCHES "^mountain_")
     # The generator's tests build whole maps and are the slowest cases: start them early.
@@ -200,10 +241,24 @@ foreach(src ${GE_TEST_SOURCES})
       ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
   endif()
 endforeach()
+foreach(group IN LISTS GE_TEST_GROUPS)
+  add_executable(tests_${group} ${GE_TEST_GROUP_SOURCES_${group}} $<TARGET_OBJECTS:ge_test_main>)
+  set(links ${GE_TEST_GROUP_LINKS_${group}})
+  list(REMOVE_DUPLICATES links)
+  target_link_libraries(tests_${group} PRIVATE ge_core ${links})
+  target_compile_definitions(tests_${group} PRIVATE GE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+  if(group IN_LIST GE_TEST_GROUP_MODS)
+    add_dependencies(tests_${group} ${GE_MOD_TARGETS})
+  endif()
+  if(group IN_LIST GE_TEST_GROUP_NATIVE)
+    add_dependencies(tests_${group} ge_test_q2_native_game ge_test_q2_native_game_new)
+  endif()
+endforeach()
 # The sample mod linked into its test ahead of time, as a store build links the mods it ships
-# (cmake/Mods.cmake's ge_link_mods, engine/mod/linked.hpp).
-if(TARGET mod_linked_test AND TARGET shooters_edge_mod_rocket_bounce)
-  ge_link_mods(mod_linked_test shooters_edge_mod_rocket_bounce)
+# (cmake/Mods.cmake's ge_link_mods, engine/mod/linked.hpp): that test has an executable of its
+# own (ge_test_group), so no other test runs with the mod linked in.
+if(TARGET tests_mod_linked AND TARGET shooters_edge_mod_rocket_bounce)
+  ge_link_mods(tests_mod_linked shooters_edge_mod_rocket_bounce)
 endif()
 
 # Every committed model against its stamp and its size budget, and loaded (engine/assets/

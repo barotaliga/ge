@@ -1,0 +1,247 @@
+// What the world's draw files share (world_draw.cpp, world_draw_read.cpp, world_draw_build.cpp):
+// the world's state (WorldDraw), the read's (WorldRead) and the helpers more than one calls. Not
+// part of the API: world_draw.hpp is.
+//
+// ge:summary The world's draw state and helpers shared by its files
+// ge:keywords world-draw internal world-draw-state world-read
+// ge:skill render brush shooter
+#pragma once
+
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/xray.hpp"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <numbers>
+#include <sstream>
+#include <vector>
+
+#include "assets/pcx.hpp"
+#include "brush/app/bsp_draw.hpp"
+#include "brush/app/bsp_fog.hpp"
+#include "brush/app/bsp_sky.hpp"
+#include "brush/app/bsp_views.hpp"
+#include "brush/app/draw_data.hpp"
+#include "brush/app/sky_box.hpp"
+#include "brush/app/world_rays.hpp"
+#include "brush/light_probe.hpp"
+#include "brush/map.hpp"
+#include "brush/survey.hpp"
+#include "camera/pose.hpp"
+#include "core/output.hpp"
+#include "prof/zones.hpp"
+#include "render/ao.hpp"
+#include "render/beams.hpp"
+#include "render/bloom.hpp"
+#include "render/clouds.hpp"
+#include "render/explosions.hpp"
+#include "render/far_land.hpp"
+#include "render/frame.hpp"
+#include "render/haze.hpp"
+#include "render/mirror.hpp"
+#include "render/particles.hpp"
+#include "render/post.hpp"
+#include "render/sky.hpp"
+#include "render/taa.hpp"
+#include "render/ui_pass.hpp"
+#include "render/viewmodel.hpp"
+#include "render/xray.hpp"
+#include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/client/burning.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/gpu_busy.hpp"
+#include "shooters_edge/client/picture_files.hpp"
+#include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/world_extras.hpp"
+#include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
+#include "viewmodel/light.hpp"
+
+namespace shooters_edge::client {
+
+namespace ba = ge::brush::app;
+namespace sv = shooters_edge::server;
+namespace gr = ge::render;
+
+struct WorldDraw {
+  const look::Picture* picture = nullptr;
+  bool has_map = false;
+  // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
+  // the switches as drawn, which the extras read.
+  look::Stops stops;
+  ge::classic::Switches on;
+  ba::Scene scene;
+  ba::BspDraw bsp;
+  gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
+  ba::SkyPick sky;
+  ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
+  bool dark = false;  // its sky texture is dark: the map is seen under its night (dark_sky)
+  bool grade_software = true;  // vid_ref soft as the classic grade was last made
+  ge::brush::MapFog fog;       // the map's own fog (its worldspawn's `fog` and `skyfog`)
+  double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
+  double top_y = 0;  // the map's highest point, m: the clouds stand over it
+  ge::gpu::PipelineSet pipelines;
+  gr::FrameTargets targets;
+  wgpu::Buffer uniforms;
+  gr::FrameUniforms staged{};
+  wgpu::BindGroupLayout layout;
+  ::ge::render::FrameGroup frame;  // group 0, and its parts for the passes that read few
+  // The post pass's groups: [look][the history it reads] (classic, modern; with r_scale under 1
+  // the TAA history the last resolve wrote, else the HDR target for both).
+  wgpu::BindGroup post_group[2][2];
+  // r_scale: the output's size (the window's), the scale the targets were made at, and TAA-U's
+  // resolve to the output while it is under 1 (its jitter counted by `taa_frame`).
+  uint32_t out_w = 1, out_h = 1;
+  double scale = 1;
+  gr::Taa taa;
+  uint64_t taa_frame = 0;
+  gr::Sky skypass;
+  gr::CloudPass clouds;
+  gr::Bloom bloom;
+  // The scene kept a frame for the faces' reflections (r_reflections), and the last frame's camera
+  // its march steps through.
+  gr::Ao ao;  // the contact shade (r_ao): its passes run only while it is on
+  gr::Mirror mirror;
+  // The room round the eye the reflections fall back to off the screen (r_reflections_probe):
+  // made with the map (its pipeline at load), drawn only while asked for.
+  ba::BspProbe room;
+  gr::FrameHistory history;
+  gr::Post post[2];
+  // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
+  // once on the read's thread.
+  std::vector<float> classic_grade;
+  double gamma = 1;    // the gamma the grades were last made with
+  double sharpen = 1;  // the post passes' live sharpen strength (create_post starts them at 1)
+  double hdr_white = 0, hdr_room = 1;  // the HDR the post passes were last set to (set_world_hdr)
+  double wave_clock = -1;  // the GL look's sky and ripple clock when 0 or more (else the view's)
+  look::Picture made;      // the picture as it was when the world was made
+  gr::Particles particles;
+  gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
+  gr::Beams beams;            // the arc guns' bolts (r_beams)
+  gr::Haze haze;              // the hot air behind a nail or a rocket (r_trails)
+  std::vector<Placed> kept_models;              // this frame's models less those the player hides
+  std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
+  std::vector<float> casters;  // this frame's models as world triangles, for their shadows
+  std::vector<ba::CasterBox> caster_boxes;  // and each one's box
+  // The players seen through walls while watching (demo_xray, xray.hpp): this frame's figures as
+  // world triangles, a body each.
+  gr::Xray xray;
+  std::vector<float> xray_soup;
+  std::vector<gr::XrayBody> xray_bodies;
+  std::vector<effects::Light> kept;        // this frame's lights less the kinds put out
+  std::vector<effects::Light> lit;         // and with the lights the game's own things light
+  std::vector<gr::BeamShape> beam_shapes;  // kMaxBeamDraws, built each frame
+  std::vector<gr::BeamLook> beam_looks;    // a laser's own look, beside its shape
+  std::vector<gr::BeamDraw> beam_draws;
+  // This frame's births, blasts and flames with the room's light on their smoke (light_at).
+  std::vector<gr::Particle> lit_births;
+  std::vector<gr::Blast> lit_puffs;
+  std::vector<gr::MuzzleFire> lit_flames;
+  WorldModels models;
+  std::vector<ba::Mover> movers;  // this frame's (place_brushes)
+  gr::HeldModels held;
+  bool has_held = false;
+  ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
+  std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
+  RoomEar ear;  // the room round the listener on the synth (s_acoustics)
+  bool held_fresh = true;
+  bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
+  bool from_above = false;  // the level seen from above (the live map's fly-down)
+  ge::brush::LightProbe probe;
+  WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
+  // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
+  // the modern frame; null for a map of another family.
+  WorldMaterialsPtr materials;
+  Burning burning;  // the bodies burning in lava or fuming in slime (r_burning)
+  std::vector<gr::Particle> fire_births;  // this frame's sparks off the bonfires
+  gr::UiPass ui;
+  gr::FrameRecorder rec;
+  uint32_t w = 0, h = 0;
+  // The build in steps (begin_world, then a step a frame in world_compiled): the read it is made
+  // from, the steps made, what they need and the first step's error.
+  WorldReadPtr pending;
+  int built = 0;
+  int warm_cubes = -1;  // a warm-up frame's cube budget (warm_world); -1: a frame shown
+  wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
+  std::span<const ge::viewmodel::HeldModel> weapons;
+  std::string build_error;
+};
+
+struct WorldRead {
+  look::Picture picture;  // as it was when the read began: the world is made in it
+  bool has_map = false;
+  ba::Scene scene;
+  ba::SkyPick sky;
+  ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk
+  bool dark = false;
+  double top_y = 0;
+  std::vector<uint8_t> grade_palette;
+  std::vector<float> classic_grade;  // the classic look's grade to the palette (look.hpp)
+  ge::brush::LightProbe probe;
+  ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
+  MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
+  ModelsRead models;
+  // The far land (r_farland: render/far_land.hpp), its mesh built on the read's thread.
+  const gr::FarLandKind* far_kind = nullptr;
+  gr::FarSite far_site;
+  gr::FarMesh far_mesh;
+};
+
+namespace detail::world_draw {
+
+inline ge::audio::Synth* g_ear =
+    nullptr;  // the synth every world's room is heard on (hear_worlds_on)
+
+inline const UnderEar* g_under =
+    nullptr;  // its muffle under water's settings (null: never muffled)
+
+inline double g_hdr_white = 0, g_hdr_room = 1;  // set_world_hdr's
+
+// Everything sized to the targets: made at create and again at a resize.
+inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
+  f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
+  const bool upscale = f.scale < 1;
+  f.w = upscale ? gr::taa_render_size(f.out_w, f.scale) : f.out_w;
+  f.h = upscale ? gr::taa_render_size(f.out_h, f.scale) : f.out_h;
+  f.targets = gr::create_targets(d, "shooters_edge", f.w, f.h);
+  // Group 0 with the scene the faces reflect, kept at the targets' size.
+  gr::create_mirror_targets(d, f.mirror, f.targets, f.uniforms);
+  f.frame = gr::frame_group(d, f.layout, f.uniforms, f.skypass, nullptr, nullptr, nullptr, nullptr,
+                            f.mirror.last_view);
+  f.history = {};
+  gr::bind_cloud_targets(d, f.clouds, f.targets);
+  // The bloom and the post pass read TAA's two histories at the output's size, or the HDR target.
+  wgpu::TextureView inputs[2] = {f.targets.hdr_view, f.targets.hdr_view};
+  if (upscale) {
+    gr::create_taa_targets(d, f.taa, f.targets, f.out_w, f.out_h);
+    inputs[0] = f.taa.history_views[0];
+    inputs[1] = f.taa.history_views[1];
+  }
+  gr::create_bloom_targets(d, f.bloom, f.out_w, f.out_h, inputs);
+  for (int p = 0; p < 2; ++p)
+    for (int k = 0; k < 2; ++k)
+      f.post_group[p][k] = gr::post_group(d, f.post[p], inputs[k], f.bloom.view);
+  gr::bind_particle_targets(d, f.particles, f.targets);
+  gr::bind_explosion_targets(d, f.explosions, f.targets);
+  gr::bind_beam_targets(d, f.beams, f.targets);
+  gr::bind_haze_targets(d, f.haze, f.targets);
+  if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
+  if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, f.out_w, f.out_h);
+  if (f.extras) bind_extras_targets(d, *f.extras, f.targets);
+  if (f.ao.p_apply != 0) gr::create_ao_targets(d, f.ao, f.w, f.h, f.uniforms, f.targets.depth_view);
+}
+
+}  // namespace detail::world_draw
+
+}  // namespace shooters_edge::client

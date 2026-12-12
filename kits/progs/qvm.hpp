@@ -131,6 +131,7 @@ const char* qvm_op_name(int op);
 
 struct QvmInstr {
   uint8_t op = 0;
+  uint8_t run = 0;  // the handler the loop runs: `op`, or a fused pair's (set by the loader)
   int32_t v = 0;    // the operand (0 when the opcode has none)
   int32_t aux = 0;  // ENTER: the function's deepest operand stack; else the static depth (words)
   int32_t fn = 0;   // the function holding it, by its ENTER's index

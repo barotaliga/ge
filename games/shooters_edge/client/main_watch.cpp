@@ -1,0 +1,505 @@
+// THE FRAME OF A DEMO, A BROADCAST OR A JOINED GAME: one stage of the window's frame loop
+// (main.cpp), taken whole when a timedemo or a paced demo plays or a server is joined. Its frames
+// are read and stepped (timedemo.hpp, demo_playback.hpp), the world is made for each level it
+// enters, the eyes are rebuilt on the recorded or predicted player, and the world, the live map,
+// the HUD and the console are drawn and presented; a timedemo draws most frames offscreen.
+//
+// ge:summary One stage of the window's frame loop: a demo, a broadcast or a joined game read,
+// ge:summary stepped, drawn and presented
+// ge:keywords watch-frame demo-frame timedemo joined-game frame-loop main-stages
+// ge:skill shooter
+#include "shooters_edge/client/main_internal.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <future>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "capture/build_info.hpp"
+#include "capture/screenshot.hpp"
+#include "console/cfg.hpp"
+#include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
+#include "console/lex.hpp"
+#include "console/view.hpp"
+#include "core/output.hpp"
+#include "gpu/device.hpp"
+#include "gpu/frame_gate.hpp"
+#include "gpu/surface.hpp"
+#include "gpu/target.hpp"
+#include "hud/spinner.hpp"
+#include "input/names.hpp"
+#include "input/state.hpp"
+#include "net/voice_codec.hpp"
+#include "platform/audio.hpp"
+#include "platform/devices.hpp"
+#include "platform/menu_keys.hpp"
+#include "platform/pacing.hpp"
+#include "platform/reveal.hpp"
+#include "platform/window.hpp"
+#include "play/session_flags.hpp"
+#include "play/window_output.hpp"
+#include "render/gpu_debug.hpp"
+#include "shooters_edge/client/args.hpp"
+#include "shooters_edge/client/bot_client.hpp"
+#include "shooters_edge/client/cinematic.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/coop_mode.hpp"
+#include "shooters_edge/client/corners.hpp"
+#include "shooters_edge/client/crash_note.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/demo_check.hpp"
+#include "shooters_edge/client/demo_eyes.hpp"
+#include "shooters_edge/client/demo_free_look.hpp"
+#include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_pack.hpp"
+#include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/entity_debug.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/game_start.hpp"
+#include "shooters_edge/client/gpu_debug.hpp"
+#include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/home_preset.hpp"
+#include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
+#include "shooters_edge/client/install_ask.hpp"
+#include "shooters_edge/client/install_configs.hpp"
+#include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/late_start.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/listen_sound.hpp"
+#include "shooters_edge/client/lobby_console.hpp"
+#include "shooters_edge/client/manual.hpp"
+#include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_sounds.hpp"
+#include "shooters_edge/client/place_names.hpp"
+#include "shooters_edge/client/place_seen.hpp"
+#include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/remix_video.hpp"
+#include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/title.hpp"
+#include "shooters_edge/client/trouble_icons.hpp"
+#include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/view_from.hpp"
+#include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/hud/lobby_page.hpp"
+#include "shooters_edge/livemap/watch.hpp"
+#include "shooters_edge/menu/classic_console.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/level_screens.hpp"
+#include "shooters_edge/menu/lobby_screen.hpp"
+#include "shooters_edge/net/game_browse.hpp"
+#include "shooters_edge/net/game_commands.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
+#include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/server/words.hpp"
+#include "shooters_edge/view/weapons.hpp"
+#include "ui/console.hpp"
+#include "ui/console_keys.hpp"
+#include "ui/draw.hpp"
+
+namespace shooters_edge::client::detail::main_window {
+namespace {
+namespace out = ge::core::output;
+namespace cl = shooters_edge::client;
+namespace se = shooters_edge::hud;
+namespace sn = shooters_edge::net;
+namespace slm = shooters_edge::livemap;
+namespace sp = shooters_edge::profiles;
+}  // namespace
+
+FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
+  auto& console = r.console;
+  auto& files = r.files;
+  auto& places = r.places;
+  auto& surface = r.surface;
+  auto& device = r.device;
+  auto& demo_world = r.demo_world;
+  auto& bench_folder = r.bench_folder;
+  auto& voice = r.voice;
+  auto& tv_watch = r.tv_watch;
+  auto& remix = r.remix;
+  auto& locs_fetched = r.locs_fetched;
+  auto& live_map = r.live_map;
+  auto& input = r.input;
+  auto& hud = r.hud;
+  auto& hearing = r.hearing;
+  auto& gpu_debug = r.gpu_debug;
+  auto& free_art = r.free_art;
+  auto& demo_level_t = r.demo_level_t;
+  auto& demo_hold = r.demo_hold;
+  auto& classic_art = r.classic_art;
+  auto& bench_off = r.bench_off;
+  auto& bench_models = r.bench_models;
+  auto& bench_in_flight = r.bench_in_flight;
+  auto& bench_fx_state = r.bench_fx_state;
+  auto& bench_fx = r.bench_fx;
+  auto& bench_demo_fx = r.bench_demo_fx;
+  auto& attract = r.attract;
+  auto& adapter = r.adapter;
+  auto& world = r.world;
+  auto& win = r.win;
+  auto& weapons = r.weapons;
+  auto& view_settings = r.view_settings;
+  auto& view_from = r.view_from;
+  auto& told = r.told;
+  auto& synth = r.synth;
+  auto& stride_cvars = r.stride_cvars;
+  auto& shown = r.shown;
+  auto& shots = r.shots;
+  auto& shot_copy = r.shot_copy;
+  auto& screen_graph = r.screen_graph;
+  auto& render_words = r.render_words;
+  auto& remote = r.remote;
+  auto& quit = r.quit;
+  auto& px_per_unit = r.px_per_unit;
+  auto& presented = r.presented;
+  auto& playback = r.playback;
+  auto& place_seen = r.place_seen;
+  auto& picture = r.picture;
+  auto& pacing = r.pacing;
+  auto& overlay = r.overlay;
+  auto& music = r.music;
+  auto& mouse = r.mouse;
+  auto& kDemoSettle = r.kDemoSettle;
+  auto& in_hand = r.in_hand;
+  auto& held_fire = r.held_fire;
+  auto& held = r.held;
+  auto& w = r.w;
+  auto& h = r.h;
+  auto& game_start = r.game_start;
+  auto& game_menu = r.game_menu;
+  auto& game_cvars = r.game_cvars;
+  auto& free_look = r.free_look;
+  auto& frame_gpu_ms = r.frame_gpu_ms;
+  auto& error = r.error;
+  auto& demo_shown = r.demo_shown;
+  auto& demo_load = r.demo_load;
+  auto& demo_eyes = r.demo_eyes;
+  auto& controls = r.controls;
+  auto& con_view = r.con_view;
+  auto& con_look = r.con_look;
+  auto& chat = r.chat;
+  auto& camera_cvars = r.camera_cvars;
+  auto& board_view = r.board_view;
+  auto& bench_shown_ns = r.bench_shown_ns;
+  auto& bench_map = r.bench_map;
+  auto& bench_ask = r.bench_ask;
+  auto& bench = r.bench;
+  auto& attract_waits = r.attract_waits;
+  auto& args = r.args;
+  auto& rebuild_world = r.rebuild_world;
+  auto& end_bench = r.end_bench;
+  auto& tell = r.tell;
+  auto& window_at = r.window_at;
+  auto& start_attract = r.start_attract;
+  auto& remix_sync = r.remix_sync;
+  auto& ready_fx = r.ready_fx;
+  auto& present_frame = r.present_frame;
+  auto& hud_look = r.hud_look;
+  auto& heard = r.heard;
+  auto& behind_movers = r.behind_movers;
+  auto& bar_chat_lines = r.bar_chat_lines;
+  auto& acquire_frame = r.acquire_frame;
+  const double t = f.t;
+  const double wall = f.wall;
+  const bool shift_look = f.shift_look;
+  const auto joined = f.joined;
+  const bool drawn_remote = f.drawn_remote;
+  std::vector<std::string> said;
+  const bool paced = bench.paced || drawn_remote;  // every frame shown, nothing timed
+  // r_lerpmove in every mode: a demo's frames and a monster's strides, a server's movers, TV.
+  playback.lerp = picture.lerp_move;
+  bench.smooth = remote.lerp = bench.lerp.strides = picture.lerp_move != 0;
+  const bool keys_free = !con_view.open() && !game_menu.open();  // else the bar's left alone
+  const int zoom = keys_free ? cl::zoom_of(cl::button_moves(controls)) : 0;  // cam_zoomspeed
+  const bool watching = !drawn_remote || sn::remote_watching(remote);  // TV, demos, spectating
+  if (const int to = slm::watch_keys(live_map, input.pressed, bench.demo.state, tv_watch.on,
+                                     keys_free && watching);
+      to >= 0)
+    bench.demo.track = playback.track = to;  // the live map's Space (livemap/watch.hpp)
+  playback.rate = drawn_remote ? 1 : slm::watch_fly_step(live_map, wall);  // the map's fly (M)
+  const cl::TimedemoStep step =
+      drawn_remote ? (joined == decltype(joined)::new_level ? cl::TimedemoStep::new_level
+                                                            : cl::TimedemoStep::frame)
+      : tv_watch.on
+          ? cl::tv_live_hold(tv_watch.live, tv_watch.client.watch,  // watched as a demo is
+                             cl::live_step(playback, bench, wall, zoom, said, error), bench)
+      : bench.paced
+          ? cl::playback_step(
+                playback, bench,
+                keys_free ? cl::PlaybackInput{input.pressed, input.pointer_x * px_per_unit,
+                                              input.pointer_y * px_per_unit,
+                                              (input.pointer_buttons & 1u) != 0, zoom}
+                          : cl::PlaybackInput{{}, playback.pointer_x, playback.pointer_y, false},
+                w, h, cl::held_dt(playback, cl::busy(demo_load), !world, wall), t, said, error)
+          : cl::timedemo_step(bench, error);
+  for (const std::string& line : said) console.print(line);
+  if (std::exchange(playback.jumped, false)) con_view.clear_notify();  // as a jump does
+  // A paced demo is drawn between its frames (demo_lerp.hpp), so it moves smoothly.
+  const cl::DemoState& ds = drawn_remote ? remote.demo.state : cl::demo_drawn(bench);
+  cl::demo_music(music, ds);     // the track its server names
+  cl::see_from(place_seen, ds);  // where it stands, looks, and what it draws
+  place_seen.map = game_cvars.screen_2d.world = bench_map ? &bench_map->bsp : nullptr;
+  // The place names the recording kept (or the server stuffed) are the ones it played with:
+  // they stand in for any file while its level lasts.
+  if (!ds.places.points.empty() &&
+      (place_seen.kept_level != ds.levels || place_seen.kept_count != ds.places.points.size())) {
+    place_seen.kept_level = ds.levels;
+    place_seen.kept_count = ds.places.points.size();
+    places.locs = ds.places;
+    places.locs.from = "the recording";
+    places.map = ds.map;  // the level's start keeps them (map_started: the same map)
+  }
+  if (step == cl::TimedemoStep::new_level) {
+    std::vector<std::string> lines;
+    told.follow(ds.serverinfo), remix_sync();  // its server's remix: the level read from it
+    cl::cancel_load(demo_load);  // the last level's reads may hold the folder replaced here
+    const cl::SearchPath& from =
+        remix.state.on ? remix.files
+                       : cl::demo_folder(bench_folder, args.basedir, args.game, ds, files, lines);
+    for (const std::string& line : lines)  // a server joined plays from what the window has
+      if (!drawn_remote) console.print("playdemo: " + line);
+    if (locs_fetched) places.map.clear();  // the same map, with the file it just fetched
+    locs_fetched = false;
+    cl::map_started(places, adapter, from, ds.map);  // its place names, from where it played
+    bench_map = cl::load_named_map(from, ds.map, error);
+    if (!bench_map) {
+      if (!end_bench("the demo's map " + ds.map + ": " + error, t)) return exit_with(1);
+      return kNextFrame;
+    }
+    if (std::string v = cl::map_version(ds.map_checksum, bench_map->file, drawn_remote);
+        !v.empty()) {  // a server's other map drops the game; a recording's plays on
+      console.print(v);
+      if (drawn_remote) console.append("disconnect");
+    }
+    if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced))
+      return exit_with(1);
+    demo_world = true;
+    demo_level_t = t;
+    bench_models = ds.models.size();
+    bench_fx_state = cl::fx_state_for(&places);  // a new level: nothing burning
+    bench_demo_fx = {};
+    if (drawn_remote)
+      sn::remote_world(remote, &bench_map->spec.models, bench_map->spec.brushes.get(),
+                       &bench_map->bsp.map);
+    if (paced) hearing.level(ds, from, &bench_map->bsp.map, remix.heard, remix.heard_theirs());
+  } else if (step != cl::TimedemoStep::frame) {
+    const bool next = attract && step != cl::TimedemoStep::error;  // the next one, in turn
+    if (!end_bench(step == cl::TimedemoStep::error ? error : "", t, attract)) return exit_with(1);
+    // The next one, unless the menu is up: then the loop waits for it to close.
+    attract_waits = next && game_menu.open();
+    if (next && !quit && !attract_waits && start_attract()) {
+      // The next one loads under the console, as the classic games went from demo to demo.
+      console.print("Loading " + bench_ask + "...");
+      con_view.set_full(true);
+      demo_hold = true;
+    }
+    return kNextFrame;
+  }
+  // A client recording's model list may grow after its level started: the world made again
+  // (and `r_reload`'s, read from the files again).
+  if (bench_map &&
+      (ds.models.size() != bench_models || cl::remake_asked(playback, render_words.reload_asked) ||
+       cl::figures_due(world.get(), demo_load, ds))) {
+    const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
+    if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced, true))
+      return exit_with(1);
+    bench_models = ds.models.size();
+  }
+  if (cl::busy(demo_load) && !cl::step_demo_world(demo_load, window_at(t), false, world))
+    return exit_with(1);
+  if (paced) {  // what the frames read carried: heard, and its lines shown
+    synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
+    std::vector<std::string> lines;
+    std::vector<bool> chat_lines;  // which are chat (cl_chat_notify, scr_chathud)
+    cl::DemoHeard joined_heard;    // a game joined: what its frames read carried (remote_step)
+    if (drawn_remote) joined_heard = {ds.started, ds.stopped, ds.voice, ds.prints, ds.centre};
+    cl::hear_fx(bench_fx, (drawn_remote ? joined_heard : bench.heard).started);  // r_shells
+    if (hearing.frame(ds, drawn_remote ? joined_heard : bench.heard, static_cast<float>(wall),
+                      lines, hud.centre, &chat_lines))
+      hud.centre_until = t + picture.centre_time;  // scr_centertime
+    for (size_t i = 0; i < lines.size(); ++i) tell(lines[i], t, chat_lines[i]);
+    voice.frame(remix, cl::demo_voice_standing(ds, voice.clock));  // cr_announcer, cr_awards
+  }
+  // No level of the demo's yet: the last frame stays (a joined game's world is its own).
+  if (!world || (!drawn_remote && !demo_world)) return kNextFrame;
+  // Bob, roll and kick rebuilt on the recorded eye; a game joined by its prediction.
+  cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
+  cl::DemoBody body;
+  if (drawn_remote && remote.predicted) {
+    body.known = true;
+    body.velocity = remote.ahead.velocity;
+    body.on_ground = remote.ahead.ground >= 0;
+  }
+  const cl::DemoState& ds_read = drawn_remote ? remote.demo.state : bench.demo.state;
+  const ge::shooter::BrushModel* ground =
+      bench_map && !bench_map->spec.models.empty() ? &bench_map->spec.models[0] : nullptr;
+  cl::third_person_eyes(playback, !drawn_remote || sn::remote_watching(remote), demo_eyes);
+  ge::render::FrameView view = cl::demo_eyes_view(
+      ds, ds_read, demo_eyes, shown.row, ground, body,
+      cl::screens_demo_fov_y(game_cvars.screens, ds, camera_cvars.fov, !drawn_remote, w, h,
+                             shown.row.fov_y),  // fov, as on a map played here
+      drawn_remote      ? t
+      : bench.clock < 0 ? ds.time
+                        : bench.clock,
+      drawn_remote ? t : playback.fx_t);
+  const bool was_free = free_look.held;  // SHIFT lets go of the player and takes him back
+  cl::free_look_step(free_look, shift_look && mouse.held, held.mouse.dx, held.mouse.dy, controls);
+  if (free_look.held != was_free)
+    cl::spectate_event(console, free_look.held ? "f_freeflyspectate" : "f_trackspectate");
+  cl::free_look_apply(free_look, view);
+  const double own_behind =  // cam_chase: the player's own view from behind him
+      demo_eyes.behind > 0
+          ? 0
+          : cl::third_person_view(game_cvars.session, view, ground,
+                                  behind_movers(bench_map ? &bench_map->spec.models : nullptr));
+  bench_demo_fx.draw_own = demo_eyes.behind > 0 || own_behind > cl::kOwnFigureUnits;
+  bench_demo_fx.own_alpha = demo_eyes.behind > 0 ? 1 : float(cl::own_figure_alpha(own_behind));
+  view.frame = static_cast<uint64_t>(presented);
+  cl::from_above(*world,
+                 watching && slm::watch_fly_view(live_map, view, w, h, playback.bar_bottom_px));
+  overlay.begin(w, h);
+  if (watching && bench_map)  // the live map under the HUD: watching, never playing
+    slm::watch_frame(live_map, bench_folder.path ? *bench_folder.path : files, bench_map->file, ds,
+                     overlay, w, h, playback.bar_bottom_px);
+  se::Status hud_status = cl::demo_status(ds, t);
+  if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
+  if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
+  if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
+  cl::overlay_frame(cl::game_hud(hud, *adapter.game), ds_read, places,
+                    !drawn_remote || sn::remote_team_overlay_allowed(remote),
+                    !drawn_remote || sn::remote_watching(remote));
+  cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
+      game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
+      sn::remote_unanswered(remote), t, w, h,
+      t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(),
+      cl::shown_crosshair(hud));  // a game's own bar: its crosshair as on a map played here
+  if (own_bar == nullptr)         // the HUD as on a map played here (scr_draw2d, scr_timegraph)
+    playback.bar_bottom_px =
+        cl::draw_status_2d(overlay, hud, hud_status, cl::hud_art_of(files, classic_art, free_art),
+                           hud_look(), game_cvars.screen_2d, screen_graph, t, w, h);
+  else
+    bar_chat_lines(*own_bar, hud_status);
+  cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
+                           board_view, se::status_bar_unit(hud),
+                           cl::shows_scores(game_cvars.screen_2d), win.level_stats);
+  if (bench.active && bench.paced && !attract && !game_menu.open())  // none on a game joined
+    cl::playback_draw(overlay, playback, bench, w, h, t);
+  cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(nullptr, t),
+                   drawn_remote ? sn::remote_net(remote) : nullptr);
+  cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art), pacing.times,
+                         win.show_turtle, sn::remote_net_trouble(remote));
+  voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
+  if (paced) {                // a demo watched or a game joined: the menu and the console over it
+    game_menu.draw(overlay, w, h, t);
+    con_view.frame(wall);
+    cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+  }
+  // Every frame is drawn, but only one in kBenchShowNs is shown, the rest offscreen in the
+  // surface's format: a window's present waits for the display (macOS's compositor hands an
+  // image back once a refresh), so a rate timed through it is the display's, offscreen ours.
+  const uint64_t frame_ns = ge::platform::now_ns();
+  wgpu::TextureView target;
+  const bool show = paced || frame_ns - bench_shown_ns >= kBenchShowNs;
+  if (show) target = paced ? acquire_frame() : surface.acquire(*device);
+  if (target) {
+    bench_shown_ns = frame_ns;
+  } else {
+    if (bench_off.width != static_cast<uint32_t>(w) || bench_off.height != static_cast<uint32_t>(h))
+      bench_off = ge::gpu::create_target(*device, "benchmark frame", static_cast<uint32_t>(w),
+                                         static_cast<uint32_t>(h), surface.format());
+    target = bench_off.view;
+  }
+  // Its entities, other players and effects (its explosions, trails, hits, beams).
+  ready_fx(bench_fx_state);
+  bench_fx_state.models = &cl::world_models(*world);
+  bench_fx_state.on = slm::watch_fx(live_map, cl::fx_switches(picture));
+  const double fx_dt =  // the demo's own clock: it stands while the demo is held
+      cl::playback_fx_step(playback, !drawn_remote && bench.paced && !tv_watch.on, wall);
+  const double fx_t = playback.fx_t;
+  cl::demo_fx_step(ds, bench_demo_fx, bench_map.get(), view, bench_fx_state, fx_t, fx_dt, bench_fx);
+  bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
+  // See-through liquids on a joined server where its `watervis` allows; a demo always may.
+  bench_fx.see_through = !drawn_remote || shooters_edge::look::watervis_allowed(ds.serverinfo);
+  // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
+  in_hand.show = drawn_remote ? cl::quick_show(controls.quick, cl::demo_status(ds, t), t) : -1;
+  in_hand.recording = watching;  // r_viewmodel_lastfired
+  auto hand =
+      cl::step_demo_held(ds, in_hand, view_settings, weapons, view, fx_t, fx_dt, &demo_eyes);
+  if (drawn_remote) cl::quick_hand(controls.quick, hand);
+  // The hand's flash lit, its fire and cases, as on a map played here (r_muzzleflash...).
+  cl::hand_fx(bench_fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
+              bench_fx);
+  view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
+  auto* gun =
+      (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0 ? nullptr : &hand;
+  cl::apply_view_from(view_from, view, std::string(adapter.game->id) + " " + ds.map);
+  cl::draw_world(*device, *world, view, bench_fx, gun, fx_dt, overlay, target);
+  frame_gpu_ms = cl::after_world_frame(*world, gpu_debug.watch, game_menu.quality_auto(), wall,
+                                       console, w, h);  // as on a map played here
+  if (!paced && bench.skip == 0) cl::record_span(*world, bench.passes);
+  if (bench_shown_ns == frame_ns) {
+    shot_copy.frame(*device, surface.frame_target(), shots, console);
+    if (paced) {
+      present_frame();
+    } else {
+      surface.present();  // a timedemo's shown frame: unpaced, untimed
+    }
+  }
+  if (paced) {  // playback: every frame shown, nothing timed
+    if (demo_world && t - demo_level_t >= kDemoSettle) {
+      demo_shown = true;
+      if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
+    }
+    ++presented;
+    return kNextFrame;
+  }
+  // At most one frame in flight (a swap chain of two): the GPU's time is in the frame rate.
+  const wgpu::Future done = device->queue.OnSubmittedWorkDone(
+      wgpu::CallbackMode::WaitAnyOnly, [](wgpu::QueueWorkDoneStatus, wgpu::StringView) {});
+  if (bench_in_flight.id != 0) ge::gpu::wait(*device, bench_in_flight);
+  bench_in_flight = done;
+  cl::timedemo_mark(bench, ge::platform::now_ns());
+  ++presented;
+  return kNextFrame;
+}
+
+}  // namespace shooters_edge::client::detail::main_window

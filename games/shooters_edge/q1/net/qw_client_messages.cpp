@@ -190,9 +190,10 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
   const uint8_t* kept = data;  // what a recording keeps: through the node, with the entities added
   size_t kept_size = size;
   const auto recorded = [&] {
-    if (c.record) record_packet(*c.record, c.now, {kept, at}, {kept, kept_size}, messages);
+    if (c.record) c.record->on_packet(*c.record, c.now, {kept, at}, {kept, kept_size}, messages);
     if (c.level_recorder)
-      record_packet(*c.level_recorder, c.now, {kept, at}, {kept, kept_size}, messages);
+      c.level_recorder->on_packet(*c.level_recorder, c.now, {kept, at}, {kept, kept_size},
+                                  messages);
   };
   while (remaining(r) > 0 && c.stage != ClientStage::dropped) {
     const size_t from = r.at;
@@ -243,11 +244,11 @@ void speak(QwClientEnd& c, int samples) {
   const bool talking =
       c.cfg.live_mic ? c.mic_talking : c.cfg.talk != nullptr && c.cfg.talk(c.tick, c.cfg.seed);
   std::vector<float> said;  // the samples cut this tick
-  cl::voice_out_said(c.mic_in, c.speech, c.speech_at, c.cfg.live_mic, talking, samples, said);
+  voice_out_said(c.mic_in, c.speech, c.speech_at, c.cfg.live_mic, talking, samples, said);
   ClcMsg m;
   m.id = clc::voice;
-  m.gen = cl::kVoiceOpus << 4;
-  const int frames = cl::voice_out_cut(c.voice, said, talking, m.data, m.seq);
+  m.gen = kVoiceOpus << 4;
+  const int frames = voice_out_cut(c.voice, said, talking, m.data, m.seq);
   if (frames == 0) return;
   c.voice_sent += frames;
   uint8_t buf[kMaxMsgLen];
@@ -256,7 +257,7 @@ void speak(QwClientEnd& c, int samples) {
   if (w.overflow) return;
   // Unreliable, like a move: a frame late is a frame lost.
   c.voice_out.insert(c.voice_out.end(), buf, buf + w.size);
-  if (c.record && c.playernum >= 0) record_own_voice(*c.record, c.playernum, m);
+  if (c.record && c.playernum >= 0) c.record->on_own_voice(*c.record, c.playernum, m);
 }
 
 // From this machine: the loopback, or the client's own address (any port).

@@ -65,7 +65,5 @@ int best_of(const WeaponChoice& w, const hud::Status& s);
 void choice_moves(WeaponChoice& w, const hud::Status& s, ge::shooter::Moves& m);
 // The deathmatch mode of the server joined (`joined`, its server info), else of the listen server.
 int deathmatch_now(const DemoState* joined, const Listen& l);
-// The list back to the shotgun and the melee weapon (a new map or server).
-void reset_choice(WeaponChoice& w);
 
 }  // namespace shooters_edge::client

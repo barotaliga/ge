@@ -54,6 +54,7 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/view/weapons.hpp"
@@ -698,7 +699,7 @@ TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
 TEST(a_games_menu_modes_and_hud_are_its_own) {
   const cl::GameAdapter& a = cl::qw_adapter();
   // Quake: its classic pages, both modes.
-  CHECK(&a.menu(a) == &shooters_edge::menu::classic_menu());
+  CHECK(&a.menu(a) == &shooters_edge::menu::q1_menu());
   const cl::GameModes m = a.modes(a);
   CHECK(m.single && m.multi);
   // A game's own table builds its own pages: one with no campaign has no SINGLE PLAYER.

@@ -48,6 +48,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/level_screens.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
+#include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -204,7 +205,10 @@ struct Game {
     server.set("deathmatch", "1", ge::console::Source::local);
     server.set("fraglimit", "20", ge::console::Source::local);
     server.set("timelimit", "15", ge::console::Source::local);
-    host = {.console = &con, .server = &server, .maps = {"start", "e1m1", "dm6", "arena"}};
+    host = {.console = &con,
+            .server = &server,
+            .maps = {"start", "e1m1", "dm6", "arena"},
+            .table = &menu.set_table(sm::q1_menu())};  // Quake's pages: its quit box, episodes
     menu.set_game("/games/classic");  // a game loaded (SELECT GAME), no install there
     host.saves.assign(sm::kSaveSlots, {});
     host.saves[0] = "the lower hall, kills 4/31";

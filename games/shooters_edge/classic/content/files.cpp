@@ -501,13 +501,25 @@ std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path) {
     return true;
   };
   if (path.vfs.sources.empty()) return {};
-  // The base game's folder: the first mounted.
-  const std::string& game = path.vfs.sources.front().game;
+  // The base game's folder: the one named as the profile's base (`id1`, any case), else the first
+  // mounted. Not simply the first: with the base game played as itself, the bundled client's
+  // folder (`qw`) is mounted before it and holds no numbered packs.
+  const auto folded = [](std::string_view t) {
+    std::string out(t);
+    for (char& c : out) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+    return out;
+  };
+  std::string game = path.vfs.sources.front().game;
+  for (const ge::vfs::Source& s : path.vfs.sources)
+    if (folded(fs::path(s.game).filename().string()) == folded(p.base_dir)) {
+      game = s.game;
+      break;
+    }
   std::vector<std::span<const uint8_t>> out;
   bool first = false;  // its first pack among them
   std::span<const uint8_t> zip;
   for (const ge::vfs::Source& s : path.vfs.sources) {
-    if (s.game != game) break;
+    if (s.game != game) continue;
     const std::string n = name_of(s.path);
     if (s.kind == ge::vfs::SourceKind::pack && numbered(n)) {
       out.emplace_back(s.bytes);

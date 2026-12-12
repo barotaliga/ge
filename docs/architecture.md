@@ -215,7 +215,7 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
 - **`porting/`**: the WORKING area, deleted when porting ends (`AGENTS.md` § The working
   area): the porting guide and map, and the generators of the golden tables. Nothing
   outside it includes or names anything in it but the `make golden` targets.
-- **`tests/`**: one executable per topic.
+- **`tests/`**: one file and one CTest case per topic, one executable per module (`tests_<group>`).
 
 A new game would sit beside `games/fall_line` and link the plugins it shares with it.
 Fall Line's needs decide WHAT is built (G4); § Plugins decides WHERE it goes (G8).

@@ -25,6 +25,7 @@ namespace shooters_edge::menu {
 class GamesPage;
 class ServersPage;
 class DemosPage;
+struct ClassicPages;
 
 struct OwnLookFrame {
   int width = 0, height = 0;  // the window, px
@@ -35,7 +36,8 @@ struct OwnLookFrame {
 
 struct OwnLook {
   // The look's pictures read through `find`; null when the files do not carry them (the menu
-  // keeps the engine's look).
+  // keeps the engine's look). A null hook: the look draws in the classic set's own pictures
+  // (`classic` below), the menu's classic look with the game's own places.
   std::shared_ptr<const void> (*load)(const FindFile& find);
   // The page up drawn from what `load` returned; `hits` filled index for index with the page's
   // items (an empty box: a row not drawn).
@@ -57,6 +59,10 @@ struct OwnLook {
   // DEMOS drawn whole by the look the same way (`DemosPage::set_boxes`). May be null.
   void (*demos)(const void* art, ge::ui::DrawList& list, DemosPage& page,
                 const OwnLookFrame& frame) = nullptr;
+  // A look in the classic set's pictures (classic_art.hpp, read by the menu): the game's pages in
+  // their own places (classic_view.hpp's `ClassicPages`), a page it does not place in the shared
+  // classic layout. Null for a look with pictures of its own.
+  const ClassicPages* classic = nullptr;
 };
 
 }  // namespace shooters_edge::menu

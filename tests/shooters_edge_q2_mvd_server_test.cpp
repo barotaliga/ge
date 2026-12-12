@@ -492,7 +492,7 @@ TEST(a_recording_stops_at_its_size_and_at_its_length) {
 TEST(a_closed_recording_is_packed_for_the_demo_master_and_answered_once) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_q2_mvd_server_test_master";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   cn::Q2MvdConfig cfg;
   cfg.enable = 1;
   cfg.demos = dir.string();
@@ -506,9 +506,14 @@ TEST(a_closed_recording_is_packed_for_the_demo_master_and_answered_once) {
   CHECK_MSG(path == (dir / "duel.ged").string(), path);
   std::string again;
   CHECK(!shooters_edge::client::demo_done_take(r->server.mvd.done, again));  // once
-  std::ifstream f(path, std::ios::binary);
-  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), {});
+  std::vector<uint8_t> bytes;
+  {
+    // Closed before the folder goes: Windows refuses to remove a file that is still open.
+    std::ifstream f(path, std::ios::binary);
+    bytes.assign(std::istreambuf_iterator<char>(f), {});
+  }
   std::string error;
   CHECK_MSG(ge::hub::upload_whole(bytes, error), error);
-  std::filesystem::remove_all(dir);
+  r.reset();  // the server and its recorder let go of the folder too
+  ge::test::clear_dir(dir);
 }

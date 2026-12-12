@@ -22,7 +22,6 @@
 #include "shooter/usercmd.hpp"
 #include "shooters_edge/classic/protocol/lag_turn.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
-#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_mapsum.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
@@ -31,8 +30,6 @@
 namespace shooters_edge::net {
 // Through the node, the classic packet with nothing to carry goes at most this often (s).
 constexpr double kQuietClassicS = 0.05;
-
-namespace cl = shooters_edge::client;
 
 namespace pg = ge::progs;
 

@@ -369,7 +369,8 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
   main_ = build_menu(*table_, select_game_, packs_);
   // The game's own look, its pictures read from the same files.
   own_art_.reset();
-  if (const OwnLook* own = game_table(*table_).look; own != nullptr && files != nullptr)
+  if (const OwnLook* own = game_table(*table_).look;
+      own != nullptr && own->load != nullptr && files != nullptr)
     own_art_ = own->load([files](std::string_view path, std::vector<uint8_t>& store) {
       const ge::vfs::FileRef* f = ge::vfs::find(*files, path);
       if (f == nullptr || !ge::vfs::read(*files, *f, &store, nullptr)) store.clear();
@@ -759,22 +760,24 @@ void GameMenu::dress_quit(const Host& host) {
   const bool was = quit_up_;
   quit_up_ = up;
   if (quit == nullptr || !up || was) return;
-  // Quake's own box once a game's files are loaded in its own look; the shell's question else.
-  const bool joke = classic() && &game_table(*table_) == &classic_menu() && host.files != nullptr;
+  // The game's own box (Quake's jokes) once its files are loaded in its own look; the shell's
+  // question else.
+  const std::span<const QuitJoke> jokes = game_table(*table_).quit_jokes;
+  const bool joke = classic() && !jokes.empty() && host.files != nullptr;
   if (joke) {
     if (quit_seed_ == 0)
       quit_seed_ =
           static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count() | 1);
     ge::core::Rng rng = ge::core::make_rng(quit_seed_);
-    quit_joke_ = ge::core::int_in(rng, 0, static_cast<int32_t>(kQuitJokes) - 1);
+    quit_joke_ = ge::core::int_in(rng, 0, static_cast<int32_t>(jokes.size()) - 1);
     quit_seed_ = rng.a;
   } else {
     quit_joke_ = -1;
   }
   if (ui::Item* ask = quit->find("ask")) {
     std::string text;
-    if (quit_joke_ >= 0) {
-      for (const std::string_view line : quit_joke(static_cast<size_t>(quit_joke_)))
+    if (quit_joke_ >= 0 && static_cast<size_t>(quit_joke_) < jokes.size()) {
+      for (const std::string_view line : jokes[static_cast<size_t>(quit_joke_)])
         text += (text.empty() ? "" : "\n") + std::string(line);
     } else if (const Entry* e = find_entry("quit", "ask", *table_)) {
       text = e->text;
@@ -1128,7 +1131,9 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
       shown_page_ = main_.top().id;
       shown_at_ = t;
     }
-    if (const ClassicPages* own_pages = game_table(*table_).classic_pages; own_pages != nullptr) {
+    const OwnLook* look = game_table(*table_).look;
+    if (const ClassicPages* own_pages = look != nullptr ? look->classic : nullptr;
+        own_pages != nullptr) {
       const ge::console::Cvar* ref = con_ != nullptr ? con_->cvars().find("vid_ref") : nullptr;
       const ClassicPageFrame frame{width, height, t, t - shown_at_,
                                    ref != nullptr && ref->value == "soft"};

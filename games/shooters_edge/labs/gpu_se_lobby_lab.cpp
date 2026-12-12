@@ -296,7 +296,7 @@ const gl::LabSpec kSpec{
      {"models", "games/shooters_edge/content/models/view", "the held weapons' folder"},
      {"pack", "",
       "the player's classic pack (release zip, folder or pak0.pak) for the pack-* shots"}},
-    "--size=480,270",
+    "off",  // no smoke run: tests/shooters_edge_lobby_test.cpp holds what it checks
     run,
 };
 GE_LAB(kSpec);

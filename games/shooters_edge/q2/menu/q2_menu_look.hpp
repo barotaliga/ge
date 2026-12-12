@@ -1,6 +1,7 @@
-// QUAKE II'S PAGES IN THEIR OWN PLACES (`MenuTable::classic_pages`): each page drawn where the
-// game stood it, in the classic set's pictures (the glyph sheet, the banners, the quit picture),
-// on the window's classic screen (classic_view.hpp) with every place measured from its middle:
+// QUAKE II'S PAGES IN THEIR OWN PLACES (its `OwnLook`, over `OwnLook::classic`): each page drawn
+// where the game stood it, in the classic set's pictures (the glyph sheet, the banners, the quit
+// picture), on the window's classic screen (classic_view.hpp) with every place measured from its
+// middle:
 //
 // - the page's banner centred, its top 110 px above the middle;
 // - a page's rows 10 px apart from its own top left: a row of the GAME and MULTIPLAYER pages and
@@ -36,10 +37,14 @@
 
 #include "shooters_edge/menu/classic_view.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/own_look.hpp"
 
 namespace shooters_edge::menu {
 
-// The hook Quake II's table hands the menu.
+// Quake II's menu look (`MenuTable::look`): no pictures of its own, its pages placed in the classic
+// set's (`OwnLook::classic`).
+const OwnLook& q2_look();
+// The pages' own places in the classic look, the hook its look hands the menu.
 const ClassicPages& q2_classic_pages();
 
 // What the pages show beside their rows, from the game's files and settings (q2_menu_fill.cpp,

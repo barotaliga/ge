@@ -123,7 +123,7 @@ struct DemoUnpacker {
 bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uint8_t>& out,
                  std::string& error);
 
-// A GAME MODULE'S OWN RECORDINGS ON THE REPLAY FILE (Quake II's: q2/client/q2_tv.hpp), its row's
+// A GAME MODULE'S OWN RECORDINGS ON THE REPLAY FILE (Quake II's: q2/net/q2_tv.hpp), its row's
 // `replay` in the client's module table: a recording it knows packed on a track of its own, and
 // its chunks unpacked back to the same bytes.
 struct ReplayChunks {

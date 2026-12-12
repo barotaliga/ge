@@ -692,7 +692,7 @@ const MenuTable& q2_menu() {
                                .game = "q2",
                                .own_figures = true,
                                .lower_words = true,
-                               .classic_pages = &q2_classic_pages(),
+                               .look = &q2_look(),
                                .fill = q2_fill};
   return table;
 }

@@ -31,6 +31,20 @@ void add_look_cvars(ge::console::Console& con, look::Picture& picture) {
                  "classic-enhance switch as set (the default)",
        .related = "r_quality r_look"},
       &picture.enhance);
+  look::bind_setting(
+      cv,
+      {.name = "r_virtual_textures",
+       .fallback = "0",
+       .flags = ge::console::kArchive,
+       .help = "Stream the map's textures a page at a time, so the enhanced textures of a big map "
+               "need only a small part of the graphics memory. Takes effect on the next map.",
+       .kind = ge::console::CvarKind::boolean,
+       .min = 0,
+       .max = 1,
+       .values = "0: every texture held whole (the default); 1: only the pages in view, sharpening "
+                 "a moment after they come into sight",
+       .related = "r_textures_upscale"},
+      &picture.virtual_textures);
   // Each dear switch's level when it is on (Stops), beside its classic-enhance switch.
   const auto level = [&](const char* name, const char* help, const char* values,
                          std::string* field) {

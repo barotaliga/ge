@@ -75,7 +75,12 @@ done; the line records what proved it, and the PR that retired it).
 2. **Measure before.** The labs' wall times from CI's `lab-times-*` artifact (or
    `labs --all --smoke --timing=t.tsv` on the release build), the area's test times
    (`ctest --preset release -R <area>` prints each), and the counts: labs, test files, TEST blocks.
-   Where M97d's coverage run exists, its list of tests whose lines are covered elsewhere.
+   The coverage run: `make test-coverage ARGS=--groups=<group>` (a Clang build in
+   `build/coverage`, about 3 GB a dozen groups; needs `libclang-rt-<n>-dev`) writes a TSV per test
+   file: the lines it reaches, the lines no other file reaches (`own_lines`), whether it guards
+   bits (golden, digest, pixel) and a verdict. A `candidate` (no own lines, no guard) is a
+   question, not a cut: read its TEST names, and keep a file that holds a published value, a
+   refusal or a fixed bug's case even when other tests reach the same lines.
 3. **Sort** every lab and test of the area into stays / goes / folds by the lists above. Write the
    list into the PR description first: a reviewer reads the list, not the diff.
 4. **Fold**: write the regression tests, then delete what they replace. Run them against a broken

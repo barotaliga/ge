@@ -8,6 +8,7 @@
 #include "shooters_edge/q2/client/q2_cvars.hpp"
 
 #include "shooters_edge/q2/client/q2_cvars_internal.hpp"
+#include "shooters_edge/q2/client/q2_net_cvars.hpp"
 
 namespace shooters_edge::client {
 
@@ -58,20 +59,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   con::Cvars& v = c.cvars();
   // Its whole set of configs run again on a game change (client/install_configs.cpp's
   // run_game_settings), autoexec.cfg after config.cfg.
-  // Joining an IPv6 server (net/remote.cpp's `own_v6`), the socket on `net_ip6`'s address.
-  v.add({.name = "net_ipv6",
-         .fallback = "1",
-         .help = "Whether the client may join a server by an IPv6 address.",
-         .kind = con::CvarKind::integer,
-         .min = 0,
-         .max = 2,
-         .values = "0: IPv4 only; 1: IPv6 too (the default); 2: the same"});
-  v.add({.name = "net_ip6",
-         .fallback = "",
-         .help = "The IPv6 address on this computer the client sends from when it joins by IPv6.",
-         .kind = con::CvarKind::text,
-         .values = "\"\": any of them (the default); ADDRESS: that one",
-         .related = "net_ip net_port"});
+  add_q2_net_cvars(c);  // its join settings (q2_net_cvars.hpp)
   v.add({.name = "fs_autoexec",
          .fallback = "1",
          .help = "Whether autoexec.cfg runs again after config.cfg when another game is loaded.",
@@ -142,27 +130,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   if (v.find("sv_maxclients") != nullptr)  // the player count of the next game, its spelling
     v.add_synonym("maxclients", "sv_maxclients");
   v.add_synonym("cheats", "sv_cheats");  // its spelling: the cheats its own server allows
-  v.add({.name = "rate",  // the bytes a second its servers may send: more than Quake's
-         .fallback = "15000",
-         .flags = con::kArchive | con::kUserInfo,
-         .help = "How many bytes a second a joined server may send you.",
-         .kind = con::CvarKind::integer,
-         .min = 500,
-         .max = 1000000,
-         .values = "500..1000000: that many bytes a second, held to the server's own bounds "
-                   "(15000 the default)",
-         .overlap = con::Overlap::same,
-         .related = "cl_c2spps"});
-  v.add({.name = "cl_timeout",  // Quake II's servers are waited for longer
-         .fallback = "120",
-         .flags = con::kArchive,
-         .help = "How long a joined server may send nothing before you leave it, in seconds.",
-         .min = 0,
-         .max = 86400,
-         .values = "0: never; 1..86400: that many seconds (120 the default)",
-         .overlap = con::Overlap::same,
-         .related = "connect"});
-  v.add({.name = "m_side",  // the same sidestep as Quake's, a whole unit a count
+  v.add({.name = "m_side",               // the same sidestep as Quake's, a whole unit a count
          .fallback = "1",
          .flags = con::kArchive,
          .help = "How far the mouse's sideways moves sidestep you when they do (+strafe held, or "
