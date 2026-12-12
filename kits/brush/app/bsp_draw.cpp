@@ -225,9 +225,14 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     }
     pass.End();
   };
+  // One cull phase (no depth pyramid: occlusion_culled): the cull runs first and its faces serve
+  // the face numbers and the draw alike.
+  const bool one_phase = culled && !occlusion_culled(d.options);
+  if (one_phase) encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 0);
   // THE SOFTWARE LOOK'S FACE NUMBERS, before the faces are drawn: every face the passes below
-  // draw, whole (no culling: a face left out would break no run), its number a pixel where it is
-  // the nearest; the depth is cleared again by the draw. `soft_span` reads the runs from it.
+  // draw, whole (a face left out would break no run: one cull phase's faces are the drawn ones),
+  // its number a pixel where it is the nearest; the depth is cleared again by the draw.
+  // `soft_span` reads the runs from it.
   if (d.staged.soft[3] > 0.5f && d.face_ids_view) {
     wgpu::RenderPassColorAttachment colour{};
     colour.view = d.face_ids_view;
@@ -250,15 +255,18 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     pass.SetBindGroup(2, d.ids_group);
     if (d.pages) pass.SetBindGroup(3, d.pages->group());
     pass.SetVertexBuffer(0, d.vertices);
-    pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
+    pass.SetIndexBuffer(one_phase ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
     for (Kind k : {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava}) {
       if (!drawn_here(d.options, k) || see_through(d.options, k) || d.range[k][1] == 0) continue;
-      pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
+      if (one_phase)
+        pass.DrawIndexedIndirect(d.cull.args, cull_args_at(0, k));
+      else
+        pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
       ++rec.current().draws;
     }
     pass.End();
   }
-  if (culled) {
+  if (culled && !one_phase) {
     encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 0);
     draw_pass("bsp", 0);
     r::encode_hiz(d.cull.hiz, pipelines, rec, encoder);
