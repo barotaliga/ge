@@ -172,11 +172,4 @@ int deathmatch_now(const DemoState* joined, const Listen& l) {
   return con::parse_number(text, n) ? static_cast<int>(n) : 0;
 }
 
-void reset_choice(WeaponChoice& w) {
-  w.list.fill(0);
-  w.list[0] = 2;
-  w.list[1] = 1;
-  w.last = 2;
-}
-
 }  // namespace shooters_edge::client
