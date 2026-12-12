@@ -28,6 +28,15 @@ bool on(gc::Console& con, const char* name) {
 
 bool watching(const Remote& r) { return r.joined != nullptr && r.joined->remote_spectator(r); }
 
+
+// The rulesets of the window's game (the home game's when it names none); none without a game.
+std::span<const gc::Ruleset> rulesets_book(const Remote& r) {
+  const NetModule* module = window_module(r);
+  if (module == nullptr) module = home_net_module();
+  return module != nullptr && module->rulesets != nullptr ? module->rulesets()
+                                                          : std::span<const gc::Ruleset>();
+}
+
 }  // namespace
 
 bool remote_watching(const Remote& r) { return watching(r); }
@@ -46,7 +55,7 @@ bool remote_team_overlay_allowed(const Remote& r) {
 
 void add_remote_rulesets(gc::Console& con, Remote& r) {
   r.rulesets = std::make_unique<gc::Rulesets>(con, [&r] { return remote_playing(r); });
-  r.rulesets->set_book(ge::classic::qw_rulesets());
+  r.rulesets->set_book(rulesets_book(r));
   con.add_command(
       "f_ruleset",
       "f_ruleset [check]: Says what the players' rulesets are, or asks everyone again now.",
@@ -66,8 +75,7 @@ void add_remote_rulesets(gc::Console& con, Remote& r) {
 
 void remote_rulesets_frame(Remote& r, gc::Console& con) {
   if (!r.rulesets) return;
-  const NetModule* module = window_module(r);
-  const auto want = module != nullptr ? module->rulesets() : ge::classic::qw_rulesets();
+  const auto want = rulesets_book(r);
   if (r.rulesets->book().data() != want.data()) r.rulesets->set_book(want);
   r.rulesets->set_connected(r.active);
   r.rulesets->update();
