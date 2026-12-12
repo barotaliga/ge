@@ -62,22 +62,30 @@ void trim(const fs::path& dir, uint64_t cap) {
 
 }  // namespace
 
-fs::path pipeline_cache_dir() {
-  const std::string named = env("GE_GPU_CACHE");
-  if (named == "0" || named == "off") return {};
-  if (!named.empty()) return named;
+// Where each platform keeps a user's caches, tried in order: the variable that names the root,
+// and the folders under it that are the platform's cache folder.
+struct CacheRoot {
+  const char* variable;
+  const char* under;
+};
 #if defined(_WIN32)
-  if (const std::string local = env("LOCALAPPDATA"); !local.empty())
-    return fs::path(local) / "ge" / "pipelines";
+constexpr CacheRoot kRoots[] = {{"LOCALAPPDATA", ""}};
 #elif defined(__APPLE__)
-  if (const std::string home = env("HOME"); !home.empty())
-    return fs::path(home) / "Library" / "Caches" / "ge" / "pipelines";
+constexpr CacheRoot kRoots[] = {{"HOME", "Library/Caches"}};
 #else
-  if (const std::string xdg = env("XDG_CACHE_HOME"); !xdg.empty())
-    return fs::path(xdg) / "ge" / "pipelines";
-  if (const std::string home = env("HOME"); !home.empty())
-    return fs::path(home) / ".cache" / "ge" / "pipelines";
+constexpr CacheRoot kRoots[] = {{"XDG_CACHE_HOME", ""}, {"HOME", ".cache"}};
 #endif
+
+fs::path pipeline_cache_dir() {
+  const std::string setting = env("GE_GPU_CACHE");
+  const bool off = setting == "0" || setting == "off";
+  if (off || !setting.empty()) return off ? fs::path() : fs::path(setting);
+  for (const CacheRoot& root : kRoots) {
+    const std::string at = env(root.variable);
+    if (at.empty()) continue;
+    fs::path folder = fs::path(at) / root.under;
+    return folder / "ge" / "pipelines";
+  }
   return {};
 }
 

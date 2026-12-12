@@ -23,8 +23,8 @@ namespace ge::gpu {
 // build without Dawn's platform headers), and Dawn keeps its own.
 dawn::platform::Platform* dawn_platform();
 
-// The worker threads Dawn compiles pipelines on under that platform: the machine's hardware threads,
-// at least two (Dawn's own count).
+// The worker threads Dawn compiles pipelines on under that platform: the machine's hardware
+// threads, at least two (Dawn's own count).
 uint32_t pipeline_workers();
 
 }  // namespace ge::gpu

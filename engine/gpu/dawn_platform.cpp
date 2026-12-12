@@ -1,7 +1,8 @@
 // The engine's Dawn platform: Dawn's own worker pool, sized to the machine, and the pipeline
 // cache on disk (gpu/pipeline_cache.hpp) as Dawn's blob cache.
 //
-// ge:summary Dawn's platform subclass: the worker pool sized to the hardware threads, the blob cache
+// ge:summary Dawn's platform subclass: the worker pool sized to the hardware threads,
+// ge:summary the blob cache
 // ge:keywords gpu dawn platform worker-threads create-worker-task-pool caching-interface
 // ge:skill gpu
 // ge:test tests/gpu_device_test.cpp

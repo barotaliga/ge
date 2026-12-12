@@ -21,8 +21,9 @@ struct Bits {
   int have = 0;
   bool bad = false;
 
+  // n is at most 16 (no field is wider), so `have` stays under 24 before a byte goes in.
   uint32_t take(int n) {
-    while (have < n) {
+    while (have < n && have <= 24) {
       if (at >= in.size()) {
         bad = true;
         return 0;
@@ -30,14 +31,14 @@ struct Bits {
       acc |= uint32_t(in[at++]) << have;
       have += 8;
     }
-    const uint32_t v = acc & ((1u << n) - 1);
+    const uint32_t v = acc & (n >= 32 ? ~0u : (1u << n) - 1);
     acc >>= n;
     have -= n;
     return v;
   }
   // Reads ahead until `n` bits are held, as far as the stream goes; whether they are.
   bool fill(int n) {
-    while (have < n && at < in.size()) {
+    while (have < n && have <= 24 && at < in.size()) {
       acc |= uint32_t(in[at++]) << have;
       have += 8;
     }
