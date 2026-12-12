@@ -1737,10 +1737,25 @@ fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
     if (flat <= 0.0) {
       continue;
     }
-    let r = d / reach;
-    let r4 = r * r * r * r;
-    let window = (1.0 - r4) * (1.0 - r4);
-    let strength = dot(l.colour.rgb, kLuma) * window / (d2 + max(l.info.y, 0.04)) * flat;
+    // What the light gave this face in the lightmap: a map's light (colour.w 0) as its game baked
+    // it, straight down to nothing at its value in units (the sphere's reach is 1.5 times it) and
+    // half lit edge-on, in the lightmaps' units (128 = 1); so a figure hides no more of a torch
+    // than the torch lit there, and casts nothing where the walls' baked shadow holds none of it.
+    // Others (a moment's light) by their own fall-off.
+    var strength = 0.0;
+    if (l.colour.w < 0.5) {
+      let end = reach / 1.5;  // where its light ends, m (lights.cpp: value / wait units)
+      let tint = dot(l.colour.rgb, kLuma) / max(max(l.colour.r, max(l.colour.g, l.colour.b)), 1e-6);
+      strength = max(end - d, 0.0) / kUnitM / 128.0 * (0.5 + 0.5 * flat) * tint;
+    } else {
+      let r = d / reach;
+      let r4 = r * r * r * r;
+      let window = (1.0 - r4) * (1.0 - r4);
+      strength = dot(l.colour.rgb, kLuma) * window / (d2 + max(l.info.y, 0.04)) * flat;
+    }
+    if (strength <= 0.0) {
+      continue;
+    }
     let seen = soft_shadow(q, reach, l, spin);
     full += strength * seen.x;
     left += strength * seen.y;
