@@ -1,0 +1,109 @@
+// Quake II's main menu in the classic look (q2_menu_look.hpp): the plaque and the logo down the
+// left, a plate a row, the lit plate and the spinning cursor on the focused one.
+//
+// ge:summary Quake II's root in the classic look: a plate a row, the plaque, the logo, the cursor
+// ge:keywords q2-menu quake-ii menu root plates plaque logo cursor classic-look main-menu
+// ge:skill ui
+// ge:test tests/shooters_edge_menu_q2_test.cpp
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <string_view>
+
+#include "shooters_edge/q2/menu/q2_menu_look.hpp"
+
+namespace shooters_edge::menu {
+
+namespace ui = ge::ui;
+
+namespace {
+
+constexpr float kPlateX = 84, kPlateCursorX = 58, kPlaqueX = 16, kPlateTall = 32;
+
+bool drawn(const ui::Item& it) { return !(it.kind == ui::ItemKind::back && it.disabled); }
+
+// A root row's own plate, or empty: the rows Quake II's main menu has words for.
+std::string_view plate_of(std::string_view id) {
+  if (id == "single") return "m_main_game";
+  if (id == "multi") return "m_main_multiplayer";
+  if (id == "options") return "m_main_options";
+  if (id == "video") return "m_main_video";
+  if (id == "quit") return "m_main_quit";
+  return {};
+}
+
+// The rows' pitch and the first one's classic y: 32 px apart (closer when they would not fit),
+// centred on the 240 px screen (classic y -20 to 220).
+float plate_pitch(int rows) {
+  return rows <= 0 ? kPlateTall : std::min(36.0f, std::floor(224.0f / static_cast<float>(rows)));
+}
+float plate_top(int rows) {
+  const float pitch = plate_pitch(rows);
+  return -20 + std::floor((240 - (pitch * static_cast<float>(rows - 1) + kPlateTall)) / 2);
+}
+
+int plate_rows(const ui::Page& page) {
+  int n = 0;
+  for (const ui::Item& it : page.items)
+    if (drawn(it) && it.kind != ui::ItemKind::back) n++;
+  return n;
+}
+
+}  // namespace
+
+ClassicLayout q2_root_layout(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
+  ClassicLayout l = classic_screen(art, width, height);
+  const ui::Page& page = menu.top();
+  l.items.assign(page.items.size(), {});
+  l.bands.assign(page.items.size(), -1);
+  const int rows = plate_rows(page);
+  const float pitch = plate_pitch(rows);
+  float y = plate_top(rows);
+  for (size_t i = 0; i < page.items.size(); i++) {
+    const ui::Item& it = page.items[i];
+    if (!drawn(it) || it.kind == ui::ItemKind::back) continue;
+    const ui::Image* own = art.find(plate_of(it.id));
+    float w = own != nullptr ? art.width_of(*own) : carved_width(art, it.id);
+    if (w <= 0) w = 16 * static_cast<float>(it.text.size());
+    l.items[i] =
+        ui::Rect{l.x + kPlateX * l.scale, l.y + y * l.scale, w * l.scale, kPlateTall * l.scale};
+    y += pitch;
+  }
+  return l;
+}
+
+void draw_q2_root(const ClassicPen& pen, const ui::Page& page, double t) {
+  const ClassicArt& art = pen.art;
+  const ClassicLayout& l = pen.l;
+  const float top = plate_top(plate_rows(page));
+  pen.picture(art.find("m_main_plaque"), kPlaqueX, top);
+  if (const ui::Image* plaque = art.find("m_main_plaque"))
+    pen.picture(art.find("m_main_logo"), kPlaqueX + 1, top + art.height_of(*plaque) + 4);
+  for (size_t i = 0; i < page.items.size(); i++) {
+    const ui::Rect& r = l.items[i];
+    if (r.w <= 0) continue;
+    const ui::Item& it = page.items[i];
+    const float y = (r.y - l.y) / l.scale;
+    const bool focus = static_cast<int>(i) == page.focus;
+    const std::string_view own = plate_of(it.id);
+    const ui::Image* img = focus && !own.empty() ? art.find(std::string(own) + "_sel") : nullptr;
+    if (img == nullptr) img = own.empty() ? nullptr : art.find(own);
+    if (img != nullptr)
+      pen.picture(img, kPlateX, y);
+    else if (!carve_word(pen, it.id, kPlateX, y, focus))
+      pen.big_text(it.text, kPlateX, y + 8);
+    if (it.disabled) {
+      ui::Box b;
+      b.rect = r;
+      b.fill = ui::solid(ui::hex(0x000000, 0.68f));
+      b.feather = 0;
+      pen.dl.box(b);
+    }
+    if (focus) {
+      const int frame = static_cast<int>(std::floor(t * 10)) % 15;
+      pen.picture(art.find("m_cursor" + std::to_string(frame)), kPlateCursorX, y + 1);
+    }
+  }
+}
+
+}  // namespace shooters_edge::menu
