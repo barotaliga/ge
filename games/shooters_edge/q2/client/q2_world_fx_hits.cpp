@@ -5,7 +5,8 @@
 //
 // ge:summary Quake II's own hits, blood, landings, cables and rail trail in the effect loop
 // ge:keywords q2-effects q2_effect fx-stage fx-hit te_blaster te_blaster2 te_bfg_bigexplosion
-// ge:keywords q2_blast_says blast-says te_railtrail cl_railtrail_type cl_disable_particles monster-cable monster-flash
+// ge:keywords q2_blast_says blast-says te_railtrail cl_railtrail_type cl_disable_particles
+// ge:keywords monster-cable monster-flash
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q2_pack_fx_test.cpp
 #include <algorithm>

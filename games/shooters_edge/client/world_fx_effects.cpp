@@ -249,9 +249,9 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                  (h >> 8) % 628 / 100.0, h >> 24, t);
           }
         }
-        if (s.on.hits && l.game_fx->pack_hit(s, e.code, p, normal, t, out)) {
-          // the game's own hit, in its own colour
-        } else if (s.on.hits) {
+        if (s.on.hits) {
+          // the game's own hit, in its own colour, else ours
+          if (l.game_fx->pack_hit(s, e.code, p, normal, t, out)) break;
           // A gunshot's count is its pellets (a match's); each its own hit.
           fx::WallHit w;
           for (int k = 0; k < 3; ++k) {
@@ -275,9 +275,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                                    p[2] + normal[2] * 0.1};
             s.sparked.push_back({{off[0], off[1], off[2]}, t, e.at});
           }
-        } else if (own.effect(FxStage::puff, here, s, t, out)) {
-          // the game's own puff off the face
-        } else {
+        } else if (!own.effect(FxStage::puff, here, s, t, out)) {  // else the game's own puff
           // 20 specks a pellet, 10 a nail, 20 a big nail.
           const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
           if (!throw_scripted(s, e.kind == EffectKind::spike ? "spike" : "gunshot", p,
