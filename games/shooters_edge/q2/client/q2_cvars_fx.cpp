@@ -1,5 +1,5 @@
 // Quake II's effect switches as settings (q2_cvars.hpp): each switch of
-// shooters_edge/q2/defs/q2_fx_switches.hpp a cvar bound to it.
+// shooters_edge/classic/app/q2_fx_switches.hpp a cvar bound to it.
 //
 // ge:summary Quake II's effect switches as cvars: particles, dynamic lights, the effects' hacks
 // ge:keywords q2 game-cvars add_q2_fx_cvars cl_disable_particles cl_dlight_hacks fx-switches
@@ -13,7 +13,7 @@ using namespace detail::q2_cvars;
 
 namespace detail::q2_cvars {
 
-// Quake II's effect switches (shooters_edge/q2/defs/q2_fx_switches.hpp) on `v`, bound to `x`.
+// Quake II's effect switches (shooters_edge/classic/app/q2_fx_switches.hpp) on `v`, bound to `x`.
 void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
   v.bind({.name = "cl_disable_particles",
           .fallback = "0",

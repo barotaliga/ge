@@ -13,9 +13,9 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
 
 namespace shooters_edge::client {
 

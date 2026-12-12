@@ -42,11 +42,11 @@
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
 #include "brush/map.hpp"
+#include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/q2/defs/q2_footsteps.hpp"
-#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "shooters_edge/q2/defs/q2_loop_merge.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 

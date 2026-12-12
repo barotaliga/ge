@@ -19,10 +19,10 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {

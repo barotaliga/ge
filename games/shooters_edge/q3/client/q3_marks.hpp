@@ -39,8 +39,8 @@
 #include "brush/mark_cut.hpp"
 #include "brush/trace.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/classic/app/q3_model_meshes.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/q3/client/q3_model_meshes.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
 

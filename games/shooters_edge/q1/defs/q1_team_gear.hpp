@@ -17,6 +17,8 @@
 // ge:test tests/shooters_edge_hud_overlays_test.cpp
 #pragma once
 
+#include "shooters_edge/q1/defs/q1_built.hpp"
+
 #include <cstdint>
 #include <string>
 
