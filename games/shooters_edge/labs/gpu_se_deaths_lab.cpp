@@ -178,6 +178,10 @@ struct Setup {
   const ge::progs::Progs* progs = nullptr;
   std::string map;
   float range = 192;
+  // `--victim-at`: the victim held at this point (file units) until the shot, so its body falls
+  // from there (over water: the splash a limp body makes); `held` false, where it stands.
+  sh::Vec3f victim_at{};
+  bool held = false;
   double seconds = 2.5;
   ge::gpu::Device* device = nullptr;  // null: no pictures
   std::vector<uint8_t> palette;       // the pack's (gfx/palette.lmp)
@@ -208,10 +212,22 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
       if (victim < 0 && stand_off(l, at, s.range * share, stand, yaw)) victim = e;
     if (victim >= 0) break;
   }
+  if (s.held) {  // the first of its kind, held where asked, the player off it in the open
+    const std::vector<int> all = monsters_of(l, shot.kind);
+    victim = all.empty() ? -1 : all.front();
+    at = s.victim_at;
+    if (victim >= 0 && !stand_off(l, at, s.range, stand, yaw)) victim = -1;
+  }
   if (victim < 0) {
     lab.note("se-deaths: " + s.map + " has no " + shot.kind + " in the open: skipped");
     return;
   }
+  const auto hold = [&] {
+    if (!s.held) return;
+    sh::Edict& v = l.server->sv.edicts[size_t(victim)];
+    v.origin = s.victim_at;
+    v.velocity = {};
+  };
   const float range = static_cast<float>(ge::core::hypot(stand.x - at.x, stand.y - at.y));
   shot.found = true;
   // The player: unseen, unhurt, the gun the shot needs, the quad for the gibbing. `flags` and
@@ -243,6 +259,7 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   cl::FxFrame fx;
   double t = 0;
   for (int i = 0; i < 60; i++) {  // the gun comes up; he stays put
+    hold();
     me.origin = stand;
     me.velocity = {};
     cl::listen_frame(l, cmd);
@@ -268,6 +285,7 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   for (int i = 0; i < steps; i++) {
     me.origin = stand;
     me.velocity = {};
+    if (i == 0) hold();
     cmd.buttons = i == 0 ? sh::kButtonAttack : 0;
     cl::listen_frame(l, cmd);
     t += tic;
@@ -436,6 +454,8 @@ void run(gl::Lab& lab) {
   s.progs = &progs;
   s.map = folder.empty() ? "halls" : lab.arg("map");
   s.range = static_cast<float>(lab.arg_num("range"));
+  s.held = std::sscanf(lab.arg("victim-at").c_str(), "%f,%f,%f", &s.victim_at.x, &s.victim_at.y,
+                       &s.victim_at.z) == 3;
   s.seconds = lab.arg_num("seconds");
   if (const auto size = lab.arg_nums("size"); size.size() == 2 && size[0] >= 64 && size[1] >= 64) {
     s.w = static_cast<uint32_t>(size[0]);
@@ -484,6 +504,9 @@ const gl::LabSpec kSpec{
         {"progs", "", "pack: the packs' own progs.dat; else our campaign program"},
         {"kinds", "soldier,dog", "with --game: the monsters by model name (soldier, dog, ogre...)"},
         {"range", "192", "units from the monster the player stands"},
+        {"victim-at", "",
+         "with --game: x,y,z (map units) the first monster of each kind is held at until the shot, "
+         "so its body falls from there (over a pool: the splash a limp body makes)"},
         {"seconds", "2.5", "seconds read (and filmed) after the shot"},
         {"size", "480,300", "with --game: the film's width and height in pixels"},
         {"cvars", "", "with --game: picture cvars (r_look ...)"},
