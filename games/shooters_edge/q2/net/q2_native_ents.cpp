@@ -73,12 +73,6 @@ bool sees(void* ctx, int client, int index) {
          e->seen[c][static_cast<size_t>(index)] != 0;
 }
 
-int index_of(const gn::ReplicateServer& rep, uint16_t id) {
-  for (size_t i = 0; i < rep.ids.size(); i++)
-    if (rep.ids[i] == id) return static_cast<int>(i);
-  return -1;
-}
-
 gn::ReplicateConfig config() {
   gn::ReplicateConfig c;
   c.snapshot_channel = kNativeSnapshotChannel;
@@ -268,45 +262,6 @@ void q2_native_ents_receive(Q2NativeEntsServer& e, std::vector<Q2NativeMoveIn>& 
     c.queue_view.clear();
     c.inputs.clear();
   }
-}
-
-void q2_native_ents_frame(Q2NativeEntsServer& e, const Q2NetServer& s) {
-  if (!e.on || s.rules == nullptr) return;
-  const sv::RulesCommon& rules = **s.rules;
-  double row[kQ2RowFields];
-  for (int n = 1; n < kRows; n++) {
-    uint16_t& id = e.id_of[static_cast<size_t>(n)];
-    const sv::Q2EntityState st = sv::q2_entity_state(rules, n);
-    if (!st.present) {
-      if (id != gn::kNoEntity) gn::replicate_despawn(e.rep, id);
-      id = gn::kNoEntity;
-      continue;
-    }
-    q2_native_row(n, st, row);
-    if (id == gn::kNoEntity)
-      id = gn::replicate_spawn(e.rep, -1, row);
-    else
-      gn::replicate_set(e.rep, id, row);
-  }
-  // Each carried viewer's interest: the numbers its frame would have listed.
-  for (std::vector<uint8_t>& v : e.seen) v.assign(e.rep.ids.size(), 0);
-  const gn::Node& node = *e.rep.node;
-  for (const Q2NetClient& c : s.clients) {
-    if (c.stage != Q2Slot::active || !c.wire.entities_elsewhere) continue;
-    int peer = -1;
-    for (int p = 0; p < static_cast<int>(node.peers.size()); p++)
-      if (gn::peer_connected(node, p) && node.peers[static_cast<size_t>(p)].address == c.address)
-        peer = p;
-    if (peer < 0) continue;
-    std::vector<uint8_t>& seen = e.seen[static_cast<size_t>(peer)];
-    for (const int n : c.wire.elsewhere) {
-      const uint16_t id = e.id_of[static_cast<size_t>(n)];
-      const int i = id == gn::kNoEntity ? -1 : index_of(e.rep, id);
-      if (i >= 0) seen[static_cast<size_t>(i)] = 1;
-    }
-  }
-  e.rep.config.visible_ctx = &e;
-  gn::replicate_server_tick(e.rep);
 }
 
 void q2_native_ents_join(Q2NativeEntsClient& e, gn::Node& node, int server_peer) {

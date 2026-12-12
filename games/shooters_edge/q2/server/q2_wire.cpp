@@ -467,22 +467,6 @@ Q2PlayerState q2_player_state(const RulesCommon& c, int slot, const ge::classic:
   return player_state(c, slot, move);
 }
 
-uint32_t q2_entity_flags(const Q2EntityState& from, const Q2EntityState& to, int number, bool old) {
-  return delta_flags(from, to, number, old);
-}
-
-void q2_write_entity(std::vector<uint8_t>& out, uint32_t flags, int number,
-                     const Q2EntityState& to) {
-  Out o{out};
-  write_entity(o, flags, number, to);
-}
-
-void q2_write_player(std::vector<uint8_t>& out, const Q2PlayerState& from,
-                     const Q2PlayerState& to) {
-  Out o{out};
-  write_player(o, from, to);
-}
-
 bool q2_write_effect(std::vector<uint8_t>& out, const NetEvent& e, bool quake_looks) {
   if (e.kind != EventKind::point_effect && e.kind != EventKind::trail_effect) return false;
   Out o{out};

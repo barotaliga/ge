@@ -85,8 +85,16 @@ std::string talk_said(const ge::progs::Words& w);
 std::string talk_near_line(const std::string& name, const std::string& text);
 
 // A voice message's body down to a listener, appended to `out`.
-void write_voice_down(std::vector<uint8_t>& out, int talker, int gen, int seq,
-                      std::span<const uint8_t> frames);
+inline void write_voice_down(std::vector<uint8_t>& out, int talker, int gen, int seq,
+                             std::span<const uint8_t> frames) {
+  out.push_back(static_cast<uint8_t>(talker));
+  out.push_back(static_cast<uint8_t>(gen));
+  out.push_back(static_cast<uint8_t>(seq));
+  out.push_back(static_cast<uint8_t>(frames.size() & 255));
+  out.push_back(static_cast<uint8_t>(frames.size() >> 8));
+  out.insert(out.end(), frames.begin(), frames.end());
+}
+
 // A voice message's body up from a talker; false when it runs past the end or past
 // `kMostVoiceBytes`.
 bool read_voice_up(ge::net::Reader& r, int& gen, int& seq, std::vector<uint8_t>& frames);

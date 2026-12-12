@@ -22,8 +22,11 @@ namespace shooters_edge::client {
 bool is_q2_demo(std::span<const uint8_t> bytes);
 DemoRead next_q2(Demo& d, std::string& error);
 // `d` set up to read Quake II format from blocks appended to `d.bytes` as they come (a live
-// connection's payloads); open_demo does the same for a file.
+// connection's payloads); open_demo does the same for a file. The stream plays through
+// `q2_stream_module`, the window's module row, which names itself there as the program starts
+// (q2_module.cpp); a network client built without the window leaves it empty.
 void q2_stream_begin(Demo& d);
+extern const ClientModule* q2_stream_module;
 // The end of the one protocol 34 message at `at` in `b` (its id first), found by reading it into
 // `scratch` (a stream begun with q2_stream_begin, never shown): what Quake II's later protocols
 // copy as they are (q2/net/q2_proto_in.hpp). False with the reason.
