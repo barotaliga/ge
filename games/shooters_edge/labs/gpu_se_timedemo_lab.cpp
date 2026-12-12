@@ -34,7 +34,7 @@
 // ge:keywords lab se-timedemo timedemo benchmark demo fps frame-time one-percent-low chart gpu
 // ge:keywords slow-frames hitch stall spike frame-tail
 // ge:keywords offscreen price switch-off-pricing cpu-zones frame-in-flight price-stops
-// ge:keywords r_quality quality-levels
+// ge:keywords r_quality quality-levels load-time map-load
 // ge:skill shooter perf labs
 #include <algorithm>
 #include <chrono>
@@ -158,6 +158,9 @@ struct Played {
   int64_t explosions = 0, effects = 0;  // the demo's temporary entities read (demo_fx.hpp)
   int64_t blast_frame = -1;             // the frame the `blast` picture caught (-1: none)
   int64_t scripted = 0;                 // the effects the game's files define (particles/*.fx)
+  // Every level start's load on the wall clock (ms): the map read from the files, then the
+  // world's draw made from it (its textures, models and pipelines). Not in the frames' times.
+  double load_map_ms = 0, load_world_ms = 0;
   // With `zones` asked for: each timing zone's ms in every timed frame (prof/zones.hpp), the
   // zones in the order they first opened.
   bool zones = false;
@@ -246,17 +249,21 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
       settle();
       demo_fx = {};
       fx_state.explosions_seen = fx_state.effects_seen = 0;
+      const uint64_t load_ns = now_ns();
       map = cl::load_named_map(rig.files, bench.demo.state.map, error);
       if (!map) {
         p.stop = "the demo's map " + bench.demo.state.map + ": " + error;
         break;
       }
+      const uint64_t world_ns = now_ns();
+      p.load_map_ms += static_cast<double>(world_ns - load_ns) * 1e-6;
       if (device) {
         world.reset();
         world = cl::create_world_draw(
             *device, rig.files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {}, error,
             {bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)});
         world_models = bench.demo.state.models.size();
+        p.load_world_ms += static_cast<double>(now_ns() - world_ns) * 1e-6;
         if (!world) {
           lab.fail(error, "Read the gpu: lines above. Skill: render.");
           return false;
@@ -573,6 +580,8 @@ void run(gl::Lab& lab) {
   lab.metric("fps.min", s.min_fps, "fps", gl::Det::measured);
   lab.metric("fps.low-1pct", s.low1_fps, "fps", gl::Det::measured);
   lab.metric("fps.low-0.1pct", s.low01_fps, "fps", gl::Det::measured);
+  lab.metric("load.map", base.load_map_ms, "ms", gl::Det::measured);
+  lab.metric("load.world", base.load_world_ms, "ms", gl::Det::measured);
   lab.metric("frame.p50", s.p50_ms, "ms", gl::Det::measured);
   lab.metric("frame.p99", s.p99_ms, "ms", gl::Det::measured);
   if (!bench.passes.span_ms.empty())
