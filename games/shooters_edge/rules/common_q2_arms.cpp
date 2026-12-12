@@ -30,15 +30,19 @@
 #include "core/num.hpp"
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/rules/variant.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_view.hpp"
-#include "shooters_edge/rules/variant.hpp"
 #if defined(SE_RULES_CAMPAIGN)
 #include "shooters_edge/rules/campaign_q2.hpp"
 #endif
+#endif
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
+
+#if SE_BUILT_Q2
 
 namespace {
 
@@ -609,5 +613,22 @@ void q2_sound_later(A& q) {
     q.sound(owner, kChanAuto, q2s(q, static_cast<int>(q.f(me, f_q2_sound))), 1, kAttnNorm);
   q.remove(me);
 }
+
+#else  // SE_BUILT_Q2
+
+// Quake II is not in this build (SE_GAMES): no slot holds one of its weapons and no sound set is
+// its, so its hand, footsteps and missiles are never asked for; their calls do nothing.
+bool q2_weapon_frame(A& /*q*/) { return false; }
+bool q2_arsenal(A& /*q*/) { return false; }
+void q2_weapon_precache(A& /*q*/) {}
+void q2_footsteps(A& /*q*/) {}
+bool q2_obituary(A& /*q*/, int32_t /*targ*/, int32_t /*attacker*/) { return false; }
+void q2_bolt_touch(A& /*q*/) {}
+void q2_rocket_touch(A& /*q*/) {}
+void q2_grenade_touch(A& /*q*/) {}
+void q2_grenade_blast(A& /*q*/) {}
+void q2_sound_later(A& /*q*/) {}
+
+#endif  // SE_BUILT_Q2
 
 }  // namespace shooters_edge::server::rules::SE_RULES_NS
