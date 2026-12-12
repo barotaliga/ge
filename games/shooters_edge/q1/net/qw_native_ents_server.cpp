@@ -9,6 +9,7 @@
 #include "shooters_edge/q1/net/qw_native_ents.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstring>
 
 #include "shooters_edge/net/native.hpp"
@@ -20,6 +21,14 @@ namespace shooters_edge::net {
 namespace gn = ge::net;
 
 namespace {
+
+// A row the same bit for bit as last frame's (a NaN field compares by its bits too).
+bool same_bits(const double* a, const double* b) {
+  for (int i = 0; i < kNativeRowFields; ++i) {
+    if (std::bit_cast<uint64_t>(a[i]) != std::bit_cast<uint64_t>(b[i])) return false;
+  }
+  return true;
+}
 
 bool sees(void* ctx, int client, int index) {
   const auto* e = static_cast<const NativeEntsServer*>(ctx);
@@ -109,7 +118,7 @@ void native_ents_frame(NativeEntsServer& e, const QwServer& s) {
     uint16_t& last_id = e.last_id[static_cast<size_t>(n)];
     if (id == gn::kNoEntity) {
       id = gn::replicate_spawn(e.rep, -1, row);
-    } else if (last_id == id && std::memcmp(last, row, sizeof(row)) == 0) {
+    } else if (last_id == id && same_bits(last, row)) {
       continue;  // the same row as last frame: the replication holds it already
     } else {
       gn::replicate_set(e.rep, id, row);

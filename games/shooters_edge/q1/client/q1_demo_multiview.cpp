@@ -40,7 +40,7 @@ namespace shooters_edge::client {
 namespace {
 
 using Record = MvdRecord;
-constexpr int kCommand = MvdRecord::kCommand, kRead = MvdRecord::kRead, kSet = MvdRecord::kSet,
+constexpr int kCommand = MvdRecord::kCommand, kRead = MvdRecord::kRead,
               kMultiple = MvdRecord::kMultiple, kSingle = MvdRecord::kSingle,
               kStats = MvdRecord::kStats, kAll = MvdRecord::kAll;
 
