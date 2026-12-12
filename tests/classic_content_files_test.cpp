@@ -515,3 +515,26 @@ TEST(each_games_load_order_is_its_own) {
   CHECK(three.start == (std::vector<S>{S::defaults, S::main, S::autoexec, S::own, S::command_sets,
                                        S::command_rest}));
 }
+
+TEST(a_held_folder_listing_finds_what_the_disk_walk_finds) {
+  namespace cc = ge::classic::content;
+  const fs::path root = fs::temp_directory_path() / "ge_se_files_held_test";
+  ge::test::clear_dir(root);
+  write(root / "Locs" / "DM2.LOC", {1});
+  write(root / "maps" / "e1m1.bsp", {2});
+  const std::vector<std::string> names = {"locs/dm2.loc",  "Locs/DM2.LOC", "maps/E1M1.BSP",
+                                          "maps/none.bsp", "none/x.tga",   "locs/./dm2.loc"};
+  std::vector<fs::path> walked;
+  for (const std::string& n : names) walked.push_back(cc::on_disk_any_case(root, n));
+  CHECK(!walked[0].empty() && walked[3].empty() && walked[4].empty());
+  {
+    const cc::HoldFolderListings hold;
+    for (size_t i = 0; i < names.size(); i++)
+      CHECK(cc::on_disk_any_case(root, names[i]) == walked[i]);
+    // Written while held: not seen until the hold ends.
+    write(root / "maps" / "late.bsp", {3});
+    CHECK(cc::on_disk_any_case(root, "maps/late.bsp").empty());
+  }
+  CHECK(!cc::on_disk_any_case(root, "maps/late.bsp").empty());
+  ge::test::clear_dir(root);
+}

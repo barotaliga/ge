@@ -234,6 +234,24 @@ were the same in both builds; the VM's tests and the Quake III labs' digests hel
 | Four common pairs fused at load (LOCAL LOAD4 is 14% of the modules' neighbours, then CONST LOAD4, CONST ADD, CONST JUMP), each instruction still counted and its fault placed at its own index; the constant load's and the constant jump's checks proven by the loader instead of run each time | | | | `kits/progs/qvm.cpp` |
 | Both, together | 457 → 329 ms (−28%) | 11.0 → 7.9 ms (−28%) | 3.4 → 2.4 ms (−29%) | |
 
+## Quake III Arena's timedemo and map load
+
+`labs se-timedemo --basedir=<q3> --game=baseq3 --demo=demos/four.dm_66 --size=480,270
+--look=classic` on a release build of the one game (`SE_GAMES=q3`), in the 4-core Linux container
+on Mesa's lavapipe: the game's own `four` demo played as fast as it draws (`fps.*`), and the map's
+load in two steps (`load.map`, the file read; `load.world`, the world's read and its GPU build).
+The original game's own timedemo of the same demo, at the same size on the same machine (its
+renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 fps. The digest
+(636dfb1466c0f9f8) held through every row.
+
+| Change | load.world | Where |
+| --- | --- | --- |
+| The enhance cache's packs hashed only when a cache folder holds an enhanced stage, and then in parallel; the far land's mesh built at its first draw in the classic look, which never draws it | 6.0 → 3.4-3.8 s | `classic/enhance/cached.cpp`, `client/world_draw*.cpp` |
+| The game folder's listings taken once for the world's read (`HoldFolderListings`): its 1,040 lookups of pictures the folder does not hold each listed the network-mounted folder | 3.80 → 3.62 s (−5%) | `classic/content/files.cpp`, `client/world_draw_read.cpp` |
+
+What is left of the load is the engine's: the pipelines' build (~2.6 s on lavapipe) and the sky's
+moon maps and cloud noise (~0.45 s); the materials' read and scene take ~0.65 s.
+
 ## The single-player campaigns
 
 Measured on the container's release build with monsters awake: `labs se-q2-map-sweep --game=<the

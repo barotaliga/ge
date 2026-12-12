@@ -18,6 +18,9 @@
 #if SE_PROBE_Q1
 #include "shooters_edge/q1/net/qw_client.hpp"
 #endif
+#if SE_PROBE_Q2
+#include "shooters_edge/q2/net/q2_client.hpp"
+#endif
 #if SE_PROBE_Q3
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #endif
@@ -50,6 +53,17 @@ int main() {
     expect(start != nullptr && tick != nullptr && command != nullptr, "Quake's client calls");
     sn::QwClientEnd end;
     expect(end.record == nullptr, "Quake's client end starts with no recording");
+    games++;
+  }
+#endif
+#if SE_PROBE_Q2
+  {
+    namespace sn = shooters_edge::net;
+    // Every call a joining program makes, linked from the library alone.
+    auto start = &sn::q2_client_start;
+    void (*tick)(sn::Q2ClientEnd&, int64_t) = &sn::q2_client_tick;
+    void (*command)(sn::Q2ClientEnd&, const std::string&) = &sn::q2_client_command;
+    expect(start != nullptr && tick != nullptr && command != nullptr, "Quake II's client calls");
     games++;
   }
 #endif

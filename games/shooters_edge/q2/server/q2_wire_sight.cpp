@@ -30,16 +30,6 @@ bool q2_sight_view(Q2Wire& w, const float eye[3]) {
   return true;
 }
 
-void q2_write_area_bits(std::vector<uint8_t>& out, const Q2Wire& w) {
-  if (w.area_bits.empty()) {
-    out.push_back(32);
-    out.insert(out.end(), 32, 0xFF);
-    return;
-  }
-  out.push_back(static_cast<uint8_t>(w.area_bits.size()));
-  out.insert(out.end(), w.area_bits.begin(), w.area_bits.end());
-}
-
 namespace detail::q2_wire {
 
 bool bit(const std::vector<uint8_t>& bits, int32_t c) {
