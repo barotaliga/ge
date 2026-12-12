@@ -216,15 +216,18 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
                       ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0,
                       menu_host.screen_up, picture.view_size, !con_keys.held, &controls);
     // A benchmark's Escape stops the run (below) and opens nothing.
+    const bool at_start = !first_pictures.valid() && std::exchange(menu_at_start, false) &&
+                          !remote.active;  // a server joined meanwhile: its level, no menu
     const bool opening =
         (!con_keys.held && !was_open && (!bench.active || watched) && input.tapped(Key::escape)) ||
-        (!first_pictures.valid() && std::exchange(menu_at_start, false) &&
-         !remote.active);  // a server joined meanwhile: its level, no menu
+        at_start;
     const bool load_menu = cl::keep_autosave(listen, files);  // Quake II's; a death's ask
     if (opening || load_menu || game_menu.toggling())         // the slots' lines read again
       menu_host.saves = cl::save_slot_labels(
           files, shooters_edge::menu::slot_names(shooters_edge::menu::table_of(menu_host)));
     game_menu.update(mi, opening, menu_host, wall);
+    if (at_start && !menu_host.game_open && game_menu.open())  // the first run: no game yet
+      game_menu.show_setup(menu_host, cl::first_run_note());
     if (load_menu) game_menu.show(menu_host, "load");
     if (watched && !attract && !was_open &&
         game_menu.open()) {  // (Escape or `togglemenu`): held behind it

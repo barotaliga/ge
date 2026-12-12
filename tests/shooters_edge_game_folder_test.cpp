@@ -551,3 +551,11 @@ TEST(a_game_found_before_its_rules_are_here_is_listed_and_not_opened) {
   // SELECT GAME has no row for it.
   CHECK(cl::game_rows(base, "", "", {}, "").empty());
 }
+
+// The first start with no game's files: the note names every game this build plays, or the one.
+TEST(the_first_start_note_names_the_games_this_build_plays) {
+  const std::string note = cl::first_run_note();
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
+    if (cl::plays(p)) CHECK_MSG(note.find(p.what) != std::string::npos, note);
+  CHECK_MSG(note.find("ADD GAME") != std::string::npos, note);
+}
