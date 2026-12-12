@@ -15,7 +15,8 @@
 # CI, the same into the job's summary. Exits 1 when a clash or any other build failure was found;
 # every batch runs either way, so one round names every clash.
 #
-# ge:summary Every test executable linked by GCC's link-time optimizer with -Werror=odr: a type defined two ways fails
+# ge:summary Every test executable linked by GCC's link-time optimizer with -Werror=odr:
+# ge:summary a type defined two ways fails
 # ge:keywords odr one-definition-rule lto wodr clash duplicate-type nightly link test-groups
 # ge:skill build
 set -uo pipefail
