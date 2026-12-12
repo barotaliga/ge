@@ -176,6 +176,10 @@ struct GameAdapter {
   // A recording's bytes opened for playback; false with where it broke.
   bool (*open_demo)(const GameAdapter& self, std::vector<uint8_t> bytes, Demo& out,
                     std::string& error) = nullptr;
+  // The Doppler shift its sounds are heard with (DemoSounds::doppler_from): the strength its own
+  // setting holds (null: none, the shift off) at `sound_speed` units a second.
+  const float* doppler = nullptr;
+  float sound_speed = 0;
 };
 
 // The home game's adapter: the first client row (client_module.hpp, in SE_GAMES's order) with

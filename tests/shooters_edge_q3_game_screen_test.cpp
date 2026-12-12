@@ -946,3 +946,53 @@ TEST(a_line_goes_to_the_player_aimed_at_or_the_last_attacker) {
   con.execute("tell_target still there?");
   CHECK(sent.empty());
 }
+
+// timescale and fixedtime are cheats told to the server this window runs; s_doppler sets the
+// shift every Quake III sound is heard with; a typed levelshot asks the server, and the screen
+// takes the picture only when the server it runs asks.
+TEST(the_games_speed_doppler_and_levelshot_reach_the_window_and_its_server) {
+  ge::console::Console c;
+  std::vector<std::string> lines;
+  for (const char* word : {"hostline", "cmd", "levelshot"})
+    c.add_command(word, "", [&lines, word](ge::console::Console&, const ge::console::Args& a) {
+      lines.push_back(std::string(word) + " " + a.rest(0));
+    });
+  c.cvars().add({.name = "sv_cheats", .fallback = "0"});
+  c.cvars().add({.name = "sv_running", .fallback = "0"});
+  c.cvars().set_layer("game:q3");
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  c.execute("timescale 2\n");  // no cheats: refused here, nothing told
+  CHECK(lines.empty());
+  c.execute("sv_cheats 1; timescale 2; fixedtime 10\n");
+  const std::vector<std::string> told = {"hostline timescale 2", "hostline fixedtime 10"};
+  CHECK(lines == told);
+  c.execute("s_doppler 0.5\n");
+  CHECK(client::q3_doppler_strength() == 0.5f);
+  c.execute("s_doppler 1\n");
+  lines.clear();
+  c.execute("levelshot\n");
+  CHECK(lines.size() == 1 && lines[0] == "cmd levelshot");
+  // The server's clientLevelShot: the picture is the window's, only of its own server.
+  client::ScreenSetup setup;
+  setup.console = &c;
+  const auto screen = client::make_q3_screen(setup);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  const auto asked = [](int time) {
+    client::DemoState ds = frame(time);
+    ds.map = "q3dm1";
+    auto view = std::make_shared<client::Q3DemoView>(*client::q3_demo_view(ds));
+    view->level_shot = true;
+    ds.module_view = std::move(view);
+    return ds;
+  };
+  lines.clear();
+  screen->draw_recorded(dl, asked(5000), nullptr, 0, 0, 640, 480, "");
+  CHECK(lines.empty());  // a server elsewhere
+  screen->draw_recorded(dl, frame(5100), nullptr, 0, 0, 640, 480, "");
+  c.cvars().set("sv_running", "1", ge::console::Source::code);
+  screen->draw_recorded(dl, asked(5200), nullptr, 0, 0, 640, 480, "");
+  screen->draw_recorded(dl, asked(5300), nullptr, 0, 0, 640, 480, "");  // once
+  CHECK(lines.size() == 1 && lines[0] == "levelshot q3dm1");
+}
