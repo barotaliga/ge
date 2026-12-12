@@ -41,7 +41,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Plaques | the pack's pause and loading pictures (`menu::draw_plaque`, `scr_showpause`) | its own | its own | its own |
 | Map commands, game clock, console log | the map commands (every game's) | `q2/client/q2_session.hpp` (`cl_beginmapcmd`, `timescale`, `cl_autopause`, the read-only state), `client/console_log.hpp` (`logfile`) | its own | its own |
 | Own view from behind | every game's `cam_chase` (a cheat; Quake's `chase_active`) and `cam_chase_angle`, at `cam_dist` (Quake's `chase_back`), joined and hosted; `cam_thirdperson` over demos and watching | the same, `cam_dist` 60 (its `cl_thirdperson_range`) (`q2/client/q2_session.hpp`'s `view_behind`) | the shared one | the shared one |
-| Effect switches | `cl_gibfilter`, `r_muzzleflash`, `r_rocketlight` ... | `shooters_edge/q2/defs/q2_fx_switches.hpp` (`cl_disable_particles`, `cl_disable_explosions`, `cl_dlight_hacks`, `cl_muzzlelight_time`, `cl_muzzleflashes`) | its own | its own |
+| Effect switches | `cl_gibfilter`, `r_muzzleflash`, `r_rocketlight` ... | `shooters_edge/classic/app/q2_fx_switches.hpp` (`cl_disable_particles`, `cl_disable_explosions`, `cl_dlight_hacks`, `cl_muzzlelight_time`, `cl_muzzleflashes`) | its own | its own |
 | Footsteps and loops heard | the sounds as sent | `cl_footsteps` 0 and `s_ambient` (`client/demo_sound.hpp`'s `switches_from`) | its own | its own |
 | Rail trail beams | the game's own specks | `cl_railtrail_*`, `cl_railcore_*`, `cl_railspiral_*` (`client/world_fx.cpp`'s `q2_rail_trail`) | its own | its own |
 | Sound out of focus | always heard | `s_autofocus` (`platform/window_cvars.hpp`, every game) | the engine's | the engine's |
@@ -68,10 +68,10 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | No sound | `s_enable` 0 (`platform/window_cvars.hpp`, every game) | the same | the engine's | the engine's |
 | IPv6 servers | `connect [addr]:port` from an IPv6 socket (`net/remote.cpp`) | `net_ipv6` 0 refuses one, `net_ip6` the socket's address | the same join | the same join |
 | Particles' size, shape, blend | each as made, a soft capsule, laid over | `gl_partscale` (grown with depth), `gl_partshape`, `gl_partstyle` (`render/particles.hpp`'s ParticleShape, `additive`) | as made | as made |
-| Beams, sky, textures, fog | the look's own | `gl_beamstyle`, `gl_drawsky`, `gl_bilerp_skies`, `gl_saturation`, `gl_invert`, `r_anisotropy`, `gl_fog` (`shooters_edge/q2/defs/q2_fx_switches.hpp`) | the look's own | the look's own |
+| Beams, sky, textures, fog | the look's own | `gl_beamstyle`, `gl_drawsky`, `gl_bilerp_skies`, `gl_saturation`, `gl_invert`, `r_anisotropy`, `gl_fog` (`shooters_edge/classic/app/q2_fx_switches.hpp`) | the look's own | the look's own |
 | Under water | the view breathes (`r_waterwarp`) | also `gl_waterwarp`, the view rippled (`render/post.hpp`'s PostRipple) | `r_waterwarp` | `r_waterwarp` |
-| The light on walls and models | `r_modulate` (the walls) | `gl_modulate_world`, `gl_modulate_entities`, `gl_doublelight_entities`, `gl_dotshading`, `gl_coloredlightmaps`, `gl_dlight_falloff`, `cl_lerp_lightstyles` (`shooters_edge/q2/defs/q2_fx_switches.hpp`) | the classic's | the classic's |
-| Explosions stepped by frames | none | `cl_smooth_explosions` 0 (`shooters_edge/q2/defs/q2_fx_switches.hpp`'s q2_blast_age) | none | none |
+| The light on walls and models | `r_modulate` (the walls) | `gl_modulate_world`, `gl_modulate_entities`, `gl_doublelight_entities`, `gl_dotshading`, `gl_coloredlightmaps`, `gl_dlight_falloff`, `cl_lerp_lightstyles` (`shooters_edge/classic/app/q2_fx_switches.hpp`) | the classic's | the classic's |
+| Explosions stepped by frames | none | `cl_smooth_explosions` 0 (`shooters_edge/classic/app/q2_fx_switches.hpp`'s q2_blast_age) | none | none |
 | Status bar pictures | sharp | `gl_bilerp_pics`, `gl_gamma_scale_pics` (`q2/client/q2_bar.cpp`) | sharp | sharp |
 | Development graph | none | `scr_timegraph`, `scr_debuggraph`, `scr_debuggraph_height`, `scr_debuggraph_scale`, `scr_debuggraph_shift` along the bottom (`q2/client/q2_bar.cpp` over `hud/bottom_graph.hpp`) | its own | its own |
 | Command packets | `localid`: a server browser on this machine sends commands that carry it (`q1/net/qw_client.cpp`) | none | its own | its own |

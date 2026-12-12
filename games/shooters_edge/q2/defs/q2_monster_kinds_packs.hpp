@@ -8,6 +8,8 @@
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #pragma once
 
+#include "shooters_edge/q2/defs/q2_built.hpp"
+
 #include "shooters_edge/q2/defs/q2_monster_kind.hpp"
 
 namespace ge::classic::roster {

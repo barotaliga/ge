@@ -44,6 +44,8 @@
 // ge:test tests/classic_q2_view_test.cpp
 #pragma once
 
+#include "shooters_edge/q2/defs/q2_built.hpp"
+
 #include "shooter/vec.hpp"
 
 namespace ge::classic {

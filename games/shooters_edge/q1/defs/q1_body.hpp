@@ -17,6 +17,8 @@
 // ge:test tests/shooters_edge_remix_bodies_test.cpp
 #pragma once
 
+#include "shooters_edge/q1/defs/q1_built.hpp"
+
 namespace ge::classic {
 
 // An armour's share of a blow and its value when picked up; indexed by tier: 0 none, 1 green,

@@ -27,6 +27,8 @@
 // ge:test tests/shooters_edge_q3_view_test.cpp
 #pragma once
 
+#include "shooters_edge/q3/defs/q3_built.hpp"
+
 #include <cstdint>
 
 #include "shooter/vec.hpp"

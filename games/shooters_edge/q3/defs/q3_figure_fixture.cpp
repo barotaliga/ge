@@ -3,8 +3,8 @@
 // ge:summary The fixture figure's boxes, tags, skin files, table and pictures
 // ge:keywords q3 q3-figure fixture q3_figure_fixture box tag skin-file animation-config
 // ge:skill classic morph
-// ge:test tests/classic_content_q3_figure_files_test.cpp
-#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
+// ge:test tests/shooters_edge_q3_figure_files_test.cpp
+#include "shooters_edge/q3/defs/q3_figure_fixture.hpp"
 
 #include <array>
 #include <initializer_list>

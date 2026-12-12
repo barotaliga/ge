@@ -37,7 +37,7 @@
 // ge:keywords entity-light light-grid detail-level lod skin-file classic-picture quality-0
 // ge:keywords moving-light power-up-shell shell q3_figure_points limp-body ragdoll
 // ge:skill classic brush morph render
-// ge:test tests/classic_q3_model_meshes_test.cpp
+// ge:test tests/shooters_edge_q3_model_meshes_test.cpp
 #pragma once
 
 #include <array>
@@ -53,8 +53,8 @@
 #include "morph/blend.hpp"
 #include "morph/model.hpp"
 #include "morph/skin_file.hpp"
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
 
 namespace ge::classic::app {
 

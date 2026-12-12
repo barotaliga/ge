@@ -26,8 +26,8 @@
 #include <string_view>
 
 #include "shooter/obituaries.hpp"
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
 
 namespace shooters_edge::client {
 
