@@ -2,7 +2,8 @@
 // the source format's bytes in whatever pieces they arrive (a whole file, a growing file, a live
 // stream) and gives back the target format's bytes frame by frame, so a broadcast can serve a
 // recording in a format its viewers play (the TV's `--demo`) and `demos convert <in> <out>`
-// (cli/spec.cpp) writes a file. demo.hpp's formats are the formats here.
+// (cli/spec.cpp) writes a file. demo.hpp's formats are the formats here; each game's pairs are its
+// client module row's `convert_stream` (Quake's in q1/client/q1_demo.hpp).
 //
 // THE CALLS: `convert_begin` names the two formats and the options; `convert_feed` hands over the
 // next source bytes; `convert_take` appends to `out` the target bytes of every source frame
@@ -20,28 +21,28 @@
 // rewritten (`ConvertNotes::rewritten`). Which pairs exist: `convert_supported`.
 //
 // THE PAIRS:
-// - SINGLE (`.dem`, protocol 15) TO MULTIVIEW (`.mvd`): demo_convert_single.cpp. The recorder's
+// - SINGLE (`.dem`, protocol 15) TO MULTIVIEW (`.mvd`): q1_convert_single.cpp. The recorder's
 //   own player is slot 0 (or his slot in a game of several), the other players are the slots
 //   their entities are, every other entity is renumbered past the 32 player slots, a frame a
 //   block that carries the server's time.
 // - SINGLE TO CLIENT (the client recording, protocol 28 with no extension): the same reading of
-//   the source (demo_convert_single.cpp), written by demo_convert_client.hpp for the oldest
+//   the source (q1_convert_single.cpp), written by q1_convert_client.hpp for the oldest
 //   clients: the recorder's view as the recording's player, whole entity lists of at most 64, a
 //   command record a frame with the view's angles. The default for a recording of one view.
-// - MULTIVIEW TO CLIENT (one player's view): demo_convert_multiview.cpp, written the same way.
+// - MULTIVIEW TO CLIENT (one player's view): q1_convert_multiview.cpp, written the same way.
 //   The view is `ConvertOptions::pov` or `convert_set_pov`, chosen or changed at any frame: the
 //   whole recording is read whether or not anyone watches, so a view starts with a whole signon
 //   and a whole frame wherever it starts (a TV converts a view only while someone watches it).
-// - CLIENT TO MULTIVIEW: demo_convert_recorded.cpp. A player's own recording in the form every
+// - CLIENT TO MULTIVIEW: q1_convert_recorded.cpp. A player's own recording in the form every
 //   multiview player reads: every player he saw, his view from his commands, his status as his
 //   stats, his own messages (a view set, a kick, damage) to him alone.
 // - MULTIVIEW OR CLIENT TO SINGLE (`.dem`, one player's view, for the oldest single-player
-//   client and current ones): demo_convert_single_out.hpp writes it; a multiview source is read by
-//   demo_convert_multiview.cpp (the view as for a client recording), a client recording is made a
+//   client and current ones): q1_convert_single_out.hpp writes it; a multiview source is read by
+//   q1_convert_multiview.cpp (the view as for a client recording), a client recording is made a
 //   multiview recording first and read back riding its recorder. Sixteen player slots, a block a
 //   frame with the view's angles, every entity in view a delta from its baseline.
 // - SINGLE OF THE LARGER LIMITS (protocols 666 and 999) TO SINGLE (protocol 15):
-//   demo_convert_single_wide.cpp, message by message; the two pairs above read their source
+//   q1_convert_single_wide.cpp, message by message; the two pairs above read their source
 //   through it, so a 666 or 999 demo converts to a `.mvd` and a client recording too.
 // - QUAKE II TO QUAKE II (`.dm2` to `.dm2`): q2_demo_convert.cpp. Any protocol the reader takes
 //   (26 to 34) written as protocol 34, which every stock client and the TV's viewers take; a
@@ -165,18 +166,5 @@ bool convert_demo(std::vector<uint8_t> bytes, DemoFormat to, const ConvertOption
 bool format_of_name(const std::string& path, DemoFormat& out);
 // The format's name for a player: "single-player demo (.dem)", ...
 std::string format_words(DemoFormat f);
-
-// --- the pairs (demo_convert_*.cpp) ---
-std::unique_ptr<ConvertStream> single_to_multiview_stream();
-std::unique_ptr<ConvertStream> single_to_client_stream();
-// A single-player demo's levels of the larger limits (666, 999) rewritten as protocol 15, a level
-// already in 15 as it is (demo_convert_single_wide.cpp); the single converters read through it.
-std::unique_ptr<ConvertStream> single_to_15_stream();
-std::unique_ptr<ConvertStream> multiview_to_client_stream();
-std::unique_ptr<ConvertStream> client_to_multiview_stream();
-std::unique_ptr<ConvertStream> multiview_to_single_stream();
-// A client recording to a single-player demo: made a multiview recording first, then read back
-// riding the recorder (demo_convert.cpp).
-std::unique_ptr<ConvertStream> client_to_single_stream();
 
 }  // namespace shooters_edge::client

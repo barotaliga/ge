@@ -7,6 +7,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q1_tv_netgame_test.cpp
 #include "shooters_edge/q1/net/q1_netgame_watcher.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 #include <algorithm>
 #include <cstring>

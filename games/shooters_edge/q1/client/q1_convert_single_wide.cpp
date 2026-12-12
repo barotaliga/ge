@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "shooters_edge/client/demo_convert.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 namespace shooters_edge::client {
 
@@ -82,7 +83,7 @@ enum : uint8_t {
   kLocalSound = 56,
 };
 
-// An entity update's flags (demo_single.cpp names them all).
+// An entity update's flags (q1_demo_single.cpp names them all).
 enum : uint32_t {
   kMoreBits = 1 << 0,
   kOrigin1 = 1 << 1,

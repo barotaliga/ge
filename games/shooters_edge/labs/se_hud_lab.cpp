@@ -40,9 +40,9 @@
 #include "hud/layout.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/hud/art.hpp"
-#include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/viewports.hpp"
+#include "shooters_edge/q1/hud/q1_hud_art.hpp"
 #include "ui/raster.hpp"
 
 namespace {

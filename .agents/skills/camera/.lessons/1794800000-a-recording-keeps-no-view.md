@@ -1,7 +1,7 @@
 ---
 title: A recording keeps the eye, never the view; rebuild Quake's bob, roll and kick from the frames, and count blows, not frames
 date: 2026-11-13
-scope: games/shooters_edge/client/demo_eyes.cpp, games/shooters_edge/client/demo_client.cpp, games/shooters_edge/labs/se_demo_eyes_lab.cpp
+scope: games/shooters_edge/client/demo_eyes.cpp, games/shooters_edge/q1/client/q1_demo_client.cpp, games/shooters_edge/labs/se_demo_eyes_lab.cpp
 concepts: [demo-eyes, classic-view, demo, multiview, joined-server, velocity-estimate, ground-trace, blows]
 ---
 

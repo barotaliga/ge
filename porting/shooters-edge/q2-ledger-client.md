@@ -1008,7 +1008,7 @@ The indexed strings a server sets (stock protocol 34 indices; the extended proto
 | cs.models | `CS_MODELS` (32..) | the models by index; `maps/<map>.bsp` first, `*n` brush models | done | `games/shooters_edge/q2/client/q2_demo_dm2.cpp` |
 | cs.sounds | `CS_SOUNDS` (288..) | the sounds by index; `*name` a figure's own sound | done | `games/shooters_edge/q2/client/q2_demo_dm2.cpp` |
 | cs.images | `CS_IMAGES` (544..) | the pictures by index (`pics/<name>.pcx`) for the layouts | done | `games/shooters_edge/q2/client/q2_demo_dm2.cpp` |
-| cs.lights | `CS_LIGHTS` (800..) | the light styles as letter strings, animated at 10 a second; the game switches them | done | kept from a server or a recording (the settings strings' first 64 from the skins' base less 512, classic and extended), reset at each level; `q2/client/q2_demo_dm2.cpp`, `client/demo_client.cpp`, `client/demo.hpp` |
+| cs.lights | `CS_LIGHTS` (800..) | the light styles as letter strings, animated at 10 a second; the game switches them | done | kept from a server or a recording (the settings strings' first 64 from the skins' base less 512, classic and extended), reset at each level; `q2/client/q2_demo_dm2.cpp`, `q1/client/q1_demo_client.cpp`, `client/demo.hpp` |
 | cs.items | `CS_ITEMS` (1056..) | the item names by index, for the inventory | done | `games/shooters_edge/q2/client/q2_demo_dm2.cpp` (`item_names`) |
 | cs.playerskins | `CS_PLAYERSKINS` (1312..) | each slot's `name\model/skin`, with the visible weapons | done | `games/shooters_edge/q2/client/q2_demo_dm2.cpp` |
 | cs.general | `CS_GENERAL` (1568..) | free strings a layout prints (`stat_string`) | not-taken | Tail (decided 2026-11-23), mods only: the general strings range is not kept; only a mod using `stat_string` would show it. |

@@ -1,7 +1,7 @@
 // A MULTIVIEW RECORDING (`.mvd`) CONVERTED TO A CLIENT RECORDING OF ONE PLAYER'S VIEW as its
-// records arrive (demo_convert.hpp), written by demo_convert_client.hpp for the oldest clients.
+// records arrive (demo_convert.hpp), written by q1_convert_client.hpp for the oldest clients.
 //
-// THE SOURCE: records of a milliseconds byte, a kind and a body (demo_multiview.cpp); a frame is
+// THE SOURCE: records of a milliseconds byte, a kind and a body (q1_demo_multiview.cpp); a frame is
 // every record from one whose milliseconds are not 0 to the next. Each record is read by the
 // window's own reader (`next_multiview`, its message spans kept), so the stats of every player
 // and the messages the view's player saw (to everyone, to a set of players that holds him, to him
@@ -35,8 +35,9 @@
 #include <utility>
 #include <vector>
 
-#include "shooters_edge/client/demo_convert_client.hpp"
-#include "shooters_edge/client/demo_convert_single_out.hpp"
+#include "shooters_edge/q1/client/q1_convert_client.hpp"
+#include "shooters_edge/q1/client/q1_convert_single_out.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 namespace shooters_edge::client {
 

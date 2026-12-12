@@ -93,7 +93,7 @@ list (`porting/shooters-edge/q2-gaps2-rules.md`) has its rank-1 rows landed: the
 death, join, leave and limit lines word for word, the next map, the spawn discs, co-op's spots and
 its carried state over the network.
 
-Quake and QuakeWorld as a whole: `porting/shooters-edge/q1-qw-ledger.md` lists every command,
+Quake and QuakeWorld as a whole: `porting/shooters-edge/q1-ledger-*.md` (four halves) list every command,
 setting, builtin, message, menu page, entity, item, weapon and deathmatch rule of the stock
 releases, marked done, missing or not taken, and is THE gap list (its missing count only goes
 down). Quake's deathmatch without a mod of its own plays the arena's rules in C++ with Quake's

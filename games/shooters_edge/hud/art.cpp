@@ -507,4 +507,9 @@ HudArt free_art() {
   return a;
 }
 
+const HudArt& pick_art(std::string_view hud_art, const HudArt& classic, const HudArt& free) {
+  if (hud_art == "free" || classic.bar.empty()) return free;
+  return classic;
+}
+
 }  // namespace shooters_edge::hud

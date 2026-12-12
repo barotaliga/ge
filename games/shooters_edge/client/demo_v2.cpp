@@ -47,7 +47,7 @@ constexpr const char* kGame = "shooters_edge";
 // The newest coder revision this build writes, the file's behaviour version (`Face::coder`).
 constexpr int kCoder = 2;
 
-// An entity delta's flags (demo_client.cpp's), as they sit in the word and the bytes after it.
+// An entity delta's flags (q1_demo_client.cpp's), as they sit in the word and the bytes after it.
 constexpr uint32_t kOrigin1 = 1u << 9, kOrigin2 = 1u << 10, kOrigin3 = 1u << 11, kAngle2 = 1u << 12;
 constexpr uint32_t kFrame = 1u << 13, kRemove = 1u << 14, kMoreBits = 1u << 15;
 constexpr uint32_t kAngle1 = 1u << 0, kAngle3 = 1u << 1, kModel = 1u << 2, kColormap = 1u << 3;
@@ -1191,7 +1191,7 @@ bool walk_body(IO& io, Face& f, uint32_t type) {
   return io.ok();
 }
 
-// A record: its kind, player and where its body is (demo_multiview.cpp's walk). False when the
+// A record: its kind, player and where its body is (q1_demo_multiview.cpp's walk). False when the
 // bytes end inside it, its kind is not one, or its length is not one.
 struct Record {
   uint32_t ms = 0, type = 0, mask = 0;

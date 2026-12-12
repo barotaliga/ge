@@ -251,22 +251,51 @@ clock). Every digest held: the labs' smoke digests and each real run's.
 | --- | --- | --- | --- | --- |
 | The contents grid (`contents_cells`, every map's start: up to four million cubes, each walked down the tree alone) found by halving ranges of cubes from the nodes their box crossed, the same grid cube for cube (`contents_cells_by_cube` holds it); with it, the QC mirror (every entity copied into the program's records at each call in, and back at each call out) reading its field offsets once a pass instead of once a field | 14.4 → 8.0 | 11.3 → 8.6 | 69.6 → 63.6 | `plugins/shooter/hull.cpp`, `games/shooters_edge/sim/qc_program.cpp` |
 
+Quake II's leftovers (M98e), measured the same way (`--game=<a folder holding the base game and
+both packs> --seconds=10`, the mean of the maps' mean listen frames; the sweep's whole run on the
+wall clock, best of two). Every map's table matched before and after, the co-op sweep's pictures
+were byte for byte the same, and a build that checked each list against every entity's class at
+every monster's touch (104 maps, 20 s each) found none missing:
+
+| Change | Base game, mean frame (us) | Worst map (us) | The Reckoning | Ground Zero | Where |
+| --- | --- | --- | --- | --- | --- |
+| The native protocol's rows: a row equal to the one handed to the replication last frame is not set again (it would be normalized to the same values), and the rows' index by id built once a frame instead of a search for every entity seen | | | | | `games/shooters_edge/q1/net/qw_native_ents_server.cpp` |
+| What a monster's move can set off (jump pads, gravity, triggers, pushes, teleporters, door fields) listed once a frame by class, instead of every monster asking every entity its class; an entity appended later in the frame is still scanned | | | | | `games/shooters_edge/q2/server/q2_map.cpp`, `q2_targets.cpp`, `q2_monsters.cpp` |
+| All of the above | 152 → 117 (−23%) | 351 → 292 | 155 → 118 (−24%) | 168 → 119 (−29%) | |
+
+| Change | Every map started and run, base game (s) | The Reckoning (25 maps) | Ground Zero (32) | Where |
+| --- | --- | --- | --- | --- |
+| A listen server reads the window's game folder in place instead of copying it whole (about 190 MB of packs) at every map's start; Quake's listen too | 5.8 → 3.4 (−42%) | 4.4 → 2.4 (−47%) | 5.4 → 3.0 (−45%) | `games/shooters_edge/q1/net/qw_game_open.cpp` |
+
 ### Quake II's class names
 
-What is left in Quake II's frame after the tables (`perf record` over the base game's sweep): the
-map's traces for the monsters' moves and the players' (about 9 %), the rows of the world sent to
-the clients (5 %), the replication's quantizing (5 %). A map's start is the rest: the pack's files
-copied as the server opens.
+What is left in Quake II's frame after the tables and the leftovers (valgrind's callgrind over the
+listen frames of four base maps): the map's trace (27 %: each trace asks every entity whether it
+blocks; a list of the blockers needs every write of `box`, `pad` and `solid` kept to it), the rows
+of the world (`fill_rows`, 31 %: each entity's class looked up by name again each frame), the
+replication's tick and quantizing in the engine (11 %).
 
 ### The QC mirror
 
-The mirror is what is left of a Quake pack's frame: under Scourge of Armagon's own program it is
+The mirror was what was left of a Quake pack's frame: under Scourge of Armagon's own program it was
 about 90 % of the whole run (`mirror_in` and `mirror_out`, about 1,000 entities a call, one call for
-every think and touch). Each pass is memory bound: an entity's record in the program is hundreds of
-words, and the mirror touches about 70 of them all over it. The next step is to mirror only what a
-call can see: the entities the program reads or writes (its entity address opcodes and the builtins'
-field calls marking them) and the entities the loop moved since the last call, with each skip proved
-exact against the full mirror.
+every think and touch). It now copies only what changed (M98c). By entity it keeps the loop's bytes
+as they were copied in and whether the record and the loop's entity were last left equal both ways;
+the VM marks a record written (`Vm::touched`: a field pointer handed out, STOREP, a clear). An
+entity whose bytes still match and whose record is untouched is passed over in and out, since a
+copy would write what is there already. A pass compares an entity's bytes with one `memcmp` (an
+earlier try that compared the 61 mirrored values one by one skipped as many but cost as much as the
+copy). The QC interpreter's handlers are threaded too, as the compiled-module VM's are.
+
+Measured on the container's release build, `labs se-coop-sweep --game=<the full game> [--mod=...]
+[--progs=pack] --quiet` on the wall clock. Every run's digest was the same before and after, and a
+test runs a match with the kept mirror beside one that copies every entity at every call
+(`full_mirror`) and holds both sides equal frame by frame.
+
+| Change | Our campaign (32 maps) | Quake's own program | Dissolution of Eternity's | Scourge of Armagon's | Where |
+| --- | --- | --- | --- | --- | --- |
+| The QC interpreter's handlers threaded (alone: the sample interpreter 51 → 46 ms; a whole run unchanged, the mirror being most of it) | | | | | `kits/progs/vm.cpp` |
+| The mirror copies only the entities whose bytes or record changed | 4.7 → 3.7 s (−21%) | 5.3 → 4.0 s (−25%) | 4.7 → 3.4 s (−27%) | 43.0 → 24.2 s (−44%) | `games/shooters_edge/sim/qc_program.cpp`, `kits/progs/vm.cpp` |
 
 ## The flow step on threads
 

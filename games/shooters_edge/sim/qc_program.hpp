@@ -42,6 +42,8 @@
 // ge:test tests/shooters_edge_qc_program_test.cpp
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -65,6 +67,9 @@ struct OptionalFields {
   int stock[7] = {-1, -1, -1, -1, -1, -1, -1};
 };
 
+// The loop's entity as the mirror last copied it in: its bytes from `origin` on (qc_program.cpp).
+using MirrorBytes = std::array<unsigned char, sizeof(sh::Edict) - offsetof(sh::Edict, origin)>;
+
 constexpr int kMaxQcNesting = 40;
 constexpr int kQcBuiltins = 1024;  // the builtin table: the extension numbers reach past 512  // QC
                                    // calls in progress at once (the VM's 32 deep, and more)
@@ -78,6 +83,13 @@ struct QcProgram {
   sh::Server* outer[kMaxQcNesting] = {};  // the server each call in progress replaced
   int nesting = 0;
   std::vector<uint8_t> live;  // by entity number: in use in the VM's mirror
+  // THE MIRROR'S MEMORY (qc_program.cpp § The mirror kept): by entity, the loop's values as last
+  // copied in, and whether the record and the loop's entity agree (a copy either way would write
+  // what is there). `full_mirror` copies every entity each call, for the exactness tests.
+  std::vector<MirrorBytes> mirrored;
+  std::vector<uint8_t> agree;
+  int32_t mirror_count = 0;  // the entities in use at the last pass in
+  bool full_mirror = false;
   OptionalFields fields;
   sh::Program hooks;     // the hook numbers, filled at creation
   ge::core::Rng rng{1};  // what random, randomvec and movetogoal draw from (seeded by the game)

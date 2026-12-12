@@ -132,6 +132,10 @@ struct Vm {
   const Progs* progs = nullptr;
   std::vector<uint32_t> globals;
   std::vector<uint32_t> entities;  // max_entities x entityfields words
+  // By entity: 1 once its record may have been written (a pointer from the non-const
+  // `entity_field`, STOREP, `clear_entity`, `clear_entities`); a game that mirrors records clears
+  // it.
+  std::vector<uint8_t> touched;
   int32_t entityfields = 0;
   int32_t entity_bytes = 0;  // an entity value's step: entityfields x 4
   int32_t max_entities = 0;
@@ -247,6 +251,7 @@ inline int32_t entity_value(const Vm& vm, int number) { return number * vm.entit
 int entity_number(const Vm& vm, int32_t value);
 // Entity `number`'s field word `field` (unchecked: the caller passes numbers it owns).
 inline uint32_t* entity_field(Vm& vm, int number, int field) {
+  vm.touched[static_cast<size_t>(number)] = 1;
   return vm.entities.data() + static_cast<size_t>(number) * static_cast<size_t>(vm.entityfields) +
          static_cast<size_t>(field);
 }

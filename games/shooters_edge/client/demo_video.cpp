@@ -40,7 +40,7 @@
 #include "shooters_edge/client/own_missiles.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
 

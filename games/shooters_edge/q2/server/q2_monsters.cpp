@@ -516,6 +516,11 @@ void monster_frame(Q2Server& s) {
       break;
     }
   }
+  // What a monster's move can set off, listed once for the frame (`Q2Server::touch_listed`).
+  targets_list_touch(s);
+  map_list_touch(s);
+  s.touch_upto = s.entities.size();
+  s.touch_listed = true;
   for (size_t i = 0; i < s.monsters.size(); i++) {
     Q2Monster& m = s.monsters[i];
     if (kind(m).prop) {  // the commander's body: falls, and after a use slumps, frame by frame
@@ -540,6 +545,7 @@ void monster_frame(Q2Server& s) {
     pose_monster(s, m);
     monster_footstep(s, m);
   }
+  s.touch_listed = false;
 }
 
 int monster_duck_frame(std::string_view classname) {

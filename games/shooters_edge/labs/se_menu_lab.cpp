@@ -42,7 +42,7 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"

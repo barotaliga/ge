@@ -1,10 +1,10 @@
-// client/demo_single.cpp's larger limits: single-player demos of protocols 666 and 999 written by
-// hand and read frame by frame. 666: a second baseline form with a word's model and alpha, an
-// entity update run on to its third byte (alpha, scale, the model's and frame's high bytes, the
-// next step's time), the status's high bytes, a sound by a word, the skybox and fog messages.
-// 999: the flags word's coordinates (sixteenths in an i32, or floats) and angles (a short, or a
-// float). Protocol 15's older transparency and its items word sent with its bit clear, and a
-// protocol extension's marker refused.
+// q1/client/q1_demo_single.cpp's larger limits: single-player demos of protocols 666 and 999
+// written by hand and read frame by frame. 666: a second baseline form with a word's model and
+// alpha, an entity update run on to its third byte (alpha, scale, the model's and frame's high
+// bytes, the next step's time), the status's high bytes, a sound by a word, the skybox and fog
+// messages. 999: the flags word's coordinates (sixteenths in an i32, or floats) and angles (a
+// short, or a float). Protocol 15's older transparency and its items word sent with its bit clear,
+// and a protocol extension's marker refused.
 //
 // ge:summary Test: single-player demos of protocols 666 and 999 read frame by frame
 // ge:keywords test single-player dem protocol-666 protocol-999 larger-limits alpha scale

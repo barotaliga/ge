@@ -326,6 +326,8 @@ void program(Io& io, sim::QcProgram& q) {
                 0u);
   vm.num_entities = live;
   io.raw(vm.entities.data(), row * static_cast<size_t>(live) * sizeof(uint32_t));
+  if constexpr (Io::kReading)  // every record replaced: the mirror copies each one again
+    std::fill(vm.touched.begin(), vm.touched.end(), uint8_t{1});
   // The engine's strings: their text and where each starts.
   int32_t count = vm.engine_count, used = vm.engine_used;
   io(count);

@@ -83,7 +83,7 @@ bool act_vote_check(const Game& g, std::string_view name, std::string_view value
     if (text.empty() || text.find_first_of("/\\.") != std::string::npos ||
         (text != "arena" &&
          g.repo.repos.empty() &&  // a repository may hold it: found on the change
-         cl::find_file(g.files, "maps/" + text + ".bsp", store).empty())) {
+         cl::find_file(g.files(), "maps/" + text + ".bsp", store).empty())) {
       out.error = "There is no map called " + text + " on this server.";
       return false;
     }

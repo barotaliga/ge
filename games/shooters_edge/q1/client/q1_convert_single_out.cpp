@@ -1,10 +1,11 @@
-// The single-player demo written from a multiplayer match (demo_convert_single_out.hpp).
+// The single-player demo written from a multiplayer match (q1_convert_single_out.hpp).
 //
 // ge:summary The single-player demo written from a multiplayer match: blocks, signon, rewrites
 // ge:keywords demo-convert single-out dem protocol-15 fast-update clientdata
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_convert_test.cpp
-#include "shooters_edge/client/demo_convert_single_out.hpp"
+#include "shooters_edge/q1/client/q1_convert_single_out.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 #include <algorithm>
 #include <cmath>

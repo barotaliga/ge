@@ -35,10 +35,10 @@ float q3_blow_kick(int32_t damage, int32_t health) {
   return std::clamp(float(damage) * scale, 5.0f, 10.0f);
 }
 
-Q3Blow q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,
-               sh::Vec3f view_angles, int32_t now_ms) {
+Q3ViewKick q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,
+                   sh::Vec3f view_angles, int32_t now_ms) {
   const float kick = q3_blow_kick(damage, health);
-  Q3Blow b;
+  Q3ViewKick b;
   b.at_ms = now_ms;
   if (yaw_byte == kNoWay && pitch_byte == kNoWay) {
     b.pitch = -kick;

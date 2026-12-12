@@ -22,8 +22,8 @@
 #include "hud/layout.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/hud/art.hpp"
-#include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/q1/hud/q1_hud_art.hpp"
 #include "temp_dir.hpp"
 #include "vfs/wad.hpp"
 

@@ -159,8 +159,12 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,
                          f.skypass);  // drawn under r_reflections_probe
     gr::create_far_land(d, f.pipelines, f.far, f.layout);
-    if (read.far_kind != nullptr)
+    if (read.far_kind != nullptr && read.far_later) {
+      f.far_later = read.far_kind;
+      f.far_later_site = read.far_site;
+    } else if (read.far_kind != nullptr) {
       gr::set_far_land(d, f.far, *read.far_kind, read.far_site, read.far_mesh);
+    }
     if (read.materials) {
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);

@@ -1,21 +1,35 @@
 // Quake's row of the client's game module table (client/client_module.hpp): its adapter, which
 // the window, the web viewer and the demo video read Quake's content with, and nQuake's settings
-// pack (`cfg_nquake`, nquake.hpp) and its own settings (q1_cvars.hpp). Quake's own effects, HUD and
-// demos are the shared client's defaults, so it fills no other hook.
+// pack (`cfg_nquake`, nquake.hpp), its own settings (q1_cvars.hpp), and its recording formats with
+// their conversions (q1_demo.hpp). Quake's own effects and HUD are the shared client's defaults.
 //
-// ge:summary Quake's row of the client module table: its adapter and nQuake's settings pack
+// ge:summary Quake's row of the client module table: its adapter, settings pack and recordings
 // ge:keywords client-module q1 module-row adapter qw-adapter
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/client/q1_cvars.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 
 namespace shooters_edge::client {
 
 extern const ClientModule q1_client_module;
 const ClientModule q1_client_module{
-    .id = "q1", .adapter = &qw_adapter, .add_cvars = &add_q1_cvars, .preset = &kNquakePreset};
+    .id = "q1",
+    .demo_begin_last = &q1_demo_begin,
+    .demo_next_last = &q1_demo_next,
+    .demo_words =
+        "a single-player demo (it opens with the music track: digits and a newline), a "
+        "client recording (a time and a record type 0..2) or a multiview recording (a "
+        "milliseconds byte, a record type and the server data)",
+    .adapter = &qw_adapter,
+    .add_cvars = &add_q1_cvars,
+    .convert_stream = &q1_convert_stream,
+    .convert_words =
+        "a .dem converts to a .mvd, a .qwd or a protocol 15 .dem, a .mvd to a .qwd or a "
+        ".dem of one player's view, and a .qwd to a .mvd or a .dem",
+    .preset = &kNquakePreset};
 
 }  // namespace shooters_edge::client

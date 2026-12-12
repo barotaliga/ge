@@ -2,7 +2,7 @@
 // CLIENT RECORDING as its blocks arrive (demo_convert.hpp): each block's messages read in order
 // and written as the multiplayer protocol's, so a client that plays recordings of matches plays
 // the demo, and a broadcast serves it. What follows is the multiview target; the client target
-// reads the source the same way and hands each frame to demo_convert_client.hpp's writer (the
+// reads the source the same way and hands each frame to q1_convert_client.hpp's writer (the
 // view's player whole every frame, its velocity from `clientdata`, a view set carried by the
 // command records' angles, a block's messages between frames held for the next frame).
 //
@@ -59,7 +59,8 @@
 #include <string>
 #include <utility>
 
-#include "shooters_edge/client/demo_convert_client.hpp"
+#include "shooters_edge/q1/client/q1_convert_client.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 namespace shooters_edge::client {
 
@@ -83,7 +84,7 @@ struct Written {
   int model = 0, skin = 0, effects = 0, weapon_frame = 0;
 };
 
-// The source's entity-update flags (demo_single.cpp's table).
+// The source's entity-update flags (q1_demo_single.cpp's table).
 enum : uint16_t {
   kSrcMoreBits = 1 << 0,
   kSrcOrigin1 = 1 << 1,
@@ -106,7 +107,7 @@ constexpr int kRemove = 1 << 14;  // the entity list's removal bit
 constexpr int kMvOrigin = 1, kMvAngles = 8, kMvEffects = 64, kMvSkin = 128, kMvDead = 256;
 constexpr int kMvWeaponFrame = 1024, kMvModel = 2048;
 
-// The clientdata flags (demo_single.cpp's).
+// The clientdata flags (q1_demo_single.cpp's).
 enum : uint16_t {
   kCdViewHeight = 1 << 0,
   kCdIdealPitch = 1 << 1,
@@ -575,7 +576,7 @@ struct SingleConvert final : ConvertStream {
               velocity[static_cast<size_t>(i)] =
                   static_cast<int16_t>((bits & (kCdVelocity1 << i)) != 0 ? m.i8() * 16 : 0);
             }
-            stats[kStatItems] = m.i32();  // sent whatever its bit says (demo_single.cpp)
+            stats[kStatItems] = m.i32();  // sent whatever its bit says (q1_demo_single.cpp)
             weapon_frame = (bits & kCdWeaponFrame) != 0 ? m.u8() : 0;
             stats[kStatArmour] = (bits & kCdArmour) != 0 ? m.u8() : 0;
             stats[kStatWeapon] = (bits & kCdWeapon) != 0 ? m.u8() : 0;

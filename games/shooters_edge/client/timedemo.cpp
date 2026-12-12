@@ -610,13 +610,15 @@ std::string local_date_now() {
   return buf;
 }
 
-std::string run_line(long frames, double seconds, double longest_s, int w, int h, unsigned errors) {
+std::string run_line(int64_t frames, double seconds, double longest_s, int w, int h,
+                     unsigned errors) {
   char line[200];
   std::snprintf(line, sizeof line,
-                "shooters_edge: %ld frames in %.2f s (%.1f ms a frame, the longest %.0f ms) at "
+                "shooters_edge: %lld frames in %.2f s (%.1f ms a frame, the longest %.0f ms) at "
                 "%dx%d, %u GPU errors",
-                frames, seconds, frames ? seconds * 1e3 / static_cast<double>(frames) : 0.0,
-                longest_s * 1e3, w, h, errors);
+                static_cast<long long>(frames), seconds,
+                frames ? seconds * 1e3 / static_cast<double>(frames) : 0.0, longest_s * 1e3, w, h,
+                errors);
   return line;
 }
 

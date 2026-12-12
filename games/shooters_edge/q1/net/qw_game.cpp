@@ -153,19 +153,19 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   // Game files offered to a client lacking one (a skin, a figure), listed for `listskins`.
   game.cfg.read_file = [&game](const std::string& path, std::vector<uint8_t>* out) {
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> got = cl::find_file(game.files, path, store);
+    const std::span<const uint8_t> got = cl::find_file(game.files(), path, store);
     out->assign(got.begin(), got.end());
     return !out->empty();
   };
   // The archive a file served comes out of, so a client keeps it there (engine/vfs/partial.hpp).
   game.cfg.file_origin = [&game](const std::string& path, ge::vfs::ArchiveOrigin* out) {
-    return ge::classic::content::served_origin(game.files, path, out);
+    return ge::classic::content::served_origin(game.files(), path, out);
   };
   game.cfg.map_pack =  // `*mappack`, for our own clients
-      std::bind_front(ge::classic::content::served_map_pack, std::cref(game.files));
+      std::bind_front(ge::classic::content::served_map_pack, std::cref(game.files()));
   game.cfg.list_files = [&game] {
     std::vector<std::string> names;
-    for (const ge::vfs::Listed& l : ge::vfs::list(game.files.vfs)) names.emplace_back(l.name);
+    for (const ge::vfs::Listed& l : ge::vfs::list(game.files().vfs)) names.emplace_back(l.name);
     return names;
   };
   // The web files opened first, so the server info names their address.
@@ -180,7 +180,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
       return qw_download_allowed(*qw, path, why);
     };
     if (!gs::web_files_open(game.web, game.cfg.web, ge::net::ipv4(0, 0, 0, 0, 0),
-                            ge::classic::content::web_serve_lookup(game.files, std::move(ws)),
+                            ge::classic::content::web_serve_lookup(game.files(), std::move(ws)),
                             error))
       return false;
     game.cfg.web_url = game.web.url;

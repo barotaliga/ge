@@ -77,6 +77,7 @@
 #include "camera/subject.hpp"
 #include "core/prng.hpp"
 #include "detail/decals.hpp"
+#include "detail/surfaces.hpp"
 #include "particles/effect.hpp"
 #include "render/beam.hpp"
 #include "render/beams.hpp"
@@ -676,6 +677,55 @@ void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, d
 // flying entity's effect-bit mark. The running game's row (FxScene::game_fx, by its client
 // module) also says what its game does itself: its own arrivals' bursts, its rules' tint over the
 // view, its own cases from the flash bit, and its lasers in the world.
+// Where step_fx_effects put a temporary entity, for a game module's own branches (FxModule's
+// `effect`): the scene, the effect, its point `p` (engine m), the eye (map units), the map, and
+// the face it landed on seen from a point (`at_face`, which sets `*on_face`).
+struct FxHit {
+  const FxScene& l;
+  const Effect& e;
+  const double* p;
+  sh::Vec3f eye_map;
+  const ge::brush::Map* map;
+  ge::detail::SurfaceClass (*face)(void* ctx, const sh::Vec3f& from, double normal[3],
+                                   double dir[3]);
+  void* face_ctx;
+  const bool* on_face;
+  ge::detail::SurfaceClass at_face(const sh::Vec3f& from, double normal[3], double dir[3]) const {
+    return face(face_ctx, from, normal, dir);
+  }
+};
+// The places in step_fx_effects where a game module's own branch is asked, in the loop's order.
+enum class FxStage : uint8_t {
+  puff,        // a round's hit with the enhanced hits off: the module's own puff off the face
+  blood_skip,  // before a blood message: true leaves it out (the game's switch says so)
+  blood_puff,  // blood with r_blood off: the module's own puff of it
+  named,       // a named effect, before the shared names
+  trail,       // a named line, before the shared trails
+};
+
+// What a game says of a blast of its kind `code` (FxModule's `blast_says`): its specks or its ball
+// left out (the game's switches), and what it burns as (`known` false: worked out from the shots
+// that flew near it).
+struct BlastSays {
+  bool no_specks = false, no_ball = false, known = false;
+  effects::BlastOf of = effects::BlastOf::common;
+};
+
+// What a game says of the lights and the blasts' clock this frame (FxModule's `lights_say`): how
+// far a blast's light reaches (a share), whether a machine gun's flash lights the room, whether a
+// gun's fire is drawn at all, and whether the blasts move on by whole steps (`blast_age`).
+struct LightsSay {
+  double blast_reach = 1;
+  bool gun_light = true, muzzle_fire = true, stepped = false;
+};
+
+// The places in step_fx_flights where a game module's own branch is asked of a missile.
+enum class FlightStage : uint8_t {
+  cut,     // before its trail: true leaves the trail's specks out (the game's switch says so)
+  bolt,    // a bolt's stretch with the trails off: the game's own specks
+  rocket,  // a rocket's or a grenade's stretch with the trails off: the game's own smoke
+};
+
 struct FxModule {
   const char* id;  // the game module's id ("q2"), its client module's (client_module.hpp)
   void (*named_fx)(FxState& s, const Effect& e, const double p[3], bool dust, double t,
@@ -700,6 +750,25 @@ struct FxModule {
   void (*sustains)(FxState& s, double t, FxFrame& out);
   void (*mark_fx)(FxState& s, const Missile& m, bool moved, const double from[3],
                   const double to[3], double t, FxFrame& out);
+  // Its own branch of the effect loop at `stage` (FxStage): true when it threw the effect.
+  bool (*effect)(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out);
+  // What it says of a blast of its kind `code` (BlastSays).
+  void (*blast_says)(const FxState& s, const FxScene& l, int code, BlastSays& out);
+  // Its word on the lights this frame (LightsSay), a blast's age `age` s as its clock shows it, and
+  // a gun flash's light's age as one of the classic length would be at.
+  void (*lights_say)(const FxState& s, LightsSay& out);
+  double (*blast_age)(const FxState& s, double age);
+  double (*muzzle_age)(const FxState& s, double age);
+  // Its own branch of the missiles' loop at `stage` (FlightStage) for `m` over `from`..`to` (engine
+  // m; null at `cut`): true when it threw it.
+  bool (*flight)(FlightStage stage, const FxScene& l, FxState& s, const Missile& m,
+                 const double from[3], const double to[3], double t, FxFrame& out);
+  // A piece of a body `m` bleeding over `from`..`to` in its own way (`count`: its trail's thinning
+  // so far): false where the shared blood trail draws it.
+  bool (*piece_trail)(FxState& s, const Placed& m, const double from[3], const double to[3],
+                      int& count, FxFrame& out);
+  // What it throws round the scene's models every frame (after `sustains`).
+  void (*scene_fx)(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
   bool own_arrivals = false;  // its game throws its arrivals' bursts (no warp fog of ours)
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it

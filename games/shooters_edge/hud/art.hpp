@@ -3,9 +3,10 @@
 //
 //   - the game's own FREE ART (`free_art`), painted in code on the 2D layer's CPU raster at four
 //     picture pixels per art pixel, so it is sharp at any size and needs no file;
-//   - a player's own classic content, read from the pack by classic-enhance into the same set
-//     (games/shooters_edge/hud/classic_art.hpp once that plugin lands), at one picture pixel per
-//     art pixel and drawn nearest, so the classic status bar looks as it did.
+//   - a player's own classic content, read from its packs (or classic-enhance's cache) by the
+//     game's adapter into the same set (Quake's q1/hud/q1_hud_art.hpp), at one picture pixel per
+//     art pixel and drawn nearest, so the classic status bar looks as it did. `pick_art` is a
+//     lab's choice between the two.
 //
 // Every size below is in ART PIXELS, the classic status bar's: the bar and the inventory bar are
 // 320 x 24, an icon on the bar 24 x 24, a weapon on the inventory bar 24 x 16 (the beam gun 48 x
@@ -31,6 +32,9 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <span>
+#include <string_view>
 #include <vector>
 
 #include "hud/face.hpp"
@@ -109,5 +113,28 @@ struct HudArt {
 
 // The free set, painted in code: the same every run and on every platform.
 HudArt free_art();
+
+// --- where a game's own set comes from (each game's HUD pictures: Quake's q1/hud/q1_hud_art.hpp)
+// ---
+
+// A picture by the pack's name (`sbar`, `num_0`, `conchars`) into `*out`; false when there is
+// none.
+using PictureFind = std::function<bool(std::string_view name, ge::ui::Image* out)>;
+
+// A file by its path in the game ("gfx.wad"): a view into `store` or into a pack, empty when no
+// place has it (the client's `find_file`).
+using FileFind =
+    std::function<std::span<const uint8_t>(std::string_view path, std::vector<uint8_t>& store)>;
+
+// A picture's enhanced copy by the pack's name (`sbar`, `conchars`) for the pack's `w` x `h`
+// into `*out`: the multiple of `w` x `h` it is at, or 0 to keep the pack's own (the window binds
+// classic-enhance's `cached_picture` over the packs' cache).
+using PictureUpgrade =
+    std::function<uint32_t(std::string_view name, int w, int h, ge::ui::Image* out)>;
+
+// The art a lab draws by `hud_art` (`auto`, `classic`, `free`) given the packs' set (`classic`
+// empty when the packs did not carry one): the packs' set or the free one. The window never
+// chooses: a classic game's HUD is its own (client/classic_pictures.hpp's hud_art_of).
+const HudArt& pick_art(std::string_view hud_art, const HudArt& classic, const HudArt& free);
 
 }  // namespace shooters_edge::hud

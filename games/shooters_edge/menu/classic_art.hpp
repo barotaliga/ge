@@ -33,7 +33,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/art.hpp"
 #include "ui/console.hpp"
 #include "ui/image.hpp"
 
@@ -135,7 +135,7 @@ enum class Tone : uint8_t { full, half, grey };
 const std::map<char, ge::ui::Image>& toned(const std::map<char, ge::ui::Image>& set, Tone tone);
 
 // A picture's enhanced copy by classic-enhance's name for it (`conchars`, `num_0`, `gfx/qplaque`):
-// the HUD's hook (hud/classic_art.hpp).
+// the HUD's hook (q1/hud/q1_hud_art.hpp).
 using PictureUpgrade = hud::PictureUpgrade;
 
 // Every picture the classic menu draws, read through `find`, each upgraded through `upgrade` when

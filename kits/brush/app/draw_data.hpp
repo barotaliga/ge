@@ -82,11 +82,14 @@ static_assert(sizeof(DrawVertex) == 80);
 // glow;
 // - kKindShines: the face shines (the material's highlight);
 // - kKindReflectLit: its reflection is lit by the map's light;
+// - kKindPolished: a hard face (stone, metal: not ground, wood, grass or sand, by its texture's
+// name), whose floor the traced reflections polish (bsp.wgsl's `room_in_face`);
 // - above kKindReflectShift: its reflection's picture's place in `frames`, plus 1 (0: none).
 inline constexpr uint32_t kKindFinish = 1u << 8;
 inline constexpr uint32_t kKindShines = 1u << 9;
 inline constexpr uint32_t kKindReflectLit = 1u << 10;
-inline constexpr uint32_t kKindReflectShift = 11;
+inline constexpr uint32_t kKindPolished = 1u << 11;
+inline constexpr uint32_t kKindReflectShift = 12;
 // DrawVertex::anim's flowing bit: the texture slides toward −s, kFlowWidths of its widths a
 // second (kFlowWarpWidths on a warped liquid's face), each whole width seamless.
 inline constexpr uint32_t kAnimFlowing = 1u << 23;

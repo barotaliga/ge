@@ -95,7 +95,12 @@ struct Game {
   std::unique_ptr<QwServer> qw;        // serves `rules` once the core hands it the port
   ServerConfig cfg;
   gs::ServerConfig settings;  // what the server was opened with: every map is made from it
-  cl::SearchPath files;       // the game folder the maps are read from (empty: the arena only)
+  // The game folder the maps are read from (empty: the arena only): a dedicated server's own, a
+  // listen server's the window's, read in place (the whole folder's packs are not copied at
+  // every map; the window's files outlive the listen, and a change of them starts it afresh).
+  cl::SearchPath own_files;
+  const cl::SearchPath* host_files = nullptr;
+  const cl::SearchPath& files() const { return host_files != nullptr ? *host_files : own_files; }
   // Classic remix on a dedicated server (client/remix_dedicated.hpp): the other game's files the
   // maps are read through while the cr_ rules turn it on, and the console's line about it.
   cl::RemixFiles remix;

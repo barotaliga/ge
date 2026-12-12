@@ -1,7 +1,7 @@
 ---
 title: Filling a row re-checks the done rows its facts touch
 date: 2026-11-22
-scope: porting/shooters-edge/q1-qw-ledger.md
+scope: porting/shooters-edge/q1-ledger-client.md
 concepts: [ledger, done-row, partial, ammo-boxes, cl-sbar, recount]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A demo converted to another protocol deltas from the baselines it wrote, not the source's
 date: 2026-11-14
-scope: games/shooters_edge/client/demo_convert_single_out.cpp
+scope: games/shooters_edge/q1/client/q1_convert_single_out.cpp
 concepts: [demo-convert, mvd-to-dem, baseline, player-slots, intermission, colours, se-demo-convert]
 ---
 

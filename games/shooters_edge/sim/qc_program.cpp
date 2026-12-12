@@ -6,6 +6,9 @@
 // ge:test tests/shooters_edge_qc_program_test.cpp
 #include "shooters_edge/sim/qc_program.hpp"
 
+#include <cstddef>
+#include <cstring>
+
 #include "progs/file.hpp"
 #include "progs/layout.hpp"
 
@@ -16,6 +19,10 @@ namespace pg = ge::progs;
 namespace {
 
 uint32_t* field(QcProgram& q, int e, int f) { return pg::entity_field(q.vm, e, f); }
+// The record itself, for the mirror: not marked touched (the mirror's own copy is no change).
+uint32_t* record(QcProgram& q, int e) {
+  return q.vm.entities.data() + static_cast<size_t>(e) * static_cast<size_t>(q.vm.entityfields);
+}
 
 void put_f(QcProgram& q, int e, int f, float v) { *field(q, e, f) = pg::as_word(v); }
 void put_v(QcProgram& q, int e, int f, sh::Vec3f v) {
@@ -69,7 +76,7 @@ void mirror_in(QcProgram& q, const Plan& p, int e) {
   const pg::LayoutFields& fl = p.fl;
   const OptionalFields& of = p.of;
   const int32_t step = p.step;
-  const Words r{field(q, e, 0)};
+  const Words r{record(q, e)};
   r.f(fl.modelindex, int_float(d.modelindex));
   r.v(fl.absmin, d.absmin);
   r.v(fl.absmax, d.absmax);
@@ -112,7 +119,7 @@ void mirror_out(QcProgram& q, const Plan& p, int e) {
   const pg::LayoutFields& fl = p.fl;
   const OptionalFields& of = p.of;
   const int32_t step = p.step, count = p.count;
-  const Words r{field(q, e, 0)};
+  const Words r{record(q, e)};
   d.modelindex = float_int(r.gf(fl.modelindex));
   d.ltime = r.gf(fl.ltime);
   d.movetype = float_int(r.gf(fl.movetype));
@@ -163,19 +170,54 @@ void free_rule(QcProgram& q, int e) {
   put_f(q, e, q.layout->f.nextthink, -1);
 }
 
+// THE MIRROR KEPT: a copy writes only what the other side lacks. By entity, `mirrored` holds the
+// loop's values as they were copied in, and `agree` says the record and the loop's entity were
+// last left equal both ways: copied in, run, copied out with the program writing nothing and the
+// loop's values still those copied in. While the loop's values stay those and the record stays
+// untouched (`Vm::touched`: every write through a field pointer, STOREP, a clear), copying in
+// and out writes what is there already, so both are passed over. Any other case copies, exactly
+// as the full mirror (`full_mirror`) does, and the next pass learns the pair afresh.
+// The loop's entity from its first field on: every value the mirror carries lies in it (the pool's
+// bookkeeping before it does not), so one compare of these bytes says whether any changed.
+constexpr size_t kKeptFrom = offsetof(sh::Edict, origin);
+using Packed = MirrorBytes;
+static_assert(sizeof(Packed) == sizeof(sh::Edict) - kKeptFrom, "the kept bytes reach the end");
+void pack(const sh::Edict& d, Packed& p) {
+  std::memcpy(p.data(), reinterpret_cast<const unsigned char*>(&d) + kKeptFrom, p.size());
+}
+bool same(const sh::Edict& d, const Packed& p) {
+  return std::memcmp(reinterpret_cast<const unsigned char*>(&d) + kKeptFrom, p.data(), p.size()) ==
+         0;
+}
+
 // Every entity in use into the VM: one the loop allocated since is cleared first, one it freed
-// gets the free rule.
+// gets the free rule; one whose record and values still agree is passed over (above).
 void sync_entities_in(QcProgram& q) {
   sh::Server& sv = *q.sv;
+  // Fewer entities in use change how an entity reference past them reads back: learn afresh.
+  if (sv.num_edicts < q.mirror_count) std::fill(q.agree.begin(), q.agree.end(), uint8_t{0});
+  q.mirror_count = sv.num_edicts;
   q.vm.num_entities = sv.num_edicts;
   const Plan plan = plan_of(q);
   for (int e = 0; e < sv.num_edicts; e++) {
-    const bool used = !sv.edicts[static_cast<size_t>(e)].free || e == 0;
-    uint8_t& was = q.live[static_cast<size_t>(e)];
+    const size_t k = static_cast<size_t>(e);
+    const bool used = !sv.edicts[k].free || e == 0;
+    uint8_t& was = q.live[k];
+    const bool same_life = (was != 0) == used;
     if (used && was == 0) pg::clear_entity(q.vm, e);
     if (!used && was != 0) free_rule(q, e);
     was = used ? 1 : 0;
-    if (used) mirror_in(q, plan, e);
+    if (!used) {
+      q.agree[k] = 0;
+      continue;
+    }
+    if (!q.full_mirror && same_life && q.agree[k] != 0 && q.vm.touched[k] == 0 &&
+        same(sv.edicts[k], q.mirrored[k]))
+      continue;
+    mirror_in(q, plan, e);
+    pack(sv.edicts[k], q.mirrored[k]);
+    q.agree[k] = 0;
+    q.vm.touched[k] = 0;
   }
 }
 
@@ -202,9 +244,14 @@ void sync_out(QcProgram& q) {
   sh::Server& sv = *q.sv;
   const Plan plan = plan_of(q);
   for (int e = 1; e < sv.num_edicts; e++) {
-    if (q.live[static_cast<size_t>(e)] != 0 && !sv.edicts[static_cast<size_t>(e)].free) {
-      mirror_out(q, plan, e);
-    }
+    const size_t k = static_cast<size_t>(e);
+    if (q.live[k] == 0 || sv.edicts[k].free) continue;
+    const bool clean = q.vm.touched[k] == 0;
+    if (!q.full_mirror && clean && q.agree[k] != 0 && same(sv.edicts[k], q.mirrored[k])) continue;
+    mirror_out(q, plan, e);
+    // Copied in, untouched since, and the loop's values as copied in after this copy out: the
+    // record and the entity now agree both ways.
+    q.agree[k] = clean && same(sv.edicts[k], q.mirrored[k]) ? 1 : 0;
   }
   sv.g.self = global_entity(q, q.layout->g.self);
   sv.g.other = global_entity(q, q.layout->g.other);
@@ -345,6 +392,9 @@ bool create_qc_program(QcProgram& q, const pg::Progs& progs, int max_edicts, std
   q.vm.user = &q;
   q.layout = progs.layout != nullptr ? progs.layout : &pg::kMultiplayerLayout;
   q.live.assign(static_cast<size_t>(max_edicts), 0);
+  q.mirrored.assign(static_cast<size_t>(max_edicts), {});
+  q.agree.assign(static_cast<size_t>(max_edicts), 0);
+  q.mirror_count = 0;
   OptionalFields& f = q.fields;
   f.items2 = optional_field(progs, "items2");
   f.maxspeed = optional_field(progs, "maxspeed");

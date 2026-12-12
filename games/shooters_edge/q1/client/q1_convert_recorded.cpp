@@ -33,7 +33,8 @@
 #include <utility>
 #include <vector>
 
-#include "shooters_edge/client/demo_convert_client.hpp"
+#include "shooters_edge/q1/client/q1_convert_client.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 namespace shooters_edge::client {
 

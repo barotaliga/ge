@@ -41,29 +41,6 @@ using namespace detail::world_fx;
 
 namespace {
 
-// Quake II's rail trail as `cl_railtrail_type` asks (1 the core, 2 the core and its spiral),
-// from `from` to `to` (engine metres), fading over `cl_railtrail_time`.
-void q2_rail_trail(FxState& s, int entity, const double from[3], const double to[3], double t) {
-  const ge::classic::Q2FxSwitches& q = s.on.q2;
-  HeldBeam b;
-  b.entity = entity;
-  b.q2_trail = true;
-  b.shot.born_s = t;
-  b.shot.end_s = t;  // let go at once: the whole of its life its fade
-  b.shot.seed = s.seed++;
-  for (int k = 0; k < 3; ++k) b.shot.from[k] = from[k], b.shot.to[k] = to[k];
-  b.seen = t;
-  b.trail_fade_s = static_cast<float>(q.rail_time);
-  b.trail_m = static_cast<float>(q.core_width * ge::brush::kUnitM);
-  ge::classic::q2_colour(q.core_colour, b.trail_rgb);  // an unknown name keeps red
-  s.beams.push_back(b);
-  if (q.rail_type < 2) return;
-  b.trail_radius_m = static_cast<float>(q.spiral_radius * ge::brush::kUnitM);
-  b.trail_rgb[0] = 0, b.trail_rgb[1] = 0, b.trail_rgb[2] = 1;
-  ge::classic::q2_colour(q.spiral_colour, b.trail_rgb);  // an unknown name keeps blue
-  if (b.trail_radius_m > 0) s.beams.push_back(b);
-}
-
 // The unit way from `p` toward the eye (engine metres): a scripted hit's `along`.
 std::array<double, 3> toward(const double p[3], const ge::camera::Vec3& eye) {
   const double d[3] = {eye.x - p[0], eye.y - p[1], eye.z - p[2]};
@@ -228,6 +205,18 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
       }
       return sc;
     };
+    // The same for a game module's own branches (FxModule::effect).
+    const FxHit here{l,
+                     e,
+                     p,
+                     eye_map,
+                     map,
+                     [](void* c, const sh::Vec3f& from, double normal[3], double dir[3]) {
+                       return (*static_cast<const decltype(face)*>(c))(from, normal, dir);
+                     },
+                     const_cast<void*>(static_cast<const void*>(&face)),
+                     &on_face};
+    const FxModule& own = module_fx();
     switch (e.kind) {
       case EffectKind::impact:
       case EffectKind::spike: {
@@ -260,9 +249,9 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                  (h >> 8) % 628 / 100.0, h >> 24, t);
           }
         }
-        if (s.on.hits && l.game_fx->pack_hit(s, e.code, p, normal, t, out)) {
-          // a mission pack's hit in its own colour (q2_world_fx.cpp)
-        } else if (s.on.hits) {
+        if (s.on.hits) {
+          // the game's own hit, in its own colour, else ours
+          if (l.game_fx->pack_hit(s, e.code, p, normal, t, out)) break;
           // A gunshot's count is its pellets (a match's); each its own hit.
           fx::WallHit w;
           for (int k = 0; k < 3; ++k) {
@@ -286,12 +275,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                                    p[2] + normal[2] * 0.1};
             s.sparked.push_back({{off[0], off[1], off[2]}, t, e.at});
           }
-        } else if (e.q2_specks > 0) {  // Quake II's puff off the face (q2_temp_fx.hpp)
-          const double off_face[3] = {e.way.x, e.way.y, e.way.z};
-          fx::q2_specks(p, off_face, e.q2_specks, e.colour, 32, true, s.seed++, s.palette,
-                        &out.births);
-          if (l.q2_arms) module_fx().model_fx(s, e.code, e.at, e.way, t);  // its smoke and flash
-        } else {
+        } else if (!own.effect(FxStage::puff, here, s, t, out)) {  // else the game's own puff
           // 20 specks a pellet, 10 a nail, 20 a big nail.
           const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
           if (!throw_scripted(s, e.kind == EffectKind::spike ? "spike" : "gunshot", p,
@@ -308,16 +292,12 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         const bool burst = e.code == -1;
         const ge::camera::Vec3 way = engine_point(e.way * 15);
         const double v[3] = {way.x, way.y, way.z};
-        // Quake II's cl_disable_particles 16 (the gekk's green blood is not its to leave out).
-        if ((s.on.q2.no_particles & 16) != 0 && e.code != 26) break;
+        if (own.effect(FxStage::blood_skip, here, s, t, out))
+          break;  // the game's switch leaves it out
         if (s.on.blood) {
           bleed_fx(l, s, e, p, eye_map, l.map ? floor_under(*l.map, e.at, eye_map) : -1e9, t, out);
-        } else if (e.q2_specks > 0) {  // Quake II's puff of blood off the hit (q2_temp_fx.hpp)
-          // The gekk's green blood: one colour, close to the face, as a laser's sparks are laid.
-          const double off_face[3] = {e.way.x, e.way.y, e.way.z};
-          const bool green = e.code == 26;
-          fx::q2_specks(p, off_face, e.q2_specks, e.colour, green ? 8 : 32, !green, s.seed++,
-                        s.palette, &out.births);
+        } else if (own.effect(FxStage::blood_puff, here, s, t, out)) {
+          // the game's own puff of blood off the hit
         } else if (!throw_scripted(s, "blood", p, toward(p, eye).data(), arc ? 1 : e.count, -1e9, t,
                                    out)) {
           fx::blood(p,
@@ -342,7 +322,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
           fx::lava_splash(p, s.seed++, s.palette, &out.births);
         break;
       case EffectKind::beam: {
-        // The game's own by its code (Quake II's: the BFG's laser, a heat beam under r_beams).
+        // The game's own by its code (a laser, a heat beam under r_beams).
         if (l.game_fx->beam(s, e, s.on.beams, t)) break;
         double normal[3], dir[3];
         face(e.at, normal, dir);
@@ -398,42 +378,16 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         break;
       }
       case EffectKind::named: {  // a mod's own effect: the files' of its name, or nothing
-        // Quake II's arrivals (effects.hpp): a player's own warp is the dust's when it is on,
+        // The game's arrivals (effects.hpp): a player's own warp is the dust's when it is on,
         // so his teleport's or entry's burst is not thrown over it.
         if (e.name.starts_with("sq_")) {
           module_fx().named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
           break;
         }
         if (s.on.hits && l.game_fx->named_pack_hit(s, e, p, t, out))
-          break;  // a mission pack's hit in its own colour (q2_world_fx.cpp)
-        if (l.game_fx->pack_point(s, e, p, t, out)) break;  // Ground Zero's (q2_world_fx.cpp)
-        if (e.name == "te_blaster" && l.q2_arms &&
-            !s.on.hits) {  // the classic: its specks, its flare
-          const double off_face[3] = {e.way.x, e.way.y, e.way.z};
-          fx::q2_blaster_specks(p, off_face, s.seed++, s.palette, &out.births);
-          module_fx().model_fx(s, 2, e.at, e.way, t);
-          break;
-        }
-        if (e.name == "te_blaster" || e.name == "te_blaster2") {
-          // Quake II's bolt landing: yellow sparks; Ground Zero's green bolt's are green.
-          fx::blaster_hit(p, s.seed++, &out.births, e.name == "te_blaster2");
-          // On a wall: a small glowing mark, the bolt's heat left in it.
-          double normal[3], dir[3];
-          const ge::detail::SurfaceClass sc = face(eye_map, normal, dir);
-          if (on_face && sc != ge::detail::SurfaceClass::sky &&
-              sc != ge::detail::SurfaceClass::liquid)
-            glow_mark(s, p, normal, fx::kBoltMark, t);
-          break;
-        }
-        if (e.name == "te_bfg_bigexplosion") {  // the BFG's burst (its blast is an explosion's)
-          if (s.on.explosions) fx::bfg_burst(p, s.seed++, &out.births);
-          // On a wall (the face seen from the eye at the burst): a large glowing mark, slow to
-          // cool.
-          double normal[3], dir[3];
-          face(eye_map, normal, dir);
-          if (on_face) glow_mark(s, p, normal, fx::kEnergyBallMark, t);
-          break;
-        }
+          break;                                            // the game's own hit, in its own colour
+        if (l.game_fx->pack_point(s, e, p, t, out)) break;  // the game's own points
+        if (own.effect(FxStage::named, here, s, t, out)) break;  // the game's own names
         double way[3] = {kUpWay[0], kUpWay[1], kUpWay[2]};
         if (e.way.x != 0 || e.way.y != 0 || e.way.z != 0) engine_dir(e.way, way);
         const double floor_y = l.map ? floor_under(*l.map, e.at, eye_map) : -1e9;
@@ -444,80 +398,14 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         double from[3], to[3];
         put(engine_point(e.at), from);
         put(engine_point(e.end), to);
-        // Quake II's bubbles and force walls along their lines (q2/client/q2_world_fx.cpp).
+        // The game's own trails along their lines (bubbles, force walls).
         if (module_fx().named_trail(s, e, from, to, t, out)) break;
         if (l.game_fx->named_beam(s, e, s.on.beams, t)) break;  // a hot strip under r_beams
-        // Ground Zero's tesla bolts and heat beams, held by their sources (q2_world_fx.cpp).
+        // The game's own lines held by their sources (bolts, heat beams).
         if (l.game_fx->held_line(s, e, t)) break;
-        // Quake II's cables in the classic look: a segment model every 30 units (q2_model_fx.hpp).
+        // The game's own cables in the classic look (a segment model along them).
         if (!s.on.monsters && l.game_fx->cable(s, e, t)) break;
-        // Quake II's monsters' cables (a parasite's tongue, a medic's line) and shots leaving.
-        if (const fx::Cable c = fx::cable_of(e.name); c != fx::Cable::none) {
-          if (s.on.monsters) {
-            fx::monster_cable(c, from, to, s.seed++, t, &out.births);
-            fx::Light light;
-            if (fx::cable_light(c, to, t, &light)) out.lights.push_back(light);
-          } else {
-            fx::classic_cable(c, from, to, s.seed++, &out.births);
-          }
-          break;
-        }
-        if (const fx::Flash f = fx::flash_of(e.name); f != fx::Flash::none) {
-          FxState::MonsterFlash m;
-          const double d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
-          const double len = ge::core::hypot3(d[0], d[1], d[2]);
-          for (int k = 0; k < 3; ++k) {
-            m.at[k] = from[k];
-            m.dir[k] = len > 1e-6 ? d[k] / len : 0;
-          }
-          m.t = t;
-          m.entity = e.entity;
-          m.seed = s.seed++;
-          m.kind = f;
-          m.sparked = false;
-          s.monster_flashes.push_back(m);
-          break;
-        }
-        if (e.name == "te_railtrail") {  // Quake II's rail: a beam, a line circling it (r_beams)
-          if (s.on.q2.rail_type > 0) {   // cl_railtrail_type: its own core, and spiral at 2
-            q2_rail_trail(s, e.entity, from, to, t);
-          } else if (s.on.beams) {
-            HeldBeam b;
-            b.entity = e.entity;
-            b.rail = true;
-            b.shot.born_s = t;
-            b.shot.end_s = t + 0.05;
-            b.shot.seed = s.seed++;
-            for (int k = 0; k < 3; ++k) {
-              b.shot.from[k] = from[k];
-              b.shot.to[k] = to[k];
-            }
-            double normal[3], dir[3];
-            face(e.end, normal, dir);
-            for (int k = 0; k < 3; ++k) b.shot.normal[k] = normal[k];
-            b.seen = t;
-            s.beams.push_back(b);
-            b.coil = true;  // and the line circling it
-            s.beams.push_back(b);
-            fx::ion_trail(from, to, s.seed++, &out.births);  // its vapour
-          } else {
-            fx::rail_spiral(from, to, s.seed++, &out.births);  // the classic coil of specks
-          }
-          // Where it struck a wall (the line run on a little past its end): a small glowing mark.
-          const float dx = e.end.x - e.at.x, dy = e.end.y - e.at.y, dz = e.end.z - e.at.z;
-          const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
-          sh::Vec3f fn{};
-          ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
-          if (map != nullptr && len > 1 &&
-              face_hit(*map, e.at,
-                       {e.end.x + dx / len * 8, e.end.y + dy / len * 8, e.end.z + dz / len * 8},
-                       &face_texture, &fn, &sc, face_light, face_st)) {
-            double normal[3];
-            engine_dir(fn, normal);
-            glow_mark(s, to, normal, fx::kSlugMark, t);
-          }
-          break;
-        }
+        if (own.effect(FxStage::trail, here, s, t, out)) break;  // the game's own lines
         trail_scripted(s, e.name, from, to, out);
         break;
       }

@@ -233,7 +233,7 @@ TEST(a_face_that_shines_or_reflects_is_marked_and_its_reflection_gets_a_frame) {
   bool seen = false;
   for (size_t i = 0; i < scene.marks.size(); ++i) {
     const uint32_t mark = scene.marks[i];
-    if (mark == 0) continue;
+    if ((mark & ~ba::kKindPolished) == 0) continue;  // a hard face's polish alone
     seen = true;
     CHECK((mark & ba::kKindFinish) != 0 && (mark & ba::kKindReflectLit) != 0);
     CHECK((mark & ba::kKindShines) == 0);
