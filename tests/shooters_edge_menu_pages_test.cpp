@@ -37,6 +37,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
+#include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -314,8 +315,8 @@ TEST(load_and_save_show_the_slots_and_run_their_lines) {
     w.con.add_command(c, "", [&w, c](ge::console::Console&, const ge::console::Args& a) {
       w.ran.push_back(std::string(c) + " " + a.rest(0));
     });
-  Menu m = sm::build_menu();
-  sm::Host host{.console = &w.con};
+  Menu m = sm::build_menu(sm::q1_menu());  // Quake's slot pages
+  sm::Host host{.console = &w.con, .table = &sm::q1_menu()};
   host.saves.assign(sm::kSaveSlots, {});
   host.saves[3] = "the hall, kills 3/12";
   host.saves[5] = "the long corridor of doors, kills 4/31";

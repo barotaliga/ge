@@ -3,8 +3,8 @@
 // ge:summary The Quake III model mesh builder: looks, the mesh list, a model and a figure a frame
 // ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure mesh-list entity-light
 // ge:skill classic brush morph render
-// ge:test tests/classic_q3_model_meshes_test.cpp
-#include "shooters_edge/classic/app/q3_model_meshes.hpp"
+// ge:test tests/shooters_edge_q3_model_meshes_test.cpp
+#include "shooters_edge/q3/client/q3_model_meshes.hpp"
 
 #include <cmath>
 #include <numbers>

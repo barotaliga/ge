@@ -48,7 +48,7 @@
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
 #budget vs_modern 4750
-#budget fs_lit 47600
+#budget fs_lit 47700
 #budget fs_modern 56500
 #budget fs_over_modern 57000
 #budget vs_gl 5100
@@ -2237,15 +2237,37 @@ fn modern_face(in: Frag) -> ModernFace {
 }
 
 // THE REAL-TIME LIGHTS on a modern face.
-fn real_time(in: Frag, f: ModernFace) -> FsOut {
+// THE ONE LIGHT COMPOSER of the modern look. Each of the three paths below (the live lights, the
+// rebake, the map's lightmaps) works out only its BASE: `e`, the face's irradiance in the
+// lightmaps' units (the moving lights, their traced shadows and bounce already in it, by the
+// path's own rule), and `extra`, the light it adds as it is (highlights, the sun and the sky, the
+// glow by the path's rule). Everything over the base is added here, once, for all three: the
+// face's picture lit, the reflections, the finish and the guard against a broken pixel. An extra
+// added inside a path instead of here is what left the rebake's faces without reflections
+// (tests/brush_bsp_shader_test.cpp holds the paths to this).
+fn compose_modern(in: Frag, f: ModernFace, e: vec3f, extra: vec3f) -> FsOut {
   var out = f.out;
+  let white = f.k.white;
+  var c = lit_face(f.albedo, e) * white + extra;
+  c += room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief, (in.marks & 8u) != 0u);
+  c += finish_lit(in, f, e) * white;
+  out.colour = vec4f(c, 1.0);
+  // A pixel whose light came out not a number (a degenerate face) or past a half float: black,
+  // never a NaN for the bloom to spread over the frame.
+  let bits = bitcast<vec3u>(c) & vec3u(0x7f800000u);
+  if (any(bits == vec3u(0x7f800000u)) || any(abs(c) > vec3f(6e4))) {
+    out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
+  }
+  return out;
+}
+
+fn real_time(in: Frag, f: ModernFace) -> FsOut {
   let n = f.ng;
   let ng = f.ng;
   let eye_dir = f.k.eye_dir;
   let white = f.k.white;
   let relief = f.relief;
   let rough = f.rough;
-  let gloss_rough = f.gloss_rough;
   let cavity = f.cavity;
   let albedo = f.albedo;
   let glow = f.glow;
@@ -2369,7 +2391,7 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
     e += lightmap(in.lm, in.styles) * abs(bsp.info3.y) * indirect;
   }
   e = floor_light(e, bsp.info3.x * indirect);
-  var c = lit_face(f.albedo, e) * white;
+  var c = vec3f();
   // The highlights: a light in the lightmaps' units is a white face's irradiance over pi.
   c += es * PI * white;
   // A physical light: illuminance (lx) on the face to its luminance in the frame's units.
@@ -2385,22 +2407,12 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
   }
   let open = ortho_lit(bsp.ortho[1], 1, in.world + n * 0.3, 1.2);
   c += f.albedo / PI * sky_irradiance(f.nm) * open * bsp.info3.z * cavity;
-  c += room_in_face(in.world, ng, eye_dir, gloss_rough, relief, (in.marks & 8u) != 0u);
   c += albedo * white * glow * bsp.glow.x;
-  c += finish_lit(in, f, e) * white;
-  out.colour = vec4f(c, 1.0);
-  // A pixel whose light came out not a number (a degenerate face) or past a half float: black,
-  // never a NaN for the bloom to spread over the frame.
-  let bits = bitcast<vec3u>(c) & vec3u(0x7f800000u);
-  if (any(bits == vec3u(0x7f800000u)) || any(abs(c) > vec3f(6e4))) {
-    out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
-  }
-  return out;
+  return compose_modern(in, f, e, c);
 }
 
 // Rebaked: the map's light worked out again (rebake.hpp), shaded by the light's direction.
 fn rebaked(in: Frag, f: ModernFace) -> FsOut {
-  var out = f.out;
   let ng = f.ng;
   let white = f.k.white;
   let raw = textureSampleLevel(rebake_dir, light_sampler, in.lm2, 0.0).xyz;
@@ -2412,6 +2424,13 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
     nd = f.nm * sign(dot(ng, ng0));
   }
   var e = textureSampleLevel(rebake_rgb, light_sampler, in.lm2, 0.0).rgb;
+  // HOW BRIGHT is the map's own: the rebake's luxels fall off flatter than the map's lights (its
+  // dark corners two to seven times as bright), so a face keeps its lightmap's brightness (and
+  // its light styles' flicker) and takes from the rebake only the light's colour, here, and its
+  // direction, below. A face the map left without a lightmap keeps the rebake's own.
+  if (in.lm.x >= 0.0) {
+    e *= dot(lightmap(in.lm, in.styles), kLuma) / max(dot(e, kLuma), 1e-4);
+  }
   if (bsp.detail.w > 0.5 && !second_view()) {
     e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(f.k.dpx, f.k.dpy, ng), e,
                          disc_spin(in.clip.xy));
@@ -2419,19 +2438,12 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
   e = e * directional_scale(d, nd, ng0) +
       modern_dynamic_light(in.world, nd, e, disc_spin(in.clip.xy));
   e = floor_light(e, bsp.info3.x);
-  out.colour = vec4f(lit_face(f.albedo, e) * white + f.albedo * white * f.glow +
-                         room_in_face(in.world, ng, f.k.eye_dir, f.gloss_rough, f.relief,
-                                      (in.marks & 8u) != 0u) +
-                         finish_lit(in, f, e) * white,
-                     1.0);
-  return out;
+  return compose_modern(in, f, e, f.albedo * white * f.glow);
 }
 
 // The modern look under the map's own lightmaps (`info.y` 0).
 fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
-  var out = f.out;
   let n = f.ng;
-  let white = f.k.white;
   let own = lightmap(in.lm, in.styles);
   var lit = own;
   if (bsp.detail.w > 0.5 && !second_view()) {
@@ -2441,12 +2453,7 @@ fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
   lit += modern_dynamic_light(in.world, n, own, disc_spin(in.clip.xy));
   lit = floor_light(lit, bsp.info3.x);
   lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
-  out.colour = vec4f(lit_face(f.albedo, lit) * white +
-                         room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief,
-                                      (in.marks & 8u) != 0u) +
-                         finish_lit(in, f, lit) * white,
-                     1.0);
-  return out;
+  return compose_modern(in, f, lit, vec3f());
 }
 
 // The modern look lit in real time: its usual frame, and nothing else.

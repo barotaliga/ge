@@ -369,6 +369,10 @@ const gl::LabSpec kSpec{
      {"warp", "",
       "with --game: x,y,z,yaw where another player warps in and out, filmed from each view in the "
       "enhanced look, then the local player's own arrival through his eyes"},
+     {"light-match", "0",
+      "with --game: a share (0.05 = 5 %): each view's mean brightness in the modern look against "
+      "r_quality 0's (the left side, unless --before) as a metric, the lab failing past it (0: "
+      "off)"},
      {"before", "",
       "with --game: the left side's cvars in the modern look instead of the classic look"},
      {"loaded", "",

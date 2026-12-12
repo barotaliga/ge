@@ -1,6 +1,6 @@
 // QUAKE III ARENA'S FIGURE ON THE PLAYER PAGE'S TURNTABLE (the figure book's `mesh`,
 // menu/figures.hpp): the figure the `model` setting names, built whole as the game builds a
-// player (classic/content/q3_figure_files.hpp opens its legs, torso, head, skin files and clips;
+// player (q3/defs/q3_figure_files.hpp opens its legs, torso, head, skin files and clips;
 // q3/defs/q3_figure.hpp poses and places them), the machinegun in its hand on the torso's
 // `tag_weapon`, standing idle: the legs' idle clip and the torso's stand, played at their own
 // pace. Each part dressed by its skin file's pictures (`skinned_mesh`, classic/figure_art.hpp),

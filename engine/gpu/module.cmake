@@ -7,6 +7,16 @@ if(GE_GPU)
   add_library(ge_gpu STATIC ${GE_GPU_SOURCES})
   target_link_libraries(ge_gpu PUBLIC ge_core ge_shader dawn::webgpu_dawn)
   ge_embed_wgsl(ge_gpu engine/gpu/test_scene.wgsl)
+  # Dawn's platform headers (cmake/Dawn.cmake): the worker threads and the pipeline cache.
+  if(GE_DAWN_PLATFORM_INCLUDE AND NOT EMSCRIPTEN)
+    target_include_directories(ge_gpu SYSTEM PRIVATE ${GE_DAWN_PLATFORM_INCLUDE})
+    target_compile_definitions(ge_gpu PRIVATE GE_DAWN_PLATFORM=1)
+    # Dawn is built without RTTI, so its Platform has no type info for a subclass to name.
+    if(NOT MSVC)
+      set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/dawn_platform.cpp
+                                  PROPERTIES COMPILE_OPTIONS -fno-rtti)
+    endif()
+  endif()
   # The native side path (engine/gpu/native, M105m): its Vulkan probe and device where the Vulkan headers are
   # found (the loader is opened at run time, so nothing is linked); without them it answers that
   # it was not built.

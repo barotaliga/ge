@@ -1,0 +1,418 @@
+// THE WINDOW'S FRAME (main.cpp's run_main): one pass of its loop over the frame's state
+// (main_internal.hpp's MainRun): the console and the pacing, the input read, the menu, the mouse,
+// the lobby's keys, the asks, the microphone, a joined server's step, then the stage that draws
+// it (main_watch.cpp for a demo or a joined game, main_own.cpp for the window's own world).
+//
+// ge:summary One frame of the window's loop: pacing, input, menu, mouse, asks, joined step, stage
+// ge:keywords main-frame frame-loop window-frame main-stages
+// ge:skill shooter
+#include "shooters_edge/client/main_internal.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <future>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include "capture/build_info.hpp"
+#include "capture/screenshot.hpp"
+#include "console/cfg.hpp"
+#include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
+#include "console/lex.hpp"
+#include "console/view.hpp"
+#include "core/output.hpp"
+#include "gpu/device.hpp"
+#include "gpu/frame_gate.hpp"
+#include "gpu/surface.hpp"
+#include "gpu/target.hpp"
+#include "hud/spinner.hpp"
+#include "input/names.hpp"
+#include "input/state.hpp"
+#include "net/voice_codec.hpp"
+#include "platform/audio.hpp"
+#include "platform/devices.hpp"
+#include "platform/menu_keys.hpp"
+#include "platform/pacing.hpp"
+#include "platform/reveal.hpp"
+#include "platform/window.hpp"
+#include "play/session_flags.hpp"
+#include "play/window_output.hpp"
+#include "render/gpu_debug.hpp"
+#include "shooters_edge/client/args.hpp"
+#include "shooters_edge/client/bot_client.hpp"
+#include "shooters_edge/client/cinematic.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/coop_mode.hpp"
+#include "shooters_edge/client/corners.hpp"
+#include "shooters_edge/client/crash_note.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/demo_check.hpp"
+#include "shooters_edge/client/demo_eyes.hpp"
+#include "shooters_edge/client/demo_free_look.hpp"
+#include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_pack.hpp"
+#include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/entity_debug.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/game_start.hpp"
+#include "shooters_edge/client/gpu_debug.hpp"
+#include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/home_preset.hpp"
+#include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
+#include "shooters_edge/client/install_ask.hpp"
+#include "shooters_edge/client/install_configs.hpp"
+#include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/late_start.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/listen_sound.hpp"
+#include "shooters_edge/client/lobby_console.hpp"
+#include "shooters_edge/client/manual.hpp"
+#include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_sounds.hpp"
+#include "shooters_edge/client/place_names.hpp"
+#include "shooters_edge/client/place_seen.hpp"
+#include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/remix_video.hpp"
+#include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/title.hpp"
+#include "shooters_edge/client/trouble_icons.hpp"
+#include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/view_from.hpp"
+#include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/hud/art.hpp"
+#include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/hud/lobby_page.hpp"
+#include "shooters_edge/livemap/watch.hpp"
+#include "shooters_edge/menu/classic_console.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/level_screens.hpp"
+#include "shooters_edge/menu/lobby_screen.hpp"
+#include "shooters_edge/net/game_browse.hpp"
+#include "shooters_edge/net/game_commands.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
+#include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/server/words.hpp"
+#include "shooters_edge/view/weapons.hpp"
+#include "ui/console.hpp"
+#include "ui/console_keys.hpp"
+#include "ui/draw.hpp"
+
+namespace shooters_edge::client::detail::main_window {
+namespace {
+namespace out = ge::core::output;
+namespace cl = shooters_edge::client;
+namespace main_window = shooters_edge::client::detail::main_window;
+namespace se = shooters_edge::hud;
+namespace sn = shooters_edge::net;
+namespace slm = shooters_edge::livemap;
+namespace sp = shooters_edge::profiles;
+using CArgs = ge::console::Args;
+using Con = ge::console::Console;
+}  // namespace
+
+FrameEnd main_frame(MainRun& r) {
+  auto& commands = r.commands;
+  auto& router = r.router;
+  auto& devices = r.devices;
+  auto& frame_start_ns = r.frame_start_ns;
+  auto& game_t = r.game_t;
+  auto& gate = r.gate;
+  auto& idle = r.idle;
+  auto& last = r.last;
+  auto& latency_applied = r.latency_applied;
+  auto& vsync_applied = r.vsync_applied;
+  auto& longest = r.longest;
+  auto& selecting_text = r.selecting_text;
+  auto& text_on = r.text_on;
+  auto& stop_demo = r.stop_demo;
+  auto& attract_at_start = r.attract_at_start;
+  auto& speaker = r.speaker;
+  auto& title = r.title;
+  auto& configure_surface = r.configure_surface;
+  auto& to_server = r.to_server;
+  auto& adapter = r.adapter;
+  auto& args = r.args;
+  auto& attract = r.late.attract;
+  auto& attract_asked = r.late.attract_asked;
+  auto& back_to_listen = r.back_to_listen;
+  auto& bench = r.early.bench;
+  auto& bench_ask = r.early.bench_ask;
+  auto& bench_map = r.bench_map;
+  auto& con_keys = r.late.con_keys;
+  auto& con_look = r.early.con_look;
+  auto& con_view = r.early.con_view;
+  auto& console = r.early.console;
+  auto& controls = r.early.controls;
+  auto& copy_in = r.copy_in;
+  auto& demo_hold = r.late.demo_hold;
+  auto& demo_shown = r.late.demo_shown;
+  auto& device = r.device;
+  auto& end_bench = r.end_bench;
+  auto& files = r.early.files;
+  auto& first_pictures = r.first_pictures;
+  auto& focused = r.focused;
+  auto& game_content = r.late.game_content;
+  auto& game_cvars = r.early.game_cvars;
+  auto& game_menu = r.early.game_menu;
+  auto& game_start = r.early.game_start;
+  auto& h = r.h;
+  auto& held = r.late.held;
+  auto& input = r.late.input;
+  auto& listen = r.early.listen;
+  auto& load_line = r.early.load_line;
+  auto& load_pictures = r.load_pictures;
+  auto& loader = r.loader;
+  auto& measured = r.measured;
+  auto& menu_at_start = r.menu_at_start;
+  auto& menu_host = r.menu_host;
+  auto& mouse = r.late.mouse;
+  auto& music = r.early.music;
+  auto& next_map = r.early.next_map;
+  auto& nquake = r.early.nquake;
+  auto& pacing = r.early.pacing;
+  auto& picture = r.early.picture;
+  auto& pictures_enhanced = r.pictures_enhanced;
+  auto& presented = r.late.presented;
+  auto& px_per_unit = r.px_per_unit;
+  auto& queue = r.late.queue;
+  auto& remote = r.early.remote;
+  auto& save_settings = r.save_settings;
+  auto& start_attract = r.start_attract;
+  auto& surface = r.late.surface;
+  auto& synth = r.early.synth;
+  auto& tell = r.tell;
+  auto& tv_watch = r.tv_watch;
+  auto& under_ear = r.early.under_ear;
+  auto& user_info = r.early.user_info;
+  auto& view_settings = r.early.view_settings;
+  auto& vsync = r.late.vsync;
+  auto& w = r.w;
+  auto& win = r.early.win;
+  auto& window = r.window;
+  auto& world = r.world;
+  commands.feed(console, ge::platform::now_ns());
+  cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
+  ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
+  cl::start_apply_speed(console, game_start);
+  view_settings.lerp = picture.lerp_models;  // r_lerpmodels: the held weapon's frames too
+  nquake.check(console);  // cfg_nquake turned on (the command line, the console): laid now
+  shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
+  music.held = cl::cinematic_on(listen.film);  // a movie's own sound: `ogg play` refused meanwhile
+  ge::audio::music_frame(music, synth, console);
+  cl::hear_swap(synth, under_ear);                      // s_swapstereo
+  cl::hear_ears(synth, under_ear);                      // s_hrtf
+  picture.q2fx.plain_stereo = !cl::hrtf_on(under_ear);  // al_merge_looping 1 merges only then
+  if (std::exchange(attract_at_start, false) && !remote.active && next_map.empty() &&  // +map
+      !start_attract())
+    next_map = game_content.first_map;
+  else if (attract_asked && std::exchange(menu_at_start, false))  // as SELECT GAME starts one
+    cl::start_begin(game_start, con_view, console, game_t,
+                    cl::start_pack_lines(cl::archive_paths(files), args.basedir));
+  if (cl::arrived(first_pictures, measured))
+    pictures_enhanced = use_pictures(r, first_pictures.get(), true);
+  if (!first_pictures.valid() && picture.ce.pictures != pictures_enhanced)
+    pictures_enhanced = load_pictures(false);
+  // The frame's pacing BEFORE its input is read, so the input is as fresh as the waits allow:
+  // the GPU's queue down to vid_framelatency, then the cap (a timedemo runs unpaced).
+  if (vsync) {
+    GE_ZONE("frame.wait");  // the GPU's queue and the cap: time waited, not spent
+    if (pacing.in_force().vsync != vsync_applied || pacing.in_force().latency != latency_applied)
+      configure_surface();
+    const double gpu_s = gate.wait(*device, latency_applied);
+    frame_start_ns = ge::platform::pace(*window, pacing, gpu_s);
+  }
+  queue.clear();
+  ge::platform::poll_input(*window, input, *devices, queue);
+  if (ge::platform::alt_enter(input, console))  // not the menu's ENTER too
+    input.pressed[static_cast<size_t>(ge::platform::Key::enter)] = false;
+  const uint64_t now = ge::platform::now_ns();
+  const double frame_s = static_cast<double>(now - last) * 1e-9;
+  // The game's time: whole refreshes at vsync (vid_steady: even motion); a timedemo's measured.
+  const double wall = vsync ? ge::platform::game_dt(pacing, frame_s) : frame_s;
+  game_t += wall;
+  const double t = game_t;
+  last = now;
+  if (presented > 0) longest = std::max(longest, frame_s);
+  if (input.quit) {
+    save_settings();
+    return kStop;
+  }
+  ge::platform::follow_window_cvars(*window, win, speaker.get(), &console);  // and s_device
+  cl::follow_display_hdr(*window, surface);  // its white and room move with the window
+  ge::input::update(held, queue);
+  // What the console and menu ask this frame, against before (a demo held behind it, below).
+  const std::string map_before = next_map;
+  const std::string demo_before = bench_ask;  // a title demo asked for and not started yet
+  const bool joined_before = remote.active;
+  con_keys.menu = game_menu.open();  // a menu has the keys: only F1..F12 run their binds
+  con_keys.taken = cl::lobby_taken_keys(listen);  // the lobby's keys press no pack bind
+  ge::ui::feed_console(console, con_view, queue, con_keys);
+  if (con_view.typing() != text_on) {
+    text_on = con_view.typing();
+    ge::platform::set_text_input(*window, text_on);
+  }
+  // The console's text selected with the mouse (Command-C copies it, ui/console_keys.hpp).
+  ge::ui::select_with_pointer(
+      con_view, con_look.on() ? con_look.style : ge::ui::ConsoleStyle{}, w, h,
+      input.pointer_x * px_per_unit, input.pointer_y * px_per_unit,
+      (input.pointer_buttons & 1u) != 0 && con_view.open() && !game_menu.open(), selecting_text);
+  // The main menu: Escape opens it and goes back out of it; while it is up it has the keys and
+  // the pointer. Over a played demo it pauses it, the demo's frame the backdrop, and closing it
+  // plays on (as it was: a demo paused by hand stays paused).
+  const bool was_open = game_menu.open();
+  const bool watched = bench.active && bench.paced;
+  if (const FrameEnd end = menu_frame(
+          r, MenuFrame{demo_before, joined_before, map_before, t, wall, was_open, watched});
+      end.kind != FrameEnd::on) {
+    if (end.kind == FrameEnd::exit) return end;
+    return kNextFrame;
+  }
+  // The mouse is the look's whenever the window has the focus: a click on the window or on the
+  // app's icon in the Dock takes it, no click in the window needed. Only what `m_release`
+  // names lets it go: by default the console, a menu (its pointer hovers and clicks) and a demo
+  // watched at its pace (its play bar); without the menu's bit the keys drive the menu.
+  if (input.focus_lost) focused = false;
+  if (input.focus_gained) focused = true;
+  if (input.focus_gained) cl::team_event(console, "f_focusgained");
+  // SHIFT held over a demo playing at its pace takes the mouse for free look (demo_free_look).
+  const bool shift_look = bench.active && bench.paced && !remote.active && !con_view.open() &&
+                          !game_menu.open() &&
+                          (ge::input::key_held(held, ge::input::key::left_shift) ||
+                           ge::input::key_held(held, ge::input::key::right_shift));
+  const ge::input::CaptureFacts facts{
+      .focused = focused && cl::takes_mouse(game_cvars.session, win.fullscreen),
+      .console = con_view.open(),
+      .menu = game_menu.open(),
+      .watching = bench.active && bench.paced && !shift_look};
+  mouse_frame(r, facts);
+  // The lobby's keys every frame, a server's joined as the window's own: F1 ready or break, F2
+  // the other team, F4 the warmup or the screen, there F5 and F6 a bot more or less, ENTER start.
+  {
+    using ge::platform::Key;
+    const bool keys = !con_keys.held && !con_view.open() && !game_menu.open();
+    const auto tap = [&](Key k) { return keys && input.tapped(k); };
+    const cl::LobbyKeys k{tap(Key::f1), tap(Key::f2), tap(Key::f4),
+                          tap(Key::f5), tap(Key::f6), tap(Key::enter)};
+    cl::lobby_keys(listen, k, to_server);
+  }
+  const bool captured = mouse.held;  // a recipe (-recipes) plays with the pointer free too
+  const bool playing = !(con_keys.held || (!captured && !args.recipes) || was_open);
+  const ge::input::InputState& played = playing ? held : idle;
+  // The mouse's buttons and wheel to the game's binds (the keyboard's went with the console's
+  // keys above); the moves let go while the menu or the console has the keys.
+  if (playing && !game_menu.open()) {
+    cl::mouse_to_binds(console, held);
+  } else {
+    cl::release_buttons(controls);
+  }
+  if (input.resized) {
+    w = input.width_px;
+    h = input.height_px;
+    if (vsync) {
+      configure_surface();
+    } else {
+      surface.configure_unlocked(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+    }
+    if (world)
+      cl::resize_world(*device, *world, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+    cl::resize_world(*device, *title, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+  }
+  if (const FrameEnd end = asks_frame(r, AsksFrame{t}); end.kind != FrameEnd::on) {
+    if (end.kind == FrameEnd::exit) return end;
+    return kNextFrame;
+  }
+  // A game started: its console let go once its recording is seen or its map is in.
+  cl::start_step(game_start, con_view, t,
+                 (attract && bench.active && demo_shown) || listen.map || game_menu.open());
+  mic_frame(r, t);  // the microphone, read into a server joined or the match here
+  auto joined = sn::RemoteStep::waiting;
+  if (remote.active || (bench_map && !bench.active)) {
+    const bool hands = playing && !game_menu.open();
+    remote.speedjump_view = user_info.speedjump_view;  // cl_speedjump_view, live
+    cl::Moves moves = hands ? cl::button_moves(controls) : cl::Moves{.caught = true};
+    if (remote.active) {  // weapon groups, quick weapon: the server's last word (quick_fire.hpp)
+      se::Status said = cl::demo_status(remote.demo.state, t);
+      if (const cl::ClientModule* m =
+              remote.joined ? cl::client_module(remote.joined->id) : nullptr;
+          m != nullptr && m->joined_status != nullptr)
+        m->joined_status(remote.demo.state, t, said);
+      cl::weapon_moves(controls, adapter.game->weapon_groups, said, t, moves);
+    }
+    sn::remote_hands(remote, moves, played, controls, wall);
+    std::vector<std::string> lines;
+    joined = sn::remote_step(remote, wall, lines);
+    for (const std::string& line : lines) tell(line, t);
+    sn::remote_run_stuffed(remote, console);  // what the server stuffed, run in the console
+    if (!remote.active && bench_map && !back_to_listen()) return exit_with(1);
+  }
+  sn::remote_queue_frame(remote, console);  // `ranked`: the game found is joined
+  cl::session_joined(console, game_cvars.session, remote, game_menu.open());  // cl_paused ...
+  sn::remote_console_foot(remote, con_view);  // the file coming, its bar, the console held down
+  copy_in.show(con_view);                     // the game being copied in, the same way
+  if (std::exchange(remote.left, false) && !remote.active && !listen.map && !bench.active &&
+      next_map.empty()) {
+    if (!start_attract()) next_map = game_content.first_map;
+    r.on_title = true;          // read through the stages' run (main_own.cpp)
+    game_menu.show(menu_host);  // a server left with no game of our own behind: the title
+  }
+  const bool drawn_remote = remote.active && (bench_map || joined == decltype(joined)::new_level);
+  cl::release_load_line(loader, load_line, con_view, game_start.loading || demo_hold,
+                        remote.active || bench.active);
+  const bool stop = std::exchange(stop_demo, false);  // `stopdemo` with none playing: nothing
+  if (bench.active && !bench.paced && (stop || input.tapped(ge::platform::Key::escape))) {
+    if (!end_bench(stop ? "stopdemo" : "Escape pressed", t, true)) return exit_with(1);
+    return kNextFrame;
+  }
+  if (std::string why; !cl::tv_watch_feed(tv_watch, bench, now / 1000, why) && !end_bench(why, t))
+    return exit_with(
+        1);  // a live broadcast's blocks onto the demo, played once the lead came (tv_live.hpp)
+  if (bench.active || drawn_remote) {
+    // A demo, a broadcast or a joined game drawn this frame (main_watch.cpp).
+    const FrameEnd end = watch_frame(r, {t, wall, shift_look, joined, drawn_remote});
+    if (end.kind == FrameEnd::exit) return end;
+    return kNextFrame;
+  }
+  if (const FrameEnd end = own_frame(r, OwnFrame{played, playing, t, wall, was_open});
+      end.kind != FrameEnd::on) {
+    if (end.kind == FrameEnd::exit) return end;
+    return kNextFrame;
+  }
+  return kGoOn;
+}
+
+}  // namespace shooters_edge::client::detail::main_window

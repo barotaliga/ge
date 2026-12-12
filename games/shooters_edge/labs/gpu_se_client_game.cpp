@@ -172,6 +172,37 @@ void note_enhance_cache(gl::Lab& lab, const cl::SearchPath& files,
 
 }  // namespace
 
+// THE LIGHT MATCH (M104h, `--light-match`): the modern look is lit like the classic (its own
+// lightmaps or their rebake, under the extras), so a view's mean brightness in each agrees. The
+// world's part of the frame alone: the top two thirds, above any status bar and held weapon.
+static double world_brightness(const ge::gpu::Image& img) {
+  const uint32_t rows = img.height * 2 / 3;
+  double sum = 0;
+  for (uint32_t y = 0; y < rows; ++y)
+    for (uint32_t x = 0; x < img.width; ++x) {
+      const uint8_t* p = &img.rgba[(size_t(y) * img.width + x) * 4];
+      sum += 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+    }
+  return rows * img.width > 0 ? sum / (double(rows) * img.width * 255.0) : 0;
+}
+
+// The modern side's brightness over the classic's for a view, a metric; past `--light-match`
+// (a share, 0.05 = 5 %) the lab fails.
+static void check_light_match(gl::Lab& lab, size_t v, const std::string& tag,
+                              const double mean[2]) {
+  const double tolerance = lab.arg_num("light-match");
+  if (tolerance <= 0 || mean[0] <= 0) return;
+  const double ratio = mean[1] / mean[0];
+  const std::string name = "light-match." + std::to_string(v) + tag;
+  lab.metric(name, ratio, "modern/classic");
+  if (std::abs(ratio - 1) > tolerance)
+    lab.fail("view " + std::to_string(v) + tag + ": the modern look's mean brightness is " +
+                 ge::core::num::to_fixed(ratio * 100, 1) + " % of the classic's, past " +
+                 ge::core::num::to_fixed(tolerance * 100, 1) + " %",
+             "Compare the paths' base light in bsp.wgsl (compose_modern's callers) and the look's "
+             "painted_gain (look.cpp). Skill: render.");
+}
+
 // A game folder's map from its start, four ways, classic beside enhanced (private pictures), or
 // `--game=fixture`'s halls (pictures for anywhere).
 void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
@@ -339,7 +370,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     if (remix.figure != nullptr) looks[k].all_figures = remix.figure->folder;
   }
   const std::string before = lab.arg("before");
-  con[0].execute(before.empty() ? "r_look classic" : before);
+  // `--light-match` holds the modern look to the game as it first looked (r_quality 0: the
+  // pack's own textures): `r_look classic` alone keeps the cache's enhanced textures, which are
+  // filtered, so the classic look leaves the software renderer's light for the 3D card's (dm2's
+  // big room nearly twice as bright).
+  const bool matching = lab.arg_num("light-match") > 0;
+  con[0].execute(!before.empty() ? before : matching ? "r_quality 0" : "r_look classic");
   // `--ruleset=<name>`: the right side under that competition ruleset
   // (shooters_edge/classic/rulesets.hpp), chosen before the cvars, so a held one refuses them as
   // the console would.
@@ -667,6 +703,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       cl::draw_corners(overlay, static_cast<int>(w), static_cast<int>(h), no_rate, hud.readouts,
                        cl::corner_readings(&l));
       const shooters_edge::view::HandFrame* shown_hand = in_hand && hand.drawn ? &hand : nullptr;
+      double mean_light[2] = {0, 0};
       for (int k = 0; k < 2; ++k) {
         // The flames and the bonfires' sparks run a second in, ending on the view's
         // moment.
@@ -677,6 +714,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         }
         cl::draw_world(*device, *world[k], view, fx, shown_hand, 1.0 / 30, overlay, out.view);
         const ge::gpu::Image img = ge::gpu::read_now(*device, out);
+        mean_light[k] = world_brightness(img);
         const std::string id = std::string(kLooks[k]) + "-" + std::to_string(v) + tag;
         lab.shot({id,
                   id,
@@ -720,6 +758,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
               gl::encode_gif_frames(frames, std::max(2, static_cast<int>(std::lround(step * 100)))),
               gl::Det::measured);
       }
+      check_light_match(lab, v, tag, mean_light);
     };
     shoot("");
     // `--fire=<frames>`: then the player holds attack that long where he stands (the view's

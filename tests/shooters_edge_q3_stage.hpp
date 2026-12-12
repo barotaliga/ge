@@ -23,11 +23,11 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
+#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace q3_stage {

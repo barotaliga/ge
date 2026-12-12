@@ -281,6 +281,9 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   if (!next_map.empty() && !loader.map.valid() && !elsewhere && remix_ready) {  // remix first
     cl::load_map(loader, files, next_map, t);
     next_map.clear();
+    // The console put away (it stays down, full, while the map loads): the new level is played,
+    // not watched paused under it (cl_autopause), its first frame held behind the console.
+    con_view.set_open(false);
   }
   if (!elsewhere) {
     bool fresh = false;

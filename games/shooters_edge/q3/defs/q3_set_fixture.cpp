@@ -3,7 +3,7 @@
 // ge:summary The fixture set's map, pictures and script written
 // ge:keywords q3 fixture q3_set_fixture halls checks script
 // ge:skill classic brush
-#include "shooters_edge/classic/content/q3_set_fixture.hpp"
+#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 
 #include <string_view>
 
@@ -11,7 +11,7 @@
 #include "assets/tga.hpp"
 #include "brush/map.hpp"
 #include "brush/write.hpp"
-#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
+#include "shooters_edge/q3/defs/q3_figure_fixture.hpp"
 
 namespace ge::classic::content {
 

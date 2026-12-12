@@ -57,6 +57,7 @@
 #include "platform/window.hpp"
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
+#include "render/debug_views.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -263,7 +264,9 @@ struct MainEarly {
   shooters_edge::client::CoopMode coop_mode;  // sv_coop and its settings (client/coop_mode.hpp)
   ViewFrom view_from;  // r_viewfrom and viewfrom: a picture of one spot (client/view_from.hpp)
   ge::render::GpuDebug gpu_debug;  // gpustats and gpudebug (render/gpu_debug.hpp)
-  RenderWords render_words;        // `sky` and `timerefresh` (client/render_words.hpp)
+  int speeds = 0;                  // r_speeds (render/debug_views.hpp): the frame's counters
+  ge::render::SpeedsWatch speeds_watch;
+  RenderWords render_words;  // `sky` and `timerefresh` (client/render_words.hpp)
   shooters_edge::view::ViewSettings view_settings;
   StrideSettings stride_cvars;           // v_stride...: Quake III's walk, any game's choice
   ge::camera::CameraCvars camera_cvars;  // v_bob, v_rollangle, v_kick... at the classic look's
@@ -445,6 +448,24 @@ struct MainRun {
   std::vector<float>& mic_samples;
   bool& focused;
   bool& mouse_off_said;
+  // The loop's own (main_frame.cpp): the commands file, the router, the pacing and its clock.
+  ge::console::CommandsFeed& commands;
+  ge::server::RouterKeep& router;
+  ge::platform::DevicesPtr& devices;
+  uint64_t& frame_start_ns;
+  double& game_t;
+  ge::gpu::FrameGate& gate;
+  const ge::input::InputState& idle;
+  uint64_t& last;
+  int32_t& latency_applied;
+  bool& vsync_applied;
+  double& longest;
+  bool& selecting_text;
+  bool& text_on;
+  bool& stop_demo;
+  bool& attract_at_start;
+  const std::unique_ptr<ge::platform::AudioOut>& speaker;
+  WorldDrawPtr& title;
   std::future<shooters_edge::client::ClassicPictures>& first_pictures;
   bool& menu_at_start;
   shooters_edge::client::MenuSounds& menu_sounds;
@@ -456,6 +477,8 @@ struct MainRun {
   Tell tell;
   std::function<LoadWindow(double)> window_at;
   std::function<bool()> start_attract;
+  std::function<void()> configure_surface;  // the surface at the window's size and vid_vsync
+  LobbyElsewhere to_server;                 // the lobby's words to a server joined
   std::function<bool()> remix_sync;
   std::function<void(FxState&)> ready_fx;
   std::function<void()> present_frame;
@@ -491,13 +514,18 @@ struct FrameNow {
 // How a stage leaves the frame: the frame goes on past it, the next frame starts, or run_main
 // returns `code` (the window closes).
 struct FrameEnd {
-  enum Kind : std::uint8_t { on, next, exit };
+  enum Kind : std::uint8_t { on, next, exit, stop };
   Kind kind = on;
   int code = 0;
 };
 inline constexpr FrameEnd kGoOn{FrameEnd::on};
 inline constexpr FrameEnd kNextFrame{FrameEnd::next};
 inline constexpr FrameEnd exit_with(int code) { return {FrameEnd::exit, code}; }
+inline constexpr FrameEnd kStop{
+    FrameEnd::stop};  // the window closed: the loop ends, the run is told
+
+// One frame of the window's loop (main_frame.cpp): kGoOn and kNextFrame both go on to the next.
+FrameEnd main_frame(MainRun& r);
 
 // A demo, a broadcast or a joined game drawn this frame (main_watch.cpp): its frames read and
 // stepped, the world made for its level, the eyes, the world and the overlay drawn and presented.

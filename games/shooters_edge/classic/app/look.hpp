@@ -55,10 +55,10 @@
 #include "brush/map.hpp"
 #include "console/console.hpp"
 #include "render/post.hpp"
+#include "shooters_edge/classic/app/q2_fx_switches.hpp"
+#include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/classic/sky_typed.hpp"
-#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
-#include "shooters_edge/q3/defs/q3_fx_switches.hpp"
 
 namespace ge::classic::look {
 
@@ -204,9 +204,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   bool gib_filter = false, dead_body_filter = false;
   // cl_noglow (Quake II's own, over r_itempulse): 1 the items' light never pulses. Either look.
   bool no_glow = false;
-  // Quake II's own effect switches (shooters_edge/q2/defs/q2_fx_switches.hpp). Either look.
+  // Quake II's own effect switches (shooters_edge/classic/app/q2_fx_switches.hpp). Either look.
   ge::classic::Q2FxSwitches q2fx;
-  // Quake III Arena's (shooters_edge/q3/defs/q3_fx_switches.hpp). Either look.
+  // Quake III Arena's (shooters_edge/classic/app/q3_fx_switches.hpp). Either look.
   ge::classic::Q3FxSwitches q3fx;
   // The 3D view's share of the screen, percent, centred (Quake II's viewsize under 100: the
   // border is the 2D layer's to tile); 100 all of it.

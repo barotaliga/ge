@@ -12,8 +12,10 @@
 // ge:summary A small Quake III figure written as the files a game holds, for tests and labs
 // ge:keywords q3 q3-figure fixture q3_figure_fixture player-model skin-file animation-config test
 // ge:skill classic morph
-// ge:test tests/classic_content_q3_figure_files_test.cpp
+// ge:test tests/shooters_edge_q3_figure_files_test.cpp
 #pragma once
+
+#include "shooters_edge/q3/defs/q3_built.hpp"
 
 #include <cstdint>
 #include <string>

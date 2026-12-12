@@ -1,5 +1,5 @@
 // Quake III models as meshes of the classic picture
-// (shooters_edge/classic/app/q3_model_meshes.hpp), on the fixture figure: a model's look in a
+// (shooters_edge/q3/client/q3_model_meshes.hpp), on the fixture figure: a model's look in a
 // scene, a model on a frame (its level, its frames, its light, its materials), a figure's three
 // parts where its pose puts them.
 //
@@ -18,10 +18,10 @@
 #include "brush/app/material_scene.hpp"
 #include "brush/material.hpp"
 #include "check.hpp"
-#include "shooters_edge/classic/app/q3_model_meshes.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
-#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
+#include "shooters_edge/q3/client/q3_model_meshes.hpp"
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
+#include "shooters_edge/q3/defs/q3_figure_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {

@@ -234,6 +234,16 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "1: the core alone (the default); 0: rings wound round it",
           .related = "color2"},
          &on.old_rail);
+  v.bind({.name = "r_railCoreWidth",
+          .fallback = "6",
+          .flags = con::kArchive,
+          .help = "How wide a rail's glowing core is, in units each side of its line.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 64,
+          .values = "6: the default; 0..64: that many units each side (0: no core)",
+          .related = "cg_oldRail cg_railTrailTime"},
+         &on.rail_core);
   v.bind({.name = "cg_oldPlasma",
           .fallback = "1",
           .flags = con::kArchive,

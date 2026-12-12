@@ -3,8 +3,8 @@
 // ge:summary The Quake III figure opener: the names tried, the models' levels, the all-or-nothing
 // ge:keywords q3 q3-figure open_q3_figure open_q3_model skin-file-names head-file-names default
 // ge:skill classic morph
-// ge:test tests/classic_content_q3_figure_files_test.cpp
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
+// ge:test tests/shooters_edge_q3_figure_files_test.cpp
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
 
 #include <array>
 #include <initializer_list>

@@ -228,9 +228,8 @@ bool parse_forced_colours(std::string_view top, std::string_view bottom, int* ou
 }
 
 // The post pass's key (render/wgsl/frame.wgsl's kWhiteKey): where the exposure puts a white face
-// under the open day; and the modern look's floor of light, the lightmaps' units.
+// under the open day.
 constexpr double kDayWhite = 0.78;
-constexpr double kModernMinlight = 0.08;
 
 ba::Options world_options(Look look, ba::Options base, const Picture& picture) {
   return world_options(look, base, picture, custom_stops(picture));
@@ -244,7 +243,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
   rgb_words(picture.wall_colour, base.wall_colour);
   rgb_words(picture.floor_colour, base.floor_colour);
   rgb_words(picture.sky_colour, base.sky_colour);
-  // Quake II's own (shooters_edge/q2/defs/q2_fx_switches.hpp; another game's defaults change
+  // Quake II's own (shooters_edge/classic/app/q2_fx_switches.hpp; another game's defaults change
   // nothing): gl_drawsky 0 a black sky, gl_bilerp_skies 0 a sharp one, gl_saturation and gl_invert
   // on the walls' and floors' textures.
   const ge::classic::Q2FxSwitches& q2 = picture.q2fx;
@@ -291,10 +290,11 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.lightmap_shadows = true;  // r_shadows_live: the figures' shadows on the lightmaps
     base.painted_light = true;
     // A fully lit face shows its painted colour: the frame's exposure puts the open day's white
-    // at kDayWhite, so the lightmaps' 1 is its inverse. The floor of light (no face pitch black)
-    // is a low one: the maps' dark corners stay dark.
+    // at kDayWhite, so the lightmaps' 1 is its inverse. No floor of light: the maps' dark
+    // corners are as dark as the classic's (a floor lifted dm2's big room 15 % over it; the
+    // se-client lab's --light-match holds the two within 5 %).
     base.brightness *= 1 / (kDayWhite * ba::Options{}.brightness);
-    base.minlight = kModernMinlight;
+    base.minlight = 0;
     // intensity, r_modulate: the map's light, scaled where the classic look scales it
     base.painted_gain = world_light_scale(picture);
     base.strength *= world_light_scale(picture);

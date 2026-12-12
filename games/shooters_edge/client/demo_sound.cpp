@@ -548,16 +548,42 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
     start(s, d);
   }
   entity_loops(s, listener);
-  // Sounds ride their entities: a door grinding as it opens, a rocket's roar in flight.
+  // Sounds ride their entities: a door grinding as it opens, a rocket's roar in flight; with the
+  // Doppler shift on, at the speed they moved since the last frame.
+  const bool doppler = doppler_ != nullptr && *doppler_ > 0 && sound_speed_ > 0 && dt > 0;
+  channels_.set_doppler(doppler ? *doppler_ : 0, doppler ? sound_speed_ : 0);
+  std::vector<uint8_t> seen_now(doppler ? seen_.size() : 0, 0);
+  const auto ride = [&](int n, ge::core::Vec3 at) {
+    ge::core::Vec3 vel{0, 0, 0};
+    if (doppler) {
+      const size_t k = static_cast<size_t>(n);
+      if (k >= last_at_.size()) {
+        last_at_.resize(k + 1);
+        seen_.resize(k + 1, 0);
+        seen_now.resize(k + 1, 0);
+      }
+      if (seen_[k] != 0) {
+        vel = {(at.x - last_at_[k].x) / dt, (at.y - last_at_[k].y) / dt,
+               (at.z - last_at_[k].z) / dt};
+        if (vel.x * vel.x + vel.y * vel.y + vel.z * vel.z >
+            double(kDopplerMostSpeed) * kDopplerMostSpeed)
+          vel = {0, 0, 0};
+      }
+      last_at_[k] = at;
+      seen_now[k] = 1;
+    }
+    channels_.move(n, at, vel);
+  };
   for (const au::Channels::Slot& slot : channels_.slots()) {
     const int n = slot.entity;
     if (n <= 0) continue;
     if (static_cast<size_t>(n) < s.entities.size() && s.entities[static_cast<size_t>(n)].present)
-      channels_.move(n, at_of(s.entities[static_cast<size_t>(n)].origin));
+      ride(n, at_of(s.entities[static_cast<size_t>(n)].origin));
     else if (n - 1 < static_cast<int>(s.players.size()) && s.format != DemoFormat::single &&
              s.players[static_cast<size_t>(n - 1)].present)
-      channels_.move(n, at_of(s.players[static_cast<size_t>(n - 1)].origin));
+      ride(n, at_of(s.players[static_cast<size_t>(n - 1)].origin));
   }
+  if (doppler) seen_.swap(seen_now);
   au::Listener l;
   l.at = at_of(s.eye);
   const double yaw = s.angles.y * (3.14159265358979323846 / 180.0);

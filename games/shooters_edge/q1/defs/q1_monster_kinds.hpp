@@ -24,6 +24,8 @@
 // ge:test tests/shooters_edge_q1_monster_kinds_test.cpp
 #pragma once
 
+#include "shooters_edge/q1/defs/q1_built.hpp"
+
 #include <array>
 #include <cstdint>
 #include <string_view>

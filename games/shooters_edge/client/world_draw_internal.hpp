@@ -52,6 +52,7 @@
 #include "render/viewmodel.hpp"
 #include "render/xray.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
@@ -65,7 +66,6 @@
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_materials.hpp"
-#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {
@@ -77,6 +77,17 @@ namespace gr = ge::render;
 struct WorldDraw {
   const look::Picture* picture = nullptr;
   bool has_map = false;
+  // A 46 map read for the classic look: the frame is its materials' picture alone
+  // (draw_classic_picture), so none of the modern frame's passes, targets or pipelines is made
+  // (the sky, post, bloom, TAA, the effects, the extras). Another look reads the map again.
+  bool pictured = false;
+  // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
+  // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
+  bool extras_later = false;
+  // A world made in the classic look: the modern frame's own passes that the classic frame never
+  // runs (the cloud, the contact shade, the room probe, the far land) are made at the first frame
+  // that asks for one (make_modern_late).
+  bool modern_later = false;
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
@@ -214,18 +225,26 @@ inline const UnderEar* g_under =
 inline double g_hdr_white = 0, g_hdr_room = 1;  // set_world_hdr's
 
 // Everything sized to the targets: made at create and again at a resize.
+// The modern frame's own passes (world_draw_build.cpp), made at the load or by make_modern_late.
+void create_modern(ge::gpu::Device& d, WorldDraw& f);
+void create_modern_map(ge::gpu::Device& d, WorldDraw& f);
+
 inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
   const bool upscale = f.scale < 1;
   f.w = upscale ? gr::taa_render_size(f.out_w, f.scale) : f.out_w;
   f.h = upscale ? gr::taa_render_size(f.out_h, f.scale) : f.out_h;
   f.targets = gr::create_targets(d, "shooters_edge", f.w, f.h);
+  if (f.pictured) {  // the materials' picture is drawn at its own size, onto the window's target
+    if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, f.out_w, f.out_h);
+    return;
+  }
   // Group 0 with the scene the faces reflect, kept at the targets' size.
   gr::create_mirror_targets(d, f.mirror, f.targets, f.uniforms);
   f.frame = gr::frame_group(d, f.layout, f.uniforms, f.skypass, nullptr, nullptr, nullptr, nullptr,
                             f.mirror.last_view);
   f.history = {};
-  gr::bind_cloud_targets(d, f.clouds, f.targets);
+  if (!f.modern_later) gr::bind_cloud_targets(d, f.clouds, f.targets);
   // The bloom and the post pass read TAA's two histories at the output's size, or the HDR target.
   wgpu::TextureView inputs[2] = {f.targets.hdr_view, f.targets.hdr_view};
   if (upscale) {

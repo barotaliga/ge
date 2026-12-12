@@ -25,6 +25,8 @@
 // ge:test tests/shooters_edge_remix_q1_arms_test.cpp
 #pragma once
 
+#include "shooters_edge/q1/defs/q1_built.hpp"
+
 #include <cstdint>
 
 namespace ge::classic {

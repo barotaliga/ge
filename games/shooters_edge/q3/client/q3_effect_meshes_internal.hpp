@@ -38,9 +38,10 @@ constexpr uint32_t kEffectRoom = 48, kKeptRoom = 512, kLineRoom = 16;
 constexpr uint32_t kGibRoom = 6 * kQ3GibPieces, kPlumRoom = 8;
 constexpr uint32_t kShellRoom = 48;  // shells in flight or lying; the oldest make way
 constexpr int32_t kBurstMs = 600, kHalfSecondMs = 500;
-constexpr float kBallOff = 16;                 // a ball of fire stands this far off its wall
-constexpr float kBloodRadius = 24;             // blood's picture, half its side
-constexpr float kRailHalf = 6, kBoltHalf = 8;  // a strip's reach to each side of its line
+constexpr float kBallOff = 16;      // a ball of fire stands this far off its wall
+constexpr float kBloodRadius = 24;  // blood's picture, half its side
+constexpr float kBoltHalf =
+    8;  // a strip's reach to each side of its line (a rail's: r_railCoreWidth)
 constexpr float kRailDropNear = 12, kRailDropFar = 8;  // a rail lies lower than its shot went
 constexpr float kFlashDrop = 24;     // the teleport's model under the place it marks
 constexpr float kCrackleBack = 16;   // the crackle, short of what the bolt struck

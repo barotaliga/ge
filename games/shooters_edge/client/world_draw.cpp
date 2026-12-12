@@ -50,6 +50,7 @@
 #include "render/viewmodel.hpp"
 #include "render/xray.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
@@ -64,7 +65,6 @@
 #include "shooters_edge/client/world_draw_internal.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_materials.hpp"
-#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {
@@ -271,6 +271,36 @@ gr::FlatFog world_fog(const WorldDraw& f) {
 // A LOOK SET INSIDE THE MAP (r_quality across 0, vid_ref): the pipelines of the look this frame
 // is drawn in, when the load did not make them, as a load step: the frame waits for them once,
 // and none is made mid-run.
+// The extras of a world made in the classic look, at the first frame that draws one (the modern
+// look's, or the hot marks' flames), behind a load as a look's pipelines are.
+void make_extras_late(ge::gpu::Device& d, WorldDraw& f) {
+  GE_ZONE("load.extras");
+  const bool in_load = d.loading;
+  if (!in_load) ge::gpu::begin_load(d);
+  f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops);
+  for (int part = 0; part < kExtrasParts; ++part)
+    create_extras_part(d, f.pipelines, f.layout, f.skypass, *f.extras, part);
+  bind_extras_targets(d, *f.extras, f.targets);
+  f.pipelines.finish(d);  // a pipeline that fails is said by the set
+  if (!in_load) ge::gpu::end_load(d);
+  f.extras_later = false;
+}
+
+// The modern frame's own passes, left by a world made in the classic look to the first frame that
+// asks for one (the modern look, r_ao, a cloud), made in a load of their own; then the targets
+// bound to them.
+void make_modern_late(ge::gpu::Device& d, WorldDraw& f) {
+  GE_ZONE("load.modern");
+  const bool in_load = d.loading;
+  if (!in_load) ge::gpu::begin_load(d);
+  create_modern(d, f);
+  if (f.has_map) create_modern_map(d, f);
+  f.pipelines.finish(d);  // a pipeline that fails is said by the set
+  if (!in_load) ge::gpu::end_load(d);
+  f.modern_later = false;
+  make_targets(d, f);
+}
+
 void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
   if (ba::world_looks_made(f.bsp, looks)) return;
   GE_ZONE("load.look");
@@ -368,7 +398,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   f.on = f.picture->ce;
   // The classic look's pull to the palette is the software renderer's (vid_ref soft); the 3D-card
   // renderer's picture keeps every colour its filter and light make.
-  if (f.picture->gamma != f.gamma || f.picture->software() != f.grade_software) {
+  if (!f.pictured && (f.picture->gamma != f.gamma || f.picture->software() != f.grade_software)) {
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
     gr::set_grade(
@@ -443,10 +473,15 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   o.sky_seen = sky.sky_seen;
   for (int k = 0; k < 3; ++k) o.sky_tint[k] = sky.tint[k];
   // The switches on the options, before the uniforms take the view.
+  if (f.extras_later && (o.mode == ba::Mode::v2 || !fx.fires.empty())) make_extras_late(d, f);
+  if (f.modern_later && (o.mode == ba::Mode::v2 || o.ao > 0 || f.picture->ce.clouds))
+    make_modern_late(d, f);
   if (f.extras) {
     GE_ZONE("world.dress");
     if (f.picture) set_extras_flames(*f.extras, f.picture->draw_flame);
     dress_extras(*f.extras, view, o);
+  } else {
+    dress_switches(f.on, o);
   }
   // The contact shade (r_ao): its passes made the first frame it is on, off with no map.
   const bool ao = o.ao > 0 && f.has_map;
@@ -793,7 +828,16 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     if (f.has_map) ba::begin_bsp_pages(f.bsp, e);
     gr::encode_particles_sim(f.particles, f.pipelines, f.rec, e);
-    gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
+    // The sky's tables each frame (the aerial volume and the shafts) are the modern look's: the
+    // classic look reads only the sky's light (its exposure), which is built when the air or the
+    // sun turns. So the classic look builds the tables only on a frame whose sky asks for a
+    // build, and pays nothing for them on the others.
+    const bool sky_built =
+        !f.skypass.build_tables && !f.skypass.build_view && !f.skypass.build_moon;
+    if (o.mode == ba::Mode::classic && sky_built)
+      f.rec.compute(e, "sky.tables").End();
+    else
+      gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);
@@ -840,7 +884,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (weapon) gr::encode_viewmodel(f.held, f.pipelines, f.rec, e, f.targets, f.frame);
     if (upscale) gr::encode_taa(d, f.taa, f.pipelines, f.rec, e, f.frame);
     const int input = upscale ? f.taa.written : 0;
-    gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);
+    // The classic post reads no bloom (its share compiled out): none is made for it.
+    if (p == 0)
+      f.rec.compute(e, "bloom").End();
+    else
+      gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);
     gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target);
     gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture, under the 2D
     if (overlay.size() > 0) {

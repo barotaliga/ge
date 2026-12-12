@@ -1,10 +1,11 @@
 // The device's creation and its callbacks: the adapter request, the feature-tier table against
-// wgpu::FeatureName, the validation toggles, and the error, loss and log lines through
-// core/output.
+// wgpu::FeatureName, the validation toggles, the engine's Dawn platform (pipeline workers on every
+// core, the pipeline cache on disk: gpu/dawn_platform.hpp), and the error, loss and log lines
+// through core/output.
 //
 // ge:summary Device creation: adapter request, feature-tier mapping, toggles, error callbacks
 // ge:keywords gpu device-creation request-adapter request-device feature-name toggles
-// ge:keywords uncaptured-error device-lost logging-callback adapter-info
+// ge:keywords uncaptured-error device-lost logging-callback adapter-info dawn-platform
 // ge:skill gpu
 // ge:test tests/gpu_device_test.cpp
 #include "gpu/device.hpp"
@@ -19,8 +20,13 @@
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
+#endif
 
+#if !defined(__EMSCRIPTEN__) && __has_include(<dawn/native/DawnNative.h>)
+#define GE_DAWN_NATIVE 1
 #include <dawn/native/DawnNative.h>
+
+#include "gpu/dawn_platform.hpp"
 #endif
 
 namespace ge::gpu {
@@ -209,11 +215,15 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options) {
   wgpu::InstanceDescriptor instance_desc{};
   instance_desc.requiredFeatureCount = 1;
   instance_desc.requiredFeatures = &kTimedWait;
+#if GE_DAWN_NATIVE
+  // The engine's platform: pipelines compile on every hardware thread (gpu/dawn_platform.hpp).
+  dawn::native::DawnInstanceDescriptor dawn_desc;
+  dawn_desc.platform = dawn_platform();
 #if defined(_WIN32)
   const std::string system32 = system32_dir();
   std::string_view search_paths[] = {system32};
-  dawn::native::DawnInstanceDescriptor dawn_desc;
   dawn_desc.additionalRuntimeSearchPaths = search_paths;
+#endif
   instance_desc.nextInChain = &dawn_desc;
 #endif
   dev->instance = wgpu::CreateInstance(&instance_desc);
