@@ -471,7 +471,7 @@ characters.
 | `games/shooters_edge/hub/` | Shooter's Edge's hub binary (`sehub`): the engine's hub with the game's modes and words | `net` |
 | `games/fall_line/web/` | Fall Line's web viewer (`fall_line_viewer`, the `web` preset with `GE_WEB_GAME=fall_line`): a run's input log fetched, played again and drawn on the page's canvas | `net`, `render` |
 | `games/shooters_edge/web/` | Shooter's Edge's web viewer (`shooters_edge_viewer`, the `web` preset): the packs and a demo fetched from a hub, the match played on the page's canvas | `net` |
-| `tests/` | `<topic>_test.cpp`, one executable each; `check.hpp` (the harness), `golden.hpp`, `golden/` | `testing` |
+| `tests/` | `<topic>_test.cpp`, one CTest case each, one executable a module; `check.hpp` (the harness), `golden.hpp`, `golden/` | `testing` |
 | `porting/` | The WORKING AREA (above): the porting guide, the porting map, the golden-table generators. Deleted when porting ends | `port-module` |
 | `tools/` | The repository's checks and scripts: `check-agents.sh`, `agents-index.mjs` (the `ge:` tags, `docs/index.md`, `make find`), `skill-lessons.mjs`, `precheck.sh`, `change-scope.mjs`, `lint.sh` | `write-code` |
 | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `Makefile`, `.github/workflows/` | The build and CI | `build` |

@@ -1,6 +1,6 @@
 ---
 name: testing
-description: "Use when writing or changing a test, a golden table, or a golden generator in gameengine2. The zero-dependency harness (tests/check.hpp), one executable per topic, golden tables, and CTest."
+description: "Use when writing or changing a test, a golden table, or a golden generator in gameengine2. The zero-dependency harness (tests/check.hpp), one file per topic and one executable a module, golden tables, and CTest."
 ---
 
 # Testing
@@ -14,8 +14,18 @@ and prints `ok` or `FAIL` per test.
 
 - One file per topic: `tests/<topic>_test.cpp`, with a `ge:` tag block like every source
   file (the `write-code` skill, § Discovery tags); the module it tests names it in `ge:test`. `tests/CMakeLists.txt` globs
-  `*_test.cpp`, and each file becomes its own executable and CTest case, so nothing is
-  registered by hand.
+  `*_test.cpp`, and each file is its own CTest case, so nothing is registered by hand.
+- **One executable a module** (M97c): a module's test files are linked together into
+  `tests_<group>` (the name's first word, `core_math_test` in `tests_core`; Shooter's Edge's by
+  game, `tests_shooters_edge_q3`; the map is `build/<preset>/test-groups.txt`), and each file's
+  CTest case runs `tests_<group> --file=<topic>_test`; `--list` prints every file and TEST an
+  executable holds. CTest's names, `make test T=`, precheck's reach and the per-test properties
+  stay one a file. So a file's helpers live in an anonymous namespace (or are `static`): two
+  files of one module that define the same name outside one no longer link, or worse, link one
+  definition for both. A file that registers a program-wide name (`GE_GAME`, `GE_RENDERER`,
+  `GE_LAB`, `GE_ASSET_DATA`, `GE_REPLAY_LOGS` at the start of a line) keeps its own executable,
+  `tests_<topic>_test`: a program holds one game, so two files' toys would meet.
+  `tools/test-targets.sh` names the executable that holds a test.
 - A test links the libraries its includes reach and no others (`cmake/TestLinks.cmake`: the
   directory of every header it includes, and what those directories' headers include; the list
   each test got is `build/<preset>/test-links.txt`). So a test of one game does not build another
