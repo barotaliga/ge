@@ -19,8 +19,13 @@
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
+#endif
 
+#if !defined(__EMSCRIPTEN__) && __has_include(<dawn/native/DawnNative.h>)
+#define GE_DAWN_NATIVE 1
 #include <dawn/native/DawnNative.h>
+
+#include "gpu/dawn_platform.hpp"
 #endif
 
 namespace ge::gpu {
@@ -209,11 +214,15 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options) {
   wgpu::InstanceDescriptor instance_desc{};
   instance_desc.requiredFeatureCount = 1;
   instance_desc.requiredFeatures = &kTimedWait;
+#if GE_DAWN_NATIVE
+  // The engine's platform: pipelines compile on every hardware thread (gpu/dawn_platform.hpp).
+  dawn::native::DawnInstanceDescriptor dawn_desc;
+  dawn_desc.platform = dawn_platform();
 #if defined(_WIN32)
   const std::string system32 = system32_dir();
   std::string_view search_paths[] = {system32};
-  dawn::native::DawnInstanceDescriptor dawn_desc;
   dawn_desc.additionalRuntimeSearchPaths = search_paths;
+#endif
   instance_desc.nextInChain = &dawn_desc;
 #endif
   dev->instance = wgpu::CreateInstance(&instance_desc);

@@ -13,6 +13,7 @@
 #include <string>
 
 #include "core/libm/libm.hpp"
+#include "core/parallel.hpp"
 #include "render/clouds.wgsl.hpp"
 
 namespace ge::render {
@@ -56,29 +57,43 @@ double value_noise(double u, double v, double w, int period, uint32_t octave) {
   return c0 + (c1 - c0) * tz;
 }
 
-std::vector<uint8_t> make_noise() {
-  // Three octaves at 8, 16 and 32 cells across the tile, each half the last.
+// The tile's kN^3 texels from `at(u, v, w)`, stretched so the lowest is 0 and the highest 255.
+// Slices of z run side by side (every texel a pure function of its place), and the stretch reads
+// the whole field after, so the bytes are the same for any number of workers.
+template <class At>
+std::vector<uint8_t> make_volume(At at) {
   std::vector<double> f(size_t{kN} * kN * kN);
-  double lo = 1e9, hi = -1e9;
-  for (int z = 0; z < kN; ++z)
-    for (int y = 0; y < kN; ++y)
-      for (int x = 0; x < kN; ++x) {
-        const double u = (x + 0.5) / kN, v = (y + 0.5) / kN, w = (z + 0.5) / kN;
-        double sum = 0, weight = 1, total = 0;
-        for (uint32_t o = 0; o < 3; ++o) {
-          sum += weight * value_noise(u, v, w, kCloudTileCells << o, o);
-          total += weight;
-          weight *= 0.5;
+  core::parallel_bands(size_t{kN}, core::default_workers(), [&](size_t z0, size_t z1) {
+    for (size_t z = z0; z < z1; ++z)
+      for (int y = 0; y < kN; ++y)
+        for (int x = 0; x < kN; ++x) {
+          const double u = (x + 0.5) / kN, v = (y + 0.5) / kN;
+          const double w = (static_cast<double>(z) + 0.5) / kN;
+          f[(z * kN + static_cast<size_t>(y)) * kN + static_cast<size_t>(x)] = at(u, v, w);
         }
-        const double n = sum / total;
-        f[(size_t{static_cast<size_t>(z)} * kN + y) * kN + x] = n;
-        lo = std::min(lo, n);
-        hi = std::max(hi, n);
-      }
+  });
+  double lo = 1e9, hi = -1e9;
+  for (const double n : f) {
+    lo = std::min(lo, n);
+    hi = std::max(hi, n);
+  }
   std::vector<uint8_t> out(f.size());
   for (size_t i = 0; i < f.size(); ++i)
     out[i] = static_cast<uint8_t>(std::lround((f[i] - lo) / (hi - lo) * 255.0));
   return out;
+}
+
+std::vector<uint8_t> make_noise() {
+  // Three octaves at 8, 16 and 32 cells across the tile, each half the last.
+  return make_volume([](double u, double v, double w) {
+    double sum = 0, weight = 1, total = 0;
+    for (uint32_t o = 0; o < 3; ++o) {
+      sum += weight * value_noise(u, v, w, kCloudTileCells << o, o);
+      total += weight;
+      weight *= 0.5;
+    }
+    return sum / total;
+  });
 }
 
 // Cellular (Worley) noise of `period` cells across the tile at the tile point (u, v, w), 0..1:
@@ -104,27 +119,15 @@ double cell_noise(double u, double v, double w, int period, uint32_t octave) {
 
 std::vector<uint8_t> make_detail() {
   // Billows at 4, 8 and 16 cells across the tile, each half the last.
-  std::vector<double> f(size_t{kN} * kN * kN);
-  double lo = 1e9, hi = -1e9;
-  for (int z = 0; z < kN; ++z)
-    for (int y = 0; y < kN; ++y)
-      for (int x = 0; x < kN; ++x) {
-        const double u = (x + 0.5) / kN, v = (y + 0.5) / kN, w = (z + 0.5) / kN;
-        double sum = 0, weight = 1, total = 0;
-        for (uint32_t o = 0; o < 3; ++o) {
-          sum += weight * cell_noise(u, v, w, 4 << o, o);
-          total += weight;
-          weight *= 0.5;
-        }
-        const double n = sum / total;
-        f[(size_t{static_cast<size_t>(z)} * kN + y) * kN + x] = n;
-        lo = std::min(lo, n);
-        hi = std::max(hi, n);
-      }
-  std::vector<uint8_t> out(f.size());
-  for (size_t i = 0; i < f.size(); ++i)
-    out[i] = static_cast<uint8_t>(std::lround((f[i] - lo) / (hi - lo) * 255.0));
-  return out;
+  return make_volume([](double u, double v, double w) {
+    double sum = 0, weight = 1, total = 0;
+    for (uint32_t o = 0; o < 3; ++o) {
+      sum += weight * cell_noise(u, v, w, 4 << o, o);
+      total += weight;
+      weight *= 0.5;
+    }
+    return sum / total;
+  });
 }
 
 // How many texels hold each byte, from the top: `above[b]` texels hold more than b.

@@ -38,6 +38,24 @@ set(GE_DAWN_SHA256_apple "9236e51e98e3423c1fd18cdf5d291a3c2021e8620960d44a97db21
 set(GE_DAWN_SHA256_android "6add2f7fa18b9ff3c34018c0b24474b73fb61111dcf2810e392d269cae1c6f99")
 set(GE_DAWN_SHA256_headers "6cb3c021fdee53938033157392337af0db942212b872168a01957ec0eff5e077")
 
+# THE PLATFORM'S HEADERS. Dawn's platform interface (dawn::platform::Platform: the worker threads
+# pipelines compile on, the blob cache) is in every archive's library but its headers are not in
+# the archives, so the two of the pinned commit are fetched beside them (engine/gpu/dawn_platform.cpp
+# subclasses Platform). They move with the pin: update both hashes with the commit.
+set(GE_DAWN_SHA256_platform_h "7dc3e74a348518810d49030f57ea35bef4e442e18d64ab5006e090cd407812e0")
+set(GE_DAWN_SHA256_platform_export_h
+    "8a4572e603a646777c230d25ba4141bc2112ed80ab37cf5f00c5b48b370a8f53")
+function(ge_dawn_platform_headers)
+  include(${CMAKE_CURRENT_FUNCTION_LIST_DIR}/FetchFile.cmake)
+  set(root "${GE_DEPS_DIR}/dawn-platform-${GE_DAWN_COMMIT}/include")
+  set(url "https://raw.githubusercontent.com/google/dawn/${GE_DAWN_COMMIT}/include/dawn/platform")
+  ge_fetch_file("Dawn's DawnPlatform.h" "${url}/DawnPlatform.h" ${GE_DAWN_SHA256_platform_h}
+                "${root}/dawn/platform/DawnPlatform.h")
+  ge_fetch_file("Dawn's dawn_platform_export.h" "${url}/dawn_platform_export.h"
+                ${GE_DAWN_SHA256_platform_export_h} "${root}/dawn/platform/dawn_platform_export.h")
+  set(GE_DAWN_PLATFORM_INCLUDE "${root}" CACHE INTERNAL "Dawn's platform headers of the pin")
+endfunction()
+
 # Which archive serves this host, if any.
 set(ge_dawn_os "")
 string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" ge_cpu)
@@ -109,6 +127,8 @@ function(ge_dawn_fetch file sha256)
   file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${GE_DEPS_DIR}")
   file(REMOVE "${archive}")
 endfunction()
+
+ge_dawn_platform_headers()
 
 if(ge_dawn_mobile AND NOT GE_DAWN_DIR)
   # The headers unpack as dawn-headers/: kept under the commit's name, so a new pin fetches anew.
