@@ -9,7 +9,7 @@
 #   fall_line_sim  Fall Line's simulation (games/fall_line: create_game, step, the bot)
 #   labs         the lab executable: every labs/ directory's files (engine, plugins, games)
 #   assets       the built assets listed, checked and stamped (engine/assets/tool.hpp)
-#   <x>_test     one executable per tests/<x>_test.cpp, registered with CTest
+#   tests_<m>    one executable per module's tests/<m>_*_test.cpp, each file a CTest case
 #   ge_fp        the FP flags of the DETERMINISM CONTRACT (AGENTS.md), linked by
 #                ge_core and published as ge::fp; a target that drops them can
 #                silently change the bits a simulation produces
