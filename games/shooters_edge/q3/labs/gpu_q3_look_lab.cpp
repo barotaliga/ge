@@ -64,7 +64,7 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/classic/content/q3_set_fixture.hpp"
+#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_figure_stage.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_modern_view.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_views.hpp"

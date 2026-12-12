@@ -9,6 +9,8 @@
 // ge:test tests/classic_video_modes_test.cpp
 #pragma once
 
+#include "shooters_edge/q3/defs/q3_built.hpp"
+
 #include <array>
 
 #include "shooters_edge/classic/video_modes.hpp"

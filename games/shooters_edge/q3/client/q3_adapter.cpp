@@ -30,7 +30,6 @@
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -38,6 +37,7 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/client/q3_hosted_menus.hpp"
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace shooters_edge::client {

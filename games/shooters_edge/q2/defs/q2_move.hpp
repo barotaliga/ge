@@ -39,6 +39,8 @@
 // ge:test tests/classic_q2_move_test.cpp
 #pragma once
 
+#include "shooters_edge/q2/defs/q2_built.hpp"
+
 #include <cstdint>
 
 #include "shooter/brush_contents.hpp"

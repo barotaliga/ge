@@ -23,8 +23,8 @@
 #include <string_view>
 
 #include "console/console.hpp"
+#include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
-#include "shooters_edge/q3/defs/q3_fx_switches.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
 
 namespace shooters_edge::client {
@@ -44,7 +44,7 @@ void add_q3_target_commands(ge::console::Console& c, const Q3HudMemory& memory);
 // <order>` says an order in team chat as the bots understand it.
 void add_q3_roster_commands(ge::console::Console& c);
 
-// The effect switches on `v`, bound to `on` (shooters_edge/q3/defs/q3_fx_switches.hpp).
+// The effect switches on `v`, bound to `on` (shooters_edge/classic/app/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 
 // The view's motion as the player sets it (`cg_runpitch`, `cg_runroll`, `cg_bobup`, `cg_bobpitch`,

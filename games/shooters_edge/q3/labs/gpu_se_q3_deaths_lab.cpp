@@ -39,7 +39,6 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -48,6 +47,7 @@
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_views.hpp"
 #include "vfs/zip.hpp"
 

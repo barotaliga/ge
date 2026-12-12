@@ -16,6 +16,7 @@
 #include "brush/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/teleporters.hpp"
+#include "shooters_edge/q2/defs/q2_arrival.hpp"
 
 namespace gc = ge::classic;
 namespace gb = ge::brush;

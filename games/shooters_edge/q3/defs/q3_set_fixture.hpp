@@ -13,8 +13,10 @@
 // ge:summary A small Quake III set (map, pictures, a script, a figure) as files, for tests and labs
 // ge:keywords q3 fixture q3_set_fixture halls mirror portal glow script pictures test lab smoke
 // ge:skill classic brush
-// ge:test tests/classic_content_q3_set_fixture_test.cpp
+// ge:test tests/shooters_edge_q3_set_fixture_test.cpp
 #pragma once
+
+#include "shooters_edge/q3/defs/q3_built.hpp"
 
 #include <cstdint>
 #include <string>
