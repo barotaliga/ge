@@ -50,6 +50,7 @@ struct Q3FxSwitches {
   int32_t anim_speed = 1;                         // cg_animspeed: 0 holds every figure still
   bool no_player_anims = false;                   // cg_noplayeranims: the same
   bool old_rail = true;                           // cg_oldRail: 0 winds rings round a rail
+  int32_t rail_core = 6;                          // r_railCoreWidth: the core's reach each side
   bool old_plasma = true;                         // cg_oldPlasma: 0 throws sparks off a ball
   bool old_rocket = true;                         // cg_oldRocket: 0 plays a film in its burst
   bool debug_anim = false;                        // cg_debuganim: each clip a figure starts, said

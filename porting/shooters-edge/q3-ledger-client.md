@@ -89,7 +89,7 @@ file system's have their own tables below).
 | cvar.cl_downloadsize | `cl_downloadSize` | The fetched file's size, for the connect screen | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (only the game writes it), written by `games/shooters_edge/q3/net/q3_remote.cpp` once the first block told it |
 | cvar.cl_downloadcount | `cl_downloadCount` | Bytes fetched so far, for the connect screen | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (only the game writes it), written by `games/shooters_edge/q3/net/q3_remote.cpp` as blocks come |
 | cvar.cl_downloadtime | `cl_downloadTime` | When the fetch began, for the connect screen's rate | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (only the game writes it), written by `games/shooters_edge/q3/net/q3_remote.cpp` (the game clock's milliseconds when the fetch began) |
-| cvar.com_errormessage | `com_errorMessage` | The last drop's reason, shown by the menu after a drop | missing | rank 3: ours keeps it for the `lasterror` command (`engine/console/console_more.cpp`); verify: the menu shows it after a drop |
+| cvar.com_errormessage | `com_errorMessage` | The last drop's reason, shown by the menu after a drop | done | `games/shooters_edge/q3/client/q3_cvars.cpp` (the setting), set on a drop by `games/shooters_edge/q3/net/q3_remote.cpp`, shown over the main page until a key by `games/shooters_edge/q3/menu/q3_error_box.cpp` |
 | cvar.ui_singleplayeractive | `ui_singlePlayerActive 0` | Set to 0 by connect, reconnect and disconnect: leaves the single-player ladder | not-taken | our design: in Quake III Arena nothing on the client sets it or reads it (only the Team Arena menus do); the window's server holds it, `ui_singlePlayerActive` on the dedicated server (cvar.ui_singleplayeractive in the server ledger) |
 | cvar.sv_killserver | `sv_killserver 1` | Set by connect and by playing a demo: ends the local server first | done | joining or playing a demo ends the window's own game (`games/shooters_edge/net/remote.cpp`, `games/shooters_edge/client/demo_playback.cpp`); no setting by the name |
 
@@ -226,7 +226,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_gamma | `r_gamma 1` | Brightness, higher brighter (held to 0.5..3) | done | `gamma` one over it while the game is loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.r_faceplanecull | `r_facePlaneCull 1` | Faces turned away are skipped | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_railwidth | `r_railWidth 16` | The rail trail's spiral width | missing | rank 3: none |
-| cvar.r_railcorewidth | `r_railCoreWidth 6` | The rail trail's core width | missing | rank 3: none |
+| cvar.r_railcorewidth | `r_railCoreWidth 6` | The rail trail's core width | done | q3_cvars_screen.cpp binds it to Q3FxSwitches::rail_core: the rail core's half width in q3_effect_meshes.cpp; 0 hides the core |
 | cvar.r_railsegmentlength | `r_railSegmentLength 32` | The rail trail's segment length | missing | rank 3: none |
 | cvar.r_primitives | `r_primitives 0` | Which OpenGL drawing call is used | not-taken | our design: no OpenGL |
 | cvar.r_ambientscale | `r_ambientScale 0.6` | How much of the light grid's ambient light models get (cheat) | missing | rank 3: none |
@@ -252,7 +252,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_nocull | `r_nocull 0` | Nothing is culled by the view (cheat) | missing | lift to the engine: row M85 (clean room); rank 3: none |
 | cvar.r_novis | `r_novis 0` | The map's visibility is not used (cheat) | missing | rank 3: none |
 | cvar.r_showcluster | `r_showcluster 0` | Prints the view's cluster and area (cheat) | missing | rank 3: none |
-| cvar.r_speeds | `r_speeds 0` | Prints the renderer's counts each frame (cheat) | missing | lift to the engine: row M85 (clean room); rank 3: none by this name; ours has `gpustats` (`engine/render/gpu_watch.cpp`) |
+| cvar.r_speeds | `r_speeds 0` | Prints the renderer's counts each frame (cheat) | done | `games/shooters_edge/client/main_setup.cpp`, `main_own.cpp`: engine/render's `r_speeds` (`debug_views.hpp`: 1 the frames, mean frame, CPU, GPU span, draws and dispatches once a second; 2 the dearest passes) in every game's window |
 | cvar.r_verbose | `r_verbose 0` | More printed while loading (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_logfile | `r_logFile 0` | Writes every OpenGL call to a file (cheat) | not-taken | our design: no OpenGL |
 | cvar.r_debugsurface | `r_debugSurface 0` | Draws the collision of the curve looked at (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
@@ -283,8 +283,8 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cmd.modelist | `modelist` | Lists the video modes | done | prints the game's table, `Mode  N: WxH` (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cmd.screenshot | `screenshot` | Writes the frame as `screenshots/shotNNNN.tga`, the first free number, and says `Wrote <file>` | done | `engine/capture/screenshot.cpp` (our own names and format, `scr_format`; the file is said when written) |
 | cmd.screenshot.name | `screenshot <name>` | Writes `screenshots/<name>.tga` | done | `engine/capture/screenshot.cpp` |
-| cmd.screenshot.silent | `screenshot silent` | The numbered file, nothing printed (used by the frame-by-frame capture) | missing | lift to the engine: row M85 (clean room); rank 3: ours writes a file named `silent` |
-| cmd.screenshot.levelshot | `screenshot levelshot` | Writes a small picture of the view as `levelshots/<map>.tga`, the picture a map's menu row shows | missing | lift to the engine: row M85 (clean room); rank 3: none; ours writes a file named `levelshot` |
+| cmd.screenshot.silent | `screenshot silent` | The numbered file, nothing printed (used by the frame-by-frame capture) | done | `engine/capture/screenshot.cpp` (`screenshot silent [name]`: the file written, no line), the window's `screenshot` (`games/shooters_edge/client/main.cpp`) |
+| cmd.screenshot.levelshot | `screenshot levelshot` | Writes a small picture of the view as `levelshots/<map>.tga`, the picture a map's menu row shows | done | `games/shooters_edge/q3/client/q3_game_screen.cpp`: the server's `clientLevelShot` (its `levelshot` cheat) takes the next frame as `levelshots/<map>.jpg` (`levelshot <map>`, `games/shooters_edge/client/main.cpp`, engine/capture's `request_levelshot`), only from the server this window runs; the HUD is left off that frame. The menus read `.tga` then `.jpg` (`q3/menu/q3_look_internal.hpp`). A typed `levelshot` asks the server (`q3/client/q3_cvars_speed.cpp`) |
 | cmd.screenshotjpeg | `screenshotJPEG [name, silent or levelshot]` | The same as a JPEG, `shotNNNN.jpg` | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `screenshotjpg` (the words `silent` and `levelshot` are the rows above) |
 | cmd.gfxinfo | `gfxinfo` | Prints the card (`GL_VENDOR`, `GL_RENDERER`, `GL_VERSION`, `GL_EXTENSIONS`), the pixel format, the `MODE`, the `GAMMA`, the `CPU` and each texture setting | missing | rank 3: none by this name; ours has `gpustats` and `vid_displays` |
 
@@ -295,8 +295,8 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | --- | --- | --- | --- | --- |
 | cvar.s_volume | `s_volume 0.8` | How loud the effects are | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `volume` (ours starts at 0.7) |
 | cvar.s_musicvolume | `s_musicvolume 0.25` | How loud the music is | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `bgmvolume` (ours starts at 1) |
-| cvar.s_separation | `s_separation 0.5` | How far apart left and right are mixed | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cvar.s_doppler | `s_doppler 1` | The pitch of a flying rocket's sound shifts as it passes | missing | lift to the engine: row M85 (clean room); rank 3: none; verify: whether a rocket's hum shifts |
+| cvar.s_separation | `s_separation 0.5` | How far apart left and right are mixed | not-taken | our design: the game registers it but its own mix never reads it (the pan is always full width); a setting that changes nothing is not added |
+| cvar.s_doppler | `s_doppler 1` | The pitch of a flying rocket's sound shifts as it passes | done | `games/shooters_edge/q3/client/q3_cvars_speed.cpp` (1, archived), heard through the game's adapter (`q3_adapter.cpp`: 13 500 units a second) by `games/shooters_edge/client/demo_sound.cpp` (`doppler_from`: a sound riding an entity at its speed between frames, engine/audio's `set_doppler`). The game shifts only a moving loop very near you; ours every moving sound as sound does |
 | cvar.s_khz | `s_khz 22` | The mixing rate: 11, 22 or 44 kHz | not-taken | our design: one 48 kHz mix (`engine/audio/voice.hpp`) |
 | cvar.s_mixahead | `s_mixahead 0.2` | Seconds mixed ahead of the playing point | done | `games/shooters_edge/client/room_ear.cpp` (kept for a player's config; the device mixes on its own clock) |
 | cvar.s_mixprestep | `s_mixPreStep 0.05` | Seconds mixed in each step | not-taken | our design: the audio device asks for what it needs (`engine/platform/`) |
@@ -323,8 +323,8 @@ The common layer's own settings a player or a config can touch.
 | cvar.com_blood | `com_blood 1` | Blood and gibs shown | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.developer | `developer 0` | Developer lines reach the console | done | `games/shooters_edge/client/session.cpp` |
 | cvar.logfile | `logfile 0` | The console is also written to `qconsole.log` (2: flushed every line) | done | `games/shooters_edge/client/console_log.cpp` (the file is named by `logfile_name`) |
-| cvar.timescale | `timescale 1` | The game's speed (cheat) | missing | lift to the engine: row M85 (clean room); rank 3: none with this game loaded; a demo has `demo_speed` (`genres/shooter/demo_transport.cpp`) |
-| cvar.fixedtime | `fixedtime 0` | Every frame advances this many milliseconds (cheat) | missing | lift to the engine: row M85 (clean room); rank 3: none with this game loaded |
+| cvar.timescale | `timescale 1` | The game's speed (cheat) | done | `games/shooters_edge/q3/client/q3_cvars_speed.cpp`: a cheat, told to the server this window runs (`hostline timescale`), whose game speed is the engine's (`engine/loop/game_speed.hpp`, the server ledger's row) |
+| cvar.fixedtime | `fixedtime 0` | Every frame advances this many milliseconds (cheat) | done | `games/shooters_edge/q3/client/q3_cvars_speed.cpp`: a cheat, told to the server this window runs (`hostline fixedtime`), the engine's fixed frame (`engine/loop/game_speed.hpp`) |
 | cvar.com_showtrace | `com_showtrace 0` | Prints the traces run each frame (cheat) | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.com_dropsim | `com_dropsim 0` | Drops a share of incoming packets, to test (cheat) | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.viewlog | `viewlog 0` | Shows the system's own console window (cheat) | not-taken | our design: no second window; the log is a file |
@@ -445,7 +445,7 @@ The common layer's own settings a player or a config can touch.
 | fs.demo-mode | `Running in restricted demo mode.` | The demo release says so and reads only its own packs | not-taken | our design (triage 2026-12-05): The Quake III demo release is another protocol and folder; supporting it was ruled out. |
 | fs.no-default | `Couldn't load default.cfg` | Fatal at start when the packs hold no `default.cfg`: the game is not installed | done | `games/shooters_edge/client/install_ask.cpp` (the game's folder is asked for when it is not found) |
 | fs.bad-game | `Invalid game folder` | A server's mod folder the client cannot use ends the join | missing | rank 3: verify: what a join to a server running a mod the window lacks says |
-| fs.relative | `WARNING: refusing to create relative path "<path>"` | A write outside the game's folders is refused | missing | lift to the engine: row M85 (clean room); rank 3: verify: a config or a download naming a path outside the game's folders is refused |
+| fs.relative | `WARNING: refusing to create relative path "<path>"` | A write outside the game's folders is refused | done | `engine/core/safe_path.hpp` (`stays_inside`): `exec` and `cfg_save` named by a config's line or a server refuse a path outside the game's folders and say why (engine/console); downloads are off in this game |
 | fs.download-tmp | (`<name>.tmp`) | A file being fetched is written under a temporary name and renamed when whole | done | a fetched pack is written as `<name>.part` beside the game's packs and renamed when whole; a write cut short removes the part (`games/shooters_edge/net/window_words.cpp`, tests/shooters_edge_q3_remote_test.cpp: no `yard.pk3.part` is left). Ours holds the pack in memory until it has all come, so a broken fetch leaves nothing on disk at all |
 
 ## Key names
@@ -670,7 +670,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | demo.play.end | (the demo's end) | The client disconnects and runs `nextdemo` | done | the window leaves the recording and runs `nextdemo` (`games/shooters_edge/client/team_chat.cpp` `demo_event`) |
 | demo.play.key | (a key during a demo) | Any key or the first mouse button ends it and opens the menu | missing | rank 3: verify with `key.demo-any` |
 | demo.timedemo | `timedemo 1` | The demo plays every frame once, as fast as it can, and prints frames, seconds and frames a second | done | `games/shooters_edge/client/demo_playback.cpp` (`timedemo 1`, then `demo x`), the report from `games/shooters_edge/client/timedemo.cpp` |
-| demo.freeze | `cl_freezeDemo 1` | Holds the demo on its frame | missing | rank 3: ours is `demo_pause` |
+| demo.freeze | `cl_freezeDemo 1` | Holds the demo on its frame | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `cl_freezeDemo 1` holds the demo through our `demo_pause` (the `cvar.cl_freezedemo` row) |
 | demo.avi | `cl_avidemo <fps>` | Steps the demo at that rate and writes a screenshot every frame | missing | rank 3: ours writes a video from the command line (`games/shooters_edge/client/demo_video.cpp`) |
 | demo.loop | `d1` | Closing the main menu with nothing loaded starts the demo loop again by the alias `d1` | missing | rank 3: none; ours has `startdemos` |
 | demo.commands | (commands while a demo plays) | `cmd` and the user info are not sent anywhere while a demo plays | done | `games/shooters_edge/client/demo_playback.cpp` |

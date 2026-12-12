@@ -57,6 +57,7 @@
 #include "platform/window.hpp"
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
+#include "render/debug_views.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -263,7 +264,9 @@ struct MainEarly {
   shooters_edge::client::CoopMode coop_mode;  // sv_coop and its settings (client/coop_mode.hpp)
   ViewFrom view_from;  // r_viewfrom and viewfrom: a picture of one spot (client/view_from.hpp)
   ge::render::GpuDebug gpu_debug;  // gpustats and gpudebug (render/gpu_debug.hpp)
-  RenderWords render_words;        // `sky` and `timerefresh` (client/render_words.hpp)
+  int speeds = 0;                  // r_speeds (render/debug_views.hpp): the frame's counters
+  ge::render::SpeedsWatch speeds_watch;
+  RenderWords render_words;  // `sky` and `timerefresh` (client/render_words.hpp)
   shooters_edge::view::ViewSettings view_settings;
   StrideSettings stride_cvars;           // v_stride...: Quake III's walk, any game's choice
   ge::camera::CameraCvars camera_cvars;  // v_bob, v_rollangle, v_kick... at the classic look's

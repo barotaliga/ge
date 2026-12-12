@@ -118,6 +118,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   c.cvars().on_change("cl_freezeDemo", [&c](const con::Cvar& cv) {
     if (c.has_command("demo_pause")) c.run_now(cv.number != 0 ? "demo_pause 1" : "demo_pause 0");
   });
+  add_q3_game_speed(c);
   // The single-player ladder's own record, kept between sessions: the skill played, the best place
   // on each level at each skill, the medals counted over every arena (q3/menu/q3_postgame.hpp),
   // and whether the screen after an arena lists the placings.

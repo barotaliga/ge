@@ -105,6 +105,15 @@ class DemoSounds {
   // entity's loop, 2 only one with a model, 3 only the listener's own; `cl_hit_markers` under 2 no
   // `weapons/marker.wav` (the hit's sound).
   void switches_from(const ge::classic::Q2FxSwitches* q2) { q2_ = q2; }
+  // THE DOPPLER SHIFT (audio/channels.hpp's `set_doppler`): `*strength` (a game's `s_doppler`, 0
+  // off; null: off, every game but the one that sets it) at `sound_speed` units a second. A sound
+  // riding an entity moves at the entity's speed between two frames (a jump past
+  // `kDopplerMostSpeed`, a teleport, counts as still).
+  void doppler_from(const float* strength, float sound_speed) {
+    doppler_ = strength;
+    sound_speed_ = sound_speed;
+  }
+  static constexpr float kDopplerMostSpeed = 4000;  // units a second
 
  private:
   const ge::audio::Pcm* recording(int index);
@@ -160,6 +169,11 @@ class DemoSounds {
   DemoSoundStats stats_;
   const bool* enhanced_ = nullptr;
   const ge::classic::Q2FxSwitches* q2_ = nullptr;
+  const float* doppler_ = nullptr;
+  float sound_speed_ = 0;
+  // Where each entity riding a sound was the last frame (by entity number; `seen_` 0: not then).
+  std::vector<ge::core::Vec3> last_at_;
+  std::vector<uint8_t> seen_;
   // Quake II's footsteps (a version 38 level): its step sets, its tracer, the step heard last and
   // the steps heard, which roll the next variant (the same frames give the same steps).
   std::optional<ge::classic::Q2StepSets> steps_;

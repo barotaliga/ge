@@ -337,6 +337,18 @@ int run_main(int argc, char** argv) {
   ge::capture::Screenshots shots(own_files + "/screenshots", "shooters_edge", &shot_settings);
   ge::capture::add_screenshot_cvars(console.cvars(), shot_settings);
   ge::capture::add_screenshot_command(console, shots, "<game folder>/screenshots/");
+  // The map's picture for the menus (`levelshots/<map>`), asked by a game's own rules too (Quake
+  // III Arena's server sends `clientLevelShot`: q3/client/q3_game_screen.cpp).
+  console.add_command("levelshot",
+                      "levelshot <map>: Saves the next frame as the map's picture in the menus.",
+                      [&shots](ge::console::Console& c, const ge::console::Args& a) {
+                        std::string why;
+                        if (a.size() < 2)
+                          c.print("Say which map the picture is of: levelshot <map>.");
+                        else if (!shots.request_levelshot(a[1], &why))
+                          c.print(why);
+                      });
+  console.set_related("levelshot", "screenshot");
   ge::platform::add_reveal_command(console);  // the screenshots page's SHOW IN FINDER
   game_menu.set_screenshots(shots.dir());     // OPTIONS > SCREENSHOTS looks through them
   shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_home(args.profile).id);
