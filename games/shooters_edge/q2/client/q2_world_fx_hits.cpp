@@ -5,7 +5,7 @@
 //
 // ge:summary Quake II's own hits, blood, landings, cables and rail trail in the effect loop
 // ge:keywords q2-effects q2_effect fx-stage fx-hit te_blaster te_blaster2 te_bfg_bigexplosion
-// ge:keywords te_railtrail cl_railtrail_type cl_disable_particles monster-cable monster-flash
+// ge:keywords q2_blast_says blast-says te_railtrail cl_railtrail_type cl_disable_particles monster-cable monster-flash
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q2_pack_fx_test.cpp
 #include <cmath>
@@ -18,6 +18,7 @@
 #include "shooters_edge/client/face_hit.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/q2/client/q2_world_fx.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 
 namespace shooters_edge::client {
 
@@ -188,6 +189,33 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
 }
 
 }  // namespace
+
+void q2_blast_says(const FxState& s, const FxScene& l, int code, BlastSays& out) {
+  // cl_disable_particles and cl_disable_explosions by the kind it is.
+  const uint8_t kind = ge::classic::q2_blast_kind(code);
+  out.no_specks = ge::classic::q2_no_blast_specks(s.on.q2, kind);
+  out.no_ball = ge::classic::q2_no_blast_ball(s.on.q2, kind);
+  // With our weapons its code says what it was (a grenade's burns less than a rocket's).
+  out.known = l.q2_arms;
+  if (out.known) out.of = fx::q2_blast_of(code);
+}
+
+void q2_lights_say(const FxState& s, LightsSay& out) {
+  const ge::classic::Q2FxSwitches& q = s.on.q2;
+  out.blast_reach = (q.light_hacks & 2) != 0 ? 0.5 : 1;  // cl_dlight_hacks 2: half as far
+  out.gun_light = (q.light_hacks & 4) == 0;              // 4: no machine gun's, no chain gun's
+  out.muzzle_fire = q.muzzle_models;                     // cl_muzzleflashes
+  out.stepped = !q.smooth_explosions;                    // cl_smooth_explosions 0: by tenths
+}
+
+double q2_blast_age_of(const FxState& s, double age) {
+  return ge::classic::q2_blast_age(s.on.q2, age);
+}
+
+// cl_muzzlelight_time stretches a gun flash's light's fade.
+double q2_muzzle_age_of(const FxState& s, double age) {
+  return ge::classic::q2_muzzle_age(s.on.q2, age);
+}
 
 bool q2_effect(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out) {
   switch (stage) {

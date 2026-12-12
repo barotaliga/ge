@@ -703,6 +703,22 @@ enum class FxStage : uint8_t {
   trail,       // a named line, before the shared trails
 };
 
+// What a game says of a blast of its kind `code` (FxModule's `blast_says`): its specks or its ball
+// left out (the game's switches), and what it burns as (`known` false: worked out from the shots
+// that flew near it).
+struct BlastSays {
+  bool no_specks = false, no_ball = false, known = false;
+  effects::BlastOf of = effects::BlastOf::common;
+};
+
+// What a game says of the lights and the blasts' clock this frame (FxModule's `lights_say`): how
+// far a blast's light reaches (a share), whether a machine gun's flash lights the room, whether a
+// gun's fire is drawn at all, and whether the blasts move on by whole steps (`blast_age`).
+struct LightsSay {
+  double blast_reach = 1;
+  bool gun_light = true, muzzle_fire = true, stepped = false;
+};
+
 struct FxModule {
   const char* id;  // the game module's id ("q2"), its client module's (client_module.hpp)
   void (*named_fx)(FxState& s, const Effect& e, const double p[3], bool dust, double t,
@@ -729,6 +745,13 @@ struct FxModule {
                   const double to[3], double t, FxFrame& out);
   // Its own branch of the effect loop at `stage` (FxStage): true when it threw the effect.
   bool (*effect)(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out);
+  // What it says of a blast of its kind `code` (BlastSays).
+  void (*blast_says)(const FxState& s, const FxScene& l, int code, BlastSays& out);
+  // Its word on the lights this frame (LightsSay), a blast's age `age` s as its clock shows it, and
+  // a gun flash's light's age as one of the classic length would be at.
+  void (*lights_say)(const FxState& s, LightsSay& out);
+  double (*blast_age)(const FxState& s, double age);
+  double (*muzzle_age)(const FxState& s, double age);
   bool own_arrivals = false;  // its game throws its arrivals' bursts (no warp fog of ours)
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it

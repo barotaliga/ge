@@ -35,7 +35,11 @@ const FxModule kNoFx = {
     .sustains = [](FxState&, double, FxFrame&) {},
     .mark_fx = [](FxState&, const Missile&, bool, const double*, const double*, double,
                   FxFrame&) {},
-    .effect = [](FxStage, const FxHit&, FxState&, double, FxFrame&) { return false; }};
+    .effect = [](FxStage, const FxHit&, FxState&, double, FxFrame&) { return false; },
+    .blast_says = [](const FxState&, const FxScene&, int, BlastSays&) {},
+    .lights_say = [](const FxState&, LightsSay&) {},
+    .blast_age = [](const FxState&, double age) { return age; },
+    .muzzle_age = [](const FxState&, double age) { return age; }};
 
 }  // namespace
 

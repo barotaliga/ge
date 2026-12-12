@@ -43,9 +43,9 @@ using namespace detail::world_fx;
 
 namespace {
 
-// An explosion's light under Quake II's cl_dlight_hacks: 2 reaches half as far.
-fx::Light q2_blast_light(const FxState& s, fx::Light light) {
-  if ((s.on.q2.light_hacks & 2) != 0) light.radius *= 0.5;
+// An explosion's light as far as the game says it reaches.
+fx::Light reach_light(const LightsSay& say, fx::Light light) {
+  if (say.blast_reach != 1) light.radius *= say.blast_reach;
   return light;
 }
 
@@ -148,7 +148,10 @@ void turn_own(const FxScene& l, FxState& s, HeldBeam& b, FxFrame& out) {
 // bolt's chain, the marks' glow, the sparks and sprites, the powers' glows, the screen, the
 // limp bodies' world.
 void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
-  // Quake II's monsters' flashes: a light each look draws, the fire the modern look's.
+  const FxModule& own = module_fx();
+  LightsSay say;
+  own.lights_say(s, say);
+  // The monsters' flashes: a light each look draws, the fire the modern look's.
   // The shot leaves from the shooter's eye; the flash sits at its gun's tip as this frame holds
   // the model (the vertex furthest along the aim), or at the eye when it has no model drawn.
   std::erase_if(s.monster_flashes, [&](FxState::MonsterFlash& f) {
@@ -171,14 +174,12 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     if (s.on.monsters && !f.sparked) fx::flash_sparks(f.kind, at, dir, f.seed, &out.births);
     f.sparked = true;
     fx::Light light;
-    // Quake II's cl_muzzlelight_time stretches the light's fade; cl_dlight_hacks 4 drops a
-    // machine gun's or a chain gun's.
-    const bool lit =
-        fx::flash_light(f.kind, at, ge::classic::q2_muzzle_age(s.on.q2, t - f.t), &light) &&
-        !(f.kind == fx::Flash::gun && (s.on.q2.light_hacks & 4) != 0);
+    // The game may stretch the light's fade, and may drop a machine gun's or a chain gun's.
+    const bool lit = fx::flash_light(f.kind, at, own.muzzle_age(s, t - f.t), &light) &&
+                     !(f.kind == fx::Flash::gun && !say.gun_light);
     if (lit) out.lights.push_back(light);
     ge::render::MuzzleFire fire;
-    if (s.on.monsters && s.on.q2.muzzle_models && t - f.t < fx::kMonsterMuzzleS &&
+    if (s.on.monsters && say.muzzle_fire && t - f.t < fx::kMonsterMuzzleS &&
         fx::flash_fire(f.kind, at, dir, f.seed, f.t, &fire))
       out.flames.push_back(fire);
     return !lit && t - f.t >= fx::kMonsterMuzzleS * 1.5;  // its fire's time over too
@@ -189,15 +190,15 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   });
   const size_t puffs_from = out.puffs.size();
   out.puffs.insert(out.puffs.end(), s.blasts.begin(), s.blasts.end());
-  // cl_smooth_explosions 0: each drawn at its age in whole tenths, so it moves on by steps.
-  const bool stepped = !s.on.q2.smooth_explosions;
+  // Stepped by the game: each drawn at its age as the game's clock shows it.
+  const bool stepped = say.stepped;
   for (size_t i = puffs_from; stepped && i < out.puffs.size(); ++i)
-    out.puffs[i].born_s = t - ge::classic::q2_blast_age(s.on.q2, t - out.puffs[i].born_s);
+    out.puffs[i].born_s = t - own.blast_age(s, t - out.puffs[i].born_s);
   std::erase_if(s.mains, [&](const ge::render::Blast& b) {
     fx::Light light;
-    const double at = stepped ? b.born_s + ge::classic::q2_blast_age(s.on.q2, t - b.born_s) : t;
+    const double at = stepped ? b.born_s + own.blast_age(s, t - b.born_s) : t;
     if (!fx::blast_light(b, at, &light)) return t - b.born_s > 0.1;
-    out.lights.push_back(q2_blast_light(s, light));
+    out.lights.push_back(reach_light(say, light));
     return false;
   });
   // The beams: let go once the program stops sending one, gone once faded; their lights.
@@ -220,7 +221,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   ge::core::Rng roll = ge::core::make_rng(s.seed++);          // the classic bolt's segments' roll
   int segment = kBoltEntities;
   for (HeldBeam& b : s.beams) {
-    if (b.q2_trail) {  // Quake II's cl_railtrail_type beam: drawn in either look
+    if (b.q2_trail) {  // the game's own trail beam: drawn in either look
       out.beams.push_back(b);
       continue;
     }
@@ -306,8 +307,8 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     double p[3];
     put(b.at, p);
     fx::Light light;
-    if (fx::explosion_light(p, ge::classic::q2_blast_age(s.on.q2, t - b.t), &light))
-      out.lights.push_back(q2_blast_light(s, light));
+    if (fx::explosion_light(p, own.blast_age(s, t - b.t), &light))
+      out.lights.push_back(reach_light(say, light));
     // The pack's explosion sprite, its frames at ten a second.
     const int frame = static_cast<int>((t - b.t) * kSpriteFps);
     if (frame >= kSpriteFrames || b.no_sprite) continue;

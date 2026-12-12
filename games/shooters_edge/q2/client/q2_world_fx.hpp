@@ -47,6 +47,14 @@ bool q2_cable(FxState& s, const Effect& e, double t);
 // the blood's when the enhanced hits are off, cl_disable_particles's blood, the blaster's and the
 // BFG's landings, the monsters' cables and flashes, the rail as cl_railtrail_type draws it.
 bool q2_effect(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out);
+// What it says of a blast of its kind `code`: its switches' specks and ball, and with our weapons
+// what it burns as (q2_world_fx_hits.cpp).
+void q2_blast_says(const FxState& s, const FxScene& l, int code, BlastSays& out);
+// Its switches on the lights (cl_dlight_hacks, cl_muzzleflashes, cl_smooth_explosions), a blast's
+// age as cl_smooth_explosions shows it, and a flash's light's age as cl_muzzlelight_time makes it.
+void q2_lights_say(const FxState& s, LightsSay& out);
+double q2_blast_age_of(const FxState& s, double age);
+double q2_muzzle_age_of(const FxState& s, double age);
 void q2_laser(FxState& s, const Effect& e, double t);
 // Ground Zero's: a tesla's bolt or a heat beam held by its source (false for any other effect),
 // and a point effect by our rules' name (q2_temp_fx.hpp's kQ2PackTes; false for any other).
