@@ -143,8 +143,6 @@ namespace se = shooters_edge::hud;
 namespace sn = shooters_edge::net;
 namespace slm = shooters_edge::livemap;
 namespace sp = shooters_edge::profiles;
-// A timedemo shows one frame in this many ns (30 a second) and draws the rest offscreen.
-constexpr uint64_t kBenchShowNs = 33'333'333;
 }  // namespace
 
 FrameEnd watch_frame(MainRun& r, const FrameNow& f) {

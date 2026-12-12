@@ -154,6 +154,9 @@
 
 namespace shooters_edge::client::detail::main_window {
 
+// A timedemo shows one frame in this many ns (30 a second) and draws the rest offscreen.
+inline constexpr uint64_t kBenchShowNs = 33'333'333;
+
 // One of run_main's lambdas called through a reference to it (it outlives every stage).
 template <class F>
 auto by_ref(F& f) {

@@ -190,8 +190,6 @@ using shooters_edge::client::detail::main_window::MenuFrame;
 using shooters_edge::client::detail::main_window::own_frame;
 using shooters_edge::client::detail::main_window::OwnFrame;
 using shooters_edge::client::detail::main_window::watch_frame;
-// A timedemo shows one frame in this many ns (30 a second) and draws the rest offscreen.
-constexpr uint64_t kBenchShowNs = 33'333'333;
 }  // namespace
 
 int run_main(int argc, char** argv) {
@@ -1255,10 +1253,10 @@ int run_main(int argc, char** argv) {
                     .behind_movers = by_ref(behind_movers),
                     .bar_chat_lines = by_ref(bar_chat_lines),
                     .acquire_frame = by_ref(acquire_frame),
-                    .forget_seen = by_ref(forget_seen),
-                    .hear_here = by_ref(hear_here),
-                    .load_listen_world = by_ref(load_listen_world),
-                    .title_frame = by_ref(title_frame),
+                    .forget_seen = {by_ref(forget_seen)},
+                    .hear_here = {by_ref(hear_here)},
+                    .load_listen_world = {by_ref(load_listen_world)},
+                    .title_frame = {by_ref(title_frame)},
                     .load_pictures = {by_ref(load_pictures)},
                     .open_folder = {by_ref(open_folder)},
                     .save_settings = {by_ref(save_settings)}};
@@ -1466,7 +1464,7 @@ int run_main(int argc, char** argv) {
     if (std::exchange(remote.left, false) && !remote.active && !listen.map && !bench.active &&
         next_map.empty()) {
       if (!start_attract()) next_map = game_content.first_map;
-      on_title = true;
+      stage_run.on_title = true;  // read through the stages' run (main_own.cpp)
       game_menu.show(menu_host);  // a server left with no game of our own behind: the title
     }
     const bool drawn_remote = remote.active && (bench_map || joined == decltype(joined)::new_level);
