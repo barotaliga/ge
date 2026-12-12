@@ -280,7 +280,7 @@ fill the last columns.
 | Quake `demo1`-`demo3` | 454-476 fps | 431-452 fps | 16-19 fps (4%) before PR 2455, 35-38 after | to come |
 | Quake II `demo1`-`demo2` | 100-112 fps | 95-106 fps | 13-15 fps before PR 2455, 24-29 after | to come |
 
-| Load, container | Original (whole start to in-game) | Ours (the map alone, warm cache) | Ours (start to the map's first frame) |
+| Load, container (ours: `se +map`, the default look; e1m1 at `r_quality 0` 2.02 s, at 10 1.99 s) | Original (whole start to in-game) | Ours (the map alone, warm cache) | Ours (start to the map's first frame) |
 | --- | --- | --- | --- |
 | Quake `e1m1`, `dm2`, `start` | 1.25-1.4 s | 2.0-2.5 s | 3.9-4.6 s |
 | Quake II `base1`, `q2dm1` | 1.8-2.3 s | 2.1-2.8 s (base1 6.5 s cold) | 4.2-4.7 s |
