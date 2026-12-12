@@ -155,31 +155,31 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   auto& error = r.error;
   auto& files = r.files;
   auto& first_pictures = r.first_pictures;
-  auto& fx_palette_read = r.fx_palette_read;
-  auto& game_content = r.game_content;
+  auto& fx_palette_read = r.late.fx_palette_read;
+  auto& game_content = r.late.game_content;
   auto& game_cvars = r.game_cvars;
   auto& game_menu = r.game_menu;
   auto& game_start = r.game_start;
-  auto& held_fire = r.held_fire;
-  auto& in_hand = r.in_hand;
+  auto& held_fire = r.late.held_fire;
+  auto& in_hand = r.late.in_hand;
   auto& listen = r.listen;
-  auto& load_ask = r.load_ask;
+  auto& load_ask = r.late.load_ask;
   auto& loader = r.loader;
   auto& measured = r.measured;
   auto& menu_host = r.menu_host;
   auto& menu_sounds = r.menu_sounds;
-  auto& model_dirs = r.model_dirs;
+  auto& model_dirs = r.late.model_dirs;
   auto& next_map = r.next_map;
   auto& nquake = r.nquake;
   auto& pack_ask = r.pack_ask;
   auto& pictures_enhanced = r.pictures_enhanced;
-  auto& places = r.places;
+  auto& places = r.late.places;
   auto& remote = r.remote;
   auto& shots = r.shots;
-  auto& switching = r.switching;
-  auto& weapons = r.weapons;
+  auto& switching = r.late.switching;
+  auto& weapons = r.late.weapons;
   auto& world = r.world;
-  auto& world_current = r.world_current;
+  auto& world_current = r.late.world_current;
   auto& held_names = r.held_names;
   auto& load_pictures = r.load_pictures;
   auto& save_settings = r.save_settings;
@@ -262,16 +262,16 @@ bool open_folder(MainRun& r, const std::string& basedir) {
 
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player) {
   auto& args = r.args;
-  auto& attract = r.attract;
+  auto& attract = r.late.attract;
   auto& back_to_listen = r.back_to_listen;
   auto& bench = r.bench;
-  auto& bench_failed = r.bench_failed;
+  auto& bench_failed = r.late.bench_failed;
   auto& bench_in_flight = r.bench_in_flight;
-  auto& bench_off = r.bench_off;
-  auto& chat = r.chat;
+  auto& bench_off = r.late.bench_off;
+  auto& chat = r.late.chat;
   auto& con_view = r.con_view;
   auto& console = r.console;
-  auto& demo_hold = r.demo_hold;
+  auto& demo_hold = r.late.demo_hold;
   auto& device = r.device;
   auto& game_start = r.game_start;
   auto& h = r.h;
@@ -305,14 +305,14 @@ bool remix_sync(MainRun& r) {
   auto& args = r.args;
   auto& base = r.base;
   auto& console = r.console;
-  auto& game_content = r.game_content;
+  auto& game_content = r.late.game_content;
   auto& listen = r.listen;
   auto& loader = r.loader;
-  auto& remix = r.remix;
-  auto& remix_for = r.remix_for;
-  auto& remix_items = r.remix_items;
-  auto& remix_off = r.remix_off;
-  auto& remix_open = r.remix_open;
+  auto& remix = r.late.remix;
+  auto& remix_for = r.late.remix_for;
+  auto& remix_items = r.late.remix_items;
+  auto& remix_off = r.late.remix_off;
+  auto& remix_open = r.late.remix_open;
   auto& remix_settings = r.remix_settings;
   auto& remix_now = r.remix_now;
   auto& remix_wear = r.remix_wear;
@@ -342,16 +342,16 @@ bool remix_wear(MainRun& r, bool reopened) {
   auto& base = r.base;
   auto& console = r.console;
   auto& files = r.files;
-  auto& game_content = r.game_content;
+  auto& game_content = r.late.game_content;
   auto& game_cvars = r.game_cvars;
-  auto& in_hand = r.in_hand;
+  auto& in_hand = r.late.in_hand;
   auto& listen = r.listen;
-  auto& model_dirs = r.model_dirs;
+  auto& model_dirs = r.late.model_dirs;
   auto& picture = r.picture;
   auto& pictures_enhanced = r.pictures_enhanced;
-  auto& remix = r.remix;
-  auto& weapons = r.weapons;
-  auto& worn_said = r.worn_said;
+  auto& remix = r.late.remix;
+  auto& weapons = r.late.weapons;
+  auto& worn_said = r.late.worn_said;
   auto& remix_now = r.remix_now;
   remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
   const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
@@ -372,13 +372,13 @@ shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
   auto& adapter = r.adapter;
   auto& device = r.device;
   auto& files = r.files;
-  auto& game_content = r.game_content;
+  auto& game_content = r.late.game_content;
   auto& h = r.h;
   auto& listen = r.listen;
   auto& picture = r.picture;
-  auto& surface = r.surface;
+  auto& surface = r.late.surface;
   auto& w = r.w;
-  auto& weapons = r.weapons;
+  auto& weapons = r.late.weapons;
   cl::LoadWindow at{device.get(),
                     static_cast<uint32_t>(w),
                     static_cast<uint32_t>(h),
@@ -399,9 +399,9 @@ shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
 void ready_fx(MainRun& r, cl::FxState& s) {
   auto& console = r.console;
   auto& files = r.files;
-  auto& fx_book = r.fx_book;
-  auto& fx_palette = r.fx_palette;
-  auto& fx_palette_read = r.fx_palette_read;
+  auto& fx_book = r.late.fx_book;
+  auto& fx_palette = r.late.fx_palette;
+  auto& fx_palette_read = r.late.fx_palette_read;
   if (!fx_palette_read) {
     cl::read_fx_palette(files, fx_palette);
     fx_book = {};
@@ -418,8 +418,8 @@ void ready_fx(MainRun& r, cl::FxState& s) {
 bool start_attract(MainRun& r) {
   auto& adapter = r.adapter;
   auto& args = r.args;
-  auto& attract_asked = r.attract_asked;
-  auto& attract_next = r.attract_next;
+  auto& attract_asked = r.late.attract_asked;
+  auto& attract_next = r.late.attract_next;
   auto& bench_ask = r.bench_ask;
   auto& files = r.files;
   auto& game_menu = r.game_menu;
@@ -438,10 +438,10 @@ bool start_attract(MainRun& r) {
 
 void forget_seen(MainRun& r) {
   auto& fx_state = r.fx_state;
-  auto& held_fire = r.held_fire;
-  auto& in_hand = r.in_hand;
-  auto& places = r.places;
-  auto& shown = r.shown;
+  auto& held_fire = r.late.held_fire;
+  auto& in_hand = r.late.in_hand;
+  auto& places = r.late.places;
+  auto& shown = r.late.shown;
   auto& user_info = r.user_info;
   shown = {};
   fx_state = cl::fx_state_for(&places);

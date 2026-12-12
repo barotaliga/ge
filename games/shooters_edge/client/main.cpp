@@ -185,6 +185,7 @@ using shooters_edge::client::detail::main_window::asks_frame;
 using shooters_edge::client::detail::main_window::AsksFrame;
 using shooters_edge::client::detail::main_window::by_ref;
 using shooters_edge::client::detail::main_window::FrameEnd;
+using shooters_edge::client::detail::main_window::MainLate;
 using shooters_edge::client::detail::main_window::MainRun;
 using shooters_edge::client::detail::main_window::menu_frame;
 using shooters_edge::client::detail::main_window::MenuFrame;
@@ -497,8 +498,41 @@ int run_main(int argc, char** argv) {
                                            .hidden = args.hidden});
   if (!window) return 1;
   auto device = ge::gpu::create_device();
+  // The window's later state, owned here and read by the frame's stages (main_internal.hpp).
+  MainLate late;
+  auto& surface = late.surface;
+  auto& frame_gpu_ms = late.frame_gpu_ms;
+  auto& overlay = late.overlay;
+  auto& places = late.places;
+  auto& place_seen = late.place_seen;
+  auto& chat = late.chat;
+  auto& remix = late.remix;
+  auto& game_content = late.game_content;
+  auto& load_ask = late.load_ask;
+  auto& weapons = late.weapons;
+  auto& model_dirs = late.model_dirs;
+  auto& held_fire = late.held_fire;
+  auto& in_hand = late.in_hand;
+  auto& told = late.told;
+  auto& mouse = late.mouse;
+  auto& vsync = late.vsync;
+  auto& bench_folder = late.bench_folder;
+  auto& bench_models = late.bench_models;
+  auto& bench_failed = late.bench_failed;
+  auto& attract = late.attract;
+  auto& attract_asked = late.attract_asked;
+  auto& attract_next = late.attract_next;
+  auto& demo_shown = late.demo_shown;
+  auto& demo_hold = late.demo_hold;
+  auto& queue = late.queue;
+  auto& held = late.held;
+  auto& con_keys = late.con_keys;
+  auto& input = late.input;
+  auto& shown = late.shown;
+  auto& switching = late.switching;
+  auto& switch_t = late.switch_t;
+  auto& presented = late.presented;
   if (!device) return 1;
-  ge::gpu::Surface surface;  // vid_hdr on an HDR display: a 16-bit float swap chain
   if (!cl::open_surface(*device, *window, win.hdr, surface)) return 1;
   ge::render::WindowShots shot_copy(gpu_debug.shot);  // screenshot's and gpudebug's frames
   int w = 0, h = 0;
@@ -524,7 +558,6 @@ int run_main(int argc, char** argv) {
     return view;
   };
   uint64_t frame_start_ns = 0;  // the late start's measures (late_start.hpp)
-  double frame_gpu_ms = 0;
   const auto present_frame = [&] {
     GE_ZONE("frame.present");
     const uint64_t submit_ns = ge::platform::now_ns();
@@ -540,7 +573,6 @@ int run_main(int argc, char** argv) {
     out::error("shooters_edge: the title did not load: " + error + "; see docs/rendering.md");
     return 1;
   }
-  ge::ui::DrawList overlay;
   cl::MapLoad loader;  // the next world made behind the window
   // The title with the spinner in its corner: the first frame, and a map's frames with no world.
   // The title's night with the menu over it; `lobby` puts the lobby's screen between them.
@@ -576,11 +608,7 @@ int run_main(int argc, char** argv) {
   cl::add_adapter_commands(console, adapter, files, args.basedir);
   cl::read_configs_from(console, adapter, files);  // `exec` finds a cfg in the game's packs too
   con_view.load_history();                         // the lines typed in the last run
-  // The map's place names, read as it starts and made in the game (client/place_names.hpp).
-  cl::PlaceNames places;
   places.game_dir = std::filesystem::path(args.basedir) / args.game;
-  // Where the player is: the view watched, else the window's own (client/place_seen.hpp).
-  cl::PlaceSeen place_seen;
   playback.places = &places;       // the demo's players' table names their places
   recorder.places = &places.locs;  // a recording keeps the place names it is played with
   cl::add_place_queries(console, places, listen, place_seen, adapter, files);
@@ -590,9 +618,6 @@ int run_main(int argc, char** argv) {
   });
   gpu_debug.shot.build = ge::capture::build_info_line(ge::capture::build_info());
   gpu_debug.shot.to_clipboard = ge::platform::set_clipboard_png;
-  // CHAT: the player's line to everyone or to the team, its codes and glyphs filled in first,
-  // and the f_ aliases the game's events run (client/team_chat.hpp).
-  cl::TeamChat chat;
   chat.places = &places;
   sn::wire_team_chat(chat, listen, remote);  // said to the server joined, else the match hosted
   controls.choice.deathmatch = [&] {
@@ -607,10 +632,6 @@ int run_main(int argc, char** argv) {
   });
   menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
   menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
-  // scr_upscale: the menu's and the status bar's pictures enhanced from the packs' cache; read
-  // again when it flips and when an enhance run ends (client/classic_pictures.hpp). The first read
-  // is on a thread, behind the title; the menu opens once they are in.
-  cl::RemixFiles remix;  // classic remix's other game's files (client/remix.hpp), opened below
   // SELECT GAME: the games added here, the one remix plays with marked (client/installs.hpp).
   game_menu.games().set_lister([&] {
     return cl::game_rows(base, args.profile, game_menu.game(),
@@ -634,8 +655,6 @@ int run_main(int argc, char** argv) {
       std::async(std::launch::async, [&files, &adapter, enhance = picture.ce.pictures] {
         return cl::load_classic_pictures(files, enhance, {}, &adapter);
       });
-  // The programs, the campaign and the first map the folder holds (client/game_folder.hpp).
-  cl::GameContent game_content;
   if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game)) {
     out::error("shooters_edge: the mod did not load: " + error +
                "; see docs/shooters-edge.md § Running your own mod");
@@ -664,8 +683,6 @@ int run_main(int argc, char** argv) {
   listen_opt.arsenal = game_content.arsenal;
   cl::point_at_rules(listen_opt, game_content);  // a mod's module or library, a pack's own rules
   listen_opt.voice = remote.voip;  // cl_voip: the window's match relays its players' voices
-  // The saves (the campaign's whole game: listen.hpp's `listen_save`), `<game>/saves/<name>.save`.
-  std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
   cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
   cl::add_window_dedicated(console, prefs, &args.basedir, &adapter.game, &args.game);
   // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
@@ -690,9 +707,6 @@ int run_main(int argc, char** argv) {
   // `sv_coop 1` from a cfg or the command line: the game starts as a coop game on the start map.
   cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
                  next_map);
-  // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
-  std::vector<ge::viewmodel::HeldModel> weapons;
-  std::vector<std::string> model_dirs;
   if (!args.models.empty()) model_dirs.push_back(args.models);
   model_dirs.emplace_back("games/shooters_edge/content/models/view");
 #ifdef SE_MODELS_DIR
@@ -704,14 +718,12 @@ int run_main(int argc, char** argv) {
     return at_eye && adapter.game != nullptr ? adapter.game->held_weapons
                                              : std::span<const std::string_view>{};
   };
-  cl::HeldFire held_fire;
   if (std::string why; !cl::load_held_fire(held_fire, &why, held_names(weapons_at_eye))) {
     out::error("shooters_edge: " + why +
                "; next: fix the weapon's fire in games/shooters_edge/view/weapons.cpp");
     return 1;
   }
-  cl::WorldDrawPtr world;      // the map's, made behind the window (client/map_load.hpp)
-  bool world_current = false;  // the world is the server's map's (not the last map's)
+  cl::WorldDrawPtr world;  // the map's, made behind the window (client/map_load.hpp)
   const auto load_listen_world = [&](double at) {
     cl::load_world(loader, files, *listen.map, picture, listen.server->models, adapter, at,
                    listen.server->vwep);
@@ -737,17 +749,9 @@ int run_main(int argc, char** argv) {
   const auto behind_movers = [&](const std::vector<ge::shooter::BrushModel>* models) {
     return cl::behind_movers(world.get(), models, behind_scratch);
   };
-  cl::HeldState in_hand;
   in_hand.hand.at_eye = weapons_at_eye;
-  cl::ServerRemix told;  // a server's or a demo's remix, not the player's own (remix.hpp)
   const auto remix_now = [&]() -> const auto& { return told.of(remix_settings); };
-  // `cr_items` (remix.hpp's `worn_arsenal`): worn from the next map; `reopened`: worn again.
-  std::string worn_said;  // the last worn_line printed (worn_news)
   const auto remix_wear = [&](bool reopened) { return main_window::remix_wear(*stages, reopened); };
-  std::pair<bool, bool> remix_open{false, true};  // cr_enabled and cr_expansions as opened
-  std::string remix_for;
-  std::string remix_off;         // why the remix is off though cr_enabled is on
-  cl::RemixParts remix_items{};  // remix.hpp's `remix_parts`
   const auto remix_sync = [&]() { return main_window::remix_sync(*stages); };
   // A campaign's own change of map (a level's exit, the start map's skill gates) takes the cr_
   // settings changed during the map before it reads the next one, as the console's `map` does.
@@ -776,15 +780,10 @@ int run_main(int argc, char** argv) {
   std::unique_ptr<ge::platform::AudioIn> mic;
   bool mic_tried = false;
   std::vector<float> mic_samples(static_cast<size_t>(sn::kMicMostSamples));
-  // Who has the mouse (input/mouse_capture.hpp): the look, whenever the window has the focus and
-  // nothing in `m_release` asks for the pointer. Taken below on the first frame.
-  ge::input::MouseCapture mouse;
   bool focused = ge::platform::has_focus(*window);
   const auto heard = [&] {  // the player's volume, unless s_autofocus silences the window
     return ge::platform::heard_volume(win, focused, ge::platform::minimised(*window));
   };
-  bool paused_before_menu = false;  // a played demo's pause when the menu opened over it
-  bool vsync = true;  // false while a timedemo runs unlocked; the player's vid_vsync otherwise
   // The surface at the window's size, its present mode the player's vid_vsync (a timedemo's
   // unlocked one aside), its swap chain's images by vid_framelatency.
   const auto configure_surface = [&] {
@@ -795,13 +794,7 @@ int run_main(int argc, char** argv) {
     pacing.present = surface.present_mode();
   };
   std::unique_ptr<cl::LoadedMap> bench_map;  // the benchmark's level (the world draws it)
-  cl::DemoFolder bench_folder;               // the demo's game folder (timedemo.hpp's demo_folder)
-  size_t bench_models = 0;  // the model list's length the demo's world was made with
-  cl::FxFrame bench_fx;     // the demo's entities, players and effects this frame
   cl::FxState bench_fx_state = cl::fx_state_for(&places);  // the demo's effects
-  cl::DemoFx bench_demo_fx;        // its temporary entities this level (demo_fx.hpp)
-  ge::gpu::Target bench_off;       // the benchmark's frames that are not shown
-  uint64_t bench_shown_ns = 0;     // when the benchmark last showed a frame
   wgpu::Future bench_in_flight{};  // the frame before this one, waited before the next
   if (!args.timedemo.empty()) bench_ask = args.timedemo;
   if (!args.playdemo.empty() || (on_title && !playback.startup.empty())) {  // or demo_startup
@@ -818,29 +811,11 @@ int run_main(int argc, char** argv) {
                                  const cl::SearchPath& from, bool now, bool keep = false) {
     return main_window::rebuild_world(*stages, map, load, from, now, keep);
   };
-  // The benchmark over: its report, vsync back, the listen server's world again.
-  int bench_failed = 0;
   std::function<bool()> back_to_listen;  // below
-  // `by_player`: the player stopped a played demo (Escape on a timedemo, or something else asked
-  // for from the menu or the console over a paused one): not a failure.
-  // THE RECORDINGS BEHIND THE MENU (`menu_attract`): the title's, in turn, ESCAPE closing the menu
-  // to watch one; anything else asked for (a map, a game joined, a demo picked) stops them.
-  bool attract = false;        // the demo playing is one of them
-  bool attract_asked = false;  // one was asked for and has not started yet
-  size_t attract_next = 0;     // the next one's place in the list
-  bool attract_waits = false;  // one ended under the menu: the next once the menu closes
-  // The last frame stays until the world is the demo's level; the console waits for `demo_shown`.
-  bool demo_world = false;
-  bool demo_shown = false;
-  // A demo's first frames come before it places the player: seen only kDemoSettle s into its level,
-  // the console held over the screen between the title's demos until then (`demo_hold`).
-  double demo_level_t = 0;
-  bool demo_hold = false;
   constexpr double kDemoSettle = 0.5;
   const auto start_attract = [&]() { return main_window::start_attract(*stages); };
   // `startdemos <names>` sets the list and starts it with nothing else up; `stopdemo` stops one.
   bool stop_demo = false;
-  cl::PitchDrift drift;  // the campaign's pitch drift (controls.hpp)
   console.add_command("startdemos",
                       "startdemos <demo>...: Sets the recordings the title plays in turn.",
                       [&](Con& c, const CArgs& a) {
@@ -873,29 +848,15 @@ int run_main(int argc, char** argv) {
     return rebuild_world(*listen.map, {listen.server->models, {}, listen.server->vwep}, files,
                          true);
   };
-  ge::input::Queue queue;
-  ge::input::InputState held;
   const ge::input::InputState idle;
-  ge::ui::ConsoleKeys con_keys;
   con_keys.paste = [] { return ge::platform::clipboard_text(); };  // Command-V in the console
   con_keys.copy = [](const std::string& text) { ge::platform::set_clipboard_text(text); };
   bool selecting_text = false;  // the mouse's left button went down on the console's text
-  double game_paused = 0;       // s the game stood paused: its effects', view's, hand's clock held
   bool text_on = false;
-  ge::platform::InputSnapshot input;
-  cl::ViewState shown;
   shown.rules_settings = &game_cvars.rules_view;  // the rules' view (Quake II's cl_adjustfov)
   bool mouse_off_said = false;  // the system refused the mouse once: said, never again
-  cl::DemoFreeLook free_look;   // SHIFT held over a demo (demo_free_look.hpp)
   cl::DemoEyes demo_eyes{.view = &shown, .view_kick = &game_cvars.rules_view.kick_angles};
-  ge::ui::Vec2 last_pointer;
   cl::FxState fx_state = cl::fx_state_for(&places);  // loc_draw's markers among the effects
-  cl::FxFrame fx;
-  // The pack's palette for the classic effects' specks, read again when the game folder changes.
-  // and the effects the game's files define (particles/*.fx, world_fx.hpp), read with it.
-  std::vector<uint8_t> fx_palette;
-  ge::particles::Book fx_book;
-  bool fx_palette_read = false;
   const auto ready_fx = [&](cl::FxState& s) { return main_window::ready_fx(*stages, s); };
   // SELECT GAME's folder, `import` or the settings (client/game_folder.hpp): the install opened in
   // place of the one playing (the old world and servers let go first), its first map started where
@@ -910,10 +871,6 @@ int run_main(int argc, char** argv) {
   cl::add_home_dir(console, data_root);
   if (!measured) cl::offer_packs(console, data_root);  // the packs here not yet taken in
   cl::add_games_command(console, installs, folder_ask, pack_ask, args.game, game_menu);
-  // A GAME SWITCHED SHOWS ITS LOADING: a console line and a frame before each long step of
-  // `open_folder`, so the window never looks hung; the new game's look once its pictures are in.
-  bool switching = false;
-  double switch_t = 0;
   const auto switch_step = [&](const std::string& line) {
     if (!switching) return;
     console.print(line);
@@ -939,8 +896,7 @@ int run_main(int argc, char** argv) {
   }
   size_t printed = 0, centred = 0;
   uint64_t last = first_ns;
-  double game_t = 0;  // the game's clock, s: the sum of the frames' game times
-  long presented = 0;
+  double game_t = 0;         // the game's clock, s: the sum of the frames' game times
   double longest = 0;        // the longest frame, s: a hitch a load or a stall made
   if (!args.manual.empty())  // every command and setting registered: the manual's source
     return cl::write_manual(console, game_cvars, bindings, game_start, *adapter.game, args.manual);
@@ -949,43 +905,28 @@ int run_main(int argc, char** argv) {
   ge::console::CommandsFeed commands{ge::console::commands_file_open(args.commands)};
   ge::server::RouterKeep router;  // sv_open_port: a hosted match's port forwarded by the router
   // What the frame loop's stages read and change (main_internal.hpp), built once.
-  MainRun stage_run{.console = console,
+  MainRun stage_run{.late = late,
+                    .console = console,
                     .files = files,
-                    .places = places,
-                    .surface = surface,
                     .device = device,
-                    .demo_world = demo_world,
-                    .bench_folder = bench_folder,
                     .voice = voice,
                     .tv_watch = tv_watch,
-                    .remix = remix,
                     .locs_fetched = locs_fetched,
                     .live_map = live_map,
-                    .input = input,
                     .hud = hud,
                     .hearing = hearing,
                     .gpu_debug = gpu_debug,
                     .free_art = free_art,
-                    .demo_level_t = demo_level_t,
-                    .demo_hold = demo_hold,
                     .classic_art = classic_art,
-                    .bench_off = bench_off,
-                    .bench_models = bench_models,
                     .bench_in_flight = bench_in_flight,
                     .bench_fx_state = bench_fx_state,
-                    .bench_fx = bench_fx,
-                    .bench_demo_fx = bench_demo_fx,
-                    .attract = attract,
                     .adapter = adapter,
                     .world = world,
                     .win = win,
-                    .weapons = weapons,
                     .view_settings = view_settings,
                     .view_from = view_from,
-                    .told = told,
                     .synth = synth,
                     .stride_cvars = stride_cvars,
-                    .shown = shown,
                     .shots = shots,
                     .shot_copy = shot_copy,
                     .screen_graph = screen_graph,
@@ -993,47 +934,30 @@ int run_main(int argc, char** argv) {
                     .remote = remote,
                     .quit = quit,
                     .px_per_unit = px_per_unit,
-                    .presented = presented,
                     .playback = playback,
-                    .place_seen = place_seen,
                     .picture = picture,
                     .pacing = pacing,
-                    .overlay = overlay,
                     .music = music,
-                    .mouse = mouse,
                     .kDemoSettle = kDemoSettle,
-                    .in_hand = in_hand,
-                    .held_fire = held_fire,
-                    .held = held,
                     .w = w,
                     .h = h,
                     .game_start = game_start,
                     .game_menu = game_menu,
                     .game_cvars = game_cvars,
-                    .free_look = free_look,
-                    .frame_gpu_ms = frame_gpu_ms,
                     .error = error,
-                    .demo_shown = demo_shown,
                     .demo_load = demo_load,
                     .demo_eyes = demo_eyes,
                     .controls = controls,
                     .con_view = con_view,
                     .con_look = con_look,
-                    .chat = chat,
                     .camera_cvars = camera_cvars,
                     .board_view = board_view,
-                    .bench_shown_ns = bench_shown_ns,
                     .bench_map = bench_map,
                     .bench_ask = bench_ask,
                     .bench = bench,
-                    .attract_waits = attract_waits,
                     .args = args,
                     .centred = centred,
-                    .con_keys = con_keys,
-                    .drift = drift,
-                    .fx = fx,
                     .fx_state = fx_state,
-                    .game_paused = game_paused,
                     .listen = listen,
                     .load_line = load_line,
                     .loader = loader,
@@ -1042,48 +966,27 @@ int run_main(int argc, char** argv) {
                     .printed = printed,
                     .recorder = recorder,
                     .user_info = user_info,
-                    .world_current = world_current,
-                    .attract_asked = attract_asked,
                     .base = base,
                     .base_seen = base_seen,
                     .coop_mode = coop_mode,
                     .copy_in = copy_in,
                     .data_root = data_root,
                     .folder_ask = folder_ask,
-                    .game_content = game_content,
                     .heard_here = heard_here,
                     .install_ask = install_ask,
-                    .load_ask = load_ask,
                     .measured = measured,
                     .next_map = next_map,
                     .pack_ask = pack_ask,
                     .pictures_enhanced = pictures_enhanced,
                     .play_ask = play_ask,
-                    .switch_t = switch_t,
-                    .vsync = vsync,
                     .window = window,
                     .first_pictures = first_pictures,
-                    .last_pointer = last_pointer,
                     .menu_at_start = menu_at_start,
                     .menu_sounds = menu_sounds,
-                    .paused_before_menu = paused_before_menu,
-                    .queue = queue,
                     .bindings = bindings,
-                    .fx_palette_read = fx_palette_read,
-                    .model_dirs = model_dirs,
                     .nquake = nquake,
-                    .switching = switching,
                     .back_to_listen = back_to_listen,
-                    .bench_failed = bench_failed,
-                    .remix_for = remix_for,
-                    .remix_items = remix_items,
-                    .remix_off = remix_off,
-                    .remix_open = remix_open,
                     .remix_settings = remix_settings,
-                    .worn_said = worn_said,
-                    .fx_book = fx_book,
-                    .fx_palette = fx_palette,
-                    .attract_next = attract_next,
                     .rebuild_world = {by_ref(rebuild_world)},
                     .end_bench = {by_ref(end_bench)},
                     .tell = {by_ref(tell)},
