@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <numeric>
 
 #include "core/libm/libm.hpp"
@@ -391,6 +392,7 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   sv.dimension = wgpu::TextureViewDimension::e2DArray;
   morph.staged.assign(kMaxMorphDraws * sizeof(GpuDraw), 0);
   morph.staged_models.assign(kMaxMorphDraws, 0);
+  morph.blended.reserve(kMaxMorphDraws);
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
   morph.layout =
@@ -425,6 +427,17 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   desc.depthStencil = &depth;
   desc.fragment = &fragment;
   morph.p_draw = pipelines.add_render(device, desc);
+  // The blended draws: over what is behind them by their alpha (the HDR target's own alpha kept),
+  // no depth and no motion written.
+  wgpu::BlendState over{};
+  over.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::SrcAlpha,
+                wgpu::BlendFactor::OneMinusSrcAlpha};
+  over.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::One};
+  colours[0].blend = &over;
+  colours[1].writeMask = wgpu::ColorWriteMask::None;
+  depth.depthWriteEnabled = false;
+  desc.label = "morph.blend";
+  morph.p_blend = pipelines.add_render(device, desc);
   return true;
 }
 
@@ -460,76 +473,129 @@ bool set_morph_slot(gpu::Device& device, Morph& morph, uint32_t slot, const Morp
   return true;
 }
 
+float morph_blend_alpha(MorphSeeThrough mode, float alpha) {
+  if (alpha >= 1) return 1;
+  if (!(alpha > 0)) return 0;
+  switch (mode) {
+    case MorphSeeThrough::dither:
+      return 1;
+    case MorphSeeThrough::blend:
+      return alpha;
+    case MorphSeeThrough::thirds:
+      return alpha > 2.0f / 3.0f ? 1.0f : alpha > 1.0f / 3.0f ? 2.0f / 3.0f : 1.0f / 3.0f;
+  }
+  return 1;
+}
+
+namespace {
+
+// One draw packed into the next staged slot. `see_through`: over 0 the share the dither leaves
+// out, under 0 the alpha it is blended at (negated), 0 solid (morph.wgsl's `shade_dir.w`).
+void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float see_through) {
+  GpuDraw g{};
+  auto place = [&](const MorphPose& p, float out[4], float rot[4]) {
+    for (int k = 0; k < 3; ++k) out[k] = static_cast<float>(p.position[k] - view.eye[k]);
+    out[3] = p.scale;
+    std::memcpy(rot, p.rotation, sizeof p.rotation);
+  };
+  place(d.now, g.now_place, g.now_rotation);
+  place(d.last, g.last_place, g.last_rotation);
+  g.frames[0] = d.now.frame_a;
+  g.frames[1] = d.now.frame_b;
+  g.frames[2] = d.last.frame_a;
+  g.frames[3] = d.last.frame_b;
+  g.blends[0] = d.now.blend;
+  g.blends[1] = d.last.blend;
+  g.blends[2] = d.glow;
+  g.blends[3] = d.outdoor;
+  g.info[0] = d.model;
+  g.info[1] = d.tint[0];
+  g.info[2] = d.tint[1];
+  g.info[3] = d.smooth ? 1 : 0;
+  g.ambient[3] = d.light_in_white ? 1.0f : 0.0f;
+  for (int k = 0; k < 3; ++k) {
+    g.ambient[k] = d.ambient[k];
+    g.shade[k] = d.shade[k];
+    g.shade_dir[k] = d.shade_dir[k];
+  }
+  g.shade[3] = d.shade_back;
+  g.shade_dir[3] = see_through;
+  pack_warp(d.warp, g.warp);
+  g.burn[0] = d.burn.charred;
+  g.burn[1] = d.burn.embers;
+  g.burn[2] = d.burn.etched;
+  g.burn[3] = d.burn.seed;
+  for (uint32_t w = 0; w < kMorphWounds; ++w) {
+    const MorphWound& o = d.blood.wounds[w];
+    float* b = &g.blood[size_t{w} * 8];
+    b[0] = o.at[0], b[1] = o.at[1], b[2] = o.at[2], b[3] = o.size;
+    b[4] = o.run, b[5] = o.wet, b[6] = o.seed;
+  }
+  g.skin[0] = d.skin < morph.index_counts.size() ? d.skin : d.model;
+  g.skin[1] = d.slot < morph.slot_count ? d.slot + 1 : 0;
+  if (d.shell_push > 0 || d.flat) {  // a shell: its colour in bytes (bit 24 set), its push's bits
+    uint32_t rgb = 1u << 24;
+    for (int k = 0; k < 3; ++k) {
+      const float c = d.shell[k] < 0 ? 0 : d.shell[k] > 1 ? 1 : d.shell[k];
+      rgb |= static_cast<uint32_t>(std::lround(c * 255.0f)) << (8 * k);
+    }
+    g.skin[2] = rgb;
+    const float push = d.shell_push > 0 ? d.shell_push : 0.0f;
+    std::memcpy(&g.skin[3], &push, sizeof(float));
+  }
+  if (d.flat) {  // a shadow: squashed onto the floor, which is relative to this frame's eye
+    g.flat[0] = static_cast<float>(double(d.flat_y) - view.eye[1]);
+    g.flat[1] = d.flat_lean[0];
+    g.flat[2] = d.flat_lean[1];
+    g.flat[3] = 1;
+  }
+  std::memcpy(&morph.staged[morph.drawn * sizeof(GpuDraw)], &g, sizeof g);
+  morph.staged_models[morph.drawn] = d.model;
+  ++morph.drawn;
+}
+
+}  // namespace
+
 void prepare_morph(gpu::Device& device, Morph& morph, std::span<const MorphDraw> draws,
                    const FrameView& view) {
   morph.drawn = 0;
+  morph.solid = 0;
   morph.dropped = 0;
-  for (const MorphDraw& d : draws) {
+  morph.blended.clear();
+  const bool dither = morph.see_through == MorphSeeThrough::dither;
+  for (uint32_t i = 0; i < draws.size(); ++i) {
+    const MorphDraw& d = draws[i];
     if (d.model >= morph.index_counts.size()) continue;
+    const float a = morph_blend_alpha(morph.see_through, d.alpha);
+    if (!dither && a <= 0) continue;  // not drawn
+    if (!dither && a < 1) {           // blended after the solid ones, farthest first
+      double dist2 = 0;
+      for (int k = 0; k < 3; ++k) {
+        const double e = d.now.position[k] - view.eye[k];
+        dist2 += e * e;
+      }
+      uint32_t bits = 0;
+      const float f = static_cast<float>(dist2);
+      std::memcpy(&bits, &f, sizeof bits);  // a positive float's bits sort as the float
+      morph.blended.push_back(uint64_t{bits} << 32 | i);
+      continue;
+    }
     if (morph.drawn == kMaxMorphDraws) {
       ++morph.dropped;
       continue;
     }
-    GpuDraw g{};
-    auto place = [&](const MorphPose& p, float out[4], float rot[4]) {
-      for (int k = 0; k < 3; ++k) out[k] = static_cast<float>(p.position[k] - view.eye[k]);
-      out[3] = p.scale;
-      std::memcpy(rot, p.rotation, sizeof p.rotation);
-    };
-    place(d.now, g.now_place, g.now_rotation);
-    place(d.last, g.last_place, g.last_rotation);
-    g.frames[0] = d.now.frame_a;
-    g.frames[1] = d.now.frame_b;
-    g.frames[2] = d.last.frame_a;
-    g.frames[3] = d.last.frame_b;
-    g.blends[0] = d.now.blend;
-    g.blends[1] = d.last.blend;
-    g.blends[2] = d.glow;
-    g.blends[3] = d.outdoor;
-    g.info[0] = d.model;
-    g.info[1] = d.tint[0];
-    g.info[2] = d.tint[1];
-    g.info[3] = d.smooth ? 1 : 0;
-    g.ambient[3] = d.light_in_white ? 1.0f : 0.0f;
-    for (int k = 0; k < 3; ++k) {
-      g.ambient[k] = d.ambient[k];
-      g.shade[k] = d.shade[k];
-      g.shade_dir[k] = d.shade_dir[k];
+    const float gone = dither && d.alpha < 1 ? 1.0f - (d.alpha > 0 ? d.alpha : 0.0f) : 0.0f;
+    stage_draw(morph, d, view, gone);
+  }
+  morph.solid = morph.drawn;
+  std::sort(morph.blended.begin(), morph.blended.end(), std::greater<>());
+  for (const uint64_t key : morph.blended) {
+    if (morph.drawn == kMaxMorphDraws) {
+      ++morph.dropped;
+      continue;
     }
-    g.shade[3] = d.shade_back;
-    g.shade_dir[3] = d.alpha >= 1 ? 0.0f : 1.0f - (d.alpha > 0 ? d.alpha : 0.0f);  // see-through
-    pack_warp(d.warp, g.warp);
-    g.burn[0] = d.burn.charred;
-    g.burn[1] = d.burn.embers;
-    g.burn[2] = d.burn.etched;
-    g.burn[3] = d.burn.seed;
-    for (uint32_t w = 0; w < kMorphWounds; ++w) {
-      const MorphWound& o = d.blood.wounds[w];
-      float* b = &g.blood[size_t{w} * 8];
-      b[0] = o.at[0], b[1] = o.at[1], b[2] = o.at[2], b[3] = o.size;
-      b[4] = o.run, b[5] = o.wet, b[6] = o.seed;
-    }
-    g.skin[0] = d.skin < morph.index_counts.size() ? d.skin : d.model;
-    g.skin[1] = d.slot < morph.slot_count ? d.slot + 1 : 0;
-    if (d.shell_push > 0 || d.flat) {  // a shell: its colour in bytes (bit 24 set), its push's bits
-      uint32_t rgb = 1u << 24;
-      for (int k = 0; k < 3; ++k) {
-        const float c = d.shell[k] < 0 ? 0 : d.shell[k] > 1 ? 1 : d.shell[k];
-        rgb |= static_cast<uint32_t>(std::lround(c * 255.0f)) << (8 * k);
-      }
-      g.skin[2] = rgb;
-      const float push = d.shell_push > 0 ? d.shell_push : 0.0f;
-      std::memcpy(&g.skin[3], &push, sizeof(float));
-    }
-    if (d.flat) {  // a shadow: squashed onto the floor, which is relative to this frame's eye
-      g.flat[0] = static_cast<float>(double(d.flat_y) - view.eye[1]);
-      g.flat[1] = d.flat_lean[0];
-      g.flat[2] = d.flat_lean[1];
-      g.flat[3] = 1;
-    }
-    std::memcpy(&morph.staged[morph.drawn * sizeof(GpuDraw)], &g, sizeof g);
-    morph.staged_models[morph.drawn] = d.model;
-    ++morph.drawn;
+    const MorphDraw& d = draws[static_cast<uint32_t>(key)];
+    stage_draw(morph, d, view, -morph_blend_alpha(morph.see_through, d.alpha));
   }
   if (morph.drawn > 0) {
     device.queue.WriteBuffer(morph.draws, 0, morph.staged.data(), morph.drawn * sizeof(GpuDraw));
@@ -556,10 +622,11 @@ void encode_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRe
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "morph");
   if (morph.drawn > 0) {
-    pass.SetPipeline(pipelines.render(morph.p_draw));
     pass.SetBindGroup(0, frame);
     pass.SetBindGroup(1, morph.group);
     for (uint32_t k = 0; k < morph.drawn; ++k) {
+      if (k == 0) pass.SetPipeline(pipelines.render(morph.p_draw));
+      if (k == morph.solid) pass.SetPipeline(pipelines.render(morph.p_blend));
       pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
       ++rec.current().draws;
     }

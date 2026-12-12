@@ -182,9 +182,8 @@ struct MorphDraw {
   // eye is adapted to, as a baked lightmap's 1 does) rather than in the sun's units: what a game
   // whose light is a map's lightmaps samples under a model.
   bool light_in_white = false;
-  // How much of it shows: 1 solid; under 1 a share of its pixels left out by an ordered pattern
-  // that moves every frame, so the temporal resolve reads it as see-through (no sorting, and it
-  // keeps its depth and motion); 0 or less: not drawn.
+  // How much of it shows: 1 solid; 0 or less: not drawn; between, see-through as the pass's
+  // `Morph::see_through` says (a moving dither the temporal resolve blends, or a true blend).
   float alpha = 1;
   MorphWarp warp;
   MorphBurn burn;
@@ -244,17 +243,39 @@ bool warp_cut(const MorphWarp& w, const float local[3], float along, float* edge
 // The warp as the shaders read it (render/wgsl/warp.wgsl's Warp): four vec4.
 void pack_warp(const MorphWarp& w, float out[16]);
 
+// How a see-through draw (MorphDraw::alpha under 1) is drawn.
+enum class MorphSeeThrough : uint8_t {
+  // A share of its pixels left out by a 4x4 ordered pattern that moves every frame: no sorting,
+  // it keeps its depth and motion, and a temporal resolve averages it into a see-through look.
+  // Shows as a moving screen door where no temporal resolve runs.
+  dither,
+  // Blended over what is behind it by its alpha: drawn after the solid draws, farthest first,
+  // writing no depth and no motion. For a look with no temporal resolve.
+  blend,
+  // `blend` with the alpha in three steps, as an 8-bit look's two translucency tables give:
+  // over 2/3 solid, over 1/3 two thirds, else one third.
+  thirds,
+};
+// The alpha a see-through draw is blended at under `mode` (1: drawn solid; 0: not drawn);
+// `dither` blends nothing (1 for any draw that is drawn).
+float morph_blend_alpha(MorphSeeThrough mode, float alpha);
+
 struct Morph {
+  // How this frame's see-through draws are drawn (the game sets it by its look before
+  // `prepare_morph`).
+  MorphSeeThrough see_through = MorphSeeThrough::dither;
   wgpu::Buffer models, vertices, uvs, indices, draws, ramps;
   wgpu::Texture atlas, slots;
   uint32_t slot_count = 0;
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;
-  uint32_t p_draw = 0;
+  uint32_t p_draw = 0, p_blend = 0;
   std::vector<uint32_t> index_counts;  // a model each
   std::vector<uint8_t> staged;         // kMaxMorphDraws GpuDraws
   std::vector<uint32_t> staged_models;
+  std::vector<uint64_t> blended;  // this frame's blended draws: distance's bits << 32 | index
   uint32_t drawn = 0;
+  uint32_t solid = 0;    // of `drawn`, the first ones, drawn solid; the rest blended
   uint32_t dropped = 0;  // past kMaxMorphDraws this frame
 };
 
