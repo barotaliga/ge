@@ -69,6 +69,28 @@ set(GE_FALL_LINE_TREES games/fall_line kits/mountain kits/skier kits/snowmobile 
   kits/paramotor)
 set(GE_FALL_LINE_INCLUDES fall_line mountain skier snowmobile helicopter paramotor)
 
+# THE ODR CHECK (docs/goals/M97.md § M97j; `make odr-check`, the nightly odr workflow): GCC's link-time
+# optimizer sees every type of every object in a program at once, so with -Werror=odr a struct of one
+# name defined two ways in two files (which the linker and `nm` cannot see) fails the link that
+# brings them together. This tree's own code is compiled to the optimizer's form at -O0 (only the
+# types matter: no test runs off this build), and linked with GNU ld, whose plugin reads that form
+# (mold and LLD do not read GCC's). The dependencies compile as usual and share the release cache.
+option(GE_ODR_CHECK "Compile this tree's code for GCC's link-time ODR check (no program runs)" OFF)
+if(GE_ODR_CHECK)
+  if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    message(FATAL_ERROR "GE_ODR_CHECK needs GCC (it is ${CMAKE_CXX_COMPILER_ID}): configure with "
+      "`cmake --preset odr` and CXX=g++, or leave GE_ODR_CHECK off")
+  endif()
+  set(GE_FAST_LINKER OFF CACHE BOOL "" FORCE)
+  # Archives keep the optimizer's symbol table: GCC's own ar and ranlib, which load its plugin.
+  set(CMAKE_AR "${CMAKE_CXX_COMPILER_AR}" CACHE FILEPATH "" FORCE)
+  set(CMAKE_RANLIB "${CMAKE_CXX_COMPILER_RANLIB}" CACHE FILEPATH "" FORCE)
+  # Each link runs the optimizer on every core (-flto=auto) and holds every object's types in
+  # memory (Shooter's Edge's tests: about 8 GB): one link at a time.
+  set_property(GLOBAL APPEND PROPERTY JOB_POOLS ge_odr_link=1)
+  set(CMAKE_JOB_POOL_LINK ge_odr_link)
+endif()
+
 # Two flag sets. ge_fp and ge_isa (cmake/Fp.cmake) are the floating-point half of the
 # DETERMINISM CONTRACT and the instruction-set baseline, and travel with ge_core into an installed
 # package, so a game built against a release computes the same bits as the engine's tests.
@@ -89,6 +111,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   if(GE_SANITIZE)
     target_compile_options(ge_flags INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(ge_flags INTERFACE -fsanitize=address,undefined)
+  endif()
+  if(GE_ODR_CHECK)
+    target_compile_options(ge_flags INTERFACE -O0 -flto=auto -fno-fat-lto-objects)
+    target_link_options(ge_flags INTERFACE -flto=auto -Werror=odr -Werror=lto-type-mismatch)
   endif()
 elseif(MSVC)
   target_compile_options(ge_flags INTERFACE /W4 /permissive-)

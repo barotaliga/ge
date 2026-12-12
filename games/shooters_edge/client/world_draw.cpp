@@ -556,6 +556,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // the skies' top stop.
     const bool far =
         o.mode == ba::Mode::v2 && !o.pack_sky && !f.own_sky && look::far_land_at(f.stops.skies);
+    if (far && f.far_later != nullptr) {
+      gr::set_far_land(d, f.far, *f.far_later, f.far_later_site,
+                       gr::build_far_land(*f.far_later, f.far_later_site));
+      f.far_later = nullptr;
+    }
     gr::prepare_far_land(d, f.far, view, f.picture->far_warm, far);
   }
   if (f.warm_cubes >= 0) {  // a warm-up (warm_world): the sky's tables and the new shadows alone

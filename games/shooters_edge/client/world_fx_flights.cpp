@@ -1,5 +1,6 @@
 // What flies in the world's effects (world_fx.hpp): the monsters' missiles, the eye's aim turning,
-// the pieces of a body bleeding, Quake II's flies, and the missiles' trails, glows and lights.
+// the pieces of a body bleeding, the game's own round its models, and the missiles' trails, glows
+// and lights.
 //
 // ge:summary The world's effects of what flies: monsters' missiles, gibs bleeding, trails, rocket
 // ge:summary lights
@@ -41,8 +42,8 @@ using namespace detail::world_fx;
 
 namespace {
 
-// The specks thrown from here on taken back when this goes out of scope while `on` (a trail
-// Quake II's cl_disable_particles leaves out).
+// The specks thrown from here on taken back when this goes out of scope while `on` (a trail the
+// game's switch leaves out).
 struct BirthsCut {
   fx::Particles& births;
   size_t keep = 0;
@@ -245,6 +246,7 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
 void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame& out,
                      std::vector<Missile>& missiles) {
   monster_missiles(l, s, t, dt, out, missiles);
+  const FxModule& own = module_fx();
 
   // The eye's aim turning (rad/s: right and up), for a rocket's launch it fires.
   if (s.aimed && dt > 0) {
@@ -266,7 +268,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       if (m.entity <= 0 || m.modelindex <= 0 ||
           m.modelindex >= static_cast<int>(s.models->kinds.size()))
         continue;
-      // Quake II's pieces bleed by their gib bit; its model files name no trail.
+      // A game's pieces may bleed by their gib bit where its model files name no trail.
       const uint32_t flags =
           s.models->kinds[size_t(m.modelindex)].flags | (m.bleeds ? fx::kTrailGib : 0u);
       if ((flags & (fx::kTrailGib | fx::kTrailZombieGib)) == 0) continue;
@@ -281,38 +283,27 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
         const double far = ge::core::hypot3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
         now.carry = was->second.carry;
         now.count = was->second.count;
-        if (far < kBleedJumpM && m.bleeds)  // Quake II's piece: its own reds, thinning as it flies
-          fx::q2_trail(from, to, m.green_blood ? fx::Q2Trail::green_blood : fx::Q2Trail::blood,
-                       now.count, s.seed++, s.palette, &out.births);
-        else if (far < kBleedJumpM)
+        if (far < kBleedJumpM && own.piece_trail(s, m, from, to, now.count, out)) {
+          // the game's own piece: its own reds, thinning as it flies
+        } else if (far < kBleedJumpM) {
           now.carry = fx::blood_trail(
               from, to, (flags & fx::kTrailGib) != 0 ? fx::kBloodStep : fx::kThinBloodStep,
               now.carry, s.seed++, s.palette, &out.births);
+        }
       }
       s.bleeding_next.emplace(m.entity, now);
     }
   }
   s.bleeding.swap(s.bleeding_next);
-  module_fx().sustains(s, t, out);  // Quake II's widow beam-outs growing
-  // Quake II's flies round a corpse, a cycle from when they are first seen; thrown every frame.
-  for (const Placed& m : l.models) {
-    if (!m.flies) continue;
-    auto [it, fresh] = s.flies_from.try_emplace(m.entity, t);
-    if (t >= it->second + fx::kSqFliesCycleS) it->second = t;  // a cycle ended: another starts
-    double at[3];
-    put(engine_point(m.origin), at);
-    fx::q2_flies(at, t, t - it->second, std::clamp(dt, 1.0 / 240, 0.1), s.palette, &out.births);
-  }
+  own.sustains(s, t, out);         // the game's own growing effects
+  own.scene_fx(l, s, t, dt, out);  // and what it throws round the models every frame
 
   // The missiles: a trail over the stretch each flew since the last frame, a rocket's glow.
   s.next.clear();
   for (const Missile& m : missiles) {
-    // Quake II's cl_disable_particles: a grenade's (2), a rocket's (8) or a blaster bolt's (32)
-    // trail left out.
-    const int np = s.on.q2.no_particles;
-    const BirthsCut cut{out.births, (m.grenade && (np & 2) != 0) ||
-                                        (m.rocket && !m.grenade && (np & 8) != 0) ||
-                                        (m.streak && (np & 32) != 0)};
+    // The game's switch may leave its trail out.
+    const BirthsCut cut{out.births,
+                        own.flight(FlightStage::cut, l, s, m, nullptr, nullptr, t, out)};
     ge::camera::Vec3 at = engine_point(m.origin);
     // A rocket's launch as it looks (r_trails): off its true place while it leaves the tube, the
     // shooter's sway on it when it is the eye's own; its model, flame, trail, light and haze there.
@@ -375,14 +366,14 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       h.seed = static_cast<uint32_t>(m.entity);
       s.haze.push_back(h);
     }
-    // Quake II's other marks by their bits (q2/client/q2_world_fx.cpp).
+    // The game's other marks by their bits.
     if (m.q2_mark != 0 || m.q2_spin) {
       double from[3] = {0, 0, 0};
       if (was != s.last.end()) put(was->second, from);
-      module_fx().mark_fx(s, m, was != s.last.end(), from, to, t, out);
+      own.mark_fx(s, m, was != s.last.end(), from, to, t, out);
     }
-    // Quake II's glowing shots (a blaster's bolt, the BFG's ball): a light riding each, and in
-    // the modern look a trail of shining specks behind it.
+    // The glowing shots (a blaster's bolt, the BFG's ball): a light riding each, and in the
+    // modern look a trail of shining specks behind it.
     if (m.bolt || m.bfg) {
       const float* rgb = m.bfg ? fx::kBfgRgb : fx::kBoltRgb;
       if (s.on.trails && was != s.last.end()) {
@@ -423,11 +414,10 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
           fx::glow_trail(from, to, rgb, m.bfg ? 0.12 : 0.035, m.bfg ? 0.05 : 0.04, s.seed++,
                          &out.births);
         }
-      } else if (l.q2_arms && m.streak &&
-                 was != s.last.end()) {  // Quake II's blaster: orange specks
+      } else if (was != s.last.end()) {  // the game's own bolt's specks
         double from[3];
         put(was->second, from);
-        fx::q2_bolt_trail(from, to, s.seed++, s.palette, &out.births);
+        own.flight(FlightStage::bolt, l, s, m, from, to, t, out);
       }
       out.lights.push_back(fx::shot_glow(to, rgb, m.bfg ? fx::kBfgGlowM : fx::kBoltGlowM,
                                          m.bfg ? fx::kBfgGlowLevel : fx::kBoltGlowLevel, m.entity));
@@ -437,10 +427,8 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     if (was != s.last.end()) {
       double from[3];
       put(was->second, from);
-      if (!s.on.trails && l.q2_arms) {  // Quake II's own: thinning smoke, a rocket's fire beside it
-        auto [it, fresh] = s.q2_trails.try_emplace(m.entity, fx::kSqTrailStart);
-        fx::q2_trail(from, to, fx::Q2Trail::smoke, it->second, s.seed++, s.palette, &out.births);
-        if (!m.grenade) fx::q2_rocket_fire(from, to, s.seed++, s.palette, &out.births);
+      if (!s.on.trails && own.flight(FlightStage::rocket, l, s, m, from, to, t, out)) {
+        // the game's own: thinning smoke, a rocket's fire beside it
       } else if (!s.on.trails) {
         if (trail_scripted(s, m.grenade ? "grenade_trail" : "rocket_trail", from, to, out)) {
         } else if (m.grenade) {

@@ -1,0 +1,119 @@
+# THE ODR CHECK, nightly (docs/goals/M97.md § M97j): every test executable linked by GCC's
+# link-time optimizer with -Werror=odr (`make odr-check`, tools/odr-check.sh), so a type of one
+# name defined two ways in two files of one program fails here. The linker and `nm` cannot see such
+# a clash, and it crashed a test in one build only (two structs of one name in one namespace,
+# 2026-12-11). Too slow for every pull request, so it runs once a night on main, and on demand
+# (workflow_dispatch, any branch).
+#
+# A night that finds a clash opens (or adds to) ONE issue labelled `odr`, naming each type and its
+# two definitions; the next clean night closes it. It runs no code from a pull request.
+name: odr
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  odr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      issues: write
+    env:
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 800M
+    steps:
+      - uses: actions/checkout@v5
+      - name: The week, for the apt cache's key
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      # The test rows' apt cache (the same image): tools/setup-ubuntu.sh.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/apt
+          key: apt-ubuntu-24.04-${{ hashFiles('tools/setup-ubuntu.sh') }}-${{ steps.week.outputs.week }}
+          restore-keys: apt-ubuntu-24.04-
+      - name: Install the platform's Linux packages
+        timeout-minutes: 15
+        run: sudo tools/setup-ubuntu.sh --cache-dir=.cache/apt
+      - uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
+          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
+      # Its own compiler cache (this tree's code is compiled for the link-time optimizer); a cold
+      # one starts from the GCC release row's, whose dependencies compile with the same flags.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/ccache
+          key: ccache-ubuntu-24.04-g++-odr-${{ github.sha }}
+          restore-keys: |
+            ccache-ubuntu-24.04-g++-odr-
+            ccache-ubuntu-24.04-g++-release-
+      - run: ccache --zero-stats
+      - id: check
+        run: make odr-check
+      - if: always()
+        run: ccache --show-stats
+      - if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/ccache
+          key: ccache-ubuntu-24.04-g++-odr-${{ github.sha }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: odr
+          path: |
+            build/odr/odr-report.txt
+            build/odr/odr-summary.md
+            build/odr/odr-build.log
+          retention-days: 14
+          if-no-files-found: ignore
+      # Main's nightly answer, kept in one issue: opened or added to on a failure, closed when clean.
+      - name: Open, add to or close the odr issue
+        if: always() && github.event_name == 'schedule' && (steps.check.outcome == 'success' || steps.check.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OUTCOME: ${{ steps.check.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh label create odr --color B60205 \
+            --description "A type is defined two ways in one program (the nightly odr workflow)" 2> /dev/null || true
+          issue=$(gh issue list --label odr --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ "$OUTCOME" = success ]; then
+            [ -n "$issue" ] || exit 0
+            gh issue close "$issue" --comment "Clean again at ${SHA:0:9} ([run]($RUN_URL)).
+
+          ---
+          _Posted by the \`odr\` workflow_"
+            exit 0
+          fi
+          note="The nightly ODR check failed at ${SHA:0:9} ([run]($RUN_URL); the log is the run's \`odr\` artifact).
+
+          $(cat build/odr/odr-summary.md 2> /dev/null || echo 'No summary was written: read the run log.')
+
+          Reproduce one group with \`make odr-check ARGS=--groups=<group>\` (GCC). This issue closes itself on the next clean night.
+
+          ---
+          _Posted by the \`odr\` workflow_"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$note"
+          else
+            gh issue create --label odr --title "A type is defined two ways (ODR check)" --body "$note"
+          fi

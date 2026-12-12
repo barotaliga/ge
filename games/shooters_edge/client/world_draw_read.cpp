@@ -303,7 +303,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->far_kind != nullptr) {
     GE_ZONE("world.far_land");
     r->far_site = ba::far_site_of(r->scene, map.name);
-    r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
+    // Only the modern look draws it: read in the classic look, it waits for a frame that does.
+    r->far_later = look::look_of(picture) == look::Look::classic;
+    if (!r->far_later) r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
   }
   r->probe = ge::brush::make_light_probe(r->scene.map);
   {

@@ -17,6 +17,7 @@
 #include <system_error>
 
 #include "assets/sha256.hpp"
+#include "core/parallel.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 
@@ -79,6 +80,19 @@ std::string pack_digest(std::span<const uint8_t> pack) {
   return sha;
 }
 
+// Whether any folder under the cache root holds a finished textures' or pictures' stage: with none,
+// no pack's folder can, so a game that was never enhanced hashes nothing to find that out.
+bool any_enhanced(const fs::path& base) {
+  std::error_code ec;
+  for (fs::directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
+    if (!it->is_directory(ec)) continue;
+    if (!recorded_key(it->path(), "textures").empty() ||
+        !recorded_key(it->path(), "pictures").empty())
+      return true;
+  }
+  return false;
+}
+
 // Whether the pack's own texture `name` is left to the pack (a liquid, the sky).
 bool left_to_pack(std::string_view name) {
   return name.empty() || name[0] == '*' ||
@@ -95,9 +109,12 @@ fs::path find_cache(std::span<const uint8_t> pack, const fs::path& root) {
 
 fs::path find_cache(std::span<const std::span<const uint8_t>> packs, const fs::path& root) {
   const fs::path base = root.empty() ? default_cache_root() : root;
-  if (base.empty() || packs.empty() || packs[0].empty()) return {};
-  std::vector<std::string> digests;
-  for (const std::span<const uint8_t> p : packs) digests.push_back(pack_digest(p));
+  if (base.empty() || packs.empty() || packs[0].empty() || !any_enhanced(base)) return {};
+  // Each pack's digest on its own worker: a full game's packs are hundreds of megabytes.
+  std::vector<std::string> digests(packs.size());
+  core::parallel_bands(packs.size(), [&](size_t lo, size_t hi) {
+    for (size_t i = lo; i < hi; ++i) digests[i] = pack_digest(packs[i]);
+  });
   const fs::path dir = pack_dir(base, set_key(digests));
   // A cache that holds either the textures or the pictures (a run of one stage alone) is found.
   const bool any = !recorded_key(dir, "textures").empty() || !recorded_key(dir, "pictures").empty();
