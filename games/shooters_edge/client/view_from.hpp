@@ -6,14 +6,19 @@
 // - `r_viewfrom` (never saved) draws the world from that place instead of the player's eye; the
 //   game goes on as it was. With `-hidden` and `screenshot` a script takes the picture without a
 //   window on the screen; the server's `setpos` (a cheat) stands the player there too.
+// - `getpos` prints the same place three ways to paste back: the `setpos` that stands the player
+//   there (the eye, metres), the se-client lab's `--views=` (the player's origin in the map's
+//   units, yaw and pitch as the map's game turns them) and the `r_viewfrom` line.
 //
 // ge:summary The window's view tools: viewfrom prints where you look from, r_viewfrom draws it
-// ge:keywords viewfrom r_viewfrom view-from camera picture screenshot spot repro debug-view
+// ge:keywords getpos setpos viewfrom r_viewfrom view-from camera picture screenshot spot
+// ge:keywords repro debug-view
 // ge:skill shooter render
 // ge:test tests/shooters_edge_view_from_test.cpp
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "console/console.hpp"
 #include "render/view.hpp"
@@ -35,5 +40,8 @@ void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place
 
 // The line `viewfrom` prints for `view` on `place`.
 std::string view_from_line(const ge::render::FrameView& view, const std::string& place);
+
+// The lines `getpos` prints for `view` on `place`: setpos, the lab's views, r_viewfrom.
+std::vector<std::string> getpos_lines(const ge::render::FrameView& view, const std::string& place);
 
 }  // namespace shooters_edge::client

@@ -68,3 +68,21 @@ TEST(the_modes_settings_resize_the_window_and_list_the_table) {
   c.execute("modelist\n");
   CHECK(said.size() == 3 && said[0] == "Mode  0: 300x200" && said[2] == "Mode  2: 900x500 (wide)");
 }
+
+TEST(a_game_loaded_again_moves_no_window) {
+  con::Console c;
+  con::Cvars& v = c.cvars();
+  v.add({.name = "vid_fullscreen", .fallback = "0"});
+  v.add({.name = "vid_geometry", .fallback = "", .kind = con::CvarKind::text});
+  const auto load = [&] {
+    const con::CvarLayer layer(v, "game:test");
+    gc::add_classic_mode_settings(c, {.table = kTable, .fallback_mode = 1});
+  };
+  load();
+  c.execute("vid_geometry 1280x720\n");  // the player's own window
+  v.drop_layer("game:test");             // another game, then this one again
+  load();
+  CHECK(v.find("vid_geometry")->value == "1280x720");
+  c.execute("r_mode 0\n");  // the setting still sizes the window when it is set
+  CHECK(v.find("vid_geometry")->value == "300x200");
+}

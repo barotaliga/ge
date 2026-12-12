@@ -123,35 +123,35 @@ struct GameProfile {
   // limit.
   std::string_view place_range = "500";
   // Its classic look picks every colour of the picture from its palette's 256, as its own drawing
-  // did (client/world_draw.cpp's grade); false, full colour (Quake II's renderer drew the
+  // did (client/world_draw.cpp's grade: Quake's); false, full colour (Quake II's renderer drew the
   // textures' colours times their light with nothing picked).
-  bool palette_look = true;
+  bool palette_look = false;
   // Its model skins' last palette rows (app/classic_models.hpp's kFullbrightFirst up) light
   // themselves, as Quake's colour map keeps them; false, every texel lit as the rest of the skin
   // (Quake II's skins use those rows for blood and rust, which no renderer of it lit by itself).
-  bool skin_fullbrights = true;
+  bool skin_fullbrights = false;
   // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
   // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
-  bool board_frag_boxes = true;
+  bool board_frag_boxes = false;
   // Its rules are its game module's own and its matches its own server's: no program file is
   // looked for, and the window's own server starts no map of it (client/map_load.cpp says so).
   bool module_rules = false;
   // How fast its console slides by default (`scr_conspeed`, client/game_start.hpp), and how much
-  // of that is a whole screen: lines a second of a 200-line screen, or screens a second.
-  std::string_view conspeed = "300";
-  double conspeed_screen = 200;
-  // The model its players are drawn as, by its name in the server's list; "": each player's own
-  // figure under players/ (Quake II's), so a Quake figure in the list is a set piece (classic
-  // remix's bodies, profiles/remix_arsenal.hpp).
-  std::string_view player_model = "progs/player.mdl";
-  // The rulesets its players play under (games/shooters_edge/classic/rulesets.hpp); null:
-  // QuakeWorld's book.
+  // of that is a whole screen: lines a second of a 200-line screen (Quake's 300), or screens a
+  // second.
+  std::string_view conspeed = "3";
+  double conspeed_screen = 1;
+  // The model its players are drawn as, by its name in the server's list (Quake's
+  // `progs/player.mdl`); "": each player's own figure under players/ (Quake II's), so a Quake
+  // figure in the list is a set piece (classic remix's bodies, profiles/remix_arsenal.hpp).
+  std::string_view player_model = "";
+  // The rulesets its players play under (games/shooters_edge/classic/rulesets.hpp); null: none.
   std::span<const ge::console::Ruleset> (*rulesets)() = nullptr;
 };
 
 // The rulesets `g`'s players play under.
 inline std::span<const ge::console::Ruleset> rulesets_of(const GameProfile& g) {
-  return g.rulesets != nullptr ? g.rulesets() : ge::classic::qw_rulesets();
+  return g.rulesets != nullptr ? g.rulesets() : std::span<const ge::console::Ruleset>();
 }
 
 inline constexpr ProgramFile kQ1Multiplayer[] = {{.name = "qwprogs.dat"}, {.name = "progs.dat"}};
@@ -219,7 +219,14 @@ inline constexpr GameProfile kGameProfiles[] = {
      .weapon_groups = kQ1Groups,
      .rules_campaign = false,
      .attract = "demo1 demo2 demo3",
-     .arena_rules = "q1"},
+     .arena_rules = "q1",
+     .palette_look = true,
+     .skin_fullbrights = true,
+     .board_frag_boxes = true,
+     .conspeed = "300",
+     .conspeed_screen = 200,
+     .player_model = "progs/player.mdl",
+     .rulesets = &ge::classic::qw_rulesets},
     // Quake II: the demo's packs have no start map of the full game, so its first map.
     {.id = "q2",
      .multiplayer_programs = kQ2Programs,
