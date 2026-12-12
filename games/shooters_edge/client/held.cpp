@@ -247,6 +247,7 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
   if (p.on_ground && in.place.ground_speed > kWalking) s.stride_s += dt;
   in.place.stride_s = s.stride_s;
   in.place.bob_m = v.eyes.bob;  // the stride's bob, the weapon pushed forward by its share
+  in.quake = true;              // Quake's own view (view/hand.hpp's classic motion)
   stride_sway(v.stride, v.stride_clock, p.velocity, p.dead, t, v.motion, in);
   view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt, v.motion);
   if (hidden) f.drawn = false;
@@ -337,6 +338,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     }
   }
   h.frames_read = s.frames;
+  in.quake = s.format != DemoFormat::q2 && s.format != DemoFormat::q3;
   if (s.format == DemoFormat::q2) {
     ge::shooter::Vec3f angles = s.gun_angles, offset = s.gun_offset;
     sway_between(h.sway, angles, offset, t, settings.lerp);
