@@ -17,6 +17,8 @@
 #include <filesystem>
 #include <numbers>
 #include <sstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/pcx.hpp"
@@ -335,6 +337,35 @@ void prepare_players_xray(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
                    rect);
 }
 
+// Quake III Arena's map cheats on the classic picture's view (Q3FxSwitches), and the eye's
+// cluster and area noted each time they change while r_showcluster asks.
+void classic_view_switches(WorldDraw& f, ba::MaterialView& eye) {
+  const ge::classic::Q3FxSwitches& on = f.picture->q3fx;
+  eye.near_units = std::clamp(on.near_units, 0.001f, 200.0f);
+  eye.no_vis = on.no_vis;
+  eye.no_cull = on.no_cull;
+  eye.no_world = !on.draw_world;
+  eye.no_curves = on.no_curves;
+  if (!on.lock_vis) {
+    f.sight_held = false;
+  } else {
+    if (!f.sight_held) std::copy_n(eye.eye, 3, f.sight_kept);
+    f.sight_held = true;
+    eye.sight_at = f.sight_kept;
+  }
+  const ge::brush::Map& map = f.scene.map;
+  if (!on.show_cluster || map.leaves.empty()) {
+    f.said_cluster = f.said_area = -2;
+    return;
+  }
+  const size_t at = std::min<size_t>(ge::brush::leaf_at(map, eye.eye), map.leaves.size() - 1);
+  const ge::brush::Leaf& leaf = map.leaves[at];
+  if (leaf.cluster == f.said_cluster && leaf.area == f.said_area) return;
+  f.said_cluster = leaf.cluster;
+  f.said_area = leaf.area;
+  f.note = "cluster:" + std::to_string(leaf.cluster) + "  area:" + std::to_string(leaf.area);
+}
+
 // A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
 // as the display showed it, the overlay over it. The player's `gamma` (under 1 brightens) is the
 // display's turned over.
@@ -353,6 +384,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
     eye.models = f.placed_brushes;
   }
   eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
+  classic_view_switches(f, eye);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);

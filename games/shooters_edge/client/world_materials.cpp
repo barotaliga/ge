@@ -21,6 +21,7 @@
 #include "brush/material.hpp"
 #include "brush/material_face.hpp"
 #include "brush/read.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/app/q3_map_places.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
@@ -157,12 +158,23 @@ struct WorldMaterials {
 
 void WorldMaterialsDeleter::operator()(WorldMaterials* w) const { delete w; }
 
+namespace {
+
+// r_inGameVideo 0: a film on a wall holds the first frame it was read with.
+bool films_play(const WorldMaterials& w) {
+  return w.picture == nullptr || w.picture->q3fx.wall_films;
+}
+
+}  // namespace
+
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
-                                std::span<const uint8_t> file, bool classic, float flame_pace) {
+                                std::span<const uint8_t> file, bool classic, float flame_pace,
+                                const ba::MaterialLook& look) {
   bool known = false;
   if (br::family_of(file, &known) != br::Family::v46 || !known) return nullptr;
   MaterialsReadPtr r(new MaterialsRead);
   r->classic = classic;
+  r->look = look;
   // The modern look's pictures are made without the light its played stages add.
   r->pictures = cc::map_textures(files, name, file, r->store, !classic);
   br::MaterialOptions options;
@@ -180,6 +192,17 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
     options.pace_of = [flame_of](const br::Material& m) { return modern_pace(m, flame_of(m)); };
   r->set = cc::open_materials(files, options);
   return r;
+}
+
+ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on) {
+  // The frame is brightened past white by at most two bits; what the map's light asks beyond
+  // that is shifted into its light as it is read, never below none.
+  ba::MaterialLook look;
+  look.display_bits = std::clamp(on.bright_bits, 0, 2);
+  look.light_bits = std::max(0, on.map_bright_bits - look.display_bits);
+  look.light_scale = 1.0f / float(1 << look.display_bits);
+  look.patch_detail = on.curve_error;
+  return look;
 }
 
 const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { return r.pictures; }
@@ -474,7 +497,8 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   } else if (w.portal != nullptr) {
     ba::prepare_bsp_portal(device, *w.portal, staged, nullptr, nullptr, nullptr, nullptr);
   }
-  play_world_films(device, r.over_films, r.over.draw, r.over.scene.look, double(eye.seconds));
+  if (films_play(w))
+    play_world_films(device, r.over_films, r.over.draw, r.over.scene.look, double(eye.seconds));
   ba::prepare_over(device, r.over, from, staged, white_share,
                    w.looks_through ? &w.portal->view.staged : nullptr);
 }
@@ -524,7 +548,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     w.things_meshes = uint32_t(drawn.meshes.size());
     w.things_lights = uint32_t(drawn.lights.size());
   }
-  play_world_films(device, r.films, w.draw, r.scene.look, double(eye.seconds));
+  if (films_play(w)) play_world_films(device, r.films, w.draw, r.scene.look, double(eye.seconds));
   ba::prepare_material_draw(device, w.draw, eye);
   ba::set_material_show(device, w.show, r.look.display_bits, gamma);
 }

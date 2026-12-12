@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <numbers>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 #include "assets/pcx.hpp"
@@ -401,7 +402,8 @@ double after_world_frame(const WorldDraw& w, gr::GpuWatch& watch,
                          ge::console::Console& con, int width, int height) {
   const gr::FrameStats& drawn = w.rec.stats;
   gr::gpu_watch_frame(watch, drawn, wall, con);
-  const double ms = gpu_busy_ms(drawn.passes, drawn.count);  // the drawable wait left out
+  if (!w.note.empty()) con.print(std::exchange(w.note, {}));  // r_showcluster's line
+  const double ms = gpu_busy_ms(drawn.passes, drawn.count);   // the drawable wait left out
   shooters_edge::menu::quality_auto_frame(con, quality, ms, width, height);
   return ms;
 }
