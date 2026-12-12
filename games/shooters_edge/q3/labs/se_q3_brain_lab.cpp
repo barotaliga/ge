@@ -66,7 +66,8 @@ struct Watch {
   double run = 0;
   bool was_alive = false, seen = false;
   sh::Vec3f last;
-  std::string way = "-";  // the last way it took out of a harmless area
+  std::string way = "-";             // the last way it took out of a harmless area
+  std::map<std::string, int> tasks;  // a team game's task, sampled every 8 frames alive
 };
 
 void run(gl::Lab& lab) {
@@ -211,6 +212,12 @@ void run(gl::Lab& lab) {
         for (size_t k = 0; k < kMoods.size(); ++k)
           if (s.brains->minds[static_cast<size_t>(slot)]->mood == kMoods[k].mood) w.moods[k]++;
       if (frame % 8 == 0) w.path.push_back(at);
+      if (frame % 8 == 0 && s.game.set.game_type >= gc::kQ3GameTeam && s.brains &&
+          s.brains->minds[static_cast<size_t>(slot)]) {
+        std::string kind, word;
+        sv::q3_brain_task_line(*s.brains, *s.brains->minds[static_cast<size_t>(slot)], kind, word);
+        w.tasks[kind]++;
+      }
     }
     if (s.game.set.game_type == gc::kQ3GameObelisk && frame % 8 == 0) look_at_obelisks();
   }
@@ -263,6 +270,28 @@ void run(gl::Lab& lab) {
     lab.metric("bot." + name + ".firing", w.firing, "frames");
   }
   lab.table(table);
+  if (teams) {  // the share of its time alive each bot spent at each task
+    std::map<std::string, int> kinds;
+    for (const int slot : seated)
+      for (const auto& [kind, n] : watch[static_cast<size_t>(slot)].tasks) kinds[kind] += n;
+    std::vector<std::string> cols{"bot"};
+    for (const auto& [kind, n] : kinds) cols.push_back(kind);
+    gl::LabTable tasks{"Each bot's time alive by team task", cols, {}};
+    for (const int slot : seated) {
+      const Watch& w = watch[static_cast<size_t>(slot)];
+      int all = 0;
+      for (const auto& [kind, n] : w.tasks) all += n;
+      std::vector<std::string> row{
+          sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name"))};
+      for (const auto& [kind, n] : kinds) {
+        const auto it = w.tasks.find(kind);
+        row.push_back(fixed(all > 0 && it != w.tasks.end() ? 100.0 * it->second / all : 0, 0) +
+                      "%");
+      }
+      tasks.rows.push_back(row);
+    }
+    lab.table(tasks);
+  }
   lab.metric("bots", static_cast<double>(seated.size()), "bots");
   lab.metric("own-minds", minds, "bots");
   lab.metric("score", score, "frags");

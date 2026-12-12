@@ -3,7 +3,8 @@
 // shaded by height, for paths and deaths to be drawn over; a seat's colour on it.
 //
 // ge:summary Quake III Arena labs' maps: the hall or a pack's map, the plan view, seat colours
-// ge:keywords lab q3 hall-folder plan-view match-map pk3 real-map seat-colours floors-from-above pack_reader
+// ge:keywords lab q3 hall-folder plan-view match-map pk3 real-map seat-colours
+// ge:keywords floors-from-above pack_reader
 // ge:skill labs shooter
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #pragma once

@@ -12,7 +12,7 @@
 // server writes, so the two can be set side by side; it is attached whole and held by the digest.
 // The table is a row a match; the chart every player's score over the first match's time.
 //
-// ge:summary Lab: whole Quake III Arena matches played by bots alone on the dedicated server, to the end
+// ge:summary Lab: whole Quake III Arena matches played by bots alone on the dedicated server
 // ge:keywords lab q3 full-match bots-only simulated-match fraglimit timelimit rotation match-log
 // ge:keywords games-log means-of-death se-q3-match
 // ge:skill bots net labs
@@ -269,8 +269,12 @@ void run(gl::Lab& lab) {
   for (size_t i = 0; i < matches.size(); i++) {
     const Match& m = matches[i];
     std::string scores;
-    for (const auto& [score, name] : m.scores)
-      scores += (scores.empty() ? "" : ", ") + name + " " + std::to_string(score);
+    for (const auto& [score, name] : m.scores) {
+      if (!scores.empty()) scores += ", ";
+      scores += name;
+      scores += " ";
+      scores += std::to_string(score);
+    }
     if (!m.teams.empty()) scores = m.teams + "; " + scores;
     const double mins = m.ended_s / 60.0;
     table.rows.push_back(
