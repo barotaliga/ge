@@ -513,6 +513,7 @@ void note_enhance_cache(gl::Lab& lab, const cl::SearchPath& files,
                         const shooters_edge::look::Picture& picture) {
   const std::vector<std::span<const uint8_t>> packs = ge::classic::content::content_packs(files);
   std::vector<std::string> digests;
+  digests.reserve(packs.size());
   for (const std::span<const uint8_t> p : packs) digests.push_back(ge::assets::sha256_hex(p));
   const std::filesystem::path asked =
       packs.empty()
