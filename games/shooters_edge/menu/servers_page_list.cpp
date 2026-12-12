@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_servers_page_test.cpp
 #include "shooters_edge/menu/servers_page.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>

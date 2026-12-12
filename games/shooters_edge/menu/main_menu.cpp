@@ -38,10 +38,6 @@ std::string control_id(size_t i) { return "c" + std::to_string(i); }
 // line (`Host::saves`), and the slot's console line `load s<i>` or `save s<i>`.
 constexpr const char* kSlotPages[][2] = {{"load", "LOAD"}, {"save", "SAVE"}};
 
-// Quake's slots, `s0` to `s11`, on LOAD and SAVE alike.
-constexpr std::array<std::string_view, kSaveSlots> kQuakeSlots = {
-    "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11"};
-
 // A save's line cut to `chars`, the title shortened before the kills are: "the long
 // corridor of doors, kills 4/31" reads "the long c, kills 4/31" in 22.
 std::string slot_text(const std::string& line, size_t chars) {
@@ -279,7 +275,7 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
 
 std::span<const std::string_view> slots_of(const MenuTable& table, bool load) {
   const std::span<const std::string_view> own = load ? table.load_slots : table.save_slots;
-  return own.empty() ? std::span<const std::string_view>(kQuakeSlots) : own;
+  return own;
 }
 
 std::vector<std::string> slot_names(const MenuTable& table) {
@@ -546,7 +542,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop()) page->focus = -1;
   }
   const std::vector<std::string> names = slot_names(table_of(host));
-  const bool quake = table_of(host).empty_slot == kUnusedSlot;  // Quake's own slot pages
+  const size_t chars = table_of(host).slot_chars != 0 ? table_of(host).slot_chars : kSlotChars;
   for (const auto& [id, title] : kSlotPages) {
     ge::ui::Page* page = menu.page(id);
     if (page == nullptr) continue;
@@ -562,9 +558,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       const size_t i = static_cast<size_t>(at - names.begin());
       const std::string line = i < host.saves.size() ? host.saves[i] : std::string();
       it.text = line.empty() ? std::string(table_of(host).empty_slot)
-                             : slot_text(line, !hide_back ? kSlotCharsModern
-                                               : quake    ? kSlotCharsQuake
-                                                          : kSlotChars);
+                             : slot_text(line, !hide_back ? kSlotCharsModern : chars);
       it.disabled = !known || (load && line.empty());
     }
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop()) page->focus = -1;

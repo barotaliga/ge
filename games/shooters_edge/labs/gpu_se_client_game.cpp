@@ -370,7 +370,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     if (remix.figure != nullptr) looks[k].all_figures = remix.figure->folder;
   }
   const std::string before = lab.arg("before");
-  con[0].execute(before.empty() ? "r_look classic" : before);
+  // `--light-match` holds the modern look to the game as it first looked (r_quality 0: the
+  // pack's own textures): `r_look classic` alone keeps the cache's enhanced textures, which are
+  // filtered, so the classic look leaves the software renderer's light for the 3D card's (dm2's
+  // big room nearly twice as bright).
+  const bool matching = lab.arg_num("light-match") > 0;
+  con[0].execute(!before.empty() ? before : matching ? "r_quality 0" : "r_look classic");
   // `--ruleset=<name>`: the right side under that competition ruleset
   // (shooters_edge/classic/rulesets.hpp), chosen before the cvars, so a held one refuses them as
   // the console would.
