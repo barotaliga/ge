@@ -12,6 +12,8 @@
 #include <fstream>
 #include <iterator>
 #include <numeric>
+#include <string>
+#include <string_view>
 
 #include "brush/anim.hpp"
 #include "brush/app/bsp_flames.hpp"
@@ -46,6 +48,20 @@ Kind kind_of(Liquid l) {
       break;
   }
   return kWarp;  // another warped surface: drawn as it is
+}
+
+// Whether a texture's name says a hard face, stone or metal: any name but a soft material's.
+// The classic maps' faces are nearly all stone and metal under names of their own (`sfloor4_2`,
+// `met5_1`, `tech01_1`), so the soft ones are the ones named.
+bool hard_by_name(const std::string& name) {
+  static constexpr std::array<std::string_view, 13> kSoft = {
+      "ground", "dirt", "mud",  "earth", "soil",  "gravel", "sand",
+      "grass",  "lawn", "leaf", "wood",  "plank", "crate"};
+  std::string low = name;
+  for (char& c : low) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+  for (const std::string_view w : kSoft)
+    if (low.find(w) != std::string::npos) return false;
+  return true;
 }
 
 }  // namespace
@@ -114,6 +130,8 @@ void lay_vertices(Loading& L) {
   const std::vector<Placed>& placed = L.placed;
   const std::vector<uint32_t>& scale_of = L.scale_of;
   const std::vector<bool>& shines_of = L.shines_of;
+  std::vector<bool> hard_of(m.textures.size());
+  for (size_t t = 0; t < m.textures.size(); ++t) hard_of[t] = hard_by_name(m.textures[t].name);
   const std::vector<LmPlace>& lm_at = L.lm_at;
   const bool paged = L.paged;
   const std::vector<uint32_t>& first_block = L.first_block;
@@ -272,6 +290,10 @@ void lay_vertices(Loading& L) {
       }
       d.anim = anim_of[sf.texture] | (sf.flowing && kind != kSky ? kAnimFlowing : 0u);
       s.vertices.push_back(d);
+      if (kind == kSolid && size_t(sf.texture) < hard_of.size() && hard_of[size_t(sf.texture)]) {
+        s.marks.resize(s.vertices.size(), 0);
+        s.marks.back() |= kKindPolished;
+      }
       if (shines_of[sf.texture] && kind == kSolid) {
         const MapPicture& pic = mips[sf.texture];
         const uint32_t r = reflection_of[sf.texture];
@@ -282,7 +304,7 @@ void lay_vertices(Loading& L) {
         else
           mark |= kKindShines;
         s.marks.resize(s.vertices.size(), 0);
-        s.marks.back() = mark;
+        s.marks.back() |= mark;
       }
       if (model_of[si] == 0) {
         for (int k = 0; k < 3; ++k)
