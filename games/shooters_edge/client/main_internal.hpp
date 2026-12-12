@@ -251,6 +251,7 @@ struct ContentRow {
 
 // The window's first state (declared before its GPU device, so it outlives it), owned by run_main
 // and read by the frame's stages: each a default or a constant to begin with.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields by subject
 struct MainEarly {
   // The console: its lines on the terminal and in its scrollback; the client's commands.
   ge::console::Console console;
@@ -311,6 +312,7 @@ struct MainEarly {
 
 // The window's later state (declared after its GPU device), owned by run_main and read by the
 // frame's stages: each a default or a constant to begin with.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields by subject
 struct MainLate {
   ge::gpu::Surface surface;  // vid_hdr on an HDR display: a 16-bit float swap chain
   double frame_gpu_ms = 0;
@@ -362,7 +364,7 @@ struct MainLate {
   // to watch one; anything else asked for (a map, a game joined, a demo picked) stops them.
   bool attract = false;        // the demo playing is one of them
   bool attract_asked = false;  // one was asked for and has not started yet
-  size_t attract_next = 0;    // the next one's place in the list
+  size_t attract_next = 0;     // the next one's place in the list
   bool attract_waits = false;  // one ended under the menu: the next once the menu closes
   // The last frame stays until the world is the demo's level; the console waits for `demo_shown`.
   bool demo_world = false;
