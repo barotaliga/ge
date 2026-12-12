@@ -1,0 +1,320 @@
+// The world read off the thread of the window (world_draw.hpp): the map's scene, its sky box and
+// night, its grade and light probe, the rays' faces, its materials, models and far land.
+//
+// ge:summary The world read behind the window: scene, sky box, grade, probe, materials, models
+// ge:keywords world-draw read_world sky-box far-land light-probe
+// ge:skill render brush shooter
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/xray.hpp"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <numbers>
+#include <sstream>
+#include <vector>
+
+#include "assets/pcx.hpp"
+#include "brush/app/bsp_draw.hpp"
+#include "brush/app/bsp_fog.hpp"
+#include "brush/app/bsp_sky.hpp"
+#include "brush/app/bsp_views.hpp"
+#include "brush/app/draw_data.hpp"
+#include "brush/app/sky_box.hpp"
+#include "brush/app/world_rays.hpp"
+#include "brush/light_probe.hpp"
+#include "brush/map.hpp"
+#include "brush/survey.hpp"
+#include "camera/pose.hpp"
+#include "core/output.hpp"
+#include "prof/zones.hpp"
+#include "render/ao.hpp"
+#include "render/beams.hpp"
+#include "render/bloom.hpp"
+#include "render/clouds.hpp"
+#include "render/explosions.hpp"
+#include "render/far_land.hpp"
+#include "render/frame.hpp"
+#include "render/haze.hpp"
+#include "render/mirror.hpp"
+#include "render/particles.hpp"
+#include "render/post.hpp"
+#include "render/sky.hpp"
+#include "render/taa.hpp"
+#include "render/ui_pass.hpp"
+#include "render/viewmodel.hpp"
+#include "render/xray.hpp"
+#include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/client/burning.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/gpu_busy.hpp"
+#include "shooters_edge/client/picture_files.hpp"
+#include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/world_draw_internal.hpp"
+#include "shooters_edge/client/world_extras.hpp"
+#include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
+#include "viewmodel/light.hpp"
+
+namespace shooters_edge::client {
+
+namespace ba = ge::brush::app;
+namespace sv = shooters_edge::server;
+namespace gr = ge::render;
+
+using namespace detail::world_draw;
+
+namespace {
+
+// The pack's textures as classic-enhance left them in its cache (`user` the pack's cache folder):
+// upscaled, with their glow; the map's own where the cache has none.
+bool from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
+                std::span<const uint8_t> /*indexed*/, std::span<const uint8_t> /*palette*/,
+                std::vector<uint8_t>* rgba) {
+  return ge::classic::cached_texture(*static_cast<const std::filesystem::path*>(user), name, w, h,
+                                     rgba);
+}
+
+// Their relief (normal, height, roughness) beside them, for the modern look to light them by.
+bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
+                        std::vector<uint8_t>* rgba) {
+  return ge::classic::cached_surface(*static_cast<const std::filesystem::path*>(user), name, w, h,
+                                     rgba);
+}
+
+// THE MAP'S OWN SKY BOX: the one `sky` typed for this map (shooters_edge/classic/sky_typed.hpp,
+// turned as typed), else `r_skyname`, else the worldspawn's `sky` (or `_sky`, or `skyname`), names
+// six pictures (files.hpp's `sky_box_files`), read and built into the scene's box
+// (brush/app/sky_box.hpp), drawn where the pack's sky is drawn. A box with a picture missing or
+// unreadable is not drawn: the sky texture's layers are, with a status line saying why. A Quake II
+// map's sky is the one its server sends (`q2_sky`: the world's `sky`, else the server's own),
+// turned by its `skyaxis` and `skyrotate`. A map in a sky group (`skygroup`,
+// shooters_edge/classic/content/map_groups.hpp) draws the box named after its group in place of any
+// other.
+void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba::Scene& scene,
+                  const look::Picture& picture, std::string_view map) {
+  const bool typed = picture.sky_typed.for_map(map);
+  std::string name = typed ? picture.sky_typed.name : picture.sky_name;
+  if (scene.map.family == ge::brush::Family::v38) {
+    std::string sky, sky_axis, sky_rotate;
+    for (const ClientModule* m : client_modules())
+      if (m->map_sky != nullptr && m->map_sky(scene.map, sky, sky_axis, sky_rotate)) break;
+    if (name.empty()) name = sky;
+    std::istringstream axis(sky_axis);
+    for (double& a : scene.sky_axis)
+      if (!(axis >> a)) a = 0;
+    scene.sky_rotate = std::strtod(sky_rotate.c_str(), nullptr);
+  }
+  if (name.empty() && !scene.map.entities.empty()) {
+    const ge::brush::Entity& world = scene.map.entities[0];
+    name = world.get("sky");
+    if (name.empty()) name = world.get("_sky");
+    if (name.empty()) name = world.get("skyname");
+  }
+  if (typed) {
+    std::copy(picture.sky_typed.axis.begin(), picture.sky_typed.axis.end(), scene.sky_axis);
+    scene.sky_rotate = picture.sky_typed.rotate;
+  }
+  if (files.groups && !typed)
+    if (std::string group = ge::classic::content::group_of(files.groups->skies, map);
+        !group.empty())
+      name = std::move(group);
+  if (name.empty()) return;
+  GE_ZONE("world.sky_box");
+  SkyBoxFiles found;
+  std::string missing;
+  if (!sky_box_files(files, name, &found, &missing)) {
+    ge::core::output::status("shooters_edge: the sky box " + name + " has no " + missing +
+                             " picture under env/ or gfx/env/; the map's sky is drawn");
+    return;
+  }
+  std::array<ge::assets::Image, 6> pictures;
+  for (size_t i = 0; i < 6; ++i) {
+    const std::string& at = found.paths[i];
+    const std::span<const uint8_t> bytes = found.bytes[i];
+    std::string why;
+    std::optional<ge::assets::Image> img = decode_picture(bytes, at, palette, &why);
+    if (!img || img->width <= 0 || img->height <= 0) {
+      std::string line = "shooters_edge: " + at + " did not read";
+      if (!why.empty()) line.append(" (").append(why).append(")");
+      ge::core::output::status(line + "; the map's sky is drawn");
+      return;
+    }
+    pictures[i] = std::move(*img);
+  }
+  std::string why;
+  if (!ba::build_sky_box(pictures, &scene, &why)) {
+    ge::core::output::status("shooters_edge: " + why + "; the map's sky is drawn");
+    return;
+  }
+  ge::core::output::status("shooters_edge: the sky box " + name + " from " + found.paths[0] +
+                           " and its five fellows");
+}
+
+}  // namespace
+
+void WorldReadDeleter::operator()(WorldRead* r) const { delete r; }
+
+WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const look::Picture& picture,
+                        const ModelLoad& models, std::string& error, const GameAdapter& game) {
+  GE_ZONE("world.read");
+  WorldReadPtr r(new WorldRead);
+  r->picture = picture;
+  r->classic_grade = look::palette_grade({});
+  if (!map.from_file) return r;
+  std::vector<uint8_t> store;
+  const ge::classic::content::Profile& content = profiles::content_of(*game.game);
+  std::span<const uint8_t> palette = game_palette(files, store, content);
+  std::vector<uint8_t> grey;
+  if (palette.size() < 768) {  // no palette in the packs: a grey ramp, so the map still shows
+    grey.resize(768);
+    for (size_t i = 0; i < 768; i++) grey[i] = static_cast<uint8_t>(i / 3);
+    palette = grey;
+    ge::core::output::status("shooters_edge: no palette in " + std::string(content.palette) +
+                             " in the game's files; drawing grey");
+  }
+  const std::vector<uint8_t> palette_copy(palette.begin(), palette.end());
+  // Another game's map (classic remix): its textures and sky in its own game's palette, the
+  // played game's models in the played game's.
+  std::vector<uint8_t> map_palette = palette_copy;
+  if (const ge::classic::content::Profile* from = ge::classic::content::find_profile(map.from_game);
+      from != nullptr && !map.from_game.empty()) {
+    std::vector<uint8_t> other_store;
+    const std::span<const uint8_t> other = game_palette(files, other_store, *from);
+    if (other.size() >= 768) map_palette.assign(other.begin(), other.end());
+  }
+  if (grey.empty() && game.game->palette_look) r->grade_palette = palette_copy;
+  r->classic_grade = look::palette_grade(r->grade_palette);  // a search of the palette: on here
+  // The enhanced cache, when this pack's were enhanced (the in-game menu's ENHANCE): keyed by the
+  // packs' bytes, looked up once for the textures, the rebake and the skins.
+  const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
+  const std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
+  // r_textures_upscale: the enhanced textures.
+  ba::TextureSource source;
+  if (picture.ce.textures && !cache.empty()) {
+    source.replace = from_cache;
+    source.surface = surface_from_cache;
+    source.user = const_cast<std::filesystem::path*>(&cache);
+    ge::core::output::status("shooters_edge: the enhanced textures from " + cache.string());
+  }
+  // The map's textures as the game's adapter reads them.
+  std::vector<uint8_t> picture_store;
+  // Another game's map (classic remix) reads its textures as its own game stores them.
+  const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
+  // A 46 map's come by its materials, made for the look the world is read in.
+  r->materials =
+      read_materials(files, map.name, map.file, look::look_of(picture) == look::Look::classic,
+                     picture.q3fx.flame_pace);
+  const std::vector<ge::brush::MapPicture> pictures =
+      r->materials ? std::vector<ge::brush::MapPicture>{}
+                   : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
+  source.pictures = r->materials ? &materials_pictures(*r->materials) : &pictures;
+  // The 3D-card renderers' own mips beside the map's, for `vid_ref gl`.
+  {
+    const ge::classic::content::Profile* from =
+        map.from_game.empty() ? nullptr : ge::classic::content::find_profile(map.from_game);
+    source.box_gamma = (from != nullptr ? *from : content).gl_gamma;
+    source.warp_grid = (from != nullptr ? *from : content).gl_warp_grid;
+    source.warp_centre = (from != nullptr ? *from : content).gl_warp_centre;
+    source.warp_reach = (from != nullptr ? *from : content).gl_warp_reach;
+  }
+  source.lamps =
+      picture.ce.glow;  // r_glow: a lamp's bright texels glow (Quake II's surface lights)
+  // The map's coloured light, a .lit file beside it or in lits/, over the light it carries.
+  std::vector<uint8_t> lit_store;
+  std::string lit_path, lit_refused;
+  const std::span<const uint8_t> lit = picture.load_lit
+                                           ? map_lit(files, map.name, lit_store, &lit_path, content)
+                                           : std::span<const uint8_t>{};
+  ba::Pack pack;  // the map file alone, as the scene reader takes it
+  pack.bytes = map.file;
+  pack.files.push_back({"maps/" + map.name + ".bsp", 0, static_cast<uint32_t>(map.file.size())});
+  if (!ba::load_scene(pack, pack.files[0].name, map_palette, &r->scene, &error, source, lit,
+                      &lit_refused)) {
+    error = "the map " + map.name + " cannot be drawn: " + error;
+    return nullptr;
+  }
+  if (!lit.empty()) {
+    ge::core::output::status(
+        lit_refused.empty()
+            ? "shooters_edge: the coloured light of " + map.name + " from " + lit_path
+            : "shooters_edge: " + lit_path + " was made for another build of " + map.name +
+                  "; drawn with the map's own light");
+  }
+  // The software look's colourmap: the map's own game's (a remixed map keeps its game's shades).
+  {
+    const ge::classic::content::Profile* map_content =
+        ge::classic::content::find_profile(map.from_game);
+    if (map_content == nullptr || map.from_game.empty()) map_content = &content;
+    ba::set_colormap(r->scene, ge::classic::content::game_colormap(files, *map_content),
+                     map_palette);
+  }
+  read_sky_box(files, map_palette, r->scene, picture, map.name);
+  // r_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
+  // adds its bounce under the live lights (look.cpp).
+  if (picture.ce.rebake && !cache.empty()) {
+    ge::brush::Rebaked baked;
+    if (ge::classic::cached_rebake(cache, map.name, r->scene.map.vertices.size(), &baked)) {
+      ba::attach_rebake(r->scene, std::move(baked));
+      ge::core::output::status("shooters_edge: the rebaked light of " + map.name + " from " +
+                               cache.string());
+    }
+  }
+  r->has_map = true;
+  // A Quake II map's sky is its box: our sky's style is picked by what the box shows.
+  if (r->scene.map.family == ge::brush::Family::v38 && r->scene.sky_box_face > 0)
+    r->scene.sky_colours = ba::sky_box_colours(r->scene);
+  r->sky = ba::pick_sky(r->scene.sky_colours, map.name);
+  r->night = r->sky;
+  ba::night_over(r->night, map.name);
+  r->dark = ba::dark_sky(r->sky);
+  r->top_y = r->scene.maxs[1];
+  // The loaded game's own things in the classic picture: its module's, found by its adapter.
+  MakeThings make_things = nullptr;
+  for (const ClientModule* m : client_modules()) {
+    // By the game it plays, not by address: the window reads with its own copy of the adapter.
+    if (m->adapter != nullptr && m->adapter().game == game.game) {
+      make_things = fx_of(m->id).make_things;
+    }
+  }
+  if (r->materials &&
+      !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error, make_things,
+                            models.figures, models.listed.empty() ? models.names : models.listed)) {
+    error = "the map " + map.name + " cannot be drawn by its materials: " + error;
+    return nullptr;
+  }
+  bool known = true;
+  r->far_kind = ba::far_land_for(r->sky, map.name, picture.far_land, &known);
+  if (!known) {
+    ge::core::output::status("shooters_edge: r_farland " + picture.far_land +
+                             " names no far land; next: set it to auto, off or a kind its help "
+                             "lists");
+  }
+  if (r->far_kind != nullptr) {
+    GE_ZONE("world.far_land");
+    r->far_site = ba::far_site_of(r->scene, map.name);
+    r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
+  }
+  r->probe = ge::brush::make_light_probe(r->scene.map);
+  {
+    GE_ZONE("world.rays");
+    r->trace = ba::world_trace(r->scene.map);
+  }
+  // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
+  ModelLoad load = models;
+  if (picture.ce.models) load.cache = cache;
+  r->models = read_models(files, palette_copy, r->scene.map, load, game);
+  return r;
+}
+
+}  // namespace shooters_edge::client
