@@ -780,8 +780,16 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       sh::MoveCmd cmd;
       cmd.msec = 13;
       cmd.angles = {p.pitch, p.yaw, 0};
+      // `--swim=vx,vy,vz` (units/s): the player carried at that speed from the view's place through
+      // the film (a swimmer's wake, a wader's ripples), the aim held.
+      float swim[3] = {0, 0, 0};
+      ge::render::FrameView watch_view;
+      std::sscanf(lab.arg("swim").c_str(), "%f,%f,%f", &swim[0], &swim[1], &swim[2]);
       for (int i = 0; i < std::max(fire + 40, fire_film); i++) {
-        if (p.moved) player.origin = {p.at[0], p.at[1], p.at[2]};
+        if (p.moved) {
+          const float s = float(i) * 0.013f;
+          player.origin = {p.at[0] + swim[0] * s, p.at[1] + swim[1] * s, p.at[2] + swim[2] * s};
+        }
         player.velocity = {};
         cmd.buttons = i < fire ? 1 : 0;
         cl::listen_frame(l, cmd);
@@ -806,6 +814,17 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         if (i < fire_film && i % 2 == 0) {
           ge::render::FrameView on = cl::frame_view(l, shown, 0, t, 0);
           on.shift_y = 0;
+          // `--watch=<units>`: the camera held where the film's first frame stood, raised this
+          // far, so the player is seen moving off from it (the wake behind a swimmer).
+          if (!lab.arg("watch").empty()) {
+            if (shot_film.empty()) {
+              watch_view = on;
+              watch_view.eye[1] += lab.arg_num("watch") * 0.025;
+            }
+            const double time_s = on.time_s;
+            on = watch_view;
+            on.time_s = time_s;
+          }
           cl::draw_world(*device, *world[1], on, fx, in_hand && hand.drawn ? &hand : nullptr, 0.026,
                          {}, out.view);
           const ge::gpu::Image fi = ge::gpu::read_now(*device, out);

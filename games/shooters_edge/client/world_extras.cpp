@@ -13,14 +13,17 @@
 #include "brush/app/bsp_liquids.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/survey.hpp"
+#include "core/prng.hpp"
 #include "render/flame.hpp"
 #include "render/liquid.hpp"
 #include "render/liquid_wade.hpp"
 #include "render/underwater.hpp"
 #include "render/water.hpp"
+#include "render/water_stream.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "water/entry.hpp"
 #include "water/float.hpp"
 
 namespace shooters_edge::client {
@@ -71,6 +74,26 @@ struct WorldExtras {
     uint32_t seed = 0;
   };
   std::vector<Splash> splashes;  // this frame's, thrown by extras_births
+  // The figures last seen by the water (swim_extras): where, whether their feet were in it, and
+  // the trail of rings their strokes leave.
+  struct Swim {
+    int entity = 0;
+    double c[3] = {0, 0, 0};  // the box's centre, m
+    double t = 0;             // s: when
+    bool wet = false;         // its lowest point under a water body's level
+    bool seen = false;
+    double still = -1e300;  // s: the last ring treading water set off
+    ge::water::Trail trail;
+  };
+  std::vector<Swim> swims;
+  // Bodies through the water's surface: their crown (thrown by extras_births the frame after)
+  // and their jet when the crater closes.
+  struct Plunge {
+    ge::water::Entry entry;
+    uint32_t seed = 0;
+    bool crowned = false;
+  };
+  std::vector<Plunge> plunges;
   // The water bodies a round set a ring off on this frame (slot, world index): their rings sent
   // to the draw as the frame is prepared.
   std::vector<std::pair<int, int>> rung;
@@ -164,6 +187,23 @@ void dress_switches(const ge::classic::Switches& on, ba::Options& options) {
   options.warped_lava = !on.lava;
 }
 
+namespace {
+
+// Whether the eye stands over a drawn pool's level within its waterline band (render/water.hpp's
+// kWaterlineBand, and a little more for the frame's move), in the pool's plan.
+bool at_waterline(const WorldExtras& x, const double eye[3]) {
+  for (const gr::Water::Slot& s : x.water.bodies) {
+    const double level = s.staged.info[0];
+    if (s.hidden || eye[1] < level || eye[1] > level + gr::kWaterlineBand + 0.25) continue;
+    if (eye[0] >= s.staged.box[0] && eye[0] <= s.staged.box[2] && eye[2] >= s.staged.box[1] &&
+        eye[2] <= s.staged.box[3])
+      return true;
+  }
+  return false;
+}
+
+}  // namespace
+
 void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& options) {
   const ge::classic::Switches& on = *x.on;
   const bool v2 = options.mode == ba::Mode::v2;
@@ -173,9 +213,15 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
   x.fire_look.pace = options.fire_pace;
   for (double& a : x.fire_look.air) a = 0;
   if (on.wind) ba::wind_air(*x.air, view.time_s, x.fire_look.air);
-  // Under the water (last frame's eye) the room over the surface must be drawn for the view up
-  // through it, and a map's visibility is often worked out with the liquids opaque.
-  if (v2 && on.water && x.water.eye_under >= 0) options.pvs = false;
+  // A map's visibility is often worked out with the liquids opaque, so from either side of a
+  // surface the leaves past it are not in the eye's set: under the water the room over it must be
+  // drawn for the view up, and an eye over a level but within its waterline band shows the water
+  // under the line through the lens, the pool's walls and floor with it (culled, the frame showed
+  // the map's far rooms from behind through the pool, a white flash on surfacing). This frame's
+  // eye, not the last one's, so the frame the eye crosses the level is drawn whole too.
+  if (v2 && on.water && x.scene &&
+      (ba::eye_water_body(x.scene->map, x.world, view.eye) >= 0 || at_waterline(x, view.eye)))
+    options.pvs = false;
 }
 
 // The body the water's views are drawn for this frame: with the eye in the water, the nearest
@@ -290,6 +336,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     gr::set_water_views(d, x.water, x.handed);
   }
   gr::set_water_up_view(x.water, handed.up_view_proj);
+  std::sort(x.rung.begin(), x.rung.end());
+  x.rung.erase(std::unique(x.rung.begin(), x.rung.end()), x.rung.end());
   for (const auto& [ring_slot, ring_body] : x.rung) {
     // Rings outlive their frame: older ones fade on the water's own clock (Wakes::life).
     if (ring_slot < static_cast<int>(x.water.bodies.size()))
@@ -385,15 +433,182 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* s
   gr::wade_liquids(x.liquids, x.wading, x.waders, t_s, on);
 }
 
+namespace {
+
+// A pool is often several bodies side by side, its surface one level: how far round a ring the
+// other bodies take it, m; and how near their levels lie to be one surface.
+constexpr double kRingReachM = 4, kSameLevelM = 0.05;
+
+// `ring` on its body and on every water body of the same surface within kRingReachM (the world's
+// index for its rings, the slot for its draw), so it runs on across the pool's seams.
+void ring_across(WorldExtras& x, const ge::water::Ring& ring) {
+  const auto& bodies = x.world.world.bodies;
+  if (ring.body < 0 || size_t(ring.body) >= bodies.size()) return;
+  const double level = bodies[size_t(ring.body)].level;
+  int slot = 0;
+  for (size_t i = 0; i < bodies.size() && slot < gr::kWaterBodies; ++i) {
+    if (x.world.kinds[i] != ba::kWater) continue;
+    const ge::water::Body& b = bodies[i];
+    const bool near = ring.x >= b.box[0] - kRingReachM && ring.x <= b.box[2] + kRingReachM &&
+                      ring.z >= b.box[1] - kRingReachM && ring.z <= b.box[3] + kRingReachM;
+    if (near && std::abs(b.level - level) <= kSameLevelM) {
+      ge::water::Ring r = ring;
+      r.body = int(i);
+      ge::water::emit_ring(x.world.world.wakes, r);
+      x.rung.push_back({slot, int(i)});
+    }
+    ++slot;
+  }
+}
+
+// The drawn water body (world index) whose box holds (`x`, `z`) and whose level lies between `lo`
+// and `hi` (m, a figure's feet and head, a little past both), the nearest the middle; -1 none.
+int water_round(const WorldExtras& x, double px, double pz, double lo, double hi) {
+  const auto& bodies = x.world.world.bodies;
+  int best = -1;
+  double best_d = 1e300;
+  int slot = 0;
+  for (size_t i = 0; i < bodies.size(); ++i) {
+    if (x.world.kinds[i] != ba::kWater) continue;
+    const bool drawn = slot < int(x.water.bodies.size()) && !x.water.bodies[size_t(slot)].hidden;
+    ++slot;
+    const ge::water::Body& b = bodies[i];
+    if (!drawn || px < b.box[0] || px > b.box[2] || pz < b.box[1] || pz > b.box[3]) continue;
+    if (b.level < lo - 0.1 || b.level > hi + 0.3) continue;
+    const double d = std::abs(b.level - 0.5 * (lo + hi));
+    if (d < best_d) {
+      best_d = d;
+      best = int(i);
+    }
+  }
+  return best;
+}
+
+}  // namespace
+
+bool extras_water_near(const void* p, const double at[3]) {
+  // A figure's origin within this of a water body's box and level, m: a tall one's feet reach it.
+  constexpr double kNearM = 3;
+  const WorldExtras& x = *static_cast<const WorldExtras*>(p);
+  if (!x.on->water) return false;
+  const auto& bodies = x.world.world.bodies;
+  for (size_t i = 0; i < bodies.size(); ++i) {
+    if (x.world.kinds[i] != ba::kWater) continue;
+    const ge::water::Body& b = bodies[i];
+    if (at[0] >= b.box[0] - kNearM && at[0] <= b.box[2] + kNearM && at[2] >= b.box[1] - kNearM &&
+        at[2] <= b.box[3] + kNearM && std::abs(at[1] - b.level) <= kNearM)
+      return true;
+  }
+  return false;
+}
+
+void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s) {
+  // A person in his gear: about as dense as the water (entry.hpp's player). Any other figure (a
+  // monster, a gib, a limp body) by its box: a body fills about a third of the box round it.
+  constexpr double kPersonKg = 90, kPersonM3 = 0.088, kFill = 0.35, kWaterKg = 1000;
+  // A figure moved further than this in a frame went somewhere else (a teleport, a respawn), m;
+  // and a frame longer than this is no measure of its speed, s.
+  constexpr double kJumpM = 3, kLongestS = 0.5;
+  // Coming out, the body must be rising this fast (m/s): wading out of a pool's edge steps out
+  // slowly and drips, it does not splash.
+  constexpr double kRiseMs = 0.8;
+  // The rings a swimmer's strokes leave last this long (the shots' are 2.5 s): a wake behind him
+  // across a pool, gone before the pool fills with them. Treading water, a ring this often and
+  // this large.
+  constexpr double kStrokeLifeS = 8, kTreadS = 0.9, kTreadM3 = 0.002, kTreadLifeS = 4;
+  // A head this far under the surface still lifts it, m: a swimmer just under it.
+  constexpr double kUnderReachM = 0.3;
+  for (auto& w : x.swims) w.seen = false;
+  if (!x.on->water) {
+    x.swims.clear();
+    return;
+  }
+  for (const FigureBox& f : figures) {
+    const double c[3] = {0.5 * (f.lo[0] + f.hi[0]), 0.5 * (f.lo[1] + f.hi[1]),
+                         0.5 * (f.lo[2] + f.hi[2])};
+    const int body = water_round(x, c[0], c[2], f.lo[1], f.hi[1]);
+    auto k = std::find_if(x.swims.begin(), x.swims.end(),
+                          [&](const WorldExtras::Swim& w) { return w.entity == f.entity; });
+    const double level = body >= 0 ? x.world.world.bodies[size_t(body)].level : -1e300;
+    const bool wet = body >= 0 && f.lo[1] < level;
+    if (k == x.swims.end()) {
+      WorldExtras::Swim w;
+      w.entity = f.entity;
+      std::copy(c, c + 3, w.c);
+      w.t = t_s;
+      w.wet = wet;
+      w.seen = true;
+      x.swims.push_back(w);
+      continue;
+    }
+    WorldExtras::Swim& w = *k;
+    w.seen = true;
+    const double dt = t_s - w.t;
+    const double v[3] = {(c[0] - w.c[0]) / std::max(dt, 1e-3), (c[1] - w.c[1]) / std::max(dt, 1e-3),
+                         (c[2] - w.c[2]) / std::max(dt, 1e-3)};
+    const double moved = std::hypot(c[0] - w.c[0], c[1] - w.c[1], c[2] - w.c[2]);
+    const bool was = w.wet;
+    std::copy(c, c + 3, w.c);
+    w.t = t_s;
+    w.wet = wet;
+    if (dt <= 0 || dt > kLongestS || moved > kJumpM) {
+      w.trail = {};
+      continue;
+    }
+    if (body < 0) continue;
+    const double across[2] = {f.hi[0] - f.lo[0], f.hi[2] - f.lo[2]};
+    const double box_m3 = across[0] * across[1] * double(f.hi[1] - f.lo[1]);
+    ge::water::Entrant e{.mass = f.player ? kPersonKg : kFill * box_m3 * kWaterKg,
+                         .volume = f.player ? kPersonM3 : kFill * box_m3,
+                         .footprint = 0.5 * across[0] * across[1],
+                         .x = c[0],
+                         .y = level,
+                         .z = c[2],
+                         .vx = v[0],
+                         .vy = v[1],
+                         .vz = v[2]};
+    // Its feet through the surface: going in, a crater, its ring and the crown; coming up out of
+    // it fast (a jump out, a limp body tossed), a ring and a curtain of drops.
+    if (wet != was && (wet || v[1] > kRiseMs)) {
+      e.leaving = !wet;
+      const ge::water::Entry entry = ge::water::entry_of(e, body, t_s);
+      if (entry.ring.volume > 0) ring_across(x, entry.ring);
+      x.plunges.push_back({entry, uint32_t(f.entity) * 2654435761u ^ uint32_t(t_s * 1000), false});
+      continue;
+    }
+    // In it with the head at or over the surface: the strokes' wake while moving, a small ring
+    // now and then treading water.
+    if (!wet || f.hi[1] < level - kUnderReachM) continue;
+    ge::water::Wakes strokes;
+    strokes.shortest = x.world.world.wakes.shortest;
+    const double length = std::max(across[0], across[1]), beam = std::min(across[0], across[1]);
+    const double draught = std::clamp(level - double(f.lo[1]), 0.05, 0.6);
+    ge::water::wake_trail(strokes, w.trail, body, c[0], c[2], v[0], v[2], length, beam, draught,
+                          t_s);
+    for (ge::water::Ring r : strokes.rings) {
+      r.life = kStrokeLifeS;
+      ring_across(x, r);
+    }
+    if (strokes.rings.empty() && std::hypot(v[0], v[2]) < 0.3 && t_s - w.still > kTreadS) {
+      w.still = t_s;
+      ring_across(x, {.x = c[0],
+                      .z = c[2],
+                      .t0 = t_s,
+                      .volume = kTreadM3 * std::min(1.0, e.volume / kPersonM3),
+                      .size = 0.5 * beam,
+                      .body = body,
+                      .life = kTreadLifeS});
+    }
+  }
+  std::erase_if(x.swims, [](const WorldExtras::Swim& w) { return !w.seen; });
+}
+
 void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
   // A round is a small, fast body: a crater in lava and slime; on water a ring the size of a
   // pellet's splash that dies within a few seconds, so it ripples the water round it and eases
   // out long before it reaches across a pool (water/wake.hpp: the ring's own life).
   constexpr double kRingM = 0.06, kRingSpeed = 6, kRingStrength = 1, kRingLifeS = 2.5,
                    kCraterStrength = 0.6;
-  // How far round the hit a pool's other bodies take its ring (a map's pool is often several
-  // bodies side by side, its surface one level), m; and how near their levels lie to be one.
-  constexpr double kRingReachM = 4, kSameLevelM = 0.05;
   for (const LiquidHit& h : hits) {
     if (h.lava || h.slime) {
       const bool shown = h.lava ? x.on->lava : x.on->slime;
@@ -422,23 +637,12 @@ void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
       }
     }
     if (best < 0) continue;
-    // The ring on that body and on every body of the same surface within its reach (the world's
-    // index for its rings, the slot for its draw), so it runs on across the pool's seams.
-    const double level = x.world.world.bodies[size_t(best)].level;
+    // The ring on that body and on every body of the same surface within its reach.
     const ge::water::Splash sp{
         .x = h.at[0], .y = h.at[1], .z = h.at[2], .speed = kRingSpeed, .size = kRingM};
-    int slot = 0;
-    for (size_t i = 0; i < x.world.world.bodies.size() && slot < gr::kWaterBodies; ++i) {
-      if (x.world.kinds[i] != ba::kWater) continue;
-      const ge::water::Body& b = x.world.world.bodies[i];
-      const bool near = h.at[0] >= b.box[0] - kRingReachM && h.at[0] <= b.box[2] + kRingReachM &&
-                        h.at[2] >= b.box[1] - kRingReachM && h.at[2] <= b.box[3] + kRingReachM;
-      if (near && std::abs(b.level - level) <= kSameLevelM) {
-        ge::water::splash_ring(x.world.world.wakes, int(i), sp, t_s, kRingStrength, kRingLifeS);
-        x.rung.push_back({slot, int(i)});
-      }
-      ++slot;
-    }
+    ge::water::Wakes one;
+    ge::water::splash_ring(one, best, sp, t_s, kRingStrength, kRingLifeS);
+    for (const ge::water::Ring& r : one.rings) ring_across(x, r);
   }
 }
 
@@ -473,6 +677,23 @@ void extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out) {
   for (const WorldExtras::Splash& sp : x.splashes)
     gr::liquid_splash(x.liquids, sp.body, sp.at, 1, sp.seed, out);
   x.splashes.clear();
+  // The water's: a crown the frame after a body went in (a curtain off one coming out), the jet
+  // when its crater closes. A jump back in time drops them all.
+  for (WorldExtras::Plunge& p : x.plunges) {
+    ge::core::Rng rng = ge::core::make_rng(p.seed);
+    if (!p.crowned) {
+      gr::entry_spray(p.entry, rng, out);
+      p.crowned = true;
+      p.seed = rng.a;
+    }
+    if (p.entry.jet_at > 0 && t_s >= p.entry.ring.t0 + p.entry.jet_at) {
+      gr::jet_spray(p.entry, rng, out);
+      p.entry.jet_at = 0;
+    }
+  }
+  std::erase_if(x.plunges, [&](const WorldExtras::Plunge& p) {
+    return (p.crowned && p.entry.jet_at <= 0) || t_s < p.entry.ring.t0;
+  });
   if (t0 < 0 || t_s <= t0 || t_s - t0 > 1) return;
   ba::bonfire_sparks(*x.scene, t0, t_s, x.fire_look, out);
 }

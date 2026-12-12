@@ -78,6 +78,7 @@ struct ThingsFrame {
 // [first, first + count) of the frame's.
 struct ThingsCaster {
   uint32_t first = 0, count = 0;
+  int32_t entity = -1;  // a figure's entity (the water's rings track it); -1 an item or a shot
 };
 
 // What a frame came to; good until the things' next frame.
