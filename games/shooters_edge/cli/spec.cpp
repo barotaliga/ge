@@ -212,13 +212,13 @@ void add_script(const gc::Ctx&, ge::console::Console& con) {
 // names none), its own settings and its names for ours, registered as the window registers them.
 void add_game_layer(const gc::Ctx& ctx, ge::console::Console& con) {
   auto values = std::make_shared<cl::GameCvarValues>();
-  cl::add_game_cvars(con, *values, shooters_edge::profiles::game_or_quake(base_game(ctx).game), {});
+  cl::add_game_cvars(con, *values, shooters_edge::profiles::game_or_home(base_game(ctx).game), {});
   con.keep(values);
 }
 
 // The rulesets the game `--fs_basegame` names plays under: Quake II's, else QuakeWorld's.
 std::span<const ge::console::Ruleset> rulesets_of(const gc::Ctx& ctx) {
-  return profiles::rulesets_of(profiles::game_or_quake(base_game(ctx).game));
+  return profiles::rulesets_of(profiles::game_or_home(base_game(ctx).game));
 }
 
 // `path`'s rows beyond the engine's: the folders the window writes for the game played
@@ -231,7 +231,7 @@ void add_places(const gc::Ctx& ctx, const cl::Args& a, gc::Places& out) {
   const fs::path own = base.own_files(a.profile, a.basedir, a.game);
   const std::string prefs = gc::prefs_dir("gameengine2", "shooters_edge");
   std::vector<std::string> demo_endings;
-  for (std::string_view e : profiles::game_or_quake(a.profile).demo_extensions)
+  for (std::string_view e : profiles::game_or_home(a.profile).demo_extensions)
     demo_endings.emplace_back(e);
   const auto add = [&](std::string name, const fs::path& path, std::string what,
                        std::vector<std::string> also = {}, std::vector<std::string> endings = {}) {

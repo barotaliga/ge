@@ -21,6 +21,7 @@
 #include "core/inflate.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
@@ -169,26 +170,28 @@ TEST(a_demo_plays_from_the_game_folder_its_server_ran_unless_another_was_asked) 
   fs::create_directories(root / "fortress");
   const std::string base = root.string();
   std::string note;
+  const ge::classic::content::Profile& q1 = ge::classic::content::q1_profile();
   // The mod's folder is there: the demo plays from it.
-  CHECK(cl::demo_game_dir(base, "id1", "fortress", note) == "fortress" && note.empty());
+  CHECK(cl::demo_game_dir(base, "id1", "fortress", note, q1) == "fortress" && note.empty());
   // A -game asked wins; the base and an unnamed folder change nothing.
-  CHECK(cl::demo_game_dir(base, "arena", "fortress", note) == "arena" && note.empty());
-  CHECK(cl::demo_game_dir(base, "id1", "id1", note) == "id1" && note.empty());
-  CHECK(cl::demo_game_dir(base, "id1", "", note) == "id1" && note.empty());
+  CHECK(cl::demo_game_dir(base, "arena", "fortress", note, q1) == "arena" && note.empty());
+  CHECK(cl::demo_game_dir(base, "id1", "id1", note, q1) == "id1" && note.empty());
+  CHECK(cl::demo_game_dir(base, "id1", "", note, q1) == "id1" && note.empty());
   // A folder that is not there: the window's, with a line saying what to do.
-  CHECK(cl::demo_game_dir(base, "id1", "ctf", note) == "id1");
+  CHECK(cl::demo_game_dir(base, "id1", "ctf", note, q1) == "id1");
   CHECK(note.find("ctf") != std::string::npos && note.find("-game ctf") != std::string::npos);
   // QuakeWorld's own folder missing: the base plays the demo whole, and nothing is said.
-  CHECK(cl::demo_game_dir(base, "id1", "qw", note) == "id1" && note.empty());
+  CHECK(cl::demo_game_dir(base, "id1", "qw", note, q1) == "id1" && note.empty());
   // A recording naming a path is never followed out of the base folder.
-  CHECK(cl::demo_game_dir(base, "id1", "../fortress", note) == "id1");
-  CHECK(cl::demo_game_dir(base, "id1", "..", note) == "id1");
+  CHECK(cl::demo_game_dir(base, "id1", "../fortress", note, q1) == "id1");
+  CHECK(cl::demo_game_dir(base, "id1", "..", note, q1) == "id1");
   // The window's side: the mod's folder mounted once, said once, and let go for the base again.
   cl::SearchPath window;
   std::string error;
   CHECK_MSG(cl::open_game_dir(base, "id1", window, error), error);
   cl::DemoFolder f;
   cl::DemoState s;
+  s.module = cl::client_module("q1");  // a Quake recording
   s.game = "fortress";
   std::vector<std::string> say;
   const cl::SearchPath* from = &cl::demo_folder(f, base, "id1", s, window, say);

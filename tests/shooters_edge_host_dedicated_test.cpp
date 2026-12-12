@@ -168,12 +168,12 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
 TEST(the_window_s_commands_follow_the_game_switched_to) {
   ge::console::Console con;
   const std::string root = "/games/install";
-  const shooters_edge::profiles::GameProfile* game = &shooters_edge::profiles::game_or_quake("q1");
+  const shooters_edge::profiles::GameProfile* game = &shooters_edge::profiles::game_or_home("q1");
   cl::add_window_dedicated(con, "/prefs-nowhere", &root, &game, nullptr);
   CHECK(con.has_command("hostspmap"));
   con.execute("hostspmap q3dm1");
   CHECK(printed(con, "no single-player arenas"));
-  game = &shooters_edge::profiles::game_or_quake("q3");
+  game = &shooters_edge::profiles::game_or_home("q3");
   con.execute("hostspmap q3dm1");
   CHECK(printed(con, "server is not installed beside the game"));
 }

@@ -98,7 +98,7 @@ class DemoSounds {
   // the played game's), so a name both games ship is read as that game's copy, not the played
   // game's over it (`items/damage.wav`, `player/gasp1.wav`); 0 when it is the played game.
   void hear_as(std::string_view game, size_t theirs = 0);
-  // Quake II's sound switches (null: Quake's, all on): `cl_footsteps` 0 starts no footstep
+  // Quake II's sound switches (null: all on): `cl_footsteps` 0 starts no footstep
   // (`player/step*`), 1 a step by the surface under it (shooters_edge/q2/defs/q2_footsteps.hpp: the
   // level's
   // `.mat` materials and step sets, read with the level), 2 the default set's; `s_ambient` 0 no
