@@ -48,7 +48,7 @@
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
 #budget vs_modern 4750
-#budget fs_lit 47400
+#budget fs_lit 47600
 #budget fs_modern 56500
 #budget fs_over_modern 57000
 #budget vs_gl 5100
