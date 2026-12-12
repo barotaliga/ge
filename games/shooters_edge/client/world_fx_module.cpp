@@ -34,7 +34,8 @@ const FxModule kNoFx = {
     .draw_model_fx = [](FxState&, int, const PlayerState&, int, double, FxFrame&) {},
     .sustains = [](FxState&, double, FxFrame&) {},
     .mark_fx = [](FxState&, const Missile&, bool, const double*, const double*, double,
-                  FxFrame&) {}};
+                  FxFrame&) {},
+    .effect = [](FxStage, const FxHit&, FxState&, double, FxFrame&) { return false; }};
 
 }  // namespace
 

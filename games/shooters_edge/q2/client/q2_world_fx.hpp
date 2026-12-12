@@ -43,6 +43,10 @@ bool q2_named_pack_hit(FxState& s, const Effect& e, const double p[3], double t,
 bool q2_classic_blast(FxState& s, int code, const sh::Vec3f& at, const double p[3], bool no_specks,
                       double t, FxFrame& out);
 bool q2_cable(FxState& s, const Effect& e, double t);
+// Its own branch of the effect loop at `stage` (q2/client/q2_world_fx_hits.cpp): a round's puff and
+// the blood's when the enhanced hits are off, cl_disable_particles's blood, the blaster's and the
+// BFG's landings, the monsters' cables and flashes, the rail as cl_railtrail_type draws it.
+bool q2_effect(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out);
 void q2_laser(FxState& s, const Effect& e, double t);
 // Ground Zero's: a tesla's bolt or a heat beam held by its source (false for any other effect),
 // and a point effect by our rules' name (q2_temp_fx.hpp's kQ2PackTes; false for any other).
