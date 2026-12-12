@@ -28,7 +28,6 @@ bool on(gc::Console& con, const char* name) {
 
 bool watching(const Remote& r) { return r.joined != nullptr && r.joined->remote_spectator(r); }
 
-
 // The rulesets of the window's game (the home game's when it names none); none without a game.
 std::span<const gc::Ruleset> rulesets_book(const Remote& r) {
   const NetModule* module = window_module(r);
