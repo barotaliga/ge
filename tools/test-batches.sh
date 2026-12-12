@@ -31,10 +31,12 @@ ninja -C "$dir" -t targets all | awk -F': ' \
   '$2 ~ /^(C|CXX)_COMPILER|_LIBRARY_LINKER/ { print $1 } $2 ~ /_EXECUTABLE_LINKER/ && $1 !~ /^tests\// { print $1 }' |
   grep -v '^/' | xargs ninja -C "$dir" || status=1
 
-mapfile -t exes < <(ninja -C "$dir" -t targets all | awk -F': ' '$2 ~ /_EXECUTABLE_LINKER/ && $1 ~ /^tests\// { print $1 }' | sort)
+mapfile -t exes < <(ninja -C "$dir" -t targets all | awk -F': ' '$2 ~ /_EXECUTABLE_LINKER/ && $1 ~ /^tests\/tests_/ { print $1 }' | sort)
 mapfile -t all_tests < <(ctest --preset "$preset" -N | sed -n 's/^ *Test *#[0-9]*: *//p')
-declare -A is_exe=()
+# Each test's executable: a module's tests share one, tests_<group> (tools/test-targets.sh).
+declare -A exe_of=() is_exe=()
 for e in "${exes[@]}"; do is_exe["${e#tests/}"]=1; done
+while read -r name target; do exe_of["$name"]="$target"; done <"$dir/test-groups.txt"
 
 echo "test-batches: ${#exes[@]} test executables in batches of $size, then the rest"
 for ((i = 0; i < ${#exes[@]}; i += size)); do
@@ -43,16 +45,23 @@ for ((i = 0; i < ${#exes[@]}; i += size)); do
   ninja -C "$dir" -k 0 "${batch[@]}" || status=1
   echo "::endgroup::"
   names=()
-  for e in "${batch[@]}"; do names+=("${e#tests/}"); done
-  regex="^($(IFS='|'; echo "${names[*]}"))\$"
-  "$@" ctest --preset "$preset" -R "$regex" || status=1
+  declare -A in_batch=()
+  for e in "${batch[@]}"; do in_batch["${e#tests/}"]=1; done
+  for t in "${all_tests[@]}"; do
+    [[ -n "${in_batch[${exe_of[$t]:-}]:-}" ]] && names+=("$t")
+  done
+  unset in_batch
+  if ((${#names[@]})); then
+    regex="^($(IFS='|'; echo "${names[*]}"))\$"
+    "$@" ctest --preset "$preset" -R "$regex" || status=1
+  fi
   rm -f "${batch[@]/#/$dir/}" "${batch[@]/#/$dir/}.exe"
 done
 
 rest=()
 skip="${TEST_BATCHES_SKIP:-}"
 for t in "${all_tests[@]}"; do
-  [[ -n "${is_exe[$t]:-}" ]] && continue
+  [[ -n "${is_exe[${exe_of[$t]:-}]:-}" ]] && continue
   if [[ -n "$skip" && "$t" =~ $skip ]]; then continue; fi
   rest+=("$t")
 done

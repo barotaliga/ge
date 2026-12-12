@@ -4,7 +4,7 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check dead-code clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
+.PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check dead-code test-coverage clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
@@ -34,7 +34,7 @@ Build and test (PRESET=debug by default, PRESET=release)
   make fmt | fmt-check        clang-format in place | the check CI runs
   make lint | clang-syntax    clang-tidy | Clang's warnings (BASE=origin/main: only what the change reaches)
   make agents-check           the repository's structure, tags and skills
-  make libm-check | dead-code | shaders-check | se-games-check | mapsdk-check | release-check
+  make libm-check | dead-code | test-coverage | shaders-check | se-games-check | mapsdk-check | release-check
   make clean                  delete build/
 
 Labs, bots and debugging
@@ -276,13 +276,13 @@ build-lean:
 	@tools/ccache-share.sh save
 
 # Every test case in parallel, one per core (CTEST_PARALLEL_LEVEL overrides). T=<regex> runs only
-# the tests it names and builds only their targets (each test is its own executable).
+# the tests it names and builds only the executables that hold them (a module's tests share one).
 T ?=
 test:
 	@tools/ccache-share.sh restore
 	tools/configure.sh $(PRESET)
 	@if [ -n "$(T)" ]; then \
-	  targets=$$(ctest --preset $(PRESET) -N -R "$(T)" | sed -n 's/^ *Test *#[0-9]*: *//p' | sed 's/^labs_smoke.*/labs/' | sort -u); \
+	  targets=$$(tools/test-targets.sh build/$(PRESET) $$(ctest --preset $(PRESET) -N -R "$(T)" | sed -n 's/^ *Test *#[0-9]*: *//p')); \
 	  [ -n "$$targets" ] || { echo "make test: no test matches T=$(T); ctest --preset $(PRESET) -N lists them." >&2; exit 1; }; \
 	  cmake --build --preset $(PRESET) --target $$targets; \
 	else cmake --build --preset $(PRESET); fi
@@ -330,6 +330,12 @@ libm-check:
 # Functions the build defines and nothing calls (tools/dead-code.mjs; M97f): report only.
 dead-code:
 	node tools/dead-code.mjs build/$(PRESET)
+
+# Each test file's own coverage in a Clang build (tools/test-coverage.mjs; M97d): the files whose
+# lines other tests reach too and that hold no golden, digest or pixel match are listed as
+# candidates. ARGS=--groups=core,net (names in build/<preset>/test-groups.txt) or --tests=x_test.
+test-coverage:
+	node tools/test-coverage.mjs $(ARGS)
 
 # The labs (docs/labs.md, skill: labs). `labs` lists them; `lab` runs one:
 #   make lab LAB=level ARGS="--seeds=38,7"     (ARGS=--help for its flags)
