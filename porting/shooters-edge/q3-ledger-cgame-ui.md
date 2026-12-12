@@ -90,7 +90,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_novoicetext | `cg_noVoiceText 0` | voice chats' text not printed (Team Arena's) | not-taken | our design: as `cg_noVoiceChats` |
 | cvar.com_buildscript | `com_buildScript 0` | a release build's switch: load every file and fail on a missing one | not-taken | our design: no meaning in our program (a 1999 build step) |
 | cvar.cl_paused | `cl_paused 0` | read-only: the game is paused (the menu is up in a local game); hides the scoreboard | done | read by `q3_game_screen.cpp`: no board while it is 1 (set by `menupause`) |
-| cvar.com_blood | `com_blood 1` | blood where a body is struck and the pieces of one that bursts | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3/defs/q3_fx_switches.hpp` |
+| cvar.com_blood | `com_blood 1` | blood where a body is struck and the pieces of one that bursts | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `classic/app/q3_fx_switches.hpp` |
 | cvar.g_synchronousclients | `g_synchronousClients 0` | read from the server: moves are run on the server's clock, so nothing is run ahead | done | read from the system info; on, the player is drawn as sent, never run ahead (`Q3Remote::synchronous`) |
 | cvar.cg_cameraorbit | `cg_cameraOrbit 0` | the third-person eye circles the figure at this many degrees a step (cheat) | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
 | cvar.cg_cameraorbitdelay | `cg_cameraOrbitDelay 50` | milliseconds between the circling eye's steps | done | `add_q3_orbit` and `q3_orbit_step` in `games/shooters_edge/q3/client/q3_cvars.cpp` (stepped by `Q3GameScreen::draw_recorded`) |
@@ -495,10 +495,10 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| fig.parts | three models | legs, torso and head, each hung on the tag of the one below | done | `games/shooters_edge/q3/defs/q3_figure.hpp`, `classic/content/q3_figure_files.cpp` |
-| fig.files | a figure's files | the body, the head (its own, or a shared head by a `*` name), the skin files, the animation table, the icon | done | `games/shooters_edge/classic/content/q3_figure_files.cpp` |
-| fig.default | a figure the files lack | the default figure (sarge) stands in; in a team game in the team's skin | done | `games/shooters_edge/classic/content/q3_figure_files.cpp` |
-| fig.teamskin | team skins | in a team game every figure wears its side's red or blue skin | done | `games/shooters_edge/classic/content/q3_figure_files.cpp` |
+| fig.parts | three models | legs, torso and head, each hung on the tag of the one below | done | `games/shooters_edge/q3/defs/q3_figure.hpp`, `q3/defs/q3_figure_files.cpp` |
+| fig.files | a figure's files | the body, the head (its own, or a shared head by a `*` name), the skin files, the animation table, the icon | done | `games/shooters_edge/q3/defs/q3_figure_files.cpp` |
+| fig.default | a figure the files lack | the default figure (sarge) stands in; in a team game in the team's skin | done | `games/shooters_edge/q3/defs/q3_figure_files.cpp` |
+| fig.teamskin | team skins | in a team game every figure wears its side's red or blue skin | done | `games/shooters_edge/q3/defs/q3_figure_files.cpp` |
 | fig.forcemodel | forced figures | everyone drawn as the player's own figure (`cg_forceModel`) | done | games/shooters_edge/q3/client/q3_demo_play.cpp (`wear_figures`) |
 | fig.deferred | put-off figures | a newcomer wears another's figure until a quiet moment | done | `games/shooters_edge/q3/client/q3_things.hpp` (`stood_in`, the world read again later) |
 | fig.table.clips | the animation table | 25 clips in the game's order (three deaths and their rests, gesture, two attacks, drop, raise, two stands; crouched walk, walk, run, back, swim, jump, land, the two backwards, idle, crouched idle, turn), six team gestures, and the made-up ones (walking back, the flag's three) | done | `games/shooters_edge/q3/defs/q3_figure.cpp` |

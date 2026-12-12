@@ -44,6 +44,13 @@ endif()
 
 # The classic layer (classic/) and every game's defs/ (<id>/defs/), below everything else here:
 # classic/CMakeLists.txt builds both into ge_classic (and ge_classic_app with the GPU).
+# The game modules this build holds: SE_GAMES (every game when it is not set). The classic layer
+# builds only their defs/ (a game left out has no assets in this build: M93g).
+if(DEFINED SE_GAMES)
+  set(se_module_ids ${SE_GAMES})
+else()
+  set(se_module_ids q1 q2 q3)
+endif()
 add_subdirectory(classic)
 
 file(GLOB SHOOTERS_EDGE_SIM_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/sim/*.cpp)
@@ -59,15 +66,9 @@ target_include_directories(shooters_edge_sound PUBLIC ${PROJECT_SOURCE_DIR}/game
 target_link_libraries(shooters_edge_sound PUBLIC ge_audio ge_brush)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sound)
 
-# The game modules this build holds: SE_GAMES (every game when it is not set). A module's folder
-# (`<id>/`, the child that holds a LICENSE.md of its own, as cmake/Licence.cmake reads it) not
+# A module's folder (`<id>/`, the child that holds a LICENSE.md of its own, as cmake/Licence.cmake reads it) not
 # listed is left out of every library below (`se_drop_unbuilt`), so the shared code links without
 # it.
-if(DEFINED SE_GAMES)
-  set(se_module_ids ${SE_GAMES})
-else()
-  set(se_module_ids q1 q2 q3)
-endif()
 file(GLOB se_children LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/*)
 set(se_module_dirs "")
 set(se_unbuilt "")
@@ -417,7 +418,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|main_watch|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -475,6 +476,7 @@ if(GE_GPU AND TARGET ge_brush_app)
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_effect_meshes_kept.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_effect_meshes_shapes.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_marks.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_model_meshes.cpp
       client/world_fx_scene.cpp client/world_fx_screen.cpp client/world_fx_shells.cpp
       client/world_fx_wounds.cpp
       client/world_fx_shot.cpp client/world_lasers.cpp client/world_materials.cpp

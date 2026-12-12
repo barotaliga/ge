@@ -90,6 +90,7 @@
 #include "shooters_edge/app/monster_fx.hpp"
 #include "shooters_edge/app/muzzle.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/chain.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_lerp.hpp"
@@ -100,7 +101,6 @@
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/xray.hpp"
-#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::client {

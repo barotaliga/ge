@@ -16,6 +16,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/turned.hpp"
 #include "shooters_edge/classic/teleporters.hpp"
+#include "shooters_edge/q2/defs/q2_arrival.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 

@@ -37,6 +37,8 @@
 #include "console/view.hpp"
 #include "hud/crosshair.hpp"
 #include "shooter/controls.hpp"
+#include "shooters_edge/classic/app/q2_fx_switches.hpp"
+#include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/client/chat_lines.hpp"
 #include "shooters_edge/client/console_log.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -46,8 +48,6 @@
 #include "shooters_edge/client/session.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
-#include "shooters_edge/q3/defs/q3_fx_switches.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::menu {
@@ -100,8 +100,8 @@ struct GameBindings {
   double* light_intensity = nullptr;
   double* light_lift = nullptr;
   bool* no_glow = nullptr;  // Quake II's `cl_noglow` (the picture's no_glow); false in Quake
-  // Quake II's effect switches (the picture's q2fx: shooters_edge/q2/defs/q2_fx_switches.hpp); off
-  // in Quake.
+  // Quake II's effect switches (the picture's q2fx: shooters_edge/classic/app/q2_fx_switches.hpp);
+  // off in Quake.
   ge::classic::Q2FxSwitches* q2fx = nullptr;
   // Quake III Arena's (the picture's q3fx); on in every other game.
   ge::classic::Q3FxSwitches* q3fx = nullptr;

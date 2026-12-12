@@ -22,7 +22,6 @@
 #include <utility>
 #include <vector>
 
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
@@ -35,6 +34,7 @@
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
 #include "shooters_edge/q3/defs/q3_held.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"

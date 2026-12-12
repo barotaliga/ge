@@ -16,6 +16,8 @@
 // ge:test tests/shooters_edge_remix_q1_q3_arms_test.cpp
 #pragma once
 
+#include "shooters_edge/q3/defs/q3_built.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>

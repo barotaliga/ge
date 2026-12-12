@@ -24,6 +24,8 @@
 // ge:test tests/classic_q2_footsteps_test.cpp
 #pragma once
 
+#include "shooters_edge/q2/defs/q2_built.hpp"
+
 #include <cstdint>
 #include <functional>
 #include <optional>

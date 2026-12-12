@@ -19,6 +19,8 @@
 // ge:test tests/classic_q1_physics_test.cpp
 #pragma once
 
+#include "shooters_edge/q1/defs/q1_built.hpp"
+
 #include "shooter/physics.hpp"
 
 namespace ge::classic {

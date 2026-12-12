@@ -12,8 +12,9 @@
 #
 # EACH GAME'S defs/ IS BUILT HERE (games/shooters_edge/<id>/defs/): a game's numbers and pure
 # functions (its move, weapons, bodies, items, monsters' tables), which the shared code and another
-# game's rules read for remix. They are built whatever SE_GAMES names, since the shared code reads
-# them; the rest of a game's folder is its module, built or left out by SE_GAMES.
+# game's rules read for remix, and the headless network clients. Each is built only with its game
+# under SE_GAMES_STRICT (below; M93g), every one otherwise while shared code still reads them; the
+# rest of a game's folder is its module, built or left out by SE_GAMES.
 #
 # The layer and the defs include only the engine, the genre modules linked below, themselves and
 # each other: never the game's code above them (tools/check-plugins.mjs holds it).
@@ -23,13 +24,39 @@ file(GLOB_RECURSE se_classic_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DI
 set(se_classic_app_sources ${se_classic_sources})
 list(FILTER se_classic_app_sources INCLUDE REGEX "/classic/app/")
 list(FILTER se_classic_sources EXCLUDE REGEX "/classic/app/")
-file(GLOB se_defs_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../*/defs/*.cpp)
+# SE_GAMES_STRICT (M93g, being built: off until every shared reader asks the module rows): a game
+# left out of SE_GAMES takes its defs/ with it, and a defs header read in such a build stops the
+# compile (<id>/defs/<id>_built.hpp). Off, every game's defs/ is built.
+option(SE_GAMES_STRICT "Leave an unbuilt game's defs/ out of the build (M93g)" OFF)
+set(se_defs_ids q1 q2 q3)
+if(SE_GAMES_STRICT)
+  set(se_defs_ids ${se_module_ids})
+endif()
+set(se_defs_sources)
+foreach(id IN LISTS se_defs_ids)
+  file(GLOB se_id_defs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../${id}/defs/*.cpp)
+  list(APPEND se_defs_sources ${se_id_defs})
+endforeach()
 add_library(ge_classic STATIC ${se_classic_sources} ${se_defs_sources})
 target_include_directories(ge_classic PUBLIC ${PROJECT_SOURCE_DIR}/games)
 target_link_libraries(ge_classic PUBLIC ge_core ge_assets ge_audio ge_console ge_detail ge_lab ge_net
                       ge_overview ge_save ge_server ge_ui ge_vfs ge_viewmodel
                       ge_shooter ge_shooterbots ge_brush ge_morph ge_progs)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS ge_classic)
+# Strict: SE_BUILT_<ID> 1 or 0 for every game module, so a defs header read in a build without
+# its game stops the compile (<id>/defs/<id>_built.hpp).
+file(GLOB se_all_children LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/../*)
+foreach(child IN LISTS se_all_children)
+  if(SE_GAMES_STRICT AND IS_DIRECTORY ${child}/defs)
+    get_filename_component(id ${child} NAME)
+    string(TOUPPER ${id} up)
+    if(id IN_LIST se_module_ids)
+      target_compile_definitions(ge_classic PUBLIC SE_BUILT_${up}=1)
+    else()
+      target_compile_definitions(ge_classic PUBLIC SE_BUILT_${up}=0)
+    endif()
+  endif()
+endforeach()
 
 # The presentation half, with the GPU: built when the brush module's renderer is.
 if(TARGET ge_brush_app AND TARGET ge_render AND TARGET ge_gpu AND TARGET ge_water AND TARGET ge_wind)
