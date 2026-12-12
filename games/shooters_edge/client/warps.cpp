@@ -24,11 +24,11 @@ void watch_warps(WarpWatch& w, std::span<const Body> now, double t, double dt,
   std::erase_if(w.live,
                 [&](const Warp& v) { return t - v.t0 >= (v.arriving ? kArriveS : kLeaveS); });
   const float reach = kJumpUnits + kJumpUnitsPerS * float(std::max(dt, 0.0));
-  const auto start = [&](int entity, const sh::Vec3f& at, bool arriving) {
+  const auto start = [&](int entity, const sh::Vec3f& at, bool arriving, bool spawn) {
     // A second warp of the same kind for the same entity replaces the first.
     std::erase_if(w.live,
                   [&](const Warp& v) { return v.entity == entity && v.arriving == arriving; });
-    const Warp v{entity, at, t, arriving};
+    const Warp v{entity, at, t, arriving, spawn};
     w.live.push_back(v);
     began.push_back(v);
   };
@@ -37,14 +37,14 @@ void watch_warps(WarpWatch& w, std::span<const Body> now, double t, double dt,
     next[b.entity] = b;
     const auto was = w.last.find(b.entity);
     if (was == w.last.end()) {
-      start(b.entity, b.origin, true);
+      start(b.entity, b.origin, true, true);
       continue;
     }
     const sh::Vec3f& a = was->second.origin;
     const float dx = b.origin.x - a.x, dy = b.origin.y - a.y, dz = b.origin.z - a.z;
     if (dx * dx + dy * dy + dz * dz <= reach * reach) continue;
-    if (was->second.alive) start(b.entity, a, false);
-    start(b.entity, b.origin, true);
+    if (was->second.alive) start(b.entity, a, false, false);
+    start(b.entity, b.origin, true, !was->second.alive);
   }
   w.last = std::move(next);
 }

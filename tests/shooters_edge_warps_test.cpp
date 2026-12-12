@@ -1,7 +1,8 @@
 // Who warped (games/shooters_edge/client/warps.hpp): a player who appears arrives; one who moves
 // as far as anything runs or flies in a frame warps nowhere; one who jumps farther alive leaves
 // his old place and arrives at the new one, dead only arrives (a respawn); the shown share runs
-// 0 to 1 arriving and 1 to 0 leaving, and the warps end on time.
+// 0 to 1 arriving and 1 to 0 leaving, and the warps end on time; an arrival says whether it was
+// a spawn (appeared, or rose from death) or a teleporter's far end.
 //
 // ge:summary Tests who warped: arrivals, departures, respawns, the shown share and the ends
 // ge:keywords test warps watch_warps warp_shown arrival_shown spawn respawn teleport
@@ -18,7 +19,7 @@ TEST(an_appearing_player_arrives_and_a_running_one_does_not_warp) {
   std::vector<cl::Warp> began;
   std::vector<cl::Body> bodies = {{1, {0, 0, 0}, true}};
   cl::watch_warps(w, bodies, 0, 0.016, began);
-  CHECK(began.size() == 1 && began[0].arriving && began[0].entity == 1);
+  CHECK(began.size() == 1 && began[0].arriving && began[0].entity == 1 && began[0].spawn);
   CHECK(cl::arrival_shown(w, 1, 0) == 0);
   began.clear();
   // A rocket jump's frame at a low frame rate: 1000 units a second for a tenth of a second.
@@ -48,6 +49,7 @@ TEST(a_teleport_leaves_and_arrives_and_a_respawn_only_arrives) {
     } else {
       arrived++;
       CHECK(v.entity == 3 ? v.at.x == 800 : v.at.x == -900);
+      CHECK(v.spawn == (v.entity == 4));  // the teleport's far end is no spawn; the respawn is
     }
   }
   CHECK(left == 1 && arrived == 2);

@@ -573,11 +573,13 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
       m.warp.shown = float(shown);
     }
     out.held_shown = 1;  // his own weapon is never warped: he fights on at once
-    // His own arrival's warp of the whole view, in the colour of the pack's teleport fog (its
-    // specks' brightest, 7..14), made as bright as a colour goes.
+    // His own arrival through a teleporter warps the whole view, in the colour of the pack's
+    // teleport fog (its specks' brightest, 7..14), made as bright as a colour goes. His own spawn
+    // (a map's start, a respawn) does not: the warp reads as walking through a gate, and a spawn
+    // is no gate (others still see him blown in).
     out.arrival_s = -1;
     for (const Warp& w : s.warps.live)
-      if (w.arriving && own > 0 && w.entity == own) out.arrival_s = t - w.t0;
+      if (w.arriving && !w.spawn && own > 0 && w.entity == own) out.arrival_s = t - w.t0;
     if (out.arrival_s >= 0) {
       if (s.palette.size() >= 768) {
         const size_t i = size_t{14} * 3;
