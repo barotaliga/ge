@@ -22,7 +22,7 @@
 // that uses the protocol's extensions is refused: its messages are laid out otherwise.
 //
 // ge:summary A multiview recording converted to a client recording of one view, startable midway
-// ge:keywords demo-convert mvd multiview-to-client one-view pov convert_set_pov lazy-view tv
+// ge:keywords demo-convert mvd multiview-to-client one-view pov lazy-view tv
 // ge:keywords player-view switch-view signon-replay
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_convert_test.cpp
@@ -583,25 +583,6 @@ std::unique_ptr<ConvertStream> multiview_to_client_stream() {
 
 std::unique_ptr<ConvertStream> multiview_to_single_stream() {
   return std::make_unique<MultiviewToClient<SingleRecording>>();
-}
-
-void convert_set_pov(DemoConvert& c, int slot) { c.options.pov = slot; }
-
-bool convert_fork(const DemoConvert& from, DemoConvert& to) {
-  if (!from.stream) return false;
-  std::unique_ptr<ConvertStream> copy = from.stream->clone();
-  if (!copy) return false;
-  to.from = from.from;
-  to.to = from.to;
-  to.options = from.options;
-  to.notes = ConvertNotes{};
-  to.in = from.in;
-  to.recorder = from.recorder;
-  to.ended = from.ended;
-  to.failed = from.failed;
-  to.error = from.error;
-  to.stream = std::move(copy);
-  return true;
 }
 
 }  // namespace shooters_edge::client

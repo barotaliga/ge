@@ -153,7 +153,7 @@ last three columns say where each game stands (row M93, `docs/goals/M93.md`, own
 | Settings | The game's cvars in a file of its module (`<id>_cvars`, the network's apart in `<id>_net_cvars`), each name that meets a lower layer declared `same` or `own` (§ One name, one meaning) | `q3/client/q3_cvars`, `q3_net_cvars` | Has it (`q1_cvars`, `q1_net_cvars`) | Has it (`q2_cvars`, `q2_net_cvars`) | Has it |
 | Menu look | The game's pages and look in its `menu/`, drawn through the `OwnLook` seam (`menu/own_look.hpp`); the shell's classic pages are only the fallback for a game with no look of its own | `q3/menu/q3_look` | Has it (`q1/menu`: its table over the shell's classic pages, which stand in Quake's places, with its quit box and episodes) | Has it (`q2_look`: the classic set's pictures in the game's own places) | Has it |
 | HUD | The status bar, scoreboard and the game's own screen in its `hud/` | `q3/hud`, `q2/hud` | Partly: its status bar pictures in `q1/hud` (`q1_hud_art`, through its adapter; M93d3), its layout the shared `hud/`'s default | Has it | Has it |
-| Recordings and TV | Readers and playback in `client/`; conversion and all of TV (served, relayed, the face its clients see) in `net/`, beside the protocol | `q3/client/q3_demo_*`, `q3/net/q3_tv*`, `q3_demo_convert` | Has it: its readers and conversions in `q1/client` (`q1_demo.hpp`, through its row's `demo_begin_last` and `convert_stream`; M93d4) | Has it | Has it |
+| Recordings and TV | Readers and playback in `client/`; all of TV (served, relayed, the face its clients see) in `net/`, beside the protocol; a conversion beside the reader its row names (`net/` or `client/`) | `q3/client/q3_demo_*`, `q3/net/q3_tv*`, `q3_demo_convert` | Has it: its readers and conversions in `q1/client` (`q1_demo.hpp`, through its row's `demo_begin_last` and `convert_stream`; M93d4) | Has it | Has it |
 | Bots | The game's own bots in `bots/`, behind a game seam that lets remix run them in another game under every other `cr_` setting; the shared shooter bots stay a separate choice | `q3/bots` | Missing: falls back to the shared default | Needs: the game seam for `cr_bots` | Needs: the seam finished |
 | Mods hosted | Every kind of module the original game loaded is hosted: the rules' program, and the client's HUD and menus where the game had them (`docs/porting/rules.md`) | `q3/client/q3_cgame_host`, `q3_hosted_menus` | Has it (progs, compiled modules) | Has it (game library) | Has it |
 | Classic enhance | Every bake stage run on the game's packs (textures, light, sounds, models), each stage's count checked against the packs; the game's own enhanced effects in a file of its module | `q2/client/q2_enhance_fx`, M41v | Needs: its own effects into `q1/client/q1_enhance_fx` (only its mission packs' coloured blast is Quake's alone; its enhanced looks are the shared set), cut from the shared loop with M93c2 | Has it | Needs: textures run (its install read in place); light, sounds, models and pictures not yet |
@@ -163,10 +163,12 @@ last three columns say where each game stands (row M93, `docs/goals/M93.md`, own
 
 When a game's column says Missing or Needs, the cell is a debt on M93, never a second pattern: the
 next game copies the Best example column, not the game it happens to resemble.
-`make agents-check` warns for each gap a check can see (`tools/check-plugins.mjs`: the licence,
-the folders, each folder's `<id>_module.cpp`, the cvars files, `OwnLook`, the enhance file,
-recordings' conversion and TV in `net/`), and `node tools/check-plugins.mjs --shape-table` prints
-where each game stands. The warnings become errors once every game passes (M93e).
+`make agents-check` holds the gaps a check can see (`tools/check-plugins.mjs`: the licence, the
+folders, each folder's `<id>_module.cpp`, the cvars files, `OwnLook`, the enhance file, TV in
+`net/`): each gap a game has today is listed in the check's `KNOWN_GAPS` with the row that closes
+it and prints as a warning; a new gap fails, and so does a listed gap once it is closed, until its
+line is taken out, so the list only shrinks. `docs/index.md` (`make index`) carries the
+seams-by-game table, which `node tools/check-plugins.mjs --shape-table` prints alone (M93e).
 
 ## The quality setting
 

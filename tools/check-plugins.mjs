@@ -238,7 +238,7 @@ for (const f of files("games")) {
 }
 
 // ONE MODULE SHAPE: what each classic game's module holds, by the pattern each area follows
-// (docs/porting-games.md § One shape for every game). Warnings until every game passes (M93e).
+// (docs/porting-games.md § One shape for every game), held by KNOWN_GAPS below (M93e).
 const SE = "games/shooters_edge";
 const ls = (p) => (existsSync(join(ROOT, p)) ? readdirSync(join(ROOT, p)) : []);
 const SHAPE = [
@@ -255,9 +255,23 @@ const SHAPE = [
     (id) => ls(`${SE}/${id}/menu`).some((f) => readFileSync(join(ROOT, SE, id, "menu", f), "utf8").includes("OwnLook"))],
   ["enhance fx", "client/<id>_enhance_fx.hpp (the game's own enhanced effects)",
     (id) => ls(`${SE}/${id}/client`).includes(`${id}_enhance_fx.hpp`)],
-  ["TV in net/", "recordings' conversion and TV in net/, none in client/",
-    (id) => !ls(`${SE}/${id}/client`).some((f) => /_demo_convert|_tv[._]/.test(f))],
+  ["TV in net/", "all of TV in net/ (served, relayed, the face), none in client/",
+    (id) => ls(`${SE}/${id}/net`).some((f) => /_tv[._]/.test(f)) &&
+      !ls(`${SE}/${id}/client`).some((f) => /_tv[._]/.test(f))],
 ];
+// THE KNOWN GAPS: each gap a game has today, with the row that closes it. A gap not listed here
+// fails the check (a game may not fall behind the shape); a listed gap that now passes fails too,
+// until its line is taken out (so the list only shrinks). Listed gaps print as warnings.
+const KNOWN_GAPS = {
+  q1: {
+    "bots/": "M100 (the standalone bot program takes Quake's bots)",
+    "bots rows": "M100 (the standalone bot program takes Quake's bots)",
+    "server rows": "M93d (Quake's rules still in the shared rules/)",
+    OwnLook: "M93d (the shell's classic pages stand in Quake's places)",
+    "enhance fx": "M93d5 (the loop asks the running game's row first)",
+  },
+  q3: { "enhance fx": "M93b (Quake III Arena's own enhanced effects)" },
+};
 const games = ls(SE).filter((id) => ls(`${SE}/${id}/defs`).length > 0).sort();
 const shape = games.map((id) => SHAPE.map(([, , ok]) => ok(id)));
 if (process.argv.includes("--shape-table")) {
@@ -267,11 +281,26 @@ if (process.argv.includes("--shape-table")) {
   process.exit(0);
 }
 let shapeWarnings = 0;
-games.forEach((id, g) => SHAPE.forEach(([, what], i) => {
-  if (shape[g][i]) return;
+const shapeDoc = "docs/porting-games.md § One shape for every game";
+games.forEach((id, g) => SHAPE.forEach(([name, what], i) => {
+  const known = KNOWN_GAPS[id]?.[name];
+  const lacks = what.replaceAll("<id>", id);
+  if (shape[g][i]) {
+    if (known) err(`${SE}/${id} now has ${lacks}: take "${name}" out of ${id}'s KNOWN_GAPS in tools/check-plugins.mjs and mark the cell in ${shapeDoc}.`);
+    return;
+  }
+  if (!known) {
+    err(`${SE}/${id} lacks ${lacks} (${shapeDoc}). Every game module holds the whole shape: add it, following the area's Best example; only a gap with a roadmap row closing it may be listed in KNOWN_GAPS.`);
+    return;
+  }
   shapeWarnings++;
-  console.warn(`warn  check-plugins: ${SE}/${id} lacks ${what.replaceAll("<id>", id)} (docs/porting-games.md § One shape for every game; row M93)`);
+  console.warn(`warn  check-plugins: ${SE}/${id} lacks ${lacks} (${shapeDoc}); known gap, row ${known}`);
 }));
+for (const [id, gaps] of Object.entries(KNOWN_GAPS)) {
+  for (const name of Object.keys(gaps)) {
+    if (!games.includes(id) || !SHAPE.some(([n]) => n === name)) err(`KNOWN_GAPS in tools/check-plugins.mjs lists "${name}" for ${id}, which is not a game module or not a seam of SHAPE: take the line out.`);
+  }
+}
 
 // The engine never reaches up into a plugin.
 for (const f of files("engine")) {
