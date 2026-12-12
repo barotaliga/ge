@@ -151,6 +151,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
         if (taken < 0) return false;
         if (taken > 0) {
           out.last_reader = m;
+          out.state.module = m;  // the recording is that game's
           break;
         }
       }
@@ -198,6 +199,7 @@ DemoRead next_frame(Demo& d, std::string& error) {
     for (const ClientModule* m : client_modules())
       if (m->demo_next_last != nullptr) {
         d.last_reader = m;
+        d.state.module = m;
         break;
       }
   if (d.last_reader != nullptr) return d.last_reader->demo_next_last(d, error);

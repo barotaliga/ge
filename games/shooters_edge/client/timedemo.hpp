@@ -154,17 +154,18 @@ bool find_demo(const SearchPath& files, const std::string& name,
 // (the `-game` asked, the base folder when none was) under `basedir`: `recorded` when the window
 // is on the base folder and `<basedir>/<recorded>` exists (the base kept under it, as `-game`
 // mounts it); else `opened`, so a `-game` asked wins. `note` is the console's line when the
-// recorded folder is not there (empty otherwise, and for `kQuakeWorldDir`): the demo then plays on
-// the folder opened.
-// QuakeWorld's own game folder ("qw"), named by every QuakeWorld server and its demos.
-inline constexpr std::string_view kQuakeWorldDir = "qw";
+// recorded folder is not there (empty otherwise, and for the game's multiplayer folder, which its
+// servers name and which adds nothing the base lacks): the demo then plays on the folder opened.
+// `content` is the recording's game's content row: its base folder and its multiplayer folder.
 std::string demo_game_dir(const std::string& basedir, const std::string& opened,
-                          const std::string& recorded, std::string& note);
+                          const std::string& recorded, std::string& note,
+                          const ge::classic::content::Profile& content);
 
 // The window's side of it: the folder a demo's level loads from, kept across its levels. At each
 // level start `demo_folder` mounts `demo_game_dir`'s answer when it changed (`path`, null while
 // the demo plays from `window`), the lines for the console in `say` (the folder mounted, the note
-// once, a folder that did not open), and returns the search path to load from.
+// once, a folder that did not open), and returns the search path to load from. The recording's
+// game is its module's (`DemoState::module`); a recording no module began plays from `window`.
 struct DemoFolder {
   std::unique_ptr<SearchPath> path;
   std::string game;  // the folder `path` is ("": the window's)

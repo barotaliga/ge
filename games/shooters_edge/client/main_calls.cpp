@@ -220,7 +220,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   places.map.clear();
   places.game_dir = std::filesystem::path(basedir) / args.game;
   const sp::GameProfile& was_game = *adapter.game;
-  adapter = cl::adapter_of(sp::game_or_quake(args.profile));
+  adapter = cl::adapter_of(sp::game_or_home(args.profile));
   save_settings();  // the game left keeps its own settings in its folder
   cl::start_switch_game(console, game_start, was_game, *adapter.game);
   cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);

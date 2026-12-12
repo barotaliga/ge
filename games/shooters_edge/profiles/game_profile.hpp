@@ -48,6 +48,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/profiles/words.hpp"
 
@@ -270,7 +271,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .player_model = ""},
 };
 
-// The first row: Quake, the one every reader uses until a choice of game is made.
+// Quake's row, for a reader that means Quake (its labs and tests); the home game is `home_game`.
 inline const GameProfile& q1_game() { return kGameProfiles[0]; }
 
 // The row of `id`, or nullptr.
@@ -281,10 +282,17 @@ inline const GameProfile* find_game(std::string_view id) {
   return nullptr;
 }
 
-// The row of `id`, or Quake's when there is none (a profile named on the command line).
-inline const GameProfile& game_or_quake(std::string_view id) {
+// The home game's row: the first game this build plays (built_games.hpp), the one every reader
+// uses until a choice of game is made.
+inline const GameProfile& home_game() {
+  const GameProfile* g = find_game(home_built_game());
+  return g != nullptr ? *g : kGameProfiles[0];
+}
+
+// The row of `id`, or the home game's when there is none (a profile named on the command line).
+inline const GameProfile& game_or_home(std::string_view id) {
   const GameProfile* g = find_game(id);
-  return g != nullptr ? *g : q1_game();
+  return g != nullptr ? *g : home_game();
 }
 
 // The game row's content row (every game row has one: the test holds it).
