@@ -99,6 +99,11 @@ void set_relative_mouse(Window& window, bool on, bool raw = true);
 // Whether relative mode is in force now. The OS can hold it back until the window has the focus,
 // and until then the motion is the pointer's (accelerated, not flagged raw).
 bool relative_mouse(const Window& window);
+// The system's pointer drawn over the window, or hidden while it stays free (not relative): for a
+// menu that draws its own arrow where the pointer is. Shown by default; relative mode hides it on
+// its own and, when it ends, leaves it as this last set it. True when the OS took the change.
+bool set_pointer_shown(Window& window, bool shown);
+bool pointer_shown(const Window& window);
 // Whether the window has the keyboard's (the input) focus now: what `input::CaptureFacts::focused`
 // reads at start, before any focus event (a window opened behind a terminal starts without it).
 bool has_focus(const Window& window);
