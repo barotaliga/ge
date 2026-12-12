@@ -453,13 +453,14 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const ge::camera::Vec3 at = engine_point(l.explosions[s.explosions_seen]);
     double p[3];
     put(at, p);
-    // Quake II's cl_disable_particles and cl_disable_explosions by the kind it is.
+    // The game's word on it by its kind: its specks or its ball left out, what it burns as.
     const uint8_t code =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
-    const uint8_t kind = ge::classic::q2_blast_kind(code);
     s.blows.push_back(blast_blow(p, t));  // what pushes a limp body (v_ragdoll)
-    const bool no_specks = ge::classic::q2_no_blast_specks(s.on.q2, kind);
-    const bool no_ball = ge::classic::q2_no_blast_ball(s.on.q2, kind);
+    BlastSays says;
+    module_fx().blast_says(s, l, code, says);
+    const bool no_specks = says.no_specks;
+    const bool no_ball = says.no_ball;
     if (s.on.explosions) {
       // The surface it went off against, if one is within a ball's reach of it: the nearest hit
       // of six lines out of it.
@@ -469,9 +470,9 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
       if (!against) against = l.map && surface_near(*l.map, boom, normal, &off);
       const size_t first = s.blasts.size();
       const size_t thrown = out.births.size();
-      // A grenade's (Quake II's by its code; Quake's by the grenade that flew nearest it) burns
-      // less than a rocket's.
-      const fx::BlastOf of = l.q2_arms                       ? fx::q2_blast_of(code)
+      // A grenade's (by the game's word, else by the grenade that flew nearest it) burns less
+      // than a rocket's.
+      const fx::BlastOf of = says.known                      ? says.of
                              : grenade_near(s.flights, boom) ? fx::BlastOf::grenade
                                                              : fx::BlastOf::common;
       fx::blast(p, against ? normal : nullptr, s.seed++, t, &s.blasts, &out.births, of);
@@ -508,7 +509,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
       if (no_ball) s.blasts.resize(first);  // and no ball of fire
     } else if (module_fx().classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
                                          out)) {
-      // Quake II's own: its specks, its ball or burst and its light (q2_model_fx.hpp)
+      // the game's own: its specks, its ball or burst and its light
     } else if (no_specks || !throw_scripted(s, "explosion", p, kUpWay, 1, -1e9, t, out)) {
       if (!no_specks) fx::explosion(p, s.seed++, s.palette, &out.births);
       s.lit.push_back({at, t, l.explosions[s.explosions_seen], no_ball});  // its light, its sprite

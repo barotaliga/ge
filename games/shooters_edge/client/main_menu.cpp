@@ -111,7 +111,7 @@
 #include "shooters_edge/client/window_cvars.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/livemap/watch.hpp"
@@ -146,41 +146,41 @@ namespace sp = shooters_edge::profiles;
 
 FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
   auto& adapter = r.adapter;
-  auto& attract = r.attract;
-  auto& attract_asked = r.attract_asked;
-  auto& attract_waits = r.attract_waits;
+  auto& attract = r.late.attract;
+  auto& attract_asked = r.late.attract_asked;
+  auto& attract_waits = r.late.attract_waits;
   auto& base = r.base;
-  auto& bench = r.bench;
-  auto& bench_ask = r.bench_ask;
-  auto& con_keys = r.con_keys;
+  auto& bench = r.early.bench;
+  auto& bench_ask = r.early.bench_ask;
+  auto& con_keys = r.late.con_keys;
   auto& con_view = r.con_view;
-  auto& controls = r.controls;
-  auto& demo_hold = r.demo_hold;
-  auto& files = r.files;
+  auto& controls = r.early.controls;
+  auto& demo_hold = r.late.demo_hold;
+  auto& files = r.early.files;
   auto& first_pictures = r.first_pictures;
   auto& folder_ask = r.folder_ask;
-  auto& game_cvars = r.game_cvars;
-  auto& game_menu = r.game_menu;
-  auto& game_start = r.game_start;
-  auto& held = r.held;
-  auto& input = r.input;
-  auto& last_pointer = r.last_pointer;
-  auto& listen = r.listen;
-  auto& load_ask = r.load_ask;
+  auto& game_cvars = r.early.game_cvars;
+  auto& game_menu = r.early.game_menu;
+  auto& game_start = r.early.game_start;
+  auto& held = r.late.held;
+  auto& input = r.late.input;
+  auto& last_pointer = r.late.last_pointer;
+  auto& listen = r.early.listen;
+  auto& load_ask = r.late.load_ask;
   auto& menu_at_start = r.menu_at_start;
   auto& menu_host = r.menu_host;
   auto& menu_sounds = r.menu_sounds;
-  auto& mouse = r.mouse;
-  auto& next_map = r.next_map;
+  auto& mouse = r.late.mouse;
+  auto& next_map = r.early.next_map;
   auto& on_title = r.on_title;
-  auto& paused_before_menu = r.paused_before_menu;
-  auto& picture = r.picture;
-  auto& play_ask = r.play_ask;
-  auto& playback = r.playback;
+  auto& paused_before_menu = r.late.paused_before_menu;
+  auto& picture = r.early.picture;
+  auto& play_ask = r.early.play_ask;
+  auto& playback = r.early.playback;
   auto& px_per_unit = r.px_per_unit;
-  auto& queue = r.queue;
-  auto& remote = r.remote;
-  auto& synth = r.synth;
+  auto& queue = r.late.queue;
+  auto& remote = r.early.remote;
+  auto& synth = r.early.synth;
   auto& world = r.world;
   auto& end_bench = r.end_bench;
   auto& heard = r.heard;

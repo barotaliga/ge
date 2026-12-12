@@ -369,17 +369,25 @@ void targets_frame(Q2Server& s) {
   }
 }
 
+void targets_list_touch(Q2Server& s) {
+  s.touch_pads.clear();
+  for (size_t i = 0; i < s.entities.size(); i++) {
+    const Kind k = kind_of(s.entities[i]);
+    if (k == kMonsterJump || k == kGravity) s.touch_pads.push_back(static_cast<int>(i));
+  }
+}
+
 void targets_monster_touch(Q2Server& s, Q2Monster& m) {
   const Q2Entity& b = s.entities[size_t(m.entity)];
   const sh::Vec3f lo = b.origin + b.mins, hi = b.origin + b.maxs;
-  for (const Q2Entity& e : s.entities) {
-    if (e.gone) continue;
+  const auto pad = [&](const Q2Entity& e) {
+    if (e.gone) return;
     const Kind k = kind_of(e);
-    if ((k != kMonsterJump && k != kGravity) || e.hidden) continue;
-    if (!overlap(lo, hi, e.origin + e.mins, e.origin + e.maxs)) continue;
+    if ((k != kMonsterJump && k != kGravity) || e.hidden) return;
+    if (!overlap(lo, hi, e.origin + e.mins, e.origin + e.maxs)) return;
     if (k == kGravity) {
       m.gravity = e.random;
-      continue;
+      return;
     }
     const sh::Vec3f w = way(e.angles.y);
     m.velocity.x = w.x * e.speed;
@@ -388,7 +396,14 @@ void targets_monster_touch(Q2Server& s, Q2Monster& m) {
       m.on_ground = false;
       m.velocity.z = e.random;
     }
+  };
+  if (!s.touch_listed) {
+    for (const Q2Entity& e : s.entities) pad(e);
+    return;
   }
+  const size_t n = s.entities.size();
+  for (const int i : s.touch_pads) pad(s.entities[size_t(i)]);
+  for (size_t i = s.touch_upto; i < n; i++) pad(s.entities[i]);
 }
 
 int targets_breach_of(const Q2Server& s, const Q2Entity& d) {

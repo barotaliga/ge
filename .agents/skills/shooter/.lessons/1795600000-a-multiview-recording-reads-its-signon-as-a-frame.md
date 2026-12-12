@@ -1,7 +1,7 @@
 ---
 title: A multiview recording's first frame read is its signon alone
 date: 2026-11-01
-scope: games/shooters_edge/client/listen_record.cpp, games/shooters_edge/client/demo_multiview.cpp, games/shooters_edge/labs/se_record_lab.cpp
+scope: games/shooters_edge/client/listen_record.cpp, games/shooters_edge/q1/client/q1_demo_multiview.cpp, games/shooters_edge/labs/se_record_lab.cpp
 concepts: [multiview, record, signon, playback, frame-alignment, zstd-flush]
 ---
 

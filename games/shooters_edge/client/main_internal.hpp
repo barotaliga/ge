@@ -36,6 +36,7 @@
 #include "console/commands_file.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
+#include "console/talk.hpp"
 #include "console/view.hpp"
 #include "core/output.hpp"
 #include "gpu/device.hpp"
@@ -108,6 +109,7 @@
 #include "shooters_edge/client/remix_video.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/settings.hpp"
@@ -125,7 +127,6 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/hud/art.hpp"
-#include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/status.hpp"
@@ -247,143 +248,208 @@ struct ContentRow {
   const ge::classic::content::Profile& operator()() const { return f(); }
 };
 
+// The window's first state (declared before its GPU device, so it outlives it), owned by run_main
+// and read by the frame's stages: each a default or a constant to begin with.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields by subject
+struct MainEarly {
+  // The console: its lines on the terminal and in its scrollback; the client's commands.
+  ge::console::Console console;
+  ge::console::ConsoleView con_view{console};  // the drop-down console over it
+  std::string next_map;
+  bool quit = false;
+  ControlSettings controls;
+  ge::classic::look::Picture picture;
+  shooters_edge::client::Listen listen;
+  shooters_edge::client::CoopMode coop_mode;  // sv_coop and its settings (client/coop_mode.hpp)
+  ViewFrom view_from;  // r_viewfrom and viewfrom: a picture of one spot (client/view_from.hpp)
+  ge::render::GpuDebug gpu_debug;  // gpustats and gpudebug (render/gpu_debug.hpp)
+  RenderWords render_words;        // `sky` and `timerefresh` (client/render_words.hpp)
+  shooters_edge::view::ViewSettings view_settings;
+  StrideSettings stride_cvars;           // v_stride...: Quake III's walk, any game's choice
+  ge::camera::CameraCvars camera_cvars;  // v_bob, v_rollangle, v_kick... at the classic look's
+  shooters_edge::client::UserInfo
+      user_info;    // SETUP's colours (and the console's `name`), sent as they change
+  WindowCvars win;  // vid_fullscreen (followed each frame), vid_display, volume, ...
+  // vid_vsync, cl_maxfps, cl_maxfps_hz, vid_framelatency, scr_showfps and `framestats`.
+  ge::platform::Pacing pacing;
+  std::string bench_ask;  // a demo the console asked to benchmark (`timedemo`) or play
+  bool play_ask = false;  // the demo asked for is played at its own pace (`playdemo`)
+  Timedemo bench;
+  shooters_edge::net::Remote remote;  // `connect`: the window on a server elsewhere
+  DemoPlayback playback;  // a played demo's bar, controls and highlights (demo_playback.hpp)
+  shooters_edge::livemap::Watch
+      live_map;  // a match from above on TV and in demos (demo_map, livemap/watch.hpp)
+  // The window's sound (client/listen_sound.hpp, client/demo_heard.hpp), at `volume`.
+  ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
+  ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
+  shooters_edge::menu::GameMenu game_menu;
+  // The console in the loaded classic game's own letters and background (menu/classic_console.hpp).
+  shooters_edge::menu::ClassicConsole con_look;
+  shooters_edge::menu::BoardView board_view;
+  shooters_edge::hud::HudArt classic_art;
+  // scr_conspeed in the loaded game's unit (client/game_start.hpp), known before the configs.
+  GameStart game_start;
+  shooters_edge::client::LoadLine
+      load_line;  // a classic game's map loading in the console (client/map_load.hpp)
+  // The loaded game's own settings in its layer (client/cvar_layers.hpp), meaning a shared name.
+  GameCvarValues game_cvars;
+  ge::classic::content::SearchPath files;
+  ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
+  shooters_edge::client::HomePreset
+      nquake;  // the home game's pack under the player's (Quake's cfg_nquake)
+  shooters_edge::client::RemixSettings
+      remix_settings;  // bound before the configs and `+cr_enabled 1` run
+  shooters_edge::client::ListenRecorder recorder;  // `record` and `stop` (listen_record.hpp)
+  std::string error;
+  // A joined server's files read from and kept in the window's game folders (net/window_words).
+  bool locs_fetched = false;  // a map's place names fetched: read again when its level starts
+  ge::console::Talk talk;     // chat and voice (console/talk.hpp): T, Y, U chat; V, B, N talk
+  std::function<bool(const std::string&)> word_first;  // `pause` over a played demo
+  shooters_edge::hud::Hud hud = shooters_edge::hud::make_hud();
+  shooters_edge::client::UnderEar under_ear;  // the muffle under water (s_underwater, room_ear.hpp)
+};
+
+// The window's later state (declared after its GPU device), owned by run_main and read by the
+// frame's stages: each a default or a constant to begin with.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields by subject
+struct MainLate {
+  ge::gpu::Surface surface;  // vid_hdr on an HDR display: a 16-bit float swap chain
+  double frame_gpu_ms = 0;
+  ge::ui::DrawList overlay;
+  // The map's place names, read as it starts and made in the game (client/place_names.hpp).
+  PlaceNames places;
+  // Where the player is: the view watched, else the window's own (client/place_seen.hpp).
+  PlaceSeen place_seen;
+  // CHAT: the player's line to everyone or to the team, its codes and glyphs filled in first,
+  // and the f_ aliases the game's events run (client/team_chat.hpp).
+  TeamChat chat;
+  // scr_upscale: the menu's and the status bar's pictures enhanced from the packs' cache; read
+  // again when it flips and when an enhance run ends (client/classic_pictures.hpp). The first read
+  // is on a thread, behind the title; the menu opens once they are in.
+  RemixFiles remix;  // classic remix's other game's files (client/remix.hpp), opened below
+  // The programs, the campaign and the first map the folder holds (client/game_folder.hpp).
+  shooters_edge::client::GameContent game_content;
+  // The saves (the campaign's whole game: listen.hpp's `listen_save`), `<game>/saves/<name>.save`.
+  std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
+  // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
+  std::vector<ge::viewmodel::HeldModel> weapons;
+  std::vector<std::string> model_dirs;
+  HeldFire held_fire;
+  bool world_current = false;  // the world is the server's map's (not the last map's)
+  HeldState in_hand;
+  ServerRemix told;  // a server's or a demo's remix, not the player's own (remix.hpp)
+  // `cr_items` (remix.hpp's `worn_arsenal`): worn from the next map; `reopened`: worn again.
+  std::string worn_said;                          // the last worn_line printed (worn_news)
+  std::pair<bool, bool> remix_open{false, true};  // cr_enabled and cr_expansions as opened
+  std::string remix_for;
+  std::string remix_off;                      // why the remix is off though cr_enabled is on
+  std::array<std::string, 10> remix_items{};  // remix.hpp's `remix_parts`
+  // Who has the mouse (input/mouse_capture.hpp): the look, whenever the window has the focus and
+  // nothing in `m_release` asks for the pointer. Taken below on the first frame.
+  ge::input::MouseCapture mouse;
+  bool paused_before_menu = false;  // a played demo's pause when the menu opened over it
+  bool vsync = true;  // false while a timedemo runs unlocked; the player's vid_vsync otherwise
+  DemoFolder bench_folder;      // the demo's game folder (timedemo.hpp's demo_folder)
+  size_t bench_models = 0;      // the model list's length the demo's world was made with
+  FxFrame bench_fx;             // the demo's entities, players and effects this frame
+  DemoFx bench_demo_fx;         // its temporary entities this level (demo_fx.hpp)
+  ge::gpu::Target bench_off;    // the benchmark's frames that are not shown
+  uint64_t bench_shown_ns = 0;  // when the benchmark last showed a frame
+  // The benchmark over: its report, vsync back, the listen server's world again.
+  int bench_failed = 0;
+  // `by_player`: the player stopped a played demo (Escape on a timedemo, or something else asked
+  // for from the menu or the console over a paused one): not a failure.
+  // THE RECORDINGS BEHIND THE MENU (`menu_attract`): the title's, in turn, ESCAPE closing the menu
+  // to watch one; anything else asked for (a map, a game joined, a demo picked) stops them.
+  bool attract = false;        // the demo playing is one of them
+  bool attract_asked = false;  // one was asked for and has not started yet
+  size_t attract_next = 0;     // the next one's place in the list
+  bool attract_waits = false;  // one ended under the menu: the next once the menu closes
+  // The last frame stays until the world is the demo's level; the console waits for `demo_shown`.
+  bool demo_world = false;
+  bool demo_shown = false;
+  // A demo's first frames come before it places the player: seen only kDemoSettle s into its level,
+  // the console held over the screen between the title's demos until then (`demo_hold`).
+  double demo_level_t = 0;
+  bool demo_hold = false;
+  ge::shooter::PitchDrift drift;  // the campaign's pitch drift (controls.hpp)
+  ge::input::Queue queue;
+  ge::input::InputState held;
+  ge::ui::ConsoleKeys con_keys;
+  double game_paused = 0;  // s the game stood paused: its effects', view's, hand's clock held
+  ge::platform::InputSnapshot input;
+  ViewState shown;
+  DemoFreeLook free_look;  // SHIFT held over a demo (demo_free_look.hpp)
+  ge::ui::Vec2 last_pointer;
+  shooters_edge::client::FxFrame fx;
+  // The pack's palette for the classic effects' specks, read again when the game folder changes.
+  // and the effects the game's files define (particles/*.fx, world_fx.hpp), read with it.
+  std::vector<unsigned char> fx_palette;
+  ge::particles::Book fx_book;
+  bool fx_palette_read = false;
+  // A GAME SWITCHED SHOWS ITS LOADING: a console line and a frame before each long step of
+  // `open_folder`, so the window never looks hung; the new game's look once its pictures are in.
+  bool switching = false;
+  double switch_t = 0;
+  int64_t presented = 0;
+  // The chat lines under a game's own bar: in the bar's letters, kept while its font is the same.
+  shooters_edge::hud::HudArt chat_art;
+  const ge::ui::Image* chat_font = nullptr;
+};
+
 // run_main's state the stages read and change, by reference, and its calls.
 struct MainRun {
-  ge::console::Console& console;
-  ge::classic::content::SearchPath& files;
-  PlaceNames& places;
-  ge::gpu::Surface& surface;
+  MainEarly& early;
+  MainLate& late;
   std::unique_ptr<ge::gpu::Device>& device;
-  bool& demo_world;
-  DemoFolder& bench_folder;
   VoiceSpeaker& voice;
   TvWatch& tv_watch;
-  RemixFiles& remix;
-  bool& locs_fetched;
-  shooters_edge::livemap::Watch& live_map;
-  ge::platform::InputSnapshot& input;
   shooters_edge::hud::Hud& hud;
   DemoHearing& hearing;
-  ge::render::GpuDebug& gpu_debug;
   shooters_edge::hud::HudArt& free_art;
-  double& demo_level_t;
-  bool& demo_hold;
-  shooters_edge::hud::HudArt& classic_art;
-  ge::gpu::Target& bench_off;
-  size_t& bench_models;
   wgpu::Future& bench_in_flight;
   FxState& bench_fx_state;
-  FxFrame& bench_fx;
-  DemoFx& bench_demo_fx;
-  bool& attract;
   GameAdapter& adapter;
   std::unique_ptr<WorldDraw, WorldDrawDeleter>& world;
-  WindowCvars& win;
-  std::vector<ge::viewmodel::HeldModel>& weapons;
-  shooters_edge::view::ViewSettings& view_settings;
-  ViewFrom& view_from;
-  ServerRemix& told;
-  ge::audio::Synth& synth;
-  StrideSettings& stride_cvars;
-  ViewState& shown;
   ge::capture::Screenshots& shots;
   ge::render::WindowShots& shot_copy;
-  ScreenGraph& screen_graph;
-  RenderWords& render_words;
-  shooters_edge::net::Remote& remote;
-  bool& quit;
   const float& px_per_unit;
-  int64_t& presented;
-  DemoPlayback& playback;
-  PlaceSeen& place_seen;
-  ge::classic::look::Picture& picture;
-  ge::platform::Pacing& pacing;
-  ge::ui::DrawList& overlay;
-  ge::audio::MusicConsole& music;
-  ge::input::MouseCapture& mouse;
   const double& kDemoSettle;
-  HeldState& in_hand;
-  HeldFire& held_fire;
-  ge::input::InputState& held;
   int& w;
   int& h;
-  GameStart& game_start;
-  shooters_edge::menu::GameMenu& game_menu;
-  GameCvarValues& game_cvars;
-  DemoFreeLook& free_look;
-  double& frame_gpu_ms;
-  std::string& error;
-  bool& demo_shown;
   MapLoad& demo_load;
   DemoEyes& demo_eyes;
-  ControlSettings& controls;
   ge::console::ConsoleView& con_view;
-  shooters_edge::menu::ClassicConsole& con_look;
-  TeamChat& chat;
-  ge::camera::CameraCvars& camera_cvars;
-  shooters_edge::menu::BoardView& board_view;
-  uint64_t& bench_shown_ns;
   std::unique_ptr<LoadedMap>& bench_map;
-  std::string& bench_ask;
-  Timedemo& bench;
-  bool& attract_waits;
   Args& args;
   size_t& centred;
-  ge::ui::ConsoleKeys& con_keys;
-  ge::shooter::PitchDrift& drift;
-  shooters_edge::client::FxFrame& fx;
   shooters_edge::client::FxState& fx_state;
-  double& game_paused;
-  shooters_edge::client::Listen& listen;
-  shooters_edge::client::LoadLine& load_line;
   shooters_edge::client::MapLoad& loader;
   shooters_edge::menu::Host& menu_host;
   bool& on_title;
   size_t& printed;
-  shooters_edge::client::ListenRecorder& recorder;
-  shooters_edge::client::UserInfo& user_info;
-  bool& world_current;
-  bool& attract_asked;
   shooters_edge::client::BaseGame& base;
   std::string& base_seen;
-  shooters_edge::client::CoopMode& coop_mode;
   shooters_edge::client::TakeIn& copy_in;
   const std::string& data_root;
   std::string& folder_ask;
-  shooters_edge::client::GameContent& game_content;
   shooters_edge::client::ListenHearing& heard_here;
   shooters_edge::client::InstallAsk& install_ask;
-  std::string& load_ask;
   const bool& measured;
-  std::string& next_map;
   std::string& pack_ask;
   bool& pictures_enhanced;
-  bool& play_ask;
-  double& switch_t;
-  bool& vsync;
   std::unique_ptr<ge::platform::Window>& window;
+  // The microphone (opened at the first talk key) and the mouse's focus (mic_frame, mouse_frame).
+  std::unique_ptr<ge::platform::AudioIn>& mic;
+  bool& mic_tried;
+  std::vector<float>& mic_samples;
+  bool& focused;
+  bool& mouse_off_said;
   std::future<shooters_edge::client::ClassicPictures>& first_pictures;
-  ge::ui::Vec2& last_pointer;
   bool& menu_at_start;
   shooters_edge::client::MenuSounds& menu_sounds;
-  bool& paused_before_menu;
-  ge::input::Queue& queue;
   shooters_edge::client::GameBindings& bindings;
-  bool& fx_palette_read;
-  std::vector<std::string>& model_dirs;
-  shooters_edge::client::HomePreset& nquake;
-  bool& switching;
   std::function<bool()>& back_to_listen;
-  int& bench_failed;
-  std::string& remix_for;
-  std::array<std::string, 10>& remix_items;
-  std::string& remix_off;
-  std::pair<bool, bool>& remix_open;
-  shooters_edge::client::RemixSettings& remix_settings;
-  std::string& worn_said;
-  ge::particles::Book& fx_book;
-  std::vector<unsigned char>& fx_palette;
-  size_t& attract_next;
 
   RebuildWorld rebuild_world;
   EndBench end_bench;
@@ -474,6 +540,11 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player 
 
 // The cr_ settings worn as they stand; false: the loader is busy, in step next frame.
 bool remix_sync(MainRun& r);
+bool use_pictures(MainRun& r, shooters_edge::client::ClassicPictures pics, bool say);
+bool load_pictures(MainRun& r, bool say);
+void mic_frame(MainRun& r, double t);
+void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts);
+void bar_chat_lines(MainRun& r, GameScreen& bar, const shooters_edge::hud::Status& status);
 
 // The remix worn from the next map (`reopened`: worn again as its settings say).
 bool remix_wear(MainRun& r, bool reopened);
@@ -493,5 +564,46 @@ void forget_seen(MainRun& r);
 // The world drawn again for `map` and `load`'s models, through `from` (a demo's folder).
 bool rebuild_world(MainRun& r, const client::LoadedMap& map, const client::ModelLoad& load,
                    const client::SearchPath& from, bool now, bool keep = false);
+
+// Each layer's cvars in its own (client/cvar_layers.hpp): no name merged unsaid (test held).
+void add_view_settings(MainEarly& early);
+
+// What set_listen_options reads besides the window's state, by reference.
+struct SetListenOptions {
+  shooters_edge::client::GameAdapter& adapter;
+  shooters_edge::client::Args& args;
+  shooters_edge::client::BaseGame& base;
+  std::string& base_seen;
+  const bool& measured;
+  const bool& opened;
+  const std::string& prefs;
+};
+void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a);
+
+// What wire_menu_to_game reads besides the window's state, by reference.
+struct WireMenuToGame {
+  shooters_edge::client::GameAdapter& adapter;
+  shooters_edge::client::Args& args;
+  shooters_edge::client::BaseGame& base;
+  ge::console::ConsoleView& con_view;
+  std::unique_ptr<ge::gpu::Device>& device;
+  int& h;
+  shooters_edge::menu::Host& menu_host;
+  const bool& opened;
+  int& w;
+};
+void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a);
+
+void add_client_commands(MainEarly& early);
+
+// Every setting a game module binds to (client/game_cvars.hpp), each joined game's own too.
+shooters_edge::client::GameBindings game_bindings(MainEarly& early);
+
+// The game folder opened or not, told; false when the window cannot go on without it.
+bool tell_game_opened(MainEarly& early, bool opened);
+
+// `startdemos` and `stopdemo` (and `path`), over the frame's state once it is set.
+void add_demo_list_commands(MainEarly& early, MainLate& late, MainRun* const& stages,
+                            bool& stop_demo);
 
 }  // namespace shooters_edge::client::detail::main_window
