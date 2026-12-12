@@ -352,6 +352,11 @@ class Console {
   // time, cleared by an empty function.
   void set_tap(std::function<void(std::string_view)> tap) { tap_ = std::move(tap); }
   void print(std::string_view line);
+  // A line for the scrollback alone: printed like `print`, but `printing_quiet()` is true while the
+  // sink takes it, so the drop-down console keeps it out of the notify lines (a game's print
+  // marked for the console only).
+  void print_quiet(std::string_view line);
+  bool printing_quiet() const { return quiet_; }
   // A line from the game (a chat line, the server's print): printed, then every message trigger
   // it matches queues its alias.
   void message(std::string_view line);
@@ -591,6 +596,7 @@ class Console {
   std::map<std::string, ArgValues, std::less<>> arg_values_;
   Writer writer_;
   std::function<void(std::string_view)> sink_;
+  bool quiet_ = false;  // inside print_quiet
   std::function<void(std::string_view)> typist_;
   std::function<void(std::string_view)> tap_;
   std::vector<std::string> output_;

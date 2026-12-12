@@ -96,6 +96,9 @@ struct ViewLine {
   // none): drawn before the text in `stamp_colour` on the console (not on the notify lines) and
   // written by condump, but no part of `text` (search and selection never see it).
   std::string stamp;
+  // False for a line kept for the scrollback alone (`add_quiet`): never a notify line, and a host's
+  // own notify feed skips it too.
+  bool notify = true;
 };
 
 // A place in the scrollback: a line by its number (ViewLine::n) and a byte in its text.
@@ -202,6 +205,9 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
 
   // LINES.
   void add(LineKind kind, std::string_view text);
+  // The same, but only into the scrollback: the lines never show as notify lines (a game's
+  // print marked for the console alone).
+  void add_quiet(LineKind kind, std::string_view text);
   const std::deque<ViewLine>& lines() const { return lines_; }
   void clear() { lines_.clear(); }
   // The `rows` lines a page shows, oldest first, ending `scroll` lines above the newest.
@@ -351,6 +357,7 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   bool typing() const { return open_ || chatting_; }
 
  private:
+  void add_line(LineKind kind, std::string_view text, bool notify);
   void submit();
   // Whether `line`'s first word names a command, alias or setting (con_chat 2).
   bool names_something(std::string_view line) const;

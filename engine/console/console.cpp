@@ -786,6 +786,13 @@ void Console::print(std::string_view line) {
   }
 }
 
+void Console::print_quiet(std::string_view line) {
+  const bool was = quiet_;
+  quiet_ = true;
+  print(line);
+  quiet_ = was;
+}
+
 void Console::message(std::string_view line) {
   print(line);
   fire_triggers(line);
