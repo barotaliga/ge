@@ -122,7 +122,9 @@ class VirtualTexture {
   wgpu::Buffer params_, feedback_;
   wgpu::Texture table_, atlas_;
   wgpu::Sampler sampler_;
-  std::vector<std::unique_ptr<Slot>> slots_;
+  // Shared with a pending map's callback, which may run after the texture is gone (a frame's
+  // readback still in flight when it is destroyed or made again).
+  std::vector<std::shared_ptr<Slot>> slots_;
   size_t next_slot_ = 0;
   uint64_t feedback_bytes_ = 0;
 

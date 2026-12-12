@@ -87,8 +87,10 @@ std::unique_ptr<Rig> make_rig(ge::gpu::Device& d, uint32_t tiles, bool srgb = fa
   return rig;
 }
 
-// One frame showing uv0..uv1 across the target; its feedback back before it returns.
-ge::gpu::Image frame(ge::gpu::Device& d, Rig& rig, float u0, float v0, float u1, float v1) {
+// One frame showing uv0..uv1 across the target; its feedback back before it returns (`wait`), or
+// left to come back on its own as a game's frame loop leaves it.
+ge::gpu::Image frame(ge::gpu::Device& d, Rig& rig, float u0, float v0, float u1, float v1,
+                     bool wait = true) {
   const float uv[4] = {u0, v0, u1, v1};
   d.queue.WriteBuffer(rig.view, 0, uv, sizeof uv);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
@@ -110,6 +112,7 @@ ge::gpu::Image frame(ge::gpu::Device& d, Rig& rig, float u0, float v0, float u1,
   wgpu::CommandBuffer commands = e.Finish();
   d.queue.Submit(1, &commands);
   rig.vt.after_submit(d);
+  if (!wait) return {};
   ge::gpu::Image img = ge::gpu::read_now(d, rig.target);
   rig.vt.wait_feedback(d);
   return img;
@@ -209,6 +212,32 @@ TEST(a_frame_falls_back_then_streams_the_pages_it_read) {
   CHECK(pixel_is(img, 192, 192, 96, 96, 0));
   CHECK(rig->vt.stats().uploads == 9);
   CHECK(d->errors.load() == 0);
+}
+
+TEST(a_paced_frame_loop_that_never_waits_on_feedback_still_gets_it_back) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  auto rig = make_rig(*d, 8);
+  if (!rig) return;
+  // A game's loop: update before the passes, then the frame and its one submit, never blocking
+  // on the feedback. The readbacks come back once the GPU has done the frame that copied them,
+  // so the loop is paced as a swap chain paces it: at most two frames in flight. (Unpaced, a
+  // headless loop on a software GPU runs hundreds of frames ahead and every slot stays busy.)
+  int uploaded = 0;
+  std::vector<wgpu::Future> in_flight;
+  for (int f = 0; f < 20 && uploaded == 0; ++f) {
+    uploaded += rig->vt.update(*d, 16);
+    frame(*d, *rig, 0.0f, 0.0f, 0.5f, 0.5f, false);
+    in_flight.push_back(d->queue.OnSubmittedWorkDone(
+        wgpu::CallbackMode::WaitAnyOnly, [](wgpu::QueueWorkDoneStatus, wgpu::StringView) {}));
+    if (in_flight.size() > 2) {
+      ge::gpu::wait(*d, in_flight.front());
+      in_flight.erase(in_flight.begin());
+    }
+  }
+  CHECK(uploaded > 0);
+  CHECK(rig->vt.stats().requested > 0);
+  CHECK(rig->vt.stats().dropped < 3);
 }
 
 TEST(a_small_atlas_evicts_the_pages_read_longest_ago) {
