@@ -114,6 +114,13 @@ struct ClientModule {
   bool (*demo_begin)(std::span<const uint8_t> bytes, Demo& out) = nullptr;
   // The next frame of a recording `demo_begin` began.
   DemoRead (*demo_next)(Demo& d, std::string& error) = nullptr;
+  // Its formats told only by their first bytes, tried after every module's `demo_begin` (and on
+  // a voice recording, which none of those take): `out` begun from `bytes` (a header it reads
+  // taken off), 1 begun, 0 none of its formats, -1 refused (`error`); and the next frame of one.
+  // Its formats in a player's words for a file no module takes ("a single-player demo (...)").
+  int (*demo_begin_last)(std::vector<uint8_t>& bytes, Demo& out, std::string& error) = nullptr;
+  DemoRead (*demo_next_last)(Demo& d, std::string& error) = nullptr;
+  const char* demo_words = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
   // What an entity of a recording it began flies as, by its effect bits; false: no missile.

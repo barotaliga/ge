@@ -1,13 +1,12 @@
-// The classic pictures read: each slot of the HUD's set by the pack's picture name, from the
-// cache's PNGs or straight from the packs' graphics archive, and a lab's pick between them and the
-// free set.
+// Quake's status bar pictures read (q1_hud_art.hpp): each slot of the HUD's set by the pack's
+// picture name, from the cache's PNGs or straight from the packs' graphics archive.
 //
-// ge:summary The classic HUD pictures read by the pack's names from the cache or the packs
-// ge:keywords hud classic-art png decode names slots cell-of gfx-wad palette pick_art
+// ge:summary Quake's HUD pictures read by the pack's names from the cache or the packs
+// ge:keywords hud classic-art png decode names slots cell-of gfx-wad palette
 // ge:keywords pack_art mission-pack inv_laser r_invbar1 r_teambord
 // ge:skill ui
 // ge:test tests/shooters_edge_hud_test.cpp
-#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/q1/hud/q1_hud_art.hpp"
 
 #include <array>
 #include <fstream>
@@ -229,11 +228,6 @@ bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* erro
   out->palette.assign(palette.begin(), palette.end());  // crosshair_color's indices
   out->finish();
   return true;
-}
-
-const HudArt& pick_art(std::string_view hud_art, const HudArt& classic, const HudArt& free) {
-  if (hud_art == "free" || classic.bar.empty()) return free;
-  return classic;
 }
 
 }  // namespace shooters_edge::hud

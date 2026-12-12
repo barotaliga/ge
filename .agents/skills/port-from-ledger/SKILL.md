@@ -30,7 +30,7 @@ bound for GPL-2.0-or-later code, and for a reference no tier can take (Quake 4's
 
 | Game | Ledger |
 | --- | --- |
-| Quake and QuakeWorld (client, server, game, tools) | `porting/shooters-edge/q1-qw-ledger.md` (rows `C`, `S`, `G`, `T`); the game rows' facts `qw-dm-rules.md` |
+| Quake and QuakeWorld (client, server, game, tools) | `porting/shooters-edge/q1-ledger-client.md`, `q1-ledger-cgame-menus.md`, `q1-ledger-server.md`, `q1-ledger-game.md` (rows `C`, `S`, `G`, `T`); the game rows' facts `qw-dm-rules.md` |
 | Quake II, the game rules | `porting/shooters-edge/q2-ledger-game.md` |
 | Quake II, the server | `porting/shooters-edge/q2-ledger-server.md` |
 | Quake II, the client | `porting/shooters-edge/q2-ledger-client.md` |

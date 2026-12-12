@@ -3,7 +3,7 @@
 // back to the same bytes.
 //
 // A MULTIVIEW RECORDING is walked record by record and message by message (the layouts
-// demo_multiview.cpp and demo_client.cpp read), and every field goes through the field codec
+// q1_demo_multiview.cpp and q1_demo_client.cpp read), and every field goes through the field codec
 // (engine/replay/codec.hpp) as the residual from its prediction: a player's and an entity's origin
 // from the line through its last two, an angle from its last, a stat, a ping, a frag count from
 // the last one written for it, a sound's point from its entity's origin. Bytes with no model (the

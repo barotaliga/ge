@@ -93,7 +93,12 @@ struct NativeMoveIn {
 struct NativeEntsServer {
   bool on = false;
   ge::net::ReplicateServer rep;
-  std::vector<uint16_t> id_of;             // by edict number: its row's id (kNoEntity: none)
+  std::vector<uint16_t> id_of;  // by edict number: its row's id (kNoEntity: none)
+  // By edict number: the row last handed to the replication and the id it went to; a row equal
+  // to it is not set again (the replication holds it already, normalized the same way).
+  std::vector<double> last_row;
+  std::vector<uint16_t> last_id;
+  std::vector<int32_t> index_by_id;  // a frame's row index by id (-1: none), for the sight pass
   std::vector<std::vector<uint8_t>> seen;  // by peer, by row index: sent to that peer now
   std::vector<EntityState> scratch;
   std::vector<uint32_t> taken;   // by peer: the newest move's classic sequence taken (0: none)

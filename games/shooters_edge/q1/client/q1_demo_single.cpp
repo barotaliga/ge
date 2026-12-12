@@ -30,6 +30,7 @@
 #include <string>
 
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 
 namespace shooters_edge::client {
 

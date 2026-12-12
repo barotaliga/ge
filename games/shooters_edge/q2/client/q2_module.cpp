@@ -157,6 +157,7 @@ const ClientModule q2_client_module{
     .demo_unwrap = &demo_unwrap,
     .demo_begin = &demo_begin,
     .demo_next = &next_q2,
+    .demo_words = "Quake II's recording (a block's length and the server data)",
     .demo_follow = &mvd2_follow,
     .effects_missile = &q2_missile,
     .effects_mark = &q2_effects_mark,

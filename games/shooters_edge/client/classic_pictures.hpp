@@ -1,5 +1,5 @@
 // THE WINDOW'S CLASSIC PICTURES: the classic menu's pictures (menu/classic_art.hpp) and the classic
-// status bar's (hud/classic_art.hpp), read by the game's adapter (game_adapter.hpp's `pictures`:
+// status bar's (q1/hud/q1_hud_art.hpp), read by the game's adapter (game_adapter.hpp's `pictures`:
 // Quake's from the packs on the search path, a PNG or TGA of a picture's name standing
 // in for it) and, when
 // `scr_upscale` is on, swapped for classic-enhance's upscaled copies in the packs' cache
