@@ -165,10 +165,11 @@ void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int i
   const wgpu::TextureView mirror = mirror_on ? v.mirror : water.blank_colour_view;
   const wgpu::TextureView mirror_depth = mirror_on ? v.mirror_depth : water.blank_depth_view;
   const wgpu::TextureView up = ours && v.has_up ? v.up : water.blank_colour_view;
-  slot.group =
-      make_group(device, "water", water.layout,
-                 {slot.uniform, slot.waves, water.scene_colour_view, water.scene_depth_view,
-                  slot.rings, slot.shore_view, mirror, mirror_depth, up, water.probe_view});
+  const wgpu::TextureView up_depth = ours && v.has_up ? v.up_depth : water.blank_depth_view;
+  slot.group = make_group(
+      device, "water", water.layout,
+      {slot.uniform, slot.waves, water.scene_colour_view, water.scene_depth_view, slot.rings,
+       slot.shore_view, mirror, mirror_depth, up, water.probe_view, up_depth});
 }
 
 }  // namespace
@@ -292,7 +293,7 @@ void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water
   water.layout = make_layout(
       device, "water",
       {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw, Slot::storage_read,
-       Slot::texture, Slot::texture, Slot::depth, Slot::texture, Slot::cube},
+       Slot::texture, Slot::texture, Slot::depth, Slot::texture, Slot::cube, Slot::depth},
       wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   {
     const auto usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;

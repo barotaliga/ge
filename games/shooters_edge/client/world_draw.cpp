@@ -653,6 +653,13 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     GE_ZONE("world.extras");
     // The players wading in lava or slime part its surface (r_wade).
     wade_extras(*f.extras, fx.models, fx.has_self ? &fx.self : nullptr, view.time_s);
+    // Every figure by the water (players, monsters, gibs, limp bodies) rings and splashes it.
+    figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, extras_water_near,
+                 f.extras.get(), f.figures);
+    if (f.materials) materials_figures(*f.materials, extras_water_near, f.extras.get(), f.figures);
+    own_figure(fx.has_self ? &fx.self : nullptr, view, f.from_above, extras_water_near,
+               f.extras.get(), f.figures);
+    swim_extras(*f.extras, f.figures, view.time_s);
     shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
     burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (r_decals)
     prepare_extras(d, *f.extras, f.bsp, view, o, f.staged);
