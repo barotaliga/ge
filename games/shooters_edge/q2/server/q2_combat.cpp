@@ -26,15 +26,6 @@ const SqWeaponRow& row_of(int w) { return kSqWeapons[w]; }
 
 int ammo_of(const SqBody& b, SqAmmo a) { return b.ammo[static_cast<int>(a)]; }
 
-bool fold_equal(std::string_view a, std::string_view b) {
-  if (a.size() != b.size()) return false;
-  for (size_t i = 0; i < a.size(); i++) {
-    const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c; };
-    if (low(a[i]) != low(b[i])) return false;
-  }
-  return true;
-}
-
 // The hand grenade's and the trap's step through 1..15 (q2_combat.hpp states it); ammo taken at
 // the throw (a trap's even with infinite ammo).
 SqStep grenade_step(SqHand& h, SqBody& body, bool attack, double now, bool infinite) {
@@ -79,18 +70,6 @@ int sq_weapon_of_item(int item, SqArsenal worn) {
     if (kSqWeapons[w].arsenal == worn && kSqWeapons[w].item != nullptr &&
         std::string_view(kSqWeapons[w].item) == kSqItems[item].classname)
       return w;
-  return -1;
-}
-
-int sq_weapon_named(std::string_view name, SqArsenal worn) {
-  for (int w = 0; w < kSqWeaponCount; w++)
-    if (kSqWeapons[w].arsenal == worn && fold_equal(name, kSqWeapons[w].name)) return w;
-  return -1;
-}
-
-int sq_item_named(std::string_view name) {
-  for (int i = 0; i < kSqItemCount; i++)
-    if (fold_equal(name, kSqItems[i].pickup)) return i;
   return -1;
 }
 

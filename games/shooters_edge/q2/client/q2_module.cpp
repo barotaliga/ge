@@ -193,4 +193,11 @@ const ClientModule q2_client_module{
     .fires_q2_arms = true,
 };
 
+namespace {
+
+// The rows Quake II's recordings and connections begin with (q2_demo_dm2.hpp).
+[[maybe_unused]] const bool kNamesStream = (q2_stream_module = &q2_client_module, true);
+
+}  // namespace
+
 }  // namespace shooters_edge::client
