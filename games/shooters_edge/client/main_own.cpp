@@ -313,8 +313,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
     listen.map_changed = false;
     world_current = false;
     load_listen_world(t);
-    return kNextFrame;  // the title from the next frame, not the last map from the new one's
-                            // eyes
+    // The title from the next frame, not the last map from the new one's eyes.
+    return kNextFrame;
   }
   if (std::exchange(listen.restarted, false)) forget_seen();  // the lobby's match restarted
   const bool sky_typed = std::exchange(render_words.sky_asked, false);  // `sky`'s box

@@ -180,6 +180,8 @@ namespace se = shooters_edge::hud;
 namespace sn = shooters_edge::net;
 namespace slm = shooters_edge::livemap;
 namespace sp = shooters_edge::profiles;
+using shooters_edge::client::detail::main_window::asks_frame;
+using shooters_edge::client::detail::main_window::AsksFrame;
 using shooters_edge::client::detail::main_window::FrameEnd;
 using shooters_edge::client::detail::main_window::MainRun;
 using shooters_edge::client::detail::main_window::own_frame;
@@ -1213,6 +1215,25 @@ int run_main(int argc, char** argv) {
       .recorder = recorder,
       .user_info = user_info,
       .world_current = world_current,
+      .attract_asked = attract_asked,
+      .base = base,
+      .base_seen = base_seen,
+      .coop_mode = coop_mode,
+      .copy_in = copy_in,
+      .data_root = data_root,
+      .folder_ask = folder_ask,
+      .game_content = game_content,
+      .heard_here = heard_here,
+      .install_ask = install_ask,
+      .load_ask = load_ask,
+      .measured = measured,
+      .next_map = next_map,
+      .pack_ask = pack_ask,
+      .pictures_enhanced = pictures_enhanced,
+      .play_ask = play_ask,
+      .switch_t = switch_t,
+      .vsync = vsync,
+      .window = window,
       .rebuild_world = {[&rebuild_world](auto&&... a) {
         return rebuild_world(std::forward<decltype(a)>(a)...);
       }},
@@ -1238,17 +1259,20 @@ int run_main(int argc, char** argv) {
           },
       .acquire_frame =
           [&acquire_frame](auto&&... a) { return acquire_frame(std::forward<decltype(a)>(a)...); },
-      .forget_seen = {[&forget_seen](auto&&... a) {
-        return forget_seen(std::forward<decltype(a)>(a)...);
+      .forget_seen =
+          [&forget_seen](auto&&... a) { return forget_seen(std::forward<decltype(a)>(a)...); },
+      .hear_here = [&hear_here](auto&&... a) { return hear_here(std::forward<decltype(a)>(a)...); },
+      .load_listen_world =
+          [&load_listen_world](auto&&... a) {
+            return load_listen_world(std::forward<decltype(a)>(a)...);
+          },
+      .title_frame =
+          [&title_frame](auto&&... a) { return title_frame(std::forward<decltype(a)>(a)...); },
+      .load_pictures = {[&load_pictures](auto&&... a) {
+        return load_pictures(std::forward<decltype(a)>(a)...);
       }},
-      .hear_here = {[&hear_here](auto&&... a) {
-        return hear_here(std::forward<decltype(a)>(a)...);
-      }},
-      .load_listen_world = {[&load_listen_world](auto&&... a) {
-        return load_listen_world(std::forward<decltype(a)>(a)...);
-      }},
-      .title_frame = {[&title_frame](auto&&... a) {
-        return title_frame(std::forward<decltype(a)>(a)...);
+      .open_folder = {[&open_folder](auto&&... a) {
+        return open_folder(std::forward<decltype(a)>(a)...);
       }}};
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
@@ -1462,139 +1486,9 @@ int run_main(int argc, char** argv) {
         cl::resize_world(*device, *world, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
       cl::resize_world(*device, *title, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
     }
-    // SELECT GAME: a game's install opened at once, or the folder chooser to find one.
-    if (shooters_edge::menu::GameMenu::GameAsk ask = game_menu.take_game(); ask.asked) {
-      if (ask.browse) ge::platform::pick_folder(*window, "Add game: a game's folder", args.basedir);
-      folder_ask = ask.install;  // "" when browsing
-      pack_ask = ask.pack;
-    }
-    if (std::string picked, why; ge::platform::folder_picked(*window, &picked, &why)) {
-      if (!why.empty())
-        game_menu.load_refused(why + ". You can also type \"import <folder>\" in the console.");
-      folder_ask = picked;  // "" when the player cancelled
-      if (!cl::answer_install(*window, install_ask, &folder_ask, &why)) game_menu.load_refused(why);
-    }
-    cl::ask_base_game(base, &base_seen, &folder_ask, console);  // the settings set: installs.hpp
-    // A game pointed at is copied in on its own thread, its bar on the console (take_in.hpp).
-    if (!bench.active && copy_in.start(&folder_ask, data_root, game_menu.open())) game_menu.hide();
-    if (copy_in.finished(console, &folder_ask, &error)) {
-      const bool from_menu = copy_in.from_menu();  // open_folder hides it
-      switch_t = t;
-      std::string basedir;
-      if (folder_ask.empty()) {
-        game_menu.load_refused(error);
-      } else if (cl::install_of(folder_ask, &basedir, &error) == nullptr) {
-        game_menu.load_refused(error);
-        console.print("load game: " + error);
-      } else if (open_folder(basedir)) {
-        // As the classic games start: the packs added in the console (game_start.hpp).
-        if (!measured) {
-          cl::start_begin(game_start, con_view, console, t,
-                          cl::start_pack_lines(cl::archive_paths(files), basedir));
-          on_title = on_title || from_menu;  // a title demo, else no map: the main menu
-          if (from_menu && (start_attract() ? (next_map.clear(), false) : next_map.empty()))
-            game_menu.show(menu_host);
-        }
-      } else {
-        con_view.set_full(false);
-        if (!listen.map) {  // let go of the old game, then the new one did not load
-          error.insert(0, "shooters_edge: " + basedir + " did not load: ");
-          out::error(error + "; see docs/shooters-edge.md § Playing it");
-          return 2;
-        }
-        game_menu.load_refused(error);
-        console.print("load game: " + error);
-      }
-      folder_ask.clear();
-    }
-    // A run of the enhancing ended: the world drawn again from what it wrote (when it wrote any).
-    if (const std::optional<shooters_edge::menu::RunEnded> ended = game_menu.take_ended()) {
-      console.print(ended->said);
-      if (ended->wrote) {
-        pictures_enhanced = load_pictures(false);
-        if (world && listen.server != nullptr && listen.map && !bench.active) load_listen_world(t);
-      }
-    }
-    render_words.reload_asked |= cl::look_stale(world.get(), cl::busy(loader), cl::busy(demo_load));
-    // A map started on the window's own server: its place names read (the same map keeps them).
-    if (!remote.active && !bench.active && listen.map) {
-      place_seen.on = false;
-      cl::map_started(places, adapter, files, listen.map->name);
-    }
-    // Co-op as the window's mode: `sv_coop` turned on, the friendly-fire settings, the episodes.
-    cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
-                   next_map);
-    // A map asked for (the console's `map` or the mod's level change), read behind the window
-    // (client/map_load.hpp), started once read, drawn once compiled; a timed run waits each step.
-    if (next_map.empty() && !listen.pending_map.empty() && !cl::busy(loader) &&
-        !cl::cinematic_holds(listen.film))
-      next_map = listen.pending_map;
-    const bool elsewhere = bench.active || remote.active || bench_map;  // the world is theirs
-    if (!elsewhere) told.on = false;   // the player's own cr_ settings again
-    if (elsewhere) heard_here.stop();  // a demo or a server joined is heard instead
-    const bool remix_ready =
-        cl::remix_waits(listen.map != nullptr, !next_map.empty()) || remix_sync();
-    if (!next_map.empty() && !loader.map.valid() && !elsewhere && remix_ready) {  // remix first
-      cl::load_map(loader, files, next_map, t);
-      next_map.clear();
-    }
-    if (!elsewhere) {
-      bool fresh = false;
-      // A load that failed with nothing up: the title again. A joined server's level is up.
-      const bool was_loading = cl::busy(loader) && !remote.active;
-      if (const int code = cl::take_load(loader, window_at(t), listen, console, measured, t, world,
-                                         world_current, fresh))
-        return code;
-      if (was_loading && !cl::busy(loader) && !listen.map && !measured && !on_title) {
-        on_title = true;
-        game_menu.show(menu_host);
-      }
-      if (fresh) forget_seen();
-      if (fresh && listen.map) cl::level_music(music, listen.map->spec.entities);
-    }
-    // A save asked for: the game it holds now playing (its world made behind the window, below).
-    if (!load_ask.empty())
-      console.print(cl::load_save_asked(listen, game_content, files, load_ask));
-    if (attract_asked && remote.active) {  // a game joined first: no title demo over it
-      bench_ask.clear();
-      attract_asked = play_ask = false;
-    }
-    // A benchmark: vsync off, the listen server waits until it is done (a demo at pace keeps it).
-    if (!bench_ask.empty()) {
-      const bool quit_after = bench_ask == args.timedemo || bench_ask == args.playdemo;
-      const bool for_attract = std::exchange(attract_asked, false);
-      if (!cl::timedemo_start(files, bench_ask, bench, error, adapter)) {
-        console.print(cl::demo_asked_by(for_attract, play_ask) + error);
-        // None of the game's recordings plays: the title's night, the first map loading behind.
-        if (for_attract && next_map.empty() && !listen.map) next_map = game_content.first_map;
-        if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
-        if (quit_after) {
-          out::error("shooters_edge: the timedemo did not start: " + error +
-                     "; see docs/shooters-edge.md § Benchmarking a demo");
-          return 2;
-        }
-      } else {
-        bench.quit_after = quit_after;
-        attract = for_attract;
-        demo_world = false;  // the old world is not this demo's: the last frame stays
-        demo_shown = false;
-        bench.paced = play_ask;
-        bench.hear = play_ask;  // its sounds and lines gathered for the draw (demo_heard.hpp)
-        bench.demo.track = playback.track;
-        console.print(cl::demo_asked_by(false, play_ask) + bench.found);
-        cl::demo_event(console, chat, true);
-        if (play_ask && !cl::playback_begin(playback, bench, error))
-          console.print("playdemo: no highlights: " + error);
-        if (!attract) con_view.set_open(false);
-        if (!play_ask) {
-          vsync = false;  // and unlocked: immediate present, where the platform has it
-          surface.configure_unlocked(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
-        }
-      }
-      args.timedemo.clear();
-      args.playdemo.clear();
-      bench_ask.clear(), play_ask = false;
-      sn::remote_disconnect(remote);  // a demo is not played over a game joined
+    if (const FrameEnd end = asks_frame(stage_run, AsksFrame{t}); end.kind != FrameEnd::on) {
+      if (end.kind == FrameEnd::exit) return end.code;
+      continue;
     }
     // A game started: its console let go once its recording is seen or its map is in.
     cl::start_step(game_start, con_view, t,

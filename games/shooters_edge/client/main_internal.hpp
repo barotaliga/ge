@@ -198,6 +198,16 @@ struct TitleFrame {
   }
 };
 
+struct LoadPictures {
+  std::function<bool(bool)> f;
+  bool operator()(bool a0) const { return f(a0); }
+};
+
+struct OpenFolder {
+  std::function<bool(const std::string&)> f;
+  bool operator()(const std::string& a0) const { return f(a0); }
+};
+
 // run_main's state the stages read and change, by reference, and its calls.
 struct MainRun {
   ge::console::Console& console;
@@ -294,6 +304,25 @@ struct MainRun {
   shooters_edge::client::ListenRecorder& recorder;
   shooters_edge::client::UserInfo& user_info;
   bool& world_current;
+  bool& attract_asked;
+  shooters_edge::client::BaseGame& base;
+  std::string& base_seen;
+  shooters_edge::client::CoopMode& coop_mode;
+  shooters_edge::client::TakeIn& copy_in;
+  const std::string& data_root;
+  std::string& folder_ask;
+  shooters_edge::client::GameContent& game_content;
+  shooters_edge::client::ListenHearing& heard_here;
+  shooters_edge::client::InstallAsk& install_ask;
+  std::string& load_ask;
+  const bool& measured;
+  std::string& next_map;
+  std::string& pack_ask;
+  bool& pictures_enhanced;
+  bool& play_ask;
+  double& switch_t;
+  bool& vsync;
+  std::unique_ptr<ge::platform::Window>& window;
 
   RebuildWorld rebuild_world;
   EndBench end_bench;
@@ -313,6 +342,8 @@ struct MainRun {
   HearHere hear_here;
   LoadListenWorld load_listen_world;
   TitleFrame title_frame;
+  LoadPictures load_pictures;
+  OpenFolder open_folder;
 };
 
 // One frame's own values, made at the top of the loop.
@@ -348,5 +379,11 @@ struct OwnFrame {
   const bool& was_open;
 };
 FrameEnd own_frame(MainRun& r, const OwnFrame& f);
+
+// AsksFrame: the frame's own values asks_frame reads and changes, by reference.
+struct AsksFrame {
+  const double& t;
+};
+FrameEnd asks_frame(MainRun& r, const AsksFrame& f);
 
 }  // namespace shooters_edge::client::detail::main_window
