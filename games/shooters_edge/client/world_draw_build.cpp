@@ -84,6 +84,25 @@ constexpr float kParticleSoftM = 0.06f;  // the particles' softening against wha
 // parts.
 constexpr int kBuildSteps = 4 + kExtrasParts;
 
+}  // namespace
+
+// The modern frame's own passes: the cloud and the contact shade (r_ao's, run only while it is on).
+void detail::world_draw::create_modern(ge::gpu::Device& d, WorldDraw& f) {
+  gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
+  gr::create_ao_pipelines(d, f.pipelines, f.ao);
+  gr::create_ao_apply(d, f.pipelines, f.ao);
+}
+
+// The modern frame's passes over the map: r_raytrace's contact shade (r_ao's search walks the
+// same world's rays), the room probe (r_reflections_probe) and the far land.
+void detail::world_draw::create_modern_map(ge::gpu::Device& d, WorldDraw& f) {
+  gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
+  ba::create_bsp_probe(d, f.pipelines, f.room, f.layout, f.skypass);
+  gr::create_far_land(d, f.pipelines, f.far, f.layout);
+}
+
+namespace {
+
 void build_step(ge::gpu::Device& d, WorldDraw& f) {
   const look::Picture& made = f.made;
   WorldRead& read = *f.pending;
@@ -97,10 +116,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.grade_software = f.picture->software();
     if (f.pictured) return;  // the materials' picture: none of the modern frame's passes
     gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
-    gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
     gr::create_mirror(d, f.pipelines, f.mirror);
-    gr::create_ao_pipelines(d, f.pipelines, f.ao);  // r_ao's, run only while it is on
-    gr::create_ao_apply(d, f.pipelines, f.ao);
+    // The classic look's world leaves the modern frame's own passes to a frame that asks.
+    f.modern_later = look::look_of(made) == look::Look::classic;
+    if (!f.modern_later) create_modern(d, f);
     gr::BloomSettings bs;
     bs.strength = made.ce.bloom ? look::post_settings(look::Look::modern, made).bloom : 0;
     gr::create_bloom_pipelines(d, f.pipelines, f.bloom, bs);
@@ -167,11 +186,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       materials_picture(*f.materials, f.picture);
       return;
     }
-    // r_raytrace's contact shade: r_ao's search walks the same world's rays.
-    gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
-    ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,
-                         f.skypass);  // drawn under r_reflections_probe
-    gr::create_far_land(d, f.pipelines, f.far, f.layout);
+    if (!f.modern_later) create_modern_map(d, f);
     if (read.far_kind != nullptr && read.far_later) {
       f.far_later = read.far_kind;
       f.far_later_site = read.far_site;

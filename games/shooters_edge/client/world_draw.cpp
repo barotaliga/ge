@@ -286,6 +286,21 @@ void make_extras_late(ge::gpu::Device& d, WorldDraw& f) {
   f.extras_later = false;
 }
 
+// The modern frame's own passes, left by a world made in the classic look to the first frame that
+// asks for one (the modern look, r_ao, a cloud), made in a load of their own; then the targets
+// bound to them.
+void make_modern_late(ge::gpu::Device& d, WorldDraw& f) {
+  GE_ZONE("load.modern");
+  const bool in_load = d.loading;
+  if (!in_load) ge::gpu::begin_load(d);
+  create_modern(d, f);
+  if (f.has_map) create_modern_map(d, f);
+  f.pipelines.finish(d);  // a pipeline that fails is said by the set
+  if (!in_load) ge::gpu::end_load(d);
+  f.modern_later = false;
+  make_targets(d, f);
+}
+
 void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
   if (ba::world_looks_made(f.bsp, looks)) return;
   GE_ZONE("load.look");
@@ -459,6 +474,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   for (int k = 0; k < 3; ++k) o.sky_tint[k] = sky.tint[k];
   // The switches on the options, before the uniforms take the view.
   if (f.extras_later && (o.mode == ba::Mode::v2 || !fx.fires.empty())) make_extras_late(d, f);
+  if (f.modern_later && (o.mode == ba::Mode::v2 || o.ao > 0 || f.picture->ce.clouds))
+    make_modern_late(d, f);
   if (f.extras) {
     GE_ZONE("world.dress");
     if (f.picture) set_extras_flames(*f.extras, f.picture->draw_flame);
