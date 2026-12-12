@@ -77,6 +77,10 @@ namespace gr = ge::render;
 struct WorldDraw {
   const look::Picture* picture = nullptr;
   bool has_map = false;
+  // A 46 map read for the classic look: the frame is its materials' picture alone
+  // (draw_classic_picture), so none of the modern frame's passes, targets or pipelines is made
+  // (the sky, post, bloom, TAA, the effects, the extras). Another look reads the map again.
+  bool pictured = false;
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
@@ -220,6 +224,10 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   f.w = upscale ? gr::taa_render_size(f.out_w, f.scale) : f.out_w;
   f.h = upscale ? gr::taa_render_size(f.out_h, f.scale) : f.out_h;
   f.targets = gr::create_targets(d, "shooters_edge", f.w, f.h);
+  if (f.pictured) {  // the materials' picture is drawn at its own size, onto the window's target
+    if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, f.out_w, f.out_h);
+    return;
+  }
   // Group 0 with the scene the faces reflect, kept at the targets' size.
   gr::create_mirror_targets(d, f.mirror, f.targets, f.uniforms);
   f.frame = gr::frame_group(d, f.layout, f.uniforms, f.skypass, nullptr, nullptr, nullptr, nullptr,

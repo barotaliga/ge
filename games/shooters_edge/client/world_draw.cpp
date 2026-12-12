@@ -368,7 +368,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   f.on = f.picture->ce;
   // The classic look's pull to the palette is the software renderer's (vid_ref soft); the 3D-card
   // renderer's picture keeps every colour its filter and light make.
-  if (f.picture->gamma != f.gamma || f.picture->software() != f.grade_software) {
+  if (!f.pictured && (f.picture->gamma != f.gamma || f.picture->software() != f.grade_software)) {
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
     gr::set_grade(
@@ -793,7 +793,16 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     if (f.has_map) ba::begin_bsp_pages(f.bsp, e);
     gr::encode_particles_sim(f.particles, f.pipelines, f.rec, e);
-    gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
+    // The sky's tables each frame (the aerial volume and the shafts) are the modern look's: the
+    // classic look reads only the sky's light (its exposure), which is built when the air or the
+    // sun turns. So the classic look builds the tables only on a frame whose sky asks for a
+    // build, and pays nothing for them on the others.
+    const bool sky_built =
+        !f.skypass.build_tables && !f.skypass.build_view && !f.skypass.build_moon;
+    if (o.mode == ba::Mode::classic && sky_built)
+      f.rec.compute(e, "sky.tables").End();
+    else
+      gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);
@@ -840,7 +849,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (weapon) gr::encode_viewmodel(f.held, f.pipelines, f.rec, e, f.targets, f.frame);
     if (upscale) gr::encode_taa(d, f.taa, f.pipelines, f.rec, e, f.frame);
     const int input = upscale ? f.taa.written : 0;
-    gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);
+    // The classic post reads no bloom (its share compiled out): none is made for it.
+    if (p == 0)
+      f.rec.compute(e, "bloom").End();
+    else
+      gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);
     gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target);
     gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture, under the 2D
     if (overlay.size() > 0) {
