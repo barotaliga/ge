@@ -187,23 +187,6 @@ void dress_switches(const ge::classic::Switches& on, ba::Options& options) {
   options.warped_lava = !on.lava;
 }
 
-namespace {
-
-// Whether the eye stands over a drawn pool's level within its waterline band (render/water.hpp's
-// kWaterlineBand, and a little more for the frame's move), in the pool's plan.
-bool at_waterline(const WorldExtras& x, const double eye[3]) {
-  for (const gr::Water::Slot& s : x.water.bodies) {
-    const double level = s.staged.info[0];
-    if (s.hidden || eye[1] < level || eye[1] > level + gr::kWaterlineBand + 0.25) continue;
-    if (eye[0] >= s.staged.box[0] && eye[0] <= s.staged.box[2] && eye[2] >= s.staged.box[1] &&
-        eye[2] <= s.staged.box[3])
-      return true;
-  }
-  return false;
-}
-
-}  // namespace
-
 void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& options) {
   const ge::classic::Switches& on = *x.on;
   const bool v2 = options.mode == ba::Mode::v2;
@@ -219,8 +202,17 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
   // under the line through the lens, the pool's walls and floor with it (culled, the frame showed
   // the map's far rooms from behind through the pool, a white flash on surfacing). This frame's
   // eye, not the last one's, so the frame the eye crosses the level is drawn whole too.
-  if (v2 && on.water && x.scene &&
-      (ba::eye_water_body(x.scene->map, x.world, view.eye) >= 0 || at_waterline(x, view.eye)))
+  // The waterline band: the eye up to kWaterlineBand (and a quarter metre for the frame's move)
+  // over a drawn pool's level, inside its plan.
+  const double* e = view.eye;
+  const auto band = [e](const gr::Water::Slot& pool) {
+    const float* plan = pool.staged.box;
+    const double over = e[1] - pool.staged.info[0];
+    const bool in_plan = plan[0] <= e[0] && e[0] <= plan[2] && plan[1] <= e[2] && e[2] <= plan[3];
+    return !pool.hidden && in_plan && over >= 0 && over <= gr::kWaterlineBand + 0.25;
+  };
+  const bool wet = x.scene && ba::eye_water_body(x.scene->map, x.world, e) >= 0;
+  if (v2 && on.water && (wet || std::any_of(x.water.bodies.begin(), x.water.bodies.end(), band)))
     options.pvs = false;
 }
 
