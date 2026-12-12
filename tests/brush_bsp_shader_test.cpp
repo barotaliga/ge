@@ -81,6 +81,14 @@ std::string_view head_of(std::string_view name) {
   return {};
 }
 
+// A function's whole text, its head and body.
+std::string_view body_of(std::string_view name) {
+  for (const sh::Declaration& d : world().module.declarations)
+    if (d.kind == sh::DeclKind::function && d.name == name)
+      return std::string_view(world().text).substr(d.begin, d.end - d.begin);
+  return {};
+}
+
 bool word_char(char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_'; }
 
 // The word after `mark` in `head`, e.g. the type after "->" or after the parameter's ':'.
@@ -117,10 +125,10 @@ const std::set<std::string_view> kSoftOnly = {
 // (`gl_texel` is not here: the sky every look draws filters through it.)
 const std::set<std::string_view> kGlOnly = {"shade_gl", "gl_filtered", "gl_ripple", "gl_frag"};
 const std::set<std::string_view> kModernOnly = {
-    "shade_lit",     "shade_modern",    "modern_face", "modern_frag",    "real_time",
-    "rebaked",       "lightmapped",     "teleport",    "parallax",       "surf_bilinear",
-    "relief_normal", "room_in_face",    "area_fog",    "area_fogged",    "ggx",
-    "soft_shadow",   "lightmap_shadow", "capsule_one", "sun_casters_lit"};
+    "shade_lit",     "shade_modern",  "compose_modern",  "modern_face", "modern_frag",
+    "real_time",     "rebaked",       "lightmapped",     "teleport",    "parallax",
+    "surf_bilinear", "relief_normal", "room_in_face",    "area_fog",    "area_fogged",
+    "ggx",           "soft_shadow",   "lightmap_shadow", "capsule_one", "sun_casters_lit"};
 // What the lit frame leaves out of the modern look: the lightmaps' and the rebake's.
 const std::set<std::string_view> kNotLit = {"shade_modern",  "rebaked",
                                             "lightmapped",   "directional_scale",
@@ -188,6 +196,25 @@ TEST(the_lit_frame_reaches_no_lightmap_or_rebake_code) {
   for (std::string_view name : kNotLit) {
     CHECK_MSG(all.contains(name), std::string(name).c_str());
     CHECK_MSG(!got.contains(name), ("fs_lit reaches " + std::string(name)).c_str());
+  }
+}
+
+// The modern look's three light paths work out only their base light; what goes over it (the
+// reflections, the finish) is added once, by `compose_modern`, so no path can leave one out.
+TEST(the_modern_light_paths_add_their_extras_in_one_place) {
+  const std::string_view composer = body_of("compose_modern");
+  CHECK(composer.find("room_in_face(") != std::string_view::npos);
+  CHECK(composer.find("finish_lit(") != std::string_view::npos);
+  for (std::string_view path : {"real_time", "rebaked", "lightmapped"}) {
+    const std::string_view body = body_of(path);
+    const std::string name(path);
+    CHECK_MSG(!body.empty(), name.c_str());
+    CHECK_MSG(body.find("return compose_modern(") != std::string_view::npos,
+              (name + " returns past the composer").c_str());
+    CHECK_MSG(body.find("room_in_face(") == std::string_view::npos,
+              (name + " adds the reflections itself").c_str());
+    CHECK_MSG(body.find("finish_lit(") == std::string_view::npos,
+              (name + " adds the finish itself").c_str());
   }
 }
 
