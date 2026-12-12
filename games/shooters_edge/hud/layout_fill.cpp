@@ -303,8 +303,6 @@ void stock_cells(gh::Content& c, bool column, const Status& s, const HudArt& art
   }
 }
 
-}  // namespace
-
 // The elements viewsize 120 and a free spectator keep: the crosshair and the words.
 bool stays(size_t i) {
   return i == crosshair || i == notify || i == chat || i == centre || i == classic_centre ||
