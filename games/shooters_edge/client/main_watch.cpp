@@ -304,8 +304,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     cl::map_started(places, adapter, from, ds.map);  // its place names, from where it played
     bench_map = cl::load_named_map(from, ds.map, error);
     if (!bench_map) {
-      if (!end_bench("the demo's map " + ds.map + ": " + error, t)) return FrameEnd::quit;
-      return FrameEnd::next;
+      if (!end_bench("the demo's map " + ds.map + ": " + error, t)) return exit_with(1);
+      return kNextFrame;
     }
     if (std::string v = cl::map_version(ds.map_checksum, bench_map->file, drawn_remote);
         !v.empty()) {  // a server's other map drops the game; a recording's plays on
@@ -313,7 +313,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       if (drawn_remote) console.append("disconnect");
     }
     if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced))
-      return FrameEnd::quit;
+      return exit_with(1);
     demo_world = true;
     demo_level_t = t;
     bench_models = ds.models.size();
@@ -325,7 +325,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     if (paced) hearing.level(ds, from, &bench_map->bsp.map, remix.heard, remix.heard_theirs());
   } else if (step != cl::TimedemoStep::frame) {
     const bool next = attract && step != cl::TimedemoStep::error;  // the next one, in turn
-    if (!end_bench(step == cl::TimedemoStep::error ? error : "", t, attract)) return FrameEnd::quit;
+    if (!end_bench(step == cl::TimedemoStep::error ? error : "", t, attract)) return exit_with(1);
     // The next one, unless the menu is up: then the loop waits for it to close.
     attract_waits = next && game_menu.open();
     if (next && !quit && !attract_waits && start_attract()) {
@@ -334,7 +334,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       con_view.set_full(true);
       demo_hold = true;
     }
-    return FrameEnd::next;
+    return kNextFrame;
   }
   // A client recording's model list may grow after its level started: the world made again
   // (and `r_reload`'s, read from the files again).
@@ -343,11 +343,11 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
        cl::figures_due(world.get(), demo_load, ds))) {
     const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
     if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced, true))
-      return FrameEnd::quit;
+      return exit_with(1);
     bench_models = ds.models.size();
   }
   if (cl::busy(demo_load) && !cl::step_demo_world(demo_load, window_at(t), false, world))
-    return FrameEnd::quit;
+    return exit_with(1);
   if (paced) {  // what the frames read carried: heard, and its lines shown
     synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
     std::vector<std::string> lines;
@@ -362,7 +362,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     voice.frame(remix, cl::demo_voice_standing(ds, voice.clock));  // cr_announcer, cr_awards
   }
   // No level of the demo's yet: the last frame stays (a joined game's world is its own).
-  if (!world || (!drawn_remote && !demo_world)) return FrameEnd::next;
+  if (!world || (!drawn_remote && !demo_world)) return kNextFrame;
   // Bob, roll and kick rebuilt on the recorded eye; a game joined by its prediction.
   cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
   cl::DemoBody body;
@@ -492,7 +492,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
     }
     ++presented;
-    return FrameEnd::next;
+    return kNextFrame;
   }
   // At most one frame in flight (a swap chain of two): the GPU's time is in the frame rate.
   const wgpu::Future done = device->queue.OnSubmittedWorkDone(
@@ -501,7 +501,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   bench_in_flight = done;
   cl::timedemo_mark(bench, ge::platform::now_ns());
   ++presented;
-  return FrameEnd::next;
+  return kNextFrame;
 }
 
 }  // namespace shooters_edge::client::detail::main_window

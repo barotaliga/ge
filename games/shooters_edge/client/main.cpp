@@ -1667,14 +1667,13 @@ int run_main(int argc, char** argv) {
       return 1;  // a live broadcast's blocks onto the demo, played once the lead came (tv_live.hpp)
     if (bench.active || drawn_remote) {
       // A demo, a broadcast or a joined game drawn this frame (main_watch.cpp).
-      if (watch_frame(stage_run, {t, wall, shift_look, joined, drawn_remote}) == FrameEnd::quit)
-        return 1;
+      const FrameEnd end = watch_frame(stage_run, {t, wall, shift_look, joined, drawn_remote});
+      if (end.kind == FrameEnd::exit) return end.code;
       continue;
     }
     if (const FrameEnd end = own_frame(stage_run, OwnFrame{played, playing, t, wall, was_open});
-        end != FrameEnd::on) {
-      if (end == FrameEnd::quit) return 1;
-      if (end == FrameEnd::fail) return 2;
+        end.kind != FrameEnd::on) {
+      if (end.kind == FrameEnd::exit) return end.code;
       continue;
     }
   }

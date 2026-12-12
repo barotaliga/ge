@@ -8,54 +8,116 @@
 // ge:skill shooter
 #pragma once
 
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <exception>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <future>
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "audio/music_console.hpp"
 #include "audio/synth.hpp"
 #include "camera/cvars.hpp"
+#include "capture/build_info.hpp"
 #include "capture/screenshot.hpp"
+#include "console/cfg.hpp"
+#include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
 #include "console/console.hpp"
+#include "console/lex.hpp"
 #include "console/view.hpp"
+#include "core/output.hpp"
 #include "gpu/device.hpp"
+#include "gpu/frame_gate.hpp"
 #include "gpu/surface.hpp"
 #include "gpu/target.hpp"
 #include "hud/hud.hpp"
+#include "hud/spinner.hpp"
 #include "input/mouse_capture.hpp"
+#include "input/names.hpp"
 #include "input/state.hpp"
+#include "net/voice_codec.hpp"
+#include "platform/audio.hpp"
+#include "platform/devices.hpp"
+#include "platform/menu_keys.hpp"
 #include "platform/pacing.hpp"
+#include "platform/reveal.hpp"
 #include "platform/window.hpp"
+#include "play/session_flags.hpp"
+#include "play/window_output.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/client/args.hpp"
+#include "shooters_edge/client/bot_client.hpp"
+#include "shooters_edge/client/cinematic.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/coop_mode.hpp"
+#include "shooters_edge/client/corners.hpp"
+#include "shooters_edge/client/crash_note.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/demo_check.hpp"
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/demo_free_look.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/entity_debug.hpp"
+#include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/game_start.hpp"
+#include "shooters_edge/client/gpu_debug.hpp"
 #include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/home_preset.hpp"
+#include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
+#include "shooters_edge/client/install_ask.hpp"
+#include "shooters_edge/client/install_configs.hpp"
+#include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/late_start.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/listen_sound.hpp"
+#include "shooters_edge/client/lobby_console.hpp"
+#include "shooters_edge/client/manual.hpp"
 #include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_sounds.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/remix_video.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/take_in.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/title.hpp"
+#include "shooters_edge/client/trouble_icons.hpp"
 #include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/view_behind.hpp"
 #include "shooters_edge/client/view_from.hpp"
 #include "shooters_edge/client/window_cvars.hpp"
@@ -63,15 +125,31 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/hud/art.hpp"
+#include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/status.hpp"
 #include "shooters_edge/livemap/watch.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/level_screens.hpp"
+#include "shooters_edge/menu/lobby_screen.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
+#include "shooters_edge/net/game_browse.hpp"
+#include "shooters_edge/net/game_commands.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
+#include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/server/words.hpp"
 #include "shooters_edge/view/hand.hpp"
+#include "shooters_edge/view/weapons.hpp"
+#include "ui/console.hpp"
 #include "ui/console_keys.hpp"
+#include "ui/draw.hpp"
 #include "viewmodel/held.hpp"
 
 namespace shooters_edge::client::detail::main_window {
@@ -246,9 +324,16 @@ struct FrameNow {
   bool drawn_remote = false;
 };
 
-// How a stage leaves the frame: the frame goes on past it, the next frame starts, or the window
-// closes (run_main returns 1; `fail`: 2, a campaign's map that did not start).
-enum class FrameEnd { on, next, quit, fail };
+// How a stage leaves the frame: the frame goes on past it, the next frame starts, or run_main
+// returns `code` (the window closes).
+struct FrameEnd {
+  enum Kind { on, next, exit };
+  Kind kind = on;
+  int code = 0;
+};
+inline constexpr FrameEnd kGoOn{FrameEnd::on};
+inline constexpr FrameEnd kNextFrame{FrameEnd::next};
+inline constexpr FrameEnd exit_with(int code) { return {FrameEnd::exit, code}; }
 
 // A demo, a broadcast or a joined game drawn this frame (main_watch.cpp): its frames read and
 // stepped, the world made for its level, the eyes, the world and the overlay drawn and presented.

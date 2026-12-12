@@ -243,7 +243,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                   con_view.open(), false, t);
     title_frame(t, wall, caption, loader.since_s, false, console_load);
     ++presented;
-    return FrameEnd::next;
+    return kNextFrame;
   }
   cl::send_user_info(listen, console, user_info);    // the name and colours, as they change
   listen.speedjump_view = user_info.speedjump_view;  // cl_speedjump_view, live
@@ -258,7 +258,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                                     [&](const std::string& line) { tell(line, t); });
     title_frame(t, wall, {}, 0, true);
     ++presented;
-    return FrameEnd::next;
+    return kNextFrame;
   }
   cl::Moves moves = playing ? cl::button_moves(controls) : cl::Moves{};
   // The quick weapon (quick_fire.hpp): the fire keys as the weapon to ask for and the attack.
@@ -307,13 +307,13 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   if (!listen.failed.empty()) {
     out::error("shooters_edge: the campaign's next map did not start: " + listen.failed +
                "; see docs/shooters-edge.md § Playing it");
-    return FrameEnd::fail;
+    return exit_with(2);
   }
   if (listen.map_changed) {  // the campaign went on to its next map: its world made behind
     listen.map_changed = false;
     world_current = false;
     load_listen_world(t);
-    return FrameEnd::next;  // the title from the next frame, not the last map from the new one's
+    return kNextFrame;  // the title from the next frame, not the last map from the new one's
                             // eyes
   }
   if (std::exchange(listen.restarted, false)) forget_seen();  // the lobby's match restarted
@@ -404,7 +404,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
   cl::draw_loading(overlay, loader, listen, game_menu.art(), w, h, t, &game_cvars.screens);
   wgpu::TextureView target = acquire_frame();
-  if (!target) return FrameEnd::next;
+  if (!target) return kNextFrame;
   cl::apply_view_from(view_from, view,
                       std::string(adapter.game->id) + " " + (listen.map ? listen.map->name : ""));
   cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, drawn_dt, overlay,
@@ -419,7 +419,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
         cl::refresh_line(cl::time_refresh(*device, *world, view, fx, cl::kTimeRefreshFrames,
                                           asked == 2, w, h, acquire_frame, present_frame),
                          cl::kTimeRefreshFrames));
-  return FrameEnd::on;
+  return kGoOn;
 }
 
 }  // namespace shooters_edge::client::detail::main_window
