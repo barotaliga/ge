@@ -16,7 +16,7 @@
 // ge:keywords demo-convert q2 dm2 protocol-26 protocol-34 suppress-count frame rewrite tv-demo
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_convert_test.cpp
-#include "shooters_edge/q2/net/q2_demo_convert.hpp"
+#include "shooters_edge/q2/client/q2_demo_convert.hpp"
 
 #include <cstring>
 #include <string>
