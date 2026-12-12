@@ -206,6 +206,12 @@ function render(entries) {
       `${e.tests.map(code).join(" ")} |`);
   }
 
+  out.push("", "## Module shape", "");
+  out.push("Where each classic game's module stands against `docs/porting-games.md` § One shape for every");
+  out.push("game, as `node tools/check-plugins.mjs --shape-table` sees it (a **no** is a known gap that names");
+  out.push("the row closing it in the check's list).", "");
+  out.push(execFileSync("node", [join(ROOT, "tools/check-plugins.mjs"), "--shape-table"], { encoding: "utf8" }).trimEnd());
+
   out.push("", "## Keywords", "");
   const byKey = new Map();
   for (const e of entries) for (const k of e.keywords) (byKey.get(k) ?? byKey.set(k, new Set()).get(k)).add(e.file);
