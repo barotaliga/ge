@@ -540,6 +540,25 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
                     const ge::render::FrameView& view, std::vector<float>& out,
                     std::vector<ge::brush::app::CasterBox>& boxes);
 
+// THE FIGURES IN THE WATER (world_extras.hpp's wade_extras): the box (world m) of each alias model
+// of `placed` and of `self` (the first-person player, never drawn) as prepare_models poses it at
+// `time_s` (a limp body where it lies), with its entity number, for those whose origin `near`
+// keeps (`near(ctx, origin)`, world m: by a water body); into `out` (cleared).
+struct FigureBox {
+  int entity = 0;
+  bool player = false;  // the players' own figure (a person, his weight and his strokes)
+  float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+};
+void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
+                  double time_s, bool (*near)(const void* ctx, const double at[3]), const void* ctx,
+                  std::vector<FigureBox>& out);
+// The eye's own player when `out` has no box of him (a game that draws its own figures, a demo's
+// player, no figure for him): the classic player's box round the eye, appended when `near` keeps
+// the eye. None from above (the live map's dive).
+void own_figure(const Placed* self, const ge::render::FrameView& view, bool from_above,
+                bool (*near)(const void* ctx, const double at[3]), const void* ctx,
+                std::vector<FigureBox>& out);
+
 // The models after the opaque world; the sprites where the particles are drawn.
 void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                    ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
