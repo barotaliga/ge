@@ -2,7 +2,7 @@
 // what was opened, what was taken before remembered, nothing taken twice.
 //
 // ge:summary A classic game imported: packs, music and words copied into the data folder, once
-// ge:keywords import import_game taken-before taken.txt music packs data-folder
+// ge:keywords import import_game taken-before taken-file music packs data-folder
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_import_test.cpp
 #include "shooters_edge/classic/content/import.hpp"
