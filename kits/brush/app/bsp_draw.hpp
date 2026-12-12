@@ -56,9 +56,9 @@
 
 #include <algorithm>
 #include <array>
-#include <memory>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -575,12 +575,12 @@ struct BspDraw {
   std::shared_ptr<render::VirtualTexture> pages;
   std::shared_ptr<const std::vector<std::vector<uint8_t>>> page_mips;
   gpu::FrameGate page_gate;  // the frames the stream's feedback is still on the GPU for
-  wgpu::Texture surface;   // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
-  wgpu::Texture cover;     // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
-  bool warp_grid = false;  // the liquids' faces are cut on the GL look's ripple grid
-  float warp_reach = 8;    // that ripple's most, texels
-  bool boxed = false;      // the atlas holds the 3D-card renderers' mips too (Scene::box_row)
-  wgpu::Texture sky_box;   // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
+  wgpu::Texture surface;     // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
+  wgpu::Texture cover;       // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
+  bool warp_grid = false;    // the liquids' faces are cut on the GL look's ripple grid
+  float warp_reach = 8;      // that ripple's most, texels
+  bool boxed = false;        // the atlas holds the 3D-card renderers' mips too (Scene::box_row)
+  wgpu::Texture sky_box;     // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
   // The software look's palette indices (Scene::palette_indices) and colourmap (Scene::colormap),
   // or 1 x 1 stand-ins unread (Options::software off for the scene).
   wgpu::Texture palette_indices, colormap;

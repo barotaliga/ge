@@ -60,9 +60,9 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     // the count of its mips and its height (where the 3D-card mips' rows start: bsp.wgsl's
     // gl_filtered), so a stand-in as tall and that many levels, a few texels wide.
     const uint32_t side = 1u << (std::max(scene.textures.mips, 1u) - 1);
-    d.atlas = r::make_texture(device, "bsp.atlas.stand_in", side,
-                              std::max(scene.textures.height, side), 1,
-                              wgpu::TextureFormat::RGBA8UnormSrgb, sampled, scene.textures.mips);
+    d.atlas =
+        r::make_texture(device, "bsp.atlas.stand_in", side, std::max(scene.textures.height, side),
+                        1, wgpu::TextureFormat::RGBA8UnormSrgb, sampled, scene.textures.mips);
   } else {
     d.atlas = r::make_texture(device, "bsp.atlas", scene.textures.width, scene.textures.height, 1,
                               wgpu::TextureFormat::RGBA8UnormSrgb, sampled, scene.textures.mips);

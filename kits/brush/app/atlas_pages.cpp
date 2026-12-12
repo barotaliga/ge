@@ -66,8 +66,10 @@ std::vector<std::vector<uint8_t>> atlas_extra_mips(const Atlas& atlas,
     std::vector<uint8_t> level(size_t(w) * h * 4);
     for (uint32_t y = 0; y < h; ++y) {
       for (uint32_t x = 0; x < w; ++x) {
-        const uint8_t* q[4] = {up.at(2 * x, 2 * y), up.at((2 * x) + 1, 2 * y),
-                               up.at(2 * x, (2 * y) + 1), up.at((2 * x) + 1, (2 * y) + 1)};
+        const uint8_t* q[4] = {up.at(2 * int64_t(x), 2 * int64_t(y)),
+                               up.at((2 * int64_t(x)) + 1, 2 * int64_t(y)),
+                               up.at(2 * int64_t(x), (2 * int64_t(y)) + 1),
+                               up.at((2 * int64_t(x)) + 1, (2 * int64_t(y)) + 1)};
         uint8_t* out = &level[((size_t(y) * w) + x) * 4];
         for (int c = 0; c < 4; ++c)
           out[c] = uint8_t((q[0][c] + q[1][c] + q[2][c] + q[3][c] + 2) / 4);

@@ -11,7 +11,8 @@
 // of the level above, down to the mip that is one page. Nothing is copied: a page is cut from the
 // scene's levels when the stream asks for it.
 //
-// ge:summary The map's texture atlas streamed through a virtual texture: the pages, the fill, the frame
+// ge:summary The map's texture atlas streamed through a virtual texture: the pages, the fill,
+// ge:summary the frame
 // ge:keywords virtual-texture r_virtual_textures atlas streaming page-table feedback residency
 // ge:keywords atlas_texel vt textures enhanced-textures memory
 // ge:skill brush render
