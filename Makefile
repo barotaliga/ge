@@ -4,7 +4,7 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check dead-code test-coverage clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
+.PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check dead-code odr-check test-coverage clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
@@ -34,7 +34,7 @@ Build and test (PRESET=debug by default, PRESET=release)
   make fmt | fmt-check        clang-format in place | the check CI runs
   make lint | clang-syntax    clang-tidy | Clang's warnings (BASE=origin/main: only what the change reaches)
   make agents-check           the repository's structure, tags and skills
-  make libm-check | dead-code | test-coverage | shaders-check | se-games-check | mapsdk-check | release-check
+  make libm-check | dead-code | odr-check | test-coverage | shaders-check | se-games-check | mapsdk-check | release-check
   make clean                  delete build/
 
 Labs, bots and debugging
@@ -330,6 +330,12 @@ libm-check:
 # Functions the build defines and nothing calls (tools/dead-code.mjs; M97f): report only.
 dead-code:
 	node tools/dead-code.mjs build/$(PRESET)
+
+# Every test executable linked by GCC's link-time optimizer with -Werror=odr, so a type of one name
+# defined two ways fails (tools/odr-check.sh; M97j; the nightly odr workflow). Its own preset,
+# build/odr. ARGS=--groups=classic,net or --batch=2.
+odr-check:
+	tools/odr-check.sh $(ARGS)
 
 # Each test file's own coverage in a Clang build (tools/test-coverage.mjs; M97d): the files whose
 # lines other tests reach too and that hold no golden, digest or pixel match are listed as
