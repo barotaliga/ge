@@ -59,10 +59,23 @@ endfunction()
 #   namespace ge::spirv { inline constexpr uint32_t <name>_<entry>[] = {...}; }
 #
 # The bindings keep their WGSL groups and numbers, and the entry point its name. Without Tint (a
-# web build) the array holds the one word 0, which no driver takes: the pass stays on Dawn.
+# web build, or a Tint built without its SPIR-V writer, as Dawn's macOS build is: its `--format`
+# takes only none, wgsl, ir and msl) the array holds the one word 0, which no driver takes: the
+# pass stays on Dawn. Whether this Tint writes SPIR-V is tried once, on a one-line shader.
 set(GE_SPIRV_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/SpirvEmbed.cmake")
-
 function(ge_wgsl_spirv target src entry)
+  if(GE_TINT AND NOT DEFINED GE_TINT_SPIRV)
+    set(probe "${PROJECT_BINARY_DIR}/gen/tint_spirv_probe")
+    file(WRITE "${probe}.wgsl" "@compute @workgroup_size(1) fn main() {}\n")
+    execute_process(COMMAND "${GE_TINT}" --format spirv -o "${probe}.spv" "${probe}.wgsl"
+                    RESULT_VARIABLE tint_rc OUTPUT_QUIET ERROR_QUIET)
+    if(tint_rc EQUAL 0 AND EXISTS "${probe}.spv")
+      set(GE_TINT_SPIRV ON CACHE INTERNAL "Tint writes SPIR-V (ge_wgsl_spirv)")
+    else()
+      set(GE_TINT_SPIRV OFF CACHE INTERNAL "Tint writes SPIR-V (ge_wgsl_spirv)")
+      message(STATUS "ge: this Tint writes no SPIR-V; ge_wgsl_spirv headers are empty")
+    endif()
+  endif()
   set(gen_root "${PROJECT_BINARY_DIR}/gen")
   get_filename_component(abs "${src}" ABSOLUTE)
   file(RELATIVE_PATH rel "${PROJECT_SOURCE_DIR}" "${abs}")
@@ -72,7 +85,7 @@ function(ge_wgsl_spirv target src entry)
   set(resolved "${dir}/${name}.wgsl")
   set(spv "${dir}/${name}_${entry}.spv")
   set(header "${dir}/${name}_${entry}.spv.hpp")
-  if(GE_TINT)
+  if(GE_TINT AND GE_TINT_SPIRV)
     add_custom_command(OUTPUT "${header}"
       COMMAND "${GE_TINT}" --format spirv --entry-point ${entry} -o "${spv}" "${resolved}"
       COMMAND ${CMAKE_COMMAND} -DIN=${spv} -DHEADER=${header} -DNAME=${name}_${entry}
@@ -85,7 +98,7 @@ function(ge_wgsl_spirv target src entry)
       COMMAND ${CMAKE_COMMAND} -DIN= -DHEADER=${header} -DNAME=${name}_${entry}
               -P "${GE_SPIRV_SCRIPT}"
       DEPENDS "${GE_SPIRV_SCRIPT}"
-      COMMENT "spirv: ${rel} ${entry} (no Tint: empty)"
+      COMMENT "spirv: ${rel} ${entry} (no SPIR-V Tint: empty)"
       VERBATIM)
   endif()
   target_sources(${target} PRIVATE "${header}")
