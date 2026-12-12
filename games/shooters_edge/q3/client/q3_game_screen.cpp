@@ -391,6 +391,15 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   q3_things_said().clear();
   const Q3DemoView* view = q3_demo_view(ds);
   if (view == nullptr) return false;
+  // The server asked for the level's picture (`clientLevelShot`, after its `levelshot`): taken
+  // once, and only for the server this window runs, so one elsewhere cannot write over the menus'
+  // pictures.
+  if (view->level_shot && !level_shot_taken_ && console_ != nullptr && !ds.map.empty()) {
+    const ge::console::Cvar* hosting = console_->cvars().find("sv_running");
+    if (hosting != nullptr && hosting->number != 0)
+      console_->execute("q3_levelshot_take " + ds.map);
+  }
+  level_shot_taken_ = view->level_shot;
   const int time = view->server_time;
   if (time < last_time_ || view->player.client != last_client_) {
     memory = Q3HudMemory{};  // the recording started over, or another player is watched
