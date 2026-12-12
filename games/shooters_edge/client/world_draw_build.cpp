@@ -266,8 +266,6 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
 
 const WorldModels& world_models(const WorldDraw& w) { return w.models; }
 
-std::span<const ba::Mover> world_movers(const WorldDraw& w) { return w.movers; }
-
 std::span<const BehindMover> behind_movers(const WorldDraw* w,
                                            const std::vector<ge::shooter::BrushModel>* models,
                                            std::vector<BehindMover>& scratch) {

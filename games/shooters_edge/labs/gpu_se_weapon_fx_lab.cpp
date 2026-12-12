@@ -756,7 +756,7 @@ const gl::LabSpec kSpec{
       "0: the held weapon's frames shown as stepped, each held (r_lerpmodels 0); 1: blended"},
      {"draw-all", "1",
       "1: every frame drawn in both looks, so the particles fly; 0: only the pictures drawn"}},
-    "--draw-all=0 --size=240,135 --weapons=shotgun,rockets,arc --times=60,400 --blast-times=60",
+    "off",  // no smoke run: tests/shooters_edge_weapon_fx_test.cpp holds what it checks
     run,
 };
 GE_LAB(kSpec);

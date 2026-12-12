@@ -333,7 +333,7 @@ const gl::LabSpec kSpec{
         {"countdown", "3", "the countdown's length, s"},
         {"match", "10", "seconds of the match to play after the restart"},
     },
-    "--match=2",
+    "off",  // no smoke run: tests/shooters_edge_lobby_test.cpp holds what it checks
     run,
 };
 GE_LAB(kSpec);
