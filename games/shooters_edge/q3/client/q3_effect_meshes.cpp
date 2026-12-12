@@ -209,7 +209,8 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       const Vec3f far = {e.to.x, e.to.y, e.to.z - (on_.old_rail ? kRailDropFar : 0)};
       const Vec3f near = {e.at.x, e.at.y,
                           e.at.z - (on_.old_rail ? kRailDropNear : kRailDropNear - kRailDropFar)};
-      d.strips(far, near, kRailHalf, 1, 0.25f, mesh);
+      if (on_.rail_core <= 0) return;
+      d.strips(far, near, float(on_.rail_core), 1, 0.25f, mesh);
       return;
     }
     case Q3EffectKind::tracer: {

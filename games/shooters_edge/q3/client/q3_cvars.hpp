@@ -64,6 +64,15 @@ void add_q3_view_cvars(ge::console::Cvars& v);
 // `+button3` (the gesture).
 void add_q3_config_names(ge::console::Console& c);
 
+// The game's speed in a game this window hosts, as the game spells it: `timescale` (game time a
+// second of the wall's) and `fixedtime` (game time a frame, in ms), cheats. The window's own server
+// runs the match (`hostdedicated`), so each change is told to it (`hostline timescale <n>`); a
+// server elsewhere is not the player's to speed up.
+void add_q3_game_speed(ge::console::Console& c);
+// `s_doppler`: how strongly a moving sound's pitch shifts as it nears or leaves you (1 the game's
+// default, 0 off), heard through its adapter (q3_adapter.cpp). One for the program.
+float& q3_doppler_strength();
+
 // The camera seen from behind circling the player (`cg_cameraOrbit` degrees every
 // `cg_cameraOrbitDelay` ms, a cheat) and `startOrbit`, which sets it going or stops it while
 // `developer` is on; `q3_orbit_step` turns the camera at the frame's game time `time_ms`, `next_ms`

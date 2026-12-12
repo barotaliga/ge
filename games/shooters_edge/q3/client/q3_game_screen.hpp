@@ -123,7 +123,8 @@ class Q3GameScreen final : public GameScreen {
   int orbit_next_ = 0;   // when the circling camera next steps (q3_orbit_step)
   int board_up_at_ = 0;  // ms: when the board's fade began (0: not since it went away)
   bool key_was_ = false;
-  double fps_from_ = 0;  // s: the window's clock when the frames began to be counted
+  bool level_shot_taken_ = false;  // the server's ask for the level's picture already taken
+  double fps_from_ = 0;            // s: the window's clock when the frames began to be counted
   int fps_frames_ = 0, fps_ = 0;
   int killed_at_ = 0;  // the death the board last named a killer for
   std::string fragged_by_;
