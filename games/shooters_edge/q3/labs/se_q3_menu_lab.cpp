@@ -130,7 +130,7 @@ const Scene kScenes[] = {
      true,
      false,
      "THE PAGE ESCAPE OPENS IN AN ARENA",
-     "The arena left showing (here a grey ground), the cut frame, the rows at three quarters.",
+     "The arena left showing (here a grey ground), the round frame, the rows at three quarters.",
      "The rows stand inside the frame; nothing else is drawn over the arena."},
     {"options",
      {"options", "prefs"},

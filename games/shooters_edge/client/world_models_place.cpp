@@ -681,4 +681,64 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
   if (self != nullptr) cast(*self);
 }
 
+void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
+                  double time_s, bool (*near)(const void* ctx, const double at[3]), const void* ctx,
+                  std::vector<FigureBox>& out) {
+  out.clear();
+  std::vector<float> body, world;
+  const auto box = [&](const Placed& p) {
+    if (p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size()) return;
+    Worn worn_skin;
+    const ModelKind& k = drawn_kind(m, p, &worn_skin);
+    if (k.is != ModelKind::Is::alias || k.effect.starts_with("fire")) return;
+    if (p.warp.shown <= 0 || p.alpha <= 0) return;  // not in the world this frame
+    double w[3];
+    to_world(p.origin, w);
+    if (!near(ctx, w) || !body_triangles(m, p, time_s, body)) return;
+    world.clear();
+    placed_in_world(m, p, true, body, world);
+    if (world.empty()) return;
+    FigureBox b{.entity = p.entity, .player = k.player};
+    for (int a = 0; a < 3; ++a) {
+      b.lo[a] = 1e30f;
+      b.hi[a] = -1e30f;
+    }
+    for (size_t i = 0; i < world.size(); i += 3)
+      for (int a = 0; a < 3; ++a) {
+        b.lo[a] = std::min(b.lo[a], world[i + size_t(a)]);
+        b.hi[a] = std::max(b.hi[a], world[i + size_t(a)]);
+      }
+    out.push_back(b);
+  };
+  for (const Placed& p : placed) box(p);
+  if (self != nullptr) {
+    box(*self);
+    // The first-person player is a person whatever figure he is drawn as.
+    if (!out.empty() && out.back().entity == self->entity) out.back().player = true;
+  }
+}
+
+void own_figure(const Placed* self, const gr::FrameView& view, bool from_above,
+                bool (*near)(const void* ctx, const double at[3]), const void* ctx,
+                std::vector<FigureBox>& out) {
+  // The eye's player as the classic box stands round his eye: his feet 46 units under it, his
+  // head 10 over, 32 across.
+  constexpr double kFeetUnits = 46, kHeadUnits = 10, kHalfUnits = 16;
+  constexpr int kOwnEntity = -1000;  // no entity's number
+  if (from_above) return;
+  if (self != nullptr && std::any_of(out.begin(), out.end(),
+                                     [&](const FigureBox& b) { return b.entity == self->entity; }))
+    return;
+  if (!near(ctx, view.eye)) return;
+  const double u = ge::brush::kUnitM;
+  FigureBox b{.entity = self != nullptr ? self->entity : kOwnEntity, .player = true};
+  b.lo[0] = float(view.eye[0] - kHalfUnits * u);
+  b.hi[0] = float(view.eye[0] + kHalfUnits * u);
+  b.lo[1] = float(view.eye[1] - kFeetUnits * u);
+  b.hi[1] = float(view.eye[1] + kHeadUnits * u);
+  b.lo[2] = float(view.eye[2] - kHalfUnits * u);
+  b.hi[2] = float(view.eye[2] + kHalfUnits * u);
+  out.push_back(b);
+}
+
 }  // namespace shooters_edge::client

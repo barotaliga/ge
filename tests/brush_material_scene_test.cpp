@@ -753,6 +753,14 @@ TEST(a_run_draws_what_is_in_sight_with_its_patches_thinned) {
   sight.planes[0][3] = -1500;
   scene.materials[0].material.deforms.emplace_back();
   CHECK(ba::run_drawn(scene, run, &sight, close, ahead, &out) == ba::RunDrawn::whole);
+
+  // With curves left out the patch's twelve indices go, the flat surfaces on either side stay.
+  ba::SceneSight flat;
+  flat.no_patches = true;
+  out.clear();
+  hidden = 0;
+  CHECK(ba::run_drawn(scene, run, &flat, close, ahead, &out, &hidden) == ba::RunDrawn::listed);
+  CHECK(out == std::vector<uint32_t>({1, 2, 3, 7, 8, 9}) && hidden == 1);
 }
 
 TEST(a_scripts_records_hold_golden) {

@@ -30,8 +30,15 @@ constexpr std::string_view only_game(std::string_view built) {
   return one_game(built) ? built : std::string_view{};
 }
 
+// The home game of `built`: its first id, the game the window and the tools use until a choice of
+// game is made.
+constexpr std::string_view home_of(std::string_view built) {
+  return built.substr(0, built.find(','));
+}
+
 // This build's.
 constexpr bool one_game_build() { return one_game(kBuiltGames); }
+constexpr std::string_view home_built_game() { return home_of(kBuiltGames); }
 constexpr std::string_view only_built_game() { return only_game(kBuiltGames); }
 
 }  // namespace shooters_edge::profiles

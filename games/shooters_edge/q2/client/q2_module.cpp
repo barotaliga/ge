@@ -184,7 +184,13 @@ const ClientModule q2_client_module{
     .convert_words =
         "a .dm2 to a protocol 34 .dm2 or a .mvd2, and a .mvd2 to a .dm2 of one "
         "player's view",
+#if defined(__EMSCRIPTEN__)
+    // The web viewer leaves out the protocol's library (q2/net/), where the face is: in the
+    // browser Quake II's recordings play as they are, never packed onto the replay file.
+    .replay = nullptr,
+#else
     .replay = &kQ2Replay,
+#endif
     .q2_look_bits = true,
     .item_turns = &q2_item_turns,
     .held_view_models = &q2_held_view_models,

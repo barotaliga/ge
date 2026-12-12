@@ -3,12 +3,14 @@
 // shaded by height, for paths and deaths to be drawn over; a seat's colour on it.
 //
 // ge:summary Quake III Arena labs' maps: the hall or a pack's map, the plan view, seat colours
-// ge:keywords lab q3 plan-view match-map pk3 real-map seat-colours floors-from-above pack_reader
+// ge:keywords lab q3 hall-folder plan-view match-map pk3 real-map seat-colours
+// ge:keywords floors-from-above pack_reader
 // ge:skill labs shooter
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -38,6 +40,13 @@ std::function<bool(std::string_view, std::string&)> packs_reader(const std::stri
 // The map the lab's match is played on: `--pack` (a pack of the game's) and `--map` (a map in it),
 // or the recorded matches' hall without `--pack`. False with the lab failed when it does not read.
 bool match_map(gl::Lab& lab, sv::MapSpec& spec);
+
+// The recorded matches' hall as a game folder of its own under the system's temporary folder
+// (`<tag>-<stamp>/baseq3/maps/hall.bsp`, and `roster` as its `scripts/bots.txt`), for a lab that
+// opens a dedicated server on a folder. A new folder each run: the smoke runs a lab twice, side by
+// side. False with the lab failed when it is not written; the caller removes `root` when done.
+bool hall_folder(gl::Lab& lab, std::string_view tag, std::string_view roster,
+                 std::filesystem::path& root);
 
 // The map from above: its floors shaded by height, drops and walls' feet darker; `px` and `py`
 // put a map point on it.

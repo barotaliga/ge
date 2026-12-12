@@ -655,6 +655,12 @@ constexpr std::string_view kQ2Load[] = {"save0",  "",       "save1",  "save2",  
                                         "save5",  "save6",  "save7",  "save8",  "save9", "save10",
                                         "save11", "save12", "save13", "save14", "save15"};
 constexpr std::span<const std::string_view> kQ2Save = std::span(kQ2Load).subspan(2);
+// Quake II's menu sounds: the focus moved, a row changed, a page opened, a page closed.
+constexpr MenuSoundNames kQ2Sounds{.move = "misc/menu1.wav",
+                                   .change = "misc/menu3.wav",
+                                   .enter = "misc/menu2.wav",
+                                   .back = "misc/menu3.wav",
+                                   .blocked = {}};
 
 }  // namespace
 
@@ -693,7 +699,8 @@ const MenuTable& q2_menu() {
                                .own_figures = true,
                                .lower_words = true,
                                .look = &q2_look(),
-                               .fill = q2_fill};
+                               .fill = q2_fill,
+                               .sounds = &kQ2Sounds};
   return table;
 }
 

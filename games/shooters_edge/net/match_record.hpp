@@ -72,7 +72,7 @@ struct JoinedFile {
   std::filesystem::path path;         // the file written ("" when none)
   size_t written = 0;                 // of the level kept
   int64_t bytes = 0;                  // written to the file
-  const NetModule* module = nullptr;  // a module's recording (Quake II's .dm2), null: Quake's
+  const NetModule* module = nullptr;  // the game joined when it began (null: none)
   // A file named `.gz`: written through gzip, `bytes` counting what went in (not the file's size).
   bool gzip = false;
   ge::core::DeflateStream zip;

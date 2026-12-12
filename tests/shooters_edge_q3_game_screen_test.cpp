@@ -996,3 +996,39 @@ TEST(the_games_speed_doppler_and_levelshot_reach_the_window_and_its_server) {
   screen->draw_recorded(dl, asked(5300), nullptr, 0, 0, 640, 480, "");  // once
   CHECK(lines.size() == 1 && lines[0] == "levelshot q3dm1");
 }
+
+TEST(the_maps_picture_settings_reach_the_switches_the_picture_reads) {
+  ge::console::Console c;
+  c.cvars().set_layer("game:q3");
+  client::GameCvarValues values;
+  ge::classic::Q3FxSwitches on;
+  client::GameBindings b;
+  b.q3fx = &on;
+  client::add_q3_cvars(c, values, b);
+  c.execute("r_drawworld 0; r_novis 1; r_znear 1\n");  // cheats: refused without them
+  CHECK(on.draw_world && !on.no_vis && on.near_units == 4.0f);
+  c.execute("sv_cheats 1; r_drawworld 0; r_novis 1; r_nocull 1; r_lockpvs 1; r_nocurves 1\n");
+  c.execute("r_showcluster 1; r_znear 1; r_lodCurveError 500\n");
+  CHECK(!on.draw_world && on.no_vis && on.no_cull && on.lock_vis && on.no_curves);
+  CHECK(on.show_cluster && on.near_units == 1.0f && on.curve_error == 500.0f);
+  c.execute("r_inGameVideo 0; r_overBrightBits 0; r_mapOverBrightBits 3\n");
+  CHECK(!on.wall_films && on.bright_bits == 0 && on.map_bright_bits == 3);
+}
+
+TEST(the_games_mouse_moves_are_in_its_commands_unit) {
+  // m_forward and m_side are the game's own: a 127th of a held key a step, written to the move's
+  // settings in its unit (a held key 320); the shooter's own come back when the game leaves.
+  ge::console::Console c;
+  ge::shooter::Controls controls;
+  ge::shooter::add_control_cvars(c, controls);
+  CHECK(controls.m_forward == 1 && controls.m_side == 0.8);
+  c.cvars().set_layer("game:q3");
+  client::add_q3_config_names(c);
+  const double scale = 320.0 / 127.0;
+  CHECK(c.cvars().find("m_forward")->value == "0.25");
+  CHECK(controls.m_forward == 0.25 * scale && controls.m_side == 0.25 * scale);
+  c.execute("m_side -0.5\n");
+  CHECK(controls.m_side == -0.5 * scale);
+  c.drop_layer("game:q3");
+  CHECK(controls.m_forward == 1 && controls.m_side == 0.8);
+}

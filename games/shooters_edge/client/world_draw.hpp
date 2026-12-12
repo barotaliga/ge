@@ -34,6 +34,7 @@
 
 #include "console/console.hpp"
 #include "gpu/device.hpp"
+#include "render/debug_views.hpp"
 #include "render/frame.hpp"
 #include "render/gpu_watch.hpp"
 #include "render/morph.hpp"
@@ -176,14 +177,19 @@ void record_span(const WorldDraw& w, PassTimes& p);
 // (render/gpu_watch.hpp).
 const ge::render::FrameStats& world_stats(const WorldDraw& w);
 // After a frame drawn, in every mode (a map played here, a server joined, a demo): `gpustats`'
-// look at it, and r_quality auto's at its GPU time, `wall` s the whole frame. Returns that time,
-// ms.
+// look at it, the line the frame left for the console (r_showcluster's), and r_quality auto's at
+// its GPU time, `wall` s the whole frame. Returns that time, ms.
 double after_world_frame(const WorldDraw& w, ge::render::GpuWatch& watch,
                          shooters_edge::menu::QualityAuto& quality, double wall,
                          ge::console::Console& con, int width, int height);
 
 // The burn entity `entity` shows this frame (client/burning.hpp; all 0 when none).
 ge::render::MorphBurn world_burn(const WorldDraw& w, int entity);
+
+// `imagelist`, `shaderlist`, `modellist` and `skinlist` over whatever world `world` holds when
+// asked (render/debug_views.hpp's AssetLists; `world` must outlive the console): a 46 map's
+// pictures and materials and its game's models and skins; nothing for a map of another family.
+ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world);
 
 // What a 46 map's materials drew in the last frame (world_materials.hpp); all 0 for a map of
 // another family.

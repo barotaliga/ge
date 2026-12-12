@@ -75,7 +75,9 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     list.rect({0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)}, kBlack);
   if (layout.kind == Kind::root && !art.logo.empty())
     pen.picture(&art.logo, {0, 0, kScreenW, kScreenH});
-  if (layout.kind == Kind::arena) pen.picture(art.find("cut_frame"), kCutFrame);
+  // The arena's own page stands in the round frame (the bots' frame), not the flatter cut one:
+  // its column of words fits inside the circle.
+  if (layout.kind == Kind::arena) pen.picture(art.find("addbotframe"), kArenaFrame);
   if (layout.confirm) {  // the question in the cut frame, the slash, the warning under it
     pen.picture(art.find("cut_frame"), kAskFrame);
     const float x = kMiddle - art.words.width("YES/NO") / 2 + art.words.width("YES");

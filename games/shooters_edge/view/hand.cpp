@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/libm/libm.hpp"
 #include "core/math.hpp"
 
 namespace shooters_edge::view {
@@ -95,7 +96,8 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .fallback = "1",
           .flags = con::kArchive,
           .help = "How much the held weapon sways, swings with your stride and breathes, a share "
-                  "of the game's.",
+                  "of the game's. The modern look's: in the classic look the weapon moves as the "
+                  "game first moved it.",
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 2,
@@ -180,6 +182,20 @@ void breathe(vm::PlaceRow& r, const vm::PlaceRow& base, const ViewSettings& s) {
 }
 
 }  // namespace
+
+double classic_gun_lift(int viewsize) {
+  switch (viewsize) {
+    case 100:
+      return 2;
+    case 110:
+    case 90:
+      return 1;
+    case 80:
+      return 0.5;
+    default:
+      return 0;
+  }
+}
 
 int gun_side(const ViewSettings& s) {
   switch (s.gun) {
@@ -293,6 +309,13 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
       in.q2 ? q2_weapon_look(static_cast<int>(hand.held)) : weapon_look(hand.held);
   vm::PlaceRow row = hand.at_eye ? eye_row(s) : held_row(look, s);
   if (in.game_sway) row.sway_max = row.sway_shift = row.bob_side = 0;  // the game's sway alone
+  const bool classic = s.classic && hand.at_eye;
+  if (classic) {  // the classic look's motion: the look followed at once, the bob alone on top
+    row.sway_max = row.sway_shift = row.bob_side = 0;
+    row.breath_m = row.breath_pitch = row.breath_wander_m = 0;
+    row.kick_back = row.kick_pitch = 0;
+    row.dip_per_mps = 0;
+  }
   const bool down = hand.held != hand.wanted || in.dead;
   if (in.dead)
     row.switch_s = kDeathLowerS;  // the death's slower sink
@@ -308,6 +331,13 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   if (!hand.at_eye) pin.bob_m = 0;
   pin.lowered = down ? 1.0 : 0.0;
   pin.shot = in.fired ? look.kick : 0.0;
+  if (classic && in.quake) {
+    // Quake's lift along the world's up, in the view's up and forward; and the world's roll kept.
+    const double lift = s.classic_lift * s.unit_m;
+    pin.game_shift_m[1] += lift * ge::core::libm::cos(view.pitch);
+    pin.game_shift_m[2] += lift * ge::core::libm::sin(view.pitch);
+    pin.game_turn[2] -= view.roll;
+  }
   HandFrame f;
   f.weapon = hand.held;
   f.placement = vm::frame_viewmodel(row, pin, hand.place, dt, motion);

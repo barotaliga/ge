@@ -16,6 +16,13 @@
 
 namespace shooters_edge::menu {
 
+// Quake's save slots, `s0` to `s11` on LOAD and SAVE alike, and the words of an empty one.
+inline constexpr int kSaveSlots = 12;
+inline constexpr std::string_view kUnusedSlot = "--- UNUSED SLOT ---";
+// A save's line on Quake's classic page: the whole comment line, 39 characters from x 16, as its
+// saves write it.
+inline constexpr size_t kSlotCharsQuake = 39;
+
 const MenuTable& q1_menu();
 // Its eight quit boxes, four lines of 24 characters each.
 std::span<const QuitJoke> q1_quit_jokes();

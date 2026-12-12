@@ -141,6 +141,13 @@ struct MaterialView {
   // Every surface drawn, in sight or not (a lab's measure of what sight saves); curved patches
   // still thin.
   bool whole = false;
+  // A view's debugging switches: `no_vis` the map's own visibility unread (the picture's edges
+  // still leave surfaces out); `no_cull` the edges leave none out (visibility still does);
+  // `sight_at`, when set, the point the map's visibility is read from in place of the eye (a
+  // view kept as it was); `no_world` the world's own surfaces and its sky not drawn (brush
+  // models, meshes and the rest still are); `no_curves` no curved patch drawn.
+  bool no_vis = false, no_cull = false, no_world = false, no_curves = false;
+  const float* sight_at = nullptr;
   // For a draw made over another frame (`MaterialOver`): that frame's own rows from map units
   // to its clip space, in place of the eye's (the angles and fields of view still say what is
   // in the picture), and the share of its white a display value of 1 stands for.

@@ -10,9 +10,7 @@
 // ge:keywords lab q3 dedicated-bots addbot bot_minplayers serve-bots se-q3-serve-bots
 // ge:skill bots net labs
 // ge:test tests/shooters_edge_q3_serve_bots_test.cpp
-#include <chrono>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -57,29 +55,6 @@ constexpr const char* kRoster = R"(
 
 std::string fixed(double v, int places) { return ge::core::num::to_fixed(v, places); }
 
-// The hall and the roster as a game folder under the system's temporary folder.
-bool hall_folder(gl::Lab& lab, fs::path& root) {
-  // A folder of its own each run: the smoke runs the lab twice, side by side.
-  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-  root = fs::temp_directory_path() / ("ge-se-q3-serve-bots-" + std::to_string(stamp));
-  std::error_code ec;
-  fs::remove_all(root, ec);
-  fs::create_directories(root / "baseq3" / "maps", ec);
-  fs::create_directories(root / "baseq3" / "scripts", ec);
-  std::vector<uint8_t> bytes;
-  std::string error;
-  if (ec || !sv::q3_scenario_hall_file(bytes, &error)) {
-    lab.fail("the hall's game folder was not written under " + root.string() + ": " +
-                 (ec ? ec.message() : error),
-             "Read q3_scenario_hall_file (q3/server/q3_scenarios.cpp). Skill: labs.");
-    return false;
-  }
-  std::ofstream(root / "baseq3" / "maps" / "hall.bsp", std::ios::binary)
-      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
-  std::ofstream(root / "baseq3" / "scripts" / "bots.txt", std::ios::binary) << kRoster;
-  return true;
-}
-
 struct Run {
   gn::SimNetwork net = gn::make_sim_network(1, {});
   gn::Transport port, mine;
@@ -113,7 +88,7 @@ struct Run {
 void run(gl::Lab& lab) {
   fs::path root(lab.arg("root"));
   const bool hall = root.empty();
-  if (hall && !hall_folder(lab, root)) return;
+  if (hall && !lb::hall_folder(lab, "ge-se-q3-serve-bots", kRoster, root)) return;
   gs::ServerConfig c;
   c.root = root.string();
   c.map = hall ? "hall" : lab.arg("map");
