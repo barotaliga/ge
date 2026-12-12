@@ -32,6 +32,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
+#include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -343,7 +344,8 @@ TEST(q2_load_and_save_list_the_autosave_and_fifteen_slots) {
   CHECK(m.page("save")->items[0].id == "save1" && m.page("save")->items[14].id == "save15");
   const std::vector<std::string> names = sm::slot_names(t);
   CHECK(names.size() == 16 && names[0] == "save0" && names[15] == "save15");
-  CHECK(sm::slot_names(sm::classic_menu()).size() == sm::kSaveSlots);
+  CHECK(sm::slot_names(sm::q1_menu()).size() == sm::kSaveSlots);
+  CHECK(sm::slot_names(sm::classic_menu()).empty());  // the shell has no saves of its own
   sm::Host host{.console = &w.con, .table = &t};
   host.saves.assign(names.size(), {});
   host.saves[0] = "the outer base";

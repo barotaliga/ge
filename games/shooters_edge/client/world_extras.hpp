@@ -89,6 +89,9 @@ void bind_extras_targets(ge::gpu::Device& device, WorldExtras& x,
 // the view's time on the fires.
 void dress_extras(WorldExtras& x, const ge::render::FrameView& view,
                   ge::brush::app::Options& options);
+// What the switches alone set on the renderer's `options` (dress_extras's part that needs no
+// extras): a world in the classic look, whose extras are not made yet, is dressed by this.
+void dress_switches(const ge::classic::Switches& on, ge::brush::app::Options& options);
 // After the BSP renderer is prepared: each pass's upload (hidden by its switch or by the classic
 // look); `uniforms` the frame's own block as filled for this frame (the water's mirror is its
 // camera turned over).

@@ -865,7 +865,7 @@ constexpr PageTitle kPages[] = {
 }  // namespace
 
 const MenuTable& classic_menu() {
-  static const MenuTable table{kPages, kEntries, kUnusedSlot};
+  static const MenuTable table{kPages, kEntries, kEmptySlot};
   return table;
 }
 

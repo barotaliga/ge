@@ -50,6 +50,7 @@
 #include "platform/window.hpp"
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
+#include "render/debug_views.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/bot_client.hpp"
@@ -409,6 +410,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                  target);
   frame_gpu_ms = cl::after_world_frame(*world, gpu_debug.watch, game_menu.quality_auto(), wall,
                                        console, w, h);  // gpustats, r_quality auto
+  ge::render::speeds_frame(r.early.speeds_watch, r.early.speeds, cl::world_stats(*world), wall,
+                           console);  // r_speeds
   shot_copy.frame(*device, surface.frame_target(), shots, console);
   present_frame();
   ++presented;
