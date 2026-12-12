@@ -37,8 +37,10 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/png.hpp"
 #include "progs/file.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
@@ -145,6 +147,28 @@ bool enhance_fixture(std::span<const uint8_t> pack, const std::filesystem::path&
     }
   }
   return true;
+}
+
+
+// The enhanced cache the modern side reads (the window's own lookup, classic/enhance/cached.hpp)
+// and the folder its packs' key names, found or not, with the switches that read it: where a
+// machine's cache is not taken, the line says which folder the packs asked for.
+void note_enhance_cache(gl::Lab& lab, const cl::SearchPath& files,
+                        const shooters_edge::look::Picture& picture) {
+  const std::vector<std::span<const uint8_t>> packs = ge::classic::content::content_packs(files);
+  std::vector<std::string> digests;
+  digests.reserve(packs.size());
+  for (const std::span<const uint8_t> p : packs) digests.push_back(ge::assets::sha256_hex(p));
+  const std::filesystem::path asked =
+      packs.empty()
+          ? std::filesystem::path{}
+          : ge::classic::pack_dir(ge::classic::default_cache_root(), ge::classic::set_key(digests));
+  const std::filesystem::path found = ge::classic::content_cache(files);
+  lab.note("enhance cache: " + (found.empty() ? "none at " + asked.string() : found.string()) +
+           " (" + std::to_string(packs.size()) + " packs; r_enhance " +
+           (picture.enhance ? "1" : "0") + ", r_textures_upscale " +
+           (picture.ce.textures ? "1" : "0") + ", r_relief " + (picture.ce.relief ? "1" : "0") +
+           ")");
 }
 
 }  // namespace
@@ -331,6 +355,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   }
   con[1].execute(lab.arg("cvars"));
   con[1].execute(lab.cvars());  // the runner's --cvars on the modern side (`ge lab pair`)
+  if (!rules) {
+    for (const std::string& line : con[1].output()) lab.note(line);  // a name unknown, a refusal
+  }
+  note_enhance_cache(lab, files, looks[1]);
   if (rules) {
     int held = 0;
     for (const std::string& line : con[1].output()) {
