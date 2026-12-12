@@ -192,6 +192,14 @@ DemoRead next_frame(Demo& d, std::string& error) {
   d.state.aim_bend = -1;
   if (d.state.module != nullptr && d.state.module->demo_next != nullptr)
     return d.state.module->demo_next(d, error);
+  // A reader set up by hand (a live server's stream read as its recording) names only its format:
+  // the first module that reads formats by their first bytes reads it.
+  if (d.last_reader == nullptr)
+    for (const ClientModule* m : client_modules())
+      if (m->demo_next_last != nullptr) {
+        d.last_reader = m;
+        break;
+      }
   if (d.last_reader != nullptr) return d.last_reader->demo_next_last(d, error);
   error = "the recording was not begun by any game's reader";
   return DemoRead::error;
