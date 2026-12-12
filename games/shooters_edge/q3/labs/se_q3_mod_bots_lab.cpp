@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -80,7 +81,24 @@ struct Watch {
   int deaths = 0;
   bool was_alive = false, seen = false;
   sh::Vec3f last;
+  // The task the mod's brain reports for it (`bot_report 1`: its bot info string's action, the
+  // words before a goal's name), sampled every 8 frames alive.
+  std::map<std::string, int> tasks;
 };
+
+constexpr int32_t kBotInfoString = 25;  // the first player's bot info string
+
+// The action of a bot info string (`l\<leader>\c\<carrying>\a\<action>`) without its goal.
+std::string task_of(std::string_view info) {
+  const size_t at = info.find("\\a\\");
+  if (at == std::string_view::npos) return {};
+  std::string_view action = info.substr(at + 3);
+  for (const std::string_view kind :
+       {"roaming", "defending", "accompanying", "helping", "getting item", "killing",
+        "capturing flag", "rushing base", "returning flag", "camping", "patrolling"})
+    if (action.starts_with(kind)) return std::string(kind);
+  return std::string(action);
+}
 
 void run(gl::Lab& lab) {
   const std::string module_path = lab.arg("module");
@@ -165,6 +183,10 @@ void run(gl::Lab& lab) {
       w.seen = true;
       w.last = at;
       if (alive && frame % 8 == 0) w.path.push_back(at);
+      if (alive && frame % 8 == 0) {
+        const std::string task = task_of(s.game.config[size_t(kBotInfoString + slot)]);
+        if (!task.empty()) w.tasks[task]++;
+      }
     }
   }
 
@@ -191,6 +213,28 @@ void run(gl::Lab& lab) {
     lab.metric("bot." + name + ".run", w.run, "units");
   }
   lab.table(table);
+  std::map<std::string, int> kinds;  // what `bot_report 1` showed, for every bot
+  for (const Watch& w : watch)
+    for (const auto& [kind, n] : w.tasks) kinds[kind] += n;
+  if (!kinds.empty()) {
+    std::vector<std::string> cols{"bot"};
+    for (const auto& [kind, n] : kinds) cols.push_back(kind);
+    gl::LabTable tasks{"Each bot's time alive by the task its brain reports", cols, {}};
+    for (int slot = 0; slot < sh::kMaxClients; ++slot) {
+      const Watch& w = watch[static_cast<size_t>(slot)];
+      int all = 0;
+      for (const auto& [kind, n] : w.tasks) all += n;
+      if (all == 0) continue;
+      std::vector<std::string> row{
+          sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name"))};
+      for (const auto& [kind, n] : kinds) {
+        const auto it = w.tasks.find(kind);
+        row.push_back(fixed(it != w.tasks.end() ? 100.0 * it->second / all : 0, 0) + "%");
+      }
+      tasks.rows.push_back(row);
+    }
+    lab.table(tasks);
+  }
   lab.metric("bots", bots, "bots");
   lab.metric("score", score, "frags");
   lab.metric("run", run_all, "units");
