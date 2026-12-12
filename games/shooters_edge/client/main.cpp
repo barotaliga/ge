@@ -226,13 +226,8 @@ int run_main(int argc, char** argv) {
   auto& controls = early.controls;
   auto& picture = early.picture;
   auto& listen = early.listen;
-  auto& coop_mode = early.coop_mode;
-  auto& view_from = early.view_from;
   auto& gpu_debug = early.gpu_debug;
-  auto& render_words = early.render_words;
   auto& view_settings = early.view_settings;
-  auto& stride_cvars = early.stride_cvars;
-  auto& camera_cvars = early.camera_cvars;
   auto& user_info = early.user_info;
   auto& win = early.win;
   auto& pacing = early.pacing;
@@ -241,7 +236,6 @@ int run_main(int argc, char** argv) {
   auto& bench = early.bench;
   auto& remote = early.remote;
   auto& playback = early.playback;
-  auto& live_map = early.live_map;
   auto& music = early.music;
   auto& synth = early.synth;
   auto& game_menu = early.game_menu;
@@ -256,7 +250,7 @@ int run_main(int argc, char** argv) {
   auto& recorder = early.recorder;
   auto& error = early.error;
   auto& locs_fetched = early.locs_fetched;
-  ge::console::ConsoleView con_view(console);
+  auto& con_view = early.con_view;
   console.set_sink([&con_view](std::string_view line) {
     con_view.add(ge::console::LineKind::output, line);
     if (!line.empty() && line.back() == '\n') line.remove_suffix(1);  // the print's own newline
@@ -264,20 +258,7 @@ int run_main(int argc, char** argv) {
   });
   using CArgs = ge::console::Args;
   using Con = ge::console::Console;
-  // Each layer's cvars in its own (client/cvar_layers.hpp): no name merged unsaid (test held).
-  cl::add_coop_cvars(console, coop_mode);
-  cl::add_cvars(console, controls);  // the shooter's controls in their layer, then the shell's
-  cl::default_binds(console);        // before the configs, which rebind what the player changed
-  console.cvars().set_layer(cl::kLayerClassic);
-  shooters_edge::look::add_picture_cvars(console, picture);
-  cl::add_view_from(console, view_from);
-  cl::add_render_words(console, render_words, picture.sky_typed, [&] {
-    return listen.server != nullptr && listen.map ? listen.map->name : std::string();
-  });
-  console.cvars().set_layer(cl::kLayerEngine);
-  shooters_edge::view::add_view_cvars(console.cvars(), view_settings);
-  cl::add_view_camera_cvars(console.cvars(), camera_cvars, stride_cvars);
-  controls.lens_fov = &camera_cvars.fov;  // m_autosens slows the mouse by the lens
+  main_window::add_view_settings(early);
   // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
   // the server is gone; recycle: reconnect, as one that comes back), then the window closes.
   const auto farewell = [&](const CArgs& a, bool restart) {
@@ -299,25 +280,9 @@ int run_main(int argc, char** argv) {
                         cl::listen_net_restart(listen, listen.opt.port, said);
                         if (!said.empty()) c.print(said.substr(0, said.size() - 1));
                       });
-  cl::add_user_info_cvars(console, user_info);
-  cl::add_window_cvars(console, win);
-  ge::platform::add_pacing_cvars(console, pacing);
-  cl::add_demo_commands(console, bench_ask, play_ask);
-  sn::add_remote_commands(console, remote);
   const auto to_server = [&remote](const std::string& w) { return sn::remote_lobby(remote, w); };
-  cl::add_lobby_commands(console, listen, to_server);  // a server joined takes the lobby's words
-  ge::console::Talk talk;  // chat and voice (console/talk.hpp): T, Y, U chat; V, B, N talk
-  ge::console::add_talk(console, con_view, talk);
-  remote.talk = &talk;
-  sn::add_server_commands(console, listen, remote);    // users, status, rcon, cmd, score, inven
-  std::function<bool(const std::string&)> word_first;  // `pause` over a played demo (below)
-  sn::add_window_words(console, con_view, listen, remote, next_map,
-                       &word_first);  // map, sv, chat ...
-  word_first = [&](const std::string& l) { return cl::playback_pause_word(playback, bench, l); };
-  cl::add_playback_commands(console, playback, bench);
-  slm::add_live_map_cvars(console.cvars(), live_map.settings);
-  ge::audio::add_music_commands(console, music);  // before the game's (Quake II's ogg_volume)
-  se::Hud hud = se::make_hud();
+  main_window::add_client_commands(early);
+  auto& hud = early.hud;
   const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
     console.print(line);
     const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
@@ -393,31 +358,9 @@ int run_main(int argc, char** argv) {
                              .fx = &picture.q2fx,
                              .gamma = &picture.gamma,
                              .console = &console});
-  cl::UnderEar under_ear;  // the muffle under water (s_underwater, client/room_ear.hpp)
+  auto& under_ear = early.under_ear;
   cl::add_under_cvars(console, under_ear);
-  cl::GameBindings bindings{.files = &files,
-                            .crosshair = &hud.crosshair,
-                            .controls = &controls,
-                            .noskins = &picture.stock_figures,
-                            .items_still = &picture.items_still,
-                            .model_shadows = &picture.model_shadows,
-                            .flash_blend = &picture.flash_blend,
-                            .nquake = nquake.on(),
-                            .view = &view_settings,
-                            .stuff_level = &remote.stuff.level,
-                            .frame_cap = &pacing.settings.max_fps,
-                            .light_intensity = &picture.light_intensity,
-                            .light_lift = &picture.light_lift,
-                            .no_glow = &picture.no_glow,
-                            .q2fx = &picture.q2fx,
-                            .q3fx = &picture.q3fx,
-                            .chat = &remote.ignore.chat,
-                            .console_view = &con_view,
-                            .music = &music,
-                            .console = &con_look,
-                            .menu = &game_menu};
-  for (const sn::NetModule* m : sn::net_modules())  // each joined game's own settings
-    if (m->remote_bindings != nullptr) m->remote_bindings(remote, bindings);
+  cl::GameBindings bindings = main_window::game_bindings(early);
   cl::add_game_cvars(console, game_cvars, started_game, bindings);
   remote.stuff_file =
       cl::settings_dir(args.basedir, args.game).parent_path() / "stufftext-whitelist.txt";
@@ -456,29 +399,7 @@ int run_main(int argc, char** argv) {
   const bool opened = cl::open_game_dir(args.basedir, args.game, files, error,
                                         sp::content_of(sp::game_or_quake(args.profile)));
   files.own = own_files;
-  if (!opened) {
-    if (!next_map.empty() && next_map != "arena") {
-      out::error("shooters_edge: the game folder did not open: " + error +
-                 "; see docs/shooters-edge.md § Playing it");
-      return 2;
-    }
-    out::status("shooters_edge: no game yet (" + error + "); pick one on SELECT GAME");
-    // The menu's clicks: the free recordings under the classic names (own_sounds.hpp).
-#ifdef SE_CONTENT_DIR
-    const std::string content = cl::find_content_dir(SE_CONTENT_DIR);
-#else
-    const std::string content = cl::find_content_dir("");
-#endif
-    cl::OwnSounds own;
-    std::string why;
-    if (content.empty() || !cl::mount_own_sounds(files, content, own, why))
-      out::warn("shooters_edge: the menu is silent: " +
-                (content.empty() ? std::string("no games/shooters_edge/content here") : why) +
-                "; run from the tree's root");
-  } else {
-    out::status("shooters_edge: " + std::to_string(cl::archive_paths(files).size()) +
-                " archives on the search path of " + files.folder);
-  }
+  if (!main_window::tell_game_opened(early, opened)) return 2;
   sn::wire_remote_files(remote, files, args.basedir, args.game, args.profile, locs_fetched);
   if (cl::RemixFiles r; !args.demovideo.empty())  // a remixed recording: the other game's too
     return cl::demo_video_main(console, args,
@@ -498,11 +419,8 @@ int run_main(int argc, char** argv) {
   auto& frame_gpu_ms = late.frame_gpu_ms;
   auto& overlay = late.overlay;
   auto& places = late.places;
-  auto& place_seen = late.place_seen;
-  auto& chat = late.chat;
   auto& remix = late.remix;
   auto& game_content = late.game_content;
-  auto& load_ask = late.load_ask;
   auto& weapons = late.weapons;
   auto& model_dirs = late.model_dirs;
   auto& held_fire = late.held_fire;
@@ -515,7 +433,6 @@ int run_main(int argc, char** argv) {
   auto& bench_failed = late.bench_failed;
   auto& attract = late.attract;
   auto& attract_asked = late.attract_asked;
-  auto& attract_next = late.attract_next;
   auto& demo_shown = late.demo_shown;
   auto& demo_hold = late.demo_hold;
   auto& queue = late.queue;
@@ -599,51 +516,12 @@ int run_main(int argc, char** argv) {
                                       .maps = adapter.list_maps(adapter, files),
                                       .files = &files.vfs,
                                       .sheet = &remote.sheet.sheet};  // SERVER SETTINGS
-  cl::add_adapter_commands(console, adapter, files, args.basedir);
-  cl::read_configs_from(console, adapter, files);  // `exec` finds a cfg in the game's packs too
-  con_view.load_history();                         // the lines typed in the last run
-  places.game_dir = std::filesystem::path(args.basedir) / args.game;
-  playback.places = &places;       // the demo's players' table names their places
-  recorder.places = &places.locs;  // a recording keeps the place names it is played with
-  cl::add_place_queries(console, places, listen, place_seen, adapter, files);
-  if (args.recipes) cl::add_entity_debug_commands(console, place_seen);  // entlist, enthide
-  ge::render::add_gpu_debug(console, gpu_debug, device.get(), [&] {
-    return cl::gpu_debug_notes({&view_from, &listen, &place_seen, &picture.look, &w, &h});
-  });
-  gpu_debug.shot.build = ge::capture::build_info_line(ge::capture::build_info());
-  gpu_debug.shot.to_clipboard = ge::platform::set_clipboard_png;
-  chat.places = &places;
-  sn::wire_team_chat(chat, listen, remote);  // said to the server joined, else the match hosted
-  controls.choice.deathmatch = [&] {
-    return cl::deathmatch_now(remote.active ? &remote.demo.state : nullptr, listen);
-  };
-  cl::add_team_chat(console, chat);
-  // DEMOS: the game's recordings anywhere on the machine, each checked before it plays.
-  cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,
-                 cl::settings_dir(args.basedir, args.game).parent_path().string());
-  game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
-    return cl::check_demo_line(p, adapter, f, why);
-  });
-  menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
-  menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
-  // SELECT GAME: the games added here, the one remix plays with marked (client/installs.hpp).
-  game_menu.games().set_lister([&] {
-    return cl::game_rows(base, args.profile, game_menu.game(),
-                         remix.state.on ? remix.state.other : "", args.game);
-  });
+  main_window::wire_menu_to_game(early, late,
+                                 {adapter, args, base, con_view, device, h, menu_host, opened, w});
   const auto use_pictures = [&](cl::ClassicPictures pics, bool say) {
-    for (auto& sc : game_cvars.screens) sc->pictures(pics);  // its words in cr_menu's letters
-    // The loaded game's own, or cr_menu's game's (client/remix_pictures.hpp).
-    game_menu.set_art(std::move(pics.menu));
-    shooters_edge::menu::classic_console(game_menu.art(), con_look);
-    classic_art = std::move(pics.hud);
-    classic_art.finish();
-    if (say) cl::say_hud_pictures(classic_art, files, pics.hud_why);
-    return pics.enhanced;
+    return main_window::use_pictures(*stages, std::move(pics), say);
   };
-  const auto load_pictures = [&](bool say) {
-    return use_pictures(cl::remixed_pictures(files, remix, picture.ce.pictures, adapter), say);
-  };
+  const auto load_pictures = [&](bool say) { return main_window::load_pictures(*stages, say); };
   bool pictures_enhanced = picture.ce.pictures;
   std::future<cl::ClassicPictures> first_pictures =
       std::async(std::launch::async, [&files, &adapter, enhance = picture.ce.pictures] {
@@ -661,46 +539,8 @@ int run_main(int argc, char** argv) {
   bool menu_at_start = on_title;
   bool attract_at_start = on_title && opened && !game_menu.attract().empty();
   if (next_map.empty() && !attract_at_start && !remote.active) next_map = game_content.first_map;
-  cl::ListenOptions listen_opt;
-  shooters_edge::net::home_listen(listen_opt);  // the home game's listen server
-  listen_opt.files = &files;
-  listen_opt.remix = &remix;          // a campaign's own map changes read through it (cr_monsters)
-  listen_opt.bots_background = true;  // no frame waits for the bots' nav (bots/bot_seats.hpp)
-  if (const ge::console::Cvar* n = console.cvars().find("name"); n != nullptr && !n->value.empty())
-    listen_opt.player = n->value;
-  cl::take_console_settings(listen_opt, listen.opt);  // the lobby, sv_port, sv_hostname, sv_login
-  if (!prefs.empty())
-    listen_opt.accounts_dir = (std::filesystem::path(prefs) / "accounts").string();
-  listen_opt.registered = game_content.registered;
-  listen_opt.episodes = game_content.episodes;
-  listen_opt.item_names = game_content.item_names;
-  listen_opt.arsenal = game_content.arsenal;
-  cl::point_at_rules(listen_opt, game_content);  // a mod's module or library, a pack's own rules
-  listen_opt.voice = remote.voip;  // cl_voip: the window's match relays its players' voices
-  cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
-  cl::add_window_dedicated(console, prefs, &args.basedir, &adapter.game, &args.game);
-  // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
-  if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
-                                                                sp::content_of(*adapter.game))) {
-    game_menu.set_game(basedir);
-    shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
-    // The game played is the one the next start opens (fs_basegame, fs_basedir_<id>).
-    cl::keep_base_game(console.cvars(), base, sp::content_of(*adapter.game).id, basedir,
-                       &base_seen);
-    if (game_menu.auto_enhance() && !measured) {
-      if (game_menu.enhance_game(&why))
-        out::status("shooters_edge: enhancing " + basedir +
-                    " in the background (fs_enhance_auto 0: only when `enhance` is typed)");
-      else
-        out::warn("shooters_edge: the packs are not enhanced: " + why +
-                  "; next: type `enhance` in the console");
-    }
-  }
-  // The first map is started where every map change is (the loop below, behind the window).
-  listen.opt = listen_opt;
-  // `sv_coop 1` from a cfg or the command line: the game starts as a coop game on the start map.
-  cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
-                 next_map);
+  main_window::set_listen_options(early, late,
+                                  {adapter, args, base, base_seen, measured, opened, prefs});
   if (!args.models.empty()) model_dirs.push_back(args.models);
   model_dirs.emplace_back("games/shooters_edge/content/models/view");
 #ifdef SE_MODELS_DIR
@@ -723,21 +563,8 @@ int run_main(int argc, char** argv) {
                    listen.server->vwep);
   };
   loader.remix = &remix;
-  // Under a game's own bar (game_screen.hpp): its chat lines (scr_chathud) alone, its letters.
-  auto bar_chat_lines = [&, chat_art = se::HudArt{}, chat_font = (const ge::ui::Image*)nullptr](
-                            cl::GameScreen& bar, const se::Status& status) mutable {
-    const ge::ui::Image* font = bar.chat_font();
-    if (font != chat_font) {
-      chat_font = font;
-      chat_art.glyphs = font != nullptr ? *font : ge::ui::Image{};
-    }
-    se::fill_hud(hud, status, chat_art);
-    se::keep_overlays_only(hud);
-    const ge::hud::Frame f = hud.layout.frame(w, h, se::hud_style());
-    const cl::ChatExtras& x = remote.ignore.chat;  // at Quake II's scr_chathud_x and _y
-    const auto kept = se::place_chat_px(hud, f, x.hud_x, x.hud_y, bar.chat_scale(w, h));
-    if (console.cvars().find("scr_chathud_x") == nullptr) se::restore_chat(hud, kept);  // remix
-    hud.layout.draw(overlay, f, se::hud_style(chat_art)), se::restore_chat(hud, kept);
+  const auto bar_chat_lines = [&](cl::GameScreen& bar, const se::Status& status) {
+    main_window::bar_chat_lines(*stages, bar, status);
   };
   std::vector<cl::BehindMover> behind_scratch;  // cam_chase's doors and platforms
   const auto behind_movers = [&](const std::vector<ge::shooter::BrushModel>* models) {
@@ -810,18 +637,7 @@ int run_main(int argc, char** argv) {
   const auto start_attract = [&]() { return main_window::start_attract(*stages); };
   // `startdemos <names>` sets the list and starts it with nothing else up; `stopdemo` stops one.
   bool stop_demo = false;
-  console.add_command("startdemos",
-                      "startdemos <demo>...: Sets the recordings the title plays in turn.",
-                      [&](Con& c, const CArgs& a) {
-                        c.cvars().set("menu_attract", a.rest(0), ge::console::Source::local);
-                        attract_next = 0;
-                        if (!listen.map && !remote.active && !bench.active && next_map.empty())
-                          start_attract();
-                      });
-  console.add_command("stopdemo", "stopdemo: Stops the recording playing.",
-                      [&](Con&, const CArgs&) { stop_demo = true; });
-  console.set_command_related("stopdemo", "playdemo startdemos");
-  cl::add_path_command(console, files);
+  main_window::add_demo_list_commands(early, late, stages, stop_demo);
   const auto end_bench = [&](const std::string& why, double now_s, bool by_player = false) {
     return main_window::end_bench(*stages, why, now_s, by_player);
   };
@@ -939,6 +755,11 @@ int run_main(int argc, char** argv) {
                     .pack_ask = pack_ask,
                     .pictures_enhanced = pictures_enhanced,
                     .window = window,
+                    .mic = mic,
+                    .mic_tried = mic_tried,
+                    .mic_samples = mic_samples,
+                    .focused = focused,
+                    .mouse_off_said = mouse_off_said,
                     .first_pictures = first_pictures,
                     .menu_at_start = menu_at_start,
                     .menu_sounds = menu_sounds,
@@ -1067,21 +888,7 @@ int run_main(int argc, char** argv) {
         .console = con_view.open(),
         .menu = game_menu.open(),
         .watching = bench.active && bench.paced && !shift_look};
-    switch (ge::input::follow_capture(mouse, facts, controls.mouse_release)) {
-      case ge::input::CaptureStep::take:
-        ge::platform::set_relative_mouse(*window, true, controls.mouse.raw);
-        if (!ge::platform::relative_mouse(*window) && !std::exchange(mouse_off_said, true))
-          console.print("The mouse could not be taken, so it does not turn the view.");
-        break;
-      case ge::input::CaptureStep::let_go:
-        ge::platform::set_relative_mouse(*window, false);
-        break;
-      case ge::input::CaptureStep::none:
-        // Held with the keys, but the OS let relative mode go (or held it back): asked again.
-        if (mouse.held && focused && !ge::platform::relative_mouse(*window))
-          ge::platform::set_relative_mouse(*window, true, controls.mouse.raw);
-        break;
-    }
+    mouse_frame(stage_run, facts);
     // The lobby's keys every frame, a server's joined as the window's own: F1 ready or break, F2
     // the other team, F4 the warmup or the screen, there F5 and F6 a bot more or less, ENTER start.
     {
@@ -1121,32 +928,7 @@ int run_main(int argc, char** argv) {
     // A game started: its console let go once its recording is seen or its map is in.
     cl::start_step(game_start, con_view, t,
                    (attract && bench.active && demo_shown) || listen.map || game_menu.open());
-    // The microphone: opened the first time a voice key is held where voice is carried (a server
-    // joined, or the window's own match), read every frame into it; the key names who hears it.
-    const ge::console::TalkVoice talking = ge::console::talk_voice(talk);
-    const bool talk_key = talking.on || (remote.voip_key != nullptr && remote.voip_key->down());
-    const bool voice_here = !remote.active && cl::listen_voice(listen);
-    if (!mic_tried && (sn::remote_talking(remote) || (voice_here && talk_key))) {
-      mic_tried = true;
-      mic = ge::platform::open_audio_in(ge::net::kVoiceRate);
-      tell(mic ? "voice: the microphone is on while you hold a talk key"
-               : "voice: no microphone (there is none, or the system refused permission). Allow "
-                 "the microphone for Shooter's Edge and restart the game.",
-           t);
-    }
-    if (mic) {
-      const int n = ge::platform::read_audio_in(*mic, mic_samples.data(),
-                                                static_cast<int>(mic_samples.size()));
-      const std::span<const float> heard_mic{mic_samples.data(), static_cast<size_t>(n)};
-      if (remote.active)
-        sn::remote_mic(remote, heard_mic);
-      else if (voice_here) {
-        if (talking.on)  // told every frame he talks: a new map seats him afresh
-          cl::listen_command(listen,
-                             "voicetarg " + std::string(ge::console::chat_to_word(talking.to)));
-        cl::listen_mic(listen, heard_mic, talk_key);
-      }
-    }
+    mic_frame(stage_run, t);  // the microphone, read into a server joined or the match here
     auto joined = sn::RemoteStep::waiting;
     if (remote.active || (bench_map && !bench.active)) {
       const bool hands = playing && !game_menu.open();

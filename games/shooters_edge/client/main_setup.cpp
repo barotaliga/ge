@@ -1,0 +1,429 @@
+// THE WINDOW'S SETUP (main.cpp's run_main): its steps before the first frame, each a function
+// over the window's state (main_internal.hpp's MainEarly and MainLate) and the few other values
+// it reads: the console's settings and commands, the game folder opened, the menu wired to the
+// game, the listen server's options.
+//
+// ge:summary The window's setup steps over its state: settings and commands, the game folder
+// ge:summary opened, the menu wired, the listen server's options
+// ge:keywords main-setup window-setup console-commands listen-options menu-wiring frame-loop
+// ge:keywords main-stages
+// ge:skill shooter
+#include "shooters_edge/client/main_internal.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <future>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include "capture/build_info.hpp"
+#include "capture/screenshot.hpp"
+#include "console/cfg.hpp"
+#include "console/clock_macros.hpp"
+#include "console/commands_file.hpp"
+#include "console/lex.hpp"
+#include "console/view.hpp"
+#include "core/output.hpp"
+#include "gpu/device.hpp"
+#include "gpu/frame_gate.hpp"
+#include "gpu/surface.hpp"
+#include "gpu/target.hpp"
+#include "hud/spinner.hpp"
+#include "input/names.hpp"
+#include "input/state.hpp"
+#include "net/voice_codec.hpp"
+#include "platform/audio.hpp"
+#include "platform/devices.hpp"
+#include "platform/menu_keys.hpp"
+#include "platform/pacing.hpp"
+#include "platform/reveal.hpp"
+#include "platform/window.hpp"
+#include "play/session_flags.hpp"
+#include "play/window_output.hpp"
+#include "render/gpu_debug.hpp"
+#include "shooters_edge/client/args.hpp"
+#include "shooters_edge/client/bot_client.hpp"
+#include "shooters_edge/client/cinematic.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/coop_mode.hpp"
+#include "shooters_edge/client/corners.hpp"
+#include "shooters_edge/client/crash_note.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/demo_check.hpp"
+#include "shooters_edge/client/demo_eyes.hpp"
+#include "shooters_edge/client/demo_free_look.hpp"
+#include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_pack.hpp"
+#include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/entity_debug.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/game_start.hpp"
+#include "shooters_edge/client/gpu_debug.hpp"
+#include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/home_preset.hpp"
+#include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
+#include "shooters_edge/client/install_ask.hpp"
+#include "shooters_edge/client/install_configs.hpp"
+#include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/late_start.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/listen_sound.hpp"
+#include "shooters_edge/client/lobby_console.hpp"
+#include "shooters_edge/client/manual.hpp"
+#include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_sounds.hpp"
+#include "shooters_edge/client/place_names.hpp"
+#include "shooters_edge/client/place_seen.hpp"
+#include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/remix_video.hpp"
+#include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/title.hpp"
+#include "shooters_edge/client/trouble_icons.hpp"
+#include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/view_from.hpp"
+#include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/hud/classic_art.hpp"
+#include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/hud/lobby_page.hpp"
+#include "shooters_edge/livemap/watch.hpp"
+#include "shooters_edge/menu/classic_console.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/level_screens.hpp"
+#include "shooters_edge/menu/lobby_screen.hpp"
+#include "shooters_edge/net/game_browse.hpp"
+#include "shooters_edge/net/game_commands.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
+#include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/server/words.hpp"
+#include "shooters_edge/view/weapons.hpp"
+#include "ui/console.hpp"
+#include "ui/console_keys.hpp"
+#include "ui/draw.hpp"
+
+namespace shooters_edge::client::detail::main_window {
+namespace {
+namespace out = ge::core::output;
+namespace cl = shooters_edge::client;
+namespace main_window = shooters_edge::client::detail::main_window;
+namespace se = shooters_edge::hud;
+namespace sn = shooters_edge::net;
+namespace slm = shooters_edge::livemap;
+namespace sp = shooters_edge::profiles;
+using CArgs = ge::console::Args;
+using Con = ge::console::Console;
+}  // namespace
+
+// Each layer's cvars in its own (client/cvar_layers.hpp): no name merged unsaid (test held).
+void add_view_settings(MainEarly& early) {
+  auto& camera_cvars = early.camera_cvars;
+  auto& console = early.console;
+  auto& controls = early.controls;
+  auto& coop_mode = early.coop_mode;
+  auto& listen = early.listen;
+  auto& picture = early.picture;
+  auto& render_words = early.render_words;
+  auto& stride_cvars = early.stride_cvars;
+  auto& view_from = early.view_from;
+  auto& view_settings = early.view_settings;
+  cl::add_coop_cvars(console, coop_mode);
+  cl::add_cvars(console, controls);  // the shooter's controls in their layer, then the shell's
+  cl::default_binds(console);        // before the configs, which rebind what the player changed
+  console.cvars().set_layer(cl::kLayerClassic);
+  shooters_edge::look::add_picture_cvars(console, picture);
+  cl::add_view_from(console, view_from);
+  cl::add_render_words(console, render_words, picture.sky_typed, [&] {
+    return listen.server != nullptr && listen.map ? listen.map->name : std::string();
+  });
+  console.cvars().set_layer(cl::kLayerEngine);
+  shooters_edge::view::add_view_cvars(console.cvars(), view_settings);
+  cl::add_view_camera_cvars(console.cvars(), camera_cvars, stride_cvars);
+  controls.lens_fov = &camera_cvars.fov;  // m_autosens slows the mouse by the lens
+}
+
+void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a) {
+  auto& console = early.console;
+  auto& coop_mode = early.coop_mode;
+  auto& files = early.files;
+  auto& game_menu = early.game_menu;
+  auto& listen = early.listen;
+  auto& next_map = early.next_map;
+  auto& remote = early.remote;
+  auto& game_content = late.game_content;
+  auto& load_ask = late.load_ask;
+  auto& remix = late.remix;
+  auto& adapter = a.adapter;
+  auto& args = a.args;
+  auto& base = a.base;
+  auto& base_seen = a.base_seen;
+  auto& measured = a.measured;
+  auto& opened = a.opened;
+  auto& prefs = a.prefs;
+  cl::ListenOptions listen_opt;
+  shooters_edge::net::home_listen(listen_opt);  // the home game's listen server
+  listen_opt.files = &files;
+  listen_opt.remix = &remix;          // a campaign's own map changes read through it (cr_monsters)
+  listen_opt.bots_background = true;  // no frame waits for the bots' nav (bots/bot_seats.hpp)
+  if (const ge::console::Cvar* n = console.cvars().find("name"); n != nullptr && !n->value.empty())
+    listen_opt.player = n->value;
+  cl::take_console_settings(listen_opt, listen.opt);  // the lobby, sv_port, sv_hostname, sv_login
+  if (!prefs.empty())
+    listen_opt.accounts_dir = (std::filesystem::path(prefs) / "accounts").string();
+  listen_opt.registered = game_content.registered;
+  listen_opt.episodes = game_content.episodes;
+  listen_opt.item_names = game_content.item_names;
+  listen_opt.arsenal = game_content.arsenal;
+  cl::point_at_rules(listen_opt, game_content);  // a mod's module or library, a pack's own rules
+  listen_opt.voice = remote.voip;  // cl_voip: the window's match relays its players' voices
+  cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
+  cl::add_window_dedicated(console, prefs, &args.basedir, &adapter.game, &args.game);
+  // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
+  if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
+                                                                sp::content_of(*adapter.game))) {
+    game_menu.set_game(basedir);
+    shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
+    // The game played is the one the next start opens (fs_basegame, fs_basedir_<id>).
+    cl::keep_base_game(console.cvars(), base, sp::content_of(*adapter.game).id, basedir,
+                       &base_seen);
+    if (game_menu.auto_enhance() && !measured) {
+      if (game_menu.enhance_game(&why))
+        out::status("shooters_edge: enhancing " + basedir +
+                    " in the background (fs_enhance_auto 0: only when `enhance` is typed)");
+      else
+        out::warn("shooters_edge: the packs are not enhanced: " + why +
+                  "; next: type `enhance` in the console");
+    }
+  }
+  // The first map is started where every map change is (the loop below, behind the window).
+  listen.opt = listen_opt;
+  // `sv_coop 1` from a cfg or the command line: the game starts as a coop game on the start map.
+  cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
+                 next_map);
+}
+
+void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a) {
+  auto& console = early.console;
+  auto& controls = early.controls;
+  auto& files = early.files;
+  auto& game_menu = early.game_menu;
+  auto& gpu_debug = early.gpu_debug;
+  auto& listen = early.listen;
+  auto& picture = early.picture;
+  auto& playback = early.playback;
+  auto& recorder = early.recorder;
+  auto& remote = early.remote;
+  auto& view_from = early.view_from;
+  auto& chat = late.chat;
+  auto& place_seen = late.place_seen;
+  auto& places = late.places;
+  auto& remix = late.remix;
+  auto& adapter = a.adapter;
+  auto& args = a.args;
+  auto& base = a.base;
+  auto& con_view = a.con_view;
+  auto& device = a.device;
+  auto& h = a.h;
+  auto& menu_host = a.menu_host;
+  auto& opened = a.opened;
+  auto& w = a.w;
+  cl::add_adapter_commands(console, adapter, files, args.basedir);
+  cl::read_configs_from(console, adapter, files);  // `exec` finds a cfg in the game's packs too
+  con_view.load_history();                         // the lines typed in the last run
+  places.game_dir = std::filesystem::path(args.basedir) / args.game;
+  playback.places = &places;       // the demo's players' table names their places
+  recorder.places = &places.locs;  // a recording keeps the place names it is played with
+  cl::add_place_queries(console, places, listen, place_seen, adapter, files);
+  if (args.recipes) cl::add_entity_debug_commands(console, place_seen);  // entlist, enthide
+  ge::render::add_gpu_debug(console, gpu_debug, device.get(), [&] {
+    return cl::gpu_debug_notes({&view_from, &listen, &place_seen, &picture.look, &w, &h});
+  });
+  gpu_debug.shot.build = ge::capture::build_info_line(ge::capture::build_info());
+  gpu_debug.shot.to_clipboard = ge::platform::set_clipboard_png;
+  chat.places = &places;
+  sn::wire_team_chat(chat, listen, remote);  // said to the server joined, else the match hosted
+  controls.choice.deathmatch = [&] {
+    return cl::deathmatch_now(remote.active ? &remote.demo.state : nullptr, listen);
+  };
+  cl::add_team_chat(console, chat);
+  // DEMOS: the game's recordings anywhere on the machine, each checked before it plays.
+  cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,
+                 cl::settings_dir(args.basedir, args.game).parent_path().string());
+  game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
+    return cl::check_demo_line(p, adapter, f, why);
+  });
+  menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
+  menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
+  // SELECT GAME: the games added here, the one remix plays with marked (client/installs.hpp).
+  game_menu.games().set_lister([&] {
+    return cl::game_rows(base, args.profile, game_menu.game(),
+                         remix.state.on ? remix.state.other : "", args.game);
+  });
+}
+
+void add_client_commands(MainEarly& early) {
+  auto& bench = early.bench;
+  auto& bench_ask = early.bench_ask;
+  auto& con_view = early.con_view;
+  auto& console = early.console;
+  auto& listen = early.listen;
+  auto& live_map = early.live_map;
+  auto& music = early.music;
+  auto& next_map = early.next_map;
+  auto& pacing = early.pacing;
+  auto& play_ask = early.play_ask;
+  auto& playback = early.playback;
+  auto& remote = early.remote;
+  auto& talk = early.talk;
+  auto& user_info = early.user_info;
+  auto& win = early.win;
+  auto& word_first = early.word_first;
+  cl::add_user_info_cvars(console, user_info);
+  cl::add_window_cvars(console, win);
+  ge::platform::add_pacing_cvars(console, pacing);
+  cl::add_demo_commands(console, bench_ask, play_ask);
+  sn::add_remote_commands(console, remote);
+  cl::add_lobby_commands(console, listen, [&remote](const std::string& w) {
+    return sn::remote_lobby(remote, w);  // a server joined takes the lobby's words
+  });
+  ge::console::add_talk(console, con_view, talk);
+  remote.talk = &talk;
+  sn::add_server_commands(console, listen, remote);  // users, status, rcon, cmd, score, inven
+  sn::add_window_words(console, con_view, listen, remote, next_map,
+                       &word_first);  // map, sv, chat ...
+  word_first = [&](const std::string& l) { return cl::playback_pause_word(playback, bench, l); };
+  cl::add_playback_commands(console, playback, bench);
+  slm::add_live_map_cvars(console.cvars(), live_map.settings);
+  ge::audio::add_music_commands(console, music);  // before the game's (Quake II's ogg_volume)
+}
+
+// Every setting a game module binds to (client/game_cvars.hpp), each joined game's own too.
+cl::GameBindings game_bindings(MainEarly& early) {
+  auto& files = early.files;
+  auto& hud = early.hud;
+  auto& controls = early.controls;
+  auto& picture = early.picture;
+  auto& nquake = early.nquake;
+  auto& view_settings = early.view_settings;
+  auto& remote = early.remote;
+  auto& pacing = early.pacing;
+  auto& con_view = early.con_view;
+  auto& music = early.music;
+  auto& con_look = early.con_look;
+  auto& game_menu = early.game_menu;
+  cl::GameBindings bindings{.files = &files,
+                            .crosshair = &hud.crosshair,
+                            .controls = &controls,
+                            .noskins = &picture.stock_figures,
+                            .items_still = &picture.items_still,
+                            .model_shadows = &picture.model_shadows,
+                            .flash_blend = &picture.flash_blend,
+                            .nquake = nquake.on(),
+                            .view = &view_settings,
+                            .stuff_level = &remote.stuff.level,
+                            .frame_cap = &pacing.settings.max_fps,
+                            .light_intensity = &picture.light_intensity,
+                            .light_lift = &picture.light_lift,
+                            .no_glow = &picture.no_glow,
+                            .q2fx = &picture.q2fx,
+                            .q3fx = &picture.q3fx,
+                            .chat = &remote.ignore.chat,
+                            .console_view = &con_view,
+                            .music = &music,
+                            .console = &con_look,
+                            .menu = &game_menu};
+  for (const sn::NetModule* m : sn::net_modules())  // each joined game's own settings
+    if (m->remote_bindings != nullptr) m->remote_bindings(remote, bindings);
+  return bindings;
+}
+
+// The game folder opened or not, told; false when the window cannot go on without it (a map other
+// than the arena asked for), the menu's clicks from the free recordings when there are no packs.
+bool tell_game_opened(MainEarly& early, bool opened) {
+  auto& next_map = early.next_map;
+  auto& error = early.error;
+  auto& files = early.files;
+  if (!opened) {
+    if (!next_map.empty() && next_map != "arena") {
+      out::error("shooters_edge: the game folder did not open: " + error +
+                 "; see docs/shooters-edge.md § Playing it");
+      return false;
+    }
+    out::status("shooters_edge: no game yet (" + error + "); pick one on SELECT GAME");
+    // The menu's clicks: the free recordings under the classic names (own_sounds.hpp).
+#ifdef SE_CONTENT_DIR
+    const std::string content = cl::find_content_dir(SE_CONTENT_DIR);
+#else
+    const std::string content = cl::find_content_dir("");
+#endif
+    cl::OwnSounds own;
+    std::string why;
+    if (content.empty() || !cl::mount_own_sounds(files, content, own, why))
+      out::warn("shooters_edge: the menu is silent: " +
+                (content.empty() ? std::string("no games/shooters_edge/content here") : why) +
+                "; run from the tree's root");
+  } else {
+    out::status("shooters_edge: " + std::to_string(cl::archive_paths(files).size()) +
+                " archives on the search path of " + files.folder);
+  }
+  return true;
+}
+
+// `startdemos <names>` sets the title's recordings and starts them with nothing else up; `stopdemo`
+// stops the one playing (`stages`: the frame's state, set before any command runs).
+void add_demo_list_commands(MainEarly& early, MainLate& late, MainRun* const& stages,
+                            bool& stop_demo) {
+  auto& console = early.console;
+  auto& files = early.files;
+  auto& listen = early.listen;
+  auto& remote = early.remote;
+  auto& bench = early.bench;
+  auto& next_map = early.next_map;
+  auto& attract_next = late.attract_next;
+  console.add_command("startdemos",
+                      "startdemos <demo>...: Sets the recordings the title plays in turn.",
+                      [&](Con& c, const CArgs& a) {
+                        c.cvars().set("menu_attract", a.rest(0), ge::console::Source::local);
+                        attract_next = 0;
+                        if (!listen.map && !remote.active && !bench.active && next_map.empty())
+                          main_window::start_attract(*stages);
+                      });
+  console.add_command("stopdemo", "stopdemo: Stops the recording playing.",
+                      [&](Con&, const CArgs&) { stop_demo = true; });
+  console.set_command_related("stopdemo", "playdemo startdemos");
+  cl::add_path_command(console, files);
+}
+
+}  // namespace shooters_edge::client::detail::main_window

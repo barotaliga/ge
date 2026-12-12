@@ -466,4 +466,114 @@ bool rebuild_world(MainRun& r, const cl::LoadedMap& map, const cl::ModelLoad& lo
   return !now || cl::step_demo_world(demo_load, window_at(0), true, world);
 }
 
+// The classic pictures put to use: the screens' words, the menu's art, the console's look and the
+// HUD's (the loaded game's own, or cr_menu's game's: client/remix_pictures.hpp).
+bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
+  auto& classic_art = r.early.classic_art;
+  auto& con_look = r.early.con_look;
+  auto& files = r.early.files;
+  auto& game_cvars = r.early.game_cvars;
+  auto& game_menu = r.early.game_menu;
+  for (auto& sc : game_cvars.screens) sc->pictures(pics);  // its words in cr_menu's letters
+  game_menu.set_art(std::move(pics.menu));
+  shooters_edge::menu::classic_console(game_menu.art(), con_look);
+  classic_art = std::move(pics.hud);
+  classic_art.finish();
+  if (say) cl::say_hud_pictures(classic_art, files, pics.hud_why);
+  return pics.enhanced;
+}
+
+// The pictures read again for the remixed game and put to use.
+bool load_pictures(MainRun& r, bool say) {
+  return use_pictures(
+      r, cl::remixed_pictures(r.early.files, r.late.remix, r.early.picture.ce.pictures, r.adapter),
+      say);
+}
+
+// Under a game's own bar (game_screen.hpp): its chat lines (scr_chathud) alone, in its letters.
+void bar_chat_lines(MainRun& r, GameScreen& bar, const se::Status& status) {
+  auto& hud = r.early.hud;
+  auto& remote = r.early.remote;
+  auto& console = r.early.console;
+  auto& overlay = r.late.overlay;
+  auto& chat_art = r.late.chat_art;
+  auto& chat_font = r.late.chat_font;
+  const int w = r.w;
+  const int h = r.h;
+  const ge::ui::Image* font = bar.chat_font();
+  if (font != chat_font) {
+    chat_font = font;
+    chat_art.glyphs = font != nullptr ? *font : ge::ui::Image{};
+  }
+  se::fill_hud(hud, status, chat_art);
+  se::keep_overlays_only(hud);
+  const ge::hud::Frame f = hud.layout.frame(w, h, se::hud_style());
+  const cl::ChatExtras& x = remote.ignore.chat;  // at Quake II's scr_chathud_x and _y
+  const auto kept = se::place_chat_px(hud, f, x.hud_x, x.hud_y, bar.chat_scale(w, h));
+  if (console.cvars().find("scr_chathud_x") == nullptr) se::restore_chat(hud, kept);  // remix
+  hud.layout.draw(overlay, f, se::hud_style(chat_art)), se::restore_chat(hud, kept);
+}
+
+// The microphone: opened the first time a voice key is held where voice is carried (a server
+// joined, or the window's own match), read every frame into it; the key names who hears it.
+void mic_frame(MainRun& r, double t) {
+  auto& talk = r.early.talk;
+  auto& remote = r.early.remote;
+  auto& listen = r.early.listen;
+  auto& mic = r.mic;
+  auto& mic_tried = r.mic_tried;
+  auto& mic_samples = r.mic_samples;
+  auto& tell = r.tell;
+  const ge::console::TalkVoice talking = ge::console::talk_voice(talk);
+  const bool talk_key = talking.on || (remote.voip_key != nullptr && remote.voip_key->down());
+  const bool voice_here = !remote.active && cl::listen_voice(listen);
+  if (!mic_tried && (sn::remote_talking(remote) || (voice_here && talk_key))) {
+    mic_tried = true;
+    mic = ge::platform::open_audio_in(ge::net::kVoiceRate);
+    tell(mic ? "voice: the microphone is on while you hold a talk key"
+             : "voice: no microphone (there is none, or the system refused permission). Allow "
+               "the microphone for Shooter's Edge and restart the game.",
+         t);
+  }
+  if (mic) {
+    const int n =
+        ge::platform::read_audio_in(*mic, mic_samples.data(), static_cast<int>(mic_samples.size()));
+    const std::span<const float> heard_mic{mic_samples.data(), static_cast<size_t>(n)};
+    if (remote.active)
+      sn::remote_mic(remote, heard_mic);
+    else if (voice_here) {
+      if (talking.on)  // told every frame he talks: a new map seats him afresh
+        cl::listen_command(listen,
+                           "voicetarg " + std::string(ge::console::chat_to_word(talking.to)));
+      cl::listen_mic(listen, heard_mic, talk_key);
+    }
+  }
+}
+
+// Who has the mouse this frame (input/mouse_capture.hpp): taken, let go, or taken again when the
+// system let relative mode go while the keys hold it.
+void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts) {
+  auto& window = r.window;
+  auto& mouse = r.late.mouse;
+  auto& controls = r.early.controls;
+  auto& console = r.early.console;
+  auto& mouse_off_said = r.mouse_off_said;
+  const bool focused = r.focused;
+  switch (ge::input::follow_capture(mouse, facts, controls.mouse_release)) {
+    case ge::input::CaptureStep::take:
+      ge::platform::set_relative_mouse(*window, true, controls.mouse.raw);
+      if (!ge::platform::relative_mouse(*window) && !std::exchange(mouse_off_said, true))
+        console.print("The mouse could not be taken, so it does not turn the view.");
+      break;
+    case ge::input::CaptureStep::let_go:
+      ge::platform::set_relative_mouse(*window, false);
+      break;
+    case ge::input::CaptureStep::none:
+      // Held with the keys, but the OS let relative mode go (or held it back): asked again.
+      if (mouse.held && focused && !ge::platform::relative_mouse(*window))
+        ge::platform::set_relative_mouse(*window, true, controls.mouse.raw);
+      break;
+  }
+}
+
 }  // namespace shooters_edge::client::detail::main_window

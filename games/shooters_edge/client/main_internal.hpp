@@ -36,6 +36,7 @@
 #include "console/commands_file.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
+#include "console/talk.hpp"
 #include "console/view.hpp"
 #include "core/output.hpp"
 #include "gpu/device.hpp"
@@ -108,6 +109,7 @@
 #include "shooters_edge/client/remix_video.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/settings.hpp"
@@ -252,6 +254,7 @@ struct ContentRow {
 struct MainEarly {
   // The console: its lines on the terminal and in its scrollback; the client's commands.
   ge::console::Console console;
+  ge::console::ConsoleView con_view{console};  // the drop-down console over it
   std::string next_map;
   bool quit = false;
   ControlSettings controls;
@@ -300,6 +303,10 @@ struct MainEarly {
   std::string error;
   // A joined server's files read from and kept in the window's game folders (net/window_words).
   bool locs_fetched = false;  // a map's place names fetched: read again when its level starts
+  ge::console::Talk talk;     // chat and voice (console/talk.hpp): T, Y, U chat; V, B, N talk
+  std::function<bool(const std::string&)> word_first;  // `pause` over a played demo
+  shooters_edge::hud::Hud hud = shooters_edge::hud::make_hud();
+  shooters_edge::client::UnderEar under_ear;  // the muffle under water (s_underwater, room_ear.hpp)
 };
 
 // The window's later state (declared after its GPU device), owned by run_main and read by the
@@ -384,6 +391,9 @@ struct MainLate {
   bool switching = false;
   double switch_t = 0;
   int64_t presented = 0;
+  // The chat lines under a game's own bar: in the bar's letters, kept while its font is the same.
+  shooters_edge::hud::HudArt chat_art;
+  const ge::ui::Image* chat_font = nullptr;
 };
 
 // run_main's state the stages read and change, by reference, and its calls.
@@ -428,6 +438,12 @@ struct MainRun {
   std::string& pack_ask;
   bool& pictures_enhanced;
   std::unique_ptr<ge::platform::Window>& window;
+  // The microphone (opened at the first talk key) and the mouse's focus (mic_frame, mouse_frame).
+  std::unique_ptr<ge::platform::AudioIn>& mic;
+  bool& mic_tried;
+  std::vector<float>& mic_samples;
+  bool& focused;
+  bool& mouse_off_said;
   std::future<shooters_edge::client::ClassicPictures>& first_pictures;
   bool& menu_at_start;
   shooters_edge::client::MenuSounds& menu_sounds;
@@ -523,6 +539,11 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player 
 
 // The cr_ settings worn as they stand; false: the loader is busy, in step next frame.
 bool remix_sync(MainRun& r);
+bool use_pictures(MainRun& r, shooters_edge::client::ClassicPictures pics, bool say);
+bool load_pictures(MainRun& r, bool say);
+void mic_frame(MainRun& r, double t);
+void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts);
+void bar_chat_lines(MainRun& r, GameScreen& bar, const shooters_edge::hud::Status& status);
 
 // The remix worn from the next map (`reopened`: worn again as its settings say).
 bool remix_wear(MainRun& r, bool reopened);
@@ -542,5 +563,46 @@ void forget_seen(MainRun& r);
 // The world drawn again for `map` and `load`'s models, through `from` (a demo's folder).
 bool rebuild_world(MainRun& r, const client::LoadedMap& map, const client::ModelLoad& load,
                    const client::SearchPath& from, bool now, bool keep = false);
+
+// Each layer's cvars in its own (client/cvar_layers.hpp): no name merged unsaid (test held).
+void add_view_settings(MainEarly& early);
+
+// What set_listen_options reads besides the window's state, by reference.
+struct SetListenOptions {
+  shooters_edge::client::GameAdapter& adapter;
+  shooters_edge::client::Args& args;
+  shooters_edge::client::BaseGame& base;
+  std::string& base_seen;
+  const bool& measured;
+  const bool& opened;
+  const std::string& prefs;
+};
+void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a);
+
+// What wire_menu_to_game reads besides the window's state, by reference.
+struct WireMenuToGame {
+  shooters_edge::client::GameAdapter& adapter;
+  shooters_edge::client::Args& args;
+  shooters_edge::client::BaseGame& base;
+  ge::console::ConsoleView& con_view;
+  std::unique_ptr<ge::gpu::Device>& device;
+  int& h;
+  shooters_edge::menu::Host& menu_host;
+  const bool& opened;
+  int& w;
+};
+void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a);
+
+void add_client_commands(MainEarly& early);
+
+// Every setting a game module binds to (client/game_cvars.hpp), each joined game's own too.
+shooters_edge::client::GameBindings game_bindings(MainEarly& early);
+
+// The game folder opened or not, told; false when the window cannot go on without it.
+bool tell_game_opened(MainEarly& early, bool opened);
+
+// `startdemos` and `stopdemo` (and `path`), over the frame's state once it is set.
+void add_demo_list_commands(MainEarly& early, MainLate& late, MainRun* const& stages,
+                            bool& stop_demo);
 
 }  // namespace shooters_edge::client::detail::main_window
