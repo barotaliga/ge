@@ -180,6 +180,8 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   r->pictures = cc::map_textures(files, name, file, r->store, !classic);
   br::MaterialOptions options;
   options.merge_add = !classic;  // the classic renderer multiplies two layers, never adds them
+  options.vertex_light = look.vertex_light;
+  options.detail_stages = look.detail_stages;
   // Kept by the book's pace with it: a material may be looked up after this read.
   const auto flame_of = [heights = flame_heights(file), flame_pace](const br::Material& m) {
     const auto at = heights.find(m.name);
@@ -203,6 +205,8 @@ ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on) {
   look.light_bits = std::max(0, on.map_bright_bits - look.display_bits);
   look.light_scale = 1.0f / float(1 << look.display_bits);
   look.patch_detail = on.curve_error;
+  look.vertex_light = on.vertex_light;
+  look.detail_stages = on.detail_stages;
   return look;
 }
 

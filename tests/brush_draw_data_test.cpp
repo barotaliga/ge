@@ -864,3 +864,31 @@ TEST(a_46_maps_coordinates_light_and_face_marks_become_the_scenes) {
   }
   CHECK(paged > 0 && blocks > 0 && hidden > 0 && windows > 0 && side_by_side);
 }
+
+TEST(a_46_maps_curves_are_cut_as_finely_as_the_read_asks) {
+  // The sample's vault (a curved patch) read at a tight error has more corners than at the
+  // default 4 units, and at the loosest fewer: the scene takes the map as it was read.
+  namespace br = ge::brush;
+  std::vector<uint8_t> file;
+  std::string error;
+  CHECK_MSG(br::write_bsp(br::sample_fixture(), br::Family::v46, &file, &error), error);
+  ba::Pack pack;
+  pack.bytes = file;
+  pack.files.push_back({"maps/hall.bsp", 0, uint32_t(file.size())});
+  const auto corners = [&](float patch_error) {
+    br::ReadOptions read;
+    read.patch_error = patch_error;
+    ba::Scene s;
+    CHECK_MSG(
+        ba::load_scene(pack, "maps/hall.bsp", grey_palette(), &s, &error, {}, {}, nullptr, read),
+        error);
+    size_t n = 0;
+    for (const br::Surface& sf : s.map.surfaces)
+      if (sf.kind == br::SurfaceKind::patch) n += sf.count;
+    return n;
+  };
+  const size_t fine = corners(0.25f), plain = corners(4), coarse = corners(64);
+  CHECK(plain > 0);
+  CHECK_MSG(fine > plain && plain >= coarse,
+            std::to_string(fine) + " " + std::to_string(plain) + " " + std::to_string(coarse));
+}

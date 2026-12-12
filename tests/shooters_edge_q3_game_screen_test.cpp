@@ -1011,6 +1011,12 @@ TEST(the_maps_picture_settings_reach_the_switches_the_picture_reads) {
   c.execute("r_showcluster 1; r_znear 1; r_lodCurveError 500\n");
   CHECK(!on.draw_world && on.no_vis && on.no_cull && on.lock_vis && on.no_curves);
   CHECK(on.show_cluster && on.near_units == 1.0f && on.curve_error == 500.0f);
+  CHECK(on.subdivisions == 4.0f);  // the curves' cut, archived, read with the next map
+  c.execute("r_subdivisions 2\n");
+  CHECK(on.subdivisions == 2.0f);
+  CHECK(!on.vertex_light && on.detail_stages);
+  c.execute("r_vertexLight 1; r_detailtextures 0\n");
+  CHECK(on.vertex_light && !on.detail_stages);
   c.execute("r_inGameVideo 0; r_overBrightBits 0; r_mapOverBrightBits 3\n");
   CHECK(!on.wall_films && on.bright_bits == 0 && on.map_bright_bits == 3);
 }

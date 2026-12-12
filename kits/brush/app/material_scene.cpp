@@ -147,6 +147,9 @@ struct Builder {
         ++scene.stand_ins;
       made.material = plain ? std::move(*plain) : default_material();
     }
+    // Folded to one stage lit by the vertices: a thing has none stored, so the light grid.
+    if (made.material.vertex_lit && lit == Lit::by_light_grid && !made.material.stages.empty())
+      made.material.stages[0].colour = ColourFrom::diffuse_light;
     if (kept != ~0u) keep_stages(made.material, kept);
     const int drawn = made.material.drawn();
     made.pictures.resize(size_t(drawn));
@@ -334,6 +337,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
   scene.pictures.push_back(fog_picture());
   scene.first_lightmap = uint32_t(scene.pictures.size());
   for (const Lightmap& page : map.lightmaps) {
+    if (look.vertex_light) break;  // never drawn: every surface is lit by its vertices
     ScenePicture p;
     p.width = page.width;
     p.height = page.height;
@@ -398,8 +402,11 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     // A mesh is lit by its vertices whatever page its face names; a face or a patch by its
     // page, or with none as a thing that moves is: by the light grid.
     const bool mesh = s.kind == SurfaceKind::mesh;
-    const int32_t page = !mesh && s.lightmap >= 0 ? s.lightmap : -1;
-    const Lit lit = mesh ? Lit::by_vertex : page >= 0 ? Lit::by_lightmap : Lit::by_light_grid;
+    // Lit by its vertices alone (MaterialLook::vertex_light): every surface of the map is.
+    const int32_t page = !mesh && !look.vertex_light && s.lightmap >= 0 ? s.lightmap : -1;
+    const Lit lit = mesh || look.vertex_light ? Lit::by_vertex
+                    : page >= 0               ? Lit::by_lightmap
+                                              : Lit::by_light_grid;
     const uint32_t use =
         first_use.emplace(std::make_pair(s.texture, mesh ? -3 : page), uint32_t(first_use.size()))
             .first->second;
