@@ -11,7 +11,8 @@
 //   units, yaw and pitch as the map's game turns them) and the `r_viewfrom` line.
 //
 // ge:summary The window's view tools: viewfrom prints where you look from, r_viewfrom draws it
-// ge:keywords getpos setpos viewfrom r_viewfrom view-from camera picture screenshot spot repro debug-view
+// ge:keywords getpos setpos viewfrom r_viewfrom view-from camera picture screenshot spot
+// ge:keywords repro debug-view
 // ge:skill shooter render
 // ge:test tests/shooters_edge_view_from_test.cpp
 #pragma once
