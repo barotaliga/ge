@@ -39,6 +39,10 @@
 #include "render/wgsl/room_probe.wgsl"
 #include "render/wgsl/trace.wgsl"
 
+// r_virtual_textures (atlas_pages.hpp): the atlas's texels read through its streamed pages, whose
+// shader text (render/wgsl/virtual_texture.wgsl at group 3) the world adds after this one.
+#feature vt
+
 // WHAT EACH ENTRY MAY REACH, bytes of this text (`ge shader sizes`; make shaders-check holds
 // them): about an eighth over what each reached when its line was written. An entry past its
 // line grew: see that the growth is its own look's, then move the line. A look added to this
@@ -481,10 +485,37 @@ fn repainted(c: vec3f) -> vec3f {
   return o;
 }
 
+// A texel of the texture atlas at mip `k` (`p` its place in that mip's texels). Under `vt`
+// (r_virtual_textures, atlas_pages.hpp) the atlas is streamed: the page's entry in the table
+// names the tile that holds it, or its nearest coarser page while it is not in; the page is marked
+// as read for the stream; the tile's texels are the sRGB bytes, so made linear here (the whole
+// atlas's texture is sRGB and the hardware does it).
+#if vt
+fn atlas_texel(p: vec2i, k: i32) -> vec4f {
+  let mip = u32(k);
+  let size = u32(vt.page);
+  let pages = vec2u(vt_at(vt.pages_x, mip), vt_at(vt.pages_y, mip));
+  let q = vec2u(max(p, vec2i(0)));
+  let pg = min(q / size, pages - 1u);
+  let bit = vt_at(vt.bits_at, mip) + pg.y * pages.x + pg.x;
+  atomicOr(&vt_feedback[bit >> 5u], 1u << (bit & 31u));
+  let e = textureLoad(vt_table, vec2i(pg), i32(mip)).r;
+  let held = q >> vec2u(((e >> 20u) & 31u) - mip);
+  let tile = vec2u(e & 1023u, (e >> 10u) & 1023u);
+  let at = tile * u32(vt.tile) + u32(vt.border) + held % vec2u(size);
+  let c = textureLoad(vt_atlas, vec2i(at), 0);
+  return vec4f(srgb_to_linear(c.rgb), c.a);
+}
+#else
+fn atlas_texel(p: vec2i, k: i32) -> vec4f {
+  return textureLoad(atlas, p, k);
+}
+#endif
+
 // The texel at `st` (texels of mip 0) of the texture at `rect`, at mip `lod`, wrapped.
 fn texel(st: vec2f, rect: vec4f, lod: f32) -> vec4f {
   let k = u32(clamp(lod, 0.0, f32(textureNumLevels(atlas) - 1u)));
-  return textureLoad(atlas, wrapped_at(st, rect, k), i32(k));
+  return atlas_texel(wrapped_at(st, rect, k), i32(k));
 }
 
 // The cover there (Scene::cover): 1 with none.
@@ -526,10 +557,10 @@ fn quad_at(st: vec2f, rect: vec4f, k: u32) -> Quad {
 // `st` (texels of mip 0) at mip `k`, bilinear between its four nearest texels.
 fn bilinear(st: vec2f, rect: vec4f, k: u32) -> vec4f {
   let q = quad_at(st, rect, k);
-  let a = textureLoad(atlas, q.lo, i32(k));
-  let b = textureLoad(atlas, vec2i(q.hi.x, q.lo.y), i32(k));
-  let c = textureLoad(atlas, vec2i(q.lo.x, q.hi.y), i32(k));
-  let d = textureLoad(atlas, q.hi, i32(k));
+  let a = atlas_texel(q.lo, i32(k));
+  let b = atlas_texel(vec2i(q.hi.x, q.lo.y), i32(k));
+  let c = atlas_texel(vec2i(q.lo.x, q.hi.y), i32(k));
+  let d = atlas_texel(q.hi, i32(k));
   return mix(mix(a, b, q.f.x), mix(c, d, q.f.x), q.f.y);
 }
 
@@ -554,19 +585,19 @@ fn gl_filtered(st: vec2f, rect: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
     // The textures as the 3D card held them (Scene::box_row): the gamma in their texels already,
     // each mip the mean of the four texels above it.
     let row = vec2i(0, i32((textureDimensions(atlas).y / 2u) >> k));
-    let ba = textureLoad(atlas, q.lo + row, i32(k));
-    let bb = textureLoad(atlas, vec2i(q.hi.x, q.lo.y) + row, i32(k));
-    let bc = textureLoad(atlas, vec2i(q.lo.x, q.hi.y) + row, i32(k));
-    let bd = textureLoad(atlas, q.hi + row, i32(k));
+    let ba = atlas_texel(q.lo + row, i32(k));
+    let bb = atlas_texel(vec2i(q.hi.x, q.lo.y) + row, i32(k));
+    let bc = atlas_texel(vec2i(q.lo.x, q.hi.y) + row, i32(k));
+    let bd = atlas_texel(q.hi + row, i32(k));
     let top_row = mix(vec4f(linear_to_srgb(ba.rgb), ba.a), vec4f(linear_to_srgb(bb.rgb), bb.a), q.f.x);
     let low_row = mix(vec4f(linear_to_srgb(bc.rgb), bc.a), vec4f(linear_to_srgb(bd.rgb), bd.a), q.f.x);
     let be = mix(top_row, low_row, q.f.y);
     return vec4f(srgb_to_linear(be.rgb), be.a);
   }
-  let a = gl_texel(textureLoad(atlas, q.lo, i32(k)));
-  let b = gl_texel(textureLoad(atlas, vec2i(q.hi.x, q.lo.y), i32(k)));
-  let c = gl_texel(textureLoad(atlas, vec2i(q.lo.x, q.hi.y), i32(k)));
-  let d = gl_texel(textureLoad(atlas, q.hi, i32(k)));
+  let a = gl_texel(atlas_texel(q.lo, i32(k)));
+  let b = gl_texel(atlas_texel(vec2i(q.hi.x, q.lo.y), i32(k)));
+  let c = gl_texel(atlas_texel(vec2i(q.lo.x, q.hi.y), i32(k)));
+  let d = gl_texel(atlas_texel(q.hi, i32(k)));
   let e = mix(mix(a, b, q.f.x), mix(c, d, q.f.x), q.f.y);
   return vec4f(srgb_to_linear(e.rgb), e.a);
 }
@@ -1107,9 +1138,9 @@ fn soft_sky(d: vec3f) -> vec3f {
   let near = rect.xy + vec2f((c + vec2i(shift)) & vec2i(127));
   let idx = i32(round(textureLoad(palette_indices, vec2i(near), 0).r * 255.0));
   if (idx != 0) {
-    return textureLoad(atlas, vec2i(near), 0).rgb;
+    return atlas_texel(vec2i(near), 0).rgb;
   }
-  return textureLoad(atlas, vec2i(rect.xy + vec2f(f32(c.x + 128), f32(c.y))), 0).rgb;
+  return atlas_texel(vec2i(rect.xy + vec2f(f32(c.x + 128), f32(c.y))), 0).rgb;
 }
 
 // THE CLASSIC SKY: a far layer and a near one over it (its texel 0 clear), scrolling 8 and 16
@@ -1127,10 +1158,10 @@ fn classic_sky(d: vec3f) -> vec3f {
   let near = vec4f(bsp.sky.x, bsp.sky.y, bsp.sky.z * 0.5, bsp.sky.w);
   if (bsp.info.x > 0.5 || bsp.gl.x != 1.0 || (u32(bsp.gl.w) & 2u) != 0u) {
     let bq = quad_at(uv + vec2f(t * 8.0), half, 0u);
-    let b00 = gl_texel(textureLoad(atlas, bq.lo, 0)).rgb;
-    let b10 = gl_texel(textureLoad(atlas, vec2i(bq.hi.x, bq.lo.y), 0)).rgb;
-    let b01 = gl_texel(textureLoad(atlas, vec2i(bq.lo.x, bq.hi.y), 0)).rgb;
-    let b11 = gl_texel(textureLoad(atlas, bq.hi, 0)).rgb;
+    let b00 = gl_texel(atlas_texel(bq.lo, 0)).rgb;
+    let b10 = gl_texel(atlas_texel(vec2i(bq.hi.x, bq.lo.y), 0)).rgb;
+    let b01 = gl_texel(atlas_texel(vec2i(bq.lo.x, bq.hi.y), 0)).rgb;
+    let b11 = gl_texel(atlas_texel(bq.hi, 0)).rgb;
     let back = mix(mix(b00, b10, bq.f.x), mix(b01, b11, bq.f.x), bq.f.y);
     let fq = quad_at(uv + vec2f(t * 16.0), near, 0u);
     var colour = vec3f();
@@ -1139,7 +1170,7 @@ fn classic_sky(d: vec3f) -> vec3f {
     let w = array<f32, 4>((1.0 - fq.f.x) * (1.0 - fq.f.y), fq.f.x * (1.0 - fq.f.y),
                           (1.0 - fq.f.x) * fq.f.y, fq.f.x * fq.f.y);
     for (var i = 0; i < 4; i++) {
-      let x = textureLoad(atlas, at[i], 0);
+      let x = atlas_texel(at[i], 0);
       let clear = x.a > 0.002 && x.a < 0.006;
       colour += w[i] * select(gl_texel(x).rgb, back, clear);
       cover += select(w[i], 0.0, clear);

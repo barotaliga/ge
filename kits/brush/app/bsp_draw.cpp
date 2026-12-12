@@ -210,6 +210,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     pass.SetBindGroup(0, frame.ground);
     pass.SetBindGroup(1, d.trace.group);
     pass.SetBindGroup(2, d.group);
+    if (d.pages) pass.SetBindGroup(3, d.pages->group());
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
     const Kind drawn[] = {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava};
@@ -247,6 +248,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     pass.SetBindGroup(0, frame.ground);
     pass.SetBindGroup(1, d.trace.group);
     pass.SetBindGroup(2, d.ids_group);
+    if (d.pages) pass.SetBindGroup(3, d.pages->group());
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
     for (Kind k : {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava}) {
@@ -332,6 +334,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
         ip.SetBindGroup(0, frame.ground);
         ip.SetBindGroup(1, d.trace.group);
         ip.SetBindGroup(2, d.ids_group);
+        if (d.pages) ip.SetBindGroup(3, d.pages->group());
         ip.SetVertexBuffer(0, d.vertices);
         ip.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
         for (const auto& [first, count] : *layer) {
@@ -361,6 +364,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
       pass.SetBindGroup(0, frame.ground);
       pass.SetBindGroup(1, d.trace.group);
       pass.SetBindGroup(2, display ? d.scene_group : d.group);
+      if (d.pages) pass.SetBindGroup(3, d.pages->group());
       pass.SetVertexBuffer(0, d.vertices);
       if (rest) {
         pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);

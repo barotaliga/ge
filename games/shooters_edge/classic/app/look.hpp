@@ -148,6 +148,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // build without it sets it 0, so every switch reads off.
   bool enhance = true;
   bool enhance_applied = true;  // r_enhance as `apply_enhance` last applied it
+  // r_virtual_textures: the map's textures streamed a page at a time (brush/app/atlas_pages.hpp)
+  // instead of held whole on the GPU; from the next map. Classic enhance registers it.
+  bool virtual_textures = false;
   // r_shadows_live_quality, r_water_quality, r_skies_quality: low, medium or high, each its
   // switch's level when on (Stops).
   std::string shadows_quality = "high", water_quality = "high", skies_quality = "high";
