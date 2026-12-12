@@ -247,6 +247,61 @@ struct ContentRow {
   const ge::classic::content::Profile& operator()() const { return f(); }
 };
 
+// The window's first state (declared before its GPU device, so it outlives it), owned by run_main
+// and read by the frame's stages: each a default or a constant to begin with.
+struct MainEarly {
+  // The console: its lines on the terminal and in its scrollback; the client's commands.
+  ge::console::Console console;
+  std::string next_map;
+  bool quit = false;
+  ControlSettings controls;
+  ge::classic::look::Picture picture;
+  shooters_edge::client::Listen listen;
+  shooters_edge::client::CoopMode coop_mode;  // sv_coop and its settings (client/coop_mode.hpp)
+  ViewFrom view_from;  // r_viewfrom and viewfrom: a picture of one spot (client/view_from.hpp)
+  ge::render::GpuDebug gpu_debug;  // gpustats and gpudebug (render/gpu_debug.hpp)
+  RenderWords render_words;        // `sky` and `timerefresh` (client/render_words.hpp)
+  shooters_edge::view::ViewSettings view_settings;
+  StrideSettings stride_cvars;           // v_stride...: Quake III's walk, any game's choice
+  ge::camera::CameraCvars camera_cvars;  // v_bob, v_rollangle, v_kick... at the classic look's
+  shooters_edge::client::UserInfo
+      user_info;    // SETUP's colours (and the console's `name`), sent as they change
+  WindowCvars win;  // vid_fullscreen (followed each frame), vid_display, volume, ...
+  // vid_vsync, cl_maxfps, cl_maxfps_hz, vid_framelatency, scr_showfps and `framestats`.
+  ge::platform::Pacing pacing;
+  std::string bench_ask;  // a demo the console asked to benchmark (`timedemo`) or play
+  bool play_ask = false;  // the demo asked for is played at its own pace (`playdemo`)
+  Timedemo bench;
+  shooters_edge::net::Remote remote;  // `connect`: the window on a server elsewhere
+  DemoPlayback playback;  // a played demo's bar, controls and highlights (demo_playback.hpp)
+  shooters_edge::livemap::Watch
+      live_map;  // a match from above on TV and in demos (demo_map, livemap/watch.hpp)
+  // The window's sound (client/listen_sound.hpp, client/demo_heard.hpp), at `volume`.
+  ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
+  ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
+  shooters_edge::menu::GameMenu game_menu;
+  // The console in the loaded classic game's own letters and background (menu/classic_console.hpp).
+  shooters_edge::menu::ClassicConsole con_look;
+  shooters_edge::menu::BoardView board_view;
+  shooters_edge::hud::HudArt classic_art;
+  // scr_conspeed in the loaded game's unit (client/game_start.hpp), known before the configs.
+  GameStart game_start;
+  shooters_edge::client::LoadLine
+      load_line;  // a classic game's map loading in the console (client/map_load.hpp)
+  // The loaded game's own settings in its layer (client/cvar_layers.hpp), meaning a shared name.
+  GameCvarValues game_cvars;
+  ge::classic::content::SearchPath files;
+  ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
+  shooters_edge::client::HomePreset
+      nquake;  // the home game's pack under the player's (Quake's cfg_nquake)
+  shooters_edge::client::RemixSettings
+      remix_settings;  // bound before the configs and `+cr_enabled 1` run
+  shooters_edge::client::ListenRecorder recorder;  // `record` and `stop` (listen_record.hpp)
+  std::string error;
+  // A joined server's files read from and kept in the window's game folders (net/window_words).
+  bool locs_fetched = false;  // a map's place names fetched: read again when its level starts
+};
+
 // The window's later state (declared after its GPU device), owned by run_main and read by the
 // frame's stages: each a default or a constant to begin with.
 struct MainLate {
@@ -333,88 +388,51 @@ struct MainLate {
 
 // run_main's state the stages read and change, by reference, and its calls.
 struct MainRun {
+  MainEarly& early;
   MainLate& late;
-  ge::console::Console& console;
-  ge::classic::content::SearchPath& files;
   std::unique_ptr<ge::gpu::Device>& device;
   VoiceSpeaker& voice;
   TvWatch& tv_watch;
-  bool& locs_fetched;
-  shooters_edge::livemap::Watch& live_map;
   shooters_edge::hud::Hud& hud;
   DemoHearing& hearing;
-  ge::render::GpuDebug& gpu_debug;
   shooters_edge::hud::HudArt& free_art;
-  shooters_edge::hud::HudArt& classic_art;
   wgpu::Future& bench_in_flight;
   FxState& bench_fx_state;
   GameAdapter& adapter;
   std::unique_ptr<WorldDraw, WorldDrawDeleter>& world;
-  WindowCvars& win;
-  shooters_edge::view::ViewSettings& view_settings;
-  ViewFrom& view_from;
-  ge::audio::Synth& synth;
-  StrideSettings& stride_cvars;
   ge::capture::Screenshots& shots;
   ge::render::WindowShots& shot_copy;
-  ScreenGraph& screen_graph;
-  RenderWords& render_words;
-  shooters_edge::net::Remote& remote;
-  bool& quit;
   const float& px_per_unit;
-  DemoPlayback& playback;
-  ge::classic::look::Picture& picture;
-  ge::platform::Pacing& pacing;
-  ge::audio::MusicConsole& music;
   const double& kDemoSettle;
   int& w;
   int& h;
-  GameStart& game_start;
-  shooters_edge::menu::GameMenu& game_menu;
-  GameCvarValues& game_cvars;
-  std::string& error;
   MapLoad& demo_load;
   DemoEyes& demo_eyes;
-  ControlSettings& controls;
   ge::console::ConsoleView& con_view;
-  shooters_edge::menu::ClassicConsole& con_look;
-  ge::camera::CameraCvars& camera_cvars;
-  shooters_edge::menu::BoardView& board_view;
   std::unique_ptr<LoadedMap>& bench_map;
-  std::string& bench_ask;
-  Timedemo& bench;
   Args& args;
   uint64_t& centred;
   shooters_edge::client::FxState& fx_state;
-  shooters_edge::client::Listen& listen;
-  shooters_edge::client::LoadLine& load_line;
   shooters_edge::client::MapLoad& loader;
   shooters_edge::menu::Host& menu_host;
   bool& on_title;
   uint64_t& printed;
-  shooters_edge::client::ListenRecorder& recorder;
-  shooters_edge::client::UserInfo& user_info;
   shooters_edge::client::BaseGame& base;
   std::string& base_seen;
-  shooters_edge::client::CoopMode& coop_mode;
   shooters_edge::client::TakeIn& copy_in;
   const std::string& data_root;
   std::string& folder_ask;
   shooters_edge::client::ListenHearing& heard_here;
   shooters_edge::client::InstallAsk& install_ask;
   const bool& measured;
-  std::string& next_map;
   std::string& pack_ask;
   bool& pictures_enhanced;
-  bool& play_ask;
   std::unique_ptr<ge::platform::Window>& window;
   std::future<shooters_edge::client::ClassicPictures>& first_pictures;
   bool& menu_at_start;
   shooters_edge::client::MenuSounds& menu_sounds;
   shooters_edge::client::GameBindings& bindings;
-  shooters_edge::client::HomePreset& nquake;
   std::function<bool()>& back_to_listen;
-  shooters_edge::client::RemixSettings& remix_settings;
 
   RebuildWorld rebuild_world;
   EndBench end_bench;
