@@ -20,6 +20,7 @@
 #include "console/cvar.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "ui/font.hpp"
 #include "ui/paint.hpp"
@@ -581,9 +582,11 @@ ui::Rect live_map_rect(const Plate& p, ui::Rect area) { return ov::fit_rect(p, a
 
 std::span<const uint8_t> recording_palette(const cl::SearchPath& files, const cl::DemoState& s,
                                            std::vector<uint8_t>& store) {
-  const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
-  if (from_q2(s) && q2 != nullptr) return cl::game_palette(files, store, *q2);
-  return cl::game_palette(files, store);
+  // The recording's game's palette (its module's content row); none for a recording no game began.
+  const ge::classic::content::Profile* game =
+      s.module != nullptr ? ge::classic::content::find_profile(s.module->id) : nullptr;
+  if (game == nullptr) return {};
+  return cl::game_palette(files, store, *game);
 }
 
 int next_followed(const cl::DemoState& s, int from, int dir) {
