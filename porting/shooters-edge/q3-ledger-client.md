@@ -64,8 +64,8 @@ file system's have their own tables below).
 | cvar.rconaddress | `rconAddress ""` | The server `rcon` goes to while not connected | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (the game's spelling of `rcon_address`) |
 | cvar.activeaction | `activeAction ""` | A command line run once, on the first frame the game is active | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; run as the player's own once the player is in the level, then emptied (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.timedemo | `timedemo 0` | With 1, a demo plays every frame as fast as it can and reports frames a second at its end | done | `games/shooters_edge/client/demo_playback.cpp`: `timedemo 1` times every demo played after it until `timedemo 0`; `timedemo <demo>` still times that one; no word says which it is |
-| cvar.cl_avidemo | `cl_avidemo 0` | Frames a second a demo is stepped at while every frame is written as a screenshot | missing | rank 3: none; ours exports a demo as video from the command line (`games/shooters_edge/client/demo_video.cpp`) |
-| cvar.cl_forceavidemo | `cl_forceavidemo 0` | The same stepping and screenshots while playing live | missing | rank 3: none |
+| cvar.cl_avidemo | `cl_avidemo 0` | Frames a second a demo is stepped at while every frame is written as a screenshot | not-taken | our design (Niclas 2026-12-12): a demo is exported as a video from the command line (client/demo_video.cpp) |
+| cvar.cl_forceavidemo | `cl_forceavidemo 0` | The same stepping and screenshots while playing live | not-taken | our design (Niclas 2026-12-12): as cl_avidemo |
 | cvar.cl_freezedemo | `cl_freezeDemo 0` | Holds a playing demo on its frame | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting holds the demo through our `demo_pause 1`/`0` (`genres/shooter/demo_transport.cpp`) |
 | cvar.nextdemo | `nextdemo ""` | A command run when a demo or film ends (the demo loop) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`; run and cleared when a recording plays to its end (`games/shooters_edge/client/team_chat.cpp` `demo_event`; tests/shooters_edge_team_chat_test.cpp) |
 | cvar.cl_shownet | `cl_shownet 0` | Prints each server message's size (1), its parts (2) or its entities (3) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the lines are the client end's notes (`games/shooters_edge/q3/net/q3_net_client.cpp`: "in: message N, B bytes", what it carried at 2, its entities at 3) |
@@ -225,9 +225,9 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_swapinterval | `r_swapInterval 0` | Wait for the display's refresh (vsync) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `vid_vsync` |
 | cvar.r_gamma | `r_gamma 1` | Brightness, higher brighter (held to 0.5..3) | done | `gamma` one over it while the game is loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.r_faceplanecull | `r_facePlaneCull 1` | Faces turned away are skipped | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_railwidth | `r_railWidth 16` | The rail trail's spiral width | missing | rank 3: none |
+| cvar.r_railwidth | `r_railWidth 16` | The rail trail's spiral width | not-taken | our design (Niclas 2026-12-12): only a mod's ring rail reads it; the game's own module winds its rings itself, as ours does under cg_oldRail 0 |
 | cvar.r_railcorewidth | `r_railCoreWidth 6` | The rail trail's core width | done | q3_cvars_screen.cpp binds it to Q3FxSwitches::rail_core: the rail core's half width in q3_effect_meshes.cpp; 0 hides the core |
-| cvar.r_railsegmentlength | `r_railSegmentLength 32` | The rail trail's segment length | missing | rank 3: none |
+| cvar.r_railsegmentlength | `r_railSegmentLength 32` | The rail trail's segment length | not-taken | our design (Niclas 2026-12-12): as r_railWidth |
 | cvar.r_primitives | `r_primitives 0` | Which OpenGL drawing call is used | not-taken | our design: no OpenGL |
 | cvar.r_ambientscale | `r_ambientScale 0.6` | How much of the light grid's ambient light models get (cheat) | missing | rank 3: none |
 | cvar.r_directedscale | `r_directedScale 1` | How much of the light grid's directed light models get (cheat) | missing | rank 3: none |
@@ -388,7 +388,7 @@ The common layer's own settings a player or a config can touch.
 | start.plus | `+<command>` on the command line | Each `+` word starts a console line run at start; `+set` lines first, before the configs | done | `games/shooters_edge/classic/content/load_order.cpp` (`command_sets`, `command_rest`) |
 | start.configs | `default.cfg`, `q3config.cfg`, `autoexec.cfg` | Run in that order at start, the packs' `default.cfg` first | done | `games/shooters_edge/classic/content/load_order.cpp`, `games/shooters_edge/client/install_configs.cpp` |
 | start.safe | `+safe` on the command line | Skips `q3config.cfg`, so a broken config cannot stop the start | done | `games/shooters_edge/client/install_configs.cpp` (`take_safe_line`, the game's load order's `safe_start` in `games/shooters_edge/classic/content/load_order.cpp`): `+safe` or `+cvar_restart` skips `q3config.cfg` and the window's saved settings, the line taken off (tests/shooters_edge_install_configs_test.cpp) |
-| start.q3config | `q3config.cfg` | Written whenever a saved setting or a bind changes; opens with `// generated by quake, do not modify` | missing | rank 3: ours saves to its own config (`cfg_save`, `engine/console/console_builtins.cpp`); verify: `q3config.cfg` itself is only read |
+| start.q3config | `q3config.cfg` | Written whenever a saved setting or a bind changes; opens with `// generated by quake, do not modify` | not-taken | our design (Niclas 2026-12-12): one config of our own for the whole series (cfg_save); q3config.cfg is only read |
 | start.banner | `<name> <cpu> <date>` | The version line printed at start | done | `games/shooters_edge/net/remote.cpp` (`version`) |
 | start.hitch | `Hitch warning: <n> msec frame time` | A frame over 500 ms is noted (developer) | not-taken | our design (triage 2026-12-05): The core runs a stall step by step and stops adding entities before a message fills, so these lines never have a cause. |
 
@@ -427,8 +427,8 @@ The common layer's own settings a player or a config can touch.
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
 | cvar.fs_game | `fs_game ""` | The mod folder read over the base game's (set at start, told to clients) | done | `games/shooters_edge/client/args.cpp`: a launcher's `+set fs_game <folder>` is taken as `-game <folder>`; held by `tests/shooters_edge_args_test.cpp`. Inside the window the mod is picked on SELECT GAME's MODS |
-| cvar.fs_basepath | `fs_basepath <the install's folder>` | Where the game is installed (set at start) | missing | rank 3: ours is `fs_basedir_q3` (docs/goals/M74g.md); the game's name is unknown |
-| cvar.fs_homepath | `fs_homepath <the user's folder>` | Where files are written: configs, demos, screenshots, downloads | missing | rank 3: none by this name; ours writes beside the install taken in (`games/shooters_edge/client/installs.cpp`) |
+| cvar.fs_basepath | `fs_basepath <the install's folder>` | Where the game is installed (set at start) | not-taken | our design (Niclas 2026-12-12): the install is taken in and named by fs_basedir_q3 (docs/goals/M74g.md), as the server ledger chose |
+| cvar.fs_homepath | `fs_homepath <the user's folder>` | Where files are written: configs, demos, screenshots, downloads | not-taken | our design (Niclas 2026-12-12): files are written beside the install taken in (games/shooters_edge/client/installs.cpp) |
 | cvar.fs_cdpath | `fs_cdpath <the CD's folder>` | A read-only copy of the game on a CD, read after the install | not-taken | our design: no CD |
 | cvar.fs_copyfiles | `fs_copyfiles 0` | Copies each file read from the CD into the install | not-taken | our design: no CD |
 | cvar.fs_basegame | `fs_basegame ""` | Another base folder read under the mod's | not-taken | our design (triage 2026-12-05): fs_basegame already means 'which game is loaded'; a mod over a mod is --mod=A,B. cl_anonymous was never used by a server. |
@@ -439,7 +439,7 @@ The common layer's own settings a player or a config can touch.
 | cmd.fdir | `fdir <filter>` | Lists every file whose path matches a wildcard (`fdir *q3dm*.bsp`) and their count | done | `engine/vfs/search_commands.cpp` |
 | cmd.touchfile | `touchFile <file>` | Opens and closes a file, so it counts as used | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | fs.pk3-order | (`.pk3` files) | Every `.pk3` in a game folder is a zip read in name order, the later name winning, all of them over loose files when a server is pure | done | `games/shooters_edge/classic/content/load_order.cpp` |
-| fs.search-order | (folders) | The mod's folder over `baseq3`, the user's folder over the install's, the CD's last | missing | rank 3: the mod over the base is there (`games/shooters_edge/classic/content/load_order.cpp`); no separate user's folder |
+| fs.search-order | (folders) | The mod's folder over `baseq3`, the user's folder over the install's, the CD's last | not-taken | our design (Niclas 2026-12-12): the mod over the base is kept (classic/content/load_order.cpp); no separate user's folder |
 | fs.pure | (a pure server) | On a server with `sv_pure 1` only the packs the server names are read, and the client proves by checksums which it loaded | done | `games/shooters_edge/q3/net/q3_packs.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
 | fs.pak0-check | `Corrupted pak0.pk3: <checksum>` | A full game whose first pack is not the released one is refused at start | not-taken | our design: a known release is named by its hash and any other pack is taken unverified (`games/shooters_edge/classicenhance/`) |
 | fs.demo-mode | `Running in restricted demo mode.` | The demo release says so and reads only its own packs | not-taken | our design (triage 2026-12-05): The Quake III demo release is another protocol and folder; supporting it was ruled out. |
@@ -671,8 +671,8 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | demo.play.key | (a key during a demo) | Any key or the first mouse button ends it and opens the menu | missing | rank 3: verify with `key.demo-any` |
 | demo.timedemo | `timedemo 1` | The demo plays every frame once, as fast as it can, and prints frames, seconds and frames a second | done | `games/shooters_edge/client/demo_playback.cpp` (`timedemo 1`, then `demo x`), the report from `games/shooters_edge/client/timedemo.cpp` |
 | demo.freeze | `cl_freezeDemo 1` | Holds the demo on its frame | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `cl_freezeDemo 1` holds the demo through our `demo_pause` (the `cvar.cl_freezedemo` row) |
-| demo.avi | `cl_avidemo <fps>` | Steps the demo at that rate and writes a screenshot every frame | missing | rank 3: ours writes a video from the command line (`games/shooters_edge/client/demo_video.cpp`) |
-| demo.loop | `d1` | Closing the main menu with nothing loaded starts the demo loop again by the alias `d1` | missing | rank 3: none; ours has `startdemos` |
+| demo.avi | `cl_avidemo <fps>` | Steps the demo at that rate and writes a screenshot every frame | not-taken | our design (Niclas 2026-12-12): as cl_avidemo |
+| demo.loop | `d1` | Closing the main menu with nothing loaded starts the demo loop again by the alias `d1` | not-taken | our design (Niclas 2026-12-12): ours has startdemos |
 | demo.commands | (commands while a demo plays) | `cmd` and the user info are not sent anywhere while a demo plays | done | `games/shooters_edge/client/demo_playback.cpp` |
 | demo.first-frame | (the first frame) | The first snapshot is held a frame so the load's long frame does not skip the demo's start | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`; verify: nothing of a demo's first second is skipped |
 
