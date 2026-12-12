@@ -249,8 +249,39 @@ renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 f
 | The enhance cache's packs hashed only when a cache folder holds an enhanced stage, and then in parallel; the far land's mesh built at its first draw in the classic look, which never draws it | 6.0 → 3.4-3.8 s | `classic/enhance/cached.cpp`, `client/world_draw*.cpp` |
 | The game folder's listings taken once for the world's read (`HoldFolderListings`): its 1,040 lookups of pictures the folder does not hold each listed the network-mounted folder | 3.80 → 3.62 s (−5%) | `classic/content/files.cpp`, `client/world_draw_read.cpp` |
 
-What is left of the load is the engine's: the pipelines' build (~2.6 s on lavapipe) and the sky's
-moon maps and cloud noise (~0.45 s); the materials' read and scene take ~0.65 s.
+| The GPU's pipelines compiled on every hardware thread, not Dawn's default two: the engine hands Dawn its own platform (`gpu/dawn_platform.hpp`), whose worker pool is as wide as the machine | 3.57 → 3.0-3.2 s | `engine/gpu/dawn_platform.cpp`, `device.cpp` |
+| What the GPU's compilers made of each pipeline kept on disk (`gpu/pipeline_cache.hpp`: Dawn's blobs by key, `GE_GPU_CACHE`, 512 MiB cap), so a map loaded again, in this run or the next, builds its pipelines from the cache | cold 3.0-3.2 → warm 2.7-2.9 s | `engine/gpu/pipeline_cache.cpp` |
+| The load path's CPU: the cloud's two noise volumes built in slices on the bake pool (673 → 180 ms, the same bytes), the pk3's inflate decoding by a 9-bit table instead of bit by bit, CRC-32 by slicing-by-8, and the lab's allocation counters in 16 shards instead of three shared atomics | warm 2.7-2.9 → 2.0-2.5 s, cold 2.7-3.2 s; `load.map` 95 → 46 ms | `engine/render/clouds.cpp`, `engine/core/inflate.cpp`, `engine/prof/memory.cpp` |
+
+What is left of the load: the world's read on the main thread (game side, ~1.2 s), then the
+pipelines it adds after that read. The classic look builds 68 pipelines, many of them the modern
+look's (clouds, water, liquids, flames, post, ambient occlusion); the liquid's alone takes about
+1.2 s of a worker. Adding only the look's pipelines, and adding them before the world's CPU read
+so the compile overlaps it, is the game's half.
+
+The frame: at 480x270 a classic frame is about 1.6 ms of fixed cost and the rest the map's
+pixels in llvmpipe's raster (`material.show`); 240x135 plays at 277 fps, 960x540 at 79. The
+modern look's `sky.tables` is 22.4 ms a frame on lavapipe, 21.4 of it the shafts' volume (128 x
+72 x 32 rays' cloud shadow): any cut there changes the picture, so it waits for a decision.
+
+### Quake and Quake II beside their originals
+
+The same container and size (480x270), the originals' own timedemos through their agent tools
+(software renderer, and GL on llvmpipe under a virtual display), ours by `se-timedemo
+--look=classic` on a release build of the two games (`SE_GAMES=q1;q2`):
+
+| Demo | Original, software | Original, GL | Ours, classic |
+| --- | --- | --- | --- |
+| Quake `demo1` | 812 fps | 476 fps | 18.6 fps (GPU span 52.8 ms; `load.world` 1.7 s) |
+| Quake `demo2` | 872 fps | 454 fps | 18.9 fps (GPU span 52.2 ms) |
+| Quake `demo3` | 847 fps | 457 fps | 15.7 fps (GPU span 61.7 ms, `sky.tables` 27.7) |
+| Quake II `demo1` | 436 fps | 100 fps | not played: `se-timedemo` refuses Quake II's recordings |
+| Quake II `demo2` | 409 fps | 112 fps | not played |
+
+Quake's classic frame draws the modern passes as well: `sky.tables` 20.4 ms (the shafts), `bsp`
+13.0, the particles 4.3, `bloom` 2.9, `bsp.ids` 2.5, `post` 2.2, `clouds` 1.3, `hiz` 1.0, where
+Quake III's classic frame spends 0.9 ms on the GPU in all. Which passes a look encodes is the
+game's choice; the engine's own passes are unchanged by it.
 
 ## The single-player campaigns
 

@@ -1,10 +1,11 @@
 // The device's creation and its callbacks: the adapter request, the feature-tier table against
-// wgpu::FeatureName, the validation toggles, and the error, loss and log lines through
-// core/output.
+// wgpu::FeatureName, the validation toggles, the engine's Dawn platform (pipeline workers on every
+// core, the pipeline cache on disk: gpu/dawn_platform.hpp), and the error, loss and log lines
+// through core/output.
 //
 // ge:summary Device creation: adapter request, feature-tier mapping, toggles, error callbacks
 // ge:keywords gpu device-creation request-adapter request-device feature-name toggles
-// ge:keywords uncaptured-error device-lost logging-callback adapter-info
+// ge:keywords uncaptured-error device-lost logging-callback adapter-info dawn-platform
 // ge:skill gpu
 // ge:test tests/gpu_device_test.cpp
 #include "gpu/device.hpp"
