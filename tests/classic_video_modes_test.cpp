@@ -80,7 +80,7 @@ TEST(a_game_loaded_again_moves_no_window) {
   };
   load();
   c.execute("vid_geometry 1280x720\n");  // the player's own window
-  v.drop_layer("game:test");              // another game, then this one again
+  v.drop_layer("game:test");             // another game, then this one again
   load();
   CHECK(v.find("vid_geometry")->value == "1280x720");
   c.execute("r_mode 0\n");  // the setting still sizes the window when it is set
