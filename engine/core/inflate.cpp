@@ -1,4 +1,5 @@
-// The definitions behind inflate.hpp: a canonical-Huffman decoder read a bit at a time.
+// The definitions behind inflate.hpp: a canonical-Huffman decoder (short codes by one table
+// look, long ones a bit at a time) and CRC-32 eight bytes a step.
 //
 // ge:summary The inflater: deflate's stored, fixed and dynamic blocks decoded
 // ge:keywords inflate deflate huffman canonical-code length-distance
@@ -34,16 +35,35 @@ struct Bits {
     have -= n;
     return v;
   }
+  // Reads ahead until `n` bits are held, as far as the stream goes; whether they are.
+  bool fill(int n) {
+    while (have < n && at < in.size()) {
+      acc |= uint32_t(in[at++]) << have;
+      have += 8;
+    }
+    return have >= n;
+  }
+  // To the next byte: the partial byte's bits dropped, and whole bytes read ahead handed back.
   void align() {
+    at -= size_t(have / 8);
     acc = 0;
     have = 0;
   }
+};
+
+// Codes of up to kFastBits bits are found by one look at the next kFastBits bits; longer ones a
+// bit at a time.
+constexpr int kFastBits = 9;
+struct Fast {
+  uint16_t symbol = 0;
+  uint8_t length = 0;  // 0: no code of up to kFastBits bits starts so
 };
 
 // A canonical Huffman code: how many codes of each length, and the symbols in code order.
 struct Code {
   std::array<uint16_t, 16> count{};
   std::vector<uint16_t> symbol;
+  std::array<Fast, size_t{1} << kFastBits> fast{};  // by the next kFastBits bits, first bit low
 };
 
 bool build(Code& code, std::span<const uint8_t> lengths) {
@@ -61,10 +81,33 @@ bool build(Code& code, std::span<const uint8_t> lengths) {
   for (size_t s = 0; s < lengths.size(); s++) {
     if (lengths[s] != 0) code.symbol[offs[lengths[s]]++] = static_cast<uint16_t>(s);
   }
+  // The short codes in the table: canonical codes in symbol order, each read first bit first,
+  // so its bits reversed index every entry it begins.
+  code.fast.fill(Fast{});
+  uint32_t next = 0;
+  size_t index = 0;
+  for (int l = 1; l < 16; l++) {
+    for (int j = 0; j < code.count[size_t(l)]; j++, next++, index++) {
+      if (l > kFastBits) continue;
+      uint32_t reversed = 0;
+      for (int b = 0; b < l; b++) reversed |= ((next >> b) & 1u) << (l - 1 - b);
+      for (uint32_t rest = 0; rest < (1u << (kFastBits - l)); rest++)
+        code.fast[reversed | (rest << l)] = {code.symbol[index], static_cast<uint8_t>(l)};
+    }
+    next <<= 1;
+  }
   return true;
 }
 
 int decode(Bits& bits, const Code& code) {
+  if (bits.fill(kFastBits)) {
+    const Fast f = code.fast[bits.acc & ((1u << kFastBits) - 1)];
+    if (f.length != 0) {
+      bits.acc >>= f.length;
+      bits.have -= f.length;
+      return f.symbol;
+    }
+  }
   int first = 0;
   int index = 0;
   int value = 0;
@@ -108,7 +151,9 @@ bool codes(Bits& bits, std::vector<uint8_t>& out, const Code& lit, const Code& d
     const size_t back = kDistBase[size_t(d)] + bits.take(kDistExtra[size_t(d)]);
     if (bits.bad || back > out.size()) return false;
     const size_t from = out.size() - back;
-    for (size_t k = 0; k < len; k++) out.push_back(out[from + k]);
+    const size_t at = out.size();
+    out.resize(at + len);
+    for (size_t k = 0; k < len; k++) out[at + k] = out[from + k];
   }
 }
 
@@ -253,12 +298,37 @@ std::optional<std::vector<uint8_t>> inflate_gzip(std::span<const uint8_t> file) 
   return out;
 }
 
-uint32_t crc32(const uint8_t* bytes, size_t n, uint32_t crc) {
-  crc = ~crc;
-  for (size_t i = 0; i < n; i++) {
-    crc ^= bytes[i];
-    for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1u)));
+namespace {
+
+// CRC-32's tables for eight bytes a step: table[0] is the byte-at-a-time table, table[k] a byte's
+// effect k bytes further on.
+constexpr std::array<std::array<uint32_t, 256>, 8> kCrcTables = [] {
+  std::array<std::array<uint32_t, 256>, 8> t{};
+  for (uint32_t i = 0; i < 256; i++) {
+    uint32_t c = i;
+    for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xedb88320u & (0u - (c & 1u)));
+    t[0][i] = c;
   }
+  for (size_t k = 1; k < 8; k++)
+    for (size_t i = 0; i < 256; i++) t[k][i] = (t[k - 1][i] >> 8) ^ t[0][t[k - 1][i] & 0xff];
+  return t;
+}();
+
+}  // namespace
+
+uint32_t crc32(const uint8_t* bytes, size_t n, uint32_t crc) {
+  const auto& t = kCrcTables;
+  crc = ~crc;
+  size_t i = 0;
+  for (; i + 8 <= n; i += 8) {
+    const uint32_t lo = crc ^ (uint32_t(bytes[i]) | uint32_t(bytes[i + 1]) << 8 |
+                               uint32_t(bytes[i + 2]) << 16 | uint32_t(bytes[i + 3]) << 24);
+    const uint32_t hi = uint32_t(bytes[i + 4]) | uint32_t(bytes[i + 5]) << 8 |
+                        uint32_t(bytes[i + 6]) << 16 | uint32_t(bytes[i + 7]) << 24;
+    crc = t[7][lo & 0xff] ^ t[6][(lo >> 8) & 0xff] ^ t[5][(lo >> 16) & 0xff] ^ t[4][lo >> 24] ^
+          t[3][hi & 0xff] ^ t[2][(hi >> 8) & 0xff] ^ t[1][(hi >> 16) & 0xff] ^ t[0][hi >> 24];
+  }
+  for (; i < n; i++) crc = (crc >> 8) ^ t[0][(crc ^ bytes[i]) & 0xff];
   return ~crc;
 }
 
