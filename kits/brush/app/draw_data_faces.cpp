@@ -55,8 +55,8 @@ Kind kind_of(Liquid l) {
 // `met5_1`, `tech01_1`), so the soft ones are the ones named.
 bool hard_by_name(const std::string& name) {
   static constexpr std::array<std::string_view, 13> kSoft = {
-      "ground", "dirt", "mud", "earth", "soil", "gravel", "sand",
-      "grass",  "lawn", "leaf", "wood", "plank", "crate"};
+      "ground", "dirt", "mud",  "earth", "soil",  "gravel", "sand",
+      "grass",  "lawn", "leaf", "wood",  "plank", "crate"};
   std::string low = name;
   for (char& c : low) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
   for (const std::string_view w : kSoft)
