@@ -209,10 +209,15 @@ void set_post_focus(gpu::Device& device, const Post& post, const DofSettings& do
 // The lens's dirt: a w x h RGBA8 picture of soft smudges, rings and a few streaks, the same for
 // a seed on every machine (labs and tests read it).
 std::vector<uint8_t> lens_dirt(uint32_t w, uint32_t h, uint32_t seed = 1);
-// The pass ("post"): the frame into `output` (cleared, then every pixel written).
+struct UiPass;  // render/ui_pass.hpp
+// The pass ("post"): the frame into `output` (cleared, then every pixel written). With `ui`, the
+// prepared 2D list is drawn over it in the same pass (what `encode_ui` would draw after it): one
+// pass over `output` instead of two, which a tiled GPU pays a load and a store of the whole
+// output for.
 void encode_post(const Post& post, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                  wgpu::CommandEncoder& encoder, const FrameGroup& frame,
-                 const wgpu::BindGroup& group, const wgpu::TextureView& output);
+                 const wgpu::BindGroup& group, const wgpu::TextureView& output,
+                 const UiPass* ui = nullptr);
 
 // The grade's table: kGradeSize³ RGB triples, red fastest, then green, then blue; entry (r, g, b)
 // is what the sRGB-encoded colour (r, g, b) / (kGradeSize - 1) becomes.

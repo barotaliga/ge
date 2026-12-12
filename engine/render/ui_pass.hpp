@@ -167,5 +167,8 @@ void prepare_ui(gpu::Device& device, UiPass& pass, const ui::DrawList& list, uin
 // The pass ("ui"): the prepared list blended over `output` (loaded, not cleared).
 void encode_ui(const UiPass& pass, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                wgpu::CommandEncoder& encoder, const wgpu::TextureView& output);
+// The prepared list's draws into a pass already open over the output (`encode_post`'s `ui`).
+void draw_ui(const UiPass& pass, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+             wgpu::RenderPassEncoder& enc);
 
 }  // namespace ge::render
