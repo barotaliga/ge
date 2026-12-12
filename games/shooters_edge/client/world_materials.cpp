@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/world_films.hpp"
+#include "shooters_edge/client/world_models.hpp"
 
 namespace shooters_edge::client {
 
@@ -402,6 +403,39 @@ ba::MaterialView materials_view(const gr::FrameView& view, uint32_t width, uint3
   eye.seconds = float(view.time_s);
   eye.near_units = float(view.near_m / br::kUnitM);
   return eye;
+}
+
+void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
+                       const void* ctx, std::vector<FigureBox>& out) {
+  if (!w.begun) return;
+  for (const ThingsCaster& c : w.over_casters) {
+    if (c.entity < 0 || size_t(c.first) + c.count > w.over_meshes.size()) continue;
+    FigureBox box{.entity = c.entity,
+                  .player = true,
+                  .lo = {1e30f, 1e30f, 1e30f},
+                  .hi = {-1e30f, -1e30f, -1e30f}};
+    for (uint32_t m = c.first; m < c.first + c.count; ++m) {
+      const ba::PlacedMesh& mesh = w.over_meshes[m];
+      const ba::ScenePlace& at = mesh.place;
+      for (const ba::SceneVertex& v : mesh.vertices) {
+        const float* p = v.pos;
+        float map[3];
+        for (int k = 0; k < 3; ++k)
+          map[k] =
+              at.origin[k] + p[0] * at.axis[0][k] + p[1] * at.axis[1][k] + p[2] * at.axis[2][k];
+        const float world[3] = {float(map[0] * br::kUnitM), float(map[2] * br::kUnitM),
+                                float(map[1] * br::kUnitM)};
+        for (int k = 0; k < 3; ++k) {
+          box.lo[k] = std::min(box.lo[k], world[k]);
+          box.hi[k] = std::max(box.hi[k], world[k]);
+        }
+      }
+    }
+    if (box.lo[0] > box.hi[0]) continue;
+    const double mid[3] = {0.5 * (box.lo[0] + box.hi[0]), 0.5 * (box.lo[1] + box.hi[1]),
+                           0.5 * (box.lo[2] + box.hi[2])};
+    if (near(ctx, mid)) out.push_back(box);
+  }
 }
 
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,

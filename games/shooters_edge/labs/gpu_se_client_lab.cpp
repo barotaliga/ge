@@ -352,6 +352,12 @@ const gl::LabSpec kSpec{
      {"fire-film", "0",
       "with --fire: this many host frames of the shot filmed in the enhanced look (a frame every "
       "other one): a sheet shot-film-<view> and a GIF (the spent cases thrown under r_shells)"},
+     {"swim", "",
+      "with --fire: vx,vy,vz in units/s the player is carried at through the frames from the "
+      "view's place (a swimmer's wake and ripples on the water)"},
+     {"watch", "",
+      "with --fire-film: the film's camera held where its first frame stood, raised this many "
+      "units, so the player is seen moving off (with --swim: the wake behind him)"},
      {"fields", "",
       "with --game: the player's fields set by name first, ';' between (`items 8388735; weapon "
       "8388608`): a mission pack's weapons and items on the status bar"},

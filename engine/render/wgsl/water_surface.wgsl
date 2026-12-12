@@ -72,6 +72,8 @@ struct Ring {
 // The room round the eye (render/room_probe.hpp), or a 1-texel blank cube: where the reflected
 // ray's image falls off the planar mirror's picture.
 @group(1) @binding(9) var room_probe: texture_cube<f32>;
+// The view up's depth (reversed: near / height over the level; 0 where it shows the sky).
+@group(1) @binding(10) var up_depth: texture_depth_2d;
 
 #include "render/wgsl/water_light.wgsl"
 #include "render/wgsl/water_body.wgsl"

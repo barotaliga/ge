@@ -60,6 +60,7 @@
 namespace shooters_edge::client {
 
 struct FxFrame;
+struct FigureBox;
 
 // THE READ, on any thread.
 struct MaterialsRead;
@@ -141,6 +142,10 @@ ge::brush::app::MaterialView materials_view(const ge::render::FrameView& view, u
 std::span<const ge::brush::app::DynamicLight> begin_materials_over(
     WorldMaterials& w, const ge::brush::Map& map, const ge::brush::app::MaterialView& eye,
     const FxFrame* fx);
+// The figures of the frame begun (ThingsCaster with an entity: alive or limp) whose box's centre
+// `near` keeps (world m; world_models.hpp's figure_boxes), their boxes appended to `out` (world m).
+void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
+                       const void* ctx, std::vector<FigureBox>& out);
 // The things of the frame begun that throw a shadow (ThingsCaster: a figure, alive or limp),
 // added to the moving casters (bsp_draw.hpp's `set_shadow_casters`: world m, nine floats a
 // triangle, a box each) when within `reach_m` of `eye_m`.

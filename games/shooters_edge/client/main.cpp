@@ -351,11 +351,11 @@ int run_main(int argc, char** argv) {
   console.set_related("levelshot", "screenshot");
   ge::platform::add_reveal_command(console);  // the screenshots page's SHOW IN FINDER
   game_menu.set_screenshots(shots.dir());     // OPTIONS > SCREENSHOTS looks through them
-  shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_quake(args.profile).id);
+  shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_home(args.profile).id);
   game_menu.servers().set_cache_dir(
       std::filesystem::path(shots.dir()).parent_path());  // sb_listcache
   con_view.set_dump_folder(std::filesystem::path(shots.dir()).parent_path().string());  // condump
-  const auto& started_game = sp::game_or_quake(args.profile);
+  const auto& started_game = sp::game_or_home(args.profile);
   cl::add_start_cvars(console, game_start, started_game);
   // The game modules' own screens (game_screen.hpp: Quake II's status bar from its rules' program).
   game_cvars.screens =
@@ -380,7 +380,7 @@ int run_main(int argc, char** argv) {
   const auto outside = [&](const std::function<void()>& run) {
     cl::without_game_cvars(console, game_cvars, started_game, bindings, run);
   };
-  remote.game = [&args] { return sn::net_module(sp::game_or_quake(args.profile).id); };
+  remote.game = [&args] { return sn::net_module(sp::game_or_home(args.profile).id); };
   const uint64_t first_ns = ge::platform::now_ns();
   ge::console::add_clock_macros(
       console, {.local = [] { return cl::local_time(); },
@@ -405,7 +405,7 @@ int run_main(int argc, char** argv) {
   remote.snap_take = [&shots](std::vector<uint8_t>& out) { return shots.take_grab(out); };
   // No packs: the menu over the title; only `+map arena` starts the arena (the tests' fixture).
   const bool opened = cl::open_game_dir(args.basedir, args.game, files, error,
-                                        sp::content_of(sp::game_or_quake(args.profile)));
+                                        sp::content_of(sp::game_or_home(args.profile)));
   files.own = own_files;
   if (!main_window::tell_game_opened(early, opened)) return 2;
   sn::wire_remote_files(remote, files, args.basedir, args.game, args.profile, locs_fetched);
@@ -513,7 +513,7 @@ int run_main(int argc, char** argv) {
   title_frame(0, 0, "LOADING", 0);
   // The main menu's maps, its classic pictures when the packs carry them, and enhance's packs.
   // The install's game's adapter, copied: SELECT GAME of another install swaps it for every reader.
-  cl::GameAdapter adapter = cl::adapter_of(sp::game_or_quake(args.profile));
+  cl::GameAdapter adapter = cl::adapter_of(sp::game_or_home(args.profile));
   remote.game = [&adapter] { return sn::net_module(adapter.game->id); };
   shooters_edge::menu::Host menu_host{.console = &console,
                                       .maps = adapter.list_maps(adapter, files),

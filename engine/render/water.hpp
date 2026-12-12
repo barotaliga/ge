@@ -78,6 +78,7 @@ inline constexpr int kWaterLevels = 12;        // at most
 inline constexpr int kWaterDetailWaves = 32;   // the detail components
 inline constexpr int kWaterChopWaves = 16;     // the chop's components
 inline constexpr int kWaterBodies = 8;         // bodies a Water draws
+inline constexpr double kWaterUpNear = 0.05;   // m: the view up's near plane (its depth's scale)
 inline constexpr int kWaterRings = 512;        // a body's wake rings drawn (the newest)
 inline constexpr double kWaterlineBand = 0.5;  // m over a level an eye is at its waterline
 inline constexpr int kShoreMask = 1024;        // a lake's shore mask's texels a side, at most
@@ -151,7 +152,8 @@ struct WaterDraw {
 // distance to a mirrored point is the distance along the reflected ray), seen from over the
 // surface or, the eye under it, of the water below it; and THE VIEW UP (the eye under the body),
 // the world over the level drawn from the surface straight over the eye looking straight up, by
-// `up_view_proj` (relative to that point, world to clip), alpha 0 where it shows the sky.
+// `up_view_proj` (relative to that point, world to clip), alpha 0 where it shows the sky, with
+// its depth (`up_depth`, the near plane kWaterUpNear m).
 struct WaterViews {
   int body = -1;       // the body they are of; -1: none
   bool below = false;  // the mirror is of the water under the level (the eye is under it)
@@ -160,6 +162,9 @@ struct WaterViews {
   double level = 0;
   bool has_mirror = false, has_up = false;
   wgpu::TextureView mirror, mirror_depth, up;
+  // The view up's depth, as its camera writes it (reversed, no far plane: `near / height` over
+  // the level, 0 for the sky): the bent rays out of the window are marched against it.
+  wgpu::TextureView up_depth;
   float up_view_proj[16] = {};
 };
 
