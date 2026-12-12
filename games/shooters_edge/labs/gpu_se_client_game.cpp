@@ -188,7 +188,8 @@ static double world_brightness(const ge::gpu::Image& img) {
 
 // The modern side's brightness over the classic's for a view, a metric; past `--light-match`
 // (a share, 0.05 = 5 %) the lab fails.
-static void check_light_match(gl::Lab& lab, size_t v, const std::string& tag, const double mean[2]) {
+static void check_light_match(gl::Lab& lab, size_t v, const std::string& tag,
+                              const double mean[2]) {
   const double tolerance = lab.arg_num("light-match");
   if (tolerance <= 0 || mean[0] <= 0) return;
   const double ratio = mean[1] / mean[0];
