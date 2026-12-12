@@ -168,6 +168,8 @@ void WorldReadDeleter::operator()(WorldRead* r) const { delete r; }
 WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const look::Picture& picture,
                         const ModelLoad& models, std::string& error, const GameAdapter& game) {
   GE_ZONE("world.read");
+  // The read writes nothing to the game folder: its listings are taken once for the whole read.
+  const ge::classic::content::HoldFolderListings listings;
   WorldReadPtr r(new WorldRead);
   r->picture = picture;
   r->classic_grade = look::palette_grade({});
