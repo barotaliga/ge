@@ -180,4 +180,8 @@ TEST(quake_iii_arenas_light_settings_make_the_look_a_map_is_read_with) {
   look = sc::q3_material_look(on);
   CHECK(look.display_bits == 2 && look.light_bits == 0 && look.light_scale == 0.25f);
   CHECK(look.patch_detail == -1);
+  CHECK(!look.vertex_light && look.detail_stages);
+  on.vertex_light = true, on.detail_stages = false;  // r_vertexLight 1, r_detailtextures 0
+  look = sc::q3_material_look(on);
+  CHECK(look.vertex_light && !look.detail_stages);
 }

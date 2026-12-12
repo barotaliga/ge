@@ -259,13 +259,13 @@ SkyColours sky_box_colours(const Scene& scene) {
 
 bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t> palette,
                 Scene* out, std::string* error, const TextureSource& source,
-                std::span<const uint8_t> lit, std::string* lit_refused) {
+                std::span<const uint8_t> lit, std::string* lit_refused, const ReadOptions& read) {
   Scene& s = *out;
   s.name = std::string(path);
   const std::span<const uint8_t> file = pack_file(pack, path);
   if (file.empty()) return fail(error, "the pack has no " + std::string(path));
   if (palette.size() < 768) return fail(error, "the palette is not 768 bytes");
-  if (!read_bsp(file, &s.map, error)) return false;
+  if (!read_bsp(file, &s.map, error, read)) return false;
   if (!lit.empty()) {
     std::string why;
     if (!read_lit(lit, &s.map, &why) && lit_refused != nullptr) *lit_refused = why;

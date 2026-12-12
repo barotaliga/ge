@@ -186,7 +186,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_picmip | `r_picmip 1` | How many times the textures are halved (0..16, latched) | done | row M87: the classic look's r_picmip at the game's default 1 (games/shooters_edge/q3/client/q3_cvars.cpp); past 4 it draws as 4 |
 | cvar.r_roundimagesdown | `r_roundImagesDown 1` | Odd-sized textures rounded down to a power of two, not up (latched) | not-taken | our design: textures keep their own size |
 | cvar.r_colormiplevels | `r_colorMipLevels 0` | Tints each mip level a colour, to see them (latched) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_detailtextures | `r_detailtextures 1` | Whether shader stages marked as detail are drawn (latched) | missing | rank 3: none; verify: detail stages are drawn |
+| cvar.r_detailtextures | `r_detailtextures 1` | Whether shader stages marked as detail are drawn (latched) | done | q3_cvars_map.cpp -> MaterialOptions::detail_stages: detail stages dropped as read |
 | cvar.r_texturebits | `r_texturebits 0` | Texture colour depth, 16 or 32 (latched) | not-taken | our design: textures are always full colour |
 | cvar.r_colorbits | `r_colorbits 0` | The screen's colour depth (latched) | not-taken | our design: the display's own depth |
 | cvar.r_stereo | `r_stereo 0` | A stereo (3D glasses) picture (latched) | not-taken | our design: no stereo output |
@@ -200,9 +200,9 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_customheight | `r_customheight 1024` | Height when `r_mode` is -1 (latched) | done | the size `r_mode -1` takes (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cvar.r_customaspect | `r_customaspect 1` | The pixels' shape when `r_mode` is -1 (latched) | not-taken | our design: pixels are square |
 | cvar.r_simplemipmaps | `r_simpleMipMaps 1` | Mip levels made by a plain box filter (latched) | not-taken | our design: the GPU layer makes the mip levels |
-| cvar.r_vertexlight | `r_vertexLight 0` | Walls lit by their corners only, no lightmaps (latched) | missing | rank 3: none |
+| cvar.r_vertexlight | `r_vertexLight 0` | Walls lit by their corners only, no lightmaps (latched) | done | q3_cvars_map.cpp -> MaterialLook::vertex_light: surfaces lit by vertex colours, no lightmaps; materials folded to one stage (brush/material.cpp vertex_collapse) |
 | cvar.r_uifullscreen | `r_uifullscreen 0` | Set while a menu covers the whole screen, so the level is not drawn | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_subdivisions | `r_subdivisions 4` | How finely curved surfaces are cut (latched) | missing | rank 3: none; the curves' steps are fixed (`kits/brush/`) |
+| cvar.r_subdivisions | `r_subdivisions 4` | How finely curved surfaces are cut (latched) | done | q3_cvars_map.cpp -> Q3FxSwitches::subdivisions -> ReadOptions::patch_error through brush/app load_scene (world_draw_read.cpp), from the next map |
 | cvar.r_smp | `r_smp 0` | The renderer's back end on a second processor (latched) | not-taken | our design: the frame's threads are the engine's own |
 | cvar.r_ignorefastpath | `r_ignoreFastPath 1` | Skips the single-pass fast path (latched) | not-taken | our design: no such path |
 | cvar.r_displayrefresh | `r_displayRefresh 0` | The display's refresh rate asked for, 0 the system's (0..200, latched) | done | picks the display's mode at that rate in full screen (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |

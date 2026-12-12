@@ -72,9 +72,14 @@ struct Q3FxSwitches {
   bool wall_films = true;
   // Read with the next map: `r_mapOverBrightBits` the map's light shifted up as it is read,
   // `r_overBrightBits` the finished frame's (the difference is the light's shift),
-  // `r_lodCurveError` how far a curved patch keeps its detail.
+  // `r_lodCurveError` how far a curved patch keeps its detail, `r_subdivisions` how far a curved
+  // patch's grid may stray from its curve, in map units (finer below the default 4).
   int32_t map_bright_bits = 2, bright_bits = 1;
   float curve_error = 250;
+  float subdivisions = 4;
+  // `r_vertexLight`: every surface lit by its corners' stored colours, no lightmap, each material
+  // drawn as one stage; `r_detailtextures 0`: materials' detail stages dropped. Next map on.
+  bool vertex_light = false, detail_stages = true;
 };
 
 }  // namespace ge::classic

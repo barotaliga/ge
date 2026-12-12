@@ -540,3 +540,49 @@ TEST(the_compiles_light_words) {
   CHECK(plain.surface_light == 0 && plain.light_subdivide == 0 && plain.light_image.empty() &&
         plain.editor_image.empty());
 }
+
+TEST(lit_by_its_vertices_a_material_is_drawn_as_its_best_picture_alone) {
+  gb::MaterialOptions corners;
+  corners.vertex_light = true;
+  // An opaque wall: the lightmap and the moving glow lose to the plain picture, which is kept,
+  // unblended, written over what is there, coloured by its vertices as stored.
+  const gb::Material wall = material_of(
+      "{\nmap $lightmap\nrgbGen identity\n}\n"
+      "{\nmap textures/wall.tga\nblendFunc GL_DST_COLOR GL_ZERO\nrgbGen identity\n}\n"
+      "{\nmap textures/glow.tga\nblendFunc GL_ONE GL_ONE\ntcMod scroll 1 0\n}",
+      {}, corners);
+  CHECK(wall.vertex_lit && wall.stages.size() == 1 && wall.passes == 1);
+  if (wall.stages.size() == 1) {
+    const gb::Stage& s = wall.stages[0];
+    CHECK(s.layers[0].frames[0].name == "textures/wall.tga" && !s.layers[0].lightmap);
+    CHECK(!s.blended() && s.depth_write && s.colour == gb::ColourFrom::exact_vertex);
+    CHECK(s.alpha == gb::AlphaFrom::as_colour);
+  }
+  // A see-through one keeps its first picture past the lightmap, its fade's colour plain light.
+  const gb::Material glass = material_of(
+      "{\nmap $lightmap\nblendFunc GL_ONE GL_ONE\n}\n"
+      "{\nmap textures/glass.tga\nblendFunc GL_ONE GL_ONE\nrgbGen oneMinusEntity\n}",
+      {}, corners);
+  CHECK(glass.vertex_lit && glass.stages.size() == 1);
+  if (glass.stages.size() == 1) {
+    CHECK(glass.stages[0].layers[0].frames[0].name == "textures/glass.tga");
+    CHECK(glass.stages[0].colour == gb::ColourFrom::identity_lighting);
+  }
+  // One stage is left as it is.
+  const gb::Material one = material_of("{\nmap textures/a.tga\nrgbGen vertex\n}", {}, corners);
+  CHECK(!one.vertex_lit && one.stages.size() == 1 &&
+        one.stages[0].colour == gb::ColourFrom::vertex);
+}
+
+TEST(detail_stages_are_dropped_as_read_when_turned_off) {
+  const std::string words =
+      "{\nmap textures/wall.tga\n}\n"
+      "{\nmap textures/grain.tga\nblendFunc GL_DST_COLOR GL_SRC_COLOR\ndetail\n}";
+  gb::MaterialOptions apart;
+  apart.merge_layers = false;
+  CHECK(material_of(words, {}, apart).stages.size() == 2);
+  apart.detail_stages = false;
+  const gb::Material plain = material_of(words, {}, apart);
+  CHECK(plain.stages.size() == 1 && plain.passes == 1);
+  if (!plain.stages.empty()) CHECK(plain.stages[0].layers[0].frames[0].name == "textures/wall.tga");
+}
