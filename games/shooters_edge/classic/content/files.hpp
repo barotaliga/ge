@@ -215,7 +215,8 @@ std::vector<std::string> archive_paths(const SearchPath& path);
 // form) the footers "<n> files in PAK files" and "<n> files in PKZ files" follow, each only when
 // it is not zero.
 std::string search_path_text(const SearchPath& path, bool totals = false);
-// The numbered packs of the first folder mounted (the base game's: pak0, pak1, ...), in order,
+// The numbered packs of the base game's folder (pak0, pak1, ...; the profile's base folder, never
+// the bundled client's folder mounted before it), in order,
 // with its content zip `pak0.pk3` first when it has no `pak0.pak` (the zip standing in for it):
 // what classic-enhance keys its cache by (shooters_edge/classic/enhance/cached.hpp's `find_cache`).
 std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path);

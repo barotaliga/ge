@@ -6,7 +6,8 @@
 // the base game's numbered packs (and no stand-in) as the content packs, whose cache key is the one
 // classic-enhance's pipeline gives the same packs, a content zip standing in for the first pack
 // (`pak0.pk3`) among them; a map's `.lit` beside it, else in `lits/`; the colormap read raw from
-// a lump or from the top 64 rows of a picture; Quake III Arena's folder, its zips in name order
+// a lump or from the top 64 rows of a picture; the bundled client's folder never among the content
+// packs; Quake III Arena's folder, its zips in name order
 // over its loose files, its scripts listed; each game's load order its own.
 //
 // ge:summary Tests the shared search path: base and mod folders, packs, zips, loose files
@@ -227,6 +228,21 @@ TEST(a_mod_folder_sits_over_the_base) {
   // A file written into the game folder after the mount is found.
   write(root / "mod" / "demos" / "new.dem", bytes_of("fresh"));
   CHECK(text_of(sp, "demos/new.dem") == "fresh");
+  ge::test::clear_dir(root);
+}
+
+TEST(the_content_packs_skip_the_bundled_clients_folder) {
+  // An install with the bundled client's folder beside the base: playing the base as itself mounts
+  // the client's folder first, and its own pack is not a content pack.
+  const fs::path root = make_tree();
+  const std::string_view client =
+      ge::classic::content::load_order_of(ge::classic::content::q1_profile()).client_folder;
+  write_pack(root / std::string(client) / "pak0.pak", {{"locs/a.loc", bytes_of("here")}});
+  const std::string base(ge::classic::content::q1_profile().base_dir);
+  cl::SearchPath sp;
+  std::string error;
+  CHECK_MSG(cl::open_game_dir(root.string(), base, sp, error), error);
+  CHECK(cl::content_packs(sp).size() == 2);
   ge::test::clear_dir(root);
 }
 
