@@ -2420,6 +2420,8 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
       modern_dynamic_light(in.world, nd, e, disc_spin(in.clip.xy));
   e = floor_light(e, bsp.info3.x);
   out.colour = vec4f(lit_face(f.albedo, e) * white + f.albedo * white * f.glow +
+                         room_in_face(in.world, ng, f.k.eye_dir, f.gloss_rough, f.relief,
+                                      (in.marks & 8u) != 0u) +
                          finish_lit(in, f, e) * white,
                      1.0);
   return out;

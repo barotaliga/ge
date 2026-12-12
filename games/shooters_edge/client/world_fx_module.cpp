@@ -34,7 +34,17 @@ const FxModule kNoFx = {
     .draw_model_fx = [](FxState&, int, const PlayerState&, int, double, FxFrame&) {},
     .sustains = [](FxState&, double, FxFrame&) {},
     .mark_fx = [](FxState&, const Missile&, bool, const double*, const double*, double,
-                  FxFrame&) {}};
+                  FxFrame&) {},
+    .effect = [](FxStage, const FxHit&, FxState&, double, FxFrame&) { return false; },
+    .blast_says = [](const FxState&, const FxScene&, int, BlastSays&) {},
+    .lights_say = [](const FxState&, LightsSay&) {},
+    .blast_age = [](const FxState&, double age) { return age; },
+    .muzzle_age = [](const FxState&, double age) { return age; },
+    .flight = [](FlightStage, const FxScene&, FxState&, const Missile&, const double*,
+                 const double*, double, FxFrame&) { return false; },
+    .piece_trail = [](FxState&, const Placed&, const double*, const double*, int&,
+                      FxFrame&) { return false; },
+    .scene_fx = [](const FxScene&, FxState&, double, double, FxFrame&) {}};
 
 }  // namespace
 
