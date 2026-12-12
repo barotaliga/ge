@@ -177,7 +177,13 @@ HoldFolderListings::~HoldFolderListings() {
 fs::path on_disk_any_case(const fs::path& dir, std::string_view name) {
   if (holding && name.find("./") == std::string_view::npos && !name.ends_with(".")) {
     if (fs::path at = on_disk_held(dir, name, true); !at.empty()) return at;
-    return on_disk_held(dir, name, false);
+    fs::path at = on_disk_held(dir, name, false);
+    // Found in another case: a folder that ignores case (macOS's, Windows') opens the name as
+    // asked, and the walk on disk answers it so; one stat, only for such a find.
+    std::error_code ec;
+    if (const fs::path asked = dir / std::string(name); !at.empty() && fs::exists(asked, ec))
+      return asked;
+    return at;
   }
   std::error_code ec;
   if (const fs::path exact = dir / std::string(name); fs::exists(exact, ec)) return exact;
