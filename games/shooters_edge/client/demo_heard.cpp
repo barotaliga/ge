@@ -100,6 +100,7 @@ void DemoHearing::level(const DemoState& s, const SearchPath& files, const ge::b
     game_ = &game;
     sounds_->enhance_from(enhanced_);
     sounds_->switches_from(q2_);
+    sounds_->doppler_from(game.doppler, game.sound_speed);
     files_ = &files;
   }
   if (!voices_) voices_ = std::make_unique<DemoVoices>(synth_);

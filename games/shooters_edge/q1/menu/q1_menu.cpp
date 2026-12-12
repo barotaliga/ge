@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_q1_menu_test.cpp
 #include "shooters_edge/q1/menu/q1_menu.hpp"
 
+#include <array>
+
 #include "shooters_edge/q1/menu/q1_episodes.hpp"
 
 namespace shooters_edge::menu {
@@ -31,6 +33,17 @@ constexpr QuitJoke kJokes[] = {
      "                        "},
 };
 
+// Quake's slots, `s0` to `s11`, on LOAD and SAVE alike.
+constexpr std::array<std::string_view, kSaveSlots> kSlots = {"s0", "s1", "s2", "s3", "s4",  "s5",
+                                                             "s6", "s7", "s8", "s9", "s10", "s11"};
+
+// Quake's menu sounds: the focus moved, a row changed, a page opened, a page closed.
+constexpr MenuSoundNames kSounds{.move = "misc/menu1.wav",
+                                 .change = "misc/menu3.wav",
+                                 .enter = "misc/menu2.wav",
+                                 .back = "misc/menu3.wav",
+                                 .blocked = {}};
+
 }  // namespace
 
 std::span<const QuitJoke> q1_quit_jokes() { return kJokes; }
@@ -38,6 +51,12 @@ std::span<const QuitJoke> q1_quit_jokes() { return kJokes; }
 const MenuTable& q1_menu() {
   static const MenuTable table = [] {
     MenuTable t = classic_menu();
+    t.game = "q1";
+    t.empty_slot = kUnusedSlot;
+    t.load_slots = kSlots;
+    t.save_slots = kSlots;
+    t.slot_chars = kSlotCharsQuake;
+    t.sounds = &kSounds;
     t.quit_jokes = kJokes;
     t.episodes = &q1_episodes;
     return t;

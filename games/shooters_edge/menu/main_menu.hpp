@@ -135,11 +135,13 @@ struct MenuTable {
   std::string_view in_level = {};   // the page ESCAPE opens in a level ("" the root)
   std::string_view script = {};     // the menu script the game reads over it (menu_script.hpp)
   const MenuTable* over = nullptr;  // a script's table: the game's table it was read over
-  // The saves LOAD and SAVE list, a row each, in order ("" a gap); empty: Quake's `s0` to `s11`
-  // on both (slots_of).
+  // The saves LOAD and SAVE list, a row each, in order ("" a gap); empty: no saves (slots_of).
   std::span<const std::string_view> load_slots = {};
   std::span<const std::string_view> save_slots = {};
-  std::string_view game = "q1";  // whose table it is: the game module's id ("q2": Quake II's)
+  // How much of a save's line a slot row shows on the shell's own pages (`slot_text`); 0: the
+  // shell's own width, `kSlotChars`.
+  size_t slot_chars = 0;
+  std::string_view game = {};  // whose table it is: the game module's id ("" the shell's own)
   // Its players are figures of their own under players/ (Quake II's): the player page shows one,
   // closes when the packs hold none, and its WEAPON row offers that game's weapons.
   bool own_figures = false;
@@ -177,7 +179,7 @@ struct MenuTable {
   // CUSTOMIZE CONTROLS' moves in the game's own order and words (controls_page.hpp); empty: the
   // moves every game shares (`controls()`).
   std::span<const Control> controls = {};
-  // The game's own menu sounds, under its sounds folder; null: Quake's (client/menu_sound.hpp).
+  // The game's own menu sounds, under its sounds folder; null: the shell's (client/menu_sound.hpp).
   const struct MenuSoundNames* sounds = nullptr;
   // The game's own quit boxes (Quake's jokes), one picked at random each time QUIT opens in the
   // game's own look and kept while it stays open; Y quits, N or ESCAPE goes back, any other letter
@@ -248,19 +250,15 @@ std::string_view bind_command(const MenuTable& table, std::string_view page, std
 // The table `host` reads.
 const MenuTable& table_of(const Host& host);
 
-// Quake's save slots (`s0` to `s11`, on LOAD and SAVE alike), and the words of an empty one.
-inline constexpr int kSaveSlots = 12;
 // The saves the LOAD (`load`) or SAVE page of `table`'s game lists, in order ("" a gap).
 std::span<const std::string_view> slots_of(const MenuTable& table, bool load);
 // Every save either page lists, once each, LOAD's first: what `Host::saves` follows.
 std::vector<std::string> slot_names(const MenuTable& table);
 inline constexpr std::string_view kEmptySlot = "- EMPTY -";
-inline constexpr std::string_view kUnusedSlot = "--- UNUSED SLOT ---";  // Quake's
-// A slot's line cut to what a row holds: Quake II's classic label column, Quake's classic
-// page (the whole comment line, 39 characters from x 16, as its saves write it), and the modern
-// look's slab on a phone (the title shortened before the kills are).
+// A slot's line cut to what a row holds: the shell's classic label column (Quake II's too) and
+// the modern look's slab on a phone (the title shortened before the kills are); a game's own
+// width is its table's `slot_chars`.
 inline constexpr size_t kSlotChars = 22;
-inline constexpr size_t kSlotCharsQuake = 39;
 inline constexpr size_t kSlotCharsModern = 28;
 
 // Whether `name` is a cvar or a command of the console or a cvar of the server.

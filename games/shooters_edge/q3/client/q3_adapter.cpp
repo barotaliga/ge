@@ -35,6 +35,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/client/q3_hosted_menus.hpp"
 #include "shooters_edge/q3/defs/q3_figure_files.hpp"
@@ -241,7 +242,10 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = find_own_demo,
-                           .open_demo = own_recording};
+                           .open_demo = own_recording,
+                           // s_doppler (q3_cvars_speed.cpp); sound at 343 m/s, a unit an inch
+                           .doppler = &q3_doppler_strength(),
+                           .sound_speed = 13500};
 
 }  // namespace
 

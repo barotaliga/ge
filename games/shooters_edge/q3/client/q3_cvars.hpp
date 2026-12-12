@@ -46,6 +46,10 @@ void add_q3_roster_commands(ge::console::Console& c);
 
 // The effect switches on `v`, bound to `on` (shooters_edge/classic/app/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
+// The renderer's settings over the map's picture (q3_cvars_map.cpp): r_znear, r_novis, r_nocull,
+// r_lockpvs, r_drawworld, r_nocurves, r_showcluster, r_inGameVideo, the light's overbright bits
+// and r_lodCurveError.
+void add_q3_map_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 
 // The view's motion as the player sets it (`cg_runpitch`, `cg_runroll`, `cg_bobup`, `cg_bobpitch`,
 // `cg_bobroll`; q3/defs/q3_view.hpp), bound on `v` by `add_q3_view_cvars` with the reader's
@@ -63,6 +67,15 @@ void add_q3_view_cvars(ge::console::Cvars& v);
 // value run as commands), `+scores` (the scoreboard's key), `+button2` (the held item's use) and
 // `+button3` (the gesture).
 void add_q3_config_names(ge::console::Console& c);
+
+// The game's speed in a game this window hosts, as the game spells it: `timescale` (game time a
+// second of the wall's) and `fixedtime` (game time a frame, in ms), cheats. The window's own server
+// runs the match (`hostdedicated`), so each change is told to it (`hostline timescale <n>`); a
+// server elsewhere is not the player's to speed up.
+void add_q3_game_speed(ge::console::Console& c);
+// `s_doppler`: how strongly a moving sound's pitch shifts as it nears or leaves you (1 the game's
+// default, 0 off), heard through its adapter (q3_adapter.cpp). One for the program.
+float& q3_doppler_strength();
 
 // The camera seen from behind circling the player (`cg_cameraOrbit` degrees every
 // `cg_cameraOrbitDelay` ms, a cheat) and `startOrbit`, which sets it going or stops it while

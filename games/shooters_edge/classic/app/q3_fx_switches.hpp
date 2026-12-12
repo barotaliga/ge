@@ -23,7 +23,8 @@
 // ge:summary Quake III Arena's effect switches: blood and a burst body's pieces left out
 // ge:keywords q3 com_blood cg_gibs effect-switches q3_fx_switches blood gibs pieces cg_marks
 // ge:keywords cg_shadows cg_scoreplums cg_noprojectiletrail shadow-blob plum smoke-trail
-// ge:keywords cg_simpleitems simple-items
+// ge:keywords cg_simpleitems simple-items r_znear r_novis r_nocull r_lockpvs r_drawworld r_nocurves
+// ge:keywords r_showcluster r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror
 // ge:keywords cg_drawgun cg_gunx cg_guny cg_gunz own-weapon-hidden own-weapon-offset
 // ge:keywords cg_swingspeed cg_animspeed cg_noplayeranims figure-cheats
 // ge:skill classic shooter
@@ -50,6 +51,7 @@ struct Q3FxSwitches {
   int32_t anim_speed = 1;                         // cg_animspeed: 0 holds every figure still
   bool no_player_anims = false;                   // cg_noplayeranims: the same
   bool old_rail = true;                           // cg_oldRail: 0 winds rings round a rail
+  int32_t rail_core = 6;                          // r_railCoreWidth: the core's reach each side
   bool old_plasma = true;                         // cg_oldPlasma: 0 throws sparks off a ball
   bool old_rocket = true;                         // cg_oldRocket: 0 plays a film in its burst
   bool debug_anim = false;                        // cg_debuganim: each clip a figure starts, said
@@ -57,6 +59,22 @@ struct Q3FxSwitches {
   // r_fire_speed: the pace of the maps' flames in either look, 1 as their scripts play them; the
   // scripted pace reads as slow motion, so the game starts faster.
   float flame_pace = 2.5f;
+  // The map's picture (the classic look's 46 maps), the cheats first: `r_znear` the near plane in
+  // map units; `r_novis` the map's own visibility unread (only the view's edges leave surfaces
+  // out); `r_nocull` the view's edges leave none out; `r_lockpvs` what is in sight kept as it was
+  // from where the eye stood when it was set; `r_drawworld 0` the map's own surfaces and sky not
+  // drawn (doors, lifts and everything that moves still are); `r_nocurves` no curved patch drawn;
+  // `r_showcluster` the eye's cluster and area said each time they change. `r_inGameVideo 0`: a
+  // film on a wall holds its first frame.
+  float near_units = 4;
+  bool no_vis = false, no_cull = false, lock_vis = false, draw_world = true, no_curves = false;
+  bool show_cluster = false;
+  bool wall_films = true;
+  // Read with the next map: `r_mapOverBrightBits` the map's light shifted up as it is read,
+  // `r_overBrightBits` the finished frame's (the difference is the light's shift),
+  // `r_lodCurveError` how far a curved patch keeps its detail.
+  int32_t map_bright_bits = 2, bright_bits = 1;
+  float curve_error = 250;
 };
 
 }  // namespace ge::classic

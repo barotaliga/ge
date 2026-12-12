@@ -296,6 +296,7 @@ struct SceneSight {
   std::span<const uint8_t> seen;
   float planes[5][4] = {};
   int plane_count = 0;
+  bool no_patches = false;  // every curved patch left out
 };
 
 enum class RunDrawn : uint8_t {

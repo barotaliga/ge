@@ -176,8 +176,8 @@ void record_span(const WorldDraw& w, PassTimes& p);
 // (render/gpu_watch.hpp).
 const ge::render::FrameStats& world_stats(const WorldDraw& w);
 // After a frame drawn, in every mode (a map played here, a server joined, a demo): `gpustats`'
-// look at it, and r_quality auto's at its GPU time, `wall` s the whole frame. Returns that time,
-// ms.
+// look at it, the line the frame left for the console (r_showcluster's), and r_quality auto's at
+// its GPU time, `wall` s the whole frame. Returns that time, ms.
 double after_world_frame(const WorldDraw& w, ge::render::GpuWatch& watch,
                          shooters_edge::menu::QualityAuto& quality, double wall,
                          ge::console::Console& con, int width, int height);
