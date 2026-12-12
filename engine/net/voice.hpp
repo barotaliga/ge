@@ -72,7 +72,6 @@
 namespace ge::net {
 
 enum class VoiceMode : uint8_t { push_to_talk, activity, open };
-const char* voice_mode_name(VoiceMode m);
 
 inline constexpr int kVoiceSlots = 32;     // a talker's jitter buffer: 640 ms of frames
 inline constexpr int kVoiceQueue = 8;      // a sender's encoded frames waiting to be sent
@@ -191,7 +190,6 @@ int voice_route(const SessionHost& host, int speaker, ChatScope scope, int to, i
 // ---- the listener ----
 
 enum class VoicePlay : uint8_t { silent, played, recovered, concealed };
-const char* voice_play_name(VoicePlay p);
 
 struct VoicePulled {
   VoicePlay play = VoicePlay::silent;
@@ -244,8 +242,6 @@ void voice_talker_receive(VoiceTalker& t, uint16_t seq, uint16_t clock, uint8_t 
 // The talker's next 20 ms into `pcm` (kVoiceFrame; silence when it is silent).
 VoicePulled voice_talker_pull(VoiceTalker& t, const VoiceConfig& config, float* pcm,
                               int64_t now_us);
-// Frames buffered ahead of playout.
-int voice_talker_buffered(const VoiceTalker& t);
 
 // Every pull, for a lab or a meter: the talker's seat, what was played and its samples.
 using VoiceTapFn = void (*)(void* ctx, int seat, const VoicePulled& pulled, const float* pcm);

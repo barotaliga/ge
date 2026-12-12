@@ -78,8 +78,6 @@ bool debug_enabled();
 // once and keep the handle (`static const Channel ch = channel("skier");`).
 Channel channel(std::string_view name);
 std::string_view channel_name(Channel ch);
-// Every channel registered so far, in registration order (`engine` first).
-std::vector<std::string_view> channel_names();
 // Whether a line of `level` on `ch` would be kept.
 bool enabled(Channel ch, Level level);
 Verbosity verbosity(Channel ch);
@@ -93,7 +91,6 @@ std::string configure(std::string_view spec);
 
 // The step every line from now on is stamped with (-1: outside a run). A game's step calls it.
 void set_step(int64_t step);
-int64_t current_step();
 
 // A line as a dump writes it: "[1234] debug skier: message" ("[-]" outside a run).
 std::string format_line(const LogLine& line);

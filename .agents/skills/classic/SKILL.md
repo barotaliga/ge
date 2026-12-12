@@ -42,15 +42,15 @@ a new pure game links only `shooter`.
   (`files_as_listed`: the zip searched first first, a zip's files in its own order; never
   `files_in`'s name order: which of two definitions of a name is found depends on where their
   scripts stand in the listing), a picture or a video
-  there by what the files hold. The `q3-shaders` lab (`labs/q3_shaders_lab.cpp`) counts a
+  there by what the files hold. The `q3-shaders` lab (`q3/labs/q3_shaders_lab.cpp`) counts a
   folder's whole set (`labs q3-shaders --basedir=<install> [--name=<material>]`). The `q3-look`
-  lab (`labs/gpu_q3_look_lab.cpp`) draws one of the folder's maps by its materials
+  lab (`q3/labs/gpu_q3_look_lab.cpp`) draws one of the folder's maps by its materials
   (`brush/app/material_draw.hpp`) from the places players start at, or from the eyes of a folder
   of the game's own frames (`--orig=<folder>` of `<view>.png` and `<view>.json`), and scores each
   view: `labs q3-look --basedir=<install> --map=<name> [--orig=<folder>]`. The `se-q3-world`
-  lab (`labs/gpu_se_q3_world_lab.cpp`) draws the same views through the window's own frame
+  lab (`q3/labs/gpu_se_q3_world_lab.cpp`) draws the same views through the window's own frame
   (`client/world_materials.hpp`) in both looks, with the same flags; the two labs share their
-  views and scoring (`labs/gpu_q3_views.hpp`), and with neither `--basedir` nor `--orig` both
+  views and scoring (`q3/labs/gpu_q3_views.hpp`), and with neither `--basedir` nor `--orig` both
   run on the set built in memory (`content/q3_set_fixture.hpp`: a 46 map with a scripted flame
   and a mirror). `app/q3_map_places.hpp` stands a 46 map's doors, lifts and portal cameras at
   rest from its entities.

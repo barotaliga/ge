@@ -717,7 +717,7 @@ watcher (34) -> broadcast (replay v2) -> TV node (delay) -> Quake II face (34) -
   on an unmodified server alike. It is a camera: it flies after one player at a time, from behind
   and above, for 20 s each. Every 2 s it acknowledges no frame for 150 ms, so the server sends its
   next frame whole.
-- **The broadcast and the node** are the same as for any recording (`q2/client/q2_tv.hpp`,
+- **The broadcast and the node** are the same as for any recording (`q2/net/q2_tv.hpp`,
   `engine/tv`). The node holds the match back by the delay.
 - **The face** (`q2/net/q2_tv_face.hpp`) answers a viewer's challenge and connect as a server
   would. It keeps the server data, every configstring as it stands, the baselines, and the blocks
@@ -927,7 +927,7 @@ made-up one of a minute packs to 39% of zstd. The format's facts are in the work
 (`porting/shooters-edge/q2-demo.md`).
 
 Quake II's TV is built here on the native format, since Quake II has no broadcaster of its own
-(`games/shooters_edge/q2/client/q2_tv.hpp`): a broadcast takes the recording's blocks as they are
+(`games/shooters_edge/q2/net/q2_tv.hpp`): a broadcast takes the recording's blocks as they are
 played and writes the replay file as it goes, the same bytes `pack_demo` writes for the finished
 recording (it is built on the broadcast). A TV node takes it as any game's stream. Quake II's
 frames are deltas against the frames before them and its level starts once, so a broadcast

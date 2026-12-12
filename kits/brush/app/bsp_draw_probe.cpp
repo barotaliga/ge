@@ -1,0 +1,431 @@
+// The BSP renderer's probe, targets and layers (bsp_draw.hpp): the room's probe set, the
+// targets made for a frame's size, and the layers drawn over the world.
+//
+// ge:summary The BSP renderer: the room probe, the frame's targets and the layers over the world
+// ge:keywords bsp renderer room-probe targets over-layers lightmap-overlay
+// ge:skill brush render
+// ge:test tests/brush_bsp_draw_test.cpp
+#include "brush/app/bsp_draw.hpp"
+
+#include "brush/app/bsp_draw_internal.hpp"
+
+namespace ge::brush::app {
+
+using namespace detail::bsp_draw;
+
+void set_bsp_probe(gpu::Device& device, BspDraw& d, const wgpu::TextureView* cube) {
+  const wgpu::TextureView& v = cube != nullptr ? *cube : d.probe_blank_view;
+  if (v.Get() == d.probe_view.Get()) return;
+  d.probe_view = v;
+  make_bsp_group(device, d);
+}
+
+void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, const Scene& scene,
+                const wgpu::BindGroupLayout& frame, uint32_t looks) {
+  d.scene = &scene;
+  if (!d.trace.group) r::create_trace_scene(device, d.trace, r::build_trace({}, {}));
+  // The indices by kind, so a mode draws the ranges it wants, each kind's faces in the map's
+  // order; a face is a chunk of the cull (bsp_cull.hpp).
+  std::vector<uint32_t> sorted;
+  sorted.reserve(scene.indices.size());
+  d.face_draws.assign(scene.face_runs.size(), {0, 0});
+  std::vector<std::array<uint32_t, 4>> chunk_of;  // first, count, kind, surface
+  for (int k = 0; k < kKinds; ++k) {
+    d.range[k][0] = uint32_t(sorted.size());
+    for (size_t f = 0; f < scene.face_runs.size(); ++f) {
+      const auto [first, count] = scene.face_runs[f];
+      if (count < 3 || scene.vertices[scene.indices[first]].kind != uint32_t(k)) continue;
+      chunk_of.push_back({uint32_t(sorted.size()), count, uint32_t(k), uint32_t(f)});
+      d.face_draws[f] = {uint32_t(sorted.size()), count};
+      sorted.insert(sorted.end(), scene.indices.begin() + first,
+                    scene.indices.begin() + first + count);
+    }
+    d.range[k][1] = uint32_t(sorted.size()) - d.range[k][0];
+  }
+  d.vertices = r::make_buffer(device, "bsp.vertices", scene.vertices.size() * sizeof(DrawVertex),
+                              wgpu::BufferUsage::Vertex);
+  // A face that shines or reflects carries it in its vertices' kind (draw_data.hpp's kKindFinish).
+  std::vector<DrawVertex> marked = scene.vertices;
+  for (size_t i = 0; i < marked.size() && i < scene.marks.size(); ++i)
+    marked[i].kind |= scene.marks[i];
+  device.queue.WriteBuffer(d.vertices, 0, marked.data(), marked.size() * sizeof(DrawVertex));
+  d.indices = r::make_buffer(device, "bsp.indices", std::max<size_t>(sorted.size(), 3) * 4,
+                             wgpu::BufferUsage::Index | wgpu::BufferUsage::Storage);
+  if (!sorted.empty()) device.queue.WriteBuffer(d.indices, 0, sorted.data(), sorted.size() * 4);
+
+  const auto sampled = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
+  d.atlas = r::make_texture(device, "bsp.atlas", scene.textures.width, scene.textures.height, 1,
+                            wgpu::TextureFormat::RGBA8UnormSrgb, sampled, scene.textures.mips);
+  upload(device, d.atlas, scene.textures);
+  d.boxed = scene.box_row > 0;
+  d.warp_grid = scene.warp_grid;
+  d.warp_reach = scene.warp_reach;
+  {
+    // The relief (draw_data.hpp's Scene::surface), or a 1 x 1 flat stand-in nothing reads.
+    const bool has = !scene.surface.levels.empty();
+    const uint32_t w = has ? scene.surface.width : 1, h = has ? scene.surface.height : 1;
+    d.surface = r::make_texture(device, "bsp.surface", w, h, 1, wgpu::TextureFormat::RGBA8Unorm,
+                                sampled, has ? scene.surface.mips : 1);
+    if (has) {
+      upload(device, d.surface, scene.surface);
+    } else {
+      Atlas flat;
+      flat.width = flat.height = 1;
+      flat.levels.push_back({kFlatSurface[0], kFlatSurface[1], kFlatSurface[2], kFlatSurface[3]});
+      upload(device, d.surface, flat);
+    }
+  }
+  {
+    // The cover (draw_data.hpp's Scene::cover), or a 1 x 1 solid stand-in the shader skips.
+    const bool has = !scene.cover.levels.empty();
+    const uint32_t w = has ? scene.cover.width : 1, h = has ? scene.cover.height : 1;
+    d.cover = r::make_texture(device, "bsp.cover", w, h, 1, wgpu::TextureFormat::R8Unorm, sampled,
+                              has ? scene.cover.mips : 1);
+    if (has) {
+      upload(device, d.cover, scene.cover);
+    } else {
+      Atlas solid;
+      solid.width = solid.height = 1;
+      solid.levels.push_back({255});
+      upload(device, d.cover, solid);
+    }
+  }
+  {
+    // The map's sky box (draw_data.hpp's Scene::sky_box), or a 1 x 1 stand-in the shader skips.
+    const bool has = !scene.sky_box.levels.empty();
+    const uint32_t w = has ? scene.sky_box.width : 1, h = has ? scene.sky_box.height : 1;
+    d.sky_box = r::make_texture(device, "bsp.sky_box", w, h, 1, wgpu::TextureFormat::RGBA8UnormSrgb,
+                                sampled, 1);
+    if (has) {
+      upload(device, d.sky_box, scene.sky_box);
+    } else {
+      Atlas none;
+      none.width = none.height = 1;
+      none.levels.push_back({0, 0, 0, 255});
+      upload(device, d.sky_box, none);
+    }
+  }
+  {
+    // The software look's palette indices and colourmap, or 1 x 1 stand-ins it never reads.
+    const bool has = soft_scene(scene);
+    d.palette_indices =
+        r::make_texture(device, "bsp.palette_indices", has ? scene.palette_indices.width : 1,
+                        has ? scene.palette_indices.height : 1, 1, wgpu::TextureFormat::R8Unorm,
+                        sampled, has ? scene.palette_indices.mips : 1);
+    d.colormap = r::make_texture(device, "bsp.colormap", has ? scene.colormap.width : 1,
+                                 has ? scene.colormap.height : 1, 1,
+                                 wgpu::TextureFormat::RGBA8UnormSrgb, sampled, 1);
+    if (has) {
+      upload(device, d.palette_indices, scene.palette_indices);
+      upload(device, d.colormap, scene.colormap);
+    } else {
+      Atlas one;
+      one.width = one.height = 1;
+      one.levels.push_back({0});
+      upload(device, d.palette_indices, one);
+      one.levels[0] = {0, 0, 0, 255};
+      upload(device, d.colormap, one);
+    }
+  }
+  {
+    // Each face's run of vertices (a face's vertices are its own, in a row), for the software
+    // look's mip a face; the levels' words start at 0, the finest.
+    d.soft_faces.clear();
+    for (size_t si = 0; si < scene.face_runs.size(); ++si) {
+      const auto [first, count] = scene.face_runs[si];
+      if (count < 3) continue;
+      uint32_t lo = UINT32_MAX, hi = 0;
+      for (uint32_t i = first; i < first + count; ++i) {
+        lo = std::min(lo, scene.indices[i]);
+        hi = std::max(hi, scene.indices[i]);
+      }
+      d.soft_faces.push_back({lo, hi + 1, uint32_t(si)});
+    }
+    // A vertex's word: its face's level in the low two bits, its face's number (from 1) above.
+    d.soft_mip_words.assign(std::max<size_t>(scene.vertices.size(), 1), 0);
+    for (size_t f = 0; f < d.soft_faces.size(); ++f)
+      for (uint32_t v = d.soft_faces[f][0]; v < d.soft_faces[f][1]; ++v)
+        d.soft_mip_words[v] = uint32_t(f + 1) << 2;
+    d.soft_mips = r::make_buffer(device, "bsp.soft_mips", d.soft_mip_words.size() * 4,
+                                 wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst);
+    device.queue.WriteBuffer(d.soft_mips, 0, d.soft_mip_words.data(), d.soft_mip_words.size() * 4);
+  }
+  d.light = r::make_texture(device, "bsp.lightmaps", scene.light.width, scene.light.height, 1,
+                            wgpu::TextureFormat::RGBA8Unorm, sampled);
+  upload(device, d.light, scene.light);
+  {
+    // The rebaked light (rebake.hpp), or 1 x 1 stand-ins that no vertex reads (lm2 is -1).
+    const Rebaked& rb = scene.rebaked;
+    const bool has = rb.width > 0 && rb.height > 0;
+    const uint32_t w = has ? rb.width : 1, h = has ? rb.height : 1;
+    d.rebake_rgb =
+        r::make_texture(device, "bsp.rebake", w, h, 1, wgpu::TextureFormat::RGB9E5Ufloat, sampled);
+    d.rebake_dir = r::make_texture(device, "bsp.rebake.dir", w, h, 1,
+                                   wgpu::TextureFormat::RGBA8Unorm, sampled);
+    const bool bounced = has && rb.bounce.size() == rb.rgb9e5.size();
+    d.rebake_bounce = r::make_texture(device, "bsp.rebake.bounce", bounced ? w : 1, bounced ? h : 1,
+                                      1, wgpu::TextureFormat::RGB9E5Ufloat, sampled);
+    const uint32_t zero = 0;
+    const uint8_t flat[4] = {128, 128, 128, 0};
+    wgpu::TexelCopyBufferLayout layout{};
+    layout.bytesPerRow = w * 4;
+    layout.rowsPerImage = h;
+    const wgpu::Extent3D size{w, h, 1};
+    wgpu::TexelCopyTextureInfo dst{};
+    dst.texture = d.rebake_rgb;
+    device.queue.WriteTexture(&dst, has ? static_cast<const void*>(rb.rgb9e5.data()) : &zero,
+                              size_t(w) * h * 4, &layout, &size);
+    dst.texture = d.rebake_dir;
+    device.queue.WriteTexture(&dst, has ? static_cast<const void*>(rb.dir.data()) : flat,
+                              size_t(w) * h * 4, &layout, &size);
+    dst.texture = d.rebake_bounce;
+    if (bounced) {
+      device.queue.WriteTexture(&dst, rb.bounce.data(), size_t(w) * h * 4, &layout, &size);
+    } else {
+      wgpu::TexelCopyBufferLayout one{};
+      one.bytesPerRow = 4;
+      one.rowsPerImage = 1;
+      const wgpu::Extent3D px{1, 1, 1};
+      device.queue.WriteTexture(&dst, &zero, 4, &one, &px);
+    }
+  }
+
+  d.cube_slots = std::min(kMaxShadowed, int(device.limits.maxTextureArrayLayers / 6));
+  const uint32_t cube_layers = uint32_t(d.cube_slots) * 6;
+  d.cubes = depth_array(device, "bsp.cubes", kCubeSize, cube_layers);
+  for (uint32_t k = 0; k < cube_layers; ++k) d.cube_layers.push_back(layer_view(d.cubes, k));
+  d.cubes_view = array_view(d.cubes, cube_layers);
+  {
+    // One atlas, a row a light and a column a face, so a frame draws them all in one pass.
+    wgpu::TextureDescriptor desc{};
+    desc.label = "bsp.casters";
+    desc.size = {kCasterSize * 6, kCasterSize * uint32_t(kCasterLights + 1), 1};
+    desc.format = r::kDepthFormat;
+    desc.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
+    d.caster_cubes = device.device.CreateTexture(&desc);
+    d.caster_target = layer_view(d.caster_cubes, 0);
+    d.caster_cubes_view = array_view(d.caster_cubes, 1);
+  }
+  d.caster_vertices = r::make_buffer(device, "bsp.casters", sizeof(float) * 3 * kMaxCasterVerts,
+                                     wgpu::BufferUsage::Vertex);
+  d.orthos = depth_array(device, "bsp.orthos", kOrthoSize, kOrthos, kOrthoFormat);
+  for (uint32_t k = 0; k < kOrthos; ++k) d.ortho_layers[k] = layer_view(d.orthos, k);
+  d.orthos_view = array_view(d.orthos, kOrthos);
+  {
+    wgpu::SamplerDescriptor s{};
+    s.magFilter = s.minFilter = wgpu::FilterMode::Linear;
+    s.addressModeU = s.addressModeV = wgpu::AddressMode::ClampToEdge;
+    d.light_sampler = device.device.CreateSampler(&s);
+    s.compare = wgpu::CompareFunction::LessEqual;
+    d.compare = device.device.CreateSampler(&s);
+  }
+  d.uniform = r::make_buffer(device, "bsp.uniform", sizeof(GpuBsp), wgpu::BufferUsage::Uniform);
+  // The animated textures' frames, or one unread stand-in.
+  d.frames = r::make_buffer(device, "bsp.frames", std::max<size_t>(scene.frames.size(), 1) * 16,
+                            wgpu::BufferUsage::Storage);
+  if (!scene.frames.empty())
+    device.queue.WriteBuffer(d.frames, 0, scene.frames.data(), scene.frames.size() * 16);
+  // The brush models' runs, all at the map's place.
+  d.mover_rows.assign(std::max<size_t>(scene.model_vertices.size(), 1), GpuMover{});
+  for (size_t k = 0; k < scene.model_vertices.size(); ++k) {
+    d.mover_rows[k].range[0] = scene.model_vertices[k][0];
+    d.mover_rows[k].range[1] = scene.model_vertices[k][1];
+  }
+  d.movers = r::make_buffer(device, "bsp.movers", d.mover_rows.size() * sizeof(GpuMover),
+                            wgpu::BufferUsage::Storage);
+  device.queue.WriteBuffer(d.movers, 0, d.mover_rows.data(),
+                           d.mover_rows.size() * sizeof(GpuMover));
+  d.lights = r::make_buffer(device, "bsp.lights", sizeof(GpuLight) * kMaxFrameLights,
+                            wgpu::BufferUsage::Storage);
+  d.grid = r::make_buffer(device, "bsp.grid", sizeof(uint32_t) * (kGridCells + 1 + kMaxGridRefs),
+                          wgpu::BufferUsage::Storage);
+  d.grid_rows.assign(kGridCells + 1 + kMaxGridRefs, 0);
+  d.jobs = r::make_buffer(device, "bsp.jobs",
+                          sizeof(GpuJob) * (kMaxShadowed * 6 + kOrthos + kCasterLights * 6 + 1),
+                          wgpu::BufferUsage::Storage);
+
+  using r::Slot;
+  const auto both = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
+  d.layout = r::make_layout(
+      device, "bsp",
+      {Slot::uniform,      Slot::texture,      Slot::texture,     Slot::sampler, Slot::storage_read,
+       Slot::depth_array,  Slot::compare,      Slot::depth_array, Slot::texture, Slot::texture,
+       Slot::storage_read, Slot::storage_read, Slot::texture,     Slot::texture, Slot::texture,
+       Slot::storage_read, Slot::depth_array,  Slot::texture,     Slot::cube,    Slot::texture,
+       Slot::texture,      Slot::storage_read, Slot::texture_raw},
+      both);
+  d.face_ids_blank = r::make_texture(device, "bsp.ids.blank", 1, 1, 1, kFaceIdFormat,
+                                     wgpu::TextureUsage::TextureBinding);
+  d.probe_blank = r::make_blank_cube(device, "bsp.probe.blank", d.probe_blank_view);
+  d.probe_view = d.probe_blank_view;
+  make_bsp_group(device, d);
+  d.fix_layout = r::make_layout(device, "bsp.sky", {Slot::texture, Slot::uniform},
+                                wgpu::ShaderStage::Fragment);
+  d.shadow_layout = r::make_layout(device, "bsp.shadows", {Slot::storage_read}, both);
+  d.shadow_group = r::make_group(device, "bsp.shadows", d.shadow_layout, {d.jobs});
+
+  d.p_draw.fill(gpu::PipelineSet::kNone);
+  d.p_liquid.fill(gpu::PipelineSet::kNone);
+  d.p_ids = d.p_ids_over = gpu::PipelineSet::kNone;
+  d.looks_made = d.looks_missed = 0;
+  add_world_looks(device, pipelines, d, looks);
+  {
+    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_fix, "bsp.sky");
+    wgpu::FragmentState fragment{};
+    fragment.module = module;
+    fragment.entryPoint = "fs_main";
+    fragment.targetCount = 0;
+    wgpu::DepthStencilState depth{};
+    depth.format = r::kDepthFormat;
+    depth.depthWriteEnabled = true;
+    depth.depthCompare = wgpu::CompareFunction::Always;
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.label = "bsp.sky";
+    desc.layout = r::make_pipeline_layout(device, "bsp.sky", {d.fix_layout});
+    desc.vertex.module = module;
+    desc.vertex.entryPoint = "vs_main";
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.depthStencil = &depth;
+    desc.fragment = &fragment;
+    d.p_fix = pipelines.add_render(device, desc);
+  }
+  {
+    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_fix, "bsp.veil");
+    // The sky's pixels times the veil the fragment writes: dst * src (unclamped, so over 1 lifts).
+    wgpu::BlendState blend{};
+    blend.color.srcFactor = wgpu::BlendFactor::Zero;
+    blend.color.dstFactor = wgpu::BlendFactor::Src;
+    blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
+    blend.alpha.dstFactor = wgpu::BlendFactor::One;
+    wgpu::ColorTargetState target{};
+    target.format = r::kHdrFormat;
+    target.blend = &blend;
+    wgpu::FragmentState fragment{};
+    fragment.module = module;
+    fragment.entryPoint = "fs_veil";
+    fragment.targetCount = 1;
+    fragment.targets = &target;
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.label = "bsp.veil";
+    desc.layout = r::make_pipeline_layout(device, "bsp.veil", {d.fix_layout});
+    desc.vertex.module = module;
+    desc.vertex.entryPoint = "vs_main";
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.fragment = &fragment;
+    d.p_veil = pipelines.add_render(device, desc);
+  }
+  {
+    // The frame copied as it is (bsp_fix.wgsl's fs_copy): what the see-through faces blend over.
+    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_fix, "bsp.copy");
+    wgpu::ColorTargetState target{};
+    target.format = r::kHdrFormat;
+    wgpu::FragmentState fragment{};
+    fragment.module = module;
+    fragment.entryPoint = "fs_copy";
+    fragment.targetCount = 1;
+    fragment.targets = &target;
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.label = "bsp.copy";
+    desc.layout = r::make_pipeline_layout(device, "bsp.copy", {d.fix_layout});
+    desc.vertex.module = module;
+    desc.vertex.entryPoint = "vs_main";
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.fragment = &fragment;
+    d.p_copy = pipelines.add_render(device, desc);
+  }
+
+  {
+    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_shadow, "bsp.shadows");
+    wgpu::VertexAttribute place{};  // a vertex's first field alone
+    place.shaderLocation = 0;
+    place.offset = 0;
+    place.format = wgpu::VertexFormat::Float32x3;
+    wgpu::VertexBufferLayout pos{};
+    pos.arrayStride = sizeof(DrawVertex);
+    pos.attributeCount = 1;
+    pos.attributes = &place;
+    wgpu::FragmentState fragment{};
+    fragment.module = module;
+    fragment.entryPoint = "fs_main";
+    fragment.targetCount = 0;
+    wgpu::DepthStencilState depth{};
+    depth.format = r::kDepthFormat;
+    depth.depthWriteEnabled = true;
+    depth.depthCompare = wgpu::CompareFunction::Less;
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.label = "bsp.shadows";
+    desc.layout = r::make_pipeline_layout(device, "bsp.shadows", {d.shadow_layout});
+    desc.vertex.module = module;
+    desc.vertex.entryPoint = "vs_main";
+    desc.vertex.bufferCount = 1;
+    desc.vertex.buffers = &pos;
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.primitive.cullMode = wgpu::CullMode::None;
+    desc.depthStencil = &depth;
+    desc.fragment = &fragment;
+    d.p_shadow = pipelines.add_render(device, desc);
+    // The moving casters: the same shader over their bare positions.
+    wgpu::VertexAttribute at{};
+    at.format = wgpu::VertexFormat::Float32x3;
+    at.offset = 0;
+    at.shaderLocation = 0;
+    wgpu::VertexBufferLayout bare{};
+    bare.arrayStride = sizeof(float) * 3;
+    bare.attributeCount = 1;
+    bare.attributes = &at;
+    desc.label = "bsp.casters";
+    desc.vertex.buffers = &bare;
+    d.p_caster = pipelines.add_render(device, desc);
+    // THE ORTHOGRAPHIC MAPS' THREE STEPS (encode_bsp_shadows): the solid faces as a cube face's,
+    // into the depth and stencil format; the sky faces nearer the sky than them marking the
+    // stencil (no depth written); and every texel left unmarked filled at the near plane, so
+    // whatever no sky face stands over along the camera's way is covered at any depth.
+    depth.format = kOrthoFormat;
+    desc.label = "bsp.ortho";
+    desc.vertex.buffers = &pos;
+    d.p_ortho = pipelines.add_render(device, desc);
+    depth.depthWriteEnabled = false;
+    depth.stencilFront.passOp = wgpu::StencilOperation::Replace;
+    depth.stencilBack = depth.stencilFront;
+    desc.label = "bsp.ortho_sky";
+    d.p_ortho_sky = pipelines.add_render(device, desc);
+    depth.depthWriteEnabled = true;
+    depth.depthCompare = wgpu::CompareFunction::Always;
+    depth.stencilFront.compare = wgpu::CompareFunction::Equal;  // unmarked: the reference 0
+    depth.stencilFront.passOp = wgpu::StencilOperation::Keep;
+    depth.stencilBack = depth.stencilFront;
+    desc.label = "bsp.ortho_shut";
+    desc.vertex.entryPoint = "vs_shut";
+    desc.vertex.bufferCount = 0;
+    desc.vertex.buffers = nullptr;
+    desc.fragment = nullptr;  // the near plane's depth, straight from the triangle
+    d.p_ortho_shut = pipelines.add_render(device, desc);
+  }
+  create_bsp_cull(device, pipelines, d.cull, scene, chunk_of, d.indices, frame);
+  d.lava = lava_lights(scene, 1150, 0.3);
+  d.slime = slime_lights(scene);
+  d.portals = portal_lights(scene);
+  d.reach = light_reach(scene.map, scene.lights);
+}
+
+void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& targets) {
+  d.mask = r::make_texture(
+      device, "bsp.mask", targets.width, targets.height, 1, wgpu::TextureFormat::R8Unorm,
+      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  d.mask_view = d.mask.CreateView();
+  d.face_ids =
+      r::make_texture(device, "bsp.ids", targets.width, targets.height, 1, kFaceIdFormat,
+                      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  d.face_ids_view = d.face_ids.CreateView();
+  d.fix_group = r::make_group(device, "bsp.sky", d.fix_layout, {d.mask_view, d.uniform});
+  d.scene_copy =
+      r::make_texture(device, "bsp.scene", targets.width, targets.height, 1, r::kHdrFormat,
+                      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  d.scene_copy_view = d.scene_copy.CreateView();
+  d.copy_group = r::make_group(device, "bsp.copy", d.fix_layout, {targets.hdr_view, d.uniform});
+  make_bsp_group(device, d);
+  create_bsp_cull_targets(device, d.cull, targets);
+  d.culled_frames = 0;  // the new pyramid holds no frame yet
+}
+
+}  // namespace ge::brush::app

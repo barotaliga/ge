@@ -208,6 +208,16 @@ TEST(timing_writes_a_row_a_lab) {
   CHECK(run({"toy", "--timing=" + dir() + "/no/such/dir/times.tsv"}) == 1);
 }
 
+TEST(a_picture_lab_runs_its_own_count) {
+  // --repeat-picture: the picture lab (pair) once, the sim (toy) --repeat's three times.
+  const std::string path = dir() + "/runs.tsv";
+  CHECK(run({"--all", "--smoke", "--shard=2/2", "--repeat=3", "--repeat-picture=1",
+             "--timing=" + path}) == 0);
+  const std::string text = slurp(path);
+  CHECK(text.find("pair\tpicture\tengine\t1\t") != std::string::npos);
+  CHECK(text.find("toy\tsim\tengine\t3\t") != std::string::npos);
+}
+
 TEST(no_smoke_run_is_skipped) {
   const std::string base = dir() + "/digests-off.txt";
   CHECK(run({"toy", "--smoke", "--write-digests=" + base}) == 0);

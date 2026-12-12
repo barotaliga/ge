@@ -1,7 +1,7 @@
 ---
 title: A campaign step no route reaches is read off the map, one entity at a time
 date: 2026-11-21
-scope: games/shooters_edge/bots/way_through.cpp, games/shooters_edge/bots/map_nav.cpp, games/shooters_edge/labs/gpu_se_q1_campaign_lab.cpp
+scope: games/shooters_edge/bots/way_through.cpp, games/shooters_edge/bots/map_nav.cpp, games/shooters_edge/q1/labs/gpu_se_q1_campaign_lab.cpp
 concepts: [campaign, way-through, complete, push-trigger, teleporter, bridge, pillar, node-in, plan-log, each]
 ---
 

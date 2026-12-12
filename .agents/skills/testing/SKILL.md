@@ -75,7 +75,7 @@ under about 30 s in debug so the CI matrix stays quick.
 
 ## Labs are tests too
 
-CTest's `labs_smoke` runs every lab at its smoke flags twice in one process and checks each
+CTest's `labs_smoke` runs every lab at its smoke flags (twice in one process, a picture lab once) and checks each
 digest against `tests/digests/` (the `labs` skill). A behaviour worth LOOKING at gets
 a lab. A behaviour with one right answer gets a test. When the feature is done, the lab that
 proved it is retired (`smoke` `"off"`, or deleted) and a test holds the promise: the `lean-tests`

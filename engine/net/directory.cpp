@@ -260,18 +260,6 @@ bool directory_done(const Directory& d, int64_t now_us) {
   return true;
 }
 
-const char* directory_sort_name(DirectorySort s) {
-  switch (s) {
-    case DirectorySort::ping:
-      return "ping";
-    case DirectorySort::players:
-      return "players";
-    case DirectorySort::name:
-      return "name";
-  }
-  return "?";
-}
-
 void directory_view(const Directory& d, const DirectoryFilter& f, DirectorySort sort,
                     std::vector<int>& rows) {
   rows.clear();

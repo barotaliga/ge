@@ -7,7 +7,10 @@
 #include "brush/app/world_rays.hpp"
 
 #include <algorithm>
+#include <bit>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <utility>
 
 #include "brush/app/bsp_draw.hpp"
@@ -104,20 +107,134 @@ std::vector<render::TraceBody> caster_bodies(std::span<const CasterBox> boxes) {
 }
 
 int ray_bodies(std::span<const CasterBox> boxes, float (*rows)[4]) {
+  const std::vector<render::TraceBody> bodies = caster_bodies(boxes);
+  const size_t kept = std::min(bodies.size(), size_t{kRayBodies});
+  // Two rows a capsule: its first end with the radius, then its second end.
+  std::span<float[4]> out(rows, kept * 2);
+  for (size_t i = 0; i < kept; ++i) {
+    const render::TraceBody& cap = bodies[i];
+    std::copy_n(cap.a, 3, out[2 * i]);
+    std::copy_n(cap.b, 3, out[(2 * i) + 1]);
+    out[2 * i][3] = cap.radius;
+    out[(2 * i) + 1][3] = 0;
+  }
+  return int(kept);
+}
+
+bake::Bvh world_bvh(const render::TracePack& pack) {
+  bake::Bvh bvh;
+  if (pack.tri_count == 0) return bvh;
+  bvh.nodes.resize(pack.node_count);
+  for (uint32_t i = 0; i < pack.node_count; ++i) {
+    const float* o = &pack.nodes[size_t{i} * 8];
+    bake::BvhNode& n = bvh.nodes[i];
+    for (int k = 0; k < 3; ++k) n.lo[k] = o[k], n.hi[k] = o[4 + k];
+    n.first = std::bit_cast<uint32_t>(o[3]);
+    n.count = std::bit_cast<uint32_t>(o[7]);
+  }
+  bvh.tris.resize(pack.tri_count);
+  bvh.prim.resize(size_t{pack.tri_count} * 9);
+  for (uint32_t i = 0; i < pack.tri_count; ++i) {
+    bvh.tris[i] = i;
+    for (int v = 0; v < 3; ++v)
+      std::memcpy(&bvh.prim[size_t{i} * 9 + size_t{3} * v],
+                  &pack.tris[size_t{i} * 12 + size_t{4} * v], 3 * sizeof(float));
+  }
+  return bvh;
+}
+
+namespace {
+
+// How much of the light a wall gives back: Quake's walls are dark stone and metal.
+constexpr double kBounceAlbedo = 0.35;
+// bsp.wgsl's modern_dynamic_light: eased within kCoreM of its middle, the classic's at kMatchM.
+constexpr double kCoreM = 0.6, kMatchM = 3.0;
+// A bounce point stands this far off its wall, toward the light, so its rays leave the wall.
+constexpr double kOffWallM = 0.05;
+
+// The modern look's falloff of a light of `reach` at `d`, before the face's facing.
+double falloff(double d, double reach) {
+  if (d >= reach) return 0;
+  const double x = d / reach, x2 = x * x;
+  const double edge = std::clamp(1.0 - x2 * x2, 0.0, 1.0);
+  const double at_match = std::max(1.0 - kMatchM / reach, 0.0);
+  const double core2 = kCoreM * kCoreM;
+  return at_match * (kMatchM * kMatchM + core2) / (d * d + core2) * edge * edge;
+}
+
+}  // namespace
+
+int bounce_points(const bake::Bvh& world, std::span<const DynamicLight> lights, double strength,
+                  float (*rows)[4]) {
+  if (world.nodes.empty() || world.prim.empty()) return 0;
+  // The two brightest over their reach (a light of its wall's, a share of the lightmap, is none).
+  int pick[2] = {-1, -1};
+  double best[2] = {0, 0};
+  for (size_t i = 0; i < lights.size(); ++i) {
+    const DynamicLight& l = lights[i];
+    if (l.of_wall || l.radius <= kMatchM) continue;
+    const double power =
+        (0.2126 * l.colour[0] + 0.7152 * l.colour[1] + 0.0722 * l.colour[2]) * l.boost * l.radius;
+    if (power > best[0]) {
+      best[1] = best[0], pick[1] = pick[0];
+      best[0] = power, pick[0] = int(i);
+    } else if (power > best[1]) {
+      best[1] = power, pick[1] = int(i);
+    }
+  }
+  const int sources = (pick[0] >= 0 ? 1 : 0) + (pick[1] >= 0 ? 1 : 0);
+  if (sources == 0) return 0;
+  const int each = kBouncePoints / sources;
   int n = 0;
-  for (const render::TraceBody& b : caster_bodies(boxes)) {
-    if (n == kRayBodies) break;
-    float* a = rows[ptrdiff_t{n} * 2];
-    float* z = rows[(ptrdiff_t{n} * 2) + 1];
-    a[0] = b.a[0], a[1] = b.a[1], a[2] = b.a[2], a[3] = b.radius;
-    z[0] = b.b[0], z[1] = b.b[1], z[2] = b.b[2], z[3] = 0;
-    ++n;
+  for (int s = 0; s < sources; ++s) {
+    const DynamicLight& l = lights[size_t(pick[s])];
+    const double k = strength * l.boost;
+    for (int r = 0; r < each; ++r) {
+      // A Fibonacci spiral over the sphere, the same every frame, so the points ride the light.
+      const double z = 1.0 - (2.0 * (r + 0.5) / each);
+      const double ring = std::sqrt(std::max(1.0 - z * z, 0.0));
+      const double a = 2.39996322972865332 * r;
+      bake::Ray ray{};
+      for (int c = 0; c < 3; ++c) ray.o[c] = float(l.pos[c]);
+      ray.d[0] = float(ring * std::cos(a));
+      ray.d[1] = float(z);
+      ray.d[2] = float(ring * std::sin(a));
+      ray.t_min = 0.01f;
+      ray.t_max = float(l.radius);
+      const bake::Hit hit = bake::closest_hit(world, ray);
+      if (!hit.hit()) continue;
+      const double t = hit.t;
+      const double f = falloff(t, l.radius) * k;
+      if (f <= 0) continue;
+      const float* e = &world.prim[size_t{hit.tri} * 9];
+      double nrm[3] = {(e[4] * e[8]) - (e[5] * e[7]), (e[5] * e[6]) - (e[3] * e[8]),
+                       (e[3] * e[7]) - (e[4] * e[6])};
+      const double len = std::sqrt(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
+      if (len <= 0) continue;
+      // Toward the light: the side the ray came from.
+      const double side = (nrm[0] * ray.d[0] + nrm[1] * ray.d[1] + nrm[2] * ray.d[2]) > 0 ? -1 : 1;
+      for (double& c : nrm) c *= side / len;
+      // Its share: the albedo over the patch the ray stands for (4 pi t^2 / rays of the sphere,
+      // over pi for a wall that gives light back evenly).
+      const double share = kBounceAlbedo * t * t * 4.0 / each;
+      float* p = rows[ptrdiff_t{n} * 3];
+      float* q = rows[(ptrdiff_t{n} * 3) + 1];
+      float* c = rows[(ptrdiff_t{n} * 3) + 2];
+      for (int i = 0; i < 3; ++i) {
+        p[i] = float(ray.o[i] + (ray.d[i] * t) + (nrm[i] * kOffWallM));
+        q[i] = float(nrm[i]);
+        c[i] = float(l.colour[i] * f);
+      }
+      p[3] = float(share), q[3] = 0, c[3] = 0;
+      ++n;
+    }
   }
   return n;
 }
 
 void set_bsp_trace(gpu::Device& device, BspDraw& draw, const render::TracePack& pack) {
   render::create_trace_scene(device, draw.trace, pack);
+  draw.ray_world = world_bvh(pack);
 }
 
 }  // namespace ge::brush::app

@@ -194,9 +194,9 @@ SetupFigureBox setup_figure_box(const ge::ui::Page& page, const ClassicLayout& l
 // How many help pictures the art has (0: HELP is drawn as words).
 int help_pages(const ClassicArt& art);
 
-// A GAME'S OWN PAGE LAYOUTS IN THE CLASSIC LOOK (`MenuTable::classic_pages`): a game whose pages
-// stood each in a place of their own (Quake II's, q2/menu/q2_menu_look.hpp) draws them itself in
-// the classic set's pictures, over the game, and hands back the rows' boxes; a page it leaves
+// A GAME'S OWN PAGE LAYOUTS IN THE CLASSIC LOOK (`OwnLook::classic`, own_look.hpp): a game whose
+// pages stood each in a place of their own (Quake II's, q2/menu/q2_menu_look.hpp) draws them itself
+// in the classic set's pictures, over the game, and hands back the rows' boxes; a page it leaves
 // (false) is laid out and drawn above.
 struct ClassicPageFrame {
   int width = 0, height = 0;  // the window, px

@@ -1,0 +1,422 @@
+// The BSP renderer's looks (bsp_draw.hpp): the world's shader entries, the pipelines made a set
+// a look, the lights of lava, slime and portals, the soft faces' mips and the map's bind group.
+//
+// ge:summary The BSP renderer's looks: pipelines a look, the pools' lights, soft mips, the group
+// ge:keywords bsp renderer world-look pipelines lava-light slime-light portal-light soft-mips
+// ge:skill brush render
+// ge:test tests/brush_bsp_draw_test.cpp
+#include "brush/app/bsp_draw.hpp"
+
+#include "brush/app/bsp_draw_internal.hpp"
+
+namespace ge::brush::app {
+
+using namespace detail::bsp_draw;
+
+std::string_view world_shader() { return wgsl::bsp; }
+
+std::span<const WorldEntry> world_entries() {
+  static constexpr WorldEntry kEntries[] = {
+      {"bsp.draw.lit", "vs_modern", "fs_lit", WorldLook::lit, false},
+      {"bsp.draw", "vs_modern", "fs_modern", WorldLook::modern, false},
+      {"bsp.draw.liquids", "vs_modern", "fs_over_modern", WorldLook::modern, true},
+      {"bsp.draw.gl", "vs_gl", "fs_gl", WorldLook::gl, false},
+      {"bsp.draw.liquids.gl", "vs_gl", "fs_over_gl", WorldLook::gl, true},
+      {"bsp.draw.soft", "vs_soft", "fs_soft", WorldLook::soft, false},
+      {"bsp.draw.liquids.soft", "vs_soft", "fs_over_soft", WorldLook::soft, true},
+  };
+  return kEntries;
+}
+
+bool soft_scene(const Scene& scene) {
+  return !scene.palette_indices.levels.empty() && !scene.colormap.levels.empty();
+}
+
+WorldLook world_look(const BspDraw& d) {
+  const GpuBsp& u = d.staged;
+  if (u.info[0] > 0.5f) {
+    // Lit in real time (`info.y` 1 exactly: neither the lightmaps nor the rebake).
+    return u.info[1] == 1.0f ? WorldLook::lit : WorldLook::modern;
+  }
+  return u.soft[0] > 0.5f ? WorldLook::soft : WorldLook::gl;
+}
+
+namespace detail::bsp_draw {
+
+// The sets a scene's load can make of the ones asked for: the software look's only where the
+// scene holds its data, the GL look's in its place where not.
+uint32_t sets_of(uint32_t looks, const Scene& scene) {
+  if ((looks & kLooksSoft) != 0 && !soft_scene(scene)) looks = (looks & ~kLooksSoft) | kLooksGl;
+  return looks & kLooksAll;
+}
+
+struct LookSet {
+  uint32_t bit;
+  const char* module;  // the label of the set's cut of the shader
+  const char* name;    // in a line an agent reads
+};
+constexpr LookSet kLookSets[] = {
+    {kLooksModern, "bsp.modern", "modern"},
+    {kLooksGl, "bsp.gl", "GL"},
+    {kLooksSoft, "bsp.soft", "software"},
+};
+// The software look's face numbers (bsp.wgsl's fs_ids and fs_ids_over), its set's other two.
+constexpr const char* kIdsEntry = "fs_ids";
+constexpr const char* kIdsOverEntry = "fs_ids_over";
+
+}  // namespace detail::bsp_draw
+
+uint32_t looks_of(WorldLook look) {
+  if (look == WorldLook::gl) return kLooksGl;
+  return look == WorldLook::soft ? kLooksSoft : kLooksModern;
+}
+
+uint32_t looks_for(const Options& options, const Scene& scene) {
+  if (options.mode == Mode::v2) return kLooksModern;
+  return options.software && soft_scene(scene) ? kLooksSoft : kLooksGl;
+}
+
+bool world_looks_made(const BspDraw& d, uint32_t looks) {
+  const uint32_t asked = d.scene != nullptr ? sets_of(looks, *d.scene) : looks & kLooksAll;
+  return (asked & ~d.looks_made) == 0;
+}
+
+bool world_look_made(const BspDraw& d) {
+  const uint32_t set = looks_of(world_look(d));
+  if ((d.looks_made & set) != 0) return true;
+  if ((d.looks_missed & set) == 0) {
+    d.looks_missed |= set;
+    std::string name;
+    for (const LookSet& k : kLookSets)
+      if (k.bit == set) name = k.name;
+    core::output::error(
+        "bsp: a frame is staged for the " + name +
+        " look, whose pipelines this load did not make, so the world is not drawn; next: "
+        "ask create_bsp for the look in force (looks_for), or add it as a load step "
+        "(add_world_looks between gpu::begin_load and gpu::end_load); skill: brush.");
+  }
+  return false;
+}
+
+void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, uint32_t looks) {
+  if (d.scene == nullptr) return;
+  const uint32_t add = sets_of(looks, *d.scene) & ~d.looks_made;
+  if (add == 0) return;
+  // What every one of the world's pipelines shares: the vertex's nine fields, the frame's group
+  // and the map's, the depth written nearer-wins.
+  constexpr struct {
+    uint64_t offset;
+    wgpu::VertexFormat format;
+  } kFields[] = {
+      {0, wgpu::VertexFormat::Float32x3},  {12, wgpu::VertexFormat::Float32x2},
+      {20, wgpu::VertexFormat::Float32x2}, {28, wgpu::VertexFormat::Float32x3},
+      {40, wgpu::VertexFormat::Float32x4}, {56, wgpu::VertexFormat::Uint32},
+      {64, wgpu::VertexFormat::Float32x2}, {72, wgpu::VertexFormat::Uint32},
+      {76, wgpu::VertexFormat::Uint32},
+  };
+  wgpu::VertexAttribute attrs[std::size(kFields)] = {};
+  for (uint32_t i = 0; i < std::size(kFields); ++i) {
+    attrs[i].shaderLocation = i;
+    attrs[i].offset = kFields[i].offset;
+    attrs[i].format = kFields[i].format;
+  }
+  wgpu::VertexBufferLayout vbl{};
+  vbl.arrayStride = sizeof(DrawVertex);
+  vbl.attributeCount = std::size(kFields);
+  vbl.attributes = attrs;
+  const wgpu::PipelineLayout layout = r::make_pipeline_layout(
+      device, "bsp.draw", {r::frame_layout(device, r::kFrameGround), d.trace.layout, d.layout});
+  wgpu::DepthStencilState depth{};
+  depth.format = r::kDepthFormat;
+  depth.depthWriteEnabled = true;
+  depth.depthCompare = wgpu::CompareFunction::Greater;
+
+  for (const LookSet& set : kLookSets) {
+    if ((add & set.bit) == 0) continue;
+    // The set's module: the shader's text pruned to what the set's entries reach, so the GPU's
+    // compiler is handed this look's code and no other's.
+    std::vector<std::string_view> entries;
+    const auto reach = [&entries](std::string_view entry) {
+      if (std::find(entries.begin(), entries.end(), entry) == entries.end())
+        entries.push_back(entry);
+    };
+    for (const WorldEntry& e : world_entries()) {
+      if (looks_of(e.look) != set.bit) continue;
+      reach(e.vertex);
+      reach(e.fragment);
+    }
+    if (set.bit == kLooksSoft) {
+      reach(kIdsEntry);
+      reach(kIdsOverEntry);
+    }
+    const wgpu::ShaderModule module =
+        gpu::create_shader(device, wgsl::bsp, gpu::ShaderCut{{}, entries}, set.module);
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.layout = layout;
+    desc.vertex.module = module;
+    desc.vertex.bufferCount = 1;
+    desc.vertex.buffers = &vbl;
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.primitive.cullMode = wgpu::CullMode::None;
+    // One pipeline: the one another world on this set made under the label, else made now.
+    const auto pipeline = [&](const char* label, const char* vertex, const char* fragment,
+                              std::span<const wgpu::ColorTargetState> targets,
+                              const wgpu::DepthStencilState& pass_depth) {
+      const uint32_t have = pipelines.find(label);
+      if (have != gpu::PipelineSet::kNone) return have;
+      wgpu::FragmentState stage{};
+      stage.module = module;
+      stage.entryPoint = fragment;
+      stage.targetCount = targets.size();
+      stage.targets = targets.data();
+      wgpu::RenderPipelineDescriptor one = desc;
+      one.label = label;
+      one.vertex.entryPoint = vertex;
+      one.depthStencil = &pass_depth;
+      one.fragment = &stage;
+      return pipelines.add_render(device, one);
+    };
+    // The look's pass, and its see-through pass (`over`: blended over the world by the faces'
+    // alpha, the depth tested and kept, the motion and the mask left as the world wrote them).
+    for (const WorldEntry& e : world_entries()) {
+      if (looks_of(e.look) != set.bit) continue;
+      wgpu::ColorTargetState colours[3] = {};
+      colours[0].format = r::kHdrFormat;
+      colours[1].format = r::kMotionFormat;
+      colours[2].format = wgpu::TextureFormat::R8Unorm;
+      wgpu::BlendState blend{};
+      blend.color.srcFactor = wgpu::BlendFactor::SrcAlpha;
+      blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+      blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
+      blend.alpha.dstFactor = wgpu::BlendFactor::One;
+      wgpu::DepthStencilState pass_depth = depth;
+      if (e.over) {
+        colours[0].blend = &blend;
+        colours[1].writeMask = wgpu::ColorWriteMask::None;
+        colours[2].writeMask = wgpu::ColorWriteMask::None;
+        pass_depth.depthWriteEnabled = false;
+      }
+      (e.over ? d.p_liquid : d.p_draw)[size_t(e.look)] =
+          pipeline(e.label, e.vertex, e.fragment, colours, pass_depth);
+    }
+    if (set.bit != kLooksSoft) continue;
+    // The software look's face numbers: the same faces, a number a pixel; then the see-through
+    // faces' numbers with no depth test, the depth left as it is.
+    wgpu::ColorTargetState id_target{};
+    id_target.format = kFaceIdFormat;
+    d.p_ids = pipeline("bsp.ids", "vs_soft", kIdsEntry, {&id_target, 1}, depth);
+    wgpu::DepthStencilState over_depth = depth;
+    over_depth.depthWriteEnabled = wgpu::OptionalBool::False;
+    over_depth.depthCompare = wgpu::CompareFunction::Always;
+    d.p_ids_over = pipeline("bsp.ids.over", "vs_soft", kIdsOverEntry, {&id_target, 1}, over_depth);
+  }
+  d.looks_made |= add;
+  // A lit frame's see-through faces are drawn as painted: the modern look's pass. A scene with
+  // no software look is never staged for it; its slots are the GL look's.
+  d.p_liquid[size_t(WorldLook::lit)] = d.p_liquid[size_t(WorldLook::modern)];
+  if (!soft_scene(*d.scene)) {
+    d.p_draw[size_t(WorldLook::soft)] = d.p_draw[size_t(WorldLook::gl)];
+    d.p_liquid[size_t(WorldLook::soft)] = d.p_liquid[size_t(WorldLook::gl)];
+  }
+}
+
+bool parse_mode(std::string_view word, Mode* out) {
+  if (word == "classic")
+    *out = Mode::classic;
+  else if (word == "v2")
+    *out = Mode::v2;
+  else
+    return false;
+  return true;
+}
+
+namespace detail::bsp_draw {
+
+// A grid of lights over each pool of `kind`'s top, each its share of a glow of `rgb` cd/m^2.
+std::vector<PointLight> pool_lights(const Scene& scene, Kind kind, const double rgb[3]) {
+  std::vector<PointLight> out;
+  for (const LiquidPatch& p : scene.liquids) {
+    if (p.kind != kind) continue;
+    const double w = p.box[2] - p.box[0], d = p.box[3] - p.box[1];
+    // A light every 2.5 m or so, at most 64 a pool.
+    double step = 2.5;
+    while ((std::floor(w / step) + 1) * (std::floor(d / step) + 1) > 64) step *= 1.25;
+    const int nx = std::max(1, int(w / step)), nz = std::max(1, int(d / step));
+    const double cell = (w / nx) * (d / nz) * std::min(1.0, p.area / std::max(w * d, 1e-6));
+    for (int i = 0; i < nx; ++i) {
+      for (int j = 0; j < nz; ++j) {
+        PointLight l;
+        l.pos[0] = p.box[0] + (i + 0.5) * w / nx;
+        l.pos[1] = p.level + 0.25;
+        l.pos[2] = p.box[1] + (j + 0.5) * d / nz;
+        l.physical = true;
+        // A flat glowing patch seen from the side: half its normal intensity, on average.
+        l.value = 0.5 * cell;
+        l.reach = 14;
+        for (int k = 0; k < 3; ++k) l.colour[k] = rgb[k];
+        l.flicker = Flicker::steady;
+        out.push_back(l);
+      }
+    }
+  }
+  return out;
+}
+
+}  // namespace detail::bsp_draw
+
+std::vector<PointLight> lava_lights(const Scene& scene, double core_c, double cover) {
+  // The pool's mean glow: the open melt's share at the core, the crust's at a dull red.
+  const water::Glow melt = water::glow_of(core_c + 273.15, 0.9);
+  const water::Glow crust = water::glow_of(core_c - 380 + 273.15, 0.9);
+  const double m[3] = {melt.colour.r, melt.colour.g, melt.colour.b};
+  const double c[3] = {crust.colour.r, crust.colour.g, crust.colour.b};
+  double rgb[3];
+  for (int k = 0; k < 3; ++k) {
+    rgb[k] = (1 - cover) * melt.luminance * m[k] + cover * crust.luminance * c[k];
+  }
+  return pool_lights(scene, kLava, rgb);
+}
+
+std::vector<PointLight> slime_lights(const Scene& scene, double luminance) {
+  // A sickly green, its luminance carried by the green.
+  const double rgb[3] = {0.35 * luminance, 1.2 * luminance, 0.25 * luminance};
+  return pool_lights(scene, kSlime, rgb);
+}
+
+std::vector<PointLight> portal_lights(const Scene& scene) {
+  std::vector<PointLight> out;
+  uint32_t seed = 0x5eed7e1eu;
+  for (const Portal& p : scene.portals) {
+    PointLight l;
+    for (int k = 0; k < 3; ++k) l.pos[k] = p.centre[k] + 0.8 * p.normal[k];
+    // A classic light's value by the panel's size: a bright lamp's for a doorway's teleporter.
+    l.value = std::clamp(100 * p.area, 200.0, 450.0);
+    l.reach = 9;
+    l.colour[0] = 0.8;
+    l.colour[1] = 0.82;
+    l.colour[2] = 1.0;
+    l.flicker = Flicker::pulse;
+    // Its source is the panel glowing in plain sight: a figure in its way throws a shadow.
+    l.seen = true;
+    l.seed = seed;
+    seed = seed * 1664525u + 1013904223u;
+    out.push_back(l);
+  }
+  return out;
+}
+
+namespace detail::bsp_draw {
+
+// `v` turned by the quaternion `q` (x y z w).
+void turn_by(const float q[4], double v[3]) {
+  const double x = q[0], y = q[1], z = q[2], w = q[3];
+  const double tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]),
+               tz = 2 * (x * v[1] - y * v[0]);
+  const double r[3] = {v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz),
+                       v[2] + w * tz + (x * ty - y * tx)};
+  for (int k = 0; k < 3; ++k) v[k] = r[k];
+}
+
+}  // namespace detail::bsp_draw
+
+void soft_face_mips(BspDraw& d, const r::FrameView& view, const Options& o) {
+  const Scene& s = *d.scene;
+  const double w = o.software_view[0], h = o.software_view[1];
+  const r::CameraMatrices cm = r::camera_matrices(view, w / h);
+  double fwd[3];
+  r::look_dir(view.heading, view.pitch, fwd);
+  // The pixels a map unit spans at a depth of one unit (the view's vertical scale; its pixels are
+  // square).
+  const double scale_px = 0.5 * h / std::tan(0.5 * view.fov_y);
+  for (uint32_t& word : d.soft_mip_words) word &= ~3u;  // the face's number stays
+  std::vector<std::array<double, 3>> poly, next;
+  for (const auto& [first, end, face] : d.soft_faces) {
+    // The face where it stands now (a door's or a lift's moved), from the eye.
+    const GpuMover* mover = nullptr;
+    for (size_t i = 1; i < d.mover_rows.size(); ++i)
+      if (first >= d.mover_rows[i].range[0] && first < d.mover_rows[i].range[1])
+        mover = &d.mover_rows[i];
+    poly.clear();
+    for (uint32_t v = first; v < end; ++v) {
+      double p[3] = {s.vertices[v].pos[0], s.vertices[v].pos[1], s.vertices[v].pos[2]};
+      if (mover != nullptr) {
+        turn_by(mover->rotation, p);
+        for (int k = 0; k < 3; ++k) p[k] += mover->offset[k];
+      }
+      poly.push_back({p[0] - view.eye[0], p[1] - view.eye[1], p[2] - view.eye[2]});
+    }
+    // Clipped to the view's sides and its near plane.
+    for (const float* pl : cm.planes) {
+      next.clear();
+      for (size_t i = 0; i < poly.size(); ++i) {
+        const auto& a = poly[i];
+        const auto& b = poly[(i + 1) % poly.size()];
+        const double da = pl[0] * a[0] + pl[1] * a[1] + pl[2] * a[2] + pl[3];
+        const double db = pl[0] * b[0] + pl[1] * b[1] + pl[2] * b[2] + pl[3];
+        if (da >= 0) next.push_back(a);
+        if ((da >= 0) != (db >= 0)) {
+          const double t = da / (da - db);
+          next.push_back(
+              {a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])});
+        }
+      }
+      poly.swap(next);
+      if (poly.empty()) break;
+    }
+    if (poly.empty()) continue;
+    double near_zi = 0;  // 1 / the nearest depth, in map units
+    for (const auto& p : poly) {
+      const double z = std::max(p[0] * fwd[0] + p[1] * fwd[1] + p[2] * fwd[2], view.near_m);
+      near_zi = std::max(near_zi, kUnitM / z);
+    }
+    // The texture's axes' mean length as the map stores them, in the renderers' steps.
+    const double len = face < s.map.surfaces.size() ? s.map.surfaces[face].axes : 1;
+    const double adjust = len < 0.32 ? 4 : len < 0.49 ? 3 : len < 0.99 ? 2 : 1;
+    const double scale = near_zi * scale_px * adjust;
+    const uint32_t mip = scale >= 1 ? 0 : scale >= 0.4 ? 1 : scale >= 0.2 ? 2 : 3;
+    for (uint32_t v = first; v < end; ++v) d.soft_mip_words[v] |= mip;
+  }
+}
+
+namespace detail::bsp_draw {
+
+// Group 1 over the draw's inputs and its room probe (set_bsp_probe makes it again).
+void make_bsp_group(gpu::Device& device, BspDraw& d) {
+  // `bounce`: binding 13's texture; `faces`: the software look's face numbers (binding 22).
+  const auto make = [&](std::string_view label, const wgpu::TextureView& bounce,
+                        const wgpu::TextureView& faces) {
+    return r::make_group(device, label, d.layout,
+                         {d.uniform,
+                          d.atlas.CreateView(),
+                          d.light.CreateView(),
+                          d.light_sampler,
+                          d.lights,
+                          d.cubes_view,
+                          d.compare,
+                          d.orthos_view,
+                          d.rebake_rgb.CreateView(),
+                          d.rebake_dir.CreateView(),
+                          d.frames,
+                          d.movers,
+                          d.surface.CreateView(),
+                          bounce,
+                          d.cover.CreateView(),
+                          d.grid,
+                          d.caster_cubes_view,
+                          d.sky_box.CreateView(),
+                          d.probe_view,
+                          d.palette_indices.CreateView(),
+                          d.colormap.CreateView(),
+                          d.soft_mips,
+                          faces});
+  };
+  const wgpu::TextureView blank = d.face_ids_blank.CreateView();
+  const wgpu::TextureView faces = d.face_ids_view ? d.face_ids_view : blank;
+  d.group = make("bsp", d.rebake_bounce.CreateView(), faces);
+  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank);
+  if (d.scene_copy_view) d.scene_group = make("bsp.scene", d.scene_copy_view, faces);
+}
+
+}  // namespace detail::bsp_draw
+
+}  // namespace ge::brush::app

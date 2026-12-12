@@ -646,6 +646,7 @@ void run(gl::Lab& lab) {
   cl::FxFrame fx;
   se::Hud hud = se::make_hud();
   const double t = 3.25;
+  const int settle = static_cast<int>(lab.arg_num("settle"));
   ge::render::FrameView view = cl::demo_view(ds, ge::camera::FirstPersonRow{}.fov_y, t);
   // The effects run up to the picture's moment, so the arrival's flash has faded as in the window.
   for (int k = 0; k <= 234; k++)
@@ -662,7 +663,7 @@ void run(gl::Lab& lab) {
       problems++;
       lab.fail(std::string(id) + ": " + p, "Fix the page's classic layout. Skill: ui.");
     }
-    for (int k = 0; k < 40; k++) {  // the eye's adaptation settles, as in the window
+    for (int k = 0; k < settle; k++) {  // the eye's adaptation settles, as in the window
       view.frame++;
       cl::draw_world(*device, *world, view, fx, nullptr, 0, {}, out.view);
     }
@@ -701,10 +702,11 @@ const gl::LabSpec kSpec{
       "the recording played behind the menu; title: the first the title plays (a mod's own "
       "quake.rc list first); none: the title's dark, on the CPU"},
      {"frame", "400", "the recording's frame the pictures are taken on"},
+     {"settle", "40", "frames drawn before each picture while the eye's adaptation settles"},
      {"pictures", "",
       "a classic-enhance cache folder: the menu's, the console's and the bar's pictures "
       "enhanced from it (scr_upscale); empty: the pack's own"}},
-    "--size=640,400 --frame=120",
+    "--size=320,200 --frame=120 --settle=2",
     run,
 };
 GE_LAB(kSpec);

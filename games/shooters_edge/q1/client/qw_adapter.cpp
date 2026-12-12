@@ -41,6 +41,7 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/search.hpp"
 
@@ -158,7 +159,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
 }
 
 const shooters_edge::menu::MenuTable& menu(const GameAdapter&) {
-  return shooters_edge::menu::classic_menu();
+  return shooters_edge::menu::q1_menu();
 }
 
 ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhance,

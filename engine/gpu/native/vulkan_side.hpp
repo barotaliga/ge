@@ -4,15 +4,18 @@
 // image: the side path allocates it with exportable memory, draws into it, and hands it over;
 // Dawn imports the memory (`share`) and reads it like any texture, with no copy.
 //
-// The hand-over waits on the side path's queue to go idle (no semaphore crosses yet), so the
-// image is whole before Dawn's first use. Dawn's own Vulkan backend needs exportable semaphores to
-// submit work on an imported image: a driver without them (lavapipe, the container's software
-// Vulkan) imports and begins access but loses the device on the first submit, so `can_share`
-// answers false there and the caller keeps the Dawn-only path.
+// THE EXCHANGE, each frame: the side path draws, `share` hands the image to Dawn (its release
+// signals a semaphore Dawn imports as a shared fence and waits on), Dawn's frame reads it,
+// `give_back` ends Dawn's access (its fences imported as semaphores the side path's next submit
+// waits on). The side path's own submits still wait for its queue to go idle. Dawn's own Vulkan
+// backend needs exportable semaphores to submit work on an imported image: a driver without them
+// (lavapipe, the container's software Vulkan) imports and begins access but loses the device on the
+// first submit, so `can_share` answers false there and the caller keeps the Dawn-only path.
 //
 // ge:summary Native Vulkan device beside Dawn: images it draws, shared with Dawn's frame
 // ge:keywords gpu native-side-path vulkan shared-image external-memory opaque-fd vulkan_side
 // ge:keywords shared-texture-memory import begin-access clear read-back mesh-pipeline draw_mesh
+// ge:keywords shared-fence semaphore give_back end-access per-frame-exchange
 // ge:skill gpu
 // ge:test tests/gpu_vulkan_side_test.cpp
 #pragma once
@@ -68,9 +71,15 @@ class VulkanSide {
   // that the native half drew what it was told, before any sharing.
   bool read_back(ImageId image, std::vector<uint8_t>* rgba, std::string* why);
 
-  // The image as a Dawn texture over the same memory, access begun, ready to sample or copy.
-  // A null texture with `why` when Dawn refuses the import.
+  // The image handed to Dawn: a Dawn texture over the same memory (imported at the first share,
+  // the same texture after), access begun, ready to sample or copy. Where both sides have shared
+  // semaphores the hand-over is fenced: the side path's release signals a semaphore Dawn imports
+  // as a shared fence and waits on. A null texture with `why` when Dawn refuses it.
   wgpu::Texture share(ImageId image, Device& dawn, std::string* why);
+  // The image back from Dawn (its access ended) for the side path to draw again, the next frame's
+  // half of the exchange: Dawn's end-of-access fences become semaphores the side path's next
+  // submit on the image waits on; a fence it cannot import is waited out on Dawn's queue instead.
+  bool give_back(ImageId image, Device& dawn, std::string* why);
 
   struct Impl;
 
