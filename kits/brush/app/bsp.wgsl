@@ -1614,8 +1614,10 @@ fn room_traced(world: vec3f, n: vec3f, rel: vec3f, r: vec3f) -> vec4f {
   let dims = vec2f(textureDimensions(mirror_last));
   let m = mirror_at(p);
   if (dims.x >= 2.0 && m.w > 0.0 && all(m.xy >= vec2f(0.0)) && all(m.xy <= vec2f(1.0))) {
-    let seen = textureLoad(mirror_last, vec2i(clamp(m.xy, vec2f(0.0), vec2f(0.9999)) * dims), 0).a;
-    if (seen > 0.0 && abs(seen - m.z) < max(0.1, kReflectSeen * m.z)) {
+    let last = textureLoad(mirror_last, vec2i(clamp(m.xy, vec2f(0.0), vec2f(0.9999)) * dims), 0);
+    // The eye saw that very spot last frame (its depth agrees): its colour as drawn then.
+    if (last.a > 0.0 && abs(last.a - m.z) < max(0.1, kReflectSeen * m.z)) {
+      return vec4f(last.rgb, 1.0);
     }
   }
   if (textureDimensions(room_probe).x < 2u) {

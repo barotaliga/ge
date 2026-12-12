@@ -1,6 +1,6 @@
 // OUR TV FOR QUAKE II, END TO END (docs/tv.md § Quake II's TV): a watcher of ours joins a
 // server of Quake II (ours or an unmodified one) as a spectator; its recording is broadcast as a
-// replay file version 2 (q2/client/q2_tv.hpp) into a TV node (engine/tv/node.hpp), which holds
+// replay file version 2 (q2/net/q2_tv.hpp) into a TV node (engine/tv/node.hpp), which holds
 // it back by the delay; the node's stream is read back into the recording's blocks and served by
 // Quake II face (q2_tv_face.hpp) to unmodified clients of Quake II on the relay's port.
 //
@@ -24,8 +24,8 @@
 
 #include "net/transport.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q2/client/q2_tv.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_tv.hpp"
 #include "shooters_edge/q2/net/q2_tv_face.hpp"
 #include "tv/node.hpp"
 
