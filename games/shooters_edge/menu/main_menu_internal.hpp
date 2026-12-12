@@ -1,0 +1,43 @@
+// What the main menu's files share and nothing else reads: how a row's setting is named and read,
+// which rows show, the figure book, and the host page's and typed rows' helpers (main_menu.cpp,
+// main_menu_events.cpp).
+//
+// ge:summary The main menu's helpers its refresh and its events share: a row's cvar, bits, shown,
+// ge:summary typed rows
+// ge:keywords menu main-menu internal cvar_of bits_of shown typed-setting tie-levels fill-maps
+// ge:skill ui console
+// ge:test tests/shooters_edge_menu_test.cpp
+#pragma once
+
+#include <string_view>
+
+#include "console/console.hpp"
+#include "shooters_edge/menu/figures.hpp"
+#include "shooters_edge/menu/main_menu.hpp"
+#include "ui/menu.hpp"
+
+namespace shooters_edge::menu::detail::main_menu {
+
+// The cvar a setting reads and writes: its id, or for a bit of a number the number's (`needs`).
+std::string_view cvar_of(const Entry& e);
+// The bits from `Entry::bit` a row of a number holds.
+long bits_of(const Entry& e);
+// A row the build and the console both have.
+bool shown(const Entry& e, const Host& host);
+// The book the game's table reads its figures by.
+const FigureBook& book_of(const Host& host);
+// The host page's EPISODE and LEVEL kept with its MAP row.
+void tie_levels(ge::ui::Page& page, const Host& host, std::string_view from);
+// The host page's MAP row filled.
+void fill_maps(const ge::ui::Page& page, ge::ui::Item& it, const Host& host);
+// The QUALITY row's level.
+void quality_row(const Entry& e, ge::ui::Item& it, const Host& host);
+// A setting typed in place on its page.
+bool typed_setting(const Entry& e);
+// A typed setting's words written to it.
+void write_typed(const Entry& e, const ge::ui::Item& it, const Host& host,
+                 ge::console::Console& con);
+// Every typed setting of `page` read again, or written.
+void typed_rows(ge::ui::Menu& menu, std::string_view page, const Host& host, bool write);
+
+}  // namespace shooters_edge::menu::detail::main_menu
