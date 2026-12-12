@@ -52,6 +52,7 @@
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/client/render_words.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_live.hpp"
@@ -70,6 +71,7 @@
 #include "shooters_edge/menu/scoreboard.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/view/hand.hpp"
+#include "ui/console_keys.hpp"
 #include "viewmodel/held.hpp"
 
 namespace shooters_edge::client::detail::main_window {
@@ -92,6 +94,29 @@ struct Tell {
   std::function<void(const std::string&, double, bool)> f;
   void operator()(const std::string& line, double at, bool chat = false) const {
     f(line, at, chat);
+  }
+};
+
+struct ForgetSeen {
+  std::function<void()> f;
+  void operator()() const { f(); }
+};
+
+struct HearHere {
+  std::function<void(double)> f;
+  void operator()(double a0) const { f(a0); }
+};
+
+struct LoadListenWorld {
+  std::function<void(double)> f;
+  void operator()(double a0) const { f(a0); }
+};
+
+struct TitleFrame {
+  std::function<void(double, double, std::basic_string_view<char>, double, bool, bool)> f;
+  void operator()(double a0, double a1, std::basic_string_view<char> a2, double a3, bool a4 = false,
+                  bool a5 = false) const {
+    f(a0, a1, a2, a3, a4, a5);
   }
 };
 
@@ -176,6 +201,21 @@ struct MainRun {
   Timedemo& bench;
   bool& attract_waits;
   Args& args;
+  uint64_t& centred;
+  ge::ui::ConsoleKeys& con_keys;
+  ge::shooter::PitchDrift& drift;
+  shooters_edge::client::FxFrame& fx;
+  shooters_edge::client::FxState& fx_state;
+  double& game_paused;
+  shooters_edge::client::Listen& listen;
+  shooters_edge::client::LoadLine& load_line;
+  shooters_edge::client::MapLoad& loader;
+  shooters_edge::menu::Host& menu_host;
+  bool& on_title;
+  uint64_t& printed;
+  shooters_edge::client::ListenRecorder& recorder;
+  shooters_edge::client::UserInfo& user_info;
+  bool& world_current;
 
   RebuildWorld rebuild_world;
   EndBench end_bench;
@@ -191,6 +231,10 @@ struct MainRun {
       behind_movers;
   std::function<void(GameScreen&, const shooters_edge::hud::Status&)> bar_chat_lines;
   std::function<wgpu::TextureView()> acquire_frame;
+  ForgetSeen forget_seen;
+  HearHere hear_here;
+  LoadListenWorld load_listen_world;
+  TitleFrame title_frame;
 };
 
 // One frame's own values, made at the top of the loop.
@@ -202,11 +246,22 @@ struct FrameNow {
   bool drawn_remote = false;
 };
 
-// How a stage leaves the frame: on to the next one, or the window closes (run_main returns 1).
-enum class FrameEnd { next, quit };
+// How a stage leaves the frame: the frame goes on past it, the next frame starts, or the window
+// closes (run_main returns 1; `fail`: 2, a campaign's map that did not start).
+enum class FrameEnd { on, next, quit, fail };
 
 // A demo, a broadcast or a joined game drawn this frame (main_watch.cpp): its frames read and
 // stepped, the world made for its level, the eyes, the world and the overlay drawn and presented.
 FrameEnd watch_frame(MainRun& r, const FrameNow& f);
+
+// OwnFrame: the frame's own values own_frame reads and changes, by reference.
+struct OwnFrame {
+  const ge::input::InputState& played;
+  const bool& playing;
+  const double& t;
+  const double& wall;
+  const bool& was_open;
+};
+FrameEnd own_frame(MainRun& r, const OwnFrame& f);
 
 }  // namespace shooters_edge::client::detail::main_window
