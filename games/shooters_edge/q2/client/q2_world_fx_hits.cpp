@@ -8,6 +8,7 @@
 // ge:keywords q2_blast_says blast-says te_railtrail cl_railtrail_type cl_disable_particles monster-cable monster-flash
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q2_pack_fx_test.cpp
+#include <algorithm>
 #include <cmath>
 
 #include "core/num.hpp"
@@ -215,6 +216,50 @@ double q2_blast_age_of(const FxState& s, double age) {
 // cl_muzzlelight_time stretches a gun flash's light's fade.
 double q2_muzzle_age_of(const FxState& s, double age) {
   return ge::classic::q2_muzzle_age(s.on.q2, age);
+}
+
+bool q2_flight(FlightStage stage, const FxScene& l, FxState& s, const Missile& m,
+               const double from[3], const double to[3], double /*t*/, FxFrame& out) {
+  switch (stage) {
+    case FlightStage::cut: {
+      // cl_disable_particles: a grenade's (2), a rocket's (8) or a blaster bolt's (32) trail.
+      const int np = s.on.q2.no_particles;
+      return (m.grenade && (np & 2) != 0) || (m.rocket && !m.grenade && (np & 8) != 0) ||
+             (m.streak && (np & 32) != 0);
+    }
+    case FlightStage::bolt:  // with our weapons the blaster's orange specks
+      if (!l.q2_arms || !m.streak) return false;
+      fx::q2_bolt_trail(from, to, s.seed++, s.palette, &out.births);
+      return true;
+    case FlightStage::rocket: {  // with our weapons thinning smoke, a rocket's fire beside it
+      if (!l.q2_arms) return false;
+      auto [it, fresh] = s.q2_trails.try_emplace(m.entity, fx::kSqTrailStart);
+      fx::q2_trail(from, to, fx::Q2Trail::smoke, it->second, s.seed++, s.palette, &out.births);
+      if (!m.grenade) fx::q2_rocket_fire(from, to, s.seed++, s.palette, &out.births);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool q2_piece_trail(FxState& s, const Placed& m, const double from[3], const double to[3],
+                    int& count, FxFrame& out) {
+  if (!m.bleeds) return false;
+  fx::q2_trail(from, to, m.green_blood ? fx::Q2Trail::green_blood : fx::Q2Trail::blood, count,
+               s.seed++, s.palette, &out.births);
+  return true;
+}
+
+void q2_scene_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
+  // The flies round a corpse, a cycle from when they are first seen; thrown every frame.
+  for (const Placed& m : l.models) {
+    if (!m.flies) continue;
+    auto [it, fresh] = s.flies_from.try_emplace(m.entity, t);
+    if (t >= it->second + fx::kSqFliesCycleS) it->second = t;  // a cycle ended: another starts
+    const ge::camera::Vec3 v = engine_point(m.origin);
+    const double at[3] = {v.x, v.y, v.z};
+    fx::q2_flies(at, t, t - it->second, std::clamp(dt, 1.0 / 240, 0.1), s.palette, &out.births);
+  }
 }
 
 bool q2_effect(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out) {

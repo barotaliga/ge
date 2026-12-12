@@ -55,6 +55,13 @@ void q2_blast_says(const FxState& s, const FxScene& l, int code, BlastSays& out)
 void q2_lights_say(const FxState& s, LightsSay& out);
 double q2_blast_age_of(const FxState& s, double age);
 double q2_muzzle_age_of(const FxState& s, double age);
+// Its missiles' own: cl_disable_particles's trails cut, the blaster's specks and the thinning smoke
+// with our weapons; a bleeding piece's own reds; the flies round a corpse.
+bool q2_flight(FlightStage stage, const FxScene& l, FxState& s, const Missile& m,
+               const double from[3], const double to[3], double t, FxFrame& out);
+bool q2_piece_trail(FxState& s, const Placed& m, const double from[3], const double to[3],
+                    int& count, FxFrame& out);
+void q2_scene_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
 void q2_laser(FxState& s, const Effect& e, double t);
 // Ground Zero's: a tesla's bolt or a heat beam held by its source (false for any other effect),
 // and a point effect by our rules' name (q2_temp_fx.hpp's kQ2PackTes; false for any other).

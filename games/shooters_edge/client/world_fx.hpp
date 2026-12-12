@@ -719,6 +719,13 @@ struct LightsSay {
   bool gun_light = true, muzzle_fire = true, stepped = false;
 };
 
+// The places in step_fx_flights where a game module's own branch is asked of a missile.
+enum class FlightStage : uint8_t {
+  cut,     // before its trail: true leaves the trail's specks out (the game's switch says so)
+  bolt,    // a bolt's stretch with the trails off: the game's own specks
+  rocket,  // a rocket's or a grenade's stretch with the trails off: the game's own smoke
+};
+
 struct FxModule {
   const char* id;  // the game module's id ("q2"), its client module's (client_module.hpp)
   void (*named_fx)(FxState& s, const Effect& e, const double p[3], bool dust, double t,
@@ -752,6 +759,16 @@ struct FxModule {
   void (*lights_say)(const FxState& s, LightsSay& out);
   double (*blast_age)(const FxState& s, double age);
   double (*muzzle_age)(const FxState& s, double age);
+  // Its own branch of the missiles' loop at `stage` (FlightStage) for `m` over `from`..`to` (engine
+  // m; null at `cut`): true when it threw it.
+  bool (*flight)(FlightStage stage, const FxScene& l, FxState& s, const Missile& m,
+                 const double from[3], const double to[3], double t, FxFrame& out);
+  // A piece of a body `m` bleeding over `from`..`to` in its own way (`count`: its trail's thinning
+  // so far): false where the shared blood trail draws it.
+  bool (*piece_trail)(FxState& s, const Placed& m, const double from[3], const double to[3],
+                      int& count, FxFrame& out);
+  // What it throws round the scene's models every frame (after `sustains`).
+  void (*scene_fx)(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
   bool own_arrivals = false;  // its game throws its arrivals' bursts (no warp fog of ours)
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it
