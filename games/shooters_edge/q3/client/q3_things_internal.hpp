@@ -169,6 +169,8 @@ class Q3Things final : public WorldThings {
   ba::MeshRoom room() const override { return room_; }
   ThingsDrawn frame(const ThingsFrame& frame) override;
   bool stood_in() const override { return stood_in_; }
+  void list_models(std::vector<ThingRow>& out) const override;
+  void list_skins(std::vector<ThingRow>& out) const override;
 
  private:
   struct Shells {

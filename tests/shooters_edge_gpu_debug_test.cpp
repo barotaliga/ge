@@ -52,3 +52,15 @@ TEST(before_any_level_is_drawn_the_notes_say_so_and_place_nothing) {
   CHECK(said);
   CHECK(!placed);
 }
+
+TEST(gfxinfo_names_the_card_the_mode_and_the_pictures_settings) {
+  ge::console::Cvars cvars;
+  cvars.add({.name = "vid_fullscreen", .fallback = "1"});
+  cvars.add({.name = "r_picmip", .fallback = "1"});
+  cl::GfxCard card{"llvmpipe", "Mesa 25", "vulkan", true, 0x10005, 0};
+  const std::vector<std::string> lines = cl::gfx_info_lines(&card, 640, 480, cvars);
+  CHECK(lines.size() == 6);
+  CHECK(lines[0] == "CARD: llvmpipe" && lines[2] == "DRIVEN BY: vulkan (in software)");
+  CHECK(lines[4] == "MODE: 640 x 480, full screen" && lines[5] == "r_picmip: 1");
+  CHECK(cl::gfx_info_lines(nullptr, 1, 1, cvars)[0].starts_with("No graphics card"));
+}

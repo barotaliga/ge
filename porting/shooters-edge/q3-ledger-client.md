@@ -276,17 +276,17 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cmd.imagelist | `imagelist` | Lists every texture loaded with its size and format | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cmd.shaderlist | `shaderlist` | Lists every shader loaded | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cmd.skinlist | `skinlist` | Lists every skin loaded and its surfaces | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cmd.modellist | `modellist` | Lists every model loaded with its size | missing | lift to the engine: row M85 (clean room); rank 3: none with this game loaded |
+| cmd.imagelist | `imagelist` | Lists every texture loaded with its size and format | done | engine/render/debug_views.hpp add_asset_list_commands over the window's world (client/world_draw_build.cpp world_asset_lists): the map's pictures, their sizes and bytes |
+| cmd.shaderlist | `shaderlist` | Lists every shader loaded | done | the same lists: the map's materials and their stages (client/world_materials.cpp materials_list) |
+| cmd.skinlist | `skinlist` | Lists every skin loaded and its surfaces | done | the same lists: each figure's skins and their surfaces (q3/client/q3_things_lists.cpp) |
+| cmd.modellist | `modellist` | Lists every model loaded with its size | done | the same lists: the figures, items and weapons read (q3/client/q3_things_lists.cpp) |
 | cmd.modelist | `modelist` | Lists the video modes | done | prints the game's table, `Mode  N: WxH` (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cmd.screenshot | `screenshot` | Writes the frame as `screenshots/shotNNNN.tga`, the first free number, and says `Wrote <file>` | done | `engine/capture/screenshot.cpp` (our own names and format, `scr_format`; the file is said when written) |
 | cmd.screenshot.name | `screenshot <name>` | Writes `screenshots/<name>.tga` | done | `engine/capture/screenshot.cpp` |
 | cmd.screenshot.silent | `screenshot silent` | The numbered file, nothing printed (used by the frame-by-frame capture) | done | `engine/capture/screenshot.cpp` (`screenshot silent [name]`: the file written, no line), the window's `screenshot` (`games/shooters_edge/client/main.cpp`) |
 | cmd.screenshot.levelshot | `screenshot levelshot` | Writes a small picture of the view as `levelshots/<map>.tga`, the picture a map's menu row shows | done | `games/shooters_edge/q3/client/q3_game_screen.cpp`: the server's `clientLevelShot` (its `levelshot` cheat) takes the next frame as `levelshots/<map>.jpg` (`levelshot <map>`, `games/shooters_edge/client/main.cpp`, engine/capture's `request_levelshot`), only from the server this window runs; the HUD is left off that frame. The menus read `.tga` then `.jpg` (`q3/menu/q3_look_internal.hpp`). A typed `levelshot` asks the server (`q3/client/q3_cvars_speed.cpp`) |
 | cmd.screenshotjpeg | `screenshotJPEG [name, silent or levelshot]` | The same as a JPEG, `shotNNNN.jpg` | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `screenshotjpg` (the words `silent` and `levelshot` are the rows above) |
-| cmd.gfxinfo | `gfxinfo` | Prints the card (`GL_VENDOR`, `GL_RENDERER`, `GL_VERSION`, `GL_EXTENSIONS`), the pixel format, the `MODE`, the `GAMMA`, the `CPU` and each texture setting | missing | rank 3: none by this name; ours has `gpustats` and `vid_displays` |
+| cmd.gfxinfo | `gfxinfo` | Prints the card (`GL_VENDOR`, `GL_RENDERER`, `GL_VERSION`, `GL_EXTENSIONS`), the pixel format, the `MODE`, the `GAMMA`, the `CPU` and each texture setting | done | client/gpu_debug.cpp gfx_info_lines: the card, its driver and API, the mode, the picture's settings (main_setup.cpp) |
 
 ## Sound settings and commands
 
