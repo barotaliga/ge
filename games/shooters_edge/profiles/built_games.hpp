@@ -5,7 +5,7 @@
 // (client/main.cpp, client/install_search.hpp), so it can be dropped into the game's folder.
 //
 // ge:summary The games this build plays (SE_GAMES), and whether it is one game's own client
-// ge:keywords se_games built-games one-game single-game select-game dropped-in game-folder
+// ge:keywords se_games se_built built-games one-game single-game select-game dropped-in game-folder
 // ge:skill shooter
 // ge:test tests/shooters_edge_built_games_test.cpp
 #pragma once
@@ -14,6 +14,15 @@
 
 #ifndef SE_BUILT_GAMES
 #define SE_BUILT_GAMES "q1,q2,q3"
+#endif
+
+// SE_BUILT_Q1, SE_BUILT_Q2, SE_BUILT_Q3: 1 when that game's defs/ are in this build, 0 when not
+// (ge_classic sets them; every one is 1 while SE_GAMES_STRICT is off). A remix row of a game, and
+// whatever reads that game's defs from shared code, sits under `#if SE_BUILT_<ID>`, so a build
+// without the game carries no remix of it.
+#if !defined(SE_BUILT_Q1) || !defined(SE_BUILT_Q2) || !defined(SE_BUILT_Q3)
+#error \
+    "SE_BUILT_Q1/Q2/Q3 unset: link ge_classic, which sets them (games/shooters_edge/classic/CMakeLists.txt)"
 #endif
 
 namespace shooters_edge::profiles {
