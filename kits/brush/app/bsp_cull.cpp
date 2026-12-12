@@ -42,6 +42,8 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
                      const wgpu::Buffer& src, const wgpu::BindGroupLayout& frame) {
   // Which surfaces are the world's own (model 0): the rest are the brush models'.
   const Map& m = scene.map;
+  c.into_water.clear();  // a new map's own, made when first asked
+  c.into_water_made = false;
   std::vector<uint8_t> own(m.surfaces.size(), 0);
   std::vector<uint32_t> model_of(m.surfaces.size(), 0);
   if (!m.models.empty()) {
@@ -137,16 +139,22 @@ void create_bsp_cull_targets(gpu::Device& device, BspCull& c, const r::FrameTarg
 }
 
 void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const double eye[3],
-                      bool pyramid, bool pvs, std::span<const uint8_t> areas) {
+                      bool pyramid, bool pvs, std::span<const uint8_t> areas, bool into_water) {
   // The eye in the file's units (brush/map.hpp's `to_engine`, undone).
   const float p[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
   const Map& m = scene.map;
   c.eye_leaf = m.leaves.empty() ? 0 : leaf_at(m, p);
-  if (m.leaves.empty() || (!pvs && areas.empty()))
+  if (m.leaves.empty() || (!pvs && areas.empty())) {
     c.seen.assign(m.surfaces.size(), 1);
-  else
-    potentially_visible(m, pvs ? c.eye_leaf : ~0u, &c.seen, areas,
-                        pvs ? second_view_leaf(m, p, c.eye_leaf) : ~0u);
+  } else {
+    if (into_water && pvs && !c.into_water_made) {
+      see_into_water(m, &c.into_water);
+      c.into_water_made = true;
+    }
+    potentially_visible(
+        m, pvs ? c.eye_leaf : ~0u, &c.seen, areas, pvs ? second_view_leaf(m, p, c.eye_leaf) : ~0u,
+        into_water ? std::span<const uint8_t>(c.into_water) : std::span<const uint8_t>{});
+  }
   std::fill(c.bits.begin(), c.bits.end(), 0u);
   c.in_set = 0;
   for (uint32_t i = 0; i < c.chunks; ++i) {
