@@ -241,10 +241,14 @@ std::string clipboard_text() {
   return out;
 }
 
-void set_clipboard_text(const std::string& text) {
-  if (!SDL_SetClipboardText(text.c_str()))
+bool set_clipboard_text(std::string_view text) {
+  if (SDL_WasInit(SDL_INIT_VIDEO) == 0) return false;  // no window owns a clipboard here
+  if (!SDL_SetClipboardText(std::string(text).c_str())) {
     out::warn(std::string("platform: the text was not put on the clipboard (") + SDL_GetError() +
               "); skill: platform.");
+    return false;
+  }
+  return true;
 }
 
 namespace {

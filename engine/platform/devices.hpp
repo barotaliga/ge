@@ -50,6 +50,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 
 #include "input/device_db.hpp"
 #include "input/feedback.hpp"
@@ -107,8 +108,11 @@ bool minimised(const Window& window);
 void set_text_input(Window& window, bool on);
 // The system clipboard's text, UTF-8 ("" when it holds none): what a paste into a text field types.
 std::string clipboard_text();
-// `text` (UTF-8) put on the system clipboard: what a copy from a text field gives.
-void set_clipboard_text(const std::string& text);
+// `text` (UTF-8) put on the system clipboard: what a copy from a text field gives, or a console
+// command that hands the player a line to paste (a place, a server's address). False, and
+// nothing printed, when there is no window to own the clipboard (a headless lab or server);
+// false with a warning when the system refused it.
+bool set_clipboard_text(std::string_view text);
 // A PNG picture put on the system clipboard as an image (pasted as a picture, never saved as a
 // file), with `text` (UTF-8, "" none) beside it as the same copy's plain text, so a paste into a
 // field that takes no picture gets the words. The bytes are kept until the clipboard next changes.
