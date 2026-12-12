@@ -104,6 +104,10 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
   higher each time, which Dawn imports once as its shared fence and begins access behind; Dawn's
   end-of-access fences are Metal shared events too, which the side path's next command buffer on
   the image waits on. Mesh pipelines come from MSL source (Metal 3).
+  On Direct3D 12 (`gpu::D3D12Side`) the image is an RGBA8 texture in a shared heap, at rest in the
+  common state; Dawn opens its DXGI shared handle as shared texture memory, behind a shared D3D12
+  fence every side submit signals, and the side path opens Dawn's end-of-access fences by their
+  shared handles and waits on them on its queue before the next submit on the texture.
 - **The native presenter**: when a feature needs the swap chain (Reflex's and Anti-Lag's markers at
   the present, frame generation, HDR's colour space on Vulkan), the native side presents the frame
   Dawn drew into a shared texture, in place of Dawn's surface.
@@ -488,6 +492,12 @@ measures how much of the skier each outside lens sees in the densest wood of see
   that differs pixel to pixel reads one lane's texture for all (measured on lavapipe), so a
   per-pixel choice goes through the material buffer, not the table. A slot never filled or freed
   reads `hasResource` false. Where the tier is missing the arrays above stay the path.
+- **Meshlets** (`render::build_meshlets`, M105l): a mesh cut into clusters of at most 64 vertices
+  and 124 triangles, the unit a mesh shader draws (one workgroup a meshlet) and a cluster cull
+  tests. The cut grows each meshlet from a seed by the neighbour adding the fewest new vertices,
+  nearest its centroid, so meshlets are compact patches (a 32 by 32 grid: 22 meshlets, 93 triangles
+  each on average). Each keeps a bounding sphere and a normal cone (axis, cutoff, apex) that skips it
+  whole when it faces away from the eye (`meshlet_backfacing`).
 - **Virtual textures** (`render::VirtualTexture`, M105h): a texture far larger than memory,
   read through a page table into an atlas of the pages that are in. The texture is cut into pages
   (128 texels a side by default) at every mip down to the one that is a single page; the atlas
@@ -3295,7 +3305,7 @@ any render-graph or scene library, and any shader cross-compiler.
 | Virtual shadow maps | They need a page table, sparse allocation and feedback; the horizon map plus cached cascades plus the figures' atlas give the same sharpness where it is seen, at a fraction of the complexity |
 | Meshlet (cluster) culling | Instances are many and small, so instance-level culling removes the work; clusters would pay off only for large unique meshes, which the game does not have |
 | Screen-space GI or reflections | Snow under open sky is lit by the sun and the sky's irradiance table; the look does not call for them |
-| Async compute | Dawn's API has one queue |
+| Async compute in Dawn | Dawn's API has one queue; the native side path's Vulkan device has its own compute queue instead (M105j) |
 
 Each of these can be revisited when a measurement on this workload shows the current
 technique is the bottleneck. Record the measurement in the PR that does it.
