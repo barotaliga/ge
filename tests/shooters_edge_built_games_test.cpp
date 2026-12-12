@@ -21,3 +21,9 @@ TEST(two_ids_or_none_are_not_one_game) {
 TEST(this_build_says_which) {
   CHECK(pf::one_game_build() == (pf::kBuiltGames.find(',') == std::string_view::npos));
 }
+
+TEST(a_game_is_built_when_the_list_names_it_whole) {
+  CHECK(pf::names_game("q1,q2,q3", "q2") && pf::names_game("q3", "q3"));
+  CHECK(!pf::names_game("q1,q2", "q") && !pf::names_game("q1,q2", "q3"));
+  CHECK(!pf::names_game("", "q1") && !pf::names_game("q1,q2", ""));
+}

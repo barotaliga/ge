@@ -278,6 +278,22 @@ std::vector<const ge::classic::content::MissionPack*> packs_of(
   return out;
 }
 
+std::string first_run_note() {
+  std::vector<std::string_view> names;
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
+    if (plays(p)) names.push_back(p.what);
+  if (names.empty()) return "This build plays no game.";
+  std::string games;
+  for (size_t i = 0; i < names.size(); ++i)
+    games += (i == 0 ? "" : i + 1 == names.size() ? " or " : ", ") + std::string(names[i]);
+  if (names.size() == 1)
+    return games +
+           " was not found on this computer. Choose ADD GAME and pick the folder it is installed "
+           "in.";
+  return "No game was found on this computer. Choose ADD GAME and pick the folder " + games +
+         " is installed in.";
+}
+
 std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::string_view playing,
                                                     const std::string& playing_install,
                                                     std::string_view remixed,

@@ -274,7 +274,8 @@ std::string host_value(const Host& host, std::string_view name);
 // `save1`..`save15` on LOAD and `save1`..`save15` on SAVE; then BACK; a slot activated runs `load
 // <name>` or `save <name>` and closes the menu; an empty slot is dimmed on LOAD); and `controls`
 // (CUSTOMIZE CONTROLS: a row `c<i>` a move of `controls()`, its value the keys bound to it).
-// `select_game` false: no SELECT GAME (one game's own build, profiles/built_games.hpp). A row of
+// `select_game` false: one game's own build (profiles/built_games.hpp), where SELECT GAME's row
+// reads GAME FOLDER (the same page, listing that game alone). A row of
 // the root whose id is `pack_<folder>` (Quake III Arena's TEAM ARENA) is built only when `packs`
 // holds that mission pack's folder: the pack is installed beside the game.
 ge::ui::Menu build_menu(const MenuTable& table = classic_menu(),

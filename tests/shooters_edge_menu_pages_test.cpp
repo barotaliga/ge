@@ -547,3 +547,17 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
   CHECK(w.con.cvars().find("cr_items")->value.empty());
 }
+
+// The first start with no game's files: SELECT GAME open by itself with the window's note, kept
+// until the player picks.
+TEST(the_first_start_opens_select_game_with_its_note) {
+  World w;
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  sm::Host host{.console = &w.con};
+  g.games().set_lister([] { return std::vector<sm::GameRow>{}; });
+  g.show_setup(host, "No game was found.");
+  g.update({}, false, host, 0.016);
+  CHECK(g.open() && g.in_games());
+  CHECK(g.games().note() == "No game was found.");
+}
