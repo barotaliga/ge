@@ -379,7 +379,7 @@ struct FrameNow {
 // How a stage leaves the frame: the frame goes on past it, the next frame starts, or run_main
 // returns `code` (the window closes).
 struct FrameEnd {
-  enum Kind { on, next, exit };
+  enum Kind : std::uint8_t { on, next, exit };
   Kind kind = on;
   int code = 0;
 };
