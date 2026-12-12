@@ -127,7 +127,6 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/hud/art.hpp"
-#include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/status.hpp"

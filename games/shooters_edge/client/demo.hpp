@@ -9,19 +9,19 @@
 // - SINGLE (`.dem`): the single-player protocol (version 15) as a client received it. The file
 //   opens with the music track as text and a newline (`-1\n`, `2\n`), then blocks: i32 length,
 //   three f32 view angles (degrees), the message bytes. One block is one frame. The messages are
-//   the single-player protocol's (demo_single.cpp): `serverinfo` names the map (the first model,
+//   the single-player protocol's (q1_demo_single.cpp): `serverinfo` names the map (the first model,
 //   `maps/<name>.bsp`), `setview` the entity the eye rides, the entity updates move it from its
 //   baseline, `clientdata` carries the view height and the status.
 // - CLIENT (the multiplayer client's recording): records of f32 time, a type byte and its body:
 //   0 a command (the usercmd struct, 24 bytes, or 28 from a client that pads it; detected once,
 //   then three f32 view angles), 1 a packet as received (i32 length, the 8-byte channel header,
-//   the multiplayer protocol's messages, version 28: demo_client.cpp), 2 the sequences (two
+//   the multiplayer protocol's messages, version 28: q1_demo_client.cpp), 2 the sequences (two
 //   i32). A frame ends at each packet. The eye is the recording player's own `playerinfo` origin.
 //   A spectator's recording that tracked a player rides him (`Demo::recorder` says how).
 // - MULTIVIEW (the server's recording of every player, `.mvd`): records of a milliseconds byte, a
 //   type byte (the low 3 bits the kind, the high 5 a player) and a body; the messages are the
 //   multiplayer protocol's as a client that sees everything would get them, the players as the
-//   recorder's own `playerinfo` form (demo_multiview.cpp). A frame ends where the next record's
+//   recorder's own `playerinfo` form (q1_demo_multiview.cpp). A frame ends where the next record's
 //   milliseconds are not 0. The view rides one player (`Demo::track`, the lowest one playing by
 //   default): his origin and his view's angles, his stats, the messages sent to him alone.
 // - QUAKE II (Quake II's client recording, `.dm2`): blocks of an i32 length and one server
@@ -587,6 +587,8 @@ struct DemoModuleBox {
 struct Demo {
   std::vector<uint8_t> bytes;
   DemoModuleBox module_state;  // the format's module's own (null: it keeps none)
+  // The module whose demo_next_last reads it (client_module.hpp; null: a demo_begin one's).
+  const ClientModule* last_reader = nullptr;
   // Opened from a demo series: the series and the entry these bytes are (null: a lone recording).
   std::shared_ptr<const DemoSeries> series;
   size_t series_at = 0;
@@ -716,7 +718,7 @@ struct Demo {
   // When set, Quake II reader lists each block's messages here (cleared at each block): what a
   // relay that passes the blocks on reads them by (q2/net/q2_tv_face.hpp). The multiplayer
   // readers append each message they read (never cleared: the caller clears; offsets within the
-  // packet or record read): what a converter passes on (demo_convert_multiview.cpp).
+  // packet or record read): what a converter passes on (q1_convert_multiview.cpp).
   std::vector<DemoSpan>* spans = nullptr;
   // Every message the Quake II reader began, counted by its id (a frame's player state and entity
   // list too): what a test of a joined client or a recording reads to know each kind arrived.
@@ -749,7 +751,7 @@ enum class DemoRead : uint8_t { frame, end, error };
 // byte offset, the message and the next step in `error` when a message does not read.
 DemoRead next_frame(Demo& d, std::string& error);
 
-// --- shared by the two formats' readers (demo_single.cpp, demo_client.cpp) ---
+// --- shared by the formats' readers (q1/client/q1_demo.hpp, q2/client/q2_demo_dm2.cpp) ---
 
 // A message's bytes, read little-endian. Reading past the end sets `bad` and returns zeros.
 struct DemoMsg {
@@ -761,7 +763,8 @@ struct DemoMsg {
   std::vector<uint32_t>* marks = nullptr;
   // A Quake II stream of protocol 3435 on: its points are int23 (q2_demo_dm2.cpp).
   bool int23 = false;
-  // A single-player stream of protocol 999: its coordinate and angle encodings (demo_single.cpp).
+  // A single-player stream of protocol 999: its coordinate and angle encodings
+  // (q1_demo_single.cpp).
   uint32_t single_flags = 0;
   int u8();
   int i8();
@@ -774,13 +777,20 @@ struct DemoMsg {
   bool done() const { return at >= b.size(); }
 };
 
-// One message stream (a single-player block, a client packet's payload) into `d.state`. False
-// with the reason in `error`.
-bool read_single_messages(Demo& d, DemoMsg& m, std::string& error);
-bool read_client_messages(Demo& d, DemoMsg& m, std::string& error);
-// The multiview format: whether `bytes` opens as one, and its next frame.
+// A multiview record (demo_stream.cpp): its milliseconds, its kind (the low 3 bits of its type) and
+// player (the high 5), a multiple record's player mask, its body's place and size, the next
+// record's place. The readers of the format are Quake's (q1/client/q1_demo.hpp).
+struct MvdRecord {
+  static constexpr int kCommand = 0, kRead = 1, kSet = 2, kMultiple = 3, kSingle = 4, kStats = 5,
+                       kAll = 6;
+  int ms = 0, kind = 0, target = 0;
+  uint32_t mask = 0;
+  size_t body = 0, size = 0, next = 0;
+};
+// The record at `at` into `r`; false when the file ends inside it or a length is not one.
+bool mvd_record_at(std::span<const uint8_t> b, size_t at, MvdRecord& r);
+// Whether `bytes` opens as a multiview recording: a read or all record reaching the server data.
 bool is_multiview(std::span<const uint8_t> bytes);
-DemoRead next_multiview(Demo& d, std::string& error);
 // What reading into a scratch stream left that would otherwise pile up (effects, prints, sounds).
 void q2_scratch_clear(Demo& d);
 inline constexpr size_t kQ2StuffedKept = 256;

@@ -59,7 +59,7 @@ TEST(the_stride_lifts_the_eye_nods_and_rocks_to_each_side) {
 
 TEST(a_blow_kicks_out_in_a_tenth_and_comes_back_over_four_tenths) {
   // From straight ahead of a view looking along +x: 30 x 40/100 = 12, held to 10.
-  const gc::Q3Blow b = gc::q3_blow(0, 0, 30, 100, {}, 1000);
+  const gc::Q3ViewKick b = gc::q3_blow(0, 0, 30, 100, {}, 1000);
   CHECK(b.at_ms == 1000);
   CHECK(near(b.pitch, 10) && near(b.roll, 0));
   gc::Q3ViewFeel still;
@@ -86,9 +86,9 @@ TEST(a_blows_kick_grows_as_health_falls_and_is_held_to_its_bounds) {
   CHECK(near(gc::q3_blow(255, 255, 16, 80, {}, 1).pitch, -8));   // 16 x 40/80
   // From the right of a view looking along +x (yaw 270, byte 191): a roll, all but no pitch; from
   // the left the other way.
-  const gc::Q3Blow right = gc::q3_blow(191, 0, 8, 20, {}, 1);
+  const gc::Q3ViewKick right = gc::q3_blow(191, 0, 8, 20, {}, 1);
   CHECK(right.roll > 7.9f && right.pitch * right.pitch < 0.01f);
-  const gc::Q3Blow left = gc::q3_blow(64, 0, 8, 20, {}, 1);
+  const gc::Q3ViewKick left = gc::q3_blow(64, 0, 8, 20, {}, 1);
   CHECK(left.roll < -7.9f);
 }
 

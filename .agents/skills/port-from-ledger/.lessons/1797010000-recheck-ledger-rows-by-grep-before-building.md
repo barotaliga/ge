@@ -1,7 +1,7 @@
 ---
 title: Grep the tree for a missing row's words before building it; other threads fill rows too
 date: 2026-11-21
-scope: porting/shooters-edge/q1-qw-ledger.md
+scope: porting/shooters-edge/q1-ledger-client.md
 concepts: [ledger, stale-row, parallel-threads, snap, heartbeat, recount]
 ---
 

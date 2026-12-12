@@ -113,8 +113,9 @@ target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_
 # taken out of the libraries their folders glob into, and linked back into those
 # (`shooters_edge_server`, `shooters_edge_classic`); `se_netclient_probe` (net/netclient_probe.cpp)
 # links every built game's client with nothing else, so a client that reaches past its library
-# fails the build. Quake II's client reads the server's stream through its recording reader, so
-# its library waits for the readers to leave the shared client (M93d).
+# fails the build. Quake II's client reads the server's stream as its recording and still reaches
+# into the server's wire, weapon names, the fetches and the voice route, so it has no library yet
+# (docs/goals/M100.md).
 add_library(shooters_edge_netbase STATIC ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
                                          ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
 target_link_libraries(shooters_edge_netbase PUBLIC ge_core ge_net)
@@ -412,6 +413,7 @@ se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
      "/client/(main|main_watch|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_things_lights|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
+list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
 add_library(shooters_edge_client STATIC ${SHOOTERS_EDGE_CLIENT_SOURCES})

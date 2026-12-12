@@ -27,6 +27,7 @@
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/q1/client/q1_demo.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
