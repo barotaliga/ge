@@ -7,6 +7,7 @@
 // ge:test tests/brush_bsp_draw_test.cpp
 #include "brush/app/bsp_draw.hpp"
 
+#include "brush/app/atlas_pages.hpp"
 #include "brush/app/bsp_draw_internal.hpp"
 
 namespace ge::brush::app {
@@ -54,9 +55,19 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   if (!sorted.empty()) device.queue.WriteBuffer(d.indices, 0, sorted.data(), sorted.size() * 4);
 
   const auto sampled = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
-  d.atlas = r::make_texture(device, "bsp.atlas", scene.textures.width, scene.textures.height, 1,
-                            wgpu::TextureFormat::RGBA8UnormSrgb, sampled, scene.textures.mips);
-  upload(device, d.atlas, scene.textures);
+  if (create_atlas_pages(device, d, scene)) {
+    // Streamed (r_virtual_textures): the shader reads the pages; the atlas's binding keeps only
+    // the count of its mips and its height (where the 3D-card mips' rows start: bsp.wgsl's
+    // gl_filtered), so a stand-in as tall and that many levels, a few texels wide.
+    const uint32_t side = 1u << (std::max(scene.textures.mips, 1u) - 1);
+    d.atlas = r::make_texture(device, "bsp.atlas.stand_in", side,
+                              std::max(scene.textures.height, side), 1,
+                              wgpu::TextureFormat::RGBA8UnormSrgb, sampled, scene.textures.mips);
+  } else {
+    d.atlas = r::make_texture(device, "bsp.atlas", scene.textures.width, scene.textures.height, 1,
+                              wgpu::TextureFormat::RGBA8UnormSrgb, sampled, scene.textures.mips);
+    upload(device, d.atlas, scene.textures);
+  }
   d.boxed = scene.box_row > 0;
   d.warp_grid = scene.warp_grid;
   d.warp_reach = scene.warp_reach;

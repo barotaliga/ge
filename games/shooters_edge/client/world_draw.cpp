@@ -786,6 +786,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   {
     GE_ZONE("world.encode");
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+    if (f.has_map) ba::begin_bsp_pages(f.bsp, e);
     gr::encode_particles_sim(f.particles, f.pipelines, f.rec, e);
     gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
@@ -842,12 +843,14 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
       gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
     }
+    if (f.has_map) ba::end_bsp_pages(d, f.bsp, e);
     f.rec.end_frame(e);
     c = e.Finish();
   }
   GE_ZONE("world.submit");
   d.queue.Submit(1, &c);
   f.rec.after_submit(d);
+  if (f.has_map) ba::bsp_pages_submitted(d, f.bsp);
 }
 
 }  // namespace shooters_edge::client

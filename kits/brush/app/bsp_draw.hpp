@@ -56,6 +56,7 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -70,9 +71,11 @@
 #include "brush/app/light_grid.hpp"
 #include "brush/app/light_pick.hpp"
 #include "gpu/device.hpp"
+#include "gpu/frame_gate.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
 #include "render/trace.hpp"
+#include "render/virtual_texture.hpp"
 
 namespace ge::brush::app {
 
@@ -565,6 +568,13 @@ struct BspDraw {
   // Index ranges by kind (draw_data.hpp's `Kind`): first, count.
   uint32_t range[kKinds][2] = {};
   wgpu::Texture atlas, light;
+  // r_virtual_textures (atlas_pages.hpp): asked before create_bsp; `pages` the streamed atlas when
+  // made (then `atlas` is a stand-in of the same mips that nothing reads), `page_mips` its levels
+  // below the file's.
+  bool pages_wanted = false;
+  std::shared_ptr<render::VirtualTexture> pages;
+  std::shared_ptr<const std::vector<std::vector<uint8_t>>> page_mips;
+  gpu::FrameGate page_gate;  // the frames the stream's feedback is still on the GPU for
   wgpu::Texture surface;   // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
   wgpu::Texture cover;     // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
   bool warp_grid = false;  // the liquids' faces are cut on the GL look's ripple grid
@@ -726,6 +736,14 @@ void set_bsp_probe(gpu::Device& device, BspDraw& draw, const wgpu::TextureView* 
 // which otherwise makes an empty one. The figures' capsules go in each frame by prepare_bsp, from
 // the casters' boxes (GpuBsp::ray_bodies).
 void set_bsp_trace(gpu::Device& device, BspDraw& draw, const render::TracePack& pack);
+// r_virtual_textures: the texture atlas streamed through a virtual texture (atlas_pages.hpp), from
+// the next create_bsp.
+void set_bsp_pages(BspDraw& draw, bool on);
+// The stream's frame, when the world has one: `begin` before the world's passes, `end` after
+// them in the same encoder, `submitted` after the submit (prepare_bsp streams the pages asked).
+void begin_bsp_pages(BspDraw& draw, wgpu::CommandEncoder& encoder);
+void end_bsp_pages(gpu::Device& device, BspDraw& draw, wgpu::CommandEncoder& encoder);
+void bsp_pages_submitted(gpu::Device& device, BspDraw& draw);
 void set_dynamic_lights(BspDraw& draw, std::span<const DynamicLight> lights);
 // The areas this frame shows (a version 38 map's, one bit an area: brush/map.hpp's
 // `potentially_visible`); empty, every area. A leaf in an unshown area draws none of its faces.

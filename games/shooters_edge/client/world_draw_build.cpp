@@ -151,6 +151,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     const look::Look in = look::look_of(made);
     const bool pictured = read.materials && in == look::Look::classic;
     ba::set_bsp_trace(d, f.bsp, read.trace);  // r_raytrace's world, before the pipelines
+    ba::set_bsp_pages(f.bsp, made.virtual_textures);  // r_virtual_textures, the same
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
     // r_raytrace's contact shade: r_ao's search walks the same world's rays.

@@ -7,6 +7,7 @@
 // ge:test tests/brush_bsp_draw_test.cpp
 #include "brush/app/bsp_draw.hpp"
 
+#include "brush/app/atlas_pages.hpp"
 #include "brush/app/bsp_draw_internal.hpp"
 
 namespace ge::brush::app {
@@ -142,6 +143,13 @@ void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
 void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, const Options& o) {
   const Scene& s = *d.scene;
   d.options = o;
+  // r_virtual_textures: the pages the last frames read, streamed in before this one draws.
+  if (d.pages) {
+    // At most kPagesInFlight frames on the GPU: a loop no swap chain paces (a lab, headless)
+    // would else queue frames faster than they draw, and their feedback would never come back.
+    d.page_gate.wait(device, kPagesInFlight);
+    d.pages->update(device, kAtlasUploads);
+  }
   d.options.shadowed = std::clamp(o.shadowed, 0, d.cube_slots);
   const bool lights = o.mode == Mode::v2 && o.lighting == Lighting::lights;
   // The figures' shadows on the lightmaps (Options::lightmap_shadows): the map's own lights picked
