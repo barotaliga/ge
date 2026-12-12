@@ -61,6 +61,9 @@ void add_gpustats(console::Console& con, GpuWatch& w);
 // the low-latency mode, ...) and whether it runs on `device`, with the reason when not. `device`
 // must outlive the console; null prints that no GPU is drawing.
 void add_gpu_features(console::Console& con, const gpu::Device* device);
+// Its last line: the window's swap chain format and, with HDR on, SDR white and the headroom
+// ("shown: RGBA16Float (HDR), SDR white 1.00, headroom 16.00").
+std::string shown_line(const gpu::Device::Shown& s);
 
 // gpudebug's "# gpu" notes: the adapter (when `device` is given), then the report.
 std::vector<std::string> gpu_notes(const GpuWatch& w, const gpu::Device* device);
