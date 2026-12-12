@@ -109,6 +109,12 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
       add_q3_target_commands(c, static_cast<Q3GameScreen&>(*s).memory);
     }
   add_q3_roster_commands(c);
+  {
+    Q3GameScreen* screen = nullptr;
+    for (const std::unique_ptr<GameScreen>& s : v.screens)
+      if (s->module == &q3_client_module) screen = &static_cast<Q3GameScreen&>(*s);
+    add_q3_vm_words(c, screen);
+  }
   add_q3_net_cvars(c);
   // The game's demo freeze: 1 holds the demo playing on its frame (our demo_pause), 0 plays on.
   c.cvars().add({.name = "cl_freezeDemo",

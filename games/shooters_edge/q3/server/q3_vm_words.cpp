@@ -126,4 +126,35 @@ std::vector<std::string> q3_vm_profile(std::string_view name, Q3ModuleCore* m, s
   return out;
 }
 
+std::vector<std::string> q3_window_vm_info(const Q3ModuleCore* cgame, const Q3ModuleCore* ui) {
+  std::vector<std::string> out{"Modules in this window:"};
+  const auto one = [&](std::string_view name, const Q3ModuleCore* m, std::string_view ours) {
+    if (m == nullptr) {
+      out.push_back(std::string(name) + ": " + std::string(ours) + ", built in");
+      return;
+    }
+    std::vector<std::string> lines = q3_vm_info(name, m);
+    out.insert(out.end(), lines.begin() + 1, lines.end());  // without its heading
+  };
+  one("cgame", cgame, "our own HUD");
+  one("ui", ui, "our own menus");
+  out.push_back("qagame: runs on the server; vminfo typed on its console lists it.");
+  return out;
+}
+
+std::vector<std::string> q3_window_vm_profile(std::string_view which, Q3ModuleCore* cgame,
+                                              Q3ModuleCore* ui, size_t most) {
+  if (which.empty()) which = cgame != nullptr || ui == nullptr ? "cgame" : "ui";
+  if (which == "cgame" || which == "ui") {
+    Q3ModuleCore* m = which == "cgame" ? cgame : ui;
+    if (m != nullptr) return q3_vm_profile(which, m, most);
+    return {"Our own " + std::string(which == "cgame" ? "HUD" : "menus") +
+            " play here, so there is no module to profile. A mod's vm/" + std::string(which) +
+            ".qvm can be."};
+  }
+  return {
+      "vmprofile [cgame|ui]: profiles the mod's client game or its menus. The game module is "
+      "profiled on the server's console."};
+}
+
 }  // namespace shooters_edge::server

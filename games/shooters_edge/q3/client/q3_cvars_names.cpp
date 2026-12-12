@@ -107,6 +107,10 @@ void add_q3_config_names(con::Console& c) {
            .values = "0.001..100: that speed, higher turns faster (5 the default)",
            .overlap = con::Overlap::same,
            .related = "m_yaw m_pitch m_accel +zoom"});
+  // The mouse's move without looking, in the game's own unit: a 127th of a held key's full speed
+  // each step the mouse reports (times the sensitivity), written to the move's own setting in its
+  // unit (a held key's speed). The game's meaning under the name while it is loaded.
+  add_q3_mouse_moves(v);
   // A line at the top of the screen stays the game's three seconds.
   if (v.find("con_notify_time") != nullptr)
     v.add({.name = "con_notify_time",
@@ -318,6 +322,41 @@ void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory) {
         if (to < 0) return;
         k.execute("gc " + std::to_string(to) + " " + std::to_string(std::atoi(a[1].c_str())));
       });
+}
+
+void add_q3_mouse_moves(con::Cvars& v) {
+  struct Move {
+    const char* name;
+    const char* help;
+    const char* values;
+  };
+  static constexpr Move kMoves[] = {
+      {"m_forward",
+       "How far the mouse's up and down moves you when it does not look (freelook 0, +mlook not "
+       "held).",
+       "-10..10: a 127th of a full key's speed a step at sensitivity 1 (0.25 the default)"},
+      {"m_side",
+       "How far the mouse's sideways moves sidestep you when they do (+strafe held, or "
+       "lookstrafe with +mlook).",
+       "-10..10: a 127th of a full key's speed a step at sensitivity 1 (0.25 the default)"}};
+  for (const Move& m : kMoves) {
+    const con::Cvar* earlier = v.find(m.name);
+    double* const* field = earlier != nullptr ? std::get_if<double*>(&earlier->target) : nullptr;
+    if (field == nullptr || *field == nullptr) continue;  // no move reads it here
+    double* const into = *field;
+    v.add({.name = m.name,
+           .fallback = "0.25",
+           .flags = con::kArchive,
+           .help = m.help,
+           .min = -10,
+           .max = 10,
+           .values = m.values,
+           .overlap = con::Overlap::own,
+           .related = "sensitivity freelook +strafe"});
+    const auto write = [into](const con::Cvar& cv) { *into = cv.number * kQ3MouseMoveScale; };
+    v.on_change(m.name, write);
+    if (const con::Cvar* now = v.find(m.name)) write(*now);
+  }
 }
 
 void add_q3_roster_commands(con::Console& c) {

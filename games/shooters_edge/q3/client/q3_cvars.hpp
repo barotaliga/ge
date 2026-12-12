@@ -43,6 +43,9 @@ void add_q3_target_commands(ge::console::Console& c, const Q3HudMemory& memory);
 // bot away through the server this machine started (`hostline clientkick <slot>`), `teamorder <who>
 // <order>` says an order in team chat as the bots understand it.
 void add_q3_roster_commands(ge::console::Console& c);
+// vminfo and vmprofile over the modules the window hosts (q3_vm_window.cpp); `screen` the game's
+// screen whose mod client game they read (null: none).
+void add_q3_vm_words(ge::console::Console& c, Q3GameScreen* screen);
 
 // The effect switches on `v`, bound to `on` (shooters_edge/classic/app/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);

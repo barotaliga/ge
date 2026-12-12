@@ -47,6 +47,9 @@ struct Menus {
   std::vector<std::string> sounds;  // started and not yet taken: names in the sound folder
 };
 
+// The menus started last, while they live (vminfo and vmprofile read their module).
+std::weak_ptr<Menus> running;
+
 void say(Menus& m, const std::string& line) { m.console->print(line); }
 
 // What the module printed and the console lines it ran, handed to the player's console (the lines
@@ -152,6 +155,7 @@ std::shared_ptr<void> start(const menu::HostedMenusStart& s) {
   m->art.materials = &m->materials.book;
   if (!begin(*m, 640, 480)) return nullptr;  // the reason told: our own pages show
   say(*m, "The mod's own menus are shown.");
+  running = m;
   return m;
 }
 
@@ -226,6 +230,12 @@ void take_sounds(void* menus, std::vector<std::string>& names) {
 }
 
 }  // namespace
+
+server::Q3ModuleCore* q3_hosted_menus_core() {
+  const std::shared_ptr<Menus> m = running.lock();
+  if (m == nullptr || !m->ui.fault.empty()) return nullptr;
+  return q3_ui_module(m->ui);
+}
 
 const menu::HostedMenus& q3_hosted_menus() {
   static const menu::HostedMenus hooks{start, open, update, draw, take_sounds};
