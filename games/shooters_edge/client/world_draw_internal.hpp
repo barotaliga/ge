@@ -84,6 +84,10 @@ struct WorldDraw {
   ba::Scene scene;
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
+  // A far land the classic look read the map without: its mesh built the first frame that draws
+  // it (a switch to the modern look), so a classic load never pays for it.
+  const gr::FarLandKind* far_later = nullptr;
+  gr::FarSite far_later_site;
   ba::SkyPick sky;
   ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
   bool dark = false;  // its sky texture is dark: the map is seen under its night (dark_sky)
@@ -196,6 +200,7 @@ struct WorldRead {
   const gr::FarLandKind* far_kind = nullptr;
   gr::FarSite far_site;
   gr::FarMesh far_mesh;
+  bool far_later = false;  // the mesh left to the first frame that draws it (the classic look)
 };
 
 namespace detail::world_draw {
