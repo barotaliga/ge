@@ -3,6 +3,7 @@
 //
 // ge:summary The demo conversion stream's calls, the whole-file conversion and format names
 // ge:keywords demo-convert convert_begin convert_take convert_demo format_of_name format_words
+// ge:keywords convert_set_pov convert_fork
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_convert_test.cpp
 #include "shooters_edge/client/demo_convert.hpp"
@@ -124,6 +125,26 @@ bool format_of_name(const std::string& path, DemoFormat& out) {
     out = DemoFormat::q2_multiview;
   else
     return false;
+  return true;
+}
+
+// The view a conversion writes, and a copy of one midway (each game's stream clones itself).
+void convert_set_pov(DemoConvert& c, int slot) { c.options.pov = slot; }
+
+bool convert_fork(const DemoConvert& from, DemoConvert& to) {
+  if (!from.stream) return false;
+  std::unique_ptr<ConvertStream> copy = from.stream->clone();
+  if (!copy) return false;
+  to.from = from.from;
+  to.to = from.to;
+  to.options = from.options;
+  to.notes = ConvertNotes{};
+  to.in = from.in;
+  to.recorder = from.recorder;
+  to.ended = from.ended;
+  to.failed = from.failed;
+  to.error = from.error;
+  to.stream = std::move(copy);
   return true;
 }
 

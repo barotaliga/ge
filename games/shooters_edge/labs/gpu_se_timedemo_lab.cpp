@@ -60,6 +60,7 @@
 #include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -68,6 +69,7 @@
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -180,13 +182,15 @@ struct Rig {
   uint32_t w = 0, h = 0;
   int64_t total = 0;
   int stride = 1;  // draw every stride-th of the demo's frames (--stride, the price's runs)
+  // The demo's game (the one whose folder --game names): its recordings, maps and models.
+  const cl::GameAdapter* game = &cl::home_adapter();
 };
 
 bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bool shots,
           Played& p) {
   gl::Lab& lab = rig.lab;
   std::string error;
-  if (!cl::timedemo_start(rig.files, rig.name, p.bench, error)) {
+  if (!cl::timedemo_start(rig.files, rig.name, p.bench, error, *rig.game)) {
     lab.fail(error, "Name a demo the packs hold (--demo=demo1). Skill: shooter.");
     return false;
   }
@@ -261,7 +265,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
         world.reset();
         world = cl::create_world_draw(
             *device, rig.files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {}, error,
-            {bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)});
+            {bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)}, *rig.game);
         world_models = bench.demo.state.models.size();
         p.load_world_ms += static_cast<double>(now_ns() - world_ns) * 1e-6;
         if (!world) {
@@ -276,7 +280,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
       world.reset();
       world = cl::create_world_draw(
           *device, rig.files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {}, error,
-          {bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)});
+          {bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)}, *rig.game);
       if (!world) {
         lab.fail(error, "Read the gpu: lines above. Skill: render.");
         return false;
@@ -470,9 +474,11 @@ void run(gl::Lab& lab) {
   if (!lab.arg("look").empty()) picture.look = lab.arg("look");
   {
     // The runner's --cvars ("r_scale 0.75"), on every run: the timed one, its pictures and each
-    // priced row's base.
+    // priced row's base. A level of the quality preset too ("r_quality 0; r_scale 1": the classic
+    // look as the game first looked, at the window's size).
     ge::console::Console con;
     shooters_edge::look::add_picture_cvars(con, picture);
+    shooters_edge::menu::add_quality(con);
     con.execute(lab.cvars());
     for (const auto& p : con.problems()) lab.note("--cvars: " + p.what);
   }
@@ -504,9 +510,16 @@ void run(gl::Lab& lab) {
     return;
   }
   if (!shooters_edge::labs::stage_asked(lab, files)) return;
+  // The game whose base folder --game names plays the demo (Quake II's baseq2 its own recordings);
+  // any other folder, the home game.
+  const cl::GameAdapter* game = &cl::home_adapter();
+  for (const shooters_edge::profiles::GameProfile& g : shooters_edge::profiles::kGameProfiles)
+    if (!lab.arg("game").empty() &&
+        shooters_edge::profiles::content_of(g).base_dir == lab.arg("game"))
+      game = &cl::adapter_of(g);
   {
     cl::Timedemo probe;
-    if (!cl::timedemo_start(files, name, probe, error)) {
+    if (!cl::timedemo_start(files, name, probe, error, *game)) {
       lab.fail(error, "Name a demo the packs hold (--demo=demo1). Skill: shooter.");
       return;
     }
@@ -528,7 +541,7 @@ void run(gl::Lab& lab) {
   int levels = 0;
   {
     cl::Timedemo count;
-    cl::timedemo_start(files, name, count, error);
+    cl::timedemo_start(files, name, count, error, *game);
     for (cl::TimedemoStep st; (st = cl::timedemo_step(count, error)) == cl::TimedemoStep::frame ||
                               st == cl::TimedemoStep::new_level;) {
       total++;
@@ -536,6 +549,7 @@ void run(gl::Lab& lab) {
     }
   }
   Rig rig{lab, files, name, device ? device.get() : nullptr, &out, w, h, total};
+  rig.game = game;
   Played base;
   base.zones = true;
   rig.stride = std::max(1, static_cast<int>(lab.arg_num("stride")));
