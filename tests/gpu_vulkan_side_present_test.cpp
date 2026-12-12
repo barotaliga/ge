@@ -49,7 +49,7 @@ TEST(a_side_image_is_presented_by_the_side_devices_own_swap_chain) {
     std::vector<uint8_t> shown;
     CHECK(side->present(presenter, image, &why, &shown));
     CHECK(shown.size() == size_t{8} * 4 * 4);
-    if (shown.size() == size_t{8} * 4 * 4) CHECK(orange(shown, 0) && orange(shown, 31 * 4));
+    if (shown.size() == size_t{8} * 4 * 4) CHECK(orange(shown, 0) && orange(shown, size_t{31} * 4));
   }
   // The side image is still the side path's: drawn again and presented again.
   const float blue[4] = {0.0f, 0.0f, 1.0f, 1.0f};
@@ -75,7 +75,7 @@ TEST(a_swap_chain_of_another_size_scales_the_image_and_wrong_ids_are_refused) {
   std::vector<uint8_t> shown;
   CHECK(side->present(presenter, image, &why, &shown));
   CHECK(shown.size() == size_t{32} * 16 * 4);
-  if (shown.size() == size_t{32} * 16 * 4) CHECK(orange(shown, (16 * 8 + 20) * 4));
+  if (shown.size() == size_t{32} * 16 * 4) CHECK(orange(shown, size_t{16 * 8 + 20} * 4));
 
   why.clear();
   CHECK(!side->present(presenter + 1, image, &why));

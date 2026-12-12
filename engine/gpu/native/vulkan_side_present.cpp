@@ -149,10 +149,10 @@ bool VulkanSide::Impl::load_present(PFN_vkGetInstanceProcAddr gipa, PFN_vkGetDev
   bool all = true;
 #define GE_VK_PI(name)                                        \
   name = reinterpret_cast<PFN_##name>(gipa(instance, #name)); \
-  all = all && name != nullptr;
+  all = all && (name) != nullptr;
 #define GE_VK_PD(name)                                      \
   name = reinterpret_cast<PFN_##name>(gdpa(device, #name)); \
-  all = all && name != nullptr;
+  all = all && (name) != nullptr;
   GE_VK_PRESENT_INSTANCE_FNS(GE_VK_PI)
   GE_VK_PRESENT_DEVICE_FNS(GE_VK_PD)
 #undef GE_VK_PI
