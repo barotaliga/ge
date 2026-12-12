@@ -153,21 +153,26 @@ void bind_extras_targets(ge::gpu::Device& d, WorldExtras& x, const gr::FrameTarg
   gr::bind_flame_targets(d, x.flames, targets);
 }
 
-void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& options) {
-  const ge::classic::Switches& on = *x.on;
-  const bool v2 = options.mode == ba::Mode::v2;
+void dress_switches(const ge::classic::Switches& on, ba::Options& options) {
   options.portal_lights = options.portal_lights && on.teleports;
-  options.bonfires = v2 && on.flames && on.bonfires && x.flames_drawn;
-  x.fire_look.bonfires = options.bonfires;
-  x.fire_look.pace = options.fire_pace;
-  for (double& a : x.fire_look.air) a = 0;
-  if (on.wind) ba::wind_air(*x.air, view.time_s, x.fire_look.air);
+  options.bonfires = false;  // only a world with its flames made (dress_extras) has them
   if (!on.lava) options.lava_glow = 0;
   if (!on.slime) options.slime_glow = 0;
   // A liquid switched off is the pack's own warped surface, as the classic draws it.
   options.warped_water = !on.water;
   options.warped_slime = !on.slime;
   options.warped_lava = !on.lava;
+}
+
+void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& options) {
+  const ge::classic::Switches& on = *x.on;
+  const bool v2 = options.mode == ba::Mode::v2;
+  dress_switches(on, options);
+  options.bonfires = v2 && on.flames && on.bonfires && x.flames_drawn;
+  x.fire_look.bonfires = options.bonfires;
+  x.fire_look.pace = options.fire_pace;
+  for (double& a : x.fire_look.air) a = 0;
+  if (on.wind) ba::wind_air(*x.air, view.time_s, x.fire_look.air);
   // Under the water (last frame's eye) the room over the surface must be drawn for the view up
   // through it, and a map's visibility is often worked out with the liquids opaque.
   if (v2 && on.water && x.water.eye_under >= 0) options.pvs = false;
