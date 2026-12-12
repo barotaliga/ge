@@ -8,8 +8,10 @@
 // ge:skill net testing
 #include "server/accounts.hpp"
 
+#include <chrono>
 #include <filesystem>
 #include <string>
+#include <thread>
 
 #include "account/join_service.hpp"
 #include "check.hpp"
@@ -75,10 +77,13 @@ TEST(a_server_asks_its_master_elsewhere_for_its_host_key) {
       error);
   CHECK(c.join_key != nullptr && !c.join_key->ready);
   if (c.join_key == nullptr) return;
+  // The ask goes over real loopback sockets: each turn waits the 5 ms of real time it says passed,
+  // so a loaded runner's datagrams arrive before the 2 s run out (tight turns did not wait).
   for (int i = 0; i < 400 && !c.join_key->ready; i++) {
     g_now += 5000;
     gs::server_accounts_update(a, g_now);
     ga::host_update(master, g_now);
+    if (!c.join_key->ready) std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
   CHECK_MSG(c.join_key->ready, a.join_said);
   uint64_t id = 0;

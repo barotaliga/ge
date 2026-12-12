@@ -60,6 +60,7 @@ namespace shooters_edge::net {
 struct QwServer;
 
 inline constexpr int kNativeRowFields = 24;
+inline constexpr int kNativeMaxRows = 1024;  // the rows a server replicates
 inline constexpr int kNativeMoveBytes = 21;  // the move 15, its sequence 4, the frame it had 2
 inline constexpr int kNativeTickHz = 77;     // the server's frames a second, which tick replication
 

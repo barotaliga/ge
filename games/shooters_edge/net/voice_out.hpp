@@ -4,7 +4,7 @@
 // 16-bit length, then its bytes. The frames cut while he is silent are dropped; the sequence
 // counts the frames sent, mod 256, so a listener tells a lost frame from a pause. Our client
 // (q1/net/qw_client.hpp, q2/net/q2_client.hpp) speaks through it, and the window's own player on
-// its listen server (listen.hpp's `listen_mic`).
+// its listen server (client/listen.hpp's `listen_mic`).
 //
 // ge:summary A player's voice cut into the protocol's voice message: 20 ms Opus frames
 // ge:keywords voice voice-out microphone opus frame voice-message talk sequence push-to-talk
@@ -19,7 +19,9 @@
 
 #include "net/voice_codec.hpp"
 
-namespace shooters_edge::client {
+namespace shooters_edge::net {
+
+inline constexpr int kVoiceOpus = 2;  // the voice message's codec (the generation's high nibble)
 
 struct VoiceOut {
   std::unique_ptr<ge::net::VoiceEncoder> encoder;  // null: the codec did not open (nothing sent)
@@ -42,4 +44,4 @@ int voice_out_cut(VoiceOut& v, std::span<const float> samples, bool talking,
 void voice_out_said(std::vector<float>& mic, const std::vector<float>& speech, size_t& at,
                     bool live, bool talking, int samples, std::vector<float>& said);
 
-}  // namespace shooters_edge::client
+}  // namespace shooters_edge::net

@@ -61,12 +61,12 @@
 #include "shooter/predict.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
-#include "shooters_edge/client/voice_out.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/join_config.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/voice_out.hpp"
 #include "shooters_edge/q1/net/qw_native_ents.hpp"
 #include "shooters_edge/q1/net/qw_svc.hpp"
 #include "vfs/partial.hpp"
@@ -268,7 +268,7 @@ struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   std::vector<std::string> repo_said;
 
   // Voice.
-  client::VoiceOut voice;     // the frames cut and coded (client/voice_out.hpp)
+  VoiceOut voice;             // the frames cut and coded (net/voice_out.hpp)
   std::vector<float> speech;  // the voice it speaks, looped
   size_t speech_at = 0;
   bool mic_talking = false;          // live_mic: the talk key held
