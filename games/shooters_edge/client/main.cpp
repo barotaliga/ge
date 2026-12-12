@@ -182,8 +182,11 @@ namespace slm = shooters_edge::livemap;
 namespace sp = shooters_edge::profiles;
 using shooters_edge::client::detail::main_window::asks_frame;
 using shooters_edge::client::detail::main_window::AsksFrame;
+using shooters_edge::client::detail::main_window::by_ref;
 using shooters_edge::client::detail::main_window::FrameEnd;
 using shooters_edge::client::detail::main_window::MainRun;
+using shooters_edge::client::detail::main_window::menu_frame;
+using shooters_edge::client::detail::main_window::MenuFrame;
 using shooters_edge::client::detail::main_window::own_frame;
 using shooters_edge::client::detail::main_window::OwnFrame;
 using shooters_edge::client::detail::main_window::watch_frame;
@@ -1120,160 +1123,145 @@ int run_main(int argc, char** argv) {
   ge::console::CommandsFeed commands{ge::console::commands_file_open(args.commands)};
   ge::server::RouterKeep router;  // sv_open_port: a hosted match's port forwarded by the router
   // What the frame loop's stages read and change (main_internal.hpp), built once.
-  MainRun stage_run{
-      .console = console,
-      .files = files,
-      .places = places,
-      .surface = surface,
-      .device = device,
-      .demo_world = demo_world,
-      .bench_folder = bench_folder,
-      .voice = voice,
-      .tv_watch = tv_watch,
-      .remix = remix,
-      .locs_fetched = locs_fetched,
-      .live_map = live_map,
-      .input = input,
-      .hud = hud,
-      .hearing = hearing,
-      .gpu_debug = gpu_debug,
-      .free_art = free_art,
-      .demo_level_t = demo_level_t,
-      .demo_hold = demo_hold,
-      .classic_art = classic_art,
-      .bench_off = bench_off,
-      .bench_models = bench_models,
-      .bench_in_flight = bench_in_flight,
-      .bench_fx_state = bench_fx_state,
-      .bench_fx = bench_fx,
-      .bench_demo_fx = bench_demo_fx,
-      .attract = attract,
-      .adapter = adapter,
-      .world = world,
-      .win = win,
-      .weapons = weapons,
-      .view_settings = view_settings,
-      .view_from = view_from,
-      .told = told,
-      .synth = synth,
-      .stride_cvars = stride_cvars,
-      .shown = shown,
-      .shots = shots,
-      .shot_copy = shot_copy,
-      .screen_graph = screen_graph,
-      .render_words = render_words,
-      .remote = remote,
-      .quit = quit,
-      .px_per_unit = px_per_unit,
-      .presented = presented,
-      .playback = playback,
-      .place_seen = place_seen,
-      .picture = picture,
-      .pacing = pacing,
-      .overlay = overlay,
-      .music = music,
-      .mouse = mouse,
-      .kDemoSettle = kDemoSettle,
-      .in_hand = in_hand,
-      .held_fire = held_fire,
-      .held = held,
-      .w = w,
-      .h = h,
-      .game_start = game_start,
-      .game_menu = game_menu,
-      .game_cvars = game_cvars,
-      .free_look = free_look,
-      .frame_gpu_ms = frame_gpu_ms,
-      .error = error,
-      .demo_shown = demo_shown,
-      .demo_load = demo_load,
-      .demo_eyes = demo_eyes,
-      .controls = controls,
-      .con_view = con_view,
-      .con_look = con_look,
-      .chat = chat,
-      .camera_cvars = camera_cvars,
-      .board_view = board_view,
-      .bench_shown_ns = bench_shown_ns,
-      .bench_map = bench_map,
-      .bench_ask = bench_ask,
-      .bench = bench,
-      .attract_waits = attract_waits,
-      .args = args,
-      .centred = centred,
-      .con_keys = con_keys,
-      .drift = drift,
-      .fx = fx,
-      .fx_state = fx_state,
-      .game_paused = game_paused,
-      .listen = listen,
-      .load_line = load_line,
-      .loader = loader,
-      .menu_host = menu_host,
-      .on_title = on_title,
-      .printed = printed,
-      .recorder = recorder,
-      .user_info = user_info,
-      .world_current = world_current,
-      .attract_asked = attract_asked,
-      .base = base,
-      .base_seen = base_seen,
-      .coop_mode = coop_mode,
-      .copy_in = copy_in,
-      .data_root = data_root,
-      .folder_ask = folder_ask,
-      .game_content = game_content,
-      .heard_here = heard_here,
-      .install_ask = install_ask,
-      .load_ask = load_ask,
-      .measured = measured,
-      .next_map = next_map,
-      .pack_ask = pack_ask,
-      .pictures_enhanced = pictures_enhanced,
-      .play_ask = play_ask,
-      .switch_t = switch_t,
-      .vsync = vsync,
-      .window = window,
-      .rebuild_world = {[&rebuild_world](auto&&... a) {
-        return rebuild_world(std::forward<decltype(a)>(a)...);
-      }},
-      .end_bench = {[&end_bench](auto&&... a) {
-        return end_bench(std::forward<decltype(a)>(a)...);
-      }},
-      .tell = {[&tell](auto&&... a) { return tell(std::forward<decltype(a)>(a)...); }},
-      .window_at = [&window_at](auto&&... a) { return window_at(std::forward<decltype(a)>(a)...); },
-      .start_attract =
-          [&start_attract](auto&&... a) { return start_attract(std::forward<decltype(a)>(a)...); },
-      .remix_sync =
-          [&remix_sync](auto&&... a) { return remix_sync(std::forward<decltype(a)>(a)...); },
-      .ready_fx = [&ready_fx](auto&&... a) { return ready_fx(std::forward<decltype(a)>(a)...); },
-      .present_frame =
-          [&present_frame](auto&&... a) { return present_frame(std::forward<decltype(a)>(a)...); },
-      .hud_look = [&hud_look](auto&&... a) { return hud_look(std::forward<decltype(a)>(a)...); },
-      .heard = [&heard](auto&&... a) { return heard(std::forward<decltype(a)>(a)...); },
-      .behind_movers =
-          [&behind_movers](auto&&... a) { return behind_movers(std::forward<decltype(a)>(a)...); },
-      .bar_chat_lines =
-          [&bar_chat_lines](auto&&... a) {
-            return bar_chat_lines(std::forward<decltype(a)>(a)...);
-          },
-      .acquire_frame =
-          [&acquire_frame](auto&&... a) { return acquire_frame(std::forward<decltype(a)>(a)...); },
-      .forget_seen =
-          [&forget_seen](auto&&... a) { return forget_seen(std::forward<decltype(a)>(a)...); },
-      .hear_here = [&hear_here](auto&&... a) { return hear_here(std::forward<decltype(a)>(a)...); },
-      .load_listen_world =
-          [&load_listen_world](auto&&... a) {
-            return load_listen_world(std::forward<decltype(a)>(a)...);
-          },
-      .title_frame =
-          [&title_frame](auto&&... a) { return title_frame(std::forward<decltype(a)>(a)...); },
-      .load_pictures = {[&load_pictures](auto&&... a) {
-        return load_pictures(std::forward<decltype(a)>(a)...);
-      }},
-      .open_folder = {[&open_folder](auto&&... a) {
-        return open_folder(std::forward<decltype(a)>(a)...);
-      }}};
+  MainRun stage_run{.console = console,
+                    .files = files,
+                    .places = places,
+                    .surface = surface,
+                    .device = device,
+                    .demo_world = demo_world,
+                    .bench_folder = bench_folder,
+                    .voice = voice,
+                    .tv_watch = tv_watch,
+                    .remix = remix,
+                    .locs_fetched = locs_fetched,
+                    .live_map = live_map,
+                    .input = input,
+                    .hud = hud,
+                    .hearing = hearing,
+                    .gpu_debug = gpu_debug,
+                    .free_art = free_art,
+                    .demo_level_t = demo_level_t,
+                    .demo_hold = demo_hold,
+                    .classic_art = classic_art,
+                    .bench_off = bench_off,
+                    .bench_models = bench_models,
+                    .bench_in_flight = bench_in_flight,
+                    .bench_fx_state = bench_fx_state,
+                    .bench_fx = bench_fx,
+                    .bench_demo_fx = bench_demo_fx,
+                    .attract = attract,
+                    .adapter = adapter,
+                    .world = world,
+                    .win = win,
+                    .weapons = weapons,
+                    .view_settings = view_settings,
+                    .view_from = view_from,
+                    .told = told,
+                    .synth = synth,
+                    .stride_cvars = stride_cvars,
+                    .shown = shown,
+                    .shots = shots,
+                    .shot_copy = shot_copy,
+                    .screen_graph = screen_graph,
+                    .render_words = render_words,
+                    .remote = remote,
+                    .quit = quit,
+                    .px_per_unit = px_per_unit,
+                    .presented = presented,
+                    .playback = playback,
+                    .place_seen = place_seen,
+                    .picture = picture,
+                    .pacing = pacing,
+                    .overlay = overlay,
+                    .music = music,
+                    .mouse = mouse,
+                    .kDemoSettle = kDemoSettle,
+                    .in_hand = in_hand,
+                    .held_fire = held_fire,
+                    .held = held,
+                    .w = w,
+                    .h = h,
+                    .game_start = game_start,
+                    .game_menu = game_menu,
+                    .game_cvars = game_cvars,
+                    .free_look = free_look,
+                    .frame_gpu_ms = frame_gpu_ms,
+                    .error = error,
+                    .demo_shown = demo_shown,
+                    .demo_load = demo_load,
+                    .demo_eyes = demo_eyes,
+                    .controls = controls,
+                    .con_view = con_view,
+                    .con_look = con_look,
+                    .chat = chat,
+                    .camera_cvars = camera_cvars,
+                    .board_view = board_view,
+                    .bench_shown_ns = bench_shown_ns,
+                    .bench_map = bench_map,
+                    .bench_ask = bench_ask,
+                    .bench = bench,
+                    .attract_waits = attract_waits,
+                    .args = args,
+                    .centred = centred,
+                    .con_keys = con_keys,
+                    .drift = drift,
+                    .fx = fx,
+                    .fx_state = fx_state,
+                    .game_paused = game_paused,
+                    .listen = listen,
+                    .load_line = load_line,
+                    .loader = loader,
+                    .menu_host = menu_host,
+                    .on_title = on_title,
+                    .printed = printed,
+                    .recorder = recorder,
+                    .user_info = user_info,
+                    .world_current = world_current,
+                    .attract_asked = attract_asked,
+                    .base = base,
+                    .base_seen = base_seen,
+                    .coop_mode = coop_mode,
+                    .copy_in = copy_in,
+                    .data_root = data_root,
+                    .folder_ask = folder_ask,
+                    .game_content = game_content,
+                    .heard_here = heard_here,
+                    .install_ask = install_ask,
+                    .load_ask = load_ask,
+                    .measured = measured,
+                    .next_map = next_map,
+                    .pack_ask = pack_ask,
+                    .pictures_enhanced = pictures_enhanced,
+                    .play_ask = play_ask,
+                    .switch_t = switch_t,
+                    .vsync = vsync,
+                    .window = window,
+                    .first_pictures = first_pictures,
+                    .last_pointer = last_pointer,
+                    .menu_at_start = menu_at_start,
+                    .menu_sounds = menu_sounds,
+                    .paused_before_menu = paused_before_menu,
+                    .queue = queue,
+                    .rebuild_world = {by_ref(rebuild_world)},
+                    .end_bench = {by_ref(end_bench)},
+                    .tell = {by_ref(tell)},
+                    .window_at = by_ref(window_at),
+                    .start_attract = by_ref(start_attract),
+                    .remix_sync = by_ref(remix_sync),
+                    .ready_fx = by_ref(ready_fx),
+                    .present_frame = by_ref(present_frame),
+                    .hud_look = by_ref(hud_look),
+                    .heard = by_ref(heard),
+                    .behind_movers = by_ref(behind_movers),
+                    .bar_chat_lines = by_ref(bar_chat_lines),
+                    .acquire_frame = by_ref(acquire_frame),
+                    .forget_seen = by_ref(forget_seen),
+                    .hear_here = by_ref(hear_here),
+                    .load_listen_world = by_ref(load_listen_world),
+                    .title_frame = by_ref(title_frame),
+                    .load_pictures = {by_ref(load_pictures)},
+                    .open_folder = {by_ref(open_folder)},
+                    .save_settings = {by_ref(save_settings)}};
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
     commands.feed(console, ge::platform::now_ns());
@@ -1348,79 +1336,11 @@ int run_main(int argc, char** argv) {
     // plays on (as it was: a demo paused by hand stays paused).
     const bool was_open = game_menu.open();
     const bool watched = bench.active && bench.paced;
-    {
-      using ge::platform::Key;
-      ge::ui::MenuInput mi;
-      if (!con_keys.held && was_open) {
-        // the browser's filters, the quit box's Y and N, the screenshots page's O (show in Finder)
-        ge::platform::menu_keys(input, "efmnopy", mi);
-        if (mouse.pointer()) {  // a held pointer is frozen: the menu then reads only the keys
-          mi.pointer_x = input.pointer_x * px_per_unit;
-          mi.pointer_y = input.pointer_y * px_per_unit;
-          mi.pointer_moved = mi.pointer_x != last_pointer.x || mi.pointer_y != last_pointer.y;
-          last_pointer = {mi.pointer_x, mi.pointer_y};
-          mi.click = held.mouse.buttons.went_up(0);
-          mi.pointer_held = held.mouse.buttons.down(0);  // the setup page's figure turned
-        }
-      }
-      menu_host.server = cl::listen_settings(listen, base.game);
-      menu_host.in_level = (listen.server || remote.active) && !attract;  // ESCAPE's in-game page
-      menu_host.escape_held = ge::input::key_held(held, ge::input::key::escape);  // held: the menu
-      cl::screens_frame(game_cvars.screens,  // F1: the layout; ESCAPE puts it away first
-                        ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0,
-                        menu_host.screen_up, picture.view_size, !con_keys.held, &controls);
-      // A benchmark's Escape stops the run (below) and opens nothing.
-      const bool opening = (!con_keys.held && !was_open && (!bench.active || watched) &&
-                            input.tapped(Key::escape)) ||
-                           (!first_pictures.valid() && std::exchange(menu_at_start, false) &&
-                            !remote.active);  // a server joined meanwhile: its level, no menu
-      const bool load_menu = cl::keep_autosave(listen, files);  // Quake II's; a death's ask
-      if (opening || load_menu || game_menu.toggling())         // the slots' lines read again
-        menu_host.saves = cl::save_slot_labels(
-            files, shooters_edge::menu::slot_names(shooters_edge::menu::table_of(menu_host)));
-      game_menu.update(mi, opening, menu_host, wall);
-      if (load_menu) game_menu.show(menu_host, "load");
-      if (watched && !attract && !was_open &&
-          game_menu.open()) {  // (Escape or `togglemenu`): held behind it
-        paused_before_menu = playback.paused;
-        playback.paused = true;
-      }
-      cl::keys_to_menu(game_menu, menu_host, queue, held);  // CUSTOMIZE CONTROLS' key
-      // The clicks (and a mod's own menus' sounds), from the game's recordings, at its volume.
-      synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
-      cl::play_menu_frame(menu_sounds, game_menu, adapter, files, cl::kDemoVolume);
-      if (std::string demo = game_menu.take_demo(); !demo.empty()) {  // DEMOS: checked, played
-        bench_ask = std::move(demo);
-        play_ask = true;
-      }
-      if (was_open && !game_menu.open()) {
-        if (watched && !attract) playback.paused = paused_before_menu;  // the demo plays on
-        if (std::exchange(attract_waits, false) && next_map.empty() && !listen.map && !bench.active)
-          start_attract();
-        save_settings();   // what the menu changed is kept
-        on_title = false;  // the title's menu closed: the map is played (once it has loaded)
-        // A setting the world reads once (the enhanced textures and skins, the rebaked light, the
-        // bloom) changed: the world made again behind the window, the old one drawn meanwhile.
-        if (world && listen.server != nullptr && listen.map && cl::world_stale(*world))
-          load_listen_world(t);
-      }
-    }
-    // Something else asked for while a played demo is up (a map, a save, a game folder, a server,
-    // another demo): the demo stops (a title demo about to start is not started).
-    const cl::AskedElsewhere elsewhere_ask{next_map != map_before, !load_ask.empty(),
-                                           !folder_ask.empty(), remote.active && !joined_before,
-                                           bench_ask != demo_before};
-    if (cl::menu_gives_way(elsewhere_ask, attract_asked, game_menu.in_servers())) game_menu.hide();
-    if (watched && cl::demo_gives_way(elsewhere_ask)) {
-      bench.quit_after = false;  // `-playdemo`'s window stays for what was asked
-      if (!end_bench("the player asked for something else", t, true)) return 1;
-      game_menu.hide();
-    }
-    if (attract_asked && !bench.active && cl::demo_gives_way(elsewhere_ask)) {
-      if (bench_ask == demo_before) bench_ask.clear();  // another demo asked for plays instead
-      attract_asked = false;
-      play_ask = !bench_ask.empty();
-      if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
+    if (const FrameEnd end = menu_frame(stage_run, MenuFrame{demo_before, joined_before, map_before,
+                                                             t, wall, was_open, watched});
+        end.kind != FrameEnd::on) {
+      if (end.kind == FrameEnd::exit) return end.code;
+      continue;
     }
     // The mouse is the look's whenever the window has the focus: a click on the window or on the
     // app's icon in the Dock takes it, no click in the window needed. Only what `m_release`

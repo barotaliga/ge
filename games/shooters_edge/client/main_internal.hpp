@@ -154,6 +154,12 @@
 
 namespace shooters_edge::client::detail::main_window {
 
+// One of run_main's lambdas called through a reference to it (it outlives every stage).
+template <class F>
+auto by_ref(F& f) {
+  return [&f](auto&&... a) -> decltype(auto) { return f(std::forward<decltype(a)>(a)...); };
+}
+
 // run_main's calls that take a default argument, kept with it.
 struct RebuildWorld {
   std::function<bool(const LoadedMap&, const ModelLoad&, const SearchPath&, bool, bool)> f;
@@ -206,6 +212,11 @@ struct LoadPictures {
 struct OpenFolder {
   std::function<bool(const std::string&)> f;
   bool operator()(const std::string& a0) const { return f(a0); }
+};
+
+struct SaveSettings {
+  std::function<void()> f;
+  void operator()() const { f(); }
 };
 
 // run_main's state the stages read and change, by reference, and its calls.
@@ -323,6 +334,12 @@ struct MainRun {
   double& switch_t;
   bool& vsync;
   std::unique_ptr<ge::platform::Window>& window;
+  std::future<shooters_edge::client::ClassicPictures>& first_pictures;
+  ge::ui::Vec2& last_pointer;
+  bool& menu_at_start;
+  shooters_edge::client::MenuSounds& menu_sounds;
+  bool& paused_before_menu;
+  ge::input::Queue& queue;
 
   RebuildWorld rebuild_world;
   EndBench end_bench;
@@ -344,6 +361,7 @@ struct MainRun {
   TitleFrame title_frame;
   LoadPictures load_pictures;
   OpenFolder open_folder;
+  SaveSettings save_settings;
 };
 
 // One frame's own values, made at the top of the loop.
@@ -385,5 +403,17 @@ struct AsksFrame {
   const double& t;
 };
 FrameEnd asks_frame(MainRun& r, const AsksFrame& f);
+
+// MenuFrame: the frame's own values menu_frame reads and changes, by reference.
+struct MenuFrame {
+  const std::string& demo_before;
+  const bool& joined_before;
+  const std::string& map_before;
+  const double& t;
+  const double& wall;
+  const bool& was_open;
+  const bool& watched;
+};
+FrameEnd menu_frame(MainRun& r, const MenuFrame& f);
 
 }  // namespace shooters_edge::client::detail::main_window
