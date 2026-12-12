@@ -248,9 +248,34 @@ renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 f
 | --- | --- | --- |
 | The enhance cache's packs hashed only when a cache folder holds an enhanced stage, and then in parallel; the far land's mesh built at its first draw in the classic look, which never draws it | 6.0 → 3.4-3.8 s | `classic/enhance/cached.cpp`, `client/world_draw*.cpp` |
 | The game folder's listings taken once for the world's read (`HoldFolderListings`): its 1,040 lookups of pictures the folder does not hold each listed the network-mounted folder | 3.80 → 3.62 s (−5%) | `classic/content/files.cpp`, `client/world_draw_read.cpp` |
+| A map read for the classic look (its materials' picture is the whole frame) makes none of the modern frame's pipelines, targets or extras: the sky, its clouds, the post pass, bloom, TAA, the effects, the liquids and flames | 3.7 → 1.15 s (−69%) | `client/world_draw_build.cpp` (`WorldDraw::pictured`) |
 
-What is left of the load is the engine's: the pipelines' build (~2.6 s on lavapipe) and the sky's
-moon maps and cloud noise (~0.45 s); the materials' read and scene take ~0.65 s.
+What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
+pipelines.
+
+## The classic look's frame
+
+`labs se-timedemo --basedir=<install> --game=<id1|baseq2> --demo=<demo> --size=480,270
+--look=classic --cvars="r_quality 0; r_scale 1"` on a release build of the one game, in the 4-core
+Linux container on Mesa's lavapipe, beside the original game's own timedemo of the same demo at
+the same size (its software renderer, and its 3D-card renderer on Mesa's llvmpipe under xvfb).
+The classic look read the sky's per-frame tables (the aerial volume and the shafts, 19-28 ms on
+lavapipe) and built a bloom its post pass compiles out; now the tables are built only on a frame
+whose sky asks (the exposure reads the sky's light), and the bloom only for the modern post.
+`se-original`'s frames of six Quake spots are byte for byte the same before and after.
+
+| Demo | Before | After | The original, software / 3D card |
+| --- | --- | --- | --- |
+| Quake `demo1` | 19.5 fps | 35.4 fps | 1194 / 464 fps |
+| Quake `demo2` | 20.0 fps | 38.1 fps | 1328 / 492 fps |
+| Quake `demo3` | 17.0 fps | 35.4 fps | 1161 / 486 fps |
+| Quake II `demo1` | 15.3 fps | 28.6 fps | 533 / 157 fps |
+| Quake II `demo2` | 13.4 fps | 24.0 fps | 597 / 191 fps |
+
+The originals draw on the CPU straight into an 8-bit picture; ours draws the same picture through
+the GPU's passes, which lavapipe runs on the same 4 cores, so the container's gap is the software
+GPU's, not the game's. What is left is the map's pass in the software look (`bsp`, 12-14 ms: each
+face's 8-pixel spans and the palette's light) and its face numbers (`bsp.ids`, 2.5-3.5 ms).
 
 ## The single-player campaigns
 

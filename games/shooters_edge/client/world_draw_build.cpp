@@ -92,6 +92,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.uniforms = gr::make_buffer(d, "shooters_edge.uniforms", sizeof(gr::FrameUniforms),
                                  wgpu::BufferUsage::Uniform);
     f.layout = gr::frame_layout(d);
+    f.classic_grade = std::move(read.classic_grade);
+    f.gamma = f.picture->gamma;
+    f.grade_software = f.picture->software();
+    if (f.pictured) return;  // the materials' picture: none of the modern frame's passes
     gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
     gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
     gr::create_mirror(d, f.pipelines, f.mirror);
@@ -111,13 +115,15 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.sharpen = 1;  // the start strength above
     // TAA-U's resolve, made whether r_scale is under 1 or not, so the setting turns it on live.
     gr::create_taa(d, f.pipelines, f.taa, f.layout, gr::TaaSettings{});
-    f.gamma = f.picture->gamma;
-    f.classic_grade = std::move(read.classic_grade);
-    f.grade_software = f.picture->software();
     gr::set_grade(
         d, f.post[0],
         look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
     gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
+  } else if (step == 1 && f.pictured) {
+    // The materials' picture: only the 2D layer and the players seen through walls over it.
+    if (f.has_map) f.probe = std::move(read.probe);
+    gr::create_ui_pass(d, f.pipelines, f.ui, f.format);
+    gr::create_xray(d, f.pipelines, f.xray, f.format);
   } else if (step == 1) {
     // Softened over a few centimetres only: a hit's dust and a scorch's smoke live a hand's width
     // off the wall, where a wider softening would fade them to nothing.
@@ -141,8 +147,9 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     if (f.has_map) f.probe = std::move(read.probe);
     gr::create_ui_pass(d, f.pipelines, f.ui, f.format);
     gr::create_xray(d, f.pipelines, f.xray, f.format);
-  } else if (!f.has_map) {
-    f.built = kBuildSteps;  // no map: nothing more to make
+  } else if (!f.has_map || (f.pictured && step > 3)) {
+    // No map, or the materials' picture past its models (it has no extras): nothing more to make.
+    f.built = kBuildSteps;
   } else if (step == 2) {
     GE_ZONE("load.bsp");
     // The world's pipelines of the look the world is made in and no other look's (bsp_draw.hpp's
@@ -154,6 +161,12 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::set_bsp_pages(f.bsp, made.virtual_textures);  // r_virtual_textures, the same
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
+    if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
+      f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
+                                     f.skypass, f.format);
+      materials_picture(*f.materials, f.picture);
+      return;
+    }
     // r_raytrace's contact shade: r_ao's search walks the same world's rays.
     gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
     ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,
@@ -216,6 +229,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->top_y = read->top_y;
   f->format = format;
   f->weapons = weapons;
+  f->pictured = read->materials && look::look_of(read->picture) == look::Look::classic;
   f->pending = std::move(read);
   build_step(d, *f);
   if (!f->build_error.empty()) {
@@ -290,6 +304,7 @@ std::span<const BehindMover> behind_movers(const WorldDraw* w,
 std::span<const ba::PointLight> world_lights(const WorldDraw& w) { return w.scene.lights; }
 
 std::vector<gr::Particle> world_particles(ge::gpu::Device& d, const WorldDraw& w) {
+  if (w.pictured) return {};  // the materials' picture throws none of the engine's
   return gr::read_particles(d, w.particles);
 }
 
