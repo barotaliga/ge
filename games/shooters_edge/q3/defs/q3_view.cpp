@@ -36,7 +36,7 @@ float q3_blow_kick(int32_t damage, int32_t health) {
 }
 
 Q3ViewKick q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,
-               sh::Vec3f view_angles, int32_t now_ms) {
+                   sh::Vec3f view_angles, int32_t now_ms) {
   const float kick = q3_blow_kick(damage, health);
   Q3ViewKick b;
   b.at_ms = now_ms;

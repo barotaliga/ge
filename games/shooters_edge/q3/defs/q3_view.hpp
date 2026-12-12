@@ -52,7 +52,7 @@ float q3_blow_kick(int32_t damage, int32_t health);
 // A blow of `damage` from the way the state's two bytes give (toward whoever struck; both 255: no
 // way), taken at `health`, as the view at `view_angles` (degrees) feels it.
 Q3ViewKick q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,
-               ge::shooter::Vec3f view_angles, int32_t now_ms);
+                   ge::shooter::Vec3f view_angles, int32_t now_ms);
 
 struct Q3ViewIn {
   ge::shooter::Vec3f velocity;     // units/s
