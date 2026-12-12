@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <system_error>
+#include <unordered_map>
 
 #include "assets/pcx.hpp"
 #include "save/file.hpp"
@@ -113,13 +114,74 @@ fs::path client_folder(const fs::path& root, const ge::classic::content::Profile
   return {};
 }
 
+namespace {
+
+// A folder's entries as listed once: each name folded to lower case, and its path.
+struct Listed {
+  std::vector<std::pair<std::string, fs::path>> entries;
+};
+
+// The listings this thread's hold keeps, by folder, while `holding`.
+thread_local bool holding = false;
+thread_local std::unordered_map<std::string, Listed> held_listings;
+
+std::string folded_name(std::string t) {
+  for (char& ch : t) ch = ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch;
+  return t;
+}
+
+const Listed& listed(const fs::path& dir) {
+  auto [it, fresh] = held_listings.try_emplace(dir.string());
+  if (fresh) {
+    std::error_code ec;
+    for (const fs::directory_entry& e : fs::directory_iterator(dir, ec))
+      it->second.entries.emplace_back(folded_name(e.path().filename().string()), e.path());
+  }
+  return it->second;
+}
+
+// The walk answered from the held listings, as the walk on disk answers it: the exact spelling
+// when every part has it, else each part's first match in any case, in the folder's own order.
+fs::path on_disk_held(const fs::path& dir, std::string_view name, bool exact) {
+  fs::path at = dir;
+  size_t from = 0;
+  while (from <= name.size()) {
+    size_t to = name.find('/', from);
+    if (to == std::string_view::npos) to = name.size();
+    const std::string_view part = name.substr(from, to - from);
+    from = to + 1;
+    if (part.empty()) continue;
+    const std::string want = folded_name(std::string(part));
+    const fs::path* next = nullptr;
+    for (const auto& [low, path] : listed(at).entries)
+      if (low == want && (!exact || path.filename().string() == part)) {
+        next = &path;
+        break;
+      }
+    if (next == nullptr) return {};
+    at = *next;
+  }
+  return at;
+}
+
+}  // namespace
+
+HoldFolderListings::HoldFolderListings() : outer_(!holding) { holding = true; }
+
+HoldFolderListings::~HoldFolderListings() {
+  if (!outer_) return;
+  held_listings.clear();
+  holding = false;
+}
+
 fs::path on_disk_any_case(const fs::path& dir, std::string_view name) {
+  if (holding && name.find("./") == std::string_view::npos && !name.ends_with(".")) {
+    if (fs::path at = on_disk_held(dir, name, true); !at.empty()) return at;
+    return on_disk_held(dir, name, false);
+  }
   std::error_code ec;
   if (const fs::path exact = dir / std::string(name); fs::exists(exact, ec)) return exact;
-  const auto folded = [](std::string t) {
-    for (char& ch : t) ch = ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch;
-    return t;
-  };
+  const auto folded = folded_name;
   fs::path at = dir;
   size_t from = 0;
   while (from <= name.size()) {

@@ -120,6 +120,22 @@ std::filesystem::path client_folder(const std::filesystem::path& root,
 // spelling is tried first.
 std::filesystem::path on_disk_any_case(const std::filesystem::path& dir, std::string_view name);
 
+// While one lives, this thread's `on_disk_any_case` lists each folder it walks once and answers
+// from that listing after: a world's read looks up a thousand pictures the folder does not hold,
+// and listing a network-mounted folder for each costs most of a second. What is written to the
+// folder meanwhile is not seen until it ends, so hold one only over a read that writes nothing.
+// Nested holds share the outer one's listings.
+class HoldFolderListings {
+ public:
+  HoldFolderListings();
+  ~HoldFolderListings();
+  HoldFolderListings(const HoldFolderListings&) = delete;
+  HoldFolderListings& operator=(const HoldFolderListings&) = delete;
+
+ private:
+  bool outer_ = false;
+};
+
 // The file at `path` ('/' separated, as the game names it): a loose file's bytes copied into
 // `store` and viewed, or a view into its pack, a loose file's name matched in any letter case.
 // Empty when no place has it. The links apply (FileLinks above).
