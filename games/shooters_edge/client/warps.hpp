@@ -8,8 +8,6 @@
 //   of the frame), at its new place.
 // - LEFT: the same jump by a body that was alive at its old place, there: a dead body's jump is a
 //   respawn, and the corpse the mod leaves behind stays where it fell.
-// - SPAWN: an arrival with no leaving (one that was not there, or a dead body's jump); a living
-//   body's jump is a teleporter's.
 // - SHOWN: how whole a figure is through its warp, eased: 0 to 1 over kArriveS arriving, 1 to 0
 //   over kLeaveS leaving (render/morph.hpp's MorphWarp::shown).
 //
@@ -42,9 +40,6 @@ struct Warp {
   sh::Vec3f at;   // map units: where it arrived, or where it left from
   double t0 = 0;  // s: when it began
   bool arriving = true;
-  // Arriving by a spawn (it joined, the map began, or it rose from death), not a teleporter's far
-  // end: the spawning player's own view is left alone (world_fx.cpp's `arrival_s`).
-  bool spawn = false;
 };
 
 // Short: a player who teleported in is whole at once, and one who left is not seen at the near end
