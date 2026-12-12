@@ -1,0 +1,345 @@
+// The native side path's Vulkan device inside (vulkan_side.cpp, vulkan_side_mesh.cpp): the image
+// record, the device's functions and the one-shot submit both files record through. Private to
+// engine/gpu/native; nothing outside includes it.
+//
+// ge:summary The Vulkan side device's private state shared by its source files
+// ge:keywords gpu native-side-path vulkan vulkan_side impl image-record run barrier acquire
+// ge:skill gpu
+// ge:test tests/gpu_vulkan_side_test.cpp
+#pragma once
+
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "gpu/native/vulkan_side.hpp"
+
+#if defined(GE_GPU_NATIVE_VULKAN) && !defined(_WIN32) && !defined(__APPLE__)
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan_core.h>
+
+namespace ge::gpu {
+
+namespace vk_side {
+
+inline constexpr VkFormat kViewFormats[] = {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB};
+inline constexpr VkImageSubresourceRange kWhole{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+// The image's create info with the chain it was made with: Dawn makes its own VkImage over the
+// same memory from exactly this, so it is kept at a stable address for the import.
+struct ImageInfo {
+  VkImageFormatListCreateInfo formats{};
+  VkExternalMemoryImageCreateInfo external{};
+  VkImageCreateInfo create{};
+
+  void fill(uint32_t width, uint32_t height) {
+    formats.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO;
+    formats.viewFormatCount = 2;
+    formats.pViewFormats = kViewFormats;
+    external.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
+    external.pNext = &formats;
+    external.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    create.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    create.pNext = &external;
+    // Dawn views an RGBA8 texture as sRGB too, so the format is mutable within the list.
+    create.flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+    create.imageType = VK_IMAGE_TYPE_2D;
+    create.format = VK_FORMAT_R8G8B8A8_UNORM;
+    create.extent = {width, height, 1};
+    create.mipLevels = 1;
+    create.arrayLayers = 1;
+    create.samples = VK_SAMPLE_COUNT_1_BIT;
+    create.tiling = VK_IMAGE_TILING_OPTIMAL;
+    create.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                   VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    create.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    create.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  }
+};
+
+struct Image {
+  std::unique_ptr<ImageInfo> info;
+  VkImage image = VK_NULL_HANDLE;
+  VkDeviceMemory memory = VK_NULL_HANDLE;
+  VkDeviceSize size = 0;
+  uint32_t memory_type = 0;
+  VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
+  bool handed_over = false;  // Dawn holds it now (access begun): the side path keeps off it
+  bool from_dawn = false;  // given back by Dawn: the next submit takes it from the external family
+  wgpu::SharedTextureMemory shared;  // Dawn's import of the memory, made at the first share
+  wgpu::Texture texture;             // Dawn's texture over it
+  std::vector<VkSemaphore> waits;    // Dawn's fences at its end of access: the next submit waits
+};
+
+// A mesh pipeline and the layout its draws bind: storage buffers at set 0, bindings 0.., and push
+// constants for the mesh stage.
+struct Pipeline {
+  VkPipeline pipeline = VK_NULL_HANDLE;
+  VkPipelineLayout layout = VK_NULL_HANDLE;
+  VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
+  uint32_t buffers = 0;
+  uint32_t push_bytes = 0;
+};
+
+// A storage buffer in host-visible memory, written once at its making.
+struct Buffer {
+  VkBuffer buffer = VK_NULL_HANDLE;
+  VkDeviceMemory memory = VK_NULL_HANDLE;
+  VkDeviceSize size = 0;
+};
+
+}  // namespace vk_side
+
+struct VulkanSide::Impl {
+  NativeCaps caps;
+  VkInstance instance = VK_NULL_HANDLE;
+  VkPhysicalDevice gpu = VK_NULL_HANDLE;
+  VkDevice device = VK_NULL_HANDLE;
+  VkQueue queue = VK_NULL_HANDLE;
+  uint32_t family = 0;
+  VkCommandPool pool = VK_NULL_HANDLE;
+  VkPhysicalDeviceMemoryProperties memory{};
+  std::vector<vk_side::Image> images;        // ImageId - 1
+  VkRenderPass pass = VK_NULL_HANDLE;        // one RGBA8 colour target, cleared, kept for drawing
+  std::vector<vk_side::Pipeline> pipelines;  // PipelineId - 1
+  std::vector<vk_side::Buffer> buffers;      // BufferId - 1
+  VkDescriptorPool descriptors = VK_NULL_HANDLE;  // reset before each draw (draws wait idle)
+
+  // Async compute (M105j): a queue of a family that computes and does not draw, where the GPU has
+  // one (`async`); elsewhere dispatches go to the drawing queue, and still return before they end.
+  bool async = false;
+  uint32_t compute_family = 0;
+  VkQueue compute_queue = VK_NULL_HANDLE;
+  VkCommandPool compute_pool = VK_NULL_HANDLE;
+  VkDescriptorPool compute_sets = VK_NULL_HANDLE;  // reset when no dispatch is in flight
+  struct Dispatch {
+    VkFence fence = VK_NULL_HANDLE;
+    VkCommandBuffer cb = VK_NULL_HANDLE;
+  };
+  std::vector<Dispatch> dispatches;  // Ticket - 1; a waited one keeps null handles
+  uint32_t in_flight = 0;
+
+#define GE_VK_FN(name) PFN_##name name = nullptr;
+  // clang-format off
+#define GE_VK_DEVICE_FNS(X) \
+  X(vkDestroyDevice) \
+  X(vkGetDeviceQueue) \
+  X(vkCreateImage) \
+  X(vkDestroyImage) \
+  X(vkGetImageMemoryRequirements) \
+  X(vkAllocateMemory) \
+  X(vkFreeMemory) \
+  X(vkBindImageMemory) \
+  X(vkGetMemoryFdKHR) \
+  X(vkCreateBuffer) \
+  X(vkDestroyBuffer) \
+  X(vkGetBufferMemoryRequirements) \
+  X(vkBindBufferMemory) \
+  X(vkMapMemory) \
+  X(vkUnmapMemory) \
+  X(vkCreateCommandPool) \
+  X(vkDestroyCommandPool) \
+  X(vkAllocateCommandBuffers) \
+  X(vkFreeCommandBuffers) \
+  X(vkBeginCommandBuffer) \
+  X(vkEndCommandBuffer) \
+  X(vkCmdPipelineBarrier) \
+  X(vkCmdClearColorImage) \
+  X(vkCmdCopyImageToBuffer) \
+  X(vkQueueSubmit) \
+  X(vkQueueWaitIdle) \
+  X(vkCreateImageView) \
+  X(vkDestroyImageView) \
+  X(vkCreateRenderPass) \
+  X(vkDestroyRenderPass) \
+  X(vkCreateFramebuffer) \
+  X(vkDestroyFramebuffer) \
+  X(vkCreateShaderModule) \
+  X(vkDestroyShaderModule) \
+  X(vkCreatePipelineLayout) \
+  X(vkDestroyPipelineLayout) \
+  X(vkCreateGraphicsPipelines) \
+  X(vkDestroyPipeline) \
+  X(vkCmdBeginRenderPass) \
+  X(vkCmdEndRenderPass) \
+  X(vkCmdBindPipeline) \
+  X(vkCmdSetViewport) \
+  X(vkCmdSetScissor) \
+  X(vkCreateDescriptorSetLayout) \
+  X(vkDestroyDescriptorSetLayout) \
+  X(vkCreateDescriptorPool) \
+  X(vkDestroyDescriptorPool) \
+  X(vkResetDescriptorPool) \
+  X(vkAllocateDescriptorSets) \
+  X(vkUpdateDescriptorSets) \
+  X(vkCmdBindDescriptorSets) \
+  X(vkCmdPushConstants) \
+  X(vkCreateFence) \
+  X(vkDestroyFence) \
+  X(vkWaitForFences) \
+  X(vkCreateComputePipelines) \
+  X(vkCmdDispatch)
+#define GE_VK_FENCE_FNS(X) \
+  X(vkCreateSemaphore) \
+  X(vkDestroySemaphore) \
+  X(vkGetSemaphoreFdKHR) \
+  X(vkImportSemaphoreFdKHR)
+  // clang-format on
+  PFN_vkCmdDrawMeshTasksEXT vkCmdDrawMeshTasksEXT = nullptr;  // only with mesh shaders
+  PFN_vkDestroyInstance vkDestroyInstance = nullptr;
+  GE_VK_DEVICE_FNS(GE_VK_FN)
+  GE_VK_FENCE_FNS(GE_VK_FN)  // only with the driver's shared semaphores (`fences`)
+  bool fences = false;
+
+  ~Impl() {
+    if (device != VK_NULL_HANDLE) {
+      vkQueueWaitIdle(queue);
+      if (compute_queue != VK_NULL_HANDLE) vkQueueWaitIdle(compute_queue);
+      for (const Dispatch& d : dispatches)
+        if (d.fence != VK_NULL_HANDLE) vkDestroyFence(device, d.fence, nullptr);
+      if (compute_sets != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, compute_sets, nullptr);
+      if (compute_pool != VK_NULL_HANDLE) vkDestroyCommandPool(device, compute_pool, nullptr);
+      // A handed-over image's memory is Dawn's too (it imported its own reference); freeing ours
+      // leaves Dawn's alive.
+      for (const vk_side::Pipeline& p : pipelines) {
+        vkDestroyPipeline(device, p.pipeline, nullptr);
+        vkDestroyPipelineLayout(device, p.layout, nullptr);
+        vkDestroyDescriptorSetLayout(device, p.set_layout, nullptr);
+      }
+      for (const vk_side::Buffer& b : buffers) {
+        vkDestroyBuffer(device, b.buffer, nullptr);
+        vkFreeMemory(device, b.memory, nullptr);
+      }
+      if (descriptors != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, descriptors, nullptr);
+      if (pass != VK_NULL_HANDLE) vkDestroyRenderPass(device, pass, nullptr);
+      for (vk_side::Image& im : images) {
+        for (VkSemaphore s : im.waits) vkDestroySemaphore(device, s, nullptr);
+        vkDestroyImage(device, im.image, nullptr);
+        vkFreeMemory(device, im.memory, nullptr);
+      }
+      if (pool != VK_NULL_HANDLE) vkDestroyCommandPool(device, pool, nullptr);
+      vkDestroyDevice(device, nullptr);
+    }
+    if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
+  }
+
+  int find_memory(uint32_t bits, VkMemoryPropertyFlags want) const {
+    for (uint32_t i = 0; i < memory.memoryTypeCount; ++i)
+      if ((bits >> i & 1u) && (memory.memoryTypes[i].propertyFlags & want) == want)
+        return static_cast<int>(i);
+    return -1;
+  }
+
+  // The buffers written into `set`, binding 0.. in order (ids already checked).
+  void write_buffers(VkDescriptorSet set, std::span<const BufferId> ids) {
+    constexpr size_t kMax = 8;
+    VkDescriptorBufferInfo infos[kMax]{};
+    VkWriteDescriptorSet writes[kMax]{};
+    const size_t n = ids.size() < kMax ? ids.size() : kMax;
+    for (size_t i = 0; i < n; ++i) {
+      const vk_side::Buffer& b = buffers[ids[i] - 1];
+      infos[i] = {b.buffer, 0, VK_WHOLE_SIZE};
+      writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+      writes[i].dstSet = set;
+      writes[i].dstBinding = static_cast<uint32_t>(i);
+      writes[i].descriptorCount = 1;
+      writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+      writes[i].pBufferInfo = &infos[i];
+    }
+    vkUpdateDescriptorSets(device, static_cast<uint32_t>(n), writes, 0, nullptr);
+  }
+
+  vk_side::Image* get(ImageId id) {
+    return id == 0 || id > images.size() ? nullptr : &images[id - 1];
+  }
+
+  // One command buffer recorded by `record`, submitted, and waited on.
+  // With `im`, the submit first takes the image back from Dawn where Dawn gave it back (its fences
+  // waited on, the image acquired from the external family); with `signal`, it signals that
+  // semaphore when done.
+  template <class Record>
+  bool run(Record&& record, std::string* why, vk_side::Image* im = nullptr,
+           VkSemaphore signal = VK_NULL_HANDLE) {
+    VkCommandBufferAllocateInfo alloc{};
+    alloc.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    alloc.commandPool = pool;
+    alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    alloc.commandBufferCount = 1;
+    VkCommandBuffer cb = VK_NULL_HANDLE;
+    if (vkAllocateCommandBuffers(device, &alloc, &cb) != VK_SUCCESS) {
+      *why = "The Vulkan side path could not record commands.";
+      return false;
+    }
+    VkCommandBufferBeginInfo begin{};
+    begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    vkBeginCommandBuffer(cb, &begin);
+    if (im != nullptr && im->from_dawn) acquire(cb, *im);
+    record(cb);
+    vkEndCommandBuffer(cb);
+    std::vector<VkPipelineStageFlags> stages;
+    if (im != nullptr) stages.assign(im->waits.size(), VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+    VkSubmitInfo submit{};
+    submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    if (im != nullptr && !im->waits.empty()) {
+      submit.waitSemaphoreCount = static_cast<uint32_t>(im->waits.size());
+      submit.pWaitSemaphores = im->waits.data();
+      submit.pWaitDstStageMask = stages.data();
+    }
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &cb;
+    if (signal != VK_NULL_HANDLE) {
+      submit.signalSemaphoreCount = 1;
+      submit.pSignalSemaphores = &signal;
+    }
+    const bool ok = vkQueueSubmit(queue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
+                    vkQueueWaitIdle(queue) == VK_SUCCESS;
+    vkFreeCommandBuffers(device, pool, 1, &cb);
+    if (im != nullptr) {  // waited on (the queue is idle): the imported payloads are spent
+      for (VkSemaphore s : im->waits) vkDestroySemaphore(device, s, nullptr);
+      im->waits.clear();
+    }
+    if (!ok) *why = "The Vulkan side path's queue failed (the device may be lost).";
+    return ok;
+  }
+
+  // The image taken back from the external family (Dawn), in the layout Dawn left it in.
+  void acquire(VkCommandBuffer cb, vk_side::Image& im) {
+    VkImageMemoryBarrier b{};
+    b.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    b.oldLayout = im.layout;
+    b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    b.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT |
+                      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
+    b.dstQueueFamilyIndex = family;
+    b.image = im.image;
+    b.subresourceRange = vk_side::kWhole;
+    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &b);
+    im.layout = VK_IMAGE_LAYOUT_GENERAL;
+    im.from_dawn = false;
+  }
+
+  void barrier(VkCommandBuffer cb, vk_side::Image& im, VkImageLayout to, VkAccessFlags src_access,
+               VkAccessFlags dst_access, VkPipelineStageFlags src_stage,
+               VkPipelineStageFlags dst_stage, uint32_t dst_family = VK_QUEUE_FAMILY_IGNORED) {
+    VkImageMemoryBarrier b{};
+    b.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    b.oldLayout = im.layout;
+    b.newLayout = to;
+    b.srcAccessMask = src_access;
+    b.dstAccessMask = dst_access;
+    b.srcQueueFamilyIndex = dst_family == VK_QUEUE_FAMILY_IGNORED ? dst_family : family;
+    b.dstQueueFamilyIndex = dst_family;
+    b.image = im.image;
+    b.subresourceRange = vk_side::kWhole;
+    vkCmdPipelineBarrier(cb, src_stage, dst_stage, 0, 0, nullptr, 0, nullptr, 1, &b);
+    im.layout = to;
+  }
+};
+
+}  // namespace ge::gpu
+
+#endif
