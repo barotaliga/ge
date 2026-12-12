@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -162,6 +163,22 @@ std::vector<std::string> Console::macro_names() const {
   return out;
 }
 
+int64_t steady_now_ns() {
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
+int64_t Button::take_held_ns(int64_t now_ns) {
+  int64_t total = held_ns;
+  held_ns = 0;
+  if (down()) {
+    if (now_ns > down_at_ns) total += now_ns - down_at_ns;
+    down_at_ns = now_ns;
+  }
+  return total;
+}
+
 const Button* Console::button(std::string_view name) const {
   const auto it = buttons_.find(lower(name));
   return it == buttons_.end() ? nullptr : it->second.get();
@@ -177,16 +194,24 @@ Button& Console::add_button(std::string_view name, std::string_view help) {
   auto& slot = buttons_[n];
   if (!slot) slot = std::make_unique<Button>();
   Button* b = slot.get();
-  add_command("+" + n, help, [b](Console&, const Args&) {
-    ++b->held;
+  // The edge's time: the word after the key a bind passes (`Console::key`), else now.
+  const auto edge = [](const Console&, const Args& a) {
+    const int64_t t = a.size() > 2 ? std::strtoll(a[2].c_str(), nullptr, 10) : 0;
+    return t > 0 ? t : steady_now_ns();
+  };
+  add_command("+" + n, help, [b, edge](Console& c, const Args& a) {
+    if (b->held++ == 0) b->down_at_ns = edge(c, a);
     b->pressed = true;
   });
   // A server may let go of a button for the player (a classic program does at a respawn or an
   // intermission), never press one.
   add_command(
       "-" + n, help,
-      [b](Console&, const Args&) {
-        if (b->held > 0) --b->held;
+      [b, edge](Console& c, const Args& a) {
+        if (b->held > 0 && --b->held == 0) {
+          const int64_t t = edge(c, a);
+          if (t > b->down_at_ns) b->held_ns += t - b->down_at_ns;
+        }
       },
       kStuffable);
   return *b;
@@ -843,10 +868,13 @@ void Console::quiet_error(std::string_view what, std::string_view next) {
 
 // ---- keys ----
 
-void Console::key(std::string_view name, bool down, BindMode mode) {
+void Console::key(std::string_view name, bool down, BindMode mode, int64_t at_ns) {
   std::string k;
   if (!normalize_key(name, k)) return;
   bool first = false;  // a press, not a repeat of a key held
+  // The edge's time rides on the `+`/`-` line after the key, so a button reads its own edge
+  // however late the buffer runs it.
+  const std::string when = " " + std::to_string(at_ns != 0 ? at_ns : steady_now_ns());
   if (down)
     first = keys_down_.insert(k).second;
   else
@@ -857,7 +885,7 @@ void Console::key(std::string_view name, bool down, BindMode mode) {
     std::string up = it->second;
     up[0] = '-';
     held_.erase(it);
-    append(up + " " + k);
+    append(up + " " + k + when);
     return;
   }
   std::string cmd = binds_.get(mode, k);
@@ -882,7 +910,7 @@ void Console::key(std::string_view name, bool down, BindMode mode) {
     if (team_reads_ != reads && team_macro_limit() != nullptr) {
       // The press read a team value: what it runs is held to the ruleset's limit.
       const size_t before = buffer_.size();
-      append(cmd[0] == '+' ? cmd + " " + k : cmd);
+      append(cmd[0] == '+' ? cmd + " " + k + when : cmd);
       for (size_t i = before; i < buffer_.size(); ++i) buffer_[i].team = true;
       if (cmd[0] == '+') {
         const std::vector<std::string> w = tokenize(cmd);
@@ -895,7 +923,7 @@ void Console::key(std::string_view name, bool down, BindMode mode) {
     if (held_.count(k) != 0) return;  // a repeat of a held key
     const std::vector<std::string> w = tokenize(cmd);
     held_[k] = w.empty() ? cmd : w[0];
-    append(cmd + " " + k);
+    append(cmd + " " + k + when);
     return;
   }
   append(cmd);
