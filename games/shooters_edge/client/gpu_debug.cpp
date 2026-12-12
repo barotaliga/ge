@@ -62,4 +62,29 @@ std::vector<std::string> gpu_debug_notes(const GpuDebugSources& s) {
   return out;
 }
 
+std::vector<std::string> gfx_info_lines(const GfxCard* card, int width, int height,
+                                        const ge::console::Cvars& cvars) {
+  std::vector<std::string> out;
+  if (card == nullptr) {
+    out.push_back("No graphics card is in use: nothing is drawn.");
+  } else {
+    out.push_back("CARD: " + card->name);
+    out.push_back("DRIVER: " + card->driver);
+    out.push_back("DRIVEN BY: " + card->backend + (card->software ? " (in software)" : ""));
+    char ids[64];
+    std::snprintf(ids, sizeof ids, "IDS: vendor %04x, device %04x", card->vendor_id,
+                  card->device_id);
+    out.push_back(ids);
+  }
+  const ge::console::Cvar* full = cvars.find("vid_fullscreen");
+  out.push_back("MODE: " + std::to_string(width) + " x " + std::to_string(height) +
+                (full != nullptr && full->number != 0 ? ", full screen" : ", in a window"));
+  for (const char* name : {"vid_ref", "r_quality", "r_gamma", "gamma", "r_picmip", "r_textureMode",
+                           "r_overBrightBits", "r_mapOverBrightBits"}) {
+    if (const ge::console::Cvar* c = cvars.find(name); c != nullptr)
+      out.push_back(c->name + ": " + c->value);
+  }
+  return out;
+}
+
 }  // namespace shooters_edge::client

@@ -34,6 +34,7 @@
 
 #include "console/console.hpp"
 #include "gpu/device.hpp"
+#include "render/debug_views.hpp"
 #include "render/frame.hpp"
 #include "render/gpu_watch.hpp"
 #include "render/morph.hpp"
@@ -184,6 +185,11 @@ double after_world_frame(const WorldDraw& w, ge::render::GpuWatch& watch,
 
 // The burn entity `entity` shows this frame (client/burning.hpp; all 0 when none).
 ge::render::MorphBurn world_burn(const WorldDraw& w, int entity);
+
+// `imagelist`, `shaderlist`, `modellist` and `skinlist` over whatever world `world` holds when
+// asked (render/debug_views.hpp's AssetLists; `world` must outlive the console): a 46 map's
+// pictures and materials and its game's models and skins; nothing for a map of another family.
+ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world);
 
 // What a 46 map's materials drew in the last frame (world_materials.hpp); all 0 for a map of
 // another family.

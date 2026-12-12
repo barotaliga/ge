@@ -408,6 +408,24 @@ double after_world_frame(const WorldDraw& w, gr::GpuWatch& watch,
   return ms;
 }
 
+ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world) {
+  using Rows = std::vector<gr::AssetRow>;
+  const auto of = [&world](int kind) {
+    Rows rows;
+    if (world == nullptr || world->materials == nullptr) return rows;
+    Rows* want[4] = {};
+    want[kind] = &rows;
+    materials_list(*world->materials, want[0], want[1], want[2], want[3]);
+    return rows;
+  };
+  gr::AssetLists lists;
+  lists.images = [of] { return of(0); };
+  lists.shaders = [of] { return of(1); };
+  lists.models = [of] { return of(2); };
+  lists.skins = [of] { return of(3); };
+  return lists;
+}
+
 void record_span(const WorldDraw& f, PassTimes& p) {
   span_add(p, f.rec.stats.gpu_span_ms());
   for (int i = 0; i < f.rec.stats.count; i++) {

@@ -335,6 +335,34 @@ void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* pict
   w.picture = picture;
 }
 
+void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
+                    std::vector<ge::render::AssetRow>* shaders,
+                    std::vector<ge::render::AssetRow>* models,
+                    std::vector<ge::render::AssetRow>* skins) {
+  const MaterialsRead& r = *w.read;
+  const ba::MaterialScene& scene = r.classic ? r.scene : r.over.scene;
+  for (size_t i = 0; images != nullptr && i < scene.pictures.size(); ++i) {
+    const ba::ScenePicture& p = scene.pictures[i];
+    uint64_t bytes = 0;
+    for (const std::vector<uint8_t>& level : p.levels) bytes += level.size();
+    images->push_back({p.name.empty() ? "(built in " + std::to_string(i) + ")" : p.name, bytes,
+                       std::to_string(p.width) + " x " + std::to_string(p.height) +
+                           (p.mipmaps ? ", mipmapped" : "") + (p.clamp ? ", clamped" : "")});
+  }
+  for (size_t i = 0; shaders != nullptr && i < scene.materials.size(); ++i) {
+    const br::Material& m = scene.materials[i].material;
+    shaders->push_back({m.name, 0,
+                        std::to_string(m.drawn()) + (m.drawn() == 1 ? " stage" : " stages") +
+                            (m.sky ? ", sky" : "")});
+  }
+  std::vector<ThingRow> rows;
+  if (r.things != nullptr && models != nullptr) r.things->list_models(rows);
+  for (ThingRow& t : rows) models->push_back({std::move(t.name), t.bytes, std::move(t.detail)});
+  rows.clear();
+  if (r.things != nullptr && skins != nullptr) r.things->list_skins(rows);
+  for (ThingRow& t : rows) skins->push_back({std::move(t.name), t.bytes, std::move(t.detail)});
+}
+
 bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
 
 std::span<const ba::MaterialSwap> materials_swaps(WorldMaterials& w, std::string_view text) {

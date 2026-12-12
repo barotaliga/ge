@@ -558,6 +558,8 @@ int run_main(int argc, char** argv) {
     return 1;
   }
   cl::WorldDrawPtr world;  // the map's, made behind the window (client/map_load.hpp)
+  const ge::render::AssetLists world_lists = cl::world_asset_lists(world);
+  ge::render::add_asset_list_commands(console, world_lists);  // imagelist, modellist, ...
   const auto load_listen_world = [&](double at) {
     cl::load_world(loader, files, *listen.map, picture, listen.server->models, adapter, at,
                    listen.server->vwep);
