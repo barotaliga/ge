@@ -1,10 +1,9 @@
-// The window's world frame (world_draw.hpp).
+// The world's frame (world_draw.hpp): the sky and fog dressed, the players' x-ray, the classic
+// picture, and the whole frame drawn pass by pass.
 //
-// ge:summary The window's world frame: the BSP map, the effects, sky, bloom, post, the overlay
-// ge:keywords world-draw bsp frame create_world_draw draw_world resize_world particles
-// ge:keywords enhanced-textures texture-cache relief normal-map parallax
-// ge:keywords muzzle-fire explosions-pass hide-hands beams-pass lightning-bolt heat-haze
-// ge:keywords burning body-burn r_burning
+// ge:summary The world's frame: sky, fog, x-ray, the classic picture, every pass drawn
+// ge:keywords world-draw draw_world dress_world_sky world_fog players-xray classic-picture
+// ge:keywords world_sun
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/xray.hpp"
@@ -62,6 +61,7 @@
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/world_draw_internal.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/q2/defs/q2_fx_switches.hpp"
@@ -73,136 +73,14 @@ namespace ba = ge::brush::app;
 namespace sv = shooters_edge::server;
 namespace gr = ge::render;
 
-struct WorldDraw {
-  const look::Picture* picture = nullptr;
-  bool has_map = false;
-  // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
-  // the switches as drawn, which the extras read.
-  look::Stops stops;
-  ge::classic::Switches on;
-  ba::Scene scene;
-  ba::BspDraw bsp;
-  gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
-  ba::SkyPick sky;
-  ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
-  bool dark = false;  // its sky texture is dark: the map is seen under its night (dark_sky)
-  bool grade_software = true;  // vid_ref soft as the classic grade was last made
-  ge::brush::MapFog fog;       // the map's own fog (its worldspawn's `fog` and `skyfog`)
-  double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
-  double top_y = 0;  // the map's highest point, m: the clouds stand over it
-  ge::gpu::PipelineSet pipelines;
-  gr::FrameTargets targets;
-  wgpu::Buffer uniforms;
-  gr::FrameUniforms staged{};
-  wgpu::BindGroupLayout layout;
-  ::ge::render::FrameGroup frame;  // group 0, and its parts for the passes that read few
-  // The post pass's groups: [look][the history it reads] (classic, modern; with r_scale under 1
-  // the TAA history the last resolve wrote, else the HDR target for both).
-  wgpu::BindGroup post_group[2][2];
-  // r_scale: the output's size (the window's), the scale the targets were made at, and TAA-U's
-  // resolve to the output while it is under 1 (its jitter counted by `taa_frame`).
-  uint32_t out_w = 1, out_h = 1;
-  double scale = 1;
-  gr::Taa taa;
-  uint64_t taa_frame = 0;
-  gr::Sky skypass;
-  gr::CloudPass clouds;
-  gr::Bloom bloom;
-  // The scene kept a frame for the faces' reflections (r_reflections), and the last frame's camera
-  // its march steps through.
-  gr::Ao ao;  // the contact shade (r_ao): its passes run only while it is on
-  gr::Mirror mirror;
-  // The room round the eye the reflections fall back to off the screen (r_reflections_probe):
-  // made with the map (its pipeline at load), drawn only while asked for.
-  ba::BspProbe room;
-  gr::FrameHistory history;
-  gr::Post post[2];
-  // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
-  // once on the read's thread.
-  std::vector<float> classic_grade;
-  double gamma = 1;    // the gamma the grades were last made with
-  double sharpen = 1;  // the post passes' live sharpen strength (create_post starts them at 1)
-  double hdr_white = 0, hdr_room = 1;  // the HDR the post passes were last set to (set_world_hdr)
-  double wave_clock = -1;  // the GL look's sky and ripple clock when 0 or more (else the view's)
-  look::Picture made;      // the picture as it was when the world was made
-  gr::Particles particles;
-  gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
-  gr::Beams beams;            // the arc guns' bolts (r_beams)
-  gr::Haze haze;              // the hot air behind a nail or a rocket (r_trails)
-  std::vector<Placed> kept_models;              // this frame's models less those the player hides
-  std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
-  std::vector<float> casters;  // this frame's models as world triangles, for their shadows
-  std::vector<ba::CasterBox> caster_boxes;  // and each one's box
-  // The players seen through walls while watching (demo_xray, xray.hpp): this frame's figures as
-  // world triangles, a body each.
-  gr::Xray xray;
-  std::vector<float> xray_soup;
-  std::vector<gr::XrayBody> xray_bodies;
-  std::vector<effects::Light> kept;        // this frame's lights less the kinds put out
-  std::vector<effects::Light> lit;         // and with the lights the game's own things light
-  std::vector<gr::BeamShape> beam_shapes;  // kMaxBeamDraws, built each frame
-  std::vector<gr::BeamLook> beam_looks;    // a laser's own look, beside its shape
-  std::vector<gr::BeamDraw> beam_draws;
-  // This frame's births, blasts and flames with the room's light on their smoke (light_at).
-  std::vector<gr::Particle> lit_births;
-  std::vector<gr::Blast> lit_puffs;
-  std::vector<gr::MuzzleFire> lit_flames;
-  WorldModels models;
-  std::vector<ba::Mover> movers;  // this frame's (place_brushes)
-  gr::HeldModels held;
-  bool has_held = false;
-  ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
-  std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
-  RoomEar ear;  // the room round the listener on the synth (s_acoustics)
-  bool held_fresh = true;
-  bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
-  bool from_above = false;  // the level seen from above (the live map's fly-down)
-  ge::brush::LightProbe probe;
-  WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
-  // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
-  // the modern frame; null for a map of another family.
-  WorldMaterialsPtr materials;
-  Burning burning;  // the bodies burning in lava or fuming in slime (r_burning)
-  std::vector<gr::Particle> fire_births;  // this frame's sparks off the bonfires
-  gr::UiPass ui;
-  gr::FrameRecorder rec;
-  uint32_t w = 0, h = 0;
-  // The build in steps (begin_world, then a step a frame in world_compiled): the read it is made
-  // from, the steps made, what they need and the first step's error.
-  WorldReadPtr pending;
-  int built = 0;
-  int warm_cubes = -1;  // a warm-up frame's cube budget (warm_world); -1: a frame shown
-  wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
-  std::span<const ge::viewmodel::HeldModel> weapons;
-  std::string build_error;
-};
-
-void WorldDrawDeleter::operator()(WorldDraw* w) const { delete w; }
-
-namespace {
-ge::audio::Synth* g_ear = nullptr;  // the synth every world's room is heard on (hear_worlds_on)
-const UnderEar* g_under = nullptr;  // its muffle under water's settings (null: never muffled)
-}  // namespace
-
-namespace {
-double g_hdr_white = 0, g_hdr_room = 1;  // set_world_hdr's
-}  // namespace
-
-void set_world_hdr(double sdr_white, double headroom) {
-  g_hdr_white = sdr_white;
-  g_hdr_room = headroom;
-}
-
-void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under) {
-  g_ear = synth;
-  g_under = under;
-}
+using namespace detail::world_draw;
 
 namespace {
 
 // The weapon's light off the floor's: the share that is all round and the share from above, and
 // the brightest the floor's light is taken as (twice the light as baked).
 constexpr float kHeldAmbient = 0.55f, kHeldDirect = 0.45f, kHeldMost = 1.6f;
+
 // THE GUN'S ROLL-OFF (viewmodel::tone_held), measured against the floor's light under the eye (the
 // light the walls around the player show, `level`, its brightest channel, at least kHeldLeast):
 // the gun's light shows as it adds up to `level`, and past it eases toward kHeldMostShare times
@@ -213,13 +91,14 @@ constexpr float kHeldAmbient = 0.55f, kHeldDirect = 0.45f, kHeldMost = 1.6f;
 // classic flat light never passes `level`, so the classic look is as it was. kHeldLeast lets a
 // muzzle flash still light the gun in a dark corridor.
 constexpr float kHeldMostShare = 2.0f, kHeldLeast = 0.5f;
-constexpr float kParticleSoftM = 0.06f;  // the particles' softening against what is behind them
 
 // THE LIGHT AT A POINT (engine metres), for the smoke there: the open sky's share (1 when a march
 // straight up the map's tree meets a sky leaf before a solid one) and the lightmap's light on the
 // floor under it, in whites (a luxel of 128 a surface as painted). No map: the open air's.
 constexpr float kSkyStepU = 32;
+
 constexpr int kSkySteps = 128;  // 4096 units up
+
 gr::BlastLight light_at(const WorldDraw& f, const double e[3]) {
   gr::BlastLight l;
   if (!f.has_map) return l;
@@ -245,56 +124,6 @@ constexpr float kOpenWhites = 0.8f;
 // demo's jump): TAA-U's history starts over, m.
 constexpr double kCutM = 3.0;
 
-// Everything sized to the targets: made at create and again at a resize.
-void make_targets(ge::gpu::Device& d, WorldDraw& f) {
-  f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
-  const bool upscale = f.scale < 1;
-  f.w = upscale ? gr::taa_render_size(f.out_w, f.scale) : f.out_w;
-  f.h = upscale ? gr::taa_render_size(f.out_h, f.scale) : f.out_h;
-  f.targets = gr::create_targets(d, "shooters_edge", f.w, f.h);
-  // Group 0 with the scene the faces reflect, kept at the targets' size.
-  gr::create_mirror_targets(d, f.mirror, f.targets, f.uniforms);
-  f.frame = gr::frame_group(d, f.layout, f.uniforms, f.skypass, nullptr, nullptr, nullptr, nullptr,
-                            f.mirror.last_view);
-  f.history = {};
-  gr::bind_cloud_targets(d, f.clouds, f.targets);
-  // The bloom and the post pass read TAA's two histories at the output's size, or the HDR target.
-  wgpu::TextureView inputs[2] = {f.targets.hdr_view, f.targets.hdr_view};
-  if (upscale) {
-    gr::create_taa_targets(d, f.taa, f.targets, f.out_w, f.out_h);
-    inputs[0] = f.taa.history_views[0];
-    inputs[1] = f.taa.history_views[1];
-  }
-  gr::create_bloom_targets(d, f.bloom, f.out_w, f.out_h, inputs);
-  for (int p = 0; p < 2; ++p)
-    for (int k = 0; k < 2; ++k)
-      f.post_group[p][k] = gr::post_group(d, f.post[p], inputs[k], f.bloom.view);
-  gr::bind_particle_targets(d, f.particles, f.targets);
-  gr::bind_explosion_targets(d, f.explosions, f.targets);
-  gr::bind_beam_targets(d, f.beams, f.targets);
-  gr::bind_haze_targets(d, f.haze, f.targets);
-  if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
-  if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, f.out_w, f.out_h);
-  if (f.extras) bind_extras_targets(d, *f.extras, f.targets);
-  if (f.ao.p_apply != 0) gr::create_ao_targets(d, f.ao, f.w, f.h, f.uniforms, f.targets.depth_view);
-}
-
-// The pack's textures as classic-enhance left them in its cache (`user` the pack's cache folder):
-// upscaled, with their glow; the map's own where the cache has none.
-bool from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
-                std::span<const uint8_t> /*indexed*/, std::span<const uint8_t> /*palette*/,
-                std::vector<uint8_t>* rgba) {
-  return ge::classic::cached_texture(*static_cast<const std::filesystem::path*>(user), name, w, h,
-                                     rgba);
-}
-
-// Their relief (normal, height, roughness) beside them, for the modern look to light them by.
-bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
-                        std::vector<uint8_t>* rgba) {
-  return ge::classic::cached_surface(*static_cast<const std::filesystem::path*>(user), name, w, h,
-                                     rgba);
-}
-
 // THE WEAPON LIT BY THE ROOM (r_viewmodel_light): the moment's lights (a rocket going by, a blast,
 // another player's flash) and the map's nearest lamps and flames, each its classic light at half
 // its reach matched by an inverse square as the walls' are (bsp_draw.cpp), at this share of it: the
@@ -302,7 +131,9 @@ bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t 
 // the hand's
 // (`HandFrame::flash`), so a moment's light this near the eye is left to it.
 constexpr double kHeldRoomShare = 0.5;
+
 constexpr int kHeldMapLights = 4;
+
 constexpr double kOwnFlashM = 0.9;
 
 void room_lights(const WorldDraw& f, std::span<const effects::Light> moment, const double eye[3],
@@ -417,504 +248,6 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
   return g;
 }
 
-// THE MAP'S OWN SKY BOX: the one `sky` typed for this map (shooters_edge/classic/sky_typed.hpp,
-// turned as typed), else `r_skyname`, else the worldspawn's `sky` (or `_sky`, or `skyname`), names
-// six pictures (files.hpp's `sky_box_files`), read and built into the scene's box
-// (brush/app/sky_box.hpp), drawn where the pack's sky is drawn. A box with a picture missing or
-// unreadable is not drawn: the sky texture's layers are, with a status line saying why. A Quake II
-// map's sky is the one its server sends (`q2_sky`: the world's `sky`, else the server's own),
-// turned by its `skyaxis` and `skyrotate`. A map in a sky group (`skygroup`,
-// shooters_edge/classic/content/map_groups.hpp) draws the box named after its group in place of any
-// other.
-void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba::Scene& scene,
-                  const look::Picture& picture, std::string_view map) {
-  const bool typed = picture.sky_typed.for_map(map);
-  std::string name = typed ? picture.sky_typed.name : picture.sky_name;
-  if (scene.map.family == ge::brush::Family::v38) {
-    std::string sky, sky_axis, sky_rotate;
-    for (const ClientModule* m : client_modules())
-      if (m->map_sky != nullptr && m->map_sky(scene.map, sky, sky_axis, sky_rotate)) break;
-    if (name.empty()) name = sky;
-    std::istringstream axis(sky_axis);
-    for (double& a : scene.sky_axis)
-      if (!(axis >> a)) a = 0;
-    scene.sky_rotate = std::strtod(sky_rotate.c_str(), nullptr);
-  }
-  if (name.empty() && !scene.map.entities.empty()) {
-    const ge::brush::Entity& world = scene.map.entities[0];
-    name = world.get("sky");
-    if (name.empty()) name = world.get("_sky");
-    if (name.empty()) name = world.get("skyname");
-  }
-  if (typed) {
-    std::copy(picture.sky_typed.axis.begin(), picture.sky_typed.axis.end(), scene.sky_axis);
-    scene.sky_rotate = picture.sky_typed.rotate;
-  }
-  if (files.groups && !typed)
-    if (std::string group = ge::classic::content::group_of(files.groups->skies, map);
-        !group.empty())
-      name = std::move(group);
-  if (name.empty()) return;
-  GE_ZONE("world.sky_box");
-  SkyBoxFiles found;
-  std::string missing;
-  if (!sky_box_files(files, name, &found, &missing)) {
-    ge::core::output::status("shooters_edge: the sky box " + name + " has no " + missing +
-                             " picture under env/ or gfx/env/; the map's sky is drawn");
-    return;
-  }
-  std::array<ge::assets::Image, 6> pictures;
-  for (size_t i = 0; i < 6; ++i) {
-    const std::string& at = found.paths[i];
-    const std::span<const uint8_t> bytes = found.bytes[i];
-    std::string why;
-    std::optional<ge::assets::Image> img = decode_picture(bytes, at, palette, &why);
-    if (!img || img->width <= 0 || img->height <= 0) {
-      std::string line = "shooters_edge: " + at + " did not read";
-      if (!why.empty()) line.append(" (").append(why).append(")");
-      ge::core::output::status(line + "; the map's sky is drawn");
-      return;
-    }
-    pictures[i] = std::move(*img);
-  }
-  std::string why;
-  if (!ba::build_sky_box(pictures, &scene, &why)) {
-    ge::core::output::status("shooters_edge: " + why + "; the map's sky is drawn");
-    return;
-  }
-  ge::core::output::status("shooters_edge: the sky box " + name + " from " + found.paths[0] +
-                           " and its five fellows");
-}
-
-}  // namespace
-
-struct WorldRead {
-  look::Picture picture;  // as it was when the read began: the world is made in it
-  bool has_map = false;
-  ba::Scene scene;
-  ba::SkyPick sky;
-  ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk
-  bool dark = false;
-  double top_y = 0;
-  std::vector<uint8_t> grade_palette;
-  std::vector<float> classic_grade;  // the classic look's grade to the palette (look.hpp)
-  ge::brush::LightProbe probe;
-  ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
-  MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
-  ModelsRead models;
-  // The far land (r_farland: render/far_land.hpp), its mesh built on the read's thread.
-  const gr::FarLandKind* far_kind = nullptr;
-  gr::FarSite far_site;
-  gr::FarMesh far_mesh;
-};
-
-void WorldReadDeleter::operator()(WorldRead* r) const { delete r; }
-
-WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const look::Picture& picture,
-                        const ModelLoad& models, std::string& error, const GameAdapter& game) {
-  GE_ZONE("world.read");
-  WorldReadPtr r(new WorldRead);
-  r->picture = picture;
-  r->classic_grade = look::palette_grade({});
-  if (!map.from_file) return r;
-  std::vector<uint8_t> store;
-  const ge::classic::content::Profile& content = profiles::content_of(*game.game);
-  std::span<const uint8_t> palette = game_palette(files, store, content);
-  std::vector<uint8_t> grey;
-  if (palette.size() < 768) {  // no palette in the packs: a grey ramp, so the map still shows
-    grey.resize(768);
-    for (size_t i = 0; i < 768; i++) grey[i] = static_cast<uint8_t>(i / 3);
-    palette = grey;
-    ge::core::output::status("shooters_edge: no palette in " + std::string(content.palette) +
-                             " in the game's files; drawing grey");
-  }
-  const std::vector<uint8_t> palette_copy(palette.begin(), palette.end());
-  // Another game's map (classic remix): its textures and sky in its own game's palette, the
-  // played game's models in the played game's.
-  std::vector<uint8_t> map_palette = palette_copy;
-  if (const ge::classic::content::Profile* from = ge::classic::content::find_profile(map.from_game);
-      from != nullptr && !map.from_game.empty()) {
-    std::vector<uint8_t> other_store;
-    const std::span<const uint8_t> other = game_palette(files, other_store, *from);
-    if (other.size() >= 768) map_palette.assign(other.begin(), other.end());
-  }
-  if (grey.empty() && game.game->palette_look) r->grade_palette = palette_copy;
-  r->classic_grade = look::palette_grade(r->grade_palette);  // a search of the palette: on here
-  // The enhanced cache, when this pack's were enhanced (the in-game menu's ENHANCE): keyed by the
-  // packs' bytes, looked up once for the textures, the rebake and the skins.
-  const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
-  const std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
-  // r_textures_upscale: the enhanced textures.
-  ba::TextureSource source;
-  if (picture.ce.textures && !cache.empty()) {
-    source.replace = from_cache;
-    source.surface = surface_from_cache;
-    source.user = const_cast<std::filesystem::path*>(&cache);
-    ge::core::output::status("shooters_edge: the enhanced textures from " + cache.string());
-  }
-  // The map's textures as the game's adapter reads them.
-  std::vector<uint8_t> picture_store;
-  // Another game's map (classic remix) reads its textures as its own game stores them.
-  const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
-  // A 46 map's come by its materials, made for the look the world is read in.
-  r->materials =
-      read_materials(files, map.name, map.file, look::look_of(picture) == look::Look::classic,
-                     picture.q3fx.flame_pace);
-  const std::vector<ge::brush::MapPicture> pictures =
-      r->materials ? std::vector<ge::brush::MapPicture>{}
-                   : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
-  source.pictures = r->materials ? &materials_pictures(*r->materials) : &pictures;
-  // The 3D-card renderers' own mips beside the map's, for `vid_ref gl`.
-  {
-    const ge::classic::content::Profile* from =
-        map.from_game.empty() ? nullptr : ge::classic::content::find_profile(map.from_game);
-    source.box_gamma = (from != nullptr ? *from : content).gl_gamma;
-    source.warp_grid = (from != nullptr ? *from : content).gl_warp_grid;
-    source.warp_centre = (from != nullptr ? *from : content).gl_warp_centre;
-    source.warp_reach = (from != nullptr ? *from : content).gl_warp_reach;
-  }
-  source.lamps =
-      picture.ce.glow;  // r_glow: a lamp's bright texels glow (Quake II's surface lights)
-  // The map's coloured light, a .lit file beside it or in lits/, over the light it carries.
-  std::vector<uint8_t> lit_store;
-  std::string lit_path, lit_refused;
-  const std::span<const uint8_t> lit = picture.load_lit
-                                           ? map_lit(files, map.name, lit_store, &lit_path, content)
-                                           : std::span<const uint8_t>{};
-  ba::Pack pack;  // the map file alone, as the scene reader takes it
-  pack.bytes = map.file;
-  pack.files.push_back({"maps/" + map.name + ".bsp", 0, static_cast<uint32_t>(map.file.size())});
-  if (!ba::load_scene(pack, pack.files[0].name, map_palette, &r->scene, &error, source, lit,
-                      &lit_refused)) {
-    error = "the map " + map.name + " cannot be drawn: " + error;
-    return nullptr;
-  }
-  if (!lit.empty()) {
-    ge::core::output::status(
-        lit_refused.empty()
-            ? "shooters_edge: the coloured light of " + map.name + " from " + lit_path
-            : "shooters_edge: " + lit_path + " was made for another build of " + map.name +
-                  "; drawn with the map's own light");
-  }
-  // The software look's colourmap: the map's own game's (a remixed map keeps its game's shades).
-  {
-    const ge::classic::content::Profile* map_content =
-        ge::classic::content::find_profile(map.from_game);
-    if (map_content == nullptr || map.from_game.empty()) map_content = &content;
-    ba::set_colormap(r->scene, ge::classic::content::game_colormap(files, *map_content),
-                     map_palette);
-  }
-  read_sky_box(files, map_palette, r->scene, picture, map.name);
-  // r_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
-  // adds its bounce under the live lights (look.cpp).
-  if (picture.ce.rebake && !cache.empty()) {
-    ge::brush::Rebaked baked;
-    if (ge::classic::cached_rebake(cache, map.name, r->scene.map.vertices.size(), &baked)) {
-      ba::attach_rebake(r->scene, std::move(baked));
-      ge::core::output::status("shooters_edge: the rebaked light of " + map.name + " from " +
-                               cache.string());
-    }
-  }
-  r->has_map = true;
-  // A Quake II map's sky is its box: our sky's style is picked by what the box shows.
-  if (r->scene.map.family == ge::brush::Family::v38 && r->scene.sky_box_face > 0)
-    r->scene.sky_colours = ba::sky_box_colours(r->scene);
-  r->sky = ba::pick_sky(r->scene.sky_colours, map.name);
-  r->night = r->sky;
-  ba::night_over(r->night, map.name);
-  r->dark = ba::dark_sky(r->sky);
-  r->top_y = r->scene.maxs[1];
-  // The loaded game's own things in the classic picture: its module's, found by its adapter.
-  MakeThings make_things = nullptr;
-  for (const ClientModule* m : client_modules()) {
-    // By the game it plays, not by address: the window reads with its own copy of the adapter.
-    if (m->adapter != nullptr && m->adapter().game == game.game) {
-      make_things = fx_of(m->id).make_things;
-    }
-  }
-  if (r->materials &&
-      !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error, make_things,
-                            models.figures, models.listed.empty() ? models.names : models.listed)) {
-    error = "the map " + map.name + " cannot be drawn by its materials: " + error;
-    return nullptr;
-  }
-  bool known = true;
-  r->far_kind = ba::far_land_for(r->sky, map.name, picture.far_land, &known);
-  if (!known) {
-    ge::core::output::status("shooters_edge: r_farland " + picture.far_land +
-                             " names no far land; next: set it to auto, off or a kind its help "
-                             "lists");
-  }
-  if (r->far_kind != nullptr) {
-    GE_ZONE("world.far_land");
-    r->far_site = ba::far_site_of(r->scene, map.name);
-    r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
-  }
-  r->probe = ge::brush::make_light_probe(r->scene.map);
-  {
-    GE_ZONE("world.rays");
-    r->trace = ba::world_trace(r->scene.map);
-  }
-  // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
-  ModelLoad load = models;
-  if (picture.ce.models) load.cache = cache;
-  r->models = read_models(files, palette_copy, r->scene.map, load, game);
-  return r;
-}
-
-namespace {
-
-// The build's steps, each a few to twenty ms (the shaders parsed, the textures uploaded): the
-// frame's passes; the effects, the weapon and the 2D layer; the map; its models; then the extras'
-// parts.
-constexpr int kBuildSteps = 4 + kExtrasParts;
-
-void build_step(ge::gpu::Device& d, WorldDraw& f) {
-  const look::Picture& made = f.made;
-  WorldRead& read = *f.pending;
-  const int step = f.built++;
-  if (step == 0) {
-    f.uniforms = gr::make_buffer(d, "shooters_edge.uniforms", sizeof(gr::FrameUniforms),
-                                 wgpu::BufferUsage::Uniform);
-    f.layout = gr::frame_layout(d);
-    gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
-    gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
-    gr::create_mirror(d, f.pipelines, f.mirror);
-    gr::create_ao_pipelines(d, f.pipelines, f.ao);  // r_ao's, run only while it is on
-    gr::create_ao_apply(d, f.pipelines, f.ao);
-    gr::BloomSettings bs;
-    bs.strength = made.ce.bloom ? look::post_settings(look::Look::modern, made).bloom : 0;
-    gr::create_bloom_pipelines(d, f.pipelines, f.bloom, bs);
-    // The sharpen after the upscale compiled in, so r_scale turns it on live (its strength is set
-    // every frame below: 0, off, at r_scale 1).
-    for (int p = 0; p < 2; ++p) {
-      gr::PostSettings ps =
-          look::post_settings(p == 0 ? look::Look::classic : look::Look::modern, made);
-      ps.look.sharpen = 1;
-      gr::create_post(d, f.pipelines, f.post[p], f.layout, f.format, ps);
-    }
-    f.sharpen = 1;  // the start strength above
-    // TAA-U's resolve, made whether r_scale is under 1 or not, so the setting turns it on live.
-    gr::create_taa(d, f.pipelines, f.taa, f.layout, gr::TaaSettings{});
-    f.gamma = f.picture->gamma;
-    f.classic_grade = std::move(read.classic_grade);
-    f.grade_software = f.picture->software();
-    gr::set_grade(
-        d, f.post[0],
-        look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
-    gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
-  } else if (step == 1) {
-    // Softened over a few centimetres only: a hit's dust and a scorch's smoke live a hand's width
-    // off the wall, where a wider softening would fade them to nothing.
-    gr::ParticleSettings ps;
-    ps.soft_m = kParticleSoftM;
-    ps.collide = true;  // sparks, chips and debris meet the map's brushes and its models
-    gr::create_particles(d, f.pipelines, f.particles, f.layout, ps);
-    gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
-    // The marks' burns too (world_fx.hpp's marks, render/marks.hpp).
-    gr::create_beams(d, f.pipelines, f.beams, f.layout, gr::mark_beam_settings(kMarks));
-    gr::create_haze(d, f.pipelines, f.haze, f.layout);
-    f.beam_shapes.resize(gr::kMaxBeamDraws);
-    f.beam_looks.resize(gr::kMaxBeamDraws);
-    f.beam_draws.reserve(gr::kMaxBeamDraws);
-    if (!f.weapons.empty()) {
-      if (gr::create_viewmodel(d, f.pipelines, f.held, f.layout, f.weapons))
-        f.has_held = true;
-      else
-        f.build_error = "the weapons did not upload: their skins do not fit the atlas";
-    }
-    if (f.has_map) f.probe = std::move(read.probe);
-    gr::create_ui_pass(d, f.pipelines, f.ui, f.format);
-    gr::create_xray(d, f.pipelines, f.xray, f.format);
-  } else if (!f.has_map) {
-    f.built = kBuildSteps;  // no map: nothing more to make
-  } else if (step == 2) {
-    GE_ZONE("load.bsp");
-    // The world's pipelines of the look the world is made in and no other look's (bsp_draw.hpp's
-    // looks); a look set later is added before its first frame (`world_look_step`). A 46 map read
-    // for the classic look is its materials' picture: no pipeline of the world's is made.
-    const look::Look in = look::look_of(made);
-    const bool pictured = read.materials && in == look::Look::classic;
-    ba::set_bsp_trace(d, f.bsp, read.trace);  // r_raytrace's world, before the pipelines
-    ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
-                   pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
-    // r_raytrace's contact shade: r_ao's search walks the same world's rays.
-    gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
-    ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,
-                         f.skypass);  // drawn under r_reflections_probe
-    gr::create_far_land(d, f.pipelines, f.far, f.layout);
-    if (read.far_kind != nullptr)
-      gr::set_far_land(d, f.far, *read.far_kind, read.far_site, read.far_mesh);
-    if (read.materials) {
-      f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
-                                     f.skypass, f.format);
-      materials_picture(*f.materials, f.picture);
-    }
-  } else if (step == 3) {
-    GE_ZONE("load.models");
-    create_models(d, f.pipelines, f.models, f.layout, std::move(read.models));
-  } else {
-    // The live switches and air (read every frame), not the snapshot the world was made in.
-    if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops);
-    create_extras_part(d, f.pipelines, f.layout, f.skypass, *f.extras, step - 4);
-  }
-  if (f.built >= kBuildSteps) f.pending.reset();
-}
-
-}  // namespace
-
-WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, uint32_t height,
-                         wgpu::TextureFormat format, const look::Picture& picture,
-                         std::span<const ge::viewmodel::HeldModel> weapons, std::string& error) {
-  // A map's frame is made while the map loads, the first and every later one: its pipelines are
-  // the load's, not a hitch mid-run.
-  d.loading = true;
-  WorldDrawPtr f(new WorldDraw);
-  f->picture = &picture;
-  f->made = read->picture;
-  f->w = std::max(1u, width);
-  f->h = std::max(1u, height);
-  f->has_map = read->has_map;
-  f->scene = std::move(read->scene);
-  f->fog = ge::brush::map_fog(f->scene.map);
-  look::map_liquid_alphas(f->scene.map, f->liquid_alpha);
-  f->sky = read->sky;
-  f->night = read->night;
-  f->dark = read->dark;
-  f->top_y = read->top_y;
-  f->format = format;
-  f->weapons = weapons;
-  f->pending = std::move(read);
-  build_step(d, *f);
-  if (!f->build_error.empty()) {
-    error = f->build_error;
-    return nullptr;
-  }
-  return f;
-}
-
-bool world_compiled(ge::gpu::Device& d, WorldDraw& f) {
-  if (!f.build_error.empty()) return true;  // finish_world says it
-  if (f.built < kBuildSteps) {
-    GE_ZONE("load.build_step");  // one step of the world's GPU half a frame
-    build_step(d, f);
-    return false;
-  }
-  GE_ZONE("load.pipelines");  // asking whether the pipelines compiled
-  return f.pipelines.ready(d);
-}
-
-bool finish_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height,
-                  std::string& error) {
-  while (f.built < kBuildSteps && f.build_error.empty()) build_step(d, f);
-  if (!f.build_error.empty()) {
-    error = f.build_error;
-    return false;
-  }
-  if (!f.pipelines.finish(d)) {
-    error = "the world's pipelines did not build (the log's gpu: lines say why)";
-    return false;
-  }
-  ge::gpu::end_load(d);
-  f.rec.init(d, "shooters_edge.timer", gr::kMaxPasses);  // every pass timed
-  f.out_w = std::max(1u, width);
-  f.out_h = std::max(1u, height);
-  make_targets(d, f);
-  return true;
-}
-
-WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, const LoadedMap& map,
-                               uint32_t width, uint32_t height, wgpu::TextureFormat format,
-                               const look::Picture& picture,
-                               std::span<const ge::viewmodel::HeldModel> weapons,
-                               std::string& error, const ModelLoad& models,
-                               const GameAdapter& game) {
-  WorldReadPtr read = read_world(files, map, picture, models, error, game);
-  if (!read) return nullptr;
-  WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
-  if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
-  return f;
-}
-
-const WorldModels& world_models(const WorldDraw& w) { return w.models; }
-
-std::span<const ba::Mover> world_movers(const WorldDraw& w) { return w.movers; }
-
-std::span<const BehindMover> behind_movers(const WorldDraw* w,
-                                           const std::vector<ge::shooter::BrushModel>* models,
-                                           std::vector<BehindMover>& scratch) {
-  scratch.clear();
-  if (w == nullptr || models == nullptr) return {};
-  for (const ba::Mover& m : w->movers) {
-    if (m.hidden || m.model >= models->size()) continue;
-    BehindMover b{.model = &(*models)[m.model]};
-    const double unit = ge::brush::kUnitM;  // engine x, z, y to map x, y, z
-    b.offset[0] = m.offset[0] / unit;
-    b.offset[1] = m.offset[2] / unit;
-    b.offset[2] = m.offset[1] / unit;
-    scratch.push_back(b);
-  }
-  return scratch;
-}
-
-std::span<const ba::PointLight> world_lights(const WorldDraw& w) { return w.scene.lights; }
-
-std::vector<gr::Particle> world_particles(ge::gpu::Device& d, const WorldDraw& w) {
-  return gr::read_particles(d, w.particles);
-}
-
-void resize_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height) {
-  f.out_w = std::max(1u, width);
-  f.out_h = std::max(1u, height);
-  make_targets(d, f);
-}
-
-void own_sky(WorldDraw& f, bool own) { f.own_sky = own; }
-
-void wave_clock(WorldDraw& f, double seconds) { f.wave_clock = seconds; }
-
-void from_above(WorldDraw& f, bool on) { f.from_above = on; }
-
-double time_refresh(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
-                    int frames, bool one_frame, int width, int height,
-                    const std::function<wgpu::TextureView()>& acquire,
-                    const std::function<void()>& present) {
-  ge::ui::DrawList none;
-  none.begin(width, height);
-  const double heading = view.heading;
-  const auto from = std::chrono::steady_clock::now();
-  wgpu::TextureView target;
-  for (int i = 0; i < frames; ++i) {
-    if (!one_frame || !target) target = acquire();
-    if (!target) return 0;
-    view.heading = heading + 2 * std::numbers::pi * i / frames;
-    draw_world(d, f, view, fx, nullptr, 0, none, target);
-    if (!one_frame) present();
-  }
-  if (one_frame) present();
-  return std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
-}
-
-bool world_stale(const WorldDraw& f) {
-  const look::Picture& a = f.made;
-  const look::Picture& b = *f.picture;
-  return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
-         a.ce.rebake != b.ce.rebake || a.ce.bloom != b.ce.bloom || a.bloom != b.bloom ||
-         a.far_land != b.far_land ||
-         // A 46 map's flames are paced when its materials are read (r_fire_speed).
-         (f.materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
-         // A 46 map is read for one look: the other look asks for it again.
-         (f.materials &&
-          materials_classic(*f.materials) != (look::look_of(b) == look::Look::classic));
-}
-
-bool look_stale(const WorldDraw* w, bool loading, bool loading_too) {
-  if (w == nullptr || loading || loading_too || !w->materials) return false;
-  return materials_classic(*w->materials) != (look::look_of(*w->picture) == look::Look::classic);
-}
-
-namespace {
-
 // The map's own sky (its pick) at the picture's sv_hour (the map's own at -1), dressed on `view`;
 // the title dresses its own.
 ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
@@ -934,19 +267,6 @@ gr::FlatFog world_fog(const WorldDraw& f) {
   if (f.picture->fog_serial != f.made.fog_serial) ge::brush::parse_fog(f.picture->fog, &fog);
   return ba::map_flat_fog(fog, f.picture->sky_fog);
 }
-
-}  // namespace
-
-void world_sun(const WorldDraw& f, gr::FrameView view, double out[3]) {
-  dress_world_sky(f, view);
-  gr::sun_direction(view, out);
-}
-
-bool world_wants_figures(const WorldDraw& f) {
-  return f.materials && materials_stood_in(*f.materials);
-}
-
-namespace {
 
 // A LOOK SET INSIDE THE MAP (r_quality across 0, vid_ref): the pipelines of the look this frame
 // is drawn in, when the load did not make them, as a load step: the frame waits for them once,
@@ -1024,6 +344,15 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
 }
 
 }  // namespace
+
+void world_sun(const WorldDraw& f, gr::FrameView view, double out[3]) {
+  dress_world_sky(f, view);
+  gr::sun_direction(view, out);
+}
+
+bool world_wants_figures(const WorldDraw& f) {
+  return f.materials && materials_stood_in(*f.materials);
+}
 
 void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
                 const shooters_edge::view::HandFrame* held, double dt,
@@ -1519,43 +848,6 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   GE_ZONE("world.submit");
   d.queue.Submit(1, &c);
   f.rec.after_submit(d);
-}
-
-bool warm_world(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, int cubes) {
-  f.warm_cubes = std::max(cubes, 0);
-  draw_world(d, f, view, FxFrame{}, nullptr, 0, ge::ui::DrawList{}, {});
-  f.warm_cubes = -1;
-  return !f.has_map || f.bsp.shadows_waiting == 0;
-}
-
-gr::MorphBurn world_burn(const WorldDraw& f, int entity) { return burn_skin_of(f.burning, entity); }
-
-MaterialsStats world_materials_stats(const WorldDraw& w) {
-  return w.materials ? materials_stats(*w.materials) : MaterialsStats{};
-}
-
-void set_air_draws(WorldDraw& f, int n) {
-  if (f.extras) set_extras_air_draws(*f.extras, n);
-}
-
-const gr::FrameStats& world_stats(const WorldDraw& f) { return f.rec.stats; }
-
-double after_world_frame(const WorldDraw& w, gr::GpuWatch& watch,
-                         shooters_edge::menu::QualityAuto& quality, double wall,
-                         ge::console::Console& con, int width, int height) {
-  const gr::FrameStats& drawn = w.rec.stats;
-  gr::gpu_watch_frame(watch, drawn, wall, con);
-  const double ms = gpu_busy_ms(drawn.passes, drawn.count);  // the drawable wait left out
-  shooters_edge::menu::quality_auto_frame(con, quality, ms, width, height);
-  return ms;
-}
-
-void record_span(const WorldDraw& f, PassTimes& p) {
-  span_add(p, f.rec.stats.gpu_span_ms());
-  for (int i = 0; i < f.rec.stats.count; i++) {
-    const gr::PassStat& s = f.rec.stats.passes[size_t(i)];
-    if (s.draws > 0 || s.dispatches > 0) pass_add(p, s.name, s.gpu_ms);
-  }
 }
 
 }  // namespace shooters_edge::client

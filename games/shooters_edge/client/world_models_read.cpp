@@ -1,0 +1,589 @@
+// The window's models read from the packs (world_models.hpp): items, weapons, flames, the players'
+// figures and skins, enhanced skins and stand-ins.
+//
+// ge:summary The window's models read from the packs: items, weapons, figures, skins
+// ge:keywords world-models read_models player-skins figures enhance-skin stand-in-skin
+// ge:skill render shooter morph
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/world_models.hpp"
+
+#include "shooters_edge/client/burning.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "assets/image.hpp"
+#include "assets/tga.hpp"
+#include "brush/light_probe.hpp"
+#include "brush/read.hpp"
+#include "core/output.hpp"
+#include "morph/read.hpp"
+#include "render/sprite_shapes.hpp"
+#include "shooters_edge/app/effects.hpp"
+#include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/models.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
+#include "shooters_edge/classic/enhance/shells.hpp"
+#include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/model_shadow.hpp"
+#include "shooters_edge/client/world_models_internal.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/server/qc_server.hpp"
+#include "vfs/search.hpp"
+
+namespace shooters_edge::client {
+
+namespace gr = ge::render;
+namespace mo = ge::morph;
+namespace br = ge::brush;
+namespace ba = ge::brush::app;
+
+using namespace detail::world_models;
+
+namespace {
+
+constexpr uint32_t kSpin = 8;  // a model file's flag: the item turns
+
+// How many times the pack's skin `skin` the enhanced copy `big` is across and down; 0 when it is
+// not a whole multiple of 2 or more.
+uint32_t scale_of(const gr::MorphSkin& skin, const ge::assets::Image& big) {
+  if (skin.width == 0 || skin.height == 0 || big.width <= 0 || big.height <= 0) return 0;
+  const uint32_t w = uint32_t(big.width), h = uint32_t(big.height);
+  const uint32_t k = w / skin.width;
+  if (k < 2 || w != skin.width * k || h != skin.height * k || big.rgba.size() != size_t(w) * h * 4)
+    return 0;
+  return k;
+}
+
+// `skin` (the pack's own) redrawn from its enhanced copy `big` (`from` times its size) at `k`
+// times its size, each texel the mean of the copy's under it: the colours the copy's, each
+// texel's mark its source texel's.
+void enhance_skin(gr::MorphSkin& skin, const ge::assets::Image& big, uint32_t from, uint32_t k) {
+  const uint32_t w = skin.width * k, h = skin.height * k, step = from / k;
+  if (step == 0) return;
+  std::vector<uint8_t> rgba(size_t(w) * h * 4);
+  for (uint32_t y = 0; y < h; y++) {
+    for (uint32_t x = 0; x < w; x++) {
+      uint32_t sum[4] = {0, 0, 0, 0};
+      for (uint32_t j = 0; j < step; j++)
+        for (uint32_t i = 0; i < step; i++) {
+          const size_t at = ((size_t(y) * step + j) * size_t(big.width) + size_t(x) * step + i) * 4;
+          for (int c = 0; c < 4; c++) sum[c] += big.rgba[at + size_t(c)];
+        }
+      for (int c = 0; c < 4; c++)
+        rgba[(size_t(y) * w + x) * 4 + size_t(c)] = uint8_t(sum[c] / (step * step));
+    }
+  }
+  std::vector<uint8_t> marks;
+  if (!skin.marks.empty()) {
+    marks.resize(size_t(w) * h);
+    for (uint32_t y = 0; y < h; y++)
+      for (uint32_t x = 0; x < w; x++)
+        marks[size_t(y) * w + x] = skin.marks[size_t(y / k) * skin.width + x / k];
+  }
+  skin.width = w;
+  skin.height = h;
+  skin.rgba = std::move(rgba);
+  skin.marks = std::move(marks);
+}
+
+// Lists a skin picture under `key` (its path's forms gathered: .tga, then .png, then .pcx).
+void list_skin(ModelsRead& m, const std::string& key, std::string_view path, bool whole) {
+  auto [at, fresh] = m.player_skins.try_emplace(key, uint32_t(m.skin_files.size()));
+  if (fresh) m.skin_files.push_back({key, whole, {}});
+  std::vector<std::string>& paths = m.skin_files[at->second].paths;
+  paths.emplace_back(path);
+  const auto rank = [](const std::string& q) {
+    return q.ends_with(".tga") ? 0 : q.ends_with(".png") ? 1 : 2;
+  };
+  std::stable_sort(paths.begin(), paths.end(), [&rank](const std::string& x, const std::string& y) {
+    return rank(x) < rank(y);
+  });
+}
+
+// THE PLAYERS' SKINS: every name under `skins/` with a .tga, .png or .pcx, listed; each is read
+// the first time a player wears it (`worn_slot`).
+void read_player_skins(const SearchPath& files, ModelsRead& m) {
+  for (const ge::vfs::Listed& l : ge::vfs::list(files.vfs)) {
+    const std::string_view n = l.name;
+    if (!n.starts_with("skins/") ||
+        !(n.ends_with(".pcx") || n.ends_with(".png") || n.ends_with(".tga")))
+      continue;
+    const std::string key = models::skin_key(n.substr(6));
+    if (!key.empty() && key.find('/') == std::string::npos) list_skin(m, key, n, false);
+  }
+}
+
+// One figure's morph model read into `k`, its skins left a texel each: what it wears is another
+// model's or a slot's (`MorphDraw::skin`, `slot`), so no picture is held twice; the first skin as
+// it was goes to `own` when asked. `keep`: its own skins kept (a Quake figure's, worn in the
+// player's colours when no picture of the folder's is).
+void add_figure_kind(const mo::Model& model, std::span<const uint8_t> palette, ModelKind& k,
+                     std::vector<gr::MorphModel>& morphs, gr::MorphSkin* own = nullptr,
+                     bool keep = false) {
+  k.is = ModelKind::Is::alias;
+  k.first = uint32_t(morphs.size());
+  k.frames = models::frame_groups(model);
+  k.skins = models::skin_groups(model);
+  k.flags = model.flags;
+  k.synced = model.synced;
+  for (size_t s = 0; s < std::max<size_t>(1, model.skins.size()); s++) {
+    morphs.push_back(models::morph_from_alias(model, palette, int(s)));
+    if (s == 0 && own != nullptr) *own = morphs.back().skin;
+    if (!keep) morphs.back().skin = gr::MorphSkin{1, 1, {128, 128, 128, 255}, {}};
+  }
+}
+
+// The full-colour pictures an adapter read for a model (`OpenedModel::skins`) standing in for its
+// skins from `first` on: another game's model in its own colours.
+void own_pictures(std::vector<gr::MorphModel>& morphs, uint32_t first,
+                  const std::vector<ge::assets::Image>& pictures) {
+  for (size_t s = 0; s < pictures.size() && first + s < morphs.size(); s++)
+    if (pictures[s].width > 0) stand_in_skin(morphs[first + s].skin, pictures[s]);
+}
+
+// THE FIGURES: every folder under `players/` with a figure (`tris.md2`, else `tris.mdl`; at most
+// kMaxFigures; Quake II's own, or one a player of Quake names in `model`, its
+// frames mapped from the game's figure's by name: app/figure_frames.hpp), the weapons the server
+// lists as carried (`#<file>`) in each that has them (their shared picture once, the first one's),
+// each folder kept while the atlas holds it; and the pictures in each (`<skin>.tga`, `.png` or
+// `.pcx`, not an icon `_i` nor `weapon`) listed, read whole the first time a player wears one, the
+// first of each folder kept for a skin it lacks.
+void read_figures(const SearchPath& files, std::span<const uint8_t> palette,
+                  const GameAdapter& game, ModelsRead& m) {
+  std::vector<std::pair<std::string, std::string>> folders;   // folder, its figure's file
+  std::vector<std::pair<std::string, std::string>> pictures;  // key, path
+  for (const ge::vfs::Listed& l : ge::vfs::list(files.vfs)) {
+    const std::string_view n = l.name;
+    if (!n.starts_with("players/")) continue;
+    const std::string_view rest = n.substr(8);
+    const size_t slash = rest.find('/');
+    if (slash == std::string_view::npos || slash == 0) continue;
+    const std::string folder(rest.substr(0, slash));
+    const std::string_view file = rest.substr(slash + 1);
+    if (file.find('/') != std::string_view::npos) continue;
+    if (file == "tris.md2" || file == "tris.mdl") {
+      const auto same = std::find_if(folders.begin(), folders.end(),
+                                     [&folder](const auto& f) { return f.first == folder; });
+      if (same != folders.end()) {
+        if (file == "tris.md2") same->second = file;  // Quake II's figure first
+      } else if (folders.size() < kMaxFigures) {
+        folders.emplace_back(folder, std::string(file));
+      }
+      continue;
+    }
+    if (!(file.ends_with(".pcx") || file.ends_with(".png") || file.ends_with(".tga"))) continue;
+    const std::string skin = models::skin_key(file);
+    if (skin.empty() || skin.ends_with("_i") || skin == "weapon") continue;
+    std::string key = folder;
+    key.append("/").append(skin);
+    pictures.emplace_back(std::move(key), std::string(n));
+  }
+  std::vector<std::string> carried;
+  for (const ModelKind& k : m.kinds)
+    if (!k.carried.empty()) carried.push_back(k.carried);
+  // Each folder's plain weapon too: what its figure carries under cl_vwep 0.
+  if (!carried.empty()) carried.emplace_back(kPlainWeapon);
+  std::vector<gr::AtlasRect> rects;
+  std::vector<std::string> own_frames;  // Quake II's figure's frames, the first one read
+  for (const auto& [folder, figure_file] : folders) {
+    OpenedModel opened;
+    std::string error;
+    std::string path = "players/";
+    path.append(folder).append("/").append(figure_file);
+    const bool painted = figure_file == "tris.md2";
+    if (!game.open_model(game, files, path, opened, error) || opened.form != ModelForm::morph) {
+      if (!error.empty()) not_drawn("model", path, error);
+      continue;
+    }
+    if (painted && own_frames.empty())
+      for (const mo::Frame& fr : opened.morph.frames) own_frames.push_back(fr.name);
+    const size_t morphs_before = m.morphs.size(), kinds_before = m.figure_kinds.size();
+    ModelKind k;
+    k.figure = painted;  // a Quake figure wears its own skins in the player's colours
+    add_figure_kind(opened.morph, palette, k, m.morphs, nullptr, !painted);
+    if (!m.player_frames.empty()) {
+      std::vector<std::string> names;
+      names.reserve(opened.morph.frames.size());
+      for (const mo::Frame& fr : opened.morph.frames) names.push_back(fr.name);
+      k.frame_map = models::figure_frames(m.player_frames, names);
+    }
+    std::vector<std::pair<std::string, uint32_t>> carried_here;
+    gr::MorphSkin weapon_skin;
+    const uint32_t body = uint32_t(m.figure_kinds.size());
+    m.figure_kinds.push_back(std::move(k));
+    for (const std::string& c : carried) {
+      OpenedModel w;
+      std::string at = "players/";
+      at.append(folder).append("/").append(c);
+      std::vector<uint8_t> store;
+      if (find_file(files, at, store).empty()) continue;  // the default figure's is drawn
+      if (!game.open_model(game, files, at, w, error) || w.form != ModelForm::morph) continue;
+      ModelKind wk;
+      wk.carried = c;
+      add_figure_kind(w.morph, palette, wk, m.morphs,
+                      weapon_skin.width == 0 ? &weapon_skin : nullptr);
+      std::string key = folder;
+      key.append("/").append(c);
+      carried_here.emplace_back(std::move(key), uint32_t(m.figure_kinds.size()));
+      m.figure_kinds.push_back(std::move(wk));
+    }
+    // A figure of Quake II worn by a Quake player: the folder's weapon in its hand,
+    // since Quake's figure has its weapon in its own mesh and the server names none.
+    if (painted && !m.player_frames.empty()) {
+      std::string at = "players/";
+      at.append(folder).append("/weapon.md2");
+      OpenedModel w;
+      std::vector<uint8_t> store;
+      if (!find_file(files, at, store).empty() && game.open_model(game, files, at, w, error) &&
+          w.form == ModelForm::morph) {
+        ModelKind hk;
+        hk.figure = true;  // its own picture's colours
+        add_figure_kind(w.morph, palette, hk, m.morphs, nullptr, true);
+        own_pictures(m.morphs, hk.first, w.skins);
+        std::vector<std::string> names;
+        names.reserve(w.morph.frames.size());
+        for (const mo::Frame& fr : w.morph.frames) names.push_back(fr.name);
+        hk.frame_map = models::figure_frames(m.player_frames, names);
+        m.figure_kinds[body].held = uint32_t(m.figure_kinds.size());
+        m.figure_kinds.push_back(std::move(hk));
+      }
+    }
+    uint32_t worn = gr::kOwnSkin;
+    if (weapon_skin.width > 0) {
+      worn = uint32_t(m.morphs.size());
+      m.morphs.push_back({});
+      m.morphs.back().skin = std::move(weapon_skin);
+    }
+    if (!gr::pack_morph_atlas(m.morphs, rects)) {  // the atlas is full: the default figure's
+      m.morphs.resize(morphs_before);
+      m.figure_kinds.resize(kinds_before);
+      ge::core::output::status("shooters_edge: players/" + folder +
+                               " is drawn as the default figure: the atlas is full");
+      continue;
+    }
+    for (size_t i = body + 1; i < m.figure_kinds.size(); i++)
+      if (!m.figure_kinds[i].carried.empty()) m.figure_kinds[i].worn = worn;
+    m.figures.emplace(folder, body);
+    for (auto& [key, at] : carried_here) m.figure_carried.emplace(key, at);
+  }
+  // Quake's figure, which stands alone (classic remix's `cr_models`,
+  // profiles/remix_arsenal.hpp's `kRemixFigures`): read as its row's folder in Quake II's
+  // window when the files hold it, in its own pictures, its frames mapped from Quake II's.
+  for (const profiles::RemixFigure& f : profiles::kRemixFigures) {
+    const std::string folder(f.folder), path(f.file);
+    if (path.empty() || own_frames.empty() || !m.player_frames.empty() ||
+        m.figures.contains(folder))
+      continue;
+    OpenedModel opened;
+    std::string error;
+    std::vector<uint8_t> store;
+    if (find_file(files, path, store).empty()) continue;
+    if (!game.open_model(game, files, path, opened, error) || opened.form != ModelForm::morph) {
+      if (!error.empty()) not_drawn("model", path, error);
+      continue;
+    }
+    const size_t morphs_before = m.morphs.size(), kinds_before = m.figure_kinds.size();
+    ModelKind k;
+    add_figure_kind(opened.morph, palette, k, m.morphs, nullptr, true);
+    own_pictures(m.morphs, k.first, opened.skins);
+    std::vector<std::string> names;
+    names.reserve(opened.morph.frames.size());
+    for (const mo::Frame& fr : opened.morph.frames) names.push_back(fr.name);
+    k.frame_map = models::figure_frames(own_frames, names);
+    m.figure_kinds.push_back(std::move(k));
+    if (!gr::pack_morph_atlas(m.morphs, rects)) {
+      m.morphs.resize(morphs_before);
+      m.figure_kinds.resize(kinds_before);
+      ge::core::output::status("shooters_edge: " + path + " is not drawn: the atlas is full");
+      continue;
+    }
+    m.figures.emplace(folder, uint32_t(kinds_before));
+  }
+  std::sort(pictures.begin(), pictures.end());
+  for (const auto& [key, path] : pictures) {
+    const std::string folder = key.substr(0, key.find('/'));
+    if (!m.figures.contains(folder)) continue;
+    list_skin(m, key, path, true);
+    m.figure_first_skins.try_emplace(folder, m.player_skins.at(key));
+  }
+}
+
+}  // namespace
+
+int made_case(std::string_view name) {
+  for (int k = 0; k < ge::classic::kCasings; ++k)
+    if (name == kEffectModels[size_t(EffectModel::case_hull) + size_t(k)]) return k;
+  return -1;
+}
+
+ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette,
+                       const br::Map& map, const ModelLoad& load, const GameAdapter& game) {
+  ModelsRead m;
+  m.alias_pitch_up = !game.pitch_down;
+  m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
+  const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
+  std::vector<gr::MorphModel>& morphs = m.morphs;
+  // The skins with enhanced copies: the morph model, its pack's own skin, the copy and its scale.
+  struct Enhanced {
+    size_t at;
+    gr::MorphSkin own;
+    ge::assets::Image big;
+    uint32_t from;
+  };
+  std::vector<Enhanced> enhanced;
+  // The skins drawn from the game's pictures: the morph model and its pack's own skin.
+  std::vector<std::pair<size_t, gr::MorphSkin>> stood_in;
+  uint32_t most = 0;
+  std::vector<gr::SpriteFrame>& frames = m.frames;
+  std::set<std::string> refused;
+  // The server's list, then the effects' own models (kEffectModels), then the visible weapons'.
+  std::vector<std::string> names(load.names.begin(), load.names.end());
+  for (const char* e : kEffectModels) names.emplace_back(e);
+  const size_t vwep_at = names.size();
+  m.vweps.first = uint32_t(vwep_at);
+  m.vweps.count = uint32_t(std::min(load.vweps.size(), ge::classic::kMaxVweps));
+  for (size_t i = 0; i < m.vweps.count; i++) {
+    bool climbs = false;
+    names.push_back(ge::classic::vwep_path(load.vweps[i], &climbs));
+    if (load.vweps[i] == "-") m.vweps.dashes |= 1u << i;
+    if (climbs) not_drawn("model", load.vweps[i], "a visible weapon's name leaves the game folder");
+  }
+  // A listed file the pack lacks is made from the game's own figure
+  // (shooters_edge/classic/vweps.hpp), read once.
+  std::optional<mo::Model> figure;
+  ge::classic::FigureParts parts;
+  std::vector<std::string> skin_of(names.size());  // a stand-in's: the model its skin is
+  const auto stand_in = [&](const std::string& path, OpenedModel& out, std::string& skin) {
+    if (!figure) {
+      figure.emplace();
+      OpenedModel f;
+      std::string error;
+      if (!game.open_model(game, files, std::string(kPlayerModel), f, error) ||
+          f.form != ModelForm::morph || !ge::classic::figure_parts(f.morph, parts))
+        return false;
+      *figure = std::move(f.morph);
+    }
+    if (figure->frames.empty()) return false;
+    const ge::classic::OpenModel open = [&](std::string_view at, mo::Model& model) {
+      OpenedModel o;
+      std::string error;
+      if (!game.open_model(game, files, std::string(at), o, error) || o.form != ModelForm::morph)
+        return false;
+      model = std::move(o.morph);
+      return true;
+    };
+    out = {};
+    out.form = ModelForm::morph;
+    return ge::classic::vwep_stand_in(path, *figure, parts, open, out.morph, &skin);
+  };
+  m.kinds.assign(names.size(), {});
+  m.brush_of.assign(names.size(), 0);
+  m.brushes = uint32_t(map.models.size());
+  for (size_t i = 0; i < names.size(); i++) {
+    const std::string& name = names[i];
+    const bool own = i >= load.names.size();  // an effect's: no word when the pack lacks it
+    const bool vwep = i >= vwep_at;
+    ModelKind& k = m.kinds[i];
+    // [1] is the map itself and "*N" its own brush models: the map's to draw, not these.
+    if (name.size() > 1 && name[0] == '*') {
+      const int n = std::atoi(name.c_str() + 1);
+      if (n > 0 && uint32_t(n) < m.brushes) m.brush_of[i] = uint32_t(n);
+      continue;
+    }
+    if (i == 1 || name.empty()) continue;
+    k.path = name;
+    const ge::classic::Replacement* rep = ge::classic::replacement_of(name);
+    if (rep != nullptr) k.effect = rep->effect;
+    OpenedModel opened;
+    std::string error;
+    if (const int made = own ? made_case(name) : -1; made >= 0) {  // the spent cases: made here
+      opened.form = ModelForm::morph;
+      opened.morph = ge::classic::casing_model(static_cast<ge::classic::Casing>(made), palette);
+    } else if (!game.open_model(game, files, name, opened, error)) {
+      if (own && rep != nullptr && rep->effect == "bubbles") {
+        // The engine's bubble with no pack sprite under it (Quake II's): its made frame alone,
+        // placed only while r_bubbles is on (world_fx.cpp's own bubbles).
+        k.is = ModelKind::Is::sprite;
+        k.first = k.made = uint32_t(frames.size());
+        frames.push_back(gr::bubble_frame(kBubblePx));
+        continue;
+      }
+      if (!(vwep && stand_in(name, opened, skin_of[i]))) {
+        // Not in the files (the map itself is not in the packs by this name either) or refused.
+        if (!own && !error.empty() && refused.insert(name).second) not_drawn("model", name, error);
+        continue;
+      }
+    }
+    if (opened.form == ModelForm::morph) {
+      const mo::Model& model = opened.morph;
+      k.is = ModelKind::Is::alias;
+      // The visible weapons' body wears each player's skin and colours as the figure does.
+      k.player = (name == own_player && !own_player.empty()) || (vwep && i == vwep_at);
+      if (k.player)
+        for (const mo::Frame& fr : model.frames) {
+          m.player_frames.push_back(fr.name);
+          k.frame_names.push_back(fr.name);
+        }
+      k.figure = name.starts_with("players/") && name.ends_with("/tris.md2");
+      if (k.player || k.figure) {  // where a body lies still (cl_deadbodyfilter)
+        std::vector<std::string> frame_names;
+        frame_names.reserve(model.frames.size());
+        for (const mo::Frame& fr : model.frames) frame_names.push_back(fr.name);
+        k.resting = models::resting_frames(frame_names);
+      }
+      if (name.size() > 1 && name[0] == '#') k.carried = name.substr(1);
+      k.first = uint32_t(morphs.size());
+      k.frames = models::frame_groups(model);
+      k.skins = models::skin_groups(model);
+      k.spin = (model.flags & kSpin) != 0;
+      for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
+        k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(name));
+      k.flags = model.flags;
+      k.synced = model.synced;
+      bool any_stand_in = false;
+      for (size_t s = 0; s < std::max<size_t>(1, model.skins.size()); s++) {
+        morphs.push_back(models::morph_from_alias(model, palette, int(s)));
+        if (!m.skin_fullbrights) models::plain_fullbrights(morphs.back().skin);
+        if (s == 0) k.glow_share = models::glow_colour(morphs.back().skin, k.glow_rgb);
+        if (s < opened.skins.size() && opened.skins[s].width > 0) {
+          stood_in.emplace_back(morphs.size() - 1, morphs.back().skin);
+          stand_in_skin(morphs.back().skin, opened.skins[s]);
+          any_stand_in = true;
+        }
+      }
+      // A figure that falls limp: its death frames, and spare frames after its own on every skin
+      // for the bodies' poses (ragdolls.hpp).
+      k.ragdoll = ragdoll_shape_of(name);
+      if (k.ragdoll != nullptr && !model.frames.empty() &&
+          morphs[k.first].positions.size() == model.frames.size()) {
+        std::vector<std::string> frame_names;
+        frame_names.reserve(model.frames.size());
+        for (const mo::Frame& fr : model.frames) frame_names.push_back(fr.name);
+        k.death_step = death_steps(frame_names);
+        k.spare = uint32_t(model.frames.size());
+        for (size_t s = k.first; s < morphs.size(); s++) {
+          gr::MorphModel& mm = morphs[s];
+          const std::vector<float> at = mm.positions[0], normal = mm.normals[0];
+          mm.positions.insert(mm.positions.end(), kRagdollFrames, at);
+          mm.normals.insert(mm.normals.end(), kRagdollFrames, normal);
+        }
+      } else {
+        k.ragdoll = nullptr;
+      }
+      if (!load.cache.empty() && !model.skins.empty() && !any_stand_in) {
+        std::vector<ge::assets::Image> big;
+        const std::string stem = ge::classic::model_name(skin_of[i].empty() ? name : skin_of[i]);
+        if (ge::classic::cached_skins(load.cache, stem, uint32_t(model.skins[0].width),
+                                      uint32_t(model.skins[0].height), &big) &&
+            big.size() == model.skins.size()) {
+          for (size_t s = 0; s < big.size(); s++) {
+            const uint32_t from = scale_of(morphs[k.first + s].skin, big[s]);
+            if (from == 0) continue;
+            most = std::max(most, from);
+            enhanced.push_back({k.first + s, morphs[k.first + s].skin, std::move(big[s]), from});
+          }
+        }
+      }
+      if (rep != nullptr &&
+          !rep->keep_glowing) {  // the engine's fire burns in its painted flame's place
+        const mo::Model bare = ge::classic::drop_glowing(model);
+        k.bare = uint32_t(morphs.size());
+        for (size_t s = 0; s < std::max<size_t>(1, bare.skins.size()); s++)
+          morphs.push_back(models::morph_from_alias(bare, palette, int(s)));
+      }
+    } else if (opened.form == ModelForm::sprite) {
+      const mo::Sprite& sprite = opened.sprite;
+      k.is = ModelKind::Is::sprite;
+      k.first = uint32_t(frames.size());
+      k.frames = models::sprite_groups(sprite);
+      k.facing = models::facing_of(sprite.facing);
+      for (gr::SpriteFrame& f : models::sprite_frames_of(sprite, palette))
+        frames.push_back(std::move(f));
+      // A flare's or a bubble's made frame, drawn in its place when its switch is on.
+      if (k.effect == "flare" || k.effect == "bubbles") {
+        k.made = uint32_t(frames.size());
+        frames.push_back(k.effect == "flare" ? gr::flare_frame(kFlarePx)
+                                             : gr::bubble_frame(kBubblePx));
+      }
+    } else if (opened.form == ModelForm::brush) {
+      gr::MorphModel mm = models::morph_from_brush(opened.brush, palette);
+      if (mm.indices.empty()) continue;
+      k.is = ModelKind::Is::brush;
+      k.first = uint32_t(morphs.size());
+      morphs.push_back(std::move(mm));
+    }
+  }
+  if (!stood_in.empty()) {
+    // The game's pictures are drawn only when the atlas holds them all; else the packs' own.
+    std::vector<gr::AtlasRect> rects;
+    if (!gr::pack_morph_atlas(morphs, rects)) {
+      for (auto& [at, own] : stood_in) morphs[at].skin = std::move(own);
+      ge::core::output::status("shooters_edge: the models' skin pictures do not fit the " +
+                               std::to_string(gr::kMorphAtlasSize) +
+                               "-texel atlas together; the packs' own skins are drawn (next: "
+                               "smaller pictures)");
+    }
+  }
+  // The visible weapons draw when their body loaded, or the list draws the weapon alone (`-`).
+  if (m.vweps.count > 0) {
+    m.vweps.bodiless = load.vweps[0] == "-";
+    m.vweps.on = m.vweps.bodiless || m.kinds[vwep_at].is == ModelKind::Is::alias;
+  }
+  bool any_player = false;
+  for (const ModelKind& k : m.kinds) any_player = any_player || k.player;
+  if (any_player) read_player_skins(files, m);
+  bool any_figure = false;
+  for (const ModelKind& k : m.kinds) any_figure = any_figure || k.figure;
+  if (any_figure || any_player) read_figures(files, palette, game, m);
+  if (!enhanced.empty()) {
+    // After the figures, so the enhanced skins take only the room they leave (taken first, they
+    // filled the atlas and every figure fell back to the default one). The atlas is one square:
+    // every skin raised to twice the pack's first, then each again toward the cache's scale, a
+    // step kept only while the atlas still holds them all; the rest stay where they were (the
+    // pack's own at worst).
+    std::vector<gr::AtlasRect> rects;
+    std::vector<uint32_t> at_scale(enhanced.size(), 1);
+    for (uint32_t k = 2; k <= most; k *= 2) {
+      for (size_t i = 0; i < enhanced.size(); i++) {
+        const Enhanced& e = enhanced[i];
+        if (at_scale[i] != k / 2 || e.from % k != 0) continue;
+        const gr::MorphSkin was = morphs[e.at].skin;
+        morphs[e.at].skin = e.own;
+        enhance_skin(morphs[e.at].skin, e.big, e.from, k);
+        if (gr::pack_morph_atlas(morphs, rects))
+          at_scale[i] = k;
+        else
+          morphs[e.at].skin = was;
+      }
+    }
+    size_t kept = 0;
+    for (const uint32_t k : at_scale) kept += k > 1;
+    ge::core::output::status("shooters_edge: " + std::to_string(kept) + " of " +
+                             std::to_string(enhanced.size()) + " skins enhanced from " +
+                             load.cache.string());
+  }
+  // Every skin read above (the figures', the enhanced ones') lit whole in a game without them.
+  if (!m.skin_fullbrights)
+    for (gr::MorphModel& mm : morphs) models::plain_fullbrights(mm.skin);
+  m.glow_disc = uint32_t(frames.size());  // gl_flashblend's disc, whatever the map holds
+  frames.push_back(gr::glow_disc_frame(kGlowDiscPx));
+  m.ramps = models::palette_ramps(palette);
+  if (!map.models.empty()) m.probe = models::make_probe(map);
+  if (!m.skin_files.empty()) {
+    m.files = &files;
+    m.palette.assign(palette.begin(), palette.end());
+  }
+  return m;
+}
+
+}  // namespace shooters_edge::client
