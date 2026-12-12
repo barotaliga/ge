@@ -268,14 +268,14 @@ void run(gl::Lab& lab) {
   double minutes = 0;
   for (size_t i = 0; i < matches.size(); i++) {
     const Match& m = matches[i];
-    std::string scores;
+    std::string scores = m.teams.empty() ? std::string() : m.teams + "; ";
+    const size_t first = scores.size();
     for (const auto& [score, name] : m.scores) {
-      if (!scores.empty()) scores += ", ";
+      if (scores.size() > first) scores += ", ";
       scores += name;
       scores += " ";
       scores += std::to_string(score);
     }
-    if (!m.teams.empty()) scores = m.teams + "; " + scores;
     const double mins = m.ended_s / 60.0;
     table.rows.push_back(
         {std::to_string(i + 1), m.map, fixed(mins, 2), m.why, std::to_string(m.kills),
