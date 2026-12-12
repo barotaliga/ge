@@ -362,7 +362,7 @@ struct MainLate {
   // to watch one; anything else asked for (a map, a game joined, a demo picked) stops them.
   bool attract = false;        // the demo playing is one of them
   bool attract_asked = false;  // one was asked for and has not started yet
-  uint64_t attract_next = 0;   // the next one's place in the list
+  size_t attract_next = 0;    // the next one's place in the list
   bool attract_waits = false;  // one ended under the menu: the next once the menu closes
   // The last frame stays until the world is the demo's level; the console waits for `demo_shown`.
   bool demo_world = false;
@@ -421,12 +421,12 @@ struct MainRun {
   ge::console::ConsoleView& con_view;
   std::unique_ptr<LoadedMap>& bench_map;
   Args& args;
-  uint64_t& centred;
+  size_t& centred;
   shooters_edge::client::FxState& fx_state;
   shooters_edge::client::MapLoad& loader;
   shooters_edge::menu::Host& menu_host;
   bool& on_title;
-  uint64_t& printed;
+  size_t& printed;
   shooters_edge::client::BaseGame& base;
   std::string& base_seen;
   shooters_edge::client::TakeIn& copy_in;
