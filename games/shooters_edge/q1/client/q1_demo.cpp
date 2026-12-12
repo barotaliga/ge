@@ -391,17 +391,37 @@ std::unique_ptr<ConvertStream> client_to_single_stream() {
   return std::make_unique<ClientToSingle>();
 }
 
+namespace {
+
+std::unique_ptr<ConvertStream> single_through_multiview() {
+  return std::make_unique<SingleThrough15>(single_to_multiview_stream());
+}
+
+std::unique_ptr<ConvertStream> single_through_client() {
+  return std::make_unique<SingleThrough15>(single_to_client_stream());
+}
+
+// Every conversion Quake's recordings take: a single-player one goes through the 15 protocol
+// on its way to a QuakeWorld kind.
+struct Route {
+  DemoFormat from, to;
+  std::unique_ptr<ConvertStream> (*open)();
+};
+constexpr Route kRoutes[] = {
+    {DemoFormat::single, DemoFormat::single, &single_to_15_stream},
+    {DemoFormat::single, DemoFormat::multiview, &single_through_multiview},
+    {DemoFormat::single, DemoFormat::client, &single_through_client},
+    {DemoFormat::client, DemoFormat::multiview, &client_to_multiview_stream},
+    {DemoFormat::client, DemoFormat::single, &client_to_single_stream},
+    {DemoFormat::multiview, DemoFormat::client, &multiview_to_client_stream},
+    {DemoFormat::multiview, DemoFormat::single, &multiview_to_single_stream},
+};
+
+}  // namespace
+
 std::unique_ptr<ConvertStream> q1_convert_stream(DemoFormat from, DemoFormat to) {
-  using F = DemoFormat;
-  if (from == F::single && to == F::single) return single_to_15_stream();
-  if (from == F::single && to == F::multiview)
-    return std::make_unique<SingleThrough15>(single_to_multiview_stream());
-  if (from == F::single && to == F::client)
-    return std::make_unique<SingleThrough15>(single_to_client_stream());
-  if (from == F::client && to == F::multiview) return client_to_multiview_stream();
-  if (from == F::multiview && to == F::client) return multiview_to_client_stream();
-  if (from == F::multiview && to == F::single) return multiview_to_single_stream();
-  if (from == F::client && to == F::single) return client_to_single_stream();
+  for (const Route& r : kRoutes)
+    if (r.from == from && r.to == to) return r.open();
   return nullptr;
 }
 
