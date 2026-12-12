@@ -95,16 +95,6 @@ std::string talk_near_line(const std::string& name, const std::string& text) {
   return name + " (nearby): " + text + "\n";
 }
 
-void write_voice_down(std::vector<uint8_t>& out, int talker, int gen, int seq,
-                      std::span<const uint8_t> frames) {
-  out.push_back(static_cast<uint8_t>(talker));
-  out.push_back(static_cast<uint8_t>(gen));
-  out.push_back(static_cast<uint8_t>(seq));
-  out.push_back(static_cast<uint8_t>(frames.size() & 255));
-  out.push_back(static_cast<uint8_t>(frames.size() >> 8));
-  out.insert(out.end(), frames.begin(), frames.end());
-}
-
 bool read_voice_up(gn::Reader& r, int& gen, int& seq, std::vector<uint8_t>& frames) {
   gen = gn::read_u8(r);
   seq = gn::read_u8(r);

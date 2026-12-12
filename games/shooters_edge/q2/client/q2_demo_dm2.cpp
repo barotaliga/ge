@@ -342,10 +342,10 @@ int32_t i32_at(std::span<const uint8_t> b, size_t at) {
 
 }  // namespace detail::q2_demo_dm2
 
-extern const ClientModule q2_client_module;
+const ClientModule* q2_stream_module = nullptr;
 
 void q2_stream_begin(Demo& d) {
-  d.state.module = &q2_client_module;
+  d.state.module = q2_stream_module;
   d.state.format = DemoFormat::q2;
   d.state.protocol = 34;
   d.ring.resize(16);
