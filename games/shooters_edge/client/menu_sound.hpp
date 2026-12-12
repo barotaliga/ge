@@ -8,12 +8,12 @@
 // | change | a setting changed, a key bound                    | `misc/menu3.wav`   |
 // | back   | out of a page to the one under it, the menu closed | `misc/menu3.wav`   |
 //
-// Both classic games name their menu's sounds so; the built-in arena hears the game's own
-// (`content/classic.assetmap` mounts `ui/move`, `ui/select` and `ui/back` under those names,
-// own_sounds.hpp). A recording is read through the game's adapter the first time its cue plays and
-// kept until the folder changes (`forget`); a name the packs lack is silent and counted. A click
-// cuts the one before it, as a held arrow's repeats do. Recordings let go are kept until the synth
-// no longer reads them (a click fading out reads its recording in place).
+// These are the shell's own names (`content/classic.assetmap` mounts `ui/move`, `ui/select` and
+// `ui/back` under them, own_sounds.hpp); a game names its own in its table (`MenuTable::sounds`). A
+// recording is read through the game's adapter the first time its cue plays and kept until the
+// folder changes (`forget`); a name the packs lack is silent and counted. A click cuts the one
+// before it, as a held arrow's repeats do. Recordings let go are kept until the synth no longer
+// reads them (a click fading out reads its recording in place).
 //
 // ge:summary The main menu's clicks: move, enter, change and back from the game's recordings
 // ge:keywords menu-sound menu-cue menu1 menu2 menu3 click navigate enter back close main-menu
@@ -42,7 +42,7 @@ namespace shooters_edge::client {
 // The recording a cue plays, as the game names it (the table above); "" for none.
 std::string_view menu_sound_name(ge::ui::MenuCue cue);
 // The recording a cue plays in a game with its own menu sounds (main_menu.hpp's
-// `MenuTable::sounds`); null: Quake's above.
+// `MenuTable::sounds`); null: the shell's above.
 std::string_view menu_sound_name(ge::ui::MenuCue cue, const menu::MenuSoundNames* own);
 
 struct MenuSoundStats {
