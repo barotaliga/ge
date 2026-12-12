@@ -8,9 +8,11 @@
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <memory>
 
 #include "brush/cells.hpp"
@@ -31,6 +33,30 @@ bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
   for (size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) > 0;)
     out.insert(out.end(), chunk, chunk + n);
   std::fclose(f);
+  return true;
+}
+
+bool hall_folder(gl::Lab& lab, std::string_view tag, std::string_view roster,
+                 std::filesystem::path& root) {
+  namespace fs = std::filesystem;
+  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  root = fs::temp_directory_path() / (std::string(tag) + "-" + std::to_string(stamp));
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  fs::create_directories(root / "baseq3" / "maps", ec);
+  fs::create_directories(root / "baseq3" / "scripts", ec);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  if (ec || !sv::q3_scenario_hall_file(bytes, &error)) {
+    lab.fail("the hall's game folder was not written under " + root.string() + ": " +
+                 (ec ? ec.message() : error),
+             "Read q3_scenario_hall_file (q3/server/q3_scenarios.cpp). Skill: labs.");
+    return false;
+  }
+  std::ofstream(root / "baseq3" / "maps" / "hall.bsp", std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+  std::ofstream(root / "baseq3" / "scripts" / "bots.txt", std::ios::binary)
+      .write(roster.data(), std::streamsize(roster.size()));
   return true;
 }
 
