@@ -186,6 +186,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
   } else if (step == 3) {
     GE_ZONE("load.models");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read.models));
+  } else if (look::look_of(made) == look::Look::classic) {
+    // The classic look hides every extra: they are made at the first frame that draws one.
+    f.extras_later = true;
+    f.built = kBuildSteps;
   } else {
     // The live switches and air (read every frame), not the snapshot the world was made in.
     if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops);

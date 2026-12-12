@@ -299,6 +299,12 @@ whose sky asks (the exposure reads the sky's light), and the bloom only for the 
 | Quake II `demo1` | 15.3 fps | 28.6 fps | 533 / 157 fps |
 | Quake II `demo2` | 13.4 fps | 24.0 fps | 597 / 191 fps |
 
+The load: a world made in the classic look leaves its extras (the modern look's water, lava,
+slime and flames, which the classic look hides, and their pipelines) to the first frame that draws
+one (`make_extras_late`): `load.world` Quake `demo1` 2.6-3.1 → 2.0-2.1 s, Quake II `demo1`
+3.3 → 2.5 s, `demo2` 2.8 → 2.1 s. The lab digests hold, `se-models`' switch to the modern look
+mid-run among them.
+
 The originals draw on the CPU straight into an 8-bit picture; ours draws the same picture through
 the GPU's passes, which lavapipe runs on the same 4 cores, so the container's gap is the software
 GPU's, not the game's. What is left is the map's pass in the software look (`bsp`, 12-14 ms: each

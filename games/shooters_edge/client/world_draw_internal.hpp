@@ -81,6 +81,9 @@ struct WorldDraw {
   // (draw_classic_picture), so none of the modern frame's passes, targets or pipelines is made
   // (the sky, post, bloom, TAA, the effects, the extras). Another look reads the map again.
   bool pictured = false;
+  // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
+  // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
+  bool extras_later = false;
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
