@@ -90,5 +90,6 @@ bool q3_cgame_console(Q3Cgame& cg, std::span<const std::string_view> words, Q3Cg
 std::string_view q3_cgame_name(const Q3Cgame& cg, Q3CgameName kind, int32_t handle);
 // The module's names and screen (what its frames are drawn by), null before it loads.
 const Q3ScreenModule* q3_cgame_module(const Q3Cgame& cg);
+Q3ScreenModule* q3_cgame_module(Q3Cgame& cg);  // the same, to count its time (vmprofile)
 
 }  // namespace shooters_edge::client

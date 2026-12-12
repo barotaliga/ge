@@ -48,6 +48,7 @@
 #include "brush/pictures.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
+#include "render/debug_views.hpp"
 #include "render/frame.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
@@ -112,6 +113,12 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush:
 // The player's picture settings for the game's things (ThingsFrame::picture), which must outlive
 // the draws; null: as made.
 void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture);
+// What the read holds, for the window's lists: the pictures (`imagelist`), the materials
+// (`shaderlist`), and the game's things' models and skins (`modellist`, `skinlist`).
+void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
+                    std::vector<ge::render::AssetRow>* shaders,
+                    std::vector<ge::render::AssetRow>* models,
+                    std::vector<ge::render::AssetRow>* skins);
 bool materials_classic(const WorldMaterials& w);  // read for the classic picture
 // The swaps of the rules' text ("from=to:time@" each, classic/app/q3_map_places.hpp) as the
 // rows (MaterialView::swaps) of the classic picture, or of the stages played over the modern

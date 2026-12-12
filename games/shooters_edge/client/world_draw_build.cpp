@@ -364,8 +364,8 @@ bool world_stale(const WorldDraw& f) {
   const look::Picture& a = f.made;
   const look::Picture& b = *f.picture;
   return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
-         a.ce.rebake != b.ce.rebake || a.ce.bloom != b.ce.bloom || a.bloom != b.bloom ||
-         a.far_land != b.far_land ||
+         a.ce.rebake != b.ce.rebake || a.load_lit != b.load_lit || a.ce.bloom != b.ce.bloom ||
+         a.bloom != b.bloom || a.far_land != b.far_land ||
          // A 46 map's flames are paced when its materials are read (r_fire_speed).
          (f.materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
          // A 46 map is read for one look: the other look asks for it again.
@@ -406,6 +406,24 @@ double after_world_frame(const WorldDraw& w, gr::GpuWatch& watch,
   const double ms = gpu_busy_ms(drawn.passes, drawn.count);   // the drawable wait left out
   shooters_edge::menu::quality_auto_frame(con, quality, ms, width, height);
   return ms;
+}
+
+ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world) {
+  using Rows = std::vector<gr::AssetRow>;
+  const auto of = [&world](int kind) {
+    Rows rows;
+    if (world == nullptr || world->materials == nullptr) return rows;
+    Rows* want[4] = {};
+    want[kind] = &rows;
+    materials_list(*world->materials, want[0], want[1], want[2], want[3]);
+    return rows;
+  };
+  gr::AssetLists lists;
+  lists.images = [of] { return of(0); };
+  lists.shaders = [of] { return of(1); };
+  lists.models = [of] { return of(2); };
+  lists.skins = [of] { return of(3); };
+  return lists;
 }
 
 void record_span(const WorldDraw& f, PassTimes& p) {

@@ -282,6 +282,9 @@ FrameEnd main_frame(MainRun& r) {
   con_keys.menu = game_menu.open();  // a menu has the keys: only F1..F12 run their binds
   con_keys.taken = cl::lobby_taken_keys(listen);  // the lobby's keys press no pack bind
   ge::ui::feed_console(console, con_view, queue, con_keys);
+  // The classic HUD prints its notices as the games did, on the console's own notify lines in its
+  // letters, gone at once when their time is up; every other look shows the HUD's feed instead.
+  con_view.set_host_notify(se::look_from(r.hud.look) != se::Look::classic);
   if (con_view.typing() != text_on) {
     text_on = con_view.typing();
     ge::platform::set_text_input(*window, text_on);

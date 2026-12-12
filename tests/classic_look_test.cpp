@@ -13,6 +13,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/words.hpp"
+#include "shooters_edge/classic/app/classic_specks.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 
 namespace lk = ge::classic::look;
@@ -237,4 +238,22 @@ TEST(vid_ref_picks_the_renderer_the_classic_look_draws_as) {
   c.execute("vid_ref soft");
   CHECK(p.software() && lk::world_options(lk::Look::classic, {}, p).software);
   CHECK(!lk::world_options(lk::Look::modern, {}, p).crisp);
+}
+
+TEST(the_classic_looks_specks_are_as_small_as_the_originals) {
+  // 640 wide: 512 / depth pixels, held between 2 and 8.
+  CHECK(ge::classic::soft_speck_pixels(32, 640) == 8);
+  CHECK(ge::classic::soft_speck_pixels(128, 640) == 4);
+  CHECK(ge::classic::soft_speck_pixels(1000, 640) == 2);
+  // 320 wide: 1 to 4 pixels.
+  CHECK(ge::classic::soft_speck_pixels(1000, 320) == 1);
+  // A far speck in software: two pixels of a 640-wide view with a 90-degree view (focal 320 px)
+  // are 6.25 units at 1000, drawn 1.6 times that as the engine's soft dot.
+  CHECK(std::fabs(ge::classic::classic_speck_scale(true, 1000, 640, 320) - 1.6 * 6.25 / 2) < 1e-9);
+  // Wider than 640: the 640-wide view's square, scaled up with the picture.
+  CHECK(std::fabs(ge::classic::classic_speck_scale(true, 1000, 2560, 1280) - 1.6 * 6.25 / 2) <
+        1e-9);
+  // The 3D card's dot: 1.03 units near, 5 times that at 1000; half the thrown speck or more.
+  CHECK(std::fabs(ge::classic::classic_speck_scale(false, 10, 640, 320) - 0.515) < 1e-9);
+  CHECK(std::fabs(ge::classic::classic_speck_scale(false, 1000, 640, 320) - 0.515 * 5) < 1e-9);
 }

@@ -11,6 +11,7 @@
 // ge:keywords test shooters-edge viewmodel weapons mount switch flash cvars hand fire-clip built
 // ge:keywords arms elbow wrist range-of-motion
 // ge:skill render testing
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -22,6 +23,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/cvar.hpp"
+#include "core/math.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "viewmodel/arm.hpp"
@@ -431,6 +433,49 @@ TEST(a_classic_games_own_weapon_is_held_at_the_eye) {
   vm::place_point(b.placement, o, pb);
   CHECK(std::fabs(pa[0]) < 1e-4f && std::fabs(pa[1] + 0.02f) < 1e-4f && std::fabs(pa[2]) < 1e-4f);
   CHECK(pb[1] < -0.1f);  // the look's grip, well below the eye
+}
+
+TEST(the_classic_look_moves_quakes_weapon_as_quake_did) {
+  se::ViewSettings s;
+  s.classic = true;
+  s.classic_lift = se::classic_gun_lift(100);
+  CHECK(s.classic_lift == 2 && se::classic_gun_lift(110) == 1 && se::classic_gun_lift(120) == 0);
+  const std::vector<vm::HeldModel>& m = models();
+  se::Hand hand;
+  hand.at_eye = true;
+  se::HandInput in;
+  in.quake = true;
+  const double dt = 1.0 / 60;
+  const float o[3] = {0, 0, 0};
+  const auto grip = [&](double pitch, double yaw, double roll, bool fired) {
+    ge::camera::Pose v = eye();
+    v.pitch = pitch, v.yaw = yaw, v.roll = roll;
+    in.place.look_pitch = pitch, in.place.look_yaw = yaw;
+    in.fired = fired;
+    const se::HandFrame f = se::step_hand(hand, in, s, m, v, dt);
+    float p[3];
+    vm::place_point(f.placement, o, p);
+    return std::array<double, 4>{p[0], p[1], p[2], f.placement.turn[2]};
+  };
+  for (int i = 0; i < 30; ++i) grip(0, 0, 0, false);
+  // Level: 2 units straight up. No breath: the same place frame after frame.
+  const auto level = grip(0, 0, 0, false);
+  CHECK(std::fabs(level[1] - 0.05) < 1e-6 && std::fabs(level[2]) < 1e-6);
+  CHECK(grip(0, 0, 0, false) == level);
+  // A sharp turn leaves nothing behind, and a shot does not kick the grip.
+  CHECK(std::fabs(grip(0, 1.0, 0, false)[0]) < 1e-6);
+  CHECK(std::fabs(grip(0, 1.0, 0, true)[2]) < 1e-6);
+  // Looking straight down the world's up is the view's back: the weapon slides towards the eye.
+  const auto down = grip(-ge::core::kPi / 2, 1.0, 0, false);
+  CHECK(std::fabs(down[1]) < 1e-6 && std::fabs(down[2] + 0.05) < 1e-6);
+  // The view rolled: the weapon keeps the world's roll.
+  CHECK(std::fabs(grip(0, 1.0, 0.03, false)[3] + 0.03) < 1e-9);
+  // Out of the classic look, the modern motion is back: a breath moves it at rest.
+  s.classic = false;
+  const auto a = grip(0, 1.0, 0, false);
+  bool moved = false;
+  for (int i = 0; i < 60; ++i) moved |= grip(0, 1.0, 0, false) != a;
+  CHECK(moved);
 }
 
 TEST(a_nailgun_held_firing_steps_a_frame_a_shot_from_each_barrel_in_turn) {

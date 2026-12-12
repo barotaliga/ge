@@ -46,8 +46,8 @@ file system's have their own tables below).
 | cvar.cl_showmouserate | `cl_showmouserate 0` | Prints the mouse's rate and the accelerated sensitivity each frame | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.m_pitch | `m_pitch 0.022` | Degrees of pitch a mouse count at sensitivity 1; negative inverts | done | `genres/shooter/controls.cpp` |
 | cvar.m_yaw | `m_yaw 0.022` | Degrees of yaw a mouse count at sensitivity 1 | done | `genres/shooter/controls.cpp` |
-| cvar.m_forward | `m_forward 0.25` | How far the mouse's up and down moves you when it does not look | missing | blocked: the game's mouse move is in its command's units (127 a full key), ours in move units, so the same name needs a scaled synonym in this game's layer, not a default; rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 1 |
-| cvar.m_side | `m_side 0.25` | How far the mouse's sideways move sidesteps while the strafe key is held | missing | blocked: as m_forward, a scaled synonym in the game's command units; rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 0.8 |
+| cvar.m_forward | `m_forward 0.25` | How far the mouse's up and down moves you when it does not look | done | q3/client/q3_cvars_names.cpp add_q3_mouse_moves: the game's own (0.25, a 127th of a held key a step), written to the move's m_forward in its unit |
+| cvar.m_side | `m_side 0.25` | How far the mouse's sideways move sidesteps while the strafe key is held | done | as m_forward: the game's own (0.25), written to the move's m_side |
 | cvar.m_filter | `m_filter 0` | Each frame's mouse move averaged with the last | done | `genres/shooter/mouse_feel.cpp` |
 | cvar.cl_maxpackets | `cl_maxpackets 30` | The most packets a second sent to the server (held to 15..125) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (the game's spelling of `cl_c2spps`), read by `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cvar.cl_packetdup | `cl_packetdup 1` | How many earlier moves each packet repeats against loss (0..5) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read by `games/shooters_edge/q3/net/q3_remote.cpp` (held to 0..5) |
@@ -276,17 +276,17 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cmd.imagelist | `imagelist` | Lists every texture loaded with its size and format | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cmd.shaderlist | `shaderlist` | Lists every shader loaded | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cmd.skinlist | `skinlist` | Lists every skin loaded and its surfaces | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cmd.modellist | `modellist` | Lists every model loaded with its size | missing | lift to the engine: row M85 (clean room); rank 3: none with this game loaded |
+| cmd.imagelist | `imagelist` | Lists every texture loaded with its size and format | done | engine/render/debug_views.hpp add_asset_list_commands over the window's world (client/world_draw_build.cpp world_asset_lists): the map's pictures, their sizes and bytes |
+| cmd.shaderlist | `shaderlist` | Lists every shader loaded | done | the same lists: the map's materials and their stages (client/world_materials.cpp materials_list) |
+| cmd.skinlist | `skinlist` | Lists every skin loaded and its surfaces | done | the same lists: each figure's skins and their surfaces (q3/client/q3_things_lists.cpp) |
+| cmd.modellist | `modellist` | Lists every model loaded with its size | done | the same lists: the figures, items and weapons read (q3/client/q3_things_lists.cpp) |
 | cmd.modelist | `modelist` | Lists the video modes | done | prints the game's table, `Mode  N: WxH` (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cmd.screenshot | `screenshot` | Writes the frame as `screenshots/shotNNNN.tga`, the first free number, and says `Wrote <file>` | done | `engine/capture/screenshot.cpp` (our own names and format, `scr_format`; the file is said when written) |
 | cmd.screenshot.name | `screenshot <name>` | Writes `screenshots/<name>.tga` | done | `engine/capture/screenshot.cpp` |
 | cmd.screenshot.silent | `screenshot silent` | The numbered file, nothing printed (used by the frame-by-frame capture) | done | `engine/capture/screenshot.cpp` (`screenshot silent [name]`: the file written, no line), the window's `screenshot` (`games/shooters_edge/client/main.cpp`) |
 | cmd.screenshot.levelshot | `screenshot levelshot` | Writes a small picture of the view as `levelshots/<map>.tga`, the picture a map's menu row shows | done | `games/shooters_edge/q3/client/q3_game_screen.cpp`: the server's `clientLevelShot` (its `levelshot` cheat) takes the next frame as `levelshots/<map>.jpg` (`levelshot <map>`, `games/shooters_edge/client/main.cpp`, engine/capture's `request_levelshot`), only from the server this window runs; the HUD is left off that frame. The menus read `.tga` then `.jpg` (`q3/menu/q3_look_internal.hpp`). A typed `levelshot` asks the server (`q3/client/q3_cvars_speed.cpp`) |
 | cmd.screenshotjpeg | `screenshotJPEG [name, silent or levelshot]` | The same as a JPEG, `shotNNNN.jpg` | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `screenshotjpg` (the words `silent` and `levelshot` are the rows above) |
-| cmd.gfxinfo | `gfxinfo` | Prints the card (`GL_VENDOR`, `GL_RENDERER`, `GL_VERSION`, `GL_EXTENSIONS`), the pixel format, the `MODE`, the `GAMMA`, the `CPU` and each texture setting | missing | rank 3: none by this name; ours has `gpustats` and `vid_displays` |
+| cmd.gfxinfo | `gfxinfo` | Prints the card (`GL_VENDOR`, `GL_RENDERER`, `GL_VERSION`, `GL_EXTENSIONS`), the pixel format, the `MODE`, the `GAMMA`, the `CPU` and each texture setting | done | client/gpu_debug.cpp gfx_info_lines: the card, its driver and API, the mode, the picture's settings (main_setup.cpp) |
 
 ## Sound settings and commands
 
@@ -383,8 +383,8 @@ The common layer's own settings a player or a config can touch.
 | cmd.crash | `crash` | With `developer` on at start: crashes the program, to test | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cmd.freeze | `freeze <seconds>` | With `developer` on at start: hangs for that long, to test | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cmd.changevectors | `changeVectors` | Prints how often each field of an entity changed in the network's deltas | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
-| cmd.vmprofile | `vmprofile` | Prints the running module's profile | missing | rank 3: none in the window; a mod's module is profiled from the command line (`kits/progs/`) |
-| cmd.vminfo | `vminfo` | Lists the loaded modules and how each runs | missing | rank 3: none |
+| cmd.vmprofile | `vmprofile` | Prints the running module's profile | done | q3/client/q3_vm_window.cpp: `vmprofile [cgame|ui]` counts a mod's HUD or menus by function (q3/server/q3_vm_words.cpp) |
+| cmd.vminfo | `vminfo` | Lists the loaded modules and how each runs | done | q3/client/q3_vm_window.cpp: the window's hosted cgame and ui (a mod's own, with sizes) or ours built in; qagame named as the server's |
 | start.plus | `+<command>` on the command line | Each `+` word starts a console line run at start; `+set` lines first, before the configs | done | `games/shooters_edge/classic/content/load_order.cpp` (`command_sets`, `command_rest`) |
 | start.configs | `default.cfg`, `q3config.cfg`, `autoexec.cfg` | Run in that order at start, the packs' `default.cfg` first | done | `games/shooters_edge/classic/content/load_order.cpp`, `games/shooters_edge/client/install_configs.cpp` |
 | start.safe | `+safe` on the command line | Skips `q3config.cfg`, so a broken config cannot stop the start | done | `games/shooters_edge/client/install_configs.cpp` (`take_safe_line`, the game's load order's `safe_start` in `games/shooters_edge/classic/content/load_order.cpp`): `+safe` or `+cvar_restart` skips `q3config.cfg` and the window's saved settings, the line taken off (tests/shooters_edge_install_configs_test.cpp) |
