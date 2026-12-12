@@ -321,6 +321,8 @@ void prepare_sprites(gpu::Device& device, Sprites& sprites, std::span<const Spri
 void encode_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                     wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                     const wgpu::BindGroup& frame) {
+  // Nothing to draw opens no pass: a tiled GPU would load and store every target for it.
+  if (sprites.cutouts + sprites.blended == 0) return;
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;

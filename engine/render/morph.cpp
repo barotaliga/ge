@@ -605,6 +605,8 @@ void prepare_morph(gpu::Device& device, Morph& morph, std::span<const MorphDraw>
 void encode_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                   const wgpu::BindGroup& frame) {
+  // Nothing to draw opens no pass: a tiled GPU would load and store every target for it.
+  if (morph.drawn == 0) return;
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;
