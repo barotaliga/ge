@@ -28,6 +28,8 @@
 // ge:test tests/shooters_edge_q2_look_test.cpp
 #pragma once
 
+#include "shooters_edge/q2/defs/q2_built.hpp"
+
 #include <cstdint>
 #include <span>
 #include <string>

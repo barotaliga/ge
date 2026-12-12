@@ -18,6 +18,8 @@
 // ge:test tests/classic_q1_framemove_test.cpp
 #pragma once
 
+#include "shooters_edge/q1/defs/q1_built.hpp"
+
 #include "shooter/framemove.hpp"
 #include "shooters_edge/q1/defs/q1_move.hpp"
 #include "shooters_edge/q1/defs/q1_physics.hpp"

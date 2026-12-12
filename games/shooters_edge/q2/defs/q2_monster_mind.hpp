@@ -59,6 +59,8 @@
 // ge:test tests/shooters_edge_q2_monster_mind_test.cpp
 #pragma once
 
+#include "shooters_edge/q2/defs/q2_built.hpp"
+
 #include <cstdint>
 #include <string_view>
 

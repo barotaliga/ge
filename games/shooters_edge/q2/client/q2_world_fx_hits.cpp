@@ -17,10 +17,10 @@
 #include "shooters_edge/app/monster_fx.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/classic/app/look.hpp"
+#include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/face_hit.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/q2/client/q2_world_fx.hpp"
-#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 
 namespace shooters_edge::client {
 

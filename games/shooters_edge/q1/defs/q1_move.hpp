@@ -22,6 +22,8 @@
 // ge:test tests/classic_q1_move_test.cpp
 #pragma once
 
+#include "shooters_edge/q1/defs/q1_built.hpp"
+
 #include "shooter/pmove.hpp"
 
 namespace ge::classic {

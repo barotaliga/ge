@@ -14,12 +14,12 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
+#include "shooters_edge/q3/defs/q3_figure_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;

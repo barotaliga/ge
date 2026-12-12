@@ -15,6 +15,8 @@
 // ge:test tests/classic_q3_move_test.cpp
 #pragma once
 
+#include "shooters_edge/q3/defs/q3_built.hpp"
+
 #include <cstdint>
 #include <span>
 #include <string_view>

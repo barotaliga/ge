@@ -1,5 +1,5 @@
 // A Quake III figure opened from a game's files
-// (shooters_edge/classic/content/q3_figure_files.hpp), on the fixture figure
+// (shooters_edge/q3/defs/q3_figure_files.hpp), on the fixture figure
 // (q3_figure_fixture.hpp): the names tried, the parts and their levels, the all-or-nothing rule and
 // the default figure; a team game's team folders and team figure; an ask as one line.
 //
@@ -14,9 +14,9 @@
 #include "check.hpp"
 #include "morph/tags.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
-#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
+#include "shooters_edge/q3/defs/q3_figure_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
