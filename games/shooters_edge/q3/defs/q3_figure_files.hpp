@@ -34,8 +34,10 @@
 // ge:keywords animation-config lod coarser-levels default-figure team-skin icon content-layer
 // ge:keywords team-name team-folder figure-key q3_figure_key team-figure g_redteam g_blueteam
 // ge:skill classic morph
-// ge:test tests/classic_content_q3_figure_files_test.cpp
+// ge:test tests/shooters_edge_q3_figure_files_test.cpp
 #pragma once
+
+#include "shooters_edge/q3/defs/q3_built.hpp"
 
 #include <cstdint>
 #include <string>

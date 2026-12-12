@@ -22,9 +22,23 @@ namespace ge::prof {
 
 namespace {
 
-std::atomic<int64_t> g_count{0};
-std::atomic<int64_t> g_bytes{0};
-std::atomic<int64_t> g_frees{0};
+// The counts kept in shards, a thread to a shard and each shard on its own cache line: threads
+// that allocate at once (a load's pipeline compiles on every core) would otherwise fight over one
+// line on every allocation. `allocations` sums the shards.
+constexpr int kShards = 16;
+struct alignas(64) Shard {
+  std::atomic<int64_t> count{0};
+  std::atomic<int64_t> bytes{0};
+  std::atomic<int64_t> frees{0};
+};
+Shard g_shards[kShards];
+std::atomic<int> g_next_shard{0};
+thread_local int t_shard = -1;
+
+Shard& shard() {
+  if (t_shard < 0) t_shard = g_next_shard.fetch_add(1, std::memory_order_relaxed) % kShards;
+  return g_shards[t_shard];
+}
 
 }  // namespace
 
@@ -33,18 +47,24 @@ namespace detail {
 std::atomic<bool> g_counting{false};
 
 void note_alloc(uint64_t bytes) {
-  g_count.fetch_add(1, std::memory_order_relaxed);
-  g_bytes.fetch_add(static_cast<int64_t>(bytes), std::memory_order_relaxed);
+  Shard& s = shard();
+  s.count.fetch_add(1, std::memory_order_relaxed);
+  s.bytes.fetch_add(static_cast<int64_t>(bytes), std::memory_order_relaxed);
 }
 
-void note_free() { g_frees.fetch_add(1, std::memory_order_relaxed); }
+void note_free() { shard().frees.fetch_add(1, std::memory_order_relaxed); }
 
 }  // namespace detail
 
 Allocations allocations() {
-  return {detail::g_counting.load(std::memory_order_relaxed),
-          g_count.load(std::memory_order_relaxed), g_bytes.load(std::memory_order_relaxed),
-          g_frees.load(std::memory_order_relaxed)};
+  Allocations a;
+  a.counting = detail::g_counting.load(std::memory_order_relaxed);
+  for (const Shard& s : g_shards) {
+    a.count += s.count.load(std::memory_order_relaxed);
+    a.bytes += s.bytes.load(std::memory_order_relaxed);
+    a.frees += s.frees.load(std::memory_order_relaxed);
+  }
+  return a;
 }
 
 int64_t peak_rss_bytes() {

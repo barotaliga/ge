@@ -298,7 +298,7 @@ const gr::BeamLook& rail_look();
 // through (the classic's 0.3), no light of its own, no burns.
 gr::BeamLook laser_look(float width_m, const float rgb[3]);
 // Quake II's rail trail as its `cl_railtrail_type` draws it
-// (shooters_edge/q2/defs/q2_fx_switches.hpp), in either look: the core, straight and `width_m`
+// (shooters_edge/classic/app/q2_fx_switches.hpp), in either look: the core, straight and `width_m`
 // across, or (`radius_m` > 0) the line spiralling round it that far off the axis; in `rgb`, fading
 // over `fade_s`, no light of its own.
 gr::BeamLook q2_rail_trail_look(float width_m, float radius_m, const float rgb[3], float fade_s);

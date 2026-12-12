@@ -1,7 +1,7 @@
 // A QUAKE III FIGURE STOOD IN A MAP FOR A LAB'S CLASSIC PICTURE: a player's figure from the
-// game's files (shooters_edge/classic/content/q3_figure_files.hpp) with the weapon it holds, posed
+// game's files (shooters_edge/q3/defs/q3_figure_files.hpp) with the weapon it holds, posed
 // standing (shooters_edge/q3/defs/q3_figure.hpp), built as lit meshes each frame
-// (shooters_edge/classic/app/q3_model_meshes.hpp) and seen from the eye the game itself puts behind
+// (shooters_edge/q3/client/q3_model_meshes.hpp) and seen from the eye the game itself puts behind
 // a figure.
 //
 //   lm::FigureStage stage;
@@ -32,10 +32,10 @@
 #include "brush/app/material_scene.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
-#include "shooters_edge/classic/app/q3_model_meshes.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/q3/client/q3_model_meshes.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
 
 namespace ge::classic::labs {
 
