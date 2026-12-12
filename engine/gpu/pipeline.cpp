@@ -7,6 +7,8 @@
 // ge:test tests/gpu_device_test.cpp
 #include "gpu/pipeline.hpp"
 
+#include <chrono>
+
 #include "core/output.hpp"
 #include "shader/features.hpp"
 #include "shader/reach.hpp"
@@ -16,6 +18,13 @@ namespace ge::gpu {
 namespace out = core::output;
 
 namespace {
+
+// The `gpu` channel's debug lines: each pipeline as it is added, and how long a wait for them took
+// (`--log=gpu=debug`): which pipelines a load builds, and what the load waited on them.
+out::Channel gpu_log() {
+  static const out::Channel ch = out::channel("gpu");
+  return ch;
+}
 
 // The module of text that is plain WGSL (no directive left), kept by its text on the device.
 wgpu::ShaderModule module_of(Device& device, std::string_view wgsl, std::string_view label) {
@@ -95,6 +104,9 @@ uint32_t PipelineSet::note(Device& device, std::string label) {
   if (label.empty()) {
     out::warn("gpu: a pipeline with no label; next: give it one, errors and captures name it.");
   }
+  if (out::enabled(gpu_log(), out::Level::debug))
+    out::log_on(gpu_log(), out::Level::debug,
+                "gpu: pipeline " + std::to_string(entries_.size()) + " '" + label + "' added");
   Entry entry;
   entry.label = std::move(label);
   entries_.push_back(std::move(entry));
@@ -138,11 +150,23 @@ uint32_t PipelineSet::add_compute(Device& device, const wgpu::ComputePipelineDes
 }
 
 bool PipelineSet::finish(Device& device) {
+  const auto start = std::chrono::steady_clock::now();
+  size_t waited = 0;
   bool ok = true;
   for (Entry& e : entries_) {
-    if (e.future.id != 0) wait(device, e.future);
+    if (e.future.id != 0) {
+      wait(device, e.future);
+      ++waited;
+    }
     e.future = {};
     ok = ok && !e.failed;
+  }
+  if (waited > 0 && out::enabled(gpu_log(), out::Level::debug)) {
+    const double ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    out::log_on(gpu_log(), out::Level::debug,
+                "gpu: waited " + std::to_string(int(ms)) + " ms for " + std::to_string(waited) +
+                    " of " + std::to_string(entries_.size()) + " pipelines");
   }
   return ok;
 }

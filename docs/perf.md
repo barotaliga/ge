@@ -251,6 +251,7 @@ renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 f
 
 | The GPU's pipelines compiled on every hardware thread, not Dawn's default two: the engine hands Dawn its own platform (`gpu/dawn_platform.hpp`), whose worker pool is as wide as the machine | 3.57 → 3.0-3.2 s | `engine/gpu/dawn_platform.cpp`, `device.cpp` |
 | What the GPU's compilers made of each pipeline kept on disk (`gpu/pipeline_cache.hpp`: Dawn's blobs by key, `GE_GPU_CACHE`, 512 MiB cap), so a map loaded again, in this run or the next, builds its pipelines from the cache | cold 3.0-3.2 → warm 2.7-2.9 s | `engine/gpu/pipeline_cache.cpp` |
+| The far land's horizons: the bearings' sines once, and a step whose slope is clearly under the best one skips its arc tangent (the mesh's bytes unchanged: every kind at two sites hashed before and after, `far-land`'s digest held) | 15.6 → 14.0 s for every kind's mesh twice, 10% | `engine/render/far_land.cpp` |
 | The load path's CPU: the cloud's two noise volumes built in slices on the bake pool (673 → 180 ms, the same bytes), the pk3's inflate decoding by a 9-bit table instead of bit by bit, CRC-32 by slicing-by-8, and the lab's allocation counters in 16 shards instead of three shared atomics | warm 2.7-2.9 → 2.0-2.5 s, cold 2.7-3.2 s; `load.map` 95 → 46 ms | `engine/render/clouds.cpp`, `engine/core/inflate.cpp`, `engine/prof/memory.cpp` |
 
 What is left of the load: the world's read on the main thread (game side, ~1.2 s), then the
@@ -263,6 +264,37 @@ The frame: at 480x270 a classic frame is about 1.6 ms of fixed cost and the rest
 pixels in llvmpipe's raster (`material.show`); 240x135 plays at 277 fps, 960x540 at 79. The
 modern look's `sky.tables` is 22.4 ms a frame on lavapipe, 21.4 of it the shafts' volume (128 x
 72 x 32 rays' cloud shadow): any cut there changes the picture, so it waits for a decision.
+
+### Ours against the originals: the 95% line
+
+The bar (Niclas, 2026-12-12): each game's classic build at `r_quality 0` plays its demos and loads
+its maps at no less than 95% of the original's pace on the same machine. In the container the
+fair original is its GL renderer on llvmpipe (ours draws through a software GPU too; the
+originals' software renderers write their pixels straight to memory, which no GPU path can
+match). The Mac's numbers (real GPUs) come from the combined run the Mac thread makes; they
+fill the last columns.
+
+| Game, demo, 480x270 | Original GL (container) | 95% of it | Ours (container) | Ours on the Mac / original on the Mac |
+| --- | --- | --- | --- | --- |
+| Quake III `four` | 260 fps | 247 fps | 180-190 fps (72%) | to come |
+| Quake `demo1`-`demo3` | 454-476 fps | 431-452 fps | 16-19 fps (4%) before PR 2455, 35-38 after | to come |
+| Quake II `demo1`-`demo2` | 100-112 fps | 95-106 fps | 13-15 fps before PR 2455, 24-29 after | to come |
+
+| Load, container | Original (whole start to in-game) | Ours (the map alone, warm cache) | Ours (start to the map's first frame) |
+| --- | --- | --- | --- |
+| Quake `e1m1`, `dm2`, `start` | 1.25-1.4 s | 2.0-2.5 s | 3.9-4.6 s |
+| Quake II `base1`, `q2dm1` | 1.8-2.3 s | 2.1-2.8 s (base1 6.5 s cold) | 4.2-4.7 s |
+| Quake III `q3dm17` (four) | | `load.world` 2.0-2.5 s, 1.2 s after PR 2455 | |
+
+Where the container's gap is (Quake III, the one game whose classic frame draws only its own
+passes): the fixed cost of a frame is the original's (240x135: ours 3.6 ms, the original's 3.5);
+the pixels cost ours about twice what they cost the original (960x540: ours 12.7 ms a frame, the
+original's 7.0), and nearly all of that is the map's material pass (`material.show`) in
+llvmpipe's raster. The engine's own frame (submission, the frame's passes, the wait) is not the
+gap. Where a map's load goes (Quake's e1m1, `perf` over the start): the classic look made 79
+pipelines (1.1 s of waiting; `--log=gpu=debug` lists them), most of them the modern look's, and
+the far land's mesh (0.75 s on four cores) that the classic look never draws; both are the game's
+choices, taken up in PR 2455 and after.
 
 ### Quake and Quake II beside their originals
 
