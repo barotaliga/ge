@@ -90,7 +90,7 @@ struct Play final : DemoModuleState {
   int32_t height = 0, height_ahead = 0;  // the eye's height as last read
   bool height_read = false, height_ahead_read = false;
   // The last blow's kick on the view, and the state's count of blows as last read.
-  gc::Q3Blow blow;
+  gc::Q3ViewKick blow;
   int32_t damage_seen = 0;
   std::array<int32_t, gc::kQ3MaxClients> pained = {};
   // Each player firing (a held beam) as of the last frame read: a lightning gun's shot is heard

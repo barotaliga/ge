@@ -40,7 +40,7 @@ struct Q3ViewFeel {
 };
 
 // The last blow's kick on the view: its pitch and roll at the full, and when it came (ms; 0 none).
-struct Q3Blow {
+struct Q3ViewKick {
   float pitch = 0, roll = 0;
   int32_t at_ms = 0;
 };
@@ -51,7 +51,7 @@ float q3_blow_kick(int32_t damage, int32_t health);
 
 // A blow of `damage` from the way the state's two bytes give (toward whoever struck; both 255: no
 // way), taken at `health`, as the view at `view_angles` (degrees) feels it.
-Q3Blow q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,
+Q3ViewKick q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,
                ge::shooter::Vec3f view_angles, int32_t now_ms);
 
 struct Q3ViewIn {
@@ -61,7 +61,7 @@ struct Q3ViewIn {
   bool crouched = false;
   bool dead = false;
   float dead_yaw = 0;  // the dead view's yaw, degrees
-  Q3Blow blow;
+  Q3ViewKick blow;
   int32_t now_ms = 0;
 };
 
