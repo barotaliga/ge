@@ -176,6 +176,7 @@
 namespace {
 namespace out = ge::core::output;
 namespace cl = shooters_edge::client;
+namespace main_window = shooters_edge::client::detail::main_window;
 namespace se = shooters_edge::hud;
 namespace sn = shooters_edge::net;
 namespace slm = shooters_edge::livemap;
@@ -193,6 +194,7 @@ using shooters_edge::client::detail::main_window::watch_frame;
 }  // namespace
 
 int run_main(int argc, char** argv) {
+  MainRun* stages = nullptr;  // the stages' state, from stage_run on; the calls below reach it
   cl::Args args;
   std::string log_error;
   // The flags every game takes (play/session_flags.hpp): -config and -logfile, off first.
@@ -740,47 +742,13 @@ int run_main(int argc, char** argv) {
   cl::ServerRemix told;  // a server's or a demo's remix, not the player's own (remix.hpp)
   const auto remix_now = [&]() -> const auto& { return told.of(remix_settings); };
   // `cr_items` (remix.hpp's `worn_arsenal`): worn from the next map; `reopened`: worn again.
-  std::string worn_said;                        // the last worn_line printed (worn_news)
-  const auto remix_wear = [&](bool reopened) {  // true: the remix is worn as its settings say
-    remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
-    const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
-    cl::tell_remix(listen.opt, remix, base, args.profile, args.basedir);  // info, cr_bots
-    if (!dressed && !reopened) return true;
-    for (auto& sc : game_cvars.screens) sc->remix_reset(remix);  // read again from the files
-    pictures_enhanced = !picture.ce.pictures;  // the pictures read again (cr_menu)
-    cl::wear_lines(listen.opt, remix, game_content.arsenal);
-    listen.opt.files = remix.from_files() ? &remix.files : &files;
-    in_hand = {};
-    in_hand.hand.at_eye = cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
-    picture.all_figures = remix.figure != nullptr ? std::string(remix.figure->folder) : "";
-    if (const std::string news = cl::worn_news(remix, worn_said); !news.empty())
-      console.print(news);
-    return true;
-  };
+  std::string worn_said;  // the last worn_line printed (worn_news)
+  const auto remix_wear = [&](bool reopened) { return main_window::remix_wear(*stages, reopened); };
   std::pair<bool, bool> remix_open{false, true};  // cr_enabled and cr_expansions as opened
   std::string remix_for;
-  std::string remix_off;                     // why the remix is off though cr_enabled is on
-  cl::RemixParts remix_items{};              // remix.hpp's `remix_parts`
-  const auto remix_sync = [&]() -> bool {    // false: the loader is busy, in step next frame
-    remix.balance = remix_settings.balance;  // the next map read weighs by them
-    const auto open = std::pair(remix_now().enabled, remix_now().expansions);
-    const bool same_files = open == remix_open && remix_for == args.basedir;
-    if (same_files && cl::remix_parts(remix_now()) == remix_items &&
-        remix.mod_rules == cl::rules_keep_own(game_content, remix, listen.opt))
-      return true;
-    if (cl::busy(loader)) return false;  // its threads may read the other game's files: next frame
-    remix_items = cl::remix_parts(remix_now());
-    // A cr_ setting changed while the remix is off takes nothing: the console says why.
-    if (same_files && !remix.state.on) return console.print(cl::remix_off_line(remix_off)), true;
-    if (same_files) return remix_wear(false);
-    remix_open = open;
-    remix_for = args.basedir;
-    if (const std::string said =
-            cl::open_remix_for(remix, remix_now(), base, args.profile, args.basedir, args.game);
-        !said.empty())
-      console.print(said), remix_off = remix.state.on ? "" : said;
-    return remix_wear(true);
-  };
+  std::string remix_off;         // why the remix is off though cr_enabled is on
+  cl::RemixParts remix_items{};  // remix.hpp's `remix_parts`
+  const auto remix_sync = [&]() { return main_window::remix_sync(*stages); };
   // A campaign's own change of map (a level's exit, the start map's skill gates) takes the cr_
   // settings changed during the map before it reads the next one, as the console's `map` does.
   listen.opt.before_map = [&] { remix_sync(); };
@@ -842,32 +810,13 @@ int run_main(int argc, char** argv) {
     attract_at_start = false;
   }
   cl::TvWatch tv_watch{args.tv};  // `-tv <node>`: a live broadcast watched (client/tv_live.hpp)
-  const auto window_at = [&](double t) {  // the new map's first view: where the player stands
-    cl::LoadWindow at{device.get(),
-                      static_cast<uint32_t>(w),
-                      static_cast<uint32_t>(h),
-                      surface.format(),
-                      &picture,
-                      weapons,
-                      &files,
-                      &adapter,
-                      &game_content,
-                      {}};
-    at.view = [&, t] {
-      cl::ViewState first;
-      return cl::frame_view(listen, first, 0, t, 0);
-    };
-    return at;
-  };
+  const auto window_at = [&](double t) { return main_window::window_at(*stages, t); };
   // The world drawn again for `map` and `load`'s models, through `from` (a demo's folder): `now`
   // before the next frame, else read on a thread and built a step a frame (`keep`: the old drawn).
   cl::MapLoad demo_load;
   const auto rebuild_world = [&](const cl::LoadedMap& map, const cl::ModelLoad& load,
                                  const cl::SearchPath& from, bool now, bool keep = false) {
-    if (!keep) world.reset();
-    cl::load_world(demo_load, from, map, picture, load.names, adapter, 0, load.vweps, load.figures);
-    cl::level_music(music, map.spec.entities);  // the level's own track
-    return !now || cl::step_demo_world(demo_load, window_at(0), true, world);
+    return main_window::rebuild_world(*stages, map, load, from, now, keep);
   };
   // The benchmark over: its report, vsync back, the listen server's world again.
   int bench_failed = 0;
@@ -888,16 +837,7 @@ int run_main(int argc, char** argv) {
   double demo_level_t = 0;
   bool demo_hold = false;
   constexpr double kDemoSettle = 0.5;
-  const auto start_attract = [&] {
-    const std::string list = cl::attract_list(game_menu.attract(), args.basedir, args.game,
-                                              content_row(), adapter.game->attract);
-    const std::vector<std::string> words = cl::attract_words(list, files, adapter);
-    if (words.empty() || cl::archive_paths(files).empty() || remote.active) return false;
-    bench_ask = words[attract_next++ % words.size()];
-    play_ask = true;
-    attract_asked = true;
-    return true;
-  };
+  const auto start_attract = [&]() { return main_window::start_attract(*stages); };
   // `startdemos <names>` sets the list and starts it with nothing else up; `stopdemo` stops one.
   bool stop_demo = false;
   cl::PitchDrift drift;  // the campaign's pitch drift (controls.hpp)
@@ -914,25 +854,7 @@ int run_main(int argc, char** argv) {
   console.set_command_related("stopdemo", "playdemo startdemos");
   cl::add_path_command(console, files);
   const auto end_bench = [&](const std::string& why, double now_s, bool by_player = false) {
-    attract = false;
-    if (std::exchange(demo_hold, false) && !game_start.loading)  // the next demo holds it again
-      con_view.set_full(false);
-    cl::demo_event(console, chat, false, !by_player);  // ran out: the game's nextdemo
-    cl::tv_watch_stop(tv_watch);
-    const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
-                              ", drawn offscreen, shown at 30 Hz, r_look " + picture.look + ", " +
-                              device->report.name + " on " + device->report.backend;
-    if (cl::bench_end_report(
-            console, bench, why, by_player, setup, playback.bench_dumps,
-            cl::settings_dir(args.basedir, args.game).parent_path() / "timedemo.log",
-            [&](const std::string& line) { tell(line, now_s); }))
-      bench_failed = 1;
-    if (bench_in_flight.id != 0) ge::gpu::wait(*device, bench_in_flight);
-    bench_in_flight = {};
-    bench_off = {};
-    bench.active = false;
-    if (bench.quit_after) quit = true;
-    return back_to_listen();
+    return main_window::end_bench(*stages, why, now_s, by_player);
   };
   // A demo or a server left: the listen server's world again, vsync back.
   back_to_listen = [&] {
@@ -974,19 +896,7 @@ int run_main(int argc, char** argv) {
   std::vector<uint8_t> fx_palette;
   ge::particles::Book fx_book;
   bool fx_palette_read = false;
-  const auto ready_fx = [&](cl::FxState& s) {  // read once a folder, and handed to `s`
-    if (!fx_palette_read) {
-      cl::read_fx_palette(files, fx_palette);
-      fx_book = {};
-      std::vector<std::string> faults;
-      cl::load_effects(files, fx_book, faults);
-      for (const std::string& f : faults) console.print("particles: " + f);
-      fx_palette_read = true;
-      s.palette.clear();
-    }
-    if (s.palette.empty()) s.palette = fx_palette;
-    s.book = &fx_book;
-  };
+  const auto ready_fx = [&](cl::FxState& s) { return main_window::ready_fx(*stages, s); };
   // SELECT GAME's folder, `import` or the settings (client/game_folder.hpp): the install opened in
   // place of the one playing (the old world and servers let go first), its first map started where
   // the map changes, enhanced in the background, kept. False, nothing changed, when it does not
@@ -1010,91 +920,9 @@ int run_main(int argc, char** argv) {
     title_frame(switch_t, 0, "", switch_t);
   };
   const auto open_folder = [&](const std::string& basedir) {
-    // The loading shown as it goes (switch_step): the menu gone, the console down over the screen.
-    struct Shown {
-      bool& on;
-      ~Shown() { on = false; }
-    } shown_while{switching};
-    if (!measured) {
-      game_menu.hide();
-      switching = true;
-      con_view.set_full(true);
-      switch_step("Opening " + std::filesystem::path(basedir).filename().string() + "...");
-    }
-    std::string root;  // whichever game the install is: its rows and adapter from here on
-    const ge::classic::content::Profile* content = cl::played_install_of(basedir, &root, &error);
-    if (content == nullptr) return false;
-    cl::SearchPath fresh;
-    const std::string game_folder = cl::folder_over(basedir, *content, &pack_ask);
-    if (!cl::open_game_dir(basedir, game_folder, fresh, error, *content)) return false;
-    cl::cancel_load(loader);  // its threads read the old packs
-    if (first_pictures.valid()) first_pictures.wait();
-    first_pictures = {};
-    world.reset();
-    world_current = false;
-    cl::listen_stop(listen), menu_host.server = nullptr;  // its settings are gone with it
-    sn::remote_leave_game(remote, menu_host.game_open);   // its server plays the game left
-    files = std::move(fresh);
-    menu_sounds.forget();  // the new game's own clicks
-    args.basedir = basedir;
-    args.profile = std::string(content->id);
-    args.game = game_folder;
-    files.own = base.own_files(args.profile, basedir, args.game);  // saves, recordings, pictures
-    game_menu.set_screenshots(shots.set_dir(files.own + "/screenshots"));
-    con_view.set_dump_folder(files.own);  // condump's, as at the start
-    places.locs = {};
-    places.map.clear();
-    places.game_dir = std::filesystem::path(basedir) / args.game;
-    const sp::GameProfile& was_game = *adapter.game;
-    adapter = cl::adapter_of(sp::game_or_quake(args.profile));
-    save_settings();  // the game left keeps its own settings in its folder
-    cl::start_switch_game(console, game_start, was_game, *adapter.game);
-    cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
-    menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);
-    menu_host.game_open = true;
-    console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
-    cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
-    switch_step("Loading the game's rules...");
-    if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
-      return false;
-    listen.opt.registered = game_content.registered;
-    listen.opt.episodes = game_content.episodes;
-    listen.opt.item_names = game_content.item_names;
-    listen.opt.arsenal = game_content.arsenal;
-    cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
-    cl::add_adapter_commands(console, adapter, files, basedir);
-    menu_host.maps = adapter.list_maps(adapter, files);
-    switch_step("Loading the game's pictures...");
-    pictures_enhanced = load_pictures(true);
-    switch_step("Loading the weapons...");  // the console in the new game's look from here
-    weapons.clear();
-    in_hand = {};
-    in_hand.hand.at_eye = cl::load_held_set(adapter, files, model_dirs, weapons);
-    if (std::string why; !cl::load_held_fire(held_fire, &why, held_names(in_hand.hand.at_eye)))
-      out::error("shooters_edge: " + why + "; next: fix the weapon's fire in its table");
-    fx_palette_read = false;
-    next_map = game_content.first_map;
-    game_menu.set_game(basedir);
-    shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
-    cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,
-                   cl::settings_dir(args.basedir, args.game).parent_path().string());
-    cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
-    save_settings();  // the player's settings go on in the new folder
-    out::status("shooters_edge: loaded " + basedir + " (" + files.folder + ")");
-    if (std::string why; game_menu.auto_enhance() && !game_menu.enhance_game(&why))
-      console.print("classic enhance: " + why);
-    return true;
+    return main_window::open_folder(*stages, basedir);
   };
-  // A new map's or a new server's: what was seen of the last one let go, the user info sent again.
-  const auto forget_seen = [&] {
-    shown = {};
-    fx_state = cl::fx_state_for(&places);
-    const bool at_eye = in_hand.hand.at_eye;  // the loaded set's, not the level's
-    in_hand = {};
-    in_hand.hand.at_eye = at_eye;
-    held_fire.shots = {};
-    user_info.sent_to = nullptr;  // the remix stays as worn for this map (dressed before it)
-  };
+  const auto forget_seen = [&]() { return main_window::forget_seen(*stages); };
   // The window's own game heard this frame (`dt` s), at the player's volume.
   const auto hear_here = [&](double dt) {
     synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
@@ -1240,6 +1068,22 @@ int run_main(int argc, char** argv) {
                     .menu_sounds = menu_sounds,
                     .paused_before_menu = paused_before_menu,
                     .queue = queue,
+                    .bindings = bindings,
+                    .fx_palette_read = fx_palette_read,
+                    .model_dirs = model_dirs,
+                    .nquake = nquake,
+                    .switching = switching,
+                    .back_to_listen = back_to_listen,
+                    .bench_failed = bench_failed,
+                    .remix_for = remix_for,
+                    .remix_items = remix_items,
+                    .remix_off = remix_off,
+                    .remix_open = remix_open,
+                    .remix_settings = remix_settings,
+                    .worn_said = worn_said,
+                    .fx_book = fx_book,
+                    .fx_palette = fx_palette,
+                    .attract_next = attract_next,
                     .rebuild_world = {by_ref(rebuild_world)},
                     .end_bench = {by_ref(end_bench)},
                     .tell = {by_ref(tell)},
@@ -1259,7 +1103,13 @@ int run_main(int argc, char** argv) {
                     .title_frame = {by_ref(title_frame)},
                     .load_pictures = {by_ref(load_pictures)},
                     .open_folder = {by_ref(open_folder)},
-                    .save_settings = {by_ref(save_settings)}};
+                    .save_settings = {by_ref(save_settings)},
+                    .held_names = {by_ref(held_names)},
+                    .switch_step = {by_ref(switch_step)},
+                    .remix_now = {by_ref(remix_now)},
+                    .remix_wear = {by_ref(remix_wear)},
+                    .content_row = {by_ref(content_row)}};
+  stages = &stage_run;
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
     commands.feed(console, ge::platform::now_ns());

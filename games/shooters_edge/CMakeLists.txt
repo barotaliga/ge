@@ -412,7 +412,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_things_lights|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|main_watch|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q3_world_fx|q3_things|q3_things_lights|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -520,7 +520,7 @@ if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   else()
     set(se_bot_client client/bot_client_none.cpp)
   endif()
-  add_executable(shooters_edge client/main.cpp client/main_watch.cpp client/main_menu.cpp client/main_asks.cpp client/main_own.cpp client/crash_note.cpp
+  add_executable(shooters_edge client/main.cpp client/main_watch.cpp client/main_calls.cpp client/main_menu.cpp client/main_asks.cpp client/main_own.cpp client/crash_note.cpp
                  client/window_cvars.cpp
                  ${se_bot_client} client/install_ask.cpp)
   set_target_properties(shooters_edge PROPERTIES OUTPUT_NAME se

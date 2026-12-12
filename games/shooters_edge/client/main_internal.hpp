@@ -221,6 +221,31 @@ struct SaveSettings {
   void operator()() const { f(); }
 };
 
+struct HeldNames {
+  std::function<std::span<const std::basic_string_view<char> >(bool)> f;
+  std::span<const std::basic_string_view<char> > operator()(bool a0) const { return f(a0); }
+};
+
+struct SwitchStep {
+  std::function<void(const std::string&)> f;
+  void operator()(const std::string& a0) const { f(a0); }
+};
+
+struct RemixNow {
+  std::function<const shooters_edge::client::RemixSettings&()> f;
+  const shooters_edge::client::RemixSettings& operator()() const { return f(); }
+};
+
+struct RemixWear {
+  std::function<bool(bool)> f;
+  bool operator()(bool a0) const { return f(a0); }
+};
+
+struct ContentRow {
+  std::function<const ge::classic::content::Profile&()> f;
+  const ge::classic::content::Profile& operator()() const { return f(); }
+};
+
 // run_main's state the stages read and change, by reference, and its calls.
 struct MainRun {
   ge::console::Console& console;
@@ -342,6 +367,22 @@ struct MainRun {
   shooters_edge::client::MenuSounds& menu_sounds;
   bool& paused_before_menu;
   ge::input::Queue& queue;
+  shooters_edge::client::GameBindings& bindings;
+  bool& fx_palette_read;
+  std::vector<std::string>& model_dirs;
+  shooters_edge::client::HomePreset& nquake;
+  bool& switching;
+  std::function<bool()>& back_to_listen;
+  int& bench_failed;
+  std::string& remix_for;
+  std::array<std::string, 10>& remix_items;
+  std::string& remix_off;
+  std::pair<bool, bool>& remix_open;
+  shooters_edge::client::RemixSettings& remix_settings;
+  std::string& worn_said;
+  ge::particles::Book& fx_book;
+  std::vector<unsigned char>& fx_palette;
+  uint64_t& attract_next;
 
   RebuildWorld rebuild_world;
   EndBench end_bench;
@@ -364,6 +405,11 @@ struct MainRun {
   LoadPictures load_pictures;
   OpenFolder open_folder;
   SaveSettings save_settings;
+  HeldNames held_names;
+  SwitchStep switch_step;
+  RemixNow remix_now;
+  RemixWear remix_wear;
+  ContentRow content_row;
 };
 
 // One frame's own values, made at the top of the loop.
@@ -417,5 +463,34 @@ struct MenuFrame {
   const bool& watched;
 };
 FrameEnd menu_frame(MainRun& r, const MenuFrame& f);
+
+// SELECT GAME's folder, `import` or the settings: the install opened in the window, its loading
+// shown as it goes (main_calls.cpp).
+bool open_folder(MainRun& r, const std::string& basedir);
+
+// The benchmark over: its report, vsync back, the listen server's world again; false: quit.
+bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player = false);
+
+// The cr_ settings worn as they stand; false: the loader is busy, in step next frame.
+bool remix_sync(MainRun& r);
+
+// The remix worn from the next map (`reopened`: worn again as its settings say).
+bool remix_wear(MainRun& r, bool reopened);
+
+// The new map's first view: where the player stands.
+LoadWindow window_at(MainRun& r, double t);
+
+// The pack's palette and effects' book for the classic effects, read once a folder, handed to `s`.
+void ready_fx(MainRun& r, client::FxState& s);
+
+// The next of `startdemos`' list started, with nothing else up; false: none.
+bool start_attract(MainRun& r);
+
+// A new map's or a new server's: what was seen of the last one let go, the user info sent again.
+void forget_seen(MainRun& r);
+
+// The world drawn again for `map` and `load`'s models, through `from` (a demo's folder).
+bool rebuild_world(MainRun& r, const client::LoadedMap& map, const client::ModelLoad& load,
+                   const client::SearchPath& from, bool now, bool keep = false);
 
 }  // namespace shooters_edge::client::detail::main_window
