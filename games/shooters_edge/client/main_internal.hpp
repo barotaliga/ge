@@ -328,7 +328,7 @@ struct MainRun {
   Timedemo& bench;
   bool& attract_waits;
   Args& args;
-  uint64_t& centred;
+  size_t& centred;
   ge::ui::ConsoleKeys& con_keys;
   ge::shooter::PitchDrift& drift;
   shooters_edge::client::FxFrame& fx;
@@ -339,7 +339,7 @@ struct MainRun {
   shooters_edge::client::MapLoad& loader;
   shooters_edge::menu::Host& menu_host;
   bool& on_title;
-  uint64_t& printed;
+  size_t& printed;
   shooters_edge::client::ListenRecorder& recorder;
   shooters_edge::client::UserInfo& user_info;
   bool& world_current;
@@ -383,7 +383,7 @@ struct MainRun {
   std::string& worn_said;
   ge::particles::Book& fx_book;
   std::vector<unsigned char>& fx_palette;
-  uint64_t& attract_next;
+  size_t& attract_next;
 
   RebuildWorld rebuild_world;
   EndBench end_bench;

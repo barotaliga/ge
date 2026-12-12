@@ -940,7 +940,7 @@ int run_main(int argc, char** argv) {
   size_t printed = 0, centred = 0;
   uint64_t last = first_ns;
   double game_t = 0;  // the game's clock, s: the sum of the frames' game times
-  long presented = 0;
+  int64_t presented = 0;
   double longest = 0;        // the longest frame, s: a hitch a load or a stall made
   if (!args.manual.empty())  // every command and setting registered: the manual's source
     return cl::write_manual(console, game_cvars, bindings, game_start, *adapter.game, args.manual);
