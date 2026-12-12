@@ -39,9 +39,10 @@ namespace ge::brush::app {
 
 struct LiquidRows {
   std::string water = "water", water_look = "nordic-clear";  // the liquid's row, the water's look
-  // The look of a water the map draws opaque (LiquidPatch::alpha 1): thick with silt, nothing
-  // seen of its bed.
-  std::string opaque_water_look = "muddy-river";
+  // The look of a water the map draws opaque (LiquidPatch::alpha 1). Clear as the rest: under
+  // water the classic games see as far as through air (a tint, no fog), and a swimmer judges the
+  // water from inside it; a silty look ("muddy-river") left the eye in the dark a metre down.
+  std::string opaque_water_look = "nordic-clear";
   std::string lava = "lava", slime = "slime";  // rows of water/liquids.hpp
   double least_depth = 0.5;  // m: a pool's volume reaches at least this far under its top
   double lava_cover = 0.3;   // the share of the lava crusted over (the classic's lava is molten)
