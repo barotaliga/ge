@@ -279,12 +279,17 @@ int run_main(int argc, char** argv) {
   const auto to_server = [&remote](const std::string& w) { return sn::remote_lobby(remote, w); };
   main_window::add_client_commands(early);
   auto& hud = early.hud;
+  ge::hud::Feed classic_notices;  // never drawn: the classic HUD's notices are the console's
   const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
     console.print(line);
     const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
     if (!chat && se::told_frag(hud, line, at)) return;  // the frag feed shows it
-    if (!line.starts_with('\n'))  // not a banner: the feeds (cl_chat_notify, scr_chathud)
-      cl::tell_feeds(remote.ignore.chat, hud.notify, line, chat, se::hud_style().ink, at, &ns);
+    // Not a banner: the feeds (cl_chat_notify, scr_chathud); the classic HUD's notices are the
+    // console's own notify lines (client/main_frame.cpp), its feed left empty.
+    if (!line.starts_with('\n'))
+      cl::tell_feeds(remote.ignore.chat,
+                     se::look_from(hud.look) == se::Look::classic ? classic_notices : hud.notify,
+                     line, chat, se::hud_style().ink, at, &ns);
   };
   hud.chat = &remote.ignore.chat.feed;  // the chat lines on screen (scr_chathud)
   se::add_cvars(console, hud);
@@ -295,7 +300,8 @@ int run_main(int argc, char** argv) {
   // free set only for its own content (client/classic_pictures.hpp's hud_art_of).
   se::HudArt free_art = se::free_art();
   free_art.finish();
-  // The HUD's feed is the one notify area: the console's own lines would show each twice.
+  // One notify area: the HUD's feed, or the console's own lines under the classic HUD (each frame,
+  // client/main_frame.cpp); never both, or each line would show twice.
   con_view.set_host_notify(true);
   // The install (client/game_folder.hpp): fs_basegame's fs_basedir_<id>; multiplayer over `id1`.
   // Installs around the game (client/install_search.hpp): listed for `games`, one game's build's.

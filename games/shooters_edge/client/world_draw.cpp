@@ -50,6 +50,7 @@
 #include "render/viewmodel.hpp"
 #include "render/xray.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/app/classic_specks.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -260,8 +261,11 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
 
 // THE MAP'S FLAT FOG (brush/app/bsp_fog.hpp's `map_flat_fog`): the `fog` command's words when it
 // was typed (or sent) since the world was made, else the map's own; its sky share the map's
-// `skyfog`, else r_skyfog. A new map is its own fog again.
+// `skyfog`, else r_skyfog. A new map is its own fog again. The fog is one of the air's
+// enhancements: with r_fog off (r_quality 0, the games as they first shipped, which drew no fog
+// in the air), the air is clear whatever the map asks.
 gr::FlatFog world_fog(const WorldDraw& f) {
+  if (!f.picture->ce.fog) return {};    // r_fog 0: clear air
   if (!f.picture->q2fx.fog) return {};  // Quake II's gl_fog 0: none at all
   ge::brush::MapFog fog = f.fog;
   if (f.picture->fog_serial != f.made.fog_serial) ge::brush::parse_fog(f.picture->fog, &fog);
@@ -648,17 +652,28 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (speck != 1)
       for (gr::Particle& q : f.lit_births)
         if (q.grow <= 0) q.size *= speck;
-    // Quake II's gl_partscale: each speck sized by its depth in front of the eye.
-    if (f.picture->q2fx.part_scale > 0) {
+    // Each speck sized by its depth in front of the eye: in the classic look of Quake and Quake II
+    // (not a 46 map's) as their renderers drew it (classic_specks.hpp: the software renderer's
+    // square by `vid_ref`, the 3D card's dot times Quake II's gl_partscale / 2); in the modern look
+    // by Quake II's gl_partscale.
+    const bool classic_specks = lk == look::Look::classic && !f.materials;
+    if (classic_specks || f.picture->q2fx.part_scale > 0) {
       const double forward[3] = {std::sin(view.heading) * std::cos(view.pitch),
                                  std::sin(view.pitch),
                                  std::cos(view.heading) * std::cos(view.pitch)};
+      const bool soft = f.picture->software();
+      const double focal_px = 0.5 * f.h / std::tan(0.5 * view.fov_y);
+      const double gl_share = f.picture->q2fx.part_scale > 0 ? f.picture->q2fx.part_scale / 2 : 1;
       for (gr::Particle& q : f.lit_births) {
         if (q.grow > 0) continue;  // a puff of smoke keeps its own
         double depth = 0;
         for (int k = 0; k < 3; ++k) depth += (q.p[k] - view.eye[k]) * forward[k];
-        q.size *= static_cast<float>(
-            ge::classic::q2_speck_scale(f.picture->q2fx, depth / ge::brush::kUnitM));
+        const double units = depth / ge::brush::kUnitM;
+        const double scale =
+            !classic_specks ? ge::classic::q2_speck_scale(f.picture->q2fx, units)
+            : soft          ? ge::classic::classic_speck_scale(true, units, f.w, focal_px)
+                   : ge::classic::classic_speck_scale(false, units, f.w, focal_px) * gl_share;
+        q.size *= static_cast<float>(scale);
       }
     }
     for (gr::Particle& q : f.lit_births) {

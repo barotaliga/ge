@@ -501,7 +501,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   if (lab.arg("locdraw") == "1") place_words.execute("loc_draw 1");
   cl::FxState fx_state = cl::fx_state_for(&places_named);
   cl::FxFrame fx;
-  const shooters_edge::view::ViewSettings view_settings;
+  // The weapon in hand moves as the right side's look moves it (view/hand.hpp's classic motion).
+  shooters_edge::view::ViewSettings view_settings;
+  view_settings.classic = ge::classic::look::look_of(looks[1]) == ge::classic::look::Look::classic;
+  view_settings.classic_lift = shooters_edge::view::classic_gun_lift(100);
   shooters_edge::view::HandFrame hand;
   double t = 0;
   for (int i = 0; i < 80; i++) {

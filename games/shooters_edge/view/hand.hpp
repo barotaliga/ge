@@ -93,12 +93,22 @@ struct ViewSettings {
   double switch_fire = 4;  // r_viewmodel_switch_fire, a shot's speed-up of the raise
   double size = 1;         // r_viewmodel_size (Quake's): depth 0.5 + size / 2
   double unit_m = 0.025;   // a game unit, m (the brush maps')
+  // THE CLASSIC LOOK'S MOTION (r_look classic: r_quality 0): a weapon at the eye turns with the
+  // look at once, never breathes, kicks or dips, and rides the bob alone (r_viewmodel_sway and
+  // r_viewmodel_idle are the modern look's). Quake's own also sits `classic_lift` game units up
+  // the WORLD's axis (`classic_gun_lift`), so it slides back looking down, and ignores the roll.
+  bool classic = false;
+  double classic_lift = 2;
   // The developer's look at a weapon (`gun_next`, `gun_prev`, `gun_model`): a frame shown in place
   // of the one the game asks (0: the game's) and a weapon of the game's set shown in place of the
   // one held (-1: the game's). Neither is a setting: nothing saves them.
   int gun_frame = 0;
   int gun_model = -1;
 };
+
+// Quake's lift of its weapon over the eye, game units along the world's up, by how much of the
+// status bars `viewsize` draws: 2 at 100, 1 at 110 and 90, 0.5 at 80, none at any other.
+double classic_gun_lift(int viewsize);
 
 // The side the weapon is drawn on: 0 not drawn, 1 right, -1 mirrored to the left. `cl_gun` 1
 // follows `hand` (0 right, 1 left, 2 none); 2 and 3 force right and left whatever the hand.
@@ -183,6 +193,9 @@ struct HandInput {
   // The game sends the gun's own sway (`place.game_turn`, `place.game_shift_m`): ours, the lag
   // behind a turn and the swing across, is set aside so it is not swayed twice.
   bool game_sway = false;
+  // Quake's own view (not Quake II's or Quake III Arena's): in the classic look the weapon is
+  // lifted along the world's up and keeps the world's roll (ViewSettings::classic_lift).
+  bool quake = false;
 };
 
 struct HandFrame {

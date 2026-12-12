@@ -6,9 +6,11 @@
 // under 5 draw at half or a quarter of the window and buy back what they can at that size; 5 is
 // the first at full size and the dear rows start again over it.
 //
-//  0  the classic look: the packs as they are, at a quarter of the window's size.
+//  0  the classic look: the packs as they are (no map's coloured light, no fog in the air, the
+//     weapon moving as the games first moved it), at a quarter of the window's size.
 //  1  the modern look at a quarter size, crisp: the enhanced textures, skins and 2D art, the
-//     rebaked light, the live flames' light, the glowing texels, our effects and the marks.
+//     maps' coloured light (.lit), the rebaked light, the live flames' light, the glowing texels,
+//     our effects and the marks.
 //  2  drawn at half the window's size, crisp.
 //  3  smoothed and sharpened (r_scale_smooth, r_scale_sharpen 0.8); the surfaces' relief and
 //     depth, fog, bloom; the live shadows, our water (still) and sky (its mean cloud),
@@ -65,6 +67,8 @@ constexpr PresetRow kRows[] = {
     {"r_models_smooth",          "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_viewmodel_light",         "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_rebake",          "0      1      1      1      1      1      1      1      1      1      1"},
+    // The maps' coloured light (.lit files): a later engine's, none in the games as first made.
+    {"r_loadlit",         "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_flicker",         "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_glow",            "0      1      1      1      1      1      1      1      1      1      1"},
     // Our effects and the marks on the walls: from 1 (cheap where the picture is small).
