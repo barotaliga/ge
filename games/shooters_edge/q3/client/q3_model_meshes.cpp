@@ -173,7 +173,7 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::Mate
 }
 
 int q3_detail_level(const content::Q3Model& model, int frame, const std::array<float, 3>& origin,
-                    const ba::SceneEye& eye, float fov_y) {
+                    const ba::SceneEye& eye, float fov_y, float scale, int bias) {
   const auto levels = int(model.levels.size());
   if (levels < 2) return 0;
   const std::vector<morph::Frame>& frames = model.levels[0].frames;
@@ -188,7 +188,8 @@ int q3_detail_level(const content::Q3Model& model, int frame, const std::array<f
   constexpr float kNear = 4;
   const float top = float(double(kNear) * std::tan(double(fov_y) * std::numbers::pi / 360.0));
   const float upright = 2 * kNear / (top + top);
-  return morph::detail_level(levels, morph::frame_reach(frames[size_t(frame)]), ahead, upright);
+  return morph::detail_level(levels, morph::frame_reach(frames[size_t(frame)]), ahead, upright,
+                             scale, bias);
 }
 
 void add_q3_model_by_eye(Q3MeshList& list, const brush::LightGrid& grid,
@@ -198,11 +199,12 @@ void add_q3_model_by_eye(Q3MeshList& list, const brush::LightGrid& grid,
     add_q3_model(list, grid, look, on);  // given at the full level of detail, in every view
     return;
   }
-  const int own_level = q3_detail_level(*on.model, on.frame, on.place.origin, eyes.eye, eyes.fov_y);
-  const int far_level =
-      eyes.through == nullptr
-          ? own_level
-          : q3_detail_level(*on.model, on.frame, on.place.origin, *eyes.through, eyes.fov_y);
+  const int own_level = q3_detail_level(*on.model, on.frame, on.place.origin, eyes.eye, eyes.fov_y,
+                                        look.lod_scale, look.lod_bias);
+  const int far_level = eyes.through == nullptr
+                            ? own_level
+                            : q3_detail_level(*on.model, on.frame, on.place.origin, *eyes.through,
+                                              eyes.fov_y, look.lod_scale, look.lod_bias);
   // Only the view through the portal shows it, or both and they agree, or each its own.
   const bool both = on.shown == 0 && far_level != own_level;
   on.level = on.shown == 2 ? far_level : own_level;

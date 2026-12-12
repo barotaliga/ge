@@ -211,7 +211,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_intensity | `r_intensity 1` | Brightens every texture as it loads (latched) | done | the maps' light times two of it, the same brightening of the walls (`r_intensity 1` our 2; games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.r_singleshader | `r_singleShader 0` | Every wall drawn with the default shader (cheat, latched) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_lodcurveerror | `r_lodCurveError 250` | How far away a curve loses detail (cheat) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: read with the next map into MaterialLook::patch_detail (q3_material_look) |
-| cvar.r_lodbias | `r_lodbias 0` | Shifts which detail level of a model is drawn (the menus' geometric detail) | missing | rank 3: none |
+| cvar.r_lodbias | `r_lodbias 0` | Shifts which detail level of a model is drawn (the menus' geometric detail) | done | q3_cvars_map.cpp -> MaterialLook::lod_bias -> q3_detail_level (morph::detail_level bias) |
 | cvar.r_flares | `r_flares 0` | Light flares drawn | missing | rank 3: a setting of this name is there (`games/shooters_edge/classic/enhance_switches.cpp`) with another default (1) and meaning (our glows in place of the pack's flare sprite) |
 | cvar.r_znear | `r_znear 4` | The near clipping distance (cheat, 0.001..200) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: Q3FxSwitches::near_units, the classic picture's near plane (client/world_draw.cpp classic_view_switches) |
 | cvar.r_ignoreglerrors | `r_ignoreGLErrors 1` | OpenGL errors not checked | not-taken | our design: no OpenGL |
@@ -219,7 +219,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_ingamevideo | `r_inGameVideo 1` | Films playing on surfaces in a level | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: Q3FxSwitches::wall_films; 0 holds each wall film on its first frame (client/world_materials.cpp) |
 | cvar.r_drawsun | `r_drawSun 0` | The sun's flare in the sky | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_dynamiclight | `r_dynamiclight 1` | Shots and blasts light the walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `r_dynamic`; the menu's DYNAMIC LIGHTS row is live |
-| cvar.r_dlightbacks | `r_dlightBacks 1` | Moving lights also light faces turned away | missing | rank 3: none |
+| cvar.r_dlightbacks | `r_dlightBacks 1` | Moving lights also light faces turned away | not-taken | the game registers it (archived) and nothing reads it: setting it changes nothing, so there is nothing to carry |
 | cvar.r_finish | `r_finish 0` | Wait for the card to finish each frame (the menus' sync every frame) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_texturemode | `r_textureMode GL_LINEAR_MIPMAP_NEAREST` | How textures are filtered, by the OpenGL name | done | `games/shooters_edge/classic/app/look.cpp` (takes the same names) |
 | cvar.r_swapinterval | `r_swapInterval 0` | Wait for the display's refresh (vsync) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `vid_vsync` |
@@ -229,8 +229,8 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_railcorewidth | `r_railCoreWidth 6` | The rail trail's core width | done | q3_cvars_screen.cpp binds it to Q3FxSwitches::rail_core: the rail core's half width in q3_effect_meshes.cpp; 0 hides the core |
 | cvar.r_railsegmentlength | `r_railSegmentLength 32` | The rail trail's segment length | not-taken | our design (Niclas 2026-12-12): as r_railWidth |
 | cvar.r_primitives | `r_primitives 0` | Which OpenGL drawing call is used | not-taken | our design: no OpenGL |
-| cvar.r_ambientscale | `r_ambientScale 0.6` | How much of the light grid's ambient light models get (cheat) | missing | rank 3: none |
-| cvar.r_directedscale | `r_directedScale 1` | How much of the light grid's directed light models get (cheat) | missing | rank 3: none |
+| cvar.r_ambientscale | `r_ambientScale 0.6` | How much of the light grid's ambient light models get (cheat) | done | q3_cvars_map.cpp -> MaterialLook::ambient_scale in grid_light (brush/app), read each frame |
+| cvar.r_directedscale | `r_directedScale 1` | How much of the light grid's directed light models get (cheat) | done | q3_cvars_map.cpp -> MaterialLook::directed_scale in grid_light, read each frame |
 | cvar.r_showimages | `r_showImages 0` | Draws every loaded texture on the screen | missing | lift to the engine: row M85 (clean room); rank 3: none |
 | cvar.r_debuglight | `r_debuglight 0` | Prints the light a model is given | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_debugsort | `r_debugSort 0` | Draws only surfaces up to one sort order (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
@@ -245,7 +245,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_showsmp | `r_showSmp 0` | Marks when the two processors wait on each other (cheat) | not-taken | our design: no such split |
 | cvar.r_skipbackend | `r_skipBackEnd 0` | Nothing is drawn (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_measureoverdraw | `r_measureOverdraw 0` | Counts how often each pixel is drawn (cheat) | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cvar.r_lodscale | `r_lodscale 5` | How model detail falls with distance (cheat) | missing | rank 3: none |
+| cvar.r_lodscale | `r_lodscale 5` | How model detail falls with distance (cheat) | done | q3_cvars_map.cpp -> MaterialLook::lod_scale -> q3_detail_level (morph::detail_level scale) |
 | cvar.r_norefresh | `r_norefresh 0` | The scene is not drawn (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_drawentities | `r_drawentities 1` | Models drawn (cheat) | done | `games/shooters_edge/classic/app/look.cpp` |
 | cvar.r_ignore | `r_ignore 1` | A spare switch for testing (cheat) | not-taken | our design: nothing reads it |

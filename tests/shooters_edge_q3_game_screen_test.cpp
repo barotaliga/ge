@@ -1017,6 +1017,9 @@ TEST(the_maps_picture_settings_reach_the_switches_the_picture_reads) {
   CHECK(!on.vertex_light && on.detail_stages);
   c.execute("r_vertexLight 1; r_detailtextures 0\n");
   CHECK(on.vertex_light && !on.detail_stages);
+  c.execute("r_ambientScale 0.3; r_directedScale 2; r_lodscale 10; r_lodbias 1\n");
+  CHECK(on.ambient_scale == 0.3f && on.directed_scale == 2.0f);
+  CHECK(on.lod_scale == 10.0f && on.lod_bias == 1);
   c.execute("r_inGameVideo 0; r_overBrightBits 0; r_mapOverBrightBits 3\n");
   CHECK(!on.wall_films && on.bright_bits == 0 && on.map_bright_bits == 3);
 }
