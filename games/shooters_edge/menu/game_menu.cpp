@@ -1,7 +1,8 @@
 // The main menu over the game: opening and closing, the presses, the two looks, and the loaded
 // game's enhancing in the background (`enhance`, game_menu.hpp).
 //
-// ge:summary The main menu over the game: open, close, the pages it hands to, the looks, background enhancing
+// ge:summary The main menu over the game: open, close, the pages it hands to, the looks, background
+// ge:summary enhancing
 // ge:keywords menu game-menu escape togglemenu menu_look draw update enhance job pointer
 // ge:keywords pushmenu popmenu forcemenuoff
 // ge:keywords enhance_game take_ended fs_enhance_auto screenshots gallery

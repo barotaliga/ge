@@ -1,7 +1,8 @@
 // The main menu over the game frame by frame: the update that reads the presses and runs the
 // pages, the player figure turned on its page, and the menu drawn in either look (game_menu.hpp).
 //
-// ge:summary The main menu's frame: update by the presses, the player figure turned and drawn, the menu drawn
+// ge:summary The main menu's frame: update by the presses, the player figure turned and drawn, the
+// ge:summary menu drawn
 // ge:keywords menu game-menu update draw figure player-view pointer escape frame
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp

@@ -1,7 +1,8 @@
 // Shooter's Edge's main menu as data: the choices its rows offer, the table of entries page by
 // page, and the pages' titles (main_menu.hpp's `classic_menu` and `entries`).
 //
-// ge:summary The main menu's table: every page's rows, their choices, cvars and lines, and the pages' titles
+// ge:summary The main menu's table: every page's rows, their choices, cvars and lines, and the
+// ge:summary pages' titles
 // ge:keywords menu main-menu table entries choices pages page-titles teamplay classic-menu
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_test.cpp

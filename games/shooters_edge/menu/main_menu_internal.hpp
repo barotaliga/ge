@@ -2,7 +2,8 @@
 // which rows show, the figure book, and the host page's and typed rows' helpers (main_menu.cpp,
 // main_menu_events.cpp).
 //
-// ge:summary The main menu's helpers its refresh and its events share: a row's cvar, bits, shown, typed rows
+// ge:summary The main menu's helpers its refresh and its events share: a row's cvar, bits, shown,
+// ge:summary typed rows
 // ge:keywords menu main-menu internal cvar_of bits_of shown typed-setting tie-levels fill-maps
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_test.cpp

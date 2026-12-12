@@ -2,7 +2,8 @@
 // read back, the refresh, the frame's polls, the web list and the rows built from it
 // (servers_page.hpp).
 //
-// ge:summary The server browser's list: its caches on disk, refresh, the frame's polls, the web list, the rows
+// ge:summary The server browser's list: its caches on disk, refresh, the frame's polls, the web
+// ge:summary list, the rows
 // ge:keywords server-browser servers list cache master refresh frame web-list rows
 // ge:skill ui net
 // ge:test tests/shooters_edge_servers_page_test.cpp

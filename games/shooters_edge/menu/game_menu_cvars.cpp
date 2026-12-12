@@ -1,8 +1,10 @@
 // The main menu's console settings and commands: the menu's cvars, togglemenu and the page
 // stack's commands, the looks' and the screenshots' settings (game_menu.hpp's `add_cvars`).
 //
-// ge:summary The main menu's console side: its cvars and its commands (togglemenu, pushmenu, popmenu, the looks)
-// ge:keywords menu game-menu add_cvars togglemenu pushmenu popmenu forcemenuoff menu_look cvars commands
+// ge:summary The main menu's console side: its cvars and its commands (togglemenu, pushmenu,
+// ge:summary popmenu, the looks)
+// ge:keywords menu game-menu add_cvars togglemenu pushmenu popmenu forcemenuoff menu_look cvars
+// ge:keywords commands
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/classic/content/profile.hpp"

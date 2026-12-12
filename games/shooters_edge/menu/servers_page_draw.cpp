@@ -1,7 +1,8 @@
 // The server browser drawn and driven: its keys and clicks, the table with its columns, the footer,
 // the empty states, and the rows' colours, pings and routes (servers_page.hpp).
 //
-// ge:summary The server browser's keys, table, footer and empty states, and each row's colour, ping and route
+// ge:summary The server browser's keys, table, footer and empty states, and each row's colour, ping
+// ge:summary and route
 // ge:keywords server-browser servers page table rows footer draw input join route ping colour
 // ge:skill ui net
 // ge:test tests/shooters_edge_servers_page_test.cpp

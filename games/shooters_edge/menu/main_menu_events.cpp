@@ -1,8 +1,10 @@
 // The main menu's events: a row picked, changed or typed in, run as the console lines its table
 // entry names (`apply_event`), and every client setting put back to its default (`reset_defaults`).
 //
-// ge:summary Runs the main menu's events as console lines and puts its settings back to their defaults
-// ge:keywords menu main-menu apply_event console-line start new-game host-page figure skin reset-defaults
+// ge:summary Runs the main menu's events as console lines and puts its settings back to their
+// ge:summary defaults
+// ge:keywords menu main-menu apply_event console-line start new-game host-page figure skin
+// ge:keywords reset-defaults
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/main_menu.hpp"
