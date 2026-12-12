@@ -272,11 +272,25 @@ originals' software renderers write their pixels straight to memory, which no GP
 match). The Mac's numbers (real GPUs) come from the combined run the Mac thread makes; they
 fill the last columns.
 
-| Game, demo, 480x270 | Original GL (container) | 95% of it | Ours (container) | Ours on the Mac / original on the Mac |
+| Game, demo, 480x270 | Original GL (container) | 95% of it | Ours (container) | Ours on the Mac / best original on the Mac |
 | --- | --- | --- | --- | --- |
-| Quake III `four` | 260 fps | 247 fps | 180-190 fps (72%) | to come |
-| Quake `demo1`-`demo3` | 454-476 fps | 431-452 fps | 16-19 fps (4%) before PR 2455, 35-38 after | to come |
-| Quake II `demo1`-`demo2` | 100-112 fps | 95-106 fps | 13-15 fps before PR 2455, 24-29 after | to come |
+| Quake III `four` | 260 fps | 247 fps | 180-190 fps (72%) | about 290% |
+| Quake `demo1`-`demo3` | 454-476 fps | 431-452 fps | 16-19 fps (4%) before PR 2455, 35-38 after | 76-82% at 480x270; 49-62% at 1280x720 (450-539 against GLQuake's 872-1032) |
+| Quake II `demo1`-`demo2` | 100-112 fps | 95-106 fps | 13-15 fps before PR 2455, 24-29 after | 71-85% at 480x270 against the software renderer (617-763 against 869-894); 109-130% at 1280x720 |
+
+The Mac's run (M3 Max, main at f90db9e, the classic look at `r_quality 0`, warm caches): Quake III
+passes with room to spare and Quake II passes at 720p. Quake is the one below the line at every
+size, and Quake II only at the small size against its software renderer. Both of those are frames
+in the hundreds where a fixed cost a frame decides (a 1 ms frame is 1000 fps): ours spends about
+1 ms more a frame than GLQuake at 720p.
+
+| Load on the Mac (warm) | Original | Ours |
+| --- | --- | --- |
+| Quake | about 40 ms | 238 ms warm, 308 ms with our pipeline cache cold, 1164 ms the day's first run (the OS's shader cache cold too) |
+| Quake II | 1790-2270 ms | 295 ms |
+| Quake III | 232-319 ms | 294 ms |
+
+Our pipeline cache on the Mac holds 3.2 MB after these runs.
 
 | Load, container (ours: `se +map`, the default look; e1m1 at `r_quality 0` 2.02 s, at 10 1.99 s) | Original (whole start to in-game) | Ours (the map alone, warm cache) | Ours (start to the map's first frame) |
 | --- | --- | --- | --- |
