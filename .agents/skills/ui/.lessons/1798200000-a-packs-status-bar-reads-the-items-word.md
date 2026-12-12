@@ -1,7 +1,7 @@
 ---
 title: A mission pack's status bar reads the items word, and the HUD keeps the rises
 date: 2026-11-23
-scope: games/shooters_edge/hud/layout.cpp, games/shooters_edge/hud/classic_art.cpp, games/shooters_edge/hud/status.hpp
+scope: games/shooters_edge/hud/layout.cpp, games/shooters_edge/q1/hud/q1_hud_art.cpp, games/shooters_edge/hud/status.hpp
 concepts: [items-word, items2, mission-pack, pickup-flash, pack-art, rose-at]
 ---
 

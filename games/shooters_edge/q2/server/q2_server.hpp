@@ -642,6 +642,14 @@ struct Q2Server : RulesCommon {
   // The map's world as the pool's traces read it (`sv.brushes`, set as the world is mirrored).
   sh::Solid world_solid;
   std::vector<Q2Entity> entities;
+  // The entities a monster's own move can set off (the jump pads and gravity fields; the
+  // triggers, pushes, teleporters and door fields), by index, listed as the monsters' frame starts
+  // so each monster does not ask every entity its class. Their classes are set at spawn and kept;
+  // an entity appended later in the frame is found past `touch_upto`. Read only while
+  // `touch_listed` (the monsters' frame); any other caller asks every entity.
+  std::vector<int> touch_pads, touch_triggers;
+  size_t touch_upto = 0;
+  bool touch_listed = false;
   Q2Player players[sh::kMaxClients];
   // A bit a slot the server's match keeps on the sidelines (a newcomer to a match closed to him,
   // q2_spectate.hpp's `spectate_hold`): his wish to play is not taken until it is cleared.

@@ -63,6 +63,8 @@ bool targets_damage(Q2Server& s, int e, int attacker, int damage);
 void targets_frame(Q2Server& s);
 // A walking monster's touch of the monster triggers it stands in.
 void targets_monster_touch(Q2Server& s, Q2Monster& m);
+// The jump pads and gravity fields listed into `Q2Server::touch_pads` (the monsters' frame).
+void targets_list_touch(Q2Server& s);
 // A turret driver's frame: it rides its breach and aims it at `enemy` (a slot it sees, or -1),
 // firing once it has seen him for 3 - skill seconds.
 void targets_turret(Q2Server& s, Q2Monster& m, int enemy);

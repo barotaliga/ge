@@ -1,6 +1,6 @@
 // THE SINGLE-PLAYER DEMO (`.dem`, protocol 15) WRITTEN FROM A MULTIPLAYER MATCH seen from one
 // player's view, for the oldest single-player client and current ones (the facts:
-// porting/shooters-edge/demo-write-single.md). It takes what demo_convert_client.hpp's writer
+// porting/shooters-edge/demo-write-single.md). It takes what q1_convert_client.hpp's writer
 // takes (a level, the signon's messages, frames of players and entities, the frame's messages, all
 // in the multiplayer protocol's form) and writes the other protocol:
 // - The music line, then blocks of at most 8000 bytes, each with the view's angles in its header
@@ -32,7 +32,7 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/client/demo_convert_client.hpp"
+#include "shooters_edge/q1/client/q1_convert_client.hpp"
 
 namespace shooters_edge::client {
 

@@ -166,8 +166,9 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
   else if (g.host != nullptr && g.map && g.map->name == name)
     map = g.map;
   else {
-    map = cl::load_remixed_map(g.files, name, &g.remix, error, &said);  // remix off: the game's own
-    if (map) entity_file(c, g.files, *map, ent_said);
+    map =
+        cl::load_remixed_map(g.files(), name, &g.remix, error, &said);  // remix off: the game's own
+    if (map) entity_file(c, g.files(), *map, ent_said);
   }
   if (!map) return false;
   const float speedjump = g.host != nullptr ? g.host->speedjump : 0.0f;  // pm_speedjump
@@ -203,9 +204,9 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     mo.seed = c.seed;
     mo.max_clients = qw_slots(c);
     mo.speedjump = speedjump;
-    mo.folder = g.files.folder;  // a mission pack's folder plays its rules
-    mo.module = g.module;        // a mod folder's own compiled rules, when its game hosts them
-    mo.read = cl::file_reader(g.files);
+    mo.folder = g.files().folder;  // a mission pack's folder plays its rules
+    mo.module = g.module;          // a mod folder's own compiled rules, when its game hosts them
+    mo.read = cl::file_reader(g.files());
     rules = module->make_rules(mo);
   } else if (!g.module.empty()) {
     sv::QvmServerOptions so;
@@ -214,10 +215,10 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     so.loop.max_edicts = endpoint_entities_max(c);
     so.loop.move.speedjump = speedjump;
     so.read_file = &read_game_file;
-    so.files_ctx = const_cast<cl::SearchPath*>(&g.files);
-    so.list_dirs = {g.files.folder};
+    so.files_ctx = const_cast<cl::SearchPath*>(&g.files());
+    so.list_dirs = {g.files().folder};
     if (!c.root.empty()) so.list_dirs.push_back(c.root + "/" + kGameFolder);
-    so.write_dir = g.files.folder;
+    so.write_dir = g.files().folder;
     std::unique_ptr<sv::QvmServer> qvm = sv::make_qvm_server(g.module, so, error);
     if (!qvm) return false;
     rules = sv::qvm_runner(std::move(qvm));
@@ -308,7 +309,7 @@ bool open_room(Game& g, std::string& error, bool asked) {
   g.room = std::make_unique<cl::Room>();
   cl::Room& r = *g.room;
   r.map = &g.map->spec;
-  cl::room_seats_open(r, c, "id1", g.host, g.remix, g.files, g.rules->console);  // net, cr_bots
+  cl::room_seats_open(r, c, "id1", g.host, g.remix, g.files(), g.rules->console);  // net, cr_bots
   // The window's own server builds the bots' nav on a thread of its own, so adding one (or a map
   // change with bots in) never holds the picture for seconds; elsewhere it is built at once and a
   // run stays the same frame by frame.
@@ -387,27 +388,27 @@ bool load_packages(Game& g, const gs::ServerConfig& c, std::string& folders, std
 // baseline mod: none named, or a folder whose only program is a single-player one.
 bool open_program(Game& g, const std::string& mod, std::string& error) {
   if (mod.empty() || mod == kGameFolder) return cl::baseline_progs(g.progs, error);
-  if (read_game_file(&g.files, "qwprogs.qvm", g.module)) return true;
+  if (read_game_file(const_cast<cl::SearchPath*>(&g.files()), "qwprogs.qvm", g.module)) return true;
   const cl::GameAdapter& game = cl::qw_adapter();
   cl::FoundProgram found;
   std::string why;
-  if (game.find_program == nullptr || !game.find_program(game, g.files, false, found, why)) {
+  if (game.find_program == nullptr || !game.find_program(game, g.files(), false, found, why)) {
     // A mission pack's folder holds the campaign's single-player program alone: its maps are
     // played for deathmatch on the baseline mod, as the window hosts them.
     cl::FoundProgram campaign;
     std::string none;
-    if (game.find_program != nullptr && game.find_program(game, g.files, true, campaign, none))
+    if (game.find_program != nullptr && game.find_program(game, g.files(), true, campaign, none))
       return cl::baseline_progs(g.progs, error);
     error = "the mod folder " + mod + " holds no multiplayer program this server runs" +
             (why.empty() ? std::string() : " (" + why + ")") + ". Put the mod's qwprogs.dat in " +
-            g.files.folder + ", or leave sv_mod empty for the baseline mod.";
+            g.files().folder + ", or leave sv_mod empty for the baseline mod.";
     return false;
   }
   g.progs = std::move(found.progs);
   // `*progs`: the program file's 16-bit CRC, so a browser tells one build of a mod from another.
   std::vector<uint8_t> bytes;
   for (const char* name : {"qwprogs.dat", "progs.dat"})
-    if (read_game_file(&g.files, name, bytes)) {
+    if (read_game_file(const_cast<cl::SearchPath*>(&g.files()), name, bytes)) {
       g.progs_crc = std::to_string(ge::classic::protocol::crc16(bytes.data(), bytes.size()));
       break;
     }
@@ -434,16 +435,16 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     g->program = g->host->progs;
     if (g->host->module != nullptr) g->module = *g->host->module;  // a mod's compiled module
     g->native_library = g->host->native_library;
-    if (g->host->files != nullptr) g->files = *g->host->files;
+    g->host_files = g->host->files;
     g->map = g->host->map;
   } else {
     const std::string mod = top_mod(folders);
     const std::string folder = mod.empty() ? std::string(kGameFolder) : mod;
     // The built-in arena needs no game folder; any other map, a rotation's or a mod's, is read
     // from one (the mod's over the base game's).
-    if (!cl::open_game_dir(c.root, folder, g->files, error)) {
+    if (!cl::open_game_dir(c.root, folder, g->own_files, error)) {
       if (c.map != "arena" || !mod.empty()) return nullptr;
-      g->files = cl::SearchPath{};
+      g->own_files = cl::SearchPath{};
       error.clear();
     }
     std::filesystem::path lib;
@@ -457,7 +458,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     if (!mod.empty()) g->cfg.gamedir = mod;  // serverdata names it: a client mounts the mod too
     g->remix_said = cl::open_server_remix(g->remix, c.rules, "q1", c.root, folder,
                                           !g->module.empty() || !g->native_library.empty());
-    if (!cl::archive_paths(g->files).empty()) {
+    if (!cl::archive_paths(g->files()).empty()) {
       const profiles::GameProfile& game = profiles::q1_game();
       g->info_lines = profiles::item_name_lines(game.tables.names);
       for (std::string& line : profiles::word_lines(game.words)) g->info_lines.push_back(line);
@@ -497,11 +498,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->cfg.rcon_password = c.rcon_password;
   g->cfg.unix_time = [] { return static_cast<int64_t>(std::time(nullptr)); };  // rcon, bans
   // The ban list beside the game's files, where a dedicated server keeps its own (writeip).
-  if (g->host == nullptr && !g->files.folder.empty()) {
-    g->cfg.ban_file = (std::filesystem::path(g->files.folder) / "listip.cfg").string();
-    g->cfg.frag_dir = g->files.folder;  // fraglogfile's frag_<n>.log
-    g->cfg.snap_dir = (std::filesystem::path(g->files.folder) / "snap").string();  // snap
-    g->cfg.vip_file = (std::filesystem::path(g->files.folder) / "vip_ip.cfg").string();
+  if (g->host == nullptr && !g->files().folder.empty()) {
+    g->cfg.ban_file = (std::filesystem::path(g->files().folder) / "listip.cfg").string();
+    g->cfg.frag_dir = g->files().folder;  // fraglogfile's frag_<n>.log
+    g->cfg.snap_dir = (std::filesystem::path(g->files().folder) / "snap").string();  // snap
+    g->cfg.vip_file = (std::filesystem::path(g->files().folder) / "vip_ip.cfg").string();
   }
   g->cfg.seed = c.seed;
   g->cfg.timeout_s = c.timeout_s;
@@ -510,7 +511,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (!endpoint_settings(c, g->cfg, error)) return nullptr;
   if (!qtv_settings(c, g->qtv_port, g->qtv_cfg, error)) return nullptr;
   g->repo.repos = ge::shooter::read_map_repos(g->cfg.map_repo);
-  g->repo.folder = g->cfg.map_repo_folder.empty() ? repo_game(g->files) : g->cfg.map_repo_folder;
+  g->repo.folder = g->cfg.map_repo_folder.empty() ? repo_game(g->files()) : g->cfg.map_repo_folder;
   g->cfg.map_repo_told = ge::shooter::map_repo_told(g->repo, g->repo.folder);
   return g.release();
 }
