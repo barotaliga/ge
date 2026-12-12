@@ -542,6 +542,8 @@ void q3_brain_own_task(Q3Brains& br, Q3Mind& m, Q3Task task, float seconds);
 void q3_brain_keep_near(Q3Brains& br, Q3Mind& m, int32_t mate);
 // The line for what it is doing now ("roaming", "defending" and the rest) and its word.
 void q3_brain_task_line(Q3Brains& br, Q3Mind& m, std::string& kind, std::string& word);
+// Its line for `bot_report` (q3_brain_report.cpp): `l\<L when it leads>\c\<carried>\a\<task>`.
+std::string q3_brain_report_line(Q3Brains& br, const Q3Mind& m);
 // A task begun by an order of `asker` (remembered when `remember`), or of its own choosing.
 void q3_brain_set_task(Q3Brains& br, Q3Mind& m, Q3Task task, int32_t asker, bool ordered,
                        float seconds);
