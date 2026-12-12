@@ -151,35 +151,35 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   auto& base_seen = r.base_seen;
   auto& bindings = r.bindings;
   auto& con_view = r.con_view;
-  auto& console = r.console;
-  auto& error = r.error;
-  auto& files = r.files;
+  auto& console = r.early.console;
+  auto& error = r.early.error;
+  auto& files = r.early.files;
   auto& first_pictures = r.first_pictures;
-  auto& fx_palette_read = r.fx_palette_read;
-  auto& game_content = r.game_content;
-  auto& game_cvars = r.game_cvars;
-  auto& game_menu = r.game_menu;
-  auto& game_start = r.game_start;
-  auto& held_fire = r.held_fire;
-  auto& in_hand = r.in_hand;
-  auto& listen = r.listen;
-  auto& load_ask = r.load_ask;
+  auto& fx_palette_read = r.late.fx_palette_read;
+  auto& game_content = r.late.game_content;
+  auto& game_cvars = r.early.game_cvars;
+  auto& game_menu = r.early.game_menu;
+  auto& game_start = r.early.game_start;
+  auto& held_fire = r.late.held_fire;
+  auto& in_hand = r.late.in_hand;
+  auto& listen = r.early.listen;
+  auto& load_ask = r.late.load_ask;
   auto& loader = r.loader;
   auto& measured = r.measured;
   auto& menu_host = r.menu_host;
   auto& menu_sounds = r.menu_sounds;
-  auto& model_dirs = r.model_dirs;
-  auto& next_map = r.next_map;
-  auto& nquake = r.nquake;
+  auto& model_dirs = r.late.model_dirs;
+  auto& next_map = r.early.next_map;
+  auto& nquake = r.early.nquake;
   auto& pack_ask = r.pack_ask;
   auto& pictures_enhanced = r.pictures_enhanced;
-  auto& places = r.places;
-  auto& remote = r.remote;
+  auto& places = r.late.places;
+  auto& remote = r.early.remote;
   auto& shots = r.shots;
-  auto& switching = r.switching;
-  auto& weapons = r.weapons;
+  auto& switching = r.late.switching;
+  auto& weapons = r.late.weapons;
   auto& world = r.world;
-  auto& world_current = r.world_current;
+  auto& world_current = r.late.world_current;
   auto& held_names = r.held_names;
   auto& load_pictures = r.load_pictures;
   auto& save_settings = r.save_settings;
@@ -262,22 +262,22 @@ bool open_folder(MainRun& r, const std::string& basedir) {
 
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player) {
   auto& args = r.args;
-  auto& attract = r.attract;
+  auto& attract = r.late.attract;
   auto& back_to_listen = r.back_to_listen;
-  auto& bench = r.bench;
-  auto& bench_failed = r.bench_failed;
+  auto& bench = r.early.bench;
+  auto& bench_failed = r.late.bench_failed;
   auto& bench_in_flight = r.bench_in_flight;
-  auto& bench_off = r.bench_off;
-  auto& chat = r.chat;
+  auto& bench_off = r.late.bench_off;
+  auto& chat = r.late.chat;
   auto& con_view = r.con_view;
-  auto& console = r.console;
-  auto& demo_hold = r.demo_hold;
+  auto& console = r.early.console;
+  auto& demo_hold = r.late.demo_hold;
   auto& device = r.device;
-  auto& game_start = r.game_start;
+  auto& game_start = r.early.game_start;
   auto& h = r.h;
-  auto& picture = r.picture;
-  auto& playback = r.playback;
-  auto& quit = r.quit;
+  auto& picture = r.early.picture;
+  auto& playback = r.early.playback;
+  auto& quit = r.early.quit;
   auto& tv_watch = r.tv_watch;
   auto& w = r.w;
   auto& tell = r.tell;
@@ -304,16 +304,16 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player)
 bool remix_sync(MainRun& r) {
   auto& args = r.args;
   auto& base = r.base;
-  auto& console = r.console;
-  auto& game_content = r.game_content;
-  auto& listen = r.listen;
+  auto& console = r.early.console;
+  auto& game_content = r.late.game_content;
+  auto& listen = r.early.listen;
   auto& loader = r.loader;
-  auto& remix = r.remix;
-  auto& remix_for = r.remix_for;
-  auto& remix_items = r.remix_items;
-  auto& remix_off = r.remix_off;
-  auto& remix_open = r.remix_open;
-  auto& remix_settings = r.remix_settings;
+  auto& remix = r.late.remix;
+  auto& remix_for = r.late.remix_for;
+  auto& remix_items = r.late.remix_items;
+  auto& remix_off = r.late.remix_off;
+  auto& remix_open = r.late.remix_open;
+  auto& remix_settings = r.early.remix_settings;
   auto& remix_now = r.remix_now;
   auto& remix_wear = r.remix_wear;
   remix.balance = remix_settings.balance;  // the next map read weighs by them
@@ -340,18 +340,18 @@ bool remix_wear(MainRun& r, bool reopened) {
   auto& adapter = r.adapter;
   auto& args = r.args;
   auto& base = r.base;
-  auto& console = r.console;
-  auto& files = r.files;
-  auto& game_content = r.game_content;
-  auto& game_cvars = r.game_cvars;
-  auto& in_hand = r.in_hand;
-  auto& listen = r.listen;
-  auto& model_dirs = r.model_dirs;
-  auto& picture = r.picture;
+  auto& console = r.early.console;
+  auto& files = r.early.files;
+  auto& game_content = r.late.game_content;
+  auto& game_cvars = r.early.game_cvars;
+  auto& in_hand = r.late.in_hand;
+  auto& listen = r.early.listen;
+  auto& model_dirs = r.late.model_dirs;
+  auto& picture = r.early.picture;
   auto& pictures_enhanced = r.pictures_enhanced;
-  auto& remix = r.remix;
-  auto& weapons = r.weapons;
-  auto& worn_said = r.worn_said;
+  auto& remix = r.late.remix;
+  auto& weapons = r.late.weapons;
+  auto& worn_said = r.late.worn_said;
   auto& remix_now = r.remix_now;
   remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
   const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
@@ -371,14 +371,14 @@ bool remix_wear(MainRun& r, bool reopened) {
 shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
   auto& adapter = r.adapter;
   auto& device = r.device;
-  auto& files = r.files;
-  auto& game_content = r.game_content;
+  auto& files = r.early.files;
+  auto& game_content = r.late.game_content;
   auto& h = r.h;
-  auto& listen = r.listen;
-  auto& picture = r.picture;
-  auto& surface = r.surface;
+  auto& listen = r.early.listen;
+  auto& picture = r.early.picture;
+  auto& surface = r.late.surface;
   auto& w = r.w;
-  auto& weapons = r.weapons;
+  auto& weapons = r.late.weapons;
   cl::LoadWindow at{device.get(),
                     static_cast<uint32_t>(w),
                     static_cast<uint32_t>(h),
@@ -397,11 +397,11 @@ shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
 }
 
 void ready_fx(MainRun& r, cl::FxState& s) {
-  auto& console = r.console;
-  auto& files = r.files;
-  auto& fx_book = r.fx_book;
-  auto& fx_palette = r.fx_palette;
-  auto& fx_palette_read = r.fx_palette_read;
+  auto& console = r.early.console;
+  auto& files = r.early.files;
+  auto& fx_book = r.late.fx_book;
+  auto& fx_palette = r.late.fx_palette;
+  auto& fx_palette_read = r.late.fx_palette_read;
   if (!fx_palette_read) {
     cl::read_fx_palette(files, fx_palette);
     fx_book = {};
@@ -418,13 +418,13 @@ void ready_fx(MainRun& r, cl::FxState& s) {
 bool start_attract(MainRun& r) {
   auto& adapter = r.adapter;
   auto& args = r.args;
-  auto& attract_asked = r.attract_asked;
-  auto& attract_next = r.attract_next;
-  auto& bench_ask = r.bench_ask;
-  auto& files = r.files;
-  auto& game_menu = r.game_menu;
-  auto& play_ask = r.play_ask;
-  auto& remote = r.remote;
+  auto& attract_asked = r.late.attract_asked;
+  auto& attract_next = r.late.attract_next;
+  auto& bench_ask = r.early.bench_ask;
+  auto& files = r.early.files;
+  auto& game_menu = r.early.game_menu;
+  auto& play_ask = r.early.play_ask;
+  auto& remote = r.early.remote;
   auto& content_row = r.content_row;
   const std::string list = cl::attract_list(game_menu.attract(), args.basedir, args.game,
                                             content_row(), adapter.game->attract);
@@ -438,11 +438,11 @@ bool start_attract(MainRun& r) {
 
 void forget_seen(MainRun& r) {
   auto& fx_state = r.fx_state;
-  auto& held_fire = r.held_fire;
-  auto& in_hand = r.in_hand;
-  auto& places = r.places;
-  auto& shown = r.shown;
-  auto& user_info = r.user_info;
+  auto& held_fire = r.late.held_fire;
+  auto& in_hand = r.late.in_hand;
+  auto& places = r.late.places;
+  auto& shown = r.late.shown;
+  auto& user_info = r.early.user_info;
   shown = {};
   fx_state = cl::fx_state_for(&places);
   const bool at_eye = in_hand.hand.at_eye;  // the loaded set's, not the level's
@@ -456,14 +456,124 @@ bool rebuild_world(MainRun& r, const cl::LoadedMap& map, const cl::ModelLoad& lo
                    const cl::SearchPath& from, bool now, bool keep) {
   auto& adapter = r.adapter;
   auto& demo_load = r.demo_load;
-  auto& music = r.music;
-  auto& picture = r.picture;
+  auto& music = r.early.music;
+  auto& picture = r.early.picture;
   auto& world = r.world;
   auto& window_at = r.window_at;
   if (!keep) world.reset();
   cl::load_world(demo_load, from, map, picture, load.names, adapter, 0, load.vweps, load.figures);
   cl::level_music(music, map.spec.entities);  // the level's own track
   return !now || cl::step_demo_world(demo_load, window_at(0), true, world);
+}
+
+// The classic pictures put to use: the screens' words, the menu's art, the console's look and the
+// HUD's (the loaded game's own, or cr_menu's game's: client/remix_pictures.hpp).
+bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
+  auto& classic_art = r.early.classic_art;
+  auto& con_look = r.early.con_look;
+  auto& files = r.early.files;
+  auto& game_cvars = r.early.game_cvars;
+  auto& game_menu = r.early.game_menu;
+  for (auto& sc : game_cvars.screens) sc->pictures(pics);  // its words in cr_menu's letters
+  game_menu.set_art(std::move(pics.menu));
+  shooters_edge::menu::classic_console(game_menu.art(), con_look);
+  classic_art = std::move(pics.hud);
+  classic_art.finish();
+  if (say) cl::say_hud_pictures(classic_art, files, pics.hud_why);
+  return pics.enhanced;
+}
+
+// The pictures read again for the remixed game and put to use.
+bool load_pictures(MainRun& r, bool say) {
+  return use_pictures(
+      r, cl::remixed_pictures(r.early.files, r.late.remix, r.early.picture.ce.pictures, r.adapter),
+      say);
+}
+
+// Under a game's own bar (game_screen.hpp): its chat lines (scr_chathud) alone, in its letters.
+void bar_chat_lines(MainRun& r, GameScreen& bar, const se::Status& status) {
+  auto& hud = r.early.hud;
+  auto& remote = r.early.remote;
+  auto& console = r.early.console;
+  auto& overlay = r.late.overlay;
+  auto& chat_art = r.late.chat_art;
+  auto& chat_font = r.late.chat_font;
+  const int w = r.w;
+  const int h = r.h;
+  const ge::ui::Image* font = bar.chat_font();
+  if (font != chat_font) {
+    chat_font = font;
+    chat_art.glyphs = font != nullptr ? *font : ge::ui::Image{};
+  }
+  se::fill_hud(hud, status, chat_art);
+  se::keep_overlays_only(hud);
+  const ge::hud::Frame f = hud.layout.frame(w, h, se::hud_style());
+  const cl::ChatExtras& x = remote.ignore.chat;  // at Quake II's scr_chathud_x and _y
+  const auto kept = se::place_chat_px(hud, f, x.hud_x, x.hud_y, bar.chat_scale(w, h));
+  if (console.cvars().find("scr_chathud_x") == nullptr) se::restore_chat(hud, kept);  // remix
+  hud.layout.draw(overlay, f, se::hud_style(chat_art)), se::restore_chat(hud, kept);
+}
+
+// The microphone: opened the first time a voice key is held where voice is carried (a server
+// joined, or the window's own match), read every frame into it; the key names who hears it.
+void mic_frame(MainRun& r, double t) {
+  auto& talk = r.early.talk;
+  auto& remote = r.early.remote;
+  auto& listen = r.early.listen;
+  auto& mic = r.mic;
+  auto& mic_tried = r.mic_tried;
+  auto& mic_samples = r.mic_samples;
+  auto& tell = r.tell;
+  const ge::console::TalkVoice talking = ge::console::talk_voice(talk);
+  const bool talk_key = talking.on || (remote.voip_key != nullptr && remote.voip_key->down());
+  const bool voice_here = !remote.active && cl::listen_voice(listen);
+  if (!mic_tried && (sn::remote_talking(remote) || (voice_here && talk_key))) {
+    mic_tried = true;
+    mic = ge::platform::open_audio_in(ge::net::kVoiceRate);
+    tell(mic ? "voice: the microphone is on while you hold a talk key"
+             : "voice: no microphone (there is none, or the system refused permission). Allow "
+               "the microphone for Shooter's Edge and restart the game.",
+         t);
+  }
+  if (mic) {
+    const int n =
+        ge::platform::read_audio_in(*mic, mic_samples.data(), static_cast<int>(mic_samples.size()));
+    const std::span<const float> heard_mic{mic_samples.data(), static_cast<size_t>(n)};
+    if (remote.active)
+      sn::remote_mic(remote, heard_mic);
+    else if (voice_here) {
+      if (talking.on)  // told every frame he talks: a new map seats him afresh
+        cl::listen_command(listen,
+                           "voicetarg " + std::string(ge::console::chat_to_word(talking.to)));
+      cl::listen_mic(listen, heard_mic, talk_key);
+    }
+  }
+}
+
+// Who has the mouse this frame (input/mouse_capture.hpp): taken, let go, or taken again when the
+// system let relative mode go while the keys hold it.
+void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts) {
+  auto& window = r.window;
+  auto& mouse = r.late.mouse;
+  auto& controls = r.early.controls;
+  auto& console = r.early.console;
+  auto& mouse_off_said = r.mouse_off_said;
+  const bool focused = r.focused;
+  switch (ge::input::follow_capture(mouse, facts, controls.mouse_release)) {
+    case ge::input::CaptureStep::take:
+      ge::platform::set_relative_mouse(*window, true, controls.mouse.raw);
+      if (!ge::platform::relative_mouse(*window) && !std::exchange(mouse_off_said, true))
+        console.print("The mouse could not be taken, so it does not turn the view.");
+      break;
+    case ge::input::CaptureStep::let_go:
+      ge::platform::set_relative_mouse(*window, false);
+      break;
+    case ge::input::CaptureStep::none:
+      // Held with the keys, but the OS let relative mode go (or held it back): asked again.
+      if (mouse.held && focused && !ge::platform::relative_mouse(*window))
+        ge::platform::set_relative_mouse(*window, true, controls.mouse.raw);
+      break;
+  }
 }
 
 }  // namespace shooters_edge::client::detail::main_window
