@@ -287,7 +287,8 @@ struct Frag {
   ripple: vec2f,
   // its kind's marks above the kind (draw_data.hpp's kKindFinish, shifted down 8): 1 the texel's
   // alpha is the finish's brightness, not a glow; 2 the face shines; 4 its reflection is lit by
-  // the map's light; from bit 3 up, its reflection's picture's place in `frames` plus 1
+  // the map's light; 8 the face is hard (stone, metal), so traced reflections polish its floor
+  // (`room_in_face`); from bit 4 up, its reflection's picture's place in `frames` plus 1
   marks: u32,
   // the material's highlight where its face shines (`highlight`), from its corners
   highlight: f32,
@@ -1576,13 +1577,17 @@ const kSpotEnd = 3.0;
 // and the gloss. Only SHINY faces: the gloss rises from nothing at roughness kShinyRough to all of
 // it at 0, so rough stone and rough metal keep their own colour; the relief's roughness says how
 // rough a texel is, and a face with no relief counts as rough (kPlainRough). FLOORS ONLY (turned up
-// past kFloorUp): a wall at a graze mirrored the corridor beside it as a ghost copy.
+// past kFloorUp): a wall at a graze mirrored the corridor beside it as a ghost copy. Under traced
+// reflections (r_raytrace 2) a HARD floor (Frag::marks 8: stone, metal by its texture's name) is
+// polished to kPolishedRough at most, so it shows a faint traced reflection; ground, wood and sand
+// keep their own roughness, and the look below r_raytrace 2 is unchanged.
 // Where the screen's march has nothing (the ray off the picture, as it is when the view tilts down
 // at the floor; hidden; past its reach) or only a share near the picture's edge, the room round
 // the eye fills the rest (render/wgsl/room_probe.wgsl, r_reflections_probe), so the reflection
 // fades from the screen's into the cube's instead of vanishing.
 const kShinyRough = 0.45;
 const kPlainRough = 0.7;
+const kPolishedRough = 0.25;
 const kFloorUp = 0.7;
 // The march: a classic room's reach, in steps that lengthen with the distance, and a hit only
 // where the ray passes behind what the last frame drew by under a step and a half (so the beam in
@@ -1656,12 +1661,16 @@ fn room_traced(world: vec3f, n: vec3f, rel: vec3f, r: vec3f) -> vec4f {
   }
   return vec4f(textureSampleLevel(room_probe, linear_clamp, p, 0.0).rgb, 1.0);
 }
-fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map: bool) -> vec3f {
+fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map: bool,
+                polished: bool) -> vec3f {
   let k = bsp.sky_box.w;
   if (k <= 0.0 || second_view() || n.y < kFloorUp) {
     return vec3f();
   }
-  let rough = select(kPlainRough, rough_map, has_map);
+  var rough = select(kPlainRough, rough_map, has_map);
+  if (polished && traced_reflections()) {
+    rough = min(rough, kPolishedRough);
+  }
   let shine = clamp((kShinyRough - rough) / kShinyRough, 0.0, 1.0);
   let gloss = shine * shine;
   if (gloss < 0.01) {
@@ -2085,7 +2094,7 @@ fn finish_lit(in: Frag, f: ModernFace, e: vec3f) -> vec3f {
     let lit = min(s + vec3f(f.finish * in.highlight), max(cap, s));
     c += max(lit_face(srgb_to_linear(lit), e) - lit_face(f.albedo, e), vec3f(0.0));
   }
-  let frame = in.marks >> 3u;
+  let frame = in.marks >> 4u;
   if (frame != 0u && frame <= arrayLength(&frames)) {
     let rect = frames[frame - 1u];
     let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
@@ -2376,7 +2385,7 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
   }
   let open = ortho_lit(bsp.ortho[1], 1, in.world + n * 0.3, 1.2);
   c += f.albedo / PI * sky_irradiance(f.nm) * open * bsp.info3.z * cavity;
-  c += room_in_face(in.world, ng, eye_dir, gloss_rough, relief);
+  c += room_in_face(in.world, ng, eye_dir, gloss_rough, relief, (in.marks & 8u) != 0u);
   c += albedo * white * glow * bsp.glow.x;
   c += finish_lit(in, f, e) * white;
   out.colour = vec4f(c, 1.0);
@@ -2431,7 +2440,8 @@ fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
   lit = floor_light(lit, bsp.info3.x);
   lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
   out.colour = vec4f(lit_face(f.albedo, lit) * white +
-                         room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief) +
+                         room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief,
+                                      (in.marks & 8u) != 0u) +
                          finish_lit(in, f, lit) * white,
                      1.0);
   return out;
