@@ -149,7 +149,6 @@ bool enhance_fixture(std::span<const uint8_t> pack, const std::filesystem::path&
   return true;
 }
 
-
 // The enhanced cache the modern side reads (the window's own lookup, classic/enhance/cached.hpp)
 // and the folder its packs' key names, found or not, with the switches that read it: where a
 // machine's cache is not taken, the line says which folder the packs asked for.
