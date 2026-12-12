@@ -2424,6 +2424,13 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
     nd = f.nm * sign(dot(ng, ng0));
   }
   var e = textureSampleLevel(rebake_rgb, light_sampler, in.lm2, 0.0).rgb;
+  // HOW BRIGHT is the map's own: the rebake's luxels fall off flatter than the map's lights (its
+  // dark corners two to seven times as bright), so a face keeps its lightmap's brightness (and
+  // its light styles' flicker) and takes from the rebake only the light's colour, here, and its
+  // direction, below. A face the map left without a lightmap keeps the rebake's own.
+  if (in.lm.x >= 0.0) {
+    e *= dot(lightmap(in.lm, in.styles), kLuma) / max(dot(e, kLuma), 1e-4);
+  }
   if (bsp.detail.w > 0.5 && !second_view()) {
     e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(f.k.dpx, f.k.dpy, ng), e,
                          disc_spin(in.clip.xy));
