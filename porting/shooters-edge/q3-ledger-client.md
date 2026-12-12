@@ -64,8 +64,8 @@ file system's have their own tables below).
 | cvar.rconaddress | `rconAddress ""` | The server `rcon` goes to while not connected | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (the game's spelling of `rcon_address`) |
 | cvar.activeaction | `activeAction ""` | A command line run once, on the first frame the game is active | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; run as the player's own once the player is in the level, then emptied (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.timedemo | `timedemo 0` | With 1, a demo plays every frame as fast as it can and reports frames a second at its end | done | `games/shooters_edge/client/demo_playback.cpp`: `timedemo 1` times every demo played after it until `timedemo 0`; `timedemo <demo>` still times that one; no word says which it is |
-| cvar.cl_avidemo | `cl_avidemo 0` | Frames a second a demo is stepped at while every frame is written as a screenshot | missing | rank 3: none; ours exports a demo as video from the command line (`games/shooters_edge/client/demo_video.cpp`) |
-| cvar.cl_forceavidemo | `cl_forceavidemo 0` | The same stepping and screenshots while playing live | missing | rank 3: none |
+| cvar.cl_avidemo | `cl_avidemo 0` | Frames a second a demo is stepped at while every frame is written as a screenshot | not-taken | our design (Niclas 2026-12-12): a demo is exported as a video from the command line (client/demo_video.cpp) |
+| cvar.cl_forceavidemo | `cl_forceavidemo 0` | The same stepping and screenshots while playing live | not-taken | our design (Niclas 2026-12-12): as cl_avidemo |
 | cvar.cl_freezedemo | `cl_freezeDemo 0` | Holds a playing demo on its frame | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting holds the demo through our `demo_pause 1`/`0` (`genres/shooter/demo_transport.cpp`) |
 | cvar.nextdemo | `nextdemo ""` | A command run when a demo or film ends (the demo loop) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`; run and cleared when a recording plays to its end (`games/shooters_edge/client/team_chat.cpp` `demo_event`; tests/shooters_edge_team_chat_test.cpp) |
 | cvar.cl_shownet | `cl_shownet 0` | Prints each server message's size (1), its parts (2) or its entities (3) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the lines are the client end's notes (`games/shooters_edge/q3/net/q3_net_client.cpp`: "in: message N, B bytes", what it carried at 2, its entities at 3) |
@@ -76,7 +76,7 @@ file system's have their own tables below).
 | cvar.cl_conxoffset | `cl_conXOffset 0` | Moves the console's and the notify lines' text right | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.con_notifytime | `con_notifytime 3` | Seconds a line stays at the top of the screen | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `con_notify_time`, 3 by default while this game is loaded (tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.scr_conspeed | `scr_conspeed 3` | How fast the console slides | done | `games/shooters_edge/client/game_start.cpp` (each game's own default) |
-| cvar.r_ingamevideo.client | `r_inGameVideo 1` | Whether films play on surfaces inside a level | missing | rank 3: none: no film player |
+| cvar.r_ingamevideo.client | `r_inGameVideo 1` | Whether films play on surfaces inside a level | done | the same setting as cvar.r_ingamevideo (games/shooters_edge/q3/client/q3_cvars_map.cpp) |
 | cvar.cg_autoswitch | `cg_autoswitch 1` | Registered early for the menus: switch to a weapon picked up | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `cg_autoswitch` (1), read by the join's own hand and told to the server in the player's info |
 | cvar.cg_viewsize | `cg_viewsize 100` | Registered early for the menus: the view's share of the screen | done | row M87: games/shooters_edge/q3/client/q3_cvars.cpp, the view drawn smaller by the shared view_rect |
 | cvar.timegraph | `timegraph 0` | Draws the frame time on the debug graph (cheat) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `scr_timegraph`, drawn over the game's own screen (`games/shooters_edge/q3/client/q3_game_screen.cpp`; tests/shooters_edge_q3_game_screen_test.cpp) |
@@ -192,7 +192,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_stereo | `r_stereo 0` | A stereo (3D glasses) picture (latched) | not-taken | our design: no stereo output |
 | cvar.r_stencilbits | `r_stencilbits 8` | Stencil buffer depth, needed by stencil shadows (latched; 0 on Linux) | not-taken | our design: the frame's targets are fixed (`docs/rendering.md`) |
 | cvar.r_depthbits | `r_depthbits 0` | Depth buffer depth (latched) | not-taken | our design: the frame's targets are fixed (`docs/rendering.md`) |
-| cvar.r_overbrightbits | `r_overBrightBits 1` | How far the picture is brightened past full by the gamma ramp (latched) | missing | rank 3: none; verify: the map's light is as bright as the game's at its defaults |
+| cvar.r_overbrightbits | `r_overBrightBits 1` | How far the picture is brightened past full by the gamma ramp (latched) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: read with the next map into MaterialLook::display_bits and light_scale, at most 2 (q3_material_look) |
 | cvar.r_ignorehwgamma | `r_ignorehwgamma 0` | Never touch the display's gamma ramp (latched) | done | `vid_hwgamma` the other way round, by this name while the game is loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.r_mode | `r_mode 3` | The video mode by number, 3 is 640x480, -1 the custom size (latched) | done | the game's table onto `vid_geometry` in a window and the display's mode of that size in full screen (`games/shooters_edge/q3/defs/q3_video_modes.hpp`, games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cvar.r_fullscreen | `r_fullscreen 1` | Full screen or a window (latched) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `vid_fullscreen` |
@@ -207,16 +207,16 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_ignorefastpath | `r_ignoreFastPath 1` | Skips the single-pass fast path (latched) | not-taken | our design: no such path |
 | cvar.r_displayrefresh | `r_displayRefresh 0` | The display's refresh rate asked for, 0 the system's (0..200, latched) | done | picks the display's mode at that rate in full screen (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cvar.r_fullbright | `r_fullbright 0` | Everything at full light (cheat, latched) | done | `games/shooters_edge/classic/app/look.cpp` |
-| cvar.r_mapoverbrightbits | `r_mapOverBrightBits 2` | How far the map's light is brightened when loaded (latched) | missing | rank 3: none |
+| cvar.r_mapoverbrightbits | `r_mapOverBrightBits 2` | How far the map's light is brightened when loaded (latched) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: read with the next map into MaterialLook::light_bits (client/world_materials.cpp q3_material_look) |
 | cvar.r_intensity | `r_intensity 1` | Brightens every texture as it loads (latched) | done | the maps' light times two of it, the same brightening of the walls (`r_intensity 1` our 2; games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.r_singleshader | `r_singleShader 0` | Every wall drawn with the default shader (cheat, latched) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_lodcurveerror | `r_lodCurveError 250` | How far away a curve loses detail (cheat) | missing | rank 3: none |
+| cvar.r_lodcurveerror | `r_lodCurveError 250` | How far away a curve loses detail (cheat) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: read with the next map into MaterialLook::patch_detail (q3_material_look) |
 | cvar.r_lodbias | `r_lodbias 0` | Shifts which detail level of a model is drawn (the menus' geometric detail) | missing | rank 3: none |
 | cvar.r_flares | `r_flares 0` | Light flares drawn | missing | rank 3: a setting of this name is there (`games/shooters_edge/classic/enhance_switches.cpp`) with another default (1) and meaning (our glows in place of the pack's flare sprite) |
-| cvar.r_znear | `r_znear 4` | The near clipping distance (cheat, 0.001..200) | missing | rank 3: none |
+| cvar.r_znear | `r_znear 4` | The near clipping distance (cheat, 0.001..200) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: Q3FxSwitches::near_units, the classic picture's near plane (client/world_draw.cpp classic_view_switches) |
 | cvar.r_ignoreglerrors | `r_ignoreGLErrors 1` | OpenGL errors not checked | not-taken | our design: no OpenGL |
 | cvar.r_fastsky | `r_fastsky 0` | The sky drawn in one colour; portals are not drawn either | done | `games/shooters_edge/classic/app/look.cpp` |
-| cvar.r_ingamevideo | `r_inGameVideo 1` | Films playing on surfaces in a level | missing | rank 3: none: no film player |
+| cvar.r_ingamevideo | `r_inGameVideo 1` | Films playing on surfaces in a level | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: Q3FxSwitches::wall_films; 0 holds each wall film on its first frame (client/world_materials.cpp) |
 | cvar.r_drawsun | `r_drawSun 0` | The sun's flare in the sky | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_dynamiclight | `r_dynamiclight 1` | Shots and blasts light the walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `r_dynamic`; the menu's DYNAMIC LIGHTS row is live |
 | cvar.r_dlightbacks | `r_dlightBacks 1` | Moving lights also light faces turned away | missing | rank 3: none |
@@ -225,9 +225,9 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_swapinterval | `r_swapInterval 0` | Wait for the display's refresh (vsync) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `vid_vsync` |
 | cvar.r_gamma | `r_gamma 1` | Brightness, higher brighter (held to 0.5..3) | done | `gamma` one over it while the game is loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.r_faceplanecull | `r_facePlaneCull 1` | Faces turned away are skipped | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_railwidth | `r_railWidth 16` | The rail trail's spiral width | missing | rank 3: none |
+| cvar.r_railwidth | `r_railWidth 16` | The rail trail's spiral width | not-taken | our design (Niclas 2026-12-12): only a mod's ring rail reads it; the game's own module winds its rings itself, as ours does under cg_oldRail 0 |
 | cvar.r_railcorewidth | `r_railCoreWidth 6` | The rail trail's core width | done | q3_cvars_screen.cpp binds it to Q3FxSwitches::rail_core: the rail core's half width in q3_effect_meshes.cpp; 0 hides the core |
-| cvar.r_railsegmentlength | `r_railSegmentLength 32` | The rail trail's segment length | missing | rank 3: none |
+| cvar.r_railsegmentlength | `r_railSegmentLength 32` | The rail trail's segment length | not-taken | our design (Niclas 2026-12-12): as r_railWidth |
 | cvar.r_primitives | `r_primitives 0` | Which OpenGL drawing call is used | not-taken | our design: no OpenGL |
 | cvar.r_ambientscale | `r_ambientScale 0.6` | How much of the light grid's ambient light models get (cheat) | missing | rank 3: none |
 | cvar.r_directedscale | `r_directedScale 1` | How much of the light grid's directed light models get (cheat) | missing | rank 3: none |
@@ -236,8 +236,8 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_debugsort | `r_debugSort 0` | Draws only surfaces up to one sort order (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_printshaders | `r_printShaders 0` | Prints each shader as it is used | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_savefontdata | `r_saveFontData 0` | Writes a font's built data to a file | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_nocurves | `r_nocurves 0` | Curved surfaces not drawn (cheat) | missing | rank 3: none |
-| cvar.r_drawworld | `r_drawworld 1` | The level drawn (cheat) | missing | lift to the engine: row M85 (clean room); rank 3: none |
+| cvar.r_nocurves | `r_nocurves 0` | Curved surfaces not drawn (cheat) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: SceneSight::no_patches leaves curved patches out (kits/brush/app/material_scene_sky.cpp run_drawn) |
+| cvar.r_drawworld | `r_drawworld 1` | The level drawn (cheat) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: MaterialView::no_world, the world's runs and sky left out; brush models and things still drawn |
 | cvar.r_lightmap | `r_lightmap 0` | Only the light on the walls drawn | done | `games/shooters_edge/classic/app/look.cpp` |
 | cvar.r_portalonly | `r_portalOnly 0` | Only what a portal shows is drawn (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_flaresize | `r_flareSize 40` | A flare's size (cheat) | missing | rank 3: none |
@@ -249,9 +249,9 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_norefresh | `r_norefresh 0` | The scene is not drawn (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_drawentities | `r_drawentities 1` | Models drawn (cheat) | done | `games/shooters_edge/classic/app/look.cpp` |
 | cvar.r_ignore | `r_ignore 1` | A spare switch for testing (cheat) | not-taken | our design: nothing reads it |
-| cvar.r_nocull | `r_nocull 0` | Nothing is culled by the view (cheat) | missing | lift to the engine: row M85 (clean room); rank 3: none |
-| cvar.r_novis | `r_novis 0` | The map's visibility is not used (cheat) | missing | rank 3: none |
-| cvar.r_showcluster | `r_showcluster 0` | Prints the view's cluster and area (cheat) | missing | rank 3: none |
+| cvar.r_nocull | `r_nocull 0` | Nothing is culled by the view (cheat) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: MaterialView::no_cull, the view's edges cull nothing (kits/brush/app/material_draw_prepare.cpp) |
+| cvar.r_novis | `r_novis 0` | The map's visibility is not used (cheat) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: MaterialView::no_vis, the map's visibility unread (kits/brush/app/material_draw_prepare.cpp) |
+| cvar.r_showcluster | `r_showcluster 0` | Prints the view's cluster and area (cheat) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: 'cluster:N  area:N' printed when either changes (client/world_draw.cpp, after_world_frame) |
 | cvar.r_speeds | `r_speeds 0` | Prints the renderer's counts each frame (cheat) | done | `games/shooters_edge/client/main_setup.cpp`, `main_own.cpp`: engine/render's `r_speeds` (`debug_views.hpp`: 1 the frames, mean frame, CPU, GPU span, draws and dispatches once a second; 2 the dearest passes) in every game's window |
 | cvar.r_verbose | `r_verbose 0` | More printed while loading (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_logfile | `r_logFile 0` | Writes every OpenGL call to a file (cheat) | not-taken | our design: no OpenGL |
@@ -264,7 +264,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_offsetfactor | `r_offsetfactor -1` | The depth offset's factor for marks on walls (cheat) | not-taken | our design: the marks' offset is the drawer's own |
 | cvar.r_offsetunits | `r_offsetunits -2` | The depth offset's units (cheat) | not-taken | our design: the marks' offset is the drawer's own |
 | cvar.r_drawbuffer | `r_drawBuffer GL_BACK` | Which OpenGL buffer is drawn into (cheat) | not-taken | our design: no OpenGL |
-| cvar.r_lockpvs | `r_lockpvs 0` | Keeps the visible set of where you stood (cheat) | missing | rank 3: none |
+| cvar.r_lockpvs | `r_lockpvs 0` | Keeps the visible set of where you stood (cheat) | done | games/shooters_edge/q3/client/q3_cvars_map.cpp: MaterialView::sight_at, sight read from where the eye stood when set (client/world_draw.cpp) |
 | cvar.r_noportals | `r_noportals 0` | Portals and mirrors not drawn (cheat) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.cg_shadows | `cg_shadows 1` | The players' shadows: 0 none, 1 a blob, 2 stencil, 3 projected (read by the renderer) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the blob at 1 alone; 2 and 3 cast nothing in the classic picture |
 | cvar.r_maxpolys | `r_maxpolys 600` | The most marks and effect polygons a frame | not-taken | our design: no fixed pool of that size |
@@ -388,7 +388,7 @@ The common layer's own settings a player or a config can touch.
 | start.plus | `+<command>` on the command line | Each `+` word starts a console line run at start; `+set` lines first, before the configs | done | `games/shooters_edge/classic/content/load_order.cpp` (`command_sets`, `command_rest`) |
 | start.configs | `default.cfg`, `q3config.cfg`, `autoexec.cfg` | Run in that order at start, the packs' `default.cfg` first | done | `games/shooters_edge/classic/content/load_order.cpp`, `games/shooters_edge/client/install_configs.cpp` |
 | start.safe | `+safe` on the command line | Skips `q3config.cfg`, so a broken config cannot stop the start | done | `games/shooters_edge/client/install_configs.cpp` (`take_safe_line`, the game's load order's `safe_start` in `games/shooters_edge/classic/content/load_order.cpp`): `+safe` or `+cvar_restart` skips `q3config.cfg` and the window's saved settings, the line taken off (tests/shooters_edge_install_configs_test.cpp) |
-| start.q3config | `q3config.cfg` | Written whenever a saved setting or a bind changes; opens with `// generated by quake, do not modify` | missing | rank 3: ours saves to its own config (`cfg_save`, `engine/console/console_builtins.cpp`); verify: `q3config.cfg` itself is only read |
+| start.q3config | `q3config.cfg` | Written whenever a saved setting or a bind changes; opens with `// generated by quake, do not modify` | not-taken | our design (Niclas 2026-12-12): one config of our own for the whole series (cfg_save); q3config.cfg is only read |
 | start.banner | `<name> <cpu> <date>` | The version line printed at start | done | `games/shooters_edge/net/remote.cpp` (`version`) |
 | start.hitch | `Hitch warning: <n> msec frame time` | A frame over 500 ms is noted (developer) | not-taken | our design (triage 2026-12-05): The core runs a stall step by step and stops adding entities before a message fills, so these lines never have a cause. |
 
@@ -427,8 +427,8 @@ The common layer's own settings a player or a config can touch.
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
 | cvar.fs_game | `fs_game ""` | The mod folder read over the base game's (set at start, told to clients) | done | `games/shooters_edge/client/args.cpp`: a launcher's `+set fs_game <folder>` is taken as `-game <folder>`; held by `tests/shooters_edge_args_test.cpp`. Inside the window the mod is picked on SELECT GAME's MODS |
-| cvar.fs_basepath | `fs_basepath <the install's folder>` | Where the game is installed (set at start) | missing | rank 3: ours is `fs_basedir_q3` (docs/goals/M74g.md); the game's name is unknown |
-| cvar.fs_homepath | `fs_homepath <the user's folder>` | Where files are written: configs, demos, screenshots, downloads | missing | rank 3: none by this name; ours writes beside the install taken in (`games/shooters_edge/client/installs.cpp`) |
+| cvar.fs_basepath | `fs_basepath <the install's folder>` | Where the game is installed (set at start) | not-taken | our design (Niclas 2026-12-12): the install is taken in and named by fs_basedir_q3 (docs/goals/M74g.md), as the server ledger chose |
+| cvar.fs_homepath | `fs_homepath <the user's folder>` | Where files are written: configs, demos, screenshots, downloads | not-taken | our design (Niclas 2026-12-12): files are written beside the install taken in (games/shooters_edge/client/installs.cpp) |
 | cvar.fs_cdpath | `fs_cdpath <the CD's folder>` | A read-only copy of the game on a CD, read after the install | not-taken | our design: no CD |
 | cvar.fs_copyfiles | `fs_copyfiles 0` | Copies each file read from the CD into the install | not-taken | our design: no CD |
 | cvar.fs_basegame | `fs_basegame ""` | Another base folder read under the mod's | not-taken | our design (triage 2026-12-05): fs_basegame already means 'which game is loaded'; a mod over a mod is --mod=A,B. cl_anonymous was never used by a server. |
@@ -439,7 +439,7 @@ The common layer's own settings a player or a config can touch.
 | cmd.fdir | `fdir <filter>` | Lists every file whose path matches a wildcard (`fdir *q3dm*.bsp`) and their count | done | `engine/vfs/search_commands.cpp` |
 | cmd.touchfile | `touchFile <file>` | Opens and closes a file, so it counts as used | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | fs.pk3-order | (`.pk3` files) | Every `.pk3` in a game folder is a zip read in name order, the later name winning, all of them over loose files when a server is pure | done | `games/shooters_edge/classic/content/load_order.cpp` |
-| fs.search-order | (folders) | The mod's folder over `baseq3`, the user's folder over the install's, the CD's last | missing | rank 3: the mod over the base is there (`games/shooters_edge/classic/content/load_order.cpp`); no separate user's folder |
+| fs.search-order | (folders) | The mod's folder over `baseq3`, the user's folder over the install's, the CD's last | not-taken | our design (Niclas 2026-12-12): the mod over the base is kept (classic/content/load_order.cpp); no separate user's folder |
 | fs.pure | (a pure server) | On a server with `sv_pure 1` only the packs the server names are read, and the client proves by checksums which it loaded | done | `games/shooters_edge/q3/net/q3_packs.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
 | fs.pak0-check | `Corrupted pak0.pk3: <checksum>` | A full game whose first pack is not the released one is refused at start | not-taken | our design: a known release is named by its hash and any other pack is taken unverified (`games/shooters_edge/classicenhance/`) |
 | fs.demo-mode | `Running in restricted demo mode.` | The demo release says so and reads only its own packs | not-taken | our design (triage 2026-12-05): The Quake III demo release is another protocol and folder; supporting it was ruled out. |
@@ -671,8 +671,8 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | demo.play.key | (a key during a demo) | Any key or the first mouse button ends it and opens the menu | missing | rank 3: verify with `key.demo-any` |
 | demo.timedemo | `timedemo 1` | The demo plays every frame once, as fast as it can, and prints frames, seconds and frames a second | done | `games/shooters_edge/client/demo_playback.cpp` (`timedemo 1`, then `demo x`), the report from `games/shooters_edge/client/timedemo.cpp` |
 | demo.freeze | `cl_freezeDemo 1` | Holds the demo on its frame | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `cl_freezeDemo 1` holds the demo through our `demo_pause` (the `cvar.cl_freezedemo` row) |
-| demo.avi | `cl_avidemo <fps>` | Steps the demo at that rate and writes a screenshot every frame | missing | rank 3: ours writes a video from the command line (`games/shooters_edge/client/demo_video.cpp`) |
-| demo.loop | `d1` | Closing the main menu with nothing loaded starts the demo loop again by the alias `d1` | missing | rank 3: none; ours has `startdemos` |
+| demo.avi | `cl_avidemo <fps>` | Steps the demo at that rate and writes a screenshot every frame | not-taken | our design (Niclas 2026-12-12): as cl_avidemo |
+| demo.loop | `d1` | Closing the main menu with nothing loaded starts the demo loop again by the alias `d1` | not-taken | our design (Niclas 2026-12-12): ours has startdemos |
 | demo.commands | (commands while a demo plays) | `cmd` and the user info are not sent anywhere while a demo plays | done | `games/shooters_edge/client/demo_playback.cpp` |
 | demo.first-frame | (the first frame) | The first snapshot is held a frame so the load's long frame does not skip the demo's start | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`; verify: nothing of a demo's first second is skipped |
 
@@ -691,7 +691,7 @@ The game's films are `.roq` files in the packs' `video/` folder.
 | cin.intro | `cinematic intro.RoQ` | Queued after the logo at the first start only (`com_introplayed`) | done | `games/shooters_edge/client/install_configs.cpp` (`start_films`): `intro.RoQ` after the logo while `com_introplayed` is 0, which is then set (the `cinematic` command takes a `+` chain, `games/shooters_edge/client/game_folder.cpp`) |
 | cin.skip | (a key during a film) | Ends it and runs `nextdemo` | done | `games/shooters_edge/client/cinematic.cpp`: fire, jump or use in a game, and space, enter, escape or the first mouse button on the title (`film_keys`), held past a film's first second, skip it |
 | cin.next | (the film's end) | Runs `nextdemo`; the menu comes back | done | `games/shooters_edge/client/cinematic.cpp`: at the film's end the chain's next file plays, and after the last the menu is back |
-| cin.ingame | (a film on a wall) | A shader's video map plays a film on a surface in a level, with `r_inGameVideo` on | missing | rank 3: none |
-| cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | missing | rank 2: the command and the player are in; the menu's CINEMATICS page is the menus' (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| cin.ingame | (a film on a wall) | A shader's video map plays a film on a surface in a level, with `r_inGameVideo` on | done | a material's video map plays its film on the wall (client/world_films.cpp), held by r_inGameVideo 0 |
+| cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | done | the CINEMATICS page plays each film (q3/menu/q3_pages_table.cpp); a hosted menu module's films play in its boxes (q3/client/q3_films.cpp) |
 | cin.sound | (a film's sound) | The film's own 22 kHz sound is fed to the mixer in step with the picture | done | `games/shooters_edge/classic/content/roq.cpp`'s `roq_sound`: mono and stereo at 22,050 a second, played as the film's own recording |
 | cin.slow-card | `HACK: approxmimating cinematic for Rage Pro or Voodoo` | On two old 3D cards the film is drawn at half size | not-taken | our design: no such cards |

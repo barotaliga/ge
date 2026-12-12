@@ -475,6 +475,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   cl::draw_world(*device, *world, view, bench_fx, gun, fx_dt, overlay, target);
   frame_gpu_ms = cl::after_world_frame(*world, gpu_debug.watch, game_menu.quality_auto(), wall,
                                        console, w, h);  // as on a map played here
+  ge::render::speeds_frame(r.early.speeds_watch, r.early.speeds, cl::world_stats(*world), wall,
+                           console);  // r_speeds
   if (!paced && bench.skip == 0) cl::record_span(*world, bench.passes);
   if (bench_shown_ns == frame_ns) {
     shot_copy.frame(*device, surface.frame_target(), shots, console);

@@ -290,6 +290,7 @@ RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneS
   const bool boxed = sight != nullptr && scene.materials[run.material].material.deforms.empty();
   const auto in_sight = [&](const SceneFace& face) {
     if (sight == nullptr) return true;
+    if (sight->no_patches && face.patch >= 0) return false;
     if (!sight->seen.empty() &&
         (face.surface >= sight->seen.size() || !sight->seen[face.surface])) {
       return false;

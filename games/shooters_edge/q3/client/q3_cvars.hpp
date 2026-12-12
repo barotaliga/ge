@@ -46,6 +46,10 @@ void add_q3_roster_commands(ge::console::Console& c);
 
 // The effect switches on `v`, bound to `on` (shooters_edge/classic/app/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
+// The renderer's settings over the map's picture (q3_cvars_map.cpp): r_znear, r_novis, r_nocull,
+// r_lockpvs, r_drawworld, r_nocurves, r_showcluster, r_inGameVideo, the light's overbright bits
+// and r_lodCurveError.
+void add_q3_map_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 
 // The view's motion as the player sets it (`cg_runpitch`, `cg_runroll`, `cg_bobup`, `cg_bobpitch`,
 // `cg_bobroll`; q3/defs/q3_view.hpp), bound on `v` by `add_q3_view_cvars` with the reader's

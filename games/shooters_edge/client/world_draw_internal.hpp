@@ -92,6 +92,12 @@ struct WorldDraw {
   // the switches as drawn, which the extras read.
   look::Stops stops;
   ge::classic::Switches on;
+  // r_lockpvs: where the eye stood when it was set; r_showcluster: the cluster and area last
+  // said, and the line waiting to be said.
+  float sight_kept[3] = {};
+  bool sight_held = false;
+  int32_t said_cluster = -2, said_area = -2;
+  mutable std::string note;  // said by after_world_frame
   ba::Scene scene;
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)

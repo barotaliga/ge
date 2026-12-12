@@ -52,6 +52,7 @@
 #include "render/sky.hpp"
 #include "render/view.hpp"
 #include "render/xray.hpp"
+#include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/world_things.hpp"
 
@@ -67,9 +68,14 @@ struct MaterialsReadDeleter {
 using MaterialsReadPtr = std::unique_ptr<MaterialsRead, MaterialsReadDeleter>;
 
 // What `file` (the map `name`) asks of its materials, for the classic picture or the modern
-// look, its flames played at `flame_pace` (1 as scripted); null when it is not a 46 map.
+// look, its flames played at `flame_pace` (1 as scripted), its light and curves as `look` says;
+// null when it is not a 46 map.
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
-                                std::span<const uint8_t> file, bool classic, float flame_pace);
+                                std::span<const uint8_t> file, bool classic, float flame_pace,
+                                const ge::brush::app::MaterialLook& look = {});
+// The look Quake III Arena's own settings ask of a map read now (Q3FxSwitches: the map's light
+// and the frame's brightened past white, the curves' detail).
+ge::brush::app::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on);
 // The map's textures, one picture each in the map's order, for the scene's own read.
 const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
 // With the map read: the classic picture's scene, or what is played over the modern frame, and
