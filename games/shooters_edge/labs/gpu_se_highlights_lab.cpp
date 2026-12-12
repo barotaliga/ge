@@ -424,7 +424,7 @@ const gl::LabSpec kSpec{
         {"moments", "6", "the watched player's highlights pictured with the GPU, the first n"},
         {"clip", "1", "the watched player's highlight cut out as a GIF and a WebM (0: none)"},
     },
-    "--moments=1",
+    "off",  // no smoke run: tests/shooters_edge_demo_highlights_test.cpp holds what it checks
     run,
 };
 GE_LAB(kSpec);
