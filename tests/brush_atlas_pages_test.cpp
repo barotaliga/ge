@@ -71,7 +71,7 @@ TEST(a_page_is_cut_from_its_level_with_its_border) {
   CHECK(at(d.border, 0)[1] == 0);
   // Past the atlas's right edge (300) the padding takes the edge's column: page 2's texels.
   fill(0, 2, 0, t.data());
-  CHECK(at(d.border + 60, d.border)[0] == uint8_t(299));
+  CHECK(at(d.border + 60, d.border)[0] == (299 & 0xFF));
   // The extra mip's page.
   fill(2, 0, 0, t.data());
   CHECK(at(d.border, d.border)[2] == 9);
