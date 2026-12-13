@@ -17,7 +17,12 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_static_merge.hpp"
+#endif
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_loop_merge.hpp"
+#endif
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {
@@ -180,9 +185,12 @@ void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
     map_ = map;
     if (ambience_) ambience_->silence(synth_);
     ambience_.reset();
+#if SE_BUILT_Q2
     steps_.reset();
+#endif
     step_tracer_.reset();
     last_step_.clear();
+#if SE_BUILT_Q2
     if (map != nullptr && map->family == ge::brush::Family::v38) {  // Quake II's footsteps
       steps_ = ge::classic::q2_step_sets(
           *map,
@@ -195,6 +203,7 @@ void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
           [this](const std::string& name) { return load(name) != nullptr; });
       if (steps_->any_material) step_tracer_ = std::make_unique<ge::brush::BrushTracer>(*map);
     }
+#endif
     // The water's and the sky's beds are Quake's: only a map of its families is asked for them, so
     // another game's sound list names nothing it never had.
     const bool beds = map != nullptr && (map->family == ge::brush::Family::v29 ||
@@ -228,6 +237,7 @@ void DemoSounds::stop_entity_loops() {
 }
 
 void DemoSounds::merged_loops(const DemoState& s, int listener) {
+#if SE_BUILT_Q2
   // Every copy heard on its own stopped first (the switch turned): they come back merged.
   for (size_t n = 1; n < entity_loop_.size(); n++)
     if (std::exchange(entity_loop_[n], 0) != 0) channels_.stop(static_cast<int>(n), kLoopChannel);
@@ -286,6 +296,9 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
     merged_on_[k] = channels_.play(*list_[k], e).valid() ? 1 : 0;
     if (merged_on_[k] != 0) stats_.entity_loops++;
   }
+#else
+  (void)s, (void)listener;
+#endif
 }
 
 void DemoSounds::stop_merged_loops() {
@@ -295,10 +308,12 @@ void DemoSounds::stop_merged_loops() {
 }
 
 void DemoSounds::entity_loops(const DemoState& s, int listener) {
+#if SE_BUILT_Q2
   if (q2_ != nullptr && ge::classic::q2_merges(q2_->merge_looping, q2_->plain_stereo)) {
     merged_loops(s, listener);
     return;
   }
+#endif
   stop_merged_loops();
   if (entity_loop_.size() < s.entities.size()) {
     entity_loop_.resize(s.entities.size(), 0);
@@ -342,12 +357,14 @@ void DemoSounds::static_loops(const DemoState& s) {
   // The level's loops (the signon sends them after the level starts), each on an entity of its
   // own. The first try may take the quietest slot; a loop that lost its slot or found none
   // starts again once a slot is free, so two loops never take a slot from each other in turn.
-  // Quake's (no Quake II switches): the looped statics of one file are one voice, played by the
-  // first of them (its lead) and steered to the merged ears
-  // (shooters_edge/q2/defs/q2_loop_merge.hpp).
+  // Quake's (a level of its families, no Quake II switches): the looped statics of one file are one
+  // voice, played by the first of them (its lead) and steered to the merged ears
+  // (shooters_edge/q1/defs/q1_static_merge.hpp).
   const size_t n = s.static_sounds.size();
   if (static_ever_.size() < n) static_ever_.resize(n, 0);
-  const bool merge = q2_ == nullptr;
+  const bool merge =
+      SE_BUILT_Q1 && q2_ == nullptr && map_ != nullptr &&
+      (map_->family == ge::brush::Family::v29 || map_->family == ge::brush::Family::bsp2);
   static_lead_.resize(n);
   for (size_t i = 0; i < n; i++) {
     static_lead_[i] = static_cast<int>(i);
@@ -409,25 +426,29 @@ void DemoSounds::static_loops(const DemoState& s) {
 }
 
 ge::core::Vec3 DemoSounds::merged_static_at(const DemoState& s, size_t lead) const {
+#if SE_BUILT_Q1
   const double yaw = s.angles.y * (3.14159265358979323846 / 180.0);
   const double right[3] = {std::sin(yaw), -std::cos(yaw), 0};
-  ge::classic::Q2Ears sum;
+  ge::classic::Q1Ears sum;
   for (size_t m = lead; m < s.static_sounds.size(); m++) {
     if (static_lead_[m] != static_cast<int>(lead)) continue;
     const DemoStaticSound& st = s.static_sounds[m];
     const double dx = st.origin.x - s.eye.x, dy = st.origin.y - s.eye.y, dz = st.origin.z - s.eye.z;
     const double dist = ge::core::hypot3(dx, dy, dz);
     const double side = dist > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / dist : 0;
-    const ge::classic::Q2Ears e =
-        ge::classic::classic_static_ear(st.volume, dist, side, st.attenuation);
+    const ge::classic::Q1Ears e = ge::classic::q1_static_ear(st.volume, dist, side, st.attenuation);
     sum.left += e.left;
     sum.right += e.right;
   }
-  const ge::classic::Q2Merged m = ge::classic::classic_static_merge(sum);
+  const ge::classic::Q1Merged m = ge::classic::q1_static_merge(sum);
   // Where the channels hear that gain and pan at a thousandth a unit (audio skill's lesson).
   const double far = (1 - m.gain) * kUnitsPerAttenuation;
   const double up = std::sqrt(std::max(0.0, 1 - m.pan * m.pan));
   return {s.eye.x + right[0] * m.pan * far, s.eye.y + right[1] * m.pan * far, s.eye.z + up * far};
+#else
+  (void)s, (void)lead;
+  return {};
+#endif
 }
 
 std::vector<std::string> DemoSounds::list_lines() const {
@@ -473,6 +494,7 @@ void RetiredSounds::prune() {
 }
 
 const au::Pcm* DemoSounds::step_sound(const DemoState& s, const DemoSound& d) {
+#if SE_BUILT_Q2
   if (!steps_) return nullptr;
   const ge::classic::Q2StepSets& sets = *steps_;
   int set = ge::classic::kQ2StepDefault;
@@ -490,6 +512,18 @@ const au::Pcm* DemoSounds::step_sound(const DemoState& s, const DemoSound& d) {
   if (name == nullptr) return nullptr;
   last_step_ = *name;
   return load(*name);
+#else
+  (void)s, (void)d;
+  return nullptr;
+#endif
+}
+
+bool DemoSounds::has_steps() const {
+#if SE_BUILT_Q2
+  return steps_.has_value();
+#else
+  return false;
+#endif
 }
 
 void DemoSounds::start(const DemoState& s, const DemoSound& d) {
@@ -503,9 +537,9 @@ void DemoSounds::start(const DemoState& s, const DemoSound& d) {
   if (q2_ != nullptr && q2_->hit_markers < 2 && d.name != nullptr &&
       std::string_view(d.name) == "weapons/marker.wav")  // cl_hit_markers: no hit sound
     return;
-  const au::Pcm* pcm = d.step && steps_ && q2_ != nullptr ? step_sound(s, d)
-                       : d.name != nullptr                ? by_name(s, d)
-                                                          : recording(d.sound);
+  const au::Pcm* pcm = d.step && has_steps() && q2_ != nullptr ? step_sound(s, d)
+                       : d.name != nullptr                     ? by_name(s, d)
+                                                               : recording(d.sound);
   if (!pcm && d.name == nullptr) pcm = own(s, d);
   if (!pcm) return;
   au::Emit e;
