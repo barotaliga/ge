@@ -561,6 +561,13 @@ if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   target_compile_definitions(shooters_edge
                              PRIVATE SE_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/content/models/view"
                                      SE_CONTENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/content")
+  # The window starts `sesv` beside itself for a game whose matches are its own server's
+  # (Quake III Arena's `map`, `hostdedicated`, single player), so building the window builds the
+  # server too: `make quake3` and `make run:shooters_edge` never run a window against an older
+  # server than itself (one that answers the window's newer words as unknown commands).
+  if(TARGET shooters_edge_dedicated)
+    add_dependencies(shooters_edge shooters_edge_dedicated)
+  endif()
 endif()
 
 # Its player CLI (cli/): the engine's game CLI (engine/gamecli, docs/gamecli.md) over the game's
