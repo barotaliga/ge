@@ -329,6 +329,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.blood_life_s = picture.blood_time > 0 ? picture.blood_time : -1;
   s.blood_amount = std::clamp(picture.blood_amount, 0.0, 3.0);
   s.blood_gibs = std::clamp(picture.blood_gibs, 0.0, 2.0);
+  s.ragdoll_gibs = picture.ce.ragdolls && picture.ragdoll_gibs;
   s.respawns = picture.ce.respawns;
   s.shells = picture.ce.shells;
   return s;
@@ -533,6 +534,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
   s.bodies.assign(l.bodies.begin(), l.bodies.end());
   s.began.clear();
   watch_warps(s.warps, s.bodies, t, dt, s.began);
+  for (const Warp& w : l.game_warps) start_warp(s.warps, w.entity, w.at, w.arriving, t, s.began);
   const int own = l.own;  // the local player's entity (0: none)
   out.has_self = false;
   // A player as the window places him (the local player's own too, never drawn).

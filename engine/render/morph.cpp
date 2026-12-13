@@ -608,33 +608,22 @@ void encode_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRe
                   const wgpu::BindGroup& frame) {
   // Nothing to draw opens no pass: a tiled GPU would load and store every target for it.
   if (morph.drawn == 0) return;
-  wgpu::RenderPassColorAttachment colours[2]{};
-  colours[0].view = targets.hdr_view;
-  colours[1].view = targets.motion_view;
-  for (auto& c : colours) {
-    c.loadOp = wgpu::LoadOp::Load;
-    c.storeOp = wgpu::StoreOp::Store;
-  }
-  wgpu::RenderPassDepthStencilAttachment depth{};
-  depth.view = targets.depth_view;
-  depth.depthLoadOp = wgpu::LoadOp::Load;
-  depth.depthStoreOp = wgpu::StoreOp::Store;
-  wgpu::RenderPassDescriptor desc{};
-  desc.colorAttachmentCount = 2;
-  desc.colorAttachments = colours;
-  desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "morph");
-  if (morph.drawn > 0) {
-    pass.SetBindGroup(0, frame);
-    pass.SetBindGroup(1, morph.group);
-    for (uint32_t k = 0; k < morph.drawn; ++k) {
-      if (k == 0) pass.SetPipeline(pipelines.render(morph.p_draw));
-      if (k == morph.solid) pass.SetPipeline(pipelines.render(morph.p_blend));
-      pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
-      ++rec.current().draws;
-    }
-  }
+  wgpu::RenderPassEncoder pass = open_over_pass(rec, encoder, targets, "morph");
+  draw_morph(morph, pipelines, rec, pass, frame);
   pass.End();
+}
+
+void draw_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                wgpu::RenderPassEncoder& pass, const wgpu::BindGroup& frame) {
+  if (morph.drawn == 0) return;
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, morph.group);
+  for (uint32_t k = 0; k < morph.drawn; ++k) {
+    if (k == 0) pass.SetPipeline(pipelines.render(morph.p_draw));
+    if (k == morph.solid) pass.SetPipeline(pipelines.render(morph.p_blend));
+    pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
+    ++rec.current().draws;
+  }
 }
 
 }  // namespace ge::render

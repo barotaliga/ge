@@ -210,6 +210,12 @@ void encode_particles_sim(const Particles& particles, const gpu::PipelineSet& pi
 void encode_particles(const Particles& particles, const gpu::PipelineSet& pipelines,
                       FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                       const FrameTargets& targets, const wgpu::BindGroup& frame);
+// The draw into a pass the game opened over the frame's targets with the depth READ ONLY
+// (open_over_pass(..., false)): the particles sample the depth, so they share a pass only with
+// draws that write none.
+void draw_particles(const Particles& particles, const gpu::PipelineSet& pipelines,
+                    FrameRecorder& rec, wgpu::RenderPassEncoder& pass,
+                    const wgpu::BindGroup& frame);
 
 // Labs and tests (blocks): every slot as the GPU holds it.
 std::vector<Particle> read_particles(gpu::Device& device, const Particles& particles);

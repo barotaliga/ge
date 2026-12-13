@@ -225,6 +225,13 @@ FrameTargets create_targets(gpu::Device& device, std::string_view label, uint32_
   return t;
 }
 
+void motion_ops(wgpu::RenderPassColorAttachment& motion, const FrameTargets& t) {
+  if (t.motion_read) return;
+  motion.loadOp = wgpu::LoadOp::Clear;
+  motion.storeOp = wgpu::StoreOp::Discard;
+  motion.clearValue = {0, 0, 0, 0};
+}
+
 namespace {
 
 // The words of a space-separated list.
@@ -394,6 +401,32 @@ wgpu::RenderPassEncoder FrameRecorder::render_part(wgpu::CommandEncoder& encoder
   const bool stamps = all && (part == 0 || part == parts - 1);
   desc.timestampWrites = stamps ? &w : nullptr;
   return gpu::begin_render_pass(encoder, desc);
+}
+
+wgpu::RenderPassEncoder open_over_pass(FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                                       const FrameTargets& t, std::string_view name,
+                                       bool depth_writes) {
+  wgpu::RenderPassColorAttachment colours[2]{};
+  colours[0].view = t.hdr_view;
+  colours[1].view = t.motion_view;
+  for (auto& c : colours) {
+    c.loadOp = wgpu::LoadOp::Load;
+    c.storeOp = wgpu::StoreOp::Store;
+  }
+  motion_ops(colours[1], t);
+  wgpu::RenderPassDepthStencilAttachment depth{};
+  depth.view = t.depth_view;
+  if (depth_writes) {
+    depth.depthLoadOp = wgpu::LoadOp::Load;
+    depth.depthStoreOp = wgpu::StoreOp::Store;
+  } else {
+    depth.depthReadOnly = true;
+  }
+  wgpu::RenderPassDescriptor desc{};
+  desc.colorAttachmentCount = 2;
+  desc.colorAttachments = colours;
+  desc.depthStencilAttachment = &depth;
+  return rec.render(encoder, desc, name);
 }
 
 void FrameRecorder::end_frame(wgpu::CommandEncoder& encoder) {

@@ -289,6 +289,7 @@ void encode_beams(const Beams& beams, const gpu::PipelineSet& pipelines, FrameRe
     c.loadOp = wgpu::LoadOp::Load;
     c.storeOp = wgpu::StoreOp::Store;
   }
+  motion_ops(colours[1], targets);
   wgpu::RenderPassDepthStencilAttachment depth{};
   depth.view = targets.depth_view;
   depth.depthReadOnly = true;

@@ -294,6 +294,7 @@ void encode_grass(const Grass& g, const gpu::PipelineSet& pipelines, FrameRecord
     c.loadOp = wgpu::LoadOp::Load;
     c.storeOp = wgpu::StoreOp::Store;
   }
+  motion_ops(colours[1], targets);
   wgpu::RenderPassDepthStencilAttachment depth{};
   depth.view = targets.depth_view;
   depth.depthLoadOp = wgpu::LoadOp::Load;

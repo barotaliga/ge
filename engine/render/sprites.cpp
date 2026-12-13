@@ -323,37 +323,26 @@ void encode_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, F
                     const wgpu::BindGroup& frame) {
   // Nothing to draw opens no pass: a tiled GPU would load and store every target for it.
   if (sprites.cutouts + sprites.blended == 0) return;
-  wgpu::RenderPassColorAttachment colours[2]{};
-  colours[0].view = targets.hdr_view;
-  colours[1].view = targets.motion_view;
-  for (auto& c : colours) {
-    c.loadOp = wgpu::LoadOp::Load;
-    c.storeOp = wgpu::StoreOp::Store;
-  }
-  wgpu::RenderPassDepthStencilAttachment depth{};
-  depth.view = targets.depth_view;
-  depth.depthLoadOp = wgpu::LoadOp::Load;
-  depth.depthStoreOp = wgpu::StoreOp::Store;
-  wgpu::RenderPassDescriptor desc{};
-  desc.colorAttachmentCount = 2;
-  desc.colorAttachments = colours;
-  desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "sprites");
-  if (sprites.cutouts + sprites.blended > 0) {
-    pass.SetBindGroup(0, frame);
-    pass.SetBindGroup(1, sprites.group);
-    if (sprites.cutouts > 0) {
-      pass.SetPipeline(pipelines.render(sprites.p_cutout));
-      pass.Draw(6, sprites.cutouts, 0, 0);
-      ++rec.current().draws;
-    }
-    if (sprites.blended > 0) {
-      pass.SetPipeline(pipelines.render(sprites.p_blend));
-      pass.Draw(6, sprites.blended, 0, sprites.cutouts);
-      ++rec.current().draws;
-    }
-  }
+  wgpu::RenderPassEncoder pass = open_over_pass(rec, encoder, targets, "sprites");
+  draw_sprites(sprites, pipelines, rec, pass, frame);
   pass.End();
+}
+
+void draw_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                  wgpu::RenderPassEncoder& pass, const wgpu::BindGroup& frame) {
+  if (sprites.cutouts + sprites.blended == 0) return;
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, sprites.group);
+  if (sprites.cutouts > 0) {
+    pass.SetPipeline(pipelines.render(sprites.p_cutout));
+    pass.Draw(6, sprites.cutouts, 0, 0);
+    ++rec.current().draws;
+  }
+  if (sprites.blended > 0) {
+    pass.SetPipeline(pipelines.render(sprites.p_blend));
+    pass.Draw(6, sprites.blended, 0, sprites.cutouts);
+    ++rec.current().draws;
+  }
 }
 
 }  // namespace ge::render

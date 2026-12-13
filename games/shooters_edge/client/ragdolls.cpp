@@ -13,6 +13,7 @@
 #include "brush/trace.hpp"
 #include "detail/vec.hpp"
 #include "shooter/brush_contents.hpp"
+#include "shooters_edge/app/corpse_burst.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
 
 namespace shooters_edge::client {
@@ -218,27 +219,41 @@ bool push_of(const LimpBlow& b, const rg::Body& body, Vec3& at, Vec3& impulse) {
 }
 
 // The blows in (after, until] on `body`. A load of pellets comes as many blows at once: together
-// they give no more than the hardest of them alone would, shared by the size of each.
-// How many reached it.
-size_t blows_on(rg::Body& body, std::span<const LimpBlow> blows, double after, double until) {
+// they give no more than the hardest of them alone would, shared by the size of each. What reached
+// it: how many, their damage all told (a blast's by how near its heart the body lay) and the
+// hardest one's way (a round's) or heart (a blast's).
+struct BlowsOn {
+  size_t n = 0;
+  double damage = 0;
+  const LimpBlow* hardest = nullptr;
+};
+BlowsOn blows_on(rg::Body& body, std::span<const LimpBlow> blows, double after, double until) {
   struct Push {
     Vec3 at, impulse;
   };
   std::array<Push, 32> pushes{};
-  size_t n = 0;
-  double total = 0, hardest = 0;
+  BlowsOn on;
+  double total = 0, hardest = 0, worst = -1;
   for (const LimpBlow& b : blows) {
-    if (b.t <= after || b.t > until || n == pushes.size()) continue;
+    if (b.t <= after || b.t > until || on.n == pushes.size()) continue;
     Push p;
     if (!push_of(b, body, p.at, p.impulse)) continue;
-    pushes[n++] = p;
+    pushes[on.n++] = p;
     const double s = length(p.impulse);
     total += s;
     hardest = std::max(hardest, b.blast ? s : b.speed);
+    const double d =
+        b.blast ? effects::blast_damage_at(length(sub(p.at, Vec3{b.at[0], b.at[1], b.at[2]})))
+                : b.damage;
+    on.damage += std::max(0.0, d);
+    if (d > worst) {
+      worst = d;
+      on.hardest = &b;
+    }
   }
   const double share = total > hardest && total > 0 ? hardest / total : 1;
-  for (size_t i = 0; i < n; i++) rg::strike(body, pushes[i].at, mul(pushes[i].impulse, share));
-  return n;
+  for (size_t i = 0; i < on.n; i++) rg::strike(body, pushes[i].at, mul(pushes[i].impulse, share));
+  return on;
 }
 
 void drop(Ragdolls& r, size_t i) {
@@ -343,7 +358,7 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   b.ground = on_mover(world.movers, s.origin.x, feet, s.origin.z) || (!near && !further);
   b.born_t = t;
   b.blows_t = t;
-  if (s.born_blows) blows_on(b.body, world.blows, t - kBornBlowsS, t);
+  if (s.born_blows) (void)blows_on(b.body, world.blows, t - kBornBlowsS, t);
   return b;
 }
 
@@ -392,9 +407,15 @@ void settle(Ragdoll& b) {
   }
 }
 
-// The blows since the last frame, then the steps up to `t`.
-void run_body(Ragdoll& b, const RagdollWorld& world, double t) {
-  if (blows_on(b.body, world.blows, b.blows_t, t) > 0) b.ground_s = b.rest_s = 0;  // moving again
+// The blows since the last frame, then the steps up to `t`. The damage they did is taken toward
+// its burst (v_ragdoll_gibs); the blow that bursts it is kept in `blew`.
+void run_body(Ragdoll& b, const RagdollWorld& world, double t, BlowsOn* blew = nullptr) {
+  const BlowsOn on = blows_on(b.body, world.blows, b.blows_t, t);
+  if (on.n > 0) {
+    b.ground_s = b.rest_s = 0;  // moving again
+    b.taken += on.damage;
+    if (blew != nullptr) *blew = on;
+  }
   b.blows_t = std::max(b.blows_t, t);
   Sweep ways{world.hull, world.brushes, world.brush_mask, b.ground, b.ground_y};
   const rg::World hull_world{sweep, &ways};
@@ -414,6 +435,32 @@ void run_body(Ragdoll& b, const RagdollWorld& world, double t) {
   if (b.steps < due) b.steps = due;  // behind: the time is let go
 }
 
+// `b` burst by the blows `blew` at `t`: noted for the effects (Ragdolls::bursts).
+void note_burst(Ragdolls& r, Ragdoll& b, const BlowsOn& blew, double t) {
+  b.burst = true;
+  RagdollBurst out;
+  out.serial = ++r.burst_serial;
+  out.entity = b.entity;
+  out.modelindex = b.modelindex;
+  out.t = t;
+  out.damage = blew.damage;
+  const LimpBlow& h = *blew.hardest;
+  out.blast = h.blast;
+  for (int k = 0; k < 3; k++) {
+    out.dir[k] = h.dir[k];
+    out.centre[k] = h.at[k];
+  }
+  const rg::Body& body = b.body;
+  const double dt = body.s.dt_s > 0 ? body.s.dt_s : 1.0 / 120;
+  for (int32_t i = 0; i < body.points; i++) {
+    const Vec3& p = body.at[size_t(i)];
+    const Vec3 v = mul(sub(p, body.last[size_t(i)]), 1 / dt);
+    out.at.insert(out.at.end(), {p.x, p.y, p.z});
+    out.vel.insert(out.vel.end(), {v.x, v.y, v.z});
+  }
+  r.bursts.push_back(std::move(out));
+}
+
 }  // namespace
 
 LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const double dir[3],
@@ -425,6 +472,7 @@ LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const do
   }
   b.t = t;
   b.reach = kRoundReachM;
+  b.damage = effects::blow_damage(by, count);
   using By = effects::BloodBy;
   switch (by) {
     case By::pellet:
@@ -459,6 +507,7 @@ LimpBlow blast_blow(const double at[3], double t) {
   b.blast = true;
   b.speed = kBlastSpeed;
   b.reach = kBlastReachM;
+  b.damage = effects::kBlastDamage;
   return b;
 }
 
@@ -538,6 +587,7 @@ void begin_ragdolls(Ragdolls& r, double t) {
   r.t = t;
   for (size_t i = r.bodies.size(); i-- > 0;)
     if (r.bodies[i].seen + 1 < r.frame) drop(r, i);
+  std::erase_if(r.bursts, [t](const RagdollBurst& b) { return b.t > t || t - b.t > kBurstKeepS; });
   std::erase_if(r.ways, [&r](const auto& w) { return w.second.seen + 1 < r.frame; });
 }
 
@@ -550,6 +600,7 @@ void clear_ragdolls(Ragdolls& r) {
   r.bodies.clear();
   r.ways.clear();
   r.used.clear();
+  r.bursts.clear();
 }
 
 bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
@@ -609,7 +660,19 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   }
   Ragdoll& b = *found;
   b.seen = r.frame;
-  run_body(b, world, t);
+  if (b.burst) {  // gone to pieces: nothing of it drawn until it is dropped
+    pose = gr::MorphPose{};
+    pose.scale = 0;
+    return true;
+  }
+  BlowsOn blew;
+  run_body(b, world, t, &blew);
+  if (world.burst_damage > 0 && b.taken >= world.burst_damage && blew.hardest != nullptr) {
+    note_burst(r, b, blew, t);
+    pose = gr::MorphPose{};
+    pose.scale = 0;
+    return true;
+  }
   // Its pose into a spare frame, unless both already hold it.
   if (b.written < 2) {
     b.flip ^= 1u;
