@@ -42,6 +42,13 @@ inline constexpr double kBlackbodyHiK = 3200;  // the last row
 
 // The shaders' table: row i is the blackbody at kBlackbodyLoK + i * (kBlackbodyHiK -
 // kBlackbodyLoK) / (kBlackbodyRows - 1): rgb at luminance 1, w its luminance over the last row's.
+// Copied from blackbody_rows, which works it out once a process.
 void blackbody_table(float out[kBlackbodyRows][4]);
+// The table worked out once (the first call, or the bake thread: render/bakes.hpp), since its
+// spectra take milliseconds and every pass with fire asks for it at load.
+struct BlackbodyRows {
+  float rows[kBlackbodyRows][4];
+};
+const BlackbodyRows& blackbody_rows();
 
 }  // namespace ge::render
