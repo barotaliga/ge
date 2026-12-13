@@ -15,6 +15,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <unordered_set>
 
 #include "account/host.hpp"
@@ -24,7 +25,9 @@
 #include "hub/content.hpp"
 #include "hub/demo_folders.hpp"
 #include "hub/http.hpp"
+#include "hub/map_backends.hpp"
 #include "hub/poller.hpp"
+#include "hub/relay_demos.hpp"
 #include "hub/relays.hpp"
 #include "hub/stills.hpp"
 #include "hub/watch.hpp"
@@ -54,6 +57,11 @@ bool number(const std::string& v, double& out) {
 }
 
 }  // namespace
+
+void seed_map_backends(const HubSpec& spec, HubOptions& out) {
+  if (spec.games.empty()) out.map_backends.try_emplace("");
+  for (const std::string& g : spec.games) out.map_backends.try_emplace(g);
+}
 
 bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::string& error) {
   for (const std::string& a : args) {
@@ -140,6 +148,14 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
       out.relay_port = static_cast<int>(d);
     } else if (key == "--relay-idle") {
       ok = number(value, out.relay_idle_s) && out.relay_idle_s >= 10;
+    } else if (key == "--demo-relays") {
+      out.demo_relays = value;
+    } else if (key == "--demo-relays-every") {
+      ok = number(value, out.demo_relays_every) && out.demo_relays_every >= 10;
+    } else if (key == "--map-backends") {
+      out.map_backends[""] = value;
+    } else if (key.rfind("--map-backends-", 0) == 0 && key.size() > 15) {
+      out.map_backends[key.substr(15)] = value;
     } else if (key == "--cfg") {
       continue;  // read before the flags (config.hpp)
     } else if (key == "--for") {
@@ -165,7 +181,8 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
 bool hub_has_work(const HubOptions& out, std::string& error) {
   if (!out.masters.empty() || out.help || out.serve_master != 0 || !out.browse_masters.empty() ||
       !out.browse_servers.empty() || !out.accounts.empty() || out.rendezvous != 0 ||
-      !out.archive.empty() || !out.servers.empty() || !out.demos.empty())
+      !out.archive.empty() || !out.servers.empty() || !out.demos.empty() ||
+      !out.demo_relays.empty())
     return true;
   error =
       "nothing to read; next: pass --master=<host:port> (several: comma-separated), or "
@@ -237,6 +254,15 @@ std::string hub_help(const HubSpec& spec) {
          "27970)\n"
          "  --relay-idle=<s>          one of them with no viewer this long is stopped (default "
          "120)\n"
+         "  --demo-relays=<h:p ...>   relays whose recordings the Demos page lists (their HTTP "
+         "list on the stream port), fetched into the archive when watched; browsed: also every "
+         "relay a browsed server names (default none)\n"
+         "  --demo-relays-every=<s>   how often each relay's list is read (default 300, at least "
+         "10)\n"
+         "  --map-backends" +
+         (spec.games.empty() ? std::string() : std::string("-<game>")) +
+         "=<text>   the game's web map sources, as the game reads them: a map a page needs and "
+         "the hub lacks is fetched from them into the viewer's folder (needs --viewer)\n"
          "  --cfg=<file>              the settings file read first (default hub.cfg in the "
          "folder the hub starts in): each flag is a setting there, hub_ and the name with _ for "
          "- (hub_http 28080), the flags winning\n"
@@ -249,6 +275,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   std::vector<std::string> args(argv + 1, argv + argc);
   HubOptions o;
   std::string error;
+  seed_map_backends(spec, o);  // each game's hub_map_backends_<game> setting exists for hub.cfg
   // hub.cfg first (config.hpp), then the flags over it.
   const std::string cfg = hub_cfg_path(args);
   if ((!cfg.empty() && !load_hub_cfg(cfg, o, error)) || !hub_options(args, o, error) ||
@@ -277,6 +304,22 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   DemoFolders folders;
   folders.dirs = hub_demo_folders(spec, o.demos);
   if (!folders.dirs.empty() && o.archive.empty()) o.archive = "hub-archive";
+  // THE RELAYS' RECORDINGS (relay_demos.hpp): only for a game that packs its own recordings.
+  RelayDemosConfig rdc;
+  if (!relay_demo_words(o.demo_relays, rdc, error)) {
+    std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
+    return 1;
+  }
+  rdc.every_us = static_cast<int64_t>(o.demo_relays_every * 1e6);
+  bool relay_demos_on = !rdc.relays.empty() || rdc.browsed;
+  if (relay_demos_on && (!spec.demo_pack || spec.demo_endings.empty())) {
+    std::fprintf(stderr,
+                 "%s_hub: hub_demo_relays: %s packs none of its own recordings, so the relays' "
+                 "lists are not read\n",
+                 spec.id.c_str(), spec.game.c_str());
+    relay_demos_on = false;
+  }
+  if (relay_demos_on && o.archive.empty()) o.archive = "hub-archive";
   if (o.masters.empty() && o.serve_master) {
     o.masters = "127.0.0.1:" + std::to_string(o.serve_master);
   }
@@ -286,13 +329,18 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   }
   BrowseConfig bc;
   bc.refresh_us = static_cast<int64_t>(o.browse_s * 1e6);
-  if (!gn::master_list(o.browse_masters, bc.masters, error) ||
-      !gn::master_list(o.browse_servers, bc.servers, error)) {
-    std::fprintf(stderr, "%s_hub: --browse-master or --browse-server: %s\n", spec.id.c_str(),
-                 error.c_str());
-    return 1;
+  // Each word on its own: one that does not resolve is said and left out, so the hub starts
+  // offline (browse.hpp).
+  for (const auto& [flag, text, into] :
+       {std::tuple{"hub_browse_master", &o.browse_masters, &bc.masters},
+        std::tuple{"hub_browse_server", &o.browse_servers, &bc.servers}}) {
+    for (const std::string& line : browse_words(*text, *into))
+      std::fprintf(stderr, "%s_hub: %s: %s\n", spec.id.c_str(), flag, line.c_str());
   }
   const bool browsing = !bc.masters.empty() || !bc.servers.empty();
+  if (!o.browse_masters.empty() || !o.browse_servers.empty())
+    std::printf("%s_hub: browsing %zu of the game's own masters and %zu servers named by hand\n",
+                spec.id.c_str(), bc.masters.size(), bc.servers.size());
   if (browsing && !spec.browse.status) {
     std::fprintf(stderr,
                  "%s_hub: %s's servers have no status query of their own to browse; next: list "
@@ -501,6 +549,19 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     http.viewer_dir = o.viewer;
     std::printf("%s_hub: viewer files from %s\n", spec.id.c_str(), o.viewer.c_str());
   }
+  // MAPS THE HUB LACKS (map_backends.hpp): each game's sources handed over, its folder made.
+  for (const auto& [game, text] : o.map_backends) {
+    if (text.empty()) continue;
+    if (!spec.map_backends) {
+      std::fprintf(stderr, "%s_hub: %s fetches no maps; hub_map_backends left out\n",
+                   spec.id.c_str(), spec.game.c_str());
+      break;
+    }
+    std::printf("%s_hub: maps the hub lacks%s fetched into %s\n", spec.id.c_str(),
+                game.empty() ? "" : (" of " + game).c_str(), fetched_dir(o.viewer, game).c_str());
+  }
+  for (const std::string& line : map_backends_start(spec, o.map_backends, o.viewer))
+    std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
   const auto unix_s = [] {
     return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
@@ -516,6 +577,15 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   }
   // THE HUB'S OWN RELAYS (relays.hpp): only where the game's own servers are read and the game
   // can carry another relay's broadcast.
+  RelayDemos relay_demos;
+  if (relay_demos_on) {
+    relay_demos_init(relay_demos, rdc, spec.demo_endings, 0);
+    http.relay_demos = &relay_demos;
+    std::printf("%s_hub: the recordings of %zu relays listed%s, read every %.0f s\n",
+                spec.id.c_str(), rdc.relays.size(),
+                rdc.browsed ? ", and of every relay a browsed server names" : "",
+                o.demo_relays_every);
+  }
   Relays relays;
   if (browsing && o.relays > 0 && spec.relay_args && !spec.relay_program.empty()) {
     RelayConfig rc;
@@ -525,12 +595,16 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     rc.program = ge::server::program_path(ge::server::self_dir(argv[0]), spec.relay_program);
     relays_init(relays, rc, spec);
     http.relays = true;
-    http.own = [&](std::string_view target, int64_t at_us, Answer& out) {
-      return relay_answer(relays, p, site_spec, target, at_us, out);
-    };
     std::printf("%s_hub: up to %d relays' broadcasts carried by %s on ports %d-%d\n",
                 spec.id.c_str(), o.relays, rc.program.c_str(), o.relay_port,
                 o.relay_port + 2 * o.relays - 1);
+  }
+  // The paths the process answers itself: the relays' recordings, then the hub's own relays.
+  if (relay_demos_on || http.relays) {
+    http.own = [&](std::string_view target, int64_t at_us, Answer& out) {
+      return (relay_demos_on && relay_demo_answer(relay_demos, site_spec, target, at_us, out)) ||
+             (http.relays && relay_answer(relays, p, site_spec, target, at_us, out));
+    };
   }
   std::printf("%s_hub: reading %zu master(s) and %zu of the game's own, serving http://%s/\n",
               spec.id.c_str(), pc.masters.size(), bc.masters.size() + bc.servers.size(),
@@ -552,6 +626,11 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
       browse_update(browse, p, now, unix_s());
     }
     http.unix_s = unix_s();
+    if (spec.map_step) spec.map_step(now);
+    if (relay_demos_on) {
+      relay_demos_learn(relay_demos, p);
+      relay_demos_update(relay_demos, spec, &archive, now, http.unix_s);
+    }
     if (!o.archive.empty() && now >= next_archive) {
       std::vector<std::string> refused;
       int taken = archive_ingest(archive, http.unix_s, refused);
@@ -594,6 +673,9 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
           if (!demo_content(site, spec, r.sha, pack, why)) {
             std::fprintf(stderr, "%s_hub: content pack for %s: %s\n", spec.id.c_str(),
                          r.sha.c_str(), why.c_str());
+          } else if (!pack.missing_maps.empty() && spec.map_wanted) {
+            // A map it lacks asked for now, so it may be in before anyone watches.
+            map_gate(spec, spec.demo_game ? spec.demo_game(r) : std::string(), pack.missing_maps);
           }
           made++;
         }
@@ -610,6 +692,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
           static_cast<unsigned long long>(p.stats.asks),
           static_cast<unsigned long long>(p.stats.records),
           static_cast<unsigned long long>(http.stats.answered), http.conns.size());
+      if (browsing) std::printf("%s_hub: %s\n", spec.id.c_str(), browse_line(browse).c_str());
       if (o.rendezvous) {
         const gn::RendezvousStats& r = rendezvous.stats;
         std::printf("%s_hub: rendezvous: %llu registered, %llu joined, %llu STUN, %d relays open\n",

@@ -114,7 +114,7 @@ bool corpse_crossed(FxState& s, const FxScene& l, const sh::Vec3f& from, const s
   const sh::Vec3f seg = {to.x - from.x, to.y - from.y, to.z - from.z};
   const float seg2 = seg.x * seg.x + seg.y * seg.y + seg.z * seg.z;
   for (const Placed& m : l.models) {
-    if (m.entity < 1 || !l.corpse_of(m.entity)) continue;
+    if (m.entity < 1 || !l.corpse_of(m.entity) || s.burst_hidden.contains(m.entity)) continue;
     // Near the line at all (its box's reach), before its skin is posed.
     const sh::Vec3f o = {m.origin.x - from.x, m.origin.y - from.y, m.origin.z - from.z};
     const float u = std::clamp((o.x * seg.x + o.y * seg.y + o.z * seg.z) / seg2, 0.0f, 1.0f);

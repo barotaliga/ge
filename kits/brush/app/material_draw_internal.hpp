@@ -34,7 +34,17 @@ struct GpuFrame {
   float eye[4];
   float keep[4];  // drawn where a point's dot with it, less its fourth, is not negative
   float over[4];  // material.wgsl's Frame::over
+  // material.wgsl's Frame::flat_fog (its colour at the white, its density a map unit) and
+  // Frame::flat_more (its share over the sky, its alpha, its bias): none at a density of 0.
+  float flat_fog[4];
+  float flat_more[4];
 };
+
+// How a draw's colour gives way to the flat fog of the frame it is played over, by its blend
+// (material_scene.hpp's `StageFog::flat`): 0 not at all, 1 laid over (toward the fog's colour),
+// 2 laid over premultiplied (toward the fog's colour times its alpha), 3 added or lifting what is
+// there (toward nothing), 4 multiplying what is there (toward 1).
+uint32_t flat_fade(const MaterialDraw::State& state);
 
 // One draw of a stage: its pipeline's state and what its colour is to the frame.
 struct StagePart {

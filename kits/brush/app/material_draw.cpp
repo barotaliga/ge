@@ -66,6 +66,19 @@ MaterialDraw::State fog_state(const Material& m, bool over) {
           m.polygon_offset};
 }
 
+uint32_t flat_fade(const MaterialDraw::State& state) {
+  const auto src = Factor(std::get<0>(state)), dst = Factor(std::get<1>(state));
+  const bool laid = src == Factor::unset || src == Factor::one || src == Factor::src_alpha;
+  if (dst == Factor::one || (src == Factor::zero && dst == Factor::one_minus_src_colour)) return 3;
+  if ((src == Factor::dst_colour && dst == Factor::zero) ||
+      (src == Factor::zero && dst == Factor::src_colour))
+    return 4;
+  if (src == Factor::one && dst == Factor::one_minus_src_alpha) return 2;
+  if (laid && (dst == Factor::unset || dst == Factor::zero || dst == Factor::one_minus_src_alpha))
+    return 1;
+  return 0;
+}
+
 // A moving light's draw over a material's surfaces: the blob times what is there added to it
 // (or the blob alone added), where the stages drew.
 MaterialDraw::State light_state(const Material& m, bool additive) {

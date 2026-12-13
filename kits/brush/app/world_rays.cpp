@@ -106,8 +106,24 @@ std::vector<render::TraceBody> caster_bodies(std::span<const CasterBox> boxes) {
   return out;
 }
 
-int ray_bodies(std::span<const CasterBox> boxes, float (*rows)[4]) {
-  const std::vector<render::TraceBody> bodies = caster_bodies(boxes);
+int ray_bodies(std::span<const CasterBox> boxes, const double eye[3], float (*rows)[4]) {
+  // The nearest boxes to the eye first: a map strewn with items (a shard, a box of shells at every
+  // turn) has more casters round the eye than the pass takes, and the player's own figure, listed
+  // last, must not be the one left out.
+  std::vector<CasterBox> near(boxes.begin(), boxes.end());
+  if (eye != nullptr && near.size() > size_t{kRayBodies}) {
+    const auto gap = [eye](const CasterBox& b) {
+      double d2 = 0;
+      for (int k = 0; k < 3; ++k) {
+        const double out = std::max({double(b.lo[k]) - eye[k], eye[k] - double(b.hi[k]), 0.0});
+        d2 += out * out;
+      }
+      return d2;
+    };
+    std::stable_sort(near.begin(), near.end(),
+                     [&](const CasterBox& a, const CasterBox& b) { return gap(a) < gap(b); });
+  }
+  const std::vector<render::TraceBody> bodies = caster_bodies(near);
   const size_t kept = std::min(bodies.size(), size_t{kRayBodies});
   // Two rows a capsule: its first end with the radius, then its second end.
   std::span<float[4]> out(rows, kept * 2);

@@ -384,14 +384,16 @@ struct StageDeform {
 // A run's fog volume on a frame. A vertex's fog coordinates: across, its dot with `distance`
 // plus distance[3]; down, from its depth under the fog's surface (its dot with `depth` plus
 // depth[3]) and the eye's (`eye_depth`), by whether the eye is `outside` the fog. `fade`: how
-// the stage's own colour gives way at each vertex (FogFade's number).
+// the stage's own colour gives way at each vertex (FogFade's number). `flat`: how the draw's
+// colour gives way to the flat fog of a frame it is played over (material_draw_internal.hpp's
+// `flat_fade`), set for each draw whether or not it lies in a fog volume.
 struct StageFog {
   float distance[4] = {};
   float depth[4] = {};
   float eye_depth = 1;
   uint32_t fade = 0;
   uint32_t outside = 0;
-  uint32_t pad = 0;
+  uint32_t flat = 0;
 };
 // A stage's colour at a vertex, a byte a channel: floor((add + sign · vertex) · scale), over
 // 255. Its alpha modes: 0 as computed, 1 a highlight toward the map's fixed light, 2 fading in

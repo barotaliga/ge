@@ -127,6 +127,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     for (int p = 0; p < count; ++p) {
       call.pipeline = pipe(parts[p].state);
       record.over = parts[p].over;
+      record.fog.flat = flat_fade(parts[p].state);
       call.under = record.over >= uint32_t(OverColour::under_blend);
       keep(record);
     }
@@ -138,6 +139,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     call.second_picture = kWhitePicture;
     StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(mesh.fog)], fog, clock);
     cover.over = own_light;
+    cover.fog.flat = flat_fade(fog_state(m, d.over));
     keep(cover);
     ++d.fog_passes;
   }
@@ -195,7 +197,9 @@ void stage_run_lights(MaterialDraw& d, const MaterialView& view, const Pass& pas
       call.count = listed;
       call.from = 2;
       d.calls.push_back(call);
-      keep(fill_light_pass(m, view.seconds, at, light.radius, light.colour));
+      StageRecord lit = fill_light_pass(m, view.seconds, at, light.radius, light.colour);
+      lit.fog.flat = flat_fade(light_state(m, light.additive));
+      keep(lit);
       ++d.light_draws;
     }
   }
@@ -241,6 +245,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     frame.over[1] = float(1 << std::clamp(scene.look.display_bits, 0, 8));
     frame.over[2] = view.white_share;
     frame.over[3] = kOverLift;
+    // The frame's flat fog, its density from a metre to a map unit (the stages measure the eye's
+    // distance in map units).
+    std::copy_n(view.flat_fog[0], 4, frame.flat_fog);
+    std::copy_n(view.flat_fog[1], 4, frame.flat_more);
+    frame.flat_fog[3] = view.flat_fog[0][3] * float(kUnitM);
   }
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
   device.queue.WriteBuffer(d.frames[pass.frame], 0, &frame, sizeof frame);
@@ -326,6 +335,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           box.unfloored = 1;
           box.at_far = 1;
           box.over = own_light;
+          box.fog.flat = flat_fade(kSkyBoxState);
           box.layers[0].coords = 1;
           keep(box);
         }
@@ -356,6 +366,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
             call.pipeline = pipe(parts[p].state);
             d.calls.push_back(call);
             layer.over = parts[p].over;
+            layer.fog.flat = flat_fade(parts[p].state);
             keep(layer);
           }
         }
@@ -370,6 +381,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds);
           cover.at_far = 1;
           cover.over = own_light;
+          cover.fog.flat = flat_fade(fog_state(m, d.over));
           keep(cover);
           ++d.fog_passes;
         }
@@ -464,6 +476,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
         call.pipeline = pipe(parts[p].state);
         d.calls.push_back(call);
         record.over = parts[p].over;
+        record.fog.flat = flat_fade(parts[p].state);
         keep(record);
       }
     }
@@ -480,6 +493,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       d.calls.push_back(call);
       StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, clock);
       cover.over = own_light;
+      cover.fog.flat = flat_fade(fog_state(m, d.over));
       keep(cover);
       ++d.fog_passes;
     }

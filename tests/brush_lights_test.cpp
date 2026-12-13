@@ -1,11 +1,12 @@
 // kits/brush/lights.hpp: a map's light entities read once (place, value, reach, colour by kind,
 // style), entities that are not lights or have no origin skipped, and each as a bake's light at
 // the real-time path's strength; the fall-off kinds (`delay`), `_color`, the floors and surface
-// templates skipped, and the spots aimed by `mangle` or a `target`.
+// templates skipped, and the spots aimed by `mangle` or a `target`; a 38 map's lamp panels as
+// lights.
 //
 // ge:summary Test: a brush map's light entities and their bake lights
 // ge:keywords test bsp brush light-entity bake-light light_entities bake_light_of delay falloff
-// ge:keywords spotlight mangle cone color-key q3map surfacelight sun sky v46
+// ge:keywords spotlight mangle cone color-key q3map surfacelight sun sky v46 panel_lights v38
 // ge:skill brush
 #include "brush/lights.hpp"
 
@@ -254,4 +255,73 @@ TEST(a_46_map_is_lit_by_its_entities_its_lit_faces_its_sky_and_its_sun) {
   // No surface light: the faces light nothing.
   const Map46Lights dark = map46_bake_lights(m, {}, nullptr);
   CHECK(dark.pieces == 0 && dark.backsplash == 0 && dark.lights.size() == 2 && dark.sky[0] == 0);
+}
+
+namespace {
+
+// A version 38 ceiling at z 256 with three lamp squares facing down (two side by side, one far
+// off), a lamp in the sky and a lamp on the water: only the ceiling's are panels.
+Map lamp_38() {
+  Map m;
+  m.family = Family::v38;
+  m.textures.resize(3);
+  m.textures[0].name = "e2u3/ceil1_4";
+  m.textures[0].lamp = 10000;
+  m.textures[1].name = "e2u3/sky1";
+  m.textures[1].lamp = 400;
+  m.textures[1].sky = true;
+  m.textures[2].name = "e2u3/bluwter";
+  m.textures[2].lamp = 100;
+  m.textures[2].liquid = Liquid::water;
+  const auto square = [&](float x, float y, float z, uint32_t texture) {
+    const auto first = uint32_t(m.vertices.size());
+    const float c[4][2] = {{x, y}, {x, y + 16}, {x + 16, y + 16}, {x + 16, y}};
+    for (const auto& q : c) {
+      Vertex v;
+      v.pos[0] = q[0];
+      v.pos[1] = q[1];
+      v.pos[2] = z;
+      v.nrm[2] = -1;  // facing down into the room
+      m.vertices.push_back(v);
+    }
+    Surface s;
+    s.texture = texture;
+    s.first = uint32_t(m.indices.size());
+    s.count = 6;
+    m.indices.insert(m.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+    m.surfaces.push_back(s);
+  };
+  square(0, 0, 256, 0);
+  square(32, 0, 256, 0);
+  square(1024, 0, 256, 0);
+  square(0, 512, 256, 1);
+  square(0, 1024, 0, 2);
+  Model world;
+  world.first_surface = 0;
+  world.surface_count = uint32_t(m.surfaces.size());
+  m.models.push_back(world);
+  return m;
+}
+
+}  // namespace
+
+TEST(a_38_maps_lamp_panels_are_lights_out_in_front_of_them) {
+  const std::vector<PanelLight> panels = panel_lights(lamp_38());
+  // The two near squares joined, the far one its own; the sky and the water are no panels.
+  CHECK(panels.size() == 2);
+  CHECK(panels[0].faces == 2 && panels[1].faces == 1);
+  CHECK(std::fabs(panels[0].area - 512) < 1e-6 && panels[0].texture == 0);
+  // Their middle, kPanelOutUnits under the ceiling (the engine's y is the file's z).
+  double at[3];
+  const float mid[3] = {24, 8, float(256 - kPanelOutUnits)};
+  to_engine(mid, at);
+  for (int k = 0; k < 3; ++k) CHECK(std::fabs(panels[0].light.pos[k] - at[k]) < 1e-6);
+  // The value: kPanelScale of sqrt(strength x area), held between the least and the most.
+  CHECK(std::fabs(panels[0].light.value - kPanelScale * std::sqrt(10000.0 * 512)) < 1e-9);
+  CHECK(std::fabs(panels[0].light.reach - panels[0].light.value * kUnitM) < 1e-12);
+  CHECK(panels[1].light.value == std::max(kPanelLeast, kPanelScale * std::sqrt(10000.0 * 256)));
+  // A map lit by its entities alone has none.
+  Map plain = lamp_38();
+  for (Texture& t : plain.textures) t.lamp = 0;
+  CHECK(panel_lights(plain).empty());
 }

@@ -132,6 +132,9 @@ struct FxSwitches {
   double blood_amount = 1;
   // r_blood_gibs: the blood a body bursting apart throws, 1 a body's own (world_fx_blood.cpp).
   double blood_gibs = 1;
+  // v_ragdoll_gibs under v_ragdoll: a limp body shot again bursts into pieces
+  // (world_fx_corpses.cpp).
+  bool ragdoll_gibs = false;
   // r_respawns: an item about to come back drawn as a blue hologram filling in to solid
   // (shooters_edge/classic/enhance/hologram.hpp); off, it appears at once.
   bool respawns = false;
@@ -306,6 +309,25 @@ struct FxState {
   ge::detail::DecalPool marks;
   ge::detail::ReceiverScratch receiver_scratch;  // the receivers' queries' (the cases' flight)
   Cases cases;                                   // the guns' spent cases (r_shells, shells.hpp)
+  // THE DEAD SHOT APART (v_ragdoll_gibs, world_fx_corpses.cpp): the pieces thrown, a slot of the
+  // pool each (`corpse_pool`), what each is drawn as; the bursts read so far (Ragdolls::bursts);
+  // and each burst body's entity, hidden while it still wears the model it burst in.
+  struct CorpsePiece {
+    int modelindex = 0;
+    float scale = 1;
+    double last[3] = {0, 0, 0};  // where it was a frame ago, engine m
+    double carry = 0;            // its blood trail's carry
+    uint32_t serial = 0;         // its pool slot's piece (0: none yet)
+    uint8_t strikes = 0;         // the blood spots it has left where it struck
+  };
+  ge::detail::DebrisPool corpse_pool;
+  std::vector<CorpsePiece> corpse_pieces;  // by the pool's slot
+  uint64_t bursts_seen = 0;
+  struct BurstHidden {
+    int modelindex = 0;
+    sh::Vec3f origin;  // where the game's corpse lay (map units): moved, it is another body
+  };
+  std::unordered_map<int, BurstHidden> burst_hidden;  // by entity
   std::vector<std::array<float, 3>> mark_light;  // each slot's light, whites, as it was pressed
   ge::render::MarkFire
       mark_fire;  // the hot marks' flames and smoke as they cool (render/mark_fire.hpp)
@@ -522,6 +544,9 @@ struct FxFrame {
   std::vector<LimpBlow> blows;
   const ge::shooter::Hull* hull = nullptr;
   ge::brush::BrushTracer* brushes = nullptr;
+  // v_ragdoll_gibs: the damage after its death a limp body bursts at (RagdollWorld::burst_damage);
+  // 0 never (off, or a game whose rules gib their own dead).
+  double burst_damage = 0;
   // The local player's own arrival (r_warps): s into it (below 0: none), and the colour of its
   // flash, the pack's teleport fog's brightest (sRGB-encoded), for the post pass's warp of the
   // whole view (render/post.hpp's `arrival_warp`, at FxSwitches::arrival).
@@ -622,6 +647,9 @@ struct FxScene {
   std::vector<Returning> returning;
   ModelLerpClock clock;      // the listen server's clock for drawing places between its states
   std::vector<Body> bodies;  // the players: entity, place, alive
+  // Warps a game's own events began this frame (DemoFx::game_warps), beside those read off
+  // `bodies`.
+  std::vector<Warp> game_warps;
   std::function<Placed(int)> placed_of;  // a player as placed (empty Placed: not known)
   std::function<float(int)> health_of;   // an entity's health (a wound healed by a respawn)
   std::function<bool(int)> corpse_of;    // a dead body lying (its rules' deadflag): shots meet it
@@ -720,6 +748,15 @@ void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, d
 // blob lands, a ceiling's stains dripping on after.
 void note_gib_piece(FxState& s, int entity, const sh::Vec3f& at, double t);
 void step_gib_blood(FxState& s, double t, FxFrame& out);
+// The blood of a body burst apart with its middle at `at` (world m) and its pieces' way `carry`
+// (m/s) thrown at `t` (r_blood_gibs under r_blood; nothing while either is off).
+void body_burst_blood(FxState& s, const double at[3], const double carry[3], double t,
+                      FxFrame& out);
+// THE DEAD SHOT APART (v_ragdoll_gibs, client/world_fx_corpses.cpp): the limp bodies burst since
+// the last frame (Ragdolls::bursts) thrown into pieces with their blood, each burst body hidden,
+// the pieces flown, bounced, bleeding and drawn; and the damage the bodies burst at this frame
+// (FxFrame::burst_damage).
+void step_corpses(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
 // The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding
 // down and smearing, then falling back onto the game's own place.
 void hold_stuck_pieces(FxState& s, double t, FxFrame& out);
@@ -835,6 +872,9 @@ struct FxModule {
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it
   bool world_lasers = false;  // its world's beam entities drawn as lasers
+  // Its rules gib their own dead by the damage they take: no limp body of its bursts by ours
+  // (v_ragdoll_gibs, world_fx_corpses.cpp).
+  bool gibs_its_dead = false;
   // Its shots, blasts, bullets' hits, blood and spent cases reach this loop only for the enhanced
   // switches (r_trails, r_explosions, r_hits, r_blood, r_shells): with the switch off its own
   // drawer draws them as the game always did. A flash (Effect::flash) is then only its cases.

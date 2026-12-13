@@ -16,7 +16,7 @@
 // ge:summary Menu rows bound to the console: settings read and written, actions, keys, tabs, reset
 // ge:keywords ui menu settings options rows cvar console bind keys toggle choice slider bit
 // ge:keywords video-modes typed-setting hosting route tab reset-defaults lit dimmed refresh
-// ge:keywords setting_row settings_menu settings_console field_text keys_text expand_line
+// ge:keywords setting_row settings_menu settings_console field_text bound_pair_words expand_line
 // ge:skill ui console
 // ge:test tests/ui_menu_settings_test.cpp
 #pragma once
@@ -81,7 +81,7 @@ bool swap_to_tab(Menu& menu, std::string_view row_id);
 // Bit and typed rows go through `needs`; the rest through `id`.
 std::string_view setting_of(const SettingRow& row);
 // "???", "K" or "K or L".
-std::string keys_text(const std::vector<std::string>& keys);
+std::string bound_pair_words(const std::vector<std::string>& keys);
 // Label text of a console field; `column` > 0 trims the value to fit.
 std::string field_text(std::string_view words, std::string_view value, bool secret, int column);
 
