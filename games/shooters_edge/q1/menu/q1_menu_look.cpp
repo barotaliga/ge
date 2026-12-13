@@ -187,6 +187,13 @@ void title(const ClassicPen& pen, const ClassicTitle& t) {
   pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), 12, true);
 }
 
+// The labels start right of the plaque (at x 16), except beside the save slots, which have none.
+float label_left(const ClassicArt& art, std::string_view page) {
+  if (page == "load" || page == "save") return 0;
+  const ui::Image* plaque = art.find("qplaque");
+  return plaque != nullptr ? 16 + art.width_of(*plaque) : 0;
+}
+
 }  // namespace
 
 ClassicLayout q1_strip_layout(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
@@ -210,7 +217,7 @@ ClassicLayout q1_strip_layout(const ui::Menu& menu, const ClassicArt& art, int w
 }
 
 const ClassicPages& q1_classic_pages() {
-  static const ClassicPages pages{.draw = draw, .title = title};
+  static const ClassicPages pages{.draw = draw, .title = title, .label_left = label_left};
   return pages;
 }
 
