@@ -24,6 +24,7 @@ namespace ge::gpu {
 namespace vk_side {
 
 inline constexpr VkFormat kViewFormats[] = {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB};
+inline constexpr VkFormat kHdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
 inline constexpr VkImageSubresourceRange kWhole{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 
 // The image's create info with the chain it was made with: Dawn makes its own VkImage over the
@@ -32,20 +33,28 @@ struct ImageInfo {
   VkImageFormatListCreateInfo formats{};
   VkExternalMemoryImageCreateInfo external{};
   VkImageCreateInfo create{};
+  uint32_t families[2]{};
 
-  void fill(uint32_t width, uint32_t height) {
+  // A compute image is written by dispatches: storage usage, so its views stay RGBA8 (no sRGB
+  // storage), and where `share_with` names the compute family both queues use it. An HDR image is
+  // RGBA16F, linear, with no other view.
+  void fill(uint32_t width, uint32_t height, SideImageUse use = SideImageUse::draw,
+            uint32_t family = VK_QUEUE_FAMILY_IGNORED,
+            uint32_t share_with = VK_QUEUE_FAMILY_IGNORED) {
+    const bool storage = use == SideImageUse::compute;
+    const bool hdr = use == SideImageUse::hdr;
     formats.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO;
-    formats.viewFormatCount = 2;
-    formats.pViewFormats = kViewFormats;
+    formats.viewFormatCount = storage || hdr ? 1 : 2;
+    formats.pViewFormats = hdr ? &kHdrFormat : kViewFormats;
     external.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
     external.pNext = &formats;
     external.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
     create.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     create.pNext = &external;
     // Dawn views an RGBA8 texture as sRGB too, so the format is mutable within the list.
-    create.flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+    create.flags = hdr ? 0 : VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
     create.imageType = VK_IMAGE_TYPE_2D;
-    create.format = VK_FORMAT_R8G8B8A8_UNORM;
+    create.format = hdr ? kHdrFormat : VK_FORMAT_R8G8B8A8_UNORM;
     create.extent = {width, height, 1};
     create.mipLevels = 1;
     create.arrayLayers = 1;
@@ -53,7 +62,15 @@ struct ImageInfo {
     create.tiling = VK_IMAGE_TILING_OPTIMAL;
     create.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (storage) create.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
     create.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (storage && share_with != VK_QUEUE_FAMILY_IGNORED) {
+      families[0] = family;
+      families[1] = share_with;
+      create.sharingMode = VK_SHARING_MODE_CONCURRENT;
+      create.queueFamilyIndexCount = 2;
+      create.pQueueFamilyIndices = families;
+    }
     create.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
   }
 };
@@ -65,6 +82,9 @@ struct Image {
   VkDeviceSize size = 0;
   uint32_t memory_type = 0;
   VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
+  VkImageView storage_view = VK_NULL_HANDLE;  // a compute image's view for dispatches, made once
+  bool storage = false;                       // made for dispatches to write (SideImageUse)
+  bool hdr = false;                           // RGBA16F (SideImageUse::hdr)
   bool handed_over = false;  // Dawn holds it now (access begun): the side path keeps off it
   bool from_dawn = false;  // given back by Dawn: the next submit takes it from the external family
   wgpu::SharedTextureMemory shared;  // Dawn's import of the memory, made at the first share
@@ -79,6 +99,8 @@ struct Pipeline {
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
   uint32_t buffers = 0;
+  uint32_t images = 0;        // a compute pipeline's storage images, bound after its buffers
+  uint32_t uniform_mask = 0;  // bit b: buffer binding b is a uniform buffer
   uint32_t push_bytes = 0;
 };
 
@@ -88,6 +110,27 @@ struct Buffer {
   VkDeviceMemory memory = VK_NULL_HANDLE;
   VkDeviceSize size = 0;
 };
+
+// The native presenter (vulkan_side_present.cpp): a surface, its swap chain and its images.
+struct Presenter {
+  VkSurfaceKHR surface = VK_NULL_HANDLE;
+  VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+  std::vector<VkImage> images;
+  VkFence acquired = VK_NULL_HANDLE;   // the image is ours to write
+  VkSemaphore ready = VK_NULL_HANDLE;  // the blit is done: the presentation engine may show it
+  PresentInfo info;
+  bool info_readable = false;
+  VkSemaphore sleep = VK_NULL_HANDLE;  // Reflex's timeline: the driver signals it when to start
+  uint64_t slept = 0;                  // its last value waited for
+  uint64_t frame = 1;  // the present id of the frame being built (Reflex)  // the images can be
+                       // copied out (a test's `shown`)
+};
+
+// The instance extensions the presenter's surfaces need, those the loader has (none without
+// VK_KHR_surface).
+std::vector<const char*> surface_extensions(PFN_vkGetInstanceProcAddr gipa);
+bool has_device_extension(PFN_vkGetInstanceProcAddr gipa, VkInstance inst, VkPhysicalDevice gpu,
+                          const char* name);
 
 }  // namespace vk_side
 
@@ -119,6 +162,37 @@ struct VulkanSide::Impl {
   };
   std::vector<Dispatch> dispatches;  // Ticket - 1; a waited one keeps null handles
   uint32_t in_flight = 0;
+
+  // The native presenter (M105m): the instance has surfaces, the device a swap chain.
+  bool surfaces = false;
+  bool swapchain = false;
+  std::vector<vk_side::Presenter> presenters;  // PresenterId - 1
+  // clang-format off
+#define GE_VK_PRESENT_INSTANCE_FNS(X) \
+  X(vkDestroySurfaceKHR) \
+  X(vkGetPhysicalDeviceSurfaceSupportKHR) \
+  X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) \
+  X(vkGetPhysicalDeviceSurfaceFormatsKHR) \
+  X(vkGetPhysicalDeviceSurfacePresentModesKHR)
+#define GE_VK_PRESENT_DEVICE_FNS(X) \
+  X(vkCreateSwapchainKHR) \
+  X(vkDestroySwapchainKHR) \
+  X(vkGetSwapchainImagesKHR) \
+  X(vkAcquireNextImageKHR) \
+  X(vkQueuePresentKHR) \
+  X(vkCmdBlitImage) \
+  X(vkResetFences)
+  // clang-format on
+  // Reflex (VK_NV_low_latency2 with present ids and timeline semaphores), where the driver has it.
+  bool reflex = false;
+  PFN_vkSetLatencySleepModeNV vkSetLatencySleepModeNV = nullptr;
+  PFN_vkLatencySleepNV vkLatencySleepNV = nullptr;
+  PFN_vkSetLatencyMarkerNV vkSetLatencyMarkerNV = nullptr;
+  PFN_vkWaitSemaphores vkWaitSemaphores = nullptr;
+  PFN_vkCreateSemaphore present_semaphore = nullptr;  // core, loaded with the presenter
+  PFN_vkDestroySemaphore drop_semaphore = nullptr;
+  bool load_present(PFN_vkGetInstanceProcAddr gipa, PFN_vkGetDeviceProcAddr gdpa);
+  void drop_presenter(vk_side::Presenter& p);
 
 #define GE_VK_FN(name) PFN_##name name = nullptr;
   // clang-format off
@@ -189,7 +263,9 @@ struct VulkanSide::Impl {
   PFN_vkCmdDrawMeshTasksEXT vkCmdDrawMeshTasksEXT = nullptr;  // only with mesh shaders
   PFN_vkDestroyInstance vkDestroyInstance = nullptr;
   GE_VK_DEVICE_FNS(GE_VK_FN)
-  GE_VK_FENCE_FNS(GE_VK_FN)  // only with the driver's shared semaphores (`fences`)
+  GE_VK_FENCE_FNS(GE_VK_FN)             // only with the driver's shared semaphores (`fences`)
+  GE_VK_PRESENT_INSTANCE_FNS(GE_VK_FN)  // only with a swap chain (`swapchain`)
+  GE_VK_PRESENT_DEVICE_FNS(GE_VK_FN)
   bool fences = false;
 
   ~Impl() {
@@ -200,6 +276,7 @@ struct VulkanSide::Impl {
         if (d.fence != VK_NULL_HANDLE) vkDestroyFence(device, d.fence, nullptr);
       if (compute_sets != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, compute_sets, nullptr);
       if (compute_pool != VK_NULL_HANDLE) vkDestroyCommandPool(device, compute_pool, nullptr);
+      for (vk_side::Presenter& p : presenters) drop_presenter(p);
       // A handed-over image's memory is Dawn's too (it imported its own reference); freeing ours
       // leaves Dawn's alive.
       for (const vk_side::Pipeline& p : pipelines) {
@@ -215,6 +292,7 @@ struct VulkanSide::Impl {
       if (pass != VK_NULL_HANDLE) vkDestroyRenderPass(device, pass, nullptr);
       for (vk_side::Image& im : images) {
         for (VkSemaphore s : im.waits) vkDestroySemaphore(device, s, nullptr);
+        if (im.storage_view != VK_NULL_HANDLE) vkDestroyImageView(device, im.storage_view, nullptr);
         vkDestroyImage(device, im.image, nullptr);
         vkFreeMemory(device, im.memory, nullptr);
       }
@@ -232,7 +310,8 @@ struct VulkanSide::Impl {
   }
 
   // The buffers written into `set`, binding 0.. in order (ids already checked).
-  void write_buffers(VkDescriptorSet set, std::span<const BufferId> ids) {
+  void write_buffers(VkDescriptorSet set, std::span<const BufferId> ids,
+                     uint32_t uniform_mask = 0) {
     constexpr size_t kMax = 8;
     VkDescriptorBufferInfo infos[kMax]{};
     VkWriteDescriptorSet writes[kMax]{};
@@ -244,10 +323,37 @@ struct VulkanSide::Impl {
       writes[i].dstSet = set;
       writes[i].dstBinding = static_cast<uint32_t>(i);
       writes[i].descriptorCount = 1;
-      writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+      writes[i].descriptorType = (uniform_mask >> i) & 1u ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
+                                                          : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
       writes[i].pBufferInfo = &infos[i];
     }
     vkUpdateDescriptorSets(device, static_cast<uint32_t>(n), writes, 0, nullptr);
+  }
+
+  // A buffer in host-visible, coherent memory of `bytes` (null handles and false when refused).
+  bool host_buffer(VkDeviceSize bytes, VkBufferUsageFlags usage, vk_side::Buffer* out) {
+    VkBufferCreateInfo bi{};
+    bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    bi.size = bytes;
+    bi.usage = usage;
+    if (vkCreateBuffer(device, &bi, nullptr, &out->buffer) != VK_SUCCESS) return false;
+    VkMemoryRequirements req{};
+    vkGetBufferMemoryRequirements(device, out->buffer, &req);
+    const int type = find_memory(req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                                         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    VkMemoryAllocateInfo alloc{};
+    alloc.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    alloc.allocationSize = req.size;
+    alloc.memoryTypeIndex = static_cast<uint32_t>(type);
+    if (type < 0 || vkAllocateMemory(device, &alloc, nullptr, &out->memory) != VK_SUCCESS ||
+        vkBindBufferMemory(device, out->buffer, out->memory, 0) != VK_SUCCESS) {
+      vkDestroyBuffer(device, out->buffer, nullptr);
+      if (out->memory != VK_NULL_HANDLE) vkFreeMemory(device, out->memory, nullptr);
+      *out = vk_side::Buffer{};
+      return false;
+    }
+    out->size = bytes;
+    return true;
   }
 
   vk_side::Image* get(ImageId id) {

@@ -29,6 +29,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 #include "console/console.hpp"
@@ -36,6 +37,17 @@
 #include "gpu/target.hpp"
 
 namespace ge::render {
+
+// An HDR frame's screenshot is written in SDR (clamped at white); this line says what the frame
+// held past white: "screenshot: HDR frame, brightest 4.20 times SDR white, 3.1% of it above white".
+inline std::string hdr_line(const gpu::Image& img) {
+  char b[128];
+  std::snprintf(b, sizeof b,
+                "screenshot: HDR frame, brightest %.2f times SDR white, %.1f%% of it above white "
+                "(the picture is saved clamped at white)",
+                static_cast<double>(img.peak), static_cast<double>(img.above_white) * 100.0);
+  return b;
+}
 
 class ScreenshotCopy {
  public:
@@ -64,8 +76,9 @@ class ScreenshotCopy {
       else
         writer.request();
     }
-    ring_.poll(device, picture_, [&writer](gpu::Image& img, uint64_t) {
+    ring_.poll(device, picture_, [&writer, &console](gpu::Image& img, uint64_t) {
       writer.write(img.width, img.height, img.rgba);
+      if (img.peak > 0) console.print(hdr_line(img));
     });
     for (const std::string& line : writer.poll()) console.print(line);
   }

@@ -106,8 +106,18 @@ struct CloudNoise {
   wgpu::Texture texture;
   wgpu::TextureView view;
   wgpu::Sampler sampler;
+  // Whether the texels are in: false only for one made with `fill_now` false until
+  // `fill_cloud_noise` writes them (the texture reads 0 until then; its view never changes, so
+  // the groups made over it stay good).
+  bool filled = true;
+  wgpu::Queue queue;  // where `fill_cloud_noise` writes them
 };
-CloudNoise create_cloud_noise(gpu::Device& device);
+// `fill_now` false makes the texture empty, for a game that would rather not wait for the bake
+// (render/bakes.hpp) while it loads: `fill_cloud_noise` fills it later.
+CloudNoise create_cloud_noise(gpu::Device& device, bool fill_now = true);
+// Writes the noise into a texture made empty, once: at once when `wait` (making the noise here if
+// no bake made it), else only when the bake thread has made it. True when the texels are in.
+bool fill_cloud_noise(CloudNoise& noise, bool wait);
 
 // How many frames the spread's stamp counts before it wraps (FrameUniforms::cloud_info[3]).
 inline constexpr uint64_t kCloudStamps = 4096;

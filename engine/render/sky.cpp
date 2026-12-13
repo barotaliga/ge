@@ -106,7 +106,7 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
   sd.mipmapFilter = wgpu::MipmapFilterMode::Linear;
   sky.sampler = device.device.CreateSampler(&sd);
-  sky.cloud = create_cloud_noise(device);
+  sky.cloud = create_cloud_noise(device, !sky.noise_later);
 
   const auto cs = wgpu::ShaderStage::Compute;
   sky.in_layout = make_layout(device, "sky.in",
@@ -274,6 +274,7 @@ FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
 }
 
 void prepare_sky(Sky& sky, const FrameView& view) {
+  fill_cloud_noise(sky.cloud, view.clouds.count > 0);
   double sun[3];
   real_sun_direction(view, sun);
   // A new air rebuilds every table, the moon's too.

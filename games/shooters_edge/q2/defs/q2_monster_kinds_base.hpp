@@ -506,6 +506,7 @@ inline constexpr Kind kBaseKinds[] = {
      .gib = 0,
      .mass = 200,
      .turret = true},
+#if SE_BUILT_Q1
     // Quake's campaign monsters (classic remix's `cr_monsters q1` under Quake II's rules,
     // profiles/remix_monsters.hpp): what each is from Quake's roster (`from_q1`), what it does
     // here beside it.
@@ -671,6 +672,7 @@ inline constexpr Kind kBaseKinds[] = {
                                                                            .recover = 0.4f}},
                                                               .end = End::explode,
                                                               .burst = 120}),
+#endif
     // A scripted figure (q2_actor.hpp): walks its target_actor points when used, says its lines,
     // taunts a player who shoots it and fights only what an ATTACK point or a monster's blow names.
     {.classname = "misc_actor",

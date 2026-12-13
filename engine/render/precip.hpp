@@ -113,6 +113,8 @@ struct Precip {
   wgpu::TextureView depth;  // the frame's, kept so a shelter can be bound after the targets
   bool sheltered = false;
   PrecipShelter shelter;
+  std::vector<uint8_t>
+      uniform;  // this frame's parameters as uploaded (the side's flight reads them)
 };
 
 // The particles (spread through the box round the origin; the first frame wraps them round the

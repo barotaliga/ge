@@ -4,13 +4,14 @@
 // classic sizes from its finer pixels, filtered):
 //
 // - the plaque down the left at (16, 4) and the page's title picture centred at the top;
-// - the root, SINGLE PLAYER and MULTIPLAYER as the pack's strips of 20 px rows at (72, 32), the
-//   spinning cursor (six frames, ten a second) at (54, 32 + 20 x the row), a dimmed row darkened;
-// - every other page as rows of the glyph sheet 8 px apart from y 32: the label in the sheet's
-//   darker set ending at x 192, the blinking cursor at x 200, the value at x 220 (a toggle's on or
-//   off, a choice's words, a slider's track and handle), a dimmed row faded;
-// - HELP as the pack's help pages, one at a time (left and right turn them), and QUIT as its
-//   question in the text box made of the box pieces.
+// - the rows of the glyph sheet 8 px apart from y 32: the label in the sheet's darker set ending
+//   at x 192, the blinking cursor at x 200, the value at x 220 (a toggle's on or off, a choice's
+//   words, a slider's track and handle), a dimmed row faded;
+// - QUIT as its question in the text box made of the box pieces.
+//
+// A game's pages that stood in places of their own are its look's (`ClassicPages` below): Quake's
+// strips and help pictures (q1/menu/q1_menu_look.hpp), Quake II's plates and placed pages
+// (q2/menu/q2_menu_look.hpp).
 //
 // QUAKE II'S PLATES (`ClassicArt::plates`): its pictures are drawn on a 320 x 240 screen, the
 // 320 x 200 one above sitting in its middle (classic y 0 is the taller screen's y 20), so a page
@@ -174,11 +175,11 @@ ClassicLayout layout_classic(const ge::ui::Menu& menu, const ClassicArt& art, in
 std::vector<std::string> classic_problems(const ge::ui::Menu& menu, const ClassicLayout& layout,
                                           int width, int height);
 
-// The page drawn over a darkened game: `t` the seconds the cursor turns by, `help_page` the help
-// picture shown. `live_figure`: the setup page's figure is drawn live over it (player_view.hpp),
-// so the pack's still figure is left out.
+// The page drawn over a darkened game: `t` the seconds the cursor turns by. `live_figure`: the
+// setup page's figure is drawn live over it (player_view.hpp), so the pack's still figure is left
+// out.
 void draw_classic(ge::ui::DrawList& list, const ge::ui::Menu& menu, const ClassicArt& art,
-                  const ClassicLayout& layout, double t, int help_page, bool live_figure = false);
+                  const ClassicLayout& layout, double t, bool live_figure = false);
 
 // THE SETUP PAGE'S FIGURE on the classic screen (screen px): its box under the rows, and the
 // colour swatches under the box (empty when the page has no colour rows: Quake II's).
@@ -200,6 +201,7 @@ struct ClassicPageFrame {
   double t = 0;               // seconds on the clock, for what blinks and turns
   double shown = 0;           // seconds the page up has been up
   bool soft = false;          // the software renderer's look (`vid_ref soft`): dithered fades
+  int help_page = 0;          // the help picture shown, as the arrows turned it
 };
 struct ClassicPages {
   // The page up drawn, `hits` filled index for index with its items (an empty box: not drawn).

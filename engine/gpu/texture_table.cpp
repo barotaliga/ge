@@ -11,6 +11,31 @@
 
 namespace ge::gpu {
 
+#if defined(__EMSCRIPTEN__)
+// The browser's WebGPU has no resource table: the table is never ready, as on a native device
+// without the feature, and a pipeline layout is the plain one.
+bool TextureTable::create(Device&, uint32_t, std::string_view, std::string* why) {
+  taken_.clear();
+  size_ = used_ = lowest_free_ = 0;
+  if (why) *why = "Bindless textures are not in the browser's WebGPU.";
+  return false;
+}
+uint32_t TextureTable::add(const wgpu::TextureView&) { return kNone; }
+bool TextureTable::replace(uint32_t, const wgpu::TextureView&) { return false; }
+bool TextureTable::drop(uint32_t) { return false; }
+void TextureTable::set_on(const wgpu::RenderPassEncoder&) const {}
+void TextureTable::set_on(const wgpu::ComputePassEncoder&) const {}
+
+wgpu::PipelineLayout table_layout(Device& device, std::string_view label,
+                                  std::initializer_list<wgpu::BindGroupLayout> groups) {
+  std::vector<wgpu::BindGroupLayout> list(groups.begin(), groups.end());
+  wgpu::PipelineLayoutDescriptor desc{};
+  desc.label = wgpu::StringView(label.data(), label.size());
+  desc.bindGroupLayoutCount = list.size();
+  desc.bindGroupLayouts = list.data();
+  return device.device.CreatePipelineLayout(&desc);
+}
+#else
 bool TextureTable::create(Device& device, uint32_t size, std::string_view label, std::string* why) {
   table_ = nullptr;
   taken_.clear();
@@ -88,5 +113,6 @@ wgpu::PipelineLayout table_layout(Device& device, std::string_view label,
   desc.bindGroupLayouts = list.data();
   return device.device.CreatePipelineLayout(&desc);
 }
+#endif
 
 }  // namespace ge::gpu

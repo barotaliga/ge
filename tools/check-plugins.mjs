@@ -267,7 +267,6 @@ const KNOWN_GAPS = {
     "bots/": "M100 (the standalone bot program takes Quake's bots)",
     "bots rows": "M100 (the standalone bot program takes Quake's bots)",
     "server rows": "M93d (Quake's rules still in the shared rules/)",
-    OwnLook: "M93d (the shell's classic pages stand in Quake's places)",
     "enhance fx": "M93d5 (the loop asks the running game's row first)",
   },
   q3: { "enhance fx": "M93b (Quake III Arena's own enhanced effects)" },

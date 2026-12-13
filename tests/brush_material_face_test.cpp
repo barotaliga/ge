@@ -435,6 +435,9 @@ TEST(the_pixels_are_cut_made_a_pane_and_marked_where_they_glow) {
   const br::MapPicture wall = br::face_picture("w", face_of(b, "textures/t/wall"), picture);
   CHECK(wall.name == "w" && wall.rgba_width == 2 && wall.rgba_height == 2);
   CHECK(wall.rgba.size() == 16 && wall.opacity < 0 && !wall.hidden && wall.glow.empty());
+  // A picture that is its file alone carries the file's name (an enhanced copy is found by it);
+  // one with light added over it is a picture of its own, named by nothing.
+  CHECK(wall.file == "textures/t/wall");
   // The cutout keeps the texels of alpha 128 and over.
   const br::MapPicture grate = br::face_picture("g", face_of(b, "textures/t/grate"), picture);
   CHECK(grate.rgba[3] == 0 && grate.rgba[7] == 255 && grate.rgba[11] == 255 && grate.rgba[15] == 0);
@@ -464,6 +467,7 @@ TEST(the_pixels_are_cut_made_a_pane_and_marked_where_they_glow) {
   CHECK(lamp.glow.size() == 4);
   CHECK(lamp.glow[0] == 0 && lamp.glow[1] == 250 && lamp.glow[2] == 20 && lamp.glow[3] == 255);
   CHECK(lamp.rgba[0] == base && lamp.rgba[4] == 255 && lamp.rgba[6] == uint8_t(base + 100));
+  CHECK(lamp.file.empty());
   // Hidden, and a picture the files do not hold.
   CHECK(br::face_picture("h", face_of(b, "textures/t/flame"), picture).hidden);
   br::MaterialFace lost = face_of(b, "textures/t/wall");
