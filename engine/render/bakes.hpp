@@ -26,4 +26,8 @@ void start_bakes();
 // started). For a test, or a caller that wants the time spent before it measures.
 void wait_bakes();
 
+// Whether the clouds' noise and billows (`cloud_noise`, `cloud_detail`) are made, without waiting:
+// the thread bakes them first. False when `start_bakes` was never called and nothing read them.
+bool cloud_noise_baked();
+
 }  // namespace ge::render
