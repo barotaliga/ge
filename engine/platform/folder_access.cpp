@@ -7,8 +7,8 @@
 
 #include <algorithm>
 #include <charconv>
-#include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -225,7 +225,10 @@ bool save(std::string_view store, const std::vector<KeptFolder>& kept, std::stri
       return false;
     }
   }
-  if (std::rename(temp.c_str(), path.c_str()) != 0) {
+  // std::filesystem::rename replaces an existing store on Windows too (std::rename refuses there).
+  std::error_code err;
+  std::filesystem::rename(temp, path, err);
+  if (err) {
     if (why != nullptr) *why = "could not replace " + path + " with " + temp;
     return false;
   }
