@@ -213,8 +213,9 @@ struct DemoSnap {
 };
 
 struct Timedemo {
-  std::string name;   // as asked
-  std::string found;  // where it was read from
+  std::string name;                // as asked
+  std::string found;               // where it was read from
+  std::vector<std::string> tries;  // the game's own lines for the search (GameAdapter::demo_tries)
   Demo demo;
   Demo start;  // the demo as opened, which a seek back starts again from
   // A demo series (demo.hpp's DemoSeries): each next recording becomes `start`, and the timeline

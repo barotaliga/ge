@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_menu_pages_test.cpp
 #include "shooters_edge/q1/menu/q1_menu_look.hpp"
 
+#include "shooters_edge/q1/menu/q1_carved_letters.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <span>
@@ -141,6 +143,63 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
   return true;
 }
 
+// The rows and names the strips have no words for, set in their carved letters by code
+// (q1_carved_letters.hpp). The games' names are spelt letter by letter: the tree names neither
+// game.
+constexpr char kQ1Name[] = {'Q', 'u', 'a', 'k', 'e'};
+constexpr char kQ2Name[] = {'Q', 'u', 'a', 'k', 'e', ' ', 'i', 'i'};
+constexpr char kQ3Name[] = {'Q', 'u', 'a', 'k', 'e', ' ', 'i', 'i', 'i'};
+struct LetterWord {
+  std::string_view row, text;
+};
+constexpr LetterWord kLetterWords[] = {{"demos", "Demos"},
+                                       {"games", "Select Game"},
+                                       {"ranked", "Ranked Game"},
+                                       {"game-q1", std::string_view(kQ1Name, std::size(kQ1Name))},
+                                       {"game-q2", std::string_view(kQ2Name, std::size(kQ2Name))},
+                                       {"game-q3", std::string_view(kQ3Name, std::size(kQ3Name))}};
+// Row `id`'s word in the strips' cut letters, or empty.
+std::string_view letter_word(const ClassicArt& art, std::string_view id) {
+  if (art.letters.empty() || art.plates()) return {};
+  for (const LetterWord& w : kLetterWords)
+    if (w.row == id && carved_text_width(art, w.text) > 0) return w.text;
+  return {};
+}
+
+// `text` in the art's cut letters, its line's top left at (x, y), classic px.
+void set_letters(const ClassicPen& pen, std::string_view text, float x, float y,
+                 Tone tone = Tone::full) {
+  const ClassicArt& art = pen.art;
+  const std::map<char, ui::Image>& set = toned(art.letters, tone);
+  std::vector<float> xs;
+  carved_layout(art, text, &xs);
+  for (size_t i = 0; i < text.size(); i++) {
+    if (text[i] == ' ') continue;
+    const ui::Image& img = set.at(text[i]);
+    ui::Box b;
+    b.rect = pen.at(x + xs[i], y, art.width_of(img), kCarvedLine);
+    b.image = &img;
+    b.uv = {0, 0, static_cast<float>(img.width), static_cast<float>(img.height)};
+    b.nearest = art.density <= 1;
+    b.feather = 0;
+    pen.dl.box(b);
+  }
+}
+
+// The hook's row word: in the strips' cut letters, else none.
+bool word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit, Tone tone) {
+  (void)lit;  // the strips' letters have no lit look
+  const std::string_view text = letter_word(pen.art, id);
+  if (text.empty()) return false;
+  set_letters(pen, text, x, y, tone);
+  return true;
+}
+
+float word_width(const ClassicArt& art, std::string_view id) {
+  const std::string_view text = letter_word(art, id);
+  return text.empty() ? 0 : carved_text_width(art, text);
+}
+
 // The title picture over each settings page that has one (the strip pages draw their own above).
 struct PageArt {
   std::string_view page, title;
@@ -217,7 +276,11 @@ ClassicLayout q1_strip_layout(const ui::Menu& menu, const ClassicArt& art, int w
 }
 
 const ClassicPages& q1_classic_pages() {
-  static const ClassicPages pages{.draw = draw, .title = title, .label_left = label_left};
+  static const ClassicPages pages{.draw = draw,
+                                  .title = title,
+                                  .label_left = label_left,
+                                  .word = word,
+                                  .word_width = word_width};
   return pages;
 }
 

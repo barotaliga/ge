@@ -35,6 +35,33 @@ uint32_t add_table(gpu::Device& device, gpu::PipelineSet& pipelines,
   return pipelines.add_compute(device, desc);
 }
 
+// The sky pass: a full-screen triangle at the far plane, tested `equal` against the depth.
+void make_sky_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
+                   const wgpu::BindGroupLayout& frame) {
+  const wgpu::ShaderModule draw = gpu::create_shader(device, wgsl::sky, "sky");
+  wgpu::ColorTargetState colours[2]{};
+  colours[0].format = kHdrFormat;
+  colours[1].format = kMotionFormat;
+  wgpu::FragmentState fragment{};
+  fragment.module = draw;
+  fragment.entryPoint = "fs_main";
+  fragment.targetCount = 2;
+  fragment.targets = colours;
+  wgpu::DepthStencilState depth{};
+  depth.format = kDepthFormat;
+  depth.depthWriteEnabled = false;
+  depth.depthCompare = wgpu::CompareFunction::Equal;
+  wgpu::RenderPipelineDescriptor desc{};
+  desc.label = "sky.draw";
+  desc.layout = make_pipeline_layout(device, "sky.draw", {frame, sky.star_layout});
+  desc.vertex.module = draw;
+  desc.vertex.entryPoint = "vs_main";
+  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  desc.depthStencil = &depth;
+  desc.fragment = &fragment;
+  sky.p_draw = pipelines.add_render(device, desc);
+}
+
 }  // namespace
 
 wgpu::BindGroupLayout frame_layout(gpu::Device& device, uint32_t reads) {
@@ -58,7 +85,6 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   static const uint32_t kShafts = prof::zone_id("sky.shafts");
   static const uint32_t kDrawShader = prof::zone_id("sky.draw_shader");
   static const uint32_t kStarsMoon = prof::zone_id("sky.stars_moon");
-  static const uint32_t kDrawPipeline = prof::zone_id("sky.draw_pipeline");
   prof::ZoneParts zone;
   zone.begin(kTextures);
   const auto f16 = wgpu::TextureFormat::RGBA16Float;
@@ -234,42 +260,34 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sky.g_moon_light[0] = in("sky.moon_light.in", sky.moon_view_view, sky.transmittance_view);
   sky.g_moon_light[1] = out("sky.moon_light.out", sky.out_buffer, 2, nullptr, sky.light);
 
-  // The sky pass: a full-screen triangle at the far plane, tested `equal` against the depth.
-  zone.begin(kDrawShader);
-  const wgpu::ShaderModule draw = gpu::create_shader(device, wgsl::sky, "sky");
-  wgpu::ColorTargetState colours[2]{};
-  colours[0].format = kHdrFormat;
-  colours[1].format = kMotionFormat;
-  wgpu::FragmentState fragment{};
-  fragment.module = draw;
-  fragment.entryPoint = "fs_main";
-  fragment.targetCount = 2;
-  fragment.targets = colours;
-  wgpu::DepthStencilState depth{};
-  depth.format = kDepthFormat;
-  depth.depthWriteEnabled = false;
-  depth.depthCompare = wgpu::CompareFunction::Equal;
-  wgpu::RenderPipelineDescriptor desc{};
-  desc.label = "sky.draw";
-  zone.begin(kStarsMoon);
-  sky.stars = create_star_texture(device);
-  sky.moon = create_moon_texture(device);
-  sky.moons = create_moon_maps(device);
   sky.star_layout =
       make_layout(device, "sky.stars",
                   {Slot::texture_array, Slot::texture, Slot::texture_array, Slot::texture_array},
                   wgpu::ShaderStage::Fragment);
+  if (sky.faces_later) {  // the sky pass's maps, group and pipeline left for create_sky_faces
+    sky.draw_frame = frame;
+    sky.draw_pipelines = &pipelines;
+    return;
+  }
+  zone.begin(kStarsMoon);
+  create_sky_faces(device, sky);
+  zone.begin(kDrawShader);
+  make_sky_draw(device, pipelines, sky, frame);
+}
+
+void create_sky_faces(gpu::Device& device, Sky& sky) {
+  if (sky.star_group) return;
+  if (sky.draw_pipelines != nullptr) {  // faces_later: the pass's pipeline comes with its maps
+    make_sky_draw(device, *sky.draw_pipelines, sky, sky.draw_frame);
+    sky.draw_pipelines = nullptr;
+    sky.draw_frame = nullptr;
+  }
+  sky.stars = create_star_texture(device);
+  sky.moon = create_moon_texture(device);
+  sky.moons = create_moon_maps(device);
   sky.star_group =
       make_group(device, "sky.stars", sky.star_layout,
                  {sky.stars.view, sky.moon.view, sky.moons.albedo_view, sky.moons.colour_view});
-  zone.begin(kDrawPipeline);
-  desc.layout = make_pipeline_layout(device, "sky.draw", {frame, sky.star_layout});
-  desc.vertex.module = draw;
-  desc.vertex.entryPoint = "vs_main";
-  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-  desc.depthStencil = &depth;
-  desc.fragment = &fragment;
-  sky.p_draw = pipelines.add_render(device, desc);
 }
 
 FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
@@ -318,7 +336,8 @@ void prepare_sky(Sky& sky, const FrameView& view) {
   // The moon's sky, only while its light is set (at night); its face asked for when a web build
   // has not fetched it yet, and uploaded when it came.
   if (view.night.moon_illuminance > 0) want_moon_face();
-  if (sky.moon.generation != moon_face_generation()) upload_moon_texture(sky.moon);
+  if (sky.moon.texture && sky.moon.generation != moon_face_generation())
+    upload_moon_texture(sky.moon);
   sky.build_moon = false;
   if (view.night.moon_illuminance > 0) {
     double moon[3];
@@ -372,6 +391,7 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
 void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                 const wgpu::BindGroup& frame) {
+  if (!sky.star_group) return;
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;

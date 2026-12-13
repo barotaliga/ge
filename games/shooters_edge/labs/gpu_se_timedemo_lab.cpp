@@ -380,7 +380,9 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
     if (p.zones) {
       ge::prof::totals(ge::prof::spans(), rows);
       for (const ge::prof::ZoneTotal& z : rows) {
-        if (!ge::prof::zone_name(z.name).starts_with("load.")) continue;
+        // The sky's own stages (render/sky.cpp) run inside load.frame.sky: kept beside it.
+        const std::string_view name = ge::prof::zone_name(z.name);
+        if (!name.starts_with("load.") && !name.starts_with("sky.")) continue;
         auto at = std::find_if(p.load_zone_ms.begin(), p.load_zone_ms.end(),
                                [&](const auto& e) { return e.first == z.name; });
         if (at == p.load_zone_ms.end())
@@ -598,8 +600,8 @@ void run(gl::Lab& lab) {
     }
     lab.note(line);
   }
-  // Where a level's load goes: each `load.` zone's ms over the run (nested zones inside their
-  // parent's), so a load's cost reads by stage beside load.map and load.world.
+  // Where a level's load goes: each `load.` (and `sky.`) zone's ms over the run (nested zones
+  // inside their parent's), so a load's cost reads by stage beside load.map and load.world.
   if (!base.load_zone_ms.empty()) {
     std::string line = "load by zone (ms, the run's levels)";
     for (const auto& [zone, ms] : base.load_zone_ms) {

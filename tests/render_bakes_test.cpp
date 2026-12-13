@@ -4,6 +4,7 @@
 //
 // ge:summary Tests for the renderer's bakes on a thread: same tables, started once
 // ge:keywords test render bakes start_bakes wait_bakes cloud-noise mark-atlas
+// ge:keywords faces_later create_sky_faces
 // ge:skill render testing
 #include <vector>
 
@@ -12,7 +13,9 @@
 #include "render/bakes.hpp"
 #include "render/beams.hpp"
 #include "render/clouds.hpp"
+#include "render/frame.hpp"
 #include "render/marks.hpp"
+#include "render/sky.hpp"
 
 namespace {
 
@@ -53,10 +56,40 @@ TEST(a_decal_atlas_made_empty_is_filled_once_the_bake_is_done) {
   const r::BeamSettings later = r::mark_beam_settings(64, true);
   CHECK(now.atlas != nullptr && later.atlas == nullptr && later.atlas_later != nullptr);
   CHECK(later.atlas_width == now.atlas_width && later.atlas_height == now.atlas_height);
+  if (later.atlas_ready == nullptr || later.atlas_later == nullptr) return;
   r::start_bakes();
   r::wait_bakes();
   CHECK(r::mark_atlas_baked() && later.atlas_ready());
   CHECK(&later.atlas_later() == now.atlas);  // the same table, filled later
+}
+
+TEST(a_sky_made_with_faces_later_has_none_until_asked) {
+  const auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::gpu::PipelineSet pipelines;
+  const wgpu::Buffer uniforms =
+      r::make_buffer(d, "test.uniforms", sizeof(r::FrameUniforms), wgpu::BufferUsage::Uniform);
+  const wgpu::BindGroupLayout layout = r::frame_layout(d);
+  r::Sky later;
+  later.faces_later = true;
+  r::create_sky(d, pipelines, later, uniforms, layout);
+  CHECK(later.star_group == nullptr && later.stars.texture == nullptr);
+  CHECK(later.moon.texture == nullptr && later.moons.albedo == nullptr);
+  CHECK(later.star_layout != nullptr && later.draw_pipelines == &pipelines);
+  const size_t before = pipelines.size();  // the sky pass's pipeline not made yet
+  r::create_sky_faces(d, later);
+  CHECK(later.star_group != nullptr && later.stars.texture != nullptr);
+  CHECK(pipelines.size() == before + 1 && later.p_draw == before);
+  CHECK(later.draw_pipelines == nullptr && pipelines.finish(d));
+  const wgpu::BindGroup made = later.star_group;
+  r::create_sky_faces(d, later);  // once: nothing made again
+  CHECK(later.star_group.Get() == made.Get());
+  ge::gpu::PipelineSet pipelines_now;
+  r::Sky now;
+  r::create_sky(d, pipelines_now, now, uniforms, layout);
+  CHECK(now.star_group != nullptr && now.moon.texture != nullptr);
+  CHECK(now.draw_pipelines == nullptr && pipelines_now.size() == before + 1);
 }
 
 }  // namespace

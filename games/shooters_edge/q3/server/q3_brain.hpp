@@ -149,5 +149,8 @@ void q3_brain_leave(const std::weak_ptr<Q3Brains>& brains, int slot);
 void q3_brain_hear(Q3Server& s);
 // The match's brains (null before the first mind).
 std::weak_ptr<Q3Brains> q3_brains_of(const Q3Server& s);
+// Whether the game's bot folder could not be read (a set that is not a full game: none at all),
+// once a seat has tried.
+bool q3_brain_folder_missing(const Q3Server& s);
 
 }  // namespace shooters_edge::server

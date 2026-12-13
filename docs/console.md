@@ -576,7 +576,8 @@ of the word that Tab would add is drawn dim after the cursor. Tab takes the only
 and Tab gives `/sv_deathmatch `, ready for `1`. With several matches Tab completes the word to
 what they all start with and keeps the list open (`/r_part` and Tab gives `/r_particles` while
 `r_particles` and `r_particles_scale` both match: a sub-setting extends its parent's name); when that adds nothing, Tab selects the first
-row, and Tab again takes it. Down steps into the list and down it, stopping at its last
+row, and Tab again takes it. Right does what Tab does when the cursor is at the end of a typed
+line (so the dim rest of the word is taken with it); anywhere else it moves the cursor. Down steps into the list and down it, stopping at its last
 row; Up goes back up it and, from its first row, out to the typed line, where typing goes on (the
 hint follows the selected row; a key typed lets the selection go). Tab takes the selected one,
 also under a game's own Tab (Quake II's `com_completion_mode`), and Enter on it fills in a

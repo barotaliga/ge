@@ -660,9 +660,9 @@ TEST(the_crosshair_cvars_pick_its_mark_colour_size_and_opacity) {
 
 namespace {
 
-// A classic set from pictures of the sizes the packs' are, with one mission pack's own pictures
-// too (`pack`: "armagon", "eternity" or none), each a solid colour by its name's length.
-se::HudArt pack_set(std::string_view pack) {
+// The pictures of a classic set with one mission pack's own pictures too (`pack`: "armagon",
+// "eternity" or none), less the one named `without`.
+std::vector<std::string> pack_names(std::string_view pack, std::string_view without = {}) {
   std::vector<std::string> names = classic_names();
   if (pack == "armagon") {
     for (const char* g : {"laser", "mjolnir", "gren_prox", "prox_gren", "prox"}) {
@@ -676,14 +676,41 @@ se::HudArt pack_set(std::string_view pack) {
     names.insert(names.end(), {"r_invbar1", "r_invbar2", "r_teambord", "r_lava", "r_superlava",
                                "r_gren", "r_multirock", "r_plasma", "r_ammolava", "r_ammomulti",
                                "r_ammoplasma", "r_shield1", "r_agrav1"});
+  std::erase(names, std::string(without));
+  return names;
+}
+
+// A picture of the size the packs' is, a solid colour of its own (its place among every name a
+// pack set may hold).
+ui::Image pack_picture(std::string_view name) {
+  static const std::vector<std::string> every = [] {
+    std::vector<std::string> all = pack_names("armagon");
+    for (const std::string& n : pack_names("eternity"))
+      if (std::find(all.begin(), all.end(), n) == all.end()) all.push_back(n);
+    return all;
+  }();
+  const auto at = std::find(every.begin(), every.end(), name) - every.begin();
+  const int w = name == "conchars"                                                 ? 128
+                : name == "sbar" || name == "ibar" || name.starts_with("r_invbar") ? 320
+                : name.ends_with("lightng") || name == "r_plasma"                  ? 48
+                                                                                   : 24;
+  const int h = name == "conchars" ? 128 : 24;
+  return ui::make_image(
+      w, h, {static_cast<float>(name.size()) / 16, static_cast<float>(at) / 255, 0.5f, 1});
+}
+
+// Whether `img` is the pack's picture `name`.
+bool is_picture(const ui::Image* img, std::string_view name) {
+  const ui::Image want = pack_picture(name);
+  return img != nullptr && img->width == want.width && img->height == want.height &&
+         img->rgba == want.rgba;
+}
+
+// A classic set read from `names` (pack_names).
+se::HudArt set_of(const std::vector<std::string>& names) {
   const se::PictureFind find = [names](std::string_view name, ui::Image* out) {
     if (std::find(names.begin(), names.end(), name) == names.end()) return false;
-    const int w = name == "conchars"                                                 ? 128
-                  : name == "sbar" || name == "ibar" || name.starts_with("r_invbar") ? 320
-                  : name.ends_with("lightng") || name == "r_plasma"                  ? 48
-                                                                                     : 24;
-    const int h = name == "conchars" ? 128 : 24;
-    *out = ui::make_image(w, h, {static_cast<float>(name.size()) / 16, 0.5f, 0.5f, 1});
+    *out = pack_picture(name);
     return true;
   };
   se::HudArt a;
@@ -695,12 +722,24 @@ se::HudArt pack_set(std::string_view pack) {
   return a;
 }
 
+se::HudArt pack_set(std::string_view pack) { return set_of(pack_names(pack)); }
+
+// The guns the inventory bar shows for a word with Scourge of Armagon's laser cannon in it.
+size_t guns_drawn(const se::HudArt& a) {
+  se::Hud hud = se::make_hud();
+  se::Status s = armed();
+  s.items = 0x7fu | 1u << 23;
+  s.in_hand = 1u << 23;
+  se::fill_hud(hud, s, a);
+  return content(hud, "ibar_guns").cells.size();
+}
+
 }  // namespace
 
-TEST(a_mission_packs_set_loads_only_whole_and_says_which_pack) {
-  CHECK(pack_set("").pack == se::Pack::none);
-  CHECK(pack_set("armagon").pack == se::Pack::armagon);
-  CHECK(pack_set("eternity").pack == se::Pack::eternity);
+TEST(a_mission_packs_set_loads_only_whole) {
+  CHECK(guns_drawn(pack_set("")) == 7);
+  CHECK(guns_drawn(pack_set("armagon")) == 9);
+  CHECK(guns_drawn(set_of(pack_names("armagon", "sb_eshld"))) == 7);  // one missing: the base bar
 }
 
 TEST(scourge_of_armagon_draws_its_guns_items_and_keys_off_the_items_word) {
@@ -719,15 +758,15 @@ TEST(scourge_of_armagon_draws_its_guns_items_and_keys_off_the_items_word) {
   se::fill_hud(hud, s, a);
   const auto& gun = [&](size_t k) { return content(hud, "ibar_guns").cells[k]; };
   CHECK(content(hud, "ibar_guns").cells.size() == 9);
-  CHECK(gun(7).show && gun(7).image == &a.armagon_gun[0].lit);    // the laser cannon in hand
-  CHECK(gun(8).show && gun(8).image == &a.armagon_gun[1].plain);  // Mjolnir
-  CHECK(gun(4).image == &a.armagon_gun[3].plain);  // the launcher and the prox gun, neither out
+  CHECK(gun(7).show && is_picture(gun(7).image, "inv2_laser"));   // the laser cannon in hand
+  CHECK(gun(8).show && is_picture(gun(8).image, "inv_mjolnir"));  // Mjolnir
+  CHECK(is_picture(gun(4).image, "inv_prox_gren"));  // the launcher and the prox gun, neither out
   s.in_hand = 1u << 16;
   se::fill_hud(hud, s, a);
-  CHECK(gun(4).image == &a.armagon_gun[3].lit);  // the prox gun out over the launcher
+  CHECK(is_picture(gun(4).image, "inv2_prox_gren"));  // the prox gun out over the launcher
   s.in_hand = 16;
   se::fill_hud(hud, s, a);
-  CHECK(gun(4).image == &a.armagon_gun[2].lit);  // the launcher out over the prox gun
+  CHECK(is_picture(gun(4).image, "inv2_gren_prox"));  // the launcher out over the prox gun
   const auto& items = content(hud, "ibar_items").cells;
   CHECK(items.size() == 8 && items[6].show && !items[7].show);  // the wetsuit, no shields
   CHECK(!items[0].show);                                        // the keys left the inventory bar
@@ -742,7 +781,7 @@ TEST(scourge_of_armagon_draws_its_guns_items_and_keys_off_the_items_word) {
   se::fill_hud(hud, s, a);
   s.t = 52.5;
   se::fill_hud(hud, s, a);
-  CHECK(gun(8).image == &a.armagon_gun[1].flash[2]);
+  CHECK(is_picture(gun(8).image, "inva3_mjolnir"));
 }
 
 TEST(dissolution_of_eternity_draws_its_guns_bars_ammo_items_and_team_border) {
@@ -758,22 +797,22 @@ TEST(dissolution_of_eternity_draws_its_guns_bars_ammo_items_and_team_border) {
   s.armour_class = se::ArmourClass::none;
   s.current_ammo = 7;
   se::fill_hud(hud, s, a);
-  CHECK(content(hud, "ibar").image == &a.eternity_bar[0]);
+  CHECK(is_picture(content(hud, "ibar").image, "r_invbar1"));
   CHECK(content(hud, "ibar_guns").cells.size() == 7);
-  CHECK(content(hud, "ibar_guns").cells[2].image == &a.eternity_gun[0]);
+  CHECK(is_picture(content(hud, "ibar_guns").cells[2].image, "r_lava"));
   CHECK(content(hud, "sbar_armor_icon").image == &a.armour[1]);
-  CHECK(content(hud, "sbar_ammo_icon").image == &a.eternity_ammo[0]);
+  CHECK(is_picture(content(hud, "sbar_ammo_icon").image, "r_ammolava"));
   CHECK(content(hud, "sbar_ammo").value == "7" && content(hud, "sbar_ammo").alt);
   const auto& items = content(hud, "ibar_items").cells;
   CHECK(items.size() == 8 && items[6].show && !items[7].show);
-  CHECK(items[6].image == &a.eternity_item[0]);
+  CHECK(is_picture(items[6].image, "r_shield1"));
   CHECK(!content(hud, "sbar_keys").on && !content(hud, "sbar_team").on);
   // A base gun in hand: the other bar, the base slot's own picture.
   s.in_hand = 2;
   s.weapon = se::Weapon::double_shotgun;
   se::fill_hud(hud, s, a);
-  CHECK(content(hud, "ibar").image == &a.eternity_bar[1]);
-  CHECK(content(hud, "ibar_guns").cells[2].image != &a.eternity_gun[0]);
+  CHECK(is_picture(content(hud, "ibar").image, "r_invbar2"));
+  CHECK(!is_picture(content(hud, "ibar_guns").cells[2].image, "r_lava"));
   // Capture the flag: the border in the portrait's place, the colours and the frags on it.
   s.multiplayer = true, s.teamplay = 4, s.shirt = 4, s.pants = 12, s.frags = 17;
   se::fill_hud(hud, s, a);
