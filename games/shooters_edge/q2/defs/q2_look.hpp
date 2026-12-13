@@ -7,7 +7,7 @@
 // - SPIN: the rotate effect bit turns it about its yaw on the picture's clock, its own angles
 //   ignored (an item on the floor).
 // - GLOW (render bit 512, every item): its light pulses, gaining 0.1 * sin(7 t) a channel, never
-//   under 80 % of the light before the pulse (`q2_pulse`).
+//   under 80 % of the light before the pulse (client/power_shells.hpp's `power_pulse`).
 // - THE SHELL: quad damage (an effect bit) is a blue shell, invulnerability a red one, a power
 //   shield's hit a green one, god mode all three (white); a shell is a second copy of the model,
 //   untextured, its points pushed 4 units out along their normals, a flat colour that ignores the
@@ -22,8 +22,8 @@
 //
 // ge:summary Quake II's effect and render bits read into what the picture draws
 // ge:keywords q2 render-fx effects shell quad invulnerability translucent glow pulse rotate
-// ge:keywords colour-shell power-shield god-mode see-through items-glow trails power_look
-// ge:keywords r_powershells r_itempulse q1-shells disguise use-disguise q2_disguised
+// ge:keywords colour-shell power-shield god-mode see-through items-glow trails
+// ge:keywords disguise use-disguise q2_disguised
 // ge:skill classic render shooter
 // ge:test tests/shooters_edge_q2_look_test.cpp
 #pragma once
@@ -60,8 +60,6 @@ inline constexpr uint32_t kRfMinLight = 1u, kRfFullBright = 8u, kRfTranslucent =
 inline constexpr int kQ2RdIrGoggles = 4;
 
 inline constexpr const char* kSqPowerScreenModel = "models/items/armor/effect/tris.md2";
-inline constexpr float kSqShellPushUnits = 4;  // a shell's points out along their normals
-inline constexpr float kSqShellAlpha = 0.3f;
 inline constexpr double kSqSpinDegPerS = 500;  // spinning lights' turn
 // Seen through infra-red goggles (the view's `kQ2RdIrGoggles`): a model marked `kRfIrVisible`
 // is drawn as its skin times pure red, lit by nothing, unless a shell or full light holds it.
@@ -80,7 +78,7 @@ struct Q2Look {
   bool no_shadow = false;  // it casts no ground shadow (model_shadow.hpp)
   bool disguise = false;   // a player's figure in its folder's disguise skin (`q2_disguised`)
   bool bobs = false;    // rises and sinks 5 units, a cycle every 2.5 s, all in step (the bob bit)
-  bool pulse = false;   // its light pulses (`q2_pulse`)
+  bool pulse = false;   // its light pulses (`power_pulse`)
   bool shell = false;   // a shell copy over it
   bool bleeds = false;  // a body's piece: a blood trail behind it (the gib bit)
   bool green_blood = false;        // that trail green (the green gib bit alone)
@@ -111,29 +109,6 @@ struct Q2Look {
   } missile = Missile::none;
 };
 
-// THE POWERS' SHELLS AND THE ITEMS' PULSE IN EITHER GAME (r_powershells, r_itempulse). Quake II
-// draws both from its own bits above; Quake had neither, its powers shown by their glow
-// on the walls alone, so it takes them from its own bits when the player asks: quad damage (its
-// blue glow bit) a blue shell on its carrier, the pentagram (the red) a red one, both magenta, as
-// Quake II colours them (the pickups glow by the same bits and wear none); an item (a model that
-// turns as it lies, its model file's rotate flag) pulses as Quake II's items do. Each is drawn
-// only while its switch is on, in either game.
-inline constexpr uint32_t kFirstQuad = 64u, kFirstPentagram = 128u;  // Quake's glow bits
-inline constexpr uint32_t kFirstRotates = 8u;                        // its model flag
-struct PowerIn {
-  bool q2 = false;                    // Quake II's entity: its look read already (below)
-  bool player = false;                // a player (never an item)
-  uint32_t effects = 0;               // Quake's effect bits
-  uint32_t model_flags = 0;           // Quake's model file flags
-  bool shell = false, pulse = false;  // Quake II's look (Q2Look)
-  float shell_rgb[3] = {0, 0, 0};
-};
-struct PowerLook {
-  bool shell = false, pulse = false;
-  float shell_rgb[3] = {0, 0, 0};
-};
-PowerLook power_look(const PowerIn& in, bool power_shells, bool item_pulse);
-
 // The look of an entity with these effect and render bits.
 Q2Look q2_look(uint32_t effects, uint32_t render_fx);
 
@@ -156,6 +131,5 @@ std::string q2_picture_path(std::string_view name);
 std::string q2_custom_skin(uint32_t render_fx, int skin, std::span<const std::string> images);
 
 // The glow's pulse on a light (each channel, 0..1 a lightmap's white) at the picture's clock `t`.
-void q2_pulse(float rgb[3], double t);
 
 }  // namespace ge::classic

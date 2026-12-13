@@ -455,7 +455,7 @@ struct InPlace {
   // entity the game's own logic turns into one as its shot bursts), so the sprite is left out.
   bool flames = false, flares = false, bubbles = false, explosions = false;
   double bubbles_share = 1;
-  // r_powershells and r_itempulse (q2_look.hpp's power_look): a power's coloured shell over
+  // r_powershells and r_itempulse (power_shells.hpp's power_look): a power's coloured shell over
   // its carrier and an item's pulsing light, in either game.
   bool power_shells = false, item_pulse = false;
   // cl_nobob: an item the game marks to float (Quake II's bob bit) drawn still.
