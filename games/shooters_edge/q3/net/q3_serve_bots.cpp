@@ -153,7 +153,11 @@ void q3_serve_bots_after(Q3ServeBots& b, Q3Serve& serve) {
   for (const int slot : wish.remove) q3_serve_bots_drop(b, serve, slot);
   for (const std::string& words : wish.add)
     if (std::string why; !q3_serve_bots_add(b, serve, words, why))
-      b.said.push_back("A bot could not join: " + why);
+      for (size_t at = 0; at < why.size();) {  // the game's own words, a line each
+        const size_t stop = std::min(why.find('\n', at), why.size());
+        if (stop > at) b.said.push_back(why.substr(at, stop - at));
+        at = stop + 1;
+      }
 }
 
 }  // namespace shooters_edge::net

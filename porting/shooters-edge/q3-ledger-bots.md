@@ -84,7 +84,7 @@ done 10, missing 1, not-taken 0
 | --- | --- | --- | --- | --- |
 | `cmd.addbot` | `addbot <botname> [skill 1-5] [team] [msec delay] [altname]` | Seats a bot of the roster by name, with its player info, handicap below skill 4, team and alternative name | done | games/shooters_edge/q3/bots/q3_module.cpp, q3/server/q3_bot_roster.cpp; dedicated: q3/net/q3_serve_bots.cpp |
 | `cmd.addbot_skill_default` | `addbot sarge` | No skill given: skill 4 | done | games/shooters_edge/q3/bots/q3_module.cpp |
-| `cmd.addbot_skill_any` | `addbot sarge 0.5`, `addbot sarge 7` | Any number is taken as the skill (handicap and character blend follow from it) | missing | rank 3: ours takes only 1..5 (or the menu's words) and turns anything else into 4 |
+| `cmd.addbot_skill_any` | `addbot sarge 0.5`, `addbot sarge 7` | Any number is taken as the skill (handicap and character blend follow from it) | done | q3_module.cpp any_number: any number is the skill (handicap, aim and the character's blend follow; the character load holds it to 1..5) (tests/shooters_edge_q3_bots_test.cpp) |
 | `cmd.addbot_team` | `addbot sarge 3 blue` | A team named; none in a team game: the rules pick the smaller side | done | games/shooters_edge/q3/bots/q3_module.cpp, q3_brain.cpp `join_team` |
 | `cmd.addbot_delay` | `addbot sarge 3 red 2000` | The bot connects now and enters the game after the delay (queue of 16) | done | games/shooters_edge/q3/bots/q3_module.cpp (`BotCall::later`, the rules' queue) |
 | `cmd.addbot_altname` | fifth word | Plays under another name | done | games/shooters_edge/q3/server/q3_bot_roster.cpp |
@@ -125,14 +125,14 @@ done 1, missing 8, not-taken 0
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `msg.addbot_usage` | `Usage: Addbot <botname> [skill 1-5] [team] [msec delay] [altname]` | `addbot` with no name | missing | rank 3: ours says it with a small "addbot" (q3/bots/q3_module.cpp) |
-| `msg.bot_not_defined` | `Error: Bot '<name>' not defined` (red) | No roster bot of that name | missing | rank 3: ours says "There is no bot called <name> (botlist lists them)." |
-| `msg.no_aifile` | `Error: bot has no aifile specified` (red) | The roster entry names no character file | missing | rank 3: ours says "The bot <name> has no character file." |
-| `msg.slots_full` | `Unable to add bot.  All player slots are in use.` then `Start server with more 'open' slots (or check setting of sv_maxclients cvar).` (red) | No free slot | missing | rank 3: ours says "The server is full." (games/shooters_edge/bots/bot_seats.cpp) |
-| `msg.bot_enable_off` | (nothing) | `addbot` with `bot_enable 0` is silently ignored | missing | rank 3: ours says "Bots are turned off on this server (bot_enable is 0)." |
-| `msg.botlist_header` | `name             model            aifile              funname` in red | `botlist`'s header line | missing | rank 3: ours prints it uncoloured (q3_bot_roster.cpp) |
-| `msg.parsed` | `<N> bots parsed`, `<N> arenas parsed`, red `file not found: <file>` | Printed when the lists are read at each level | missing | rank 3: ours prints neither count nor the missing file |
-| `msg.delay_full` | `Unable to delay spawn` (yellow) | The spawn queue of 16 is full; the bot enters at once | missing | rank 3: ours has no limit, so a seventeenth delayed bot waits its time and nothing is printed (q3_bot_fill.cpp) |
+| `msg.addbot_usage` | `Usage: Addbot <botname> [skill 1-5] [team] [msec delay] [altname]` | `addbot` with no name | done | q3/bots/q3_module.cpp call: 'Usage: Addbot <botname> [skill 1-5] [team] [msec delay] [altname]' (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.bot_not_defined` | `Error: Bot '<name>' not defined` (red) | No roster bot of that name | done | q3_module.cpp: '^1Error: Bot '<name>' not defined' (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.no_aifile` | `Error: bot has no aifile specified` (red) | The roster entry names no character file | done | q3_module.cpp: '^1Error: bot has no aifile specified' (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.slots_full` | `Unable to add bot.  All player slots are in use.` then `Start server with more 'open' slots (or check setting of sv_maxclients cvar).` (red) | No free slot | done | BotModule::full (q3_module.cpp): the two red lines, printed a line each by the dedicated server (bot_seats.cpp falls back to 'The server is full.' for other games) (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.bot_enable_off` | (nothing) | `addbot` with `bot_enable 0` is silently ignored | done | q3_module.cpp: an empty error; the dedicated server's say_lines prints nothing (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.botlist_header` | `name             model            aifile              funname` in red | `botlist`'s header line | done | q3_bot_roster.cpp q3_bot_list: header line starts ^1 (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.parsed` | `<N> bots parsed`, `<N> arenas parsed`, red `file not found: <file>` | Printed when the lists are read at each level | done | q3_arenas.cpp q3_lists_said, called at each level start (q3_server tell_lists, window and borrowed): '^1file not found: <file>' for a missing main list, '<N> bots parsed', '<N> arenas parsed' (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.delay_full` | `Unable to delay spawn` (yellow) | The spawn queue of 16 is full; the bot enters at once | done | q3_module.cpp: sixteen delayed bots wait at most; the next is seated at once and '^3Unable to delay spawn' is printed (tests/shooters_edge_q3_bots_test.cpp) |
 | `msg.team_leader` | `I'm the team leader` (team chat) | A bot leader's answer to "who is the leader" | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 
 ## The brain's states (ai_dmnet.c nodes)

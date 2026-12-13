@@ -110,16 +110,23 @@ float skill_of_word(const std::string& word) {
   return end != word.c_str() && *end == '\0' && number >= 1 && number <= 5 ? number : 0.0f;
 }
 
+// `word` read as a number, any number; `otherwise` when it is not one.
+float any_number(const std::string& word, float otherwise) {
+  char* end = nullptr;
+  const float number = std::strtof(word.c_str(), &end);
+  return end != word.c_str() && *end == '\0' ? number : otherwise;
+}
+
 bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
           std::string& error) {
   server::Q3Server& q = *server::q3_of(rules);
   std::vector<std::string> w = words_of(line);
   if (w.empty()) {
-    error = "Usage: addbot <botname> [skill 1-5] [team] [msec delay] [altname]";
+    error = "Usage: Addbot <botname> [skill 1-5] [team] [msec delay] [altname]";
     return false;
   }
-  if (!server::q3_bots_enabled(q)) {
-    error = "Bots are turned off on this server (bot_enable is 0).";
+  if (!server::q3_bots_enabled(q)) {  // with bot_enable 0 the line is passed over in silence
+    error.clear();
     return false;
   }
   // A skill first, no name (`addbot expert`, `addbot 5`): a bot of the roster no one plays yet,
@@ -135,17 +142,24 @@ bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
   const std::vector<server::Q3BotInfo> roster = server::q3_roster_of(q);
   const server::Q3BotInfo* bot = server::q3_bot_named(roster, w[0]);
   if (bot == nullptr) {
-    error = "There is no bot called " + w[0] + " (botlist lists them).";
+    error = "^1Error: Bot '" + w[0] + "' not defined";
     return false;
   }
   if (bot->aifile.empty()) {
-    error = "The bot " + bot->name + " has no character file.";
+    error = "^1Error: bot has no aifile specified";
     return false;
   }
-  float skill = w.size() > 1 ? skill_of_word(w[1]) : 0.0f;
-  if (skill == 0.0f) skill = 4.0f;
+  // Any number is the skill (0.5, 7: the character's blend and the handicap follow from it); the
+  // menu's words for one too; nothing, 4.
+  float skill = w.size() > 1 ? skill_of_word(w[1]) : 4.0f;
+  if (skill == 0.0f) skill = any_number(w[1], 4.0f);
   // A delay in milliseconds: the bot waits in the rules' queue and joins when it is due.
-  if (const int delay = w.size() > 3 ? std::atoi(w[3].c_str()) : 0; delay > 0) {
+  // A full queue (sixteen waiting) seats the bot at once, and says so.
+  constexpr size_t kDelayQueue = 16;
+  const int delay = w.size() > 3 ? std::atoi(w[3].c_str()) : 0;
+  if (delay > 0 && q.arena_bots.size() >= kDelayQueue)
+    q.game.console.emplace_back("^3Unable to delay spawn");
+  if (delay > 0 && q.arena_bots.size() < kDelayQueue) {
     std::string words = w[0] + " " + w[1];
     for (size_t i = 2; i < w.size(); i++) words += " " + (i == 3 ? std::string("0") : w[i]);
     q.arena_bots.push_back({std::move(words), q.game.level.time + delay});
@@ -338,6 +352,10 @@ const BotModule q3_bot_module{.id = "q3",
                               .wanted = &wanted,
                               .wish = &wish,
                               .brain = &brain,
-                              .guest = &guest};
+                              .guest = &guest,
+                              .full =
+                                  "^1Unable to add bot.  All player slots are in use.\n"
+                                  "^1Start server with more 'open' slots (or check setting "
+                                  "of sv_maxclients cvar)."};
 
 }  // namespace shooters_edge::bots

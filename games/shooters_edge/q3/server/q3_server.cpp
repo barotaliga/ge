@@ -53,6 +53,7 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
     return false;
   }
   fill_lists(s);
+  tell_lists(s);
   for (int slot = 0; slot < sh::kMaxClients; ++slot)  // whoever sat through the change
     if (s.clients[slot].active && !s.clients[slot].own_bot) let_in(s, slot, false);
   q3_ladder_start(s, restart);
@@ -298,6 +299,7 @@ void q3_borrowed_level(Q3Server& s, std::shared_ptr<const ge::brush::Map> map,
   if (s.map == nullptr) return;
   ++s.starts;  // a new start, as on the window's server: the bots' brains load the map's bot map
   fill_lists(s);
+  tell_lists(s);
   for (int slot = 0; slot < sh::kMaxClients; ++slot) {  // the bots that sat through the change
     if (!s.clients[slot].active) continue;
     if (s.clients[slot].bot) {

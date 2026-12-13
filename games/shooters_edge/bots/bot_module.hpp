@@ -120,6 +120,9 @@ struct BotModule {
   std::unique_ptr<BotBrain> (*guest)(const server::RulesRunner& rules, int slot, BotCall& call,
                                      const ge::shooterbots::BotArsenal& arsenal,
                                      const GuestFiles& files) = nullptr;
+  // What a bot asked for is told when every seat is taken, a line each (null: "The server is
+  // full.").
+  const char* full = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.
