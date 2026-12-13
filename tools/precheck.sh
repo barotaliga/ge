@@ -37,6 +37,8 @@
 #                    (tools/clang-syntax.mjs, about a second a file; build/clang is configured
 #                    for it, never built: the generated headers are this build's)
 #      shaders       every embedded WGSL shader through Tint (incremental: only what changed)
+#      web           the browser build, when the change reaches the GPU, web or build files and
+#                    Emscripten is installed (tools/emsdk.sh)
 #   7. tests         cli_diagnostics_test (every message held to the diagnostics convention),
 #                    each changed test, and the test every changed file's ge:test tag names,
 #                    only their executables linked; when the disk cannot hold them all, a
@@ -200,6 +202,15 @@ gate clang-syntax node tools/clang-syntax.mjs build/clang --configure --headers-
 # shaders_check exists only where the build has the GPU and Tint (GE_GPU, GE_TINT).
 if grep -q 'shaders_check' "$build/build.ninja" 2>/dev/null; then
   gate shaders cmake --build "$build" --target shaders_check || true
+fi
+# The browser build (the hub's viewer and player) when the change reaches what it compiles
+# differently: the GPU device, the web layer, a game's web folder, the build. Only where
+# Emscripten is installed (tools/emsdk.sh where); CI's `web` row builds it in the queue anyway.
+web_reach='^(engine/(gpu|web|render)/|games/[a-z_]+/web/|cmake/|CMakeLists\.txt|CMakePresets\.json)'
+if emsdk_dir="$(tools/emsdk.sh where 2>/dev/null)" &&
+  git diff --name-only "$merge_base" -- | grep -qE "$web_reach"; then
+  gate web bash -c ". '$emsdk_dir/emsdk_env.sh' >/dev/null 2>&1 &&
+    { [ -f build/web/build.ninja ] || cmake --preset web >/dev/null; } && cmake --build build/web" || true
 fi
 
 # The tests the change reaches: changed tests, the ge:test of every changed file, and every test
