@@ -335,6 +335,18 @@ bool open_demo_(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::
   return false;
 }
 
+// Quake II's crosshairs: its pictures ch1 to ch3, drawn a pixel for a pixel.
+bool crosshairs(const GameAdapter&, const SearchPath& files, CrosshairMarks& out) {
+  constexpr int kClear = 255;  // the pictures' see-through colour
+  for (int n = 1; n <= 3; n++) {
+    ge::ui::Image mark = pcx_picture(files, "ch" + std::to_string(n), kClear);
+    if (mark.empty()) break;
+    out.marks.push_back(std::move(mark));
+  }
+  out.density = 1;
+  return !out.marks.empty();
+}
+
 const GameAdapter kQ2{.game = &pf::kGameProfiles[1],
                       .pitch_down = true,
                       .list_mods = parts::list_mods,
@@ -348,6 +360,7 @@ const GameAdapter kQ2{.game = &pf::kGameProfiles[1],
                       .find_config = parts::find_config,
                       .open_locations = parts::open_locations,
                       .held_weapons = held_weapons,
+                      .crosshairs = crosshairs,
                       .menu = menu,
                       .modes = parts::modes,
                       .list_demos = parts::list_demos,

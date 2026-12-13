@@ -117,10 +117,40 @@ Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
 
 ge::ui::Color colour_of(const hud::Q3Tint& t) { return {t.r, t.g, t.b, t.a}; }
 
+// Another game's mark `n` (1 the first) as the picture of one of the game's own crosshairs: in the
+// middle of a clear square that stands for the crosshair's default 24 pixels of the field, so the
+// mark keeps its own size against cg_crosshairSize.
+Q3HudPicture remixed_mark(const CrosshairMarks& marks, int n) {
+  constexpr float kDrawnSize = 24;
+  const ge::ui::Image& mark = marks.mark(n);
+  const int side = std::max(
+      {static_cast<int>(std::lround(kDrawnSize * marks.density)), mark.width, mark.height});
+  Q3HudPicture out;
+  out.image.width = side;
+  out.image.height = side;
+  out.image.rgba.assign(static_cast<size_t>(side) * static_cast<size_t>(side) * 4, 0);
+  const int left = (side - mark.width) / 2, top = (side - mark.height) / 2;
+  for (int y = 0; y < mark.height; y++) {
+    const auto from = static_cast<size_t>(y) * static_cast<size_t>(mark.width) * 4;
+    const auto to =
+        (static_cast<size_t>(top + y) * static_cast<size_t>(side) + static_cast<size_t>(left)) * 4;
+    std::copy_n(mark.rgba.begin() + static_cast<std::ptrdiff_t>(from),
+                static_cast<size_t>(mark.width) * 4,
+                out.image.rgba.begin() + static_cast<std::ptrdiff_t>(to));
+  }
+  return out;
+}
+
 }  // namespace
 
 const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name) {
   auto it = art.pictures.find(name);
+  constexpr std::string_view kCrosshair = "gfx/2d/crosshair";
+  if (it == art.pictures.end() && !art.crosshair.empty() && name.size() == kCrosshair.size() + 1 &&
+      name.starts_with(kCrosshair)) {
+    const int n = name.back() - 'a' + 1;
+    it = art.pictures.emplace(std::string(name), remixed_mark(art.crosshair, n)).first;
+  }
   if (it == art.pictures.end()) it = art.pictures.emplace(std::string(name), read(art, name)).first;
   return it->second.image.empty() ? nullptr : &it->second;
 }

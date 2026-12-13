@@ -1,11 +1,12 @@
 // Classic remix across rules: cr_sounds pairs each game's multiplayer sounds and cr_items alone
-// keeps the played game's; cr_menu names the menu's game; cr_over_mods sets cr_physics over a
-// mod's rules; a Quake II map plays on the classic rules with the classic items, and the classic
-// rules take another game's collision on a map of brushes.
+// keeps the played game's; cr_menu names the menu's game; cr_crosshair the crosshairs';
+// cr_over_mods sets cr_physics over a mod's rules; a Quake II map plays on the classic rules with
+// the classic items, and the classic rules take another game's collision on a map of brushes.
 //
 // ge:summary Tests classic remix across rules: cr_sounds, cr_menu, cr_over_mods, another game's
 // ge:summary maps
-// ge:keywords test remix cr_sounds cr_menu cr_over_mods cr_physics collision q2-map classic-rules
+// ge:keywords test remix cr_sounds cr_menu cr_crosshair cr_over_mods cr_physics collision q2-map
+// ge:keywords classic-rules
 // ge:skill shooter testing
 
 #include <algorithm>
@@ -196,6 +197,41 @@ TEST(cr_menu_names_the_menu_s_and_the_letters_game) {
   const auto letters = bar.pictures.find("pics/conchars.pcx");
   CHECK(letters != bar.pictures.end() && letters->second.k == 4 &&
         letters->second.image.width == 512 && letters->second.width() == 128);
+}
+
+// `cr_crosshair`: the player's own switch naming whose crosshair marks are drawn; a mark number
+// wraps round that game's count, and Quake II's bar draws the marks it is handed.
+TEST(cr_crosshair_names_whose_marks_are_drawn) {
+  ge::console::Cvars cvars;
+  cl::RemixSettings s;
+  cl::bind_remix(cvars, &s);
+  const ge::console::Cvar* cross = cvars.find("cr_crosshair");
+  CHECK(cross != nullptr && (cross->flags & ge::console::kServer) == 0);  // the player's own
+  cl::RemixFiles r;
+  r.played = "q2";
+  r.state.on = true;
+  cvars.set("cr_crosshair", "q3", ge::console::Source::local);
+  CHECK(s.crosshair == "q3");
+  CHECK(cl::remix_dress(r, s, "q2"));
+  CHECK(r.crosshair == "q3" && r.menu == "q2");  // the menu stays the played game's
+  CHECK(cl::remix_parts(s)[7] == "q3");
+  r.state.on = false;
+  CHECK(cl::remix_dress(r, s, "q2") && r.crosshair.empty());  // the remix off: its own
+  cl::ClassicPictures pics;
+  CHECK(!cl::remixed_crosshair(r, pics) && pics.crosshair.empty());  // off: the played game's own
+
+  cl::CrosshairMarks marks;
+  marks.game = "q3";
+  for (int n = 1; n <= 3; n++) {
+    ge::ui::Image& m = marks.marks.emplace_back();
+    m.width = m.height = 30 + n;
+  }
+  CHECK(marks.mark(1).width == 31 && marks.mark(3).width == 33);
+  CHECK(marks.mark(4).width == 31 && marks.mark(0).width == 33);  // round the game's own count
+  cl::Q2Bar bar;
+  pics.crosshair = marks;
+  cl::bar_pictures(bar, pics);
+  CHECK(bar.remix_crosshair.game == "q3" && bar.remix_crosshair.marks.size() == 3);
 }
 
 // `cr_over_mods`: a mod's own rules keep their physics unless it is on; then `cr_physics`'s lines

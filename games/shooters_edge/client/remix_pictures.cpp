@@ -27,6 +27,28 @@ bool other_pictures(const RemixFiles& remix, std::string_view game, bool enhance
 
 }  // namespace
 
+bool remixed_crosshair(const RemixFiles& remix, ClassicPictures& pics) {
+  pics.crosshair = {};
+  const std::string_view game = remix.crosshair;
+  if (game.empty() || game == remix.played || remix.files.folder.empty()) return false;
+  return take_crosshair(remix.files, game, pics);
+}
+
+bool take_crosshair(const SearchPath& files, std::string_view game, ClassicPictures& pics) {
+  const GameAdapter& theirs = adapter_of(game);
+  if (theirs.game == nullptr || theirs.game->id != game || theirs.crosshairs == nullptr)
+    return false;
+  CrosshairMarks marks;
+  if (!theirs.crosshairs(theirs, files, marks)) return false;
+  marks.game = std::string(game);
+  // The status bar's own mark is the first of theirs, at their size (the art's other pictures
+  // keep the set's density).
+  pics.hud.crosshair = marks.marks[0];
+  pics.hud.crosshair_density = marks.density;
+  pics.crosshair = std::move(marks);
+  return true;
+}
+
 bool take_glyphs(ge::ui::Image& into, float density, const ge::ui::Image& sheet, float from) {
   if (sheet.empty() || from <= 0 || density < from) return false;
   const auto k = static_cast<int>(density / from);
@@ -59,6 +81,7 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
     own.letters_swapped = take_glyphs(own.menu.glyphs, own.menu.density, sheet, sheet_density);
     if (!own.hud.glyphs.empty()) take_glyphs(own.hud.glyphs, own.hud.density, sheet, sheet_density);
   }
+  remixed_crosshair(remix, own);
   return own;
 }
 

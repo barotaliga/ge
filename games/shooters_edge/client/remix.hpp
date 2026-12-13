@@ -80,6 +80,7 @@ struct RemixSettings {
   bool over_mods = false;  // cr_over_mods: the swaps above set over a mod's own too
   std::string monsters;    // cr_monsters: the same for a campaign map's monsters
   std::string menu;        // cr_menu: the same for the menu's pictures and its letters
+  std::string crosshair;   // cr_crosshair: the same for the crosshair's marks
   std::string announcer;   // cr_announcer: "" the played game's, q3 Quake III Arena's voice
   std::string awards;      // cr_awards: "" the played game's, q3 Quake III Arena's awards
   std::string bots;        // cr_bots: "" the played game's own bots, q3 Quake III Arena's as guests
@@ -89,11 +90,12 @@ struct RemixSettings {
 };
 
 // The parts the remix swaps, as the window compares them: cr_items, cr_models, cr_physics,
-// cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_announcer, cr_awards, cr_bots.
-using RemixParts = std::array<std::string, 10>;
+// cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_crosshair, cr_announcer, cr_awards, cr_bots.
+using RemixParts = std::array<std::string, 11>;
 inline RemixParts remix_parts(const RemixSettings& s) {
-  return {s.items,    s.models, s.physics,   s.sounds, s.over_mods ? "1" : "0",
-          s.monsters, s.menu,   s.announcer, s.awards, s.bots};
+  return {s.items,    s.models, s.physics,   s.sounds,    s.over_mods ? "1" : "0",
+          s.monsters, s.menu,   s.crosshair, s.announcer, s.awards,
+          s.bots};
 }
 
 // A remix setting changed while a map is played waits for the next map: the HUD and the held
@@ -102,7 +104,8 @@ inline RemixParts remix_parts(const RemixSettings& s) {
 inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play && !map_asked; }
 
 // `cr_enabled`, `cr_items`, `cr_models`, `cr_physics`, `cr_sounds`, `cr_announcer`, `cr_awards`,
-// `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_expansions` and the balance's, writing `out`.
+// `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_crosshair`, `cr_expansions` and the balance's,
+// writing `out`.
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out);
 
 // A classic game the window knows: its content profile id, its install and its edition.
@@ -200,6 +203,9 @@ struct RemixFiles {
   // The games whose menu pictures and glyph sheet (both `cr_menu`'s) the window draws
   // (client/remix_pictures.hpp, `heard_game`'s rule): "" while off.
   std::string_view menu, charset;
+  // The game whose crosshair marks the window draws in the played game's place (`cr_crosshair`,
+  // client/remix_pictures.hpp, `heard_game`'s rule): "" while off.
+  std::string_view crosshair;
   // The game whose announcer speaks (`cr_announcer`, `voice_game`) and whose awards a match gives
   // (`cr_awards`): "" while off or the played game's own.
   std::string_view voice, awards;

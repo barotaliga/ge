@@ -121,6 +121,8 @@ class Menu {
   Page& top();
   const Page& top() const;
   const std::vector<std::string>& stack() const { return stack_; }
+  // Every page, in the order added (a game's page filler walks them).
+  std::deque<Page>& pages() { return pages_; }
   bool at_root() const { return stack_.size() <= 1; }
 
   // Opens `id` over the page up (a press on an item that `opens` does this).

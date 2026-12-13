@@ -7,11 +7,18 @@
 // the played game's: only how they are drawn changes. (`RemixFiles::charset` is kept apart from
 // `menu` so the letters may one day be named on their own; today it is always the menu's.)
 //
+// THE CROSSHAIR'S GAME: `cr_crosshair` names the game whose crosshair marks are drawn in the played
+// game's place, read from the remix's files through that game's adapter (`crosshairs`): Quake's
+// '+', Quake II's three pictures, Quake III Arena's ten. Each keeps its own size and colours; the
+// played game's settings pick the mark (its own `crosshair` number, wrapping round the other's
+// count), size, tint and place it as they do its own.
+//
 // A glyph sheet taken from a set at another density (one enhanced, `scr_upscale`, the other not)
 // is scaled to the set's when it divides it, else the set keeps its own letters.
 //
 // ge:summary Classic remix's cr_menu: another game's menu pictures and its letters
 // ge:keywords remix classic-remix cr_menu letters menu-style glyph-sheet conchars pictures
+// ge:keywords cr_crosshair remixed_crosshair crosshair-marks
 // ge:skill ui classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
@@ -26,6 +33,13 @@ namespace shooters_edge::client {
 // `remix.charset` name another game.
 ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remix, bool enhance,
                                  const GameAdapter& played);
+
+// `pics.crosshair` (and the status bar art's own mark) from the game `remix.crosshair` names;
+// false, and `pics.crosshair` empty, when it names none other than the played game or that game's
+// files hold no marks.
+bool remixed_crosshair(const RemixFiles& remix, ClassicPictures& pics);
+// The same from `files` for the game `game`, whoever plays: false when its files hold no marks.
+bool take_crosshair(const SearchPath& files, std::string_view game, ClassicPictures& pics);
 
 // `into`'s glyph sheet (a set at `density`) as `sheet` (from a set at `from`), scaled to the
 // density; false (and `into` kept) when the sheet is empty or its density does not divide it.

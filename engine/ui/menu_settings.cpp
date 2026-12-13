@@ -119,6 +119,16 @@ std::string route_line(SettingRoute route, std::string_view name, std::string_vi
 
 }  // namespace
 
+bool swap_to_tab(Menu& menu, std::string_view row_id) {
+  if (!row_id.starts_with("tab:")) return false;
+  const std::string_view target = row_id.substr(4);
+  if (menu.top().id == target || !menu.page(target)) return false;
+  menu.close();
+  menu.open(target);
+  menu.focus(row_id);
+  return true;
+}
+
 std::string_view setting_of(const SettingRow& row) {
   const bool through_needs = row.bit >= 0 || row.kind == ItemKind::text;
   return through_needs ? row.needs : row.id;
@@ -408,9 +418,7 @@ struct SettingsMenu::Ops {
       const std::string_view target = std::string_view(row.id).substr(4);
       if (menu_.top().id == target || !menu_.page(target)) return;
       flush_page(menu_.top().id);
-      menu_.close();
-      menu_.open(target);
-      menu_.focus(row.id);
+      swap_to_tab(menu_, row.id);
       page_opened(target);
       return;
     }
