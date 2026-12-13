@@ -535,6 +535,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.map = &map;
   frame.look = &r.look;
   frame.picture = w.picture;
+  frame.classic = materials_classic(w);
   frame.eye = &from;
   frame.through = w.looks_through ? &w.through.eye : nullptr;
   const ThingsDrawn drawn = r.things->frame(frame);
@@ -617,6 +618,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     frame.map = &map;
     frame.look = &r.look;
     frame.picture = w.picture;
+    frame.classic = materials_classic(w);
     frame.eye = &eye;
     frame.through = looks ? &through.eye : nullptr;
     const ThingsDrawn drawn = r.things->frame(frame);

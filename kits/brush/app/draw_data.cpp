@@ -25,6 +25,7 @@
 #include "brush/srgb.hpp"
 #include "brush/survey.hpp"
 #include "core/libm/libm.hpp"
+#include "prof/zones.hpp"
 
 namespace ge::brush::app {
 
@@ -265,6 +266,8 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   const std::span<const uint8_t> file = pack_file(pack, path);
   if (file.empty()) return fail(error, "the pack has no " + std::string(path));
   if (palette.size() < 768) return fail(error, "the palette is not 768 bytes");
+  ge::prof::ZoneParts part;
+  part.begin(ge::prof::zone_id("load.read.scene.bsp"));
   if (!read_bsp(file, &s.map, error, read)) return false;
   if (!lit.empty()) {
     std::string why;
@@ -273,13 +276,17 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   const Map& m = s.map;
 
   detail::draw_data::Loading L(s, source);
+  part.begin(ge::prof::zone_id("load.read.scene.textures"));
   detail::draw_data::place_textures(L, file, palette);
+  part.begin(ge::prof::zone_id("load.read.scene.lightmaps"));
   detail::draw_data::place_lightmaps(L);
+  part.begin(ge::prof::zone_id("load.read.scene.lay"));
   detail::draw_data::lay_frames(L);
   detail::draw_data::lay_vertices(L);
   detail::draw_data::group_pools(L);
   detail::draw_data::merge_panels(L);
 
+  part.begin(ge::prof::zone_id("load.read.scene.lights"));
   // ── The start, and the lights (brush/lights.hpp reads them) ──
   for (const Entity& e : m.entities) {
     double o[3];

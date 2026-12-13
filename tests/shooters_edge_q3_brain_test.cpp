@@ -11,6 +11,7 @@
 // ge:keywords opening-weapon held-items bot-chat easy-name flag-plan team-tasks last-order
 // ge:keywords map-script crusher-button trap-floor bot_report loaddefered bot_pause
 // ge:skill bots shooter
+#include <array>
 #include <memory>
 #include <set>
 #include <span>
@@ -22,6 +23,7 @@
 #include "check.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
@@ -590,4 +592,106 @@ TEST(a_patrol_walks_its_stops_back_and_forth_or_round_in_a_loop) {
   sv::Q3BotGoal goal;
   CHECK(sv::q3_brain_patrol_goal(br, m, goal) == sv::Q3TaskGoal::items);
   CHECK(m.task.task == sv::Q3Task::none);
+}
+
+// Team Arena's voice: a mate's voice order heard (never an enemy's, never in the base game), the
+// sound that goes with a line it says, and the wish to attack or defend on taking up a held item
+// or a persistent power.
+TEST(team_arenas_bots_hear_and_speak_voice_lines_and_wish_to_attack_or_defend) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  auto game = std::make_unique<sv::Q3Game>();
+  br.game = game.get();
+  game->set.game_type = gc::kQ3GameObelisk;
+  const std::array<std::pair<const char*, int32_t>, 3> players{
+      {{"Sarge", gc::kQ3TeamRed}, {"Doom", gc::kQ3TeamRed}, {"Xaero", gc::kQ3TeamBlue}}};
+  for (size_t n = 0; n < players.size(); ++n) {
+    game->clients[n].pers.name = players[n].first;
+    game->clients[n].pers.connected = sv::Q3Connected::yes;
+    game->clients[n].sess.team = players[n].second;
+  }
+  br.lib.lib = std::make_unique<sv::Q3BotLib>(sv::q3_bot_lib(*br.lib.aas, br.lib.settings));
+  if (br.lib.lib->hands.empty()) br.lib.lib->hands.resize(1);
+  std::vector<std::string> said;
+  br.lib.command = [&said](int32_t, const std::string& line) { said.push_back(line); };
+  m.client = 0;
+  // The base game: deaf and dumb to voice.
+  sv::q3_brain_hear_voice(br, m, "0 1 5 wantonoffense");
+  sv::q3_brain_voice_line(br, m, "defend_start", 1, -1);
+  CHECK(said.empty() && br.likes[1].second == 0);
+  game->set.team_arena = true;
+  sv::q3_brain_hear_voice(br, m, "0 2 5 wantonoffense");  // the enemy's
+  CHECK(said.empty() && br.likes[2].second == 0);
+  sv::q3_brain_hear_voice(br, m, "0 1 5 wantonoffense");
+  CHECK(br.likes[1].first == "Doom" && br.likes[1].second == 2);
+  CHECK((said == std::vector<std::string>{"votell 1 yes"}));
+  CHECK((br.lib.lib->hands[0].actions & sv::q3act::kAffirmative) != 0);
+  sv::q3_brain_hear_voice(br, m, "1 1 6 wantondefense");
+  CHECK(br.likes[1].second == 1);
+  sv::q3_brain_hear_voice(br, m, "1 1 5 startleader");
+  CHECK(m.leader == "Doom");
+  sv::q3_brain_hear_voice(br, m, "1 1 5 stopleader");
+  CHECK(m.leader.empty() && (br.not_leading & 2u) != 0);
+  said.clear();
+  sv::q3_brain_set_task(br, m, sv::Q3Task::defend, 1, true, 600);
+  m.last_order = m.task;
+  sv::q3_brain_hear_voice(br, m, "0 1 5 patrol");
+  CHECK(m.task.task == sv::Q3Task::none && m.last_order.task == sv::Q3Task::none);
+  CHECK((said == std::vector<std::string>{"vosay_team onpatrol"}));
+  // A line it says brings its sound: to the team, or to the one it tells.
+  said.clear();
+  sv::q3_brain_voice_line(br, m, "defend_start", 1, -1);
+  sv::q3_brain_voice_line(br, m, "camp_arrive", 2, 1);
+  sv::q3_brain_voice_line(br, m, "camp_arrive", 2, 0);  // its own order: only heard
+  sv::q3_brain_voice_line(br, m, "kill_start", 2, 1);
+  CHECK((said == std::vector<std::string>{"vosay_team ondefense", "votell 1 inposition"}));
+  // The wish: the blast taken up, attack (no bot leads: it keeps the wish and tells the team); the
+  // doubler, defend.
+  said.clear();
+  m.ps.stats[gc::kQ3StatHoldable] = gc::q3_find_item("holdable_kamikaze", true);
+  sv::q3_brain_power_wish(br, m);
+  CHECK(br.likes[0].second == 2);
+  CHECK((said == std::vector<std::string>{"vsay_team wantonoffense"}));
+  sv::q3_brain_power_wish(br, m);  // still held: nothing more
+  CHECK(said.size() == 1);
+  m.ps.stats[gc::kQ3StatHoldable] = 0;
+  m.ps.stats[gc::kQ3StatPersistent] = gc::q3_find_item("item_doubler", true);
+  sv::q3_brain_power_wish(br, m);
+  CHECK(br.likes[0].second == 1);
+  CHECK(said.size() == 2 && said[1] == "vsay_team wantondefense");
+}
+
+// Team Arena's detours: a task toward the enemy's base picks one of the spots before it; the goal
+// is the spot until it is reached; a task elsewhere has none.
+TEST(a_team_arena_bot_takes_a_detour_on_its_way_to_the_enemys_base) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  auto game = std::make_unique<sv::Q3Game>();
+  br.game = game.get();
+  game->set.game_type = gc::kQ3GameOneFlag;
+  game->set.team_arena = true;
+  game->clients[0].sess.team = gc::kQ3TeamRed;
+  m.client = 0;
+  br.detours[1] = {{7, {100, 0, 0}, 50, 60, 10}, {8, {200, 0, 0}, 50, 60, 10}};
+  sv::q3_brain_set_task(br, m, sv::Q3Task::get_flag, -1, false, 60);
+  const int32_t spot = m.task.detour.area;
+  CHECK(spot == 7 || spot == 8);
+  sv::Q3BotGoal goal;
+  goal.area = 3;
+  CHECK(sv::q3_brain_detour(br, m, sv::Q3TaskGoal::go, goal) == sv::Q3TaskGoal::go);
+  CHECK(goal.area == spot);
+  goal.area = 3;
+  CHECK(sv::q3_brain_detour(br, m, sv::Q3TaskGoal::stay, goal) == sv::Q3TaskGoal::stay);
+  CHECK(goal.area == 3);
+  m.task.detour_reached_at = 1;
+  CHECK(sv::q3_brain_detour(br, m, sv::Q3TaskGoal::go, goal) == sv::Q3TaskGoal::go);
+  CHECK(goal.area == 3);
+  sv::q3_brain_set_task(br, m, sv::Q3Task::defend, -1, false, 60);
+  CHECK(m.task.detour.area == 0);
+  sv::q3_brain_set_task(br, m, sv::Q3Task::rush_base, -1, false, 60);
+  CHECK(m.task.detour.area != 0);
+  sv::q3_brain_skip_detour_unless_at_base(br, m);  // no flag known at the enemy's base
+  CHECK(m.task.detour.area == 0);
 }

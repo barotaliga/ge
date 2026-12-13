@@ -71,6 +71,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/client/q3_gibs.hpp"
 #include "shooters_edge/q3/client/q3_marks.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
@@ -225,6 +226,7 @@ class Q3EffectMeshes {
   void line(Draw& d, const Q3SceneLine& line, bool begins);
 
   ge::classic::Q3FxSwitches on_;  // the player's, as the frame being added has them
+  Q3SharedFx shared_;             // what the shared effects draw in place of ours this frame
   Q3Thing bullet_, ring_, teleport_, crackle_;
   bool has_bullet_ = false, has_ring_ = false, has_teleport_ = false, has_crackle_ = false;
   struct Materials {

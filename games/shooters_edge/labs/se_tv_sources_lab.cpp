@@ -19,6 +19,9 @@
 // ge:keywords lab se-tv-sources tv demo-source archive-org github dzip zip range playlist cache
 // ge:skill replay net labs
 // ge:test tests/shooters_edge_tv_demo_source_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -455,3 +458,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

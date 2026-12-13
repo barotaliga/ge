@@ -124,6 +124,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       // The classic look draws no cloud: its noise is filled once the bake thread has made it
       // (render/bakes.hpp), or on the first frame that reads it (draw_world), not waited for here.
       f.skypass.noise_later = f.modern_later;
+      f.skypass.faces_later = f.modern_later;  // nor its stars and moons (create_sky_faces)
       gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
     }
     {
@@ -172,7 +173,8 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.effects.particles");
       gr::create_particles(d, f.pipelines, f.particles, f.layout, ps);
     }
-    {
+    f.explosions_later = f.modern_later;  // made by the first frame with a fireball to draw
+    if (!f.explosions_later) {
       GE_ZONE("load.effects.explosions");
       gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
     }

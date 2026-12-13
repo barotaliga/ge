@@ -14,6 +14,9 @@
 // ge:keywords exit tracks real-maps
 // ge:skill shooter bots labs
 // ge:test tests/shooters_edge_companion_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -310,3 +313,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

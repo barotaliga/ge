@@ -180,7 +180,10 @@ void rush(Q3Brains& br, Q3Mind& m) {
 
 void one_flag_goals(Q3Brains& br, Q3Mind& m) {
   const float now = now_of(br);
-  if (q3_brain_carrying_one_flag(br, m)) return rush(br, m);
+  if (q3_brain_carrying_one_flag(br, m)) {
+    if (m.task.task != Q3Task::rush_base) q3_brain_voice(br, m, -1, "ihaveflag", false);
+    return rush(br, m);
+  }
   if (m.task.task == Q3Task::accompany && !m.task.ordered) {
     const Q3BotEntity* e = q3_brain_entity(br, m.task.mate);
     if (e == nullptr || !q3_brain_carries_flag(*e)) m.task.task = Q3Task::none;

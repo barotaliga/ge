@@ -11,6 +11,8 @@
 // ge:keywords lab se-remix-items cr_items armour health ammo q1-body q2-body real-items reskin
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_remix_bodies_test.cpp
+// A build without the games it compares has no such lab (Quake's and Quake II's items; SE_GAMES).
+#if SE_BUILT_Q1 && SE_BUILT_Q2
 #include <string>
 #include <vector>
 
@@ -161,3 +163,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1 && SE_BUILT_Q2

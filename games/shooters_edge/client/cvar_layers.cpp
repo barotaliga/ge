@@ -176,6 +176,8 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
   }
   if (b.controls != nullptr)  // m_accel counts a millisecond unless the game reads it otherwise
     b.controls->mouse.rule = ge::shooter::AccelRule::per_ms;
+  if (b.controls != nullptr)  // a key held at a read moves whole, unless the game counts parts
+    b.controls->held_parts = false;
   GameBindings bound = b;
   // Every other game's own screen settings, and the rules' view, back to their defaults: the
   // loaded game's own (if it has them) are bound again below.

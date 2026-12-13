@@ -10,6 +10,9 @@
 // ge:keywords lab se-bots fighters deathmatch frags deaths modes items baseline-mod arena
 // ge:skill shooter bots labs
 // ge:test tests/shooters_edge_fight_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -324,3 +327,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1
