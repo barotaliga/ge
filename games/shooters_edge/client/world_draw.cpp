@@ -573,9 +573,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       (wants_metalfx(f) != f.metalfx_on && (f.metalfx_on || !f.metalfx_said)))
     make_targets(d, f);
   const bool upscale = f.scale < 1;
-  // The world's motion target is read only by a temporal resolve, an upscale and the reflections:
-  // the classic look at full size reads none of them, so its world passes leave it unwritten.
+  // The motion target is read only by a temporal resolve, an upscale and the reflections: the
+  // classic look at full size reads none of them, so its world passes leave it unwritten.
   o.motion_read = o.mode != ba::Mode::classic || upscale || o.reflections > 0;
+  // The engine's passes over the frame (the models, the sprites, the particles, the sky, the
+  // weapon) leave it unwritten on the same frames.
+  f.targets.motion_read = o.motion_read;
   // TAA-U: this frame's sub-pixel jitter, and a cut (a teleport, a respawn, a jump of the view)
   // starts its history over so nothing of the last place is smeared over the new.
   double jitter[2] = {0, 0};
