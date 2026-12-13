@@ -6,6 +6,7 @@
 // ge:skill ui testing
 #include "ui/menu_controls.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
