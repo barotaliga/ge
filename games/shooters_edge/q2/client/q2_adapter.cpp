@@ -87,7 +87,7 @@ constexpr int kPrinted = 5;
 //
 // ENHANCED (`scr_upscale`): each picture is classic-enhance's upscaled copy from the packs' cache
 // (`pics/<name>`, its pictures stage), at the glyph sheet's density; one the cache lacks is the
-// pack's scaled up nearest to the same density, as Quake's are (menu/classic_art.cpp).
+// pack's scaled up nearest to the same density, as Quake's are (q1/menu/q1_menu_art.cpp).
 ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhance,
                          const std::filesystem::path& cache_root) {
   ClassicPictures out;

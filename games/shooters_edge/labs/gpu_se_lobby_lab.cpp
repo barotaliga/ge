@@ -37,6 +37,7 @@
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/lobby_screen.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
@@ -90,7 +91,7 @@ void run(gl::Lab& lab) {
   };
   std::vector<Look> looks;
   {
-    const auto fixture = sm::fixture_files();
+    const auto fixture = sm::q1_menu_fixture_files();
     Look f{"classic", {}};
     const sm::FindFile find = [&fixture](std::string_view p,
                                          std::vector<uint8_t>&) -> std::span<const uint8_t> {
@@ -98,9 +99,10 @@ void run(gl::Lab& lab) {
       return it == fixture.end() ? std::span<const uint8_t>{}
                                  : std::span<const uint8_t>(it->second);
     };
-    if (!sm::load_classic_art(find, &f.art, &error)) {
-      lab.fail("the fixture's menu pictures did not load: " + error,
-               "check fixture_files in games/shooters_edge/menu/classic_art.cpp. Skill: ui.");
+    if (!sm::load_q1_menu_art(find, &f.art, &error)) {
+      lab.fail(
+          "the fixture's menu pictures did not load: " + error,
+          "check q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp. Skill: ui.");
       return;
     }
     looks.push_back(std::move(f));
@@ -116,7 +118,7 @@ void run(gl::Lab& lab) {
     };
     if (!ge::classicenhance::open_source(lab.arg("pack"), &src, &error) ||
         !ge::vfs::read_pak(src.pack, &src_dir, &error) ||
-        !sm::load_classic_art(find, &p.art, &error))
+        !sm::load_q1_menu_art(find, &p.art, &error))
       lab.fail("the pack's menu pictures did not load: " + error,
                "give --pack the release zip, an installed folder or its pak0.pak. Skill: ui.");
     else

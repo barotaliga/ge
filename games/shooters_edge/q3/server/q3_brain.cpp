@@ -321,7 +321,8 @@ bool ready(Q3Brains& br, Q3Server& s) {
     }
   }
   if (br.map_start == s.starts) return br.map_ok;
-  const bool same_map = br.map_start != 0 && br.lib.loaded && br.lib.lib &&
+  const bool later = br.map_start != 0;
+  const bool same_map = later && br.lib.loaded && br.lib.lib &&
                         s.game.set.map_name == q3_bot_setting(br.lib.settings, "mapname");
   br.map_start = s.starts;
   q3_brain_wear(br);
@@ -339,6 +340,16 @@ bool ready(Q3Brains& br, Q3Server& s) {
     if (m) {
       q3_brain_reset(*m);
       m->setup_count = 4;
+      // A later start: the bot begins it with no task, check point or mate led; a restart of the
+      // same map keeps the last order it was given (taken up again once it decides), a new map
+      // forgets it with everything else of the old map's.
+      if (later) {
+        const Q3TaskState kept = same_map ? m->last_order : Q3TaskState{};
+        m->task = {};
+        m->lead = {};
+        m->checkpoints.clear();
+        m->last_order = kept;
+      }
     }
   return br.map_ok;
 }

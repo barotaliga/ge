@@ -322,3 +322,27 @@ TEST(the_wheel_scrolls_the_open_console_and_ctrl_home_and_end_jump) {
   ui::feed_console(c, v, q, keys);
   CHECK(v.scroll() == 0);
 }
+
+TEST(a_tap_shorter_than_a_frame_keeps_its_length) {
+  console::Console c;
+  console::ConsoleView v(c);
+  ui::ConsoleKeys keys;
+  c.add_button("attack", "fire");
+  c.execute("bind w +attack");
+  input::Queue q;
+  // Down at 1.000 ms and up at 1.002 ms on the backend's clock, read at 9 ms: both edges in one
+  // frame, 2 µs apart, put on the console's clock by their ages.
+  q.push(input::key_event(1'000'000, 1, kW, true));
+  q.push(input::key_event(1'002'000, 1, kW, false));
+  q.read_ns = 9'000'000;
+  const int64_t before = console::steady_now_ns();
+  ui::feed_console(c, v, q, keys);
+  const console::Button* b = c.button("attack");
+  CHECK(b != nullptr);
+  if (b == nullptr) return;
+  CHECK(!b->down());
+  CHECK(b->down_at_ns <= before - 8'000'000 + 1'000'000);  // put 8 ms back, not at the frame
+  CHECK(b->held_ns == 2'000);
+  // A queue that does not say when it was read gives "now".
+  CHECK(ui::console_time(input::Queue{}, input::key_event(5, 1, kW, true)) == 0);
+}

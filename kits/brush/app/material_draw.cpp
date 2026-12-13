@@ -584,6 +584,10 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
                                   vertex_room * sizeof(SceneVertex), wgpu::BufferUsage::Vertex);
   d.own_indices = r::make_buffer(device, "material.own.indices", index_room * sizeof(uint32_t),
                                  wgpu::BufferUsage::Index);
+  create_material_lines(device, pipelines, d.lines, d.over ? d.over_made.colour : d.colour.format,
+                        d.over ? d.over_made.depth : kDepth);
+  create_material_sheet(device, pipelines, d.sheet, d.over ? d.over_made.colour : d.colour.format,
+                        d.over ? d.over_made.depth : kDepth, d.pair_layout);
 }
 
 namespace detail::material_draw {
@@ -622,6 +626,14 @@ void encode_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& 
     pass.SetBindGroup(1, pair_group(device, d, call.first_picture, call.second_picture));
     pass.DrawIndexed(call.count, 1, call.first, 0, uint32_t(i));
   }
+  // The frame shown as it is made, over all of its own.
+  if (frame != 0 || to != d.calls.size()) return;
+  encode_material_lines(d.lines, pipelines, pass);
+  // And every picture as a sheet in its place.
+  if (d.sheet.count == 0) return;
+  encode_material_sheet(d.sheet, pipelines, pass, [&](uint32_t picture) -> const wgpu::BindGroup& {
+    return pair_group(device, d, picture, picture);
+  });
 }
 
 }  // namespace detail::material_draw

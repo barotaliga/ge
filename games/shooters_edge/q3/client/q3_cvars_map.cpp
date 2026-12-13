@@ -4,7 +4,8 @@
 //
 // ge:summary Quake III Arena's map picture settings: r_znear, r_novis, r_drawworld, overbright...
 // ge:keywords q3 add_q3_map_cvars r_znear r_novis r_nocull r_lockpvs r_drawworld r_nocurves
-// ge:keywords r_showcluster r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror
+// ge:keywords r_showcluster r_showtris r_shownormals r_measureoverdraw r_showimages
+// ge:keywords r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror
 // ge:skill console render
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars_internal.hpp"
@@ -36,6 +37,17 @@ void add_q3_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
       {"r_showcluster", "0", "Says which part of the level you stand in each time it changes.",
        "0: off (the default); 1: the cluster and area said", "r_lockpvs",
        &ge::classic::Q3FxSwitches::show_cluster, con::kCheat},
+      {"r_showtris", "0", "Draws the edges of every triangle in the picture over it.",
+       "0: off (the default); 1: white edges, never hidden by a wall", "r_shownormals",
+       &ge::classic::Q3FxSwitches::show_tris, con::kCheat},
+      {"r_shownormals", "0",
+       "Draws a short line from each corner of what is drawn, the way it faces.",
+       "0: off (the default); 1: white lines, never hidden by a wall", "r_showtris",
+       &ge::classic::Q3FxSwitches::show_normals, con::kCheat},
+      {"r_measureOverdraw", "0",
+       "Says once a second how many times each pixel of the picture was painted, on average.",
+       "0: off (the default); 1: said in the console", "r_speeds r_showtris",
+       &ge::classic::Q3FxSwitches::measure_overdraw, con::kCheat},
       {"r_inGameVideo", "1", "Plays the films on the level's screens.",
        "1: played (the default); 0: each holds its first picture", "cinematic",
        &ge::classic::Q3FxSwitches::wall_films, con::kArchive}};
@@ -48,6 +60,17 @@ void add_q3_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
             .related = s.related},
            &(on.*s.field));
   }
+  v.bind({.name = "r_showImages",
+          .fallback = "0",
+          .help = "Shows every picture the level's frame has loaded, laid out as a sheet in place "
+                  "of the view.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "0: off (the default); 1: each in a cell of the same size; 2: each by its "
+                    "own size",
+          .related = "r_showtris"},
+         &on.show_images);
   v.bind({.name = "r_znear",
           .fallback = "4",
           .flags = con::kCheat,

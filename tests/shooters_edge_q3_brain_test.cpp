@@ -549,3 +549,45 @@ TEST(the_bots_settings_are_there_to_type) {
 }
 
 }  // namespace
+
+// A patrol walks its stops back and forth, or round to the first one when it loops; time up, it
+// stops patrolling.
+TEST(a_patrol_walks_its_stops_back_and_forth_or_round_in_a_loop) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  br.lib.lib = std::make_unique<sv::Q3BotLib>(sv::q3_bot_lib(*br.lib.aas, br.lib.settings));
+  if (br.lib.lib->hands.empty()) br.lib.lib->hands.resize(1);
+  m.client = 0;
+  m.task.task = sv::Q3Task::patrol;
+  m.task.until = 1000;
+  m.task.asker = -1;
+  for (const char* name : {"a", "b", "c"}) {
+    sv::Q3Waypoint stop;
+    stop.name = name;
+    stop.goal.origin = {static_cast<float>(100 * m.task.patrol.size()), 0, 0};
+    stop.goal.mins = {-8, -8, -8};
+    stop.goal.maxs = {8, 8, 8};
+    m.task.patrol.push_back(stop);
+  }
+  // Standing on each stop it walks to in turn: the stops it heads for next.
+  const auto walk = [&](int steps) {
+    std::string went;
+    for (int i = 0; i < steps; ++i) {
+      m.origin = m.task.patrol[m.task.patrol_at].goal.origin;
+      sv::Q3BotGoal goal;
+      CHECK(sv::q3_brain_patrol_goal(br, m, goal) == sv::Q3TaskGoal::go);
+      went += m.task.patrol[m.task.patrol_at].name;
+    }
+    return went;
+  };
+  CHECK(walk(6) == "bcbabc");
+  m.task.patrol_at = 0;
+  m.task.patrol_back = false;
+  m.task.patrol_loop = true;
+  CHECK(walk(5) == "bcabc");
+  m.task.until = -1;
+  sv::Q3BotGoal goal;
+  CHECK(sv::q3_brain_patrol_goal(br, m, goal) == sv::Q3TaskGoal::items);
+  CHECK(m.task.task == sv::Q3Task::none);
+}

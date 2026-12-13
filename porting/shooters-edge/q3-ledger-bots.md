@@ -57,7 +57,7 @@ done 7, missing 9, not-taken 21
 | `cvar.g_spskill` | `g_spSkill 2` | Skill of fill bots and the ladder's bots; held to 1..5 when the arena's bots are spawned | done | games/shooters_edge/q3/server/q3_server_settings.cpp, q3_bot_fill.cpp `q3_ladder_skill` |
 | `cvar.g_botsfile` | `g_botsFile ""` (init, read-only) | A bot list read instead of scripts/bots.txt (plus every scripts/*.bot) | done | games/shooters_edge/q3/server/q3_bot_roster.cpp, q3_server_settings.cpp |
 | `cvar.g_arenasfile` | `g_arenasFile ""` (init, read-only) | An arena list read instead of scripts/arenas.txt (plus every scripts/*.arena) | done | games/shooters_edge/q3/server/q3_arenas.cpp |
-| `cvar.botsession` | `botsession<N>` (written by the game) | Each bot's last ordered task kept across a map restart in a cvar | missing | rank 3: our minds keep `last_order` in memory only; verify: whether a map restart or `map_restart` keeps a bot's order |
+| `cvar.botsession` | `botsession<N>` (written by the game) | Each bot's last ordered task kept across a map restart in a cvar | done | `games/shooters_edge/q3/server/q3_brain.cpp` (`ready`): the minds live through a restart, so the last order is kept in memory, not in a cvar: a restart of the same map starts each bot with no task, check point or mate led but its last order (taken up again where the original takes it up: the flag and Team Arena games); a new map forgets it too (checked in se-q3-brain: patrol order kept through a restart) |
 
 ## Bot library settings (libvars)
 
@@ -225,10 +225,10 @@ done 12, missing 2, not-taken 0
 | `task.returnflag` | returning the flag | Goes to the enemy base for its own flag | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp (`return_flag`) |
 | `task.camp` | camping (own choice) | A camper with a rocket launcher, railgun or BFG and ten rounds goes to the nearest camp spot within 1.5 s and waits 2 to 5 minutes (forever above 0.99) | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp (`camp`) |
 | `task.camporder` | camping (ordered) | Waits here, there or at a named place until the time runs out or water covers its eyes | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp (`camp_order`) |
-| `task.patrol` | patrolling | Walks round a list of named check points, back and forth or in a loop | missing | rank 3: ours has no patrol task (docs/goals/M83b.md: patrols stay open) |
+| `task.patrol` | patrolling | Walks round a list of named check points, back and forth or in a loop | done | `games/shooters_edge/q3/server/q3_brain_patrol.cpp` (`q3_brain_patrol_goal`): stop to stop for ten minutes or the ordered time, back and forth; round to the first stop when the order says loop (tests/shooters_edge_q3_brain_test.cpp; checked in se-q3-brain on q3dm17) |
 | `task.getitem` | getting an item | Fetches one item; done when picked up or seen gone | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp (`get_item`) |
 | `task.kill` | killing someone | Roams until it has killed the named enemy | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp (`kill`) |
-| `task.leadtheway` | leading the way | Leads a team mate: waits for him when he falls behind, says "follow me", stops after a while | missing | rank 3: ours never leads (docs/goals/M83b.md: leading the way stays open) |
+| `task.leadtheway` | leading the way | Leads a team mate: waits for him when he falls behind, says "follow me", stops after a while | done | `games/shooters_edge/q3/server/q3_brain_patrol.cpp` (`q3_brain_lead`): ten minutes beside its task; back for the mate unseen a second (till within 100 units or 2 s), waits looking at him past 500 units, followme at start and at most every 20 s, lead_stop at the end (checked in se-q3-brain) |
 | `task.last_order` | the last order taken up again | When its own choice ends, the last order it was given (unless older than its time) is taken up again | done | games/shooters_edge/q3/server/q3_brain_mind.hpp (`last_order`), q3_brain_tasks.cpp |
 | `task.refuse` | refusing an order | Told to do something but its own choice overrides: shakes its head | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp |
 
@@ -242,7 +242,7 @@ done 27, missing 7, not-taken 0
 | `order.accompany` | follow me / accompany <mate> | Takes the keep-near task, kept as the last order | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.defendkeyarea` | defend <place> | Defends a named place or item | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.camp` | camp here / there / at <place> | Ordered camping | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
-| `order.patrol` | patrol from <a> to <b> ... | Patrol between named places, reversing or looping | missing | rank 3: no such order is matched (no patrol task) |
+| `order.patrol` | patrol from <a> to <b> ... | Patrol between named places, reversing or looping | done | `games/shooters_edge/q3/server/q3_brain_patrol.cpp` (`hear_patrol`): the stops read through MTCONTEXT_PATROLKEYAREA (items, places or check points); "what do you say?" when unread, "I need more key points to patrol" under two; remembered as the last order |
 | `order.getflag` | get the flag | Takes the enemy flag (flag games only) | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.rushbase` | rush to base | Rush home (flag games) | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.returnflag` | return the flag | Fetch its own flag back (flag games) | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
@@ -252,10 +252,10 @@ done 27, missing 7, not-taken 0
 | `order.joinsubteam` | join squad <name> | Joins a named squad; orders to the squad then reach it | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.leavesubteam` | leave squad | Leaves its squad | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.whichteam` | which squad are you in | Answers its squad, or that it is in none | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
-| `order.checkpoint` | checkpoint <name> is at <x y z> | Remembers a named check point (for patrols); confirms or calls it invalid | missing | rank 3: not matched; no "checkpoint" lines |
-| `order.createnewformation` | create a formation | Says on team chat that the part of its brain to create formations has been damaged | missing | rank 3: not matched; ours says nothing |
-| `order.formationposition` | your position in the formation | The same damaged-brain line | missing | rank 3: not matched |
-| `order.formationspace` | keep N meters/feet apart | Sets the distance it keeps when accompanying (48 to 500 units, else 100) | missing | rank 3: ours keeps a fixed distance (q3_brain_tasks.cpp `keep_from`) |
+| `order.checkpoint` | checkpoint <name> is at <x y z> | Remembers a named check point (for patrols); confirms or calls it invalid | done | `games/shooters_edge/q3/server/q3_brain_patrol.cpp` (`hear_checkpoint`): every bot of the team that hears it keeps the named spot (a name again moves it); the one addressed confirms or calls it invalid (no area); orders name it like a place (`goal_named`) |
+| `order.createnewformation` | create a formation | Says on team chat that the part of its brain to create formations has been damaged | done | `games/shooters_edge/q3/server/q3_brain_team.cpp` (`q3_brain_obey`): every bot that hears it says on team chat that the part of its brain to create formations has been damaged (checked in se-q3-brain) |
+| `order.formationposition` | your position in the formation | The same damaged-brain line | done | `games/shooters_edge/q3/server/q3_brain_team.cpp` (`q3_brain_obey`): the same damaged-brain line |
+| `order.formationspace` | keep N meters/feet apart | Sets the distance it keeps when accompanying (48 to 500 units, else 100) | done | `games/shooters_edge/q3/server/q3_brain_team.cpp` (`hear_spacing`): N meters x 32 or N feet x 0.3048 x 32 units kept from the accompanied mate, 100 when under 48 or over 500; the next accompany order brings back 112 (checked in se-q3-brain: 5 m -> 160, 40 ft -> 390) |
 | `order.doformation` | form a formation | Matched and ignored | done | ours ignores it too |
 | `order.dismiss` | dismissed | Drops its task and its last order; says it is dismissed | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.starteamleadership` | I'll be the leader / <name> is the leader | Takes the named player as its leader | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
@@ -264,7 +264,7 @@ done 27, missing 7, not-taken 0
 | `order.whatareyoudoing` | what are you doing | Answers with its task's line (helping, accompanying, defending, getting an item, killing, camping, patrolling, capturing, rushing, returning, else roaming) | done | games/shooters_edge/q3/server/q3_brain_team.cpp (all but patrolling, which ours never does) |
 | `order.whatismycommand` | what should I do | Its leader gives orders again at once | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.whereareyou` | where are you | Answers the nearest visible item as its place, with the team's colour in a flag game ("location", "teamlocation") | done | q3_brain_team.cpp hear_where (MSG_WHEREAREYOU): in a team game the addressed bot tells the asker the nearest item in sight from the list; in a game of bases, teamlocation with red/blue when its routing time to that base is under 0.4 of both (se-q3-brain on q3dm17: Sarge tells Doom 'I'm near the Heavy Armor') |
-| `order.leadtheway` | lead the way / lead <mate> | Starts leading the named mate | missing | rank 3: not matched (no leading) |
+| `order.leadtheway` | lead the way / lead <mate> | Starts leading the named mate | done | `games/shooters_edge/q3/server/q3_brain_patrol.cpp` (`hear_lead`): lead the speaker or a named mate; whois / whereareyou / whereis to the team when it can't |
 | `order.kill` | kill <enemy> | Hunts the named enemy | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.entergame` | <name> entered the game | A newcomer may lead again | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.newleader` | <name> is the new leader | Takes the named team mate as leader | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
@@ -326,9 +326,9 @@ done 29, missing 4, not-taken 0
 | `chat.reply` | replies (rchat) | A heard line, no order, may be answered by the reply book by the reply chance | done | games/shooters_edge/q3/server/q3_brain_chat.cpp |
 | `chat.task_lines` | `help_start`, `accompany_start`, `accompany_stop`, `accompany_arrive`, `accompany_cannotfind`, `defend_start`, `defend_stop`, `getitem_start`, `getitem_notthere`, `getitem_gotit`, `kill_start`, `kill_done`, `camp_start`, `camp_stop`, `camp_arrive`, `captureflag_start`, `returnflag_start` | Said on taking, reaching or ending a team task | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp |
 | `chat.doing_lines` | `helping`, `accompanying`, `defending`, `gettingitem`, `killing`, `camping`, `capturingflag`, `rushingbase`, `returningflag`, `roaming` | Answers to "what are you doing" | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
-| `chat.patrol_lines` | `patrol_start`, `patrol_stop`, `patrolling` | Patrol task lines | missing | rank 3: no patrol task |
-| `chat.checkpoint_lines` | `checkpoint_confirm`, `checkpoint_invalid` | Check point answers | missing | rank 3: no check points |
-| `chat.lead_lines` | `followme`, `lead_stop` | Leading a mate | missing | rank 3: no leading |
+| `chat.patrol_lines` | `patrol_start`, `patrol_stop`, `patrolling` | Patrol task lines | done | `games/shooters_edge/q3/server/q3_brain_patrol.cpp`: patrol_start (the stops joined by " to ") and patrol_stop told to the asker; `patrolling` in the doing and report lines (q3_brain_tasks.cpp, q3_brain_report.cpp) |
+| `chat.checkpoint_lines` | `checkpoint_confirm`, `checkpoint_invalid` | Check point answers | done | `games/shooters_edge/q3/server/q3_brain_patrol.cpp`: checkpoint_confirm (name, x y z) and checkpoint_invalid told to the speaker |
+| `chat.lead_lines` | `followme`, `lead_stop` | Leading a mate | done | `games/shooters_edge/q3/server/q3_brain_patrol.cpp`: followme and lead_stop told to the led mate |
 | `chat.location_lines` | `location`, `teamlocation` | Answer to "where are you" | done | q3_brain_team.cpp hear_where speaks 'location' and 'teamlocation' through tell (the chat file's own lines; base Quake III ships ctflocation, not teamlocation, so near a base it says nothing, as the original) |
 | `chat.team_misc` | `whereareyou`, `whereis`, `whois`, `keepinmind`, `dismissed`, `inteam`, `noteam`, `joinedteam`, `leftteam` | Asking after an unknown or unseen mate, the liking kept, dismissal, squads | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `chat.leader_lines` | `whoisteamleader`, `iamteamleader` | Asking for and taking the lead | done | games/shooters_edge/q3/server/q3_brain_team.cpp |

@@ -203,6 +203,7 @@ void pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* que
     }
   }
   window.pixel_size(in.width_px, in.height_px);
+  if (queue) queue->read_ns = SDL_GetTicksNS();  // the events' clock, for their ages
 }
 
 }  // namespace

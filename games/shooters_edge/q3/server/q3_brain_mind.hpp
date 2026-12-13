@@ -155,6 +155,13 @@ enum class Q3Task : uint8_t {
   kill,         // roams, until it has killed one enemy
   attack_base,  // goes for the enemy's base (its obelisk, or its flag's place in one-flag)
   harvest,      // gathers cubes at the middle obelisk
+  patrol,       // walks round named places, back and forth or in a loop
+};
+
+// A named place a team mate gave: a check point, or one stop of a patrol.
+struct Q3Waypoint {
+  std::string name;
+  Q3BotGoal goal;
 };
 
 struct Q3TaskState {
@@ -172,6 +179,20 @@ struct Q3TaskState {
   float rush_away_until = 0;             // home without its flag there: walking about till then
   float base_away_until = 0;             // attacking a base, harvesting: off the spot till then
   float keep_from = 0;                   // the distance kept to an accompanied mate
+  // Patrolling: the stops in order, the one walked to, round in a loop or back and forth (and
+  // which way it walks now).
+  std::vector<Q3Waypoint> patrol;
+  size_t patrol_at = 0;
+  bool patrol_loop = false, patrol_back = false;
+};
+
+// Leading a team mate the way, beside whatever task it has: whom, until when, when it last saw
+// him, until when it goes back for him, when it last said to follow (the first line waits for
+// `first_say_at`), and his last spot as a goal.
+struct Q3Lead {
+  Q3BotGoal goal;
+  int32_t mate = -1;
+  float until = 0, seen_at = 0, back_until = 0, said_at = 0, first_say_at = 0;
 };
 
 struct Q3Mind {
@@ -186,7 +207,8 @@ struct Q3Mind {
   // The ways it is opening, the last on top, and those it went for lately (entity, given up).
   std::vector<Q3Opener> openers;
   std::vector<std::pair<int32_t, float>> opened;
-  std::vector<int32_t> mines;  // the enemy mines it saw this thought, by entity
+  std::vector<int32_t> mines;           // the enemy mines it saw this thought, by entity
+  std::vector<Q3Waypoint> checkpoints;  // places team mates named for it, the newest first
   // The squad a team mate put it in, and its team's leader by name.
   std::string squad, leader;
   int32_t client = 0;
@@ -237,6 +259,7 @@ struct Q3Mind {
   // asks who leads, takes the lead, gives orders next; how many team mates there were, its own
   // team's carrier, when a flag was last taken.
   Q3TaskState task, last_order;
+  Q3Lead lead;
   float decide_at = 0, roam_until = 0, camped_at = 0;
   float ask_leader_at = 0, lead_at = 0, orders_at = 0, flag_taken_at = 0;
   int32_t mates = 0, carrier = -1;
@@ -501,6 +524,12 @@ enum class Q3TaskGoal : uint8_t { go, stay, items };
 // The goal of the mind's team task (`retreat`: while running off a fight): to `goal`, staying
 // where it is, or the items' goal as usual.
 Q3TaskGoal q3_brain_task_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& goal);
+// Patrolling (q3_brain_patrol.cpp): the stop walked to, the next once there; done when the time
+// is up.
+Q3TaskGoal q3_brain_patrol_goal(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal);
+// Leading a mate the way, beside the task: true when it goes back for him (`out` go, `goal` his
+// spot) or waits for him (`out` stay); false lets the task choose.
+bool q3_brain_lead(Q3Brains& br, Q3Mind& m, Q3TaskGoal& out, Q3BotGoal& goal);
 // A flag game's own choices: the flag carried home, a carrier followed, the flag taken or the
 // base defended; while running off a fight only the first.
 void q3_brain_team_goals(Q3Brains& br, Q3Mind& m, bool retreat);

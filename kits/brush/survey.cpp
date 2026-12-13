@@ -110,9 +110,40 @@ std::vector<std::array<float, 3>> open_spots(const Map& map, float step, size_t 
   return out;
 }
 
+namespace {
+
+// A 46 map's liquid at `p`: its leaves keep no contents, so the liquid is read off the leaf's
+// brushes whose every side has `p` behind (or on) it; lava over slime over water, as 38 orders.
+Cell v46_liquid(const Map& map, const Leaf& leaf, const float p[3]) {
+  int32_t bits = 0;
+  for (uint32_t k = leaf.first_brush; k < leaf.first_brush + leaf.brushes; ++k) {
+    if (k >= map.leaf_brushes.size() || map.leaf_brushes[k] >= map.brushes.size()) break;
+    const Brush& b = map.brushes[map.leaf_brushes[k]];
+    if ((b.contents & 0x38) == 0 || (bits & b.contents) == (b.contents & 0x38)) continue;
+    bool inside = b.sides > 0;
+    for (uint32_t s = b.first_side; inside && s < b.first_side + b.sides; ++s) {
+      if (s >= map.brush_sides.size() || map.brush_sides[s].plane >= map.planes.size()) {
+        inside = false;
+        break;
+      }
+      const Plane& pl = map.planes[map.brush_sides[s].plane];
+      inside = pl.n[0] * p[0] + pl.n[1] * p[1] + pl.n[2] * p[2] - pl.d <= 0.0f;
+    }
+    if (inside) bits |= b.contents & 0x38;
+  }
+  if (bits & 0x8) return Cell::lava;
+  if (bits & 0x10) return Cell::slime;
+  if (bits & 0x20) return Cell::water;
+  return Cell::empty;
+}
+
+}  // namespace
+
 Cell cell_at(const Map& map, const float p[3]) {
   if (map.leaves.empty()) return Cell::empty;
-  return leaf_cell(map, map.leaves[leaf_at(map, p)]);
+  const Leaf& leaf = map.leaves[leaf_at(map, p)];
+  if (map.family != Family::v46 || leaf.solid) return leaf_cell(map, leaf);
+  return v46_liquid(map, leaf, p);
 }
 
 const char* cell_name(Cell c) {
@@ -124,13 +155,6 @@ char cell_char(Cell c) { return ".#~%!^"[int(c)]; }
 
 namespace {
 
-bool touch(const Leaf& a, const Leaf& b) {
-  for (int k = 0; k < 3; ++k) {
-    if (a.maxs[k] < b.mins[k] || b.maxs[k] < a.mins[k]) return false;
-  }
-  return true;
-}
-
 uint32_t root(std::vector<uint32_t>& up, uint32_t i) {
   while (up[i] != i) i = up[i] = up[up[i]];
   return i;
@@ -139,32 +163,72 @@ uint32_t root(std::vector<uint32_t>& up, uint32_t i) {
 }  // namespace
 
 std::vector<LiquidBody> liquid_bodies(const Map& map) {
-  std::vector<uint32_t> wet;
-  std::vector<Cell> kind;
-  for (uint32_t i = 0; i < map.leaves.size(); ++i) {
-    const Cell c = leaf_cell(map, map.leaves[i]);
-    if (c == Cell::water || c == Cell::slime || c == Cell::lava) {
-      wet.push_back(i);
-      kind.push_back(c);
+  // The wet pieces: the liquid leaves; a 46 map's leaves keep no contents and are not split on
+  // its liquids' brushes, so there the pieces are the world's liquid brushes (each one's box off
+  // its axial sides).
+  struct Piece {
+    Cell kind;
+    float mins[3], maxs[3];
+  };
+  std::vector<Piece> wet;
+  if (map.family == Family::v46) {
+    // The world's brushes: those its leaves list.
+    std::vector<uint32_t> world(map.leaf_brushes);
+    std::sort(world.begin(), world.end());
+    world.erase(std::unique(world.begin(), world.end()), world.end());
+    for (const uint32_t i : world) {
+      if (i >= map.brushes.size()) break;
+      const Brush& br = map.brushes[i];
+      const Cell c = (br.contents & 0x8)    ? Cell::lava
+                     : (br.contents & 0x10) ? Cell::slime
+                     : (br.contents & 0x20) ? Cell::water
+                                            : Cell::empty;
+      if (c == Cell::empty) continue;
+      Piece pc{c, {-1e30f, -1e30f, -1e30f}, {1e30f, 1e30f, 1e30f}};
+      for (uint32_t k = br.first_side; k < br.first_side + br.sides && k < map.brush_sides.size();
+           ++k) {
+        if (map.brush_sides[k].plane >= map.planes.size()) continue;
+        const Plane& pl = map.planes[map.brush_sides[k].plane];
+        for (int ax = 0; ax < 3; ++ax) {
+          if (pl.n[ax] == 1.0f) pc.maxs[ax] = std::min(pc.maxs[ax], pl.d);
+          if (pl.n[ax] == -1.0f) pc.mins[ax] = std::max(pc.mins[ax], -pl.d);
+        }
+      }
+      if (pc.mins[0] < pc.maxs[0] && pc.mins[1] < pc.maxs[1] && pc.mins[2] < pc.maxs[2] &&
+          pc.maxs[0] < 1e29f && pc.mins[0] > -1e29f)
+        wet.push_back(pc);
+    }
+  } else {
+    for (const Leaf& l : map.leaves) {
+      const Cell c = leaf_cell(map, l);
+      if (c != Cell::water && c != Cell::slime && c != Cell::lava) continue;
+      Piece pc{c, {}, {}};
+      std::copy(l.mins, l.mins + 3, pc.mins);
+      std::copy(l.maxs, l.maxs + 3, pc.maxs);
+      wet.push_back(pc);
     }
   }
+  const auto touching = [](const Piece& a, const Piece& b) {
+    for (int k = 0; k < 3; ++k)
+      if (a.maxs[k] < b.mins[k] || b.maxs[k] < a.mins[k]) return false;
+    return true;
+  };
   std::vector<uint32_t> up(wet.size());
   std::iota(up.begin(), up.end(), 0u);
   for (uint32_t a = 0; a < wet.size(); ++a) {
     for (uint32_t b = a + 1; b < wet.size(); ++b) {
-      if (kind[a] == kind[b] && touch(map.leaves[wet[a]], map.leaves[wet[b]]))
-        up[root(up, a)] = root(up, b);
+      if (wet[a].kind == wet[b].kind && touching(wet[a], wet[b])) up[root(up, a)] = root(up, b);
     }
   }
   std::vector<LiquidBody> bodies;
   std::vector<int32_t> body_of(wet.size(), -1);
   for (uint32_t a = 0; a < wet.size(); ++a) {
     const uint32_t r = root(up, a);
-    const Leaf& l = map.leaves[wet[a]];
+    const Piece& l = wet[a];
     if (body_of[r] < 0) {
       body_of[r] = int32_t(bodies.size());
       LiquidBody b;
-      b.kind = kind[a];
+      b.kind = l.kind;
       std::copy(l.mins, l.mins + 3, b.mins);
       std::copy(l.maxs, l.maxs + 3, b.maxs);
       bodies.push_back(b);
@@ -252,7 +316,7 @@ bool slice_map(const Map& map, int axis, double at, double step, Slice* out, std
         leaf.contents = hull_contents(map, p, 0, hull);
         s.rows[size_t(r)][size_t(c)] = cell_char(leaf_cell(map, leaf));
       } else {
-        s.rows[size_t(r)][size_t(c)] = cell_char(leaf_cell(map, map.leaves[leaf_at(map, p)]));
+        s.rows[size_t(r)][size_t(c)] = cell_char(cell_at(map, p));
       }
     }
   }

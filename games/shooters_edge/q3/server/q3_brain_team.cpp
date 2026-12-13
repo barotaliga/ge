@@ -18,7 +18,8 @@
 //   mate, defend or camp at a place or an item, fetch an item, kill an enemy, take the flag, rush
 //   home, return the flag, attack the enemy's base, gather cubes (each only where the game has
 //   what it needs), leave the order, squads, who leads; an order to everyone, or to nobody
-//   by name, is taken by one bot in so many.
+//   by name, is taken by one bot in so many. Check points, patrols and leading the way are heard
+//   here and done in q3_brain_patrol.cpp; the words both read by are q3_brain_words.hpp's.
 //
 // ge:summary Quake III Arena's own bots in a team game: the leader, its orders, the orders heard
 // ge:keywords q3 bot-brain team-leader team-orders ctf-orders match-templates heard-orders
@@ -38,162 +39,16 @@
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
+#include "shooters_edge/q3/server/q3_brain_words.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::server {
 
 namespace sh = ge::shooter;
+using namespace detail::q3_brain_words;
 
 namespace {
-
-// The team chat's numbers, by their names in the bot folder's headers (match.h, syn.h).
-enum Word : uint8_t {
-  kCtxMisc,
-  kCtxTeamChat,
-  kCtxFlags,
-  kCtxTime,
-  kCtxMate,
-  kCtxAddressee,
-  kCtxReply,
-  kMsgNewLeader,
-  kMsgEnterGame,
-  kMsgHelp,
-  kMsgAccompany,
-  kMsgDefend,
-  kMsgRushBase,
-  kMsgGetFlag,
-  kMsgLeads,
-  kMsgStopsLeading,
-  kMsgWhoLeads,
-  kMsgWhatDoing,
-  kMsgJoinSquad,
-  kMsgLeaveSquad,
-  kMsgDismiss,
-  kMsgCamp,
-  kMsgGetItem,
-  kMsgKill,
-  kMsgReturnFlag,
-  kMsgWhatOrder,
-  kMsgWhichSquad,
-  kMsgLikes,
-  kMsgSuicide,
-  kMsgMe,
-  kMsgEveryone,
-  kMsgSeveral,
-  kMsgMinutes,
-  kMsgSeconds,
-  kMsgForever,
-  kMsgLongTime,
-  kMsgWhile,
-  kMsgWhisper,
-  kMsgFlag,
-  kStNearItem,
-  kStAddressed,
-  kStTime,
-  kStHere,
-  kStThere,
-  kStI,
-  kStGotFlag,
-  kStCaptured,
-  kStReturned,
-  kStDefender,
-  kStAttacker,
-  kStRoamer,
-  kVarName,
-  kVarFlag,
-  kVarAddressee,
-  kVarItem,
-  kVarMate,
-  kVarEnemy,
-  kVarKeyArea,
-  kVarTime,
-  kVarMore,
-  kVarSquad,
-  kSynRed,
-  kSynBlue,
-  kMsgAttackBase,
-  kMsgHarvest,
-  kSynObeliskRed,
-  kSynObeliskBlue,
-  kSynCubesRed,
-  kSynCubesBlue,
-  kMsgWhereAreYou,
-  kWords,
-};
-
-constexpr std::array<std::string_view, kWords> kWordNames = {
-    "MTCONTEXT_MISC",
-    "MTCONTEXT_INITIALTEAMCHAT",
-    "MTCONTEXT_CTF",
-    "MTCONTEXT_TIME",
-    "MTCONTEXT_TEAMMATE",
-    "MTCONTEXT_ADDRESSEE",
-    "MTCONTEXT_REPLYCHAT",
-    "MSG_NEWLEADER",
-    "MSG_ENTERGAME",
-    "MSG_HELP",
-    "MSG_ACCOMPANY",
-    "MSG_DEFENDKEYAREA",
-    "MSG_RUSHBASE",
-    "MSG_GETFLAG",
-    "MSG_STARTTEAMLEADERSHIP",
-    "MSG_STOPTEAMLEADERSHIP",
-    "MSG_WHOISTEAMLAEDER",
-    "MSG_WHATAREYOUDOING",
-    "MSG_JOINSUBTEAM",
-    "MSG_LEAVESUBTEAM",
-    "MSG_DISMISS",
-    "MSG_CAMP",
-    "MSG_GETITEM",
-    "MSG_KILL",
-    "MSG_RETURNFLAG",
-    "MSG_WHATISMYCOMMAND",
-    "MSG_WHICHTEAM",
-    "MSG_TASKPREFERENCE",
-    "MSG_SUICIDE",
-    "MSG_ME",
-    "MSG_EVERYONE",
-    "MSG_MULTIPLENAMES",
-    "MSG_MINUTES",
-    "MSG_SECONDS",
-    "MSG_FOREVER",
-    "MSG_FORALONGTIME",
-    "MSG_FORAWHILE",
-    "MSG_CHATTELL",
-    "MSG_CTF",
-    "ST_NEARITEM",
-    "ST_ADDRESSED",
-    "ST_TIME",
-    "ST_HERE",
-    "ST_THERE",
-    "ST_I",
-    "ST_GOTFLAG",
-    "ST_CAPTUREDFLAG",
-    "ST_RETURNEDFLAG",
-    "ST_DEFENDER",
-    "ST_ATTACKER",
-    "ST_ROAMER",
-    "NETNAME",
-    "FLAG",
-    "ADDRESSEE",
-    "ITEM",
-    "TEAMMATE",
-    "ENEMY",
-    "KEYAREA",
-    "TIME",
-    "MORE",
-    "TEAMNAME",
-    "CONTEXT_CTFREDTEAM",
-    "CONTEXT_CTFBLUETEAM",
-    "MSG_ATTACKENEMYBASE",
-    "MSG_HARVEST",
-    "CONTEXT_OBELISKREDTEAM",
-    "CONTEXT_OBELISKBLUETEAM",
-    "CONTEXT_HARVESTERREDTEAM",
-    "CONTEXT_HARVESTERBLUETEAM",
-    "MSG_WHEREAREYOU",
-};
 
 // Without these no order can be read; the rest only narrow what can.
 constexpr std::array<Word, 6> kNeeded = {kCtxTeamChat, kCtxMate, kCtxAddressee,
@@ -205,6 +60,8 @@ constexpr float kHelpFor = 60, kAccompanyFor = 600, kDefendFor = 600, kCampFor =
                 kReturnFlagFor = 180;
 constexpr float kForAWhile = 10 * 60, kForALongTime = 30 * 60, kForever = 99999999.0f;
 constexpr float kKeepFrom = 3.5f * 32;  // units an accompanying bot keeps from its mate
+// An ordered spacing: units a meter and meters a foot, the least and most taken, else this.
+constexpr float kMeter = 32, kFoot = 0.3048f, kLeastSpace = 48, kMostSpace = 500, kOddSpace = 100;
 // The leader: when it asks, takes over, gives orders.
 constexpr float kJoinedWithin = 10, kAskAfter = 5, kLeadAfter = 5, kLeadAfterAsking = 8,
                 kWaitSpread = 10;
@@ -212,6 +69,10 @@ constexpr float kTeamOrdersAfter = 5, kTeamOrdersEvery = 120, kFlagOrdersAfter =
                 kOneFlagOrdersAfter = 2, kArenaOrdersEvery = 30, kNoCaptureFor = 240,
                 kSwitchOdds = 0.4f;
 constexpr size_t kGroupsUpTo = 10;  // more than this, a team game's leader groups nobody
+
+}  // namespace
+
+namespace detail::q3_brain_words {
 
 float now_of(const Q3Brains& br) { return q3_brain_now(br); }
 
@@ -477,12 +338,18 @@ float order_ends(Q3Brains& br, const Q3ChatMatch& match) {
 }
 
 // An item or a place named in an order, as a goal (an item dropped on the floor does not count).
-bool goal_named(const Q3Brains& br, const std::string& name, Q3BotGoal& goal) {
+bool goal_named(const Q3Brains& br, const Q3Mind& m, const std::string& name, Q3BotGoal& goal) {
   if (name.empty()) return false;
   for (int32_t n = q3_bot_level_item_goal(br.lib.items, -1, name, goal); n > 0;
        n = q3_bot_level_item_goal(br.lib.items, n, name, goal))
     if ((goal.flags & q3gfl::kDropped) == 0) return true;
-  return q3_bot_place_goal(br.lib.items, name, goal);
+  if (q3_bot_place_goal(br.lib.items, name, goal)) return true;
+  for (const Q3Waypoint& point : m.checkpoints)
+    if (same_text(point.name, name)) {
+      goal = point.goal;
+      return true;
+    }
+  return false;
 }
 
 // A player's spot as a goal; false when the bot does not see him or he stands in no area.
@@ -509,6 +376,10 @@ void ordered(Q3Brains& br, Q3Mind& m, Q3Task task, int32_t asker, float until, f
   if (remember) m.last_order = m.task;
 }
 
+}  // namespace detail::q3_brain_words
+
+namespace {
+
 void hear_help(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
   if (!q3_brain_team_game(br) || !for_me(br, m, match)) return;
   const std::string speaker = var(br, match, kVarName);
@@ -531,7 +402,7 @@ void hear_help(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
   if (mate == m.client) return;
   Q3BotGoal goal;
   bool found = player_goal(br, mate, goal);
-  if (!found && has(br, match, kStNearItem) && !goal_named(br, var(br, match, kVarItem), goal))
+  if (!found && has(br, match, kStNearItem) && !goal_named(br, m, var(br, match, kVarItem), goal))
     return;
   found = found || has(br, match, kStNearItem);
   if (!found) {
@@ -552,16 +423,27 @@ void hear_help(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
   if (!helping) m.last_order = m.task;
 }
 
+// "keep N meters (feet) apart": the distance kept from an accompanied mate, a meter 32 units; out
+// of reason (under 48 or over 500 units) it is 100. The next accompany order brings back the
+// default.
+void hear_spacing(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
+  if (!q3_brain_team_game(br) || !for_me(br, m, match)) return;
+  const std::string said = var(br, match, kVarNumber);
+  const float count = std::strtof(said.c_str(), nullptr);
+  const float space = has(br, match, kStFeet) ? kFoot * kMeter * count : kMeter * count;
+  m.task.keep_from = space < kLeastSpace || space > kMostSpace ? kOddSpace : space;
+}
+
 void hear_place_order(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match, Q3Task task) {
   if (!q3_brain_team_game(br) || !for_me(br, m, match)) return;
   const std::string speaker = var(br, match, kVarName);
   Q3BotGoal goal;
   int32_t asker = -1;
   if (task == Q3Task::defend) {
-    if (!goal_named(br, var(br, match, kVarKeyArea), goal)) return;
+    if (!goal_named(br, m, var(br, match, kVarKeyArea), goal)) return;
     asker = q3_brain_client_named(br, speaker);
   } else if (task == Q3Task::get_item) {
-    if (!goal_named(br, var(br, match, kVarItem), goal)) return;
+    if (!goal_named(br, m, var(br, match, kVarItem), goal)) return;
     asker = mate_named(br, m, speaker);
   } else {  // camping: there (where the bot is), here (where the speaker is) or at a place
     asker = find_player(br, m, speaker, false);
@@ -582,7 +464,7 @@ void hear_place_order(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match, Q3Task 
         tell(br, m, "whereareyou", {speaker}, q3_brain_client_named(br, speaker));
         return;
       }
-    } else if (!goal_named(br, var(br, match, kVarKeyArea), goal)) {
+    } else if (!goal_named(br, m, var(br, match, kVarKeyArea), goal)) {
       return;
     }
   }
@@ -908,6 +790,17 @@ bool q3_brain_obey(Q3Brains& br, Q3Mind& m, const std::string& line) {
     if (q3_brain_team_game(br) && leads(br, m)) say_team_plainly(br, m, "I'm the team leader");
   } else if (is(br, match, kMsgWhereAreYou)) {
     hear_where(br, m, match);
+  } else if (is(br, match, kMsgNewFormation) || is(br, match, kMsgFormationPlace)) {
+    // Formations were never built into the bots' brains: they say so to the team.
+    say_team_plainly(br, m, "the part of my brain to create formations has been damaged");
+  } else if (is(br, match, kMsgFormationSpace)) {
+    hear_spacing(br, m, match);
+  } else if (is(br, match, kMsgCheckPoint)) {
+    hear_checkpoint(br, m, match);
+  } else if (is(br, match, kMsgPatrol)) {
+    hear_patrol(br, m, match);
+  } else if (is(br, match, kMsgLeadTheWay)) {
+    hear_lead(br, m, match);
   } else if (is(br, match, kMsgWhatDoing)) {
     hear_doing(br, m, match);
   } else if (is(br, match, kMsgWhatOrder)) {

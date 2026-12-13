@@ -19,18 +19,14 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-// The leaf at an engine point (x, up, z in metres).
-const Leaf& leaf_of(const Map& map, double x, double y, double z) {
+// The cell at an engine point (x, up, z in metres): survey.hpp's `cell_at`, which reads a 46
+// map's liquids off the brushes that hold the point (its leaves hold none).
+Cell cell_of(const Map& map, double x, double y, double z) {
   const float f[3] = {float(x / kUnitM), float(z / kUnitM), float(y / kUnitM)};
-  return map.leaves[leaf_at(map, f)];
+  return cell_at(map, f);
 }
 
-// The leaf's kind, whatever the map's family (survey.hpp).
-bool liquid(const Map& map, const Leaf& l) {
-  const Cell c = leaf_cell(map, l);
-  return c == Cell::water || c == Cell::slime || c == Cell::lava;
-}
-bool solid(const Map& map, const Leaf& l) { return leaf_cell(map, l) == Cell::solid; }
+bool liquid(Cell c) { return c == Cell::water || c == Cell::slime || c == Cell::lava; }
 
 // What a ray from (x, y, z) along the unit (dx, dy, dz) meets within `reach` m: the sky, a wall or
 // neither, marched through the leaves a quarter metre a step (survey.hpp's `march`).
@@ -56,7 +52,7 @@ double open_sky_of(const Map& map, const LiquidPatch& p) {
       const double x = p.box[0] + (i + 0.5) / 8 * (p.box[2] - p.box[0]);
       const double z = p.box[1] + (j + 0.5) / 8 * (p.box[3] - p.box[1]);
       const double y = p.level + 0.1;
-      const Cell here = leaf_cell(map, leaf_of(map, x, y, z));
+      const Cell here = cell_of(map, x, y, z);
       if (here == Cell::solid) continue;  // the point is in a wall, not over the pool
       const Cell c = here == Cell::sky ? Cell::sky : ray_meets(map, x, y, z, 0, 1, 0, 299.5, 0.5);
       if (c == Cell::sky) ++open;
@@ -75,7 +71,7 @@ PoolSite pool_site(const Map& map, const LiquidPatch& p, double from) {
       const double x = p.box[0] + (i + 0.5) / 6 * (p.box[2] - p.box[0]);
       const double z = p.box[1] + (j + 0.5) / 6 * (p.box[3] - p.box[1]);
       int k = 0;  // tenths of a metre down from 5 cm under the top
-      while (k < 640 && liquid(map, leaf_of(map, x, p.level - 0.05 - 0.1 * k, z))) ++k;
+      while (k < 640 && liquid(cell_of(map, x, p.level - 0.05 - 0.1 * k, z))) ++k;
       if (k > 0) site.depth = std::max(site.depth, 0.1 * k);
     }
   }
@@ -86,10 +82,9 @@ PoolSite pool_site(const Map& map, const LiquidPatch& p, double from) {
       const double x = p.box[0] + (i + 0.5) / 16 * (p.box[2] - p.box[0]);
       const double z = p.box[1] + (j + 0.5) / 16 * (p.box[3] - p.box[1]);
       int k = 0;
-      while (k < 640 && liquid(map, leaf_of(map, x, p.level - 0.05 - 0.1 * k, z))) ++k;
+      while (k < 640 && liquid(cell_of(map, x, p.level - 0.05 - 0.1 * k, z))) ++k;
       if (k == 0) continue;
-      const Leaf& under = leaf_of(map, x, p.level - 0.05 - 0.1 * k, z);
-      site.open_below = leaf_cell(map, under) == Cell::empty;
+      site.open_below = cell_of(map, x, p.level - 0.05 - 0.1 * k, z) == Cell::empty;
     }
   }
   // THE AIR: rays from points over the pool (3 x 3, at a hand and at a man's height over the
@@ -103,8 +98,7 @@ PoolSite pool_site(const Map& map, const LiquidPatch& p, double from) {
       const double z = p.box[1] + (j + 0.5) / 3 * (p.box[3] - p.box[1]);
       for (const double h : {0.3, 1.5}) {
         const double y = p.level + h;
-        const Leaf& here = leaf_of(map, x, y, z);
-        if (solid(map, here)) continue;  // in a wall over the pool
+        if (cell_of(map, x, y, z) == Cell::solid) continue;  // in a wall over the pool
         for (int e = 0; e < 4; ++e) {
           const double ce = std::cos(kElevations[e]), se = std::sin(kElevations[e]);
           for (int w = 0; w < kWays; ++w) {
@@ -142,8 +136,7 @@ double pool_sunlit(const Map& map, const LiquidPatch& p, const double sun[3]) {
       const double x = p.box[0] + (i + 0.5) / 4 * (p.box[2] - p.box[0]);
       const double z = p.box[1] + (j + 0.5) / 4 * (p.box[3] - p.box[1]);
       const double y = p.level + 0.05;
-      const Leaf& here = leaf_of(map, x, y, z);
-      if (solid(map, here)) continue;  // in a wall over the pool
+      if (cell_of(map, x, y, z) == Cell::solid) continue;  // in a wall over the pool
       ++seen;
       lit += reaches_sky(map, x, y, z, sun[0], sun[1], sun[2], 256) ? 1 : 0;
     }
@@ -351,7 +344,7 @@ int eye_water_body(const Map& map, const LiquidWorld& lw, const double eye[3]) {
   // Water's leaf only: an eye in lava or slime is under no water, however near a pool's level
   // stands over it (it was taken for one, and the water's view from below, Snell's window with the
   // world over it, was drawn in the lava and the slime).
-  if (leaf_cell(map, leaf_of(map, eye[0], eye[1], eye[2])) != Cell::water) return -1;
+  if (cell_of(map, eye[0], eye[1], eye[2]) != Cell::water) return -1;
   int best = -1, slot = 0;
   double best_d = 1e300;
   for (size_t i = 0; i < lw.world.bodies.size(); ++i) {
