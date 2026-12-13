@@ -68,6 +68,8 @@ run before and after (`labs`), and `make precheck` before the push (`commit`).
 
 ## 4. Lift, never copy
 
+Every piece goes through the `layering` skill's checklist first: its rung decides whether the
+game writes it at all (the engine's baseline and the classic layer are not the game's to write).
 Before a step builds anything, ask whether another game already has it (`port-from-ledger` § 2).
 If two games would write it alike, it belongs in the classic layer, the kit or the engine, and the
 move goes through `lift` (and through the clean room when it lands in MPL code). If it needs an

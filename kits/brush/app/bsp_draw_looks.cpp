@@ -361,13 +361,25 @@ std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, con
     sent[0] = std::min(sent[0], first);
     sent[1] = std::max(sent[1], end);
   };
+  // A face's level by 1 / its nearest depth (map units), as the clipped polygon's nearest corner
+  // gives it.
+  const auto level_at = [&](double near_zi, uint32_t face) {
+    // The texture's axes' mean length as the map stores them, in the renderers' steps.
+    const double len = face < s.map.surfaces.size() ? s.map.surfaces[face].axes : 1;
+    const double adjust = len < 0.32 ? 4 : len < 0.49 ? 3 : len < 0.99 ? 2 : 1;
+    const double scale = near_zi * scale_px * adjust;
+    return uint32_t(scale >= 1 ? 0 : scale >= 0.4 ? 1 : scale >= 0.2 ? 2 : 3);
+  };
+  const auto zi_of = [&](double z) { return kUnitM / std::max(z, view.near_m); };
   std::vector<std::array<double, 3>> poly, next;
   for (size_t f = 0; f < d.soft_faces.size(); ++f) {
     const auto [first, end, face] = d.soft_faces[f];
     // The face where it stands now (a door's or a lift's moved), from the eye.
     const uint32_t model = d.soft_model[f];
     const GpuMover* mover = model > 0 ? &d.mover_rows[model] : nullptr;
-    bool inside = false;  // wholly inside every side: the clip would keep it as it is
+    // The view's sides the face may cross (a bit a side): a side it lies wholly inside keeps every
+    // corner, so the clip skips it. A mover's face is clipped by every side.
+    uint32_t crossed = 31;
     if (mover == nullptr && face < seen.size() && seen[face] == 0) {
       set_level(f, 0);  // outside the potentially visible set: never drawn this frame
       continue;
@@ -379,14 +391,31 @@ std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, con
       const double c[3] = {b[0] - view.eye[0], b[1] - view.eye[1], b[2] - view.eye[2]};
       const double margin = b[3] * 1.001 + 1e-4;
       bool out = false;
-      inside = true;
-      for (const float* pl : cm.planes) {
+      crossed = 0;
+      for (uint32_t k = 0; k < 5; ++k) {
+        const float* pl = cm.planes[k];
         const double dist = pl[0] * c[0] + pl[1] * c[1] + pl[2] * c[2] + pl[3];
         out = out || dist < -margin;
-        inside = inside && dist > margin;
+        if (dist <= margin) crossed |= 1u << k;
       }
       if (out) {
         set_level(f, 0);
+        continue;
+      }
+      // The nearest corner's depth: the face's level when no side cuts it. A side that does cut
+      // it leaves the clipped face's nearest depth between its corners' nearest and farthest,
+      // so when both of those give one level, that is the face's level too.
+      double z_lo = 1e300, z_hi = -1e300;
+      for (uint32_t v = first; v < end; ++v) {
+        const double p[3] = {s.vertices[v].pos[0] - view.eye[0], s.vertices[v].pos[1] - view.eye[1],
+                             s.vertices[v].pos[2] - view.eye[2]};
+        const double z = p[0] * fwd[0] + p[1] * fwd[1] + p[2] * fwd[2];
+        z_lo = std::min(z_lo, z);
+        z_hi = std::max(z_hi, z);
+      }
+      const uint32_t near = level_at(zi_of(z_lo), face);
+      if (crossed == 0 || near == level_at(zi_of(z_hi), face)) {
+        set_level(f, near);
         continue;
       }
     }
@@ -400,8 +429,9 @@ std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, con
       poly.push_back({p[0] - view.eye[0], p[1] - view.eye[1], p[2] - view.eye[2]});
     }
     // Clipped to the view's sides and its near plane.
-    for (const float* pl : cm.planes) {
-      if (inside) break;
+    for (uint32_t k = 0; k < 5; ++k) {
+      if ((crossed >> k & 1u) == 0) continue;
+      const float* pl = cm.planes[k];
       next.clear();
       for (size_t i = 0; i < poly.size(); ++i) {
         const auto& a = poly[i];
@@ -423,16 +453,9 @@ std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, con
       continue;
     }
     double near_zi = 0;  // 1 / the nearest depth, in map units
-    for (const auto& p : poly) {
-      const double z = std::max(p[0] * fwd[0] + p[1] * fwd[1] + p[2] * fwd[2], view.near_m);
-      near_zi = std::max(near_zi, kUnitM / z);
-    }
-    // The texture's axes' mean length as the map stores them, in the renderers' steps.
-    const double len = face < s.map.surfaces.size() ? s.map.surfaces[face].axes : 1;
-    const double adjust = len < 0.32 ? 4 : len < 0.49 ? 3 : len < 0.99 ? 2 : 1;
-    const double scale = near_zi * scale_px * adjust;
-    const uint32_t mip = scale >= 1 ? 0 : scale >= 0.4 ? 1 : scale >= 0.2 ? 2 : 3;
-    set_level(f, mip);
+    for (const auto& p : poly)
+      near_zi = std::max(near_zi, zi_of(p[0] * fwd[0] + p[1] * fwd[1] + p[2] * fwd[2]));
+    set_level(f, level_at(near_zi, face));
   }
   return sent;
 }
