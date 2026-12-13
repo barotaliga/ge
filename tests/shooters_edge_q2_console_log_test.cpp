@@ -1,10 +1,11 @@
-// Quake II's console log (client/console_log.hpp): lines kept with their time while logfile is on,
-// 1 a new file and 2 added to, a change closing and opening it again, nothing while it is off.
+// Quake II's console log (q2/client/q2_console_log.hpp): lines kept with their time while logfile
+// is on, 1 a new file and 2 added to, a change closing and opening it again, nothing while it is
+// off.
 //
 // ge:summary Tests Quake II's logfile, logfile_name and logfile_prefix on the console's lines
 // ge:keywords q2 logfile logfile_flush logfile_name logfile_prefix console-log
 // ge:skill console shooter
-#include "shooters_edge/client/console_log.hpp"
+#include "shooters_edge/q2/client/q2_console_log.hpp"
 
 #include <fstream>
 #include <sstream>
@@ -30,7 +31,7 @@ std::string read(const fs::path& p) {
 }  // namespace
 
 TEST(lines_are_kept_with_their_time_while_logfile_is_on) {
-  const fs::path dir = fs::temp_directory_path() / "se_console_log_test";
+  const fs::path dir = fs::temp_directory_path() / "se_q2_console_log_test";
   ge::test::clear_dir(dir);
   ge::console::Console c;
   cl::ConsoleLog log;

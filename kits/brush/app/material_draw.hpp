@@ -164,6 +164,11 @@ struct MaterialView {
   // And the rows of the view through a portal, when that frame drew one (`material_portal`
   // says which; its picture is `MaterialOver::window`). Null: no view is looked through.
   const float (*portal_clip)[4] = nullptr;
+  // And that frame's flat fog (render/frame.hpp's `FrameUniforms::flat_fog`: its colour at the
+  // white and its density a metre; its share over the sky, its alpha, its bias), laid over each
+  // stage as the stage's blend takes it (`flat_fade`), so a mark, a glow or a figure stands in
+  // the same fog as the surfaces under it. Zero: none.
+  float flat_fog[2][4] = {};
 };
 
 // A DRAW OVER ANOTHER FRAME (material_over.hpp): made with this, a draw fills no picture of its

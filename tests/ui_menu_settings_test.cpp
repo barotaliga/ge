@@ -3,7 +3,7 @@
 // tab rows and reset.
 //
 // ge:summary Tests menu rows bound to the console: lighting, reading, writing, lines, tabs, reset
-// ge:keywords test ui menu settings rows cvar console bit tab reset expand_line keys_text
+// ge:keywords test ui menu settings rows cvar console bit tab reset expand_line bound_pair_words
 // ge:skill ui testing
 #include "ui/menu_settings.hpp"
 
@@ -270,7 +270,7 @@ TEST(key_rows_show_keys_and_ask_for_a_bind) {
   c.binds["+attack"] = {"MOUSE1", "CTRL", "F"};
   s.refresh();
   CHECK(item(m, "keys", "attack").choices[0] == "MOUSE1 or CTRL");
-  CHECK(keys_text({"K"}) == "K");
+  CHECK(bound_pair_words({"K"}) == "K");
   const SettingsOutcome o = s.handle(changed("keys", "attack"));
   CHECK(o.rebind == "+attack");
   CHECK(c.lines.empty());

@@ -8,6 +8,7 @@
 #include "shooters_edge/q2/client/q2_cvars.hpp"
 
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/q2/client/q2_console_log.hpp"
 #include "shooters_edge/q2/client/q2_cvars_internal.hpp"
 #include "shooters_edge/q2/client/q2_net_cvars.hpp"
 
@@ -662,7 +663,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
 
 void add_q2_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q2_session_cvars(c.cvars(), v.session);
-  add_console_log_cvars(c.cvars(), *v.log);
+  add_q2_console_log(c, v);
   add_q2(c, v, b);
 }
 
