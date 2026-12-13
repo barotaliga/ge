@@ -412,11 +412,12 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       sn::remote_unanswered(remote), t, w, h,
       t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(),
       cl::shown_crosshair(hud));  // a game's own bar: its crosshair as on a map played here
-  if (own_bar == nullptr)         // the HUD as on a map played here (scr_draw2d, scr_timegraph)
+  if (own_bar == nullptr) {       // the HUD as on a map played here (scr_draw2d, scr_timegraph)
     playback.bar_bottom_px =
         cl::draw_status_2d(overlay, hud, hud_status, cl::hud_art_of(files, classic_art, free_art),
                            hud_look(), game_cvars.screen_2d, screen_graph, t, w, h);
-  else
+    cl::draw_classic_centre(overlay, hud, con_view, con_look, game_cvars.screen_2d, t);
+  } else
     bar_chat_lines(*own_bar, hud_status);
   cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
                            board_view, se::status_bar_unit(hud),

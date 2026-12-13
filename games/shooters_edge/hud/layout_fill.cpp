@@ -630,7 +630,7 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
     at_ = end + 1;
   }
   at(classic_centre).value = cut;
-  at(classic_centre).on &= !hud.centre.empty() && s.t < hud.centre_until;
+  at(classic_centre).on &= !hud.console_centre && !hud.centre.empty() && s.t < hud.centre_until;
   // A spectator flying free has no body of his own: none of a player's figures, only the
   // crosshair and the words (his strip is drawn in the bar's place, client/scores.hpp).
   if (s.free_spectator)

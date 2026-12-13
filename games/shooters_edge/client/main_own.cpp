@@ -381,6 +381,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                          worn_art ? *worn_art : cl::hud_art_of(files, classic_art, free_art),
                          hud_look(), game_cvars.screen_2d, screen_graph, t, w, h);
       view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
+      cl::draw_classic_centre(overlay, hud, con_view, con_look, game_cvars.screen_2d, t);
     } else {
       bar_chat_lines(*own_bar, hud_status);
     }

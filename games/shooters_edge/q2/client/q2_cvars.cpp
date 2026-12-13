@@ -558,6 +558,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   else
     v.add(gun_drawn);
   if (b.flash_blend != nullptr) *b.flash_blend = false;  // Quake's glow discs set aside
+  if (b.sbar_fill != nullptr) *b.sbar_fill = 0;          // and its tiles beside the status bar
   // Its weapon's own lens, 90 degrees across, where Quake's takes the view's.
   v.add({.name = "r_viewmodel_fov",
          .fallback = "90",

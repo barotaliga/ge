@@ -129,6 +129,12 @@ struct Hud {
   std::array<std::string, ge::shooter::kTeamSlots> names, teams;
   int me = -1;
   bool teamplay = false;
+  // The window prints the centre message itself, in the console's letters and size (the classic
+  // look, as the classic games printed it: client/screen_2d.hpp's `draw_classic_centre`); the
+  // table's classic centre element stays off.
+  bool console_centre = false;
+  // Whether the picture is the classic look (r_quality 0), the window's each frame: `sbar_fill` 1.
+  bool classic_picture = false;
   // Short names: each slot's name as the feed, the team's rows and the watching line show it,
   // the client's to fill by these two settings ("": the name itself; `shown_name`).
   std::array<std::string, ge::shooter::kTeamSlots> shown;
@@ -155,6 +161,10 @@ struct Hud {
     return a;
   }();
   uint32_t items_seen = 0;
+  // Quake's cl_sbar_fill (q1/client/q1_cvars.cpp; 0 off, 1 in the classic picture, 2 always): the
+  // classic status bar's rows tiled across the whole screen's width with the packs' backtile
+  // where the bar is narrower than the screen (`draw_bar_fill`). Another game leaves it 0.
+  int32_t sbar_fill = 0;
 };
 
 // The table: every look's elements, parents before their children.
@@ -231,5 +241,12 @@ float status_bar_unit(const Hud& hud);
 // where it is drawn at every viewsize. Also raises the crosshair with it (the layout's
 // `view_rise`, taken at the layout's next draw). 0 with the bars hidden.
 double view_over_bars(Hud& hud, int height);
+
+// cl_sbar_fill's tiles (Hud::sbar_fill): beside the classic status bars drawn last (their rows,
+// from the inventory bar's top or the bar's to the screen's foot, the whole width) the art's
+// `backtile` tiled from the screen's top left at the bars' own pixel size, nearest sampled. Draws
+// nothing when the setting is off for this picture, a bar is see-through (hud_sbar under 1) or not
+// shown, or the art has no backtile; true when it drew.
+bool draw_bar_fill(ge::ui::DrawList& dl, const Hud& hud, const HudArt& art, int width, int height);
 
 }  // namespace shooters_edge::hud
