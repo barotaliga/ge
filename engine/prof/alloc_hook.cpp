@@ -35,9 +35,12 @@ void* counted_aligned(std::size_t n, std::align_val_t a) {
 #if defined(_WIN32)
   return _aligned_malloc(n == 0 ? 1 : n, align);
 #else
-  // aligned_alloc wants a size that is a multiple of the alignment.
-  const std::size_t size = ((n == 0 ? 1 : n) + align - 1) / align * align;
-  return std::aligned_alloc(align, size);
+  // posix_memalign takes any size, and any power of two from a pointer's size up: a caller may ask
+  // for less (Apple's MPSGraph, under MetalFX, asks aligned new for small alignments), which
+  // aligned_alloc refuses on macOS.
+  void* p = nullptr;
+  const std::size_t at_least = align < sizeof(void*) ? sizeof(void*) : align;
+  return posix_memalign(&p, at_least, n == 0 ? 1 : n) == 0 ? p : nullptr;
 #endif
 }
 
