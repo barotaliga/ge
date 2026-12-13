@@ -12,6 +12,8 @@
 #include <bit>
 #include <cstring>
 
+#include "core/size.hpp"
+
 namespace ge::replay {
 
 namespace {
@@ -222,12 +224,12 @@ bool read_commands(CommandState& s, std::span<const uint8_t> chunk, std::vector<
               std::to_string(count);
       return false;
     }
-    s.last[player] = c;
-    s.seen[player] = 1;
+    s.last[core::to_size(player)] = c;
+    s.seen[core::to_size(player)] = 1;
     out.push_back(c);
   }
   // The weapons section, when the chunk has one: each entry sets its command's weapon or shot.
-  s.had.assign(count, 0);
+  s.had.assign(core::to_size(count), 0);
   if (r.at < chunk.size()) {
     const uint64_t entries = r.u();
     if (r.bad || entries > count) {
@@ -249,10 +251,10 @@ bool read_commands(CommandState& s, std::span<const uint8_t> chunk, std::vector<
                           std::to_string(index) + " of " + std::to_string(count);
         return false;
       }
-      PlayerCommand& c = out[before + index];
+      PlayerCommand& c = out[core::to_size(before + index)];
       if (arms & kCmdWeapon) {
         c.weapon = static_cast<uint32_t>(r.u());
-        s.had[index] = 1;
+        s.had[core::to_size(index)] = 1;
       }
       if (arms & kCmdFired) c.fired = static_cast<uint32_t>(r.u());
       next = index + 1;
@@ -268,8 +270,8 @@ bool read_commands(CommandState& s, std::span<const uint8_t> chunk, std::vector<
   // (The commands above copied each player's weapon from before the chunk, which no command
   // changes until here.)
   for (uint64_t i = 0; i < count; i++) {
-    PlayerCommand& c = out[before + i];
-    if (s.had[i])
+    PlayerCommand& c = out[core::to_size(before + i)];
+    if (s.had[core::to_size(i)])
       s.last[c.player].weapon = c.weapon;
     else
       c.weapon = s.last[c.player].weapon;

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "core/size.hpp"
 #include "render/grass.wgsl.hpp"
 #include "render/grass_scatter.wgsl.hpp"
 #include "render/shadows.hpp"
@@ -44,7 +45,7 @@ struct DrawArgs {
 uint32_t strip_vertices(uint32_t segments) { return 2 * (segments + 1); }
 
 std::vector<uint8_t> read_buffer(gpu::Device& device, const wgpu::Buffer& src, uint64_t bytes) {
-  std::vector<uint8_t> out(bytes);
+  std::vector<uint8_t> out(core::to_size(bytes));
   if (bytes == 0) return out;
   wgpu::BufferDescriptor desc{};
   desc.label = "grass.readback";
@@ -55,9 +56,11 @@ std::vector<uint8_t> read_buffer(gpu::Device& device, const wgpu::Buffer& src, u
   encoder.CopyBufferToBuffer(src, 0, rb, 0, bytes);
   wgpu::CommandBuffer commands = encoder.Finish();
   device.queue.Submit(1, &commands);
-  gpu::wait(device, rb.MapAsync(wgpu::MapMode::Read, 0, bytes, wgpu::CallbackMode::WaitAnyOnly,
+  gpu::wait(device, rb.MapAsync(wgpu::MapMode::Read, 0, core::to_size(bytes),
+                                wgpu::CallbackMode::WaitAnyOnly,
                                 [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
-  if (const void* p = rb.GetConstMappedRange(0, bytes)) std::memcpy(out.data(), p, bytes);
+  if (const void* p = rb.GetConstMappedRange(0, core::to_size(bytes)))
+    std::memcpy(out.data(), p, core::to_size(bytes));
   rb.Unmap();
   return out;
 }

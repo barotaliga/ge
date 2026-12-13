@@ -121,8 +121,8 @@ class Checker {
     }
     if (static_cast<uint64_t>(bt) >= m_.types.size())
       return r_.fail("a block of type " + std::to_string(bt) + " past the types");
-    params = m_.types[bt].params;
-    results = m_.types[bt].results;
+    params = m_.types[static_cast<size_t>(bt)].params;  // bt checked in range above
+    results = m_.types[static_cast<size_t>(bt)].results;
     return true;
   }
 
