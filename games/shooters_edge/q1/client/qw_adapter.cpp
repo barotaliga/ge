@@ -42,6 +42,7 @@
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/hud/q1_hud_art.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/search.hpp"
 
@@ -204,7 +205,7 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
     return k;
   };
   std::string error;
-  if (!menu::load_classic_art(find, &out.menu, &error, upgrade)) out.menu = {};
+  if (!menu::load_q1_menu_art(find, &out.menu, &error, upgrade)) out.menu = {};
   if (!hud::classic_art_from_packs(find, &out.hud, &out.hud_why, upgrade)) out.hud = {};
   return out;
 }

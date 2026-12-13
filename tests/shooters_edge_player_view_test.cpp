@@ -17,6 +17,7 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/player_view.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "ui/draw.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -136,10 +137,10 @@ TEST(the_skin_row_lists_the_skins_with_base_first) {
 
 TEST(setup_page_draws_the_live_figure_and_its_swatches_set_the_colours) {
   Rig r;
-  const auto files = sm::fixture_files();
+  const auto files = sm::q1_menu_fixture_files();
   sm::ClassicArt art;
   std::string error;
-  CHECK_MSG(sm::load_classic_art(
+  CHECK_MSG(sm::load_q1_menu_art(
                 [&files](std::string_view path, std::vector<uint8_t>&) -> std::span<const uint8_t> {
                   const auto it = files.find(path);
                   if (it == files.end()) return {};

@@ -55,6 +55,7 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/view/weapons.hpp"
@@ -407,7 +408,7 @@ TEST(a_sound_is_read_from_the_sound_folder) {
 
 TEST(a_picture_file_of_a_menu_pictures_name_stands_in_for_it) {
   // The packs' menu pictures, with the plaque and the glyph sheet each in a TGA of their name.
-  const auto fixture = shooters_edge::menu::fixture_files();
+  const auto fixture = shooters_edge::menu::q1_menu_fixture_files();
   std::vector<std::pair<std::string, std::vector<uint8_t>>> listed(fixture.begin(), fixture.end());
   std::vector<uint8_t> pak;
   std::string error;
