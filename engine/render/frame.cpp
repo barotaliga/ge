@@ -207,9 +207,11 @@ FrameTargets create_targets(gpu::Device& device, std::string_view label, uint32_
     desc.format = format;
     return device.device.CreateTexture(&desc);
   };
+  // CopySrc: MetalFX takes the colour by a copy (render/metalfx.hpp); the labs and tests read the
+  // depth and the motion back (render/hiz.hpp's read_depth).
   t.hdr = make("hdr", kHdrFormat,
-               wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
-  // CopySrc: the labs and tests read the depth and the motion back (render/hiz.hpp's read_depth).
+               wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding |
+                   wgpu::TextureUsage::CopySrc);
   t.depth = make("depth", kDepthFormat,
                  wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding |
                      wgpu::TextureUsage::CopySrc);
