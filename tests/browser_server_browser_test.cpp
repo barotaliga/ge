@@ -132,34 +132,57 @@ TEST(a_game_without_a_protocol_cannot_open) {
   CHECK(page.note() == "this game names no server protocol");
 }
 
-TEST(lan_servers_are_listed_by_ping_and_filtered_by_keys) {
+// Two answering hosts, far and full, near and nearly empty, already polled.
+struct TwoHosts {
   Lan lan;
-  lan.host(5, "far|dm2|ffa|8|8", 60);
-  lan.host(6, "near|dm4|duel|0|2", 10);
   ServerBrowser page;
-  CHECK(page.open(lan.game()));
-  lan.run(page, 3);
-  CHECK(!page.refreshing());
-  CHECK((names(page) == std::vector<std::string>{"near", "far"}));
-  CHECK(page.sort_words() == "ping, then address");
-  page.input(pressed(&BrowserInput::full));
-  CHECK((names(page) == std::vector<std::string>{"near"}));
-  CHECK(page.hidden() == 1);
-  CHECK(page.filter_words() == "NOT FULL");
-  page.input(pressed(&BrowserInput::empty));
-  CHECK(page.rows().empty());
-  CHECK(page.filter_words() == "NOT FULL OR EMPTY");
-  page.input(pressed(&BrowserInput::full));
-  page.input(pressed(&BrowserInput::empty));
-  page.input(pressed(&BrowserInput::mode));
-  CHECK(page.mode_shown() == "duel");
-  page.input(pressed(&BrowserInput::mode));
-  CHECK(page.mode_shown() == "ffa");
-  page.input(pressed(&BrowserInput::mode));
-  CHECK(page.mode_shown().empty());
-  page.input(pressed(&BrowserInput::ping));
-  CHECK(page.ping_bound() == 50);
-  CHECK((names(page) == std::vector<std::string>{"near"}));
+  TwoHosts() {
+    lan.host(5, "far|dm2|ffa|8|8", 60);
+    lan.host(6, "near|dm4|duel|0|2", 10);
+    page.open(lan.game());
+    lan.run(page, 3);
+  }
+  void tap(bool BrowserInput::*key) { page.input(pressed(key)); }
+};
+
+TEST(lan_servers_come_back_nearest_first) {
+  TwoHosts t;
+  CHECK(!t.page.refreshing());
+  CHECK(t.page.sort_words() == "ping, then address");
+  CHECK((names(t.page) == std::vector<std::string>{"near", "far"}));
+}
+
+TEST(the_full_key_hides_full_servers_and_counts_them) {
+  TwoHosts t;
+  t.tap(&BrowserInput::full);
+  CHECK(t.page.filter_words() == "NOT FULL");
+  CHECK(t.page.hidden() == 1);
+  CHECK((names(t.page) == std::vector<std::string>{"near"}));
+}
+
+TEST(full_and_empty_filters_add_up) {
+  TwoHosts t;
+  t.tap(&BrowserInput::empty);
+  t.tap(&BrowserInput::full);
+  CHECK(t.page.filter_words() == "NOT FULL OR EMPTY");
+  CHECK(t.page.rows().empty());
+}
+
+TEST(the_mode_key_walks_the_modes_seen_then_shows_all) {
+  TwoHosts t;
+  std::vector<std::string> seen;
+  for (int i = 0; i < 3; ++i) {
+    t.tap(&BrowserInput::mode);
+    seen.push_back(t.page.mode_shown());
+  }
+  CHECK((seen == std::vector<std::string>{"duel", "ffa", ""}));
+}
+
+TEST(the_ping_key_drops_servers_past_its_bound) {
+  TwoHosts t;
+  t.tap(&BrowserInput::ping);
+  CHECK(t.page.ping_bound() == 50);
+  CHECK((names(t.page) == std::vector<std::string>{"near"}));
 }
 
 TEST(the_sort_codes_step_and_turn) {
