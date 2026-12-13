@@ -6,8 +6,6 @@
 // ge:test tests/shooters_edge_remix_q3_arms_test.cpp
 #include "shooters_edge/q2/server/q2_arena_arms.hpp"
 
-#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
-
 #include <array>
 #include <string_view>
 
@@ -19,9 +17,20 @@
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
+#if SE_BUILT_Q3
+#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#endif
 
 namespace shooters_edge::server {
+
+SqWornTake sq_worn_take(SqArsenal worn, int item) {
+  return worn == SqArsenal::quake   ? sq_quake_take(item)
+         : worn == SqArsenal::arena ? sq_arena_take(item)
+                                    : SqWornTake{};
+}
+
+#if SE_BUILT_Q3
 
 namespace gc = ge::classic;
 
@@ -163,12 +172,6 @@ SqWornTake sq_arena_take(int item) {
   for (const Row& r : kRows)
     if (r.from == name) return {r.keep.empty() ? -1 : sq_item(r.keep), r.ammo, r.amount};
   return {};
-}
-
-SqWornTake sq_worn_take(SqArsenal worn, int item) {
-  return worn == SqArsenal::quake   ? sq_quake_take(item)
-         : worn == SqArsenal::arena ? sq_arena_take(item)
-                                    : SqWornTake{};
 }
 
 void sq_arena_body(SqBody& b) {
@@ -315,5 +318,20 @@ SqQuakeWords sq_arena_words(int w, bool blast) {
   const gc::Q3ArmWords words = gc::q3_arm_words(w - kSqArenaFirst + gc::kQ3Gauntlet, blast);
   return {words.words, words.tail};
 }
+
+#else  // SE_BUILT_Q3
+
+// A build without Quake III Arena: its weapons are never worn (`sv_wear q3` is not offered), and
+// every call does nothing.
+SqWornTake sq_arena_take(int) { return {}; }
+void sq_arena_body(SqBody&) {}
+int arena_best_weapon(const SqBody&) { return 0; }
+bool arena_arms_worn(const Q2Server&) { return false; }
+void arena_arms_spawn(Q2Server&, int) {}
+void arena_fire(Q2Server&, int, int) {}
+bool arena_missile(Q2Server&, Q2Missile&) { return false; }
+SqQuakeWords sq_arena_words(int, bool) { return {}; }
+
+#endif  // SE_BUILT_Q3
 
 }  // namespace shooters_edge::server
