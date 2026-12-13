@@ -76,7 +76,8 @@ TEST(a_surface_drawn_in_two_stages_has_its_edges_once_and_its_overdraw_twice) {
   double overdraw = 0;
   ba::gather_material_lines(rig.draw, view, kFlat, &points, &overdraw);
   // Two triangles, three edges each, two ends an edge; four normals, two ends each.
-  CHECK_MSG(points.size() == (2 * 3 * 2 + 4 * 2) * 3, std::to_string(points.size()));
+  constexpr size_t kEnds = 2 * 3 * 2 + 4 * 2;  // three floats each
+  CHECK_MSG(points.size() == kEnds * 3, std::to_string(points.size()));
   CHECK_MSG(near(overdraw, 2), std::to_string(overdraw));
 }
 

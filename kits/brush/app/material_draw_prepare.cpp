@@ -638,6 +638,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.sheet.count = 0;
   if (view.show_images > 0) {
     std::vector<std::pair<uint32_t, uint32_t>> sizes;
+    sizes.reserve(scene.pictures.size());
     for (const ScenePicture& p : scene.pictures) sizes.emplace_back(p.width, p.height);
     prepare_material_sheet(device, d.sheet, sizes, view.show_images);
   }

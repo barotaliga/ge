@@ -27,7 +27,8 @@ std::vector<SheetCell> sheet_cells(std::span<const std::pair<uint32_t, uint32_t>
   const float w = 2.0f / float(kAcross), h = 2.0f / float(kDown);
   for (size_t i = 0; i < sizes.size(); ++i) {
     const float left = -1 + float(i % kAcross) * w;
-    const float top = 1 - float(i / kAcross) * h;
+    const auto row = uint32_t(i / kAcross);  // whole rows above
+    const float top = 1 - float(row) * h;
     float cw = w, ch = h;
     if (own_sizes) {
       cw *= float(sizes[i].first) / 512.0f;

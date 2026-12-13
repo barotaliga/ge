@@ -4,7 +4,8 @@
 //
 // ge:summary Quake III Arena's map picture settings: r_znear, r_novis, r_drawworld, overbright...
 // ge:keywords q3 add_q3_map_cvars r_znear r_novis r_nocull r_lockpvs r_drawworld r_nocurves
-// ge:keywords r_showcluster r_showtris r_shownormals r_measureoverdraw r_showimages r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror
+// ge:keywords r_showcluster r_showtris r_shownormals r_measureoverdraw r_showimages
+// ge:keywords r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror
 // ge:skill console render
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars_internal.hpp"
