@@ -199,7 +199,7 @@ void Q3EffectMeshes::trails(const Q3Scene& scene) {
     for (const Trail& t : kTrails) {
       if (t.weapon == shot.weapon) trail = &t;
     }
-    if (trail == nullptr) continue;
+    if (trail == nullptr || (shared_.trails && q3_shared_shot(shot.weapon))) continue;
     const auto seen = trail_ms_.find(shot.entity);
     // New to the frame (or the clock ran back): its smoke starts here.
     const int32_t last =
@@ -261,7 +261,7 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     if (e.from_muzzle) wet_bubbles(e.to, e.at);
     if (e.kind == Q3EffectKind::rail) rail_rings(e);
     if (e.kind == Q3EffectKind::burst && e.weapon == gc::kQ3RocketLauncher && !on_.old_rocket &&
-        materials_.film[0] >= 0) {
+        !shared_.explosions && materials_.film[0] >= 0) {
       Kept film;
       film.film = true;
       film.film_roll = float(int32_t(chance(e.at, now_ms_) % 359u) - 179);

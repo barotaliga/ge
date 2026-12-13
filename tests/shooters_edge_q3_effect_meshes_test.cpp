@@ -576,6 +576,23 @@ TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {
   CHECK(stage.frame(at_time(7500)).meshes.empty());
 }
 
+TEST(with_the_shared_trails_on_a_rocket_leaves_no_smoke_of_the_games_own) {
+  Stage stage;
+  CHECK(stage.open());
+  stage.picture.ce.trails = true;  // the window's effects draw its smoke
+  const auto flying = [](int32_t ms, float x) {
+    sc::Q3Scene scene = at_time(ms);
+    scene.shots.push_back({.entity = 60,
+                           .weapon = gc::kQ3RocketLauncher,
+                           .origin = {x, 200, 120},
+                           .velocity = {900, 0, 0},
+                           .launch = {900, 0, 0}});
+    return scene;
+  };
+  CHECK(stage.frame(flying(5000, 100)).meshes.size() == size_t{1});
+  CHECK(stage.frame(flying(5100, 190)).meshes.size() == size_t{1});  // the rocket alone
+}
+
 TEST(a_rocket_and_a_grenade_in_flight_leave_smoke_behind_them) {
   Stage stage;
   CHECK(stage.open());

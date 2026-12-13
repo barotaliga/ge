@@ -169,6 +169,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       // Its material's clock starts a moment before it, by chance.
       const float clock = d.clock_at(born_ms - int32_t(roll >> 16 & 63u));
       if (e.ball) {
+        if (shared_.explosions && q3_shared_shot(e.weapon)) return;  // the shared ball
         mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher ? materials_.rocket
                                  : grenade_like(e.weapon)          ? materials_.grenade
                                                                    : materials_.bfg);
@@ -182,6 +183,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
         return;
       }
       const bool bullet = e.weapon == gc::kQ3Machinegun || e.weapon == gc::kQ3Shotgun;
+      if (shared_.hits && q3_shared_hit(e.weapon)) return;  // the shared hit's sparks and dust
       const bool ring = e.weapon == gc::kQ3Railgun || e.weapon == gc::kQ3PlasmaGun;
       if (!(bullet ? has_bullet_ : ring && has_ring_)) return;
       const int32_t material = bullet                       ? materials_.bullet
@@ -340,6 +342,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     gib_flights_.clear();
     gib_dropping_.clear();
   }
+  shared_ = q3_shared_fx(f.picture, f.classic);
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {
     gibs_.clear();
@@ -384,6 +387,10 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   for (size_t i = 0; i < scene.effects.size(); ++i) {
     const Q3SceneEffect& e = scene.effects[i];
     if (starts_[i] == 0 || e.mark == Q3Mark::none || !on_.marks) continue;
+    if (shared_.scorches && e.kind == Q3EffectKind::burst && e.ball && q3_shared_shot(e.weapon))
+      continue;  // the shared blast's scorch
+    if (shared_.holes && e.kind == Q3EffectKind::burst && !e.ball && q3_shared_hit(e.weapon))
+      continue;  // the shared hit's hole
     // In the effect's second colour (a rail's is its shooter's; white leaves the mark its own).
     marks_.stamp(*f.map, e.mark, e.at, e.facing, e.mark_radius,
                  float(chance(e.at, int32_t(e.mark)) % 360u), e.colour2, now_ms_);

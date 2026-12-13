@@ -818,6 +818,10 @@ struct FxModule {
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it
   bool world_lasers = false;  // its world's beam entities drawn as lasers
+  // Its shots, blasts and bullets' hits reach this loop only for the enhanced switches
+  // (r_trails, r_explosions, r_hits): with the switch off its own drawer draws them as the game
+  // always did.
+  bool shots_enhanced_only = false;
   // Its things in a map drawn by its materials (world_things.hpp): the figures, items, shots
   // and lights of its own frame as the classic picture's meshes, read with the world when it is
   // the game loaded. Null, or a null answer: nothing of its to draw there.

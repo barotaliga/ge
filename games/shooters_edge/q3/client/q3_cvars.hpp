@@ -40,7 +40,7 @@ void add_q3_hud_cvars(ge::console::Cvars& v, Q3GameScreen& screen);
 // `memory` saw under the crosshair, or who last hurt the player (q3_hud_feed.hpp). With a console
 // `view`, the chat lines to those two too: `messagemode3` (our `chat_target`) and `messagemode4`
 // (`chat_attacker`), sent as `tell <client> "<text>"`.
-void add_q3_target_commands(ge::console::Console& c, const Q3HudMemory& memory,
+void add_q3_target_commands(ge::console::Console& c, const hud::Q3HudMemory& memory,
                             ge::console::ConsoleView* view = nullptr);
 
 // The in-game pages' lines over the match joined (q3/hud/q3_roster.hpp): `kickbot <bot>` sends a

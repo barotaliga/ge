@@ -27,6 +27,9 @@
 // ge:keywords stair-jump double-jump pm_collision air-step collision-set pairing q1 q2 q3
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_remix_test.cpp
+// A build without the games it compares has no such lab (the three games' moves side by side;
+// SE_GAMES).
+#if SE_BUILT_Q1 && SE_BUILT_Q2 && SE_BUILT_Q3
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -668,3 +671,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1 && SE_BUILT_Q2 && SE_BUILT_Q3

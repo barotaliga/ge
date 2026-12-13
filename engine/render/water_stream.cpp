@@ -266,60 +266,118 @@ double rim_angle(const Lean& l, core::Rng& rng) {
 
 }  // namespace
 
-void entry_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>& out) {
+namespace {
+
+// A drop thrown up at `up` m/s, slowed by `drag`: when it is back down at the surface, s (the
+// ballistic time, a little shorter for the drag), and how far it carries across in that time per
+// m/s it was thrown across, m.
+struct Flight {
+  double time = 0, carry = 0;
+};
+Flight flight_of(double up, double drag) {
+  Flight f;
+  f.time = 2 * up / water::kGravity / (1 + drag * up / (3 * water::kGravity));
+  f.carry = drag > 0 ? (1 - lm::exp(-drag * f.time)) / drag : f.time;
+  return f;
+}
+
+// One drop of spray off a splash: a fine grain streaked by its motion, gone as it comes back
+// down to the surface, where (when `landed` takes it) it sets off its own small ring.
+void spray_drop(const water::Entry& entry, double x, double z, double vx, double up, double vz,
+                double size, double opacity, std::vector<Particle>& out,
+                std::vector<water::Ring>* landed) {
+  constexpr double kDrag = 0.3;
+  const Flight f = flight_of(up, kDrag);
+  Particle p = drop(x, entry.y, z, vx, up, vz, f.time * 1.05 + 0.02, size, kDrag, 1.0, opacity);
+  p.streak = static_cast<float>(kSprayStreak);
+  p.floor_y = static_cast<float>(entry.y - 0.02);
+  out.push_back(p);
+  if (landed == nullptr || landed->size() >= kSprayRingsMost) return;
+  water::Ring r;
+  r.x = x + vx * f.carry;
+  r.z = z + vz * f.carry;
+  r.t0 = entry.ring.t0 + f.time;
+  r.volume = kSprayRingM3 * (size / kSprayDropM) * (size / kSprayDropM) * (size / kSprayDropM);
+  r.size = kSprayRingM;
+  r.body = entry.ring.body;
+  r.life = kSprayRingLife;
+  r.edge = 1;
+  landed->push_back(r);
+}
+
+}  // namespace
+
+void entry_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>& out,
+                 std::vector<water::Ring>* landed) {
   const Lean l = lean_of(entry);
   const double rim = entry.radius > 0 ? entry.radius : entry.ring.size;
+  // Every kth drop rings the water where it lands, at most kSprayRingsMost of them.
+  const int every = std::max(1, entry.drops / static_cast<int>(kSprayRingsMost));
   for (int i = 0; i < entry.drops; ++i) {
     const double a = rim_angle(l, rng);
     const double ca = lm::cos(a), sa = lm::sin(a);
     // The rim's point and its outward direction on the plan, the lean's frame turned to the world.
-    const double r = core::range(rng, 0.7, 1.1);
+    const double r = core::range(rng, 0.85, 1.05);
     const double fx = l.along * ca, fz = rim * sa;
     const double px = l.x + r * (fx * l.ux - fz * l.uz), pz = l.z + r * (fx * l.uz + fz * l.ux);
     const double ox = ca * l.ux - sa * l.uz, oz = ca * l.uz + sa * l.ux;
+    std::vector<water::Ring>* rings = i % every == 0 ? landed : nullptr;
+    const double size = core::range(rng, 0.4, 1.0) * kSprayDropM;
     if (entry.radius > 0) {
-      // The crown: thrown up steeply off the rim, the fastest highest, the side ahead taller and
-      // flung on along the run.
+      // The crown: a sheet thrown up off the rim, steep (60 to 80 degrees), the fastest
+      // highest, the side ahead taller and flung on along the run; drawn as the drops it tears
+      // into, many and fine and streaked, so together they read as the sheet.
       const double tall = 1 + l.share * ca;
-      const double s = core::range(rng, 0.35, 1.0) * entry.speed * tall;
-      const double up = s * core::range(rng, 0.75, 0.95), side = s * core::range(rng, 0.2, 0.5);
+      const double s = core::range(rng, 0.3, 1.0) * entry.speed * tall;
+      const double steep = core::range(rng, 1.05, 1.4);
+      const double up = s * lm::sin(steep), side = s * lm::cos(steep);
       const double on = entry.ahead * core::range(rng, 0.3, 1.0) * 0.5 * (1 + ca);
-      out.push_back(drop(px, entry.y, pz, side * ox + on * l.ux, up, side * oz + on * l.uz,
-                         core::range(rng, 0.8, 1.6), core::range(rng, 0.03, 0.08), 0.3, 1.0, 0.85));
+      spray_drop(entry, px, pz, side * ox + on * l.ux, up, side * oz + on * l.uz, size,
+                 core::range(rng, 0.5, 0.8), out, rings);
     } else {
-      // The curtain off a body coming out: drops falling back near where it rose.
-      const double s = core::range(rng, 0.2, 1.0) * entry.speed;
-      out.push_back(drop(px, entry.y + core::range(rng, 0.05, 0.6), pz, 0.3 * s * ox, s * 0.3,
-                         0.3 * s * oz, core::range(rng, 0.5, 1.0), 0.03, 0.2, 1.0, 0.8));
+      // The curtain off a body coming out: drops falling back off it near where it rose.
+      Particle p = drop(px, entry.y + core::range(rng, 0.05, 0.6), pz, 0.0, 0.0, 0.0,
+                        core::range(rng, 0.3, 0.6), size, 0.2, 1.0, 0.7);
+      p.v[0] = static_cast<float>(0.15 * entry.speed * ox);
+      p.v[2] = static_cast<float>(0.15 * entry.speed * oz);
+      p.streak = static_cast<float>(kSprayStreak);
+      p.floor_y = static_cast<float>(entry.y - 0.02);
+      out.push_back(p);
     }
   }
-  // A mist off the crown, a fine that drifts, carried on along the run.
-  const int mist = entry.drops / 4;
+  // A faint fine mist off the crown, drifting: a few, never balls of white.
+  const int mist = entry.drops / 12;
   for (int i = 0; i < mist; ++i) {
     const double a = rim_angle(l, rng);
     const double ca = lm::cos(a), sa = lm::sin(a);
     const double ox = ca * l.ux - sa * l.uz, oz = ca * l.uz + sa * l.ux;
     const double fx = l.along * ca, fz = rim * sa;
-    const double s = core::range(rng, 0.1, 0.4) * entry.speed;
+    const double s = core::range(rng, 0.1, 0.3) * entry.speed;
     const double on = 0.5 * entry.ahead * core::range(rng, 0.2, 0.6);
-    out.push_back(drop(l.x + fx * l.ux - fz * l.uz, entry.y + 0.1, l.z + fx * l.uz + fz * l.ux,
-                       s * ox + on * l.ux, s, s * oz + on * l.uz, core::range(rng, 1.0, 2.0),
-                       core::range(rng, 0.15, 0.3), 1.5, 0.15, 0.35));
+    Particle p = drop(l.x + fx * l.ux - fz * l.uz, entry.y + 0.05, l.z + fx * l.uz + fz * l.ux,
+                      s * ox + on * l.ux, s, s * oz + on * l.uz, core::range(rng, 0.6, 1.2),
+                      core::range(rng, 0.03, 0.06), 2.0, 0.15, 0.12);
+    p.grow = 0.04f;
+    out.push_back(p);
   }
 }
 
-void jet_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>& out) {
+void jet_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>& out,
+               std::vector<water::Ring>* landed) {
   if (entry.jet_speed <= 0) return;
   const Lean l = lean_of(entry);
-  const int n = std::max(6, entry.drops / 3);
+  // The jet: a narrow column thrown straight up the crater's middle, breaking into drops at its
+  // top, so many fine drops close round its axis.
+  const int n = std::max(16, entry.drops / 3);
+  const int every = std::max(1, n / static_cast<int>(kSprayRingsMost / 2));
   for (int i = 0; i < n; ++i) {
     const double a = core::range(rng, 0, 2 * kPi);
-    const double r = core::range(rng, 0, 0.25) * entry.radius;
-    const double up = core::range(rng, 0.5, 1.0) * entry.jet_speed;
-    const double side = core::range(rng, 0, 0.12) * entry.jet_speed;
-    out.push_back(drop(l.x + r * lm::cos(a), entry.y, l.z + r * lm::sin(a), side * lm::cos(a), up,
-                       side * lm::sin(a), core::range(rng, 0.6, 1.2), core::range(rng, 0.04, 0.09),
-                       0.2, 1.0, 0.9));
+    const double r = core::range(rng, 0, 0.12) * entry.radius;
+    const double up = core::range(rng, 0.4, 1.0) * entry.jet_speed;
+    const double side = core::range(rng, 0, 0.08) * entry.jet_speed;
+    spray_drop(entry, l.x + r * lm::cos(a), l.z + r * lm::sin(a), side * lm::cos(a), up,
+               side * lm::sin(a), core::range(rng, 0.5, 1.0) * kSprayDropM,
+               core::range(rng, 0.5, 0.8), out, i % every == 0 ? landed : nullptr);
   }
 }
 

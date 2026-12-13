@@ -298,10 +298,11 @@ std::string q3_unbound_line(std::string_view key) {
   return {};
 }
 
-void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory, con::ConsoleView* view) {
+void add_q3_target_commands(con::Console& c, const hud::Q3HudMemory& memory,
+                            con::ConsoleView* view) {
   // A line for one player, aimed by the HUD's memory: none goes when nobody is aimed at. The words
   // are sent as typed, kept to the one line.
-  const auto tell = [&memory](int (*whom)(const Q3HudMemory&)) {
+  const auto tell = [&memory](int (*whom)(const hud::Q3HudMemory&)) {
     return [&memory, whom](con::Console& k, const con::Args& a) {
       const int to = whom(memory);
       if (to < 0) return;
@@ -312,13 +313,13 @@ void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory, con::Con
     };
   };
   c.add_command("tell_target", "tell_target <words>: Says the words to the player you aim at.",
-                tell(q3_hud_target));
+                tell(hud::q3_hud_target));
   c.add_command("tell_attacker", "tell_attacker <words>: Says the words to whoever last hurt you.",
-                tell(q3_hud_last_attacker));
+                tell(hud::q3_hud_last_attacker));
   // The chat line to one of them, the prompt naming the player: none opens when nobody is aimed
   // at or nobody has hurt the player.
   if (view != nullptr) {
-    const auto chat = [&memory, view](int (*whom)(const Q3HudMemory&)) {
+    const auto chat = [&memory, view](int (*whom)(const hud::Q3HudMemory&)) {
       return [&memory, view, whom](con::Console&, const con::Args&) {
         const int to = whom(memory);
         if (to < 0) return;
@@ -329,9 +330,9 @@ void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory, con::Con
       };
     };
     c.add_command("chat_target", "chat_target: Opens a chat line to the player you aim at.",
-                  chat(q3_hud_target));
+                  chat(hud::q3_hud_target));
     c.add_command("chat_attacker", "chat_attacker: Opens a chat line to whoever last hurt you.",
-                  chat(q3_hud_last_attacker));
+                  chat(hud::q3_hud_last_attacker));
     c.add_command_own("messagemode3", "chat_target");
     c.add_command_synonym("messagemode4", "chat_attacker");
   }
@@ -339,7 +340,7 @@ void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory, con::Con
   c.add_command(
       "tcmd", "tcmd <order>: Gives the player you aim at an order by its number.",
       [&memory](con::Console& k, const con::Args& a) {
-        const int to = q3_hud_target(memory);
+        const int to = hud::q3_hud_target(memory);
         if (to < 0) return;
         k.execute("gc " + std::to_string(to) + " " + std::to_string(std::atoi(a[1].c_str())));
       });

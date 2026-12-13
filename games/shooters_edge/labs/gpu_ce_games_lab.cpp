@@ -277,6 +277,14 @@ void run(gl::Lab& lab) {
   for (const Ask& a : asks)
     if (a.off != nullptr) table.rows.push_back({a.label});
   for (Spot& s : spots) {
+#if !SE_BUILT_Q3
+    if (s.fixture) {  // the halls are Quake III Arena's: a build without it has nothing to draw
+      lab.note(
+          "ce-games: this build has no Quake III Arena, whose halls the fixture is: pass "
+          "--games for a built game's install");
+      continue;
+    }
+#endif
     cl::SearchPath files;
     if (!open_files(s, files, error)) {
       lab.fail("ce-games: " + s.id + "'s files did not mount: " + error,

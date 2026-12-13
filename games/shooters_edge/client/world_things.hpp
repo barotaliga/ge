@@ -73,6 +73,9 @@ struct ThingsFrame {
   const ge::brush::app::SceneEye* through = nullptr;
   // The player's picture settings, a game's own effect switches among them; null: as made.
   const ge::classic::look::Picture* picture = nullptr;
+  // The world was read for the classic picture: it draws that until it is read again, whatever
+  // look `picture` names now (world_draw.cpp's look_stale), and so do the things.
+  bool classic = false;
 };
 
 // A thing that throws a shadow under the moving lights (a figure, alive or limp): meshes

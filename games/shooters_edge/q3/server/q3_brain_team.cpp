@@ -212,6 +212,10 @@ std::vector<int32_t> mates_by_base(Q3Brains& br, const Q3Mind& m) {
 // The team line that orders each role (by Q3FlagRole); keeping near the carrier names him.
 constexpr std::array<std::string_view, 6> kRoleLine{
     "cmd_defendbase", "cmd_getflag", "", "cmd_attackenemybase", "cmd_harvest", "cmd_returnflag"};
+// The sound a Team Arena leader adds to each role's order (keeping near: "followme" when the
+// leader carries, else "followflagcarrier").
+constexpr std::array<std::string_view, 6> kRoleSound{"defend",  "getflag", "",
+                                                     "offense", "offense", "returnflag"};
 
 void give_orders(Q3Brains& br, Q3Mind& m, const std::vector<std::pair<int32_t, Q3FlagRole>>& plan,
                  int32_t carrier) {
@@ -224,6 +228,9 @@ void give_orders(Q3Brains& br, Q3Mind& m, const std::vector<std::pair<int32_t, Q
       words.push_back(q3_brain_shown_name(br, carrier));
     }
     tell(br, m, line, words, mate);
+    std::string_view sound = kRoleSound[static_cast<size_t>(role)];
+    if (role == Q3FlagRole::escort) sound = carrier == m.client ? "followme" : "followflagcarrier";
+    q3_brain_voice(br, m, mate, sound, false);
   }
 }
 
@@ -780,6 +787,7 @@ bool q3_brain_obey(Q3Brains& br, Q3Mind& m, const std::string& line) {
   } else if (is(br, match, kMsgSuicide)) {
     if (q3_brain_team_game(br) && for_me(br, m, match)) {
       if (br.lib.command) br.lib.command(m.client, "kill");
+      q3_brain_voice(br, m, q3_brain_client_named(br, var(br, match, kVarName)), "taunt", false);
       q3_bot_act(hands_of(br, m), q3act::kAffirmative);
     }
   } else if (is(br, match, kMsgLeads)) {

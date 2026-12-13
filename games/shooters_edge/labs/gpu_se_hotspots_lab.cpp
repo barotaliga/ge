@@ -15,6 +15,9 @@
 // ge:keywords time-spent rate demos many-demos hot-file waypoints
 // ge:skill bots labs
 // ge:test tests/shooters_edge_demo_hotspots_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -266,3 +269,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

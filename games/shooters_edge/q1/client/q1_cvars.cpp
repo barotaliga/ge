@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/q1/client/q1_cvars.hpp"
 
+#include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/q1/client/q1_net_cvars.hpp"
 #include "shooters_edge/sound/ambience.hpp"
@@ -21,6 +22,8 @@ namespace con = ge::console;
 
 void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b) {
   add_q1_net_cvars(c);
+  // Its HUD the status bar while it is loaded (the shell's own is the corners).
+  if (c.cvars().find("hud_style") != nullptr) shooters_edge::hud::add_game_look(c.cvars(), "Quake");
   if (b.crosshair != nullptr) {  // Quake II's own shares and health colour set aside
     b.crosshair->pictures = false;
     b.crosshair->shade[0] = b.crosshair->shade[1] = b.crosshair->shade[2] = 1;

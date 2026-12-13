@@ -193,6 +193,10 @@ struct Game {
     shooters_edge::client::add_cvars(con, controls);
     shooters_edge::client::default_binds(con);
     shooters_edge::hud::add_cvars(con, hud);
+    {  // Quake loaded: its layer makes its status bar the HUD's default (hud/layout.hpp)
+      ge::console::CvarLayer quake(con.cvars(), "game:q1");
+      shooters_edge::hud::add_game_look(con.cvars(), "Quake");
+    }
     shooters_edge::view::add_view_cvars(con.cvars(), view);
     menu.add_cvars(con);
     // The window's picture, air and user-info cvars (app/look.cpp, brush/app/bsp_air.cpp

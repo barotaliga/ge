@@ -348,6 +348,8 @@ TEST(the_games_mouse_sound_console_and_graph_names_set_ours) {
   client::add_q3_cvars(c, values, b);
   // Its acceleration read its own way: the counts over the frame's whole milliseconds.
   CHECK(controls.mouse.rule == ge::shooter::AccelRule::per_whole_ms);
+  // Its keys count the share of the frame they were held (a tap moves by its length).
+  CHECK(controls.held_parts);
   CHECK(notify == 3);  // a line at the top stays its three seconds
   c.execute("seta cl_mouseAccel 0.25; seta s_initsound 0; seta con_notifytime 6\n");
   CHECK(controls.mouse.accel == 0.25 && sound == 0 && notify == 6);
@@ -948,7 +950,7 @@ TEST(a_line_goes_to_the_player_aimed_at_or_the_last_attacker) {
     con.add_command(word, "", [&sent, word](ge::console::Console&, const ge::console::Args& a) {
       sent.push_back(std::string(word) + " " + a.rest(0));
     });
-  shooters_edge::client::Q3HudMemory memory;
+  shooters_edge::hud::Q3HudMemory memory;
   shooters_edge::client::add_q3_target_commands(con, memory);
   con.execute("tell_target hello there");
   con.execute("tell_attacker nice shot");
@@ -956,17 +958,17 @@ TEST(a_line_goes_to_the_player_aimed_at_or_the_last_attacker) {
   CHECK(sent.empty());
   ge::classic::Q3PlayerState ps{};
   ps.persistant[ge::classic::kQ3PersAttacker] = 5;
-  shooters_edge::client::q3_hud_see(memory, ps, 1000);  // the first state: no blow yet
-  shooters_edge::client::q3_hud_aim(memory, 3, 1000);
+  shooters_edge::hud::q3_hud_see(memory, ps, 1000);  // the first state: no blow yet
+  shooters_edge::hud::q3_hud_aim(memory, 3, 1000);
   ps.damage_event = 1, ps.damage_count = 10;
-  shooters_edge::client::q3_hud_see(memory, ps, 1500);
+  shooters_edge::hud::q3_hud_see(memory, ps, 1500);
   con.execute("tell_target hello there");
   con.execute("tell_attacker nice shot");
   con.execute("tcmd 2");
   const std::vector<std::string> want = {"tell 3 hello there", "tell 5 nice shot", "gc 3 2"};
   CHECK(sent == want);
   // The name under the crosshair is gone a second later: the line has nobody to go to.
-  shooters_edge::client::q3_hud_see(memory, ps, 2600);
+  shooters_edge::hud::q3_hud_see(memory, ps, 2600);
   sent.clear();
   con.execute("tell_target still there?");
   CHECK(sent.empty());
@@ -978,17 +980,17 @@ TEST(the_chat_line_opens_to_the_player_aimed_at_or_the_last_attacker) {
   ge::console::Console con;
   ge::console::ConsoleView view(con);
   con.add_command("messagemode3", "", [](ge::console::Console&, const ge::console::Args&) {});
-  shooters_edge::client::Q3HudMemory memory;
+  shooters_edge::hud::Q3HudMemory memory;
   shooters_edge::client::add_q3_target_commands(con, memory, &view);
   con.execute("messagemode3");
   con.execute("messagemode4");
   CHECK(!view.chatting());
   ge::classic::Q3PlayerState ps{};
   ps.persistant[ge::classic::kQ3PersAttacker] = 5;
-  shooters_edge::client::q3_hud_see(memory, ps, 1000);
-  shooters_edge::client::q3_hud_aim(memory, 3, 1000);
+  shooters_edge::hud::q3_hud_see(memory, ps, 1000);
+  shooters_edge::hud::q3_hud_aim(memory, 3, 1000);
   ps.damage_event = 1, ps.damage_count = 10;
-  shooters_edge::client::q3_hud_see(memory, ps, 1500);
+  shooters_edge::hud::q3_hud_see(memory, ps, 1500);
   con.execute("messagemode3");
   CHECK(view.chatting() && view.chat_to() == ge::console::ChatTo::one && view.chat_who() == "3");
   view.close_chat();

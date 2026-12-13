@@ -344,6 +344,16 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       set4(d.staged.capsules[c * 2 + 1], caps[c].b[0], caps[c].b[1], caps[c].b[2], 0);
     }
   }
+  // The pools the lights shine through (bsp.wgsl's across_pools).
+  {
+    const size_t n = std::min(o.pools.size(), size_t(kShadowPools));
+    set4(d.staged.pool_info, double(n), 0, 0, 0);
+    for (size_t i = 0; i < n; ++i) {
+      const Options::Pool& w = o.pools[i];
+      set4(d.staged.pools[i * 2], w.box[0], w.box[1], w.box[2], w.box[3]);
+      set4(d.staged.pools[i * 2 + 1], w.level, w.extinction, w.chop, 0);
+    }
+  }
   // The classic's and v2's lightmaps: the dynamic lights added; one with a cube casts figures too.
   const size_t dynamic_first = d.frame_lights.size();
   if (!lights) {

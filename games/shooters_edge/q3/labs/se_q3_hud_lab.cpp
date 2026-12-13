@@ -1,5 +1,5 @@
 // The se-q3-hud lab: Quake III Arena's HUD worked out as a list (q3/hud/q3_hud.hpp), fed as the
-// client feeds it (q3/client/q3_hud_feed.hpp) and drawn on the 2D layer (q3_hud_draw.hpp), one
+// client feeds it (q3/hud/q3_hud_feed.hpp) and drawn on the 2D layer (q3_hud_draw.hpp), one
 // picture a staged moment: the plain bar, a bar with everything on it, the passing moments (a
 // pickup, a blow, low ammunition, a message), a flag game, a warm-up and a watcher's screen.
 //
@@ -38,10 +38,10 @@
 #include "shooters_edge/q3/client/q3_connect.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
-#include "shooters_edge/q3/client/q3_hud_feed.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/hud/q3_hud_feed.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
 #include "shooters_edge/q3/hud/q3_scoreboard.hpp"
 #include "ui/raster.hpp"
@@ -70,7 +70,7 @@ struct Scene {
   const char* title;
   const char* caption;
   const char* look_for;
-  client::Q3HudMemory memory;  // what `in` reads its message from: kept beside it
+  hud::Q3HudMemory memory;  // what `in` reads its message from: kept beside it
   hud::Q3HudInput in;
 };
 
@@ -101,10 +101,10 @@ std::vector<Scene> scenes(bool flat) {
   out.reserve(8);  // a scene's snapshot points into its own memory: none may move
   const auto stage = [&](const char* id, const char* title, const char* caption,
                          const char* look_for, const cl::Q3PlayerState& ps,
-                         const client::Q3HudMemory& m, int time) -> hud::Q3HudInput& {
+                         const hud::Q3HudMemory& m, int time) -> hud::Q3HudInput& {
     Scene& s = out.emplace_back(Scene{id, title, caption, look_for, m, {}});
-    client::q3_hud_names(s.in);
-    client::q3_hud_fill(s.memory, ps, time, s.in);
+    hud::q3_hud_names(s.in);
+    hud::q3_hud_fill(s.memory, ps, time, s.in);
     s.in.faces = faces();
     s.in.on.icons_3d = !flat;
     s.in.on.timer = true;
@@ -113,9 +113,9 @@ std::vector<Scene> scenes(bool flat) {
   };
   {
     // Two and a half seconds into a free for all to 20, nobody on the board yet.
-    client::Q3HudMemory m;
+    hud::Q3HudMemory m;
     const auto ps = player(124, 0, cl::kQ3RocketLauncher, 999, kThree);
-    client::q3_hud_see(m, ps, 2606);
+    hud::q3_hud_see(m, ps, 2606);
     hud::Q3HudInput& in = stage(
         "bar", "THE PLAIN BAR",
         "A player just in: ammunition, health and their own head along the bottom, the "
@@ -124,12 +124,12 @@ std::vector<Scene> scenes(bool flat) {
     in.leader = 0, in.frag_limit = 20;
   }
   {
-    client::Q3HudMemory m;
+    hud::Q3HudMemory m;
     auto ps = player(125, 200, cl::kQ3RocketLauncher, 999, kThree);
-    client::q3_hud_see(m, ps, 1000);
+    hud::q3_hud_see(m, ps, 1000);
     ps.powerups[cl::kQ3PowerQuad] = 1356 + 28400;
     ps.stats[cl::kQ3StatHoldable] = cl::q3_find_item(cl::kQ3ItemHoldable, cl::kQ3HoldMedkit);
-    client::q3_hud_aim(m, 1, 1356);  // the eye on another player
+    hud::q3_hud_aim(m, 1, 1356);  // the eye on another player
     hud::Q3HudInput& in =
         stage("full", "A FULL BAR",
               "Armour worn, a power running, an item held for use, the weapon bar up after a "
@@ -142,10 +142,10 @@ std::vector<Scene> scenes(bool flat) {
     in.leader = 0, in.frag_limit = 20;
   }
   {
-    client::Q3HudMemory m;
+    hud::Q3HudMemory m;
     auto ps = player(18, 35, cl::kQ3Machinegun, 100, kMany);
     ps.persistant[cl::kQ3PersScore] = 7;
-    client::q3_hud_see(m, ps, 60000);
+    hud::q3_hud_see(m, ps, 60000);
     for (int w = cl::kQ3Machinegun; w < cl::kQ3WeaponCount; ++w) ps.ammo[w] = 0;
     ps.ammo[cl::kQ3Machinegun] = 9;
     ps.powerups[cl::kQ3PowerHaste] = 61300 + 2400;
@@ -156,8 +156,8 @@ std::vector<Scene> scenes(bool flat) {
     ps.event_parms[0] = cl::q3_find_item("item_health_mega");
     ps.event_sequence = 1;
     ps.persistant[cl::kQ3PersExcellent] = 2;  // a second quick frag: its reward
-    client::q3_hud_see(m, ps, 61200);
-    client::q3_hud_centre(m, "You fragged ^1V^7isor\n2nd place with 7", 60500);
+    hud::q3_hud_see(m, ps, 61200);
+    hud::q3_hud_centre(m, "You fragged ^1V^7isor\n2nd place with 7", 60500);
     hud::Q3HudInput& in =
         stage("moments", "THE PASSING MOMENTS",
               "A blow a tenth of a second ago, a pickup, ammunition running low, a reward, a "
@@ -173,11 +173,11 @@ std::vector<Scene> scenes(bool flat) {
     in.on.fps = 125;
   }
   {
-    client::Q3HudMemory m;
+    hud::Q3HudMemory m;
     auto ps = player(100, 50, cl::kQ3Railgun, 14, kMany);
     ps.persistant[cl::kQ3PersTeam] = cl::kQ3TeamBlue;
     ps.powerups[cl::kQ3PowerRedFlag] = 0x7fffffff;
-    client::q3_hud_see(m, ps, 300000);
+    hud::q3_hud_see(m, ps, 300000);
     hud::Q3HudInput& in =
         stage("flags", "A FLAG GAME",
               "On the blue team carrying the red flag, a vote under way, the snapshot told "
@@ -194,9 +194,9 @@ std::vector<Scene> scenes(bool flat) {
     in.vote_since = 291000, in.vote_text = "map q3ctf2", in.vote_yes = 3, in.vote_no = 1;
   }
   {
-    client::Q3HudMemory m;
+    hud::Q3HudMemory m;
     const auto ps = player(100, 0, cl::kQ3Machinegun, 100, kThree);
-    client::q3_hud_see(m, ps, 8000);
+    hud::q3_hud_see(m, ps, 8000);
     hud::Q3HudInput& in =
         stage("warm-up", "A WARM-UP", "A tournament about to start, two seconds to go.",
               "the two players' names across the top and the count under them "
@@ -206,10 +206,10 @@ std::vector<Scene> scenes(bool flat) {
     in.warm_up = 9500;
   }
   {
-    client::Q3HudMemory m;
+    hud::Q3HudMemory m;
     auto ps = player(100, 0, 0, 0, 0);
     ps.persistant[cl::kQ3PersTeam] = cl::kQ3TeamSpectator;
-    client::q3_hud_see(m, ps, 90000);
+    hud::q3_hud_see(m, ps, 90000);
     hud::Q3HudInput& in =
         stage("watching", "WATCHING", "A watcher of a team game: no bar, the corners still kept.",
               "SPECTATOR and how to join at the bottom, both teams' scores", ps, m, 90000);
@@ -290,7 +290,7 @@ void boards(gl::Lab& lab, client::Q3HudArt& art, bool have_pack,
     lab.metric(std::string(id) + ".drawn", static_cast<double>(ops.size()), "count");
   };
   hud::Q3HudInput names;
-  client::q3_hud_names(names);
+  hud::q3_hud_names(names);
   {
     hud::Q3BoardInput in;
     in.key = true;

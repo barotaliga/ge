@@ -44,6 +44,7 @@ struct VertexOut {
 // as a billow (`puff_cover`), never in the pool's shape nor streaked. Slower (a speck marked to be
 // lit by the room) keeps the pool's shape.
 const kPuffGrow = 0.01;
+const kLeastPixels = 1.25;  // the narrowest a grain is drawn, render pixels
 
 const kCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
                                  vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
@@ -63,9 +64,20 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   // A PUFF (spreading at kPuffGrow or more): its quad a little wider than the puff, which is gone
   // well inside its rim.
   let puffed = p.grow >= kPuffGrow;
-  let size = grown * select(1.0, 1.3, puffed);
   let rel = p.p - frame.eye.xyz;
   let to_eye = -normalize(rel);
+  // A grain finer than kLeastPixels on the screen (a fine drop of spray far off) is drawn that
+  // wide and fainter by the share of it the pixel holds, so it neither flickers in and out
+  // between pixels nor vanishes. Fainter by its width's share, not its area's: a grain streaked
+  // by its motion keeps its length, so its width alone is what the pixel spreads.
+  let side0 = cross(vec3f(0.0, 1.0, 0.0), to_eye);
+  let c0 = frame.view_proj * vec4f(rel, 1.0);
+  let c1 = frame.view_proj * vec4f(rel + side0 / max(length(side0), 1e-4), 1.0);
+  let px_per_m = length((c1.xy / c1.w - c0.xy / c0.w) * frame.size.xy * 0.5);
+  let natural = grown * select(1.0, 1.3, puffed);
+  let least = kLeastPixels / max(px_per_m, 1e-4);
+  let size = select(max(natural, least), natural, puffed || c0.w <= 0.0);
+  let coverage = natural / size;
   // The streak: the motion over the shutter, laid flat in the plane facing the eye.
   // A puff of smoke is never streaked: it is a billow, not a mark of its motion.
   let motion = p.v * select(p.streak, 0.0, puffed);
@@ -91,7 +103,7 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   let fade = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.66, 1.0, t));
   // A streak spreads the same grain over its length: thinner the longer it is.
   let thin = size / max(len, size);
-  out.look = vec4f(p.albedo, p.opacity * fade * spread, thin, size);
+  out.look = vec4f(p.albedo, p.opacity * fade * spread * coverage, thin, size);
   out.puff = vec4f(0.0);
   if (puffed) {
     // Its own turn and place in the noise from its slot; it turns slowly as it spreads, one way or

@@ -1,0 +1,55 @@
+// QUAKE III'S SHOTS AND BLASTS FOR THE SHARED EFFECTS: its frame comes sorted in its own scene
+// (q3_scene.hpp), not in the shared entities and temporary entities, so the enhanced trails and
+// explosions (r_trails, r_explosions) would never see a rocket of its. This adds them to a
+// demo's effects (client/demo_fx.hpp) every frame:
+//
+// - THE SHOTS IN FLIGHT: a rocket flies as a rocket, a grenade (a proximity mine too) as a grenade;
+//   the other shots keep the game's own looks.
+// - THE BLASTS AND HITS: a rocket's or a grenade's ball of fire, and a bullet's hit on a wall,
+//   once each, by when it began on the scene's clock (`DemoFx::game_taken_ms`); a clock run back
+//   takes them again from there.
+//
+// The shared effects take them only while their switch is on (world_fx.hpp's
+// FxModule::shots_enhanced_only); then the game's drawer leaves out its own of the same
+// (q3_shared_fx): one trail, one ball, one light.
+//
+// ge:summary Quake III's rockets, grenades and their blasts fed to the shared enhanced effects
+// ge:keywords q3 effects_frame q3_scene_fx shared-effects enhanced-trails enhanced-explosions
+// ge:keywords rocket grenade blast r_trails r_explosions q3_shared_fx
+// ge:skill render shooter
+// ge:test tests/shooters_edge_q3_demo_fx_test.cpp
+#pragma once
+
+#include "shooters_edge/client/demo_fx.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
+
+namespace ge::classic::look {
+struct Picture;
+}
+
+namespace shooters_edge::client {
+
+// `scene`'s rockets and grenades in flight put in `fx.missiles` (after what is there), and its
+// blasts begun since `fx.game_taken_ms` appended to `fx.explosions`.
+void q3_scene_fx(const Q3Scene& scene, DemoFx& fx);
+// The client module's `effects_frame`: `s`'s scene when the frame is Quake III's.
+void q3_effects_frame(const DemoState& s, DemoFx& fx);
+
+// The shot and blast whose look the shared effects draw in place of the game's own under
+// `picture` (its enhanced switches in the modern look); all false in the classic look, and for a
+// world read for the classic look (`classic`) whatever look `picture` names now.
+struct Q3SharedFx {
+  bool trails = false;      // rockets' and grenades' smoke and a rocket's light
+  bool explosions = false;  // their balls of fire, films and lights
+  bool scorches = false;    // and the marks those leave (r_explosions with r_decals)
+  bool hits = false;        // bullets' hits on walls (r_hits)
+  bool holes = false;       // and the holes they leave (r_hits with r_decals)
+};
+Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
+// A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
+bool q3_shared_shot(int32_t weapon);
+// A weapon whose bullets' hits the shared effects draw (the machine gun, the shotgun, the chain
+// gun).
+bool q3_shared_hit(int32_t weapon);
+
+}  // namespace shooters_edge::client

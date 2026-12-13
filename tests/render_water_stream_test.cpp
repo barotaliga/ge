@@ -2,7 +2,8 @@
 // centreline, on the surface `sample` reports and with its current; a flow region over a ledge
 // draws its wet cells and a curtain for every sheet, from the lip down to where it lands; the
 // spray is thrown in proportion to the discharge and the same for the same seed; a splash out of
-// the water throws none.
+// the water throws none; a body's splash throws fine drops, each gone as it comes back down, and
+// rings the water where some of them land.
 //
 // ge:summary Tests for moving water's meshes and spray: the ribbon, the grid, the curtain, births
 // ge:keywords test render water river ribbon flow grid waterfall curtain spray splash
@@ -14,6 +15,7 @@
 #include "check.hpp"
 #include "core/prng.hpp"
 #include "render/water_stream.hpp"
+#include "water/entry.hpp"
 #include "water/flow.hpp"
 #include "water/world.hpp"
 
@@ -124,4 +126,28 @@ TEST(the_spray_follows_the_discharge_and_the_seed) {
   for (const r::Particle& p : watery)
     CHECK(p.size == 0.025f && p.opacity == 0.55f && p.glow == 0.5f && p.tint[2] == 1.0f &&
           p.tint[0] == 0.7f && p.streak == 0.07f);
+}
+
+TEST(a_splash_throws_fine_drops_that_ring_where_they_land) {
+  // A player jumping in off a metre and a half: many fine drops, none past kSprayDropM across,
+  // none living past its flight back down; a few landing rings, each after the splash, small and
+  // sharp-edged, on the splash's body.
+  const gw::Entry e = gw::entry_of({.vy = -5.4}, 3, 10.0);
+  ge::core::Rng rng = ge::core::make_rng(7);
+  std::vector<r::Particle> out;
+  std::vector<gw::Ring> landed;
+  r::entry_spray(e, rng, out, &landed);
+  CHECK(static_cast<int>(out.size()) >= e.drops);
+  CHECK(e.drops >= 200);
+  const double longest = 2 * e.speed * 1.4 / gw::kGravity + 0.1;
+  for (const r::Particle& p : out) {
+    CHECK(p.size <= 0.06f);
+    CHECK_MSG(p.life <= longest, "a drop lives " + std::to_string(p.life) +
+                                     " s, past its flight back down (render/water_stream.cpp)");
+  }
+  CHECK(!landed.empty() && landed.size() <= r::kSprayRingsMost);
+  for (const gw::Ring& ring : landed) {
+    CHECK(ring.t0 > e.ring.t0);
+    CHECK(ring.edge == 1 && ring.body == 3 && ring.size == r::kSprayRingM);
+  }
 }

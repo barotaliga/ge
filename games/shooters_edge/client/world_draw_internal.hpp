@@ -88,6 +88,9 @@ struct WorldDraw {
   // runs (the cloud, the contact shade, the room probe, the far land) are made at the first frame
   // that asks for one (make_modern_late).
   bool modern_later = false;
+  // The classic load leaves the fireballs' march unmade too, until a frame has a blast or a flame
+  // to draw (make_explosions_late): its shaders are a load's few milliseconds the look rarely uses.
+  bool explosions_later = false;
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
@@ -265,7 +268,7 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
     for (int k = 0; k < 2; ++k)
       f.post_group[p][k] = gr::post_group(d, f.post[p], inputs[k], f.bloom.view);
   gr::bind_particle_targets(d, f.particles, f.targets);
-  gr::bind_explosion_targets(d, f.explosions, f.targets);
+  if (!f.explosions_later) gr::bind_explosion_targets(d, f.explosions, f.targets);
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
