@@ -14,14 +14,14 @@
 #include <vector>
 
 #if defined(GE_GPU_NATIVE_METAL)
-// metal-cpp's implementation is compiled here, once for the whole program.
+// metal-cpp's implementation (Foundation, Metal and MetalFX) is compiled here, once for the whole
+// program; metal_side_fx.cpp includes the same headers without it.
 #define NS_PRIVATE_IMPLEMENTATION
 #define MTL_PRIVATE_IMPLEMENTATION
+#define MTLFX_PRIVATE_IMPLEMENTATION
 #include <CoreFoundation/CoreFoundation.h>
-#include <IOSurface/IOSurfaceRef.h>
 
-#include <Foundation/Foundation.hpp>
-#include <Metal/Metal.hpp>
+#include "gpu/native/metal_side_impl.hpp"
 #endif
 
 namespace ge::gpu {
@@ -30,15 +30,21 @@ namespace ge::gpu {
 
 namespace {
 
-// IOSurface textures are managed on macOS (CPU and GPU copies kept in step by the driver) and
-// shared on iOS, as Dawn creates its own over the same surface.
-#if TARGET_OS_OSX
-constexpr MTL::StorageMode kSurfaceStorage = MTL::StorageModeManaged;
-#else
-constexpr MTL::StorageMode kSurfaceStorage = MTL::StorageModeShared;
-#endif
+using metal::Image;
 
-constexpr uint32_t kPixelFormatRgba = 0x52474241;  // 'RGBA': Dawn reads it as RGBA8Unorm
+// The IOSurface pixel format of each side format ('RGBA', 'RGhA', '2C0h'): the ones Dawn imports
+// as RGBA8Unorm, RGBA16Float and RG16Float.
+uint32_t surface_format(MetalSide::Format f) {
+  switch (f) {
+    case MetalSide::Format::rgba16f:
+      return 0x52476841;
+    case MetalSide::Format::rg16f:
+      return 0x32433068;
+    case MetalSide::Format::rgba8:
+      break;
+  }
+  return 0x52474241;
+}
 
 // A dictionary entry of a 32-bit number, for the IOSurface's properties.
 void put(CFMutableDictionaryRef dict, CFStringRef key, int32_t value) {
@@ -47,85 +53,35 @@ void put(CFMutableDictionaryRef dict, CFStringRef key, int32_t value) {
   CFRelease(n);
 }
 
-IOSurfaceRef make_surface(uint32_t width, uint32_t height) {
+IOSurfaceRef make_surface(uint32_t width, uint32_t height, MetalSide::Format format) {
   CFMutableDictionaryRef props = CFDictionaryCreateMutable(
       kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
   put(props, kIOSurfaceWidth, static_cast<int32_t>(width));
   put(props, kIOSurfaceHeight, static_cast<int32_t>(height));
-  put(props, kIOSurfaceBytesPerElement, 4);
-  put(props, kIOSurfacePixelFormat, static_cast<int32_t>(kPixelFormatRgba));
+  put(props, kIOSurfaceBytesPerElement, static_cast<int32_t>(metal::bytes_per_pixel(format)));
+  put(props, kIOSurfacePixelFormat, static_cast<int32_t>(surface_format(format)));
   IOSurfaceRef surface = IOSurfaceCreate(props);
   CFRelease(props);
   return surface;
 }
 
-struct Image {
-  uint32_t width = 0;
-  uint32_t height = 0;
-  IOSurfaceRef surface = nullptr;
-  NS::SharedPtr<MTL::Texture> texture;
-  bool handed_over = false;
-  wgpu::SharedTextureMemory shared;  // Dawn's import of the surface (the first share)
-  wgpu::Texture dawn_texture;        // and its texture, the same every frame
-  // Dawn's end-of-access events: the next command buffer on the image waits on each.
-  std::vector<std::pair<NS::SharedPtr<MTL::SharedEvent>, uint64_t>> waits;
-};
-
 }  // namespace
 
-struct MetalSide::Impl {
-  NativeCaps caps;
-  NS::SharedPtr<MTL::Device> device;
-  NS::SharedPtr<MTL::CommandQueue> queue;
-  // Signalled by every command buffer the side path commits, one value higher each time: the
-  // fence Dawn's access to an image begins behind.
-  NS::SharedPtr<MTL::SharedEvent> done;
-  uint64_t done_value = 0;
-  wgpu::SharedFence done_fence;  // `done` imported into Dawn's device (the first share)
-  WGPUDevice fence_device = nullptr;
-  std::vector<Image> images;
-  std::vector<NS::SharedPtr<MTL::RenderPipelineState>> pipelines;
-
-  ~Impl() {
-    for (Image& im : images) {
-      if (im.surface != nullptr) CFRelease(im.surface);
-    }
+MTL::PixelFormat metal::pixel_format(MetalSide::Format f) {
+  switch (f) {
+    case MetalSide::Format::rgba16f:
+      return MTL::PixelFormatRGBA16Float;
+    case MetalSide::Format::rg16f:
+      return MTL::PixelFormatRG16Float;
+    case MetalSide::Format::rgba8:
+      break;
   }
+  return MTL::PixelFormatRGBA8Unorm;
+}
 
-  Image* get(ImageId which) {
-    return which == 0 || which > images.size() ? nullptr : &images[which - 1];
-  }
-
-  // One command buffer: wait on the image's events, record, signal `done`, commit and wait.
-  template <class Record>
-  bool run(Image* im, Record&& record, std::string* why) {
-    NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
-    MTL::CommandBuffer* cb = queue->commandBuffer();
-    if (im != nullptr) {
-      for (const auto& [event, value] : im->waits) cb->encodeWait(event.get(), value);
-      im->waits.clear();
-    }
-    record(cb);
-    cb->encodeSignalEvent(done.get(), ++done_value);
-    cb->commit();
-    cb->waitUntilCompleted();
-    const bool ok = cb->status() == MTL::CommandBufferStatusCompleted;
-    pool->release();
-    if (!ok) *why = "The Metal side path's commands failed on the GPU.";
-    return ok;
-  }
-
-  // A render pass over the image's texture, cleared to `rgba`.
-  static MTL::RenderCommandEncoder* pass(MTL::CommandBuffer* cb, Image& im, const float rgba[4]) {
-    MTL::RenderPassDescriptor* rp = MTL::RenderPassDescriptor::renderPassDescriptor();
-    MTL::RenderPassColorAttachmentDescriptor* c = rp->colorAttachments()->object(0);
-    c->setTexture(im.texture.get());
-    c->setLoadAction(MTL::LoadActionClear);
-    c->setStoreAction(MTL::StoreActionStore);
-    c->setClearColor(MTL::ClearColor(rgba[0], rgba[1], rgba[2], rgba[3]));
-    return cb->renderCommandEncoder(rp);
-  }
-};
+uint32_t metal::bytes_per_pixel(MetalSide::Format f) {
+  return f == MetalSide::Format::rgba16f ? 8 : 4;
+}
 
 NativeCaps probe_metal() {
   NativeCaps caps;
@@ -147,6 +103,7 @@ NativeCaps probe_metal() {
   caps.async_compute = true;
   caps.share_memory = true;      // IOSurface
   caps.share_semaphores = true;  // MTLSharedEvent
+  caps.upscaler = metal::metalfx_on(device);
   device->release();
   pool->release();
   return caps;
@@ -184,19 +141,23 @@ bool MetalSide::can_share(const Device& dawn) const {
   return dawn.features.has(Feature::shared_texture) && dawn.features.has(Feature::shared_fence);
 }
 
-MetalSide::ImageId MetalSide::make_image(uint32_t width, uint32_t height, std::string* why) {
+MetalSide::ImageId MetalSide::make_image(uint32_t width, uint32_t height, std::string* why,
+                                         Format format) {
   Impl& m = *impl_;
   Image im;
   im.width = width;
   im.height = height;
-  im.surface = make_surface(width, height);
+  im.format = format;
+  im.surface = make_surface(width, height, format);
   if (im.surface == nullptr) {
     *why = "The Metal side path could not make a shared surface.";
     return 0;
   }
-  MTL::TextureDescriptor* td =
-      MTL::TextureDescriptor::texture2DDescriptor(MTL::PixelFormatRGBA8Unorm, width, height, false);
-  td->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead);
+  MTL::TextureDescriptor* td = MTL::TextureDescriptor::texture2DDescriptor(
+      metal::pixel_format(format), width, height, false);
+  // Written by a pass, a scaler's output (shader write) or read by one.
+  td->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead |
+               MTL::TextureUsageShaderWrite);
   td->setStorageMode(kSurfaceStorage);
   im.texture = NS::TransferPtr(m.device->newTexture(td, im.surface, 0));
   if (!im.texture) {
@@ -265,7 +226,8 @@ bool MetalSide::draw_mesh(ImageId which, PipelineId pipeline, uint32_t groups,
                           const float clear_rgba[4], std::string* why) {
   Impl& m = *impl_;
   Image* im = m.get(which);
-  if (im == nullptr || im->handed_over || pipeline == 0 || pipeline > m.pipelines.size()) {
+  if (im == nullptr || im->handed_over || im->format != Format::rgba8 || pipeline == 0 ||
+      pipeline > m.pipelines.size()) {
     *why = "That image or pipeline is not the side path's to draw with.";
     return false;
   }
@@ -289,7 +251,7 @@ bool MetalSide::read_back(ImageId which, std::vector<uint8_t>* rgba, std::string
     *why = "That image is not the side path's to read.";
     return false;
   }
-  const NS::UInteger row = NS::UInteger{im->width} * 4;
+  const NS::UInteger row = NS::UInteger{im->width} * metal::bytes_per_pixel(im->format);
   const NS::UInteger size = row * im->height;
   NS::SharedPtr<MTL::Buffer> buffer =
       NS::TransferPtr(m.device->newBuffer(size, MTL::ResourceStorageModeShared));
@@ -415,9 +377,17 @@ std::unique_ptr<MetalSide> MetalSide::open(const Device&, std::string* why) {
   return nullptr;
 }
 bool MetalSide::can_share(const Device&) const { return false; }
-MetalSide::ImageId MetalSide::make_image(uint32_t, uint32_t, std::string* why) {
+MetalSide::ImageId MetalSide::make_image(uint32_t, uint32_t, std::string* why, Format) {
   *why = "This build has no Metal side path.";
   return 0;
+}
+MetalSide::ScalerId MetalSide::make_scaler(const ScalerDesc&, std::string* why) {
+  *why = "This build has no Metal side path.";
+  return 0;
+}
+bool MetalSide::upscale(ScalerId, const UpscaleFrame&, std::string* why) {
+  *why = "This build has no Metal side path.";
+  return false;
 }
 bool MetalSide::clear(ImageId, const float*, std::string*) { return false; }
 MetalSide::PipelineId MetalSide::mesh_pipeline(std::string_view, std::string*) { return 0; }
