@@ -135,7 +135,7 @@ uint32_t read_tiles(ge::gpu::Device& d, const wgpu::Buffer& indirect) {
 
 // How the 2D list (`Scene::ui`, prepared by the caller) goes over the frame: not at all, in a
 // pass of its own after post's, or inside post's pass.
-enum class Ui { none, own_pass, in_post };
+enum class Ui : uint8_t { none, own_pass, in_post };
 
 ge::gpu::Image draw(ge::gpu::Device& d, Scene& s, const r::FrameView& v, const ge::gpu::Target& out,
                     Ui ui = Ui::none) {

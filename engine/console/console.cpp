@@ -200,7 +200,8 @@ Button& Console::add_button(std::string_view name, std::string_view help) {
     return t > 0 ? t : steady_now_ns();
   };
   add_command("+" + n, help, [b, edge](Console& c, const Args& a) {
-    if (b->held++ == 0) b->down_at_ns = edge(c, a);
+    if (b->held == 0) b->down_at_ns = edge(c, a);
+    ++b->held;
     b->pressed = true;
   });
   // A server may let go of a button for the player (a classic program does at a respawn or an
@@ -208,7 +209,9 @@ Button& Console::add_button(std::string_view name, std::string_view help) {
   add_command(
       "-" + n, help,
       [b, edge](Console& c, const Args& a) {
-        if (b->held > 0 && --b->held == 0) {
+        if (b->held <= 0) return;
+        --b->held;
+        if (b->held == 0) {
           const int64_t t = edge(c, a);
           if (t > b->down_at_ns) b->held_ns += t - b->down_at_ns;
         }
