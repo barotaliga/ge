@@ -856,9 +856,23 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                             .blows = fx.blows,
                             .gravity_m = kGravityUnits * ge::brush::kUnitM,
                             .movers = {}};  // prepare_models adds this frame's
+    // The modern look's light on the figures: the other figures in its way, bent across the
+    // pools' surfaces (the classic look's passes everything, as the games lit them).
+    std::vector<ge::water::SurfacePool> pools;
+    pools.reserve(o.pools.size());
+    for (const ba::Options::Pool& w : o.pools)
+      pools.push_back({{w.box[0], w.box[1], w.box[2], w.box[3]}, w.level, w.extinction});
+    // r_figure_shadows: the other figures in the way, or none.
+    const bool shade = !f.picture || f.picture->figure_shadows > 0.5;
+    const effects::LightWay way{.figures = shade ? std::span<const ba::CasterBox>(f.caster_boxes)
+                                                 : std::span<const ba::CasterBox>(),
+                                .pools = pools,
+                                .lamps = f.bsp.frame_lights};
+    const bool modern = o.mode != ba::Mode::classic;
     prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, o.minlight,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
-                   &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr);
+                   &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr,
+                   modern ? &way : nullptr);
   }
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
   const bool round = f.extras && liquid_round_eye(*f.extras);

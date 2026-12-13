@@ -305,6 +305,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .related = "r_dynamic"},
        &picture.fill_shadows);
   bind(cv,
+       {.name = "r_figure_shadows",
+        .flags = gc::kArchive,
+        .help = "Whether a figure darkens another standing in its light, in the modern look.",
+        .min = 0,
+        .max = 1,
+        .values = "0: none, the figures' shadows fall on the floors and walls alone; 1: from the "
+                  "moving lights and the map's lamps, bent through a water surface between "
+                  "(the default)",
+        .related = "r_fill_shadows"},
+       &picture.figure_shadows);
+  bind(cv,
        {.name = "r_shadows_lights",
         .flags = gc::kArchive,
         .help = "How many lights throw the figures' shadows at once, the ones that light them "

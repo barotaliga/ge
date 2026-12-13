@@ -106,6 +106,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_fill_shadows: 1 lets every map light throw a figure's shadow and dims the bounce round him,
   // 0 (the default) only the lights whose source shows (brush/app/bsp_draw.hpp's fill_shadows)
   double fill_shadows = 0;
+  // r_figure_shadows: 1 (the default) lets a figure darken another in the modern look, from the
+  // moving lights and the map's lamps, bent across a pool's surface (effects.hpp's LightWay); 0
+  // none (the figures' shadows on the floors and walls stay)
+  double figure_shadows = 1;
   // r_shadows_lights: how many lights throw the figures' shadows at once, the ones that light them
   // most (at the medium and high shadow levels; 1 to 16, 12 by default)
   double shadows_lights = 12;

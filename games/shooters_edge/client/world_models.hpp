@@ -66,6 +66,10 @@
 #include "shooters_edge/client/model_filters.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 
+namespace shooters_edge::effects {
+struct LightWay;  // effects.hpp
+}  // namespace shooters_edge::effects
+
 namespace shooters_edge::client {
 
 struct Burning;  // client/burning.hpp: each body's burn, drawn on its skin
@@ -488,14 +492,15 @@ struct InPlace {
 // `dynamic` is the frame's dynamic lights (a muzzle's flash, a rocket's glow, an explosion, a
 // power's glow: what bsp_draw adds to the walls' lightmaps), at `dynamic_strength`: each adds to
 // every model in its reach as it adds to the floor under it (effects.hpp's `dynamic_light_at`),
-// from its side.
+// from its side. `way` (the modern look's): the other figures in each light's way and the pools
+// whose surfaces bend it (effects.hpp's LightWay); none, every light straight and unblocked.
 void prepare_models(ge::gpu::Device& device, WorldModels& m, const ge::brush::Map& map,
                     std::span<const Placed> placed, const ge::render::FrameView& view,
                     double brightness, double minlight, bool smooth, const InPlace& in_place,
                     std::span<const ge::brush::app::DynamicLight> dynamic = {},
                     double dynamic_strength = 1, const Burning* burning = nullptr,
                     std::span<const std::pair<int, ge::render::MorphBlood>> bloodied = {},
-                    const RagdollWorld* ragdolls = nullptr);
+                    const RagdollWorld* ragdolls = nullptr, const effects::LightWay* way = nullptr);
 
 // The triangles of `p`'s model as `prepare_models` draws it at `time_s` (its frame and skin
 // group): nine floats a triangle, its model's own frame (m). False for a sprite, a brush or none.
