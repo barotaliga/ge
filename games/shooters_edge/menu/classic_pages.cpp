@@ -23,8 +23,6 @@ namespace ui = ge::ui;
 namespace gv = ge::vfs;
 namespace gn = ge::net;
 
-constexpr float kScreenW = 320;
-
 std::string lower(std::string s) {
   for (char& c : s)
     if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
@@ -81,28 +79,10 @@ void classic_list_frame(const ClassicPen& pen, std::string_view page, std::strin
                         std::string_view carved, std::string_view words) {
   pen.dl.rect({0, 0, static_cast<float>(pen.dl.width()), static_cast<float>(pen.dl.height())},
               ui::hex(0x000000, 0.6f));
-  pen.picture(pen.art.find("qplaque"), 16, 4);
   for (const ClassicArt::Decor& d : pen.art.decor)
     if (d.page == page) pen.picture(pen.art.find(d.picture), d.x, d.y);
-  // Quake II's plates: its banner, or the page's words on a banner, above the 200 px screen.
-  const bool plates = pen.art.plates();
-  const float top = plates ? -16.0f : 4.0f;
-  // A look with a title picture made for this page (`list_<page>`): that, centred.
-  if (const ui::Image* own = pen.art.find("list_" + std::string(page))) {
-    pen.picture(own, std::floor((kScreenW - pen.art.width_of(*own)) / 2), top);
-    return;
-  }
-  if (plates) title = banner_of(page);
-  if (const ui::Image* pic = title.empty() ? nullptr : pen.art.find(title)) {
-    pen.picture(pic, std::floor((kScreenW - pen.art.width_of(*pic)) / 2), top);
-    return;
-  }
-  if (plates && banner_title(pen, words, top)) return;
-  if (const float cw = carved.empty() ? 0 : carved_width(pen.art, carved); cw > 0) {
-    carve_word(pen, carved, std::floor((kScreenW - cw) / 2), top);
-    return;
-  }
-  pen.big_text(words, std::floor((kScreenW - 16 * static_cast<float>(words.size())) / 2), top + 2);
+  classic_title(pen,
+                {.page = page, .words = words, .picture = title, .carved = carved, .list = true});
 }
 
 void classic_cursor(const ClassicPen& pen, float y, double t) {

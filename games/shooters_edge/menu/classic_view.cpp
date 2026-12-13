@@ -50,22 +50,6 @@ size_t label_chars(const ClassicLayout& l, float end = kLabelEnd) {
 }
 constexpr int kSliderCells = 10;
 
-// The title picture over each page that has one (Quake's root, SINGLE PLAYER and MULTIPLAYER are
-// its own look's, q1/menu/q1_menu_look.hpp).
-struct PageArt {
-  std::string_view page, title;
-};
-constexpr PageArt kPageArt[] = {
-    {"host", "p_multi"},   {"setup", "p_multi"}, {"ranked", "p_multi"}, {"options", "p_option"},
-    {"video", "p_option"}, {"load", "p_load"},   {"save", "p_save"},    {"controls", "ttl_cstm"},
-};
-
-const PageArt* art_of(std::string_view page) {
-  for (const PageArt& a : kPageArt)
-    if (a.page == page) return &a;
-  return nullptr;
-}
-
 // The rows and names the strips have no words for, set in their carved letters by code
 // (carved_letters.hpp). The games' names are spelt letter by letter: the tree names neither game.
 constexpr char kQ1Name[] = {'Q', 'u', 'a', 'k', 'e'};
@@ -129,22 +113,6 @@ void set_letters(const ClassicPen& pen, std::string_view text, float x, float y,
   }
 }
 
-// Tag or banner pieces (plate_letters.hpp) from (x, y), classic px.
-void draw_pieces(const ClassicPen& pen, const std::vector<TagPiece>& pieces, float x, float y) {
-  const ClassicArt& art = pen.art;
-  for (const TagPiece& p : pieces) {
-    const float d = static_cast<float>(p.image->height) / art.height_of(*p.image);
-    ui::Box b;
-    if (p.shade != 1) b.fill = ui::solid({p.shade, p.shade, p.shade, 1});
-    b.rect = pen.at(x + p.x, y, p.w, kPlateLine);
-    b.image = p.image;
-    b.uv = {p.from * d, 0, p.w * d, static_cast<float>(p.image->height)};
-    b.nearest = art.density <= 1;
-    b.feather = 0;
-    pen.dl.box(b);
-  }
-}
-
 // `text` on a tag, its top left at (x, y), classic px; from the lit tags' letters when `lit` and
 // they have them.
 void set_tag(const ClassicPen& pen, std::string_view text, float x, float y, bool lit,
@@ -169,6 +137,33 @@ bool carve(const ClassicPen& pen, std::string_view id, float x, float y, bool li
 
 }  // namespace
 
+// Tag or banner pieces (plate_letters.hpp) from (x, y), classic px.
+void draw_pieces(const ClassicPen& pen, const std::vector<TagPiece>& pieces, float x, float y) {
+  const ClassicArt& art = pen.art;
+  for (const TagPiece& p : pieces) {
+    const float d = static_cast<float>(p.image->height) / art.height_of(*p.image);
+    ui::Box b;
+    if (p.shade != 1) b.fill = ui::solid({p.shade, p.shade, p.shade, 1});
+    b.rect = pen.at(x + p.x, y, p.w, kPlateLine);
+    b.image = p.image;
+    b.uv = {p.from * d, 0, p.w * d, static_cast<float>(p.image->height)};
+    b.nearest = art.density <= 1;
+    b.feather = 0;
+    pen.dl.box(b);
+  }
+}
+
+// "MOUSE SPEED" as the classic menu wrote it: "Mouse speed".
+std::string sentence(std::string_view s) {
+  std::string out(s);
+  bool first = true;
+  for (char& c : out) {
+    if (c >= 'A' && c <= 'Z' && !first) c = static_cast<char>(c - 'A' + 'a');
+    if (c != ' ') first = false;
+  }
+  return out;
+}
+
 bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit, Tone tone) {
   return carve(pen, id, x, y, lit, tone);
 }
@@ -184,17 +179,6 @@ float carved_width(const ClassicArt& art, std::string_view id) {
 namespace {
 
 bool drawn(const ui::Item& it) { return !(it.kind == ui::ItemKind::back && it.disabled); }
-
-// "MOUSE SPEED" as the classic menu wrote it: "Mouse speed".
-std::string sentence(std::string_view s) {
-  std::string out(s);
-  bool first = true;
-  for (char& c : out) {
-    if (c >= 'A' && c <= 'Z' && !first) c = static_cast<char>(c - 'A' + 'a');
-    if (c != ' ') first = false;
-  }
-  return out;
-}
 
 // Whether `page` is the quit box showing one of Quake's jokes (a label of several lines).
 bool shows_joke(const ui::Page& page) {
@@ -223,16 +207,6 @@ std::string value_of(const ui::Item& it) {
       return {};
   }
 }
-
-// Quake II's banner over each page that has one.
-constexpr std::pair<std::string_view, std::string_view> kBanners[] = {
-    {"single", "m_banner_game"},           {"multi", "m_banner_multiplayer"},
-    {"host", "m_banner_start_server"},     {"setup", "m_banner_plauer_setup"},
-    {"options", "m_banner_options"},       {"video", "m_banner_video"},
-    {"load", "m_banner_load_game"},        {"save", "m_banner_save_game"},
-    {"controls", "m_banner_customize"},    {"servers", "m_banner_join_server"},
-    {"addresses", "m_banner_addressbook"},
-};
 
 }  // namespace
 
@@ -265,41 +239,6 @@ ClassicLayout classic_screen(int width, int height) {
 
 ClassicLayout classic_screen(const ClassicArt& art, int width, int height) {
   return classic_screen(width, height, art.screen_height(), art.scale, 1);
-}
-
-bool banner_title(const ClassicPen& pen, std::string_view title, float y) {
-  const ClassicArt& art = pen.art;
-  if (!art.plates() || art.letters.empty()) return false;
-  // The title in capitals, then each word's first letter a capital and the rest small.
-  std::string caps, mixed;
-  bool start = true;
-  for (char c : title) {
-    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-    if (c != ' ' && art.letters.count(c) == 0) continue;
-    if (c == ' ' && (caps.empty() || caps.back() == ' ')) continue;
-    caps += c;
-    mixed += start || c == ' ' ? c : static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
-    start = c == ' ';
-  }
-  while (!caps.empty() && caps.back() == ' ') {
-    caps.pop_back();
-    mixed.pop_back();
-  }
-  if (caps.empty()) return false;
-  for (const std::string& text : {caps, mixed}) {
-    float wide = 0;
-    const std::vector<TagPiece> pieces = banner_pieces(art, text, &wide);
-    if (wide <= 0 || wide > kScreenW) continue;
-    draw_pieces(pen, pieces, std::floor((kScreenW - wide) / 2), y);
-    return true;
-  }
-  return false;
-}
-
-std::string_view banner_of(std::string_view page) {
-  for (const auto& [id, banner] : kBanners)
-    if (id == page) return banner;
-  return {};
 }
 
 namespace {
@@ -410,34 +349,37 @@ SetupFigureBox setup_figure_box(const ui::Page& page, const ClassicLayout& l,
   return box;
 }
 
+void classic_title(const ClassicPen& pen, const ClassicTitle& t) {
+  if (pen.art.pages != nullptr && pen.art.pages->title != nullptr)
+    pen.art.pages->title(pen, t);
+  else
+    classic_shell_title(pen, t);
+}
+
+void classic_shell_title(const ClassicPen& pen, const ClassicTitle& t) {
+  if (t.list) {
+    // A look's own title picture made for this list page (`list_<page>`), else the words.
+    if (const ui::Image* own = pen.art.find("list_" + std::string(t.page))) {
+      pen.picture(own, std::floor((kScreenW - pen.art.width_of(*own)) / 2), 4);
+      return;
+    }
+    pen.big_text(t.words, std::floor((kScreenW - 16 * static_cast<float>(t.words.size())) / 2), 6);
+    return;
+  }
+  if (t.page == "quit" || t.page == "newgame" || t.words.empty())
+    return;  // the question in its box
+  const std::string s = sentence(t.words);
+  pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), 12, true);
+}
+
 void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
                   const ClassicLayout& l, double t, bool live_figure) {
   const ClassicPen pen{dl, art, l};
   dl.rect({0, 0, static_cast<float>(dl.width()), static_cast<float>(dl.height())},
           ui::hex(0x000000, 0.6f));
   const ui::Page& page = menu.top();
-  // The save slots fill the width from the left, as the original's: no plaque beside them.
-  const bool slots = page.id == "load" || page.id == "save";
-  if (!slots) pen.picture(art.find("qplaque"), 16, 4);
-  const PageArt* pa = art_of(page.id);
-  const ui::Image* title = pa != nullptr ? art.find(pa->title) : nullptr;
-  const ui::Image* banner = art.plates() ? art.find(banner_of(page.id)) : nullptr;
-  if (page.id == "quit" || page.id == "newgame") {
-    // The question in its box, no title.
-  } else if (banner != nullptr) {
-    pen.picture(banner, std::floor((kScreenW - art.width_of(*banner)) / 2), -16);
-  } else if (art.plates() && !page.title.empty()) {
-    // The page's title written on a banner of its own, else in the glyphs.
-    if (!banner_title(pen, page.title, -16)) {
-      const std::string s = sentence(page.title);
-      pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), 0, true);
-    }
-  } else if (title != nullptr) {
-    pen.picture(title, std::floor((kScreenW - art.width_of(*title)) / 2), 4);
-  } else if (!page.title.empty()) {
-    const std::string s = sentence(page.title);
-    pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), 12, true);
-  }
+  classic_title(pen, {.page = page.id, .words = page.title});
+  const bool slots = page.id == "load" || page.id == "save";  // the save slots' wide lines
   const auto local_y = [&](const ui::Rect& r) { return (r.y - l.y) / l.scale; };
 
   if (shows_joke(page)) {

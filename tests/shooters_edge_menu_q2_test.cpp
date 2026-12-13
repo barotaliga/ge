@@ -224,6 +224,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   page.set_games({{.id = "q1", .install = "/a"}, {.id = "q2", .install = "/b"}});
   DrawList dl;
   dl.begin(1280, 720);
+  pack.pages = &sm::q2_classic_pages();  // Quake II's titles, as its menu stamps them
   page.draw_classic(dl, pack, 1280, 720, 0);
   int pieces = 0;
   for (const auto& c : dl.cmds())

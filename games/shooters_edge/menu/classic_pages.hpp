@@ -33,12 +33,9 @@ std::string glyph_safe(std::string_view s);
 // `s` cut to `n` glyphs, its end `..` when cut; `left`: its start cut instead (a path's tail).
 std::string fit_chars(std::string_view s, size_t n, bool left = false);
 
-// The darkened view, the plaque, and the page's title: the art's picture `list_<page>` when it
-// has one (a look's own title for the page), else the picture `title` when the art has it,
-// else the strip word `carved` when it can be cut, else `words` in big glyphs, centred at the top.
-// On Quake II's plates, the banner of `page` (`banner_of`) in place of `title`, or `words`
-// written on a banner (`banner_title`), above the 320 x 200 screen (classic y -16, the 240 px
-// screen's top).
+// The darkened view, the look's dressing of the page (`ClassicArt::decor`), and the page's
+// plaque and title (`classic_title`, classic_view.hpp): the picture `title` a game may have for
+// it, the strip word `carved`, or `words`.
 void classic_list_frame(const ClassicPen& pen, std::string_view page, std::string_view title,
                         std::string_view carved, std::string_view words);
 
