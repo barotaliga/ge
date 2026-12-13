@@ -325,7 +325,7 @@ std::unique_ptr<GpuUpscaler> GpuUpscaler::create(gpu::Device& device, const Upsc
   wd.size = bytes;
   wd.usage = BU::Storage | BU::CopyDst;
   m.weights = device.device.CreateBuffer(&wd);
-  device.queue.WriteBuffer(m.weights, 0, m.packed.data(), bytes);
+  device.queue.WriteBuffer(m.weights, 0, m.packed.data(), m.packed.size() * sizeof(float));
   m.packed = {};
   m.dummy = m.buffer(64, "upscaler.dummy");
   return std::unique_ptr<GpuUpscaler>(new GpuUpscaler(std::move(impl)));
@@ -578,7 +578,9 @@ bool GpuUpscaler::run(const net::Map& rgb, net::Map& out, std::string& error) {
   m.conv(m.last, from, I::whole(result), 0, uh, uw);
   if (!m.submit(error)) return false;
 
-  const uint64_t bytes = uint64_t(uh) * uint64_t(uw) * 3 * 4;
+  // The picture's bytes on this side (a size_t: the copy and the mapping) and the GPU's.
+  const size_t host_bytes = size_t(uh) * size_t(uw) * 3 * sizeof(float);
+  const uint64_t bytes = host_bytes;
   wgpu::BufferDescriptor rd{};
   rd.label = "upscaler.readback";
   rd.size = bytes;
@@ -588,15 +590,16 @@ bool GpuUpscaler::run(const net::Map& rgb, net::Map& out, std::string& error) {
   encoder.CopyBufferToBuffer(result, 0, rb, 0, bytes);
   wgpu::CommandBuffer commands = encoder.Finish();
   m.device->queue.Submit(1, &commands);
-  gpu::wait(*m.device, rb.MapAsync(wgpu::MapMode::Read, 0, bytes, wgpu::CallbackMode::WaitAnyOnly,
-                                   [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
+  gpu::wait(*m.device,
+            rb.MapAsync(wgpu::MapMode::Read, 0, host_bytes, wgpu::CallbackMode::WaitAnyOnly,
+                        [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
   out = net::Map(uh, uw, 3);
-  const void* p = rb.GetConstMappedRange(0, bytes);
+  const void* p = rb.GetConstMappedRange(0, host_bytes);
   if (p == nullptr || m.device->lost.load()) {
     error = "the upscaler's result could not be read back from " + gpu::adapter_line(*m.device);
     return false;
   }
-  std::memcpy(out.v.data(), p, bytes);
+  std::memcpy(out.v.data(), p, host_bytes);
   rb.Unmap();
   for (size_t i = 0; i < out.tokens(); i++) {
     for (int ch = 0; ch < 3; ch++) out.v[i * 3 + size_t(ch)] += u.mean[size_t(ch)];

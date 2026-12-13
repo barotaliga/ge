@@ -282,9 +282,9 @@ void mark_model_lights(const LightView& view, uint32_t model, const ScenePlace& 
   }
   float eye[3];
   into_place(place, view.eye, eye);
-  const uint64_t end =
-      std::min<uint64_t>(uint64_t(m.first_surface) + m.surface_count, map.surfaces.size());
-  for (uint64_t s = m.first_surface; s < end; ++s) {
+  const size_t end =
+      std::min<size_t>(size_t{m.first_surface} + m.surface_count, map.surfaces.size());
+  for (size_t s = m.first_surface; s < end; ++s) {
     memory->held[s] = near;
     if (turned_away(surfaces[s], eye, &place, view.edges)) {
       (*turns)[s] = LightTurn::culled;

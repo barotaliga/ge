@@ -166,7 +166,8 @@ void archive_answer(SourceListing& l, double now_s) {
       return;
     }
     std::vector<DzipEntry> entries;
-    const std::span<const uint8_t> dir = piece(l.http, l.dir, a.bytes - l.dir);
+    // The directory to the file's end: under most_directory (checked before it was asked for).
+    const std::span<const uint8_t> dir = piece(l.http, l.dir, static_cast<size_t>(a.bytes - l.dir));
     if (!dzip_directory(dir, l.count, a.bytes, entries, error)) {
       archive_failed(l, error, now_s);
       return;
@@ -192,7 +193,8 @@ void archive_answer(SourceListing& l, double now_s) {
       return;
     }
     std::vector<SourceRecording> found;
-    const std::span<const uint8_t> dir = piece(l.http, l.dir, a.bytes - l.dir);
+    // The directory and the end record after it: what was fetched for it, a few pieces at most.
+    const std::span<const uint8_t> dir = piece(l.http, l.dir, static_cast<size_t>(a.bytes - l.dir));
     if (!zip_directory(dir, l.count, a.bytes, a, l.source.named, found, error)) {
       archive_failed(l, error, now_s);
       return;
