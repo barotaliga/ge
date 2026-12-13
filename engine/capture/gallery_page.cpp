@@ -214,8 +214,10 @@ std::vector<ui::Rect> cell_boxes(const ui::Rect& area, const GalleryCells& c, in
                         span_h < area.h ? area.y + (area.h - span_h) / 2 : area.y};
   std::vector<ui::Rect> boxes(static_cast<size_t>(std::max(how_many, 0)));
   for (size_t k = 0; k < boxes.size(); ++k) {
-    const auto col = static_cast<float>(k % static_cast<size_t>(c.columns));
-    const auto row = static_cast<float>(k / static_cast<size_t>(c.columns));
+    const size_t across_n = static_cast<size_t>(c.columns);
+    const size_t row_n = k / across_n;  // whole rows above this cell
+    const auto col = static_cast<float>(k % across_n);
+    const auto row = static_cast<float>(row_n);
     boxes[k] = {corner.x + col * (c.cell_w + c.gap), corner.y + row * (c.cell_h + c.gap), c.cell_w,
                 c.cell_h};
   }
@@ -380,7 +382,8 @@ std::optional<int> GalleryPage::hit_entry(float x, float y) const {
 }
 
 bool GalleryPage::hit_reveal(float x, float y) const {
-  return state_->reveal && state_->reveal->contains(x, y);
+  const std::optional<ui::Rect>& reveal = state_->reveal;
+  return reveal.has_value() && reveal->contains(x, y);
 }
 
 const std::vector<std::string>& GalleryPage::problems() const { return state_->faults; }
