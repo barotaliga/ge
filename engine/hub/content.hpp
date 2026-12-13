@@ -11,6 +11,11 @@
 // (`content/<demo sha>.txt`), so the work is done once a demo and two demos that need the same
 // files share one pack. A name no pack holds is left out and counted.
 //
+// THE FOLDERS BESIDE THE PACKS: every subfolder of the viewer's (links followed, names not starting
+// with '.') is mounted over the packs in name order as a loose game folder (`<sub>/maps/x.bsp` is
+// `maps/x.bsp`), each map's own pack in its `maps/` (`maps/x.pak`, `.pk3`) over it; a game's
+// fetched maps land in one (map_backends.hpp). Nothing in them is served by itself.
+//
 // The Demo page hands the viewer `--pack=/content/<sha>.pak.zst` when the pack can be made, else
 // every pack beside the viewer as before.
 //
@@ -47,6 +52,8 @@ struct ContentPack {
   uint64_t raw = 0;    // the pack before zstd
   size_t files = 0;    // files in it
   size_t missing = 0;  // names no pack held
+  // The maps among them (map_backends.hpp: `maps/<map><ending>`), by name: a map the hub lacks.
+  std::vector<std::string> missing_maps;
 };
 
 // The web path a pack is served at.
@@ -56,16 +63,18 @@ std::string content_path(std::string_view sha);
 // viewer.
 bool demo_content(const Site& site, const HubSpec& spec, std::string_view demo_sha,
                   ContentPack& out, std::string& error);
+// The demo's pack made again on its next ask (a map it lacked has come).
+void content_forget_demo(const Site& site, std::string_view demo_sha);
 // The pack for playing on `map` (a map the packs beside the viewer hold): made the first time,
 // read back after. False with the reason when the game names no map's files, the name is not a
-// map's, no archive keeps packs or no pack holds the map.
+// map's, no archive keeps packs or no pack holds the map (then `out.missing_maps` names it).
 bool map_content(const Site& site, const HubSpec& spec, std::string_view map, ContentPack& out,
                  std::string& error);
 // A map's name as a Play page's path takes it: lower-case letters, digits, '_' and '-'.
 inline constexpr size_t kMostMapName = 32;
 bool map_name_ok(std::string_view map);
-// The maps (`maps/<name>.bsp`) the packs beside the viewer hold, by name; the packs read again
-// only when they change.
+// The maps (`maps/<name>.bsp`) the packs and folders beside the viewer hold, by name; read again
+// only when a pack or a folder's `maps/` changes.
 std::vector<std::string> viewer_maps(const Site& site);
 // The archive's paths of a pack's file list and of one file by its hash (web/file_list.hpp).
 std::string content_list_path(std::string_view sha);
