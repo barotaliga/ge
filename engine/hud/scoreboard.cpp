@@ -71,7 +71,7 @@ void sum_teams(std::span<const ScoreRow> rows, std::vector<TeamSummary>& teams) 
   const std::optional<std::string_view> mine = local_team(rows);
   for (TeamSummary& t : teams) {
     t.ping_mean /= t.players;
-    t.local = mine && t.key == *mine;
+    t.local = mine.has_value() && t.key == mine.value_or(std::string_view());
   }
   rank_teams(teams);
 }

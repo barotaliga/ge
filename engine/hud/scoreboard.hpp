@@ -22,7 +22,7 @@
 //
 // Each query fills a vector the caller keeps; `order_rows` allocates nothing once it has grown.
 //
-// ge:summary The scoreboard model any game draws: rows by score, spectators last, team totals in order
+// ge:summary The scoreboard model any game draws: rows by score, spectators last, team totals
 // ge:keywords hud scoreboard score-board scores rows ranking standings team-summary teams ping
 // ge:keywords spectator local-team compact order_rows sum_teams team_key frags board
 // ge:skill ui
