@@ -81,6 +81,11 @@ struct Sky {
   // in areas and the far land read it too: a game drawing those right after its load calls
   // fill_cloud_noise(sky.cloud, true) first, or they read 0 until the bake ends.
   bool noise_later = false;
+  // Set before create_sky: the stars' and moons' maps and their group (star_group) left for
+  // create_sky_faces, so a look that never draws the sky pass (the classic one) never builds them
+  // while a map loads. A game with it set calls create_sky_faces before its first encode_sky;
+  // until then encode_sky draws nothing.
+  bool faces_later = false;
   wgpu::BindGroupLayout in_layout, out_2d, out_3d, out_buffer;
   uint32_t p_transmittance = 0, p_multiscatter = 0, p_sky_view = 0, p_aerial = 0, p_light = 0;
   uint32_t p_moon_view = 0, p_moon_light = 0, p_draw = 0, p_shafts = 0;
@@ -123,6 +128,9 @@ FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
                        const wgpu::TextureView& lamp_atlas = nullptr,
                        const wgpu::TextureView& mirror = nullptr);
 
+// The sky pass's faces: the stars' map, the moon's, the other moons' and the group binding them
+// (create_sky makes them unless `faces_later`). Once only: a later call does nothing.
+void create_sky_faces(gpu::Device& device, Sky& sky);
 // Decide which tables this frame rebuilds.
 void prepare_sky(Sky& sky, const FrameView& view);
 // The tables' compute pass ("sky.tables"): what prepare decided, then the aerial volume and the
@@ -140,7 +148,8 @@ struct SkyLightReading {
 };
 SkyLightReading read_sky_light(gpu::Device& device, const Sky& sky);
 
-// The sky pass ("sky"): into the frame's HDR target over its depth (both loaded).
+// The sky pass ("sky"): into the frame's HDR target over its depth (both loaded). Nothing while
+// the faces are not made (`faces_later` without create_sky_faces).
 void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                 const wgpu::BindGroup& frame);
