@@ -33,6 +33,13 @@ namespace ui = ge::ui;
 
 namespace {
 
+// The HUD in the classic look (the status bar), as a classic game opens it.
+se::Hud classic_hud() {
+  se::Hud hud = se::make_hud();
+  hud.look = "classic";
+  return hud;
+}
+
 const se::HudArt& art() {
   static const se::HudArt kArt = [] {
     se::HudArt a = se::free_art();
@@ -108,21 +115,36 @@ TEST(the_free_set_has_every_picture) {
   CHECK(!a.crosshair.empty() && !a.health.empty());
 }
 
+TEST(a_classic_game_opens_in_its_own_hud_and_the_shell_in_the_corners) {
+  se::Hud hud = se::make_hud();
+  ge::console::Console con;
+  se::add_cvars(con, hud);
+  CHECK(hud.look == "modern");
+  {
+    ge::console::CvarLayer game(con.cvars(), "game:q1");
+    se::add_game_look(con.cvars(), "Quake");
+    CHECK(hud.look == "classic");
+    CHECK(con.cvars().clashes().empty());
+  }
+  con.cvars().drop_layer("game:q1");
+  CHECK(hud.look == "modern");
+}
+
 TEST(hud_style_picks_a_look_and_only_its_elements_show) {
   se::Hud hud = se::make_hud();
   ge::console::Console con;
   se::add_cvars(con, hud);
+  se::fill_hud(hud, armed(), art());  // the shell's own look: the corners
+  CHECK(!content(hud, "sbar").on && content(hud, "health").on && !content(hud, "ring_health").on);
+  con.execute("hud_style classic");
   se::fill_hud(hud, armed(), art());
   CHECK(content(hud, "sbar").on && !content(hud, "health").on && !content(hud, "ring_health").on);
-  con.execute("hud_style modern");
-  se::fill_hud(hud, armed(), art());
-  CHECK(!content(hud, "sbar").on && content(hud, "health").on && !content(hud, "ring_health").on);
   con.execute("hud_style compact");
   se::fill_hud(hud, armed(), art());
   CHECK(!content(hud, "sbar").on && !content(hud, "health").on && content(hud, "ring_health").on);
-  con.execute("hud_style nonsense");  // an unknown word is the classic look
+  con.execute("hud_style nonsense");  // an unknown word is the shell's own look
   se::fill_hud(hud, armed(), art());
-  CHECK(content(hud, "sbar").on);
+  CHECK(!content(hud, "sbar").on && content(hud, "health").on);
   con.execute("hud_style arena");
   se::fill_hud(hud, armed(), art());
   CHECK(!content(hud, "sbar").on && content(hud, "arena_health").on && !content(hud, "health").on);
@@ -139,7 +161,7 @@ TEST(hud_style_picks_a_look_and_only_its_elements_show) {
 // A spectator following nobody shows no figures of his own (his strip takes the bar's place,
 // client/scores.hpp): only the crosshair and the words stay.
 TEST(a_free_spectator_shows_no_figures_of_his_own) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::Status s = armed();
   s.free_spectator = true;
   se::fill_hud(hud, s, art());
@@ -151,7 +173,7 @@ TEST(a_free_spectator_shows_no_figures_of_his_own) {
 }
 
 TEST(keep_overlays_only_leaves_the_chat_lines_and_overlays_on) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   gh::Feed feed{4, -1, 1, 0.15};
   feed.push("Ranger: hello", ui::Color{1, 1, 1, 1}, 0);
   hud.chat = &feed;
@@ -164,9 +186,10 @@ TEST(keep_overlays_only_leaves_the_chat_lines_and_overlays_on) {
 // hud_sbar between 0 and 1: the panels that see-through under the row (no column), the view the
 // whole screen's height.
 TEST(hud_sbar_half_draws_the_panels_see_through_and_lifts_nothing) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   ge::console::Console con;
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   con.execute("hud_sbar 0.5");
   se::fill_hud(hud, armed(), art());
   CHECK(content(hud, "sbar").color.a == 0.5f && content(hud, "ibar").color.a == 0.5f);
@@ -182,9 +205,10 @@ TEST(hud_sbar_half_draws_the_panels_see_through_and_lifts_nothing) {
 // The frag feed: off until asked for, so a death's line stays in the notify feed; on, the line is
 // read into killer, weapon picture and victim and the caller is told to keep it out of the notify.
 TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   ge::console::Console con;
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   hud.obituaries.add("obit_rl", "%1 rides %2's rocket%n");
   hud.obituaries.add("world_fall_1", "%1 cratered%n");
   const std::array<std::string, 3> names{"anna", "bo", "cy"}, teams{"red", "blue", "red"};
@@ -230,9 +254,10 @@ TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {
 // The team overlay: the client's rows as a table at the bottom right, its lines flush right; on
 // the left of the screen they are flush left.
 TEST(the_team_overlay_is_opt_in_and_stands_bottom_right) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   ge::console::Console con;
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   hud.team_rows.resize(2);
   hud.team_rows[0].name = "anna", hud.team_rows[0].place = "quad", hud.team_rows[0].health = 108;
   hud.team_rows[0].armour = 79, hud.team_rows[0].weapons = "RLG", hud.team_rows[0].ammo = 9;
@@ -259,7 +284,7 @@ TEST(the_team_overlay_is_opt_in_and_stands_bottom_right) {
 // Quake II's scr_chathud_x and _y place its chat lines by its 2D pixels, then the player's
 // hud_chat_* place comes back for every other game.
 TEST(quake_iis_chat_lines_sit_at_its_pixels_and_the_players_place_comes_back) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   gh::Feed feed{4, -1, 1, 0.15};
   feed.push("Ranger: hello", ui::Color{1, 1, 1, 1}, 0);
   hud.chat = &feed;
@@ -284,9 +309,10 @@ TEST(quake_iis_chat_lines_sit_at_its_pixels_and_the_players_place_comes_back) {
 }
 
 TEST(hud_sbar_0_draws_the_classic_pieces_without_either_panel) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   ge::console::Console con;
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   se::fill_hud(hud, armed(), art());
   CHECK(content(hud, "sbar").color.a == 1.0f && content(hud, "ibar").color.a == 1.0f);
   con.execute("hud_sbar 0");
@@ -320,9 +346,10 @@ TEST(hud_sbar_0_draws_the_classic_pieces_without_either_panel) {
 }
 
 TEST(the_classic_bar_sits_flush_on_the_bottom_and_lifts_the_gun_only_while_drawn) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   ge::console::Console con;
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   se::fill_hud(hud, armed(), art());
   for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{1920, 1080}, std::pair{844, 390}}) {
     const auto placed = draw(hud, w, h);
@@ -348,9 +375,10 @@ TEST(the_classic_bar_sits_flush_on_the_bottom_and_lifts_the_gun_only_while_drawn
 
 TEST(hud_vitals_right_mirrors_every_look_but_the_classic_bars) {
   for (const char* look : {"classic", "modern", "arena", "tactical", "minimal"}) {
-    se::Hud hud = se::make_hud();
+    se::Hud hud = classic_hud();
     ge::console::Console con;
     se::add_cvars(con, hud);
+    con.execute("hud_style classic");  // as a classic game opens it
     con.execute(std::string("hud_style ") + look);
     se::fill_hud(hud, armed(), art());
     const auto before = draw(hud, 1280, 720);
@@ -378,9 +406,10 @@ TEST(hud_vitals_right_mirrors_every_look_but_the_classic_bars) {
 }
 
 TEST(hud_guns_groups_the_guns_2_2_2_1_by_ammunition_or_in_one_row) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   ge::console::Console con;
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   con.execute("hud_style arena");
   se::fill_hud(hud, armed(), art());
   // arena's own: each line led by its ammunition's count and icon, then its guns.
@@ -403,9 +432,10 @@ TEST(hud_guns_groups_the_guns_2_2_2_1_by_ammunition_or_in_one_row) {
 }
 
 TEST(hud_guns_all_and_hud_ammo_all_0_keep_only_what_is_held) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   ge::console::Console con;
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   con.execute("hud_style arena; hud_guns pairs");
   se::Status s = armed();
   s.owned = 0x01 | 0x20;  // the shotgun and the rocket launcher
@@ -422,9 +452,10 @@ TEST(hud_guns_all_and_hud_ammo_all_0_keep_only_what_is_held) {
 
 TEST(every_look_shows_the_armours_type) {
   for (const char* look : {"classic", "modern", "arena", "tactical", "minimal"}) {
-    se::Hud hud = se::make_hud();
+    se::Hud hud = classic_hud();
     ge::console::Console con;
     se::add_cvars(con, hud);
+    con.execute("hud_style classic");  // as a classic game opens it
     con.execute(std::string("hud_style ") + look);
     se::fill_hud(hud, armed(), art());
     bool shown = false;
@@ -437,7 +468,7 @@ TEST(every_look_shows_the_armours_type) {
 }
 
 TEST(the_classic_figures_turn_to_the_alarm_sheet_when_low_and_the_shield_shows_666) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::Status s = armed();
   se::fill_hud(hud, s, art());
   CHECK(!content(hud, "sbar_health").alt && !content(hud, "sbar_ammo").alt);
@@ -452,7 +483,7 @@ TEST(the_classic_figures_turn_to_the_alarm_sheet_when_low_and_the_shield_shows_6
 }
 
 TEST(the_portrait_follows_the_health_bands_winces_and_takes_a_powerups_look) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::Status s = armed();
   s.power_s = {};
   s.health = 100;
@@ -468,7 +499,7 @@ TEST(the_portrait_follows_the_health_bands_winces_and_takes_a_powerups_look) {
 }
 
 TEST(a_gun_picked_up_flashes_for_a_second) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::Status s = armed();
   s.picked_at[2] = s.t - 0.25;
   se::fill_hud(hud, s, art());
@@ -481,9 +512,10 @@ TEST(a_gun_picked_up_flashes_for_a_second) {
 
 TEST(every_look_lays_out_on_the_screen_at_a_desktop_and_an_upright_phone) {
   for (const char* look : {"classic", "modern", "compact", "arena", "tactical", "minimal"}) {
-    se::Hud hud = se::make_hud();
+    se::Hud hud = classic_hud();
     ge::console::Console con;
     se::add_cvars(con, hud);
+    con.execute("hud_style classic");  // as a classic game opens it
     con.execute(std::string("hud_style ") + look);
     se::fill_hud(hud, armed(), art());
     for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{390, 844}}) {
@@ -606,8 +638,9 @@ TEST(the_classic_set_reads_straight_from_the_packs_wad_in_the_palettes_colours) 
 
 TEST(viewsize_drops_the_inventory_bar_at_110_and_every_bar_at_120) {
   ge::console::Console con;
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   CHECK(hud.viewsize == 100);
   se::Status s = armed();
   s.board = {{.frags = 3, .me = true}};
@@ -633,8 +666,9 @@ TEST(viewsize_drops_the_inventory_bar_at_110_and_every_bar_at_120) {
 
 TEST(the_crosshair_cvars_pick_its_mark_colour_size_and_opacity) {
   ge::console::Console con;
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::add_cvars(con, hud);
+  con.execute("hud_style classic");  // as a classic game opens it
   se::fill_hud(hud, armed(), art());
   const gh::Content& c = content(hud, "crosshair");
   CHECK(c.on && c.image == &art().crosshair);  // the set's own, untinted, by default
@@ -726,7 +760,7 @@ se::HudArt pack_set(std::string_view pack) { return set_of(pack_names(pack)); }
 
 // The guns the inventory bar shows for a word with Scourge of Armagon's laser cannon in it.
 size_t guns_drawn(const se::HudArt& a) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::Status s = armed();
   s.items = 0x7fu | 1u << 23;
   s.in_hand = 1u << 23;
@@ -744,7 +778,7 @@ TEST(a_mission_packs_set_loads_only_whole) {
 
 TEST(scourge_of_armagon_draws_its_guns_items_and_keys_off_the_items_word) {
   const se::HudArt a = pack_set("armagon");
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::Status s = armed();
   s.t = 50;
   // Every base gun, the laser cannon (bit 23) in hand, Mjolnir (7), the launcher (4) with the
@@ -786,7 +820,7 @@ TEST(scourge_of_armagon_draws_its_guns_items_and_keys_off_the_items_word) {
 
 TEST(dissolution_of_eternity_draws_its_guns_bars_ammo_items_and_team_border) {
   const se::HudArt a = pack_set("eternity");
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::Status s = armed();
   s.t = 50;
   // The base guns, the lava nailgun (4096) in hand, armour 2 (bit 24), lava nails (bit 26) and no
@@ -828,7 +862,7 @@ TEST(dissolution_of_eternity_draws_its_guns_bars_ammo_items_and_team_border) {
 }
 
 TEST(the_base_game_flashes_a_gun_off_its_bits_rise_and_ignores_a_packs_bits) {
-  se::Hud hud = se::make_hud();
+  se::Hud hud = classic_hud();
   se::Status s = armed();
   s.items = 0x7fu;
   s.in_hand = 32;

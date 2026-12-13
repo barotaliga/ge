@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/q2/client/q2_cvars.hpp"
 
+#include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q2/client/q2_cvars_internal.hpp"
 #include "shooters_edge/q2/client/q2_net_cvars.hpp"
 
@@ -60,6 +61,8 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   // Its whole set of configs run again on a game change (client/install_configs.cpp's
   // run_game_settings), autoexec.cfg after config.cfg.
   add_q2_net_cvars(c);  // its join settings (q2_net_cvars.hpp)
+  // Its own HUD while it is loaded (the shell's own is the corners).
+  if (v.find("hud_style") != nullptr) shooters_edge::hud::add_game_look(v, "Quake II");
   v.add({.name = "fs_autoexec",
          .fallback = "1",
          .help = "Whether autoexec.cfg runs again after config.cfg when another game is loaded.",

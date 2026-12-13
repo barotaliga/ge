@@ -69,7 +69,7 @@ Grouping grouping_from(std::string_view word, Grouping fallback) {
 Look look_from(std::string_view word) {
   for (size_t i = 0; i < kLookNames.size(); ++i)
     if (kLookNames[i] == word) return static_cast<Look>(i);
-  return Look::classic;
+  return Look::modern;
 }
 
 gh::Style hud_style() {
@@ -109,10 +109,10 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   ge::console::CvarLayer shell(con.cvars(), "shell");
   con.cvars().bind(
       {.name = "hud_style",
-       .fallback = std::string(look_name(Look::classic)),
+       .fallback = std::string(look_name(Look::modern)),
        .help = "The HUD's look.",
        .kind = ge::console::CvarKind::text,
-       .values = "classic: the status bar (the default); modern: the corners; compact: an arch at "
+       .values = "classic: the status bar; modern: the corners (the default); compact: an arch at "
                  "the bottom centre; arena: big figures bottom centre, guns and ammunition down "
                  "the right; tactical: shield over health bottom left, the loadout bottom right; "
                  "minimal: small figures",
@@ -238,6 +238,20 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   constexpr std::pair<const char*, const char*> kRelated[] = {{"sizeup", "sizedown viewsize"},
                                                               {"sizedown", "sizeup viewsize"}};
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
+}
+
+void add_game_look(ge::console::Cvars& cvars, std::string_view game) {
+  cvars.add({.name = "hud_style",
+             .fallback = std::string(look_name(Look::classic)),
+             .help = "The HUD's look.",
+             .kind = ge::console::CvarKind::text,
+             .values = "classic: " + std::string(game) +
+                       "'s own HUD (the default); modern: the corners; compact: an arch at the "
+                       "bottom centre; arena: big figures bottom centre, guns and ammunition down "
+                       "the right; tactical: shield over health bottom left, the loadout bottom "
+                       "right; minimal: small figures",
+             .overlap = ge::console::Overlap::same,
+             .related = "hud_scale hud_alpha viewsize"});
 }
 
 void keep_overlays_only(Hud& hud) {
