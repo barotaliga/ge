@@ -279,6 +279,58 @@ TEST(a_bot_on_the_floor_walks_across_to_a_goal_in_the_other_room) {
   CHECK(sv::q3_bot_move_to_goal(lib, ms, nullptr, sv::q3tfl::kDefault).failure);
 }
 
+// The hook's way (bot_grapple): walked to looking at its end, the hook thrown once aimed, held
+// while it pulls, let go when the pull brings the bot no nearer; never taken unless allowed.
+TEST(a_bot_rides_the_grappling_hooks_way_only_when_allowed) {
+  sv::Q3Aas a = two_rooms();
+  a.ways[1].kind = static_cast<int32_t>(sv::Q3Travel::grapple);
+  a.ways[1].start = {-100, 0, 24};
+  a.ways[1].end = {-8, 0, 24};
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings());
+  CHECK(lib.grapple_weapon == 10 && lib.missile_kind == 3);
+  sv::Q3BotMoveState ms;
+  sv::Q3BotGoal goal;
+  goal.origin = {64, 0, 24};
+  goal.area = 2;
+  float clock = 1;
+  sv::Q3BotHands& h = lib.hands[0];
+  const auto frame = [&](sh::Vec3f at, sh::Vec3f view, int32_t flags, int32_t allowed) {
+    clock += 0.1f;
+    sv::q3_bot_start_frame(lib, clock);
+    sv::q3_bot_hands_reset(h);
+    sv::Q3BotMoveInit init;
+    init.origin = at;
+    init.view = view;
+    init.think_time = 0.1f;
+    init.flags = sv::q3mfl::kOnGround | flags;
+    sv::q3_bot_move_begin(ms, init);
+    return sv::q3_bot_move_to_goal(lib, ms, &goal, allowed);
+  };
+  // Not allowed: no way across.
+  CHECK(frame({-120, 0, 24}, {}, 0, sv::q3tfl::kDefault).failure);
+  constexpr int32_t kHook = sv::q3tfl::kDefault | sv::q3tfl::kGrapple;
+  // Away from the start: walks there looking at the end, the hook in hand, no throw yet.
+  sv::Q3BotMoveResult r = frame({-120, 0, 24}, {}, 0, kHook);
+  CHECK(!r.failure && ms.last_way == 1);
+  CHECK((r.flags & sv::q3mr::kMovementView) && (r.flags & sv::q3mr::kMovementWeapon));
+  CHECK(r.weapon == 10 && h.dir.x > 0.99f && (h.actions & sv::q3act::kAttack) == 0);
+  // At the start but looking elsewhere: it turns first.
+  r = frame({-100, 0, 24}, {0, 90, 0}, 0, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) == 0 && !(ms.flags & sv::q3mfl::kActiveGrapple));
+  // Aimed: thrown.
+  r = frame({-100, 0, 24}, r.view, 0, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) != 0 && (ms.flags & sv::q3mfl::kActiveGrapple));
+  // Pulled along: fire held.
+  frame({-40, 0, 24}, r.view, sv::q3mfl::kGrapplePull, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) != 0 && ms.grapple_distance == 32);
+  frame({-20, 0, 24}, r.view, sv::q3mfl::kGrapplePull, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) != 0);
+  // Close to the end and no closer: let go, the way done.
+  frame({-20, 0, 24}, r.view, sv::q3mfl::kGrapplePull, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) == 0 && !(ms.flags & sv::q3mfl::kActiveGrapple));
+  CHECK((ms.flags & sv::q3mfl::kGrappleReset) != 0);
+}
+
 TEST(the_bot_librarys_settings_start_as_shipped_and_take_any_name) {
   sv::Q3BotSettings s = sv::q3_bot_settings();
   CHECK(sv::q3_bot_setting_number(s, "phys_jumpvel") == 270.0f);

@@ -336,6 +336,7 @@ struct Q3Brains {
   float teleport_at = -10;  // someone came out of a teleporter then, there
   ge::shooter::Vec3f teleport_spot;
   bool rocket_jumps = true;                 // bot_rocketjump
+  bool grapples = false;                    // bot_grapple
   bool no_chat = false, fast_chat = false;  // bot_nochat, bot_fastchat
   bool challenge = false;                   // bot_challenge: smooth turns, an accurate snap
   bool foresee_doors = true;                // bot_predictobstacles

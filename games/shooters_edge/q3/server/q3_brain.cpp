@@ -817,6 +817,7 @@ void q3_brain_ready_move(Q3Brains&, Q3Mind& m) {
   init.presence =
       (m.ps.move_flags & gc::kQ3MfDucked) != 0 ? kQ3AasPresenceCrouch : kQ3AasPresenceStand;
   if (m.walker > 0.5f) init.flags |= q3mfl::kWalk;
+  if ((m.ps.move_flags & gc::kQ3MfGrapplePull) != 0) init.flags |= q3mfl::kGrapplePull;
   init.view = m.view;
   q3_bot_move_begin(m.move, init);
 }
@@ -923,6 +924,8 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   br.rocket_jumps = jumps == nullptr || jumps->number != 0;
   const ge::console::Cvar* sp_skill = q3_settings_of(s).find("g_spSkill");
   br.sp_skill = sp_skill == nullptr ? 2 : static_cast<int32_t>(sp_skill->number);
+  const ge::console::Cvar* hook = q3_settings_of(s).find("bot_grapple");
+  br.grapples = hook != nullptr && hook->number != 0;
   const ge::console::Cvar* quiet = q3_settings_of(s).find("bot_nochat");
   const ge::console::Cvar* fast = q3_settings_of(s).find("bot_fastchat");
   br.no_chat = quiet != nullptr && quiet->number != 0;

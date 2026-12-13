@@ -56,6 +56,13 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
          .help = "Whether the game's own bots blast jump, on their way and in a fight.",
          .values = "0: never; 1: when they hold what it takes (the default)",
          .related = "bot_thinktime"});
+  c.add({.name = "bot_grapple",
+         .fallback = "0",
+         .flags = con::kServer,
+         .help = "Whether the game's own bots throw the grappling hook along the ways a bot map "
+                 "has for it, when they carry one.",
+         .values = "0: never (the default); 1: they ride the hook's ways",
+         .related = "bot_rocketjump"});
   c.add({.name = "bot_challenge",
          .fallback = "0",
          .flags = con::kServer,
