@@ -1,9 +1,10 @@
 # menu-recordings-page: answers
 
 ## 1
-Two archived settings. The folder setting is text, empty by default, help "The folder DEMOS opens
+Two archived settings, named menu_demo_dir and menu_demo_sort. The folder setting
+(menu_demo_dir) is text, empty by default, help "The folder DEMOS opens
 on, the one the last demo played from.", values "\"\": the game's folder (the default); TEXT: that
-folder". The order setting is an integer from -3 to 3, default -2, help "The order DEMOS lists the
+folder". The order setting (menu_demo_sort) is an integer from -3 to 3, default -2, help "The order DEMOS lists the
 recordings in.", values "-2: newest first (the default); 2: oldest first; 1: by name, A to Z; -1: Z
 to A; 3: smallest first; -3: largest first; 0: by name". Both are bound to the page's own fields and
 the order is handed to the folder browser on opening and on a relist. A game may register its own
