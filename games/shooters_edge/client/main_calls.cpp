@@ -574,6 +574,13 @@ void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts) {
         ge::platform::set_relative_mouse(*window, true, controls.mouse.raw);
       break;
   }
+  // A menu look with its own pointer draws it in place of the system's (relative mode hides it
+  // anyway while the mouse is held).
+  if (!mouse.held) {
+    const bool drawn = r.early.game_menu.draws_pointer();
+    if (ge::platform::pointer_shown(*window) == drawn)
+      ge::platform::set_pointer_shown(*window, !drawn);
+  }
 }
 
 }  // namespace shooters_edge::client::detail::main_window

@@ -209,6 +209,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool classic() const;
   // The game's own look is up (own_look.hpp): its pictures loaded and `menu_look` not `modern`.
   bool own() const { return own_art_ != nullptr && look_ != "modern"; }
+  // The look draws its own mouse pointer over the page up (the window hides the system's).
+  bool draws_pointer() const;
   // The glyph sheet the list pages are written in: the classic set's, the own look's, or null.
   const ClassicArt* list_art() const;
   // Black under a list page in the own look out of a level, where the look's own pages are black.
@@ -255,13 +257,15 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void update_demos(const ge::ui::MenuInput& in, Host& host);
   void show_games();
   void open_own_screen();  // `menu_own`'s words made into the game's own screen
+  void draw_page(ge::ui::DrawList& list, int width, int height, double t);
   void update_games(const ge::ui::MenuInput& in, Host& host);
 
   ge::console::Console* con_ = nullptr;
   std::string look_ = "auto";
   ClassicArt art_;
-  std::shared_ptr<const void> own_art_;  // the game's own look's pictures; null: it has none
-  bool in_level_ = false;                // a level shows behind the menu (the last update's)
+  std::shared_ptr<const void> own_art_;    // the game's own look's pictures; null: it has none
+  bool in_level_ = false;                  // a level shows behind the menu (the last update's)
+  float pointer_x_ = -1, pointer_y_ = -1;  // the mouse pointer, window px (the last update's)
   ge::ui::Menu main_;
   ge::ui::MenuView view_;
   ge::ui::MenuStyle style_;

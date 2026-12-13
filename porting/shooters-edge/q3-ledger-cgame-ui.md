@@ -872,7 +872,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.connect.download | a download's progress | `Downloading:` the file and percent, `Estimated time left:`, `Transfer rate:` in `<n> KB/Sec`, `(<n> of <m> copied)` | done | `games/shooters_edge/q3/client/q3_connect.cpp`: the file and its share, the time left, the bytes come and the rate, for a pack fetched from the server (`q3_join_shown`) |
 | menu.connect.password | `Password:` | typed on the connecting screen | not-taken | our design: the shared `password` setting holds it (Niclas 12-10) |
 | menu.sound.move | the menus' sounds | a tick moving between rows, a click going in and out, a buzz at a row that cannot be used | done | `MenuTable::sounds` (main_menu.hpp): Quake III Arena's own (q3_pages.cpp): a page opened menu1, the focus moved or a row changed menu2, a page closed menu3, a dimmed row pressed menu4 (`GameMenu::take_blocked`); played by `play_menu_frame` |
-| menu.cursor | the mouse pointer | the game's own arrow moved by the mouse over every page | missing | rank 3: verify: the shared menu's pointer |
+| menu.cursor | the mouse pointer | the game's own arrow moved by the mouse over every page | done | `games/shooters_edge/q3/menu/q3_look.cpp`: `menu/art/3_cursor2` 32 screen px centred on the mouse over every page of the look (`OwnLook::pointer`, drawn last by `GameMenu::draw`); the window hides the system pointer meanwhile (client/main_calls.cpp) (tests/shooters_edge_q3_look_test.cpp) |
 
 ## The single-player game
 
