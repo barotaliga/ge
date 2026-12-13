@@ -28,6 +28,7 @@ struct BakeThread {
 };
 
 std::atomic<bool> noise_baked{false};
+std::atomic<bool> atlas_baked{false};
 
 BakeThread& bake_thread() {
   static BakeThread holder;
@@ -47,6 +48,7 @@ void start_bakes() {
     (void)cloud_detail();
     noise_baked.store(true, std::memory_order_release);
     (void)mark_atlas();
+    atlas_baked.store(true, std::memory_order_release);
   });
 }
 
@@ -57,5 +59,6 @@ void wait_bakes() {
 }
 
 bool cloud_noise_baked() { return noise_baked.load(std::memory_order_acquire); }
+bool mark_atlas_baked() { return atlas_baked.load(std::memory_order_acquire); }
 
 }  // namespace ge::render

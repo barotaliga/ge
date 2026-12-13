@@ -29,5 +29,7 @@ void wait_bakes();
 // Whether the clouds' noise and billows (`cloud_noise`, `cloud_detail`) are made, without waiting:
 // the thread bakes them first. False when `start_bakes` was never called and nothing read them.
 bool cloud_noise_baked();
+// The same for the decals' atlas (`mark_atlas`), which the thread bakes after the noise.
+bool mark_atlas_baked();
 
 }  // namespace ge::render

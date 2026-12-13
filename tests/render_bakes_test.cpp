@@ -10,6 +10,7 @@
 #include "check.hpp"
 #include "gpu_support.hpp"
 #include "render/bakes.hpp"
+#include "render/beams.hpp"
 #include "render/clouds.hpp"
 #include "render/marks.hpp"
 
@@ -45,6 +46,17 @@ TEST(a_noise_texture_made_empty_is_filled_once_the_bake_is_done) {
   CHECK(now.filled);
   r::CloudNoise waited = r::create_cloud_noise(*device, false);
   CHECK(r::fill_cloud_noise(waited, true) && waited.filled);
+}
+
+TEST(a_decal_atlas_made_empty_is_filled_once_the_bake_is_done) {
+  const r::BeamSettings now = r::mark_beam_settings(64);
+  const r::BeamSettings later = r::mark_beam_settings(64, true);
+  CHECK(now.atlas != nullptr && later.atlas == nullptr && later.atlas_later != nullptr);
+  CHECK(later.atlas_width == now.atlas_width && later.atlas_height == now.atlas_height);
+  r::start_bakes();
+  r::wait_bakes();
+  CHECK(r::mark_atlas_baked() && later.atlas_ready());
+  CHECK(&later.atlas_later() == now.atlas);  // the same table, filled later
 }
 
 }  // namespace
