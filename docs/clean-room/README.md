@@ -19,4 +19,10 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 
 ## Topics
 
-None yet.
+| Topic | For | Implemented in |
+| --- | --- | --- |
+| `scoreboard-model/` | the engine's scoreboard model (M106h3) | in progress |
+| `menu-settings-rows/` | the engine's settings rows for menu pages (M106h1) | in progress |
+| `menu-config-controls/` | the engine's configuration and controls pages (M106h1) | in progress |
+| `menu-screenshots-page/` | the engine's screenshots page (M106h1) | in progress |
+| `menu-recordings-page/` | the engine's recordings page (M106h1) | in progress |
