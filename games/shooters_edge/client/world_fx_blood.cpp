@@ -53,27 +53,31 @@ namespace fx = shooters_edge::effects;
 
 namespace {
 
-constexpr float kNailReachU = 48;    // a nail this near the wound a frame ago drove it
-constexpr float kAimMissU = 40;      // a hit this far off a player's aim line is not his
-constexpr float kOwnSpread = 0.12f;  // and the share of the range a pellet's spread adds to it
-constexpr float kBladeReachU = 80;   // a striker this near cut it
-constexpr float kBlastBleedU = 160;  // a player this near a blast bleeds
-constexpr float kChestU = 8;         // a body's middle over its origin
-constexpr double kFloorUp = 0.7;     // a face turned up past this is a floor (pools)
-constexpr double kWallUp = 0.35;     // one turned less than this up or down is a wall (drips)
-constexpr double kPoolMaxM = 2.0;    // a pool grows no wider, m (its box; the blood ~70 % of it)
-constexpr double kPoolGrow = 0.7;    // the share of a drop's area a pool gains from it
-constexpr double kPoolEdge = 0.36;   // a pool's edge from its middle, as a share of its box
-constexpr double kPoolRunM = 0.1;    // a drop this far off a pool's edge still runs into it, m
-constexpr double kDripShare = 0.6;   // a drip's width as a share of the splash it runs from
-constexpr double kDripMinM = 0.18;   // a splash smaller than this does not drip
-constexpr double kDropM = 0.05;      // a drop fallen from a wound, its mark across, m
-constexpr double kStrideM = 0.75;    // a print every this far a body walks, m
-constexpr int kPrints = 6;           // the prints a step in wet blood leaves
-constexpr double kPrintM = 0.34;     // a print's box, m
-constexpr double kStepPoolM = 0.3;   // a pool smaller than this (a drop's) wets no sole, m
-constexpr double kWetGloss = 0.35;   // a pool glossier than this is wet enough to step out of
-constexpr double kFeetU = 24;        // a body's feet under its origin, units
+constexpr float kNailReachU = 48;     // a nail this near the wound a frame ago drove it
+constexpr float kAimMissU = 40;       // a hit this far off a player's aim line is not his
+constexpr float kOwnSpread = 0.12f;   // and the share of the range a pellet's spread adds to it
+constexpr float kBladeReachU = 80;    // a striker this near cut it
+constexpr float kBlastBleedU = 160;   // a player this near a blast bleeds
+constexpr float kChestU = 8;          // a body's middle over its origin
+constexpr double kFloorUp = 0.7;      // a face turned up past this is a floor (pools)
+constexpr double kWallUp = 0.35;      // one turned less than this up or down is a wall (drips)
+constexpr double kPoolMaxM = 2.0;     // a pool grows no wider, m (its box; the blood ~70 % of it)
+constexpr double kPoolGrow = 0.7;     // the share of a drop's area a pool gains from it
+constexpr double kPoolEdge = 0.36;    // a pool's edge from its middle, as a share of its box
+constexpr double kPoolRunM = 0.1;     // a drop this far off a pool's edge still runs into it, m
+constexpr double kDripShare = 0.6;    // a drip's width as a share of the splash it runs from
+constexpr double kDripMinM = 0.18;    // a splash smaller than this does not drip
+constexpr double kHeldOff = 0.06;     // a stuck piece's middle off the face it sticks to, m
+constexpr double kSmearStepM = 0.04;  // a sliding piece's smear, a streak a stretch this long
+constexpr double kBackS = 0.35;       // s a fallen piece takes to come back onto the game's place
+constexpr double kFallMostS = 1.5;    // and at most this long falling
+constexpr double kDropM = 0.05;       // a drop fallen from a wound, its mark across, m
+constexpr double kStrideM = 0.75;     // a print every this far a body walks, m
+constexpr int kPrints = 6;            // the prints a step in wet blood leaves
+constexpr double kPrintM = 0.34;      // a print's box, m
+constexpr double kStepPoolM = 0.3;    // a pool smaller than this (a drop's) wets no sole, m
+constexpr double kWetGloss = 0.35;    // a pool glossier than this is wet enough to step out of
+constexpr double kFeetU = 24;         // a body's feet under its origin, units
 constexpr double kGravity = 9.81;
 
 void put(const ge::camera::Vec3& v, double out[3]) {
@@ -660,6 +664,7 @@ void step_gib_blood(FxState& s, double t, FxFrame& out) {
     s.gib_pieces.clear();
     s.gib_landing.clear();
     s.gib_drips.clear();
+    s.gib_held.clear();
     return;
   }
   // The pieces noted that have flown long enough: grouped with those first seen near them at once.
@@ -728,7 +733,8 @@ void step_gib_blood(FxState& s, double t, FxFrame& out) {
   for (const FxState::GibDrip& d : drips) let_drop(s, d.at, t, out);
 }
 
-void piece_struck(FxState& s, const double at[3], const double v[3], double t) {
+void piece_struck(FxState& s, const double at[3], const double v[3], double t, int entity,
+                  double size_m) {
   if (!s.receivers) return;
   const double speed = len3(v);
   if (speed < 1e-6) return;
@@ -753,6 +759,70 @@ void piece_struck(FxState& s, const double at[3], const double v[3], double t) {
   m.life_s = s.on.blood_life_s;
   press_mark(s, m);
   if (std::fabs(n.y) < kWallUp && m.size_m >= kDripMinM) drip_at(s, hit.at, n, m.size_m, t, r);
+  // A small piece struck hard: it sticks there on its own wet flesh.
+  if (entity <= 0 || s.gib_held.contains(entity)) return;
+  const double nn[3] = {n.x, n.y, n.z};
+  const fx::GibStick k = fx::gib_stick(size_m, v, nn, s.seed++);
+  if (!k.sticks) return;
+  FxState::GibHeld& h = s.gib_held[entity];
+  h.k = k;
+  h.t = t;
+  for (int c = 0; c < 3; ++c) h.n[c] = nn[c];
+  h.at[0] = hit.at.x + n.x * kHeldOff, h.at[1] = hit.at.y + n.y * kHeldOff,
+  h.at[2] = hit.at.z + n.z * kHeldOff;
+  fx::gib_down_face(nn, h.down);
+}
+
+void hold_stuck_pieces(FxState& s, double t, FxFrame& out) {
+  if (s.gib_held.empty()) return;
+  ge::core::Rng r = ge::core::make_rng(s.seed++ * 2654435761u + 0x7e1du);
+  std::erase_if(s.gib_held, [&](auto& kv) {
+    FxState::GibHeld& h = kv.second;
+    Placed* p = nullptr;
+    for (Placed& m : out.models)
+      if (m.entity == kv.first) p = &m;
+    if (p == nullptr) return true;  // the piece is gone
+    const fx::GibStuck st = fx::gib_stuck_at(h.k, t - h.t);
+    double pos[3];
+    for (int c = 0; c < 3; ++c) pos[c] = h.at[c] + h.down[c] * st.down_m;
+    // Its slide smeared behind it: a short streak for each stretch.
+    while (h.smeared + kSmearStepM <= st.down_m) {
+      gd::DecalAt m;
+      m.kind = gd::DecalKind::blood;
+      const double mid = h.smeared + 0.5 * kSmearStepM;
+      m.at = {h.at[0] + h.down[0] * mid - h.n[0] * kHeldOff,
+              h.at[1] + h.down[1] * mid - h.n[1] * kHeldOff,
+              h.at[2] + h.down[2] * mid - h.n[2] * kHeldOff};
+      m.normal = {h.n[0], h.n[1], h.n[2]};
+      m.size_m = ge::core::range(r, 0.05, 0.08);
+      m.length_m = kSmearStepM * 1.6;
+      m.along = {h.down[0], h.down[1], h.down[2]};
+      m.variant = static_cast<uint32_t>(ge::core::int_in(r, 0, 3));
+      m.now_s = t;
+      m.life_s = s.on.blood_life_s;
+      press_mark(s, m);
+      h.smeared += kSmearStepM;
+    }
+    const ge::camera::Vec3 game = engine_point(p->origin);
+    if (st.gone) {
+      // Let go: it falls from there, drawn back onto the game's piece as it comes down to it.
+      if (h.gone_t < 0) {
+        h.gone_t = t;
+        for (int c = 0; c < 3; ++c) h.end[c] = pos[c];
+      }
+      const double u = t - h.gone_t;
+      const double fall = 0.5 * fx::kGibGravity * u * u;
+      const double share = std::min(u / kBackS, 1.0);
+      pos[0] = h.end[0] + (game.x - h.end[0]) * share;
+      pos[2] = h.end[2] + (game.z - h.end[2]) * share;
+      pos[1] = h.end[1] - fall;
+      if (pos[1] <= game.y || u > kFallMostS) return true;  // back with the game's
+    }
+    p->origin = {static_cast<float>(pos[0] / ge::brush::kUnitM),
+                 static_cast<float>(pos[2] / ge::brush::kUnitM),
+                 static_cast<float>(pos[1] / ge::brush::kUnitM)};
+    return false;
+  });
 }
 
 }  // namespace shooters_edge::client

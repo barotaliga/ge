@@ -181,6 +181,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         (sent->kind == EffectKind::impact || sent->kind == EffectKind::spike))
       continue;
     if (l.game_fx->shots_enhanced_only && !s.on.blood && sent->kind == EffectKind::blood) continue;
+    if (l.game_fx->shots_enhanced_only && sent->flash >= 0) continue;  // its cases alone
     // The viewer's round through a dead body stops there, and the body bleeds (corpse_struck).
     Effect struck;
     if (corpse_struck(l, s, eye_map, *sent, t, struck)) sent = &struck;

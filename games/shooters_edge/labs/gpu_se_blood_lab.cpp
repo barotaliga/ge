@@ -517,12 +517,19 @@ void run(gl::Lab& lab) {
       for (int i = 0; i < 5; ++i) {
         Piece p;
         p.m.entity = 200 + i;
-        p.m.modelindex = model_of(kGibs[std::min(i, 3)][0], kGibs[std::min(i, 3)][1]);
+        const int kind = i < 3 ? 0 : std::min(i, 3);  // the three flung at the wall: small ones
+        p.m.modelindex = model_of(kGibs[kind][0], kGibs[kind][1]);
         p.m.bleeds = true;  // its gib bit: it bleeds whatever its file says
         p.m.origin = {spot.body[0], spot.body[1], spot.body[2]};
         p.v[0] = static_cast<float>(ge::core::range(rng, -150, 150)) - face[0] * 60;
         p.v[1] = static_cast<float>(ge::core::range(rng, -150, 150)) - face[1] * 60;
         p.v[2] = static_cast<float>(ge::core::range(rng, 220, 320));
+        if (i < 3) {  // three small ones flung hard at the wall: they may stick there
+          const double at_wall = spot.wall_yaw * kDegToRad;
+          p.v[0] = static_cast<float>(ge::core::libm::cos(at_wall) * 260);
+          p.v[1] = static_cast<float>(ge::core::libm::sin(at_wall) * 260);
+          p.v[2] = static_cast<float>(ge::core::range(rng, 120, 200));
+        }
         if (p.m.modelindex > 0) pieces.push_back(p);
       }
       if (pieces.empty()) {
@@ -536,6 +543,10 @@ void run(gl::Lab& lab) {
     for (Piece& p : pieces) {  // falling until it lies on the floor
       p.v[2] -= static_cast<float>(800 * kDt);
       const auto step = static_cast<float>(kDt);
+      const float nx = p.m.origin.x + p.v[0] * step, ny = p.m.origin.y + p.v[1] * step;
+      if (solid(l.map->bsp.map, nx, ny, p.m.origin.z)) {
+        p.v[0] = p.v[1] = 0;  // into a wall: it drops off it as the game's piece does
+      }
       p.m.origin = {p.m.origin.x + p.v[0] * step, p.m.origin.y + p.v[1] * step,
                     p.m.origin.z + p.v[2] * step};
       if (p.m.origin.z < spot.body[2] - 20) {

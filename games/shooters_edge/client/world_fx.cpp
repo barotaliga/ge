@@ -424,6 +424,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
     s.gib_pieces.clear();  // a burst's blood waiting on the old map's faces
     s.gib_landing.clear();
     s.gib_drips.clear();
+    s.gib_held.clear();
     s.mark_light.assign(kMarks, {1, 1, 1});
   }
   if (!s.on.decals && !s.on.blood && !s.on.shells) {

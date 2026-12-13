@@ -21,6 +21,7 @@
 #pragma once
 
 #include "shooters_edge/client/demo_fx.hpp"
+#include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 
 namespace ge::classic::look {
@@ -45,6 +46,7 @@ struct Q3SharedFx {
   bool hits = false;        // bullets' hits on walls (r_hits)
   bool holes = false;       // and the holes they leave (r_hits with r_decals)
   bool blood = false;       // blood where a body is struck (r_blood)
+  bool shells = false;      // the spent cases a shot throws (r_shells)
 };
 Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
@@ -52,5 +54,8 @@ bool q3_shared_shot(int32_t weapon);
 // A weapon whose bullets' hits the shared effects draw (the machine gun, the shotgun, the chain
 // gun).
 bool q3_shared_hit(int32_t weapon);
+// The cases a shot of `weapon` throws in the shared effects (FxModule::flash_case): the machine
+// gun's brass, the shotgun's two hulls; null for the rest.
+const Ejection* q3_flash_case(int weapon, bool monster);
 
 }  // namespace shooters_edge::client

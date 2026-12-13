@@ -9,12 +9,19 @@
 #include <algorithm>
 #include <limits>
 
+#include "shooter/vec.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 
 namespace shooters_edge::client {
 
 namespace gc = ge::classic;
+using ge::shooter::Vec3f;
+
+// A shooter's gun's point: this high over the origin, this far ahead along the view (map units).
+constexpr float kGunHigh = 24, kGunAhead = 16;
+// The shotgun's two hulls, out at once as the shot leaves.
+constexpr Ejection kQ3Pair{Casing::hull, 2, 0, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f};
 
 bool q3_shared_hit(int32_t weapon) {
   return weapon == gc::kQ3Machinegun || weapon == gc::kQ3Shotgun || weapon == gc::kQ3Chaingun;
@@ -66,6 +73,29 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     newest = std::max(newest, e.born_ms);
   }
   fx.game_taken_ms = newest;
+  // Each shot of a gun that throws cases, once: a flash at the gun's point along the view.
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if (fig.fired_ms != 0 || q3_flash_case(fig.weapon, false) == nullptr) continue;
+    const int32_t shot = fig.shot_stamp != 0 ? fig.shot_stamp : scene.time_ms;
+    int32_t& had = fx.game_shots[fig.entity];
+    if (had == shot) continue;
+    had = shot;
+    const Vec3f view{fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]};
+    const Vec3f ahead = ge::shooter::angle_vectors(view).forward;
+    Effect flash;
+    flash.kind = EffectKind::named;
+    flash.flash = fig.weapon;
+    flash.at = ge::shooter::mad(fig.origin + Vec3f{0, 0, kGunHigh}, kGunAhead, ahead);
+    flash.end = ge::shooter::mad(flash.at, kGunAhead, ahead);
+    fx.effects.push_back(flash);
+  }
+  if (fx.game_shots.size() > 256) fx.game_shots.clear();
+}
+
+const Ejection* q3_flash_case(int weapon, bool) {
+  if (weapon == gc::kQ3Machinegun) return &kBrass;
+  if (weapon == gc::kQ3Shotgun) return &kQ3Pair;
+  return nullptr;
 }
 
 void q3_effects_frame(const DemoState& s, DemoFx& fx) {

@@ -40,6 +40,7 @@
 
 #include "brush/trace.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/app/gib_stick.hpp"
 
 namespace shooters_edge::client {
 
@@ -79,6 +80,13 @@ struct Q3Gib {
   // second, as pitch, yaw and roll), and how long it has flown so far.
   ge::shooter::Vec3f lay{}, turning{};
   int32_t flown_ms = 0;
+  // Stuck to a wall or the ceiling it struck (the modern look's r_blood_gibs): where, the way
+  // down that face (units, unit), since when, how it holds and slides, and how far it is smeared.
+  bool held = false;
+  ge::shooter::Vec3f stuck{}, facing{}, down{};
+  int32_t held_ms = 0;
+  effects::GibStick stick;
+  float smeared = 0;
 };
 
 // The pieces of a body burst at `at` at `now_ms`; `seed` picks their ways.

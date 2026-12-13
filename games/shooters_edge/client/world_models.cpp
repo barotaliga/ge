@@ -259,7 +259,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
                     std::span<const ge::brush::app::DynamicLight> dynamic, double dynamic_strength,
                     const Burning* burning,
                     std::span<const std::pair<int, gr::MorphBlood>> bloodied,
-                    const RagdollWorld* ragdolls) {
+                    const RagdollWorld* ragdolls, const effects::LightWay* way) {
   list_worn_pictures(m, placed);
   const bool bare_flames = in_place.flames;
   const bool q2 = map.family == br::Family::v38;
@@ -470,13 +470,18 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     // are to the floor under it.
     double dyn[3], toward[3];
     const double mid[3] = {w[0], w[1] + 16 * br::kUnitM, w[2]};
-    effects::dynamic_light_at(dynamic, mid, dynamic_strength, dyn, toward, p.entity);
+    effects::dynamic_light_at(dynamic, mid, dynamic_strength, dyn, toward, p.entity, way);
     // A player's figure under r_fullbrightskins.
     const bool a_player = (k.player || k.figure) && p.entity > 0 && p.entity <= sh::kMaxClients;
     const double fullbright = a_player ? std::clamp(m.fullbright, 0.0, 1.0) : 0;
     double floor_lum = 0, dyn_lum = 0;
     // Quake II's render bits: full light, its dynamic lights left out; or a tenth at least.
     double raw_rgb[3] = {lit.rgb[0], lit.rgb[1], lit.rgb[2]};
+    // In another figure's shadow from the map's lamps (the modern look; bent across a pool).
+    if (way != nullptr && !way->lamps.empty()) {
+      const double hidden = effects::lamps_hidden(*way, mid);
+      for (double& c : raw_rgb) c *= 1 - hidden;
+    }
     if (p.infra_red) {
       raw_rgb[0] = 1;
       raw_rgb[1] = raw_rgb[2] = 0;

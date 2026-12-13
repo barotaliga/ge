@@ -563,8 +563,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // the eye sees it, not lifted with the dark sky round it (a red moon clipped to flat pink).
   if (o.mode == ba::Mode::v2 && !o.pack_sky)
     view.sky_lift = std::max(o.sky_light * o.sky_seen, 1e-6);
-  // r_scale changed: the targets made again at the new size (the history starts over).
-  if (look::render_step(*f.picture) != f.scale) make_targets(d, f);
+  // r_scale changed, or r_scale_smooth to or from MetalFX: the targets made again (the history
+  // starts over).
+  if (look::render_step(*f.picture) != f.scale ||
+      (wants_metalfx(f) != f.metalfx_on && (f.metalfx_on || !f.metalfx_said)))
+    make_targets(d, f);
   const bool upscale = f.scale < 1;
   // TAA-U: this frame's sub-pixel jitter, and a cut (a teleport, a respawn, a jump of the view)
   // starts its history over so nothing of the last place is smeared over the new.
@@ -572,9 +575,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // r_scale_smooth 0: each drawn pixel a crisp square of the window's (no jitter, no history).
   // r_scale_smooth 2: each frame enlarged along its edges (FSR 1's upscale; no jitter, no history).
   const bool edge = upscale && f.picture->scale_smooth == 2;
-  // r_scale_smooth 3: as 1, through the temporal FSR resolve.
-  const bool fsr = upscale && f.picture->scale_smooth == 3;
-  const bool smooth = upscale && (f.picture->scale_smooth == 1 || fsr);
+  // r_scale_smooth 3: as 1, through the temporal FSR resolve; 4: through MetalFX's temporal
+  // scaler, or as 3 where MetalFX cannot run.
+  const bool metalfx = upscale && f.metalfx_on;
+  const bool fsr = upscale && !metalfx && f.picture->scale_smooth >= 3;
+  const bool smooth = upscale && (f.picture->scale_smooth == 1 || fsr || metalfx);
   if (upscale && (f.taa.settings.blocks != (!smooth && !edge) || f.taa.settings.edge != edge ||
                   f.taa.settings.temporal_fsr != fsr)) {
     f.taa.settings.blocks = !smooth && !edge;
@@ -590,6 +595,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (!f.history.valid || moved > kCutM * kCutM) {
       f.history.valid = false;
       gr::reset_taa(f.taa);
+      if (metalfx) gr::reset_metalfx(f.metalfx);
     }
   }
   gr::fill_uniforms(f.staged, view, f.w, f.h, o.reflections > 0 || upscale ? &f.history : nullptr,
@@ -856,9 +862,23 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                             .blows = fx.blows,
                             .gravity_m = kGravityUnits * ge::brush::kUnitM,
                             .movers = {}};  // prepare_models adds this frame's
+    // The modern look's light on the figures: the other figures in its way, bent across the
+    // pools' surfaces (the classic look's passes everything, as the games lit them).
+    std::vector<ge::water::SurfacePool> pools;
+    pools.reserve(o.pools.size());
+    for (const ba::Options::Pool& w : o.pools)
+      pools.push_back({{w.box[0], w.box[1], w.box[2], w.box[3]}, w.level, w.extinction});
+    // r_figure_shadows: the other figures in the way, or none.
+    const bool shade = !f.picture || f.picture->figure_shadows > 0.5;
+    const effects::LightWay way{.figures = shade ? std::span<const ba::CasterBox>(f.caster_boxes)
+                                                 : std::span<const ba::CasterBox>(),
+                                .pools = pools,
+                                .lamps = f.bsp.frame_lights};
+    const bool modern = o.mode != ba::Mode::classic;
     prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, o.minlight,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
-                   &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr);
+                   &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr,
+                   modern ? &way : nullptr);
   }
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
   const bool round = f.extras && liquid_round_eye(*f.extras);
@@ -981,8 +1001,24 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // The world as drawn kept for the next frame's reflections, before the weapon in front of it.
     if (o.reflections > 0) gr::encode_mirror(f.mirror, f.pipelines, f.rec, e);
     if (weapon) gr::encode_viewmodel(f.held, f.pipelines, f.rec, e, f.targets, f.frame);
-    if (upscale) gr::encode_taa(d, f.taa, f.pipelines, f.rec, e, f.frame);
-    const int input = upscale ? f.taa.written : 0;
+    if (metalfx) {
+      // MetalFX runs on its own device between two of Dawn's submits: the inputs handed over in
+      // this encoder, then the scale, then the rest of the frame in a new one.
+      gr::encode_metalfx_inputs(d, f.metalfx, f.pipelines, f.rec, e, f.targets);
+      const wgpu::CommandBuffer inputs = e.Finish();
+      d.queue.Submit(1, &inputs);
+      std::string why;
+      if (!gr::run_metalfx(d, f.metalfx, jitter, &why) && !f.metalfx_said) {
+        f.metalfx_said = true;
+        ge::core::output::warn("shooters_edge: MetalFX failed to upscale a frame (" + why +
+                               "), so the last frame it scaled is shown; next: set "
+                               "r_scale_smooth 3");
+      }
+      e = d.device.CreateCommandEncoder();
+    } else if (upscale) {
+      gr::encode_taa(d, f.taa, f.pipelines, f.rec, e, f.frame);
+    }
+    const int input = upscale && !metalfx ? f.taa.written : 0;
     // The classic post reads no bloom (its share compiled out): none is made for it.
     if (p == 0)
       f.rec.compute(e, "bloom").End();
