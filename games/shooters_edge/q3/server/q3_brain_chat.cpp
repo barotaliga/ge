@@ -564,6 +564,7 @@ bool q3_brain_in_game(const Q3Brains& br, int32_t n) {
 
 bool q3_brain_say_now(Q3Brains& br, Q3Mind& m, std::string_view kind,
                       const std::vector<std::string>& words, int32_t say_to, int32_t to) {
+  q3_brain_voice_line(br, m, kind, say_to, to);
   if (!m.chat.chat || q3_bot_initial_chat_count(m.chat, kind) == 0) return false;
   m.chat.name = shown_name(br, m.client);
   const std::vector<std::string_view> vars(words.begin(), words.end());
@@ -597,6 +598,12 @@ void q3_brain_hear(Q3Server& s) {
     const size_t cut = std::min(line.find(' '), line.size());
     const std::string_view word = line.substr(0, cut);
     const bool chat = word == "chat" || word == "tchat";
+    if (word == "vtchat" || word == "vtell") {  // a mate's voice line to the team or to one bot
+      for (auto& m : br->minds)
+        if (m && text.client == m->client)
+          q3_brain_hear_voice(*br, *m, line.substr(std::min(cut + 1, line.size())));
+      continue;
+    }
     if (!chat && word != "print") continue;
     std::string words = uncoloured(line.substr(std::min(cut + 1, line.size())));
     if (words.size() >= 2 && words.front() == '"') words = words.substr(1, words.size() - 2);

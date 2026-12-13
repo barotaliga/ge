@@ -266,6 +266,8 @@ struct Q3Mind {
   // The one-flag game's flag as it knows it: 0 at home, 1 its team holds it, 2 the enemy does, 3
   // the enemy dropped it.
   int32_t neutral_flag = 0;
+  // The holdable and the persistent power it had at its last thought (item numbers, 0: none).
+  int32_t held_item = 0, worn_item = 0;
   gc::Q3PlayerState ps{};
   Q3Mood mood = Q3Mood::none;
   bool view_known = false;
@@ -349,6 +351,7 @@ struct Q3Brains {
   uint32_t chat_context = 0, reply_context = 0, reply_match = 0;
   int32_t team_subtype = 0, speaker_variable = 0, message_variable = 0;
   bool chat_known = false;
+  int32_t sp_skill = 2;  // g_spSkill: who says it would rather attack or defend
   // The team chat's numbers from the same headers (q3_brain_team.cpp; empty: no team chat), the
   // players who said they will not lead, and what each player told its leader it likes doing
   // (by client, kept with its name: 1 defending, 2 attacking).
@@ -553,6 +556,18 @@ bool q3_brain_obelisk_down(const Q3Brains& br, int32_t n);
 bool q3_brain_base_goal(const Q3Brains& br, int32_t side, Q3BotGoal& goal);
 // The team mate (or the mind itself) carrying the one flag (-1: none known).
 int32_t q3_brain_one_flag_carrier(const Q3Brains& br, const Q3Mind& m);
+
+// Team Arena's voice (q3_brain_voice.cpp): whether the bots speak and hear voice lines (Team
+// Arena's bots in a team game); a voice line by its id to one player or the team (`to` -1), as
+// sound only or with its words; the voice that goes with a chat line it says; a voice line heard
+// ("<sound only> <speaker> <colour> <id>"); the wish to attack or defend when it takes up a held
+// item or a persistent power.
+bool q3_brain_voices(const Q3Brains& br);
+void q3_brain_voice(Q3Brains& br, const Q3Mind& m, int32_t to, std::string_view id, bool only);
+void q3_brain_voice_line(Q3Brains& br, const Q3Mind& m, std::string_view kind, int32_t say_to,
+                         int32_t to);
+void q3_brain_hear_voice(Q3Brains& br, Q3Mind& m, std::string_view heard);
+void q3_brain_power_wish(Q3Brains& br, Q3Mind& m);
 // Whether the game has what an order of `task` needs (its flags, its obelisks); a bot told to do
 // what the game cannot hold takes no notice.
 bool q3_brain_order_fits(const Q3Brains& br, Q3Task task);

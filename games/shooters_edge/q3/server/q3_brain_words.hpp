@@ -1,8 +1,8 @@
 // The team chat's words for Quake III Arena's own bots: the numbers the bot folder's headers give
 // each match context, message, subtype and variable by name (read into `Q3Brains::team_words`),
 // and the helpers that read a heard line by them, shared by the team's orders
-// (q3_brain_team.cpp) and the patrols, check points and leading (q3_brain_patrol.cpp). Internal
-// to those two files.
+// (q3_brain_team.cpp), the patrols, check points and leading (q3_brain_patrol.cpp) and Team
+// Arena's voice orders (q3_brain_voice.cpp). Internal to those three files.
 //
 // ge:summary Quake III Arena's bots' team chat words by their header names, and the shared readers
 // ge:keywords q3 bot-brain team-chat match-words heard-orders checkpoints patrol
@@ -16,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 
 namespace shooters_edge::server::detail::q3_brain_words {
@@ -199,6 +200,12 @@ inline constexpr std::array<std::string_view, kWords> kWordNames = {
     "POSITION",
     "NAME",
 };
+
+// The brain's clock; text the same but for case; whether the mind leads its team; its hands.
+float now_of(const Q3Brains& br);
+bool same_text(std::string_view a, std::string_view b);
+bool leads(const Q3Brains& br, const Q3Mind& m);
+Q3BotHands& hands_of(Q3Brains& br, const Q3Mind& m);
 
 // A word's number in the bot folder (-1 when it lacks it); a match of message `w`; a match with
 // subtype `w`; a match's variable `w` as text; `text` matched in context `w`.

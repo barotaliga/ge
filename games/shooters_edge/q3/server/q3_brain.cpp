@@ -552,6 +552,8 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
     read_holdings(br, m);
     m.health_last_thought = m.inventory[static_cast<size_t>(br.health_slot)];
     m.hits_last_thought = m.ps.persistant[gc::kQ3PersHits];
+    m.held_item = m.ps.stats[gc::kQ3StatHoldable];
+    m.worn_item = m.ps.stats[gc::kQ3StatPersistent];
   }
   m.bits &= ~q3mind::kViewSet;
   const bool paused = m.ps.move_type == gc::kQ3MoveFreeze ||
@@ -562,6 +564,7 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
       m.teleported_at = q3_brain_now(br);
     m.last_flags = m.ps.entity_flags;
     read_holdings(br, m);
+    q3_brain_power_wish(br, m);
     read_events(br, m);
     read_air(br, m);
   }
@@ -919,6 +922,8 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   if (!ready(br, s)) return idle;
   const ge::console::Cvar* jumps = q3_settings_of(s).find("bot_rocketjump");
   br.rocket_jumps = jumps == nullptr || jumps->number != 0;
+  const ge::console::Cvar* sp_skill = q3_settings_of(s).find("g_spSkill");
+  br.sp_skill = sp_skill == nullptr ? 2 : static_cast<int32_t>(sp_skill->number);
   const ge::console::Cvar* hook = q3_settings_of(s).find("bot_grapple");
   br.grapples = hook != nullptr && hook->number != 0;
   const ge::console::Cvar* quiet = q3_settings_of(s).find("bot_nochat");

@@ -364,6 +364,7 @@ void refuse(Q3Brains& br, Q3Mind& m) {
   if (!m.task.ordered) return;
   if (m.task.order_at != 0 && m.task.order_at > now_of(br) - kRefuseWithin) {
     q3_bot_act(hands_of(br, m), q3act::kNegative);
+    q3_brain_voice(br, m, m.task.asker, "no", false);
     m.task.order_at = 0;
   }
 }
@@ -391,6 +392,7 @@ void keep_near_carrier(Q3Brains& br, Q3Mind& m, int32_t carrier) {
   m.task.arrived_at = 1;  // no word on arriving
   m.task.keep_from = kKeepFrom;
   m.decide_at = now_of(br) + kDecideEvery;
+  q3_brain_voice(br, m, carrier, "onfollow", false);
 }
 
 bool busy_with(const Q3Mind& m, std::initializer_list<Q3Task> tasks) {
@@ -531,6 +533,7 @@ void q3_brain_team_goals(Q3Brains& br, Q3Mind& m, bool retreat) {
     if (q3_brain_carrying_flag(m)) {
       if (m.task.task != Q3Task::rush_base) {
         own_task(br, m, Q3Task::rush_base, kRushBaseFor);
+        q3_brain_voice(br, m, -1, "ihaveflag", false);
       } else if (m.task.rush_away_until > now_of(br)) {
         const int32_t side = q3_brain_side(br, m);
         if (side >= 0 && !m.flag_away[static_cast<size_t>(side)]) m.task.rush_away_until = 0;
