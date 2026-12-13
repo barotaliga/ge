@@ -32,7 +32,7 @@ void world_triangles(const Map& map, std::vector<float>& positions,
     if (f.kind == SurfaceKind::sky || f.kind == SurfaceKind::liquid) continue;
     if (f.texture < map.textures.size()) {
       const Texture& t = map.textures[f.texture];
-      if (t.sky || t.liquid != Liquid::none) continue;
+      if (t.sky || t.liquid != Liquid::none || t.clear) continue;
     }
     const uint32_t last = std::min<uint32_t>(f.first + f.count, uint32_t(map.indices.size()));
     for (uint32_t i = f.first; i + 3 <= last; i += 3) {
