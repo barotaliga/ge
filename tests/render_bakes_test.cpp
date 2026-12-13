@@ -12,6 +12,7 @@
 #include "gpu_support.hpp"
 #include "render/bakes.hpp"
 #include "render/beams.hpp"
+#include "render/blackbody.hpp"
 #include "render/clouds.hpp"
 #include "render/frame.hpp"
 #include "render/marks.hpp"
@@ -33,6 +34,13 @@ TEST(the_thread_bakes_the_tables_the_passes_read) {
   CHECK(billows.size() == noise.size());
   CHECK(&r::cloud_noise() == &noise);
   CHECK(r::mark_atlas() == ge::detail::bake_atlas(r::kMarkAtlasPx, r::kMarkVariants));
+  CHECK(&r::blackbody_rows() == &r::blackbody_rows());  // made once
+  float copy[r::kBlackbodyRows][4];
+  r::blackbody_table(copy);
+  bool same = true;
+  for (uint32_t i = 0; i < r::kBlackbodyRows; ++i)
+    for (int c = 0; c < 4; ++c) same = same && copy[i][c] == r::blackbody_rows().rows[i][c];
+  CHECK(same);
 }
 
 TEST(a_noise_texture_made_empty_is_filled_once_the_bake_is_done) {
@@ -76,9 +84,12 @@ TEST(a_sky_made_with_faces_later_has_none_until_asked) {
   r::create_sky(d, pipelines, later, uniforms, layout);
   CHECK(later.star_group == nullptr && later.stars.texture == nullptr);
   CHECK(later.moon.texture == nullptr && later.moons.albedo == nullptr);
-  CHECK(later.star_layout != nullptr && later.p_draw != 0);
+  CHECK(later.star_layout != nullptr && later.draw_pipelines == &pipelines);
+  const size_t before = pipelines.size();  // the sky pass's pipeline not made yet
   r::create_sky_faces(d, later);
   CHECK(later.star_group != nullptr && later.stars.texture != nullptr);
+  CHECK(pipelines.size() == before + 1 && later.p_draw == before);
+  CHECK(later.draw_pipelines == nullptr && pipelines.finish(d));
   const wgpu::BindGroup made = later.star_group;
   r::create_sky_faces(d, later);  // once: nothing made again
   CHECK(later.star_group.Get() == made.Get());
@@ -86,6 +97,7 @@ TEST(a_sky_made_with_faces_later_has_none_until_asked) {
   r::Sky now;
   r::create_sky(d, pipelines_now, now, uniforms, layout);
   CHECK(now.star_group != nullptr && now.moon.texture != nullptr);
+  CHECK(now.draw_pipelines == nullptr && pipelines_now.size() == before + 1);
 }
 
 }  // namespace

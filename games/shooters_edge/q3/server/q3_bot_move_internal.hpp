@@ -240,6 +240,14 @@ struct Mover {
 
   R jump_pad(const Q3AasWay& w);
 
+  // The grappling hook's way (q3_bot_move_hook.cpp): what the hook is doing (2 pulling, 1 flying,
+  // 0 none), the way's hands, the ride once thrown, the walk up and throw, and letting go off it.
+  int32_t hook_state() const;
+  R grapple(const Q3AasWay& w);
+  void hook_ride(const Q3AasWay& w);
+  void hook_walk_up(const Q3AasWay& w, R& r);
+  void grapple_let_go(const Q3AasWay& last);
+
   R jump_pad_air(const Q3AasWay& w);
 
   // The way's hands on the ground (`air` false) or finishing it in the air.
@@ -267,7 +275,7 @@ struct Mover {
       {&Mover::elevator, &Mover::elevator_air},        // elevator
       {&Mover::rocket_jump, &Mover::weapon_jump_air},  // rocket jump
       {&Mover::bfg_jump, &Mover::weapon_jump_air},     // BFG jump
-      {&Mover::nothing, &Mover::nothing},              // grapple (left out: see the header)
+      {&Mover::grapple, &Mover::grapple},              // grapple
       {&Mover::nothing, &Mover::nothing},              // double jump
       {&Mover::nothing, &Mover::nothing},              // ramp jump
       {&Mover::nothing, &Mover::nothing},              // strafe jump
