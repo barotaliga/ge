@@ -579,6 +579,8 @@ inline bool occlusion_culled(const Options& o) { return o.mode != Mode::classic;
 struct BspDraw;
 // The face numbers' target: whole numbers held exactly in a float.
 inline constexpr wgpu::TextureFormat kFaceIdFormat = wgpu::TextureFormat::R32Float;
+// Each pixel's face number and where its face's run on the row starts (bsp_runs.wgsl).
+inline constexpr wgpu::TextureFormat kFaceRunFormat = wgpu::TextureFormat::RG32Float;
 std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const render::FrameView& view, const Options& o,
                                        std::span<const uint8_t> seen);
 
@@ -631,6 +633,14 @@ struct BspDraw {
   // ends (bsp.wgsl's `soft_span`).
   wgpu::Texture face_ids, face_ids_blank;
   wgpu::TextureView face_ids_view;
+  // The passes draw the numbers into `face_raw`; "bsp.ids.runs" (`p_runs`, bsp_runs.wgsl) then
+  // writes `face_ids` (kFaceRunFormat) from them, each number beside its run's first pixel, so a
+  // fragment finds its run's start in one read. No `runs_group` without the software look.
+  wgpu::Texture face_raw;
+  wgpu::TextureView face_raw_view;
+  wgpu::BindGroupLayout runs_layout;
+  wgpu::BindGroup runs_group;
+  uint32_t p_runs = 0;
   wgpu::BindGroup ids_group;
   uint32_t p_ids = 0;
   // The same for the see-through faces before their pass ("bsp.ids.over": no depth test).
