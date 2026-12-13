@@ -30,6 +30,7 @@ namespace shooters_edge::server {
 
 struct Q3Ent;
 struct Q3Game;
+struct Q3Server;
 struct Q3Wear;
 
 namespace gc = ge::classic;
@@ -292,7 +293,8 @@ struct Q3TrapFloor {
 
 struct Q3Brains {
   Q3ModBots lib;
-  Q3Game* game = nullptr;  // the match, as of the last call
+  Q3Game* game = nullptr;      // the match, as of the last call
+  Q3Server* server = nullptr;  // the rules the match is played under, as of the last call
   // Another game's weapons in the slots (sv_wear) the weapon list was last made for (null: none),
   // and the bot folder's own list it is made from.
   const Q3Wear* worn = nullptr;

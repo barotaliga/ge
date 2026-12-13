@@ -7,6 +7,7 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/defs/q3_info_lists.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 #include "shooters_edge/q3/server/q3_server_internal.hpp"
@@ -245,6 +246,10 @@ constexpr RunnerCalls kQ3Calls = {.form = "q3",
 
 }  // namespace detail::q3_server
 
+void q3_set_player_info(Q3Server& s, int slot, const std::string& key, const std::string& value) {
+  detail::q3_server::q3_user_info(&s, slot, key, value);
+}
+
 Q3Server::Q3Server() : own(std::make_unique<Q3Game>()), game(*own) {}
 Q3Server::Q3Server(Q3Game& borrowed) : game(borrowed) {}
 Q3Server::~Q3Server() = default;
@@ -394,6 +399,23 @@ void q3_give_back_bot_slot(Q3Server& s, int slot) {
 void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info) {
   const bool newcomer = slot >= 0 && slot < sh::kMaxClients && !s.clients[slot].active;
   seat(s, slot, name, false, true, info);
+  // A bot let in late in single player is named by the announcer as it enters: its skin's
+  // announce sound (the model's when the skin is the default one), heard by everyone.
+  if (newcomer && s.announce_due > 0 && s.game.set.game_type == gc::kQ3GameSinglePlayer) {
+    --s.announce_due;
+    std::string model;
+    for (const auto& [key, value] : info)
+      if (key == "model") model = value;
+    const size_t cut = model.rfind('/');
+    std::string skin = cut == std::string::npos ? model : model.substr(cut + 1);
+    if (cut != std::string::npos) model.resize(cut);
+    if (gc::q3_small(skin) == "default") skin = model;
+    if (!skin.empty()) {
+      Q3Ent& te = q3_temp_entity(s.game, {}, gc::kQ3EvGlobalSound);
+      te.s.event_parm = q3_sound_index(s.game, "sound/player/announce/" + skin + ".wav");
+      te.r.sv_flags |= kQ3SvBroadcast;
+    }
+  }
   // A bot that joins a game under way on a machine that plays it too: every player's game loads
   // the figures it put off (a pause now beats a newcomer drawn as another).
   const Q3Level& level = s.game.level;

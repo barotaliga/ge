@@ -102,7 +102,7 @@ done 14, missing 3, not-taken 1
 | --- | --- | --- | --- | --- |
 | `seat.roster` | scripts/bots.txt and every scripts/*.bot | The roster as info blocks: name, fun name, model, head model, gender, colours, character file | done | games/shooters_edge/q3/server/q3_bot_roster.cpp |
 | `seat.userinfo` | the bot's player info | Fun name or name, rate 25000, snaps 20, skill, handicap 50/70/90 for skill 1/2/3, model and team model (default visor/default), head model, sex (default male), color1 4, color2 5 | done | games/shooters_edge/q3/server/q3_bot_roster.cpp `q3_bot_info` |
-| `seat.gender_from_character` | after setup | The character file's gender overwrites the player info's sex and sets the chat's gender | missing | rank 3: ours takes the chat's gender from the character but keeps the roster's sex in the player info; verify: whether any shipped bot's two genders differ |
+| `seat.gender_from_character` | after setup | The character file's gender overwrites the player info's sex and sets the chat's gender | done | q3_brain.cpp thought(): once settled in, q3_set_player_info sets the player info's sex to the character's gender (shipped bots.txt names none, so Sorlag, Slash and the rest joined as male; se-q3-brain shows Sorlag female, Orbb it) |
 | `seat.character` | the character file at the skill | Loaded from the roster's character file at the asked skill; failure drops the client | missing | rank 3: when ours cannot make a mind (no character or bot folder) the shared bots play the seat instead of the bot being dropped (q3/bots/q3_module.cpp `brain`) |
 | `seat.no_botmap` | a map without a bot map | The bot cannot be set up and is dropped | not-taken | docs/goals/M83c.md: ours builds the bot map from the map file |
 | `seat.queue` | delayed entry | A bot waiting in the spawn queue enters at its time; a bot that leaves first is taken off it | done | games/shooters_edge/q3/server/q3_bot_fill.cpp (`arena_bots`) |
@@ -116,7 +116,7 @@ done 14, missing 3, not-taken 1
 | `sp.arenas` | scripts/arenas.txt and every scripts/*.arena | The arena list by map | done | games/shooters_edge/q3/server/q3_arenas.cpp |
 | `sp.limits` | the arena's limits | fraglimit and timelimit from the arena; neither set: 10 frags, no time | done | games/shooters_edge/q3/server/q3_arenas.cpp `q3_arena_limits` |
 | `sp.bots` | the arena's bots | Join on team free at `g_spSkill` held to 1..5, the first 2 s in, each next 1.5 s later, 10 s more on the training arena; not again on a restart | done | games/shooters_edge/q3/server/q3_arenas.cpp, q3_bot_fill.cpp `q3_ladder_start` |
-| `sp.intro_sound` | bot enters in single player | The announcer says the bot's name as it enters (its skin's announce sound) | missing | rank 2: ours plays no announce sound as an arena's bot enters |
+| `sp.intro_sound` | bot enters in single player | The announcer says the bot's name as it enters (its skin's announce sound) | done | q3_server.cpp q3_seat_bot: a bot let in late in single player (Q3Server::announce_due, counted in q3_bot_wish) sends a broadcast global sound sound/player/announce/<skin>.wav (the model for the default skin) (tests/shooters_edge_q3_single_test.cpp) |
 | `sp.podium` | the winners' stand | The first three as figures on the stand ahead of the intermission view; the winner gestures and taunts | done | games/shooters_edge/q3/server/q3_podium.cpp |
 
 ## Console words the bot code prints

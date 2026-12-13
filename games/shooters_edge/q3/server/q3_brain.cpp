@@ -304,6 +304,7 @@ bool learn_folder(Q3Brains& br) {
 // same map keeps it), every mind starting the map afresh.
 bool ready(Q3Brains& br, Q3Server& s) {
   br.game = &s.game;
+  br.server = &s;
   if (br.broken || s.map == nullptr) return false;
   if (!br.lent) lend(br, s);
   if (!br.lib.set_up) {
@@ -537,6 +538,11 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
   m.area = q3_brain_area(br, m.origin);
   if (m.setup_count > 0) {  // the first thoughts after it joins only look
     if (--m.setup_count > 0) return;
+    // Its character's gender is its sex in the player info too (the roster's line rarely names
+    // one, so a she or an it would otherwise join as he).
+    if (br.server != nullptr)
+      q3_set_player_info(*br.server, m.client, "sex",
+                         q3_bot_trait_text(br.lib.characters, m.character, kTraitGender));
     join_team(br, m);
     read_holdings(br, m);
     m.health_last_thought = m.inventory[static_cast<size_t>(br.health_slot)];
