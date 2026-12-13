@@ -7,6 +7,7 @@
 #include "shooters_edge/client/demo_fx.hpp"
 
 #include <cstddef>
+#include <limits>
 
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -84,6 +85,7 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     fx.explosions.clear();
     fx.explosion_codes.clear();
     fx.effects.clear();
+    fx.game_taken_ms = std::numeric_limits<int32_t>::min();
   }
   for (const DemoEffect& e : s.effects) {
     // Quake's explosion2 (12) is drawn in its own colours, with the other effects.
@@ -130,6 +132,8 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     m.yaw = d.angles.y;
     fx.missiles.push_back(m);
   }
+  // A game whose frame is its own scene adds its shots and blasts.
+  if (s.module != nullptr && s.module->effects_frame != nullptr) s.module->effects_frame(s, fx);
 }
 
 }  // namespace shooters_edge::client
