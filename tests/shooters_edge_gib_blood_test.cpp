@@ -164,3 +164,35 @@ TEST(each_blob_rides_as_specks_gone_when_it_lands_with_mist_and_a_spatter) {
   fx::gib_spray(burst(0), drops, 5, &none);
   CHECK(none.empty());
 }
+
+TEST(a_small_piece_struck_hard_on_a_wall_mostly_sticks_slides_down_and_lets_go) {
+  const double wall[3] = {-1, 0, 0}, floor[3] = {0, 1, 0}, ceiling[3] = {0, -1, 0};
+  const double hard[3] = {6, 0, 0}, soft[3] = {1, 0, 0}, up[3] = {0, 6, 0};
+  int stuck = 0;
+  for (uint32_t seed = 0; seed < 400; ++seed) stuck += fx::gib_stick(0.2, hard, wall, seed).sticks;
+  CHECK(stuck > 400 * (fx::kStickChance - 0.1) && stuck < 400 * (fx::kStickChance + 0.1));
+  for (uint32_t seed = 0; seed < 50; ++seed) {
+    CHECK(!fx::gib_stick(0.2, soft, wall, seed).sticks);   // too slow
+    CHECK(!fx::gib_stick(0.5, hard, wall, seed).sticks);   // too big
+    CHECK(!fx::gib_stick(0.2, hard, floor, seed).sticks);  // a floor holds it anyway
+  }
+  fx::GibStick k;
+  for (uint32_t seed = 0; !k.sticks; ++seed) k = fx::gib_stick(0.2, hard, wall, seed);
+  CHECK(!k.ceiling && k.crawl > 0 && k.slide_m > 0);
+  // Still while it holds, then sliding ever faster up to its crawl, then gone.
+  CHECK(fx::gib_stuck_at(k, k.hold_s * 0.5).down_m == 0);
+  const double a = fx::gib_stuck_at(k, k.hold_s + 0.1).down_m;
+  const double b = fx::gib_stuck_at(k, k.hold_s + 0.2).down_m;
+  CHECK(a > 0 && b - a > a);
+  CHECK(!fx::gib_stuck_at(k, k.hold_s + 0.2).gone || b >= k.slide_m);
+  const fx::GibStuck end = fx::gib_stuck_at(k, k.hold_s + 1000);
+  CHECK(end.gone && end.down_m == k.slide_m);
+  double down[3];
+  fx::gib_down_face(wall, down);
+  CHECK(down[1] < -0.999);
+  // The ceiling: held, then dropped.
+  fx::GibStick c;
+  for (uint32_t seed = 0; !c.sticks; ++seed) c = fx::gib_stick(0.2, up, ceiling, seed);
+  CHECK(c.ceiling && !fx::gib_stuck_at(c, c.hold_s * 0.5).gone &&
+        fx::gib_stuck_at(c, c.hold_s + 0.01).gone);
+}

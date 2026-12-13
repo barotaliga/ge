@@ -291,6 +291,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   if (s.on.decals) draw_wounds(s, out.models, l.pose.eye, t, dt, out.births);
   body_blood(l, s, t, dt, out);
   step_gib_blood(s, t, out);
+  hold_stuck_pieces(s, t, out);
   if (!s.on.decals && !s.on.blood) s.wounds.clear();
   std::erase_if(s.sparked, [&](const Blast& b) { return t - b.t >= fx::kSparkLightS; });
   for (const Blast& b : s.sparked) {
