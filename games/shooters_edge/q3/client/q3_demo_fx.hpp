@@ -44,6 +44,7 @@ struct Q3SharedFx {
   bool scorches = false;    // and the marks those leave (r_explosions with r_decals)
   bool hits = false;        // bullets' hits on walls (r_hits)
   bool holes = false;       // and the holes they leave (r_hits with r_decals)
+  bool blood = false;       // blood where a body is struck (r_blood)
 };
 Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
