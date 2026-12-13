@@ -88,6 +88,9 @@ struct Q3ClientEvent {
   Kind kind = Kind::command;
   std::string text;
   int32_t sequence = 0;
+  // A drop this end broke off itself (a message it could not read, its commands overflowing),
+  // which the window tells between two rows of stars; a server's own goodbye and a timeout are not.
+  bool broken = false;
 };
 
 // A RECORDING OF WHAT THE END PLAYS, in the game's own format (`.dm_68`: blocks of a sequence, a
