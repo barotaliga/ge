@@ -511,6 +511,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   shooters_edge::view::ViewSettings view_settings;
   view_settings.classic = ge::classic::look::look_of(looks[1]) == ge::classic::look::Look::classic;
   view_settings.classic_lift = shooters_edge::view::classic_gun_lift(100);
+  // `--held`: the held weapon's cvars (r_viewmodel_x 8; r_viewmodel_sway 0), on both sides; the
+  // player's own shots are drawn from the gun they move (client/own_shots.hpp).
+  ge::console::Console held_con{false};
+  shooters_edge::view::add_view_cvars(held_con.cvars(), view_settings);
+  held_con.execute(lab.arg("held"));
+  fx_state.held = &view_settings;
   shooters_edge::view::HandFrame hand;
   double t = 0;
   for (int i = 0; i < 80; i++) {
