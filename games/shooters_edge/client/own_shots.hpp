@@ -19,7 +19,8 @@
 //
 // Map units (z up). No GPU, no allocation once warm.
 //
-// ge:summary The player's own shots drawn from the moved held weapon's muzzle, fading to the true path
+// ge:summary The player's own shots drawn from the moved held weapon's muzzle,
+// ge:summary fading to the true path
 // ge:keywords own-shots own-missiles r_viewmodel_x r_viewmodel_y r_viewmodel_z gun-offset
 // ge:keywords muzzle-follow trail-start shots-follow-gun viewmodel-offset nudge
 // ge:skill render shooter
@@ -36,7 +37,8 @@ namespace shooters_edge::client {
 inline constexpr float kOwnShotNearU = 128;  // first seen this near the eye: the player's own
 inline constexpr float kOwnShotBehindU = 8;  // ... and no farther behind his eye than this
 inline constexpr float kOwnShotFadeU = 256;  // the shift gone this far out along its way
-inline constexpr float kOwnShotJumpU = 300;  // a number seen this far from its last place: a new one
+inline constexpr float kOwnShotJumpU =
+    300;  // a number seen this far from its last place: a new one
 
 struct OwnShots {
   struct Shot {

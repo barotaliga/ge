@@ -3,7 +3,8 @@
 // anyone else's is left where it is; nothing moves with the gun where the game holds it. The gun's
 // shift itself (view/hand.hpp) and the idle run held under r_viewmodel_idle 0.
 //
-// ge:summary Tests: own shots drawn from the moved gun, the shift's fade, the gun's shift, idle held
+// ge:summary Tests: own shots drawn from the moved gun, the shift's fade, the gun's shift,
+// ge:summary idle held
 // ge:keywords test own-shots own_shot_at gun_shift_units hold_idle r_viewmodel_x r_viewmodel_idle
 // ge:skill render shooter testing
 #include <cmath>

@@ -2,7 +2,7 @@
 title: A weapon the player moves owes its shots a start at its muzzle; nudge the picture, never the shot
 date: 2026-12-13
 scope: games/shooters_edge/client/own_shots.cpp, games/shooters_edge/view/hand.cpp, games/shooters_edge/q3/client/q3_things.cpp
-concepts: [held-weapon, r_viewmodel_x, own-shots, muzzle, missile, rail, quake3, quality-table]
+concepts: [held-weapon, viewmodel-offset, own-shots, muzzle, missile, rail, quake3, quality-table]
 ---
 
 `r_viewmodel_x`/`y`/`z` move only the drawn weapon, so the player's own missiles and lines still

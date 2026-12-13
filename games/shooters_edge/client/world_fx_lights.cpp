@@ -264,8 +264,8 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     Chain c;
     c.modelindex = b.listed >= 0 ? b.listed : l.effect_models + static_cast<int>(b.model);
     // The player's own (the held beam, entity 1) leaves the gun he moved (own_shots.hpp).
-    const sh::Vec3f root = b.entity == 1 && s.own_shots.on ? b.map_from + s.own_shots.shift
-                                                          : b.map_from;
+    const sh::Vec3f root =
+        b.entity == 1 && s.own_shots.on ? b.map_from + s.own_shots.shift : b.map_from;
     place_chain(root, b.map_to, c, roll, segment, out.models);
   }
   burns_of(s, t, out.burns);

@@ -249,7 +249,8 @@ double eye_drop(const vm::HeldModel& m, const vm::PlaceRow& row, double fov_y) {
   const ge::core::Quat tip = ge::core::from_euler(0, -row.lower_pitch, 0);
   double need = row.lower_m;
   for (size_t i = 0; i + 2 < pos.size(); i += 3) {
-    const ge::core::Vec3 v = ge::core::rotate(tip, ge::core::Vec3{pos[i], pos[i + 1], pos[i + 2] * row.depth});
+    const ge::core::Vec3 v =
+        ge::core::rotate(tip, ge::core::Vec3{pos[i], pos[i + 1], pos[i + 2] * row.depth});
     const double y = v.y + row.offset_m[1], z = v.z + row.offset_m[2];
     if (z <= 0) continue;  // behind the eye: never in the picture
     need = std::max(need, y + z * below + kEyeDropMarginM);

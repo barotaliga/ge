@@ -30,9 +30,10 @@ void add_view_from(ge::console::Console& con, ViewFrom& v) {
   // A value that names no place draws nothing new: say so, rather than seem to do nothing.
   con.cvars().on_change("r_viewfrom", [&con](const ge::console::Cvar& c) {
     if (!c.value.empty() && !view_from_place(c.value, nullptr))
-      con.print("r_viewfrom needs a place to draw the world from: five numbers, X Y Z HEADING "
-                "PITCH (type viewfrom to see where you look from now, as such a line). Set it "
-                "empty to look through your own eyes again.");
+      con.print(
+          "r_viewfrom needs a place to draw the world from: five numbers, X Y Z HEADING "
+          "PITCH (type viewfrom to see where you look from now, as such a line). Set it "
+          "empty to look through your own eyes again.");
   });
   con.add_command("viewfrom",
                   "viewfrom: Prints the place you look from as an r_viewfrom line, with the game "
