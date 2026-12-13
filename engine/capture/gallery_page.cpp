@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cctype>
 #include <deque>
+#include <sstream>
+#include <vector>
 
 #include "capture/still.hpp"
 
@@ -48,13 +50,16 @@ std::string cut_right(const ui::Font& font, float size, std::string_view text, f
 
 std::string cut_left(const ui::Font& font, float size, std::string_view text, float width) {
   if (font.advance(text, size) <= width) return std::string(text);
-  size_t from = 0;
-  while (from < text.size()) {
-    ui::next_codepoint(text, from);
-    std::string tried = std::string(kDots).append(text.substr(from));
-    if (font.advance(tried, size) <= width) return tried;
-  }
-  return std::string(kDots);
+  // Every place a letter starts, then the first of them whose tail fits after the dots.
+  std::vector<size_t> starts;
+  for (size_t at = 0; at < text.size(); ui::next_codepoint(text, at)) starts.push_back(at);
+  const auto fits = [&](size_t at) {
+    return font.advance(std::string(kDots).append(text.substr(at)), size) <= width;
+  };
+  const auto found =
+      std::partition_point(starts.begin(), starts.end(), [&](size_t at) { return !fits(at); });
+  const size_t tail = found == starts.end() ? text.size() : *found;
+  return std::string(kDots).append(text.substr(tail));
 }
 
 // The picture copies the page keeps between frames: one per grid place and one for the large
@@ -64,7 +69,7 @@ struct ImageSlot {
   uint64_t stamp = 0;
 };
 
-struct GalleryPage::State {
+struct ScreenshotGallery::State {
   std::deque<ImageSlot> places;
   ImageSlot large;
   uint64_t counter = 0;
@@ -154,18 +159,24 @@ void paint_title(const Painter& p, const Gallery& g) {
 }
 
 std::string facts_of(const GalleryEntry& e) {
-  std::vector<std::string> parts;
-  if (!e.taken.empty()) parts.push_back(e.taken);
-  if (e.width > 0) parts.push_back(std::to_string(e.width) + " x " + std::to_string(e.height));
-  parts.push_back(upper(still_extension(e.format)));
-  parts.push_back(size_text(e.bytes));
-  std::string out;
-  for (const std::string& part : parts) out.append(out.empty() ? "" : kSep).append(part);
-  return out;
+  const std::string pieces[] = {
+      e.taken,
+      e.width > 0 ? std::to_string(e.width) + " x " + std::to_string(e.height) : std::string(),
+      upper(still_extension(e.format)),
+      size_text(e.bytes),
+  };
+  std::ostringstream line;
+  std::string_view gap;
+  for (const std::string& piece : pieces) {
+    if (piece.empty()) continue;
+    line << gap << piece;
+    gap = kSep;
+  }
+  return line.str();
 }
 
 // The keys line: the reveal words on the right when there are pictures, the keys left of them.
-void paint_keys(const Painter& p, const Gallery& g, GalleryPage::State& st) {
+void paint_keys(const Painter& p, const Gallery& g, ScreenshotGallery::State& st) {
   const std::string_view keys =
       (p.large || g.mode() == GalleryMode::confirm) ? kViewerKeys : kGridKeys;
   if (g.count() == 0) {
@@ -204,64 +215,70 @@ void paint_facts(const Painter& p, const Gallery& g) {
   p.put(p.small, p.word(), facts_x, p.facts_base(), facts, p.st.text_dim);
 }
 
-// The page's cell boxes: the grid centred across the area, and down it when shorter.
-std::vector<ui::Rect> cell_boxes(const ui::Rect& area, const GalleryCells& c, int how_many) {
-  const auto across = [&](int n, float size) {
-    return static_cast<float>(n) * size + static_cast<float>(n - 1) * c.gap;
-  };
-  const float span_w = across(c.columns, c.cell_w), span_h = across(c.rows, c.cell_h);
-  const ui::Vec2 corner{area.x + (area.w - span_w) / 2,
-                        span_h < area.h ? area.y + (area.h - span_h) / 2 : area.y};
-  std::vector<ui::Rect> boxes(static_cast<size_t>(std::max(how_many, 0)));
-  for (size_t k = 0; k < boxes.size(); ++k) {
-    const size_t across_n = static_cast<size_t>(c.columns);
-    const size_t row_n = k / across_n;  // whole rows above this cell
-    const auto col = static_cast<float>(k % across_n);
-    const auto row = static_cast<float>(row_n);
-    boxes[k] = {corner.x + col * (c.cell_w + c.gap), corner.y + row * (c.cell_h + c.gap), c.cell_w,
-                c.cell_h};
-  }
-  return boxes;
+// Where the grid's first cell starts: its middle on the area's middle across, and down too
+// unless the grid is taller than the area (then from the area's top).
+ui::Vec2 grid_origin(const ui::Rect& area, const GalleryCells& c) {
+  const float step_x = c.cell_w + c.gap, step_y = c.cell_h + c.gap;
+  const float half_cols = 0.5f * static_cast<float>(c.columns - 1);
+  const float half_rows = 0.5f * static_cast<float>(c.rows - 1);
+  const ui::Vec2 mid{area.x + 0.5f * area.w, area.y + 0.5f * area.h};
+  const float top = mid.y - half_rows * step_y - 0.5f * c.cell_h;
+  return {mid.x - half_cols * step_x - 0.5f * c.cell_w, top < area.y ? area.y : top};
 }
 
 ui::Box picture_box(const ui::Image& img, ui::Rect within, float radius, float feather) {
-  ui::Box b;
-  b.rect = ui::contain_rect(img, within);
-  b.image = &img;
-  b.uv = {0, 0, static_cast<float>(img.width), static_cast<float>(img.height)};
-  b.radius = radius;
-  b.feather = feather;
-  return b;
+  ui::Box shown;
+  shown.feather = feather;
+  shown.radius = radius;
+  shown.uv.w = static_cast<float>(img.width);
+  shown.uv.h = static_cast<float>(img.height);
+  shown.image = &img;
+  shown.rect = ui::contain_rect(img, within);
+  return shown;
 }
 
-void paint_cells(const Painter& p, Gallery& g, const GalleryCells& c, GalleryPage::State& st) {
-  st.first = g.first_on_page();
-  const int shown = std::min(g.per_page(), g.count() - st.first);
-  st.cells = cell_boxes(p.area(), c, shown);
+// One grid place: its slab, its thumbnail or the unreadable word, and its ring.
+void paint_cell(const Painter& p, Gallery& g, ScreenshotGallery::State& st, const ui::Rect& cell,
+                int index, size_t slot) {
   const float round = p.st.radius * p.s();
-  for (size_t k = 0; k < st.cells.size(); ++k) {
-    const ui::Rect& cell = st.cells[k];
-    const int index = st.first + static_cast<int>(k);
-    p.out.rect(cell, p.st.slab, round);
-    const ui::Image* thumb = st.take(st.place(k), g.thumb(index));
-    const std::string& why = g.entries()[static_cast<size_t>(index)].error;
-    if (thumb != nullptr)
-      p.out.box(picture_box(*thumb, ui::inset(cell, 3 * p.s()), round * 0.6f, 1));
-    else if (!why.empty())
-      p.put(p.small, p.word(), cell.x + cell.w / 2, cell.y + cell.h / 2 + p.word() * 0.35f,
-            kUnreadable, p.st.text_disabled, ui::Align::center);
-    const bool chosen = index == g.selected();
-    ui::Box ring;
-    ring.fill = ui::solid(ui::Color{0, 0, 0, 0});
-    ring.radius = round;
-    ring.rect = chosen ? ui::inset(cell, -3 * p.s()) : cell;
-    ring.border = chosen ? 4 * p.s() : 1;
-    ring.border_color = chosen ? p.st.accent_hi : p.st.slab_border;
-    p.out.box(ring);
+  p.out.rect(cell, p.st.slab, round);
+  if (const ui::Image* thumb = st.take(st.place(slot), g.thumb(index)))
+    p.out.box(picture_box(*thumb, ui::inset(cell, 3 * p.s()), round * 0.6f, 1));
+  else if (!g.entries()[static_cast<size_t>(index)].error.empty())
+    p.put(p.small, p.word(), cell.x + cell.w / 2, cell.y + cell.h / 2 + p.word() * 0.35f,
+          kUnreadable, p.st.text_disabled, ui::Align::center);
+  ui::Box ring;
+  ring.fill = ui::solid(ui::Color{0, 0, 0, 0});
+  ring.radius = round;
+  ring.rect = cell;
+  ring.border = 1;
+  ring.border_color = p.st.slab_border;
+  if (index == g.selected()) {
+    ring.rect = ui::inset(cell, -3 * p.s());
+    ring.border = 4 * p.s();
+    ring.border_color = p.st.accent_hi;
+  }
+  p.out.box(ring);
+}
+
+void paint_cells(const Painter& p, Gallery& g, const GalleryCells& c,
+                 ScreenshotGallery::State& st) {
+  st.first = g.first_on_page();
+  const int last = std::min(st.first + g.per_page(), g.count());
+  const ui::Vec2 origin = grid_origin(p.area(), c);
+  ui::Rect cell{origin.x, origin.y, c.cell_w, c.cell_h};
+  for (int index = st.first; index < last; ++index) {
+    if (!st.cells.empty() && (index - st.first) % c.columns == 0) {
+      cell.x = origin.x;
+      cell.y += c.cell_h + c.gap;
+    }
+    st.cells.push_back(cell);
+    paint_cell(p, g, st, cell, index, st.cells.size() - 1);
+    cell.x += c.cell_w + c.gap;
   }
 }
 
-void paint_large(const Painter& p, const Gallery& g, GalleryPage::State& st) {
+void paint_large(const Painter& p, const Gallery& g, ScreenshotGallery::State& st) {
   const int at = g.selected() - g.first_on_page();
   const bool has_place = g.selected() >= 0 && at >= 0;
   const ui::Image* candidates[2] = {
@@ -278,7 +295,7 @@ void paint_large(const Painter& p, const Gallery& g, GalleryPage::State& st) {
           ui::Align::center);
 }
 
-void paint_nothing(const Painter& p, const Gallery& g, GalleryPage::State& st) {
+void paint_nothing(const Painter& p, const Gallery& g, ScreenshotGallery::State& st) {
   const float mid_x = p.w / 2, mid_y = p.h / 2;
   struct Row {
     bool heading;
@@ -305,7 +322,7 @@ void paint_nothing(const Painter& p, const Gallery& g, GalleryPage::State& st) {
   st.reveal = ui::Rect{mid_x - wide / 2, base - p.word(), wide, p.word() * 1.3f};
 }
 
-void paint_ask(const Painter& p, const Gallery& g, GalleryPage::State& st) {
+void paint_ask(const Painter& p, const Gallery& g, ScreenshotGallery::State& st) {
   p.out.rect({0, 0, p.w, p.h}, black(0.5f));
   const float ask_size = p.title() * 0.7f;
   ui::Box panel;
@@ -337,10 +354,10 @@ void paint_ask(const Painter& p, const Gallery& g, GalleryPage::State& st) {
 
 }  // namespace
 
-GalleryPage::GalleryPage() : state_(std::make_unique<State>()) {}
-GalleryPage::~GalleryPage() = default;
+ScreenshotGallery::ScreenshotGallery() : state_(std::make_unique<State>()) {}
+ScreenshotGallery::~ScreenshotGallery() = default;
 
-void GalleryPage::draw(ui::DrawList& out, Gallery& gallery, const ui::MenuStyle& style) {
+void ScreenshotGallery::draw(ui::DrawList& out, Gallery& gallery, const ui::MenuStyle& style) {
   State& st = *state_;
   st.faults.clear();
   st.cells.clear();
@@ -373,7 +390,7 @@ void GalleryPage::draw(ui::DrawList& out, Gallery& gallery, const ui::MenuStyle&
   if (mode == GalleryMode::confirm) paint_ask(p, gallery, st);
 }
 
-std::optional<int> GalleryPage::hit_entry(float x, float y) const {
+std::optional<int> ScreenshotGallery::hit_entry(float x, float y) const {
   const std::vector<ui::Rect>& cells = state_->cells;
   const auto under = std::find_if(cells.begin(), cells.end(),
                                   [x, y](const ui::Rect& r) { return r.contains(x, y); });
@@ -381,11 +398,11 @@ std::optional<int> GalleryPage::hit_entry(float x, float y) const {
   return state_->first + static_cast<int>(under - cells.begin());
 }
 
-bool GalleryPage::hit_reveal(float x, float y) const {
+bool ScreenshotGallery::hit_reveal(float x, float y) const {
   const std::optional<ui::Rect>& reveal = state_->reveal;
   return reveal.has_value() && reveal->contains(x, y);
 }
 
-const std::vector<std::string>& GalleryPage::problems() const { return state_->faults; }
+const std::vector<std::string>& ScreenshotGallery::problems() const { return state_->faults; }
 
 }  // namespace ge::capture

@@ -30,12 +30,12 @@ std::string cut_right(const ui::Font& font, float size, std::string_view text, f
 std::string cut_left(const ui::Font& font, float size, std::string_view text, float width);
 
 // Draw it once a frame with `draw`; ask `hit_entry` and `hit_reveal` about the pointer after.
-class GalleryPage {
+class ScreenshotGallery {
  public:
-  GalleryPage();
-  ~GalleryPage();
-  GalleryPage(const GalleryPage&) = delete;
-  GalleryPage& operator=(const GalleryPage&) = delete;
+  ScreenshotGallery();
+  ~ScreenshotGallery();
+  ScreenshotGallery(const ScreenshotGallery&) = delete;
+  ScreenshotGallery& operator=(const ScreenshotGallery&) = delete;
 
   // A lab pins the file manager's name so its pictures match on every machine.
   std::optional<Desktop> desktop;

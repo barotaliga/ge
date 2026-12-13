@@ -482,7 +482,7 @@ empty folder offers O OPEN IN FINDER (`tests/capture_gallery_test.cpp`). Fall Li
 
 ### The gallery's page (M106h1c)
 
-`capture/gallery_page.hpp`'s `GalleryPage` draws the gallery as a menu page in the engine's modern
+`capture/gallery_page.hpp`'s `ScreenshotGallery` draws the gallery as a menu page in the engine's modern
 look, so a game's menu opens it with no drawing of its own: one `draw(out, gallery, style)` a frame
 over the whole frame, with the words, fonts and colours of the game's `ui::MenuStyle`. Sizes follow
 the frame on a 720-px reference (`s` = the short side / 720; margins 48 `s`, 24 in portrait; text

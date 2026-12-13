@@ -73,7 +73,7 @@ TEST(the_grid_fits_the_frame_and_its_cells_are_hit) {
   gc::Gallery g(with_shots("ge_gallery_page_grid", 5).string());
   g.scan();
   g.settle();
-  gc::GalleryPage page;
+  gc::ScreenshotGallery page;
   page.desktop = gc::Desktop::mac;
   gu::DrawList out;
   out.begin(1280, 720);
@@ -101,7 +101,7 @@ TEST(the_viewer_counts_and_hides_the_grid) {
   g.input(in);
   CHECK(g.mode() == gc::GalleryMode::viewer);
   g.settle();
-  gc::GalleryPage page;
+  gc::ScreenshotGallery page;
   gu::DrawList out;
   out.begin(800, 600);
   page.draw(out, g, gu::MenuStyle{});
@@ -113,7 +113,7 @@ TEST(the_viewer_counts_and_hides_the_grid) {
 TEST(an_empty_folder_offers_to_open_it) {
   gc::Gallery g(empty_dir("ge_gallery_page_empty").string());
   g.scan();
-  gc::GalleryPage page;
+  gc::ScreenshotGallery page;
   page.desktop = gc::Desktop::windows;
   gu::DrawList out;
   out.begin(720, 1280);
@@ -133,7 +133,7 @@ TEST(the_question_reports_a_box_too_narrow) {
   in.del = true;
   g.input(in);
   CHECK(g.mode() == gc::GalleryMode::confirm);
-  gc::GalleryPage page;
+  gc::ScreenshotGallery page;
   gu::MenuStyle wide_words;
   wide_words.title_size = 120;
   gu::DrawList out;
@@ -148,7 +148,7 @@ TEST(a_thumbnail_slot_is_refilled_only_on_a_new_stamp) {
   gc::Gallery g(with_shots("ge_gallery_page_slots", 1).string());
   g.scan();
   g.settle();
-  gc::GalleryPage page;
+  gc::ScreenshotGallery page;
   const gu::Image* first = nullptr;
   uint64_t revision = 0;
   for (int frame = 0; frame < 2; ++frame) {
