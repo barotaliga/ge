@@ -187,6 +187,7 @@ void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
   view.lights = {};
   view.clip = over.rows;
   view.white_share = float(white_share);
+  for (int row = 0; row < 2; ++row) std::copy_n(frame.flat_fog[row], 4, view.flat_fog[row]);
   if (portal != nullptr) {
     frame_clip_rows(portal->view_proj, over.portal_rows);
     view.portal_clip = over.portal_rows;
