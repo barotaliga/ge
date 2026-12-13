@@ -69,6 +69,13 @@ struct Q3FxSwitches {
   float near_units = 4;
   bool no_vis = false, no_cull = false, lock_vis = false, draw_world = true, no_curves = false;
   bool show_cluster = false;
+  // `r_showtris` every drawn triangle's edges over the picture, `r_shownormals` each drawn
+  // vertex's normal, `r_measureOverdraw` the times the picture's pixels were painted said once a
+  // second (brush/app/material_lines.hpp).
+  bool show_tris = false, show_normals = false, measure_overdraw = false;
+  // `r_showImages`: every picture the map's frame holds laid out as a sheet in its place (1 each
+  // in its cell, 2 each by its own size; brush/app/material_sheet.hpp).
+  int32_t show_images = 0;
   bool wall_films = true;
   // Read with the next map: `r_mapOverBrightBits` the map's light shifted up as it is read,
   // `r_overBrightBits` the finished frame's (the difference is the light's shift),

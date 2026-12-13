@@ -203,6 +203,10 @@ struct MaterialsStats {
   bool looked_through = false;  // the last frame drew a portal's view
   // The last frame's meshes and moving lights of the game's things, in either look.
   uint32_t things = 0, things_lights = 0;
+  // The classic picture shown as it is made (brush/app/material_lines.hpp): the line ends drawn
+  // over it and the times its pixels were painted, while the view asks.
+  uint32_t line_ends = 0;
+  double overdraw = 0;
 };
 MaterialsStats materials_stats(const WorldMaterials& w);
 
