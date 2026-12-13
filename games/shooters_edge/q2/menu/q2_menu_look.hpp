@@ -39,6 +39,7 @@
 #include "shooters_edge/menu/classic_view.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/own_look.hpp"
+#include "shooters_edge/q2/menu/q2_plate_letters.hpp"
 
 namespace shooters_edge::menu {
 
@@ -64,6 +65,13 @@ void draw_q2_root(const ClassicPen& pen, const ge::ui::Page& page, double t);
 std::string_view banner_of(std::string_view page);
 bool banner_title(const ClassicPen& pen, std::string_view title, float y);
 void q2_classic_title(const ClassicPen& pen, const ClassicTitle& title);
+// A row's word on a tag built from the plates' letters (`ClassicPages::word`; SELECT GAME, DEMOS,
+// HELP and the games' names in its capitals), and its width; none on other art.
+bool q2_classic_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit,
+                     Tone tone);
+float q2_classic_word_width(const ClassicArt& art, std::string_view id);
+// Tag or banner pieces (q2_plate_letters.hpp) drawn from classic (x, y).
+void draw_pieces(const ClassicPen& pen, const std::vector<TagPiece>& pieces, float x, float y);
 
 // What the pages show beside their rows, from the game's files and settings (q2_menu_fill.cpp,
 // `MenuTable::fill`): START SERVER's map title (the map row's `hint`) and whole host name, PLAYER

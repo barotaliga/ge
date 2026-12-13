@@ -287,8 +287,22 @@ TEST(silence_drops_either_end) {
   CHECK(t.server.slots[0].state == cn::Q3SlotState::free);
   CHECK(t.heard.back().kind == SK::dropped && t.heard.back().text == "timed out");
   const cn::Q3ClientEvent* dropped = first(ann, CK::dropped);
-  CHECK(dropped && dropped->text == "Server connection timed out");
+  CHECK(dropped && dropped->text == "Server connection timed out" && !dropped->broken);
   CHECK(ann.end.stage == cn::Q3ClientStage::idle);
+}
+
+// Commands the server never acknowledges overflow the ring: the end breaks the link off itself,
+// a drop the window tells between rows of stars.
+TEST(commands_never_acknowledged_overflow_and_break_the_link) {
+  Table t;
+  Seat& ann = t.sit();
+  t.run(500);
+  t.lose = [](bool, const Mail&) { return true; };
+  for (int i = 0; i <= cn::kQ3ReliableCommands && ann.end.stage != cn::Q3ClientStage::idle; i++)
+    cn::q3_client_command(ann.end, "say hi");
+  t.run(20);
+  const cn::Q3ClientEvent* dropped = first(ann, CK::dropped);
+  CHECK(dropped && dropped->text == "Client command overflow" && dropped->broken);
 }
 
 TEST(a_client_connects_again_too_soon_and_in_time) {

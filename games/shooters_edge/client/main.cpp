@@ -319,6 +319,10 @@ int run_main(int argc, char** argv) {
                                           std::chrono::system_clock::now().time_since_epoch())
                                           .count());
         });
+  // Folders picked in earlier runs opened again (a sandboxed store build's rights: install_ask.hpp)
+  const std::string folder_store = cl::picked_folders_store(prefs);
+  if (std::string line = cl::restore_picked_folders(folder_store); !line.empty())
+    console.print(line);
   // A game pointed at is copied into the data folder (`+set fs_homedir`) and played from there.
   const std::string placed = cl::placed_folder(ge::platform::app_dir());  // relative paths' start
   const std::string data_root = cl::data_root(placed, prefs, cl::take_home_dir(&args.plus));
@@ -764,6 +768,7 @@ int run_main(int argc, char** argv) {
                     .copy_in = copy_in,
                     .data_root = data_root,
                     .folder_ask = folder_ask,
+                    .folder_store = folder_store,
                     .heard_here = heard_here,
                     .install_ask = install_ask,
                     .measured = measured,

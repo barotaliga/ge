@@ -850,6 +850,8 @@ void q3_brain_measure_enemy(Q3Brains& br, Q3Mind& m, int32_t enemy) {
 
 std::weak_ptr<Q3Brains> q3_brains_of(const Q3Server& s) { return s.brains; }
 
+bool q3_brain_folder_missing(const Q3Server& s) { return s.brains && s.brains->broken; }
+
 bool q3_brain_seat(Q3Server& s, int slot, const std::string& character, float skill,
                    std::string& why) {
   if (slot < 0 || slot >= gc::kQ3MaxClients) {

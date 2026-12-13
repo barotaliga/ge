@@ -28,7 +28,6 @@
 #include "net/tcp_socket.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
-#include "shooters_edge/menu/carved_letters.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
@@ -36,11 +35,12 @@
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
-#include "shooters_edge/menu/plate_letters.hpp"
+#include "shooters_edge/q1/menu/q1_carved_letters.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
+#include "shooters_edge/q2/menu/q2_plate_letters.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -454,6 +454,8 @@ TEST(both_looks_lay_every_page_out_clean) {
   pack.pictures["sp_menu"] = make_image(232, 64, hex(0x804020));
   pack.strip_print = 0xb378b8eec94a7f36ULL;
   sm::cut_letters(&pack);
+  pack.pages =
+      &sm::q1_classic_pages();       // its words in the strips' letters, as its menu stamps them
   CHECK(pack.letters.size() == 52);  // A to Z and a to z: 15 cut, the rest carved
   // Every letter its own columns, on the 24 px line (the tails below the 20 px row).
   for (const auto& [ch, img] : pack.letters) CHECK(img.height == 24 && img.width > 0);

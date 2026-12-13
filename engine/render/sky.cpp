@@ -251,17 +251,14 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   depth.depthCompare = wgpu::CompareFunction::Equal;
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "sky.draw";
-  zone.begin(kStarsMoon);
-  sky.stars = create_star_texture(device);
-  sky.moon = create_moon_texture(device);
-  sky.moons = create_moon_maps(device);
   sky.star_layout =
       make_layout(device, "sky.stars",
                   {Slot::texture_array, Slot::texture, Slot::texture_array, Slot::texture_array},
                   wgpu::ShaderStage::Fragment);
-  sky.star_group =
-      make_group(device, "sky.stars", sky.star_layout,
-                 {sky.stars.view, sky.moon.view, sky.moons.albedo_view, sky.moons.colour_view});
+  if (!sky.faces_later) {
+    zone.begin(kStarsMoon);
+    create_sky_faces(device, sky);
+  }
   zone.begin(kDrawPipeline);
   desc.layout = make_pipeline_layout(device, "sky.draw", {frame, sky.star_layout});
   desc.vertex.module = draw;
@@ -270,6 +267,16 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   desc.depthStencil = &depth;
   desc.fragment = &fragment;
   sky.p_draw = pipelines.add_render(device, desc);
+}
+
+void create_sky_faces(gpu::Device& device, Sky& sky) {
+  if (sky.star_group) return;
+  sky.stars = create_star_texture(device);
+  sky.moon = create_moon_texture(device);
+  sky.moons = create_moon_maps(device);
+  sky.star_group =
+      make_group(device, "sky.stars", sky.star_layout,
+                 {sky.stars.view, sky.moon.view, sky.moons.albedo_view, sky.moons.colour_view});
 }
 
 FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
@@ -318,7 +325,8 @@ void prepare_sky(Sky& sky, const FrameView& view) {
   // The moon's sky, only while its light is set (at night); its face asked for when a web build
   // has not fetched it yet, and uploaded when it came.
   if (view.night.moon_illuminance > 0) want_moon_face();
-  if (sky.moon.generation != moon_face_generation()) upload_moon_texture(sky.moon);
+  if (sky.moon.texture && sky.moon.generation != moon_face_generation())
+    upload_moon_texture(sky.moon);
   sky.build_moon = false;
   if (view.night.moon_illuminance > 0) {
     double moon[3];
@@ -372,6 +380,7 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
 void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                 const wgpu::BindGroup& frame) {
+  if (!sky.star_group) return;
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;

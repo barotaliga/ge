@@ -36,7 +36,9 @@
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#endif
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/search.hpp"
 

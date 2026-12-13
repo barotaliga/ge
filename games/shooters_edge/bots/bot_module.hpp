@@ -111,9 +111,10 @@ struct BotModule {
   bool (*wanted)(const server::RulesRunner& rules) = nullptr;
   void (*wish)(const server::RulesRunner& rules, BotWish& out) = nullptr;
   // The mind of a bot seated in `slot` as `call` asked for it (null, or a null answer: the shared
-  // fighter plays it).
+  // fighter plays it). A null answer that says why in `refused` turns the bot away instead: its
+  // seat is not taken and the asker is told that line.
   std::unique_ptr<BotBrain> (*brain)(const server::RulesRunner& rules, int slot,
-                                     const BotCall& call) = nullptr;
+                                     const BotCall& call, std::string& refused) = nullptr;
   // The mind of a bot seated in `slot` of ANOTHER game's `rules`, that game's players read by
   // `arsenal`, this game's files (and the map's) by `files`; it follows the rules from map to map
   // and may name the bot in `call` (null, or a null answer: the shared fighter plays it).
