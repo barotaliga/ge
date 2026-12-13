@@ -115,6 +115,9 @@ struct GameProfile {
   // The recordings played in turn behind its main menu (client/main.cpp's `menu_attract` auto),
   // by name as `playdemo` takes them; "" none (the title's night stays).
   std::string_view attract;
+  // With nothing loaded (no level, no server, no demo) its main menu stays up: closed, it opens
+  // again at once (client/main_menu.cpp); the console opened then drops over it.
+  bool menu_stays = false;
   // Its own deathmatch rules on our arena (q1/rules/common_quake.cpp), named to the arena by the
   // local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the arena's own.
   std::string_view arena_rules;
@@ -268,6 +271,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .weapon_groups = {},
      .rules_campaign = false,
      .attract = "",
+     .menu_stays = true,
      .arena_rules = "",
      .palette_look = false,
      .skin_fullbrights = false,

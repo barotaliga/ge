@@ -215,11 +215,17 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     cl::screens_frame(game_cvars.screens,  // F1: the layout; ESCAPE puts it away first
                       ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0,
                       menu_host.screen_up, picture.view_size, !con_keys.held, &controls);
+    // Nothing loaded in a game whose menu stays (`menu_stays`): closed, it opens again.
+    const bool idle = adapter.game != nullptr && adapter.game->menu_stays && !listen.map &&
+                      !remote.active && !bench.active && !play_ask && !attract_asked &&
+                      !cl::cinematic_on(listen.film) && !game_start.loading && next_map.empty() &&
+                      load_ask.empty() && folder_ask.empty();
     // A benchmark's Escape stops the run (below) and opens nothing.
     const bool opening =
         (!con_keys.held && !was_open && (!bench.active || watched) && input.tapped(Key::escape)) ||
         (!first_pictures.valid() && std::exchange(menu_at_start, false) &&
-         !remote.active);  // a server joined meanwhile: its level, no menu
+         !remote.active) ||  // a server joined meanwhile: its level, no menu
+        (idle && !was_open);
     const bool load_menu = cl::keep_autosave(listen, files);  // Quake II's; a death's ask
     if (opening || load_menu || game_menu.toggling())         // the slots' lines read again
       menu_host.saves = cl::save_slot_labels(
