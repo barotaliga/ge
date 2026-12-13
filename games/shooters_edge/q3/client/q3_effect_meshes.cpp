@@ -329,6 +329,17 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     traced_ = f.map;
   }
   on_ = f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};
+  // r_blood_gibs: the modern look's blood of a body burst apart, under r_blood (none in the
+  // classic picture).
+  gib_blood_ = f.picture != nullptr &&
+                       ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern &&
+                       f.picture->ce.blood
+                   ? f.picture->blood_gibs * std::clamp(f.picture->blood_amount, 0.0, 1.0)
+                   : 0;
+  if (gib_blood_ <= 0 || !on_.blood) {
+    gib_flights_.clear();
+    gib_dropping_.clear();
+  }
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {
     gibs_.clear();

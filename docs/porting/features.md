@@ -37,6 +37,7 @@ one game had and another did not is on in its own game and off in the others
 | Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `games/shooters_edge/classic/app/look.hpp` | its gib bit and death frames | both | off |
 | Bodies burning in lava and slime (`r_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |
 | Bullet holes, scorch, blood (`r_decals`, `r_hits`, `r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | both | the switches |
+| A burst body's blood (`r_blood_gibs` under `r_blood`) | `games/shooters_edge/app/gib_blood.hpp`, `client/world_fx_blood.cpp` | its pieces bleeding (a model's trail flag or its gib bit), or its own burst event and marks (Quake III Arena's `q3/client/q3_effect_meshes_kept.cpp`) | every game | 1 (a body's worth) |
 | Crosshair marks, colour, size | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
 | Speed, clock, frame rate, net graph (`scr_showspeed`, `scr_clock`, `scr_showfps`, `scr_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | both | off |
 | The HUD's layout and looks (`hud_style`, `hud_` cvars) | `engine/hud/layout.hpp`, `hud/layout.hpp` | its status snapshot | both | its classic bar |

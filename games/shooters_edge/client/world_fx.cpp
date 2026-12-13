@@ -328,6 +328,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.blood = picture.ce.blood;
   s.blood_life_s = picture.blood_time > 0 ? picture.blood_time : -1;
   s.blood_amount = std::clamp(picture.blood_amount, 0.0, 3.0);
+  s.blood_gibs = std::clamp(picture.blood_gibs, 0.0, 2.0);
   s.respawns = picture.ce.respawns;
   s.shells = picture.ce.shells;
   return s;
@@ -419,6 +420,9 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
     s.marked = faces;
     s.receivers = faces != nullptr ? receivers_of(*faces) : nullptr;
     s.marks = ge::detail::make_pool(kMarks);
+    s.gib_pieces.clear();  // a burst's blood waiting on the old map's faces
+    s.gib_landing.clear();
+    s.gib_drips.clear();
     s.mark_light.assign(kMarks, {1, 1, 1});
   }
   if (!s.on.decals && !s.on.blood && !s.on.shells) {
