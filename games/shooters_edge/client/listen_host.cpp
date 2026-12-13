@@ -31,7 +31,9 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_arms.hpp"
+#endif
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/campaign_save.hpp"
@@ -116,6 +118,7 @@ bool arena_effect(std::span<const uint8_t> b, Effect& e) {
 
 void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look) {
   if ((ev.to & 1u) == 0) return;
+#if SE_BUILT_Q1
   // Quake's own look in any game (Quake's weapons fired whole by Quake II's rules,
   // shooters_edge/q1/defs/q1_arms.hpp): its `q1_` name drawn as Quake's temporary entity of that
   // name.
@@ -135,6 +138,7 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look) {
     take_named(l, quake, true);
     return;
   }
+#endif
   // A game module's own events (its flashes, bursts and specks: client_module.hpp), taken whole
   // by it; and the module whose look the hits and blasts take (its game, or its weapons fired
   // whole by ours).

@@ -13,7 +13,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_voice.hpp"
+#include "shooters_edge/client/remix_voice_q3.hpp"
 
 namespace {
 

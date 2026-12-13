@@ -52,6 +52,7 @@ render::VirtualTextureDesc atlas_pages_desc(const Atlas& atlas) {
   d.width = kAtlasPage * pages(atlas.width);
   d.height = kAtlasPage * pages(atlas.height);
   d.atlas_tiles_x = d.atlas_tiles_y = kAtlasTiles;
+  d.srgb = true;  // the atlas's bytes are sRGB colour: read back linear, as the whole atlas is
   return d;
 }
 
