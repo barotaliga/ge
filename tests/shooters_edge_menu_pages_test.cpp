@@ -253,6 +253,7 @@ TEST(classic_load_save_and_controls_pages_wear_their_title_pictures) {
   sm::GameMenu g;
   g.add_cvars(w.con);
   sm::Host host{.console = &w.con, .maps = {"start"}};
+  host.table = &g.set_table(sm::q1_menu());  // the pictures are Quake's: its titles
   g.set_art(std::move(art));
   for (const auto& [page, title] : {std::pair{"load", "p_load"}, std::pair{"save", "p_save"},
                                     std::pair{"controls", "ttl_cstm"}}) {
@@ -467,8 +468,10 @@ TEST(both_looks_lay_every_page_out_clean) {
     page.set_games({{.id = "q1", .install = "/a"}, {.id = "q2", .install = "/b"}});
     DrawList dl;
     dl.begin(1280, 720);
-    page.draw_classic(dl, a, 1280, 720, 0);
-    return letters(a, dl);
+    sm::ClassicArt quake = a;
+    quake.pages = &sm::q1_classic_pages();  // Quake's titles, as its menu stamps them
+    page.draw_classic(dl, quake, 1280, 720, 0);
+    return letters(quake, dl);
   };
   CHECK(names(art) == 0);
   CHECK(names(pack) == 10 + 5 + 7);

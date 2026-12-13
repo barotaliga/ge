@@ -141,6 +141,52 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
   return true;
 }
 
+// The title picture over each settings page that has one (the strip pages draw their own above).
+struct PageArt {
+  std::string_view page, title;
+};
+constexpr PageArt kPageArt[] = {
+    {"host", "p_multi"},   {"setup", "p_multi"}, {"ranked", "p_multi"}, {"options", "p_option"},
+    {"video", "p_option"}, {"load", "p_load"},   {"save", "p_save"},    {"controls", "ttl_cstm"},
+};
+
+// The plaque at (16, 4) and the page's title picture centred at y 4; a page with none its words: a
+// settings page's as a sentence in glyphs at y 12, a list page's cut from the strips' letters or in
+// big glyphs. The save slots fill the width from the left, so no plaque beside them; the quit
+// question has no title.
+void title(const ClassicPen& pen, const ClassicTitle& t) {
+  const ClassicArt& art = pen.art;
+  const bool slots = t.page == "load" || t.page == "save";
+  if (!slots || t.list) pen.picture(art.find("qplaque"), 16, 4);
+  if (t.list) {
+    if (const ui::Image* own = art.find("list_" + std::string(t.page))) {
+      pen.picture(own, std::floor((kScreenW - art.width_of(*own)) / 2), 4);
+      return;
+    }
+    if (const ui::Image* pic = t.picture.empty() ? nullptr : art.find(t.picture)) {
+      pen.picture(pic, std::floor((kScreenW - art.width_of(*pic)) / 2), 4);
+      return;
+    }
+    if (const float cw = t.carved.empty() ? 0 : carved_width(art, t.carved); cw > 0) {
+      carve_word(pen, t.carved, std::floor((kScreenW - cw) / 2), 4);
+      return;
+    }
+    pen.big_text(t.words, std::floor((kScreenW - 16 * static_cast<float>(t.words.size())) / 2), 6);
+    return;
+  }
+  if (t.page == "quit" || t.page == "newgame") return;
+  for (const PageArt& a : kPageArt)
+    if (a.page == t.page) {
+      if (const ui::Image* pic = art.find(a.title)) {
+        pen.picture(pic, std::floor((kScreenW - art.width_of(*pic)) / 2), 4);
+        return;
+      }
+    }
+  if (t.words.empty()) return;
+  const std::string s = sentence(t.words);
+  pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), 12, true);
+}
+
 }  // namespace
 
 ClassicLayout q1_strip_layout(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
@@ -164,7 +210,7 @@ ClassicLayout q1_strip_layout(const ui::Menu& menu, const ClassicArt& art, int w
 }
 
 const ClassicPages& q1_classic_pages() {
-  static const ClassicPages pages{.draw = draw};
+  static const ClassicPages pages{.draw = draw, .title = title};
   return pages;
 }
 

@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/menu/plate_letters.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
 
@@ -158,13 +159,10 @@ ClassicLayout classic_screen(int width, int height, float tall, float want, floa
 // centred across and standing on the screen's bottom edge, where the HUD draws its status bar:
 // the score strip's row 176 covers that bar's row on any window's shape.
 ClassicLayout classic_screen_on_foot(int width, int height, float want);
-// Quake II's banner for a page (`m_banner_options`), or empty.
-std::string_view banner_of(std::string_view page);
-// A page's title written on a banner of Quake II's (plate_letters.hpp), centred on the 320 px
-// screen with its top at classic y `y`: in capitals, or in small letters after each word's capital
-// when the capitals would not fit the screen; a character no tag has is left out. False when the
-// art has no tag letters or the title does not fit either way (the caller writes it in glyphs).
-bool banner_title(const ClassicPen& pen, std::string_view title, float y);
+// Tag or banner pieces (plate_letters.hpp) drawn from classic (x, y).
+void draw_pieces(const ClassicPen& pen, const std::vector<TagPiece>& pieces, float x, float y);
+// `s` as a sentence: its first letter a capital, the rest small (a page's title in glyphs).
+std::string sentence(std::string_view s);
 
 // The page up laid out on a `width` x `height` screen.
 ClassicLayout layout_classic(const ge::ui::Menu& menu, const ClassicArt& art, int width,
@@ -203,12 +201,31 @@ struct ClassicPageFrame {
   bool soft = false;          // the software renderer's look (`vid_ref soft`): dithered fades
   int help_page = 0;          // the help picture shown, as the arrows turned it
 };
+// A PAGE'S TITLE (`classic_title`): a settings page's (`list` false: its rows laid out above) or a
+// list page's (DEMOS, SERVERS, SELECT GAME: classic_pages.hpp).
+struct ClassicTitle {
+  std::string_view page = {};   // the page's id (`options`, `servers`)
+  std::string_view words = {};  // its title in words
+  std::string_view picture =
+      {};  // a list page: the title picture the game may have for it, or empty
+  std::string_view carved = {};  // a list page: the row whose cut word stands for it, or empty
+  bool list = false;
+};
+// The page's plaque and title: the game's own (`art.pages->title`), else the shell's: a list
+// page's own picture (`list_<page>`) or its words in big glyphs at the top, a settings page's
+// words as a sentence in glyphs over the rows; the quit question has none.
+void classic_title(const ClassicPen& pen, const ClassicTitle& title);
+// The shell's own title alone (what `classic_title` draws with no game's hook).
+void classic_shell_title(const ClassicPen& pen, const ClassicTitle& title);
+
 struct ClassicPages {
   // The page up drawn, `hits` filled index for index with its items (an empty box: not drawn).
   bool (*draw)(ge::ui::DrawList& list, const ge::ui::Menu& menu, const ClassicArt& art,
                const ClassicPageFrame& frame, std::vector<ge::ui::Rect>* hits);
   // Where the player page's live figure stands in the window (player_view.hpp), px; may be null.
   ge::ui::Rect (*figure)(const ClassicArt& art, const ClassicPageFrame& frame) = nullptr;
+  // The page's plaque and title drawn in the game's own places (`classic_title`); may be null.
+  void (*title)(const ClassicPen& pen, const ClassicTitle& title) = nullptr;
 };
 
 }  // namespace shooters_edge::menu

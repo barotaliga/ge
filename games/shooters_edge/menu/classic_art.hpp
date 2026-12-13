@@ -44,6 +44,8 @@ namespace shooters_edge::menu {
 using FindFile =
     std::function<std::span<const uint8_t>(std::string_view path, std::vector<uint8_t>& store)>;
 
+struct ClassicPages;
+
 struct ClassicArt {
   // By the picture's name without its folder and extension: `qplaque`, `ttl_main`, `mainmenu`,
   // `menudot1` .. `menudot6`, `help0` ..; index 255 drawn see-through.
@@ -90,6 +92,11 @@ struct ClassicArt {
     float x = 0, y = 0;
   };
   std::vector<Decor> decor;
+
+  // The game's own classic pages (`OwnLook::classic`, classic_view.hpp), set by the menu from the
+  // table it shows: what draws each page's plaque and title in the game's own places. Null: the
+  // shell's own titles.
+  const ClassicPages* pages = nullptr;
 
   // The setup page's figure (`menuplyr`) as the pack's palette indices, to be dressed in a
   // player's colours; empty when the pack has none.

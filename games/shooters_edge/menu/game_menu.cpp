@@ -60,6 +60,7 @@ GameMenu::~GameMenu() = default;
 
 const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::SearchPath* files) {
   table_ = &table;
+  art_.pages = own_classic_pages();
   script_.reset();
   // The browser's `file:///` lists read from the game's files.
   const auto read = [files](std::string_view name) -> std::optional<std::string> {
@@ -112,6 +113,11 @@ void GameMenu::set_select_game(bool on) {
   main_ = build_menu(*table_, select_game_, packs_);
 }
 
+const ClassicPages* GameMenu::own_classic_pages() const {
+  const OwnLook* look = table_ != nullptr ? game_table(*table_).look : nullptr;
+  return look != nullptr ? look->classic : nullptr;
+}
+
 void GameMenu::set_art(ClassicArt art) {
   // The player's sizes outlive the pictures.
   const float scale = art_.scale, lobby = art_.lobby_scale, scores = art_.scores_scale;
@@ -119,6 +125,7 @@ void GameMenu::set_art(ClassicArt art) {
   art_.scale = scale;
   art_.lobby_scale = lobby;
   art_.scores_scale = scores;
+  art_.pages = own_classic_pages();
 }
 
 void GameMenu::load_refused(std::string why) { games_.set_note(std::move(why)); }
