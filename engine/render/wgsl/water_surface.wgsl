@@ -52,11 +52,13 @@ const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
 // A wake's ring (water/wake.hpp): x, z, the moment it was set off, its volume; its source's
 // size, its own shortest wave, a body's crater (m across, 0: none) and its depth; its lean (the
 // water pushed forward: x, z) and the crater drawn out along it (m), its own life (s; 0: the
-// body's).
+// body's); its edge (0 soft, 1 sharp: water/wake.hpp's spectra) and the steepest its waves stand
+// (0: no bound).
 struct Ring {
   at: vec4f,
   more: vec4f,
   lean: vec4f,
+  shape: vec4f,
 }
 
 
@@ -205,9 +207,14 @@ fn wake_at(xz: vec2f, t: f32, shortest: f32) -> vec4f {
     let lambda = 6.2831853 / k;
     let lowest = max(body.wake.z, r.more.y);
     let ks = k * r.more.x;
-    let a = r.at.w * k / (1.4142136 * PI * rs) * exp(-0.25 * ks * ks) *
+    let spectrum = select(exp(-0.25 * ks * ks), pow(1.0 + 0.5 * ks * ks, -0.75), r.shape.x > 0.0);
+    var a = r.at.w * k / (1.4142136 * PI * rs) * spectrum *
             smoothstep(lowest, 2.0 * lowest, lambda) * smoothstep(0.25 * PI, 1.25 * PI, phase) *
-            (1.0 - smoothstep(own_life * 0.6666667, own_life, tau));
+            (1.0 - smoothstep(own_life * 0.6666667, own_life, tau)) *
+            exp(-2.0 * body.wake.w * k * k * tau);
+    if (r.shape.y > 0.0) {
+      a = min(a, r.shape.y / k);
+    }
     let keep = smoothstep(shortest, 2.0 * shortest, lambda);
     out.w += (1.0 - keep) * 0.5 * (k * a) * (k * a);
     if (keep <= 0.0) {

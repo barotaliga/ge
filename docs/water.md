@@ -167,6 +167,27 @@ the track with nothing along its arms. The rings live in `World::wakes`, each on
 over the last third of their life; `sample` adds their height, slope and orbital velocity to a
 lake's or a sea's, so a float rides on them.
 
+**Ripples as real water keeps them (2026-12-13).** A soft source's spectrum exp(−k²b²/4) has one
+peak, so its ring is one smooth swell about four times its source across, never a train of crests:
+a player's splash read as a single bulge of glass. A splash, a hand or a drop has a SHARP edge,
+and an edge's spectrum falls off slowly ((1 + k²b²/2)^−3/4, `Ring::edge`): its ring is a train,
+the long waves ahead and ever shorter ones behind, as filmed splashes show. Real pool water damps
+its ripples through the surface film far faster than molecular viscosity would (each wave by
+exp(−2νk²τ), `Wakes::viscosity`, `kPondViscosity` 3e−5 m²/s: a 5 cm ripple gone in about a second,
+a 30 cm wave lasting half a minute), and a ripple steeper than about a tenth spills into capillary
+roughness (`Wakes::steepest`). A game that draws short ripples sets `Wakes::shortest` to a few
+centimetres; the surface still drops those its pixels cannot show. A SWIMMER is no hull
+(`swim_strokes`): the old trail took a player swimming at 5.6 m/s for a boat, whose transverse wave
+2πU²/g is 20 m long, and drew it as one long swell under the camera. A body makes no bow wave longer
+than itself (past its hull speed √(gL/2π) it rides its own), and the most a swimmer leaves is his
+hands going in on each side in turn and his kicks, at a cadence that rises with his speed: a lane of
+short crossing ripples. Coming in, the crater's far-field waves carry a share of its water
+(`kWaveShare`, the rest goes up the jet and into the churn). The spray (`render/water_stream.hpp`)
+is many fine drops streaked by their motion, gone as they come back down, every few of them setting
+off a small ring where it lands; the crater leaves a patch of froth on the water (`water.wgsl`'s
+churn) that opens and fades over a couple of seconds. The Quake games set all of this
+(`games/shooters_edge/client/world_extras`); Fall Line keeps the defaults until it wants them.
+
 **A body through the surface (M24h2, `engine/water/entry.hpp`).** A body that falls in is answered
 by its own size: `entry_of` takes its mass, volume (so its density), its footprint in the surface
 and its velocity, and returns one ring, a crater on it, and the spray's numbers; nothing is

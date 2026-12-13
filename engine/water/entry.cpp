@@ -30,7 +30,8 @@ Entry entry_of(const Entrant& body, int water_body, double t, double rho) {
     // Coming out: the water it lifts falls back off it; no crater.
     e.ring.volume = 0.25 * body.volume * std::min(1.0, v);
     e.ring.size = footprint;
-    e.drops = static_cast<int>(std::clamp(body.volume * 400 * std::min(1.0, v), 4.0, 60.0));
+    e.ring.edge = 1;
+    e.drops = static_cast<int>(std::clamp(body.volume * 1600 * std::min(1.0, v), 12.0, 240.0));
     e.speed = 0.5 + 0.3 * v;
     return e;
   }
@@ -55,9 +56,10 @@ Entry entry_of(const Entrant& body, int water_body, double t, double rho) {
     e.ring.reach = std::min(kReachShare * across * e.jet_at, kReachMost * e.radius);
   }
   const double along = e.radius + 0.5 * e.ring.reach;
-  e.ring.volume = 2.0 / 3.0 * kPi * e.radius * along * e.ring.depth;
+  e.ring.volume = kWaveShare * 2.0 / 3.0 * kPi * e.radius * along * e.ring.depth;
+  e.ring.edge = 1;
   e.energy = 0.5 * body.mass * total * total;
-  e.drops = static_cast<int>(std::clamp(2 * std::sqrt(e.energy), 8.0, 160.0));
+  e.drops = static_cast<int>(std::clamp(8 * std::sqrt(e.energy), 24.0, 900.0));
   e.speed = 0.8 * v;
   e.ahead = 0.6 * across;
   e.jet_speed = 0.5 * v;
