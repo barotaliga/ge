@@ -67,9 +67,9 @@ void player_rows(const ClassicPen& pen, const ClassicType& type, const Scoreboar
   for (size_t k : score_order(b)) {
     if (y > kLastRow) break;
     const ScoreRow& r = b.rows[k];
-    const int ping = r.ping < 0 || r.ping > 999 ? 999 : r.ping;
+    const int ping = r.ping_ms < 0 || r.ping_ms > 999 ? 999 : r.ping_ms;
     type.text(padded(ping, 4), x, y);
-    type.text(padded(std::clamp(r.loss, 0, 100), 3), x + 32, y, r.loss > 25);
+    type.text(padded(std::clamp(r.loss_pct, 0, 100), 3), x + 32, y, r.loss_pct > 25);
     const float name_x = teams ? x + 192 : x + 152;
     if (r.spectator) {
       type.text("(spectator)", x + 40, y);
@@ -77,10 +77,10 @@ void player_rows(const ClassicPen& pen, const ClassicType& type, const Scoreboar
     } else {
       type.text(padded(std::max(r.minutes, 0), 4), x + 64, y);
       const float top_y = view.large ? y + 1 : y;
-      pen.dl.rect(pen.at(x + 104, top_y, 40, y + 4 - top_y), fill_of(pen.art, r.top));
-      pen.dl.rect(pen.at(x + 104, y + 4, 40, 4), fill_of(pen.art, r.bottom));
-      type.text(padded(r.frags, 3, 3), x + 112, y);
-      if (r.self) {
+      pen.dl.rect(pen.at(x + 104, top_y, 40, y + 4 - top_y), fill_of(pen.art, b.colour(k).top));
+      pen.dl.rect(pen.at(x + 104, y + 4, 40, 4), fill_of(pen.art, b.colour(k).bottom));
+      type.text(padded(r.score, 3, 3), x + 112, y);
+      if (r.local) {
         type.glyph(16, x + 104, y);
         type.glyph(17, x + 136, y);
       }
@@ -119,13 +119,13 @@ void teams(ui::DrawList& dl, const ClassicArt& art, int width, int height, const
   float y = kFirstRow;
   for (const TeamRow& t : team_rows(b)) {
     if (y > kLastRow) break;
-    type.text(three(t.low) + "/" + three(t.mean) + "/" + three(t.high), x, y);
-    if (t.self) {
+    type.text(three(t.ping_low) + "/" + three(t.ping_mean) + "/" + three(t.ping_high), x, y);
+    if (t.local) {
       type.glyph(16, x + 96, y);
       type.glyph(17, x + 136, y);
     }
-    type.text(clipped(t.team, kTeamChars), x + 104, y);
-    type.text(padded(t.frags, 5), x + 144, y);
+    type.text(clipped(t.key, kTeamChars), x + 104, y);
+    type.text(padded(t.score, 5), x + 144, y);
     type.text(padded(t.players, 5), x + 192, y);
     y += 8;
   }

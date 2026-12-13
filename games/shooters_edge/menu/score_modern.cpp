@@ -142,18 +142,18 @@ void draw_modern_board(ui::DrawList& dl, int width, int height, const Scoreboard
       ui::Box tile;
       tile.rect = {tx, ty, tw, 62 * u};
       tile.radius = 6 * u;
-      tile.fill = ui::solid(t.self ? kSelf : kStripe);
-      tile.border = t.self ? 2 * u : 0;
+      tile.fill = ui::solid(t.local ? kSelf : kStripe);
+      tile.border = t.local ? 2 * u : 0;
       tile.border_color = kAccent;
       dl.box(tile);
-      std::string name = t.team;
+      std::string name = t.key;
       for (char& c : name) c = static_cast<char>(c >= 'a' && c <= 'z' ? c - 32 : c);
       dl.text(plain(), 13 * u, tx + 12 * u, ty + 22 * u, name, kMuted, ui::Align::left, 2 * u);
-      dl.text(bold(), 30 * u, tx + tw - 12 * u, ty + 46 * u, std::to_string(t.frags), kInk,
+      dl.text(bold(), 30 * u, tx + tw - 12 * u, ty + 46 * u, std::to_string(t.score), kInk,
               ui::Align::right);
       dl.text(plain(), 13 * u, tx + 12 * u, ty + 48 * u,
               std::to_string(t.players) + (t.players == 1 ? " player" : " players") + " · " +
-                  std::to_string(t.mean) + " ms",
+                  std::to_string(t.ping_mean) + " ms",
               kMuted);
     }
     y += tiles_h;
@@ -178,7 +178,7 @@ void draw_modern_board(ui::DrawList& dl, int width, int height, const Scoreboard
     const ScoreRow& r = b.rows[players[i]];
     const float ry = y + row_h * static_cast<float>(i);
     const float base = ry + row_h * 0.5f + big * 0.36f;
-    if (r.self) {
+    if (r.local) {
       dl.rect({x0 + 4 * u, ry, w - 8 * u, row_h}, kSelf, 4 * u);
       dl.rect({x0 + 4 * u, ry + 3 * u, 3 * u, row_h - 6 * u}, kAccent, 1.5f * u);
     } else if (i % 2 == 1) {
@@ -189,24 +189,26 @@ void draw_modern_board(ui::DrawList& dl, int width, int height, const Scoreboard
     ui::Box chip_box;
     chip_box.rect = {c.chip, cy, chip, chip};
     chip_box.radius = 4 * u;
-    chip_box.fill = ui::linear(0, 0, 0, chip,
-                               std::array<ui::Stop, 4>{ui::Stop{0, player_colour(r.top)},
-                                                       ui::Stop{0.5f, player_colour(r.top)},
-                                                       ui::Stop{0.5f, player_colour(r.bottom)},
-                                                       ui::Stop{1, player_colour(r.bottom)}}
-                                   .data(),
-                               4);
+    chip_box.fill = ui::linear(
+        0, 0, 0, chip,
+        std::array<ui::Stop, 4>{ui::Stop{0, player_colour(b.colour(players[i]).top)},
+                                ui::Stop{0.5f, player_colour(b.colour(players[i]).top)},
+                                ui::Stop{0.5f, player_colour(b.colour(players[i]).bottom)},
+                                ui::Stop{1, player_colour(b.colour(players[i]).bottom)}}
+            .data(),
+        4);
     dl.box(chip_box);
-    dl.text(r.self ? bold() : plain(), std::min(18 * u, row_h * 0.55f), c.name, base, r.name, kInk);
+    dl.text(r.local ? bold() : plain(), std::min(18 * u, row_h * 0.55f), c.name, base, r.name,
+            kInk);
     if (team_col) dl.text(plain(), small, c.team, base, r.team, kMuted);
-    dl.text(bold(), big, c.frags, base, std::to_string(r.frags), r.self ? kAccent : kInk,
+    dl.text(bold(), big, c.frags, base, std::to_string(r.score), r.local ? kAccent : kInk,
             ui::Align::right);
     dl.text(plain(), small, c.time, base, std::to_string(std::max(r.minutes, 0)) + "m", kMuted,
             ui::Align::right);
-    const int ping = std::clamp(r.ping, 0, 999);
+    const int ping = std::clamp(r.ping_ms, 0, 999);
     dl.text(plain(), small, c.ping, base, std::to_string(ping), ping_tint(ping), ui::Align::right);
-    dl.text(plain(), small, c.loss, base, std::to_string(std::clamp(r.loss, 0, 100)) + "%",
-            r.loss > 25 ? kPoor : kMuted, ui::Align::right);
+    dl.text(plain(), small, c.loss, base, std::to_string(std::clamp(r.loss_pct, 0, 100)) + "%",
+            r.loss_pct > 25 ? kPoor : kMuted, ui::Align::right);
   }
   y += row_h * static_cast<float>(shown);
   if (shown < players.size()) {

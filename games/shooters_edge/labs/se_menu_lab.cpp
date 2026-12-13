@@ -73,37 +73,14 @@ std::string cat(std::initializer_list<std::string_view> parts) {
 sm::Scoreboard lab_board(bool teams) {
   sm::Scoreboard b;
   b.teamplay = teams;
-  b.rows = {{.name = "Ravenna",
-             .frags = 17,
-             .ping = 31,
-             .minutes = 12,
-             .top = 4,
-             .bottom = 4,
-             .team = "red"},
-            {.name = "you",
-             .frags = 9,
-             .ping = 24,
-             .minutes = 12,
-             .top = 13,
-             .bottom = 12,
-             .team = "blue",
-             .self = true},
-            {.name = "Kestrel",
-             .frags = 21,
-             .ping = 58,
-             .loss = 31,
-             .minutes = 9,
-             .top = 3,
-             .bottom = 11,
-             .team = "blue"},
-            {.name = "the watcher", .frags = 0, .ping = 77, .spectator = true},
-            {.name = "Moss",
-             .frags = -2,
-             .ping = 1200,
-             .minutes = 1,
-             .top = 0,
-             .bottom = 6,
-             .team = "red"}};
+  b.add({.name = "Ravenna", .score = 17, .ping_ms = 31, .minutes = 12, .team = "red"}, {4, 4});
+  b.add({.name = "you", .score = 9, .ping_ms = 24, .minutes = 12, .team = "blue", .local = true},
+        {13, 12});
+  b.add(
+      {.name = "Kestrel", .score = 21, .ping_ms = 58, .loss_pct = 31, .minutes = 9, .team = "blue"},
+      {3, 11});
+  b.add({.name = "the watcher", .score = 0, .ping_ms = 77, .team = "", .spectator = true});
+  b.add({.name = "Moss", .score = -2, .ping_ms = 1200, .minutes = 1, .team = "red"}, {0, 6});
   b.minutes = 12;
   b.seconds = 41;
   return b;
@@ -112,13 +89,13 @@ sm::Scoreboard lab_board(bool teams) {
 sm::Scoreboard lab_large_board() {
   sm::Scoreboard b;
   for (int i = 0; i < 20; i++)
-    b.rows.push_back({.name = "player " + std::to_string(i + 1),
-                      .frags = 40 - 2 * i,
-                      .ping = 20 + 7 * i,
-                      .minutes = 20 - i / 2,
-                      .top = i % 14,
-                      .bottom = (i * 5) % 14,
-                      .self = i == 6});
+    b.add({.name = "player " + std::to_string(i + 1),
+           .score = 40 - 2 * i,
+           .ping_ms = 20 + 7 * i,
+           .minutes = 20 - i / 2,
+           .team = "",
+           .local = i == 6},
+          {i % 14, (i * 5) % 14});
   b.minutes = 20;
   return b;
 }
