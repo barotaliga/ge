@@ -437,7 +437,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -498,6 +498,7 @@ if(GE_GPU AND TARGET ge_brush_app)
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_marks.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_model_meshes.cpp
       client/world_fx_scene.cpp client/world_fx_screen.cpp client/world_fx_shells.cpp
+      client/world_fx_corpses.cpp
       client/world_fx_wounds.cpp
       client/world_fx_shot.cpp client/world_lasers.cpp client/world_materials.cpp
       client/world_films.cpp
@@ -561,6 +562,13 @@ if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   target_compile_definitions(shooters_edge
                              PRIVATE SE_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/content/models/view"
                                      SE_CONTENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/content")
+  # The window starts `sesv` beside itself for a game whose matches are its own server's
+  # (Quake III Arena's `map`, `hostdedicated`, single player), so building the window builds the
+  # server too: `make quake3` and `make run:shooters_edge` never run a window against an older
+  # server than itself (one that answers the window's newer words as unknown commands).
+  if(TARGET shooters_edge_dedicated)
+    add_dependencies(shooters_edge shooters_edge_dedicated)
+  endif()
 endif()
 
 # Its player CLI (cli/): the engine's game CLI (engine/gamecli, docs/gamecli.md) over the game's

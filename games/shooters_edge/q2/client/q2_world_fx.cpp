@@ -617,6 +617,7 @@ const FxModule q2_fx_module = {.id = "q2",
                                .own_arrivals = true,
                                .rules_tint = true,
                                .own_cases = true,
-                               .world_lasers = true};
+                               .world_lasers = true,
+                               .gibs_its_dead = true};
 
 }  // namespace shooters_edge::client

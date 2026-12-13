@@ -33,7 +33,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <ctime>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -162,18 +161,8 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     b.view->gun_model = -1;
     shooters_edge::view::add_gun_commands(c, *b.view, game.held_weapons);
   }
-  if (!v.log) v.log = std::make_shared<ConsoleLog>();
-  v.log->mode = 0;  // Quake II's logfile and the rest; its file closed by the next line printed
-  v.log->flush = 0;
-  if (!v.log_hooked && c.sink()) {
-    v.log_hooked = true;
-    c.set_sink([&c, log = v.log, before = c.sink()](std::string_view line) {
-      if (log->mode > 0 || log->file->file != nullptr)  // its opening or closing shown first
-        console_log_line(*log, c.search_path().empty() ? "." : c.search_path().front(), line,
-                         std::time(nullptr), before);
-      before(line);
-    });
-  }
+  for (const auto& [id, state] : v.module_state)  // every other game's own state off
+    if (id != game.id) state->set_aside();
   if (b.controls != nullptr)  // m_accel counts a millisecond unless the game reads it otherwise
     b.controls->mouse.rule = ge::shooter::AccelRule::per_ms;
   if (b.controls != nullptr)  // a key held at a read moves whole, unless the game counts parts

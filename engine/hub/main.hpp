@@ -27,6 +27,7 @@
 // ge:test tests/hub_http_test.cpp
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -71,10 +72,20 @@ struct HubOptions {
   // after `relay_idle_s` with no viewer.
   int relays = 4, relay_port = 27970;
   double relay_idle_s = 120;
+  // THE RELAYS' RECORDINGS (relay_demos.hpp): host:port relays and `browsed`, and how often each
+  // relay's list is read.
+  std::string demo_relays;
+  double demo_relays_every = 300;
+  // MAPS THE HUB LACKS (map_backends.hpp): each game's web map sources, as the game reads them,
+  // keyed by game ("" for a hub of one game). The keys are the settings `hub_map_backends_<game>`.
+  std::map<std::string, std::string> map_backends;
   std::string cfg;  // the hub.cfg read ("" none was)
   bool help = false;
 };
 
+// One `map_backends` entry for each game the spec plays (one "" for a hub of one game), so its
+// setting exists before hub.cfg is read.
+void seed_map_backends(const HubSpec& spec, HubOptions& out);
 // The flags (without the program's name) read into `out`; false with `error` (the flag and the
 // next action). `--cfg` is skipped here (config.hpp reads it first).
 bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::string& error);

@@ -877,7 +877,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                             .brushes = fx.brushes,
                             .blows = fx.blows,
                             .gravity_m = kGravityUnits * ge::brush::kUnitM,
-                            .movers = {}};  // prepare_models adds this frame's
+                            .movers = {},  // prepare_models adds this frame's
+                            .burst_damage = fx.burst_damage};
     // The modern look's light on the figures: the other figures in its way, bent across the
     // pools' surfaces (the classic look's passes everything, as the games lit them).
     std::vector<ge::water::SurfacePool> pools;
