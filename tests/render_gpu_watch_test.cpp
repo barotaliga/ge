@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "render/gpu_debug.hpp"
+#include "render/gpu_watch.hpp"
 
 namespace {
 
@@ -106,4 +107,18 @@ TEST(gpustats_all_lists_every_pass_and_a_slowdown_shows_by_tenth) {
       tenths = l.find(" 5.00 5.00 5.00 5.00 5.00 10.00 10.00") != std::string::npos;
   CHECK(tenths);
   CHECK(gr::gpu_watch_report(w, 1).size() >= w.pass_ms.size() + 3);  // `all` overrides the cap
+}
+
+// gpu_features' last line names the swap chain and, with HDR on, its white and headroom.
+TEST(gpu_features_tells_what_the_window_shows) {
+  ge::gpu::Device::Shown s;
+  CHECK(ge::render::shown_line(s) == "shown: no window surface yet");
+  s.format = "BGRA8Unorm";
+  CHECK(ge::render::shown_line(s) == "shown: BGRA8Unorm (SDR)");
+  s.format = "RGBA16Float";
+  CHECK(ge::render::shown_line(s) ==
+        "shown: RGBA16Float (HDR), the post pass draws SDR into it (vid_hdr off)");
+  s.sdr_white = 1;
+  s.headroom = 16;
+  CHECK(ge::render::shown_line(s) == "shown: RGBA16Float (HDR), SDR white 1.00, headroom 16.00");
 }

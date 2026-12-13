@@ -6,11 +6,18 @@
 // ge:test tests/shooters_edge_baseline_mod_test.cpp
 #include "shooters_edge/server/baseline_mod.hpp"
 
+#include "shooters_edge/profiles/built_games.hpp"
+#if SE_BUILT_Q1
 #include "shooters_edge/rules/arena.hpp"
 #include "shooters_edge/rules/campaign.hpp"
 #include "shooters_edge/server/rules_package.hpp"
+#endif
 
 namespace shooters_edge::server {
+
+// Our own rules (rules/) are Quake's deathmatch and campaign, built only in a build with Quake
+// (SE_BUILT_Q1); without it each program answers that this build has none.
+#if SE_BUILT_Q1
 
 bool baseline_mod(ge::progs::Progs& out, std::string& error) {
   if (rules_progs(arena_rules(), out, error)) return true;
@@ -30,6 +37,22 @@ bool own_mod(const std::string& name, ge::progs::Progs& out, std::string& error)
   error = "no program of ours is named \"" + name + "\"; the programs are arena and campaign";
   return false;
 }
+#else
+bool baseline_mod(ge::progs::Progs&, std::string& error) {
+  error = "the baseline mod: this build has no Quake, whose rules it is (SE_GAMES)";
+  return false;
+}
+
+bool campaign_mod(ge::progs::Progs&, std::string& error) {
+  error = "the campaign: this build has no Quake, whose rules it is (SE_GAMES)";
+  return false;
+}
+
+bool own_mod(const std::string& name, ge::progs::Progs&, std::string& error) {
+  error = "no program of ours is named \"" + name + "\": this build has no Quake (SE_GAMES)";
+  return false;
+}
+#endif
 
 // The arena (games/shooters_edge/sim/arena.hpp): the west room x -512..128, the east room
 // 144..512, the doorway at x 128..144, y -64..64; the plat at x 192..320, y -384..-256 rising 96

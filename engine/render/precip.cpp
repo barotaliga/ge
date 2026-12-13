@@ -240,6 +240,8 @@ void prepare_precip(gpu::Device& device, Precip& sf, const PrecipFrame& at) {
     p.shelter_info[3] = static_cast<float>(2 * h.half / std::max<uint32_t>(h.size, 1));
   }
   device.queue.WriteBuffer(sf.params, 0, &p, sizeof p);
+  sf.uniform.resize(sizeof p);
+  std::memcpy(sf.uniform.data(), &p, sizeof p);
 }
 
 void encode_precip_sim(const Precip& sf, const gpu::PipelineSet& pipelines, FrameRecorder& rec,

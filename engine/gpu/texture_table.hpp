@@ -37,7 +37,11 @@ class TextureTable {
   // A table of `size` slots on `device`; false (with `why` the reason a player reads) where the
   // device has no resource table.
   bool create(Device& device, uint32_t size, std::string_view label, std::string* why = nullptr);
+#if defined(__EMSCRIPTEN__)
+  bool ready() const { return false; }  // the browser's WebGPU has no resource table
+#else
   bool ready() const { return static_cast<bool>(table_); }
+#endif
   uint32_t size() const { return size_; }
   uint32_t used() const { return used_; }
 
@@ -54,7 +58,9 @@ class TextureTable {
   void set_on(const wgpu::ComputePassEncoder& pass) const;
 
  private:
+#if !defined(__EMSCRIPTEN__)
   wgpu::ResourceTable table_;
+#endif
   std::vector<uint8_t> taken_;
   uint32_t size_ = 0, used_ = 0, lowest_free_ = 0;
 };

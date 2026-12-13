@@ -42,6 +42,8 @@ struct VirtualTextureDesc {
   uint32_t atlas_tiles_x = 16, atlas_tiles_y = 16;  // at most 1024 each way
   float lod_bias = 0.0f;                            // added to the mip each read asks
   bool wrap = false;                                // the uv repeats (else clamped to the edge)
+  // The pages hold sRGB-encoded colour: the atlas is RGBA8 sRGB, so a read returns linear colour.
+  bool srgb = false;
 };
 
 // Where every page sits: the mips, each mip's pages and where its feedback bits start.
@@ -120,7 +122,9 @@ class VirtualTexture {
   wgpu::Buffer params_, feedback_;
   wgpu::Texture table_, atlas_;
   wgpu::Sampler sampler_;
-  std::vector<std::unique_ptr<Slot>> slots_;
+  // Shared with a pending map's callback, which may run after the texture is gone (a frame's
+  // readback still in flight when it is destroyed or made again).
+  std::vector<std::shared_ptr<Slot>> slots_;
   size_t next_slot_ = 0;
   uint64_t feedback_bytes_ = 0;
 

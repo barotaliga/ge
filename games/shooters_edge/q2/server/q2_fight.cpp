@@ -218,8 +218,10 @@ bool body_frame(Q2Server& s, int slot) {
   p.pain_sound_at = now;
   // No harm under dmflags 8, nor under Quake's physics (`sv_physics q1`): its
   // arena hurts nobody for a fall.
-  const bool no_falling = (deathmatch(s) && (s.cvars.find("dmflags")->integer() & 8) != 0) ||
-                          s.worn_feel == &profiles::kQ1Feel;
+  bool no_falling = deathmatch(s) && (s.cvars.find("dmflags")->integer() & 8) != 0;
+#if SE_REMIX_Q1_Q2
+  no_falling = no_falling || s.worn_feel == &profiles::kQ1Feel;
+#endif
   if (no_falling) return true;
   hurt(s, slot, -1, {0, 0, -1}, std::max(1, static_cast<int>((delta - 30) / 2)), 0, false,
        kSqByFall);

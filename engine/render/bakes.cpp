@@ -6,6 +6,7 @@
 // ge:test tests/render_bakes_test.cpp
 #include "render/bakes.hpp"
 
+#include <atomic>
 #include <mutex>
 #include <thread>
 
@@ -26,6 +27,9 @@ struct BakeThread {
   }
 };
 
+std::atomic<bool> noise_baked{false};
+std::atomic<bool> atlas_baked{false};
+
 BakeThread& bake_thread() {
   static BakeThread holder;
   return holder;
@@ -42,7 +46,9 @@ void start_bakes() {
   b.thread = std::thread([] {
     (void)cloud_noise();
     (void)cloud_detail();
+    noise_baked.store(true, std::memory_order_release);
     (void)mark_atlas();
+    atlas_baked.store(true, std::memory_order_release);
   });
 }
 
@@ -51,5 +57,8 @@ void wait_bakes() {
   const std::lock_guard<std::mutex> hold(b.lock);
   if (b.thread.joinable()) b.thread.join();
 }
+
+bool cloud_noise_baked() { return noise_baked.load(std::memory_order_acquire); }
+bool mark_atlas_baked() { return atlas_baked.load(std::memory_order_acquire); }
 
 }  // namespace ge::render

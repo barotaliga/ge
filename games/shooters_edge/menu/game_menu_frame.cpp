@@ -390,8 +390,8 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     if (const ClassicPages* own_pages = look != nullptr ? look->classic : nullptr;
         own_pages != nullptr) {
       const ge::console::Cvar* ref = con_ != nullptr ? con_->cvars().find("vid_ref") : nullptr;
-      const ClassicPageFrame frame{width, height, t, t - shown_at_,
-                                   ref != nullptr && ref->value == "soft"};
+      const ClassicPageFrame frame{
+          width, height, t, t - shown_at_, ref != nullptr && ref->value == "soft", help_page_};
       if (own_pages->draw(list, main_, art_, frame, &hits_)) {
         // The player page's live figure where the game's page stands it.
         if (main_.top().id == "setup" && figure_.ready() && own_pages->figure != nullptr) {
@@ -411,7 +411,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
       figure_box_ = box.figure;
       swatches_ = box.swatches;
     }
-    draw_classic(list, main_, art_, l, t, help_page_, setup);
+    draw_classic(list, main_, art_, l, t, setup);
     if (setup) draw_figure(list);
     return;
   }

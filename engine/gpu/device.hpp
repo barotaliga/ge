@@ -112,6 +112,12 @@ struct Device {
   // create_shader's modules by their WGSL (pipeline.hpp): a shader is parsed once a device, so
   // the next map's world, which makes the same passes again, does not parse them again.
   std::unordered_map<std::string, wgpu::ShaderModule> shaders;
+  // What the window shows (`gpu_features` prints it): the swap chain's format, set by
+  // Surface::create, and HDR's SDR white and headroom, set by render's set_post_hdr (0: SDR).
+  struct Shown {
+    std::string format;  // "" before a surface; "RGBA16Float" is the HDR swap chain
+    double sdr_white = 0, headroom = 0;
+  } shown;
 };
 
 // Make a device. Returns nullptr after an agent-actionable error line when there is no
