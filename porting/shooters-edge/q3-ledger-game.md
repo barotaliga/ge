@@ -668,7 +668,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | cs.intermission | 22: `1` | a limit was hit: clients start no more voices | done | games/shooters_edge/q3/server/q3_match.cpp |
 | cs.flagstatus | 23: flags | two digits for red's and blue's flag (0 at base, 1 taken, 2 dropped) | done | games/shooters_edge/q3/server/q3_team.cpp |
 | cs.shaderstate | 24: shader state | the materials swapped by map entities, with the time | done | games/shooters_edge/q3/server/q3_pool.cpp |
-| cs.botinfo | 25: bot info | set by the bots' side | missing | rank 3: named (games/shooters_edge/q3/server/q3_game.hpp) but nothing sets it: no bots |
+| cs.botinfo | 25: bot info | set by the bots' side | done | games/shooters_edge/q3/server/q3_brain_report.cpp: with bot_report on, each bot writes l\<leader>\c\<carried>\a\<task> into its string; only slots 0-1 (the strings after are the item list and the models, which the original's line overwrites) |
 | cs.items | 27: items | 0s and 1s: which items the map uses | done | games/shooters_edge/q3/server/q3_pickups.cpp |
 | cs.models | 32..: models | each model the rules name, by number | done | games/shooters_edge/q3/server/q3_pool.cpp |
 | cs.sounds | sounds | each sound the rules name | done | games/shooters_edge/q3/server/q3_pool.cpp |
@@ -690,7 +690,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | sc.vtchat | `vtchat ...` | a team voice chat | done | games/shooters_edge/q3/server/q3_commands.cpp |
 | sc.vtell | `vtell ...` | a voice tell | done | games/shooters_edge/q3/server/q3_commands.cpp |
 | sc.clientLevelShot | `clientLevelShot` | asks the client to take the level's picture | done | games/shooters_edge/q3/server/q3_commands.cpp |
-| sc.loaddefered | `loaddefered` | after a bot is added mid-game: load the models held back | missing | rank 3: no bots |
+| sc.loaddefered | `loaddefered` | after a bot is added mid-game: load the models held back | done | games/shooters_edge/q3/server/q3_server.cpp q3_seat_bot: a newly seated bot more than a second into the level, not on a dedicated server, sends loaddefered to every player |
 | sc.console.map_restart | asked of the server: `map_restart 0` | after a warm-up and a tournament's end | done | games/shooters_edge/q3/server/q3_match.cpp, games/shooters_edge/q3/net/q3_serve.cpp |
 | sc.console.nextmap | asked of the server: `vstr nextmap` | at a match's end | done | games/shooters_edge/q3/server/q3_match.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | sc.console.vote | asked of the server: the passed vote's command | as named | done | games/shooters_edge/q3/server/q3_match.cpp; `kick <name>` is not run (`cmd.callvote.kick`) |

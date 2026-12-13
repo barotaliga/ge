@@ -80,6 +80,11 @@ struct Q3FxSwitches {
   // `r_vertexLight`: every surface lit by its corners' stored colours, no lightmap, each material
   // drawn as one stage; `r_detailtextures 0`: materials' detail stages dropped. Next map on.
   bool vertex_light = false, detail_stages = true;
+  // Models: the light grid's all-round and one-sided light scaled (`r_ambientScale`,
+  // `r_directedScale`, cheats), and the level of detail by distance (`r_lodscale`, a cheat) and
+  // shifted (`r_lodbias`, the menu's geometric detail). Read every frame.
+  float ambient_scale = 0.6f, directed_scale = 1, lod_scale = 5;
+  int32_t lod_bias = 0;
 };
 
 }  // namespace ge::classic

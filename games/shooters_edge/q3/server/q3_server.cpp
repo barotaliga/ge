@@ -7,6 +7,7 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
 
 #include "shooters_edge/q3/server/q3_server_internal.hpp"
 
@@ -389,7 +390,13 @@ void q3_give_back_bot_slot(Q3Server& s, int slot) {
 }
 
 void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info) {
+  const bool newcomer = slot >= 0 && slot < sh::kMaxClients && !s.clients[slot].active;
   seat(s, slot, name, false, true, info);
+  // A bot that joins a game under way on a machine that plays it too: every player's game loads
+  // the figures it put off (a pause now beats a newcomer drawn as another).
+  const Q3Level& level = s.game.level;
+  if (newcomer && s.map != nullptr && !s.game.set.dedicated && level.time - level.start_time > 1000)
+    q3_send(s.game, -1, "loaddefered");
 }
 
 gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd) {

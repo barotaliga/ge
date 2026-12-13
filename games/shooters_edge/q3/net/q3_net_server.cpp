@@ -396,6 +396,20 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
   const size_t first = invited ? 0 : size_t(std::clamp(end.config.private_clients, 0, 64));
   for (size_t i = first; i < end.slots.size() && index < 0; i++)
     if (end.slots[i].state == Q3SlotState::free && ((end.bots >> i) & 1u) == 0) index = int(i);
+  if (index < 0 && q3_this_machine(from)) {
+    // The window's own player is never left out by bots: with every seat past the reserved ones a
+    // bot's, the last one goes; with a person in any of them, the player is told why.
+    size_t bots = 0;
+    for (size_t i = first; i < end.slots.size(); i++)
+      bots += end.slots[i].state == Q3SlotState::free && ((end.bots >> i) & 1u) != 0 ? 1 : 0;
+    const int last = int(end.slots.size()) - 1;
+    if (bots == 0 || bots < end.slots.size() - first || !end.make_room || !end.make_room(last) ||
+        ((end.bots >> last) & 1u) != 0) {
+      refuse(end, from, "Server is full on local connect.");
+      return;
+    }
+    index = last;
+  }
   if (index < 0) {
     refuse(end, from, "Server is full.");
     return;

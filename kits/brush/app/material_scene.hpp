@@ -91,6 +91,13 @@ struct MaterialLook {
   // (MaterialOptions::detail_stages): both as the book is read.
   bool vertex_light = false;
   bool detail_stages = true;
+  // A model lit by the light grid takes its light from all round times `ambient_scale` and its
+  // one-sided light times `directed_scale` (grid_light.hpp).
+  float ambient_scale = 0.6f, directed_scale = 1;
+  // A model's level of detail: how fast it falls away with distance (`lod_scale`, at most 20),
+  // then `lod_bias` levels coarser (below 0 finer, never past the finest).
+  float lod_scale = 5;
+  int lod_bias = 0;
 };
 
 // One picture as the GPU holds it: RGBA8, level 0 first.

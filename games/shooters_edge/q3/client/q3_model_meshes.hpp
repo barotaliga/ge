@@ -138,9 +138,10 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid,
                   const brush::app::MaterialLook& look, const Q3ModelOnFrame& on);
 
 // The level of detail `eye` draws `model` at when it stands at `origin` on frame `frame`.
-// `fov_y`: the view's upright field of view, degrees.
+// `fov_y`: the view's upright field of view, degrees. `scale` and `bias`: MaterialLook's
+// `lod_scale` and `lod_bias`.
 int q3_detail_level(const content::Q3Model& model, int frame, const std::array<float, 3>& origin,
-                    const brush::app::SceneEye& eye, float fov_y);
+                    const brush::app::SceneEye& eye, float fov_y, float scale = 5, int bias = 0);
 
 struct Q3FigureLook {
   Q3ModelLook legs, torso, head;

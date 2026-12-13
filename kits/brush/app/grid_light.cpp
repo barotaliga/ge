@@ -13,7 +13,6 @@ namespace ge::brush::app {
 namespace {
 
 constexpr int kQuarter = 256;        // a quarter turn in the wave table's steps
-constexpr float kAllRound = 0.6f;    // what the light from all round counts
 constexpr float kNoGridLight = 150;  // both lights where a map stores none
 constexpr float kLeastLight = 32;    // added all round to everything
 constexpr float kLightAtReach = 16;  // a moving light's one-sided light at its own radius
@@ -93,7 +92,10 @@ bool grid_light(const LightGrid& grid, const MaterialLook& look, const float at[
       out->directed[k] *= up;
     }
   }
-  for (float& channel : out->ambient) channel *= kAllRound;
+  for (int k = 0; k < 3; ++k) {  // what each kind of light counts (MaterialLook)
+    out->ambient[k] *= look.ambient_scale;
+    out->directed[k] *= look.directed_scale;
+  }
   unit_into(way, out->toward);
   return true;
 }

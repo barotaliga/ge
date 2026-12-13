@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "render/bakes.hpp"
+
 namespace ge::render {
 
 const std::vector<uint8_t>& mark_atlas() {
@@ -16,10 +18,15 @@ const std::vector<uint8_t>& mark_atlas() {
   return kAtlas;
 }
 
-BeamSettings mark_beam_settings(uint32_t marks) {
+BeamSettings mark_beam_settings(uint32_t marks, bool atlas_later) {
   BeamSettings s;
   s.max_burn_verts = std::max(marks, 1u) * 240;  // a decal's slot (detail::make_pool's)
-  s.atlas = &mark_atlas();
+  if (atlas_later) {
+    s.atlas_later = &mark_atlas;
+    s.atlas_ready = &mark_atlas_baked;
+  } else {
+    s.atlas = &mark_atlas();
+  }
   s.atlas_width = kMarkAtlasPx * kMarkVariants;
   s.atlas_height = kMarkAtlasPx * detail::kDecalKinds;
   return s;

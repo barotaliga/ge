@@ -14,6 +14,7 @@
 
 #include "core/libm/libm.hpp"
 #include "core/parallel.hpp"
+#include "render/bakes.hpp"
 #include "render/clouds.wgsl.hpp"
 
 namespace ge::render {
@@ -323,12 +324,11 @@ void cloud_rows(const Clouds& clouds, float info[4], float rows[][4]) {
   }
 }
 
-CloudNoise create_cloud_noise(gpu::Device& device) {
-  CloudNoise c;
+namespace {
+
+// The column's noise in red, the billows in green, into `texture`.
+void write_cloud_noise(const wgpu::Queue& queue, const wgpu::Texture& texture) {
   const auto n = static_cast<uint32_t>(kN);
-  c.texture = make_texture(device, "clouds.noise", n, n, n, wgpu::TextureFormat::RG8Unorm,
-                           wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
-  // The column's noise in red, the billows in green.
   const std::vector<uint8_t>& col = cloud_noise();
   const std::vector<uint8_t>& bil = cloud_detail();
   std::vector<uint8_t> texels(col.size() * 2);
@@ -337,12 +337,24 @@ CloudNoise create_cloud_noise(gpu::Device& device) {
     texels[i * 2 + 1] = bil[i];
   }
   wgpu::TexelCopyTextureInfo dst{};
-  dst.texture = c.texture;
+  dst.texture = texture;
   wgpu::TexelCopyBufferLayout layout{};
   layout.bytesPerRow = n * 2;
   layout.rowsPerImage = n;
   const wgpu::Extent3D size{n, n, n};
-  device.queue.WriteTexture(&dst, texels.data(), texels.size(), &layout, &size);
+  queue.WriteTexture(&dst, texels.data(), texels.size(), &layout, &size);
+}
+
+}  // namespace
+
+CloudNoise create_cloud_noise(gpu::Device& device, bool fill_now) {
+  CloudNoise c;
+  const auto n = static_cast<uint32_t>(kN);
+  c.texture = make_texture(device, "clouds.noise", n, n, n, wgpu::TextureFormat::RG8Unorm,
+                           wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
+  c.queue = device.queue;
+  c.filled = fill_now;
+  if (fill_now) write_cloud_noise(c.queue, c.texture);
   c.view = c.texture.CreateView();
   wgpu::SamplerDescriptor sd{};
   sd.label = "render.linear_repeat";
@@ -350,6 +362,14 @@ CloudNoise create_cloud_noise(gpu::Device& device) {
   sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
   c.sampler = device.device.CreateSampler(&sd);
   return c;
+}
+
+bool fill_cloud_noise(CloudNoise& noise, bool wait) {
+  if (noise.filled) return true;
+  if (!wait && !cloud_noise_baked()) return false;
+  write_cloud_noise(noise.queue, noise.texture);
+  noise.filled = true;
+  return true;
 }
 
 namespace {
