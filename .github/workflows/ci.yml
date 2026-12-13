@@ -633,6 +633,41 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The browser build (the `web` preset: the hub's viewer and player, docs/hub.md § Watching in a
+  # browser): Emscripten's own compiler, libc++ and WebGPU headers, which no other row has. Nothing
+  # else builds it, so a missing include or a desktop-only GPU call broke it unseen. In the queue
+  # and on main, where the full matrix runs; Emscripten is cached with the other dependencies.
+  web:
+    needs: gates
+    if: needs.gates.outputs.code == 'true' && (needs.gates.outputs.compile == 'true' || needs.gates.outputs.matrix == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+      CCACHE_MAXSIZE: 500M
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-web-${{ hashFiles('tools/emsdk.sh', 'cmake/*.cmake') }}
+          restore-keys: deps-web-
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/ccache
+          key: ccache-web-${{ github.sha }}
+          restore-keys: ccache-web-
+      - run: sudo apt-get install -y ccache ninja-build
+      # Past a file that fails (-k 0): one round names every error, not the first alone.
+      - run: bash -c 'source "$(tools/emsdk.sh)/emsdk_env.sh" >/dev/null && cmake --preset web && cmake --build build/web -- -k 0'
+      - if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/ccache
+          key: ccache-web-${{ github.sha }}
+
   # clang-tidy's bug-finding checks (.clang-tidy), in parallel, over the files the change can
   # reach: each changed .cpp and each .cpp that includes a changed header (tools/lint.sh); a
   # change to the lint's rules lints them all. `make precheck` runs both before every push (the
@@ -741,7 +776,7 @@ jobs:
 
   # The one check the ruleset requires: every job above passed, or was skipped by the rules.
   required:
-    needs: [gates, gpl-audit, test, linux-gcc, clang-syntax, windows, lint, packaging]
+    needs: [gates, gpl-audit, test, linux-gcc, clang-syntax, windows, web, lint, packaging]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
