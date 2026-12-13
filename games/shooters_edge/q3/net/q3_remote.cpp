@@ -597,6 +597,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   for (std::string& line : std::exchange(end.notes, {})) said.push_back(std::move(line));
   std::string refused, dropped;
   bool gone = false;
+  bool banner = false;  // the game broke the link off itself: told between rows of stars
   for (Q3ClientEvent& e : end.events) {
     if (e.kind == Q3ClientEvent::Kind::refused) refused = e.text;
     if (e.kind == Q3ClientEvent::Kind::printed) {
@@ -609,6 +610,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     if (e.kind == Q3ClientEvent::Kind::dropped) {
       dropped = e.text;
       gone = true;
+      banner = e.broken;
     }
     if (e.kind == Q3ClientEvent::Kind::game_state) {
       const auto& strings = end.stream.game.strings;
@@ -654,6 +656,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         for (const std::string& name : q.fetching)
           if (std::find(q.fetched.begin(), q.fetched.end(), name) != q.fetched.end()) {
             dropped = "The server's " + name + " is not the one it sent";
+            banner = true;
             gone = true;
           }
         // One the server would not send is not asked for twice.
@@ -667,6 +670,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
           if (ge::vfs::find(*r.packs_from, level) == nullptr) {
             dropped = "The server plays " + q.loading + " out of " + q.fetching.front() +
                       ", which this game does not have. Set cl_allowdownload to 1 to fetch it.";
+            banner = true;
             gone = true;
           } else {
             std::string lacked;
@@ -691,6 +695,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       const std::string level = "maps/" + q.loading + ".bsp";
       if (r.packs_from == nullptr || ge::vfs::find(*r.packs_from, level) == nullptr) {
         dropped = "The server will not send " + name + ": " + e.text;
+        banner = true;
         gone = true;
         continue;
       }
@@ -715,6 +720,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         dropped = name;
         dropped += " came but was not kept: ";
         dropped += why;
+        banner = true;
         gone = true;
         continue;
       }
@@ -741,6 +747,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   if (!q.join->route_failed.empty()) {
     dropped = q.join->route_failed;
     gone = true;
+    banner = false;
   }
   if (q.join->failed) gone = true;
 
@@ -759,7 +766,13 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
                        r.server_name;
     const std::string& words = dropped.empty() ? refused : dropped;
     if (gone && !words.empty()) line += ": " + words;
-    if (news) said.push_back(line);
+    if (news && !(gone && banner)) said.push_back(line);
+  }
+  // As the game tells a link it broke off: the reason alone, between two rows of stars.
+  if (gone && banner) {
+    said.push_back("********************");
+    said.push_back("ERROR: " + dropped);
+    said.push_back("********************");
   }
   if (gone) {
     if (r.pure_files != nullptr) *r.pure_files = false;

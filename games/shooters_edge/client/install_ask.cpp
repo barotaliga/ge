@@ -1,10 +1,13 @@
 // The window asking for the install of the game fs_basegame names (install_ask.hpp).
 //
 // ge:summary The window asking for the played game's install folder and checking it is that game's
-// ge:keywords fs_basegame install-ask folder-chooser check_game_folder
+// ge:keywords fs_basegame install-ask folder-chooser check_game_folder folders-access
 // ge:skill platform shooter
 #include "shooters_edge/client/install_ask.hpp"
 
+#include <filesystem>
+
+#include "platform/folder_access.hpp"
 #include "platform/window.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 
@@ -48,6 +51,25 @@ bool answer_install(ge::platform::Window& window, InstallAsk& ask, std::string* 
   *folder = basedir;
   ask.game = nullptr;
   return true;
+}
+
+std::string picked_folders_store(const std::string& prefs) {
+  if (prefs.empty()) return {};
+  return (std::filesystem::path(prefs) / "folders.access").string();
+}
+
+std::string restore_picked_folders(const std::string& store) {
+  if (store.empty()) return {};
+  std::string why;
+  ge::platform::restore_folder_access(store, &why);
+  return why.empty() ? std::string() : "Game folders no longer open: " + why;
+}
+
+std::string keep_picked_folder(const std::string& folder, const std::string& store) {
+  if (folder.empty() || store.empty()) return {};
+  std::string why;
+  if (ge::platform::keep_folder_access(folder, store, &why)) return {};
+  return "The folder " + folder + " will have to be picked again next time: " + why;
 }
 
 }  // namespace shooters_edge::client

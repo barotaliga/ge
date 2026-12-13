@@ -131,6 +131,35 @@ TEST(a_name_of_another_protocols_recording_is_looked_for_under_the_games_own) {
   CHECK_MSG(error.find("Protocol") == std::string::npos, error);
 }
 
+// A bare name's search is told file by file, as the game tells it.
+TEST(a_demo_search_says_each_file_not_found_and_the_one_played) {
+  const cl::GameAdapter& a = cl::q3_adapter();
+  cl::SearchPath packs;
+  std::string error;
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"demos/four.dm_66", {1, 2, 3}}};
+  CHECK_MSG(
+      ge::classic::content::add_archive(packs, "pak6.pk3", ge::vfs::write_stored_zip(files), error),
+      error);
+  std::vector<std::string> lines;
+  a.demo_tries(a, packs, "four", lines);
+  CHECK(lines ==
+        std::vector<std::string>({"Not found: demos/four.dm_68", "Not found: demos/four.dm_67",
+                                  "Demo file: demos/four.dm_66"}));
+  lines.clear();
+  a.demo_tries(a, packs, "four.dm_48", lines);
+  CHECK(lines.size() == 4 && lines[0] == "Protocol 48 not supported for demos" &&
+        lines[3] == "Demo file: demos/four.dm_66");
+  lines.clear();
+  a.demo_tries(a, packs, "five", lines);
+  CHECK(lines.size() == 3 && lines[2] == "Not found: demos/five.dm_66");
+  // A name in the game's own protocol, or a path, is opened as named: no search to tell.
+  lines.clear();
+  a.demo_tries(a, packs, "four.dm_66", lines);
+  a.demo_tries(a, packs, "/tmp/four.dm_66", lines);
+  CHECK(lines.empty());
+}
+
 TEST(bytes_that_are_no_recording_are_refused_in_words) {
   const cl::GameAdapter& a = cl::q3_adapter();
   cl::Demo d;

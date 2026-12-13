@@ -312,6 +312,7 @@ bool timedemo_start(const SearchPath& files, const std::string& name, Timedemo& 
   t = Timedemo{};
   t.name = name;
   std::vector<uint8_t> bytes;
+  if (game.demo_tries != nullptr) game.demo_tries(game, files, name, t.tries);
   if (!game.find_demo(game, files, name, bytes, t.found, error)) return false;
   if (!game.open_demo(game, std::move(bytes), t.demo, error)) {
     error = t.found + ": " + error;

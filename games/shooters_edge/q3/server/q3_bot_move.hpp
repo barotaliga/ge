@@ -16,8 +16,11 @@
 // - **Blocked**: an entity in the way three units ahead, or one stood on outside any area with
 //   ways, is reported with the entity; standing on a mover that is not the way's, the mover's own
 //   way is taken.
-// - Left out: the grappling hook's way. No map of the game's has one and the default kinds a bot
-//   may use do not include it; a grapple way answers no action.
+// - **The grappling hook's way** (only when the bot may use it, `q3tfl::kGrapple`: `bot_grapple`):
+//   the bot walks to the way's start looking at its end, and once there and aimed (within two
+//   degrees) throws the hook, if the line to the end is clear; it holds fire while the hook flies
+//   or pulls, and lets go when it is pulled close to the end and gets no closer, or when the hook
+//   has been gone or stuck for 0.4 seconds; leaving that way lets the hook go.
 //
 // ge:summary Quake III Arena's bots moving to a goal: the next way, each kind's hands, blocked
 // ge:keywords q3 bot-move move-to-goal travel-types elevator func-bob rocket-jump avoid-spots
@@ -51,6 +54,8 @@ struct Q3BotLib {
   // The server's step, barrier and gravity, and the weapons of a weapon jump (from the settings).
   float step = 0, barrier = 0, gravity = 0;
   int32_t rocket_weapon = 0, bfg_weapon = 0;
+  // The grappling hook: its weapon, and the entity kind its thrown hook travels as.
+  int32_t grapple_weapon = 0, missile_kind = 0;
   ge::core::Rng rng = ge::core::make_rng(0x51b07);
   std::vector<Q3BotHands> hands;  // per client
 };
@@ -110,6 +115,9 @@ struct Q3BotMoveState {
   int32_t avoid_way = 0, avoid_tries = 0;
   float avoid_until = 0;
   std::vector<Q3BotAvoidSpot> spots;
+  // The hook on a grapple way: the flat distance to the way's end last frame, and the clock when
+  // the hook was last seen flying or pulling (0: not on such a way).
+  float grapple_distance = 0, grapple_seen = 0;
 };
 
 // The game's per-frame inputs (`flags`: only on ground, teleported, water jump, walk and grapple
