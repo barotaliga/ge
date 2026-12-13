@@ -32,7 +32,8 @@
 
 namespace ge::hub {
 
-class Stills;  // stills.hpp
+class Stills;       // stills.hpp
+struct RelayDemos;  // relay_demos.hpp
 
 constexpr size_t kMaxRequest = 8192;             // a request's head: more is refused (431)
 constexpr int64_t kRequestTimeoutUs = 10000000;  // a request not whole by then: closed
@@ -106,6 +107,7 @@ struct HttpServer {
   // hub's own relays: relays.hpp's `/relay/...`); false passes the path on. Unset: none.
   std::function<bool(std::string_view target, int64_t now_us, Answer& out)> own;
   bool relays = false;  // the cards offer Watch through the hub's own relays (pages.hpp's Site)
+  const RelayDemos* relay_demos = nullptr;  // the relays' recordings (relay_demos.hpp; null none)
 };
 
 // Listen on `bind`; false with `error` (the address, the OS's reason, the next action).

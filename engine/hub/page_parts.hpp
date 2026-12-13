@@ -18,6 +18,8 @@ namespace ge::hub {
 
 // The page's head (`refresh`: the meta refresh every kPageRefreshS) and the body's start.
 std::string head(const HubSpec& spec, const std::string& title, bool refresh);
+// ... refreshed every `every_s` seconds (0: never; a page that waits on a fetch).
+std::string head(const HubSpec& spec, const std::string& title, bool refresh, int every_s);
 // The nav bar, `on` the word of the page shown.
 std::string nav(const HubSpec& spec, const char* on);
 // The foot and the body's end.
