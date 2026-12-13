@@ -232,9 +232,13 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
       break;
     }
     case gc::kQ3EvPlayerTeleportIn:
-    case gc::kQ3EvPlayerTeleportOut:
-      live.push_back(born(Q3EffectKind::flash, ask, now_ms, kFlashMs));
+    case gc::kQ3EvPlayerTeleportOut: {
+      Q3LiveEffect flash = born(Q3EffectKind::flash, ask, now_ms, kFlashMs);
+      flash.shown.owner = ask.client;  // who arrived or left
+      flash.shown.number = ask.event == gc::kQ3EvPlayerTeleportIn ? 1 : 0;
+      live.push_back(flash);
       break;
+    }
     case gc::kQ3EvGibPlayer:
       live.push_back(born(Q3EffectKind::gibs, ask, now_ms, kGibsMs));
       break;

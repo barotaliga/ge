@@ -56,6 +56,10 @@ struct WarpWatch {
 // `began` (and kept in `w.live` until they end).
 void watch_warps(WarpWatch& w, std::span<const Body> now, double t, double dt,
                  std::vector<Warp>& began);
+// A warp a game says began (its own arrival or departure event) at `t`, as watch_warps starts
+// one: appended to `began` and kept in `w.live`.
+void start_warp(WarpWatch& w, int entity, const sh::Vec3f& at, bool arriving, double t,
+                std::vector<Warp>& began);
 // How whole the figure is at `t` through `warp`, 0..1.
 double warp_shown(const Warp& warp, double t);
 // The share `entity` arriving is shown at `t` (1: no arrival running).
