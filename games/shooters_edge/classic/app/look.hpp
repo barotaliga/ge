@@ -139,6 +139,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_blood_amount: how much a body bleeds under r_blood, 1 as drawn: the drops thrown, the
   // splashes and pools, the wounds' stains and runs and their drips; 0 none.
   double blood_amount = 1;
+  // r_blood_gibs: how much blood a body bursting into pieces throws under r_blood, 1 a body's own
+  // (about 2.5 litres), 2 four times it; 0 none beyond the classic pieces' trails.
+  double blood_gibs = 1;
   // The classic-enhance switches: each enhancement the modern look draws over the pack, on or off;
   // with r_enhance 0 every one reads off (`apply_enhance`), the switches' cvars keeping the
   // player's.

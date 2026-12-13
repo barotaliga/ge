@@ -9,6 +9,7 @@
 
 #include "brush/app/atlas_pages.hpp"
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_runs.wgsl.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -296,6 +297,30 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
       both);
   d.face_ids_blank = r::make_texture(device, "bsp.ids.blank", 1, 1, 1, kFaceIdFormat,
                                      wgpu::TextureUsage::TextureBinding);
+  if (soft_scene(
+          scene)) {  // the software look's runs (bsp_runs.wgsl): the numbers read, RG written
+    wgpu::BindGroupLayoutEntry entries[2]{};
+    entries[0].binding = 0;
+    entries[0].visibility = wgpu::ShaderStage::Compute;
+    entries[0].texture.sampleType = wgpu::TextureSampleType::UnfilterableFloat;
+    entries[0].texture.viewDimension = wgpu::TextureViewDimension::e2D;
+    entries[1].binding = 1;
+    entries[1].visibility = wgpu::ShaderStage::Compute;
+    entries[1].storageTexture.access = wgpu::StorageTextureAccess::WriteOnly;
+    entries[1].storageTexture.format = kFaceRunFormat;
+    entries[1].storageTexture.viewDimension = wgpu::TextureViewDimension::e2D;
+    wgpu::BindGroupLayoutDescriptor ld{};
+    ld.label = "bsp.ids.runs";
+    ld.entryCount = 2;
+    ld.entries = entries;
+    d.runs_layout = device.device.CreateBindGroupLayout(&ld);
+    wgpu::ComputePipelineDescriptor cd{};
+    cd.label = "bsp.ids.runs";
+    cd.layout = r::make_pipeline_layout(device, "bsp.ids.runs", {d.runs_layout});
+    cd.compute.module = gpu::create_shader(device, wgsl::bsp_runs, "bsp.ids.runs");
+    cd.compute.entryPoint = "cs_runs";
+    d.p_runs = pipelines.add_compute(device, cd);
+  }
   d.probe_blank = r::make_blank_cube(device, "bsp.probe.blank", d.probe_blank_view);
   d.probe_view = d.probe_blank_view;
   make_bsp_group(device, d);
@@ -453,10 +478,27 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
       device, "bsp.mask", targets.width, targets.height, 1, wgpu::TextureFormat::R8Unorm,
       wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
   d.mask_view = d.mask.CreateView();
-  d.face_ids =
-      r::make_texture(device, "bsp.ids", targets.width, targets.height, 1, kFaceIdFormat,
+  d.face_raw =
+      r::make_texture(device, "bsp.ids.raw", targets.width, targets.height, 1, kFaceIdFormat,
                       wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  d.face_raw_view = d.face_raw.CreateView();
+  d.face_ids =
+      r::make_texture(device, "bsp.ids", targets.width, targets.height, 1, kFaceRunFormat,
+                      wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding);
   d.face_ids_view = d.face_ids.CreateView();
+  if (d.runs_layout) {
+    wgpu::BindGroupEntry runs[2]{};
+    runs[0].binding = 0;
+    runs[0].textureView = d.face_raw_view;
+    runs[1].binding = 1;
+    runs[1].textureView = d.face_ids_view;
+    wgpu::BindGroupDescriptor gd{};
+    gd.label = "bsp.ids.runs";
+    gd.layout = d.runs_layout;
+    gd.entryCount = 2;
+    gd.entries = runs;
+    d.runs_group = device.device.CreateBindGroup(&gd);
+  }
   d.fix_group = r::make_group(device, "bsp.sky", d.fix_layout, {d.mask_view, d.uniform});
   d.scene_copy =
       r::make_texture(device, "bsp.scene", targets.width, targets.height, 1, r::kHdrFormat,

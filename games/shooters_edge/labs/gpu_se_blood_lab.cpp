@@ -17,6 +17,10 @@
 // and tilted down at the floor (the button off the picture): whether the wet pool still mirrors
 // what the screen no longer holds (r_reflections_probe, render/room_probe.hpp).
 //
+// `--burst=S` bursts him into pieces at S s, flung away from a blast on the shooter's side: the
+// blood a burst body throws (r_blood_gibs, client/world_fx_blood.cpp) on the wall, the ceiling and
+// the floor round him.
+//
 // Without `--game` (the smoke run) it is the CPU half alone: every blood kind of engine/detail's
 // decals, its colour, opacity, gloss and spread at ages through its life (deterministic).
 //
@@ -25,6 +29,7 @@
 // ge:keywords r_blood_reflect blood-pool blood-drip time-lapse wound exit-wound boot-print
 // ge:keywords blood-on-body by-weapon blood-cost decal-cost gpu-span
 // ge:keywords r_reflections_probe room-probe button-reflection reflection-off-screen
+// ge:keywords gib-blood r_blood_gibs burst gibs
 // ge:skill render shooter labs
 // ge:test tests/detail_decals_test.cpp
 #include <algorithm>
@@ -359,9 +364,18 @@ void run(gl::Lab& lab) {
   ge::console::Console con;
   shooters_edge::look::add_picture_cvars(con, look);
   con.execute(lab.cvars());
+  // The pieces a burst throws: the baseline mod precaches no gibs, so the draw gets them added.
+  std::vector<std::string> models = l.server->models;
+  static const char* const kGibs[][2] = {
+      {"progs/gib1.mdl", "models/objects/gibs/sm_meat/tris.md2"},
+      {"progs/gib2.mdl", "models/objects/gibs/arm/tris.md2"},
+      {"progs/gib3.mdl", "models/objects/gibs/leg/tris.md2"},
+      {"progs/h_player.mdl", "models/objects/gibs/head2/tris.md2"}};
+  if (lab.arg_num("burst") > 0)
+    for (const auto& gib : kGibs) models.emplace_back(gib[lab.arg("classic") == "q2" ? 1 : 0]);
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
-                            error, {l.server->models, {}, {}}, adapter);
+                            error, {models, {}, {}}, adapter);
   if (!world) {
     lab.fail("se-blood: " + error, "Read the gpu: lines above. Skill: render.");
     return;
@@ -434,6 +448,7 @@ void run(gl::Lab& lab) {
   const bool q2 = lab.arg("classic") == "q2";
   std::vector<cl::Effect> effects;
   cl::FxState fx_state;
+  cl::read_fx_palette(files, fx_state.palette);  // the pieces' trails take their reds from it
   cl::FxFrame fx;
   const auto pose_of = [](const Eye& e) {
     ge::camera::Pose p;
@@ -468,6 +483,21 @@ void run(gl::Lab& lab) {
       {"weapon", weapon}};
   const int frames_timed = std::clamp(static_cast<int>(lab.arg_num("time")), 0, 2000);
   size_t next = 0;
+  // `--burst=S`: at S s the body bursts into pieces (a rocket from the shooter's side), its gibs
+  // and head flung apart as the game throws them (sideways up to 200 units a second, up 200 to
+  // 300, pushed on away from the blast), falling to the floor (r_blood_gibs paints their blood).
+  const double burst_s = lab.arg_num("burst");
+  struct Piece {
+    cl::Placed m;
+    float v[3];
+  };
+  std::vector<Piece> pieces;
+  const auto model_of = [&](std::string_view a, std::string_view b) {
+    const auto& names = models;
+    for (size_t i = 1; i < names.size(); ++i)
+      if (names[i] == a || names[i] == b) return static_cast<int>(i);
+    return 0;
+  };
   while (next < moments.size()) {
     t += kDt;
     // The fight: a hit every kHitEvery s, on the chest or the belly, one to three pellets.
@@ -481,6 +511,39 @@ void run(gl::Lab& lab) {
               spot.body[2] + static_cast<float>(ge::core::range(rng, -12, 14))};
       effects.push_back(e);
       next_hit += kHitEvery;
+    }
+    if (burst_s > 0 && pieces.empty() && t >= burst_s) {
+      if (bleeding) scene.models.erase(scene.models.begin());
+      for (int i = 0; i < 5; ++i) {
+        Piece p;
+        p.m.entity = 200 + i;
+        p.m.modelindex = model_of(kGibs[std::min(i, 3)][0], kGibs[std::min(i, 3)][1]);
+        p.m.bleeds = true;  // its gib bit: it bleeds whatever its file says
+        p.m.origin = {spot.body[0], spot.body[1], spot.body[2]};
+        p.v[0] = static_cast<float>(ge::core::range(rng, -150, 150)) - face[0] * 60;
+        p.v[1] = static_cast<float>(ge::core::range(rng, -150, 150)) - face[1] * 60;
+        p.v[2] = static_cast<float>(ge::core::range(rng, 220, 320));
+        if (p.m.modelindex > 0) pieces.push_back(p);
+      }
+      if (pieces.empty()) {
+        lab.fail("se-blood: the game's files hold no gib model to burst into",
+                 "Pass a --game whose packs hold the gibs (the full game or the shareware pack). "
+                 "Skill: shooter.");
+        return;
+      }
+      for (const Piece& p : pieces) scene.models.push_back(p.m);
+    }
+    for (Piece& p : pieces) {  // falling until it lies on the floor
+      p.v[2] -= static_cast<float>(800 * kDt);
+      const auto step = static_cast<float>(kDt);
+      p.m.origin = {p.m.origin.x + p.v[0] * step, p.m.origin.y + p.v[1] * step,
+                    p.m.origin.z + p.v[2] * step};
+      if (p.m.origin.z < spot.body[2] - 20) {
+        p.m.origin.z = spot.body[2] - 20;
+        p.v[0] = p.v[1] = p.v[2] = 0;
+      }
+      for (cl::Placed& m : scene.models)
+        if (m.entity == p.m.entity) m.origin = p.m.origin;
     }
     // Walking off out of the pool, his run's frames playing.
     if (walk_s > 0 && t >= walk_s && t < walk_s + kWalkS && bleeding) {
@@ -625,6 +688,9 @@ const gl::LabSpec kSpec{
         {"moments", "0.4,4,10,16,22,45,100", "with --game: the pictures, s from the first hit"},
         {"weapon", "pellet", "with --game: the blow (pellet, nail: through him, axe)"},
         {"walk", "17", "with --game: s at which he walks off out of the pool (0: he stays)"},
+        {"burst", "0",
+         "with --game: s at which he bursts into pieces, their blood by r_blood_gibs (0: never; "
+         "pass --fight=0 --walk=0 to see the burst's blood alone)"},
         {"width", "960", "with --game: the frame's width, px"},
         {"height", "540", "with --game: the frame's height, px"},
         {"time", "0",

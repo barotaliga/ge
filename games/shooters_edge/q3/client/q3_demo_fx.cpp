@@ -43,7 +43,16 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     fx.game_taken_ms = std::numeric_limits<int32_t>::min();
   int32_t newest = fx.game_taken_ms;
   for (const Q3SceneEffect& e : scene.effects) {
-    if (e.kind != Q3EffectKind::burst || e.born_ms <= fx.game_taken_ms) continue;
+    if (e.born_ms <= fx.game_taken_ms) continue;
+    if (e.kind == Q3EffectKind::blood) {  // a body struck
+      Effect blood;
+      blood.kind = EffectKind::blood;
+      blood.at = e.at;
+      fx.effects.push_back(blood);
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
+    if (e.kind != Q3EffectKind::burst) continue;
     if (e.ball && q3_shared_shot(e.weapon)) {
       fx.explosions.push_back(e.at);
     } else if (!e.ball && q3_shared_hit(e.weapon)) {  // a bullet's hit on a wall

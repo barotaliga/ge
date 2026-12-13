@@ -2143,6 +2143,13 @@ The resolve is our own compact pass, written for this pass table. If it falls sh
 the look, the open FSR 2 algorithm (MIT licence) is the reference to port, measured
 against ours in the lab.
 
+**MetalFX on Apple GPUs** (M105f, `render/metalfx.hpp`) takes the resolve's place where the
+GPU has MetalFX's temporal scaler. It runs on the Metal side device, between two submits of
+the frame. The first copies the colour into a shared IOSurface and packs the depth (as the
+four bytes of its float, since an IOSurface holds no depth format) and the motion beside it.
+MetalFX then scales, and the second submit's post pass reads its output. Everywhere else the
+resolve stays.
+
 **As built (M7c)** (`render/taa.hpp`): the jitter is the Halton (2, 3) cycle, centred, of
 8 points at full size and `ceil(8 / scale²)` (at most 32) below it, applied to the projection
 as a sub-pixel shift (`fill_uniforms`'s `jitter_px`). The resolve is one compute pass at the
