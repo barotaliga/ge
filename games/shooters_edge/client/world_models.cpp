@@ -35,9 +35,12 @@
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
+#include "shooters_edge/client/power_shells.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#endif
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/search.hpp"
 
@@ -84,17 +87,17 @@ constexpr float kQ2Reach = 8192;
 
 constexpr float kHologramShellUnits = 0.5f;  // an item hologram's shell out from its faces
 
-// Quake II's shell over the plain draw `plain` (q2_look.hpp): the same model, pose and
+// A power's shell over the plain draw `plain` (power_shells.hpp): the same model, pose and
 // motion, pushed out along its normals, one flat colour, see-through; its colour pulses with the
 // glow.
-void add_shell(WorldModels& m, const Placed& p, const ge::classic::PowerLook& look,
-               const gr::MorphDraw& plain, double t) {
+void add_shell(WorldModels& m, const Placed& p, const PowerLook& look, const gr::MorphDraw& plain,
+               double t) {
   if (m.morph_draws.size() >= gr::kMaxMorphDraws) return;
   gr::MorphDraw shell = plain;
-  shell.shell_push = float(ge::classic::kSqShellPushUnits * br::kUnitM) * p.scale;
+  shell.shell_push = float(kShellPushUnits * br::kUnitM) * p.scale;
   for (int c = 0; c < 3; c++) shell.shell[c] = look.shell_rgb[c];
-  if (look.pulse) ge::classic::q2_pulse(shell.shell, t);
-  shell.alpha = ge::classic::kSqShellAlpha;
+  if (look.pulse) power_pulse(shell.shell, t);
+  shell.alpha = kShellAlpha;
   shell.burn = {};
   shell.blood = {};
   m.morph_draws.push_back(shell);
@@ -395,20 +398,24 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       frames_of(k, p, at, frame_a, frame_b, blend);
     }
     for (int c = 0; c < 3; c++) g.now.position[c] = w[c];
+#if SE_BUILT_Q2
     if (p.bobs && !in_place.items_still)
       g.now.position[1] += float(ge::classic::q2_bob_units(t) * br::kUnitM);
+#endif
     float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
     const bool turns = p.turns || (p.turns_as_q2 && k.q2_turns);
     if (k.spin || turns) ang[1] = float(std::fmod(t * kSpinDegPerS, 360.0));
     if (turns) ang[0] = ang[2] = 0;  // yaw only
     if (in_place.roll_hack && p.entity > 0 && p.entity <= sh::kMaxClients &&
         p.entity != in_place.self)
-      ang[2] = -ang[2];          // cl_rollhack: another player's lean the other way
+      ang[2] = -ang[2];  // cl_rollhack: another player's lean the other way
+#if SE_BUILT_Q2
     if (p.spinning && !turns) {  // upside down, its own yaw turned on 500 degrees a second
       ang[0] = 0;
       ang[2] = 180;
       ang[1] = float(std::fmod(t * ge::classic::kSqSpinDegPerS + p.angles.y, 360.0));
     }
+#endif
     models::rotation_of(ang, k.is == ModelKind::Is::alias && m.alias_pitch_up, g.now.rotation);
     g.now.frame_a = frame_a;
     g.now.frame_b = frame_b;
@@ -563,16 +570,15 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     }
     g.smooth = smooth;
     g.light_in_white = true;
-    ge::classic::PowerIn power_in{.q2 = q2,
-                                  .player = p.entity > 0 && p.entity <= sh::kMaxClients,
-                                  .effects = static_cast<uint32_t>(p.effects),
-                                  .model_flags = k.flags,
-                                  .shell = p.shell,
-                                  .pulse = p.pulse};
+    PowerIn power_in{.q2 = q2,
+                     .player = p.entity > 0 && p.entity <= sh::kMaxClients,
+                     .effects = static_cast<uint32_t>(p.effects),
+                     .model_flags = k.flags,
+                     .shell = p.shell,
+                     .pulse = p.pulse};
     for (int c = 0; c < 3; c++) power_in.shell_rgb[c] = p.shell_rgb[c];
-    const ge::classic::PowerLook power =
-        ge::classic::power_look(power_in, in_place.power_shells, in_place.item_pulse);
-    if (power.pulse && !power.shell) ge::classic::q2_pulse(g.ambient, t);  // an item's glow
+    const PowerLook power = power_look(power_in, in_place.power_shells, in_place.item_pulse);
+    if (power.pulse && !power.shell) power_pulse(g.ambient, t);  // an item's glow
     if (p.holo_blue > 0) hologram_light(g, p.holo_blue);
     if (!p.shell_only) m.morph_draws.push_back(g);
     if (in_place.shadows > 0 && !p.shell_only) add_shadow(m, p, k, lit, in_place.shadows, !q2, g);
