@@ -6,8 +6,10 @@
 // (the texel the point falls in) or smooth (the four nearest, each resolved, blended).
 // A WARPED draw (MorphWarp: shown under 1) dissolves by render/wgsl/warp.wgsl's field, the band at
 // its cut turned to ash, pinched and shimmering as its knobs say. A SEE-THROUGH draw (MorphDraw's
-// alpha under 1, `shade_dir.w` the share left out) drops that share of its pixels by a 4x4
-// ordered pattern shifted every frame (`see_through_gone`), which the temporal resolve blends.
+// alpha under 1) is one of two: DITHERED (`shade_dir.w` over 0, the share left out) drops that
+// share of its pixels by a 4x4 ordered pattern shifted every frame (`see_through_gone`), which
+// the temporal resolve blends; BLENDED (`shade_dir.w` under 0, its alpha negated) writes its
+// alpha for the blend pipeline, which lays it over what is behind it (MorphSeeThrough).
 // A SHELL (MorphDraw::shell_push, `skin.z` set) is the model pushed out along its normals and one
 // flat colour, no skin and no light. A SHADOW (MorphDraw::flat, `flat.w` 1) is a shell squashed
 // onto a level floor, each point moved across by the lean for its height above the floor.
@@ -32,7 +34,7 @@ struct Draw {
   info: vec4u,    // model, tint row A, tint row B, 1 if smooth
   ambient: vec4f,
   shade: vec4f,  // w: the share a face turned away loses
-  shade_dir: vec4f,
+  shade_dir: vec4f,  // w: over 0 the share the dither leaves out, under 0 the alpha negated
   warp: Warp,  // render/wgsl/warp.wgsl (MorphWarp)
   burn: vec4f,  // charred, embers, etched, seed (MorphBurn)
   // x: the model whose skin it wears (MorphDraw::skin); y: its slot + 1 (0: none); z: a shell's
@@ -42,6 +44,11 @@ struct Draw {
   // m above it
   flat: vec4f,
   blood: array<vec4f, 12>,  // MorphBlood: a wound two: at (rest frame, m), size; run, wet, seed
+}
+
+// The alpha a blended draw is laid over at (1: a solid or dithered draw).
+fn blend_alpha(d: Draw) -> f32 {
+  return select(1.0, -d.shade_dir.w, d.shade_dir.w < 0.0);
 }
 
 fn is_shell(d: Draw) -> bool {
@@ -321,7 +328,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   if (is_shell(d)) {  // one flat colour in the scene's white, whatever the light
     var shell: FragmentOut;
     let c = shell_colour(d) * white_luminance();
-    shell.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(in.rel)), 1.0);
+    shell.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(in.rel)), blend_alpha(d));
     shell.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), 0.0, 0.0);
     return shell;
   }
@@ -360,7 +367,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   c = warp_shade(d.warp, c, burn);
   let gone = 1.0 - clamp(d.warp.a.x, 0.0, 1.0);
   var out: FragmentOut;
-  out.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(in.rel)), 1.0);
+  out.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(in.rel)), blend_alpha(d));
   let reactive = select(0.0, 1.0, gone > 0.0);
   out.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), reactive, 0.0);
   return out;

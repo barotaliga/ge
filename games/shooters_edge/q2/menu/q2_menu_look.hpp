@@ -20,6 +20,7 @@
 // - PLAYER SETUP's skin icon at its own pixels left of the column level with the figure's view,
 //   and in the software look the renderer's fill (palette colour 2) behind the figure; START
 //   SERVER's map by its title with the file's name in capitals under it (q2_menu_fill.cpp);
+// - the root a plate a row on its plates (q2_classic_root.cpp, below);
 // - every page over the game faded, dithered in the software renderer's look (a pixel in four
 //   left), and the window's foot an 8 px black band, the bar a status line would stand on.
 //
@@ -46,6 +47,14 @@ namespace shooters_edge::menu {
 const OwnLook& q2_look();
 // The pages' own places in the classic look, the hook its look hands the menu.
 const ClassicPages& q2_classic_pages();
+// The root on Quake II's plates (q2_classic_root.cpp): a plate a row at x 84, 32 px apart (closer
+// when they would not fit) and centred on the 240 px screen, the plaque and the logo down the left
+// at x 16, the lit plate (`_sel`) on the focused row with the spinning cursor (fifteen frames, ten
+// a second) left of it at x 58; a row with no plate of its own (SELECT GAME, DEMOS, HELP) built
+// from the others' letters.
+ClassicLayout q2_root_layout(const ge::ui::Menu& menu, const ClassicArt& art, int width,
+                             int height);
+void draw_q2_root(const ClassicPen& pen, const ge::ui::Page& page, double t);
 
 // What the pages show beside their rows, from the game's files and settings (q2_menu_fill.cpp,
 // `MenuTable::fill`): START SERVER's map title (the map row's `hint`) and whole host name, PLAYER

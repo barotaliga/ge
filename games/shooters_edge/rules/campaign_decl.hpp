@@ -103,7 +103,11 @@ namespace shooters_edge::server::rules::campaign {
   X(coop_taken, kTypeFloat)
 
 // QUAKE II'S MONSTERS the campaign runs (classic remix, campaign_q2.hpp): each kind's
-// spawn by its class name, then the rules they share (campaign_q2_kinds.cpp).
+// spawn by its class name, then the rules they share (campaign_q2_kinds.cpp). None in a build
+// without Quake II (SE_BUILT_Q2): its monsters are never spawned there.
+#if !SE_BUILT_Q2
+#define SE_CAMPAIGN_Q2_FUNCTIONS(X)
+#else
 #define SE_CAMPAIGN_Q2_FUNCTIONS(X)                   \
   X(monster_soldier_light, "monster_soldier_light")   \
   X(monster_soldier, "monster_soldier")               \
@@ -135,8 +139,8 @@ namespace shooters_edge::server::rules::campaign {
   X(sq_medic_check, "sq_medic_check")                 \
   X(sq_check, "sq_check")                             \
   X(sq_duck, "sq_duck")                               \
-  X(sq_run_shoot, "sq_run_shoot")                     \
-  X(corpse_hit, "corpse_hit")
+  X(sq_run_shoot, "sq_run_shoot")
+#endif
 
 // THE CAMPAIGN'S OWN FUNCTIONS by name: the hooks, the map's things, every think, touch, use and
 // `th_` a rule stores (the C++ `main_hook` is the program's `main`). `use_targets` is shared but
@@ -285,6 +289,7 @@ namespace shooters_edge::server::rules::campaign {
   X(oldone_sway, "oldone_sway")                       \
   X(monster_oldone, "monster_oldone")                 \
   SE_CAMPAIGN_Q2_FUNCTIONS(X)                         \
+  X(corpse_hit, "corpse_hit")                         \
   X(coop_plat_rise, "coop_plat_rise")
 
 // THE RULES called by name WITH ARGUMENTS (the tests' and the tools' blows), after the list above:

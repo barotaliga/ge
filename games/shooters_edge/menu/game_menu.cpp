@@ -268,6 +268,12 @@ void GameMenu::start_pack(std::string_view folder) {
   cue(ui::MenuCue::enter);
 }
 
+void GameMenu::show_setup(Host& host, std::string note) {
+  show(host);
+  show_games();
+  games_.set_note(std::move(note));
+}
+
 void GameMenu::show_games() {
   cue(ui::MenuCue::enter);
   in_games_ = true;

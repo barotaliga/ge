@@ -110,6 +110,32 @@ TEST(plus_binds_run_both_edges_once) {
   CHECK(c.output().empty());
 }
 
+TEST(a_button_keeps_the_true_length_of_a_tap_shorter_than_a_frame) {
+  Console c;
+  Button& fwd = c.add_button("forward", "walk forward while held");
+  c.execute("bind w +forward; bind uparrow +forward");
+  // A 3 ms tap, both edges inside one frame: the key's own times, not when the frame ran them.
+  c.key("w", true, BindMode::game, 1'000'000'000);
+  c.key("w", false, BindMode::game, 1'003'000'000);
+  c.run();
+  CHECK(fwd.held == 0 && fwd.pressed && fwd.down_at_ns == 1'000'000'000);
+  CHECK(fwd.take_held_ns(1'016'000'000) == 3'000'000);
+  CHECK(fwd.take_held_ns(1'032'000'000) == 0);  // taken: reset
+  // Held across takes: each take counts to its own now; a second key holding it keeps the start.
+  c.key("w", true, BindMode::game, 1'040'000'000);
+  c.key("uparrow", true, BindMode::game, 1'045'000'000);
+  c.run();
+  CHECK(fwd.held == 2 && fwd.down_at_ns == 1'040'000'000);
+  CHECK(fwd.take_held_ms(1'048'000'000) == 8.0);
+  c.key("w", false, BindMode::game, 1'050'000'000);
+  c.key("uparrow", false, BindMode::game, 1'052'000'000);
+  c.run();
+  CHECK(fwd.held == 0 && fwd.take_held_ns(1'064'000'000) == 4'000'000);
+  // Run by hand (no key word): the edge is now.
+  c.execute("+forward");
+  CHECK(fwd.down_at_ns > 0 && fwd.down_at_ns <= steady_now_ns());
+}
+
 TEST(setting_a_scaled_synonym_says_what_it_set_in_ours) {
   Console c;
   c.cvars().add({.name = "host_framerate", .fallback = "0"});

@@ -8,7 +8,9 @@
 // ge:skill net testing
 #include "net/tcp_socket.hpp"
 
+#include <chrono>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
@@ -117,16 +119,23 @@ TEST(tcp_flush_sends_what_is_queued_or_gives_up_at_its_deadline) {
   CHECK(tcp_flush({&s}, 5));
   CHECK(s.sent == bytes.size());
   CHECK(tcp_settle(s, c) && c.received == bytes.size());
-  // The client reads nothing: queued until the OS's buffers are full, a flush gives up.
+  // The client reads nothing: the backlog is kept full until the OS takes no more. The stall is
+  // read off the bytes the OS accepted, not off one chunk left over, since a send buffer the OS
+  // grows on its own (macOS tunes both ends' while the stream runs) can swallow a whole chunk;
+  // once nothing moves for a while, both buffers are at their ceiling and a flush cannot drain.
   c.read_budget = 0;
-  std::vector<uint8_t> chunk(kStreamBacklog / 2, 1);
+  std::vector<uint8_t> chunk(kStreamBacklog / 8, 1);
   bool full = false;
-  for (int i = 0; i < 4096 && !full; i++) {
-    tcp_send_bytes(s, chunk.data(), chunk.size());
+  int still = 0;
+  for (int i = 0; i < 20000 && !full; i++) {
+    while (tcp_send_bytes(s, chunk.data(), chunk.size())) {
+    }
+    const uint64_t before = s.sent;
     tcp_pump(s);
-    // A whole chunk left unsent: one that a send buffer the OS grows on its own (macOS tunes
-    // it while the stream runs) does not take within the flush's 50 ms.
-    full = s.out.size() - s.out_head >= chunk.size();
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    tcp_pump(s);
+    still = s.sent == before ? still + 1 : 0;
+    full = still >= 50 && s.out.size() - s.out_head >= chunk.size();
   }
   CHECK(full);
   CHECK(!tcp_flush({&s}, 0.05));

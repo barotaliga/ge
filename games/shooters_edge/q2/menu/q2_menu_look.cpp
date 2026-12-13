@@ -476,6 +476,14 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
   const bool credits = page.id == "credits", setup = page.id == "setup";
   const bool book = page.id == "addresses" || page.id == "moreaddresses", serve = page.id == "host";
   const ui::Image* quit = page.id == "quit" ? art.find("quit") : nullptr;
+  if (page.id == "main" && art.plates()) {  // the root: a plate a row (q2_classic_root.cpp)
+    const ClassicLayout l = q2_root_layout(menu, art, f.width, f.height);
+    dl.rect({0, 0, static_cast<float>(dl.width()), static_cast<float>(dl.height())},
+            ui::hex(0x000000, 0.6f));
+    draw_q2_root(ClassicPen{dl, art, l}, page, f.t);
+    if (hits != nullptr) *hits = l.items;
+    return true;
+  }
   if ((p == nullptr && !credits && !setup && !book && !serve && quit == nullptr) ||
       art.glyphs.empty())
     return false;

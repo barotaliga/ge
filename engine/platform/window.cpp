@@ -234,6 +234,17 @@ bool relative_mouse(const Window& window) {
   return SDL_GetWindowRelativeMouseMode(window.impl_->window);
 }
 
+bool set_pointer_shown(Window& window, bool shown) {
+  if (window.impl_ == nullptr || window.impl_->window == nullptr) return false;
+  // The pointer's visibility is one setting for the whole program in SDL; a game has one window.
+  return shown ? SDL_ShowCursor() : SDL_HideCursor();
+}
+
+bool pointer_shown(const Window& window) {
+  if (window.impl_ == nullptr || window.impl_->window == nullptr) return false;
+  return SDL_CursorVisible();
+}
+
 std::string clipboard_text() {
   char* text = SDL_GetClipboardText();  // "" (never null) when it holds no text
   std::string out = text != nullptr ? text : "";
@@ -241,10 +252,14 @@ std::string clipboard_text() {
   return out;
 }
 
-void set_clipboard_text(const std::string& text) {
-  if (!SDL_SetClipboardText(text.c_str()))
+bool set_clipboard_text(std::string_view text) {
+  if (SDL_WasInit(SDL_INIT_VIDEO) == 0) return false;  // no window owns a clipboard here
+  if (!SDL_SetClipboardText(std::string(text).c_str())) {
     out::warn(std::string("platform: the text was not put on the clipboard (") + SDL_GetError() +
               "); skill: platform.");
+    return false;
+  }
+  return true;
 }
 
 namespace {
