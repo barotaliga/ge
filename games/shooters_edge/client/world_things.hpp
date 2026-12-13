@@ -63,6 +63,21 @@ struct ThingsRead {
   std::span<const std::string> models;
 };
 
+// The muzzle of the weapon a game draws in the viewer's own hands, as its last frame drew it
+// (map units), for the shared muzzle fire (world_fx.hpp's own_muzzle_fx) to burn on in place of
+// the game's own flash. `held` false: no gun drawn, or the game's own flash drawn instead.
+struct ThingsMuzzle {
+  bool held = false;
+  int weapon = -1;  // the game's weapon number
+  // The shot it is drawn after: its moment on the game's clock (0: none yet), and its age then in
+  // ms; a new shot is a new moment seen young.
+  int32_t shot = 0;
+  int32_t fired_ms = -1;
+  float at[3] = {0, 0, 0};
+  float dir[3] = {1, 0, 0};  // along the barrel
+  float up[3] = {0, 0, 1};
+};
+
 // One frame's view of them.
 struct ThingsFrame {
   const FxFrame* fx = nullptr;  // the frame's own scene is read off it
@@ -115,6 +130,9 @@ class WorldThings {
   // size in bytes (0 unknown) and a note. A game with none lists nothing.
   virtual void list_models(std::vector<ThingRow>& out) const { (void)out; }
   virtual void list_skins(std::vector<ThingRow>& out) const { (void)out; }
+  // The viewer's own gun's muzzle as the last frame drew it; a game that draws no gun of its own
+  // has none.
+  virtual ThingsMuzzle own_muzzle() const { return {}; }
 };
 
 }  // namespace shooters_edge::client

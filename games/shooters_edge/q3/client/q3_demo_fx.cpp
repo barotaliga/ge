@@ -12,6 +12,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
 
 namespace shooters_edge::client {
 
@@ -32,7 +33,30 @@ bool q3_shared_shot(int32_t weapon) {
          weapon == gc::kQ3ProxLauncher;
 }
 
+std::span<const std::string_view> q3_hand_fires() {
+  // The base game's guns, then Team Arena's (nailgun, proximity launcher, chain gun).
+  static constexpr std::string_view kFires[gc::kQ3TeamArenaWeaponCount] = {
+      "", "", "v_machn", "v_shotg", "v_launch", "v_rocket", "",
+      "", "", "",        "",        "v_nail",   "v_launch", "v_chain"};
+  return kFires;
+}
+
+bool q3_shared_muzzle(int32_t weapon) {
+  return weapon >= 0 && weapon < gc::kQ3TeamArenaWeaponCount &&
+         !q3_hand_fires()[size_t(weapon)].empty();
+}
+
 void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
+  // The players for the warps (a corpse is a body of its own, past the clients' numbers).
+  fx.game_figures_on = true;
+  fx.game_figures.clear();
+  fx.game_own = 0;
+  fx.game_warps.clear();
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if (fig.entity < 0 || fig.entity >= gc::kQ3MaxClients) continue;
+    fx.game_figures.push_back({fig.entity + 1, fig.origin, fig.pose.view[1], !fig.pose.dead});
+    if (fig.own) fx.game_own = fig.entity + 1;
+  }
   for (const Q3SceneShot& shot : scene.shots) {
     if (shot.hook || !q3_shared_shot(shot.weapon)) continue;
     Missile m;
@@ -56,6 +80,11 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       blood.kind = EffectKind::blood;
       blood.at = e.at;
       fx.effects.push_back(blood);
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
+    if (e.kind == Q3EffectKind::flash && e.owner >= 0) {  // a player arrived or left
+      fx.game_warps.push_back({e.owner + 1, e.at, 0, e.number != 0});
       newest = std::max(newest, e.born_ms);
       continue;
     }

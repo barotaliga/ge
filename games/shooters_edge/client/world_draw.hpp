@@ -51,6 +51,7 @@ class Synth;
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/draw.hpp"
@@ -142,6 +143,9 @@ bool look_stale(const WorldDraw* w, bool loading, bool loading_too = false);
 // window makes the world again with the match's figures when the moment suits (the viewer down,
 // the scores up, the next map).
 bool world_wants_figures(const WorldDraw& w);
+// The muzzle of the gun a game draws in the viewer's own hands, as its last frame drew it
+// (world_things.hpp); none for a game that draws no gun of its own, or with no world.
+ThingsMuzzle world_own_muzzle(const WorldDraw* w);
 
 // One frame of `dt` s from `view` (its eye and look set; the sky is the map's own) with this
 // frame's effects `fx` and its models (`fx.models`) and the weapon in hand `held` (null: none),

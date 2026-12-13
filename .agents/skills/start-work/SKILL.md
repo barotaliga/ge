@@ -65,6 +65,10 @@ checkout); `porting/map.md` says which reference
 modules are already ported. Read the lessons of each skill you loaded before the first edit (the
 `skill-reflection` skill, OPEN).
 
+Then decide each piece's rung with the `layering` skill's checklist (engine, genre, kit, the
+classic layer, the shell, a game module) before the first edit: a piece that sits too high is
+written again by the next game.
+
 ## 6. The build works before you touch it
 
 ```sh

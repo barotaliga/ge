@@ -308,21 +308,13 @@ void encode_particles_sim(const Particles& ps, const gpu::PipelineSet& pipelines
 void encode_particles(const Particles& ps, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                       wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                       const wgpu::BindGroup& frame) {
-  wgpu::RenderPassColorAttachment colours[2]{};
-  colours[0].view = targets.hdr_view;
-  colours[1].view = targets.motion_view;
-  for (auto& c : colours) {
-    c.loadOp = wgpu::LoadOp::Load;
-    c.storeOp = wgpu::StoreOp::Store;
-  }
-  wgpu::RenderPassDepthStencilAttachment depth{};
-  depth.view = targets.depth_view;
-  depth.depthReadOnly = true;
-  wgpu::RenderPassDescriptor desc{};
-  desc.colorAttachmentCount = 2;
-  desc.colorAttachments = colours;
-  desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "particles");
+  wgpu::RenderPassEncoder pass = open_over_pass(rec, encoder, targets, "particles", false);
+  draw_particles(ps, pipelines, rec, pass, frame);
+  pass.End();
+}
+
+void draw_particles(const Particles& ps, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                    wgpu::RenderPassEncoder& pass, const wgpu::BindGroup& frame) {
   pass.SetPipeline(pipelines.render(ps.p_draw));
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, ps.light_group);
@@ -330,7 +322,6 @@ void encode_particles(const Particles& ps, const gpu::PipelineSet& pipelines, Fr
   pass.SetBindGroup(3, ps.shadows);
   pass.Draw(6, ps.settings.capacity);
   ++rec.current().draws;
-  pass.End();
 }
 
 std::vector<Particle> read_particles(gpu::Device& device, const Particles& ps) {
