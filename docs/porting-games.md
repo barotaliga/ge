@@ -151,8 +151,8 @@ last three columns say where each game stands (row M93, `docs/goals/M93.md`, own
 | Move and physics | The game's own move, frame steps and entity physics in `defs/`, named by its settings (§ Own, do not borrow) | `q1/defs/q1_move`, `q1_physics` | Has it (M73c) | Has it | Has it |
 | Rules and monsters | The game's rules in its `server/`; monsters as rows and tables in `defs/`; a mission pack's rules beside the base game's in the module | `q2/server`, `q2/defs` | Monsters as a table in `defs/` (M73e); its rules still in the shared `rules/` (M93) | Has it | Has it (no monsters) |
 | Settings | The game's cvars in a file of its module (`<id>_cvars`, the network's apart in `<id>_net_cvars`), each name that meets a lower layer declared `same` or `own` (§ One name, one meaning) | `q3/client/q3_cvars`, `q3_net_cvars` | Has it (`q1_cvars`, `q1_net_cvars`) | Has it (`q2_cvars`, `q2_net_cvars`) | Has it |
-| Menu look | The game's pages and look in its `menu/`, drawn through the `OwnLook` seam (`menu/own_look.hpp`); the shell's classic pages are only the fallback for a game with no look of its own | `q3/menu/q3_look` | Has it (`q1_look`: the strips' pages, the help pictures, the plaque and the pages' title pictures in its own places, through `ClassicPages::title`) | Has it (`q2_look`: the classic set's pictures in the game's own places) | Has it |
-| HUD | The status bar, scoreboard and the game's own screen in its `hud/` | `q3/hud`, `q2/hud` | Partly: its status bar pictures in `q1/hud` (`q1_hud_art`, through its adapter; M93d3), its layout the shared `hud/`'s default | Has it | Has it |
+| Menu look | The game's pages and look in its `menu/`, drawn through the `OwnLook` seam (`menu/own_look.hpp`) and its `ClassicPages` hooks (title, label edge, letters, scoreboard); the shared menu keeps only the kit (§ The shell is the default) | `q3/menu/q3_look` | Has it (`q1_look`: the strips' pages, the help pictures, the plaque and title pictures, its carved letters and its scoreboard, through `ClassicPages`) | Has it (`q2_look`: the classic set's pictures in the game's own places) | Has it |
+| HUD | The status bar's pictures and readings in its `hud/`; drawing that reads the menu's pictures beside its menu look (the hud library sits below the menu's), drawing that reads the client's state in its `client/`; the classic look its `hud_style` default while it is loaded | `q3/hud`, `q2/hud` | Has it: its pictures and items bar in `q1/hud` (`q1_hud_art`, `q1_hud_items`), its scoreboard in `q1/menu/q1_scoreboard`, `classic` its default (`add_game_look`; M106d, M106e) | Has it | Has it |
 | Recordings and TV | Readers and playback in `client/`; all of TV (served, relayed, the face its clients see) in `net/`, beside the protocol; a conversion beside the reader its row names (`net/` or `client/`) | `q3/client/q3_demo_*`, `q3/net/q3_tv*`, `q3_demo_convert` | Has it: its readers and conversions in `q1/client` (`q1_demo.hpp`, through its row's `demo_begin_last` and `convert_stream`; M93d4) | Has it | Has it |
 | Bots | The game's own bots in `bots/`, behind a game seam that lets remix run them in another game under every other `cr_` setting; the shared shooter bots stay a separate choice | `q3/bots` | Missing: falls back to the shared default | Needs: the game seam for `cr_bots` | Needs: the seam finished |
 | Mods hosted | Every kind of module the original game loaded is hosted: the rules' program, and the client's HUD and menus where the game had them (`docs/porting/rules.md`) | `q3/client/q3_cgame_host`, `q3_hosted_menus` | Has it (progs, compiled modules) | Has it (game library) | Has it |
@@ -169,6 +169,29 @@ folders, each folder's `<id>_module.cpp`, the cvars files, `OwnLook`, the enhanc
 it and prints as a warning; a new gap fails, and so does a listed gap once it is closed, until its
 line is taken out, so the list only shrinks. `docs/index.md` (`make index`) carries the
 seams-by-game table, which `node tools/check-plugins.mjs --shape-table` prints alone (M93e).
+
+## The shell is the default
+
+Shooter's Edge is the default for everything; no game is (M106, `docs/goals/M106.md`). A shared
+folder (`menu/`, `hud/`, `client/`, `net/`, `classic/`, `profiles/`, `cli/`, `server/` and the rest
+outside the game modules) answers a missing row, a null module or an empty setting with the shell's
+own answer, never with a game's: the shell's HUD is the modern corners, its menu the modern pages,
+its scoreboard `score_modern`, its home game the first in `SE_GAMES`. A game's answer lives in its
+module and reaches shared code only through its row or its look's hooks:
+
+- the menu: the game's `OwnLook` and `ClassicPages` (pages, title pictures, the labels' edge, its
+  letters, its scoreboard); the shared menu keeps the kit every game draws with (the pen, the glyph
+  rows, the scroll, the quit box fed by the table's jokes, the console sheet);
+- the HUD: the game's `HudArt` (pictures, `items_bar`) and its `hud_style` default, declared `same`
+  in its cvars layer, so the classic look is the game's own default while it is loaded;
+- the network, the client and the server: the game's `NetModule`, `ClientModule` and server rows.
+
+`make agents-check` holds it (`tools/check-plugins.mjs`): a member or argument defaulting to a
+game's enum value, id or folder, or a fallback arm naming one, fails in a shared folder. The ones
+there are today are listed in the check's `KNOWN_DEFAULTS`, each with the row that ends it or why it
+is not a default (a type only one game has, such as Quake's weapon prediction); the list only
+shrinks. Labs keep Quake's maps as their content: pictures use real QuakeWorld maps by the project's
+rule, which is a lab's choice of scene, not a default of the game.
 
 ## The quality setting
 

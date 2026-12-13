@@ -43,6 +43,7 @@
 #include "render/far_land.hpp"
 #include "render/frame.hpp"
 #include "render/haze.hpp"
+#include "render/metalfx.hpp"
 #include "render/mirror.hpp"
 #include "render/particles.hpp"
 #include "render/post.hpp"
@@ -131,6 +132,10 @@ struct WorldDraw {
   double scale = 1;
   gr::Taa taa;
   uint64_t taa_frame = 0;
+  // r_scale_smooth 4: MetalFX's temporal scaler in TAA-U's place on Apple GPUs (`metalfx_why`:
+  // why it cannot run here; its flags sit with the other flags below).
+  gr::MetalFx metalfx;
+  std::string metalfx_why;
   gr::Sky skypass;
   gr::CloudPass clouds;
   gr::Bloom bloom;
@@ -184,6 +189,9 @@ struct WorldDraw {
   bool held_fresh = true;
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)
+  // MetalFX's side device came up at the build; the targets are made for it (else the temporal
+  // FSR resolve stands in); the log was told it is missing or failed.
+  bool metalfx_ready = false, metalfx_on = false, metalfx_said = false;
   ge::brush::LightProbe probe;
   WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
   // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
@@ -240,6 +248,29 @@ inline double g_hdr_white = 0, g_hdr_room = 1;  // set_world_hdr's
 void create_modern(ge::gpu::Device& d, WorldDraw& f);
 void create_modern_map(ge::gpu::Device& d, WorldDraw& f);
 
+// r_scale_smooth 4 asked for while r_scale is under 1.
+inline bool wants_metalfx(const WorldDraw& f) {
+  return f.picture && f.scale < 1 && f.picture->scale_smooth == 4;
+}
+
+// MetalFX's shared images and scaler for the targets and the window's size. False where it cannot
+// run here, said once to the player; the temporal FSR resolve then stands in.
+inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
+  std::string why = f.metalfx_why;
+  bool ok = f.metalfx_ready;
+  if (ok) {
+    gr::bind_metalfx_targets(d, f.metalfx, f.targets);
+    ok = gr::create_metalfx_targets(d, f.metalfx, f.targets, f.out_w, f.out_h, &why);
+  }
+  if (!ok && !f.metalfx_said) {
+    f.metalfx_said = true;
+    ge::core::output::warn("shooters_edge: MetalFX cannot upscale here (" + why +
+                           "), so r_scale_smooth 4 rebuilds the picture as 3 does; next: "
+                           "see docs/rendering.md § Anti-aliasing and resolution");
+  }
+  return ok;
+}
+
 inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
   const bool upscale = f.scale < 1;
@@ -258,7 +289,11 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   if (!f.modern_later) gr::bind_cloud_targets(d, f.clouds, f.targets);
   // The bloom and the post pass read TAA's two histories at the output's size, or the HDR target.
   wgpu::TextureView inputs[2] = {f.targets.hdr_view, f.targets.hdr_view};
-  if (upscale) {
+  f.metalfx_on = wants_metalfx(f) && make_metalfx_targets(d, f);
+  if (f.metalfx_on) {  // MetalFX's output at the output's size, read whichever index is passed
+    inputs[0] = gr::metalfx_output(f.metalfx);
+    inputs[1] = inputs[0];
+  } else if (upscale) {
     gr::create_taa_targets(d, f.taa, f.targets, f.out_w, f.out_h);
     inputs[0] = f.taa.history_views[0];
     inputs[1] = f.taa.history_views[1];

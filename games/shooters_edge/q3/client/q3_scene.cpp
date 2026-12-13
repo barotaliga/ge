@@ -251,6 +251,12 @@ void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene, const Q3Scene*
   for (Q3SceneFigure& fig : scene.figures) {
     fig.pose.now_ms = scene.time_ms;
     const Q3SceneFigure* was = same(from.figures, fig.entity);
+    // The flash starts as the drawn clock reaches the snapshot its shot is new to, and runs on
+    // the drawn clock from there.
+    if (was != nullptr && was->fired_ms == 0 && was->shot_stamp == fig.shot_stamp)
+      fig.flash_ms = scene.time_ms - from.time_ms;
+    else if (fig.fired_ms == 0)
+      fig.flash_ms = -1;
     if (was == nullptr || was->own != fig.own || was->jump_mark != fig.jump_mark) continue;
     // The figure in the scenes either side, when it glides out of and into them: the curve.
     const auto beside = [&](const Q3Scene* other, const Q3SceneFigure& near) {

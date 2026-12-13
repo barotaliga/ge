@@ -252,23 +252,27 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   if (a <= 0.002) {
     discard;
   }
-  let y = in.rel.y + frame.eye.y;
-  let xz = in.rel.xz + frame.eye.xz;
-  let to_eye = -normalize(in.rel);
-  let lit = ground_shadow(ground, horizon0, horizon1, linear_clamp, frame.sun.xyz, xz) *
-            sun_shadow(shadow, shadow_maps, shadow_cmp, in.rel, to_eye, in.position.xy,
-                       frame.time.y);
-  // Snow scatters most of the light forward: spray between the eye and a low sun is silver. A
-  // cloud of grains is lit through, not on one face: the sun's whole light round the lobe, as
-  // bright as the snow it came off facing the sun.
-  let lobe = mix(1.0, forward_lobe(dot(-to_eye, frame.sun.xyz), 0.6), 0.6);
+  // A SHINING speck (a classic palette speck, an ember) has no albedo: the sun, the sky and the
+  // lamps add nothing to it, so none of them is worked out for it (the same light, bit for bit).
   let shining = any(in.shine > vec3f(0.0));
-  let albedo = select(in.look.x * in.tint * shade, vec3f(0.0), shining);
-  var c = in.shine * white_luminance() +
-          albedo / PI * (sun_light(y, xz) * lit * lobe + sky_irradiance(vec3f(0.0, 1.0, 0.0)));
-  // The lamps lit through the cloud the same way: a headlamp's beam in the spray, a floodlight's
-  // haloed by the snow thrown under it.
-  c += albedo / PI * lamps_through(in.rel, -to_eye, in.position.xyz, 0.6, 0.6);
+  var c = in.shine * white_luminance();
+  if (!shining) {
+    let y = in.rel.y + frame.eye.y;
+    let xz = in.rel.xz + frame.eye.xz;
+    let to_eye = -normalize(in.rel);
+    let lit = ground_shadow(ground, horizon0, horizon1, linear_clamp, frame.sun.xyz, xz) *
+              sun_shadow(shadow, shadow_maps, shadow_cmp, in.rel, to_eye, in.position.xy,
+                         frame.time.y);
+    // Snow scatters most of the light forward: spray between the eye and a low sun is silver. A
+    // cloud of grains is lit through, not on one face: the sun's whole light round the lobe, as
+    // bright as the snow it came off facing the sun.
+    let lobe = mix(1.0, forward_lobe(dot(-to_eye, frame.sun.xyz), 0.6), 0.6);
+    let albedo = in.look.x * in.tint * shade;
+    c += albedo / PI * (sun_light(y, xz) * lit * lobe + sky_irradiance(vec3f(0.0, 1.0, 0.0)));
+    // The lamps lit through the cloud the same way: a headlamp's beam in the spray, a floodlight's
+    // haloed by the snow thrown under it.
+    c += albedo / PI * lamps_through(in.rel, -to_eye, in.position.xyz, 0.6, 0.6);
+  }
   if (in.kelvin > 0.0) {
     c += glow_light(in.kelvin);
   }

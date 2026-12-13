@@ -257,4 +257,48 @@ void gib_spray(const GibBurst& b, const std::vector<GibDrop>& drops, uint32_t se
   }
 }
 
+void gib_down_face(const double n[3], double out[3]) {
+  // Gravity (0, -1, 0) less its part into the face.
+  const double into = -n[1];
+  double d[3] = {-into * n[0], -1 - into * n[1], -into * n[2]};
+  const double l = std::sqrt(dot(d, d));
+  for (int k = 0; k < 3; ++k) out[k] = l > 1e-6 ? d[k] / l : 0;
+}
+
+GibStick gib_stick(double size_m, const double v[3], const double n[3], uint32_t seed) {
+  GibStick k;
+  if (size_m > kStickMaxM || n[1] > kFloorUp) return k;  // too big, or the floor
+  if (-dot(v, n) < kStickSpeed) return k;
+  Rng r = ge::core::make_rng(seed * 2654435761u + 0x51c4u);
+  if (rnd(r, 0, 1) >= kStickChance) return k;
+  k.sticks = true;
+  k.ceiling = n[1] < -kFloorUp;
+  if (k.ceiling) {
+    k.hold_s = rnd(r, 0.3, 2.0);
+    return k;
+  }
+  // The slope's share of gravity drives the slide: a wall's whole, an overhang's less.
+  const double slope = std::sqrt(std::max(1 - n[1] * n[1], 0.0));
+  k.hold_s = rnd(r, 0.15, 1.0);
+  k.crawl = rnd(r, 0.04, 0.2) * slope;
+  k.slide_m = rnd(r, 0.12, 0.7);
+  return k;
+}
+
+GibStuck gib_stuck_at(const GibStick& k, double s) {
+  GibStuck at;
+  if (!k.sticks || s <= k.hold_s) return at;
+  if (k.ceiling || k.crawl <= 0) {
+    at.gone = true;
+    return at;
+  }
+  const double u = s - k.hold_s;
+  at.down_m = k.crawl * (u - kSlideTauS * (1 - lm::exp(-u / kSlideTauS)));
+  if (at.down_m >= k.slide_m) {
+    at.down_m = k.slide_m;
+    at.gone = true;
+  }
+  return at;
+}
+
 }  // namespace shooters_edge::effects

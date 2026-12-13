@@ -229,6 +229,8 @@ class Q3EffectMeshes {
   // ceiling's drops falling on after.
   void gib_blood(const ge::shooter::Vec3f& at);
   void gib_blood_fall(const ge::brush::Map& map);
+  void stick(Q3Gib& gib, const Q3GibStep& step, const ge::shooter::Vec3f& was_v);
+  void hold(const ge::brush::Map& map, Q3Gib& gib);
   void line(Draw& d, const Q3SceneLine& line, bool begins);
 
   ge::classic::Q3FxSwitches on_;  // the player's, as the frame being added has them

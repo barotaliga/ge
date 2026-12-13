@@ -167,6 +167,7 @@ TEST(the_crosshair_sits_on_the_middle_takes_health_s_tint_and_swells_on_a_pickup
   auto ops = lay(in);
   cross = find(ops, Kind::picture, "gfx/2d/crosshaire");
   CHECK(cross->x == 308 && cross->y == 228 && cross->w == 24);
+  CHECK(cross->square);  // round on a wide window too
   CHECK(cross->tint == hud::Q3Tint{});
   in.pickup_swell_since = in.time - 100;
   in.on.crosshair_x = 10;

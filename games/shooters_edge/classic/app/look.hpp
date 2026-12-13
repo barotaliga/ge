@@ -241,7 +241,8 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // (the default); 1 smooths the picture over time (TAA-U) and sharpens it (r_scale_sharpen); 2
   // enlarges each frame on its own by the edge-adaptive upscale (FSR 1, render/wgsl/easu.wgsl)
   // and sharpens it, on every GPU; 3 rebuilds it over time as 1 does with the temporal FSR resolve
-  // (render/taa.hpp: a sharper window, disocclusion, locks on thin bright detail) and sharpens it.
+  // (render/taa.hpp: a sharper window, disocclusion, locks on thin bright detail) and sharpens it;
+  // 4 rebuilds it by MetalFX's temporal scaler on Apple GPUs (render/metalfx.hpp), as 3 elsewhere.
   int scale_smooth = 0;
   // r_scale_sharpen: how much the smoothed upscale is sharpened by its contrast (the post pass's
   // CAS), 0..1, while r_scale is under 1 and r_scale_smooth is on; else nothing is. Either look.
