@@ -51,6 +51,7 @@
 #include "shooters_edge/menu/scoreboard.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
+#include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -323,6 +324,7 @@ void run(ge::lab::Lab& lab) {
           "check q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp. Skill: ui.");
       return;
     }
+    art.pages = &sm::q1_classic_pages();  // Quake's pictures, drawn by its own pages
     sets.push_back({"fixture", std::move(art), ge::lab::Det::deterministic});
   }
   PackFiles pack;
@@ -334,8 +336,10 @@ void run(ge::lab::Lab& lab) {
         !sm::load_q1_menu_art(pack.find(), &art, &error))
       lab.fail("the pack's menu pictures did not load: " + error,
                "give --pack the release zip, an installed folder or its pak0.pak. Skill: ui.");
-    else
+    else {
+      art.pages = &sm::q1_classic_pages();
       sets.push_back({"pack", std::move(art), ge::lab::Det::measured});
+    }
     // And enhanced, when classic-enhance's pictures stage has run on the pack here.
     const std::filesystem::path cache = ge::classic::find_cache(pack.src.pack);
     const sm::PictureUpgrade upgrade = [&cache](std::string_view name, int w, int h,

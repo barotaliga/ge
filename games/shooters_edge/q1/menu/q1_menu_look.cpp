@@ -7,6 +7,7 @@
 #include "shooters_edge/q1/menu/q1_menu_look.hpp"
 
 #include "shooters_edge/q1/menu/q1_carved_letters.hpp"
+#include "shooters_edge/q1/menu/q1_scoreboard.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -280,7 +281,8 @@ const ClassicPages& q1_classic_pages() {
                                   .title = title,
                                   .label_left = label_left,
                                   .word = word,
-                                  .word_width = word_width};
+                                  .word_width = word_width,
+                                  .board = &q1_board()};
   return pages;
 }
 
