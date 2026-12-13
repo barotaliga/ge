@@ -88,6 +88,22 @@ TEST(world_keeps_the_solid_faces) {
   CHECK(pack.node_count >= 1);
 }
 
+TEST(a_face_that_lets_light_through_is_left_out) {
+  // A flame's or a beam's face (46's translucent contents) is drawn, but casts no shadow.
+  b::Map m;
+  m.textures.resize(2);
+  m.textures[1].clear = true;
+  add_quad(m, 0, 0, b::SurfaceKind::planar);
+  add_quad(m, 120, 1, b::SurfaceKind::planar);
+  m.models.resize(1);
+  m.models[0].surface_count = 2;
+  std::vector<float> positions;
+  std::vector<uint32_t> indices;
+  ba::world_triangles(m, positions, indices);
+  CHECK(indices.size() == 6);  // the floor's two triangles alone
+  for (size_t v = 1; v < positions.size(); v += 3) CHECK(std::fabs(positions[v]) < 1e-6);
+}
+
 TEST(empty_map_is_an_empty_world) {
   const ge::render::TracePack pack = ba::world_trace(b::Map{});
   CHECK(pack.tri_count == 0);
