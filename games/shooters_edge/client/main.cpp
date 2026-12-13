@@ -88,6 +88,7 @@
 #include "platform/window.hpp"
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
+#include "render/bakes.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/bot_client.hpp"
@@ -419,6 +420,9 @@ int run_main(int argc, char** argv) {
     return cl::demo_video_main(console, args,
                                cl::open_demo_remix(r, files, args, base, picture.all_figures),
                                picture, playback, &hud);
+  // The renderer's CPU tables (the clouds' noise, the decals' atlas) baked on a thread of their
+  // own while the window and the first map come up, so the map's load finds them made.
+  ge::render::start_bakes();
   // The window first, the title's night in it at once (client/title.hpp); the rest of the start
   // (the pictures, the programs) and the first map (client/map_load.hpp) come in behind it.
   auto window = ge::platform::open_window({.title = "Shooter's Edge",
