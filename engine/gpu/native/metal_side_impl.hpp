@@ -61,6 +61,15 @@ struct Scaler {
   NS::SharedPtr<MTL::Texture> depth;  // Depth32Float at the render size
 };
 
+// A rasterization rate map (metal_side_rate.cpp): the map, its parameters for the resolve, and the
+// physical image its passes render into.
+struct RateMap {
+  uint32_t width = 0, height = 0;  // the screen
+  NS::SharedPtr<MTL::RasterizationRateMap> map;
+  NS::SharedPtr<MTL::Buffer> params;
+  NS::SharedPtr<MTL::Texture> physical;  // RGBA8 at the map's physical size
+};
+
 }  // namespace ge::gpu::metal
 
 namespace ge::gpu {
@@ -81,6 +90,13 @@ struct MetalSide::Impl {
   // The pass that writes a temporal scaler's depth from a packed depth image (made at the first).
   NS::SharedPtr<MTL::RenderPipelineState> unpack_depth;
   NS::SharedPtr<MTL::DepthStencilState> unpack_state;  // always passes, writes
+  std::vector<metal::RateMap> rate_maps;
+  // The pass that spreads a rate map's physical image over the screen (made at the first map).
+  NS::SharedPtr<MTL::RenderPipelineState> resolve_rate;
+
+  // A mesh draw at a rate map's rates, resolved into the image (metal_side_rate.cpp).
+  bool draw_mesh_rated(metal::Image& im, MTL::RenderPipelineState* state, uint32_t groups,
+                       const float clear_rgba[4], metal::RateMap& rate, std::string* why);
 
   ~Impl() {
     for (metal::Image& im : images) {

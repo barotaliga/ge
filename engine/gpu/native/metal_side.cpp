@@ -223,7 +223,7 @@ MetalSide::PipelineId MetalSide::mesh_pipeline(std::string_view msl, std::string
 }
 
 bool MetalSide::draw_mesh(ImageId which, PipelineId pipeline, uint32_t groups,
-                          const float clear_rgba[4], std::string* why) {
+                          const float clear_rgba[4], std::string* why, RateMapId rate) {
   Impl& m = *impl_;
   Image* im = m.get(which);
   if (im == nullptr || im->handed_over || im->format != Format::rgba8 || pipeline == 0 ||
@@ -232,6 +232,14 @@ bool MetalSide::draw_mesh(ImageId which, PipelineId pipeline, uint32_t groups,
     return false;
   }
   MTL::RenderPipelineState* state = m.pipelines[pipeline - 1].get();
+  if (rate != 0) {
+    metal::RateMap* map = rate <= m.rate_maps.size() ? &m.rate_maps[rate - 1] : nullptr;
+    if (map == nullptr || map->width != im->width || map->height != im->height) {
+      *why = "That rate map is not the side path's, or not made for this image's size.";
+      return false;
+    }
+    return m.draw_mesh_rated(*im, state, groups, clear_rgba, *map, why);
+  }
   return m.run(
       im,
       [&](MTL::CommandBuffer* cb) {
@@ -391,8 +399,16 @@ bool MetalSide::upscale(ScalerId, const UpscaleFrame&, std::string* why) {
 }
 bool MetalSide::clear(ImageId, const float*, std::string*) { return false; }
 MetalSide::PipelineId MetalSide::mesh_pipeline(std::string_view, std::string*) { return 0; }
-bool MetalSide::draw_mesh(ImageId, PipelineId, uint32_t, const float*, std::string*) {
+bool MetalSide::draw_mesh(ImageId, PipelineId, uint32_t, const float*, std::string*, RateMapId) {
   return false;
+}
+MetalSide::RateMapId MetalSide::make_rate_map(const RateMapDesc&, std::string* why) {
+  *why = "This build has no Metal side path.";
+  return 0;
+}
+void MetalSide::rate_map_size(RateMapId, uint32_t* width, uint32_t* height) const {
+  *width = 0;
+  *height = 0;
 }
 bool MetalSide::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
 wgpu::Texture MetalSide::share(ImageId, Device&, std::string*) { return {}; }
