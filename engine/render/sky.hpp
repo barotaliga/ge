@@ -75,6 +75,12 @@ struct Sky {
   wgpu::BindGroupLayout star_layout;
   wgpu::BindGroup star_group;
   CloudNoise cloud;  // the cloud's noise, bound beside the tables (frame.wgsl's 8 and 9)
+  // Set before create_sky: the cloud's noise made empty and filled by prepare_sky once the bake
+  // thread has made it (render/bakes.hpp), or at once by the first frame with cloud layers, so a
+  // look that draws none (the classic one) never waits for it while a map loads. Explosions, fog
+  // in areas and the far land read it too: a game drawing those right after its load calls
+  // fill_cloud_noise(sky.cloud, true) first, or they read 0 until the bake ends.
+  bool noise_later = false;
   wgpu::BindGroupLayout in_layout, out_2d, out_3d, out_buffer;
   uint32_t p_transmittance = 0, p_multiscatter = 0, p_sky_view = 0, p_aerial = 0, p_light = 0;
   uint32_t p_moon_view = 0, p_moon_light = 0, p_draw = 0, p_shafts = 0;

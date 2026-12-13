@@ -26,42 +26,46 @@
 #include "render/wgsl/room_probe.wgsl"
 
 struct BeamLookGpu {
-  core: vec4f,   // rgb; the core's luminance at this frame's level (cd/m^2)
-  glow: vec4f,   // rgb; the sheath's
-  shape: vec4f,  // core width, sheath width (m), the shimmer, the shot's seed (0..1)
-  more: vec4f,   // the joints' ramp (m), the softening against the depth (m); the core's and the
-                 // sheath's brightness as the eye sees it (keys; 0: core.w and glow.w)
+  core : vec4f,                 // rgb; the core's luminance at this frame's level (cd/m^2)
+         glow : vec4f,          // rgb; the sheath's
+                shape : vec4f,  // core width, sheath width (m), the shimmer, the shot's seed (0..1)
+                        more
+      : vec4f,  // the joints' ramp (m), the softening against the depth (m); the core's and the
+                // sheath's brightness as the eye sees it (keys; 0: core.w and glow.w)
 }
 
 struct BeamParams {
-  info: vec4f,  // beams, segments, burn vertices, the frame's time (s)
-  more: vec4f,  // the near plane (m), a fresh ember's luminance (cd/m^2), wet paint's mirror, 0
-  looks: array<BeamLookGpu, 8>,
+  info : vec4f,  // beams, segments, burn vertices, the frame's time (s)
+         more
+      : vec4f,  // the near plane (m), a fresh ember's luminance (cd/m^2), wet paint's mirror, 0
+        looks : array<BeamLookGpu, 8>,
 }
 
 struct BeamSeg {
-  a: vec4f,  // camera-relative start; its width share
-  b: vec4f,  // camera-relative end; its width share
-  c: vec4f,  // its glow share, distance along the beam at each end, the beam's index
+  a : vec4f,          // camera-relative start; its width share
+      b : vec4f,      // camera-relative end; its width share
+          c : vec4f,  // its glow share, distance along the beam at each end, the beam's index
 }
 
 struct BurnVert {
-  at: vec4f,    // camera-relative position; its fade on a turned triangle
-  uv: vec4f,    // the atlas's uv; the soot's darkness; the ember's luminance (cd/m^2)
-  more: vec4f,  // the relief's share of its darkness (0: by its cover alone); the world's up in uv;
+  at : vec4f,       // camera-relative position; its fade on a turned triangle
+       uv : vec4f,  // the atlas's uv; the soot's darkness; the ember's luminance (cd/m^2)
+            more
+      : vec4f,  // the relief's share of its darkness (0: by its cover alone); the world's up in uv;
                 // a hot burn's glow when fresh, whites (0: a scorch's, by its luminance)
-  lit: vec4f,   // the light on it, in whites (a lightmap's 1 a surface as painted); paint (1: its
+        lit
+      : vec4f,  // the light on it, in whites (a lightmap's 1 a surface as painted); paint (1: its
                 // own colour, already in the light, laid over at the soot's opacity: blood; its
                 // uv.w then how far it has spread, and its more the surface's normal and gloss)
 }
 
-@group(1) @binding(0) var<uniform> bp: BeamParams;
-@group(1) @binding(1) var<storage, read> segs: array<BeamSeg>;
-@group(1) @binding(2) var<storage, read> burns: array<BurnVert>;
-@group(1) @binding(3) var scene_depth: texture_depth_2d;
-@group(1) @binding(4) var burn_atlas: texture_2d<f32>;
+@group(1) @binding(0) var<uniform> bp : BeamParams;
+@group(1) @binding(1) var<storage, read> segs : array<BeamSeg>;
+@group(1) @binding(2) var<storage, read> burns : array<BurnVert>;
+@group(1) @binding(3) var scene_depth : texture_depth_2d;
+@group(1) @binding(4) var burn_atlas : texture_2d<f32>;
 // The room round the eye (render/room_probe.hpp), or a 1-texel blank cube.
-@group(1) @binding(5) var room_probe: texture_cube<f32>;
+@group(1) @binding(5) var room_probe : texture_cube<f32>;
 
 const kEmberKeys = 0.7;
 
@@ -69,15 +73,19 @@ const kBeamCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(
                                      vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
 
 struct BeamOut {
-  @builtin(position) position: vec4f,
-  @location(0) ribbon: vec3f,  // m along the segment from its start, m across, the half width
-  @location(1) @interpolate(flat) seg: vec4f,  // its length, the ramp, metres a pixel, its index
-  @location(2) along_s: f32,                   // distance along the beam, m
+  @builtin(position) position : vec4f,
+                                @location(0) ribbon : vec3f
+      ,  // m along the segment from its start, m across, the half width
+                                                      @location(1) @interpolate(flat) seg
+      : vec4f,                       // its length, the ramp, metres a pixel, its index
+        @location(2) along_s : f32,  // distance along the beam, m
 }
 
-@vertex
-fn beam_vs(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> BeamOut {
-  var out: BeamOut;
+@vertex fn
+beam_vs(@builtin(vertex_index) vid
+        : u32, @builtin(instance_index) iid
+        : u32) -> BeamOut {
+  var out : BeamOut;
   if (f32(iid) >= bp.info.y) {
     out.position = vec4f(2.0, 2.0, 2.0, 1.0);
     return out;
@@ -93,8 +101,8 @@ fn beam_vs(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   let to_eye = -normalize(base);
   var across = cross(along, to_eye);
   let al = length(across);
-  across = select(across / max(al, 1e-6), normalize(cross(vec3f(0.0, 1.0, 0.0), to_eye)),
-                  al < 1e-4);
+  across =
+      select(across / max(al, 1e-6), normalize(cross(vec3f(0.0, 1.0, 0.0), to_eye)), al < 1e-4);
   let width = mix(s.a.w, s.b.w, end);
   // Metres a pixel here: the ribbon is at least a few pixels wide.
   let clip0 = frame.view_proj * vec4f(base, 1.0);
@@ -114,12 +122,10 @@ fn beam_vs(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   return out;
 }
 
-fn beam_hash(x: f32) -> f32 {
-  return fract(sin(x * 12.9898) * 43758.5453);
-}
+fn beam_hash(x : f32) -> f32 { return fract(sin(x * 12.9898) * 43758.5453); }
 
 // Smooth value noise along a line.
-fn beam_noise(x: f32) -> f32 {
+fn beam_noise(x : f32) -> f32 {
   let i = floor(x);
   let f = x - i;
   let u = f * f * (3.0 - 2.0 * f);
@@ -127,12 +133,13 @@ fn beam_noise(x: f32) -> f32 {
 }
 
 struct BeamFrag {
-  @location(0) colour: vec4f,
-  @location(1) motion: vec4f,  // b only: the reactive mask
+  @location(0) colour : vec4f,
+                        @location(1) motion : vec4f,  // b only: the reactive mask
 }
 
-@fragment
-fn beam_fs(in: BeamOut) -> BeamFrag {
+@fragment fn
+beam_fs(in
+        : BeamOut) -> BeamFrag {
   let s = segs[u32(in.seg.w)];
   let look = bp.looks[u32(s.c.w)];
   let len = in.seg.x;
@@ -178,7 +185,7 @@ fn beam_fs(in: BeamOut) -> BeamFrag {
   let here = bp.more.x / max(in.position.z, 1e-7);
   let soft = clamp((behind - here) / max(look.more.y, 1e-3), 0.0, 1.0);
   c *= soft;
-  var out: BeamFrag;
+  var out : BeamFrag;
   // A half float's ceiling: past it the target holds infinity and the tone curve makes it black.
   out.colour = vec4f(min(c, vec3f(60000.0)), 0.0);
   out.motion = vec4f(0.0, 0.0, clamp((core + sheath) * glow * soft, 0.0, 1.0), 0.0);
@@ -186,19 +193,23 @@ fn beam_fs(in: BeamOut) -> BeamFrag {
 }
 
 struct BurnOut {
-  @builtin(position) position: vec4f,
-  @location(0) uv: vec2f,
-  @location(1) look: vec4f,  // the fade, the soot, the ember, the relief's share
-  @location(2) up: vec2f,    // the world's up across the mark (its uv's units)
-  @location(3) lit: vec3f,   // the light on it, whites
-  @location(4) @interpolate(flat) keys: f32,  // a hot burn's glow when fresh, whites; 0 a scorch's
-  @location(5) @interpolate(flat) paint: f32,  // 1: paint (blood), its colour in `lit`
-  @location(6) rel: vec3f,                     // camera-relative, m (paint's mirror)
+  @builtin(position) position : vec4f,
+                                @location(0) uv : vec2f,
+                                                  @location(1) look
+      : vec4f,                    // the fade, the soot, the ember, the relief's share
+        @location(2) up : vec2f,  // the world's up across the mark (its uv's units)
+                          @location(3) lit : vec3f,  // the light on it, whites
+                                             @location(4) @interpolate(flat) keys
+      : f32,  // a hot burn's glow when fresh, whites; 0 a scorch's
+        @location(5) @interpolate(flat) paint : f32,  // 1: paint (blood), its colour in `lit`
+                                                @location(6) rel : vec3f
+      ,  // camera-relative, m (paint's mirror)
 }
 
-@vertex
-fn burn_vs(@builtin(vertex_index) vid: u32) -> BurnOut {
-  var out: BurnOut;
+@vertex fn
+burn_vs(@builtin(vertex_index) vid
+        : u32) -> BurnOut {
+  var out : BurnOut;
   if (f32(vid) >= bp.info.z) {
     out.position = vec4f(2.0, 2.0, 2.0, 1.0);
     return out;
@@ -216,7 +227,7 @@ fn burn_vs(@builtin(vertex_index) vid: u32) -> BurnOut {
 }
 
 // A cooling ember's colour by its heat (1 fresh, 0 cold): yellow-white, orange, a dull red.
-fn burn_ember(heat: f32) -> vec3f {
+fn burn_ember(heat : f32) -> vec3f {
   let red = vec3f(0.55, 0.04, 0.0);
   let orange = vec3f(1.0, 0.32, 0.03);
   let white = vec3f(1.0, 0.78, 0.45);
@@ -228,8 +239,8 @@ fn burn_ember(heat: f32) -> vec3f {
 // own colour in the light it lies in, darker at its rim (the mask's relief over the middle); on a
 // floor, the room mirrored in it by its gloss (the scene kept a frame, `paint_mirror`),
 // by Fresnel (kPaintSheen head on, all of it at a graze) and the pass's strength (`bp.more.z`): a
-// wet pool shows the room and the lights in it, a dried one none. Its vertex's look.w and up carry the
-// surface's normal, its keys the gloss (paint has no relief, up nor glow of its own).
+// wet pool shows the room and the lights in it, a dried one none. Its vertex's look.w and up carry
+// the surface's normal, its keys the gloss (paint has no relief, up nor glow of its own).
 const kPaintFloorUp = 0.7;
 // THE PAINT'S MARCH: what the last frame drew along the reflected ray `r` from `rel` (rgb, and
 // in a the share it counts for; 0 where it meets nothing it may take). A pool lies under the feet
@@ -246,7 +257,7 @@ const kPaintSteps = 48;
 // stretching the legs down the pool.
 const kPaintSure = 0.08;
 const kPaintThick = 0.3;
-fn paint_mirror(rel: vec3f, r: vec3f) -> vec4f {
+fn paint_mirror(rel : vec3f, r : vec3f) -> vec4f {
   let dims = vec2f(textureDimensions(mirror_last));
   if (dims.x < 2.0) {
     return vec4f(0.0);
@@ -270,8 +281,8 @@ fn paint_mirror(rel: vec3f, r: vec3f) -> vec4f {
       for (var h = 0; h < 6; h++) {
         let mid = 0.5 * (a + b);
         let mh = mirror_at(rel + r * mid);
-        let sh = textureLoad(mirror_last, vec2i(clamp(mh.xy, vec2f(0.0), vec2f(0.9999)) * dims),
-                             0).a;
+        let sh =
+            textureLoad(mirror_last, vec2i(clamp(mh.xy, vec2f(0.0), vec2f(0.9999)) * dims), 0).a;
         if (sh > 0.0 && mh.z > sh) {
           b = mid;
         } else {
@@ -292,10 +303,10 @@ fn paint_mirror(rel: vec3f, r: vec3f) -> vec4f {
 // A wet pool's mirror head on: more than a still liquid's 2 %, the sheen of its film and its rim
 // catching the room, so a pool seen from where a player stands reads as wet.
 const kPaintSheen = 0.25;
-// The room's light a pool shows where its mirror has nothing to show: a share of its light's brightest
-// channel, grey (the pool's own colour taken out).
+// The room's light a pool shows where its mirror has nothing to show: a share of its light's
+// brightest channel, grey (the pool's own colour taken out).
 const kPaintRoom = 0.45;
-fn paint_fs(in: BurnOut, m: vec4f, cover_in: f32) -> vec4f {
+fn paint_fs(in : BurnOut, m : vec4f, cover_in : f32) -> vec4f {
   let spread = in.look.z;
   let reached = smoothstep(m.b, m.b + 0.04, spread * 1.04);
   let a = in.look.y * cover_in * reached;
@@ -330,8 +341,7 @@ fn paint_fs(in: BurnOut, m: vec4f, cover_in: f32) -> vec4f {
   return vec4f(min(col * a, vec3f(60000.0)), 1.0 - a);
 }
 
-@fragment
-fn burn_fs(in: BurnOut) -> @location(0) vec4f {
+@fragment fn burn_fs(in : BurnOut) -> @location(0) vec4f {
   let m = textureSampleLevel(burn_atlas, linear_clamp, in.uv, 0.0);
   let cover = m.a * in.look.x;
   if (cover <= 0.002) {
@@ -345,7 +355,8 @@ fn burn_fs(in: BurnOut) -> @location(0) vec4f {
   // Never brighter on the screen than kEmberKeys whites: by day an ember is as hot as it is, but
   // in a dark room at night the eye, opened to the dark, would see it swell into a blinding ball.
   var ember_l = min(ember * frame.world.y / kSunLux, kEmberKeys / max(exposure(), 1e-20));
-  if (in.keys > 0.0) {  // a hot burn KEYED: its heat times `keys` whites, as bright by day as at night
+  if (in.keys >
+      0.0) {  // a hot burn KEYED: its heat times `keys` whites, as bright by day as at night
     ember_l = in.keys * ember / max(bp.more.y, 1e-3) / max(exposure(), 1e-20);
   }
   if (in.paint > 0.0) {  // PAINT (blood): its colour in the wall's light over what is there

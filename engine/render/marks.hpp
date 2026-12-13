@@ -48,7 +48,9 @@ static_assert(kMarkVariants == static_cast<int>(kScorchVariants));
 // engine/detail's `bake_atlas` of kMarkVariants masks a kind, made once.
 const std::vector<uint8_t>& mark_atlas();
 // The beams pass's settings to draw the burns of a pool of `marks` decals with the marks' atlas.
-BeamSettings mark_beam_settings(uint32_t marks);
+// `atlas_later`: the atlas filled later (BeamSettings::atlas_later), once the bake thread has made
+// it (render/bakes.hpp) or by the first frame with burns, so a load never waits for it.
+BeamSettings mark_beam_settings(uint32_t marks, bool atlas_later = false);
 
 // The scorch of `blast` pressed onto `receivers` at the blast's time; its slot, or -1 when the
 // blast leaves none (in the open air) or no surface under it faces its way.

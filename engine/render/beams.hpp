@@ -47,6 +47,11 @@ struct BeamSettings {
   // The burns' mask atlas, RGBA8 (a: cover, g: relief); empty: a soft round mark.
   const std::vector<uint8_t>* atlas = nullptr;
   uint32_t atlas_width = 0, atlas_height = 0;
+  // An atlas FILLED LATER (in place of `atlas`): the texture made empty at create, and filled by
+  // prepare_beams once `atlas_ready` says it is made, or at once (waiting) by the first frame with
+  // burns, so a load need not wait for a bake thread (render/bakes.hpp) to make it.
+  const std::vector<uint8_t>& (*atlas_later)() = nullptr;
+  bool (*atlas_ready)() = nullptr;
 };
 
 // One beam to draw: its channel this frame and its look.
@@ -105,6 +110,7 @@ struct Beams {
   wgpu::Buffer params, segs, burns;
   wgpu::Texture atlas;
   wgpu::TextureView atlas_view;
+  bool atlas_filled = true;  // false while an atlas filled later waits (BeamSettings::atlas_later)
   // The room round the eye a wet pool falls back to where the screen's picture ends
   // (render/room_probe.hpp; set_beam_probe), else a 1-texel blank cube, read as none.
   wgpu::Texture probe_blank;
@@ -123,6 +129,9 @@ struct Beams {
 
 void create_beams(gpu::Device& device, gpu::PipelineSet& pipelines, Beams& beams,
                   const wgpu::BindGroupLayout& frame, const BeamSettings& settings);
+// Writes an atlas filled later into its texture, once: at once when `wait`, else only once its
+// `atlas_ready` says it is made. True when it is in (always, for an atlas given at create).
+bool fill_beam_atlas(gpu::Device& device, Beams& beams, bool wait);
 // The pass's group over a frame's depth (again after a resize).
 void bind_beam_targets(gpu::Device& device, Beams& beams, const FrameTargets& targets);
 
