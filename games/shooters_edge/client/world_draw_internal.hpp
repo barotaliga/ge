@@ -92,6 +92,12 @@ struct WorldDraw {
   // the switches as drawn, which the extras read.
   look::Stops stops;
   ge::classic::Switches on;
+  // r_lockpvs: where the eye stood when it was set; r_showcluster: the cluster and area last
+  // said, and the line waiting to be said.
+  float sight_kept[3] = {};
+  bool sight_held = false;
+  int32_t said_cluster = -2, said_area = -2;
+  mutable std::string note;  // said by after_world_frame
   ba::Scene scene;
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
@@ -149,6 +155,7 @@ struct WorldDraw {
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
+  std::vector<FigureBox> figures;           // this frame's figures by the water (swim_extras)
   // The players seen through walls while watching (demo_xray, xray.hpp): this frame's figures as
   // world triangles, a body each.
   gr::Xray xray;

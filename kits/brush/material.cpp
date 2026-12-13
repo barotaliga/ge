@@ -79,8 +79,58 @@ bool join_first_two(Material& m, const MaterialOptions& options) {
   return true;
 }
 
+// The stage that best stands for the whole material when it is drawn as one: a lightmap least,
+// then one whose coordinates are made or moved, then one coloured other than plain white.
+int vertex_pick_rank(const Stage& s) {
+  const Layer& layer = s.layers[0];
+  int rank = 0;
+  if (layer.lightmap) rank -= 100;
+  if (layer.coords != CoordsFrom::texture) rank -= 5;
+  if (!layer.moves.empty()) rank -= 5;
+  if (s.colour != ColourFrom::identity && s.colour != ColourFrom::identity_lighting) rank -= 3;
+  return rank;
+}
+
+bool saw_pair(const Stage& a, const Stage& b, Cycle first, Cycle second) {
+  return a.colour == ColourFrom::wave && a.colour_wave.cycle == first &&
+         b.colour == ColourFrom::wave && b.colour_wave.cycle == second;
+}
+
+void vertex_collapse(Material& m) {
+  if (m.stages.size() < 2) return;
+  Stage& first = m.stages[0];
+  if (m.sort == sort_class::kOpaque) {
+    // An opaque material: its best picture alone, written over what is there, by the vertices.
+    size_t best = 0;
+    int best_rank = -999999;
+    for (size_t i = 0; i < m.stages.size() && m.stages[i].active; ++i) {
+      const int rank = vertex_pick_rank(m.stages[i]);
+      if (rank > best_rank) best_rank = rank, best = i;
+    }
+    first.layers[0] = m.stages[best].layers[0];
+    first.src = first.dst = Factor::unset;
+    first.depth_write = true;
+    first.colour = ColourFrom::exact_vertex;
+    first.alpha = AlphaFrom::as_colour;
+  } else {
+    // A see-through one keeps its first picture that is not the lightmap; a cross-fade's two
+    // colours are drawn as plain light.
+    const Stage second = m.stages[1];
+    if (first.layers[0].lightmap) first = second;
+    const Stage& next = second;  // the second as it was written
+    if (first.colour == ColourFrom::one_minus_entity ||
+        next.colour == ColourFrom::one_minus_entity ||
+        saw_pair(first, next, Cycle::saw, Cycle::inverse_saw) ||
+        saw_pair(first, next, Cycle::inverse_saw, Cycle::saw))
+      first.colour = ColourFrom::identity_lighting;
+  }
+  m.stages.resize(1);
+  m.vertex_lit = true;
+}
+
 void finish(Material& m, const MaterialOptions& options) {
   if (options.pace_of) m.pace = options.pace_of(m);
+  if (!options.detail_stages) std::erase_if(m.stages, [](const Stage& s) { return s.detail; });
   if (m.sky) m.sort = sort_class::kSky;
   if (m.polygon_offset && m.sort == 0) m.sort = sort_class::kDecal;
   for (Stage& s : m.stages) {
@@ -98,6 +148,7 @@ void finish(Material& m, const MaterialOptions& options) {
     if (m.sort == 0) m.sort = s.depth_write ? sort_class::kSeeThrough : sort_class::kBlend;
   }
   if (m.sort == 0) m.sort = sort_class::kOpaque;
+  if (options.vertex_light) vertex_collapse(m);
   int counted = int(m.stages.size());
   if (counted > 1 && options.merge_layers && join_first_two(m, options)) --counted;
   m.passes = counted;

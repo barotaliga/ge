@@ -40,3 +40,24 @@ TEST(viewfrom_prints_the_line_r_viewfrom_draws_again) {
   cl::apply_view_from(v, mine, "q1 start");
   CHECK(mine.eye[0] == 1);
 }
+
+TEST(getpos_prints_setpos_the_labs_views_and_r_viewfrom) {
+  ge::console::Console con;
+  cl::ViewFrom v;
+  cl::add_view_from(con, v);
+  ge::render::FrameView view;
+  // dm6's red armour, eye 22 units over the origin 1736 -344 120, looking 30 degrees down
+  // south-west (yaw 210).
+  view.eye[0] = 1736 * 0.025, view.eye[1] = (120 + 22) * 0.025, view.eye[2] = -344 * 0.025;
+  view.heading = (90 - 210) * 3.14159265358979323846 / 180;
+  view.pitch = -30 * 3.14159265358979323846 / 180;
+  cl::apply_view_from(v, view, "q1 dm6");
+  con.execute("getpos");
+  con.run();
+  const auto& out = con.output();
+  CHECK(out.size() >= 3);
+  const size_t n = out.size();
+  CHECK(out[n - 3] == "setpos 43.40 3.55 -8.60 // q1 dm6");
+  CHECK(out[n - 2] == "--views=1736,-344,120,210,30");
+  CHECK(out[n - 1].starts_with("r_viewfrom \"43.40 3.55 -8.60 -120.0 -30.0\""));
+}

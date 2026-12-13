@@ -22,6 +22,7 @@
 
 #include "console/manual.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::client {
 
@@ -29,15 +30,15 @@ struct Args {
   // The install opened (client/game_folder.hpp's `choose_folder`, from `fs_basedir_<id>`).
   std::string basedir = ".";
   // The game folder played over the install (`-game <folder>`; else the profile's own).
-  std::string game{ge::classic::content::q1_profile().base_dir};
+  std::string game{profiles::content_of(profiles::home_game()).base_dir};
   bool game_set = false;  // `-game` given on the command line (not the default)
   // Set by `choose_folder` when the game `fs_basegame` names (`profile`) has no install set that
   // still checks: the window asks for the folder it is installed in and checks it is that game.
   bool ask_install = false;
   // The content profile the install is (shooters_edge/classic/content/profile.hpp's `kProfiles` row
-  // id), found by its folders (client/game_folder.hpp's `install_of`); the first row's until one is
-  // found.
-  std::string profile{ge::classic::content::q1_profile().id};
+  // id), found by its folders (client/game_folder.hpp's `install_of`); the home game's
+  // (profiles/game_profile.hpp's `home_game`) until one is found.
+  std::string profile{profiles::home_game().id};
   std::string progs;             // a mod's progs file ("": the baseline mod)
   std::string models;            // the held weapons' folder ("": the tree's)
   std::string timedemo;          // a demo to benchmark, then quit ("": none)

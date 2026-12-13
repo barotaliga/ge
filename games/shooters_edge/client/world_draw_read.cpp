@@ -216,7 +216,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // A 46 map's come by its materials, made for the look the world is read in.
   r->materials =
       read_materials(files, map.name, map.file, look::look_of(picture) == look::Look::classic,
-                     picture.q3fx.flame_pace);
+                     picture.q3fx.flame_pace, q3_material_look(picture.q3fx));
   const std::vector<ge::brush::MapPicture> pictures =
       r->materials ? std::vector<ge::brush::MapPicture>{}
                    : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
@@ -241,8 +241,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   ba::Pack pack;  // the map file alone, as the scene reader takes it
   pack.bytes = map.file;
   pack.files.push_back({"maps/" + map.name + ".bsp", 0, static_cast<uint32_t>(map.file.size())});
+  // A 46 map's curves cut as finely as r_subdivisions asks (the classic look's switches).
+  ge::brush::ReadOptions read;
+  read.patch_error = std::clamp(picture.q3fx.subdivisions, 1.0f, 64.0f);
   if (!ba::load_scene(pack, pack.files[0].name, map_palette, &r->scene, &error, source, lit,
-                      &lit_refused)) {
+                      &lit_refused, read)) {
     error = "the map " + map.name + " cannot be drawn: " + error;
     return nullptr;
   }

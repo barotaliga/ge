@@ -14,6 +14,7 @@
 #include "brush/compile/compile.hpp"
 #include "brush/compile/plan.hpp"
 #include "check.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/livemap/live_map.hpp"
 #include "shooters_edge/livemap/watch.hpp"
 #include "ui/draw.hpp"
@@ -208,8 +209,12 @@ TEST(live_map_takes_q2_palette_for_its_recordings) {
   cl::DemoState s;
   s.format = cl::DemoFormat::multiview;
   std::span<const uint8_t> pal = lv::recording_palette(files, s, store);
+  CHECK(pal.empty());                  // no game began it: no game's palette
+  s.module = cl::client_module("q1");  // Quake's recording
+  pal = lv::recording_palette(files, s, store);
   CHECK(pal.size() == 768 && pal[0] == 10);
   s.format = cl::DemoFormat::q2;  // Quake II's recording, of any protocol version
+  s.module = cl::client_module("q2");
   pal = lv::recording_palette(files, s, store);
   CHECK(pal.size() == 768 && pal[0] == 20);
 }

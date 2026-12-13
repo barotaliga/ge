@@ -48,16 +48,19 @@
 #include "brush/pictures.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
+#include "render/debug_views.hpp"
 #include "render/frame.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
 #include "render/xray.hpp"
+#include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/world_things.hpp"
 
 namespace shooters_edge::client {
 
 struct FxFrame;
+struct FigureBox;
 
 // THE READ, on any thread.
 struct MaterialsRead;
@@ -67,9 +70,14 @@ struct MaterialsReadDeleter {
 using MaterialsReadPtr = std::unique_ptr<MaterialsRead, MaterialsReadDeleter>;
 
 // What `file` (the map `name`) asks of its materials, for the classic picture or the modern
-// look, its flames played at `flame_pace` (1 as scripted); null when it is not a 46 map.
+// look, its flames played at `flame_pace` (1 as scripted), its light and curves as `look` says;
+// null when it is not a 46 map.
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
-                                std::span<const uint8_t> file, bool classic, float flame_pace);
+                                std::span<const uint8_t> file, bool classic, float flame_pace,
+                                const ge::brush::app::MaterialLook& look = {});
+// The look Quake III Arena's own settings ask of a map read now (Q3FxSwitches: the map's light
+// and the frame's brightened past white, the curves' detail).
+ge::brush::app::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on);
 // The map's textures, one picture each in the map's order, for the scene's own read.
 const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
 // With the map read: the classic picture's scene, or what is played over the modern frame, and
@@ -105,6 +113,12 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush:
 // The player's picture settings for the game's things (ThingsFrame::picture), which must outlive
 // the draws; null: as made.
 void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture);
+// What the read holds, for the window's lists: the pictures (`imagelist`), the materials
+// (`shaderlist`), and the game's things' models and skins (`modellist`, `skinlist`).
+void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
+                    std::vector<ge::render::AssetRow>* shaders,
+                    std::vector<ge::render::AssetRow>* models,
+                    std::vector<ge::render::AssetRow>* skins);
 bool materials_classic(const WorldMaterials& w);  // read for the classic picture
 // The swaps of the rules' text ("from=to:time@" each, classic/app/q3_map_places.hpp) as the
 // rows (MaterialView::swaps) of the classic picture, or of the stages played over the modern
@@ -128,6 +142,10 @@ ge::brush::app::MaterialView materials_view(const ge::render::FrameView& view, u
 std::span<const ge::brush::app::DynamicLight> begin_materials_over(
     WorldMaterials& w, const ge::brush::Map& map, const ge::brush::app::MaterialView& eye,
     const FxFrame* fx);
+// The figures of the frame begun (ThingsCaster with an entity: alive or limp) whose box's centre
+// `near` keeps (world m; world_models.hpp's figure_boxes), their boxes appended to `out` (world m).
+void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
+                       const void* ctx, std::vector<FigureBox>& out);
 // The things of the frame begun that throw a shadow (ThingsCaster: a figure, alive or limp),
 // added to the moving casters (bsp_draw.hpp's `set_shadow_casters`: world m, nine floats a
 // triangle, a box each) when within `reach_m` of `eye_m`.

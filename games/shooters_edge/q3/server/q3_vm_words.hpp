@@ -34,4 +34,13 @@ std::vector<std::string> q3_vm_info(std::string_view name, const Q3ModuleCore* m
 // module's reader for the names. `m` null: there is nothing to measure.
 std::vector<std::string> q3_vm_profile(std::string_view name, Q3ModuleCore* m, size_t most = 30);
 
+// The window's `vminfo`: its two modules, each a mod's own (`cgame`, `ui` non-null: hosted) or
+// ours built in, and the game module named as the server's.
+std::vector<std::string> q3_window_vm_info(const Q3ModuleCore* cgame, const Q3ModuleCore* ui);
+
+// The window's `vmprofile [cgame|ui]` on the module named (none named: the client game when the
+// mod's runs, else the menus).
+std::vector<std::string> q3_window_vm_profile(std::string_view which, Q3ModuleCore* cgame,
+                                              Q3ModuleCore* ui, size_t most = 30);
+
 }  // namespace shooters_edge::server

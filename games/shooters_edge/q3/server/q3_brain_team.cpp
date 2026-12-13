@@ -774,11 +774,16 @@ int32_t q3_brain_side(const Q3Brains& br, const Q3Mind& m) {
   return team == gc::kQ3TeamRed ? 0 : team == gc::kQ3TeamBlue ? 1 : -1;
 }
 
+// The flag's place at its base: a flag lying dropped somewhere is a level item of the same name
+// (the newest first) but never the goal, or a bot that reaches the spot where it lay would think
+// the flag at home taken.
 bool q3_brain_flag_goal(const Q3Brains& br, int32_t side, Q3BotGoal& goal) {
   if (side < 0 || side > 1) return false;
-  return q3_bot_level_item_goal(br.lib.items, -1, br.arms.flags[static_cast<size_t>(side)], goal) >=
-             0 &&
-         goal.area > 0;
+  const std::string_view name = br.arms.flags[static_cast<size_t>(side)];
+  for (int32_t at = q3_bot_level_item_goal(br.lib.items, -1, name, goal); at >= 0;
+       at = q3_bot_level_item_goal(br.lib.items, at, name, goal))
+    if ((goal.flags & q3gfl::kDropped) == 0) return goal.area > 0;
+  return false;
 }
 
 int32_t q3_brain_travel_time(Q3Brains& br, const Q3Mind& m, int32_t area) {

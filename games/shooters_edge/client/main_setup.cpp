@@ -272,6 +272,19 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   ge::render::add_gpu_debug(console, gpu_debug, device.get(), [&] {
     return cl::gpu_debug_notes({&view_from, &listen, &place_seen, &picture.look, &w, &h});
   });
+  console.add_command(
+      "gfxinfo",
+      "gfxinfo: Prints the graphics card, its driver, the window's size and the "
+      "picture's settings.",
+      [&](ge::console::Console& c, const ge::console::Args&) {
+        cl::GfxCard card;
+        if (device) {
+          const ge::gpu::AdapterReport& r = device->report;
+          card = {r.name, r.driver, r.backend, r.software, r.vendor_id, r.device_id};
+        }
+        for (const std::string& l : cl::gfx_info_lines(device ? &card : nullptr, w, h, c.cvars()))
+          c.print(l);
+      });
   gpu_debug.shot.build = ge::capture::build_info_line(ge::capture::build_info());
   gpu_debug.shot.to_clipboard = ge::platform::set_clipboard_png;
   chat.places = &places;

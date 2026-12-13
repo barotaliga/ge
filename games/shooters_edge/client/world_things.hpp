@@ -28,6 +28,7 @@
 
 #include <span>
 #include <string>
+#include <vector>
 
 #include "brush/app/material_draw.hpp"
 #include "brush/app/material_light.hpp"
@@ -78,6 +79,7 @@ struct ThingsFrame {
 // [first, first + count) of the frame's.
 struct ThingsCaster {
   uint32_t first = 0, count = 0;
+  int32_t entity = -1;  // a figure's entity (the water's rings track it); -1 an item or a shot
 };
 
 // What a frame came to; good until the things' next frame.
@@ -85,6 +87,14 @@ struct ThingsDrawn {
   std::span<const ge::brush::app::PlacedMesh> meshes;
   std::span<const ge::brush::app::MovingLight> lights;
   std::span<const ThingsCaster> casters;  // in the modern look, they join the moving casters
+};
+
+// One row of what the things read (`WorldThings::list_models`): its name, its size in bytes (0
+// unknown) and a note.
+struct ThingRow {
+  std::string name;
+  uint64_t bytes = 0;
+  std::string detail;
 };
 
 class WorldThings {
@@ -98,6 +108,10 @@ class WorldThings {
   virtual ThingsDrawn frame(const ThingsFrame& frame) = 0;
   // Whether the last frame drew a figure with a look that is not its own.
   virtual bool stood_in() const = 0;
+  // What the game read for its things, for `modellist` and `skinlist`: a row each, its name, its
+  // size in bytes (0 unknown) and a note. A game with none lists nothing.
+  virtual void list_models(std::vector<ThingRow>& out) const { (void)out; }
+  virtual void list_skins(std::vector<ThingRow>& out) const { (void)out; }
 };
 
 }  // namespace shooters_edge::client

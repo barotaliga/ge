@@ -344,7 +344,7 @@ struct DemoViewAround {
 };
 
 struct DemoState {
-  // The game module whose format the recording is (client_module.hpp); null: Quake's own.
+  // The game module whose format the recording is (client_module.hpp); null until one begins it.
   const ClientModule* module = nullptr;
   std::shared_ptr<const DemoModuleView> module_view;  // that module's own of this frame; null none
   DemoFormat format = DemoFormat::single;
