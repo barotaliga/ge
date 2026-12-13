@@ -300,6 +300,7 @@ void make_modern_late(ge::gpu::Device& d, WorldDraw& f) {
   const bool in_load = d.loading;
   if (!in_load) ge::gpu::begin_load(d);
   create_modern(d, f);
+  gr::create_sky_faces(d, f.skypass);  // the stars and moons the classic load left out
   if (f.has_map) create_modern_map(d, f);
   f.pipelines.finish(d);  // a pipeline that fails is said by the set
   if (!in_load) ge::gpu::end_load(d);
