@@ -1,0 +1,55 @@
+// The renderer's CPU tables begun on a thread at start (render/bakes.hpp).
+//
+// ge:summary start_bakes and wait_bakes: one thread a process making the render tables
+// ge:keywords render bakes prewarm start_bakes wait_bakes std-thread
+// ge:skill render perf
+// ge:test tests/render_bakes_test.cpp
+#include "render/bakes.hpp"
+
+#include <mutex>
+#include <thread>
+
+#include "render/clouds.hpp"
+#include "render/marks.hpp"
+
+namespace ge::render {
+
+namespace {
+
+// The one bake thread; joined at exit by the holder's destructor, so no static the thread is
+// still filling is destroyed under it.
+struct BakeThread {
+  std::mutex lock;
+  std::thread thread;
+  ~BakeThread() {
+    if (thread.joinable()) thread.join();
+  }
+};
+
+BakeThread& bake_thread() {
+  static BakeThread holder;
+  return holder;
+}
+
+}  // namespace
+
+void start_bakes() {
+  BakeThread& b = bake_thread();
+  const std::lock_guard<std::mutex> hold(b.lock);
+  static bool started = false;
+  if (started) return;
+  started = true;
+  b.thread = std::thread([] {
+    (void)cloud_noise();
+    (void)cloud_detail();
+    (void)mark_atlas();
+  });
+}
+
+void wait_bakes() {
+  BakeThread& b = bake_thread();
+  const std::lock_guard<std::mutex> hold(b.lock);
+  if (b.thread.joinable()) b.thread.join();
+}
+
+}  // namespace ge::render

@@ -152,6 +152,9 @@ bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit,
 bool liquid_round_eye(const WorldExtras& x);
 // m: the least an eye in a liquid sees (render/liquid.hpp's `under_reach`).
 inline constexpr double kUnderReach = 3;
+// The share of the "pool" underwater look's fog the classic games keep under water: as clear as
+// their own view there (a tint, the room seen to its far wall).
+inline constexpr double kUnderClear = 0.35;
 // After the world's veil: the water's views of the map, the flames, `over`'s see-through faces
 // (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the liquids. The
 // see-through faces after the flames, as the engine's water is: a flame behind a teleporter's face

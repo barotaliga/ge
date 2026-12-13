@@ -53,6 +53,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::server {
@@ -75,8 +76,9 @@ const ge::classic::content::Profile* install_of(const std::string& folder, std::
                                                 std::string* error);
 
 // Whether this build plays `content`'s game: it has the game's own half
-// (profiles/game_profile.hpp's rows). A game whose files are found and read before its rules are
-// here is listed by `games` and neither taken in nor opened.
+// (profiles/game_profile.hpp's rows) and builds its module (`SE_GAMES`, profiles/built_games.hpp).
+// A game whose files are found and read but which this build does not play is listed by `games`
+// and neither taken in nor opened.
 bool plays(const ge::classic::content::Profile& content);
 // Whether classic remix reads `content`'s game for another game's match and the shared server
 // serves it: a game played whose rules run on the shared server (not a game whose matches are its

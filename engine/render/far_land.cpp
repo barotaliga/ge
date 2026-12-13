@@ -115,19 +115,40 @@ uint32_t pack_angle(double a) {
   return static_cast<uint32_t>(std::lround(std::clamp(a / kHalfPi, 0.0, 1.0) * 255));
 }
 
+// The bearings' directions, worked out once: the same sines and cosines every vertex used to take.
+struct Bearings {
+  double sx[kFarBearings], sz[kFarBearings];
+  Bearings() {
+    for (int k = 0; k < kFarBearings; ++k) {
+      const double hd = 2 * kPi * k / kFarBearings;
+      sx[k] = lm::sin(hd);
+      sz[k] = lm::cos(hd);
+    }
+  }
+};
+
 // A vertex's horizon in each bearing: the highest elevation the land ahead stands at, from a step
 // `step0` m growing by 1.35 a step to 30 km; and the share of the sky it leaves open.
+//
+// The elevation is atan2(rise, run), which grows with the slope rise / run, so a step whose slope
+// is clearly under the best one so far (by a millionth: far more than the arc tangent's last bit)
+// cannot raise the best and skips its arc tangent. The best comes out the same to the bit.
 void march_horizons(const GridRead& read, double step0, FarVertex& v) {
+  static const Bearings dir;
   double open = 0;
   uint32_t packed[2] = {0, 0};
   const double y0 = v.pos[1] + 2.0;
   for (int k = 0; k < kFarBearings; ++k) {
-    const double hd = 2 * kPi * k / kFarBearings;
-    const double sx = lm::sin(hd), sz = lm::cos(hd);
-    double best = 0, s = step0;
+    const double sx = dir.sx[k], sz = dir.sz[k];
+    double best = 0, best_slope = 0, s = step0;
     for (int step = 0; step < 64 && s < 30000; ++step, s *= 1.35) {
       const double y = read.at(v.pos[0] + sx * s, v.pos[2] + sz * s);
-      if (y > y0) best = std::max(best, lm::atan2(y - y0, s));
+      if (y > y0) {
+        const double slope = (y - y0) / s;
+        if (slope < best_slope * (1 - 1e-6)) continue;
+        best = std::max(best, lm::atan2(y - y0, s));
+        best_slope = std::max(best_slope, slope);
+      }
     }
     open += 1 - lm::sin(best);
     packed[k / 4] |= pack_angle(best) << (8 * (k % 4));

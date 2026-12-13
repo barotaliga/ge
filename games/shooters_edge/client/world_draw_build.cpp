@@ -109,6 +109,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
   WorldRead& read = *f.pending;
   const int step = f.built++;
   if (step == 0) {
+    GE_ZONE("load.frame");  // the frame's own passes: sky, mirror, bloom, post, TAA-U
     f.uniforms = gr::make_buffer(d, "shooters_edge.uniforms", sizeof(gr::FrameUniforms),
                                  wgpu::BufferUsage::Uniform);
     f.layout = gr::frame_layout(d);
@@ -145,6 +146,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     gr::create_ui_pass(d, f.pipelines, f.ui, f.format);
     gr::create_xray(d, f.pipelines, f.xray, f.format);
   } else if (step == 1) {
+    GE_ZONE("load.effects");  // particles, explosions, beams, haze, the held weapons, the 2D
     // Softened over a few centimetres only: a hit's dust and a scorch's smoke live a hand's width
     // off the wall, where a wider softening would fade them to nothing.
     gr::ParticleSettings ps;
@@ -273,6 +275,7 @@ bool world_compiled(ge::gpu::Device& d, WorldDraw& f) {
 bool finish_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height,
                   std::string& error) {
   while (f.built < kBuildSteps && f.build_error.empty()) build_step(d, f);
+  GE_ZONE("load.finish");  // the pipelines waited for, the targets made
   if (!f.build_error.empty()) {
     error = f.build_error;
     return false;
@@ -295,7 +298,11 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
                                std::span<const ge::viewmodel::HeldModel> weapons,
                                std::string& error, const ModelLoad& models,
                                const GameAdapter& game) {
-  WorldReadPtr read = read_world(files, map, picture, models, error, game);
+  WorldReadPtr read;
+  {
+    GE_ZONE("load.read");  // the map's scene, pictures and models read on the CPU
+    read = read_world(files, map, picture, models, error, game);
+  }
   if (!read) return nullptr;
   WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;

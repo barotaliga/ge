@@ -19,11 +19,32 @@
 
 #include "progs/file.hpp"
 #include "progs/native.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/rules/calls.hpp"
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_arm_strings.hpp"
+#endif
+#if SE_BUILT_Q3
+#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
+#endif
 
 namespace shooters_edge::server::rules {
 
 namespace pg = ge::progs;
+
+// THE OTHER GAMES' WEAPONS' STRINGS, stored after the rules' own (Quake II's, then Quake III
+// Arena's): none for a game this build leaves out (SE_BUILT_<ID>), whose weapons the rules never
+// fire.
+#if SE_BUILT_Q2
+inline constexpr int kQ2Strings = ge::classic::kQ2ArmStringCount;
+#else
+inline constexpr int kQ2Strings = 0;
+#endif
+#if SE_BUILT_Q3
+inline constexpr int kQ3Strings = ge::classic::kQ3ArmStringCount;
+#else
+inline constexpr int kQ3Strings = 0;
+#endif
 
 // THE GLOBALS both programs declare, after their form's (the server and the bots find some by
 // name: `match_over`).

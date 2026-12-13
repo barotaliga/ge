@@ -7,6 +7,7 @@
 // ge:test tests/render_post_test.cpp
 #include "render/post.hpp"
 #include "render/sky.hpp"
+#include "render/ui_pass.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -308,7 +309,7 @@ std::vector<uint8_t> lens_dirt(uint32_t w, uint32_t h, uint32_t seed) {
 
 void encode_post(const Post& post, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                  wgpu::CommandEncoder& encoder, const FrameGroup& frame,
-                 const wgpu::BindGroup& group, const wgpu::TextureView& output) {
+                 const wgpu::BindGroup& group, const wgpu::TextureView& output, const UiPass* ui) {
   wgpu::RenderPassColorAttachment colour{};
   colour.view = output;
   colour.loadOp = wgpu::LoadOp::Clear;
@@ -323,6 +324,7 @@ void encode_post(const Post& post, const gpu::PipelineSet& pipelines, FrameRecor
   pass.SetBindGroup(1, group);
   pass.Draw(3);
   ++rec.current().draws;
+  if (ui != nullptr) draw_ui(*ui, pipelines, rec, pass);
   pass.End();
 }
 

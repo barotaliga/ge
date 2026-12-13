@@ -10,6 +10,9 @@
 #include "brush/app/atlas_pages.hpp"
 #include "brush/app/bsp_draw_internal.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 namespace ge::brush::app {
 
 using namespace detail::bsp_draw;
@@ -241,6 +244,32 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   for (size_t k = 0; k < scene.model_vertices.size(); ++k) {
     d.mover_rows[k].range[0] = scene.model_vertices[k][0];
     d.mover_rows[k].range[1] = scene.model_vertices[k][1];
+  }
+  // The software look's faces' brush models and the world's faces' spheres (soft_face_mips).
+  d.soft_level.assign(d.soft_faces.size(), 0);
+  d.soft_model.assign(d.soft_faces.size(), 0);
+  d.soft_bounds.assign(d.soft_faces.size(), {0, 0, 0, 0});
+  for (size_t f = 0; f < d.soft_faces.size(); ++f) {
+    const auto [first, end, face] = d.soft_faces[f];
+    for (size_t k = 1; k < d.mover_rows.size(); ++k)
+      if (first >= d.mover_rows[k].range[0] && first < d.mover_rows[k].range[1])
+        d.soft_model[f] = uint32_t(k);
+    double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300};
+    for (uint32_t v = first; v < end; ++v)
+      for (int k = 0; k < 3; ++k) {
+        lo[k] = std::min(lo[k], double(scene.vertices[v].pos[k]));
+        hi[k] = std::max(hi[k], double(scene.vertices[v].pos[k]));
+      }
+    std::array<double, 4>& b = d.soft_bounds[f];
+    for (int k = 0; k < 3; ++k) b[k] = 0.5 * (lo[k] + hi[k]);
+    for (uint32_t v = first; v < end; ++v) {
+      double r2 = 0;
+      for (int k = 0; k < 3; ++k) {
+        const double e = double(scene.vertices[v].pos[k]) - b[k];
+        r2 += e * e;
+      }
+      b[3] = std::max(b[3], std::sqrt(r2));
+    }
   }
   d.movers = r::make_buffer(device, "bsp.movers", d.mover_rows.size() * sizeof(GpuMover),
                             wgpu::BufferUsage::Storage);

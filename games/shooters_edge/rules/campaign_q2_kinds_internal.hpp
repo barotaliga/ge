@@ -12,10 +12,11 @@
 #include <cstdint>
 #include <string_view>
 
-#include "shooters_edge/q2/defs/q2_monster_mind.hpp"
-#include "shooters_edge/q2/defs/q2_monster_poses.hpp"
 #include "shooters_edge/rules/campaign_decl.hpp"
 #include "shooters_edge/rules/campaign_q2.hpp"
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_monster_mind.hpp"
+#include "shooters_edge/q2/defs/q2_monster_poses.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 namespace gc = ge::classic;
@@ -86,3 +87,4 @@ void raise(A& q, int32_t c);
 }  // namespace detail::campaign_q2_kinds
 
 }  // namespace shooters_edge::server::rules::campaign
+#endif  // SE_BUILT_Q2

@@ -246,9 +246,6 @@ std::string value_of(const ui::Item& it) {
   }
 }
 
-// Quake II's root: a plate a row (classic_view.hpp).
-constexpr float kPlateX = 84, kPlateCursorX = 58, kPlaqueX = 16, kPlateTall = 32;
-
 // Quake II's banner over each page that has one.
 constexpr std::pair<std::string_view, std::string_view> kBanners[] = {
     {"single", "m_banner_game"},           {"multi", "m_banner_multiplayer"},
@@ -258,91 +255,6 @@ constexpr std::pair<std::string_view, std::string_view> kBanners[] = {
     {"controls", "m_banner_customize"},    {"servers", "m_banner_join_server"},
     {"addresses", "m_banner_addressbook"},
 };
-
-// A root row's own plate, or empty: the rows Quake II's main menu has words for.
-std::string_view plate_of(std::string_view id) {
-  if (id == "single") return "m_main_game";
-  if (id == "multi") return "m_main_multiplayer";
-  if (id == "options") return "m_main_options";
-  if (id == "video") return "m_main_video";
-  if (id == "quit") return "m_main_quit";
-  return {};
-}
-
-// The root's rows' pitch and the first one's classic y: 32 px apart (closer when they would not
-// fit), centred on the 240 px screen (classic y -20 to 220).
-float plate_pitch(int rows) {
-  return rows <= 0 ? kPlateTall : std::min(36.0f, std::floor(224.0f / static_cast<float>(rows)));
-}
-float plate_top(int rows) {
-  const float pitch = plate_pitch(rows);
-  return -20 + std::floor((240 - (pitch * static_cast<float>(rows - 1) + kPlateTall)) / 2);
-}
-
-int plate_rows(const ui::Page& page) {
-  int n = 0;
-  for (const ui::Item& it : page.items)
-    if (drawn(it) && it.kind != ui::ItemKind::back) n++;
-  return n;
-}
-
-ClassicLayout layout_plates(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
-  ClassicLayout l = classic_screen(art, width, height);
-  l.plates = true;
-  const ui::Page& page = menu.top();
-  l.items.assign(page.items.size(), {});
-  l.bands.assign(page.items.size(), -1);
-  const int rows = plate_rows(page);
-  const float pitch = plate_pitch(rows);
-  float y = plate_top(rows);
-  for (size_t i = 0; i < page.items.size(); i++) {
-    const ui::Item& it = page.items[i];
-    if (!drawn(it) || it.kind == ui::ItemKind::back) continue;
-    const ui::Image* own = art.find(plate_of(it.id));
-    float w = own != nullptr ? art.width_of(*own) : carved_width(art, it.id);
-    if (w <= 0) w = 16 * static_cast<float>(it.text.size());
-    l.items[i] =
-        ui::Rect{l.x + kPlateX * l.scale, l.y + y * l.scale, w * l.scale, kPlateTall * l.scale};
-    y += pitch;
-  }
-  return l;
-}
-
-// Quake II's root drawn: the plaque and the logo, a plate a row, the lit plate and the cursor on
-// the focused one.
-void draw_plates(const ClassicPen& pen, const ui::Page& page, double t) {
-  const ClassicArt& art = pen.art;
-  const ClassicLayout& l = pen.l;
-  const float top = plate_top(plate_rows(page));
-  pen.picture(art.find("m_main_plaque"), kPlaqueX, top);
-  if (const ui::Image* plaque = art.find("m_main_plaque"))
-    pen.picture(art.find("m_main_logo"), kPlaqueX + 1, top + art.height_of(*plaque) + 4);
-  for (size_t i = 0; i < page.items.size(); i++) {
-    const ui::Rect& r = l.items[i];
-    if (r.w <= 0) continue;
-    const ui::Item& it = page.items[i];
-    const float y = (r.y - l.y) / l.scale;
-    const bool focus = static_cast<int>(i) == page.focus;
-    const std::string_view own = plate_of(it.id);
-    const ui::Image* img = focus && !own.empty() ? art.find(std::string(own) + "_sel") : nullptr;
-    if (img == nullptr) img = own.empty() ? nullptr : art.find(own);
-    if (img != nullptr)
-      pen.picture(img, kPlateX, y);
-    else if (!carve(pen, it.id, kPlateX, y, focus))
-      pen.big_text(it.text, kPlateX, y + 8);
-    if (it.disabled) {
-      ui::Box b;
-      b.rect = r;
-      b.fill = ui::solid(ui::hex(0x000000, 0.68f));
-      b.feather = 0;
-      pen.dl.box(b);
-    }
-    if (focus) {
-      const int frame = static_cast<int>(std::floor(t * 10)) % 15;
-      pen.picture(art.find("m_cursor" + std::to_string(frame)), kPlateCursorX, y + 1);
-    }
-  }
-}
 
 }  // namespace
 
@@ -440,7 +352,6 @@ void scroll_rows(const ui::Page& page, ClassicLayout& l, float top) {
 }  // namespace
 
 ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
-  if (art.plates() && menu.top().id == "main") return layout_plates(menu, art, width, height);
   ClassicLayout l = classic_screen(art, width, height);
   const ui::Page& page = menu.top();
   const PageArt* pa = art_of(page.id);
@@ -492,7 +403,7 @@ std::vector<std::string> classic_problems(const ui::Menu& menu, const ClassicLay
     if (r.x < screen.x || r.y < screen.y || r.right() > screen.right() ||
         r.bottom() > screen.bottom())
       out.push_back("page '" + page.id + "', row '" + it.id + "' is off the screen");
-    if (layout.strip || layout.plates) continue;
+    if (layout.strip) continue;
     const bool slot = (page.id == "load" || page.id == "save") && it.kind != ui::ItemKind::back;
     const Columns cols = columns_of(page, it);
     const size_t cap = it.kind == ui::ItemKind::label ? 40
@@ -546,10 +457,6 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
   if (page.id == "help" && helps > 0) {
     const int n = ((help_page % helps) + helps) % helps;
     pen.picture(art.find("help" + std::to_string(n)), 0, 0);
-    return;
-  }
-  if (l.plates) {
-    draw_plates(pen, page, t);
     return;
   }
   // The save slots fill the width from the left, as the original's: no plaque beside them.
@@ -619,28 +526,7 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
     return;
   }
 
-  // Quake II asks whether to quit on a tag in its quit picture (the rest of the picture its
-  // credits): the tag alone cut from it, over the answers, in place of the box and the question
-  // written in the glyphs (whose sheet has no box pieces).
-  const ui::Image* asked = page.id == "quit" && art.plates() ? art.find("quit") : nullptr;
-  if (asked != nullptr) {
-    constexpr ui::Rect kQuitTag{86, 50, 144, 30};  // classic px of the 320 x 240 picture
-    float first = -1;
-    for (size_t i = 0; i < page.items.size(); i++)
-      if (l.items[i].w > 0 && page.items[i].kind != ui::ItemKind::label) {
-        first = local_y(l.items[i]);
-        break;
-      }
-    const float py = first >= 0 ? std::max(0.0f, first - kQuitTag.h - 6) : 90;
-    const float d = static_cast<float>(asked->width) / art.width_of(*asked);  // px a classic px
-    ui::Box b;
-    b.rect = pen.at(std::floor((kScreenW - kQuitTag.w) / 2), py, kQuitTag.w, kQuitTag.h);
-    b.image = asked;
-    b.uv = {kQuitTag.x * d, kQuitTag.y * d, kQuitTag.w * d, kQuitTag.h * d};
-    b.nearest = art.density <= 1;
-    b.feather = 0;
-    pen.dl.box(b);
-  } else if (shows_joke(page)) {
+  if (shows_joke(page)) {
     pen.box(56, 76, 24, 4);  // the game's own box: 24 characters by four lines
   } else if (page.id == "quit" || page.id == "newgame") {
     pen.box(56, 68, 24, 5);
@@ -669,7 +555,6 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
     const float y = local_y(r);
     const float alpha = it.disabled ? 0.3f : 1.0f;
     if (it.kind == ui::ItemKind::label) {
-      if (asked != nullptr) continue;                 // the picture asks it
       if (it.text.find('\n') != std::string::npos) {  // the quit joke's lines, gold, as written
         float line_y = y;
         for (size_t at = 0; at <= it.text.size();) {
