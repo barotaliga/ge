@@ -26,6 +26,7 @@
 // ge:keywords bsp brush light-entity light torch flame fluoro colour reach bake-light strength
 // ge:keywords light_entities bake_light_of map_bake_lights delay falloff inverse-square spotlight
 // ge:keywords mangle cone softangle color-key overexposed spot-beam spot_edge
+// ge:keywords panel_lights lamp-panel surface-light panel-shadow
 // ge:skill brush
 // ge:test tests/brush_lights_test.cpp
 #pragma once
@@ -71,6 +72,33 @@ bake::Light bake_light_of(const LightEntity& light, double strength = 1);
 
 // Every light entity of `map` as a bake's light.
 std::vector<bake::Light> map_bake_lights(const Map& map, double strength = 1);
+
+// THE PANELS' LIGHTS (38): a family that lights its rooms from lamp panels (`Texture::lamp`, the
+// light flag with its texinfo's value) has few light entities, and those small (q2dm1's reach 80
+// to 150 units), so nothing would throw a figure's shadow where most of the light falls. Each
+// panel of the world (model 0) is a point light here, never a liquid's or the sky's: its faces of
+// one texture facing one way (within kPanelJoinUnits of each other's middle, normals within 25
+// degrees) joined into one light at their middle, area-weighted, kPanelOutUnits out in front.
+// Its value (straight fall-off, `reach` = value map units) grows as the square root of the
+// panel's strength times its area: kPanelScale of it, held to [kPanelLeast, kPanelMost], so a
+// ceiling lamp of 10000 over 16 x 16 units reaches 160 units and a bank of them past 300. The
+// colour is the bulb's until the caller tints it by the texture (`PanelLight::texture`). These
+// stand for the panels in the shadows alone: the map's lightmaps hold their light already, and a
+// rebake lights the panels' faces themselves (rebake.hpp), so neither reads them.
+struct PanelLight {
+  LightEntity light;
+  uint32_t texture = 0;  // its faces' Map::textures entry
+  double area = 0;       // its faces' area, map units squared
+  uint32_t faces = 0;    // how many faces were joined
+};
+
+inline constexpr double kPanelJoinUnits = 96;
+inline constexpr double kPanelOutUnits = 8;
+inline constexpr double kPanelScale = 0.1;
+inline constexpr double kPanelLeast = 96;
+inline constexpr double kPanelMost = 512;
+
+std::vector<PanelLight> panel_lights(const Map& map);
 
 // THE THIRD FAMILY'S LIGHT (46): such a map is lit by its compile from three sources, each read
 // here the way that compile reads it, in the bake's units (1 = a lightmap byte of 128):

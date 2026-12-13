@@ -25,7 +25,7 @@ constexpr GameReach kReach[] = {
     {"r_rebake", "WWWW", ""},
     {"r_flicker", "WWUU",
      "q2: its light styles not checked yet; q3: its own lights not checked yet"},
-    {"r_shadows_live", "WWUW", "q2: not checked yet"},
+    {"r_shadows_live", "WWWW", ""},  // q2: its lamp panels cast (brush/lights.hpp)
     {"r_ao", "WWWW", ""},
     {"r_decals", "WWUM", "q2: not checked yet; q3: its own marks, the switch not read (M107f)"},
     {"r_water", "WWUW", "q2: not checked yet"},
