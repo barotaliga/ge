@@ -17,10 +17,6 @@ namespace {
 
 using Side = gpu::MetalSide;
 
-// MetalFX reads the jitter as where the colour's samples sit in their pixels; the engine's is the
-// shift of the projection (taa_jitter): the sample sits the other way.
-constexpr double kJitterSign = -1.0;
-
 // Every image handed to Dawn (after their creation, and after each scale).
 bool share_all(gpu::Device& device, MetalFx& fx, std::string* why) {
   fx.colour_t = fx.side->share(fx.colour, device, why);
@@ -155,8 +151,8 @@ bool run_metalfx(gpu::Device& device, MetalFx& fx, const double jitter_px[2], st
   f.depth = fx.depth;
   f.motion = fx.motion;
   f.output = fx.output;
-  f.jitter_x = static_cast<float>(kJitterSign * jitter_px[0]);
-  f.jitter_y = static_cast<float>(kJitterSign * jitter_px[1]);
+  f.jitter_x = static_cast<float>(kMetalFxJitterSign * jitter_px[0]);
+  f.jitter_y = static_cast<float>(kMetalFxJitterSign * jitter_px[1]);
   // The motion target holds this pixel's uv minus last frame's; MetalFX wants render pixels
   // toward last frame.
   f.motion_scale_x = -static_cast<float>(fx.in_width);
