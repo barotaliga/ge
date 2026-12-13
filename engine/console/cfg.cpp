@@ -143,7 +143,7 @@ namespace {
 // `dir`/cfg_file_name(`name`), or empty with a line said when either leads out of the folder.
 std::string named_path(Console& c, std::string_view dir, std::string_view name, const char* verb) {
   const std::string file = cfg_file_name(name);
-  const std::string path = dir.empty() ? file : std::string(dir) + "/" + file;
+  std::string path = dir.empty() ? file : std::string(dir) + "/" + file;
   if (name.empty() || !core::stays_inside(path)) {
     c.error(
         std::string("couldn't ") + verb + " " + path + ": the name leads out of the game's folders",
@@ -285,11 +285,15 @@ std::string Console::save_text(const SaveScope& scope) const {
     // (one renamed or taken away) is an unknown line when read and drops out of the next save;
     // `seta` keeps what only a `seta` made or archived (a player's own variable).
     const bool by_name = (flags & kCreated) == 0 && !v->archived_by_seta && !known_name(v->name);
-    // At synonym level 1, the name the player set it by (a whole synonym still standing for it).
+    // At synonym level 1, the name the player set it by: a whole synonym still standing for it,
+    // registered in the setting's own layer. A game's spelling from its own layer is never written
+    // for it: read from a config it sets that game's own value (SCOPES), and the series' config
+    // that other games read keeps our names.
     const Synonym* typed =
         cvars_.synonyms_shown() && !v->spelled.empty() ? cvars_.synonym(v->spelled) : nullptr;
-    const std::string& as =
-        typed != nullptr && typed->whole() && typed->target == v ? v->spelled : v->name;
+    const bool as_typed =
+        typed != nullptr && typed->whole() && typed->target == v && typed->layer == v->layer;
+    const std::string& as = as_typed ? v->spelled : v->name;
     if ((flags & kUserInfo) == 0)
       out += (by_name ? "" : "seta ") + as + " " + saved(value) + "\n";
     else
