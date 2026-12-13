@@ -15,11 +15,13 @@
 //   across and 0.3 m deep, closing in under half a second, its jet after it a fifth of a metre
 //   high over the surface (the thin column of drops thrown up with it goes higher).
 // - THE RING: the waves the crater sends out are the far field of the water it pushed aside,
-//   the cavity's volume (2/3 pi R^2 x its depth), set off over a source as wide as the crater:
-//   so a heavier or faster body throws longer, higher waves (the player's, about 2.5 cm at 1.5 m
-//   after a second), a pebble short ripples.
+//   a share `kWaveShare` of the cavity's volume (2/3 pi R^2 x its depth; the rest goes up the jet
+//   and into the churn), set off over a SHARP-EDGED source as wide as the crater (wake.hpp's
+//   `edge`): the rim's sharp edge sends a train of many crests, the long ones ahead and ever
+//   shorter ones behind, not the one smooth swell a soft source makes. A heavier or faster body
+//   throws longer, higher waves, a pebble short ripples.
 // - THE SPRAY (`Entry::drops`, `Entry::speed`): a crown of drops round the crater's rim thrown
-//   up and out at up to 0.8 of the entry speed (two drops a joule's square root, 8 to 160), and,
+//   up and out at up to 0.8 of the entry speed (eight drops a joule's square root, 24 to 900), and,
 //   as the crater closes (`Entry::jet_at`), the jet's column of drops straight up at half the
 //   entry speed.
 // - MOVING ACROSS THE SURFACE (a running jump, a dive, a stone thrown): the body pushes the water
@@ -50,6 +52,7 @@ inline constexpr double kCraterShare = 0.35;  // of the entry's kinetic energy d
 inline constexpr double kLeanMost = 0.75;     // the lean of a body skimming in flat
 inline constexpr double kReachShare = 0.4;    // of the distance run across while the crater is open
 inline constexpr double kReachMost = 1.5;     // crater radii the cavity is drawn out at most
+inline constexpr double kWaveShare = 0.3;     // of the cavity's water the far-field waves carry
 
 // The body going through the surface.
 struct Entrant {

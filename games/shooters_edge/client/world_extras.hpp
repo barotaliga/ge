@@ -155,6 +155,8 @@ inline constexpr double kUnderReach = 3;
 // The share of the "pool" underwater look's fog the classic games keep under water: as clear as
 // their own view there (a tint, the room seen to its far wall).
 inline constexpr double kUnderClear = 0.35;
+// The shortest ripple a pool keeps, m (water/wake.hpp's Wakes::shortest): a few centimetres.
+inline constexpr double kRippleShortestM = 0.04;
 // After the world's veil: the water's views of the map, the flames, `over`'s see-through faces
 // (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the liquids. The
 // see-through faces after the flames, as the engine's water is: a flame behind a teleporter's face

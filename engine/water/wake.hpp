@@ -44,7 +44,8 @@
 // ge:summary Wakes and rings: impulse rings on deep water, a hull's trail, the Kelvin wake
 // ge:keywords water wake ring rings kelvin cauchy-poisson impulse trail hull boat swimmer splash
 // ge:keywords emit_ring wake_trail wake_at wakes dispersion group-speed crater cavity jet
-// ge:keywords worthington crater_height near-field lean oblique bow reach
+// ge:keywords worthington crater_height near-field lean oblique bow reach swim_strokes strokes
+// ge:keywords hull-speed viscosity damping steepness sharp-edge ripple-train
 // ge:skill water
 // ge:test tests/water_wake_test.cpp
 #pragma once
@@ -71,13 +72,25 @@ struct Ring {
   double reach = 0;   // m: the crater drawn out along the lean (0 without a lean)
   double life = 0;    // s it lasts, faded over its last third (0: the wakes' `life`): a small
                       // splash's few seconds, so it never reaches across the whole body
+  double edge = 0;    // 0: a soft source (its spectrum exp(-k^2 size^2 / 4)); 1: a SHARP-EDGED
+                      // one, a crater's rim, a hand, a drop ((1 + k^2 size^2 / 2)^-3/4)
 };
 
 struct Wakes {
   std::vector<Ring> rings;  // oldest first
   double life = 24;         // s a ring is kept
   double shortest = 0.3;    // m: shorter waves are damped out
+  double viscosity = 0;     // m^2/s: the surface's own damping, each wave by exp(-2 nu k^2 tau)
+  double steepest = 0;      // the steepest a ring's wave stands (amplitude x k); 0: no bound
 };
+
+// What real pool or pond water does (docs/water.md § Wakes): a surface film damps ripples far
+// faster than the water's molecular viscosity (1e-6), so a 5 cm ripple dies in about a second,
+// a 10 cm one in four and a 30 cm one lasts half a minute; a ripple steeper than about a tenth
+// spills its crest into capillary roughness rather than standing taller. A game that draws
+// ripples a few centimetres long sets these with `shortest` a few centimetres.
+inline constexpr double kPondViscosity = 3e-5;
+inline constexpr double kRippleSteepest = 0.1;
 
 // What a body's rings add at a point: the height, its slope, and the water's velocity.
 struct WakeAt {
@@ -107,6 +120,26 @@ struct Trail {
 void wake_trail(Wakes& wakes, Trail& trail, int body, double x, double z, double vx, double vz,
                 double length, double beam, double draught, double t, double interval = 0.1,
                 double strength = 0.3);
+
+// A SWIMMER'S STROKES (docs/water.md § Wakes): a swimmer is no hull. His body makes a bow wave
+// only as long as he is (the hull's own transverse wave, 2 pi U^2 / g, is never longer than the
+// body: past that speed it rides its own bow wave, `swim_bow`), and the most of what he leaves on
+// the water is his hands and feet: a small sharp-edged ring where each arm goes in, the two sides
+// in turn, and the kick's beside his feet, at a cadence that rises with his speed. So the water
+// behind him is a lane of short crossing ripples, not a long swell.
+struct Strokes {
+  double last = -1e300;  // s: the last stroke
+  int side = 1;          // the arm that comes in next: +1 right, -1 left
+  Trail bow;
+};
+// Rings for a body `length` m long and `beam` wide at (x, z) moving at (vx, vz) on `body` at `t`:
+// the bow wave (`wake_trail` with the speed held to the body's own hull speed), each stroke's
+// ring at a hand's reach ahead beside him and a kick's behind; each ring lasts `life` s.
+void swim_strokes(Wakes& wakes, Strokes& strokes, int body, double x, double z, double vx,
+                  double vz, double length, double beam, double draught, double t, double life = 6);
+// The speed past which a body `length` m long makes no longer bow wave (its transverse wave as
+// long as the body), m/s.
+double hull_speed(double length);
 
 // One ring's height (dx, dz) m from its point, `tau` s after it was set off (the far field
 // above, softened and damped as the wakes keep it, and its crater).

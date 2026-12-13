@@ -25,6 +25,7 @@
 // ge:keywords render water river stream channel flow flow-map two-phase ripples foam lace
 // ge:keywords waterfall curtain sheet mist spray white-water froude build_water_streams
 // ge:keywords prepare_water_streams waterfall_spray splash_spray entry_spray jet_spray crown
+// ge:keywords landing-rings fine-drops streak
 // ge:skill render water
 // ge:test tests/render_water_stream_test.cpp
 #pragma once
@@ -81,12 +82,28 @@ struct SprayLook {
 // A splash's spray: drops thrown up and out by its speed and size, as `look` draws them.
 void splash_spray(const water::Splash& splash, core::Rng& rng, std::vector<Particle>& out,
                   const SprayLook& look = {});
-// A body through the surface (water/entry.hpp): going in, the crown of drops off the crater's rim
-// and a little mist, more of them, taller and flung on ahead when it came in moving across;
-// coming out, the curtain falling off it.
-void entry_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>& out);
+// THE SPRAY OF A BODY THROUGH THE SURFACE (water/entry.hpp, docs/water.md § Wakes). A real
+// splash throws water as a thin crown sheet off the crater's rim that tears into drops of a few
+// millimetres, then the jet's column up the middle; the drops fall back within a second and
+// dimple the water where they land, round a patch of white churn (water.wgsl). So the spray is
+// many FINE drops (kSprayDropM across at most: a millimetre drop drawn a pixel wide and fainter,
+// particles.wgsl), each streaked by its motion and gone as it comes back down; never puffs that
+// hang in the air. Going in: the crown off the rim, steep and the fastest highest, taller and
+// flung on ahead when the body came in moving across, and a faint mist; coming out, the curtain
+// falling off it. With `landed`, every few drops' ring where it comes down (at most
+// kSprayRingsMost, each a small sharp-edged ring of kSprayRingM set off at its landing), for the
+// caller to add to the water's wakes.
+inline constexpr double kSprayDropM = 0.02;    // the largest drop drawn, m
+inline constexpr double kSprayStreak = 0.03;   // s of a drop's motion drawn as its streak
+inline constexpr size_t kSprayRingsMost = 24;  // landing rings off one splash
+inline constexpr double kSprayRingM = 0.03;    // a landing drop's ring's source, m
+inline constexpr double kSprayRingM3 = 4e-5;   // its volume for a kSprayDropM drop, m^3
+inline constexpr double kSprayRingLife = 2.5;  // s
+void entry_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>& out,
+                 std::vector<water::Ring>* landed = nullptr);
 // The jet the closing crater throws up its middle, `entry.jet_at` s after it went in.
-void jet_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>& out);
+void jet_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>& out,
+               std::vector<water::Ring>* landed = nullptr);
 
 // This frame's moving water uploaded (`mesh` from `build_water_streams` over `world`), drawn by
 // encode_water's "water" pass after the still bodies.
