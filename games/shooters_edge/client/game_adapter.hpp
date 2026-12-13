@@ -52,7 +52,7 @@
 // ge:summary A classic game's adapter: mods, programs by form and side, maps, textures, demos
 // ge:keywords game-adapter adapter classic-game list_mods find_program list_maps map_info
 // ge:keywords map_textures list_demos find_demo open_demo mod-folder program-form program-side
-// ge:keywords per-game q2 q2_adapter add_adapter_commands console-mods console-maps
+// ge:keywords per-game q2 q2_adapter add_adapter_commands console-mods console-maps crosshairs
 // ge:keywords replacement-texture png tga alpha open_model open_sound model-form skin-stand-in
 // ge:keywords replacement-skin pictures hud-pictures menu-pictures replacement-picture find_config
 // ge:keywords config-file cfg exec open_locations loc-file place-names read_configs_from
@@ -162,6 +162,10 @@ struct GameAdapter {
   // is missing or does not read.
   bool (*held_weapons)(const GameAdapter& self, const SearchPath& files,
                        std::vector<ge::viewmodel::HeldModel>& out, std::string& why) = nullptr;
+  // The game's own crosshair marks the files hold, in its own order, for another game to draw in
+  // its place (classic remix's cr_crosshair); false when they hold none.
+  bool (*crosshairs)(const GameAdapter& self, const SearchPath& files,
+                     CrosshairMarks& out) = nullptr;
   // The game's own main menu: its pages and their rows.
   const menu::MenuTable& (*menu)(const GameAdapter& self) = nullptr;
   // The modes the game has (the profile row's program files for each).

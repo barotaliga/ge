@@ -90,7 +90,8 @@ constexpr Choice kHand[] = {{"right", "0"}, {"left", "1"}, {"center", "2"}};
 constexpr Choice kRulesets[] = {{"none", "default"}, {"duel", "duel"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings).
 constexpr Choice kRemixWhose[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};
-// Whose the movement is: a body needs none of its game's content, so every game's is offered.
+// Whose the movement or the crosshair is: every game's is offered (a body needs none of its game's
+// content; a crosshair is a picture alone).
 constexpr Choice kRemixMoves[] = {
     {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Quake III Arena", "q3"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
@@ -546,6 +547,7 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_announcer", "announcer", kRemixVoice),
     spin("remix", "cr_awards", "awards", kRemixVoice),
     spin("remix", "cr_menu", "menu", kRemixWhose),
+    spin("remix", "cr_crosshair", "crosshair", kRemixMoves),
     spin("remix", "cr_over_mods", "over mods", kRemixOnOff),
     slide("remix", "cr_items_strong_min", "strong at least", 0, 8, 1),
     slide("remix", "cr_items_strong_share", "strong at most", 0, 1, 0.1),

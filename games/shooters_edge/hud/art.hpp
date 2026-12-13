@@ -64,7 +64,8 @@ struct HudArt {
   std::array<ge::ui::Image, 4> rune;
   std::array<ge::ui::Image, 11> digit, digit_low;  // 0..9 and the minus; low: the alarm colour
   ge::ui::Image crosshair;
-  ge::ui::Image turtle, net;  // the slow-frame and the silent-server icons; empty: none drawn
+  float crosshair_density = 0;  // the crosshair's own when it is another game's; 0: `density`
+  ge::ui::Image turtle, net;    // the slow-frame and the silent-server icons; empty: none drawn
 
   // The game's fill for its items word (items_bar.hpp); empty: the status drawn as it is.
   ItemsBarFill items_bar;

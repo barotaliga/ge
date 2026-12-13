@@ -329,6 +329,8 @@ const gl::LabSpec kSpec{
      {"remix-game", "q2", "with --remix: that install's game (a profile id: classic or Quake II)"},
      {"remix-models", "0",
       "with --remix: 1 draws every player as the other game's figure (cr_models)"},
+     {"remix-crosshair", "0",
+      "with --remix: 1 draws the other game's first crosshair as Quake's own (cr_crosshair)"},
      {"remix-monsters", "0",
       "with --remix: 1 swaps the map's monsters for the other game's (cr_monsters)"},
      {"remix-items", "0",
