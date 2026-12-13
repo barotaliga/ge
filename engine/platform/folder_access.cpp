@@ -271,8 +271,8 @@ std::vector<KeptFolder> read_kept_folders(std::string_view text) {
     // Two hex digits a byte; from_chars takes either case and stops at anything else.
     for (const char* at = hex.data(); good && at < hex.data() + hex.size(); at += 2) {
       unsigned byte = 0;
-      const auto [end, err] = std::from_chars(at, at + 2, byte, 16);
-      good = err == std::errc{} && end == at + 2;
+      const auto [stop, err] = std::from_chars(at, at + 2, byte, 16);
+      good = err == std::errc{} && stop == at + 2;
       k.grant.push_back(static_cast<char>(byte));
     }
     if (good) kept.push_back(std::move(k));
