@@ -216,6 +216,9 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     if (!why.empty())
       game_menu.load_refused(why + ". You can also type \"import <folder>\" in the console.");
     folder_ask = picked;  // "" when the player cancelled
+    if (why.empty())      // kept readable for later runs (a sandboxed store build)
+      if (std::string line = cl::keep_picked_folder(picked, r.folder_store); !line.empty())
+        console.print(line);
     if (!cl::answer_install(*window, install_ask, &folder_ask, &why)) game_menu.load_refused(why);
   }
   cl::ask_base_game(base, &base_seen, &folder_ask, console);  // the settings set: installs.hpp
