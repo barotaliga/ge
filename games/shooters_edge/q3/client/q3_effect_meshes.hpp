@@ -69,6 +69,7 @@
 #include "brush/app/material_draw.hpp"
 #include "brush/trace.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/app/gib_blood.hpp"
 #include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
@@ -223,6 +224,11 @@ class Q3EffectMeshes {
   void plasma_sparks(const Q3Scene& scene);
   void wet_bubbles(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to);
   void drip(Draw& d, const Kept& kept);
+  // The blood of a body burst apart in the modern look (r_blood_gibs; q3_effect_meshes_kept.cpp):
+  // thrown at `at` with its pieces, then each blob's specks and its stain where it lands, a
+  // ceiling's drops falling on after.
+  void gib_blood(const ge::shooter::Vec3f& at);
+  void gib_blood_fall(const ge::brush::Map& map);
   void line(Draw& d, const Q3SceneLine& line, bool begins);
 
   ge::classic::Q3FxSwitches on_;  // the player's, as the frame being added has them
@@ -247,6 +253,22 @@ class Q3EffectMeshes {
   const ge::brush::Map* traced_ = nullptr;
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
+  double gib_blood_ = 0;  // r_blood_gibs as the frame has it (0: the classic picture, r_blood off)
+  struct GibFlight {
+    effects::GibDrop drop;
+    int32_t from_ms = 0, seen_ms = 0;  // when it left, when its specks were last shown
+    uint32_t seed = 0;
+    bool specks = true;  // it shows specks in flight
+  };
+  std::vector<GibFlight> gib_flights_;
+  static constexpr float kUnknownFloor = -1e30f;
+  struct GibDropping {  // a drop falling from a ceiling's stain
+    ge::shooter::Vec3f at{};
+    int32_t from_ms = 0, seen_ms = 0;
+    float floor_z = kUnknownFloor;  // the floor it falls onto, found when it starts to fall
+    ge::shooter::Vec3f floor_up{0, 0, 1};
+  };
+  std::vector<GibDropping> gib_dropping_;
   std::vector<Q3Gib> shells_;                        // thrown from a breech, lying about
   std::unordered_map<int32_t, int32_t> shelled_ms_;  // a shooter's entity: its last shot's clock
   std::unordered_map<int32_t, int32_t> hasted_ms_;   // a hastened figure: when its next puff is due

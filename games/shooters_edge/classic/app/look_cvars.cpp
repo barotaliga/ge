@@ -208,6 +208,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "stains (1 the default)"},
        &picture.blood_amount);
   bind(cv,
+       {.name = "r_blood_gibs",
+        .flags = gc::kArchive,
+        .help = "How much blood a body throws when it bursts into pieces, with r_blood on: "
+                "the blood flies out from the burst with its push, splashes the walls, the "
+                "ceiling and the floor, runs down the walls, drips from the ceiling and pools.",
+        .min = 0,
+        .max = 2,
+        .values = "0: none beyond the pieces' own trails; 1: a body's worth, about two and a half "
+                  "litres (the default); 2: four times that, far more than any body holds"},
+       &picture.blood_gibs);
+  bind(cv,
        {.name = "r_particles_scale",
         .flags = gc::kArchive,
         .help = "How large the specks the effects throw are: blood, sparks, where a shot or a "
