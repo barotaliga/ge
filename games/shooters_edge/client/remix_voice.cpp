@@ -20,22 +20,29 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/server/game_module.hpp"
+#if SE_BUILT_Q3
+#include "shooters_edge/client/remix_voice_q3.hpp"
+#endif
 
 namespace shooters_edge::client {
 namespace {
 
-namespace gc = ge::classic;
-
 constexpr std::string_view kVoiceGame = "q3";
 
+#if SE_BUILT_Q3
+namespace gc = ge::classic;
+
 int32_t place_of(const VoiceStanding& s) { return gc::q3_place(s.score, s.best_other, s.others); }
+#endif
 
 // A time in seconds on the server's clock, in whole milliseconds.
 int32_t ms_of(double s) { return static_cast<int32_t>(std::lround(s * 1000)); }
 
 }  // namespace
 
+#if SE_BUILT_Q3
 void remix_voice_frame(RemixVoice& v, const VoiceStanding& now, bool awards,
                        std::vector<gc::Q3Word>& out) {
   if (!now.in_game) {
@@ -92,6 +99,7 @@ void remix_awards_frame(RemixAwards& a, VoiceStanding& now) {
   a.before = now;
   now.awards = a.counts;
 }
+#endif  // SE_BUILT_Q3
 
 VoiceStanding listen_voice_standing(const Listen& l) {
   VoiceStanding s;
@@ -240,26 +248,47 @@ bool open_voice_files(SearchPath& out, const BaseGame& base, std::string_view pl
   return false;
 }
 
+VoiceSpeaker::VoiceSpeaker(ge::audio::Synth& synth, const BaseGame& base, const std::string& played,
+                           const std::string& basedir, ge::console::Console& console)
+    : out_(synth), base_(base), played_(played), basedir_(basedir), console_(console) {
+#if SE_BUILT_Q3
+  parts_ = std::make_unique<VoiceParts>();
+#endif
+}
+
+VoiceSpeaker::~VoiceSpeaker() = default;
+
+#if SE_BUILT_Q3
 void VoiceSpeaker::frame(const RemixFiles& r, const VoiceStanding& now) {
-  if (r.voice.empty()) voice_ = {};
-  if (r.awards.empty()) awards_ = {}, medals_.show = {};
+  VoiceParts& p = *parts_;
+  if (r.voice.empty()) p.voice = {};
+  if (r.awards.empty()) p.awards = {}, p.medals.show = {};
   if (r.voice.empty() && r.awards.empty()) return;
   if (opened_for_ != basedir_) {
     opened_for_ = basedir_;
     if (std::string why; !open_voice_files(files_, base_, played_, basedir_, why))
       console_.print(why);
-    read_medal_pictures(medals_, files_);
+    read_medal_pictures(p.medals, files_);
   }
   VoiceStanding judged = now;
   if (!r.awards.empty()) {
-    const gc::Q3AwardCounts before = awards_.counts;
-    remix_awards_frame(awards_, judged);
-    remix_medals_frame(medals_, before, judged.awards, judged.time_ms);
+    const gc::Q3AwardCounts before = p.awards.counts;
+    remix_awards_frame(p.awards, judged);
+    remix_medals_frame(p.medals, before, judged.awards, judged.time_ms);
   }
   if (r.voice.empty()) return;
   std::vector<gc::Q3Word> words;
-  remix_voice_frame(voice_, judged, !r.awards.empty(), words);
+  remix_voice_frame(p.voice, judged, !r.awards.empty(), words);
   for (const gc::Q3Word& word : words) out_.play_named(word.file, adapter_of(r.voice), files_);
 }
+
+void VoiceSpeaker::draw(ge::ui::DrawList& dl, int w, int h) const {
+  draw_remix_medal(dl, w, h, parts_->medals);
+}
+#else
+// Without Quake III Arena there is no voice of its to speak nor medals of its to show.
+void VoiceSpeaker::frame(const RemixFiles&, const VoiceStanding&) {}
+void VoiceSpeaker::draw(ge::ui::DrawList&, int, int) const {}
+#endif
 
 }  // namespace shooters_edge::client

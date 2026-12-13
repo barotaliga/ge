@@ -1,9 +1,10 @@
 // Tests: Quake II's footsteps by surface (games/shooters_edge/q2/defs/q2_footsteps.hpp) and its
-// loops merged (q2_loop_merge.hpp). The step sets of a level read from its textures' `.mat` files
-// (default, ladder, a material's own, a bad name refused, case ignored, a set numbered to its first
-// gap and at most 15); the surface under a box found by the sweep, shallow water's over the floor
-// under it; a variant never the one heard last; the packed box unpacked; a loop's ear shares, the
-// merge's gain and pan, and when `al_merge_looping` merges. And the music's file by name
+// loops merged (q2_loop_merge.hpp), and Quake's static loops merged (q1_static_merge.hpp). The step
+// sets of a level read from its textures' `.mat` files (default, ladder, a material's own, a bad
+// name refused, case ignored, a set numbered to its first gap and at most 15); the surface under a
+// box found by the sweep, shallow water's over the floor under it; a variant never the one heard
+// last; the packed box unpacked; a loop's ear shares, the merge's gain and pan, and when
+// `al_merge_looping` merges. And the music's file by name
 // (shooters_edge/classic/content/soundtrack.hpp's `music_file`): extension and case ignored, FLAC
 // only.
 //
@@ -25,6 +26,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/soundtrack.hpp"
+#include "shooters_edge/q1/defs/q1_static_merge.hpp"
 #include "shooters_edge/q2/defs/q2_footsteps.hpp"
 #include "shooters_edge/q2/defs/q2_loop_merge.hpp"
 #include "temp_dir.hpp"
@@ -213,27 +215,26 @@ TEST(copies_of_one_loop_merge_capped_by_ear_and_panned_by_their_balance) {
 
 TEST(quakes_static_loops_of_one_file_merge_into_one_voice_held_per_ear) {
   // Attenuation 3 at 1000 units / 3: silent; at 0 units whole, centred.
-  const cl::Q2Ears gone = cl::classic_static_ear(1, 1000.0 / 3, 0, 3);
+  const cl::Q1Ears gone = cl::q1_static_ear(1, 1000.0 / 3, 0, 3);
   CHECK(gone.left == 0 && gone.right == 0);
-  const cl::Q2Ears here = cl::classic_static_ear(1, 0, 0, 3);
+  const cl::Q1Ears here = cl::q1_static_ear(1, 0, 0, 3);
   CHECK(here.left == 1 && here.right == 1);
   // A full centred source is the most a voice gives: gain 1, no pan.
-  const cl::Q2Merged whole = cl::classic_static_merge(here);
+  const cl::Q1Merged whole = cl::q1_static_merge(here);
   CHECK(whole.gain == 1 && whole.pan == 0);
   // Four torches hard right at full volume: the right ear held to 1, so half the gain, full right.
-  cl::Q2Ears sum;
+  cl::Q1Ears sum;
   for (int k = 0; k < 4; k++) {
-    const cl::Q2Ears e = cl::classic_static_ear(1, 0, 1, 3);
+    const cl::Q1Ears e = cl::q1_static_ear(1, 0, 1, 3);
     sum.left += e.left, sum.right += e.right;
   }
-  const cl::Q2Merged right = cl::classic_static_merge(sum);
+  const cl::Q1Merged right = cl::q1_static_merge(sum);
   CHECK(right.gain == 0.5 && right.pan == 1);
   // Two quiet ones left and right: one centred voice, their sum.
-  const cl::Q2Ears a = cl::classic_static_ear(0.25, 0, -1, 3),
-                   b = cl::classic_static_ear(0.25, 0, 1, 3);
-  const cl::Q2Merged both = cl::classic_static_merge({a.left + b.left, a.right + b.right});
+  const cl::Q1Ears a = cl::q1_static_ear(0.25, 0, -1, 3), b = cl::q1_static_ear(0.25, 0, 1, 3);
+  const cl::Q1Merged both = cl::q1_static_merge({a.left + b.left, a.right + b.right});
   CHECK(std::fabs(both.gain - 0.5) < 1e-12 && both.pan == 0);
-  CHECK(cl::classic_static_merge({}).gain == 0);
+  CHECK(cl::q1_static_merge({}).gain == 0);
 }
 
 TEST(the_musics_file_by_name_ignores_case_and_extension_flac_only) {

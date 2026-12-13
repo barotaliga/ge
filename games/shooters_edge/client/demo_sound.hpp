@@ -42,12 +42,15 @@
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
 #include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_footsteps.hpp"
 #include "shooters_edge/q2/defs/q2_loop_merge.hpp"
+#endif
 #include "shooters_edge/sound/ambience.hpp"
 
 namespace shooters_edge::client {
@@ -136,8 +139,10 @@ class DemoSounds {
   void merged_loops(const DemoState& s, int listener);
   void stop_merged_loops();
   static constexpr int kMergedEntity0 = -1000000;
+#if SE_BUILT_Q2
   std::vector<ge::classic::Q2Ears> merged_sum_;  // by sound index: the ears' summed shares
-  std::vector<uint8_t> merged_on_;               // by sound index: its merged voice plays
+#endif
+  std::vector<uint8_t> merged_on_;  // by sound index: its merged voice plays
 
   ge::audio::Synth& synth_;
   const SearchPath& files_;
@@ -176,7 +181,10 @@ class DemoSounds {
   std::vector<uint8_t> seen_;
   // Quake II's footsteps (a version 38 level): its step sets, its tracer, the step heard last and
   // the steps heard, which roll the next variant (the same frames give the same steps).
+#if SE_BUILT_Q2
   std::optional<ge::classic::Q2StepSets> steps_;
+#endif
+  bool has_steps() const;  // a version 38 level's step sets were read
   std::unique_ptr<ge::brush::BrushTracer> step_tracer_;
   std::string last_step_;
   uint32_t steps_heard_ = 0;

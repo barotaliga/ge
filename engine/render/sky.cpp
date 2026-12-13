@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "prof/zones.hpp"
 #include "render/lights.hpp"
 #include "render/sky.wgsl.hpp"
 #include "render/sky_shafts.wgsl.hpp"
@@ -48,6 +49,18 @@ wgpu::BindGroupLayout frame_layout(gpu::Device& device, uint32_t reads) {
 
 void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
                 const wgpu::Buffer& uniforms, const wgpu::BindGroupLayout& frame) {
+  // Each step a zone of its own, so a load's profile says which one a map's load waits on.
+  static const uint32_t kTextures = prof::zone_id("sky.textures");
+  static const uint32_t kCloudNoise = prof::zone_id("sky.cloud_noise");
+  static const uint32_t kTablesShader = prof::zone_id("sky.tables_shader");
+  static const uint32_t kTablesPipelines = prof::zone_id("sky.tables_pipelines");
+  static const uint32_t kGroups = prof::zone_id("sky.groups");
+  static const uint32_t kShafts = prof::zone_id("sky.shafts");
+  static const uint32_t kDrawShader = prof::zone_id("sky.draw_shader");
+  static const uint32_t kStarsMoon = prof::zone_id("sky.stars_moon");
+  static const uint32_t kDrawPipeline = prof::zone_id("sky.draw_pipeline");
+  prof::ZoneParts zone;
+  zone.begin(kTextures);
   const auto f16 = wgpu::TextureFormat::RGBA16Float;
   const TU table = TU::StorageBinding | TU::TextureBinding;
   sky.transmittance =
@@ -106,7 +119,9 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
   sd.mipmapFilter = wgpu::MipmapFilterMode::Linear;
   sky.sampler = device.device.CreateSampler(&sd);
+  zone.begin(kCloudNoise);
   sky.cloud = create_cloud_noise(device, !sky.noise_later);
+  zone.begin(kGroups);
 
   const auto cs = wgpu::ShaderStage::Compute;
   sky.in_layout = make_layout(device, "sky.in",
@@ -132,7 +147,9 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sky.out_3d = out_layout("sky.out_3d", 1, e3);
   sky.out_buffer = out_layout("sky.out_buffer", 2, eb);
 
+  zone.begin(kTablesShader);
   const wgpu::ShaderModule tables = gpu::create_shader(device, wgsl::sky_tables, "sky_tables");
+  zone.begin(kTablesPipelines);
   const auto l2 = make_pipeline_layout(device, "sky.tables_2d", {sky.in_layout, sky.out_2d});
   const auto l3 = make_pipeline_layout(device, "sky.tables_3d", {sky.in_layout, sky.out_3d});
   const auto lb = make_pipeline_layout(device, "sky.tables_light", {sky.in_layout, sky.out_buffer});
@@ -146,6 +163,7 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sky.p_moon_view = add_table(device, pipelines, tables, l2, "sky_view_moon", "sky.moon_view");
   sky.p_moon_light = add_table(device, pipelines, tables, lb, "sky_light_moon", "sky.moon_light");
 
+  zone.begin(kGroups);
   auto in = [&](const char* label, const wgpu::TextureView& a, const wgpu::TextureView& b) {
     return make_group(device, label, sky.in_layout, {uniforms, sky.sampler, a, b});
   };
@@ -203,10 +221,12 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
     sky.g_shafts[0] = device.device.CreateBindGroup(&gd);
   }
   sky.g_shafts[1] = out("sky.shafts.out", sky.out_3d, 1, sky.shafts_view, nullptr);
+  zone.begin(kShafts);
   sky.p_shafts =
       add_table(device, pipelines, gpu::create_shader(device, wgsl::sky_shafts, "sky_shafts"),
                 make_pipeline_layout(device, "sky.shafts", {sky.shafts_in, sky.out_3d}),
                 "shafts_main", "sky.shafts");
+  zone.begin(kGroups);
   sky.g_light[0] = in("sky.light.in", sky.sky_view_view, sky.transmittance_view);
   sky.g_light[1] = out("sky.light.out", sky.out_buffer, 2, nullptr, sky.light);
   sky.g_moon_view[0] = in("sky.moon_view.in", sky.transmittance_view, sky.multiscatter_view);
@@ -215,6 +235,7 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sky.g_moon_light[1] = out("sky.moon_light.out", sky.out_buffer, 2, nullptr, sky.light);
 
   // The sky pass: a full-screen triangle at the far plane, tested `equal` against the depth.
+  zone.begin(kDrawShader);
   const wgpu::ShaderModule draw = gpu::create_shader(device, wgsl::sky, "sky");
   wgpu::ColorTargetState colours[2]{};
   colours[0].format = kHdrFormat;
@@ -230,6 +251,7 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   depth.depthCompare = wgpu::CompareFunction::Equal;
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "sky.draw";
+  zone.begin(kStarsMoon);
   sky.stars = create_star_texture(device);
   sky.moon = create_moon_texture(device);
   sky.moons = create_moon_maps(device);
@@ -240,6 +262,7 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sky.star_group =
       make_group(device, "sky.stars", sky.star_layout,
                  {sky.stars.view, sky.moon.view, sky.moons.albedo_view, sky.moons.colour_view});
+  zone.begin(kDrawPipeline);
   desc.layout = make_pipeline_layout(device, "sky.draw", {frame, sky.star_layout});
   desc.vertex.module = draw;
   desc.vertex.entryPoint = "vs_main";
