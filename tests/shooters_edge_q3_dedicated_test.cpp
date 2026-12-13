@@ -325,6 +325,49 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
 
 // A server started over a mod folder serves that folder's maps and says so: to browsers as
 // `game`, to clients as the system info's `fs_game`, which the game's own client switches to.
+// The player on this machine, whose window started the server, is not kicked: by name everyone
+// is told so, by number too; with `all` they are passed by quietly.
+TEST(the_player_on_this_machine_cannot_be_kicked) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_host";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  const gs::ServerGame& game = q3_dedicated_game();
+  t.connect();
+  t.run(3);
+  CHECK(game.seated(t.server.state) == 1);
+  // The simulated network has no loopback: the slot is taken for this machine's while the kicks
+  // are typed, then given its own place back so what it was sent arrives.
+  ge::net::Address& at = t.serve().host.end.slots[0].address;
+  const ge::net::Address own = at;
+  at = gn::ipv4(127, 0, 0, 1, kPortQ3);
+  CHECK(t.type("kick walker"));
+  at = own;
+  t.run(1);
+  CHECK(game.seated(t.server.state) == 1);
+  CHECK_MSG(t.commands.find("Cannot kick host player") != std::string::npos, t.commands);
+  t.commands.clear();
+  at = gn::ipv4(127, 0, 0, 1, kPortQ3);
+  CHECK(t.type("kick all"));
+  at = own;
+  t.run(1);
+  CHECK(game.seated(t.server.state) == 1 && t.join->end.stage == Q3ClientStage::active);
+  CHECK(t.commands.find("Cannot kick host player") == std::string::npos);
+  at = gn::ipv4(127, 0, 0, 1, kPortQ3);
+  CHECK(t.type("clientkick 0"));
+  at = own;
+  t.run(1);
+  CHECK(game.seated(t.server.state) == 1);
+  CHECK(t.commands.find("Cannot kick host player") != std::string::npos);
+  gs::server_close(t.server);
+  ge::test::clear_dir(root);
+}
+
 TEST(a_mod_folder_is_served_over_the_base_game_and_told_to_clients_and_browsers) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_mod";
   ge::test::clear_dir(root);

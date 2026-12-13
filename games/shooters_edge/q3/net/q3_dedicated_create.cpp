@@ -22,6 +22,7 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
   }
   g.open = true;
   q3_pov_attach(g.pov, g.serve.host.end);  // sv_demo_pov
+  g.serve.host.end.make_room = [&g](int n) { return drop_bot(g, n, "only bots on server"); };
   std::unique_ptr<Q3ServeLevel> first = std::move(g.level);
   if (!serve_level(g, std::move(first))) {
     error = "Quake III Arena's rules cannot play the map " + g.level->name + ": " + g.serve.fault +

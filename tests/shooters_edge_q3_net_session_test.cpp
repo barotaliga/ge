@@ -542,6 +542,45 @@ TEST(a_lossy_network_costs_repeats_not_commands) {
 }
 
 // A single-player server is this machine's player's alone: only an address of this machine is it.
+// The player on this machine is never kept out by bots: with every seat a bot's, the last bot
+// goes and the player sits in its place; with a person in a seat, the player is told why.
+TEST(a_player_on_this_machine_takes_the_last_bots_seat_on_a_server_of_bots) {
+  for (const bool person_in : {false, true}) {
+    cn::Q3ServerConfig config;
+    config.max_clients = 2;
+    Table t(config);
+    Seat* person = nullptr;
+    if (person_in) {
+      person = &t.sit("\\name\\Bob");
+      t.run(300);
+      t.server.bots = 0b10;
+    } else {
+      t.server.bots = 0b11;
+    }
+    std::vector<int> let_go;
+    t.server.make_room = [&](int slot) {
+      let_go.push_back(slot);
+      t.server.bots &= ~(uint64_t{1} << slot);
+      return true;
+    };
+    Seat& me = t.sit("\\name\\Me");
+    me.address = gn::ipv4(127, 0, 0, 1, 27960);
+    cn::q3_client_connect(me.end, t.server_address, t.now);
+    t.run(500);
+    if (person_in) {
+      CHECK(let_go.empty() && t.slot_of(me) < 0 && t.slot_of(*person) == 0);
+      bool told = false;
+      for (const cn::Q3ClientEvent& e : me.heard)
+        told |= e.kind == cn::Q3ClientEvent::Kind::refused &&
+                e.text.find("Server is full on local connect.") != std::string::npos;
+      CHECK(told);
+    } else {
+      CHECK(let_go.size() == 1 && let_go[0] == 1);
+      CHECK(t.slot_of(me) == 1);
+    }
+  }
+}
+
 TEST(this_machine_is_loopback_alone) {
   CHECK(cn::q3_this_machine(gn::ipv4(127, 0, 0, 1, 27960)));
   CHECK(cn::q3_this_machine(gn::ipv4(127, 1, 2, 3, 27960)));
