@@ -310,7 +310,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cmd.s_info | `s_info` | Prints the sound device's channels, sample bits, speed and the music file playing | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `soundinfo` |
 | cmd.s_stop | `s_stop` | Stops every sound | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `stopsound` |
 | snd.music-format | (music files) | Music is a 22 kHz stereo PCM `.wav` streamed from the packs; another kind is refused with a warning | done | the pack's WAV kept once as FLAC in the cache; another kind refused with the reason (games/shooters_edge/q3/client/q3_music.cpp, lab se-q3-music) |
-| snd.default-sound | `WARNING: could not find <name> - using default` | A missing sound file plays the default beep and warns | missing | rank 3: verify: what a missing sound does with this game loaded |
+| snd.default-sound | `WARNING: could not find <name> - using default` | A missing sound file plays the default beep and warns | done | a hosted module asking for a sound the files lack prints the yellow warning and gets handle 0, which plays sound/feedback/hit.wav (q3/client/q3_screen_module.cpp, kQ3DefaultSound); our own screen plays the same beep for a level sound the packs lack (GameProfile::default_sound, client/demo_sound.cpp relist) and soundlist says 'not found <name> - using default' |
 
 ## Common settings
 

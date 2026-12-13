@@ -70,6 +70,13 @@ int32_t name_handle(Q3ScreenModule& m, Q3CgameName kind, std::string name) {
   std::vector<std::string>& list = m.names[static_cast<size_t>(kind)];
   if (kind == Q3CgameName::model || kind == Q3CgameName::skin)
     if (m.has && !m.has(name)) return 0;
+  // A sound the files lack is warned of each time it is asked for and gets handle 0, which plays
+  // the game's default sound (`name_of`).
+  if (kind == Q3CgameName::sound && m.has && !m.has(name)) {
+    if (m.out != nullptr)
+      m.out->printed += "^3WARNING: could not find " + name + " - using default\n";
+    return 0;
+  }
   for (size_t i = 0; i < list.size(); ++i)
     if (server::q3_same_text(list[i], name)) return static_cast<int32_t>(i) + 1;
   list.push_back(std::move(name));
@@ -77,6 +84,7 @@ int32_t name_handle(Q3ScreenModule& m, Q3CgameName kind, std::string name) {
 }
 
 std::string_view name_of(const Q3ScreenModule& m, Q3CgameName kind, int32_t handle) {
+  if (handle == 0 && kind == Q3CgameName::sound) return kQ3DefaultSound;
   if (handle <= 0) return {};
   const std::vector<std::string>& list = m.names[static_cast<size_t>(kind)];
   return handle <= static_cast<int32_t>(list.size())

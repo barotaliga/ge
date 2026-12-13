@@ -118,6 +118,9 @@ struct GameProfile {
   // With nothing loaded (no level, no server, no demo) its main menu stays up: closed, it opens
   // again at once (client/main_menu.cpp); the console opened then drops over it.
   bool menu_stays = false;
+  // The sound played in place of one its packs lack, by name in the sound folder ("" none:
+  // silence).
+  std::string_view default_sound = {};
   // Its own deathmatch rules on our arena (q1/rules/common_quake.cpp), named to the arena by the
   // local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the arena's own.
   std::string_view arena_rules;
@@ -272,6 +275,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .rules_campaign = false,
      .attract = "",
      .menu_stays = true,
+     .default_sound = "feedback/hit.wav",
      .arena_rules = "",
      .palette_look = false,
      .skin_fullbrights = false,

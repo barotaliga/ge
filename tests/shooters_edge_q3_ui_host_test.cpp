@@ -214,8 +214,9 @@ TEST(the_window_hosts_a_mod_folders_menus_never_the_base_games) {
             why);
   CHECK(hooks.start({.files = &path, .console = &con}) == nullptr);  // the game's own: our pages
   CHECK_MSG(ge::vfs::add_archive(&path.vfs, "mod.pk3",
-                                 ge::vfs::write_stored_zip({{"vm/ui.qvm", test_module()}}), "arena",
-                                 &why),
+                                 ge::vfs::write_stored_zip({{"vm/ui.qvm", test_module()},
+                                                            {"sound/misc/menu1.wav", {'R', 'I'}}}),
+                                 "arena", &why),
             why);
   const std::shared_ptr<void> menus = hooks.start({.files = &path, .console = &con});
   CHECK(menus != nullptr);
@@ -245,4 +246,21 @@ TEST(the_window_hosts_a_mod_folders_menus_never_the_base_games) {
             why);
   CHECK(hooks.start({.files = &broken, .console = &con}) == nullptr);
   CHECK(said("The mod's own menus stopped"));
+}
+
+// A sound the files lack is warned of and gets handle 0, which plays the game's default sound;
+// one the files hold gets its own handle.
+TEST(a_missing_sound_is_warned_of_and_plays_the_default) {
+  client::Q3ScreenModule m;
+  client::Q3CgameFrame frame;
+  m.out = &frame;
+  m.has = [](std::string_view name) { return name == "sound/misc/menu1.wav"; };
+  const int32_t here =
+      client::q3screen::name_handle(m, client::Q3CgameName::sound, "sound/misc/menu1.wav");
+  CHECK(here == 1);
+  CHECK(client::q3screen::name_handle(m, client::Q3CgameName::sound, "sound/mod/gone.wav") == 0);
+  CHECK(frame.printed == "^3WARNING: could not find sound/mod/gone.wav - using default\n");
+  CHECK(client::q3screen::name_of(m, client::Q3CgameName::sound, 0) == client::kQ3DefaultSound);
+  CHECK(client::q3screen::name_of(m, client::Q3CgameName::picture, 0).empty());
+  m.out = nullptr;
 }

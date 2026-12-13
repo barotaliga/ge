@@ -164,6 +164,9 @@ void DemoSounds::relist(bool count) {
     if (!names_[i].empty() && names_[i][0] == '*') continue;  // a player's own: by its model
     list_[i] = load(names_[i]);
     if (!list_[i] && count) stats_.missing++;
+    // A game with a default sound plays it for a name its packs lack (Quake III's beep).
+    if (!list_[i] && game_.game != nullptr && !game_.game->default_sound.empty())
+      list_[i] = load(std::string(game_.game->default_sound));
   }
 }
 
@@ -435,7 +438,8 @@ std::vector<std::string> DemoSounds::list_lines() const {
   size_t bytes = 0, found = 0;
   for (const auto& [name, pcm] : loaded_) {
     if (!pcm) {
-      out.push_back("  not found  " + name);
+      const bool stood_in = game_.game != nullptr && !game_.game->default_sound.empty();
+      out.push_back("  not found  " + name + (stood_in ? " - using default" : ""));
       continue;
     }
     found++;
