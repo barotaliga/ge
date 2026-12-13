@@ -83,3 +83,19 @@ TEST(a_bullets_hit_on_a_wall_is_a_hit_for_the_shared_effects_once) {
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.effects.size() == 1);
 }
+
+TEST(a_body_struck_is_blood_for_the_shared_effects_once) {
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  cl::Q3SceneEffect blood;
+  blood.kind = cl::Q3EffectKind::blood;
+  blood.born_ms = 1995;
+  blood.at = {7, 8, 9};
+  scene.effects = {blood};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1 && fx.effects[0].kind == cl::EffectKind::blood);
+  CHECK(fx.effects[0].at.y == 8.0f);
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1);
+}
