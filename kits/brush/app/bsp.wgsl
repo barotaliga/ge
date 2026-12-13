@@ -2514,8 +2514,17 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
   // dark corners two to seven times as bright), so a face keeps its lightmap's brightness (and
   // its light styles' flicker) and takes from the rebake only the light's colour, here, and its
   // direction, below. A face the map left without a lightmap keeps the rebake's own.
+  // A map whose own light is coloured (`faces.w` < 0: its luxels lit by their brightest colour,
+  // Quake II's) keeps its lightmap's colour as well: the rebake's bounce, tinted by the sky and
+  // the walls, came out far more saturated, and the brightest-colour rule then lifted a red luxel
+  // nearly five times over (the whole room washed red and blown out).
   if (in.lm.x >= 0.0) {
-    e *= dot(lightmap(in.lm, in.styles), kLuma) / max(dot(e, kLuma), 1e-4);
+    let own = lightmap(in.lm, in.styles);
+    if (bsp.faces.w < 0.0) {
+      e = own;
+    } else {
+      e *= dot(own, kLuma) / max(dot(e, kLuma), 1e-4);
+    }
   }
   if (bsp.detail.w > 0.5 && !second_view()) {
     e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(f.k.dpx, f.k.dpy, ng), e,
