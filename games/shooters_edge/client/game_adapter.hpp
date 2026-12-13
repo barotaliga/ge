@@ -173,6 +173,10 @@ struct GameAdapter {
   // its bytes and where it was found; false with the reason and the next step.
   bool (*find_demo)(const GameAdapter& self, const SearchPath& files, const std::string& name,
                     std::vector<uint8_t>& out, std::string& found, std::string& error) = nullptr;
+  // The lines a game prints as it looks for the demo `name` (each place tried, and the one found);
+  // null: none, the found line alone.
+  void (*demo_tries)(const GameAdapter& self, const SearchPath& files, const std::string& name,
+                     std::vector<std::string>& lines) = nullptr;
   // A recording's bytes opened for playback; false with where it broke.
   bool (*open_demo)(const GameAdapter& self, std::vector<uint8_t> bytes, Demo& out,
                     std::string& error) = nullptr;

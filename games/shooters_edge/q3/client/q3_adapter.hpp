@@ -7,11 +7,20 @@
 // ge:test tests/shooters_edge_q3_adapter_test.cpp
 #pragma once
 
+#include <string>
+#include <vector>
+
 #include "shooters_edge/client/game_adapter.hpp"
 
 namespace shooters_edge::client {
 
 // Quake III Arena's adapter (the game row "q3").
 const GameAdapter& q3_adapter();
+
+// The lines the game prints as it looks for the demo `name`: each protocol's file under `demos/`
+// in the game's order, "Not found: <path>" until "Demo file: <path>"; first "Protocol <n> not
+// supported for demos" for a name in another protocol; none for a path or a name in its own.
+void q3_demo_tries(const GameAdapter& self, const SearchPath& files, const std::string& name,
+                   std::vector<std::string>& lines);
 
 }  // namespace shooters_edge::client

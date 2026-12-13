@@ -72,9 +72,10 @@ void take_block(Q3ClientEnd& end, Q3DownloadBlock& d) {
               std::to_string(f.size) + " promised.");
 }
 
-void over(Q3ClientEnd& end, std::string why) {
+void over(Q3ClientEnd& end, std::string why, bool broken = false) {
   end.stage = Q3ClientStage::idle;
   event(end, Q3ClientEvent::Kind::dropped, std::move(why));
+  end.events.back().broken = broken;
 }
 
 // One message out (§ A MESSAGE OUT).
@@ -203,7 +204,7 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
   Q3MessageNews news;
   std::string error;
   if (!q3_read_server_message(end.stream, sequence, {plain, message.size()}, news, error)) {
-    over(end, error);
+    over(end, error, true);
     return;
   }
   if (recorded(end, news)) {
@@ -457,7 +458,7 @@ void q3_client_command(Q3ClientEnd& end, std::string_view text) {
   if (end.stage < Q3ClientStage::connected) return;
   // More unacknowledged than the ring holds: the link is broken.
   if (end.command_sequence - end.stream.command_acknowledged >= kQ3ReliableCommands) {
-    over(end, "Client command overflow");
+    over(end, "Client command overflow", true);
     return;
   }
   end.command_sequence++;

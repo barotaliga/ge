@@ -309,7 +309,9 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   if (!bench_ask.empty()) {
     const bool quit_after = bench_ask == args.timedemo || bench_ask == args.playdemo;
     const bool for_attract = std::exchange(attract_asked, false);
-    if (!cl::timedemo_start(files, bench_ask, bench, error, adapter)) {
+    const bool started = cl::timedemo_start(files, bench_ask, bench, error, adapter);
+    for (const std::string& line : bench.tries) console.print(line);
+    if (!started) {
       console.print(cl::demo_asked_by(for_attract, play_ask) + error);
       // None of the game's recordings plays: the title's night, the first map loading behind.
       if (for_attract && next_map.empty() && !listen.map) next_map = game_content.first_map;
