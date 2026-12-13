@@ -243,7 +243,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       {.name = "r_scale_sharpen",
        .flags = gc::kArchive,
        .help = "How much the picture is sharpened after it is smoothed and upscaled (r_scale under "
-               "1, r_scale_smooth 1 to 3), most "
+               "1, r_scale_smooth 1 to 4), most "
                "where it is flat and least at edges already sharp.",
        .min = 0,
        .max = 1,
@@ -255,13 +255,14 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .help =
             "With r_scale under 1, how the smaller picture is enlarged to the window: each of "
             "its pixels a crisp square, smoothed over time, sharpened along its edges, or rebuilt "
-            "over time with locks on fine detail.",
+            "over time with locks on fine detail, or rebuilt by Apple's MetalFX on a Mac.",
         .kind = gc::CvarKind::integer,
         .min = 0,
-        .max = 3,
+        .max = 4,
         .values = "0: crisp squares (the default); 1: smoothed over time and sharpened; 2: each "
                   "frame enlarged along its edges and sharpened (FSR 1); 3: rebuilt over time "
-                  "with fine detail held and sharpened (FSR 2)"},
+                  "with fine detail held and sharpened (FSR 2); 4: rebuilt over time by MetalFX "
+                  "on Apple's GPUs, and as 3 elsewhere"},
        &picture.scale_smooth);
   bind(cv,
        {.name = "r_water_specks",
