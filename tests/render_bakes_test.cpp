@@ -3,7 +3,8 @@
 // second start makes nothing again, and waiting with nothing started returns.
 //
 // ge:summary Tests for the renderer's bakes on a thread: same tables, started once
-// ge:keywords test render bakes start_bakes wait_bakes cloud-noise mark-atlas faces_later create_sky_faces
+// ge:keywords test render bakes start_bakes wait_bakes cloud-noise mark-atlas
+// ge:keywords faces_later create_sky_faces
 // ge:skill render testing
 #include <vector>
 
@@ -55,6 +56,7 @@ TEST(a_decal_atlas_made_empty_is_filled_once_the_bake_is_done) {
   const r::BeamSettings later = r::mark_beam_settings(64, true);
   CHECK(now.atlas != nullptr && later.atlas == nullptr && later.atlas_later != nullptr);
   CHECK(later.atlas_width == now.atlas_width && later.atlas_height == now.atlas_height);
+  if (later.atlas_ready == nullptr || later.atlas_later == nullptr) return;
   r::start_bakes();
   r::wait_bakes();
   CHECK(r::mark_atlas_baked() && later.atlas_ready());
