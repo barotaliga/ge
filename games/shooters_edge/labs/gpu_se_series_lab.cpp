@@ -16,6 +16,9 @@
 // ge:keywords lab se-series demo-series geds merge split clan-fight play-in-order round-trip
 // ge:skill replay labs
 // ge:test tests/replay_series_test.cpp tests/shooters_edge_listen_record_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <array>
 #include <fstream>
@@ -363,3 +366,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1
