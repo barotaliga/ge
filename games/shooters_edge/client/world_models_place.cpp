@@ -38,7 +38,9 @@
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#endif
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/search.hpp"
 
@@ -287,6 +289,7 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
   const bool qc = l.rules != nullptr && sv::qc_of(*l.rules) != nullptr;
   const ClientModule* rules_module = listen_module(l);  // its rows carry Quake II's look bits
   const bool q2 = rules_module != nullptr && rules_module->q2_look_bits;
+  (void)q2;  // read only by Quake II's look bits, left out of a build without it
   for (int e = 1; e < s.sv.num_edicts; e++) {
     const sh::Edict& ed = s.sv.edicts[size_t(e)];
     if (ed.free || ed.modelindex <= 0 || ed.modelindex >= models || e == me) continue;
@@ -309,6 +312,7 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
       p.skin = row.skin;
       p.turns = row.turns;
       if (row.carried_model > 0 && row.carried_model < models) p.carried = row.carried_model;
+#if SE_BUILT_Q2
       if (q2) {  // Quake II's look bits: an item's glow, a power's shell
         const ge::classic::Q2Look look = ge::classic::q2_look(static_cast<uint32_t>(row.effects),
                                                               static_cast<uint32_t>(row.render_fx));
@@ -326,6 +330,7 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
         p.q2_anim = row.effects & 0x3c00;
         for (int c = 0; c < 3; c++) p.shell_rgb[c] = look.shell_rgb[c];
       }
+#endif
     }
     p.alpha = entity_alpha(l, e);
     entity_look(l, e, p);
@@ -336,13 +341,16 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
       p.top = colour_row(c, "topcolor", 0);
       p.bottom = colour_row(c, "bottomcolor", 0);
       p.skin_name = sv::info_value(c.userinfo, "skin");
+#if SE_BUILT_Q2
       if (q2 && size_t(e) < s.world.entities.size() &&
           (uint32_t(s.world.entities[size_t(e)].render_fx) & ge::classic::kRfUseDisguise) != 0)
         p.skin_name = ge::classic::q2_disguised(p.skin_name);
+#endif
       p.model_name = sv::info_value(c.userinfo, "model");
       p.side = models::side_of(teamplay, mine, sv::info_value(c.userinfo, "team"));
     }
     out.push_back(p);
+#if SE_BUILT_Q2
     if (q2 && size_t(e) < s.world.entities.size() &&
         (s.world.entities[size_t(e)].effects & int(ge::classic::kSqPowerScreen)) != 0) {
       // A power screen that took a blow: its plate, frame 0, where its bearer stands, green.
@@ -361,6 +369,7 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
         out.push_back(w);
       }
     }
+#endif
     if (p.carried > 0) {  // the weapon it carries: the same place and frame, its own model
       Placed w = p;
       w.entity = e + kCarriedEntity;
@@ -441,7 +450,12 @@ void place_brushes(const WorldModels& m, std::span<const Placed> placed, double 
     // centre (pitch not reversed: that is the vertex-animated models' own quirk).
     const float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
     if (ang[0] != 0 || ang[1] != 0 || ang[2] != 0) models::rotation_of(ang, false, mv.rotation);
+#if SE_BUILT_Q2
     mv.frame = p.q2_anim < 0 ? -1 : ge::classic::q2_texture_frame(uint32_t(p.q2_anim), p.frame, t);
+#else
+    mv.frame = -1;  // no Quake II in this build: no brush model carries its animation bits
+    (void)t;
+#endif
   }
 }
 

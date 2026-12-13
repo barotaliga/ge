@@ -38,7 +38,9 @@
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#endif
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/search.hpp"
 
@@ -83,7 +85,11 @@ inline void frames_of(const ModelKind& k, const Placed& p, double at, uint32_t& 
 // clock `t`, shared so every such entity steps together; its own flow between frames set aside.
 inline Placed q2_cycled(const Placed& p, double t) {
   Placed c = p;
+#if SE_BUILT_Q2
   c.frame = ge::classic::q2_texture_frame(uint32_t(p.q2_anim), p.frame, t);
+#else
+  (void)t;  // no Quake II in this build: no entity carries its animation bits
+#endif
   c.frame_from = -1;
   c.lerp = false;
   return c;

@@ -1,5 +1,6 @@
 // Tests: Quake II's effect and render bits read into the picture's look
-// (games/shooters_edge/q2/defs/q2_look.hpp, the missiles q2/client/q2_missile.hpp): the shells'
+// (games/shooters_edge/q2/defs/q2_look.hpp, the missiles q2/client/q2_missile.hpp, the shells
+// and the pulse in every game client/power_shells.hpp): the shells'
 // colours in their order (quad blue, invulnerability red, both magenta, a power shield green, god
 // mode white), the plain copy under a shell, see-through (translucent alone, a beam, the BFG), an
 // item's spin and glow, the glow's pulse and its floor, the shots' trails by their bits, and a
@@ -17,6 +18,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
+#include "shooters_edge/client/power_shells.hpp"
 #include "shooters_edge/q2/client/q2_missile.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
 
@@ -79,10 +81,10 @@ TEST(an_item_turns_and_its_light_pulses) {
   CHECK(item.turns && item.pulse && !item.shell && item.alpha == 1);
   // The pulse adds 0.1 sin(7 t) a channel, never below 80 % of the light before it.
   float lit[3] = {0.5f, 0.5f, 0.5f};
-  ge::classic::q2_pulse(lit, 3.14159265358979 / 14);  // sin = 1
+  cl::power_pulse(lit, 3.14159265358979 / 14);  // sin = 1
   CHECK(std::abs(lit[0] - 0.6f) < 1e-5f);
   float dark[3] = {0.2f, 0.2f, 0.2f};
-  ge::classic::q2_pulse(dark, 3 * 3.14159265358979 / 14);  // sin = -1: 0.1, held at 0.16
+  cl::power_pulse(dark, 3 * 3.14159265358979 / 14);  // sin = -1: 0.1, held at 0.16
   CHECK(std::abs(dark[1] - 0.16f) < 1e-5f);
 }
 
@@ -108,38 +110,35 @@ TEST(a_body_piece_bleeds_by_its_gib_bit) {
 }
 
 TEST(the_first_game_takes_the_shells_and_the_pulse_only_when_asked) {
-  ge::classic::PowerIn quad;
+  cl::PowerIn quad;
   quad.player = true;
-  quad.effects = ge::classic::kFirstQuad;
-  CHECK(!ge::classic::power_look(quad, false, false).shell);  // its classic default: the glow alone
-  ge::classic::PowerLook l = ge::classic::power_look(quad, true, true);
+  quad.effects = cl::kFirstQuad;
+  CHECK(!cl::power_look(quad, false, false).shell);  // its classic default: the glow alone
+  cl::PowerLook l = cl::power_look(quad, true, true);
   CHECK(l.shell && l.shell_rgb[0] == 0 && l.shell_rgb[2] == 1);
-  quad.effects =
-      ge::classic::kFirstQuad | ge::classic::kFirstPentagram;  // quad and the pentagram: magenta
-  l = ge::classic::power_look(quad, true, true);
+  quad.effects = cl::kFirstQuad | cl::kFirstPentagram;  // quad and the pentagram: magenta
+  l = cl::power_look(quad, true, true);
   CHECK(l.shell && l.shell_rgb[0] == 1 && l.shell_rgb[1] == 0 && l.shell_rgb[2] == 1);
-  ge::classic::PowerIn
-      pickup;  // the quad's pickup glows by the same bit: no shell, its pulse instead
-  pickup.effects = ge::classic::kFirstQuad;
-  pickup.model_flags = ge::classic::kFirstRotates;
-  CHECK(!ge::classic::power_look(pickup, true, true).shell &&
-        ge::classic::power_look(pickup, true, true).pulse);
-  ge::classic::PowerIn item;
-  item.model_flags = ge::classic::kFirstRotates;
-  CHECK(ge::classic::power_look(item, true, true).pulse);
-  CHECK(!ge::classic::power_look(item, true, false).pulse);
+  cl::PowerIn pickup;  // the quad's pickup glows by the same bit: no shell, its pulse instead
+  pickup.effects = cl::kFirstQuad;
+  pickup.model_flags = cl::kFirstRotates;
+  CHECK(!cl::power_look(pickup, true, true).shell && cl::power_look(pickup, true, true).pulse);
+  cl::PowerIn item;
+  item.model_flags = cl::kFirstRotates;
+  CHECK(cl::power_look(item, true, true).pulse);
+  CHECK(!cl::power_look(item, true, false).pulse);
   item.model_flags = 0;  // a model that does not turn: no item
-  CHECK(!ge::classic::power_look(item, true, true).pulse);
+  CHECK(!cl::power_look(item, true, true).pulse);
   // Quake II's own shell and glow, by its bits, held to the same switches.
-  ge::classic::PowerIn sq;
+  cl::PowerIn sq;
   sq.q2 = sq.shell = true;
   sq.shell_rgb[2] = 1;
-  CHECK(ge::classic::power_look(sq, true, true).shell);
-  CHECK(!ge::classic::power_look(sq, false, true).shell);
-  ge::classic::PowerIn glowing;
+  CHECK(cl::power_look(sq, true, true).shell);
+  CHECK(!cl::power_look(sq, false, true).shell);
+  cl::PowerIn glowing;
   glowing.q2 = glowing.pulse = true;
-  CHECK(ge::classic::power_look(glowing, false, true).pulse);
-  CHECK(!ge::classic::power_look(glowing, false, false).pulse);
+  CHECK(cl::power_look(glowing, false, true).pulse);
+  CHECK(!cl::power_look(glowing, false, false).pulse);
 }
 
 TEST(flies_and_a_power_screens_plate_by_their_bits) {

@@ -1,7 +1,7 @@
 ---
 title: Cut embossed letters out by whose ink each pixel is, never as boxes, and lay them on metal
 date: 2026-11-14
-scope: games/shooters_edge/menu/plate_letters.cpp
+scope: games/shooters_edge/q2/menu/q2_plate_letters.cpp
 concepts: [carved-letters, ink, alpha, ownership, pieced-letters, tags, dirty-metal]
 ---
 

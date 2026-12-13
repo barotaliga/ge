@@ -35,7 +35,6 @@
 #include <vector>
 
 #include "shooters_edge/menu/classic_art.hpp"
-#include "shooters_edge/menu/plate_letters.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
 
@@ -140,11 +139,11 @@ struct ClassicPen {
   }
 };
 
-// A strip row's word the pack's pictures have no words for (`demos`), cut from the letters of the
-// strips it was measured on (or, on Quake II's plates, a plate of its own built from theirs),
-// its top left at (x, y) classic px; false on other pictures (the caller writes it in big glyphs).
-// `lit`: cut from the lit plates (`_sel`) where the art has them; `tone`: its colour kept (all,
-// half, none). `carved_width` is its width in classic px, 0 when it cannot be cut.
+// A row's word the pack's pictures have no words for (`demos`, a game's name) in the game's own
+// letters (`ClassicPages::word`: Quake's cut from its strips, Quake II's on a tag built from its
+// plates), its top left at (x, y) classic px; false when the game has none for it (the caller
+// writes it in big glyphs). `lit`: its focused look; `tone`: its colour kept (all, half, none).
+// `carved_width` is its width in classic px, 0 when there is none.
 bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit = false,
                 Tone tone = Tone::full);
 float carved_width(const ClassicArt& art, std::string_view id);
@@ -160,8 +159,6 @@ ClassicLayout classic_screen(int width, int height, float tall, float want, floa
 // centred across and standing on the screen's bottom edge, where the HUD draws its status bar:
 // the score strip's row 176 covers that bar's row on any window's shape.
 ClassicLayout classic_screen_on_foot(int width, int height, float want);
-// Tag or banner pieces (plate_letters.hpp) drawn from classic (x, y).
-void draw_pieces(const ClassicPen& pen, const std::vector<TagPiece>& pieces, float x, float y);
 // `s` as a sentence: its first letter a capital, the rest small (a page's title in glyphs).
 std::string sentence(std::string_view s);
 
@@ -230,6 +227,12 @@ struct ClassicPages {
   // Where a settings page's labels may start at the furthest left (`ClassicLayout::label_left`):
   // right of what the title hook draws down the left; may be null (0: no such edge).
   float (*label_left)(const ClassicArt& art, std::string_view page) = nullptr;
+  // A row's word (`carve_word`) in the game's own letters at classic (x, y), `lit` its focused
+  // look, at `tone`; false when it has none for the row. May be null (the shell has no letters).
+  bool (*word)(const ClassicPen& pen, std::string_view id, float x, float y, bool lit,
+               Tone tone) = nullptr;
+  // That word's width, classic px; 0 when it has none. Null with `word`.
+  float (*word_width)(const ClassicArt& art, std::string_view id) = nullptr;
 };
 
 }  // namespace shooters_edge::menu
