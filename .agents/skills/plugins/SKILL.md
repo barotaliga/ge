@@ -13,24 +13,11 @@ this skill is the procedure.
 
 ## Classify before the first edit
 
-Ask, in order, of the file (or the part of a file) you are about to write:
-
-1. **Would a game of a different genre use it unchanged?** (a seeded stream, a heightfield, the
-   run clock, an SDL window, a draw pass, the synth, the 2D layer) → `engine/<module>/`.
-2. **Would another game of the same genre use it unchanged, as part of what makes the genre?**
-   (the control tape and the standings for any racer; the classic player move for any
-   shooter) → `genres/<name>/`. Only real genres live there: `shooter`, `racing`.
-   **Would some games use it unchanged, but it is not a genre?** (a map or model format, a
-   body's move, the QC VM, the bots, the mountain generator, the skier's physics) → a kit,
-   `kits/<name>/`. Both are plugins: the same contract, call and checks.
-3. **Otherwise** (the modes and their rules, the order of systems in the step, the field and the
-   bot that plays this game, pinned maps, every word the player reads, the HUD, the cards, the
-   game's own look) → `games/<game>/`.
-
-When one file would mix two homes, split it at the seam and say so in both files' headers.
+The rung a piece belongs on (engine, genre, kit, the classic layer, the shell, a game module) is
+the `layering` skill's checklist: run it first. This skill then builds the home it picks.
 When in doubt between plugin and game, choose the game: moving code down into a plugin later is
-a small PR, and G4 (only what the demo game needs) still holds inside a plugin. No option, table or hook
-is added "so another game could use it" until one does.
+a small PR, and G4 (only what the demo game needs) still holds inside a plugin; the `layering`
+skill's baseline is the exception, which starts in the engine.
 
 Words: a plugin may use its world's words (a ski plugin says skier, piste, gate). It never uses
 one game's: no game's name, mode, string or pinned seed. An engine module uses neither, only the

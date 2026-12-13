@@ -49,6 +49,9 @@ shares its tests and its lab.
 
 ## 2. Already in another game? Lift it, never build it twice
 
+Each row's piece is placed by the `layering` skill's checklist (engine, genre, kit, classic
+layer, shell, game module) before it is built.
+
 Before building ANY row, in any game, ask: does a game we already ported have this feature or
 setting (Quake, QuakeWorld, Quake II, and every game after them)? A newer game's row is often an
 older game's feature under another name, and the older game's code may sit in that game's own
