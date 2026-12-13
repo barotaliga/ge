@@ -347,10 +347,10 @@ TEST(a_joined_server_s_board_shows_the_pings_and_minutes_it_sends) {
   const shooters_edge::menu::Scoreboard b = shooters_edge::client::scores_of(ds);
   const shooters_edge::menu::ScoreRow* me = nullptr;
   for (const shooters_edge::menu::ScoreRow& r : b.rows)
-    if (r.self) me = &r;
+    if (r.local) me = &r;
   CHECK(me != nullptr);
   if (me == nullptr) return;
-  CHECK_MSG(me->ping > 0, "ping " + std::to_string(me->ping));
+  CHECK_MSG(me->ping_ms > 0, "ping " + std::to_string(me->ping_ms));
   CHECK(ds.entered[size_t(slot)] > 0 && ds.entered[size_t(slot)] <= ds.time);
 }
 

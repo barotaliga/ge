@@ -73,10 +73,17 @@ const Glyph* at(const std::vector<Glyph>& g, float x, float y) {
 
 mn::Scoreboard board() {
   mn::Scoreboard b;
-  b.rows = {{.name = "anna", .frags = 3, .ping = 25, .minutes = 4, .top = 4, .bottom = 13},
-            {.name = "watcher", .frags = 50, .ping = 40, .spectator = true},
-            {.name = "me", .frags = 12, .ping = 12, .loss = 30, .minutes = 9, .self = true},
-            {.name = "bo", .frags = 12, .ping = 1200, .minutes = 2}};
+  b.colours = {{.top = 4, .bottom = 13}};
+  b.rows = {{.name = "anna", .score = 3, .ping_ms = 25, .minutes = 4, .team = ""},
+            {.name = "watcher", .score = 50, .ping_ms = 40, .team = "", .spectator = true},
+            {.name = "me",
+             .score = 12,
+             .ping_ms = 12,
+             .loss_pct = 30,
+             .minutes = 9,
+             .team = "",
+             .local = true},
+            {.name = "bo", .score = 12, .ping_ms = 1200, .minutes = 2, .team = ""}};
   b.minutes = 4;
   b.seconds = 12;
   return b;
@@ -99,16 +106,16 @@ TEST(a_colour_fills_with_its_ramps_middle_clamped) {
 TEST(teams_are_summed_and_sorted_by_frags) {
   mn::Scoreboard b;
   b.teamplay = true;
-  b.rows = {{.name = "a", .frags = 5, .ping = 20, .team = "blue"},
-            {.name = "b", .frags = 9, .ping = 60, .team = "red", .self = true},
-            {.name = "c", .frags = 3, .ping = 40, .team = "blue"},
-            {.name = "d", .frags = 99, .team = "red", .spectator = true},
-            {.name = "e", .frags = 1, .ping = 30}};
+  b.rows = {{.name = "a", .score = 5, .ping_ms = 20, .team = "blue"},
+            {.name = "b", .score = 9, .ping_ms = 60, .team = "red", .local = true},
+            {.name = "c", .score = 3, .ping_ms = 40, .team = "blue"},
+            {.name = "d", .score = 99, .team = "red", .spectator = true},
+            {.name = "e", .score = 1, .ping_ms = 30, .team = ""}};
   const std::vector<mn::TeamRow> t = mn::team_rows(b);
   CHECK(t.size() == 2);
-  CHECK(t[0].team == "red" && t[0].frags == 9 && t[0].players == 1 && t[0].self);
-  CHECK(t[1].team == "blue" && t[1].frags == 8 && t[1].players == 2 && !t[1].self);
-  CHECK(t[1].low == 20 && t[1].mean == 30 && t[1].high == 40);
+  CHECK(t[0].key == "red" && t[0].score == 9 && t[0].players == 1 && t[0].local);
+  CHECK(t[1].key == "blue" && t[1].score == 8 && t[1].players == 2 && !t[1].local);
+  CHECK(t[1].ping_low == 20 && t[1].ping_mean == 30 && t[1].ping_high == 40);
 }
 
 TEST(the_players_board_is_laid_out_as_the_notes_say) {
@@ -170,7 +177,8 @@ TEST(the_players_board_is_laid_out_as_the_notes_say) {
 TEST(a_full_board_turns_to_the_large_game_and_stays) {
   const mn::ClassicArt art = fixture_art();
   mn::Scoreboard b;
-  for (int i = 0; i < 20; i++) b.rows.push_back({.name = "p" + std::to_string(i), .frags = 20 - i});
+  for (int i = 0; i < 20; i++)
+    b.rows.push_back({.name = "p" + std::to_string(i), .score = 20 - i, .team = ""});
   mn::BoardView view;
   ui::DrawList dl;
   dl.begin(320, 200);
@@ -192,8 +200,8 @@ TEST(with_teamplay_the_teams_come_first_then_the_players_with_their_team) {
   const mn::ClassicArt art = fixture_art();
   mn::Scoreboard b;
   b.teamplay = true;
-  b.rows = {{.name = "a", .frags = 5, .ping = 20, .team = "blue"},
-            {.name = "me", .frags = 9, .ping = 60, .team = "red", .self = true}};
+  b.rows = {{.name = "a", .score = 5, .ping_ms = 20, .team = "blue"},
+            {.name = "me", .score = 9, .ping_ms = 60, .team = "red", .local = true}};
   mn::BoardView view;
   ui::DrawList dl;
   dl.begin(320, 200);
@@ -276,7 +284,7 @@ TEST(the_games_own_card_tiles_the_teams_and_fits_a_large_game) {
   b.teamplay = true;
   for (int i = 0; i < 24; i++)
     b.rows.push_back(
-        {.name = "p" + std::to_string(i), .frags = 30 - i, .team = i % 2 ? "red" : "blue"});
+        {.name = "p" + std::to_string(i), .score = 30 - i, .team = i % 2 ? "red" : "blue"});
   ui::DrawList dl;
   dl.begin(1280, 720);
   mn::BoardView view;

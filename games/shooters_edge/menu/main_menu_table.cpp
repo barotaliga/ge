@@ -62,7 +62,8 @@ constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings): the played game's own, or
 // one game's by its id.
 constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
-// Whose the movement is: a body needs none of its game's content, so every game's is offered.
+// Whose the movement or the crosshair is: every game's is offered (a body needs none of its game's
+// content; a crosshair is a picture alone).
 constexpr Choice kRemixMoves[] = {
     {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"QUAKE III ARENA", "q3"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
@@ -576,6 +577,14 @@ constexpr Entry kEntries[] = {
      .needs = "cr_menu",
      .target = Target::client,
      .choices = kRemixWhose},
+    {.page = "remix",
+     .id = "cr_crosshair",
+     .text = "CROSSHAIR",
+     .kind = ItemKind::choice,
+     .hint = "Whose crosshairs are drawn, each at its own size.",
+     .needs = "cr_crosshair",
+     .target = Target::client,
+     .choices = kRemixMoves},
     {.page = "remix",
      .id = "cr_over_mods",
      .text = "OVER MODS",

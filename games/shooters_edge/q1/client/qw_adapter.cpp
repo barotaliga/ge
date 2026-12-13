@@ -218,6 +218,15 @@ bool open_demo_(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::
   return false;
 }
 
+// Quake's one crosshair: the '+' of its glyph sheet, as its status bar's art holds it.
+bool crosshairs(const GameAdapter& self, const SearchPath& files, CrosshairMarks& out) {
+  ClassicPictures pics = pictures(self, files, false, {});
+  if (pics.hud.crosshair.empty()) return false;
+  out.marks = {std::move(pics.hud.crosshair)};
+  out.density = pics.hud.density;
+  return true;
+}
+
 const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .list_mods = parts::list_mods,
                            .find_program = parts::find_program,
@@ -230,6 +239,7 @@ const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .find_config = parts::find_config,
                            .open_locations = parts::open_locations,
                            .held_weapons = held_weapons,
+                           .crosshairs = crosshairs,
                            .menu = menu,
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,

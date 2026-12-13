@@ -3,7 +3,7 @@
 //
 // ge:summary Classic remix: the cr_ settings, the two-full-games check, what is worn
 // ge:keywords remix cr_enabled cr_items remix_check worn_arsenal remix_dress tell_remix
-// ge:keywords load_worn_held
+// ge:keywords load_worn_held cr_crosshair
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #include "shooters_edge/client/remix.hpp"
@@ -39,6 +39,11 @@ constexpr std::string_view kWhoseValues =
 // cr_physics names a game by its body alone, so a game with no content loaded may be named too.
 constexpr std::string_view kPhysicsValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
+
+// A crosshair is a picture alone, so any game's may be drawn in any other.
+constexpr std::string_view kCrosshairValues =
+    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
+    "Arena's";
 
 // The announcer and the awards are Quake III Arena's alone: the other games have neither.
 constexpr std::string_view kVoiceValues =
@@ -157,6 +162,16 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = kWhoseValues,
               .related = "cr_items cr_sounds"},
              &out->menu);
+  cvars.bind({.name = "cr_crosshair",
+              .fallback = "",
+              .flags = ge::console::kArchive,
+              .help = "Whose crosshairs are drawn under classic remix, each at its own size in its "
+                      "own colours: the played game's crosshair setting picks among that game's "
+                      "marks, its size, colour and place settings still apply.",
+              .kind = ge::console::CvarKind::text,
+              .values = kCrosshairValues,
+              .related = "cr_menu crosshair"},
+             &out->crosshair);
   cvars.bind({.name = "cr_expansions",
               .fallback = "1",
               .flags = kServerSetting,
@@ -343,12 +358,16 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   of_menu.sounds = s.menu;
   const std::string_view menu = heard_game(of_menu, r.state, played);
   const std::string_view charset = menu;  // the menu's game writes its letters too
+  RemixSettings of_crosshair = s;
+  of_crosshair.sounds = s.crosshair;
+  const std::string_view crosshair = heard_game(of_crosshair, r.state, played);
   const std::string_view voice = voice_game(s.announcer, r.state, played);
   const std::string_view awards = voice_game(s.awards, r.state, played);
   const std::string_view bots = voice_game(s.bots, r.state, played);
   if (worn == r.worn && looks == r.looks && arms == r.arms && figure == r.figure &&
       physics == r.physics && heard == r.heard && monsters == r.monsters && menu == r.menu &&
-      charset == r.charset && voice == r.voice && awards == r.awards && bots == r.bots)
+      charset == r.charset && crosshair == r.crosshair && voice == r.voice && awards == r.awards &&
+      bots == r.bots)
     return false;
   r.bots = bots;
   r.voice = voice;
@@ -357,6 +376,7 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   r.monsters = monsters;
   r.menu = menu;
   r.charset = charset;
+  r.crosshair = crosshair;
   if (r.played.empty()) r.played = std::string(played);
   r.worn = worn;
   r.looks = looks;

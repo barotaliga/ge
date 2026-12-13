@@ -28,6 +28,8 @@
 //     every game: its LICENSE.md, its folders, a `<id>_module.cpp` in each folder that registers
 //     rows, its cvars files, its menu on the `OwnLook` seam, its classic-enhance effects file, its
 //     recordings' conversion and TV in net/. `--shape-table` prints the seams by game as a table.
+//   - THE SHELL IS THE DEFAULT (M106): no shared folder of games/shooters_edge defaults or falls
+//     back to a game's enum value, id or folder; the ones there are today are KNOWN_DEFAULTS.
 //
 // ge:summary Checks the plugin contract: names, skills, declared dependencies, no cycles
 // ge:keywords plugin plugins check depends include direction engine-plugin-game ge_add_genre
@@ -301,6 +303,55 @@ for (const [id, gaps] of Object.entries(KNOWN_GAPS)) {
   }
 }
 
+// THE SHELL IS THE DEFAULT (M106): a shared folder of Shooter's Edge (anything but a game module,
+// labs/ and bots/) never makes a game its default: no member or argument defaulting to a game's
+// enum value, id or folder (`FlashGame game = FlashGame::quake`, `std::string game = "id1"`), and
+// no fallback arm naming one (`... ? "q2" : "q1"`, `value_or("qw")`). What nothing names is the
+// shell's own; a game's answer lives in its module and reaches shared code through its row
+// (docs/porting-games.md § The shell is the default). KNOWN_DEFAULTS lists each one there is
+// today, with the row that ends it or why it is not a default: a hit not listed fails, and so
+// does a listed one that is gone, until its line is taken out (the list only shrinks).
+const GAME_WORD = "(?:quake|q1|qw|nq|q2|q3|quake2|quake3|quakeworld)";
+const GAME_TEXT = '"(?:q1|qw|nq|q2|q3|quake|quake2|quake3|quakeworld|id1|baseq2|baseq3)"';
+const GAME_DEFAULTS = [
+  ["a default naming a game", new RegExp(`\\b[\\w:<>]+[\\s*&]+\\w+\\s*=\\s*(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*[;,)]`)],
+  ["a fallback naming a game", new RegExp(`(?:\\?[^:;]*:\\s*|value_or\\(\\s*)(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*[;)]`)],
+  ["a fallback naming a game", /\bgame_or_quake\b/],
+];
+const SHARED_SKIP = new Set(["q1", "q2", "q3", "labs", "bots", "assets", "content", "mods"]);
+const KNOWN_DEFAULTS = [
+  ["classic/content/web_downloads.hpp", 'base_folder = "baseq2"', "M106a (Quake II's folder as every game's web downloads' default)"],
+  ["classic/content/web_downloads.hpp", 'referer_scheme = "quake2"', "M106a (Quake II's scheme as every game's web downloads' default)"],
+  ["classic/protocol/masters.hpp", "family = MasterFamily::qw", "M106a (QuakeWorld's heartbeats when no family is named)"],
+  ["client/demo_convert.hpp", 'game = "id1"', "M106a (Quake's folder for a converted recording's server data)"],
+  ["client/team_chat.cpp", '? "qw" : "q1"', "M106a (a stream of no known protocol reads as Quake's)"],
+  ["cli/hotspots.cpp", '? "q3" : "q1"', "M106a (a hot-spots file of no known game reads as Quake's)"],
+  ["hub/main.cpp", '? "q3" : "q1"', "M106a (a demo of no known format reads as Quake's)"],
+  ["net/remote_internal.hpp", 'kLadderFolder = "id1"', "M106a (the ranked games' ladders kept under Quake's folder)"],
+  ["server/bin/main.cpp", 'ids = "q1"', "M93g (sesv: no fs_basegame means QuakeWorld)"],
+  ["server/bin/main.cpp", ': "qw";', "M93g (sesv: no module means QuakeWorld)"],
+  ["classic/flash_blend.hpp", "game = FlashGame::quake", "not a default: the flash is Quake's and QuakeWorld's alone (its enum names only those two)"],
+  ["classic/weapon_predict.hpp", "WeaponRules::quake", "not a default: the prediction is Quake's and its mission packs' alone (its enum names only those)"],
+  ["client/remix.cpp", 'kVoice = "q3"', "not a default: the one game with an announcer and awards, which remix lends the others"],
+  ["client/remix_voice.cpp", 'kVoiceGame = "q3"', "not a default: the one game with an announcer and awards, which remix lends the others"],
+];
+const knownSeen = new Set();
+for (const f of files(SE)) {
+  const rel = f.slice(SE.length + 1);
+  if (!/\.(cpp|hpp|h)$/.test(f) || SHARED_SKIP.has(rel.split("/")[0])) continue;
+  readFileSync(join(ROOT, f), "utf8").split("\n").forEach((line, i) => {
+    const code = line.replace(/\/\/.*$/, "");
+    const hit = GAME_DEFAULTS.find(([, re]) => re.test(code));
+    if (!hit) return;
+    const k = KNOWN_DEFAULTS.findIndex(([p, snip]) => p === rel && code.includes(snip));
+    if (k >= 0) return void knownSeen.add(k);
+    err(`${f}:${i + 1} has ${hit[0]} (${code.trim()}). The shell is the default (docs/porting-games.md § The shell is the default): leave the value empty, or the shell's own, and let the game's row in its module give the game's answer.`);
+  });
+}
+KNOWN_DEFAULTS.forEach(([p, snip], k) => {
+  if (!knownSeen.has(k)) err(`KNOWN_DEFAULTS in tools/check-plugins.mjs lists "${snip}" in ${SE}/${p}, which is no longer there: take the line out (and its line in docs/goals/M106.md's audit, if the row is done).`);
+});
+
 // The engine never reaches up into a plugin.
 for (const f of files("engine")) {
   if (!/\.(cpp|hpp|h)$/.test(f)) continue;
@@ -313,4 +364,4 @@ if (errors.length) {
   for (const e of errors) console.error(`check-plugins: ${e}`);
   process.exit(1);
 }
-console.log(`check-plugins: ok (${plugins.size} plugins; ${shapeWarnings} module-shape warning(s), --shape-table for the table)`);
+console.log(`check-plugins: ok (${plugins.size} plugins; ${shapeWarnings} module-shape warning(s), --shape-table for the table; ${KNOWN_DEFAULTS.length} known shared defaults naming a game)`);

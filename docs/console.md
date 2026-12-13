@@ -577,6 +577,27 @@ after the console changed something, and passes each frame's menu events to `han
   nothing runs when a row is missing, dim, unpicked or empty. A `tab:<page>` row swaps the page on
   top. `reset` puts back the default keys, then every client row's setting, then reads again.
 
+## The config and controls pages
+
+Two more menu pieces any game with a console uses (`engine/ui/menu_config_pages.hpp`,
+`engine/ui/menu_controls.hpp`).
+
+- **Configs.** `cfg_choices` gathers the runnable files: names ending `.cfg` (matched without
+  case, a bare `.cfg` refused) from each console folder in turn, then the content's top level,
+  sorted with case folded and one of each name kept (a folder's copy first). `ConfigPages` fills
+  the load page with a row per file (an empty-list row when there are none) above what the page
+  held already; pressing one runs `exec <file>` and closes the menu. The save page's typed name,
+  cleaned by `cfg_typed_name` (no slashes or quotes, no trailing `.cfg`), goes to
+  `writeconfig <name>`, which closes the menu too. `guard` dims the rows that open either page
+  while a level is running.
+- **Controls.** A game lists its moves (`Move`: the bound command, the row's words, an optional
+  tab, older spellings of the command). `ControlsPage` builds one page per tab (`<page>`, then
+  `<page>_<tab>`), each led by a row per tab (`tab:<page>`, swapped with `swap_to_tab`), then a
+  row per move (`c<n>`). A row shows the move's game-mode keys (`keys_label`: `---` for none,
+  upper case, `WHEEL UP`/`WHEEL DN`, as many as fit twelve characters), counting a key bound to
+  any spelling or synonym of the command. A changed row asks the game for a key; `bind` sets it
+  (a move holding two keys loses both first) and `clear` unbinds every key of the move.
+
 ## The drop-down console
 
 The backquote key (under the tilde) slides the console down from the top of the screen over the

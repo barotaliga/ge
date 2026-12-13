@@ -61,8 +61,7 @@ TEST(metalfx_follows_the_probed_scalers) {
   mac.native.api = "metal";
   mac.native.upscaler = "metalfx";
   auto v = ge::gpu::modern_verdict(mac, ModernFeature::upscale_metalfx);
-  CHECK(v.support == Support::not_built);
-  CHECK(v.why.find("frame") != std::string_view::npos);
+  CHECK(v.support == Support::yes);         // the frame goes through it (render/metalfx.hpp)
   mac.native.upscaler = "metalfx-spatial";  // no temporal scaler on this GPU
   v = ge::gpu::modern_verdict(mac, ModernFeature::upscale_metalfx);
   CHECK(v.support == Support::not_here);

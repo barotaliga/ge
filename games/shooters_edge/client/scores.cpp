@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <string>
+#include <utility>
 
 namespace shooters_edge::client {
 
@@ -39,14 +40,13 @@ menu::Scoreboard scores_of(const Listen& l) {
     r.name = sv::info_value(c.userinfo, "name");
     if (r.name.empty()) continue;
     r.team = sv::info_value(c.userinfo, "team");
-    r.top = number_of(sv::info_value(c.userinfo, "topcolor"));
-    r.bottom = number_of(sv::info_value(c.userinfo, "bottomcolor"));
     r.spectator = c.spectator || !sv::info_value(c.userinfo, "*spectator").empty();
-    r.frags = static_cast<int>(field_named(l, slot + 1, "frags"));
-    r.ping = c.ping_ms;
+    r.score = static_cast<int>(field_named(l, slot + 1, "frags"));
+    r.ping_ms = c.ping_ms;
     r.minutes = static_cast<int>(std::max(0.0, s.sv.time - c.entered_at) / 60);
-    r.self = slot == 0;
-    b.rows.push_back(r);
+    r.local = slot == 0;
+    b.add(std::move(r), {number_of(sv::info_value(c.userinfo, "topcolor")),
+                         number_of(sv::info_value(c.userinfo, "bottomcolor"))});
   }
   return b;
 }
@@ -55,10 +55,10 @@ bool teammate_in_game(const menu::Scoreboard& board) {
   if (!board.teamplay) return false;
   const menu::ScoreRow* me = nullptr;
   for (const menu::ScoreRow& r : board.rows)
-    if (r.self) me = &r;
+    if (r.local) me = &r;
   if (me == nullptr || me->spectator) return false;
   for (const menu::ScoreRow& r : board.rows)
-    if (!r.self && !r.spectator && r.team == me->team) return true;
+    if (!r.local && !r.spectator && r.team == me->team) return true;
   return false;
 }
 
@@ -178,16 +178,14 @@ menu::Scoreboard scores_of(const DemoState& ds) {
     if (ds.names[slot].empty()) continue;
     menu::ScoreRow r;
     r.name = ds.names[slot];
-    r.frags = ds.frags[slot];
+    r.score = ds.frags[slot];
     r.team = ds.teams[slot];
-    r.top = ds.top[slot];
-    r.bottom = ds.bottom[slot];
     r.spectator = ds.spectator[slot];
-    r.ping = ds.ping[slot];
-    r.loss = ds.loss[slot];
+    r.ping_ms = ds.ping[slot];
+    r.loss_pct = ds.loss[slot];
     r.minutes = static_cast<int>(std::max(0.0, ds.time - ds.entered[slot]) / 60);
-    r.self = static_cast<int>(slot) == ds.player;
-    b.rows.push_back(r);
+    r.local = static_cast<int>(slot) == ds.player;
+    b.add(std::move(r), {ds.top[slot], ds.bottom[slot]});
   }
   return b;
 }

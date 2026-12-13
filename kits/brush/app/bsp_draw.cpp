@@ -15,13 +15,13 @@ using namespace detail::bsp_draw;
 
 namespace {
 // After a face numbers' pass: each number beside where its face's run on the row starts
-// (bsp_runs.wgsl), one invocation a row.
+// (bsp_runs.wgsl), a workgroup a row.
 void encode_runs(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                  wgpu::CommandEncoder& encoder) {
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "bsp.ids.runs");
   pass.SetPipeline(pipelines.compute(d.p_runs));
   pass.SetBindGroup(0, d.runs_group);
-  pass.DispatchWorkgroups((d.face_ids.GetHeight() + 63) / 64);
+  pass.DispatchWorkgroups(d.face_ids.GetHeight());  // a workgroup a row
   ++rec.current().dispatches;
   pass.End();
 }

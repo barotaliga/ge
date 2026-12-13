@@ -2,12 +2,15 @@
 // pixel's depth as the four bytes of its float, low byte in red, and the motion's rg as RG16F,
 // exactly. Off Metal, setting MetalFX up says why. On a Mac: a frame of one colour, drawn at
 // half the output's size, comes out of MetalFX at the output's size in that colour, through the
-// two submits and the shared images.
+// two submits and the shared images; and a pattern finer than the render pixels, jittered as the
+// engine jitters, is rebuilt best with the engine's jitter sign (the four signs' errors printed).
 //
 // ge:summary Tests for MetalFX in the frame: the pack's bytes, the refusal, a frame scaled on a Mac
 // ge:keywords test render metalfx upscale pack-depth temporal-scaler native-side-path
 // ge:skill render testing
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -16,6 +19,7 @@
 #include "gpu/pipeline.hpp"
 #include "gpu_support.hpp"
 #include "render/metalfx.hpp"
+#include "render/taa.hpp"
 
 namespace {
 
@@ -199,4 +203,109 @@ TEST(on_a_mac_metalfx_scales_a_frame_through_the_two_submits) {
   CHECK(half(mid + 2) > 0.4f && half(mid + 2) < 0.6f);
   CHECK(half(mid + 4) < 0.05f);
   CHECK(d->errors.load() == 0);
+}
+
+namespace {
+
+// A pattern finer than the render size's pixels, in output pixels (centres at +0.5): what the
+// scaler should rebuild from jittered render frames.
+double fine_pattern(double x, double y) {
+  constexpr double kTau = 6.283185307179586;
+  return 0.5 + (0.2 * std::sin(kTau * x / 3.3)) + (0.2 * std::sin(kTau * y / 3.7));
+}
+
+// The image's pixels written through Dawn, then given back to the side path.
+bool write_side(ge::gpu::Device& d, ge::gpu::MetalSide& side, ge::gpu::MetalSide::ImageId image,
+                const std::vector<uint8_t>& bytes, uint32_t w, uint32_t h, uint32_t bpp) {
+  std::string why;
+  const wgpu::Texture t = side.share(image, d, &why);
+  if (!t) return false;
+  wgpu::TexelCopyTextureInfo dst{};
+  dst.texture = t;
+  wgpu::TexelCopyBufferLayout layout{};
+  layout.bytesPerRow = w * bpp;
+  layout.rowsPerImage = h;
+  const wgpu::Extent3D size{w, h, 1};
+  d.queue.WriteTexture(&dst, bytes.data(), bytes.size(), &layout, &size);
+  return side.give_back(image, d, &why);
+}
+
+// The scaler's mean error against the pattern after `frames` jittered frames, with MetalFX told
+// the jitter times (`sx`, `sy`); negative when the side path fails.
+double scaled_error(ge::gpu::Device& d, ge::gpu::MetalSide& side, double sx, double sy) {
+  using Side = ge::gpu::MetalSide;
+  constexpr uint32_t kIn = 32;
+  constexpr uint32_t kOut = 64;
+  std::string why;
+  Side::ScalerDesc desc;
+  desc.in_width = desc.in_height = kIn;
+  desc.out_width = desc.out_height = kOut;
+  desc.colour = desc.output = Side::Format::rgba8;
+  const Side::ScalerId scaler = side.make_scaler(desc, &why);
+  const Side::ImageId colour = side.make_image(kIn, kIn, &why);
+  const Side::ImageId depth = side.make_image(kIn, kIn, &why);
+  const Side::ImageId motion = side.make_image(kIn, kIn, &why, Side::Format::rg16f);
+  const Side::ImageId output = side.make_image(kOut, kOut, &why);
+  if (scaler == 0 || colour == 0 || depth == 0 || motion == 0 || output == 0) return -1.0;
+  const std::vector<uint8_t> zeros(size_t{kIn} * kIn * 4, 0);
+  if (!write_side(d, side, depth, zeros, kIn, kIn, 4)) return -1.0;
+  if (!write_side(d, side, motion, zeros, kIn, kIn, 4)) return -1.0;
+  const int phases = r::taa_phases(0.5);
+  std::vector<uint8_t> px(size_t{kIn} * kIn * 4);
+  for (int frame = 0; frame < 4 * phases; ++frame) {
+    double j[2];
+    r::taa_jitter(static_cast<uint64_t>(frame), phases, j);
+    // The projection shifted by j: each pixel's sample sits at its centre minus j.
+    for (uint32_t y = 0; y < kIn; ++y) {
+      for (uint32_t x = 0; x < kIn; ++x) {
+        const double v = fine_pattern(2.0 * (x + 0.5 - j[0]), 2.0 * (y + 0.5 - j[1]));
+        uint8_t* p = &px[((size_t{y} * kIn) + x) * 4];
+        p[0] = p[1] = p[2] = static_cast<uint8_t>(std::lround(v * 255.0));
+        p[3] = 255;
+      }
+    }
+    if (!write_side(d, side, colour, px, kIn, kIn, 4)) return -1.0;
+    Side::UpscaleFrame f;
+    f.colour = colour;
+    f.depth = depth;
+    f.motion = motion;
+    f.output = output;
+    f.jitter_x = static_cast<float>(sx * j[0]);
+    f.jitter_y = static_cast<float>(sy * j[1]);
+    f.reset = frame == 0;
+    if (!side.upscale(scaler, f, &why)) return -1.0;
+  }
+  std::vector<uint8_t> out;
+  if (!side.read_back(output, &out, &why) || out.size() != size_t{kOut} * kOut * 4) return -1.0;
+  double sum = 0.0;
+  int n = 0;
+  for (uint32_t y = 8; y < kOut - 8; ++y) {
+    for (uint32_t x = 8; x < kOut - 8; ++x) {
+      sum +=
+          std::fabs((out[((size_t{y} * kOut) + x) * 4] / 255.0) - fine_pattern(x + 0.5, y + 0.5));
+      ++n;
+    }
+  }
+  return sum / n;
+}
+
+}  // namespace
+
+TEST(on_a_mac_metalfx_rebuilds_fine_detail_with_the_engines_jitter_sign) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = ge::gpu::MetalSide::open(*d, &why);
+  if (!side || side->caps().upscaler != "metalfx") return;
+  const double k = r::kMetalFxJitterSign;
+  const double ours = scaled_error(*d, *side, k, k);
+  const double flip_x = scaled_error(*d, *side, -k, k);
+  const double flip_y = scaled_error(*d, *side, k, -k);
+  const double flip_both = scaled_error(*d, *side, -k, -k);
+  std::printf(
+      "metalfx error by jitter sign: ours (%+g,%+g) %.4f, x flipped %.4f, y flipped %.4f, "
+      "both flipped %.4f\n",
+      k, k, ours, flip_x, flip_y, flip_both);
+  CHECK(ours >= 0.0);
+  CHECK(ours < flip_x && ours < flip_y && ours < flip_both);
 }
