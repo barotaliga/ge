@@ -72,6 +72,15 @@ its own. the setting it is part of. A synonym is refused when its name is a cvar
 does not exist, or the name already stands for another setting. A server game lists its names
 in `ServerGame::names` (`docs/servers.md`).
 
+**`con_synonyms` (0, 1, 2) switches every synonym at once**, setting and command synonyms alike
+(`Cvars::set_synonym_level`). At 1, the default, they work and a save writes each setting by the
+name the player last set it by (`Cvar::spelled`), so a config written with another client's names
+keeps them. At 2 they still work, typed and in configs, but completion and its notes leave them out
+and a save writes the game's own names, so a player's configs move over to them. At 0 only the
+game's own names work: a synonym is an unknown name. A game's own meaning of one of our commands
+(`add_command_own`) is not a synonym and always runs. "Synonym" is the word because an alias is
+the player's own command (`alias`).
+
 ### Layers: one name, one meaning
 
 A program registers its cvars in LAYERS: the engine's first, then a genre plugin's, then the
@@ -223,10 +232,34 @@ the stuffed text (`docs/networking.md` § Configs over the session).
 A game reads, in order:
 
 1. `default.cfg`: the game's shipped defaults and binds.
-2. `config.cfg`: what `cfg_save` last wrote.
-3. `autoexec.cfg`: the player's own file, which the game never writes.
-4. The command line's commands: `+set r_bloom 0 +exec race.cfg`. A `+` starts each command and
+2. `config.cfg`: what `cfg_save` last wrote. The binds and aliases `default.cfg` left are kept as
+   the defaults first, so a save holds only the player's.
+3. The config layers a program added (`Console::add_config_layer`): a game's own
+   `config.<game>.cfg`, standing over `config.cfg`.
+4. `autoexec.cfg`: the player's own file, which the game never writes.
+5. The command line's commands: `+set r_bloom 0 +exec race.cfg`. A `+` starts each command and
    the first needs none, so `coopgame 2 expert` and `set r_bloom 0 +exec race.cfg` work too.
+6. The player's START HOOK, the alias `f_start`, when they made one (nothing is said otherwise):
+   `alias f_start "cfg_load empezar"` in `autoexec.cfg` loads their own config at every start.
+   Every order ends with it, a classic game's too. Its pair, `f_exit`, runs when the program quits,
+   before its own save (`run_exit_hook`): `alias f_exit "cfg_save empezar"`. Both run whatever
+   `tp_triggers` says; that setting gates only what fires inside a match.
+
+**The default config and named ones.** What a program saves on its own (on quit, when a menu
+closes) goes to `config.cfg`, and a game's own part to `config.<game>.cfg`. A named config is
+written only when the player asks (`cfg_save empezar`) and read only when they ask (`cfg_load
+empezar`, or the start hook), and loading one never makes the program save to it, so a change
+made for one session is gone next time unless it was saved on purpose. `.cfg` may be left off
+every name (`cfg_file_name`), and a name that leads out of the config folder is refused. A game
+keeps its own named configs in a folder it picks with `save_named(con, dir, name, scope)` and
+`load_named(con, dir, name)` (`engine/console/cfg.hpp`).
+
+**A save holds only the changes.** `cfg_save` and every program's save write the binds the player
+changed or unbound, the aliases they made or changed, and the settings whose value is not the
+default (and every variable a `seta` made). A setting left at its default is not written, so a
+later change to the shipped default reaches every player who never changed it. `SaveScope`'s
+`bind_changes` and `setting_changes` set false give a whole snapshot instead. `cfg_reset` deletes
+`config.cfg`; `cfg_reset` then `cfg_save` writes a config of the defaults (that is, nearly empty).
 
 A missing file is skipped. A dedicated server reads `server.cfg` in place of the first three. A
 latched value set during startup is applied once it is over.
@@ -340,7 +373,7 @@ start and again when another game is loaded.
 | `macro <name> <level> "<name> <value>; ..." ...` | Declares a MACRO SETTING (a meta-cvar in the code): each level of `<name>` sets the cvars in its quotes, unless a cfg, the console or the command line set them first or later (explicit beats implied); a level that leaves one out puts it back to what it was under the meta. A level may include another meta's level by naming it (`comp 1`); a loop of includes is refused, named. `macro <name>` alone shows it. Code declares one with `Cvars::add_meta` (docs/servers.md § Meta-cvars). |
 | `setu <name> <value>` / `sets <name> <value>` | Sets a cvar (every word after the name its value), created when nothing reads it, and makes it part of the user info (`setu`) or the server info (`sets`), the other mark taken away. |
 | `resetall` | Every cvar back to its default, but the read-only ones and `game`. |
-| `cfg_reset` | Every setting back to its default (as `resetall`), every key bind back to the game's defaults, and `config.cfg` saved so. Aliases stay. |
+| `cfg_reset [all]` | Every setting back to its default (as `resetall`), every key bind back to the game's defaults, and `config.cfg` deleted, so the defaults rule (new ones too); `all` also deletes the config layers (each game's own config). Aliases stay; `cfg_save` afterwards writes a config again. |
 | `userinfo` | "User info settings:" and each user-info cvar with a value, its name padded to 20. |
 | `setinfo [<key> <value>]` | Shows or sets a key of this player's user info. |
 | `serverinfo [<key> <value>]` | Shows or sets a key of the server's info. |
@@ -357,9 +390,9 @@ start and again when another game is loaded.
 | `unalias <name>` / `unaliasall` | Removes one alias, or every alias. |
 | `aliaslist` | Every alias and its body. |
 | `exec <file>` | Runs a cfg file's commands (`.cfg` is added when there is no extension). |
-| `cfg_save [<file>]` | Writes every bind, alias and archived cvar (default `config.cfg`), each setting the game archives by its name alone and a player's own with `seta` (§ Startup); a named file under a loaded game also writes `<file>.<game>.cfg` (§ Scopes). |
+| `cfg_save [<name>]` | Writes what the player changed from the defaults (binds, aliases, settings; § Startup) to `config.cfg`, or to the named config (`.cfg` optional), each setting the game archives by its name alone and a player's own with `seta`; a named file under a loaded game also writes `<name>.<game>.cfg` (§ Scopes). |
 | `writeconfig [-a] [-b] [-c] [-m] <file>` | A cfg of the player's own: binds (`-b`) and archived cvars (`-c`) by default, aliases with `-a`, every changed cvar with `-m` in place of the archived; `// generated by writeconfig` on top, `.cfg` added. |
-| `cfg_load [<file>]` | Runs a saved config (default `config.cfg`), and its `<file>.<game>.cfg` when there is one. |
+| `cfg_load [<name>]` | Runs a saved config (default `config.cfg`, `.cfg` optional), and its `<name>.<game>.cfg` when there is one. Later saves still go to `config.cfg`. |
 | `unset <name>` | Takes away a setting `set` made (a setting the game registered stays: `reset` sets it back). |
 | `unset <game>:<name>` | Takes a game's own value of a setting away (§ Scopes). |
 | `cmdlist [<prefix>]` | Every command and what it does. |

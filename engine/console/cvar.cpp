@@ -123,6 +123,7 @@ Cvar* Cvars::find(std::string_view name) {
   const std::string key = lower(name);
   for (auto& c : all_)
     if (c->name == key) return c->retired ? nullptr : c.get();
+  if (synonym_level_ == 0) return nullptr;
   for (const Synonym& s : synonyms_)
     if (s.whole() && s.name == key) return s.target->retired ? nullptr : s.target;
   return nullptr;
@@ -249,6 +250,7 @@ std::string Cvars::mapped_words(const Synonym& s) {
 }
 
 const Synonym* Cvars::synonym(std::string_view name) const {
+  if (synonym_level_ == 0) return nullptr;
   const std::string key = lower(name);
   for (const Synonym& s : synonyms_)
     if (s.name == key) return &s;
@@ -563,6 +565,10 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
     return SetResult::changed;
   }
   mark_archived(*c, extra_flags);
+  if (source != Source::code) {
+    const std::string key = lower(name);
+    c->spelled = key == c->name ? std::string() : key;  // a whole synonym's name, or ours
+  }
   return set(*c, value, source);
 }
 

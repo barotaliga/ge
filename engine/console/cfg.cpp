@@ -6,10 +6,13 @@
 // ge:test tests/console_cfg_test.cpp
 #include "console/cfg.hpp"
 
+#include <filesystem>
 #include <functional>
 
+#include "console/cfg_tidy.hpp"
 #include "console/lex.hpp"
 #include "console/words.hpp"
+#include "core/safe_path.hpp"
 
 namespace ge::console {
 
@@ -46,8 +49,11 @@ std::string range_text(const Cvar& v) {
 
 std::vector<StartStep> client_order(const Console& c) {
   using K = StartStep::Kind;
+  // The binds and aliases default.cfg left are the defaults, so a save holds only the player's.
   std::vector<StartStep> order{{K::file, std::string(kDefaultFile), {}},
+                               {K::keep_defaults, {}, {}},
                                {K::file, std::string(kConfigFile), {}}};  // or a session's own
+  for (const std::string& layer : c.config_layers()) order.push_back({K::file, layer, {}});
   if (c.config_file().empty()) order.push_back({K::file, std::string(kAutoexecFile), {}});
   order.push_back({K::command_line, {}, {}});
   return order;
@@ -97,19 +103,90 @@ void start(Console& c, std::span<const StartStep> order, const std::vector<std::
       case StartStep::Kind::own:
         if (step.run) step.run();
         break;
+      case StartStep::Kind::keep_defaults:
+        c.binds().keep_defaults();
+        c.keep_alias_defaults();
+        break;
     }
     c.run();
   }
+  // The player's own hook, once, after every config and the command line (`alias f_start
+  // "cfg_load mine"` loads a named config at every start); nothing when there is none.
+  run_hook(c, kStartHook);
 }
+
+bool run_hook(Console& c, std::string_view alias) {
+  if (c.aliases().count(lower(alias)) == 0) return false;
+  c.execute(alias);
+  for (int f = 0; f < kMaxFrames && c.pending(); ++f) c.run();
+  return true;
+}
+
+bool run_exit_hook(Console& c) { return run_hook(c, kExitHook); }
 
 std::string Console::save_text() const { return save_text(SaveScope{}); }
 
+std::string cfg_file_name(std::string_view name) {
+  std::string file(name);
+  if (std::filesystem::path(file).extension().empty()) file += ".cfg";
+  return file;
+}
+
 namespace {
 
-// The value `v` has in the layers `keep` accepts (SAVING ONE PART), and its flags there; false when
-// no accepted layer defines it.
+// `dir`/cfg_file_name(`name`), or empty with a line said when either leads out of the folder.
+std::string named_path(Console& c, std::string_view dir, std::string_view name, const char* verb) {
+  const std::string file = cfg_file_name(name);
+  const std::string path = dir.empty() ? file : std::string(dir) + "/" + file;
+  if (name.empty() || !core::stays_inside(path)) {
+    c.error(
+        std::string("couldn't ") + verb + " " + path + ": the name leads out of the game's folders",
+        "name a file inside them, without a drive, a leading / or ..");
+    return {};
+  }
+  return path;
+}
+
+}  // namespace
+
+bool save_named(Console& c, std::string_view dir, std::string_view name, const SaveScope& scope) {
+  const std::string path = named_path(c, dir, name, "write");
+  if (path.empty()) return false;
+  if (!c.write_file(path, saved_pretty(c, c.save_text(scope)))) {
+    c.error("couldn't write " + path, "check the directory exists and is writable");
+    return false;
+  }
+  c.print("wrote " + path);
+  return true;
+}
+
+bool load_named(Console& c, std::string_view dir, std::string_view name, Source source) {
+  const std::string path = named_path(c, dir, name, "load");
+  std::string text;
+  if (path.empty() || !c.read_file(path, text)) return false;
+  return c.exec_file(path, source);
+}
+
+bool Console::remove_file(std::string_view name) const {
+  std::error_code ec;
+  if (!config_.empty() && name == kConfigFile) {
+    std::filesystem::remove(config_, ec);
+    return !ec;
+  }
+  if (remover_) return remover_(name);
+  if (writer_) return writer_(name, "");
+  const std::filesystem::path dir = search_.empty() ? std::filesystem::path(".") : search_[0];
+  std::filesystem::remove(dir / std::filesystem::path(std::string(name)), ec);
+  return !ec;
+}
+
+namespace {
+
+// The value `v` has in the layers `keep` accepts (SAVING ONE PART), its flags and its default
+// there; false when no accepted layer defines it.
 bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
-              const std::string& scope, std::string* value, uint32_t* flags) {
+              const std::string& scope, std::string* value, uint32_t* flags,
+              std::string* fallback) {
   // A meta's value is not the player's: the value under it is saved.
   const auto live = [&v, scope] {
     // Under the loaded scope's own value, the common one is the setting's (cvar.hpp § SCOPES).
@@ -121,6 +198,7 @@ bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
   if (!keep) {
     *value = live();
     *flags = v.flags;
+    *fallback = v.fallback;
     return true;
   }
   const Cvar* def = &v;  // the definition looked at, the live one first
@@ -131,6 +209,7 @@ bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
     const bool same_over = i > 0 && v.earlier[i - 1].how == Overlap::same;
     if (!same_over && keep(def->layer)) {
       *flags = def->flags;
+      *fallback = def->fallback;
       *value = current && (!met_same || v.explicit_set) ? live() : def->value;
       return true;
     }
@@ -184,19 +263,29 @@ std::string Console::save_text(const SaveScope& scope) const {
   }
   std::string info;
   for (const Cvar* v : cvars_.sorted()) {
-    std::string value;
+    std::string value, fallback;
     uint32_t flags = 0;
     // A cheat is never written: the file is read before any server allows cheats, so it would
     // only be refused there, a warning at every start.
-    if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags) ||
+    if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags, &fallback) ||
         (flags & (kArchive | kCheat)) != kArchive)
+      continue;
+    // A setting at its default is left out, so a later default reaches it; a variable a `seta`
+    // made (or archived) has no default of the code's and is always kept.
+    if (scope.setting_changes && value == fallback && (flags & kCreated) == 0 &&
+        !v->archived_by_seta)
       continue;
     // A setting the code archives is written by its name alone, so a name no game has any more
     // (one renamed or taken away) is an unknown line when read and drops out of the next save;
     // `seta` keeps what only a `seta` made or archived (a player's own variable).
     const bool by_name = (flags & kCreated) == 0 && !v->archived_by_seta && !known_name(v->name);
+    // At synonym level 1, the name the player set it by (a whole synonym still standing for it).
+    const Synonym* typed =
+        cvars_.synonyms_shown() && !v->spelled.empty() ? cvars_.synonym(v->spelled) : nullptr;
+    const std::string& as =
+        typed != nullptr && typed->whole() && typed->target == v ? v->spelled : v->name;
     if ((flags & kUserInfo) == 0)
-      out += (by_name ? "" : "seta ") + v->name + " " + saved(value) + "\n";
+      out += (by_name ? "" : "seta ") + as + " " + saved(value) + "\n";
     else
       info += ((flags & kCreated) != 0 ? "setinfo "
                : by_name               ? ""

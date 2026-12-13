@@ -496,7 +496,8 @@ void Console::dispatch(Entry& e) {
   // A game's own spelling of one of our commands (`add_command_synonym`): ours runs; a game's own
   // meaning of one of our names (`add_command_own`) runs in place of ours.
   if (const auto syn = command_synonyms_.find(name);
-      syn != command_synonyms_.end() && (syn->second.own || commands_.count(name) == 0))
+      syn != command_synonyms_.end() && (syn->second.own || commands_.count(name) == 0) &&
+      (syn->second.own || cvars_.synonyms_on()))
     name = syn->second.target;
   const auto cmd = commands_.find(name);
   const bool expand_it = cmd == commands_.end() || (cmd->second.flags & kNoExpand) == 0;
@@ -710,8 +711,7 @@ bool Console::write_file(std::string_view name, std::string_view text) const {
 }
 
 bool Console::exec_file(std::string_view name, Source source, const Origin& from) {
-  std::string file(name);
-  if (std::filesystem::path(file).extension().empty()) file += ".cfg";
+  const std::string file = cfg_file_name(name);
   std::string text;
   const bool inside = operators_words(source, from) || core::stays_inside(file);
   if (!inside || !read_file(file, text)) {

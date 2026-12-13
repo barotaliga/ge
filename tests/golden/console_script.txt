@@ -155,7 +155,7 @@ alias 9x y
 ---
 unknown command 'sett' (did you mean 'set'?)
 set needs a name and a value (write `set <name> <value>`)
-exec needs a file (usage: exec <name>.cfg)
+exec needs a file (usage: exec <name>)
 inc needs a cvar (write `inc <name> [<by>]`)
 cycle needs a cvar and values (usage: cycle <name> <v1> <v2>)
 bind needs a key (write `bind <key>`; key names are in docs/console.md)
@@ -177,14 +177,13 @@ help fov
 help nothing_like_it
 ---
 [mine.cfg]
-  // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+  // written by cfg_save: what you changed from the defaults: binds, aliases, settings
   
   // OTHER SETTINGS - Settings of no section above
   fov              "105"
   seta sensitivity "4"
   
   // BINDS - The keys and what each one does
-  unbindall
   bind -menu escape "togglemenu"
   bind w "+forward"
   
@@ -208,13 +207,12 @@ fov
 bindlist
 ---
 [config.cfg]
-  // written by cfg_save: binds, aliases, settings by name, the player's own with seta
+  // written by cfg_save: what you changed from the defaults: binds, aliases, settings
   
   // OTHER SETTINGS - Settings of no section above
   fov "120"
   
   // BINDS - The keys and what each one does
-  unbindall
   bind f1 "echo $fov"
 wrote config.cfg
 "fov" is "120" (default "90")

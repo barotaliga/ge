@@ -177,6 +177,9 @@ struct Cvar {
   // `kArchive` given by a `seta` on a setting the code did not archive: cfg_save writes it with
   // `seta` so it stays archived (a setting the code archives is written by its name alone).
   bool archived_by_seta = false;
+  // The other name (a whole synonym) the player last set it by, "" when by its own: what a save
+  // writes it as while synonyms are at level 1 (THE SYNONYMS' LEVEL, Cvars).
+  std::string spelled;
   CvarTarget target;
   // META-CVARS (above): the value the layers under every meta give it; the meta whose level set
   // the value now ("" none); and whether anything but code and a meta has set it (explicit).
@@ -399,6 +402,15 @@ class Cvars {
   // A synonym's value: the target's, or its word `part` ("" past its last word).
   std::string synonym_value(const Synonym& s) const;
   const std::vector<Synonym>& synonyms() const { return synonyms_; }
+  // THE SYNONYMS' LEVEL (`con_synonyms`, SYNONYMS above): 0, a setting is reached by the game's
+  // own name alone and every other spelling is unknown; 1 (the default), the other spellings work
+  // and a save writes each setting by the name the player last set it by (`Cvar::spelled`); 2,
+  // they still work, typed and in configs, but are hidden from completion and listings and a save
+  // writes the game's own names, so a player's configs move over to them.
+  void set_synonym_level(int level) { synonym_level_ = level; }
+  int synonym_level() const { return synonym_level_; }
+  bool synonyms_on() const { return synonym_level_ != 0; }
+  bool synonyms_shown() const { return synonym_level_ == 1; }
 
   // `name` as a meta-cvar with these levels (META-CVARS above): the cvar is made (text, "0",
   // kCreated) when no one registered it, and its current level applied now. Declaring a name
@@ -472,6 +484,7 @@ class Cvars {
   int meta_depth_ = 0;
   int change_depth_ = 0;  // on_change calls running inside each other (bounded)
   std::vector<Synonym> synonyms_;
+  int synonym_level_ = 1;
   bool is_server_;
   Cvar* sv_cheats_ = nullptr;
   bool cheats_held_ = false;
