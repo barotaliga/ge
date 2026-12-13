@@ -338,7 +338,9 @@ TEST(a_tap_shorter_than_a_frame_keeps_its_length) {
   const int64_t before = console::steady_now_ns();
   ui::feed_console(c, v, q, keys);
   const console::Button* b = c.button("attack");
-  CHECK(b != nullptr && !b->down());
+  CHECK(b != nullptr);
+  if (b == nullptr) return;
+  CHECK(!b->down());
   CHECK(b->down_at_ns <= before - 8'000'000 + 1'000'000);  // put 8 ms back, not at the frame
   CHECK(b->held_ns == 2'000);
   // A queue that does not say when it was read gives "now".
