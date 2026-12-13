@@ -170,12 +170,6 @@
       "why": "comments: two of our own one-line comments on size limits share common words with a source's (the most bytes a datagram may have); RFC 6455's 123-byte close reason"
     },
     {
-      "file": "engine/gpu/native/d3d12_side.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "struct: our own class declaration for the Direct3D 12 side device (deleted copies, a static open returning a unique_ptr, caps, ids for images), the same shape as metal_side.hpp and vulkan_side.hpp; no routine, only declarations"
-    },
-    {
       "file": "engine/hub/account_page.cpp",
       "name": "hex_digit",
       "level": "warn",
