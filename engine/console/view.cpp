@@ -532,19 +532,25 @@ void ConsoleView::key(EditKey k) {
       if (cursor_ > 0) --cursor_;
       break;
     case EditKey::right:
-      if (cursor_ < input_.size()) ++cursor_;
+      if (cursor_ < input_.size()) {
+        ++cursor_;
+        break;
+      }
+      // At the end of a typed line, Right completes as Tab does (the hint taken); on an empty
+      // line it does nothing.
+      if (input_.empty()) break;
+      [[fallthrough]];
+    case EditKey::tab:
+      if (list_mode >= 0 && selected_ < 0)  // a row the arrows chose: Tab takes it in any mode
+        tab_list();
+      else
+        tab();
       break;
     case EditKey::home:
       cursor_ = 0;
       break;
     case EditKey::end:
       cursor_ = input_.size();
-      break;
-    case EditKey::tab:
-      if (list_mode >= 0 && selected_ < 0)  // a row the arrows chose: Tab takes it in any mode
-        tab_list();
-      else
-        tab();
       break;
     case EditKey::up:
     case EditKey::down:

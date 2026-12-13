@@ -6,9 +6,9 @@
 // lines show at the top of the screen for a few seconds (the notify lines).
 //
 // THE INPUT LINE. Typed text is edited in place (left, right, home, end, backspace, delete), Tab
-// completes a name (twice: lists every match), Down and Up walk the suggestions (AUTOCOMPLETE)
-// or else the history, Page Up, Page Down and the wheel scroll the lines (the other keys:
-// docs/console.md § The drop-down console). Enter submits it:
+// completes a name (twice: lists every match), and so does Right at the end of the line, Down and
+// Up walk the suggestions (AUTOCOMPLETE) or else the history, Page Up, Page Down and the wheel
+// scroll the lines (the other keys: docs/console.md § The drop-down console). Enter submits it:
 //   - a line starting with `/` or `\` is a command (that character dropped): `/r_bloom 0`;
 //   - a line starting with `//` is a note: shown in the scrollback, never run or said;
 //   - any other line is a CHAT message (`say <line>`) while `con_chat` is 1 (a multiplayer game
