@@ -12,6 +12,7 @@
 #include "gpu_support.hpp"
 #include "render/bakes.hpp"
 #include "render/beams.hpp"
+#include "render/blackbody.hpp"
 #include "render/clouds.hpp"
 #include "render/frame.hpp"
 #include "render/marks.hpp"
@@ -33,6 +34,13 @@ TEST(the_thread_bakes_the_tables_the_passes_read) {
   CHECK(billows.size() == noise.size());
   CHECK(&r::cloud_noise() == &noise);
   CHECK(r::mark_atlas() == ge::detail::bake_atlas(r::kMarkAtlasPx, r::kMarkVariants));
+  CHECK(&r::blackbody_rows() == &r::blackbody_rows());  // made once
+  float copy[r::kBlackbodyRows][4];
+  r::blackbody_table(copy);
+  bool same = true;
+  for (uint32_t i = 0; i < r::kBlackbodyRows; ++i)
+    for (int c = 0; c < 4; ++c) same = same && copy[i][c] == r::blackbody_rows().rows[i][c];
+  CHECK(same);
 }
 
 TEST(a_noise_texture_made_empty_is_filled_once_the_bake_is_done) {
