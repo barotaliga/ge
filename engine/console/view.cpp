@@ -257,7 +257,13 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
     for (const char* key : {"`", "nonus"})
       if (c.binds().get(m, key).empty()) c.binds().set(m, key, "toggleconsole");
 
-  c.set_sink([this](std::string_view line) { add(LineKind::output, line); });
+  c.set_sink([this](std::string_view line) {
+    if (c_.printing_quiet()) {
+      add_quiet(LineKind::output, line);
+    } else {
+      add(LineKind::output, line);
+    }
+  });
   c.set_typist([this](std::string_view line) { type_line(line); });
   c.add_command("toggleconsole", "toggleconsole: Opens or closes the console.",
                 [this](Console&, const Args&) { toggle(); });
@@ -395,7 +401,11 @@ void ConsoleView::frame(double dt_s) {
   drop_ = drop_ < target ? std::min(target, drop_ + step) : std::max(target, drop_ - step);
 }
 
-void ConsoleView::add(LineKind kind, std::string_view text) {
+void ConsoleView::add(LineKind kind, std::string_view text) { add_line(kind, text, true); }
+
+void ConsoleView::add_quiet(LineKind kind, std::string_view text) { add_line(kind, text, false); }
+
+void ConsoleView::add_line(LineKind kind, std::string_view text, bool notify) {
   // A long line arrives as one; a line with newlines as several. A game's print ends in its
   // newline ("You got the shells\n"): that newline ends the line, it opens no empty one after it
   // (so a print of "\n" alone is one empty line).
@@ -406,7 +416,7 @@ void ConsoleView::add(LineKind kind, std::string_view text) {
     const size_t nl = text.find('\n', at);
     const std::string_view part =
         text.substr(at, nl == std::string_view::npos ? text.npos : nl - at);
-    lines_.push_back({kind, std::string(part), clock_, added_++, stamp});
+    lines_.push_back({kind, std::string(part), clock_, added_++, stamp, notify});
     if (kind != LineKind::output && kind != LineKind::command) c_.fire_triggers(part);
     if (nl == std::string_view::npos) break;
     at = nl + 1;
@@ -460,7 +470,7 @@ std::vector<const ViewLine*> ConsoleView::notify() const {
   for (auto it = lines_.rbegin(); it != lines_.rend(); ++it) {
     if (static_cast<int32_t>(out.size()) >= notify_lines_) break;
     if (clock_ - it->time_s > notify_time_ || it->n < notify_from_) break;
-    if (it->kind == LineKind::command) continue;
+    if (it->kind == LineKind::command || !it->notify) continue;
     out.push_back(&*it);
   }
   std::reverse(out.begin(), out.end());

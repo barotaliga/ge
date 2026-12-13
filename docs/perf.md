@@ -250,6 +250,7 @@ renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 f
 | The game folder's listings taken once for the world's read (`HoldFolderListings`): its 1,040 lookups of pictures the folder does not hold each listed the network-mounted folder | 3.80 → 3.62 s (−5%) | `classic/content/files.cpp`, `client/world_draw_read.cpp` |
 | The GPU's pipelines compiled on every hardware thread, not Dawn's default two: the engine hands Dawn its own platform (`gpu/dawn_platform.hpp`), whose worker pool is as wide as the machine | 3.57 → 3.0-3.2 s | `engine/gpu/dawn_platform.cpp`, `device.cpp` |
 | What the GPU's compilers made of each pipeline kept on disk (`gpu/pipeline_cache.hpp`: Dawn's blobs by key, `GE_GPU_CACHE`, 512 MiB cap), so a map loaded again, in this run or the next, builds its pipelines from the cache | cold 3.0-3.2 → warm 2.7-2.9 s | `engine/gpu/pipeline_cache.cpp` |
+| The renderer's CPU tables (the clouds' noise and billows, 0.17 s; the decals' atlas, 0.11 s) begun on a thread of their own by `render::start_bakes` when a game opens its window, so the map's load finds them made; each is a function-local static, so a caller that comes early waits for that one and the bytes are the same either way (`render_bakes_test`) | 0.28 s off the load's thread (release, four cores); the game calls it from its start | `engine/render/bakes.cpp` |
 | The far land's horizons: the bearings' sines once, and a step whose slope is clearly under the best one skips its arc tangent (the mesh's bytes unchanged: every kind at two sites hashed before and after, `far-land`'s digest held) | 15.6 → 14.0 s for every kind's mesh twice, 10% | `engine/render/far_land.cpp` |
 | The load path's CPU: the cloud's two noise volumes built in slices on the bake pool (673 → 180 ms, the same bytes), the pk3's inflate decoding by a 9-bit table instead of bit by bit, CRC-32 by slicing-by-8, and the lab's allocation counters in 16 shards instead of three shared atomics | warm 2.7-2.9 → 2.0-2.5 s, cold 2.7-3.2 s; `load.map` 95 → 46 ms | `engine/render/clouds.cpp`, `engine/core/inflate.cpp`, `engine/prof/memory.cpp` |
 | A map read for the classic look (its materials' picture is the whole frame) makes none of the modern frame's pipelines, targets or extras: the sky, its clouds, the post pass, bloom, TAA, the effects, the liquids and flames | 3.7 → 1.15 s (−69%; measured before the three rows above) | `client/world_draw_build.cpp` (`WorldDraw::pictured`) |
@@ -271,11 +272,25 @@ originals' software renderers write their pixels straight to memory, which no GP
 match). The Mac's numbers (real GPUs) come from the combined run the Mac thread makes; they
 fill the last columns.
 
-| Game, demo, 480x270 | Original GL (container) | 95% of it | Ours (container) | Ours on the Mac / original on the Mac |
+| Game, demo, 480x270 | Original GL (container) | 95% of it | Ours (container) | Ours on the Mac / best original on the Mac |
 | --- | --- | --- | --- | --- |
-| Quake III `four` | 260 fps | 247 fps | 180-190 fps (72%) | to come |
-| Quake `demo1`-`demo3` | 454-476 fps | 431-452 fps | 16-19 fps (4%) before PR 2455, 35-38 after | to come |
-| Quake II `demo1`-`demo2` | 100-112 fps | 95-106 fps | 13-15 fps before PR 2455, 24-29 after | to come |
+| Quake III `four` | 260 fps | 247 fps | 180-190 fps (72%) | about 290% |
+| Quake `demo1`-`demo3` | 454-476 fps | 431-452 fps | 16-19 fps (4%) before PR 2455, 35-38 after | 76-82% at 480x270; 49-62% at 1280x720 (450-539 against GLQuake's 872-1032) |
+| Quake II `demo1`-`demo2` | 100-112 fps | 95-106 fps | 13-15 fps before PR 2455, 24-29 after | 71-85% at 480x270 against the software renderer (617-763 against 869-894); 109-130% at 1280x720 |
+
+The Mac's run (M3 Max, main at f90db9e, the classic look at `r_quality 0`, warm caches): Quake III
+passes with room to spare and Quake II passes at 720p. Quake is the one below the line at every
+size, and Quake II only at the small size against its software renderer. Both of those are frames
+in the hundreds where a fixed cost a frame decides (a 1 ms frame is 1000 fps): ours spends about
+1 ms more a frame than GLQuake at 720p.
+
+| Load on the Mac (warm) | Original | Ours |
+| --- | --- | --- |
+| Quake | about 40 ms | 238 ms warm, 308 ms with our pipeline cache cold, 1164 ms the day's first run (the OS's shader cache cold too) |
+| Quake II | 1790-2270 ms | 295 ms |
+| Quake III | 232-319 ms | 294 ms |
+
+Our pipeline cache on the Mac holds 3.2 MB after these runs.
 
 | Load, container (ours: `se +map`, the default look; e1m1 at `r_quality 0` 2.02 s, at 10 1.99 s) | Original (whole start to in-game) | Ours (the map alone, warm cache) | Ours (start to the map's first frame) |
 | --- | --- | --- | --- |

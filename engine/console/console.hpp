@@ -118,7 +118,19 @@ struct Button {
   int held = 0;          // keys holding it
   bool pressed = false;  // went down since the game last cleared it
   bool down() const { return held > 0; }
+  // HELD TIME (steady clock, ns): when the first key holding it went down (the edge's time
+  // `Console::key` was given, so a tap shorter than a frame keeps its true length), and the time
+  // it was held since the game last took it and let go again.
+  int64_t down_at_ns = 0;
+  int64_t held_ns = 0;
+  // The time held since the last take, up to `now_ns` (still held: counted to now, and the next
+  // take counts from now), then reset. A game reads it once per command it builds.
+  int64_t take_held_ns(int64_t now_ns);
+  double take_held_ms(int64_t now_ns) { return static_cast<double>(take_held_ns(now_ns)) / 1e6; }
 };
+
+// The steady clock in ns: the clock Button's held times are on.
+int64_t steady_now_ns();
 
 // Which part of the config `save_text` writes (cfg.hpp § SAVING ONE PART): a series' shared config
 // and each game's own file are two parts of one console's settings.
@@ -352,6 +364,11 @@ class Console {
   // time, cleared by an empty function.
   void set_tap(std::function<void(std::string_view)> tap) { tap_ = std::move(tap); }
   void print(std::string_view line);
+  // A line for the scrollback alone: printed like `print`, but `printing_quiet()` is true while the
+  // sink takes it, so the drop-down console keeps it out of the notify lines (a game's print
+  // marked for the console only).
+  void print_quiet(std::string_view line);
+  bool printing_quiet() const { return quiet_; }
   // A line from the game (a chat line, the server's print): printed, then every message trigger
   // it matches queues its alias.
   void message(std::string_view line);
@@ -379,7 +396,9 @@ class Console {
 
   // KEYS: `key` (a name, normalize_key's form or any spelling of it) going down or up in `mode`.
   // A `+` bind runs on both edges. Unknown keys do nothing.
-  void key(std::string_view key, bool down, BindMode mode = BindMode::game);
+  // `at_ns` is the edge's time on `steady_now_ns`'s clock (an input event's own time; 0: now),
+  // passed to the `+`/`-` command after the key's name (`+forward w <ns>`) for its Button.
+  void key(std::string_view key, bool down, BindMode mode = BindMode::game, int64_t at_ns = 0);
   // Told when a key with no bind in `mode` goes down (its first press, not a repeat while held):
   // the key's normalized name, so a game can say so in its own words ("x is unbound"). One;
   // null removes it, and a game that sets it clears it when it goes.
@@ -591,6 +610,7 @@ class Console {
   std::map<std::string, ArgValues, std::less<>> arg_values_;
   Writer writer_;
   std::function<void(std::string_view)> sink_;
+  bool quiet_ = false;  // inside print_quiet
   std::function<void(std::string_view)> typist_;
   std::function<void(std::string_view)> tap_;
   std::vector<std::string> output_;

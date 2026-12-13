@@ -268,3 +268,38 @@ TEST(the_prefs_dir_is_the_players_own_and_is_made) {
   std::filesystem::remove(app, ec);
   std::filesystem::remove(app.parent_path(), ec);
 }
+
+// A line put on the clipboard comes back as typed while a window owns it; with no window (a
+// headless run) the call says no and prints nothing.
+TEST(a_line_put_on_the_clipboard_reads_back) {
+  namespace pf = ge::platform;
+  if (!pf::display_available()) {
+    CHECK(!pf::set_clipboard_text("setpos 128 -320 24"));
+    return;
+  }
+  std::unique_ptr<pf::Window> window;
+  for (int attempt = 0; attempt < 5 && !window; ++attempt) {
+    if (attempt > 0) std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    window = pf::open_window({.title = "clipboard", .width = 64, .height = 64});
+  }
+  CHECK(window != nullptr);
+  if (!window) return;
+  CHECK(pf::set_clipboard_text("setpos 128 -320 24"));
+  CHECK(pf::clipboard_text() == "setpos 128 -320 24");
+}
+
+TEST(the_pointer_hides_over_the_window_and_comes_back) {
+  namespace pf = ge::platform;
+  if (!pf::display_available()) return;  // needs a window
+  std::unique_ptr<pf::Window> window;
+  for (int attempt = 0; attempt < 5 && !window; ++attempt) {
+    if (attempt > 0) std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    window = pf::open_window({.title = "pointer", .width = 64, .height = 64});
+  }
+  CHECK(window != nullptr);
+  if (!window) return;
+  CHECK(pf::pointer_shown(*window));
+  CHECK(pf::set_pointer_shown(*window, false) && !pf::pointer_shown(*window));
+  CHECK(!pf::relative_mouse(*window));  // hidden, still free
+  CHECK(pf::set_pointer_shown(*window, true) && pf::pointer_shown(*window));
+}

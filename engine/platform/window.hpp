@@ -157,6 +157,8 @@ class Window {
   friend void poll_input(Window& window, InputSnapshot& input);
   friend void set_relative_mouse(Window& window, bool on, bool raw);
   friend bool relative_mouse(const Window& window);
+  friend bool set_pointer_shown(Window& window, bool shown);
+  friend bool pointer_shown(const Window& window);
   friend bool has_focus(const Window& window);
   friend bool minimised(const Window& window);
   friend void set_text_input(Window& window, bool on);
