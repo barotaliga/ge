@@ -33,8 +33,9 @@ render::TracePack world_trace(const Map& map);
 std::vector<render::TraceBody> caster_bodies(std::span<const CasterBox> boxes);
 
 // `boxes`' capsules written as the world's pass reads them (bsp_draw.hpp's GpuBsp::ray_bodies:
-// two rows a capsule, the radius in the first's w), kRayBodies at most; how many.
-int ray_bodies(std::span<const CasterBox> boxes, float (*rows)[4]);
+// two rows a capsule, the radius in the first's w), kRayBodies at most, the boxes nearest `eye`
+// (engine metres; null: the first ones); how many.
+int ray_bodies(std::span<const CasterBox> boxes, const double eye[3], float (*rows)[4]);
 
 // The same tree on the CPU (render::TracePack's nodes and corners back as a bake::Bvh), for the
 // rays a frame sends from the moving lights (bounce_points).
