@@ -556,6 +556,7 @@ and the directories agree.
 | `lean-tests` | A feature is done and its proof labs and tests are still in the tree, or asked to prune labs and tests: retire them into a few long-standing regression tests, CI time and coverage measured before and after |
 | `build` | CMake, presets, dependencies (`FetchContent`), compiler flags, CI workflows |
 | `release` | A changeset fragment, `cmake/Packaging.cmake`, a public target, cutting or dry-running a release |
+| `layering` | Before implementing anything: the checklist that puts each piece on its rung (engine, genre, kit, classic layer, Shooter's Edge shell, game module), the baseline every game gets, and the audit for code sitting too high |
 | `plugins` | Deciding where code lives (engine, plugin or game), adding a plugin, moving code between homes |
 | `racing` | `genres/racing`: the control tape, the record book's policy, the standings |
 | `mountain` | `kits/mountain`: the generated ski mountain (mapgen, analysis, `level_digest`) |

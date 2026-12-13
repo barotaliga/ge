@@ -22,6 +22,9 @@ A clever idea found in a source that is worth lifting to the engine or a genre m
 lift from a GPL-3.0 game into a GPL-2.0-or-later module, is its own roadmap row (`docs/goals.md`)
 and goes through the clean room (§ 3); it is never folded into the port that found it.
 
+Which rung code belongs on, and the audit that finds code sitting too high, are the `layering`
+skill's; this skill moves it there across the licence line.
+
 Read the lessons first: `make lessons ARGS=lift`. Load `plugins` beside it for any move, and
 `clean-room` for a clean-room lift.
 
