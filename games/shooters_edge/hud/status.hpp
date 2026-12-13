@@ -13,8 +13,8 @@
 // for a second after) and when the player was last hurt (the portrait winces).
 //
 // THE ITEMS WORD (`items`, `in_hand`): the 32 item bits and the weapon in hand as the program
-// keeps them, for what the eight weapons above cannot say. A Quake mission pack's own status bar
-// reads its new weapons and items off them (art.hpp's `HudArt::pack`, layout.cpp), and every
+// keeps them, for what the eight weapons above cannot say. The game's own HUD reads them onto the
+// classic bar (items_bar.hpp; Quake and its mission packs: q1/hud/q1_hud_items.hpp), and every
 // gun's pickup flash is timed off a bit's rise (layout.hpp's `Hud::rose_at`). A program that
 // defines `items2` sends it above bit 23 in place of the runes (Scourge of Armagon's wetsuit,
 // Dissolution of Eternity's armour, ammunition and powerups).
