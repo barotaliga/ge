@@ -89,12 +89,13 @@ struct Head {
   std::string_view body, head;
 };
 constexpr Head kHeads[] = {
-    {"progs/player.mdl", "progs/h_player.mdl"}, {"progs/soldier.mdl", "progs/h_guard.mdl"},
-    {"progs/dog.mdl", "progs/h_dog.mdl"},       {"progs/demon.mdl", "progs/h_demon.mdl"},
-    {"progs/enforcer.mdl", "progs/h_mega.mdl"}, {"progs/hknight.mdl", "progs/h_hellkn.mdl"},
-    {"progs/knight.mdl", "progs/h_knight.mdl"}, {"progs/ogre.mdl", "progs/h_ogre.mdl"},
-    {"progs/shalrath.mdl", "progs/h_shal.mdl"}, {"progs/shambler.mdl", "progs/h_shams.mdl"},
-    {"progs/wizard.mdl", "progs/h_wizard.mdl"}, {"progs/zombie.mdl", "progs/h_zombie.mdl"},
+    {"progs/player.mdl", "progs/h_player.mdl"},  {"progs/vwplayer.mdl", "progs/h_player.mdl"},
+    {"progs/soldier.mdl", "progs/h_guard.mdl"},  {"progs/dog.mdl", "progs/h_dog.mdl"},
+    {"progs/demon.mdl", "progs/h_demon.mdl"},    {"progs/enforcer.mdl", "progs/h_mega.mdl"},
+    {"progs/hknight.mdl", "progs/h_hellkn.mdl"}, {"progs/knight.mdl", "progs/h_knight.mdl"},
+    {"progs/ogre.mdl", "progs/h_ogre.mdl"},      {"progs/shalrath.mdl", "progs/h_shal.mdl"},
+    {"progs/shambler.mdl", "progs/h_shams.mdl"}, {"progs/wizard.mdl", "progs/h_wizard.mdl"},
+    {"progs/zombie.mdl", "progs/h_zombie.mdl"},
 };
 
 // A model that can be drawn: listed and read.

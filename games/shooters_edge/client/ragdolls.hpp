@@ -97,6 +97,8 @@ struct RagdollIn {
   ge::render::MorphModel* mesh = nullptr;
   uint64_t base = 0;                            // the model's first vertex in the morph buffer
   const ge::render::MorphPose* pose = nullptr;  // as the animation draws it this frame
+  // Set to the morph model the body is drawn in (a corpse that took over another model's body).
+  uint32_t* drawn = nullptr;
 };
 
 // The contents of Quake II's brushes a limb cannot pass: solid and windows.
@@ -131,6 +133,12 @@ struct RagdollWorld {
 struct Ragdoll {
   int entity = 0, modelindex = 0;
   uint32_t model = 0, slot = 0;
+  // The shape it was fitted as, and the morph model it is drawn in: its CPU copy, its first spare
+  // frame and first vertex in the morph buffer (a corpse that takes it over draws in these).
+  const ge::ragdoll::Shape* shape = nullptr;
+  ge::render::MorphModel* mesh = nullptr;
+  uint32_t spare = 0;
+  uint64_t base = 0;
   ge::ragdoll::Body body;
   ge::ragdoll::Skin skin;
   double place[3] = {0, 0, 0};  // the world point the frames are written about
@@ -149,6 +157,12 @@ struct Ragdoll {
   LimpBlow last_blow;  // the hardest blow of the last that reached it, its damage and when
   double last_damage = 0, last_t = -1;
   bool burst = false;  // burst into pieces: drawn no more
+  // Where its entity stood, as last drawn (world m): a corpse the game hands to a new entity on
+  // the player's respawn stands there, and takes this body over (`handed_over`).
+  double entity_at[3] = {0, 0, 0};
+  // Left by its entity (the player lives again) at this time: kept kHandOverS for the corpse the
+  // game leaves in its place; its entity is 0 meanwhile.
+  double left_t = -1;
 };
 
 // A limp body burst into pieces this moment (v_ragdoll_gibs): its points as they were (world m,
@@ -162,7 +176,8 @@ struct RagdollBurst {
   double centre[3] = {0, 0, 0};
   std::vector<double> at, vel;
 };
-inline constexpr double kBurstKeepS = 1;  // how long a burst is kept for the effects to read
+inline constexpr double kBurstKeepS = 1;   // how long a burst is kept for the effects to read
+inline constexpr double kHandOverS = 0.5;  // a body its entity left waits this long for a corpse
 
 // A figure's way while it lives, measured over a few frames: the speed its body starts with.
 struct FigureWay {
@@ -185,7 +200,8 @@ struct Ragdolls {
   std::vector<uint32_t> packed;
 };
 
-// A new frame: the bodies not drawn last frame are dropped.
+// A new frame: the bodies not drawn last frame are dropped (a body its entity left after
+// kHandOverS with no corpse to take it over).
 void begin_ragdolls(Ragdolls& r, double t);
 // Whether `entity` lies as a limp body (as of the last frame drawn).
 // v_ragdoll_gibs: the bodies `world.burst_now` names burst at `t` (a game's server gibbed them),

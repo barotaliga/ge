@@ -436,6 +436,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       in.mesh = &m.shapes[g.model];
       in.base = m.morph_base[g.model];
       in.pose = &g.now;
+      in.drawn = &g.model;
       gr::MorphPose limp;
       if (ragdoll_pose(&d, &m.morph, m.ragdolls, limp_world, in, t, limp)) g.now = limp;
     }
