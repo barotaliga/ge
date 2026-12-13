@@ -117,16 +117,19 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
     if (f.pictured) return;  // the materials' picture: none of the modern frame's passes
+    // The classic look's world leaves the modern frame's own passes to a frame that asks.
+    f.modern_later = look::look_of(made) == look::Look::classic;
     {
       GE_ZONE("load.frame.sky");
+      // The classic look draws no cloud: its noise is filled once the bake thread has made it
+      // (render/bakes.hpp), or on the first frame that reads it (draw_world), not waited for here.
+      f.skypass.noise_later = f.modern_later;
       gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
     }
     {
       GE_ZONE("load.frame.mirror");
       gr::create_mirror(d, f.pipelines, f.mirror);
     }
-    // The classic look's world leaves the modern frame's own passes to a frame that asks.
-    f.modern_later = look::look_of(made) == look::Look::classic;
     if (!f.modern_later) create_modern(d, f);
     {
       GE_ZONE("load.frame.bloom");
@@ -174,9 +177,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
     }
     {
-      GE_ZONE(
-          "load.effects.beams");  // the marks' burns too (world_fx.hpp's marks, render/marks.hpp)
-      gr::create_beams(d, f.pipelines, f.beams, f.layout, gr::mark_beam_settings(kMarks));
+      // The marks' burns too (world_fx.hpp's marks, render/marks.hpp); their atlas is filled once
+      // the bake thread has made it, or on the first frame with a burn.
+      GE_ZONE("load.effects.beams");
+      gr::create_beams(d, f.pipelines, f.beams, f.layout, gr::mark_beam_settings(kMarks, true));
     }
     {
       GE_ZONE("load.effects.haze");
