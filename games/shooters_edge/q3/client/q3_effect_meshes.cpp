@@ -224,7 +224,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       return;
     }
     case Q3EffectKind::flash: {
-      if (!has_teleport_) return;
+      if (!has_teleport_ || shared_.warps) return;  // the shared warp's dust in its place
       const uint8_t fading[4] = {byte_of(left), byte_of(left), byte_of(left), byte_of(left)};
       const float upright[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
       d.model(teleport_, materials_.teleport, {e.at.x, e.at.y, e.at.z - kFlashDrop}, upright,

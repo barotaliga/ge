@@ -27,6 +27,7 @@
 #include "shooters_edge/client/campaign_view.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/warps.hpp"
 
 namespace shooters_edge::client {
 
@@ -43,6 +44,21 @@ struct DemoFx {
   // And each shooter's last shot taken (entity to the shot's stamp), so a shot gives its cases
   // once.
   std::unordered_map<int32_t, int32_t> game_shots;
+  // A game whose players are its own figures, not entities (ClientModule::effects_frame): each one
+  // this frame (`entity` 1 up) and the viewer's own (0: none), and the warps its own events began
+  // this frame (a player's arrival or departure where the game says, never one read off where
+  // its figures come and go: they come into view and leave it); with `game_figures_on` false
+  // the recording's player entities are read and watched instead.
+  struct GameFigure {
+    int entity = 0;
+    sh::Vec3f origin;  // map units
+    float yaw = 0;
+    bool alive = false;
+  };
+  std::vector<GameFigure> game_figures;
+  std::vector<Warp> game_warps;  // `t0` unset: they begin on the frame that takes them
+  int game_own = 0;
+  bool game_figures_on = false;
   bool draw_own = false;  // the tracked player's figure drawn too (cam_thirdperson)
   float own_alpha = 1;    // the share of that figure shown (cam_chase's fade near a wall)
 };
