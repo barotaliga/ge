@@ -14,6 +14,22 @@ namespace ge::gpu {
 
 namespace out = core::output;
 
+namespace {
+// The swap chain's format as `gpu_features` names it.
+const char* format_name(wgpu::TextureFormat f) {
+  switch (f) {
+    case wgpu::TextureFormat::RGBA16Float:
+      return "RGBA16Float";
+    case wgpu::TextureFormat::BGRA8Unorm:
+      return "BGRA8Unorm";
+    case wgpu::TextureFormat::RGBA8Unorm:
+      return "RGBA8Unorm";
+    default:
+      return "another format";
+  }
+}
+}  // namespace
+
 bool Surface::create(Device& device, const platform::NativeWindow& w, bool hdr) {
   using Kind = platform::NativeWindow::Kind;
   wgpu::SurfaceDescriptor desc{};
@@ -85,6 +101,7 @@ bool Surface::create(Device& device, const platform::NativeWindow& w, bool hdr) 
     if (format_ != wgpu::TextureFormat::RGBA16Float)
       out::info("gpu: HDR asked for, but this surface has no 16-bit float swap chain: SDR output");
   }
+  device.shown.format = format_name(format_);
   return true;
 }
 

@@ -17,7 +17,9 @@
 // ge:test tests/shooters_edge_view_from_test.cpp
 #pragma once
 
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "console/console.hpp"
@@ -29,6 +31,9 @@ struct ViewFrom {
   std::string asked;           // r_viewfrom's value ("" the player's eye)
   ge::render::FrameView last;  // the view the world was last drawn from
   std::string place;           // the game and the map it was drawn on ("q1 start")
+  // Puts text on the system clipboard, true when it went there (the window's: the platform's
+  // clipboard; empty in a lab or a headless run, where getpos only prints).
+  std::function<bool(std::string_view)> copy;
 };
 
 // `r_viewfrom` and `viewfrom` on `con`, over `v` (which must outlive `con`).

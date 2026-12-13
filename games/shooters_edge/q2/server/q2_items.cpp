@@ -8,9 +8,11 @@
 
 #include <algorithm>
 
-#include "shooters_edge/q1/defs/q1_body.hpp"
 #include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/q2/server/q2_arena_arms.hpp"
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_body.hpp"
+#endif
 
 namespace shooters_edge::server {
 
@@ -30,6 +32,7 @@ bool add_ammo(SqBody& b, SqAmmo kind, int amount) {
 
 bool take_armour(const SqItem& it, SqBody& b) {
   const int worn = static_cast<int>(b.armour);
+#if SE_BUILT_Q1
   if (b.worn == SqArsenal::quake &&
       it.amount != 0) {  // Quake's armour (classic remix): the better one replaces
     if (!gc::q1_takes_armour(worn, b.armour_count, it.amount)) return false;
@@ -37,6 +40,7 @@ bool take_armour(const SqItem& it, SqBody& b) {
     b.armour_count = gc::kQ1Armours[it.amount].value;
     return true;
   }
+#endif
   const gc::Q2Armour now = gc::q2_take_armour(worn, b.armour_count, it.amount);
   if (!now.taken) return false;
   b.armour = static_cast<SqArmour>(now.tier);
@@ -56,6 +60,7 @@ bool take_health(const SqItem& it, int item, SqBody& b, bool deathmatch, double 
     return true;
   }
   const bool mega = it.amount == gc::kQ2HealthMega;
+#if SE_BUILT_Q1
   if (b.worn == SqArsenal::quake) {  // Quake's boxes (classic remix): the small ones 15, the large
                                      // 25, the mega to 250
     const int limit = mega ? gc::kQ1MegaLimit : b.max_health;
@@ -68,6 +73,7 @@ bool take_health(const SqItem& it, int item, SqBody& b, bool deathmatch, double 
     b.counts[item]++;
     return true;
   }
+#endif
   const bool past = it.amount == gc::kQ2HealthStim || mega;  // the small one and the mega
   if (!past && b.health >= b.max_health) return false;
   b.health += it.amount;

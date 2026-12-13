@@ -3,7 +3,8 @@
 // ended by its ticket, the buffers read back with every word changed as the shader says. The
 // device's answer about a compute queue apart from the drawing one matches the probe's. Runs where
 // Dawn draws on Vulkan (lavapipe in the container, which has one queue family: the dispatches run
-// on the drawing queue there); elsewhere it returns at once.
+// on the drawing queue there); elsewhere it returns at once. A dispatch also writes an image made
+// for compute, which reads back pixel for pixel: a pass computed on the side for Dawn's frame.
 //
 // ge:summary Tests for async compute on the native Vulkan side device: dispatches and tickets
 // ge:keywords test gpu native-side-path vulkan async-compute compute_pipeline dispatch ticket
@@ -108,5 +109,54 @@ TEST(a_dispatch_that_does_not_match_its_pipeline_is_refused_with_a_reason) {
   CHECK(!why.empty());
   why.clear();
   CHECK(!side->finish(42, &why));
+  CHECK(!why.empty());
+}
+
+TEST(a_dispatch_writes_a_compute_image_that_reads_back_pixel_for_pixel) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = VulkanSide::open(*d, &why);
+  if (!side) return;
+  constexpr uint32_t kW = 40,
+                     kH = 20;  // not multiples of the 8 by 8 workgroup: the edge is guarded
+  const VulkanSide::ImageId image = side->make_image(kW, kH, &why, ge::gpu::SideImageUse::compute);
+  const VulkanSide::ImageId drawn = side->make_image(kW, kH, &why);
+  const VulkanSide::BufferId tint = side->make_buffer(words({0x00C80000u}), &why);  // blue 200
+  CHECK(image != 0 && drawn != 0 && tint != 0);
+  VulkanSide::MeshInputs inputs;
+  inputs.storage_buffers = 1;
+  inputs.storage_images = 1;
+  const VulkanSide::PipelineId pipeline =
+      side->compute_pipeline(ge::test::kSideFillSpirv, &why, inputs);
+  CHECK(pipeline != 0);
+  if (pipeline == 0 || image == 0) return;
+
+  const float grey[4] = {0.5f, 0.5f, 0.5f, 1.0f};
+  CHECK(side->clear(image, grey, &why));  // drawn on first: the dispatch takes it over after
+  const uint32_t groups[3] = {(kW + 7) / 8, (kH + 7) / 8, 1};
+  const VulkanSide::BufferId buffers[1] = {tint};
+  const VulkanSide::ImageId images[1] = {image};
+  const VulkanSide::Ticket t = side->dispatch(pipeline, groups, &why, buffers, {}, images);
+  CHECK(t != 0);
+  CHECK(side->finish(t, &why));
+
+  std::vector<uint8_t> rgba;
+  CHECK(side->read_back(image, &rgba, &why));
+  CHECK(rgba.size() == size_t{kW} * kH * 4);
+  if (rgba.size() != size_t{kW} * kH * 4) return;
+  uint32_t wrong = 0;
+  for (uint32_t y = 0; y < kH; ++y) {
+    for (uint32_t x = 0; x < kW; ++x) {
+      const uint8_t* p = &rgba[(size_t{y} * kW + x) * 4];
+      if (p[0] != x || p[1] != y || p[2] != 200 || p[3] != 255) ++wrong;
+    }
+  }
+  CHECK(wrong == 0);
+
+  // An image made for drawing is refused, with a reason.
+  const VulkanSide::ImageId wrong_kind[1] = {drawn};
+  why.clear();
+  CHECK(side->dispatch(pipeline, groups, &why, buffers, {}, wrong_kind) == 0);
   CHECK(!why.empty());
 }

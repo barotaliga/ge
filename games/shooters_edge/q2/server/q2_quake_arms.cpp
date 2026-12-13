@@ -10,15 +10,19 @@
 
 #include "core/prng.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_arms.hpp"
+#endif
 
 namespace shooters_edge::server {
+
+#if SE_BUILT_Q1
 
 namespace gc = ge::classic;
 
@@ -434,5 +438,21 @@ SqQuakeWords sq_quake_words(int w) {
       return {};
   }
 }
+
+#else  // SE_BUILT_Q1
+
+// A build without Quake: its weapons are never worn (`sv_wear q1` is not offered), and every call
+// does nothing.
+SqQuakeTake sq_quake_take(int) { return {}; }
+void sq_quake_body(SqBody&) {}
+bool quake_arms_worn(const Q2Server&) { return false; }
+void quake_arms_spawn(Q2Server&, int) {}
+void quake_fire(Q2Server&, int, int) {}
+void quake_arms_frame(Q2Server&, int, bool) {}
+bool quake_missile(Q2Server&, Q2Missile&) { return false; }
+int quake_view_frame(const Q2Server&, const Q2Player&) { return 0; }
+SqQuakeWords sq_quake_words(int) { return {}; }
+
+#endif  // SE_BUILT_Q1
 
 }  // namespace shooters_edge::server
