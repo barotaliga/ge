@@ -720,6 +720,34 @@ off it.
 The detail waves' interference shows as a regular hatch in the glitter a few centimetres under an
 eye at the surface; the GPU detail FFT (M24g2) replaces them.
 
+## Light through the surface (`engine/render/wgsl/through_water.wgsl`)
+
+A lamp on one side of a pool's level lights a point on the other side along a BENT path: straight
+to the surface point where Snell's law holds (n_air sin a = n_water sin w, n = 1.333; Fermat's
+least time, found by halving along the plan), then straight on at the other angle. A renderer
+hands its frame's pools in (a box on the plan, a level, the light's extinction in the water, the
+ripples' rms slope; eight at most) and asks `through_pool` for a lamp and a receiver; the answer
+is where the path crosses and the share of the light that gets through:
+
+- **The shadows follow the bent path.** A shadow map is drawn along straight lines from the lamp,
+  so the two halves are tested apart: the lamp's half at the crossing, the far half marched at a
+  few points, each a hit where the casters' cube saw something just short of it along its own
+  line from the lamp. A swimmer's shadow on a pool's floor falls where the bent rays put it, and a
+  body over a lamp on the floor throws a wider shadow onto the ceiling (the lamp seems 1/n as deep
+  from the air). Capsule shadows test the two halves the same way.
+- **Ripples.** Three crossing travelling waves at the body's slope tilt the far half (into the
+  water a ray turns by 1 − 1/n of the tilt, out of it by n − 1), so a shadow's edge wobbles more
+  the deeper it lies; coming out of the water their curvature focuses the lamp's light into a
+  moving web on the ceiling (going in, the water's own pass lays the bed's caustics).
+- **The share.** Fresnel's transmission at the angle in air; the surface's lens: the light falls
+  off with the way it seems to come (in air + in water / n going in, n times that coming out)
+  rather than the straight line; the water's extinction over its way through it.
+
+The walls' own shadow cube stays straight (the pool's walls hide the same either way). The Quake
+games fill the pools from their drawn water bodies in the lit looks (`world_extras.cpp`'s
+`dress_extras`); a game that hands none gets straight paths, as before. Picture: `se-deaths
+--victim-at=1088,290,200` on e1m2, a knight over the pool's lamp at 1088,312,129.
+
 ## A classic map's pools (`kits/brush/app/bsp_liquids.hpp`, `bsp_views.hpp`)
 
 A classic map's water lies level in rooms, so its pools are drawn as rooms make them:

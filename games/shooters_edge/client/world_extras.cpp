@@ -223,6 +223,21 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
   const bool wet = x.scene && ba::eye_water_body(x.scene->map, x.world, e) >= 0;
   if (v2 && on.water && (wet || std::any_of(x.water.bodies.begin(), x.water.bodies.end(), band)))
     options.pvs = false;
+  // The pools the lights shine through (bsp.wgsl's across_pools): the drawn water bodies, the
+  // light's own fall in each (its optics' diffuse attenuation, the mean of the three) and its
+  // surface's rms slope (the laid waves', the detail's and the chop's) for the ripples' wobble.
+  options.pools.clear();
+  if (v2 && on.water) {
+    for (const gr::Water::Slot& pool : x.water.bodies) {
+      if (pool.hidden || options.pools.size() >= size_t(ba::kShadowPools)) continue;
+      ba::Options::Pool w;
+      for (int i = 0; i < 4; ++i) w.box[i] = pool.staged.box[i];
+      w.level = pool.staged.info[0];
+      w.extinction = (pool.staged.kd[0] + pool.staged.kd[1] + pool.staged.kd[2]) / 3.0;
+      w.chop = std::clamp(std::sqrt(pool.mss), 0.02, 0.25);
+      options.pools.push_back(w);
+    }
+  }
 }
 
 // The body the water's views are drawn for this frame: with the eye in the water, the nearest

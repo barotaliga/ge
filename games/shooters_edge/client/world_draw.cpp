@@ -513,7 +513,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       o.software_brightest = light->light_brightest;
       // The modern look's light at the level the game's own renderer showed it: a style's normal
       // level there against Quake's (Quake II's is half again as bright).
-      o.painted_gain *= light->light_step / double{ba::Options{}.software_step};
+      o.painted_gain *= light->light_step / static_cast<double>(ba::Options{}.software_step);
       o.wave_clock = f.wave_clock;
       o.gl_gamma = light->gl_gamma;  // the 3D-card renderer's look (vid_ref gl)
       o.gl_light_gain = light->gl_light_gain;
