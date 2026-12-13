@@ -12,6 +12,8 @@
 // ge:keywords flinch slide scrag
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
+// Quake's monsters remixed: a build without Quake has no such lab (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -188,3 +190,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

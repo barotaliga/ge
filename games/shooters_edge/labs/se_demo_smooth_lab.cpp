@@ -22,6 +22,9 @@
 // ge:keywords playdemo demo_lerp multiview mvd picture-rate step-length
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_demo_lerp_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -428,3 +431,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

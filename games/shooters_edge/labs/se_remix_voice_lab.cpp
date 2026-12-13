@@ -14,6 +14,9 @@
 // ge:keywords time-limit count-down quake-rules arena bots
 // ge:skill shooter labs audio
 // ge:test tests/shooters_edge_remix_voice_test.cpp
+// A build without the games it compares has no such lab (Quake III's announcer in Quake's arena;
+// SE_GAMES).
+#if SE_BUILT_Q1 && SE_BUILT_Q3
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -418,3 +421,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1 && SE_BUILT_Q3
