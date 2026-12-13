@@ -1,4 +1,4 @@
-// ge:summary Keeps a picked folder's access across launches: the store file and each platform's grant
+// ge:summary A picked folder's access kept across launches: the store and each platform's grant
 // ge:keywords keep_folder_access restore_folder_access security-scoped bookmark cfurl
 // ge:keywords persistable-uri-permission jni content-resolver sandbox
 // ge:skill platform
@@ -6,6 +6,7 @@
 #include "platform/folder_access.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -155,8 +156,8 @@ bool resolver_call(const char* method, std::string_view path, std::string* why) 
   jstring text = env->NewStringUTF(p.c_str());
   jobject uri = env->CallStaticObjectMethod(uri_class, parse, text);
   jclass activity_class = env->GetObjectClass(activity);
-  jmethodID get_resolver = env->GetMethodID(activity_class, "getContentResolver",
-                                            "()Landroid/content/ContentResolver;");
+  jmethodID get_resolver =
+      env->GetMethodID(activity_class, "getContentResolver", "()Landroid/content/ContentResolver;");
   jobject resolver = env->CallObjectMethod(activity, get_resolver);
   jclass resolver_class = env->GetObjectClass(resolver);
   jmethodID call = env->GetMethodID(resolver_class, method, "(Landroid/net/Uri;I)V");
@@ -204,13 +205,6 @@ void let_go(const std::string&) {}
 // ---- the store file --------------------------------------------------------------------------
 
 constexpr char kHex[] = "0123456789abcdef";
-
-int hex_value(char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
-}
 
 std::vector<KeptFolder> load(std::string_view store) {
   std::ifstream in{std::string(store), std::ios::binary};
@@ -274,10 +268,12 @@ std::vector<KeptFolder> read_kept_folders(std::string_view text) {
     if (hex.size() % 2 != 0) continue;
     KeptFolder k{std::string(line.substr(0, tab)), {}};
     bool good = true;
-    for (size_t i = 0; i < hex.size() && good; i += 2) {
-      const int hi = hex_value(hex[i]), lo = hex_value(hex[i + 1]);
-      good = hi >= 0 && lo >= 0;
-      k.grant += static_cast<char>((hi << 4) | lo);
+    // Two hex digits a byte; from_chars takes either case and stops at anything else.
+    for (const char* at = hex.data(); good && at < hex.data() + hex.size(); at += 2) {
+      unsigned byte = 0;
+      const auto [end, err] = std::from_chars(at, at + 2, byte, 16);
+      good = err == std::errc{} && end == at + 2;
+      k.grant.push_back(static_cast<char>(byte));
     }
     if (good) kept.push_back(std::move(k));
   }

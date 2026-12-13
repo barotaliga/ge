@@ -45,7 +45,8 @@ std::vector<std::string> restore_folder_access(std::string_view store, std::stri
 
 // Forgets `path`: its line leaves the store and the platform's right is let go. True when there
 // was nothing to forget.
-bool forget_folder_access(std::string_view path, std::string_view store, std::string* why = nullptr);
+bool forget_folder_access(std::string_view path, std::string_view store,
+                          std::string* why = nullptr);
 
 // THE STORE'S TEXT, for the test: one kept folder, the path and the platform's grant bytes.
 struct KeptFolder {
