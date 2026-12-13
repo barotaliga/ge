@@ -42,6 +42,7 @@
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
 #include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
