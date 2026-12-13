@@ -63,55 +63,85 @@ bool said(const gu::DrawList& out, std::string_view words) {
   return false;
 }
 
-}  // namespace
-
-TEST(the_settings_are_registered_and_bound) {
-  ge::console::Console con;
-  gu::RecordingsPage page;
-  page.add_settings(con.cvars());
-  CHECK(page.order_setting() == -2);
-  CHECK(con.cvars().find("menu_demo_dir") != nullptr);
-  con.execute("menu_demo_sort 3");
-  CHECK(page.order_setting() == 3);
-  con.execute("menu_demo_sort 9");
-  CHECK(page.order_setting() == 3);
+// One key, pressed alone for one frame.
+gu::RecordingsResult tap(gu::RecordingsPage& page, bool vfs::BrowseInput::*key) {
+  gu::RecordingsInput frame;
+  frame.keys.*key = true;
+  return page.input(frame);
 }
 
-TEST(packs_stand_after_the_game_places_and_it_opens_on_the_first_that_opens) {
+}  // namespace
+
+TEST(recordings_list_newest_first_until_told_otherwise) {
+  gu::RecordingsPage page;
+  ge::console::Console con;
+  page.add_settings(con.cvars());
+  CHECK(page.order_setting() == -2);
+}
+
+TEST(menu_demo_dir_is_a_console_setting) {
+  gu::RecordingsPage page;
+  ge::console::Console con;
+  page.add_settings(con.cvars());
+  con.execute("menu_demo_dir \"/tmp/kept\"");
+  CHECK(page.folder_setting() == "/tmp/kept");
+}
+
+TEST(a_sort_past_largest_first_is_refused) {
+  gu::RecordingsPage page;
+  ge::console::Console con;
+  page.add_settings(con.cvars());
+  con.execute("menu_demo_sort -3");
+  con.execute("menu_demo_sort -7");
+  CHECK(page.order_setting() == -3);
+}
+
+TEST(the_chips_read_game_places_then_packs_then_the_players) {
   const Disk d;
   gu::RecordingsPage page;
   page.open(d.setup(true));
-  CHECK(page.place_names() == (std::vector<std::string>{"GAME", "PACKS", "MINE", "BARE", "GONE"}));
+  const std::vector<std::string> want = {"GAME", "PACKS", "MINE", "BARE", "GONE"};
+  CHECK(page.place_labels() == want);
+}
+
+TEST(without_packed_recordings_there_is_no_packs_chip) {
+  const Disk d;
+  gu::RecordingsPage page;
+  page.open(d.setup(false));
+  CHECK(page.place_labels().size() == 4);
+  CHECK(page.place_labels()[1] == "MINE");
+}
+
+TEST(one_step_right_of_the_game_lands_in_packs) {
+  const Disk d;
+  gu::RecordingsPage page;
+  page.open(d.setup(true));
+  gu::RecordingsInput step;
+  step.keys.right = true;
   CHECK(page.lit_place() == 0);
-  CHECK(!page.in_packs());
-  gu::RecordingsInput right;
-  right.keys.right = true;
-  page.input(right);
-  CHECK(page.in_packs());
-  CHECK(page.where() == "inside the game's own files");
-  page.input(right);
-  CHECK(page.lit_place() == 2);
-  page.input(right);  // BARE
-  page.input(right);  // GONE does not open: wraps to GAME
-  CHECK(page.lit_place() == 0);
-  gu::RecordingsInput left;
-  left.keys.left = true;
-  page.input(left);  // back over GONE to BARE
-  CHECK(page.lit_place() == 3);
+  page.input(step);
+  CHECK(page.in_packs() && page.where() == "inside the game's own files");
+}
+
+TEST(a_place_that_will_not_open_is_stepped_over) {
+  const Disk d;
+  gu::RecordingsPage page;
+  page.open(d.setup(false));  // GAME, MINE, BARE, GONE
+  const int seen[] = {(tap(page, &vfs::BrowseInput::left), page.lit_place()),
+                      (tap(page, &vfs::BrowseInput::right), page.lit_place())};
+  CHECK(seen[0] == 2);  // left from GAME skips the missing GONE
+  CHECK(seen[1] == 0);  // and right from BARE skips it on the way round
 }
 
 TEST(a_packed_recording_plays_from_the_games_files) {
   const Disk d;
   gu::RecordingsPage page;
   page.open(d.setup(true));
-  gu::RecordingsInput right;
-  right.keys.right = true;
-  page.input(right);
-  gu::RecordingsInput enter;
-  enter.keys.accept = true;
-  CHECK(page.input(enter) == gu::RecordingsResult::play);
-  CHECK(page.chosen() == "pak0.pak/demos/demo1.mvd");
+  tap(page, &vfs::BrowseInput::right);
+  const gu::RecordingsResult got = tap(page, &vfs::BrowseInput::accept);
   CHECK(page.facts() == "from the game's own files");
+  CHECK(page.chosen() == "pak0.pak/demos/demo1.mvd");
+  CHECK(got == gu::RecordingsResult::play);
 }
 
 TEST(the_check_refuses_with_a_note_and_accepts_with_facts) {

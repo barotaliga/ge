@@ -72,7 +72,7 @@ class RecordingsPage {
                    std::vector<std::string> problems);
 
   // Read by either look.
-  std::vector<std::string> place_names() const;
+  std::vector<std::string> place_labels() const;
   int lit_place() const;
   bool in_packs() const;
   const std::vector<vfs::FolderEntry>& rows() const;

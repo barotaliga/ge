@@ -9,6 +9,8 @@
 #include "ui/recordings_page.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <iterator>
 
 #include "ui/font.hpp"
 
@@ -153,13 +155,15 @@ void RecordingsPage::open(RecordingsSetup setup) {
     if (st.browser.open(dir)) break;
 }
 
-std::vector<std::string> RecordingsPage::place_names() const {
-  // The browser's places in order, PACKS slipped in after the game's own.
-  std::vector<std::string> names;
-  names.reserve(st_->places.size() + 1);
-  for (const vfs::Place& place : st_->places) names.push_back(place.name);
-  if (st_->has_packs()) names.insert(names.begin() + st_->packs_slot(), std::string(kPackPlace));
-  return names;
+std::vector<std::string> RecordingsPage::place_labels() const {
+  const std::vector<vfs::Place>& all = st_->places;
+  const auto label = [](const vfs::Place& p) { return p.name; };
+  const auto game_end = all.begin() + std::min<std::ptrdiff_t>(st_->packs_slot(), std::ssize(all));
+  std::vector<std::string> out;
+  std::transform(all.begin(), game_end, std::back_inserter(out), label);
+  if (st_->has_packs()) out.emplace_back(kPackPlace);  // PACKS follows the game's own places
+  std::transform(game_end, all.end(), std::back_inserter(out), label);
+  return out;
 }
 
 int RecordingsPage::lit_place() const {
@@ -468,7 +472,7 @@ void RecordingsPage::draw(DrawList& out, const MenuStyle& style) {
 
   sheet_head(k, where());
   float chip_h = 0;
-  const float last_chip_top = sheet_chips(k, place_names(), lit_place(), st.chips_hit, chip_h);
+  const float last_chip_top = sheet_chips(k, place_labels(), lit_place(), st.chips_hit, chip_h);
 
   sheet_footer(k, note(), selection(), st.packs_up, st.faults);
 
@@ -479,8 +483,9 @@ void RecordingsPage::draw(DrawList& out, const MenuStyle& style) {
   const std::vector<vfs::FolderEntry>& list = rows();
   const int shown = std::clamp(static_cast<int>(list.size()) - from, 0, band.fits);
   for (int i = 0; i < shown; ++i) {
+    const int row = from + i;
     st.rows_hit.push_back(band.slot(k, i));
-    sheet_row(k, list[static_cast<size_t>(from + i)], st.rows_hit.back(), from + i == selected(),
+    sheet_row(k, list[static_cast<size_t>(row)], st.rows_hit.back(), row == selected(),
               st.packs_up);
   }
   if (!st.packs_up && st.browser.files() == 0) sheet_nothing(k, band, shown);
