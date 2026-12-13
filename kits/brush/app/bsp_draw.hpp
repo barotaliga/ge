@@ -616,6 +616,9 @@ struct BspDraw {
   uint32_t p_ids = 0;
   // The same for the see-through faces before their pass ("bsp.ids.over": no depth test).
   uint32_t p_ids_over = 0;
+  // The software look's faces drawn over the face numbers' depth, tested equal and kept, so each
+  // pixel is shaded once (bsp_draw.cpp takes it when no fragment of the pass can be left out).
+  uint32_t p_soft_equal = 0;
   // The software look's see-through faces in the layers they are blended in, the farthest first
   // (bsp_draw.cpp's over_layers, each frame): runs of `indices` (first, count).
   std::vector<std::vector<std::array<uint32_t, 2>>> over_layers;

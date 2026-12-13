@@ -322,7 +322,7 @@ struct GlIo {
 };
 
 struct SoftIo {
-  @builtin(position) clip: vec4f,
+  @invariant @builtin(position) clip: vec4f,  // the face numbers' pass and the draw meet depth for depth
   @location(0) world: vec3f,
   @location(1) st: vec2f,
   @location(2) lm: vec2f,
