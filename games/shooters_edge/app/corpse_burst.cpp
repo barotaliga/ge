@@ -23,8 +23,6 @@ using Rng = ge::core::Rng;
 
 double rnd(Rng& r, double lo, double hi) { return ge::core::range(r, lo, hi); }
 
-double len3(const double v[3]) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
-
 // A way spread evenly over the sphere.
 void any_way(Rng& r, double out[3]) {
   const double y = rnd(r, -1, 1);
@@ -36,7 +34,7 @@ void any_way(Rng& r, double out[3]) {
 }
 
 void unit(double v[3], const double fallback[3]) {
-  const double l = len3(v);
+  const double l = ge::core::hypot(ge::core::hypot(v[0], v[1]), v[2]);
   for (int k = 0; k < 3; ++k) v[k] = l > 1e-9 ? v[k] / l : fallback[k];
 }
 

@@ -51,6 +51,7 @@
 #include "camera/to_view.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
+#include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "core/prng.hpp"
 #include "detail/decals.hpp"
@@ -615,7 +616,7 @@ void run(gl::Lab& lab) {
       for (const gd::Debris& d : fx_state.corpse_pool.pieces) {
         if (d.serial == 0) continue;
         live++;
-        far = std::max(far, std::hypot(d.at.x - lay.x, d.at.z - lay.z));
+        far = std::max(far, ge::core::hypot(d.at.x - lay.x, d.at.z - lay.z));
       }
       lab.metric("pieces@" + fixed(at, 1), live, "count", gl::Det::measured);
       lab.metric("pieces.farthest@" + fixed(at, 1), far, "m", gl::Det::measured);
