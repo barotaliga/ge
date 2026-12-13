@@ -36,10 +36,10 @@ TEST(a_cell_is_a_known_letter_and_a_gap_says_why_under_its_game) {
       CHECK_MSG(std::string_view("WPMNU").find(c) != std::string_view::npos,
                 std::string(r.id) + ": '" + c + "' is not W, P, M, N or U");
       const std::string game = std::string(gc::kReachGames[k]) + ":";
-      if (c != 'W')
-        CHECK_MSG(r.note.find(game) != std::string_view::npos,
-                  std::string(r.id) + ": its " + game + " cell is " + c +
-                      " but the note does not say why under " + game);
+      std::string why(r.id);
+      why.append(": its ").append(game).append(" cell is ").append(1, c);
+      why.append(" but the note does not say why under ").append(game);
+      if (c != 'W') CHECK_MSG(r.note.find(game) != std::string_view::npos, why);
     }
   }
 }

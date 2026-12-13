@@ -156,14 +156,14 @@ double apart(const gl::Picture& a, const gl::Picture& b) {
   double sum = 0;
   for (size_t i = 0; i < a.rgba.size(); i += 4)
     for (size_t c = 0; c < 3; ++c) sum += std::abs(int{a.rgba[i + c]} - int{b.rgba[i + c]});
-  return sum / double(a.rgba.size() / 4 * 3);
+  return sum / (double(a.rgba.size()) * 0.75);  // three colours of every four bytes
 }
 
 // The picture's mean level over its three colours, 0..255.
 double mean_level(const gl::Picture& p) {
   double sum = 0;
   for (size_t i = 0; i < p.rgba.size(); i += 4) sum += p.rgba[i] + p.rgba[i + 1] + p.rgba[i + 2];
-  return p.rgba.empty() ? 0 : sum / double(p.rgba.size() / 4 * 3);
+  return p.rgba.empty() ? 0 : sum / (double(p.rgba.size()) * 0.75);
 }
 
 // What one drawing of a spot asks: the look, the quality, a switch off.
@@ -299,7 +299,9 @@ void run(gl::Lab& lab) {
     size_t row = 0;
     for (const Ask& a : asks) {
       const auto made_fail = [&](const std::string& what) {
-        lab.fail("ce-games: no world of " + s.map + " for " + what + ": " + error,
+        std::string why = "ce-games: no world of ";
+        why.append(s.map).append(" for ").append(what).append(": ").append(error);
+        lab.fail(why,
                  "Read the gpu: lines above (games/shooters_edge/client/world_draw.cpp). "
                  "Skill: render.");
       };
