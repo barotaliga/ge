@@ -87,6 +87,36 @@ int64_t share_value(const SettingRow& row, const Item& item, bool high) {
   return whole(numeric(plain_value(row, item, high)));
 }
 
+// A slider's number: as shown, or read back off a 0..100 scale that runs from high to low.
+std::string slider_text(const SliderSpan& span, double shown) {
+  if (!span.reversed) return console::number_text(shown);
+  const double range = span.high - span.low;
+  return console::number_text(span.high - shown / 100 * range);
+}
+
+// A mode list writes its position, 0 when nothing in the list is picked.
+std::string mode_text(const Item& item) {
+  const int count = static_cast<int>(item.choices.size());
+  const bool outside = item.choice < 0 || item.choice >= count;
+  return console::number_text(outside ? 0 : item.choice);
+}
+
+// `held` with only the row's bits replaced by `share`; every other bit stays as read.
+std::string bit_share_text(const SettingRow& row, int64_t share, std::string_view held) {
+  const int64_t mask = span_of(row);
+  const int64_t rest = whole(numeric(held)) & ~mask;
+  return console::number_text(static_cast<double>(rest | ((share << row.bit) & mask)));
+}
+
+// The console line for one setting: `sv` in front when it goes to the local server.
+std::string route_line(SettingRoute route, std::string_view name, std::string_view text) {
+  std::string out = route == SettingRoute::server ? "sv " : "";
+  out += name;
+  out += ' ';
+  out += text.empty() ? std::string_view("\"\"") : text;
+  return out;
+}
+
 }  // namespace
 
 std::string_view setting_of(const SettingRow& row) {
@@ -261,38 +291,34 @@ struct SettingsMenu::Ops {
   }
 
   std::optional<std::string> encode(const SettingRow& row, const Item& item) const {
-    const Shape shape = shape_of(row);
-    if (shape == Shape::slider) {
-      const SliderSpan& sp = row.slider;
-      return console::number_text(sp.reversed ? sp.high - item.value / 100 * (sp.high - sp.low)
-                                              : item.value);
+    switch (shape_of(row)) {
+      case Shape::slider:
+        return slider_text(row.slider, item.value);
+      case Shape::modes:
+        return mode_text(item);
+      case Shape::toggle:
+      case Shape::choice:
+        break;
+      default:
+        return std::nullopt;
     }
-    if (shape == Shape::modes) {
-      const bool inside =
-          item.choice >= 0 && static_cast<size_t>(item.choice) < item.choices.size();
-      return console::number_text(inside ? item.choice : 0);
-    }
-    if (shape != Shape::toggle && shape != Shape::choice) return std::nullopt;
     const bool high = item.on != row.inverted;
-    if (row.bit < 0) return plain_value(row, item, high);
-    // Only this row's share of the number changes; the rest is read fresh.
-    const int64_t span = span_of(row);
-    const int64_t kept = whole(numeric(current(setting_of(row)))) & ~span;
-    const int64_t mine = (share_value(row, item, high) << row.bit) & span;
-    return console::number_text(static_cast<double>(kept | mine));
+    if (row.bit >= 0)
+      return bit_share_text(row, share_value(row, item, high), current(setting_of(row)));
+    return plain_value(row, item, high);
   }
 
+  // Sends one row's value when its moment has come (`starting`: the hosting page's START);
+  // true when a server bit row was sent, so the page reads its number again.
   bool commit(const SettingRow& row, const Item& item, bool starting) {
-    const bool batched = row.route == SettingRoute::hosting ||
-                         (row.route == SettingRoute::server && row.page == self.hosting_page);
-    if (row.route == SettingRoute::none || batched != starting) return false;
-    std::optional<std::string> text = encode(row, item);
-    if (!text) return false;
-    if (text->empty()) *text = "\"\"";
-    std::string line = row.route == SettingRoute::server ? "sv " : "";
-    line.append(setting_of(row)).append(" ").append(*text);
-    con_.run(line);
-    return row.route == SettingRoute::server && row.bit >= 0;
+    if (row.route == SettingRoute::none) return false;
+    const bool held_for_start =
+        row.route == SettingRoute::hosting ||
+        (row.route == SettingRoute::server && row.page == self.hosting_page);
+    if (held_for_start != starting) return false;
+    const std::optional<std::string> text = encode(row, item);
+    if (text) con_.run(route_line(row.route, setting_of(row), *text));
+    return text && row.route == SettingRoute::server && row.bit >= 0;
   }
 
   void commit_typed(const SettingRow& row, const Item& item) {
