@@ -59,8 +59,8 @@ std::string carried(const Q3Brains& br, const Q3Mind& m) {
 }
 
 std::string doing(Q3Brains& br, const Q3Mind& m) {
-  const auto* w = std::find_if(kWords.begin(), kWords.end(),
-                               [&m](const Words& x) { return x.task == m.task.task; });
+  const auto w = std::find_if(kWords.begin(), kWords.end(),
+                              [&m](const Words& x) { return x.task == m.task.task; });
   if (w == kWords.end()) {
     Q3BotGoal top;
     const bool known = q3_bot_top_goal(m.goals, top);
