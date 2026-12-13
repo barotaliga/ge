@@ -66,10 +66,10 @@ TEST(a_matchs_board_lists_its_clients_off_their_user_info_and_frags) {
   const shooters_edge::menu::Scoreboard b = cl::scores_of(l);
   CHECK(b.rows.size() == 2);
   if (b.rows.size() != 2) return;
-  CHECK(b.rows[0].name == "player" && b.rows[0].self && b.rows[0].frags == 3);
-  CHECK(b.rows[1].name == "rival" && !b.rows[1].self && b.rows[1].frags == 7);
-  CHECK(b.rows[1].top == 4 && b.rows[1].bottom == 12 && b.rows[1].team == "red");
-  CHECK(b.rows[1].ping == 33 && b.rows[1].minutes == 0);
+  CHECK(b.rows[0].name == "player" && b.rows[0].local && b.rows[0].score == 3);
+  CHECK(b.rows[1].name == "rival" && !b.rows[1].local && b.rows[1].score == 7);
+  CHECK(b.colour(1).top == 4 && b.colour(1).bottom == 12 && b.rows[1].team == "red");
+  CHECK(b.rows[1].ping_ms == 33 && b.rows[1].minutes == 0);
   CHECK(!b.teamplay);
   l.server->cvars.set("teamplay", "1", ge::console::Source::code);
   CHECK(cl::scores_of(l).teamplay);
@@ -83,7 +83,7 @@ TEST(a_matchs_board_lists_its_clients_off_their_user_info_and_frags) {
 
 TEST(a_teammate_is_another_player_on_the_same_team) {
   shooters_edge::menu::Scoreboard b;
-  b.rows = {{.name = "me", .team = "red", .self = true},
+  b.rows = {{.name = "me", .team = "red", .local = true},
             {.name = "foe", .team = "blue"},
             {.name = "watcher", .team = "red", .spectator = true}};
   CHECK_MSG(!cl::teammate_in_game(b), "teamplay off: no teammate");
@@ -158,7 +158,7 @@ TEST(the_scores_key_over_a_watched_demo_shows_its_strip_or_its_board) {
   ds.player = 3;
   CHECK(cl::watched_match(ds));
   const shooters_edge::menu::Scoreboard b = cl::scores_of(ds);
-  CHECK(b.rows.size() == 2 && !b.rows[0].self && b.rows[1].self && b.rows[1].frags == 12);
+  CHECK(b.rows.size() == 2 && !b.rows[0].local && b.rows[1].local && b.rows[1].score == 12);
   dl.begin(640, 400);
   cl::draw_watched_scores(dl, ds, art, 640, 400, true, false, board);
   t = texts();

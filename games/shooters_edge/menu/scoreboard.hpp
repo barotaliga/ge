@@ -16,49 +16,44 @@
 
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "hud/scoreboard.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "ui/draw.hpp"
 
 namespace shooters_edge::menu {
 
-// One player as the board lists him.
-struct ScoreRow {
-  std::string name{};
-  int frags = 0;
-  int ping = 0;             // ms
-  int loss = 0;             // packet loss, 0..100
-  int minutes = 0;          // on the server
-  int top = 0, bottom = 0;  // the player's colours, 0..15
-  std::string team{};
-  bool spectator = false;
-  bool self = false;  // the local player
+// One player as the board lists him (the engine's model: name, score, ping, loss, minutes, team,
+// spectator, local), and one team as the teams' board lists it.
+using ScoreRow = ge::hud::ScoreRow;
+using TeamRow = ge::hud::TeamSummary;
+// A player's colours, 0..15, which only the classic games' boards draw.
+struct RowColours {
+  int top = 0, bottom = 0;
 };
-
 struct Scoreboard {
-  std::vector<ScoreRow> rows;  // by slot
+  std::vector<ScoreRow> rows;       // by slot
+  std::vector<RowColours> colours;  // the rows' colours, by the same position (may be shorter)
   bool teamplay = false;
   int minutes = 0, seconds = 0;  // the map's clock, for the scorebar
+  void add(ScoreRow row, RowColours c = {}) {
+    colours.resize(rows.size());
+    rows.push_back(std::move(row));
+    colours.push_back(c);
+  }
+  RowColours colour(size_t row) const { return row < colours.size() ? colours[row] : RowColours{}; }
 };
-
-// One team as the teams' board lists it.
-struct TeamRow {
-  std::string team{};
-  int frags = 0, players = 0;
-  int low = 999, mean = 999, high = 0;  // its players' pings, ms
-  bool self = false;                    // the local player's team
-};
-
 // What the board keeps between frames: the large game, once on, stays on.
 struct BoardView {
   bool large = false;
 };
-
-// The rows in the board's order: frags, the most first, a tie in slot order; spectators last.
+// The rows in the board's order (the engine's `order_rows`): frags, the most first, a tie in slot
+// order; spectators last.
 std::vector<size_t> score_order(const Scoreboard& b);
 // The teams of the players with a team (spectators left out), in the order they first appear,
-// sorted by frags, the most first.
+// sorted by frags, the most first (the engine's `sum_teams`).
 std::vector<TeamRow> team_rows(const Scoreboard& b);
 // The palette index a player's colour fills with.
 int colour_index(int colour);
