@@ -269,6 +269,8 @@ Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings,
   lib.gravity = n("sv_gravity");
   lib.rocket_weapon = static_cast<int32_t>(n("weapindex_rocketlauncher"));
   lib.bfg_weapon = static_cast<int32_t>(n("weapindex_bfg10k"));
+  lib.grapple_weapon = static_cast<int32_t>(n("weapindex_grapple"));
+  lib.missile_kind = static_cast<int32_t>(n("entitytypemissile"));
   const int32_t clients = static_cast<int32_t>(n("maxclients"));
   lib.hands.resize(static_cast<size_t>(clients > 0 ? clients : 0));
   lib.entities = q3_bot_entities(std::move(models), static_cast<int32_t>(n("maxentities")));
@@ -302,8 +304,7 @@ Q3BotMoveResult q3_bot_move_to_goal(Q3BotLib& lib, Q3BotMoveState& ms, const Q3B
     return r;
   }
   Mover m(lib, ms);
-  // The grapple is never in use (see the header): only its flag is let go.
-  if (!is(m.way(ms.last_way), Q3Travel::grapple)) ms.flags &= ~q3mfl::kActiveGrapple;
+  m.grapple_let_go(m.way(ms.last_way));
   if (!goal) {
     r.failure = true;
     return r;
