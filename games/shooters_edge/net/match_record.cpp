@@ -274,9 +274,15 @@ void add_match_record_commands(con::Console& c, Remote& r) {
   client::JoinedRecord& j = r.joined_record;
   j.joined = [&r] { return joined_any(r); };
   j.extension = [&r] { return std::string(r.joined != nullptr ? r.joined->record_ext : "qwd"); };
-  j.open = [&r](const fs::path& file, std::string& error) {
-    return remote_record_open(r, file, error);
+  j.open = [&r, &c](const fs::path& file, std::string& error) {
+    if (r.joined != nullptr && r.joined->record_warning != nullptr)
+      if (const std::string warn = r.joined->record_warning(r); !warn.empty()) c.print(warn);
+    if (!remote_record_open(r, file, error)) return false;
+    const con::Cvar* sp = c.cvars().find("ui_recordSPDemo");
+    r.file.quiet = sp != nullptr && sp->number != 0;
+    return true;
   };
+  j.quiet = [&r] { return !r.file.path.empty() && r.file.quiet; };
   const auto wall = [] {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
         .count();

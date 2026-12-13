@@ -81,11 +81,14 @@ struct Q3CgameFrame {
 
 enum class Q3CgameName : uint8_t { picture, model, skin, sound };
 
+// The sound handle 0 plays: a sound asked for by a name the files lack, or never asked for.
+inline constexpr std::string_view kQ3DefaultSound = "sound/feedback/hit.wav";
+
 // A hosted module that draws: its settings and files (the core), the screen, its names, the frame
 // being collected.
 struct Q3ScreenModule : server::Q3ModuleCore {
   int32_t width = 640, height = 480;  // the screen it draws on, pixels
-  // Whether a model or a skin by this name is in the files; every name is when not set.
+  // Whether a model, a skin or a sound by this name is in the files; every name is when not set.
   std::function<bool(std::string_view path)> has;
   // A model's box (its first frame's least and greatest corner); false when not known.
   std::function<bool(std::string_view model, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi)>
@@ -99,9 +102,10 @@ struct Q3ScreenModule : server::Q3ModuleCore {
 
 namespace q3screen {
 
-// The handle for `name` of `kind`, registered on first ask; 0 for none.
+// The handle for `name` of `kind`, registered on first ask; 0 for none (a model, a skin or a sound
+// the files lack: a missing sound is warned of in the frame's console text).
 int32_t name_handle(Q3ScreenModule& m, Q3CgameName kind, std::string name);
-// The name a handle stands for, "" for none.
+// The name a handle stands for, "" for none (a sound's 0: kQ3DefaultSound).
 std::string_view name_of(const Q3ScreenModule& m, Q3CgameName kind, int32_t handle);
 // The screen's record written at `to`.
 int32_t give_screen(Q3ScreenModule& m, int32_t to);

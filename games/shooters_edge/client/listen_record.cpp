@@ -631,6 +631,8 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
             c.print("Not recording. Type record and a name to start (record match1).");
           return;
         }
+        // A recording begun for a single-player match takes no second one, and says nothing.
+        if (on_server && joined->quiet && joined->quiet() && !joined->path().empty()) return;
         if (on_server && !joined->automatic())
           for (const ClientModule* m : client_modules())
             if (m->joined_record != nullptr && m->recording_extension == joined->extension()) {

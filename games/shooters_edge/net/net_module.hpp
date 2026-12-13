@@ -122,6 +122,8 @@ struct NetModule {
   // A recording's last bytes (Quake II's: a block of length -1), and the line `stop` says.
   std::vector<uint8_t> (*record_tail)();
   std::string (*record_stopped)(const std::string& path, int64_t bytes);
+  // What a recording of a joined server warns of as it begins ("" nothing; null: never).
+  std::string (*record_warning)(const Remote& r) = nullptr;
   bool login_by_message;  // its server says the account key in a message, once in the game
   bool stuffed_local;     // the lines its server stuffs run as the player's own
   bool proxy_chain;       // `cl_proxyaddr`'s chain of forwarders taken
