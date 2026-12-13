@@ -289,6 +289,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       if (m.entity <= 0 || m.modelindex <= 0 ||
           m.modelindex >= static_cast<int>(s.models->kinds.size()))
         continue;
+      if (s.claimed.contains(m.entity)) continue;  // the server's piece of a body ours threw
       // A game's pieces may bleed by their gib bit where its model files name no trail.
       const uint32_t flags =
           s.models->kinds[size_t(m.modelindex)].flags | (m.bleeds ? fx::kTrailGib : 0u);
