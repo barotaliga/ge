@@ -17,11 +17,20 @@
 #include <iterator>
 #include <string_view>
 
+#include "shooters_edge/profiles/built_games.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_monster_pain_rules.hpp"
+#endif
 
 namespace shooters_edge::server::rules::campaign {
+
+#if !SE_BUILT_Q2
+// Quake II is not in this build (SE_GAMES): the campaign runs none of its monsters and stores
+// none of their strings.
+inline constexpr int kSqStringCount = 0;
+#else
 
 namespace gc = ge::classic;
 
@@ -109,5 +118,6 @@ constexpr bool sq_runs_agree() {
 }
 static_assert(sq_runs_agree(),
               "each kind the campaign runs is the remix table's, in the roster, with its pains");
+#endif  // SE_BUILT_Q2
 
 }  // namespace shooters_edge::server::rules::campaign

@@ -112,6 +112,11 @@ Edition edition_of(const std::string& basedir, const ge::classic::content::Profi
 // "Full game").
 std::string_view edition_words(Edition e, const ge::classic::content::Profile& content);
 
+// What the first run's page says under its rows when no game this build plays was found (the
+// window opens SELECT GAME on it, menu/game_menu.hpp's `show_setup`): the games to pick a folder
+// of, by name.
+std::string first_run_note();
+
 // SELECT GAME's rows: each classic game added on this computer (its `fs_basedir_<id>` set in
 // `base`, the folder still holding it), in the profiles' order; the game `playing` (a profile id,
 // "" none) is one of them, from `playing_install`; `remixed` the one classic remix plays it with

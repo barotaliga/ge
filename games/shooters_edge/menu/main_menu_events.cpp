@@ -154,6 +154,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (const auto act = table_of(host).act;
       e.kind == ge::ui::EventKind::changed && act != nullptr && act(host, menu, e))
     return Outcome::none;
+  // GAME FOLDER, last on OPTIONS in one game's build (build_menu): SELECT GAME's page.
+  if (e.kind == ge::ui::EventKind::activated && e.page == "options" && e.item == "games")
+    return Outcome::games;
   const Entry* entry = find_entry(e.page, e.item, table_of(host));
   ge::ui::Page* page = menu.page(e.page);
   if (entry == nullptr || page == nullptr) return Outcome::none;

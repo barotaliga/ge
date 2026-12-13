@@ -578,6 +578,60 @@ void run(gl::Lab& lab) {
     }
   }
 
+  // See-through BLENDED (MorphSeeThrough::blend, ::thirds): what a look with no temporal resolve
+  // draws, one frame each; the same at every frame number, and thirds at a half is blend at two
+  // thirds.
+  {
+    const auto ghost = [&](float alpha) {
+      std::vector<gr::MorphDraw> one = {runner_at(0, 4.2, 3.141592653589793 - 0.3, 1.5, 2)};
+      one[0].alpha = alpha;
+      return one;
+    };
+    gr::FrameView v = eye(0, 1.1, 0, 0, 0.06, 0.5);
+    std::vector<gl::Picture> pics;
+    std::vector<std::string> names;
+    const float kShares[] = {1.0f, 0.75f, 0.5f, 0.25f};
+    for (const gr::MorphSeeThrough mode : {gr::MorphSeeThrough::blend, gr::MorphSeeThrough::thirds})
+      for (const float a : kShares) {
+        s.morph.see_through = mode;
+        pics.push_back(draw(*device, s, v, ghost(a)).pic);
+        names.push_back(std::string(mode == gr::MorphSeeThrough::blend ? "BLEND " : "THIRDS ") +
+                        fixed(a, 2));
+      }
+    lab.shot({"see-through-blended",
+              "A RUNNER BLENDED",
+              "MorphDraw::alpha falling from solid to a quarter, blended over the snow in one "
+              "frame: top by its alpha, bottom in thirds (over 2/3 solid, over 1/3 two thirds, "
+              "else one third), as a look with no temporal resolve draws it.",
+              "top: the runner solid, then a smooth ghost fading to faint; bottom: solid, solid, "
+              "two-thirds and one-third ghosts, no dots anywhere",
+              {{"view", "4.2 m, day"}}},
+             es::sheet_of(pics, names, 4), Det::measured);
+    const auto changed = [](const gl::Picture& a, const gl::Picture& b) {
+      double n = 0;
+      for (size_t i = 0; i < a.rgba.size(); ++i) n += a.rgba[i] != b.rgba[i] ? 1 : 0;
+      return n;
+    };
+    s.morph.see_through = gr::MorphSeeThrough::blend;
+    v.frame = 0;
+    const gl::Picture at0 = draw(*device, s, v, ghost(0.5f)).pic;
+    v.frame = 5;
+    const double moved = changed(at0, draw(*device, s, v, ghost(0.5f)).pic);
+    v.frame = 0;
+    const gl::Picture two_thirds = draw(*device, s, v, ghost(2.0f / 3.0f)).pic;
+    s.morph.see_through = gr::MorphSeeThrough::thirds;
+    const double steps = changed(two_thirds, draw(*device, s, v, ghost(0.5f)).pic);
+    s.morph.see_through = gr::MorphSeeThrough::dither;
+    lab.metric("see-through.blend-moved", moved, "count", Det::measured);
+    lab.metric("see-through.thirds-steps", steps, "count", Det::measured);
+    if (moved != 0 || steps != 0) {
+      lab.fail("a blended ghost changed " + fixed(moved, 0) + " channels between frames, or " +
+                   "thirds at a half differs from blend at two thirds by " + fixed(steps, 0),
+               "a blended draw must not dither (morph.wgsl's blend_alpha, shade_dir.w under 0) "
+               "and morph_blend_alpha steps thirds; check prepare_morph. Skill: render.");
+    }
+  }
+
   // A shadow (MorphDraw::flat): the runner's black copy squashed onto the ground and leaning to
   // the side, half see-through, sixteen frames averaged; it only darkens the ground it lies on.
   {

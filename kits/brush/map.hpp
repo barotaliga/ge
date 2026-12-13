@@ -353,8 +353,17 @@ bool cluster_sees(const Map& map, int32_t from, int32_t to);
 // n % 8 of byte n / 8; an area past its end counts as unset), a leaf in solid or in an area whose
 // bit is unset marks nothing, with or without visibility: a room behind a shut door is not drawn.
 // `also`: a second leaf whose cluster sees too (`second_view_leaf`); ~0u none.
+// `rows`: the visibility to read in place of the map's own (`see_into_water`); empty, the map's.
 uint32_t potentially_visible(const Map& map, uint32_t leaf, std::vector<uint8_t>* seen,
-                             std::span<const uint8_t> areas = {}, uint32_t also = ~0u);
+                             std::span<const uint8_t> areas = {}, uint32_t also = ~0u,
+                             std::span<const uint8_t> rows = {});
+// INTO THE WATER: the map's visibility with every open cluster seeing on into the water under the
+// surfaces it sees. A map's compiler often worked out its visibility with liquids opaque, so from
+// the air a pool's walls and floor are not in the set; a see-through water drawn over them then
+// shows nothing (a black pool) or the map's far rooms from behind. Each open leaf lying on a water
+// leaf's top passes that leaf's cluster and the water clusters it sees to whoever sees the open
+// leaf. Rows as `Map::pvs`; empty when the map has no visibility.
+void see_into_water(const Map& map, std::vector<uint8_t>* rows);
 // THE SECOND VIEW POINT (38): a version 38 map's view also sees from a point 16 units below the
 // eye (16 above when the eye's leaf holds contents, such as water), so the far side of a water
 // surface stays drawn with the eye just over or under it. The leaf there, when it is not solid and

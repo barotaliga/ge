@@ -14,14 +14,10 @@
 #include <cstdint>
 #include <iterator>
 
-#include "shooters_edge/q2/defs/q2_arm_strings.hpp"
-#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 #include "shooters_edge/rules/campaign_decl.hpp"
 #include "shooters_edge/rules/campaign_q2.hpp"
 
 namespace shooters_edge::server {
-
-namespace gc = ge::classic;
 
 namespace rules::campaign {
 
@@ -59,15 +55,21 @@ constexpr const char* kOwnStrings[] = {SE_RULES_STRINGS(SE_X)};
 // (q2_arm_strings.hpp) and Quake III Arena's (q3_arm_strings.hpp).
 constexpr auto kStrings = [] {
   std::array<const char*,
-             cp::kStringCount + cp::kSqStringCount + gc::kQ2ArmStringCount + gc::kQ3ArmStringCount>
+             cp::kStringCount + cp::kSqStringCount + rules::kQ2Strings + rules::kQ3Strings>
       a{};
   size_t n = 0;
   for (const char* s : kOwnStrings) a[n++] = s;
+#if SE_BUILT_Q2
   for (int k = 0; k < cp::kSqRunCount; k++)
     for (int w = 0; w < cp::kSqWords; w++) a[n++] = cp::sq_word(k, w);
   for (const char* s : cp::kSqShared) a[n++] = s;
-  for (const char* s : gc::kQ2ArmStrings) a[n++] = s;
-  for (const char* s : gc::kQ3ArmStrings) a[n++] = s;
+#endif
+#if SE_BUILT_Q2
+  for (const char* s : ge::classic::kQ2ArmStrings) a[n++] = s;
+#endif
+#if SE_BUILT_Q3
+  for (const char* s : ge::classic::kQ3ArmStrings) a[n++] = s;
+#endif
   return a;
 }();
 #define SE_X(name, qc_name) {qc_name, &run_rule<cp::A, &cp::name>, 0, nullptr},

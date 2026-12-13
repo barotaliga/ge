@@ -61,6 +61,10 @@ struct BspCull {
   uint32_t in_set = 0;  // chunks in the potentially visible set
   std::vector<uint8_t> seen;
   std::vector<uint32_t> bits;
+  // The map's visibility seeing on into its water (brush/map.hpp's `see_into_water`), made the
+  // first frame a see-through water asks for it.
+  std::vector<uint8_t> into_water;
+  bool into_water_made = false;
 };
 
 // What the last frame's cull did, in chunks (faces).
@@ -83,8 +87,10 @@ void create_bsp_cull_targets(gpu::Device& device, BspCull& cull,
                              const render::FrameTargets& targets);
 // This frame's set from the eye (engine metres; `pvs` false: every face), the arguments reset.
 // `areas`: the areas shown (brush/map.hpp's `potentially_visible`); empty, every area.
+// `into_water`: the water is drawn see-through, so the set sees on into it (`see_into_water`).
 void prepare_bsp_cull(gpu::Device& device, BspCull& cull, const Scene& scene, const double eye[3],
-                      bool pyramid, bool pvs = true, std::span<const uint8_t> areas = {});
+                      bool pyramid, bool pvs = true, std::span<const uint8_t> areas = {},
+                      bool into_water = false);
 // A phase's three dispatches (0 early, 1 late).
 void encode_bsp_cull(const BspCull& cull, const gpu::PipelineSet& pipelines,
                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,

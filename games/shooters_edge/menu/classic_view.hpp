@@ -13,12 +13,10 @@
 //   question in the text box made of the box pieces.
 //
 // QUAKE II'S PLATES (`ClassicArt::plates`): its pictures are drawn on a 320 x 240 screen, the
-// 320 x 200 one above sitting in its middle (classic y 0 is the taller screen's y 20), so every
-// page but the root keeps the layout above under the page's banner (275 x 32, centred at classic
-// y -16) in place of the plaque and the title. The root is its main menu: the plaque and the logo
-// down the left at x 16, a plate a row at x 84, 32 px apart and centred, the lit plate (`_sel`) on
-// the focused row with the spinning cursor (fifteen frames, ten a second) left of it at x 58; a
-// row with no plate of its own (SELECT GAME, DEMOS, HELP) built from the others' letters.
+// 320 x 200 one above sitting in its middle (classic y 0 is the taller screen's y 20), so a page
+// its own look leaves keeps the layout above under the page's banner (275 x 32, centred at classic
+// y -16) in place of the plaque and the title. Its root and its quit picture are its own look's
+// (q2/menu/q2_menu_look.hpp).
 //
 // Pages with no picture of their own use the glyphs for their title; the classic-enhance pages
 // keep the engine's modern view (game_menu.hpp), since their progress panel is drawn for it.
@@ -42,10 +40,9 @@
 namespace shooters_edge::menu {
 
 struct ClassicLayout {
-  float scale = 1;      // screen px a classic pixel
-  float x = 0, y = 0;   // the 320 x 200 screen's top left, px (classic 0, 0)
-  bool strip = false;   // the page is drawn as the pack's strip of rows
-  bool plates = false;  // the page is Quake II's root: a plate a row
+  float scale = 1;     // screen px a classic pixel
+  float x = 0, y = 0;  // the 320 x 200 screen's top left, px (classic 0, 0)
+  bool strip = false;  // the page is drawn as the pack's strip of rows
   // Where a row's label may start at the furthest left (classic px): right of the plaque when the
   // page draws it, so a label never runs onto it; 0 with no plaque.
   float label_left = 0;

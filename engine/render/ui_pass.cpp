@@ -458,6 +458,12 @@ void encode_ui(const UiPass& pass, const gpu::PipelineSet& pipelines, FrameRecor
   desc.colorAttachmentCount = 1;
   desc.colorAttachments = &colour;
   wgpu::RenderPassEncoder enc = rec.render(encoder, desc, "ui");
+  draw_ui(pass, pipelines, rec, enc);
+  enc.End();
+}
+
+void draw_ui(const UiPass& pass, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+             wgpu::RenderPassEncoder& enc) {
   enc.SetBindGroup(0, pass.group);
   uint32_t bound = ~0u;
   for (const UiPass::Range& r : pass.ranges) {
@@ -470,7 +476,6 @@ void encode_ui(const UiPass& pass, const gpu::PipelineSet& pipelines, FrameRecor
     enc.Draw(6, r.count, 0, r.first);
     ++rec.current().draws;
   }
-  enc.End();
 }
 
 }  // namespace ge::render

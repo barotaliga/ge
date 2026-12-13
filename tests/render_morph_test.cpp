@@ -251,3 +251,19 @@ TEST(a_normal_folded_into_one_word_unfolds_within_1e4_of_itself) {
   CHECK(p[0] == 1.5f && p[1] == -2.25f && p[2] == 1e6f);  // the position's bits kept
   CHECK(w[3] == 0);  // straight up folds to the middle of the square
 }
+
+// A see-through draw's alpha under each mode: the dither blends nothing, blend keeps it, thirds
+// steps it; 0 or less is never drawn and 1 or more is solid.
+TEST(a_see_through_alpha_is_kept_or_stepped_by_the_mode) {
+  using M = MorphSeeThrough;
+  CHECK(morph_blend_alpha(M::dither, 0.4f) == 1.0f);
+  CHECK(morph_blend_alpha(M::blend, 0.4f) == 0.4f);
+  CHECK(morph_blend_alpha(M::thirds, 0.9f) == 1.0f);
+  CHECK(morph_blend_alpha(M::thirds, 0.5f) == 2.0f / 3.0f);
+  CHECK(morph_blend_alpha(M::thirds, 0.2f) == 1.0f / 3.0f);
+  for (M m : {M::dither, M::blend, M::thirds}) {
+    CHECK(morph_blend_alpha(m, 0.0f) == 0.0f);
+    CHECK(morph_blend_alpha(m, -1.0f) == 0.0f);
+    CHECK(morph_blend_alpha(m, 1.0f) == 1.0f);
+  }
+}

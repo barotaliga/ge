@@ -150,6 +150,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // Opens on `page` (refreshed from `host`), or closes.
   void show(Host& host, std::string_view page = "main");
   void hide();
+  // THE FIRST RUN: the window found no game this build plays, so the menu opens on SELECT GAME (in
+  // one game's build, GAME FOLDER), `note` under its rows saying what to pick. ESCAPE goes back to
+  // the main menu, where the row opens the page again.
+  void show_setup(Host& host, std::string note);
 
   // One frame: `escape` pressed while the menu is closed opens it (so does `togglemenu`); while it
   // is open the presses in `in` (Escape is its `back`) drive it. `dt` steps the animations.
