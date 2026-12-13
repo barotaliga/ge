@@ -158,7 +158,8 @@ struct Q3EffectMeshes::Draw {
 };
 
 void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
-  if (e.kind == Q3EffectKind::blood && !on_.blood) return;
+  // Blood switched off, or drawn by the shared effects (r_blood).
+  if (e.kind == Q3EffectKind::blood && (!on_.blood || shared_.blood)) return;
   const float left = std::clamp(1.0f - e.age, 0.0f, 1.0f);
   const uint32_t roll = chance(e.at, e.weapon + 16 * int32_t(e.kind));
   const float turn = float(roll % 360u);
@@ -331,6 +332,17 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     traced_ = f.map;
   }
   on_ = f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};
+  // r_blood_gibs: the modern look's blood of a body burst apart, under r_blood (none in the
+  // classic picture).
+  gib_blood_ = f.picture != nullptr &&
+                       ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern &&
+                       f.picture->ce.blood
+                   ? f.picture->blood_gibs * std::clamp(f.picture->blood_amount, 0.0, 1.0)
+                   : 0;
+  if (gib_blood_ <= 0 || !on_.blood) {
+    gib_flights_.clear();
+    gib_dropping_.clear();
+  }
   shared_ = q3_shared_fx(f.picture, f.classic);
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {

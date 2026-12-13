@@ -2,11 +2,14 @@
 // Metal device, it clears an IOSurface image and reads the colour back on its own queue; Dawn
 // imports the surface as a texture behind the side path's shared event and finds the same colour;
 // the image is given back, drawn again and handed over again as the same texture. On a GPU with
-// Metal 3 a mesh pipeline draws one triangle into such an image. Off Apple platforms (and on a Mac
+// Metal 3 a mesh pipeline draws one triangle into such an image. Images in the frame's float
+// formats reach Dawn in them, and MetalFX's spatial and temporal scalers fill an output twice the
+// size from a coloured image and refuse what they cannot scale. Off Apple platforms (and on a Mac
 // whose Dawn draws with anything but Metal) every test returns at once.
 //
 // ge:summary Tests for the native Metal device beside Dawn and the IOSurface it shares
 // ge:keywords test gpu native-side-path metal iosurface shared-event mesh-shaders metal_side
+// ge:keywords metalfx upscale temporal-scaler spatial-scaler
 // ge:skill gpu testing
 #include <cstdint>
 #include <string>
@@ -145,4 +148,133 @@ TEST(a_metal_mesh_shader_draws_a_triangle_into_a_side_surface) {
   };
   CHECK(at(1, 1)[0] == 0 && at(1, 1)[1] == 255 && at(1, 1)[2] == 0);      // inside: green
   CHECK(at(14, 14)[0] == 0 && at(14, 14)[1] == 0 && at(14, 14)[2] == 0);  // outside: the clear
+}
+
+namespace {
+
+using Side = ge::gpu::MetalSide;
+
+// The middle pixel of an RGBA8 read-back of a w x h image.
+const uint8_t* middle(const std::vector<uint8_t>& px, uint32_t w, uint32_t h) {
+  return &px[((static_cast<size_t>(h / 2) * w) + (w / 2)) * 4];
+}
+
+bool near(uint8_t a, int b, int slack) { return a >= b - slack && a <= b + slack; }
+
+}  // namespace
+
+TEST(side_images_in_the_frames_formats_reach_dawn_in_those_formats) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = Side::open(*d, &why);
+  if (!side || !side->can_share(*d)) return;
+  const float grey[4] = {0.5f, 0.25f, 0.0f, 1.0f};
+  const Side::ImageId hdr = side->make_image(8, 8, &why, Side::Format::rgba16f);
+  const Side::ImageId motion = side->make_image(8, 8, &why, Side::Format::rg16f);
+  CHECK(hdr != 0 && motion != 0);
+  CHECK(side->clear(hdr, grey, &why));
+  CHECK(side->clear(motion, grey, &why));
+  std::vector<uint8_t> px;
+  CHECK(side->read_back(hdr, &px, &why));
+  CHECK(px.size() == size_t{8} * 8 * 8);  // eight bytes a pixel
+  const wgpu::Texture a = side->share(hdr, *d, &why);
+  const wgpu::Texture b = side->share(motion, *d, &why);
+  CHECK(a && a.GetFormat() == wgpu::TextureFormat::RGBA16Float);
+  CHECK(b && b.GetFormat() == wgpu::TextureFormat::RG16Float);
+  CHECK(side->give_back(hdr, *d, &why) && side->give_back(motion, *d, &why));
+  CHECK(d->errors.load() == 0);
+}
+
+TEST(metalfx_refuses_what_it_cannot_scale) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = Side::open(*d, &why);
+  if (!side) return;
+  Side::ScalerDesc shrink;
+  shrink.in_width = 64;
+  shrink.in_height = 64;
+  shrink.out_width = 32;  // smaller than its input
+  shrink.out_height = 32;
+  CHECK(side->make_scaler(shrink, &why) == 0);
+  CHECK(!why.empty());
+  Side::ScalerDesc motion_out = shrink;
+  motion_out.out_width = motion_out.out_height = 128;
+  motion_out.output = Side::Format::rg16f;
+  CHECK(side->make_scaler(motion_out, &why) == 0);
+  CHECK(!side->upscale(1, Side::UpscaleFrame{}, &why));  // no such scaler
+}
+
+TEST(metalfx_spatial_scaler_fills_the_output_from_the_colour) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = Side::open(*d, &why);
+  if (!side || side->caps().upscaler.empty()) return;
+  Side::ScalerDesc desc;
+  desc.temporal = false;
+  desc.in_width = desc.in_height = 16;
+  desc.out_width = desc.out_height = 32;
+  desc.colour = desc.output = Side::Format::rgba8;
+  const Side::ScalerId scaler = side->make_scaler(desc, &why);
+  CHECK(scaler != 0);
+  if (scaler == 0) return;
+  const Side::ImageId colour = side->make_image(16, 16, &why);
+  const Side::ImageId output = side->make_image(32, 32, &why);
+  const float orange[4] = {1.0f, 0.5f, 0.0f, 1.0f};
+  const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  CHECK(side->clear(colour, orange, &why) && side->clear(output, black, &why));
+  Side::UpscaleFrame frame;
+  frame.colour = colour;
+  frame.output = output;
+  CHECK(side->upscale(scaler, frame, &why));
+  frame.output = colour;  // the wrong size for the output
+  CHECK(!side->upscale(scaler, frame, &why));
+  std::vector<uint8_t> px;
+  CHECK(side->read_back(output, &px, &why));
+  if (px.size() != size_t{32} * 32 * 4) return;
+  const uint8_t* m = middle(px, 32, 32);
+  CHECK(near(m[0], 255, 8) && near(m[1], 128, 12) && near(m[2], 0, 8));
+}
+
+TEST(metalfx_temporal_scaler_resolves_jittered_frames_into_the_output) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = Side::open(*d, &why);
+  if (!side || side->caps().upscaler != "metalfx") return;
+  Side::ScalerDesc desc;
+  desc.in_width = desc.in_height = 32;
+  desc.out_width = desc.out_height = 64;
+  desc.colour = desc.output = Side::Format::rgba8;
+  const Side::ScalerId scaler = side->make_scaler(desc, &why);
+  CHECK(scaler != 0);
+  if (scaler == 0) return;
+  const Side::ImageId colour = side->make_image(32, 32, &why);
+  const Side::ImageId depth = side->make_image(32, 32, &why);  // packed: all bytes 0 is depth 0
+  const Side::ImageId motion = side->make_image(32, 32, &why, Side::Format::rg16f);
+  const Side::ImageId output = side->make_image(64, 64, &why);
+  const float orange[4] = {1.0f, 0.5f, 0.0f, 1.0f};
+  const float zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+  CHECK(side->clear(colour, orange, &why) && side->clear(depth, zero, &why));
+  CHECK(side->clear(motion, zero, &why) && side->clear(output, zero, &why));
+  const float jitter[4][2] = {
+      {0.0f, -0.1667f}, {-0.25f, 0.1667f}, {0.25f, -0.3889f}, {-0.375f, 0.0556f}};
+  for (int i = 0; i < 4; ++i) {
+    Side::UpscaleFrame frame;
+    frame.colour = colour;
+    frame.depth = depth;
+    frame.motion = motion;
+    frame.output = output;
+    frame.jitter_x = jitter[i][0];
+    frame.jitter_y = jitter[i][1];
+    frame.reset = i == 0;
+    CHECK(side->upscale(scaler, frame, &why));
+  }
+  std::vector<uint8_t> px;
+  CHECK(side->read_back(output, &px, &why));
+  if (px.size() != size_t{64} * 64 * 4) return;
+  const uint8_t* m = middle(px, 64, 64);
+  CHECK(near(m[0], 255, 16) && near(m[1], 128, 20) && near(m[2], 0, 16));
 }

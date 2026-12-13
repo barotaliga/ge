@@ -55,6 +55,20 @@ TEST(metalfx_and_frame_generation_belong_to_apple) {
             .why.find("native presenter") != std::string_view::npos);
 }
 
+TEST(metalfx_follows_the_probed_scalers) {
+  ModernInputs mac = machine("metal");
+  mac.native.probed = true;
+  mac.native.api = "metal";
+  mac.native.upscaler = "metalfx";
+  auto v = ge::gpu::modern_verdict(mac, ModernFeature::upscale_metalfx);
+  CHECK(v.support == Support::not_built);
+  CHECK(v.why.find("frame") != std::string_view::npos);
+  mac.native.upscaler = "metalfx-spatial";  // no temporal scaler on this GPU
+  v = ge::gpu::modern_verdict(mac, ModernFeature::upscale_metalfx);
+  CHECK(v.support == Support::not_here);
+  CHECK(v.why.find("temporal") != std::string_view::npos);
+}
+
 TEST(hdr_needs_metal_or_d3d12) {
   CHECK(
       ge::gpu::modern_verdict(machine("vulkan"), ModernFeature::hdr).why.find("native presenter") !=

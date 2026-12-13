@@ -201,6 +201,8 @@ struct ClassicPageFrame {
 };
 // A PAGE'S TITLE (`classic_title`): a settings page's (`list` false: its rows laid out above) or a
 // list page's (DEMOS, SERVERS, SELECT GAME: classic_pages.hpp).
+struct ClassicBoard;
+
 struct ClassicTitle {
   std::string_view page = {};   // the page's id (`options`, `servers`)
   std::string_view words = {};  // its title in words
@@ -233,6 +235,8 @@ struct ClassicPages {
                Tone tone) = nullptr;
   // That word's width, classic px; 0 when it has none. Null with `word`.
   float (*word_width)(const ClassicArt& art, std::string_view id) = nullptr;
+  // The game's own scoreboard (scoreboard.hpp); null: the shell's modern board.
+  const ClassicBoard* board = nullptr;
 };
 
 }  // namespace shooters_edge::menu

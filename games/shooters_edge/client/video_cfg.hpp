@@ -29,31 +29,19 @@ using ge::capture::VideoSettings;
 
 // The look's cvars besides the classic-enhance switches that video.cfg's defaults put back
 // (app/look.hpp): the switches' levels and amounts among them.
-inline constexpr std::string_view kVideoLookCvars[] = {"r_look",
-                                                       "r_fx_lights",
-                                                       "r_fx_glow",
-                                                       "r_bloom_strength",
-                                                       "r_glow_strength",
-                                                       "r_lava_glow",
-                                                       "r_slime_glow",
-                                                       "r_lava_bright",
-                                                       "r_slime_fumes",
-                                                       "r_enhance",
-                                                       "r_ao_radius",
-                                                       "r_ao_strength",
-                                                       "r_blood_amount",
-                                                       "r_blood_reflect",
-                                                       "r_blood_time",
-                                                       "r_bubbles_share",
-                                                       "r_raytrace",
-                                                       "r_raytrace_rays",
-                                                       "r_reflections_strength",
-                                                       "r_shadows_lights",
-                                                       "r_shadows_live_quality",
-                                                       "r_shadows_moving",
-                                                       "r_skies_quality",
-                                                       "r_water_quality",
-                                                       "r_water_specks"};
+inline constexpr std::string_view kVideoLookCvars[] = {"r_look",           "r_fx_lights",
+                                                       "r_fx_glow",        "r_bloom_strength",
+                                                       "r_glow_strength",  "r_lava_glow",
+                                                       "r_slime_glow",     "r_lava_bright",
+                                                       "r_slime_fumes",    "r_enhance",
+                                                       "r_ao_radius",      "r_ao_strength",
+                                                       "r_blood_amount",   "r_blood_gibs",
+                                                       "r_blood_reflect",  "r_blood_time",
+                                                       "r_bubbles_share",  "r_raytrace",
+                                                       "r_raytrace_rays",  "r_reflections_strength",
+                                                       "r_shadows_lights", "r_shadows_live_quality",
+                                                       "r_shadows_moving", "r_skies_quality",
+                                                       "r_water_quality",  "r_water_specks"};
 
 // Those and every switch, in that order.
 inline const ge::capture::VideoLook& video_look() {
