@@ -48,7 +48,10 @@ std::vector<uint8_t> read_bytes(ge::gpu::Device& d, const wgpu::Texture& t, uint
   if (!mapped) return {};
   const auto* p = static_cast<const uint8_t*>(buffer.GetConstMappedRange(0, bd.size));
   std::vector<uint8_t> out;
-  for (uint32_t y = 0; y < h; ++y) out.insert(out.end(), p + (y * row), p + (y * row) + (w * bpp));
+  for (uint32_t y = 0; y < h; ++y) {
+    const size_t at = size_t{y} * row;
+    out.insert(out.end(), p + at, p + at + (size_t{w} * bpp));
+  }
   return out;
 }
 
@@ -191,7 +194,7 @@ TEST(on_a_mac_metalfx_scales_a_frame_through_the_two_submits) {
   const std::vector<uint8_t> out = read_bytes(*d, fx.output_t, 64, 64, 8);
   CHECK(out.size() == size_t{64} * 64 * 8);
   if (out.size() < 8) return;
-  const uint8_t* mid = &out[((32 * 64) + 32) * 8];
+  const uint8_t* mid = &out[((size_t{32} * 64) + 32) * 8];
   CHECK(half(mid) > 0.9f && half(mid) < 1.1f);
   CHECK(half(mid + 2) > 0.4f && half(mid + 2) < 0.6f);
   CHECK(half(mid + 4) < 0.05f);
