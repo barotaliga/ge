@@ -122,5 +122,9 @@ void prepare_sprites(gpu::Device& device, Sprites& sprites, std::span<const Spri
 void encode_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                     wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                     const wgpu::BindGroup& frame);
+// The same draws into a pass the game opened over the frame's targets (open_over_pass, depth
+// written), shared with other kinds' draws; nothing when there is nothing to draw.
+void draw_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                  wgpu::RenderPassEncoder& pass, const wgpu::BindGroup& frame);
 
 }  // namespace ge::render

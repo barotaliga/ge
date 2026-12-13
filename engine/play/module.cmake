@@ -10,7 +10,7 @@ add_library(ge_play STATIC engine/play/inputs.cpp
   engine/play/human.cpp engine/play/devices.cpp engine/play/console_cmds.cpp engine/play/main.cpp engine/play/load.cpp
   engine/play/saves.cpp engine/play/save_cmd.cpp engine/play/window_output.cpp engine/play/session_flags.cpp
   ${GE_CAPTURE_SOURCES})
-target_link_libraries(ge_play PUBLIC ge_core ge_ai ge_console ge_input ge_lab ge_prof ge_prof_alloc ge_save)
+target_link_libraries(ge_play PUBLIC ge_core ge_ai ge_console ge_input ge_lab ge_prof ge_prof_alloc ge_save ge_ui)
 
 # The export's encoders (cmake/Codecs.cmake, GE_ENCODERS) are linked into it privately and only
 # in this tree's own build, so the published package and a consumer need neither.
