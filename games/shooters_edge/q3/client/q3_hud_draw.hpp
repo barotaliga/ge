@@ -1,6 +1,11 @@
 // QUAKE III ARENA'S HUD DRAWN: the list `q3_hud_layout` works out (hud/q3_hud.hpp), put on the
 // 2D layer with the player's own pictures. The 640 by 480 field is stretched over the whole
-// screen, each way by its own factor, as the game does it. A picture's name finds, when the game's
+// screen, each way by its own factor, as the game does it, when `Q3HudArt::keep_shape` is off
+// (cg_widehud 0). On, as by default, a screen wider than 4:3 draws the field at its height's scale
+// both ways: each op sits against the edge it is held to (hud/q3_hud.hpp's `Q3Anchor`), the middle's
+// in the middle, and a picture or fill across the whole field's width is stretched across the
+// screen; a screen taller than 4:3 draws it at its width's scale, each op held to the top or the
+// bottom by the half its middle is in. At 4:3 both ways draw the same. A picture's name finds, when the game's
 // materials are given, the first picture of the material a script gives that name, and otherwise
 // the picture file of that name; one that is nowhere is drawn as nothing. A material whose
 // colour is plain white by its script takes no tint and no fade, and is drawn `white_gain` times
@@ -11,6 +16,7 @@
 //
 // ge:summary Quake III Arena's HUD list drawn on the 2D layer with the packs' pictures and letters
 // ge:keywords q3 hud draw_q3_hud q3_hud_picture hud-art bigchars letters field-640 stretch
+// ge:keywords keep_shape cg_widehud widescreen hud-aspect anchor pillar
 // ge:keywords material-picture fallback figure draw-list q3_figure_picture head-icon missing-skin
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_draw_test.cpp
@@ -45,6 +51,9 @@ struct Q3HudPicture {
 struct Q3HudArt {
   const ge::classic::content::SearchPath* files = nullptr;  // the game's files; null: no art
   const ge::brush::MaterialBook* materials = nullptr;       // its materials; null: files only
+  // cg_widehud: on a screen that is not 4:3 the field keeps its shape, each op against its edge
+  // (the header); false: stretched across the screen each way by its own factor.
+  bool keep_shape = true;
   float white_gain = 2;  // how much brighter a plain white material is than a tinted picture
   double seconds = 0;    // the clock a layered picture's slides, turns and pulses read
   // classic-enhance's cache of the packs (scr_upscale): each picture and figure skin it holds is
