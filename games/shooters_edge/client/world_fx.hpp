@@ -434,6 +434,17 @@ struct FxState {
     double t = 0;
   };
   std::vector<GibDrip> gib_drips;
+  // A small piece stuck to the wall or the ceiling it struck (r_blood_gibs), by entity: drawn
+  // there instead of where the game has it, sliding down and smearing, then falling back to it.
+  struct GibHeld {
+    double at[3] = {0, 0, 0}, n[3] = {0, 1, 0}, down[3] = {0, 0, 0};  // world m
+    double t = 0;                                                     // when it struck
+    effects::GibStick k;
+    double smeared = 0;         // m of its slide already smeared
+    double gone_t = -1;         // when it let go (-1: holding)
+    double end[3] = {0, 0, 0};  // where it let go
+  };
+  std::unordered_map<int, GibHeld> gib_held;
   std::size_t explosions_seen = 0;   // of Listen::explosions
   std::vector<Blast> lit;            // the explosions whose light still fades
   std::vector<Blast> sparked;        // a nail's sparks off metal, their flick fading
@@ -708,9 +719,14 @@ void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, d
 // blob lands, a ceiling's stains dripping on after.
 void note_gib_piece(FxState& s, int entity, const sh::Vec3f& at, double t);
 void step_gib_blood(FxState& s, double t, FxFrame& out);
+// The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding
+// down and smearing, then falling back onto the game's own place.
+void hold_stuck_pieces(FxState& s, double t, FxFrame& out);
 // A piece of a body that struck something at `at` (world m) flying at `v` (m/s) just before: a
 // spot of its blood pressed on the face it met, bigger the harder it struck.
-void piece_struck(FxState& s, const double at[3], const double v[3], double t);
+// `size_m`: the piece's radius (a big one never sticks); `entity`: the piece, held where it sticks.
+void piece_struck(FxState& s, const double at[3], const double v[3], double t, int entity = 0,
+                  double size_m = 1e9);
 // A GAME MODULE'S OWN EFFECTS (Quake II's: q2/client/q2_world_fx.hpp), its row's `fx` in the
 // effects' module table (`fx_modules`, written from SE_GAMES like the client's), asked by the
 // effect loop (`module_fx`: the built module's, else none of them, each answering false). A named
