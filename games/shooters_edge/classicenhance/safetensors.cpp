@@ -158,7 +158,7 @@ std::vector<uint8_t> write_safetensors(const Weights& weights) {
   header += '}';
   while (header.size() % 8) header += ' ';
   std::vector<uint8_t> out;
-  out.reserve(8 + header.size() + offset);
+  out.reserve(8 + header.size() + static_cast<size_t>(offset));  // a hint: the bytes are pushed
   for (int i = 0; i < 8; i++) out.push_back(uint8_t(uint64_t(header.size()) >> (8 * i)));
   out.insert(out.end(), header.begin(), header.end());
   for (const auto& [name, t] : weights.tensors) {

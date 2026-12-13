@@ -301,8 +301,12 @@ add_library(shooters_edge_hub STATIC hub/cards.cpp)
 target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
+# It links the stills' library when that is built (it carries shooters_edge_hub), else the card
+# library alone: one of them, so no static library is named twice on the link line.
 ge_add_hub(shooters_edge_hub_bin OUTPUT_NAME sehub SOURCES hub/main.cpp
-           LINK shooters_edge_classic shooters_edge_hub ge_gamecli)
+           LINK shooters_edge_classic
+                $<IF:$<TARGET_EXISTS:shooters_edge_hub_gpu>,shooters_edge_hub_gpu,shooters_edge_hub>
+                ge_gamecli)
 target_include_directories(shooters_edge_hub_bin PRIVATE ${PROJECT_SOURCE_DIR}/games)
 
 # The bot team, headless (net/bots_main.cpp), named `sebots` on disk at the build's
@@ -524,7 +528,6 @@ if(TARGET shooters_edge_client_gpu)
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
                        kits/brush games/shooters_edge/classic/app engine/render engine/gpu)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_hub_gpu)
-  target_link_libraries(shooters_edge_hub_bin PRIVATE shooters_edge_hub_gpu)
   target_compile_definitions(shooters_edge_hub_bin PRIVATE SE_HUB_STILLS=1)
 endif()
 # The web viewer (web/viewer.cpp, docs/hub.md § Watching in a browser): the world drawn on the hub
