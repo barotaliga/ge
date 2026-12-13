@@ -85,7 +85,7 @@ bool left_play(Q3Brains& br, Q3Mind& m) {
 }
 
 // The ways the mind may travel this thought: the usual ones, through lava and slime when it is
-// already in them, by blast jumps when it can and wants to.
+// already in them, by blast jumps when it can and wants to, by the hook's ways with bot_grapple.
 void choose_ways(Q3Brains& br, Q3Mind& m, bool jumps) {
   m.allowed = q3tfl::kDefault;
   sh::Vec3f feet = m.origin;
@@ -93,6 +93,7 @@ void choose_ways(Q3Brains& br, Q3Mind& m, bool jumps) {
   const int32_t here = q3_brain_contents(br, feet);
   if ((here & (gc::kQ3Lava | gc::kQ3Slime)) != 0) m.allowed |= q3tfl::kLava | q3tfl::kSlime;
   if (jumps && q3_brain_wants_rocket_jump(br, m)) m.allowed |= q3tfl::kRocketJump;
+  if (br.grapples) m.allowed |= q3tfl::kGrapple;
   if (m.mood != Q3Mood::fighting) q3_brain_map_script(br, m);
 }
 
