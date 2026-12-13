@@ -56,6 +56,15 @@ ClassicLayout q2_root_layout(const ge::ui::Menu& menu, const ClassicArt& art, in
                              int height);
 void draw_q2_root(const ClassicPen& pen, const ge::ui::Page& page, double t);
 
+// The pages' titles on Quake II's plates (q2_classic_titles.cpp, `ClassicPages::title`): the
+// page's banner (`banner_of`: `m_banner_options`, or empty) centred above the 320 x 200 screen at
+// classic y -16, else its title on a banner of tag letters (`banner_title`: in capitals, or in
+// small letters after each word's capital when the capitals would not fit; false when the art has
+// no tag letters or it fits neither way), else in glyphs. Art that is not Quake II's: the shell's.
+std::string_view banner_of(std::string_view page);
+bool banner_title(const ClassicPen& pen, std::string_view title, float y);
+void q2_classic_title(const ClassicPen& pen, const ClassicTitle& title);
+
 // What the pages show beside their rows, from the game's files and settings (q2_menu_fill.cpp,
 // `MenuTable::fill`): START SERVER's map title (the map row's `hint`) and whole host name, PLAYER
 // SETUP's skin icon (the skin row's `picture`).

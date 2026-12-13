@@ -294,6 +294,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   int quit_joke_ = -1;
   uint32_t quit_seed_ = 0;
   void dress_quit(const Host& host);
+  // The table's own classic pages (its look's `classic`), stamped on the art it draws with.
+  const ClassicPages* own_classic_pages() const;
   double dt_ = 1.0 / 60;  // the last frame's, s
   // How long ESCAPE has been held since it put a screen of the rules away, s (-1: not held): at
   // kEscapeHold, a key's first repeat, the in-game page opens.

@@ -530,7 +530,7 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
 }  // namespace
 
 const ClassicPages& q2_classic_pages() {
-  static const ClassicPages pages{.draw = draw, .figure = setup_figure};
+  static const ClassicPages pages{.draw = draw, .figure = setup_figure, .title = q2_classic_title};
   return pages;
 }
 

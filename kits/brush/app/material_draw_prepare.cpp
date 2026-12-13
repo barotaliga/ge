@@ -632,6 +632,26 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
     device.queue.WriteBuffer(d.own_indices, 0, d.own_index_staged.data(),
                              d.own_index_staged.size() * sizeof(uint32_t));
   }
+  // The frame shown as it is made, when the view asks.
+  d.overdraw = 0;
+  d.lines.count = 0;
+  d.sheet.count = 0;
+  if (view.show_images > 0) {
+    std::vector<std::pair<uint32_t, uint32_t>> sizes;
+    sizes.reserve(scene.pictures.size());
+    for (const ScenePicture& p : scene.pictures) sizes.emplace_back(p.width, p.height);
+    prepare_material_sheet(device, d.sheet, sizes, view.show_images);
+  }
+  if (view.show_tris || view.show_normals || view.measure_overdraw) {
+    float rows[4][4];
+    if (view.clip != nullptr) {
+      for (int k = 0; k < 4; ++k) std::copy_n(view.clip[k], 4, rows[k]);
+    } else {
+      eye_clip_rows(own.eye, view, d.far_units, rows);
+    }
+    gather_material_lines(d, view, rows, &d.line_points, &d.overdraw);
+    prepare_material_lines(device, d.lines, d.line_points, rows, view.white_share);
+  }
 }
 
 }  // namespace ge::brush::app

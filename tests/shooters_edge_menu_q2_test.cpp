@@ -33,6 +33,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q2/menu/q2_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/raster.hpp"
@@ -224,6 +225,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   page.set_games({{.id = "q1", .install = "/a"}, {.id = "q2", .install = "/b"}});
   DrawList dl;
   dl.begin(1280, 720);
+  pack.pages = &sm::q2_classic_pages();  // Quake II's titles, as its menu stamps them
   page.draw_classic(dl, pack, 1280, 720, 0);
   int pieces = 0;
   for (const auto& c : dl.cmds())
@@ -396,10 +398,10 @@ TEST(q2_video_mode_lists_the_modes_and_writes_the_number) {
 // Quake's setup page shows its figure (menuplyr) in the shirt and pants its rows hold: the shirt's
 // shades take the chosen row's (a row from 128 up runs the other way), the rest stay.
 TEST(setup_shows_the_figure_in_the_chosen_colours) {
-  const auto files = sm::fixture_files();
+  const auto files = sm::q1_menu_fixture_files();
   sm::ClassicArt art;
   std::string error;
-  CHECK_MSG(sm::load_classic_art(fixture_find(files), &art, &error), error);
+  CHECK_MSG(sm::load_q1_menu_art(fixture_find(files), &art, &error), error);
   const ge::ui::Image* fig = art.player_in(4, 12);
   CHECK(fig != nullptr);
   if (fig == nullptr) return;

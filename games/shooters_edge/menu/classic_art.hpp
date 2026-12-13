@@ -36,6 +36,7 @@
 #include "shooters_edge/hud/art.hpp"
 #include "ui/console.hpp"
 #include "ui/image.hpp"
+#include "vfs/wad.hpp"
 
 namespace shooters_edge::menu {
 
@@ -43,6 +44,8 @@ namespace shooters_edge::menu {
 // when no place has it (the client's `find_file`).
 using FindFile =
     std::function<std::span<const uint8_t>(std::string_view path, std::vector<uint8_t>& store)>;
+
+struct ClassicPages;
 
 struct ClassicArt {
   // By the picture's name without its folder and extension: `qplaque`, `ttl_main`, `mainmenu`,
@@ -91,6 +94,11 @@ struct ClassicArt {
   };
   std::vector<Decor> decor;
 
+  // The game's own classic pages (`OwnLook::classic`, classic_view.hpp), set by the menu from the
+  // table it shows: what draws each page's plaque and title in the game's own places. Null: the
+  // shell's own titles.
+  const ClassicPages* pages = nullptr;
+
   // The setup page's figure (`menuplyr`) as the pack's palette indices, to be dressed in a
   // player's colours; empty when the pack has none.
   std::vector<uint8_t> player_indices;
@@ -138,17 +146,8 @@ const std::map<char, ge::ui::Image>& toned(const std::map<char, ge::ui::Image>& 
 // the HUD's hook (q1/hud/q1_hud_art.hpp).
 using PictureUpgrade = hud::PictureUpgrade;
 
-// Every picture the classic menu draws, read through `find`, each upgraded through `upgrade` when
-// it is set (above). False with the reason when the files lack the palette, the glyph sheet or the
-// main menu's strip; a picture missing past those is left out (its page falls back to the glyphs).
-bool load_classic_art(const FindFile& find, ClassicArt* out, std::string* error,
-                      const PictureUpgrade& upgrade = {});
-
-// The pictures' names the view reads (without the folder and the extension).
-std::span<const std::string_view> classic_picture_names();
-
-// The labs' and the tests' stand-in: the palette, a `gfx.wad` holding a glyph sheet and every
-// menu picture, painted in code in the pack's formats, as path and bytes.
-std::map<std::string, std::vector<uint8_t>, std::less<>> fixture_files();
+// A pack's indexed picture coloured by its 768-byte `palette`, index `clear` see-through.
+ge::ui::Image palette_picture(const ge::vfs::IndexedPicture& p, std::span<const uint8_t> palette,
+                              int clear);
 
 }  // namespace shooters_edge::menu

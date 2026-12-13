@@ -50,6 +50,7 @@
 #include "shooters_edge/menu/level_screens.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -304,7 +305,7 @@ void run(ge::lab::Lab& lab) {
   };
   std::vector<Set> sets;
   {
-    const auto files = sm::fixture_files();
+    const auto files = sm::q1_menu_fixture_files();
     sm::ClassicArt art;
     std::string error;
     const sm::FindFile find = [&files](std::string_view p,
@@ -312,9 +313,10 @@ void run(ge::lab::Lab& lab) {
       const auto it = files.find(p);
       return it == files.end() ? std::span<const uint8_t>{} : std::span<const uint8_t>(it->second);
     };
-    if (!sm::load_classic_art(find, &art, &error)) {
-      lab.fail("the fixture's pictures did not load: " + error,
-               "check fixture_files in games/shooters_edge/menu/classic_art.cpp. Skill: ui.");
+    if (!sm::load_q1_menu_art(find, &art, &error)) {
+      lab.fail(
+          "the fixture's pictures did not load: " + error,
+          "check q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp. Skill: ui.");
       return;
     }
     sets.push_back({"fixture", std::move(art), ge::lab::Det::deterministic});
@@ -325,7 +327,7 @@ void run(ge::lab::Lab& lab) {
     sm::ClassicArt art;
     if (!ge::classicenhance::open_source(lab.arg("pack"), &pack.src, &error) ||
         !ge::vfs::read_pak(pack.src.pack, &pack.dir, &error) ||
-        !sm::load_classic_art(pack.find(), &art, &error))
+        !sm::load_q1_menu_art(pack.find(), &art, &error))
       lab.fail("the pack's menu pictures did not load: " + error,
                "give --pack the release zip, an installed folder or its pak0.pak. Skill: ui.");
     else
@@ -342,7 +344,7 @@ void run(ge::lab::Lab& lab) {
     };
     sm::ClassicArt enhanced;
     if (!cache.empty() && sets.back().name == "pack" &&
-        sm::load_classic_art(pack.find(), &enhanced, &error, upgrade) && enhanced.density > 1)
+        sm::load_q1_menu_art(pack.find(), &enhanced, &error, upgrade) && enhanced.density > 1)
       sets.push_back({"enhanced", std::move(enhanced), ge::lab::Det::measured});
   }
 

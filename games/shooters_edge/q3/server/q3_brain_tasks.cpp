@@ -548,7 +548,11 @@ Q3TaskGoal q3_brain_task_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& 
       static_cast<float>(q3_brain_travel_time(br, m, m.task.goal.area)) > m.task.away_range)
     m.task.away_until = 0;
   if (!retreat) {
+    Q3TaskGoal leading = Q3TaskGoal::items;
+    if (q3_brain_lead(br, m, leading, goal)) return leading;
     switch (m.task.task) {
+      case Q3Task::patrol:
+        return q3_brain_patrol_goal(br, m, goal);
       case Q3Task::help:
         return help(br, m, goal);
       case Q3Task::accompany:
@@ -630,7 +634,8 @@ void q3_brain_task_line(Q3Brains& br, Q3Mind& m, std::string& kind, std::string&
     const char* kind;
     Names names;
   };
-  static constexpr std::array<Line, 12> kLines = {{
+  static constexpr std::array<Line, 13> kLines = {{
+      {Q3Task::patrol, "patrolling", Names::none},
       {Q3Task::attack_base, "attackingenemybase", Names::none},
       {Q3Task::harvest, "harvesting", Names::none},
       {Q3Task::get_flag, "capturingflag", Names::none},

@@ -366,11 +366,11 @@ void lay_vertices(Loading& L) {
       const double nv = double(s.vertices.size() - base);
       // A top has the liquid under it and the air over it (the underside of a raised tank's
       // water faces up too, with the water over it).
-      // A liquid's cell in any family (survey.hpp's `leaf_cell`).
+      // A liquid's cell in any family (survey.hpp's `cell_at`: a 46 map's off its brushes).
       const auto liquid = [&](double dy) {
         const float f[3] = {float(cx / nv / kUnitM), float(cz / nv / kUnitM),
                             float((level + dy) / kUnitM)};
-        const Cell c = leaf_cell(m, m.leaves[leaf_at(m, f)]);
+        const Cell c = cell_at(m, f);
         return c == Cell::water || c == Cell::slime || c == Cell::lava;
       };
       if (!liquid(-0.1) || liquid(0.1)) continue;
@@ -432,7 +432,7 @@ void group_pools(Loading& L) {
       }
       const auto cell = [&](double dy) {
         const float f[3] = {float(x / kUnitM), float(z / kUnitM), float((level + dy) / kUnitM)};
-        return leaf_cell(m, m.leaves[leaf_at(m, f)]);
+        return cell_at(m, f);
       };
       const Cell under = cell(-0.1);
       return cell(0.05) == Cell::solid || under == Cell::water || under == Cell::slime ||

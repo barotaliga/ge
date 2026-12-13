@@ -67,8 +67,10 @@
 #include <vector>
 
 #include "brush/app/material_light.hpp"
+#include "brush/app/material_lines.hpp"
 #include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
+#include "brush/app/material_sheet.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
@@ -148,6 +150,12 @@ struct MaterialView {
   // models, meshes and the rest still are); `no_curves` no curved patch drawn.
   bool no_vis = false, no_cull = false, no_world = false, no_curves = false;
   const float* sight_at = nullptr;
+  // How the frame is made, shown over it (material_lines.hpp): every drawn triangle's edges,
+  // each drawn vertex's normal, and the frame's overdraw counted (`MaterialDraw::overdraw`).
+  bool show_tris = false, show_normals = false, measure_overdraw = false;
+  // Every picture the draw holds laid out as a sheet in place of the frame (material_sheet.hpp):
+  // 0 none, 1 each in its cell, 2 each by its own size.
+  int show_images = 0;
   // For a draw made over another frame (`MaterialOver`): that frame's own rows from map units
   // to its clip space, in place of the eye's (the angles and fields of view still say what is
   // in the picture), and the share of its white a display value of 1 stands for.
@@ -282,7 +290,20 @@ struct MaterialDraw {
   uint32_t runs_hidden = 0;      // runs with nothing in sight
   uint32_t faces_hidden = 0;     // surfaces left out of the runs drawn
   std::vector<uint8_t> seen[2];  // by view ([1] through a portal): the surfaces in sight
+  // The frame shown as it is made (material_lines.hpp): its lines, and the times its pixels
+  // were painted on average when the view asked (`MaterialView::measure_overdraw`), else 0.
+  MaterialLines lines;
+  MaterialSheet sheet;
+  std::vector<float> line_points;
+  double overdraw = 0;
 };
+
+// The frame's own draws (after a portal's) as lines and cover, when `view` asks
+// (material_lines.hpp): each triangle's edges and each vertex's normal into `points` (three
+// floats a line end, map units), the screens covered into `overdraw`; `rows` from map units to
+// the frame's clip space. Either may be null.
+void gather_material_lines(const MaterialDraw& draw, const MaterialView& view,
+                           const float rows[4][4], std::vector<float>* points, double* overdraw);
 
 // Everything built at load; `pipelines.finish` after it.
 // `over`: the draw is made over another frame (above) and `width` and `height` are unread.

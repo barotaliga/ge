@@ -350,6 +350,10 @@ void classic_view_switches(WorldDraw& f, ba::MaterialView& eye) {
   eye.no_cull = on.no_cull;
   eye.no_world = !on.draw_world;
   eye.no_curves = on.no_curves;
+  eye.show_tris = on.show_tris;
+  eye.show_normals = on.show_normals;
+  eye.measure_overdraw = on.measure_overdraw;
+  eye.show_images = on.show_images;
   if (!on.lock_vis) {
     f.sight_held = false;
   } else {
@@ -368,6 +372,19 @@ void classic_view_switches(WorldDraw& f, ba::MaterialView& eye) {
   f.said_cluster = leaf.cluster;
   f.said_area = leaf.area;
   f.note = "cluster:" + std::to_string(leaf.cluster) + "  area:" + std::to_string(leaf.area);
+}
+
+// r_measureOverdraw's line, once a second while it is on.
+void say_overdraw(WorldDraw& f, double now_s) {
+  if (!f.picture->q3fx.measure_overdraw) {
+    f.overdraw_said_s = -1;
+    return;
+  }
+  if (f.overdraw_said_s >= 0 && now_s - f.overdraw_said_s < 1 && now_s >= f.overdraw_said_s) return;
+  f.overdraw_said_s = now_s;
+  char line[64];
+  std::snprintf(line, sizeof line, "%.2f overdraw", materials_stats(*f.materials).overdraw);
+  f.note = line;
 }
 
 // A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
@@ -390,6 +407,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
   classic_view_switches(f, eye);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
+  say_overdraw(f, view.time_s);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);
   if (gr::XrayDepth depth; fx.xray != nullptr && materials_classic_depth(*f.materials, depth)) {
@@ -744,6 +762,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
             : static_cast<gr::ParticleShape>(f.picture->q2fx.part_shape + 1);
     f.particles.settings.additive = f.picture->q2fx.additive_parts;
     gr::prepare_particles(d, f.particles, dt, view, f.w, f.h);
+    // The cloud noise a classic load left to its bake: the fireballs and the modern look's passes
+    // read it, so a frame with either waits for it (the same texels whenever it is filled).
+    if (!f.skypass.cloud.filled && (p == 1 || !f.lit_puffs.empty() || !f.lit_flames.empty()))
+      gr::fill_cloud_noise(f.skypass.cloud, true);
     gr::prepare_explosions(d, f.explosions, f.lit_puffs, view, f.w, f.h, f.lit_flames);
     f.beam_draws.clear();
     for (const HeldBeam& b : fx.beams) {

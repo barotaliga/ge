@@ -45,6 +45,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "ui/font.hpp"
 #include "ui/raster.hpp"
 #include "vfs/lzma.hpp"
@@ -312,7 +313,7 @@ void run(ge::lab::Lab& lab) {
     places(g);
     sm::ClassicArt art;
     std::string error;
-    const auto files = sm::fixture_files();
+    const auto files = sm::q1_menu_fixture_files();
     const sm::FindFile find_fixture = [&files](std::string_view p,
                                                std::vector<uint8_t>&) -> std::span<const uint8_t> {
       const auto it = files.find(p);
@@ -323,12 +324,14 @@ void run(ge::lab::Lab& lab) {
     const bool loaded = real
                             ? ge::classicenhance::open_source(lab.arg("pack"), &pack.src, &error) &&
                                   ge::vfs::read_pak(pack.src.pack, &pack.dir, &error) &&
-                                  sm::load_classic_art(pack.find(), &art, &error)
-                            : sm::load_classic_art(find_fixture, &art, &error);
+                                  sm::load_q1_menu_art(pack.find(), &art, &error)
+                            : sm::load_q1_menu_art(find_fixture, &art, &error);
     if (!loaded) {
-      lab.fail("the menu's classic pictures did not load: " + error,
-               real ? "next: give --pack the release zip, an installed folder or its pak0.pak"
-                    : "next: check fixture_files in games/shooters_edge/menu/classic_art.cpp");
+      lab.fail(
+          "the menu's classic pictures did not load: " + error,
+          real
+              ? "next: give --pack the release zip, an installed folder or its pak0.pak"
+              : "next: check q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp");
     } else {
       g.host.table = &g.menu.set_table(sm::q1_menu());  // Quake's root: the strips are its look's
       g.menu.set_art(std::move(art));

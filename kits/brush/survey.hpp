@@ -39,8 +39,9 @@ namespace ge::brush {
 enum class Cell : uint8_t { empty, solid, water, slime, lava, sky };
 
 Cell leaf_cell(const Map& map, const Leaf& leaf);
-// The cell the point `p` (map units) lies in: its world leaf's, either family's codes read. A
-// window's view of a liquid (a body burning, a player wading) asks this, never a leaf's raw code.
+// The cell the point `p` (map units) lies in: its world leaf's, either family's codes read (a 46
+// map's leaves keep no contents: its water, slime and lava come off the leaf's brushes holding p).
+// A window's view of a liquid (a body burning, a player wading) asks this, never a leaf's raw code.
 Cell cell_at(const Map& map, const float p[3]);
 const char* cell_name(Cell c);
 // THE OPEN SPOTS: points `step` units apart across the world model's box (from its corner plus half
@@ -60,7 +61,7 @@ Cell march(const Map& map, const double from[3], const double dir[3], double rea
 struct LiquidBody {
   Cell kind = Cell::water;
   float mins[3] = {}, maxs[3] = {};
-  uint32_t leaves = 0;
+  uint32_t leaves = 0;  // the wet leaves it joins (46: the liquid brushes)
   float depth() const { return maxs[2] - mins[2]; }
   float narrowest() const { return std::min(maxs[0] - mins[0], maxs[1] - mins[1]); }
 };

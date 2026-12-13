@@ -254,6 +254,7 @@ void run(gl::Lab& lab) {
     asks.push_back({id, 10, sw});
   }
   const std::vector<std::string> must = split(lab.arg("must"), ',');
+  const bool pairs = lab.arg_num("pairs") > 0;
 
   auto device = ge::gpu::create_device({.label = "ce-games", .validation = 1});
   if (!device) {
@@ -319,13 +320,29 @@ void run(gl::Lab& lab) {
       bool& flag = top.picture->ce.*(a.off->field);
       const bool was = flag;
       flag = false;
-      double change = apart(draw_spot(d, out, top, s, true, w, h), q10);
+      gl::Picture off = draw_spot(d, out, top, s, true, w, h);
+      double change = apart(off, q10);
       flag = was;
       if (change < 0.05) {
         Made m = make_world(d, files, *map, s, a, w, h, error);
         if (!m.world) return made_fail(a.label);
-        change = apart(draw_spot(d, out, m, s, true, w, h), q10);
+        off = draw_spot(d, out, m, s, true, w, h);
+        change = apart(off, q10);
         lab.metric(game + "." + a.label + ".made-again", 1, "0 or 1", Det::measured);
+      }
+      if (pairs && change >= 0.05) {
+        // `--pairs=1`: the switch off and on side by side, for a report's before and after.
+        gl::Picture two = gl::create_picture(int(w) * 2 + 30, int(h) + 30, {24, 26, 30});
+        gl::draw_text(two, 10, 8, std::string(a.off->id) + " 0", {236, 236, 236});
+        gl::draw_text(two, 20 + int(w), 8, std::string(a.off->id) + " 1", {236, 236, 236});
+        ls::paste(two, off, 10, 22);
+        ls::paste(two, q10, 20 + int(w), 22);
+        lab.shot({game + "-" + a.label,
+                  std::string(a.off->id) + " OFF AND ON IN " + game + ": " + s.map,
+                  "Quality 10 with the switch off (left) and on (right).",
+                  "the feature on the right only",
+                  {{"map", s.map}}},
+                 two, Det::measured);
       }
       lab.metric(game + "." + a.label + ".change", change, "levels", Det::measured);
       table.rows[row++].push_back(ls::fixed(change, 2));
@@ -371,6 +388,7 @@ const gl::LabSpec kSpec{
      {"switches", "",
       "the switches turned off in turn, ',' between (none: every one a world's spot shows)"},
      {"must", "", "switches that must change the picture in every game, ',' between"},
+     {"pairs", "0", "1: a picture of each switch that changes the spot, off beside on"},
      {"width", "320", "the frame's width, px"},
      {"height", "240", "the frame's height, px"}},
     "--width=160 --height=120 --switches=r_bloom",
