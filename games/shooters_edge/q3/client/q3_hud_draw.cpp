@@ -192,9 +192,9 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
   const auto fit = [&](const hud::Q3HudOp& op) {
     sx = stretch_x, sy = stretch_y, ox = 0, oy = 0;
     if (!art.keep_shape || stretch_x == stretch_y) return;
-    const bool across = (op.kind == hud::Q3HudOp::Kind::picture ||
-                         op.kind == hud::Q3HudOp::Kind::fill) &&
-                        !op.square && op.x <= 0 && op.x + op.w >= hud::kQ3FieldWidth;
+    const bool across =
+        (op.kind == hud::Q3HudOp::Kind::picture || op.kind == hud::Q3HudOp::Kind::fill) &&
+        !op.square && op.x <= 0 && op.x + op.w >= hud::kQ3FieldWidth;
     if (stretch_x > stretch_y) {  // wide: the height's scale, the op against its edge
       if (across) return;
       sx = stretch_y;

@@ -2,15 +2,15 @@
 // 2D layer with the player's own pictures. The 640 by 480 field is stretched over the whole
 // screen, each way by its own factor, as the game does it, when `Q3HudArt::keep_shape` is off
 // (cg_widehud 0). On, as by default, a screen wider than 4:3 draws the field at its height's scale
-// both ways: each op sits against the edge it is held to (hud/q3_hud.hpp's `Q3Anchor`), the middle's
-// in the middle, and a picture or fill across the whole field's width is stretched across the
-// screen; a screen taller than 4:3 draws it at its width's scale, each op held to the top or the
-// bottom by the half its middle is in. At 4:3 both ways draw the same. A picture's name finds, when the game's
-// materials are given, the first picture of the material a script gives that name, and otherwise
-// the picture file of that name; one that is nowhere is drawn as nothing. A material whose
-// colour is plain white by its script takes no tint and no fade, and is drawn `white_gain` times
-// as bright: the game's picture is lit that much brighter than its 2D layer's own colours (the
-// crosshairs are such). A line of text is cut from the game's sheet of letters, 16 by 16 of
+// both ways: each op sits against the edge it is held to (hud/q3_hud.hpp's `Q3Anchor`), the
+// middle's in the middle, and a picture or fill across the whole field's width is stretched across
+// the screen; a screen taller than 4:3 draws it at its width's scale, each op held to the top or
+// the bottom by the half its middle is in. At 4:3 both ways draw the same. A picture's name finds,
+// when the game's materials are given, the first picture of the material a script gives that name,
+// and otherwise the picture file of that name; one that is nowhere is drawn as nothing. A material
+// whose colour is plain white by its script takes no tint and no fade, and is drawn `white_gain`
+// times as bright: the game's picture is lit that much brighter than its 2D layer's own colours
+// (the crosshairs are such). A line of text is cut from the game's sheet of letters, 16 by 16 of
 // them. A figure is its model turned when the caller keeps figures (q3_hud_figures.hpp), else
 // its `fallback` picture; a head the files lack is the default figure's.
 //

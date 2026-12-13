@@ -162,9 +162,8 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
     only.only = true;
     ge::console::Console con3(false);
     std::string joined3;
-    con3.add_command("connect", "connect", [&](ge::console::Console&, const ge::console::Args& a) {
-      joined3 = a[1];
-    });
+    con3.add_command("connect", "connect",
+                     [&](ge::console::Console&, const ge::console::Args& a) { joined3 = a[1]; });
     cl::add_dedicated_commands(con3, only);
     con3.execute("hostspmap q3dm0 g_gametype 2");
     CHECK_MSG(printed(con3, "Started your server on port 27942"),

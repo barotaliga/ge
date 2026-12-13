@@ -107,7 +107,8 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
   for (size_t i = 2; i + 1 < a.size(); i += 2) rules.emplace_back(a[i], a[i + 1]);
   const bool single = word != "map";
   gs::Hosted was;
-  bool alive = gs::hosted_read(gs::hosted_path(host.state, host.port), was) && gs::hosted_alive(was);
+  bool alive =
+      gs::hosted_read(gs::hosted_path(host.state, host.port), was) && gs::hosted_alive(was);
   // A single-player arena is a new game on a fresh server, as the game's own `spmap` starts one:
   // the one running (another match, its bots, a program older than this window) is stopped and
   // the arena started in its place, so the window joins the arena and never the map before it.

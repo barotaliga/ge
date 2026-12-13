@@ -541,7 +541,9 @@ void run(gl::Lab& lab) {
   art.keep_shape = lab.arg("widehud") != "0";
   if (std::sscanf(lab.arg("size").c_str(), "%dx%d", &g_screen_w, &g_screen_h) != 2 ||
       g_screen_w < 64 || g_screen_h < 48)
-    return lab.fail("se-q3-hud: --size is a width and a height, as 1280x720",
+    return lab.fail("se-q3-hud: --size=" + lab.arg("size") +
+                        " is not a screen of at least 64x48; next: pass it as WIDTHxHEIGHT, "
+                        "as --size=1280x720",
                     "name the screen as WIDTHxHEIGHT");
   bool have_pack = false;
   for (std::string rest = lab.arg("pack"); !rest.empty();) {
@@ -617,7 +619,8 @@ const gl::LabSpec kSpec{
     {{"pack", "", "the game's packs to draw with (comma-separated paths to .pk3 files)"},
      {"cache", "", "classic-enhance's cache of the packs, read in their pictures' place"},
      {"icons", "turned", "turned: figures where the game turns a model; flat: its flat icons"},
-     {"size", "640x480", "the screen drawn, WIDTHxHEIGHT, where no backdrop sizes it (1280x720: wide)"},
+     {"size", "640x480",
+      "the screen drawn, WIDTHxHEIGHT, where no backdrop sizes it (1280x720: wide)"},
      {"widehud", "1", "cg_widehud: 1 the HUD keeps its shape on a wide screen; 0 stretched"},
      {"backdrop-bar", "", "a PNG the plain bar is drawn over"},
      {"backdrop-full", "", "a PNG the full bar is drawn over"},

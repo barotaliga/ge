@@ -74,10 +74,9 @@ TEST(the_field_stretches_each_way_by_its_own_factor_and_a_picture_takes_its_tint
 // cg_widehud 1: a wide screen draws the field at its height's scale, each op against its edge.
 TEST(a_wide_screen_keeps_the_field_s_shape_each_op_held_to_its_edge) {
   auto art = art_with({{"icons/quad", 64}, {"gfx/2d/colorbar.tga", 8}});
-  std::vector<hud::Q3HudOp> ops{op(Kind::picture, 592, 384, 48, 48),
-                                op(Kind::picture, 592, 384, 48, 48),
-                                op(Kind::picture, 296, 216, 48, 48),
-                                op(Kind::picture, 0, 420, 640, 60)};
+  std::vector<hud::Q3HudOp> ops{
+      op(Kind::picture, 592, 384, 48, 48), op(Kind::picture, 592, 384, 48, 48),
+      op(Kind::picture, 296, 216, 48, 48), op(Kind::picture, 0, 420, 640, 60)};
   for (int i = 0; i < 3; ++i) ops[size_t(i)].name = "icons/quad";
   ops[0].anchor = hud::Q3Anchor::right;
   ops[3].name = "gfx/2d/colorbar.tga";  // across the whole field: stretched whatever it names
