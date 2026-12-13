@@ -6,7 +6,6 @@
 // ge:keywords test render bakes start_bakes wait_bakes cloud-noise mark-atlas
 // ge:keywords faces_later create_sky_faces
 // ge:skill render testing
-#include <cstring>
 #include <vector>
 
 #include "check.hpp"
@@ -38,7 +37,10 @@ TEST(the_thread_bakes_the_tables_the_passes_read) {
   CHECK(&r::blackbody_rows() == &r::blackbody_rows());  // made once
   float copy[r::kBlackbodyRows][4];
   r::blackbody_table(copy);
-  CHECK(std::memcmp(copy, r::blackbody_rows().rows, sizeof copy) == 0);
+  bool same = true;
+  for (uint32_t i = 0; i < r::kBlackbodyRows; ++i)
+    for (int c = 0; c < 4; ++c) same = same && copy[i][c] == r::blackbody_rows().rows[i][c];
+  CHECK(same);
 }
 
 TEST(a_noise_texture_made_empty_is_filled_once_the_bake_is_done) {
