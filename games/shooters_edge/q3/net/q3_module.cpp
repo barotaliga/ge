@@ -167,6 +167,12 @@ void on_status(const Remote& r, std::vector<std::string>& lines) {
 
 std::string stopped(const std::string&, int64_t) { return "Stopped demo."; }
 
+// A server moving players on its own clock records jerkily: said as the recording begins.
+std::string record_warning(const Remote& r) {
+  if (q3_remote(r).synchronous) return {};
+  return "^3WARNING: You should set 'g_synchronousClients 1' for smoother demo recording";
+}
+
 // ONE EYE OF A MATCH A SERVER KEPT, for the demo reader (q3/client/q3_demo_play.hpp): handed to
 // it when this file is linked, since the reader may not reach up to the broadcast's code.
 int replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
@@ -254,6 +260,7 @@ const NetModule q3_net_module{
     .base_folder = "baseq3",
     .record_tail = [] { return std::vector<uint8_t>(8, 0xff); },  // two words of -1
     .record_stopped = &stopped,
+    .record_warning = &record_warning,
     .login_by_message = false,
     .stuffed_local = false,
     .proxy_chain = true,

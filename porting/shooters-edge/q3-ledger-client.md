@@ -623,7 +623,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.record.usage | `record <demoname>` | `record` with too many words | done | `games/shooters_edge/client/listen_record.cpp` |
 | msg.record.already | `Already recording.` | `record` while recording | done | `games/shooters_edge/client/listen_record.cpp` ("Recording to <file>.") |
 | msg.record.not-in-level | `You must be in a level to record.` | `record` outside a game | done | `games/shooters_edge/client/listen_record.cpp` (its own reason) |
-| msg.record.sync | `WARNING: You should set 'g_synchronousClients 1' for smoother demo recording` | `record` while the server does not run clients in step | missing | blocked: the window has no copy of the joined server's g_synchronousClients (the listen server owns that name); the join must keep it apart first; rank 3: not said |
+| msg.record.sync | `WARNING: You should set 'g_synchronousClients 1' for smoother demo recording` | `record` while the server does not run clients in step | done | NetModule::record_warning: q3_module warns as record begins on a joined server whose g_synchronousClients is 0 |
 | msg.record.to | `recording to demos/<name>.dm_68.` | The recording began | done | `games/shooters_edge/client/listen_record.cpp` ("Recording to <path>.") |
 | msg.record.open | `ERROR: couldn't open.` | The file cannot be written | done | `games/shooters_edge/client/listen_record.cpp` (the reason) |
 | msg.record.not | `Not recording a demo.` | `stoprecord` while not recording | done | `games/shooters_edge/client/listen_record.cpp` (the same words) |
@@ -663,7 +663,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | demo.record.midgame | (a recording begun mid-match) | Opens with a game state written from what the client holds, then waits for a whole snapshot | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | demo.record.end | (the file's end) | Two closing words mark the end, written by `stoprecord` or a disconnect | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | demo.record.level | (a new level while recording) | The recording runs on through a level change | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| demo.record.sp | `ui_recordSPDemo` | When set by the single-player menu, a second `record` is silently ignored | missing | rank 3: none (the menus' reader has the menu) |
+| demo.record.sp | `ui_recordSPDemo` | When set by the single-player menu, a second `record` is silently ignored | done | match_record: a recording begun with ui_recordSPDemo set (the hosted menu's cvar) is quiet: a second record is ignored, no RECORDING line (q3_recording_line) |
 | demo.play | `demo <name>` | Plays `demos/<name>.dm_68` | done | `games/shooters_edge/client/demo_playback.cpp`, `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | demo.play.ext | `.dm_66`, `.dm_67`, `.dm_68` | With no extension each protocol's is tried in turn; a name with one is opened as named | done | `games/shooters_edge/q3/client/q3_demo_dm68.hpp` (docs/goals/M74g.md plays a pack's `.dm_66`) |
 | demo.play.packs | (demos inside packs) | A demo is read through the search path, so one inside a pack plays | done | `games/shooters_edge/client/demo_playback.cpp` (docs/goals/M74g.md) |

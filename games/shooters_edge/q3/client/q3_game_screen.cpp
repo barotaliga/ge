@@ -364,7 +364,7 @@ bool Q3GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, i
 }
 
 void q3_recording_line(const JoinedRecord* r, std::vector<hud::Q3HudOp>& ops) {
-  if (r == nullptr || !r->path) return;
+  if (r == nullptr || !r->path || (r->quiet && r->quiet())) return;
   const std::string path = r->path();
   if (path.empty()) return;
   const int64_t bytes = r->bytes ? r->bytes() : 0;

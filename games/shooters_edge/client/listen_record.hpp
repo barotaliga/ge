@@ -158,6 +158,9 @@ struct JoinedRecord {
   std::function<std::string()> extension;  // the joined game's recording: qwd, or Quake II's dm2
   std::function<bool()> automatic;         // the match is being recorded on its own
   std::function<std::string()> match_name;
+  // The recording going was begun for a single-player match: a second `record` is ignored and
+  // the screen draws no RECORDING line (null: never).
+  std::function<bool()> quiet;
   std::function<std::string()> folder;  // the game folder (add_record_commands sets it)
   // A screenshot of the next frame named `name` (the window's screenshots); false with `why`.
   std::function<bool(const std::string& name, std::string& why)> screenshot;
