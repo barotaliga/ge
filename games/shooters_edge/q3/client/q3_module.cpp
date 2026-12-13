@@ -13,6 +13,7 @@
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
@@ -46,6 +47,7 @@ const ClientModule q3_client_module{
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
     .demo_follow = &q3_demo_follow,
+    .effects_frame = &q3_effects_frame,
     .adapter = &q3_adapter,
     .frame_things = &frame_things,
     .view_between = &q3_view_between,

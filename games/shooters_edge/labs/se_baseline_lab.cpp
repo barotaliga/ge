@@ -14,6 +14,9 @@
 // ge:keywords plat missiles paths digest
 // ge:skill progs shooter labs
 // ge:test tests/shooters_edge_baseline_mod_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <cstdio>
 #include <map>
 #include <string>
@@ -285,3 +288,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

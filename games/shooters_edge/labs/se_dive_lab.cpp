@@ -19,6 +19,9 @@
 // ge:keywords step_harm pack-program campaign hazard-clock drowning gasp enter-liquid leave-water
 // ge:skill shooter water labs
 // ge:test tests/shooter_liquid_harm_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -344,3 +347,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

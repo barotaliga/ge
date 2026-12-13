@@ -103,6 +103,12 @@ struct Controls {
   // m_release: what takes the pointer back from the look (input::Release's bits)
   uint32_t mouse_release = input::kReleaseDefault;
   ControlButtons buttons;
+  // The move and turn keys count the share of each read's time they were held (Moves::part, read
+  // off each button's edges at their own times), so a tap shorter than a frame moves by its length
+  // and a key let go mid-frame moves part of it; off (the default), a key held at the read moves
+  // whole. `parts_read_ns` is the last read's time on the console's steady clock.
+  bool held_parts = false;
+  int64_t parts_read_ns = 0;
   // m_filter, m_accel and its kin, m_raw (mouse_feel.hpp); the filter's memory changes as the
   // view turns, so it is the one part a turn writes.
   mutable MouseFeel mouse;
@@ -142,6 +148,13 @@ struct Moves {
   bool center = false;  // `centerview`: level the pitch
   int impulse = 0;
   bool caught = false;  // the keys are a console's, a menu's or a chat line's: none held
+  // HELD PARTS (`Controls::held_parts`): the share of the time since the last read each move and
+  // turn key was held, 0..1, a key tapped and let go between two reads counting for its true
+  // length; 1 each where a game does not count them (a key held reads whole).
+  struct Parts {
+    float forward = 1, back = 1, moveleft = 1, moveright = 1, moveup = 1, movedown = 1;
+    float left = 1, right = 1, lookup = 1, lookdown = 1;
+  } part{};
 };
 
 // The aim help's turn (shooter/aim_turn.hpp) for one frame, when `cl_aimhelp_turn` is on: the
@@ -168,8 +181,10 @@ double yaw_per_count(const Controls& c);
 double pitch_per_count(const Controls& c);
 
 // The moves the buttons hold; the impulse waiting is taken. Letting +mlook go with `lookspring`
-// on and `freelook` off levels the pitch (`center`), as `centerview` does.
-Moves button_moves(Controls& c);
+// on and `freelook` off levels the pitch (`center`), as `centerview` does. With `held_parts`, each
+// move and turn key's share of the time since the last read (at `now_ns` on
+// `console::steady_now_ns`'s clock; 0: now), a key held for any of it reading as down.
+Moves button_moves(Controls& c, int64_t now_ns = 0);
 // Every button let go (the menu or the console took the keys).
 void release_buttons(Controls& c);
 // The moves the default keys make, read off the input state: W A S D, SPACE, the left button,

@@ -19,6 +19,9 @@
 // ge:keywords lab se-words words classic-words obituary countdown lobby clock console-font
 // ge:keywords side-by-side redtext gold-digits
 // ge:skill shooter labs
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -339,3 +342,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

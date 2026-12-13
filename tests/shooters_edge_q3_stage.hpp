@@ -59,7 +59,13 @@ struct Stage {
   // The materials' clock: the scene's own unless `own_clock`, when `eye.seconds` is kept as set
   // (a game joined draws on the window's clock, not the game's).
   bool own_clock = false;
-  ge::classic::look::Picture picture;  // the player's settings a frame is drawn with
+  // The player's settings a frame is drawn with: the game's own rockets and blasts (the shared
+  // trails and explosions off, which draw theirs in the window's effects instead).
+  ge::classic::look::Picture picture = [] {
+    ge::classic::look::Picture p;
+    p.ce.trails = p.ce.explosions = false;
+    return p;
+  }();
 
   bool open() {
     std::string error;

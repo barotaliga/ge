@@ -27,6 +27,11 @@
 #endif
 
 namespace shooters_edge::client {
+
+#if !SE_BUILT_Q3
+struct VoiceParts {};  // a build without Quake III speaks no announcer: nothing to hold
+#endif
+
 namespace {
 
 constexpr std::string_view kVoiceGame = "q3";
