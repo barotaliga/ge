@@ -19,6 +19,7 @@ const FxModule q3_fx_module = [] {
   row.id = "q3";
   row.make_things = &make_q3_things;
   row.shots_enhanced_only = true;  // its rockets and blasts are its drawer's in the classic look
+  row.flash_case = &q3_flash_case;
   return row;
 }();
 
@@ -32,6 +33,7 @@ Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic)
   out.hits = on.hits;
   out.holes = on.hits && on.decals;
   out.blood = on.blood;
+  out.shells = on.shells;
   return out;
 }
 

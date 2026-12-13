@@ -114,7 +114,9 @@ void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out)
   for (; c.effects_seen < l.effects.size(); c.effects_seen++) {
     const Effect& e = l.effects[c.effects_seen];
     if (e.flash < 0) continue;
-    const Ejection* ej = flash_ejection(e.flash, e.flash_monster);
+    const Ejection* ej = l.game_fx->flash_case != nullptr
+                             ? l.game_fx->flash_case(e.flash, e.flash_monster)
+                             : flash_ejection(e.flash, e.flash_monster);
     if (ej == nullptr) continue;
     double at[3], fwd[3], port[3];
     put(engine_point(e.at), at);

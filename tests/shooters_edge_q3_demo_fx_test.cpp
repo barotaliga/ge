@@ -99,3 +99,28 @@ TEST(a_body_struck_is_blood_for_the_shared_effects_once) {
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.effects.size() == 1);
 }
+
+TEST(a_machine_guns_shot_throws_the_shared_cases_once_however_many_scenes_show_it) {
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  cl::Q3SceneFigure fig;
+  fig.entity = 3;
+  fig.weapon = gc::kQ3Machinegun;
+  fig.fired_ms = 0;
+  fig.shot_stamp = 1990;
+  cl::Q3SceneFigure rail = fig;
+  rail.entity = 4;
+  rail.weapon = gc::kQ3Railgun;
+  scene.figures = {fig, rail};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1 && fx.effects[0].flash == gc::kQ3Machinegun);
+  CHECK(cl::q3_flash_case(gc::kQ3Machinegun, false) != nullptr);
+  CHECK(cl::q3_flash_case(gc::kQ3Railgun, false) == nullptr);
+  scene.time_ms = 2010;  // the next scene glided between the same snapshots
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1);
+  scene.figures[0].shot_stamp = 2090;  // the next shot
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 2);
+}

@@ -86,6 +86,7 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     fx.explosion_codes.clear();
     fx.effects.clear();
     fx.game_taken_ms = std::numeric_limits<int32_t>::min();
+    fx.game_shots.clear();
   }
   for (const DemoEffect& e : s.effects) {
     // Quake's explosion2 (12) is drawn in its own colours, with the other effects.
