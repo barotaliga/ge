@@ -20,6 +20,10 @@
 // ge:test tests/shooters_edge_q3_demo_fx_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <span>
+#include <string_view>
+
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
@@ -47,6 +51,7 @@ struct Q3SharedFx {
   bool holes = false;       // and the holes they leave (r_hits with r_decals)
   bool blood = false;       // blood where a body is struck (r_blood)
   bool shells = false;      // the spent cases a shot throws (r_shells)
+  bool muzzles = false;     // the fire on the viewer's own gun's muzzle (r_muzzleflash_smoke)
 };
 Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
@@ -54,6 +59,12 @@ bool q3_shared_shot(int32_t weapon);
 // A weapon whose bullets' hits the shared effects draw (the machine gun, the shotgun, the chain
 // gun).
 bool q3_shared_hit(int32_t weapon);
+// Each gun's muzzle fire by its weapon number as the classic table names it (FxModule::
+// own_hand_fires; "": none, its own flash stays): the guns that burn powder, the energy weapons'
+// light their own.
+std::span<const std::string_view> q3_hand_fires();
+// Whether the shared muzzle fire burns on `weapon`'s muzzle in place of its own flash.
+bool q3_shared_muzzle(int32_t weapon);
 // The cases a shot of `weapon` throws in the shared effects (FxModule::flash_case): the machine
 // gun's brass, the shotgun's two hulls; null for the rest.
 const Ejection* q3_flash_case(int weapon, bool monster);

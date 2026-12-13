@@ -169,6 +169,7 @@ class Q3Things final : public WorldThings {
   ba::MeshRoom room() const override { return room_; }
   ThingsDrawn frame(const ThingsFrame& frame) override;
   bool stood_in() const override { return stood_in_; }
+  ThingsMuzzle own_muzzle() const override { return own_muzzle_; }
   void list_models(std::vector<ThingRow>& out) const override;
   void list_skins(std::vector<ThingRow>& out) const override;
 
@@ -249,7 +250,8 @@ class Q3Things final : public WorldThings {
   // through, the explosions that push them, and the scratch a body's vertices are worked in.
   Ragdolls ragdolls_;
   bool limp_on_ = false;
-  Q3SharedFx shared_;  // what the shared effects light in place of ours this frame
+  Q3SharedFx shared_;        // what the shared effects light in place of ours this frame
+  ThingsMuzzle own_muzzle_;  // the viewer's gun's muzzle the shared fire burns on (own_muzzle)
   std::unique_ptr<ge::brush::BrushTracer> tracer_;
   const ge::brush::Map* tracer_map_ = nullptr;
   std::vector<LimpBlow> blows_;

@@ -406,6 +406,24 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
         mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, roll})));
     add(barrel);
   }
+  // The shared muzzle fire burns on a powder gun's muzzle in place of its own flash: it is
+  // handed the muzzle every frame (own_muzzle), the shot that fired with it.
+  if (shared_.muzzles && q3_shared_muzzle(fig.weapon)) {
+    if (!mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) return;
+    const mo::TagPose muzzle = mo::hung_on(gun.place, tag);
+    own_muzzle_.held = true;
+    own_muzzle_.weapon = fig.weapon;
+    own_muzzle_.fired_ms = fig.flash_ms;
+    own_muzzle_.shot = fig.flash_ms < 0      ? 0
+                       : fig.shot_stamp != 0 ? fig.shot_stamp
+                                             : scene.time_ms - fig.flash_ms;
+    for (int k = 0; k < 3; ++k) {
+      own_muzzle_.at[k] = muzzle.origin[size_t(k)];
+      own_muzzle_.dir[k] = muzzle.axis[0][size_t(k)];
+      own_muzzle_.up[k] = muzzle.axis[2][size_t(k)];
+    }
+    return;
+  }
   if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.flash_ms) && arm.has_flash &&
       mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
     const float turn = (flicker(scene.time_ms, fig.entity) - 15.5f) * (10.0f / 15.5f);
