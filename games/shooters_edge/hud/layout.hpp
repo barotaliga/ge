@@ -1,6 +1,7 @@
-// SHOOTER'S EDGE'S HUDS: three looks over one table of elements (engine/hud/layout.hpp), picked
+// SHOOTER'S EDGE'S HUDS: six looks over one table of elements (engine/hud/layout.hpp), picked
 // by the `hud_style` cvar and each element still the player's to move, resize, fade or hide with
-// its `hud_<id>_*` cvars.
+// its `hud_<id>_*` cvars. The shell's own default is MODERN; a classic game loaded makes CLASSIC
+// its default (`add_game_look`), the HUD it was made with.
 //
 //   - CLASSIC: the status bar across the bottom centre, flush with the bottom edge, in art
 //     pixels: the armour's icon and figure, the portrait, the health, the ammunition's icon and
@@ -93,7 +94,7 @@ std::string_view grouping_name(Grouping g);
 Grouping grouping_from(std::string_view word, Grouping fallback);
 
 std::string_view look_name(Look l);
-// The look a word names; classic for a word that names none.
+// The look a word names; the shell's own (modern) for a word that names none.
 Look look_from(std::string_view word);
 
 // The HUD's type and colours (the kit's style).
@@ -106,8 +107,8 @@ ge::hud::Style hud_style(const HudArt& art);
 // The table and what fills it every frame.
 struct Hud {
   ge::hud::Layout layout;
-  std::string look = "classic";  // bound to hud_style
-  int32_t viewsize = 100;        // bound to viewsize: 110 drops the inventory bar, 120 every bar
+  std::string look = "modern";  // bound to hud_style: the shell's own look by default
+  int32_t viewsize = 100;       // bound to viewsize: 110 drops the inventory bar, 120 every bar
   // hud_sbar: how solid the classic look's two panels are (1 whole; under 1 see-through over a
   // full-height view; 0 its pieces alone, the guns in a column)
   double sbar = 1;
@@ -161,6 +162,12 @@ Hud make_hud();
 
 // Registers hud_style, viewsize and every element's hud_ cvars (`hud` must outlive `con`).
 void add_cvars(ge::console::Console& con, Hud& hud);
+
+// A classic game's own default look while it is loaded: its layer meets `hud_style` as the same
+// setting with `classic` as its default, so the game opens in the HUD it was made with (Quake's
+// status bar; Quake II's and Quake III Arena's own HUDs, their notices the console's lines) where
+// the shell opens in the modern corners. `game` names it in the setting's help.
+void add_game_look(ge::console::Cvars& cvars, std::string_view game);
 
 // Writes every element's content for this frame from the status and the art: the active look's
 // elements on (as the status calls for), every other look's off.
