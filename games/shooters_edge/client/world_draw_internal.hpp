@@ -43,11 +43,11 @@
 #include "render/far_land.hpp"
 #include "render/frame.hpp"
 #include "render/haze.hpp"
+#include "render/metalfx.hpp"
 #include "render/mirror.hpp"
 #include "render/particles.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
-#include "render/metalfx.hpp"
 #include "render/taa.hpp"
 #include "render/ui_pass.hpp"
 #include "render/viewmodel.hpp"
@@ -132,12 +132,9 @@ struct WorldDraw {
   double scale = 1;
   gr::Taa taa;
   uint64_t taa_frame = 0;
-  // r_scale_smooth 4: MetalFX's temporal scaler in TAA-U's place on Apple GPUs. `metalfx_ready`
-  // when its side device came up at the build (else `metalfx_why` says why), `metalfx_on` while
-  // the targets are made for it (else the temporal FSR resolve stands in), `metalfx_said` once
-  // the player was told it is missing.
+  // r_scale_smooth 4: MetalFX's temporal scaler in TAA-U's place on Apple GPUs (`metalfx_why`:
+  // why it cannot run here; its flags sit with the other flags below).
   gr::MetalFx metalfx;
-  bool metalfx_ready = false, metalfx_on = false, metalfx_said = false;
   std::string metalfx_why;
   gr::Sky skypass;
   gr::CloudPass clouds;
@@ -192,6 +189,9 @@ struct WorldDraw {
   bool held_fresh = true;
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)
+  // MetalFX's side device came up at the build; the targets are made for it (else the temporal
+  // FSR resolve stands in); the log was told it is missing or failed.
+  bool metalfx_ready = false, metalfx_on = false, metalfx_said = false;
   ge::brush::LightProbe probe;
   WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
   // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
@@ -264,8 +264,9 @@ inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
   }
   if (!ok && !f.metalfx_said) {
     f.metalfx_said = true;
-    ge::core::output::warn("MetalFX cannot upscale here (" + why +
-                           "), so r_scale_smooth 4 rebuilds the picture as 3 does.");
+    ge::core::output::warn("shooters_edge: MetalFX cannot upscale here (" + why +
+                           "), so r_scale_smooth 4 rebuilds the picture as 3 does; next: "
+                           "see docs/rendering.md § Anti-aliasing and resolution");
   }
   return ok;
 }

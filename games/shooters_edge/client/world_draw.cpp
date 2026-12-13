@@ -996,7 +996,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       std::string why;
       if (!gr::run_metalfx(d, f.metalfx, jitter, &why) && !f.metalfx_said) {
         f.metalfx_said = true;
-        ge::core::output::warn("MetalFX failed to upscale a frame (" + why + ").");
+        ge::core::output::warn("shooters_edge: MetalFX failed to upscale a frame (" + why +
+                               "), so the last frame it scaled is shown; next: set "
+                               "r_scale_smooth 3");
       }
       e = d.device.CreateCommandEncoder();
     } else if (upscale) {
