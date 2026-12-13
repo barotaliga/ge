@@ -278,6 +278,7 @@ void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, 
     c.loadOp = wgpu::LoadOp::Load;
     c.storeOp = wgpu::StoreOp::Store;
   }
+  motion_ops(colours[1], targets);
   wgpu::RenderPassDepthStencilAttachment depth{};
   depth.view = targets.depth_view;
   depth.depthReadOnly = true;

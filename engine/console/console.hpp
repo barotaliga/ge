@@ -629,26 +629,14 @@ class Console {
   std::map<std::string, ArgValues, std::less<>> arg_values_;
   Writer writer_;
   std::function<void(std::string_view)> sink_;
-  bool quiet_ = false;  // inside print_quiet
   std::function<void(std::string_view)> typist_;
   std::function<void(std::string_view)> tap_;
   std::vector<std::string> output_;
   std::vector<Problem> problems_;
-  const Args* current_ = nullptr;
   std::string current_via_;
   // Whether what the running command queues is held by the team macro limit.
   bool held_by_team() const;
-  int current_depth_ = 0;
-  int wait_limit_ = 0, waits_in_row_ = 0;  // limit_waits
-  // UNDO's numbers: the step noting now, the last step and the running command's (below).
-  uint32_t open_id_ = 0, last_step_ = 0, current_step_ = 0;
-  bool waiting_ = false;
-  int held_runs_ = 0;                   // `wait n`: runs still to pass with nothing run
-  mutable bool expanded_team_ = false;  // the last expansion used a team macro
-  bool current_team_ = false;           // the running line is held by a team macro limit
-  std::function<double()> clock_;       // set_clock: the host's clock, when it has one
-  double wake_s_ = 0;                // a `sleep` holds the buffer until the host's time reaches it
-  mutable uint64_t team_reads_ = 0;  // team values read, ever: a call's own reads carried out
+  std::function<double()> clock_;  // set_clock: the host's clock, when it has one
   struct GameFunc {
     GameFn fn;
     bool team = false;
@@ -659,6 +647,19 @@ class Console {
   std::deque<UndoStep> undo_, redo_;
   UndoStep open_;
   std::string current_line_;
+  // The small values last, widest first, so the class carries no padding.
+  const Args* current_ = nullptr;
+  double wake_s_ = 0;                // a `sleep` holds the buffer until the host's time reaches it
+  mutable uint64_t team_reads_ = 0;  // team values read, ever: a call's own reads carried out
+  int current_depth_ = 0;
+  int wait_limit_ = 0, waits_in_row_ = 0;  // limit_waits
+  // UNDO's numbers: the step noting now, the last step and the running command's (below).
+  uint32_t open_id_ = 0, last_step_ = 0, current_step_ = 0;
+  int held_runs_ = 0;   // `wait n`: runs still to pass with nothing run
+  bool quiet_ = false;  // inside print_quiet
+  bool waiting_ = false;
+  mutable bool expanded_team_ = false;  // the last expansion used a team macro
+  bool current_team_ = false;           // the running line is held by a team macro limit
 };
 
 // The game `scope`'s own file beside a cfg file: "empezar.cfg" under "baseq2" is

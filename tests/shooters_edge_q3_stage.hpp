@@ -60,11 +60,12 @@ struct Stage {
   // (a game joined draws on the window's clock, not the game's).
   bool own_clock = false;
   // The player's settings a frame is drawn with: the game's own rockets, blasts, hits, blood,
-  // spent cases and muzzle flash (the shared ones off, which draw theirs in the window's effects
-  // instead).
+  // spent cases, muzzle flash and teleport flash (the shared ones off, which draw theirs in the
+  // window's effects instead).
   ge::classic::look::Picture picture = [] {
     ge::classic::look::Picture p;
-    p.ce.trails = p.ce.explosions = p.ce.hits = p.ce.blood = p.ce.shells = p.ce.muzzles = false;
+    p.ce.trails = p.ce.explosions = p.ce.hits = p.ce.blood = p.ce.shells = p.ce.muzzles =
+        p.ce.warps = false;
     return p;
   }();
 

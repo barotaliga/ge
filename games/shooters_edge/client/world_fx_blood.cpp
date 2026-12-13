@@ -655,6 +655,19 @@ void land(FxState& s, const FxState::GibLanding& l, double t, ge::core::Rng& r) 
 
 }  // namespace
 
+void body_burst_blood(FxState& s, const double at[3], const double carry[3], double t,
+                      FxFrame& out) {
+  if (!s.on.blood || s.on.blood_gibs <= 0 || !s.receivers) return;
+  fx::GibBurst b;
+  for (int k = 0; k < 3; ++k) b.at[k] = at[k], b.carry[k] = carry[k];
+  b.amount = s.on.blood_gibs * std::clamp(s.on.blood_amount, 0.0, 1.0);
+  const gd::Hit down =
+      gd::raycast(s.receivers->receivers, {at[0], at[1], at[2]}, {0, -1, 0}, 6.0, s.marks.scratch);
+  b.floor_y = down.hit ? down.at.y : -1e9;
+  blood_light_at(s, b.at, b.light);
+  burst(s, b, t, out);
+}
+
 void note_gib_piece(FxState& s, int entity, const sh::Vec3f& at, double t) {
   s.gib_pieces.push_back({entity, at, t});
 }
@@ -703,16 +716,9 @@ void step_gib_blood(FxState& s, double t, FxFrame& out) {
     mid = {mid.x / fn, mid.y / fn, mid.z / fn + kBodyMidU};
     const double vx = way.x / fn, vy = way.y / fn, vz = way.z / fn;  // engine m/s
     if (std::sqrt(vx * vx + vy * vy + vz * vz) < kMovingMs) continue;
-    fx::GibBurst b;
     const ge::camera::Vec3 at = engine_point(mid);
-    b.at[0] = at.x, b.at[1] = at.y, b.at[2] = at.z;
-    b.carry[0] = vx, b.carry[1] = vy, b.carry[2] = vz;
-    b.amount = s.on.blood_gibs * std::clamp(s.on.blood_amount, 0.0, 1.0);
-    const gd::Hit down =
-        gd::raycast(s.receivers->receivers, {at.x, at.y, at.z}, {0, -1, 0}, 6.0, s.marks.scratch);
-    b.floor_y = down.hit ? down.at.y : -1e9;
-    blood_light_at(s, b.at, b.light);
-    burst(s, b, t, out);
+    const double a[3] = {at.x, at.y, at.z}, carry[3] = {vx, vy, vz};
+    body_burst_blood(s, a, carry, t, out);
   }
   // The blobs that have landed by now, and the ceiling's drops due.
   if (s.gib_landing.empty() && s.gib_drips.empty()) return;

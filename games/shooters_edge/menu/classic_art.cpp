@@ -1,6 +1,6 @@
 // The classic menu's picture set as one look holds it (classic_art.hpp): its pictures found by
 // name, the setup page's figure dressed in a player's colours, the palette's colours, carved
-// letters toned down; a pack's pictures coloured by its palette.
+// letters toned down.
 //
 // ge:summary The classic menu's pictures: find, the dressed figure, palette colours, toned letters
 // ge:keywords menu classic pictures palette colour toned player-figure find
@@ -17,24 +17,6 @@ namespace shooters_edge::menu {
 
 namespace ui = ge::ui;
 namespace vfs = ge::vfs;
-
-ui::Image palette_picture(const vfs::IndexedPicture& p, std::span<const uint8_t> palette,
-                          int clear) {
-  ui::Image img;
-  img.width = p.width;
-  img.height = p.height;
-  img.rgba.resize(static_cast<size_t>(p.width) * static_cast<size_t>(p.height) * 4);
-  for (size_t i = 0; i < p.indices.size(); i++) {
-    const uint8_t k = p.indices[i];
-    uint8_t* px = &img.rgba[i * 4];
-    const size_t at = size_t{k} * 3;
-    px[0] = palette[at];
-    px[1] = palette[at + 1];
-    px[2] = palette[at + 2];
-    px[3] = k == clear ? 0 : 255;
-  }
-  return img;
-}
 
 const std::map<char, ui::Image>& toned(const std::map<char, ui::Image>& set, Tone tone) {
   if (tone == Tone::full || set.empty()) return set;
