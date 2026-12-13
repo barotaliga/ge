@@ -134,8 +134,8 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.toggleconsole | `toggleconsole` | Opens or closes the console | done | `engine/console/view.cpp` |
 | cmd.messagemode | `messagemode` | Opens a chat line to everyone (prompt `say:`) | done | `engine/console/talk.cpp` |
 | cmd.messagemode2 | `messagemode2` | Opens a chat line to the team (prompt `say_team:`) | done | `engine/console/talk.cpp` |
-| cmd.messagemode3 | `messagemode3` | Opens a chat line to the player under the crosshair (sent as `tell <number>`) | missing | rank 3: ours opens a line to the players near you (`engine/console/talk.cpp`) |
-| cmd.messagemode4 | `messagemode4` | Opens a chat line to the player who last hurt you | missing | rank 3: none |
+| cmd.messagemode3 | `messagemode3` | Opens a chat line to the player under the crosshair (sent as `tell <number>`) | done | q3/client/q3_cvars_names.cpp: messagemode3 is Quake III's own (add_command_own -> chat_target): ConsoleView::open_chat_to(<client>, <name>) for the HUD's crosshair target within the last second; Enter sends tell <client> "text" (net/window_words.cpp ChatTo::one) (tests/shooters_edge_q3_game_screen_test.cpp) |
+| cmd.messagemode4 | `messagemode4` | Opens a chat line to the player who last hurt you | done | q3/client/q3_cvars_names.cpp: messagemode4 (synonym of chat_attacker) opens the chat line to q3_hud_last_attacker, sent as tell <client> (tests/shooters_edge_q3_game_screen_test.cpp) |
 | cmd.clear | `clear` | Empties the console | done | `engine/console/view.cpp` |
 | cmd.condump | `condump <filename>` | Writes the console's text to a file | done | `engine/console/view.cpp` (ours names it `condump.txt` when no name is given) |
 | cmd.bind | `bind <key> [command]` | Binds a key, or prints its bind | done | `engine/console/console_binds.cpp` |

@@ -787,8 +787,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.misc.gesture | `gesture` | `+button3`, MOUSE3 | done | GESTURE binds `+gesture`; `+button3` counts (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.controls.misc.chat | `chat` | `messagemode`, `t` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.misc.chat2 | `chat - team` | `messagemode2` | done | `games/shooters_edge/menu/controls_page.cpp` |
-| menu.controls.misc.chat3 | `chat - target` | `messagemode3`: a line to the player under the crosshair | missing | rank 3: ours binds `messagemode3` as CHAT NEARBY |
-| menu.controls.misc.chat4 | `chat - attacker` | `messagemode4`: a line to the last attacker | missing | rank 3: no row |
+| menu.controls.misc.chat3 | `chat - target` | `messagemode3`: a line to the player under the crosshair | done | q3/menu/q3_pages.cpp: CHAT - TARGET row binds messagemode3 (tests/shooters_edge_q3_menu_test.cpp) |
+| menu.controls.misc.chat4 | `chat - attacker` | `messagemode4`: a line to the last attacker | done | q3/menu/q3_pages.cpp: CHAT - ATTACKER row binds messagemode4 (tests/shooters_edge_q3_menu_test.cpp) |
 | menu.system.page | `SYSTEM SETUP` with `GRAPHICS` / `DISPLAY` / `SOUND` / `NETWORK` | four pages by tabs at the left | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (GRAPHICS, DISPLAY, SOUND, NETWORK as pages titled SYSTEM SETUP, reached by tab rows `tab:<page>` opened in place, shared in `menu/main_menu.cpp`; the look puts them left, `q3/menu/q3_look.cpp`) |
 | menu.graphics.preset | `Graphics Settings:` `High Quality` / `Normal` / `Fast` / `Fastest` / `Custom` | every row below set at once | not-taken | our design: the one quality slider `r_quality`, 0 the classic picture to 10 (`docs/goals/M65d1.md`) |
 | menu.graphics.driver | `GL Driver:` `Default` / `Voodoo` | the OpenGL library used | not-taken | our design: no OpenGL driver; the engine's GPU device (`docs/rendering.md`) |

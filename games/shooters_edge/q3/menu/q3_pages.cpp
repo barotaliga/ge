@@ -281,6 +281,8 @@ constexpr Control kQ3Controls[] = {
     {"+gesture", "GESTURE", "MISC"},
     {"messagemode", "CHAT", "MISC"},
     {"messagemode2", "CHAT - TEAM", "MISC"},
+    {"messagemode3", "CHAT - TARGET", "MISC"},
+    {"messagemode4", "CHAT - ATTACKER", "MISC"},
 };
 
 void q3_fill_cinematics(std::string_view videos, ge::ui::Page& page) {

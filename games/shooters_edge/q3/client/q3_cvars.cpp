@@ -106,7 +106,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) {
       add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
-      add_q3_target_commands(c, static_cast<Q3GameScreen&>(*s).memory);
+      add_q3_target_commands(c, static_cast<Q3GameScreen&>(*s).memory, b.console_view);
     }
   add_q3_roster_commands(c);
   {

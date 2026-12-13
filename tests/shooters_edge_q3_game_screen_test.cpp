@@ -972,6 +972,30 @@ TEST(a_line_goes_to_the_player_aimed_at_or_the_last_attacker) {
   CHECK(sent.empty());
 }
 
+// messagemode3 opens a chat line to the player aimed at, messagemode4 to whoever last hurt the
+// player, their number handed to the chat as the one player; with nobody, no line opens.
+TEST(the_chat_line_opens_to_the_player_aimed_at_or_the_last_attacker) {
+  ge::console::Console con;
+  ge::console::ConsoleView view(con);
+  con.add_command("messagemode3", "", [](ge::console::Console&, const ge::console::Args&) {});
+  shooters_edge::client::Q3HudMemory memory;
+  shooters_edge::client::add_q3_target_commands(con, memory, &view);
+  con.execute("messagemode3");
+  con.execute("messagemode4");
+  CHECK(!view.chatting());
+  ge::classic::Q3PlayerState ps{};
+  ps.persistant[ge::classic::kQ3PersAttacker] = 5;
+  shooters_edge::client::q3_hud_see(memory, ps, 1000);
+  shooters_edge::client::q3_hud_aim(memory, 3, 1000);
+  ps.damage_event = 1, ps.damage_count = 10;
+  shooters_edge::client::q3_hud_see(memory, ps, 1500);
+  con.execute("messagemode3");
+  CHECK(view.chatting() && view.chat_to() == ge::console::ChatTo::one && view.chat_who() == "3");
+  view.close_chat();
+  con.execute("messagemode4");
+  CHECK(view.chatting() && view.chat_who() == "5");
+}
+
 // timescale and fixedtime are cheats told to the server this window runs; s_doppler sets the
 // shift every Quake III sound is heard with; a typed levelshot asks the server, and the screen
 // takes the picture only when the server it runs asks.

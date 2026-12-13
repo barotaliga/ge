@@ -23,6 +23,7 @@
 #include <string_view>
 
 #include "console/console.hpp"
+#include "console/view.hpp"
 #include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
@@ -36,8 +37,11 @@ struct GameCvarValues;
 void add_q3_hud_cvars(ge::console::Cvars& v, Q3GameScreen& screen);
 
 // `tell_target`, `tell_attacker` and `tcmd` on `c`: a line or an order for the player the HUD's
-// `memory` saw under the crosshair, or who last hurt the player (q3_hud_feed.hpp).
-void add_q3_target_commands(ge::console::Console& c, const Q3HudMemory& memory);
+// `memory` saw under the crosshair, or who last hurt the player (q3_hud_feed.hpp). With a console
+// `view`, the chat lines to those two too: `messagemode3` (our `chat_target`) and `messagemode4`
+// (`chat_attacker`), sent as `tell <client> "<text>"`.
+void add_q3_target_commands(ge::console::Console& c, const Q3HudMemory& memory,
+                            ge::console::ConsoleView* view = nullptr);
 
 // The in-game pages' lines over the match joined (q3/hud/q3_roster.hpp): `kickbot <bot>` sends a
 // bot away through the server this machine started (`hostline clientkick <slot>`), `teamorder <who>
