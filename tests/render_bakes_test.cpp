@@ -6,12 +6,14 @@
 // ge:keywords test render bakes start_bakes wait_bakes cloud-noise mark-atlas
 // ge:keywords faces_later create_sky_faces
 // ge:skill render testing
+#include <cstring>
 #include <vector>
 
 #include "check.hpp"
 #include "gpu_support.hpp"
 #include "render/bakes.hpp"
 #include "render/beams.hpp"
+#include "render/blackbody.hpp"
 #include "render/clouds.hpp"
 #include "render/frame.hpp"
 #include "render/marks.hpp"
@@ -33,6 +35,10 @@ TEST(the_thread_bakes_the_tables_the_passes_read) {
   CHECK(billows.size() == noise.size());
   CHECK(&r::cloud_noise() == &noise);
   CHECK(r::mark_atlas() == ge::detail::bake_atlas(r::kMarkAtlasPx, r::kMarkVariants));
+  CHECK(&r::blackbody_rows() == &r::blackbody_rows());  // made once
+  float copy[r::kBlackbodyRows][4];
+  r::blackbody_table(copy);
+  CHECK(std::memcmp(copy, r::blackbody_rows().rows, sizeof copy) == 0);
 }
 
 TEST(a_noise_texture_made_empty_is_filled_once_the_bake_is_done) {

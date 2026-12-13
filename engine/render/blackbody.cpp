@@ -1,12 +1,13 @@
 // Planck's law against the colour matching functions' fit, sRGB, and the table.
 //
 // ge:summary Blackbody definitions: the spectrum integrated to XYZ, sRGB, and the table's rows
-// ge:keywords render blackbody planck cie xyz srgb blackbody_table blackbody_cd
+// ge:keywords render blackbody planck cie xyz srgb blackbody_table blackbody_cd blackbody_rows
 // ge:skill render
 // ge:test tests/render_blackbody_test.cpp
 #include "render/blackbody.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 #include "core/libm/libm.hpp"
 
@@ -79,14 +80,23 @@ Blackbody blackbody(double kelvin) {
 
 double blackbody_cd(double kelvin) { return 683.0 * tristimulus(kelvin).y; }
 
+const BlackbodyRows& blackbody_rows() {
+  static const BlackbodyRows table = [] {
+    BlackbodyRows t{};
+    const double top = tristimulus(kBlackbodyHiK).y;
+    for (uint32_t i = 0; i < kBlackbodyRows; ++i) {
+      const double k = kBlackbodyLoK + (kBlackbodyHiK - kBlackbodyLoK) * i / (kBlackbodyRows - 1);
+      const Blackbody b = blackbody(k);
+      for (int c = 0; c < 3; ++c) t.rows[i][c] = b.rgb[c];
+      t.rows[i][3] = static_cast<float>(tristimulus(k).y / top);
+    }
+    return t;
+  }();
+  return table;
+}
+
 void blackbody_table(float out[kBlackbodyRows][4]) {
-  const double top = tristimulus(kBlackbodyHiK).y;
-  for (uint32_t i = 0; i < kBlackbodyRows; ++i) {
-    const double k = kBlackbodyLoK + (kBlackbodyHiK - kBlackbodyLoK) * i / (kBlackbodyRows - 1);
-    const Blackbody b = blackbody(k);
-    for (int c = 0; c < 3; ++c) out[i][c] = b.rgb[c];
-    out[i][3] = static_cast<float>(tristimulus(k).y / top);
-  }
+  std::memcpy(out, blackbody_rows().rows, sizeof(BlackbodyRows::rows));
 }
 
 }  // namespace ge::render

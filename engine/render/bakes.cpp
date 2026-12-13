@@ -10,6 +10,7 @@
 #include <mutex>
 #include <thread>
 
+#include "render/blackbody.hpp"
 #include "render/clouds.hpp"
 #include "render/marks.hpp"
 
@@ -44,6 +45,7 @@ void start_bakes() {
   if (started) return;
   started = true;
   b.thread = std::thread([] {
+    (void)blackbody_rows();
     (void)cloud_noise();
     (void)cloud_detail();
     noise_baked.store(true, std::memory_order_release);
