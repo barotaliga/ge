@@ -57,7 +57,7 @@ done 7, missing 9, not-taken 21
 | `cvar.g_spskill` | `g_spSkill 2` | Skill of fill bots and the ladder's bots; held to 1..5 when the arena's bots are spawned | done | games/shooters_edge/q3/server/q3_server_settings.cpp, q3_bot_fill.cpp `q3_ladder_skill` |
 | `cvar.g_botsfile` | `g_botsFile ""` (init, read-only) | A bot list read instead of scripts/bots.txt (plus every scripts/*.bot) | done | games/shooters_edge/q3/server/q3_bot_roster.cpp, q3_server_settings.cpp |
 | `cvar.g_arenasfile` | `g_arenasFile ""` (init, read-only) | An arena list read instead of scripts/arenas.txt (plus every scripts/*.arena) | done | games/shooters_edge/q3/server/q3_arenas.cpp |
-| `cvar.botsession` | `botsession<N>` (written by the game) | Each bot's last ordered task kept across a map restart in a cvar | missing | rank 3: our minds keep `last_order` in memory only; verify: whether a map restart or `map_restart` keeps a bot's order |
+| `cvar.botsession` | `botsession<N>` (written by the game) | Each bot's last ordered task kept across a map restart in a cvar | done | `games/shooters_edge/q3/server/q3_brain.cpp` (`ready`): the minds live through a restart, so the last order is kept in memory, not in a cvar: a restart of the same map starts each bot with no task, check point or mate led but its last order (taken up again where the original takes it up: the flag and Team Arena games); a new map forgets it too (checked in se-q3-brain: patrol order kept through a restart) |
 
 ## Bot library settings (libvars)
 
