@@ -436,6 +436,7 @@ struct MainRun {
   shooters_edge::client::TakeIn& copy_in;
   const std::string& data_root;
   std::string& folder_ask;
+  const std::string& folder_store;  // picked folders' rights (client/install_ask.hpp)
   shooters_edge::client::ListenHearing& heard_here;
   shooters_edge::client::InstallAsk& install_ask;
   const bool& measured;

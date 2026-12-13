@@ -613,8 +613,8 @@ the skill's lessons before the first edit.
 
 **Menus and text**
 - Every game's big menu lettering is cut into an alphabet of its own, one picture per character,
-  from the player's pack at load (Quake's carved letters, `menu/carved_letters.hpp`;
-  Quake II's plate letters, `menu/plate_letters.hpp`), with the letters a pack lacks pieced
+  from the player's pack at load (Quake's carved letters, `q1/menu/q1_carved_letters.hpp`;
+  Quake II's plate letters, `q2/menu/q2_plate_letters.hpp`), with the letters a pack lacks pieced
   from the ones it has. Then any word, a page's title or a remixed menu's, is written in that
   game's own letters, never in another game's or in a stand-in font.
 

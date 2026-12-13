@@ -9,7 +9,6 @@
 // ge:test tests/shooters_edge_q2_look_test.cpp
 #include "shooters_edge/q2/defs/q2_look.hpp"
 
-#include <algorithm>
 #include <cmath>
 
 #include "core/libm/libm.hpp"
@@ -140,29 +139,6 @@ Q2Look q2_look(uint32_t effects, uint32_t render_fx) {
 bool q2_infra_red(int rdflags, uint32_t render_fx, bool shell, bool full_bright) {
   return (rdflags & kQ2RdIrGoggles) != 0 && (render_fx & kRfIrVisible) != 0 && !shell &&
          !full_bright;
-}
-
-void q2_pulse(float rgb[3], double t) {
-  const float gain = static_cast<float>(0.1 * core::libm::sin(7 * t));
-  for (int c = 0; c < 3; c++) rgb[c] = std::max(rgb[c] * 0.8f, rgb[c] + gain);
-}
-
-PowerLook power_look(const PowerIn& in, bool power_shells, bool item_pulse) {
-  PowerLook out;
-  if (in.q2) {
-    out.shell = in.shell && power_shells;
-    out.pulse = in.pulse && (in.shell ? out.shell : item_pulse);  // a shell pulses its colour
-    for (int c = 0; c < 3; c++) out.shell_rgb[c] = in.shell_rgb[c];
-    return out;
-  }
-  const bool blue = (in.effects & kFirstQuad) != 0, red = (in.effects & kFirstPentagram) != 0;
-  if (power_shells && in.player && (blue || red)) {  // a power's pickup glows, never wears one
-    out.shell = true;
-    out.shell_rgb[0] = red ? 1.0f : 0.0f;
-    out.shell_rgb[2] = blue ? 1.0f : 0.0f;
-  }
-  out.pulse = item_pulse && !out.shell && !in.player && (in.model_flags & kFirstRotates) != 0;
-  return out;
 }
 
 std::string q2_picture_path(std::string_view name) {

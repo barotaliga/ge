@@ -5,8 +5,8 @@
 #include "shooters_edge/client/map_line.hpp"
 
 #include "brush/trace.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace shooters_edge::client {
 

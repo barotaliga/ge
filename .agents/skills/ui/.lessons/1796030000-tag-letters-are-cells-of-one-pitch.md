@@ -1,7 +1,7 @@
 ---
 title: Quake II's tag letters are whole cells of one pitch, shaded to one surface
 date: 2026-11-14
-scope: games/shooters_edge/menu/plate_letters.cpp
+scope: games/shooters_edge/q2/menu/q2_plate_letters.cpp
 concepts: [carved-letters, plates, tags, cells, small-capitals, pieced-letters, shading, alphabet]
 ---
 

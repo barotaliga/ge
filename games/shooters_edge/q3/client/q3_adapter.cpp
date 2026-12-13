@@ -12,16 +12,21 @@
 //   about it.
 // - RECORDINGS: only the game's own open; another game's is refused in words a player reads, and
 //   a name ending in another protocol's extension (`.dm_48`) before any file is looked for.
+//   A bare name's search is told as the game tells it: "Not found: demos/four.dm_68" for each
+//   protocol's file that is not there, "Demo file: demos/four.dm_66" for the one that is
+//   (`q3_demo_tries`); a name in a protocol it cannot play first says so.
 //
 // ge:summary Quake III Arena's game adapter: shared parts, no shared HUD art, its own recordings
 // ge:keywords q3 q3_adapter game-adapter pictures held-weapons open-demo recording
 // ge:keywords console console-look bigchars console-background console-scroll console-turb
+// ge:keywords demo-file not-found demo_tries
 // ge:skill shooter
 // ge:test tests/shooters_edge_q3_adapter_test.cpp
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -225,6 +230,42 @@ bool find_own_demo(const GameAdapter& self, const SearchPath& files, const std::
   return parts::find_demo(self, files, name, out, found, error);
 }
 
+}  // namespace
+
+void q3_demo_tries(const GameAdapter& self, const SearchPath& files, const std::string& name,
+                   std::vector<std::string>& lines) {
+  if (name.empty() || name.find('/') != std::string::npos || name.find('\\') != std::string::npos)
+    return;
+  std::string stem = name;
+  if (const size_t dot = name.rfind(".dm_"); dot != std::string::npos) {
+    const std::string number = name.substr(dot + 4);
+    const bool digits = !number.empty() && number.size() < 6 &&
+                        number.find_first_not_of("0123456789") == std::string::npos;
+    if (!digits) return;
+    bool own = false;
+    for (const std::string_view ext : self.game->demo_extensions)
+      own = own || ext == name.substr(dot);
+    if (own) return;  // a file named in one of the game's own protocols is opened as named
+    lines.push_back("Protocol " + std::to_string(std::stoi(number)) + " not supported for demos");
+    stem = name.substr(0, dot);
+  } else if (name.find('.') != std::string::npos) {
+    return;
+  }
+  std::vector<uint8_t> store;
+  for (const std::string_view ext : self.game->demo_extensions) {
+    if (!ext.starts_with(".dm_")) continue;
+    const std::string path = std::string(self.game->demo_folder) + stem + std::string(ext);
+    std::error_code ec;
+    const bool there = !ge::classic::content::peek_file(files, path, store).empty() ||
+                       (!files.own.empty() && std::filesystem::is_regular_file(
+                                                  std::filesystem::path(files.own) / path, ec));
+    lines.push_back((there ? "Demo file: " : "Not found: ") + path);
+    if (there) return;
+  }
+}
+
+namespace {
+
 const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .pitch_down = true,
                            .list_mods = parts::list_mods,
@@ -242,6 +283,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = find_own_demo,
+                           .demo_tries = q3_demo_tries,
                            .open_demo = own_recording,
                            // s_doppler (q3_cvars_speed.cpp); sound at 343 m/s, a unit an inch
                            .doppler = &q3_doppler_strength(),

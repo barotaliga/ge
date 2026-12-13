@@ -15,9 +15,6 @@
 #include <string_view>
 #include <utility>
 
-#include "shooters_edge/menu/carved_letters.hpp"
-#include "shooters_edge/menu/plate_letters.hpp"
-
 namespace shooters_edge::menu {
 
 namespace {
@@ -50,108 +47,7 @@ size_t label_chars(const ClassicLayout& l, float end = kLabelEnd) {
 }
 constexpr int kSliderCells = 10;
 
-// The rows and names the strips have no words for, set in their carved letters by code
-// (carved_letters.hpp). The games' names are spelt letter by letter: the tree names neither game.
-constexpr char kQ1Name[] = {'Q', 'u', 'a', 'k', 'e'};
-constexpr char kQ2Name[] = {'Q', 'u', 'a', 'k', 'e', ' ', 'i', 'i'};
-constexpr char kQ3Name[] = {'Q', 'u', 'a', 'k', 'e', ' ', 'i', 'i', 'i'};
-struct LetterWord {
-  std::string_view row, text;
-};
-constexpr LetterWord kLetterWords[] = {{"demos", "Demos"},
-                                       {"games", "Select Game"},
-                                       {"ranked", "Ranked Game"},
-                                       {"game-q1", std::string_view(kQ1Name, std::size(kQ1Name))},
-                                       {"game-q2", std::string_view(kQ2Name, std::size(kQ2Name))},
-                                       {"game-q3", std::string_view(kQ3Name, std::size(kQ3Name))}};
-// The same rows on Quake II's tags (plate_letters.hpp), in its capitals as its own tags have
-// them.
-constexpr char kQ1Tag[] = {'Q', 'U', 'A', 'K', 'E'};
-constexpr char kQ2Tag[] = {'Q', 'U', 'A', 'K', 'E', ' ', 'I', 'I'};
-constexpr char kQ3Tag[] = {'Q', 'U', 'A', 'K', 'E', ' ', 'I', 'I', 'I'};
-constexpr LetterWord kTagWords[] = {{"demos", "DEMOS"},
-                                    {"games", "SELECT GAME"},
-                                    {"help", "HELP"},
-                                    {"ranked", "RANKED GAME"},
-                                    {"game-q1", std::string_view(kQ1Tag, std::size(kQ1Tag))},
-                                    {"game-q2", std::string_view(kQ2Tag, std::size(kQ2Tag))},
-                                    {"game-q3", std::string_view(kQ3Tag, std::size(kQ3Tag))}};
-
-// Row `id`'s word in the strips' cut letters, or empty.
-std::string_view letter_word(const ClassicArt& art, std::string_view id) {
-  if (art.letters.empty() || art.plates()) return {};
-  for (const LetterWord& w : kLetterWords)
-    if (w.row == id && carved_text_width(art, w.text) > 0) return w.text;
-  return {};
-}
-
-// Row `id`'s word on Quake II's tags, or empty.
-std::string_view tag_word(const ClassicArt& art, std::string_view id) {
-  if (art.letters.empty() || !art.plates()) return {};
-  for (const LetterWord& w : kTagWords)
-    if (w.row == id && plate_layout(art, w.text, nullptr) > 0) return w.text;
-  return {};
-}
-
-// `text` in the art's cut letters, its line's top left at (x, y), classic px.
-void set_letters(const ClassicPen& pen, std::string_view text, float x, float y,
-                 Tone tone = Tone::full) {
-  const ClassicArt& art = pen.art;
-  const std::map<char, ui::Image>& set = toned(art.letters, tone);
-  std::vector<float> xs;
-  carved_layout(art, text, &xs);
-  for (size_t i = 0; i < text.size(); i++) {
-    if (text[i] == ' ') continue;
-    const ui::Image& img = set.at(text[i]);
-    ui::Box b;
-    b.rect = pen.at(x + xs[i], y, art.width_of(img), kCarvedLine);
-    b.image = &img;
-    b.uv = {0, 0, static_cast<float>(img.width), static_cast<float>(img.height)};
-    b.nearest = art.density <= 1;
-    b.feather = 0;
-    pen.dl.box(b);
-  }
-}
-
-// `text` on a tag, its top left at (x, y), classic px; from the lit tags' letters when `lit` and
-// they have them.
-void set_tag(const ClassicPen& pen, std::string_view text, float x, float y, bool lit,
-             Tone tone = Tone::full) {
-  draw_pieces(pen, tag_pieces(pen.art, text, lit, nullptr, tone), x, y);
-}
-
-// Row `id`'s word at (x, y), classic px: in the strips' cut letters, or on Quake II's tags; false
-// when the art has neither for it (the caller draws the glyphs instead). `lit`: the tag lit.
-bool carve(const ClassicPen& pen, std::string_view id, float x, float y, bool lit = false,
-           Tone tone = Tone::full) {
-  if (const std::string_view text = letter_word(pen.art, id); !text.empty()) {
-    set_letters(pen, text, x, y, tone);
-    return true;
-  }
-  if (const std::string_view text = tag_word(pen.art, id); !text.empty()) {
-    set_tag(pen, text, x, y, lit, tone);
-    return true;
-  }
-  return false;
-}
-
 }  // namespace
-
-// Tag or banner pieces (plate_letters.hpp) from (x, y), classic px.
-void draw_pieces(const ClassicPen& pen, const std::vector<TagPiece>& pieces, float x, float y) {
-  const ClassicArt& art = pen.art;
-  for (const TagPiece& p : pieces) {
-    const float d = static_cast<float>(p.image->height) / art.height_of(*p.image);
-    ui::Box b;
-    if (p.shade != 1) b.fill = ui::solid({p.shade, p.shade, p.shade, 1});
-    b.rect = pen.at(x + p.x, y, p.w, kPlateLine);
-    b.image = p.image;
-    b.uv = {p.from * d, 0, p.w * d, static_cast<float>(p.image->height)};
-    b.nearest = art.density <= 1;
-    b.feather = 0;
-    pen.dl.box(b);
-  }
-}
 
 // "MOUSE SPEED" as the classic menu wrote it: "Mouse speed".
 std::string sentence(std::string_view s) {
@@ -165,15 +61,13 @@ std::string sentence(std::string_view s) {
 }
 
 bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit, Tone tone) {
-  return carve(pen, id, x, y, lit, tone);
+  const ClassicPages* pages = pen.art.pages;
+  return pages != nullptr && pages->word != nullptr && pages->word(pen, id, x, y, lit, tone);
 }
 
 float carved_width(const ClassicArt& art, std::string_view id) {
-  if (const std::string_view text = letter_word(art, id); !text.empty())
-    return carved_text_width(art, text);
-  if (const std::string_view text = tag_word(art, id); !text.empty())
-    return plate_layout(art, text, nullptr);
-  return 0;
+  const ClassicPages* pages = art.pages;
+  return pages != nullptr && pages->word_width != nullptr ? pages->word_width(art, id) : 0;
 }
 
 namespace {
@@ -287,9 +181,8 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
     }
   }
   if (!quit) scroll_rows(page, l, kRowTop * l.scale + l.y);
-  const bool slots = page.id == "load" || page.id == "save";
-  if (const ui::Image* plaque = art.find("qplaque"); plaque != nullptr && !slots)
-    l.label_left = 16 + art.width_of(*plaque);  // the plaque at x 16, the labels from its edge
+  if (art.pages != nullptr && art.pages->label_left != nullptr)
+    l.label_left = art.pages->label_left(art, page.id);
   return l;
 }
 

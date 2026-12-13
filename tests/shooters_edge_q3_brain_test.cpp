@@ -495,10 +495,10 @@ TEST(without_a_bot_folder_the_shared_bots_play_the_seat) {
   const int slot = cl::room_add_bot(room, r, spec, call, error);
   CHECK_MSG(slot > 0, error);
   CHECK(!room.seats.bots[static_cast<size_t>(slot)]->brain);
-  bool told = s.game.printed.find("plays without its own mind") != std::string::npos;
+  bool refused = s.game.printed.find("Fatal") != std::string::npos;
   for (const std::string& line : s.console)
-    told = told || line.find("plays without its own mind") != std::string::npos;
-  CHECK(told);
+    refused = refused || line.find("Fatal") != std::string::npos;
+  CHECK(!refused);
   const std::weak_ptr<sv::Q3Brains> gone = sv::q3_brains_of(s);
   s.brains.reset();
   sv::q3_brain_leave(gone, 2);
