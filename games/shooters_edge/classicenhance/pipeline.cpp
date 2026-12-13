@@ -469,7 +469,13 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
   vfs::Pak pak;
   if (!vfs::read_pak(src.content(), &pak, error)) return false;
   const classic::content::Profile& profile = *src.profile;
-  const std::vector<const vfs::PakEntry*> maps = classic::content::assets_of(pak, profile.maps);
+  // --maps: only those, as for a full-colour game.
+  std::vector<const vfs::PakEntry*> maps;
+  for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.maps)) {
+    const std::string name(classic::content::asset_name(profile.maps, e->path));
+    if (o.maps.empty() || std::find(o.maps.begin(), o.maps.end(), name) != o.maps.end())
+      maps.push_back(e);
+  }
   // The game's palette, in whichever form its row keeps it (Quake II's at a PCX picture's end);
   // none read: the textures' means fall back to grey.
   classic::Palette pal;

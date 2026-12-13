@@ -525,6 +525,19 @@ TEST(scrollback_notify_and_triggers_on_game_lines) {
   CHECK(v.notify().empty());
 }
 
+TEST(a_quiet_print_is_kept_in_the_scrollback_but_never_notified) {
+  Console c;
+  ConsoleView v(c);
+  c.print("You got the shells");
+  c.print_quiet("Loaded the bot files");
+  v.add_quiet(LineKind::server, "server: kept for the console");
+  CHECK(v.lines().size() == 3 && !v.lines()[1].notify && !v.lines()[2].notify &&
+        v.lines()[0].notify && v.lines()[1].text == "Loaded the bot files");
+  const auto n = v.notify();
+  CHECK(n.size() == 1 && n[0]->text == "You got the shells");
+  CHECK(!c.printing_quiet());
+}
+
 TEST(a_print_ending_in_its_newline_is_one_line_not_two) {
   Console c;
   ConsoleView v(c);

@@ -23,7 +23,9 @@
 #include <cstdint>
 
 #include "shooters_edge/q1/defs/q1_body.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_body.hpp"
+#endif
 #include "shooters_edge/rules/variant.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
@@ -453,6 +455,7 @@ void armour_touch(A& q) {
   const int32_t me = q.self();
   const int32_t o = q.other();
   const float items = q.f(o, q.L.f.items);
+#if SE_BUILT_Q2
   if (q.f(me, q.L.f.max_health) > 0) {
     // Quake II's armour (classic remix): its own rule, the new adding onto the worn up to its most.
     const int worn = q.f(o, q.L.f.armorvalue) > 0 ? gc::q2_armour_tier(q.f(o, q.L.f.armortype)) : 0;
@@ -463,7 +466,9 @@ void armour_touch(A& q) {
     q.set_f(o, q.L.f.armortype, gc::kQ2Armours[now.tier].normal);
     q.set_f(o, q.L.f.armorvalue, static_cast<float>(now.count));
     q.set_f(o, q.L.f.items, items - band(items, kItArmorAll) + kBits[now.tier]);
-  } else {
+  } else
+#endif
+  {
     if (q.f(o, q.L.f.armortype) * q.f(o, q.L.f.armorvalue) >=
         q.f(me, q.L.f.armortype) * q.f(me, q.L.f.armorvalue))
       return;

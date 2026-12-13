@@ -42,6 +42,7 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/viewports.hpp"
@@ -463,6 +464,18 @@ void run(ge::lab::Lab& lab) {
       if (pass <= 0) lab.metric(look + "." + v.name() + ".dimmed-rows", dimmed, "count");
       if (pass <= 0) lab.metric(look + "." + v.name() + ".rows", rows, "count");
     }
+  }
+  // The first start with no game's files: the window opens SELECT GAME on its own, the note
+  // naming the games this build plays and ADD GAME, the folder picker, under the focus.
+  for (const Viewport& v : viewports) {
+    Game g;
+    if (one_game) g.menu.set_select_game(false);
+    g.menu.games().set_lister([] { return std::vector<sm::GameRow>{}; });
+    g.menu.show_setup(g.host, shooters_edge::client::first_run_note());
+    snap(g, v, "modern-first-run-" + v.name(), "THE FIRST START, NO GAME FOUND, AT " + v.name(),
+         "No game's files on this computer: SELECT GAME opens by itself, says which games this "
+         "build plays and where to find them, and ADD GAME opens the folder picker.",
+         "modern", "none", ge::lab::Det::deterministic);
   }
   lab.metric("problems", problems, "count");
 

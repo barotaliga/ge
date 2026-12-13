@@ -227,7 +227,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     std::string basedir;
     if (folder_ask.empty()) {
       game_menu.load_refused(error);
-    } else if (cl::install_of(folder_ask, &basedir, &error) == nullptr) {
+    } else if (cl::played_install_of(folder_ask, &basedir, &error) == nullptr) {
       game_menu.load_refused(error);
       console.print("load game: " + error);
     } else if (open_folder(basedir)) {

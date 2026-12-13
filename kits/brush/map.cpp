@@ -8,11 +8,13 @@
 // ge:skill brush
 // ge:test tests/brush_read_test.cpp
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <string>
 
 #include "brush/map.hpp"
+#include "brush/survey.hpp"
 
 namespace ge::brush {
 
@@ -182,7 +184,14 @@ uint32_t second_view_leaf(const Map& map, const float p[3], uint32_t eye_leaf) {
 }
 
 uint32_t potentially_visible(const Map& map, uint32_t leaf, std::vector<uint8_t>* seen,
-                             std::span<const uint8_t> areas, uint32_t also) {
+                             std::span<const uint8_t> areas, uint32_t also,
+                             std::span<const uint8_t> rows) {
+  const std::span<const uint8_t> vis = rows.empty() ? std::span<const uint8_t>(map.pvs) : rows;
+  const auto sees = [&](int32_t a, int32_t b) {
+    if (a < 0 || b < 0 || a >= map.clusters || b >= map.clusters) return false;
+    if (vis.empty()) return true;
+    return ((vis[size_t(a) * map.row_bytes + size_t(b) / 8] >> (b % 8)) & 1) != 0;
+  };
   const int32_t from = leaf < map.leaves.size() ? map.leaves[leaf].cluster : -1;
   const int32_t from2 = also < map.leaves.size() ? map.leaves[also].cluster : -1;
   const bool every = from < 0 || map.pvs.empty();
@@ -196,9 +205,7 @@ uint32_t potentially_visible(const Map& map, uint32_t leaf, std::vector<uint8_t>
   seen->assign(map.surfaces.size(), 0);
   uint32_t n = 0;
   for (const Leaf& l : map.leaves) {
-    if (l.marks == 0 ||
-        (!every && !cluster_sees(map, from, l.cluster) && !cluster_sees(map, from2, l.cluster)))
-      continue;
+    if (l.marks == 0 || (!every && !sees(from, l.cluster) && !sees(from2, l.cluster))) continue;
     if (!areas.empty() && (l.solid || !area_open(l.area))) continue;
     for (uint32_t k = l.first_mark; k < l.first_mark + l.marks; ++k) {
       uint8_t& s = (*seen)[map.marks[k]];
@@ -207,6 +214,57 @@ uint32_t potentially_visible(const Map& map, uint32_t leaf, std::vector<uint8_t>
     }
   }
   return n;
+}
+
+void see_into_water(const Map& map, std::vector<uint8_t>* rows) {
+  rows->clear();
+  if (map.pvs.empty() || map.clusters <= 0) return;
+  *rows = map.pvs;
+  const size_t bytes = map.row_bytes, n = size_t(map.clusters);
+  const auto bit = [](const uint8_t* row, size_t c) { return ((row[c / 8] >> (c % 8)) & 1) != 0; };
+  // The water clusters, as a row.
+  std::vector<uint8_t> water(bytes, 0);
+  std::vector<const Leaf*> pools, open;
+  for (const Leaf& l : map.leaves) {
+    if (l.cluster < 0 || l.cluster >= map.clusters) continue;
+    const Cell cell = leaf_cell(map, l);
+    if (cell == Cell::water) {
+      water[size_t(l.cluster) / 8] |= uint8_t(1u << (l.cluster % 8));
+      pools.push_back(&l);
+    } else if (cell == Cell::empty) {
+      open.push_back(&l);
+    }
+  }
+  if (pools.empty()) return;
+  // Each open cluster's way in: the water clusters under the surfaces its leaves lie on, and the
+  // water those see.
+  std::vector<uint8_t> way(n * bytes, 0);
+  std::vector<uint8_t> has(n, 0);
+  for (const Leaf* a : open) {
+    for (const Leaf* w : pools) {
+      const bool on_top = std::abs(a->mins[2] - w->maxs[2]) <= 0.5f;
+      const bool over = std::min(a->maxs[0], w->maxs[0]) > std::max(a->mins[0], w->mins[0]) &&
+                        std::min(a->maxs[1], w->maxs[1]) > std::max(a->mins[1], w->mins[1]);
+      if (!on_top || !over) continue;
+      uint8_t* into = way.data() + size_t(a->cluster) * bytes;
+      const uint8_t* from = map.pvs.data() + size_t(w->cluster) * bytes;
+      for (size_t k = 0; k < bytes; ++k) into[k] |= uint8_t(from[k] & water[k]);
+      into[size_t(w->cluster) / 8] |= uint8_t(1u << (w->cluster % 8));
+      has[size_t(a->cluster)] = 1;
+    }
+  }
+  std::vector<size_t> doors;
+  for (size_t c = 0; c < n; ++c)
+    if (has[c]) doors.push_back(c);
+  for (size_t c = 0; c < n; ++c) {
+    const uint8_t* seen = map.pvs.data() + c * bytes;
+    uint8_t* out = rows->data() + c * bytes;
+    for (size_t d : doors) {
+      if (!bit(seen, d)) continue;
+      const uint8_t* add = way.data() + d * bytes;
+      for (size_t k = 0; k < bytes; ++k) out[k] |= add[k];
+    }
+  }
 }
 
 void build_phs(Map* map) {

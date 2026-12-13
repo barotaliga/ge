@@ -547,3 +547,44 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
   CHECK(w.con.cvars().find("cr_items")->value.empty());
 }
+
+// The first start with no game's files: SELECT GAME open by itself with the window's note, kept
+// until the player picks.
+TEST(the_first_start_opens_select_game_with_its_note) {
+  World w;
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  sm::Host host{.console = &w.con};
+  g.games().set_lister([] { return std::vector<sm::GameRow>{}; });
+  g.show_setup(host, "No game was found.");
+  g.update({}, false, host, 0.016);
+  CHECK(g.open() && g.in_games());
+  CHECK(g.games().note() == "No game was found.");
+}
+
+// One game's own build: the root keeps the game's own rows, and GAME FOLDER sits last on OPTIONS
+// above BACK, opening SELECT GAME's page.
+TEST(one_games_build_finds_its_folder_from_options_not_the_root) {
+  for (const sm::MenuTable* t : {&sm::classic_menu(), &sm::q1_menu(), &sm::q2_menu()}) {
+    ge::ui::Menu m = sm::build_menu(*t, false);
+    CHECK(m.page("main")->find("games") == nullptr);
+    const ge::ui::Page& o = *m.page("options");
+    const auto at = std::find_if(o.items.begin(), o.items.end(),
+                                 [](const ge::ui::Item& i) { return i.id == "games"; });
+    CHECK(at != o.items.end() && at->text == "GAME FOLDER");
+    if (at != o.items.end() && at + 1 != o.items.end()) CHECK(at[1].kind == ItemKind::back);
+    CHECK(sm::build_menu(*t, true).page("options")->find("games") == nullptr);
+  }
+  World w;
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_select_game(false);
+  sm::Host host{.console = &w.con};
+  g.games().set_lister([] { return std::vector<sm::GameRow>{}; });
+  g.show(host, "options");
+  g.main().focus("games");
+  MenuInput accept;
+  accept.accept = true;
+  g.update(accept, false, host, 0.016);
+  CHECK(g.in_games());
+}

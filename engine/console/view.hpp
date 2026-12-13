@@ -96,6 +96,9 @@ struct ViewLine {
   // none): drawn before the text in `stamp_colour` on the console (not on the notify lines) and
   // written by condump, but no part of `text` (search and selection never see it).
   std::string stamp;
+  // False for a line kept for the scrollback alone (`add_quiet`): never a notify line, and a host's
+  // own notify feed skips it too.
+  bool notify = true;
 };
 
 // A place in the scrollback: a line by its number (ViewLine::n) and a byte in its text.
@@ -202,6 +205,9 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
 
   // LINES.
   void add(LineKind kind, std::string_view text);
+  // The same, but only into the scrollback: the lines never show as notify lines (a game's
+  // print marked for the console alone).
+  void add_quiet(LineKind kind, std::string_view text);
   const std::deque<ViewLine>& lines() const { return lines_; }
   void clear() { lines_.clear(); }
   // The `rows` lines a page shows, oldest first, ending `scroll` lines above the newest.
@@ -332,17 +338,26 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
 
   // THE CHAT LINE. Opened for `to` (a `messagemode`), empty; opening it again re-aims it.
   void open_chat(ChatTo to);
+  // The chat line opened for ONE player (ChatTo::one): Enter hands `who` to the game's chat as
+  // the nick (a name, or a client slot the game's sender reads), and the prompt names `shown`
+  // ("Tell Visor:"; `who` itself when empty). For a chat aimed by the game: the player under the
+  // crosshair, the last attacker.
+  void open_chat_to(std::string_view who, std::string_view shown = {});
   void close_chat();
   bool chatting() const { return chatting_; }
   ChatTo chat_to() const { return chat_to_; }
+  // The player the chat line was opened for by `open_chat_to` ("" otherwise).
+  const std::string& chat_who() const { return chat_who_; }
   const std::string& chat_input() const { return chat_input_; }
   size_t chat_cursor() const { return chat_cursor_; }
-  // The words before the typed text, as a player reads them ("Say:", "Team:", "Nearby:").
+  // The words before the typed text, as a player reads them ("Say:", "Team:", "Nearby:",
+  // "Tell <player>:").
   std::string_view chat_prompt() const;
   // The console or the chat line has the keyboard.
   bool typing() const { return open_ || chatting_; }
 
  private:
+  void add_line(LineKind kind, std::string_view text, bool notify);
   void submit();
   // Whether `line`'s first word names a command, alias or setting (con_chat 2).
   bool names_something(std::string_view line) const;
@@ -399,6 +414,7 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   ChatSender chat_;
   bool chatting_ = false;
   ChatTo chat_to_ = ChatTo::all;
+  std::string chat_who_, chat_tell_;  // open_chat_to's player and its prompt
   std::string chat_input_;
   size_t chat_cursor_ = 0;
 };

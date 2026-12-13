@@ -167,6 +167,9 @@ struct Played {
   // zones in the order they first opened.
   bool zones = false;
   std::vector<std::pair<uint32_t, std::vector<double>>> zone_ms;
+  // With `zones`: each `load.` zone's ms summed over the run, timed frames or not (a level's load
+  // and the frames its world's GPU half is built over), in the order they first opened.
+  std::vector<std::pair<uint32_t, double>> load_zone_ms;
   // With `zones`: every timed frame's zones (name, ms) and its GPU span (NaN: none read), in the
   // order of the bench's frame times, so a slow frame can be told apart from the rest.
   std::vector<std::vector<std::pair<uint32_t, double>>> frame_zones;
@@ -374,8 +377,16 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
     }
     // The frame's zones, kept when it is timed (the frames a level's load holds back are not).
     if (p.zones) {
+      ge::prof::totals(ge::prof::spans(), rows);
+      for (const ge::prof::ZoneTotal& z : rows) {
+        if (!ge::prof::zone_name(z.name).starts_with("load.")) continue;
+        auto at = std::find_if(p.load_zone_ms.begin(), p.load_zone_ms.end(),
+                               [&](const auto& e) { return e.first == z.name; });
+        if (at == p.load_zone_ms.end())
+          at = p.load_zone_ms.insert(p.load_zone_ms.end(), {z.name, 0});
+        at->second += static_cast<double>(z.incl_ns) * 1e-6;
+      }
       if (bench.skip == 0) {
-        ge::prof::totals(ge::prof::spans(), rows);
         p.frame_zones.emplace_back();
         for (const ge::prof::ZoneTotal& z : rows)
           p.frame_zones.back().emplace_back(z.name, static_cast<double>(z.incl_ns) * 1e-6);
@@ -580,6 +591,17 @@ void run(gl::Lab& lab) {
       const double m = cl::median_of(ms);
       line += "; " + std::string(ge::prof::zone_name(zone)) + " " + fixed(m, 3);
       lab.metric("cpu." + std::string(ge::prof::zone_name(zone)), m, "ms", gl::Det::measured);
+    }
+    lab.note(line);
+  }
+  // Where a level's load goes: each `load.` zone's ms over the run (nested zones inside their
+  // parent's), so a load's cost reads by stage beside load.map and load.world.
+  if (!base.load_zone_ms.empty()) {
+    std::string line = "load by zone (ms, the run's levels)";
+    for (const auto& [zone, ms] : base.load_zone_ms) {
+      line += "; " + std::string(ge::prof::zone_name(zone)) + " " + fixed(ms, 2);
+      lab.metric("cpu." + std::string(ge::prof::zone_name(zone)) + ".sum", ms, "ms",
+                 gl::Det::measured);
     }
     lab.note(line);
   }
