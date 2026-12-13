@@ -83,30 +83,36 @@ void split_command_line(const std::vector<std::string>& args, std::vector<std::s
   flush();
 }
 
+namespace {
+
+// The command line's words a step hands the console: its `+set` pairs, its other commands, or all
+// of it; null for a step of another kind.
+const std::vector<std::string>* line_words(StartStep::Kind kind,
+                                           const std::vector<std::string>& sets,
+                                           const std::vector<std::string>& rest,
+                                           const std::vector<std::string>& args) {
+  using K = StartStep::Kind;
+  return kind == K::command_sets   ? &sets
+         : kind == K::command_rest ? &rest
+         : kind == K::command_line ? &args
+                                   : nullptr;
+}
+
+}  // namespace
+
 void start(Console& c, std::span<const StartStep> order, const std::vector<std::string>& args) {
   std::vector<std::string> sets, rest;
   split_command_line(args, sets, rest);
   for (const StartStep& step : order) {
-    switch (step.kind) {
-      case StartStep::Kind::file:
-        exec_if_there(c, step.file);
-        break;
-      case StartStep::Kind::command_sets:
-        c.append_command_line(sets);
-        break;
-      case StartStep::Kind::command_rest:
-        c.append_command_line(rest);
-        break;
-      case StartStep::Kind::command_line:
-        c.append_command_line(args);
-        break;
-      case StartStep::Kind::own:
-        if (step.run) step.run();
-        break;
-      case StartStep::Kind::keep_defaults:
-        c.binds().keep_defaults();
-        c.keep_alias_defaults();
-        break;
+    if (step.kind == StartStep::Kind::file) {
+      exec_if_there(c, step.file);
+    } else if (const std::vector<std::string>* words = line_words(step.kind, sets, rest, args)) {
+      c.append_command_line(*words);
+    } else if (step.kind == StartStep::Kind::keep_defaults) {
+      c.binds().keep_defaults();  // what the shipped files left: a save holds only the rest
+      c.keep_alias_defaults();
+    } else if (step.run) {
+      step.run();  // the program's own
     }
     c.run();
   }
