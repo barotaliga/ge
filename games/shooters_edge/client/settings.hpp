@@ -42,6 +42,7 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "input/event.hpp"
 #include "input/state.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -96,8 +97,10 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info);
 // Quake II's rules the field of view too (`fov`), which they send back for the view.
 void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info);
 
-// This frame's mouse buttons and wheel through the game's binds.
-void mouse_to_binds(ge::console::Console& con, const ge::input::InputState& in);
+// This frame's mouse buttons and wheel through the game's binds; with `queue` (the frame's events)
+// each button's edge at its event's own time (ui::console_time), else now.
+void mouse_to_binds(ge::console::Console& con, const ge::input::InputState& in,
+                    const ge::input::Queue* queue = nullptr);
 // The first key, button or wheel turn down this frame to the menu waiting for one.
 void keys_to_menu(shooters_edge::menu::GameMenu& menu, shooters_edge::menu::Host& host,
                   const ge::input::Queue& queue, const ge::input::InputState& in);

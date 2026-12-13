@@ -25,6 +25,7 @@
 #include "core/num_text.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/server/commands.hpp"
+#include "ui/console_keys.hpp"
 
 namespace shooters_edge::client {
 
@@ -310,11 +311,21 @@ void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info) 
   set("bottomcolor", std::to_string(info.bottom));
 }
 
-void mouse_to_binds(ge::console::Console& con, const ge::input::InputState& in) {
+void mouse_to_binds(ge::console::Console& con, const ge::input::InputState& in,
+                    const ge::input::Queue* queue) {
+  // Each edge at the time its event came (the queue's last of that button and way), so a held
+  // button's `+` command counts a click's true length; none in the queue: now.
+  const auto at = [queue](int b, bool down) -> int64_t {
+    if (queue == nullptr) return 0;
+    for (auto e = queue->events.rbegin(); e != queue->events.rend(); ++e)
+      if (e->type == ge::input::EventType::mouse_button && e->code == b && (e->v[0] != 0) == down)
+        return ge::ui::console_time(*queue, *e);
+    return 0;
+  };
   for (int b = 0; b < 5; b++) {
     const std::string key = "mouse" + std::to_string(b + 1);
-    if (in.mouse.buttons.went_down(b)) con.key(key, true);
-    if (in.mouse.buttons.went_up(b)) con.key(key, false);
+    if (in.mouse.buttons.went_down(b)) con.key(key, true, ge::console::BindMode::game, at(b, true));
+    if (in.mouse.buttons.went_up(b)) con.key(key, false, ge::console::BindMode::game, at(b, false));
   }
   if (in.mouse.wheel_y != 0) {
     const char* wheel = in.mouse.wheel_y > 0 ? "mwheelup" : "mwheeldown";
