@@ -19,6 +19,7 @@
 
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
+#include "brush/read.hpp"
 #include "brush/rebake.hpp"
 
 namespace ge::brush::app {
@@ -363,9 +364,11 @@ bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const u
 // `lit`, when not empty, is the map's coloured light, a `.lit` file's bytes (`read_lit`) found
 // beside it, over the light the file carries (grey, or its own RGB lump); one that does not fit
 // the map (another compile's, another family) is named in `lit_refused` and the map keeps its own.
+// `read` is how the map is read (a 46 map's curves cut finer or coarser: ReadOptions::patch_error).
 bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t> palette,
                 Scene* out, std::string* error, const TextureSource& source = {},
-                std::span<const uint8_t> lit = {}, std::string* lit_refused = nullptr);
+                std::span<const uint8_t> lit = {}, std::string* lit_refused = nullptr,
+                const ReadOptions& read = {});
 
 // THE SEEN LIGHTS: a light entity is a source the player can see when the game draws one at it (a
 // flame, a torch, a globe) or when a face whose texture glows (kFixtureGlow of its texels or more,

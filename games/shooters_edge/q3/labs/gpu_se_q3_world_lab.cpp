@@ -1094,9 +1094,12 @@ void run(gl::Lab& lab) {
       con.execute(lab.arg("cvars"));
       con.execute(lab.cvars());
     }
-    // `--fx="cg_marks 0"`: the player's effect settings, in either look.
+    // `--fx="cg_marks 0"`: the player's effect settings, in either look, and the map picture's
+    // own (`r_drawworld 0`: its cheats allowed here).
     ge::console::Console said;
+    said.cvars().set("sv_cheats", "1", ge::console::Source::code);
     cl::add_q3_fx_cvars(said.cvars(), picture.q3fx);
+    cl::add_q3_map_cvars(said.cvars(), picture.q3fx);
     said.execute(lab.arg("fx"));
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
@@ -1352,7 +1355,8 @@ const gl::LabSpec kSpec{
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
      {"viewsize", "100", "the game's cg_viewsize: the view's share of the screen, 30..100"},
-     {"fx", "", "the player's effect settings in either look (cg_marks 0; cg_scorePlums 0)"},
+     {"fx", "",
+      "the player's effect and map picture settings in either look (cg_marks 0; r_nocurves 1)"},
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},
      {"things", "0",
       "1: a staged scene in each view (the map's items, two figures, a rocket); 2: its effects "

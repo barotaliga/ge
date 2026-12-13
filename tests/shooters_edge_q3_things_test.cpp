@@ -626,3 +626,16 @@ TEST(a_wound_is_pinned_to_the_skin_and_rides_the_figure_as_it_moves) {
   scene.time_ms = 5125;
   CHECK(stage.frame(scene).meshes.size() == bare);
 }
+
+TEST(the_things_read_are_listed_for_modellist_and_skinlist) {
+  Stage stage;
+  CHECK(stage.open());
+  std::vector<sc::ThingRow> models, skins;
+  stage.things->list_models(models);
+  stage.things->list_skins(skins);
+  // The figure, its three parts' size together, and its skins' surfaces.
+  CHECK(!models.empty() && models[0].name == "figure sarge/default");
+  CHECK(models[0].detail.find("vertices") != std::string::npos);
+  CHECK(skins.size() == 1 && skins[0].name == "sarge/default");
+  CHECK(skins[0].detail.ends_with("surfaces"));
+}

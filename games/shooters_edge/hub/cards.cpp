@@ -56,7 +56,7 @@ bool hub_card_look(std::string_view content, std::string_view game, ge::hub::Car
   out.charset.rgba = sheet.rgba;
   // Quake's board: frags on the player's colours, the words plain; Quake II's: frags bare, the
   // words in the sheet's second (green) set.
-  const bool boxes = pf::game_or_quake(game).board_frag_boxes;
+  const bool boxes = pf::game_or_home(game).board_frag_boxes;
   out.score_box = boxes;
   out.words_alt = !boxes;
   // Quake's colour rows (0 to 13, sixteen shades each) in the shade its board fills a frag box

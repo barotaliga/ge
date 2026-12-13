@@ -17,6 +17,8 @@
 #include <filesystem>
 #include <numbers>
 #include <sstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/pcx.hpp"
@@ -50,6 +52,7 @@
 #include "render/viewmodel.hpp"
 #include "render/xray.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/classic/app/classic_specks.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -260,8 +263,11 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
 
 // THE MAP'S FLAT FOG (brush/app/bsp_fog.hpp's `map_flat_fog`): the `fog` command's words when it
 // was typed (or sent) since the world was made, else the map's own; its sky share the map's
-// `skyfog`, else r_skyfog. A new map is its own fog again.
+// `skyfog`, else r_skyfog. A new map is its own fog again. The fog is one of the air's
+// enhancements: with r_fog off (r_quality 0, the games as they first shipped, which drew no fog
+// in the air), the air is clear whatever the map asks.
 gr::FlatFog world_fog(const WorldDraw& f) {
+  if (!f.picture->ce.fog) return {};    // r_fog 0: clear air
   if (!f.picture->q2fx.fog) return {};  // Quake II's gl_fog 0: none at all
   ge::brush::MapFog fog = f.fog;
   if (f.picture->fog_serial != f.made.fog_serial) ge::brush::parse_fog(f.picture->fog, &fog);
@@ -335,6 +341,35 @@ void prepare_players_xray(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
                    rect);
 }
 
+// Quake III Arena's map cheats on the classic picture's view (Q3FxSwitches), and the eye's
+// cluster and area noted each time they change while r_showcluster asks.
+void classic_view_switches(WorldDraw& f, ba::MaterialView& eye) {
+  const ge::classic::Q3FxSwitches& on = f.picture->q3fx;
+  eye.near_units = std::clamp(on.near_units, 0.001f, 200.0f);
+  eye.no_vis = on.no_vis;
+  eye.no_cull = on.no_cull;
+  eye.no_world = !on.draw_world;
+  eye.no_curves = on.no_curves;
+  if (!on.lock_vis) {
+    f.sight_held = false;
+  } else {
+    if (!f.sight_held) std::copy_n(eye.eye, 3, f.sight_kept);
+    f.sight_held = true;
+    eye.sight_at = f.sight_kept;
+  }
+  const ge::brush::Map& map = f.scene.map;
+  if (!on.show_cluster || map.leaves.empty()) {
+    f.said_cluster = f.said_area = -2;
+    return;
+  }
+  const size_t at = std::min<size_t>(ge::brush::leaf_at(map, eye.eye), map.leaves.size() - 1);
+  const ge::brush::Leaf& leaf = map.leaves[at];
+  if (leaf.cluster == f.said_cluster && leaf.area == f.said_area) return;
+  f.said_cluster = leaf.cluster;
+  f.said_area = leaf.area;
+  f.note = "cluster:" + std::to_string(leaf.cluster) + "  area:" + std::to_string(leaf.area);
+}
+
 // A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
 // as the display showed it, the overlay over it. The player's `gamma` (under 1 brightens) is the
 // display's turned over.
@@ -353,6 +388,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
     eye.models = f.placed_brushes;
   }
   eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
+  classic_view_switches(f, eye);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);
@@ -621,6 +657,13 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     GE_ZONE("world.extras");
     // The players wading in lava or slime part its surface (r_wade).
     wade_extras(*f.extras, fx.models, fx.has_self ? &fx.self : nullptr, view.time_s);
+    // Every figure by the water (players, monsters, gibs, limp bodies) rings and splashes it.
+    figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, extras_water_near,
+                 f.extras.get(), f.figures);
+    if (f.materials) materials_figures(*f.materials, extras_water_near, f.extras.get(), f.figures);
+    own_figure(fx.has_self ? &fx.self : nullptr, view, f.from_above, extras_water_near,
+               f.extras.get(), f.figures);
+    swim_extras(*f.extras, f.figures, view.time_s);
     shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
     burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (r_decals)
     prepare_extras(d, *f.extras, f.bsp, view, o, f.staged);
@@ -648,17 +691,28 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (speck != 1)
       for (gr::Particle& q : f.lit_births)
         if (q.grow <= 0) q.size *= speck;
-    // Quake II's gl_partscale: each speck sized by its depth in front of the eye.
-    if (f.picture->q2fx.part_scale > 0) {
+    // Each speck sized by its depth in front of the eye: in the classic look of Quake and Quake II
+    // (not a 46 map's) as their renderers drew it (classic_specks.hpp: the software renderer's
+    // square by `vid_ref`, the 3D card's dot times Quake II's gl_partscale / 2); in the modern look
+    // by Quake II's gl_partscale.
+    const bool classic_specks = lk == look::Look::classic && !f.materials;
+    if (classic_specks || f.picture->q2fx.part_scale > 0) {
       const double forward[3] = {std::sin(view.heading) * std::cos(view.pitch),
                                  std::sin(view.pitch),
                                  std::cos(view.heading) * std::cos(view.pitch)};
+      const bool soft = f.picture->software();
+      const double focal_px = 0.5 * f.h / std::tan(0.5 * view.fov_y);
+      const double gl_share = f.picture->q2fx.part_scale > 0 ? f.picture->q2fx.part_scale / 2 : 1;
       for (gr::Particle& q : f.lit_births) {
         if (q.grow > 0) continue;  // a puff of smoke keeps its own
         double depth = 0;
         for (int k = 0; k < 3; ++k) depth += (q.p[k] - view.eye[k]) * forward[k];
-        q.size *= static_cast<float>(
-            ge::classic::q2_speck_scale(f.picture->q2fx, depth / ge::brush::kUnitM));
+        const double units = depth / ge::brush::kUnitM;
+        const double scale =
+            !classic_specks ? ge::classic::q2_speck_scale(f.picture->q2fx, units)
+            : soft          ? ge::classic::classic_speck_scale(true, units, f.w, focal_px)
+                   : ge::classic::classic_speck_scale(false, units, f.w, focal_px) * gl_share;
+        q.size *= static_cast<float>(scale);
       }
     }
     for (gr::Particle& q : f.lit_births) {

@@ -161,3 +161,27 @@ TEST(a_frames_doors_and_lifts_stand_where_its_entities_have_them) {
   sc::place_brush_models(models, {}, {}, out);
   CHECK(out.empty());
 }
+
+TEST(quake_iii_arenas_light_settings_make_the_look_a_map_is_read_with) {
+  ge::classic::Q3FxSwitches on;
+  // The defaults are the look every map has been read with.
+  ge::brush::app::MaterialLook look = sc::q3_material_look(on);
+  const ge::brush::app::MaterialLook plain;
+  CHECK(look.light_bits == plain.light_bits && look.display_bits == plain.display_bits);
+  CHECK(look.light_scale == plain.light_scale && look.patch_detail == plain.patch_detail);
+  // Nothing past white on the screen: the map's two bits go into its light, white is white.
+  on.bright_bits = 0;
+  look = sc::q3_material_look(on);
+  CHECK(look.display_bits == 0 && look.light_bits == 2 && look.light_scale == 1.0f);
+  // The screen takes two bits at most, and the light never shifts down.
+  on.bright_bits = 5;
+  on.map_bright_bits = 1;
+  on.curve_error = -1;
+  look = sc::q3_material_look(on);
+  CHECK(look.display_bits == 2 && look.light_bits == 0 && look.light_scale == 0.25f);
+  CHECK(look.patch_detail == -1);
+  CHECK(!look.vertex_light && look.detail_stages);
+  on.vertex_light = true, on.detail_stages = false;  // r_vertexLight 1, r_detailtextures 0
+  look = sc::q3_material_look(on);
+  CHECK(look.vertex_light && !look.detail_stages);
+}

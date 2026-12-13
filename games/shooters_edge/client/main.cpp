@@ -279,12 +279,17 @@ int run_main(int argc, char** argv) {
   const auto to_server = [&remote](const std::string& w) { return sn::remote_lobby(remote, w); };
   main_window::add_client_commands(early);
   auto& hud = early.hud;
+  ge::hud::Feed classic_notices;  // never drawn: the classic HUD's notices are the console's
   const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
     console.print(line);
     const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
     if (!chat && se::told_frag(hud, line, at)) return;  // the frag feed shows it
-    if (!line.starts_with('\n'))  // not a banner: the feeds (cl_chat_notify, scr_chathud)
-      cl::tell_feeds(remote.ignore.chat, hud.notify, line, chat, se::hud_style().ink, at, &ns);
+    // Not a banner: the feeds (cl_chat_notify, scr_chathud); the classic HUD's notices are the
+    // console's own notify lines (client/main_frame.cpp), its feed left empty.
+    if (!line.starts_with('\n'))
+      cl::tell_feeds(remote.ignore.chat,
+                     se::look_from(hud.look) == se::Look::classic ? classic_notices : hud.notify,
+                     line, chat, se::hud_style().ink, at, &ns);
   };
   hud.chat = &remote.ignore.chat.feed;  // the chat lines on screen (scr_chathud)
   se::add_cvars(console, hud);
@@ -295,7 +300,8 @@ int run_main(int argc, char** argv) {
   // free set only for its own content (client/classic_pictures.hpp's hud_art_of).
   se::HudArt free_art = se::free_art();
   free_art.finish();
-  // The HUD's feed is the one notify area: the console's own lines would show each twice.
+  // One notify area: the HUD's feed, or the console's own lines under the classic HUD (each frame,
+  // client/main_frame.cpp); never both, or each line would show twice.
   con_view.set_host_notify(true);
   // The install (client/game_folder.hpp): fs_basegame's fs_basedir_<id>; multiplayer over `id1`.
   // Installs around the game (client/install_search.hpp): listed for `games`, one game's build's.
@@ -351,11 +357,11 @@ int run_main(int argc, char** argv) {
   console.set_related("levelshot", "screenshot");
   ge::platform::add_reveal_command(console);  // the screenshots page's SHOW IN FINDER
   game_menu.set_screenshots(shots.dir());     // OPTIONS > SCREENSHOTS looks through them
-  shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_quake(args.profile).id);
+  shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_home(args.profile).id);
   game_menu.servers().set_cache_dir(
       std::filesystem::path(shots.dir()).parent_path());  // sb_listcache
   con_view.set_dump_folder(std::filesystem::path(shots.dir()).parent_path().string());  // condump
-  const auto& started_game = sp::game_or_quake(args.profile);
+  const auto& started_game = sp::game_or_home(args.profile);
   cl::add_start_cvars(console, game_start, started_game);
   // The game modules' own screens (game_screen.hpp: Quake II's status bar from its rules' program).
   game_cvars.screens =
@@ -380,7 +386,7 @@ int run_main(int argc, char** argv) {
   const auto outside = [&](const std::function<void()>& run) {
     cl::without_game_cvars(console, game_cvars, started_game, bindings, run);
   };
-  remote.game = [&args] { return sn::net_module(sp::game_or_quake(args.profile).id); };
+  remote.game = [&args] { return sn::net_module(sp::game_or_home(args.profile).id); };
   const uint64_t first_ns = ge::platform::now_ns();
   ge::console::add_clock_macros(
       console, {.local = [] { return cl::local_time(); },
@@ -405,7 +411,7 @@ int run_main(int argc, char** argv) {
   remote.snap_take = [&shots](std::vector<uint8_t>& out) { return shots.take_grab(out); };
   // No packs: the menu over the title; only `+map arena` starts the arena (the tests' fixture).
   const bool opened = cl::open_game_dir(args.basedir, args.game, files, error,
-                                        sp::content_of(sp::game_or_quake(args.profile)));
+                                        sp::content_of(sp::game_or_home(args.profile)));
   files.own = own_files;
   if (!main_window::tell_game_opened(early, opened)) return 2;
   sn::wire_remote_files(remote, files, args.basedir, args.game, args.profile, locs_fetched);
@@ -513,7 +519,7 @@ int run_main(int argc, char** argv) {
   title_frame(0, 0, "LOADING", 0);
   // The main menu's maps, its classic pictures when the packs carry them, and enhance's packs.
   // The install's game's adapter, copied: SELECT GAME of another install swaps it for every reader.
-  cl::GameAdapter adapter = cl::adapter_of(sp::game_or_quake(args.profile));
+  cl::GameAdapter adapter = cl::adapter_of(sp::game_or_home(args.profile));
   remote.game = [&adapter] { return sn::net_module(adapter.game->id); };
   shooters_edge::menu::Host menu_host{.console = &console,
                                       .maps = adapter.list_maps(adapter, files),
@@ -558,6 +564,8 @@ int run_main(int argc, char** argv) {
     return 1;
   }
   cl::WorldDrawPtr world;  // the map's, made behind the window (client/map_load.hpp)
+  const ge::render::AssetLists world_lists = cl::world_asset_lists(world);
+  ge::render::add_asset_list_commands(console, world_lists);  // imagelist, modellist, ...
   const auto load_listen_world = [&](double at) {
     cl::load_world(loader, files, *listen.map, picture, listen.server->models, adapter, at,
                    listen.server->vwep);

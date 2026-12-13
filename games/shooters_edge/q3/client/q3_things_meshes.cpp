@@ -123,7 +123,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   const auto first = uint32_t(list_.size());
   const auto casts = [&] {
     if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0 || list_.size() <= first) return;
-    casters_.push_back({first, uint32_t(list_.size()) - first});
+    casters_.push_back({first, uint32_t(list_.size()) - first, fig.entity});
     const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
     cast_.push_back(
         {fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});

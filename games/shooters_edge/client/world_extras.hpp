@@ -30,6 +30,7 @@
 // ge:keywords world-extras water lava slime liquids flames torches wind
 // ge:keywords underwater warped-liquids planar-mirror bsp-views pool-wind
 // ge:keywords wade_extras wading r_wade plunge splash fireball lava-ball
+// ge:keywords swim_extras swimmer wake stroke water-entry crater crown ragdoll-splash
 // ge:keywords classicenhance switches r_water r_lava r_slime r_flames r_shadows_live
 // ge:keywords bonfires r_bonfires sparks extras_births r_water_quality water-stop
 // ge:keywords r_heathaze r_fumes stir_extras extras_level_at heat-haze fumes
@@ -106,6 +107,18 @@ void set_extras_probe(ge::gpu::Device& device, WorldExtras& x, const wgpu::Textu
 // crossed a lava's or a slime's surface since the frame before (a ball of lava hurled out of it)
 // a plunge: a heave going out, a crater and a splash coming down.
 void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* self, double t_s);
+// THE WATER ROUND THE FIGURES (the modern look's water): every figure by a water body this frame
+// (`figures`, world_models.hpp's figure_boxes: the players, the local one among them, the monsters,
+// the gibs, the limp bodies), at `t_s`: one whose feet go through the surface opens a crater with
+// its ring and throws a crown of drops, then a jet as it closes (water/entry.hpp, by its weight
+// and speed; a body tossed up out of it a ring and a curtain); one in it with its head at the
+// surface leaves the rings of its strokes behind it while it moves (water/wake.hpp's wake_trail,
+// the Kelvin wake of its length and draught), and a small ring now and then treading water. The
+// rings run on across a pool's seams as a shot's do.
+void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s);
+// Whether `at` (world m, a figure's origin) is within a few metres of a drawn water body's surface
+// (`x` a WorldExtras; figure_boxes' `near`).
+bool extras_water_near(const void* x, const double at[3]);
 // This frame's rounds into the liquids (after wade_extras): a ring on the water where each went in,
 // a crater and its drops in lava or slime, at `t_s` (the frame's clock).
 void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s);
@@ -139,6 +152,9 @@ bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit,
 bool liquid_round_eye(const WorldExtras& x);
 // m: the least an eye in a liquid sees (render/liquid.hpp's `under_reach`).
 inline constexpr double kUnderReach = 3;
+// The share of the "pool" underwater look's fog the classic games keep under water: as clear as
+// their own view there (a tint, the room seen to its far wall).
+inline constexpr double kUnderClear = 0.35;
 // After the world's veil: the water's views of the map, the flames, `over`'s see-through faces
 // (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the liquids. The
 // see-through faces after the flames, as the engine's water is: a flame behind a teleporter's face

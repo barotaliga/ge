@@ -244,6 +244,9 @@ struct Material {
   // has it). A game's look may hurry or slow a material that moves too slowly or too fast for it
   // (MaterialOptions::pace_of); `material_seconds` applies it with `clamp_time`.
   float pace = 1;
+  // Folded to one stage lit by its vertices (MaterialOptions::vertex_light); a thing lit by the
+  // light grid takes ColourFrom::diffuse_light for that stage's colour instead.
+  bool vertex_lit = false;
 
   bool sky = false;
   std::string sky_outer, sky_inner;  // base names of the six far and the six near pictures; "" none
@@ -288,6 +291,12 @@ struct MaterialFiles {
 struct MaterialOptions {
   bool merge_layers = true;  // join the first two stages into one of two layers when they fit
   bool merge_add = true;     // and when the fit is an add (off: only a modulate joins)
+  // Detail stages (`detail`) are dropped as they are read when off.
+  bool detail_stages = true;
+  // Every material of more than one stage drawn as one, lit by its vertices' stored colours and
+  // never by a lightmap (`vertex_collapse`): the picture that best stands for it kept, blending
+  // off. Materials of one stage are left as they are.
+  bool vertex_light = false;
   // A game's pace for each material read (Material::pace); null: every material at its own.
   std::function<float(const Material&)> pace_of = nullptr;
 };

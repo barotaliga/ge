@@ -412,6 +412,7 @@ bool q3_ui_console(Q3Ui& ui, std::span<const std::string_view> words, Q3CgameFra
 }
 
 const Q3ScreenModule* q3_ui_module(const Q3Ui& ui) { return ui.vm.get(); }
+Q3ScreenModule* q3_ui_module(Q3Ui& ui) { return ui.vm.get(); }
 
 std::span<const std::string> q3_ui_written(const Q3Ui& ui) {
   return ui.vm ? std::span<const std::string>(ui.vm->written) : std::span<const std::string>();

@@ -139,6 +139,11 @@ Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
   q3_read_voices_from(setup.files);  // the death lines word a figure by its table's voice
 }
 
+server::Q3ModuleCore* Q3GameScreen::hosted_core() {
+  if (!hosted_ || !hosted_->fault.empty()) return nullptr;
+  return q3_cgame_module(*hosted_);
+}
+
 void Q3GameScreen::pictures(const ClassicPictures& pics) {
   std::filesystem::path cache = pics.enhanced ? pics.cache : std::filesystem::path{};
   if (cache == art.cache) return;

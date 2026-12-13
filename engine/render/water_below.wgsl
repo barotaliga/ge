@@ -21,6 +21,68 @@ const kUpRim = 3.0776835;
 const kUpRimSin = 0.9510565;
 const kUpRimCos = 0.3090170;
 
+const kUpNear = 0.05;  // m: the view up's near plane (render/water.hpp's kWaterUpNear)
+
+// THE WORLD OVER THE WINDOW ALONG ONE BENT RAY: from `start` (m, relative to the level straight
+// over the eye: where the ray leaves the surface) along `dir` (up, unit), marched against the view
+// up's depth in steps that grow by two fifths, to the first point the ray passes behind what the
+// view up sees there (within half as far again: a beam it passes under is not a wall; the first
+// steps of a ray leaving the surface off to the side lie under the view's edge and are passed), halved
+// down onto it, and the view up's light read there; alpha 0 where it reaches the sky. So a wall or
+// a ceiling over the water is seen where it lies along the ray, not as if every ray left the
+// surface straight over the eye: the deeper the eye, the further apart the rays leave the surface
+// and the farther and smaller the world over it looks; rising, it comes closer as it should.
+fn up_along(start: vec3f, dir: vec3f) -> vec4f {
+  let dims = vec2i(textureDimensions(up_depth));
+  var lo = 0.0;
+  var hi = -1.0;
+  var s = 0.1;
+  var held = false;  // the ray has come into the view up's square
+  for (var i = 0; i < 26; i++) {
+    let c = body.up_view_proj * vec4f(start + dir * s, 1.0);
+    if (c.w > 1e-4) {
+      let st = vec2f(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
+      // Near the surface a ray leaving it off to the side is too low for the view up to hold
+      // (it reaches 75 degrees off straight up): on until it comes in, and stop once it goes out.
+      if (any(st < vec2f(0.0)) || any(st > vec2f(1.0))) {
+        if (held) {
+          break;
+        }
+        lo = s;
+        s *= 1.4;
+        continue;
+      }
+      held = true;
+      let d = textureLoad(up_depth, clamp(vec2i(st * vec2f(dims)), vec2i(0), dims - 1), 0);
+      let seen = kUpNear / max(d, 1e-9);  // m over the level of what the view up sees there
+      if (d > 0.0 && c.w >= seen && c.w < 1.5 * seen + 0.25) {
+        hi = s;
+        break;
+      }
+    }
+    lo = s;
+    s *= 1.4;
+  }
+  var reach = lo;
+  if (hi > 0.0) {
+    for (var i = 0; i < 6; i++) {
+      let mid = 0.5 * (lo + hi);
+      let c = body.up_view_proj * vec4f(start + dir * mid, 1.0);
+      let st = clamp(vec2f(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5), vec2f(0.0), vec2f(1.0));
+      let d = textureLoad(up_depth, clamp(vec2i(st * vec2f(dims)), vec2i(0), dims - 1), 0);
+      if (d > 0.0 && c.w >= kUpNear / d) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    reach = hi;
+  }
+  let c = body.up_view_proj * vec4f(start + dir * max(reach, 0.1), 1.0);
+  let st = clamp(vec2f(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5), vec2f(0.0), vec2f(1.0));
+  return textureSampleLevel(up_view, linear_clamp, st, 0.0);
+}
+
 struct BelowOut {
   @location(0) colour: vec4f,  // the surface's light, its distance from the eye (m)
   @location(1) veil: vec4f,    // the share of it the water's own light fills
@@ -62,8 +124,8 @@ fn fs_below(in: VertexOut) -> BelowOut {
     let sky = mix(room * kRoomAlbedo, sky_luminance(normalize(vec3f(tr.x, max(tr.y, 0.01), tr.z))),
                   open);
     if (body.view.y > 0.5) {
-      // The game's view up, its camera on the surface straight over the eye: the point a few
-      // metres along the bent ray. A ray bent out nearer level than the view reaches is read at
+      // The game's view up, its camera on the surface straight over the eye: what the bent ray
+      // meets, by the view's depth (`up_along`). A ray bent out nearer level than the view reaches is read at
       // its rim along the same bearing (the walls at the waterline are much like those just over
       // them), so the window's last ring is never a hole.
       var up_ray = tr;
@@ -71,10 +133,7 @@ fn fs_below(in: VertexOut) -> BelowOut {
       if (across > kUpRim * max(tr.y, 0.0) && across > 1e-5) {
         up_ray = vec3f(tr.x / across * kUpRimSin, kUpRimCos, tr.z / across * kUpRimSin);
       }
-      let c = body.up_view_proj *
-              vec4f(in.rel + vec3f(0.0, frame.eye.y - body.info.x, 0.0) + up_ray * 6.0, 1.0);
-      let st = clamp(vec2f(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5), vec2f(0.0), vec2f(1.0));
-      let u = textureSampleLevel(up_view, linear_clamp, st, 0.0);
+      let u = up_along(in.rel + vec3f(0.0, frame.eye.y - body.info.x, 0.0), up_ray);
       above = mix(sky, u.rgb, u.a);
     } else {
       var hit = 0.0;

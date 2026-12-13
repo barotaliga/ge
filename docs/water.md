@@ -500,6 +500,14 @@ never stretches), faster mid-stream; the waterfall's curtain along the sheet's p
 streaks running down it, mist and spray from the engine's particle pool, foam where it lands;
 splashes from the splash events; wakes.
 
+**Swimmers, waders and falling bodies** (Shooter's Edge's `swim_extras`, every classic game): each
+figure near a pool (a player, the local player's own unseen body, a bot, a monster, a limp body
+following its ragdoll) is a box each frame. Its feet crossing the level throw an entry
+(`entry_of`: the crater, the ring and the crown's spray, the jet after it) sized by its mass and
+speed; moving with its head out it leaves a hull's wake (`wake_trail`), and treading water it sets a
+small ring off about once a second. The rings go to every pool of the same level within 4 m, so a
+wake crossing from one face of a pool to the next is not cut at the seam.
+
 **Built (M24i, `engine/render/water_stream.hpp`).** The water pass draws a body's wake rings
 with its waves, each kept by the vertex and the pixel the way a wave is. After the still bodies
 it draws the moving water, built on the CPU each frame from the simulation: a channel's ribbon
@@ -559,7 +567,11 @@ it). Each pixel's ray is refracted out by Snell's law (n = 1.333) and the two sh
 Fresnel terms for light leaving water, averaged over both polarisations, so the window's rim
 brightens toward total internal reflection and none is drawn as a mask. Out through the window the
 world above is read along the BENT ray: from the game's view up when it hands one in
-(`WaterViews`, below), else marched in screen space through the depth copy, else the sky's model
+(`WaterViews`, below), marched along the ray from where it leaves the water against the view up's
+own depth (`up_depth`, reversed: `kWaterUpNear` over the height above the level) until it meets
+what the view up drew, so what stands over the pool is read where it really is and grows nearer as
+the eye rises (a fixed read 6 m along the ray, the first version, gave the same picture at every
+depth: only the window's size changed), else marched in screen space through the depth copy, else the sky's model
 over the room; so the whole hemisphere is squeezed into the 97-degree cone, the room's walls round
 its rim, from any depth. Past the window the surface mirrors the water below: the game's planar
 mirror under the surface, else marched; what the reflection finds is fogged over its own way
@@ -704,6 +716,11 @@ A classic map's water lies level in rooms, so its pools are drawn as rooms make 
 - **The room's light** (`light_rooms`) is what the lightmaps say the pool's bed is lit by (the
   light probe), floored like the walls; the water's colour is that light in it, the day only by
   the dome's share.
+- **Visibility into the water**: a classic map's visibility was often worked out with the water
+  opaque, so from the air a see-through pool's walls and floor are not in the eye's set. The cull
+  reads `see_into_water` (brush/map.hpp) instead while the modern water is drawn: whoever sees the
+  air over a pool sees on into the water under it. With the eye in the water, or within its
+  waterline band over the level, visibility is off.
 - **The eye in the water** is the map's word: its leaf at the eye (`eye_water_body`), at any depth
   and in a flooded passage beyond the top's box, handed to `prepare_water`.
 - **The mirror and the view up** (`bsp_views.hpp`, "bsp.views"): the map drawn again at half the

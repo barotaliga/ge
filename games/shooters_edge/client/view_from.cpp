@@ -14,6 +14,8 @@ namespace shooters_edge::client {
 namespace {
 
 constexpr double kDegree = 3.14159265358979323846 / 180;
+constexpr double kUnitM = 0.025;  // a map unit, m (brush/map.hpp)
+constexpr double kEyeUnits = 22;  // a standing player's eye over his origin, units
 
 }  // namespace
 
@@ -31,6 +33,13 @@ void add_view_from(ge::console::Console& con, ViewFrom& v) {
                   [&v](ge::console::Console& c, const ge::console::Args&) {
                     c.print(view_from_line(v.last, v.place));
                   });
+  con.add_command("getpos",
+                  "getpos: Prints where you stand and look, ready to paste back: as setpos, as "
+                  "the picture lab's views, and as r_viewfrom.",
+                  [&v](ge::console::Console& c, const ge::console::Args&) {
+                    for (const std::string& line : getpos_lines(v.last, v.place)) c.print(line);
+                  });
+  con.set_command_related("getpos", "viewfrom setpos viewpos");
 }
 
 void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place) {
@@ -50,6 +59,19 @@ std::string view_from_line(const ge::render::FrameView& view, const std::string&
   std::snprintf(line, sizeof line, "r_viewfrom \"%.2f %.2f %.2f %.1f %.1f\"", view.eye[0],
                 view.eye[1], view.eye[2], view.heading / kDegree, view.pitch / kDegree);
   return std::string(line) + " // " + place;
+}
+
+std::vector<std::string> getpos_lines(const ge::render::FrameView& view, const std::string& place) {
+  char set[96], views[128];
+  std::snprintf(set, sizeof set, "setpos %.2f %.2f %.2f", view.eye[0], view.eye[1], view.eye[2]);
+  // The map's units: x east, y north (the world's z), z up less the eye; yaw from east toward
+  // north, pitch positive looking down.
+  double yaw = 90 - view.heading / kDegree;
+  while (yaw < 0) yaw += 360;
+  while (yaw >= 360) yaw -= 360;
+  std::snprintf(views, sizeof views, "--views=%.0f,%.0f,%.0f,%.0f,%.0f", view.eye[0] / kUnitM,
+                view.eye[2] / kUnitM, view.eye[1] / kUnitM - kEyeUnits, yaw, -view.pitch / kDegree);
+  return {std::string(set) + " // " + place, std::string(views), view_from_line(view, place)};
 }
 
 }  // namespace shooters_edge::client
