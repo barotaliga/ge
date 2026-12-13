@@ -15,6 +15,8 @@
 // - **The frames** (`HeldFrames`, `held_frames`): a view model of Quake II's runs every
 //   animation in one file (up, firing, idle, down); the hand takes the first idle frame as its
 //   rest and the firing frames as its shot.
+// - **Built games only** (profiles/built_games.hpp): a row of two games is here only when both
+//   are in the build (`SE_BUILT_<ID>`), so a build of one game carries no remix of another.
 //
 // ge:summary Classic remix's arsenals: a game's rules with another game's weapons, armour, sounds
 // ge:keywords remix classic-remix cr_items remix-arsenal held-frames q2-weapons
@@ -26,24 +28,42 @@
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
 
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
+#endif
+#if SE_BUILT_Q3
 #include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#endif
 
 namespace shooters_edge::profiles {
 
 // How far above the floor Quake II's items stand: its items are measured from their middle,
 // 15 units over the floor (profiles/remix.hpp's `kItemFeet`).
 inline constexpr int32_t kQ2Lift = 15;
+
+// Whether the remix rows of two games are in this build: both games are (SE_BUILT_<ID>).
+#define SE_REMIX_Q1_Q2 (SE_BUILT_Q1 && SE_BUILT_Q2)
+#define SE_REMIX_Q1_Q3 (SE_BUILT_Q1 && SE_BUILT_Q3)
+#define SE_REMIX_Q2_Q3 (SE_BUILT_Q2 && SE_BUILT_Q3)
+// How many rows a table holds: `per` for each pair of games built.
+constexpr size_t remix_rows(size_t per, bool q1_q2, bool q1_q3, bool q2_q3) {
+  return per * ((q1_q2 ? 1 : 0) + (q1_q3 ? 1 : 0) + (q2_q3 ? 1 : 0));
+}
+
+#if SE_REMIX_Q1_Q2
 
 // A slot of the classic rules holding Quake II's weapon `id` whole: the rules fire it by Quake II's
 // own hand and shots (shooters_edge/q2/defs/q2_arms.hpp: its frames, refire, damage, spreads,
@@ -142,6 +162,9 @@ inline constexpr std::string_view kQ1AsQ2Held[] = {
     "models/weapons/v_shotg2/tris.md2", "models/weapons/v_machn/tris.md2",
     "models/weapons/v_chain/tris.md2",  "models/weapons/v_launch/tris.md2",
     "models/weapons/v_rocket/tris.md2", "models/weapons/v_rail/tris.md2"};
+#endif  // SE_REMIX_Q1_Q2
+
+#if SE_REMIX_Q1_Q3
 
 // A slot of the classic rules holding Quake III Arena's weapon `weapon` whole: the rules fire it
 // by its own clock, shot and missile (shooters_edge/q3/defs/q3_arms.hpp) and land it by Quake III
@@ -206,6 +229,7 @@ inline constexpr std::string_view kQ1AsQ3Held[] = {
     "models/weapons2/shotgun/shotgun.md3",   "models/weapons2/plasma/plasma.md3",
     "models/weapons2/railgun/railgun.md3",   "models/weapons2/grenadel/grenadel.md3",
     "models/weapons2/rocketl/rocketl.md3",   "models/weapons2/lightning/lightning.md3"};
+#endif  // SE_REMIX_Q1_Q3
 
 struct RemixArsenal {
   std::string_view played;  // the content profile id whose rules play
@@ -214,11 +238,19 @@ struct RemixArsenal {
   std::span<const std::string_view> held;  // the view models by slot, 1 first
 };
 
-inline constexpr RemixArsenal kRemixArsenals[] = {
-    {"q1", "q2", {kQ1AsQ2Weapons, kQ1AsQ2Armour, kQ1AsQ2Looks, "misc/w_pkup.wav"}, kQ1AsQ2Held},
-    // Quake III Arena's weapons alone: the armour and every other item stay Quake's own.
-    {"q1", "q3", {kQ1AsQ3Weapons, kQ1Armour}, kQ1AsQ3Held},
-};
+inline constexpr std::array<RemixArsenal, remix_rows(1, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, false)>
+    kRemixArsenals{
+#if SE_REMIX_Q1_Q2
+        RemixArsenal{"q1",
+                     "q2",
+                     {kQ1AsQ2Weapons, kQ1AsQ2Armour, kQ1AsQ2Looks, "misc/w_pkup.wav"},
+                     kQ1AsQ2Held},
+#endif
+#if SE_REMIX_Q1_Q3
+        // Quake III Arena's weapons alone: the armour and every other item stay Quake's own.
+        RemixArsenal{"q1", "q3", {kQ1AsQ3Weapons, kQ1Armour}, kQ1AsQ3Held},
+#endif
+    };
 
 // The arsenal `played`'s rules wear with `items`'s things, or null (the same game, or no row).
 constexpr const RemixArsenal* remix_arsenal(std::string_view played, std::string_view items) {
@@ -265,6 +297,7 @@ inline constexpr float kArtifact = 24 - kQ2Lift;
 // and sound like, the pickups' sounds. The weapons in the hand are not renamed: Quake's own eight
 // are fired whole (q2/server/q2_quake_arms.hpp), their models and sounds their own. The map's
 // set pieces are Quake's where Quake has one: the exploding box, the bodies a map lays down.
+#if SE_REMIX_Q1_Q2
 inline constexpr Look kQ2AsQ1[] = {
     // On the floor.
     {"models/weapons/g_shotg/tris.md2", "progs/g_shot.mdl", 0, {0, 0, kOnFloor}},
@@ -312,6 +345,7 @@ inline constexpr Look kQ2AsQ1[] = {
     {"items/l_health.wav", "items/health1.wav"},
     {"items/m_health.wav", "items/r_item2.wav"},
 };
+#endif  // SE_REMIX_Q1_Q2
 
 struct RemixLooks {
   std::string_view played;  // the content profile id whose rules play
@@ -319,7 +353,11 @@ struct RemixLooks {
   std::span<const Look> looks;
 };
 
-inline constexpr RemixLooks kRemixLooks[] = {{"q2", "q1", kQ2AsQ1}};
+inline constexpr std::array<RemixLooks, remix_rows(1, SE_REMIX_Q1_Q2, false, false)> kRemixLooks{
+#if SE_REMIX_Q1_Q2
+    RemixLooks{"q2", "q1", kQ2AsQ1},
+#endif
+};
 
 // The renames `played`'s rules wear with `items`'s things, or null (the same game, or no row).
 constexpr const RemixLooks* remix_looks(std::string_view played, std::string_view items) {
@@ -338,7 +376,17 @@ struct RemixArms {
   std::string_view played;  // the content profile id whose rules play
   std::string_view items;   // the content profile id whose weapons they fire
 };
-inline constexpr RemixArms kRemixArms[] = {{"q2", "q3"}, {"q3", "q1"}, {"q3", "q2"}};
+inline constexpr std::array<RemixArms, remix_rows(2, false, false, SE_REMIX_Q2_Q3) +
+                                           remix_rows(1, false, SE_REMIX_Q1_Q3, false)>
+    kRemixArms{
+#if SE_REMIX_Q2_Q3
+        RemixArms{"q2", "q3"},
+        RemixArms{"q3", "q2"},
+#endif
+#if SE_REMIX_Q1_Q3
+        RemixArms{"q3", "q1"},
+#endif
+    };
 
 // The weapons `played`'s rules fire as `items`'s with no renames, or null.
 constexpr const RemixArms* remix_arms(std::string_view played, std::string_view items) {
@@ -380,9 +428,11 @@ struct RemixFigure {
   std::string_view file;  // "": players/<folder>/tris.*
 };
 
-inline constexpr RemixFigure kRemixFigures[] = {
-    {"q1", "q2", "male", ""},
-    {"q2", "q1", "q1", "progs/player.mdl"},
+inline constexpr std::array<RemixFigure, remix_rows(2, SE_REMIX_Q1_Q2, false, false)> kRemixFigures{
+#if SE_REMIX_Q1_Q2
+    RemixFigure{"q1", "q2", "male", ""},
+    RemixFigure{"q2", "q1", "q1", "progs/player.mdl"},
+#endif
 };
 
 // The figure `played`'s players wear as `models`'s, or null (the same game, or no row).
@@ -407,23 +457,38 @@ struct RemixPhysics {
   std::span<const std::string_view> lines;
 };
 
+#if SE_REMIX_Q1_Q2
 inline constexpr std::string_view kQ1PhysicsAsQ2[] = {
     "sv_maxspeed 300", "sv_friction 6",      "pm_airaccel 1",    "pm_airwish 0",
     "pm_landpause 1",  "sv_waterfriction 1", "pm_swimscale 0.5", "pm_waterjump 350",
     "pm_collision 2",  "set sv_falldamage 1"};
+inline constexpr std::string_view kQ2PhysicsAsQ1[] = {"set sv_physics \"q1\""};
+#endif
+#if SE_REMIX_Q1_Q3
 inline constexpr std::string_view kQ1PhysicsAsQ3[] = {
     "sv_maxspeed 320",    "sv_friction 6",        "pm_airaccel 1",    "pm_airwish 0",
     "sv_waterfriction 1", "sv_wateraccelerate 4", "pm_swimscale 0.5", "pm_waterjump 350",
     "pm_collision 3",     "set sv_falldamage 1"};
-inline constexpr std::string_view kQ2PhysicsAsQ1[] = {"set sv_physics \"q1\""};
-inline constexpr std::string_view kQ2PhysicsAsQ3[] = {"set sv_physics \"q3\""};
 inline constexpr std::string_view kQ3PhysicsAsQ1[] = {"set sv_physics \"q1\""};
+#endif
+#if SE_REMIX_Q2_Q3
+inline constexpr std::string_view kQ2PhysicsAsQ3[] = {"set sv_physics \"q3\""};
 inline constexpr std::string_view kQ3PhysicsAsQ2[] = {"set sv_physics \"q2\""};
+#endif
 
-inline constexpr RemixPhysics kRemixPhysics[] = {
-    {"q1", "q2", kQ1PhysicsAsQ2}, {"q1", "q3", kQ1PhysicsAsQ3}, {"q2", "q1", kQ2PhysicsAsQ1},
-    {"q2", "q3", kQ2PhysicsAsQ3}, {"q3", "q1", kQ3PhysicsAsQ1}, {"q3", "q2", kQ3PhysicsAsQ2},
-};
+inline constexpr std::array<RemixPhysics,
+                            remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3)>
+    kRemixPhysics{
+#if SE_REMIX_Q1_Q2
+        RemixPhysics{"q1", "q2", kQ1PhysicsAsQ2}, RemixPhysics{"q2", "q1", kQ2PhysicsAsQ1},
+#endif
+#if SE_REMIX_Q1_Q3
+        RemixPhysics{"q1", "q3", kQ1PhysicsAsQ3}, RemixPhysics{"q3", "q1", kQ3PhysicsAsQ1},
+#endif
+#if SE_REMIX_Q2_Q3
+        RemixPhysics{"q2", "q3", kQ2PhysicsAsQ3}, RemixPhysics{"q3", "q2", kQ3PhysicsAsQ2},
+#endif
+    };
 
 // The game a physics id names, as a player reads it ("" for none).
 constexpr std::string_view physics_game(std::string_view id) {
@@ -441,37 +506,59 @@ constexpr const RemixPhysics* remix_physics(std::string_view played, std::string
 // Quake's ground and air as Quake II's move takes them (`sv_physics q1`): its
 // running speed, its friction, its air steered by the strafing rule in every mode, and no landing
 // pause, so a hop chains on the landing; and Quake's collision set under the body (number 1).
+#if SE_BUILT_Q2
 using MoveFeel = ge::classic::Q2Feel;
+#if SE_REMIX_Q1_Q2
 inline constexpr MoveFeel kQ1Feel{320, 4, 10, false, 0.7f, 4, 310, false, true, 1};
+#endif
 // Quake III Arena's as Quake II's move takes them (`sv_physics q3`): a run of 320 on the same
 // friction, the air steered at 1 by the whole wish (the body's own rule with no air acceleration
 // set), no landing pause and no fixed lift for a held jump under water; and Quake III Arena's
 // collision set under the body (number 3).
+#if SE_REMIX_Q2_Q3
 inline constexpr MoveFeel kQ3FeelOnQ2{320, 6, 0, false, 0.5f, 1, 350, true, false, 3};
+#endif
 
 // The feel Quake II's move takes for `physics` (its `sv_physics`), or null: its own.
 constexpr const MoveFeel* q2_feel_as(std::string_view physics) {
+#if SE_REMIX_Q1_Q2
   if (physics == "q1") return &kQ1Feel;
+#endif
+#if SE_REMIX_Q2_Q3
   if (physics == "q3") return &kQ3FeelOnQ2;
+#endif
+  (void)physics;
   return nullptr;
 }
+#endif  // SE_BUILT_Q2
 
 // Quake's and Quake II's as Quake III Arena's move takes them (its `sv_physics`): the feel, the
 // running speed its players are given and the collision set under the body.
+#if SE_BUILT_Q3
 struct Q3Physics {
   ge::classic::Q3Feel feel;
   int32_t speed = 320;
   int collision = 0;  // shooter/collision_sets.hpp's number
 };
+#if SE_REMIX_Q1_Q3
 inline constexpr Q3Physics kQ1PhysicsOnQ3{
     {4, 100, 10, 10, 30, 0.7f, 4, 310, 10, true, 0, 0}, 320, 1};
+#endif
+#if SE_REMIX_Q2_Q3
 inline constexpr Q3Physics kQ2PhysicsOnQ3{
     {6, 100, 10, 1, 0, 0.5f, 1, 350, 10, true, 144, 200}, 300, 2};
+#endif
 constexpr const Q3Physics* q3_physics_as(std::string_view physics) {
+#if SE_REMIX_Q1_Q3
   if (physics == "q1") return &kQ1PhysicsOnQ3;
+#endif
+#if SE_REMIX_Q2_Q3
   if (physics == "q2") return &kQ2PhysicsOnQ3;
+#endif
+  (void)physics;
   return nullptr;
 }
+#endif  // SE_BUILT_Q3
 
 // A view model whose file holds every animation: the frame it rests on and its firing frames,
 // and the weapon of Quake II's it is (its hand's runs and its kick,
@@ -481,9 +568,12 @@ struct HeldFrames {
   int rest = 0;        // the first idle frame
   int fire_first = 0;  // the firing frames, both ends included
   int fire_last = 0;
+#if SE_BUILT_Q2
   ge::classic::Q2ArmId arm = ge::classic::Q2ArmId::blaster;
+#endif
 };
 
+#if SE_BUILT_Q2
 // Quake II's view models: up 0..a, firing a+1..f, idle from f+1.
 inline constexpr HeldFrames kHeldFrames[] = {
     {"models/weapons/v_blast/tris.md2", 9, 5, 8, ge::classic::Q2ArmId::blaster},
@@ -495,12 +585,16 @@ inline constexpr HeldFrames kHeldFrames[] = {
     {"models/weapons/v_rocket/tris.md2", 13, 5, 12, ge::classic::Q2ArmId::rocket_launcher},
     {"models/weapons/v_rail/tris.md2", 19, 4, 18, ge::classic::Q2ArmId::railgun},
 };
+#endif
 
 // The frames of the view model `model`, or null when its first frame is its rest and the rest its
-// shot (Quake's own).
+// shot (Quake's own, and every one in a build without Quake II).
 constexpr const HeldFrames* held_frames(std::string_view model) {
+#if SE_BUILT_Q2
   for (const HeldFrames& f : kHeldFrames)
     if (f.model == model) return &f;
+#endif
+  (void)model;
   return nullptr;
 }
 

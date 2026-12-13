@@ -213,11 +213,11 @@ set_source_files_properties(${SHOOTERS_EDGE_RULES_SOURCES} PROPERTIES COMPILE_OP
 add_library(shooters_edge_rules_campaign OBJECT ${SHOOTERS_EDGE_RULES_COMMON})
 target_compile_definitions(shooters_edge_rules_campaign PRIVATE SE_RULES_CAMPAIGN=1)
 target_include_directories(shooters_edge_rules_campaign PUBLIC ${PROJECT_SOURCE_DIR}/games)
-target_link_libraries(shooters_edge_rules_campaign PUBLIC ge_progs)
+target_link_libraries(shooters_edge_rules_campaign PUBLIC ge_progs ge_classic)
 add_library(shooters_edge_rules STATIC ${SHOOTERS_EDGE_RULES_SOURCES}
                                        $<TARGET_OBJECTS:shooters_edge_rules_campaign>)
 target_include_directories(shooters_edge_rules PUBLIC ${PROJECT_SOURCE_DIR}/games)
-target_link_libraries(shooters_edge_rules PUBLIC ge_progs)
+target_link_libraries(shooters_edge_rules PUBLIC ge_progs ge_classic)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_rules)
 # The rules evaluate both sides of every `and` and `or` (a call on the right runs whatever the
 # left gave: "asked either way: no short circuit" where it matters), written as `|` and `&` on
@@ -408,6 +408,11 @@ ge_add_mod(shooters_edge_rules_campaign_package NAME campaign VERSION 1.0.0
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_campaign.cpp
   INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits)
 target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES_CAMPAIGN=1)
+# The packages read the built games' defs as the built-in copy does: ge_classic's SE_BUILT_<ID>.
+foreach(package shooters_edge_rules_arena shooters_edge_rules_campaign_package)
+  target_compile_definitions(${package}
+    PRIVATE $<TARGET_PROPERTY:ge_classic,INTERFACE_COMPILE_DEFINITIONS>)
+endforeach()
 
 # Its client (client/): the listen server and its local player (listen.hpp), the search path over
 # a game folder's packs (files.hpp), the player's keys and mouse (controls.hpp) and what he sees of

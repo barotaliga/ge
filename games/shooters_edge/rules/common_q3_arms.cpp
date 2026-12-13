@@ -29,15 +29,18 @@
 
 #include "shooter/hit_rules.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q2/defs/q2_arm_strings.hpp"
-#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/rules/variant.hpp"
 #if defined(SE_RULES_CAMPAIGN)
 #include "shooters_edge/rules/campaign_q2.hpp"
 #endif
+#if SE_BUILT_Q3
+#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
+#endif
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
+
+#if SE_BUILT_Q3
 
 namespace {
 
@@ -45,9 +48,9 @@ namespace gc = ge::classic;
 namespace sh = ge::shooter;
 
 #if defined(SE_RULES_CAMPAIGN)
-constexpr int kQ3Base = kStringCount + kSqStringCount + gc::kQ2ArmStringCount;
+constexpr int kQ3Base = kStringCount + kSqStringCount + kQ2Strings;
 #else
-constexpr int kQ3Base = kStringCount + gc::kQ2ArmStringCount;
+constexpr int kQ3Base = kStringCount + kQ2Strings;
 #endif
 
 constexpr const sh::HitRules& kHits = sh::kQ3Hits;
@@ -410,5 +413,18 @@ void q3_grenade_touch(A& q) {
 
 // void() q3_missile_blast: a missile's time is up (a grenade's 2.5 s): its blast where it is.
 void q3_missile_blast(A& q) { burst(q, 0); }
+
+#else  // SE_BUILT_Q3
+
+// Quake III Arena is not in this build (SE_GAMES): no slot holds one of its weapons, so its hand
+// and missiles are never asked for; their calls do nothing.
+bool q3_weapon_frame(A& /*q*/) { return false; }
+void q3_weapon_precache(A& /*q*/) {}
+bool q3_obituary(A& /*q*/, int32_t /*targ*/, int32_t /*attacker*/) { return false; }
+void q3_missile_touch(A& /*q*/) {}
+void q3_grenade_touch(A& /*q*/) {}
+void q3_missile_blast(A& /*q*/) {}
+
+#endif  // SE_BUILT_Q3
 
 }  // namespace shooters_edge::server::rules::SE_RULES_NS

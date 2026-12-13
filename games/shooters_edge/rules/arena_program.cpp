@@ -11,13 +11,9 @@
 #include <cstddef>
 #include <iterator>
 
-#include "shooters_edge/q2/defs/q2_arm_strings.hpp"
-#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 #include "shooters_edge/rules/arena_decl.hpp"
 
 namespace shooters_edge::server {
-
-namespace gc = ge::classic;
 
 namespace {
 
@@ -35,11 +31,15 @@ constexpr const char* kOwnStrings[] = {SE_RULES_STRINGS(SE_X)};
 // The rules' strings, then Quake II's weapons' (q2_arm_strings.hpp) and Quake III Arena's
 // (q3_arm_strings.hpp).
 constexpr auto kStrings = [] {
-  std::array<const char*, ar::kStringCount + gc::kQ2ArmStringCount + gc::kQ3ArmStringCount> a{};
+  std::array<const char*, ar::kStringCount + rules::kQ2Strings + rules::kQ3Strings> a{};
   size_t n = 0;
   for (const char* s : kOwnStrings) a[n++] = s;
-  for (const char* s : gc::kQ2ArmStrings) a[n++] = s;
-  for (const char* s : gc::kQ3ArmStrings) a[n++] = s;
+#if SE_BUILT_Q2
+  for (const char* s : ge::classic::kQ2ArmStrings) a[n++] = s;
+#endif
+#if SE_BUILT_Q3
+  for (const char* s : ge::classic::kQ3ArmStrings) a[n++] = s;
+#endif
   return a;
 }();
 #define SE_X(name, qc_name) {qc_name, &run_rule<ar::A, &ar::name>, 0, nullptr},
