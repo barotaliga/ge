@@ -249,6 +249,7 @@ class Q3Things final : public WorldThings {
   // through, the explosions that push them, and the scratch a body's vertices are worked in.
   Ragdolls ragdolls_;
   bool limp_on_ = false;
+  Q3SharedFx shared_;  // what the shared effects light in place of ours this frame
   std::unique_ptr<ge::brush::BrushTracer> tracer_;
   const ge::brush::Map* tracer_map_ = nullptr;
   std::vector<LimpBlow> blows_;

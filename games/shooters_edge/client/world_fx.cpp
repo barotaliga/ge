@@ -395,6 +395,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
     }
   // The missiles where their models are drawn, so a trail and a glow ride the drawn rocket.
   missiles.assign(l.missiles.begin(), l.missiles.end());
+  if (l.game_fx->shots_enhanced_only && !s.on.trails) missiles.clear();  // its own trails
   if (l.clock.moves && s.on.lerp.moves)
     for (Missile& m : missiles)
       for (const Placed& p : out.models)
@@ -450,6 +451,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.game_fx.reset();
   }
   for (; s.explosions_seen < l.explosions.size(); s.explosions_seen++) {
+    if (l.game_fx->shots_enhanced_only && !s.on.explosions) continue;  // its own blasts
     const ge::camera::Vec3 at = engine_point(l.explosions[s.explosions_seen]);
     double p[3];
     put(at, p);

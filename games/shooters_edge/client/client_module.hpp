@@ -74,6 +74,7 @@ class GameScreen;
 struct ScreenSetup;
 struct GameCvarValues;
 struct DemoState;
+struct DemoFx;
 struct DemoModuleView;
 struct DemoViewAround;
 struct Q3Scene;
@@ -125,6 +126,9 @@ struct ClientModule {
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
   // What an entity of a recording it began flies as, by its effect bits; false: no missile.
   bool (*effects_missile)(int effects, Missile& m) = nullptr;
+  // A game whose frame comes sorted in its own scene (not in the shared entities and temporary
+  // entities): its shots in flight and its blasts added to the shared effects' (demo_fx.hpp).
+  void (*effects_frame)(const DemoState& s, DemoFx& fx) = nullptr;
   // A game library's entity's mark by its effect bits (its trail's mark, its spinning lights);
   // false: none.
   bool (*effects_mark)(int effects, Missile& m) = nullptr;

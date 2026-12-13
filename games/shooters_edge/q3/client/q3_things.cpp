@@ -150,6 +150,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
                    [&](size_t a, size_t b) { return key(a) < key(b); });
 
   // Every light before any mesh: a model is lit by all of the frame's.
+  shared_ = q3_shared_fx(f.picture);
   collect_lights(*scene, order_);
   list_.lights = lights_;
   list_.fogs = f.map->fogs;
