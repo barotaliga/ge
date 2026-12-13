@@ -748,6 +748,14 @@ games fill the pools from their drawn water bodies in the lit looks (`world_extr
 `dress_extras`); a game that hands none gets straight paths, as before. Picture: `se-deaths
 --victim-at=1088,290,200` on e1m2, a knight over the pool's lamp at 1088,312,129.
 
+**Figures lit across the surface** (`engine/water/through.hpp`, the same crossing on the CPU, still
+surface): a figure is lit on the CPU, so `light_across` hands its moving lights the bent direction
+and the share through the pools, and the Quake games' figure light (`world_models.cpp`) then asks
+whether another figure stands in the way, along each half of the bent path, as an upright capsule
+with a soft edge. The map's lamps that throw figure shadows (dynamic ones and, under
+`r_fill_shadows 1`, the plain ones) darken the floor light a figure takes by the share the others
+hide. `r_figure_shadows 0` switches figures shadowing figures off; the classic look never has it.
+
 ## A classic map's pools (`kits/brush/app/bsp_liquids.hpp`, `bsp_views.hpp`)
 
 A classic map's water lies level in rooms, so its pools are drawn as rooms make them:

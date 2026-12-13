@@ -12,6 +12,7 @@
 #include "brush/srgb.hpp"
 
 #include <algorithm>
+
 #include <array>
 #include <cmath>
 
@@ -329,8 +330,110 @@ bool explosion_light(const double p[3], double age, Light* out) {
   return true;
 }
 
+namespace {
+
+// A figure's box as a vertical capsule: its middle's axis, as wide as the narrower side.
+struct Upright {
+  double a[3], b[3], r;
+};
+Upright upright_of(const ge::brush::app::CasterBox& box) {
+  const double cx = 0.5 * (box.lo[0] + box.hi[0]), cz = 0.5 * (box.lo[2] + box.hi[2]);
+  const double r = 0.5 * std::min(box.hi[0] - box.lo[0], box.hi[2] - box.lo[2]);
+  const double y0 = box.lo[1] + r, y1 = std::max(box.hi[1] - r, y0);
+  return {{cx, y0, cz}, {cx, y1, cz}, r};
+}
+
+bool holds(const ge::brush::app::CasterBox& box, const double p[3], double margin) {
+  for (int i = 0; i < 3; i++)
+    if (p[i] < box.lo[i] - margin || p[i] > box.hi[i] + margin) return false;
+  return true;
+}
+
+// The share of the light along the segment from `p` to `q` (a light `size` m across at `q`) that
+// passes capsule `c`: the segment's nearest point to the axis, softened over the penumbra the
+// light's size casts that far from `p` (the engine's capsule shadows' rule).
+double past_capsule(const Upright& c, const double p[3], const double q[3], double size) {
+  double d[3] = {q[0] - p[0], q[1] - p[1], q[2] - p[2]};
+  const double len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  if (len < 1e-6) return 1;
+  for (double& v : d) v /= len;
+  const double ab[3] = {c.b[0] - c.a[0], c.b[1] - c.a[1], c.b[2] - c.a[2]};
+  const double ap[3] = {c.a[0] - p[0], c.a[1] - p[1], c.a[2] - p[2]};
+  const double aa = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+  const double ad = ab[0] * d[0] + ab[1] * d[1] + ab[2] * d[2];
+  const double denom = aa - ad * ad;
+  double s = 0;
+  if (denom > 1e-12) {
+    const double apd = ap[0] * d[0] + ap[1] * d[1] + ap[2] * d[2];
+    const double apab = ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2];
+    s = std::clamp((ad * apd - apab) / denom, 0.0, 1.0);
+  }
+  double t = 0;
+  for (int i = 0; i < 3; i++) t += (c.a[i] + ab[i] * s - p[i]) * d[i];
+  t = std::clamp(t, 0.0, len);
+  if (aa > 1e-12) {
+    double back = 0;
+    for (int i = 0; i < 3; i++) back += (p[i] + d[i] * t - c.a[i]) * ab[i];
+    s = std::clamp(back / aa, 0.0, 1.0);
+  }
+  if (t <= 1e-3 || t >= len - 1e-3) return 1;
+  double miss2 = 0;
+  for (int i = 0; i < 3; i++) {
+    const double e = p[i] + d[i] * t - (c.a[i] + ab[i] * s);
+    miss2 += e * e;
+  }
+  const double miss = std::sqrt(miss2) - c.r;
+  const double w = std::max(size * t / len, 0.02) + 0.02 * t;
+  const double x = std::clamp((miss + w) / (2 * w), 0.0, 1.0);
+  return x * x * (3 - 2 * x);
+}
+
+}  // namespace
+
+double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const double lamp[3],
+                    const double p[3], const ge::water::Crossing& bent, double size) {
+  double seen = 1;
+  for (const ge::brush::app::CasterBox& box : figures) {
+    if (box.lamp || holds(box, p, 0.05) || holds(box, lamp, ge::brush::app::kLampMarginM)) continue;
+    const Upright c = upright_of(box);
+    if (!bent.crosses) {
+      seen *= past_capsule(c, p, lamp, size);
+    } else {
+      // The point's half to the crossing (the light's size as it seems from that far), then the
+      // lamp's half.
+      const double whole = std::max(bent.near + bent.far, 1e-6);
+      seen *= past_capsule(c, p, bent.at, size * bent.far / whole) *
+              past_capsule(c, bent.at, lamp, size);
+    }
+    if (seen <= 0) break;
+  }
+  return seen;
+}
+
+double lamps_hidden(const LightWay& way, const double p[3]) {
+  if (way.figures.empty()) return 0;
+  double full = 0, left = 0;
+  for (const ge::brush::app::GpuLight& lamp : way.lamps) {
+    if (lamp.info[2] > 0.5 || lamp.more[2] < 0.5)
+      continue;  // a moment's light, or one casting none
+    const double at[3] = {lamp.pos[0], lamp.pos[1], lamp.pos[2]};
+    const double d = std::sqrt((at[0] - p[0]) * (at[0] - p[0]) + (at[1] - p[1]) * (at[1] - p[1]) +
+                               (at[2] - p[2]) * (at[2] - p[2]));
+    const double reach = lamp.pos[3];
+    if (reach <= 0 || d >= reach) continue;
+    const double strength =
+        (0.2126 * lamp.colour[0] + 0.7152 * lamp.colour[1] + 0.0722 * lamp.colour[2]) *
+        (1 - d / reach);
+    if (strength <= 0) continue;
+    const ge::water::Crossing bent = ge::water::light_across(at, p, way.pools);
+    full += strength;
+    left += strength * figures_pass(way.figures, at, p, bent, std::max(double(lamp.more[1]), 0.05));
+  }
+  return full > 0 ? kLampShare * (1 - left / full) : 0;
+}
+
 void dynamic_light_at(std::span<const Light> lights, const double w[3], double strength,
-                      double rgb[3], double toward[3], int self) {
+                      double rgb[3], double toward[3], int self, const LightWay* way) {
   constexpr double kLevelLuxel = 128.0 / 255.0;  // a light's level of 1, in the probe's units
   const auto length = [](const double v[3]) {
     return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
@@ -343,7 +446,17 @@ void dynamic_light_at(std::span<const Light> lights, const double w[3], double s
     const double away[3] = {lamp.pos[0] - w[0], lamp.pos[1] - w[1], lamp.pos[2] - w[2]};
     const double far = length(away);
     if (lamp.radius <= 0 || far >= lamp.radius) continue;
-    const double gain = (1 - far / lamp.radius) * strength * lamp.boost * kLevelLuxel;
+    double gain = (1 - far / lamp.radius) * strength * lamp.boost * kLevelLuxel;
+    // Its way: bent across a pool's surface, darkened past the other figures.
+    double from[3] = {away[0], away[1], away[2]};
+    if (way != nullptr) {
+      const ge::water::Crossing bent = ge::water::light_across(lamp.pos, w, way->pools);
+      if (bent.crosses) {
+        gain *= bent.share;
+        for (int c = 0; c < 3; c++) from[c] = bent.from[c] * far;
+      }
+      if (!way->figures.empty()) gain *= figures_pass(way->figures, lamp.pos, w, bent, 0.1);
+    }
     double given = 0;
     for (int c = 0; c < 3; c++) {
       const double add = lamp.colour[c] * gain;
@@ -351,7 +464,7 @@ void dynamic_light_at(std::span<const Light> lights, const double w[3], double s
       given += add;
     }
     if (far > 1e-6)
-      for (int c = 0; c < 3; c++) pull[c] += away[c] / far * given;
+      for (int c = 0; c < 3; c++) pull[c] += from[c] / far * given;
   }
   if (const double size = length(pull); size > 1e-9)
     for (int c = 0; c < 3; c++) toward[c] = pull[c] / size;
