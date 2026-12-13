@@ -547,6 +547,36 @@ a line said by that name (`name: `, `(name): `, after a leading `[...] `), whoev
 `unignoretext` and `unignorenick` take one away (`all`: every one), and either alone lists them
 with the lines each dropped. They are kept until quit and need no roster.
 
+## Menu rows bound to the console
+
+A game's option pages are one table of rows (`engine/ui/menu_settings.hpp`, `ge::ui::SettingsMenu`,
+M106h1a) over the menu model. Each `SettingRow` names its page, id, words and kind, the name the
+console must know for it to be lit, and its route: nowhere, the client's settings (written at
+once as `<name> <value>`), the local server's (`sv <name> <value>`, held on the hosting page until
+`start`), or the hosting settings (written at `start`). The game wires `SettingsConsole` to its
+client console and, when one runs, its local server's, calls `refresh` when the menu opens and
+after the console changed something, and passes each frame's menu events to `handle`.
+
+- **Lit**: built, a game open if the row needs one, its needed name known as a setting or command
+  (a key row also needs its command's first word). Labels are always lit; back rows go dim in a
+  look without them, except on the pages in `keep_back_on`. A dim row is skipped by the focus and
+  lights by itself at the refresh after its name registers.
+- **Reading and writing**: toggles by a non-zero number, choices by equal numbers or equal words
+  ignoring case, sliders clamped (or shown reversed, as the percentage from the highest), an empty
+  value written as `""`. A bit row holds one bit (a toggle) or as many as its highest choice takes
+  of the number setting it needs, folded into a fresh read of that number. A mode list's choices
+  are its own then the words of `modes_from`, its setting the picked position.
+- **Key rows** show `???`, the key, or `<first> or <second>`, and a change asks the game to bind the
+  next key press (`SettingsOutcome::rebind`).
+- **Typed rows** read their setting when their page opens and while it is not on top, and write
+  `<name> "<words>"` (quotes taken out) on enter or on leaving the page when they changed. A
+  console field shows its words, two spaces and the value (`SET` for a set secret), cut to its
+  label column (`field_text`).
+- **Actions** run their line with each `{id}` replaced by that row's words on the page (text typed,
+  a choice's words, or its value when the table fixes them), each stripped to one console word;
+  nothing runs when a row is missing, dim, unpicked or empty. A `tab:<page>` row swaps the page on
+  top. `reset` puts back the default keys, then every client row's setting, then reads again.
+
 ## The drop-down console
 
 The backquote key (under the tilde) slides the console down from the top of the screen over the
