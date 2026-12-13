@@ -744,6 +744,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
             : static_cast<gr::ParticleShape>(f.picture->q2fx.part_shape + 1);
     f.particles.settings.additive = f.picture->q2fx.additive_parts;
     gr::prepare_particles(d, f.particles, dt, view, f.w, f.h);
+    // The cloud noise a classic load left to its bake: the fireballs and the modern look's passes
+    // read it, so a frame with either waits for it (the same texels whenever it is filled).
+    if (!f.skypass.cloud.filled && (p == 1 || !f.lit_puffs.empty() || !f.lit_flames.empty()))
+      gr::fill_cloud_noise(f.skypass.cloud, true);
     gr::prepare_explosions(d, f.explosions, f.lit_puffs, view, f.w, f.h, f.lit_flames);
     f.beam_draws.clear();
     for (const HeldBeam& b : fx.beams) {
