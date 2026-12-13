@@ -207,11 +207,11 @@ Made make_world(ge::gpu::Device& d, const cl::SearchPath& files, const cl::Loade
   m.picture = std::make_unique<shooters_edge::look::Picture>();
   m.con = std::make_unique<ge::console::Console>();
   m.picture->look = ask.quality == 0 ? "classic" : "modern";
-  if (ask.quality != 0) {
-    shooters_edge::look::add_picture_cvars(*m.con, *m.picture);
-    shooters_edge::menu::add_quality(*m.con);
-    m.con->execute("r_quality " + std::to_string(ask.quality));
-  }
+  // Every quality through the console, 0 too: it sets the look's own settings for the level (the
+  // classic light's), which a picture left at its defaults does not have.
+  shooters_edge::look::add_picture_cvars(*m.con, *m.picture);
+  shooters_edge::menu::add_quality(*m.con);
+  m.con->execute("r_quality " + std::to_string(ask.quality));
   if (ask.off != nullptr) m.picture->ce.*(ask.off->field) = false;
   m.world = cl::create_world_draw(d, files, map, w, h, wgpu::TextureFormat::RGBA8Unorm, *m.picture,
                                   {}, error, {}, cl::adapter_of(s.id));
