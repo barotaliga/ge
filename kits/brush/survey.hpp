@@ -53,9 +53,9 @@ char cell_char(Cell c);
 
 // THE MARCH: a walk from `from` along the unit `dir` (map units, z up), `step` units a pace, out to
 // `reach`: the first sky (Cell::sky) or wall (Cell::solid) it enters, Cell::empty when neither is
-// within reach. The 38 family keeps no sky leaves (its sky is a wall's face): there a wall entered
-// through a sky face (one marked in the leaf just left whose box, widened by a pace, holds the
-// point) is the sky.
+// within reach. The 38 and 46 families keep no sky leaves (their sky is a wall's face): there a
+// wall entered through a sky face (one marked in the leaf just left whose box, widened by a pace,
+// holds the point) is the sky.
 Cell march(const Map& map, const double from[3], const double dir[3], double reach, double step);
 
 struct LiquidBody {

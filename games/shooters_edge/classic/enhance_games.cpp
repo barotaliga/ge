@@ -72,7 +72,7 @@ constexpr GameReach kReach[] = {
     {"r_models_rounded", "WWUM", "q2: not checked yet; q3: md3s not rounded (M107f)"},
     {"r_viewmodel_light", "WWUW", "q2: not checked yet"},
     {"s_upscale", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
-    {"s_acoustics", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
+    {"s_acoustics", "WWUW", "q2: not checked yet"},
 };
 
 }  // namespace
