@@ -350,6 +350,10 @@ void classic_view_switches(WorldDraw& f, ba::MaterialView& eye) {
   eye.no_cull = on.no_cull;
   eye.no_world = !on.draw_world;
   eye.no_curves = on.no_curves;
+  eye.show_tris = on.show_tris;
+  eye.show_normals = on.show_normals;
+  eye.measure_overdraw = on.measure_overdraw;
+  eye.show_images = on.show_images;
   if (!on.lock_vis) {
     f.sight_held = false;
   } else {
@@ -368,6 +372,19 @@ void classic_view_switches(WorldDraw& f, ba::MaterialView& eye) {
   f.said_cluster = leaf.cluster;
   f.said_area = leaf.area;
   f.note = "cluster:" + std::to_string(leaf.cluster) + "  area:" + std::to_string(leaf.area);
+}
+
+// r_measureOverdraw's line, once a second while it is on.
+void say_overdraw(WorldDraw& f, double now_s) {
+  if (!f.picture->q3fx.measure_overdraw) {
+    f.overdraw_said_s = -1;
+    return;
+  }
+  if (f.overdraw_said_s >= 0 && now_s - f.overdraw_said_s < 1 && now_s >= f.overdraw_said_s) return;
+  f.overdraw_said_s = now_s;
+  char line[64];
+  std::snprintf(line, sizeof line, "%.2f overdraw", materials_stats(*f.materials).overdraw);
+  f.note = line;
 }
 
 // A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
@@ -390,6 +407,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
   classic_view_switches(f, eye);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
+  say_overdraw(f, view.time_s);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);
   if (gr::XrayDepth depth; fx.xray != nullptr && materials_classic_depth(*f.materials, depth)) {

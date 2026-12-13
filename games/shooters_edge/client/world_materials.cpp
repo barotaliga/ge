@@ -654,6 +654,8 @@ MaterialsStats materials_stats(const WorldMaterials& w) {
   s.looked_through = w.looks_through;
   s.things = w.things_meshes;
   s.things_lights = w.things_lights;
+  s.line_ends = draw.lines.count;
+  s.overdraw = draw.overdraw;
   return s;
 }
 

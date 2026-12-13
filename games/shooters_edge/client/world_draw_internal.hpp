@@ -97,7 +97,8 @@ struct WorldDraw {
   float sight_kept[3] = {};
   bool sight_held = false;
   int32_t said_cluster = -2, said_area = -2;
-  mutable std::string note;  // said by after_world_frame
+  double overdraw_said_s = -1;  // r_measureOverdraw's last line, view seconds (-1 none)
+  mutable std::string note;     // said by after_world_frame
   ba::Scene scene;
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
