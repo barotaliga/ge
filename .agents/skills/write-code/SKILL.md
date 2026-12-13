@@ -104,6 +104,8 @@ files alone. When a search misses, add the word you tried to the right file's `g
 
 ## Design
 
+- **The right rung first.** Before a new file or function, run the `layering` skill's checklist:
+  the lowest rung whose every user takes it unchanged; mechanism, meaning and look split.
 - **Data first.** POD structs, explicit arrays, free functions. No inheritance, no
   virtuals on hot paths, no singletons and no hidden globals. Module state, when
   there must be some, sits in one `.cpp` and its header says so.

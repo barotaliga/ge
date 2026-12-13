@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_shells_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -14,6 +15,8 @@
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/world_things.hpp"
+#include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {
 
@@ -216,6 +219,58 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
   fire_held(f, hand, s.on.muzzles, now_s, fx);
   held_cases(s.cases, f, hand, s.on.shells, t);
   if (heard != nullptr) hear_fx(fx, *heard, most);
+}
+
+void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
+                   const ge::render::FrameView& view, bool on, FxFrame& out) {
+  if (h.game != &game) {  // another game loaded: its own guns' looks
+    h = {};
+    h.game = &game;
+    if (std::string why;
+        !game.own_hand_fires.empty() && !load_held_fire(h.fire, &why, game.own_hand_fires)) {
+      h.fire.looks.clear();  // a row that does not read: no fire, the game's own flash stays off
+    }
+  }
+  if (h.fire.looks.empty()) return;
+  ge::camera::Pose eye;
+  eye.eye = {view.eye[0], view.eye[1], view.eye[2]};
+  eye.yaw = view.heading;
+  eye.pitch = view.pitch;
+  eye.roll = view.roll;
+  eye.fov_y = view.fov_y;
+  // A shot seen young (a gun fires at most every tenth of a second): one seen older than that is
+  // a shot already gone when the muzzle came into view, so it throws nothing.
+  constexpr int32_t kNewShotMs = 100;
+  const bool fresh = muzzle.held && muzzle.shot != 0 && muzzle.shot != h.last_shot &&
+                     muzzle.fired_ms >= 0 && muzzle.fired_ms < kNewShotMs;
+  if (muzzle.held && muzzle.shot != 0) h.last_shot = muzzle.shot;
+  if (muzzle.held) {  // drawn for the eye of a frame ago: held in that eye's frame
+    double at[3];
+    ge::brush::to_engine(muzzle.at, at);
+    const float dir[3] = {muzzle.dir[0], muzzle.dir[2], muzzle.dir[1]};  // a direction: no scale
+    const float up[3] = {muzzle.up[0], muzzle.up[2], muzzle.up[1]};
+    const ge::camera::Pose& then = h.drawn ? h.drew_with : eye;
+    ge::viewmodel::world_to_view(then, at, h.at);
+    ge::viewmodel::world_to_view_dir(then, dir, h.dir);
+    ge::viewmodel::world_to_view_dir(then, up, h.up);
+  }
+  h.drew_with = eye;
+  h.drawn = true;
+  ge::render::MuzzlePose pose;
+  ge::viewmodel::view_to_world(eye, h.at, pose.at);
+  const float* along[2] = {h.dir, h.up};
+  double* to[2] = {pose.dir, pose.up};
+  for (int n = 0; n < 2; ++n) {
+    const float tip[3] = {h.at[0] + along[n][0], h.at[1] + along[n][1], h.at[2] + along[n][2]};
+    double end[3];
+    ge::viewmodel::view_to_world(eye, tip, end);
+    for (int k = 0; k < 3; ++k) to[n][k] = end[k] - pose.at[k];
+  }
+  const auto w = static_cast<size_t>(muzzle.weapon);
+  const ge::render::MuzzleLook* look =
+      on && muzzle.held && w < h.fire.looks.size() ? &h.fire.looks[w] : nullptr;
+  effects::step_muzzle(h.fire.shots, look, fresh, pose, view.time_s, &out.births, &out.puffs,
+                       &out.flames);
 }
 
 }  // namespace shooters_edge::client

@@ -451,6 +451,10 @@ bool world_wants_figures(const WorldDraw& f) {
   return f.materials && materials_stood_in(*f.materials);
 }
 
+ThingsMuzzle world_own_muzzle(const WorldDraw* w) {
+  return w != nullptr && w->materials ? materials_own_muzzle(*w->materials) : ThingsMuzzle{};
+}
+
 void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
                 const shooters_edge::view::HandFrame* held, double dt,
                 const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
@@ -644,12 +648,18 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
         ba::set_light_style(f.bsp, static_cast<int>(k), fx.light_styles[k]);
     ba::set_areas(f.bsp,
                   f.from_above ? std::span<const uint8_t>() : std::span<const uint8_t>(fx.areas));
-    // The moving models' shadows (M54): every model near the eye and the player himself.
-    const bool self = fx.has_self && (!f.picture || f.picture->draw_entities);
-    shadow_casters(f.models, drawn, self ? &fx.self : nullptr, view, f.casters, f.caster_boxes);
-    // A 46 map's game draws its own figures (world_things.hpp): theirs join.
-    if (f.materials && (!f.picture || f.picture->draw_entities))
-      materials_casters(*f.materials, view.eye, kCasterReachM, f.casters, f.caster_boxes);
+    // The moving models' shadows (M54): every model near the eye and the player himself. Only
+    // the modern look (and its rays) reads them: the classic look casts no figure's shadow, so its
+    // frame skips building every nearby figure's triangles.
+    f.casters.clear();
+    f.caster_boxes.clear();
+    if (o.mode != ba::Mode::classic || o.raytrace > 0) {
+      const bool self = fx.has_self && (!f.picture || f.picture->draw_entities);
+      shadow_casters(f.models, drawn, self ? &fx.self : nullptr, view, f.casters, f.caster_boxes);
+      // A 46 map's game draws its own figures (world_things.hpp): theirs join.
+      if (f.materials && (!f.picture || f.picture->draw_entities))
+        materials_casters(*f.materials, view.eye, kCasterReachM, f.casters, f.caster_boxes);
+    }
     ba::set_shadow_casters(f.bsp, f.casters, f.caster_boxes);
     place_brushes(f.models, fx.models, view.time_s, f.movers);
     ba::set_movers(f.bsp, f.movers);
