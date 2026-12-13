@@ -907,5 +907,5 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | sp.cmd.postgame | `postgame <numbers>` | sent by the rules at a single-player match's end: opens the end page with the match's numbers | done | sent only to the player on the server's own machine (q3/net/q3_serve.cpp), read by the client (q3/client/q3_demo_play.cpp) and opened as `menu_own` (q3_report_line in q3/net/q3_remote.cpp, menu/own_screen.hpp) |
 | sp.cmd.ui-cache | `ui_cache` | loads every menu picture ahead | not-taken | our design: no meaning in our program (a loading aid of the original's menus) |
 | sp.cmd.ui-cinematics | `ui_cinematics` | opens CINEMATICS | done | `ui_cinematics` opens CINEMATICS (`q3/client/q3_cvars.cpp`) |
-| sp.cmd.ui-teamorders | `ui_teamOrders` | opens TEAM ORDERS | missing | rank 3: no such command |
+| sp.cmd.ui-teamorders | `ui_teamOrders` | opens TEAM ORDERS | done | q3_cvars.cpp: ui_teamOrders opens TEAM ORDERS (pushmenu orders) in a team game the player plays in, nothing otherwise (tests/shooters_edge_q3_game_screen_test.cpp) |
 | sp.cmd.ui-cdkey | `ui_cdkey` | opens CD KEY | not-taken | our design: no CD key |

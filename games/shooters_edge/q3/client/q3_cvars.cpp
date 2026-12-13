@@ -200,6 +200,17 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
         "pushmenu single");
   order("ui_cinematics", "ui_cinematics: Opens CINEMATICS, the game's films.",
         "pushmenu cinematics");
+  // TEAM ORDERS, from a key bound to it: only in a team game the player is playing in (watching,
+  // or in a game without teams, the key does nothing).
+  if (!c.has_command("ui_teamOrders"))
+    c.add_command(
+        "ui_teamOrders", "ui_teamOrders: Opens TEAM ORDERS in a team game.",
+        [](con::Console& k, const con::Args&) {
+          const hud::Q3Roster& roster = hud::q3_roster();
+          constexpr int kTeamGame = 3, kWatching = 3;
+          if (roster.game_type < kTeamGame || hud::q3_roster_own_team(roster) == kWatching) return;
+          k.insert("pushmenu orders");
+        });
   order("iamacheater", "iamacheater: Opens every single-player level at the first skill.",
         "menu_own iamacheater");
   order("iamamonkey", "iamamonkey: Gives you a hundred of every single-player medal.",
