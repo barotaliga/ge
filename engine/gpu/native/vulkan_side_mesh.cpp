@@ -58,7 +58,7 @@ VulkanSide::BufferId VulkanSide::make_buffer(std::span<const uint8_t> bytes, std
   VkBufferCreateInfo bc{};
   bc.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
   bc.size = b.size;
-  bc.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+  bc.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
   // With a compute queue apart, both queues use the buffer without handing it over.
   const uint32_t families[2] = {m.family, m.compute_family};
   bc.sharingMode = m.async ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE;
@@ -250,7 +250,8 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
                            std::span<const BufferId> buffers, std::span<const uint8_t> push) {
   Impl& m = *impl_;
   Image* im = m.get(id);
-  if (im == nullptr || im->handed_over || pipeline == 0 || pipeline > m.pipelines.size()) {
+  if (im == nullptr || im->handed_over || im->hdr || pipeline == 0 ||
+      pipeline > m.pipelines.size()) {
     *why = "That image or pipeline is not the side path's.";
     return false;
   }

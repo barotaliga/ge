@@ -117,6 +117,19 @@ void add_gpustats(console::Console& con, GpuWatch& w) {
   con.set_command_related("gpustats", "gpudebug profile framestats");
 }
 
+std::string shown_line(const gpu::Device::Shown& s) {
+  if (s.format.empty()) return "shown: no window surface yet";
+  std::string l = "shown: " + s.format + (s.format == "RGBA16Float" ? " (HDR)" : " (SDR)");
+  if (s.sdr_white > 0) {
+    char b[96];
+    std::snprintf(b, sizeof b, ", SDR white %.2f, headroom %.2f", s.sdr_white, s.headroom);
+    l += b;
+  } else if (s.format == "RGBA16Float") {
+    l += ", the post pass draws SDR into it (vid_hdr off)";
+  }
+  return l;
+}
+
 void add_gpu_features(console::Console& con, const gpu::Device* device) {
   con.add_command("gpu_features",
                   "gpu_features: Lists the modern GPU features (HDR, upscaling, bindless, low "
@@ -128,6 +141,7 @@ void add_gpu_features(console::Console& con, const gpu::Device* device) {
                     }
                     for (const std::string& l : gpu::modern_lines(gpu::modern_inputs(*device)))
                       c.print("gpu_features: " + l);
+                    c.print("gpu_features: " + shown_line(device->shown));
                   });
   con.set_command_related("gpu_features", "gpustats gpudebug");
 }
