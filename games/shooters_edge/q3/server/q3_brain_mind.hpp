@@ -307,6 +307,8 @@ struct Q3Brains {
   ge::shooter::Vec3f teleport_spot;
   bool rocket_jumps = true;                 // bot_rocketjump
   bool no_chat = false, fast_chat = false;  // bot_nochat, bot_fastchat
+  bool challenge = false;                   // bot_challenge: smooth turns, an accurate snap
+  bool foresee_doors = true;                // bot_predictobstacles
   Q3BrainArms arms = q3_brain_arms();
   std::vector<Q3ArmKnown> known;  // by weapon number
   // Inventory slots the item list does not name, from the bot folder's inventory header.
@@ -544,6 +546,9 @@ void q3_brain_keep_near(Q3Brains& br, Q3Mind& m, int32_t mate);
 void q3_brain_task_line(Q3Brains& br, Q3Mind& m, std::string& kind, std::string& word);
 // Its line for `bot_report` (q3_brain_report.cpp): `l\<L when it leads>\c\<carried>\a\<task>`.
 std::string q3_brain_report_line(Q3Brains& br, const Q3Mind& m);
+
+// The view turned toward its ideal for `seconds`: over-reacting, or gliding with `bot_challenge`.
+void q3_brain_turn_view(Q3Brains& br, Q3Mind& m, float seconds);
 // A task begun by an order of `asker` (remembered when `remember`), or of its own choosing.
 void q3_brain_set_task(Q3Brains& br, Q3Mind& m, Q3Task task, int32_t asker, bool ordered,
                        float seconds);

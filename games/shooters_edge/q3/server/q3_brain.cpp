@@ -239,6 +239,10 @@ void lend(Q3Brains& br, const Q3Server& s) {
   q3_bot_setting_set(b.settings, "maxclients", clients);
   q3_bot_setting_set(b.settings, "maxentities", std::to_string(gc::kQ3MaxEntities));
   q3_bot_setting_set(b.settings, "g_gametype", std::to_string(s.game.set.game_type));
+  // bot_reloadcharacters, as the library is set up: each bot's character, weights and chat read
+  // afresh rather than shared.
+  const ge::console::Cvar* fresh = q3_settings_of(s).find("bot_reloadcharacters");
+  q3_bot_setting_set(b.settings, "bot_reloadcharacters", fresh != nullptr ? fresh->value : "0");
   br.lent = true;
 }
 
@@ -620,14 +624,29 @@ void ease_axis(float& view, float& ideal, float& speed, const TurnFeel& f) {
   speed *= kDamping * (1 - f.factor);
 }
 
+// `bot_challenge`'s turn: the view glides toward its ideal at a speed that slows as the gap
+// closes, never past it.
+void glide_axis(float& view, float ideal, const TurnFeel& f) {
+  ideal = angle_mod(ideal);
+  view = angle_mod(view);
+  const float gap = -turn_between(ideal, view);  // the way to the ideal
+  const float step = std::min(std::abs(gap) * f.factor, f.most);
+  view = angle_mod(view + std::clamp(gap, -step, step));
+}
+
 // Signed pitch: looking up is negative, never past half a turn.
 float signed_pitch(float pitch) { return pitch > 180 ? pitch - 360 : pitch; }
 
 void turn_view(Q3Brains& br, Q3Mind& m, float seconds) {
   m.ideal.x = signed_pitch(m.ideal.x);
   const TurnFeel feel = turn_feel(br, m, seconds);
-  ease_axis(m.view.y, m.ideal.y, m.turn_speed.y, feel);
-  ease_axis(m.view.x, m.ideal.x, m.turn_speed.x, feel);
+  if (br.challenge) {
+    glide_axis(m.view.y, m.ideal.y, feel);
+    glide_axis(m.view.x, m.ideal.x, feel);
+  } else {
+    ease_axis(m.view.y, m.ideal.y, m.turn_speed.y, feel);
+    ease_axis(m.view.x, m.ideal.x, m.turn_speed.x, feel);
+  }
   m.view.x = signed_pitch(m.view.x);
 }
 
@@ -679,6 +698,8 @@ sh::MoveCmd command_of(Q3Mind& m, Q3BotHands& h, int msec) {
 }
 
 }  // namespace
+
+void q3_brain_turn_view(Q3Brains& br, Q3Mind& m, float seconds) { turn_view(br, m, seconds); }
 
 // SHARED CALLS.
 
@@ -847,6 +868,10 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   const ge::console::Cvar* fast = q3_settings_of(s).find("bot_fastchat");
   br.no_chat = quiet != nullptr && quiet->number != 0;
   br.fast_chat = fast != nullptr && fast->number != 0;
+  const ge::console::Cvar* hard = q3_settings_of(s).find("bot_challenge");
+  const ge::console::Cvar* doors = q3_settings_of(s).find("bot_predictobstacles");
+  br.challenge = hard != nullptr && hard->number != 0;
+  br.foresee_doors = doors == nullptr || doors->number != 0;
   const int32_t every = think_ms(s);
   if (br.frame_ms != s.time_ms) {  // the first bot this frame begins the library's
     const int32_t elapsed = br.frame_ms < 0 ? every : s.time_ms - br.frame_ms;

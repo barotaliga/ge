@@ -56,6 +56,27 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
          .help = "Whether the game's own bots blast jump, on their way and in a fight.",
          .values = "0: never; 1: when they hold what it takes (the default)",
          .related = "bot_thinktime"});
+  c.add({.name = "bot_challenge",
+         .fallback = "0",
+         .flags = con::kServer,
+         .help = "Whether the game's own bots turn smoothly instead of over-reacting, and an "
+                 "accurate one locks its view on an enemy it has seen for a second.",
+         .values = "0: off (the default); 1: harder bots",
+         .related = "bot_thinktime"});
+  c.add({.name = "bot_predictobstacles",
+         .fallback = "1",
+         .flags = con::kServer,
+         .help = "Whether the game's own bots look ahead along their way for a door or lift to "
+                 "open before they reach it.",
+         .values = "1: they look ahead (the default); 0: they open it when they meet it",
+         .related = "bot_thinktime"});
+  c.add({.name = "bot_reloadcharacters",
+         .fallback = "0",
+         .flags = con::kServer,
+         .help = "Whether each of the game's own bots reads its character, weights and chat "
+                 "files afresh instead of sharing those already read, from the next match.",
+         .values = "0: shared (the default); 1: read for each bot",
+         .related = "addbot"});
   c.add({.name = "bot_pause",
          .fallback = "0",
          .flags = con::kServer | con::kCheat,

@@ -158,7 +158,7 @@ bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
   constexpr size_t kDelayQueue = 16;
   const int delay = w.size() > 3 ? std::atoi(w[3].c_str()) : 0;
   if (delay > 0 && q.arena_bots.size() >= kDelayQueue)
-    q.game.console.emplace_back("^3Unable to delay spawn");
+    q.game.printed += "^3Unable to delay spawn\n";
   if (delay > 0 && q.arena_bots.size() < kDelayQueue) {
     std::string words = w[0] + " " + w[1];
     for (size_t i = 2; i < w.size(); i++) words += " " + (i == 3 ? std::string("0") : w[i]);

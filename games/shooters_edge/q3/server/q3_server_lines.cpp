@@ -210,7 +210,7 @@ void tell_lists(Q3Server& s) {
   for (std::string& line :
        q3_lists_said(s.opt.read, s.opt.list, bots != nullptr ? std::string_view(bots->value) : "",
                      arenas != nullptr ? std::string_view(arenas->value) : ""))
-    s.game.console.push_back(std::move(line));
+    s.game.printed += line + "\n";
 }
 
 sh::WorldShot shot_of(int32_t weapon) {

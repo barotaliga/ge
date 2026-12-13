@@ -334,14 +334,14 @@ TEST(addbot_with_a_delay_joins_when_it_is_due) {
   CHECK(!call.later);  // no delay: seated at once
   // Sixteen wait at most: the seventeenth is seated at once, and the console says so.
   sv::Q3Server& s = *sv::q3_of(h->rules);
-  s.game.console.clear();
+  s.game.printed.clear();
   for (int n = 0; n < 16; n++) {
     CHECK(bt::bot_seats_call(h->rules, "gull 4 free 5000", call, error));
     CHECK(call.later);
   }
   CHECK(bt::bot_seats_call(h->rules, "gull 4 free 5000", call, error));
   CHECK(!call.later);
-  CHECK(s.game.console.size() == size_t{1} && s.game.console[0] == "^3Unable to delay spawn");
+  CHECK_MSG(s.game.printed == "^3Unable to delay spawn\n", s.game.printed);
 }
 
 // A level's start reads the bots' and arenas' lists and says how many it found; a full server
@@ -349,7 +349,7 @@ TEST(addbot_with_a_delay_joins_when_it_is_due) {
 TEST(the_lists_read_are_counted_and_a_full_server_turns_a_bot_away) {
   const std::unique_ptr<Hall> h = started(false);
   sv::Q3Server& s = *sv::q3_of(h->rules);
-  const std::vector<std::string> said = s.game.console;
+  const std::vector<std::string> said = s.console;  // the server's console, as the rules print
   const auto has = [&said](const std::string& line) {
     return std::find(said.begin(), said.end(), line) != said.end();
   };

@@ -268,6 +268,33 @@ TEST(a_bots_report_line_says_what_it_is_doing) {
   CHECK(sv::q3_brain_report_line(br, m).ends_with("\\a\\attacking the enemy base"));
 }
 
+// The view's turn: over-reacting, it swings past where it means to look; with `bot_challenge` it
+// glides there, slowing, never past.
+TEST(a_challenging_bot_turns_smoothly_and_never_past_its_aim) {
+  for (const bool challenge : {false, true}) {
+    std::unique_ptr<Armed> a = armed();
+    sv::Q3Brains& br = a->br;
+    sv::Q3Mind& m = a->m;
+    br.challenge = challenge;
+    m.enemy = -1;
+    m.view = {0, 0, 0};
+    m.ideal = {0, 90, 0};
+    m.turn_speed = {0, 0, 0};
+    float most = 0, last = 0;
+    bool steady = true;
+    for (int step = 0; step < 100; step++) {
+      sv::q3_brain_turn_view(br, m, 0.1f);
+      const float yaw = m.view.y > 180 ? m.view.y - 360 : m.view.y;
+      steady = steady && yaw >= last - 0.001f;
+      last = yaw;
+      most = std::max(most, yaw);
+    }
+    CHECK_MSG(std::abs(last - 90) < 1, std::to_string(last));
+    if (challenge) CHECK_MSG(steady && most <= 90.001f, std::to_string(most));
+    if (!challenge) CHECK_MSG(most > 90.5f, std::to_string(most));
+  }
+}
+
 // A button is shot with the first loaded weapon in the rows' opening order, a mine with the first
 // loaded in their clearing order; none loaded: none.
 TEST(a_button_or_a_mine_is_shot_with_the_first_loaded_weapon_in_order) {
@@ -466,14 +493,20 @@ TEST(the_bots_settings_are_there_to_type) {
   sv::MapSpec spec;
   sv::RulesRunner r = hall_rules(spec);
   sv::Q3Server& s = *sv::q3_of(r);
-  for (const char* name : {"bot_thinktime", "bot_pause", "bot_report", "bot_rocketjump"}) {
+  for (const char* name : {"bot_thinktime", "bot_pause", "bot_report"}) {
     const ge::console::Cvar* c = s.cvars.find(name);
-    CHECK_MSG(c != nullptr, name);
-    if (c == nullptr) continue;
-    const bool cheat = (c->flags & ge::console::kCheat) != 0;
-    CHECK_MSG(cheat == (std::string_view(name) != "bot_rocketjump"), name);
+    CHECK_MSG(c != nullptr && (c->flags & ge::console::kCheat) != 0, name);
+  }
+  for (const char* name :
+       {"bot_rocketjump", "bot_challenge", "bot_predictobstacles", "bot_reloadcharacters"}) {
+    const ge::console::Cvar* c = s.cvars.find(name);
+    CHECK_MSG(c != nullptr && (c->flags & ge::console::kCheat) == 0, name);
   }
   CHECK(s.cvars.find("bot_thinktime")->number == 100);
+  CHECK(s.cvars.find("bot_predictobstacles")->number == 1);
+  r.console("bot_challenge 1");
+  CHECK_MSG(sv::q3_settings_of(s).find("bot_challenge")->number == 1,
+            sv::q3_settings_of(s).find("bot_challenge")->value);
 }
 
 }  // namespace
