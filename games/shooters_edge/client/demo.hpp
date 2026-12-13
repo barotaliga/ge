@@ -77,7 +77,9 @@
 #include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/net/voice_out.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_move.hpp"
+#endif
 #include "vfs/partial.hpp"
 #include "vfs/unpack.hpp"
 
@@ -674,12 +676,14 @@ struct Demo {
   // Off a live connection to our server that agreed it (the game's svc 124, after a frame): each
   // other player's state as Quake II's move holds it, the milliseconds since the server last ran
   // his move, and that move (q2/net/q2_net_server.hpp); each message replaces the list and counts.
+#if SE_BUILT_Q2
   struct OtherMove {
     int slot = 0, msec = 0;
     ge::classic::Q2State state;
     ge::classic::Q2Cmd cmd;
   };
   std::vector<OtherMove> other_moves;
+#endif
   int64_t other_moves_read = 0;
   // The newest of the player's moves through the node our server of Quake II has run, as its last
   // frame said (svc 117): the classic packet's sequence it rode. `moved_told` once one came.
@@ -700,7 +704,9 @@ struct Demo {
   // The feel our server of Quake II runs every move on (svc 122), when it told one; the
   // stock move's (with the server's stated air acceleration) until then.
   bool feel_told = false;
+#if SE_BUILT_Q2
   ge::classic::Q2Feel feel;
+#endif
   // The weapons the player holds (a bit by Quake II's weapon row, in two words) and his ammunition
   // of each kind (shells, bullets, grenades, rockets, cells, slugs from 1, then the mission packs'
   // kinds) our server of Quake II last told (svc 118), when it told them: the weapon prediction's
