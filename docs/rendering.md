@@ -2172,7 +2172,7 @@ hard to tell from full size by eye; what each scale costs on a real GPU waits fo
 (any other value at the nearest of them by ratio, `render_step`): whole ratios only, so every
 drawn pixel covers a whole square of the window's (2x2, 4x4). The HUD is drawn after, at the
 window's size. The picture reaches the window through TAA-U's resolve, before the bloom and
-post, in one of three ways (`r_scale_smooth`):
+post, in one of five ways (`r_scale_smooth`):
 
 - **Crisp squares** (0, the default): `TaaSettings::blocks`. Each window pixel takes the drawn
   pixel it lies in, as it is: no jitter, no history, no filter. The cheapest upscale, and the
@@ -2196,8 +2196,14 @@ post, in one of three ways (`r_scale_smooth`):
   fading by 0.85 a frame and broken where the depth says the surface changed; and the new frame's
   share scaled by the nearest sample's weight. A still settles in a few frames like TAA-U's, and
   the fine detail it keeps measured 15 to 21 % above TAA-U's on Quake's e1m1 at half size.
+- **Rebuilt by MetalFX** (4, M105f): on Apple's GPUs, the jittered frame handed to MetalFX's
+  temporal scaler in the resolve's place (`render/metalfx.hpp`): the inputs packed in the frame's
+  encoder, that encoder submitted, the scale run on the Metal side device, and the rest of the
+  frame (bloom, post, the 2D) in a second encoder reading `metalfx_output`. The side device and its
+  pack are made at the load wherever it can run; where it cannot (no Metal, no temporal scaler,
+  sizes refused) the console says why once and 4 runs as 3.
 
-The resolve's pipeline is made at the load, so all four settings change live (the targets are made
+The resolve's pipeline is made at the load, so all five settings change live (the targets are made
 again for r_scale; the history starts over for r_scale_smooth). A view that moves more than 3 m
 between two frames (a teleport, a respawn, a demo's jump) is a cut: the history starts over
 (`client/world_draw.cpp`). At r_scale 1 neither runs and the picture is the same, byte for byte.
