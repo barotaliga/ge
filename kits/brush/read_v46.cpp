@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 
 #include "brush/patch_mesh.hpp"
@@ -507,7 +508,9 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
     }
     m.clusters = clusters;
     m.row_bytes = uint32_t(row);
-    m.pvs.assign(vis.begin() + 8, vis.begin() + 8 + int64_t(clusters) * row);
+    // Checked above to fit the lump, so the count fits the iterator's difference type.
+    const auto bytes = static_cast<std::ptrdiff_t>(size_t(clusters) * size_t(row));
+    m.pvs.assign(vis.begin() + 8, vis.begin() + 8 + bytes);
   }
 
   if (!detail::count_of(L[kLeafs], 48, f, &n, err)) return false;

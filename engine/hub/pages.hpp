@@ -33,6 +33,8 @@
 
 namespace ge::hub {
 
+struct RelayDemos;  // relay_demos.hpp
+
 class Stills;  // stills.hpp
 
 constexpr int kPageRefreshS = 5;
@@ -51,6 +53,8 @@ struct Site {
   // The hub starts its own TV node on another relay's broadcast (relays.hpp): a card whose server
   // names one gets a Watch to /relay/<server>.
   bool relays = false;
+  // The relays' recordings (relay_demos.hpp; null: none listed): the Demos page's own section.
+  const RelayDemos* relay_demos = nullptr;
 };
 
 // Any GET the hub answers: the API under /v1, the archive's paths, a page, the stylesheet, or a

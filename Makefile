@@ -142,22 +142,40 @@ build\:web:
 # linked beside them from HUB_PAKS (folders of .pak and .pk3 files; one game's, since the packs
 # are searched as one game folder): the Watch and Demo pages then draw the match in the page and
 # the Play page plays a map there. HUB_WEB=0 skips the web build.
+# It also builds the TV node the hub starts on a community relay's match (setv, hub_relays) and,
+# with HUB_FORWARD=1 (the default), runs a forward beside the hub for as long as it runs (sefwd on
+# 27800, pages on 4433 and 4434, listed on the hub's master, any destination), so every server
+# card, this machine's and the community's, shows Play here. HUB_FORWARD=0 leaves it out (then
+# make run:forward is the one that reaches only this machine's servers).
 # make run:hub HUB_CFG=~/my-hub.cfg ARGS=--http=8080 runs another.
 HUB_CFG ?= games/shooters_edge/hub/hub.cfg
 HUB_WEB ?= 1
+HUB_FORWARD ?= 1
 HUB_PAKS ?= $(if $(QUAKE_DIR),$(QUAKE_DIR)/id1)
+# Game folders whose loose files (the community's maps in qw/maps, which its servers and its
+# relays' recordings play) the hub takes over the packs: linked beside the viewer by their names
+# (the hub mounts folders beside the packs once M102's engine half lands).
+HUB_GAME_DIRS ?= $(if $(QUAKE_DIR),$(wildcard $(QUAKE_DIR)/qw))
 HUB_VIEWER := build/$(RUN_PRESET)/hub-viewer
+HUB_FORWARD_ARGS := --port=27800 --open --webtransport=4433 --websocket=4434 --master=$(HUB_MASTER)
 run\:hub:
-	@$(MAKE) --no-print-directory build:hub $(if $(filter 1,$(HUB_WEB)),build:web)
+	@$(MAKE) --no-print-directory build:hub build:tv $(if $(filter 1,$(HUB_FORWARD)),build:forward) \
+	  $(if $(filter 1,$(HUB_WEB)),build:web)
 	@if [ "$(HUB_WEB)" = 1 ]; then \
 	  mkdir -p $(HUB_VIEWER) && find $(HUB_VIEWER) -maxdepth 1 -type l -delete && \
 	  for f in $(abspath build/web/shooters_edge_viewer)/*; do ln -s "$$f" $(HUB_VIEWER)/; done && \
 	  for d in $(HUB_PAKS); do for f in "$$d"/*.pak "$$d"/*.PAK "$$d"/*.pk3; do \
 	    if [ -f "$$f" ]; then ln -sf "$$(cd "$$(dirname "$$f")" && pwd)/$$(basename "$$f")" $(HUB_VIEWER)/; fi; \
 	  done; done; \
-	  [ -n "$(HUB_PAKS)" ] || echo "make run:hub: no game packs beside the viewer, so demos and maps have nothing to draw; next: HUB_PAKS=<folder holding pak0.pak>, or QUAKE_DIR=<folder holding id1>"; \
+	  for d in $(HUB_GAME_DIRS); do if [ -d "$$d" ]; then ln -sfn "$$(cd "$$d" && pwd)" $(HUB_VIEWER)/; fi; done; \
+	  [ -n "$$(find -L $(HUB_VIEWER) -maxdepth 1 -type f \( -iname '*.pak' -o -iname '*.pk3' \) | head -1)" ] || \
+	    echo "make run:hub: NO GAME PACKS beside the viewer (HUB_PAKS='$(HUB_PAKS)' holds no .pak or .pk3), so the Demos, Watch and Play pages have nothing to draw; next: HUB_PAKS=<folder holding pak0.pak>, or QUAKE_DIR=<folder holding id1>" >&2; \
 	fi
-	cd build/$(RUN_PRESET) && ./sehub --cfg=$(abspath $(HUB_CFG)) \
+	cd build/$(RUN_PRESET) && \
+	  $(if $(filter 1,$(HUB_FORWARD)),{ ./sefwd $(HUB_FORWARD_ARGS) > forward.log 2>&1 & fwd=$$!; \
+	    trap 'kill $$fwd 2>/dev/null' EXIT INT TERM; \
+	    echo "make run:hub: a forward for Play here (sefwd, pid $$fwd, log build/$(RUN_PRESET)/forward.log)"; } &&) \
+	  ./sehub --cfg=$(abspath $(HUB_CFG)) \
 	  $(if $(filter 1,$(HUB_WEB)),--viewer=$(abspath $(HUB_VIEWER))) $(ARGS)
 
 run\:%:

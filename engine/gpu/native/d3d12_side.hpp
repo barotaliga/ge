@@ -18,6 +18,7 @@
 // ge:summary Native Direct3D 12 device beside Dawn: textures it draws, shared with Dawn's frame
 // ge:keywords gpu native-side-path d3d12 direct3d-12 dxgi-shared-handle shared-fence d3d12_side
 // ge:keywords shared-texture-memory mesh-shaders variable-rate-shading give_back windows
+// ge:keywords shading-rate-image rate_tile make_rate_image d3dcompiler hlsl
 // ge:skill gpu
 // ge:test tests/gpu_d3d12_side_test.cpp
 #pragma once
@@ -25,6 +26,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gpu/device.hpp"
@@ -59,6 +61,32 @@ class D3D12Side {
 
   // The texture's pixels read back on the side path (RGBA8, row after row).
   bool read_back(ImageId image, std::vector<uint8_t>* rgba, std::string* why);
+
+  // DRAWS (M105l): a pipeline from HLSL source with `vs_main` and `ps_main` and no inputs or
+  // resources (the vertices from SV_VertexID), compiled at run time by the system's shader
+  // compiler (d3dcompiler_47.dll, shader model 5.1) into an RGBA8 triangle-list pipeline. 0 with
+  // `why` when the source does not compile.
+  using PipelineId = uint32_t;
+  PipelineId pipeline(std::string_view hlsl, std::string* why);
+
+  // SHADING RATES: a whole draw shaded once every 1, 2 or 4 pixels a side (tier 1,
+  // `caps().vrs_draw`), or each tile of `rate_tile()` pixels of the screen at its own rate from a
+  // rate image (tier 2, `caps().vrs_image`), which then overrides the draw's.
+  using RateImageId = uint32_t;
+  uint32_t rate_tile() const;  // 0 without tier 2
+  // A rate image for a `width` x `height` screen: `sides` holds one side (1, 2 or 4) a tile, row
+  // after row, ceil(width / tile) x ceil(height / tile) of them. 0 with `why` without tier 2.
+  RateImageId make_rate_image(uint32_t width, uint32_t height, const std::vector<uint8_t>& sides,
+                              std::string* why);
+  struct Rate {
+    uint32_t side = 1;      // the draw's: 1, 2 or 4 pixels a side
+    RateImageId image = 0;  // 0: none
+  };
+
+  // Clear the image to `clear_rgba`, draw `vertices` vertices of `pipeline` over it at `rate`,
+  // and wait. A rate the GPU lacks is refused with `why`, never drawn at full rate unasked.
+  bool draw(ImageId image, PipelineId pipeline, uint32_t vertices, const float clear_rgba[4],
+            const Rate& rate, std::string* why);
 
   // The texture handed to Dawn: a Dawn texture over the same memory (opened at the first share,
   // the same texture after), access begun behind the side path's last fence value. A null texture
