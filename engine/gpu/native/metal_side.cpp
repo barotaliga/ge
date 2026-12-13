@@ -158,7 +158,7 @@ MetalSide::ImageId MetalSide::make_image(uint32_t width, uint32_t height, std::s
   // Written by a pass, a scaler's output (shader write) or read by one.
   td->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead |
                MTL::TextureUsageShaderWrite);
-  td->setStorageMode(kSurfaceStorage);
+  td->setStorageMode(metal::kSurfaceStorage);
   im.texture = NS::TransferPtr(m.device->newTexture(td, im.surface, 0));
   if (!im.texture) {
     CFRelease(im.surface);
