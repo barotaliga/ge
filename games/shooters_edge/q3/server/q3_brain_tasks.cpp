@@ -511,6 +511,7 @@ void q3_brain_set_task(Q3Brains& br, Q3Mind& m, Q3Task task, int32_t asker, bool
   m.task.ordered = ordered;
   m.task.until = now + seconds;
   m.task.order_at = ordered ? now : 0;
+  q3_brain_pick_detour(br, m);
 }
 
 bool q3_brain_last_order(Q3Brains& br, Q3Mind& m) {
@@ -533,6 +534,7 @@ void q3_brain_team_goals(Q3Brains& br, Q3Mind& m, bool retreat) {
     if (q3_brain_carrying_flag(m)) {
       if (m.task.task != Q3Task::rush_base) {
         own_task(br, m, Q3Task::rush_base, kRushBaseFor);
+        q3_brain_skip_detour_unless_at_base(br, m);
         q3_brain_voice(br, m, -1, "ihaveflag", false);
       } else if (m.task.rush_away_until > now_of(br)) {
         const int32_t side = q3_brain_side(br, m);
@@ -574,16 +576,17 @@ Q3TaskGoal q3_brain_task_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& 
         break;
     }
   }
-  if (q3_brain_arena_game(br)) return q3_brain_arena_task_goal(br, m, goal);
+  if (q3_brain_arena_game(br))
+    return q3_brain_detour(br, m, q3_brain_arena_task_goal(br, m, goal), goal);
   if (!q3_brain_flag_game(br)) return Q3TaskGoal::items;
   switch (m.task.task) {
     case Q3Task::get_flag:
-      return get_flag(br, m, goal);
+      return q3_brain_detour(br, m, get_flag(br, m, goal), goal);
     case Q3Task::rush_base:
-      if (m.task.rush_away_until < now) return rush_base(br, m, goal);
+      if (m.task.rush_away_until < now) return q3_brain_detour(br, m, rush_base(br, m, goal), goal);
       break;
     case Q3Task::return_flag:
-      return return_flag(br, m, goal);
+      return q3_brain_detour(br, m, return_flag(br, m, goal), goal);
     default:
       break;
   }

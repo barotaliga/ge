@@ -22,6 +22,7 @@
 #include "core/prng.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
+#include "shooters_edge/q3/server/q3_aas_detours.hpp"
 #include "shooters_edge/q3/server/q3_bot_chat.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_mod_bots.hpp"
@@ -167,6 +168,7 @@ struct Q3Waypoint {
 struct Q3TaskState {
   Q3Task task = Q3Task::none;
   Q3BotGoal goal;          // the place, the item or the team mate's last spot
+  Q3BotGoal detour;        // a spot on the way to the enemy's base first (area 0: none)
   int32_t mate = -1;       // the team mate helped, kept near, or who asked for the camping
   int32_t asker = -1;      // who decided on it (the bot itself, for its own choices)
   bool ordered = false;    // a team mate's order, not its own choice
@@ -179,6 +181,7 @@ struct Q3TaskState {
   float rush_away_until = 0;             // home without its flag there: walking about till then
   float base_away_until = 0;             // attacking a base, harvesting: off the spot till then
   float keep_from = 0;                   // the distance kept to an accompanied mate
+  float detour_reached_at = 0;           // when it came to its detour's spot (0: not yet)
   // Patrolling: the stops in order, the one walked to, round in a loop or back and forth (and
   // which way it walks now).
   std::vector<Q3Waypoint> patrol;
@@ -350,7 +353,8 @@ struct Q3Brains {
   uint32_t chat_context = 0, reply_context = 0, reply_match = 0;
   int32_t team_subtype = 0, speaker_variable = 0, message_variable = 0;
   bool chat_known = false;
-  int32_t sp_skill = 2;  // g_spSkill: who says it would rather attack or defend
+  uint32_t detours_map = 0;  // the map start the detour spots were found at (0: not yet)
+  int32_t sp_skill = 2;      // g_spSkill: who says it would rather attack or defend
   // The team chat's numbers from the same headers (q3_brain_team.cpp; empty: no team chat), the
   // players who said they will not lead, and what each player told its leader it likes doing
   // (by client, kept with its name: 1 defending, 2 attacking).
@@ -361,7 +365,8 @@ struct Q3Brains {
   Q3Crusher crusher;
   uint32_t traps_map = 0;  // the map start the trap floors were looked for at (0: not yet)
   std::vector<Q3TrapFloor> traps;
-  uint32_t trap_shuts = 0;  // times a trap floor's areas were shut
+  std::array<std::vector<Q3Detour>, 2> detours;  // by side: spots on the way to its base
+  uint32_t trap_shuts = 0;                       // times a trap floor's areas were shut
   std::array<std::pair<std::string, int32_t>, gc::kQ3MaxClients> likes{};
   std::array<std::unique_ptr<Q3Mind>, gc::kQ3MaxClients> minds;
   ge::core::Rng rng = ge::core::make_rng(0x0b7a1);
@@ -562,6 +567,12 @@ int32_t q3_brain_one_flag_carrier(const Q3Brains& br, const Q3Mind& m);
 // ("<sound only> <speaker> <colour> <id>"); the wish to attack or defend when it takes up a held
 // item or a persistent power.
 bool q3_brain_voices(const Q3Brains& br);
+// Team Arena's detours (q3_brain_detours.cpp): a spot picked before the enemy's base as a task
+// toward it starts; dropped when a capture-the-flag carrier took the flag away from the enemy's
+// base; the task's goal turned to the spot while it is not reached yet.
+void q3_brain_pick_detour(Q3Brains& br, Q3Mind& m);
+void q3_brain_skip_detour_unless_at_base(Q3Brains& br, Q3Mind& m);
+Q3TaskGoal q3_brain_detour(Q3Brains& br, Q3Mind& m, Q3TaskGoal toward, Q3BotGoal& goal);
 void q3_brain_voice(Q3Brains& br, const Q3Mind& m, int32_t to, std::string_view id, bool only);
 void q3_brain_voice_line(Q3Brains& br, const Q3Mind& m, std::string_view kind, int32_t say_to,
                          int32_t to);
