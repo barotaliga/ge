@@ -204,19 +204,22 @@ std::string info_of(const BotCall& c, std::string_view key) {
   return {};
 }
 
-// A mind for the bot when the bot folder and the map's bot map allow one; else none, and the
-// shared bots play it.
-std::unique_ptr<BotBrain> brain(const server::RulesRunner& rules, int slot, const BotCall& c) {
+// The bot's own mind, made from its character at the skill asked for. A bot that cannot have one
+// (no character named, no bot map for the map, its files unreadable) is turned away, as the game
+// turns away a bot it cannot set up: the reason is told in red and the seat stays free. A set
+// with no bot folder to read at all (not a full game) has the shared bots play its seats.
+std::unique_ptr<BotBrain> brain(const server::RulesRunner& rules, int slot, const BotCall& c,
+                                std::string& refused) {
   server::Q3Server& q = *server::q3_of(rules);
   const std::string character = info_of(c, "characterfile");
-  if (character.empty()) return nullptr;
   const float skill = std::strtof(info_of(c, "skill").c_str(), nullptr);
   std::string why;
-  if (!server::q3_brain_seat(q, slot, character, skill > 0 ? skill : 4.0f, why)) {
-    q.game.printed += "The bot " + c.name + " plays without its own mind: " + why + ".\n";
-    return nullptr;
-  }
-  return std::make_unique<OwnMind>(server::q3_brains_of(q), slot);
+  if (server::q3_brain_seat(q, slot, character, skill > 0 ? skill : 4.0f, why))
+    return std::make_unique<OwnMind>(server::q3_brains_of(q), slot);
+  if (server::q3_brain_folder_missing(q)) return nullptr;
+  if (character.empty()) why = "it names no character file";
+  refused = "^1Fatal: couldn't set up " + c.name + ": " + why + ".";
+  return nullptr;
 }
 
 // THE BOTS AS GUESTS IN ANOTHER GAME'S MATCH (classic remix's `cr_bots q3`, q3_guest.hpp): one
