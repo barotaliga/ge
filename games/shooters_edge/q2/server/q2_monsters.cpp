@@ -140,8 +140,12 @@ void think(Q2Server& s, Q2Monster& m) {
     const float to = yaw_to(m.last_sight - e.origin);
     turn(e, k, to);
     m.ideal_yaw = to;
+#if SE_BUILT_Q1
     const float step_len =
         q1_mind::runs(k.model) ? q1_mind::kScragSlide : gz_slide_step(s, m, k.run * kStep);
+#else
+    const float step_len = gz_slide_step(s, m, k.run * kStep);
+#endif
     for (int tries = 0; tries < 2; tries++) {
       const sh::Vec3f side = forward_of(to + (m.slide_left ? 90.0f : -90.0f)) * step_len;
       if (step(s, m, side)) return;
