@@ -419,7 +419,7 @@ The common layer's own settings a player or a config can touch.
 | key.alt-enter | `ALT-ENTER` | Switches between full screen and a window, saying `Switching to fullscreen rendering` or `Switching to windowed rendering` | done | `engine/platform/window_cvars.cpp` |
 | key.unbound | `<key> is unbound, use controls menu to set.` | Said when a key numbered 200 and up (JOY16 on, AUX1 on) with no bind is pressed in the game | done | of ours the pad's hat, as AUX1..AUX4 (`q3_unbound_line` over the console's unbound-key hook; games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | key.button-args | (a `+command` bound to a key) | The key's number and the press's time are passed along, so two keys on one button release right and a short tap counts for its true length | missing | rank 3: verify: a button held by two keys stays down until both are up, and a tap shorter than a frame moves by its length |
-| key.demo-any | (any key while a demo or film plays) | Ends it and opens the menu | missing | rank 3: verify: which keys end a playing demo (`games/shooters_edge/client/demo_playback.cpp`) |
+| key.demo-any | (any key while a demo or film plays) | Ends it and opens the menu | not-taken | Niclas 12-13: our play-bar keys stay (pause, seek, speed); Escape opens the menu |
 
 ## File system settings and commands
 
@@ -668,7 +668,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | demo.play.ext | `.dm_66`, `.dm_67`, `.dm_68` | With no extension each protocol's is tried in turn; a name with one is opened as named | done | `games/shooters_edge/q3/client/q3_demo_dm68.hpp` (docs/goals/M74g.md plays a pack's `.dm_66`) |
 | demo.play.packs | (demos inside packs) | A demo is read through the search path, so one inside a pack plays | done | `games/shooters_edge/client/demo_playback.cpp` (docs/goals/M74g.md) |
 | demo.play.end | (the demo's end) | The client disconnects and runs `nextdemo` | done | the window leaves the recording and runs `nextdemo` (`games/shooters_edge/client/team_chat.cpp` `demo_event`) |
-| demo.play.key | (a key during a demo) | Any key or the first mouse button ends it and opens the menu | missing | rank 3: verify with `key.demo-any` |
+| demo.play.key | (a key during a demo) | Any key or the first mouse button ends it and opens the menu | not-taken | Niclas 12-13: our play-bar keys stay, as key.demo-any |
 | demo.timedemo | `timedemo 1` | The demo plays every frame once, as fast as it can, and prints frames, seconds and frames a second | done | `games/shooters_edge/client/demo_playback.cpp` (`timedemo 1`, then `demo x`), the report from `games/shooters_edge/client/timedemo.cpp` |
 | demo.freeze | `cl_freezeDemo 1` | Holds the demo on its frame | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `cl_freezeDemo 1` holds the demo through our `demo_pause` (the `cvar.cl_freezedemo` row) |
 | demo.avi | `cl_avidemo <fps>` | Steps the demo at that rate and writes a screenshot every frame | not-taken | our design (Niclas 2026-12-12): as cl_avidemo |

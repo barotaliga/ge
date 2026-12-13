@@ -287,9 +287,8 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
     }
   }
   if (!quit) scroll_rows(page, l, kRowTop * l.scale + l.y);
-  const bool slots = page.id == "load" || page.id == "save";
-  if (const ui::Image* plaque = art.find("qplaque"); plaque != nullptr && !slots)
-    l.label_left = 16 + art.width_of(*plaque);  // the plaque at x 16, the labels from its edge
+  if (art.pages != nullptr && art.pages->label_left != nullptr)
+    l.label_left = art.pages->label_left(art, page.id);
   return l;
 }
 

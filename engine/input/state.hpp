@@ -49,11 +49,15 @@ inline constexpr int kMaxText = 64;       // code points typed in one frame
 struct Queue {
   std::vector<Event> events;
   std::vector<DeviceInfo> plugged;
+  // The backend's clock (the events' `t_ns`) when the frame was read; 0: not known. With it an
+  // event's age is `read_ns - t_ns`, so its time can be put on another clock (the console's).
+  uint64_t read_ns = 0;
 
   void reserve(size_t events_n) { events.reserve(events_n); }
   void clear() {
     events.clear();
     plugged.clear();
+    read_ns = 0;
   }
   void push(const Event& e) { events.push_back(e); }
   void plug(uint64_t t_ns, const DeviceInfo& info);

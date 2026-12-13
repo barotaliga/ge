@@ -45,8 +45,9 @@ struct ClassicLayout {
   float scale = 1;     // screen px a classic pixel
   float x = 0, y = 0;  // the 320 x 200 screen's top left, px (classic 0, 0)
   bool strip = false;  // the page is drawn as the pack's strip of rows
-  // Where a row's label may start at the furthest left (classic px): right of the plaque when the
-  // page draws it, so a label never runs onto it; 0 with no plaque.
+  // Where a row's label may start at the furthest left (classic px): right of what the game's look
+  // draws down the left (Quake's plaque: `ClassicPages::label_left`), so a label never runs onto
+  // it; 0 with nothing there.
   float label_left = 0;
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not drawn
   // A strip page's rows, index for index with the items: the strip's band the row shows (its
@@ -226,6 +227,9 @@ struct ClassicPages {
   ge::ui::Rect (*figure)(const ClassicArt& art, const ClassicPageFrame& frame) = nullptr;
   // The page's plaque and title drawn in the game's own places (`classic_title`); may be null.
   void (*title)(const ClassicPen& pen, const ClassicTitle& title) = nullptr;
+  // Where a settings page's labels may start at the furthest left (`ClassicLayout::label_left`):
+  // right of what the title hook draws down the left; may be null (0: no such edge).
+  float (*label_left)(const ClassicArt& art, std::string_view page) = nullptr;
 };
 
 }  // namespace shooters_edge::menu

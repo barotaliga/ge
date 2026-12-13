@@ -65,7 +65,16 @@ std::optional<console::EditKey> edit_key(uint16_t usage);
 // line), other control characters dropped.
 std::string paste_line(std::string_view text);
 
-// Feed `queue`'s keyboard and text events, in order, to `c`'s binds and `view`'s input line.
+// THE EVENT'S OWN TIME on the console's clock (`console::steady_now_ns`), for `Console::key`'s
+// `at_ns`: now less the event's age in its queue (`read_ns - t_ns`). 0 (the console's "now") when
+// the queue does not say when it was read. A game that presses binds for other buttons (the
+// mouse's) passes this too, so a tap shorter than a frame keeps its length. `now_ns` (default: the
+// clock read here) is the console clock's reading at `read_ns`: pass one reading for a frame's
+// events so the gaps between them are exactly the events' own.
+int64_t console_time(const input::Queue& queue, const input::Event& e, int64_t now_ns = 0);
+
+// Feed `queue`'s keyboard and text events, in order, to `c`'s binds and `view`'s input line, each
+// key's edges at the key's own time (`console_time`).
 void feed_console(console::Console& c, console::ConsoleView& view, const input::Queue& queue,
                   ConsoleKeys& keys);
 

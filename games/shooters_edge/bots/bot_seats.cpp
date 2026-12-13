@@ -326,7 +326,14 @@ int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& 
     m->call.name = "bot" + std::to_string(b.named + 1);
     numbered = true;
   }
-  if (own != nullptr && own->brain != nullptr) m->brain = own->brain(rules, slot, m->call);
+  if (own != nullptr && own->brain != nullptr) {
+    std::string refused;
+    m->brain = own->brain(rules, slot, m->call, refused);
+    if (!m->brain && !refused.empty()) {  // its game turns away a bot without its own mind
+      error = refused;
+      return -1;
+    }
+  }
   if (!m->brain && guest != nullptr)
     m->brain = guest->guest(rules, slot, m->call, match_arsenal(rules), b.guest_files);
   if (!m->brain && !ensure_nav(b, rules, map, error)) return -1;

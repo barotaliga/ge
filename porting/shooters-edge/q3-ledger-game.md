@@ -519,7 +519,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | msg.rename | print to all: `<old name>^7 renamed to <name>` | a name changed | done | games/shooters_edge/q3/server/q3_players.cpp |
 | msg.refuse.banned | connect refused: `You are banned from this server.` | a filtered address | done | games/shooters_edge/q3/server/q3_players.cpp |
 | msg.refuse.password | connect refused: `Invalid password` | a wrong password | done | games/shooters_edge/q3/server/q3_players.cpp |
-| msg.refuse.bot | connect refused: `BotConnectfailed` | a bot that could not be set up | missing | rank 3: no bots (`bots.all`) |
+| msg.refuse.bot | connect refused: `BotConnectfailed` | a bot that could not be set up | done | a Quake III bot that cannot get its own mind is refused with "Fatal: couldn't set up <name>: <why>." in red and is not added (`games/shooters_edge/q3/bots/q3_module.cpp`) |
 | msg.drop.inactive | drop: `Dropped due to inactivity` | the idle player put out | done | games/shooters_edge/q3/server/q3_turn.cpp |
 | msg.inactive.warn | centre: `Ten seconds until inactivity drop!` | the warning before it | done | games/shooters_edge/q3/server/q3_turn.cpp |
 | msg.join.red | centre to all: `<name>^7 joined the red team.` | as quoted | done | games/shooters_edge/q3/server/q3_commands.cpp |
