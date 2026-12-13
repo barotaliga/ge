@@ -622,6 +622,9 @@ struct FxScene {
   std::vector<Returning> returning;
   ModelLerpClock clock;      // the listen server's clock for drawing places between its states
   std::vector<Body> bodies;  // the players: entity, place, alive
+  // Warps a game's own events began this frame (DemoFx::game_warps), beside those read off
+  // `bodies`.
+  std::vector<Warp> game_warps;
   std::function<Placed(int)> placed_of;  // a player as placed (empty Placed: not known)
   std::function<float(int)> health_of;   // an entity's health (a wound healed by a respawn)
   std::function<bool(int)> corpse_of;    // a dead body lying (its rules' deadflag): shots meet it

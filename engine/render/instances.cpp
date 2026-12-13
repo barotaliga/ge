@@ -711,6 +711,7 @@ void encode_instances(std::span<InstanceFamily* const> families, const InstanceP
     c.loadOp = wgpu::LoadOp::Load;
     c.storeOp = wgpu::StoreOp::Store;
   }
+  motion_ops(colours[1], targets);
   const wgpu::RenderPassDepthStencilAttachment depth = depth_load(targets, true);
   wgpu::RenderPassDescriptor desc{};
   desc.colorAttachmentCount = 2;
