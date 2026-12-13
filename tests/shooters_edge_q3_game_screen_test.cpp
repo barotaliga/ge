@@ -489,6 +489,31 @@ TEST(the_views_share_of_the_screen_is_the_games_own_setting) {
   CHECK(screen->view_size() == 30);
 }
 
+// `ui_teamOrders` opens TEAM ORDERS only in a team game the player plays in.
+TEST(the_team_orders_key_opens_the_page_only_in_a_team_game) {
+  ge::console::Console c;
+  std::vector<std::string> pushed;
+  c.add_command(
+      "pushmenu", "pushmenu <page>: a stand-in.",
+      [&pushed](ge::console::Console&, const ge::console::Args& a) { pushed.push_back(a[1]); });
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  hud::Q3Roster& roster = hud::q3_roster();
+  roster = {};
+  roster.game_type = 0;  // a free for all
+  c.execute("ui_teamOrders");
+  CHECK(pushed.empty());
+  roster.game_type = 4;  // capture the flag, the player watching
+  roster.own_slot = 0;
+  roster.players = {{.name = "Me", .slot = 0, .team = 3, .bot_skill = 0}};
+  c.execute("ui_teamOrders");
+  CHECK(pushed.empty());
+  roster.players[0].team = 1;  // on red
+  c.execute("ui_teamOrders");
+  CHECK(pushed == std::vector<std::string>({"orders"}));
+  roster = {};
+}
+
 TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
   ge::console::Console c;
   const auto nothing = [](ge::console::Console&, const ge::console::Args&) {};
@@ -945,6 +970,30 @@ TEST(a_line_goes_to_the_player_aimed_at_or_the_last_attacker) {
   sent.clear();
   con.execute("tell_target still there?");
   CHECK(sent.empty());
+}
+
+// messagemode3 opens a chat line to the player aimed at, messagemode4 to whoever last hurt the
+// player, their number handed to the chat as the one player; with nobody, no line opens.
+TEST(the_chat_line_opens_to_the_player_aimed_at_or_the_last_attacker) {
+  ge::console::Console con;
+  ge::console::ConsoleView view(con);
+  con.add_command("messagemode3", "", [](ge::console::Console&, const ge::console::Args&) {});
+  shooters_edge::client::Q3HudMemory memory;
+  shooters_edge::client::add_q3_target_commands(con, memory, &view);
+  con.execute("messagemode3");
+  con.execute("messagemode4");
+  CHECK(!view.chatting());
+  ge::classic::Q3PlayerState ps{};
+  ps.persistant[ge::classic::kQ3PersAttacker] = 5;
+  shooters_edge::client::q3_hud_see(memory, ps, 1000);
+  shooters_edge::client::q3_hud_aim(memory, 3, 1000);
+  ps.damage_event = 1, ps.damage_count = 10;
+  shooters_edge::client::q3_hud_see(memory, ps, 1500);
+  con.execute("messagemode3");
+  CHECK(view.chatting() && view.chat_to() == ge::console::ChatTo::one && view.chat_who() == "3");
+  view.close_chat();
+  con.execute("messagemode4");
+  CHECK(view.chatting() && view.chat_who() == "5");
 }
 
 // timescale and fixedtime are cheats told to the server this window runs; s_doppler sets the

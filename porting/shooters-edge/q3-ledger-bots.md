@@ -28,13 +28,13 @@ done 7, missing 9, not-taken 21
 | `cvar.bot_thinktime` | `bot_thinktime 100` (cheat) | Milliseconds between a bot's thoughts, capped at 200 (set back to 200 when higher) | done | registered (cheat, 1..200, default 100) in q3_server_settings.cpp; q3_brain.cpp think_ms reads it |
 | `cvar.bot_rocketjump` | `bot_rocketjump 1` | 0 forbids blast jumps as a way and in a fight | done | registered in q3_server_settings.cpp; q3_brain.cpp reads it |
 | `cvar.bot_grapple` | `bot_grapple 0` | 1 lets bots route over grappling-hook ways | missing | rank 3: our own brain never grapples and does not read it (q3_bot_move.hpp leaves the grapple way out); a hosted mod's brain registers and reads it |
-| `cvar.bot_challenge` | `bot_challenge 0` | 1: smooth view turn instead of over-reaction, and an accurate bot snaps its view onto a long-seen enemy | missing | rank 3: not read by our brain (q3_brain.cpp's hands always over-react); a hosted mod's brain reads it |
+| `cvar.bot_challenge` | `bot_challenge 0` | 1: smooth view turn instead of over-reaction, and an accurate bot snaps its view onto a long-seen enemy | done | q3_server_settings.cpp registers it; q3_brain.cpp glide_axis (smooth turn, never past the aim) and q3_brain_fight.cpp's snap when accuracy > 0.9 and the enemy in sight over 1 s (tests/shooters_edge_q3_brain_test.cpp; se-q3-brain with bot_challenge 1) |
 | `cvar.bot_pause` | `bot_pause 0` (cheat) | Bots stand still: every bot's command is emptied each frame | done | registered (cheat) in q3_server_settings.cpp; q3_brain_think returns an empty command with the last view and no thought |
 | `cvar.bot_report` | `bot_report 0` (cheat) | Writes each bot's role, task and carried flag into a config string per bot for team debugging | done | registered (cheat) in games/shooters_edge/q3/server/q3_server_settings.cpp; q3_brain_report.cpp writes the line (slots 0-1 only: later strings are the item list and models) |
-| `cvar.bot_predictobstacles` | `bot_predictobstacles 1` | 0 stops looking ahead along the route for doors to open first | missing | rank 3: our brain always looks ahead (q3_brain_doors.cpp) and has no switch |
+| `cvar.bot_predictobstacles` | `bot_predictobstacles 1` | 0 stops looking ahead along the route for doors to open first | done | registered (default 1); 0 makes q3_brain_foresee_doors return at once (q3_brain_doors.cpp) |
 | `cvar.bot_testichat` | `bot_testichat 0` | Debug: a new bot prints every event line its chat file has | not-taken | porting/shooters-edge/q3-ledger-server.md (`cvar.bot_testichat`; its reason predates M83a) |
 | `cvar.bot_testrchat` | `bot_testrchat 0` | Debug: prints every reply that fits a heard line | not-taken | porting/shooters-edge/q3-ledger-server.md (`cvar.bot_testrchat`) |
-| `cvar.bot_reloadcharacters` | `bot_reloadcharacters 0` | 1 reads character and chat files again for each bot instead of the cache | missing | rank 3: the library honours a setting of that name (games/shooters_edge/q3/server/q3_mod_bots_world.cpp) but no server cvar is registered to feed it, so `bot_reloadcharacters 1` is an unknown command |
+| `cvar.bot_reloadcharacters` | `bot_reloadcharacters 0` | 1 reads character and chat files again for each bot instead of the cache | done | registered; q3_brain.cpp lend copies it into the library's settings before set-up, so characters, weights and chat are read per bot |
 | `cvar.bot_developer` | `bot_developer 0` (cheat) | Debug prints of the bot code | not-taken | porting/shooters-edge/q3-ledger-server.md |
 | `cvar.bot_debug` | `bot_debug 0` (cheat) | Draws areas and ways in the world | not-taken | porting/shooters-edge/q3-ledger-server.md |
 | `cvar.bot_maxdebugpolys` | `bot_maxdebugpolys 2` | Debug polygons kept | not-taken | porting/shooters-edge/q3-ledger-server.md |
@@ -84,7 +84,7 @@ done 10, missing 1, not-taken 0
 | --- | --- | --- | --- | --- |
 | `cmd.addbot` | `addbot <botname> [skill 1-5] [team] [msec delay] [altname]` | Seats a bot of the roster by name, with its player info, handicap below skill 4, team and alternative name | done | games/shooters_edge/q3/bots/q3_module.cpp, q3/server/q3_bot_roster.cpp; dedicated: q3/net/q3_serve_bots.cpp |
 | `cmd.addbot_skill_default` | `addbot sarge` | No skill given: skill 4 | done | games/shooters_edge/q3/bots/q3_module.cpp |
-| `cmd.addbot_skill_any` | `addbot sarge 0.5`, `addbot sarge 7` | Any number is taken as the skill (handicap and character blend follow from it) | missing | rank 3: ours takes only 1..5 (or the menu's words) and turns anything else into 4 |
+| `cmd.addbot_skill_any` | `addbot sarge 0.5`, `addbot sarge 7` | Any number is taken as the skill (handicap and character blend follow from it) | done | q3_module.cpp any_number: any number is the skill (handicap, aim and the character's blend follow; the character load holds it to 1..5) (tests/shooters_edge_q3_bots_test.cpp) |
 | `cmd.addbot_team` | `addbot sarge 3 blue` | A team named; none in a team game: the rules pick the smaller side | done | games/shooters_edge/q3/bots/q3_module.cpp, q3_brain.cpp `join_team` |
 | `cmd.addbot_delay` | `addbot sarge 3 red 2000` | The bot connects now and enters the game after the delay (queue of 16) | done | games/shooters_edge/q3/bots/q3_module.cpp (`BotCall::later`, the rules' queue) |
 | `cmd.addbot_altname` | fifth word | Plays under another name | done | games/shooters_edge/q3/server/q3_bot_roster.cpp |
@@ -102,7 +102,7 @@ done 14, missing 3, not-taken 1
 | --- | --- | --- | --- | --- |
 | `seat.roster` | scripts/bots.txt and every scripts/*.bot | The roster as info blocks: name, fun name, model, head model, gender, colours, character file | done | games/shooters_edge/q3/server/q3_bot_roster.cpp |
 | `seat.userinfo` | the bot's player info | Fun name or name, rate 25000, snaps 20, skill, handicap 50/70/90 for skill 1/2/3, model and team model (default visor/default), head model, sex (default male), color1 4, color2 5 | done | games/shooters_edge/q3/server/q3_bot_roster.cpp `q3_bot_info` |
-| `seat.gender_from_character` | after setup | The character file's gender overwrites the player info's sex and sets the chat's gender | missing | rank 3: ours takes the chat's gender from the character but keeps the roster's sex in the player info; verify: whether any shipped bot's two genders differ |
+| `seat.gender_from_character` | after setup | The character file's gender overwrites the player info's sex and sets the chat's gender | done | q3_brain.cpp thought(): once settled in, q3_set_player_info sets the player info's sex to the character's gender (shipped bots.txt names none, so Sorlag, Slash and the rest joined as male; se-q3-brain shows Sorlag female, Orbb it) |
 | `seat.character` | the character file at the skill | Loaded from the roster's character file at the asked skill; failure drops the client | missing | rank 3: when ours cannot make a mind (no character or bot folder) the shared bots play the seat instead of the bot being dropped (q3/bots/q3_module.cpp `brain`) |
 | `seat.no_botmap` | a map without a bot map | The bot cannot be set up and is dropped | not-taken | docs/goals/M83c.md: ours builds the bot map from the map file |
 | `seat.queue` | delayed entry | A bot waiting in the spawn queue enters at its time; a bot that leaves first is taken off it | done | games/shooters_edge/q3/server/q3_bot_fill.cpp (`arena_bots`) |
@@ -116,7 +116,7 @@ done 14, missing 3, not-taken 1
 | `sp.arenas` | scripts/arenas.txt and every scripts/*.arena | The arena list by map | done | games/shooters_edge/q3/server/q3_arenas.cpp |
 | `sp.limits` | the arena's limits | fraglimit and timelimit from the arena; neither set: 10 frags, no time | done | games/shooters_edge/q3/server/q3_arenas.cpp `q3_arena_limits` |
 | `sp.bots` | the arena's bots | Join on team free at `g_spSkill` held to 1..5, the first 2 s in, each next 1.5 s later, 10 s more on the training arena; not again on a restart | done | games/shooters_edge/q3/server/q3_arenas.cpp, q3_bot_fill.cpp `q3_ladder_start` |
-| `sp.intro_sound` | bot enters in single player | The announcer says the bot's name as it enters (its skin's announce sound) | missing | rank 2: ours plays no announce sound as an arena's bot enters |
+| `sp.intro_sound` | bot enters in single player | The announcer says the bot's name as it enters (its skin's announce sound) | done | q3_server.cpp q3_seat_bot: a bot let in late in single player (Q3Server::announce_due, counted in q3_bot_wish) sends a broadcast global sound sound/player/announce/<skin>.wav (the model for the default skin) (tests/shooters_edge_q3_single_test.cpp) |
 | `sp.podium` | the winners' stand | The first three as figures on the stand ahead of the intermission view; the winner gestures and taunts | done | games/shooters_edge/q3/server/q3_podium.cpp |
 
 ## Console words the bot code prints
@@ -125,14 +125,14 @@ done 1, missing 8, not-taken 0
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `msg.addbot_usage` | `Usage: Addbot <botname> [skill 1-5] [team] [msec delay] [altname]` | `addbot` with no name | missing | rank 3: ours says it with a small "addbot" (q3/bots/q3_module.cpp) |
-| `msg.bot_not_defined` | `Error: Bot '<name>' not defined` (red) | No roster bot of that name | missing | rank 3: ours says "There is no bot called <name> (botlist lists them)." |
-| `msg.no_aifile` | `Error: bot has no aifile specified` (red) | The roster entry names no character file | missing | rank 3: ours says "The bot <name> has no character file." |
-| `msg.slots_full` | `Unable to add bot.  All player slots are in use.` then `Start server with more 'open' slots (or check setting of sv_maxclients cvar).` (red) | No free slot | missing | rank 3: ours says "The server is full." (games/shooters_edge/bots/bot_seats.cpp) |
-| `msg.bot_enable_off` | (nothing) | `addbot` with `bot_enable 0` is silently ignored | missing | rank 3: ours says "Bots are turned off on this server (bot_enable is 0)." |
-| `msg.botlist_header` | `name             model            aifile              funname` in red | `botlist`'s header line | missing | rank 3: ours prints it uncoloured (q3_bot_roster.cpp) |
-| `msg.parsed` | `<N> bots parsed`, `<N> arenas parsed`, red `file not found: <file>` | Printed when the lists are read at each level | missing | rank 3: ours prints neither count nor the missing file |
-| `msg.delay_full` | `Unable to delay spawn` (yellow) | The spawn queue of 16 is full; the bot enters at once | missing | rank 3: ours has no limit, so a seventeenth delayed bot waits its time and nothing is printed (q3_bot_fill.cpp) |
+| `msg.addbot_usage` | `Usage: Addbot <botname> [skill 1-5] [team] [msec delay] [altname]` | `addbot` with no name | done | q3/bots/q3_module.cpp call: 'Usage: Addbot <botname> [skill 1-5] [team] [msec delay] [altname]' (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.bot_not_defined` | `Error: Bot '<name>' not defined` (red) | No roster bot of that name | done | q3_module.cpp: '^1Error: Bot '<name>' not defined' (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.no_aifile` | `Error: bot has no aifile specified` (red) | The roster entry names no character file | done | q3_module.cpp: '^1Error: bot has no aifile specified' (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.slots_full` | `Unable to add bot.  All player slots are in use.` then `Start server with more 'open' slots (or check setting of sv_maxclients cvar).` (red) | No free slot | done | BotModule::full (q3_module.cpp): the two red lines, printed a line each by the dedicated server (bot_seats.cpp falls back to 'The server is full.' for other games) (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.bot_enable_off` | (nothing) | `addbot` with `bot_enable 0` is silently ignored | done | q3_module.cpp: an empty error; the dedicated server's say_lines prints nothing (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.botlist_header` | `name             model            aifile              funname` in red | `botlist`'s header line | done | q3_bot_roster.cpp q3_bot_list: header line starts ^1 (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.parsed` | `<N> bots parsed`, `<N> arenas parsed`, red `file not found: <file>` | Printed when the lists are read at each level | done | q3_arenas.cpp q3_lists_said, called at each level start (q3_server tell_lists, window and borrowed): '^1file not found: <file>' for a missing main list, '<N> bots parsed', '<N> arenas parsed' (tests/shooters_edge_q3_bots_test.cpp) |
+| `msg.delay_full` | `Unable to delay spawn` (yellow) | The spawn queue of 16 is full; the bot enters at once | done | q3_module.cpp: sixteen delayed bots wait at most; the next is seated at once and '^3Unable to delay spawn' is printed (tests/shooters_edge_q3_bots_test.cpp) |
 | `msg.team_leader` | `I'm the team leader` (team chat) | A bot leader's answer to "who is the leader" | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 
 ## The brain's states (ai_dmnet.c nodes)
@@ -263,7 +263,7 @@ done 27, missing 7, not-taken 0
 | `order.whoisteamleader` | who is the leader | The bot leader answers "I'm the team leader" | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.whatareyoudoing` | what are you doing | Answers with its task's line (helping, accompanying, defending, getting an item, killing, camping, patrolling, capturing, rushing, returning, else roaming) | done | games/shooters_edge/q3/server/q3_brain_team.cpp (all but patrolling, which ours never does) |
 | `order.whatismycommand` | what should I do | Its leader gives orders again at once | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
-| `order.whereareyou` | where are you | Answers the nearest visible item as its place, with the team's colour in a flag game ("location", "teamlocation") | missing | rank 2: ours does not match the question and never answers it |
+| `order.whereareyou` | where are you | Answers the nearest visible item as its place, with the team's colour in a flag game ("location", "teamlocation") | done | q3_brain_team.cpp hear_where (MSG_WHEREAREYOU): in a team game the addressed bot tells the asker the nearest item in sight from the list; in a game of bases, teamlocation with red/blue when its routing time to that base is under 0.4 of both (se-q3-brain on q3dm17: Sarge tells Doom 'I'm near the Heavy Armor') |
 | `order.leadtheway` | lead the way / lead <mate> | Starts leading the named mate | missing | rank 3: not matched (no leading) |
 | `order.kill` | kill <enemy> | Hunts the named enemy | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.entergame` | <name> entered the game | A newcomer may lead again | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
@@ -329,7 +329,7 @@ done 29, missing 4, not-taken 0
 | `chat.patrol_lines` | `patrol_start`, `patrol_stop`, `patrolling` | Patrol task lines | missing | rank 3: no patrol task |
 | `chat.checkpoint_lines` | `checkpoint_confirm`, `checkpoint_invalid` | Check point answers | missing | rank 3: no check points |
 | `chat.lead_lines` | `followme`, `lead_stop` | Leading a mate | missing | rank 3: no leading |
-| `chat.location_lines` | `location`, `teamlocation` | Answer to "where are you" | missing | rank 2: no answer (see `order.whereareyou`) |
+| `chat.location_lines` | `location`, `teamlocation` | Answer to "where are you" | done | q3_brain_team.cpp hear_where speaks 'location' and 'teamlocation' through tell (the chat file's own lines; base Quake III ships ctflocation, not teamlocation, so near a base it says nothing, as the original) |
 | `chat.team_misc` | `whereareyou`, `whereis`, `whois`, `keepinmind`, `dismissed`, `inteam`, `noteam`, `joinedteam`, `leftteam` | Asking after an unknown or unseen mate, the liking kept, dismissal, squads | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `chat.leader_lines` | `whoisteamleader`, `iamteamleader` | Asking for and taking the lead | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `chat.order_lines` | `cmd_defendbase`, `cmd_getflag`, `cmd_returnflag`, `cmd_accompany`, `cmd_accompanyme` | A leader's orders | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
@@ -359,8 +359,8 @@ done 36, missing 3, not-taken 0
 | `ai.inventory` | what it holds | Weapons, ammo, armour, health, powerups, holdables, flags, plus the enemy's distance and height for the weights | done | games/shooters_edge/q3/server/q3_brain.cpp `read_holdings`, `q3_brain_measure_enemy` |
 | `ai.events_obituary` | deaths seen | Its own death (by whom and how, suicide or not), its kills, its enemy's suicide | done | games/shooters_edge/q3/server/q3_brain.cpp `read_events` |
 | `ai.events_teleport` | teleport arrivals | Someone just out of a teleporter is not taken as an enemy for three seconds within 70 units | done | games/shooters_edge/q3/server/q3_brain.cpp, q3_brain_fight.cpp |
-| `ai.events_powerup_respawn` | powerup respawn sound | Hearing a powerup respawn, it stops avoiding quad, regeneration, battle suit, haste and invisibility and picks its long goal again | missing | rank 2: ours does not react; a powerup taken stays avoided until its respawn time runs out |
-| `ai.events_falling_teleport` | falling scream | Its own falling sound with a personal teleporter held: it uses the teleporter | missing | rank 3: ours never uses the teleporter to save a fall |
+| `ai.events_powerup_respawn` | powerup respawn sound | Hearing a powerup respawn, it stops avoiding quad, regeneration, battle suit, haste and invisibility and picks its long goal again | done | q3_brain.cpp q3_brain_hear: a global sound matching Q3BrainArms::comebacks (poweruprespawn: Quad Damage, Regeneration, Battle Suit, Speed, Invisibility no longer avoided, long goal chosen afresh; Team Arena's kamikazerespawn: the Kamikaze) (tests/shooters_edge_q3_brain_test.cpp) |
+| `ai.events_falling_teleport` | falling scream | Its own falling sound with a personal teleporter held: it uses the teleporter | done | q3_brain.cpp q3_brain_hear: its own *falling1.wav general sound with holdable_teleporter held uses it (arms.fall_sound/fall_saver) (tests/shooters_edge_q3_brain_test.cpp) |
 | `ai.avoid_grenades` | grenades | Ways passing within 160 units of a grenade are avoided | done | games/shooters_edge/q3/server/q3_brain.cpp (`dodged` arms) |
 | `ai.air` | air | After six seconds without air it goes up to the surface, or to a near item out of the water | done | games/shooters_edge/q3/server/q3_brain_place.cpp |
 | `ai.lava_slime` | in lava or slime | Already in lava or slime it may route through them; otherwise never | done | games/shooters_edge/q3/server/q3_brain_moods.cpp (allowed ways) |

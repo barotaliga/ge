@@ -63,6 +63,10 @@ struct OwnLook {
   // their own places (classic_view.hpp's `ClassicPages`), a page it does not place in the shared
   // classic layout. Null for a look with pictures of its own.
   const ClassicPages* classic = nullptr;
+  // The look's own mouse pointer drawn over every page at (x, y), window px, last of all; the
+  // window hides the system's pointer while it is drawn. Null: the system's pointer shows.
+  void (*pointer)(const void* art, ge::ui::DrawList& list, float x, float y,
+                  const OwnLookFrame& frame) = nullptr;
 };
 
 }  // namespace shooters_edge::menu

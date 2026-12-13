@@ -143,7 +143,8 @@ constexpr std::string_view kPictures[] = {"frame2_l",
                                           "play_1",
                                           "specify_0",
                                           "create_0",
-                                          "fx_white"};
+                                          "fx_white",
+                                          "3_cursor2"};
 // CHOOSE LEVEL's (q3_levels_look.cpp): the mark over an arena won at each skill, and the medals.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",

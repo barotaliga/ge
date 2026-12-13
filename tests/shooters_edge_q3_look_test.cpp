@@ -706,3 +706,34 @@ TEST(the_controls_rows_stand_about_the_middle_under_the_games_title) {
   CHECK(sm::q3_figure_book().stands != nullptr && sm::q3_figure_book().stands("controls_move") &&
         sm::q3_figure_book().stands("playermodel") && !sm::q3_figure_book().stands("input"));
 }
+
+TEST(the_games_own_pointer_is_drawn_centred_on_the_mouse_at_32_screen_px) {
+  auto with_cursor = sm::q3_look_fixture();
+  with_cursor["menu/art/3_cursor2.tga"] = with_cursor["gfx/2d/bigchars.tga"];
+  const sm::FindFile finder = [&](std::string_view path, std::vector<uint8_t>&) {
+    const auto at = with_cursor.find(path);
+    return at != with_cursor.end() ? std::span<const uint8_t>(at->second)
+                                   : std::span<const uint8_t>();
+  };
+  const sm::OwnLook& look = sm::q3_look();
+  CHECK(look.pointer != nullptr);
+  const std::shared_ptr<const void> art = look.load(finder);
+  CHECK(art != nullptr);
+  if (art == nullptr || look.pointer == nullptr) return;
+  // A 1280 x 960 window: the 640 x 480 screen twice over, the pointer 64 window px square.
+  DrawList list;
+  list.begin(1280, 960);
+  look.pointer(art.get(), list, 600, 400, {1280, 960, 0, false, false});
+  CHECK(list.cmds().size() == 1);
+  if (list.cmds().size() != 1) return;
+  const Box& b = list.cmds()[0].box;
+  CHECK(b.image != nullptr);
+  CHECK(std::fabs(b.rect.x - 568) < 0.01f && std::fabs(b.rect.y - 368) < 0.01f);
+  CHECK(std::fabs(b.rect.w - 64) < 0.01f && std::fabs(b.rect.h - 64) < 0.01f);
+  // Packs without the picture draw nothing (the window keeps the system's pointer hidden only
+  // while the look draws, so this is the menu's own call, not a lost pointer).
+  DrawList none;
+  none.begin(1280, 960);
+  look.pointer(look.load(find).get(), none, 600, 400, {1280, 960, 0, false, false});
+  CHECK(none.cmds().empty());
+}

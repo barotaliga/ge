@@ -50,6 +50,21 @@ std::vector<Q3Arena> q3_arenas(const Q3FileRead& read, const Q3FileList& list,
   return out;
 }
 
+std::vector<std::string> q3_lists_said(const Q3FileRead& read, const Q3FileList& list,
+                                       std::string_view bots_file, std::string_view arenas_file) {
+  std::vector<std::string> out;
+  if (!read) return out;
+  const auto lacks = [&read, &out](std::string_view given, std::string_view fallback) {
+    const std::string path(given.empty() ? fallback : given);
+    if (std::string text; !read(path, text)) out.push_back("^1file not found: " + path);
+  };
+  lacks(bots_file, "scripts/bots.txt");
+  out.push_back(std::to_string(q3_bot_roster(read, bots_file, list).size()) + " bots parsed");
+  lacks(arenas_file, "scripts/arenas.txt");
+  out.push_back(std::to_string(q3_arenas(read, list, arenas_file).size()) + " arenas parsed");
+  return out;
+}
+
 const Q3Arena* q3_arena_of(const std::vector<Q3Arena>& arenas, std::string_view map) {
   const std::string wanted = gc::q3_small(map);
   for (const Q3Arena& a : arenas)

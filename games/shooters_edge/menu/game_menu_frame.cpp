@@ -36,6 +36,8 @@ namespace ui = ge::ui;
 
 void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double dt) {
   in_level_ = host.in_level;
+  pointer_x_ = real.pointer_x;
+  pointer_y_ = real.pointer_y;
   ui::MenuInput in = real;
   // A recipe's key, after a page it opened is up, never while a key is being bound; on a closed
   // menu only escape counts (it opens it, as the key does), and the rest wait for it to open.
@@ -301,7 +303,20 @@ void GameMenu::draw_figure(ui::DrawList& list) {
   }
 }
 
+bool GameMenu::draws_pointer() const {
+  if (!open_ || hosted_ || in_gallery_ || !own()) return false;
+  const OwnLook* look = game_table(*table_).look;
+  return look != nullptr && look->pointer != nullptr;
+}
+
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
+  draw_page(list, width, height, t);
+  if (draws_pointer() && pointer_x_ >= 0)
+    game_table(*table_).look->pointer(own_art_.get(), list, pointer_x_, pointer_y_,
+                                      {width, height, t, in_level_, false});
+}
+
+void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   problems_.clear();
   if (!open_) return;
   if (own_screen_) {

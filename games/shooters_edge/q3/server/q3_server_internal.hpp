@@ -65,6 +65,7 @@ void ask_map(Q3Server& s, std::string_view word, std::string_view name, MapChang
 bool kick_named(Q3Server& s, std::string_view name);
 void drain(Q3Server& s);
 void fill_lists(Q3Server& s);
+void tell_lists(Q3Server& s);
 void fill_rows(Q3Server& s);
 void note_turns(Q3Server& s);
 void mirror_pool(Q3Server& s);

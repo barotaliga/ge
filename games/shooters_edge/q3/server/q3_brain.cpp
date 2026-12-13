@@ -168,6 +168,12 @@ Q3BrainArms q3_brain_arms() {
   a.obelisks = {"Red Obelisk", "Blue Obelisk", "Neutral Obelisk"};
   a.blast = "holdable_kamikaze";
   a.shield = "holdable_invulnerability";
+  a.comebacks.push_back({"sound/items/poweruprespawn.wav",
+                         {"Quad Damage", "Regeneration", "Battle Suit", "Speed", "Invisibility"},
+                         true});
+  a.comebacks.push_back({"sound/items/kamikazerespawn.wav", {"Kamikaze"}, false});
+  a.fall_sound = "*falling1.wav";
+  a.fall_saver = "holdable_teleporter";
   chat_rows(a);
   return a;
 }
@@ -239,6 +245,10 @@ void lend(Q3Brains& br, const Q3Server& s) {
   q3_bot_setting_set(b.settings, "maxclients", clients);
   q3_bot_setting_set(b.settings, "maxentities", std::to_string(gc::kQ3MaxEntities));
   q3_bot_setting_set(b.settings, "g_gametype", std::to_string(s.game.set.game_type));
+  // bot_reloadcharacters, as the library is set up: each bot's character, weights and chat read
+  // afresh rather than shared.
+  const ge::console::Cvar* fresh = q3_settings_of(s).find("bot_reloadcharacters");
+  q3_bot_setting_set(b.settings, "bot_reloadcharacters", fresh != nullptr ? fresh->value : "0");
   br.lent = true;
 }
 
@@ -285,6 +295,7 @@ bool learn_folder(Q3Brains& br) {
   for (const Q3BrainHeld& h : br.arms.held) br.held_slots.push_back(item_slot(br, h.item));
   br.blast_slot = item_slot(br, br.arms.blast);
   br.shield_slot = item_slot(br, br.arms.shield);
+  br.fall_saver_slot = item_slot(br, br.arms.fall_saver);
   br.busy_slots.clear();
   for (const std::string& power : br.arms.busy_powers)
     br.busy_slots.push_back(item_slot(br, power));
@@ -300,6 +311,7 @@ bool learn_folder(Q3Brains& br) {
 // same map keeps it), every mind starting the map afresh.
 bool ready(Q3Brains& br, Q3Server& s) {
   br.game = &s.game;
+  br.server = &s;
   if (br.broken || s.map == nullptr) return false;
   if (!br.lent) lend(br, s);
   if (!br.lib.set_up) {
@@ -445,6 +457,26 @@ void read_holdings(Q3Brains& br, Q3Mind& m) {
   m.inventory[static_cast<size_t>(br.armor_slot)] = ps.stats[gc::kQ3StatArmor];
 }
 
+// The sound numbered `n` in the match's list, "" for none.
+std::string_view sound_of(const Q3Brains& br, int32_t n) {
+  if (n <= 0 || n >= kQ3MaxSounds) return {};
+  return br.game->config[static_cast<size_t>(kQ3CsSounds + n)];
+}
+
+// A sound heard everywhere: items coming back are wanted again.
+void heard_everywhere(Q3Brains& br, Q3Mind& m, std::string_view sound, float now) {
+  for (const Q3BrainArms::Comeback& back : br.arms.comebacks) {
+    if (sound.empty() || sound != back.sound) continue;
+    for (const std::string& name : back.items) {
+      Q3BotGoal goal;
+      for (int32_t n = q3_bot_level_item_goal(br.lib.items, -1, name, goal); n >= 0;
+           n = q3_bot_level_item_goal(br.lib.items, n, name, goal))
+        q3_bot_forget_avoid_goal(m.goals, goal.number, now);
+    }
+    if (back.long_goal_again) m.long_until = 0;
+  }
+}
+
 // What happened near the mind since it last looked: kills, a teleport's arrival, grenades to walk
 // round, mines and bodies in its way; its own player's event too.
 void read_events(Q3Brains& br, Q3Mind& m) {
@@ -452,39 +484,6 @@ void read_events(Q3Brains& br, Q3Mind& m) {
   q3_bot_add_avoid_spot(m.move, {}, 0, kQ3AvoidClear);
   m.mines.clear();
   m.blast_body = -1;
-  const float now = q3_brain_now(br);
-  const auto read = [&br, &m, now](int32_t event, const gc::Q3EntityState& s) {
-    switch (event) {
-      case gc::kQ3EvObituary: {
-        const int32_t target = s.other_entity, attacker = s.other_entity2;
-        if (target == m.client) {  // its own death, for what it says of it
-          m.death_means = s.event_parm;
-          m.killed_by = attacker;
-          m.own_death =
-              attacker == target || attacker == gc::kQ3EntityNone || attacker == gc::kQ3EntityWorld;
-        } else if (attacker == m.client) {
-          m.killed = target;
-          m.killed_enemy_at = now;
-          m.kill_means = s.event_parm;
-        } else if (attacker == m.enemy && target == attacker) {
-          m.enemy_suicide = true;
-        }
-        q3_brain_one_flag_died(br, m, target);  // an enemy holding the one flag drops it
-        break;
-      }
-      case gc::kQ3EvGlobalTeamSound:
-        if (q3_brain_flag_game(br)) q3_brain_flag_call(br, m, s.event_parm);
-        if (br.game->set.game_type == gc::kQ3GameOneFlag)
-          q3_brain_one_flag_call(br, m, s.event_parm);
-        break;
-      case gc::kQ3EvPlayerTeleportIn:
-        br.teleport_spot = {s.origin[0], s.origin[1], s.origin[2]};
-        br.teleport_at = now;
-        break;
-      default:
-        break;
-    }
-  };
   for (int32_t n = 0; n < gc::kQ3MaxEntities; ++n) {
     const Q3Ent& e = g.ents[n];
     if (!e.in_use) continue;
@@ -498,7 +497,7 @@ void read_events(Q3Brains& br, Q3Mind& m) {
     if (m.events_seen[static_cast<size_t>(n)] == e.event_time) continue;
     m.events_seen[static_cast<size_t>(n)] = e.event_time;
     const int32_t event = e.s.type > gc::kQ3KindEvents ? (e.s.type - gc::kQ3KindEvents) : e.s.event;
-    read(event & ~gc::kQ3EventBits, e.s);
+    q3_brain_read_event(br, m, event & ~gc::kQ3EventBits, e.s);
   }
 }
 
@@ -533,6 +532,11 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
   m.area = q3_brain_area(br, m.origin);
   if (m.setup_count > 0) {  // the first thoughts after it joins only look
     if (--m.setup_count > 0) return;
+    // Its character's gender is its sex in the player info too (the roster's line rarely names
+    // one, so a she or an it would otherwise join as he).
+    if (br.server != nullptr)
+      q3_set_player_info(*br.server, m.client, "sex",
+                         q3_bot_trait_text(br.lib.characters, m.character, kTraitGender));
     join_team(br, m);
     read_holdings(br, m);
     m.health_last_thought = m.inventory[static_cast<size_t>(br.health_slot)];
@@ -620,14 +624,29 @@ void ease_axis(float& view, float& ideal, float& speed, const TurnFeel& f) {
   speed *= kDamping * (1 - f.factor);
 }
 
+// `bot_challenge`'s turn: the view glides toward its ideal at a speed that slows as the gap
+// closes, never past it.
+void glide_axis(float& view, float ideal, const TurnFeel& f) {
+  ideal = angle_mod(ideal);
+  view = angle_mod(view);
+  const float gap = -turn_between(ideal, view);  // the way to the ideal
+  const float step = std::min(std::abs(gap) * f.factor, f.most);
+  view = angle_mod(view + std::clamp(gap, -step, step));
+}
+
 // Signed pitch: looking up is negative, never past half a turn.
 float signed_pitch(float pitch) { return pitch > 180 ? pitch - 360 : pitch; }
 
 void turn_view(Q3Brains& br, Q3Mind& m, float seconds) {
   m.ideal.x = signed_pitch(m.ideal.x);
   const TurnFeel feel = turn_feel(br, m, seconds);
-  ease_axis(m.view.y, m.ideal.y, m.turn_speed.y, feel);
-  ease_axis(m.view.x, m.ideal.x, m.turn_speed.x, feel);
+  if (br.challenge) {
+    glide_axis(m.view.y, m.ideal.y, feel);
+    glide_axis(m.view.x, m.ideal.x, feel);
+  } else {
+    ease_axis(m.view.y, m.ideal.y, m.turn_speed.y, feel);
+    ease_axis(m.view.x, m.ideal.x, m.turn_speed.x, feel);
+  }
   m.view.x = signed_pitch(m.view.x);
 }
 
@@ -679,6 +698,49 @@ sh::MoveCmd command_of(Q3Mind& m, Q3BotHands& h, int msec) {
 }
 
 }  // namespace
+
+void q3_brain_turn_view(Q3Brains& br, Q3Mind& m, float seconds) { turn_view(br, m, seconds); }
+
+void q3_brain_read_event(Q3Brains& br, Q3Mind& m, int32_t event, const gc::Q3EntityState& s) {
+  const float now = q3_brain_now(br);
+  switch (event) {
+    case gc::kQ3EvObituary: {
+      const int32_t target = s.other_entity, attacker = s.other_entity2;
+      if (target == m.client) {  // its own death, for what it says of it
+        m.death_means = s.event_parm;
+        m.killed_by = attacker;
+        m.own_death =
+            attacker == target || attacker == gc::kQ3EntityNone || attacker == gc::kQ3EntityWorld;
+      } else if (attacker == m.client) {
+        m.killed = target;
+        m.killed_enemy_at = now;
+        m.kill_means = s.event_parm;
+      } else if (attacker == m.enemy && target == attacker) {
+        m.enemy_suicide = true;
+      }
+      q3_brain_one_flag_died(br, m, target);  // an enemy holding the one flag drops it
+      break;
+    }
+    case gc::kQ3EvGlobalTeamSound:
+      if (q3_brain_flag_game(br)) q3_brain_flag_call(br, m, s.event_parm);
+      if (br.game->set.game_type == gc::kQ3GameOneFlag) q3_brain_one_flag_call(br, m, s.event_parm);
+      break;
+    case gc::kQ3EvGlobalSound:
+      heard_everywhere(br, m, sound_of(br, s.event_parm), now);
+      break;
+    case gc::kQ3EvGeneralSound:  // a sound on its own body: the scream of a fall into a pit
+      if (s.number == m.client && sound_of(br, s.event_parm) == br.arms.fall_sound &&
+          q3_brain_held(br, m, br.fall_saver_slot) > 0)
+        q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
+      break;
+    case gc::kQ3EvPlayerTeleportIn:
+      br.teleport_spot = {s.origin[0], s.origin[1], s.origin[2]};
+      br.teleport_at = now;
+      break;
+    default:
+      break;
+  }
+}
 
 // SHARED CALLS.
 
@@ -847,6 +909,10 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   const ge::console::Cvar* fast = q3_settings_of(s).find("bot_fastchat");
   br.no_chat = quiet != nullptr && quiet->number != 0;
   br.fast_chat = fast != nullptr && fast->number != 0;
+  const ge::console::Cvar* hard = q3_settings_of(s).find("bot_challenge");
+  const ge::console::Cvar* doors = q3_settings_of(s).find("bot_predictobstacles");
+  br.challenge = hard != nullptr && hard->number != 0;
+  br.foresee_doors = doors == nullptr || doors->number != 0;
   const int32_t every = think_ms(s);
   if (br.frame_ms != s.time_ms) {  // the first bot this frame begins the library's
     const int32_t elapsed = br.frame_ms < 0 ? every : s.time_ms - br.frame_ms;

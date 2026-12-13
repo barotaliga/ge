@@ -83,14 +83,16 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                     if (listen.server) listen.rules->console(a.rest(0));
                   });
 
-  view.set_chat([&](ge::console::ChatTo to, std::string_view, std::string_view text) {
+  view.set_chat([&](ge::console::ChatTo to, std::string_view nick, std::string_view text) {
     using ge::console::ChatTo;
     std::string said(text);
     std::erase(said, '"');  // the line goes in quotes
-    const std::string line = std::string(to == ChatTo::team     ? "say_team"
-                                         : to == ChatTo::nearby ? "say_near"
-                                                                : "say") +
-                             " \"" + said + "\"";
+    // One player's line goes to the server as `tell <nick>` (a name, or a client's number).
+    const std::string verb = to == ChatTo::team     ? "say_team"
+                             : to == ChatTo::nearby ? "say_near"
+                             : to == ChatTo::one    ? "tell " + std::string(nick)
+                                                    : "say";
+    const std::string line = verb + " \"" + said + "\"";
     if (remote.active && remote.watch) {
       con.print("You can't chat while watching a broadcast.");
       return false;

@@ -497,6 +497,12 @@ void q3_brain_aim(Q3Brains& br, Q3Mind& m) {
   m.ideal.y += kAim.spread_degrees * w->spread_across * q3_brain_spread(br) * off;
   m.ideal.x = circle(m.ideal.x);
   m.ideal.y = circle(m.ideal.y);
+  // `bot_challenge`: a sure shot with the enemy long in sight looks straight at the aim.
+  constexpr float kSureShot = 0.9f, kLongSeen = 1;
+  if (br.challenge && accuracy > kSureShot && m.enemy_seen_at < q3_brain_now(br) - kLongSeen) {
+    if (m.ideal.x > 180) m.ideal.x -= 360;
+    m.view = m.ideal;
+  }
 }
 
 // THE TRIGGER.

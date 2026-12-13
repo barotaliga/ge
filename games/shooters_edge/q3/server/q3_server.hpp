@@ -129,6 +129,9 @@ struct Q3Server : RulesCommon {
   // The bots still to join, each at its level time: the single-player arena's (q3_arenas.hpp) and
   // those `addbot` asked for with a delay.
   std::vector<Q3ArenaBot> arena_bots;
+  // Of those, the ones let in in single player and not seated yet: each one the announcer names
+  // as it enters.
+  int announce_due = 0;
   // The last single-player report the rules asked the console to show (`postgame ...`), for the
   // menu that shows it; empty until a single-player match ends.
   std::string postgame;
@@ -196,6 +199,9 @@ std::vector<Q3BotInfo> q3_roster_of(const Q3Server& s);
 bool q3_bots_enabled(const Q3Server& s);
 // A bot seated in `slot` under `name`, joining with `info`'s pairs (its skill, handicap, model).
 void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info);
+// One pair of a seated player's info changed, as if the player sent it (a bot's mind sets its
+// sex from its character once it has settled in).
+void q3_set_player_info(Q3Server& s, int slot, const std::string& key, const std::string& value);
 // A slot for a bot a mod's own rules add (`Q3ModHost::seat_bot`): the first free one the host
 // lets them take too, held as theirs (`ClientInfo::own_bot`); -1 when none is. And one given back.
 int32_t q3_take_bot_slot(Q3Server& s);

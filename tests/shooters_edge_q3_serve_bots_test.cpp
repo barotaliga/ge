@@ -129,6 +129,10 @@ TEST(addbot_seats_a_bot_in_the_served_match_beside_a_client) {
   t.run(3);
   CHECK(t.join->end.stage == Q3ClientStage::active);
 
+  // The level's start counted the bots' and arenas' lists on the console.
+  CHECK_MSG(t.printed.find(" bots parsed\n") != std::string::npos &&
+                t.printed.find(" arenas parsed\n") != std::string::npos,
+            t.printed);
   // The roster, then a bot by its name: seated in the slot after the client's, held from clients.
   t.printed.clear();
   CHECK(t.type("botlist"));
