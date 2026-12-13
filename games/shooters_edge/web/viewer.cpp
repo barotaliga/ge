@@ -103,10 +103,10 @@ bool mount_packs(const ge::web::ViewerArgs& a, cl::SearchPath& files, ge::web::F
       std::string why;
       if (ge::web::fetch_listed(list, store, bytes, n, why, said)) {
         if (!bytes.empty() && !cl::add_archive(files, name, std::move(bytes), error)) return false;
-        std::fprintf(stderr,
-                     "shooters_edge_viewer: %zu files, %llu bytes from the hub, %llu kept\n", n,
-                     static_cast<unsigned long long>(store.from_hub),
-                     static_cast<unsigned long long>(store.from_browser));
+        // A progress line, not a fault: stdout, the page's console's log level.
+        std::printf("shooters_edge_viewer: %zu files, %llu bytes from the hub, %llu kept\n", n,
+                    static_cast<unsigned long long>(store.from_hub),
+                    static_cast<unsigned long long>(store.from_browser));
         continue;
       }
       std::fprintf(stderr, "shooters_edge_viewer: %s; the whole pack instead\n", why.c_str());
@@ -277,9 +277,9 @@ int main(int argc, char** argv) {
       } else if (!broadcast.open) {
         if (ge::web::ws_state(broadcast.socket) == ge::web::WsState::closed)
           return fail("The broadcast stopped before the match was shown.");
-        const char* line =
+        const char* joining =
             broadcast.watch.have_header ? "Waiting for the match..." : "Joining the broadcast...";
-        if (waiting != line) ge::web::say(waiting = line);
+        if (waiting != joining) ge::web::say(waiting = joining);
         continue;
       }
     }

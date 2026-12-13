@@ -14,6 +14,7 @@
 #include "hub/link.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/radar.hpp"
+#include "hub/relay_demos.hpp"
 #include "hub/stills.hpp"
 #include "hub/watch.hpp"
 
@@ -49,13 +50,17 @@ std::string clock(int32_t seconds) {
 }  // namespace
 
 std::string head(const HubSpec& spec, const std::string& title, bool refresh) {
+  return head(spec, title, refresh, 0);
+}
+
+std::string head(const HubSpec& spec, const std::string& title, bool refresh, int every_s) {
+  if (refresh) every_s = kPageRefreshS;
   std::string h =
       "<!doctype html>\n<html lang=\"en\"" +
       (spec.look.empty() ? std::string() : " data-look=\"" + html_escape(spec.look) + "\"") +
       "><head><meta charset=\"utf-8\">"
       "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">";
-  if (refresh)
-    h += "<meta http-equiv=\"refresh\" content=\"" + std::to_string(kPageRefreshS) + "\">";
+  if (every_s > 0) h += "<meta http-equiv=\"refresh\" content=\"" + std::to_string(every_s) + "\">";
   h += "<title>" + html_escape(title) + " · " + html_escape(spec.game) + "</title>";
   h += "<link rel=\"stylesheet\" href=\"/style.css\"></head>\n<body>";
   return h;
@@ -409,6 +414,7 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
   }
   h += "</p>";
   const std::string scheme = spec.id.empty() ? "game" : spec.id;
+  const bool viewer = viewer_built(site, spec);
   h += "<table class=\"demos\"><tr><th>when</th><th>mode</th><th>" + html_escape(spec.map_word) +
        "</th><th>players</th><th>length</th><th></th></tr>";
   for (const DemoRow* r : page.rows) {
@@ -443,27 +449,30 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
     h += "</td><td>";
     h += length;
     h += "</td><td><div class=\"act\">";
-    if (!r->run) {  // a run is watched in the page; the game opens replay files
-      h += "<a class=\"btn\" href=\"";
-      h += scheme;
-      h += "://demo/";
-      h += r->sha;
-      if (link_host(site.host)) {
-        h += "?hub=";
-        h += site.host;
-      }
-      h += "\">Play</a>";
+    // The page's own viewer, when served, is the way in; the game's link is the small one. A run
+    // has no game link: Watch is its one way in.
+    std::string game_link;
+    if (!r->run) {
+      game_link = scheme + "://demo/" + r->sha;
+      if (link_host(site.host)) game_link += "?hub=" + site.host;
     }
-    // A run's Watch is its one way in, so it is the button; a demo's is the game's Play.
-    h += std::string("<a class=\"") + (r->run ? "btn watch" : "small") + "\" href=\"/demo/" +
-         r->sha + "\">Watch</a><a class=\"small\" href=\"/";
-    h += row_path(*r);
-    h += "\" download>Download</a>";
+    const bool in_page = r->run || viewer;
+    if (in_page) {
+      h += "<a class=\"btn watch\" href=\"/demo/" + r->sha + "\">Watch</a>";
+      if (!game_link.empty())
+        h += "<a class=\"small\" href=\"" + game_link + "\">Open in the game</a>";
+    } else {
+      h += "<a class=\"btn\" href=\"" + game_link + "\">Play</a><a class=\"small\" href=\"/demo/" +
+           r->sha + "\">Watch</a>";
+    }
+    h += "<a class=\"small\" href=\"/" + row_path(*r) + "\" download>Download</a>";
     if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
     h += "</div></td></tr>";
   }
   h += "</table>";
   if (page.rows.empty()) h += "<p class=\"none\">No demo matches.</p>";
+  if (site.relay_demos != nullptr && page.page == 1)
+    h += relay_demos_html(*site.relay_demos, spec, q);
   if (page.pages > 1) {
     auto with_page = [&](int n) {
       std::string link = "/demos?page=" + std::to_string(n);

@@ -7,8 +7,9 @@
 //
 //   hostdedicated <map> [<setting> <value>]...  started (or, already running, joined) and joined
 //   stopdedicated                                the one this machine started on the port, stopped
-//   hostspmap <map> [<setting> <value>]...      the same for a single-player arena (`spmap`), in
-//                                                a game whose matches are its own server's alone
+//   hostspmap <map> [<setting> <value>]...      a single-player arena (`spmap`) on a fresh server
+//                                                (one running is stopped first), in a game whose
+//                                                matches are its own server's alone
 //   hostline <line>                              a line run on that one's console
 //
 // The words printed are a player's: what happened and what to do, never a command's syntax.

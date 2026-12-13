@@ -25,5 +25,5 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `menu-settings-rows/` | the engine's settings rows for menu pages (M106h1) | audited: no resemblance (PR 2561) |
 | `menu-config-controls/` | the engine's configuration and controls pages (M106h1) | audited: no resemblance (PR 2569) |
 | `menu-screenshots-page/` | the engine's screenshots page (M106h1) | audited: no resemblance (PR 2583) |
-| `menu-recordings-page/` | the engine's recordings page (M106h1) | in progress |
+| `menu-recordings-page/` | the engine's recordings page (M106h1) | audited: no resemblance (PR 2597) |
 | `menu-server-browser-page/` | the engine's server browser page (M106h1) | in progress |

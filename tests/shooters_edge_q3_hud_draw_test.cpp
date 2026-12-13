@@ -45,6 +45,7 @@ client::Q3HudArt art_with(std::initializer_list<std::pair<const char*, int>> siz
 
 TEST(the_field_stretches_each_way_by_its_own_factor_and_a_picture_takes_its_tint) {
   auto art = art_with({{"icons/quad", 64}});
+  art.keep_shape = false;  // cg_widehud 0: the field as the original stretched it
   std::vector<hud::Q3HudOp> ops{op(Kind::picture, 592, 384, 48, 48)};
   ops[0].name = "icons/quad";
   ops[0].tint = {1, 0.5F, 0.25F, 0.5F};
@@ -68,6 +69,42 @@ TEST(the_field_stretches_each_way_by_its_own_factor_and_a_picture_takes_its_tint
   dl.begin(1280, 720);
   client::draw_q3_hud(dl, art, ops, 1280, 720);
   CHECK(dl.cmds().back().box.blend == ui::Blend::add);
+}
+
+// cg_widehud 1: a wide screen draws the field at its height's scale, each op against its edge.
+TEST(a_wide_screen_keeps_the_field_s_shape_each_op_held_to_its_edge) {
+  auto art = art_with({{"icons/quad", 64}, {"gfx/2d/colorbar.tga", 8}});
+  std::vector<hud::Q3HudOp> ops{
+      op(Kind::picture, 592, 384, 48, 48), op(Kind::picture, 592, 384, 48, 48),
+      op(Kind::picture, 296, 216, 48, 48), op(Kind::picture, 0, 420, 640, 60)};
+  for (int i = 0; i < 3; ++i) ops[size_t(i)].name = "icons/quad";
+  ops[0].anchor = hud::Q3Anchor::right;
+  ops[3].name = "gfx/2d/colorbar.tga";  // across the whole field: stretched whatever it names
+  ui::DrawList dl;
+  dl.begin(1280, 720);
+  client::draw_q3_hud(dl, art, ops, 1280, 720);
+  CHECK(dl.size() == 4);
+  const auto box = [&](size_t i) { return dl.cmds()[i].box.rect; };
+  // Held right: its right edge on the screen's, 48 field pixels at 1.5 each way.
+  CHECK(box(0).x == 1208 && box(0).y == 576 && box(0).w == 72 && box(0).h == 72);
+  // The middle's: the 960 pixels the field takes, centred in 1280.
+  CHECK(box(1).x == 160 + 592 * 1.5F && box(1).w == 72);
+  CHECK(box(2).x == 160 + 296 * 1.5F && box(2).y == 216 * 1.5F);
+  CHECK(box(3).x == 0 && box(3).w == 1280 && box(3).y == 630 && box(3).h == 90);
+  // Held left: from the screen's left edge.
+  ops[0].anchor = hud::Q3Anchor::left;
+  dl.begin(1280, 720);
+  client::draw_q3_hud(dl, art, ops, 1280, 720);
+  CHECK(dl.cmds()[0].box.rect.x == 592 * 1.5F);
+  // At 4:3 every edge is the same, and the stretched field.
+  dl.begin(1024, 768);
+  client::draw_q3_hud(dl, art, ops, 1024, 768);
+  CHECK(dl.cmds()[0].box.rect.x == 592 * 1.6F && dl.cmds()[1].box.rect.x == 592 * 1.6F);
+  // A tall screen: the width's scale, an op in the lower half held to the bottom.
+  dl.begin(640, 960);
+  client::draw_q3_hud(dl, art, ops, 640, 960);
+  CHECK(dl.cmds()[1].box.rect.y == 960 - 96 && dl.cmds()[1].box.rect.h == 48);
+  CHECK(dl.cmds()[3].box.rect.y == 900 && dl.cmds()[3].box.rect.h == 60);  // its own height
 }
 
 // cr_crosshair: another game's marks stand for the game's own crosshairs by their letters, each at

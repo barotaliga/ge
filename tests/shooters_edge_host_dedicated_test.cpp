@@ -129,7 +129,7 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
   CHECK_MSG(printed(con, "Started your server on port 27942"),
             con.output().empty() ? "" : con.output().back());
   CHECK(joined == "127.0.0.1:27942");
-  const std::vector<ge::server::Hosted> found = ge::server::hosted_list(h.state);
+  std::vector<ge::server::Hosted> found = ge::server::hosted_list(h.state);
   CHECK(found.size() == 1 && ge::server::hosted_alive(found[0]));
   {
     std::ifstream f(fs::path(h.state) / "server-27942.cfg");
@@ -154,6 +154,25 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
     std::ifstream f(ge::server::hosted_commands_path(h.state, 27942));
     std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     CHECK_MSG(all.ends_with("map dm2 g_gametype \"4\"\n"), all);
+  }
+  // A single-player arena is a new game: the running server is stopped and a fresh one started
+  // on the arena with its rules, never told to change (its bots, its program, its map before).
+  {
+    cl::DedicatedHost only = h;
+    only.only = true;
+    ge::console::Console con3(false);
+    std::string joined3;
+    con3.add_command("connect", "connect",
+                     [&](ge::console::Console&, const ge::console::Args& a) { joined3 = a[1]; });
+    cl::add_dedicated_commands(con3, only);
+    con3.execute("hostspmap q3dm0 g_gametype 2");
+    CHECK_MSG(printed(con3, "Started your server on port 27942"),
+              con3.output().empty() ? "" : con3.output().back());
+    CHECK(joined3 == "127.0.0.1:27942");
+    CHECK(!ge::server::process_alive(found[0].pid));
+    const std::vector<ge::server::Hosted> now = ge::server::hosted_list(h.state);
+    CHECK(now.size() == 1 && now[0].pid != found[0].pid && ge::server::hosted_alive(now[0]));
+    found[0] = now[0];
   }
   con.execute("stopdedicated");
   CHECK(printed(con, "Stopped your server on port 27942."));

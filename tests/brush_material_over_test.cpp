@@ -5,17 +5,20 @@
 // after, and a factor that reads the frame's alpha reads 1. The frame's projection takes a point
 // in map units from the eye to the same clip place the frame's own surfaces reach. A scene built
 // for marked stages holds only the marked textures' surfaces, each material cut down to its
-// marked stages. The view through a mirror puts a point where its image lies in the frame.
+// marked stages. The view through a mirror puts a point where its image lies in the frame. The
+// frame's flat fog takes each draw by its blend: laid over turns toward the fog, added light and
+// a lift fade, a multiply turns toward one.
 //
 // ge:summary Test: stages played over a light-keeping frame: blend parts, clip rows, stage masks
 // ge:keywords test brush material over over_parts frame_clip_rows stage-mask only played-over
-// ge:keywords portal_frame mirror
+// ge:keywords portal_frame mirror flat_fade flat-fog
 // ge:skill brush testing
 #include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "brush/app/material_draw_internal.hpp"
 #include "brush/app/material_over.hpp"
 #include "brush/app/material_scene.hpp"
 #include "brush/map.hpp"
@@ -103,6 +106,36 @@ TEST(light_added_while_the_frame_is_scaled_by_the_colour_is_two_draws) {
   CHECK(p.count == 2);
   CHECK(is(p.part[0], Factor::zero, Factor::src_colour, OverColour::factor));
   CHECK(is(p.part[1], Factor::src_alpha, Factor::one, OverColour::light));
+}
+
+// How each draw of a stage gives way to the frame's flat fog (material_draw_internal.hpp's
+// `flat_fade`), by the blend its part draws with.
+uint32_t flat_of(const ba::OverPart& part) {
+  const ba::MaterialDraw::State state{uint8_t(part.src), uint8_t(part.dst), false, 1, 0, false};
+  return ba::detail::material_draw::flat_fade(state);
+}
+
+TEST(the_flat_fog_takes_each_draw_by_its_blend) {
+  // Laid over (painted, alpha blended): toward the fog's colour.
+  Parts p = parts_of("");
+  CHECK(flat_of(p.part[0]) == 1);
+  p = parts_of("GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA");
+  CHECK(flat_of(p.part[0]) == 1);
+  // Premultiplied: toward the fog's colour times the alpha.
+  p = parts_of("GL_ONE GL_ONE_MINUS_SRC_ALPHA");
+  CHECK(p.count >= 1 && flat_of(p.part[p.count - 1]) == 2);
+  // Added light and the lift before it: both fade.
+  p = parts_of("GL_ONE GL_ONE");
+  CHECK(p.count == 2 && flat_of(p.part[0]) == 3 && flat_of(p.part[1]) == 3);
+  // A multiply of the frame: toward one; what the colour leaves of one: toward nothing.
+  p = parts_of("GL_DST_COLOR GL_ZERO");
+  CHECK(flat_of(p.part[0]) == 4);
+  p = parts_of("GL_ZERO GL_SRC_COLOR");
+  CHECK(flat_of(p.part[0]) == 4);
+  p = parts_of("GL_ZERO GL_ONE_MINUS_SRC_COLOR");
+  CHECK(flat_of(p.part[0]) == 3);
+  // The sky box (no blend given) is laid over.
+  CHECK(ba::detail::material_draw::flat_fade(ba::detail::material_draw::kSkyBoxState) == 1);
 }
 
 TEST(the_frame_keeps_no_alpha_so_a_factor_reading_it_reads_one) {

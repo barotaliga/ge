@@ -443,7 +443,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   for (uint32_t k = 0; k < kOrthos; ++k)
     d.frame_jobs[size_t(kMaxShadowed) * 6 + k] = d.staged.ortho[k];
   // r_raytrace: on, its rays a light, and the bodies they meet (the lamps left out).
-  const int bodies = o.raytrace > 0 ? ray_bodies(d.caster_boxes, d.staged.ray_bodies) : 0;
+  const int bodies = o.raytrace > 0 ? ray_bodies(d.caster_boxes, view.eye, d.staged.ray_bodies) : 0;
   set4(d.staged.glow, std::max(o.glow, 0.0), std::clamp(o.raytrace, 0, 3),
        std::clamp(o.raytrace_rays, 1, 16), bodies);
   // r_raytrace 3: the moving lights' bounce off the walls they strike (world_rays.hpp).
@@ -559,7 +559,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         d, view, o, o.cull ? std::span<const uint8_t>(d.cull.seen) : std::span<const uint8_t>{});
     if (lo < hi)
       device.queue.WriteBuffer(d.soft_mips, uint64_t(lo) * 4, d.soft_mip_words.data() + lo,
-                               uint64_t(hi - lo) * 4);
+                               size_t(hi - lo) * 4);
   }
   for (int k = 0; k < kLightStyles; ++k)
     d.staged.styles[k] =
