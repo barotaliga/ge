@@ -139,7 +139,10 @@ TEST(a_low_latency_presenter_paces_with_reflex_where_the_driver_has_it_and_runs_
   const ge::gpu::PresentInfo* info = side->presenter_info(presenter);
   CHECK(!info->reflex || side->caps().latency == "reflex");
   if (d->report.software) CHECK(!info->reflex);  // lavapipe has no Reflex
-  for (int frame = 0; frame < 3; ++frame) {      // a frame's moments, in order
+  CHECK(!info->anti_lag || side->caps().latency == "anti-lag");
+  CHECK(!(info->reflex && info->anti_lag));        // one vendor's pacing at a time
+  if (d->report.software) CHECK(!info->anti_lag);  // nor Anti-Lag
+  for (int frame = 0; frame < 3; ++frame) {        // a frame's moments, in order
     CHECK(side->latency_sleep(presenter, &why));
     side->latency_mark(presenter, ge::gpu::LatencyMark::simulation_start);
     side->latency_mark(presenter, ge::gpu::LatencyMark::input_sample);

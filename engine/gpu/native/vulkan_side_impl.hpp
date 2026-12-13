@@ -122,9 +122,33 @@ struct Presenter {
   bool info_readable = false;
   VkSemaphore sleep = VK_NULL_HANDLE;  // Reflex's timeline: the driver signals it when to start
   uint64_t slept = 0;                  // its last value waited for
-  uint64_t frame = 1;  // the present id of the frame being built (Reflex)  // the images can be
-                       // copied out (a test's `shown`)
+  uint64_t frame = 1;  // the present id of the frame being built (Reflex, Anti-Lag)  // the images
+                       // can be copied out (a test's `shown`)
 };
+
+// AMD Anti-Lag's calls (VK_AMD_anti_lag), laid out as the extension fixes them: Vulkan headers
+// older than 1.3.296 lack them, so the side path names its own copies.
+struct AntiLagFeatures {
+  VkStructureType type = static_cast<VkStructureType>(1000476000);
+  void* next = nullptr;
+  VkBool32 anti_lag = VK_FALSE;
+};
+struct AntiLagStage {  // which moment of a frame `frame` reaches
+  VkStructureType type = static_cast<VkStructureType>(1000476002);
+  const void* next = nullptr;
+  uint32_t stage = 0;  // 0: the input is about to be read; 1: the frame is about to be presented
+  uint64_t frame = 0;
+};
+struct AntiLagData {
+  VkStructureType type = static_cast<VkStructureType>(1000476001);
+  const void* next = nullptr;
+  uint32_t mode = 2;  // 1 on, 2 off
+  uint32_t max_fps = 0;
+  const AntiLagStage* stage = nullptr;
+};
+using AntiLagUpdate = void(VKAPI_PTR*)(VkDevice device, const AntiLagData* data);
+// Tell the driver a presenter's frame reached a stage, with the mode on.
+void anti_lag_at(VkDevice device, AntiLagUpdate update, uint32_t stage, uint64_t frame);
 
 // The instance extensions the presenter's surfaces need, those the loader has (none without
 // VK_KHR_surface).
@@ -189,6 +213,9 @@ struct VulkanSide::Impl {
   PFN_vkLatencySleepNV vkLatencySleepNV = nullptr;
   PFN_vkSetLatencyMarkerNV vkSetLatencyMarkerNV = nullptr;
   PFN_vkWaitSemaphores vkWaitSemaphores = nullptr;
+  // AMD Anti-Lag (VK_AMD_anti_lag), where the driver has it: one call, the frame's stage in it.
+  bool anti_lag = false;
+  vk_side::AntiLagUpdate anti_lag_update = nullptr;
   PFN_vkCreateSemaphore present_semaphore = nullptr;  // core, loaded with the presenter
   PFN_vkDestroySemaphore drop_semaphore = nullptr;
   bool load_present(PFN_vkGetInstanceProcAddr gipa, PFN_vkGetDeviceProcAddr gdpa);
