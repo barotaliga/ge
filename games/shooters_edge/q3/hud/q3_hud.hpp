@@ -78,6 +78,9 @@ struct Q3HudOp {
   // unless `one_colour`; `shadow` draws it first in black two units down and right.
   std::string text;
   bool shadow = false, one_colour = false;
+  // A picture that keeps its shape on any screen: drawn about its centre at the field's height
+  // scale both ways, so a wide window does not stretch it (the crosshair stays round).
+  bool square = false;
 };
 
 // One player's line in what the HUD knows of the others.

@@ -90,6 +90,11 @@ struct Q3SceneFigure {
   // the scenes glided between two snapshots share the newest's `fired_ms`, so a drawer that throws
   // something once a shot keys it by this, never by the drawn moment.
   int32_t shot_stamp = 0;
+  // ms since the muzzle flash began on the drawn clock (-1: none, or not yet): `fired_ms` in a
+  // scene as read; between two snapshots it counts from the one the shot is new to, so the flash
+  // lasts its time on the screen whatever the snapshot rate; for the viewer's own shot run ahead
+  // of the server it counts from the shot on the run ahead's clock (q3_remote).
+  int32_t flash_ms = -1;
   bool own = false;
   int32_t bob_cycle = 0;  // the viewer's own: its state's stride counter, for the weapon's sway
   // The viewer's own: its last hard landing, when on the scene's clock and how far it dips the

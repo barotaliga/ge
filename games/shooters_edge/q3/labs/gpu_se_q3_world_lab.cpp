@@ -193,6 +193,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
     one.weapon = gc::kQ3Shotgun;
     one.firing = true;
     one.fired_ms = (lead_ms + 500) % 1000;  // half a second before the kept frame: no flash
+    one.flash_ms = one.fired_ms;
   }
   if (flags) {
     // On a map with flags the first carries the red one and is typing; the second has just
@@ -211,7 +212,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   two.firing = true;
   // A round every tenth of a second, counted back from the kept frame: its shell is thrown on
   // the frame the round leaves.
-  two.fired_ms = lead_ms % 100;
+  two.fired_ms = two.flash_ms = lead_ms % 100;
   if (shells) two.origin = stood(90, 40), two.powers = 0;
   if (flags) two.marks = gc::kQ3EfAwardImpressive;
   if (world != nullptr) {
