@@ -161,6 +161,15 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
                            " and its five fellows");
 }
 
+// The read's parts as load.read.* zones (the timedemo lab's load line splits load.read by them).
+uint32_t read_zone(int part) {
+  static const uint32_t ids[] = {
+      ge::prof::zone_id("load.read.palette"),  ge::prof::zone_id("load.read.textures"),
+      ge::prof::zone_id("load.read.scene"),    ge::prof::zone_id("load.read.sky"),
+      ge::prof::zone_id("load.read.trace"),    ge::prof::zone_id("load.read.models")};
+  return ids[part];
+}
+
 }  // namespace
 
 void WorldReadDeleter::operator()(WorldRead* r) const { delete r; }
@@ -174,6 +183,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->picture = picture;
   r->classic_grade = look::palette_grade({});
   if (!map.from_file) return r;
+  ge::prof::ZoneParts part;
+  part.begin(read_zone(0));  // the palettes, the grade, the enhanced cache's place
   std::vector<uint8_t> store;
   const ge::classic::content::Profile& content = profiles::content_of(*game.game);
   std::span<const uint8_t> palette = game_palette(files, store, content);
@@ -210,6 +221,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     ge::core::output::status("shooters_edge: the enhanced textures from " + cache.string());
   }
   // The map's textures as the game's adapter reads them.
+  part.begin(read_zone(1));
   std::vector<uint8_t> picture_store;
   // Another game's map (classic remix) reads its textures as its own game stores them.
   const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
@@ -238,6 +250,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const std::span<const uint8_t> lit = picture.load_lit
                                            ? map_lit(files, map.name, lit_store, &lit_path, content)
                                            : std::span<const uint8_t>{};
+  part.begin(read_zone(2));  // the coloured light and the scene reader
   ba::Pack pack;  // the map file alone, as the scene reader takes it
   pack.bytes = map.file;
   pack.files.push_back({"maps/" + map.name + ".bsp", 0, static_cast<uint32_t>(map.file.size())});
@@ -264,6 +277,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     ba::set_colormap(r->scene, ge::classic::content::game_colormap(files, *map_content),
                      map_palette);
   }
+  part.begin(read_zone(3));  // the sky box, the rebake, the sky's style, a 46 map's materials
   read_sky_box(files, map_palette, r->scene, picture, map.name);
   // r_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
   // adds its bounce under the live lights (look.cpp).
@@ -312,12 +326,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     r->far_later = look::look_of(picture) == look::Look::classic;
     if (!r->far_later) r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
   }
+  part.begin(read_zone(4));  // the light probe and the world's ray tracer
   r->probe = ge::brush::make_light_probe(r->scene.map);
   {
     GE_ZONE("world.rays");
     r->trace = ba::world_trace(r->scene.map);
   }
   // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
+  part.begin(read_zone(5));
   ModelLoad load = models;
   if (picture.ce.models) load.cache = cache;
   r->models = read_models(files, palette_copy, r->scene.map, load, game);

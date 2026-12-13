@@ -308,6 +308,18 @@ void make_modern_late(ge::gpu::Device& d, WorldDraw& f) {
   make_targets(d, f);
 }
 
+// The fireballs' march a classic load left unmade, made for the first frame that draws one.
+void make_explosions_late(ge::gpu::Device& d, WorldDraw& f) {
+  GE_ZONE("load.explosions");
+  const bool in_load = d.loading;
+  if (!in_load) ge::gpu::begin_load(d);
+  gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
+  f.pipelines.finish(d);  // a pipeline that fails is said by the set
+  if (!in_load) ge::gpu::end_load(d);
+  f.explosions_later = false;
+  gr::bind_explosion_targets(d, f.explosions, f.targets);
+}
+
 void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
   if (ba::world_looks_made(f.bsp, looks)) return;
   GE_ZONE("load.look");
@@ -767,7 +779,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // read it, so a frame with either waits for it (the same texels whenever it is filled).
     if (!f.skypass.cloud.filled && (p == 1 || !f.lit_puffs.empty() || !f.lit_flames.empty()))
       gr::fill_cloud_noise(f.skypass.cloud, true);
-    gr::prepare_explosions(d, f.explosions, f.lit_puffs, view, f.w, f.h, f.lit_flames);
+    if (f.explosions_later && (p == 1 || !f.lit_puffs.empty() || !f.lit_flames.empty()))
+      make_explosions_late(d, f);
+    // Unmade, nothing is staged: the pass below opens and closes with no draw.
+    if (!f.explosions_later)
+      gr::prepare_explosions(d, f.explosions, f.lit_puffs, view, f.w, f.h, f.lit_flames);
     f.beam_draws.clear();
     for (const HeldBeam& b : fx.beams) {
       if (f.beam_draws.size() >= f.beam_shapes.size()) break;

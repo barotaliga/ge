@@ -196,6 +196,38 @@ TEST(the_classic_grade_keeps_the_palettes_colours) {
   CHECK(lk::palette_grade({}) == ge::render::identity_grade());
 }
 
+// The grade's search walks the colours by red and stops early: it picks what a search of every
+// colour picks, the first of equally near ones, on a palette of dark clusters and repeats too.
+TEST(the_classic_grade_picks_the_nearest_colour_and_the_first_of_equals) {
+  std::vector<uint8_t> palette(768);
+  for (size_t i = 0; i < 256; ++i) {
+    palette[i * 3] = uint8_t((i * 37) % 64);
+    palette[i * 3 + 1] = uint8_t((i * 11) % 256);
+    palette[i * 3 + 2] = uint8_t(i % 4 == 0 ? 128 : (i * 5) % 200);
+  }
+  for (size_t i = 200; i < 256; ++i)  // repeats of earlier colours
+    for (size_t k = 0; k < 3; ++k) palette[i * 3 + k] = palette[(i - 150) * 3 + k];
+  const std::vector<float> table = lk::palette_grade(palette);
+  const std::vector<float> at = ge::render::identity_grade();
+  size_t wrong = 0;
+  for (size_t e = 0; e < at.size(); e += 3) {
+    double best = 1e30;
+    size_t pick = 0;
+    for (size_t c = 0; c < 256; ++c) {
+      double d = 0;
+      for (size_t k = 0; k < 3; ++k) {
+        const double x = double(at[e + k]) - double(palette[c * 3 + k]) / 255.0;
+        d += x * x;
+      }
+      if (d < best) best = d, pick = c;
+    }
+    for (size_t k = 0; k < 3; ++k)
+      if (table[e + k] != float(palette[pick * 3 + k]) / 255.0f) ++wrong;
+  }
+  CHECK(wrong == 0);
+  CHECK(lk::palette_grade(palette) == table);  // the kept table, the same
+}
+
 TEST(the_looks_switch_the_world_renderer_and_the_post) {
   lk::Look l{};
   CHECK(lk::parse_look("classic", &l) && l == lk::Look::classic);
