@@ -160,6 +160,10 @@ struct PointLight {
   // entity alone in the air, standing in for light bounced round the room) lights without one.
   bool seen = false;
   bool globe = false;  // a globe's light (brush/lights.hpp): the game draws its sprite
+  // A lamp panel's light (brush/lights.hpp's panel_lights): seen, it throws the figures' shadows
+  // where the map's own light comes from its panels; never baked (the panels' faces light a
+  // rebake).
+  bool panel = false;
   // Its fall-off and its cone, as the entity's (brush/lights.hpp's LightEntity).
   double gain = 1;
   double soft_m = 0;

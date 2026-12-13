@@ -8,7 +8,8 @@
 //
 //  0  the classic look: the packs as they are (no map's coloured light, no fog in the air, the
 //     weapon moving as the games first moved it), at a quarter of the window's size; vid_classic 1
-//     holds every other row of the table at this level's value, so the frame is the original's
+//     holds every other row of the table at this level's value (and the crosshair's colour and
+//     see-through at the game's own), so the frame is the original's
 //     and nothing of the later looks can cost it (vid_classic 0 frees them one by one).
 //  1  the modern look at a quarter size, crisp: the enhanced textures, skins and 2D art, the
 //     maps' coloured light (.lit), the rebaked light, the live flames' light, the glowing texels,
@@ -176,8 +177,26 @@ void add_auto(ge::console::Console& con, QualityAuto& a) {
 // The lock's owner: every row vid_classic 1 holds.
 constexpr std::string_view kClassicOwner = "vid_classic";
 
+// Settings outside the table that vid_classic 1 also holds, at the loaded game's own default:
+// a later client's tint and see-through crosshair (each game's spelling is a synonym of these).
+constexpr std::string_view kClassicAlso[] = {"crosshair_color", "crosshair_alpha"};
+
+// Holds `name` at `value` for vid_classic, unless another owner (a ruleset) already holds it.
+void hold_one(ge::console::Cvars& cvars, std::string_view name, std::string value) {
+  const ge::console::Cvar* c = cvars.find(name);
+  if (c == nullptr || (c->lock != nullptr && c->lock->owner != kClassicOwner)) return;
+  ge::console::CvarLock held;
+  held.owner = std::string(kClassicOwner);
+  held.why = std::string(name) +
+             " stays as the game was first made while vid_classic is 1. Set vid_classic 0 to "
+             "change it.";
+  held.value = std::move(value);
+  cvars.lock(name, std::move(held));
+}
+
 // vid_classic 1: each row but the picture's size (a frame-rate step, not a look) held at level
-// 0's value; a row another owner (a ruleset) already holds stays theirs. 0: each given back.
+// 0's value, and kClassicAlso at the game's defaults; a setting another owner (a ruleset) already
+// holds stays theirs. 0: each given back.
 void hold_classic(ge::console::Cvars& cvars, bool on) {
   if (!on) {
     cvars.unlock(kClassicOwner);
@@ -186,16 +205,11 @@ void hold_classic(ge::console::Cvars& cvars, bool on) {
   for (const PresetRow& r : kTable.rows) {
     const std::string_view name = r.cvar;
     if (name == kClassicOwner || name.starts_with("r_scale")) continue;
-    const ge::console::Cvar* c = cvars.find(name);
-    if (c == nullptr || (c->lock != nullptr && c->lock->owner != kClassicOwner)) continue;
-    ge::console::CvarLock held;
-    held.owner = std::string(kClassicOwner);
-    held.why = std::string(name) +
-               " stays as the game was first made while vid_classic is 1. Set vid_classic 0 to "
-               "change it.";
-    held.value = std::string(ge::console::preset_value(r, 0));
-    cvars.lock(name, std::move(held));
+    hold_one(cvars, name, std::string(ge::console::preset_value(r, 0)));
   }
+  for (std::string_view name : kClassicAlso)
+    if (const ge::console::Cvar* c = cvars.find(name); c != nullptr)
+      hold_one(cvars, name, c->fallback);
 }
 
 void add_classic(ge::console::Console& con) {

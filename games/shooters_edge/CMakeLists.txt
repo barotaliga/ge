@@ -301,8 +301,12 @@ add_library(shooters_edge_hub STATIC hub/cards.cpp)
 target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
+# It links the stills' library when that is built (it carries shooters_edge_hub), else the card
+# library alone: one of them, so no static library is named twice on the link line.
 ge_add_hub(shooters_edge_hub_bin OUTPUT_NAME sehub SOURCES hub/main.cpp
-           LINK shooters_edge_classic shooters_edge_hub ge_gamecli)
+           LINK shooters_edge_classic
+                $<IF:$<TARGET_EXISTS:shooters_edge_hub_gpu>,shooters_edge_hub_gpu,shooters_edge_hub>
+                ge_gamecli)
 target_include_directories(shooters_edge_hub_bin PRIVATE ${PROJECT_SOURCE_DIR}/games)
 
 # The bot team, headless (net/bots_main.cpp), named `sebots` on disk at the build's
@@ -525,7 +529,6 @@ if(TARGET shooters_edge_client_gpu)
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
                        kits/brush games/shooters_edge/classic/app engine/render engine/gpu)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_hub_gpu)
-  target_link_libraries(shooters_edge_hub_bin PRIVATE shooters_edge_hub_gpu)
   target_compile_definitions(shooters_edge_hub_bin PRIVATE SE_HUB_STILLS=1)
 endif()
 # The web viewer (web/viewer.cpp, docs/hub.md § Watching in a browser): the world drawn on the hub
@@ -562,6 +565,13 @@ if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   target_compile_definitions(shooters_edge
                              PRIVATE SE_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/content/models/view"
                                      SE_CONTENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/content")
+  # The window starts `sesv` beside itself for a game whose matches are its own server's
+  # (Quake III Arena's `map`, `hostdedicated`, single player), so building the window builds the
+  # server too: `make quake3` and `make run:shooters_edge` never run a window against an older
+  # server than itself (one that answers the window's newer words as unknown commands).
+  if(TARGET shooters_edge_dedicated)
+    add_dependencies(shooters_edge shooters_edge_dedicated)
+  endif()
 endif()
 
 # Its player CLI (cli/): the engine's game CLI (engine/gamecli, docs/gamecli.md) over the game's

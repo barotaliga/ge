@@ -19,12 +19,14 @@
 //
 // ge:summary The hub's browse: servers on a game's own status protocol read into the index
 // ge:keywords hub browse classic adapter server-list status-query master foreign protocol
-// ge:keywords status_of merge browsed refresh
+// ge:keywords status_of merge browsed refresh browse_words browse_line unresolved-master
 // ge:skill net
 // ge:test tests/hub_browse_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "hub/poller.hpp"
@@ -57,6 +59,14 @@ void browse_init(Browse& b, const BrowseConfig& config, const net::ServerQuery& 
                  net::Transport& socket, int64_t now_us);
 // `unix_s` dates the results.
 void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s = 0);
+
+// `--browse-master`'s or `--browse-server`'s words (spaces or commas between), each resolved on its
+// own into `out`: one that does not resolve is left out and named in the lines returned (the
+// others are still asked), so a hub starts offline.
+std::vector<std::string> browse_words(std::string_view text, std::vector<net::Address>& out);
+// The status line's browse half: master asks sent and answered, servers they named, status asks
+// sent and answered; when masters were asked and none ever answered, the next step.
+std::string browse_line(const Browse& b);
 
 // A server's answer in the game's own protocol as the engine's status record.
 net::Status status_of(const net::ServerInfo& info);
