@@ -332,7 +332,8 @@ void turn_by(const float q[4], double v[3]) {
 
 }  // namespace detail::bsp_draw
 
-void soft_face_mips(BspDraw& d, const r::FrameView& view, const Options& o) {
+std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, const Options& o,
+                                       std::span<const uint8_t> seen) {
   const Scene& s = *d.scene;
   const double w = o.software_view[0], h = o.software_view[1];
   const r::CameraMatrices cm = r::camera_matrices(view, w / h);
@@ -341,14 +342,45 @@ void soft_face_mips(BspDraw& d, const r::FrameView& view, const Options& o) {
   // The pixels a map unit spans at a depth of one unit (the view's vertical scale; its pixels are
   // square).
   const double scale_px = 0.5 * h / std::tan(0.5 * view.fov_y);
-  for (uint32_t& word : d.soft_mip_words) word &= ~3u;  // the face's number stays
+  // Only the faces whose level changed are written, and only their run of words is sent.
+  std::array<uint32_t, 2> sent = {UINT32_MAX, 0};
+  const auto set_level = [&](size_t f, uint32_t mip) {
+    if (d.soft_level[f] == mip) return;
+    d.soft_level[f] = uint8_t(mip);
+    const auto [first, end, face] = d.soft_faces[f];
+    for (uint32_t v = first; v < end; ++v) d.soft_mip_words[v] = (d.soft_mip_words[v] & ~3u) | mip;
+    sent[0] = std::min(sent[0], first);
+    sent[1] = std::max(sent[1], end);
+  };
   std::vector<std::array<double, 3>> poly, next;
-  for (const auto& [first, end, face] : d.soft_faces) {
+  for (size_t f = 0; f < d.soft_faces.size(); ++f) {
+    const auto [first, end, face] = d.soft_faces[f];
     // The face where it stands now (a door's or a lift's moved), from the eye.
-    const GpuMover* mover = nullptr;
-    for (size_t i = 1; i < d.mover_rows.size(); ++i)
-      if (first >= d.mover_rows[i].range[0] && first < d.mover_rows[i].range[1])
-        mover = &d.mover_rows[i];
+    const uint32_t model = d.soft_model[f];
+    const GpuMover* mover = model > 0 ? &d.mover_rows[model] : nullptr;
+    bool inside = false;  // wholly inside every side: the clip would keep it as it is
+    if (mover == nullptr && face < seen.size() && seen[face] == 0) {
+      set_level(f, 0);  // outside the potentially visible set: never drawn this frame
+      continue;
+    }
+    if (mover == nullptr) {
+      // A world face wholly outside a side of the view clips to nothing: skip it (its sphere,
+      // with a margin, so a face this test drops is one the clip would have emptied).
+      const std::array<double, 4>& b = d.soft_bounds[f];
+      const double c[3] = {b[0] - view.eye[0], b[1] - view.eye[1], b[2] - view.eye[2]};
+      const double margin = b[3] * 1.001 + 1e-4;
+      bool out = false;
+      inside = true;
+      for (const float* pl : cm.planes) {
+        const double dist = pl[0] * c[0] + pl[1] * c[1] + pl[2] * c[2] + pl[3];
+        out = out || dist < -margin;
+        inside = inside && dist > margin;
+      }
+      if (out) {
+        set_level(f, 0);
+        continue;
+      }
+    }
     poly.clear();
     for (uint32_t v = first; v < end; ++v) {
       double p[3] = {s.vertices[v].pos[0], s.vertices[v].pos[1], s.vertices[v].pos[2]};
@@ -360,6 +392,7 @@ void soft_face_mips(BspDraw& d, const r::FrameView& view, const Options& o) {
     }
     // Clipped to the view's sides and its near plane.
     for (const float* pl : cm.planes) {
+      if (inside) break;
       next.clear();
       for (size_t i = 0; i < poly.size(); ++i) {
         const auto& a = poly[i];
@@ -376,7 +409,10 @@ void soft_face_mips(BspDraw& d, const r::FrameView& view, const Options& o) {
       poly.swap(next);
       if (poly.empty()) break;
     }
-    if (poly.empty()) continue;
+    if (poly.empty()) {
+      set_level(f, 0);
+      continue;
+    }
     double near_zi = 0;  // 1 / the nearest depth, in map units
     for (const auto& p : poly) {
       const double z = std::max(p[0] * fwd[0] + p[1] * fwd[1] + p[2] * fwd[2], view.near_m);
@@ -387,8 +423,9 @@ void soft_face_mips(BspDraw& d, const r::FrameView& view, const Options& o) {
     const double adjust = len < 0.32 ? 4 : len < 0.49 ? 3 : len < 0.99 ? 2 : 1;
     const double scale = near_zi * scale_px * adjust;
     const uint32_t mip = scale >= 1 ? 0 : scale >= 0.4 ? 1 : scale >= 0.2 ? 2 : 3;
-    for (uint32_t v = first; v < end; ++v) d.soft_mip_words[v] |= mip;
+    set_level(f, mip);
   }
+  return sent;
 }
 
 namespace detail::bsp_draw {

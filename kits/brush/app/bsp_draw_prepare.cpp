@@ -503,11 +503,6 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
        o.crisp_sky ? 1 : 0);
   const bool soft = o.software && o.mode == Mode::classic && soft_scene(s);
   const bool face_mips = soft && o.software_view[0] > 0 && o.software_view[1] > 0;
-  if (face_mips) {
-    GE_ZONE("bsp.soft_mips");
-    soft_face_mips(d, view, o);
-    device.queue.WriteBuffer(d.soft_mips, 0, d.soft_mip_words.data(), d.soft_mip_words.size() * 4);
-  }
   set4(d.staged.soft, soft ? 1 : 0, std::max(o.software_step, 0), o.software_brightest ? 1 : 0,
        face_mips ? 1 : 0);
   // The GL look's rules, the classic mode's alone (the software look's are its own).
@@ -539,11 +534,20 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     GE_ZONE("bsp.cull");
     // The modern water drawn by its own pass is see-through too: the set sees on into it.
     const bool own_water = o.mode == Mode::v2 && !o.warped_water;
-    prepare_bsp_cull(device, d.cull, s, view.eye, d.culled_frames > 0, o.pvs && !see_through_any(o),
-                     d.areas, own_water);
+    prepare_bsp_cull(device, d.cull, s, view.eye, d.culled_frames > 0 && occlusion_culled(o),
+                     o.pvs && !see_through_any(o), d.areas, own_water);
     ++d.culled_frames;
   } else {
     d.culled_frames = 0;
+  }
+  if (face_mips) {
+    // After the cull: a world face outside the potentially visible set is never drawn.
+    GE_ZONE("bsp.soft_mips");
+    const auto [lo, hi] = soft_face_mips(
+        d, view, o, o.cull ? std::span<const uint8_t>(d.cull.seen) : std::span<const uint8_t>{});
+    if (lo < hi)
+      device.queue.WriteBuffer(d.soft_mips, uint64_t(lo) * 4, d.soft_mip_words.data() + lo,
+                               uint64_t(hi - lo) * 4);
   }
   for (int k = 0; k < kLightStyles; ++k)
     d.staged.styles[k] =
