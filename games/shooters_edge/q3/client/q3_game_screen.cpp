@@ -407,7 +407,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   level_shot_taken_ = view->level_shot;
   const int time = view->server_time;
   if (time < last_time_ || view->player.client != last_client_) {
-    memory = Q3HudMemory{};  // the recording started over, or another player is watched
+    memory = hud::Q3HudMemory{};  // the recording started over, or another player is watched
     last_centre_.clear();
     fights_ = view->fights;
     board_up_at_ = 0, killed_at_ = view->killed_at;
@@ -423,7 +423,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   last_time_ = time;
   if (console_ != nullptr) q3_orbit_step(console_->cvars(), time, orbit_next_);
   last_client_ = view->player.client;
-  q3_hud_see(memory, view->player, time);
+  hud::q3_hud_see(memory, view->player, time);
   // Who the crosshair is on: the scene's figures, with the frame's world between when it is read.
   if (on.crosshair > 0 && on.crosshair_names) {
     const server::BspMap* world = shared_2d_ != nullptr ? shared_2d_->world : nullptr;
@@ -431,21 +431,21 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
       const sh::Vec3f end = line_end(*world, a, b);
       return end.x == b.x && end.y == b.y && end.z == b.z;
     };
-    q3_hud_aim(memory, q3_under_crosshair(view->scene, ds.eye, ds.angles, clear), time);
+    hud::q3_hud_aim(memory, q3_under_crosshair(view->scene, ds.eye, ds.angles, clear), time);
   }
   if (centre != last_centre_) {
     last_centre_ = centre;
-    if (!centre.empty()) q3_hud_centre(memory, centre, time);
+    if (!centre.empty()) hud::q3_hud_centre(memory, centre, time);
   }
   // The team's new lines into the team chat box (those that fell out of the view's few, lost).
   for (int32_t n = std::max(team_said_, view->team_said - kQ3TeamSaidKept); n < view->team_said;
        ++n)
-    q3_hud_team_chat(memory, view->team_lines[size_t(n % kQ3TeamSaidKept)], time,
-                     on.team_chat_lines, on.team_chat_ms);
+    hud::q3_hud_team_chat(memory, view->team_lines[size_t(n % kQ3TeamSaidKept)], time,
+                          on.team_chat_lines, on.team_chat_ms);
   team_said_ = view->team_said;
   // A match restarted with no warm-up: "FIGHT!" high up, in letters twice the largest.
   if (std::exchange(fights_, view->fights) < view->fights)
-    q3_hud_centre(memory, "FIGHT!", time, 120, 64);
+    hud::q3_hud_centre(memory, "FIGHT!", time, 120, 64);
   if (lag != nullptr) feed_lag(*lag, time, view->held_back, t);
   const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
   ops.clear();
@@ -479,8 +479,8 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.on = on;
   in.on.fps = show_fps ? fps_ : 0;
   in.on.status = on.status && draw2d != 1;  // 1: all but the status bar
-  q3_hud_names(in);
-  q3_hud_fill(memory, view->player, q3_hud_clock(clock_, time, t), in);
+  hud::q3_hud_names(in);
+  hud::q3_hud_fill(memory, view->player, hud::q3_hud_clock(clock_, time, t), in);
   q3_hud_match(ds, *view, in);
   if (lag != nullptr) q3_roster_of(ds, *view, hud::q3_roster());  // the in-game pages read it
   mates_.clear();

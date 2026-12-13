@@ -37,7 +37,7 @@
 #include "shooters_edge/q3/defs/q3_state.hpp"
 #include "shooters_edge/q3/hud/q3_hud.hpp"
 
-namespace shooters_edge::client {
+namespace shooters_edge::hud {
 
 // What the client remembers between states (times in ms on the clock handed to `q3_hud_see`).
 // The kinds of reward, in the order they are given when several come at once.
@@ -72,7 +72,7 @@ struct Q3HudMemory {
   ge::core::Rng random = ge::core::make_rng(1);
   std::string centre;
   int centre_since = 0, centre_y = 144, centre_cell = 16;
-  std::vector<hud::Q3ChatLine> team_chat;  // the team chat box's lines, oldest first
+  std::vector<Q3ChatLine> team_chat;  // the team chat box's lines, oldest first
 };
 
 // How the ammunition of the guns `ps` owns stands: 0 enough (five seconds of fire or more), 1 low,
@@ -103,15 +103,15 @@ int q3_hud_clock(Q3HudClock& c, int time, double t_s);
 void q3_hud_centre(Q3HudMemory& m, std::string_view text, int time, int y = 144, int cell = 16);
 // A line said to the team at `time`, into the team chat box: run onto further lines at the box's
 // width (broken after the last whole word that fits, the next line in the colour the last one
-// ended in), the box keeping its newest `lines` (at most `hud::kQ3TeamChatMost`). With no lines
+// ended in), the box keeping its newest `lines` (at most `kQ3TeamChatMost`). With no lines
 // or no time asked for, the box is emptied instead.
 void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines, int ms);
 
 // The item table's names and pictures for every slot of `in` (once; they never change).
-void q3_hud_names(hud::Q3HudInput& in);
+void q3_hud_names(Q3HudInput& in);
 // The player's half of `in` from `ps` and `m` at `time`. The match's half (scores, limits, the
 // other players, the vote, the warm-up, the switches) is the caller's.
 void q3_hud_fill(const Q3HudMemory& m, const ge::classic::Q3PlayerState& ps, int time,
-                 hud::Q3HudInput& in);
+                 Q3HudInput& in);
 
-}  // namespace shooters_edge::client
+}  // namespace shooters_edge::hud
