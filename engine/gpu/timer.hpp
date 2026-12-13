@@ -13,7 +13,7 @@
 // ge:keywords gpu timer timestamp timestamp-query query-set resolve gpu-ms per-pass profile
 // ge:keywords pass-timestamp-writes measurement start_ms gpu-timeline gaps begin_ns
 // ge:skill gpu perf
-// ge:test tests/gpu_capture_test.cpp
+// ge:test tests/gpu_timer_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,12 @@
 #include "gpu/device.hpp"
 
 namespace ge::gpu {
+
+// The readings' conversion: `stamps` holds each pass's begin and end (2 × `passes`, GPU ns);
+// `own` is each pass's time past the latest end before it (PassTimer::ms), `span` its raw span,
+// `start` its begin after the first pass's, all ms; NaN where a pass's end is before its begin.
+void pass_times(const uint64_t* stamps, size_t passes, std::vector<double>& own,
+                std::vector<double>& span, std::vector<double>& start);
 
 class PassTimer {
  public:
@@ -41,8 +47,14 @@ class PassTimer {
   bool ready(Device& device);
   void wait(Device& device);
 
-  // The last readings' time for pass `i`, ms; NaN when inert or not yet read.
+  // The last readings' time for pass `i`, ms: its own, from its start or the latest end of the
+  // passes before it, whichever is later, to its end. A tiled GPU (Apple's) starts a pass's
+  // vertex work while earlier passes still shade, so a pass's raw span reaches back over theirs
+  // and every pass after a heavy one would read about as long as it; this charges each the time
+  // it added. The passes' times sum to the frame's GPU span. NaN when inert or not yet read.
   double ms(uint32_t i) const;
+  // Its raw span, start stamp to end stamp, overlap included; NaN as `ms`.
+  double span_ms(uint32_t i) const;
   // When pass `i` began, ms after the first pass began, on the GPU's own clock (its gaps are the
   // GPU's idle between passes; no offset to the CPU's clock is known); NaN as `ms`.
   double start_ms(uint32_t i) const;
@@ -61,6 +73,7 @@ class PassTimer {
   struct Readings {
     std::vector<double> ms;
     std::vector<double> start_ms;
+    std::vector<double> span_ms;
     uint64_t begin_ns = 0;
     bool pending = false;
   };
