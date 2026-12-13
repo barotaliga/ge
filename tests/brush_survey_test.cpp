@@ -163,3 +163,47 @@ TEST(cell_at_reads_a_points_liquid_in_either_family) {
     CHECK(found);
   }
 }
+
+TEST(a_46_maps_liquid_is_read_off_its_brushes) {
+  // A 46 map's leaves keep no contents: a lava brush put round a point of an open leaf makes the
+  // point read lava (a point beside the brush still empty), and that brush is the map's one
+  // liquid body.
+  br::Map m = fixture(br::Family::v46);
+  bool found = false;
+  for (uint32_t i = 1; i < m.leaves.size() && !found; ++i) {
+    const br::Leaf l = m.leaves[i];
+    const float c[3] = {(l.mins[0] + l.maxs[0]) / 2, (l.mins[1] + l.maxs[1]) / 2,
+                        (l.mins[2] + l.maxs[2]) / 2};
+    if (l.solid || br::leaf_at(m, c) != i || l.maxs[0] - l.mins[0] < 40) continue;
+    found = true;
+    CHECK(br::cell_at(m, c) == br::Cell::empty);
+    br::Brush lava{uint32_t(m.brush_sides.size()), 6, 0x8};
+    for (int ax = 0; ax < 3; ++ax) {
+      for (const float sign : {1.0f, -1.0f}) {
+        br::Plane p;
+        p.n[ax] = sign;
+        p.d = sign * c[ax] + 8;  // 8 units out from the point on each side
+        m.brush_sides.push_back(br::BrushSide{uint32_t(m.planes.size())});
+        m.planes.push_back(p);
+      }
+    }
+    const auto first = uint32_t(m.leaf_brushes.size());
+    for (uint32_t k = l.first_brush; k < l.first_brush + l.brushes; ++k)
+      m.leaf_brushes.push_back(m.leaf_brushes[k]);
+    m.leaf_brushes.push_back(uint32_t(m.brushes.size()));
+    m.brushes.push_back(lava);
+    m.leaves[i].first_brush = first;
+    m.leaves[i].brushes = l.brushes + 1;
+    CHECK(br::cell_at(m, c) == br::Cell::lava);
+    const float beside[3] = {c[0] + 12, c[1], c[2]};
+    if (br::leaf_at(m, beside) == i) CHECK(br::cell_at(m, beside) == br::Cell::empty);
+  }
+  CHECK(found);
+  // The added brush is the one body, its box the brush's own.
+  const std::vector<br::LiquidBody> bodies = br::liquid_bodies(m);
+  CHECK(bodies.size() == 1);
+  if (bodies.size() == 1) {
+    CHECK(bodies[0].kind == br::Cell::lava && bodies[0].leaves == 1);
+    CHECK(std::fabs(bodies[0].depth() - 16) < 1e-3 && std::fabs(bodies[0].narrowest() - 16) < 1e-3);
+  }
+}
