@@ -32,7 +32,7 @@
 // ge:summary The blood a body bursting apart throws: blobs, their flight, stains, pools, drips
 // ge:keywords blood gibs r_blood_gibs gib-blood burst body-burst blood-volume litres splatter
 // ge:keywords ballistic blood-spatter impact-angle stain-shape reynolds spread pool ceiling-drip
-// ge:keywords wall-run gush gib_drops gib_splat gib_spray gib_litres
+// ge:keywords wall-run gush gib_drops gib_splat gib_spray gib_litres gib_stick sticky-gib slide
 // ge:skill render shooter detail
 // ge:test tests/shooters_edge_gib_blood_test.cpp
 #pragma once
@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "shooters_edge/app/effects.hpp"
+#include "shooters_edge/app/gib_stick.hpp"
 
 namespace shooters_edge::effects {
 

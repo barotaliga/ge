@@ -9,6 +9,7 @@
 #include "check.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_held.hpp"
 
 namespace {
 
@@ -345,6 +346,31 @@ TEST(a_scene_glides_between_two_snapshots_and_snaps_what_jumped) {
   client::Q3Scene whole = after;
   client::q3_scene_glide(before, 1.0f, whole);
   CHECK(whole.time_ms == 1100 && whole.figures[0].origin.x == 40);
+}
+
+TEST(a_muzzle_flash_starts_at_its_snapshot_and_lasts_twenty_ms_on_the_drawn_clock) {
+  // Snapshots 50 ms apart: the shot is new to the one at 1050.
+  client::Q3SceneFigure f;
+  f.entity = 1, f.client = 1, f.weapon = cl::kQ3Machinegun;
+  client::Q3Scene a, b, c;
+  a.time_ms = 1000, b.time_ms = 1050, c.time_ms = 1100;
+  f.fired_ms = f.flash_ms = 400, f.shot_stamp = 600;
+  a.figures = {f};
+  f.fired_ms = f.flash_ms = 0, f.shot_stamp = 1050;
+  b.figures = {f};
+  f.fired_ms = f.flash_ms = 50;
+  c.figures = {f};
+  const auto flash_at = [](const client::Q3Scene& from, const client::Q3Scene& to, float t) {
+    client::Q3Scene drawn = to;
+    client::q3_scene_glide(from, t, drawn);
+    return drawn.figures[0].flash_ms;
+  };
+  const auto lit = [](int32_t ms) { return cl::q3_flash_shown(cl::kQ3Machinegun, false, ms); };
+  CHECK(!lit(flash_at(a, b, 0.5f)));  // not yet: the drawn clock has not reached the shot
+  CHECK(lit(flash_at(a, b, 1.0f)));   // the snapshot's own moment
+  CHECK(flash_at(b, c, 0.2f) == 10 && lit(10));
+  CHECK(flash_at(b, c, 0.4f) == 20 && lit(20));
+  CHECK(!lit(flash_at(b, c, 0.6f)));  // 30 ms on: out, however many frames that was
 }
 
 TEST(a_gliding_figures_lightning_starts_from_where_it_is_drawn) {

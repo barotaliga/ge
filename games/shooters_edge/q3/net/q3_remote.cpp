@@ -910,6 +910,9 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       for (client::Q3SceneFigure& fig : q.view_ahead->scene.figures) {
         if (!fig.own) continue;
         fig.bob_cycle = ahead.bob_cycle;
+        // The flash of a shot run ahead, from the frame it was made (a snapshot later otherwise).
+        if (const int32_t flash = client::q3_flash_ahead_ms(d, ahead.command_time); flash >= 0)
+          fig.flash_ms = flash;
         for (size_t k = 0; k < 3; k++) fig.pose.velocity[k] = ahead.velocity[k];
       }
       // An item the run ahead picked up is gone from the frame until the snapshots say.
