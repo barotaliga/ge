@@ -309,6 +309,11 @@ std::vector<std::string> restore_folder_access(std::string_view store, std::stri
   bool changed = false;
   std::vector<KeptFolder> still;
   for (KeptFolder& k : kept) {
+    if (!needed_here(k.path)) {  // this build reads it freely (out of a sandbox): as it stands
+      paths.push_back(k.path);
+      still.push_back(std::move(k));
+      continue;
+    }
     std::string path, reason;
     bool renew = false;
     if (!open_grant(k.grant, &path, &renew, &reason)) {
@@ -335,7 +340,7 @@ bool forget_folder_access(std::string_view path, std::string_view store, std::st
   const auto it =
       std::find_if(kept.begin(), kept.end(), [&](const KeptFolder& k) { return k.path == path; });
   if (it == kept.end()) return true;
-  let_go(it->grant);
+  if (needed_here(it->path)) let_go(it->grant);
   kept.erase(it);
   return save(store, kept, why);
 }
