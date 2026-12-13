@@ -12,6 +12,7 @@
 
 #include "brush/map.hpp"
 #include "shooters_edge/app/gib_blood.hpp"
+#include "shooters_edge/q3/client/q3_corpse_gibs.hpp"
 
 namespace shooters_edge::client {
 
@@ -277,9 +278,17 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       if (gibs_.size() + kQ3GibPieces > kGibRoom) {
         gibs_.erase(gibs_.begin(), gibs_.begin() + std::ptrdiff_t(kQ3GibPieces));
       }
-      for (const Q3Gib& gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
-        gibs_.push_back(gib);
-        if (!on_.gibs) break;  // the skull or the brain alone
+      if (corpse_gibs_) {
+        // The pieces app/corpse_burst.hpp throws a body (fewer than the room made way for).
+        for (const Q3Gib& gib : q3_corpse_gibs(scene, e, now_ms_, chance(e.at, now_ms_))) {
+          gibs_.push_back(gib);
+          if (!on_.gibs) break;
+        }
+      } else {
+        for (const Q3Gib& gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
+          gibs_.push_back(gib);
+          if (!on_.gibs) break;  // the skull or the brain alone
+        }
       }
       if (gib_blood_ > 0) gib_blood(e.at);
     } else if (e.kind == Q3EffectKind::pad_puff) {

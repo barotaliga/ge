@@ -255,6 +255,7 @@ class Q3EffectMeshes {
   const ge::brush::Map* traced_ = nullptr;
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
+  bool corpse_gibs_ = false;  // v_ragdoll_gibs in the modern look: bursts thrown by the blow
   double gib_blood_ = 0;  // r_blood_gibs as the frame has it (0: the classic picture, r_blood off)
   struct GibFlight {
     effects::GibDrop drop;

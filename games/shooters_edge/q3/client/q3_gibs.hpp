@@ -87,6 +87,10 @@ struct Q3Gib {
   int32_t held_ms = 0;
   effects::GibStick stick;
   float smeared = 0;
+  // A body's piece thrown by the blow that burst it (v_ragdoll_gibs, q3_corpse_gibs.hpp): drawn
+  // at its own size, turned by `lay` and `turning` as a shell is.
+  float scale = 1;
+  bool spun = false;
 };
 
 // The pieces of a body burst at `at` at `now_ms`; `seed` picks their ways.

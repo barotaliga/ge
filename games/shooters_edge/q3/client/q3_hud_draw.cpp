@@ -185,16 +185,37 @@ std::string_view q3_figure_picture(Q3HudArt& art, std::string_view name) {
 
 void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3HudOp> ops, int width,
                  int height, Q3HudFigures* figures) {
-  const float sx = static_cast<float>(width) / hud::kQ3FieldWidth;
-  const float sy = static_cast<float>(height) / hud::kQ3FieldHeight;
+  const float fw = static_cast<float>(width), fh = static_cast<float>(height);
+  const float stretch_x = fw / hud::kQ3FieldWidth, stretch_y = fh / hud::kQ3FieldHeight;
+  // The scales and offsets of the op being drawn (q3_hud_draw.hpp: the field kept in shape).
+  float sx = stretch_x, sy = stretch_y, ox = 0, oy = 0;
+  const auto fit = [&](const hud::Q3HudOp& op) {
+    sx = stretch_x, sy = stretch_y, ox = 0, oy = 0;
+    if (!art.keep_shape || stretch_x == stretch_y) return;
+    const bool across =
+        (op.kind == hud::Q3HudOp::Kind::picture || op.kind == hud::Q3HudOp::Kind::fill) &&
+        !op.square && op.x <= 0 && op.x + op.w >= hud::kQ3FieldWidth;
+    if (stretch_x > stretch_y) {  // wide: the height's scale, the op against its edge
+      if (across) return;
+      sx = stretch_y;
+      const float spare = fw - hud::kQ3FieldWidth * sx;
+      ox = op.anchor == hud::Q3Anchor::left    ? 0
+           : op.anchor == hud::Q3Anchor::right ? spare
+                                               : spare / 2;
+    } else {  // tall: the width's scale, the op held to the top or the bottom half it is in
+      sy = stretch_x;
+      if (op.y + op.h / 2 > hud::kQ3FieldHeight / 2) oy = fh - hud::kQ3FieldHeight * sy;
+    }
+  };
   const auto on_screen = [&](float x, float y, float w, float h) {
-    return ge::ui::Rect{x * sx, y * sy, w * sx, h * sy};
+    return ge::ui::Rect{ox + x * sx, oy + y * sy, w * sx, h * sy};
   };
   // A square op keeps its shape: its centre placed on the field, its size at the height scale.
   const auto shaped = [&](const hud::Q3HudOp& op) {
     if (!op.square) return on_screen(op.x, op.y, op.w, op.h);
-    const float cx = (op.x + op.w / 2) * sx, cy = (op.y + op.h / 2) * sy;
-    return ge::ui::Rect{cx - op.w * sy / 2, cy - op.h * sy / 2, op.w * sy, op.h * sy};
+    const float cx = ox + (op.x + op.w / 2) * sx, cy = oy + (op.y + op.h / 2) * sy;
+    const float side = art.keep_shape ? std::min(sx, sy) : sy;
+    return ge::ui::Rect{cx - op.w * side / 2, cy - op.h * side / 2, op.w * side, op.h * side};
   };
   const auto whole = [&](std::string_view name, const hud::Q3HudOp& op) {
     const Q3HudPicture* pic = q3_hud_picture(art, name);
@@ -204,6 +225,7 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
   std::vector<hud::Q3Letter> letters;
   int place = 0;  // figures drawn so far: each keeps its own picture
   for (const hud::Q3HudOp& op : ops) {
+    fit(op);
     switch (op.kind) {
       case hud::Q3HudOp::Kind::picture:
         whole(op.name, op);

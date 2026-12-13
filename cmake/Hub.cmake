@@ -4,6 +4,8 @@
 #
 #   ge_add_hub(<target> OUTPUT_NAME <name> SOURCES <main.cpp...> LINK <the game's libraries...>)
 #
+# The game's libraries link ge_hub PUBLIC (they use it), and the binary takes it through them.
+#
 # The main is three lines:
 #   #include "hub/main.hpp"
 #   int main(int argc, char** argv) { return ge::hub::hub_main(argc, argv, my_hub_spec()); }
@@ -18,7 +20,14 @@ function(ge_add_hub target)
     endif()
   endforeach()
   add_executable(${target} ${H_SOURCES})
-  target_link_libraries(${target} PRIVATE ge_hub ${H_LINK})
+  # The engine's hub comes through the game's libraries (each game's hub library links ge_hub
+  # PUBLIC): naming it here too put it on the link line twice, before and after them. A hub given
+  # no library takes it directly.
+  if(H_LINK)
+    target_link_libraries(${target} PRIVATE ${H_LINK})
+  else()
+    target_link_libraries(${target} PRIVATE ge_hub)
+  endif()
   set_target_properties(${target} PROPERTIES OUTPUT_NAME ${H_OUTPUT_NAME}
     RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR})
 endfunction()

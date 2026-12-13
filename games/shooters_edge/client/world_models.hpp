@@ -222,6 +222,13 @@ inline constexpr int kCarriedEntity = 1 << 20;
 inline constexpr int kPlateEntity = 1 << 21;  // a power screen's plate: its bearer + this
 
 // Every entity to draw this frame (not the local player); a carried model right after its holder.
+struct ModelKind;
+
+// The angles (degrees) `p` is drawn at on the picture's clock `t` (s): its own, an item's turn
+// where it lies (a spinning model, Quake II's turning items) and Quake II's spinning lights; what
+// the drawn model and its shadow both turn by.
+void drawn_angles(const ModelKind& k, const Placed& p, double t, float ang[3]);
+
 void place_models(const Listen& l, std::vector<Placed>& out);
 
 // An item taken and coming back (the rules' world's `back_in`): where it will lie, as it will show,

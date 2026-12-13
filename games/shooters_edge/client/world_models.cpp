@@ -303,9 +303,10 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     }
     limp_world.movers = m.movers;
   }
-  if (ragdolls != nullptr)
+  if (ragdolls != nullptr) {
     begin_ragdolls(m.ragdolls, t);
-  else if (!m.ragdolls.bodies.empty())
+    burst_ragdolls_now(m.ragdolls, limp_world, t);
+  } else if (!m.ragdolls.bodies.empty())
     clear_ragdolls(m.ragdolls);
   Placed cycled;
   for (const auto& [dist, i] : m.near) {
@@ -402,20 +403,11 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (p.bobs && !in_place.items_still)
       g.now.position[1] += float(ge::classic::q2_bob_units(t) * br::kUnitM);
 #endif
-    float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
-    const bool turns = p.turns || (p.turns_as_q2 && k.q2_turns);
-    if (k.spin || turns) ang[1] = float(std::fmod(t * kSpinDegPerS, 360.0));
-    if (turns) ang[0] = ang[2] = 0;  // yaw only
+    float ang[3];
+    drawn_angles(k, p, t, ang);
     if (in_place.roll_hack && p.entity > 0 && p.entity <= sh::kMaxClients &&
         p.entity != in_place.self)
       ang[2] = -ang[2];  // cl_rollhack: another player's lean the other way
-#if SE_BUILT_Q2
-    if (p.spinning && !turns) {  // upside down, its own yaw turned on 500 degrees a second
-      ang[0] = 0;
-      ang[2] = 180;
-      ang[1] = float(std::fmod(t * ge::classic::kSqSpinDegPerS + p.angles.y, 360.0));
-    }
-#endif
     models::rotation_of(ang, k.is == ModelKind::Is::alias && m.alias_pitch_up, g.now.rotation);
     g.now.frame_a = frame_a;
     g.now.frame_b = frame_b;
@@ -435,6 +427,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       in.mesh = &m.shapes[g.model];
       in.base = m.morph_base[g.model];
       in.pose = &g.now;
+      in.drawn = &g.model;
       gr::MorphPose limp;
       if (ragdoll_pose(&d, &m.morph, m.ragdolls, limp_world, in, t, limp)) g.now = limp;
     }
@@ -622,6 +615,20 @@ void encode_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipe
                           gr::FrameRecorder& rec, wgpu::CommandEncoder& e,
                           const gr::FrameTargets& targets, const wgpu::BindGroup& frame) {
   if (m.has_sprites) gr::encode_sprites(m.sprites, pipelines, rec, e, targets, frame);
+}
+
+void drawn_angles(const ModelKind& k, const Placed& p, double t, float ang[3]) {
+  ang[0] = p.angles.x, ang[1] = p.angles.y, ang[2] = p.angles.z;
+  const bool turns = p.turns || (p.turns_as_q2 && k.q2_turns);
+  if (k.spin || turns) ang[1] = float(std::fmod(t * kSpinDegPerS, 360.0));
+  if (turns) ang[0] = ang[2] = 0;  // yaw only
+#if SE_BUILT_Q2
+  if (p.spinning && !turns) {  // upside down, its own yaw turned on 500 degrees a second
+    ang[0] = 0;
+    ang[2] = 180;
+    ang[1] = float(std::fmod(t * ge::classic::kSqSpinDegPerS + p.angles.y, 360.0));
+  }
+#endif
 }
 
 }  // namespace shooters_edge::client

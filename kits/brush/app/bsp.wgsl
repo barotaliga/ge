@@ -810,7 +810,7 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f) -> vec3f {
     if ((l.info.x >= 0.0 || l.more.x >= 0.0) && f > 0.0) {
       // The walls' cube, and with a row of the moving casters' (more.x) the figures' shadows too
       // (a light with no walls' cube: theirs alone).
-      f *= shadow_across(p, max(l.info.y, 1e-3), l, spin, w).y;
+      f *= shadow_across(p, max(l.info.y, 1e-3), l, spin, w, true).y;
     }
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
   }
@@ -1417,20 +1417,6 @@ fn bodies_block(o: vec3f, d: vec3f, t_max: f32) -> bool {
   return false;
 }
 
-// bodies_block over the bodies whose bits `mask` holds.
-fn bodies_in(mask: u32, o: vec3f, d: vec3f, t_max: f32) -> bool {
-  var left = mask;
-  while (left != 0u) {
-    let i = firstTrailingBit(left);
-    left &= left - 1u;
-    let body = TraceBodyGpu(bsp.ray_bodies[i * 2u], bsp.ray_bodies[i * 2u + 1u]);
-    if (trace_capsule(body, o, d, 0.0, t_max) < kTraceMiss) {
-      return true;
-    }
-  }
-  return false;
-}
-
 const kRayShortM = 0.25;
 fn traced_shadow(p: vec3f, l: Light, spin: vec2f) -> vec2f {
   let to = l.pos.xyz - p;
@@ -1465,58 +1451,6 @@ fn traced_shadow(p: vec3f, l: Light, spin: vec2f) -> vec2f {
     both += select(1.0, 0.0, by_world || by_body);
   }
   return vec2f(world, both) / f32(rays);
-}
-
-// The share of light `l`'s source a moving body hides from `p` while the walls let it through:
-// traced_shadow's world less its both, with the map's rays walked only for the rays a body
-// crosses (the bodies' capsules cost little; the map's tree is most of a frame's rays). Over the
-// lightmaps the walls' part is baked, so this is all a figure's shadow needs: a pixel no body
-// shades walks no ray through the map.
-fn traced_hidden(p: vec3f, l: Light, spin: vec2f) -> f32 {
-  let to = l.pos.xyz - p;
-  let dist = length(to);
-  let r = clamp(l.more.y, 0.02, 0.5);
-  if (dist <= r + 0.01) {
-    return 0.0;
-  }
-  // The bodies that can stand between: those reaching into the ball round the way to the light (a
-  // point and a line apiece); most pixels keep none, and walk no ray at all.
-  let mid = (p + l.pos.xyz) * 0.5;
-  let ball = dist * 0.5 + r;
-  var near = 0u;
-  let n = min(u32(bsp.glow.w), 16u);
-  for (var i = 0u; i < n; i++) {
-    let a = bsp.ray_bodies[i * 2u];
-    let ab = bsp.ray_bodies[i * 2u + 1u].xyz - a.xyz;
-    let s = clamp(dot(mid - a.xyz, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
-    let gap = length(mid - (a.xyz + ab * s));
-    if (gap < ball + a.w) {
-      near |= 1u << i;
-    }
-  }
-  if (near == 0u) {
-    return 0.0;
-  }
-  let w = to / dist;
-  let side = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(w.y) > 0.9);
-  let ax = normalize(cross(side, w));
-  let ay = cross(w, ax);
-  let rays = max(u32(bsp.glow.z), 1u);
-  let turn = atan2(spin.y, spin.x) * 0.15915494 + 0.5;
-  var hidden = 0.0;
-  for (var k = 0u; k < rays; k++) {
-    let f = fract((f32(k) + 0.5) / f32(rays) + turn);
-    let a = f32(k) * 2.39996323 + turn * 6.28318531;
-    let at = l.pos.xyz + (ax * cos(a) + ay * sin(a)) * (sqrt(f) * r);
-    let d = at - p;
-    let len = length(d);
-    let dir = d / max(len, 1e-4);
-    let reach = max(len - max(r, kRayShortM), 0.0);
-    if (bodies_in(near, p, dir, reach) && !world_blocks(p, dir, reach)) {
-      hidden += 1.0;
-    }
-  }
-  return hidden / f32(rays);
 }
 
 fn traced() -> bool {
@@ -1561,9 +1495,10 @@ fn traced_light(l: Light) -> bool {
 
 // x: lit by the world alone, y: by the world and the moving casters. A light with no cube of the
 // world (info.x < 0: one of the moment's over the lightmaps) is lit by the world everywhere, and
-// its casters' cube is drawn to its reach.
-fn soft_shadow(q: vec3f, cube_far: f32, l: Light, spin: vec2f) -> vec2f {
-  if (traced_light(l)) {
+// its casters' cube is drawn to its reach. `rays` false: by the cubes even where r_raytrace would
+// trace the light.
+fn soft_shadow(q: vec3f, cube_far: f32, l: Light, spin: vec2f, rays: bool) -> vec2f {
+  if (rays && traced_light(l)) {
     return traced_shadow(l.pos.xyz + q, l, spin);
   }
   let d = length(q);
@@ -1670,14 +1605,14 @@ fn bent_casters(l: Light, w: Through, p: vec3f, far: f32, row: i32, spin: vec2f)
 // `soft_shadow` for a point `p` whose path from `l` crosses a pool (`w`): the walls' cube along the
 // straight line (they stand still, and the pool's own walls hide the same either way), the
 // moving casters along the bent path.
-fn shadow_across(p: vec3f, cube_far: f32, l: Light, spin: vec2f, w: Through) -> vec2f {
+fn shadow_across(p: vec3f, cube_far: f32, l: Light, spin: vec2f, w: Through, rays: bool) -> vec2f {
   let q = p - l.pos.xyz;
-  if (!w.crosses || traced_light(l)) {
-    return soft_shadow(q, cube_far, l, spin);
+  if (!w.crosses || (rays && traced_light(l))) {
+    return soft_shadow(q, cube_far, l, spin, rays);
   }
   var walls = l;
   walls.more.x = -1.0;
-  let world = soft_shadow(q, cube_far, walls, spin).x;
+  let world = soft_shadow(q, cube_far, walls, spin, rays).x;
   if (l.more.x < 0.0 || world <= 0.0) {
     return vec2f(world);
   }
@@ -1891,12 +1826,9 @@ fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
     if (strength <= 0.0) {
       continue;
     }
-    if (traced_light(l)) {
-      full += strength;
-      left += strength * (1.0 - traced_hidden(p, l, spin));
-      continue;
-    }
-    let seen = shadow_across(p, reach, l, spin, across_pools(l.pos.xyz, p));
+    // By the cubes, r_raytrace on or off: the walls' part is baked in the lightmap, and a figure's
+    // own shape in the casters' cube is truer than the capsules the rays would meet.
+    let seen = shadow_across(p, reach, l, spin, across_pools(l.pos.xyz, p), false);
     full += strength * seen.x;
     left += strength * seen.y;
   }
@@ -2494,7 +2426,7 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
       if (view_cut < 1.5) {
         ls.more.x = -1.0;
       }
-      let lit = shadow_across(p, reach, ls, spin, w);
+      let lit = shadow_across(p, reach, ls, spin, w, true);
       if (l.more.x >= 0.0) {
         let lum = dot(l.colour.rgb, kLuma) * ndl * fall;
         cast_full += lum * lit.x;

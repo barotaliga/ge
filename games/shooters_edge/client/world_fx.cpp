@@ -638,6 +638,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
       l.own > 0 && !l.me.dead && l.placed_of && (self = l.placed_of(l.own)).modelindex > 0;
   thread_local std::vector<Missile> missiles;
   step_fx_models(l, s, t, out, self, has_self, missiles);
+  claim_server_gibs(l, s, t, out);
   step_fx_flights(l, s, t, dt, out, missiles);
   step_fx_blasts(l, s, t, out);
   step_fx_warps(l, s, t, dt, out, self, has_self);
