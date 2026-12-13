@@ -33,6 +33,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q2/menu/q2_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -124,11 +125,11 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
-  sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}};
+  sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}, .table = &sm::q2_menu()};
+  g.set_table(sm::q2_menu());
   g.set_art(art);
   CHECK(g.classic());
-  for (const char* page :
-       {"main", "single", "multi", "options", "video", "help", "quit", "games"}) {
+  for (const char* page : {"main", "single", "multi", "options", "video", "quit", "games"}) {
     g.show(host, page);
     DrawList dl;
     dl.begin(1280, 720);
@@ -136,18 +137,19 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
     for (const std::string& p : g.problems()) CHECK_MSG(false, std::string(page) + ": " + p);
   }
   g.show(host, "main");
-  const sm::ClassicLayout l = sm::layout_classic(g.main(), art, 1280, 720);
-  CHECK(l.plates && !l.strip && l.scale == 3);
+  const sm::ClassicLayout l = sm::q2_root_layout(g.main(), art, 1280, 720);
+  CHECK(!l.strip && l.scale == 3);
   CHECK(l.items[1].y - l.items[0].y == 108);
   CHECK(l.items[1].w == 99 * 3);  // SINGLE PLAYER is Quake II's GAME plate
   for (const Rect& r : l.items) CHECK(r.w <= 0 || (r.y >= 0 && r.bottom() <= 720));
 
-  // SELECT GAME and DEMOS built from the plates only where they were measured: elsewhere in
+  // SELECT GAME built from the plates only where they were measured: elsewhere in
   // big glyphs.
   const auto glyphs = [&](const sm::ClassicArt& a) {
     DrawList dl;
     dl.begin(1280, 720);
-    sm::draw_classic(dl, g.main(), a, sm::layout_classic(g.main(), a, 1280, 720), 0, 0);
+    sm::draw_q2_root(sm::ClassicPen{dl, a, sm::q2_root_layout(g.main(), a, 1280, 720)},
+                     g.main().top(), 0);
     int n = 0;
     for (const auto& c : dl.cmds()) n += c.box.image == &a.glyphs ? 1 : 0;
     return n;
@@ -194,7 +196,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   CHECK(sm::plate_layout(pack, "Ab", nullptr) == 19 + 17 + 14 + 13);
   CHECK(sm::plate_layout(pack, "A!", nullptr) == 0);  // a letter no tag gives
   CHECK(sm::carved_width(art, "games") == 0 && sm::carved_width(pack, "games") == 205);
-  CHECK(glyphs(art) == 10 + 5);  // SELECT GAME (no space drawn), DEMOS
+  CHECK(glyphs(art) == 10);  // SELECT GAME (no space drawn): the one root row with no plate
   CHECK(glyphs(pack) == 0);
 
   // A title the pack has no banner for, on a banner of its own: GAME's frame, the plain at least

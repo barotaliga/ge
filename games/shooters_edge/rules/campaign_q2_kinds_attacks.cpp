@@ -8,6 +8,8 @@
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #include "shooters_edge/rules/campaign_q2_kinds_internal.hpp"
 
+#if SE_BUILT_Q2  // the whole file: Quake II's monsters, in a build with Quake II
+
 namespace shooters_edge::server::rules::campaign {
 
 using namespace detail::campaign_q2_kinds;
@@ -380,3 +382,5 @@ void raise(A& q, int32_t c) {
 }  // namespace detail::campaign_q2_kinds
 
 }  // namespace shooters_edge::server::rules::campaign
+
+#endif  // SE_BUILT_Q2

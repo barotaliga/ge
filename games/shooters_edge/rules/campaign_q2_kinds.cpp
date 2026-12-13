@@ -22,6 +22,8 @@
 
 namespace shooters_edge::server::rules::campaign {
 
+#if SE_BUILT_Q2
+
 using namespace detail::campaign_q2_kinds;
 
 // A medic's choice while it hunts: a corpse it can see within 400 units first (raised within 96,
@@ -699,5 +701,27 @@ SE_SQ_SPAWN(monster_brain, 15)
 SE_SQ_SPAWN(monster_hover, 16)
 SE_SQ_SPAWN(monster_tank_commander, 17)
 #undef SE_SQ_SPAWN
+
+#else  // SE_BUILT_Q2
+
+// Quake II is not in this build (SE_GAMES): the campaign spawns none of its monsters, so no
+// monster runs by its mind and these answer as for one of the campaign's own.
+bool sq_runs(A& /*q*/, int32_t /*e*/) { return false; }
+bool sq_choose(A& /*q*/) { return false; }
+bool sq_sees(A& /*q*/, int32_t /*foe*/) { return false; }
+bool sq_hurt_by_monster(A& /*q*/, int32_t /*attacker*/) { return false; }
+void sq_take_pain(A& /*q*/) {}
+void sq_found(A& /*q*/) {}
+void sq_chase(A& /*q*/) {}
+void sq_trail_frame(A& /*q*/) {}
+bool sq_hear(A& /*q*/) { return false; }
+bool sq_to_sound(A& /*q*/) { return false; }
+void sq_offer_dodge(A& /*q*/, int32_t /*missile*/) {}
+void sq_note_impact(A& /*q*/, int32_t /*by*/, Vec3 /*at*/) {}
+bool sq_busy(A& /*q*/) { return false; }
+void sq_dying_shot(A& /*q*/) {}
+void sq_corpse(A& /*q*/) {}
+
+#endif  // SE_BUILT_Q2
 
 }  // namespace shooters_edge::server::rules::campaign

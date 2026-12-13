@@ -30,6 +30,8 @@
 #include "render/sky.hpp"
 #include "render/taa.hpp"
 #include "render/terrain.hpp"
+#include "render/ui_pass.hpp"
+#include "ui/draw.hpp"
 
 namespace {
 
@@ -52,6 +54,7 @@ struct Scene {
   r::Hiz hiz;
   r::Taa taa;
   r::Post post;
+  r::UiPass ui;
   r::FrameRecorder rec;
   ge::core::Heightfield field;
   std::vector<uint8_t> albedo;
@@ -88,6 +91,7 @@ void make_scene(ge::gpu::Device& d, Scene& s, double scale, bool temporal_fsr = 
   taa.temporal_fsr = temporal_fsr;
   r::create_taa(d, s.pipelines, s.taa, s.layout, taa);
   r::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
+  r::create_ui_pass(d, s.pipelines, s.ui);
   CHECK(s.pipelines.finish(d));
   ge::gpu::end_load(d);
   s.frame = r::frame_group(d, s.layout, s.uniforms, s.sky);
@@ -129,8 +133,12 @@ uint32_t read_tiles(ge::gpu::Device& d, const wgpu::Buffer& indirect) {
   return n;
 }
 
-ge::gpu::Image draw(ge::gpu::Device& d, Scene& s, const r::FrameView& v,
-                    const ge::gpu::Target& out) {
+// How the 2D list (`Scene::ui`, prepared by the caller) goes over the frame: not at all, in a
+// pass of its own after post's, or inside post's pass.
+enum class Ui : uint8_t { none, own_pass, in_post };
+
+ge::gpu::Image draw(ge::gpu::Device& d, Scene& s, const r::FrameView& v, const ge::gpu::Target& out,
+                    Ui ui = Ui::none) {
   s.rec.begin_frame(d);
   double jitter[2];
   r::taa_jitter(v.frame, r::taa_phases(s.scale), jitter);
@@ -147,7 +155,9 @@ ge::gpu::Image draw(ge::gpu::Device& d, Scene& s, const r::FrameView& v,
   r::encode_terrain(s.terrain, s.pipelines, s.rec, e, s.targets, s.frame);
   r::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
   r::encode_taa(d, s.taa, s.pipelines, s.rec, e, s.frame);
-  r::encode_post(s.post, s.pipelines, s.rec, e, s.frame, s.post_groups[s.taa.written], out.view);
+  r::encode_post(s.post, s.pipelines, s.rec, e, s.frame, s.post_groups[s.taa.written], out.view,
+                 ui == Ui::in_post ? &s.ui : nullptr);
+  if (ui == Ui::own_pass) r::encode_ui(s.ui, s.pipelines, s.rec, e, out.view);
   s.rec.end_frame(e);
   wgpu::CommandBuffer c = e.Finish();
   d.queue.Submit(1, &c);
@@ -186,6 +196,35 @@ TEST(frame_core_draws_sky_and_ground) {
   v.pitch = 1.5;  // nearly straight up: no ground in view
   draw(d, s, v, out);
   CHECK(read_tiles(d, s.terrain.indirect) == 0);
+  CHECK(d.errors.load() == 0);
+}
+
+// The 2D list drawn inside post's pass gives the very pixels it gives in a pass of its own (two
+// scenes with the same history: the temporal resolve keeps one between frames).
+TEST(the_2d_list_in_posts_pass_draws_what_its_own_pass_draws) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::ui::DrawList list;
+  list.begin(kW, kH);
+  ge::ui::Box bar;
+  bar.rect = {4, kH - 12.0f, 40, 8};
+  bar.radius = 3;
+  bar.fill = ge::ui::solid({0.9f, 0.3f, 0.1f, 0.8f});
+  list.box(bar);
+  const r::FrameView v = hills_view();
+  ge::gpu::Image pics[3];  // in its own pass, in post's, none
+  for (int k = 0; k < 3; ++k) {
+    Scene s;
+    make_scene(d, s, 1.0);
+    const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+    r::prepare_ui(d, s.ui, list, kW, kH);
+    draw(d, s, v, out);
+    pics[k] = draw(d, s, v, out, k == 0 ? Ui::own_pass : k == 1 ? Ui::in_post : Ui::none);
+  }
+  CHECK(pics[0].rgba.size() == size_t{kW} * kH * 4);
+  CHECK(pics[0].rgba != pics[2].rgba);  // the bar is drawn
+  CHECK(pics[1].rgba == pics[0].rgba);
   CHECK(d.errors.load() == 0);
 }
 

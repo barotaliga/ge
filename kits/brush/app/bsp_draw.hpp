@@ -541,17 +541,27 @@ bool soft_scene(const Scene& scene);
 // how it is lit, the software look), so the pick and the shader never disagree.
 WorldLook world_look(const BspDraw& d);
 
+// Whether the map's faces are also culled by the depth pyramid (two phases: last frame's pyramid,
+// then this frame's after the early draw). Not in the classic look: its cheap faces cost less to
+// draw than the pyramid and the late phase do, and the potentially visible set and the frustum
+// already leave out what the classic renderers left out; one cull phase and one draw then.
+inline bool occlusion_culled(const Options& o) { return o.mode != Mode::classic; }
+
 // THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides
 // and its near plane, its nearest point's depth giving how many pixels a texel spans there (the
 // view's scale over the depth, times the texture's stretch in the renderers' four steps, by the
 // mean length of its axes as the map stores them (`Surface::axes`): 1 for a texel a unit or more,
 // 2 from 0.49, 3 from 0.32, else 4), and the level from that: 0 from a
 // pixel up, 1 from 0.4, 2 from 0.2, else 3; written into `d.soft_mip_words` for every vertex of
-// the face. A face's level holds across it, as the renderers' surface caches did.
+// the face. A face's level holds across it, as the renderers' surface caches did. A world face
+// outside `seen` (the cull's potentially visible set a map surface; empty: every face) or wholly
+// outside the view is never drawn and keeps level 0 unclipped. Returns the run of words that
+// changed, [first, end) (first >= end: none), the only part sent to the GPU.
 struct BspDraw;
 // The face numbers' target: whole numbers held exactly in a float.
 inline constexpr wgpu::TextureFormat kFaceIdFormat = wgpu::TextureFormat::R32Float;
-void soft_face_mips(BspDraw& d, const render::FrameView& view, const Options& o);
+std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const render::FrameView& view, const Options& o,
+                                       std::span<const uint8_t> seen);
 
 // The cubes a frame may draw for lights new to a slot: every slot when no cube is drawn yet (the
 // map's first frame that shadows anything, the load's) and `first_all` is on, else
@@ -588,6 +598,12 @@ struct BspDraw {
   // end) and a word a vertex (`soft_mips`, read by the vertex stage): this frame's level in the
   // low two bits, the face's number (from 1) above.
   std::vector<std::array<uint32_t, 3>> soft_faces;  // first, end, the map's surface
+  // A face's brush model (its row in mover_rows; 0 the world's, which never moves) and, for the
+  // world's faces, the sphere round its vertices (centre, radius): a frame skips a face whose
+  // sphere lies wholly outside a side of the view without clipping it (made beside mover_rows).
+  std::vector<uint8_t> soft_level;  // each face's level in soft_mip_words now
+  std::vector<uint32_t> soft_model;
+  std::vector<std::array<double, 4>> soft_bounds;
   std::vector<uint32_t> soft_mip_words;
   wgpu::Buffer soft_mips;
   // The software look's face numbers (kFaceIdFormat): the number of the face nearest at each
