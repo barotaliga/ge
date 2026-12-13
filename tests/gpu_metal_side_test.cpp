@@ -4,12 +4,13 @@
 // the image is given back, drawn again and handed over again as the same texture. On a GPU with
 // Metal 3 a mesh pipeline draws one triangle into such an image. Images in the frame's float
 // formats reach Dawn in them, and MetalFX's spatial and temporal scalers fill an output twice the
-// size from a coloured image and refuse what they cannot scale. Off Apple platforms (and on a Mac
-// whose Dawn draws with anything but Metal) every test returns at once.
+// size from a coloured image and refuse what they cannot scale. A rasterization rate map draws
+// the triangle into a smaller physical image and resolves it onto the screen. Off Apple platforms
+// (and on a Mac whose Dawn draws with anything but Metal) every test returns at once.
 //
 // ge:summary Tests for the native Metal device beside Dawn and the IOSurface it shares
 // ge:keywords test gpu native-side-path metal iosurface shared-event mesh-shaders metal_side
-// ge:keywords metalfx upscale temporal-scaler spatial-scaler
+// ge:keywords metalfx upscale temporal-scaler spatial-scaler rasterization-rate-map vrs
 // ge:skill gpu testing
 #include <cstdint>
 #include <string>
@@ -277,4 +278,53 @@ TEST(metalfx_temporal_scaler_resolves_jittered_frames_into_the_output) {
   if (px.size() != size_t{64} * 64 * 4) return;
   const uint8_t* m = middle(px, 64, 64);
   CHECK(near(m[0], 255, 16) && near(m[1], 128, 20) && near(m[2], 0, 16));
+}
+
+TEST(a_rate_map_refuses_a_screen_of_no_pixels) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = Side::open(*d, &why);
+  if (!side || !side->caps().vrs_image) return;
+  Side::RateMapDesc desc;
+  desc.width = 0;
+  desc.height = 16;
+  CHECK(side->make_rate_map(desc, &why) == 0);
+  CHECK(!why.empty());
+}
+
+TEST(a_mesh_drawn_at_a_rate_map_renders_fewer_pixels_and_resolves_to_the_screen) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = Side::open(*d, &why);
+  if (!side || !side->caps().vrs_image || !side->caps().mesh_shaders) return;
+  Side::RateMapDesc desc;
+  desc.width = 64;
+  desc.height = 64;
+  desc.columns = {1.0f, 0.25f};  // the right half at a quarter of the rate
+  desc.rows = {1.0f, 0.25f};     // the bottom half the same
+  const Side::RateMapId rate = side->make_rate_map(desc, &why);
+  CHECK(rate != 0);
+  if (rate == 0) return;
+  uint32_t pw = 0;
+  uint32_t ph = 0;
+  side->rate_map_size(rate, &pw, &ph);
+  CHECK(pw > 0 && pw < 64 && ph > 0 && ph < 64);
+  const Side::PipelineId pipeline = side->mesh_pipeline(kTriangleMsl, &why);
+  CHECK(pipeline != 0);
+  if (pipeline == 0) return;
+  const Side::ImageId image = side->make_image(64, 64, &why);
+  const Side::ImageId small = side->make_image(32, 32, &why);
+  const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  CHECK(!side->draw_mesh(small, pipeline, 1, black, &why, rate));  // the map is for 64 x 64
+  CHECK(side->draw_mesh(image, pipeline, 1, black, &why, rate));
+  std::vector<uint8_t> px;
+  CHECK(side->read_back(image, &px, &why));
+  if (px.size() != size_t{64} * 64 * 4) return;
+  const auto at = [&](int x, int y) {
+    return &px[((static_cast<size_t>(y) * 64) + static_cast<size_t>(x)) * 4];
+  };
+  CHECK(at(2, 2)[0] == 0 && at(2, 2)[1] == 255 && at(2, 2)[2] == 0);      // inside: green
+  CHECK(at(61, 61)[0] == 0 && at(61, 61)[1] == 0 && at(61, 61)[2] == 0);  // outside: the clear
 }
