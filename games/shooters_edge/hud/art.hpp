@@ -16,16 +16,14 @@
 // THE PORTRAIT has five health bands (0 near death .. 4 healthy), each calm and wincing, and four
 // powered faces.
 //
-// A MISSION PACK'S PICTURES: a pack's graphics archive replaces the base game's whole and adds its
-// own pictures by name; the classic set loads them when every one of a pack's set is there, and
-// `pack` says which set came (any pack or mod whose archive carries the same names gets the same
-// status bar). With it the classic bar reads the status's items word (status.hpp) as that pack's
-// program fills it.
+// A GAME'S ITEMS WORD: a set read off a game's packs may carry that game's fill for the items word
+// (`items_bar`, items_bar.hpp), with its own extra pictures inside it (Quake's mission packs:
+// q1/hud/q1_hud_items.hpp).
 //
 // ge:summary Shooter's Edge's HUD pictures by what they show, and the free set painted in code
 // ge:keywords hud art pictures icons free-art portrait face digits status-bar inventory-bar
 // ge:keywords weapons ammo armour keys powerups runes crosshair density glyph-sheet
-// ge:keywords mission-pack scourge-of-armagon dissolution-of-eternity pack-pictures team-border
+// ge:keywords items-word items_bar
 // ge:skill ui
 // ge:test tests/shooters_edge_hud_test.cpp
 #pragma once
@@ -39,26 +37,13 @@
 
 #include "hud/face.hpp"
 #include "hud/pictures.hpp"
+#include "shooters_edge/hud/items_bar.hpp"
 #include "shooters_edge/hud/status.hpp"
 #include "ui/image.hpp"
 
 namespace shooters_edge::hud {
 
 inline constexpr int kFaceBands = 5;
-inline constexpr int kFlashFrames = 5;  // a picked-up weapon's flash, 10 frames a second
-
-// Which mission pack's pictures a set carries (`HudArt::pack`).
-enum class Pack : uint8_t { none, armagon, eternity };
-
-// A gun's three looks: as held, lit in hand, and the pickup's flash frames.
-struct GunPictures {
-  ge::ui::Image plain, lit;
-  std::array<ge::ui::Image, kFlashFrames> flash;
-};
-
-// Scourge of Armagon's guns on the inventory bar, by `ArmagonGun`.
-enum class ArmagonGun : uint8_t { laser, hammer, launcher_and_prox, prox_and_launcher, prox };
-inline constexpr int kArmagonGuns = 5;
 
 struct HudArt {
   float density = 1;  // picture pixels per art pixel
@@ -81,16 +66,8 @@ struct HudArt {
   ge::ui::Image crosshair;
   ge::ui::Image turtle, net;  // the slow-frame and the silent-server icons; empty: none drawn
 
-  // A mission pack's own pictures (above); `pack` none: none loaded.
-  Pack pack = Pack::none;
-  std::array<GunPictures, kArmagonGuns> armagon_gun;  // by ArmagonGun
-  std::array<ge::ui::Image, 2> armagon_item;          // the wetsuit, the empathy shields
-  std::array<ge::ui::Image, 2> eternity_bar;   // the inventory bar: a pack gun in hand, a base one
-  std::array<ge::ui::Image, 5> eternity_gun;   // lava nailgun, lava super nailgun, multi grenade
-                                               // launcher, multi rocket launcher, plasma gun
-  std::array<ge::ui::Image, 3> eternity_ammo;  // lava nails, plasma, multi rockets
-  std::array<ge::ui::Image, 2> eternity_item;  // the power shield, the anti-grav belt
-  ge::ui::Image team_border;                   // the frame the team colours fill
+  // The game's fill for its items word (items_bar.hpp); empty: the status drawn as it is.
+  ItemsBarFill items_bar;
   // The classic palette's 256 colours (768 bytes) when the set came from the packs; empty for the
   // free set (crosshair.hpp's colours by index).
   std::vector<uint8_t> palette;
