@@ -29,6 +29,8 @@ Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic)
   out.trails = on.trails;
   out.explosions = on.explosions;
   out.scorches = on.explosions && on.decals;
+  out.hits = on.hits;
+  out.holes = on.hits && on.decals;
   return out;
 }
 

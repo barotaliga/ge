@@ -6,6 +6,7 @@
 // ge:test tests/water_wake_test.cpp
 #include "water/wake.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/libm/libm.hpp"
@@ -153,8 +154,12 @@ double amplitude(const Wakes& wakes, const Ring& ring, double rs, double phase, 
                       core::smoothstep(0.25 * kPi, 1.25 * kPi, phase);
   if (keep <= 0) return 0;
   const double ks = k * ring.size;
-  return ring.volume * k / (kRoot2 * kPi * rs) * lm::exp(-0.25 * ks * ks) * keep *
-         kept(wakes, ring, tau);
+  const double spectrum =
+      ring.edge > 0 ? lm::pow(1 + 0.5 * ks * ks, -0.75) : lm::exp(-0.25 * ks * ks);
+  double a = ring.volume * k / (kRoot2 * kPi * rs) * spectrum * keep * kept(wakes, ring, tau);
+  if (wakes.viscosity > 0) a *= lm::exp(-2 * wakes.viscosity * k * k * tau);
+  if (wakes.steepest > 0 && a * k > wakes.steepest) a = wakes.steepest / k;
+  return a;
 }
 
 }  // namespace
@@ -237,6 +242,56 @@ WakeAt wake_at(const Wakes& wakes, int body, double x, double z, double t) {
     out.w += far.w;
   }
   return out;
+}
+
+double hull_speed(double length) { return std::sqrt(kGravity * length / (2 * kPi)); }
+
+void swim_strokes(Wakes& wakes, Strokes& strokes, int body, double x, double z, double vx,
+                  double vz, double length, double beam, double draught, double t, double life) {
+  // A hand goes in with about two litres of water pushed down and aside, a kick with half that,
+  // both over a patch a hand across; the strokes come faster the faster he swims, from one a
+  // second to three.
+  constexpr double kHandM3 = 0.002, kKickM3 = 0.001, kHandM = 0.12, kKickM = 0.1;
+  constexpr double kBowStrength = 0.1;
+  const double speed = core::hypot(vx, vz);
+  const double held = std::min(speed, hull_speed(length));
+  Wakes bow;
+  bow.shortest = wakes.shortest;
+  // Only his head and shoulders push water ahead: a section about half a metre wide and a
+  // quarter deep at most, and less of it than a hull pushes (he lies in the water, not on it).
+  wake_trail(bow, strokes.bow, body, x, z, held > 0 ? vx * held / speed : 0,
+             held > 0 ? vz * held / speed : 0, length, std::min(beam, 0.5), std::min(draught, 0.25),
+             t, 0.1, kBowStrength);
+  for (Ring r : bow.rings) {
+    r.life = life;
+    emit_ring(wakes, r);
+  }
+  if (speed < 0.2) return;
+  const double cadence = std::clamp(0.8 + 0.6 * speed, 1.0, 3.0);
+  if (t - strokes.last < 1 / cadence) return;
+  const bool first = strokes.last < -1e299;
+  strokes.last = t;
+  if (first) return;
+  const double ux = vx / speed, uz = vz / speed;
+  const double side = 0.5 * beam * strokes.side, reach = 0.45 * length;
+  strokes.side = -strokes.side;
+  const double pace = std::min(1.0, speed / 1.5);
+  Ring hand;
+  hand.x = x + reach * ux - side * uz;
+  hand.z = z + reach * uz + side * ux;
+  hand.t0 = t;
+  hand.volume = kHandM3 * pace;
+  hand.size = kHandM;
+  hand.body = body;
+  hand.life = life;
+  hand.edge = 1;
+  emit_ring(wakes, hand);
+  Ring kick = hand;
+  kick.x = x - reach * ux + 0.3 * side * uz;
+  kick.z = z - reach * uz - 0.3 * side * ux;
+  kick.volume = kKickM3 * pace;
+  kick.size = kKickM;
+  emit_ring(wakes, kick);
 }
 
 }  // namespace ge::water
