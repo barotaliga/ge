@@ -16,57 +16,67 @@ namespace ge::ui {
 
 namespace {
 
-constexpr std::string_view kPacks = "PACKS";
-constexpr std::string_view kPacksWhere = "inside the game's own files";
-constexpr std::string_view kPackedFacts = "from the game's own files";
-constexpr std::string_view kTitle = "DEMOS";
-constexpr std::string_view kKeys =
+constexpr std::string_view kPackPlace = "PACKS";
+constexpr std::string_view kPackPlaceNote = "inside the game's own files";
+constexpr std::string_view kPackedNote = "from the game's own files";
+constexpr std::string_view kHeading = "DEMOS";
+constexpr std::string_view kKeyHelp =
     "ENTER PLAY   LEFT/RIGHT PLACES   BACKSPACE UP   R RELIST   ESC BACK";
-constexpr std::string_view kNoneHere = "NO DEMOS HERE";
-constexpr std::string_view kNoneHow =
+constexpr std::string_view kEmptyHeading = "NO DEMOS HERE";
+constexpr std::string_view kEmptyNote =
     "Recorded games, plain or packed (.gz, .zip, .7z, .rar, .dz, .lzh, .bz2).";
-constexpr std::string_view kEllipsis = "...";
+constexpr std::string_view kDots = "...";
 
 std::string head_cut(const Font& f, float size, std::string_view t, float width) {
   if (f.advance(t, size) <= width) return std::string(t);
-  const float room = width - f.advance(kEllipsis, size);
-  return std::string(t.substr(0, room > 0 ? f.fit(t, size, room) : 0)).append(kEllipsis);
+  const float room = width - f.advance(kDots, size);
+  return std::string(t.substr(0, room > 0 ? f.fit(t, size, room) : 0)).append(kDots);
 }
 
 std::string tail_cut(const Font& f, float size, std::string_view t, float width) {
   if (f.advance(t, size) <= width) return std::string(t);
-  const float room = width - f.advance(kEllipsis, size);
-  size_t from = t.size();
-  // Grow the tail a character at a time while it still fits.
-  while (from > 0) {
-    size_t back = from - 1;
-    while (back > 0 && (static_cast<unsigned char>(t[back]) & 0xC0) == 0x80) --back;
-    if (f.advance(t.substr(back), size) > room) break;
-    from = back;
-  }
-  return std::string(kEllipsis).append(t.substr(from));
+  const float room = width - f.advance(kDots, size);
+  // The letters' first bytes, then the earliest one whose tail still fits the room.
+  std::vector<size_t> heads;
+  for (size_t i = 0; i < t.size(); ++i)
+    if ((static_cast<unsigned char>(t[i]) & 0xC0) != 0x80) heads.push_back(i);
+  const auto kept = std::partition_point(
+      heads.begin(), heads.end(), [&](size_t i) { return f.advance(t.substr(i), size) > room; });
+  return std::string(kDots).append(t.substr(kept == heads.end() ? t.size() : *kept));
 }
 
 Color black(float a) { return Color{0, 0, 0, a}; }
 
-const console::CvarSpec kFolderSpec{
-    .name = "menu_demo_dir",
-    .fallback = "",
-    .flags = console::kArchive,
-    .help = "The folder DEMOS opens on, the one the last demo played from.",
-    .kind = console::CvarKind::text,
-    .values = "\"\": the game's folder (the default); TEXT: that folder"};
-const console::CvarSpec kOrderSpec{
-    .name = "menu_demo_sort",
-    .fallback = "-2",
-    .flags = console::kArchive,
-    .help = "The order DEMOS lists the recordings in.",
-    .kind = console::CvarKind::integer,
-    .min = -3,
-    .max = 3,
-    .values =
-        "-2: newest first (the default); 2: oldest first; 1: by name, A to Z; -1: Z to A; "
-        "3: smallest first; -3: largest first; 0: by name"};
+// The page's two archived settings: where it opens and the order it lists in.
+console::CvarSpec saved_setting(std::string_view name, std::string_view fallback,
+                                console::CvarKind kind, std::string_view help,
+                                std::string_view values) {
+  console::CvarSpec out;
+  out.name = name;
+  out.kind = kind;
+  out.fallback = fallback;
+  out.help = help;
+  out.values = values;
+  out.flags = console::kArchive;
+  return out;
+}
+
+console::CvarSpec folder_setting_spec() {
+  return saved_setting("menu_demo_dir", "", console::CvarKind::text,
+                       "The folder DEMOS opens on, the one the last demo played from.",
+                       "\"\": the game's folder (the default); TEXT: that folder");
+}
+
+console::CvarSpec order_setting_spec() {
+  console::CvarSpec out =
+      saved_setting("menu_demo_sort", "-2", console::CvarKind::integer,
+                    "The order DEMOS lists the recordings in.",
+                    "-2: newest first (the default); 2: oldest first; 1: by name, A to Z; "
+                    "-1: Z to A; 3: smallest first; -3: largest first; 0: by name");
+  out.max = 3;
+  out.min = -3;
+  return out;
+}
 
 }  // namespace
 
@@ -96,13 +106,11 @@ struct RecordingsPage::State {
 
   bool go(int shown) {
     const int b = browser_place(shown);
-    if (b < 0) {
-      packs_up = true;
-    } else {
-      if (b >= static_cast<int>(places.size())) return false;
-      if (!browser.open(places[static_cast<size_t>(b)].path)) return false;
-      packs_up = false;
-    }
+    const bool to_packs = b < 0;
+    if (!to_packs && (b >= static_cast<int>(places.size()) ||
+                      !browser.open(places[static_cast<size_t>(b)].path)))
+      return false;
+    packs_up = to_packs;
     top_row = 0;
     return true;
   }
@@ -112,8 +120,8 @@ RecordingsPage::RecordingsPage() : st_(std::make_unique<State>()) {}
 RecordingsPage::~RecordingsPage() = default;
 
 void RecordingsPage::add_settings(console::Cvars& cvars) {
-  cvars.bind(kFolderSpec, &st_->folder);
-  cvars.bind(kOrderSpec, &st_->order);
+  cvars.bind(folder_setting_spec(), &st_->folder);
+  cvars.bind(order_setting_spec(), &st_->order);
 }
 const std::string& RecordingsPage::folder_setting() const { return st_->folder; }
 int RecordingsPage::order_setting() const { return st_->order; }
@@ -146,11 +154,11 @@ void RecordingsPage::open(RecordingsSetup setup) {
 }
 
 std::vector<std::string> RecordingsPage::place_names() const {
+  // The browser's places in order, PACKS slipped in after the game's own.
   std::vector<std::string> names;
-  for (int i = 0; i < st_->shown_count(); ++i) {
-    const int b = st_->browser_place(i);
-    names.push_back(b < 0 ? std::string(kPacks) : st_->places[static_cast<size_t>(b)].name);
-  }
+  names.reserve(st_->places.size() + 1);
+  for (const vfs::Place& place : st_->places) names.push_back(place.name);
+  if (st_->has_packs()) names.insert(names.begin() + st_->packs_slot(), std::string(kPackPlace));
   return names;
 }
 
@@ -213,7 +221,7 @@ RecordingsResult RecordingsPage::press_packs(const RecordingsInput& in, int unde
   st.pack_row = std::clamp(row, 0, count - 1);
   if (!in.keys.accept && !(in.click && under >= 0)) return RecordingsResult::none;
   st.chosen = st.setup.packed[static_cast<size_t>(st.pack_row)].path;
-  st.facts = std::string(kPackedFacts);
+  st.facts = std::string(kPackedNote);
   return RecordingsResult::play;
 }
 
@@ -251,7 +259,7 @@ RecordingsResult RecordingsPage::press_folder(const RecordingsInput& in, int und
 }
 
 std::string RecordingsPage::where() const {
-  return st_->packs_up ? std::string(kPacksWhere) : st_->browser.dir();
+  return st_->packs_up ? std::string(kPackPlaceNote) : st_->browser.dir();
 }
 std::string RecordingsPage::note() const {
   return st_->packs_up ? std::string() : st_->browser.note();
@@ -318,7 +326,7 @@ struct Sheet {
 };
 
 void sheet_head(const Sheet& k, const std::string& where) {
-  const float title_w = k.out.text(k.bold, k.big(), k.edge(), k.title_base(), kTitle, k.st.text,
+  const float title_w = k.out.text(k.bold, k.big(), k.edge(), k.title_base(), kHeading, k.st.text,
                                    Align::left, k.st.tracking);
   const float width = k.tall() ? k.room() : k.room() - title_w - 32 * k.s();
   const std::string shown = tail_cut(k.small, k.word(), where, width);
@@ -373,10 +381,10 @@ std::string about(const vfs::FolderEntry& e, bool packs) {
 
 void sheet_footer(const Sheet& k, const std::string& said, const vfs::FolderEntry* e, bool packs,
                   std::vector<std::string>& faults) {
-  if (k.small.advance(kKeys, k.word()) > k.room())
+  if (k.small.advance(kKeyHelp, k.word()) > k.room())
     faults.push_back("the keys are wider than the screen at " + k.dims());
   k.out.text(k.small, k.word(), k.edge(), k.keys_base(),
-             head_cut(k.small, k.word(), kKeys, k.room()), k.st.text_dim);
+             head_cut(k.small, k.word(), kKeyHelp, k.room()), k.st.text_dim);
   if (!said.empty())
     sheet_note(k, said);
   else if (e != nullptr)
@@ -432,9 +440,9 @@ void sheet_nothing(const Sheet& k, const ListBand& b, int shown) {
   const float y = b.top + b.row * static_cast<float>(shown) + 2 * k.line();
   const float second = y + 1.4f * k.line();
   if (second >= b.bottom + k.line()) return;
-  k.out.text(k.bold, 0.6f * k.big(), k.w / 2, y, kNoneHere, k.st.text, Align::center,
+  k.out.text(k.bold, 0.6f * k.big(), k.w / 2, y, kEmptyHeading, k.st.text, Align::center,
              k.st.tracking);
-  k.out.text(k.small, k.word(), k.w / 2, second, head_cut(k.small, k.word(), kNoneHow, k.room()),
+  k.out.text(k.small, k.word(), k.w / 2, second, head_cut(k.small, k.word(), kEmptyNote, k.room()),
              k.st.text_dim, Align::center);
 }
 
