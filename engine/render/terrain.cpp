@@ -445,6 +445,7 @@ void encode_terrain(const Terrain& t, const gpu::PipelineSet& pipelines, FrameRe
     c.storeOp = wgpu::StoreOp::Store;
     c.clearValue = {0, 0, 0, 0};
   }
+  motion_ops(colours[1], targets);
   colours[0].clearValue = {0, 0, 0, 1};
   const wgpu::RenderPassDepthStencilAttachment depth = depth_attachment(targets, false);
   wgpu::RenderPassDescriptor desc{};
