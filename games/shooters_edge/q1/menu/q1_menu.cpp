@@ -9,6 +9,7 @@
 #include <array>
 
 #include "shooters_edge/q1/menu/q1_episodes.hpp"
+#include "shooters_edge/q1/menu/q1_menu_look.hpp"
 
 namespace shooters_edge::menu {
 
@@ -59,6 +60,7 @@ const MenuTable& q1_menu() {
     t.sounds = &kSounds;
     t.quit_jokes = kJokes;
     t.episodes = &q1_episodes;
+    t.look = &q1_look();
     return t;
   }();
   return table;

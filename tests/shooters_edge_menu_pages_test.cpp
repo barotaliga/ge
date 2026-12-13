@@ -38,6 +38,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -391,7 +392,8 @@ TEST(both_looks_lay_every_page_out_clean) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
-  sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}};
+  sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}, .table = &sm::q1_menu()};
+  g.set_table(sm::q1_menu());
   host.saves = {"", "the hall, kills 3/12", "a line longer than the label column holds"};
   sm::ClassicArt art;
   std::string error;
@@ -415,7 +417,7 @@ TEST(both_looks_lay_every_page_out_clean) {
   }
   // The classic root's rows are the strip's, 20 classic px apart, the cursor's row lit.
   g.show(host, "main");
-  const sm::ClassicLayout l = sm::layout_classic(g.main(), art, 1280, 720);
+  const sm::ClassicLayout l = sm::q1_strip_layout(g.main(), art, 1280, 720);
   CHECK(l.strip && l.scale == 3);
   CHECK(l.items[1].y - l.items[0].y == 60);
   // SELECT GAME and DEMOS have no words in the strip: each its own band, the strip's rows in
@@ -439,7 +441,7 @@ TEST(both_looks_lay_every_page_out_clean) {
   const auto root = [&](const sm::ClassicArt& a, const ge::ui::Image* img) {
     DrawList dl;
     dl.begin(1280, 720);
-    sm::draw_classic(dl, g.main(), a, l, 0, 0);
+    CHECK(sm::q1_classic_pages().draw(dl, g.main(), a, {.width = 1280, .height = 720}, nullptr));
     int n = 0;
     for (const auto& c : dl.cmds()) n += c.box.image == img ? 1 : 0;
     return std::pair{n, letters(a, dl)};
