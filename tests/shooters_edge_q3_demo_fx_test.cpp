@@ -124,3 +124,34 @@ TEST(a_machine_guns_shot_throws_the_shared_cases_once_however_many_scenes_show_i
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.effects.size() == 2);
 }
+
+TEST(a_players_teleport_flash_is_a_warp_for_the_shared_effects_once) {
+  cl::Q3Scene scene;
+  scene.time_ms = 3000;
+  cl::Q3SceneEffect in;
+  in.kind = cl::Q3EffectKind::flash;
+  in.owner = 2;
+  in.number = 1;
+  in.born_ms = 2990;
+  in.at = {10, 20, 30};
+  cl::Q3SceneEffect out = in;
+  out.owner = 5;
+  out.number = 0;
+  scene.effects = {in, out};
+  cl::Q3SceneFigure own;
+  own.entity = 2;
+  own.own = true;
+  cl::Q3SceneFigure corpse;
+  corpse.entity = 70;  // a body of its own, past the clients
+  scene.figures = {own, corpse};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.game_figures_on && fx.game_own == 3 && fx.game_figures.size() == 1);
+  CHECK(fx.game_warps.size() == 2);
+  if (fx.game_warps.size() != 2) return;
+  CHECK(fx.game_warps[0].entity == 3 && fx.game_warps[0].arriving);
+  CHECK(fx.game_warps[1].entity == 6 && !fx.game_warps[1].arriving);
+  scene.time_ms = 3010;  // the same flashes in the next scene: taken already
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.game_warps.empty());
+}

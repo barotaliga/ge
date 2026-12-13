@@ -52,6 +52,7 @@ struct Q3SharedFx {
   bool blood = false;       // blood where a body is struck (r_blood)
   bool shells = false;      // the spent cases a shot throws (r_shells)
   bool muzzles = false;     // the fire on the viewer's own gun's muzzle (r_muzzleflash_smoke)
+  bool warps = false;       // a player's arrival and departure (r_warps)
 };
 Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).

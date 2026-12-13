@@ -370,6 +370,11 @@ struct Options {
   // the rooms let the floors show, as the overview's picture does. Turn `pvs` off with it: an eye
   // outside the level stands in no leaf that sees the rooms.
   bool from_above = false;
+  // Whether anything after the world reads its motion target (a temporal resolve, an upscale, the
+  // reflections): off, the world's passes leave it unwritten (cleared and dropped in a tiled GPU's
+  // own memory: no trip through the frame's), and the classic mode leaves its mask unwritten too
+  // (only the modern sky's fix reads it).
+  bool motion_read = true;
 };
 
 inline constexpr uint32_t kCubeSize = 256;    // a cube face's texels a side

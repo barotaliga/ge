@@ -134,7 +134,7 @@ std::string_view setting_of(const SettingRow& row) {
   return through_needs ? row.needs : row.id;
 }
 
-std::string keys_text(const std::vector<std::string>& keys) {
+std::string bound_pair_words(const std::vector<std::string>& keys) {
   switch (keys.size()) {
     case 0:
       return "???";
@@ -174,7 +174,7 @@ SettingsMenu::SettingsMenu(Menu& menu, SettingsConsole& console, std::vector<Set
     if (r.keys_of.empty()) {
       for (const SettingChoice& c : r.choices) fresh.choices.push_back(c.shown);
     } else {
-      fresh.choices.push_back(keys_text({}));
+      fresh.choices.push_back(bound_pair_words({}));
     }
     fresh.min = r.slider.reversed ? 0 : r.slider.low;
     fresh.max = r.slider.reversed ? 100 : r.slider.high;
@@ -244,7 +244,7 @@ struct SettingsMenu::Ops {
   void sync(const SettingRow& row, Item& item) const {
     const Shape shape = shape_of(row);
     if (shape == Shape::keys) {
-      item.choices.assign(1, keys_text(con_.keys_bound(row.keys_of)));
+      item.choices.assign(1, bound_pair_words(con_.keys_bound(row.keys_of)));
       item.choice = 0;
       return;
     }

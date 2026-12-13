@@ -19,18 +19,23 @@ double ease(double x) {
 
 }  // namespace
 
+void start_warp(WarpWatch& w, int entity, const sh::Vec3f& at, bool arriving, double t,
+                std::vector<Warp>& began) {
+  // A second warp of the same kind for the same entity replaces the first.
+  std::erase_if(w.live,
+                [&](const Warp& v) { return v.entity == entity && v.arriving == arriving; });
+  const Warp v{entity, at, t, arriving};
+  w.live.push_back(v);
+  began.push_back(v);
+}
+
 void watch_warps(WarpWatch& w, std::span<const Body> now, double t, double dt,
                  std::vector<Warp>& began) {
   std::erase_if(w.live,
                 [&](const Warp& v) { return t - v.t0 >= (v.arriving ? kArriveS : kLeaveS); });
   const float reach = kJumpUnits + kJumpUnitsPerS * float(std::max(dt, 0.0));
   const auto start = [&](int entity, const sh::Vec3f& at, bool arriving) {
-    // A second warp of the same kind for the same entity replaces the first.
-    std::erase_if(w.live,
-                  [&](const Warp& v) { return v.entity == entity && v.arriving == arriving; });
-    const Warp v{entity, at, t, arriving};
-    w.live.push_back(v);
-    began.push_back(v);
+    start_warp(w, entity, at, arriving, t, began);
   };
   std::unordered_map<int, Body> next;
   for (const Body& b : now) {
