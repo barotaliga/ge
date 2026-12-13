@@ -29,7 +29,8 @@ struct Words {
   After after;
 };
 
-constexpr std::array<Words, 12> kWords = {{
+constexpr std::array<Words, 13> kWords = {{
+    {Q3Task::patrol, "patrolling", After::nothing},
     {Q3Task::help, "helping", After::mate},
     {Q3Task::accompany, "accompanying", After::mate},
     {Q3Task::defend, "defending", After::goal},
