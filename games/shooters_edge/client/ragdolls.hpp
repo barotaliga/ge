@@ -62,6 +62,7 @@ struct LimpBlow {
   double reach = 0;           // m: a body further than this from `at` takes none
   double t = 0;               // when, the effects' clock
   bool blast = false;         // falls off with distance, pushes away and up
+  bool beam = false;          // a beam's (the lightning gun's arc): r_gore slices along it
   // The game's raw damage it does (app/corpse_burst.hpp): a round's own, a blast's at its heart
   // (less further out), whatever the body's health; what a limp body takes toward bursting.
   double damage = 0;
@@ -128,6 +129,9 @@ struct RagdollWorld {
   // v_ragdoll_gibs in a game whose rules gib their own dead: the bodies its server burst this
   // frame (their entities), burst now by the blows that last reached them.
   std::span<const int> burst_now;
+  // r_gore under v_ragdoll_gibs: a body that bursts is torn from its own model where the blow
+  // struck (ragdoll_gore.hpp) rather than thrown as the game's pieces.
+  bool gore = false;
 };
 
 struct Ragdoll {
@@ -163,6 +167,19 @@ struct Ragdoll {
   // Left by its entity (the player lives again) at this time: kept kHandOverS for the corpse the
   // game leaves in its place; its entity is 0 meanwhile.
   double left_t = -1;
+  // Torn (r_gore, ragdoll_gore.hpp): a piece of a body cut from its own model, drawn by the gore
+  // pass whatever its entity does, kept kGoreKeepS from `torn_t`. Its caps' vertices (bound to its
+  // body, five triangles a cap edge) are drawn in the cap model's frames of `cap_slot`.
+  bool gore = false;
+  double torn_t = -1;
+  uint32_t cap_slot = ~0u;
+  std::vector<ge::ragdoll::Bound> cap_bound;
+  std::vector<uint32_t> cap_tris;
+  // How it was last drawn (light, tint, skin): what its pieces are drawn with.
+  ge::render::MorphDraw look;
+  bool has_look = false;
+  ge::render::MorphPose last_drawn;
+  uint64_t gore_ran = 0;  // the frame the gore pass last stepped it
 };
 
 // A limp body burst into pieces this moment (v_ragdoll_gibs): its points as they were (world m,
@@ -175,6 +192,7 @@ struct RagdollBurst {
   bool blast = false;
   double centre[3] = {0, 0, 0};
   std::vector<double> at, vel;
+  bool gore = false;  // torn from its own model (r_gore): the effects throw its blood alone
 };
 inline constexpr double kBurstKeepS = 1;   // how long a burst is kept for the effects to read
 inline constexpr double kHandOverS = 0.5;  // a body its entity left waits this long for a corpse
@@ -195,6 +213,13 @@ struct Ragdolls {
   double t = 0, dt = 0;              // this frame's clock and the step from the last
   std::vector<RagdollBurst> bursts;  // the last kBurstKeepS's, oldest first
   uint64_t burst_serial = 0;
+  // The cap model (ragdoll_gore.hpp): its index, first vertex in the morph buffer, CPU copy, and
+  // its slots taken (a bit each); no cap model: ~0.
+  uint32_t cap_model = ~0u;
+  uint64_t cap_base = 0;
+  ge::render::MorphModel* cap_mesh = nullptr;
+  uint32_t caps_used = 0;
+  uint32_t seed = 1;
   // Scratch.
   std::vector<ge::core::Vec3> verts, normals;
   std::vector<uint32_t> packed;
@@ -217,6 +242,12 @@ void clear_ragdolls(Ragdolls& r);
 bool ragdoll_pose(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdolls& r,
                   const RagdollWorld& world, const RagdollIn& in, double t,
                   ge::render::MorphPose& pose);
+// How `entity`'s body was drawn this frame (its light, tint and skin), kept for its torn pieces.
+void note_ragdoll_look(Ragdolls& r, int entity, const ge::render::MorphDraw& look);
+// r_gore: every torn piece (ragdoll_gore.hpp) stepped to `t`, its pose and caps written, and drawn
+// into `draws` with the look of the body it was torn from.
+void step_gore(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdolls& r,
+               const RagdollWorld& world, double t, std::vector<ge::render::MorphDraw>& draws);
 
 // A figure whose mesh is worked out on the CPU each frame (Quake III's legs, torso and head
 // together), as it stands this frame.

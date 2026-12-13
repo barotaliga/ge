@@ -232,6 +232,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        .related = "v_ragdoll"},
       &picture.ragdoll_gibs);
   bind(cv,
+       {.name = "r_gore",
+        .flags = gc::kArchive,
+        .help = "With v_ragdoll_gibs on, a dead body that bursts is torn apart from its own model "
+                "where it was hit instead of turning into the game's gib models: a shot tears off "
+                "the limb or head nearest it with a ragged edge, a rocket tears off as much as it "
+                "reaches, and the lightning gun's beam slices the body cleanly along its line. "
+                "Every cut shows skin, fat, flesh and bone, and every piece falls and bleeds.",
+        .kind = gc::CvarKind::boolean,
+        .values = "0: the game's own gib models; 1: torn from the body's own model (the default)",
+        .related = "v_ragdoll_gibs"},
+       &picture.gore);
+  bind(cv,
        {.name = "r_particles_scale",
         .flags = gc::kArchive,
         .help = "How large the specks the effects throw are: blood, sparks, where a shot or a "

@@ -135,6 +135,8 @@ struct FxSwitches {
   // v_ragdoll_gibs under v_ragdoll: a limp body shot again bursts into pieces
   // (world_fx_corpses.cpp).
   bool ragdoll_gibs = false;
+  // r_gore under v_ragdoll_gibs: a body that bursts is torn from its own model (ragdoll_gore.hpp).
+  bool gore = false;
   // r_respawns: an item about to come back drawn as a blue hologram filling in to solid
   // (shooters_edge/classic/enhance/hologram.hpp); off, it appears at once.
   bool respawns = false;
@@ -563,6 +565,7 @@ struct FxFrame {
   // v_ragdoll_gibs: the damage after its death a limp body bursts at (RagdollWorld::burst_damage);
   // 0 never (off, or a game whose rules gib their own dead).
   double burst_damage = 0;
+  bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // And the bodies a game whose rules gib their own dead burst this frame (their entities), for
   // the bodies to burst by the blows that last reached them (RagdollWorld::burst_now).
   std::vector<int> burst_now;

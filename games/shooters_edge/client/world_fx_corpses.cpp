@@ -144,6 +144,17 @@ void throw_burst(const FxScene& l, FxState& s, const RagdollBurst& b, double t, 
   hidden.modelindex = b.modelindex;
   for (const Placed& p : l.models)
     if (p.entity == b.entity) hidden.origin = p.origin;
+  if (b.gore) {  // torn from its own model (ragdoll_gore.hpp): its pieces are the body's; the blood
+    double mid[3] = {0, 0, 0}, way[3] = {0, 0, 0};
+    const size_t n = b.at.size() / 3;
+    for (size_t i = 0; i < n; ++i)
+      for (int k = 0; k < 3; ++k)
+        mid[k] += b.at[i * 3 + size_t(k)], way[k] += b.vel[i * 3 + size_t(k)];
+    if (n == 0) return;
+    for (int k = 0; k < 3; ++k) mid[k] /= double(n), way[k] /= double(n);
+    body_burst_blood(s, mid, way, t, out);
+    return;
+  }
   fx::CorpseBurst in;
   in.at = b.at;
   in.vel = b.vel;
@@ -251,6 +262,7 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
 
 void step_corpses(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.burst_damage = 0;
+  out.gore = s.on.gore;
   if (!s.on.ragdoll_gibs || s.models == nullptr) {
     if (!s.corpse_pool.pieces.empty()) s.corpse_pool = {};
     s.corpse_pieces.clear();

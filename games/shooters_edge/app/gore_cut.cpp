@@ -179,7 +179,8 @@ namespace {
 // The openings of piece `p`: its skin's edges (triangles with a vertex of its own) that no other
 // triangle of its skin meets the other way, chained into loops, each closed by rings of rim, flesh
 // and bone round the marrow, its middle domed out.
-void close_openings(const GoreMesh& mesh, const std::vector<uint32_t>& same, GorePiece& piece) {
+void close_openings(const GoreMesh& mesh, const std::vector<uint32_t>& same, double wind,
+                    GorePiece& piece, std::vector<int>& loop_of, std::vector<V>& behind) {
   std::unordered_map<uint64_t, int> dir;
   std::vector<std::array<uint32_t, 3>> skin;
   for (size_t f = 0; f + 2 < mesh.tris.size(); f += 3) {
@@ -232,8 +233,12 @@ void close_openings(const GoreMesh& mesh, const std::vector<uint32_t>& same, Gor
       out = add(out, cross(sub(a, centre), sub(b, centre)));
       size += len(sub(a, centre)) / static_cast<double>(loop.size());
     }
-    const V dome =
-        mul(unit_or(out, V{0, 0, 0}), -kGoreDome * size);  // the cap runs it the other way
+    // The skin runs the loop round the way out of the piece (by the mesh's winding), the cap the
+    // other way.
+    const V dome = mul(unit_or(out, V{0, 0, 0}), -wind * kGoreDome * size);
+    // What the cap hides: the point as far behind its rim as its middle stands out.
+    for (const uint32_t v : loop) loop_of[v] = static_cast<int>(behind.size());
+    behind.push_back(sub(centre, dome));
     const uint32_t first = static_cast<uint32_t>(piece.cap.size());
     const size_t n = loop.size();
     for (const uint32_t v : loop) {
@@ -360,6 +365,20 @@ void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, 
     }
   }
 
+  // The way the mesh's triangles wind: +1 when they face out of it.
+  double wind = 0;
+  {
+    V mid{0, 0, 0};
+    for (const V& v : mesh.verts) mid = add(mid, v);
+    mid = mul(mid, 1.0 / std::max<double>(nv, 1));
+    for (size_t f = 0; f + 2 < mesh.tris.size(); f += 3) {
+      const uint32_t a = mesh.tris[f], b = mesh.tris[f + 1], c = mesh.tris[f + 2];
+      if (a >= nv || b >= nv || c >= nv) continue;
+      const V n = cross(sub(mesh.verts[b], mesh.verts[a]), sub(mesh.verts[c], mesh.verts[a]));
+      wind += dot(n, sub(add(add(mesh.verts[a], mesh.verts[b]), mesh.verts[c]), mul(mid, 3)));
+    }
+    wind = wind < 0 ? -1 : 1;
+  }
   // Each piece's pose: its own vertices where they are; another piece's next to it laid on the cut,
   // where their edges cross the plane or halfway along a torn edge; the rest folded into its
   // middle.
@@ -414,7 +433,24 @@ void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, 
         piece.role[same[v]] = GoreRole::rim;
         piece.at[same[v]] = piece.at[v];
       }
-    close_openings(mesh, same, piece);
+    std::vector<int> loop_of(nv, -1);
+    std::vector<V> behind;
+    close_openings(mesh, same, wind, piece, loop_of, behind);
+    // The rest of the mesh folded behind the cap of the opening it lies beyond (the nearest rim
+    // along the mesh), so whatever it draws stays inside the piece, under the cap.
+    std::vector<uint32_t> queue;
+    for (uint32_t v = 0; v < nv; ++v)
+      if (piece.role[v] == GoreRole::rim && loop_of[v] >= 0) queue.push_back(v);
+    for (size_t q = 0; q < queue.size(); ++q)
+      for (const uint32_t w : next[queue[q]])
+        if (piece.role[w] == GoreRole::gone && loop_of[w] < 0) {
+          loop_of[w] = loop_of[queue[q]];
+          piece.at[w] = behind[static_cast<size_t>(loop_of[w])];
+          queue.push_back(w);
+        }
+    for (uint32_t v = 0; v < nv; ++v)  // across the mesh's seams
+      if (piece.role[v] == GoreRole::gone && loop_of[v] < 0 && loop_of[same[v]] >= 0)
+        piece.at[v] = behind[static_cast<size_t>(loop_of[same[v]])];
     out.caps += piece.caps;
   }
 }
