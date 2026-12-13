@@ -44,7 +44,8 @@ std::span<const gs::GameRule> remix_rules() {
   static const std::vector<gs::GameRule> rules = [] {
     std::vector<gs::GameRule> out;
     for (const ge::console::Cvar* v : bound().cvars.sorted()) {
-      if (v->name == "cr_menu") continue;  // the player's own: the menu is drawn before a server
+      // The player's own: the menu is drawn before a server, the crosshair as the player likes.
+      if (v->name == "cr_menu" || v->name == "cr_crosshair") continue;
       out.push_back({v->name.c_str(), v->help.c_str(),
                      v->fallback.empty() ? nullptr : v->fallback.c_str(), v->values.c_str(),
                      false});  // told by `remix_info_lines`, only while the remix is on
@@ -94,6 +95,7 @@ RemixSettings remix_of_rules(const std::map<std::string, std::string>& rules) {
     if (!value.empty() && cvars.find(rule) != nullptr)
       cvars.set(rule, value, ge::console::Source::local);
   s.menu.clear();
+  s.crosshair.clear();
   return s;
 }
 

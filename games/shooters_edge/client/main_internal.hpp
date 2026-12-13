@@ -345,8 +345,8 @@ struct MainLate {
   std::string worn_said;                          // the last worn_line printed (worn_news)
   std::pair<bool, bool> remix_open{false, true};  // cr_enabled and cr_expansions as opened
   std::string remix_for;
-  std::string remix_off;                      // why the remix is off though cr_enabled is on
-  std::array<std::string, 10> remix_items{};  // remix.hpp's `remix_parts`
+  std::string remix_off;     // why the remix is off though cr_enabled is on
+  RemixParts remix_items{};  // remix.hpp's `remix_parts`
   // Who has the mouse (input/mouse_capture.hpp): the look, whenever the window has the focus and
   // nothing in `m_release` asks for the pointer. Taken below on the first frame.
   ge::input::MouseCapture mouse;

@@ -70,6 +70,30 @@ TEST(the_field_stretches_each_way_by_its_own_factor_and_a_picture_takes_its_tint
   CHECK(dl.cmds().back().box.blend == ui::Blend::add);
 }
 
+// cr_crosshair: another game's marks stand for the game's own crosshairs by their letters, each at
+// its own size in the middle of the square the crosshair is drawn over (24 of the field's pixels).
+TEST(another_games_crosshair_marks_stand_in_the_middle_at_their_own_size) {
+  client::Q3HudArt art;
+  art.crosshair.game = "q1";
+  art.crosshair.density = 1;
+  art.crosshair.marks = {ui::make_image(8, 8, {1, 1, 1, 1})};
+  const client::Q3HudPicture* a = client::q3_hud_picture(art, "gfx/2d/crosshaira");
+  CHECK(a != nullptr && a->image.width == 24 && a->image.height == 24);
+  const auto alpha = [&](int x, int y) {
+    return a->image.rgba[(static_cast<size_t>(y) * 24 + static_cast<size_t>(x)) * 4 + 3];
+  };
+  CHECK(alpha(8, 8) == 255 && alpha(15, 15) == 255);  // the mark in the middle
+  CHECK(alpha(7, 8) == 0 && alpha(16, 16) == 0 && alpha(0, 0) == 0);
+  // Every letter is one of the marks, round their count; other pictures are still the packs'.
+  CHECK(client::q3_hud_picture(art, "gfx/2d/crosshairj") != nullptr);
+  CHECK(client::q3_hud_picture(art, "gfx/2d/crosshair") == nullptr);
+  // A bigger mark (four pixels to the field's) fills a square as big as it needs.
+  client::Q3HudArt big;
+  big.crosshair.density = 4;
+  big.crosshair.marks = {ui::make_image(32, 32, {1, 1, 1, 1})};
+  CHECK(client::q3_hud_picture(big, "gfx/2d/crosshairb")->image.width == 96);
+}
+
 TEST(a_fill_is_a_plain_box_a_figure_its_flat_picture_and_a_name_not_there_nothing) {
   auto art = art_with({{"icons/iconr_yellow", 32}});
   std::vector<hud::Q3HudOp> ops{op(Kind::fill, 600, 404, 40, 24),

@@ -493,12 +493,19 @@ void draw_q2_crosshair(ge::ui::DrawList& dl, Q2Bar& bar, const ge::hud::Crosshai
   bar.cross = s;  // the next layout's scope follows the same settings
   // Quake II's own `crosshair` numbers its pictures (client/cvar_layers.hpp); Quake's
   // over Quake II's bar (remix) takes its first picture as the game's own mark.
-  const int32_t number = s.pictures ? std::clamp(s.mark, 1, 3) : 1;
-  const BarPicture* own = picture(bar, hud::layout_picture_path("ch" + std::to_string(number)));
+  const int32_t number = s.pictures ? std::max(s.mark, 1) : 1;
+  const BarPicture* own =
+      picture(bar, hud::layout_picture_path("ch" + std::to_string(std::min(number, 3))));
   static const ge::ui::Image kNone;
   bool shown = false;
+  const ge::ui::Image& image = !bar.remix_crosshair.empty() ? bar.remix_crosshair.mark(number)
+                               : own != nullptr             ? own->image
+                                                            : kNone;
+  const float density = !bar.remix_crosshair.empty() ? bar.remix_crosshair.density
+                        : own != nullptr             ? static_cast<float>(own->k)
+                                                     : 1;
   const ge::hud::Picture p = ge::hud::crosshair_picture(
-      s, own != nullptr ? own->image : kNone, own != nullptr ? static_cast<float>(own->k) : 1,
+      s, image, density,
       own != nullptr ? std::span<const uint8_t>(own->palette) : std::span<const uint8_t>(), &shown,
       health);
   if (!shown || hidden_2d(bar)) return;

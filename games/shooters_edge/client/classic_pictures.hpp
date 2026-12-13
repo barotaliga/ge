@@ -20,12 +20,29 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 
 namespace shooters_edge::client {
+
+// A game's crosshair marks as another game draws them in its own place (classic remix's
+// `cr_crosshair`, client/remix_pictures.hpp): each a picture in its own colours on a clear ground,
+// in its game's own order (its first the mark the game draws by default), at `density` pixels for
+// a pixel of a 640x480 screen as its own game draws it, so it keeps its own size wherever it goes.
+struct CrosshairMarks {
+  std::string game;  // whose (a game's id); empty with no marks: the played game's own
+  std::vector<ge::ui::Image> marks;
+  float density = 1;
+  bool empty() const { return marks.empty(); }
+  // Mark `n`, 1 the first: a number past the game's own count wraps round to its first.
+  const ge::ui::Image& mark(int n) const {
+    const int count = static_cast<int>(marks.size());
+    return marks[static_cast<size_t>(((n - 1) % count + count) % count)];
+  }
+};
 
 struct ClassicPictures {
   menu::ClassicArt menu;         // empty when the packs lack the menu's pictures
@@ -34,6 +51,7 @@ struct ClassicPictures {
   std::filesystem::path cache;   // the packs' enhanced cache read from, empty: the packs' own
   bool enhanced = false;         // asked for the enhanced copies (scr_upscale)
   bool letters_swapped = false;  // `menu.glyphs` is another game's (classic remix's cr_charset)
+  CrosshairMarks crosshair;      // cr_crosshair's game's marks; empty: the played game's own
 };
 
 struct GameAdapter;

@@ -36,6 +36,7 @@
 #include "hud/crosshair.hpp"
 #include "hud/net_graph.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
@@ -59,7 +60,10 @@ struct Q2Bar {
   const SearchPath* files = nullptr;  // where the pictures are read (outlives the bar)
   std::filesystem::path cache{};      // the packs' enhanced cache (scr_upscale), empty: none
   std::unordered_map<std::string, BarPicture> pictures{};  // by path; empty: not in the packs
-  std::vector<hud::LayoutOp> ops{};                        // the last frame's
+  // Another game's crosshair marks drawn in the pack's own (classic remix's cr_crosshair); empty:
+  // the pack's own.
+  CrosshairMarks remix_crosshair{};
+  std::vector<hud::LayoutOp> ops{};  // the last frame's
   // The game's binds (key to command), for the inventory's hotkeys; null: none shown.
   const std::map<std::string, std::string>* binds = nullptr;
   double now = 0;  // the real time, s (the inventory's cursor blinks by it)
