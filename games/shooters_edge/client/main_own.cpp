@@ -353,6 +353,9 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
   in_hand.show =
       listen.server != nullptr ? cl::quick_show(controls.quick, cl::status_of(listen, t), t) : -1;
+  // The classic look's weapon moves as the game first moved it (view/hand.hpp).
+  view_settings.classic = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
+  view_settings.classic_lift = shooters_edge::view::classic_gun_lift(hud.viewsize);
   auto hand = cl::step_held(listen, shown, in_hand, view_settings, weapons, drawn_t, drawn_dt);
   if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
   // The hand's flash lit (r_muzzleflash 1), its fire (r_muzzleflash_smoke) and cases (r_shells).

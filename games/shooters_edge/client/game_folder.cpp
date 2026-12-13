@@ -115,7 +115,7 @@ const ge::classic::content::Profile* install_of(const std::string& folder, std::
 }
 
 bool plays(const ge::classic::content::Profile& content) {
-  return profiles::find_game(content.id) != nullptr;
+  return profiles::find_game(content.id) != nullptr && profiles::built_game(content.id);
 }
 
 bool remixes(const ge::classic::content::Profile& content) {
@@ -124,6 +124,12 @@ bool remixes(const ge::classic::content::Profile& content) {
 }
 
 std::string not_played_words(const ge::classic::content::Profile& content) {
+  if (profiles::find_game(content.id) != nullptr && !profiles::built_game(content.id)) {
+    std::string built;  // a build of fewer games: the ones it plays, by name
+    for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
+      if (plays(p)) built += (built.empty() ? "" : " and ") + std::string(p.what);
+    return std::string(content.what) + " is found, but this version plays only " + built + ".";
+  }
   return std::string(content.what) + " is found, but this version does not play it yet.";
 }
 

@@ -1423,6 +1423,20 @@ fn bodies_block(o: vec3f, d: vec3f, t_max: f32) -> bool {
   return false;
 }
 
+// bodies_block over the bodies whose bits `mask` holds.
+fn bodies_in(mask: u32, o: vec3f, d: vec3f, t_max: f32) -> bool {
+  var left = mask;
+  while (left != 0u) {
+    let i = firstTrailingBit(left);
+    left &= left - 1u;
+    let body = TraceBodyGpu(bsp.ray_bodies[i * 2u], bsp.ray_bodies[i * 2u + 1u]);
+    if (trace_capsule(body, o, d, 0.0, t_max) < kTraceMiss) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const kRayShortM = 0.25;
 fn traced_shadow(p: vec3f, l: Light, spin: vec2f) -> vec2f {
   let to = l.pos.xyz - p;
@@ -1457,6 +1471,58 @@ fn traced_shadow(p: vec3f, l: Light, spin: vec2f) -> vec2f {
     both += select(1.0, 0.0, by_world || by_body);
   }
   return vec2f(world, both) / f32(rays);
+}
+
+// The share of light `l`'s source a moving body hides from `p` while the walls let it through:
+// traced_shadow's world less its both, with the map's rays walked only for the rays a body
+// crosses (the bodies' capsules cost little; the map's tree is most of a frame's rays). Over the
+// lightmaps the walls' part is baked, so this is all a figure's shadow needs: a pixel no body
+// shades walks no ray through the map.
+fn traced_hidden(p: vec3f, l: Light, spin: vec2f) -> f32 {
+  let to = l.pos.xyz - p;
+  let dist = length(to);
+  let r = clamp(l.more.y, 0.02, 0.5);
+  if (dist <= r + 0.01) {
+    return 0.0;
+  }
+  // The bodies that can stand between: those reaching into the ball round the way to the light (a
+  // point and a line apiece); most pixels keep none, and walk no ray at all.
+  let mid = (p + l.pos.xyz) * 0.5;
+  let ball = dist * 0.5 + r;
+  var near = 0u;
+  let n = min(u32(bsp.glow.w), 16u);
+  for (var i = 0u; i < n; i++) {
+    let a = bsp.ray_bodies[i * 2u];
+    let ab = bsp.ray_bodies[i * 2u + 1u].xyz - a.xyz;
+    let s = clamp(dot(mid - a.xyz, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
+    let gap = length(mid - (a.xyz + ab * s));
+    if (gap < ball + a.w) {
+      near |= 1u << i;
+    }
+  }
+  if (near == 0u) {
+    return 0.0;
+  }
+  let w = to / dist;
+  let side = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(w.y) > 0.9);
+  let ax = normalize(cross(side, w));
+  let ay = cross(w, ax);
+  let rays = max(u32(bsp.glow.z), 1u);
+  let turn = atan2(spin.y, spin.x) * 0.15915494 + 0.5;
+  var hidden = 0.0;
+  for (var k = 0u; k < rays; k++) {
+    let f = fract((f32(k) + 0.5) / f32(rays) + turn);
+    let a = f32(k) * 2.39996323 + turn * 6.28318531;
+    let at = l.pos.xyz + (ax * cos(a) + ay * sin(a)) * (sqrt(f) * r);
+    let d = at - p;
+    let len = length(d);
+    let dir = d / max(len, 1e-4);
+    let reach = max(len - max(r, kRayShortM), 0.0);
+    if (bodies_in(near, p, dir, reach) && !world_blocks(p, dir, reach)) {
+      hidden += 1.0;
+    }
+  }
+  return hidden / f32(rays);
 }
 
 fn traced() -> bool {
@@ -1754,6 +1820,11 @@ fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
       strength = dot(l.colour.rgb, kLuma) * window / (d2 + max(l.info.y, 0.04)) * flat;
     }
     if (strength <= 0.0) {
+      continue;
+    }
+    if (traced_light(l)) {
+      full += strength;
+      left += strength * (1.0 - traced_hidden(p, l, spin));
       continue;
     }
     let seen = soft_shadow(q, reach, l, spin);
@@ -2443,8 +2514,17 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
   // dark corners two to seven times as bright), so a face keeps its lightmap's brightness (and
   // its light styles' flicker) and takes from the rebake only the light's colour, here, and its
   // direction, below. A face the map left without a lightmap keeps the rebake's own.
+  // A map whose own light is coloured (`faces.w` < 0: its luxels lit by their brightest colour,
+  // Quake II's) keeps its lightmap's colour as well: the rebake's bounce, tinted by the sky and
+  // the walls, came out far more saturated, and the brightest-colour rule then lifted a red luxel
+  // nearly five times over (the whole room washed red and blown out).
   if (in.lm.x >= 0.0) {
-    e *= dot(lightmap(in.lm, in.styles), kLuma) / max(dot(e, kLuma), 1e-4);
+    let own = lightmap(in.lm, in.styles);
+    if (bsp.faces.w < 0.0) {
+      e = own;
+    } else {
+      e *= dot(own, kLuma) / max(dot(e, kLuma), 1e-4);
+    }
   }
   if (bsp.detail.w > 0.5 && !second_view()) {
     e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(f.k.dpx, f.k.dpy, ng), e,

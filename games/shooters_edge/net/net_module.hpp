@@ -193,7 +193,7 @@ void* remote_state(Remote& r, const NetModule& m);
 // The joined module's end's shared part, or null while not joined to a module's server.
 JoinedEnd* joined_end(Remote& r);
 const JoinedEnd* joined_end(const Remote& r);
-// The window's game's module (`Remote::game`), or null for Quake's.
+// The window's game's module (`Remote::game`), or null when the window names none.
 const NetModule* window_module(const Remote& r);
 
 // Every module with a network side this build holds, in SE_GAMES's order.

@@ -86,6 +86,11 @@ struct MaterialLook {
   // A curved patch's column is drawn while its level of detail is at most this over the
   // distance to the patch (`patch_columns`); below 0 only the columns that always stay are.
   float patch_detail = 250;
+  // Every surface lit by its vertices' stored colours, no lightmap read (the book's materials
+  // folded to one stage: MaterialOptions::vertex_light), and detail stages kept or dropped
+  // (MaterialOptions::detail_stages): both as the book is read.
+  bool vertex_light = false;
+  bool detail_stages = true;
 };
 
 // One picture as the GPU holds it: RGBA8, level 0 first.

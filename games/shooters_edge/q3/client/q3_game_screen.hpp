@@ -89,6 +89,8 @@ class Q3GameScreen final : public GameScreen {
   int scores_asked = 0;           // times a joined server was asked for its scores
   int view_share = 100;           // cg_viewsize: the view's share of the screen, the rest tiled
   ScreenGraph graph;              // timegraph and debuggraph along the bottom (screen_2d.hpp)
+  // The mod's own client game while it runs (for vminfo and vmprofile), else null.
+  server::Q3ModuleCore* hosted_core();
 
  private:
   static constexpr int kScoresEveryMs = 2000;

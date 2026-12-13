@@ -241,8 +241,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   ba::Pack pack;  // the map file alone, as the scene reader takes it
   pack.bytes = map.file;
   pack.files.push_back({"maps/" + map.name + ".bsp", 0, static_cast<uint32_t>(map.file.size())});
+  // A 46 map's curves cut as finely as r_subdivisions asks (the classic look's switches).
+  ge::brush::ReadOptions read;
+  read.patch_error = std::clamp(picture.q3fx.subdivisions, 1.0f, 64.0f);
   if (!ba::load_scene(pack, pack.files[0].name, map_palette, &r->scene, &error, source, lit,
-                      &lit_refused)) {
+                      &lit_refused, read)) {
     error = "the map " + map.name + " cannot be drawn: " + error;
     return nullptr;
   }

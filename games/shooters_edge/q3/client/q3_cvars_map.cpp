@@ -86,6 +86,33 @@ void add_q3_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "250: the default; more keeps detail farther; below 0 the coarsest always",
           .related = "r_nocurves"},
          &on.curve_error);
+  v.bind({.name = "r_vertexLight",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Lights the level's walls by their corners only, without their light maps, "
+                  "from the next map on.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: light maps (the default); 1: corners only, each surface one picture",
+          .related = "r_detailtextures r_mapOverBrightBits"},
+         &on.vertex_light);
+  v.bind({.name = "r_detailtextures",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Draws the fine detail layered over some walls up close, from the next map on.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: drawn (the default); 0: left out",
+          .related = "r_vertexLight r_picmip"},
+         &on.detail_stages);
+  v.bind({.name = "r_subdivisions",
+          .fallback = "4",
+          .flags = con::kArchive,
+          .help = "How finely the level's curved surfaces are cut, from the next map on.",
+          .min = 1,
+          .max = 64,
+          .values = "4: the default; lower cuts finer and smoother, higher coarser (1..64 units "
+                    "from the curve)",
+          .related = "r_lodCurveError r_nocurves"},
+         &on.subdivisions);
 }
 
 }  // namespace shooters_edge::client

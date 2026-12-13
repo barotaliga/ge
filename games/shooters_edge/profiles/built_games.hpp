@@ -36,9 +36,21 @@ constexpr std::string_view home_of(std::string_view built) {
   return built.substr(0, built.find(','));
 }
 
+// Whether `id` is one of the games `built` (as kBuiltGames) names.
+constexpr bool names_game(std::string_view built, std::string_view id) {
+  while (!built.empty()) {
+    const size_t comma = built.find(',');
+    if (built.substr(0, comma) == id) return true;
+    if (comma == std::string_view::npos) break;
+    built.remove_prefix(comma + 1);
+  }
+  return false;
+}
+
 // This build's.
 constexpr bool one_game_build() { return one_game(kBuiltGames); }
 constexpr std::string_view home_built_game() { return home_of(kBuiltGames); }
+constexpr bool built_game(std::string_view id) { return names_game(kBuiltGames, id); }
 constexpr std::string_view only_built_game() { return only_game(kBuiltGames); }
 
 }  // namespace shooters_edge::profiles

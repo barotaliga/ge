@@ -127,6 +127,9 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     // The maps' pools are indoors: the water lit by the room, rippled, caustics on its walls and
     // the ceiling over it.
     gr::underwater_look("pool", x.under.look);
+    // As clear as the classic games' own view under water (a tint, the room seen to its far
+    // wall): a third of the pool look's fog, so a swimmer sees across a deathmatch map's pool.
+    x.under.look.fog *= kUnderClear;
     x.motes = x.under.look.motes;
     x.warp = x.under.look.warp;
   } else if (part == 1) {
