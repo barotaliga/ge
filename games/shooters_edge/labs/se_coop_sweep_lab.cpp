@@ -21,6 +21,9 @@
 // ge:keywords changelevel intermission carried-parms real-maps keys finale
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_campaign_coop_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <memory>
 #include <span>
 #include <sstream>
@@ -571,3 +574,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

@@ -442,7 +442,7 @@ SqQuakeWords sq_quake_words(int w) {
 #else  // SE_BUILT_Q1
 
 // A build without Quake: its weapons are never worn (`sv_wear q1` is not offered), and every call
-// does nothing.
+// does nothing (the view's frame is the hand's own).
 SqQuakeTake sq_quake_take(int) { return {}; }
 void sq_quake_body(SqBody&) {}
 bool quake_arms_worn(const Q2Server&) { return false; }
@@ -450,7 +450,7 @@ void quake_arms_spawn(Q2Server&, int) {}
 void quake_fire(Q2Server&, int, int) {}
 void quake_arms_frame(Q2Server&, int, bool) {}
 bool quake_missile(Q2Server&, Q2Missile&) { return false; }
-int quake_view_frame(const Q2Server&, const Q2Player&) { return 0; }
+int quake_view_frame(const Q2Server&, const Q2Player& p) { return p.hand.frame; }
 SqQuakeWords sq_quake_words(int) { return {}; }
 
 #endif  // SE_BUILT_Q1

@@ -1,0 +1,101 @@
+// Quake III's shots, blasts and hits fed to the shared effects: rockets and grenades fly, the
+// other shots and the hook stay the game's own; each blast or bullet's hit is taken once however
+// many frames show it, and again after a seek back.
+//
+// ge:summary Tests: Quake III's rockets, grenades and blasts for the shared enhanced effects
+// ge:keywords q3 q3_scene_fx effects_frame shared-effects rocket grenade blast test
+// ge:skill shooter render testing
+
+#include "check.hpp"
+#include "shooters_edge/client/demo_fx.hpp"
+#include "shooters_edge/q3/client/q3_demo_fx.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+
+cl::Q3SceneShot shot_of(int32_t entity, int32_t weapon) {
+  cl::Q3SceneShot s;
+  s.entity = entity;
+  s.weapon = weapon;
+  s.origin = {float(entity), 2, 3};
+  return s;
+}
+
+cl::Q3SceneEffect blast_of(int32_t weapon, int32_t born_ms, bool ball = true) {
+  cl::Q3SceneEffect e;
+  e.kind = cl::Q3EffectKind::burst;
+  e.weapon = weapon;
+  e.ball = ball;
+  e.born_ms = born_ms;
+  e.at = {float(born_ms), 0, 0};
+  return e;
+}
+
+}  // namespace
+
+TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_other_shots_do_not) {
+  cl::Q3Scene scene;
+  scene.shots = {shot_of(70, gc::kQ3RocketLauncher), shot_of(71, gc::kQ3GrenadeLauncher),
+                 shot_of(72, gc::kQ3PlasmaGun), shot_of(73, gc::kQ3Bfg)};
+  cl::Q3SceneShot hook = shot_of(74, gc::kQ3GrapplingHook);
+  hook.hook = true;
+  scene.shots.push_back(hook);
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.missiles.size() == 2);
+  CHECK(fx.missiles[0].entity == 70 && fx.missiles[0].rocket && !fx.missiles[0].grenade);
+  CHECK(fx.missiles[1].entity == 71 && fx.missiles[1].rocket && fx.missiles[1].grenade);
+  CHECK(fx.missiles[0].origin.x == 70.0f);
+}
+
+TEST(a_blast_is_taken_once_however_many_frames_show_it_and_again_after_a_seek_back) {
+  cl::Q3Scene scene;
+  scene.time_ms = 1000;
+  scene.effects = {blast_of(gc::kQ3RocketLauncher, 990), blast_of(gc::kQ3PlasmaGun, 990),
+                   blast_of(gc::kQ3Machinegun, 995, false)};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.explosions.size() == 1 && fx.explosions[0].x == 990.0f);
+  scene.time_ms = 1050;  // the same blast still burning, and a grenade's new one
+  scene.effects.push_back(blast_of(gc::kQ3GrenadeLauncher, 1040));
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.explosions.size() == 2 && fx.explosions[1].x == 1040.0f);
+  cl::q3_scene_fx(scene, fx);  // the frame drawn again
+  CHECK(fx.explosions.size() == 2);
+  scene.time_ms = 20;  // a seek back to the start: what goes off from there is new
+  scene.effects = {blast_of(gc::kQ3RocketLauncher, 15)};
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.explosions.size() == 3 && fx.explosions[2].x == 15.0f);
+}
+
+TEST(a_bullets_hit_on_a_wall_is_a_hit_for_the_shared_effects_once) {
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  scene.effects = {blast_of(gc::kQ3Machinegun, 1990, false),
+                   blast_of(gc::kQ3PlasmaGun, 1990, false)};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1 && fx.explosions.empty());
+  CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].at.x == 1990.0f);
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1);
+}
+
+TEST(a_body_struck_is_blood_for_the_shared_effects_once) {
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  cl::Q3SceneEffect blood;
+  blood.kind = cl::Q3EffectKind::blood;
+  blood.born_ms = 1995;
+  blood.at = {7, 8, 9};
+  scene.effects = {blood};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1 && fx.effects[0].kind == cl::EffectKind::blood);
+  CHECK(fx.effects[0].at.y == 8.0f);
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1);
+}

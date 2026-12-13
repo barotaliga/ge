@@ -18,6 +18,8 @@
 // ge:test tests/shooters_edge_demo_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <limits>
 #include <string_view>
 #include <vector>
 
@@ -34,8 +36,11 @@ struct DemoFx {
       explosion_codes;            // Quake II's: each one's kind byte (world_fx.hpp's FxScene)
   std::vector<Effect> effects;    // every other temporary entity this level, in order
   std::vector<Missile> missiles;  // in flight this frame
-  bool draw_own = false;          // the tracked player's figure drawn too (cam_thirdperson)
-  float own_alpha = 1;            // the share of that figure shown (cam_chase's fade near a wall)
+  // A game's own blasts (ClientModule::effects_frame) taken up to this time on its scene's
+  // clock (ms), so a scene shown over several frames gives each blast once.
+  int32_t game_taken_ms = std::numeric_limits<int32_t>::min();
+  bool draw_own = false;  // the tracked player's figure drawn too (cam_thirdperson)
+  float own_alpha = 1;    // the share of that figure shown (cam_chase's fade near a wall)
 };
 
 // The listen server's form of a demo's temporary entity (not an explosion: those are points).

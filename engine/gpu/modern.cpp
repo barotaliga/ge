@@ -97,8 +97,11 @@ ModernVerdict modern_verdict(const ModernInputs& in, ModernFeature f) {
         v.support = Support::not_here;
         v.why = "MetalFX runs only on Apple's GPUs.";
       } else {
-        v.support = Support::not_built;
-        v.why = "MetalFX is not built yet.";
+        v = native_verdict(
+            v, in.native, in.native.upscaler == "metalfx",
+            "This GPU has no MetalFX temporal scaler.",
+            "MetalFX's scalers run on this GPU; the frame does not pass through them yet.",
+            "MetalFX needs the native side path, which this build does not have.");
       }
       break;
     case ModernFeature::bindless:

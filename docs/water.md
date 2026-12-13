@@ -167,6 +167,27 @@ the track with nothing along its arms. The rings live in `World::wakes`, each on
 over the last third of their life; `sample` adds their height, slope and orbital velocity to a
 lake's or a sea's, so a float rides on them.
 
+**Ripples as real water keeps them (2026-12-13).** A soft source's spectrum exp(−k²b²/4) has one
+peak, so its ring is one smooth swell about four times its source across, never a train of crests:
+a player's splash read as a single bulge of glass. A splash, a hand or a drop has a SHARP edge,
+and an edge's spectrum falls off slowly ((1 + k²b²/2)^−3/4, `Ring::edge`): its ring is a train,
+the long waves ahead and ever shorter ones behind, as filmed splashes show. Real pool water damps
+its ripples through the surface film far faster than molecular viscosity would (each wave by
+exp(−2νk²τ), `Wakes::viscosity`, `kPondViscosity` 3e−5 m²/s: a 5 cm ripple gone in about a second,
+a 30 cm wave lasting half a minute), and a ripple steeper than about a tenth spills into capillary
+roughness (`Wakes::steepest`). A game that draws short ripples sets `Wakes::shortest` to a few
+centimetres; the surface still drops those its pixels cannot show. A SWIMMER is no hull
+(`swim_strokes`): the old trail took a player swimming at 5.6 m/s for a boat, whose transverse wave
+2πU²/g is 20 m long, and drew it as one long swell under the camera. A body makes no bow wave longer
+than itself (past its hull speed √(gL/2π) it rides its own), and the most a swimmer leaves is his
+hands going in on each side in turn and his kicks, at a cadence that rises with his speed: a lane of
+short crossing ripples. Coming in, the crater's far-field waves carry a share of its water
+(`kWaveShare`, the rest goes up the jet and into the churn). The spray (`render/water_stream.hpp`)
+is many fine drops streaked by their motion, gone as they come back down, every few of them setting
+off a small ring where it lands; the crater leaves a patch of froth on the water (`water.wgsl`'s
+churn) that opens and fades over a couple of seconds. The Quake games set all of this
+(`games/shooters_edge/client/world_extras`); Fall Line keeps the defaults until it wants them.
+
 **A body through the surface (M24h2, `engine/water/entry.hpp`).** A body that falls in is answered
 by its own size: `entry_of` takes its mass, volume (so its density), its footprint in the surface
 and its velocity, and returns one ring, a crater on it, and the spray's numbers; nothing is
@@ -698,6 +719,34 @@ off it.
 
 The detail waves' interference shows as a regular hatch in the glitter a few centimetres under an
 eye at the surface; the GPU detail FFT (M24g2) replaces them.
+
+## Light through the surface (`engine/render/wgsl/through_water.wgsl`)
+
+A lamp on one side of a pool's level lights a point on the other side along a BENT path: straight
+to the surface point where Snell's law holds (n_air sin a = n_water sin w, n = 1.333; Fermat's
+least time, found by halving along the plan), then straight on at the other angle. A renderer
+hands its frame's pools in (a box on the plan, a level, the light's extinction in the water, the
+ripples' rms slope; eight at most) and asks `through_pool` for a lamp and a receiver; the answer
+is where the path crosses and the share of the light that gets through:
+
+- **The shadows follow the bent path.** A shadow map is drawn along straight lines from the lamp,
+  so the two halves are tested apart: the lamp's half at the crossing, the far half marched at a
+  few points, each a hit where the casters' cube saw something just short of it along its own
+  line from the lamp. A swimmer's shadow on a pool's floor falls where the bent rays put it, and a
+  body over a lamp on the floor throws a wider shadow onto the ceiling (the lamp seems 1/n as deep
+  from the air). Capsule shadows test the two halves the same way.
+- **Ripples.** Three crossing travelling waves at the body's slope tilt the far half (into the
+  water a ray turns by 1 − 1/n of the tilt, out of it by n − 1), so a shadow's edge wobbles more
+  the deeper it lies; coming out of the water their curvature focuses the lamp's light into a
+  moving web on the ceiling (going in, the water's own pass lays the bed's caustics).
+- **The share.** Fresnel's transmission at the angle in air; the surface's lens: the light falls
+  off with the way it seems to come (in air + in water / n going in, n times that coming out)
+  rather than the straight line; the water's extinction over its way through it.
+
+The walls' own shadow cube stays straight (the pool's walls hide the same either way). The Quake
+games fill the pools from their drawn water bodies in the lit looks (`world_extras.cpp`'s
+`dress_extras`); a game that hands none gets straight paths, as before. Picture: `se-deaths
+--victim-at=1088,290,200` on e1m2, a knight over the pool's lamp at 1088,312,129.
 
 ## A classic map's pools (`kits/brush/app/bsp_liquids.hpp`, `bsp_views.hpp`)
 

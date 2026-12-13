@@ -222,6 +222,15 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     over_depth.depthWriteEnabled = wgpu::OptionalBool::False;
     over_depth.depthCompare = wgpu::CompareFunction::Always;
     d.p_ids_over = pipeline("bsp.ids.over", "vs_soft", kIdsOverEntry, {&id_target, 1}, over_depth);
+    // The look's faces over the numbers' depth: only the nearest face's fragments run.
+    wgpu::ColorTargetState colours[3] = {};
+    colours[0].format = r::kHdrFormat;
+    colours[1].format = r::kMotionFormat;
+    colours[2].format = wgpu::TextureFormat::R8Unorm;
+    wgpu::DepthStencilState equal = depth;
+    equal.depthWriteEnabled = wgpu::OptionalBool::False;
+    equal.depthCompare = wgpu::CompareFunction::Equal;
+    d.p_soft_equal = pipeline("bsp.draw.soft.equal", "vs_soft", "fs_soft", colours, equal);
   }
   d.looks_made |= add;
   // A lit frame's see-through faces are drawn as painted: the modern look's pass. A scene with

@@ -87,6 +87,38 @@ fn foam_at(xz: vec2f, t: f32, foot: f32, depth: f32) -> f32 {
   return f;
 }
 
+// THE CHURN where a body went in (water/entry.hpp): the crater's water beaten white with air, a
+// patch a third again as wide as the crater (drawn out along a running jump's lean) that opens
+// wider as it fades over a few seconds, the bubbles rising and bursting. Drawn as its own fine
+// froth (bubbles a few centimetres across in threads), never a white sheet: at most kChurnMost.
+const kChurnLife = 1.1;  // s: its e-folding fade
+const kChurnMost = 0.4;
+fn churn_at(xz: vec2f, t: f32, foot: f32) -> f32 {
+  var f = 0.0;
+  let n = u32(body.wake.x);
+  for (var i = 0u; i < n; i++) {
+    let r = rings[i];
+    let crater = r.more.z;
+    let tau = t - r.at.z;
+    if (crater <= 0.0 || tau <= 0.0 || tau > 4.0 * kChurnLife) {
+      continue;
+    }
+    let fr = lean_frame(r, xz - r.at.xy);
+    let q = length(vec2f(fr.x / (crater + 0.5 * r.lean.z), fr.y / crater));
+    let wide = 1.3 * (1.0 + 0.5 * (1.0 - exp(-tau)));
+    f = max(f, (1.0 - smoothstep(0.3 * wide, wide, q)) * smoothstep(0.0, 0.12, tau) *
+                   exp(-tau / kChurnLife));
+  }
+  if (f <= 0.0) {
+    return 0.0;
+  }
+  // The froth: ridges of noise at two small sizes, threads round bubbles, thinning as it fades.
+  let r1 = 1.0 - abs(2.0 * value_noise(vec3f(xz * 5.0, t * 0.6)).x - 1.0);
+  let r2 = 1.0 - abs(2.0 * value_noise(vec3f(xz * 13.0 + 3.7, t * 0.9)).x - 1.0);
+  let froth = f * smoothstep(0.2, 0.9, 0.55 * r1 * r1 + 0.45 * r2 + 0.5 * f - 0.25);
+  return kChurnMost * mix(froth, 0.5 * f, smoothstep(0.03, 0.12, foot));
+}
+
 // The foam's LACE: its share `f` cut into a pattern carried with the drift, so a patch is threads
 // and holes that open as it fades, never a white sheet; a pixel too wide for the threads takes
 // the share's mean.
@@ -185,7 +217,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     foam = max(foam, (1.0 - smoothstep(0.0, 0.02 + 0.3 * hs, bed_depth)) *
                          smoothstep(kSurfFrom, 2.5 * kSurfFrom, hs));
   }
-  foam = foam_lace(in.xz, t, foam, foot);
+  foam = max(foam_lace(in.xz, t, foam, foot), churn_at(in.xz, t, foot));
   let c = shade_water_lit(n, in.rel, in.xz, in.position.xyz, body.info.x, lost, body.rough.z,
                           Optics(body.c.rgb, body.kd.rgb, body.deep.rgb, body.emission.rgb), foam,
                           body.rough.w, body.emission.w, body.air.x, seen, sun_seen, bed_light);

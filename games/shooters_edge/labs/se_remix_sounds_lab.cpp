@@ -9,6 +9,9 @@
 // ge:keywords lab se-remix-sounds cr_sounds classic-remix sound-swap heard_as waveform
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_remix_test.cpp
+// A build without the games it compares has no such lab (Quake's and Quake II's sounds side by
+// side; SE_GAMES).
+#if SE_BUILT_Q1 && SE_BUILT_Q2
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -177,3 +180,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1 && SE_BUILT_Q2

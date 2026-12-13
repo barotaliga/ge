@@ -17,6 +17,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_aas_detours.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
@@ -56,6 +57,49 @@ sv::Q3Aas two_rooms() {
             {1, -1, 1, {1, 0, 0}, {-1, 0, 0}, walk | sv::kQ3TravelNotBlue, 13}};
   a.nodes = {{}, {0, {-2, -1}}};
   a.clusters = {{}, {2, 2, 0, 0}};
+  return a;
+}
+
+// `n` boxes 128 units wide in a row along x, area k from x = 128 (k - 1) to 128 k, a walk each way
+// through each face between neighbours; one cluster. The areas in `portals` are view portals.
+sv::Q3Aas row_of_rooms(int32_t n, const std::vector<int32_t>& portals) {
+  sv::Q3Aas a;
+  a.boxes = {{sv::kQ3AasPresenceStand, 0, {-15, -15, -24}, {15, 15, 32}}};
+  a.corners = {{0, 0, 0}, {0, -64, 0}, {0, 64, 0}};
+  a.edges = {{{0, 0}}, {{1, 2}}};
+  a.edge_index = {1};
+  a.faces = {{}};
+  a.areas = {{}};
+  a.settings = {{}};
+  a.ways = {{}};
+  a.nodes = {{}};
+  const int32_t walk = static_cast<int32_t>(sv::Q3Travel::walk);
+  for (int32_t j = 1; j < n; ++j) {
+    a.planes.push_back({{1, 0, 0}, 128.0f * static_cast<float>(j), 0});
+    a.faces.push_back({j - 1, 0, 1, 0, j + 1, j});
+  }
+  for (int32_t k = 1; k <= n; ++k) {
+    const auto first_face = static_cast<int32_t>(a.face_index.size());
+    const auto first_way = static_cast<int32_t>(a.ways.size());
+    const float left = 128.0f * static_cast<float>(k - 1);
+    if (k > 1) {
+      a.face_index.push_back(k - 1);
+      a.ways.push_back({k - 1, -(k - 1), 1, {left + 1, 0, 0}, {left - 1, 0, 0}, walk, 12});
+    }
+    if (k < n) {
+      a.face_index.push_back(-k);
+      a.ways.push_back({k + 1, k, 1, {left + 127, 0, 0}, {left + 129, 0, 0}, walk, 12});
+    }
+    const auto faces = static_cast<int32_t>(a.face_index.size()) - first_face;
+    a.areas.push_back(
+        {k, faces, first_face, {left, -64, 0}, {left + 128, 64, 64}, {left + 64, 0, 0}});
+    int32_t contents = 0;
+    for (const int32_t p : portals) contents |= p == k ? sv::kQ3AasViewPortal : 0;
+    a.settings.push_back({contents, sv::kQ3AasGrounded, sv::kQ3AasPresenceStand, 1, k - 1,
+                          static_cast<int32_t>(a.ways.size()) - first_way, first_way});
+    if (k < n) a.nodes.push_back({k - 1, {k + 1 < n ? k + 1 : -n, -k}});
+  }
+  a.clusters = {{}, {n, n, 0, 0}};
   return a;
 }
 
@@ -233,6 +277,58 @@ TEST(a_bot_on_the_floor_walks_across_to_a_goal_in_the_other_room) {
             std::to_string(h.dir.x) + " " + std::to_string(h.speed));
   // Without a goal there is nowhere to go.
   CHECK(sv::q3_bot_move_to_goal(lib, ms, nullptr, sv::q3tfl::kDefault).failure);
+}
+
+// The hook's way (bot_grapple): walked to looking at its end, the hook thrown once aimed, held
+// while it pulls, let go when the pull brings the bot no nearer; never taken unless allowed.
+TEST(a_bot_rides_the_grappling_hooks_way_only_when_allowed) {
+  sv::Q3Aas a = two_rooms();
+  a.ways[1].kind = static_cast<int32_t>(sv::Q3Travel::grapple);
+  a.ways[1].start = {-100, 0, 24};
+  a.ways[1].end = {-8, 0, 24};
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings());
+  CHECK(lib.grapple_weapon == 10 && lib.missile_kind == 3);
+  sv::Q3BotMoveState ms;
+  sv::Q3BotGoal goal;
+  goal.origin = {64, 0, 24};
+  goal.area = 2;
+  float clock = 1;
+  sv::Q3BotHands& h = lib.hands[0];
+  const auto frame = [&](sh::Vec3f at, sh::Vec3f view, int32_t flags, int32_t allowed) {
+    clock += 0.1f;
+    sv::q3_bot_start_frame(lib, clock);
+    sv::q3_bot_hands_reset(h);
+    sv::Q3BotMoveInit init;
+    init.origin = at;
+    init.view = view;
+    init.think_time = 0.1f;
+    init.flags = sv::q3mfl::kOnGround | flags;
+    sv::q3_bot_move_begin(ms, init);
+    return sv::q3_bot_move_to_goal(lib, ms, &goal, allowed);
+  };
+  // Not allowed: no way across.
+  CHECK(frame({-120, 0, 24}, {}, 0, sv::q3tfl::kDefault).failure);
+  constexpr int32_t kHook = sv::q3tfl::kDefault | sv::q3tfl::kGrapple;
+  // Away from the start: walks there looking at the end, the hook in hand, no throw yet.
+  sv::Q3BotMoveResult r = frame({-120, 0, 24}, {}, 0, kHook);
+  CHECK(!r.failure && ms.last_way == 1);
+  CHECK((r.flags & sv::q3mr::kMovementView) && (r.flags & sv::q3mr::kMovementWeapon));
+  CHECK(r.weapon == 10 && h.dir.x > 0.99f && (h.actions & sv::q3act::kAttack) == 0);
+  // At the start but looking elsewhere: it turns first.
+  r = frame({-100, 0, 24}, {0, 90, 0}, 0, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) == 0 && !(ms.flags & sv::q3mfl::kActiveGrapple));
+  // Aimed: thrown.
+  r = frame({-100, 0, 24}, r.view, 0, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) != 0 && (ms.flags & sv::q3mfl::kActiveGrapple));
+  // Pulled along: fire held.
+  frame({-40, 0, 24}, r.view, sv::q3mfl::kGrapplePull, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) != 0 && ms.grapple_distance == 32);
+  frame({-20, 0, 24}, r.view, sv::q3mfl::kGrapplePull, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) != 0);
+  // Close to the end and no closer: let go, the way done.
+  frame({-20, 0, 24}, r.view, sv::q3mfl::kGrapplePull, kHook);
+  CHECK((h.actions & sv::q3act::kAttack) == 0 && !(ms.flags & sv::q3mfl::kActiveGrapple));
+  CHECK((ms.flags & sv::q3mfl::kGrappleReset) != 0);
 }
 
 TEST(the_bot_librarys_settings_start_as_shipped_and_take_any_name) {
@@ -439,4 +535,24 @@ TEST(a_bot_chooses_the_item_it_wants_most_for_the_way_and_avoids_what_it_took) {
     lib.time += 0.1f;
   }
   CHECK(sv::q3_bot_goal_seen_gone(lib, 0, {-64, 0, 50}, goal));
+}
+
+// Detour spots: portal areas on the way, touching ones one patch with its spot nearest the middle;
+// an area that is no portal is none.
+TEST(a_detour_spot_is_a_patch_of_portal_areas_on_the_way) {
+  const sv::Q3Aas a = row_of_rooms(6, {2, 4, 5});
+  sv::Q3AasRoutes routes = sv::q3_aas_routes(a);
+  const sh::Vec3f start{64, 0, 0};
+  const std::vector<sv::Q3Detour> spots =
+      sv::q3_aas_detours(routes, start, 1, 6, sv::q3tfl::kDefault, 32);
+  std::string got;
+  for (const sv::Q3Detour& d : spots)
+    got += std::to_string(d.area) + ":" + std::to_string(d.out) + "/" + std::to_string(d.on) + "/" +
+           std::to_string(d.added) + " ";
+  CHECK_MSG(spots.size() == 2, got);
+  // Area 2 alone; areas 4 and 5 touch: one patch, its spot the first of the two nearest its middle.
+  CHECK(spots.size() == 2 && spots[0].area == 2 && spots[1].area == 4);
+  CHECK(spots.size() == 2 && spots[1].out > 0 && spots[1].on > 0);
+  CHECK(sv::q3_aas_detours(routes, start, 1, 6, sv::q3tfl::kDefault, 1).size() <= 1);
+  CHECK(sv::q3_aas_detours(routes, start, 0, 6, sv::q3tfl::kDefault, 32).empty());
 }

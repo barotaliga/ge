@@ -17,6 +17,8 @@
 // ge:keywords lab se-remix-ladder ladder climb remix-ladder classic-remix q2-map version-38
 // ge:skill shooter labs
 // ge:test tests/shooter_ladder_test.cpp
+// A build without the games it compares has no such lab (the three games' ladders; SE_GAMES).
+#if SE_BUILT_Q1 && SE_BUILT_Q2 && SE_BUILT_Q3
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -311,3 +313,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1 && SE_BUILT_Q2 && SE_BUILT_Q3

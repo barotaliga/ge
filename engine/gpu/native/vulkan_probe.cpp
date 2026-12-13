@@ -217,6 +217,7 @@ std::string native_line(const NativeCaps& caps) {
   add(caps.share_memory, "share-memory");
   add(caps.share_semaphores, "share-semaphores");
   if (!caps.latency.empty()) s += " latency-marks=" + caps.latency;
+  if (!caps.upscaler.empty()) s += " upscaler=" + caps.upscaler;
   return s;
 }
 

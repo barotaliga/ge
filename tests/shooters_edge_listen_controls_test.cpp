@@ -161,6 +161,44 @@ TEST(bind_defaults_brings_back_every_key_a_saved_unbindall_took) {
   CHECK(con.binds().get(ge::console::BindMode::game, "`") == "toggleconsole");
 }
 
+// With held parts (Quake III Arena's keys), a key counts the share of the read's time it was held:
+// a tap shorter than a frame moves by its length, and two keys on one button let go only together.
+TEST(held_parts_move_a_short_tap_by_its_length) {
+  ge::console::Console con;
+  cl::ControlSettings c;
+  cl::add_cvars(con, c);
+  cl::default_binds(con);
+  c.held_parts = true;
+  constexpr int64_t kMs = 1'000'000, t0 = 1'000 * kMs;
+  ge::input::InputState in;
+  cl::button_moves(c, t0);  // the first read: the clock starts
+  con.key("w", true, ge::console::BindMode::game, t0 + 4 * kMs);
+  con.key("w", false, ge::console::BindMode::game, t0 + 6 * kMs);
+  con.run();
+  const sh::Moves tap = cl::button_moves(c, t0 + 16 * kMs);
+  CHECK(tap.forward && tap.part.forward == 0.125f);
+  CHECK(cl::read_controls(tap, in, c).forward == 100);  // 2 ms of 16 at 800
+  CHECK(!cl::button_moves(c, t0 + 32 * kMs).forward);   // gone by the next read
+  // Two keys on +forward: one let go mid-frame, the other still down, so the button stays down.
+  con.execute("bind up +forward");
+  con.key("w", true, ge::console::BindMode::game, t0 + 33 * kMs);
+  con.key("up", true, ge::console::BindMode::game, t0 + 34 * kMs);
+  con.key("w", false, ge::console::BindMode::game, t0 + 40 * kMs);
+  con.run();
+  const sh::Moves both = cl::button_moves(c, t0 + 48 * kMs);
+  CHECK(both.forward && both.part.forward == 0.9375f);  // held from 33 to 48 of 32..48
+  con.key("up", false, ge::console::BindMode::game, t0 + 52 * kMs);
+  con.run();
+  CHECK(cl::button_moves(c, t0 + 64 * kMs).part.forward == 0.25f);
+  // Off (every other game's keys), a key held at the read moves whole.
+  c.held_parts = false;
+  con.key("w", true, ge::console::BindMode::game, t0 + 70 * kMs);
+  con.run();
+  CHECK(cl::read_controls(cl::button_moves(c, t0 + 72 * kMs), in, c).forward == 800);
+  con.key("w", false);
+  con.run();
+}
+
 TEST(the_binds_buttons_make_the_command_always_run_and_sidestep) {
   ge::console::Console con;
   cl::ControlSettings c;

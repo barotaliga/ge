@@ -300,11 +300,24 @@ void make_modern_late(ge::gpu::Device& d, WorldDraw& f) {
   const bool in_load = d.loading;
   if (!in_load) ge::gpu::begin_load(d);
   create_modern(d, f);
+  gr::create_sky_faces(d, f.skypass);  // the stars and moons the classic load left out
   if (f.has_map) create_modern_map(d, f);
   f.pipelines.finish(d);  // a pipeline that fails is said by the set
   if (!in_load) ge::gpu::end_load(d);
   f.modern_later = false;
   make_targets(d, f);
+}
+
+// The fireballs' march a classic load left unmade, made for the first frame that draws one.
+void make_explosions_late(ge::gpu::Device& d, WorldDraw& f) {
+  GE_ZONE("load.explosions");
+  const bool in_load = d.loading;
+  if (!in_load) ge::gpu::begin_load(d);
+  gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
+  f.pipelines.finish(d);  // a pipeline that fails is said by the set
+  if (!in_load) ge::gpu::end_load(d);
+  f.explosions_later = false;
+  gr::bind_explosion_targets(d, f.explosions, f.targets);
 }
 
 void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
@@ -500,7 +513,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       o.software_brightest = light->light_brightest;
       // The modern look's light at the level the game's own renderer showed it: a style's normal
       // level there against Quake's (Quake II's is half again as bright).
-      o.painted_gain *= light->light_step / double{ba::Options{}.software_step};
+      o.painted_gain *= light->light_step / static_cast<double>(ba::Options{}.software_step);
       o.wave_clock = f.wave_clock;
       o.gl_gamma = light->gl_gamma;  // the 3D-card renderer's look (vid_ref gl)
       o.gl_light_gain = light->gl_light_gain;
@@ -766,7 +779,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // read it, so a frame with either waits for it (the same texels whenever it is filled).
     if (!f.skypass.cloud.filled && (p == 1 || !f.lit_puffs.empty() || !f.lit_flames.empty()))
       gr::fill_cloud_noise(f.skypass.cloud, true);
-    gr::prepare_explosions(d, f.explosions, f.lit_puffs, view, f.w, f.h, f.lit_flames);
+    if (f.explosions_later && (p == 1 || !f.lit_puffs.empty() || !f.lit_flames.empty()))
+      make_explosions_late(d, f);
+    // Unmade, nothing is staged: the pass below opens and closes with no draw.
+    if (!f.explosions_later)
+      gr::prepare_explosions(d, f.explosions, f.lit_puffs, view, f.w, f.h, f.lit_flames);
     f.beam_draws.clear();
     for (const HeldBeam& b : fx.beams) {
       if (f.beam_draws.size() >= f.beam_shapes.size()) break;
