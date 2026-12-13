@@ -348,6 +348,8 @@ TEST(the_games_mouse_sound_console_and_graph_names_set_ours) {
   client::add_q3_cvars(c, values, b);
   // Its acceleration read its own way: the counts over the frame's whole milliseconds.
   CHECK(controls.mouse.rule == ge::shooter::AccelRule::per_whole_ms);
+  // Its keys count the share of the frame they were held (a tap moves by its length).
+  CHECK(controls.held_parts);
   CHECK(notify == 3);  // a line at the top stays its three seconds
   c.execute("seta cl_mouseAccel 0.25; seta s_initsound 0; seta con_notifytime 6\n");
   CHECK(controls.mouse.accel == 0.25 && sound == 0 && notify == 6);
