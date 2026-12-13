@@ -480,6 +480,22 @@ Mac's delete key) to delete after asking, O (or a click on the footer's SHOW IN 
 EXPLORER on Windows, FILES on Linux) to show the picture selected in its folder, ESC back; an
 empty folder offers O OPEN IN FINDER (`tests/capture_gallery_test.cpp`). Fall Line's pause card is where its page goes, the same gallery under it.
 
+### The gallery's page (M106h1c)
+
+`capture/gallery_page.hpp`'s `ScreenshotGallery` draws the gallery as a menu page in the engine's modern
+look, so a game's menu opens it with no drawing of its own: one `draw(out, gallery, style)` a frame
+over the whole frame, with the words, fonts and colours of the game's `ui::MenuStyle`. Sizes follow
+the frame on a 720-px reference (`s` = the short side / 720; margins 48 `s`, 24 in portrait; text
+never below three quarters). It shows SCREENSHOTS with the count (or the viewer's place) beside or
+under it, the grid of thumbnails (cells off `gallery_cells`, the grid told to the gallery so pages
+count right, the selected ringed in the bright accent), the viewer (the picture fitted, the
+thumbnail stretched until it loads), the delete question in a box over either, and an empty
+folder's words with the folder and an OPEN IN button. The footer has the keys, the SHOW IN button
+(the file manager's name from `reveal.hpp`; a lab pins it with `desktop`) and the selected file's
+facts. `hit_entry` and `hit_reveal` answer the pointer from the last frame; `problems` lists a
+question too wide for its box. Each grid place and the large picture keep one image at a fixed
+address, recopied only when the gallery's stamp moves.
+
 ## Broadcasting to a video service (M23e)
 
 The services a player streams to take RTMP: plain RTMP and RTMPS carry H.264 and AAC, and Enhanced

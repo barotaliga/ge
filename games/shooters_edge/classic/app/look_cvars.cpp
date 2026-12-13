@@ -219,6 +219,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                   "litres (the default); 2: four times that, far more than any body holds"},
        &picture.blood_gibs);
   bind(cv,
+       {.name = "v_ragdoll_gibs",
+        .flags = gc::kArchive,
+        .help = "With v_ragdoll on, a dead body shot or blasted again bursts into pieces once the "
+                "shots since its death have done a body's worth of damage. The pieces fly by the "
+                "blow that burst it: a nail barely tips them out, a rocket throws them across the "
+                "room; each bleeds and bounces as flesh does.",
+        .kind = gc::CvarKind::boolean,
+        .values = "0: a dead body shot only moves; 1: it bursts (the default)",
+        .related = "v_ragdoll"},
+       &picture.ragdoll_gibs);
+  bind(cv,
        {.name = "r_particles_scale",
         .flags = gc::kArchive,
         .help = "How large the specks the effects throw are: blood, sparks, where a shot or a "
