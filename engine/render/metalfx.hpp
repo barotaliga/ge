@@ -74,10 +74,10 @@ void encode_metalfx_inputs(gpu::Device& device, MetalFx& fx, const gpu::Pipeline
 // pixels, x right, y down: `taa_jitter`'s). False with `why` when the side path fails; the
 // output then holds the last frame.
 bool run_metalfx(gpu::Device& device, MetalFx& fx, const double jitter_px[2], std::string* why);
-// What MetalFX is given as the jitter, per axis, times `taa_jitter`'s: MetalFX reads where the
-// colour's samples sit in their pixels, and the projection's shift puts them the other way. Held
-// by a Mac test that scales a jittered pattern each way and keeps the sharper.
-inline constexpr double kMetalFxJitterSign = -1.0;
+// What MetalFX is given as the jitter, per axis, times `taa_jitter`'s: the projection's shift
+// itself, in render pixels, y down (measured on a Mac: a pattern finer than the render pixels is
+// rebuilt about 7 times closer with this sign than with the other, on both axes).
+inline constexpr double kMetalFxJitterSign = 1.0;
 // The scaled frame at the output size (RGBA16F, linear light): what the post pass reads.
 const wgpu::TextureView& metalfx_output(const MetalFx& fx);
 
