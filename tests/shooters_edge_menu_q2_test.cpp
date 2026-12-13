@@ -23,7 +23,6 @@
 #include "net/tcp_socket.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
-#include "shooters_edge/menu/carved_letters.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
@@ -31,11 +30,12 @@
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
-#include "shooters_edge/menu/plate_letters.hpp"
+#include "shooters_edge/q1/menu/q1_carved_letters.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q2/menu/q2_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
+#include "shooters_edge/q2/menu/q2_plate_letters.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -160,6 +160,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   sm::cut_plate_letters(&art);  // not the measured plates: nothing cut
   CHECK(art.letters.empty() && art.letters_lit.empty());
   sm::cut_plate_letters(&pack);
+  pack.pages = &sm::q2_classic_pages();  // its words on tags, as its menu stamps them
   // A to Z and a to z, both ends and the metal, plain and lit; every letter the tag's height with
   // a 4 px pad each side of its cell, a small letter three px narrower than its capital, a lit
   // letter as wide as its plain one.
@@ -225,7 +226,6 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   page.set_games({{.id = "q1", .install = "/a"}, {.id = "q2", .install = "/b"}});
   DrawList dl;
   dl.begin(1280, 720);
-  pack.pages = &sm::q2_classic_pages();  // Quake II's titles, as its menu stamps them
   page.draw_classic(dl, pack, 1280, 720, 0);
   int pieces = 0;
   for (const auto& c : dl.cmds())

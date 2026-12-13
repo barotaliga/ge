@@ -336,6 +336,29 @@ TEST(tab_completes_to_the_shared_part_and_keeps_the_list) {
   CHECK(v.input() == "/r_taa ");
 }
 
+// Right at the end of a typed line completes as Tab does; inside it, it moves the cursor.
+TEST(right_at_the_end_of_the_line_completes_like_tab) {
+  Console c;
+  ConsoleView v(c);
+  c.cvars().add({.name = "r_particles", .fallback = "1"});
+  c.cvars().add({.name = "r_particles_scale", .fallback = "1"});
+  c.cvars().add({.name = "r_taa", .fallback = "1"});
+  v.key(EditKey::right);  // an empty line: nothing
+  CHECK(v.input().empty() && v.selected() == -1);
+  v.type("/r_t");
+  v.key(EditKey::left);
+  v.key(EditKey::right);  // inside the line: the cursor moves, nothing completed
+  CHECK(v.input() == "/r_t" && v.cursor() == 4);
+  v.key(EditKey::right);  // at the end: the one match taken
+  CHECK(v.input() == "/r_taa ");
+  while (!v.input().empty()) v.key(EditKey::backspace);
+  v.type("/r_part");
+  v.key(EditKey::right);
+  CHECK(v.input() == "/r_particles" && v.suggestions().size() == 2);
+  v.key(EditKey::right);  // nothing more shared: into the list
+  CHECK(v.selected() == 0);
+}
+
 // Under a game's own Tab (list_mode) a selected row is still what Tab takes.
 TEST(tab_takes_the_selected_row_under_a_games_own_tab) {
   Console c;

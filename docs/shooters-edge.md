@@ -2070,7 +2070,7 @@ game's glyph sheet over its own console background (`menu/classic_console.hpp`, 
 `ui::sheet_font`), the HUD's words in the same sheet (`hud::hud_style(art)`), and DEMOS, JOIN A
 GAME and SELECT GAME are drawn in the game's letters under carved titles (`menu/classic_pages.hpp`;
 SELECT GAME's own row, DEMOS and the two games' names on it set by code in the strips' carved letters:
-`menu/carved_letters.hpp` cuts each letter it knows out of the strips into its own picture when the
+`q1/menu/q1_carved_letters.hpp` cuts each letter it knows out of the strips into its own picture when the
 pack loads, dropping any speck of a neighbour a letter's box caught, and a word is laid out from them
 on one 20 px line with a pixel between letters). Lab `se-attract` draws
 the menu, SELECT GAME, OPTIONS, the watched recording, the console, DEMOS and JOIN A GAME over a
@@ -2084,7 +2084,7 @@ down the left, a plate for each row, the lit plate and the spinning cursor on th
 Each page under it has its banner over the top. SELECT GAME and DEMOS have no plate of
 their own, so each is built from the other plates' letters cut out as see-through ink, the
 missing ones pieced from them, laid on a tag of the banners' dirty metal as wide as the word
-(`menu/plate_letters.hpp`, held to the plates' print). SELECT GAME's title and the two games'
+(`q2/menu/q2_plate_letters.hpp`, held to the plates' print). SELECT GAME's title and the two games'
 names on it are built the same way. The lobby and the scoreboard stay
 modern in Quake II until their pictures are read.
 
