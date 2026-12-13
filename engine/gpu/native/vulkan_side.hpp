@@ -19,6 +19,7 @@
 // ge:keywords storage-buffer push-constants make_buffer meshlet-draw
 // ge:keywords variable-rate-shading vrs shading-rate fragment-shading-rate
 // ge:keywords async-compute compute-queue compute_pipeline dispatch ticket read_buffer
+// ge:keywords native-presenter swapchain present headless-surface make_presenter
 // ge:skill gpu
 // ge:test tests/gpu_vulkan_side_test.cpp
 #pragma once
@@ -31,16 +32,50 @@
 
 #include "gpu/device.hpp"
 #include "gpu/native/native_caps.hpp"
+#include "platform/window.hpp"
 
 namespace ge::gpu {
 
 // What a side mesh pipeline's draws bind (VulkanSide::mesh_pipeline).
 struct SideMeshInputs {
   uint32_t storage_buffers = 0;  // at most 8
-  uint32_t push_bytes = 0;       // a multiple of 4, at most 128
+  uint32_t storage_images = 0;   // at most 4, a compute pipeline's only: rgba8, after the buffers
+  // Bit b set: buffer binding b is a uniform buffer (a WGSL `var<uniform>`), a compute pipeline's
+  // only; the rest are storage buffers.
+  uint32_t uniform_mask = 0;
+  uint32_t push_bytes = 0;  // a multiple of 4, at most 128
   // Variable rate shading (M105l), a mesh pipeline's only: 1 shades every pixel; 2 or 4 shades
   // once for a 2 by 2 or 4 by 4 block, where the GPU shades at a rate per draw (`caps().vrs_draw`).
   uint32_t shading_rate = 1;
+};
+
+// What an image is made for: drawn (and sampled by Dawn, also as sRGB), written by side
+// dispatches (storage usage; its views stay RGBA8, since no GPU stores to sRGB), or an HDR frame
+// (RGBA16F, linear: Dawn draws it, the presenter shows it; read back as raw half floats).
+enum class SideImageUse : uint8_t { draw, compute, hdr };
+
+// The colour a presenter's swap chain shows: 8-bit sRGB, or scRGB (RGBA16F in extended linear
+// sRGB: 1.0 is SDR white, more is brighter, on an HDR display).
+enum class PresentColour : uint8_t { sdr, scrgb };
+
+// What a presenter's swap chain came out as.
+struct PresentInfo {
+  uint32_t width = 0, height = 0;
+  uint32_t images = 0;  // in the swap chain
+  bool bgra = false;    // B8G8R8A8 (true) or R8G8B8A8 (false), both stored 8-bit unorm
+  bool vsync = true;    // FIFO; false: mailbox or immediate where the surface has one
+  PresentColour colour = PresentColour::sdr;  // scRGB only where asked and the window has it
+  bool reflex = false;  // NVIDIA Reflex (VK_NV_low_latency2) paces and marks its frames
+};
+
+// The moments of a frame the vendor's low-latency mode is told of (Reflex's markers), besides the
+// present's own, which `present` marks.
+enum class LatencyMark : uint8_t {
+  simulation_start,
+  simulation_end,
+  render_start,
+  render_end,
+  input_sample
 };
 
 class VulkanSide {
@@ -61,9 +96,11 @@ class VulkanSide {
   // and the driver has the semaphores Dawn signals on each submit that touches one.
   bool can_share(const Device& dawn) const;
 
-  // An RGBA8 image the side path draws and Dawn may import; its handle (0 is none).
+  // An RGBA8 image the side path draws (or its dispatches write, `use`) and Dawn may import; its
+  // handle (0 is none).
   using ImageId = uint32_t;
-  ImageId make_image(uint32_t width, uint32_t height, std::string* why);
+  ImageId make_image(uint32_t width, uint32_t height, std::string* why,
+                     SideImageUse use = SideImageUse::draw);
 
   // Fill the image with one colour (linear 0..1) and wait for it: the first pass a test can see.
   bool clear(ImageId image, const float rgba[4], std::string* why);
@@ -96,22 +133,31 @@ class VulkanSide {
   bool async_compute() const;
 
   // A compute pipeline from SPIR-V (entry `main`), its dispatches binding `inputs`: storage
-  // buffers at set 0, bindings 0.., and push constants. 0 with `why` where the driver refuses it.
+  // buffers at set 0, bindings 0.., then storage images (rgba8, the bindings after the buffers),
+  // and push constants. 0 with `why` where the driver refuses it.
+  // `entry` is the entry point's name in the SPIR-V (an engine WGSL pass compiled by Tint keeps
+  // its own, `ge_wgsl_spirv`).
   PipelineId compute_pipeline(std::span<const uint32_t> code, std::string* why,
-                              MeshInputs inputs = {});
+                              MeshInputs inputs = {}, const char* entry = "main");
 
   // `groups` workgroups of `pipeline` submitted over `buffers` with `push`, returned from before
-  // they end; the ticket (0 with `why` on a failure) is what `wait` blocks on. A buffer a
+  // they end; the ticket (0 with `why` on a failure) is what `wait` blocks on. A buffer or image a
   // dispatch writes is the dispatch's until its ticket is finished: no draw or read may use it.
+  // `images` are images made for compute (SideImageUse::compute) and held by the side path: a
+  // pass computed here, then shared with Dawn's frame.
   using Ticket = uint32_t;
   Ticket dispatch(PipelineId pipeline, const uint32_t groups[3], std::string* why,
-                  std::span<const BufferId> buffers = {}, std::span<const uint8_t> push = {});
+                  std::span<const BufferId> buffers = {}, std::span<const uint8_t> push = {},
+                  std::span<const ImageId> images = {});
   // Block until the dispatch has ended (at once if it already has, or was waited on before).
   bool finish(Ticket ticket, std::string* why);
 
   // A buffer's bytes read back (host memory, so no copy on the GPU): a test's check, or the
   // CPU's half of work computed on the side.
   bool read_buffer(BufferId buffer, std::vector<uint8_t>* bytes, std::string* why);
+  // `bytes` written over the start of a buffer (host memory): a pass's parameters for its next
+  // dispatch. Not while a dispatch that reads it is in flight.
+  bool write_buffer(BufferId buffer, std::span<const uint8_t> bytes, std::string* why);
 
   // The image's pixels read back on the side path itself (RGBA8, row after row): a test's check
   // that the native half drew what it was told, before any sharing.
@@ -126,6 +172,37 @@ class VulkanSide {
   // half of the exchange: Dawn's end-of-access fences become semaphores the side path's next
   // submit on the image waits on; a fence it cannot import is waited out on Dawn's queue instead.
   bool give_back(ImageId image, Device& dawn, std::string* why);
+
+  // THE NATIVE PRESENTER (M105m): a swap chain of the side device's own, shown in the game's
+  // window instead of Dawn's, so the features that need the moment a frame is presented (the
+  // vendors' latency marks, frame generation, HDR on Vulkan) have it. A frame Dawn drew reaches it
+  // as a side image (the shared image's exchange, `give_back`); `present` copies it into the
+  // swap chain's next image (scaled where the sizes differ) and queues it.
+  using PresenterId = uint32_t;
+  // Whether the driver has surfaces and swap chains for the side device.
+  bool can_present() const;
+  // A swap chain on the window (an X11 or Wayland one; `Kind::none` presents to no window, a
+  // headless surface, for tests and the container), `width` by `height` where the surface lets
+  // the size be chosen (the window's own size otherwise). 0 with `why` in a player's words when
+  // it cannot.
+  // With `hdr`, a window that offers scRGB (VK_EXT_swapchain_colorspace's extended linear sRGB in
+  // RGBA16F) gets it, for HDR images (SideImageUse::hdr) shown unclamped; any other window gets
+  // the 8-bit one, and `presenter_info` says which.
+  // With `low_latency`, a driver with NVIDIA Reflex (VK_NV_low_latency2 and present ids) paces
+  // the frames: `latency_sleep` before input, `latency_mark` at each moment, the present marked.
+  PresenterId make_presenter(const platform::NativeWindow& window, uint32_t width, uint32_t height,
+                             bool vsync, std::string* why, bool hdr = false,
+                             bool low_latency = false);
+  // REFLEX. Wait until the driver says the next frame should start (call it before reading the
+  // player's input); at once on a presenter without Reflex. False with `why` on a lost device.
+  bool latency_sleep(PresenterId presenter, std::string* why);
+  // Tell the driver a frame's moment came; nothing on a presenter without Reflex.
+  void latency_mark(PresenterId presenter, LatencyMark mark);
+  const PresentInfo* presenter_info(PresenterId presenter) const;
+  // `image` shown: copied into the swap chain's next image and queued for presenting. With
+  // `shown`, the swap chain image's pixels as presented, in RGBA order (a test's check).
+  bool present(PresenterId presenter, ImageId image, std::string* why,
+               std::vector<uint8_t>* shown = nullptr);
 
   struct Impl;
 

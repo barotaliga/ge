@@ -197,7 +197,7 @@ bool VirtualTexture::create(gpu::Device& device, const VirtualTextureDesc& desc,
   slots_.clear();
   const std::string read_label = name + ".feedback.read";
   for (int i = 0; i < kFeedbackSlots; ++i) {
-    auto s = std::make_unique<Slot>();
+    auto s = std::make_shared<Slot>();
     bd.label = read_label.c_str();
     bd.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
     s->buffer = device.device.CreateBuffer(&bd);
@@ -216,7 +216,7 @@ bool VirtualTexture::create(gpu::Device& device, const VirtualTextureDesc& desc,
   td.label = atlas_label.c_str();
   td.size = {desc.atlas_tiles_x * lay_.tile, desc.atlas_tiles_y * lay_.tile, 1};
   td.mipLevelCount = 1;
-  td.format = wgpu::TextureFormat::RGBA8Unorm;
+  td.format = desc.srgb ? wgpu::TextureFormat::RGBA8UnormSrgb : wgpu::TextureFormat::RGBA8Unorm;
   atlas_ = device.device.CreateTexture(&td);
 
   wgpu::SamplerDescriptor sd{};
@@ -284,8 +284,7 @@ void VirtualTexture::end(gpu::Device&, wgpu::CommandEncoder& encoder) {
 }
 
 void VirtualTexture::after_submit(gpu::Device&) {
-  for (auto& sp : slots_) {
-    Slot* s = sp.get();
+  for (const std::shared_ptr<Slot>& s : slots_) {
     if (s->state != 1) continue;
     s->state = 2;
     s->future = s->buffer.MapAsync(wgpu::MapMode::Read, 0, feedback_bytes_,

@@ -31,6 +31,11 @@ struct Image {
   uint32_t width = 0;
   uint32_t height = 0;
   std::vector<uint8_t> rgba;
+  // An HDR surface's read-back (RGBA16Float, encoded to sRGB in `rgba` clamped at SDR white):
+  // its brightest colour channel over SDR white, and the share of pixels with any channel above
+  // it; 0 for an SDR target. What proves highlights go past white while the 2D layer stays at it.
+  float peak = 0;
+  float above_white = 0;
 };
 
 struct Target {
