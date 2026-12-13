@@ -63,7 +63,7 @@ constexpr size_t remix_rows(size_t per, bool q1_q2, bool q1_q3, bool q2_q3) {
   return per * ((q1_q2 ? 1 : 0) + (q1_q3 ? 1 : 0) + (q2_q3 ? 1 : 0));
 }
 
-#if SE_REMIX_Q1_Q2
+#if SE_BUILT_Q2
 
 // A slot of the classic rules holding Quake II's weapon `id` whole: the rules fire it by Quake II's
 // own hand and shots (shooters_edge/q2/defs/q2_arms.hpp: its frames, refire, damage, spreads,
@@ -97,6 +97,10 @@ constexpr WeaponRow q2_worn(int32_t slot, ge::classic::Q2ArmId id, Ammo ammo, st
           pickup,     pickup_ammo,
           most,       kQ2Lift};
 }
+
+#endif  // SE_BUILT_Q2: Quake II's weapons worn by the other games' rules
+
+#if SE_REMIX_Q1_Q2
 
 // Quake's eight slots as Quake II's weapons, whole: the axe's slot the blaster, the nailguns the
 // machinegun and chaingun (on nails, standing for bullets), the lightning gun the railgun (on

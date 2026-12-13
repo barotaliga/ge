@@ -214,9 +214,8 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
     bool deathmatch = true;  // a server that says otherwise climbs the machinegun
     for (const auto& [key, value] : read.serverinfo)
       if (key == "deathmatch") deathmatch = value != "0";
-    const ge::classic::Q2Kick k =
-        arms_kick_step(e.arms_kick, model, frame, clock_s, forward, deathmatch,
-                       static_cast<uint32_t>(read.player + 1));
+    const ArmsKickAt k = arms_kick_step(e.arms_kick, model, frame, clock_s, forward, deathmatch,
+                                        static_cast<uint32_t>(read.player + 1));
     const ge::camera::Vec3 o = engine_point({0, 0, 0}),
                            d = engine_point({k.origin[0], k.origin[1], k.origin[2]});
     pose.eye = {pose.eye.x + d.x - o.x, pose.eye.y + d.y - o.y, pose.eye.z + d.z - o.z};

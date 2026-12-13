@@ -488,25 +488,13 @@ fn repainted(c: vec3f) -> vec3f {
 }
 
 // A texel of the texture atlas at mip `k` (`p` its place in that mip's texels). Under `vt`
-// (r_virtual_textures, atlas_pages.hpp) the atlas is streamed: the page's entry in the table
-// names the tile that holds it, or its nearest coarser page while it is not in; the page is marked
-// as read for the stream; the tile's texels are the sRGB bytes, so made linear here (the whole
-// atlas's texture is sRGB and the hardware does it).
+// (r_virtual_textures, atlas_pages.hpp) the atlas is streamed: the virtual texture's own texel
+// read (render/wgsl/virtual_texture.wgsl's vt_texel) finds the tile holding its page, or its
+// nearest coarser page while it is not in, and marks the page as read; its atlas is sRGB
+// (atlas_pages_desc), so the texel comes back linear as the whole atlas's does.
 #if vt
 fn atlas_texel(p: vec2i, k: i32) -> vec4f {
-  let mip = u32(k);
-  let size = u32(vt.page);
-  let pages = vec2u(vt_at(vt.pages_x, mip), vt_at(vt.pages_y, mip));
-  let q = vec2u(max(p, vec2i(0)));
-  let pg = min(q / size, pages - 1u);
-  let bit = vt_at(vt.bits_at, mip) + pg.y * pages.x + pg.x;
-  atomicOr(&vt_feedback[bit >> 5u], 1u << (bit & 31u));
-  let e = textureLoad(vt_table, vec2i(pg), i32(mip)).r;
-  let held = q >> vec2u(((e >> 20u) & 31u) - mip);
-  let tile = vec2u(e & 1023u, (e >> 10u) & 1023u);
-  let at = tile * u32(vt.tile) + u32(vt.border) + held % vec2u(size);
-  let c = textureLoad(vt_atlas, vec2i(at), 0);
-  return vec4f(srgb_to_linear(c.rgb), c.a);
+  return vt_texel(vec2u(max(p, vec2i(0))), u32(k));
 }
 #else
 fn atlas_texel(p: vec2i, k: i32) -> vec4f {

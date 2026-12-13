@@ -4,6 +4,8 @@
 // ge:keywords cr_awards remix-medals draw_remix_medal read_medal_pictures
 // ge:skill shooter ui
 // ge:test tests/shooters_edge_remix_voice_test.cpp
+#include "shooters_edge/profiles/built_games.hpp"
+#if SE_BUILT_Q3  // the medals are Quake III Arena's: none in a build without it
 #include "shooters_edge/client/remix_medals.hpp"
 
 #include <optional>
@@ -77,3 +79,4 @@ void draw_remix_medal(ge::ui::DrawList& dl, int w, int h, const RemixMedals& m) 
 }
 
 }  // namespace shooters_edge::client
+#endif  // SE_BUILT_Q3

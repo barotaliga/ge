@@ -55,6 +55,7 @@
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "prof/zones.hpp"
+#include "render/bakes.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
@@ -473,6 +474,9 @@ cl::PriceRun price_run(const std::string& name, const Played& p) {
 }
 
 void run(gl::Lab& lab) {
+  // As the window does at its start (client/main.cpp): the renderer's CPU tables baked on their
+  // own thread, so the level's load is timed as a player meets it.
+  ge::render::start_bakes();
   const auto size = lab.arg_nums("size");
   const uint32_t w = size.size() > 0 ? static_cast<uint32_t>(size[0]) : 960;
   const uint32_t h = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 540;
