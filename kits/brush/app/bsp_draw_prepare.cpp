@@ -559,7 +559,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         d, view, o, o.cull ? std::span<const uint8_t>(d.cull.seen) : std::span<const uint8_t>{});
     if (lo < hi)
       device.queue.WriteBuffer(d.soft_mips, uint64_t(lo) * 4, d.soft_mip_words.data() + lo,
-                               uint64_t(hi - lo) * 4);
+                               size_t(hi - lo) * 4);
   }
   for (int k = 0; k < kLightStyles; ++k)
     d.staged.styles[k] =
