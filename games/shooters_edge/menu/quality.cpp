@@ -71,6 +71,8 @@ constexpr PresetRow kRows[] = {
     {"r_models_upscale",          "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_models_smooth",          "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_viewmodel_light",         "0      1      1      1      1      1      1      1      1      1      1"},
+    // The weapon switch as the games first made it: at once, no put away and raise.
+    {"r_viewmodel_switch",        "0      0.2    0.2    0.2    0.2    0.2    0.2    0.2    0.2    0.2    0.2"},
     {"r_rebake",          "0      1      1      1      1      1      1      1      1      1      1"},
     // The maps' coloured light (.lit files): a later engine's, none in the games as first made.
     {"r_loadlit",         "0      1      1      1      1      1      1      1      1      1      1"},

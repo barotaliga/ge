@@ -591,6 +591,15 @@ inline constexpr HeldFrames kHeldFrames[] = {
 };
 #endif
 
+// The last frame of the idle run that starts at `f.rest` (the weapon's fidgets at rest).
+constexpr int held_idle_last(const HeldFrames& f) {
+#if SE_BUILT_Q2
+  return ge::classic::q2_arm(f.arm).frames.last_idle;
+#else
+  return f.rest;
+#endif
+}
+
 // The frames of the view model `model`, or null when its first frame is its rest and the rest its
 // shot (Quake's own, and every one in a build without Quake II).
 constexpr const HeldFrames* held_frames(std::string_view model) {

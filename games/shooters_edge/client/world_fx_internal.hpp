@@ -38,6 +38,9 @@ namespace shooters_edge::client {
 
 namespace fx = shooters_edge::effects;
 
+// The frame's own shots begun (own_shots.hpp): the gun's shift off FxState::held along the eye's
+// axes, in map units; none without a local player or settings.
+void begin_own_shots(const FxScene& l, FxState& s);
 // step_fx's stages, in the order it runs them (world_fx.cpp's step_fx).
 void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed& self,
                     bool has_self, std::vector<Missile>& missiles);

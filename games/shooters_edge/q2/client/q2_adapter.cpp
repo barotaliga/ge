@@ -313,6 +313,14 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
       std::swap(h.frames[0], h.frames[idle]);
       ge::viewmodel::find_muzzle(h);  // reads the first frame
       std::swap(h.frames[0], h.frames[idle]);
+      // Its idle run (the weapon's fidgets at rest), held on its first frame under
+      // r_viewmodel_idle 0 (view/hand.hpp's hold_idle).
+      const int last = server::kSqWeapons[w].last_idle;
+      if (last > static_cast<int>(idle) && static_cast<size_t>(last) < h.frames.size())
+        h.clips.push_back({.name = "idle",
+                           .first = static_cast<int>(idle),
+                           .count = last - static_cast<int>(idle) + 1,
+                           .fps = 10});  // the rules step ten frames a second
     }
     out.push_back(std::move(h));
   }

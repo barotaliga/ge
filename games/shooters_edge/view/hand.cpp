@@ -9,9 +9,11 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "core/quat.hpp"
 
 namespace shooters_edge::view {
 
@@ -95,9 +97,9 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
   c.bind({.name = "r_viewmodel_sway",
           .fallback = "1",
           .flags = con::kArchive,
-          .help = "How much the held weapon sways, swings with your stride and breathes, a share "
-                  "of the game's. The modern look's: in the classic look the weapon moves as the "
-                  "game first moved it.",
+          .help = "How much the held weapon sways and swings with your stride, a share of the "
+                  "game's, in either look: Quake's push with the stride, Quake II's lag behind a "
+                  "turn, Quake III Arena's swing. The modern look's breath too.",
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 2,
@@ -106,7 +108,9 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
   c.bind({.name = "r_viewmodel_idle",
           .fallback = "1",
           .flags = con::kArchive,
-          .help = "How much the held weapon breathes at rest, a share of the game's.",
+          .help = "How much the held weapon moves at rest, a share of the game's: the modern "
+                  "look's breath, and in either look Quake III Arena's drift; at 0 Quake II's "
+                  "weapons stop fidgeting at rest too.",
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 3,
@@ -221,6 +225,49 @@ double gun_fov_y(const ViewSettings& s) {
   return s.fov_deg > 0 ? ge::camera::fov_y_of(s.fov_deg * ge::core::kPi / 180, 4.0 / 3.0) : 0.0;
 }
 
+}  // namespace
+
+double gun_lens_k(const ViewSettings& s, double view_fov_y) {
+  const double gun = gun_fov_y(s);
+  if (!(gun > 0) || !(view_fov_y > 0)) return 1.0;
+  return ge::core::libm::tan(view_fov_y * 0.5) / ge::core::libm::tan(gun * 0.5);
+}
+
+void gun_shift_units(const ViewSettings& s, double lens_k, double out[3]) {
+  const int side = gun_side(s);
+  const bool shown = s.draw && side != 0;
+  out[0] = shown ? s.gun_units[0] * lens_k * side : 0.0;
+  out[1] = shown ? s.gun_units[1] * lens_k : 0.0;
+  out[2] = shown ? s.gun_units[2] : 0.0;
+}
+
+double eye_drop(const vm::HeldModel& m, const vm::PlaceRow& row, double fov_y) {
+  if (m.frames.empty() || !(fov_y > 0)) return row.lower_m;
+  const size_t rest = static_cast<size_t>(std::clamp(m.rest, 0, int(m.frames.size()) - 1));
+  const std::vector<float>& pos = m.frames[rest].positions;
+  const double below = ge::core::libm::tan(fov_y * 0.5);
+  const ge::core::Quat tip = ge::core::from_euler(0, -row.lower_pitch, 0);
+  double need = row.lower_m;
+  for (size_t i = 0; i + 2 < pos.size(); i += 3) {
+    const ge::core::Vec3 v = ge::core::rotate(tip, ge::core::Vec3{pos[i], pos[i + 1], pos[i + 2] * row.depth});
+    const double y = v.y + row.offset_m[1], z = v.z + row.offset_m[2];
+    if (z <= 0) continue;  // behind the eye: never in the picture
+    need = std::max(need, y + z * below + kEyeDropMarginM);
+  }
+  return need;
+}
+
+void hold_idle(const vm::HeldModel& m, const ViewSettings& s, HandFrame& f) {
+  if (s.idle > 0) return;
+  const int clip = vm::find_held_clip(m, "idle", 0);
+  if (clip < 0) return;
+  const vm::HeldClip& c = m.clips[static_cast<size_t>(clip)];
+  for (int* frame : {&f.frame_a, &f.frame_b})
+    if (*frame > c.first && *frame < c.first + c.count) *frame = c.first;
+}
+
+namespace {
+
 // The lens and Quake's depth over a row.
 void lens_and_depth(vm::PlaceRow& r, const ViewSettings& s) {
   r.depth = 0.5 + std::clamp(s.size, 0.0, 1.0) / 2;
@@ -308,6 +355,12 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   const WeaponLook& look =
       in.q2 ? q2_weapon_look(static_cast<int>(hand.held)) : weapon_look(hand.held);
   vm::PlaceRow row = hand.at_eye ? eye_row(s) : held_row(look, s);
+  // Put away, a weapon at the eye goes all the way out of the picture, the tip of a tall one (the
+  // axe) too, so a switch never shows it blink out at the edge.
+  if (hand.at_eye && static_cast<size_t>(hand.held) < models.size() &&
+      (hand.place.lowered > 0 || hand.held != hand.wanted || in.dead))
+    row.lower_m = eye_drop(models[static_cast<size_t>(hand.held)], row,
+                           row.fov_y > 0 ? row.fov_y : view.fov_y);
   if (in.game_sway) row.sway_max = row.sway_shift = row.bob_side = 0;  // the game's sway alone
   const bool classic = s.classic && hand.at_eye;
   if (classic) {  // the classic look's motion: the look followed at once, the bob alone on top
@@ -326,6 +379,13 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
                    (hand.rushed ? ge::core::num::max(s.switch_fire, 1.0) : 1.0);
   if (row.switch_s <= 0) hand.place.lowered = down ? 1.0 : 0.0;  // at once: no frame between
   vm::PlaceInput pin = in.place;
+  // The game's own sway (Quake II's, v_stride_gun's) and the stride's push on a weapon at the eye
+  // are r_viewmodel_sway's share in either look: 1 (the default) as the game moves it, 0 still.
+  for (int k = 0; k < 3; ++k) {
+    pin.game_turn[k] *= s.sway;
+    pin.game_shift_m[k] *= s.sway;
+  }
+  pin.bob_m *= s.sway;
   // The stride's bob moves a weapon authored at the eye (the classic push forward); the built
   // set's own row keeps its grip still until its bob is tuned against the stride.
   if (!hand.at_eye) pin.bob_m = 0;
@@ -447,6 +507,7 @@ void aim_hand(const Hand& hand, const ViewSettings& s, std::span<const vm::HeldM
               const ge::camera::Pose& view, HandFrame& f) {
   if (static_cast<size_t>(hand.held) >= models.size()) return;
   const vm::HeldModel& m = models[static_cast<size_t>(hand.held)];
+  hold_idle(m, s, f);
   const double fov_y = gun_fov_y(s);
   vm::muzzle_to_world(m, f.frame_a, f.frame_b, f.frame_t, f.placement, fov_y, view, f.muzzle_at,
                       f.muzzle_dir, f.muzzle_up, hand.barrel);

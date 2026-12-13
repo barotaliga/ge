@@ -455,6 +455,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   const double fx_dt =  // the demo's own clock: it stands while the demo is held
       cl::playback_fx_step(playback, !drawn_remote && bench.paced && !tv_watch.on, wall);
   const double fx_t = playback.fx_t;
+  // His own shots from the gun he moved, while the view is his eyes (own_shots.hpp).
+  bench_fx_state.held =
+      (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0 ? nullptr
+                                                                                : &view_settings;
   cl::demo_fx_step(ds, bench_demo_fx, bench_map.get(), view, bench_fx_state, fx_t, fx_dt, bench_fx);
   bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
   // See-through liquids on a joined server where its `watervis` allows; a demo always may.

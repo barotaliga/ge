@@ -119,6 +119,12 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
                          .first = own->fire_first,
                          .count = own->fire_last - own->fire_first + 1,
                          .fps = 1.0 / ge::classic::kFrameSeconds});
+      // Its idle run, held on its first frame under r_viewmodel_idle 0 (view/hand.hpp).
+      if (const int last = pf::held_idle_last(*own); last > own->rest)
+        h.clips.push_back({.name = "idle",
+                           .first = own->rest,
+                           .count = last - own->rest + 1,
+                           .fps = 1.0 / ge::classic::kFrameSeconds});
     }
     for (int k = 0; k < takes && firing > 0 && !whole; ++k)
       h.clips.push_back(

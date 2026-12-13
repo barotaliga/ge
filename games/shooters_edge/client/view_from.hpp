@@ -43,6 +43,10 @@ void add_view_from(ge::console::Console& con, ViewFrom& v);
 // the one `viewfrom` prints.
 void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place);
 
+// True when `text` names a place (X Y Z HEADING PITCH: metres, y up, and degrees), put in `view`
+// when it is not null. A value that does not (`r_viewfrom 1`) is told off once, as it is set.
+bool view_from_place(const std::string& text, ge::render::FrameView* view);
+
 // The line `viewfrom` prints for `view` on `place`.
 std::string view_from_line(const ge::render::FrameView& view, const std::string& place);
 

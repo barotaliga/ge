@@ -27,6 +27,13 @@ void add_view_from(ge::console::Console& con, ViewFrom& v) {
                               "(y up) and degrees, the place a picture is taken from",
                     .related = "viewpos"},
                    &v.asked);
+  // A value that names no place draws nothing new: say so, rather than seem to do nothing.
+  con.cvars().on_change("r_viewfrom", [&con](const ge::console::Cvar& c) {
+    if (!c.value.empty() && !view_from_place(c.value, nullptr))
+      con.print("r_viewfrom needs a place to draw the world from: five numbers, X Y Z HEADING "
+                "PITCH (type viewfrom to see where you look from now, as such a line). Set it "
+                "empty to look through your own eyes again.");
+  });
   con.add_command("viewfrom",
                   "viewfrom: Prints the place you look from as an r_viewfrom line, with the game "
                   "and the map after it.",
@@ -47,14 +54,21 @@ void add_view_from(ge::console::Console& con, ViewFrom& v) {
   con.set_command_related("getpos", "viewfrom setpos viewpos");
 }
 
-void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place) {
+bool view_from_place(const std::string& text, ge::render::FrameView* view) {
   double x = 0, y = 0, z = 0, heading = 0, pitch = 0;
-  if (!v.asked.empty() &&
-      std::sscanf(v.asked.c_str(), "%lf %lf %lf %lf %lf", &x, &y, &z, &heading, &pitch) == 5) {
-    view.eye[0] = x, view.eye[1] = y, view.eye[2] = z;
-    view.heading = heading * kDegree;
-    view.pitch = pitch * kDegree;
+  if (text.empty() ||
+      std::sscanf(text.c_str(), "%lf %lf %lf %lf %lf", &x, &y, &z, &heading, &pitch) != 5)
+    return false;
+  if (view != nullptr) {
+    view->eye[0] = x, view->eye[1] = y, view->eye[2] = z;
+    view->heading = heading * kDegree;
+    view->pitch = pitch * kDegree;
   }
+  return true;
+}
+
+void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place) {
+  view_from_place(v.asked, &view);
   v.last = view;
   v.place = std::move(place);
 }

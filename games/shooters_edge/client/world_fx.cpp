@@ -33,6 +33,7 @@
 #include "shooters_edge/client/face_hit.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
+#include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {
 
@@ -394,16 +395,25 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
       const ge::classic::HologramLook h = ge::classic::hologram_look(r.in_s, t);
       if (h.shown) out.models.push_back(hologram_of(r.item, h));
     }
-  // The missiles where their models are drawn, so a trail and a glow ride the drawn rocket.
+  // The missiles where their models are drawn, so a trail and a glow ride the drawn rocket; the
+  // player's own from the gun he moved (r_viewmodel_x/y/z, own_shots.hpp), model and trail alike.
+  begin_own_shots(l, s);
   missiles.assign(l.missiles.begin(), l.missiles.end());
   if (l.game_fx->shots_enhanced_only && !s.on.trails) missiles.clear();  // its own trails
-  if (l.clock.moves && s.on.lerp.moves)
-    for (Missile& m : missiles)
-      for (const Placed& p : out.models)
-        if (p.entity == m.entity) {
-          m.origin = p.origin;
-          break;
-        }
+  const bool ride = l.clock.moves && s.on.lerp.moves;
+  for (Missile& m : missiles) {
+    Placed* model = nullptr;
+    for (Placed& p : out.models)
+      if (p.entity == m.entity) {
+        model = &p;
+        break;
+      }
+    if (ride && model != nullptr) m.origin = model->origin;
+    const sh::Vec3f drawn = own_shot_at(s.own_shots, m.entity, m.origin);
+    if (model != nullptr)
+      model->origin = ride ? drawn : own_shot_at(s.own_shots, m.entity, model->origin);
+    m.origin = drawn;
+  }
   out.births.clear();
   out.liquid_hits.clear();
   out.areas = l.areas;
@@ -636,12 +646,33 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   const bool has_self =
       l.own > 0 && !l.me.dead && l.placed_of && (self = l.placed_of(l.own)).modelindex > 0;
   thread_local std::vector<Missile> missiles;
+  out.held = s.held;
   step_fx_models(l, s, t, out, self, has_self, missiles);
   step_fx_flights(l, s, t, dt, out, missiles);
   step_fx_blasts(l, s, t, out);
   step_fx_warps(l, s, t, dt, out, self, has_self);
   step_fx_effects(l, s, t, out);
   step_fx_lights(l, s, t, dt, out);
+  own_shots_end(s.own_shots);
+}
+
+void begin_own_shots(const FxScene& l, FxState& s) {
+  const double u = 1 / ge::brush::kUnitM;
+  const ge::camera::Vec3 f = ge::camera::look_forward(l.pose.yaw, l.pose.pitch);
+  const sh::Vec3f eye = {float(l.pose.eye.x * u), float(l.pose.eye.z * u), float(l.pose.eye.y * u)};
+  const sh::Vec3f forward = {float(f.x), float(f.z), float(f.y)};
+  sh::Vec3f shift{0, 0, 0};
+  if (s.held != nullptr && l.own > 0) {
+    double units[3];
+    view::gun_shift_units(*s.held, view::gun_lens_k(*s.held, l.pose.fov_y), units);
+    const float v[3] = {float(units[0]), float(units[1]), float(units[2])};
+    const float none[3] = {0, 0, 0};
+    double at[3], eye_m[3];
+    ge::viewmodel::view_to_world(l.pose, v, at);  // the view's axes, here in units
+    ge::viewmodel::view_to_world(l.pose, none, eye_m);
+    shift = {float(at[0] - eye_m[0]), float(at[2] - eye_m[2]), float(at[1] - eye_m[1])};
+  }
+  own_shots_begin(s.own_shots, shift, eye, forward);
 }
 
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye) {
