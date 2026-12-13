@@ -416,9 +416,9 @@ std::vector<float> palette_grade(std::span<const uint8_t> palette) {
   // keeps the first of equals, so the pick is the one a search of every colour makes.
   std::vector<uint32_t> by_red(colours);
   for (size_t c = 0; c < colours; ++c) by_red[c] = static_cast<uint32_t>(c);
-  std::ranges::stable_sort(by_red, {}, [&](uint32_t c) { return rgb[c * 3]; });
+  std::ranges::stable_sort(by_red, {}, [&](uint32_t c) { return rgb[size_t(c) * 3]; });
   std::vector<double> reds(colours);
-  for (size_t i = 0; i < colours; ++i) reds[i] = rgb[by_red[i] * 3];
+  for (size_t i = 0; i < colours; ++i) reds[i] = rgb[size_t(by_red[i]) * 3];
   size_t pick = 0;
   for (size_t e = 0; e + 2 < table.size(); e += 3) {
     const double at[3] = {double(table[e]), double(table[e + 1]), double(table[e + 2])};

@@ -164,9 +164,9 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
 // The read's parts as load.read.* zones (the timedemo lab's load line splits load.read by them).
 uint32_t read_zone(int part) {
   static const uint32_t ids[] = {
-      ge::prof::zone_id("load.read.palette"),  ge::prof::zone_id("load.read.textures"),
-      ge::prof::zone_id("load.read.scene"),    ge::prof::zone_id("load.read.sky"),
-      ge::prof::zone_id("load.read.trace"),    ge::prof::zone_id("load.read.models")};
+      ge::prof::zone_id("load.read.palette"), ge::prof::zone_id("load.read.textures"),
+      ge::prof::zone_id("load.read.scene"),   ge::prof::zone_id("load.read.sky"),
+      ge::prof::zone_id("load.read.trace"),   ge::prof::zone_id("load.read.models")};
   return ids[part];
 }
 
@@ -251,7 +251,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                                            ? map_lit(files, map.name, lit_store, &lit_path, content)
                                            : std::span<const uint8_t>{};
   part.begin(read_zone(2));  // the coloured light and the scene reader
-  ba::Pack pack;  // the map file alone, as the scene reader takes it
+  ba::Pack pack;             // the map file alone, as the scene reader takes it
   pack.bytes = map.file;
   pack.files.push_back({"maps/" + map.name + ".bsp", 0, static_cast<uint32_t>(map.file.size())});
   // A 46 map's curves cut as finely as r_subdivisions asks (the classic look's switches).
