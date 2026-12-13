@@ -949,12 +949,19 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       f.rec.compute(e, "bloom").End();
     else
       gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);
-    gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target);
-    gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture, under the 2D
-    if (overlay.size() > 0) {
+    // The 2D drawn inside post's own pass (one pass over the output fewer, which a tiled GPU pays
+    // a load and a store of the whole picture for), unless bodies seen through walls go between.
+    const bool ui = overlay.size() > 0;
+    const bool xray = f.xray.mode != 0 && f.xray.triangles > 0;
+    if (ui) {
       f.ui.hdr_white = static_cast<float>(g_hdr_white);
       gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
-      gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
+    }
+    gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target,
+                    ui && !xray ? &f.ui : nullptr);
+    if (xray) {
+      gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture, under the 2D
+      if (ui) gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
     }
     if (f.has_map) ba::end_bsp_pages(d, f.bsp, e);
     f.rec.end_frame(e);
