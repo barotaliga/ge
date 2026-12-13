@@ -322,7 +322,8 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     out.models.push_back(spr);
   }
   module_fx().draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
-  step_cases(l, s, t, dt, out);  // the guns' spent cases (r_shells)
+  step_cases(l, s, t, dt, out);    // the guns' spent cases (r_shells)
+  step_corpses(l, s, t, dt, out);  // the dead shot apart (v_ragdoll_gibs)
   module_fx().place_bubbles(s, l.effect_models, t, out);
 
   // The powers held: a glow round each holder (blue the quad's, red the shield's), the local
