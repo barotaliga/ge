@@ -391,6 +391,25 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   out.health_of = [players, count](int e) {
     return e >= 1 && static_cast<size_t>(e) <= count && !players[e - 1].dead ? 1.0f : 0.0f;
   };
+  out.game_warps.clear();
+  if (!fx.game_figures_on) return;
+  // A game's own figures: its players for the warps, placed where they stand (no model of ours,
+  // so a warp's dust takes the shape of a standing player), and the warps it says began.
+  out.bodies.clear();  // they come and go from view: only the game's own warps count
+  out.game_warps = fx.game_warps;
+  out.own = fx.game_own;
+  const std::vector<DemoFx::GameFigure>* figures = &fx.game_figures;
+  out.placed_of = [figures](int e) {
+    Placed p;
+    for (const DemoFx::GameFigure& g : *figures) {
+      if (g.entity != e) continue;
+      p.entity = e;
+      p.origin = g.origin;
+      p.angles = {0, g.yaw, 0};
+      break;
+    }
+    return p;
+  };
 }
 
 void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,

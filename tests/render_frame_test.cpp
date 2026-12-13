@@ -36,6 +36,20 @@ constexpr PassRow kTwice[] = {
 
 }  // namespace
 
+// A frame whose motion target nothing reads clears and discards it in every pass that draws into
+// it; a frame that reads it keeps the pass's own load and store.
+TEST(motion_ops_discard_the_motion_target_only_when_unread) {
+  ge::render::FrameTargets t;
+  wgpu::RenderPassColorAttachment kept{};
+  kept.loadOp = wgpu::LoadOp::Load;
+  kept.storeOp = wgpu::StoreOp::Store;
+  ge::render::motion_ops(kept, t);
+  CHECK(kept.loadOp == wgpu::LoadOp::Load && kept.storeOp == wgpu::StoreOp::Store);
+  t.motion_read = false;
+  ge::render::motion_ops(kept, t);
+  CHECK(kept.loadOp == wgpu::LoadOp::Clear && kept.storeOp == wgpu::StoreOp::Discard);
+}
+
 TEST(pass_table_in_order_has_no_faults) {
   CHECK(ge::render::check_pass_table(kGood, "height").empty());
 }

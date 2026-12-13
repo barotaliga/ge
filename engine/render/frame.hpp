@@ -139,7 +139,14 @@ struct FrameTargets {
   uint32_t width = 0, height = 0;
   wgpu::Texture hdr, depth, motion;
   wgpu::TextureView hdr_view, depth_view, motion_view;
+  // Whether anything reads the motion target this frame (TAA, an upscaler, a pass that
+  // reprojects). The game says so; when nothing does, every pass that draws into it clears it and
+  // discards it (motion_ops), so a tile GPU never loads it from memory or stores it back.
+  bool motion_read = true;
 };
+// The motion target's load and store in a pass that draws into it: as the pass set them while
+// `t.motion_read`, else cleared and discarded (its values never leave the tile).
+void motion_ops(wgpu::RenderPassColorAttachment& motion, const FrameTargets& t);
 FrameTargets create_targets(gpu::Device& device, std::string_view label, uint32_t width,
                             uint32_t height);
 
@@ -221,6 +228,15 @@ struct FrameRecorder {
   // Labs and tests: wait for this frame's GPU times.
   void wait(gpu::Device& device);
 };
+
+// A render pass over the frame's targets: the picture and the motion target loaded and stored
+// (motion_ops), the depth loaded and stored, or read only when `depth_writes` is false (a pass that
+// samples the depth as a texture: the particles). Draws of several kinds that share these targets
+// go into ONE such pass (draw_morph, draw_sprites, draw_particles), so a tile GPU loads and stores
+// the frame once for all of them instead of once each; the pass is timed under `name`.
+wgpu::RenderPassEncoder open_over_pass(FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                                       const FrameTargets& t, std::string_view name,
+                                       bool depth_writes = true);
 
 // ── Bind group layouts ──
 
