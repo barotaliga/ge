@@ -6,6 +6,7 @@
 // ge:keywords q3 q3-server fill-world nextmap clientkick devmap command-convert
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_server_test.cpp
+#include "shooters_edge/q3/server/q3_arenas.hpp"
 #include "shooters_edge/q3/server/q3_server_internal.hpp"
 
 namespace shooters_edge::server {
@@ -199,6 +200,17 @@ void fill_lists(Q3Server& s) {
   w.sounds = s.sounds;
   w.max_clients = s.game.level.max_clients;
   w.entities.assign(static_cast<size_t>(gc::kQ3MaxEntities) + 1, WorldEntity{});
+}
+
+// The lists of bots and arenas read again as a level starts, said on the server's console.
+void tell_lists(Q3Server& s) {
+  const con::Cvars& set = q3_settings_of(s);
+  const con::Cvar* bots = set.find("g_botsFile");
+  const con::Cvar* arenas = set.find("g_arenasFile");
+  for (std::string& line :
+       q3_lists_said(s.opt.read, s.opt.list, bots != nullptr ? std::string_view(bots->value) : "",
+                     arenas != nullptr ? std::string_view(arenas->value) : ""))
+    s.game.printed += line + "\n";
 }
 
 sh::WorldShot shot_of(int32_t weapon) {

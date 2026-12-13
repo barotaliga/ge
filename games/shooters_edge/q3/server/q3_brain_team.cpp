@@ -118,6 +118,7 @@ enum Word : uint8_t {
   kSynObeliskBlue,
   kSynCubesRed,
   kSynCubesBlue,
+  kMsgWhereAreYou,
   kWords,
 };
 
@@ -191,6 +192,7 @@ constexpr std::array<std::string_view, kWords> kWordNames = {
     "CONTEXT_OBELISKBLUETEAM",
     "CONTEXT_HARVESTERREDTEAM",
     "CONTEXT_HARVESTERBLUETEAM",
+    "MSG_WHEREAREYOU",
 };
 
 // Without these no order can be read; the rest only narrow what can.
@@ -713,6 +715,67 @@ void hear_doing(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
   tell(br, m, kind, {about}, q3_brain_client_named(br, var(br, match, kVarName)));
 }
 
+// The items a bot names as where it is, nearest in sight first.
+constexpr std::array<std::string_view, 28> kWhereItems = {"Shotgun",         "Grenade Launcher",
+                                                          "Rocket Launcher", "Plasmagun",
+                                                          "Railgun",         "Lightning Gun",
+                                                          "BFG10K",          "Quad Damage",
+                                                          "Regeneration",    "Battle Suit",
+                                                          "Speed",           "Invisibility",
+                                                          "Flight",          "Armor",
+                                                          "Heavy Armor",     "Red Flag",
+                                                          "Blue Flag",       "Nailgun",
+                                                          "Prox Launcher",   "Chaingun",
+                                                          "Scout",           "Guard",
+                                                          "Doubler",         "Ammo Regen",
+                                                          "Neutral Flag",    "Red Obelisk",
+                                                          "Blue Obelisk",    "Neutral Obelisk"};
+
+// Its distance to the nearest item named `name` it can see, or a great one.
+float nearest_seen(Q3Brains& br, const Q3Mind& m, std::string_view name) {
+  constexpr float kFar = 999999;
+  float best = kFar;
+  Q3BotGoal goal;
+  for (int32_t at = q3_bot_level_item_goal(br.lib.items, -1, name, goal); at >= 0;
+       at = q3_bot_level_item_goal(br.lib.items, at, name, goal)) {
+    const float d = sh::length(goal.origin - m.origin);
+    if (d >= best) continue;
+    const gc::Q3Trace t =
+        q3_brain_trace(br, m.eye, {}, {}, goal.origin, m.client, gc::kQ3MaskDeadSolid);
+    if (t.fraction >= 1) best = d;
+  }
+  return best;
+}
+
+// "Where are you": in a team game, the asked bot tells the asker the item nearest in sight, and
+// in a game of bases the side's base it is close to.
+void hear_where(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
+  if (!q3_brain_team_game(br) || !for_me(br, m, match)) return;
+  float best = 999999;
+  std::string_view item;
+  for (const std::string_view name : kWhereItems) {
+    const float d = nearest_seen(br, m, name);
+    if (d < best) {
+      best = d;
+      item = name;
+    }
+  }
+  if (item.empty()) return;
+  const int32_t asker = q3_brain_client_named(br, var(br, match, kVarName));
+  if (br.game->set.game_type >= gc::kQ3GameCaptureTheFlag) {
+    Q3BotGoal red, blue;
+    const bool known = q3_brain_base_goal(br, 0, red) && q3_brain_base_goal(br, 1, blue);
+    const float to_red = known ? static_cast<float>(q3_brain_travel_time(br, m, red.area)) : 0;
+    const float to_blue = known ? static_cast<float>(q3_brain_travel_time(br, m, blue.area)) : 0;
+    const float near = (to_red + to_blue) * 0.4f;
+    if (known && to_red < near)
+      return tell(br, m, "teamlocation", {std::string(item), "red"}, asker);
+    if (known && to_blue < near)
+      return tell(br, m, "teamlocation", {std::string(item), "blue"}, asker);
+  }
+  tell(br, m, "location", {std::string(item)}, asker);
+}
+
 }  // namespace
 
 // THE CALLS.
@@ -724,7 +787,7 @@ bool q3_brain_learn_team(Q3Brains& br) {
       !br.lib.read("botfiles/syn.h", synonyms))
     return false;
   for (size_t w = 0; w < kWords; ++w) {
-    const bool syn = w == kSynRed || w == kSynBlue || w >= kSynObeliskRed;
+    const bool syn = w == kSynRed || w == kSynBlue || (w >= kSynObeliskRed && w <= kSynCubesBlue);
     br.team_words[w] = q3_brain_header_number(syn ? synonyms : matches, kWordNames[w]);
   }
   // A folder from before the misc context named the entering of players on its own.
@@ -843,6 +906,8 @@ bool q3_brain_obey(Q3Brains& br, Q3Mind& m, const std::string& line) {
     hear_leader(br, m, match, false);
   } else if (is(br, match, kMsgWhoLeads)) {
     if (q3_brain_team_game(br) && leads(br, m)) say_team_plainly(br, m, "I'm the team leader");
+  } else if (is(br, match, kMsgWhereAreYou)) {
+    hear_where(br, m, match);
   } else if (is(br, match, kMsgWhatDoing)) {
     hear_doing(br, m, match);
   } else if (is(br, match, kMsgWhatOrder)) {

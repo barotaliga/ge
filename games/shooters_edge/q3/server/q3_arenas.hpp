@@ -39,6 +39,11 @@ std::vector<Q3Arena> q3_arenas(const Q3FileRead& read, const Q3FileList& list,
 // The first arena on `map` (any letters' size), or null.
 const Q3Arena* q3_arena_of(const std::vector<Q3Arena>& arenas, std::string_view map);
 
+// What the server's console says as a level starts and the bots' and arenas' lists are read: a
+// main list the files lack (in red), then how many bots, then how many arenas were read.
+std::vector<std::string> q3_lists_said(const Q3FileRead& read, const Q3FileList& list,
+                                       std::string_view bots_file, std::string_view arenas_file);
+
 // The settings the arena's limits set, each as the server's console types it (`fraglimit 15`).
 std::vector<std::string> q3_arena_limits(const Q3Arena& arena);
 

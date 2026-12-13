@@ -120,6 +120,16 @@ struct Q3BrainArms {
   // The held items a team game's bot sets off by what it sees (its class names): the blast that
   // takes the bot with it, and the shield that holds it still and unhurt.
   std::string blast, shield;
+  // Sounds heard everywhere that bring items back: those items (by their names in the item list)
+  // no longer passed over, and with `long_goal_again` the long goal chosen afresh.
+  struct Comeback {
+    std::string sound;
+    std::vector<std::string> items;
+    bool long_goal_again = false;
+  };
+  std::vector<Comeback> comebacks;
+  // Its own scream falling into a pit, and the held item (class name) used at once to escape it.
+  std::string fall_sound, fall_saver;
 };
 
 // Quake III Arena's own rows.

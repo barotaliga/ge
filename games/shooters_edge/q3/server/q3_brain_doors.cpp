@@ -413,6 +413,7 @@ bool q3_brain_open_for(Q3Brains& br, Q3Mind& m, int32_t blocker) {
 }
 
 bool q3_brain_foresee_doors(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
+  if (!br.foresee_doors) return false;  // bot_predictobstacles 0: a door is met, not foreseen
   const float now = q3_brain_now(br);
   if (m.foreseen_goal_area == goal.area && m.foreseen_at > now - kForeseeEvery) return false;
   m.foreseen_goal_area = goal.area;

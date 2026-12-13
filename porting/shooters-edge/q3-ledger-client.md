@@ -134,8 +134,8 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.toggleconsole | `toggleconsole` | Opens or closes the console | done | `engine/console/view.cpp` |
 | cmd.messagemode | `messagemode` | Opens a chat line to everyone (prompt `say:`) | done | `engine/console/talk.cpp` |
 | cmd.messagemode2 | `messagemode2` | Opens a chat line to the team (prompt `say_team:`) | done | `engine/console/talk.cpp` |
-| cmd.messagemode3 | `messagemode3` | Opens a chat line to the player under the crosshair (sent as `tell <number>`) | missing | rank 3: ours opens a line to the players near you (`engine/console/talk.cpp`) |
-| cmd.messagemode4 | `messagemode4` | Opens a chat line to the player who last hurt you | missing | rank 3: none |
+| cmd.messagemode3 | `messagemode3` | Opens a chat line to the player under the crosshair (sent as `tell <number>`) | done | q3/client/q3_cvars_names.cpp: messagemode3 is Quake III's own (add_command_own -> chat_target): ConsoleView::open_chat_to(<client>, <name>) for the HUD's crosshair target within the last second; Enter sends tell <client> "text" (net/window_words.cpp ChatTo::one) (tests/shooters_edge_q3_game_screen_test.cpp) |
+| cmd.messagemode4 | `messagemode4` | Opens a chat line to the player who last hurt you | done | q3/client/q3_cvars_names.cpp: messagemode4 (synonym of chat_attacker) opens the chat line to q3_hud_last_attacker, sent as tell <client> (tests/shooters_edge_q3_game_screen_test.cpp) |
 | cmd.clear | `clear` | Empties the console | done | `engine/console/view.cpp` |
 | cmd.condump | `condump <filename>` | Writes the console's text to a file | done | `engine/console/view.cpp` (ours names it `condump.txt` when no name is given) |
 | cmd.bind | `bind <key> [command]` | Binds a key, or prints its bind | done | `engine/console/console_binds.cpp` |
@@ -411,7 +411,7 @@ The common layer's own settings a player or a config can touch.
 | con.key.paste | `CTRL-V`, `SHIFT-INS` | Pastes the clipboard | done | `engine/ui/console_keys.cpp`: Ctrl-V, Command-V, Shift-Insert (M85) |
 | con.key.clearline | `CTRL-C` | Empties the line | done | `engine/ui/console_keys.cpp`: Ctrl-C with nothing selected (M85) |
 | con.key.overstrike | `INS` | Switches between inserting and typing over | done | `engine/console/view.cpp`: Insert (M85) |
-| con.notify | (notify lines) | The newest lines show at the top of the screen for `con_notifytime` seconds; a line starting `[skipnotify]` goes to the console only | missing | rank 3: the notify lines are there (`engine/console/view.cpp`); the `[skipnotify]` mark is not read |
+| con.notify | (notify lines) | The newest lines show at the top of the screen for `con_notifytime` seconds; a line starting `[skipnotify]` goes to the console only | done | `games/shooters_edge/client/main.cpp`: a line marked `[skipnotify]` goes to the console alone (`Console::print_quiet`), never to the lines on screen |
 | con.chat.prompt | `say:` / `say_team:` | The chat line's prompt, drawn big at the top left | done | `engine/console/view.hpp` (the chat line, our own prompt) |
 | con.chat.send | `ENTER` / `ESCAPE` on the chat line | Enter sends `say`, `say_team` or `tell <number>`; Escape closes it unsent | done | `engine/console/view.hpp` |
 | con.full | (no game running) | With no level and no menu the console covers the whole screen | done | the original never leaves the screen bare with nothing loaded: a closed main menu is forced up again the next frame (its console then drops over the menu), so the full-screen console only shows in passing; ours: GameProfile::menu_stays (Quake III) reopens the main menu at once with no level, server, demo or film (games/shooters_edge/client/main_menu.cpp) |

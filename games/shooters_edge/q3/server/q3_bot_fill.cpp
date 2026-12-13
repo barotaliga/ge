@@ -98,7 +98,10 @@ std::string q3_bot_unseated(Q3Server& s, int side) {
 
 void q3_ladder_start(Q3Server& s, bool restart) {
   Q3Game& g = s.game;
-  if (!restart) s.arena_bots.clear();
+  if (!restart) {
+    s.arena_bots.clear();
+    s.announce_due = 0;
+  }
   if (g.set.game_type != gc::kQ3GameSinglePlayer) return;
   const con::Cvar* file = q3_settings_of(s).find("g_arenasFile");
   const std::vector<Q3Arena> arenas =
@@ -131,6 +134,8 @@ Q3BotWish q3_bot_wish(Q3Server& s) {
       std::stable_partition(s.arena_bots.begin(), s.arena_bots.end(),
                             [&](const Q3ArenaBot& b) { return b.join_ms > g.level.time; });
   for (auto it = due; it != s.arena_bots.end(); ++it) wish.add.push_back(std::move(it->words));
+  if (g.set.game_type == gc::kQ3GameSinglePlayer)
+    s.announce_due += static_cast<int>(s.arena_bots.end() - due);
   s.arena_bots.erase(due, s.arena_bots.end());
   if (g.set.game_type == gc::kQ3GameSinglePlayer) return wish;
   if (g.level.intermission_time != 0) return wish;

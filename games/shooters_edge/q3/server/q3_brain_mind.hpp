@@ -30,6 +30,7 @@ namespace shooters_edge::server {
 
 struct Q3Ent;
 struct Q3Game;
+struct Q3Server;
 struct Q3Wear;
 
 namespace gc = ge::classic;
@@ -292,7 +293,8 @@ struct Q3TrapFloor {
 
 struct Q3Brains {
   Q3ModBots lib;
-  Q3Game* game = nullptr;  // the match, as of the last call
+  Q3Game* game = nullptr;      // the match, as of the last call
+  Q3Server* server = nullptr;  // the rules the match is played under, as of the last call
   // Another game's weapons in the slots (sv_wear) the weapon list was last made for (null: none),
   // and the bot folder's own list it is made from.
   const Q3Wear* worn = nullptr;
@@ -307,11 +309,14 @@ struct Q3Brains {
   ge::shooter::Vec3f teleport_spot;
   bool rocket_jumps = true;                 // bot_rocketjump
   bool no_chat = false, fast_chat = false;  // bot_nochat, bot_fastchat
+  bool challenge = false;                   // bot_challenge: smooth turns, an accurate snap
+  bool foresee_doors = true;                // bot_predictobstacles
   Q3BrainArms arms = q3_brain_arms();
   std::vector<Q3ArmKnown> known;  // by weapon number
   // Inventory slots the item list does not name, from the bot folder's inventory header.
   int32_t health_slot = -1, armor_slot = -1, enemy_far_slot = -1, enemy_up_slot = -1,
-          suit_slot = -1, keen_power_slot = -1, blast_slot = -1, shield_slot = -1;
+          suit_slot = -1, keen_power_slot = -1, blast_slot = -1, shield_slot = -1,
+          fall_saver_slot = -1;
   std::vector<int32_t> held_slots;  // by `arms.held`
   std::vector<int32_t> busy_slots;  // by `arms.busy_powers`
   // The chat's numbers from the bot folder's headers: the synonyms' context for a line, the reply
@@ -544,6 +549,12 @@ void q3_brain_keep_near(Q3Brains& br, Q3Mind& m, int32_t mate);
 void q3_brain_task_line(Q3Brains& br, Q3Mind& m, std::string& kind, std::string& word);
 // Its line for `bot_report` (q3_brain_report.cpp): `l\<L when it leads>\c\<carried>\a\<task>`.
 std::string q3_brain_report_line(Q3Brains& br, const Q3Mind& m);
+
+// The view turned toward its ideal for `seconds`: over-reacting, or gliding with `bot_challenge`.
+void q3_brain_turn_view(Q3Brains& br, Q3Mind& m, float seconds);
+// One event the mind saw (its number, the entity state that carried it): a death, a flag's call, a
+// sound heard everywhere or on its own body, a teleport's arrival.
+void q3_brain_read_event(Q3Brains& br, Q3Mind& m, int32_t event, const gc::Q3EntityState& s);
 // A task begun by an order of `asker` (remembered when `remember`), or of its own choosing.
 void q3_brain_set_task(Q3Brains& br, Q3Mind& m, Q3Task task, int32_t asker, bool ordered,
                        float seconds);

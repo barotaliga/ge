@@ -244,17 +244,25 @@ TEST(addbot_seats_a_quake_iii_arena_bot_by_name_and_skill) {
     handicap = handicap || key == "handicap";
   }
   CHECK(team && !handicap);
+  // Any number is the skill, the handicap following it.
+  CHECK_MSG(bt::bot_seats_call(h->rules, "rook 1.5", call, error), error);
+  CHECK(call.skill == sb::AimSkill::novice);
+  CHECK_MSG(bt::bot_seats_call(h->rules, "rook 7", call, error), error);
+  CHECK(call.skill == sb::AimSkill::expert);
   CHECK(!bt::bot_seats_call(h->rules, "nobody", call, error));
-  CHECK(error.find("nobody") != std::string::npos);
+  CHECK_MSG(error == "^1Error: Bot 'nobody' not defined", error);
   CHECK(!bt::bot_seats_call(h->rules, "husk", call, error));
+  CHECK_MSG(error == "^1Error: bot has no aifile specified", error);
   CHECK(!bt::bot_seats_call(h->rules, "", call, error));
+  CHECK(error.starts_with("Usage: Addbot <botname>"));
   h->rules.console("bot_enable 0");  // a setting of the server's start: the next map takes it
   CHECK(bt::bot_seats_call(h->rules, "rook", call, error));
   CHECK_MSG(h->rules.start(h->spec, error), error);
   CHECK(!bt::bot_seats_call(h->rules, "rook", call, error));
-  CHECK(error.find("bot_enable") != std::string::npos);
+  CHECK(error.empty());  // passed over in silence
   const std::vector<std::string> list = sv::q3_bot_list(sv::q3_roster_of(s));
   CHECK(list.size() == size_t{4});
+  CHECK(list[0].starts_with("^1name             model"));
   CHECK_MSG(
       list[1].starts_with("Rook             keel/default     bots/rook_c.c        Rook the Bold"),
       list[1]);
@@ -324,6 +332,40 @@ TEST(addbot_with_a_delay_joins_when_it_is_due) {
     if (b) CHECK_MSG(b->name == "Rook the Bold", b->name);
   CHECK_MSG(bt::bot_seats_call(h->rules, "gull 4 free 0", call, error), error);
   CHECK(!call.later);  // no delay: seated at once
+  // Sixteen wait at most: the seventeenth is seated at once, and the console says so.
+  sv::Q3Server& s = *sv::q3_of(h->rules);
+  s.game.printed.clear();
+  for (int n = 0; n < 16; n++) {
+    CHECK(bt::bot_seats_call(h->rules, "gull 4 free 5000", call, error));
+    CHECK(call.later);
+  }
+  CHECK(bt::bot_seats_call(h->rules, "gull 4 free 5000", call, error));
+  CHECK(!call.later);
+  CHECK_MSG(s.game.printed == "^3Unable to delay spawn\n", s.game.printed);
+}
+
+// A level's start reads the bots' and arenas' lists and says how many it found; a full server
+// turns a bot away in the game's own words.
+TEST(the_lists_read_are_counted_and_a_full_server_turns_a_bot_away) {
+  const std::unique_ptr<Hall> h = started(false);
+  sv::Q3Server& s = *sv::q3_of(h->rules);
+  const std::vector<std::string> said = s.console;  // the server's console, as the rules print
+  const auto has = [&said](const std::string& line) {
+    return std::find(said.begin(), said.end(), line) != said.end();
+  };
+  CHECK(has("3 bots parsed") && has("0 arenas parsed"));
+  CHECK(has("^1file not found: scripts/arenas.txt") && !has("^1file not found: scripts/bots.txt"));
+  h->rules.console("sv_maxclients 1");
+  std::string error;
+  CHECK_MSG(h->rules.start(h->spec, error), error);
+  cl::Room room;
+  room.lobby.phase = sv::LobbyPhase::match;
+  room.map = &h->spec;
+  bt::BotCall call;
+  CHECK_MSG(bt::bot_seats_call(h->rules, "rook", call, error), error);
+  CHECK(cl::room_add_bot(room, h->rules, h->spec, call, error) < 0);
+  CHECK_MSG(error.starts_with("^1Unable to add bot.  All player slots are in use.\n^1Start"),
+            error);
 }
 
 }  // namespace

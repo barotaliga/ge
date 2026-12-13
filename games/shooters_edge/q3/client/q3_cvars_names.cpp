@@ -7,6 +7,7 @@
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars_internal.hpp"
+#include "shooters_edge/q3/hud/q3_roster.hpp"
 
 namespace shooters_edge::client {
 
@@ -297,7 +298,7 @@ std::string q3_unbound_line(std::string_view key) {
   return {};
 }
 
-void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory) {
+void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory, con::ConsoleView* view) {
   // A line for one player, aimed by the HUD's memory: none goes when nobody is aimed at. The words
   // are sent as typed, kept to the one line.
   const auto tell = [&memory](int (*whom)(const Q3HudMemory&)) {
@@ -314,6 +315,26 @@ void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory) {
                 tell(q3_hud_target));
   c.add_command("tell_attacker", "tell_attacker <words>: Says the words to whoever last hurt you.",
                 tell(q3_hud_last_attacker));
+  // The chat line to one of them, the prompt naming the player: none opens when nobody is aimed
+  // at or nobody has hurt the player.
+  if (view != nullptr) {
+    const auto chat = [&memory, view](int (*whom)(const Q3HudMemory&)) {
+      return [&memory, view, whom](con::Console&, const con::Args&) {
+        const int to = whom(memory);
+        if (to < 0) return;
+        std::string name = std::to_string(to);
+        for (const hud::Q3RosterPlayer& p : hud::q3_roster().players)
+          if (p.slot == to) name = p.name;
+        view->open_chat_to(std::to_string(to), name);
+      };
+    };
+    c.add_command("chat_target", "chat_target: Opens a chat line to the player you aim at.",
+                  chat(q3_hud_target));
+    c.add_command("chat_attacker", "chat_attacker: Opens a chat line to whoever last hurt you.",
+                  chat(q3_hud_last_attacker));
+    c.add_command_own("messagemode3", "chat_target");
+    c.add_command_synonym("messagemode4", "chat_attacker");
+  }
   // An order to a bot of the team: the player aimed at is the one who carries it out.
   c.add_command(
       "tcmd", "tcmd <order>: Gives the player you aim at an order by its number.",

@@ -557,11 +557,19 @@ void demos_own(const void* art, ui::DrawList& list, DemosPage& page, const OwnLo
   draw_q3_demos(list, page, *static_cast<const Q3MenuArt*>(art), frame);
 }
 
+// The game's pointer: 32 screen px square, centred on the mouse, over every page.
+void pointer_own(const void* art, ui::DrawList& list, float x, float y, const OwnLookFrame& frame) {
+  const Q3Layout l = screen_of(frame);
+  const Q3Pen pen{list, l};
+  pen.picture(static_cast<const Q3MenuArt*>(art)->find("3_cursor2"),
+              {(x - l.x) / l.scale - 16, (y - l.y) / l.scale - 16, 32, 32}, ui::hex(0xffffff, 1));
+}
+
 }  // namespace detail::q3_look
 
 const OwnLook& q3_look() {
-  static const OwnLook look{load_own,    draw_own,  figure_own, lists_own,
-                            servers_own, games_own, demos_own};
+  static const OwnLook look{load_own,  draw_own,  figure_own, lists_own,  servers_own,
+                            games_own, demos_own, nullptr,    pointer_own};
   return look;
 }
 

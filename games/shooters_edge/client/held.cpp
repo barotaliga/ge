@@ -171,12 +171,14 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
   // A shot each time the hand passes a frame that fires (the rules step past the shot's frame at
   // once, so a held trigger's next shot shows only as the frames going back into the fire run):
   // the flash, the hand's kick, its fire and its spent case come with every one.
+#if SE_BUILT_Q2
   if (const profiles::HeldFrames* hf =
           profiles::held_frames(string_field_named(l, p.entity, "weaponmodel"));
       hf != nullptr && !p.dead && s.q2_weapon == w && s.q2_frame >= 0) {
     const ge::classic::Q2Arm& arm = ge::classic::q2_arm(hf->arm);
     in.fired = ge::classic::q2_frame_fired(arm.frames, arm.held, s.q2_frame, frame);
   }
+#endif
   s.q2_frame = frame;
   s.q2_weapon = w;
   if (in.fired) ++s.shots;

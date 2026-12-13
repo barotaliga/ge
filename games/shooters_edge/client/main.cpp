@@ -282,6 +282,9 @@ int run_main(int argc, char** argv) {
   auto& hud = early.hud;
   ge::hud::Feed classic_notices;  // never drawn: the classic HUD's notices are the console's
   const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
+    // A line a Quake III mod marks `[skipnotify]` goes to the console alone, never on screen.
+    constexpr std::string_view kQuiet = "[skipnotify]";
+    if (line.starts_with(kQuiet)) return console.print_quiet(line.substr(kQuiet.size()));
     console.print(line);
     const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
     if (!chat && se::told_frag(hud, line, at)) return;  // the frag feed shows it

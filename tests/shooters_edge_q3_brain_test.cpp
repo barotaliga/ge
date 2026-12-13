@@ -22,8 +22,11 @@
 #include "check.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
+#include "shooters_edge/q3/server/q3_bot_hands.hpp"
+#include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
+#include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -268,6 +271,69 @@ TEST(a_bots_report_line_says_what_it_is_doing) {
   CHECK(sv::q3_brain_report_line(br, m).ends_with("\\a\\attacking the enemy base"));
 }
 
+// The view's turn: over-reacting, it swings past where it means to look; with `bot_challenge` it
+// glides there, slowing, never past.
+TEST(a_challenging_bot_turns_smoothly_and_never_past_its_aim) {
+  for (const bool challenge : {false, true}) {
+    std::unique_ptr<Armed> a = armed();
+    sv::Q3Brains& br = a->br;
+    sv::Q3Mind& m = a->m;
+    br.challenge = challenge;
+    m.enemy = -1;
+    m.view = {0, 0, 0};
+    m.ideal = {0, 90, 0};
+    m.turn_speed = {0, 0, 0};
+    float most = 0, last = 0;
+    bool steady = true;
+    for (int step = 0; step < 100; step++) {
+      sv::q3_brain_turn_view(br, m, 0.1f);
+      const float yaw = m.view.y > 180 ? m.view.y - 360 : m.view.y;
+      steady = steady && yaw >= last - 0.001f;
+      last = yaw;
+      most = std::max(most, yaw);
+    }
+    CHECK_MSG(std::abs(last - 90) < 1, std::to_string(last));
+    if (challenge) CHECK_MSG(steady && most <= 90.001f, std::to_string(most));
+    if (!challenge) CHECK_MSG(most > 90.5f, std::to_string(most));
+  }
+}
+
+// The powerup respawn sound heard everywhere makes it want its long goal afresh; the scream of its
+// own fall into a pit, with a personal teleporter held, uses the teleporter; another's does not.
+TEST(a_powerup_coming_back_is_wanted_again_and_a_fall_into_a_pit_is_teleported_out_of) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  auto game = std::make_unique<sv::Q3Game>();
+  br.game = game.get();
+  game->config[sv::kQ3CsSounds + 1] = "sound/items/poweruprespawn.wav";
+  game->config[sv::kQ3CsSounds + 2] = "*falling1.wav";
+  br.lib.lib = std::make_unique<sv::Q3BotLib>(sv::q3_bot_lib(*br.lib.aas, br.lib.settings));
+  if (br.lib.lib->hands.empty()) br.lib.lib->hands.resize(1);
+  br.fall_saver_slot = 60;
+  m.client = 0;
+  gc::Q3EntityState s{};
+  m.long_until = 100;
+  s.event_parm = 2;  // another sound heard everywhere: nothing
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGlobalSound, s);
+  CHECK(m.long_until == 100);
+  s.event_parm = 1;
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGlobalSound, s);
+  CHECK(m.long_until == 0);
+  const auto used = [&]() { return (br.lib.lib->hands[0].actions & sv::q3act::kUse) != 0; };
+  s.event_parm = 2;
+  s.number = 0;
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGeneralSound, s);
+  CHECK(!used());  // no teleporter held
+  m.inventory[60] = 1;
+  s.number = 5;
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGeneralSound, s);
+  CHECK(!used());  // another player's scream
+  s.number = 0;
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGeneralSound, s);
+  CHECK(used());
+}
+
 // A button is shot with the first loaded weapon in the rows' opening order, a mine with the first
 // loaded in their clearing order; none loaded: none.
 TEST(a_button_or_a_mine_is_shot_with_the_first_loaded_weapon_in_order) {
@@ -466,14 +532,20 @@ TEST(the_bots_settings_are_there_to_type) {
   sv::MapSpec spec;
   sv::RulesRunner r = hall_rules(spec);
   sv::Q3Server& s = *sv::q3_of(r);
-  for (const char* name : {"bot_thinktime", "bot_pause", "bot_report", "bot_rocketjump"}) {
+  for (const char* name : {"bot_thinktime", "bot_pause", "bot_report"}) {
     const ge::console::Cvar* c = s.cvars.find(name);
-    CHECK_MSG(c != nullptr, name);
-    if (c == nullptr) continue;
-    const bool cheat = (c->flags & ge::console::kCheat) != 0;
-    CHECK_MSG(cheat == (std::string_view(name) != "bot_rocketjump"), name);
+    CHECK_MSG(c != nullptr && (c->flags & ge::console::kCheat) != 0, name);
+  }
+  for (const char* name :
+       {"bot_rocketjump", "bot_challenge", "bot_predictobstacles", "bot_reloadcharacters"}) {
+    const ge::console::Cvar* c = s.cvars.find(name);
+    CHECK_MSG(c != nullptr && (c->flags & ge::console::kCheat) == 0, name);
   }
   CHECK(s.cvars.find("bot_thinktime")->number == 100);
+  CHECK(s.cvars.find("bot_predictobstacles")->number == 1);
+  r.console("bot_challenge 1");
+  CHECK_MSG(sv::q3_settings_of(s).find("bot_challenge")->number == 1,
+            sv::q3_settings_of(s).find("bot_challenge")->value);
 }
 
 }  // namespace

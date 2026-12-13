@@ -14,7 +14,9 @@
 #include "shooters_edge/classic/short_names.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_caption.hpp"
+#if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_team_gear.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -80,7 +82,15 @@ hud::Hud& game_hud(hud::Hud& hud, const profiles::GameProfile& game) {
   return hud;
 }
 
-sh::TeamGear classic_gear(uint32_t items) { return ge::classic::q1_team_gear(items); }
+// The item bits are Quake's; without Quake built, a line's gear reads as none.
+sh::TeamGear classic_gear(uint32_t items) {
+#if SE_BUILT_Q1
+  return ge::classic::q1_team_gear(items);
+#else
+  (void)items;
+  return {};
+#endif
+}
 
 void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, bool team_allowed,
                    bool watching) {

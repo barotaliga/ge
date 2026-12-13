@@ -309,7 +309,8 @@ int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& 
       break;
     }
   if (slot < 0) {
-    error = "The server is full.";
+    const BotModule* own = bot_module_of(rules);
+    error = own != nullptr && own->full != nullptr ? own->full : "The server is full.";
     return -1;
   }
   auto m = std::make_unique<SeatBot>();

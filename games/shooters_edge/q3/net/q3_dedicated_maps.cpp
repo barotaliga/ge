@@ -338,7 +338,7 @@ bool run_own(Game& g, std::string_view line) {
     // named (a skill alone picks one: q3/bots/q3_module.cpp).
     std::string why;
     if (!q3_serve_bots_add(g.bots, g.serve, words.size() < 2 ? "4" : rest_of(words, 1), why))
-      g.said.push_back(why);
+      say_lines(g, why);  // a line each; nothing with bot_enable 0
     return true;
   }
   if (g.own_bots && q3_same_word(word, "botlist")) {

@@ -787,8 +787,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.misc.gesture | `gesture` | `+button3`, MOUSE3 | done | GESTURE binds `+gesture`; `+button3` counts (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.controls.misc.chat | `chat` | `messagemode`, `t` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.misc.chat2 | `chat - team` | `messagemode2` | done | `games/shooters_edge/menu/controls_page.cpp` |
-| menu.controls.misc.chat3 | `chat - target` | `messagemode3`: a line to the player under the crosshair | missing | rank 3: ours binds `messagemode3` as CHAT NEARBY |
-| menu.controls.misc.chat4 | `chat - attacker` | `messagemode4`: a line to the last attacker | missing | rank 3: no row |
+| menu.controls.misc.chat3 | `chat - target` | `messagemode3`: a line to the player under the crosshair | done | q3/menu/q3_pages.cpp: CHAT - TARGET row binds messagemode3 (tests/shooters_edge_q3_menu_test.cpp) |
+| menu.controls.misc.chat4 | `chat - attacker` | `messagemode4`: a line to the last attacker | done | q3/menu/q3_pages.cpp: CHAT - ATTACKER row binds messagemode4 (tests/shooters_edge_q3_menu_test.cpp) |
 | menu.system.page | `SYSTEM SETUP` with `GRAPHICS` / `DISPLAY` / `SOUND` / `NETWORK` | four pages by tabs at the left | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (GRAPHICS, DISPLAY, SOUND, NETWORK as pages titled SYSTEM SETUP, reached by tab rows `tab:<page>` opened in place, shared in `menu/main_menu.cpp`; the look puts them left, `q3/menu/q3_look.cpp`) |
 | menu.graphics.preset | `Graphics Settings:` `High Quality` / `Normal` / `Fast` / `Fastest` / `Custom` | every row below set at once | not-taken | our design: the one quality slider `r_quality`, 0 the classic picture to 10 (`docs/goals/M65d1.md`) |
 | menu.graphics.driver | `GL Driver:` `Default` / `Voodoo` | the OpenGL library used | not-taken | our design: no OpenGL driver; the engine's GPU device (`docs/rendering.md`) |
@@ -872,7 +872,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.connect.download | a download's progress | `Downloading:` the file and percent, `Estimated time left:`, `Transfer rate:` in `<n> KB/Sec`, `(<n> of <m> copied)` | done | `games/shooters_edge/q3/client/q3_connect.cpp`: the file and its share, the time left, the bytes come and the rate, for a pack fetched from the server (`q3_join_shown`) |
 | menu.connect.password | `Password:` | typed on the connecting screen | not-taken | our design: the shared `password` setting holds it (Niclas 12-10) |
 | menu.sound.move | the menus' sounds | a tick moving between rows, a click going in and out, a buzz at a row that cannot be used | done | `MenuTable::sounds` (main_menu.hpp): Quake III Arena's own (q3_pages.cpp): a page opened menu1, the focus moved or a row changed menu2, a page closed menu3, a dimmed row pressed menu4 (`GameMenu::take_blocked`); played by `play_menu_frame` |
-| menu.cursor | the mouse pointer | the game's own arrow moved by the mouse over every page | missing | rank 3: verify: the shared menu's pointer |
+| menu.cursor | the mouse pointer | the game's own arrow moved by the mouse over every page | done | `games/shooters_edge/q3/menu/q3_look.cpp`: `menu/art/3_cursor2` 32 screen px centred on the mouse over every page of the look (`OwnLook::pointer`, drawn last by `GameMenu::draw`); the window hides the system pointer meanwhile (client/main_calls.cpp) (tests/shooters_edge_q3_look_test.cpp) |
 
 ## The single-player game
 
@@ -907,5 +907,5 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | sp.cmd.postgame | `postgame <numbers>` | sent by the rules at a single-player match's end: opens the end page with the match's numbers | done | sent only to the player on the server's own machine (q3/net/q3_serve.cpp), read by the client (q3/client/q3_demo_play.cpp) and opened as `menu_own` (q3_report_line in q3/net/q3_remote.cpp, menu/own_screen.hpp) |
 | sp.cmd.ui-cache | `ui_cache` | loads every menu picture ahead | not-taken | our design: no meaning in our program (a loading aid of the original's menus) |
 | sp.cmd.ui-cinematics | `ui_cinematics` | opens CINEMATICS | done | `ui_cinematics` opens CINEMATICS (`q3/client/q3_cvars.cpp`) |
-| sp.cmd.ui-teamorders | `ui_teamOrders` | opens TEAM ORDERS | missing | rank 3: no such command |
+| sp.cmd.ui-teamorders | `ui_teamOrders` | opens TEAM ORDERS | done | q3_cvars.cpp: ui_teamOrders opens TEAM ORDERS (pushmenu orders) in a team game the player plays in, nothing otherwise (tests/shooters_edge_q3_game_screen_test.cpp) |
 | sp.cmd.ui-cdkey | `ui_cdkey` | opens CD KEY | not-taken | our design: no CD key |

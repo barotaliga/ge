@@ -42,7 +42,9 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -107,6 +109,7 @@ void caption_type(const SearchPath& files, ge::ui::Image& glyphs, std::string& f
 // A Quake II entity's look bits (q2_look.hpp) onto its placing; its effect bits are the
 // Quake II's own, so none of them reaches the effects that read Quake's.
 void q2_placed(const DemoEntity& e, Placed& p) {
+#if SE_BUILT_Q2
   const ge::classic::Q2Look look =
       ge::classic::q2_look(static_cast<uint32_t>(e.effects), static_cast<uint32_t>(e.render_fx));
   p.effects = 0;
@@ -126,6 +129,9 @@ void q2_placed(const DemoEntity& e, Placed& p) {
   p.q2_anim = e.effects &
               0x3c00;  // its frames cycled by the picture's clock (ge::classic::q2_texture_frame)
   for (int c = 0; c < 3; c++) p.shell_rgb[c] = look.shell_rgb[c];
+#else
+  (void)e, (void)p;
+#endif
 }
 
 // Quake II's model 255 (`kQ2OwnLook`): the player's own figure (`EffectModel::figure_q2`) in the
@@ -133,6 +139,7 @@ void q2_placed(const DemoEntity& e, Placed& p) {
 // `carried`: the weapon he carries (his second model 255: the skin's high byte, its place among the
 // list's carried names from 1), else 0.
 int q2_own_look(const DemoState& s, const DemoEntity& e, Placed& p, int* carried) {
+#if SE_BUILT_Q2
   *carried = 0;
   if (e.model != kQ2OwnLook) return -1;
   const int listed = static_cast<int>(s.models.size());
@@ -151,6 +158,11 @@ int q2_own_look(const DemoState& s, const DemoEntity& e, Placed& p, int* carried
       }
   }
   return p.modelindex;
+#else
+  (void)s, (void)e, (void)p;
+  *carried = 0;
+  return -1;
+#endif
 }
 
 }  // namespace
@@ -179,6 +191,7 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
     p.turns_as_q2 = !q2;  // Quake II's items on other rules turn as its own do
     if (s.format == DemoFormat::q2) {
       q2_placed(e, p);
+#if SE_BUILT_Q2
       if (q2_extended(s.protocol)) {  // a picture of the server's list worn as its skin
         p.skin_picture =
             ge::classic::q2_custom_skin(static_cast<uint32_t>(e.render_fx), e.skin, s.images);
@@ -186,6 +199,7 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
       }
       p.infra_red = ge::classic::q2_infra_red(s.rdflags, static_cast<uint32_t>(e.render_fx),
                                               p.shell, p.full_bright);
+#endif
     }
     p.scale = e.scale;
     for (int c = 0; c < 3; c++) p.colormod[c] = e.colormod[c];

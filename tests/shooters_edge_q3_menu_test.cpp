@@ -185,7 +185,9 @@ TEST(customize_controls_lists_the_games_moves_and_reads_its_spellings) {
   CHECK(item(m, "controls_misc", "c29")->text == "GESTURE");
   CHECK(item(m, "controls_misc", "c29")->choices[0] == "MOUSE3");
   CHECK(item(m, "controls_misc", "c31")->text == "CHAT - TEAM");
-  CHECK(sm::controls_of(sm::q3_menu()).size() == 32);
+  CHECK(item(m, "controls_misc", "c32")->text == "CHAT - TARGET");
+  CHECK(item(m, "controls_misc", "c33")->text == "CHAT - ATTACKER");
+  CHECK(sm::controls_of(sm::q3_menu()).size() == 34);
   // A key the menu binds is ours; the move's keys under the game's spelling go with it.
   CHECK(sm::bind_command(sm::q3_menu(), "controls_misc", "c27") == "+showscores");
   CHECK(sm::bind_control(w.con, "+showscores", "f1"));

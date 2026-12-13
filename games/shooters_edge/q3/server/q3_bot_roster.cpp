@@ -91,7 +91,7 @@ Q3InfoPairs q3_bot_info(const Q3BotInfo& bot, float skill, std::string_view altn
 
 std::vector<std::string> q3_bot_list(const std::vector<Q3BotInfo>& roster) {
   std::vector<std::string> out;
-  out.push_back(padded("name", 17) + padded("model", 17) + padded("aifile", 21) + "funname");
+  out.push_back("^1" + padded("name", 17) + padded("model", 17) + padded("aifile", 21) + "funname");
   for (const Q3BotInfo& bot : roster)
     out.push_back(padded(or_else(bot.name, "UnnamedPlayer"), 16) + " " +
                   padded(or_else(bot.model, "visor/default"), 16) + " " +

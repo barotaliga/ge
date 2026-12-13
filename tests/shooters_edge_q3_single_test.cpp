@@ -130,6 +130,13 @@ TEST(a_single_player_match_seats_its_arena_and_ends_on_the_winners_stand) {
   CHECK(!in_match(2));
   CHECK_MSG(sv::q3_info_get(s.game.user_info[1], "name") == "Rook", s.game.user_info[1]);
   CHECK_MSG(sv::q3_info_get(s.game.user_info[1], "skill") == "5.00", s.game.user_info[1]);
+  // The announcer names it as it enters: its skin's sound, the model's for the default skin.
+  const auto announced = [&](std::string_view sound) {
+    for (const std::string& line : s.game.config)
+      if (line == sound) return true;
+    return false;
+  };
+  CHECK(announced("sound/player/announce/visor.wav"));
   run(1600);
   CHECK(in_match(2));
   CHECK(s.arena_bots.empty());
