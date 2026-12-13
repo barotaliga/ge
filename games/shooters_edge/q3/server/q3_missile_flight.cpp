@@ -93,6 +93,7 @@ bool burst(Q3Game& g, Q3Ent& m, sh::Vec3f at, int32_t spared) {
 
 // The BFG ball's lasers, a blow every tenth of a second: each player within their reach whom
 // the line from the ball meets first, the owner spared, takes a light blow that pushes not.
+#if SE_REMIX_Q2_Q3
 void ball_lasers(Q3Game& g, Q3Ent& m) {
   m.lasers_at += kQ2LaserMs;
   const sh::HitRules& hits = *set_of(m);
@@ -114,6 +115,7 @@ void ball_lasers(Q3Game& g, Q3Ent& m) {
                .knock = 0});
   }
 }
+#endif  // SE_REMIX_Q2_Q3: only Quake II's BFG ball strikes with lasers
 
 // Its time is up in the air: it goes off where it is, facing up.
 void time_out(Q3Game& g, Q3Ent& m) {
@@ -243,7 +245,9 @@ void q3_run_missile(Q3Game& g, Q3Ent& m) {
     if (m.s.type != gc::kQ3KindMissile) return;
   }
   q3_mine_left_owner(g, m);
+#if SE_REMIX_Q2_Q3
   if (m.lasers_at != 0 && g.level.time >= m.lasers_at) ball_lasers(g, m);
+#endif
   q3_run_think(g, m);
 }
 

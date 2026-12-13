@@ -38,8 +38,12 @@
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_arms.hpp"
+#endif
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arms.hpp"
+#endif
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 
@@ -85,9 +89,13 @@ constexpr Q3Wear q3_wear_bouncing(Q3Wear w, ge::classic::Q3OtherBounce bounce) {
   w.bounce = bounce;
   return w;
 }
+#if SE_REMIX_Q1_Q3
 inline constexpr Q3Wear kQ3WearsQuake = q3_wear_bouncing(
     q3_wear_of("q1", ge::shooter::kQ1Hits, profiles::kQ1Weapons, kQ3SlotsAsQuake, true),
     {.rest_up = true});
+#endif
+
+#if SE_REMIX_Q2_Q3
 
 // Quake II's eight, numbered here by the slot each takes: its rounds a shot and its time between
 // shots from its own row.
@@ -123,6 +131,7 @@ constexpr ge::classic::Q2ArmId q3_worn_q2_id(const profiles::WeaponRow& row) {
   return static_cast<ge::classic::Q2ArmId>(static_cast<int>(row.fire) -
                                            static_cast<int>(profiles::kFireQ2First));
 }
+#endif
 
 // What a worn weapon's shot is to someone aiming it (a bot): how fast it flies (0: it hits at
 // once), whether it falls, its fuse, the hit it deals (all its pellets together), its pellets, the
@@ -141,6 +150,7 @@ constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
   namespace gc = ge::classic;
   using profiles::Fire;
   const auto whole = [](float v) { return static_cast<int32_t>(v); };
+#if SE_REMIX_Q2_Q3
   if (profiles::fire_is_q2(row.fire)) {
     const gc::Q2ArmId id = q3_worn_q2_id(row);
     const int32_t hit = gc::kQ2Arms[static_cast<int>(id)].damage_dm;
@@ -165,7 +175,9 @@ constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
         return {.damage = hit};
     }
   }
+#endif
   switch (row.fire) {
+#if SE_REMIX_Q1_Q3
     case Fire::spike:
       return {.speed = gc::kQ1SpikeSpeed, .damage = whole(row.damage)};
     case Fire::grenade:
@@ -178,6 +190,7 @@ constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
       return {.speed = gc::kQ1RocketSpeed,
               .radius = gc::kQ1RocketSplash + kQ3WornQ1BlastReach,
               .damage = whole(gc::kQ1RocketHit)};
+#endif
     case Fire::melee:
       return {.damage = whole(row.damage), .melee = true};
     default:
@@ -187,8 +200,13 @@ constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
 
 // The wear `sv_wear` names, or null (the game's own weapons).
 constexpr const Q3Wear* q3_wear(std::string_view id) {
-  for (const Q3Wear* wear : {&kQ3WearsQuake, &kQ3WearsQuake2})
-    if (id == wear->id) return wear;
+#if SE_REMIX_Q1_Q3
+  if (id == kQ3WearsQuake.id) return &kQ3WearsQuake;
+#endif
+#if SE_REMIX_Q2_Q3
+  if (id == kQ3WearsQuake2.id) return &kQ3WearsQuake2;
+#endif
+  (void)id;
   return nullptr;
 }
 

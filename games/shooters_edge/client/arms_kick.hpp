@@ -28,7 +28,9 @@
 
 #include "core/num.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arms.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -64,9 +66,22 @@ inline int whole_frame(const WholeFrames& w, int rest, int fire_first, int fire_
   return f < fire_last ? f : fire_last;
 }
 
+// The kick to draw: the view's angles (pitch, yaw, roll) and its eye's offset, in the map's axes.
+// Quake II's own kick in a build with Quake II; none without (no other game's hand kicks so).
+#if SE_BUILT_Q2
+using ArmsKickAt = ge::classic::Q2Kick;
+#else
+struct ArmsKickAt {
+  float angles[3] = {0, 0, 0};
+  float origin[3] = {0, 0, 0};
+};
+#endif
+
 struct ArmsKick {
   WholeFrames read;
+#if SE_BUILT_Q2
   ge::classic::Q2KickBlend blend;
+#endif
   std::string_view model;  // the view model last looked at
   int frame = -1;          // its frame then; -1 none yet
   int in_row = 0;          // the machinegun's shots in a row
@@ -75,8 +90,9 @@ struct ArmsKick {
 // One look at the hand at time `t` (s): view model `model` on `frame`, the view along `forward`
 // (a unit vector in the map's axes), `deathmatch` the rules' (no climb), `who` the player's number.
 // The kick to draw now.
-inline ge::classic::Q2Kick arms_kick_step(ArmsKick& k, std::string_view model, int frame, double t,
-                                          const float forward[3], bool deathmatch, uint32_t who) {
+#if SE_BUILT_Q2
+inline ArmsKickAt arms_kick_step(ArmsKick& k, std::string_view model, int frame, double t,
+                                 const float forward[3], bool deathmatch, uint32_t who) {
   namespace gc = ge::classic;
   const profiles::HeldFrames* held = profiles::held_frames(model);
   if (held == nullptr || model != k.model) {  // another weapon: no shot read across the change
@@ -105,5 +121,13 @@ inline ge::classic::Q2Kick arms_kick_step(ArmsKick& k, std::string_view model, i
   gc::q2_kick_advance(k.blend, t);
   return gc::q2_kick_at(k.blend, t);
 }
+#else
+inline ArmsKickAt arms_kick_step(ArmsKick& k, std::string_view model, int frame, double,
+                                 const float*, bool, uint32_t) {
+  k.model = model;
+  k.frame = frame;
+  return {};
+}
+#endif
 
 }  // namespace shooters_edge::client

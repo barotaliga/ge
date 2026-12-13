@@ -30,7 +30,13 @@
 #include <algorithm>
 #include <span>
 
+#include "shooters_edge/profiles/built_games.hpp"
+#if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_arms.hpp"
+#endif
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_arms.hpp"
+#endif
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
@@ -297,14 +303,17 @@ void fire_hook(Shot& shot) {
   }
 }
 
+#if SE_REMIX_Q2_Q3
 // How long another game's BFG ball flies before it goes off.
 constexpr int32_t kQ2BallLifeMs = 20000;
+#endif
 
 // ANOTHER GAME'S WEAPONS (q3_worn_arms.hpp): a slot's row fired by its kind, its lines and
 // blasts by the set the weapons bring (`shot.hits`).
 
 // A flight from `from` at `rate` a second, starting now.
-gc::Q3Trajectory flight(const Shot& shot, sh::Vec3f from, sh::Vec3f rate, bool falls) {
+[[maybe_unused]] gc::Q3Trajectory flight(const Shot& shot, sh::Vec3f from, sh::Vec3f rate,
+                                         bool falls) {
   gc::Q3Trajectory path{};
   path.kind = falls ? gc::kQ3TrGravity : gc::kQ3TrLinear;
   path.time = shot.g.level.time;
@@ -316,7 +325,8 @@ gc::Q3Trajectory flight(const Shot& shot, sh::Vec3f from, sh::Vec3f rate, bool f
 // A missile launched on `path` with the row's numbers: it looks and is told as `look`'s own
 // (the slot's, or the plasma ball for a slot that throws nothing), and flies, lands and bursts by
 // the worn set.
-Q3Ent& launch_worn(Shot& shot, int32_t look, const gc::Q3Trajectory& path, gc::Q3Missile row) {
+[[maybe_unused]] Q3Ent& launch_worn(Shot& shot, int32_t look, const gc::Q3Trajectory& path,
+                                    gc::Q3Missile row) {
   const gc::Q3Missile own = gc::q3_missile(look);
   const int32_t held = shot.by.s.weapon;
   row.means = look == held ? own.means : gc::q3_arm(held).means;
@@ -349,7 +359,8 @@ struct Spray {
   int32_t knock = -1;
   bool one_blow = true;
 };
-void worn_pellets(Shot& shot, const sh::ViewAxes& aim, const Spray& spray, int32_t means) {
+[[maybe_unused]] void worn_pellets(Shot& shot, const sh::ViewAxes& aim, const Spray& spray,
+                                   int32_t means) {
   Q3Game& g = shot.g;
   int32_t summed[gc::kQ3MaxClients] = {};
   sh::Vec3f met_at[gc::kQ3MaxClients];
@@ -414,6 +425,7 @@ void worn_beam(Shot& shot, const profiles::WeaponRow& row, int32_t means) {
     mark(shot.g, middle, gc::kQ3EvMissileMiss);
 }
 
+#if SE_REMIX_Q2_Q3
 // QUAKE II'S, by its own numbers (q2/defs/q2_arms.hpp): a line hit pushes by the weapon's
 // knockback, a bolt by its 1 and a rocket's own hit not at all.
 
@@ -536,6 +548,7 @@ void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bo
       return;
   }
 }
+#endif  // SE_REMIX_Q2_Q3
 
 // A beam fired with the firer's head under water lets every cell go at once round him: the row's
 // discharge a cell, reaching and falling off by the worn set, the firer in it too.
@@ -557,9 +570,12 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
   const int32_t means = gc::q3_arm(weapon).means;
   // A shot that takes two rounds fired on the last one is the lighter weapon's.
   const bool whole = !(row.cost > 1 && shot.c.worn_spent == 1);
+  (void)g;
+  (void)whole;  // read only by the other games' weapons this build holds
   switch (row.fire) {
     case Fire::melee:
       return worn_cut(shot, row, means);
+#if SE_REMIX_Q1_Q3
     case Fire::pellets: {
       const bool super = whole && row.count > gc::kQ1ShotgunPellets;
       return worn_pellets(shot, shot.aim,
@@ -616,11 +632,14 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
                   flight(shot, shot.muzzle, shot.aim.forward * gc::kQ1RocketSpeed, false), rocket);
       return;
     }
+#endif
     case Fire::beam:
       if (row.splash > 0 && shot.by.water_level > 1) return worn_discharge(shot, row, weapon);
       return worn_beam(shot, row, means);
     default:
+#if SE_REMIX_Q2_Q3
       if (profiles::fire_is_q2(row.fire)) fire_worn_q2(shot, row, weapon, whole);
+#endif
       return;
   }
 }
@@ -735,6 +754,7 @@ void q3_weapon_hook_free(Q3Game& g, Q3Ent& hook) {
   q3_free(g, hook);
 }
 
+#if SE_REMIX_Q2_Q3
 // The chaingun's burst a let-go attack still owes: a step each tenth of a second its clock
 // passes without a shot of his own.
 void chain_burst(Q3Game& g, Q3Ent& e) {
@@ -773,7 +793,10 @@ void chain_burst(Q3Game& g, Q3Ent& e) {
   }
 }
 
+#endif  // SE_REMIX_Q2_Q3
+
 void q3_fire_charged(Q3Game& g, Q3Ent& e) {
+#if SE_REMIX_Q2_Q3
   chain_burst(g, e);
   Q3Client& c = g.client_of(e);
   if (c.worn_ball_at == 0 || c.ps.command_time < c.worn_ball_at) return;
@@ -791,6 +814,10 @@ void q3_fire_charged(Q3Game& g, Q3Ent& e) {
       shot, gc::kQ3Bfg, flight(shot, shot.muzzle, shot.aim.forward * gc::kQ2BfgSpeed, false), ball);
   m.knock = 0;
   m.lasers_at = g.level.time + kQ2LaserMs;
+#else
+  (void)g;
+  (void)e;  // Quake II's chaingun and BFG are worn only in a build with Quake II
+#endif
 }
 
 void q3_weapons_think(Q3Game& g, Q3Ent& e) {
