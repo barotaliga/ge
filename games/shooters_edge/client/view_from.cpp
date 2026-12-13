@@ -34,10 +34,15 @@ void add_view_from(ge::console::Console& con, ViewFrom& v) {
                     c.print(view_from_line(v.last, v.place));
                   });
   con.add_command("getpos",
-                  "getpos: Prints where you stand and look, ready to paste back: as setpos, as "
-                  "the picture lab's views, and as r_viewfrom.",
+                  "getpos: Prints where you stand and look, ready to paste back as setpos, the "
+                  "picture lab's views and r_viewfrom, and copies the lines to the clipboard.",
                   [&v](ge::console::Console& c, const ge::console::Args&) {
-                    for (const std::string& line : getpos_lines(v.last, v.place)) c.print(line);
+                    std::string all;
+                    for (const std::string& line : getpos_lines(v.last, v.place)) {
+                      c.print(line);
+                      all += line + "\n";
+                    }
+                    if (v.copy && v.copy(all)) c.print("getpos: copied to the clipboard.");
                   });
   con.set_command_related("getpos", "viewfrom setpos viewpos");
 }

@@ -143,7 +143,8 @@ struct Bsp {
   // first's w; how many in glow.w
   ray_bodies: array<vec4f, 32>,
   // r_raytrace 3's bounce points (GpuBsp::bounce): three rows each, the point and its share (w),
-  // its wall's normal, the light it took; how many in bounce_info.x
+  // its wall's normal, the light it took; how many in bounce_info.x; bounce_info.y 1 the map's
+  // own light coloured in its lightmaps (a 46 map's), which the rebake keeps
   bounce: array<vec4f, 96>,
   bounce_info: vec4f,
 };
@@ -2517,10 +2518,11 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
   // A map whose own light is coloured (`faces.w` < 0: its luxels lit by their brightest colour,
   // Quake II's) keeps its lightmap's colour as well: the rebake's bounce, tinted by the sky and
   // the walls, came out far more saturated, and the brightest-colour rule then lifted a red luxel
-  // nearly five times over (the whole room washed red and blown out).
+  // nearly five times over (the whole room washed red and blown out). A 46 map's lightmaps are
+  // coloured by its own lights (`bounce_info.y`): kept the same way, or its rooms wash red too.
   if (in.lm.x >= 0.0) {
     let own = lightmap(in.lm, in.styles);
-    if (bsp.faces.w < 0.0) {
+    if (bsp.faces.w < 0.0 || bsp.bounce_info.y > 0.5) {
       e = own;
     } else {
       e *= dot(own, kLuma) / max(dot(e, kLuma), 1e-4);
@@ -2569,7 +2571,10 @@ fn shade_modern(in: Frag) -> FsOut {
   if (bsp.info.y > 1.5 && in.lm2.x >= 0.0) {
     return rebaked(in, f);
   }
-  if (bsp.info.y < 0.5) {
+  // Under the lightmaps; and under the rebake, a 46 map's face it never reached (its models and
+  // curves, lit by their vertices): the map's own light, not the real-time lights alone, which
+  // such a map, with no lights of the engine's, leaves black.
+  if (bsp.info.y < 0.5 || (bsp.info.y > 1.5 && bsp.bounce_info.y > 0.5)) {
     return lightmapped(in, f);
   }
   return real_time(in, f);

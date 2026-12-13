@@ -41,6 +41,10 @@ struct MapPicture {
   // under a half. Empty: the indexed levels above are the picture.
   std::vector<uint8_t> rgba;
   uint32_t rgba_width = 0, rgba_height = 0;
+  // The file `rgba` was read from, without its extension (`textures/base_wall/metal1`), when the
+  // picture is that file alone (no layers laid over it, no glow added): an enhanced copy of it is
+  // found by this.
+  std::string file;
   // HOW ITS FACES ARE DRAWN, where the game's reader knows more than the map stores (a 46 map's
   // textures are materials: material_face.hpp). Left as they stand, the map's own marks rule.
   // - `light`: what lights its faces.

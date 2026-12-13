@@ -141,18 +141,30 @@ void Readback::take_into(Image& img) {
   img.width = width_;
   img.height = height_;
   img.rgba.resize(size_t{width_} * height_ * 4);
+  img.peak = 0;
+  img.above_white = 0;
+  size_t bright = 0;  // pixels with a colour channel past SDR white
   const auto* src = static_cast<const uint8_t*>(buffer_.GetConstMappedRange());
   for (uint32_t y = 0; y < height_; ++y) {
     uint8_t* d = &img.rgba[size_t{y} * width_ * 4];
     if (half_) {
       const uint8_t* line = src + size_t{y} * row_bytes_;
       const float w = white_;
+      bool over = false;
       for (size_t i = 0; i < size_t{width_} * 4; ++i) {
         uint16_t h = 0;
         std::memcpy(&h, line + i * 2, 2);
         const float v = half_bits_to_float(h);
-        d[i] = (i & 3) == 3 ? static_cast<uint8_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f))
-                            : encode_srgb8(v / w);
+        if ((i & 3) == 3) {
+          d[i] = static_cast<uint8_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f));
+          if (over) ++bright;
+          over = false;
+          continue;
+        }
+        const float r = v / w;
+        if (r > img.peak) img.peak = r;  // NaN compares false: never a peak
+        over = over || r > 1.001f;       // past white by more than a half float's rounding
+        d[i] = encode_srgb8(r);
       }
       continue;
     }
@@ -161,6 +173,8 @@ void Readback::take_into(Image& img) {
       for (size_t x = 0; x < width_; ++x) std::swap(d[x * 4], d[x * 4 + 2]);
     }
   }
+  if (half_ && width_ > 0 && height_ > 0)
+    img.above_white = static_cast<float>(bright) / static_cast<float>(size_t{width_} * height_);
   buffer_.Unmap();
   mapped_ = false;
 }

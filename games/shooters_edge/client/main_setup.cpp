@@ -165,6 +165,7 @@ void add_view_settings(MainEarly& early) {
   cl::default_binds(console);        // before the configs, which rebind what the player changed
   console.cvars().set_layer(cl::kLayerClassic);
   shooters_edge::look::add_picture_cvars(console, picture);
+  view_from.copy = [](std::string_view text) { return ge::platform::set_clipboard_text(text); };
   cl::add_view_from(console, view_from);
   cl::add_render_words(console, render_words, picture.sky_typed, [&] {
     return listen.server != nullptr && listen.map ? listen.map->name : std::string();

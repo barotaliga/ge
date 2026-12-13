@@ -189,8 +189,18 @@ function(se_module_table layer table type out)
 endfunction()
 se_module_table(server game_module GameModule se_game_modules_cpp)
 list(APPEND SHOOTERS_EDGE_SERVER_SOURCES ${se_game_modules_cpp})
+# Our own rules (rules/ below) are Quake's deathmatch and campaign: built only in a build with
+# Quake, or while SE_GAMES_STRICT is off (M93g); the server's programs answer "no Quake" without.
+set(se_rules_built ON)
+if(SE_GAMES_STRICT AND NOT q1 IN_LIST se_module_ids)
+  set(se_rules_built OFF)
+endif()
+set(se_rules_lib)
+if(se_rules_built)
+  set(se_rules_lib shooters_edge_rules)
+endif()
 add_library(shooters_edge_server STATIC ${SHOOTERS_EDGE_SERVER_SOURCES})
-target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim shooters_edge_rules ge_save ge_server
+target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim ${se_rules_lib} ge_save ge_server
                       ${se_netclients})
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_server)
 
@@ -210,6 +220,7 @@ file(GLOB SHOOTERS_EDGE_RULES_CAMPAIGN CONFIGURE_DEPENDS
 # the right side still runs), so Clang's warning that a `&&` was meant is off for them alone.
 set_source_files_properties(${SHOOTERS_EDGE_RULES_SOURCES} PROPERTIES COMPILE_OPTIONS
   "$<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wno-bitwise-instead-of-logical>")
+if(se_rules_built)
 add_library(shooters_edge_rules_campaign OBJECT ${SHOOTERS_EDGE_RULES_COMMON})
 target_compile_definitions(shooters_edge_rules_campaign PRIVATE SE_RULES_CAMPAIGN=1)
 target_include_directories(shooters_edge_rules_campaign PUBLIC ${PROJECT_SOURCE_DIR}/games)
@@ -227,6 +238,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   set_source_files_properties(${SHOOTERS_EDGE_RULES_SOURCES} PROPERTIES COMPILE_OPTIONS
                                                                         -Wno-bitwise-instead-of-logical)
 endif()
+endif()  # se_rules_built
 
 # Its bots (bots/): the pilot (kits/shooterbots/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
@@ -398,6 +410,7 @@ ge_add_mod(shooters_edge_mod_vampire NAME vampire VERSION 1.0.0 GAME shooters_ed
   INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games WASM)
 # The game's own rules as rules packages (sim/rules_api.hpp): the same sources as the built-in
 # copy above, each package the program its server loads in place of that copy.
+if(se_rules_built)
 ge_add_mod(shooters_edge_rules_arena NAME arena VERSION 1.0.0 GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_ARENA} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_arena.cpp
@@ -413,6 +426,7 @@ foreach(package shooters_edge_rules_arena shooters_edge_rules_campaign_package)
   target_compile_definitions(${package}
     PRIVATE $<TARGET_PROPERTY:ge_classic,INTERFACE_COMPILE_DEFINITIONS>)
 endforeach()
+endif()  # se_rules_built
 
 # Its client (client/): the listen server and its local player (listen.hpp), the search path over
 # a game folder's packs (files.hpp), the player's keys and mouse (controls.hpp) and what he sees of

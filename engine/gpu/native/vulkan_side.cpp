@@ -52,6 +52,11 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   VkInstanceCreateInfo info{};
   info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   info.pApplicationInfo = &app;
+  // The native presenter's surfaces (vulkan_side_present.cpp): every kind the loader offers.
+  const std::vector<const char*> surfaces = vk_side::surface_extensions(gipa);
+  info.enabledExtensionCount = static_cast<uint32_t>(surfaces.size());
+  info.ppEnabledExtensionNames = surfaces.data();
+  impl->surfaces = !surfaces.empty();
   const auto create_instance =
       reinterpret_cast<PFN_vkCreateInstance>(gipa(nullptr, "vkCreateInstance"));
   if (create_instance(&info, nullptr, &impl->instance) != VK_SUCCESS) {
@@ -120,7 +125,17 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   queue_infos[0].queueFamilyIndex = impl->family;
   queue_infos[1].queueFamilyIndex = impl->compute_family;
   std::vector<const char*> extensions = {"VK_KHR_external_memory_fd"};
+  impl->swapchain =
+      impl->surfaces && vk_side::has_device_extension(gipa, inst, impl->gpu, "VK_KHR_swapchain");
+  if (impl->swapchain) extensions.push_back("VK_KHR_swapchain");
   if (impl->caps.share_semaphores) extensions.push_back("VK_KHR_external_semaphore_fd");
+  // Reflex on the presenter: the probe found VK_NV_low_latency2; it also needs present ids.
+  impl->reflex = impl->swapchain && impl->caps.latency == "reflex" &&
+                 vk_side::has_device_extension(gipa, inst, impl->gpu, "VK_KHR_present_id");
+  VkPhysicalDevicePresentIdFeaturesKHR present_id{};
+  present_id.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
+  VkPhysicalDeviceTimelineSemaphoreFeatures timeline{};
+  timeline.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES;
   VkPhysicalDeviceMeshShaderFeaturesEXT mesh{};
   mesh.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
   VkPhysicalDeviceFragmentShadingRateFeaturesKHR rate{};
@@ -139,6 +154,15 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     rate.pipelineFragmentShadingRate = VK_TRUE;
     rate.pNext = features.pNext;
     features.pNext = &rate;
+  }
+  if (impl->reflex) {
+    extensions.push_back("VK_NV_low_latency2");
+    extensions.push_back("VK_KHR_present_id");
+    present_id.presentId = VK_TRUE;
+    timeline.timelineSemaphore = VK_TRUE;
+    present_id.pNext = &timeline;
+    timeline.pNext = features.pNext;
+    features.pNext = &present_id;
   }
   VkDeviceCreateInfo dev{};
   dev.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -168,6 +192,7 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     m.vkCmdDrawMeshTasksEXT = reinterpret_cast<PFN_vkCmdDrawMeshTasksEXT>(
         vkGetDeviceProcAddr(m.device, "vkCmdDrawMeshTasksEXT"));
   }
+  if (m.swapchain && !m.load_present(gipa, vkGetDeviceProcAddr)) m.swapchain = false;
   m.vkGetDeviceQueue(m.device, m.family, 0, &m.queue);
   if (m.async) {
     m.vkGetDeviceQueue(m.device, m.compute_family, 0, &m.compute_queue);
@@ -192,11 +217,14 @@ bool VulkanSide::can_share(const Device& dawn) const {
   return dawn.features.has(Feature::shared_texture) && impl_->caps.share_semaphores;
 }
 
-VulkanSide::ImageId VulkanSide::make_image(uint32_t width, uint32_t height, std::string* why) {
+VulkanSide::ImageId VulkanSide::make_image(uint32_t width, uint32_t height, std::string* why,
+                                           SideImageUse use) {
   Impl& m = *impl_;
   Image im;
   im.info = std::make_unique<ImageInfo>();
-  im.info->fill(width, height);
+  im.storage = use == SideImageUse::compute;
+  im.hdr = use == SideImageUse::hdr;
+  im.info->fill(width, height, use, m.family, m.async ? m.compute_family : VK_QUEUE_FAMILY_IGNORED);
   if (m.vkCreateImage(m.device, &im.info->create, nullptr, &im.image) != VK_SUCCESS) {
     *why = "The Vulkan side path could not make a shared image.";
     return 0;
@@ -256,7 +284,7 @@ bool VulkanSide::read_back(ImageId id, std::vector<uint8_t>* rgba, std::string* 
     return false;
   }
   const VkExtent3D e = im->info->create.extent;
-  const VkDeviceSize bytes = VkDeviceSize{e.width} * e.height * 4;
+  const VkDeviceSize bytes = VkDeviceSize{e.width} * e.height * (im->hdr ? 8 : 4);
   VkBufferCreateInfo bi{};
   bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
   bi.size = bytes;
@@ -503,7 +531,7 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device&, std::string* why) {
 #if defined(__APPLE__)
   *why = "On Apple the side path is Metal (MetalSide), not Vulkan.";
 #elif defined(_WIN32)
-  *why = "The Windows side path is not built yet.";
+  *why = "On Windows the side path is Direct3D 12 (D3D12Side), not Vulkan.";
 #else
   *why = "This build has no native side path (built without the Vulkan headers).";
 #endif
@@ -511,7 +539,9 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device&, std::string* why) {
 }
 
 bool VulkanSide::can_share(const Device&) const { return false; }
-VulkanSide::ImageId VulkanSide::make_image(uint32_t, uint32_t, std::string*) { return 0; }
+VulkanSide::ImageId VulkanSide::make_image(uint32_t, uint32_t, std::string*, SideImageUse) {
+  return 0;
+}
 bool VulkanSide::clear(ImageId, const float*, std::string*) { return false; }
 bool VulkanSide::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
 wgpu::Texture VulkanSide::share(ImageId, Device&, std::string*) { return {}; }

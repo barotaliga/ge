@@ -130,4 +130,30 @@ TEST(a_float_hdr_frame_reads_back_as_the_sdr_picture) {
   CHECK(img.rgba[1] == 255);  // 6 / 2 = 3, past white: clipped
   CHECK(img.rgba[2] == 0);
   CHECK(img.rgba[3] == 255);
+  // What was past white is told: every pixel's green is 3 times the white.
+  CHECK(img.peak == 3.0f);
+  CHECK(img.above_white == 1.0f);
+}
+
+// A float frame drawn within white (a menu at SDR white) shows no highlight past it.
+TEST(a_float_frame_within_white_tells_no_highlight) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  ge::gpu::Target target =
+      ge::gpu::create_target(*d, "test.hdr.sdr", 8, 4, wgpu::TextureFormat::RGBA16Float);
+  wgpu::RenderPassColorAttachment colour{};
+  colour.view = target.view;
+  colour.loadOp = wgpu::LoadOp::Clear;
+  colour.storeOp = wgpu::StoreOp::Store;
+  colour.clearValue = {1.0, 0.5, 0.0, 1.0};
+  wgpu::RenderPassDescriptor pass{};
+  pass.colorAttachmentCount = 1;
+  pass.colorAttachments = &colour;
+  wgpu::CommandEncoder encoder = d->device.CreateCommandEncoder();
+  encoder.BeginRenderPass(&pass).End();
+  wgpu::CommandBuffer commands = encoder.Finish();
+  d->queue.Submit(1, &commands);
+  const ge::gpu::Image img = ge::gpu::read_now(*d, target);
+  CHECK(img.peak == 1.0f);
+  CHECK(img.above_white == 0.0f);
 }

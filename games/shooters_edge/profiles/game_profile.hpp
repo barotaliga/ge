@@ -219,7 +219,11 @@ inline constexpr GameProfile kGameProfiles[] = {
      .tables = kQ1Tables,
      .held_weapons = kQ1Held,
      .pack_held_weapons = kQ1PackHeld,
+#if SE_BUILT_Q1
      .arsenal = kQ1Arsenal,
+#else
+     .arsenal = {},  // a build without Quake: its weapons' rows are not in it
+#endif
      .words = kQ1ServerWords,
      .episode_maps = kQ1Episodes,
      .weapon_groups = kQ1Groups,
