@@ -245,6 +245,19 @@ struct Options {
   // light's disc, so a big source's edge is soft.
   int raytrace = 0;
   int raytrace_rays = 2;
+  // LIGHT ACROSS WATER (render/wgsl/through_water.wgsl; the lit looks): the pools whose surface
+  // bends the real-time lights' paths, kShadowPools at most: a light over one lights its floor
+  // along the bent path (the figures' shadows there where the bent rays put them, wobbling with the
+  // ripples; its light through by Fresnel, the surface's lens and the water's extinction), and a
+  // light under one lights the room over it so (its light out through the cone, a web of caustics
+  // on the ceiling). None: every light's path straight, as before.
+  struct Pool {
+    double box[4] = {0, 0, 0, 0};  // world m: x0, z0, x1, z1
+    double level = 0;              // world m
+    double extinction = 0;         // 1/m: the light's own fall in the water
+    double chop = 0;               // rad: the ripples' slope (0 a still surface)
+  };
+  std::vector<Pool> pools;
   bool portal_lights = true;  // each teleporter's panel lights its room with a slow pulse
   // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, r_bonfires): from higher
   // up, softer and brighter (`fire_light_gain`).
@@ -435,6 +448,8 @@ struct GpuMover {
 inline constexpr int kRayBodies = 16;
 // The points r_raytrace 3's moving lights bounce off a frame at most (GpuBsp::bounce).
 inline constexpr int kBouncePoints = 32;
+// The pools a frame's lights may shine through (render/wgsl/through_water.wgsl's kPoolsMost).
+inline constexpr int kShadowPools = 8;
 
 struct GpuBsp {
   float info[4];
@@ -507,6 +522,10 @@ struct GpuBsp {
   // its share of the light (w), the face's normal, the light it took; how many in bounce_info.x.
   float bounce[kBouncePoints * 3][4];
   float bounce_info[4];
+  // The water the lights shine through (Options::pools): how many (x), then each pool's plan (x0,
+  // z0, x1, z1) and its level, extinction and ripples' slope (render/wgsl/through_water.wgsl).
+  float pool_info[4];
+  float pools[kShadowPools * 2][4];
 };
 
 struct BspDraw;

@@ -234,7 +234,7 @@ bool parse_forced_colours(std::string_view top, std::string_view bottom, int* ou
 constexpr double kDayWhite = 0.78;
 
 ba::Options world_options(Look look, ba::Options base, const Picture& picture) {
-  return world_options(look, base, picture, custom_stops(picture));
+  return world_options(look, std::move(base), picture, custom_stops(picture));
 }
 
 ba::Options world_options(Look look, ba::Options base, const Picture& picture, const Stops& stops) {
