@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <utility>
 
 #include "hub/pages.hpp"
 
@@ -81,8 +82,11 @@ std::vector<std::string> map_backends_start(const HubSpec& spec,
     std::error_code ec;
     fs::create_directories(dir, ec);
     if (ec) {
-      lines.push_back(setting + ": the folder " + dir + " could not be made (" + ec.message() +
-                      "); left out");
+      std::string line = setting;
+      line += ": the folder " + dir;
+      line += " could not be made (" + ec.message();
+      line += "); left out";
+      lines.push_back(std::move(line));
       continue;
     }
     std::string error;
