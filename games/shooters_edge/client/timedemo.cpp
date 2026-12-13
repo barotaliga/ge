@@ -23,7 +23,9 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/view.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_move.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -660,11 +662,16 @@ hud::Status demo_status(const DemoState& s, double t) {
   h.shirt = s.top[me], h.pants = s.bottom[me];
   // The body, where the stream tells it (scripts' values): Quake II's move, else the velocity a
   // client's recording or a single player's keeps.
+  bool q2_body = false;
+#if SE_BUILT_Q2
   if (s.protocol == 34) {
     h.speed = std::sqrt(s.q2_velocity.x * s.q2_velocity.x + s.q2_velocity.y * s.q2_velocity.y);
     h.in_air = (s.q2_move_flags & ge::classic::kSqOnGround) == 0 && !h.dead;
     h.crouched = (s.q2_move_flags & ge::classic::kSqDucked) != 0;
-  } else if (s.velocity_read) {
+    q2_body = true;
+  }
+#endif
+  if (!q2_body && s.velocity_read) {
     h.speed = std::sqrt(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
   }
   h.multiplayer = true;  // a server a client joins seats more than one unless it says otherwise

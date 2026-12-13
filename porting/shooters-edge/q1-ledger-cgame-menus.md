@@ -101,7 +101,7 @@ SINGLE PLAYER and MULTIPLAYER pages are only notices that it plays on the Intern
 | C506 | Demos: .dem recorded and played (q1) | a single-player recording with its signon | done | q1/client/q1_convert_single.cpp, q1_convert_single_out.cpp |  |
 | C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | net/match_record.hpp, client/demo_playback.cpp |  |
 | C508 | Screenshot files (both) | quakeNN.pcx (GL: .tga) in the game folder | done | engine/capture/screenshot.cpp (our own format and folder) |  |
-| C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demo_sound.cpp, games/shooters_edge/q2/defs/q2_loop_merge.hpp (classic_static_merge) |  |
+| C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demo_sound.cpp, games/shooters_edge/q1/defs/q1_static_merge.hpp (q1_static_merge) |  |
 | C510 | Stuffed lines run in the console (qw) | what a server stuffs that the client does not answer itself (an alias, `echo`, a setting) runs in the console as the server's: only the commands a game lets a server run and the server's own settings; found while C414 read done with the lines dropped | done | q1/net/qw_client.cpp (`to_run`), net/remote.cpp (`remote_run_stuffed`) |  |
 
 Count: 510 rows, 349 done, 0 missing, 161 not-taken.
