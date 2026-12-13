@@ -224,6 +224,10 @@ bool run_own(Game& g, std::string_view line) {
                type != nullptr && type->integer() == gc::kQ3GameSinglePlayer) {
       g.cvars.set("g_gametype", "0", con::Source::code);
     }
+    // A new game: the single-player words and `devmap` let every bot go first, so an arena seats
+    // only its own (a bot that sat through an earlier match would play it twice); `map` keeps them.
+    if (single || q3_same_word(word, "devmap"))
+      for (int n = 0; n < 64; n++) drop_bot(g, n, "a new game");
     if (change_map(g, words[1]) && g.serve.game != nullptr) {
       g.serve.game->set.cheats = q3_same_word(word, "devmap");  // told with the level's settings
       g.map_start_due = !single;  // a ladder's arena seats its own bots

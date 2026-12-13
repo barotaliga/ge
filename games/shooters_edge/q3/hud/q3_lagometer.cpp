@@ -22,6 +22,7 @@ Q3HudOp& add(std::vector<Q3HudOp>& out, Q3HudOp::Kind kind, float x, float y, fl
   op.kind = kind;
   op.x = x, op.y = y, op.w = w, op.h = h;
   op.tint = tint;
+  op.anchor = Q3Anchor::right;  // the graph's corner; the notice in the middle says otherwise
   return op;
 }
 
@@ -38,6 +39,7 @@ void notice(const Q3LagInput& in, std::vector<Q3HudOp>& out) {
                       {1, 1, 1, 1});
   line.text = kWords;
   line.shadow = true;
+  line.anchor = Q3Anchor::centre;
   // The plug shows for half a second in each second or so (512 ms on, 512 off).
   if (((in.time >> 9) & 1) == 0)
     add(out, Q3HudOp::Kind::picture, kLeft, kTop, kSide, kSide, {1, 1, 1, 1}).name = "gfx/2d/net";
