@@ -112,12 +112,20 @@ TEST(boxes_become_capsules) {
   CHECK(std::fabs(bodies[1].a[1] - 0.2f) < 1e-6);
   // As the world's pass reads them: two rows a capsule, the radius in the first's w.
   float rows[ba::kRayBodies * 2][4] = {};
-  CHECK(ba::ray_bodies(boxes, rows) == 2);
+  CHECK(ba::ray_bodies(boxes, nullptr, rows) == 2);
   CHECK(rows[0][3] == bodies[0].radius && rows[1][1] == bodies[0].b[1]);
   CHECK(rows[2][0] == bodies[1].a[0] && rows[3][3] == 0);
   std::vector<ba::CasterBox> many(ge::render::kTraceBodies + 5, boxes[0]);
   CHECK(ba::caster_bodies(many).size() == ge::render::kTraceBodies);
-  CHECK(ba::ray_bodies(many, rows) == ba::kRayBodies);
+  CHECK(ba::ray_bodies(many, nullptr, rows) == ba::kRayBodies);
+  // Past kRayBodies the nearest to the eye are kept: the far ones first in the list, the near one
+  // (the player's own figure, listed last) still meets the rays.
+  std::vector<ba::CasterBox> crowd(ba::kRayBodies + 4, boxes[0]);
+  for (ba::CasterBox& b : crowd) b.lo[0] += 40, b.hi[0] += 40;
+  crowd.push_back(boxes[0]);
+  const double eye[3] = {0, 1.6, 0};
+  CHECK(ba::ray_bodies(crowd, eye, rows) == ba::kRayBodies);
+  CHECK(rows[0][0] == bodies[0].a[0] && rows[0][3] == bodies[0].radius);
 }
 
 TEST(moving_light_bounces_off_the_floor) {

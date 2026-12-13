@@ -12,6 +12,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/preset.hpp"
+#include "hud/crosshair.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -27,12 +28,14 @@ namespace {
 
 struct Window {
   shooters_edge::look::Picture picture;
+  ge::hud::CrosshairSettings crosshair;
   gc::Console con;
   shooters_edge::view::ViewSettings held;  // the weapon switch's time is a row too
   sm::QualityAuto automatic;
   Window() {
     shooters_edge::look::add_picture_cvars(con, picture);
     shooters_edge::view::add_view_cvars(con.cvars(), held);
+    ge::hud::add_crosshair_cvars(con.cvars(), crosshair);
     sm::add_quality(con, &automatic);
   }
   // A second of frames at `span` ms of GPU time each, 1920x1080; the last level stepped to.
@@ -98,7 +101,12 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
                 "r_textures_upscale stays as the game was first made while vid_classic is 1. Set "
                 "vid_classic 0 to change it.",
             w.con.output().back());
+  // The crosshair's colour and see-through stay the game's own too, then come back as set.
+  w.con.execute("crosshair_alpha 0.5");
+  w.con.execute("crosshair_color 79");
+  CHECK(w.crosshair.alpha == 1 && w.crosshair.colour.empty());
   w.con.execute("vid_classic 0");
+  CHECK(w.crosshair.alpha == 0.5 && w.crosshair.colour == "79");
   w.con.execute("r_textures_upscale 1");  // the player's own change holds: no override
   CHECK(w.picture.ce.textures);
   const size_t before = w.con.output().size();

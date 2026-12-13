@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "hub/archive.hpp"
+#include "hub/map_backends.hpp"
 #include "mod/sha256.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -97,10 +98,27 @@ bool read_index(const Site& site, const fs::path& index, ContentPack& out) {
   out.raw = raw;
   out.files = files;
   out.missing = missing;
+  for (std::string map; f >> map;) out.missing_maps.push_back(map);
   return true;
 }
 
-// The viewer folder's packs mounted in the order the viewer mounts them.
+// The subfolders beside the viewer's packs, by name (links followed, hidden ones left out).
+std::vector<fs::path> viewer_folders(const Site& site) {
+  std::vector<fs::path> out;
+  std::error_code ec;
+  if (site.viewer_dir.empty()) return out;
+  for (fs::directory_iterator it(site.viewer_dir, ec), end; !ec && it != end; it.increment(ec)) {
+    const std::string name = it->path().filename().string();
+    std::error_code e2;
+    if (!name.empty() && name[0] != '.' && fs::is_directory(it->path(), e2))
+      out.push_back(it->path());
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+// The viewer folder's packs mounted in the order the viewer mounts them, then the folders beside
+// them, each a loose game folder with its maps' own packs over it.
 bool mount_viewer_packs(const Site& site, vfs::SearchPath& sp, std::string& error) {
   std::vector<fs::path> packs;
   std::error_code ec;
@@ -120,7 +138,33 @@ bool mount_viewer_packs(const Site& site, vfs::SearchPath& sp, std::string& erro
       return false;
     }
   }
-  if (packs.empty()) {
+  const std::vector<fs::path> folders = viewer_folders(site);
+  for (const fs::path& d : folders) {
+    std::string why;
+    if (!vfs::add_directory(&sp, d.string(), "", &why)) {
+      error = "the folder " + d.filename().string() + " beside the viewer does not read: " + why;
+      return false;
+    }
+    std::vector<fs::path> map_packs;
+    ec.clear();
+    for (fs::directory_iterator it(d / "maps", ec), end; !ec && it != end; it.increment(ec)) {
+      const std::string ext = lower(it->path().extension().string());
+      if (it->is_regular_file(ec) && (ext == ".pak" || ext == ".pk3"))
+        map_packs.push_back(it->path());
+    }
+    ec.clear();
+    std::sort(map_packs.begin(), map_packs.end());
+    for (const fs::path& p : map_packs) {
+      std::vector<uint8_t> bytes;
+      if (!read_file(p, bytes) ||
+          !vfs::add_archive(&sp, p.filename().string(), std::move(bytes), "", &why)) {
+        error = "the map pack " + d.filename().string() + "/maps/" + p.filename().string() +
+                " beside the viewer does not read: " + why;
+        return false;
+      }
+    }
+  }
+  if (packs.empty() && folders.empty()) {
     error = "no pack beside the viewer to take the files from";
     return false;
   }
@@ -160,6 +204,10 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
     std::string why;
     if (ref == nullptr || !vfs::read(sp, *ref, &bytes, &why)) {
       out.missing++;
+      const std::string map = map_of_path(spec, n);
+      if (!map.empty() && std::find(out.missing_maps.begin(), out.missing_maps.end(), map) ==
+                              out.missing_maps.end())
+        out.missing_maps.push_back(map);
       continue;
     }
     if (spec.file_needs) {
@@ -209,8 +257,10 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
     error = "the content pack's file list could not be written";
     return false;
   }
-  const std::string line = out.sha + " " + std::to_string(out.raw) + " " +
-                           std::to_string(out.files) + " " + std::to_string(out.missing) + "\n";
+  std::string line = out.sha + " " + std::to_string(out.raw) + " " + std::to_string(out.files) +
+                     " " + std::to_string(out.missing);
+  for (const std::string& m : out.missing_maps) line += " " + m;
+  line += "\n";
   write_file(index, {reinterpret_cast<const uint8_t*>(line.data()), line.size()});
   return true;
 }
@@ -242,6 +292,12 @@ bool demo_content(const Site& site, const HubSpec& spec, std::string_view demo_s
   return make_pack(site, spec, sp, names, index, out, error);
 }
 
+void content_forget_demo(const Site& site, std::string_view demo_sha) {
+  if (site.archive == nullptr || site.archive->dir.empty() || !is_hex64(demo_sha)) return;
+  std::error_code ec;
+  fs::remove(fs::path(site.archive->dir) / "content" / (std::string(demo_sha) + ".txt"), ec);
+}
+
 bool map_name_ok(std::string_view map) {
   if (map.empty() || map.size() > kMostMapName) return false;
   return std::all_of(map.begin(), map.end(), [](char c) {
@@ -271,6 +327,7 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
   if (!mount_viewer_packs(site, sp, error)) return false;
   if (vfs::find(sp, "maps/" + std::string(map) + ".bsp") == nullptr) {
     error = "no pack beside the viewer holds the map " + std::string(map);
+    out.missing_maps.push_back(std::string(map));
     return false;
   }
   std::vector<std::string> names;
@@ -292,6 +349,14 @@ std::vector<std::string> viewer_maps(const Site& site) {
                       ":" +
                       std::to_string(static_cast<long long>(
                           it->last_write_time(ec).time_since_epoch().count())));
+    }
+    // A folder beside the packs: its maps' folder's time (a map fetched into it changes it).
+    for (const fs::path& d : viewer_folders(site)) {
+      std::error_code e2;
+      const auto t = fs::last_write_time(d / "maps", e2);
+      parts.push_back(
+          d.filename().string() +
+          "/:" + std::to_string(e2 ? 0LL : static_cast<long long>(t.time_since_epoch().count())));
     }
     std::sort(parts.begin(), parts.end());
     for (const std::string& p : parts) key += "|" + p;

@@ -63,7 +63,7 @@ bool fetch_map(const std::string& map, cl::SearchPath& files, ge::web::FileStore
   std::vector<uint8_t> pak;
   size_t n = 0;
   if (!ge::web::fetch_listed(ge::web::map_list_url(map), store, pak, n, error, said)) return false;
-  std::fprintf(stderr, "shooters_edge_viewer: %s: %zu files fetched\n", map.c_str(), n);
+  std::printf("shooters_edge_viewer: %s: %zu files fetched\n", map.c_str(), n);  // progress
   return pak.empty() || cl::add_archive(files, "map-" + map + ".pak", std::move(pak), error);
 }
 

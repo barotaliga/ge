@@ -1,6 +1,6 @@
 // The light entities read off a map's entity text, and each as a bake's light.
 //
-// ge:summary Defines light_entities, bake_light_of and map_bake_lights
+// ge:summary Defines light_entities, bake_light_of, map_bake_lights and panel_lights
 // ge:keywords bsp brush light-entity bake-light colour reach delay falloff spotlight cone
 // ge:skill brush
 // ge:test tests/brush_lights_test.cpp
@@ -392,6 +392,101 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
         out.lights.push_back(b);
       }
     }
+  }
+  return out;
+}
+
+// ---- the panels (38) --------------------------------------------------------------------------
+
+std::vector<PanelLight> panel_lights(const Map& map) {
+  struct Panel {
+    uint32_t texture = 0;
+    double area = 0, centre[3] = {0, 0, 0}, normal[3] = {0, 0, 0};
+    uint32_t faces = 0;
+  };
+  std::vector<Panel> panels;
+  uint32_t first = 0, count = uint32_t(map.surfaces.size());
+  if (!map.models.empty()) {
+    first = std::min(map.models[0].first_surface, count);
+    count = std::min(map.models[0].surface_count, count - first);
+  }
+  constexpr double kSameWay = 0.9;  // cos 25 degrees
+  for (uint32_t i = first; i < first + count; ++i) {
+    const Surface& s = map.surfaces[i];
+    if (s.texture >= map.textures.size() || s.count < 3) continue;
+    const Texture& t = map.textures[s.texture];
+    if (t.lamp <= 0 || t.sky || t.liquid != Liquid::none || s.kind == SurfaceKind::sky) continue;
+    Panel f;
+    f.texture = s.texture;
+    f.faces = 1;
+    for (uint32_t k = 0; k + 2 < s.count; k += 3) {
+      const Vertex* p[3];
+      for (int c = 0; c < 3; ++c) p[c] = &map.vertices[map.indices[s.first + k + uint32_t(c)]];
+      double e1[3], e2[3];
+      sub3(p[1]->pos, p[0]->pos, e1);
+      sub3(p[2]->pos, p[0]->pos, e2);
+      // The way the face looks: its winding's normal, turned to its corners' normals' side.
+      double n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
+                     e1[0] * e2[1] - e1[1] * e2[0]};
+      const double area = reach_of(n) / 2;
+      double given[3] = {0, 0, 0};
+      for (int c = 0; c < 3; ++c)
+        for (int a = 0; a < 3; ++a) given[a] += p[c]->nrm[a];
+      if (given[0] * n[0] + given[1] * n[1] + given[2] * n[2] < 0)
+        for (double& x : n) x = -x;
+      if (!(area > 0)) continue;
+      f.area += area;
+      for (int a = 0; a < 3; ++a) {
+        f.centre[a] += area * (double(p[0]->pos[a]) + p[1]->pos[a] + p[2]->pos[a]) / 3;
+        f.normal[a] += n[a];  // twice the area long: the faces weighed by their area
+      }
+    }
+    if (!(f.area > 0) || !(reach_of(f.normal) > 0)) continue;
+    // Joined to a panel of its texture facing its way whose middle is near its own.
+    Panel* into = nullptr;
+    for (Panel& q : panels) {
+      if (q.texture != f.texture) continue;
+      const double cos_n =
+          (q.normal[0] * f.normal[0] + q.normal[1] * f.normal[1] + q.normal[2] * f.normal[2]) /
+          (reach_of(q.normal) * reach_of(f.normal));
+      double gap[3];
+      for (int a = 0; a < 3; ++a) gap[a] = q.centre[a] / q.area - f.centre[a] / f.area;
+      if (cos_n >= kSameWay && reach_of(gap) <= kPanelJoinUnits) {
+        into = &q;
+        break;
+      }
+    }
+    if (into == nullptr) {
+      panels.push_back(f);
+      continue;
+    }
+    into->area += f.area;
+    into->faces += 1;
+    for (int a = 0; a < 3; ++a) {
+      into->centre[a] += f.centre[a];
+      into->normal[a] += f.normal[a];
+    }
+  }
+  std::vector<PanelLight> out;
+  out.reserve(panels.size());
+  for (const Panel& q : panels) {
+    const double nl = reach_of(q.normal);
+    double at[3];
+    for (int a = 0; a < 3; ++a) at[a] = q.centre[a] / q.area + q.normal[a] / nl * kPanelOutUnits;
+    PanelLight p;
+    p.texture = q.texture;
+    p.area = q.area;
+    p.faces = q.faces;
+    const float f[3] = {float(at[0]), float(at[1]), float(at[2])};
+    to_engine(f, p.light.pos);
+    const double lamp = double(map.textures[q.texture].lamp);
+    p.light.value = std::clamp(kPanelScale * std::sqrt(lamp * q.area), kPanelLeast, kPanelMost);
+    p.light.reach = p.light.value * kUnitM;
+    // A bulb's warm white until the caller tints it by the panel's texture.
+    static const double kBulb[3] = {1.0, 0.8, 0.58};
+    const double luma = 0.2126 * kBulb[0] + 0.7152 * kBulb[1] + 0.0722 * kBulb[2];
+    for (int a = 0; a < 3; ++a) p.light.colour[a] = kBulb[a] / luma;
+    out.push_back(p);
   }
   return out;
 }

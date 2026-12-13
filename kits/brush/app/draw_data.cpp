@@ -338,6 +338,30 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     l.globe = le.globe;
     s.lights.push_back(l);
   }
+  // The lamp panels as lights (38: its rooms lit from their faces more than from its entities),
+  // each in its texture's colour as its face glows, saturated as a lamp's is (rebake.hpp's).
+  const std::vector<PanelLight> panels = panel_lights(m);
+  if (!panels.empty()) {
+    const std::vector<std::array<float, 3>> means = texture_means(s);
+    for (const PanelLight& p : panels) {
+      PointLight l;
+      for (int k = 0; k < 3; ++k) l.pos[k] = p.light.pos[k];
+      l.value = p.light.value;
+      l.reach = p.light.reach;
+      l.seed = hash32(++n * 0x9e3779b1u);
+      double c[3] = {1, 1, 1};
+      if (p.texture < means.size()) {
+        const auto& t = means[p.texture];
+        const double top = std::max({double(t[0]), double(t[1]), double(t[2])});
+        if (top > 0)
+          for (int k = 0; k < 3; ++k) c[k] = (t[size_t(k)] / top) * (t[size_t(k)] / top);
+      }
+      const double luma = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      for (int k = 0; k < 3; ++k) l.colour[k] = luma > 0 ? c[k] / luma : p.light.colour[k];
+      l.panel = true;
+      s.lights.push_back(l);
+    }
+  }
   place_fires(s);
   seen_lights(s);
   return true;
@@ -415,7 +439,7 @@ size_t seen_lights(Scene& scene) {
   }
   size_t seen = 0;
   for (PointLight& l : scene.lights) {
-    l.seen = l.flame || l.fire != Fire::none || l.globe;
+    l.seen = l.flame || l.fire != Fire::none || l.globe || l.panel;
     for (size_t i = 0; i < lamps.size() && !l.seen; ++i) {
       double d2 = 0;
       for (int k = 0; k < 3; ++k) {
@@ -432,7 +456,7 @@ size_t seen_lights(Scene& scene) {
 std::vector<bake::Light> bake_lights(const Scene& scene, double strength) {
   std::vector<bake::Light> out;
   for (const PointLight& l : scene.lights) {
-    if (l.physical) continue;
+    if (l.physical || l.panel) continue;
     LightEntity le;
     for (int k = 0; k < 3; ++k) le.pos[k] = l.pos[k];
     le.value = l.value;
