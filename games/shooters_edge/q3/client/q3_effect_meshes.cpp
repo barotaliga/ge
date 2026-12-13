@@ -183,6 +183,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
         return;
       }
       const bool bullet = e.weapon == gc::kQ3Machinegun || e.weapon == gc::kQ3Shotgun;
+      if (shared_.hits && q3_shared_hit(e.weapon)) return;  // the shared hit's sparks and dust
       const bool ring = e.weapon == gc::kQ3Railgun || e.weapon == gc::kQ3PlasmaGun;
       if (!(bullet ? has_bullet_ : ring && has_ring_)) return;
       const int32_t material = bullet                       ? materials_.bullet
@@ -377,6 +378,8 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     if (starts_[i] == 0 || e.mark == Q3Mark::none || !on_.marks) continue;
     if (shared_.scorches && e.kind == Q3EffectKind::burst && e.ball && q3_shared_shot(e.weapon))
       continue;  // the shared blast's scorch
+    if (shared_.holes && e.kind == Q3EffectKind::burst && !e.ball && q3_shared_hit(e.weapon))
+      continue;  // the shared hit's hole
     // In the effect's second colour (a rail's is its shooter's; white leaves the mark its own).
     marks_.stamp(*f.map, e.mark, e.at, e.facing, e.mark_radius,
                  float(chance(e.at, int32_t(e.mark)) % 360u), e.colour2, now_ms_);
