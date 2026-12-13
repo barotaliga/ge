@@ -52,6 +52,7 @@
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -463,6 +464,11 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     const cl::GameAdapter& quake = cl::qw_adapter();
     cl::ClassicPictures pics = quake.pictures(quake, files, false, {});
     if (pics.hud.bar.empty()) lab.note(pics.hud_why);
+    // `--remix-crosshair=1` (`cr_crosshair` naming the other game): its first mark is Quake's own.
+    if (lab.arg("remix-crosshair") == "1" &&
+        !cl::take_crosshair(remix.files.folder.empty() ? files : remix.files, lab.arg("remix-game"),
+                            pics))
+      lab.note("--remix-crosshair: the other game's files hold no crosshair");
     classic_art = std::move(pics.hud);
     classic_art.finish();  // its pictures moved with it
   }

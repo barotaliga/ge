@@ -75,6 +75,9 @@ struct SettingRow {
   bool inverted = false;
 };
 
+// A "tab:<page>" row pressed: the page up swapped for <page>, the same tab row focused there.
+// False when the row is not a tab, the page is unknown or already up.
+bool swap_to_tab(Menu& menu, std::string_view row_id);
 // Bit and typed rows go through `needs`; the rest through `id`.
 std::string_view setting_of(const SettingRow& row);
 // "???", "K" or "K or L".

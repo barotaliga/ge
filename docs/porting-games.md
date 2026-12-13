@@ -603,12 +603,12 @@ the skill's lessons before the first edit.
   weapon's carry limit for its ammunition).
 - Each part of a match is one `cr_` switch naming whose part it is, chosen apart from the others:
   items never change the sounds (`cr_sounds` does), and the HUD follows the weapons in use.
-- The `cr_` switches are the SERVER's (`kServer | kServerInfo`), only `cr_menu` the player's (the
-  menu is drawn before any server). The host tells its remix in the server info (`cr_enabled 1`
-  and each part naming another game: `client/remix.hpp`'s `remix_info_lines`); our client joining,
-  or playing a demo, reads it back (`remix_told`) and opens the same remix, its map, figures and
-  sounds read from it, whatever the player's own switches say. Another client sees the server's
-  game as it is sent.
+- The `cr_` switches are the SERVER's (`kServer | kServerInfo`), only `cr_menu` and `cr_crosshair`
+  the player's (the menu is drawn before any server; the crosshair is how one player sees). The
+  host tells its remix in the server info (`cr_enabled 1` and each part naming another game:
+  `client/remix.hpp`'s `remix_info_lines`); our client joining, or playing a demo, reads it back
+  (`remix_told`) and opens the same remix, its map, figures and sounds read from it, whatever the
+  player's own switches say. Another client sees the server's game as it is sent.
 - A sound part is every sound the players make, both ways: a name both games ship
   (`player/gasp1.wav`, `items/damage.wav`, `misc/talk.wav`) is the chosen game's own copy, read
   under the played game's that hides it (`vfs::find_below`), and what one game makes on the server

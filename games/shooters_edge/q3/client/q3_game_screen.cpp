@@ -146,6 +146,12 @@ server::Q3ModuleCore* Q3GameScreen::hosted_core() {
 
 void Q3GameScreen::pictures(const ClassicPictures& pics) {
   std::filesystem::path cache = pics.enhanced ? pics.cache : std::filesystem::path{};
+  if (pics.crosshair.game != art.crosshair.game ||
+      pics.crosshair.marks.size() != art.crosshair.marks.size()) {
+    // Another game's crosshairs, or the packs' own again: each read again when next asked.
+    art.crosshair = pics.crosshair;
+    for (char c = 'a'; c <= 'j'; c++) art.pictures.erase(std::string("gfx/2d/crosshair") + c);
+  }
   if (cache == art.cache) return;
   // Every picture read so far was read from the other source: read each again when next asked.
   art.cache = std::move(cache);

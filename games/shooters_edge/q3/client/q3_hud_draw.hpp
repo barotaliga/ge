@@ -25,6 +25,7 @@
 
 #include "brush/material.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/q3/client/q3_hud_stages.hpp"
 #include "shooters_edge/q3/hud/q3_hud.hpp"
 #include "ui/draw.hpp"
@@ -50,6 +51,10 @@ struct Q3HudArt {
   // read from it in the pack's place. Empty: the packs' own, as the original draws them.
   std::filesystem::path cache;
   std::map<std::string, Q3HudPicture, std::less<>> pictures;
+  // Another game's crosshair marks (classic remix's cr_crosshair): gfx/2d/crosshaira and on are
+  // its marks in order, each at its own size in the middle of the square the crosshair is drawn
+  // over. Empty: the packs' own.
+  CrosshairMarks crosshair;
 };
 
 // The picture `name` stands for, or null when the files hold none.

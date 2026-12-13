@@ -171,6 +171,24 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   return out;
 }
 
+// Quake III Arena's ten crosshairs (gfx/2d/crosshaira to crosshairj), each drawn over 24 pixels of
+// a 640x480 screen at its default cg_crosshairSize.
+bool crosshairs(const GameAdapter&, const SearchPath& files, CrosshairMarks& out) {
+  constexpr float kDrawnSize = 24;
+  for (char c = 'a'; c <= 'j'; c++) {
+    std::optional<ge::assets::Image> mark =
+        ge::classic::content::open_picture(files, std::string("gfx/2d/crosshair") + c + ".tga");
+    if (!mark || mark->width <= 0 || mark->height <= 0) break;
+    ge::ui::Image& into = out.marks.emplace_back();
+    into.width = mark->width;
+    into.height = mark->height;
+    into.rgba = std::move(mark->rgba);
+  }
+  if (out.marks.empty()) return false;
+  out.density = static_cast<float>(out.marks[0].width) / kDrawnSize;
+  return true;
+}
+
 bool no_held_weapons(const GameAdapter&, const SearchPath&,
                      std::vector<ge::viewmodel::HeldModel>& out, std::string& why) {
   out.clear();
@@ -279,6 +297,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .find_config = parts::find_config,
                            .open_locations = parts::open_locations,
                            .held_weapons = no_held_weapons,
+                           .crosshairs = crosshairs,
                            .menu = own_menu,
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
