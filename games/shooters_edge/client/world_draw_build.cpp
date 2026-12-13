@@ -117,17 +117,27 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
     if (f.pictured) return;  // the materials' picture: none of the modern frame's passes
-    gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
-    gr::create_mirror(d, f.pipelines, f.mirror);
+    {
+      GE_ZONE("load.frame.sky");
+      gr::create_sky(d, f.pipelines, f.skypass, f.uniforms, f.layout);
+    }
+    {
+      GE_ZONE("load.frame.mirror");
+      gr::create_mirror(d, f.pipelines, f.mirror);
+    }
     // The classic look's world leaves the modern frame's own passes to a frame that asks.
     f.modern_later = look::look_of(made) == look::Look::classic;
     if (!f.modern_later) create_modern(d, f);
-    gr::BloomSettings bs;
-    bs.strength = made.ce.bloom ? look::post_settings(look::Look::modern, made).bloom : 0;
-    gr::create_bloom_pipelines(d, f.pipelines, f.bloom, bs);
+    {
+      GE_ZONE("load.frame.bloom");
+      gr::BloomSettings bs;
+      bs.strength = made.ce.bloom ? look::post_settings(look::Look::modern, made).bloom : 0;
+      gr::create_bloom_pipelines(d, f.pipelines, f.bloom, bs);
+    }
     // The sharpen after the upscale compiled in, so r_scale turns it on live (its strength is set
     // every frame below: 0, off, at r_scale 1).
     for (int p = 0; p < 2; ++p) {
+      GE_ZONE("load.frame.post");
       gr::PostSettings ps =
           look::post_settings(p == 0 ? look::Look::classic : look::Look::modern, made);
       ps.look.sharpen = 1;
@@ -135,7 +145,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     }
     f.sharpen = 1;  // the start strength above
     // TAA-U's resolve, made whether r_scale is under 1 or not, so the setting turns it on live.
-    gr::create_taa(d, f.pipelines, f.taa, f.layout, gr::TaaSettings{});
+    {
+      GE_ZONE("load.frame.taa");
+      gr::create_taa(d, f.pipelines, f.taa, f.layout, gr::TaaSettings{});
+    }
     gr::set_grade(
         d, f.post[0],
         look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
@@ -152,23 +165,42 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     gr::ParticleSettings ps;
     ps.soft_m = kParticleSoftM;
     ps.collide = true;  // sparks, chips and debris meet the map's brushes and its models
-    gr::create_particles(d, f.pipelines, f.particles, f.layout, ps);
-    gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
-    // The marks' burns too (world_fx.hpp's marks, render/marks.hpp).
-    gr::create_beams(d, f.pipelines, f.beams, f.layout, gr::mark_beam_settings(kMarks));
-    gr::create_haze(d, f.pipelines, f.haze, f.layout);
+    {
+      GE_ZONE("load.effects.particles");
+      gr::create_particles(d, f.pipelines, f.particles, f.layout, ps);
+    }
+    {
+      GE_ZONE("load.effects.explosions");
+      gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
+    }
+    {
+      GE_ZONE(
+          "load.effects.beams");  // the marks' burns too (world_fx.hpp's marks, render/marks.hpp)
+      gr::create_beams(d, f.pipelines, f.beams, f.layout, gr::mark_beam_settings(kMarks));
+    }
+    {
+      GE_ZONE("load.effects.haze");
+      gr::create_haze(d, f.pipelines, f.haze, f.layout);
+    }
     f.beam_shapes.resize(gr::kMaxBeamDraws);
     f.beam_looks.resize(gr::kMaxBeamDraws);
     f.beam_draws.reserve(gr::kMaxBeamDraws);
     if (!f.weapons.empty()) {
+      GE_ZONE("load.effects.held");
       if (gr::create_viewmodel(d, f.pipelines, f.held, f.layout, f.weapons))
         f.has_held = true;
       else
         f.build_error = "the weapons did not upload: their skins do not fit the atlas";
     }
     if (f.has_map) f.probe = std::move(read.probe);
-    gr::create_ui_pass(d, f.pipelines, f.ui, f.format);
-    gr::create_xray(d, f.pipelines, f.xray, f.format);
+    {
+      GE_ZONE("load.effects.ui");
+      gr::create_ui_pass(d, f.pipelines, f.ui, f.format);
+    }
+    {
+      GE_ZONE("load.effects.xray");
+      gr::create_xray(d, f.pipelines, f.xray, f.format);
+    }
   } else if (!f.has_map || (f.pictured && step > 3)) {
     // No map, or the materials' picture past its models (it has no extras): nothing more to make.
     f.built = kBuildSteps;

@@ -122,6 +122,7 @@ bool leap_test(Q2Server& s, const Q2Monster& m) {
 
 // The attack chosen this frame, if any (q2-monsters.md § Choosing to attack;
 // q2-monsters-full.md for the kinds with their own test).
+#if SE_BUILT_Q1
 // One of Quake's choosing (q1_monster_mind.hpp), facing him: its own test, else the usual one, by
 // Quake's ranges and chances; a blow, a leap (its ranged slot) or a shot. A blow is begun only
 // where this world's blow lands (within 80, origin to origin): short of that it runs on at him, as
@@ -197,11 +198,13 @@ void quake_choose(Q2Server& s, Q2Monster& m) {
     begin_attack(s, m, pick_ranged(s, m, dist));
   }
 }
+#endif  // SE_BUILT_Q1
 
 void choose(Q2Server& s, Q2Monster& m) {
   if (s.level_time + 0.001 < m.busy_until) return;
   Q2Entity& e = body(s, m);
   const Kind& k = kind(m);
+#if SE_BUILT_Q1
   if (m.spat &&
       m.enemy !=
           -1) {  // a Quake scrag's spit just ended: its flat wait, and slide if he is near and seen
@@ -211,6 +214,7 @@ void choose(Q2Server& s, Q2Monster& m) {
     m.slide = q1_mind::scrag_after_spit(r, seen) == q1_mind::Mode::slide;
     m.attack_finished = s.level_time + (skill(s) >= 3 ? 0.0 : double(q1_mind::kScragWait));
   }
+#endif
   const bool boss = k.test == Test::hover || k.test == Test::rider;
   if (!reaches(s, m, m.enemy, boss ? kShotMask & ~sh::kSqWindow : kShotMask)) {
     if (gz_blind_fire(s, m)) {  // Ground Zero's: at where he was last seen
@@ -227,10 +231,12 @@ void choose(Q2Server& s, Q2Monster& m) {
     turn(e, k, want);
     return;
   }
+#if SE_BUILT_Q1
   if (q1_mind::runs(k.model)) {  // one of Quake's: Quake's choice
     quake_choose(s, m);
     return;
   }
+#endif
   const float dist = sh::length(at - e.origin);
   const Range r = range_to(e.origin, at);
   const bool has_missile = k.missile[0].fire != Fire::none;

@@ -112,9 +112,15 @@ struct GameProfile {
   // body carried, the help computer): NEW GAME and `coopgame` start them with `deathmatch` 0, and
   // the runner is kept from level to level, when no single-player program is found.
   bool rules_campaign = false;
+  // With nothing loaded (no level, no server, no demo) its main menu stays up: closed, it opens
+  // again at once (client/main_menu.cpp); the console opened then drops over it.
+  bool menu_stays = false;
   // The recordings played in turn behind its main menu (client/main.cpp's `menu_attract` auto),
   // by name as `playdemo` takes them; "" none (the title's night stays).
   std::string_view attract;
+  // The sound played in place of one its packs lack, by name in the sound folder ("" none:
+  // silence).
+  std::string_view default_sound = {};
   // Its own deathmatch rules on our arena (q1/rules/common_quake.cpp), named to the arena by the
   // local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the arena's own.
   std::string_view arena_rules;
@@ -213,7 +219,11 @@ inline constexpr GameProfile kGameProfiles[] = {
      .tables = kQ1Tables,
      .held_weapons = kQ1Held,
      .pack_held_weapons = kQ1PackHeld,
+#if SE_BUILT_Q1
      .arsenal = kQ1Arsenal,
+#else
+     .arsenal = {},  // a build without Quake: its weapons' rows are not in it
+#endif
      .words = kQ1ServerWords,
      .episode_maps = kQ1Episodes,
      .weapon_groups = kQ1Groups,
@@ -267,7 +277,9 @@ inline constexpr GameProfile kGameProfiles[] = {
      .episode_maps = {},
      .weapon_groups = {},
      .rules_campaign = false,
+     .menu_stays = true,
      .attract = "",
+     .default_sound = "feedback/hit.wav",
      .arena_rules = "",
      .palette_look = false,
      .skin_fullbrights = false,

@@ -24,7 +24,14 @@
 #include <utility>
 #include <vector>
 
+// Quake's kinds under these rules (classic remix's `cr_monsters q1`) only in a build with Quake.
+#if !defined(SE_BUILT_Q1)
+#error \
+    "SE_BUILT_Q1 unset: link ge_classic, which sets it (games/shooters_edge/classic/CMakeLists.txt)"
+#endif
+#if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
+#endif
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/defs/q2_names.hpp"
 #include "shooters_edge/q2/defs/q2_pack.hpp"
@@ -382,6 +389,7 @@ inline constexpr Kind kSuperTank{.classname = "monster_supertank",
                                  .end = End::boss,
                                  .search = {"bosstank/btkunqv1.wav", "bosstank/btkunqv2.wav"}};
 
+#if SE_BUILT_Q1
 // One of Quake's kinds under these rules: what it is from Quake's roster (q1/defs/
 // q1_monster_kinds.hpp: its name, model, calls, health, gib health, box and body; its steps a
 // tenth of a second as speeds), what it does from `row` (its weight, attacks and tests). A call
@@ -404,5 +412,6 @@ constexpr Kind from_q1(const ge::classic::Q1MonsterKind& k, Kind row) {
   row.swims = k.body == ge::classic::Q1Body::swims;
   return row;
 }
+#endif  // SE_BUILT_Q1
 
 }  // namespace ge::classic::roster

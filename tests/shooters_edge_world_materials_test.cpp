@@ -184,4 +184,8 @@ TEST(quake_iii_arenas_light_settings_make_the_look_a_map_is_read_with) {
   on.vertex_light = true, on.detail_stages = false;  // r_vertexLight 1, r_detailtextures 0
   look = sc::q3_material_look(on);
   CHECK(look.vertex_light && !look.detail_stages);
+  on.ambient_scale = 0, on.directed_scale = 2, on.lod_scale = 1, on.lod_bias = -1;
+  look = sc::q3_material_look(on);
+  CHECK(look.ambient_scale == 0 && look.directed_scale == 2);
+  CHECK(look.lod_scale == 1 && look.lod_bias == -1);
 }

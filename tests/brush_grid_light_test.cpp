@@ -57,6 +57,11 @@ TEST(the_grids_light_at_a_place_is_its_eight_points_blended) {
   const float beyond[3] = {96, 32, 64};
   CHECK(ba::grid_light(g, look, beyond, &at));
   CHECK(at.directed[0] > 0);
+  // The look's scales: all round and one-sided light counted as it asks.
+  look.ambient_scale = 1, look.directed_scale = 0.5f;
+  CHECK(ba::grid_light(g, look, near_side, &at));
+  CHECK_BITS(at.ambient[0], 40.0f);
+  CHECK_BITS(at.directed[0], 50.0f);
   // A map that stores no grid.
   CHECK(!ba::grid_light(br::LightGrid{}, look, near_side, &at));
 }

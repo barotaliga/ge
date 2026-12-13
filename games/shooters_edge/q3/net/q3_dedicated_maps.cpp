@@ -9,6 +9,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::net {
 
@@ -24,10 +25,18 @@ bool bot_in(const Game& g, int n) {
 }
 
 // Bot `n` let go: the server's own through its seats, a mod's through the mod's rules.
-bool drop_bot(Game& g, int n) {
+bool drop_bot(Game& g, int n, const char* why) {
   if (!bot_in(g, n)) return false;
   if (g.own_bots) return q3_serve_bots_drop(g.bots, g.serve, n);
-  sv::q3_mod_drop_bot(*g.serve.game, n, "was kicked");
+  sv::q3_mod_drop_bot(*g.serve.game, n, why);
+  return true;
+}
+
+// Whether `slot` is the player on this machine, whose window started the server: a kick passes
+// them by, and one that named them tells everyone so (`all` passes them by quietly).
+bool host_player(const Q3ServerSlot& slot, bool all, Game& g) {
+  if (!q3_this_machine(slot.address)) return false;
+  if (!all) sv::q3_send(*g.serve.game, -1, "print \"Cannot kick host player\n\"");
   return true;
 }
 
@@ -305,6 +314,10 @@ bool run_own(Game& g, std::string_view line) {
       const Q3ServerSlot& slot = end.slots[n];
       if (slot.state < Q3SlotState::connected) continue;
       if (!all && !q3_same_word(sv::q3_clean_text(slot.name), wanted)) continue;
+      if (host_player(slot, all, g)) {
+        dropped++;
+        continue;
+      }
       q3_server_drop(end, int(n), "was kicked");
       dropped++;
     }
@@ -348,6 +361,7 @@ bool run_own(Game& g, std::string_view line) {
     Q3ServerEnd& end = g.serve.host.end;
     const bool client = n >= 0 && size_t(n) < end.slots.size() &&
                         end.slots[size_t(n)].state >= Q3SlotState::connected;
+    if (client && host_player(end.slots[size_t(n)], false, g)) return true;
     if (client)
       q3_server_drop(end, n, "was kicked");
     else if (!drop_bot(g, n))  // else a bot of the server's own or the mod's

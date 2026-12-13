@@ -2,18 +2,20 @@
 // bots speak it, its field of view, how keen what it holds makes it to fight, and a seat without
 // the game's bot folder handed to the shared bots; a flag game's leader's orders, an order
 // taken up again and the line for what a bot is doing; a map's own rules for its crusher; a trap
-// floor's shape.
+// floor's shape; the `bot_report` line, the put-off figures loaded when a bot joins a game under
+// way, and the bots' settings.
 // The brain on a real map plays in the `se-q3-brain` lab (the game's paks are not in the tree).
 //
 // ge:summary Tests Quake III Arena's bot brain: arm rows, field of view, keenness, no bot folder
 // ge:keywords q3 bot-brain brain-arms keenness field-of-view q3_brain_seat own-brain
 // ge:keywords opening-weapon held-items bot-chat easy-name flag-plan team-tasks last-order
-// ge:keywords map-script crusher-button trap-floor
+// ge:keywords map-script crusher-button trap-floor bot_report loaddefered bot_pause
 // ge:skill bots shooter
 #include <memory>
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -254,6 +256,18 @@ TEST(a_bot_takes_its_last_order_up_again_and_says_what_it_does) {
   CHECK(kind == "camping");
 }
 
+// `bot_report`'s line: no leader mark, nothing carried, the task in words.
+TEST(a_bots_report_line_says_what_it_is_doing) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  CHECK(sv::q3_brain_report_line(br, m) == "l\\ \\c\\  \\a\\roaming ");
+  sv::q3_brain_set_task(br, m, sv::Q3Task::camp_order, 3, true, 600);
+  CHECK(sv::q3_brain_report_line(br, m) == "l\\ \\c\\  \\a\\camping");
+  sv::q3_brain_set_task(br, m, sv::Q3Task::attack_base, -1, false, 60);
+  CHECK(sv::q3_brain_report_line(br, m).ends_with("\\a\\attacking the enemy base"));
+}
+
 // A button is shot with the first loaded weapon in the rows' opening order, a mine with the first
 // loaded in their clearing order; none loaded: none.
 TEST(a_button_or_a_mine_is_shot_with_the_first_loaded_weapon_in_order) {
@@ -422,6 +436,44 @@ TEST(without_a_bot_folder_the_shared_bots_play_the_seat) {
   const std::weak_ptr<sv::Q3Brains> gone = sv::q3_brains_of(s);
   s.brains.reset();
   sv::q3_brain_leave(gone, 2);
+}
+
+// A bot that joins a game under way on a machine that plays it too tells every player's game to
+// load the figures it put off; one seated as the level starts does not.
+TEST(a_bot_joining_a_game_under_way_has_the_put_off_figures_loaded) {
+  sv::MapSpec spec;
+  sv::RulesRunner r = hall_rules(spec);
+  sv::Q3Server& s = *sv::q3_of(r);
+  const auto told = [&s] {
+    for (const auto& out : s.game.out)
+      if (out.text == "loaddefered") return true;
+    return false;
+  };
+  s.game.out.clear();
+  s.game.level.time = s.game.level.start_time + 500;
+  sv::q3_seat_bot(s, 3, "Rook", {{"name", "Rook"}});
+  CHECK(!told());
+  s.game.level.time = s.game.level.start_time + 5000;
+  sv::q3_seat_bot(s, 4, "Rook", {{"name", "Rook"}});
+  CHECK(told());
+  s.game.out.clear();
+  sv::q3_seat_bot(s, 4, "Rook", {{"name", "Rook"}});  // the same bot seated again: nothing
+  CHECK(!told());
+}
+
+// The bots' own settings a player may type: the debugging ones only with cheats on.
+TEST(the_bots_settings_are_there_to_type) {
+  sv::MapSpec spec;
+  sv::RulesRunner r = hall_rules(spec);
+  sv::Q3Server& s = *sv::q3_of(r);
+  for (const char* name : {"bot_thinktime", "bot_pause", "bot_report", "bot_rocketjump"}) {
+    const ge::console::Cvar* c = s.cvars.find(name);
+    CHECK_MSG(c != nullptr, name);
+    if (c == nullptr) continue;
+    const bool cheat = (c->flags & ge::console::kCheat) != 0;
+    CHECK_MSG(cheat == (std::string_view(name) != "bot_rocketjump"), name);
+  }
+  CHECK(s.cvars.find("bot_thinktime")->number == 100);
 }
 
 }  // namespace

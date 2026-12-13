@@ -3,9 +3,10 @@
 // ge:summary Timestamp query set, resolve, readback and conversion to milliseconds
 // ge:keywords gpu timestamp resolve-query-set nanoseconds
 // ge:skill gpu perf
-// ge:test tests/gpu_capture_test.cpp
+// ge:test tests/gpu_timer_test.cpp
 #include "gpu/timer.hpp"
 
+#include <algorithm>
 #include <limits>
 #include <string>
 
@@ -14,6 +15,7 @@ namespace ge::gpu {
 bool PassTimer::init(Device& device, std::string_view label, uint32_t passes) {
   readings_->ms.assign(passes, std::numeric_limits<double>::quiet_NaN());
   readings_->start_ms.assign(passes, std::numeric_limits<double>::quiet_NaN());
+  readings_->span_ms.assign(passes, std::numeric_limits<double>::quiet_NaN());
   if (!device.features.has(Feature::timestamp_query) || passes == 0) return false;
   const std::string name(label);
   wgpu::QuerySetDescriptor qd{};
@@ -37,6 +39,24 @@ bool PassTimer::init(Device& device, std::string_view label, uint32_t passes) {
   return true;
 }
 
+void pass_times(const uint64_t* stamps, size_t passes, std::vector<double>& own,
+                std::vector<double>& span, std::vector<double>& start) {
+  constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+  own.assign(passes, kNaN);
+  span.assign(passes, kNaN);
+  start.assign(passes, kNaN);
+  uint64_t latest_end = 0;
+  for (size_t i = 0; i < passes; ++i) {
+    const uint64_t begin = stamps[i * 2], end = stamps[i * 2 + 1];
+    if (begin >= stamps[0]) start[i] = static_cast<double>(begin - stamps[0]) / 1e6;
+    if (end < begin) continue;  // not read: a pass left unstamped
+    span[i] = static_cast<double>(end - begin) / 1e6;
+    const uint64_t from = std::max(begin, latest_end);
+    own[i] = end > from ? static_cast<double>(end - from) / 1e6 : 0.0;
+    latest_end = std::max(latest_end, end);
+  }
+}
+
 const wgpu::PassTimestampWrites* PassTimer::writes(uint32_t i) const {
   return active() && i < writes_.size() ? &writes_[i] : nullptr;
 }
@@ -58,12 +78,7 @@ void PassTimer::request(Device&) {
         if (status == wgpu::MapAsyncStatus::Success) {
           const auto* t = static_cast<const uint64_t*>(buffer.GetConstMappedRange());
           r->begin_ns = t[0];
-          for (size_t i = 0; i < r->ms.size(); ++i) {
-            r->ms[i] = t[i * 2 + 1] >= t[i * 2] ? static_cast<double>(t[i * 2 + 1] - t[i * 2]) / 1e6
-                                                : std::numeric_limits<double>::quiet_NaN();
-            r->start_ms[i] = t[i * 2] >= t[0] ? static_cast<double>(t[i * 2] - t[0]) / 1e6
-                                              : std::numeric_limits<double>::quiet_NaN();
-          }
+          pass_times(t, r->ms.size(), r->ms, r->span_ms, r->start_ms);
           buffer.Unmap();
         }
         r->pending = false;
@@ -82,6 +97,11 @@ void PassTimer::wait(Device& device) {
 double PassTimer::start_ms(uint32_t i) const {
   return i < readings_->start_ms.size() ? readings_->start_ms[i]
                                         : std::numeric_limits<double>::quiet_NaN();
+}
+
+double PassTimer::span_ms(uint32_t i) const {
+  return i < readings_->span_ms.size() ? readings_->span_ms[i]
+                                       : std::numeric_limits<double>::quiet_NaN();
 }
 
 double PassTimer::ms(uint32_t i) const {

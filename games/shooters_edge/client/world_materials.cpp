@@ -207,6 +207,10 @@ ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on) {
   look.patch_detail = on.curve_error;
   look.vertex_light = on.vertex_light;
   look.detail_stages = on.detail_stages;
+  look.ambient_scale = on.ambient_scale;
+  look.directed_scale = on.directed_scale;
+  look.lod_scale = on.lod_scale;
+  look.lod_bias = on.lod_bias;
   return look;
 }
 
@@ -502,6 +506,14 @@ bool materials_classic_depth(const WorldMaterials& w, gr::XrayDepth& depth) {
   return true;
 }
 
+// The model settings the picture holds now (light grid scales, level of detail), read each frame.
+static void take_model_look(MaterialsRead& r, const ge::classic::look::Picture* picture) {
+  if (picture == nullptr) return;
+  const ba::MaterialLook now = q3_material_look(picture->q3fx);
+  r.look.ambient_scale = now.ambient_scale, r.look.directed_scale = now.directed_scale;
+  r.look.lod_scale = now.lod_scale, r.look.lod_bias = now.lod_bias;
+}
+
 std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const br::Map& map,
                                                        const ba::MaterialView& eye,
                                                        const FxFrame* fx) {
@@ -517,6 +529,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   from.portals = r.portals;
   w.looks_through = w.portal != nullptr && ba::over_portal(r.over, from, &w.through);
   if (r.things == nullptr || fx == nullptr) return {};
+  take_model_look(r, w.picture);
   ThingsFrame frame;
   frame.fx = fx;
   frame.map = &map;
@@ -598,6 +611,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     // detail and is the only one the viewer's own figure stands in.
     ba::PortalView through;
     const bool looks = ba::material_portal(w.draw, eye, &through);
+    take_model_look(r, w.picture);
     ThingsFrame frame;
     frame.fx = fx;
     frame.map = &map;

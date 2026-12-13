@@ -15,6 +15,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_sound.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -139,3 +140,36 @@ TEST(bytes_that_are_no_recording_are_refused_in_words) {
 }
 
 }  // namespace
+
+// A sound the packs lack plays the game's default sound (the feedback beep), and the sound list
+// says so.
+TEST(a_sound_the_packs_lack_plays_the_default_beep) {
+  const auto wav = [](size_t frames) {
+    const std::vector<float> quiet(frames, 0.0f);
+    return ge::audio::wav_bytes(quiet, 1, 22050);
+  };
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"sound/feedback/hit.wav", wav(100)},
+      {"sound/misc/here.wav", wav(200)},
+  };
+  cl::SearchPath path;
+  std::string error;
+  CHECK_MSG(
+      ge::classic::content::add_archive(path, "pak0.pk3", ge::vfs::write_stored_zip(files), error),
+      error);
+  ge::audio::Synth synth;
+  cl::DemoSounds sounds(synth, path, cl::kDemoVolume, 0, cl::q3_adapter());
+  cl::DemoState s;
+  s.sounds = {"", "misc/here.wav", "mod/gone.wav"};
+  sounds.level(s, nullptr);
+  CHECK(sounds.stats().missing == 1);
+  std::vector<cl::DemoSound> started(1);
+  started[0].entity = 1;
+  started[0].sound = 2;
+  sounds.frame(s, started, {}, 1, 0.01f);
+  CHECK(sounds.stats().started == 1);
+  bool told = false;
+  for (const std::string& line : sounds.list_lines())
+    told = told || line == "  not found  mod/gone.wav - using default";
+  CHECK(told);
+}

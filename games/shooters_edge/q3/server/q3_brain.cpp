@@ -331,6 +331,16 @@ bool ready(Q3Brains& br, Q3Server& s) {
   return br.map_ok;
 }
 
+// THE REPORT: with `bot_report` on, each bot's line in its bot info string. Only the first two
+// players' strings are the bots' own; the strings after them are the item list and the models,
+// which a line there would overwrite, so a bot in a later slot reports nothing.
+void report(Q3Server& s, Q3Brains& br, const Q3Mind& m, int slot) {
+  const ge::console::Cvar* on = q3_settings_of(s).find("bot_report");
+  if (on == nullptr || on->number == 0) return;
+  if (kQ3CsBotInfo + slot >= kQ3CsItems) return;
+  q3_set_config(s.game, kQ3CsBotInfo + slot, q3_brain_report_line(br, m));
+}
+
 // THE CLOCK.
 
 int32_t think_ms(const Q3Server& s) {
@@ -827,6 +837,9 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
     m->view_known = true;
   }
   idle.angles = m->view;
+  // `bot_pause`: the bots stand where they are, looking where they looked, and do not think.
+  const ge::console::Cvar* paused = q3_settings_of(s).find("bot_pause");
+  if (paused != nullptr && paused->number != 0) return idle;
   if (!ready(br, s)) return idle;
   const ge::console::Cvar* jumps = q3_settings_of(s).find("bot_rocketjump");
   br.rocket_jumps = jumps == nullptr || jumps->number != 0;
@@ -854,6 +867,7 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
     q3_brain_traps_for(br, slot, true);
     thought(br, *m, static_cast<float>(step) * 0.001f);
     q3_brain_traps_for(br, slot, false);
+    report(s, br, *m, slot);
   }
   turn_view(br, *m, static_cast<float>(elapsed) * 0.001f);
   Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(slot)];

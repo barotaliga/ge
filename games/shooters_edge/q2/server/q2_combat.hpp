@@ -34,9 +34,12 @@
 
 #include "shooter/vec.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#if SE_BUILT_Q3
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#endif
 
 namespace shooters_edge::server {
 
@@ -95,8 +98,13 @@ inline constexpr int kSqWeaponCount = 37;
 inline constexpr int kSqQuakeFirst = int(SqWeapon::q1_axe);
 inline constexpr int kSqArenaFirst = int(SqWeapon::q3_gauntlet);
 // Whether weapon `w` is one of Quake's, or one of Quake III Arena's.
-constexpr bool sq_quake_weapon(int w) { return w >= kSqQuakeFirst && w < kSqArenaFirst; }
-constexpr bool sq_arena_weapon(int w) { return w >= kSqArenaFirst && w < kSqWeaponCount; }
+constexpr bool sq_quake_weapon(int w) {
+  return SE_BUILT_Q1 && w >= kSqQuakeFirst && w < kSqArenaFirst;
+}
+// (A build without Quake III Arena keeps its rows' places, empty, and never holds one.)
+constexpr bool sq_arena_weapon(int w) {
+  return SE_BUILT_Q3 && w >= kSqArenaFirst && w < kSqWeaponCount;
+}
 // An arsenal's first row and how many it holds (the rules' own: the whole table from 0).
 constexpr int sq_arsenal_first(SqArsenal a) {
   return a == SqArsenal::quake ? kSqQuakeFirst : a == SqArsenal::arena ? kSqArenaFirst : 0;
@@ -160,9 +168,9 @@ inline constexpr int kSqQuakeShotFirst = int(SqShot::q1_spike);
 inline constexpr int kSqArenaShotFirst = int(SqShot::q3_grenade);
 // Whether shot kind `k` is one of Quake's, or one of Quake III Arena's.
 constexpr bool sq_quake_shot(SqShot k) {
-  return int(k) >= kSqQuakeShotFirst && int(k) < kSqArenaShotFirst;
+  return SE_BUILT_Q1 && int(k) >= kSqQuakeShotFirst && int(k) < kSqArenaShotFirst;
 }
-constexpr bool sq_arena_shot(SqShot k) { return int(k) >= kSqArenaShotFirst; }
+constexpr bool sq_arena_shot(SqShot k) { return SE_BUILT_Q3 && int(k) >= kSqArenaShotFirst; }
 // Each kind's effect bits in flight (its trail and light on a client): a bolt the blaster's (8), a
 // grenade's smoke (32), a rocket's (16), the BFG's ball (128) with its frames run fast (0x2000);
 // the ion ripper's trail (0x00100000), the blue bolt's (0x00400000), the plasma's (0x01000000,
@@ -227,6 +235,7 @@ constexpr SqWeaponRow sq_base_row(ge::classic::Q2ArmId id, const char* item, con
           a.right};
 }
 
+#if SE_BUILT_Q1
 // One of Quake's weapons' row (`profiles::kQ1Weapons`' row `i`: its view model, its sound, its
 // damage): a weapon of `period` steps stands on frame 0, fires on frame 1 and is ready again on
 // the step its period is up; one of a single step (the nailguns, the lightning gun) fires each
@@ -260,7 +269,31 @@ constexpr SqWeaponRow sq_quake_row(int i, const char* name, const char* item, Sq
           gc::Q2Pack::base,
           SqArsenal::quake};
 }
+#else
+// A build without Quake: its rows' places held by empty rows, never held or fired.
+inline constexpr SqWeaponRow kSqQuakeUnbuilt = {"",
+                                                nullptr,
+                                                "",
+                                                "",
+                                                SqAmmo::none,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                SqShot::bolt,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                gc::Q2Pack::base,
+                                                SqArsenal::quake};
+#endif
 
+#if SE_BUILT_Q3
 // One of Quake III Arena's weapons' row (`ge::classic::kQ3Arms`' row `weapon`: its name, its
 // damage), by the same frames as Quake's rows: its weapon clock in steps of the hand (0.1 s) is
 // its `period`, a weapon of one step fires each step while attack is held. `view` is its model,
@@ -292,6 +325,29 @@ constexpr SqWeaponRow sq_arena_row(int weapon, const char* item, const char* vie
           gc::Q2Pack::base,
           SqArsenal::arena};
 }
+#else
+// A build without Quake III Arena: its rows' places held by empty rows, never held or fired.
+inline constexpr SqWeaponRow kSqArenaUnbuilt = {"",
+                                                nullptr,
+                                                "",
+                                                "",
+                                                SqAmmo::none,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                SqShot::bolt,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                0,
+                                                gc::Q2Pack::base,
+                                                SqArsenal::arena};
+#endif
 
 inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
     sq_base_row(ge::classic::Q2ArmId::blaster, nullptr, "models/weapons/v_blast/tris.md2",
@@ -352,6 +408,7 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
      gc::Q2Pack::ground_zero},
     {"Tesla", "ammo_tesla", "models/weapons/v_tesla/tris.md2", "weapons/hgrent1a.wav",
      SqAmmo::tesla, 1, 0, 8, 32, 32, 1, 2, SqShot::tesla, 3, 3, 8, 0, -4, gc::Q2Pack::ground_zero},
+#if SE_BUILT_Q1
     // Quake's (q2_quake_arms.hpp).
     sq_quake_row(0, "Axe", nullptr, SqAmmo::none, 5, SqShot::pellets),
     sq_quake_row(1, "Shotgun", nullptr, SqAmmo::shells, 5, SqShot::pellets),
@@ -363,6 +420,17 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
     sq_quake_row(6, "Rocket Launcher", "weapon_rocketlauncher", SqAmmo::rockets, 8,
                  SqShot::q1_rocket),
     sq_quake_row(7, "Thunderbolt", "weapon_railgun", SqAmmo::cells, 1, SqShot::rail),
+#else
+    kSqQuakeUnbuilt,
+    kSqQuakeUnbuilt,
+    kSqQuakeUnbuilt,
+    kSqQuakeUnbuilt,
+    kSqQuakeUnbuilt,
+    kSqQuakeUnbuilt,
+    kSqQuakeUnbuilt,
+    kSqQuakeUnbuilt,
+#endif
+#if SE_BUILT_Q3
     // Quake III Arena's (q2_arena_arms.hpp): each kept as the item of these rules whose place
     // it takes; the gauntlet and the machinegun are a spawn's.
     sq_arena_row(ge::classic::kQ3Gauntlet, nullptr, "models/weapons2/gauntlet/gauntlet.md3",
@@ -388,6 +456,17 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
                  SqShot::q3_plasma),
     sq_arena_row(ge::classic::kQ3Bfg, "weapon_bfg", "models/weapons2/bfg/bfg.md3",
                  "weapons/bfg/bfg_fire.wav", SqAmmo::cells, SqShot::q3_bfg),
+#else
+    kSqArenaUnbuilt,
+    kSqArenaUnbuilt,
+    kSqArenaUnbuilt,
+    kSqArenaUnbuilt,
+    kSqArenaUnbuilt,
+    kSqArenaUnbuilt,
+    kSqArenaUnbuilt,
+    kSqArenaUnbuilt,
+    kSqArenaUnbuilt,
+#endif
 };
 
 // A row's runs of frames and how weapon `w`'s fire frames fire, as the shared hand steps them.

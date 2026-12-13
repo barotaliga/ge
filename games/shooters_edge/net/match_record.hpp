@@ -76,6 +76,9 @@ struct JoinedFile {
   // A file named `.gz`: written through gzip, `bytes` counting what went in (not the file's size).
   bool gzip = false;
   ge::core::DeflateStream zip;
+  // Begun for a single-player match (`ui_recordSPDemo` set): a second `record` is ignored and no
+  // RECORDING line is drawn.
+  bool quiet = false;
 };
 
 // A command the window sent this join, with the pointer's counts while it was made (the input

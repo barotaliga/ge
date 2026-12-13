@@ -430,6 +430,34 @@ TEST(a_recording_begun_while_joined_opens_at_the_levels_game_state) {
   ge::test::clear_dir(dir);
 }
 
+// A server moving players on its own clock is warned of as `record` begins; a recording the
+// single-player menu began draws no RECORDING line and takes no second `record`.
+TEST(a_recording_warns_of_an_unsynchronized_server_and_a_single_player_one_stays_quiet) {
+  const fs::path dir = fs::temp_directory_path() / "ge_q3_remote_record_sp";
+  ge::test::clear_dir(dir);
+  fs::create_directories(dir);
+  for (const bool synchronous : {false, true}) {
+    Session s;
+    s.synchronous = synchronous;
+    if (!s.open(game_folder("ge_q3_remote_rec_sp"), true)) return;
+    s.run(2);
+    const std::string warn = net_module("q3")->record_warning(s.remote);
+    CHECK_MSG(warn.empty() == synchronous, warn);
+    if (!synchronous) CHECK(warn.find("g_synchronousClients 1") != std::string::npos);
+    ge::console::Console con{false};
+    add_match_record_commands(con, s.remote);
+    // The hosted single-player menu makes it, as the cgame registers it.
+    con.cvars().set("ui_recordSPDemo", synchronous ? "1" : "0", ge::console::Source::local, true);
+    std::string error;
+    CHECK_MSG(s.remote.joined_record.open(dir / "sp.dm_68", error), error);
+    CHECK(s.remote.joined_record.quiet() == synchronous);
+    remote_record_close(s.remote, con, 0);
+    CHECK(!s.remote.joined_record.quiet());
+    remote_disconnect(s.remote);
+  }
+  ge::test::clear_dir(dir);
+}
+
 TEST(a_window_without_the_packs_is_told_why_it_stays_out) {
   Session s;
   if (!s.open(game_folder("ge_q3_remote_out"), false)) return;

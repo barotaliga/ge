@@ -222,6 +222,10 @@ TEST(a_figure_is_its_three_parts_where_its_pose_puts_them) {
   CHECK(ca::q3_detail_level(figure.legs, 0, near_by, on.eye, 73.74f) == 0);
   CHECK(ca::q3_detail_level(figure.legs, 0, far_off, on.eye, 73.74f) == 1);
   CHECK(ca::q3_detail_level(figure.torso, 0, far_off, on.eye, 73.74f) == 0);
+  // r_lodscale 0 draws the coarsest; r_lodbias 1 one coarser, never past the coarsest.
+  CHECK(ca::q3_detail_level(figure.legs, 0, near_by, on.eye, 73.74f, 0) == 1);
+  CHECK(ca::q3_detail_level(figure.legs, 0, near_by, on.eye, 73.74f, 5, 1) == 1);
+  CHECK(ca::q3_detail_level(figure.legs, 0, far_off, on.eye, 73.74f, 5, 2) == 1);
 }
 
 TEST(a_limp_figure_is_its_full_detail_vertices_where_they_lie) {
