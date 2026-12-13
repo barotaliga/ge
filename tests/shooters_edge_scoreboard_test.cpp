@@ -18,6 +18,7 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
+#include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "ui/draw.hpp"
 
 namespace {
@@ -35,6 +36,7 @@ mn::ClassicArt fixture_art() {
   mn::ClassicArt art;
   std::string error;
   CHECK_MSG(mn::load_q1_menu_art(find, &art, &error), error);
+  art.pages = &mn::q1_classic_pages();  // Quake's board is drawn by its own pages
   return art;
 }
 

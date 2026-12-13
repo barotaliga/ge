@@ -13,6 +13,20 @@ namespace ge::brush::app {
 
 using namespace detail::bsp_draw;
 
+namespace {
+// After a face numbers' pass: each number beside where its face's run on the row starts
+// (bsp_runs.wgsl), one invocation a row.
+void encode_runs(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
+                 wgpu::CommandEncoder& encoder) {
+  wgpu::ComputePassEncoder pass = rec.compute(encoder, "bsp.ids.runs");
+  pass.SetPipeline(pipelines.compute(d.p_runs));
+  pass.SetBindGroup(0, d.runs_group);
+  pass.DispatchWorkgroups((d.face_ids.GetHeight() + 63) / 64);
+  ++rec.current().dispatches;
+  pass.End();
+}
+}  // namespace
+
 void set_movers(BspDraw& d, std::span<const Mover> movers) {
   for (const Mover& m : movers) {
     if (m.model == 0 || m.model >= d.mover_rows.size()) continue;
@@ -188,7 +202,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
   // One cull phase (no depth pyramid: occlusion_culled): the cull runs first and its faces serve
   // the face numbers and the draw alike.
   const bool one_phase = culled && !occlusion_culled(d.options);
-  const bool ids = d.staged.soft[3] > 0.5f && d.face_ids_view;
+  const bool ids = d.staged.soft[3] > 0.5f && d.face_ids_view && d.runs_group;
   // The software look over the face numbers' depth (the same faces, the same vertex stage, so the
   // same depths): each pixel shaded once. Only where no fragment of the pass is left out (from
   // above, a face's own opacity): there the face behind must still be drawn.
@@ -242,7 +256,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
   // `soft_span` reads the runs from it.
   if (ids) {
     wgpu::RenderPassColorAttachment colour{};
-    colour.view = d.face_ids_view;
+    colour.view = d.face_raw_view;
     colour.loadOp = wgpu::LoadOp::Clear;
     colour.storeOp = wgpu::StoreOp::Store;
     colour.clearValue = {0, 0, 0, 0};
@@ -272,6 +286,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       ++rec.current().draws;
     }
     pass.End();
+    encode_runs(d, pipelines, rec, encoder);
   }
   if (culled && !one_phase) {
     encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 0);
@@ -331,12 +346,12 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
     // that layer's see-through faces, their numbers drawn first (each face whole, whatever stands
     // before it: its texels step in spans from where the face's row starts); `rest`: the liquids
     // and, with no layers, every see-through face.
-    const bool layered =
-        display && d.staged.soft[3] > 0.5f && d.face_ids_view && !d.over_layers.empty();
+    const bool layered = display && d.staged.soft[3] > 0.5f && d.face_ids_view && d.runs_group &&
+                         !d.over_layers.empty();
     const auto blend = [&](const std::vector<std::array<uint32_t, 2>>* layer, bool rest) {
       if (layer) {
         wgpu::RenderPassColorAttachment ids{};
-        ids.view = d.face_ids_view;
+        ids.view = d.face_raw_view;
         ids.loadOp = wgpu::LoadOp::Clear;
         ids.storeOp = wgpu::StoreOp::Store;
         ids.clearValue = {0, 0, 0, 0};
@@ -357,6 +372,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
           ++rec.current().draws;
         }
         ip.End();
+        encode_runs(d, pipelines, rec, encoder);
       }
       if (display) {  // the frame behind the see-through faces, for their blend
         wgpu::RenderPassColorAttachment copy{};
