@@ -554,7 +554,7 @@ std::string q3_brain_report_line(Q3Brains& br, const Q3Mind& m);
 void q3_brain_turn_view(Q3Brains& br, Q3Mind& m, float seconds);
 // One event the mind saw (its number, the entity state that carried it): a death, a flag's call, a
 // sound heard everywhere or on its own body, a teleport's arrival.
-void q3_brain_hear(Q3Brains& br, Q3Mind& m, int32_t event, const gc::Q3EntityState& s);
+void q3_brain_read_event(Q3Brains& br, Q3Mind& m, int32_t event, const gc::Q3EntityState& s);
 // A task begun by an order of `asker` (remembered when `remember`), or of its own choosing.
 void q3_brain_set_task(Q3Brains& br, Q3Mind& m, Q3Task task, int32_t asker, bool ordered,
                        float seconds);

@@ -263,7 +263,7 @@ done 27, missing 7, not-taken 0
 | `order.whoisteamleader` | who is the leader | The bot leader answers "I'm the team leader" | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.whatareyoudoing` | what are you doing | Answers with its task's line (helping, accompanying, defending, getting an item, killing, camping, patrolling, capturing, rushing, returning, else roaming) | done | games/shooters_edge/q3/server/q3_brain_team.cpp (all but patrolling, which ours never does) |
 | `order.whatismycommand` | what should I do | Its leader gives orders again at once | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
-| `order.whereareyou` | where are you | Answers the nearest visible item as its place, with the team's colour in a flag game ("location", "teamlocation") | missing | rank 2: ours does not match the question and never answers it |
+| `order.whereareyou` | where are you | Answers the nearest visible item as its place, with the team's colour in a flag game ("location", "teamlocation") | done | q3_brain_team.cpp hear_where (MSG_WHEREAREYOU): in a team game the addressed bot tells the asker the nearest item in sight from the list; in a game of bases, teamlocation with red/blue when its routing time to that base is under 0.4 of both (se-q3-brain on q3dm17: Sarge tells Doom 'I'm near the Heavy Armor') |
 | `order.leadtheway` | lead the way / lead <mate> | Starts leading the named mate | missing | rank 3: not matched (no leading) |
 | `order.kill` | kill <enemy> | Hunts the named enemy | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `order.entergame` | <name> entered the game | A newcomer may lead again | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
@@ -329,7 +329,7 @@ done 29, missing 4, not-taken 0
 | `chat.patrol_lines` | `patrol_start`, `patrol_stop`, `patrolling` | Patrol task lines | missing | rank 3: no patrol task |
 | `chat.checkpoint_lines` | `checkpoint_confirm`, `checkpoint_invalid` | Check point answers | missing | rank 3: no check points |
 | `chat.lead_lines` | `followme`, `lead_stop` | Leading a mate | missing | rank 3: no leading |
-| `chat.location_lines` | `location`, `teamlocation` | Answer to "where are you" | missing | rank 2: no answer (see `order.whereareyou`) |
+| `chat.location_lines` | `location`, `teamlocation` | Answer to "where are you" | done | q3_brain_team.cpp hear_where speaks 'location' and 'teamlocation' through tell (the chat file's own lines; base Quake III ships ctflocation, not teamlocation, so near a base it says nothing, as the original) |
 | `chat.team_misc` | `whereareyou`, `whereis`, `whois`, `keepinmind`, `dismissed`, `inteam`, `noteam`, `joinedteam`, `leftteam` | Asking after an unknown or unseen mate, the liking kept, dismissal, squads | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `chat.leader_lines` | `whoisteamleader`, `iamteamleader` | Asking for and taking the lead | done | games/shooters_edge/q3/server/q3_brain_team.cpp |
 | `chat.order_lines` | `cmd_defendbase`, `cmd_getflag`, `cmd_returnflag`, `cmd_accompany`, `cmd_accompanyme` | A leader's orders | done | games/shooters_edge/q3/server/q3_brain_team.cpp |

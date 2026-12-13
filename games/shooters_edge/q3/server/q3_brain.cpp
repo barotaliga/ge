@@ -497,7 +497,7 @@ void read_events(Q3Brains& br, Q3Mind& m) {
     if (m.events_seen[static_cast<size_t>(n)] == e.event_time) continue;
     m.events_seen[static_cast<size_t>(n)] = e.event_time;
     const int32_t event = e.s.type > gc::kQ3KindEvents ? (e.s.type - gc::kQ3KindEvents) : e.s.event;
-    q3_brain_hear(br, m, event & ~gc::kQ3EventBits, e.s);
+    q3_brain_read_event(br, m, event & ~gc::kQ3EventBits, e.s);
   }
 }
 
@@ -701,7 +701,7 @@ sh::MoveCmd command_of(Q3Mind& m, Q3BotHands& h, int msec) {
 
 void q3_brain_turn_view(Q3Brains& br, Q3Mind& m, float seconds) { turn_view(br, m, seconds); }
 
-void q3_brain_hear(Q3Brains& br, Q3Mind& m, int32_t event, const gc::Q3EntityState& s) {
+void q3_brain_read_event(Q3Brains& br, Q3Mind& m, int32_t event, const gc::Q3EntityState& s) {
   const float now = q3_brain_now(br);
   switch (event) {
     case gc::kQ3EvObituary: {

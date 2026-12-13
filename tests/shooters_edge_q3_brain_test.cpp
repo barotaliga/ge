@@ -315,22 +315,22 @@ TEST(a_powerup_coming_back_is_wanted_again_and_a_fall_into_a_pit_is_teleported_o
   gc::Q3EntityState s{};
   m.long_until = 100;
   s.event_parm = 2;  // another sound heard everywhere: nothing
-  sv::q3_brain_hear(br, m, gc::kQ3EvGlobalSound, s);
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGlobalSound, s);
   CHECK(m.long_until == 100);
   s.event_parm = 1;
-  sv::q3_brain_hear(br, m, gc::kQ3EvGlobalSound, s);
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGlobalSound, s);
   CHECK(m.long_until == 0);
   const auto used = [&]() { return (br.lib.lib->hands[0].actions & sv::q3act::kUse) != 0; };
   s.event_parm = 2;
   s.number = 0;
-  sv::q3_brain_hear(br, m, gc::kQ3EvGeneralSound, s);
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGeneralSound, s);
   CHECK(!used());  // no teleporter held
   m.inventory[60] = 1;
   s.number = 5;
-  sv::q3_brain_hear(br, m, gc::kQ3EvGeneralSound, s);
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGeneralSound, s);
   CHECK(!used());  // another player's scream
   s.number = 0;
-  sv::q3_brain_hear(br, m, gc::kQ3EvGeneralSound, s);
+  sv::q3_brain_read_event(br, m, gc::kQ3EvGeneralSound, s);
   CHECK(used());
 }
 
