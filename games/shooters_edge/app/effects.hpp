@@ -46,8 +46,10 @@
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
+#include "brush/app/casters.hpp"
 #include "render/morph.hpp"
 #include "render/particles.hpp"
+#include "water/through.hpp"
 
 namespace shooters_edge::effects {
 
@@ -310,8 +312,32 @@ bool explosion_light(const double at[3], double age, Light* out);
 // `toward` takes the unit way to where the added light comes from, each light weighted by its
 // share (all 0 when none reaches). A light riding on entity `self` (its `entity`; 0: none) is
 // left out: a model is not lit by its own glow.
+// THE LIGHT'S WAY (the modern look; the classic's lights pass everything): the frame's other
+// figures in it (`figures`, the moving casters' boxes, world m: each a vertical capsule as wide as
+// its box; the box holding the receiver, its own, and one holding the lamp, its carrier, left out)
+// darken what lies past them, and a pool's surface between the lamp and the receiver (`pools`)
+// bends the light (water/through.hpp): it then comes from where it crossed, at its share through,
+// and the figures are tested along the two halves of the bent path.
+// `lamps` the map's lights the world shadows figures from this frame (bsp_draw's frame_lights:
+// those that throw a figure's shadow), for `lamps_hidden`.
+struct LightWay {
+  std::span<const ge::brush::app::CasterBox> figures;
+  std::span<const ge::water::SurfacePool> pools;
+  std::span<const ge::brush::app::GpuLight> lamps;
+};
+// THE MAP'S LAMPS HIDDEN FROM A FIGURE by the other figures (the modern look): of the light the
+// lamps within reach give `p` (each by its colour's luminance, falling straight to nothing at its
+// reach), the share the figures in `way` hide along each lamp's way (bent across a pool), times
+// kLampShare: what a figure's floor light (the lightmap under it, which holds the room's bounce
+// besides its lamps) loses in another's shadow. 0 when none is hidden.
+inline constexpr double kLampShare = 0.85;
+double lamps_hidden(const LightWay& way, const double p[3]);
+// The share of a light of radius `size` (m) at `lamp` that reaches `p` past `figures`, straight
+// or along `bent` (when it crosses a pool's surface).
+double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const double lamp[3],
+                    const double p[3], const ge::water::Crossing& bent, double size);
 void dynamic_light_at(std::span<const Light> lights, const double w[3], double strength,
-                      double rgb[3], double toward[3], int self = 0);
+                      double rgb[3], double toward[3], int self = 0, const LightWay* way = nullptr);
 
 // THE SCREEN'S BLEND: what surrounds the eye, how hurt the player is now, the powers held.
 enum class Medium : uint8_t { air, water, slime, lava };

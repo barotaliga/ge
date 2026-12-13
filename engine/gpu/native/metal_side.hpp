@@ -1,9 +1,10 @@
 // THE NATIVE SIDE PATH'S METAL DEVICE (M105m; docs/rendering.md § What Dawn does not reach): the
 // Mac's half of the side path, the same contract as the Vulkan device (`vulkan_side.hpp`). A Metal
 // device on the GPU Dawn draws on, for the passes Dawn cannot draw (mesh shaders, rasterization
-// rate maps, MetalFX). What it draws reaches Dawn's frame as an IOSurface: the side path allocates
-// the surface, draws into a texture over it, and hands it over; Dawn imports the surface (`share`)
-// and reads it like any texture, with no copy.
+// rate maps, MetalFX's scalers: `make_scaler`, `upscale`, in metal_side_fx.cpp). What it draws
+// reaches Dawn's frame as an IOSurface: the side path allocates the surface, draws into a texture
+// over it, and hands it over; Dawn imports the surface (`share`) and reads it like any texture,
+// with no copy.
 //
 // THE EXCHANGE, each frame: the side path draws (its command buffer signals a shared event),
 // `share` hands the surface to Dawn (the event imported as a shared fence Dawn waits on), Dawn's
@@ -17,6 +18,8 @@
 // ge:summary Native Metal device beside Dawn: IOSurface images it draws, shared with Dawn's frame
 // ge:keywords gpu native-side-path metal metal-cpp iosurface shared-event shared-texture-memory
 // ge:keywords mesh-shaders draw_mesh rasterization-rate-map metalfx metal_side give_back
+// ge:keywords upscale temporal-scaler spatial-scaler make_scaler variable-rate-shading
+// ge:keywords make_rate_map rate_map_size
 // ge:skill gpu
 // ge:test tests/gpu_metal_side_test.cpp
 #pragma once
@@ -49,9 +52,13 @@ class MetalSide {
   // the shared event features (every Metal device Dawn opens has both).
   bool can_share(const Device& dawn) const;
 
-  // An RGBA8 image over an IOSurface, which the side path draws and Dawn may import (0 is none).
+  // An image over an IOSurface, which the side path draws and Dawn may import (0 is none), in one
+  // of the formats both read: RGBA8 (Dawn's RGBA8Unorm), RGBA16F (the frame's linear light) or
+  // RG16F (screen motion).
   using ImageId = uint32_t;
-  ImageId make_image(uint32_t width, uint32_t height, std::string* why);
+  enum class Format : uint8_t { rgba8, rgba16f, rg16f };
+  ImageId make_image(uint32_t width, uint32_t height, std::string* why,
+                     Format format = Format::rgba8);
 
   // Fill the image with one colour (linear 0..1) and wait for it.
   bool clear(ImageId image, const float rgba[4], std::string* why);
@@ -64,12 +71,61 @@ class MetalSide {
   static constexpr uint32_t kMeshThreads = 32;
   PipelineId mesh_pipeline(std::string_view msl, std::string* why);
 
-  // Clear the image to `clear_rgba`, draw `groups` mesh workgroups of `pipeline` over it, and wait.
-  bool draw_mesh(ImageId image, PipelineId pipeline, uint32_t groups, const float clear_rgba[4],
-                 std::string* why);
+  // RASTERIZATION RATE MAPS (M105l, Metal's variable rate shading): a map over a screen of
+  // `width` x `height` whose quality falls, band by band, from 1 (every pixel shaded) toward 0
+  // (Metal's coarsest), separately along the columns and along the rows (each list splits its axis
+  // into equal bands; an empty list is all 1). A pass drawn with it renders into a smaller physical
+  // image, and a resolve pass spreads it back over the screen. 0 with `why` on a GPU without
+  // rate maps (`caps().vrs_image`).
+  using RateMapId = uint32_t;
+  struct RateMapDesc {
+    uint32_t width = 0, height = 0;
+    std::vector<float> columns, rows;  // quality 0..1 per band, left to right, top to bottom
+  };
+  RateMapId make_rate_map(const RateMapDesc& desc, std::string* why);
+  // The size the map's pass renders at (the physical image), 0 x 0 for no such map.
+  void rate_map_size(RateMapId map, uint32_t* width, uint32_t* height) const;
 
-  // The image's pixels read back on the side path (RGBA8, row after row).
+  // Clear the image to `clear_rgba`, draw `groups` mesh workgroups of `pipeline` over it, and wait.
+  // With a rate map made for the image's size, the draw shades at the map's rates and is resolved
+  // into the image.
+  bool draw_mesh(ImageId image, PipelineId pipeline, uint32_t groups, const float clear_rgba[4],
+                 std::string* why, RateMapId rate = 0);
+
+  // The image's pixels read back on the side path, row after row in its format (4 bytes a pixel
+  // for RGBA8 and RG16F, 8 for RGBA16F).
   bool read_back(ImageId image, std::vector<uint8_t>* rgba, std::string* why);
+
+  // METALFX (M105f): Apple's scalers over side images. A spatial scaler takes the colour alone; a
+  // temporal one also the depth and the motion, and keeps its own history. Made for one pair of
+  // sizes and formats: a resize makes a new one. 0 with `why` where the GPU has no such scaler
+  // (`caps().upscaler`) or MetalFX refuses the sizes.
+  using ScalerId = uint32_t;
+  struct ScalerDesc {
+    bool temporal = true;
+    uint32_t in_width = 0, in_height = 0;    // the render size
+    uint32_t out_width = 0, out_height = 0;  // the output size
+    Format colour = Format::rgba16f;         // the colour image's format (not RG16F)
+    Format output = Format::rgba16f;         // the output image's format (not RG16F)
+    bool depth_reversed = true;              // 1 at the near plane, 0 at the far (the engine's)
+  };
+  ScalerId make_scaler(const ScalerDesc& desc, std::string* why);
+
+  // One frame through a scaler. Images are the side path's (given back by Dawn): `colour` at the
+  // render size in the scaler's format, `output` at the output size; a temporal scaler also reads
+  // `depth` (RGBA8 at the render size: each pixel's 32-bit float depth, its bytes low first, as
+  // a Dawn pass packs it, since an IOSurface holds no depth format) and `motion` (RG16F at the
+  // render size, scaled by `motion_scale` into render pixels from where each pixel is to where it
+  // was last frame, x right, y down: the render size, signed, for motion in uv). The side path
+  // waits on Dawn's fences for every image, runs the scaler, and signals the fence `share` hands
+  // the output over behind.
+  struct UpscaleFrame {
+    ImageId colour = 0, depth = 0, motion = 0, output = 0;
+    float jitter_x = 0.0f, jitter_y = 0.0f;  // this frame's jitter, render pixels (x right, y down)
+    float motion_scale_x = 1.0f, motion_scale_y = 1.0f;
+    bool reset = false;  // a cut: the history starts over
+  };
+  bool upscale(ScalerId scaler, const UpscaleFrame& frame, std::string* why);
 
   // The image handed to Dawn: a Dawn texture over the same IOSurface (imported at the first share,
   // the same texture after), access begun behind the side path's last signal. A null texture with

@@ -1,8 +1,10 @@
 // engine/water/wake.hpp: the rings keep their life and their count; a ring's waves lengthen
 // toward its front at the deep-water group speed; a hull's trail opens at Kelvin's angle (19.47
 // degrees, within 2) where the hull makes no waves much shorter than itself; the rings ride on a
-// body's surface in `sample` and rock a float; a splash sets off a ring; and the sum keeps its
-// bits in tests/golden/water_wake.txt.
+// body's surface in `sample` and rock a float; a splash sets off a ring; a sharp-edged ring sends a
+// train of crests where a soft one sends a swell, pond water damps its short ripples and holds
+// their steepness; a swimmer leaves strokes, not a hull's long swell; and the sum keeps its bits
+// in tests/golden/water_wake.txt.
 //
 // ge:summary Test: wakes: ring life and count, group speed, Kelvin's angle, sample, splash, golden
 // ge:keywords test water wake ring kelvin group-speed trail sample splash golden
@@ -172,6 +174,73 @@ TEST(the_rings_ride_on_the_surface_and_rock_a_float) {
     }
   }
   CHECK_MSG(hi - lo > 0.01, "the buoy heaved " + std::to_string(hi - lo) + " m in the ring");
+}
+
+// The crests along a ring's radius out to `reach` m at `tau` s that stand at least a tenth as
+// high as its highest.
+int crests(const gw::Wakes& w, const gw::Ring& r, double reach, double tau) {
+  std::vector<double> h;
+  for (int j = 1; j <= static_cast<int>(reach / 0.005); ++j)
+    h.push_back(gw::ring_height(w, r, j * 0.005, 0, tau));
+  double top = 0;
+  for (double v : h) top = std::fmax(top, v);
+  int n = 0;
+  for (size_t j = 1; j + 1 < h.size(); ++j)
+    if (h[j] > h[j - 1] && h[j] >= h[j + 1] && h[j] > 0.1 * top) ++n;
+  return n;
+}
+
+TEST(a_sharp_edged_ring_sends_a_train_and_pond_water_damps_its_ripples) {
+  gw::Wakes w;
+  w.shortest = 0.04;
+  gw::Ring soft{.volume = 0.05, .size = 0.5};
+  gw::Ring sharp = soft;
+  sharp.edge = 1;
+  const int few = crests(w, soft, 6, 3), many = crests(w, sharp, 6, 3);
+  CHECK_MSG(many >= 2 * few && many >= 4, "a sharp-edged ring has " + std::to_string(many) +
+                                              " crests to a soft one's " + std::to_string(few) +
+                                              " (water/wake.cpp's spectrum)");
+  // The film damps a short ripple (near the source, late) far more than the long waves ahead.
+  gw::Wakes pond = w;
+  pond.viscosity = gw::kPondViscosity;
+  const double near_free = std::fabs(gw::ring_height(w, sharp, 0.3, 0, 4));
+  const double near_pond = std::fabs(gw::ring_height(pond, sharp, 0.3, 0, 4));
+  CHECK(near_pond < 0.5 * near_free);
+  // And no ripple stands steeper than it may: the slope's peak within the bound.
+  pond.steepest = gw::kRippleSteepest;
+  double most = 0;
+  for (int j = 1; j < 1200; ++j) {
+    const double h0 = gw::ring_height(pond, sharp, j * 0.005, 0, 2);
+    const double h1 = gw::ring_height(pond, sharp, j * 0.005 + 0.001, 0, 2);
+    most = std::fmax(most, std::fabs(h1 - h0) / 0.001);
+  }
+  CHECK_MSG(most < 1.5 * gw::kRippleSteepest, "a ripple's slope reached " + std::to_string(most));
+}
+
+TEST(a_swimmer_leaves_strokes_not_a_hulls_swell) {
+  // A player swimming at 5.6 m/s, far past what a 1.8 m body makes waves at: his bow wave is no
+  // longer than he is, and his hands come in on each side in turn.
+  gw::Wakes w;
+  w.shortest = 0.04;
+  gw::Strokes s;
+  for (int i = 0; i < 360; ++i) {
+    const double t = i * kDt;
+    gw::swim_strokes(w, s, 0, 0, 5.6 * t, 0, 5.6, 1.8, 0.8, 0.6, t);
+  }
+  const double bow = 2 * kPi * gw::hull_speed(1.8) * gw::hull_speed(1.8) / gw::kGravity;
+  CHECK(std::fabs(bow - 1.8) < 1e-9);
+  int hands = 0, right = 0;
+  for (const gw::Ring& r : w.rings) {
+    if (r.edge == 0) {
+      CHECK(r.shortest <= bow / 8 + 1e-9);
+      continue;
+    }
+    if (r.size < 0.11) continue;  // a kick
+    ++hands;
+    if (r.x > 0) ++right;  // one side of his track (x = 0) or the other
+  }
+  CHECK(hands >= 6);
+  CHECK(right > 0 && right < hands);
 }
 
 TEST(every_number_keeps_its_golden) {

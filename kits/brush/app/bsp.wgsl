@@ -38,6 +38,7 @@
 #include "render/wgsl/mirror.wgsl"
 #include "render/wgsl/room_probe.wgsl"
 #include "render/wgsl/trace.wgsl"
+#include "render/wgsl/through_water.wgsl"
 
 // r_virtual_textures (atlas_pages.hpp): the atlas's texels read through its streamed pages, whose
 // shader text (render/wgsl/virtual_texture.wgsl at group 3) the world adds after this one.
@@ -47,10 +48,10 @@
 // them): about an eighth over what each reached when its line was written. An entry past its
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
-#budget vs_modern 4750
-#budget fs_lit 47700
-#budget fs_modern 56500
-#budget fs_over_modern 57000
+#budget vs_modern 5400
+#budget fs_lit 58700
+#budget fs_modern 63000
+#budget fs_over_modern 63500
 #budget vs_gl 5100
 #budget fs_gl 20000
 #budget fs_over_gl 21000
@@ -147,6 +148,10 @@ struct Bsp {
   // own light coloured in its lightmaps (a 46 map's), which the rebake keeps
   bounce: array<vec4f, 96>,
   bounce_info: vec4f,
+  // The water the lights shine through (bsp_draw.hpp's Options::pools): x how many, then each
+  // pool's plan and level (render/wgsl/through_water.wgsl's Pool)
+  pool_info: vec4f,
+  pools: array<Pool, kPoolsMost>,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -223,7 +228,7 @@ struct Mover {
 // two bits, its face's number (from 1) above.
 @group(2) @binding(21) var<storage, read> soft_mips: array<u32>;
 // The software look's face numbers ("bsp.ids", fs_ids): the number of the face nearest at each
-// pixel, or a 1 x 1 blank.
+// pixel in r, where that face's run on the row starts in g (bsp_runs.wgsl), or a 1 x 1 blank.
 @group(2) @binding(22) var face_ids: texture_2d<f32>;
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
@@ -322,7 +327,7 @@ struct GlIo {
 };
 
 struct SoftIo {
-  @builtin(position) clip: vec4f,
+  @invariant @builtin(position) clip: vec4f,  // the face numbers' pass and the draw meet depth for depth
   @location(0) world: vec3f,
   @location(1) st: vec2f,
   @location(2) lm: vec2f,
@@ -799,10 +804,13 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f) -> vec3f {
     let core2 = kDlightCoreM * kDlightCoreM;
     var f = at_match * (kDlightMatchM * kDlightMatchM + core2) / (d * d + core2) * edge * edge *
             facing;
+    // Across a pool's surface: its share through, and the figures' shadows along the bent path.
+    let w = across_pools(l.pos.xyz, p);
+    f *= w.share;
     if ((l.info.x >= 0.0 || l.more.x >= 0.0) && f > 0.0) {
       // The walls' cube, and with a row of the moving casters' (more.x) the figures' shadows too
       // (a light with no walls' cube: theirs alone).
-      f *= soft_shadow(q, max(l.info.y, 1e-3), l, spin).y;
+      f *= shadow_across(p, max(l.info.y, 1e-3), l, spin, w).y;
     }
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
   }
@@ -1005,10 +1013,7 @@ fn soft_knots(st: vec2f, q: f32, dsq: vec2f, dq: f32, at: vec2f, k: u32, face: u
   var count = span + 1;  // the pixels from x0 to the run's end, more than a span when it goes on
   let me = f32(face);
   if (size.x > 1 && all(p < size) && textureLoad(face_ids, p, 0).r == me) {
-    var first = p.x;
-    while (first > 0 && textureLoad(face_ids, vec2i(first - 1, p.y), 0).r == me) {
-      first--;
-    }
+    let first = i32(textureLoad(face_ids, p, 0).g);  // the run's first pixel (bsp_runs.wgsl)
     x0 = first + ((p.x - first) & ~(span - 1));
     var end = p.x + 1;
     while (end <= x0 + span && end < size.x && textureLoad(face_ids, vec2i(end, p.y), 0).r == me) {
@@ -1617,6 +1622,81 @@ fn soft_shadow(q: vec3f, cube_far: f32, l: Light, spin: vec2f) -> vec2f {
   return vec2f(world, world * lit / f32(kFilterTaps));
 }
 
+// LIGHT ACROSS A WATER SURFACE (render/wgsl/through_water.wgsl): a light on one side of a pool's
+// level and a point on the other reach each other along a bent path, so a swimmer's shadow on the
+// pool's floor falls where the bent rays put it, wobbling with the ripples, and a figure by a lamp
+// under the water throws its shadow up into the room bent the other way. The first pool between
+// them, or `crosses` false.
+fn across_pools(light: vec3f, p: vec3f) -> Through {
+  for (var i = 0u; i < u32(bsp.pool_info.x); i++) {
+    let w = through_pool(light, p, bsp.pools[i], bsp.info2.x);
+    if (w.crosses) {
+      return w;
+    }
+  }
+  return Through(p, 1.0, false);
+}
+
+// The moving casters' share of light `l` along the bent path to `p` over `w.cross`: the lamp's
+// half straight at the crossing (its depth, a share of `far`), the far half marched at
+// kBentSteps points, each hidden where the casters' cube saw something within kBentThick m short
+// of it along its own line from the lamp (so the far half's caster is found where it stands, not
+// where a straight line would put it), a little disc of taps each for a soft edge.
+const kBentSteps = 6u;
+const kBentThick = 0.6;
+fn bent_casters(l: Light, w: Through, p: vec3f, far: f32, row: i32, spin: vec2f) -> f32 {
+  let qc = w.cross - l.pos.xyz;
+  var lit = caster_lit(qc, length(qc) / far - 0.004, row);
+  let texel = 2.0 / f32(textureDimensions(caster_cubes).x / 6u);
+  for (var k = 1u; k <= kBentSteps && lit > 0.0; k++) {
+    let m = mix(w.cross, p, f32(k) / f32(kBentSteps + 1u));
+    let qm = m - l.pos.xyz;
+    let dm = length(qm);
+    let n = qm / max(dm, 1e-4);
+    let side = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(n.y) > 0.9);
+    let t = normalize(cross(n, side));
+    let b = cross(n, t);
+    var hid = 0.0;
+    for (var i = 0u; i < 4u; i++) {
+      let o = spun(kVogel8[i * 2u], spin) * texel * 1.5;
+      let z = caster_nearest(n + t * o.x + b * o.y, row) * far;
+      hid += select(0.0, 1.0, z < dm - 0.02 && z > dm - kBentThick);
+    }
+    lit *= 1.0 - hid * 0.25;
+  }
+  return lit;
+}
+
+// `soft_shadow` for a point `p` whose path from `l` crosses a pool (`w`): the walls' cube along the
+// straight line (they stand still, and the pool's own walls hide the same either way), the
+// moving casters along the bent path.
+fn shadow_across(p: vec3f, cube_far: f32, l: Light, spin: vec2f, w: Through) -> vec2f {
+  let q = p - l.pos.xyz;
+  if (!w.crosses || traced_light(l)) {
+    return soft_shadow(q, cube_far, l, spin);
+  }
+  var walls = l;
+  walls.more.x = -1.0;
+  let world = soft_shadow(q, cube_far, walls, spin).x;
+  if (l.more.x < 0.0 || world <= 0.0) {
+    return vec2f(world);
+  }
+  let far = select(max(l.pos.w, 1e-3), cube_far, l.info.x >= 0.0);
+  return vec2f(world, world * bent_casters(l, w, p, far, i32(l.more.x), spin));
+}
+
+// A capsule's share of the light along the bent path: the far half from `p` to the crossing, its
+// penumbra the light's size scaled by how much of the whole way that half is, then the lamp's half.
+fn capsule_across(p: vec3f, l: Light, lr: f32, w: Through, a: vec3f, b: vec3f, r: f32) -> f32 {
+  let to_c = w.cross - p;
+  let dc = length(to_c);
+  let to_l = l.pos.xyz - w.cross;
+  let dl = length(to_l);
+  let whole = max(dc + dl, 1e-4);
+  return capsule_one(p, to_c / max(dc, 1e-4), dc, lr * dc / whole, a, b, r) *
+         capsule_one(w.cross, to_l / max(dl, 1e-4), dl, lr, a, b, r);
+}
+
 // AN AIMED LIGHT'S BEAM: a map's cone (40 degrees, its inner three quarters full, unless it says)
 // is a disc with a band of a few degrees at its edge, and a lamp far past white on a near wall then
 // shows a flat white plate with a hard rim. A real lamp's beam is brightest on its axis and fades
@@ -1816,7 +1896,7 @@ fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
       left += strength * (1.0 - traced_hidden(p, l, spin));
       continue;
     }
-    let seen = soft_shadow(q, reach, l, spin);
+    let seen = shadow_across(p, reach, l, spin, across_pools(l.pos.xyz, p));
     full += strength * seen.x;
     left += strength * seen.y;
   }
@@ -2399,19 +2479,22 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
     if (aim <= 0.0) {
       continue;
     }
-    let ndl = max(dot(f.nm, to_light), 0.0);
+    // Across a pool's surface the light comes in from where it crossed, at its share through.
+    let w = across_pools(l.pos.xyz, p);
+    let arrives = select(to_light, normalize(w.cross - p), w.crosses);
+    let ndl = max(dot(f.nm, arrives), 0.0);
     let r = d / reach;
     let r4 = r * r * r * r;
     let window = (1.0 - r4) * (1.0 - r4);
     // Softened near the light over its source's size (a fire's whole flame), 0.2 m at least.
-    var fall = aim * window / (d2 + max(l.info.y, 0.04));
+    var fall = aim * window / (d2 + max(l.info.y, 0.04)) * w.share;
     if (l.info.x >= 0.0 && view_cut > 0.5) {
       // The walls' cube alone: as for a light with no casters' cube.
       var ls = l;
       if (view_cut < 1.5) {
         ls.more.x = -1.0;
       }
-      let lit = soft_shadow(q, reach, ls, spin);
+      let lit = shadow_across(p, reach, ls, spin, w);
       if (l.more.x >= 0.0) {
         let lum = dot(l.colour.rgb, kLuma) * ndl * fall;
         cast_full += lum * lit.x;
@@ -2432,7 +2515,12 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
       for (var c = 0u; near_capsules != 0u && c < u32(bsp.capsule_info.x); c++) {
         if ((near_capsules & (1u << c)) != 0u) {
           let ca = bsp.capsules[c * 2u];
-          seen *= capsule_one(p, to_light, d, lr, ca.xyz, bsp.capsules[c * 2u + 1u].xyz, ca.w);
+          let cb = bsp.capsules[c * 2u + 1u].xyz;
+          if (w.crosses) {
+            seen *= capsule_across(p, l, lr, w, ca.xyz, cb, ca.w);
+          } else {
+            seen *= capsule_one(p, to_light, d, lr, ca.xyz, cb, ca.w);
+          }
         }
       }
       let lum = dot(l.colour.rgb, kLuma) * ndl * fall;
@@ -2445,7 +2533,7 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
     }
     var spec = 0.0;
     if (shine > 0.0) {
-      spec = ggx(f.nm, to_light, v, rough, sqrt(max(l.info.y, 0.04)) / (2.0 * d)) * shine;
+      spec = ggx(f.nm, arrives, v, rough, sqrt(max(l.info.y, 0.04)) / (2.0 * d)) * shine;
     }
     if (l.colour.w > 0.5) {
       phys += l.colour.rgb * ndl * fall;

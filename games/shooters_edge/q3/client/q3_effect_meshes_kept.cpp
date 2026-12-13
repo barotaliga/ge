@@ -1,13 +1,17 @@
 // Quake III Arena's effects as the classic picture's meshes, the read and the kept effects
 // (q3_effect_meshes.hpp): the models read, and the frame's muzzles, bubbles, sparks, rings,
-// trails and thrown bits kept until they fade or fall.
+// trails and thrown bits kept until they fade or fall, and the modern look's blood of a body burst
+// apart (below).
 //
 // ge:summary Quake III's effects: the models read, and the kept effects (trails, bubbles, thrown
 // ge:summary bits)
-// ge:keywords q3 effects kept-effects trails bubbles thrown-bits
+// ge:keywords q3 effects kept-effects trails bubbles thrown-bits gib-blood r_blood_gibs
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
 #include "shooters_edge/q3/client/q3_effect_meshes_internal.hpp"
+
+#include "brush/map.hpp"
+#include "shooters_edge/app/gib_blood.hpp"
 
 namespace shooters_edge::client {
 
@@ -195,7 +199,7 @@ void Q3EffectMeshes::trails(const Q3Scene& scene) {
     for (const Trail& t : kTrails) {
       if (t.weapon == shot.weapon) trail = &t;
     }
-    if (trail == nullptr) continue;
+    if (trail == nullptr || (shared_.trails && q3_shared_shot(shot.weapon))) continue;
     const auto seen = trail_ms_.find(shot.entity);
     // New to the frame (or the clock ran back): its smoke starts here.
     const int32_t last =
@@ -257,7 +261,7 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     if (e.from_muzzle) wet_bubbles(e.to, e.at);
     if (e.kind == Q3EffectKind::rail) rail_rings(e);
     if (e.kind == Q3EffectKind::burst && e.weapon == gc::kQ3RocketLauncher && !on_.old_rocket &&
-        materials_.film[0] >= 0) {
+        !shared_.explosions && materials_.film[0] >= 0) {
       Kept film;
       film.film = true;
       film.film_roll = float(int32_t(chance(e.at, now_ms_) % 359u) - 179);
@@ -277,6 +281,7 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
         gibs_.push_back(gib);
         if (!on_.gibs) break;  // the skull or the brain alone
       }
+      if (gib_blood_ > 0) gib_blood(e.at);
     } else if (e.kind == Q3EffectKind::pad_puff) {
       Kept puff;
       puff.shown = e;
@@ -310,7 +315,8 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     const Vec3f carry{fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]};
     const Q3Shells thrown = q3_shells_thrown(fig.weapon, fig.origin, view, now_ms_, on_.shells_ms,
                                              wet, chance(fig.origin, now_ms_), carry);
-    for (uint32_t n = 0; n < thrown.count; ++n) {
+    // The shared spent cases throw them in their place (r_shells).
+    for (uint32_t n = 0; n < (shared_.shells ? 0 : thrown.count); ++n) {
       if (shells_.size() >= kShellRoom) shells_.erase(shells_.begin());
       shells_.push_back(thrown.shells[n]);
     }
@@ -344,6 +350,11 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
   for (Q3Gib& gib : gibs_) {
     const int32_t was_ms = gib.seen_ms;
     if (was_ms >= now_ms_) continue;
+    if (gib.held) {
+      hold(map, gib);
+      continue;
+    }
+    const ge::shooter::Vec3f was_v = q3_gib_speed(gib, now_ms_);
     const Q3GibStep step = q3_gib_step(gib, world_.get(), now_ms_);
     if (step.lost) {
       gib.ends_ms = now_ms_;
@@ -361,6 +372,13 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
       marks_.stain(map, step.at, step.facing, float(16u + (roll & 31u)), float((roll >> 8) % 360u),
                    now_ms_);
     }
+    // The modern look's blood (r_blood_gibs): every later strike leaves a smaller spot too.
+    if (!step.first && step.struck && on_.marks && gib_blood_ > 0) {
+      const uint32_t roll = chance(step.at, now_ms_ + 3);
+      marks_.stain(map, step.at, step.facing, float(6u + (roll & 7u)), float((roll >> 8) % 360u),
+                   now_ms_);
+    }
+    if (step.struck && on_.marks && gib_blood_ > 0) stick(gib, step, was_v);
     if (!step.flew) continue;
     const Q3GibDrips drips = q3_gib_drips(was_ms, now_ms_);
     for (int32_t t = drips.first; t <= drips.to_ms; t += kQ3GibDripMs) {
@@ -374,11 +392,192 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
     }
   }
   std::erase_if(gibs_, [&](const Q3Gib& gib) { return now_ms_ >= gib.ends_ms; });
+  gib_blood_fall(map);
   for (Q3Gib& shell : shells_) {
     if (shell.seen_ms >= now_ms_) continue;
     if (q3_gib_step(shell, world_.get(), now_ms_).lost) shell.ends_ms = now_ms_;
   }
   std::erase_if(shells_, [&](const Q3Gib& shell) { return now_ms_ >= shell.ends_ms; });
+}
+
+// THE BLOOD OF A BODY BURST APART IN QUAKE III ARENA'S MODERN LOOK (r_blood_gibs under r_blood;
+// q3_effect_meshes.hpp's `gib_blood` and `gib_blood_fall`): the same blood every classic game's
+// burst throws (app/gib_blood.hpp), drawn in this game's own pictures.
+//
+// - **Thrown** with the pieces (the burst's own message): the blobs flown through the map's brushes
+//   from the body's middle, kGibMidUp over where it burst.
+// - **In flight** each blob is a speck of the game's blood every kSpeckMs, where its flight has it
+//   (at most kSpeckBlobs blobs of a burst, so the specks leave room for the rest of the fight).
+// - **Where it lands** it leaves the game's stain, as wide as the blob's stain (app's
+//   `gib_splat`), a stretched one as wide as its length and width together.
+// - **A ceiling's** stain lets its drops fall one by one (`gib_drip_s`): each a speck falling
+//   under gravity, staining the floor where it lands.
+//
+
+namespace {
+
+namespace fx = shooters_edge::effects;
+
+constexpr float kGibMidUp = 8;    // the body's middle over where its burst is said to be, units
+constexpr int32_t kSpeckMs = 60;  // a blob in flight shows a speck this often
+constexpr int32_t kSpeckLifeMs = 300;
+constexpr size_t kSpeckBlobs = 48;  // at most this many blobs of a burst show specks
+constexpr float kStainMost = 48;    // the game's stain at most this wide a side's half, units
+constexpr float kDropFall = 800;    // a ceiling's drop falls at this, units/s^2
+
+constexpr double kUnitM = ge::brush::kUnitM;
+constexpr float kHeldOffUnits = 2.5f;  // a stuck piece's middle off its face
+constexpr float kSmearUnits = 1.6f;    // its slide's smear, a stain a stretch this long
+
+Vec3f map_of(const double e[3]) {
+  return {float(e[0] / ge::brush::kUnitM), float(e[2] / ge::brush::kUnitM),
+          float(e[1] / ge::brush::kUnitM)};
+}
+void engine_of(const Vec3f& p, double e[3]) {
+  const float f[3] = {p.x, p.y, p.z};
+  ge::brush::to_engine(f, e);
+}
+
+// The map's brushes a blob flies through.
+bool trace_brushes(void* ctx, const double a[3], const double b[3], fx::GibStrike* out) {
+  auto* world = static_cast<ge::brush::BrushTracer*>(ctx);
+  const Vec3f from = map_of(a), to = map_of(b);
+  const float f[3] = {from.x, from.y, from.z}, t[3] = {to.x, to.y, to.z}, point[3] = {0, 0, 0};
+  const ge::brush::Trace way = world->trace(f, t, point, point, gc::kQ3Solid);
+  if (way.fraction >= 1 || way.start_solid) return false;
+  out->frac = way.fraction;
+  engine_of({way.end[0], way.end[1], way.end[2]}, out->at);
+  engine_of({way.plane.n[0], way.plane.n[1], way.plane.n[2]}, out->normal);
+  for (double& c : out->normal) c /= ge::brush::kUnitM;  // a way, not a place: unscaled
+  return true;
+}
+
+}  // namespace
+
+void Q3EffectMeshes::gib_blood(const Vec3f& at) {
+  if (!world_) return;
+  fx::GibBurst b;
+  engine_of({at.x, at.y, at.z + kGibMidUp}, b.at);
+  b.amount = gib_blood_;
+  std::vector<fx::GibDrop> drops;
+  const uint32_t seed = chance(at, now_ms_ + 7);
+  fx::gib_drops(b, seed, fx::GibWorld{world_.get(), &trace_brushes}, drops);
+  const size_t stride = (drops.size() + kSpeckBlobs - 1) / kSpeckBlobs;
+  uint32_t k = 0;
+  for (const fx::GibDrop& d : drops) {
+    gib_flights_.push_back({d, now_ms_, now_ms_, seed + k, k % stride == 0});
+    k++;
+  }
+}
+
+void Q3EffectMeshes::gib_blood_fall(const ge::brush::Map& map) {
+  const auto speck = [&](const Vec3f& p, int32_t born) {
+    Kept blood;
+    blood.shown.kind = Q3EffectKind::blood;
+    blood.shown.at = p;
+    blood.born_ms = born;
+    blood.life_ms = kSpeckLifeMs;
+    blood.drip = true;
+    keep(blood);
+  };
+  const auto stain = [&](const Vec3f& p, const Vec3f& facing, float half, uint32_t roll) {
+    if (on_.marks) marks_.stain(map, p, facing, half, float(roll % 360u), now_ms_);
+  };
+  std::erase_if(gib_flights_, [&](GibFlight& g) {
+    const fx::GibDrop& d = g.drop;
+    const int32_t land_ms = g.from_ms + int32_t(d.land_s * 1000);
+    const int32_t until = d.lands ? std::min(now_ms_, land_ms) : now_ms_;
+    for (int32_t t = g.seen_ms + kSpeckMs; g.specks && t <= until; t += kSpeckMs) {
+      double p[3];
+      fx::gib_drop_at(d, double(t - g.from_ms) / 1000, p);
+      speck(map_of(p), t);
+      g.seen_ms = t;
+    }
+    if (!d.lands) return now_ms_ - g.from_ms > int32_t(fx::kFlyS * 1000);
+    if (now_ms_ < land_ms) return false;
+    const fx::GibSplat k = fx::gib_splat(d);
+    const float half =
+        std::min(float(std::sqrt(k.width_m * k.length_m) * 0.5 / ge::brush::kUnitM), kStainMost);
+    const Vec3f facing = {float(d.normal[0]), float(d.normal[2]), float(d.normal[1])};
+    stain(map_of(d.at), facing, std::max(half, 3.0f), g.seed);
+    for (int i = 0; i < k.drips; ++i) {
+      const Vec3f under = map_of(d.at) - Vec3f{0, 0, 1};
+      GibDropping drop;
+      drop.at = under;
+      drop.from_ms = land_ms + int32_t(fx::gib_drip_s(i, g.seed) * 1000);
+      gib_dropping_.push_back(drop);
+    }
+    return true;
+  });
+  // A ceiling's drops: each falls once it is due, a speck every kSpeckMs, a stain where it lands.
+  std::erase_if(gib_dropping_, [&](GibDropping& g) {
+    if (now_ms_ < g.from_ms || !world_) return false;
+    if (g.floor_z == kUnknownFloor) {  // the floor under it, found once
+      const float f[3] = {g.at.x, g.at.y, g.at.z}, t[3] = {g.at.x, g.at.y, g.at.z - 2048},
+                  point[3] = {0, 0, 0};
+      const ge::brush::Trace floor = world_->trace(f, t, point, point, gc::kQ3Solid);
+      if (floor.fraction >= 1) return true;  // over a pit: lost
+      g.floor_z = floor.end[2];
+      g.floor_up = {floor.plane.n[0], floor.plane.n[1], floor.plane.n[2]};
+    }
+    const auto height = [&](int32_t t) {
+      const float s = float(t - g.from_ms) / 1000;
+      return g.at.z - 0.5f * kDropFall * s * s;
+    };
+    for (int32_t t = std::max(g.seen_ms, g.from_ms) + kSpeckMs;
+         t <= now_ms_ && height(t) > g.floor_z; t += kSpeckMs) {
+      speck({g.at.x, g.at.y, height(t)}, t);
+      g.seen_ms = t;
+    }
+    if (height(now_ms_) > g.floor_z) return false;
+    stain({g.at.x, g.at.y, g.floor_z}, g.floor_up, 4, uint32_t(g.from_ms));
+    return true;
+  });
+}
+
+// A small piece struck hard on a wall or the ceiling: it sticks there (app/gib_blood.hpp).
+void Q3EffectMeshes::stick(Q3Gib& gib, const Q3GibStep& step, const Vec3f& was_v) {
+  using P = Q3GibPart;
+  const bool small = gib.part == P::brain || gib.part == P::fist || gib.part == P::foot ||
+                     gib.part == P::intestine || gib.part == P::forearm;
+  if (!small) return;
+  const double v[3] = {was_v.x * kUnitM, was_v.z * kUnitM, was_v.y * kUnitM};
+  const double n[3] = {step.facing.x, step.facing.z, step.facing.y};
+  const effects::GibStick k = effects::gib_stick(0.1, v, n, chance(step.at, now_ms_ + 5));
+  if (!k.sticks) return;
+  double down[3];
+  effects::gib_down_face(n, down);
+  gib.held = true;
+  gib.stick = k;
+  gib.held_ms = now_ms_;
+  gib.facing = step.facing;
+  gib.stuck = step.at + step.facing * kHeldOffUnits;
+  gib.down = {float(down[0]), float(down[2]), float(down[1])};
+  gib.smeared = 0;
+  gib.seen = gib.stuck;
+  gib.seen_ms = now_ms_;
+  gib.resting = false;
+}
+
+// A stuck piece brought to this frame: still, sliding down and smearing, or let go to fall on.
+void Q3EffectMeshes::hold(const ge::brush::Map& map, Q3Gib& gib) {
+  const effects::GibStuck st =
+      effects::gib_stuck_at(gib.stick, double(now_ms_ - gib.held_ms) / 1000.0);
+  const auto down_units = float(st.down_m / kUnitM);
+  while (gib.smeared + kSmearUnits <= down_units) {
+    gib.smeared += kSmearUnits;
+    const Vec3f at =
+        gib.stuck + gib.down * (gib.smeared - 0.5f * kSmearUnits) - gib.facing * kHeldOffUnits;
+    marks_.stain(map, at, gib.facing, 3.0f + float(chance(at, now_ms_) & 1u), 0, now_ms_);
+  }
+  gib.seen = gib.stuck + gib.down * down_units;
+  gib.seen_ms = now_ms_;
+  if (!st.gone) return;
+  // Let go: a new leg of its fall from where it is, still.
+  gib.held = false;
+  gib.from = gib.seen;
+  gib.speed = {};
+  gib.since_ms = now_ms_;
 }
 
 }  // namespace shooters_edge::client

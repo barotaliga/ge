@@ -1,0 +1,105 @@
+// Quake III's rockets, grenades and blasts added to a demo's effects (q3_demo_fx.hpp).
+//
+// ge:summary q3_demo_fx: the scene's rockets, grenades and new blasts into the shared effects
+// ge:keywords q3 effects_frame q3_scene_fx shared-effects rocket grenade blast
+// ge:skill render shooter
+// ge:test tests/shooters_edge_q3_demo_fx_test.cpp
+#include "shooters_edge/q3/client/q3_demo_fx.hpp"
+
+#include <algorithm>
+#include <limits>
+
+#include "shooter/vec.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+
+namespace shooters_edge::client {
+
+namespace gc = ge::classic;
+using ge::shooter::Vec3f;
+
+// A shooter's gun's point: this high over the origin, this far ahead along the view (map units).
+constexpr float kGunHigh = 24, kGunAhead = 16;
+// The shotgun's two hulls, out at once as the shot leaves.
+constexpr Ejection kQ3Pair{Casing::hull, 2, 0, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f};
+
+bool q3_shared_hit(int32_t weapon) {
+  return weapon == gc::kQ3Machinegun || weapon == gc::kQ3Shotgun || weapon == gc::kQ3Chaingun;
+}
+
+bool q3_shared_shot(int32_t weapon) {
+  return weapon == gc::kQ3RocketLauncher || weapon == gc::kQ3GrenadeLauncher ||
+         weapon == gc::kQ3ProxLauncher;
+}
+
+void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
+  for (const Q3SceneShot& shot : scene.shots) {
+    if (shot.hook || !q3_shared_shot(shot.weapon)) continue;
+    Missile m;
+    m.entity = shot.entity;
+    m.origin = shot.origin;
+    m.rocket = true;  // something that explodes
+    m.grenade = shot.weapon != gc::kQ3RocketLauncher;
+    m.yaw = shot.angles.y;
+    fx.missiles.push_back(m);
+  }
+  // A clock run back past a moment (a seek, not a frame drawn between two): every blast the
+  // scene still shows comes again.
+  constexpr int32_t kSeekMs = 1000;
+  if (fx.game_taken_ms > scene.time_ms + kSeekMs)
+    fx.game_taken_ms = std::numeric_limits<int32_t>::min();
+  int32_t newest = fx.game_taken_ms;
+  for (const Q3SceneEffect& e : scene.effects) {
+    if (e.born_ms <= fx.game_taken_ms) continue;
+    if (e.kind == Q3EffectKind::blood) {  // a body struck
+      Effect blood;
+      blood.kind = EffectKind::blood;
+      blood.at = e.at;
+      fx.effects.push_back(blood);
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
+    if (e.kind != Q3EffectKind::burst) continue;
+    if (e.ball && q3_shared_shot(e.weapon)) {
+      fx.explosions.push_back(e.at);
+    } else if (!e.ball && q3_shared_hit(e.weapon)) {  // a bullet's hit on a wall
+      Effect hit;
+      hit.kind = EffectKind::impact;
+      hit.at = e.at;
+      fx.effects.push_back(hit);
+    } else {
+      continue;
+    }
+    newest = std::max(newest, e.born_ms);
+  }
+  fx.game_taken_ms = newest;
+  // Each shot of a gun that throws cases, once: a flash at the gun's point along the view.
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if (fig.fired_ms != 0 || q3_flash_case(fig.weapon, false) == nullptr) continue;
+    const int32_t shot = fig.shot_stamp != 0 ? fig.shot_stamp : scene.time_ms;
+    int32_t& had = fx.game_shots[fig.entity];
+    if (had == shot) continue;
+    had = shot;
+    const Vec3f view{fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]};
+    const Vec3f ahead = ge::shooter::angle_vectors(view).forward;
+    Effect flash;
+    flash.kind = EffectKind::named;
+    flash.flash = fig.weapon;
+    flash.at = ge::shooter::mad(fig.origin + Vec3f{0, 0, kGunHigh}, kGunAhead, ahead);
+    flash.end = ge::shooter::mad(flash.at, kGunAhead, ahead);
+    fx.effects.push_back(flash);
+  }
+  if (fx.game_shots.size() > 256) fx.game_shots.clear();
+}
+
+const Ejection* q3_flash_case(int weapon, bool) {
+  if (weapon == gc::kQ3Machinegun) return &kBrass;
+  if (weapon == gc::kQ3Shotgun) return &kQ3Pair;
+  return nullptr;
+}
+
+void q3_effects_frame(const DemoState& s, DemoFx& fx) {
+  if (const Q3DemoView* view = q3_demo_view(s); view != nullptr) q3_scene_fx(view->scene, fx);
+}
+
+}  // namespace shooters_edge::client

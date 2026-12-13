@@ -86,6 +86,7 @@
 #include "render/mark_fire.hpp"
 #include "render/marks.hpp"
 #include "shooters_edge/app/effects.hpp"
+#include "shooters_edge/app/gib_blood.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
 #include "shooters_edge/app/muzzle.hpp"
@@ -128,6 +129,8 @@ struct FxSwitches {
   double blood_life_s = 120;
   // r_blood_amount: how much a body bleeds, 1 as drawn (0: none).
   double blood_amount = 1;
+  // r_blood_gibs: the blood a body bursting apart throws, 1 a body's own (world_fx_blood.cpp).
+  double blood_gibs = 1;
   // r_respawns: an item about to come back drawn as a blue hologram filling in to solid
   // (shooters_edge/classic/enhance/hologram.hpp); off, it appears at once.
   bool respawns = false;
@@ -334,6 +337,10 @@ struct FxState {
     int modelindex = 0;
     double carry = 0;
     int count = effects::kSqTrailStart;  // Quake II's piece: its thinning trail's count
+    double v[3] = {0, 0, 0};  // its way last frame, m/s (r_blood_gibs: a sudden turn is a strike)
+    bool moving = false;      // `v` is known
+    double moved_t = -1;      // when it last moved (a server's step may hold it a few frames)
+    int strikes = 0;          // the blood spots it has left where it struck
   };
   std::unordered_map<int, Bleeding> bleeding, bleeding_next;
   // Quake II's thinning trails on its rockets and grenades (effects::q2_trail), by entity; and
@@ -407,6 +414,37 @@ struct FxState {
     bool right = false;          // the next print's foot
   };
   std::unordered_map<int, Tread> treads;
+  // A BODY BURST APART (r_blood_gibs, world_fx_blood.cpp): each piece first seen and where and
+  // when (map units), waiting until its way is known; then the blobs of each burst flying until
+  // they land, and the drops each blob that struck a ceiling still lets fall (world m).
+  struct GibPiece {
+    int entity = 0;
+    sh::Vec3f at{0, 0, 0};
+    double t = 0;
+  };
+  std::vector<GibPiece> gib_pieces;
+  struct GibLanding {
+    effects::GibDrop drop;
+    double land_t = 0;
+    uint32_t seed = 0;
+  };
+  std::vector<GibLanding> gib_landing;
+  struct GibDrip {
+    double at[3] = {0, 0, 0};
+    double t = 0;
+  };
+  std::vector<GibDrip> gib_drips;
+  // A small piece stuck to the wall or the ceiling it struck (r_blood_gibs), by entity: drawn
+  // there instead of where the game has it, sliding down and smearing, then falling back to it.
+  struct GibHeld {
+    double at[3] = {0, 0, 0}, n[3] = {0, 1, 0}, down[3] = {0, 0, 0};  // world m
+    double t = 0;                                                     // when it struck
+    effects::GibStick k;
+    double smeared = 0;         // m of its slide already smeared
+    double gone_t = -1;         // when it let go (-1: holding)
+    double end[3] = {0, 0, 0};  // where it let go
+  };
+  std::unordered_map<int, GibHeld> gib_held;
   std::size_t explosions_seen = 0;   // of Listen::explosions
   std::vector<Blast> lit;            // the explosions whose light still fades
   std::vector<Blast> sparked;        // a nail's sparks off metal, their flick fading
@@ -661,11 +699,34 @@ void tangents(const double n[3], double a[3], double b[3]);
 // A drop let go at `at` (world m): thrown, and its mark on the floor when it gets there
 // (world_fx_blood.cpp, as the rest below).
 void let_drop(FxState& s, const double at[3], double t, FxFrame& out);
+// Blood falling on the floor at `at` (normal `n`): into the pool there is one near, pressed again
+// larger in its slot and spreading on from its edge, else a new pool `size` m across.
+void pool_at(FxState& s, const ge::detail::Vec3& at, const ge::detail::Vec3& n, double size,
+             double t, ge::core::Rng& r);
+// A splash `size` m across at `at` on a wall (normal `n`) running down it.
+void drip_at(FxState& s, const ge::detail::Vec3& at, const ge::detail::Vec3& n, double size,
+             double t, ge::core::Rng& r);
+// The map's light at `p` (engine m) as the marks are lit (1 as painted); false when not known.
+bool blood_light_at(const FxState& s, const double p[3], float rgb[3]);
 // The drops that reached the floor by `t` run into the pool there, or make one.
 void land_drops(FxState& s, double t);
 // Each body of `placed` standing in a wet pool takes blood on its soles; walking on, it leaves
 // kPrints prints a stride apart, fainter each step.
 void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, double t);
+// THE BLOOD OF A BODY BURST APART (r_blood_gibs, client/world_fx_blood.cpp): a piece of a body
+// (a gib, a head) seen for the first time at `at` (map units) noted; the pieces noted that set off
+// together at once read as one burst, its blood thrown (app/gib_blood.hpp) and painted where each
+// blob lands, a ceiling's stains dripping on after.
+void note_gib_piece(FxState& s, int entity, const sh::Vec3f& at, double t);
+void step_gib_blood(FxState& s, double t, FxFrame& out);
+// The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding
+// down and smearing, then falling back onto the game's own place.
+void hold_stuck_pieces(FxState& s, double t, FxFrame& out);
+// A piece of a body that struck something at `at` (world m) flying at `v` (m/s) just before: a
+// spot of its blood pressed on the face it met, bigger the harder it struck.
+// `size_m`: the piece's radius (a big one never sticks); `entity`: the piece, held where it sticks.
+void piece_struck(FxState& s, const double at[3], const double v[3], double t, int entity = 0,
+                  double size_m = 1e9);
 // A GAME MODULE'S OWN EFFECTS (Quake II's: q2/client/q2_world_fx.hpp), its row's `fx` in the
 // effects' module table (`fx_modules`, written from SE_GAMES like the client's), asked by the
 // effect loop (`module_fx`: the built module's, else none of them, each answering false). A named
@@ -773,6 +834,13 @@ struct FxModule {
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it
   bool world_lasers = false;  // its world's beam entities drawn as lasers
+  // Its shots, blasts, bullets' hits, blood and spent cases reach this loop only for the enhanced
+  // switches (r_trails, r_explosions, r_hits, r_blood, r_shells): with the switch off its own
+  // drawer draws them as the game always did. A flash (Effect::flash) is then only its cases.
+  // The cases a shot of a flash value throws (Effect::flash), where the game says itself; null:
+  // the client modules' flash_ejection.
+  const Ejection* (*flash_case)(int flash, bool monster) = nullptr;
+  bool shots_enhanced_only = false;
   // Its things in a map drawn by its materials (world_things.hpp): the figures, items, shots
   // and lights of its own frame as the classic picture's meshes, read with the world when it is
   // the game loaded. Null, or a null answer: nothing of its to draw there.

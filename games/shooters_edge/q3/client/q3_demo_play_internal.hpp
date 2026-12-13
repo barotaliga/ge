@@ -80,6 +80,8 @@ struct Play final : DemoModuleState {
   // count past the last of them.
   std::array<int32_t, kAheadKept> ahead = {};
   int32_t ahead_to = 0;
+  // When the run ahead last fired the player's weapon, on its own clock (0 never): its flash.
+  int32_t shot_ahead = 0;
   // The watched player's last hard landing: when (0 never) and how far it dips the view.
   int32_t landed = 0;
   float land_dip = 0;

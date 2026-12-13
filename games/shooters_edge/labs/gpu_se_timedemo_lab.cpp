@@ -501,6 +501,14 @@ void run(gl::Lab& lab) {
   }
   cl::SearchPath files;
   if (basedir.empty()) {
+#if !SE_BUILT_Q1
+    // The fixture is Quake's map and recording: a build without Quake times a built game's own
+    // demo, from its packs, or nothing.
+    lab.note(
+        "this build has no Quake (SE_GAMES), whose recording the fixture is: nothing timed; "
+        "pass --basedir and --game for a built game's demo");
+    return;
+#endif
     std::vector<uint8_t> pak;
     if (!fixture_pack(lab.arg("format"), pak, error) ||
         !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {

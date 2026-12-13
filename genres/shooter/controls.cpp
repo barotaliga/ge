@@ -317,7 +317,37 @@ void add_control_cvars(console::Console& con, Controls& c) {
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
-Moves button_moves(Controls& c) {
+namespace {
+
+// Each move and turn key's share of the time since the last read (Controls::held_parts).
+void take_parts(Controls& c, Moves& m, int64_t now_ns) {
+  const int64_t now = now_ns != 0 ? now_ns : console::steady_now_ns();
+  const int64_t since = c.parts_read_ns > 0 ? now - c.parts_read_ns : 0;
+  c.parts_read_ns = now;
+  const ControlButtons& b = c.buttons;
+  const auto part = [&](console::Button* p, bool& held, float& share) {
+    if (p == nullptr) return;
+    const int64_t ns = p->take_held_ns(now);
+    if (since <= 0) return;  // the first read: what is held reads whole
+    share = static_cast<float>(
+        std::clamp(static_cast<double>(ns) / static_cast<double>(since), 0.0, 1.0));
+    held = share > 0;
+  };
+  part(b.forward, m.forward, m.part.forward);
+  part(b.back, m.back, m.part.back);
+  part(b.moveleft, m.moveleft, m.part.moveleft);
+  part(b.moveright, m.moveright, m.part.moveright);
+  part(b.moveup, m.moveup, m.part.moveup);
+  part(b.movedown, m.movedown, m.part.movedown);
+  part(b.left, m.left, m.part.left);
+  part(b.right, m.right, m.part.right);
+  part(b.lookup, m.lookup, m.part.lookup);
+  part(b.lookdown, m.lookdown, m.part.lookdown);
+}
+
+}  // namespace
+
+Moves button_moves(Controls& c, int64_t now_ns) {
   const ControlButtons& b = c.buttons;
   Moves m;
   m.forward = down(b.forward);
@@ -343,6 +373,7 @@ Moves button_moves(Controls& c) {
   m.lookdown = down(b.lookdown);
   m.klook = down(b.klook);
   m.mlook = down(b.mlook);
+  if (c.held_parts) take_parts(c, m, now_ns);
   m.center = b.center || (b.mlook_held && !m.mlook && c.lookspring && !c.freelook);
   c.buttons.mlook_held = m.mlook;
   c.buttons.center = false;
@@ -462,12 +493,14 @@ void turn_view(const input::InputState& in, const Moves& m, const Controls& c, d
   if (!strafe) view.y = static_cast<float>(view.y - feel.dx * yaw);
   const double keys = m.speed ? c.angle_speed_key : 1;  // +speed turns the keys faster
   if (!m.strafe) {  // +strafe makes the turn keys sidestep (read_controls)
-    const double turn = c.yaw_speed * keys * dt * ((m.left ? 1 : 0) - (m.right ? 1 : 0));
+    const double turn =
+        c.yaw_speed * keys * dt * ((m.left ? m.part.left : 0) - (m.right ? m.part.right : 0));
     view.y = static_cast<float>(view.y + turn);
   }
   // +lookup and +lookdown, and the move keys under +klook (pitch down is positive).
-  const int down_keys = (m.lookdown ? 1 : 0) - (m.lookup ? 1 : 0) +
-                        (m.klook ? (m.back ? 1 : 0) - (m.forward ? 1 : 0) : 0);
+  const double down_keys =
+      (m.lookdown ? m.part.lookdown : 0) - (m.lookup ? m.part.lookup : 0) +
+      (m.klook ? (m.back ? m.part.back : 0) - (m.forward ? m.part.forward : 0) : 0);
   if (m.center) view.x = 0;
   view.x = static_cast<float>(view.x + c.pitch_speed * keys * dt * down_keys);
   view.x = std::clamp(static_cast<float>(view.x + dy), -c.pitch_limit, c.pitch_limit);
@@ -491,13 +524,16 @@ MoveCmd read_controls(const Moves& m, const input::InputState& in, const Control
   };
   const int fs = speed(c.forward_speed), bs = speed(c.back_speed), ss = speed(c.side_speed);
   int f = 0, s = 0;
-  if (m.forward && !m.klook) f += fs;  // +klook: the forward and back keys look (turn_view)
-  if (m.back && !m.klook) f -= bs;
-  if (m.moveright) s += ss;
-  if (m.moveleft) s -= ss;
+  const auto share = [](int v, float part) {
+    return static_cast<int>(static_cast<double>(v) * part);
+  };
+  if (m.forward && !m.klook) f += share(fs, m.part.forward);  // +klook: they look (turn_view)
+  if (m.back && !m.klook) f -= share(bs, m.part.back);
+  if (m.moveright) s += share(ss, m.part.moveright);
+  if (m.moveleft) s -= share(ss, m.part.moveleft);
   if (m.strafe) {  // the turn keys sidestep
-    if (m.right) s += ss;
-    if (m.left) s -= ss;
+    if (m.right) s += share(ss, m.part.right);
+    if (m.left) s -= share(ss, m.part.left);
   }
   if (m.strafe || c.lookstrafe) {
     const double side = in.mouse.dx * c.sensitivity * c.m_side;
@@ -512,7 +548,8 @@ MoveCmd read_controls(const Moves& m, const input::InputState& in, const Control
   // a move that ducks (Quake II's, games/shooters_edge/q2/defs/q2_move.hpp: up below 0 on the
   // ground).
   const int us = speed(c.up_speed);
-  const int u = (m.moveup ? us : 0) - (m.movedown ? us : 0);
+  const int u =
+      (m.moveup ? share(us, m.part.moveup) : 0) - (m.movedown ? share(us, m.part.movedown) : 0);
   cmd.forward = static_cast<int16_t>(f);
   cmd.side = static_cast<int16_t>(s);
   cmd.up = static_cast<int16_t>(u);

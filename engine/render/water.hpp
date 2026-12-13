@@ -208,7 +208,7 @@ struct WaterGpuBody {
   float grid[4];
   float rough[4];  // the tail's slope variance, the calm surface's, refraction, the open sky
   float c[4], kd[4], deep[4], emission[4];
-  float wake[4];  // rings, their life (s), the shortest wave kept (m), 0
+  float wake[4];  // rings, their life (s), the shortest wave kept (m), the viscosity (m^2/s)
   float air[4];   // the day's share on the water, the stir's slope, the gusts, the wind (m/s)
   float sun[4];   // the share of the surface the sun reaches (the caustics, the shafts), the pace,
                   // the floor (world m: the underside's level), 0

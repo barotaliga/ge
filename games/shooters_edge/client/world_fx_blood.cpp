@@ -25,11 +25,12 @@
 // player, a pool under a still one. A body standing in a wet pool takes blood on its soles and
 // leaves kPrints prints a stride apart as it walks on, fainter each step (`tread_blood`).
 //
-// ge:summary The modern look's blood: a spray by the weapon, splashes, drips and gathering pools
+// ge:summary The modern look's blood: a spray by the weapon, splashes, drips, pools, burst bodies
 // ge:keywords blood r_blood gore splatter spray decal wound by-weapon blast-blood bleed_fx
 // ge:keywords blood_blow splash floor-pool blood-pool gather drip run-down r_blood_time
 // ge:keywords exit-wound entry-wound through-and-through back-spatter boot-print bloody-footprints
-// ge:keywords tread_blood let_drop land_drops blood-trail
+// ge:keywords tread_blood let_drop land_drops blood-trail gib-blood r_blood_gibs burst
+// ge:keywords body-burst ceiling-drip note_gib_piece step_gib_blood
 // ge:skill render shooter detail
 // ge:test tests/shooters_edge_weapon_fx_test.cpp
 #include <algorithm>
@@ -41,6 +42,7 @@
 #include "core/prng.hpp"
 #include "detail/mesh.hpp"
 #include "detail/receivers.hpp"
+#include "shooters_edge/app/gib_blood.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -51,27 +53,31 @@ namespace fx = shooters_edge::effects;
 
 namespace {
 
-constexpr float kNailReachU = 48;    // a nail this near the wound a frame ago drove it
-constexpr float kAimMissU = 40;      // a hit this far off a player's aim line is not his
-constexpr float kOwnSpread = 0.12f;  // and the share of the range a pellet's spread adds to it
-constexpr float kBladeReachU = 80;   // a striker this near cut it
-constexpr float kBlastBleedU = 160;  // a player this near a blast bleeds
-constexpr float kChestU = 8;         // a body's middle over its origin
-constexpr double kFloorUp = 0.7;     // a face turned up past this is a floor (pools)
-constexpr double kWallUp = 0.35;     // one turned less than this up or down is a wall (drips)
-constexpr double kPoolMaxM = 2.0;    // a pool grows no wider, m (its box; the blood ~70 % of it)
-constexpr double kPoolGrow = 0.7;    // the share of a drop's area a pool gains from it
-constexpr double kPoolEdge = 0.36;   // a pool's edge from its middle, as a share of its box
-constexpr double kPoolRunM = 0.1;    // a drop this far off a pool's edge still runs into it, m
-constexpr double kDripShare = 0.6;   // a drip's width as a share of the splash it runs from
-constexpr double kDripMinM = 0.18;   // a splash smaller than this does not drip
-constexpr double kDropM = 0.05;      // a drop fallen from a wound, its mark across, m
-constexpr double kStrideM = 0.75;    // a print every this far a body walks, m
-constexpr int kPrints = 6;           // the prints a step in wet blood leaves
-constexpr double kPrintM = 0.34;     // a print's box, m
-constexpr double kStepPoolM = 0.3;   // a pool smaller than this (a drop's) wets no sole, m
-constexpr double kWetGloss = 0.35;   // a pool glossier than this is wet enough to step out of
-constexpr double kFeetU = 24;        // a body's feet under its origin, units
+constexpr float kNailReachU = 48;     // a nail this near the wound a frame ago drove it
+constexpr float kAimMissU = 40;       // a hit this far off a player's aim line is not his
+constexpr float kOwnSpread = 0.12f;   // and the share of the range a pellet's spread adds to it
+constexpr float kBladeReachU = 80;    // a striker this near cut it
+constexpr float kBlastBleedU = 160;   // a player this near a blast bleeds
+constexpr float kChestU = 8;          // a body's middle over its origin
+constexpr double kFloorUp = 0.7;      // a face turned up past this is a floor (pools)
+constexpr double kWallUp = 0.35;      // one turned less than this up or down is a wall (drips)
+constexpr double kPoolMaxM = 2.0;     // a pool grows no wider, m (its box; the blood ~70 % of it)
+constexpr double kPoolGrow = 0.7;     // the share of a drop's area a pool gains from it
+constexpr double kPoolEdge = 0.36;    // a pool's edge from its middle, as a share of its box
+constexpr double kPoolRunM = 0.1;     // a drop this far off a pool's edge still runs into it, m
+constexpr double kDripShare = 0.6;    // a drip's width as a share of the splash it runs from
+constexpr double kDripMinM = 0.18;    // a splash smaller than this does not drip
+constexpr double kHeldOff = 0.06;     // a stuck piece's middle off the face it sticks to, m
+constexpr double kSmearStepM = 0.04;  // a sliding piece's smear, a streak a stretch this long
+constexpr double kBackS = 0.35;       // s a fallen piece takes to come back onto the game's place
+constexpr double kFallMostS = 1.5;    // and at most this long falling
+constexpr double kDropM = 0.05;       // a drop fallen from a wound, its mark across, m
+constexpr double kStrideM = 0.75;     // a print every this far a body walks, m
+constexpr int kPrints = 6;            // the prints a step in wet blood leaves
+constexpr double kPrintM = 0.34;      // a print's box, m
+constexpr double kStepPoolM = 0.3;    // a pool smaller than this (a drop's) wets no sole, m
+constexpr double kWetGloss = 0.35;    // a pool glossier than this is wet enough to step out of
+constexpr double kFeetU = 24;         // a body's feet under its origin, units
 constexpr double kGravity = 9.81;
 
 void put(const ge::camera::Vec3& v, double out[3]) {
@@ -182,8 +188,9 @@ BloodBlow blow_of(const FxScene& l, const FxState& s, const Effect& e, const sh:
   return b;
 }
 
-// The map's light at `p` (engine m) as the marks are lit (1 as painted); false when not known.
-bool light_at(const FxState& s, const double p[3], float rgb[3]) {
+}  // namespace
+
+bool blood_light_at(const FxState& s, const double p[3], float rgb[3]) {
   if (!s.receivers || s.marked == nullptr) return false;
   const float q[3] = {static_cast<float>(p[0] / ge::brush::kUnitM),
                       static_cast<float>(p[2] / ge::brush::kUnitM),
@@ -192,6 +199,8 @@ bool light_at(const FxState& s, const double p[3], float rgb[3]) {
   for (int k = 0; k < 3; ++k) rgb[k] *= 2;
   return true;
 }
+
+namespace {
 
 // How the blood of each blow paints what is near: spatters thrown on along the blow (how many a
 // hit, their cone, how far they reach, m, and their size, m) and the pool under the wound (m; 0
@@ -221,8 +230,8 @@ Splash splash_of(fx::BloodBy by) {
 // How much bigger a splash, a pool or a stain is for this much blood (r_blood_amount).
 double amount_grow(double amount) { return 0.6 + 0.4 * amount; }
 
-// Blood falling on the floor at `at` (normal `n`): into the pool there is one near, pressed
-// again larger in its slot and spreading on from its edge, else a new pool `size` m across.
+}  // namespace
+
 void pool_at(FxState& s, const ge::detail::Vec3& at, const ge::detail::Vec3& n, double size,
              double t, ge::core::Rng& r) {
   namespace gd = ge::detail;
@@ -267,7 +276,6 @@ void pool_at(FxState& s, const ge::detail::Vec3& at, const ge::detail::Vec3& n, 
   press_mark(s, m);
 }
 
-// A splash `size` m across at `at` on a wall (normal `n`) running down it.
 void drip_at(FxState& s, const ge::detail::Vec3& at, const ge::detail::Vec3& n, double size,
              double t, ge::core::Rng& r) {
   namespace gd = ge::detail;
@@ -289,6 +297,8 @@ void drip_at(FxState& s, const ge::detail::Vec3& at, const ge::detail::Vec3& n, 
   m.life_s = s.on.blood_life_s;
   press_mark(s, m);
 }
+
+namespace {
 
 // The share of a blow's splashes on a wall that run down it.
 double drip_share(fx::BloodBy by) {
@@ -418,7 +428,7 @@ void bleed_fx(const FxScene& l, FxState& s, const Effect& e, const double p[3],
     cut.run *= static_cast<float>(amount_grow(h.amount));
     h.through = wound(s, out.models, e.at, p, from, std::clamp(h.count, 1, 8), t, cut, h.exit);
   }
-  light_at(s, p, h.light);
+  blood_light_at(s, p, h.light);
   fx::blood_spray(h, s.seed++, &out.births);
   // A round through the body throws its spatter out of the exit, onto what is behind.
   splatter(s, b.by, h.through ? h.exit : p, b.dir, h.count, t);
@@ -446,7 +456,7 @@ void blast_blood(const FxScene& l, FxState& s, const sh::Vec3f& boom, double t, 
     cut.stain *= static_cast<float>(amount_grow(h.amount));
     cut.run *= static_cast<float>(amount_grow(h.amount));
     wound(s, out.models, mid, h.at, from, 4, t, cut);
-    light_at(s, h.at, h.light);
+    blood_light_at(s, h.at, h.light);
     for (int i = 0; i < h.count; ++i) fx::blood_spray(h, s.seed++, &out.births);
     splatter(s, fx::BloodBy::blast, h.at, h.dir, h.count, t);
   }
@@ -462,7 +472,7 @@ void let_drop(FxState& s, const double at[3], double t, FxFrame& out) {
   h.dir[0] = h.dir[1] = h.dir[2] = 0;
   h.by = fx::BloodBy::drip;
   h.floor_y = hit.hit ? hit.at.y : -1e9;
-  light_at(s, at, h.light);
+  blood_light_at(s, at, h.light);
   fx::blood_spray(h, s.seed++, &out.births);
   if (!hit.hit) return;
   ge::detail::Vec3 n = ge::detail::normal_of(*rec.mesh, hit.tri);
@@ -546,6 +556,273 @@ void tread_blood(const FxScene& l, FxState& s, std::span<const Placed> placed, d
     tr->left--;
     tr->from[0] = feet.x, tr->from[1] = feet.y, tr->from[2] = feet.z;
   }
+}
+
+// THE BLOOD OF A BODY BURST APART IN THE MODERN LOOK (r_blood_gibs under r_blood; world_fx.hpp's
+// `note_gib_piece` and `step_gib_blood`), for every game whose pieces come through the effects'
+// loop as models that bleed (a model file's trail flag, Quake II's gib bit): Quake, QuakeWorld,
+// Quake II and their mission packs.
+//
+// - **The burst, read off its pieces.** No game says "this body burst"; its pieces just appear.
+//   Each piece seen for the first time is noted with where and when; once the oldest of those
+//   noted near it (kBurstReachU) has flown kWayS, the pieces that set off together are one burst
+//   when there are two or more and they are moving (pieces already lying about when a map or a
+//   recording starts are not). The burst sits at their first places' middle, and its blood rides
+//   their mean way (a rocket's push, a fall).
+// - **Its blood** is app/gib_blood.hpp's: blobs flown through the map's faces (the marks'
+//   receivers), drawn as specks that end where each lands. At the frame each blob lands its stain
+//   is pressed on the face it struck: stretched along its slide, a floor's big blob gathering into
+//   the pool there (world_fx_blood.cpp's `pool_at`), a wall's big stain running down it (`drip_at`)
+//   and a ceiling's letting its drops fall one by one after (`let_drop`, which marks the floor
+//   under where each lands).
+// - Off (r_blood off, r_blood_gibs 0, a new map) everything waiting is dropped.
+//
+
+namespace {
+
+namespace gd = ge::detail;
+constexpr float kBurstReachU = 96;  // pieces first seen this near one another burst together
+constexpr double kTogetherS = 0.2;  // and this soon after the first
+constexpr double kWayS = 0.12;      // a piece's way read over this long (a 10 Hz server's step)
+constexpr double kMovingMs = 1.0;   // pieces slower than this on the whole are lying, not flying
+constexpr double kStaleS = 2.0;     // a piece never seen again is forgotten after this
+constexpr float kBodyMidU = 4;      // a burst's middle over its pieces' first places
+
+// The world the blobs fly through: the marks' receivers.
+struct Faces {
+  const gd::Receivers* rec;
+  gd::ReceiverScratch* scratch;
+};
+bool trace_faces(void* ctx, const double a[3], const double b[3], fx::GibStrike* out) {
+  const Faces& f = *static_cast<const Faces*>(ctx);
+  const double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+  const double l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  if (l < 1e-9) return false;
+  const gd::Hit hit =
+      gd::raycast(*f.rec, {a[0], a[1], a[2]}, {d[0] / l, d[1] / l, d[2] / l}, l, *f.scratch);
+  if (!hit.hit) return false;
+  gd::Vec3 n = gd::normal_of(*f.rec->mesh, hit.tri);
+  if (n.x * d[0] + n.y * d[1] + n.z * d[2] > 0) n = {-n.x, -n.y, -n.z};
+  out->frac = hit.t / l;
+  out->at[0] = hit.at.x, out->at[1] = hit.at.y, out->at[2] = hit.at.z;
+  out->normal[0] = n.x, out->normal[1] = n.y, out->normal[2] = n.z;
+  return true;
+}
+
+// The burst `b` thrown at `t`: its specks born, its blobs waiting to land.
+void burst(FxState& s, const fx::GibBurst& b, double t, FxFrame& out) {
+  Faces faces{&s.receivers->receivers, &s.marks.scratch};
+  const fx::GibWorld world{&faces, &trace_faces};
+  std::vector<fx::GibDrop> drops;
+  const uint32_t seed = s.seed++;
+  fx::gib_drops(b, seed, world, drops);
+  fx::gib_spray(b, drops, seed, &out.births);
+  for (const fx::GibDrop& d : drops)
+    if (d.lands) s.gib_landing.push_back({d, t + d.land_s, s.seed++});
+}
+
+// The stain of the landed blob `l` pressed on its face.
+void land(FxState& s, const FxState::GibLanding& l, double t, ge::core::Rng& r) {
+  const fx::GibDrop& d = l.drop;
+  const fx::GibSplat k = fx::gib_splat(d);
+  const gd::Vec3 at{d.at[0], d.at[1], d.at[2]};
+  const gd::Vec3 n{d.normal[0], d.normal[1], d.normal[2]};
+  if (k.pools) pool_at(s, at, n, k.pool_m, t, r);
+  if (!k.pools || k.length_m > 1.4 * k.width_m) {  // a pool's slide still streaks the floor
+    gd::DecalAt m;
+    m.kind = gd::DecalKind::blood;
+    m.at = at;
+    m.normal = n;
+    m.size_m = k.width_m;
+    if (k.along[0] != 0 || k.along[1] != 0 || k.along[2] != 0) {
+      m.length_m = k.length_m;
+      m.along = {k.along[0], k.along[1], k.along[2]};
+    }
+    m.spin_rad = ge::core::range(r, 0, ge::core::kTau);
+    m.variant = static_cast<uint32_t>(ge::core::int_in(r, 0, 3));
+    m.now_s = t;
+    m.life_s = s.on.blood_life_s;
+    press_mark(s, m);
+  }
+  if (k.runs) drip_at(s, at, n, k.width_m, t, r);
+  for (int i = 0; i < k.drips; ++i) {
+    FxState::GibDrip drip;
+    for (int c = 0; c < 3; ++c) drip.at[c] = d.at[c] + d.normal[c] * 0.01;  // just under it
+    drip.t = t + fx::gib_drip_s(i, l.seed);
+    s.gib_drips.push_back(drip);
+  }
+}
+
+}  // namespace
+
+void note_gib_piece(FxState& s, int entity, const sh::Vec3f& at, double t) {
+  s.gib_pieces.push_back({entity, at, t});
+}
+
+void step_gib_blood(FxState& s, double t, FxFrame& out) {
+  if (!s.on.blood || s.on.blood_gibs <= 0 || !s.receivers) {
+    s.gib_pieces.clear();
+    s.gib_landing.clear();
+    s.gib_drips.clear();
+    s.gib_held.clear();
+    return;
+  }
+  // The pieces noted that have flown long enough: grouped with those first seen near them at once.
+  std::erase_if(s.gib_pieces, [&](const FxState::GibPiece& p) { return t - p.t > kStaleS; });
+  for (size_t i = 0; i < s.gib_pieces.size();) {
+    const FxState::GibPiece first = s.gib_pieces[i];
+    if (t - first.t < kWayS) {
+      ++i;
+      continue;
+    }
+    sh::Vec3f mid{0, 0, 0}, way{0, 0, 0};
+    int n = 0;
+    std::vector<size_t> took;
+    for (size_t j = i; j < s.gib_pieces.size(); ++j) {
+      const FxState::GibPiece& p = s.gib_pieces[j];
+      const float dx = p.at.x - first.at.x, dy = p.at.y - first.at.y, dz = p.at.z - first.at.z;
+      if (p.t - first.t > kTogetherS || dx * dx + dy * dy + dz * dz > kBurstReachU * kBurstReachU)
+        continue;
+      took.push_back(j);
+      const auto now = s.bleeding.find(p.entity);
+      if (now == s.bleeding.end() || t - p.t < 1e-6) continue;
+      // Its way: from its first place to where it is now (map units a second).
+      const ge::camera::Vec3 e0 = engine_point(p.at);
+      const double dt = t - p.t;
+      const ge::camera::Vec3 v{(now->second.at.x - e0.x) / dt, (now->second.at.y - e0.y) / dt,
+                               (now->second.at.z - e0.z) / dt};
+      mid.x += p.at.x, mid.y += p.at.y, mid.z += p.at.z;
+      way.x += static_cast<float>(v.x), way.y += static_cast<float>(v.y),
+          way.z += static_cast<float>(v.z);
+      ++n;
+    }
+    for (auto it = took.rbegin(); it != took.rend(); ++it)
+      s.gib_pieces.erase(s.gib_pieces.begin() + static_cast<std::ptrdiff_t>(*it));
+    if (took.size() < 2 || n == 0) continue;
+    const auto fn = static_cast<float>(n);
+    mid = {mid.x / fn, mid.y / fn, mid.z / fn + kBodyMidU};
+    const double vx = way.x / fn, vy = way.y / fn, vz = way.z / fn;  // engine m/s
+    if (std::sqrt(vx * vx + vy * vy + vz * vz) < kMovingMs) continue;
+    fx::GibBurst b;
+    const ge::camera::Vec3 at = engine_point(mid);
+    b.at[0] = at.x, b.at[1] = at.y, b.at[2] = at.z;
+    b.carry[0] = vx, b.carry[1] = vy, b.carry[2] = vz;
+    b.amount = s.on.blood_gibs * std::clamp(s.on.blood_amount, 0.0, 1.0);
+    const gd::Hit down =
+        gd::raycast(s.receivers->receivers, {at.x, at.y, at.z}, {0, -1, 0}, 6.0, s.marks.scratch);
+    b.floor_y = down.hit ? down.at.y : -1e9;
+    blood_light_at(s, b.at, b.light);
+    burst(s, b, t, out);
+  }
+  // The blobs that have landed by now, and the ceiling's drops due.
+  if (s.gib_landing.empty() && s.gib_drips.empty()) return;
+  ge::core::Rng r = ge::core::make_rng(s.seed++ * 2654435761u + 0x61b5u);
+  std::vector<FxState::GibLanding> due;
+  std::erase_if(s.gib_landing, [&](const FxState::GibLanding& l) {
+    if (l.land_t > t) return false;
+    due.push_back(l);
+    return true;
+  });
+  for (const FxState::GibLanding& l : due) land(s, l, t, r);
+  std::vector<FxState::GibDrip> drips;
+  std::erase_if(s.gib_drips, [&](const FxState::GibDrip& d) {
+    if (d.t > t) return false;
+    drips.push_back(d);
+    return true;
+  });
+  for (const FxState::GibDrip& d : drips) let_drop(s, d.at, t, out);
+}
+
+void piece_struck(FxState& s, const double at[3], const double v[3], double t, int entity,
+                  double size_m) {
+  if (!s.receivers) return;
+  const double speed = len3(v);
+  if (speed < 1e-6) return;
+  // The face it met: along its way from where it last was, a little beyond its frame's flight.
+  const gd::Vec3 dir{v[0] / speed, v[1] / speed, v[2] / speed};
+  const gd::Hit hit = gd::raycast(s.receivers->receivers, {at[0], at[1], at[2]}, dir,
+                                  std::max(0.6, speed * 0.1), s.marks.scratch);
+  if (!hit.hit) return;
+  gd::Vec3 n = gd::normal_of(*s.receivers->receivers.mesh, hit.tri);
+  if (n.x * dir.x + n.y * dir.y + n.z * dir.z > 0) n = {-n.x, -n.y, -n.z};
+  ge::core::Rng r = ge::core::make_rng(s.seed++ * 2654435761u + 0x5791u);
+  gd::DecalAt m;
+  m.kind = gd::DecalKind::blood;
+  m.at = hit.at;
+  m.normal = n;
+  // A piece's smear: bigger the harder it struck, a little more blood at more r_blood_gibs.
+  m.size_m = std::clamp(0.08 + 0.025 * speed, 0.1, 0.4) * (0.7 + 0.3 * s.on.blood_gibs) *
+             ge::core::range(r, 0.8, 1.2);
+  m.spin_rad = ge::core::range(r, 0, ge::core::kTau);
+  m.variant = static_cast<uint32_t>(ge::core::int_in(r, 0, 3));
+  m.now_s = t;
+  m.life_s = s.on.blood_life_s;
+  press_mark(s, m);
+  if (std::fabs(n.y) < kWallUp && m.size_m >= kDripMinM) drip_at(s, hit.at, n, m.size_m, t, r);
+  // A small piece struck hard: it sticks there on its own wet flesh.
+  if (entity <= 0 || s.gib_held.contains(entity)) return;
+  const double nn[3] = {n.x, n.y, n.z};
+  const fx::GibStick k = fx::gib_stick(size_m, v, nn, s.seed++);
+  if (!k.sticks) return;
+  FxState::GibHeld& h = s.gib_held[entity];
+  h.k = k;
+  h.t = t;
+  for (int c = 0; c < 3; ++c) h.n[c] = nn[c];
+  h.at[0] = hit.at.x + n.x * kHeldOff, h.at[1] = hit.at.y + n.y * kHeldOff,
+  h.at[2] = hit.at.z + n.z * kHeldOff;
+  fx::gib_down_face(nn, h.down);
+}
+
+void hold_stuck_pieces(FxState& s, double t, FxFrame& out) {
+  if (s.gib_held.empty()) return;
+  ge::core::Rng r = ge::core::make_rng(s.seed++ * 2654435761u + 0x7e1du);
+  std::erase_if(s.gib_held, [&](auto& kv) {
+    FxState::GibHeld& h = kv.second;
+    Placed* p = nullptr;
+    for (Placed& m : out.models)
+      if (m.entity == kv.first) p = &m;
+    if (p == nullptr) return true;  // the piece is gone
+    const fx::GibStuck st = fx::gib_stuck_at(h.k, t - h.t);
+    double pos[3];
+    for (int c = 0; c < 3; ++c) pos[c] = h.at[c] + h.down[c] * st.down_m;
+    // Its slide smeared behind it: a short streak for each stretch.
+    while (h.smeared + kSmearStepM <= st.down_m) {
+      gd::DecalAt m;
+      m.kind = gd::DecalKind::blood;
+      const double mid = h.smeared + 0.5 * kSmearStepM;
+      m.at = {h.at[0] + h.down[0] * mid - h.n[0] * kHeldOff,
+              h.at[1] + h.down[1] * mid - h.n[1] * kHeldOff,
+              h.at[2] + h.down[2] * mid - h.n[2] * kHeldOff};
+      m.normal = {h.n[0], h.n[1], h.n[2]};
+      m.size_m = ge::core::range(r, 0.05, 0.08);
+      m.length_m = kSmearStepM * 1.6;
+      m.along = {h.down[0], h.down[1], h.down[2]};
+      m.variant = static_cast<uint32_t>(ge::core::int_in(r, 0, 3));
+      m.now_s = t;
+      m.life_s = s.on.blood_life_s;
+      press_mark(s, m);
+      h.smeared += kSmearStepM;
+    }
+    const ge::camera::Vec3 game = engine_point(p->origin);
+    if (st.gone) {
+      // Let go: it falls from there, drawn back onto the game's piece as it comes down to it.
+      if (h.gone_t < 0) {
+        h.gone_t = t;
+        for (int c = 0; c < 3; ++c) h.end[c] = pos[c];
+      }
+      const double u = t - h.gone_t;
+      const double fall = 0.5 * fx::kGibGravity * u * u;
+      const double share = std::min(u / kBackS, 1.0);
+      pos[0] = h.end[0] + (game.x - h.end[0]) * share;
+      pos[2] = h.end[2] + (game.z - h.end[2]) * share;
+      pos[1] = h.end[1] - fall;
+      if (pos[1] <= game.y || u > kFallMostS) return true;  // back with the game's
+    }
+    p->origin = {static_cast<float>(pos[0] / ge::brush::kUnitM),
+                 static_cast<float>(pos[2] / ge::brush::kUnitM),
+                 static_cast<float>(pos[1] / ge::brush::kUnitM)};
+    return false;
+  });
 }
 
 }  // namespace shooters_edge::client

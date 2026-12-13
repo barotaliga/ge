@@ -8,7 +8,10 @@
 // ge:skill perf testing
 // ge:test tests/prof_zones_test.cpp
 // test-links: ge_prof_alloc
+#include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -98,4 +101,20 @@ TEST(the_counting_operator_new_counts_each_allocation_and_its_bytes) {
   v.reset();
   CHECK(prof::allocations().frees - b.frees == 2);
   CHECK(prof::peak_rss_bytes() > 0);
+}
+
+TEST(the_counting_aligned_new_takes_any_power_of_two_alignment_and_size) {
+  prof::count_allocations();
+  // Small alignments (below a pointer's size) and sizes that are no multiple of the alignment, as
+  // system libraries ask for them, as well as a page.
+  for (const std::size_t align :
+       {std::size_t{1}, std::size_t{4}, std::size_t{64}, std::size_t{16384}}) {
+    for (const std::size_t n :
+         {std::size_t{0}, std::size_t{3}, std::size_t{100}, std::size_t{70000}}) {
+      void* p = ::operator new(n, std::align_val_t{align});
+      CHECK(p != nullptr);
+      CHECK(reinterpret_cast<std::uintptr_t>(p) % align == 0);
+      ::operator delete(p, std::align_val_t{align});
+    }
+  }
 }

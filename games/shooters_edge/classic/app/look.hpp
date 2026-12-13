@@ -106,6 +106,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_fill_shadows: 1 lets every map light throw a figure's shadow and dims the bounce round him,
   // 0 (the default) only the lights whose source shows (brush/app/bsp_draw.hpp's fill_shadows)
   double fill_shadows = 0;
+  // r_figure_shadows: 1 (the default) lets a figure darken another in the modern look, from the
+  // moving lights and the map's lamps, bent across a pool's surface (effects.hpp's LightWay); 0
+  // none (the figures' shadows on the floors and walls stay)
+  double figure_shadows = 1;
   // r_shadows_lights: how many lights throw the figures' shadows at once, the ones that light them
   // most (at the medium and high shadow levels; 1 to 16, 12 by default)
   double shadows_lights = 12;
@@ -139,6 +143,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_blood_amount: how much a body bleeds under r_blood, 1 as drawn: the drops thrown, the
   // splashes and pools, the wounds' stains and runs and their drips; 0 none.
   double blood_amount = 1;
+  // r_blood_gibs: how much blood a body bursting into pieces throws under r_blood, 1 a body's own
+  // (about 2.5 litres), 2 four times it; 0 none beyond the classic pieces' trails.
+  double blood_gibs = 1;
   // The classic-enhance switches: each enhancement the modern look draws over the pack, on or off;
   // with r_enhance 0 every one reads off (`apply_enhance`), the switches' cvars keeping the
   // player's.
@@ -234,7 +241,8 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // (the default); 1 smooths the picture over time (TAA-U) and sharpens it (r_scale_sharpen); 2
   // enlarges each frame on its own by the edge-adaptive upscale (FSR 1, render/wgsl/easu.wgsl)
   // and sharpens it, on every GPU; 3 rebuilds it over time as 1 does with the temporal FSR resolve
-  // (render/taa.hpp: a sharper window, disocclusion, locks on thin bright detail) and sharpens it.
+  // (render/taa.hpp: a sharper window, disocclusion, locks on thin bright detail) and sharpens it;
+  // 4 rebuilds it by MetalFX's temporal scaler on Apple GPUs (render/metalfx.hpp), as 3 elsewhere.
   int scale_smooth = 0;
   // r_scale_sharpen: how much the smoothed upscale is sharpened by its contrast (the post pass's
   // CAS), 0..1, while r_scale is under 1 and r_scale_smooth is on; else nothing is. Either look.

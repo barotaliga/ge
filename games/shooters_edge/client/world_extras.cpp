@@ -83,7 +83,7 @@ struct WorldExtras {
     bool wet = false;         // its lowest point under a water body's level
     bool seen = false;
     double still = -1e300;  // s: the last ring treading water set off
-    ge::water::Trail trail;
+    ge::water::Strokes strokes;
   };
   std::vector<Swim> swims;
   // Bodies through the water's surface: their crown (thrown by extras_births the frame after)
@@ -146,6 +146,12 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     // A deathmatch map's pools are jumped into all game long: never glass, wind or none.
     x.rows.chop = kPoolChop;
     x.world = ba::liquid_world(*x.scene, x.rows, x.wind, x.from);
+    // A pool's ripples as real pool water keeps them: down to a few centimetres long (the
+    // surface draws only those its pixels can show), damped by the surface film, never steeper
+    // than a ripple stands (water/wake.hpp).
+    x.world.world.wakes.shortest = kRippleShortestM;
+    x.world.world.wakes.viscosity = ge::water::kPondViscosity;
+    x.world.world.wakes.steepest = ge::water::kRippleSteepest;
     ba::add_bsp_liquids(d, x.water, x.liquids, x.world, x.rows);
     ba::create_bsp_views(d, x.views, frame, sky);
     // The liquid slots in the order add_bsp_liquids made them: every body that is not water and
@@ -217,6 +223,21 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
   const bool wet = x.scene && ba::eye_water_body(x.scene->map, x.world, e) >= 0;
   if (v2 && on.water && (wet || std::any_of(x.water.bodies.begin(), x.water.bodies.end(), band)))
     options.pvs = false;
+  // The pools the lights shine through (bsp.wgsl's across_pools): the drawn water bodies, the
+  // light's own fall in each (its optics' diffuse attenuation, the mean of the three) and its
+  // surface's rms slope (the laid waves', the detail's and the chop's) for the ripples' wobble.
+  options.pools.clear();
+  if (v2 && on.water) {
+    for (const gr::Water::Slot& pool : x.water.bodies) {
+      if (pool.hidden || options.pools.size() >= size_t(ba::kShadowPools)) continue;
+      ba::Options::Pool w;
+      for (int i = 0; i < 4; ++i) w.box[i] = pool.staged.box[i];
+      w.level = pool.staged.info[0];
+      w.extinction = (pool.staged.kd[0] + pool.staged.kd[1] + pool.staged.kd[2]) / 3.0;
+      w.chop = std::clamp(std::sqrt(pool.mss), 0.02, 0.25);
+      options.pools.push_back(w);
+    }
+  }
 }
 
 // The body the water's views are drawn for this frame: with the eye in the water, the nearest
@@ -510,7 +531,9 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
   // The rings a swimmer's strokes leave last this long (the shots' are 2.5 s): a wake behind him
   // across a pool, gone before the pool fills with them. Treading water, a ring this often and
   // this large.
-  constexpr double kStrokeLifeS = 8, kTreadS = 0.9, kTreadM3 = 0.002, kTreadLifeS = 4;
+  constexpr double kStrokeLifeS = 6, kTreadS = 0.9, kTreadM3 = 0.002, kTreadLifeS = 4;
+  // A player swims stretched out, his length a person's, whatever his box (an upright box).
+  constexpr double kSwimmerM = 1.8;
   // A head this far under the surface still lifts it, m: a swimmer just under it.
   constexpr double kUnderReachM = 0.3;
   for (auto& w : x.swims) w.seen = false;
@@ -547,7 +570,7 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
     w.t = t_s;
     w.wet = wet;
     if (dt <= 0 || dt > kLongestS || moved > kJumpM) {
-      w.trail = {};
+      w.strokes = {};
       continue;
     }
     if (body < 0) continue;
@@ -574,16 +597,15 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
     // In it with the head at or over the surface: the strokes' wake while moving, a small ring
     // now and then treading water.
     if (!wet || f.hi[1] < level - kUnderReachM) continue;
+    // His strokes and kicks and the bow wave as long as he is (water/wake.hpp's swim_strokes).
     ge::water::Wakes strokes;
     strokes.shortest = x.world.world.wakes.shortest;
     const double length = std::max(across[0], across[1]), beam = std::min(across[0], across[1]);
     const double draught = std::clamp(level - double(f.lo[1]), 0.05, 0.6);
-    ge::water::wake_trail(strokes, w.trail, body, c[0], c[2], v[0], v[2], length, beam, draught,
-                          t_s);
-    for (ge::water::Ring r : strokes.rings) {
-      r.life = kStrokeLifeS;
-      ring_across(x, r);
-    }
+    ge::water::swim_strokes(strokes, w.strokes, body, c[0], c[2], v[0], v[2],
+                            f.player ? kSwimmerM : std::max(length, beam), beam, draught, t_s,
+                            kStrokeLifeS);
+    for (const ge::water::Ring& r : strokes.rings) ring_across(x, r);
     if (strokes.rings.empty() && std::hypot(v[0], v[2]) < 0.3 && t_s - w.still > kTreadS) {
       w.still = t_s;
       ring_across(x, {.x = c[0],
@@ -592,7 +614,8 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
                       .volume = kTreadM3 * std::min(1.0, e.volume / kPersonM3),
                       .size = 0.5 * beam,
                       .body = body,
-                      .life = kTreadLifeS});
+                      .life = kTreadLifeS,
+                      .edge = 1});
     }
   }
   std::erase_if(x.swims, [](const WorldExtras::Swim& w) { return !w.seen; });
@@ -637,7 +660,10 @@ void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
         .x = h.at[0], .y = h.at[1], .z = h.at[2], .speed = kRingSpeed, .size = kRingM};
     ge::water::Wakes one;
     ge::water::splash_ring(one, best, sp, t_s, kRingStrength, kRingLifeS);
-    for (const ge::water::Ring& r : one.rings) ring_across(x, r);
+    for (ge::water::Ring r : one.rings) {
+      r.edge = 1;  // a round's sharp splash: a train of short ripples
+      ring_across(x, r);
+    }
   }
 }
 
@@ -676,14 +702,20 @@ void extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out) {
   // when its crater closes. A jump back in time drops them all.
   for (WorldExtras::Plunge& p : x.plunges) {
     ge::core::Rng rng = ge::core::make_rng(p.seed);
+    // Each drop that comes back down dimples the water where it lands.
+    std::vector<ge::water::Ring> landed;
     if (!p.crowned) {
-      gr::entry_spray(p.entry, rng, out);
+      gr::entry_spray(p.entry, rng, out, &landed);
       p.crowned = true;
       p.seed = rng.a;
     }
     if (p.entry.jet_at > 0 && t_s >= p.entry.ring.t0 + p.entry.jet_at) {
-      gr::jet_spray(p.entry, rng, out);
+      gr::jet_spray(p.entry, rng, out, &landed);
       p.entry.jet_at = 0;
+    }
+    for (ge::water::Ring& r : landed) {
+      r.t0 += t_s - p.entry.ring.t0;  // thrown this frame: the flight from now
+      ring_across(x, r);
     }
   }
   std::erase_if(x.plunges, [&](const WorldExtras::Plunge& p) {

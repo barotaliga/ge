@@ -15,6 +15,9 @@
 // ge:keywords rcon host join dry-run skill json
 // ge:skill agent-interface labs
 // ge:test tests/gamecli_cli_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -292,3 +295,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

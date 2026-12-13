@@ -304,6 +304,7 @@ void read_snapshot(Demo& d, Play& p) {
     const bool fresh = p.flashed_at[n] == snap.server_time;
     fig.fired_ms = fresh ? 0 : std::max(snap.server_time - p.fired[n], gc::kQ3FlashMs + 1);
     fig.shot_stamp = p.fired[n];
+    fig.flash_ms = fig.fired_ms;
   }
   for (Q3SceneItem& item : scene.items)
     if (const int32_t since = p.returned[size_t(item.entity)]; since != 0)
@@ -379,6 +380,7 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
     if (h.event == 0 || (n < p->ahead_to && kept == h.event)) continue;
     kept = h.event;
     take_event(d.state, *p, h, ahead.command_time);
+    if (h.event == gc::kQ3EvFireWeapon) p->shot_ahead = ahead.command_time;
     if (const float rise = gc::q3_step_rise(h.event); rise != 0) {
       // A step up before the last one's glide is done rises from what is left of it.
       const float left =
@@ -395,6 +397,12 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
   }
   p->height_ahead = ahead.view_height, p->height_ahead_read = true;
   return started;
+}
+
+int32_t q3_flash_ahead_ms(const Demo& d, int32_t time_ms) {
+  const auto* p = static_cast<const Play*>(d.module_state.state.get());
+  if (d.state.format != DemoFormat::q3 || p == nullptr || p->shot_ahead == 0) return -1;
+  return time_ms >= p->shot_ahead ? time_ms - p->shot_ahead : -1;
 }
 
 float q3_eye_glide(const Demo& d, int32_t time_ms) {
@@ -466,6 +474,8 @@ void q3_view_late(const DemoModuleView& to, float late_s, std::shared_ptr<DemoMo
   if (!drawn || drawn.use_count() != 1) drawn = std::make_shared<Q3DemoView>();
   Q3DemoView& out = static_cast<Q3DemoView&>(*drawn);
   out = static_cast<const Q3DemoView&>(to);
+  for (Q3SceneFigure& fig : out.scene.figures)
+    if (fig.flash_ms >= 0) fig.flash_ms += int32_t(late_s * 1000);
   q3_scene_run_on(out.scene, int32_t(late_s * 1000));
 }
 

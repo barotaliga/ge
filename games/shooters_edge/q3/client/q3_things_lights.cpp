@@ -212,7 +212,7 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
       if ((fig.powers & 1 << gc::kQ3PowerBlueFlag) != 0) light(fig.origin, reach, 0.2f, 0.2f, 1);
       if ((fig.powers & 1 << gc::kQ3PowerNeutralFlag) != 0) light(fig.origin, reach, 1, 1, 1);
       // The muzzle's light, for as long as the flash shows.
-      if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.fired_ms)) {
+      if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.flash_ms)) {
         const std::array<float, 3> c = flash_colour(fig.weapon);
         const ge::shooter::ViewAxes way =
             ge::shooter::angle_vectors({fig.pose.view[0], fig.pose.view[1], 0});
@@ -225,7 +225,9 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
     } else {
       const Q3SceneShot& shot = scene.shots[at - figures - items];
       carried(shot.entity);
-      if (shot.weapon == gc::kQ3RocketLauncher || shot.weapon == gc::kQ3GrapplingHook) {
+      const bool shared = shared_.trails && shot.weapon == gc::kQ3RocketLauncher;  // its motor's
+      if (!shared &&
+          (shot.weapon == gc::kQ3RocketLauncher || shot.weapon == gc::kQ3GrapplingHook)) {
         light(shot.origin, kCarriedReach, 1, 0.75f, 0);
       }
     }
@@ -238,6 +240,10 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
   };
   for (const Q3SceneLight& l : scene.lights) {
     if (listed(l.entity)) continue;
+    if (shared_.explosions && l.effect >= 0 && size_t(l.effect) < scene.effects.size()) {
+      const Q3SceneEffect& e = scene.effects[size_t(l.effect)];
+      if (e.kind == Q3EffectKind::burst && e.ball && q3_shared_shot(e.weapon)) continue;
+    }
     // A burst's light fades at the pace its fireball is drawn at, so the two end together.
     const float reach = l.effect >= 0 && size_t(l.effect) < scene.effects.size()
                             ? q3_effect_light_reach(scene.effects[size_t(l.effect)],
@@ -311,7 +317,7 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
   }
   // The flash at the muzzle: while a weapon that fires without pause does, or just after a
   // single shot.
-  if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.fired_ms) && arm.has_flash &&
+  if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.flash_ms) && arm.has_flash &&
       mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
     const float sway = (flicker(now_ms, fig.entity) - 15.5f) * (10.0f / 15.5f);
     ca::Q3ModelOnFrame flash;
@@ -400,7 +406,7 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
         mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, roll})));
     add(barrel);
   }
-  if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.fired_ms) && arm.has_flash &&
+  if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.flash_ms) && arm.has_flash &&
       mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
     const float turn = (flicker(scene.time_ms, fig.entity) - 15.5f) * (10.0f / 15.5f);
     ca::Q3ModelOnFrame flash;

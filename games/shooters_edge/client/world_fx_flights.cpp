@@ -64,6 +64,27 @@ const ge::render::HazeLook* const kNailHaze = ge::render::haze_look("haze.nail")
 const ge::render::HazeLook* const kRocketHaze = ge::render::haze_look("haze.rocket");
 
 constexpr double kBleedJumpM = 10;  // a piece that moved this far in a frame jumped: no trail
+// A piece's size: half the widest side of its model's first frame's box (m); a head counts as too
+// big to stick.
+double piece_size(const FxState& s, int modelindex) {
+  if (s.models == nullptr || modelindex <= 0 || size_t(modelindex) >= s.models->kinds.size())
+    return 1e9;
+  const ModelKind& k = s.models->kinds[size_t(modelindex)];
+  if (k.path.find("/h_") != std::string::npos || k.path.find("head") != std::string::npos ||
+      k.first >= s.models->shapes.size() || s.models->shapes[k.first].positions.empty())
+    return 1e9;
+  const std::vector<float>& f = s.models->shapes[k.first].positions[0];
+  // Half its widest side across its box: a model need not sit about its origin.
+  float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+  for (size_t i = 0; i + 2 < f.size(); i += 3)
+    for (size_t c = 0; c < 3; ++c)
+      lo[c] = std::min(lo[c], f[i + c]), hi[c] = std::max(hi[c], f[i + c]);
+  return 0.5 * double(std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]}));
+}
+
+constexpr double kStruckMs = 3;  // a piece's way turned by this much in a frame: it struck
+constexpr int kMostStrikes = 4;  // the blood spots one piece leaves where it strikes
+constexpr double kHeldS = 0.3;   // a piece still longer than this has come to rest
 
 constexpr double kOwnRocketM = 1.5;  // a rocket first seen this near the eye is the eye's own
 
@@ -277,15 +298,52 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       if ((flags & fx::kTrailGib) != 0 && s.on.gibs_hidden) continue;  // cl_gibfilter: none flies
       FxState::Bleeding now{engine_point(m.origin), m.modelindex, 0};
       const auto was = s.bleeding.find(m.entity);
+      // A piece seen for the first time: maybe a body bursting (r_blood_gibs).
+      if ((was == s.bleeding.end() || was->second.modelindex != m.modelindex) &&
+          (flags & fx::kTrailGib) != 0 && s.on.blood && s.on.blood_gibs > 0)
+        note_gib_piece(s, m.entity, m.origin, t);
       if (was != s.bleeding.end() && was->second.modelindex == m.modelindex) {
         const ge::camera::Vec3 a = was->second.at;
         const double from[3] = {a.x, a.y, a.z}, to[3] = {now.at.x, now.at.y, now.at.z};
         const double far = ge::core::hypot3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
         now.carry = was->second.carry;
         now.count = was->second.count;
-        if (far < kBleedJumpM && own.piece_trail(s, m, from, to, now.count, out)) {
-          // the game's own piece: its own reds, thinning as it flies
-        } else if (far < kBleedJumpM) {
+        now.strikes = was->second.strikes;
+        // Its way now, and a sudden turn from its way before: it struck something (r_blood_gibs).
+        // Read over the time since it last moved: a server's step may hold it for a few frames.
+        now.moved_t = was->second.moved_t;
+        now.moving = was->second.moving;
+        for (int k = 0; k < 3; ++k) now.v[k] = was->second.v[k];
+        const double since = t - was->second.moved_t;
+        if (far > 1e-5 && far < kBleedJumpM) {
+          now.moved_t = t;
+          if (was->second.moved_t >= 0 && since > 1e-6 && since < kHeldS) {
+            for (int k = 0; k < 3; ++k) now.v[k] = (to[k] - from[k]) / since;
+            const double* v0 = was->second.v;
+            const double turn =
+                ge::core::hypot3(now.v[0] - v0[0], now.v[1] - v0[1], now.v[2] - v0[2]);
+            if (was->second.moving && turn > kStruckMs && now.strikes < kMostStrikes &&
+                !s.gib_held.contains(m.entity) && s.on.blood && s.on.blood_gibs > 0 &&
+                (flags & fx::kTrailGib) != 0) {
+              piece_struck(s, from, v0, t, m.entity, piece_size(s, m.modelindex));
+              now.strikes++;
+            }
+            now.moving = true;
+          }
+        } else if (far <= 1e-5 && now.moving && since >= kHeldS) {
+          // Come to rest from a fall: it struck what it lies on.
+          if (ge::core::hypot3(now.v[0], now.v[1], now.v[2]) > kStruckMs &&
+              now.strikes < kMostStrikes && !s.gib_held.contains(m.entity) && s.on.blood &&
+              s.on.blood_gibs > 0 && (flags & fx::kTrailGib) != 0) {
+            piece_struck(s, from, now.v, t, m.entity, piece_size(s, m.modelindex));
+            now.strikes++;
+          }
+          now.moving = false;
+        }
+        // A piece stuck to a wall trails nothing: its smear is the trail. The game's own
+        // piece trails its own reds, thinning as it flies.
+        const bool held = s.gib_held.contains(m.entity);
+        if (!held && far < kBleedJumpM && !own.piece_trail(s, m, from, to, now.count, out)) {
           now.carry = fx::blood_trail(
               from, to, (flags & fx::kTrailGib) != 0 ? fx::kBloodStep : fx::kThinBloodStep,
               now.carry, s.seed++, s.palette, &out.births);

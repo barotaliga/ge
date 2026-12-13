@@ -26,6 +26,8 @@ if(GE_GPU)
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_compute.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_present.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side.cpp
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side_fx.cpp
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side_rate.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/d3d12_side.cpp)
   # On Windows the side path is Direct3D 12 (the SDK's d3d12 and dxgi, in every Windows SDK).
   if(WIN32)
@@ -40,6 +42,9 @@ if(GE_GPU)
     target_link_libraries(ge_gpu PRIVATE "-framework Metal" "-framework Foundation"
                                          "-framework QuartzCore" "-framework IOSurface"
                                          "-framework CoreFoundation")
+    # MetalFX (macOS 13, iOS 16) linked weakly: where it is missing its classes are nil and the
+    # probe finds no scaler.
+    target_link_libraries(ge_gpu PRIVATE "-weak_framework MetalFX")
   endif()
   find_path(GE_VULKAN_INCLUDE vulkan/vulkan_core.h)
   if(GE_VULKAN_INCLUDE AND NOT EMSCRIPTEN AND NOT APPLE)

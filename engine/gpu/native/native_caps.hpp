@@ -6,13 +6,14 @@
 // only on its pass.
 //
 // What it answers: mesh and task shaders, variable rate shading (per draw, per primitive, from an
-// image), a compute queue apart from the graphics one (async compute), and the external memory
+// image), a compute queue apart from the graphics one (async compute), the platform's own
+// upscalers (MetalFX), and the external memory
 // and semaphores a texture and a fence are shared with Dawn through. The adapter is matched by
 // vendor and device id, so the answer is about the GPU Dawn draws on.
 //
 // ge:summary Native GPU capabilities beside Dawn: mesh shaders, VRS, async compute, sharing
 // ge:keywords gpu native-side-path vulkan mesh-shaders variable-rate-shading vrs async-compute
-// ge:keywords external-memory shared-semaphore compute-queue native_caps probe_native
+// ge:keywords external-memory shared-semaphore compute-queue native_caps probe_native metalfx
 // ge:skill gpu
 // ge:test tests/gpu_native_caps_test.cpp
 #pragma once
@@ -38,6 +39,9 @@ struct NativeCaps {
   // Reflex on D3D12; "anti-lag": AMD's VK_AMD_anti_lag or Anti-Lag 2 on D3D12); empty: none. Both
   // mark the frame where it is presented, so they run on the native presenter (M105k).
   std::string latency;
+  // The platform's own upscalers ("metalfx": MetalFX's spatial and temporal scalers;
+  // "metalfx-spatial": the spatial one alone); empty: none (M105f).
+  std::string upscaler;
 };
 
 // Open the native API beside Dawn and read the adapter that has `vendor_id` and `device_id` (Dawn's
