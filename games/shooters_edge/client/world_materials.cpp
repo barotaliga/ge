@@ -389,6 +389,10 @@ bool materials_stood_in(const WorldMaterials& w) {
   return w.read->things != nullptr && w.read->things->stood_in();
 }
 
+ThingsMuzzle materials_own_muzzle(const WorldMaterials& w) {
+  return w.read->things != nullptr ? w.read->things->own_muzzle() : ThingsMuzzle{};
+}
+
 bool materials_own_sky(const WorldMaterials& w) { return !w.read->classic && w.read->own_sky; }
 
 std::span<const ba::PlacedModel> materials_rest(const WorldMaterials& w) { return w.read->models; }

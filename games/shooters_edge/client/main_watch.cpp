@@ -471,6 +471,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   // The hand's flash lit, its fire and cases, as on a map played here (r_muzzleflash...).
   cl::hand_fx(bench_fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
               bench_fx);
+  cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
+                    view, bench_fx_state.on.muzzles, bench_fx);
   view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
   auto* gun =
       (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0 ? nullptr : &hand;

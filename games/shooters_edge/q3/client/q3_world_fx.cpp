@@ -21,6 +21,8 @@ const FxModule q3_fx_module = [] {
   row.shots_enhanced_only = true;  // its rockets and blasts are its drawer's in the classic look
   row.flash_case = &q3_flash_case;
   row.gibs_its_dead = true;  // its bodies gib by its own rules
+  row.own_hand_fires = q3_hand_fires();
+  row.own_arrivals = true;  // its teleport flash, unless r_warps draws the shared warp
   return row;
 }();
 
@@ -35,6 +37,8 @@ Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic)
   out.holes = on.hits && on.decals;
   out.blood = on.blood;
   out.shells = on.shells;
+  out.muzzles = on.muzzles;
+  out.warps = on.warps;
   return out;
 }
 

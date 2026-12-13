@@ -268,6 +268,11 @@ inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
                            "), so r_scale_smooth 4 rebuilds the picture as 3 does; next: "
                            "see docs/rendering.md § Anti-aliasing and resolution");
   }
+  // Said each time the scaler is made (the start, a resize, a new r_scale), so a log shows it ran.
+  if (ok)
+    ge::core::output::info("shooters_edge: MetalFX temporal scaler on: " + std::to_string(f.w) +
+                           "x" + std::to_string(f.h) + " to " + std::to_string(f.out_w) + "x" +
+                           std::to_string(f.out_h));
   return ok;
 }
 

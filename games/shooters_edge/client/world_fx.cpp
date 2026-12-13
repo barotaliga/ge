@@ -534,6 +534,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
   s.bodies.assign(l.bodies.begin(), l.bodies.end());
   s.began.clear();
   watch_warps(s.warps, s.bodies, t, dt, s.began);
+  for (const Warp& w : l.game_warps) start_warp(s.warps, w.entity, w.at, w.arriving, t, s.began);
   const int own = l.own;  // the local player's entity (0: none)
   out.has_self = false;
   // A player as the window places him (the local player's own too, never drawn).

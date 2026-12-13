@@ -361,6 +361,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   // The hand's flash lit (r_muzzleflash 1), its fire (r_muzzleflash_smoke) and cases (r_shells).
   cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
               &listen.sounds, cl::kMostListenSounds);
+  cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
+                    view, fx_state.on.muzzles, fx);
   overlay.begin(w, h);
   if (listen.campaign.end == cl::LevelEnd::none) {
     se::Status hud_status = cl::status_of(listen, t);

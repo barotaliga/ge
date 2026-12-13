@@ -128,6 +128,8 @@ std::span<const ge::brush::app::MaterialSwap> materials_swaps(WorldMaterials& w,
                                                               std::string_view text);
 // The last classic picture drew a figure with a look that is not its own (WorldThings::stood_in).
 bool materials_stood_in(const WorldMaterials& w);
+// The viewer's own gun's muzzle as the game's things last drew it (WorldThings::own_muzzle).
+ThingsMuzzle materials_own_muzzle(const WorldMaterials& w);
 bool materials_own_sky(const WorldMaterials& w);  // the map's own sky is played: no engine sky
 
 // `view`'s eye as a map's renderer takes it (map units, degrees, both fields of view) for a
