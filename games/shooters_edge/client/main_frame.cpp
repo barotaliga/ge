@@ -339,7 +339,7 @@ FrameEnd main_frame(MainRun& r) {
   // The mouse's buttons and wheel to the game's binds (the keyboard's went with the console's
   // keys above); the moves let go while the menu or the console has the keys.
   if (playing && !game_menu.open()) {
-    cl::mouse_to_binds(console, held);
+    cl::mouse_to_binds(console, held, &queue);
   } else {
     cl::release_buttons(controls);
   }

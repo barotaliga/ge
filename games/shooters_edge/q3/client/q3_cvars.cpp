@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 
+#include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q3/client/q3_cvars_internal.hpp"
 
 namespace shooters_edge::client {
@@ -15,6 +16,9 @@ using namespace detail::q3_cvars;
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
   add_q3_orbit(c);
+  // Its own HUD while it is loaded (the shell's own is the corners).
+  if (c.cvars().find("hud_style") != nullptr)
+    shooters_edge::hud::add_game_look(c.cvars(), "Quake III Arena");
   // A line typed in the console with no slash: a command when its first word is one (or an alias
   // or a setting), else said to everyone, as the game says a bare line in a match (con_chat 2;
   // the view's `game_chat` is another game's own scale, where 2 says every line to the team).
@@ -38,6 +42,9 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.music != nullptr) add_q3_music(c, *b.music, b.files);
   // Its mouse acceleration (cl_mouseAccel): the counts over the frame's whole milliseconds.
   if (b.controls != nullptr) b.controls->mouse.rule = ge::shooter::AccelRule::per_whole_ms;
+  // Its move and turn keys count the share of the frame they were held, at each edge's own time:
+  // a tap shorter than a frame moves by its length.
+  if (b.controls != nullptr) b.controls->held_parts = true;
   // The lens +zoom narrows to (ours keeps its own in every other game).
   if (b.controls != nullptr)
     c.cvars().bind({.name = "cg_zoomfov",

@@ -21,6 +21,9 @@
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_demo_convert_test.cpp
 // voice: agent (a lab's harness)
+// It converts between Quake's and Quake II's recordings: a build without Quake has no such lab
+// (SE_GAMES; one without Quake II leaves it out by its includes).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -341,3 +344,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

@@ -16,6 +16,9 @@
 // ge:keywords lab se-tv-playlist tv playlist broadcast shared-clock live skip share link strip
 // ge:skill replay net labs
 // ge:test tests/shooters_edge_tv_program_test.cpp
+// Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
+// (SE_GAMES).
+#if SE_BUILT_Q1
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -388,3 +391,5 @@ const gl::LabSpec kSpec{
 GE_LAB(kSpec);
 
 }  // namespace
+
+#endif  // SE_BUILT_Q1

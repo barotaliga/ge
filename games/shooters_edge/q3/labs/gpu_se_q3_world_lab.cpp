@@ -1086,6 +1086,9 @@ void run(gl::Lab& lab) {
     const int share = std::clamp(
         lab.arg("viewsize").empty() ? 100 : std::atoi(lab.arg("viewsize").c_str()), 30, 100);
     picture.view_size = share;
+    // The game's own rockets and blasts: this lab runs no shared effects loop to draw the
+    // enhanced ones (r_trails, r_explosions) in their place.
+    picture.ce.trails = picture.ce.explosions = false;
     // `--cvars="r_quality 5"`: the modern look's picture as the console sets it.
     ge::console::Console con;
     if (l == &kLooks[1]) {
