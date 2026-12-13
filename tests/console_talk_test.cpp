@@ -102,6 +102,28 @@ TEST(the_chat_line_says_on_enter_and_escape_drops_it) {
   CHECK(!v.chatting() && sent.lines.size() == 1 && v.input().empty());
 }
 
+// A chat line the game aims at one player: the prompt names them, Enter hands the game the
+// player it was opened for, and the next plain chat line is aimed at no one.
+TEST(the_chat_line_opened_for_one_player) {
+  Console c;
+  ConsoleView v(c);
+  Sent sent;
+  v.set_chat(sent.sender());
+  v.open_chat_to("3", "Visor");
+  CHECK(v.chatting() && v.chat_to() == ChatTo::one && v.chat_who() == "3");
+  CHECK(v.chat_prompt() == "Tell Visor:");
+  v.type("nice shot");
+  v.key(EditKey::enter);
+  CHECK(!v.chatting() && v.chat_who().empty() && sent.lines.size() == 1);
+  CHECK(sent.lines[0] == std::string(chat_to_word(ChatTo::one)) + "|3|nice shot");
+  v.open_chat_to("Sarge");
+  CHECK(v.chat_prompt() == "Tell Sarge:");
+  v.open_chat(ChatTo::all);  // re-aimed: no one player any more
+  CHECK(v.chat_who().empty() && v.chat_prompt() == "Say:");
+  v.key(EditKey::escape);
+  CHECK(!v.chatting() && sent.lines.size() == 1);
+}
+
 // The narrowest route held wins.
 TEST(the_voice_route_by_the_keys_held) {
   Console c;

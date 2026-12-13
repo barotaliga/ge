@@ -1,8 +1,8 @@
 // The drop-down console's chat, defined: a line said to all, the team or one player, the chat
 // line opened and closed, its prompt and its keys.
 //
-// ge:summary The console's chat line: say and whisper, the chat prompt and its keys
-// ge:keywords console chat say whisper team chat-prompt chat-key messagemode
+// ge:summary The console's chat line: say and whisper, aimed at one player, the prompt, keys
+// ge:keywords console chat say whisper team chat-prompt chat-key messagemode open_chat_to tell
 // ge:skill console
 // ge:test tests/console_view_test.cpp
 #include "console/view.hpp"
@@ -42,12 +42,22 @@ void ConsoleView::say(ChatTo to, std::string_view nick, std::string_view text) {
 void ConsoleView::open_chat(ChatTo to) {
   chatting_ = true;
   chat_to_ = to;
+  chat_who_.clear();
+  chat_tell_.clear();
   chat_input_.clear();
   chat_cursor_ = 0;
 }
 
+void ConsoleView::open_chat_to(std::string_view who, std::string_view shown) {
+  open_chat(ChatTo::one);
+  chat_who_ = std::string(who);
+  chat_tell_ = "Tell " + std::string(shown.empty() ? who : shown) + ":";
+}
+
 void ConsoleView::close_chat() {
   chatting_ = false;
+  chat_who_.clear();
+  chat_tell_.clear();
   chat_input_.clear();
   chat_cursor_ = 0;
 }
@@ -59,7 +69,7 @@ std::string_view ConsoleView::chat_prompt() const {
     case ChatTo::nearby:
       return "Nearby:";
     case ChatTo::one:
-      return "Whisper:";
+      return chat_tell_.empty() ? std::string_view("Whisper:") : std::string_view(chat_tell_);
     case ChatTo::all:
       break;
   }
@@ -71,8 +81,9 @@ void ConsoleView::chat_key(EditKey k) {
     case EditKey::enter: {
       const std::string line = chat_input_;
       const ChatTo to = chat_to_;
+      const std::string who = chat_who_;
       close_chat();
-      if (line.find_first_not_of(" \t") != std::string::npos) say(to, "", line);
+      if (line.find_first_not_of(" \t") != std::string::npos) say(to, who, line);
       break;
     }
     case EditKey::escape:

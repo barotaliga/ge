@@ -43,14 +43,16 @@ target_link_libraries(ge_classic PUBLIC ge_core ge_assets ge_audio ge_console ge
                       ge_overview ge_save ge_server ge_ui ge_vfs ge_viewmodel
                       ge_shooter ge_shooterbots ge_brush ge_morph ge_progs)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS ge_classic)
-# Strict: SE_BUILT_<ID> 1 or 0 for every game module, so a defs header read in a build without
-# its game stops the compile (<id>/defs/<id>_built.hpp).
+# SE_BUILT_<ID> for every game with a defs/: 1 when its defs are in this build, 0 when not, so a
+# defs header read in a build without its game stops the compile (<id>/defs/<id>_built.hpp) and a
+# remix row of that game sits under `#if SE_BUILT_<ID>` (profiles/built_games.hpp). Every game's
+# is 1 while SE_GAMES_STRICT is off.
 file(GLOB se_all_children LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/../*)
 foreach(child IN LISTS se_all_children)
-  if(SE_GAMES_STRICT AND IS_DIRECTORY ${child}/defs)
+  if(IS_DIRECTORY ${child}/defs)
     get_filename_component(id ${child} NAME)
     string(TOUPPER ${id} up)
-    if(id IN_LIST se_module_ids)
+    if(NOT SE_GAMES_STRICT OR id IN_LIST se_module_ids)
       target_compile_definitions(ge_classic PUBLIC SE_BUILT_${up}=1)
     else()
       target_compile_definitions(ge_classic PUBLIC SE_BUILT_${up}=0)

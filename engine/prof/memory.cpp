@@ -30,7 +30,10 @@ struct alignas(64) Shard {
   std::atomic<int64_t> count{0};
   std::atomic<int64_t> bytes{0};
   std::atomic<int64_t> frees{0};
+  // The rest of the line, spelled out (a compiler warns when the alignment pads in silence).
+  char pad[64 - 3 * sizeof(std::atomic<int64_t>)] = {};
 };
+static_assert(sizeof(Shard) == 64);
 Shard g_shards[kShards];
 std::atomic<int> g_next_shard{0};
 thread_local int t_shard = -1;

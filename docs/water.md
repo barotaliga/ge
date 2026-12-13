@@ -716,6 +716,11 @@ A classic map's water lies level in rooms, so its pools are drawn as rooms make 
 - **The room's light** (`light_rooms`) is what the lightmaps say the pool's bed is lit by (the
   light probe), floored like the walls; the water's colour is that light in it, the day only by
   the dome's share.
+- **Visibility into the water**: a classic map's visibility was often worked out with the water
+  opaque, so from the air a see-through pool's walls and floor are not in the eye's set. The cull
+  reads `see_into_water` (brush/map.hpp) instead while the modern water is drawn: whoever sees the
+  air over a pool sees on into the water under it. With the eye in the water, or within its
+  waterline band over the level, visibility is off.
 - **The eye in the water** is the map's word: its leaf at the eye (`eye_water_body`), at any depth
   and in a flooded passage beyond the top's box, handed to `prepare_water`.
 - **The mirror and the view up** (`bsp_views.hpp`, "bsp.views"): the map drawn again at half the
