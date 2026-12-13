@@ -7,7 +7,10 @@
 // the first at full size and the dear rows start again over it.
 //
 //  0  the classic look: the packs as they are (no map's coloured light, no fog in the air, the
-//     weapon moving as the games first moved it), at a quarter of the window's size.
+//     weapon moving as the games first moved it), at a quarter of the window's size; vid_classic 1
+//     holds every other row of the table at this level's value (and the crosshair's colour and
+//     see-through at the game's own), so the frame is the original's
+//     and nothing of the later looks can cost it (vid_classic 0 frees them one by one).
 //  1  the modern look at a quarter size, crisp: the enhanced textures, skins and 2D art, the
 //     maps' coloured light (.lit), the rebaked light, the live flames' light, the glowing texels,
 //     our effects and the marks.
@@ -34,7 +37,7 @@
 // in less than 1 but its frame took longer (1.56 ms against 1.13).
 //
 // ge:summary Shooter's Edge's picture quality: the table of the eleven levels, the command
-// ge:keywords quality r_quality quality_table add_quality hold_level_zero preset-table
+// ge:keywords quality r_quality quality_table add_quality hold_level_zero preset-table vid_classic
 // ge:keywords quality-auto r_budget quality_auto_frame
 // ge:skill console render
 // ge:test tests/shooters_edge_quality_test.cpp
@@ -43,6 +46,7 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace shooters_edge::menu {
 
@@ -54,6 +58,8 @@ using ge::console::PresetRow;
 // clang-format off
 //                            0       1      2      3      4      5      6      7      8      9      10
 constexpr PresetRow kRows[] = {
+    // First, so a level above 0 lets the rows under it go before it sets them.
+    {"vid_classic",        "1      0      0      0      0      0      0      0      0      0      0"},
     {"r_look",             "classic modern modern modern modern modern modern modern modern modern modern"},
     {"r_scale",            "0.25   0.25   0.5    0.5    0.5    1      1      1      1      1      1"},
     {"r_scale_smooth",     "0      0      0      1      1      0      0      0      0      0      0"},
@@ -168,11 +174,65 @@ void add_auto(ge::console::Console& con, QualityAuto& a) {
   con.set_command_related("r_quality", was.related + " r_budget");
 }
 
+// The lock's owner: every row vid_classic 1 holds.
+constexpr std::string_view kClassicOwner = "vid_classic";
+
+// Settings outside the table that vid_classic 1 also holds, at the loaded game's own default:
+// a later client's tint and see-through crosshair (each game's spelling is a synonym of these).
+constexpr std::string_view kClassicAlso[] = {"crosshair_color", "crosshair_alpha"};
+
+// Holds `name` at `value` for vid_classic, unless another owner (a ruleset) already holds it.
+void hold_one(ge::console::Cvars& cvars, std::string_view name, std::string value) {
+  const ge::console::Cvar* c = cvars.find(name);
+  if (c == nullptr || (c->lock != nullptr && c->lock->owner != kClassicOwner)) return;
+  ge::console::CvarLock held;
+  held.owner = std::string(kClassicOwner);
+  held.why = std::string(name) +
+             " stays as the game was first made while vid_classic is 1. Set vid_classic 0 to "
+             "change it.";
+  held.value = std::move(value);
+  cvars.lock(name, std::move(held));
+}
+
+// vid_classic 1: each row but the picture's size (a frame-rate step, not a look) held at level
+// 0's value, and kClassicAlso at the game's defaults; a setting another owner (a ruleset) already
+// holds stays theirs. 0: each given back.
+void hold_classic(ge::console::Cvars& cvars, bool on) {
+  if (!on) {
+    cvars.unlock(kClassicOwner);
+    return;
+  }
+  for (const PresetRow& r : kTable.rows) {
+    const std::string_view name = r.cvar;
+    if (name == kClassicOwner || name.starts_with("r_scale")) continue;
+    hold_one(cvars, name, std::string(ge::console::preset_value(r, 0)));
+  }
+  for (std::string_view name : kClassicAlso)
+    if (const ge::console::Cvar* c = cvars.find(name); c != nullptr)
+      hold_one(cvars, name, c->fallback);
+}
+
+void add_classic(ge::console::Console& con) {
+  auto& cv = con.cvars();
+  cv.add({.name = "vid_classic",
+          .fallback = "0",
+          .flags = ge::console::kArchive,
+          .help = "Whether the picture is the game exactly as it was first made, with every later "
+                  "picture setting held off.",
+          .kind = ge::console::CvarKind::boolean,
+          .values = "1: the original picture, the later settings held at quality 0's values (set "
+                    "by r_quality 0); 0: each setting free to change (the default)",
+          .related = "r_quality r_look"});
+  cv.on_change("vid_classic",
+               [&cv](const ge::console::Cvar& c) { hold_classic(cv, c.number != 0); });
+}
+
 }  // namespace
 
 const ge::console::PresetTable& quality_table() { return kTable; }
 
 void add_quality(ge::console::Console& con, QualityAuto* automatic) {
+  add_classic(con);
   ge::console::add_preset_command(
       con, kTable,
       "r_quality <level>: The picture's quality, from the game as it first looked at 0 to every "
@@ -186,7 +246,7 @@ void add_quality(ge::console::Console& con, QualityAuto* automatic) {
       "clouds, rippling water and reflections; 8: soft contact shadows and the figures' shadows; "
       "9: soft shadows from every light, the water's mirror and the far land (the default); 10: "
       "every map light casting the figures' shadows");
-  con.set_command_related("r_quality", "r_scale r_look r_shadows_live r_water r_skies");
+  con.set_command_related("r_quality", "vid_classic r_scale r_look r_shadows_live r_water r_skies");
   if (automatic != nullptr) add_auto(con, *automatic);
 }
 

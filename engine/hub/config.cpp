@@ -125,6 +125,19 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
           "Where those TV nodes start: each one takes two numbers from here.");
   number(con, "hub_relay_idle", &o.relay_idle_s, 10, kAny,
          "Seconds one of them runs with no viewer before it is stopped.");
+  text(con, "hub_demo_relays", &o.demo_relays,
+       "Relays whose recordings the Demos page lists, host:port words; browsed: also every relay a "
+       "browsed server names.");
+  number(con, "hub_demo_relays_every", &o.demo_relays_every, 10, kAny,
+         "Seconds between reads of each relay's list of recordings.");
+  // One a game the hub plays (main.hpp's seed_map_backends), the text the game reads.
+  for (auto& [game, text_of_game] : o.map_backends) {
+    const std::string name = game.empty() ? "hub_map_backends" : "hub_map_backends_" + game;
+    text(con, name, &text_of_game,
+         game.empty()
+             ? "The game's web map sources: maps the hub lacks are fetched from them."
+             : "The web map sources of one game: maps the hub lacks are fetched from them.");
+  }
 }
 
 std::string hub_cfg_path(const std::vector<std::string>& args) {

@@ -33,6 +33,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/classic/palette_picture.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "ui/console.hpp"
 #include "ui/image.hpp"
@@ -146,8 +147,7 @@ const std::map<char, ge::ui::Image>& toned(const std::map<char, ge::ui::Image>& 
 // the HUD's hook (q1/hud/q1_hud_art.hpp).
 using PictureUpgrade = hud::PictureUpgrade;
 
-// A pack's indexed picture coloured by its 768-byte `palette`, index `clear` see-through.
-ge::ui::Image palette_picture(const ge::vfs::IndexedPicture& p, std::span<const uint8_t> palette,
-                              int clear);
+// A pack's indexed picture coloured by its palette: the classic layer's (palette_picture.hpp).
+using ge::classic::palette_picture;
 
 }  // namespace shooters_edge::menu

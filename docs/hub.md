@@ -192,6 +192,16 @@ shows:
 | `hub_games` | `""` (all) | The games whose servers and demos the pages show, of those a game's hub plays (`HubSpec::games`; Shooter's Edge: `q1 q2 q3`). A server's game is its record's (`HubSpec::game_of`), a demo's its header's `variant` word (`HubSpec::demo_game`) |
 | `hub_servers` | `local` | Servers asked for their status by hand, no master between: `host:port` words, a range a port each (`127.0.0.1:27500-27505`). `local` is the game's own ports on this machine (`HubSpec::local_servers`), so a match hosted from the window shows with nothing set |
 | `hub_demos` | `local` | Folders whose recordings the archive takes where they lie, every `hub_demos_every` seconds, five deep: replay files, runs and the game's own recordings it packs (`HubSpec::demo_pack`), a file written in the last 10 s left for the next look, each tagged `local`. `local` is the game's data folder (`HubSpec::local_demos`). With no `hub_archive` they are kept in `hub-archive` |
+| `hub_demo_relays` | `""` | Relays whose recordings the Demos page lists (§ Watching in a browser, ANOTHER RELAY'S RECORDINGS): `host:port` words, and `browsed` for every relay a browsed server names; read every `hub_demo_relays_every` seconds (300, at least 10). With no `hub_archive` the fetched ones are kept in `hub-archive` |
+| `hub_map_backends_<game>` | `""` | One a game the hub plays (`hub_map_backends` for a hub of one game): the game's web map sources, a text the engine hands the game unread (§ Watching in a browser, MAPS THE HUB LACKS) |
+
+THE GAME'S OWN SERVERS (`hub_browse_master`, `hub_browse_server`). Each word is resolved on its own:
+one that does not resolve is said on a line ("left out, the others are asked") and the rest are
+browsed, so a hub starts with no network at all; a start line says how many masters and servers
+are browsed. The status line every `hub_status` seconds then has a second line with the browse's
+counts (master asks sent and answered, the servers they named, status asks sent and answered),
+and when masters were asked and none ever answered it ends with the next step: check that this
+machine can send UDP out (a firewall, a VPN).
 
 `make run:hub` builds Shooter's Edge's hub and runs it on this machine with
 `games/shooters_edge/hub/hub.cfg` (`HUB_CFG=<file>` another): every match hosted here and every
@@ -277,6 +287,38 @@ watches through it and stopped after `hub_relay_idle` seconds (120) with no view
 that ends, or does not answer within 30 s, is stopped and its reason stays on the server's page
 with a Try again, which is the only ask that starts it again. The pool's turn and page are tested
 with no process at all (`tests/hub_relays_test.cpp`).
+
+ANOTHER RELAY'S RECORDINGS (`engine/hub/relay_demos.hpp`). The same relays record the matches they
+carry and list the files over plain HTTP on their stream port. The hub reads each relay named in
+`hub_demo_relays` (and, with the word `browsed`, each relay a browsed server names; 32 at most)
+every `hub_demo_relays_every` seconds without ever waiting on one: `GET /demo_filenames`, then
+`/demo_filenames.txt` when that fails. A list is one name a line, newest first (`<hash> <name>`
+gives its last word); a name is kept when it is plain (no folder, no control byte, not hidden, 200
+bytes at most) and ends in one of the game's `demo_endings`, 200 a relay. The game reads each
+name's mode, map, sides and time (`HubSpec::relay_demo`); the Demos page's first page lists them
+below the archive's own, newest first, under the same search (mode, map or name, player or name),
+50 at most, each with Watch and a Download straight from the relay, and folds away the relays
+whose list did not come with the reason. Watch (`/relay-demo?at=<relay>&name=<file>`) fetches the
+recording once (a second visitor joins the fetch; 64 MB at most, failed after 15 s with no byte),
+on a page that counts the kilobytes and refreshes each second; the bytes go through the game's
+`demo_pack` into the archive tagged `relay` and the reader is sent to the demo's own page. A
+failed fetch says why with a Try again, and an ask more than 10 s later starts it again. With a
+web viewer served, every Demos row's main button is Watch in the page, "Open in the game" the
+small link (`tests/hub_relay_demos_test.cpp`).
+
+MAPS THE HUB LACKS (`engine/hub/map_backends.hpp`). The content packs are made from the packs
+beside the viewer and, over them in name order, every subfolder of the viewer's folder as a loose
+game folder (`<sub>/maps/x.bsp` is `maps/x.bsp`, a map's own pack `maps/x.pak` mounted over it;
+hidden folders left out; nothing in them is served by itself). A game with web map sources gets
+its setting's text at start (`HubSpec::map_backends`) and a folder of its own,
+`<viewer>/fetched-<game>`, to write fetched maps into. When a demo's, a live match's or a join's
+pack lacks `maps/<map><ending>` (`HubSpec::map_endings`), the page asks the game
+(`HubSpec::map_wanted`, which never starts a second fetch of the same map): on its way, the page
+says "Fetching the map <map> from <source>: <k> kB so far" and refreshes each second; in, the pack
+is made again and the page goes on; failed, or no source, the page says the hub does not have the
+map, with the reason. The game steps its fetches every turn of the hub's loop (`HubSpec::
+map_step`) and checks what it fetches (size caps, only maps' kinds, plain names); only a map's own
+name (letters, digits, `_-+.`) is handed to it (`tests/hub_map_backends_test.cpp`).
 
 IN THE GAME'S WINDOW. The Watch page's "Open in the game" hands the player's client a
 `<game>://tv/<node>/<stream>` link; Shooter's Edge's game CLI turns it into `se -tv <host:port>`,

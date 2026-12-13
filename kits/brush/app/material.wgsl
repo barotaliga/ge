@@ -28,6 +28,11 @@ struct Frame {
   // that frame's white a display value of 1 stands for, w the lift's gain (what is there under
   // added light); its depth is 1 at the near plane.
   over: vec4f,
+  // Over such a frame, its flat fog (material_draw.hpp's `MaterialView::flat_fog`): rgb its
+  // colour as a share of the frame's white, w its density a map unit (0: none); and x its share
+  // over the sky, y its alpha, z its bias.
+  flat_fog: vec4f,
+  flat_more: vec4f,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -52,7 +57,7 @@ struct Fog {
   eye_depth: f32,
   fade: u32,
   outside: u32,
-  pad: u32,
+  flat: u32,  // how the draw gives way to the frame's flat fog (`flat_fogged`)
 };
 struct Deform {
   v: vec4f,
@@ -106,6 +111,7 @@ struct VertexOut {
   @location(2) uv1: vec2f,
   @location(3) @interpolate(flat) record: u32,
   @location(4) kept: f32,
+  @location(5) far: f32,  // map units from the eye (1e30: the sky, at the far plane)
 };
 
 // The sine table read at `place` turns of a wave: 1024 steps, the fraction of a step dropped
@@ -271,6 +277,7 @@ fn vs_main(v: VertexIn) -> VertexOut {
     o.clip = frame.clip * vec4f(placed, 1.0);
   }
   o.kept = dot(placed, frame.keep.xyz) - frame.keep.w;
+  o.far = select(length(placed - frame.eye.xyz), 1e30, records[v.record].at_far == 1u);
   if (records[v.record].at_far == 1u) {
     // The sky: behind everything.
     o.clip.z = select(o.clip.w, 0.0, frame.over.x > 0.5);
@@ -340,6 +347,34 @@ fn as_display(l: vec3f) -> vec3f {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
+  return flat_fogged(in, stage_colour(in));
+}
+
+// The frame's flat fog over a draw's colour, as its blend takes it (`Fog::flat`): laid over, it
+// turns toward the fog's colour (premultiplied: that colour times its alpha); added or lifting
+// what is there, toward nothing; multiplying it, toward 1. What is under it took the fog when it
+// was drawn, so each comes out as the fogged surface would. The share is the surfaces' own
+// (render/frame.wgsl's `flat_fog_share`), the sky's its share over the sky.
+fn flat_fogged(in: VertexOut, c: vec4f) -> vec4f {
+  let how = records[in.record].fog.flat;
+  if (frame.flat_fog.w <= 0.0 || how == 0u) {
+    return c;
+  }
+  let t = max(frame.flat_fog.w * min(in.far, 1e8) - frame.flat_more.z, 0.0);
+  let share = select(frame.flat_more.y * (1.0 - exp(-t * t)), frame.flat_more.x, in.far >= 1e29);
+  let fog = frame.flat_fog.rgb * textureLoad(frame_white, vec2i(0, 0), 0).r;
+  if (how == 1u) {
+    return vec4f(mix(c.rgb, fog, share), c.a);
+  } else if (how == 2u) {
+    return vec4f(mix(c.rgb, fog * c.a, share), c.a);
+  } else if (how == 3u) {
+    return vec4f(c.rgb * (1.0 - share), c.a);
+  }
+  return vec4f(mix(c.rgb, vec3f(1.0), share), c.a);
+}
+
+// The draw's colour: its stage's combine, alpha test and what it is to the frame under it.
+fn stage_colour(in: VertexOut) -> vec4f {
   let first = textureSample(first_picture, first_sampler, in.uv0);
   let second = textureSample(second_picture, second_sampler, in.uv1);
   var c = in.colour * first;

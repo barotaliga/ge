@@ -34,10 +34,25 @@
 
 namespace ge::hub {
 
-struct DemoRow;      // archive.hpp
-struct CardLook;     // card.hpp
-struct CardPicture;  // card.hpp
-struct RelayAsk;     // relays.hpp
+struct DemoRow;       // archive.hpp
+struct CardLook;      // card.hpp
+struct CardPicture;   // card.hpp
+struct RelayAsk;      // relays.hpp
+struct RelayDemoRow;  // relay_demos.hpp
+
+// A MAP THE HUB LACKS (map_backends.hpp): what the game's map fetch says of one map.
+enum class MapWant : uint8_t {
+  none,      // no web map source for that game: the page says the hub does not have it
+  fetching,  // on its way: the page waits and opens by itself
+  ready,     // in the game's fetched folder now: the content pack is made again
+  failed,    // the sources were asked and it did not come: the page says why
+};
+struct MapWanted {
+  MapWant state = MapWant::none;
+  int64_t bytes = 0;   // fetching: the bytes come so far
+  std::string source;  // fetching: where from, as the page names it ("maps.example.org")
+  std::string reason;  // failed: why, in a player's words
+};
 
 // A MAP'S STILL AND A MATCH'S CARD (card.hpp, stills.hpp): what a game gives for the front page's
 // pictures. Each hook reads the game's own content under `content` (the hub's --content folder;
@@ -149,6 +164,26 @@ struct HubSpec {
   // the server's address as its record's `source`. Unset: no Watch for those.
   std::string relay_program;
   std::function<std::vector<std::string>(const RelayAsk& ask)> relay_args;
+  // THE RELAYS' RECORDINGS (relay_demos.hpp): a relay's list names each recording by its file
+  // name; the game reads what it can from one into the row (its mode, map, sides and recording
+  // time); false (or unset) lists it by its name alone.
+  std::function<bool(std::string_view name, RelayDemoRow& row)> relay_demo;
+  // MAPS THE HUB LACKS (map_backends.hpp, `hub_map_backends_<game>`): the game's web map sources.
+  // `map_backends` is called once at start for each game with its setting's text (the engine
+  // reads none of it) and the folder fetched maps are written into, laid out as a game folder
+  // (`<cache_dir>/maps/<map>.<ending>`, or a map's own pack beside it); false with the reason (a
+  // warning line). `map_wanted` is asked when a content pack lacks `maps/<map>.*`: asked again for
+  // the same map it starts no second fetch. `map_step` runs every turn of the hub's loop and steps
+  // the fetches without blocking. The game checks what it fetches (size caps, only maps' kinds,
+  // plain names). All unset: a lacking map is only said.
+  std::function<bool(std::string_view game, std::string_view text, const std::string& cache_dir,
+                     std::string& error)>
+      map_backends;
+  std::function<MapWanted(std::string_view game, std::string_view map)> map_wanted;
+  // The endings a map's own file has under `maps/` (lower case, the dot with it): a content pack
+  // lacking `maps/<map><ending>` lacks that map.
+  std::vector<std::string> map_endings = {".bsp"};
+  std::function<void(int64_t now_us)> map_step;
 };
 
 // A score as the page shows it: the number, or a time (`score_ms`) as m:ss.cc.

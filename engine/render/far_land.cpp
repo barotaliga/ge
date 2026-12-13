@@ -461,6 +461,7 @@ void encode_far_land(const FarLand& land, const gpu::PipelineSet& pipelines, Fra
     c.storeOp = wgpu::StoreOp::Store;
     c.clearValue = {0, 0, 0, 0};
   }
+  motion_ops(colours[1], targets);
   wgpu::RenderPassDepthStencilAttachment depth{};
   depth.view = targets.depth_view;
   depth.depthLoadOp = clear ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load;

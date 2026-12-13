@@ -172,7 +172,14 @@ enum class EffectModel : uint8_t {
   case_brass,
   case_heavy,
   q2_fx,
-  bubble = q2_fx + 9
+  bubble = q2_fx + 9,
+  // A dead body's pieces where the server's list lacks them (v_ragdoll_gibs: world_fx_corpses.cpp):
+  // Quake's three, and Quake II's meat and bone to borrow.
+  gib1,
+  gib2,
+  gib3,
+  q2_meat,
+  q2_bone
 };
 inline constexpr const char* kEffectModels[] = {"progs/s_explod.spr",
                                                 "progs/bolt.mdl",
@@ -193,8 +200,13 @@ inline constexpr const char* kEffectModels[] = {"progs/s_explod.spr",
                                                 "sprites/s_bfg2.sp2",
                                                 "models/proj/lightning/tris.md2",
                                                 "models/proj/beam/tris.md2",
-                                                "progs/s_bubble.spr"};
-static_assert(std::size(kEffectModels) == size_t(EffectModel::bubble) + 1);
+                                                "progs/s_bubble.spr",
+                                                "progs/gib1.mdl",
+                                                "progs/gib2.mdl",
+                                                "progs/gib3.mdl",
+                                                "models/objects/gibs/sm_meat/tris.md2",
+                                                "models/objects/gibs/bone/tris.md2"};
+static_assert(std::size(kEffectModels) == size_t(EffectModel::q2_bone) + 1);
 inline int effect_model(int listed, EffectModel m) { return listed + static_cast<int>(m); }
 inline int effect_model(const Listen& l, EffectModel m) {
   return effect_model(l.server ? static_cast<int>(l.server->models.size()) : 0, m);

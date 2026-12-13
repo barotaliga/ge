@@ -18,6 +18,7 @@
 #include "hub/archive.hpp"
 #include "hub/content.hpp"
 #include "hub/link.hpp"
+#include "hub/map_backends.hpp"
 #include "hub/page_parts.hpp"
 
 namespace ge::hub {
@@ -152,6 +153,14 @@ Answer not_found(const HubSpec& spec, const char* title, const std::string& why,
               0);
 }
 
+// A page that waits on a fetch: its head (`top`, at its start) swapped for one asked again every
+// `every_s` seconds, never cached.
+Answer wait_page(const HubSpec& spec, const std::string& title, const std::string& top,
+                 std::string h, int every_s) {
+  h.replace(0, top.size(), head(spec, title, false, every_s));
+  return html(200, std::move(h), 0);
+}
+
 Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, int64_t now_us,
                   const Site& site) {
   // {host:port}/{stream}
@@ -261,7 +270,8 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
                      "Demos");
   }
   const std::string title = r->title.empty() ? map_text(spec, r->map) : r->title;
-  std::string h = head(spec, title, false) + nav(spec, "Demos") + "<main class=\"watch\">";
+  const std::string top = head(spec, title, false);
+  std::string h = top + nav(spec, "Demos") + "<main class=\"watch\">";
   h += "<section class=\"stage\"><h2>" + html_escape(title) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(r->mode.empty() ? "-" : r->mode) + "</b> · " +
        html_escape(map_text(spec, r->map)) + " · " + utc_text(r->start_s);
@@ -270,17 +280,33 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   ContentPack pack;
   std::string why;
   // A run needs no content: the viewer grows its world again from the log's setup.
-  const std::string content =
-      !r->run && viewer_built(site, spec) && demo_content(site, spec, r->sha, pack, why)
-          ? content_path(pack.sha)
-          : "";
+  bool packed = !r->run && viewer_built(site, spec) && demo_content(site, spec, r->sha, pack, why);
+  // A map the pack lacks: the game may fetch it (map_backends.hpp); once in, the pack is made
+  // again.
+  const std::string game = spec.demo_game ? spec.demo_game(*r) : std::string();
+  MapGate gate;
+  if (packed && !pack.missing_maps.empty()) {
+    gate = map_gate(spec, game, pack.missing_maps);
+    if (gate.state == MapWant::ready) {
+      content_forget_demo(site, r->sha);
+      packed = demo_content(site, spec, r->sha, pack, why);
+      gate = packed && !pack.missing_maps.empty() ? map_gate(spec, game, pack.missing_maps)
+                                                  : MapGate{};
+    }
+  }
+  const std::string content = packed ? content_path(pack.sha) : "";
   // A run opens in no game (no link is registered for one): the page is the only place to watch.
   const std::string no_viewer =
       r->run && !built(site, viewer_name(spec))
           ? "This hub does not serve the game's viewer yet, so the run cannot be watched here."
           : "";
-  h += viewer_slot(site, spec, {(r->run ? "--run=/" : "--demo=/") + row_path(*r)}, no_viewer,
-                   content);
+  if (gate.state == MapWant::fetching) {
+    h += "<div class=\"viewer\">" + gate.html + "</div>";
+  } else {
+    if (gate.state != MapWant::ready) h += gate.html;
+    h += viewer_slot(site, spec, {(r->run ? "--run=/" : "--demo=/") + row_path(*r)}, no_viewer,
+                     content);
+  }
   h += "<p class=\"act\">";
   if (!r->run) {
     h += "<a class=\"btn watch\" href=\"" + scheme_of(spec) + "://demo/" + r->sha;
@@ -296,7 +322,8 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
     h += "</li>";
   }
   h += "</ul></aside></main>" + foot();
-  return html(200, std::move(h), 3600);
+  if (gate.refresh_s > 0) return wait_page(spec, title, top, std::move(h), gate.refresh_s);
+  return html(200, std::move(h), gate.html.empty() ? 3600 : 0);
 }
 
 // The maps to play: those the packs beside the viewer hold that the game shows.
@@ -391,15 +418,32 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   }
   ContentPack pack;
   std::string why;
-  const std::string content =
-      spec.map_files && built(site, player_name(spec)) && map_content(site, spec, s.map, pack, why)
-          ? content_path(pack.sha)
-          : "";
-  std::string h = head(spec, s.name, false) + nav(spec, "") + "<main class=\"watch\">";
+  const bool can = spec.map_files && built(site, player_name(spec));
+  bool packed = can && map_content(site, spec, s.map, pack, why);
+  // The server's map lacking: the game may fetch it (map_backends.hpp), the pack made once it is
+  // in.
+  MapGate gate;
+  if (can && !packed && !pack.missing_maps.empty()) {
+    const std::string game = spec.game_of ? spec.game_of(s) : std::string();
+    gate = map_gate(spec, game, pack.missing_maps);
+    if (gate.state == MapWant::ready) {
+      packed = map_content(site, spec, s.map, pack, why);
+      gate = !packed && !pack.missing_maps.empty() ? map_gate(spec, game, pack.missing_maps)
+                                                   : MapGate{};
+    }
+  }
+  const std::string content = packed ? content_path(pack.sha) : "";
+  const std::string top = head(spec, s.name, false);
+  std::string h = top + nav(spec, "") + "<main class=\"watch\">";
   h += "<section class=\"stage\"><h2>" + html_escape(s.name) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p>";
-  h += viewer_slot(site, spec, args, no_viewer, content, true);
+  if (gate.state == MapWant::fetching) {
+    h += "<div class=\"viewer\">" + gate.html + "</div>";
+  } else {
+    if (gate.state != MapWant::ready) h += gate.html;
+    h += viewer_slot(site, spec, args, no_viewer, content, true);
+  }
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -408,6 +452,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
        html_escape(gn::to_string(server)) + "\">Join in the game</a></p>";
   h += "</section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s) + "</aside></main>" +
        foot();
+  if (gate.refresh_s > 0) return wait_page(spec, s.name, top, std::move(h), gate.refresh_s);
   return html(200, std::move(h), kPageRefreshS);
 }
 

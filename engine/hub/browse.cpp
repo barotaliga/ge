@@ -8,6 +8,8 @@
 
 #include <algorithm>
 
+#include "net/master.hpp"
+
 namespace ge::hub {
 
 namespace gn = ge::net;
@@ -61,6 +63,42 @@ gn::Status status_of(const gn::ServerInfo& info) {
     s.keys.emplace_back(k, v);
   }
   return s;
+}
+
+std::vector<std::string> browse_words(std::string_view text, std::vector<gn::Address>& out) {
+  out.clear();
+  std::vector<std::string> lines;
+  size_t at = 0;
+  while (at < text.size()) {
+    size_t end = text.find_first_of(" ,\t", at);
+    if (end == std::string_view::npos) end = text.size();
+    const std::string_view word = text.substr(at, end - at);
+    at = end + 1;
+    if (word.empty()) continue;
+    std::vector<gn::Address> one;
+    std::string error;
+    if (!gn::master_list(word, one, error)) {
+      lines.push_back(std::string(word) + " left out, the others are asked: " + error);
+      continue;
+    }
+    for (const gn::Address& a : one)
+      if (std::find(out.begin(), out.end(), a) == out.end()) out.push_back(a);
+  }
+  return lines;
+}
+
+std::string browse_line(const Browse& b) {
+  const gn::ServerListStats& s = b.list.stats;
+  std::string line = "browse: " + std::to_string(s.master_asks) + " master asks, " +
+                     std::to_string(s.master_replies) + " answered, " +
+                     std::to_string(s.master_addresses) + " servers named; " +
+                     std::to_string(s.queries) + " status asks, " + std::to_string(s.replies) +
+                     " answered";
+  if (s.master_asks > 0 && s.master_replies == 0)
+    line +=
+        "; no master has answered: next: check that this machine can send UDP out (a firewall, a "
+        "VPN)";
+  return line;
 }
 
 void browse_init(Browse& b, const BrowseConfig& config, const gn::ServerQuery& query,
