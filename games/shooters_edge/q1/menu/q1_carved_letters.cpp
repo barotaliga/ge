@@ -1,10 +1,10 @@
-// The menu's carved letters cut one by one from the pack's strips (carved_letters.hpp).
+// The menu's carved letters cut one by one from the pack's strips (q1_carved_letters.hpp).
 //
 // ge:summary Cuts the carved letters out of the strips by their own pixels, and measures words
 // ge:keywords menu classic carved-letters letter-pictures strips speck connected-parts
 // ge:skill ui
 // ge:test tests/shooters_edge_menu_test.cpp
-#include "shooters_edge/menu/carved_letters.hpp"
+#include "shooters_edge/q1/menu/q1_carved_letters.hpp"
 
 #include <algorithm>
 #include <cstdint>
