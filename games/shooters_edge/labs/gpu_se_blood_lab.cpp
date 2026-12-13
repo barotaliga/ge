@@ -636,15 +636,16 @@ void run(gl::Lab& lab) {
         const Eye e = eye_on(spot.side.at, target);
         draw(e);
         draw(e);
-        lab.shot(
-            {"pieces-" + std::to_string(next), "THE BURST'S PIECES AT " + when,
-             "A dead player shot on " + map_name + " until he burst (v_ragdoll_gibs), " + when +
-                 " after the first hit, from beside the line of fire turned onto "
-                 "where his pieces flew.",
-             "each piece its own size and turn, flung by the blow that burst him, blood "
-             "where each one struck",
-             inputs},
-            grab(), gl::Det::measured);
+        std::string caption = "A dead player shot on ";
+        caption.append(map_name).append(" until he burst (v_ragdoll_gibs), ").append(when);
+        caption.append(
+            " after the first hit, from beside the line of fire turned onto where his "
+            "pieces flew.");
+        lab.shot({"pieces-" + std::to_string(next), "THE BURST'S PIECES AT " + when, caption,
+                  "each piece its own size and turn, flung by the blow that burst him, blood "
+                  "where each one struck",
+                  inputs},
+                 grab(), gl::Det::measured);
       }
     }
     const bool fighting = at <= fight_s;
