@@ -16,6 +16,10 @@ namespace shooters_edge::client {
 
 namespace gc = ge::classic;
 
+bool q3_shared_hit(int32_t weapon) {
+  return weapon == gc::kQ3Machinegun || weapon == gc::kQ3Shotgun || weapon == gc::kQ3Chaingun;
+}
+
 bool q3_shared_shot(int32_t weapon) {
   return weapon == gc::kQ3RocketLauncher || weapon == gc::kQ3GrenadeLauncher ||
          weapon == gc::kQ3ProxLauncher;
@@ -39,9 +43,17 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     fx.game_taken_ms = std::numeric_limits<int32_t>::min();
   int32_t newest = fx.game_taken_ms;
   for (const Q3SceneEffect& e : scene.effects) {
-    if (e.kind != Q3EffectKind::burst || !e.ball || !q3_shared_shot(e.weapon)) continue;
-    if (e.born_ms <= fx.game_taken_ms) continue;
-    fx.explosions.push_back(e.at);
+    if (e.kind != Q3EffectKind::burst || e.born_ms <= fx.game_taken_ms) continue;
+    if (e.ball && q3_shared_shot(e.weapon)) {
+      fx.explosions.push_back(e.at);
+    } else if (!e.ball && q3_shared_hit(e.weapon)) {  // a bullet's hit on a wall
+      Effect hit;
+      hit.kind = EffectKind::impact;
+      hit.at = e.at;
+      fx.effects.push_back(hit);
+    } else {
+      continue;
+    }
     newest = std::max(newest, e.born_ms);
   }
   fx.game_taken_ms = newest;

@@ -1,6 +1,6 @@
-// Quake III's shots and blasts fed to the shared effects: rockets and grenades fly, the other
-// shots and the hook stay the game's own; each blast is taken once however many frames show it,
-// and again after a seek back.
+// Quake III's shots, blasts and hits fed to the shared effects: rockets and grenades fly, the
+// other shots and the hook stay the game's own; each blast or bullet's hit is taken once however
+// many frames show it, and again after a seek back.
 //
 // ge:summary Tests: Quake III's rockets, grenades and blasts for the shared enhanced effects
 // ge:keywords q3 q3_scene_fx effects_frame shared-effects rocket grenade blast test
@@ -69,4 +69,17 @@ TEST(a_blast_is_taken_once_however_many_frames_show_it_and_again_after_a_seek_ba
   scene.effects = {blast_of(gc::kQ3RocketLauncher, 15)};
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.explosions.size() == 3 && fx.explosions[2].x == 15.0f);
+}
+
+TEST(a_bullets_hit_on_a_wall_is_a_hit_for_the_shared_effects_once) {
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  scene.effects = {blast_of(gc::kQ3Machinegun, 1990, false),
+                   blast_of(gc::kQ3PlasmaGun, 1990, false)};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1 && fx.explosions.empty());
+  CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].at.x == 1990.0f);
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 1);
 }
