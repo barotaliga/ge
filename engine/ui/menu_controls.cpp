@@ -8,6 +8,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
+#include <set>
+#include <system_error>
 #include <utility>
 
 #include "console/binds.hpp"
@@ -33,71 +36,90 @@ bool console_knows(const console::Console& con, std::string_view word) {
   return con.has_command(word) || con.cvars().find(word) != nullptr;
 }
 
+// The tabs in the order the moves first name them; none when no move has one.
+std::vector<std::string> tab_names(const std::vector<Move>& moves) {
+  std::vector<std::string> tabs;
+  std::set<std::string_view> seen;
+  for (const Move& m : moves)
+    if (!m.tab.empty() && seen.insert(m.tab).second) tabs.push_back(m.tab);
+  return tabs;
+}
+
+Item tab_row(const std::string& page, const std::string& tab) {
+  Item row;
+  row.id = "tab:" + page;
+  row.text = tab;
+  return row;
+}
+
+Item move_row(size_t index, const Move& m) {
+  Item row;
+  row.id = "c" + std::to_string(index);
+  row.text = m.words;
+  row.kind = ItemKind::choice;
+  row.choices = {keys_label({})};
+  return row;
+}
+
+// Every lower-case spelling a bind of the move may carry: its own, the game's earlier ones, then
+// the console's synonyms that stand for it.
+std::vector<std::string> spellings(const Move& m, const console::Console& con) {
+  std::vector<std::string> out;
+  const auto add = [&out](std::string_view word) { out.push_back(console::lower(word)); };
+  add(m.command);
+  std::for_each(m.older.begin(), m.older.end(), add);
+  const std::string own = out.front();
+  for (const auto& pair : con.command_synonyms())
+    if (console::lower(pair.second) == own) add(pair.first);
+  return out;
+}
+
 }  // namespace
 
 std::string keys_label(const std::vector<std::string>& keys) {
-  if (keys.empty()) return "---";
-  std::string label = shown_key(keys.front());
-  for (size_t i = 1; i < keys.size(); ++i) {
-    const std::string more = ", " + shown_key(keys[i]);
-    if (label.size() + more.size() > kLabelRoom) break;
-    label += more;
-  }
+  std::vector<std::string> names(keys.size());
+  std::transform(keys.begin(), keys.end(), names.begin(), shown_key);
+  if (names.empty()) return "---";
+  std::string label = names.front();
+  for (auto it = names.begin() + 1;
+       it != names.end() && label.size() + 2 + it->size() <= kLabelRoom; ++it)
+    label.append(", ").append(*it);
   return label;
 }
 
-ControlsPage::ControlsPage(Menu& menu, std::string page, std::vector<Move> moves)
+ControlsPage::ControlsPage(Menu& menu, const std::string& page, std::vector<Move> moves)
     : menu_(menu), moves_(std::move(moves)) {
-  std::vector<std::string> tabs;
-  for (const Move& m : moves_)
-    if (!m.tab.empty() && std::find(tabs.begin(), tabs.end(), m.tab) == tabs.end())
-      tabs.push_back(m.tab);
-  const auto page_of_tab = [&](size_t t) {
-    return t == 0 ? page : page + "_" + console::lower(tabs[t]);
-  };
-  const size_t count = std::max<size_t>(tabs.size(), 1);
-  for (size_t t = 0; t < count; ++t) pages_.push_back(page_of_tab(t));
-  for (size_t t = 0; t < count; ++t) {
+  const std::vector<std::string> tabs = tab_names(moves_);
+  pages_.assign(std::max<size_t>(tabs.size(), 1), page);
+  for (size_t t = 1; t < tabs.size(); ++t) pages_[t] += "_" + console::lower(tabs[t]);
+  for (size_t t = 0; t < pages_.size(); ++t) {
     Page* p = menu_.page(pages_[t]);
-    if (!p) p = &menu_.add_page(pages_[t]);
-    for (size_t o = 0; o < tabs.size(); ++o) {
-      Item& tab = p->items.emplace_back();
-      tab.id = "tab:" + pages_[o];
-      tab.text = tabs[o];
-    }
-    for (size_t i = 0; i < moves_.size(); ++i) {
-      const bool here = tabs.empty() || moves_[i].tab == tabs[t];
-      if (!here) continue;
-      Item& row = p->items.emplace_back();
-      row.id = "c" + std::to_string(i);
-      row.text = moves_[i].words;
-      row.kind = ItemKind::choice;
-      row.choices = {keys_label({})};
-    }
+    Page& into = p != nullptr ? *p : menu_.add_page(pages_[t]);
+    for (size_t o = 0; o < tabs.size(); ++o) into.items.push_back(tab_row(pages_[o], tabs[o]));
+    const std::string_view tab = tabs.empty() ? std::string_view() : tabs[t];
+    for (size_t i = 0; i < moves_.size(); ++i)
+      if (tab.empty() || moves_[i].tab == tab) into.items.push_back(move_row(i, moves_[i]));
   }
 }
 
 std::optional<size_t> ControlsPage::move_of(std::string_view row_id) const {
-  if (row_id.size() < 2 || row_id.front() != 'c') return std::nullopt;
-  size_t n = 0;
-  for (const char c : row_id.substr(1)) {
-    if (c < '0' || c > '9') return std::nullopt;
-    n = n * 10 + static_cast<size_t>(c - '0');
-    if (n >= moves_.size()) return std::nullopt;
-  }
-  return n;
+  if (!row_id.starts_with('c')) return std::nullopt;
+  const char* from = row_id.data() + 1;
+  const char* to = row_id.data() + row_id.size();
+  size_t index = 0;
+  const auto [stop, fault] = std::from_chars(from, to, index);
+  const bool whole = from != to && fault == std::errc() && stop == to;
+  if (!whole || index >= moves_.size()) return std::nullopt;
+  return index;
 }
 
 std::vector<std::string> ControlsPage::keys_of(size_t move, const console::Console& con) const {
-  const Move& m = moves_[move];
-  std::vector<std::string> spellings{console::lower(m.command)};
-  for (const std::string& o : m.older) spellings.push_back(console::lower(o));
-  for (const auto& [name, target] : con.command_synonyms())
-    if (console::lower(target) == spellings.front()) spellings.push_back(console::lower(name));
+  const std::vector<std::string> names = spellings(moves_[move], con);
   std::vector<std::string> keys;
-  for (const auto& [key, command] : con.binds().table(console::BindMode::game))
-    if (std::find(spellings.begin(), spellings.end(), console::lower(command)) != spellings.end())
-      keys.push_back(key);
+  for (const auto& entry : con.binds().table(console::BindMode::game)) {
+    const std::string said = console::lower(entry.second);
+    if (std::count(names.begin(), names.end(), said) != 0) keys.push_back(entry.first);
+  }
   return keys;
 }
 
@@ -120,10 +142,17 @@ void ControlsPage::refresh(const console::Console* con) {
 std::optional<size_t> ControlsPage::handle(const std::vector<MenuEvent>& events) {
   std::optional<size_t> waiting;
   for (const MenuEvent& e : events) {
-    if (std::find(pages_.begin(), pages_.end(), e.page) == pages_.end()) continue;
-    if (e.kind == EventKind::activated && e.item.starts_with("tab:")) swap_to_tab(menu_, e.item);
-    if (e.kind == EventKind::changed)
-      if (const std::optional<size_t> m = move_of(e.item)) waiting = m;
+    if (std::count(pages_.begin(), pages_.end(), e.page) == 0) continue;
+    switch (e.kind) {
+      case EventKind::activated:
+        if (e.item.starts_with("tab:")) swap_to_tab(menu_, e.item);
+        break;
+      case EventKind::changed:
+        if (std::optional<size_t> m = move_of(e.item)) waiting = m;
+        break;
+      default:
+        break;
+    }
   }
   return waiting;
 }

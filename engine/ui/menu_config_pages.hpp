@@ -3,8 +3,8 @@
 // names and page ids; docs/console.md § The config and controls pages.
 //
 // ge:summary Config menu pages: saved cfg files listed and run, a typed name written as one
-// ge:keywords config_files clean_config_name writeconfig exec cfg-files menu-pages saved-settings
-// ge:skill ui console
+// ge:keywords cfg_choices cfg_typed_name writeconfig exec cfg-files menu-pages saved-settings
+// ge:skill console ui
 // ge:test tests/ui_menu_config_pages_test.cpp
 #pragma once
 
@@ -20,11 +20,11 @@ namespace ge::ui {
 // Sorted, de-duplicated ".cfg" names (ending matched without case, a bare ".cfg" refused): the
 // console folders first in their order, then content names with no '/'. Case-folded sort; a
 // folder's name wins a tie with a content one.
-std::vector<std::string> config_files(const std::vector<std::vector<std::string>>& folders,
-                                      const std::vector<std::string>& content);
+std::vector<std::string> cfg_choices(const std::vector<std::vector<std::string>>& folders,
+                                     const std::vector<std::string>& content);
 
 // What `writeconfig` gets from the typed text: no slashes or quotes, no ".cfg" at the end.
-std::string clean_config_name(std::string_view typed);
+std::string cfg_typed_name(std::string_view typed);
 
 class ConfigPages {
  public:

@@ -1,12 +1,14 @@
 // The config pages: the files picked and ordered, the load page's rows, the typed name cleaned.
 //
 // ge:summary Config menu pages: the cfg list, its rows, exec and writeconfig, dimmed in a level
-// ge:keywords cfg-files writeconfig exec saved-settings menu-pages config_files
-// ge:skill ui console
+// ge:keywords cfg-files writeconfig exec saved-settings menu-pages cfg_choices
+// ge:skill console ui
 // ge:test tests/ui_menu_config_pages_test.cpp
 #include "ui/menu_config_pages.hpp"
 
 #include <algorithm>
+#include <iterator>
+#include <map>
 #include <utility>
 
 #include "console/cvar.hpp"
@@ -17,36 +19,57 @@ namespace {
 
 constexpr std::string_view kEnding = ".cfg";
 constexpr std::string_view kFileHint = "Run the settings and keys in this file.";
+constexpr std::string_view kDropped = "; \"\t\n";
 
-bool ends_cfg(std::string_view name) {
-  return name.size() > kEnding.size() &&
-         console::lower(name.substr(name.size() - kEnding.size())) == kEnding;
+bool has_cfg_ending(std::string_view name) {
+  if (name.size() <= kEnding.size()) return false;
+  return console::lower(name.substr(name.size() - kEnding.size())) == kEnding;
+}
+
+Item file_row(const std::string& name) {
+  Item row;
+  row.id = "cfg:" + name;
+  row.text = name;
+  row.hint = std::string(kFileHint);
+  return row;
+}
+
+// Focus left on a row that is gone, or on one that cannot hold it, is dropped.
+void settle_focus(Page& page) {
+  const int n = static_cast<int>(page.items.size());
+  if (page.focus < 0) return;
+  if (page.focus >= n || !page.items[static_cast<size_t>(page.focus)].stop()) page.focus = -1;
+}
+
+// The text typed into a row, "" when the page or the row is missing.
+std::string typed_text(Menu& menu, const std::string& page, const std::string& row) {
+  const Page* p = menu.page(page);
+  const Item* it = p == nullptr ? nullptr : p->find(row);
+  return it == nullptr ? std::string() : it->entry;
 }
 
 }  // namespace
 
-std::vector<std::string> config_files(const std::vector<std::vector<std::string>>& folders,
-                                      const std::vector<std::string>& content) {
-  std::vector<std::string> found;
-  for (const auto& folder : folders)
-    std::copy_if(folder.begin(), folder.end(), std::back_inserter(found), ends_cfg);
-  for (const std::string& name : content)
-    if (ends_cfg(name) && name.find('/') == std::string::npos) found.push_back(name);
-  std::stable_sort(found.begin(), found.end(), [](const std::string& a, const std::string& b) {
-    return console::lower(a) < console::lower(b);
-  });
-  const auto twin = [](const std::string& a, const std::string& b) {
-    return console::lower(a) == console::lower(b);
+std::vector<std::string> cfg_choices(const std::vector<std::vector<std::string>>& folders,
+                                     const std::vector<std::string>& content) {
+  // Keyed by the folded name: the map sorts, and the first one met keeps the slot.
+  std::map<std::string, std::string> by_folded;
+  const auto offer = [&](const std::string& name) {
+    if (has_cfg_ending(name)) by_folded.try_emplace(console::lower(name), name);
   };
-  found.erase(std::unique(found.begin(), found.end(), twin), found.end());
-  return found;
+  for (const auto& folder : folders) std::for_each(folder.begin(), folder.end(), offer);
+  for (const std::string& name : content)
+    if (name.find('/') == std::string::npos) offer(name);
+  std::vector<std::string> out;
+  out.reserve(by_folded.size());
+  for (auto& slot : by_folded) out.push_back(std::move(slot.second));
+  return out;
 }
 
-std::string clean_config_name(std::string_view typed) {
-  std::string name;
-  for (const char c : typed)
-    if (c != ';' && c != '"' && c != ' ' && c != '\n' && c != '\t') name += c;
-  if (ends_cfg(name)) name.resize(name.size() - kEnding.size());
+std::string cfg_typed_name(std::string_view typed) {
+  std::string name(typed);
+  std::erase_if(name, [](char c) { return kDropped.find(c) != std::string_view::npos; });
+  if (has_cfg_ending(name)) name.erase(name.size() - kEnding.size());
   return name;
 }
 
@@ -66,20 +89,13 @@ ConfigPages::ConfigPages(Menu& menu, SettingsConsole& console, std::string load_
 void ConfigPages::fill(const std::vector<std::string>& files) {
   Page* p = menu_.page(load_);
   if (!p) return;
-  std::vector<Item> rows;
-  rows.reserve(files.size() + tail_.size());
-  for (const std::string& f : files) {
-    Item& it = rows.emplace_back();
-    it.id = "cfg:" + f;
-    it.text = f;
-    it.hint = std::string(kFileHint);
-  }
-  for (const Item& own : tail_)
-    if (own.id != empty_ || files.empty()) rows.push_back(own);
-  p->items = std::move(rows);
-  const bool off = p->focus >= static_cast<int>(p->items.size()) ||
-                   (p->focus >= 0 && !p->items[static_cast<size_t>(p->focus)].stop());
-  if (off) p->focus = -1;
+  std::vector<Item> kept;
+  std::copy_if(tail_.begin(), tail_.end(), std::back_inserter(kept),
+               [&](const Item& it) { return files.empty() || it.id != empty_; });
+  p->items.resize(files.size());
+  std::transform(files.begin(), files.end(), p->items.begin(), file_row);
+  p->items.insert(p->items.end(), kept.begin(), kept.end());
+  settle_focus(*p);
 }
 
 void ConfigPages::guard(bool level_running) {
@@ -90,13 +106,10 @@ void ConfigPages::guard(bool level_running) {
 }
 
 void ConfigPages::save() {
-  const Page* p = menu_.page(save_);
-  const Item* typed = p ? p->find(name_) : nullptr;
-  if (!typed) return;
-  const std::string name = clean_config_name(typed->entry);
-  if (name.empty()) return;
-  con_.run("writeconfig " + name);
-  menu_.close();
+  if (const std::string wanted = cfg_typed_name(typed_text(menu_, save_, name_)); !wanted.empty()) {
+    menu_.close();
+    con_.run("writeconfig " + wanted);
+  }
 }
 
 bool ConfigPages::handle(const std::vector<MenuEvent>& events) {

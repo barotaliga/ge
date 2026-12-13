@@ -2,10 +2,11 @@
 // pick, the typed name cleaned and written, and the rows greyed while a level runs.
 //
 // ge:summary Tests the config pages: listing, load rows, exec, writeconfig, the guard
-// ge:keywords test ui menu config cfg load save exec writeconfig config_files clean_config_name
+// ge:keywords test ui menu config cfg load save exec writeconfig cfg_choices cfg_typed_name
 // ge:skill ui testing
 #include "ui/menu_config_pages.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -63,24 +64,24 @@ void build(Menu& m) {
 }
 
 std::vector<std::string> ids(const Page& p) {
-  std::vector<std::string> out;
-  for (const Item& it : p.items) out.push_back(it.id);
+  std::vector<std::string> out(p.items.size());
+  std::transform(p.items.begin(), p.items.end(), out.begin(), [](const Item& it) { return it.id; });
   return out;
 }
 
 }  // namespace
 
 TEST(configs_are_listed_in_name_order_once) {
-  const auto files = config_files({{"b.cfg", "Autoexec.CFG", ".cfg", "notes.txt"}, {"A.cfg"}},
-                                  {"a.cfg", "maps/x.cfg", "z.cfg", "AUTOEXEC.cfg"});
+  const auto files = cfg_choices({{"b.cfg", "Autoexec.CFG", ".cfg", "notes.txt"}, {"A.cfg"}},
+                                 {"a.cfg", "maps/x.cfg", "z.cfg", "AUTOEXEC.cfg"});
   CHECK(files == (std::vector<std::string>{"A.cfg", "Autoexec.CFG", "b.cfg", "z.cfg"}));
 }
 
 TEST(a_typed_name_is_cleaned) {
-  CHECK(clean_config_name("my keys;\"\t\n.CFG") == "mykeys");
-  CHECK(clean_config_name("x.cfg") == "x");
-  CHECK(clean_config_name(".cfg") == ".cfg");  // nothing left before the ending
-  CHECK(clean_config_name(" ; ").empty());
+  CHECK(cfg_typed_name("my keys;\"\t\n.CFG") == "mykeys");
+  CHECK(cfg_typed_name("x.cfg") == "x");
+  CHECK(cfg_typed_name(".cfg") == ".cfg");  // nothing left before the ending
+  CHECK(cfg_typed_name(" ; ").empty());
 }
 
 TEST(the_load_page_lists_files_before_its_own_rows) {

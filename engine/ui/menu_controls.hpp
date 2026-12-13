@@ -34,7 +34,7 @@ std::string keys_label(const std::vector<std::string>& keys);
 class ControlsPage {
  public:
   // Builds the pages in `menu`: `page` itself, then `page_<tab>` for each later tab.
-  ControlsPage(Menu& menu, std::string page, std::vector<Move> moves);
+  ControlsPage(Menu& menu, const std::string& page, std::vector<Move> moves);
 
   const std::vector<std::string>& pages() const { return pages_; }
   const std::vector<Move>& moves() const { return moves_; }

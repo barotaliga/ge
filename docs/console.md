@@ -582,12 +582,12 @@ after the console changed something, and passes each frame's menu events to `han
 Two more menu pieces any game with a console uses (`engine/ui/menu_config_pages.hpp`,
 `engine/ui/menu_controls.hpp`).
 
-- **Configs.** `config_files` gathers the runnable files: names ending `.cfg` (matched without
+- **Configs.** `cfg_choices` gathers the runnable files: names ending `.cfg` (matched without
   case, a bare `.cfg` refused) from each console folder in turn, then the content's top level,
   sorted with case folded and one of each name kept (a folder's copy first). `ConfigPages` fills
   the load page with a row per file (an empty-list row when there are none) above what the page
   held already; pressing one runs `exec <file>` and closes the menu. The save page's typed name,
-  cleaned by `clean_config_name` (no slashes or quotes, no trailing `.cfg`), goes to
+  cleaned by `cfg_typed_name` (no slashes or quotes, no trailing `.cfg`), goes to
   `writeconfig <name>`, which closes the menu too. `guard` dims the rows that open either page
   while a level is running.
 - **Controls.** A game lists its moves (`Move`: the bound command, the row's words, an optional
