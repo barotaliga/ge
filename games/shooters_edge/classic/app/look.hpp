@@ -146,6 +146,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_blood_gibs: how much blood a body bursting into pieces throws under r_blood, 1 a body's own
   // (about 2.5 litres), 2 four times it; 0 none beyond the classic pieces' trails.
   double blood_gibs = 1;
+  // v_ragdoll_gibs: a limp body (v_ragdoll) shot or blasted again bursts into pieces once the blows
+  // after its death have done a body's worth of damage (app/corpse_burst.hpp); off, it only moves.
+  bool ragdoll_gibs = true;
   // The classic-enhance switches: each enhancement the modern look draws over the pack, on or off;
   // with r_enhance 0 every one reads off (`apply_enhance`), the switches' cvars keeping the
   // player's.

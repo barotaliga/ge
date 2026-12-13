@@ -14,6 +14,20 @@ namespace ge::brush::app {
 using namespace detail::bsp_draw;
 
 namespace {
+
+// The world's motion target and mask, when nothing after the world reads them (Options::
+// motion_read, the classic mode): cleared and never stored, so a tiled GPU keeps them in its own
+// memory and the frame's memory sees no write of them (a later pass loading one reads the clear).
+void unread_targets(const BspDraw& d, wgpu::RenderPassColorAttachment (&colours)[3]) {
+  const auto drop = [](wgpu::RenderPassColorAttachment& c) {
+    c.loadOp = wgpu::LoadOp::Clear;
+    c.storeOp = wgpu::StoreOp::Discard;
+    c.clearValue = {0, 0, 0, 0};
+  };
+  if (!d.options.motion_read) drop(colours[1]);
+  if (d.options.mode != Mode::v2) drop(colours[2]);
+}
+
 // After a face numbers' pass: each number beside where its face's run on the row starts
 // (bsp_runs.wgsl), a workgroup a row.
 void encode_runs(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
@@ -220,6 +234,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       c.storeOp = wgpu::StoreOp::Store;
       c.clearValue = {0, 0, 0, 0};
     }
+    unread_targets(d, colours);
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = targets.depth_view;
     depth.depthLoadOp = equal ? wgpu::LoadOp::Load : load;
@@ -333,6 +348,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
       c.loadOp = wgpu::LoadOp::Load;
       c.storeOp = wgpu::StoreOp::Store;
     }
+    unread_targets(d, colours);
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = targets.depth_view;
     depth.depthLoadOp = wgpu::LoadOp::Load;

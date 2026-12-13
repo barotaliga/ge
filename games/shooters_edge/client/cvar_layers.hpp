@@ -28,6 +28,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -40,7 +41,6 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/client/chat_lines.hpp"
-#include "shooters_edge/client/console_log.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/rules_view.hpp"
@@ -128,6 +128,14 @@ struct GameBindings {
 // female for female and crackhor, else none.
 std::string auto_gender(std::string_view skin);
 
+// A game module's own settings' state kept in GameCvarValues across switches (Quake II's console
+// log: its file and the console's sink wrapped once). The module derives from it.
+struct ModuleCvarState {
+  virtual ~ModuleCvarState() = default;
+  // Its settings off: another game is loaded.
+  virtual void set_aside() {}
+};
+
 // The loaded game's layer.
 struct GameCvarValues {
   std::string layer;  // "game:<id>", or "" before a game is loaded
@@ -141,10 +149,10 @@ struct GameCvarValues {
   // The game modules' own screens (game_screen.hpp), made once by the window: their settings bound
   // while their game is loaded and set aside when another is.
   std::vector<std::unique_ptr<GameScreen>> screens;
-  // Quake II's console log (console_log.hpp): written by the console's sink, wrapped once (when it
-  // has one) by the first add_game_cvars, which shares it; off in every other game.
-  std::shared_ptr<ConsoleLog> log;
-  bool log_hooked = false;
+  // The game modules' own settings' state that outlives a switch (Quake II's console log), by
+  // game id: made by the module's add_cvars the first time it is loaded, set aside when another
+  // game is.
+  std::map<std::string, std::unique_ptr<ModuleCvarState>, std::less<>> module_state;
 };
 // The loaded game's own settings on `con`, in its layer (`kGameCvars` in cvar_layers.cpp says
 // what each game gives each name).

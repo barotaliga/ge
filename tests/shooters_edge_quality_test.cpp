@@ -77,7 +77,8 @@ TEST(each_level_differs_from_its_neighbours_and_zero_is_classic) {
     CHECK_MSG(differ > 0, "level " + std::to_string(level) + " is level " +
                               std::to_string(level - 1) + " again");
   }
-  CHECK(gc::preset_value(t.rows[0], 0) == "classic");
+  CHECK(std::string(t.rows[0].cvar) == "vid_classic" && gc::preset_value(t.rows[0], 0) == "1");
+  CHECK(std::string(t.rows[1].cvar) == "r_look" && gc::preset_value(t.rows[1], 0) == "classic");
 }
 
 TEST(a_level_writes_the_settings_and_they_stay_the_players) {
@@ -87,14 +88,22 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   CHECK(gc::preset_level(w.con.cvars(), sm::quality_table()) == 5);
   w.con.execute("r_quality 0");
   CHECK(w.picture.look == "classic" && !w.picture.ce.textures);
+  // vid_classic 1 (level 0's) holds the later settings off: a change is refused and says why.
+  w.con.execute("r_textures_upscale 1");
+  CHECK(!w.picture.ce.textures);
+  CHECK_MSG(w.con.output().back() ==
+                "r_textures_upscale stays as the game was first made while vid_classic is 1. Set "
+                "vid_classic 0 to change it.",
+            w.con.output().back());
+  w.con.execute("vid_classic 0");
   w.con.execute("r_textures_upscale 1");  // the player's own change holds: no override
   CHECK(w.picture.ce.textures);
   const size_t before = w.con.output().size();
   w.con.execute("r_quality");  // the level, then its help and each level's words
   CHECK(w.con.output().size() > before + 1);
-  CHECK_MSG(
-      w.con.output()[before] == "r_quality is custom: nearest is 0, but for r_textures_upscale.",
-      w.con.output()[before]);
+  CHECK_MSG(w.con.output()[before] ==
+                "r_quality is custom: nearest is 0, but for vid_classic and r_textures_upscale.",
+            w.con.output()[before]);
   CHECK(w.con.output().back().starts_with("Related: "));  // after the levels
   CHECK(w.con.output()[w.con.output().size() - 4].find("10: every map light") != std::string::npos);
   CHECK(w.con.output()[w.con.output().size() - 3].find("auto: the level") != std::string::npos);

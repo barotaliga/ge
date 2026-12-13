@@ -9,13 +9,13 @@
 //   as `con_prefix` is: `<?>`, `@` and the local time's `%` patterns; "" none).
 // The settings are checked as each line is printed: a change closes the file ("Closing console
 // log.") and opens it again ("Logging console to <path>"), those lines shown before the line.
-// Registered in Quake II's layer (client/cvar_layers.cpp), so another game's window never writes
-// it.
+// Registered by Quake II's module (add_q2_console_log, from its add_cvars), so another game's
+// window never writes it.
 //
 // ge:summary Quake II's console log in the window: the server's log under the logfile settings
 // ge:keywords q2 logfile logfile_flush logfile_name logfile_prefix console-log log-file
 // ge:skill console shooter
-// ge:test tests/shooters_edge_console_log_test.cpp
+// ge:test tests/shooters_edge_q2_console_log_test.cpp
 #pragma once
 
 #include <ctime>
@@ -29,6 +29,8 @@
 #include "server/console_log.hpp"
 
 namespace shooters_edge::client {
+
+struct GameCvarValues;
 
 struct ConsoleLog {
   int mode = 0;                              // logfile
@@ -44,5 +46,9 @@ void add_console_log_cvars(ge::console::Cvars& v, ConsoleLog& log);
 // to the file when one is open), then `line` written while it is open, stamped with `now`.
 void console_log_line(ConsoleLog& log, const std::filesystem::path& dir, std::string_view line,
                       std::time_t now, const std::function<void(std::string_view)>& show = {});
+
+// The log's settings on `c` while Quake II is loaded: its state kept in `v.module_state` (made the
+// first time, set aside when another game loads) and the console's sink wrapped once to write it.
+void add_q2_console_log(ge::console::Console& c, GameCvarValues& v);
 
 }  // namespace shooters_edge::client
