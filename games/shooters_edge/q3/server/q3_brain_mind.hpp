@@ -315,7 +315,8 @@ struct Q3Brains {
   std::vector<Q3ArmKnown> known;  // by weapon number
   // Inventory slots the item list does not name, from the bot folder's inventory header.
   int32_t health_slot = -1, armor_slot = -1, enemy_far_slot = -1, enemy_up_slot = -1,
-          suit_slot = -1, keen_power_slot = -1, blast_slot = -1, shield_slot = -1;
+          suit_slot = -1, keen_power_slot = -1, blast_slot = -1, shield_slot = -1,
+          fall_saver_slot = -1;
   std::vector<int32_t> held_slots;  // by `arms.held`
   std::vector<int32_t> busy_slots;  // by `arms.busy_powers`
   // The chat's numbers from the bot folder's headers: the synonyms' context for a line, the reply
@@ -551,6 +552,9 @@ std::string q3_brain_report_line(Q3Brains& br, const Q3Mind& m);
 
 // The view turned toward its ideal for `seconds`: over-reacting, or gliding with `bot_challenge`.
 void q3_brain_turn_view(Q3Brains& br, Q3Mind& m, float seconds);
+// One event the mind saw (its number, the entity state that carried it): a death, a flag's call, a
+// sound heard everywhere or on its own body, a teleport's arrival.
+void q3_brain_hear(Q3Brains& br, Q3Mind& m, int32_t event, const gc::Q3EntityState& s);
 // A task begun by an order of `asker` (remembered when `remember`), or of its own choosing.
 void q3_brain_set_task(Q3Brains& br, Q3Mind& m, Q3Task task, int32_t asker, bool ordered,
                        float seconds);

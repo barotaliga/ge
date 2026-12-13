@@ -22,8 +22,11 @@
 #include "check.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
+#include "shooters_edge/q3/server/q3_bot_hands.hpp"
+#include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
+#include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -293,6 +296,42 @@ TEST(a_challenging_bot_turns_smoothly_and_never_past_its_aim) {
     if (challenge) CHECK_MSG(steady && most <= 90.001f, std::to_string(most));
     if (!challenge) CHECK_MSG(most > 90.5f, std::to_string(most));
   }
+}
+
+// The powerup respawn sound heard everywhere makes it want its long goal afresh; the scream of its
+// own fall into a pit, with a personal teleporter held, uses the teleporter; another's does not.
+TEST(a_powerup_coming_back_is_wanted_again_and_a_fall_into_a_pit_is_teleported_out_of) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  auto game = std::make_unique<sv::Q3Game>();
+  br.game = game.get();
+  game->config[sv::kQ3CsSounds + 1] = "sound/items/poweruprespawn.wav";
+  game->config[sv::kQ3CsSounds + 2] = "*falling1.wav";
+  br.lib.lib = std::make_unique<sv::Q3BotLib>(sv::q3_bot_lib(*br.lib.aas, br.lib.settings));
+  if (br.lib.lib->hands.empty()) br.lib.lib->hands.resize(1);
+  br.fall_saver_slot = 60;
+  m.client = 0;
+  gc::Q3EntityState s{};
+  m.long_until = 100;
+  s.event_parm = 2;  // another sound heard everywhere: nothing
+  sv::q3_brain_hear(br, m, gc::kQ3EvGlobalSound, s);
+  CHECK(m.long_until == 100);
+  s.event_parm = 1;
+  sv::q3_brain_hear(br, m, gc::kQ3EvGlobalSound, s);
+  CHECK(m.long_until == 0);
+  const auto used = [&]() { return (br.lib.lib->hands[0].actions & sv::q3act::kUse) != 0; };
+  s.event_parm = 2;
+  s.number = 0;
+  sv::q3_brain_hear(br, m, gc::kQ3EvGeneralSound, s);
+  CHECK(!used());  // no teleporter held
+  m.inventory[60] = 1;
+  s.number = 5;
+  sv::q3_brain_hear(br, m, gc::kQ3EvGeneralSound, s);
+  CHECK(!used());  // another player's scream
+  s.number = 0;
+  sv::q3_brain_hear(br, m, gc::kQ3EvGeneralSound, s);
+  CHECK(used());
 }
 
 // A button is shot with the first loaded weapon in the rows' opening order, a mine with the first
