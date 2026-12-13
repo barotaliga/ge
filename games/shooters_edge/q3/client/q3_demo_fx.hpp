@@ -35,13 +35,14 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx);
 void q3_effects_frame(const DemoState& s, DemoFx& fx);
 
 // The shot and blast whose look the shared effects draw in place of the game's own under
-// `picture` (its enhanced switches in the modern look); all false in the classic look.
+// `picture` (its enhanced switches in the modern look); all false in the classic look, and for a
+// world read for the classic look (`classic`) whatever look `picture` names now.
 struct Q3SharedFx {
   bool trails = false;      // rockets' and grenades' smoke and a rocket's light
   bool explosions = false;  // their balls of fire, films and lights
   bool scorches = false;    // and the marks those leave (r_explosions with r_decals)
 };
-Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture);
+Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
 bool q3_shared_shot(int32_t weapon);
 

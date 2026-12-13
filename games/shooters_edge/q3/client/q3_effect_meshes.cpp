@@ -330,7 +330,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     traced_ = f.map;
   }
   on_ = f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};
-  shared_ = q3_shared_fx(f.picture);
+  shared_ = q3_shared_fx(f.picture, f.classic);
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {
     gibs_.clear();

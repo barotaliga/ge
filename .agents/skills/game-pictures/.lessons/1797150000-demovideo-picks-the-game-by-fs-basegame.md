@@ -2,7 +2,7 @@
 title: A demo video picks its game by fs_basegame, not by -game's folder
 date: 2026-12-13
 scope: games/shooters_edge/client/demo_video.cpp, games/shooters_edge/client/game_folder.cpp
-concepts: [demovideo, quake3, fs_basegame, game-adapter, figures, world-things]
+concepts: [demovideo, quake3, fs-basegame, game-adapter, figures, world-things]
 ---
 
 `se -game /tmp/q3n/baseq3 -demovideo four ...` read Quake III's packs and played its recording, but

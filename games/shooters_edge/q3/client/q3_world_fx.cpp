@@ -22,9 +22,9 @@ const FxModule q3_fx_module = [] {
   return row;
 }();
 
-Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture) {
+Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic) {
   Q3SharedFx out;
-  if (picture == nullptr) return out;
+  if (picture == nullptr || classic) return out;
   const FxSwitches on = fx_switches(*picture);  // all off in the classic look
   out.trails = on.trails;
   out.explosions = on.explosions;
