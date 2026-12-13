@@ -18,6 +18,7 @@
 #include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/video_cfg.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "temp_dir.hpp"
 
 namespace {
@@ -91,7 +92,7 @@ TEST(a_single_player_recording_shows_kills_and_secrets_when_the_level_has_them) 
 }
 
 TEST(the_packs_glyph_sheet_is_read_with_index_0_see_through_and_drawn) {
-  const auto files = shooters_edge::menu::fixture_files();
+  const auto files = shooters_edge::menu::q1_menu_fixture_files();
   const cl::CaptionFind find = [&files](std::string_view p, std::vector<uint8_t>& store) {
     const auto it = files.find(p);
     if (it == files.end()) return std::span<const uint8_t>{};

@@ -72,6 +72,7 @@
 #include "shooters_edge/menu/plate_letters.hpp"
 #include "shooters_edge/menu/server_page.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -93,7 +94,7 @@ bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
   const cl::DemoScript s = cl::loop_script("halls", {256, 192, 24}, 120, 600);
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
       {"maps/halls.bsp", bsp}, {"demo1.dem", cl::write_single_demo(s)}};
-  for (auto& [path, bytes] : sm::fixture_files()) files.push_back({path, bytes});
+  for (auto& [path, bytes] : sm::q1_menu_fixture_files()) files.push_back({path, bytes});
   return ge::vfs::write_pak(files, &out, &error);
 }
 

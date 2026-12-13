@@ -38,6 +38,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/raster.hpp"
@@ -228,19 +229,19 @@ TEST(select_game_opens_a_kept_install_and_asks_for_a_folder_otherwise) {
 }
 
 TEST(classic_pictures_are_read_from_the_packs_files) {
-  const auto files = sm::fixture_files();
+  const auto files = sm::q1_menu_fixture_files();
   sm::ClassicArt art;
   std::string error;
-  CHECK_MSG(sm::load_classic_art(fixture_find(files), &art, &error), error);
+  CHECK_MSG(sm::load_q1_menu_art(fixture_find(files), &art, &error), error);
   CHECK(art.loaded());
   CHECK(art.glyphs.width == 128 && art.glyphs.height == 128);
-  for (std::string_view n : sm::classic_picture_names())
+  for (std::string_view n : sm::q1_menu_picture_names())
     CHECK_MSG(art.find(n) != nullptr, std::string(n));
   CHECK(sm::help_pages(art) == 6);
   // Without the main strip the pack offers no classic look.
   auto lacking = files;
   lacking.erase("gfx/mainmenu.lmp");
-  CHECK(!sm::load_classic_art(fixture_find(lacking), &art, &error));
+  CHECK(!sm::load_q1_menu_art(fixture_find(lacking), &art, &error));
   CHECK(error.find("mainmenu") != std::string::npos);
 }
 
@@ -248,7 +249,7 @@ TEST(classic_pictures_are_read_from_the_packs_files) {
 TEST(classic_load_save_and_controls_pages_wear_their_title_pictures) {
   sm::ClassicArt art;
   std::string error;
-  CHECK_MSG(sm::load_classic_art(fixture_find(sm::fixture_files()), &art, &error), error);
+  CHECK_MSG(sm::load_q1_menu_art(fixture_find(sm::q1_menu_fixture_files()), &art, &error), error);
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
@@ -268,10 +269,10 @@ TEST(classic_load_save_and_controls_pages_wear_their_title_pictures) {
 }
 
 TEST(a_classic_game_s_console_is_in_its_letters_over_its_background) {
-  const auto files = sm::fixture_files();
+  const auto files = sm::q1_menu_fixture_files();
   sm::ClassicArt art;
   std::string error;
-  CHECK_MSG(sm::load_classic_art(fixture_find(files), &art, &error), error);
+  CHECK_MSG(sm::load_q1_menu_art(fixture_find(files), &art, &error), error);
   sm::ClassicConsole look;
   sm::classic_console(art, look);
   CHECK(look.on() && look.style.font == &look.font);
@@ -368,7 +369,7 @@ TEST(setup_shows_the_hostname_beside_its_row) {
 }
 
 TEST(a_classic_page_longer_than_the_screen_scrolls_to_its_focus) {
-  const auto files = sm::fixture_files();
+  const auto files = sm::q1_menu_fixture_files();
   World w;
   for (const char* b : {"forward", "lookup", "klook"}) w.con.add_button(b, "");
   sm::GameMenu g;
@@ -376,7 +377,7 @@ TEST(a_classic_page_longer_than_the_screen_scrolls_to_its_focus) {
   sm::Host host{.console = &w.con};
   sm::ClassicArt art;
   std::string error;
-  CHECK(sm::load_classic_art(fixture_find(files), &art, &error));
+  CHECK(sm::load_q1_menu_art(fixture_find(files), &art, &error));
   g.set_art(art);
   g.show(host, "controls");
   for (const char* row : {"c1", "c24", "c20", "c1"}) {
@@ -389,7 +390,7 @@ TEST(a_classic_page_longer_than_the_screen_scrolls_to_its_focus) {
 }
 
 TEST(both_looks_lay_every_page_out_clean) {
-  const auto files = sm::fixture_files();
+  const auto files = sm::q1_menu_fixture_files();
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
@@ -398,7 +399,7 @@ TEST(both_looks_lay_every_page_out_clean) {
   host.saves = {"", "the hall, kills 3/12", "a line longer than the label column holds"};
   sm::ClassicArt art;
   std::string error;
-  CHECK(sm::load_classic_art(fixture_find(files), &art, &error));
+  CHECK(sm::load_q1_menu_art(fixture_find(files), &art, &error));
   for (const char* look : {"modern", "classic"}) {
     if (std::string(look) == "classic") g.set_art(art);
     for (const char* page :

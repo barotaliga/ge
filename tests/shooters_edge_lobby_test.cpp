@@ -27,6 +27,7 @@
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/lobby_screen.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/lobby.hpp"
 #include "shooters_edge/server/qc_server.hpp"
@@ -409,7 +410,7 @@ TEST(the_banner_and_the_lobbys_screen_draw_at_both_viewports_and_not_in_the_matc
 
 TEST(the_classic_look_draws_in_the_packs_pictures_and_the_screen_fits_the_classic_frame) {
   namespace sm = shooters_edge::menu;
-  const auto files = sm::fixture_files();
+  const auto files = sm::q1_menu_fixture_files();
   sm::ClassicArt art;
   std::string error;
   const sm::FindFile find = [&files](std::string_view p,
@@ -417,7 +418,7 @@ TEST(the_classic_look_draws_in_the_packs_pictures_and_the_screen_fits_the_classi
     const auto it = files.find(p);
     return it == files.end() ? std::span<const uint8_t>{} : std::span<const uint8_t>(it->second);
   };
-  CHECK(sm::load_classic_art(find, &art, &error));
+  CHECK(sm::load_q1_menu_art(find, &art, &error));
   shooters_edge::hud::LobbyView v;
   v.rows = {{"player", 1, false, false, true, true},
             {"bot1 (average)", 2, true, true, false, false, true, 2}};

@@ -17,6 +17,7 @@
 #include "check.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "ui/draw.hpp"
 
 namespace {
@@ -25,7 +26,7 @@ namespace mn = shooters_edge::menu;
 namespace ui = ge::ui;
 
 mn::ClassicArt fixture_art() {
-  const auto files = mn::fixture_files();
+  const auto files = mn::q1_menu_fixture_files();
   const auto find = [&files](std::string_view p,
                              std::vector<uint8_t>&) -> std::span<const uint8_t> {
     const auto it = files.find(p);
@@ -33,7 +34,7 @@ mn::ClassicArt fixture_art() {
   };
   mn::ClassicArt art;
   std::string error;
-  CHECK_MSG(mn::load_classic_art(find, &art, &error), error);
+  CHECK_MSG(mn::load_q1_menu_art(find, &art, &error), error);
   return art;
 }
 

@@ -36,6 +36,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/plate_letters.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -85,7 +86,7 @@ sm::FindFile fixture_find(const std::map<std::string, std::vector<uint8_t>, std:
 TEST(enhanced_pictures_draw_at_the_classic_sizes) {
   // An upgrade with four times the pixels for the glyph sheet and the main strip; every other
   // picture is the pack's, scaled up nearest to the same density.
-  const auto files = sm::fixture_files();
+  const auto files = sm::q1_menu_fixture_files();
   std::vector<std::string> asked;
   const sm::PictureUpgrade upgrade = [&asked](std::string_view name, int w, int h, Image* out) {
     asked.emplace_back(name);
@@ -95,14 +96,14 @@ TEST(enhanced_pictures_draw_at_the_classic_sizes) {
   };
   sm::ClassicArt plain, art;
   std::string error;
-  CHECK_MSG(sm::load_classic_art(fixture_find(files), &plain, &error), error);
-  CHECK_MSG(sm::load_classic_art(fixture_find(files), &art, &error, upgrade), error);
+  CHECK_MSG(sm::load_q1_menu_art(fixture_find(files), &plain, &error), error);
+  CHECK_MSG(sm::load_q1_menu_art(fixture_find(files), &art, &error, upgrade), error);
   CHECK(art.density == 4 && plain.density == 1);
   CHECK(art.glyphs.width == 512 && art.glyphs.height == 512);
   // The pictures by the cache's names: the gfx/ pictures under gfx/, the wad's by their own.
   CHECK(std::find(asked.begin(), asked.end(), "gfx/qplaque") != asked.end());
   CHECK(std::find(asked.begin(), asked.end(), "num_0") != asked.end());
-  for (std::string_view n : sm::classic_picture_names()) {
+  for (std::string_view n : sm::q1_menu_picture_names()) {
     const Image* a = art.find(n);
     const Image* p = plain.find(n);
     CHECK_MSG(a != nullptr && p != nullptr && a->width == 4 * p->width &&
