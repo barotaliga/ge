@@ -29,7 +29,8 @@
 // A fetch is stepped each frame and never blocks: `map_repo_start`, `map_repo_step` until it is
 // over, then `map_repo_keep` writes what came into a game folder.
 //
-// ge:summary A map fetched from a map repository (a web address, a flat mirror or a GitHub repository)
+// ge:summary A map fetched from a map repository (a web address, a flat mirror or a GitHub
+// ge:summary repository)
 // ge:keywords map-repo map-repository github repository raw-files tree-listing package-folder
 // ge:keywords map_repo_start map_repo_step map_repo_keep read_map_repo sv_map_repo lfs-pointer
 // ge:keywords appended-zip map-pack download server-library flat-mirror bsp-zip
