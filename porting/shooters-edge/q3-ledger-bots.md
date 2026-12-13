@@ -13,7 +13,7 @@ Counts: `make ledger` counts this ledger's rows by section and the missing rows 
 Starting missing count, 2026-12-12, against main `077f664`: 39 (1 at rank 1, 4 at rank 2, 34 at rank 3).
 After the flag goal fix (same day): 39 (0 at rank 1, 5 at rank 2, 34 at rank 3).
 
-Whole matches against the original (`se-q3-match`, the original server's own `games.log` beside ours, same bots and limits): free for all on q3dm17, q3dm6 and q3dm1, a tournament on q3tourney2 and team deathmatch on q3dm7 play within the original's spread (match length, kills a minute, deaths to the map, weapons' shares). Capture the flag ends on the capture limit as the original's does, a little sooner: the `ai.ctf_capture_rate` row.
+Whole matches against the original (`se-q3-match`, the original server's own `games.log` beside ours, same bots and limits): free for all on q3dm17, q3dm6 and q3dm1, a tournament on q3tourney2 and team deathmatch on q3dm7 play within the original's spread (match length, kills a minute, deaths to the map, weapons' shares). Capture the flag on q3ctf1 plays at the original's rate (captures, flag takes, kills and carriers' lives).
 
 ## Server settings (bot cvars)
 
@@ -350,7 +350,7 @@ done 36, missing 3, not-taken 0
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | `ai.ctf_captures` | flags captured | In a capture the flag match bots take the enemy flag home often enough to end it on the capture limit | done | games/shooters_edge/q3/server/q3_brain_team.cpp (`q3_brain_flag_goal`: the flag's place at its base, never a dropped flag's spot); q3ctf1, two bots a side at skill 3, capturelimit 8, timelimit 15, twelve matches each: the original 14.5 min a match, ours 14.0 (was 18.4, 3.2 captures); lab `se-q3-match --gametype=4` |
-| `ai.ctf_capture_rate` | how often flags are captured | Captures, flag takes and carriers' lives at the original's rate | missing | rank 2: same twelve matches: ours 11.7 captures a match (both sides) against the original's 8.6, 2.4 flag takes a minute against 1.9, a carrier lives 23 s against 27; kills a minute 4.4 against 4.2 |
+| `ai.ctf_capture_rate` | how often flags are captured | Captures, flag takes and carriers' lives at the original's rate | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp, q3_brain_plans.cpp; q3ctf1, two bots a side at skill 3, capturelimit 8, timelimit 15, measured 12-13 from both servers' games.log the same way: the original (25 matches) 9.6 captures a match, 2.0 flag takes a minute, 4.5 kills a minute, a carrier lives 32 s, a capture run takes 43 s; ours (12) 9.7, 1.95, 4.5, 34 s, 42 s (the 12-12 gap, 11.7 against 8.6, closed with the bot fixes since); lab se-q3-match --gametype=4 |
 | `ai.think_clock` | thinking | Each bot thinks every `bot_thinktime` ms, the bots' thoughts spread over that time; the library runs a frame at the same rate | done | games/shooters_edge/q3/server/q3_brain.cpp (the clock) |
 | `ai.setup_wait` | settling in | A new bot waits a few thoughts, then sets its team, chat gender and name | done | games/shooters_edge/q3/server/q3_brain.cpp (`setup_count`, `join_team`) |
 | `ai.view_overreact` | the view turn | Each axis eases toward its ideal by the view factor and overshoots (the bot's over-reaction), capped by its fastest turn | done | games/shooters_edge/q3/server/q3_brain.cpp (the hands) |
