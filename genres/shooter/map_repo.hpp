@@ -1,9 +1,13 @@
 // A MAP REPOSITORY: a web address, or a GitHub repository, that holds maps for a game, so a server
 // keeps a vast library without keeping the files, and hands its players the address in place of
-// the bytes. A repository is laid out by game folder, and a map is asked for in three shapes, the
+// the bytes. A repository is laid out by game folder, and a map is asked for in these shapes, the
 // first found taken:
 // 1. `<game>/maps/<name>.pak` or `.pk3`: the map's pack (engine/vfs/map_pack.hpp), kept as it came;
 // 2. `<game>/maps/<name>.bsp`: the map alone, or with its files appended as a zip, kept as it came;
+// At a repository's top (the folder `.`), a flat mirror's files are tried next: `<name>.bsp`
+// (kept as `maps/<name>.bsp`), `<name>.pk3` (the map's pack) and `<name>.bsp.zip` (a zip holding
+// the map, which is taken out of it), so a site that lays every map side by side
+// (`https://maps.quakeworld.nu/all/aerowalk.bsp`) serves as a repository too.
 // 3. `<game>/package/<name>/...`: a folder holding the map and what it needs, each file pathed
 //    from the game folder (`maps/<name>.bsp`, `sound/...`, `progs/...`). The folder is listed (a
 //    GitHub repository's tree; any other address has no listing and no third shape), its files
@@ -25,10 +29,10 @@
 // A fetch is stepped each frame and never blocks: `map_repo_start`, `map_repo_step` until it is
 // over, then `map_repo_keep` writes what came into a game folder.
 //
-// ge:summary A map fetched from a map repository (a web address or a GitHub repository), 3 shapes
+// ge:summary A map fetched from a map repository (a web address, a flat mirror or a GitHub repository)
 // ge:keywords map-repo map-repository github repository raw-files tree-listing package-folder
 // ge:keywords map_repo_start map_repo_step map_repo_keep read_map_repo sv_map_repo lfs-pointer
-// ge:keywords appended-zip map-pack download server-library
+// ge:keywords appended-zip map-pack download server-library flat-mirror bsp-zip
 // ge:skill shooter net
 // ge:test tests/shooter_map_repo_test.cpp
 #pragma once

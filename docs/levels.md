@@ -846,12 +846,13 @@ its players, so a server's library is as large as the repository and its disk ho
 has played.
 
 **The layout.** Under the repository's address, `<game>` the game folder's name (`id1`, a mod's
-`fortress`), a map is looked for in three shapes, the first found taken:
+`fortress`), a map is looked for in these shapes, the first found taken:
 
 | Shape | Where | Kept as |
 | --- | --- | --- |
 | The map's pack | `<game>/maps/<name>.pak` or `.pk3` | that file |
 | The map alone, or with its files on its end as a zip | `<game>/maps/<name>.bsp` | that file |
+| A flat mirror's file (the folder `.` only) | `<name>.bsp`, `<name>.pk3` or `<name>.bsp.zip` at the address itself, every map side by side (`https://maps.quakeworld.nu/all/`) | `maps/<name>.bsp` (out of the zip), or the pk3 as the map's pack |
 | A package folder | `<game>/package/<name>/...`, each file pathed from the game folder (`maps/<name>.bsp`, `sound/...`, `progs/...`) | the map's pack, built from them |
 
 A package folder is listed first (a GitHub repository's tree; a plain web address has no listing,

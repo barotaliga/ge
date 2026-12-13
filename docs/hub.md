@@ -194,9 +194,12 @@ shows:
 | `hub_demos` | `local` | Folders whose recordings the archive takes where they lie, every `hub_demos_every` seconds, five deep: replay files, runs and the game's own recordings it packs (`HubSpec::demo_pack`), a file written in the last 10 s left for the next look, each tagged `local`. `local` is the game's data folder (`HubSpec::local_demos`). With no `hub_archive` they are kept in `hub-archive` |
 
 `make run:hub` builds Shooter's Edge's hub and runs it on this machine with
-`games/shooters_edge/hub/hub.cfg` (`HUB_CFG=<file>` another): every match hosted here and every
-recording the window makes shows at `http://localhost:28080/`. A community's hub sets
-`hub_servers ""` and `hub_demos ""` and names its masters.
+`games/shooters_edge/hub/hub.cfg` (`HUB_CFG=<file>` another): every match hosted here, every
+recording the window makes and every QuakeWorld server the community's masters list
+(`hub_browse_master`: master.quakeworld.nu, master.quakeservers.net and qwmaster.fodquake.net,
+port 27000) shows at `http://localhost:28080/`, and a match a community relay streams is watched
+in the page through a TV node the hub starts (`hub_relays`; `setv` is built beside the hub). A
+community's hub sets `hub_servers ""` and `hub_demos ""` and names its masters.
 
 **Watching and playing on this machine** (M101). `make run:hub` first builds the web viewer and
 player (`make build:web`: the `web` preset, Emscripten installed once into `.cache/deps/emsdk` by
@@ -213,9 +216,9 @@ lists its flags; any `ARGS` replace the defaults):
 | `run:tv` | `setv` | a TV node watching 127.0.0.1:27500, its browser stream on TCP 27951, listed on the master: the live match's Watch page |
 | `run:forward` | `sefwd` | a forward on 27800 to the servers here, WebTransport on UDP 4433 and WebSocket on TCP 4434, listed on the master: a server card's Play here |
 | `run:proxy` | `seproxy` | the near and far proxy in one process on 27700 in front of 127.0.0.1:27500 |
-| `run:hub` | `sehub` | the hub with `hub.cfg`, the viewer and the packs |
+| `run:hub` | `sehub` | the hub with `hub.cfg`, the viewer and the packs, and (`HUB_FORWARD=1`, the default) an open forward beside it on the `run:forward` ports while it runs, so every server card, the community's too, shows Play here; it says loudly when no pack lies beside the viewer |
 
-So four terminals (`make run:server`, `run:tv`, `run:forward`, `run:hub`) give a hub whose front
+So three terminals (`make run:server`, `run:tv`, `run:hub`) give a hub whose front
 page lists the match and its broadcast, whose Watch page draws the live match, whose Demos draw
 the window's recordings and whose Play page plays a map against bots, all in the page.
 
