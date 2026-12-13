@@ -452,5 +452,5 @@ done 0, missing 1, not-taken 0
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `ta.all` | everything compiled only for Team Arena | One flag, obelisk and harvester tasks and orders, the kamikaze and invulnerability, prox mines, persistent powerups' wish to attack or defend, alternative routes, and the voice commands heard and spoken | missing | rank 3: the games' tasks, orders, held items and mines are in (games/shooters_edge/q3/server/q3_brain_arena.cpp, q3_brain_plans.cpp, q3_brain_mines.cpp), and the voice lines heard and spoken with the wish to attack or defend after a held item or persistent power (q3_brain_voice.cpp); not in: the alternative routes |
+| `ta.all` | everything compiled only for Team Arena | One flag, obelisk and harvester tasks and orders, the kamikaze and invulnerability, prox mines, persistent powerups' wish to attack or defend, alternative routes, and the voice commands heard and spoken | done | games/shooters_edge/q3/server/q3_brain_arena.cpp, q3_brain_plans.cpp, q3_brain_mines.cpp (the games' tasks, orders, held items, mines), q3_brain_voice.cpp (voice lines heard and spoken, the wish to attack or defend), q3_brain_detours.cpp + q3_aas_detours.cpp (detour spots before the enemy's base) |
 

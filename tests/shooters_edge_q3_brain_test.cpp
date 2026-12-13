@@ -661,3 +661,37 @@ TEST(team_arenas_bots_hear_and_speak_voice_lines_and_wish_to_attack_or_defend) {
   CHECK(br.likes[0].second == 1);
   CHECK(said.size() == 2 && said[1] == "vsay_team wantondefense");
 }
+
+// Team Arena's detours: a task toward the enemy's base picks one of the spots before it; the goal
+// is the spot until it is reached; a task elsewhere has none.
+TEST(a_team_arena_bot_takes_a_detour_on_its_way_to_the_enemys_base) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  auto game = std::make_unique<sv::Q3Game>();
+  br.game = game.get();
+  game->set.game_type = gc::kQ3GameOneFlag;
+  game->set.team_arena = true;
+  game->clients[0].sess.team = gc::kQ3TeamRed;
+  m.client = 0;
+  br.detours[1] = {{7, {100, 0, 0}, 50, 60, 10}, {8, {200, 0, 0}, 50, 60, 10}};
+  sv::q3_brain_set_task(br, m, sv::Q3Task::get_flag, -1, false, 60);
+  const int32_t spot = m.task.detour.area;
+  CHECK(spot == 7 || spot == 8);
+  sv::Q3BotGoal goal;
+  goal.area = 3;
+  CHECK(sv::q3_brain_detour(br, m, sv::Q3TaskGoal::go, goal) == sv::Q3TaskGoal::go);
+  CHECK(goal.area == spot);
+  goal.area = 3;
+  CHECK(sv::q3_brain_detour(br, m, sv::Q3TaskGoal::stay, goal) == sv::Q3TaskGoal::stay);
+  CHECK(goal.area == 3);
+  m.task.detour_reached_at = 1;
+  CHECK(sv::q3_brain_detour(br, m, sv::Q3TaskGoal::go, goal) == sv::Q3TaskGoal::go);
+  CHECK(goal.area == 3);
+  sv::q3_brain_set_task(br, m, sv::Q3Task::defend, -1, false, 60);
+  CHECK(m.task.detour.area == 0);
+  sv::q3_brain_set_task(br, m, sv::Q3Task::rush_base, -1, false, 60);
+  CHECK(m.task.detour.area != 0);
+  sv::q3_brain_skip_detour_unless_at_base(br, m);  // no flag known at the enemy's base
+  CHECK(m.task.detour.area == 0);
+}
