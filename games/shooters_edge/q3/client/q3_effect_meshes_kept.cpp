@@ -315,7 +315,8 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     const Vec3f carry{fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]};
     const Q3Shells thrown = q3_shells_thrown(fig.weapon, fig.origin, view, now_ms_, on_.shells_ms,
                                              wet, chance(fig.origin, now_ms_), carry);
-    for (uint32_t n = 0; n < thrown.count; ++n) {
+    // The shared spent cases throw them in their place (r_shells).
+    for (uint32_t n = 0; n < (shared_.shells ? 0 : thrown.count); ++n) {
       if (shells_.size() >= kShellRoom) shells_.erase(shells_.begin());
       shells_.push_back(thrown.shells[n]);
     }

@@ -818,9 +818,12 @@ struct FxModule {
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it
   bool world_lasers = false;  // its world's beam entities drawn as lasers
-  // Its shots, blasts, bullets' hits and blood reach this loop only for the enhanced switches
-  // (r_trails, r_explosions, r_hits, r_blood): with the switch off its own drawer draws them as
-  // the game always did.
+  // Its shots, blasts, bullets' hits, blood and spent cases reach this loop only for the enhanced
+  // switches (r_trails, r_explosions, r_hits, r_blood, r_shells): with the switch off its own
+  // drawer draws them as the game always did. A flash (Effect::flash) is then only its cases.
+  // The cases a shot of a flash value throws (Effect::flash), where the game says itself; null:
+  // the client modules' flash_ejection.
+  const Ejection* (*flash_case)(int flash, bool monster) = nullptr;
   bool shots_enhanced_only = false;
   // Its things in a map drawn by its materials (world_things.hpp): the figures, items, shots
   // and lights of its own frame as the classic picture's meshes, read with the world when it is

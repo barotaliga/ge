@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <limits>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "shooters_edge/client/campaign_view.hpp"
@@ -39,6 +40,9 @@ struct DemoFx {
   // A game's own blasts (ClientModule::effects_frame) taken up to this time on its scene's
   // clock (ms), so a scene shown over several frames gives each blast once.
   int32_t game_taken_ms = std::numeric_limits<int32_t>::min();
+  // And each shooter's last shot taken (entity to the shot's stamp), so a shot gives its cases
+  // once.
+  std::unordered_map<int32_t, int32_t> game_shots;
   bool draw_own = false;  // the tracked player's figure drawn too (cam_thirdperson)
   float own_alpha = 1;    // the share of that figure shown (cam_chase's fade near a wall)
 };

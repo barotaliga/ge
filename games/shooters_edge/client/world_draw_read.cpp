@@ -189,12 +189,23 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const ge::classic::content::Profile& content = profiles::content_of(*game.game);
   std::span<const uint8_t> palette = game_palette(files, store, content);
   std::vector<uint8_t> grey;
-  if (palette.size() < 768) {  // no palette in the packs: a grey ramp, so the map still shows
+  if (palette.size() < 768) {  // no palette in the packs (Quake III's): a made one, so the map
+    // still shows and the models made here (the spent cases) keep their colours: a 6x6x6 cube of
+    // colours, then a grey ramp.
     grey.resize(768);
-    for (size_t i = 0; i < 768; i++) grey[i] = static_cast<uint8_t>(i / 3);
+    for (size_t i = 0; i < 256; i++) {
+      uint8_t* c = &grey[i * 3];
+      if (i < 216) {
+        c[0] = static_cast<uint8_t>(i / 36 * 51);
+        c[1] = static_cast<uint8_t>(i / 6 % 6 * 51);
+        c[2] = static_cast<uint8_t>(i % 6 * 51);
+      } else {
+        c[0] = c[1] = c[2] = static_cast<uint8_t>((i - 216) * 255 / 39);
+      }
+    }
     palette = grey;
     ge::core::output::status("shooters_edge: no palette in " + std::string(content.palette) +
-                             " in the game's files; drawing grey");
+                             " in the game's files; drawing with a made one");
   }
   const std::vector<uint8_t> palette_copy(palette.begin(), palette.end());
   // Another game's map (classic remix): its textures and sky in its own game's palette, the
