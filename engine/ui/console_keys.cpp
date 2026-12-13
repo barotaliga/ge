@@ -59,6 +59,12 @@ std::string spelled(std::string_view key, const ConsoleKeys& k) {
 
 }  // namespace
 
+int64_t console_time(const input::Queue& queue, const input::Event& e, int64_t now_ns) {
+  if (queue.read_ns == 0) return 0;
+  const uint64_t age = queue.read_ns > e.t_ns ? queue.read_ns - e.t_ns : 0;
+  return (now_ns != 0 ? now_ns : console::steady_now_ns()) - static_cast<int64_t>(age);
+}
+
 std::optional<con::EditKey> edit_key(uint16_t usage) {
   switch (usage) {
     case 40:  // enter
@@ -116,6 +122,7 @@ std::string paste_line(std::string_view text) {
 void feed_console(con::Console& c, con::ConsoleView& view, const input::Queue& queue,
                   ConsoleKeys& keys) {
   keys.held = view.typing();
+  const int64_t now_ns = console::steady_now_ns();  // one reading: the events' gaps kept exact
   bool toggled = false;    // the tilde went down this frame: its character types nothing
   bool chat_from = false;  // the chat line opened this frame: the key's own letter types nothing
   for (const input::Event& e : queue.events) {
@@ -199,7 +206,8 @@ void feed_console(con::Console& c, con::ConsoleView& view, const input::Queue& q
       // While the chat line has the keys the binds are the console's (the tilde alone), so a
       // letter typed presses nothing in the game.
       const bool was_chatting = view.chatting();
-      c.key(spelled(key, keys), true, typing ? con::BindMode::console : con::BindMode::game);
+      c.key(spelled(key, keys), true, typing ? con::BindMode::console : con::BindMode::game,
+            console_time(queue, e, now_ns));
       c.run();
       if (!was_chatting && view.chatting()) chat_from = true;
     } else {
@@ -210,7 +218,7 @@ void feed_console(con::Console& c, con::ConsoleView& view, const input::Queue& q
         held_as.ctrl = (m & 1) != 0;
         held_as.alt = (m & 2) != 0;
         held_as.shift = (m & 4) != 0;
-        c.key(spelled(key, held_as), false);
+        c.key(spelled(key, held_as), false, con::BindMode::game, console_time(queue, e, now_ns));
       }
     }
     c.run();  // a toggle takes effect before the next event
