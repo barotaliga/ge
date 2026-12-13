@@ -160,11 +160,16 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
   const auto on_screen = [&](float x, float y, float w, float h) {
     return ge::ui::Rect{x * sx, y * sy, w * sx, h * sy};
   };
+  // A square op keeps its shape: its centre placed on the field, its size at the height scale.
+  const auto shaped = [&](const hud::Q3HudOp& op) {
+    if (!op.square) return on_screen(op.x, op.y, op.w, op.h);
+    const float cx = (op.x + op.w / 2) * sx, cy = (op.y + op.h / 2) * sy;
+    return ge::ui::Rect{cx - op.w * sy / 2, cy - op.h * sy / 2, op.w * sy, op.h * sy};
+  };
   const auto whole = [&](std::string_view name, const hud::Q3HudOp& op) {
     const Q3HudPicture* pic = q3_hud_picture(art, name);
     if (pic == nullptr) return;
-    q3_hud_draw_picture(dl, art, *pic, on_screen(op.x, op.y, op.w, op.h), 0, 0, 1, 1,
-                        colour_of(op.tint));
+    q3_hud_draw_picture(dl, art, *pic, shaped(op), 0, 0, 1, 1, colour_of(op.tint));
   };
   std::vector<hud::Q3Letter> letters;
   int place = 0;  // figures drawn so far: each keeps its own picture

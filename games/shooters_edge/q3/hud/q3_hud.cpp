@@ -215,9 +215,12 @@ void crosshair(Board& b) {
     size *= 1 + static_cast<float>(since) / static_cast<float>(kPulseMs);
   std::string name = "gfx/2d/crosshair";
   name.push_back(static_cast<char>('a' + in.on.crosshair % 10));
-  b.picture(name, kQ3FieldWidth / 2 + static_cast<float>(in.on.crosshair_x) - size / 2,
-            kQ3FieldHeight / 2 + static_cast<float>(in.on.crosshair_y) - size / 2, size, size,
-            in.on.crosshair_health ? q3_health_tint(in.health, in.armour) : kWhite);
+  Q3HudOp& op = b.add(Q3HudOp::Kind::picture,
+                      kQ3FieldWidth / 2 + static_cast<float>(in.on.crosshair_x) - size / 2,
+                      kQ3FieldHeight / 2 + static_cast<float>(in.on.crosshair_y) - size / 2, size,
+                      size, in.on.crosshair_health ? q3_health_tint(in.health, in.armour) : kWhite);
+  op.name = name;
+  op.square = true;  // round on a wide window too
 }
 
 // The name of the player under the crosshair, at half strength, fading out a second after the

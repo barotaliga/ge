@@ -81,6 +81,10 @@ int q3_hear_ahead(Demo& d, const ge::classic::Q3PlayerState& ahead);
 // ahead made, or a crouch it began (above 0 standing up). A snapshot's eye has its own landing
 // and crouch already; an eye run ahead adds this.
 float q3_eye_glide(const Demo& d, int32_t time_ms);
+// How long ago the run ahead fired the player's weapon, at `time_ms` on its clock (-1: never
+// heard ahead): the viewer's own muzzle flash starts on the frame the shot is made, as the
+// shot's sound does, and lasts its time on that clock (q3/defs/q3_held.hpp `q3_flash_shown`).
+int32_t q3_flash_ahead_ms(const Demo& d, int32_t time_ms);
 
 // The view's motion on `me` at `time_ms` (q3/defs/q3_view.hpp), its view at `angles`: the angles
 // laid on the view (degrees), and in `lift` the eye raised by the stride (units).

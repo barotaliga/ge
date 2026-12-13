@@ -235,13 +235,13 @@ TEST(the_viewers_own_weapon_hangs_before_the_eye_in_the_frames_own_view_alone) {
   stage.eye.yaw = 0;
   // A shot just left it: the flash at the muzzle, a third mesh, gone again once the shot is old.
   // Holding the trigger alone flashes nothing on a weapon of single shots.
-  scene.figures[0].fired_ms = 10;
+  scene.figures[0].flash_ms = 10;
   const sc::ThingsDrawn flashed = stage.frame(scene);
   CHECK(flashed.meshes.size() == size_t{3});
   CHECK(near(flashed.meshes[2].place.origin[0], 10 + 30));
-  scene.figures[0].fired_ms = 60;
+  scene.figures[0].flash_ms = 60;
   CHECK(stage.frame(scene).meshes.size() == size_t{2});
-  scene.figures[0].fired_ms = -1;
+  scene.figures[0].flash_ms = -1;
   scene.figures[0].firing = true;
   CHECK(stage.frame(scene).meshes.size() == size_t{2});
   scene.figures[0].firing = false;
@@ -282,7 +282,7 @@ TEST(the_player_moves_their_own_weapon_or_hides_it) {
   // cg_drawGun 0: no weapon, its barrel or its flash.
   stage.picture.q3fx = {};
   stage.picture.q3fx.draw_gun = false;
-  scene.figures[0].fired_ms = 10;
+  scene.figures[0].flash_ms = 10;
   CHECK(stage.frame(scene).meshes.empty());
 }
 
@@ -445,10 +445,10 @@ TEST(the_muzzle_casts_a_light_while_its_flash_shows) {
   scene.time_ms = 5000;
   sc::Q3SceneFigure shooter = standing(1, 0, 50);
   shooter.weapon = gc::kQ3Railgun;
-  shooter.fired_ms = 300;  // long after the shot: no flash, no light
+  shooter.flash_ms = 300;  // long after the shot: no flash, no light
   scene.figures.push_back(shooter);
   CHECK(stage.frame(scene).lights.empty());
-  scene.figures[0].fired_ms = 0;
+  scene.figures[0].flash_ms = 0;
   const sc::ThingsDrawn drawn = stage.frame(scene);
   CHECK(drawn.lights.size() == size_t{1});
   const ba::MovingLight& l = drawn.lights[0];
@@ -457,7 +457,7 @@ TEST(the_muzzle_casts_a_light_while_its_flash_shows) {
   CHECK(near(l.origin[0], shooter.origin.x + 30) && near(l.origin[2], shooter.origin.z + 20));
   // One that fires without pause casts it for as long as it fires.
   scene.figures[0].weapon = gc::kQ3LightningGun;
-  scene.figures[0].fired_ms = -1;
+  scene.figures[0].flash_ms = -1;
   CHECK(stage.frame(scene).lights.empty());
   scene.figures[0].firing = true;
   CHECK(stage.frame(scene).lights.size() == size_t{1});
