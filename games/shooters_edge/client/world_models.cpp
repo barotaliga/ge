@@ -303,9 +303,10 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     }
     limp_world.movers = m.movers;
   }
-  if (ragdolls != nullptr)
+  if (ragdolls != nullptr) {
     begin_ragdolls(m.ragdolls, t);
-  else if (!m.ragdolls.bodies.empty())
+    burst_ragdolls_now(m.ragdolls, limp_world, t);
+  } else if (!m.ragdolls.bodies.empty())
     clear_ragdolls(m.ragdolls);
   Placed cycled;
   for (const auto& [dist, i] : m.near) {

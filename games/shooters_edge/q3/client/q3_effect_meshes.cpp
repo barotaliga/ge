@@ -344,6 +344,10 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     gib_dropping_.clear();
   }
   shared_ = q3_shared_fx(f.picture, f.classic);
+  // v_ragdoll_gibs: a body the game bursts is thrown by the blow's energy (q3_corpse_gibs.hpp).
+  corpse_gibs_ = f.picture != nullptr &&
+                 ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern &&
+                 f.picture->ce.ragdolls && f.picture->ragdoll_gibs;
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {
     gibs_.clear();
@@ -411,7 +415,17 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   for (const Q3Gib& gib : gibs_) {
     if (!has_gib_[size_t(gib.part)]) continue;
     // Lit as where it lies, though it sinks into the floor at its end.
-    d.model(gib_models_[size_t(gib.part)], -1, q3_gib_shown(gib, now_ms_), upright, whole, 0,
+    if (!gib.spun) {
+      d.model(gib_models_[size_t(gib.part)], -1, q3_gib_shown(gib, now_ms_), upright, whole, 0,
+              &gib.seen);
+      continue;
+    }
+    const ge::shooter::ViewAxes turned = ge::shooter::angle_vectors(q3_gib_turned(gib));
+    const float s = gib.scale;
+    const float axes[3][3] = {{turned.forward.x * s, turned.forward.y * s, turned.forward.z * s},
+                              {-turned.right.x * s, -turned.right.y * s, -turned.right.z * s},
+                              {turned.up.x * s, turned.up.y * s, turned.up.z * s}};
+    d.model(gib_models_[size_t(gib.part)], -1, q3_gib_shown(gib, now_ms_), axes, whole, 0,
             &gib.seen);
   }
   for (const Q3Gib& shell : shells_) {

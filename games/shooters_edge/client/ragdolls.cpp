@@ -34,6 +34,7 @@ namespace {
 constexpr double kRoundReachM = 1.0;   // a round's blow reaches a body this near where it struck
 constexpr double kBlastReachM = 4.0;   // an explosion's push: a rocket's splash and a bit
 constexpr double kBlastSpeed = 9.0;    // m/s at the blast's heart
+constexpr double kBurstBlowS = 0.5;    // a blow this recent burst a body its server gibbed
 constexpr double kBlastLift = 0.5;     // the push's share turned upward (the floor throws it up)
 constexpr double kBornBlowsS = 0.5;    // a body just dead takes the blows of this long before
 constexpr double kWayWindowS = 0.15;   // s: a figure's way is measured over this, or longer
@@ -414,6 +415,11 @@ void run_body(Ragdoll& b, const RagdollWorld& world, double t, BlowsOn* blew = n
   if (on.n > 0) {
     b.ground_s = b.rest_s = 0;  // moving again
     b.taken += on.damage;
+    if (on.hardest != nullptr) {
+      b.last_blow = *on.hardest;
+      b.last_damage = on.damage;
+      b.last_t = t;
+    }
     if (blew != nullptr) *blew = on;
   }
   b.blows_t = std::max(b.blows_t, t);
@@ -589,6 +595,29 @@ void begin_ragdolls(Ragdolls& r, double t) {
     if (r.bodies[i].seen + 1 < r.frame) drop(r, i);
   std::erase_if(r.bursts, [t](const RagdollBurst& b) { return b.t > t || t - b.t > kBurstKeepS; });
   std::erase_if(r.ways, [&r](const auto& w) { return w.second.seen + 1 < r.frame; });
+}
+
+void burst_ragdolls_now(Ragdolls& r, const RagdollWorld& world, double t) {
+  for (const int entity : world.burst_now) {
+    auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
+                              [entity](const Ragdoll& b) { return b.entity == entity; });
+    if (found == r.bodies.end() || found->burst) continue;
+    Ragdoll& b = *found;
+    BlowsOn blew;
+    run_body(b, world, t, &blew);
+    LimpBlow up;  // nothing seen to burst it: a burst's least, straight up
+    if (blew.hardest == nullptr && b.last_t >= 0 && t - b.last_t <= kBurstBlowS) {
+      blew.hardest = &b.last_blow;
+      blew.damage = b.last_damage;
+    } else if (blew.hardest == nullptr) {
+      up.dir[1] = 1;
+      up.t = t;
+      up.damage = effects::kCorpseBurstDamage;
+      blew.hardest = &up;
+      blew.damage = up.damage;
+    }
+    note_burst(r, b, blew, t);
+  }
 }
 
 bool ragdoll_falling(const Ragdolls& r, int entity) {

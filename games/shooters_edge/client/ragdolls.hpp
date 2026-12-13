@@ -123,6 +123,9 @@ struct RagdollWorld {
   // much damage (app/corpse_burst.hpp's kCorpseBurstDamage); 0: never (a game whose rules gib
   // their own dead).
   double burst_damage = 0;
+  // v_ragdoll_gibs in a game whose rules gib their own dead: the bodies its server burst this
+  // frame (their entities), burst now by the blows that last reached them.
+  std::span<const int> burst_now;
 };
 
 struct Ragdoll {
@@ -143,6 +146,8 @@ struct Ragdoll {
   double ground_y = 0;
   uint64_t seen = 0;
   double taken = 0;    // the damage of the blows since its death (v_ragdoll_gibs)
+  LimpBlow last_blow;  // the hardest blow of the last that reached it, its damage and when
+  double last_damage = 0, last_t = -1;
   bool burst = false;  // burst into pieces: drawn no more
 };
 
@@ -183,6 +188,10 @@ struct Ragdolls {
 // A new frame: the bodies not drawn last frame are dropped.
 void begin_ragdolls(Ragdolls& r, double t);
 // Whether `entity` lies as a limp body (as of the last frame drawn).
+// v_ragdoll_gibs: the bodies `world.burst_now` names burst at `t` (a game's server gibbed them),
+// thrown by the blows that last reached them (a blast or a round within kBurstBlowS), else as a
+// burst of kCorpseBurstDamage straight up.
+void burst_ragdolls_now(Ragdolls& r, const RagdollWorld& world, double t);
 bool ragdoll_falling(const Ragdolls& r, int entity);
 // Every body dropped (a new map, ragdolls off).
 void clear_ragdolls(Ragdolls& r);

@@ -9,7 +9,10 @@
 // - **Which games.** Those whose rules leave their dead whole (Quake's family: a corpse there
 //   is not even struck by a shot, so the hits that meet it are the effects' own,
 //   world_fx_shot.cpp's `corpse_struck`). A game whose rules gib their own dead (Quake II's, Quake
-//   III Arena's: FxModule::gibs_its_dead) bursts them by its own rules and throws its own pieces.
+//   III Arena's: FxModule::gibs_its_dead) says when a body bursts, and its pieces fly our way:
+//   Quake II's limp body whose entity the server turns a piece bursts as ours do, the server's
+//   pieces of it hidden and their models thrown in their place (`claim_server_gibs`); Quake III
+//   Arena's own drawer throws its pieces by the same rule (q3_corpse_gibs.hpp).
 // - **The pieces.** Each body's own head where the game lists one (`kHeads`, by the body's model),
 //   else the player's; the game's own three pieces, borrowed from the effects' own models
 //   (EffectModel::gib1..) and then from Quake II's meat and bone when the server's list lacks them.
@@ -51,6 +54,9 @@ constexpr double kStruckMs = 1.5;      // a bounce this hard leaves a spot
 constexpr double kGravity = 20;        // m/s^2: the classic games' 800 units
 constexpr int kPieceEntity = 1 << 22;  // a drawn piece's entity: this plus its slot
 constexpr float kMovedU2 = 8 * 8;      // a hidden body's entity this far from where it burst
+constexpr double kClaimS = 0.3;        // a server's piece new this soon after a body it burst
+constexpr float kClaimU = 160;         // and this near it is that body's
+constexpr double kOwnKeepS = 2;        // a server-burst body's own pieces kept for its throw
 
 // A piece of flesh: it barely bounces, drags along what it strikes, slides to a stop soon and
 // lies a while. The head is a little bigger and rolls further.
@@ -145,7 +151,17 @@ void throw_burst(const FxScene& l, FxState& s, const RagdollBurst& b, double t, 
   for (int k = 0; k < 3; ++k) in.dir[k] = b.dir[k], in.centre[k] = b.centre[k];
   std::vector<fx::BurstPiece> pieces;
   fx::corpse_burst(in, s.seed++, pieces);
-  const PieceModels models = piece_models(*s.models, l.effect_models, b.modelindex);
+  PieceModels models = piece_models(*s.models, l.effect_models, b.modelindex);
+  // A body its server burst: the game's own pieces of it, the head first.
+  if (const auto own = s.own_pieces.find(b.entity); own != s.own_pieces.end()) {
+    const std::vector<int>& m = own->second.models;
+    if (!m.empty() && drawable(*s.models, m[0])) models.head = m[0];
+    for (size_t i = 0; i < 3 && m.size() > 1; ++i) {  // fewer than three: round again
+      const int k = m[1 + i % (m.size() - 1)];
+      if (drawable(*s.models, k)) models.gibs[i] = k;
+    }
+    s.own_pieces.erase(own);
+  }
   double mid[3] = {0, 0, 0}, way[3] = {0, 0, 0};
   int n = 0;
   for (const fx::BurstPiece& p : pieces) {
@@ -174,6 +190,63 @@ void throw_burst(const FxScene& l, FxState& s, const RagdollBurst& b, double t, 
 }
 
 }  // namespace
+
+void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
+  out.burst_now.clear();
+  if (!s.on.ragdoll_gibs || s.models == nullptr || l.game_fx == nullptr ||
+      !l.game_fx->gibs_its_dead) {
+    s.claimed.clear();
+    s.claims.clear();
+    s.own_pieces.clear();
+    return;
+  }
+  const WorldModels& wm = *s.models;
+  const auto bleeds = [&](const Placed& m) {
+    if (m.entity <= 0 || m.modelindex <= 0 || size_t(m.modelindex) >= wm.kinds.size()) return false;
+    return ((wm.kinds[size_t(m.modelindex)].flags | (m.bleeds ? fx::kTrailGib : 0u)) &
+            fx::kTrailGib) != 0;
+  };
+  const auto first_seen = [&](const Placed& m) {
+    const auto was = s.bleeding.find(m.entity);
+    return was == s.bleeding.end() || was->second.modelindex != m.modelindex;
+  };
+  // A claimed piece gone, or another model now, is the server's again.
+  std::erase_if(s.claimed, [&](const auto& kv) {
+    return std::none_of(l.models.begin(), l.models.end(), [&](const Placed& p) {
+      return p.entity == kv.first && p.modelindex == kv.second;
+    });
+  });
+  std::erase_if(s.claims, [t](const FxState::Claim& c) { return c.t > t || t - c.t > kClaimS; });
+  std::erase_if(s.own_pieces,
+                [t](const auto& kv) { return kv.second.t > t || t - kv.second.t > kOwnKeepS; });
+  // The limp bodies the server burst: each one's entity turned one of its pieces (the head).
+  for (const Placed& m : l.models) {
+    if (!bleeds(m) || !first_seen(m) || s.claimed.contains(m.entity) ||
+        !ragdoll_falling(wm.ragdolls, m.entity))
+      continue;
+    out.burst_now.push_back(m.entity);
+    s.claims.push_back({m.origin, t, m.entity});
+    s.claimed[m.entity] = m.modelindex;
+    s.own_pieces[m.entity] = {t, {m.modelindex}};
+  }
+  // The pieces new near one of those just now: its own, thrown our way in their place.
+  for (const Placed& m : l.models) {
+    if (!bleeds(m) || !first_seen(m) || s.claimed.contains(m.entity)) continue;
+    for (const FxState::Claim& c : s.claims) {
+      const float dx = m.origin.x - c.at.x, dy = m.origin.y - c.at.y, dz = m.origin.z - c.at.z;
+      if (dx * dx + dy * dy + dz * dz > kClaimU * kClaimU) continue;
+      s.claimed[m.entity] = m.modelindex;
+      if (const auto own = s.own_pieces.find(c.entity); own != s.own_pieces.end())
+        own->second.models.push_back(m.modelindex);
+      break;
+    }
+  }
+  if (!s.claimed.empty())
+    std::erase_if(out.models, [&](const Placed& p) {
+      const auto it = s.claimed.find(p.entity);
+      return it != s.claimed.end() && it->second == p.modelindex;
+    });
+}
 
 void step_corpses(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.burst_damage = 0;
