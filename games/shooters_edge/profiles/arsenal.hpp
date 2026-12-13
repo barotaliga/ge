@@ -36,7 +36,10 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/profiles/built_games.hpp"
+#if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_body.hpp"
+#endif
 
 namespace shooters_edge::profiles {
 
@@ -143,7 +146,8 @@ struct Arsenal {
   std::string_view pickup_sound = "";    // a weapon's pickup sound ("": the rules' own)
 };
 
-// Quake's eight weapons and three armours.
+#if SE_BUILT_Q1
+// Quake's eight weapons and three armours (a build with Quake only).
 inline constexpr WeaponRow kQ1Weapons[] = {
     {1, Fire::melee, Ammo::none, 0, 0.5f, 1, 20, 0, 64, 0, 0, "progs/v_axe.mdl", "weapons/ax1.wav",
      "-", "player/axhit2.wav", "-", "-", 0},
@@ -172,6 +176,7 @@ inline constexpr ArmourRow kQ1Armour[] = {
      "items/armor1.wav"},
 };
 inline constexpr Arsenal kQ1Arsenal{kQ1Weapons, kQ1Armour};
+#endif  // SE_BUILT_Q1
 
 inline constexpr std::string_view kFireWords[] = {"melee",
                                                   "pellets",

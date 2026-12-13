@@ -803,6 +803,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                             .enemy_top = f.picture->enemy_top,
                             .enemy_bottom = f.picture->enemy_bottom};
     f.models.fullbright = f.picture->fullbright_skins;
+    // A see-through model (a fading explosion, a flash): the classic look runs no temporal resolve,
+    // so it is blended as the games blended it (the software renderer in thirds, the 3D card by its
+    // alpha), never by the modern look's moving dither.
+    f.models.morph.see_through = o.mode != ba::Mode::classic ? gr::MorphSeeThrough::dither
+                                 : f.picture->software()     ? gr::MorphSeeThrough::thirds
+                                                             : gr::MorphSeeThrough::blend;
     // r_models_smooth: the models shaded smooth across their facets where the textures are
     // filtered.
     // v_ragdoll: the dead fall limp in the map's world, pushed by the blows (ragdolls.hpp).

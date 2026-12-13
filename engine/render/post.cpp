@@ -221,6 +221,8 @@ void set_post_hdr(gpu::Device& device, const Post& post, double sdr_white, doubl
   const float k[4] = {static_cast<float>(std::clamp(sdr_white, 0.0, 100.0)),
                       static_cast<float>(std::clamp(headroom, 1.0, 64.0)), 0, 0};
   device.queue.WriteBuffer(post.look, offsetof(LookBlock, k), k, sizeof k);
+  device.shown.sdr_white = k[0];
+  device.shown.headroom = sdr_white > 0 ? k[1] : 0;
 }
 
 void set_post_ripple(gpu::Device& device, const Post& post, const PostRipple& ripple) {

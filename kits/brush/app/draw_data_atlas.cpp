@@ -170,8 +170,19 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         p.rgba.size() != size_t(p.rgba_width) * p.rgba_height * 4)
       continue;
     const auto [w, h] = L.size_of(i);
+    // An enhanced copy of the picture's own file (TextureSource::replace, by `MapPicture::file`,
+    // 1, 2, 4 or 8 times its size): its colour from there, its cut, glow and shine the picture's.
+    std::vector<uint8_t> up;
+    uint32_t uk = 0;
+    if (source.replace && !p.file.empty() &&
+        source.replace(source.user, p.file, p.rgba_width, p.rgba_height, {}, palette, &up)) {
+      for (uint32_t k : {1u, 2u, 4u, 8u})
+        if (up.size() == size_t(p.rgba_width) * k * p.rgba_height * k * 4) uk = k;
+    }
+    const uint32_t cw = p.rgba_width * (uk == 0 ? 1 : uk), ch = p.rgba_height * (uk == 0 ? 1 : uk);
+    const uint8_t* colour = uk == 0 ? p.rgba.data() : up.data();
     uint32_t k = 1;
-    while (k < 8 && (w * k < p.rgba_width || h * k < p.rgba_height)) k *= 2;
+    while (k < 8 && (w * k < cw || h * k < ch)) k *= 2;
     const uint32_t tw = w * k, th = h * k;
     std::vector<uint8_t> rgba(size_t(tw) * th * 4), cover(size_t(tw) * th);
     const bool lights = p.glow.size() == size_t(p.rgba_width) * p.rgba_height;  // its glow marks
@@ -182,8 +193,11 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       for (uint32_t x = 0; x < tw; ++x) {
         const uint32_t sx = uint32_t((uint64_t(x) * 2 + 1) * p.rgba_width / (uint64_t(tw) * 2));
         const uint8_t* src = &p.rgba[(size_t(sy) * p.rgba_width + sx) * 4];
+        const uint32_t cy = uint32_t((uint64_t(y) * 2 + 1) * ch / (uint64_t(th) * 2));
+        const uint32_t cx = uint32_t((uint64_t(x) * 2 + 1) * cw / (uint64_t(tw) * 2));
+        const uint8_t* col = &colour[(size_t(cy) * cw + cx) * 4];
         uint8_t* dst = &rgba[(size_t(y) * tw + x) * 4];
-        dst[0] = src[0], dst[1] = src[1], dst[2] = src[2];
+        dst[0] = col[0], dst[1] = col[1], dst[2] = col[2];
         dst[3] = shine ? p.shine[size_t(sy) * p.rgba_width + sx]
                  : lights && p.glow[size_t(sy) * p.rgba_width + sx] > 127 ? 255
                                                                           : 0;
@@ -193,6 +207,11 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     own[i] = std::move(rgba);
     own_cover[i] = std::move(cover);
     scale_of[i] = k;
+    // The enhanced copy's relief beside it, when it is the size the picture is laid at.
+    std::vector<uint8_t> relief;
+    if (uk != 0 && source.surface && source.surface(source.user, p.file, tw, th, &relief) &&
+        relief.size() == size_t(tw) * th * 4)
+      own_surface[i] = std::move(relief);
   }
   for (size_t i = 0; i < m.textures.size() && source.replace; ++i) {
     if (i >= mips.size() || !mips[i].level[0] || !own[i].empty()) continue;

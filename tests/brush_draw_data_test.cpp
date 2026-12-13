@@ -210,6 +210,59 @@ TEST(a_full_colour_pictures_alpha_and_a_fence_textures_holes_make_the_cover) {
   CHECK(zeros == 64);
 }
 
+TEST(a_full_colour_pictures_enhanced_copy_gives_its_colour_and_relief_by_its_file) {
+  const ba::Pack pack = fixture_pack();
+  const std::vector<uint8_t> palette = grey_palette();
+  std::string error;
+  // Texture 0 handed as a 64 x 64 picture of its file `pics/wall`, its left half see-through; the
+  // enhanced copy is twice its size, all one colour, with a relief.
+  std::vector<ge::brush::MapPicture> pics = ge::brush::read_map_pictures(pack.bytes);
+  CHECK(!pics.empty());
+  ge::brush::MapPicture& p = pics[0];
+  p.file = "pics/wall";
+  p.rgba_width = p.rgba_height = 64;
+  p.rgba.resize(size_t{64} * 64 * 4);
+  for (uint32_t y = 0; y < 64; ++y)
+    for (uint32_t x = 0; x < 64; ++x) {
+      uint8_t* t = &p.rgba[(size_t(y) * 64 + x) * 4];
+      t[0] = 200, t[1] = 100, t[2] = 50, t[3] = x < 32 ? 0 : 255;
+    }
+  struct Copy {
+    static bool replace(void*, std::string_view name, uint32_t w, uint32_t h,
+                        std::span<const uint8_t>, std::span<const uint8_t>,
+                        std::vector<uint8_t>* rgba) {
+      if (name != "pics/wall") return false;
+      rgba->assign(size_t(w) * 2 * h * 2 * 4, 0);
+      for (size_t i = 0; i < rgba->size(); i += 4) (*rgba)[i] = 10, (*rgba)[i + 1] = 220;
+      return true;
+    }
+    static bool surface(void*, std::string_view name, uint32_t w, uint32_t h,
+                        std::vector<uint8_t>* rgba) {
+      if (name != "pics/wall") return false;
+      rgba->assign(size_t(w) * h * 4, 77);
+      return true;
+    }
+  };
+  ba::TextureSource source{&Copy::replace, nullptr, &Copy::surface};
+  source.pictures = &pics;
+  ba::Scene s;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, &s, &error, source), error);
+  bool seen = false;
+  for (size_t i = 0; i < s.vertices.size() && !seen; ++i) {
+    const ba::DrawVertex& v = s.vertices[i];
+    if (v.rect[2] != 128 || v.rect[3] != 128) continue;  // texture 0, at the copy's size
+    seen = true;
+    const size_t row = size_t(v.rect[1] + 64) * s.textures.width;
+    const size_t right = (row + size_t(v.rect[0]) + 120) * 4;
+    CHECK(s.textures.levels[0][right] == 10 && s.textures.levels[0][right + 1] == 220);
+    // the cut is the game's picture's, the relief the copy's
+    CHECK(s.cover.levels[0][row + size_t(v.rect[0]) + 10] == 0);
+    CHECK(s.cover.levels[0][row + size_t(v.rect[0]) + 120] == 255);
+    CHECK(!s.surface.levels.empty() && s.surface.levels[0][right] == 77);
+  }
+  CHECK(seen);
+}
+
 TEST(a_face_that_shines_or_reflects_is_marked_and_its_reflection_gets_a_frame) {
   const ba::Pack pack = fixture_pack();
   const std::vector<uint8_t> palette = grey_palette();

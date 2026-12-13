@@ -431,6 +431,7 @@ bool in_dark(const Q2Server& s, int slot) {
 bool sees(const Q2Server& s, const Q2Monster& m, int foe) {
   const Q2Entity& e = s.entities[size_t(m.entity)];
   const sh::Vec3f at = foe_at(s, foe);
+#if SE_BUILT_Q1
   if (q1_mind::runs(kind(m).model)) {
     q1_mind::Sighting look;
     look.range = q1_mind::range_of(sh::length(foe_eye(s, foe) - eye(e, kind(m))));
@@ -440,6 +441,7 @@ bool sees(const Q2Server& s, const Q2Monster& m, int foe) {
     look.ahead = sh::normalize(to) == 0 || sh::dot(to, forward_of(e.angles.y)) > q1_mind::kInFront;
     return q1_mind::sees(look);
   }
+#endif
   gc::q2_mind::Sighting look;
   look.range = range_to(e.origin, at);
   if (look.range == Range::far) return false;  // (no line traced that far)

@@ -50,37 +50,15 @@ size_t label_chars(const ClassicLayout& l, float end = kLabelEnd) {
 }
 constexpr int kSliderCells = 10;
 
-constexpr float kBand = 20;  // a strip's row, classic px
-
-// The rows each strip's picture has words for, top to bottom.
-constexpr std::string_view kMainRows[] = {"single", "multi", "options", "help", "quit"};
-constexpr std::string_view kSingleRows[] = {"new", "load", "save"};
-constexpr std::string_view kMultiRows[] = {"join", "host", "setup"};
-
+// The title picture over each page that has one (Quake's root, SINGLE PLAYER and MULTIPLAYER are
+// its own look's, q1/menu/q1_menu_look.hpp).
 struct PageArt {
-  std::string_view page, title, strip;
-  std::span<const std::string_view> rows = {};
+  std::string_view page, title;
 };
 constexpr PageArt kPageArt[] = {
-    {"main", "ttl_main", "mainmenu", kMainRows},
-    {"single", "ttl_sgl", "sp_menu", kSingleRows},
-    {"multi", "p_multi", "mp_menu", kMultiRows},
-    {"host", "p_multi", ""},
-    {"setup", "p_multi", ""},
-    {"ranked", "p_multi", ""},
-    {"options", "p_option", ""},
-    {"video", "p_option", ""},
-    {"load", "p_load", ""},
-    {"save", "p_save", ""},
-    {"controls", "ttl_cstm", ""},
+    {"host", "p_multi"},   {"setup", "p_multi"}, {"ranked", "p_multi"}, {"options", "p_option"},
+    {"video", "p_option"}, {"load", "p_load"},   {"save", "p_save"},    {"controls", "ttl_cstm"},
 };
-
-// The band of `pa`'s strip that has the words of row `id`, or -1.
-int band_of(const PageArt& pa, std::string_view id) {
-  for (size_t k = 0; k < pa.rows.size(); k++)
-    if (pa.rows[k] == id) return static_cast<int>(k);
-  return -1;
-}
 
 const PageArt* art_of(std::string_view page) {
   for (const PageArt& a : kPageArt)
@@ -354,29 +332,14 @@ void scroll_rows(const ui::Page& page, ClassicLayout& l, float top) {
 ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
   ClassicLayout l = classic_screen(art, width, height);
   const ui::Page& page = menu.top();
-  const PageArt* pa = art_of(page.id);
-  const ui::Image* strip = pa != nullptr && !pa->strip.empty() ? art.find(pa->strip) : nullptr;
-  l.strip = strip != nullptr;
-  const auto rect = [&](float x, float y, float w, float h) {
-    return ui::Rect{l.x + x * l.scale, l.y + y * l.scale, w * l.scale, h * l.scale};
-  };
   l.items.assign(page.items.size(), {});
   l.bands.assign(page.items.size(), -1);
-  const bool help = page.id == "help" && help_pages(art) > 0;
   const bool quit = page.id == "quit" || page.id == "newgame";  // a question in its box
   float row = quit ? 84 : kRowTop;
-  int strip_row = 0;
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
-    if (!drawn(it) || help) continue;
-    if (l.strip) {
-      if (it.kind == ui::ItemKind::back) continue;
-      l.bands[i] = band_of(*pa, it.id);
-      l.items[i] =
-          rect(72, kRowTop + kBand * static_cast<float>(strip_row++), art.width_of(*strip), kBand);
-      continue;
-    }
-    l.items[i] = rect(16, row, kScreenW - 32, 8);
+    if (!drawn(it)) continue;
+    l.items[i] = {l.x + 16 * l.scale, l.y + row * l.scale, (kScreenW - 32) * l.scale, 8 * l.scale};
     row += 8;
     // Quake's quit joke: its four lines in the box, the answers a line under it.
     if (quit && it.kind == ui::ItemKind::label && it.text.find('\n') != std::string::npos) {
@@ -384,9 +347,9 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
       row += 24 + 16;
     }
   }
-  if (!l.strip && !quit) scroll_rows(page, l, kRowTop * l.scale + l.y);
+  if (!quit) scroll_rows(page, l, kRowTop * l.scale + l.y);
   const bool slots = page.id == "load" || page.id == "save";
-  if (const ui::Image* plaque = art.find("qplaque"); plaque != nullptr && !slots && !l.strip)
+  if (const ui::Image* plaque = art.find("qplaque"); plaque != nullptr && !slots)
     l.label_left = 16 + art.width_of(*plaque);  // the plaque at x 16, the labels from its edge
   return l;
 }
@@ -448,17 +411,11 @@ SetupFigureBox setup_figure_box(const ui::Page& page, const ClassicLayout& l,
 }
 
 void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
-                  const ClassicLayout& l, double t, int help_page, bool live_figure) {
+                  const ClassicLayout& l, double t, bool live_figure) {
   const ClassicPen pen{dl, art, l};
   dl.rect({0, 0, static_cast<float>(dl.width()), static_cast<float>(dl.height())},
           ui::hex(0x000000, 0.6f));
   const ui::Page& page = menu.top();
-  const int helps = help_pages(art);
-  if (page.id == "help" && helps > 0) {
-    const int n = ((help_page % helps) + helps) % helps;
-    pen.picture(art.find("help" + std::to_string(n)), 0, 0);
-    return;
-  }
   // The save slots fill the width from the left, as the original's: no plaque beside them.
   const bool slots = page.id == "load" || page.id == "save";
   if (!slots) pen.picture(art.find("qplaque"), 16, 4);
@@ -482,49 +439,6 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
     pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), 12, true);
   }
   const auto local_y = [&](const ui::Rect& r) { return (r.y - l.y) / l.scale; };
-
-  if (l.strip) {
-    // Each row its own band of the picture, so a row the picture has no words for (cut from its
-    // letters, or in big glyphs) sits between them in the game's order.
-    const ui::Image* strip = art.find(pa->strip);
-    const float d = static_cast<float>(strip->height) / art.height_of(*strip);  // px a classic px
-    for (size_t i = 0; i < page.items.size(); i++) {
-      const ui::Rect& r = l.items[i];
-      if (r.w <= 0) continue;
-      const int band = l.bands[i];
-      if (band >= 0) {
-        // The last band runs to the picture's foot (its shadow).
-        const bool last = band + 1 == static_cast<int>(pa->rows.size());
-        const float from = kBand * static_cast<float>(band);
-        const float tall = last ? std::max(kBand, art.height_of(*strip) - from) : kBand;
-        // The strips' first band holds its words a pixel higher than every other band (measured:
-        // its small capitals on rows 2 to 14, the others' on 3 to 15), so it is set a pixel lower
-        // and every row's letters stand on the same line.
-        const float drop = band == 0 ? l.scale : 0;
-        ui::Box b;
-        b.rect = {r.x, r.y + drop, r.w, tall * l.scale};
-        b.image = strip;
-        b.uv = {0, from * d, static_cast<float>(strip->width), tall * d};
-        b.nearest = art.density <= 1;
-        b.feather = 0;
-        dl.box(b);
-      } else if (!carve(pen, page.items[i].id, 74, local_y(r))) {
-        pen.big_text(page.items[i].text, 74, local_y(r) + 2);
-      }
-      if (page.items[i].disabled) {
-        ui::Box b;
-        b.rect = r;
-        b.fill = ui::solid(ui::hex(0x000000, 0.68f));
-        b.feather = 0;
-        dl.box(b);
-      }
-      if (static_cast<int>(i) == page.focus) {
-        const int frame = static_cast<int>(std::floor(t * 10)) % 6;
-        pen.picture(art.find("menudot" + std::to_string(frame + 1)), 54, local_y(r));
-      }
-    }
-    return;
-  }
 
   if (shows_joke(page)) {
     pen.box(56, 76, 24, 4);  // the game's own box: 24 characters by four lines

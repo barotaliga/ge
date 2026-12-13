@@ -44,6 +44,7 @@
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "ui/font.hpp"
 #include "ui/raster.hpp"
 #include "vfs/lzma.hpp"
@@ -329,6 +330,7 @@ void run(ge::lab::Lab& lab) {
                real ? "next: give --pack the release zip, an installed folder or its pak0.pak"
                     : "next: check fixture_files in games/shooters_edge/menu/classic_art.cpp");
     } else {
+      g.host.table = &g.menu.set_table(sm::q1_menu());  // Quake's root: the strips are its look's
       g.menu.set_art(std::move(art));
       g.menu.show(g.host);
       g.menu.main().focus("demos");
@@ -338,7 +340,8 @@ void run(ge::lab::Lab& lab) {
       g.menu.draw(dl, v.w, v.h, 0.25);
       for (const std::string& p : g.menu.problems()) {
         problems++;
-        lab.fail("classic root: " + p, "fix layout_classic in classic_view.cpp. Skill: ui.");
+        lab.fail("classic root: " + p,
+                 "fix q1_strip_layout in q1/menu/q1_menu_look.cpp. Skill: ui.");
       }
       ui::Image img = under(v.w, v.h, backdrop ? &*backdrop : nullptr);
       ui::render(dl, img);

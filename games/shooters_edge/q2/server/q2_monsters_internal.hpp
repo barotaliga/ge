@@ -19,7 +19,6 @@
 #include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
-#include "shooters_edge/q1/defs/q1_monster_mind.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_actor.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
@@ -34,6 +33,15 @@
 #include "shooters_edge/q2/server/q2_monster_steps.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_targets.hpp"
+
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_monster_mind.hpp"
+#else
+// A build without Quake: none of its kinds is in the roster, so none runs by Quake's mind.
+namespace shooters_edge::server::q1_mind {
+constexpr bool runs(std::string_view) { return false; }
+}  // namespace shooters_edge::server::q1_mind
+#endif
 
 namespace shooters_edge::server {
 namespace gc = ge::classic;

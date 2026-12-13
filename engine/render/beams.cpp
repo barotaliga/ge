@@ -34,6 +34,17 @@ std::vector<uint8_t> round_mark(uint32_t n) {
   return px;
 }
 
+void write_atlas(gpu::Device& device, const wgpu::Texture& atlas, const std::vector<uint8_t>& px,
+                 uint32_t aw, uint32_t ah) {
+  wgpu::TexelCopyTextureInfo dst{};
+  dst.texture = atlas;
+  wgpu::TexelCopyBufferLayout copy{};
+  copy.bytesPerRow = aw * 4;
+  copy.rowsPerImage = ah;
+  const wgpu::Extent3D size{aw, ah, 1};
+  device.queue.WriteTexture(&dst, px.data(), size_t{aw} * ah * 4, &copy, &size);
+}
+
 }  // namespace
 
 void create_beams(gpu::Device& device, gpu::PipelineSet& pipelines, Beams& beams,
@@ -50,24 +61,20 @@ void create_beams(gpu::Device& device, gpu::PipelineSet& pipelines, Beams& beams
       make_buffer(device, "beams.burns",
                   uint64_t{beams.settings.max_burn_verts} * sizeof(GpuBurnVert), BU::Storage);
 
-  // The atlas: the game's, or a round mark.
+  // The atlas: the game's (now, or filled later), or a round mark.
   std::vector<uint8_t> fallback;
   const std::vector<uint8_t>* px = settings.atlas;
   uint32_t aw = settings.atlas_width, ah = settings.atlas_height;
-  if (px == nullptr || px->size() < size_t{aw} * ah * 4 || aw == 0 || ah == 0) {
+  const bool later = settings.atlas_later != nullptr && aw > 0 && ah > 0;
+  if (!later && (px == nullptr || px->size() < size_t{aw} * ah * 4 || aw == 0 || ah == 0)) {
     aw = ah = 64;
     fallback = round_mark(aw);
     px = &fallback;
   }
   beams.atlas = make_texture(device, "beams.atlas", aw, ah, 1, wgpu::TextureFormat::RGBA8Unorm,
                              wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
-  wgpu::TexelCopyTextureInfo dst{};
-  dst.texture = beams.atlas;
-  wgpu::TexelCopyBufferLayout copy{};
-  copy.bytesPerRow = aw * 4;
-  copy.rowsPerImage = ah;
-  const wgpu::Extent3D size{aw, ah, 1};
-  device.queue.WriteTexture(&dst, px->data(), size_t{aw} * ah * 4, &copy, &size);
+  beams.atlas_filled = !later;
+  if (!later) write_atlas(device, beams.atlas, *px, aw, ah);
   beams.atlas_view = beams.atlas.CreateView();
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
@@ -244,9 +251,21 @@ void stage_beams(Beams& beams, std::span<const BeamDraw> draws, std::span<const 
   p.more[2] = std::max(paint_mirror, 0.0f);
 }
 
+bool fill_beam_atlas(gpu::Device& device, Beams& beams, bool wait) {
+  if (beams.atlas_filled) return true;
+  const BeamSettings& s = beams.settings;
+  if (!wait && (s.atlas_ready == nullptr || !s.atlas_ready())) return false;
+  const std::vector<uint8_t>& px = s.atlas_later();
+  if (px.size() < size_t{s.atlas_width} * s.atlas_height * 4) return false;
+  write_atlas(device, beams.atlas, px, s.atlas_width, s.atlas_height);
+  beams.atlas_filled = true;
+  return true;
+}
+
 void prepare_beams(gpu::Device& device, Beams& beams, std::span<const BeamDraw> draws,
                    std::span<const BurnVertex> burns, const FrameView& view, float hot_ember_cd,
                    float paint_mirror) {
+  fill_beam_atlas(device, beams, !burns.empty());
   stage_beams(beams, draws, burns, view, hot_ember_cd, paint_mirror);
   device.queue.WriteBuffer(beams.params, 0, &beams.staged, sizeof beams.staged);
   if (beams.seg_count > 0) {
