@@ -204,6 +204,9 @@ struct Q3ServerEnd {
   // Words to add after a challenge's number for the client at `from`, which asked with `asked`
   // after its request's own word ("" for a client that asks plainly). Unset: none.
   std::function<std::string(const ge::net::Address& from, std::string_view asked)> offer;
+  // A player on this machine finds every open seat a bot's: the bot in `slot` (the last seat) let
+  // go so the player takes it; true when it went. Unset: the player is turned away.
+  std::function<bool(int slot)> make_room;
 
   // The level: config strings and baselines (the game writes them; `q3_server_set_string` once
   // clients are in), its id and what flips at each restart.

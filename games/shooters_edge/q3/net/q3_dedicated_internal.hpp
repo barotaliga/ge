@@ -157,6 +157,7 @@ constexpr int32_t kClockEndMs = 0x70000000;  // about 21 days
 bool run_own(Game& g, std::string_view line);
 bool console_line(void* game, const std::string& line);
 bool bot_in(const Game& g, int n);
+bool drop_bot(Game& g, int n, const char* why = "was kicked");
 void say_lines(Game& g, std::string_view text);
 std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, std::string& why);
 void tell_packs(Game& g, const std::string& map);
