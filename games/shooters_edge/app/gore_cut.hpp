@@ -9,8 +9,13 @@
 //   bones on both sides goes to the side its weights favour, each vertex's lean jittered by
 //   `kGoreRagged` on the seed, and every triangle left joining two pieces is torn out.
 // - **Slices** (the lightning gun's arc, the rail): one true plane through the hit, holding the
-//   beam's line and set across the bone the beam passed nearest (`slice_plane`); triangles crossing
-//   it are split exactly on it, so the cut is clean.
+//   beam's line and set across the bone the beam passed nearest (`slice_plane`); each piece's skin
+//   is drawn to the plane exactly, the vertices beyond it next to the piece laid on it where their
+//   edges cross it, so the cut is clean.
+// - **Drawn from the mesh's own triangles**: no triangle is added or split. In each piece's pose
+//   its own vertices stand where they are, the other pieces' vertices next to it are laid on the
+//   cut (a slice's plane, a tear's ragged line halfway along the edges) and the rest are folded
+//   into its middle, so one model drawn once a piece shows each piece alone.
 // - **Pieces**: the mesh's parts left joined after the cuts; the biggest not torn off is piece 0
 //   and stays the body, the rest fly. Each piece's every opening is closed by a cap: the
 //   cut's rim, a flesh ring (`kGoreFleshRing` of the way in), a bone ring (`kGoreBoneRing`) and the
@@ -39,6 +44,7 @@ inline constexpr double kGoreFleshRing = 0.45;  // the flesh ring, this share of
 inline constexpr double kGoreBoneRing = 0.8;    // the bone ring
 inline constexpr double kGoreTearDamage = 25;   // one blow at least this tears a bone off
 inline constexpr int kGoreMostPieces = 12;      // more parts than this fold into the body
+inline constexpr double kGoreDome = 0.15;  // a cap's middle stands out by this share of its size
 
 // The body as cut: its shape and each joint's place now (shape.joints of them, world).
 struct GoreBody {
@@ -61,28 +67,37 @@ struct GoreCuts {
   GoreVec at{0, 0, 0}, normal{0, 1, 0};
 };
 
-// What a cut vertex is: the mesh's skin, or a layer of a cap.
-enum class GoreLayer : uint8_t { skin, rim, flesh, bone, marrow };
+// What a mesh vertex is in one piece: its own skin, a rim vertex of a neighbouring piece laid on
+// the cut where the piece's skin ends, or gone (folded into the piece's middle, out of sight).
+enum class GoreRole : uint8_t { own, rim, gone };
 
-// One vertex of the cut mesh: a point on the mesh's edge `a`..`b` at `t` (a == b: the mesh's own
-// vertex a), or a cap's ring point or middle (`at` alone says where). Every vertex keeps the mesh
-// vertex `a` it leans on, so its skin binding and texture follow that one.
-struct GoreVert {
-  uint32_t a = 0, b = 0;
-  float t = 0;
-  uint8_t piece = 0;
-  GoreLayer layer = GoreLayer::skin;
+// The layer a cap's vertex shows: the cut's rim, flesh, the ring of bone, the marrow.
+enum class GoreLayer : uint8_t { rim, flesh, bone, marrow };
+
+struct GoreCapVert {
   GoreVec at{0, 0, 0};
+  GoreLayer layer = GoreLayer::rim;
+  uint32_t near = 0;  // the mesh vertex it stands by (its bone is the cap's bone)
+};
+
+// One piece as drawn: every vertex of the mesh with its role and place at the cut's moment (the
+// mesh's own triangles drawn over these places end where the piece's skin ends), and the caps
+// that close its openings (triangles over `cap`, facing out of the piece).
+struct GorePiece {
+  std::vector<GoreRole> role;
+  std::vector<GoreVec> at;
+  std::vector<GoreCapVert> cap;
+  std::vector<uint32_t> cap_tris;
+  int caps = 0;
 };
 
 struct GoreCut {
   int pieces = 1;
-  std::vector<GoreVert> verts;
-  std::vector<uint32_t> tris;       // three indices into verts each
-  std::vector<uint8_t> tri_piece;   // one a triangle
-  std::vector<uint8_t> bone_piece;  // one a bone of the shape: the piece that carries it
-  int torn_tris = 0;                // triangles torn out at the ragged edges
-  int caps = 0;                     // openings closed
+  std::vector<uint8_t> vert_piece;  // a mesh vertex: the piece it is skin of
+  std::vector<uint8_t> bone_piece;  // a bone of the shape: the piece that carries it
+  std::vector<GorePiece> piece;
+  int torn_tris = 0;  // triangles that joined two pieces (drawn by neither as skin)
+  int caps = 0;       // openings closed, all pieces
 };
 
 // The bone torn by a round or blast at `at`: the one whose first joint is nearest it, a tie (the

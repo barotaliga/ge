@@ -6,6 +6,7 @@
 // ge:summary Tests r_gore's cut: tears at joints, ragged by seed, plane slices, closed pieces
 // ge:keywords test r_gore gore gore_cut tear slice cap pieces watertight
 // ge:skill shooter
+#include <array>
 #include <cmath>
 #include <map>
 #include <set>
@@ -76,22 +77,31 @@ struct Arm {
   fx::GoreMesh mesh() const { return {verts, tris, bound}; }
 };
 
-// Every piece closed: each of its triangles' edges met the other way by another of its triangles
-// (a cap's rim is a copy of the skin's edge in the same place, so corners are matched by place).
-bool closed(const fx::GoreCut& c) {
-  std::map<std::tuple<double, double, double, int>, uint32_t> place;
-  std::vector<uint32_t> id(c.verts.size());
-  for (size_t v = 0; v < c.verts.size(); ++v) {
-    const auto& g = c.verts[v];
-    id[v] =
-        place.emplace(std::tuple{g.at.x, g.at.y, g.at.z, int{g.piece}}, place.size()).first->second;
-  }
+// A piece closed: its skin (the mesh's triangles with a vertex of its own, at its places) and its
+// caps meet every edge both ways, corners matched by place.
+bool closed(const Arm& arm, const fx::GorePiece& p) {
+  std::map<std::tuple<double, double, double>, uint32_t> place;
+  const auto id = [&](const V& v) {
+    return place.emplace(std::tuple{v.x, v.y, v.z}, place.size()).first->second;
+  };
   std::multiset<std::pair<uint32_t, uint32_t>> dir;
-  for (size_t i = 0; i < c.tris.size(); i += 3)
-    for (int k = 0; k < 3; ++k) dir.insert({id[c.tris[i + k]], id[c.tris[i + (k + 1) % 3]]});
-  for (size_t i = 0; i < c.tris.size(); i += 3)
+  std::vector<std::array<uint32_t, 3>> tris;
+  for (size_t i = 0; i < arm.tris.size(); i += 3) {
+    const uint32_t* t = &arm.tris[i];
+    if (p.role[t[0]] != fx::GoreRole::own && p.role[t[1]] != fx::GoreRole::own &&
+        p.role[t[2]] != fx::GoreRole::own)
+      continue;
+    tris.push_back({id(p.at[t[0]]), id(p.at[t[1]]), id(p.at[t[2]])});
+  }
+  for (size_t i = 0; i < p.cap_tris.size(); i += 3)
+    tris.push_back({id(p.cap[p.cap_tris[i]].at), id(p.cap[p.cap_tris[i + 1]].at),
+                    id(p.cap[p.cap_tris[i + 2]].at)});
+  for (const auto& t : tris)
     for (int k = 0; k < 3; ++k)
-      if (!dir.count({id[c.tris[i + (k + 1) % 3]], id[c.tris[i + k]]})) return false;
+      if (t[k] != t[(k + 1) % 3]) dir.insert({t[k], t[(k + 1) % 3]});
+  for (const auto& t : tris)
+    for (int k = 0; k < 3; ++k)
+      if (t[k] != t[(k + 1) % 3] && !dir.count({t[(k + 1) % 3], t[k]})) return false;
   return true;
 }
 
@@ -102,9 +112,9 @@ TEST(no_cut_leaves_the_mesh_one_piece_as_it_is) {
   fx::GoreCut c;
   fx::gore_cut(arm.body(), arm.mesh(), {}, 1, c);
   CHECK((c.pieces) == (1));
-  CHECK((c.tris.size()) == (arm.tris.size()));
   CHECK((c.caps) == (0));
-  CHECK(closed(c));
+  for (const auto r : c.piece[0].role) CHECK(r == fx::GoreRole::own);
+  CHECK(closed(arm, c.piece[0]));
 }
 
 TEST(a_round_tears_the_bone_whose_joint_it_hit_nearest) {
@@ -124,18 +134,19 @@ TEST(a_tear_takes_the_bone_beyond_as_a_capped_piece_with_a_ragged_edge) {
   CHECK((int{c.bone_piece[0]}) == (0));
   CHECK((int{c.bone_piece[1]}) == (1));
   CHECK(c.torn_tris > 0);
-  CHECK(c.caps >= 2);
-  CHECK((int{c.verts[0].piece}) == (0));            // the root's ring
-  CHECK((int{c.verts[20 * 12 + 3].piece}) == (1));  // the hand's
-  CHECK(closed(c));
+  CHECK(c.piece[0].caps >= 1 && c.piece[1].caps >= 1);
+  CHECK((int{c.vert_piece[0]}) == (0));            // the root's ring
+  CHECK((int{c.vert_piece[20 * 12 + 3]}) == (1));  // the hand's
+  CHECK(closed(arm, c.piece[0]));
+  CHECK(closed(arm, c.piece[1]));
   // Ragged: some vertex of the blended band goes either way by the seed.
   fx::GoreCut again, other;
   fx::gore_cut(arm.body(), arm.mesh(), cuts, 7, again);
   fx::gore_cut(arm.body(), arm.mesh(), cuts, 8, other);
-  bool same = again.verts.size() == c.verts.size(), differs = false;
+  bool same = true, differs = false;
   for (size_t v = 0; v < arm.verts.size(); ++v) {
-    same = same && again.verts[v].piece == c.verts[v].piece;
-    differs = differs || other.verts[v].piece != c.verts[v].piece;
+    same = same && again.vert_piece[v] == c.vert_piece[v];
+    differs = differs || other.vert_piece[v] != c.vert_piece[v];
   }
   CHECK(same);
   CHECK(differs);
@@ -150,16 +161,22 @@ TEST(a_beam_slices_across_the_bone_it_passed_exactly_on_its_plane) {
   fx::GoreCut c;
   fx::gore_cut(arm.body(), arm.mesh(), cuts, 3, c);
   CHECK((c.pieces) == (2));
-  CHECK((c.torn_tris) == (0));
+  CHECK(c.torn_tris > 0);
   CHECK((c.caps) == (2));
-  CHECK(closed(c));
-  const int far = c.verts[20 * 12].piece;  // the hand's ring
-  CHECK(far != c.verts[0].piece);
-  for (const auto& v : c.verts)
-    if (v.layer == fx::GoreLayer::skin && v.piece == far) CHECK(v.at.y >= 1.55 - 1e-9);
-  // The cap's middle is the marrow, on the plane.
-  int marrow = 0;
-  for (const auto& v : c.verts)
-    if (v.layer == fx::GoreLayer::marrow) ++marrow, CHECK(std::fabs(v.at.y - 1.55) < 1e-9);
-  CHECK((marrow) == (2));
+  const int far = c.vert_piece[20 * 12];  // the hand's ring
+  CHECK(far != c.vert_piece[0]);
+  for (int p = 0; p < 2; ++p) {
+    const auto& piece = c.piece[p];
+    CHECK(closed(arm, piece));
+    // Its skin ends exactly on the plane, and its cap's middle stands out of it, away from the
+    // piece.
+    for (size_t v = 0; v < arm.verts.size(); ++v) {
+      if (piece.role[v] == fx::GoreRole::rim) CHECK(std::fabs(piece.at[v].y - 1.55) < 1e-9);
+      if (piece.role[v] == fx::GoreRole::own) CHECK((piece.at[v].y > 1.55) == (p == far));
+    }
+    int marrow = 0;
+    for (const auto& v : piece.cap)
+      if (v.layer == fx::GoreLayer::marrow) ++marrow, CHECK((v.at.y < 1.55) == (p == far));
+    CHECK((marrow) == (1));
+  }
 }

@@ -8,6 +8,7 @@
 #include "shooters_edge/app/gore_cut.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <unordered_map>
 
@@ -124,10 +125,6 @@ int vertex_group(const ge::ragdoll::Bound& b, const std::vector<int>& bone_group
   return std::min(g_of[best], groups - 1);
 }
 
-uint64_t edge_key(uint32_t a, uint32_t b) {
-  return (uint64_t{std::min(a, b)} << 32) | std::max(a, b);
-}
-
 }  // namespace
 
 int tear_bone(const GoreBody& body, const GoreVec& at) {
@@ -177,6 +174,94 @@ void slice_plane(const GoreBody& body, const GoreVec& at, const GoreVec& dir, Go
   cuts.normal = unit_or(n, V{0, 1, 0});
 }
 
+namespace {
+
+// The openings of piece `p`: its skin's edges (triangles with a vertex of its own) that no other
+// triangle of its skin meets the other way, chained into loops, each closed by rings of rim, flesh
+// and bone round the marrow, its middle domed out.
+void close_openings(const GoreMesh& mesh, const std::vector<uint32_t>& same, GorePiece& piece) {
+  std::unordered_map<uint64_t, int> dir;
+  std::vector<std::array<uint32_t, 3>> skin;
+  for (size_t f = 0; f + 2 < mesh.tris.size(); f += 3) {
+    const uint32_t i[3] = {mesh.tris[f], mesh.tris[f + 1], mesh.tris[f + 2]};
+    if (i[0] >= same.size() || i[1] >= same.size() || i[2] >= same.size()) continue;
+    if (piece.role[i[0]] != GoreRole::own && piece.role[i[1]] != GoreRole::own &&
+        piece.role[i[2]] != GoreRole::own)
+      continue;
+    skin.push_back({i[0], i[1], i[2]});
+    for (int k = 0; k < 3; ++k) ++dir[(uint64_t{same[i[k]]} << 32) | same[i[(k + 1) % 3]]];
+  }
+  std::vector<std::array<uint32_t, 2>> open;  // mesh vertices, the skin's way round
+  for (const auto& t : skin)
+    for (int k = 0; k < 3; ++k) {
+      const uint32_t a = t[k], b = t[(k + 1) % 3];
+      if (piece.role[a] == GoreRole::own && piece.role[b] == GoreRole::own) continue;
+      if (same[a] == same[b] || dir.count((uint64_t{same[b]} << 32) | same[a])) continue;
+      open.push_back({a, b});
+    }
+  std::unordered_multimap<uint32_t, size_t> from;
+  for (size_t e = 0; e < open.size(); ++e) from.emplace(same[open[e][0]], e);
+  std::vector<bool> used(open.size(), false);
+  std::vector<uint32_t> loop;
+  for (size_t e0 = 0; e0 < open.size(); ++e0) {
+    if (used[e0]) continue;
+    loop.clear();
+    size_t e = e0;
+    while (!used[e]) {
+      used[e] = true;
+      loop.push_back(open[e][0]);
+      const auto range = from.equal_range(same[open[e][1]]);
+      size_t next = e;
+      for (auto it = range.first; it != range.second; ++it)
+        if (!used[it->second]) {
+          next = it->second;
+          break;
+        }
+      if (next == e) break;
+      e = next;
+    }
+    if (loop.size() < 3 || same[open[e][1]] != same[loop.front()]) continue;
+    // The loop's middle, its size and the way out of the piece (its skin runs the loop one way).
+    V centre{0, 0, 0}, out{0, 0, 0};
+    for (const uint32_t v : loop) centre = add(centre, piece.at[v]);
+    centre = mul(centre, 1.0 / static_cast<double>(loop.size()));
+    double size = 0;
+    for (size_t k = 0; k < loop.size(); ++k) {
+      const V& a = piece.at[loop[k]];
+      const V& b = piece.at[loop[(k + 1) % loop.size()]];
+      out = add(out, cross(sub(a, centre), sub(b, centre)));
+      size += len(sub(a, centre)) / static_cast<double>(loop.size());
+    }
+    const V dome =
+        mul(unit_or(out, V{0, 0, 0}), -kGoreDome * size);  // the cap runs it the other way
+    const uint32_t first = static_cast<uint32_t>(piece.cap.size());
+    const size_t n = loop.size();
+    for (const uint32_t v : loop) {
+      const V& at = piece.at[v];
+      piece.cap.push_back(GoreCapVert{at, GoreLayer::rim, v});
+      piece.cap.push_back(GoreCapVert{
+          add(lerp(at, centre, kGoreFleshRing), mul(dome, kGoreFleshRing)), GoreLayer::flesh, v});
+      piece.cap.push_back(GoreCapVert{
+          add(lerp(at, centre, kGoreBoneRing), mul(dome, kGoreBoneRing)), GoreLayer::bone, v});
+    }
+    const uint32_t mid = static_cast<uint32_t>(piece.cap.size());
+    piece.cap.push_back(GoreCapVert{add(centre, dome), GoreLayer::marrow, loop.front()});
+    // Each edge the other way from the skin's triangle beside it.
+    for (size_t k = 0; k < n; ++k) {
+      const uint32_t i = first + static_cast<uint32_t>(k * 3);
+      const uint32_t j = first + static_cast<uint32_t>(((k + 1) % n) * 3);
+      for (uint32_t ring = 0; ring < 2; ++ring) {
+        piece.cap_tris.insert(piece.cap_tris.end(), {j + ring, i + ring, i + ring + 1});
+        piece.cap_tris.insert(piece.cap_tris.end(), {j + ring, i + ring + 1, j + ring + 1});
+      }
+      piece.cap_tris.insert(piece.cap_tris.end(), {j + 2, i + 2, mid});
+    }
+    ++piece.caps;
+  }
+}
+
+}  // namespace
+
 void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, uint32_t seed,
               GoreCut& out) {
   out = GoreCut{};
@@ -186,7 +271,7 @@ void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, 
   const std::vector<int> bone_group = bone_groups(s, cuts.torn, groups);
   const bool bound = mesh.bound.size() == nv;
 
-  // Each mesh vertex's part: its group, and its side of the plane.
+  // Each vertex's part: its group, and its side of the plane.
   std::vector<int> part(nv, 0);
   std::vector<double> side_d(nv, 0);
   for (uint32_t v = 0; v < nv; ++v) {
@@ -194,100 +279,55 @@ void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, 
     side_d[v] = cuts.slice ? dot(sub(mesh.verts[v], cuts.at), cuts.normal) : 0;
     part[v] = g * 2 + (side_d[v] > 0 ? 1 : 0);
   }
-  out.verts.reserve(nv + nv / 8);
-  for (uint32_t v = 0; v < nv; ++v)
-    out.verts.push_back(GoreVert{v, v, 0, 0, GoreLayer::skin, mesh.verts[v]});
-  std::vector<int> vpart(part);
 
-  // Triangles kept whole, split on the plane, or torn out.
-  std::vector<int> tpart;
-  std::vector<std::array<uint32_t, 2>> open;  // a kept triangle's edges along the plane's cut
-  std::unordered_map<uint64_t, uint32_t> cut_vert;
-  std::unordered_map<uint64_t, int> torn_edges;
-  auto keep = [&](uint32_t a, uint32_t b, uint32_t c, int p) {
-    out.tris.insert(out.tris.end(), {a, b, c});
-    tpart.push_back(p);
-  };
-  auto on_edge = [&](uint32_t a, uint32_t b, int side) {
-    const uint64_t key = (edge_key(a, b) << 1) | static_cast<uint64_t>(side);
-    if (const auto it = cut_vert.find(key); it != cut_vert.end()) return it->second;
-    const double t = side_d[a] / (side_d[a] - side_d[b]);
-    const uint32_t i = static_cast<uint32_t>(out.verts.size());
-    out.verts.push_back(GoreVert{a, b, static_cast<float>(t), 0, GoreLayer::skin,
-                                 lerp(mesh.verts[a], mesh.verts[b], t)});
-    vpart.push_back((part[a] & ~1) | side);
-    cut_vert.emplace(key, i);
-    return i;
-  };
-  for (size_t f = 0; f + 2 < mesh.tris.size(); f += 3) {
-    uint32_t i[3] = {mesh.tris[f], mesh.tris[f + 1], mesh.tris[f + 2]};
-    if (i[0] >= nv || i[1] >= nv || i[2] >= nv) continue;
-    const int g0 = part[i[0]] >> 1, g1 = part[i[1]] >> 1, g2 = part[i[2]] >> 1;
-    if (g0 != g1 || g1 != g2) {
-      ++out.torn_tris;
-      for (int k = 0; k < 3; ++k) ++torn_edges[edge_key(i[k], i[(k + 1) % 3])];
-      continue;
-    }
-    const int s0 = part[i[0]] & 1, s1 = part[i[1]] & 1, s2 = part[i[2]] & 1;
-    if (s0 == s1 && s1 == s2) {
-      keep(i[0], i[1], i[2], part[i[0]]);
-      continue;
-    }
-    // Turn the triangle (keeping its winding) so its first corner is the one alone on its side.
-    while ((part[i[0]] & 1) == (part[i[1]] & 1)) std::rotate(i, i + 1, i + 3);
-    if ((part[i[0]] & 1) == (part[i[2]] & 1)) std::rotate(i, i + 1, i + 3);
-    const int lone = part[i[0]] & 1, other = lone ^ 1;
-    const uint32_t l01 = on_edge(i[0], i[1], lone), l02 = on_edge(i[0], i[2], lone);
-    const uint32_t o01 = on_edge(i[0], i[1], other), o02 = on_edge(i[0], i[2], other);
-    keep(i[0], l01, l02, part[i[0]]);
-    keep(o01, i[1], i[2], part[i[1]]);
-    keep(o01, i[2], o02, part[i[1]]);
-    open.push_back({l01, l02});
-    open.push_back({o02, o01});
-  }
-
-  // The parts left joined: by the kept triangles, and by vertices in one place (the mesh's seams).
-  const uint32_t n_all = static_cast<uint32_t>(out.verts.size());
-  Find find(n_all);
-  for (size_t f = 0; f < tpart.size(); ++f) {
-    find.join(out.tris[f * 3], out.tris[f * 3 + 1]);
-    find.join(out.tris[f * 3], out.tris[f * 3 + 2]);
-  }
+  // Vertices in one place (the mesh's seams) are one corner: `same` names each by the first.
+  std::vector<uint32_t> same(nv);
   {
     double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300};
-    for (const auto& v : out.verts) {
-      const double c[3] = {v.at.x, v.at.y, v.at.z};
+    for (const V& v : mesh.verts) {
+      const double c[3] = {v.x, v.y, v.z};
       for (int k = 0; k < 3; ++k) lo[k] = std::min(lo[k], c[k]), hi[k] = std::max(hi[k], c[k]);
     }
     const double cell = std::max(1e-9, 1e-5 * (hi[0] - lo[0] + hi[1] - lo[1] + hi[2] - lo[2]));
+    const auto q = [&](double x, double l) {
+      return static_cast<uint64_t>(std::llround((x - l) / cell)) & 0x1FFFFF;
+    };
     std::unordered_map<uint64_t, uint32_t> at_place;
-    for (uint32_t v = 0; v < n_all; ++v) {
-      const auto q = [&](double x, double l) {
-        return static_cast<uint64_t>(std::llround((x - l) / cell)) & 0x1FFFFF;
-      };
-      const uint64_t key = (q(out.verts[v].at.x, lo[0]) << 42) |
-                           (q(out.verts[v].at.y, lo[1]) << 21) | q(out.verts[v].at.z, lo[2]);
-      const uint64_t k2 = key * 64 + static_cast<uint64_t>(vpart[v] & 63);
-      const auto [it, fresh] = at_place.emplace(k2, v);
-      if (!fresh) find.join(it->second, v);
+    for (uint32_t v = 0; v < nv; ++v) {
+      const V& p = mesh.verts[v];
+      const uint64_t key = (q(p.x, lo[0]) << 42) | (q(p.y, lo[1]) << 21) | q(p.z, lo[2]);
+      same[v] = at_place.emplace(key, v).first->second;
+      part[v] = part[same[v]];  // a seam's copies go together
     }
   }
 
-  // Each part's size by its triangles' area; the biggest left on the body's side stays the body.
-  std::vector<double> area(n_all, 0);
-  for (size_t f = 0; f < tpart.size(); ++f) {
-    const V& a = out.verts[out.tris[f * 3]].at;
-    const V& b = out.verts[out.tris[f * 3 + 1]].at;
-    const V& c = out.verts[out.tris[f * 3 + 2]].at;
-    area[find.root(out.tris[f * 3])] += 0.5 * len(cross(sub(b, a), sub(c, a)));
+  // The parts left joined: the triangles whole in one part, and the seams.
+  Find find(nv);
+  std::vector<double> area(nv, 0);
+  for (uint32_t v = 0; v < nv; ++v) find.join(v, same[v]);
+  for (size_t f = 0; f + 2 < mesh.tris.size(); f += 3) {
+    const uint32_t a = mesh.tris[f], b = mesh.tris[f + 1], c = mesh.tris[f + 2];
+    if (a >= nv || b >= nv || c >= nv) continue;
+    if (part[a] != part[b] || part[b] != part[c]) {
+      ++out.torn_tris;
+      continue;
+    }
+    find.join(a, b);
+    find.join(a, c);
+  }
+  for (size_t f = 0; f + 2 < mesh.tris.size(); f += 3) {
+    const uint32_t a = mesh.tris[f], b = mesh.tris[f + 1], c = mesh.tris[f + 2];
+    if (a >= nv || b >= nv || c >= nv || part[a] != part[b] || part[b] != part[c]) continue;
+    const V& pa = mesh.verts[a];
+    area[find.root(a)] += 0.5 * len(cross(sub(mesh.verts[b], pa), sub(mesh.verts[c], pa)));
   }
   std::vector<uint32_t> roots;
   double total = 0;
-  for (uint32_t v = 0; v < n_all; ++v)
+  for (uint32_t v = 0; v < nv; ++v)
     if (find.root(v) == v && area[v] > 0) roots.push_back(v), total += area[v];
   // The body's side of every tear first (what was torn off flies), then by size.
   std::stable_sort(roots.begin(), roots.end(), [&](uint32_t a, uint32_t b) {
-    const bool ka = (vpart[a] >> 1) == 0, kb = (vpart[b] >> 1) == 0;
+    const bool ka = (part[a] >> 1) == 0, kb = (part[b] >> 1) == 0;
     return ka != kb ? ka : area[a] > area[b];
   });
   std::unordered_map<uint32_t, int> piece_of;
@@ -299,12 +339,11 @@ void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, 
     piece_of[r] = (pieces == 0 || (!small && pieces < kGoreMostPieces)) ? pieces++ : 0;
   }
   out.pieces = std::max(pieces, 1);
-  for (uint32_t v = 0; v < n_all; ++v) {
+  out.vert_piece.resize(nv);
+  for (uint32_t v = 0; v < nv; ++v) {
     const auto it = piece_of.find(find.root(v));
-    out.verts[v].piece = static_cast<uint8_t>(it == piece_of.end() ? 0 : it->second);
+    out.vert_piece[v] = static_cast<uint8_t>(it == piece_of.end() ? 0 : it->second);
   }
-  out.tri_piece.resize(tpart.size());
-  for (size_t f = 0; f < tpart.size(); ++f) out.tri_piece[f] = out.verts[out.tris[f * 3]].piece;
 
   // Each bone goes with the piece holding most of the vertices it carries.
   out.bone_piece.assign(s.bones, 0);
@@ -312,7 +351,7 @@ void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, 
     std::vector<int> count(static_cast<size_t>(s.bones) * out.pieces, 0);
     for (uint32_t v = 0; v < nv; ++v)
       if (mesh.bound[v].bone[0] < s.bones)
-        ++count[mesh.bound[v].bone[0] * out.pieces + out.verts[v].piece];
+        ++count[mesh.bound[v].bone[0] * out.pieces + out.vert_piece[v]];
     for (int k = 0; k < s.bones; ++k) {
       int best = 0;
       for (int p = 1; p < out.pieces; ++p)
@@ -321,71 +360,62 @@ void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, 
     }
   }
 
-  // Every opening: a kept triangle's edge that no kept triangle of its piece shares, where a torn
-  // triangle was or along the plane.
-  std::unordered_map<uint64_t, int> kept_dir;
-  for (size_t f = 0; f < tpart.size(); ++f)
-    for (int k = 0; k < 3; ++k)
-      ++kept_dir[(uint64_t{out.tris[f * 3 + k]} << 32) | out.tris[f * 3 + (k + 1) % 3]];
-  for (size_t f = 0; f < tpart.size(); ++f)
+  // Each piece's pose: its own vertices where they are; another piece's next to it laid on the cut,
+  // where their edges cross the plane or halfway along a torn edge; the rest folded into its
+  // middle.
+  std::vector<std::vector<uint32_t>> next(nv);
+  for (size_t f = 0; f + 2 < mesh.tris.size(); f += 3)
     for (int k = 0; k < 3; ++k) {
-      const uint32_t a = out.tris[f * 3 + k], b = out.tris[f * 3 + (k + 1) % 3];
-      if (a >= nv || b >= nv || !torn_edges.count(edge_key(a, b))) continue;
-      if (!kept_dir.count((uint64_t{b} << 32) | a)) open.push_back({a, b});
+      const uint32_t a = mesh.tris[f + k], b = mesh.tris[f + (k + 1) % 3];
+      if (a >= nv || b >= nv) continue;
+      next[a].push_back(b);
+      next[b].push_back(a);
     }
-  // Chained into loops, each closed by rings of rim, flesh and bone round its marrow.
-  std::unordered_multimap<uint32_t, size_t> from;
-  for (size_t e = 0; e < open.size(); ++e) from.emplace(open[e][0], e);
-  std::vector<bool> used(open.size(), false);
-  std::vector<uint32_t> loop;
-  for (size_t e0 = 0; e0 < open.size(); ++e0) {
-    if (used[e0]) continue;
-    loop.clear();
-    size_t e = e0;
-    while (!used[e]) {
-      used[e] = true;
-      loop.push_back(open[e][0]);
-      const auto range = from.equal_range(open[e][1]);
-      size_t next = e;
-      for (auto it = range.first; it != range.second; ++it)
-        if (!used[it->second]) {
-          next = it->second;
-          break;
-        }
-      if (next == e) break;
-      e = next;
-    }
-    if (loop.size() < 3 || open[e][1] != loop.front()) continue;
-    const uint8_t piece = out.verts[loop.front()].piece;
-    V centre{0, 0, 0};
-    for (const uint32_t v : loop) centre = add(centre, out.verts[v].at);
-    centre = mul(centre, 1.0 / static_cast<double>(loop.size()));
-    const uint32_t first = static_cast<uint32_t>(out.verts.size());
-    const size_t n = loop.size();
-    for (const uint32_t v : loop) {
-      const GoreVert g = out.verts[v];
-      out.verts.push_back(GoreVert{g.a, g.b, g.t, piece, GoreLayer::rim, g.at});
-      out.verts.push_back(
-          GoreVert{g.a, g.b, g.t, piece, GoreLayer::flesh, lerp(g.at, centre, kGoreFleshRing)});
-      out.verts.push_back(
-          GoreVert{g.a, g.b, g.t, piece, GoreLayer::bone, lerp(g.at, centre, kGoreBoneRing)});
-    }
-    const uint32_t mid = static_cast<uint32_t>(out.verts.size());
-    const GoreVert lead = out.verts[loop.front()];
-    out.verts.push_back(GoreVert{lead.a, lead.b, lead.t, piece, GoreLayer::marrow, centre});
-    // The cap runs each edge the other way from the kept triangle beside it.
-    for (size_t k = 0; k < n; ++k) {
-      const uint32_t i = first + static_cast<uint32_t>(k * 3);
-      const uint32_t j = first + static_cast<uint32_t>(((k + 1) % n) * 3);
-      for (uint32_t ring = 0; ring < 2; ++ring) {
-        out.tris.insert(out.tris.end(), {j + ring, i + ring, i + ring + 1});
-        out.tris.insert(out.tris.end(), {j + ring, i + ring + 1, j + ring + 1});
-        out.tri_piece.insert(out.tri_piece.end(), {piece, piece});
+  out.piece.resize(out.pieces);
+  for (int p = 0; p < out.pieces; ++p) {
+    GorePiece& piece = out.piece[p];
+    piece.role.assign(nv, GoreRole::gone);
+    piece.at.assign(mesh.verts.begin(), mesh.verts.end());
+    V middle{0, 0, 0};
+    int owned = 0;
+    for (uint32_t v = 0; v < nv; ++v)
+      if (out.vert_piece[v] == p) {
+        piece.role[v] = GoreRole::own;
+        middle = add(middle, mesh.verts[v]);
+        ++owned;
       }
-      out.tris.insert(out.tris.end(), {j + 2, i + 2, mid});
-      out.tri_piece.push_back(piece);
+    middle = mul(middle, 1.0 / std::max(owned, 1));
+    for (uint32_t v = 0; v < nv; ++v) {
+      if (piece.role[v] == GoreRole::own) continue;
+      V sum{0, 0, 0};
+      int n = 0;
+      for (const uint32_t a : next[v]) {
+        if (out.vert_piece[a] != p) continue;
+        const bool crosses = cuts.slice && (side_d[a] > 0) != (side_d[v] > 0);
+        const double t = crosses ? side_d[a] / (side_d[a] - side_d[v]) : 0.5;
+        sum = add(sum, lerp(mesh.verts[a], mesh.verts[v], t));
+        ++n;
+      }
+      if (n > 0) {
+        piece.role[v] = GoreRole::rim;
+        piece.at[v] = mul(sum, 1.0 / n);
+      } else {
+        piece.at[v] = middle;
+      }
     }
-    ++out.caps;
+    // A seam's copies stand together: a copy with no neighbour of the piece takes its twin's place.
+    for (uint32_t v = 0; v < nv; ++v)
+      if (piece.role[v] == GoreRole::gone && piece.role[same[v]] == GoreRole::rim) {
+        piece.role[v] = GoreRole::rim;
+        piece.at[v] = piece.at[same[v]];
+      }
+    for (uint32_t v = 0; v < nv; ++v)
+      if (piece.role[same[v]] == GoreRole::gone && piece.role[v] == GoreRole::rim) {
+        piece.role[same[v]] = GoreRole::rim;
+        piece.at[same[v]] = piece.at[v];
+      }
+    close_openings(mesh, same, piece);
+    out.caps += piece.caps;
   }
 }
 
