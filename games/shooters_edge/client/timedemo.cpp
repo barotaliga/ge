@@ -21,6 +21,7 @@
 
 #include "console/lex.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 
@@ -255,9 +256,10 @@ bool find_demo(const SearchPath& files, const std::string& name,
 }
 
 std::string demo_game_dir(const std::string& basedir, const std::string& opened,
-                          const std::string& recorded, std::string& note) {
+                          const std::string& recorded, std::string& note,
+                          const ge::classic::content::Profile& content) {
   note.clear();
-  const std::string base(ge::classic::content::q1_profile().base_dir);
+  const std::string base(content.base_dir);
   if (recorded.empty() || recorded == opened || recorded == base || opened != base) return opened;
   // A folder name only: a recording naming a path is not followed out of the base folder.
   if (recorded.find_first_of("/\\:") != std::string::npos || recorded == "." || recorded == "..")
@@ -265,9 +267,9 @@ std::string demo_game_dir(const std::string& basedir, const std::string& opened,
   const fs::path dir = fs::path(basedir.empty() ? "." : basedir) / recorded;
   std::error_code ec;
   if (fs::is_directory(dir, ec)) return recorded;
-  // QuakeWorld's own folder, which every QuakeWorld server names: it adds only skins and the
-  // server's program, so the base folder plays its demos whole and nothing is said.
-  if (recorded == kQuakeWorldDir) return opened;
+  // The game's multiplayer folder, which every one of its servers names: it adds only skins and
+  // the server's program, so the base folder plays its demos whole and nothing is said.
+  if (!content.multiplayer_dir.empty() && recorded == content.multiplayer_dir) return opened;
   note = "the demo was recorded in the game folder " + recorded + ", and " + dir.string() +
          " is not there, so a model or sound of its own may be missing. Put the mod's "
          "folder beside " +
@@ -278,8 +280,11 @@ std::string demo_game_dir(const std::string& basedir, const std::string& opened,
 const SearchPath& demo_folder(DemoFolder& f, const std::string& basedir, const std::string& opened,
                               const DemoState& s, const SearchPath& window,
                               std::vector<std::string>& say) {
+  const ge::classic::content::Profile* content =
+      s.module != nullptr ? ge::classic::content::find_profile(s.module->id) : nullptr;
+  if (content == nullptr) return window;  // no game named the recording: nothing to follow
   std::string note;
-  const std::string want = demo_game_dir(basedir, opened, s.game, note);
+  const std::string want = demo_game_dir(basedir, opened, s.game, note, *content);
   if (!note.empty() && note != f.note) say.push_back(note);
   f.note = note;
   const std::string have = f.path ? f.game : opened;
@@ -289,7 +294,7 @@ const SearchPath& demo_folder(DemoFolder& f, const std::string& basedir, const s
   if (want != opened) {
     auto from = std::make_unique<SearchPath>();
     std::string error;
-    if (open_game_dir(basedir, want, *from, error)) {
+    if (open_game_dir(basedir, want, *from, error, *content)) {
       say.push_back("the demo's game folder " + from->folder);
       f.path = std::move(from);
       f.game = want;

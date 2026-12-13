@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_qc_program_test.cpp
 #include "shooters_edge/sim/qc_program.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 

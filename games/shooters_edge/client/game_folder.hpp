@@ -53,6 +53,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::server {
@@ -65,7 +66,7 @@ namespace shooters_edge::client {
 // `*basedir`; false with what is missing and the next step in `*error`.
 bool check_game_folder(
     const std::string& folder, std::string* basedir, std::string* error,
-    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
+    const ge::classic::content::Profile& content = profiles::content_of(profiles::home_game()));
 
 // Which classic game the install at `folder` (or its base folder picked) is: the first content
 // profile whose folders it holds, with the install's folder in `*basedir`; null when it is none
@@ -75,8 +76,9 @@ const ge::classic::content::Profile* install_of(const std::string& folder, std::
                                                 std::string* error);
 
 // Whether this build plays `content`'s game: it has the game's own half
-// (profiles/game_profile.hpp's rows). A game whose files are found and read before its rules are
-// here is listed by `games` and neither taken in nor opened.
+// (profiles/game_profile.hpp's rows) and builds its module (`SE_GAMES`, profiles/built_games.hpp).
+// A game whose files are found and read but which this build does not play is listed by `games`
+// and neither taken in nor opened.
 bool plays(const ge::classic::content::Profile& content);
 // Whether classic remix reads `content`'s game for another game's match and the shared server
 // serves it: a game played whose rules run on the shared server (not a game whose matches are its
@@ -92,7 +94,7 @@ const ge::classic::content::Profile* played_install_of(const std::string& folder
 // The game folder played over the install at `basedir`: the multiplayer folder when it has one,
 // else the base folder.
 std::string game_of(const std::string& basedir, const ge::classic::content::Profile& content =
-                                                    ge::classic::content::q1_profile());
+                                                    profiles::content_of(profiles::home_game()));
 
 // The install the window opens, into `args`: the game `base.game` names, from its
 // `fs_basedir_<id>` when that still checks, else `args.ask_install` (the chooser asks for it);

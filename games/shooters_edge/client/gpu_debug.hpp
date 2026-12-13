@@ -5,17 +5,21 @@
 //   its "# gpu": # where: the game and the map, the player's place, view angles and speed in map
 //   units (or the view watched in a recording), the eye in metres, and the line that draws the same
 //   picture again (`r_viewfrom`, view_from.hpp); # look: r_look and the window's size.
+// - `gfx_info_lines`: what `gfxinfo` prints (the card, the mode, the picture's settings).
 // - `draw_console_shown`: the console drawn unless gpudebug is taking the frame.
 //
 // ge:summary Shooter's Edge's gpudebug notes: where the player stands and looks, the look
 // ge:keywords gpudebug notes where viewfrom draw_console_shown gpu_debug_notes agent report
+// ge:keywords gfxinfo gfx_info_lines graphics-card
 // ge:skill shooter render
 // ge:test tests/shooters_edge_gpu_debug_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
+#include "console/cvar.hpp"
 #include "console/view.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/place_seen.hpp"
@@ -36,6 +40,18 @@ struct GpuDebugSources {
 
 // The game's notes (# where, # look) as `gpudebug` adds them.
 std::vector<std::string> gpu_debug_notes(const GpuDebugSources& s);
+
+// `gfxinfo`'s lines: the graphics card (`card`; null: none), its driver and the way it is
+// driven, the window's size, then each picture setting `cvars` holds of the ones that shape what
+// a card is asked for (vid_fullscreen, the gamma, the textures' detail and filter, the overbright
+// bits, vid_ref and r_quality).
+struct GfxCard {
+  std::string name, driver, backend;  // "llvmpipe (...)", "Mesa ...", "vulkan"
+  bool software = false;
+  uint32_t vendor_id = 0, device_id = 0;
+};
+std::vector<std::string> gfx_info_lines(const GfxCard* card, int width, int height,
+                                        const ge::console::Cvars& cvars);
 
 // The console drawn as the window draws it, unless gpudebug is taking this frame (`hidden`:
 // render/gpu_debug.hpp's `GpuDebug::shot.hiding()`).

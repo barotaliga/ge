@@ -38,7 +38,7 @@ struct ClassicPictures {
 
 struct GameAdapter;
 
-// The pictures of `files` as `game` (null: Quake's adapter) reads them, enhanced from the
+// The pictures of `files` as `game` (null: the home game's adapter) reads them, enhanced from the
 // packs' cache when `enhance` is set and the cache has them (an empty `cache_root` is
 // classic-enhance's own folder).
 ClassicPictures load_classic_pictures(const SearchPath& files, bool enhance,

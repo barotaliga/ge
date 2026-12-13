@@ -176,7 +176,7 @@ void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUnifo
   }
   if (views.up.on) {
     float vp[16], inv[16];
-    up_matrices(kUpFov, 0.05, vp, inv);
+    up_matrices(kUpFov, r::kWaterUpNear, vp, inv);
     const auto top = static_cast<float>(up_level > -1e299 ? up_level : level);
     const float plane[4] = {0, 1, 0, -top};
     // From the surface straight over the eye, so the rays the surface bends out start about where
@@ -317,8 +317,9 @@ r::WaterViews water_views(const BspViews& views) {
   w.mirror_depth = views.mirror.depth_view;
   w.has_up = views.up.on;
   w.up = views.up.colour_view;
+  w.up_depth = views.up.depth_view;
   float inv[16];
-  up_matrices(kUpFov, 0.05, w.up_view_proj, inv);
+  up_matrices(kUpFov, r::kWaterUpNear, w.up_view_proj, inv);
   // The water reads it relative to the level straight over the eye: moved by the shift, the
   // translation column gains the x and z columns times it.
   for (int k = 0; k < 4; ++k)

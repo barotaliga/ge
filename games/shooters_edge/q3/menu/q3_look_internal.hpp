@@ -58,7 +58,7 @@ constexpr float kTrack = 96, kTravel = 72;  // a slider's track and its knob's w
 constexpr float kLamp = 16;                 // a switch's lamp, square
 constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
 constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
-constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
+constexpr ui::Rect kArenaFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
 // DIFFICULTY's: FIGHT as the packs' picture across from BACK, the skill's mark under the column.
 constexpr ui::Rect kSkillFight{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
 // A question asked first: the frame cut round it, the question, YES/NO on one line, the warning
@@ -95,6 +95,7 @@ constexpr std::string_view kPictures[] = {"frame2_l",
                                           "back_0",
                                           "back_1",
                                           "cut_frame",
+                                          "addbotframe",
                                           "switch_on",
                                           "switch_off",
                                           "slider2",

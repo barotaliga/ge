@@ -543,5 +543,6 @@ std::string_view q3_cgame_name(const Q3Cgame& cg, Q3CgameName kind, int32_t hand
 }
 
 const Q3ScreenModule* q3_cgame_module(const Q3Cgame& cg) { return cg.vm.get(); }
+Q3ScreenModule* q3_cgame_module(Q3Cgame& cg) { return cg.vm.get(); }
 
 }  // namespace shooters_edge::client

@@ -83,3 +83,18 @@ TEST(vmprofile_starts_then_prints_each_functions_share) {
   const auto cut = q3_vm_profile("qagame", &m, 1);
   CHECK(cut.size() == 3 && cut.back().find("other functions") != std::string::npos);
 }
+
+TEST(the_windows_vminfo_and_vmprofile_read_its_hosted_modules) {
+  const auto ours = q3_window_vm_info(nullptr, nullptr);
+  CHECK(has(ours, "cgame: our own HUD, built in") && has(ours, "ui: our own menus, built in"));
+  CHECK(has(ours, "qagame: runs on the server"));
+  CHECK(has(q3_window_vm_profile("", nullptr, nullptr), "no module to profile"));
+  CHECK(has(q3_window_vm_profile("qagame", nullptr, nullptr), "vmprofile [cgame|ui]"));
+  Q3ModuleCore ui = sample("");
+  const auto info = q3_window_vm_info(nullptr, &ui);
+  CHECK(has(info, "ui: the mod's own, interpreted") && !has(info, "Game modules:"));
+  // None named: the menus, the only module hosted; the first word starts, the next prints.
+  CHECK(has(q3_window_vm_profile("", nullptr, &ui), "Profiling ui"));
+  CHECK(gp::qvm_call(ui.vm, gp::kQvmSampleFib, 10) == 55);
+  CHECK(has(q3_window_vm_profile("ui", nullptr, &ui), "ui's time by function"));
+}

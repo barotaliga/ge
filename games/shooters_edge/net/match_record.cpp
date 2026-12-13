@@ -93,7 +93,9 @@ client::MatchSignals match_signals(const Remote& r) {
 // The joined server's recording as the match uses it.
 client::MatchCalls match_calls(Remote& r) {
   client::MatchCalls k;
-  k.extension = r.joined != nullptr ? r.joined->record_ext : "qwd";  // Quake II's .dm2
+  // The joined game's (Quake II's .dm2), else the home game's.
+  const NetModule* game = r.joined != nullptr ? r.joined : home_net_module();
+  k.extension = game != nullptr ? game->record_ext : "";
   k.taken = client::recording_extensions({"qwd", "qwz", "mvd", "dm2", "dm_68"});
   k.open = [&r](const fs::path& file, std::string& error) {
     return remote_record_open(r, file, error);
@@ -130,7 +132,7 @@ client::MatchFacts facts_of(const Remote& r) { return match_facts(r); }
 void close_file(Remote& r) {
   if (r.file.path.empty()) return;
   remote_record_flush(r);
-  if (r.file.module != nullptr) {  // a module's recording's end (Quake II's: a block of length -1)
+  if (r.file.module != nullptr) {  // the game.s recording.s end (Quake II.s: a block of length -1)
     const std::vector<uint8_t> tail = r.file.module->record_tail();
     if (!tail.empty()) put(r.file, tail.data(), tail.size());
   }

@@ -43,9 +43,16 @@ void add_q3_target_commands(ge::console::Console& c, const Q3HudMemory& memory);
 // bot away through the server this machine started (`hostline clientkick <slot>`), `teamorder <who>
 // <order>` says an order in team chat as the bots understand it.
 void add_q3_roster_commands(ge::console::Console& c);
+// vminfo and vmprofile over the modules the window hosts (q3_vm_window.cpp); `screen` the game's
+// screen whose mod client game they read (null: none).
+void add_q3_vm_words(ge::console::Console& c, Q3GameScreen* screen);
 
 // The effect switches on `v`, bound to `on` (shooters_edge/classic/app/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
+// The renderer's settings over the map's picture (q3_cvars_map.cpp): r_znear, r_novis, r_nocull,
+// r_lockpvs, r_drawworld, r_nocurves, r_showcluster, r_inGameVideo, the light's overbright bits
+// and r_lodCurveError.
+void add_q3_map_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 
 // The view's motion as the player sets it (`cg_runpitch`, `cg_runroll`, `cg_bobup`, `cg_bobpitch`,
 // `cg_bobroll`; q3/defs/q3_view.hpp), bound on `v` by `add_q3_view_cvars` with the reader's

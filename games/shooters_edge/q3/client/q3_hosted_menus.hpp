@@ -12,10 +12,14 @@
 #pragma once
 
 #include "shooters_edge/menu/hosted_menus.hpp"
+#include "shooters_edge/q3/server/q3_module_core.hpp"
 
 namespace shooters_edge::client {
 
 // The hooks; `start` gives null when the mod has no menus of its own.
 const menu::HostedMenus& q3_hosted_menus();
+
+// The mod's menu module while one runs (for vminfo and vmprofile), else null.
+server::Q3ModuleCore* q3_hosted_menus_core();
 
 }  // namespace shooters_edge::client

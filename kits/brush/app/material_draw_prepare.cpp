@@ -34,6 +34,11 @@ struct Pass {
 SceneSight sight_of(const Pass& pass, const MaterialView& view) {
   SceneSight sight;
   sight.seen = pass.seen;
+  sight.no_patches = view.no_curves;
+  if (view.no_cull) {
+    if (pass.frame != 0) std::copy_n(pass.keep, 4, sight.planes[sight.plane_count++]);
+    return sight;
+  }
   constexpr float kHalfDegree = 3.14159265358979323846f / 360.0f;
   const float half[2] = {view.fov_x * kHalfDegree, view.fov_y * kHalfDegree};
   const float* side[2] = {pass.eye.left, pass.eye.up};
@@ -288,6 +293,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     // Room for everything the run can stage, or the frame stops here.
     if (d.staged.size() + records_of(sm, d.over) > d.record_room) break;
     const ScenePlace* place = item.placed >= 0 ? &d.places[size_t(item.placed)] : nullptr;
+    if (place == nullptr && view.no_world) continue;  // the world's own runs and its sky
     const auto keep = [&](StageRecord record) {
       place_record(eye, place, &record);
       d.staged.push_back(record);
@@ -420,7 +426,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
                                           axes.forward[2] * axis[2];
       }
       const auto mark = uint32_t(d.own_index_staged.size());
-      const SceneSight* within = place == nullptr && !view.whole ? &sight : nullptr;
+      // A brush model's run is held to nothing but the curves' switch.
+      SceneSight bare;
+      bare.no_patches = view.no_curves;
+      const SceneSight* within =
+          place == nullptr && !view.whole ? &sight : (view.no_curves ? &bare : nullptr);
       const RunDrawn drawn =
           run_drawn(scene, run, within, at, ahead, &d.own_index_staged, &d.faces_hidden, d.over);
       if (drawn == RunDrawn::none) {
@@ -484,7 +494,7 @@ namespace detail::material_draw {
 std::span<const uint8_t> sight_of_map(const MaterialView& view, const float at[3],
                                       std::vector<uint8_t>* marks) {
   marks->clear();
-  if (view.sight != nullptr && !view.whole) {
+  if (view.sight != nullptr && !view.whole && !view.no_vis) {
     potentially_visible(*view.sight, leaf_at(*view.sight, at), marks, view.areas);
   }
   return *marks;
@@ -495,7 +505,8 @@ std::span<const uint8_t> sight_of_map(const MaterialView& view, const float at[3
 bool material_portal(MaterialDraw& d, const MaterialView& view, PortalView* out) {
   const MaterialScene& scene = *d.scene;
   const SceneEye eye = eye_of(view);
-  const std::span<const uint8_t> seen = sight_of_map(view, eye.at, &d.seen[0]);
+  const std::span<const uint8_t> seen =
+      sight_of_map(view, view.sight_at != nullptr ? view.sight_at : eye.at, &d.seen[0]);
   if (scene.portals.empty()) return false;
   float rows[4][4];
   eye_clip_rows(eye, view, far_from(scene, eye.at), rows);

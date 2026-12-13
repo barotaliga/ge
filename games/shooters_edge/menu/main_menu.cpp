@@ -229,6 +229,19 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
         continue;  // the pack is not installed
       page.items.push_back(item_of(e));
     }
+    // One game's own build: its root stays the game's own, and the folder is found or moved from
+    // the end of OPTIONS (above its BACK) on the same page SELECT GAME opens (it lists that game
+    // alone).
+    if (!select_game && id == "options")
+      for (const Entry& e : table.entries)
+        if (e.page == "main" && e.id == "games") {
+          Entry folder = e;
+          folder.page = id;
+          folder.text = "GAME FOLDER";
+          folder.hint = "Find the game's folder on this computer, or pick another.";
+          const bool back = !page.items.empty() && page.items.back().kind == ItemKind::back;
+          page.items.insert(page.items.end() - (back ? 1 : 0), item_of(folder));
+        }
   }
   {
     // One page, or one a tab in the order the tabs first come, each led by every tab's row.
