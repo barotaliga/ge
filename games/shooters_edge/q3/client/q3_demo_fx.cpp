@@ -32,6 +32,19 @@ bool q3_shared_shot(int32_t weapon) {
          weapon == gc::kQ3ProxLauncher;
 }
 
+std::span<const std::string_view> q3_hand_fires() {
+  // The base game's guns, then Team Arena's (nailgun, proximity launcher, chain gun).
+  static constexpr std::string_view kFires[gc::kQ3TeamArenaWeaponCount] = {
+      "", "", "v_machn", "v_shotg", "v_launch", "v_rocket", "",
+      "", "", "",        "",        "v_nail",   "v_launch", "v_chain"};
+  return kFires;
+}
+
+bool q3_shared_muzzle(int32_t weapon) {
+  return weapon >= 0 && weapon < gc::kQ3TeamArenaWeaponCount &&
+         !q3_hand_fires()[size_t(weapon)].empty();
+}
+
 void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
   for (const Q3SceneShot& shot : scene.shots) {
     if (shot.hook || !q3_shared_shot(shot.weapon)) continue;

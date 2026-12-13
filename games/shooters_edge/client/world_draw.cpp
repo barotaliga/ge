@@ -451,6 +451,10 @@ bool world_wants_figures(const WorldDraw& f) {
   return f.materials && materials_stood_in(*f.materials);
 }
 
+ThingsMuzzle world_own_muzzle(const WorldDraw* w) {
+  return w != nullptr && w->materials ? materials_own_muzzle(*w->materials) : ThingsMuzzle{};
+}
+
 void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
                 const shooters_edge::view::HandFrame* held, double dt,
                 const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {

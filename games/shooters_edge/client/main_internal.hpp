@@ -338,6 +338,7 @@ struct MainLate {
   std::vector<ge::viewmodel::HeldModel> weapons;
   std::vector<std::string> model_dirs;
   HeldFire held_fire;
+  OwnHandFire own_hand;  // the fire on a gun the game draws itself (Quake III's)
   bool world_current = false;  // the world is the server's map's (not the last map's)
   HeldState in_hand;
   ServerRemix told;  // a server's or a demo's remix, not the player's own (remix.hpp)

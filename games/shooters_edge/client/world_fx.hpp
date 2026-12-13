@@ -74,6 +74,7 @@
 #include <vector>
 
 #include "brush/light_probe.hpp"
+#include "camera/pose.hpp"
 #include "camera/subject.hpp"
 #include "core/prng.hpp"
 #include "detail/decals.hpp"
@@ -825,6 +826,10 @@ struct FxModule {
   // the client modules' flash_ejection.
   const Ejection* (*flash_case)(int flash, bool monster) = nullptr;
   bool shots_enhanced_only = false;
+  // The muzzle fire of the gun it draws in the viewer's own hands, by its weapon number, as the
+  // classic table names a gun (classic_fire_of; "": none): its things hand that gun's muzzle over
+  // (WorldThings::own_muzzle) and own_muzzle_fx burns the fire on it. Empty: no gun of its own.
+  std::span<const std::string_view> own_hand_fires = {};
   // Its things in a map drawn by its materials (world_things.hpp): the figures, items, shots
   // and lights of its own frame as the classic picture's meshes, read with the world when it is
   // the game loaded. Null, or a null answer: nothing of its to draw there.
@@ -904,6 +909,27 @@ bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string
 // its coil where the muzzle was when they were first drawn, so the gun's recoil
 // does not carry the line's start away with it.
 void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, FxFrame& out);
+
+// The fire on the muzzle of a gun the game draws itself in the viewer's hands (a game's
+// FxModule::own_hand_fires), the last muzzle it drew kept for the fire still burning.
+struct OwnHandFire {
+  const FxModule* game = nullptr;  // whose looks `fire` holds
+  HeldFire fire;
+  int32_t last_shot = 0;
+  // The muzzle in the frame of the eye it was drawn for (+x right, +y up, +z ahead, m), carried to
+  // each frame's eye as the gun is; and the eye the game's things last drew with.
+  float at[3] = {0, 0, 0}, dir[3] = {0, 0, 1}, up[3] = {0, 1, 0};
+  ge::camera::Pose drew_with;
+  bool drawn = false;
+};
+struct ThingsMuzzle;
+// A shot new to the gun's muzzle this frame starts its fire there (`on` false, r_muzzleflash_smoke
+// 0: none), and every fire still burning rides the muzzle, staged into `out` at `now_s`. A game
+// with no gun of its own throws nothing.
+// `view` is the frame's eye, the one this frame's world is drawn with: the muzzle the things drew
+// a frame ago is carried from that frame's eye to this one, as the gun is.
+void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
+                   const ge::render::FrameView& view, bool on, FxFrame& out);
 
 // The guns' spent cases this frame (shells.hpp), from step_fx: the shooters' new shots, the pool
 // stepped, the cases placed in `out.models` and their landings in `out.sounds`.

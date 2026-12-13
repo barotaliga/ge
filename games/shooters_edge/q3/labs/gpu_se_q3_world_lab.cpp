@@ -1101,11 +1101,11 @@ void run(gl::Lab& lab) {
     cl::add_q3_fx_cvars(said.cvars(), picture.q3fx);
     cl::add_q3_map_cvars(said.cvars(), picture.q3fx);
     said.execute(lab.arg("fx"));
-    // The game's own rockets, blasts, hits, blood and cases: this lab runs no shared effects loop
-    // to draw the enhanced ones (r_trails, r_explosions, r_hits, r_blood, r_shells) in their
-    // place, whatever the console above set.
+    // The game's own rockets, blasts, hits, blood, cases and muzzle flash: this lab runs no shared
+    // effects loop to draw the enhanced ones (r_trails, r_explosions, r_hits, r_blood, r_shells,
+    // r_muzzleflash_smoke) in their place, whatever the console above set.
     picture.ce.trails = picture.ce.explosions = picture.ce.hits = picture.ce.blood =
-        picture.ce.shells = false;
+        picture.ce.shells = picture.ce.muzzles = false;
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;

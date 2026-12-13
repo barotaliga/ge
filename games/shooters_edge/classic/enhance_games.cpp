@@ -38,7 +38,7 @@ constexpr GameReach kReach[] = {
     {"r_skies", "WWUW", "q2: not checked yet"},
     {"r_flames", "WWUM", "q2: not checked yet; q3: its flames are shader stages (M107f)"},
     {"r_bonfires", "WWUM", "q2: not checked yet; q3: its flames are shader stages (M107f)"},
-    {"r_muzzleflash_smoke", "WWUM", "q2: not checked yet; q3: no effects of ours (M107f)"},
+    {"r_muzzleflash_smoke", "WWUW", "q2: not checked yet"},
     {"r_explosions", "WWUW", "q2: read by its own effects, not checked yet"},
     {"r_trails", "WWUW", "q2: not checked yet"},
     {"r_hits", "WWUW", "q2: read by its own effects, not checked yet"},
