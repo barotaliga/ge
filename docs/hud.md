@@ -318,6 +318,30 @@ same edit made by typing `hud_map_x 0.1` gives the same pixels. The edit mode is
 over the input layer's pointer, touch and pad events. A game only supplies a stand-in snapshot,
 so that every element is visible while it is being edited.
 
+## The scoreboard model
+
+A match's board is drawn by each game in its own look, but what it lists is the same for every
+game with players and scores, so the model is the engine's (`engine/hud/scoreboard.hpp`,
+`ge::hud::Scoreboard`, M106h3). The game fills one `ScoreRow` per player in its server's slot
+order (name, score, ping, loss, minutes, team, spectator, local) and asks the model:
+
+- **`order_rows`**: the rows' positions as the board lists them. Highest score first, equal
+  scores in slot order. A spectator ranks as -999 (`kSpectatorRank`): after everyone above it,
+  beside a player who scored exactly -999, before anyone below.
+- **`sum_teams`**: one `TeamSummary` per team (its key, score total, player count, lowest, mean
+  and highest ping, the local mark). A row counts when it is not a spectator and has a name and a
+  team. A team is known by the first 16 bytes of its team text, compared exactly. The mean is
+  whole-number division; low and mean start at 999, high at 0. Teams are listed where their first
+  counted row is, then a pass puts each place in turn against every later team and trades on a
+  strictly higher total. That is not a stable sort: a trade can carry an equal team past another,
+  and boards depend on exactly that order.
+- **`local_team`**: the key of the local row's team, none when that row spectates or there is no
+  local row. Every team with that key is marked, whether or not the local row counted.
+
+The board keeps one fact across frames: `compact()`, set by `overflowed()` when the game finds the
+rows ran past their space, and never cleared. What a score is called, which columns a genre shows,
+the players' colours and every drawing of the board stay with the genre and the game.
+
 ## How it is held
 
 - **Layout tests.** For each layout (the game's table, and cfgs that move, hide and scale
