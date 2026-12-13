@@ -738,6 +738,7 @@ TEST(a_shot_throws_shells_that_lie_for_the_players_time) {
 TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
   Stage stage;
   stage.walled = true;
+  stage.picture.blood_gibs = 0;  // the burst's own blood (r_blood_gibs) counted apart
   CHECK(stage.open());
   const Vec3f from{256, 192, 60};
   sc::Q3Scene scene = at_time(5000);
@@ -800,6 +801,7 @@ TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
   // A clock that ran back drops what was in flight.
   Stage back;
   back.walled = true;
+  back.picture.blood_gibs = 0;
   CHECK(back.open());
   sc::Q3Scene again = at_time(5000);
   again.effects.push_back({.kind = sc::Q3EffectKind::gibs, .fresh = true, .at = from});
@@ -811,6 +813,7 @@ TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
 TEST(a_fresh_effect_listed_in_several_pictures_begins_once) {
   Stage stage;
   stage.walled = true;
+  stage.picture.blood_gibs = 0;  // the burst's own blood (r_blood_gibs) counted apart
   CHECK(stage.open());
   // A snapshot at 5000 brought a body burst apart, a score and a shotgun's shot. Pictures are
   // drawn from it at three moments, the first of them before the snapshot's own time, and each

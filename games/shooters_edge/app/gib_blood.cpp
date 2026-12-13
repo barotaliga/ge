@@ -98,10 +98,11 @@ void gib_drops(const GibBurst& b, uint32_t seed, const GibWorld& world, std::vec
     d.diameter_m = lm::cbrt(6 * d.volume_ml * 1e-6 / ge::core::kPi);
     double way[3];
     unit(r, way);
-    double speed;
+    double speed, carry = kCarryShare;
     if (i++ < gush) {  // gushing: slow, mostly down
       way[1] = -std::fabs(way[1]) * 1.5 - 0.5;
       speed = rnd(r, kGushLo, kGushHi);
+      carry = kGushCarry;
     } else {  // flung: the smaller the faster, a third more up than down
       if (way[1] < 0) way[1] *= 0.66;
       speed = rnd(r, kFlingLo, kFlingLo + (kFlingHi - kFlingLo) * (0.4 + 0.6 * small));
@@ -110,11 +111,12 @@ void gib_drops(const GibBurst& b, uint32_t seed, const GibWorld& world, std::vec
     for (int k = 0; k < 3; ++k) {
       way[k] /= wl;
       d.from[k] = b.at[k] + way[k] * kBodyMidUp * rnd(r, 0.2, 1.0);
-      d.v[k] = way[k] * speed + kCarryShare * b.carry[k];
+      d.v[k] = way[k] * speed + carry * b.carry[k];
     }
     // Its flight, step by step, the line of each step traced.
     double was[3] = {d.from[0], d.from[1], d.from[2]};
-    for (double s = 0; s < kFlyS; s += kStepS) {
+    for (int step = 0; step * kStepS < kFlyS; ++step) {
+      const double s = step * kStepS;
       double next[3];
       fly(d.from, d.v, s + kStepS, next, nullptr);
       GibStrike hit;
