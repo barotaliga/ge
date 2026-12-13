@@ -340,11 +340,10 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
           }
           now.moving = false;
         }
-        if (s.gib_held.contains(m.entity)) {
-          // stuck to a wall: its trail is the smear it leaves there
-        } else if (far < kBleedJumpM && own.piece_trail(s, m, from, to, now.count, out)) {
-          // the game's own piece: its own reds, thinning as it flies
-        } else if (far < kBleedJumpM) {
+        // A piece stuck to a wall trails nothing: its smear is the trail. The game's own
+        // piece trails its own reds, thinning as it flies.
+        const bool held = s.gib_held.contains(m.entity);
+        if (!held && far < kBleedJumpM && !own.piece_trail(s, m, from, to, now.count, out)) {
           now.carry = fx::blood_trail(
               from, to, (flags & fx::kTrailGib) != 0 ? fx::kBloodStep : fx::kThinBloodStep,
               now.carry, s.seed++, s.palette, &out.births);
