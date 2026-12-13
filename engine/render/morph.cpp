@@ -17,6 +17,7 @@
 
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
+#include "core/size.hpp"
 #include "render/morph.wgsl.hpp"
 
 namespace ge::render {
@@ -364,9 +365,9 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
     return b;
   };
   morph.models = upload("morph.models", table.data(), table.size() * sizeof(GpuModel));
-  morph.vertices = upload("morph.vertices", vertices.data(), vertex_bytes);
+  morph.vertices = upload("morph.vertices", vertices.data(), core::to_size(vertex_bytes));
   morph.uvs = upload("morph.uvs", uvs.data(), uvs.size() * sizeof(float));
-  morph.indices = upload("morph.indices", indices.data(), index_bytes);
+  morph.indices = upload("morph.indices", indices.data(), core::to_size(index_bytes));
   morph.ramps = upload("morph.ramps", ramp4.data(), ramp4.size() * sizeof(float));
   morph.draws = make_buffer(device, "morph.draws", kMaxMorphDraws * sizeof(GpuDraw), BU::Storage);
   morph.atlas = make_texture(device, "morph.atlas", kMorphAtlasSize, atlas_h, 1,

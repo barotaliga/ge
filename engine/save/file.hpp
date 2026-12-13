@@ -33,6 +33,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/size.hpp"
 #include "save/io.hpp"
 
 namespace ge::save {
@@ -163,13 +164,13 @@ class FileReader {
   bool get(uint32_t tag, uint32_t instance, uint16_t known, T& v) {
     const ChunkInfo* c = find(tag, instance);
     if (!usable(c, tag, instance, known)) return false;
-    Reader r(bytes_.data() + c->offset, c->raw, c->version);
+    Reader r(bytes_.data() + c->offset, core::to_size(c->raw), c->version);
     r(v);
     return finished(*c, r);
   }
   // A Reader over chunk `c`'s bytes, for a describe that walks one chunk by hand.
   Reader reader(const ChunkInfo& c) const {
-    return Reader(bytes_.data() + c.offset, c.raw, c.version);
+    return Reader(bytes_.data() + c.offset, core::to_size(c.raw), c.version);
   }
   const std::string& problem() const { return problem_; }
 

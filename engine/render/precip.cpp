@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "core/prng.hpp"
+#include "core/size.hpp"
 #include "render/precip.wgsl.hpp"
 #include "render/precip_sim.wgsl.hpp"
 
@@ -302,9 +303,11 @@ std::vector<float> read_particles(gpu::Device& device, const Precip& sf) {
   encoder.CopyBufferToBuffer(sf.particles, 0, rb, 0, bytes);
   wgpu::CommandBuffer commands = encoder.Finish();
   device.queue.Submit(1, &commands);
-  gpu::wait(device, rb.MapAsync(wgpu::MapMode::Read, 0, bytes, wgpu::CallbackMode::WaitAnyOnly,
+  gpu::wait(device, rb.MapAsync(wgpu::MapMode::Read, 0, core::to_size(bytes),
+                                wgpu::CallbackMode::WaitAnyOnly,
                                 [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
-  if (const void* p = rb.GetConstMappedRange(0, bytes)) std::memcpy(out.data(), p, bytes);
+  if (const void* p = rb.GetConstMappedRange(0, core::to_size(bytes)))
+    std::memcpy(out.data(), p, core::to_size(bytes));
   rb.Unmap();
   return out;
 }

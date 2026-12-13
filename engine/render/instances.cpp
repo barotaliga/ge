@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "core/output.hpp"
+#include "core/size.hpp"
 #include "render/instances.wgsl.hpp"
 #include "render/instances_cull.wgsl.hpp"
 #include "render/shadows.hpp"
@@ -578,7 +579,7 @@ void set_family_surfaces(gpu::Device& device, InstanceFamily& f,
   std::vector<float> mats;
   pack_surfaces(surfaces, mats);
   const uint64_t bytes = std::min<uint64_t>(mats.size() * 4, f.materials.GetSize());
-  if (bytes > 0) device.queue.WriteBuffer(f.materials, 0, mats.data(), bytes);
+  if (bytes > 0) device.queue.WriteBuffer(f.materials, 0, mats.data(), core::to_size(bytes));
 }
 
 void cut_family(InstanceFamily& f) {

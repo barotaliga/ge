@@ -10,6 +10,8 @@
 #include <limits>
 #include <string>
 
+#include "core/size.hpp"
+
 namespace ge::gpu {
 
 bool PassTimer::init(Device& device, std::string_view label, uint32_t passes) {
@@ -73,7 +75,8 @@ void PassTimer::request(Device&) {
   if (!active() || readings_->pending) return;
   readings_->pending = true;
   future_ = readback_.MapAsync(
-      wgpu::MapMode::Read, 0, readback_.GetSize(), wgpu::CallbackMode::AllowProcessEvents,
+      wgpu::MapMode::Read, 0, core::to_size(readback_.GetSize()),
+      wgpu::CallbackMode::AllowProcessEvents,
       [r = readings_, buffer = readback_](wgpu::MapAsyncStatus status, wgpu::StringView) {
         if (status == wgpu::MapAsyncStatus::Success) {
           const auto* t = static_cast<const uint64_t*>(buffer.GetConstMappedRange());

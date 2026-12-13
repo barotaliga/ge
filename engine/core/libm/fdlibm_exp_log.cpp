@@ -138,8 +138,15 @@ double exp(double x) {
       else
         return (xsb == 0) ? x : 0.0; /* exp(+-inf)={inf,0} */
     }
-    if (x > o_threshold) return huge * huge;         /* overflow */
-    if (x < u_threshold) return twom1000 * twom1000; /* underflow */
+    // Each volatile read once: the same product, without two unsequenced reads of one volatile.
+    if (x > o_threshold) {
+      const double h = huge;
+      return h * h; /* overflow */
+    }
+    if (x < u_threshold) {
+      const double tw = twom1000;
+      return tw * tw; /* underflow */
+    }
   }
 
   /* argument reduction */
@@ -623,7 +630,10 @@ double expm1(double x) {
         else
           return (xsb == 0) ? x : -1.0; /* exp(+-inf)={inf,-1} */
       }
-      if (x > o_threshold) return huge * huge; /* overflow */
+      if (x > o_threshold) {
+        const double h = huge;  // the volatile read once
+        return h * h;           /* overflow */
+      }
     }
     if (xsb != 0) {        /* x < -56*ln2, return -1.0 with inexact */
       if (x + tiny < 0.0)  /* raise inexact */
