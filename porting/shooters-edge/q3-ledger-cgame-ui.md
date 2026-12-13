@@ -272,9 +272,9 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.noammo | the weapon in hand ran dry | the player's best weapon with ammunition is taken in hand, highest first, never the gauntlet's turn first | done | a trigger pulled on an empty weapon moves to the highest weapon with rounds (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | ev.change-weapon | weapon changed | the change sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.fire-weapon | weapon fired | the weapon's shot sound (one of four for the machinegun), the quad's sound with it, the muzzle flash started, a shell thrown; the lightning gun sounds only on the first press | done | the shot's sounds and the quad's (`q3_event_cues`, games/shooters_edge/q3/client/q3_event_sounds.cpp), the flash (`q3_flash_shown`), a shell (`cg_brassTime`); a lightning gun already firing a frame ago is not heard again, only its arc hums (`Q3SoundAsk::held_beam`, q3_demo_play.cpp) |
-| ev.use-item.none | use with nothing held | "No item to use" centred, the use-nothing sound | done | the sound (`q3_event_sounds.cpp`) and the centred words (`games/shooters_edge/q3/client/q3_hud_feed.cpp`) |
-| ev.use-item.teleporter | personal teleporter used | "Use Personal Teleporter" centred; no sound of its own | done | the centred words (`games/shooters_edge/q3/client/q3_hud_feed.cpp`) |
-| ev.use-item.medkit | medkit used | "Use Medkit" centred, the medkit sound; the player's own medkit time noted | done | the sound and the centred words (`games/shooters_edge/q3/client/q3_hud_feed.cpp`) |
+| ev.use-item.none | use with nothing held | "No item to use" centred, the use-nothing sound | done | the sound (`q3_event_sounds.cpp`) and the centred words (`games/shooters_edge/q3/hud/q3_hud_feed.cpp`) |
+| ev.use-item.teleporter | personal teleporter used | "Use Personal Teleporter" centred; no sound of its own | done | the centred words (`games/shooters_edge/q3/hud/q3_hud_feed.cpp`) |
+| ev.use-item.medkit | medkit used | "Use Medkit" centred, the medkit sound; the player's own medkit time noted | done | the sound and the centred words (`games/shooters_edge/q3/hud/q3_hud_feed.cpp`) |
 | ev.player-teleport-in | a player arrives | the teleport-in sound, the teleport flash | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp`, `q3_effects.cpp`, `q3_effect_meshes.cpp` |
 | ev.player-teleport-out | a player leaves | the teleport-out sound, the teleport flash | done | as `ev.player-teleport-in` |
 | ev.item-pop | an item drops into the world | the respawn sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
@@ -321,7 +321,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.bar.ammo | the ammunition number | three big digits at the lower left for the weapon in hand; grey while it fires, red at none; none for the gauntlet | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.bar.ammo-figure | the ammunition's box | the box's model swaying beside the number (the weapon's icon when flat) | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_hud_figures.cpp` |
 | hud.bar.health | the health number | white above 100, flashing at 25 or less, red at none | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
-| hud.bar.head | the player's own head | looking about, snapping toward a blow | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_hud_feed.cpp` |
+| hud.bar.head | the player's own head | looking about, snapping toward a blow | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/hud/q3_hud_feed.cpp` |
 | hud.bar.flag | the flag carried | the flag's model beside the head | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.bar.armour | the armour number and figure | the number and the spinning armour (its icon when flat) | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.bar.team | the team's band | the team's colour a third solid behind the bar | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
@@ -330,8 +330,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.crosshairname | the name under the crosshair | the player aimed at, half solid, fading a second after | done | `games/shooters_edge/q3/client/q3_crosshair_name.cpp`, `q3/hud/q3_hud.cpp` (a figure hidden in fog is still named, `docs/goals/M65u.md`) |
 | hud.weaponselect | the weapon bar | the weapons owned in a row for 1.4 s after a change, the chosen framed and named, the empty ones crossed | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.holdable | the item held for use | its icon at the right edge, mid height | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
-| hud.reward | a reward's medals | up to ten medals in a row (one and a count from ten on) for three seconds, each reward waiting its turn with its call | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_hud_feed.cpp`, `q3_announcer.cpp` |
-| hud.teamchat | the team chat box | the last few team lines over the lower left, on the team's colour, for `cg_teamChatTime` | done | games/shooters_edge/q3/hud/q3_hud.cpp, q3/client/q3_hud_feed.cpp |
+| hud.reward | a reward's medals | up to ten medals in a row (one and a count from ten on) for three seconds, each reward waiting its turn with its call | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/hud/q3_hud_feed.cpp`, `q3_announcer.cpp` |
+| hud.teamchat | the team chat box | the last few team lines over the lower left, on the team's colour, for `cg_teamChatTime` | done | games/shooters_edge/q3/hud/q3_hud.cpp, q3/hud/q3_hud_feed.cpp |
 | hud.vote | the vote line | `VOTE(<seconds>):<what> yes:<n> no:<n>` at the upper left; a beep when a vote is called | done | `games/shooters_edge/q3/hud/q3_hud.cpp`; the beep `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | hud.teamvote | the team vote line | `TEAMVOTE(<seconds>):<what> yes:<n> no:<n>` under it | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp`, `q3/client/q3_game_screen.cpp` |
@@ -625,8 +625,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.frag.ffa | `You fragged <victim>` then `<place> place with <score>` | centred for the killer in a free for all | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_fragged_line`) |
 | msg.frag.team | `You fragged <victim>` | centred for the killer in a team game | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_fragged_line`) |
 | msg.place | `1st`, `2nd`, `3rd`, `<n>th`, with `Tied for ` before | the place's words (1st blue, 2nd red, 3rd yellow) | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` (`q3_place_words`) |
-| msg.use.none | `No item to use` | centred when use is pressed with nothing held | done | `games/shooters_edge/q3/client/q3_hud_feed.cpp` |
-| msg.use.item | `Use <item>` | centred when a held item is used | done | `games/shooters_edge/q3/client/q3_hud_feed.cpp`: the holdable's pickup name |
+| msg.use.none | `No item to use` | centred when use is pressed with nothing held | done | `games/shooters_edge/q3/hud/q3_hud_feed.cpp` |
+| msg.use.item | `Use <item>` | centred when a held item is used | done | `games/shooters_edge/q3/hud/q3_hud_feed.cpp`: the holdable's pickup name |
 | msg.fight | `FIGHT!` | centred in giant letters when a match restarts without a warm-up | done | `games/shooters_edge/q3/client/q3_game_screen.cpp`: at 120, letters 64 wide |
 | msg.unknown-command | `Unknown client game command: <word>` | a server command the client does not know | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | msg.viewpos | `(<x> <y> <z>) : <yaw>` | the `viewpos` command's answer | done | `games/shooters_edge/client/place_seen.cpp` (our own words for the same) |

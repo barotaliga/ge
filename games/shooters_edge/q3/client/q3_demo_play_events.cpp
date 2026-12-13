@@ -215,7 +215,7 @@ void warn(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) {
   constexpr int32_t kBeepsMs = 5000;
   const int32_t before = std::exchange(p.warned_at, time);
   const int32_t was = p.ammo_warning;
-  p.ammo_warning = q3_ammo_warning(me);
+  p.ammo_warning = hud::q3_ammo_warning(me);
   if (p.hosted || before < 0) return;  // the mod's client game warns for itself
   DemoSound sound;
   sound.entity = me.client;

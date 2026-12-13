@@ -4,7 +4,7 @@
 // ge:keywords q3 hud feed q3_hud_see q3_hud_fill q3_hud_names hud-memory low-ammo damage-side
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_feed_test.cpp
-#include "shooters_edge/q3/client/q3_hud_feed.hpp"
+#include "shooters_edge/q3/hud/q3_hud_feed.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +17,7 @@
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
 
-namespace shooters_edge::client {
+namespace shooters_edge::hud {
 
 namespace {
 
@@ -126,7 +126,7 @@ void rewards(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
     m.reward_queue[static_cast<size_t>(m.rewards_waiting++)] = {kind, now};
   }
   m.team = team;
-  const bool showing = m.reward >= 0 && time - m.reward_since < hud::kQ3RewardShownMs;
+  const bool showing = m.reward >= 0 && time - m.reward_since < kQ3RewardShownMs;
   if (showing || m.rewards_waiting == 0) return;
   m.reward = m.reward_queue[0].first;
   m.reward_count = m.reward_queue[0].second;
@@ -205,7 +205,7 @@ void q3_hud_centre(Q3HudMemory& m, std::string_view text, int time, int y, int c
 }
 
 void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines, int ms) {
-  const int room = std::min(lines, hud::kQ3TeamChatMost);
+  const int room = std::min(lines, kQ3TeamChatMost);
   if (room <= 0 || ms <= 0) {
     m.team_chat.clear();
     return;
@@ -227,7 +227,7 @@ void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines
       line += '^', line += colour;
       continue;
     }
-    if (letters == hud::kQ3TeamChatWidth) {
+    if (letters == kQ3TeamChatWidth) {
       if (space == std::string::npos) {
         close();
       } else {  // the words after the space go on, in the colour they were in
@@ -238,7 +238,7 @@ void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines
         close();
         colour = now;
         line += rest;
-        letters = hud::q3_hud_text_length(rest);
+        letters = q3_hud_text_length(rest);
       }
     }
     if (c == ' ') space = line.size(), space_colour = colour;
@@ -250,12 +250,12 @@ void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines
     m.team_chat.erase(m.team_chat.begin(), m.team_chat.end() - static_cast<std::ptrdiff_t>(room));
 }
 
-void q3_hud_names(hud::Q3HudInput& in) {
+void q3_hud_names(Q3HudInput& in) {
   const auto items = cl::q3_items(true);
   const auto row = [&](cl::Q3ItemKind kind, int tag) -> const cl::Q3Item& {
     return items[static_cast<size_t>(cl::q3_find_item(kind, tag, true))];  // row 0: all empty
   };
-  for (int w = 1; w < hud::kQ3HudSlots; ++w) {
+  for (int w = 1; w < kQ3HudSlots; ++w) {
     const auto at = static_cast<size_t>(w);
     const cl::Q3Item& gun = row(cl::kQ3ItemWeapon, w);
     const cl::Q3Item& rounds = row(cl::kQ3ItemAmmo, w);
@@ -263,7 +263,7 @@ void q3_hud_names(hud::Q3HudInput& in) {
     in.weapon_name[at] = gun.pickup_name;
     in.ammo_model[at] = rounds.models[0];
   }
-  for (int p = 1; p < hud::kQ3HudSlots; ++p)
+  for (int p = 1; p < kQ3HudSlots; ++p)
     in.power_icon[static_cast<size_t>(p)] = row(cl::kQ3ItemPowerup, p).icon;
   const int flags[4] = {0, cl::kQ3PowerRedFlag, cl::kQ3PowerBlueFlag, cl::kQ3PowerNeutralFlag};
   for (size_t f = 1; f < 4; ++f) {
@@ -299,7 +299,7 @@ int q3_hud_clock(Q3HudClock& c, int time, double t_s) {
   return c.shown;
 }
 
-void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hud::Q3HudInput& in) {
+void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, Q3HudInput& in) {
   const auto items = cl::q3_items(true);
   in.time = time;
   in.client = ps.client;
@@ -308,7 +308,7 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hu
   in.weapon = ps.weapon;
   in.weapon_bits = ps.stats[cl::kQ3StatWeapons];
   in.firing = ps.weapon_state == cl::kQ3WeaponFiring && ps.weapon_time > 100;
-  for (size_t i = 0; i < static_cast<size_t>(hud::kQ3HudSlots); ++i) {
+  for (size_t i = 0; i < static_cast<size_t>(kQ3HudSlots); ++i) {
     in.ammo[i] = ps.ammo[i];
     in.power_until[i] = ps.powerups[i];
   }
@@ -364,4 +364,4 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hu
   in.head_pitch = m.head_from[1] + (m.head_to[1] - m.head_from[1]) * part;
 }
 
-}  // namespace shooters_edge::client
+}  // namespace shooters_edge::hud

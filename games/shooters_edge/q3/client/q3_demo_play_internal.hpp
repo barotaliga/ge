@@ -30,7 +30,6 @@
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
-#include "shooters_edge/q3/client/q3_hud_feed.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -39,6 +38,7 @@
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
+#include "shooters_edge/q3/hud/q3_hud_feed.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::client {
@@ -102,8 +102,8 @@ struct Play final : DemoModuleState {
   int32_t stood_for = -1;
   Q3Announced announced;
   Q3CountDown count_down;
-  // The warnings' (`warn`): the watched player's ammunition (q3_ammo_warning) and the game time
-  // as of the last frame, -1 before one.
+  // The warnings' (`warn`): the watched player's ammunition (hud::q3_ammo_warning) and the game
+  // time as of the last frame, -1 before one.
   int32_t ammo_warning = 0;
   int32_t warned_at = -1;
   int32_t fights = 0;  // the match restarted in place without a warm-up: "FIGHT!" this many times
