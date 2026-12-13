@@ -228,7 +228,7 @@ struct Mover {
 // two bits, its face's number (from 1) above.
 @group(2) @binding(21) var<storage, read> soft_mips: array<u32>;
 // The software look's face numbers ("bsp.ids", fs_ids): the number of the face nearest at each
-// pixel, or a 1 x 1 blank.
+// pixel in r, where that face's run on the row starts in g (bsp_runs.wgsl), or a 1 x 1 blank.
 @group(2) @binding(22) var face_ids: texture_2d<f32>;
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
@@ -1013,10 +1013,7 @@ fn soft_knots(st: vec2f, q: f32, dsq: vec2f, dq: f32, at: vec2f, k: u32, face: u
   var count = span + 1;  // the pixels from x0 to the run's end, more than a span when it goes on
   let me = f32(face);
   if (size.x > 1 && all(p < size) && textureLoad(face_ids, p, 0).r == me) {
-    var first = p.x;
-    while (first > 0 && textureLoad(face_ids, vec2i(first - 1, p.y), 0).r == me) {
-      first--;
-    }
+    let first = i32(textureLoad(face_ids, p, 0).g);  // the run's first pixel (bsp_runs.wgsl)
     x0 = first + ((p.x - first) & ~(span - 1));
     var end = p.x + 1;
     while (end <= x0 + span && end < size.x && textureLoad(face_ids, vec2i(end, p.y), 0).r == me) {
