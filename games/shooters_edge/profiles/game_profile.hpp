@@ -112,12 +112,12 @@ struct GameProfile {
   // body carried, the help computer): NEW GAME and `coopgame` start them with `deathmatch` 0, and
   // the runner is kept from level to level, when no single-player program is found.
   bool rules_campaign = false;
-  // The recordings played in turn behind its main menu (client/main.cpp's `menu_attract` auto),
-  // by name as `playdemo` takes them; "" none (the title's night stays).
-  std::string_view attract;
   // With nothing loaded (no level, no server, no demo) its main menu stays up: closed, it opens
   // again at once (client/main_menu.cpp); the console opened then drops over it.
   bool menu_stays = false;
+  // The recordings played in turn behind its main menu (client/main.cpp's `menu_attract` auto),
+  // by name as `playdemo` takes them; "" none (the title's night stays).
+  std::string_view attract;
   // The sound played in place of one its packs lack, by name in the sound folder ("" none:
   // silence).
   std::string_view default_sound = {};
@@ -273,8 +273,8 @@ inline constexpr GameProfile kGameProfiles[] = {
      .episode_maps = {},
      .weapon_groups = {},
      .rules_campaign = false,
-     .attract = "",
      .menu_stays = true,
+     .attract = "",
      .default_sound = "feedback/hit.wav",
      .arena_rules = "",
      .palette_look = false,
