@@ -20,6 +20,7 @@ const FxModule q3_fx_module = [] {
   row.make_things = &make_q3_things;
   row.shots_enhanced_only = true;  // its rockets and blasts are its drawer's in the classic look
   row.flash_case = &q3_flash_case;
+  row.gibs_its_dead = true;  // its bodies gib by its own rules
   return row;
 }();
 

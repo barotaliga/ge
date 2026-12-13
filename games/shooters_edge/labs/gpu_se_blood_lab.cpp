@@ -21,6 +21,11 @@
 // blood a burst body throws (r_blood_gibs, client/world_fx_blood.cpp) on the wall, the ceiling and
 // the floor round him.
 //
+// `--corpse=1` kills him at the start: he falls limp (v_ragdoll) and every hit after is a shot into
+// a dead body, which bursts once the shots have done a body's worth of damage (v_ragdoll_gibs,
+// client/world_fx_corpses.cpp: its own pieces, flying by the blow that burst it); `--blast=S`
+// sets a rocket off on the floor before him at S s instead of the shots.
+//
 // Without `--game` (the smoke run) it is the CPU half alone: every blood kind of engine/detail's
 // decals, its colour, opacity, gloss and spread at ages through its life (deterministic).
 //
@@ -29,7 +34,7 @@
 // ge:keywords r_blood_reflect blood-pool blood-drip time-lapse wound exit-wound boot-print
 // ge:keywords blood-on-body by-weapon blood-cost decal-cost gpu-span
 // ge:keywords r_reflections_probe room-probe button-reflection reflection-off-screen
-// ge:keywords gib-blood r_blood_gibs burst gibs
+// ge:keywords gib-blood r_blood_gibs burst gibs corpse v_ragdoll_gibs shootable-corpse
 // ge:skill render shooter labs
 // ge:test tests/detail_decals_test.cpp
 #include <algorithm>
@@ -401,6 +406,23 @@ void run(gl::Lab& lab) {
   body.angles = {0, spot.wall_yaw + 180 + 28, 0};  // facing the side eye's way
   body.top = 4;
   body.bottom = 12;
+  // `--corpse=1`: he dies at the start, the first two frames of a death run, then lies limp.
+  const bool corpse = lab.arg_num("corpse") > 0;
+  int death_first = -1, death_second = -1;
+  if (corpse) {
+    const cl::WorldModels& wm = cl::world_models(*world);
+    if (body.modelindex > 0 && size_t(body.modelindex) < wm.kinds.size()) {
+      const std::vector<uint8_t>& steps = wm.kinds[size_t(body.modelindex)].death_step;
+      for (size_t f = 0; f + 1 < steps.size() && death_first < 0; ++f)
+        if (steps[f] == 1 && steps[f + 1] == 2) death_first = int(f), death_second = int(f + 1);
+    }
+    if (death_first < 0) {
+      lab.fail("se-blood: the player's model has no death run to fall limp from",
+               "Pass a --game whose player model has its death frames. Skill: shooter.");
+      return;
+    }
+    body.frame = death_first;
+  }
   // He is the first model (the walk below moves scene.models[0]); without him, no model is.
   const bool bleeding = body.modelindex > 0 && lab.arg("body") != "0";
   if (bleeding) scene.models.insert(scene.models.begin(), body);
@@ -487,6 +509,8 @@ void run(gl::Lab& lab) {
   // and head flung apart as the game throws them (sideways up to 200 units a second, up 200 to
   // 300, pushed on away from the blast), falling to the floor (r_blood_gibs paints their blood).
   const double burst_s = lab.arg_num("burst");
+  const double blast_s = corpse ? lab.arg_num("blast") : 0;
+  std::vector<sh::Vec3f> blasts;
   struct Piece {
     cl::Placed m;
     float v[3];
@@ -501,16 +525,24 @@ void run(gl::Lab& lab) {
   while (next < moments.size()) {
     t += kDt;
     // The fight: a hit every kHitEvery s, on the chest or the belly, one to three pellets.
-    if (t <= fight_s && t >= next_hit) {
+    if (t <= fight_s && t >= next_hit && fx_state.burst_hidden.empty()) {
       cl::Effect e;
       e.kind = cl::EffectKind::blood;
       e.code = 12;
       e.count = weapon == "pellet" ? ge::core::int_in(rng, 1, 3) : 1;
       e.at = {spot.body[0] + static_cast<float>(ge::core::range(rng, -6, 6)),
               spot.body[1] + static_cast<float>(ge::core::range(rng, -6, 6)),
-              spot.body[2] + static_cast<float>(ge::core::range(rng, -12, 14))};
+              spot.body[2] + static_cast<float>(corpse ? ge::core::range(rng, -20, -14)
+                                                       : ge::core::range(rng, -12, 14))};
       effects.push_back(e);
       next_hit += kHitEvery;
+    }
+    if (corpse && bleeding) scene.models[0].frame = t < 0.1 ? death_first : death_second;
+    if (blast_s > 0 && t >= blast_s && scene.explosions.empty()) {
+      // Between him and the wall, so his pieces fly out into the room.
+      blasts.push_back(
+          {spot.body[0] - face[0] * 24, spot.body[1] - face[1] * 24, spot.body[2] - 16});
+      scene.explosions = blasts;
     }
     if (burst_s > 0 && pieces.empty() && t >= burst_s) {
       if (bleeding) scene.models.erase(scene.models.begin());
@@ -576,6 +608,44 @@ void run(gl::Lab& lab) {
     if (t + kFlyS >= at) draw(spot.side);  // the spray in flight up to the picture
     if (t + 1e-9 < at) continue;
     const std::string when = fixed(at, 1) + " s";
+    if (corpse) {  // the burst's pieces: how many fly or lie, and how far from where he lay
+      int live = 0;
+      double far = 0;
+      const ge::camera::Vec3 lay = cl::engine_point({spot.body[0], spot.body[1], spot.body[2]});
+      for (const gd::Debris& d : fx_state.corpse_pool.pieces) {
+        if (d.serial == 0) continue;
+        live++;
+        far = std::max(far, std::hypot(d.at.x - lay.x, d.at.z - lay.z));
+      }
+      lab.metric("pieces@" + fixed(at, 1), live, "count", gl::Det::measured);
+      lab.metric("pieces.farthest@" + fixed(at, 1), far, "m", gl::Det::measured);
+      // The pieces' own picture: from the side eye, turned onto their middle wherever they flew.
+      if (live > 0) {
+        double mid[3] = {0, 0, 0};
+        for (const gd::Debris& d : fx_state.corpse_pool.pieces) {
+          if (d.serial == 0) continue;
+          mid[0] += d.at.x / live;
+          mid[1] += d.at.z / live;
+          mid[2] += d.at.y / live;
+        }
+        const float unit = static_cast<float>(ge::brush::kUnitM);
+        const float target[3] = {static_cast<float>(mid[0]) / unit,
+                                 static_cast<float>(mid[1]) / unit,
+                                 static_cast<float>(mid[2]) / unit};
+        const Eye e = eye_on(spot.side.at, target);
+        draw(e);
+        draw(e);
+        lab.shot(
+            {"pieces-" + std::to_string(next), "THE BURST'S PIECES AT " + when,
+             "A dead player shot on " + map_name + " until he burst (v_ragdoll_gibs), " + when +
+                 " after the first hit, from beside the line of fire turned onto "
+                 "where his pieces flew.",
+             "each piece its own size and turn, flung by the blow that burst him, blood "
+             "where each one struck",
+             inputs},
+            grab(), gl::Det::measured);
+      }
+    }
     const bool fighting = at <= fight_s;
     // `--at=button`: the pool before the button, level and tilted down from one place.
     for (int cam = 0; at_button && cam < 2; cam++) {
@@ -702,6 +772,11 @@ const gl::LabSpec kSpec{
         {"burst", "0",
          "with --game: s at which he bursts into pieces, their blood by r_blood_gibs (0: never; "
          "pass --fight=0 --walk=0 to see the burst's blood alone)"},
+        {"corpse", "0",
+         "with --game: 1 kills him at the start, so the hits are shots into his limp body, "
+         "which bursts by v_ragdoll_gibs"},
+        {"blast", "0",
+         "with --game --corpse=1: s at which a rocket goes off between him and the wall (0: none)"},
         {"width", "960", "with --game: the frame's width, px"},
         {"height", "540", "with --game: the frame's height, px"},
         {"time", "0",

@@ -329,6 +329,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.blood_life_s = picture.blood_time > 0 ? picture.blood_time : -1;
   s.blood_amount = std::clamp(picture.blood_amount, 0.0, 3.0);
   s.blood_gibs = std::clamp(picture.blood_gibs, 0.0, 2.0);
+  s.ragdoll_gibs = picture.ce.ragdolls && picture.ragdoll_gibs;
   s.respawns = picture.ce.respawns;
   s.shells = picture.ce.shells;
   return s;

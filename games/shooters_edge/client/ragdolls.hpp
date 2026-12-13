@@ -11,7 +11,9 @@
 // - THE BLOWS (`LimpBlow`): every round that drew blood and every explosion of the last second,
 // kept by
 //   the effects (world_fx.hpp). At its death a body takes those near it; while it lies, each new
-//   one near it, so a corpse shot again moves again.
+//   one near it, so a corpse shot again moves again. Under v_ragdoll_gibs a body whose blows since
+//   its death have done `RagdollWorld::burst_damage` bursts (`Ragdolls::bursts`): the effects
+//   throw its pieces (app/corpse_burst.hpp) and it is drawn no more.
 // - THE WORLD: the map's point hull (Quake's family) or its brushes (Quake II's and Quake III
 //   Arena's, with each game's mask), a ball the size of each bone swept through it; one that died
 //   on something that moves (a lift, a bridge: one of `RagdollWorld::movers` under its feet) lies
@@ -25,6 +27,7 @@
 // ge:summary Shooter's Edge's limp bodies at death (v_ragdoll): who falls, the blows, the drawing
 // ge:keywords ragdoll ragdolls v_ragdoll limp-body corpse death blow knockback spare-frames
 // ge:keywords ragdoll_shape_of death_steps ragdoll_pose limp-blow ragdoll_points limp-points q3
+// ge:keywords v_ragdoll_gibs ragdoll-burst corpse-burst burst_damage
 // ge:skill shooter morph
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #pragma once
@@ -59,6 +62,9 @@ struct LimpBlow {
   double reach = 0;           // m: a body further than this from `at` takes none
   double t = 0;               // when, the effects' clock
   bool blast = false;         // falls off with distance, pushes away and up
+  // The game's raw damage it does (app/corpse_burst.hpp): a round's own, a blast's at its heart
+  // (less further out), whatever the body's health; what a limp body takes toward bursting.
+  double damage = 0;
 };
 inline constexpr double kBlowKeepS = 1;  // how long the effects keep a blow
 // The classic games' gravity, units/s^2 (their sv_gravity's default), the bodies' own.
@@ -113,6 +119,10 @@ struct RagdollWorld {
   // map's hull and brushes hold none of them). Any other figure with no map under its feet (a
   // scrag in the air, a player mid-jump) falls.
   std::span<const LimpMover> movers;
+  // v_ragdoll_gibs: a limp body bursts into pieces once the blows after its death have done this
+  // much damage (app/corpse_burst.hpp's kCorpseBurstDamage); 0: never (a game whose rules gib
+  // their own dead).
+  double burst_damage = 0;
 };
 
 struct Ragdoll {
@@ -132,7 +142,22 @@ struct Ragdoll {
   bool ground = false;
   double ground_y = 0;
   uint64_t seen = 0;
+  double taken = 0;    // the damage of the blows since its death (v_ragdoll_gibs)
+  bool burst = false;  // burst into pieces: drawn no more
 };
+
+// A limp body burst into pieces this moment (v_ragdoll_gibs): its points as they were (world m,
+// x y z a point) and their ways (m/s), the blow that burst it (its damage, its way or its heart).
+struct RagdollBurst {
+  uint64_t serial = 0;  // counts up from 1, the effects' marker of what they have thrown
+  int entity = 0, modelindex = 0;
+  double t = 0, damage = 0;
+  double dir[3] = {0, 0, 1};
+  bool blast = false;
+  double centre[3] = {0, 0, 0};
+  std::vector<double> at, vel;
+};
+inline constexpr double kBurstKeepS = 1;  // how long a burst is kept for the effects to read
 
 // A figure's way while it lives, measured over a few frames: the speed its body starts with.
 struct FigureWay {
@@ -147,7 +172,9 @@ struct Ragdolls {
   std::unordered_map<int, FigureWay> ways;      // every figure of a kind that falls, by entity
   std::unordered_map<uint32_t, uint32_t> used;  // a morph model's slots taken, a bit each
   uint64_t frame = 0;
-  double t = 0, dt = 0;  // this frame's clock and the step from the last
+  double t = 0, dt = 0;              // this frame's clock and the step from the last
+  std::vector<RagdollBurst> bursts;  // the last kBurstKeepS's, oldest first
+  uint64_t burst_serial = 0;
   // Scratch.
   std::vector<ge::core::Vec3> verts, normals;
   std::vector<uint32_t> packed;
