@@ -15,8 +15,10 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <mutex>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "brush/map_fog.hpp"
 #include "console/words.hpp"
@@ -399,19 +401,54 @@ std::vector<float> palette_grade(std::span<const uint8_t> palette) {
   std::vector<float> table = gr::identity_grade();
   const size_t colours = palette.size() / 3;
   if (colours == 0) return table;
+  // The same palette makes the same table: the last one is kept for the next map's load.
+  static std::mutex kept_lock;
+  static std::vector<uint8_t> kept_palette;
+  static std::vector<float> kept_table;
+  {
+    const std::lock_guard hold(kept_lock);
+    if (std::ranges::equal(kept_palette, palette)) return kept_table;
+  }
+  std::vector<double> rgb(colours * 3);
+  for (size_t i = 0; i < rgb.size(); ++i) rgb[i] = double(palette[i]) / 255.0;
+  // The colours by red: a search walks out from the entry's red both ways and stops where the red
+  // alone is farther than the best (the sums only grow). It starts from the entry before's pick and
+  // keeps the first of equals, so the pick is the one a search of every colour makes.
+  std::vector<uint32_t> by_red(colours);
+  for (size_t c = 0; c < colours; ++c) by_red[c] = static_cast<uint32_t>(c);
+  std::ranges::stable_sort(by_red, {}, [&](uint32_t c) { return rgb[size_t(c) * 3]; });
+  std::vector<double> reds(colours);
+  for (size_t i = 0; i < colours; ++i) reds[i] = rgb[size_t(by_red[i]) * 3];
+  size_t pick = 0;
   for (size_t e = 0; e + 2 < table.size(); e += 3) {
-    double best = 1e30;
-    size_t pick = 0;
-    for (size_t c = 0; c < colours; ++c) {
-      double d = 0;
-      for (size_t k = 0; k < 3; ++k) {
-        const double x = double(table[e + k]) - double(palette[c * 3 + k]) / 255.0;
-        d += x * x;
-      }
-      if (d < best) best = d, pick = c;
+    const double at[3] = {double(table[e]), double(table[e + 1]), double(table[e + 2])};
+    const auto part = [&](size_t c, size_t k) {
+      const double x = at[k] - rgb[c * 3 + k];
+      return x * x;
+    };
+    double best = part(pick, 0) + part(pick, 1) + part(pick, 2);
+    const auto try_colour = [&](size_t c, double d) {
+      d += part(c, 1);
+      if (d > best) return;
+      d += part(c, 2);
+      if (d < best || (d == best && c < pick)) best = d, pick = c;
+    };
+    const size_t from = static_cast<size_t>(std::ranges::lower_bound(reds, at[0]) - reds.begin());
+    for (size_t i = from; i < colours; ++i) {
+      const double d = part(by_red[i], 0);
+      if (d > best) break;
+      try_colour(by_red[i], d);
+    }
+    for (size_t i = from; i-- > 0;) {
+      const double d = part(by_red[i], 0);
+      if (d > best) break;
+      try_colour(by_red[i], d);
     }
     for (size_t k = 0; k < 3; ++k) table[e + k] = float(palette[pick * 3 + k]) / 255.0f;
   }
+  const std::lock_guard hold(kept_lock);
+  kept_palette.assign(palette.begin(), palette.end());
+  kept_table = table;
   return table;
 }
 
