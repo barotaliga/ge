@@ -70,7 +70,7 @@ bool map_fetch_add(MapFetcher& f, std::string_view game, std::string_view text,
   g.dir = dir;
   if (g.repos.empty()) {
     error = "no map source in '" + std::string(text) +
-            "' reads; next: write web addresses the maps lie under (https://host/folder/)";
+            "' reads: write the web addresses the maps lie under (https://host/folder/)";
     return false;
   }
   f.games[std::string(game)] = std::move(g);

@@ -46,7 +46,7 @@ int64_t name_date(std::string_view s) {
   const int mo = number(date.substr(date.size() - 4, 2)), d = number(date.substr(date.size() - 2));
   const int h = number(time.substr(0, 2)), mi = number(time.substr(2));
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return 0;
-  return days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60;
+  return days_from_civil(y, mo, d) * 86400 + int64_t{h} * 3600 + int64_t{mi} * 60;
 }
 
 }  // namespace
