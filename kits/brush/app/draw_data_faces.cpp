@@ -75,20 +75,28 @@ void lay_frames(Loading& L) {
   const size_t n_tex = L.n_tex;
   const std::vector<const MapPicture*>& reflections = L.reflections;
   // ── The animated textures: each cycle's main frames together (anim.hpp) ──
+  // A cycle's block in `frames`: a head (its alternate cycle's first frame and count, 0 0 when it
+  // has none), then its main frames, then its alternate's; a vertex names its main frames.
   std::vector<uint32_t>& anim_of = L.anim_of;
   anim_of.assign(m.textures.size(), 0);
   {
+    const auto rect_of = [&](uint32_t t) {
+      const Placed& p = placed[size_t(t)];
+      return std::array<float, 4>{float(p.x), float(p.y), float(p.w), float(p.h)};
+    };
     for (const TextureSet& set : anims.sets) {
-      // A cycle of two frames or more; an alternate cycle alone (its frames stand in for the
-      // main ones) and a random set are drawn still.
-      if (set.random || set.frames.size() < 2 || anims.is_alt[set.frames[0]]) continue;
+      // A cycle of two frames or more, or one with an alternate cycle (a button's lit and spent
+      // looks); an alternate cycle alone (its frames stand in for the main ones) and a random set
+      // are drawn still.
+      if (set.random || anims.is_alt[set.frames[0]]) continue;
+      if (set.frames.size() < 2 && set.alt.empty()) continue;
       const std::vector<uint32_t>& frames = set.frames;
       const auto count = uint32_t(std::min<size_t>(frames.size(), 127));  // seven bits a count
-      const uint32_t first = uint32_t(s.frames.size());
-      for (uint32_t k = 0; k < count; ++k) {
-        const Placed& p = placed[size_t(frames[k])];
-        s.frames.push_back({float(p.x), float(p.y), float(p.w), float(p.h)});
-      }
+      const auto alts = uint32_t(std::min<size_t>(set.alt.size(), 127));
+      const auto first = uint32_t(s.frames.size()) + 1;
+      s.frames.push_back({alts > 0 ? float(first + count) : 0.0f, float(alts), 0, 0});
+      for (uint32_t k = 0; k < count; ++k) s.frames.push_back(rect_of(frames[k]));
+      for (uint32_t k = 0; k < alts; ++k) s.frames.push_back(rect_of(set.alt[k]));
       for (uint32_t k = 0; k < count; ++k) {
         // Each frame starts the sequence at its own place, as the map names it.
         anim_of[size_t(frames[k])] = first | (count << 16) | (k << 24);

@@ -85,9 +85,10 @@ inline uint32_t tele_lit(const float rgb[3]) {
 // atlas (rebake.hpp; −1 when there is none), its face's light styles (four bytes, the first in the
 // low byte, 255 past the last; the k-th style's lightmap is layer k of the atlas; a teleporter's
 // face, which has no lightmap, carries the room's light there instead: `tele_lit`) and its
-// texture's animation (`Scene::frames`: the sequence's first frame in the low 16 bits, its frame
-// count in the next 7, kAnimFlowing when the picture slides along the face (`Texture::flowing`),
-// this texture's own frame in the top 8; 0 a still texture).
+// texture's animation (`Scene::frames`: the sequence's first frame in the low 16 bits (the frame
+// before it the head naming its alternate cycle), its frame count in the next 7, kAnimFlowing when
+// the picture slides along the face (`Texture::flowing`), this texture's own frame in the top 8; 0
+// a still texture).
 struct DrawVertex {
   float pos[3];
   float st[2];
@@ -267,7 +268,9 @@ struct Scene {
   Atlas light;
   uint32_t light_layers = 1;
   // The animated textures' frames, each one's rectangle in the atlas (x, y, w, h), a sequence's
-  // frames together in order (DrawVertex::anim).
+  // frames together in order (DrawVertex::anim): a head first (its alternate cycle's first frame
+  // and count, 0 0 for none, as floats), the main frames, then the alternate's (a brush model
+  // whose entity asks, Mover::alternate: a shot button's spent look).
   std::vector<std::array<float, 4>> frames;
   std::vector<DrawVertex> vertices;
   // Each vertex's marks the GPU's copy of `vertices` ORs into its kind (kKindFinish and the bits

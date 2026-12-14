@@ -452,6 +452,8 @@ void place_brushes(const WorldModels& m, std::span<const Placed> placed, double 
     if (ang[0] != 0 || ang[1] != 0 || ang[2] != 0) models::rotation_of(ang, false, mv.rotation);
 #if SE_BUILT_Q2
     mv.frame = p.q2_anim < 0 ? -1 : ge::classic::q2_texture_frame(uint32_t(p.q2_anim), p.frame, t);
+    // Quake's: a frame other than 0 draws the alternate cycles (a pressed or shot button's look).
+    mv.alternate = p.q2_anim < 0 && p.frame != 0;
 #else
     mv.frame = -1;  // no Quake II in this build: no brush model carries its animation bits
     (void)t;

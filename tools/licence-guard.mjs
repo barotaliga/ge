@@ -73,6 +73,9 @@ function licenceText(text) {
   const head = text.slice(0, 6000);
   const title = head.trimStart().slice(0, 300);
   if (/Mozilla Public Licen[cs]e/i.test(title)) return null;
+  // A notice that offers a choice of licences (one of them the GPL) binds the reader to none: the
+  // code may be taken under the permissive one (a bundled library's "one of three licenses").
+  if (/\bone of (two|three|four|the following|several) licen[cs]es\b|\bdual[- ]licen[cs]ed\b|\btri[- ]licen[cs]ed\b/i.test(title)) return null;
   const m = title.match(/GNU (AFFERO |LESSER |LIBRARY )?GENERAL PUBLIC LICEN[CS]E/i);
   if (!m) return null;
   if (/AFFERO/i.test(m[1] ?? "")) return "AGPL-3.0-or-later";
@@ -460,6 +463,9 @@ export function selftestCases() {
   put(join(wt, "games/shooter/LICENSE.md"), "GNU GENERAL PUBLIC LICENSE\nVersion 2, June 1991\n");
   put(join(wt, "games/shooter/rules.cpp"), "x\n");
   put(join(mit, "lib.c"), "int z;\n");
+  const choice = join(tmp, "choice");
+  put(join(choice, "LICENSE.txt"), "HIDAPI can be used under one of three licenses.\n\n1. The GNU General Public License, version 3.0, in LICENSE-gpl3.txt\n2. A BSD-Style License, in LICENSE-bsd.txt.\n3. The more liberal original HIDAPI license.\n");
+  put(join(choice, "mac/hid.c"), "int h;\n");
   mkdirSync(join(byRemote, ".git"), { recursive: true });
   put(join(byRemote, ".git/config"), "[remote \"origin\"]\n\turl = https://github.com/id-Software/Quake-2.git\n");
   put(join(byRemote, "server/world.c"), "int w;\n");
@@ -479,6 +485,8 @@ export function selftestCases() {
     C("ignored", "Read the checkout's README (prose)", "Read", { file_path: join(gpl2, "README.md") }, [], "allow"),
     C("ignored", "ls the checkout (names only)", "Bash", { command: `ls -la ${gpl2}/src` }, [], "allow"),
     C("ignored", "run the original's tools (no source read)", "Bash", { command: `cd ${gpl2} && make run ARGS="+map e1m1"` }, [], "allow"),
+    C("ignored", "Read code under a notice that offers a choice of licences", "Read", { file_path: join(choice, "mac/hid.c") }, [], "allow"),
+    C("ignored", "grep code under a notice that offers a choice of licences", "Bash", { command: `grep -rn hid_open ${choice}` }, [], "allow"),
     C("ignored", "Read MIT-licensed code", "Read", { file_path: join(mit, "lib.c") }, [], "allow"),
     C("ignored", "Read MPL-2.0 code (its licence names the GPL as a secondary licence)", "Read", { file_path: join(mpl, "lib.c") }, [], "allow"),
     C("ignored", "Read another worktree of this repository", "Bash", { command: `cat ${join(wt, "tools/lint.sh")}` }, [], "allow"),
