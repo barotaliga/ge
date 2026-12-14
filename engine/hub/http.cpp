@@ -188,7 +188,7 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
         // Counted in 64 bits and capped at 2^40 or what size_t holds, whichever is less (a
         // 32-bit build), so a long run of digits never wraps.
         constexpr uint64_t kMost =
-            std::min<uint64_t>(uint64_t{1} << 40, std::numeric_limits<size_t>::max() / 10 - 9);
+            std::min<uint64_t>(uint64_t{1} << 40, (std::numeric_limits<size_t>::max)() / 10 - 9);
         uint64_t n = 0;
         for (const char ch : v) {
           if (ch < '0' || ch > '9' || n > kMost) return HttpParse::bad;
