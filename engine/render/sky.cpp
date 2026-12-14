@@ -314,6 +314,41 @@ FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
   return g;
 }
 
+// What the aerial volume reads from the frame (sky_tables.wgsl's `aerial`): the view's rays (the
+// turn, the lens and its shift, never the eye's place across the ground), the eye's height in the
+// air, the sun and the moon whose light the haze scatters, and which of them it is. TAA's jitter is
+// left out: a 32 x 32 volume does not see a sub-pixel move.
+static void aerial_key(const FrameView& view, double key[13]) {
+  double sun[3], moon[3];
+  real_sun_direction(view, sun);
+  look_dir(view.night.moon_azimuth, view.night.moon_elevation, moon);
+  const double k[13] = {view.heading,
+                        view.pitch,
+                        view.roll,
+                        view.fov_y,
+                        view.shift_y,
+                        view.eye[1] + view.altitude_m,
+                        sun[0],
+                        sun[1],
+                        sun[2],
+                        moon[0],
+                        moon[1],
+                        moon[2],
+                        view.night.moon_haze ? 1.0 : 0.0};
+  std::memcpy(key, k, sizeof(k));
+}
+
+// Whether the shafts' pass would write anything but 1 (sky_shafts.wgsl's `lit`, the same test
+// frame.wgsl's `shafts` makes before it reads the volume): a cloud layer, the key sun over
+// 0.02 and the deck not a lid. The bounds lean toward building, so a float's rounding never skips
+// a frame the shader would light.
+static bool shafts_lit(const FrameView& view) {
+  if (view.clouds.count <= 0) return false;
+  double sun[3];
+  sun_direction(view, sun);
+  return sun[1] >= 0.0199 && view.weather.cover <= 0.9901;
+}
+
 void prepare_sky(Sky& sky, const FrameView& view) {
   fill_cloud_noise(sky.cloud, view.clouds.count > 0);
   double sun[3];
@@ -352,6 +387,18 @@ void prepare_sky(Sky& sky, const FrameView& view) {
       sky.moon_built = true;
     }
   }
+  double key[13];
+  aerial_key(view, key);
+  bool moved = false;
+  for (int i = 0; i < 13; ++i) moved = moved || key[i] != sky.built_aerial[i];
+  sky.build_aerial = !sky.built || sky.build_tables || sky.build_view || sky.build_moon ||
+                     ++sky.aerial_age >= kAerialKeepFrames || moved;
+  if (sky.build_aerial) {
+    std::memcpy(sky.built_aerial, key, sizeof(key));
+    sky.aerial_age = 0;
+  }
+  sky.build_shafts = shafts_lit(view);
+  sky.prepared = true;
   sky.built = true;
 }
 
@@ -380,12 +427,15 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
     run(sky.p_moon_view, sky.g_moon_view, groups(kSkyViewW, 8), groups(kSkyViewH, 8));
     run(sky.p_moon_light, sky.g_moon_light, 1, 1);
   }
-  run(sky.p_aerial, sky.g_aerial, groups(kAerialW, 8), groups(kAerialH, 8));
-  run(sky.p_shafts, sky.g_shafts, groups(kShaftW, 8), groups(kShaftH, 8));
+  if (sky.build_aerial) run(sky.p_aerial, sky.g_aerial, groups(kAerialW, 8), groups(kAerialH, 8));
+  if (sky.build_shafts) run(sky.p_shafts, sky.g_shafts, groups(kShaftW, 8), groups(kShaftH, 8));
   pass.End();
   sky.build_tables = false;
   sky.build_view = false;
   sky.build_moon = false;
+  sky.build_aerial = false;
+  sky.build_shafts = false;
+  sky.prepared = false;
 }
 
 void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,

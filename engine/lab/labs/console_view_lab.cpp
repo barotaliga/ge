@@ -278,14 +278,14 @@ void run(ge::lab::Lab& lab) {
   }
 
   // A setting of a few values offers them once its name is typed; a game's spelling says whose.
-  c.cvars().add({.name = "r_look",
+  c.cvars().add({.name = "r_tone",
                  .fallback = "modern",
                  .help = "How the world is drawn.",
                  .kind = con::CvarKind::text,
                  .values = "classic: the original look; modern: lit and shaded (the default)"});
-  c.cvars().add_synonym("gl_look", "r_look");
+  c.cvars().add_synonym("gl_tone", "r_tone");
   for (v.key(con::EditKey::end); !v.input().empty();) v.key(con::EditKey::backspace);
-  v.type("/r_look ");
+  v.type("/r_tone ");
   Picture choices = backdrop(w, h);
   draw(choices, v);
   lab.shot({"choices",
@@ -293,10 +293,10 @@ void run(ge::lab::Lab& lab) {
             "A setting with a few values, typed with a blank after it: its values are the list, "
             "each with what it does, the one it has now marked; Tab or Enter takes one.",
             "classic and modern under the blank, modern's row ending (now)",
-            {{"typed", "/r_look "}}},
+            {{"typed", "/r_tone "}}},
            choices);
   for (v.key(con::EditKey::end); !v.input().empty();) v.key(con::EditKey::backspace);
-  v.type("/gl_l");
+  v.type("/gl_t");
   Picture spelling = backdrop(w, h);
   draw(spelling, v);
   lab.shot({"spelling",
@@ -304,8 +304,8 @@ void run(ge::lab::Lab& lab) {
             "A game's own name for one of the engine's settings is listed too, with the setting's "
             "value, its few values and the name it stands for; the engine's name lists the "
             "game's.",
-            "gl_look = modern (classic, modern) alias of r_look",
-            {{"typed", "/gl_l"}}},
+            "gl_tone = modern (classic, modern) alias of r_tone",
+            {{"typed", "/gl_t"}}},
            spelling);
   lab.metric("suggest.choices", static_cast<double>(v.suggestions().size()), "names");
 
@@ -416,14 +416,14 @@ void run(ge::lab::Lab& lab) {
   // down to the preset it calls.
   {
     static constexpr con::PresetRow kRows[] = {
-        {"r_look", "classic classic modern modern"}, {"r_scale", "1       1       0.75   1"},
+        {"r_tone", "classic classic modern modern"}, {"r_scale", "1       1       0.75   1"},
         {"r_shadows", "0       0       1      1"},   {"r_water", "low     low     medium high"},
         {"r_bloom", "0       0       0      1"},
     };
     static constexpr con::PresetTable kTable{"r_quality", 4, kRows};
     con::Console tc;
     con::ConsoleView tv(tc);
-    tc.cvars().add({.name = "r_look", .fallback = "modern", .kind = con::CvarKind::text});
+    tc.cvars().add({.name = "r_tone", .fallback = "modern", .kind = con::CvarKind::text});
     tc.cvars().add({.name = "r_scale", .fallback = "1", .min = 0.25, .max = 1});
     tc.cvars().add({.name = "r_shadows", .fallback = "1", .kind = con::CvarKind::boolean});
     tc.cvars().add({.name = "r_water", .fallback = "high", .kind = con::CvarKind::text});

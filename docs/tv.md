@@ -386,6 +386,36 @@ take one member out); zip bundles are the engine's own.
 against a server on the loopback; `tests/tv_web_store_test.cpp` serves a listed recording to a
 viewer through the cache.
 
+## A station on the air (M106h5c)
+
+A station (`engine/tv/station.hpp`) is a TV node with no live match behind it: it loops a list of
+recordings laid on the wall clock, offers more playlists to browse, and can take some of those from
+the web (§ Recordings from the web). A game gives three things: how to read one of its recordings
+through (`Gauge` in `gauge.hpp`: open the bytes, read the stretch it stands on, move on), its
+protocol name for the masters, and the station's default name.
+
+- **Settings** (`station_config.hpp`): the reach (name, game windows at most, 32 by default; the
+  browsers' WebSocket port; masters; seed) and the fill (a list file put on the air, a folder of
+  list files to browse, web sources with their cache folder and how often to read them again).
+- **A list file** (`Station::read_list`, `station_fill.cpp`) names a recording a line, relative to the
+  file; each is hashed, takes the game, map and length of an entry the node already has with that
+  hash or is gauged, and joins the library. A file that does not open or does not play is left out
+  with a line in the log; a list where nothing plays is refused.
+- **A folder** (`Station::read_shelf`) is every `.txt` in it in name order, each a shelf playlist
+  whose id comes from the file name; its head lines give its title and description, the id stands
+  in for a missing title, and a name that gives no fresh id is left out.
+- **Web sources** (`Station::list_sources`) are read through once at start; those that give
+  recordings go on the shelf, and with a period set each is read again in the frames, new
+  recordings added and nothing taken away.
+- **Running**: `open` binds the sockets, reads the fill and starts; `start` alone does the last
+  part over a node the caller filled (the host made over the transport with the contents kept, the
+  round's epoch laid on the wall clock so a restart stands where it would have, the masters told).
+  `frame` runs the host, the sources due a reading and the downloads, and logs each new entry on
+  the air; `status` is the operator's one line; `close` unlists and shuts the sockets.
+
+`tests/tv_station_test.cpp` gauges a toy game's recordings, reads a list and a folder, and runs a
+started station on the simulated network.
+
 ## The server as a source
 
 `engine/server/record.hpp`. Any game on the server core (`engine/server`) that fills

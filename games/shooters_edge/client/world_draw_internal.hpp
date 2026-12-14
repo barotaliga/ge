@@ -107,6 +107,7 @@ struct WorldDraw {
   // The models' enhanced cache the world was read with (ModelLoad::cache): `remake_world_models`
   // reads the grown list the same way.
   std::filesystem::path models_cache;
+  size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
   // A far land the classic look read the map without: its mesh built the first frame that draws
@@ -230,6 +231,7 @@ struct WorldRead {
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
   ModelsRead models;
   std::filesystem::path models_cache;  // the models' enhanced cache (ModelLoad::cache), or empty
+  size_t listed = 0;                   // the server's model list's length its models were read for
   // The far land (r_farland: render/far_land.hpp), its mesh built on the read's thread.
   const gr::FarLandKind* far_kind = nullptr;
   gr::FarSite far_site;

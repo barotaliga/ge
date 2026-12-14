@@ -238,6 +238,7 @@ VulkanSide::ImageId VulkanSide::make_image(uint32_t width, uint32_t height, std:
   im.info = std::make_unique<ImageInfo>();
   im.storage = use == SideImageUse::compute;
   im.hdr = use == SideImageUse::hdr;
+  im.depth = use == SideImageUse::depth;
   im.info->fill(width, height, use, m.family, m.async ? m.compute_family : VK_QUEUE_FAMILY_IGNORED);
   if (m.vkCreateImage(m.device, &im.info->create, nullptr, &im.image) != VK_SUCCESS) {
     *why = "The Vulkan side path could not make a shared image.";

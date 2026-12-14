@@ -84,8 +84,8 @@ void visible_meshlets(std::span<const Meshlet> meshlets, const float view_proj[1
 }
 
 bool create_side_meshlets(gpu::VulkanSide& side, const Meshlets& meshlets,
-                          std::span<const float> positions, SideMeshletMesh& out,
-                          std::string* why) {
+                          std::span<const float> positions, SideMeshletMesh& out, std::string* why,
+                          bool depth) {
   if (meshlets.meshlets.empty()) {
     *why = "A meshlet draw needs a mesh with at least one triangle.";
     return false;
@@ -113,26 +113,34 @@ bool create_side_meshlets(gpu::VulkanSide& side, const Meshlets& meshlets,
   gpu::VulkanSide::MeshInputs inputs;
   inputs.storage_buffers = 5;
   inputs.push_bytes = sizeof(ViewBlock);
-  out.pipeline = side.mesh_pipeline(kMeshletDrawMeshSpirv, kMeshletDrawFragmentSpirv, why, inputs);
+  inputs.depth = depth;
+  out.pipeline =
+      depth ? side.mesh_pipeline(kMeshletDrawMeshSpirv, kMeshletDrawDepthFragmentSpirv, why, inputs)
+            : side.mesh_pipeline(kMeshletDrawMeshSpirv, kMeshletDrawFragmentSpirv, why, inputs);
   if (out.pipeline == 0) return false;
+  out.depth = depth;
   out.meshlets = meshlets.meshlets;
   return true;
 }
 
 bool draw_side_meshlets(SideMeshletMesh& s, gpu::VulkanSide::ImageId image, const MeshletView& view,
-                        const float clear_rgba[4], std::string* why) {
+                        const float clear_rgba[4], std::string* why,
+                        gpu::VulkanSide::ImageId depth) {
   visible_meshlets(s.meshlets, view.view_proj, view.eye, s.visible);
-  if (s.visible.empty()) return s.side->clear(image, clear_rgba, why);
+  if (s.visible.empty()) {
+    const float far[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+    return s.side->clear(image, clear_rgba, why) && (depth == 0 || s.side->clear(depth, far, why));
+  }
   if (!s.side->write_buffer(s.buffers[4], bytes_of(s.visible), why)) return false;
   const ViewBlock block = block_of(view);
-  return s.side->draw_mesh(image, s.pipeline, static_cast<uint32_t>(s.visible.size()), clear_rgba,
-                           why, s.buffers,
-                           std::span(reinterpret_cast<const uint8_t*>(&block), sizeof block));
+  return s.side->draw_mesh(
+      image, s.pipeline, static_cast<uint32_t>(s.visible.size()), clear_rgba, why, s.buffers,
+      std::span(reinterpret_cast<const uint8_t*>(&block), sizeof block), depth);
 }
 
 bool create_dawn_meshlets(gpu::Device& device, const Meshlets& meshlets,
                           std::span<const float> positions, wgpu::TextureFormat format,
-                          DawnMeshletMesh& out, std::string* why) {
+                          DawnMeshletMesh& out, std::string* why, bool depth) {
   if (meshlets.meshlets.empty() || positions.empty()) {
     *why = "A meshlet draw needs a mesh with at least one triangle.";
     return false;
@@ -184,14 +192,20 @@ bool create_dawn_meshlets(gpu::Device& device, const Meshlets& meshlets,
   pd.primitive.cullMode = wgpu::CullMode::Back;
   pd.primitive.frontFace = wgpu::FrontFace::CCW;
   pd.fragment = &fragment;
+  wgpu::DepthStencilState depth_state{};
+  depth_state.format = wgpu::TextureFormat::Depth32Float;
+  depth_state.depthWriteEnabled = wgpu::OptionalBool::True;
+  depth_state.depthCompare = wgpu::CompareFunction::Less;
+  if (depth) pd.depthStencil = &depth_state;
   out.pipeline = device.device.CreateRenderPipeline(&pd);
+  out.depth = depth;
   out.meshlets = meshlets.meshlets;
   return true;
 }
 
 void draw_dawn_meshlets(gpu::Device& device, DawnMeshletMesh& d, wgpu::CommandEncoder& encoder,
                         const wgpu::TextureView& target, const MeshletView& view,
-                        const float clear_rgba[4]) {
+                        const float clear_rgba[4], const wgpu::TextureView& depth) {
   visible_meshlets(d.meshlets, view.view_proj, view.eye, d.visible);
   const ViewBlock block = block_of(view);
   device.queue.WriteBuffer(d.uniform, 0, &block, sizeof block);
@@ -204,6 +218,12 @@ void draw_dawn_meshlets(gpu::Device& device, DawnMeshletMesh& d, wgpu::CommandEn
   wgpu::RenderPassDescriptor rp{};
   rp.colorAttachmentCount = 1;
   rp.colorAttachments = &colour;
+  wgpu::RenderPassDepthStencilAttachment depth_attachment{};
+  depth_attachment.view = depth;
+  depth_attachment.depthLoadOp = wgpu::LoadOp::Clear;
+  depth_attachment.depthStoreOp = wgpu::StoreOp::Store;
+  depth_attachment.depthClearValue = 1.0f;
+  if (d.depth) rp.depthStencilAttachment = &depth_attachment;
   wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&rp);
   pass.SetPipeline(d.pipeline);
   pass.SetBindGroup(0, d.group);

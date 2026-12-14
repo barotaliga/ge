@@ -5,7 +5,8 @@
 // skins without overlap or fails when they cannot fit; a warp at its whole share leaves the draw
 // alone, gone it draws nothing and pinches the figure toward its upright line, and as its share
 // rises it only ever adds fragments, the head before the feet; along another axis its near end
-// goes first, and with no pinch or shimmer no point moves.
+// goes first, and with no pinch or shimmer no point moves. On a device, models read again into
+// the same pipeline set keep its pipelines (no shader made again) and draw the same pixels.
 //
 // ge:summary Tests for morph meshes' CPU twins: frame blending, tinted texels, ramps, the atlas
 // ge:keywords test morph pose_morph morph_texel tint ramp ramp_from atlas pack_morph_atlas glow
@@ -18,7 +19,12 @@
 #include <vector>
 
 #include "check.hpp"
+#include "gpu/pipeline.hpp"
+#include "gpu/target.hpp"
+#include "gpu_support.hpp"
+#include "render/frame.hpp"
 #include "render/morph.hpp"
+#include "render/sky.hpp"
 
 namespace {
 
@@ -266,4 +272,95 @@ TEST(a_see_through_alpha_is_kept_or_stepped_by_the_mode) {
     CHECK(morph_blend_alpha(m, -1.0f) == 0.0f);
     CHECK(morph_blend_alpha(m, 1.0f) == 1.0f);
   }
+}
+
+namespace {
+
+// One square model, a triangle pair facing the eye, grey with no tint.
+MorphModel square() {
+  MorphModel m;
+  m.positions = {{-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0}};
+  m.normals = {{0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1}};
+  m.uv = {0, 1, 1, 1, 1, 0, 0, 0};
+  m.indices = {0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2};
+  m.skin.width = m.skin.height = 2;
+  m.skin.rgba.assign(16, 160);
+  return m;
+}
+
+std::vector<uint8_t> draw_square(ge::gpu::Device& d, const ge::gpu::PipelineSet& set, Morph& morph,
+                                 const FrameTargets& targets, const wgpu::BindGroup& frame) {
+  FrameView v;
+  v.eye[2] = -4;
+  MorphDraw draw;
+  draw.ambient[0] = draw.ambient[1] = draw.ambient[2] = 1;
+  const MorphDraw draws[1] = {draw};
+  prepare_morph(d, morph, draws, v);
+  FrameRecorder rec;
+  rec.init(d, "test.morph.timer", 2);
+  rec.begin_frame(d);
+  wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+  encode_morph(morph, set, rec, e, targets, frame);
+  rec.end_frame(e);
+  wgpu::CommandBuffer c = e.Finish();
+  d.queue.Submit(1, &c);
+  rec.after_submit(d);
+  // The HDR target's half floats, 32 x 32 x 8 bytes: a row is 256, the copy's alignment.
+  wgpu::BufferDescriptor bd{};
+  bd.size = uint64_t{32} * 32 * 8;
+  bd.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
+  const wgpu::Buffer rb = d.device.CreateBuffer(&bd);
+  wgpu::CommandEncoder copy = d.device.CreateCommandEncoder();
+  wgpu::TexelCopyTextureInfo src{};
+  src.texture = targets.hdr;
+  wgpu::TexelCopyBufferInfo dst{};
+  dst.buffer = rb;
+  dst.layout.bytesPerRow = 256;
+  dst.layout.rowsPerImage = 32;
+  const wgpu::Extent3D size{32, 32, 1};
+  copy.CopyTextureToBuffer(&src, &dst, &size);
+  const wgpu::CommandBuffer cc = copy.Finish();
+  d.queue.Submit(1, &cc);
+  ge::gpu::wait(d, rb.MapAsync(wgpu::MapMode::Read, 0, bd.size, wgpu::CallbackMode::WaitAnyOnly,
+                               [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
+  std::vector<uint8_t> out(bd.size);
+  if (const void* p = rb.GetConstMappedRange(0, bd.size)) std::memcpy(out.data(), p, out.size());
+  rb.Unmap();
+  return out;
+}
+
+}  // namespace
+
+// A model read again into the same set takes the pipelines the first read made: none added, no
+// error, and its draw gives the first one's pixels.
+TEST(models_read_again_keep_the_sets_pipelines) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::gpu::PipelineSet set;
+  const wgpu::BindGroupLayout layout = frame_layout(d);
+  const wgpu::Buffer uniforms =
+      make_buffer(d, "test.morph.uniforms", sizeof(FrameUniforms), wgpu::BufferUsage::Uniform);
+  Sky sky;
+  create_sky(d, set, sky, uniforms, layout);
+  const MorphModel models[1] = {square()};
+  const TintRamps ramps;
+  Morph first, again;
+  CHECK(create_morph(d, set, first, layout, models, ramps));
+  const size_t made = set.size();
+  CHECK(create_morph(d, set, again, layout, models, ramps));
+  CHECK(set.size() == made && again.p_draw == first.p_draw && again.p_blend == first.p_blend);
+  CHECK(set.finish(d));
+  const FrameGroup frame = frame_group(d, layout, uniforms, sky);
+  const FrameTargets targets = create_targets(d, "test.morph", 32, 32);
+  FrameUniforms staged{};
+  FrameView v;
+  v.eye[2] = -4;
+  fill_uniforms(staged, v, 32, 32);
+  d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
+  const std::vector<uint8_t> a = draw_square(d, set, first, targets, frame.all);
+  const std::vector<uint8_t> b = draw_square(d, set, again, targets, frame.all);
+  CHECK(!a.empty() && a == b);
+  CHECK(std::any_of(a.begin(), a.end(), [](uint8_t x) { return x != 0; }));
+  CHECK(d.errors.load() == 0);
 }
