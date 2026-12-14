@@ -19,8 +19,10 @@
 //   billows, fray and billow size shape its edge.
 //   Emission and absorption are integrated front to back; the march stops once the ray is
 //   nearly opaque.
-// - THE COST is a pixel's steps where a fireball covers the screen, and nothing elsewhere: no
-//   texture of its own, two fetches a step, one draw for every blast. At most kMaxExplosions are
+// - THE COST is a pixel's steps where a fireball covers the screen, and nothing elsewhere: two
+//   fetches a step (five where the smoke is lit), one draw for every blast. From a render
+//   `ExplosionSettings::half_from` wide up the march runs at HALF SIZE (one ray a 2 x 2 block)
+//   and explosions_up.wgsl lays it over the picture by depth, so a big render pays a quarter. At most kMaxExplosions are
 //   drawn a frame (the nearest kept), back to front, premultiplied over the picture; each writes
 //   the motion target's reactive channel so TAA does not smear it.
 // - MUZZLE FIRE (render/muzzle.hpp) is drawn by the same march: a shot's flame is a ball
@@ -38,7 +40,7 @@
 // ge:keywords render explosions fireball volume raymarch billboard impostor smoke emission
 // ge:keywords blackbody sparks debris create_explosions prepare_explosions encode_explosions
 // ge:keywords throw_blast spark_particle explosion-cost muzzle-fire flame stretched prongs
-// ge:keywords throw_shot throw_impact impact
+// ge:keywords throw_shot throw_impact impact half-size upsample explosions-up
 // ge:skill render
 // ge:test tests/render_explosion_test.cpp
 #pragma once
@@ -64,6 +66,10 @@ inline constexpr double kBlastBound = 1.3;      // the volume's radius over the 
 
 struct ExplosionSettings {
   uint32_t steps = 10;  // the march's steps through a ball
+  // HALF SIZE: from a render this wide (pixels) up, one ray a 2 x 2 block into a half-size
+  // target, laid over the picture by explosions_up.wgsl (each pixel by its own surface's depth,
+  // so a wall keeps its edge): a quarter of the march's cost where it costs most. 0: never.
+  uint32_t half_from = 1600;
 };
 
 // explosions.wgsl's `Blast`: one drawn this frame.
@@ -93,6 +99,15 @@ struct Explosions {
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;
   uint32_t p_draw = 0;
+  // Half size (ExplosionSettings::half_from), set by bind_explosion_targets: the march's target
+  // and the pass that lays it over the picture, drawn over `rect` (render pixels: x, y, w, h).
+  bool halved = false;
+  uint32_t p_half = 0, p_up = 0;
+  wgpu::Texture half;
+  wgpu::TextureView half_view;
+  wgpu::BindGroupLayout up_layout;
+  wgpu::BindGroup up_group;
+  uint32_t rect[4] = {0, 0, 0, 0};
   float table[64][4];            // render/blackbody.hpp's rows, made once
   float hot_cd = 0;              // a perfect radiator's luminance at the table's last row, cd/m^2
   std::vector<GpuBlast> staged;  // kMaxExplosions
@@ -105,7 +120,8 @@ struct Explosions {
 // layout.
 void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosions& ex,
                        const wgpu::BindGroupLayout& frame, const ExplosionSettings& settings = {});
-// The group over a frame's depth (again after a resize).
+// The group over a frame's depth (again after a resize), and the half-size target when the
+// render is at least `half_from` wide.
 void bind_explosion_targets(gpu::Device& device, Explosions& ex, const FrameTargets& targets);
 
 // This frame's blasts and muzzle flames: each one alive at `view.time_s` and on the screen of a
@@ -125,7 +141,8 @@ void prepare_explosions(gpu::Device& device, Explosions& ex, std::span<const Bla
 // gives none. The count appended.
 size_t flash_lights(std::span<const Blast> blasts, double now_s, std::vector<LocalLight>& out);
 
-// The pass "explosions" (after the particles, before the resolve): one quad a staged blast.
+// The pass "explosions" (after the particles, before the resolve): one quad a staged blast; at
+// half size the march into the half-size target, then "explosions.up" over the picture.
 void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame);

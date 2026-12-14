@@ -227,7 +227,7 @@ struct Scene {
   std::vector<uint8_t> albedo;
 };
 
-void make_scene(ge::gpu::Device& d, Scene& s) {
+void make_scene(ge::gpu::Device& d, Scene& s, const r::ExplosionSettings& settings = {}) {
   s.field = ge::core::create_heightfield(0, 0, 4, 129, 129);  // flat at 0, 512 m
   s.albedo.assign(static_cast<size_t>(s.field.cols) * s.field.rows * 4, 120);
   s.targets = r::create_targets(d, "test", kW, kH);
@@ -240,7 +240,7 @@ void make_scene(ge::gpu::Device& d, Scene& s) {
   src.albedo = &s.albedo;
   src.levels = 6;
   r::create_terrain(d, s.pipelines, s.terrain, src, s.layout);
-  r::create_explosions(d, s.pipelines, s.explosions, s.layout);
+  r::create_explosions(d, s.pipelines, s.explosions, s.layout, settings);
   r::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
   CHECK(s.pipelines.finish(d));
   ge::gpu::end_load(d);
@@ -317,5 +317,45 @@ TEST(a_fireball_lands_where_it_is_and_is_gone_after_its_life) {
   const ge::gpu::Image after = frame(d, s, out, one, 10);
   CHECK(s.explosions.drawn == 0);
   CHECK(after.rgba == bare.rgba);
+  CHECK(d.errors.load() == 0);
+}
+
+TEST(at_half_size_the_fire_lands_alike_and_only_in_its_rectangle) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene full, half;
+  make_scene(d, full);
+  r::ExplosionSettings halved;
+  halved.half_from = kW;
+  make_scene(d, half, halved);
+  CHECK(!full.explosions.halved && half.explosions.halved);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  const std::vector<r::Blast> one = {ground_blast(256, 112, 5)};
+  const ge::gpu::Image bare = frame(d, half, out, {}, 0.1);
+  const ge::gpu::Image a = frame(d, full, out, one, 0.1);
+  const ge::gpu::Image b = frame(d, half, out, one, 0.1);
+  // The staged ball's rectangle holds the middle of the picture and not its edges.
+  const uint32_t* rect = half.explosions.rect;
+  CHECK(rect[0] > 8 && rect[0] < kW / 2 && rect[0] + rect[2] > kW / 2 && rect[0] + rect[2] < kW - 8);
+  // The same fire, a texel's blur apart: as much change as at full size, about the same place.
+  double fire_a = 0, fire_b = 0, edge = 0, at_a[2] = {0, 0}, at_b[2] = {0, 0};
+  for (uint32_t y = 0; y < kH; ++y) {
+    for (uint32_t x = 0; x < kW; ++x) {
+      const double da = std::fabs(luma(a, x, y) - luma(bare, x, y));
+      const double db = std::fabs(luma(b, x, y) - luma(bare, x, y));
+      fire_a += da;
+      fire_b += db;
+      at_a[0] += da * x;
+      at_a[1] += da * y;
+      at_b[0] += db * x;
+      at_b[1] += db * y;
+      if (x < 8 || x > kW - 8) edge += std::fabs(luma(b, x, y) - luma(bare, x, y));
+    }
+  }
+  CHECK(fire_a > 200 && fire_b > 0.7 * fire_a && fire_b < 1.3 * fire_a);
+  CHECK(std::fabs(at_a[0] / fire_a - at_b[0] / fire_b) < 1.5);
+  CHECK(std::fabs(at_a[1] / fire_a - at_b[1] / fire_b) < 1.5);
+  CHECK(edge < 1);
   CHECK(d.errors.load() == 0);
 }

@@ -2927,6 +2927,15 @@ them small and far), and one filling the whole screen 1.9 ms, since dense smoke 
 (about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A real
 GPU's times need the Mac. The CPU stages 32 blasts in about 0.1 ms in the debug build.
 
+**Half size on big renders.** From a render `ExplosionSettings::half_from` wide up (1600 px), the
+march runs at half size: one ray through the centre of each 2 x 2 block, stopped at the block's
+nearest surface, into a half-size target (pass `explosions`). The pass `explosions.up` then lays it
+over the picture inside the staged balls' rectangle (a scissor). Each pixel blends the four texels
+round it, weighted by distance and by how close each block's depth is to its own surface's, so a
+wall in front of a fireball keeps a crisp edge (the same weighting as the AO's, `sky_seen`). At
+1600 x 900 in `gpu-explosion` the half-size views come within 45 to 55 dB of the full-size ones.
+Smaller renders (the low quality levels' `r_scale`) march every pixel as before.
+
 **The flash and the scorch in the world (M47b).** Each frame `flash_lights` turns every live
 blast's `flash_at` into a local light (§ Local lights): a point at the fireball's centre, its
 candela and colour reset from the curve, reaching out to where its light has fallen to a lux (the

@@ -147,10 +147,12 @@ fn chord(q: vec3f, dir: vec3f) -> f32 {
   return max(-qd + sqrt(disc), 0.0);
 }
 
-@fragment
-fn fs_main(in: VertexOut) -> FragmentOut {
-  let b = blasts[in.blast];
-  let uv = in.position.xy * frame.size.zw;
+// The march through blast `index` along the ray of the render's pixel `px` (its centre, in the
+// full render's pixels), cut by the scene's depth `dz` there; `seed` is the pixel the jitter
+// reads. Premultiplied light and its alpha (0: nothing).
+fn march(index: u32, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
+  let b = blasts[index];
+  let uv = px * frame.size.zw;
   let ray = view_ray(frame, uv);
   let centre = b.centre.xyz;
   let bound = b.look.w;
@@ -165,21 +167,20 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let qb = dot(o2, d2);
   let disc = qb * qb - qa * (dot(o2, o2) - held * held);
   if (disc <= 0.0) {
-    discard;
+    return vec4f(0.0);
   }
   let s = sqrt(disc);
   let near = xp.info.x;
   let t0 = max((-qb - s) / qa, near);
   var t1 = (-qb + s) / qa;
   // The scene in front of it.
-  let dz = textureLoad(scene_depth, vec2i(in.position.xy), 0);
   if (dz > 0.0) {
     let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     let p = frame.inv_view_proj * vec4f(ndc, dz, 1.0);
     t1 = min(t1, length(p.xyz / p.w));
   }
   if (t1 <= t0) {
-    discard;
+    return vec4f(0.0);
   }
 
   let radius = b.centre.w;
@@ -215,7 +216,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let reach2 = reach * reach * 1.002;
   var trans = 1.0;
   var light = vec3f(0.0);
-  var t = t0 + dt * jitter(in.position.xy);
+  var t = t0 + dt * jitter(seed);
   for (var i = 0u; i < kSteps; i++) {
     let q = (ray * t - centre) * inv;
     let qs = squeeze(q, axis, stretch);
@@ -271,12 +272,48 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     t += dt;
   }
   let alpha = 1.0 - trans;
-  if (alpha <= 0.002) {
+  if (alpha <= kClear) {
+    return vec4f(0.0);
+  }
+  return vec4f(haze(light / alpha, uv, length(centre)) * alpha, alpha);
+}
+
+// A pixel this faint is left alone.
+const kClear = 0.002;
+
+@fragment
+fn fs_main(in: VertexOut) -> FragmentOut {
+  let dz = textureLoad(scene_depth, vec2i(in.position.xy), 0);
+  let c = march(in.blast, in.position.xy, in.position.xy, dz);
+  if (c.a <= kClear) {
     discard;
   }
-  let hazed = haze(light / alpha, uv, length(centre)) * alpha;
   var out: FragmentOut;
-  out.colour = vec4f(hazed, alpha);
-  out.motion = vec4f(0.0, 0.0, alpha, 0.0);
+  out.colour = c;
+  out.motion = vec4f(0.0, 0.0, c.a, 0.0);
   return out;
+}
+
+// The nearest of the scene's four depths under half-size texel `h` (reversed-z: the largest), so
+// the march stops at the nearest surface in the block and explosions.up can tell the blocks a
+// pixel's own surface belongs to.
+fn block_depth(h: vec2i) -> f32 {
+  let dims = vec2i(textureDimensions(scene_depth)) - 1;
+  let p = h * 2;
+  return max(max(textureLoad(scene_depth, min(p, dims), 0),
+                 textureLoad(scene_depth, min(p + vec2i(1, 0), dims), 0)),
+             max(textureLoad(scene_depth, min(p + vec2i(0, 1), dims), 0),
+                 textureLoad(scene_depth, min(p + vec2i(1, 1), dims), 0)));
+}
+
+// HALF SIZE (ExplosionSettings::half_from): one ray a 2 x 2 block of the render, through the
+// block's centre, into the half-size target; explosions_up.wgsl lays it over the picture.
+@fragment
+fn fs_half(in: VertexOut) -> @location(0) vec4f {
+  let h = vec2i(in.position.xy);
+  let c = march(in.blast, in.position.xy * 2.0, in.position.xy, block_depth(h));
+  if (c.a <= kClear) {
+    discard;
+  }
+  return c;
 }
