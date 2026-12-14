@@ -62,6 +62,7 @@
 #include "shooters_edge/client/corners.hpp"
 #include "shooters_edge/client/crash_note.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/demo_ahead.hpp"
 #include "shooters_edge/client/demo_check.hpp"
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/demo_free_look.hpp"
@@ -310,11 +311,18 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       console.print(v);
       if (drawn_remote) console.append("disconnect");
     }
-    if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced))
-      return exit_with(1);
+    // A recording's level read ahead: its world made with the model list the level ends with, so
+    // nothing is read in the middle of play (a server joined has no ahead to read).
+    cl::ModelLoad level_load = cl::demo_models(ds, demo_load);
+    std::vector<std::string> ahead;
+    if (!drawn_remote) {
+      ahead = cl::level_models_ahead(bench.demo);
+      level_load.names = ahead;
+    }
+    if (!rebuild_world(*bench_map, level_load, from, !paced)) return exit_with(1);
     demo_world = true;
     demo_level_t = t;
-    bench_models = ds.models.size();
+    bench_models = level_load.names.size();
     bench_fx_state = cl::fx_state_for(&places);  // a new level: nothing burning
     bench_demo_fx = {};
     if (drawn_remote)
@@ -338,7 +346,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   // (and `r_reload`'s, read from the files again).
   const bool remade = bench_map && (cl::remake_asked(playback, render_words.reload_asked) ||
                                     cl::figures_due(world.get(), demo_load, ds));
-  if (bench_map && (ds.models.size() != bench_models || remade)) {
+  if (bench_map && (ds.models.size() > bench_models || remade)) {
     const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
     // A timedemo's grown list alone: the models read again in the world drawn, the map kept (a
     // played one reads the whole world on a thread while the last stays drawn).
