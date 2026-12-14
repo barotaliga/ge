@@ -9,7 +9,8 @@
 //   classic client calls a cheat (lightmaps alone, the world full bright, the triangles shown,
 //   the third person) and the frame rate inside the game's own 10 to 125.
 // - EVERY RULESET BUT `default` turns off what this engine adds to the classic games: classic
-//   enhance (`r_enhance 0`), the remix (`cr_enabled 0`), the easy jump (`cl_speedjump 0`) and
+//   enhance (`r_enhance 0`), the remix (`cr_enabled 0`), the easy jump (`cl_speedjump 0`), the
+//   teleporter windows (`r_teleports_view 0`: a look at the other side is a player's edge) and
 //   the rocket jump helpers (`+rjump`, `+rrjump`), so a ruleset's game is the original one.
 // - TELLING OTHERS: the ruleset rides in the user info (`*rsn` on QuakeWorld, which every server
 //   keeps and shows in `user <name>` and its demos; `rsn` on Quake II), and the client answers a
@@ -24,6 +25,7 @@
 // ge:keywords tournament official rsn f_ruleset fair-play fairness-reply q1_rulesets q2_rulesets
 // ge:keywords fakeshaft_words f_fakeshaft cl_fakeshaft
 // ge:keywords fair_query ruleset_reply fairreplies r_enhance cr_enabled cl_speedjump rjump
+// ge:keywords r_teleports_view
 // ge:skill classic console
 // ge:test tests/classic_rulesets_test.cpp
 #pragma once

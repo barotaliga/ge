@@ -17,11 +17,13 @@ using console::RuleLock;
 using console::RuleRefusal;
 using console::Ruleset;
 
-// Every ruleset but default turns off what this engine adds: the first three locks of each.
+// Every ruleset but default turns off what this engine adds: the first four locks of each (the
+// teleporter windows show what waits on the other side, so no ruleset lets them on).
 constexpr std::array kSmackdownLocks{
     RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
+    RuleLock{.name = "r_teleports_view", .value = "0"},
     RuleLock{.name = "allow_scripts", .value = "0"},
     RuleLock{.name = "cl_idrive", .value = "0"},
     RuleLock{.name = "cl_safestrafe", .value = "0"},
@@ -38,6 +40,7 @@ constexpr std::array kSmackdriveLocks{
     RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
+    RuleLock{.name = "r_teleports_view", .value = "0"},
     RuleLock{.name = "allow_scripts", .value = "0"},
     RuleLock{.name = "cl_hud", .value = "0"},
     RuleLock{.name = "cl_rollalpha", .value = "20"},
@@ -52,6 +55,7 @@ constexpr std::array kQconLocks{
     RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
+    RuleLock{.name = "r_teleports_view", .value = "0"},
     RuleLock{.name = "allow_scripts", .value = "0"},
     RuleLock{.name = "cl_idrive", .value = "0"},
     RuleLock{.name = "cl_hud", .value = "0"},
@@ -67,6 +71,7 @@ constexpr std::array kThunderdomeLocks{
     RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
+    RuleLock{.name = "r_teleports_view", .value = "0"},
     RuleLock{.name = "allow_scripts", .value = "0"},
     RuleLock{.name = "cl_idrive", .value = "0"},
     RuleLock{.name = "cl_hud", .value = "0"},
@@ -79,6 +84,7 @@ constexpr std::array kMtflLocks{
     RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
+    RuleLock{.name = "r_teleports_view", .value = "0"},
     RuleLock{.name = "r_drawflat", .value = "0"},
     RuleLock{.name = "gl_detpacklights", .value = "0"},
     RuleLock{.name = "gl_textureless", .value = "0"},
@@ -200,6 +206,7 @@ constexpr std::array kDuelLocks{
     RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
+    RuleLock{.name = "r_teleports_view", .value = "0"},
     RuleLock{.name = "timescale", .value = "1"},
     RuleLock{.name = "gl_lightmap", .value = "0"},
     RuleLock{.name = "r_fullbright", .value = "0"},
