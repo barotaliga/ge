@@ -158,7 +158,7 @@ Liquid liquid_by_name(std::string_view name);
 const char* liquid_name(Liquid l);
 
 // Whether a 46 map's material is a teleporter's glowing field: the column of energy over a pad,
-// or the swirling disc of a doorway (not their rings, edges or frames).
+// not a doorway's swirling disc, which looks through to where it leads (its material's portal).
 bool portal_field_name(std::string_view name);
 
 struct Lightmap {

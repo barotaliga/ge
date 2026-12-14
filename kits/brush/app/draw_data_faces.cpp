@@ -202,7 +202,7 @@ void lay_vertices(Loading& L) {
     }
     // A teleporter's face is lit by the room it stands in: the baked light on the floor before it
     // (kTeleLit, read by the modern look's field); with none found it stays lit full.
-    uint32_t tele_light = 0xffffffffu;
+    uint32_t tele_light = 0;
     if (kind == kTele && sf.count > 0 && !m.light_rgb.empty()) {
       if (!probed) probe = make_light_probe(m), probed = true;
       float mid[3] = {0, 0, 0};
@@ -315,7 +315,9 @@ void lay_vertices(Loading& L) {
         for (uint32_t k = 0; k < sf.styles; ++k)
           d.styles &= ~(uint32_t(255 - sf.style[k]) << (8 * k));
       }
-      if (kind == kTele) d.styles = tele_light;  // no lightmap: the word carries the room's light
+      // No lightmap: the word carries the room's light, and a 46 map's field its glow.
+      if (kind == kTele)
+        d.styles = tele_light | (m.textures[sf.texture].portal ? kTeleGlowMark : 0u);
       d.anim = anim_of[sf.texture] | (sf.flowing && kind != kSky ? kAnimFlowing : 0u);
       s.vertices.push_back(d);
       if (kind == kSolid && size_t(sf.texture) < hard_of.size() && hard_of[size_t(sf.texture)]) {

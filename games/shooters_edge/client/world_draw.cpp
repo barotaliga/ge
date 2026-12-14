@@ -101,6 +101,9 @@ constexpr float kHeldMostShare = 2.0f, kHeldLeast = 0.5f;
 constexpr float kSkyStepU = 32;
 
 constexpr int kSkySteps = 128;  // 4096 units up
+// How strongly a 46 map's teleporter field adds its glow to what the room shows through it
+// (bsp.wgsl's fs_over_modern).
+constexpr double kFieldGlowAlpha = 0.9;
 
 gr::BlastLight light_at(const WorldDraw& f, const double e[3]) {
   gr::BlastLight l;
@@ -540,6 +543,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   }
   // See-through liquids: the map's, else the player's, solid where the server keeps them so.
   look::liquid_alphas(*f.picture, f.liquid_alpha, fx.see_through, o.liquid_alpha);
+  // A 46 map's teleporter fields are a see-through glow, as its own materials draw them: never
+  // a wall to look through, so not the server's to keep solid.
+  if (f.scene.map.family == ge::brush::Family::v46) o.liquid_alpha[3] = kFieldGlowAlpha;
   o.sky_light = sky.sky_light;
   o.sky_seen = sky.sky_seen;
   for (int k = 0; k < 3; ++k) o.sky_tint[k] = sky.tint[k];
