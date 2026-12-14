@@ -76,6 +76,10 @@ const SwitchSpec kSwitches[] = {
      "The teleporters' field lit by the room it stands in, dim in a dark one. Off: it shines at "
      "full brightness wherever it is.",
      &S::teleports_lit, false},
+    {"r_teleports_view", "LIQUIDS AND SKY", "TELEPORTER WINDOWS",
+     "A teleporter you look into shows the place it sends you to, as through a window. Off: its "
+     "field or its picture.",
+     &S::teleports_view, false},
     {"r_skies", "LIQUIDS AND SKY", "SKIES",
      "A sky with depth, clouds and the evening light. Off: the pack's scrolling sky.", &S::skies,
      false},
@@ -242,8 +246,9 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_beams", "cl_fakeshaft"},
       {"r_explosions", "r_explosionlight r_trails"},
       {"r_flames", "r_drawflame r_flicker r_bonfires"},
-      {"r_teleports", "r_teleports_lit r_warps"},
+      {"r_teleports", "r_teleports_lit r_teleports_view r_warps"},
       {"r_teleports_lit", "r_teleports"},
+      {"r_teleports_view", "r_teleports"},
       {"r_textures_upscale", "r_relief r_parallax r_upscaler"},
       {"r_clouds", "r_fog"},
       {"r_fog", "r_clouds"},

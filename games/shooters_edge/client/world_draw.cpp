@@ -678,6 +678,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
     world_look_step(d, f, ba::looks_for(o, f.scene));
+    prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
     ba::prepare_bsp(d, f.bsp, view, o);
     if (f.materials) {
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness);
@@ -986,6 +987,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);
+    if (f.has_map) {
+      const bool engine_sky = !(f.materials && materials_own_sky(*f.materials) && !f.own_sky);
+      encode_tele_view(f.tele, f.bsp, f.pipelines, f.rec, e, engine_sky ? &f.skypass : nullptr);
+    }
     // The world without its see-through faces: they are blended in after the models and the
     // flames (encode_extras), which would otherwise be drawn over them from behind.
     if (f.has_map) ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame, false);

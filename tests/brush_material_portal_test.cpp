@@ -7,16 +7,21 @@
 // it is in the picture, faces the eye and, for a camera, is within range; and a frame looks
 // through the first surface that is seen and has a place.
 //
+// A teleporter's panel carries the eye to where it sends a player, turned about the map's up.
+//
 // ge:summary Test: the eye through a portal or mirror surface: planes, places, the carry, seen
 // ge:keywords test brush material portal mirror portal_view portal_seen through place_at across
-// ge:keywords turned_about clip-plane v46
+// ge:keywords turned_about clip-plane v46 tele_door tele_through r_teleports_view
 // ge:skill brush testing
 #include <cmath>
 #include <string>
 #include <vector>
 
+#include "brush/app/draw_data.hpp"
 #include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
+#include "brush/app/tele_view.hpp"
+#include "brush/map.hpp"
 #include "check.hpp"
 
 namespace {
@@ -337,6 +342,65 @@ TEST(a_frame_looks_through_the_first_surface_seen_that_has_a_place) {
   CHECK(!ba::portal_view(scene, places, eye, rows, 0, &view, seen));
   seen.assign(surface, 1);
   if (!seen.empty()) CHECK(!ba::portal_view(scene, places, eye, rows, 0, &view, seen));
+}
+
+// A teleporter's panel (r_teleports_view): the nearest facing the eye with a way through near it
+// is looked through; the eye is carried round the map's up onto the arrival, a step toward the
+// panel a step ahead there, up kept up; a round panel faces the eye wherever it stands.
+TEST(a_teleporter_panel_carries_the_eye_to_its_arrival) {
+  ba::Portal panel;  // engine metres: x, up, z; facing +x (the map's +x)
+  panel.centre[0] = 100 * br::kUnitM;
+  panel.centre[1] = 32 * br::kUnitM;
+  panel.normal[0] = 1;
+  panel.normal[2] = 0;
+  panel.width = 64 * br::kUnitM;
+  panel.height = 96 * br::kUnitM;
+  ba::TeleWay way;
+  for (int k = 0; k < 3; ++k) {
+    way.lo[k] = k == 0 ? 96 : -32;
+    way.hi[k] = k == 0 ? 104 : 80;
+  }
+  way.eye[0] = 1000;
+  way.eye[1] = 500;
+  way.eye[2] = 60;
+  way.look[0] = 0;
+  way.look[1] = 1;  // facing +y
+  const std::vector<ba::Portal> panels = {panel};
+  const std::vector<ba::TeleWay> ways = {way};
+  ba::SceneEye eye;  // 200 units out, a little left of it and above, looking at it
+  eye.at[0] = 300;
+  eye.at[1] = 10;
+  eye.at[2] = 48;
+  eye.ahead[0] = -1;
+  eye.left[0] = 0;
+  eye.left[1] = -1;
+  ba::TeleDoor door;
+  CHECK(ba::tele_door(panels, ways, eye, 1600, 0.5f, nullptr, &door));
+  CHECK(door.panel == 0 && door.way == 0);
+  const ba::PortalView view = ba::tele_through(door, eye);
+  // 200 units back from the arrival along its look, 10 to its side, 16 over it.
+  CHECK(near3(view.eye.at, 1000 + 10, 500 - 200, 60 + 16, 1e-3f));
+  CHECK(near3(view.eye.ahead, 0, 1, 0, 1e-5f));
+  CHECK(near3(view.eye.up, 0, 0, 1, 1e-5f));
+  CHECK(near3(view.keep, 0, 1, 0) && near(view.keep[3], 500));
+  // Behind the panel, out of reach, or looking away: none.
+  ba::SceneEye behind = eye;
+  behind.at[0] = -100;
+  behind.ahead[0] = 1;
+  CHECK(!ba::tele_door(panels, ways, behind, 1600, 0.5f, nullptr, &door));
+  CHECK(!ba::tele_door(panels, ways, eye, 100, 0.5f, nullptr, &door));
+  ba::SceneEye away = eye;
+  away.ahead[0] = 1;
+  CHECK(!ba::tele_door(panels, ways, away, 1600, 0.5f, nullptr, &door));
+  // No way through near it: none.
+  std::vector<ba::TeleWay> far = ways;
+  far[0].lo[0] = far[0].hi[0] = 5000;
+  CHECK(!ba::tele_door(panels, far, eye, 1600, 0.5f, nullptr, &door));
+  // A round panel faces the eye from behind too.
+  std::vector<ba::Portal> round = panels;
+  round[0].round = true;
+  CHECK(ba::tele_door(round, ways, behind, 1600, 0.5f, nullptr, &door));
+  CHECK(near(door.portal.plane[0], -1, 1e-2f));
 }
 
 }  // namespace

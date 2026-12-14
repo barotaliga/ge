@@ -136,6 +136,10 @@ bool over_portal(OverDraw& over, const MaterialView& eye, PortalView* through);
 void portal_frame(const render::FrameUniforms& frame, const MaterialView& eye,
                   const PortalView& through, float view_proj[16], float inverse[16], float eye_m[3],
                   float plane[4]);
+// The same off the frame's eye as its axes (a teleporter's view, tele_view.hpp).
+void portal_frame(const render::FrameUniforms& frame, const SceneEye& own,
+                  const PortalView& through, float view_proj[16], float inverse[16], float eye_m[3],
+                  float plane[4]);
 
 // A frame's draws for `eye` (the classic picture's eye: map units and degrees, the same eye the
 // frame is drawn from, with its fields of view) over the frame whose block is `frame`.

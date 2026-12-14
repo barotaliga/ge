@@ -380,6 +380,10 @@ void lay_vertices(Loading& L) {
             fhi[k] = std::max(fhi[k], double(s.vertices[v].pos[k]));
           }
         for (int k = 0; k < 3; ++k) f.centre[k] = 0.5 * (flo[k] + fhi[k]);
+        for (uint32_t v = base + 1; v < uint32_t(s.vertices.size()) && !f.round; ++v) {
+          const float* nw = s.vertices[v].nrm;
+          f.round = nv[0] * nw[0] + nv[1] * nw[1] + nv[2] * nw[2] < 0.99f;
+        }
         f.width =
             std::abs(f.normal[2]) * (fhi[0] - flo[0]) + std::abs(f.normal[0]) * (fhi[2] - flo[2]);
         f.height = fhi[1] - flo[1];
@@ -622,6 +626,7 @@ void merge_panels(Loading& L) {
         into->hi[k] = std::max(into->hi[k], hi[k]);
       }
       into->p.area += f.area;
+      into->p.round = into->p.round || f.round;
     }
     for (Box& b : panels) {
       Portal& p = b.p;

@@ -508,6 +508,7 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
   d.group = make("bsp", d.rebake_bounce.CreateView(), faces);
   d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank);
   if (d.scene_copy_view) d.scene_group = make("bsp.scene", d.scene_copy_view, faces);
+  if (d.tele_window) d.tele_group = make("bsp.tele", d.tele_window, faces);
 }
 
 }  // namespace detail::bsp_draw
