@@ -5,7 +5,7 @@
 # open calls (maps through brush, models by kind through morph and assets, sounds through audio).
 # Its protocol/ is the classic protocol family every classic game's own protocol shares: the net
 # channel, the info strings, the wire's fields, quantization and CRC-16 (net). Its app/ half is the
-# picture every game on classic maps shares (app/look.hpp: r_look, the r_ cvars and the
+# picture every game on classic maps shares (app/look.hpp: vid_classic, the r_ cvars and the
 # classic-enhance switches (enhance_switches.hpp) with a game's defaults, the world's and the
 # post's options), drawn through the brush module's renderer (ge_brush_app, linked below). Classic
 # enhance (games/shooters_edge/classicenhance) sits over this layer, never under it.

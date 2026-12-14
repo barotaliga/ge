@@ -65,6 +65,7 @@ updates that row's status file (`docs/goals/<row>.md`) in its PR.
 | [`docs/hub.md`](docs/hub.md) | The hub (M56): a community's website of every live game and demo; the master, the status record, the poller, the JSON API, the pages, the archive by hash, watching in a browser, the plan |
 | [`docs/tv.md`](docs/tv.md) | TV, proxy and forward for every game (M57): the four pieces and their names, the layers, the replay file version 2 and its tracks, the field codec and what it measured, the decisions |
 | [`docs/accounts.md`](docs/accounts.md) | Accounts and stats (M59): one account across every game, names reserved, tickets for our clients and codes for classic ones, the login settings, the match report, the hub's player pages |
+| [`docs/sebot.md`](docs/sebot.md) | The standalone bots (M100): `sebot`, a program that joins any server as a client; the tree, a bot's world, brains, voice and teamsays, `bot.cfg`, how a game starts bots, labs and training |
 
 **The working area.** `porting/` holds everything that only matters while modules are
 being carried over from their reference sources: the porting guide (`porting/README.md`),
@@ -598,6 +599,7 @@ and the directories agree.
 | `bots` | Anything a bot decides: `engine/ai`, the decision record every bot writes, `Run::trace`, `ge why`, making a bot more human, paths and thinking on a schedule (M16) |
 | `snow` | `engine/snow`: a layer of snow over any ground, `sample`, `press` and imprint records, the reference contacts, the snapshot, `ge snow`, the snow labs, the M29 plan (`docs/snow.md`) |
 | `console` | `engine/console`: a setting (cvar) added or named, its tier, cfg files and the console language, aliases, scripting, binds, the drop-down console, `ge cvar` and `ge cfg`, the `console` lab (M21) |
+| `variables` | Before adding or changing a setting (cvar) in Shooter's Edge or a classic game: the layer it registers in, its name and synonyms, classic, truthful or modern, classic mode (`vid_classic`) holding a modern one where it is registered, the quality rows |
 | `replay` | `engine/replay`: watching a run again: a game's `Run::clone`, the keyframes and their thinning, the player's seek in a step budget, the transport; later the replay file, the instant replay, the director, spectating by inputs and the video export (M23) |
 | `free-assets` | Sounds and models made free by others: the sources and the licences this repository can carry, fetching and unpacking, a game's registry of what it needs (Shooter's Edge's `games/shooters_edge/content/`), picking without listening, converting to our names, `classic.assetmap`, CREDITS.md |
 | `save` | `engine/save`: saves: the save file (header, chunks, directory, checksums), the state described once (`describe`, since and until, `GE_SAVE_PLAIN`), `ge save inspect`, the save labs; the M25 rows (the run saved, slots, pictures, characters, cloud, the content cache) |

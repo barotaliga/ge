@@ -133,7 +133,7 @@ void shoot_shadows(Scene& s) {
       // A dozen frames there first: the lights round a new place take their cubes a few a frame
       // (bsp_draw.hpp's fresh_cubes), as they do when a player walks into a room.
       if (device) {
-        look.look = "modern";
+        look.classic = false;
         for (int i = 0; i < settle; ++i)
           cl::draw_world(*device, *frame, v, fx, nullptr, 0, {}, out.view);
       }
@@ -154,7 +154,7 @@ void shoot_shadows(Scene& s) {
         const auto settled = [&](bool with_him) {
           const bool had = fx.has_self;
           fx.has_self = with_him && had;
-          look.look = "modern";
+          look.classic = false;
           for (int i = 0; i < settle; ++i)
             cl::draw_world(*device, *frame, v, fx, nullptr, 0, {}, out.view);
           fx.has_self = had;
@@ -265,7 +265,7 @@ void shoot_shadows(Scene& s) {
       // through the resolve): the floor his shadow darkens against the same floor without it.
       if (device) {
         const auto side_settled = [&] {
-          look.look = "modern";
+          look.classic = false;
           for (int i = 0; i < settle; ++i)
             cl::draw_world(*device, *frame, side, fx, nullptr, 0, {}, out.view);
           return ge::gpu::read_now(*device, out);

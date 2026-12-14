@@ -136,7 +136,6 @@ ge::lab::Picture picture_of(ui::Image img) {
 // The window's cvars the lab cannot register from their owners (those are GPU code), at the
 // window's defaults: so the rows the window lights are lit here too.
 constexpr std::pair<const char*, const char*> kWindowCvars[] = {
-    {"r_look", "modern"},
     {"vid_ref", "soft"},
     {"r_fx_lights", "0.2"},
     {"r_fx_glow", "0.15"},

@@ -1,0 +1,112 @@
+---
+name: variables
+description: "Use before adding, renaming or changing a setting (cvar) in Shooter's Edge or a classic game: which layer registers it (with the layering skill), its name (prefix, sub-settings, switches, one name one meaning, a game's spelling as a synonym), its kind for the look (classic, truthful or modern), classic mode (vid_classic) holding a modern one where it is registered (`classic_mode`), the quality table (r_quality's rows), and the tests that hold it. The engine's console mechanics are the console skill's."
+---
+
+# Variables: adding a setting that follows the patterns
+
+A setting (a cvar) is the player's handle on one thing. Each one answers five questions before
+its first line: **where** it is registered, **what** it is called, **what kind** of picture
+setting it is (if any), **whether classic mode holds it**, and **whether r_quality sets it**.
+The console's mechanics (tiers, cfg files, binds, `Cvars::add`/`bind`, synonyms, layers, scopes)
+are the `console` skill's and `docs/console.md`'s; this skill is the pattern our games follow on
+top of them.
+
+## 1. Where: the lowest layer whose games all mean the same by it
+
+Load the `layering` skill first: a setting lives on the lowest rung where every game means the
+same by it, and lifts there when a second game wants it. The console's layers, registered in this
+order (`games/shooters_edge/client/cvar_layers.hpp`):
+
+| Layer | What registers there | Example |
+| --- | --- | --- |
+| `engine` | any game would want it (`engine/`) | `vid_vsync`, `crosshair_alpha` |
+| `shooter` | every shooter (`genres/shooter`) | the move's knobs |
+| `classic` | the picture over classic maps, every classic game (`games/shooters_edge/classic/app/look_cvars*.cpp`) | `r_bloom_strength`, `vid_classic` |
+| `shell` | Shooter's Edge itself (`games/shooters_edge/client`, `menu/`) | `r_quality`, `hud_style` |
+| `game:<id>` | one game's own meaning (`games/shooters_edge/<id>/client/<id>_cvars*.cpp`) | a game's own tuning |
+
+- **A shared name means each game's own thing.** A game that registers a name a lower layer has
+  declares the overlap: `Overlap::same` (one setting, the game's default) or `Overlap::own` (the
+  game's meaning; the lower one set aside while it is loaded). An undeclared meeting is a clash
+  a test fails.
+- **One value per game** where a player wants it so: `<scope>:<name>` (`Cvars::set_scoped`), never
+  a second setting.
+
+## 2. What: its name
+
+`docs/console.md` § Names is the rule; in short:
+
+- **The prefix is the category**: `r_` the picture (never `gl_`), `v_` the view's motion and
+  tints, `cam_`, `demo_`, `tv_`, `scr_`, `vid_`, `m_`, `s_`, `hud_`, `cl_`, `sv_`. No module's
+  prefix: classic enhance's switches are `r_decals`, `r_blood`, `s_upscale`, never `ce_...`.
+- **A sub-setting is its parent's full name plus `_`**: `r_blood` → `r_blood_amount`.
+- **A switch is positive**: named for what it turns on (`cl_predict`, not `cl_nopred`).
+- **One thing is one setting.** Our short name is the main one. A game's own spelling of the same
+  thing is a **synonym** in that game's layer only (`add_synonym`, `add_mapped_synonym`,
+  `add_scaled_synonym`, `add_inverse_synonym`), shown or hidden by `con_synonyms`. It is never a
+  second cvar.
+- A game's own setting and every userinfo/serverinfo key the protocol or its mods read keep the
+  game's name.
+
+## 3. What kind: classic, truthful or modern (picture settings)
+
+Sort every picture setting into one of three kinds, and say which kind in the PR:
+
+| Kind | Meaning | Classic mode |
+| --- | --- | --- |
+| **classic** | a look the original game could already draw: a later client's tweak (brightness, a tint, the held weapon's place, crosshair size, particle size) | free |
+| **truthful** | the original's look drawn better than it could be: smoothed motion (`r_lerpmove`), the scale (`r_scale*`), anisotropy, upscaled packs, coloured light (`r_loadlit`) | free, unless its quality row holds it (the upscales and `r_loadlit` are rows) |
+| **modern** | our own look: every classic-enhance switch, bloom, live shadows, ray tracing, ragdolls, every effect, and every strength or share of one | **held** |
+
+When a setting is hard to sort, ask "could the original renderer have drawn exactly this?" (classic),
+then "is it still the original's picture, only cleaner?" (truthful). Anything else is modern.
+
+## 4. Classic mode: a modern setting is held where it is registered
+
+`vid_classic` 1 (classic mode, `games/shooters_edge/classic/classic_mode.hpp`) draws the game
+as it was first made: `Picture::classic` picks the classic drawing, and every modern setting is
+HELD (a `Cvars::lock`, owner `vid_classic`). A player who changes one reads
+`Classic mode (vid_classic 1) has disabled r_bloom. Type vid_classic 0 to turn classic mode off.`,
+and gets their own value back when classic mode goes off. There is no other look switch: never
+add one (`r_look` was removed for that reason).
+
+A modern setting is held in ONE of two ways, both chosen where it is declared. Never write hold
+code or a list of names of your own:
+
+1. **A row of the quality table** (below): held at level 0's value. Every classic-enhance switch
+   (`classic/enhance_switches.cpp`'s catalog) is one.
+2. **`classic_mode(...)` round the registration**, for a modern setting that is not a row:
+
+   ```cpp
+   // held at its default: a strength or share, moot with its feature off
+   ge::classic::classic_mode(bind(cv, {.name = "r_bloom_strength", ...}, &picture.bloom));
+   // held at the value that turns it off: a modern feature that is on by default
+   ge::classic::classic_mode(bind(cv, {.name = "r_raytrace", ...}, &picture.raytrace), "0");
+   ```
+
+   A setting registered below the classic layer (the engine's crosshair, the held weapon's
+   breath in `view/hand.cpp`) is marked by name beside the switch's hold in
+   `games/shooters_edge/menu/quality.cpp`'s `add_classic`: `ge::classic::classic_mode("name")`.
+
+The value held must draw the original: a feature off, or a share at the game's own (a share of 1
+that means "as the game did" stays at 1, so a game's own drift or bob is kept).
+
+## 5. Quality: r_quality's rows
+
+`r_quality 0..10` (`games/shooters_edge/menu/quality.cpp`, `kRows`) writes every row at once.
+Level 0 is the original, pixel for pixel: `vid_classic 1`, every row at its classic value. A
+setting gets a row when it is a real cost or look step a player would want the slider to move
+(a classic-enhance switch, a shadow or water stop, the scale). A row needs a value at every level,
+and level 0's must be the original's. A strength knob gets no row: it is held by `classic_mode`
+and keeps its default. `r_quality` with no classic enhance built in does not exist, and
+`hold_level_zero` starts the picture at level 0.
+
+## 6. The words and the tests
+
+- `.help` says what it does in a player's words; `.values` lists the values and marks
+  `(the default)`; `.related` names its neighbours. No `next:`, no backticks (player text).
+- `tests/shooters_edge_quality_test.cpp` holds the table (every row a cvar the window keeps,
+  levels distinct) and classic mode's refusal; add a check there for a new hold that matters.
+- A setting a lab sets uses its name in `--cvars`. Never set a lab's look by any name but
+  `vid_classic`.

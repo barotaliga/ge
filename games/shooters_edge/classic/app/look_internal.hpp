@@ -27,12 +27,12 @@ inline std::string default_text(const std::string& v) { return v; }
 // sets its own Picture before registering keeps its own (the values' "(the default)" marks
 // following, console/words.hpp's `values_for_default`).
 template <class T>
-void bind(ge::console::Cvars& cv, ge::console::CvarSpec spec, T* field) {
+ge::console::Cvar& bind(ge::console::Cvars& cv, ge::console::CvarSpec spec, T* field) {
   const std::string fallback = default_text(*field);  // the registry copies both
   const std::string values = ge::console::values_for_default(spec.values, fallback);
   spec.fallback = fallback;
   spec.values = values;
-  cv.bind(spec, field);
+  return cv.bind(spec, field);
 }
 
 // add_cvars's second half (look_cvars_world.cpp): the world's and the players' settings.

@@ -493,7 +493,7 @@ void run(gl::Lab& lab) {
   const bool price = lab.arg("price") == "1" || stops;
   std::string error;
   shooters_edge::look::Picture picture;  // the world reads it every frame
-  if (!lab.arg("look").empty()) picture.look = lab.arg("look");
+  if (!lab.arg("look").empty()) picture.classic = std::string_view(lab.arg("look")) == "classic";
   {
     // The runner's --cvars ("r_scale 0.75"), on every run: the timed one, its pictures and each
     // priced row's base. A level of the quality preset too ("r_quality 0; r_scale 1": the classic
@@ -772,10 +772,10 @@ void run(gl::Lab& lab) {
         if (off[i].name == pr.name)
           boxes.push_back(
               {pr.name + (stops ? "" : " off") + ", saves " + fixed(pr.frame_ms, 2), frames_of[i]});
-    const gl::Chart pc =
-        gl::box_chart({"frame time with each thing off, " + bench.name + ", r_look " + picture.look,
-                       setup, "frame time (ms)", "run"},
-                      boxes);
+    const gl::Chart pc = gl::box_chart({"frame time with each thing off, " + bench.name +
+                                            ", vid_classic " + (picture.classic ? "1" : "0"),
+                                        setup, "frame time (ms)", "run"},
+                                       boxes);
     lab.note(gl::chart_text(pc, 4));
     lab.shot({"price",
               "THE PRICE: " + bench.name,
@@ -786,7 +786,9 @@ void run(gl::Lab& lab) {
                   fixed(cl::price_noise(bases), 2) +
                   " ms (the largest gap between neighbouring all-on runs) is noise.",
               "the rows whose saving clears the noise are what the look pays for",
-              {{"demo", bench.name}, {"size", lab.arg("size")}, {"look", picture.look}}},
+              {{"demo", bench.name},
+               {"size", lab.arg("size")},
+               {"look", picture.classic ? "classic" : "modern"}}},
              gl::to_picture(pc.plot), gl::Det::measured);
   }
   if (device)
@@ -810,7 +812,8 @@ const gl::LabSpec kSpec{
      {"game", ge::classic::content::kProfiles[0].base_dir.data(),
       "the game folder under --basedir"},
      {"demo", "demo1", "the demo to play, by name or path"},
-     {"look", "", "r_look for the run: classic or modern (empty: the game's default)"},
+     {"look", "",
+      "the look for the run: classic (vid_classic 1) or modern (empty: the game's default)"},
      {"stride", "1",
       "draw and time every Nth of the demo's frames (the rest stepped; the pictures always drawn)"},
      {"particles", "",

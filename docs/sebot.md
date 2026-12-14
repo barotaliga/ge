@@ -1,0 +1,110 @@
+# The standalone bots: `sebot`
+
+The shooter's bots are a program of their own, `sebot`, that joins a server the way a person's
+client does: over the network, with a real ping, seeing only what the server sends it. The games
+carry no bot code (Quake III Arena's own bots are the one exception, below): a Quake build has
+no fighter, no nav and no bot data in it. `sebot` is installed beside the game, and the game
+starts it when a player asks for bots.
+
+```
+sebot connect 127.0.0.1:27500 --count 4
+sebot connect quake.example.org:27500 --count 2 --team red --skill expert --brain shared
+sebot train <recordings...>
+```
+
+It lives in `bot/` at the top of the tree (GPL-2.0-or-later, `bot/LICENSE.md`), beside `engine/`,
+`genres/`, `kits/` and `games/`. Roadmap: [M100](goals/M100.md).
+
+## Why a client, not a seat on the server
+
+- **The same grounds as a person.** A bot seated inside the server reads the match with no delay
+  and moves on the server's own frame. A bot on a client has a ping, loses packets, predicts its
+  own move and leads its aim by its own latency, as a player does.
+- **Any server.** A server needs nothing for it: ours, a dedicated server somewhere else, a
+  server running a match mod. A player on that server cannot tell a bot from a person: a name
+  from a pool, the same client string and user info as the game's own client, nothing on the
+  wire that marks it.
+- **The games stay lean.** The bots' code and data (the brain, the nav, the trained nets, the
+  map book) are built and shipped with `sebot` alone.
+
+## The tree
+
+| Path | What |
+| --- | --- |
+| `bot/brain/` | The brain every game's bots share: the fighter, the mind, the nav and the map's nav built from its file, the pilot, the senses, aim, dodge, talk, the trained nets and the where head |
+| `bot/<id>/` | One game's bot module (`q1`, `q2`, `q3`): its network client turned into a bot's world (the mirror), its arsenal, its move for the nav, its words |
+| `bot/cli/` | The `sebot` program: `connect`, `train`, `status`, the console on stdin |
+| `bot/labs/` | The bots' labs: a server and `sebot` in one process on the simulated network |
+| `bot/train/` | The offline trainer (Python, run on its own, never in a game) |
+
+`SEBOT_GAMES` (a CMake list, by default every game the build has) picks the modules a `sebot` is
+built with. A server whose protocol has no module in the build is refused: `sebot connect`
+answers that this `sebot` cannot play that game. `make sebot` builds the program alone: the
+engine's libraries it uses, the kits and each module's network client library
+(`shooters_edge_<id>_netclient`), and nothing of a game's window, HUD, recordings or server.
+
+Nothing under `games/` includes or links `bot/`. `bot/` links the games' network client libraries
+and the kits (the dependency runs one way).
+
+## A bot's world
+
+- **What it sees** is what its client is sent: the players in its view, the entities of the
+  newest frame, its own stats, the sounds. Its own player is predicted to now through the move
+  over the map, as the window's client predicts it. Another player's health, armour or weapons,
+  and any entity the server did not send, read as unknown.
+- **The map** is read from the player's own packs (`--basedir`) by the name the server sends,
+  over the game folder the server names. A missing map comes down the way the game's client
+  fetches it. The nav is built from the map file and its entities (the spawn spots, the doors,
+  plats, buttons and teleporters), with no rules run.
+- **Movers** are named by the server's entity numbers: the entity whose baseline carries the
+  same brush model.
+- **The clock** is the client's own. Every timer is a difference, so the server's clock is never
+  read.
+
+## Brains and talk
+
+One `sebot` process is one squad. Its bots talk to each other in two ways:
+
+- **Voice**: an internal channel between the bots of one process, for facts (a foe seen at a
+  place, an item taken, where each one goes). It is held to speech: a message takes as long as
+  saying it would, and one bot speaks at a time.
+- **Teamsays**: the lines a team types, sent as `say_team` like a player's bound keys, with no
+  rate limit. They are what spectators, recordings and human teammates see; a person's teamsay
+  is read by the bots the same way.
+
+`--brain own` (the default) gives each bot its own mind: it knows what its client sees and what
+it hears. `--brain shared` gives the squad one mind: what any bot sees, all of them know.
+
+Several `sebot` processes may join one server. Bots in different processes share no brain and no
+voice: they hear each other through teamsays alone.
+
+## Settings: `bot.cfg`
+
+`sebot` reads `bot.cfg` from the game folder (or `--config=<file>`): skill, temper and traits,
+the brain, the voice, the name pool, and the trained net and where-head files. A setting has the
+same name in the file, on the command line and on `sebot`'s console (`bot2 skill expert`).
+
+## How a game starts bots
+
+- `addbot [N]` in the game's console starts `sebot connect <this server> --count N` as a child
+  process; the process ends when the game quits. `removebot [name|all]` lets bots go and ends the
+  process when none is left. These commands, and the bot rows of the menus, are shown only when
+  the `sebot` program is beside the game.
+- A dedicated server has no bot setting: its owner runs `sebot` beside it.
+- `secli bot ...` hands its words to `sebot`.
+
+**Quake III Arena's own bots stay in the game.** Its players expect them: `addbot` in Quake III
+Arena, `bot_minplayers` and the classic remix's `cr_bots` keep seating them inside the server,
+as before. `sebot`'s q3 module is the shared bots joining a Quake III Arena server as clients.
+
+## Determinism and labs
+
+A lab runs a server and `sebot` in one process over the engine's simulated network
+(`engine/net`), on a fixed clock with a set ping, loss and jitter, so a run repeats to the bit
+like any other lab. Bots that see with a delay play differently from bots seated in the server,
+so the bots' labs' digests are written again once, in the row that moves them.
+
+## Training
+
+The rows read off recordings, the trainer, the trained nets and the where head move with the
+brain: `sebot train` is the front door, and the nets are named in `bot.cfg`.

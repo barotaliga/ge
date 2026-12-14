@@ -206,7 +206,7 @@ Made make_world(ge::gpu::Device& d, const cl::SearchPath& files, const cl::Loade
   Made m;
   m.picture = std::make_unique<shooters_edge::look::Picture>();
   m.con = std::make_unique<ge::console::Console>();
-  m.picture->look = ask.quality == 0 ? "classic" : "modern";
+  m.picture->classic = ask.quality == 0;
   // Every quality through the console, 0 too: it sets the look's own settings for the level (the
   // classic light's), which a picture left at its defaults does not have.
   shooters_edge::look::add_picture_cvars(*m.con, *m.picture);

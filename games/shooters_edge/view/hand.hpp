@@ -93,7 +93,7 @@ struct ViewSettings {
   double switch_fire = 4;  // r_viewmodel_switch_fire, a shot's speed-up of the raise
   double size = 1;         // r_viewmodel_size (Quake's): depth 0.5 + size / 2
   double unit_m = 0.025;   // a game unit, m (the brush maps')
-  // THE CLASSIC LOOK'S MOTION (r_look classic: r_quality 0): a weapon at the eye turns with the
+  // THE CLASSIC LOOK'S MOTION (vid_classic 1: r_quality 0): a weapon at the eye turns with the
   // look at once, never breathes, kicks or dips, and rides the bob alone (r_viewmodel_sway still
   // scales that bob and a game's own sway; r_viewmodel_idle 0 holds a game's idle run, hold_idle).
   // Quake's own also sits `classic_lift` game units up

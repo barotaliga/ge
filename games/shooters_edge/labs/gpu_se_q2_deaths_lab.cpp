@@ -370,7 +370,7 @@ void run(gl::Lab& lab) {
     s.h = static_cast<uint32_t>(size[1]);
   }
   for (int v = 0; v < kLooks; ++v) {
-    s.looks[v].look = "modern";
+    s.looks[v].classic = false;
     s.looks[v].ce.ragdolls = v == 1;
   }
   const std::string list = lab.arg("kinds");
