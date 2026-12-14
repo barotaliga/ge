@@ -571,8 +571,12 @@ void write_frame(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r, R
 // effects to throw the game's pieces.
 void burst_or_tear(Ragdolls& r, size_t i, const RagdollWorld& world, const BlowsOn& blew,
                    double t) {
-  const bool torn = world.gore && tear_ragdoll(r, i, *blew.hardest, blew.damage, t);
-  note_burst(r, r.bodies[i], blew, t);
+  // The blow copied first: it may be the body's own (its last), and tearing moves the bodies.
+  const LimpBlow hardest = *blew.hardest;
+  BlowsOn kept = blew;
+  kept.hardest = &hardest;
+  const bool torn = world.gore && tear_ragdoll(r, i, hardest, blew.damage, t);
+  note_burst(r, r.bodies[i], kept, t);
   r.bursts.back().gore = torn;
 }
 

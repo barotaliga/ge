@@ -241,6 +241,11 @@ bool tear_ragdoll(Ragdolls& r, size_t i, const LimpBlow& hit, double damage, dou
     torn.push_back(uint8_t(fx::tear_bone(body, at)));
   }
   cuts.torn = torn;
+  // No more pieces than the model has spare frames left for (piece 0 keeps the body's own).
+  const uint32_t taken = r.used.contains(b.model) ? r.used.at(b.model) : 0u;
+  cuts.most = 1;
+  for (uint32_t s = 0; s < kRagdollBodies; ++s)
+    if ((taken & (1u << s)) == 0) ++cuts.most;
   fx::GoreCut cut;
   fx::gore_cut(body, mesh, cuts, r.seed++, cut);
   if (cut.pieces < 2) return false;
