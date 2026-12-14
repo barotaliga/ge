@@ -195,7 +195,7 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
   auto& opened = a.opened;
   auto& prefs = a.prefs;
   cl::ListenOptions listen_opt;
-  shooters_edge::net::home_listen(listen_opt);  // the home game's listen server
+  shooters_edge::net::played_listen(remote, listen_opt);  // the played game's listen server
   listen_opt.files = &files;
   listen_opt.remix = &remix;          // a campaign's own map changes read through it (cr_monsters)
   listen_opt.bots_background = true;  // no frame waits for the bots' nav (bots/bot_seats.hpp)

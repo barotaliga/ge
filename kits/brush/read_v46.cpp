@@ -136,7 +136,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       x = c.i32();
     }
     // The marks: the sky by its flag, a liquid's kind by its contents (else by its name), a face
-    // that lets light through by its contents.
+    // that lets light through by its contents, a teleporter's field by its name (when asked).
     for (size_t i = 0; i < m.textures.size(); ++i) {
       Texture& t = m.textures[i];
       const int32_t k = shader_contents[i];
@@ -147,6 +147,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
                  : (k & kSlimeContents) ? Liquid::slime
                  : (k & kWaterContents) ? Liquid::water
                                         : Liquid::none;
+      t.portal = o.portal_fields && portal_field_name(t.name);
     }
   }
 

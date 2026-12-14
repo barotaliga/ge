@@ -332,7 +332,7 @@ void run(gl::Lab& lab) {
     // The rockets each player fired.
     std::array<std::vector<sb::RocketShot>, 32> shots;
     // A rocket gone near another player alive then was a shot at him.
-    const auto at_another = [&](const cl::DemoFlight& f) {
+    const auto at_another = [&](const ge::shooter::Flight& f) {
       for (size_t k = 0; k < 32; k++) {
         if (static_cast<int>(k) == f.shooter || scan.tracks[k].empty()) continue;
         const std::vector<sb::TrackPoint>& tr = scan.tracks[k];
@@ -344,7 +344,7 @@ void run(gl::Lab& lab) {
       }
       return false;
     };
-    for (const cl::DemoFlight& f : scan.flights)
+    for (const ge::shooter::Flight& f : scan.flights)
       if (!f.grenade && f.shooter >= 0 && f.shooter < 32)
         shots[static_cast<size_t>(f.shooter)].push_back({f.t0, f.t1, f.from, f.to, at_another(f)});
     std::vector<std::vector<sb::RocketJump>> found(32);
@@ -437,7 +437,7 @@ void run(gl::Lab& lab) {
                      to_fixed(tr[g].origin.y, 0) + " " + to_fixed(tr[g].origin.z, 0);
           }
           // His own blasts that went within 160 of him in the window.
-          for (const cl::DemoFlight& fl : scan.flights) {
+          for (const ge::shooter::Flight& fl : scan.flights) {
             if (fl.shooter != static_cast<int>(k) || fl.t1 < tr[first].t || fl.t1 > p.t) continue;
             const auto it =
                 std::lower_bound(tr.begin(), tr.end(), fl.t1,

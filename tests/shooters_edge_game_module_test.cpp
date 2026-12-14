@@ -13,6 +13,7 @@
 #include "check.hpp"
 #include "net/address.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_archive.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/shells.hpp"
@@ -160,6 +161,21 @@ TEST(quakes_client_row_gives_the_home_games_adapter) {
   CHECK(&cl::home_adapter() == &cl::qw_adapter());
   CHECK(&cl::adapter_of("q9") == &cl::qw_adapter());
   CHECK(q1->listen_named == nullptr && q1->demo_unwrap == nullptr);  // the shared client's own
+}
+
+// Quake's own archive of recordings is its row's: found by its ending and its first bytes through
+// the table, and no other row claims a zip's bytes.
+TEST(quakes_row_offers_its_archive_of_recordings) {
+  namespace cl = shooters_edge::client;
+  const cl::ClientModule* q1 = cl::client_module("q1");
+  CHECK(q1 != nullptr && q1->archive != nullptr);
+  if (q1 == nullptr || q1->archive == nullptr) return;
+  CHECK(cl::demo_archive_by_ending("dz") == q1->archive);
+  CHECK(cl::demo_archive_by_ending("zip") == nullptr);
+  const uint8_t head[12] = {'D', 'Z', 3, 0, 12, 0, 0, 0, 0, 0, 0, 0};
+  CHECK(cl::demo_archive_of(head) == q1->archive);
+  const uint8_t zip[4] = {'P', 'K', 3, 4};
+  CHECK(cl::demo_archive_of(zip) == nullptr);
 }
 
 // The client's table: a build of every game has Quake II's row, which answers a gun's flash.

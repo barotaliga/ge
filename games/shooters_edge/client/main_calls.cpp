@@ -236,6 +236,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   switch_step("Loading the game's rules...");
   if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
     return false;
+  sn::played_listen(remote, listen.opt);  // the game switched to hosts its own games
   listen.opt.registered = game_content.registered;
   listen.opt.episodes = game_content.episodes;
   listen.opt.item_names = game_content.item_names;

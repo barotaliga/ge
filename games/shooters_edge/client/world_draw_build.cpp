@@ -440,6 +440,8 @@ bool world_stale(const WorldDraw& f) {
          a.bloom != b.bloom || a.far_land != b.far_land ||
          // A 46 map's flames are paced when its materials are read (r_fire_speed).
          (f.materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
+         // And its teleporters' fields marked as the map is read (r_teleports).
+         (f.materials && a.ce.teleports != b.ce.teleports) ||
          // A 46 map is read for one look: the other look asks for it again.
          (f.materials &&
           materials_classic(*f.materials) != (look::look_of(b) == look::Look::classic));

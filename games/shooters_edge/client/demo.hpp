@@ -52,6 +52,7 @@
 // ge:keywords demo recording dem playback timedemo benchmark single-player multiplayer client
 // ge:keywords serverinfo serverdata playerinfo packet-entities clientdata view-entity open_demo
 // ge:keywords next_frame demo-format demo-state stats intermission multiview mvd gzip track dzip
+// ge:keywords demo-archive
 // ge:keywords voice-format qwdv mvdv voice-header sound-events static-sounds read_voice
 // ge:keywords updatefrags frags updateuserinfo player-names dead gib topcolor setinfo gamedir
 // ge:keywords print centerprint obituary chat demo-print q2 dm2 q2-demo configstring mvd2
@@ -591,12 +592,12 @@ struct Demo {
   DemoModuleBox module_state;  // the format's module's own (null: it keeps none)
   // The module whose demo_next_last reads it (client_module.hpp; null: a demo_begin one's).
   const ClientModule* last_reader = nullptr;
+  const char* archive = nullptr;  // the game archive it came out of ("dzip"; demo_archive.hpp)
   // Opened from a demo series: the series and the entry these bytes are (null: a lone recording).
   std::shared_ptr<const DemoSeries> series;
   size_t series_at = 0;
   std::vector<ge::vfs::Wrapping> layers;  // what open_demo peeled, outermost first
   std::string inner_name;                 // the recording's name inside an archive ("": none)
-  bool dzip = false;                      // it came out of a Dzip archive (demo_dzip.hpp)
   bool truncated = false;                 // a packed recording cut short: plays to its last flush
   // Quake II blocks of up to 32768 bytes (a joined later protocol's stream: one message longer
   // than a block, q2_proto_in.hpp); a recording's are 1400 unless its server data says extended.
@@ -605,6 +606,10 @@ struct Demo {
   // joined client sets it, q2/net/q2_proto_in.hpp): what the prediction runs when no feel is told.
   bool strafe_hack = false;
   bool replay_v2 = false;  // it came out of a replay file version 2 (.ged)
+  // The multiview format: every record sent to some player is read, whoever it was for, so every
+  // player's own updates are seen (a player's place goes only to those who could see him); for a
+  // pass over every player (mvd_keys.hpp), never for a view.
+  bool every_player = false;
   // The players' input its replay file's commands track holds (demo_keys.hpp; null: none), read
   // when it was opened, for the keys over the demo (`demo_keys`).
   std::shared_ptr<const DemoKeys> keys;
@@ -631,10 +636,6 @@ struct Demo {
   // own stats (the stats records write them; the tracked one's are copied to `state.stats`).
   int track = -1;
   std::vector<std::array<int32_t, kStatCount>> player_stats;
-  // The multiview format: every record sent to some player is read, whoever it was for, so every
-  // player's own updates are seen (a player's place goes only to those who could see him); for a
-  // pass over every player (mvd_keys.hpp), never for a view.
-  bool every_player = false;
   // The client format: the recording's own slot, whether it was a spectator's, and since when no
   // player has matched its view (-1: one matches). A SPECTATOR'S recording that tracked a player
   // (its server data's slot with bit 7) rides that player: the file does not name him, so each

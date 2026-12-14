@@ -56,15 +56,35 @@ enum Kind : uint32_t {
 };
 inline constexpr int kKinds = 12;
 
+// A TELEPORTER'S FACE LIT BY ITS ROOM: the brightest baked light on the floor under the points
+// every kTeleLightOut units out from the face's middle, kTeleLightSteps of them, each found within
+// kTeleLightReach units down (light_probe.hpp's `light_below`), packed into the face's vertices'
+// style word: kTeleLitMark in the top byte, each colour's luxel byte (red low), as the lightmaps
+// hold it. The modern look's field is drawn under it (bsp.wgsl's `tele_light`); a word without the
+// mark is lit full.
+inline constexpr float kTeleLightOut = 16;
+inline constexpr int kTeleLightSteps = 8;
+inline constexpr float kTeleLightReach = 512;
+inline constexpr uint32_t kTeleLitMark = 0x01000000u;
+inline uint32_t tele_lit(const float rgb[3]) {
+  uint32_t w = kTeleLitMark;
+  for (int k = 0; k < 3; ++k) {
+    const float c = rgb[k] * 255.0f + 0.5f;
+    w |= uint32_t(c < 0 ? 0 : c > 255 ? 255 : c) << (8 * k);
+  }
+  return w;
+}
+
 // One vertex: engine metres, the texture's texels, the lightmap atlas's uv (its first style's
 // layer; with none -1 -1, -2 -2 a lit map's plain face left dark, a liquid's face its map marks a
 // third or two thirds opaque -1 and that opacity), the normal, the texture's rectangle in the atlas
 // (mip 0 texels: x, y, w, h), its kind, the map vertex it was made from, its place in the rebaked
 // atlas (rebake.hpp; −1 when there is none), its face's light styles (four bytes, the first in the
-// low byte, 255 past the last; the k-th style's lightmap is layer k of the atlas) and its texture's
-// animation (`Scene::frames`: the sequence's first frame in the low 16 bits, its frame count in the
-// next 7, kAnimFlowing when the picture slides along the face (`Texture::flowing`), this texture's
-// own frame in the top 8; 0 a still texture).
+// low byte, 255 past the last; the k-th style's lightmap is layer k of the atlas; a teleporter's
+// face, which has no lightmap, carries the room's light there instead: `tele_lit`) and its
+// texture's animation (`Scene::frames`: the sequence's first frame in the low 16 bits, its frame
+// count in the next 7, kAnimFlowing when the picture slides along the face (`Texture::flowing`),
+// this texture's own frame in the top 8; 0 a still texture).
 struct DrawVertex {
   float pos[3];
   float st[2];

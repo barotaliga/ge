@@ -82,6 +82,7 @@ struct HeldState;
 struct PlayerState;
 struct ViewState;
 struct Demo;
+struct DemoArchive;
 struct Missile;
 struct Listen;
 struct Effect;
@@ -122,6 +123,9 @@ struct ClientModule {
   int (*demo_begin_last)(std::vector<uint8_t>& bytes, Demo& out, std::string& error) = nullptr;
   DemoRead (*demo_next_last)(Demo& d, std::string& error) = nullptr;
   const char* demo_words = nullptr;
+  // Its own archive of recordings (demo_archive.hpp), opened by the demo player and listed by a
+  // web source; null: none.
+  const DemoArchive* archive = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
   // What an entity of a recording it began flies as, by its effect bits; false: no missile.
