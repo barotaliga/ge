@@ -14,6 +14,7 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/client/ragdoll_gore.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 
@@ -381,4 +382,114 @@ TEST(a_figure_worked_out_each_frame_is_dropped_when_it_lives_again) {
   cl::begin_ragdolls(r, 0.2);
   CHECK(!cl::ragdoll_points(r, world, in, 0.2, out, normals));  // respawned
   CHECK(!cl::ragdoll_falling(r, 7));
+}
+
+TEST(with_r_gore_a_bursting_body_tears_into_limp_pieces_drawn_whatever_its_entity_does) {
+  const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
+  const sh::Hull hull = floor.hull();
+  for (const bool gore : {false, true}) {
+    gr::MorphModel mesh = column_figure();
+    cl::Ragdolls r;
+    gr::MorphPose standing, pose;
+    cl::RagdollIn in;
+    in.entity = 9;
+    in.spare = 1;
+    in.step = 1;
+    in.shape = &ge::ragdoll::biped();
+    in.mesh = &mesh;
+    in.pose = &standing;
+    cl::RagdollWorld world;
+    world.hull = &hull;
+    world.burst_damage = 40;
+    world.gore = gore;
+    cl::begin_ragdolls(r, 0);
+    CHECK(cl::ragdoll_pose(nullptr, nullptr, r, world, in, 0, pose));
+    cl::note_ragdoll_look(r, 9, gr::MorphDraw{});
+    // A rocket at his chest once he lies: a body's worth of damage and more.
+    const double chest[3] = {0, 0.3, 0.2};
+    const std::vector<cl::LimpBlow> blows = {cl::blast_blow(chest, 1.0)};
+    world.blows = blows;
+    std::vector<gr::MorphDraw> draws;
+    for (int n = 61; n <= 120; n++) {
+      const double t = n / 60.0;
+      cl::begin_ragdolls(r, t);
+      draws.clear();
+      if (n < 70) CHECK(cl::ragdoll_pose(nullptr, nullptr, r, world, in, t, pose));
+      cl::step_gore(nullptr, nullptr, r, world, t, draws);
+    }
+    CHECK(!r.bursts.empty() && r.bursts.back().gore == gore);
+    if (!gore) {
+      CHECK(draws.empty());  // the game's pieces thrown, the body gone with its entity
+      continue;
+    }
+    // Torn: more than one piece, each a body of its own, the torn-off ones on no entity, every one
+    // drawn though the entity stopped drawing at once; pushed apart by the blast.
+    CHECK(r.bodies.size() >= 2);
+    CHECK(draws.size() == r.bodies.size());
+    double spread = 0;
+    for (const cl::Ragdoll& b : r.bodies) {
+      CHECK(b.gore);
+      const double d[3] = {b.body.at[0].x - r.bodies[0].body.at[0].x,
+                           b.body.at[0].y - r.bodies[0].body.at[0].y,
+                           b.body.at[0].z - r.bodies[0].body.at[0].z};
+      spread = std::max(spread, std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
+    }
+    for (size_t i = 1; i < r.bodies.size(); i++) CHECK(r.bodies[i].entity == 0);
+    CHECK(spread > 0.3);
+    // Kept a while, then gone with their spare frames.
+    cl::begin_ragdolls(r, 1.0 + cl::kGoreKeepS + 1);
+    CHECK(r.bodies.empty() && r.used[0] == 0);
+  }
+}
+
+TEST(with_r_gore_a_figure_killed_outright_tears_from_the_pose_it_last_stood_in) {
+  const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
+  const sh::Hull hull = floor.hull();
+  for (const bool gore : {false, true}) {
+    gr::MorphModel mesh = column_figure();
+    cl::Ragdolls r;
+    gr::MorphPose standing, pose;
+    cl::RagdollIn in;
+    in.entity = 9;
+    in.modelindex = 3;
+    in.spare = 1;
+    in.step = 0;  // alive
+    in.shape = &ge::ragdoll::biped();
+    in.mesh = &mesh;
+    in.pose = &standing;
+    cl::RagdollWorld world;
+    world.hull = &hull;
+    world.gore = gore;
+    for (int n = 0; n < 60; n++) {
+      cl::begin_ragdolls(r, n / 60.0);
+      CHECK(!cl::ragdoll_pose(nullptr, nullptr, r, world, in, n / 60.0, pose));  // as animated
+      cl::note_ragdoll_look(r, 9, gr::MorphDraw{});
+    }
+    // A quad rocket at his chest: the entity turns its head (another model) the next frame.
+    CHECK(cl::ragdoll_killed_outright(r, 9, 4) == gore);
+    CHECK(!cl::ragdoll_killed_outright(r, 9, 3));  // still the figure: alive, or dying slowly
+    const double chest[3] = {0, 1.2, 0.2};
+    const std::vector<cl::LimpBlow> blows = {cl::blast_blow(chest, 0.99)};
+    world.blows = blows;
+    const std::vector<int> killed = {9};
+    world.gore_kills = killed;
+    std::vector<gr::MorphDraw> draws;
+    for (int n = 60; n <= 90; n++) {
+      const double t = n / 60.0;
+      cl::begin_ragdolls(r, t);
+      cl::burst_ragdolls_now(r, world, t);
+      world.gore_kills = {};
+      draws.clear();
+      cl::step_gore(nullptr, nullptr, r, world, t, draws);
+    }
+    if (!gore) {
+      CHECK(r.bodies.empty() && draws.empty());  // the game's own gibs
+      continue;
+    }
+    // Torn from the standing pose into limp pieces, each drawn, the burst throwing blood only.
+    CHECK(!r.bursts.empty() && r.bursts.back().gore);
+    CHECK(r.bodies.size() >= 2);
+    CHECK(draws.size() == r.bodies.size());
+    for (const cl::Ragdoll& b : r.bodies) CHECK(b.gore);
+  }
 }

@@ -429,6 +429,7 @@ struct ModelsRead {
   std::vector<ge::render::MorphModel> morphs;
   std::vector<ge::render::SpriteFrame> frames;
   uint32_t glow_disc = ModelKind::kNone;  // the glow disc's frame among them (gl_flashblend)
+  uint32_t gore_caps = ModelKind::kNone;  // r_gore's cap model among the morphs (ragdoll_gore.hpp)
   ge::render::TintRamps ramps;
   models::LightProbe probe;
   std::unordered_map<std::string, uint32_t> player_skins;  // skin key -> its `skin_files` row

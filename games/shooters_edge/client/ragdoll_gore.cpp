@@ -1,0 +1,320 @@
+// Bodies torn from their own models (r_gore): the cut, the pieces made limp bodies, the cap model
+// and its frames (ragdoll_gore.hpp).
+//
+// ge:summary r_gore: a limp body torn into limp pieces, their skins and caps, the cap model
+// ge:keywords r_gore gore tear_ragdoll gore_cap_model write_caps pieces caps flesh bone
+// ge:skill shooter morph
+// ge:test tests/shooters_edge_ragdolls_test.cpp
+#include "shooters_edge/client/ragdoll_gore.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
+
+#include "core/math.hpp"
+#include "ragdoll/skin.hpp"
+#include "shooters_edge/app/corpse_burst.hpp"
+#include "shooters_edge/app/gore_cut.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace rg = ge::ragdoll;
+namespace gr = ge::render;
+namespace fx = shooters_edge::effects;
+using Vec3 = ge::core::Vec3;
+
+Vec3 sub(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+Vec3 add(const Vec3& a, const Vec3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+Vec3 mul(const Vec3& a, double s) { return {a.x * s, a.y * s, a.z * s}; }
+double dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+Vec3 cross(const Vec3& a, const Vec3& b) {
+  return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+double length(const Vec3& a) { return ge::core::hypot(ge::core::hypot(a.x, a.y), a.z); }
+
+// The cap model's layers down its skin, and each corner's layer in a unit's five triangles (rim 0,
+// flesh 1, bone 2, marrow 3), in app/gore_cut.cpp's order for one cap edge.
+constexpr float kLayerV[4] = {0.12f, 0.42f, 0.72f, 0.92f};
+constexpr uint8_t kUnitLayers[15] = {0, 0, 1, 0, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3};
+constexpr uint32_t kCapSkinW = 32, kCapSkinH = 16;
+
+double hash01(uint32_t x) {
+  x ^= x >> 16;
+  x *= 0x7FEB352Du;
+  x ^= x >> 15;
+  x *= 0x846CA68Bu;
+  x ^= x >> 16;
+  return double(x) / 4294967296.0;
+}
+
+// The colour of the cap's skin at row `y` (sRGB): skin's edge and fat, muscle, bone, marrow.
+void cap_texel(uint32_t x, uint32_t y, uint8_t out[4]) {
+  const double n = hash01(x * 131u + y * 977u + 7u);
+  double c[3];
+  if (y == 0) {
+    c[0] = 140, c[1] = 62, c[2] = 52;  // the skin's cut edge
+  } else if (y < 4) {
+    c[0] = 220, c[1] = 185, c[2] = 118;  // fat
+  } else if (y < 10) {
+    const double streak = hash01(x * 37u + 11u);  // muscle runs in fibres
+    c[0] = 118 + 40 * streak, c[1] = 18 + 12 * streak, c[2] = 16 + 8 * streak;
+  } else if (y < 13) {
+    c[0] = 222, c[1] = 212, c[2] = 186;  // bone
+  } else {
+    c[0] = 92, c[1] = 14, c[2] = 12;  // marrow
+  }
+  for (int k = 0; k < 3; ++k) out[k] = uint8_t(std::clamp(c[k] * (0.85 + 0.3 * n), 0.0, 255.0));
+  out[3] = 255;
+}
+
+// The bone of `bones` whose length passes nearest `p`.
+int nearest_bone(const rg::Body& body, const std::array<bool, rg::kMaxBones>& bones,
+                 const Vec3& p) {
+  int best = -1;
+  double best_d = 1e300;
+  for (int k = 0; k < body.bones; ++k) {
+    if (!bones[size_t(k)]) continue;
+    const Vec3& a = body.at[body.bone[size_t(k)].a];
+    const Vec3& b = body.at[body.bone[size_t(k)].b];
+    const Vec3 ab = sub(b, a);
+    const double l2 = dot(ab, ab);
+    const double s = l2 > 0 ? std::clamp(dot(sub(p, a), ab) / l2, 0.0, 1.0) : 0.0;
+    const double d = length(sub(p, add(a, mul(ab, s))));
+    if (d < best_d) best_d = d, best = k;
+  }
+  return best < 0 ? 0 : best;
+}
+
+// `p` held by bone `k` alone, where it is now.
+rg::Bound rigid(const rg::Body& body, int k, const Vec3& p) {
+  const rg::BoneFrame f = rg::bone_frame(body, k);
+  const Vec3 d = sub(p, f.origin);
+  rg::Bound out;
+  out.count = 1;
+  out.bone[0] = uint8_t(k);
+  out.weight[0] = 1;
+  out.local[0] = {dot(d, f.axis), dot(d, f.front), dot(d, f.side)};
+  return out;
+}
+
+// Piece `p` of `cut` made a limp body from `b`: its joints to the other pieces let go, its skin
+// bound to its own bones, its caps.
+Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
+  Ragdoll q = b;
+  const fx::GorePiece& piece = cut.piece[size_t(p)];
+  std::array<bool, rg::kMaxBones> bones{};
+  bool any = false;
+  for (int k = 0; k < b.body.bones && size_t(k) < cut.bone_piece.size(); ++k)
+    if (cut.bone_piece[size_t(k)] == p) bones[size_t(k)] = any = true;
+  if (!any) {  // a sliver with no bone of its own rides the bone nearest it
+    Vec3 mid{0, 0, 0};
+    int n = 0;
+    for (size_t v = 0; v < piece.role.size(); ++v)
+      if (piece.role[v] == fx::GoreRole::own) mid = add(mid, piece.at[v]), ++n;
+    std::array<bool, rg::kMaxBones> all{};
+    all.fill(true);
+    bones[size_t(nearest_bone(b.body, all, mul(mid, 1.0 / std::max(n, 1))))] = true;
+  }
+  // Only the links between its own bones' points hold.
+  std::array<bool, rg::kMaxPoints> in{};
+  for (int k = 0; k < b.body.bones; ++k)
+    if (bones[size_t(k)]) {
+      const rg::BonePoints& bp = b.body.bone[size_t(k)];
+      in[bp.a] = in[bp.b] = in[bp.front] = in[bp.side] = true;
+    }
+  int32_t kept = 0;
+  for (int32_t l = 0; l < q.body.links; ++l) {
+    const rg::Link& link = q.body.link[size_t(l)];
+    if (in[link.a] && in[link.b]) q.body.link[size_t(kept++)] = link;
+  }
+  q.body.links = kept;
+  q.body.asleep = false;
+  q.ground_s = q.rest_s = 0;
+  // Its skin: its own vertices by their own bones' shares, the rest held where the cut put them.
+  q.skin.verts.assign(piece.role.size(), rg::Bound{});
+  for (size_t v = 0; v < piece.role.size(); ++v) {
+    rg::Bound out;
+    out.count = 0;
+    if (piece.role[v] == fx::GoreRole::own && v < b.skin.verts.size()) {
+      const rg::Bound& was = b.skin.verts[v];
+      double sum = 0;
+      for (int k = 0; k < was.count; ++k)
+        if (bones[was.bone[k]]) {
+          out.bone[out.count] = was.bone[k];
+          out.weight[out.count] = was.weight[k];
+          out.local[out.count] = was.local[k];
+          out.normal[out.count] = was.normal[k];
+          sum += was.weight[k];
+          ++out.count;
+        }
+      for (int k = 0; k < out.count; ++k) out.weight[k] /= sum;
+    }
+    q.skin.verts[v] =
+        out.count > 0 ? out : rigid(q.body, nearest_bone(q.body, bones, piece.at[v]), piece.at[v]);
+  }
+  q.cap_bound.clear();
+  for (const fx::GoreCapVert& c : piece.cap) {
+    const rg::Bound& near = q.skin.verts[std::min<size_t>(c.near, q.skin.verts.size() - 1)];
+    q.cap_bound.push_back(rigid(q.body, near.bone[0], c.at));
+  }
+  q.cap_tris.assign(piece.cap_tris.begin(),
+                    piece.cap_tris.begin() +
+                        std::ptrdiff_t(std::min<size_t>(piece.cap_tris.size(), kGoreCapVerts)));
+  q.gore = true;
+  q.burst = true;  // its entity, if it keeps one, draws it no more: the gore pass does
+  q.torn_t = t;
+  q.written = 0;
+  q.cap_slot = ~0u;
+  return q;
+}
+
+// The push a torn-off piece takes at `at` from `hit`, by the damage `damage` that burst the body.
+Vec3 piece_push(const LimpBlow& hit, double damage, const Vec3& at) {
+  const double speed = fx::burst_speed(damage) * kGorePushShare;
+  Vec3 way{hit.dir[0], hit.dir[1], hit.dir[2]};
+  if (hit.blast) {
+    way = sub(at, Vec3{hit.at[0], hit.at[1], hit.at[2]});
+    way.y += 0.35 * length(way);
+  }
+  const double l = length(way);
+  return l > 1e-9 ? mul(way, speed / l) : Vec3{0, speed, 0};
+}
+
+}  // namespace
+
+gr::MorphModel gore_cap_model() {
+  gr::MorphModel m;
+  m.uv.resize(size_t(kGoreCapVerts) * 2);
+  m.indices.resize(kGoreCapVerts);
+  for (uint32_t v = 0; v < kGoreCapVerts; ++v) {
+    const uint32_t unit = v / 15, k = v % 15;
+    m.uv[size_t(v) * 2] = float(std::fmod(unit * 0.137 + (k % 3) * 0.11, 1.0));
+    m.uv[size_t(v) * 2 + 1] = kLayerV[kUnitLayers[k]];
+    m.indices[v] = v;
+  }
+  const std::vector<float> zero(size_t(kGoreCapVerts) * 3, 0.0f);
+  std::vector<float> up(size_t(kGoreCapVerts) * 3, 0.0f);
+  for (uint32_t v = 0; v < kGoreCapVerts; ++v) up[size_t(v) * 3 + 1] = 1;
+  m.positions.assign(size_t(kGoreCapSlots) * 2, zero);
+  m.normals.assign(size_t(kGoreCapSlots) * 2, up);
+  m.skin.width = kCapSkinW;
+  m.skin.height = kCapSkinH;
+  m.skin.rgba.resize(size_t(kCapSkinW) * kCapSkinH * 4);
+  for (uint32_t y = 0; y < kCapSkinH; ++y)
+    for (uint32_t x = 0; x < kCapSkinW; ++x)
+      cap_texel(x, y, &m.skin.rgba[(size_t(y) * kCapSkinW + x) * 4]);
+  return m;
+}
+
+bool tear_ragdoll(Ragdolls& r, size_t i, const LimpBlow& hit, double damage, double t) {
+  if (i >= r.bodies.size()) return false;
+  const Ragdoll& b = r.bodies[i];
+  if (b.shape == nullptr || b.mesh == nullptr || b.gore) return false;
+  const rg::Shape& shape = *b.shape;
+  std::vector<Vec3> verts(b.mesh->vertex_count());
+  rg::pose_skin(b.body, b.skin, verts, {});
+  std::vector<Vec3> joints(size_t(shape.joints));
+  for (int j = 0; j < shape.joints && j < b.body.points; ++j)
+    joints[size_t(j)] = b.body.at[size_t(j)];
+  const fx::GoreBody body{&shape, joints};
+  const fx::GoreMesh mesh{verts, b.mesh->indices, b.skin.verts};
+  const Vec3 at{hit.at[0], hit.at[1], hit.at[2]};
+  fx::GoreCuts cuts;
+  std::vector<uint8_t> torn;
+  if (hit.beam) {
+    fx::slice_plane(body, at, Vec3{hit.dir[0], hit.dir[1], hit.dir[2]}, cuts);
+  } else if (hit.blast) {
+    // As many bones as the blast's damage tears, the nearest its heart first, within its reach.
+    const double reach = 0.4 + 0.004 * damage;
+    const int most = 1 + int(damage / 60);
+    std::vector<std::pair<double, int>> near;
+    near.reserve(size_t(shape.bones));
+    for (int k = 0; k < shape.bones; ++k)
+      near.emplace_back(length(sub(joints[shape.bone[size_t(k)].a], at)), k);
+    std::sort(near.begin(), near.end());
+    for (const auto& [d, k] : near)
+      if ((torn.empty() || d <= reach) && int(torn.size()) < most) torn.push_back(uint8_t(k));
+  } else {
+    torn.push_back(uint8_t(fx::tear_bone(body, at)));
+  }
+  cuts.torn = torn;
+  fx::GoreCut cut;
+  fx::gore_cut(body, mesh, cuts, r.seed++, cut);
+  if (cut.pieces < 2) return false;
+  uint32_t& used = r.used[b.model];
+  std::vector<uint32_t> slots;
+  for (uint32_t s = 0; s < kRagdollBodies && int(slots.size()) < cut.pieces - 1; ++s)
+    if ((used & (1u << s)) == 0) slots.push_back(s);
+  if (int(slots.size()) < cut.pieces - 1) return false;  // no spare frames: it bursts as before
+
+  std::vector<Ragdoll> pieces;
+  pieces.reserve(size_t(cut.pieces));
+  for (int p = 0; p < cut.pieces; ++p) pieces.push_back(make_piece(b, cut, p, t));
+  for (int p = 0; p < cut.pieces; ++p) {
+    Ragdoll& q = pieces[size_t(p)];
+    for (uint32_t s = 0; s < kGoreCapSlots; ++s)
+      if ((r.caps_used & (1u << s)) == 0) {
+        q.cap_slot = s;
+        r.caps_used |= 1u << s;
+        break;
+      }
+    if (p == 0) continue;
+    q.slot = slots[size_t(p - 1)];
+    used |= 1u << q.slot;
+    q.entity = 0;
+    q.left_t = -1;
+    // Torn off: pushed away by the blow at its middle.
+    Vec3 mid{0, 0, 0};
+    for (int32_t k = 0; k < q.body.points; ++k) mid = add(mid, q.body.at[size_t(k)]);
+    mid = mul(mid, 1.0 / std::max<int32_t>(q.body.points, 1));
+    rg::strike(q.body, mid, piece_push(hit, damage, mid));
+  }
+  r.bodies[i] = std::move(pieces[0]);
+  for (int p = 1; p < cut.pieces; ++p) r.bodies.push_back(std::move(pieces[size_t(p)]));
+  return true;
+}
+
+void write_caps(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r, const Ragdoll& b,
+                uint32_t flip) {
+  if (b.cap_slot == ~0u || r.cap_mesh == nullptr) return;
+  const size_t frame = size_t(b.cap_slot) * 2 + flip;
+  if (frame >= r.cap_mesh->positions.size()) return;
+  thread_local rg::Skin skin;
+  thread_local std::vector<Vec3> at;
+  thread_local std::vector<uint32_t> packed;
+  skin.verts.assign(b.cap_bound.begin(), b.cap_bound.end());
+  at.resize(skin.verts.size());
+  rg::pose_skin(b.body, skin, at, {});
+  packed.resize(size_t(kGoreCapVerts) * 4);
+  std::vector<float>& cpu = r.cap_mesh->positions[frame];
+  cpu.resize(size_t(kGoreCapVerts) * 3);
+  const Vec3 place{b.place[0], b.place[1], b.place[2]};
+  for (uint32_t f = 0; f < kGoreCapVerts / 3; ++f) {
+    Vec3 c[3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
+    Vec3 n{0, 1, 0};
+    if (size_t(f) * 3 + 2 < b.cap_tris.size()) {
+      for (int k = 0; k < 3; ++k) {
+        const uint32_t v = b.cap_tris[size_t(f) * 3 + size_t(k)];
+        c[k] = sub(v < at.size() ? at[v] : place, place);
+      }
+      n = cross(sub(c[1], c[0]), sub(c[2], c[0]));
+      const double l = length(n);
+      n = l > 1e-12 ? mul(n, b.normal_sign / l) : Vec3{0, 1, 0};
+    }
+    for (int k = 0; k < 3; ++k) {
+      const size_t v = size_t(f) * 3 + size_t(k);
+      const float p[3] = {float(c[k].x), float(c[k].y), float(c[k].z)};
+      const float nr[3] = {float(n.x), float(n.y), float(n.z)};
+      gr::pack_morph_vertex(p, nr, &packed[v * 4]);
+      for (int a = 0; a < 3; ++a) cpu[v * 3 + size_t(a)] = p[a];
+    }
+  }
+  if (device != nullptr && morph != nullptr && morph->vertices)
+    device->queue.WriteBuffer(morph->vertices, (r.cap_base + frame * kGoreCapVerts) * 16,
+                              packed.data(), size_t(kGoreCapVerts) * 16);
+}
+
+}  // namespace shooters_edge::client

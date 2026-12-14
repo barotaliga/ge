@@ -136,6 +136,8 @@ struct FxSwitches {
   // v_ragdoll_gibs under v_ragdoll: a limp body shot again bursts into pieces
   // (world_fx_corpses.cpp).
   bool ragdoll_gibs = false;
+  // r_gore under v_ragdoll_gibs: a body that bursts is torn from its own model (ragdoll_gore.hpp).
+  bool gore = false;
   // r_respawns: an item about to come back drawn as a blue hologram filling in to solid
   // (shooters_edge/classic/enhance/hologram.hpp); off, it appears at once.
   bool respawns = false;
@@ -572,6 +574,8 @@ struct FxFrame {
   // And the bodies a game whose rules gib their own dead burst this frame (their entities), for
   // the bodies to burst by the blows that last reached them (RagdollWorld::burst_now).
   std::vector<int> burst_now;
+  // r_gore: the figures killed outright this frame (RagdollWorld::gore_kills).
+  std::vector<int> gore_kills;
   // The local player's own arrival (r_warps): s into it (below 0: none), and the colour of its
   // flash, the pack's teleport fog's brightest (sRGB-encoded), for the post pass's warp of the
   // whole view (render/post.hpp's `arrival_warp`, at FxSwitches::arrival).
@@ -595,9 +599,10 @@ struct FxFrame {
   // The local player as the world would place him (never drawn in his own eyes, still casting his
   // shadow, M54); `has_self` false when he is dead or there is no server.
   Placed self;
-  float held_shown = 1;  // the weapon in hand's warp: the local player's arrival
   // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
   const view::ViewSettings* held = nullptr;
+  float held_shown = 1;  // the weapon in hand's warp: the local player's arrival
+  bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;
   bool has_self = false;
@@ -787,7 +792,9 @@ void step_corpses(const FxScene& l, FxState& s, double t, double dt, FxFrame& ou
 // A game whose rules gib their own dead (Quake II's), v_ragdoll_gibs on: a limp body its server
 // burst this frame (its entity turned a piece) is named for bursting as ours do
 // (FxFrame::burst_now), and the server's pieces of it are taken out of the frame's models
-// (FxState::claimed): its burst throws the same models its own way.
+// (FxState::claimed): its burst throws the same models its own way. Under r_gore, in every game, a
+// figure killed outright (its entity turned its head) is named for tearing (FxFrame::gore_kills)
+// and the head and the pieces the game threw are taken out the same way.
 void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out);
 // The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding
 // down and smearing, then falling back onto the game's own place.

@@ -149,6 +149,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // v_ragdoll_gibs: a limp body (v_ragdoll) shot or blasted again bursts into pieces once the blows
   // after its death have done a body's worth of damage (app/corpse_burst.hpp); off, it only moves.
   bool ragdoll_gibs = true;
+  // r_gore: under v_ragdoll_gibs a body that bursts is torn from its own model where it was struck
+  // (a limb, the head, half a torso, the lightning gun's beam slicing it), each cut opened onto
+  // flesh and bone, instead of thrown as the game's pieces.
+  bool gore = true;
   // The classic-enhance switches: each enhancement the modern look draws over the pack, on or off;
   // with r_enhance 0 every one reads off (`apply_enhance`), the switches' cvars keeping the
   // player's.

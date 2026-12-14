@@ -8,6 +8,7 @@
 #include "shooters_edge/client/world_models.hpp"
 
 #include "shooters_edge/client/burning.hpp"
+#include "shooters_edge/client/ragdoll_gore.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -547,6 +548,14 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
   bool any_figure = false;
   for (const ModelKind& k : m.kinds) any_figure = any_figure || k.figure;
   if (any_figure || any_player) read_figures(files, palette, game, m);
+  // r_gore's caps (ragdoll_gore.hpp), when any figure falls limp.
+  bool any_limp = false;
+  for (const ModelKind& k : m.kinds) any_limp = any_limp || k.ragdoll != nullptr;
+  for (const ModelKind& k : m.figure_kinds) any_limp = any_limp || k.ragdoll != nullptr;
+  if (any_limp) {
+    m.gore_caps = uint32_t(morphs.size());
+    morphs.push_back(gore_cap_model());
+  }
   if (!enhanced.empty()) {
     // After the figures, so the enhanced skins take only the room they leave (taken first, they
     // filled the atlas and every figure fell back to the default one). The atlas is one square:
