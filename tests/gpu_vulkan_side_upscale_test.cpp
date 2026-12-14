@@ -8,6 +8,7 @@
 // ge:summary Tests for a frame upscaled by a vendor's upscaler on the Vulkan side device
 // ge:keywords test gpu native-side-path vulkan vendor-upscaler upscale dlss side-upscale motion
 // ge:skill gpu testing
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -106,8 +107,8 @@ TEST(a_vendor_upscaler_gets_the_frame_and_writes_the_output) {
   CHECK(g_seen.motion_scale[0] == 2.0f && g_seen.motion_scale[1] == -2.0f && g_seen.reset);
   std::vector<uint8_t> rgba;
   CHECK_MSG(side->read_back(output, &rgba, &why), why);
-  CHECK(rgba.size() == 16u * 12u * 4u);
-  if (rgba.size() == 16u * 12u * 4u) {
+  CHECK(rgba.size() == size_t{16} * 12 * 4);
+  if (rgba.size() == size_t{16} * 12 * 4) {
     const size_t last = rgba.size() - 4;
     CHECK(rgba[0] == 255 && rgba[1] == 0 && rgba[2] == 0 && rgba[3] == 255);
     CHECK(rgba[last] == 255 && rgba[last + 1] == 0 && rgba[last + 2] == 0);

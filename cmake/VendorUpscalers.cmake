@@ -91,7 +91,7 @@ if(GE_DLSS)
   else()
     # Windows's side path is Direct3D 12 (d3d12_side.hpp): DLSS there comes with its D3D12 half.
     message(FATAL_ERROR "ge: DLSS runs on Linux's Vulkan side path today (Windows's Direct3D 12 "
-      "half is still to come, M105k): configure with -DGE_DLSS=OFF here.")
+      "half is still to come, M105k). next: configure with -DGE_DLSS=OFF here; see docs/goals/M105.md")
   endif()
   set(_ge_dlss_dir "${GE_DEPS_DIR}/dlss-${GE_DLSS_TAG}")
   ge_vendor_checkout(GE_DLSS "${GE_DLSS_REPO}" "${GE_DLSS_TAG}" "${GE_DLSS_COMMIT}" "${_ge_dlss_dir}"
@@ -110,7 +110,7 @@ if(GE_DLSS)
 endif()
 
 if(GE_XESS)
-  message(FATAL_ERROR "ge: XeSS is not wired yet (M105k): configure with -DGE_XESS=OFF.")
+  message(FATAL_ERROR "ge: XeSS is not wired yet (M105k). next: configure with -DGE_XESS=OFF; see docs/goals/M105.md")
 endif()
 
 if(GE_VENDOR_UPSCALERS)
@@ -136,8 +136,8 @@ function(ge_link_vendor_upscalers target)
   ge_dir_licence("${dir}" tier)
   if(NOT tier STREQUAL "MPL-2.0")
     message(FATAL_ERROR "ge: ${target} is ${tier}: the vendors' upscalers (${GE_VENDOR_UPSCALERS}) "
-      "are closed object code and reach MPL-2.0 programs only. Leave ge_link_vendor_upscalers "
-      "out of ${target}.")
+      "are closed object code and reach MPL-2.0 programs only. next: remove "
+      "ge_link_vendor_upscalers(${target}) from its CMake file; see docs/rendering.md")
   endif()
   # The static initializers that register each upscaler live in objects nothing else names.
   target_link_libraries(${target} PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,ge_vendor_upscale>")

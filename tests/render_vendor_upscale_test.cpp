@@ -7,6 +7,7 @@
 // ge:summary Tests for a vendor's upscaler in the frame: the pack's values, the refusal
 // ge:keywords test render dlss vendor-upscaler upscale pack-depth native-side-path
 // ge:skill render testing
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -166,4 +167,45 @@ TEST(where_the_upscaler_cannot_run_setting_it_up_says_why) {
   r::VendorUpscale none;
   CHECK(!r::create_vendor_upscale(*d, pipelines, none, "no-such-vendor", &why));
   CHECK(!why.empty());
+}
+
+// Where the upscaler runs (an NVIDIA GPU, a build with -DGE_DLSS=ON): a frame of one colour drawn
+// at half the output's size comes out of it at the output's size in about that colour, through
+// the two submits and the shared images, and a cut starts the history over.
+TEST(where_the_upscaler_runs_a_frame_comes_out_at_the_output_size) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  ge::gpu::PipelineSet pipelines;
+  r::VendorUpscale up;
+  std::string why;
+  if (!r::create_vendor_upscale(*d, pipelines, up, "dlss", &why)) return;  // said above
+  CHECK(pipelines.finish(*d));
+  const r::FrameTargets targets = r::create_targets(*d, "upscale.test", 32, 16);
+  CHECK_MSG(r::create_vendor_upscale_targets(*d, up, targets, 64, 32, &why), why);
+  const double green[4] = {0.0, 0.5, 0.0, 1.0};
+  const double still[4] = {0.0, 0.0, 0.0, 0.0};
+  r::FrameRecorder rec;
+  rec.init(*d, "upscale.test", 2);
+  for (int frame = 0; frame < 4; ++frame) {
+    if (frame == 2) r::reset_vendor_upscale(up);
+    clear_targets(*d, targets, green, 0.5f, still);
+    rec.begin_frame(*d);
+    wgpu::CommandEncoder enc = d->device.CreateCommandEncoder();
+    r::encode_vendor_upscale_inputs(up, pipelines, rec, enc, targets);
+    rec.end_frame(enc);
+    const wgpu::CommandBuffer cmd = enc.Finish();
+    d->queue.Submit(1, &cmd);
+    rec.after_submit(*d);
+    const double jitter[2] = {0.25 * (frame % 2 == 0 ? 1 : -1), 0.0};
+    CHECK_MSG(r::run_vendor_upscale(*d, up, jitter, &why), why);
+  }
+  CHECK(r::vendor_upscale_output(up).Get() != nullptr);
+  const std::vector<uint8_t> out = read_bytes(*d, up.output_t, 64, 32, 8);
+  CHECK(out.size() == size_t{64} * 32 * 8);
+  if (out.size() >= 8) {
+    const size_t mid = ((size_t{16} * 64) + 32) * 8;
+    CHECK_MSG(std::fabs(half(&out[mid + 2]) - 0.5f) < 0.1f, std::to_string(half(&out[mid + 2])));
+    CHECK(half(&out[mid]) < 0.1f);
+  }
+  CHECK(d->errors.load() == 0);
 }
