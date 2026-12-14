@@ -565,7 +565,6 @@ struct FxFrame {
   // v_ragdoll_gibs: the damage after its death a limp body bursts at (RagdollWorld::burst_damage);
   // 0 never (off, or a game whose rules gib their own dead).
   double burst_damage = 0;
-  bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // And the bodies a game whose rules gib their own dead burst this frame (their entities), for
   // the bodies to burst by the blows that last reached them (RagdollWorld::burst_now).
   std::vector<int> burst_now;
@@ -595,6 +594,7 @@ struct FxFrame {
   // shadow, M54); `has_self` false when he is dead or there is no server.
   Placed self;
   float held_shown = 1;  // the weapon in hand's warp: the local player's arrival
+  bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;
   bool has_self = false;

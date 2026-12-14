@@ -547,9 +547,16 @@ void run(gl::Lab& lab) {
       scene.explosions = blasts;
     }
     if (burst_s > 0 && pieces.empty() && t >= burst_s) {
-      // Quake II gibs its own dead: the body's entity turns into its head and the gibs come new
-      // beside it (with v_ragdoll_gibs the client claims them and throws its own pieces).
-      if (bleeding && corpse && q2) {
+      // A living body gibbed outright (a rocket's kill), and Quake II's own dead: the body's
+      // entity turns into its head and the gibs come new beside it (with v_ragdoll_gibs the client
+      // claims Quake II's dead and throws its own pieces; with r_gore it tears the living one from
+      // the pose it stood in).
+      if (!corpse && scene.explosions.empty()) {
+        blasts.push_back(
+            {spot.body[0] - face[0] * 24, spot.body[1] - face[1] * 24, spot.body[2] - 4});
+        scene.explosions = blasts;
+      }
+      if (bleeding && (q2 || !corpse)) {
         scene.models[0].modelindex = model_of(kGibs[3][0], kGibs[3][1]);
         scene.models[0].bleeds = true;
       } else if (bleeding) {
