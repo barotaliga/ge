@@ -37,4 +37,4 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `tv-playlist-viewer/` | the engine's TV playlist viewer (M106h5) | in progress |
 | `tv-playlist-node/` | the engine's TV playlist node (M106h5) | in progress |
 | `tv-demo-sources/` | the engine's TV demo sources (M106h5) | in progress |
-| `console-game-layers/` | the engine's console game layers (M106h6) | in progress |
+| `console-game-layers/` | the engine's console game layers (M106h6) | audited: no resemblance (PR 2634) |
