@@ -83,6 +83,7 @@ struct PlayerState;
 struct ViewState;
 struct Demo;
 struct DemoArchive;
+class DemoRecord;
 struct Missile;
 struct Listen;
 struct Effect;
@@ -126,6 +127,9 @@ struct ClientModule {
   // Its own archive of recordings (demo_archive.hpp), opened by the demo player and listed by a
   // web source; null: none.
   const DemoArchive* archive = nullptr;
+  // Its record of the watched player over a recording of its own (demo_record.hpp, `demo_status`):
+  // one begun for `d` when `d` is its, null when it is not or it keeps none.
+  std::unique_ptr<DemoRecord> (*demo_record)(const Demo& d) = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
   // What an entity of a recording it began flies as, by its effect bits; false: no missile.
