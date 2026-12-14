@@ -196,6 +196,7 @@ struct Ragdoll {
   ge::render::MorphDraw look;
   ge::render::MorphPose last_drawn;
   uint64_t gore_ran = 0;  // the frame the gore pass last stepped it
+  uint64_t piece = 0;     // a torn piece's number, from 1, never reused (`Ragdolls::pieces`)
   int entity = 0, modelindex = 0;
   uint32_t model = 0, slot = 0;
   uint32_t spare = 0;
@@ -240,6 +241,7 @@ struct Ragdolls {
   double t = 0, dt = 0;              // this frame's clock and the step from the last
   std::vector<RagdollBurst> bursts;  // the last kBurstKeepS's, oldest first
   uint64_t burst_serial = 0;
+  uint64_t pieces = 0;  // torn pieces made so far: the last piece's number
   // The cap model (ragdoll_gore.hpp): its index, first vertex in the morph buffer, CPU copy, and
   // its slots taken (a bit each); no cap model: ~0.
   uint32_t cap_model = ~0u;

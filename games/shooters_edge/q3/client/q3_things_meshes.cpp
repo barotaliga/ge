@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
+#include <cstring>
+
 namespace shooters_edge::client {
 
 using namespace detail::q3_things;
@@ -410,10 +412,8 @@ void Q3Things::add_gore(const ThingsFrame& f) {
   if (!gore_on_) return;
   step_gore_points(ragdolls_, limp_world_, double(now_ms_) / 1000);
   constexpr double kUnit = ge::brush::kUnitM;
-  // Where each layer of a cap lies in the flesh sheet (its middle, s and t) and how far round it
-  // the corners spread: the cut skin's dark edge, raw meat, bone, the marrow.
-  constexpr float kLayerSt[4][2] = {{0.47f, 0.70f}, {0.60f, 0.33f}, {0.55f, 0.45f}, {0.93f, 0.76f}};
-  constexpr float kSpread = 0.04f;
+  constexpr float kAxis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+  ++gore_frame_;
   uint32_t drawn = 0;
   for (const Ragdoll& b : ragdolls_.bodies) {
     if (!b.gore || b.mesh != nullptr || b.model >= figures_.size()) continue;
@@ -422,11 +422,37 @@ void Q3Things::add_gore(const ThingsFrame& f) {
     const Figure& look = figures_[b.model];
     if (!fits(look.size)) break;
     ++drawn;
+    // Lit where its own skin is: the middle of the vertices it keeps (the rest fold into it).
+    std::array<float, 3> mid{0, 0, 0};
+    for (int32_t k = 0; k < b.body.points; ++k) {
+      mid[0] += float(b.body.at[size_t(k)].x / kUnit);
+      mid[1] += float(b.body.at[size_t(k)].z / kUnit);
+      mid[2] += float(b.body.at[size_t(k)].y / kUnit);
+    }
+    for (float& c : mid) c /= float(std::max<int32_t>(b.body.points, 1));
+    const ba::EntityLight light =
+        ba::entity_light(f.map->light_grid, *f.look, mid.data(), kAxis, list_.lights);
+    // Built as it lies now when it last was, under the same light: the same meshes again.
+    GoreKept& kept = gore_kept_[b.piece];
+    kept.frame = gore_frame_;
+    const std::span<const ge::core::Vec3> at(b.body.at.data(), size_t(b.body.points));
+    const ba::MeshRoom room = kept.meshes.room();
+    if (!kept.at.empty() && kept.at.size() == at.size() &&
+        std::memcmp(kept.at.data(), at.data(), at.size_bytes()) == 0 &&
+        fits(Size{room.meshes, room.vertices, room.indices})) {
+      const std::span<ba::SceneVertex> again = list_.append(kept.meshes);
+      // Every vertex of it (skin and caps) is lit by this one light: a shot's light moving by
+      // colours them again, and nothing else of them changes.
+      if (std::memcmp(&kept.light, &light, sizeof light) != 0)
+        for (ba::SceneVertex& v : again) ba::lit_colour(light, v.nrm, v.rgba);
+      continue;
+    }
+    const size_t first = list_.size();
+    kept.at.clear();
     gore_points(b, tris->second, limp_out_, limp_normals_, gore_caps_);
     const size_t n = limp_out_.size();
     limp_positions_.resize(n * 3);
     limp_directions_.resize(n * 3);
-    std::array<float, 3> mid{0, 0, 0};
     for (size_t v = 0; v < n; ++v) {
       const ge::core::Vec3& p = limp_out_[v];
       const ge::core::Vec3& d = limp_normals_[v];
@@ -437,13 +463,6 @@ void Q3Things::add_gore(const ThingsFrame& f) {
       limp_directions_[v * 3 + 1] = float(d.z);
       limp_directions_[v * 3 + 2] = float(d.y);
     }
-    // Lit where its own skin is: the middle of the vertices it keeps (the rest fold into it).
-    for (int32_t k = 0; k < b.body.points; ++k) {
-      mid[0] += float(b.body.at[size_t(k)].x / kUnit);
-      mid[1] += float(b.body.at[size_t(k)].z / kUnit);
-      mid[2] += float(b.body.at[size_t(k)].y / kUnit);
-    }
-    for (float& c : mid) c /= float(std::max<int32_t>(b.body.points, 1));
     ca::Q3FigureOnFrame on;
     static_cast<ca::Q3FrameEyes&>(on) = eyes_;
     on.limp_positions = limp_positions_;
@@ -452,40 +471,54 @@ void Q3Things::add_gore(const ThingsFrame& f) {
                       mid, on);
     // Its caps: the cut's rim, the flesh, the bone and the marrow, lit as its skin is.
     const auto corners = uint32_t(gore_caps_.size() / 3 * 3);
-    if (gore_flesh_ < 0 || corners == 0 || !fits(Size{1, corners, corners})) continue;
-    ba::PlacedMesh mesh;
-    mesh.material = uint32_t(gore_flesh_);
-    const float axis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    const ba::EntityLight light =
-        ba::entity_light(f.map->light_grid, *f.look, mid.data(), axis, list_.lights);
-    const ca::Q3MeshList::Open open = list_.add(mesh, corners, corners);
-    for (uint32_t c = 0; c < corners; c += 3) {
-      float at[3][3];
-      for (uint32_t k = 0; k < 3; ++k) {
-        const ge::core::Vec3& p = gore_caps_[c + k];
-        at[k][0] = float(p.x / kUnit), at[k][1] = float(p.z / kUnit), at[k][2] = float(p.y / kUnit);
-      }
-      const float e1[3] = {at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]};
-      const float e2[3] = {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]};
-      float nrm[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
-                      e1[0] * e2[1] - e1[1] * e2[0]};
-      const float l = std::sqrt(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
-      // The map's axes mirror the world's (z up for y up): the winding the body's skin turns
-      // outward with (`normal_sign`, the world's) turns over with them.
-      for (float& x : nrm) x = l > 1e-6f ? -b.normal_sign * x / l : 0;
-      if (l <= 1e-6f) nrm[2] = 1;
-      for (uint32_t k = 0; k < 3; ++k) {
-        ba::SceneVertex& out = open.vertices[c + k];
-        const uint8_t layer = gore_cap_layer(c + k);
-        // Each cap edge's own patch of its layer, so a cap is not one flat colour.
-        const float jitter = float((c / 15 * 7 + k * 3) % 11) / 10.0f - 0.5f;
-        for (int a = 0; a < 3; ++a) out.pos[a] = at[k][a], out.nrm[a] = nrm[a];
-        out.st[0] = kLayerSt[layer][0] + kSpread * jitter;
-        out.st[1] = kLayerSt[layer][1] + kSpread * (float(k) - 1);
-        out.lm[0] = out.lm[1] = 0;
-        ba::lit_colour(light, out.nrm, out.rgba);
-        open.indices[c + k] = c + k;
-      }
+    if (gore_flesh_ >= 0 && corners > 0) {
+      if (!fits(Size{1, corners, corners})) continue;  // left out this frame: built again next
+      add_caps(b, light, corners);
+    }
+    kept.meshes.clear();
+    kept.meshes.append(list_, first);
+    kept.at.assign(at.begin(), at.end());
+    kept.light = light;
+  }
+  // A piece no longer drawn (dropped, or past the room) lets its meshes go.
+  std::erase_if(gore_kept_, [&](const auto& k) { return k.second.frame != gore_frame_; });
+}
+
+void Q3Things::add_caps(const Ragdoll& b, const ba::EntityLight& light, uint32_t corners) {
+  constexpr double kUnit = ge::brush::kUnitM;
+  // Where each layer of a cap lies in the flesh sheet (its middle, s and t) and how far round it
+  // the corners spread: the cut skin's dark edge, raw meat, bone, the marrow.
+  constexpr float kLayerSt[4][2] = {{0.47f, 0.70f}, {0.60f, 0.33f}, {0.55f, 0.45f}, {0.93f, 0.76f}};
+  constexpr float kSpread = 0.04f;
+  ba::PlacedMesh mesh;
+  mesh.material = uint32_t(gore_flesh_);
+  const ca::Q3MeshList::Open open = list_.add(mesh, corners, corners);
+  for (uint32_t c = 0; c < corners; c += 3) {
+    float at[3][3];
+    for (uint32_t k = 0; k < 3; ++k) {
+      const ge::core::Vec3& p = gore_caps_[c + k];
+      at[k][0] = float(p.x / kUnit), at[k][1] = float(p.z / kUnit), at[k][2] = float(p.y / kUnit);
+    }
+    const float e1[3] = {at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]};
+    const float e2[3] = {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]};
+    float nrm[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
+                    e1[0] * e2[1] - e1[1] * e2[0]};
+    const float l = std::sqrt(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
+    // The map's axes mirror the world's (z up for y up): the winding the body's skin turns
+    // outward with (`normal_sign`, the world's) turns over with them.
+    for (float& x : nrm) x = l > 1e-6f ? -b.normal_sign * x / l : 0;
+    if (l <= 1e-6f) nrm[2] = 1;
+    for (uint32_t k = 0; k < 3; ++k) {
+      ba::SceneVertex& out = open.vertices[c + k];
+      const uint8_t layer = gore_cap_layer(c + k);
+      // Each cap edge's own patch of its layer, so a cap is not one flat colour.
+      const float jitter = float((c / 15 * 7 + k * 3) % 11) / 10.0f - 0.5f;
+      for (int a = 0; a < 3; ++a) out.pos[a] = at[k][a], out.nrm[a] = nrm[a];
+      out.st[0] = kLayerSt[layer][0] + kSpread * jitter;
+      out.st[1] = kLayerSt[layer][1] + kSpread * (float(k) - 1);
+      out.lm[0] = out.lm[1] = 0;
+      ba::lit_colour(light, out.nrm, out.rgba);
+      open.indices[c + k] = c + k;
     }
   }
 }
