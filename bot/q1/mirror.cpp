@@ -202,7 +202,7 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
     if (vf.valid && vf.sequence == static_cast<uint32_t>(c.valid_frame)) f = &vf;
   }
   m.entities_sent = 0;
-  if (f != nullptr) {
+  if (f != nullptr && !m.at_rest) {
     for (const EntityState& e : f->ents) {
       if (e.number <= sv.set.maxclients || e.number >= static_cast<int>(sv.edicts.size())) continue;
       put(m, e.number, e.origin, e.angles, e.modelindex, 0);

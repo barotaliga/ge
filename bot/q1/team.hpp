@@ -69,7 +69,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::net {
 
@@ -139,9 +138,7 @@ struct BotTeam {
   std::string map;  // its file ("maps/e1m2.bsp"); "" before the first is loaded
   std::string map_error;
   std::unique_ptr<client::LoadedMap> loaded;
-  std::unique_ptr<server::RulesRunner> local;  // the map spawned locally, for its nav
   std::unique_ptr<TeamNav> nav;
-  bool movers_named = false;
   bool plan_said = false;  // the map plan's lines in the log
   int maps = 0;            // maps loaded
 

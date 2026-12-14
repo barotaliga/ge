@@ -273,7 +273,7 @@ void run(gl::Lab& lab) {
     rec.bot = bot;
     o.on_command_ctx = &rec;
     o.on_command = [](void* ctx, int k, const shooters_edge::bots::Fighter& f,
-                      const shooters_edge::server::RulesCommon& w, const sh::MoveCmd& cmd) {
+                      const ge::shooterbots::BotView& w, const sh::MoveCmd& cmd) {
       Recorder& r = *static_cast<Recorder*>(ctx);
       if (k != r.bot) return;
       const auto& e = w.world.entities[static_cast<size_t>(f.slot) + 1];

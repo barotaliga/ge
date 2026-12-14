@@ -80,9 +80,11 @@ voice: they hear each other through teamsays alone.
 
 ## Settings: `bot.cfg`
 
-`sebot` reads `bot.cfg` from the game folder (or `--config=<file>`): skill, temper and traits,
-the brain, the voice, the name pool, and the trained net and where-head files. A setting has the
-same name in the file, on the command line and on `sebot`'s console (`bot2 skill expert`).
+`sebot` reads `bot.cfg` (`--config=<file>`, else `bot.cfg` in the working folder, else in
+`<basedir>/id1/`): one flag a line, named as on the command line without the dashes (`count 4`,
+`skills expert,average`, `traits ...`), and the command line wins over it. The brain, the voice,
+the name pool and the trained net and where-head files join it as their rows land; a setting has
+the same name in the file, on the command line and on `sebot`'s console (`bot2 skill expert`).
 
 ## How a game starts bots
 

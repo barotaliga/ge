@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -90,6 +91,35 @@ std::vector<std::string> joined_flags(int argc, char** argv, int from) {
   return out;
 }
 
+// THE SQUAD'S SETTINGS FILE, `bot.cfg`: one flag a line, its name without the dashes and its value
+// after a space (`count 4`, `skills expert,average`, `until-end`); `//` starts a comment. Read
+// before the command line, so a flag typed there wins. Found as `--config=<file>`, else `bot.cfg`
+// in the working folder, else in `<basedir>/id1/`. False (and `error`) when a named file is
+// missing.
+bool config_flags(const std::string& path, std::vector<std::string>& out, std::string& error) {
+  std::ifstream in(path);
+  if (!in) {
+    error = "sebot: " + path + " does not open; next: a bot.cfg that exists, or no --config";
+    return false;
+  }
+  std::string line;
+  while (std::getline(in, line)) {
+    if (const size_t c = line.find("//"); c != std::string::npos) line.resize(c);
+    const size_t a = line.find_first_not_of(" \t\r");
+    if (a == std::string::npos) continue;
+    const size_t b = line.find_last_not_of(" \t\r");
+    line = line.substr(a, b - a + 1);
+    const size_t gap = line.find_first_of(" \t");
+    if (gap == std::string::npos) {
+      out.push_back("--" + line);
+      continue;
+    }
+    const size_t v = line.find_first_not_of(" \t", gap);
+    out.push_back("--" + line.substr(0, gap) + "=" + line.substr(v));
+  }
+  return true;
+}
+
 bool flag(const std::string& a, const char* name, std::string& out) {
   const std::string p = std::string("--") + name + "=";
   if (a.rfind(p, 0) != 0) return false;
@@ -110,7 +140,7 @@ std::vector<std::string> split(const std::string& s) {
 
 void usage() {
   std::printf(
-      "sebot connect <host:port> [--count 4] [--team bots] [--colour 4]\n"
+      "sebot connect <host:port> [--config=bot.cfg] [--count 4] [--team bots] [--colour 4]\n"
       "  [--basedir=<folder holding id1>] [--skills=expert,average,...] [--traits=<a,b,...>]\n"
       "  [--features=<-name,+name,...: every bot's; ';' between bots' own> "
       "(shooterbots/features.hpp)]\n"
@@ -121,6 +151,8 @@ void usage() {
       "  [--no-ready] [--paths=0|1] [--seed=1] [--qport=2100] [--view=<file.mp4>] [--view-fps=10] "
       "[--view-size=1280x720]\n"
       "  [--snapshot=<file.png>] [--snapshot-every=5] [--locs=<folder with locs/>]\n"
+      "bot.cfg (--config, else ./bot.cfg, else <basedir>/id1/bot.cfg): one flag a line without\n"
+      "the dashes ('count 4', 'skills expert,average'); the command line wins over it.\n"
       "Console (stdin): a line goes to every bot; 'bot<N> <line>' to one. Bot settings: skill,\n"
       "temper, traits, <trait> <1..10>, features <-name,+name>; 'status'; 'autoready 0|1'; 'paths "
       "0|1'; 'quit'. Anything "
@@ -151,11 +183,34 @@ int run(int argc, char** argv) {
     return 2;
   }
   cfg.server = argv[2];
-  for (const std::string& a : joined_flags(argc, argv, 3)) {
+  // bot.cfg first, then the command line over it.
+  const std::vector<std::string> typed = joined_flags(argc, argv, 3);
+  std::string config, basedir = ".";
+  for (const std::string& a : typed) {
+    std::string v;
+    if (flag(a, "config", v)) config = v;
+    if (flag(a, "basedir", v)) basedir = v;
+  }
+  std::vector<std::string> args;
+  {
+    std::error_code ec;
+    if (config.empty() && std::filesystem::exists("bot.cfg", ec)) config = "bot.cfg";
+    const std::string beside = basedir + "/id1/bot.cfg";
+    if (config.empty() && std::filesystem::exists(beside, ec)) config = beside;
+    std::string error;
+    if (!config.empty() && !config_flags(config, args, error)) {
+      std::fprintf(stderr, "%s\n", error.c_str());
+      return 2;
+    }
+  }
+  args.insert(args.end(), typed.begin(), typed.end());
+  for (const std::string& a : args) {
     std::string v;
     if (a == "--help" || a == "-h") {
       usage();
       return 0;
+    } else if (flag(a, "config", v)) {
+      // Read above.
     } else if (flag(a, "count", v)) {
       cfg.bots = std::atoi(v.c_str());
     } else if (flag(a, "team", v)) {

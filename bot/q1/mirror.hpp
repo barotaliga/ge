@@ -69,6 +69,7 @@ struct ClientMirror {
   ClientWorld s;           // the fighter's world: only what the client was sent
   bool predict = true;     // the client's own player run forward through the moves since acked
   bool baselines = false;  // entities the frame left out stand at their baselines (`mirror_update`)
+  bool at_rest = false;    // the frame read not at all: every entity at its baseline (the nav's)
 
   // Counts.
   int64_t updates = 0;
