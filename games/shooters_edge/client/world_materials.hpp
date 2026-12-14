@@ -35,6 +35,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <string>
@@ -84,12 +85,15 @@ const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead
 // the map's own sun stood in `sky` where its sky's material names one. False with the reason.
 // `make_things`: the loaded game's things, for either look (ClientModule::make_things;
 // null: none), read here with the `figures` the match shows and the `models` its frames number.
+// `skins` (r_models_upscale): the enhanced cache whose model pictures (`cached_skin`) stand in
+// for the pack's wherever a material names one; null or empty: the pack's own.
 using MakeThings = std::unique_ptr<WorldThings> (*)(const ThingsRead& read);
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::brush::Map& map,
                           ge::brush::app::SkyPick& sky, std::string& error,
                           MakeThings make_things = nullptr,
                           std::span<const std::string> figures = {},
-                          std::span<const std::string> models = {});
+                          std::span<const std::string> models = {},
+                          const std::filesystem::path* skins = nullptr);
 
 // THE GPU'S HALF.
 struct WorldMaterials;
