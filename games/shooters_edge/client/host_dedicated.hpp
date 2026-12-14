@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "server/server.hpp"
 #include "server/spawn.hpp"
 
 namespace shooters_edge::profiles {
@@ -51,6 +52,11 @@ struct DedicatedHost {
   // The game's matches are its own server's alone (profiles::GameProfile's `module_rules`): the
   // window cannot host one itself, so a missing server program is said and nothing is started.
   bool only = false;
+  // A game whose matches are its own server's (`only`) plays them on that server inside the window
+  // (host_local.hpp) when the window can name it: the loaded game's id to its server game (null:
+  // none in this build). Unset, such a game's server is the program beside the window.
+  std::function<const ge::server::ServerGame*(std::string_view id)> own_server{};
+  std::string game_id{};  // the loaded game's id (filled by `now`)
   // The window's: fills `root`, `base_game`, `mod` and `only` from the game loaded when a command
   // runs, since the window switches games without starting again; empty, the fields above stand.
   std::function<void(DedicatedHost&)> now{};
@@ -71,8 +77,11 @@ void add_dedicated_commands(ge::console::Console& console, const DedicatedHost& 
 // command runs (`+set fs_basegame q2` for Quake II), so a game switched to hosts its own matches;
 // the mod's folder `*folder` too when it is not the game's base one (`--mod=missionpack`); nothing
 // when there is no prefs folder. The pointers outlive the console's commands.
-void add_window_dedicated(ge::console::Console& console, const std::string& prefs,
-                          const std::string* root, const profiles::GameProfile* const* game,
-                          const std::string* folder);
+// `own_server` names a game's server game for those whose matches are their server's alone
+// (DedicatedHost::own_server): their matches are played inside the window.
+void add_window_dedicated(
+    ge::console::Console& console, const std::string& prefs, const std::string* root,
+    const profiles::GameProfile* const* game, const std::string* folder,
+    std::function<const ge::server::ServerGame*(std::string_view id)> own_server = {});
 
 }  // namespace shooters_edge::client
