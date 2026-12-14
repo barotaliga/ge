@@ -144,12 +144,19 @@ fn sky_view_moon(@builtin(global_invocation_id) id: vec3u) {
 // scattered in and the mean transmittance from the eye to each of 32 slices, the slices
 // spaced as the square of their index out to kAerialRangeKm (table_a: transmittance,
 // table_b: multiple scattering).
-@compute @workgroup_size(8, 8)
-fn aerial(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= u32(kAerialSize.x) || id.y >= u32(kAerialSize.y)) {
-    return;
-  }
-  let uv = (vec2f(id.xy) + 0.5) / kAerialSize.xy;
+// One column of the volume a workgroup, one slice a thread: each thread marches its own slice's
+// stretch of air alone (the light it scatters in and its transmittance, as if it began at the
+// eye), then a scan across the workgroup composes the stretches from the eye outward, a stretch's
+// light dimmed by the air before it: (l1, t1) then (l2, t2) is (l1 + t1 l2, t1 t2). The same sums
+// a march down the column makes, in 2 steps and 5 scan rounds rather than 64 steps one after
+// another, so a frame that remakes the volume waits on a few texture reads, not on a long chain.
+var<workgroup> stretch_lum: array<vec3f, 32>;
+var<workgroup> stretch_through: array<vec3f, 32>;
+
+@compute @workgroup_size(32)
+fn aerial(@builtin(workgroup_id) column: vec3u, @builtin(local_invocation_id) slice: vec3u) {
+  let k = slice.x;
+  let uv = (vec2f(column.xy) + 0.5) / kAerialSize.xy;
   let d = view_ray(frame, uv);
   let o = vec3f(0.0, eye_radius(), 0.0);
   // The light the haze scatters: the sun's, or the moon's once its sky outshines the twilight's.
@@ -157,31 +164,45 @@ fn aerial(@builtin(global_invocation_id) id: vec3u) {
   let c = dot(d, sun);
   let ph_r = rayleigh_phase(c);
   let ph_m = mie_phase(c);
+  let f0 = f32(k) / kAerialSize.z;
+  let f1 = (f32(k) + 1.0) / kAerialSize.z;
+  let begin = kAerialRangeKm * f0 * f0;
+  let end = kAerialRangeKm * f1 * f1;
+  let sub = 2;
+  let dt = (end - begin) / f32(sub);
   var lum = vec3f(0.0);
   var through = vec3f(1.0);
-  var t = 0.0;
-  let slices = u32(kAerialSize.z);
-  for (var k = 0u; k < slices; k++) {
-    let f = (f32(k) + 1.0) / kAerialSize.z;
-    let end = kAerialRangeKm * f * f;
-    let sub = 2;
-    let dt = (end - t) / f32(sub);
-    for (var i = 0; i < sub; i++) {
-      let p = o + d * (t + (f32(i) + 0.5) * dt);
-      let r = length(p);
-      let mu_s = dot(p / r, sun);
-      let m = medium_at(r - kGroundRadius);
-      let sun_t = transmittance_to_top(table_a, lut_sampler, r, mu_s);
-      let ms = multiscatter(table_b, lut_sampler, r, mu_s);
-      let source = sun_t * (m.rayleigh * ph_r + m.mie * ph_m) + ms * m.scattering;
-      let ext = max(m.extinction, vec3f(1e-7));
-      let step_t = exp(-ext * dt);
-      lum += through * (source - source * step_t) / ext;
-      through *= step_t;
-    }
-    t = end;
-    textureStore(out_3d, vec3u(id.xy, k), vec4f(lum, dot(through, vec3f(1.0 / 3.0))));
+  for (var i = 0; i < sub; i++) {
+    let p = o + d * (begin + (f32(i) + 0.5) * dt);
+    let r = length(p);
+    let mu_s = dot(p / r, sun);
+    let m = medium_at(r - kGroundRadius);
+    let sun_t = transmittance_to_top(table_a, lut_sampler, r, mu_s);
+    let ms = multiscatter(table_b, lut_sampler, r, mu_s);
+    let source = sun_t * (m.rayleigh * ph_r + m.mie * ph_m) + ms * m.scattering;
+    let ext = max(m.extinction, vec3f(1e-7));
+    let step_t = exp(-ext * dt);
+    lum += through * (source - source * step_t) / ext;
+    through *= step_t;
   }
+  stretch_lum[k] = lum;
+  stretch_through[k] = through;
+  workgroupBarrier();
+  for (var gap = 1u; gap < 32u; gap = gap * 2u) {
+    var l = stretch_lum[k];
+    var t = stretch_through[k];
+    if (k >= gap) {
+      let before_t = stretch_through[k - gap];
+      l = stretch_lum[k - gap] + before_t * l;
+      t = before_t * t;
+    }
+    workgroupBarrier();
+    stretch_lum[k] = l;
+    stretch_through[k] = t;
+    workgroupBarrier();
+  }
+  textureStore(out_3d, vec3u(column.xy, k),
+               vec4f(stretch_lum[k], dot(stretch_through[k], vec3f(1.0 / 3.0))));
 }
 
 // The cosine-weighted integral over the upper hemisphere of a sky-view table under a light at
