@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
+#include <bit>
 #include <cstring>
 
 namespace shooters_edge::client {
@@ -408,6 +409,22 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
 
 // r_gore: every piece torn from a figure (begin_gore), stepped and drawn as its figure folded
 // to it, with its caps in the game's own sheet of flesh and bone.
+namespace {
+
+// The same light to the bit: every float of it, and its ambient bytes.
+bool same_light(const ba::EntityLight& a, const ba::EntityLight& b) {
+  for (int k = 0; k < 3; ++k) {
+    if (std::bit_cast<uint32_t>(a.ambient[k]) != std::bit_cast<uint32_t>(b.ambient[k]) ||
+        std::bit_cast<uint32_t>(a.directed[k]) != std::bit_cast<uint32_t>(b.directed[k]) ||
+        std::bit_cast<uint32_t>(a.toward[k]) != std::bit_cast<uint32_t>(b.toward[k]) ||
+        a.ambient_bytes[k] != b.ambient_bytes[k])
+      return false;
+  }
+  return true;
+}
+
+}  // namespace
+
 void Q3Things::add_gore(const ThingsFrame& f) {
   if (!gore_on_) return;
   step_gore_points(ragdolls_, limp_world_, double(now_ms_) / 1000);
@@ -443,7 +460,7 @@ void Q3Things::add_gore(const ThingsFrame& f) {
       const std::span<ba::SceneVertex> again = list_.append(kept.meshes);
       // Every vertex of it (skin and caps) is lit by this one light: a shot's light moving by
       // colours them again, and nothing else of them changes.
-      if (std::memcmp(&kept.light, &light, sizeof light) != 0)
+      if (!same_light(kept.light, light))
         for (ba::SceneVertex& v : again) ba::lit_colour(light, v.nrm, v.rgba);
       continue;
     }
