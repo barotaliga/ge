@@ -145,6 +145,19 @@ std::vector<const char*> vk_side::surface_extensions(PFN_vkGetInstanceProcAddr g
   return out;
 }
 
+bool vk_side::has_instance_extension(PFN_vkGetInstanceProcAddr gipa, const char* name) {
+  const auto list = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(
+      gipa(nullptr, "vkEnumerateInstanceExtensionProperties"));
+  if (list == nullptr) return false;
+  uint32_t n = 0;
+  list(nullptr, &n, nullptr);
+  std::vector<VkExtensionProperties> have(n);
+  list(nullptr, &n, have.data());
+  for (const VkExtensionProperties& e : have)
+    if (std::strcmp(e.extensionName, name) == 0) return true;
+  return false;
+}
+
 bool vk_side::has_device_extension(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
                                    VkPhysicalDevice gpu, const char* name) {
   const auto list = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(

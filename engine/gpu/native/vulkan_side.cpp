@@ -18,6 +18,7 @@
 #include <unistd.h>
 #endif
 
+#include "gpu/native/vendor_upscaler.hpp"
 #include "gpu/native/vulkan_side_impl.hpp"
 
 namespace ge::gpu {
@@ -53,10 +54,19 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   info.pApplicationInfo = &app;
   // The native presenter's surfaces (vulkan_side_present.cpp): every kind the loader offers.
-  const std::vector<const char*> surfaces = vk_side::surface_extensions(gipa);
+  std::vector<const char*> surfaces = vk_side::surface_extensions(gipa);
+  impl->surfaces = !surfaces.empty();
+  // The vendors' upscalers' extensions (vendor_upscaler.hpp), those the loader has.
+  std::vector<std::string> vendor_instance, vendor_device;
+  for (const VendorUpscalerVk* u : vendor_upscalers())
+    u->extensions(vendor_instance, vendor_device);
+  for (const std::string& e : vendor_instance) {
+    bool listed = false;
+    for (const char* have : surfaces) listed = listed || e == have;
+    if (!listed && vk_side::has_instance_extension(gipa, e.c_str())) surfaces.push_back(e.c_str());
+  }
   info.enabledExtensionCount = static_cast<uint32_t>(surfaces.size());
   info.ppEnabledExtensionNames = surfaces.data();
-  impl->surfaces = !surfaces.empty();
   const auto create_instance =
       reinterpret_cast<PFN_vkCreateInstance>(gipa(nullptr, "vkCreateInstance"));
   if (create_instance(&info, nullptr, &impl->instance) != VK_SUCCESS) {
@@ -173,6 +183,12 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     anti_lag.next = features.pNext;
     features.pNext = &anti_lag;
   }
+  for (const std::string& e : vendor_device) {
+    bool listed = false;
+    for (const char* have : extensions) listed = listed || e == have;
+    if (!listed && vk_side::has_device_extension(gipa, inst, impl->gpu, e.c_str()))
+      extensions.push_back(e.c_str());
+  }
   VkDeviceCreateInfo dev{};
   dev.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   dev.pNext = &features;
@@ -224,6 +240,19 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     *why = "The Vulkan side path could not make a command pool.";
     return nullptr;
   }
+  // The vendors' upscalers linked into this program, each opened on the device (or why not).
+  for (const VendorUpscalerVk* u : vendor_upscalers()) {
+    std::string said;
+    if (u->open(m.instance, m.gpu, m.device, reinterpret_cast<void*>(gipa),
+                reinterpret_cast<void*>(vkGetDeviceProcAddr), said)) {
+      m.vendors.push_back(u);
+      m.caps.vendor_upscalers +=
+          (m.caps.vendor_upscalers.empty() ? "" : " ") + std::string(u->name);
+    } else {
+      m.caps.vendor_why +=
+          (m.caps.vendor_why.empty() ? "" : "; ") + std::string(u->name) + ": " + said;
+    }
+  }
   return std::unique_ptr<VulkanSide>(new VulkanSide(std::move(impl)));
 }
 
@@ -239,6 +268,7 @@ VulkanSide::ImageId VulkanSide::make_image(uint32_t width, uint32_t height, std:
   im.storage = use == SideImageUse::compute;
   im.hdr = use == SideImageUse::hdr;
   im.depth = use == SideImageUse::depth;
+  im.motion = use == SideImageUse::motion;
   im.info->fill(width, height, use, m.family, m.async ? m.compute_family : VK_QUEUE_FAMILY_IGNORED);
   if (m.vkCreateImage(m.device, &im.info->create, nullptr, &im.image) != VK_SUCCESS) {
     *why = "The Vulkan side path could not make a shared image.";

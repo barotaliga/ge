@@ -28,6 +28,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gpu/device.hpp"
@@ -58,8 +59,22 @@ struct SideMeshInputs {
 // dispatches (storage usage; its views stay RGBA8, since no GPU stores to sRGB), or an HDR frame
 // (RGBA16F, linear: Dawn draws it, the presenter shows it; read back as raw half floats), or a
 // pass's depth written out (R32F, 0 near to 1 far; Dawn samples it as R32Float; read back as raw
-// floats).
-enum class SideImageUse : uint8_t { draw, compute, hdr, depth };
+// floats), or a frame's motion (RG16F: where each pixel was last frame, in pixels, Dawn draws it).
+// An HDR image also takes storage writes: a vendor's upscaler writes its output into one.
+enum class SideImageUse : uint8_t { draw, compute, hdr, depth, motion };
+
+// One frame for a vendor's upscaler (`VulkanSide::upscale`): the frame drawn small and jittered,
+// its depth and its motion, all the render size, and the output it writes at the shown size.
+struct SideUpscale {
+  uint32_t colour = 0;       // SideImageUse::hdr (linear) or draw (sRGB-encoded 8-bit)
+  uint32_t depth = 0;        // SideImageUse::depth, 0 near to 1 far (or 1 near, `depth_inverted`)
+  uint32_t motion = 0;       // SideImageUse::motion, render pixels from this frame to the last
+  uint32_t output = 0;       // SideImageUse::hdr or compute, the shown size
+  float jitter[2] = {0, 0};  // the projection's offset this frame, in render pixels
+  float motion_scale[2] = {1, 1};  // what turns `motion`'s values into render pixels
+  bool reset = false;              // the history means nothing (a cut, a new map)
+  bool depth_inverted = false;     // reversed-z: 1 is the near plane
+};
 
 // The colour a presenter's swap chain shows: 8-bit sRGB, or scRGB (RGBA16F in extended linear
 // sRGB: 1.0 is SDR white, more is brighter, on an HDR display).
@@ -181,6 +196,13 @@ class VulkanSide {
   // half of the exchange: Dawn's end-of-access fences become semaphores the side path's next
   // submit on the image waits on; a fence it cannot import is waited out on Dawn's queue instead.
   bool give_back(ImageId image, Device& dawn, std::string* why);
+
+  // A VENDOR'S UPSCALER (M105k): `vendor` ("dlss", a name `caps().vendor_upscalers` lists) makes
+  // `job.output` from the small frame, its depth and motion, and waits. Its own state (history,
+  // the network) is kept per pair of sizes, made at the first call and again when they change.
+  // False with `why` when this vendor is not running here, an image is of the wrong use or size
+  // or is Dawn's, or the vendor refuses the frame.
+  bool upscale(std::string_view vendor, const SideUpscale& job, std::string* why);
 
   // THE NATIVE PRESENTER (M105m): a swap chain of the side device's own, shown in the game's
   // window instead of Dawn's, so the features that need the moment a frame is presented (the
