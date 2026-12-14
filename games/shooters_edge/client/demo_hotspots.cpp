@@ -329,7 +329,7 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
         if (by < 0 && !own_blast) {
           float nearest = kHotBlastReach;
           for (size_t i = first_flight; i < scan.flights.size(); i++) {
-            const DemoFlight& f = scan.flights[i];
+            const ge::shooter::Flight& f = scan.flights[i];
             if (f.t1 > now + 0.05) break;
             if (now - f.t1 > kHotBlowS || f.shooter < 0) continue;
             const float df = dist(f.to, p.origin);
@@ -459,7 +459,7 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
         // Only a recording of every player knows that no player did it.
         e.what = k.killer >= 0 || !every_player ? "unknown" : "world";
         for (size_t i = first_flight; i < scan.flights.size(); i++) {
-          const DemoFlight& f = scan.flights[i];
+          const ge::shooter::Flight& f = scan.flights[i];
           if (f.t1 > now + 0.05) break;
           if (f.shooter == k.victim && now - f.t1 <= kHotBlowS + 0.1 &&
               dist(f.to, k.victim_at) <= kHotBlastReach)

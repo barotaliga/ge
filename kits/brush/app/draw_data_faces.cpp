@@ -155,9 +155,13 @@ void lay_vertices(Loading& L) {
     // Not drawn: its model is hidden, or its game's reader says so of a plain face's picture
     // (MapPicture::hidden).
     const bool plain = sf.kind != SurfaceKind::sky && sf.kind != SurfaceKind::liquid;
+    // A 46 map's teleporter field (ReadOptions::portal_fields) is drawn whatever its picture.
+    const bool field = m.textures[sf.texture].portal;
     if (hidden[size_t(model_of[si])] ||
-        (plain && sf.texture < mips.size() && mips[sf.texture].hidden))
+        (!field && plain && sf.texture < mips.size() && mips[sf.texture].hidden))
       kind = kHidden;
+    else if (field)
+      kind = kTele;
     else if (sf.kind == SurfaceKind::sky)
       kind = kSky;
     else if (sf.kind == SurfaceKind::liquid) {

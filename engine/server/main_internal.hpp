@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -22,6 +23,7 @@
 #include "net/rates.hpp"
 #include "net/transport.hpp"
 #include "server/accounts.hpp"
+#include "server/admin.hpp"
 #include "server/autorecord.hpp"
 #include "server/console_log.hpp"
 #include "server/demo_master.hpp"
@@ -74,6 +76,9 @@ extern thread_local ConsoleLog g_log;
 extern thread_local gn::PacketLog g_netlog;
 extern thread_local const std::string* g_log_prefix;
 extern thread_local std::string g_tag;
+// A HOSTED RUN's printed lines (hosted.hpp): while set on this thread, `say` and `terminal_print`
+// hand each whole line here (true for an error) instead of writing it to the terminal.
+extern thread_local std::function<void(std::string_view line, bool error)>* g_lines;
 
 // Whether the process's input is a terminal in the foreground.
 bool terminal_ours();
@@ -113,6 +118,25 @@ std::string host_route(Host& h, console::Console& con, const std::string& line);
 // A commands file's lines for this server.
 std::string host_mine(const Host& h, const std::string& lines);
 
+// ONE SERVER'S SETTINGS AND CONSOLE, as a process (or a hosted run) keeps them for its whole run:
+// the console with the clock's macros and `macrolist`, its lines through `terminal_print`, the
+// administrator's features, the layers and the command line read (main.cpp). Not movable: the
+// console's commands hold the settings by reference.
+struct ServerProcess {
+  ServerProcess() = default;
+  ServerProcess(const ServerProcess&) = delete;
+  ServerProcess& operator=(const ServerProcess&) = delete;
+  // -1 to go on to the run, else the exit code (0 after `--explain` printed, 1 refused).
+  int configure(const std::vector<std::string>& args, const ServerGame& game,
+                const console::ManualInfo& manual);
+
+  console::Console con{true};
+  ServerConfig c;
+  ServerCfg cfg;
+  AdminFeatures admin;
+  Features features;
+};
+
 // ONE SERVER'S RUN, from its sockets to its end: what `run` kept as locals, as members, so its
 // parts live in two files: the opening, the recordings and the console's commands (main_run.cpp),
 // the frame loop and the end (main_run_loop.cpp).
@@ -134,8 +158,18 @@ struct ServerRun {
   void add_commands();
   // `--manual`: every command and setting registered, written as the manual's source.
   int write_manual();
-  // The frames until the end, then everything closed; the exit code.
+  // The frames until the end, then everything closed; the exit code. Its parts, which a hosted
+  // run (hosted.cpp) calls from its host's frame instead: `loop_begin` (the commands file, the
+  // terminal unless hosted, the banner), `frame_due` (the next frame's due time on the wall
+  // clock, at the game's speed), `pace` (the hitch line and the catch-up clamp for a frame that
+  // began at `began`), `frame` (one frame: -1 to go on, -2 ended well, so `loop_end` follows,
+  // else the exit code with everything closed) and `loop_end` (the end, everything closed).
   int loop();
+  void loop_begin();
+  std::chrono::steady_clock::time_point frame_due() const;
+  void pace(std::chrono::steady_clock::time_point began);
+  int frame();
+  int loop_end();
 
   void close_all();
   void rec_write();
@@ -161,6 +195,15 @@ struct ServerRun {
   ServerCfg& cfg;
   Features& features;
   int64_t router_now = 0;  // the server's clock at its last frame
+  // The frame loop's state, kept between `frame` calls.
+  int64_t n = 0;              // the frames run
+  int64_t frames = 0;         // `--for`'s frames (0: until stopped)
+  int64_t status_frames = 0;  // a status line every this many frames
+  int64_t poll_frames = 1;    // the commands file, the typed lines and the map change, this often
+  uint64_t created_seen = 0;  // ServerCfg::sets at the last created-settings sync
+  std::chrono::steady_clock::time_point start;       // the next frame's due on the wall clock
+  std::chrono::steady_clock::time_point last_began;  // when the previous frame began
+  std::string map_seen;                              // the map sv_mapcmd last ran after
   TerminalLines* terminal = nullptr;
   TermEdit* edit_at = &own_edit;
   ErrorStorm storm_watch;  // recoverable errors in a row (error_storm.hpp)
@@ -211,6 +254,7 @@ struct ServerRun {
   bool quit_asked = false;
   bool quit_restart = false;
   bool edit_on = false;
+  bool hosted = false;  // stepped by another program (hosted.hpp): no terminal, no sleeping
 };
 
 // One server's run (main_run.cpp).
