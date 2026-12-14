@@ -115,8 +115,8 @@ bool parse(int argc, char** argv, Args& a, std::string& why) {
             ".";
       return false;
     }
-    // The flags are read wherever they stand, a console line's words (`+r_look modern`) running
-    // from a `+` to the next flag or `+`, so `+r_look modern -timedemo demo1` is a look and a
+    // The flags are read wherever they stand, a console line's words (`+vid_classic 0`) running
+    // from a `+` to the next flag or `+`, so `+vid_classic 0 -timedemo demo1` is a look and a
     // benchmark, not one console line of four words.
     if (arg == "-hidden" || arg == "--hidden") {
       a.hidden = true;

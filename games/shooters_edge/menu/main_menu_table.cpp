@@ -50,7 +50,6 @@ constexpr Choice kHudGuns[] = {{"LOOK'S OWN", "look"},
                                {"BY AMMO", "ammo"},
                                {"PAIRS, AMMO APART", "pairs"},
                                {"ONE ROW", "row"}};
-constexpr Choice kWorldLook[] = {{"CLASSIC", "classic"}, {"MODERN", "modern"}};
 constexpr Choice kRenderer[] = {{"SOFTWARE", "soft"}, {"OPENGL", "gl"}};
 constexpr Choice kMenuLook[] = {{"AUTO", "auto"}, {"CLASSIC", "classic"}, {"MODERN", "modern"}};
 constexpr Choice kOnOff[] = {{"OFF", "0"}, {"ON", "1"}};
@@ -654,14 +653,6 @@ constexpr Entry kEntries[] = {
      .needs = "r_quality",
      .target = Target::client,
      .choices = kQualityChoices},
-    {.page = "video",
-     .id = "r_look",
-     .text = "WORLD LOOK",
-     .kind = ItemKind::choice,
-     .hint = "The world as Quake drew it, or the modern picture.",
-     .needs = "r_look",
-     .target = Target::client,
-     .choices = kWorldLook},
     {.page = "video",
      .id = "vid_ref",
      .text = "RENDERER",

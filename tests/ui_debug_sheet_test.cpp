@@ -42,7 +42,7 @@ int inked(const gu::Image& im, int from_row) {
 TEST(the_frame_is_kept_and_the_notes_go_below_it) {
   const std::vector<uint8_t> px = frame(320, 120);
   const std::vector<std::string> lines = {"# where", "player at (12 -40 24) units",
-                                          "r_look modern"};
+                                          "vid_classic 0"};
   const gu::Image im = gu::debug_sheet(320, 120, px, lines);
   CHECK(im.width == 320);
   CHECK(im.height > 120 + 3 * 16);

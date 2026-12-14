@@ -621,7 +621,7 @@ void run(gl::Lab& lab) {
   shooters_edge::look::Picture look;
   ge::console::Console con;
   shooters_edge::look::add_picture_cvars(con, look);
-  con.execute("r_look classic");
+  con.execute("vid_classic 1");
   con.execute(lab.cvars());  // the runner's --cvars: our picture's r_ cvars
   const cl::GameAdapter& adapter = q2 != nullptr ? cl::q2_adapter() : cl::qw_adapter();
   cl::WorldDrawPtr world =

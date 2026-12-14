@@ -18,7 +18,7 @@
 //
 // ge:summary Lab: the window's models on a map (armour, health, ammo, weapons, flames), both looks
 // ge:keywords lab se-models world-models items armour health ammo weapons flames torches statics
-// ge:keywords classic modern r_look pak warp spawn-effect teleport-effect dust ash iqm
+// ge:keywords classic modern vid_classic pak warp spawn-effect teleport-effect dust ash iqm
 // ge:keywords skeletal-model respawn-hologram r_respawns item-respawn
 // ge:skill shooter render labs
 #include <algorithm>
@@ -364,7 +364,7 @@ void run(gl::Lab& lab) {
         ls::placeholders(lab, {shot_id.c_str()});
         continue;
       }
-      look.look = lk;
+      look.classic = std::string_view(lk) == "classic";
       cl::draw_world(*device, *frame, view, fx, nullptr, 0, {}, out.view);
       const ge::gpu::Image img = ge::gpu::read_now(*device, out);
       lab.shot({shot_id,
@@ -385,7 +385,7 @@ void run(gl::Lab& lab) {
         ls::placeholders(lab, {shot_id.c_str()});
         continue;
       }
-      look.look = lk;
+      look.classic = std::string_view(lk) == "classic";
       shooters_edge::labs::WarpFilm film;
       shooters_edge::labs::WarpTake take;
       std::vector<uint8_t> palette_store;  // the original's specks in the pack's own colours
@@ -428,7 +428,7 @@ void run(gl::Lab& lab) {
     shooters_edge::server::QcServer* qc = shooters_edge::server::qc_of(*l.rules);
     if (qc == nullptr) return;
     const float index = cl::field_named(l, entity, "modelindex");
-    look.look = "modern";
+    look.classic = false;
     fx_state.on.respawns = true;
     l.owed = 0;  // the picture on the state's own clock
     std::vector<gl::Picture> pics;
@@ -601,7 +601,7 @@ const gl::LabSpec kSpec{
      {"map", "e1m1", "the pack's map to stand in (with --pak)"},
      {"models", "mdl", "the fixture's models: mdl (classic) or iqm (a skeletal model, baked)"},
      {"progs", "", "a program of ours played as a single game: campaign (empty: the arena)"},
-     {"cvars", "", "picture cvars run before the frames (r_look is set per shot)"},
+     {"cvars", "", "picture cvars run before the frames (vid_classic is set per shot)"},
      {"settle", "48",
       "frames drawn at a new place before its pictures: the lights' cubes fill a few a frame"}},
     "--size=480,270 --settle=4",

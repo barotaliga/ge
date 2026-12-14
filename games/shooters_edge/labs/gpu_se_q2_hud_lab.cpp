@@ -363,7 +363,7 @@ void run(gl::Lab& lab) {
     stage(*l.rules, s, m);
     report(lab, s, kMoments[m]);
     shooters_edge::look::Picture look;
-    look.look = "classic";
+    look.classic = true;
     const cl::ModelLoad load{l.server->models, {}, {}};
     cl::WorldDrawPtr frame =
         cl::create_world_draw(*device, files, *l.map, uint32_t(w), uint32_t(h),

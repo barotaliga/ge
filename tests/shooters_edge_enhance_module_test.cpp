@@ -25,7 +25,7 @@ TEST(classic_enhance_settings_are_there_only_when_it_is_built) {
   gc::Console con;
   shooters_edge::look::add_picture_cvars(con, picture);
   const bool built = SE_CLASSIC_ENHANCE != 0;
-  CHECK(con.cvars().find("r_look") != nullptr);  // the look's own, either way
+  CHECK(con.cvars().find("vid_classic") != nullptr);  // the look's own, either way
   CHECK((con.cvars().find("r_enhance") != nullptr) == built);
   CHECK((con.cvars().find("r_water_quality") != nullptr) == built);
   for (const ge::classic::SwitchSpec& s : ge::classic::switches())
@@ -72,5 +72,5 @@ TEST(without_classic_enhance_the_look_starts_at_quality_zero) {
     if (c == nullptr || r.cvar.starts_with("r_scale")) continue;
     CHECK_MSG(c->value == gc::preset_value(r, 0), std::string(r.cvar) + " = " + c->value);
   }
-  CHECK(con.cvars().find("r_look")->value == "classic");
+  CHECK(con.cvars().find("vid_classic")->value == "1" && picture.classic);
 }
