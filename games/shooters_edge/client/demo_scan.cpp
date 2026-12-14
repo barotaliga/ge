@@ -167,26 +167,10 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
   // The scan's kills in the game's words: its weapons, and the rocket launcher among the items.
   for (const sh::MatchKill& m : scan.kills) {
     DemoKill k;
-    k.t = m.t;
-    k.killer = m.killer;
-    k.victim = m.victim;
+    static_cast<sh::MatchKill&>(k) = m;
     if (m.killer >= 0) k.weapon = weapon_in_hand(m.killer_active);
-    k.distance = m.distance;
-    k.rocket_flight = m.rocket_flight;
-    k.killer_at = m.killer_at;
-    k.victim_at = m.victim_at;
-    k.shot = m.shot;
-    k.shot_from = m.shot_from;
-    k.shot_to = m.shot_to;
-    k.airborne = m.airborne;
-    k.gib = m.gib;
-    k.telefrag = m.telefrag;
-    k.stack = m.stack;
-    k.stack_s = m.stack_s;
-    k.stack_armour = m.stack_armour;
     k.victim_weapon = weapon_in_hand(m.victim_active);
     k.victim_launcher = (m.victim_items & kItemLauncher) != 0;
-    k.victim_rockets = m.victim_rockets;
     out.kills.push_back(k);
   }
   return true;

@@ -267,7 +267,10 @@ bool tear_body(Ragdolls& r, size_t i, std::span<const uint32_t> tris, bool frame
 
   std::vector<Ragdoll> pieces;
   pieces.reserve(size_t(cut.pieces));
-  for (int p = 0; p < cut.pieces; ++p) pieces.push_back(make_piece(b, cut, p, t));
+  for (int p = 0; p < cut.pieces; ++p) {
+    pieces.push_back(make_piece(b, cut, p, t));
+    pieces.back().piece = ++r.pieces;
+  }
   for (int p = 0; p < cut.pieces; ++p) {
     Ragdoll& q = pieces[size_t(p)];
     // Drawn by the game from its points whatever the entity does: no entity's (a figure's numbers

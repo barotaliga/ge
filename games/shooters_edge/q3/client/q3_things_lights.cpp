@@ -131,6 +131,7 @@ bool Q3Things::read(const ThingsRead& r) {
   wound_hole_ = q3_material_of(r, "gfx/damage/bullet_mrk");
   wound_stain_ = q3_material_of(r, "bloodMark");
   gore_flesh_ = q3_material_of(r, "models/gibs/gibs");  // the game's own sheet of flesh and bone
+  gore_kept_.clear();                                   // built against the last map's materials
 
   // A figure may be drawn twice over (a shell, or a second view's level of detail).
   Size all = figure_size_;

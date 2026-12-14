@@ -57,6 +57,7 @@ struct Q2Mate {
   std::string name;
   sh::MoveCmd cmds[3];  // the three newest, oldest first
   uint32_t sequence = 0;
+  int16_t delta_seen[3] = {};  // the rules' turn last taken in (Quake II's own server's model)
 };
 
 struct Q2Party {
