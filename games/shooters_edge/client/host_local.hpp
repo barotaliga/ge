@@ -1,9 +1,9 @@
 // THE WINDOW'S OWN SERVER FOR A GAME WHOSE MATCHES ARE ITS SERVER'S (profiles::GameProfile's
 // `module_rules`, Quake III Arena): the game's dedicated server run inside the window
 // (engine/server/hosted.hpp), stepped from the window's frame, the window's client joining it on
-// 127.0.0.1 as any client would. It lives while the window does: quitting the window ends it
-// (unlike the host page's DEDICATED server, a program of its own, host_dedicated.hpp). One per
-// process: a new match on another map or rules starts it again.
+// 127.0.0.1 as any client would. It lives while the window's game does: switching games or
+// quitting the window ends it (host_dedicated.hpp's `stop_window_servers`), its socket closed. One
+// per process: a new match on another map or rules starts it again.
 //
 // What it prints goes to the window's console, a line each.
 //
@@ -25,6 +25,7 @@ namespace shooters_edge::client {
 struct LocalServer {
   ge::server::HostedRun run;
   int port = 0;
+  bool loopback = false;  // a single-player arena's: on 127.0.0.1 alone, never a match others join
   std::vector<std::pair<std::string, bool>> lines;  // printed since the last frame (error or not)
 };
 

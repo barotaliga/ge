@@ -170,7 +170,7 @@ what `join --reach` takes, and the answer's next step names the join for the fir
 
 ## A hub's links
 
-A hub's Join, Spectate, Watch and Play buttons are links in the game's scheme (`<game>://join/...`,
+A hub's Join, Spectate, Watch and Play buttons are links in the game's scheme (`<scheme>://join/...`, the game's id with `_` as `-`, `link_scheme`,
 `engine/hub/link.hpp`, docs/hub.md § Open in the game). `link register` makes the system hand them
 to this CLI (a desktop entry and `xdg-mime` on Linux, a small handler app built by `osacompile` on
 macOS, the scheme's keys under HKEY_CURRENT_USER on Windows; `--dry-run` shows the files and the

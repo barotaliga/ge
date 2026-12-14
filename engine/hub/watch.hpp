@@ -4,12 +4,11 @@
 // - `/watch/{tv-node}/{stream}`: one live broadcast. The viewer's canvas fed by the TV node's
 //   WebSocket (the node's status record names its web port, key `web`); the match's scoreboard
 //   from the game server whose record lists the stream; the other live broadcasts by interest;
-//   Open in the game (`<id>://tv/...`). A node that takes no browser viewers, or a hub without a
-//   built viewer, gets the same page with the reason where the picture would be.
-//   A CHANNEL is a TV node that broadcasts a playlist of recordings on a shared clock (its record
-//   says `playlist`, docs/tv.md § A playlist on the air): its Watch page is stream 0, named by
-//   the node, and says how to share the moment on the screen; `channels_html` lists the channels
-//   for the front page.
+//   Open in the game (`<scheme>://tv/...`). A node that takes no browser viewers, or a hub without
+//   a built viewer, gets the same page with the reason where the picture would be. A CHANNEL is a
+//   TV node that broadcasts a playlist of recordings on a shared clock (its record says `playlist`,
+//   docs/tv.md § A playlist on the air): its Watch page is stream 0, named by the node, and says
+//   how to share the moment on the screen; `channels_html` lists the channels for the front page.
 // - `/demo/{sha256}`: one archived demo in the viewer, read by hash from the hub's own `/d/...`
 //   path; the demo's map, players and length, Play in the game, Download, and its Map (radar.hpp).
 // - `/content/{sha256}.pak.zst`: a demo's content pack (content.hpp), which the Demo page hands the

@@ -103,6 +103,8 @@ void door_tap(void* ctx, const sv::RulesCommon& s) {
 void open_door(Listen& l) {
   const ListenOptions& o = l.opt;
   if (o.door == nullptr || (o.port <= 0 && o.transport == nullptr) || !coop_on(l)) return;
+  pick_port(l, "coop");  // a port another program holds passed over
+  if (o.port <= 0 && o.transport == nullptr) return;
   std::string error;
   auto port = std::make_unique<ge::net::Transport>();
   if (o.transport == nullptr) {
@@ -447,7 +449,8 @@ int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
     listen_frame(l, c);
     c.impulse = 0;
     n++;
-    if (const sv::RunnerCalls* rc = runner_calls(l); rc != nullptr && rc->take_cinematic != nullptr)
+    if (const sv::RunnerCalls* rc = runner_calls(l);
+        rc != nullptr && rc->take_cinematic != nullptr && l.rules != nullptr)
       l.cinematic = rc->take_cinematic(l.rules->rules);  // the world waits while it plays
   }
   if (l.owed > tic) l.owed = 0;  // a stall: the time is dropped, never paid down

@@ -892,7 +892,7 @@ int run_main(int argc, char** argv) {
   stages = &stage_run;
   // The window's own server ends with the window, before what it reads (the game's module) goes.
   struct LocalEnd {
-    ~LocalEnd() { cl::local_stop(cl::local_server()); }
+    ~LocalEnd() { cl::stop_window_servers(); }  // what this window started, its ports freed
   } local_end;
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
