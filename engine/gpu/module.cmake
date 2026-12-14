@@ -27,6 +27,7 @@ if(GE_GPU)
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_mesh.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_compute.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_present.cpp
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_upscale.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side_fx.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side_rate.cpp

@@ -169,6 +169,7 @@ TEST(the_vendors_upscalers_linked_in_are_opened_or_say_why) {
   const ge::gpu::NativeCaps& caps = side->caps();
   for (const ge::gpu::VendorUpscalerVk* u : ge::gpu::vendor_upscalers()) {
     const std::string name = u->name;
+    if (name.rfind("test-", 0) == 0) continue;  // a test's stand-in (gpu_vulkan_side_upscale_test)
     const bool runs = caps.vendor_upscalers.find(name) != std::string::npos;
     const bool said = caps.vendor_why.find(name + ": ") != std::string::npos;
     CHECK_MSG(runs != said,

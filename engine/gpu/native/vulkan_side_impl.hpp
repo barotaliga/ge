@@ -11,6 +11,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gpu/native/vendor_upscaler.hpp"
@@ -26,8 +27,9 @@ namespace vk_side {
 
 inline constexpr VkFormat kViewFormats[] = {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB};
 inline constexpr VkFormat kHdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
-inline constexpr VkFormat kDepthOutFormat = VK_FORMAT_R32_SFLOAT;  // a pass's depth, shared
-inline constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;     // the pass's own depth test
+inline constexpr VkFormat kDepthOutFormat = VK_FORMAT_R32_SFLOAT;   // a pass's depth, shared
+inline constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;      // the pass's own depth test
+inline constexpr VkFormat kMotionFormat = VK_FORMAT_R16G16_SFLOAT;  // motion in pixels, shared
 inline constexpr VkImageSubresourceRange kWhole{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 
 // The image's create info with the chain it was made with: Dawn makes its own VkImage over the
@@ -40,25 +42,31 @@ struct ImageInfo {
 
   // A compute image is written by dispatches: storage usage, so its views stay RGBA8 (no sRGB
   // storage), and where `share_with` names the compute family both queues use it. An HDR image is
-  // RGBA16F, linear, with no other view.
+  // RGBA16F, linear, with no other view, and storage usage too (a vendor's upscaler writes its
+  // output so). A motion image is RG16F.
   void fill(uint32_t width, uint32_t height, SideImageUse use = SideImageUse::draw,
             uint32_t family = VK_QUEUE_FAMILY_IGNORED,
             uint32_t share_with = VK_QUEUE_FAMILY_IGNORED) {
     const bool storage = use == SideImageUse::compute;
     const bool hdr = use == SideImageUse::hdr;
     const bool depth = use == SideImageUse::depth;
+    const bool motion = use == SideImageUse::motion;
+    const bool single = hdr || depth || motion;  // one format, no sRGB view
     formats.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO;
-    formats.viewFormatCount = storage || hdr || depth ? 1 : 2;
-    formats.pViewFormats = hdr ? &kHdrFormat : depth ? &kDepthOutFormat : kViewFormats;
+    formats.viewFormatCount = storage || single ? 1 : 2;
+    formats.pViewFormats = hdr      ? &kHdrFormat
+                           : depth  ? &kDepthOutFormat
+                           : motion ? &kMotionFormat
+                                    : kViewFormats;
     external.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
     external.pNext = &formats;
     external.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
     create.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     create.pNext = &external;
     // Dawn views an RGBA8 texture as sRGB too, so the format is mutable within the list.
-    create.flags = hdr || depth ? 0 : VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+    create.flags = single ? 0 : VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
     create.imageType = VK_IMAGE_TYPE_2D;
-    create.format = hdr ? kHdrFormat : depth ? kDepthOutFormat : VK_FORMAT_R8G8B8A8_UNORM;
+    create.format = formats.pViewFormats[0];
     create.extent = {width, height, 1};
     create.mipLevels = 1;
     create.arrayLayers = 1;
@@ -66,7 +74,7 @@ struct ImageInfo {
     create.tiling = VK_IMAGE_TILING_OPTIMAL;
     create.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if (storage) create.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+    if (storage || hdr) create.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
     create.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     if (storage && share_with != VK_QUEUE_FAMILY_IGNORED) {
       families[0] = family;
@@ -90,6 +98,7 @@ struct Image {
   bool storage = false;                       // made for dispatches to write (SideImageUse)
   bool hdr = false;                           // RGBA16F (SideImageUse::hdr)
   bool depth = false;                         // R32F, a pass's depth (SideImageUse::depth)
+  bool motion = false;                        // RG16F, motion in pixels (SideImageUse::motion)
   bool handed_over = false;  // Dawn holds it now (access begun): the side path keeps off it
   bool from_dawn = false;  // given back by Dawn: the next submit takes it from the external family
   wgpu::SharedTextureMemory shared;  // Dawn's import of the memory, made at the first share
@@ -421,6 +430,15 @@ struct VulkanSide::Impl {
   template <class Record>
   bool run(Record&& record, std::string* why, vk_side::Image* im = nullptr,
            VkSemaphore signal = VK_NULL_HANDLE) {
+    vk_side::Image* one[] = {im};
+    return run_on(std::forward<Record>(record), why,
+                  std::span<vk_side::Image* const>(one, im != nullptr ? 1 : 0), signal);
+  }
+
+  // `run` over several images (an upscale's inputs and output): each taken back from Dawn first.
+  template <class Record>
+  bool run_on(Record&& record, std::string* why, std::span<vk_side::Image* const> ims,
+              VkSemaphore signal = VK_NULL_HANDLE) {
     VkCommandBufferAllocateInfo alloc{};
     alloc.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     alloc.commandPool = pool;
@@ -435,16 +453,20 @@ struct VulkanSide::Impl {
     begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(cb, &begin);
-    if (im != nullptr && im->from_dawn) acquire(cb, *im);
+    std::vector<VkSemaphore> waits;
+    for (vk_side::Image* im : ims) {
+      if (im->from_dawn) acquire(cb, *im);
+      waits.insert(waits.end(), im->waits.begin(), im->waits.end());
+    }
     record(cb);
     vkEndCommandBuffer(cb);
-    std::vector<VkPipelineStageFlags> stages;
-    if (im != nullptr) stages.assign(im->waits.size(), VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+    const std::vector<VkPipelineStageFlags> stages(waits.size(),
+                                                   VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
     VkSubmitInfo submit{};
     submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    if (im != nullptr && !im->waits.empty()) {
-      submit.waitSemaphoreCount = static_cast<uint32_t>(im->waits.size());
-      submit.pWaitSemaphores = im->waits.data();
+    if (!waits.empty()) {
+      submit.waitSemaphoreCount = static_cast<uint32_t>(waits.size());
+      submit.pWaitSemaphores = waits.data();
       submit.pWaitDstStageMask = stages.data();
     }
     submit.commandBufferCount = 1;
@@ -456,7 +478,7 @@ struct VulkanSide::Impl {
     const bool ok = vkQueueSubmit(queue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
                     vkQueueWaitIdle(queue) == VK_SUCCESS;
     vkFreeCommandBuffers(device, pool, 1, &cb);
-    if (im != nullptr) {  // waited on (the queue is idle): the imported payloads are spent
+    for (vk_side::Image* im : ims) {  // waited on (the queue is idle): the payloads are spent
       for (VkSemaphore s : im->waits) vkDestroySemaphore(device, s, nullptr);
       im->waits.clear();
     }

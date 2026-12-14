@@ -16,11 +16,31 @@
 // ge:test tests/gpu_native_caps_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <span>
 #include <string>
 #include <vector>
 
 namespace ge::gpu {
+
+// An image the side device made, as a vendor's SDK takes it: VkImage, a view of the whole image,
+// its VkFormat and size. In VK_IMAGE_LAYOUT_GENERAL while the vendor records.
+struct VendorImageVk {
+  void* image = nullptr;
+  void* view = nullptr;
+  uint32_t format = 0;
+  uint32_t width = 0, height = 0;
+};
+
+// One frame to upscale (VulkanSide::upscale's SideUpscale, its images resolved).
+struct VendorFrameVk {
+  VendorImageVk colour, depth, motion, output;
+  float jitter[2] = {0, 0};
+  float motion_scale[2] = {1, 1};
+  bool reset = false;
+  bool hdr = false;             // the colour is linear HDR (RGBA16F), not 8-bit sRGB
+  bool depth_inverted = false;  // reversed-z: 1 is the near plane
+};
 
 struct VendorUpscalerVk {
   const char* name;  // "dlss"
@@ -31,6 +51,10 @@ struct VendorUpscalerVk {
   // words. `gipa` and `gdpa` are vkGetInstanceProcAddr and vkGetDeviceProcAddr.
   bool (*open)(void* instance, void* physical_device, void* device, void* gipa, void* gdpa,
                std::string& why);
+  // Records the upscale of `frame` into `command_buffer` (the side device submits and waits): true,
+  // else false with `why` in a player's words.
+  bool (*evaluate)(void* device, void* command_buffer, const VendorFrameVk& frame,
+                   std::string& why);
   // Closed before the side device is destroyed (only after an `open` that answered true).
   void (*close)(void* device);
 };
