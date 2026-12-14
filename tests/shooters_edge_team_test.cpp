@@ -1,4 +1,4 @@
-// A TEAM GAME OF BOTS (kits/shooterbots/team.hpp, q1/net/qw_team.hpp): two teams of
+// A TEAM GAME OF BOTS (kits/shooterbots/team.hpp, bot/q1/match.hpp): two teams of
 // four fighters, each at the controls of a classic client of our server, play the baseline mod
 // with `teamplay 1` on the fixture halls furnished for it (kTeamHallsEntities) for a minute. Both
 // teams score; no player is ever fragged by a teammate; each team has a holder and rushes the quad;
@@ -19,13 +19,13 @@
 #include <string>
 
 #include "ai/why.hpp"
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/bumps_read.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
@@ -250,7 +250,7 @@ TEST(a_team_game_replays_to_the_bit_and_matches_its_golden) {
   CHECK_MSG(a == b, "two team games on one seed differ (one recorded, one not)");
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/q1/net/qw_team.hpp: 4on4 of fighters on the fixture halls, "
+    out << "# bot/q1/match.hpp: 4on4 of fighters on the fixture halls, "
            "teamplay 1, seed 3, 1500 frames: the match's digest "
            "(tests/shooters_edge_team_test.cpp)\n";
     char line[32];

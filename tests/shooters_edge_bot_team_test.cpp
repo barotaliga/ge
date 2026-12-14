@@ -1,9 +1,9 @@
-// A TEAM OF BOTS ON A SERVER IT CANNOT READ (games/shooters_edge/q1/net/qw_bot_team.hpp): four
+// A TEAM OF BOTS ON A SERVER IT CANNOT READ (bot/q1/team.hpp): four
 // bots join our classic server over the simulated network as a server somewhere else (the team
 // reads nothing but what each client is sent and the map file it loads), set up on the map, say
 // `ready`, play and talk. The console takes a line for one bot (`bot2 skill novice`: that bot set
 // up again as a novice, the others untouched), refuses a bot that is not there with the next step,
-// and answers `report` with every bot's line. The team's picture (qw_team_view.hpp) is drawn
+// and answers `report` with every bot's line. The team's picture (bot/q1/team_view.hpp) is drawn
 // at the asked size with each bot in its colour.
 //
 // ge:summary Tests: a bot team joins a server, sets up, readies, plays; the console; the team view
@@ -12,16 +12,16 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
+#include "bot/q1/team.hpp"
+#include "bot/q1/team_view.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/entity_text.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/net/qw_bot_team.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
-#include "shooters_edge/q1/net/qw_team_view.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/qc_server.hpp"

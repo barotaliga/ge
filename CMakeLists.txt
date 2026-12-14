@@ -146,6 +146,8 @@ ge_linked_modules(GE_MODULE_TARGETS)
 # The plugins: every genres/<name>/CMakeLists.txt (the genres) and kits/<name>/CMakeLists.txt
 # (the kits), each one ge_add_genre(...) call. A new plugin is a new directory; nothing is listed here (docs/architecture.md § Plugins).
 include(cmake/Genres.cmake)
+# The vendors' closed upscalers (DLSS), fetched only when asked and only for MPL programs.
+include(cmake/VendorUpscalers.cmake)
 file(GLOB GE_PLUGIN_DIRS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/CMakeLists.txt
   ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/CMakeLists.txt)
 foreach(plugin_cmake ${GE_PLUGIN_DIRS})
@@ -220,6 +222,10 @@ if(PROJECT_IS_TOP_LEVEL)
     add_subdirectory(${game_dir})
     list(APPEND GE_GAME_PATHS ${game_dir})
   endforeach()
+  # The standalone bots (bot/, docs/sebot.md): built where a game module they play is.
+  if(TARGET shooters_edge_q1_netclient)
+    add_subdirectory(bot)
+  endif()
   # Each game's licence by the modules it builds, printed and written as BUILD-LICENCE.txt.
   include(cmake/Licence.cmake)
   ge_build_licence(${GE_GAME_PATHS})

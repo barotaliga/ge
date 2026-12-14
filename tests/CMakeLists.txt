@@ -254,6 +254,11 @@ foreach(group IN LISTS GE_TEST_GROUPS)
     add_dependencies(tests_${group} ge_test_q2_native_game ge_test_q2_native_game_new)
   endif()
 endforeach()
+# The vendors' upscalers (DLSS), when the builder fetched them (cmake/VendorUpscalers.cmake): the
+# gpu tests' program is MPL, so it takes them, and the side device's test sees them registered.
+if(TARGET tests_gpu)
+  ge_link_vendor_upscalers(tests_gpu)
+endif()
 # The sample mod linked into its test ahead of time, as a store build links the mods it ships
 # (cmake/Mods.cmake's ge_link_mods, engine/mod/linked.hpp): that test has an executable of its
 # own (ge_test_group), so no other test runs with the mod linked in.

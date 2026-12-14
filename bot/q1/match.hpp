@@ -34,6 +34,7 @@
 #include "shooter/vec.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
+#include "shooterbots/bot_view.hpp"
 #include "shooterbots/features.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/pilot.hpp"
@@ -49,10 +50,6 @@
 namespace ge::shooterbots {
 struct Fighter;
 }
-namespace shooters_edge::server {
-struct RulesCommon;
-}
-
 namespace shooters_edge::net {
 
 namespace sh = ge::shooter;
@@ -109,7 +106,7 @@ struct TeamMatchOptions {
   // ammunition topped up, so the hit rates measure one weapon's aim over the whole match (0: a
   // normal match).
   int32_t drill = 0;
-  // Every fighter reads only what its own client was sent (qw_mirror.hpp), as it must on a
+  // Every fighter reads only what its own client was sent (bot/q1/mirror.hpp), as it must on a
   // server it cannot read; false: it reads our server's world, as before.
   bool client_fed = false;
   // The network between every client and the server, one way (0: a LAN), with a jitter of a
@@ -120,7 +117,7 @@ struct TeamMatchOptions {
   bool lead_lag = true;  // the fighters lead their shots on the round trip (false: as on a LAN)
   // Called after each fighter's command (player `k` of the match, the world it read, its
   // command) with `on_command_ctx`: a lab's per-command trace. Null: none.
-  void (*on_command)(void* ctx, int k, const bots::Fighter& f, const server::RulesCommon& w,
+  void (*on_command)(void* ctx, int k, const bots::Fighter& f, const ge::shooterbots::BotView& w,
                      const sh::MoveCmd& cmd) = nullptr;
   void* on_command_ctx = nullptr;
   // Every fighter's decisions recorded on this (`follow` by its slot; engine/ai/why.hpp), for a

@@ -6,7 +6,8 @@
 #
 # sets <out> to the candidates the test needs. A candidate is needed when one of its sources sits
 # in a directory the test reaches; a test reaches the directory of every header it includes
-# ("<module>/<file>.hpp" under engine/, genres/, kits/ or games/), and from a directory every directory
+# ("<module>/<file>.hpp" under engine/, genres/, kits/ or games/; "bot/<dir>/<file>.hpp" from the
+# tree's root), and from a directory every directory
 # its headers include, and so on. A rig beside the tests (tests/<name>.hpp, included by its bare
 # name) is read as part of the test. What a library's own sources call is that library's link
 # interface, as for any other target.
@@ -18,7 +19,7 @@
 include_guard(GLOBAL)
 
 set(GE_TEST_LINK_ROOTS ${PROJECT_SOURCE_DIR}/engine ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits
-    ${PROJECT_SOURCE_DIR}/games)
+    ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR})
 
 # The directories (absolute) the `#include "a/b.hpp"` lines of <file> name, and the tests' rigs it
 # includes by bare name.

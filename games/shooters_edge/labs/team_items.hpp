@@ -9,8 +9,8 @@
 // ge:test tests/shooters_edge_team_test.cpp
 #pragma once
 
+#include "bot/q1/match.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
 
 namespace shooters_edge::labs {
 

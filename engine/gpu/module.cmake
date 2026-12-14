@@ -6,6 +6,8 @@ if(GE_GPU)
   file(GLOB GE_GPU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/*.cpp)
   add_library(ge_gpu STATIC ${GE_GPU_SOURCES})
   target_link_libraries(ge_gpu PUBLIC ge_core ge_shader dawn::webgpu_dawn)
+  # The vendors' upscalers' registry (their code is ge_vendor_upscale's: cmake/VendorUpscalers.cmake).
+  target_sources(ge_gpu PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vendor_upscaler.cpp)
   ge_embed_wgsl(ge_gpu engine/gpu/test_scene.wgsl)
   # Dawn's platform headers (cmake/Dawn.cmake): the worker threads and the pipeline cache.
   if(GE_DAWN_PLATFORM_INCLUDE AND NOT EMSCRIPTEN)
@@ -25,6 +27,7 @@ if(GE_GPU)
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_mesh.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_compute.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_present.cpp
+                              ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/vulkan_side_upscale.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side_fx.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/engine/gpu/native/metal_side_rate.cpp

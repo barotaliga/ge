@@ -47,6 +47,7 @@ if(GE_GPU)
     engine/render/water_underside.wgsl
     engine/render/water_shore.wgsl
     engine/render/water_copy.wgsl engine/render/metalfx_pack.wgsl
+    engine/render/vendor_upscale_pack.wgsl
     engine/render/water_stream.wgsl
     engine/render/underwater.wgsl engine/render/liquid.wgsl engine/render/liquid_under.wgsl
     engine/render/grass.wgsl

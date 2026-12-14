@@ -44,6 +44,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/team_nav.hpp"
 #include "brush/compile/compile.hpp"
 #include "brush/compile/plan.hpp"
 #include "core/math.hpp"
@@ -62,7 +63,6 @@
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/hop_course.hpp"
-#include "shooters_edge/q1/net/qw_team_nav.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/messages.hpp"

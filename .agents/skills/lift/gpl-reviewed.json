@@ -714,6 +714,12 @@
       "name": "encode_srgb8",
       "level": "warn",
       "why": "numbers: the sRGB transfer function's constants (0.0031308, 12.92, 1.055, 1/2.4, 0.055) fixed by IEC 61966-2-1, the same in engine/render/grade.cpp; a clamp, the standard's piecewise curve and a round to 8 bits"
+    },
+    {
+      "file": "engine/gpu/native/vendor_upscaler.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: plain records of Vulkan handles as void*, a format, sizes, jitter and flags handed to a vendor's SDK, and a table of three function pointers; field declarations with default values, no logic"
     }
   ]
 }

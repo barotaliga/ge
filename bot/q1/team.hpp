@@ -4,7 +4,7 @@
 // it. One process is one team; two processes can play the two teams of a bots-only match, neither
 // knowing the other.
 //
-// WHAT A BOT KNOWS: only what its own client is sent (qw_mirror.hpp) and what its teammates
+// WHAT A BOT KNOWS: only what its own client is sent (bot/q1/mirror.hpp) and what its teammates
 // say on `say_team`, read by its own mind. Four bots in one process share no memory: the process
 // holds them side by side, and only the team's report (`bot_team_report`) and the picture of the
 // team (bots/team_view.hpp) read them all, never writing back.
@@ -57,6 +57,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/mirror.hpp"
+#include "bot/q1/team_nav.hpp"
 #include "net/transport.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/features.hpp"
@@ -66,10 +68,7 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_mirror.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/q1/net/qw_team_nav.hpp"
-#include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::net {
 
@@ -139,9 +138,7 @@ struct BotTeam {
   std::string map;  // its file ("maps/e1m2.bsp"); "" before the first is loaded
   std::string map_error;
   std::unique_ptr<client::LoadedMap> loaded;
-  std::unique_ptr<server::RulesRunner> local;  // the map spawned locally, for its nav
   std::unique_ptr<TeamNav> nav;
-  bool movers_named = false;
   bool plan_said = false;  // the map plan's lines in the log
   int maps = 0;            // maps loaded
 

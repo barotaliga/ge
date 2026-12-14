@@ -1,5 +1,5 @@
 // EVERY PLAYER'S SHOTS AND HITS BY WEAPON, read off the server after each frame the way a match's
-// statistics count them, for a team game's report (qw_team.hpp) to hold the bots to the
+// statistics count them, for a team game's report (bot/q1/match.hpp) to hold the bots to the
 // bands real players reach.
 //
 // - A SHOT is ammunition spent: each player's shells, nails, rockets and cells read every frame,
