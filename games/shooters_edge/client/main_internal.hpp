@@ -225,6 +225,13 @@ struct SaveSettings {
   void operator()() const { f(); }
 };
 
+// The series' settings read again over the defaults (classic/game_configs.hpp: a game whose own
+// config is left for another game or deleted).
+struct ReloadGlobal {
+  std::function<void()> f;
+  void operator()() const { f(); }
+};
+
 struct HeldNames {
   std::function<std::span<const std::basic_string_view<char> >(bool)> f;
   std::span<const std::basic_string_view<char> > operator()(bool a0) const { return f(a0); }
@@ -499,6 +506,7 @@ struct MainRun {
   LoadPictures load_pictures;
   OpenFolder open_folder;
   SaveSettings save_settings;
+  ReloadGlobal reload_global;
   HeldNames held_names;
   SwitchStep switch_step;
   RemixNow remix_now;

@@ -51,6 +51,7 @@
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
 #include "render/gpu_debug.hpp"
+#include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
@@ -221,12 +222,16 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   places.game_dir = std::filesystem::path(basedir) / args.game;
   const sp::GameProfile& was_game = *adapter.game;
   adapter = cl::adapter_of(sp::game_or_home(args.profile));
+  // A game left with its own config (classic/game_configs.hpp): the next one starts from the
+  // series' settings, never that game's own.
+  const bool left_own = ge::classic::has_game_config(console);
   save_settings();  // the game left keeps its own settings in its folder
   cl::start_switch_game(console, game_start, was_game, *adapter.game);
   cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
   menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);
   menu_host.game_open = true;
   console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
+  if (left_own) r.reload_global();
   cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
   switch_step("Loading the game's rules...");
   if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
