@@ -4,9 +4,9 @@
 // map, the level changes to the second, and the window enters it as it would (`listen_change`). In
 // co-op Quake II's own server carries each player's body from level to level
 // (q2/server/q2_campaign.hpp), so the player enters the next level with what he left with; the
-// same run in deathmatch starts him afresh on every map. The table lists what he holds before and after, both ways; the
-// pictures show each map from above (its floors, the single-player starts in green, the co-op
-// starts in blue, where the player came in, ringed in red).
+// same run in deathmatch starts him afresh on every map. The table lists what he holds before and
+// after, both ways; the pictures show each map from above (its floors, the single-player starts in
+// green, the co-op starts in blue, where the player came in, ringed in red).
 //
 // THE COMPANION: a single-player game on the first map, `addbot expert` (q2/client/q2_party.hpp:
 // the game turns co-op for it), and the player walking the map by a simple rule (straight on, a
@@ -46,8 +46,8 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/net/module_listen.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -446,9 +446,10 @@ void run(gl::Lab& lab) {
              "Check Quake II's campaign_start and the level change in q2/net/q2_game_levels.cpp. "
              "Skill: shooter.");
   if (carried_dm != 0)
-    lab.fail("deathmatch: the player carried " + std::to_string(carried_dm) + " of his things to " +
-                 second,
-             "Deathmatch starts every map afresh; check Quake II's campaign_start. Skill: shooter.");
+    lab.fail(
+        "deathmatch: the player carried " + std::to_string(carried_dm) + " of his things to " +
+            second,
+        "Deathmatch starts every map afresh; check Quake II's campaign_start. Skill: shooter.");
   const Escorted e = escort(files, first, static_cast<int>(lab.arg_num("frames")), error);
   if (!e.ok) {
     lab.fail("the companion: " + error, "Read the reason above. Skill: bots.");
