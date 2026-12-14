@@ -76,6 +76,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/home_preset.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/host_local.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/install_ask.hpp"
 #include "shooters_edge/client/install_configs.hpp"
@@ -369,6 +370,7 @@ FrameEnd main_frame(MainRun& r) {
   cl::start_step(game_start, con_view, t,
                  (attract && bench.active && demo_shown) || listen.map || game_menu.open());
   mic_frame(r, t);  // the microphone, read into a server joined or the match here
+  cl::local_frame(cl::local_server(), console);  // the game's own server in the window, if any
   auto joined = sn::RemoteStep::waiting;
   if (remote.active || (bench_map && !bench.active)) {
     const bool hands = playing && !game_menu.open();

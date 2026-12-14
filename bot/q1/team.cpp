@@ -22,11 +22,10 @@
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/bots/talk.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -41,7 +40,7 @@ std::string nav_hex(uint64_t h) {
   return b;
 }
 
-namespace cl = shooters_edge::client;
+namespace cl = ge::classic::content;
 namespace pg = ge::progs;
 
 constexpr double kHz = 1000.0 / bt::kPilotMsec;
@@ -67,7 +66,7 @@ std::vector<uint8_t> read_from(Mount& m, const std::string& gamedir, const std::
     // base game's alone.
     if (!m.open) {
       m.files = {};
-      const std::string mp(ge::classic::content::q1_profile().multiplayer_dir);
+      const std::string mp(cl::q1_profile().multiplayer_dir);
       m.open = cl::open_game_dir(m.basedir, mp, m.files, why);
     }
     if (!m.open) {
@@ -139,8 +138,9 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
   }
   std::string error;
   const std::string name = stem_of(file);
-  t.loaded = cl::map_from_bytes(bytes, name, error);
-  if (!t.loaded) {
+  t.loaded = std::make_unique<SquadMap>();
+  if (!read_squad_map(bytes, name, *t.loaded, error)) {
+    t.loaded.reset();
     t.map_error = file + ": " + error;
     say(t, "bots: " + t.map_error);
     return false;
@@ -160,8 +160,7 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
     if (!text.empty() && ge::classic::parse_locs(text, nav->given) > 0)
       nav->given.from = "the given file";
   } else if (m.open) {
-    const cl::GameAdapter& game = cl::qw_adapter();
-    game.open_locations(game, m.files, name, nav->given);
+    cl::open_locations(m.files, name, nav->given);
   }
   sb::NavSettings set;
   set.client_view = true;

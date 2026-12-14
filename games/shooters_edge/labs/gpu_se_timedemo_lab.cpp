@@ -59,6 +59,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
+#include "shooters_edge/client/demo_ahead.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -267,10 +268,12 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
       p.load_map_ms += static_cast<double>(world_ns - load_ns) * 1e-6;
       if (device) {
         world.reset();
-        world = cl::create_world_draw(
-            *device, rig.files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {}, error,
-            {bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)}, *rig.game);
-        world_models = bench.demo.state.models.size();
+        // The level read ahead: its world made with the model list the level ends with.
+        const std::vector<std::string> ahead = cl::level_models_ahead(bench.demo);
+        world = cl::create_world_draw(*device, rig.files, *map, w, h,
+                                      wgpu::TextureFormat::RGBA8Unorm, picture, {}, error,
+                                      {ahead, {}, cl::demo_vweps(bench.demo.state)}, *rig.game);
+        world_models = ahead.size();
         p.load_world_ms += static_cast<double>(now_ns() - world_ns) * 1e-6;
         if (!world) {
           lab.fail(error, "Read the gpu: lines above. Skill: render.");
@@ -280,7 +283,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
     }
     // A client recording's model list may grow after its level started: the window's rule (the
     // models read again in the world, the map kept; the world made again only where it cannot).
-    if (device && world && map && bench.demo.state.models.size() != world_models) {
+    if (device && world && map && bench.demo.state.models.size() > world_models) {
       settle();
       const cl::ModelLoad load{bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)};
       std::string grow_error;

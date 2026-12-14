@@ -98,9 +98,10 @@ endmacro()
 if(se_unbuilt)
   message(STATUS "Shooter's Edge without the game modules: ${se_unbuilt}")
 endif()
-# A game module left out takes its labs and tests with it (ge_without_off_modules).
+# A game module left out takes its labs and tests with it (ge_without_off_modules), and so does its
+# bot module (bot/<id>/, docs/sebot.md): a lab that includes "bot/q1/..." goes with Quake.
 foreach(id IN LISTS se_unbuilt)
-  set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${id})
+  set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${id} bot/${id})
 endforeach()
 # The games built, to every target (profiles/built_games.hpp): one game's build is its own client.
 list(JOIN se_module_ids "," se_built_games)
@@ -110,29 +111,33 @@ target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_
 # protocol (the handshake, the messages both ways, the moves, the downloads) with no window, HUD,
 # demo, voice route or server in it, so a program that only joins servers (the standalone bots,
 # `sebot`) links these and the engine's libraries. `shooters_edge_netbase` holds what the clients
-# and the server share (the map checksum's MD4, the voice frames out). The files are named here,
+# and the server share (the map checksum's MD4, the voice frames out, a client's stage named, the
+# recordings' voice header). The files are named here,
 # taken out of the libraries their folders glob into, and linked back into those
 # (`shooters_edge_server`, `shooters_edge_classic`); `se_netclient_probe` (net/netclient_probe.cpp)
 # links every built game's client with nothing else, so a client that reaches past its library
 # fails the build. Quake II's client reads the server's stream as its recording, so its library
 # carries that stream's reader (docs/goals/M100.md says what each library holds).
 add_library(shooters_edge_netbase STATIC ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
-                                         ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
-target_link_libraries(shooters_edge_netbase PUBLIC ge_core ge_net)
+                                         ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp
+                                         ${CMAKE_CURRENT_SOURCE_DIR}/net/client_stage.cpp
+                                         ${CMAKE_CURRENT_SOURCE_DIR}/client/demo_stream.cpp)
+target_link_libraries(shooters_edge_netbase PUBLIC ge_core ge_net ge_classic)
 target_include_directories(shooters_edge_netbase PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set(se_netclient_q1 q1/net/qw_client q1/net/qw_client_downloads q1/net/qw_client_messages
     q1/net/qw_client_signon q1/net/qw_checksum_table q1/net/qw_delta q1/net/qw_ext q1/net/qw_mapsum
-    q1/net/qw_native_ents q1/net/qw_svc q1/net/qw_wire)
+    q1/net/qw_native_ents q1/net/qw_svc q1/net/qw_wire q1/net/qw_client_record)
 set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs q3/server/q3_bits q3/server/q3_channel
     q3/server/q3_client_message q3/server/q3_oob q3/server/q3_server_message q3/server/q3_adaptive
     q3/server/q3_delta)
 set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum_table q2/net/q2_net
     q2/net/q2_net_ext q2/net/q2_proto_in q2/net/q2_predict q2/net/q2_native_ents q2/net/q2_fetch
-    client/demo_stream q2/client/q2_demo_dm2 q2/client/q2_demo_dm2_frames q2/client/q2_demo_dm2_temp
+    q2/client/q2_demo_dm2 q2/client/q2_demo_dm2_frames q2/client/q2_demo_dm2_temp
     q2/client/q2_flash_fx q2/server/q2_wire_ext q2/server/q2_wire_limits q2/server/q2_wire_codec
     q2/server/q2_flash q2/server/q2_arms_names)
 set(se_netclient_files ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/client_stage.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/client/demo_stream.cpp)
 set(se_netclients)
 foreach(id q1 q2 q3)
   if(NOT id IN_LIST se_module_ids)

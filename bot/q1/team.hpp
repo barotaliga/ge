@@ -58,6 +58,7 @@
 #include <vector>
 
 #include "bot/q1/mirror.hpp"
+#include "bot/q1/squad_map.hpp"
 #include "bot/q1/team_nav.hpp"
 #include "net/transport.hpp"
 #include "shooterbots/aim.hpp"
@@ -66,7 +67,6 @@
 #include "shooterbots/team.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 
@@ -137,7 +137,7 @@ struct BotTeam {
   // The map the team is on.
   std::string map;  // its file ("maps/e1m2.bsp"); "" before the first is loaded
   std::string map_error;
-  std::unique_ptr<client::LoadedMap> loaded;
+  std::unique_ptr<SquadMap> loaded;  // its map file, read (in place: the spec points into it)
   std::unique_ptr<TeamNav> nav;
   bool plan_said = false;  // the map plan's lines in the log
   int maps = 0;            // maps loaded

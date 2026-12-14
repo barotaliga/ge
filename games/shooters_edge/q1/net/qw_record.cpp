@@ -1,6 +1,6 @@
 // Recording a multiplayer game, with its voices (qw_record.hpp).
 //
-// ge:summary The client's and the server's recordings written: packets, commands, signon, frames
+// ge:summary The server's multiview recording written: signon, statics, frames, events, voices
 // ge:keywords record recorder client-recording multiview signon frame stats events voice
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_record_test.cpp
@@ -16,6 +16,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_mv_state.hpp"
+#include "shooters_edge/q1/net/qw_record_bytes.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 
 namespace shooters_edge::net {
@@ -25,23 +26,9 @@ namespace cl = shooters_edge::client;
 
 namespace {
 
-constexpr int kRecRead = 1, kRecMultiple = 3, kRecSingle = 4, kRecStats = 5, kRecAll = 6;
-constexpr size_t kBuffer = size_t{1} << 18;  // one record's messages at most, bytes
+using namespace record_bytes;  // NOLINT(google-build-using-namespace): the shared writers
 
-void put_u8(std::vector<uint8_t>& b, int v) { b.push_back(static_cast<uint8_t>(v)); }
-void put_i32(std::vector<uint8_t>& b, int32_t v) {
-  const auto u = static_cast<uint32_t>(v);
-  for (int i = 0; i < 4; i++) put_u8(b, static_cast<int>((u >> (8 * i)) & 0xFF));
-}
-void put_f32(std::vector<uint8_t>& b, float f) {
-  uint32_t u = 0;
-  std::memcpy(&u, &f, sizeof u);
-  put_i32(b, static_cast<int32_t>(u));
-}
-void put_i16(std::vector<uint8_t>& b, int v) {
-  put_u8(b, v & 0xFF);
-  put_u8(b, (v >> 8) & 0xFF);
-}
+constexpr int kRecMultiple = 3, kRecSingle = 4, kRecStats = 5, kRecAll = 6;
 
 // A multiview record: the milliseconds, the kind and player, the mask of a multiple, the length
 // and the messages.
@@ -53,13 +40,6 @@ void put_record(std::vector<uint8_t>& file, int ms, int kind, int target, uint32
   put_i32(file, static_cast<int32_t>(msg.size()));
   file.insert(file.end(), msg.begin(), msg.end());
 }
-
-// A scratch writer of up to kBuffer bytes.
-struct Scratch {
-  std::vector<uint8_t> buf = std::vector<uint8_t>(kBuffer);
-  gn::Writer w = gn::make_writer(buf.data(), buf.size());
-  std::span<const uint8_t> bytes() const { return {buf.data(), w.overflow ? 0 : w.size}; }
-};
 
 bool playing(const QwServer& s, int k) {
   return s.clients[k].rules_active && !s.clients[k].spectator &&
@@ -227,112 +207,7 @@ void player(const QwServer& s, int k, gn::Writer& w) {
   write_byte(w, static_cast<int>(world.clients[k].numbers.weapon_frame));
 }
 
-// A packed recorder's new plain bytes fed to its stream (flushed every kPackFlushBytes).
-template <typename R>
-void feed(R& r) {
-  if (!r.packed || r.bytes.empty()) return;
-  ge::vfs::zstd_write(r.pack, r.bytes);
-  r.plain += static_cast<int64_t>(r.bytes.size());
-  r.bytes.clear();
-  if (r.plain - r.flushed_at >= kPackFlushBytes) {
-    ge::vfs::zstd_flush(r.pack);
-    r.flushed_at = r.plain;
-  }
-}
-
-template <typename R>
-void begin_pack(R& r, int level) {
-  r.packed = level > 0;
-  if (r.packed) ge::vfs::zstd_begin(r.pack, {std::clamp(level, 1, 22), 0, false});
-}
-
-// A packed recorder's stream ended and its file moved into `bytes`.
-template <typename R>
-void end_pack(R& r) {
-  if (!r.packed || r.pack.ended) return;
-  feed(r);
-  ge::vfs::zstd_end(r.pack);
-  r.bytes = std::move(r.pack.out);
-}
-
 }  // namespace
-
-// ---- the client's recording ----
-
-void record_start(ClientRecorder& r, bool voice, int pack_level) {
-  r = ClientRecorder{};
-  r.voice = voice;
-  if (voice) r.bytes = cl::voice_header(cl::DemoFormat::client);
-  begin_pack(r, pack_level);
-}
-
-void record_stop(ClientRecorder& r) { end_pack(r); }
-
-void record_packet(ClientRecorder& r, double time, std::span<const uint8_t> header,
-                   std::span<const uint8_t> payload,
-                   std::span<const std::pair<size_t, size_t>> messages) {
-  std::vector<uint8_t> kept(header.begin(), header.end());
-  for (const auto& [from, to] : messages) {
-    // The settings sheet and a download's archive are the client's alone (QwClientEnd::sheet,
-    // the download it is fetching): no window or file reads them, and the window's reader refuses
-    // a message it does not know, dropping the join.
-    if (payload[from] == svc::ge_sheet || payload[from] == svc::ge_origin ||
-        payload[from] == svc::ge_moved ||
-        ((payload[from] == svc::ge_point || payload[from] == svc::ge_trail ||
-          payload[from] == svc::ge_aim || payload[from] == svc::ge_back) &&
-         !r.live)) {
-      r.stripped++;
-      continue;
-    }
-    if (payload[from] == svc::voice) {
-      if (!r.voice && !r.live) {
-        r.stripped++;
-        continue;
-      }
-      r.voice_messages++;
-    }
-    kept.insert(kept.end(), payload.begin() + static_cast<std::ptrdiff_t>(from),
-                payload.begin() + static_cast<std::ptrdiff_t>(to));
-  }
-  kept.insert(kept.end(), r.own.begin(), r.own.end());
-  r.own.clear();
-  put_f32(r.bytes, static_cast<float>(time));
-  put_u8(r.bytes, kRecRead);
-  put_i32(r.bytes, static_cast<int32_t>(kept.size()));
-  r.bytes.insert(r.bytes.end(), kept.begin(), kept.end());
-  r.packets++;
-  feed(r);
-}
-
-void record_command(ClientRecorder& r, double time, const sh::MoveCmd& cmd) {
-  put_f32(r.bytes, static_cast<float>(time));
-  put_u8(r.bytes, 0);
-  // The command struct: msec, three bytes of padding, the angles, the moves, buttons, impulse.
-  put_u8(r.bytes, cmd.msec);
-  for (int i = 0; i < 3; i++) put_u8(r.bytes, 0);
-  for (int i = 0; i < 3; i++) put_f32(r.bytes, cmd.angles[i]);
-  put_i16(r.bytes, cmd.forward);
-  put_i16(r.bytes, cmd.side);
-  put_i16(r.bytes, cmd.up);
-  put_u8(r.bytes, cmd.buttons);
-  put_u8(r.bytes, cmd.impulse);
-  for (int i = 0; i < 3; i++) put_f32(r.bytes, cmd.angles[i]);  // the view's
-  r.commands++;
-  feed(r);
-}
-
-void record_own_voice(ClientRecorder& r, int slot, const ClcMsg& m) {
-  if (!r.voice || slot < 0) return;
-  SvcMsg v;
-  v.id = svc::voice;
-  v.ints = {slot, m.gen, m.seq};
-  v.data = m.data;
-  Scratch o;
-  write_svc(o.w, v, WireCtx{});
-  const std::span<const uint8_t> b = o.bytes();
-  r.own.insert(r.own.end(), b.begin(), b.end());
-  r.own_messages++;
-}
 
 // ---- the server's multiview recording ----
 
