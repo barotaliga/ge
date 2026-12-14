@@ -147,7 +147,7 @@ bool create_dawn_meshlets(gpu::Device& device, const Meshlets& meshlets,
       indices.push_back(meshlets.vertices[m.vertex_offset + local]);
     }
   }
-  const uint64_t pos_bytes = positions.size_bytes();
+  const size_t pos_bytes = positions.size_bytes();
   out.positions =
       make_buffer(device, "meshlets.positions", (pos_bytes + 3) / 4 * 4, wgpu::BufferUsage::Vertex);
   device.queue.WriteBuffer(out.positions, 0, positions.data(), pos_bytes);
