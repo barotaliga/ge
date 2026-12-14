@@ -15,7 +15,6 @@
 #include "lab/png.hpp"
 #include "morph/glb.hpp"
 #include "morph/read.hpp"
-#include "morph/smooth.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "vfs/pak.hpp"
@@ -55,11 +54,6 @@ bool write_model(const vfs::PakEntry& e, const vfs::Pak& pak, std::span<const ui
   }
   const classic::Replacement* rep = classic::replacement_of(e.path);
   if (rep != nullptr && !rep->keep_glowing) m = classic::drop_glowing(m);
-  if (o.round > 1) {
-    morph::SmoothOptions s;
-    s.level = o.round;
-    m = morph::smooth_model(m, s);
-  }
   const std::string name = classic::safe_name(classic::model_name(e.path));
   if (m.indices.empty()) {  // all of it glowed: the engine's effect is the whole of it
     stats->models++;

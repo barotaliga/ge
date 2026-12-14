@@ -1,19 +1,17 @@
 // LAB `morph`: what the morph plugin makes of a low-polygon vertex-animated model. A lumpy body
 // made here (a ten-by-seven globe pushed in and out by a smooth field, with a seam down its back
 // and a second frame where it breathes) is written as a classic model file by the fixture writer,
-// read back, and drawn three ways in each frame: flat, a normal a face (as the classic renderer
-// lights it); smooth, the frame's own vertex normals (what the cache stage writes by default);
-// and rounded, every triangle cut into nine on its point-normal patch (an option, off by
-// default), with the triangles' edges over each.
+// read back, and drawn two ways in each frame: flat, a normal a face (as the classic renderer
+// lights it); and smooth, the frame's own vertex normals (what the cache stage writes), with the
+// triangles' edges over each.
 //
 // The numbers: the file's bytes, the vertices before and after the seam split, the triangles,
-// how far the rounding moves a surface point at most (in units of the body's radius), and that
-// the copies of a position on the seam come out with one normal. Everything is made here, so the
-// pictures and the digest are the same everywhere; the player's own pack's models are drawn
+// and that the copies of a position on the seam come out with one normal. Everything is made here,
+// so the pictures and the digest are the same everywhere; the player's own pack's models are drawn
 // only by the classicenhance tool, into their cache.
 //
-// ge:summary Lab: a low-poly morph model drawn flat, smooth-shaded and rounded, two frames
-// ge:keywords lab morph model smooth normals rounding pn-triangles seam frame flat wire
+// ge:summary Lab: a low-poly morph model drawn flat and smooth-shaded, two frames
+// ge:keywords lab morph model smooth normals seam frame flat wire
 // ge:skill morph labs
 // ge:test tests/morph_smooth_test.cpp
 #include <algorithm>
@@ -166,29 +164,12 @@ void run(lab::Lab& lab) {
     lab.fail(error, "next: the writer and the reader disagree; run tests/morph_read_test.cpp");
     return;
   }
-  mo::SmoothOptions round;
-  round.level = 3;
-  round.crease_deg = 75;
-  const mo::Model r = mo::smooth_model(m, round);
   int sources = 0;
   for (const int s : m.source_vertex) sources = std::max(sources, s + 1);
   lab.metric("file-bytes", double(bytes.size()), "bytes");
   lab.metric("file-vertices", sources, "count");
   lab.metric("vertices", m.vertex_count(), "count");
   lab.metric("triangles", static_cast<double>(m.indices.size()) / 3.0, "count");
-  lab.metric("rounded-triangles", static_cast<double>(r.indices.size()) / 3.0, "count");
-  // How far rounding pushes the surface out: the widest radius of the rounded frame over the
-  // widest of the original's, in units of the body's radius.
-  double most_flat = 0, most_round = 0;
-  for (size_t v = 0; v < m.vertex_count(); v++) {
-    const float* q = &m.frames[0].positions[v * 3];
-    most_flat = std::max(most_flat, double(std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2])));
-  }
-  for (size_t v = 0; v < r.vertex_count(); v++) {
-    const float* q = &r.frames[0].positions[v * 3];
-    most_round = std::max(most_round, double(std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2])));
-  }
-  lab.metric("rounding-reach", (most_round - most_flat) / kRadius, "radius");
   // The seam's copies share one normal.
   const std::vector<float> n = mo::frame_normals(m, m.frames[0]);
   int split = 0;
@@ -209,11 +190,10 @@ void run(lab::Lab& lab) {
   look.materials.push_back({"body", {0.55f, 0.42f, 0.33f}});
   constexpr int kW = 300, kH = 300;
   for (size_t f = 0; f < m.frames.size(); f++) {
-    lab::Picture pic = lab::create_picture(kW * 3, kH, {24, 26, 32});
-    const lab::Shape shapes[3] = {shape_of(m, f, true), shape_of(m, f, false),
-                                  shape_of(r, f, false)};
-    const lab::ViewCam cam = lab::orbit_cam(lab::shape_box(shapes[2]), 35, 20);
-    for (int i = 0; i < 3; i++) {
+    lab::Picture pic = lab::create_picture(kW * 2, kH, {24, 26, 32});
+    const lab::Shape shapes[2] = {shape_of(m, f, true), shape_of(m, f, false)};
+    const lab::ViewCam cam = lab::orbit_cam(lab::shape_box(shapes[1]), 35, 20);
+    for (int i = 0; i < 2; i++) {
       lab::ViewStyle style;
       style.wire = true;
       style.floor = false;
@@ -221,13 +201,11 @@ void run(lab::Lab& lab) {
     }
     const std::string name = m.frames[f].name;
     lab.shot({"body-" + name,
-              "A LUMPY LOW-POLY BODY, FRAME '" + name + "': FLAT, SMOOTH, ROUNDED",
-              "Left: a normal a face, as the classic renderer lights it. Middle: the frame's own "
-              "vertex normals, the cache's default. Right: every triangle cut into nine on its "
-              "point-normal patch (an option, off by default).",
-              "the middle hides the facets without moving a vertex; no seam line down the back; "
-              "the right's silhouette rounds but keeps the lumps where they were",
-              {{"frame", name}, {"level", "3"}, {"crease", "75"}}},
+              "A LUMPY LOW-POLY BODY, FRAME '" + name + "': FLAT, SMOOTH",
+              "Left: a normal a face, as the classic renderer lights it. Right: the frame's own "
+              "vertex normals, as the cache writes the model.",
+              "the right hides the facets without moving a vertex; no seam line down the back",
+              {{"frame", name}}},
              pic);
   }
 }
@@ -238,7 +216,7 @@ const lab::LabSpec kSpec{
     "plugin:morph",
     "kits/morph",
     "morph",
-    "What does a low-polygon morph model look like flat, with smooth normals and rounded, frame "
+    "What does a low-polygon morph model look like flat and with smooth normals, frame "
     "by frame, and does its seam vanish?",
     {{"file", "", "a model file of any family drawn instead (empty: the lumpy body)"}},
     "",

@@ -94,9 +94,8 @@ std::string stage_key(Stage s, const RunOptions& o) {
   } else if (s == Stage::models) {
     const EnhanceOptions& e = o.textures;
     text += " v" + std::to_string(kModelStageVersion) + " scale " +
-            std::to_string(o.models.skin_scale) + " round " + std::to_string(o.models.round) +
-            " sharpen " + num(e.sharpen) + " grain " + num(e.grain) + " relief " + num(e.relief) +
-            network_key(e);
+            std::to_string(o.models.skin_scale) + " sharpen " + num(e.sharpen) + " grain " +
+            num(e.grain) + " relief " + num(e.relief) + network_key(e);
   } else if (s == Stage::pictures) {
     const EnhanceOptions& e = o.textures;
     text += " v" + std::to_string(kPictureStageVersion) + " scale " + std::to_string(e.scale) +
