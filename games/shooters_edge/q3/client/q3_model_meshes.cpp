@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_q3_model_meshes_test.cpp
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string_view>
@@ -91,6 +92,19 @@ Q3MeshList::Open Q3MeshList::add(const ba::PlacedMesh& mesh, uint32_t vertex_cou
   indices_.resize(indices_.size() + index_count);
   return {{vertices_.data() + ranges_.back().first_vertex, vertex_count},
           {indices_.data() + ranges_.back().first_index, index_count}};
+}
+
+std::span<ba::SceneVertex> Q3MeshList::append(const Q3MeshList& from, size_t first) {
+  const size_t start = vertices_.size();
+  for (size_t m = first; m < from.meshes_.size(); ++m) {
+    const Range& r = from.ranges_[m];
+    const Open open = add(from.meshes_[m], r.vertex_count, r.index_count);
+    std::copy_n(from.vertices_.begin() + std::ptrdiff_t(r.first_vertex), r.vertex_count,
+                open.vertices.begin());
+    std::copy_n(from.indices_.begin() + std::ptrdiff_t(r.first_index), r.index_count,
+                open.indices.begin());
+  }
+  return {vertices_.data() + start, vertices_.size() - start};
 }
 
 void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::MaterialLook& look,
