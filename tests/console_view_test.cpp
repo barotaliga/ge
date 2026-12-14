@@ -468,7 +468,7 @@ TEST(arrows_select_and_enter_takes_the_selection) {
 TEST(a_few_values_and_a_games_spellings_are_suggested) {
   Console c;
   ConsoleView v(c);
-  c.cvars().add({.name = "r_look",
+  c.cvars().add({.name = "r_tone",
                  .fallback = "modern",
                  .help = "How the world looks.",
                  .kind = CvarKind::text,
@@ -477,7 +477,7 @@ TEST(a_few_values_and_a_games_spellings_are_suggested) {
   c.cvars().add(
       {.name = "r_level", .fallback = "1", .kind = CvarKind::integer, .min = 0, .max = 3});
   c.cvars().add({.name = "r_bloom", .fallback = "0.04"});
-  CHECK(c.cvars().add_synonym("gl_look", "r_look"));
+  CHECK(c.cvars().add_synonym("gl_tone", "r_tone"));
   c.add_command("screenshot", "screenshot: a picture of the screen", [](Console&, const Args&) {});
   c.add_command_synonym("sshot", "screenshot");
   v.type("/r_");
@@ -487,8 +487,8 @@ TEST(a_few_values_and_a_games_spellings_are_suggested) {
       if (x.name == n) return &x;
     return nullptr;
   };
-  CHECK(find("r_look") != nullptr && find("r_look")->choices == "classic, modern" &&
-        find("r_look")->note == "alias gl_look");
+  CHECK(find("r_tone") != nullptr && find("r_tone")->choices == "classic, modern" &&
+        find("r_tone")->note == "alias gl_tone");
   CHECK(find("r_vsync") != nullptr && find("r_vsync")->choices == "0, 1");
   CHECK(find("r_level") != nullptr && find("r_level")->choices == "0, 1, 2, 3");
   CHECK(find("r_bloom") != nullptr && find("r_bloom")->choices.empty());
@@ -496,7 +496,7 @@ TEST(a_few_values_and_a_games_spellings_are_suggested) {
   v.key(EditKey::backspace);
   v.key(EditKey::backspace);
   v.key(EditKey::backspace);
-  v.type("/r_look ");
+  v.type("/r_tone ");
   s = v.suggestions();
   CHECK(s.size() == 2 && s[0].name == "classic" && s[0].kind == Suggestion::Kind::value &&
         s[0].detail == "the original look" && s[1].detail == "lit and shaded (the default) (now)");
@@ -504,18 +504,18 @@ TEST(a_few_values_and_a_games_spellings_are_suggested) {
   v.type("c");
   CHECK(v.suggestions().size() == 1 && v.hint() == "lassic");
   v.key(EditKey::tab);
-  CHECK(v.input() == "/r_look classic");
+  CHECK(v.input() == "/r_tone classic");
   v.key(EditKey::enter);
   c.run();
-  CHECK(c.cvars().find("r_look")->value == "classic");
+  CHECK(c.cvars().find("r_tone")->value == "classic");
   v.type("/r_bloom ");
   CHECK(v.suggestions().empty());  // any number: no list
   while (!v.input().empty()) v.key(EditKey::backspace);
   // The game's spellings, said whose they are.
-  v.type("/gl_lo");
+  v.type("/gl_to");
   s = v.suggestions();
-  CHECK(s.size() == 1 && s[0].name == "gl_look" && s[0].kind == Suggestion::Kind::cvar &&
-        s[0].detail == "classic" && s[0].note == "alias of r_look" &&
+  CHECK(s.size() == 1 && s[0].name == "gl_tone" && s[0].kind == Suggestion::Kind::cvar &&
+        s[0].detail == "classic" && s[0].note == "alias of r_tone" &&
         s[0].choices == "classic, modern");
   while (!v.input().empty()) v.key(EditKey::backspace);
   v.type("/ssh");
