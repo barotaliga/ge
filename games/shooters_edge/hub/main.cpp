@@ -7,7 +7,9 @@
 // (client/play_content.hpp: the Play page). Built as `sehub` at the build's root by `ge_add_hub`;
 // `--help` lists its flags, and hub.cfg sets them (engine/hub/config.hpp; `make run:hub`). A
 // browsed server's match that a relay of the community's streams is watched through a `setv` the
-// hub starts beside it (`relay_args`; engine/hub/relays.hpp).
+// hub starts beside it (`relay_args`; engine/hub/relays.hpp). The relays' recordings are listed by
+// what their names say (hub/relay_names.hpp), and a map the packs lack is fetched from the game's
+// web map sources (`hub_map_backends_<game>`; hub/map_fetch.hpp).
 //
 // ITS GAMES AND THIS MACHINE (`hub_games`, `hub_servers local`, `hub_demos local`): Quake (and
 // QuakeWorld), Quake II and Quake III Arena, a server's by its record's `*game`, a demo's by its
@@ -36,6 +38,8 @@
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/play_content.hpp"
 #include "shooters_edge/hub/cards.hpp"
+#include "shooters_edge/hub/map_fetch.hpp"
+#include "shooters_edge/hub/relay_names.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/tally.hpp"
 #if defined(SE_HUB_STILLS)
@@ -145,6 +149,18 @@ ge::hub::HubSpec spec() {
     if (const std::string g = game_of_name(name); !g.empty()) o.meta.emplace_back("variant", g);
     return shooters_edge::client::pack_demo(recording, out, error, o);
   };
+  // The community relays' recordings by their names (QuakeWorld's naming).
+  s.relay_demo = shooters_edge::hub::relay_demo_name;
+  // Maps the packs lack, from each game's web map sources: one fetcher for the hub's life.
+  static shooters_edge::hub::MapFetcher fetcher;
+  s.map_backends = [](std::string_view game, std::string_view text, const std::string& dir,
+                      std::string& error) {
+    return shooters_edge::hub::map_fetch_add(fetcher, game, text, dir, error);
+  };
+  s.map_wanted = [](std::string_view game, std::string_view map) {
+    return shooters_edge::hub::map_fetch_want(fetcher, game, map, fetcher.now_us);
+  };
+  s.map_step = [](int64_t now_us) { shooters_edge::hub::map_fetch_step(fetcher, now_us); };
   return s;
 }
 

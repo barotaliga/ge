@@ -297,8 +297,8 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
 # still's camera. No GPU; the stills themselves are drawn by `shooters_edge_hub_gpu` (below).
-add_library(shooters_edge_hub STATIC hub/cards.cpp)
-target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub)
+add_library(shooters_edge_hub STATIC hub/cards.cpp hub/map_fetch.cpp hub/relay_names.cpp)
+target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
 # It links the stills' library when that is built (it carries shooters_edge_hub), else the card

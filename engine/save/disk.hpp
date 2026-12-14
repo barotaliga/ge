@@ -45,7 +45,7 @@ class Disk {
   virtual ~Disk() = default;
   // The first `most` bytes of `name` (all of it by default) into `out`. False when it is missing.
   virtual bool read(const std::string& name, std::vector<uint8_t>& out,
-                    size_t most = std::numeric_limits<size_t>::max()) = 0;
+                    size_t most = (std::numeric_limits<size_t>::max)()) = 0;
   // `name` made to hold `bytes`, flushed to the device.
   virtual bool write(const std::string& name, std::span<const uint8_t> bytes) = 0;
   // `from` renamed to `to`, replacing it.
