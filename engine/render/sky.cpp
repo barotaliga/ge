@@ -404,6 +404,12 @@ void prepare_sky(Sky& sky, const FrameView& view) {
 
 void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder) {
+  // Nothing to make: no pass at all (an empty pass still costs its begin, end and timestamps).
+  if (!sky.build_tables && !sky.build_view && !sky.build_moon && !sky.build_aerial &&
+      !sky.build_shafts) {
+    sky.prepared = false;
+    return;
+  }
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "sky.tables");
   PassStat& stat = rec.current();
   auto run = [&](uint32_t pipeline, const wgpu::BindGroup* g, uint32_t x, uint32_t y) {
@@ -427,7 +433,8 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
     run(sky.p_moon_view, sky.g_moon_view, groups(kSkyViewW, 8), groups(kSkyViewH, 8));
     run(sky.p_moon_light, sky.g_moon_light, 1, 1);
   }
-  if (sky.build_aerial) run(sky.p_aerial, sky.g_aerial, groups(kAerialW, 8), groups(kAerialH, 8));
+  // A column of the volume a workgroup (its slices scanned together, sky_tables.wgsl).
+  if (sky.build_aerial) run(sky.p_aerial, sky.g_aerial, kAerialW, kAerialH);
   if (sky.build_shafts) run(sky.p_shafts, sky.g_shafts, groups(kShaftW, 8), groups(kShaftH, 8));
   pass.End();
   sky.build_tables = false;

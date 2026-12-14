@@ -327,6 +327,22 @@ Quake's classic frame draws the modern passes as well: `sky.tables` 20.4 ms (the
 Quake III's classic frame spends 0.9 ms on the GPU in all. Which passes a look encodes is the
 game's choice; the engine's own passes are unchanged by it.
 
+## r_gore's torn pieces in Quake III Arena
+
+`labs se-timedemo --basedir=<q3> --game=baseq3 --demo=demos/four.dm_66 --size=640,360
+--look=modern --cvars="r_gore 1"` (and `"r_gore 0"`) on a release build of the one game, in the
+4-core Linux container with `LP_NUM_THREADS=0`: `cpu.world`, each frame's median. A torn piece was
+built again every frame: its skin posed and its normals worked out over the whole figure, the
+figure's three parts blended and lit vertex by vertex, its caps. Now each piece keeps the meshes it
+was last built as and draws them again while none of its points has moved; a shot's light that
+moves by only colours its vertices again. A run that rebuilt every piece beside each reuse found
+14,000 reuses byte for byte the same as the rebuild.
+
+| | r_gore 1 | r_gore 0 | What r_gore costs | Where |
+| --- | --- | --- | --- | --- |
+| Before | 4.76 ms | 2.83 ms | 1.93 ms | |
+| A piece's meshes kept while it lies still, its light recoloured | 3.91 ms | 2.89 ms | 1.02 ms (−47%) | `q3/client/q3_things_meshes.cpp` (`add_gore`), `Q3MeshList::append` |
+
 ## The classic look's frame
 
 `labs se-timedemo --basedir=<install> --game=<id1|baseq2> --demo=<demo> --size=480,270

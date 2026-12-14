@@ -12,6 +12,8 @@
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
+#include <string_view>
+
 namespace ge::console {
 class Console;
 }  // namespace ge::console
@@ -40,6 +42,8 @@ void home_listen(client::ListenOptions& out);
 // set to the window's played game's (`window_module`), the home game's while that game hosts none;
 // the rest of `out` (the window's own settings) kept. Called at the start and at each game switch.
 void played_listen(const Remote& r, client::ListenOptions& out);
+// The listen server's options of game `id`'s row ("q2"); the defaults when it hosts none.
+client::ListenOptions game_listen_options(std::string_view id);
 // The home game's administrator's words added to the window's console (none when it has none).
 void home_listen_commands(ge::console::Console& con, client::Listen& l, Remote& r);
 

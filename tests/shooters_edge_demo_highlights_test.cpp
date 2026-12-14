@@ -114,7 +114,7 @@ TEST(the_scan_keeps_where_each_kill_stood_and_every_flight_with_its_shooter) {
   // Every rocket flown is kept with the player it left from: slot 0's three, slot 3's one.
   CHECK(s.flights.size() == 4);
   int by0 = 0, by3 = 0;
-  for (const cl::DemoFlight& f : s.flights) {
+  for (const ge::shooter::Flight& f : s.flights) {
     CHECK(!f.grenade && f.t1 > f.t0);
     by0 += f.shooter == 0 ? 1 : 0;
     by3 += f.shooter == 3 ? 1 : 0;

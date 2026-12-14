@@ -191,6 +191,16 @@ needs all of it, and Shooter's Edge has its own copy of half of it today.
   game's maps by `ServerGame::maps`). From a game's repo, `ge server --map --bots --for` builds the
   game's dedicated binary (the one `ge_add_server` names, or `--game`) and runs it headless for
   its digest and input log; `--replay=<log>` runs a log again to the bit.
+- **A dedicated server hosted in a game's window.** A game whose window hosts its own local match
+  on the dedicated server's code (its client joining on 127.0.0.1) opens a `HostedRun`
+  (`engine/server/hosted.hpp`) from the same flags and `+commands` `server_main` takes and the
+  game's `ServerGame`. It is the dedicated run itself, one path: the same settings, console,
+  features, sockets and frames, with `server_main`'s own loop replaced by the window's frame.
+  `step(now)` runs every frame due by the window's clock (the pace rules above), `console(line)`
+  runs a line on the server's console, every line it prints goes to the window's callback instead
+  of the terminal, and `close()` ends it as the dedicated server ends (recordings and the input
+  log written). It never sleeps, never reads the terminal and installs no signal handler; a
+  process has one at most, and `--replay`, `--explain`, `--manual` and `--ports` are refused.
 
 ## The settings: `server.cfg` and its layers
 
