@@ -30,8 +30,9 @@ namespace ge::input {
 // HID usages the engine's own code refers to (keys.hpp would be every one; these are the
 // common ones, and `key_from_name` reads any).
 namespace key {
-inline constexpr uint16_t a = 4, c = 6, d = 7, e = 8, f = 9, q = 20, r = 21, s = 22, w = 26;
+inline constexpr uint16_t a = 4, b = 5, c = 6, d = 7, e = 8, f = 9, q = 20, r = 21, s = 22, w = 26;
 inline constexpr uint16_t enter = 40, escape = 41, backspace = 42, tab = 43, space = 44;
+inline constexpr uint16_t comma = 54, period = 55;
 inline constexpr uint16_t right = 79, left = 80, down = 81, up = 82;
 inline constexpr uint16_t left_ctrl = 224, left_shift = 225, left_alt = 226;
 inline constexpr uint16_t right_ctrl = 228, right_shift = 229, right_alt = 230;
