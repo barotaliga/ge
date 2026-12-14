@@ -5,6 +5,7 @@
 #include "shooters_edge/hub/relay_names.hpp"
 
 #include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <string>
 
@@ -25,14 +26,12 @@ int number(std::string_view s) {
   return n;
 }
 
-// Days from 1970-01-01 to a civil date (proleptic Gregorian).
-int64_t days_from_civil(int y, int m, int d) {
-  y -= m <= 2;
-  const int64_t era = (y >= 0 ? y : y - 399) / 400;
-  const int64_t yoe = y - era * 400;
-  const int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-  const int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  return era * 146097 + doe - 719468;
+// Days since 1970-01-01 of a date of the proleptic Gregorian calendar.
+int64_t days_since_epoch(int y, int m, int d) {
+  namespace ch = std::chrono;
+  const ch::sys_days day{ch::year{y} / ch::month{static_cast<unsigned>(m)} /
+                         ch::day{static_cast<unsigned>(d)}};
+  return day.time_since_epoch().count();
 }
 
 // "20261019-1608" or "261019-1608" (and whatever follows) as Unix seconds; 0 when not a date.
@@ -46,7 +45,7 @@ int64_t name_date(std::string_view s) {
   const int mo = number(date.substr(date.size() - 4, 2)), d = number(date.substr(date.size() - 2));
   const int h = number(time.substr(0, 2)), mi = number(time.substr(2));
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return 0;
-  return days_from_civil(y, mo, d) * 86400 + int64_t{h} * 3600 + int64_t{mi} * 60;
+  return days_since_epoch(y, mo, d) * 86400 + int64_t{h} * 3600 + int64_t{mi} * 60;
 }
 
 }  // namespace
