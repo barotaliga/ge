@@ -83,8 +83,15 @@ struct SeriesConfig {
   std::function<void(std::span<const std::filesystem::path>)> under_player;
 };
 
+// The settings as the series' config has them, for a game whose own config
+// (classic/game_configs.hpp) went away or was left: every changed setting and key back to the
+// defaults, then the series' config (by `series.outside`) and the game's own file run again.
+void run_global_settings(ge::console::Console& con, const std::string& basedir,
+                         const std::string& game, const SeriesConfig& series);
+
 // The game's own saved settings (`<game folder>/settings/config.cfg`) run, as another game is
-// loaded; false when there are none. Where the loaded game has `fs_autoexec` (Quake II) and it is
+// loaded, and its own config over them (`config.<game>.cfg`, classic/game_configs.hpp); false when
+// there are none. Where the loaded game has `fs_autoexec` (Quake II) and it is
 // on, each game folder's autoexec.cfg (the base's, then the mod's) and postexec.cfg run after.
 // `under_player` (as SeriesConfig's) is given the game's own saved file before it runs.
 bool run_game_settings(

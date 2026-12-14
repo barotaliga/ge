@@ -12,10 +12,12 @@
 #include "hub/relay_demos.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
@@ -274,10 +276,14 @@ TEST(relay_demo_page_refuses_unknown_and_retries_a_failed_fetch_after_10s) {
   CHECK(relay_demo_answer(r, s, ask, 0, out));
   CHECK(out.code == 200 && has(out.body, "Fetching it from the relay at"));
   CHECK(has(out.body, "http-equiv=\"refresh\" content=\"1\""));
+  // A connect to a closed port fails at once on Linux and macOS, but Windows retries it for about
+  // two seconds of real time before it is refused: wait up to five.
   int64_t now = 0;
-  for (int i = 0; i < 2000 && r.fetches[0].state == RelayFetchState::going; i++) {
+  for (int i = 0; i < 5000 && r.fetches[0].state == RelayFetchState::going; i++) {
     now += 1000;
     relay_demos_update(r, s, nullptr, now, 0);
+    if (r.fetches[0].state == RelayFetchState::going)
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
   CHECK(r.fetches[0].state == RelayFetchState::failed);
   CHECK(relay_demo_answer(r, s, ask, now + kS, out));

@@ -33,10 +33,11 @@
 //   turned to countdown), `f_countdownbreak` (back to standby from it) and `f_flagdeath` in
 //   `f_death`'s place when the player died carrying a flag (`carries_flag`). `tp_triggers 0` stops
 //   them all; the deaths, `f_respawn` and `f_took` are a team's, run only with a teammate in the
-//   game or `tp_forceTriggers 1`. The game runs `f_demostart`, `f_demoend`, `f_demomatchstart`,
-//   `f_focusgained` and `f_exit` through `team_event`, the server list `f_sbrefreshdone`, and the
-//   spectator's camera `f_trackspectate` and `f_freeflyspectate` (`spectate_event`, no gate);
-//   `cfg_load` runs `f_cfgload` after the config it read.
+//   game or `tp_forceTriggers 1`. What fires outside a match has no gate (`hook_event`):
+//   `f_demostart`, `f_demoend`, `f_demomatchstart`, `f_focusgained`, the server list's
+//   `f_sbrefreshdone` and the spectator's camera `f_trackspectate` and `f_freeflyspectate`;
+//   `cfg_load` runs `f_cfgload` after the config it read; `f_start` and `f_exit` are the
+//   engine's (console/cfg.hpp).
 // - **The canned messages** (`team_message`, the `tp_msg*` commands): `tp_msgreport`, `lost`,
 //   `need`, `safe`, `killme`, `help`, `utake`, `enemypwr`, `quaddead`, `getquad`, `getpent` and the
 //   one-line set (`yesok`, `nocancel`, `itemsoon`, `waiting`, `slipped`, `replace`, `trick`,
@@ -50,7 +51,7 @@
 // ge:keywords say say_team percent-codes team-message fun-characters f_newmap f_spawn f_death
 // ge:keywords f_respawn f_weaponchange tp_triggers tp_forcetriggers cl_parsesay cl_parsefunchars
 // ge:keywords tp_name tp_need tp_weapon_order gold-brackets event-triggers tp_msgreport tp_msglost
-// ge:keywords tp_msgneed tp_msgsafe canned-messages f_cfgload f_exit f_demostart f_demoend echo
+// ge:keywords tp_msgneed tp_msgsafe canned-messages f_cfgload f_demostart f_demoend echo
 // ge:keywords nick f_took tp_msgtook pickup took tp_tooktimeout tp_msgpoint tp_pointtimeout
 // ge:keywords pointing set_ex set_ex2 set_tp macrolist f_bonusflash cl_fakename cl_floodprot
 // ge:keywords cl_floodprot_messages cl_floodprot_persecond flood-protection f_mapend
@@ -153,17 +154,16 @@ std::vector<std::string> held_weapon_words(const ge::console::Console& con, cons
 // The weapon in hand in the team's words, and its number (1..8; Quake II's key) in `number`.
 std::string hand_weapon_word(const ge::console::Console& con, const hud::Status& s, int& number);
 
-// The player's `alias` ("f_exit") queued, unless `tp_triggers` is 0.
-void team_event(ge::console::Console& con, std::string_view alias);
 // A recording started (`f_demostart`) or ended (`f_demoend`): scripts' `demo` set and the event's
 // alias queued. A recording that ran to its end (`ran_out`, not stopped by the player) then runs
 // the loaded game's `nextdemo` where it has one (Quake III Arena's demo loop): its value, cleared
 // first.
 void demo_event(ge::console::Console& con, TeamChat& chat, bool start, bool ran_out = false);
 
-// The player's `alias` queued whenever it exists, `tp_triggers` or not: the spectator's camera
-// locked on a player (`f_trackspectate`) or let go of one (`f_freeflyspectate`).
-void spectate_event(ge::console::Console& con, std::string_view alias);
+// The player's `alias` queued whenever it exists, `tp_triggers` or not (that gates only what fires
+// inside a match): a recording's start, end and match start, the window's focus coming back, the
+// spectator's camera locked on a player (`f_trackspectate`) or let go of one (`f_freeflyspectate`).
+void hook_event(ge::console::Console& con, std::string_view alias);
 
 // Whether the player `state` is of carries a flag: a capture-the-flag flag's glow on him (Quake
 // and QuakeWorld's two flag effects, Quake II's two) or, in Team Fortress, a key among his items.
