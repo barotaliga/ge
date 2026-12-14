@@ -98,8 +98,9 @@ const au::Pcm* DemoSounds::load(const std::string& named) {
       cache_known_ = true;
     }
     std::vector<uint8_t> wav;
+    const std::string file = game_.sound_file ? game_.sound_file(game_, files_, name) : name;
     read =
-        ge::classic::cached_sound(cache_, name, &wav) && au::read_wav(wav, name, pcm.get(), &error);
+        ge::classic::cached_sound(cache_, file, &wav) && au::read_wav(wav, file, pcm.get(), &error);
   }
   if (!read && !game_.open_sound(game_, files_, name, *pcm, error)) pcm.reset();
   return loaded_.emplace(key, std::move(pcm)).first->second.get();
