@@ -5,6 +5,7 @@
 // ge:summary Tests the console's draw list: notify, panel and gradient, input, hint, suggestions
 // ge:keywords test ui console draw panel gradient notify suggestion hint cursor
 // ge:skill ui console testing
+#include <cmath>
 #include <string>
 
 #include "check.hpp"
@@ -172,4 +173,50 @@ TEST(colour_codes_take_no_width_and_carry_onto_wrapped_rows) {
   const int want = rows_of(plain, false);
   CHECK(want > 1);
   CHECK(rows_of(coded, true) == want);
+}
+
+TEST(the_centre_print_is_the_notify_lines_letters_centred_with_no_band) {
+  console::Console c;
+  console::ConsoleView v(c);
+  v.add(console::LineKind::output, "a notice");
+  ui::DrawList notify;
+  notify.begin(640, 360);
+  ui::draw_console(notify, v);
+  float notify_size = 0;
+  for (const ui::Cmd& k : notify.cmds())
+    if (k.kind == ui::CmdKind::text) notify_size = k.text.size;
+  ui::DrawList dl;
+  dl.begin(640, 360);
+  ui::draw_console_centre(dl, v, {}, "Walk into the Slipgate\nto start");
+  int runs = 0;
+  for (const ui::Cmd& k : dl.cmds()) {
+    CHECK(k.kind == ui::CmdKind::text);  // no band, no shadow: the letters alone
+    if (k.kind != ui::CmdKind::text) continue;
+    ++runs;
+    CHECK(k.text.size == notify_size);
+    CHECK(k.text.x == std::round(k.text.x));  // whole pixels: a pixel charset stays sharp
+  }
+  CHECK(runs == 2 && has_text_run(dl, "Walk into the Slipgate") && has_text_run(dl, "to start"));
+  dl.begin(640, 360);
+  ui::draw_console_centre(dl, v, {}, "");
+  CHECK(dl.size() == 0);
+}
+
+TEST(sink_puts_what_was_drawn_last_under_the_rest) {
+  ui::DrawList dl;
+  dl.begin(64, 64);
+  dl.rect({0, 0, 8, 8}, ui::hex(0xff0000));
+  dl.rect({0, 0, 8, 8}, ui::hex(0x00ff00));
+  const size_t from = dl.size();
+  dl.rect({0, 0, 8, 8}, ui::hex(0x0000ff));
+  dl.sink(from, 1);  // the blue between the red and the green
+  CHECK(dl.size() == 3);
+  const ui::Image img = [&] {
+    ui::Image i = ui::make_image(64, 64, ui::hex(0x000000));
+    ui::render(dl, i);
+    return i;
+  }();
+  CHECK(channel(img, 4, 4, 1) > 200 && channel(img, 4, 4, 2) < 50);  // the green still on top
+  dl.sink(2, 5);  // `at` past `from`: nothing moves
+  CHECK(dl.size() == 3);
 }

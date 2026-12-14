@@ -27,7 +27,9 @@ constexpr GameReach kReach[] = {
      "q2: its light styles not checked yet; q3: its own lights not checked yet"},
     {"r_shadows_live", "WWWW", ""},  // q2: its lamp panels cast (brush/lights.hpp)
     {"r_ao", "WWWW", ""},
-    {"r_decals", "WWUM", "q2: not checked yet; q3: its own marks, the switch not read (M107f)"},
+    {"r_decals", "WWUP",
+     "q2: not checked yet; q3: scorches, holes and the rail's, plasma's and BFG's melts shared; "
+     "its lightning, nail, pellet and blood marks its own"},
     {"r_water", "WWUW", "q2: not checked yet"},
     {"r_lava", "WWUW", "q2: not checked yet"},
     {"r_slime", "WWUW", "q2: not checked yet"},
@@ -72,7 +74,7 @@ constexpr GameReach kReach[] = {
     {"r_models_rounded", "WWUM", "q2: not checked yet; q3: md3s not rounded (M107f)"},
     {"r_viewmodel_light", "WWUW", "q2: not checked yet"},
     {"s_upscale", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
-    {"s_acoustics", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
+    {"s_acoustics", "WWUW", "q2: not checked yet"},
 };
 
 }  // namespace

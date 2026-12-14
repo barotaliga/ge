@@ -124,7 +124,8 @@ struct Texture {
   // THE MARKS, set by each family's reader from what that family stores, so nothing downstream
   // reads a name or a family's flags (not in `map_digest`: each follows from what is read):
   // - `sky`: drawn as the sky (29: a name starting "sky"; 38 and 46: the sky flag).
-  // - `liquid`: a warped liquid's kind (29: a `*` name, by `liquid_by_name`; 38: the warp flag,
+  // - `liquid`: a warped liquid's kind (29: a `*` name, by `liquid_by_name`, else by the contents
+  //   of the water, slime or lava leaves that see its faces; 38: the warp flag,
   //   the kind from the contents of the brushes it sides, else by name; 46: its shader's
   //   contents); `none` on any other texture.
   // - `next`: the next frame of the texture's animation, a texture of this map, or -1 (38: the

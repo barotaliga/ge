@@ -631,6 +631,24 @@ Two more menu pieces any game with a console uses (`engine/ui/menu_config_pages.
   any spelling or synonym of the command. A changed row asks the game for a key; `bind` sets it
   (a move holding two keys loses both first) and `clear` unbinds every key of the move.
 
+## The recordings page
+
+`engine/ui/recordings_page.hpp`'s `RecordingsPage` is DEMOS: a recorded game picked off the disk
+and watched. A game hands it a `RecordingsSetup` (the extensions, its own places, the player's
+places or the usual ones, the recordings inside its paks, and a check run on the chosen file) and
+calls `open`, then `input` once a frame until it says `play` (`chosen`, `facts`) or `leave`.
+
+- **Places** are the game's, then PACKS when it shipped recordings, then the player's; LEFT and
+  RIGHT step through them, wrapping and passing over a folder that no longer opens. It opens on
+  `menu_demo_dir` when that opens, else the first place that does.
+- **The list** is the folder browser's (`vfs/browse.hpp`); R or F5 lists again in the order of
+  `menu_demo_sort` (-3..3, -2 newest first). ENTER on a file asks the game's check: a refusal shows
+  its reason as the note, an acceptance remembers the folder and plays.
+- **Looks.** `draw` paints the engine's modern look over the frame (title, where it is, place chips,
+  rows with size and age, the keys, the note or the selected path, the range) and lists layout
+  faults in `problems`. A game with its own look calls `first_row(fits)`, draws, and hands back its
+  row boxes and buttons with `take_layout`.
+
 ## The drop-down console
 
 The backquote key (under the tilde) slides the console down from the top of the screen over the

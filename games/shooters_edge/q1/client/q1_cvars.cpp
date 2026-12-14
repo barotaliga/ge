@@ -83,6 +83,22 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
                               "left unlit by them",
                     .related = "r_dynamic"},
                    b.flash_blend);
+  // Its tiles beside the status bar (hud/layout.hpp's draw_bar_fill): where the bar is narrower
+  // than the screen, the rest of its rows tiled with the packs' backtile, as the game drew the
+  // border round its view. On by default in the classic look (r_quality 0), where the game is as
+  // first made; never saved.
+  if (b.sbar_fill != nullptr)
+    c.cvars().bind({.name = "cl_sbar_fill",
+                    .fallback = "1",
+                    .help = "Whether the rest of the status bar's rows, beside the bar, are tiled "
+                            "with the game's border pattern.",
+                    .kind = con::CvarKind::integer,
+                    .min = 0,
+                    .max = 2,
+                    .values = "0: never, the view seen beside the bar; 1: in the classic look "
+                              "(picture quality 0), the default; 2: always",
+                    .related = "hud_sbar viewsize r_quality"},
+                   b.sbar_fill);
   // nQuake's settings under the player's own (q1/client/nquake.hpp): read off the player's files
   // before they run, so the line a saved config holds decides the start.
   if (b.nquake != nullptr)

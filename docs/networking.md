@@ -280,6 +280,76 @@ Shooter's Edge's reader is `games/shooters_edge/q1/net/qw_browse.hpp`; its page 
 MULTIPLAYER ▸ JOIN A GAME (`menu/servers_page.hpp`); the `se-browser` lab runs seven of the game's
 dedicated servers, a master and a silent address on the simulated network and walks the page.
 
+## The server browser page
+
+`engine/browser/server_browser.hpp` (`ge::browser::ServerBrowser`, M106h1e) is JOIN A GAME for any
+multiplayer game. It is built over the server list, the rendezvous's directory, web fetches and the
+forwarders' route finder (above). The game passes in a `BrowserGame` with these fields:
+
+- `query`: its status protocol, with the masters' and the rendezvous's numbers.
+- `routes`: its forwarders' route query.
+- `masters`: the masters its install names.
+- The LAN ports and the master port.
+- `folder`: the player's folder for the game.
+- `read`: a file reader.
+- For labs, up to three transports that stand in for the page's own sockets.
+
+Each frame the game calls `frame` and `input`, then `draw`. A game with its own look calls
+`first_row` and the readers instead, then hands its row boxes and buttons back with
+`take_layout`.
+
+- **Settings.** `attach` binds every `sb_` setting to a console and adds `connectbr` and
+  `observebr`, which join by the fastest route found. Without a console the page keeps the
+  settings in its own fields.
+  - Sources: `sb_lan`, `sb_masters`, `sb_hubmasters`, `sb_rendezvous`, `sb_servers`.
+  - Filters: `sb_hidefull`, `sb_hideempty`, `sb_hidenotempty`, `sb_hidedead`, `sb_mode`,
+    `sb_maxping`, `sb_hidehighping` with `sb_pinglimit`, `sb_info_filter`.
+  - Columns and facts: `sb_show*`, `sb_status`.
+  - Sort: `sb_sortservers`.
+  - Asking pace: `sb_info*`, `sb_master*`, `sb_liveupdate`.
+  - Joining and colour: `sb_autohide`, `sb_colorservers`.
+  - Routes: `sb_findroutes`, `sb_showproxies`, `sb_ignore_proxy`, `sb_prox*`.
+  - Kept lists: `sb_listcache`, `sb_mastercache`, `sb_autoupdate`.
+
+  A game may bind its own one-column sort and pace settings to `own()`.
+- **Sources.** An open asks:
+  - the masters (`sb_masters`, then the install's);
+  - the favourites;
+  - the LAN, one broadcast per port;
+  - the community masters (port 27900 by default);
+  - the rendezvous's list (port 3478 by default);
+  - the address book (`adr0`, `adr1`, and on).
+
+  A master word may be a web list instead: plain text, one address a line, or `+N` or `-N`
+  followed by a URL for packed records of N bytes (6 by default). `use_sources` replaces all of
+  this for one open, with `favorites://`, `broadcast://`, `quake2://` and `file:///` words.
+- **Rows.** The engine's filter and its view by columns give the rows.
+  - Sort codes, in the order LEFT and RIGHT step through them: `3` ping, `6` players, `1` name,
+    `5` map, `m` mode, `4` game, `2` address, `7` frag limit, `8` time limit, `s` skill. A `-`
+    sorts every code after it from high to low. D turns that order round.
+  - Filter keys: F hides full servers, E hides empty ones, M steps through the modes the servers
+    name, P steps the ping bound through 50, 100, 150 and 250.
+  - The hidden count is the servers that answered but the filters hide.
+- **Kept between sessions.**
+  - `sb/servers.txt` holds the whole list (`sb_listcache`).
+  - `sb/cache/<address>.txt` holds each master's last list (`sb_mastercache`).
+
+  Both are written once a refresh is over. Then the player's alias `f_sbrefreshdone` runs.
+- **Joins.** ENTER, or a click on a row, runs `connect` on the selected server.
+  - A match the rendezvous lists and that never answered sits behind a home router. The page
+    sets `cl_reach` to reach it.
+  - With `sb_findroutes`, the join goes through the forwarders on the fastest route and sets
+    `cl_proxyaddr` to their chain.
+- **The look.**
+  - Title row: the counts, then REFRESHING or the sort, then the filters with the hidden count.
+  - Columns: these drop on a narrow screen, in this order: address, game, frag limit, time
+    limit, mode, skill.
+  - Rows: coloured by `sb_colorservers`.
+  - Empty states: one for everything filtered, one while looking, one for none found.
+  - Footer: the selected server's facts and players above the keys.
+
+  `problems()` reports keys wider than the screen.
+
 ## Replication (M17f)
 
 The server-authoritative model, for fast action, racing and the persistent world alike:

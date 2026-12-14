@@ -412,6 +412,19 @@ bool read_v29(std::span<const uint8_t> file, bool bsp2, Map* out, std::string* e
       }
     }
   }
+  // A warped texture its name does not tell (`*04mwat2` is water) takes its kind from the leaves
+  // it is seen from: the contents of a water, slime or lava leaf that marks one of its faces.
+  for (const Leaf& lf : m.leaves) {
+    const Liquid by = lf.contents == -3   ? Liquid::water
+                      : lf.contents == -4 ? Liquid::slime
+                      : lf.contents == -5 ? Liquid::lava
+                                          : Liquid::none;
+    if (by == Liquid::none) continue;
+    for (uint32_t k = 0; k < lf.marks; ++k) {
+      Texture& t = m.textures[m.surfaces[m.marks[lf.first_mark + k]].texture];
+      if (t.liquid == Liquid::other) t.liquid = by;
+    }
+  }
   return read_bspx(file, L, f, &m, err);
 }
 
