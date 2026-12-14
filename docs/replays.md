@@ -688,6 +688,24 @@ the mode:
   A player who wants the per-kind patterns sets `match_format_<kind>` (empty by default), which
   then names that kind of match with its %-codes; a taken name still becomes `_2`, `_3`...
 
+### The roster over a recording (M106h4b)
+
+A recording of every player can show a line a player over the picture, shaped by a pattern the
+viewer writes, and the viewer can pick whom to watch by a piece of a name
+(`engine/replay/roster_layout.hpp`). The game keeps what each field prints, its settings' names and
+its default pattern; the engine reads the pattern, lays out the lines and finds the seat.
+
+- **The pattern.** `%` opens a field: an optional `-` (pad on the right), an optional width, then a
+  letter (`read_pattern`). Every other character is printed as written. A field the pattern's end
+  cuts short ends the line; an unknown letter drops its field. A value is padded to its width and
+  never cut.
+- **The lines.** `roster_lines` gives a line for each named, playing seat in seat order, with an
+  optional heading line first in the same columns (`heading_word`), drawn in the warning colour.
+  It gives none at all for one player's own recording or at the intermission.
+- **Watching by name.** `plain_name` turns a shown name into plain text: high bits off, colour codes
+  left out, separators turned into underscores, small letters, ends trimmed. `seat_by_text` picks
+  the playing seat whose plain name holds the text earliest; on a tie the lower seat wins.
+
 ## Timedemo (M85)
 
 `timedemo 1` set when a recording starts plays it as fast as frames can be drawn: each drawn frame
