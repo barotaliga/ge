@@ -71,9 +71,8 @@ constexpr GameReach kReach[] = {
      "q2: not checked yet; q3: its figures', weapons' and items' pictures from the cache's skins"},
     {"r_models_smooth", "WWUP",
      "q2: not checked yet; q3: read, md3s not smoothed as Quake's (M107f)"},
-    {"r_models_rounded", "WWUM", "q2: not checked yet; q3: md3s not rounded (M107f)"},
     {"r_viewmodel_light", "WWUW", "q2: not checked yet"},
-    {"s_upscale", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
+    {"s_upscale", "WWUW", "q2: not checked yet; q3: its steps and borrowed voices by their files"},
     {"s_acoustics", "WWUW", "q2: not checked yet"},
 };
 

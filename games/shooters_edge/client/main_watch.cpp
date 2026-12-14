@@ -336,11 +336,17 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   }
   // A client recording's model list may grow after its level started: the world made again
   // (and `r_reload`'s, read from the files again).
-  if (bench_map &&
-      (ds.models.size() != bench_models || cl::remake_asked(playback, render_words.reload_asked) ||
-       cl::figures_due(world.get(), demo_load, ds))) {
+  const bool remade = bench_map && (cl::remake_asked(playback, render_words.reload_asked) ||
+                                    cl::figures_due(world.get(), demo_load, ds));
+  if (bench_map && (ds.models.size() != bench_models || remade)) {
     const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
-    if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced, true))
+    // A timedemo's grown list alone: the models read again in the world drawn, the map kept (a
+    // played one reads the whole world on a thread while the last stays drawn).
+    std::string grow_error;
+    const bool grown = !remade && !paced && world && !cl::busy(demo_load) &&
+                       cl::remake_world_models(*device, *world, from,
+                                               cl::demo_models(ds, demo_load), grow_error, adapter);
+    if (!grown && !rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced, true))
       return exit_with(1);
     bench_models = ds.models.size();
   }

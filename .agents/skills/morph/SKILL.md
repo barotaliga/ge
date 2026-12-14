@@ -1,6 +1,6 @@
 ---
 name: morph
-description: "Use for kits/morph in gameengine2: classic vertex-animated models and sprites read into one view (skins and their groups, the seam split, triangles, every frame as a morph target with its group and interval; sprites' frames and facing), refusing damage; the fixture writers; the glTF writer (morph targets, weight clips); per-frame smooth normals; the optional point-normal rounding; the morph lab."
+description: "Use for kits/morph in gameengine2: classic vertex-animated models and sprites read into one view (skins and their groups, the seam split, triangles, every frame as a morph target with its group and interval; sprites' frames and facing), refusing damage; the fixture writers; the glTF writer (morph targets, weight clips); per-frame smooth normals; the morph lab."
 ---
 
 # The morph plugin
@@ -16,15 +16,15 @@ asset. The player's own pack is read by `games/shooters_edge/classicenhance`, in
 | `morph/model.hpp` | The view, stated once: `Skin`, `Frame`, `Model` (vertices split on the seam so each has one position a frame and one `st`, counter-clockwise triangles, `source_vertex`), `Sprite`, `SpriteFrame`, `Facing` |
 | `morph/read.hpp/.cpp` | `read_model` and `read_sprite`: a checked cursor; every count and size held to a range before anything is read; a refusal names the file, what was wrong and the next step; both families by the magic |
 | `morph/write.hpp/.cpp` | `write_model`, `write_sprite` (fixture files that read back into the same view, positions to the packing's 1/255) and the fixtures `sample_model`, `sample_sprite`; `write_model2`, `write_sprite2` for the second family |
-| `morph/smooth.hpp/.cpp` | `frame_normals` (area-weighted, summed over a position's seam copies); `smooth_model` (point-normal triangles, `level²` a triangle, creases kept straight) |
+| `morph/smooth.hpp/.cpp` | `frame_normals` (area-weighted, summed over a position's seam copies) |
 | `morph/glb.hpp/.cpp` | `write_glb`: a model as one binary glTF (the first frame and its normals as the mesh, every frame a morph target, clips of morph weights with STEP sampling, the caller's PNG skins embedded, glTF's frame, metres by `unit_m`); `clips_of` (a frame group, or a run of lone frames sharing a name stem) |
-| `morph/labs/morph_lab.cpp` | The `morph` lab: a lumpy low-poly body flat, smooth-shaded and rounded in two frames |
+| `morph/labs/morph_lab.cpp` | The `morph` lab: a lumpy low-poly body flat and smooth-shaded in two frames |
 
 ## Rules
 
-- **Smooth normals are the default; rounding is an option, off.** The user judged the rounded
-  patches worse than smooth shading alone on the real models: the patches swell thin parts and
-  soften silhouettes the artists drew on purpose. Keep `smooth_model` for a caller that asks.
+- **Smooth normals, never rounding.** Rounding the facets into point-normal patches was built and
+  taken out again: the user judged it a bad look on every game's models (the patches swell thin
+  parts and soften silhouettes the artists drew on purpose). Don't bring it back.
 - **The seam is the format's, not ours.** A file vertex on the seam is read twice when a
   back-facing triangle uses it: the second copy reads the skin's right half. Any other split (a
   twin anywhere but half a skin over) cannot be written back; the fixture writer marks a triangle
@@ -48,8 +48,7 @@ asset. The player's own pack is read by `games/shooters_edge/classicenhance`, in
 
 `tests/morph_read_test.cpp` (round trips, the seam, groups and intervals, every truncation and a
 wrong magic, version or vertex refused) and `tests/morph_smooth_test.cpp` (unit outward normals
-shared across the seam; rounding keeps the corners, cuts `level²`, meets without cracks, stays
-flat past the crease and bulges inside it), `tests/morph_glb_test.cpp` (the written file loads through
+shared across the seam), `tests/morph_glb_test.cpp` (the written file loads through
 the engine's glTF loader with its vertices in the engine's frame and its skin's colour; clips by
 stem and group). The labs: `make lab LAB=morph`; `se-q2-models` (the second family opened through Quake II's
 adapter; with `--game` its things drawn on a map in both looks, private pictures).

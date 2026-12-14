@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/video_cfg.hpp"
@@ -165,9 +166,8 @@ TEST(the_prints_become_notify_lines_and_the_chat_lasts_longer) {
 
 TEST(video_cfg_puts_back_the_newer_look_then_reads_the_players_file_then_the_command_line) {
   ge::console::Console con;
-  std::string look = "modern";
-  con.cvars().bind({.name = "r_look", .fallback = "modern", .kind = ge::console::CvarKind::text},
-                   &look);
+  bool classic = false;
+  con.cvars().bind(ge::classic::classic_switch_spec(), &classic);
   ge::classic::Switches ce;
   ge::classic::bind_switches(con.cvars(), &ce);
   cl::VideoSettings video;
@@ -175,11 +175,11 @@ TEST(video_cfg_puts_back_the_newer_look_then_reads_the_players_file_then_the_com
   CHECK(video.size == "1080p" && video.fps == 60 && video.text && video.hud);
 
   // The player's config for play: the classic look, the decals and the flames off.
-  con.execute("r_look classic\nr_decals 0\nr_flames 0\n");
-  CHECK(look == "classic" && !ce.decals && !ce.flames);
+  con.execute("vid_classic 1\nr_decals 0\nr_flames 0\n");
+  CHECK(classic && !ce.decals && !ce.flames);
 
   const std::string defaults = cl::video_defaults(con.cvars());
-  CHECK(defaults.find("reset r_look\n") != std::string::npos);
+  CHECK(defaults.find("reset vid_classic\n") != std::string::npos);
   CHECK(defaults.find("reset r_decals\n") != std::string::npos);
   CHECK(defaults.find("reset r_bloom_strength") == std::string::npos);  // not registered here
 
@@ -192,17 +192,17 @@ TEST(video_cfg_puts_back_the_newer_look_then_reads_the_players_file_then_the_com
   const std::filesystem::path read =
       cl::apply_video_cfg(con, {std::filesystem::path(), dir}, {"+demo_video_text", "0"});
   CHECK(read == dir / "video.cfg");
-  CHECK(look == "modern");  // the built-in defaults
-  CHECK(ce.decals);         // back to the catalog's default
-  CHECK(!ce.flames);        // video.cfg's own choice
+  CHECK(!classic);    // the built-in defaults
+  CHECK(ce.decals);   // back to the catalog's default
+  CHECK(!ce.flames);  // video.cfg's own choice
   CHECK(video.fps == 30 && video.size == "720p");
   CHECK(!video.text);  // the command line
   ge::test::clear_dir(dir);
 
   // With no video.cfg anywhere the defaults alone.
-  con.execute("r_look classic\n");
+  con.execute("vid_classic 1\n");
   CHECK(cl::apply_video_cfg(con, {dir}, {}).empty());
-  CHECK(look == "modern");
+  CHECK(!classic);
 }
 
 }  // namespace

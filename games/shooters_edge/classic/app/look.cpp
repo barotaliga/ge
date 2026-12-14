@@ -40,11 +40,7 @@ void apply_enhance(Picture& picture, const gc::Cvars& cvars) {
   picture.enhance_applied = picture.enhance;
 }
 
-Look look_of(const Picture& picture) {
-  Look look = Look::modern;
-  parse_look(picture.look, &look);
-  return look;
-}
+Look look_of(const Picture& picture) { return picture.classic ? Look::classic : Look::modern; }
 
 bool parse_look(std::string_view word, Look* out) {
   if (word == "classic") {

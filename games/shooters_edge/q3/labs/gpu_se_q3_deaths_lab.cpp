@@ -224,7 +224,7 @@ void run(gl::Lab& lab) {
   shooters_edge::look::Picture pictures[kLooks];  // the draws read them every frame
   for (int k = 0; k < kLooks; ++k) {
     shooters_edge::look::Picture& picture = pictures[k];
-    picture.look = "modern";
+    picture.classic = false;
     picture.ce.ragdolls = gore > 0 || k == 1;
     picture.ragdoll_gibs = gore > 0;
     picture.gore = gore > 0 && k == 1;

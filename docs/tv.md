@@ -323,6 +323,69 @@ server on the loopback by ranges, fetches each recording and the cache;
 link; the `se-tv-sources` lab does the whole of it against an item written in code, or a real one
 with `--source=<address>`, and draws the page.
 
+## Tuning in to playlists (M106h5b)
+
+A spectator's client watches a TV node's schedule and its named playlists with
+`engine/tv/air_viewer.hpp` (the state and the steps) and `engine/tv/air_viewer_screen.hpp` (the bar,
+the two lists, input and drawing). A game hands it its recording player (`AirPlayer`: open bytes as
+a recording, the playhead, seek, pause, speed) and the sentences people read (`AirWords`); it calls
+`air_step` once a frame with the node's `Watch`, `air_hands` with the frame's input, `air_draw` into
+its draw list, and `air_ended` when its recording finishes.
+
+- ON CONNECTING it asks for the schedule, then the playlists (`air_first_asks`). Each step absorbs the
+  replies and settles what shows first: a link someone shared (`air_read_moment`: `list=`, `demo=`,
+  `t=`, or `playlists`), else the schedule, else the menu of playlists.
+- ONE DOWNLOAD AT A TIME: the asks (`air_play`, `air_live`, `air_skip`, `air_shuffle`,
+  `air_open_list`) only record what is wanted. The next step downloads the recording by its hash,
+  opens it, and seeks to the schedule's offset when it is in sync. A big playlist's items are paged
+  in before it plays. A recording already running only seeks.
+- IN SYNC: while it follows the schedule, the client keeps to the node's clock, so every spectator
+  sees the same moment; it resyncs after a stall. Stepping or a chosen playlist leaves the schedule;
+  BACK TO LIVE (or `B`) returns.
+- AT A RECORDING'S END it moves on: round the schedule, still in sync if it was, or through the
+  chosen playlist until its last item. SHUFFLE draws a new order each time it is turned on.
+- THE SCREEN: a bar along the top (the sync button on the left; PREV, NEXT, SHUFFLE, PLAYLIST and
+  PLAYLISTS packed from the right; the running title between) stays for 4 s after any input, then
+  only a LIVE or NOT LIVE badge remains. `A` opens the playlists menu (the schedule its top row),
+  `Tab` the items list, arrows move, Enter or a click chooses, Escape closes; `.` and `,` step and
+  `S` shuffles. Sizes follow the window's height, 720 rows being scale 1.
+- `air_moment` gives the link text for what is on screen, for another spectator to open.
+
+`tests/tv_air_viewer_test.cpp` holds the steps (the first show, downloads, sync, stepping, ends,
+shuffles, links) on a fake node; `tests/tv_air_viewer_screen_test.cpp` the layout, keys, clicks and
+drawing. Each game's TV viewer moves onto it next.
+
+## Recordings from the web (M106h5d)
+
+The engine's half of a node that serves recordings it does not hold yet (`engine/tv/web_source.hpp`,
+`web_index.hpp`, `web_download.hpp`, `web_store.hpp`). A game hands it the endings its recordings
+use and, for each bundle kind it can open, a `BundleFormat` (how to find the directory, read it and
+take one member out); zip bundles are the engine's own.
+
+- **An address** (`read_web_source`) is one of three forms: `archive:<item>[/<folder>]` (or an
+  archive.org download link), `github:<owner>/<repo>[@<ref>][/<folder>]` (or a github.com tree
+  link), and `hub:<host>[:<port>]` (a site root, nothing after it). Each gives the files' base,
+  the listing's address and the page a person opens; anything else is refused.
+- **The listing** (`WebIndex::begin`, `WebIndex::step`) walks the item's metadata, the repository's tree
+  or the hub's pages (500 recordings to a page), keeps only what is under the folder, and notes
+  each recording and each bundle. Many small bundles are not opened one by one (`crowd`, `small`);
+  the rest have their directories read by byte ranges (`index_open_bundles`), and each member
+  that is a recording joins the list with the range it sits in. At most 100 000 recordings.
+- **A key** (`stable_id`) is the SHA-256 of the address and the path, so links survive a restart;
+  a hub's recordings carry their own hash, and the bytes fetched must match it.
+- **Playlists** (`playlists_from_index`): one for everything, then one per folder, long folders
+  cut into parts; ids are made unique against the node's.
+- **The store** (`WebStore::add_index`, `WebStore::serve`) puts those playlists on the node; a viewer's ask
+  for a recording not on disk starts a download (`WebDownload::begin` and `step`, four at once),
+  which fetches the range, takes the member out (`extract_recording`), checks the hash, writes it
+  to the cache folder and registers it, so later viewers and runs read the disk. A failed download
+  tells the waiting viewers it is missing.
+
+`tests/tv_web_source_test.cpp` reads the address forms and builds playlists;
+`tests/tv_web_index_test.cpp` reads each listing, a toy bundle kind, zip directories and ranges
+against a server on the loopback; `tests/tv_web_store_test.cpp` serves a listed recording to a
+viewer through the cache.
+
 ## The server as a source
 
 `engine/server/record.hpp`. Any game on the server core (`engine/server`) that fills
@@ -358,6 +421,26 @@ A run's input log and its stream are the same run: `spectate_pack` steps the run
 writes the stream its broadcast would have been, and `spectate_inputs` reads a stream from its
 first block back into the log, text for text, so a kept broadcast is a replay `ge replay`,
 `ge diverge` and `ge why` can read once it is turned back.
+
+## A recording that grows (M106h5a)
+
+A game that writes its own recording format can put a match on TV while it is still being played
+(`engine/tv/growing_file.hpp`, `tv::GrowingFile`). The game gives its name, its recording's bytes
+as they come and its clock in milliseconds; the engine wraps them in the replay file above:
+
+- **The header** marks the payload as raw game bytes of a size not yet known (`format` `bytes`,
+  `bytes` 0, `keyframe_seconds` 0), then the caller's own meta, and has one track: 2, messages,
+  zstd, `recording`, the track a finished recording is packed on, so one unpacker reads both.
+- **Blocks of a second**: bytes wait until the clock shows a second has passed since the open block
+  began, then go out as one message at that block's start. Only the first block is a keyframe: the
+  game's frames build on what came before, so a viewer who joins late is sent the match from its
+  start.
+- **The end** writes the last block and the trailer: `duration_ms`, `recording_bytes` and the
+  caller's own meta. Nothing is taken after it.
+- **To a node**: `fresh` hands over the part of the file not yet handed, each byte once, in order,
+  header first. Unpacking the track gives the game's bytes back exactly, finished or still growing.
+
+Each game's live recording moves onto it next.
 
 ## The field codec
 

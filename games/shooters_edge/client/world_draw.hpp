@@ -2,7 +2,7 @@
 // 2D overlay (the HUD, the console) over it, into the window's surface. The map is drawn by the
 // brush plugin's BSP renderer (brush/app/bsp_draw.hpp) over the engine's sky, the game's effects
 // (world_fx.hpp: the particles, their dynamic lights on the walls, the screen's blend) in it, with
-// bloom and the post pass, in the game's look (app/look.hpp: `r_look` classic or modern and the
+// bloom and the post pass, in the game's look (app/look.hpp: `vid_classic` 1 or 0 and the
 // picture's `r_` cvars: the look and the effects' strength read every frame, the post's when the
 // map loads), and the models standing in it (world_models.hpp: the items, the flames, the other
 // players). The classic look grades the picture to the packs' palette. Over it all, the weapon
@@ -17,7 +17,7 @@
 // started), then `finish_world` once `world_compiled` says the pipelines are done.
 //
 // ge:summary The window's world frame: the BSP map, the effects, sky, bloom, post, the overlay
-// ge:keywords world-draw bsp render frame sky bloom post overlay ui-pass r_look classic modern
+// ge:keywords world-draw bsp render frame sky bloom post overlay ui-pass vid_classic 1 modern
 // ge:keywords create_world_draw draw_world resize_world palette particles dynamic-lights blend
 // ge:keywords models items flames read_world begin_world world_compiled finish_world own_sky
 // ge:keywords background-load async-load title warm_world warm-up shadow-cubes
@@ -97,6 +97,14 @@ bool world_compiled(ge::gpu::Device& device, WorldDraw& w);
 // The pipelines finished and the targets made at the window's size now. False with the reason.
 bool finish_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height,
                   std::string& error);
+// A recording's model list grown mid-level (a model the server first precached after the level
+// began): the models on `models.names` read and uploaded again, the map, its passes and what is
+// in flight (particles, marks) kept, as the classic clients load the one model where it arrives.
+// False (with the reason in `error` when one failed) where the world is not made yet or draws no
+// models of its own: make the world again then.
+bool remake_world_models(ge::gpu::Device& device, WorldDraw& w, const SearchPath& files,
+                         const ModelLoad& models, std::string& error,
+                         const GameAdapter& game = home_adapter());
 
 // HDR output (vid_hdr on a float swap chain): every world's picture and 2D drawn at the display's
 // SDR white, the modern look's highlights up to `headroom` times it; the classic look keeps its

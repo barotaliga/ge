@@ -488,7 +488,9 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   }
   std::vector<ge::lab::Picture> gif_frames;
 
-  DemoSounds sounds(synth, files, o.volume);
+  // Heard as its own game reads sounds (Quake III's steps by the figure's kind, its borrowed
+  // voices): the recording's adapter, the home one when none is named.
+  DemoSounds sounds(synth, files, o.volume, 0, o.game != nullptr ? *o.game : home_adapter());
   DemoVoices voices(synth, o.voice_volume);
   const look::Picture look_default;
   const look::Picture& look = o.picture ? *o.picture : look_default;
@@ -815,7 +817,8 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   std::error_code ec;
   const std::filesystem::path cfg = apply_video_cfg(
       console, {std::filesystem::path(files.folder), std::filesystem::current_path(ec)}, args.plus);
-  out::status("shooters_edge: -demovideo in r_look " + picture.look + ", " +
+  out::status(std::string("shooters_edge: -demovideo in vid_classic ") +
+              (picture.classic ? "1" : "0") + ", " +
               (cfg.empty() ? std::string("video.cfg's built-in defaults (no video.cfg in the game "
                                          "folder or here)")
                            : "video.cfg from " + cfg.string()));

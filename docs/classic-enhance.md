@@ -134,7 +134,7 @@ it: the textures (enhanced, the trained upscaler, the relief, the glow), the lig
 lights, shadows), the world (round arches, bevels, decals), the liquids and the
 sky (water, lava, slime, teleporters, skies), the effects (fire, bonfires, muzzle fire, explosions,
 flares, bubbles, lightning beams), the air (fog, low clouds, wind, weather), the picture (reflections,
-bloom), the models (enhanced skins, smooth shading, rounded models, lit weapons) and the sound
+bloom), the models (enhanced skins, smooth shading, lit weapons) and the sound
 (enhanced sounds, room acoustics). Each is a cvar named in the picture's or the sound's own pattern, `r_decals`, `r_textures_upscale`, `s_upscale` (`bind_switches`: boolean, saved with
 the player's settings), so the console and a config set it as the menu does (`r_decals 0`); the
 menu's `switches` pages hold a toggle a switch, a page a group, with every switch of the group on
@@ -300,9 +300,8 @@ view; the models stage (`games/shooters_edge/classicenhance/models.hpp`) writes 
 
 - **Skins** go through the texture enhancer at `--scale` (glowing texels as an emissive picture).
 - **Shading** is smooth: each frame's own vertex normals, summed across the skin's seam so the
-  seam never shows. Rounding the facets into point-normal patches is `--round=<n>`, off by
-  default: on the real models the patches swell thin parts and soften silhouettes drawn on
-  purpose, and smooth shading alone reads better.
+  seam never shows. The facets themselves stay as built: rounding them into curved patches
+  swelled thin parts and softened silhouettes drawn on purpose, so it was taken out.
 - **Frames** are morph targets, one a frame in the file's order, and the frames play as clips of
   morph weights (a frame group at its own intervals, a run of frames sharing a name stem at
   10 a second). Units are metres, the same as a map's. The engine's glTF loader reads the targets

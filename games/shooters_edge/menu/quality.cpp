@@ -48,6 +48,8 @@
 #include <string_view>
 #include <utility>
 
+#include "shooters_edge/classic/classic_mode.hpp"
+
 namespace shooters_edge::menu {
 
 namespace {
@@ -60,7 +62,6 @@ using ge::console::PresetRow;
 constexpr PresetRow kRows[] = {
     // First, so a level above 0 lets the rows under it go before it sets them.
     {"vid_classic",        "1      0      0      0      0      0      0      0      0      0      0"},
-    {"r_look",             "classic modern modern modern modern modern modern modern modern modern modern"},
     {"r_scale",            "0.25   0.25   0.5    0.5    0.5    1      1      1      1      1      1"},
     {"r_scale_smooth",     "0      0      0      1      1      0      0      0      0      0      0"},
     {"r_scale_sharpen",    "0.5    0.5    0.5    0.8    0.8    0.5    0.5    0.5    0.5    0.5    0.5"},
@@ -176,55 +177,32 @@ void add_auto(ge::console::Console& con, QualityAuto& a) {
   con.set_command_related("r_quality", was.related + " r_budget");
 }
 
-// The lock's owner: every row vid_classic 1 holds.
-constexpr std::string_view kClassicOwner = "vid_classic";
-
-// Settings outside the table that vid_classic 1 also holds, at the loaded game's own default:
-// a later client's tint and see-through crosshair (each game's spelling is a synonym of these).
-constexpr std::string_view kClassicAlso[] = {"crosshair_color", "crosshair_alpha"};
-
-// Holds `name` at `value` for vid_classic, unless another owner (a ruleset) already holds it.
-void hold_one(ge::console::Cvars& cvars, std::string_view name, std::string value) {
-  const ge::console::Cvar* c = cvars.find(name);
-  if (c == nullptr || (c->lock != nullptr && c->lock->owner != kClassicOwner)) return;
-  ge::console::CvarLock held;
-  held.owner = std::string(kClassicOwner);
-  held.why = std::string(name) +
-             " stays as the game was first made while vid_classic is 1. Set vid_classic 0 to "
-             "change it.";
-  held.value = std::move(value);
-  cvars.lock(name, std::move(held));
-}
-
-// vid_classic 1: each row but the picture's size (a frame-rate step, not a look) held at level
-// 0's value, and kClassicAlso at the game's defaults; a setting another owner (a ruleset) already
-// holds stays theirs. 0: each given back.
+// vid_classic 1 (classic mode, classic/classic_mode.hpp): each row but the picture's size (a
+// frame-rate step, not a look) held at level 0's value, and every setting marked `classic_mode` at
+// its own; a setting another owner (a ruleset) already holds stays theirs. 0: each given back.
 void hold_classic(ge::console::Cvars& cvars, bool on) {
-  if (!on) {
-    cvars.unlock(kClassicOwner);
-    return;
-  }
+  ge::classic::hold_classic_mode(cvars, on);
+  if (!on) return;
   for (const PresetRow& r : kTable.rows) {
     const std::string_view name = r.cvar;
-    if (name == kClassicOwner || name.starts_with("r_scale")) continue;
-    hold_one(cvars, name, std::string(ge::console::preset_value(r, 0)));
+    if (name == ge::classic::kClassicModeOwner || name.starts_with("r_scale")) continue;
+    ge::classic::hold_classic_one(cvars, name, std::string(ge::console::preset_value(r, 0)));
   }
-  for (std::string_view name : kClassicAlso)
-    if (const ge::console::Cvar* c = cvars.find(name); c != nullptr)
-      hold_one(cvars, name, c->fallback);
 }
 
+// The switch is the picture's (classic/app/look_cvars.cpp registers it, bound to Picture::classic,
+// which picks the classic or the modern drawing); added here when a console has no picture, and
+// given its hold. Settings registered below the classic layer are marked here by name: the
+// engine's crosshair tint and see-through (a later client's; each game's spelling is a synonym of
+// these) and the held weapon's breath (view/hand.cpp), each held at its default (the game's own).
 void add_classic(ge::console::Console& con) {
   auto& cv = con.cvars();
-  cv.add({.name = "vid_classic",
-          .fallback = "0",
-          .flags = ge::console::kArchive,
-          .help = "Whether the picture is the game exactly as it was first made, with every later "
-                  "picture setting held off.",
-          .kind = ge::console::CvarKind::boolean,
-          .values = "1: the original picture, the later settings held at quality 0's values (set "
-                    "by r_quality 0); 0: each setting free to change (the default)",
-          .related = "r_quality r_look"});
+  if (cv.find("vid_classic") == nullptr) cv.add(ge::classic::classic_switch_spec());
+  ge::classic::classic_mode("crosshair_color");
+  ge::classic::classic_mode("crosshair_alpha");
+  ge::classic::classic_mode("r_viewmodel_idle");
+  ge::classic::classic_mode("r_viewmodel_idle_rate");
+  ge::classic::classic_mode("r_viewmodel_idle_exertion");
   cv.on_change("vid_classic",
                [&cv](const ge::console::Cvar& c) { hold_classic(cv, c.number != 0); });
 }
@@ -248,7 +226,7 @@ void add_quality(ge::console::Console& con, QualityAuto* automatic) {
       "clouds, rippling water and reflections; 8: soft contact shadows and the figures' shadows; "
       "9: soft shadows from every light, the water's mirror and the far land (the default); 10: "
       "every map light casting the figures' shadows");
-  con.set_command_related("r_quality", "vid_classic r_scale r_look r_shadows_live r_water r_skies");
+  con.set_command_related("r_quality", "vid_classic r_scale r_shadows_live r_water r_skies");
   if (automatic != nullptr) add_auto(con, *automatic);
 }
 

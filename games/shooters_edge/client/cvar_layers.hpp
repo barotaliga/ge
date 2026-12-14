@@ -4,7 +4,7 @@
 //
 //   engine   any game's: the window, the pacing, the camera, the console, screenshots, the HUD kit
 //   shooter  every shooter's: the move buttons and mouse look, a demo's transport
-//   classic  the classic plugin's: the picture over classic maps (r_look and kin)
+//   classic  the classic plugin's: the picture over classic maps (vid_classic and kin)
 //   shell    Shooter's Edge's own: its HUD, menus, coop, the held weapon
 //   game:<id>  the LOADED classic game's own settings (`kGameCvars`): taken away when another
 //              game is loaded, and the new game's put in their place

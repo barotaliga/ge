@@ -58,6 +58,7 @@ router's Skills table and the directories against each other.
 | `bots` | What a bot decides: `engine/ai`, the decision record, `ge why`, making a bot more human |
 | `snow` | Snow over any ground: the column model, the cover and tiles, `press` and imprints, the snapshot, `ge snow`, the M29 plan |
 | `console` | Cvars and their tiers, cfg files, the console language, binds, the drop-down console, `ge cvar` and `ge cfg` |
+| `variables` | Adding or changing a setting the games' way: its layer, its name, classic, truthful or modern, classic mode's hold (`classic_mode`), the quality rows |
 | `replay` | Watching a run again: a game's clone, the keyframes, the player's seek, the transport; later the replay file, the director, spectating and the video export |
 | `free-assets` | Free sounds and models: the sources, the licences we can carry, the registry, matching, converting, credits |
 | `net` | Multiplayer networking: sockets, the simulated network, captures, the wire, channels, nodes, sessions and the lobby, LAN discovery, NAT traversal, port mapping, replication, fake traffic |
@@ -83,7 +84,7 @@ One skill per plugin, named after it (`docs/architecture.md` § Plugins).
 | `paramotor` | `kits/paramotor`: the powered speed wing a skier flies, the air it flies in, the bot's hands on it and the para scenarios |
 | `brush` | `kits/brush`: maps in the classic BSP families read into one view, the fixture writers that make test maps of each, and the `bsp` lab |
 | `map-design` | Designing a multiplayer map: the game's movement numbers, layouts by mode, areas and tricks with an intent, and holding a map to it with bots (`map-moves`, `map-intent`) |
-| `morph` | `kits/morph`: classic vertex-animated models and sprites read into one view, the fixture writers, smooth normals and the optional rounding, and the `morph` lab |
+| `morph` | `kits/morph`: classic vertex-animated models and sprites read into one view, the fixture writers, smooth normals, and the `morph` lab |
 | `classicenhance` | `games/shooters_edge/classicenhance`: the player's classic packs (shareware or full game) enhanced on the player's own machine into a local cache (textures, their maps, the lightmap stage), run through `ge tool` |
 | `rooms` | `kits/rooms`: the engine's own level format, rooms of plain geometry grown from their seeds (reliefs, caves), its text form and its lab |
 | `progs` | `kits/progs`: the QC VM, the progs loader and checker, the builtin table and extensions, the assembler, `ge qc` and the qc lab; the mod server (`games/shooters_edge/server`) and the se-mod lab |

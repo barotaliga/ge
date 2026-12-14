@@ -498,7 +498,7 @@ void run(gl::Lab& lab) {
       view.time_s = 1;
       ge::gpu::Image looks[2];
       for (int side = 0; side < 2; side++) {
-        look.look = side == 0 ? "classic" : "modern";
+        look.classic = side == 0;
         const cl::FxFrame fx;
         cl::draw_world(*device, *world, view, fx, nullptr, 0, {}, out.view);
         looks[side] = ge::gpu::read_now(*device, out);
@@ -551,7 +551,7 @@ void run(gl::Lab& lab) {
       view.time_s = 1;
       ge::gpu::Image looks[2];
       for (int side = 0; side < 2; side++) {
-        look.look = side == 0 ? "classic" : "modern";
+        look.classic = side == 0;
         const cl::FxFrame fx;
         cl::draw_world(*device, *world, view, fx, nullptr, 0, {}, out.view);
         looks[side] = ge::gpu::read_now(*device, out);
@@ -581,7 +581,7 @@ void run(gl::Lab& lab) {
       view.time_s = 1;
       ge::gpu::Image looks[2];
       for (int side = 0; side < 2; side++) {
-        look.look = side == 0 ? "classic" : "modern";
+        look.classic = side == 0;
         const cl::FxFrame fx;
         cl::draw_world(*device, *world, view, fx, nullptr, 0, {}, out.view);
         looks[side] = ge::gpu::read_now(*device, out);

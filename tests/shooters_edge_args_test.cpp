@@ -28,17 +28,17 @@ bool parse_words(std::vector<std::string> words, cl::Args& a, std::string& why) 
 TEST(a_flag_after_a_console_line_is_read_as_a_flag) {
   cl::Args a;
   std::string why;
-  CHECK(parse_words({"+r_look", "modern", "-timedemo", "demo1", "+vid_fullscreen", "1"}, a, why));
+  CHECK(parse_words({"+vid_classic", "0", "-timedemo", "demo1", "+vid_fullscreen", "1"}, a, why));
   CHECK(a.timedemo == "demo1");
-  CHECK((a.plus == std::vector<std::string>{"+r_look", "modern", "+vid_fullscreen", "1"}));
+  CHECK((a.plus == std::vector<std::string>{"+vid_classic", "0", "+vid_fullscreen", "1"}));
 }
 
 TEST(an_unknown_flag_is_refused_with_the_console_line_it_followed) {
   cl::Args a;
   std::string why;
-  CHECK(!parse_words({"+r_look", "modern", "-frobnicate", "1"}, a, why));
+  CHECK(!parse_words({"+vid_classic", "0", "-frobnicate", "1"}, a, why));
   CHECK(why.find("unknown flag -frobnicate") != std::string::npos);
-  CHECK(why.find("+r_look") != std::string::npos);
+  CHECK(why.find("+vid_classic") != std::string::npos);
   CHECK(why.find("next:") == std::string::npos);  // a player reads it
   cl::Args b;
   CHECK(!parse_words({"--frobs=2"}, b, why));
@@ -60,7 +60,7 @@ TEST(a_clip_is_read_off_the_demos_clock) {
 TEST(benchmark_names_its_new_name) {
   cl::Args a;
   std::string why;
-  CHECK(!parse_words({"+r_look", "classic", "-benchmark", "demo1"}, a, why));
+  CHECK(!parse_words({"+vid_classic", "1", "-benchmark", "demo1"}, a, why));
   CHECK(why.find("renamed: use -timedemo") != std::string::npos);
 }
 

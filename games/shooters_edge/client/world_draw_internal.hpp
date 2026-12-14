@@ -104,6 +104,9 @@ struct WorldDraw {
   double overdraw_said_s = -1;  // r_measureOverdraw's last line, view seconds (-1 none)
   mutable std::string note;     // said by after_world_frame
   ba::Scene scene;
+  // The models' enhanced cache the world was read with (ModelLoad::cache): `remake_world_models`
+  // reads the grown list the same way.
+  std::filesystem::path models_cache;
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
   // A far land the classic look read the map without: its mesh built the first frame that draws
@@ -226,6 +229,7 @@ struct WorldRead {
   ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
   ModelsRead models;
+  std::filesystem::path models_cache;  // the models' enhanced cache (ModelLoad::cache), or empty
   // The far land (r_farland: render/far_land.hpp), its mesh built on the read's thread.
   const gr::FarLandKind* far_kind = nullptr;
   gr::FarSite far_site;

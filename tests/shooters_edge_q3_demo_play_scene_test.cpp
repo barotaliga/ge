@@ -517,8 +517,8 @@ TEST(whoever_flies_hums_with_the_flight_over_their_weapons_hum) {
   for (int k = 0; k < 2; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(hum(0) == "weapons/railgun/rg_hum.wav" && hum(3).empty());  // not flying yet
   for (int k = 2; k < 5; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
-  CHECK(hum(0) == "sound/items/flight.wav");  // the watched player, and the lightning gun's
-  CHECK(hum(3) == "sound/items/flight.wav");  // holder too, while flying
+  CHECK(hum(0) == "items/flight.wav");  // the watched player, and the lightning gun's
+  CHECK(hum(3) == "items/flight.wav");  // holder too, while flying
 }
 
 TEST(an_item_that_came_back_says_how_long_ago_in_the_scene) {

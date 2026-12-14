@@ -1,6 +1,6 @@
 // A MAP'S STILL FOR THE HUB (docs/hub.md § Match cards): the map drawn once from its intermission
 // view (cards.hpp's `still_view`) by the window's own world draw (client/world_draw.hpp) in the
-// game's CLASSIC look with classic enhance off (`r_look classic`, `r_enhance 0`: the packs as
+// game's CLASSIC look with classic enhance off (`vid_classic 1`, `r_enhance 0`: the packs as
 // they are, crisp texels, the lightmaps, the palette), no weapon in hand and nobody standing in
 // it, on whatever GPU adapter the machine has (Mesa's lavapipe in software on a server with none).
 //
