@@ -323,6 +323,38 @@ server on the loopback by ranges, fetches each recording and the cache;
 link; the `se-tv-sources` lab does the whole of it against an item written in code, or a real one
 with `--source=<address>`, and draws the page.
 
+## Tuning in to playlists (M106h5b)
+
+A spectator's client watches a TV node's schedule and its named playlists with
+`engine/tv/air_viewer.hpp` (the state and the steps) and `engine/tv/air_viewer_screen.hpp` (the bar,
+the two lists, input and drawing). A game hands it its recording player (`AirPlayer`: open bytes as
+a recording, the playhead, seek, pause, speed) and the sentences people read (`AirWords`); it calls
+`air_step` once a frame with the node's `Watch`, `air_hands` with the frame's input, `air_draw` into
+its draw list, and `air_ended` when its recording finishes.
+
+- ON CONNECTING it asks for the schedule, then the playlists (`air_first_asks`). Each step absorbs the
+  replies and settles what shows first: a link someone shared (`air_read_moment`: `list=`, `demo=`,
+  `t=`, or `playlists`), else the schedule, else the menu of playlists.
+- ONE DOWNLOAD AT A TIME: the asks (`air_play`, `air_live`, `air_skip`, `air_shuffle`,
+  `air_open_list`) only record what is wanted. The next step downloads the recording by its hash,
+  opens it, and seeks to the schedule's offset when it is in sync. A big playlist's items are paged
+  in before it plays. A recording already running only seeks.
+- IN SYNC: while it follows the schedule, the client keeps to the node's clock, so every spectator
+  sees the same moment; it resyncs after a stall. Stepping or a chosen playlist leaves the schedule;
+  BACK TO LIVE (or `B`) returns.
+- AT A RECORDING'S END it moves on: round the schedule, still in sync if it was, or through the
+  chosen playlist until its last item. SHUFFLE draws a new order each time it is turned on.
+- THE SCREEN: a bar along the top (the sync button on the left; PREV, NEXT, SHUFFLE, PLAYLIST and
+  PLAYLISTS packed from the right; the running title between) stays for 4 s after any input, then
+  only a LIVE or NOT LIVE badge remains. `A` opens the playlists menu (the schedule its top row),
+  `Tab` the items list, arrows move, Enter or a click chooses, Escape closes; `.` and `,` step and
+  `S` shuffles. Sizes follow the window's height, 720 rows being scale 1.
+- `air_moment` gives the link text for what is on screen, for another spectator to open.
+
+`tests/tv_air_viewer_test.cpp` holds the steps (the first show, downloads, sync, stepping, ends,
+shuffles, links) on a fake node; `tests/tv_air_viewer_screen_test.cpp` the layout, keys, clicks and
+drawing. Each game's TV viewer moves onto it next.
+
 ## The server as a source
 
 `engine/server/record.hpp`. Any game on the server core (`engine/server`) that fills

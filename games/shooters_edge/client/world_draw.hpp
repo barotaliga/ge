@@ -97,6 +97,14 @@ bool world_compiled(ge::gpu::Device& device, WorldDraw& w);
 // The pipelines finished and the targets made at the window's size now. False with the reason.
 bool finish_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height,
                   std::string& error);
+// A recording's model list grown mid-level (a model the server first precached after the level
+// began): the models on `models.names` read and uploaded again, the map, its passes and what is
+// in flight (particles, marks) kept, as the classic clients load the one model where it arrives.
+// False (with the reason in `error` when one failed) where the world is not made yet or draws no
+// models of its own: make the world again then.
+bool remake_world_models(ge::gpu::Device& device, WorldDraw& w, const SearchPath& files,
+                         const ModelLoad& models, std::string& error,
+                         const GameAdapter& game = home_adapter());
 
 // HDR output (vid_hdr on a float swap chain): every world's picture and 2D drawn at the display's
 // SDR white, the modern look's highlights up to `headroom` times it; the classic look keeps its
