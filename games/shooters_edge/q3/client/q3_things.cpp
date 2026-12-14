@@ -3,7 +3,7 @@
 //
 // ge:summary Quake III's scene as the classic picture's meshes and lights: the frame, the limp
 // ge:summary bodies
-// ge:keywords q3 q3-things make_q3_things ragdoll begin-limp item-clock barrel-spin
+// ge:keywords q3 q3-things make_q3_things ragdoll begin-limp item-clock barrel-spin r_gore begin-gore
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things.hpp"
@@ -117,6 +117,104 @@ bool Q3Things::limp_pose(const Q3Scene& scene, const Q3SceneFigure& fig, const F
   return true;
 }
 
+void Q3Things::note_alive(const Q3SceneFigure& fig, const Figure& look,
+                          const gc::Q3FigurePose& pose) {
+  if (!gore_on_) return;
+  Alive& a = alive_[fig.entity];
+  a.key = uint32_t(&look - figures_.data());
+  a.pose = pose;
+  a.origin = fig.origin;
+  a.velocity = {fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]};
+  a.seen_ms = now_ms_;
+}
+
+// r_gore: each body the game bursts this frame (its gibs) torn from its own figure where the
+// blow struck: a limp body lying there, else the figure last drawn standing there (a gib kill
+// tears it from that pose). Its burst then throws its blood and none of the game's pieces.
+void Q3Things::begin_gore(const ThingsFrame& f, const Q3Scene& scene) {
+  gore_on_ = limp_on_ &&
+             ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern &&
+             f.picture->ragdoll_gibs && f.picture->gore;
+  if (!gore_on_) {
+    if (f.picture && f.picture->gore) alive_.clear();
+    return;
+  }
+  constexpr double kLyingM = 3;      // a burst this near a limp body's middle is that body's
+  constexpr float kStoodUnits = 48;  // a burst this near where a figure stood is that figure's
+  const double t = double(scene.time_ms) / 1000;
+  std::erase_if(alive_, [&](const auto& a) {
+    return a.second.seen_ms > now_ms_ || now_ms_ - a.second.seen_ms > 1000;
+  });
+  for (const Q3SceneEffect& e : scene.effects) {
+    if (e.kind != Q3EffectKind::gibs || !e.fresh) continue;
+    const ge::core::Vec3 at = world_of(e.at.x, e.at.y, e.at.z);
+    // A limp body of a figure lying there.
+    size_t body = ragdolls_.bodies.size();
+    double best = kLyingM;
+    for (size_t i = 0; i < ragdolls_.bodies.size(); ++i) {
+      const Ragdoll& b = ragdolls_.bodies[i];
+      if (b.gore || b.mesh != nullptr || b.body.points == 0) continue;
+      ge::core::Vec3 mid{0, 0, 0};
+      for (int32_t k = 0; k < b.body.points; ++k) {
+        mid.x += b.body.at[size_t(k)].x, mid.y += b.body.at[size_t(k)].y;
+        mid.z += b.body.at[size_t(k)].z;
+      }
+      const double n = double(b.body.points);
+      const double d =
+          ge::core::hypot(ge::core::hypot(mid.x / n - at.x, mid.y / n - at.y), mid.z / n - at.z);
+      if (d < best) best = d, body = i;
+    }
+    gc::Q3FigurePose pose;
+    uint32_t key = body < ragdolls_.bodies.size() ? ragdolls_.bodies[body].model : ~0u;
+    if (body == ragdolls_.bodies.size()) {
+      // Else the figure last drawn standing there, laid limp in that pose this moment.
+      auto near = alive_.end();
+      for (auto a = alive_.begin(); a != alive_.end(); ++a)
+        if (a->second.seen_ms >= before_ms_ &&
+            ge::shooter::length(a->second.origin - e.at) < kStoodUnits)
+          near = a;
+      if (near == alive_.end() || near->second.key >= figures_.size()) continue;
+      const Alive& was = near->second;
+      const Figure& look = figures_[was.key];
+      const std::array<float, 3> origin{was.origin.x, was.origin.y, was.origin.z};
+      ca::q3_figure_points(look.files, was.pose, origin, limp_points_, limp_tris_, limp_scratch_);
+      const size_t n = limp_points_.size() / 3;
+      limp_in_.resize(n);
+      for (size_t v = 0; v < n; ++v)
+        limp_in_[v] =
+            world_of(limp_points_[v * 3], limp_points_[v * 3 + 1], limp_points_[v * 3 + 2]);
+      LimpPoints in;
+      in.entity = near->first;
+      in.key = was.key;
+      in.step = 1;
+      in.shape = &ge::ragdoll::biped();
+      in.verts = limp_in_;
+      in.tris = limp_tris_;
+      in.origin = world_of(origin[0], origin[1], origin[2]);
+      const std::array<float, 3>& ahead = was.pose.legs[0];
+      in.forward = ge::detail::normalized(world_of(ahead[0], ahead[1], 0));
+      in.has_velocity = true;
+      in.velocity = world_of(was.velocity[0], was.velocity[1], was.velocity[2]);
+      if (!ragdoll_points(ragdolls_, limp_world_, in, t, limp_out_, limp_normals_)) continue;
+      const auto made = std::find_if(ragdolls_.bodies.begin(), ragdolls_.bodies.end(),
+                                     [&](const Ragdoll& b) { return b.entity == near->first; });
+      if (made == ragdolls_.bodies.end()) continue;
+      body = size_t(made - ragdolls_.bodies.begin());
+      key = was.key;
+      pose = was.pose;
+      alive_.erase(near);
+    }
+    if (key >= figures_.size()) continue;
+    // The look's triangles, the same in every pose.
+    std::vector<uint32_t>& tris = gore_tris_[key];
+    if (tris.empty()) {
+      ca::q3_figure_points(figures_[key].files, pose, {0, 0, 0}, limp_points_, tris, limp_scratch_);
+    }
+    const LimpBlow blow = q3_burst_blow(scene, e.at, t);
+    if (tear_points(ragdolls_, body, tris, blow, blow.damage, t)) effects_.torn(e.at);
+  }
+}
+
 ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   list_.clear();
   lights_.clear();
@@ -161,6 +259,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   eyes_.through = f.through;
   effects_.begin(*scene);
   begin_limp(f, *scene);
+  begin_gore(f, *scene);
   for (const size_t at : order_) {
     if (at < figures) {
       add_figure(f, *scene, scene->figures[at]);
@@ -174,6 +273,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   bases_.add(f, *scene, eyes_, list_, room_);
   looks_.add_blasts(f, *scene, eyes_, list_, room_);
   add_wounds(*scene);
+  add_gore(f);
   // What the frame's events left, after everything that stands in it.
   effects_.add(f, *scene, eyes_, list_, room_);
   // A figure gone from the match is forgotten after a while.
