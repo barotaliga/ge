@@ -45,7 +45,7 @@ struct Paper {
   float unit() const { return std::min(wide, high) / 720; }
   float steps(float n) const { return n * kStep * unit(); }
   bool upright() const { return high > wide; }
-  float edge() const { return steps(upright() ? 6 : 12); }
+  float edge() const { return steps(upright() ? 6.0f : 12.0f); }
   float grow() const { return std::max(unit(), 0.75f); }
   float big() const { return look.title_size * grow(); }
   float word() const { return look.small_size * grow(); }
