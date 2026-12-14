@@ -47,7 +47,7 @@ struct Switches {
   bool decals = true;
   // Liquids and sky
   bool water = true, lava = true, slime = true, heathaze = true, fumes = true, wade = true,
-       teleports = true, skies = true;
+       teleports = true, teleports_lit = true, skies = true;
   // Effects
   bool flames = true, bonfires = true, muzzles = true, explosions = true, trails = true,
        hits = true, blood = true, flares = true, bubbles = true, beams = true, warps = true,

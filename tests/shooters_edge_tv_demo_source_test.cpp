@@ -19,8 +19,8 @@
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/file_server.hpp"
-#include "shooters_edge/client/demo_dzip.hpp"
 #include "shooters_edge/client/tv_demo_source.hpp"
+#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
 #include "temp_dir.hpp"
 #include "tv/node.hpp"
 #include "vfs/zip.hpp"
@@ -225,7 +225,7 @@ TEST(an_item_is_listed_by_ranges_and_each_recording_fetched_as_its_own_range) {
   const cl::SourceRecording* d = find(l, "maps.zip/" + item.long_name);
   CHECK(loose && a && find(l, "pack.dz/runs/b.dem") && c && d);
   if (!loose || !a || !c || !d) return;
-  CHECK(a->pack == cl::SourceRecording::Pack::dzip && a->from > 0 && a->to >= a->from);
+  CHECK(a->pack == cl::SourceRecording::Pack::game && a->from > 0 && a->to >= a->from);
   CHECK(c->pack == cl::SourceRecording::Pack::zip && c->bytes == item.c.size());
   for (const auto& [r, want] : {std::pair{loose, &item.loose}, std::pair{a, &item.a},
                                 std::pair{c, &item.c}, std::pair{d, &item.d}}) {

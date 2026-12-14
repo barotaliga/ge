@@ -1,7 +1,7 @@
 // Recorded games opened and read frame by frame (demo.hpp): the wrappings peeled (a packed file, a
-// Dzip archive, a series, the replay file), then each game module asked whether the recording is
-// of its format (client_module.hpp's demo_begin, then demo_begin_last for the formats told only
-// by their first bytes), and its reader asked for each frame.
+// game's own archive (demo_archive.hpp), a series, the replay file), then each game module asked
+// whether the recording is of its format (client_module.hpp's demo_begin, then demo_begin_last for
+// the formats told only by their first bytes), and its reader asked for each frame.
 //
 // ge:summary The demo file opened: wrappings peeled, the game's reader picked, its frames read
 // ge:keywords open_demo next_frame demo_series_next detect gzip dzip series ged demo_begin_last
@@ -10,7 +10,7 @@
 #include "shooters_edge/client/demo.hpp"
 
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_dzip.hpp"
+#include "shooters_edge/client/demo_archive.hpp"
 #include "shooters_edge/client/demo_keys.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
@@ -59,15 +59,16 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     out.inner_name = std::move(u.name);
     out.truncated = u.truncated;
   }
-  if (is_dzip(bytes)) {  // a Dzip archive (on its own or inside one above): the demo written back
+  // A game's own archive (on its own or inside one above): the demo written back.
+  if (const DemoArchive* archive = demo_archive_of(bytes); archive != nullptr) {
     std::vector<uint8_t> plain;
     std::string name;
-    if (!dzip_unpack(bytes, plain, name, error, demo_name)) {
+    if (!archive->unpack(bytes, plain, name, error, demo_name)) {
       error = "the demo does not unpack: " + error;
       return false;
     }
     bytes = std::move(plain);
-    out.dzip = true;
+    out.archive = archive->word;
     out.inner_name = std::move(name);
   }
   if (ge::replay::is_series(bytes)) {  // a demo series (.geds): its first recording, the rest kept

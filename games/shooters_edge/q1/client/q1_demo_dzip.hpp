@@ -15,14 +15,17 @@
 // - THE ONE FILE: as `vfs::unpack_one`, with `pick` the files that count; none or several is
 //   refused, naming them.
 //
-// `dzip_write` is the fixture writer: an archive of files whose bytes are given already in the
-// archive's form (a demo's rewritten stream for type 5), each a zlib stream of stored blocks.
+// `q1_dzip_archive` is Quake's row's hook (client/demo_archive.hpp), so the shared demo player and
+// a web source open the archive without knowing it. `dzip_write` is the fixture writer: an archive
+// of files whose bytes are given already in the archive's form (a demo's rewritten stream for type
+// 5), each a zlib stream of stored blocks.
 //
 // ge:summary Dzip archives (.dz): the directory, zlib entries, the demo written back as .dem
 // ge:keywords dzip dz archive demo-archive speed-run dem protocol-15 protocol-666 crc32 zlib
-// ge:keywords is_dzip dzip_unpack dzip_list dzip_write intermediate-stream baseline entity-model
+// ge:keywords is_dzip dzip_unpack dzip_list dzip_write q1_dzip_archive intermediate-stream
+// ge:keywords baseline entity-model
 // ge:skill shooter vfs
-// ge:test tests/shooters_edge_demo_dzip_test.cpp
+// ge:test tests/shooters_edge_q1_demo_dzip_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -31,6 +34,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "shooters_edge/client/demo_archive.hpp"
 
 namespace shooters_edge::client {
 
@@ -69,5 +74,8 @@ struct DzipFile {
 };
 // An archive of `files` (major version 3), for tests and fixtures.
 std::vector<uint8_t> dzip_write(const std::vector<DzipFile>& files);
+
+// The archive as Quake's client row offers it (demo_archive.hpp), over the calls above.
+extern const DemoArchive q1_dzip_archive;
 
 }  // namespace shooters_edge::client

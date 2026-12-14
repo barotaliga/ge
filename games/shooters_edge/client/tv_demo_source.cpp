@@ -2,7 +2,7 @@
 // the playlists, one recording fetched (tv_demo_source.hpp).
 //
 // ge:summary A TV demo source: an Internet Archive item or a GitHub repository listed as playlists
-// ge:keywords tv demo-source archive-org github listing dzip zip range fetch
+// ge:keywords tv demo-source archive-org github listing dzip zip range fetch demo-archive
 // ge:skill replay net
 // ge:test tests/shooters_edge_tv_demo_source_test.cpp
 #include "shooters_edge/client/tv_demo_source.hpp"
@@ -19,7 +19,7 @@
 #include "core/json_read.hpp"
 #include "mod/sha256.hpp"
 #include "shooter/map_repo.hpp"
-#include "shooters_edge/client/demo_dzip.hpp"
+#include "shooters_edge/client/demo_archive.hpp"
 #include "vfs/zip.hpp"
 
 namespace shooters_edge::client {
@@ -107,7 +107,7 @@ void next_archive(SourceListing& l, double now_s) {
       const uint64_t tail = std::min<uint64_t>(a.bytes, 65557);
       ask(l, a.url, static_cast<int64_t>(a.bytes - tail), static_cast<int64_t>(a.bytes) - 1, now_s);
     } else {
-      ask(l, a.url, 0, 11, now_s);
+      ask(l, a.url, 0, static_cast<int64_t>(a.game->head_bytes) - 1, now_s);
     }
     return;
   }
@@ -120,17 +120,18 @@ void archive_failed(SourceListing& l, const std::string& why, double now_s) {
   next_archive(l, now_s);
 }
 
-void dzip_recordings(SourceListing& l, const std::vector<DzipEntry>& entries) {
+void game_recordings(SourceListing& l, const std::vector<ArchiveEntry>& entries) {
   const SourceListing::Archive& a = l.archives[l.archive];
-  for (const DzipEntry& e : entries) {
-    if (e.type == 7 || !is_recording_name(e.name)) continue;
+  for (const ArchiveEntry& e : entries) {
+    if (!e.file || !is_recording_name(e.name)) continue;
     SourceRecording r;
     r.path = a.path + "/" + e.name;
     r.url = a.url;
     r.from = e.data;
     r.to = static_cast<int64_t>(e.data) + e.packed - 1;
-    r.pack = SourceRecording::Pack::dzip;
-    r.type = e.type;
+    r.pack = SourceRecording::Pack::game;
+    r.archive = a.game;
+    r.type = e.kind;
     r.size = e.size;
     r.packed = e.packed;
     r.middle = e.middle;
@@ -152,8 +153,8 @@ void archive_answer(SourceListing& l, double now_s) {
   std::string error;
   if (!a.zip) {
     if (l.stage == 1) {
-      const std::span<const uint8_t> head = piece(l.http, 0, 12);
-      if (!dzip_head(head, l.dir, l.count, error)) {
+      const std::span<const uint8_t> head = piece(l.http, 0, a.game->head_bytes);
+      if (!a.game->head(head, l.dir, l.count, error)) {
         archive_failed(l, error, now_s);
         return;
       }
@@ -165,14 +166,14 @@ void archive_answer(SourceListing& l, double now_s) {
       ask(l, a.url, l.dir, static_cast<int64_t>(a.bytes) - 1, now_s);
       return;
     }
-    std::vector<DzipEntry> entries;
+    std::vector<ArchiveEntry> entries;
     // The directory to the file's end: under most_directory (checked before it was asked for).
     const std::span<const uint8_t> dir = piece(l.http, l.dir, static_cast<size_t>(a.bytes - l.dir));
-    if (!dzip_directory(dir, l.count, a.bytes, entries, error)) {
+    if (!a.game->directory(dir, l.count, a.bytes, entries, error)) {
       archive_failed(l, error, now_s);
       return;
     }
-    dzip_recordings(l, entries);
+    game_recordings(l, entries);
   } else {
     const uint64_t tail_n = std::min<uint64_t>(a.bytes, 65557);
     if (l.stage == 1) {
@@ -209,8 +210,12 @@ void archive_answer(SourceListing& l, double now_s) {
 void take_file(SourceListing& l, const std::string& path, uint64_t bytes, const std::string& url,
                std::vector<SourceListing::Archive>& archives) {
   const std::string end = ending(path);
-  if (end == "zip" || end == "dz") {
-    archives.push_back({path, url, bytes, end == "zip"});
+  if (end == "zip") {
+    archives.push_back({path, url, bytes, true});
+    return;
+  }
+  if (const DemoArchive* game = demo_archive_by_ending(end); game != nullptr) {
+    archives.push_back({path, url, bytes, false, game});
     return;
   }
   if (!is_recording_name(path)) return;
@@ -227,7 +232,7 @@ void sort_archives(SourceListing& l, std::vector<SourceListing::Archive> archive
   for (SourceListing::Archive& a : archives) {
     if (a.bytes == 0) continue;
     if (crowd && a.bytes < l.options.small_bytes) {
-      if (ending(a.path) == "dz") {  // a packed recording the demo player opens whole
+      if (a.game != nullptr) {  // a game archive the demo player opens whole
         SourceRecording r;
         r.path = a.path;
         r.url = a.url;
@@ -583,20 +588,20 @@ bool source_unpack(const SourceRecording& r, std::span<const uint8_t> body, int6
     return false;
   }
   body = body.subspan(static_cast<size_t>(skip));
-  if (r.pack == SourceRecording::Pack::dzip) {
+  if (r.pack == SourceRecording::Pack::game && r.archive != nullptr) {
     if (body.size() < r.packed) {
       error = "the answer was short of the recording's bytes";
       return false;
     }
-    DzipEntry e;
+    ArchiveEntry e;
     e.name = r.path;
-    e.type = r.type;
+    e.kind = r.type;
     e.data = 0;
     e.packed = r.packed;
     e.size = r.size;
     e.middle = r.middle;
     e.check = r.check;
-    return dzip_entry(body.first(r.packed), e, out, error);
+    return r.archive->entry(body.first(r.packed), e, out, error);
   }
   if (r.pack == SourceRecording::Pack::zip) {
     if (body.size() < 30 || u32(body, 0) != 0x04034b50u) {
