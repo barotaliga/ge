@@ -217,6 +217,10 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
       [](std::string_view id) -> const ge::server::ServerGame* {
         const shooters_edge::net::NetModule* m = shooters_edge::net::net_module(id);
         return m != nullptr && m->server_game != nullptr ? &m->server_game() : nullptr;
+      },
+      [](std::string_view id) {  // each game's own port: Quake's QuakeWorld 27500, 27910, 27960
+        const shooters_edge::net::NetModule* m = shooters_edge::net::net_module(id);
+        return m != nullptr ? static_cast<int>(m->port) : 0;
       });
   // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,

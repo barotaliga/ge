@@ -103,6 +103,8 @@ void door_tap(void* ctx, const sv::RulesCommon& s) {
 void open_door(Listen& l) {
   const ListenOptions& o = l.opt;
   if (o.door == nullptr || (o.port <= 0 && o.transport == nullptr) || !coop_on(l)) return;
+  pick_port(l, "coop");  // a port another program holds passed over
+  if (o.port <= 0 && o.transport == nullptr) return;
   std::string error;
   auto port = std::make_unique<ge::net::Transport>();
   if (o.transport == nullptr) {

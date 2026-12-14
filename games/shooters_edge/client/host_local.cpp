@@ -25,6 +25,7 @@ bool local_running(const LocalServer& s) { return s.run.running(); }
 void local_stop(LocalServer& s) {
   if (s.run.running()) s.run.close();
   s.port = 0;
+  s.loopback = false;
 }
 
 bool local_start(LocalServer& s, const gs::SpawnAsk& ask, const gs::ServerGame& game,
@@ -72,6 +73,7 @@ void local_frame(LocalServer& s, ge::console::Console& con) {
                                    : "Your game's server stopped on an error (above).",
                          code != 0);
     s.port = 0;
+    s.loopback = false;
   }
   for (const auto& [line, is_error] : s.lines) {
     std::string_view shown = line;

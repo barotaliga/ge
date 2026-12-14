@@ -87,6 +87,20 @@ TEST(a_build_of_every_game_serves_quake_ii_on_its_own_protocol) {
   CHECK(q1 != nullptr && &q1->server_game() == &shooters_edge::net::qw_game());
 }
 
+// Each game serves on its own port, the one its players' clients and server lists expect: Quake's
+// window speaks QuakeWorld's protocol on 27500, Quake II 27910, Quake III Arena 27960. The window's
+// host page reads these (client/main_setup.cpp's `game_port`), so a game switched to never takes
+// the last one's port.
+TEST(each_game_serves_on_its_own_port) {
+  const auto port = [](std::string_view id) {
+    const shooters_edge::net::NetModule* m = shooters_edge::net::net_module(id);
+    return m != nullptr ? static_cast<int>(m->port) : -1;
+  };
+  CHECK_MSG(port("q1") == 27500, std::to_string(port("q1")));
+  CHECK_MSG(port("q2") == 27910, std::to_string(port("q2")));
+  CHECK_MSG(port("q3") == 27960, std::to_string(port("q3")));
+}
+
 TEST(every_network_row_says_what_a_program_asks_its_servers) {
   // The home game is the first the build names, and each row has its servers' query, its LAN
   // ports and its master's port, so a program serving any one of them names no game's protocol.

@@ -30,6 +30,7 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/host_dedicated.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/campaign_save.hpp"
@@ -48,6 +49,10 @@ namespace detail::listen {
 // A line of the window's own (an answer to the player's words): ended, so the next line printed
 // (a server's "bot1 entered the game") is not joined onto it.
 void say(Listen& l, std::string text);
+// `l.opt.port` moved to the first free port from it when another program holds it (said), or 0
+// (said: the game is the window's alone) when none of the next ones is free; `what` names the
+// game in the line ("host", "coop").
+void pick_port(Listen& l, std::string_view what);
 
 // The message bytes of the baseline mod's temporary entities (rules/common_decl.hpp's
 // SVC_TEMPENTITY and its TE_ kinds, the multiplayer protocol's layout: a gunshot and blood carry a
