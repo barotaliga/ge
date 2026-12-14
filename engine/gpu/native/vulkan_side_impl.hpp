@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "gpu/native/vendor_upscaler.hpp"
 #include "gpu/native/vulkan_side.hpp"
 
 #if defined(GE_GPU_NATIVE_VULKAN) && !defined(_WIN32) && !defined(__APPLE__)
@@ -166,6 +167,8 @@ void anti_lag_at(VkDevice device, AntiLagUpdate update, uint32_t stage, uint64_t
 // The instance extensions the presenter's surfaces need, those the loader has (none without
 // VK_KHR_surface).
 std::vector<const char*> surface_extensions(PFN_vkGetInstanceProcAddr gipa);
+// Whether the loader offers the instance extension `name`.
+bool has_instance_extension(PFN_vkGetInstanceProcAddr gipa, const char* name);
 bool has_device_extension(PFN_vkGetInstanceProcAddr gipa, VkInstance inst, VkPhysicalDevice gpu,
                           const char* name);
 
@@ -310,11 +313,14 @@ struct VulkanSide::Impl {
   GE_VK_PRESENT_INSTANCE_FNS(GE_VK_FN)  // only with a swap chain (`swapchain`)
   GE_VK_PRESENT_DEVICE_FNS(GE_VK_FN)
   bool fences = false;
+  // The vendors' upscalers opened on this device (closed before it, vendor_upscaler.hpp).
+  std::vector<const VendorUpscalerVk*> vendors;
 
   ~Impl() {
     if (device != VK_NULL_HANDLE) {
       vkQueueWaitIdle(queue);
       if (compute_queue != VK_NULL_HANDLE) vkQueueWaitIdle(compute_queue);
+      for (const VendorUpscalerVk* u : vendors) u->close(device);
       for (const Dispatch& d : dispatches)
         if (d.fence != VK_NULL_HANDLE) vkDestroyFence(device, d.fence, nullptr);
       if (compute_sets != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, compute_sets, nullptr);

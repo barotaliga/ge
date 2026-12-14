@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "gpu/native/vendor_upscaler.hpp"
 #include "gpu/native/vulkan_side.hpp"
 #include "gpu_support.hpp"
 #include "gpu_vulkan_side_shaders.hpp"
@@ -152,4 +153,29 @@ TEST(a_mesh_shader_draws_a_triangle_into_a_side_image) {
   };
   CHECK(at(1, 1)[0] == 0 && at(1, 1)[1] == 255 && at(1, 1)[2] == 0);      // inside: green
   CHECK(at(14, 14)[0] == 0 && at(14, 14)[1] == 0 && at(14, 14)[2] == 0);  // outside: the clear
+}
+
+// The vendors' upscalers linked into this program (DLSS with -DGE_DLSS=ON) are each opened on the
+// side device: named where they run, otherwise their reason given; with none linked, neither.
+TEST(the_vendors_upscalers_linked_in_are_opened_or_say_why) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = ge::gpu::VulkanSide::open(*d, &why);
+  if (!side) {
+    CHECK(!why.empty());
+    return;
+  }
+  const ge::gpu::NativeCaps& caps = side->caps();
+  for (const ge::gpu::VendorUpscalerVk* u : ge::gpu::vendor_upscalers()) {
+    const std::string name = u->name;
+    const bool runs = caps.vendor_upscalers.find(name) != std::string::npos;
+    const bool said = caps.vendor_why.find(name + ": ") != std::string::npos;
+    CHECK_MSG(runs != said,
+              name + ": runs '" + caps.vendor_upscalers + "', why '" + caps.vendor_why + "'");
+    // On a software driver (lavapipe) no vendor's upscaler runs.
+    if (d->report.software) CHECK_MSG(said, caps.vendor_why);
+  }
+  if (ge::gpu::vendor_upscalers().empty())
+    CHECK(caps.vendor_upscalers.empty() && caps.vendor_why.empty());
 }
