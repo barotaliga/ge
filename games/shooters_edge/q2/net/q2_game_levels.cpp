@@ -83,7 +83,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (!said.empty()) g->said.push_back(said.substr(0, said.size() - 1));
   g->root = c.root;
   g->folder = mod.empty() ? base : mod;
-  if (!cl::open_game_dir(c.root, g->folder, g->files, error, *q2)) return nullptr;
+  // The window's own server plays from the window's files and first map, its player on slot 0.
+  g->host = static_cast<cl::ListenHost*>(c.host);
+  if (g->host != nullptr && g->host->files != nullptr)
+    g->files = *g->host->files;
+  else if (!cl::open_game_dir(c.root, g->folder, g->files, error, *q2))
+    return nullptr;
   {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> cfg = cl::find_file(g->files, "default.cfg", store);
@@ -99,15 +104,23 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (const auto p = c.rules.find("sv_entpath"); p != c.rules.end()) g->ent_path = p->second;
   while (!g->ent_path.empty() && g->ent_path.back() == '/') g->ent_path.pop_back();
   std::filesystem::path library;
-  const bool native = !mod.empty() && sv::find_native_library(c.root, mod, base, library);
+  bool native = !mod.empty() && sv::find_native_library(c.root, mod, base, library);
+  if (g->host != nullptr && !g->host->native_library.empty()) {  // a mod's library the window found
+    library = g->host->native_library;
+    native = true;
+  }
   if (std::string line = cl::open_server_remix(g->remix, c.rules, "q2", c.root, g->folder, native);
       !line.empty())
     g->said.push_back(std::move(line));
   std::string remixed;  // classic remix's line for another game's map
-  g->map = cl::load_remixed_map(g->files, name, &g->remix, error, &remixed);
-  if (!g->map) return nullptr;
+  if (g->host != nullptr && g->host->map) {
+    g->map = g->host->map;  // read by the window, drawn as it is
+  } else {
+    g->map = cl::load_remixed_map(g->files, name, &g->remix, error, &remixed);
+    if (!g->map) return nullptr;
+    mend(*g, *g->map);
+  }
   if (!remixed.empty()) g->said.push_back(std::move(remixed));
-  mend(*g, *g->map);
   if (g->map->spec.brushes == nullptr) {
     error = "maps/" + name + ".bsp is not a map of Quake II's family; name one from " + c.root +
             "/" + base;
@@ -158,7 +171,10 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     line += value;
     g->rules.console(line);
   }
+  if (g->host != nullptr)  // the window's lines: the items' names, the arsenal, its settings
+    for (const std::string& line : g->host->lines) g->rules.console(line);
   if (!g->rules.start(g->map->spec, error)) return nullptr;
+  sync_host(*g);  // the window's player first, on slot 0
   g->bots.seed = c.seed;
   // Classic remix's `cr_bots`: another game's own bots play the bots as guests (bot_guest.hpp).
   std::string guest_said;
@@ -408,6 +424,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->signer = c.account_signer;
   g->base = base;
   g->logins_wanted = c.login.login > 0 || c.accounts != nullptr || c.account_link != nullptr;
+  host_bind(*g);
   return g.release();
 }
 
@@ -576,8 +593,18 @@ void change_level(Game& g) {
   g.cfg.wire.show.clear();
   const std::string asked = s.pending_map;
   std::string error;
-  std::unique_ptr<cl::LoadedMap> next = cl::load_remixed_map(g.files, asked, &g.remix, error);
-  if (next) mend(g, *next);
+  std::shared_ptr<cl::LoadedMap> next = std::move(g.supplied);
+  if (g.host != nullptr && !next && asked != g.map->name) {
+    // The window reads another map (as it reads every map it draws) and hands it back.
+    if (g.host_asked != asked) g.host->asked = asked;
+    g.host_asked = asked;
+    return;
+  }
+  g.host_asked.clear();
+  if (!next) {
+    next = cl::load_remixed_map(g.files, asked, &g.remix, error);
+    if (next) mend(g, *next);
+  }
   if (!g.mode.empty()) {  // gamemode: the three modes set together for the map that starts
     g.rules.console(std::string("deathmatch ") + (g.mode == "dm" ? "1" : "0"));
     g.rules.console(std::string("coop ") + (g.mode == "coop" ? "1" : "0"));
@@ -605,6 +632,10 @@ void change_level(Game& g) {
   } else {
     g.map = std::move(next);
   }
+  g.changes++;
+  g.host_seated = false;  // the window's player joins the next map's rules
+  sync_host(g);
+  host_bind(g);
   bots_enter(g);
   g.cfg.wire.map_checksum = sv::q2_map_checksum(g.map->file);
   sv::q2_sky(*g.map->spec.brushes, g.cfg.wire);

@@ -23,6 +23,7 @@
 #include "net/transport.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
@@ -246,6 +247,12 @@ void on_bindings(Remote& r, client::GameBindings& b) {
   b.moves = &q.maxfps;
 }
 
+// The window's listen server: Quake II's matches on Quake II's own server and protocol.
+void listen(client::ListenOptions& out) {
+  out = client::ListenOptions{};
+  out.game = &q2_game();
+}
+
 }  // namespace
 
 extern const NetModule q2_net_module;
@@ -291,6 +298,7 @@ const NetModule q2_net_module{
              .lan_last = kQ2LanLastPort,
              .master_port = kQ2MasterPort},
     .remote_bindings = &on_bindings,
+    .listen = {.options = &listen, .commands = nullptr},
 };
 
 }  // namespace shooters_edge::net
