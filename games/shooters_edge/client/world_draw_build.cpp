@@ -263,6 +263,23 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
 
 void WorldDrawDeleter::operator()(WorldDraw* w) const { delete w; }
 
+bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& files,
+                         const ModelLoad& models, std::string& error, const GameAdapter& game) {
+  if (f.built < kBuildSteps || f.pictured) return false;  // not made yet, or no models of its own
+  GE_ZONE("load.models");
+  ModelLoad load = models;
+  load.cache = f.models_cache;
+  const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)
+  ModelsRead read = read_models(files, palette, f.scene.map, load, game);
+  const bool in_load = d.loading;
+  if (!in_load) ge::gpu::begin_load(d);
+  create_models(d, f.pipelines, f.models, f.layout, std::move(read));
+  const bool ok = f.pipelines.finish(d);
+  if (!in_load) ge::gpu::end_load(d);
+  if (!ok) error = "the models' passes did not compile";
+  return ok;
+}
+
 void set_world_hdr(double sdr_white, double headroom) {
   g_hdr_white = sdr_white;
   g_hdr_room = headroom;
@@ -286,6 +303,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->h = std::max(1u, height);
   f->has_map = read->has_map;
   f->scene = std::move(read->scene);
+  f->models_cache = read->models_cache;
   f->fog = ge::brush::map_fog(f->scene.map);
   look::map_liquid_alphas(f->scene.map, f->liquid_alpha);
   f->sky = read->sky;
