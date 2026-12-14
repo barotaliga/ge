@@ -112,7 +112,7 @@ TEST(servers_page_orders_by_interest_and_escapes) {
   CHECK(at(h, "Quiet Duel") < at(h, "Bot Pit"));           // bots last among the live
   CHECK(at(h, "Empty servers") < at(h, "Empty Hall"));     // the empty ones after
   CHECK(at(h, "Bot Pit") < at(h, "Empty servers"));
-  CHECK(has(h, "test_game://join/") && has(h, "test_game://spectate/"));
+  CHECK(has(h, "test-game://join/") && has(h, "test-game://spectate/"));
   CHECK(has(h, "href=\"/watch/sim:20:28000/3\">Watch</a>"));  // the Watch page
   CHECK(has(h, "2:05"));                                      // the time left
   CHECK(has(h, "<b>4</b> servers") && has(h, "<b>10</b> playing") && has(h, "<b>1</b> broadcast<"));

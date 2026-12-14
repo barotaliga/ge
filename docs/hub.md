@@ -273,6 +273,7 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 | Its games | One viewer plays either classic game's recordings: the format is read off the demo's bytes (Shooter's Edge's `client/demo.hpp`), and the world is drawn with that game's palette and models. Quake II's demo pack's own recording plays from a 9.7 MB content pack |
 | Its controls | Seek, speed, pause, whom to follow and free camera, through the transport the native replay player already has (`engine/replay`); clip links (`?t=from-to:who`) |
 | The page glue | The few lines of script a page needs to start the viewer, hand it the stream's address and wire the buttons: platform glue, kept as small as the platform allows, as Apple's and Android's app shells are |
+| A secure page | A browser gives WebGPU only to a SECURE page: https, or `localhost` on the hub's own machine. Plain http on any other host, `0.0.0.0` with it, has no WebGPU, so the page checks `isSecureContext` and `navigator.gpu` before it fetches the viewer and says which page to open instead. A hub bound to every address prints `http://localhost:<port>/`, and a request whose Host is `0.0.0.0` (or `[::]`) is redirected there (307, `local_host` in `engine/hub/http.hpp`). A hub read across a network needs the operator's https proxy (§ Hosting it) for its pictures |
 | Content rights | A hub serves only content its operator may share. For Quake that is the free pack and the operator's own; a level whose content the hub may not serve is shown in the installed game instead |
 
 ANOTHER RELAY'S BROADCAST (M102, `engine/hub/relays.hpp`). A server the hub reads by the game's
@@ -540,10 +541,10 @@ Next: Fall Line's live races on its hub, once it has a dedicated server (M17k).
   `--keep-days` prune the oldest untagged demos. `/v1/demos` searches by player (any part, any
   case), mode, map, team, tag, server and age, newest first, 15 a page, with the scores left out;
   `/v1/demos/{sha256}` is one demo's summary with them; `/d/abc/{sha256}.ged` is the file, cached a
-  year. `/demos` is the page: a search form, Play (`<id>://demo/<sha256>`) and Download, the
+  year. `/demos` is the page: a search form, Play (`<scheme>://demo/<sha256>`) and Download, the
   scores folded until asked. Pulling demos from TV nodes waits for the TV node (M57b).
 
-- **M56e**: the buttons open the game. `link.hpp` reads and writes the links (`<id>://join/`,
+- **M56e**: the buttons open the game. `link.hpp` reads and writes the links (`<scheme>://join/`,
   `spectate/`, `tv/<node>/<stream>`, `demo/<sha256>?hub=<host>`, the hub named from the request's
   Host header), fetches a demo by its hash over HTTP and plans the scheme's registration per
   system. The game CLI's `link register` and `link open` (docs/gamecli.md § A hub's links) carry

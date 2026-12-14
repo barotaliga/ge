@@ -139,7 +139,7 @@ TEST(register_shows_its_plan) {
   ge::core::FlatJson j;
   std::string error;
   CHECK(ge::core::read_flat(out, j, error, true));
-  CHECK(j["result.scheme"].text == "shooters_edge");
+  CHECK(j["result.scheme"].text == "shooters-edge");  // a scheme a browser opens
   CHECK(!j["result.handler"].text.empty() && j.count("result.commands.0") == 1);
   ge::test::clear_dir(root);
 }

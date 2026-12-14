@@ -61,11 +61,36 @@ bool link_host(std::string_view text) {
   return digits(text.substr(colon + 1), 65535, port) && port > 0;
 }
 
-bool parse_link(std::string_view url, std::string_view scheme, HubLink& out, std::string& error) {
+std::string link_scheme(std::string_view id) {
+  if (id.empty()) return "game";
+  std::string s;
+  for (const char c : id) {
+    const char low = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    const bool ok = (low >= 'a' && low <= 'z') || (low >= '0' && low <= '9') || low == '+' ||
+                    low == '-' || low == '.';
+    s += ok ? low : '-';
+  }
+  if (s.front() < 'a' || s.front() > 'z') s = "game-" + s;
+  return s;
+}
+
+bool parse_link(std::string_view url, std::string_view id, HubLink& out, std::string& error) {
   out = HubLink{};
-  const std::string head = std::string(scheme) + "://";
-  if (url.size() < head.size() || url.substr(0, head.size()) != head) {
-    error = "'" + std::string(url.substr(0, 64)) + "' is not a " + std::string(scheme) + ":// link";
+  const std::string scheme = link_scheme(id);
+  // The scheme as the browser hands it on (any case), or the id as typed by hand.
+  auto starts = [&](const std::string& head) {
+    if (url.size() < head.size()) return false;
+    for (size_t i = 0; i < head.size(); i++) {
+      char c = url[i];
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+      if (c != head[i]) return false;
+    }
+    return true;
+  };
+  std::string head = scheme + "://";
+  if (!starts(head)) head = std::string(id) + "://";
+  if (!starts(head)) {
+    error = "'" + std::string(url.substr(0, 64)) + "' is not a " + scheme + ":// link";
     return false;
   }
   std::string_view rest = url.substr(head.size());
@@ -92,7 +117,7 @@ bool parse_link(std::string_view url, std::string_view scheme, HubLink& out, std
     uint64_t stream = 0;
     if (s == std::string_view::npos || !link_host(what.substr(0, s)) ||
         !digits(what.substr(s + 1), 0xffffffffu, stream)) {
-      error = "a tv link is " + std::string(scheme) + "://tv/<host:port>/<stream>";
+      error = "a tv link is " + scheme + "://tv/<host:port>/<stream>";
       return false;
     }
     out.kind = LinkKind::tv;
@@ -125,8 +150,8 @@ bool parse_link(std::string_view url, std::string_view scheme, HubLink& out, std
   return false;
 }
 
-std::string link_url(std::string_view scheme, const HubLink& link) {
-  std::string u = std::string(scheme) + "://";
+std::string link_url(std::string_view id, const HubLink& link) {
+  std::string u = link_scheme(id) + "://";
   switch (link.kind) {
     case LinkKind::join:
       return u + "join/" + link.address;
@@ -231,10 +256,10 @@ LinkOs this_os() {
 #endif
 }
 
-LinkPlan link_plan(std::string_view scheme, std::string_view title, std::string_view cli_path,
+LinkPlan link_plan(std::string_view id, std::string_view title, std::string_view cli_path,
                    LinkOs os, std::string_view home) {
   LinkPlan p;
-  const std::string s(scheme), t(title), cli(cli_path), h(home);
+  const std::string s = link_scheme(id), t(title), cli(cli_path), h(home);
   switch (os) {
     case LinkOs::linux_desktop: {
       const std::string apps = h + "/.local/share/applications";

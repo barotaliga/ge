@@ -48,8 +48,8 @@ std::string home_dir() {
 }  // namespace
 
 int cmd_link_open(Ctx& ctx) {
-  const std::string usage =
-      std::string(ctx.spec.cli) + " link open " + ctx.spec.game + "://join/192.168.1.20:27500";
+  const std::string usage = std::string(ctx.spec.cli) + " link open " +
+                            hub::link_scheme(ctx.spec.game) + "://join/192.168.1.20:27500";
   if (ctx.words.size() != 1) return refuse(ctx, 2, "link open takes one link", usage);
   hub::HubLink link;
   std::string error;
@@ -143,14 +143,14 @@ int cmd_link_register(Ctx& ctx) {
     commands.push_back(line);
     text += "run " + line + "\n";
   }
-  const std::string result = json_obj({{"scheme", json_str(ctx.spec.game)},
+  const std::string result = json_obj({{"scheme", json_str(hub::link_scheme(ctx.spec.game))},
                                        {"handler", json_str(plan.handler)},
                                        {"files", json_strs(files)},
                                        {"commands", json_strs(commands)}});
   if (ctx.has("dry-run")) {
-    return answer(
-        ctx, result, text,
-        "would register " + std::string(ctx.spec.game) + ":// links (--dry-run: nothing changed)");
+    return answer(ctx, result, text,
+                  "would register " + hub::link_scheme(ctx.spec.game) +
+                      ":// links (--dry-run: nothing changed)");
   }
   for (const hub::LinkFile& f : plan.files) {
     std::error_code ec;
@@ -177,7 +177,7 @@ int cmd_link_register(Ctx& ctx) {
     }
   }
   return answer(ctx, result, text + "registered: " + plan.handler + "\n",
-                std::string(ctx.spec.game) + ":// links now open in the game", "");
+                hub::link_scheme(ctx.spec.game) + ":// links now open in the game", "");
 }
 
 }  // namespace ge::gamecli

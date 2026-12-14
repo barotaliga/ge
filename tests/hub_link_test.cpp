@@ -80,6 +80,27 @@ TEST(anything_else_is_refused) {
         !link_host("a:b") && !link_host(".x"));
 }
 
+// An id with '_' is not a URL scheme: a browser reads `shooters_edge://...` as a path under the
+// hub's own site, so the links are written in `link_scheme`'s spelling and read in both.
+TEST(the_scheme_is_one_a_browser_opens) {
+  CHECK(link_scheme("shooters_edge") == "shooters-edge");
+  CHECK(link_scheme("fall_line") == "fall-line");
+  CHECK(link_scheme("se") == "se" && link_scheme("") == "game");
+  CHECK(link_scheme("Q2") == "q2" && link_scheme("2x") == "game-2x" && link_scheme("a b") == "a-b");
+  HubLink l;
+  std::string err;
+  l.kind = LinkKind::spectate;
+  l.address = "15.220.152.43:28501";
+  CHECK(link_url("shooters_edge", l) == "shooters-edge://spectate/15.220.152.43:28501");
+  CHECK(parse_link("shooters-edge://spectate/15.220.152.43:28501", "shooters_edge", l, err));
+  CHECK(parse_link("Shooters-Edge://join/10.0.0.5", "shooters_edge", l, err));  // any case
+  CHECK(parse_link("shooters_edge://join/10.0.0.5", "shooters_edge", l, err));  // typed by hand
+  CHECK(l.kind == LinkKind::join && l.address == "10.0.0.5");
+  const LinkPlan mac =
+      link_plan("shooters_edge", "Shooter's Edge", "/x/secli", LinkOs::macos, "/h");
+  CHECK(has(mac.commands[1][4], "\"CFBundleURLSchemes\":[\"shooters-edge\"]"));
+}
+
 TEST(plans_per_system) {
   const LinkPlan linux_plan =
       link_plan("se", "Shooter's Edge", "/opt/se/se_cli", LinkOs::linux_desktop, "/home/ann");

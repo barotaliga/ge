@@ -52,8 +52,22 @@ TEST(http_writes_responses_and_events) {
   const std::string gz = http_response(a, false);
   CHECK(gz.find("Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n") != std::string::npos);
   CHECK(http_error(404, "x", "y").rfind("HTTP/1.1 404 Not Found", 0) == 0);
+  const std::string moved = http_redirect("http://localhost:28080/demos");
+  CHECK(moved.rfind("HTTP/1.1 307 Temporary Redirect\r\n", 0) == 0);
+  CHECK(moved.find("Location: http://localhost:28080/demos\r\n") != std::string::npos);
   CHECK(sse_event("status", "{}", 3) == "id: 3\nevent: status\ndata: {}\n\n");
   CHECK(sse_event("m", "a\nb", 1) == "id: 1\nevent: m\ndata: a\ndata: b\n\n");
+}
+
+// A hub bound to every address is opened at 0.0.0.0, which a browser does not count as a secure
+// page (no WebGPU, so no picture): such a request is sent to localhost, the same machine.
+TEST(http_sends_the_any_address_to_localhost) {
+  CHECK(local_host("0.0.0.0:28080") == "localhost:28080");
+  CHECK(local_host("0.0.0.0") == "localhost");
+  CHECK(local_host("[::]:28080") == "localhost:28080");
+  CHECK(local_host("localhost:28080").empty() && local_host("127.0.0.1:28080").empty());
+  CHECK(local_host("192.168.1.20:28080").empty() && local_host("hub.example").empty());
+  CHECK(local_host("0.0.0.0.example").empty() && local_host("").empty());
 }
 
 TEST(hub_reads_its_flags) {

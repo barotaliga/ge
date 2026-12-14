@@ -262,7 +262,7 @@ TEST(demos_page_lists_and_folds_the_scores) {
   CHECK(page.code == 200 && page.type == "text/html");
   CHECK(has(page.body, "&lt;b&gt;Vale&lt;/b&gt;") && !has(page.body, "<b>Vale"));
   CHECK(has(page.body, "<details><summary>scores</summary>"));
-  CHECK(has(page.body, "test_game://demo/" + a.rows[0].sha + "?hub=hub.example:28080\""));
+  CHECK(has(page.body, "test-game://demo/" + a.rows[0].sha + "?hub=hub.example:28080\""));
   CHECK(has(page.body, "2026-11-12 02:20") && has(page.body, "20:00"));
   CHECK(has(hub_answer(p, spec, "/demos?player=nobody", 0, Site{&a, 0, "", "", false}).body,
             "No demo matches."));

@@ -44,6 +44,13 @@ namespace gn = ge::net;
 
 namespace {
 
+// The address a person opens the hub at: a hub bound to every address is `localhost` on this
+// machine, the host a browser counts as secure (http.hpp, local_host).
+std::string page_at(const std::string& bound) {
+  const std::string local = local_host(bound);
+  return local.empty() ? bound : local;
+}
+
 std::string join_words(const std::vector<std::string>& words) {
   std::string out;
   for (const std::string& w : words) out += (out.empty() ? "" : " ") + w;
@@ -268,7 +275,9 @@ std::string hub_help(const HubSpec& spec) {
          "- (hub_http 28080), the flags winning\n"
          "  --status=<s>              a status line this often (default 60)\n"
          "  --for=<s>                 stop after this long (default 0: run until killed)\n"
-         "Then open http://<ip>:<http>/ in a browser; GET /v1 lists the API's paths.\n";
+         "Then open http://<ip>:<http>/ in a browser (http://localhost:<http>/ on this machine: a "
+         "browser draws the game only on a secure page, https or localhost); GET /v1 lists the "
+         "API's paths.\n";
 }
 
 int hub_main(int argc, char** argv, const HubSpec& spec) {
@@ -608,7 +617,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   }
   std::printf("%s_hub: reading %zu master(s) and %zu of the game's own, serving http://%s/\n",
               spec.id.c_str(), pc.masters.size(), bc.masters.size() + bc.servers.size(),
-              gn::to_string(http_at).c_str());
+              page_at(gn::to_string(http_at)).c_str());
   std::fflush(stdout);
   int64_t next_line = static_cast<int64_t>(o.status_line_s * 1e6);
   std::unordered_set<std::string> packed;  // demos whose content pack is made or failed

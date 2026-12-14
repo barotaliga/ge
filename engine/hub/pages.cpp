@@ -200,7 +200,7 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
     h += "<p class=\"watchers\">" + std::to_string(c.spectators) + " spectating · " +
          std::to_string(c.viewers) + " watching</p>";
   }
-  const std::string scheme = spec.id.empty() ? "game" : spec.id;
+  const std::string scheme = link_scheme(spec.id);
   h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme + "://join/" + html_escape(addr) +
        "\">Join</a><a class=\"btn\" href=\"" + scheme + "://spectate/" + html_escape(addr) +
        "\">Spectate</a>";
@@ -413,7 +413,7 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
         "<span>page " + std::to_string(page.page) + " of " + std::to_string(page.pages) + "</span>";
   }
   h += "</p>";
-  const std::string scheme = spec.id.empty() ? "game" : spec.id;
+  const std::string scheme = link_scheme(spec.id);
   const bool viewer = viewer_built(site, spec);
   h += "<table class=\"demos\"><tr><th>when</th><th>mode</th><th>" + html_escape(spec.map_word) +
        "</th><th>players</th><th>length</th><th></th></tr>";

@@ -109,7 +109,7 @@ constexpr Command kEngine[] = {
      "join 192.168.1.20:27500", "engine", cmd_join},
     {"link open", "<link>",
      "a hub's Join, Spectate, Watch or Play link opened in the game (a demo fetched first)",
-     "link open shooters_edge://join/192.168.1.20:27500", "engine", cmd_link_open},
+     "link open shooters-edge://join/192.168.1.20:27500", "engine", cmd_link_open},
     {"link register", "",
      "this game's links made to open in it: a hub's buttons then start the game",
      "link register --dry-run", "engine", cmd_link_register},
