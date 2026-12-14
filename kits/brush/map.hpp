@@ -139,7 +139,11 @@ struct Texture {
   // - `flowing`: its faces' picture slides along them (38: the flag 0x40).
   // - `clear`: its faces are drawn but let light through, so they cast no shadow (46: its shader's
   //   translucent contents: a flame, a beam, a flare, a banner, a grate, glass).
+  // - `portal`: its faces are a teleporter's glowing field, where the family's liquids do not say
+  //   it (46: the field's materials by name, `portal_field_name`, when ReadOptions::portal_fields
+  //   asks); 29 and 38 mark it as a liquid.
   bool sky = false;
+  bool portal = false;
   bool flowing = false;
   bool clear = false;
   Liquid liquid = Liquid::none;
@@ -152,6 +156,10 @@ struct Texture {
 // "slime", "water", "tele" in it (any case, in that order), else `other`.
 Liquid liquid_by_name(std::string_view name);
 const char* liquid_name(Liquid l);
+
+// Whether a 46 map's material is a teleporter's glowing field: the column of energy over a pad,
+// or the swirling disc of a doorway (not their rings, edges or frames).
+bool portal_field_name(std::string_view name);
 
 struct Lightmap {
   uint32_t width = 0, height = 0;

@@ -145,10 +145,10 @@ void ServerRun::log_check() {
   con.print(said);
 }
 
-int ServerRun::loop() {
+void ServerRun::loop_begin() {
   // The commands file (`--commands`, console/commands_file.hpp): its present lines are old.
   commands = console::commands_file_open(c.commands);
-  terminal = c.offline || !terminal_ours() ? nullptr : &terminal_lines();
+  terminal = hosted || c.offline || !terminal_ours() ? nullptr : &terminal_lines();
   // The editor over a raw terminal, its history read from the base game folder.
   history_file =
       (std::filesystem::path(c.root.empty() ? "." : c.root) / game.base_dir / ".syshistory")
@@ -157,7 +157,6 @@ int ServerRun::loop() {
   edit_at = g_host != nullptr ? &g_host->edit : &own_edit;
   TermEdit& edit = *edit_at;
   edit_on = terminal != nullptr && terminal->raw;
-  const auto reads_terminal = [] { return g_host == nullptr || g_host->terminal == g_index; };
   if (edit_on && (g_host == nullptr || !g_host->history_loaded)) {
     if (g_host != nullptr) g_host->history_loaded = true;
     term_history_load(edit, history_file, c.con_history);
@@ -165,195 +164,215 @@ int ServerRun::loop() {
     std::fputs(term_redraw(edit).c_str(), stdout);
     std::fflush(stdout);
   }
-  const auto poll_frames =
-      std::max<int64_t>(1, static_cast<int64_t>(core::num::round(0.25 / s.frame_s)));
+  poll_frames = std::max<int64_t>(1, static_cast<int64_t>(core::num::round(0.25 / s.frame_s)));
 
   char span[32] = "until stopped";
   if (c.seconds > 0) std::snprintf(span, sizeof span, "%g s", c.seconds);
   say(stdout, "%s, %s\n", server_banner(s).c_str(), span);
   std::fflush(stdout);
 
-  const double step = s.frame_s;
-  const auto frames = static_cast<int64_t>(core::num::round(c.seconds / step));
-  const auto status_frames = static_cast<int64_t>(core::num::round(c.status_every / step));
-  auto start =
-      std::chrono::steady_clock::now();  // the next frame's due: a step at the game's speed
-                                         // each frame, and the catch-up clamp (pace.hpp)
-  auto last_began = start;               // when the previous frame began, for a hitch
-  std::string map_seen;                  // the map sv_mapcmd last ran after
-  // The game's console lines since the last call, printed and logged.
+  frames = static_cast<int64_t>(core::num::round(c.seconds / s.frame_s));
+  status_frames = static_cast<int64_t>(core::num::round(c.status_every / s.frame_s));
+  // The next frame's due: a step at the game's speed each frame, and the catch-up clamp
+  // (pace.hpp).
+  start = std::chrono::steady_clock::now();
+  last_began = start;
   // The console log brought to its settings each frame (a change closes and opens it again).
   g_log_prefix = &c.con_logfile_prefix;
-  uint64_t created_seen = cfg.sets;
-  for (int64_t n = 0; c.seconds == 0 || n < frames; n++) {
-    log_check();
+  created_seen = cfg.sets;
+}
+
+std::chrono::steady_clock::time_point ServerRun::frame_due() const {
+  // Each frame one step of game time after the last, at the game's speed (`timescale`,
+  // loop/game_speed.hpp); at 1, start + n steps.
+  if (n == 0) return start;
+  return start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                     std::chrono::duration<double>(loop::wall_seconds(c.speed, s.frame_s)));
+}
+
+void ServerRun::pace(std::chrono::steady_clock::time_point began) {
+  start = frame_due();
+  // Late: a long gap since the last frame warns, and more than the catch-up's worth of missed
+  // frames is skipped rather than run back to back (pace.hpp).
+  const PaceCheck check =
+      pace_check(n == 0 ? 0.0 : std::chrono::duration<double>(began - last_began).count(),
+                 std::chrono::duration<double>(began - start).count());
+  last_began = began;
+  if (check.hitch_ms > 0) con.print(hitch_line(check.hitch_ms));
+  if (check.skip_s > 0) {
+    start += std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+        std::chrono::duration<double>(check.skip_s));
+  }
+}
+
+int ServerRun::loop() {
+  loop_begin();
+  for (;;) {
     if (c.realtime) {
-      // Each frame one step of game time after the last, waited for at the game's speed
-      // (`timescale`, loop/game_speed.hpp); at 1, start + n steps.
-      if (n > 0)
-        start += std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-            std::chrono::duration<double>(loop::wall_seconds(c.speed, step)));
-      const auto due = start;
-      host_sleep_until(due);
-      // Late: a long gap since the last frame warns, and more than the catch-up's worth of
-      // missed frames is skipped rather than run back to back (pace.hpp).
-      const auto began = std::chrono::steady_clock::now();
-      const PaceCheck pace =
-          pace_check(n == 0 ? 0.0 : std::chrono::duration<double>(began - last_began).count(),
-                     std::chrono::duration<double>(began - due).count());
-      last_began = began;
-      if (pace.hitch_ms > 0) con.print(hitch_line(pace.hitch_ms));
-      if (pace.skip_s > 0) {
-        start += std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-            std::chrono::duration<double>(pace.skip_s));
-      }
+      host_sleep_until(frame_due());
+      pace(std::chrono::steady_clock::now());
     }
-    // A created setting the console moved since the last frame, told to the game (sync_created).
-    if (cfg.sets != created_seen) {
-      created_seen = cfg.sets;
-      sync_created(con, c, game, s.state);
-    }
-    s.config.bots_rest = c.bots_rest;  // read each frame, as the console may change it
-    s.config.speed = c.speed;          // the status record's `timescale` (server_public_status)
-    if (const std::string said =
-            pov_sync(s, c.demo_pov, std::filesystem::path(c.root) / game.base_dir);
-        !said.empty())
-      con.print(said);
-    const bool was_resting = s.resting;
-    server_frame(s);
-    print_lines();
-    if (s.resting != was_resting)  // sv_bots_rest: only bots on, or a person back
-      con.print(s.resting ? "Only bots are left, so the match rests until a player joins."
-                          : "A player is on: the match goes on.");
-    router_now = s.now_us;  // sv_open_port: the home router asked to forward the game port
-    router_keep(router, c.offline || c.open_port == 0 ? 0 : static_cast<uint16_t>(c.port),
-                c.gateway, router_now);
-    for (const std::string& line : router.r.said) con.print(line);
-    router.r.said.clear();
-    // A recoverable error the game raised: its players dropped, or the process ended with it.
-    if (game.drop_error != nullptr && s.state != nullptr) {
-      std::string e = game.drop_error(s.state);
-      // The fourth in a row, each close behind the last, is fatal whatever sv_fatalerror says.
-      const bool storm =
-          !e.empty() &&
-          error_storm(storm_watch, std::chrono::duration_cast<std::chrono::microseconds>(
-                                       std::chrono::steady_clock::now().time_since_epoch())
-                                       .count());
-      if (storm) e += " (" + std::to_string(kStormErrors) + " errors in a row)";
-      if (!e.empty() && (c.fatal_errors != 0 || storm)) {
-        if (game.crash != nullptr) game.crash(s.state, "Server fatal crashed: " + e + "\n");
-        if (g_log.file != nullptr) {
-          std::fputs(("FATAL: " + e + "\n").c_str(), g_log.file);
-        }
-        edit_off();
-        const char* mark = c.console_prefix.starts_with("<?>") ? "<3>" : "";
-        say(stderr, "%s********************\n%sFATAL: %s\n%s********************\n", mark, mark,
-            e.c_str(), mark);
-        tv_off();
-        server_close(s);
-        close_all();
-        return 1;
+    if (const int code = frame(); code != -1) return code == -2 ? loop_end() : code;
+  }
+}
+
+int ServerRun::frame() {
+  if (c.seconds != 0 && n >= frames) return -2;
+  TermEdit& edit = *edit_at;
+  const auto reads_terminal = [] { return g_host == nullptr || g_host->terminal == g_index; };
+  log_check();
+  // A created setting the console moved since the last frame, told to the game (sync_created).
+  if (cfg.sets != created_seen) {
+    created_seen = cfg.sets;
+    sync_created(con, c, game, s.state);
+  }
+  s.config.bots_rest = c.bots_rest;  // read each frame, as the console may change it
+  s.config.speed = c.speed;          // the status record's `timescale` (server_public_status)
+  if (const std::string said =
+          pov_sync(s, c.demo_pov, std::filesystem::path(c.root) / game.base_dir);
+      !said.empty())
+    con.print(said);
+  const bool was_resting = s.resting;
+  server_frame(s);
+  print_lines();
+  if (s.resting != was_resting)  // sv_bots_rest: only bots on, or a person back
+    con.print(s.resting ? "Only bots are left, so the match rests until a player joins."
+                        : "A player is on: the match goes on.");
+  router_now = s.now_us;  // sv_open_port: the home router asked to forward the game port
+  router_keep(router, c.offline || c.open_port == 0 ? 0 : static_cast<uint16_t>(c.port), c.gateway,
+              router_now);
+  for (const std::string& line : router.r.said) con.print(line);
+  router.r.said.clear();
+  // A recoverable error the game raised: its players dropped, or the process ended with it.
+  if (game.drop_error != nullptr && s.state != nullptr) {
+    std::string e = game.drop_error(s.state);
+    // The fourth in a row, each close behind the last, is fatal whatever sv_fatalerror says.
+    const bool storm =
+        !e.empty() &&
+        error_storm(storm_watch, std::chrono::duration_cast<std::chrono::microseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count());
+    if (storm) e += " (" + std::to_string(kStormErrors) + " errors in a row)";
+    if (!e.empty() && (c.fatal_errors != 0 || storm)) {
+      if (game.crash != nullptr) game.crash(s.state, "Server fatal crashed: " + e + "\n");
+      if (g_log.file != nullptr) {
+        std::fputs(("FATAL: " + e + "\n").c_str(), g_log.file);
       }
-      if (!e.empty()) {
-        con.print("********************\nERROR: " + e + "\n********************");
-        if (game.crash != nullptr) game.crash(s.state, "Server crashed: " + e + "\n");
-        std::fflush(stdout);
-      }
+      edit_off();
+      const char* mark = c.console_prefix.starts_with("<?>") ? "<3>" : "";
+      say(stderr, "%s********************\n%sFATAL: %s\n%s********************\n", mark, mark,
+          e.c_str(), mark);
+      tv_off();
+      server_close(s);
+      close_all();
+      return 1;
     }
-    // At each map change, seen within a quarter of a second: the seats an `sv_maxclients` waiting
-    // asks for, then sv_mapcmd.
-    if (n % poll_frames == 0 && server_map_loaded(s, map_seen)) {
-      if (const std::string seats = server_seats_at_map(s, con.cvars()); !seats.empty())
-        con.print(seats);
-      if (!c.mapcmd.empty()) con.execute(c.mapcmd);
-      std::fflush(stdout);
-    }
-    if (edit_on && reads_terminal()) {  // every key as it comes, each finished line run
-      const std::string keys = terminal_typed(*terminal);
-      std::string shown;
-      std::vector<std::string> done;
-      edit.mode = c.con_tab_mode;
-      edit.threshold = std::max(c.con_tab_threshold, 1);
-      for (const char k : keys) term_feed(edit, con, k, shown, done);
-      if (!shown.empty()) {
-        std::fputs(shown.c_str(), stdout);
-        std::fflush(stdout);
-      }
-      for (const std::string& line : done) {
-        // A host's typed line goes to the server it names (`@PORT`, host_route).
-        const std::string here = g_host != nullptr ? host_route(*g_host, con, line) : line;
-        if (!here.empty()) con.execute(here);
-        std::fflush(stdout);
-      }
-    }
-    if ((!commands.path.empty() || (terminal != nullptr && !edit_on) || g_host != nullptr) &&
-        n % poll_frames == 0) {
-      std::string lines = console::commands_added(commands);
-      if (g_host != nullptr) lines = host_mine(*g_host, lines);
-      if (terminal != nullptr && !edit_on && reads_terminal()) {
-        const std::string typed = terminal_typed(*terminal);
-        if (g_host == nullptr) {
-          lines += typed;
-        } else {
-          size_t at = 0;
-          while (at < typed.size()) {
-            size_t end = typed.find('\n', at);
-            if (end == std::string::npos) end = typed.size();
-            const std::string here = host_route(*g_host, con, typed.substr(at, end - at));
-            if (!here.empty()) lines += here + "\n";
-            at = end + 1;
-          }
-        }
-      }
-      if (g_host != nullptr) {  // what the terminal's server routed here
-        for (const std::string& line : g_host->inbox[g_index]) lines += line + "\n";
-        g_host->inbox[g_index].clear();
-      }
-      if (!lines.empty()) {
-        con.execute(lines);
-        std::fflush(stdout);
-      }
-      if (switch_asked && !switch_mods()) {
-        edit_off();
-        tv_off();
-        server_close(s);
-        close_all();
-        return 1;
-      }
-    }
-    if (rec.open) {
-      record_frame(rec, s);
-      rec_write();
-    }
-    hand_record_frame(hand, s);
-    if (!hand.path.empty() && demo_full(demo_folder(s.config), hand.rec.bytes.size())) {
-      std::string said;  // sv_demo_maxsize: the operator's recording ends there too
-      hand_end(said);
-      say(stdout, "serverrecord: passed sv_demo_maxsize; %s\n", said.c_str());
-    }
-    if (!c.offline) gn::rates_step(rates, static_cast<double>(s.now_us) / 1e6, sock, 0, 3);
-    match_frame();
-    demo_master_set(demo_master, c.demo_master, game_dir, master_lines);
-    demo_master_take(demo_master, game.recording_done, s.state, master_lines);
-    demo_master_update(demo_master, static_cast<double>(wall_unix_us()) / 1e6,
-                       wall_unix_us() / 1000000, master_lines);
-    master_say();
-    if (quit_asked) {
-      if (game.quit != nullptr && s.state != nullptr) game.quit(s.state, quit_reason, quit_restart);
-      print_lines();  // what the game said as it ended
-      break;
-    }
-    server_accounts_update(accounts, wall_unix_us());
-    server_accounts_reports(accounts, s, wall_unix_us());
-    if (status_frames > 0 && (n + 1) % status_frames == 0) {
-      const std::string watching = server_tv_status(tv);
-      say(stdout, "%s%s%s\n", server_status(s).c_str(), watching.empty() ? "" : " ",
-          watching.c_str());
+    if (!e.empty()) {
+      con.print("********************\nERROR: " + e + "\n********************");
+      if (game.crash != nullptr) game.crash(s.state, "Server crashed: " + e + "\n");
       std::fflush(stdout);
     }
   }
+  // At each map change, seen within a quarter of a second: the seats an `sv_maxclients` waiting
+  // asks for, then sv_mapcmd.
+  if (n % poll_frames == 0 && server_map_loaded(s, map_seen)) {
+    if (const std::string seats = server_seats_at_map(s, con.cvars()); !seats.empty())
+      con.print(seats);
+    if (!c.mapcmd.empty()) con.execute(c.mapcmd);
+    std::fflush(stdout);
+  }
+  if (edit_on && reads_terminal()) {  // every key as it comes, each finished line run
+    const std::string keys = terminal_typed(*terminal);
+    std::string shown;
+    std::vector<std::string> done;
+    edit.mode = c.con_tab_mode;
+    edit.threshold = std::max(c.con_tab_threshold, 1);
+    for (const char k : keys) term_feed(edit, con, k, shown, done);
+    if (!shown.empty()) {
+      std::fputs(shown.c_str(), stdout);
+      std::fflush(stdout);
+    }
+    for (const std::string& line : done) {
+      // A host's typed line goes to the server it names (`@PORT`, host_route).
+      const std::string here = g_host != nullptr ? host_route(*g_host, con, line) : line;
+      if (!here.empty()) con.execute(here);
+      std::fflush(stdout);
+    }
+  }
+  if ((hosted || !commands.path.empty() || (terminal != nullptr && !edit_on) ||
+       g_host != nullptr) &&
+      n % poll_frames == 0) {
+    std::string lines = console::commands_added(commands);
+    if (g_host != nullptr) lines = host_mine(*g_host, lines);
+    if (terminal != nullptr && !edit_on && reads_terminal()) {
+      const std::string typed = terminal_typed(*terminal);
+      if (g_host == nullptr) {
+        lines += typed;
+      } else {
+        size_t at = 0;
+        while (at < typed.size()) {
+          size_t end = typed.find('\n', at);
+          if (end == std::string::npos) end = typed.size();
+          const std::string here = host_route(*g_host, con, typed.substr(at, end - at));
+          if (!here.empty()) lines += here + "\n";
+          at = end + 1;
+        }
+      }
+    }
+    if (g_host != nullptr) {  // what the terminal's server routed here
+      for (const std::string& line : g_host->inbox[g_index]) lines += line + "\n";
+      g_host->inbox[g_index].clear();
+    }
+    if (!lines.empty()) {
+      con.execute(lines);
+      std::fflush(stdout);
+    }
+    if (switch_asked && !switch_mods()) {
+      edit_off();
+      tv_off();
+      server_close(s);
+      close_all();
+      return 1;
+    }
+  }
+  if (rec.open) {
+    record_frame(rec, s);
+    rec_write();
+  }
+  hand_record_frame(hand, s);
+  if (!hand.path.empty() && demo_full(demo_folder(s.config), hand.rec.bytes.size())) {
+    std::string said;  // sv_demo_maxsize: the operator's recording ends there too
+    hand_end(said);
+    say(stdout, "serverrecord: passed sv_demo_maxsize; %s\n", said.c_str());
+  }
+  if (!c.offline) gn::rates_step(rates, static_cast<double>(s.now_us) / 1e6, sock, 0, 3);
+  match_frame();
+  demo_master_set(demo_master, c.demo_master, game_dir, master_lines);
+  demo_master_take(demo_master, game.recording_done, s.state, master_lines);
+  demo_master_update(demo_master, static_cast<double>(wall_unix_us()) / 1e6,
+                     wall_unix_us() / 1000000, master_lines);
+  master_say();
+  if (quit_asked) {
+    if (game.quit != nullptr && s.state != nullptr) game.quit(s.state, quit_reason, quit_restart);
+    print_lines();  // what the game said as it ended
+    return -2;
+  }
+  server_accounts_update(accounts, wall_unix_us());
+  server_accounts_reports(accounts, s, wall_unix_us());
+  if (status_frames > 0 && (n + 1) % status_frames == 0) {
+    const std::string watching = server_tv_status(tv);
+    say(stdout, "%s%s%s\n", server_status(s).c_str(), watching.empty() ? "" : " ",
+        watching.c_str());
+    std::fflush(stdout);
+  }
+  n++;
+  return -1;
+}
+
+int ServerRun::loop_end() {
   const double wall =
       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double step = s.frame_s;
   say(stdout, "done: %lld frames, server time %.3f s, wall %.2f s, digest %016llx\n",
       static_cast<long long>(s.frame), server_time(s), wall,
       static_cast<unsigned long long>(server_digest(s)));
