@@ -19,7 +19,8 @@
 // Run: `make lab LAB=se-q3-deaths ARGS="--basedir=<folder> --map=q3dm1 --figure=sarge"`.
 //
 // ge:summary Lab: a Quake III player killed by a rocket, the dying animation beside the limp body
-// ge:keywords se-q3-deaths ragdoll v_ragdoll limp-body death quake3 figure rocket gif side-view r_gore
+// ge:keywords se-q3-deaths ragdoll v_ragdoll limp-body death quake3 figure rocket gif side-view
+// ge:keywords r_gore
 // ge:skill shooter labs assets
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #include <algorithm>

@@ -3,7 +3,8 @@
 //
 // ge:summary Quake III's scene as the classic picture's meshes and lights: the frame, the limp
 // ge:summary bodies
-// ge:keywords q3 q3-things make_q3_things ragdoll begin-limp item-clock barrel-spin r_gore begin-gore
+// ge:keywords q3 q3-things make_q3_things ragdoll begin-limp item-clock barrel-spin
+// ge:keywords r_gore begin-gore
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things.hpp"
