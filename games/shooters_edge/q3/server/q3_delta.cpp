@@ -23,7 +23,8 @@ namespace {
 constexpr int kSmallFloatBits = 13;
 constexpr int kSmallFloatBias = 1 << (kSmallFloatBits - 1);
 
-#define Q3_ENTITY(field, bits) {#field, uint16_t(offsetof(Q3EntityState, field) / 4), bits}
+#define Q3_ENTITY(field, bits) \
+  { #field, uint16_t(offsetof(Q3EntityState, field) / 4), bits }
 constexpr Q3Field kEntityFields[] = {
     Q3_ENTITY(pos.time, 32),
     Q3_ENTITY(pos.base[0], 0),
@@ -81,7 +82,8 @@ constexpr Q3Field kEntityFields[] = {
 // Every word of the record but its number is a field.
 static_assert(std::size(kEntityFields) + 1 == sizeof(Q3EntityState) / 4);
 
-#define Q3_PLAYER(field, bits) {#field, uint16_t(offsetof(Q3PlayerState, field) / 4), bits}
+#define Q3_PLAYER(field, bits) \
+  { #field, uint16_t(offsetof(Q3PlayerState, field) / 4), bits }
 constexpr Q3Field kPlayerFields[] = {
     Q3_PLAYER(command_time, 32),
     Q3_PLAYER(origin[0], 0),
