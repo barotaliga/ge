@@ -89,7 +89,7 @@ struct Kill {
 };
 struct Flight {
   int demo = 0;
-  cl::DemoFlight f;
+  ge::shooter::Flight f;
 };
 
 using Cube = std::array<int32_t, 3>;
@@ -341,7 +341,7 @@ void run(gl::Lab& lab) {
     unmatched += scan.unmatched;
     for (const cl::DemoKill& k : scan.kills)
       if (k.killer >= 0 && k.killer != k.victim) kills.push_back({at, k});
-    for (const cl::DemoFlight& f : scan.flights) flights.push_back({at, f});
+    for (const ge::shooter::Flight& f : scan.flights) flights.push_back({at, f});
   }
   if (other_map > 0)
     lab.note(std::to_string(other_map) + " demos were of another map than " + m.name + ", skipped");
