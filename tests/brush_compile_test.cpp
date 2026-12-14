@@ -89,6 +89,25 @@ TEST(compile_room_reads) {
   CHECK(rep.faces_without_side == 0);
 }
 
+TEST(a_warped_texture_named_for_no_liquid_takes_its_pools_contents) {
+  // `*04mwat2` says "water" nowhere in its name: the water leaf that sees its faces tells.
+  mc::Source src = room();
+  src.entities[0].brushes.push_back(mc::box_brush({0, 160, 0}, {64, 224, 32}, "*04mwat2"));
+  std::vector<uint8_t> bytes;
+  mc::CompileReport rep;
+  std::string err;
+  CHECK_MSG(mc::compile_map(src, {}, &bytes, &rep, &err), "compile failed: " + err);
+  br::Map m;
+  CHECK_MSG(br::read_bsp(bytes, &m, &err), "read failed: " + err);
+  int named = 0;
+  for (const br::Texture& t : m.textures) {
+    if (t.name != "*04mwat2") continue;
+    ++named;
+    CHECK_MSG(t.liquid == br::Liquid::water, "liquid " + std::string(br::liquid_name(t.liquid)));
+  }
+  CHECK(named == 1);
+}
+
 TEST(compile_v38_keeps_brushes_a_box_sweeps_against) {
   mc::Source src = room();
   // A clip brush across the room's middle, and a pool of water in a corner.

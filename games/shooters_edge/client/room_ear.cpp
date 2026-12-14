@@ -54,8 +54,9 @@ ge::audio::RayHit bsp_ray(const ge::brush::Map& map, const double from[3], const
       const double q[3] = {from[0] + dir[0] * mid, from[1] + dir[1] * mid, from[2] + dir[2] * mid};
       (stops(cell_m(map, q)) ? hi : lo) = mid;
     }
-    // The 38 family's sky is a wall's face: the march says whether this wall was entered by one.
-    if (map.family == ge::brush::Family::v38) {
+    // The 38 and 46 families' sky is a wall's face: the march says whether this wall was entered
+    // by one.
+    if (map.family == ge::brush::Family::v38 || map.family == ge::brush::Family::v46) {
       const double u = 1 / ge::brush::kUnitM;
       const double at[3] = {from[0] * u, from[2] * u, from[1] * u};
       const double way[3] = {dir[0], dir[2], dir[1]};

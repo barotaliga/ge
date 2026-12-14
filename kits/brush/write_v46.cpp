@@ -89,8 +89,9 @@ bool write_v46(const Fixture& fx, const Compiled& c, Out* out, std::string* err)
   const bool vault = fx.vault_room >= 0 && size_t(fx.vault_room) < fx.rooms.size();
   if (vault) names.emplace_back("vault");
   for (const std::string& name : names) {
+    // The surface flags from the name as the fixture spells it: `sky...` the sky.
     shaders.name("textures/fixture/" + name, 64);
-    shaders.i32(0);
+    shaders.i32(name.rfind("sky", 0) == 0 ? 0x4 : 0);
     shaders.i32(1);
   }
 

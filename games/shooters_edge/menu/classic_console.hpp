@@ -15,6 +15,7 @@
 namespace shooters_edge::menu {
 
 using ge::classic::ClassicConsole;
+using ge::classic::draw_game_centre;
 using ge::classic::draw_game_console;
 
 // The console's look from `art` (which must outlive `out`: the background is a view into it).
