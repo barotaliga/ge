@@ -152,6 +152,7 @@ FrameEnd main_frame(MainRun& r) {
   auto& frame_start_ns = r.frame_start_ns;
   auto& game_t = r.game_t;
   auto& gate = r.gate;
+  auto& vendor = r.vendor;
   auto& idle = r.idle;
   auto& last = r.last;
   auto& latency_applied = r.latency_applied;
@@ -254,6 +255,7 @@ FrameEnd main_frame(MainRun& r) {
     if (pacing.in_force().vsync != vsync_applied || pacing.in_force().latency != latency_applied)
       configure_surface();
     const double gpu_s = gate.wait(*device, latency_applied);
+    vendor.before_input(latency_applied == 1);  // the driver starts the frame just in time
     frame_start_ns = ge::platform::pace(*window, pacing, gpu_s);
   }
   queue.clear();

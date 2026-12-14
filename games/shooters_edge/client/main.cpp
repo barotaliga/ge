@@ -76,6 +76,7 @@
 #include "gpu/frame_gate.hpp"
 #include "gpu/surface.hpp"
 #include "gpu/target.hpp"
+#include "gpu/vendor_latency.hpp"
 #include "hud/spinner.hpp"
 #include "input/names.hpp"
 #include "input/state.hpp"
@@ -473,6 +474,14 @@ int run_main(int argc, char** argv) {
       args.width > 0 ? static_cast<float>(w) / static_cast<float>(args.width) : 1;
   // The frames the GPU may queue (vid_framelatency): waited on before each frame reads its input.
   ge::gpu::FrameGate gate;
+  // The GPU vendor's low-latency mode (Anti-Lag 2 or Reflex), asked just before each frame's
+  // input while one frame is in flight (vid_framelatency 1, or vid_lowlatency); else the gate's
+  // wait alone.
+  ge::gpu::VendorLatency vendor;
+  if (std::string why; vendor.open(*device, &why))
+    out::info(std::string("shooters_edge: the GPU's low-latency mode is ") + vendor.name());
+  else
+    out::info("shooters_edge: no GPU vendor low-latency mode (" + why + ")");
   bool vsync_applied = pacing.in_force().vsync;
   int32_t latency_applied = pacing.in_force().latency;
   surface.configure(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h), vsync_applied);
@@ -786,6 +795,7 @@ int run_main(int argc, char** argv) {
                     .frame_start_ns = frame_start_ns,
                     .game_t = game_t,
                     .gate = gate,
+                    .vendor = vendor,
                     .idle = idle,
                     .last = last,
                     .latency_applied = latency_applied,
