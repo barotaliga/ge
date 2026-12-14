@@ -23,10 +23,17 @@
 #include <cstdint>
 #include <vector>
 
+#include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/q3/client/q3_gibs.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 
 namespace shooters_edge::client {
+
+// The hardest blow `scene`'s fresh effects show on the body at `at` (map units), as a limp body's
+// blow at `t` (world m): a blast's heart, a round's hit, a rail's point nearest it (a beam's:
+// r_gore slices along it); its damage the raw damage. None seen: a rail's worth straight up at
+// `at`.
+LimpBlow q3_burst_blow(const Q3Scene& scene, const ge::shooter::Vec3f& at, double t);
 
 // The pieces of the body `burst` (a gibs effect) names, thrown at `now_ms` by the hardest blow
 // `scene`'s fresh effects show near it; `seed` picks the rest.

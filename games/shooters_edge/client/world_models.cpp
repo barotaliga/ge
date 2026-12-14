@@ -246,6 +246,13 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
     base += uint64_t(mm.vertex_count()) * mm.positions.size();
   }
   clear_ragdolls(m.ragdolls);
+  m.ragdolls.cap_model = ~0u;
+  m.ragdolls.cap_mesh = nullptr;
+  if (read.gore_caps < m.shapes.size()) {  // r_gore's caps: their frames are written as pieces move
+    m.ragdolls.cap_model = read.gore_caps;
+    m.ragdolls.cap_base = m.morph_base[read.gore_caps];
+    m.ragdolls.cap_mesh = &m.shapes[read.gore_caps];
+  }
   if (!frames.empty()) {
     m.has_sprites = gr::create_sprites(d, pipelines, m.sprites, frame, frames);
     if (!m.has_sprites)
@@ -579,6 +586,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (power.pulse && !power.shell) power_pulse(g.ambient, t);  // an item's glow
     if (p.holo_blue > 0) hologram_light(g, p.holo_blue);
     if (!p.shell_only) m.morph_draws.push_back(g);
+    if (ragdolls != nullptr && k.ragdoll != nullptr) note_ragdoll_look(m.ragdolls, p.entity, g);
     if (in_place.shadows > 0 && !p.shell_only) add_shadow(m, p, k, lit, in_place.shadows, !q2, g);
     if (power.shell) add_shell(m, p, power, g, t);
     if (p.holo_shell > 0) add_hologram_shell(m, p, g);
@@ -601,6 +609,9 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   }
   m.flash_tint = 0;
   if (in_place.flash_blend) add_glow_discs(m, view, dynamic, in_place.self);
+  // r_gore: the bodies torn from their own models, drawn whatever their entities do.
+  if (ragdolls != nullptr && m.has_morph)
+    step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws);
   if (m.has_morph) gr::prepare_morph(d, m.morph, m.morph_draws, view);
   if (m.has_sprites) gr::prepare_sprites(d, m.sprites, m.sprite_draws, view);
 }

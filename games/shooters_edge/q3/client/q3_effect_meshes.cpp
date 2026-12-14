@@ -287,7 +287,7 @@ void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
     // A pellet counts on the frame its shot begins: what it leaves is kept here for its life.
     wet_bubbles(line.from, cut.end);
     if (!cut.wall && !cut.body) return;
-    if (cut.wall && on_.marks) {
+    if (cut.wall && on_.marks && !shared_.holes) {  // else the shared hit's hole
       marks_.stamp(*d.f.map, Q3Mark::bullet, cut.end, cut.facing, kPelletDent,
                    float(chance(cut.end, now_ms_) % 360u), kOwnColour, now_ms_);
     }
@@ -396,6 +396,8 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
       continue;  // the shared blast's scorch
     if (shared_.holes && e.kind == Q3EffectKind::burst && !e.ball && q3_shared_hit(e.weapon))
       continue;  // the shared hit's hole
+    if (shared_.glows && e.kind == Q3EffectKind::burst && !q3_glow_name(e.weapon).empty())
+      continue;  // the shared glowing melt
     // In the effect's second colour (a rail's is its shooter's; white leaves the mark its own).
     marks_.stamp(*f.map, e.mark, e.at, e.facing, e.mark_radius,
                  float(chance(e.at, int32_t(e.mark)) % 360u), e.colour2, now_ms_);

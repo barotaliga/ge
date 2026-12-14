@@ -76,6 +76,7 @@
 #include "gpu/frame_gate.hpp"
 #include "gpu/surface.hpp"
 #include "gpu/target.hpp"
+#include "gpu/vendor_latency.hpp"
 #include "hud/spinner.hpp"
 #include "input/names.hpp"
 #include "input/state.hpp"
@@ -90,6 +91,7 @@
 #include "play/window_output.hpp"
 #include "render/bakes.hpp"
 #include "render/gpu_debug.hpp"
+#include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
@@ -394,6 +396,41 @@ int run_main(int argc, char** argv) {
   const auto outside = [&](const std::function<void()>& run) {
     cl::without_game_cvars(console, game_cvars, started_game, bindings, run);
   };
+  // A game's own config over the series' (classic/game_configs.hpp): cfg_save_game,
+  // cfg_load_game, cfg_reset_game; when it goes away the series' settings are read again, by the
+  // game loaded now.
+  const auto reload_global = [&] {
+    const sp::GameProfile& game = sp::game_or_home(args.profile);
+    cl::run_global_settings(console, args.basedir, args.game,
+                            {series,
+                             [&](const std::function<void()>& run) {
+                               cl::without_game_cvars(console, game_cvars, game, bindings, run);
+                             },
+                             {}});
+  };
+  const ge::classic::GameConfigHost game_configs{
+      .reload_global = [&reload_global](ge::console::Console&) { reload_global(); }};
+  ge::classic::add_game_config_commands(console, game_configs);
+  const std::function<void()> save_now = save_settings;
+  cl::add_series_config_commands(console, series, save_now);
+  // `cfg_reset` deletes the player's config for every game (each series file) with this game's
+  // own file; `cfg_reset all` its own config too (a config layer, found in the game's folder).
+  console.set_remover([&console, &series, &args](std::string_view name) {
+    std::error_code ec;
+    if (name == ge::console::kConfigFile) {
+      bool ok = true;
+      for (const std::filesystem::path& f : series) {
+        std::filesystem::remove(f, ec);
+        ok = ok && !ec;
+      }
+      std::filesystem::remove(cl::settings_dir(args.basedir, args.game) / name, ec);
+      return ok && !ec;
+    }
+    const std::filesystem::path dir =
+        console.search_path().empty() ? std::filesystem::path(".") : console.search_path()[0];
+    std::filesystem::remove(dir / std::string(name), ec);
+    return !ec;
+  });
   remote.game = [&args] { return sn::net_module(sp::game_or_home(args.profile).id); };
   const uint64_t first_ns = ge::platform::now_ns();
   ge::console::add_clock_macros(
@@ -473,6 +510,14 @@ int run_main(int argc, char** argv) {
       args.width > 0 ? static_cast<float>(w) / static_cast<float>(args.width) : 1;
   // The frames the GPU may queue (vid_framelatency): waited on before each frame reads its input.
   ge::gpu::FrameGate gate;
+  // The GPU vendor's low-latency mode (Anti-Lag 2 or Reflex), asked just before each frame's
+  // input while one frame is in flight (vid_framelatency 1, or vid_lowlatency); else the gate's
+  // wait alone.
+  ge::gpu::VendorLatency vendor;
+  if (std::string why; vendor.open(*device, &why))
+    out::info(std::string("shooters_edge: the GPU's low-latency mode is ") + vendor.name());
+  else
+    out::info("shooters_edge: no GPU vendor low-latency mode (" + why + ")");
   bool vsync_applied = pacing.in_force().vsync;
   int32_t latency_applied = pacing.in_force().latency;
   surface.configure(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h), vsync_applied);
@@ -786,6 +831,7 @@ int run_main(int argc, char** argv) {
                     .frame_start_ns = frame_start_ns,
                     .game_t = game_t,
                     .gate = gate,
+                    .vendor = vendor,
                     .idle = idle,
                     .last = last,
                     .latency_applied = latency_applied,
@@ -824,6 +870,7 @@ int run_main(int argc, char** argv) {
                     .load_pictures = {by_ref(load_pictures)},
                     .open_folder = {by_ref(open_folder)},
                     .save_settings = {by_ref(save_settings)},
+                    .reload_global = {by_ref(reload_global)},
                     .held_names = {by_ref(held_names)},
                     .switch_step = {by_ref(switch_step)},
                     .remix_now = {by_ref(remix_now)},
@@ -836,9 +883,8 @@ int run_main(int argc, char** argv) {
     if (end.kind == FrameEnd::exit) return end.code;
     if (end.kind == FrameEnd::stop) break;
   }
-  if (quit) {  // the player's f_exit first, run at once
-    cl::team_event(console, "f_exit");
-    console.run();
+  if (quit) {  // the player's exit hook first (f_exit, console/cfg.hpp), then the save
+    ge::console::run_exit_hook(console);
     save_settings();
   }
   ge::server::router_keep_end(router, static_cast<int64_t>(ge::platform::now_ns() / 1000));

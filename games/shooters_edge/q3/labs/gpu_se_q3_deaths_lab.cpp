@@ -12,10 +12,15 @@
 // it, a set built in memory (classic/content/q3_set_fixture.hpp: the sample halls and a small
 // figure), so it runs anywhere.
 //
+// With `--gore=1` the second rocket bursts the corpse, and with `--gore=2` the first one bursts the
+// figure outright (a gib kill), the game's pieces thrown by the blow (`r_gore 0`) beside the figure
+// torn from its own model (`r_gore 1`, client/ragdoll_gore.hpp).
+//
 // Run: `make lab LAB=se-q3-deaths ARGS="--basedir=<folder> --map=q3dm1 --figure=sarge"`.
 //
 // ge:summary Lab: a Quake III player killed by a rocket, the dying animation beside the limp body
 // ge:keywords se-q3-deaths ragdoll v_ragdoll limp-body death quake3 figure rocket gif side-view
+// ge:keywords r_gore
 // ge:skill shooter labs assets
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #include <algorithm>
@@ -62,6 +67,7 @@ namespace es = ge::lab::explosion_scene;
 
 constexpr int kLooks = 2;
 const char* const kLookNames[kLooks] = {"animated", "limp"};
+const char* const kGoreNames[kLooks] = {"r_gore 0", "r_gore 1"};
 constexpr int32_t kStepMs = 25;     // a frame drawn
 constexpr int32_t kKillMs = 300;    // the rocket that kills it
 constexpr int32_t kAgainMs = 1500;  // the rocket by the corpse
@@ -87,7 +93,7 @@ ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double
 
 // The scene at `now_ms`: the figure side on to the eye, alive until kKillMs, then dying; a
 // rocket's burst at its chest then, another by the corpse at kAgainMs.
-cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle, float ahead) {
+cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle, float ahead, int gore) {
   cl::Q3Scene scene;
   scene.time_ms = now_ms;
   const double yaw = double(v.eye.yaw) * std::numbers::pi / 180;
@@ -115,7 +121,17 @@ cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle, float ahea
                            -float(ge::core::libm::sin(face)) * kPushBack, kPushUp};
     }
   }
-  scene.figures.push_back(fig);
+  // Burst (--gore): the body gone from the scene, its gibs where it was.
+  const int32_t burst_ms = gore == 2 ? kKillMs : gore == 1 ? kAgainMs : -1;
+  if (burst_ms < 0 || now_ms < burst_ms) scene.figures.push_back(fig);
+  if (burst_ms >= 0 && now_ms >= burst_ms && now_ms < burst_ms + kBurstShowMs) {
+    cl::Q3SceneEffect e;
+    e.kind = cl::Q3EffectKind::gibs;
+    e.fresh = now_ms < burst_ms + kStepMs;
+    e.born_ms = burst_ms;
+    e.at = fig.origin;
+    scene.effects.push_back(e);
+  }
   const auto burst = [&](int32_t at_ms, ge::shooter::Vec3f at) {
     if (now_ms < at_ms || now_ms >= at_ms + kBurstShowMs) return;
     cl::Q3SceneEffect e;
@@ -150,7 +166,8 @@ cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle, float ahea
   const float fx = float(ge::core::libm::cos(face)), fy = float(ge::core::libm::sin(face));
   // The first in front of its chest, the second beyond where it lies.
   burst(kKillMs, {fig.origin.x + fx * 24, fig.origin.y + fy * 24, fig.origin.z + 8});
-  burst(kAgainMs, {fig.origin.x - fx * 96, fig.origin.y - fy * 96, fig.origin.z - 8});
+  burst(kAgainMs, {fig.origin.x - fx * (gore == 1 ? 40 : 96),
+                   fig.origin.y - fy * (gore == 1 ? 40 : 96), fig.origin.z - 8});
   return scene;
 }
 
@@ -161,6 +178,8 @@ void run(gl::Lab& lab) {
   const auto w = uint32_t(lab.arg_num("width")), h = uint32_t(lab.arg_num("height"));
   const double seconds = lab.arg_num("seconds");
   const auto ahead = float(lab.arg_num("ahead"));
+  const int gore = int(lab.arg_num("gore"));
+  const char* const* look_names = gore > 0 ? kGoreNames : kLookNames;
   const cc::Profile* content = cc::find_profile("q3");
   cl::SearchPath files;
   std::string error;
@@ -191,7 +210,8 @@ void run(gl::Lab& lab) {
              "next: name a map with player starts");
     return;
   }
-  const lm::View& v = views.front();
+  lm::View v = views.front();
+  v.eye.pitch += float(lab.arg_num("pitch"));
   auto device = ge::gpu::create_device({.label = "se-q3-deaths", .validation = 1});
   if (!device) {
     lab.note("No GPU adapter on this machine: no pictures (install Mesa's Vulkan drivers).");
@@ -205,7 +225,9 @@ void run(gl::Lab& lab) {
   for (int k = 0; k < kLooks; ++k) {
     shooters_edge::look::Picture& picture = pictures[k];
     picture.look = "modern";
-    picture.ce.ragdolls = k == 1;
+    picture.ce.ragdolls = gore > 0 || k == 1;
+    picture.ragdoll_gibs = gore > 0;
+    picture.gore = gore > 0 && k == 1;
     picture.fill_shadows = lab.arg_num("fill-shadows");
     cl::ModelLoad models;
     models.figures = figure_files;
@@ -224,7 +246,7 @@ void run(gl::Lab& lab) {
   std::vector<std::vector<gl::Picture>> moments;
   const auto end_ms = int32_t(seconds * 1000);
   for (int32_t now = 0; now <= end_ms; now += kStepMs) {
-    const cl::Q3Scene scene = staged(v, now, 0, ahead);
+    const cl::Q3Scene scene = staged(v, now, 0, ahead, gore);
     cl::FxFrame fx;
     fx.q3 = &scene;
     fx.q3_figures = figure_names;
@@ -240,7 +262,7 @@ void run(gl::Lab& lab) {
       row.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
     }
     if (row.size() != size_t(kLooks)) continue;
-    std::vector<std::string> names(kLookNames, kLookNames + kLooks);
+    std::vector<std::string> names(look_names, look_names + kLooks);
     gif.push_back(es::sheet_of(row, names, kLooks));
     moments.push_back(row);
   }
@@ -249,11 +271,13 @@ void run(gl::Lab& lab) {
   if (moments.empty()) return;
   std::vector<gl::Picture> sheet;
   std::vector<std::string> names;
-  for (const int32_t at : {kKillMs - 100, kKillMs + 300, kKillMs + 800, kAgainMs + 400}) {
+  const int32_t burst_ms = gore == 2 ? kKillMs : kAgainMs;
+  const int32_t last = gore > 0 ? burst_ms + 1800 : burst_ms + 900;  // the blood's cloud gone
+  for (const int32_t at : {burst_ms - 100, burst_ms + 100, burst_ms + 400, last}) {
     const size_t i = std::min(moments.size() - 1, size_t(at / 50));
     for (int k = 0; k < kLooks; ++k) {
       sheet.push_back(moments[i][size_t(k)]);
-      names.push_back(std::string(kLookNames[k]) + "  " +
+      names.push_back(std::string(look_names[k]) + "  " +
                       ge::core::num::to_fixed(double(int32_t(i) * 50 - kKillMs) / 1000, 2) + " s");
     }
   }
@@ -282,6 +306,10 @@ const gl::LabSpec kSpec{
      {"figure", "sarge", "the figure, with --basedir"},
      {"seconds", "2.4", "how long it is filmed"},
      {"ahead", "160", "units from the eye to the figure"},
+     {"gore", "0",
+      "1: the second rocket bursts the corpse, 2: the first bursts it outright; "
+      "r_gore 0 beside 1"},
+     {"pitch", "0", "degrees the eye looks further down than the start's"},
      {"fill-shadows", "0", "1: every map light throws the figures' shadows (r_fill_shadows)"},
      {"width", "400", "the picture's width"},
      {"height", "250", "the picture's height"}},

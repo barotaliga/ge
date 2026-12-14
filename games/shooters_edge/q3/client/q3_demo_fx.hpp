@@ -49,12 +49,21 @@ struct Q3SharedFx {
   bool scorches = false;    // and the marks those leave (r_explosions with r_decals)
   bool hits = false;        // bullets' hits on walls (r_hits)
   bool holes = false;       // and the holes they leave (r_hits with r_decals)
+  bool glows = false;       // the rail's, plasma's and BFG's marks as glowing melts (r_decals)
   bool blood = false;       // blood where a body is struck (r_blood)
   bool shells = false;      // the spent cases a shot throws (r_shells)
   bool muzzles = false;     // the fire on the viewer's own gun's muzzle (r_muzzleflash_smoke)
   bool warps = false;       // a player's arrival and departure (r_warps)
 };
 Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
+// The name of the shared glowing melt (r_decals) that takes `weapon`'s mark on a wall in place of
+// its own ("q3_slug_mark" the rail's, "q3_bolt_mark" the plasma's, "q3_ball_mark" the BFG's); ""
+// for a weapon whose mark stays its own.
+std::string_view q3_glow_name(int32_t weapon);
+// A shotgun's `spread` (its shot's event: muzzle, aim, seed) as its pellets' rounds for the shared
+// effects, each sent as its line (Effect::line): blood on the first living body it meets but its
+// shooter's, else a hit where the walls stop it.
+void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx& fx);
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
 bool q3_shared_shot(int32_t weapon);
 // A weapon whose bullets' hits the shared effects draw (the machine gun, the shotgun, the chain

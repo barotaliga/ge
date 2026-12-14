@@ -43,6 +43,7 @@
 #include "gpu/frame_gate.hpp"
 #include "gpu/surface.hpp"
 #include "gpu/target.hpp"
+#include "gpu/vendor_latency.hpp"
 #include "hud/hud.hpp"
 #include "hud/spinner.hpp"
 #include "input/mouse_capture.hpp"
@@ -220,6 +221,13 @@ struct OpenFolder {
 };
 
 struct SaveSettings {
+  std::function<void()> f;
+  void operator()() const { f(); }
+};
+
+// The series' settings read again over the defaults (classic/game_configs.hpp: a game whose own
+// config is left for another game or deleted).
+struct ReloadGlobal {
   std::function<void()> f;
   void operator()() const { f(); }
 };
@@ -457,6 +465,7 @@ struct MainRun {
   uint64_t& frame_start_ns;
   double& game_t;
   ge::gpu::FrameGate& gate;
+  ge::gpu::VendorLatency& vendor;
   const ge::input::InputState& idle;
   uint64_t& last;
   int32_t& latency_applied;
@@ -497,6 +506,7 @@ struct MainRun {
   LoadPictures load_pictures;
   OpenFolder open_folder;
   SaveSettings save_settings;
+  ReloadGlobal reload_global;
   HeldNames held_names;
   SwitchStep switch_step;
   RemixNow remix_now;

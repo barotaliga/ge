@@ -621,6 +621,26 @@ door, since the header says how the track is read and no game's code is needed:
   QuakeWorld's and Quake II's recordings keep a player's place but not his speed, so there a run
   starts where his speed is known: a fresh start.
 
+### The keys overlay (M106h4a)
+
+The keys over a recording are the engine's (`engine/replay/keys_trail.hpp` reads, `engine/hud/keys_overlay.hpp`
+draws), so any game whose recordings keep commands shows them with no drawing of its own.
+
+- **Where the commands come from.** `find_input` reads the replay file's `commands` track; a game may
+  hand `InputSources` a reader for its own client recordings and an unpacker for a packed one inside
+  a replay file. Either way the commands are put in time order (a stable sort) and two facts are
+  noted: whether anyone moved down (a DUCK key) and which buttons anyone pressed (only those get a key).
+  Nothing found: no overlay, and the game's own sentence for the player (`no_keys`), said once.
+- **What is lit.** `held_at` takes the watched player's commands at a time (whole ms): the newest at or
+  before it is the one shown, the others reach back `kTrailMs` (half a second) from it, oldest first.
+  `keys_picture` turns them into a `KeysPicture`: W A S D off the move, JUMP and FIRE by the names the
+  track's layout gives the bits, every other named button pressed in the recording in bit order, DUCK last.
+- **The pointer's path.** Raw pointer counts when any command in the trail has them (a player's own
+  recording), summed from the origin; otherwise the view's turn, the short way round, a step per command.
+- **The picture.** `draw_keys` lays the keys out on a grid of `size` (gap 0.12 size), the extra keys in
+  rows at most six steps wide, and the path in a square to the right, scaled so a small move stays small,
+  its newest point at the centre, labelled MOUSE or VIEW. It returns the height drawn.
+
 ## A recording's name (M91)
 
 Every recording a game or a server keeps is named by a template the player sets, its {words}
@@ -668,6 +688,51 @@ the mode:
   A player who wants the per-kind patterns sets `match_format_<kind>` (empty by default), which
   then names that kind of match with its %-codes; a taken name still becomes `_2`, `_3`...
 
+### The roster over a recording (M106h4b)
+
+A recording of every player can show a line a player over the picture, shaped by a pattern the
+viewer writes, and the viewer can pick whom to watch by a piece of a name
+(`engine/replay/roster_layout.hpp`). The game keeps what each field prints, its settings' names and
+its default pattern; the engine reads the pattern, lays out the lines and finds the seat.
+
+- **The pattern.** `%` opens a field: an optional `-` (pad on the right), an optional width, then a
+  letter (`read_pattern`). Every other character is printed as written. A field the pattern's end
+  cuts short ends the line; an unknown letter drops its field. A value is padded to its width and
+  never cut.
+- **The lines.** `roster_lines` gives a line for each named, playing seat in seat order, with an
+  optional heading line first in the same columns (`heading_word`), drawn in the warning colour.
+  It gives none at all for one player's own recording or at the intermission.
+- **Watching by name.** `plain_name` turns a shown name into plain text: high bits off, colour codes
+  left out, separators turned into underscores, small letters, ends trimmed. `seat_by_text` picks
+  the playing seat whose plain name holds the text earliest; on a tie the lower seat wins.
+
+### The viewer's face (M106h4c)
+
+What a person watching a recording drives is the same in every game
+(`engine/replay/viewer_face.hpp`, `viewer_step.hpp`, `viewer_words.hpp`). The game keeps its
+recording format, how it seeks and plays a step, its highlight scan, and the words a player reads.
+
+- **Settings and asks.** The speed, the two skip lengths, when the bar shows, the followed slot,
+  the smoothing, quiet jumps and how often a copy is kept for going back; the paused flag. A key,
+  the bar or a typed word leaves an ask for the next step: a time, a skip, highlight hops, the
+  end, or a share of the length.
+- **Keys.** Space or K pauses; Right/L and Left/J skip; Up and Down step the speed along 0.25, 0.5,
+  1, 2, 4 and 8 (a typed speed steps to the nearest rung); Page Down/N and Page Up/P hop highlights;
+  Home and End go to the start and the last second. Any of them keeps the bar up three seconds.
+- **The bar.** It shows always, never, or for three seconds after the pointer moves or a key
+  (and while paused). On it, a press on the button pauses and the end of a drag seeks; a press
+  held from before the bar showed is not new.
+- **One step** (`plan_step`): a share (once a scan knows the length), the end (two seconds short;
+  not when that is too near), a skip from the seek already asked or the playhead, the hops one at
+  a time, then the seek held half a second inside the recording. The game is told what to say
+  (`StepNote`), whether to stop at an intermission on the way, and whether to print what it passes.
+  A seek an intermission cut short pauses there (`pause_after_seek`).
+- **Words.** `demo_speed`, `demo_track`, `demo_pause`, `demo_seek` and `demo_jump` (a time as
+  seconds, minutes:seconds or hours:minutes:seconds; a sign makes a jump a skip), `demo_jump_end`,
+  `demo_skip`, `demo_next`, `demo_prev` and `demo_highlights`. There are five settings bound to the
+  face. The bar's title, the overlay clock and its place, and the highlight list's lines are
+  helpers beside them.
+
 ## Timedemo (M85)
 
 `timedemo 1` set when a recording starts plays it as fast as frames can be drawn: each drawn frame
@@ -676,6 +741,36 @@ frames and the time they took is the measurement. The first frame after loading 
 is not counted; at the end the console says "<frames> frames, <seconds> seconds: <fps> fps"
 (`engine/replay/timedemo.hpp`: `TimeDemo`, `timedemo_line`, `add_timedemo_cvar`). A game steps its
 own playback by a recorded frame while `TimeDemo::active()`.
+
+## Drawing between frames (M106h4d)
+
+A recording holds the world a few times a second; the picture is drawn many more times than that.
+`engine/replay` places the moving parts of the newest frame at the picture's own time, the same way
+for every game, and the game keeps only what its frames hold and how its own scene is drawn.
+
+- **The frames held** (`blend_frames.hpp`): `BlendFrame` is one frame as a game reads it (the time,
+  the level, the followed body, the view, the players, the things, and a pointer to the game's own
+  scene). `FrameRing` keeps the frame before, the older, the newer and one peeked ahead, and says
+  which pairs meet: the same level, time moving forward, no cut between, and a span of at most a
+  quarter second (`kLongestSpan`).
+- **The same body** (`carries_player`, `carries_thing`): a player is drawn between two frames only
+  when both have it, it moved under 150 units, and it neither got up from a corpse nor burst into
+  gibs; a thing when both have it with the same model and it moved under 200 units.
+- **The clocks**: `EvenTime` evens a client recording's coarse stamps into a steady time and
+  starts again after a stall or a jump. `settle_player_offsets` gives each player an own time offset
+  of at most 16 ms from its speed and its move, so a player whose packets came late or early is
+  not drawn jerking.
+- **Strides** (`ThingStrides`): a body that moves in steps, such as a monster walking, glides
+  across the whole gap between two of its steps instead of a single frame span.
+- **The curve** (`blend_curve.hpp`): angles take the short way round (`turn_between`); with the
+  curve on, values ride a cubic through the frames either side, its slope at each frame held to
+  three times the slower side and zero where the move stops or turns back (`knot_pace`).
+- **The picture** (`blend_picture.hpp`): `picture_at` copies the newest frame and places its
+  players, things, view and the game's scene at the picture's time, by `BlendSettings` (the curve,
+  strides, one player's own recording) and two hooks for the game's own scene. It never writes the
+  frames it reads, and `BlendCounts` says how far it went and what it had to snap.
+
+Each game's recordings switch onto it next.
 
 ## Spectating by inputs (M23f)
 
@@ -687,6 +782,41 @@ M17f) and the inputs after it; relays fan out to more relays for a large audienc
 Edge this is the native multi-view demo stream; Quake's demo formats are read and
 written by that game (M18h). A test: every spectator's digest equals the player's at the same
 step, through every preset of the simulated network.
+
+## Filming a recording (M106h4e)
+
+Any game's recording becomes a video with its sound, or an animated GIF, by one run in
+`engine/replay` (`film_clock.hpp`, `film_run.hpp`). The game hands it calls, never its world: read
+the next recorded frame (and say whether a level started or the recording ended), load a level,
+draw one picture at the size asked, keep the level's lasting sounds going, and start a frame's
+sounds and voices on the engine's synth. Its camera choice runs before each read and its highlights
+are asked for when the clip is a highlight's.
+
+- **The ask** (`FilmOptions`): the file (its ending picks .mp4, .webm, .mkv or .gif; none keeps the
+  bytes in memory), the container and codec, the size (1280 by 720) and rate (30), the clip (a
+  start and a length, or a highlight's number from 1), a GIF and its width (480), and the looks
+  (sound, drawing between frames, the curve). An odd or empty size, no rate or a GIF under 16
+  pixels wide is refused before anything is read, naming what was asked.
+- **The timeline** (`FilmTimeline`): the recording's own time as video time. It only grows; each
+  frame read adds its own step, a quarter second at most, and nothing at a level's first frame, so
+  a stall or a new level costs the film at most a quarter second.
+- **The pictures**: picture `k` is at the clip's start plus `k` over the rate. Frames are read
+  until the timeline reaches it; the end of the recording stops the film without it, and the
+  clip's length stops it at the first picture past. The game draws it with the lead the timeline
+  holds over it (`FilmPicture::lead_s`), to take off every clock the drawing reads.
+- **The sound**: for a video with sound, each frame read keeps the lasting sounds going, then, from
+  the clip's start on, the synth renders up to the frame's sample (`film_sample`) and the frame's
+  sounds start there, so sound and picture agree within a frame however slowly the film runs. The
+  level's sounds play under the voices (0.5 and 1.5 by default).
+- **A highlight's clip**: one frame is read with nothing heard, the game's highlights are asked
+  for, and the clip becomes that highlight's window; a number past the list is refused, saying how
+  many there are and whose.
+- **A GIF**: no sound; each picture shrunk to the GIF's width and kept, then encoded at a delay of
+  at least two hundredths a picture. A clip with no pictures is refused with the recording's length.
+- **The report** (`FilmReport`): pictures, seconds, levels, frames read, the sounds started and
+  missing, the voices, the bytes, the container and codec, and the clip's start, end and words.
+
+Each game's demo video moves onto it next.
 
 ## Discord (M23g)
 

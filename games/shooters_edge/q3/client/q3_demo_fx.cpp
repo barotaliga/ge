@@ -11,6 +11,7 @@
 
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
 
@@ -26,6 +27,13 @@ constexpr Ejection kQ3Pair{Casing::hull, 2, 0, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f}
 
 bool q3_shared_hit(int32_t weapon) {
   return weapon == gc::kQ3Machinegun || weapon == gc::kQ3Shotgun || weapon == gc::kQ3Chaingun;
+}
+
+std::string_view q3_glow_name(int32_t weapon) {
+  if (weapon == gc::kQ3Railgun) return "q3_slug_mark";
+  if (weapon == gc::kQ3PlasmaGun) return "q3_bolt_mark";
+  if (weapon == gc::kQ3Bfg) return "q3_ball_mark";
+  return {};
 }
 
 bool q3_shared_shot(int32_t weapon) {
@@ -44,6 +52,25 @@ std::span<const std::string_view> q3_hand_fires() {
 bool q3_shared_muzzle(int32_t weapon) {
   return weapon >= 0 && weapon < gc::kQ3TeamArenaWeaponCount &&
          !q3_hand_fires()[size_t(weapon)].empty();
+}
+
+void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx& fx) {
+  for (const Vec3f& end : gc::q3_pellet_ends(spread.at, spread.to, spread.number)) {
+    // The first living body it meets but its shooter's, else the open: the walls are the shared
+    // effects' to find (Effect::line).
+    float reach = 1;
+    for (const Q3SceneFigure& body : scene.figures) {
+      if (body.client == spread.owner || body.pose.dead) continue;
+      reach =
+          std::min(reach, q3_line_meets_box(spread.at, end, body.origin, kQ3BodyMins, kQ3BodyMaxs));
+    }
+    Effect round;
+    round.kind = reach < 1 ? EffectKind::blood : EffectKind::impact;
+    round.line = true;
+    round.end = spread.at;
+    round.at = ge::shooter::mad(spread.at, reach, end - spread.at);
+    fx.effects.push_back(round);
+  }
 }
 
 void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
@@ -88,18 +115,35 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       newest = std::max(newest, e.born_ms);
       continue;
     }
+    if (e.kind == Q3EffectKind::spread) {  // a shotgun's shot: its pellets as their lines
+      q3_pellet_rounds(scene, e, fx);
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
     if (e.kind != Q3EffectKind::burst) continue;
+    bool taken = false;
+    if (e.mark != Q3Mark::none && !q3_glow_name(e.weapon).empty()) {
+      // A slug's, a bolt's or a ball's mark on the wall: the shared glowing melt (r_decals),
+      // pressed on the face it stood off.
+      Effect glow;
+      glow.kind = EffectKind::named;
+      glow.name = q3_glow_name(e.weapon);
+      glow.at = e.at;
+      glow.way = e.facing;
+      fx.effects.push_back(glow);
+      taken = true;
+    }
     if (e.ball && q3_shared_shot(e.weapon)) {
       fx.explosions.push_back(e.at);
+      taken = true;
     } else if (!e.ball && q3_shared_hit(e.weapon)) {  // a bullet's hit on a wall
       Effect hit;
       hit.kind = EffectKind::impact;
       hit.at = e.at;
       fx.effects.push_back(hit);
-    } else {
-      continue;
+      taken = true;
     }
-    newest = std::max(newest, e.born_ms);
+    if (taken) newest = std::max(newest, e.born_ms);
   }
   fx.game_taken_ms = newest;
   // Each shot of a gun that throws cases, once: a flash at the gun's point along the view.

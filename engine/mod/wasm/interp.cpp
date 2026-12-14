@@ -441,7 +441,7 @@ Trap run(Instance& in, uint32_t fn, size_t base) {
         const uint32_t pages = static_cast<uint32_t>(mem_size / kPageBytes);
         const uint64_t want = static_cast<uint64_t>(pages) + u32(S[sp - 1]);
         // A memory past this machine's size_t (a 32-bit host) fails the grow as one past the max.
-        if (want > in.memory_max || want > std::numeric_limits<size_t>::max() / kPageBytes) {
+        if (want > in.memory_max || want > (std::numeric_limits<size_t>::max)() / kPageBytes) {
           S[sp - 1] = w32s(-1);
         } else {
           in.memory.resize(core::to_size(want * kPageBytes), 0);

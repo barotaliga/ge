@@ -8,7 +8,19 @@
 // - `client_order`: `default.cfg` (the game's shipped defaults and binds), then `config.cfg` (what
 //   `cfg_save` last wrote), then `autoexec.cfg` (the player's own, never written by the game), then
 //   the command line; with a session's own config (`Console::set_config_file`) that file is the
-//   config.cfg read and written, and autoexec.cfg is skipped.
+//   config.cfg read and written, and autoexec.cfg is skipped. The binds and aliases default.cfg
+//   leaves are kept as the defaults (`keep_defaults`) before config.cfg runs, and the config
+//   layers a program added (`Console::add_config_layer`, a game's own config.<game>.cfg) run after
+//   config.cfg.
+// - Every order ends with the player's START HOOK: the alias `f_start`, run once after every config
+//   and the command line when the player defined one (`alias f_start "cfg_load mine"` in
+//   autoexec.cfg loads their own named config at every start); without one, nothing is said. Its
+//   pair, the EXIT HOOK `f_exit`, runs when the program quits (`run_exit_hook`), before its save.
+// - THE DEFAULT CONFIG AND NAMED ONES: what a program saves on its own (on quit, when a menu
+//   closes) goes to config.cfg, and a game's own part to config.<game>.cfg (`game_file`); a NAMED
+//   config (`cfg_save empezar`) is written only when the player asks and read only by `cfg_load
+//   empezar` (or the start hook), so a change made for one session is gone the next time unless
+//   it was saved on purpose.
 // - `server_order`: a dedicated server's `server.cfg`, then the command line (a server with
 //   layers passes its own: server/config.hpp).
 // - A classic game passes its own order (games/shooters_edge/classic/content/load_order.hpp, run by
@@ -16,13 +28,17 @@
 //   Edge's `start_configs`).
 //
 // SAVING (`Console::save_text`, the `cfg_save` command) writes, in a stable order a diff can
-// read: a header line (`kSavedHeader`), `unbindall`, every bind (mode, then key), every alias but
-// the temporary ones (by name), every archived cvar (by name) and every created user-info key
-// (`setinfo`). Values are quoted; a `$` is written `$$` so it reads back as written. A setting the
-// code archives is written as its name and value (`r_bloom "0.2"`), so a name no game has any
-// more (renamed or taken away) is an unknown line when the file is read and is gone from the next
-// save; what only a `seta` made (a player's own variable) or archived is written with `seta`,
-// which makes it again.
+// read: a header line (`kSavedHeader`), then ONLY WHAT THE PLAYER CHANGED from the defaults (so a
+// later change to the shipped defaults reaches every setting they never touched): each bind they
+// changed or unbound (mode, then key), each alias they made or changed (by name, the temporary
+// ones never), each archived cvar whose value is not its default (by name) and every created
+// user-info key (`setinfo`). `SaveScope{.bind_changes = false, .setting_changes = false}` is the
+// whole snapshot instead: `unbindall`, every bind, every archived cvar. `cfg_reset` deletes
+// config.cfg, so the defaults rule until the next save. Values are quoted; a `$` is written `$$` so
+// it reads back as written. A setting the code archives is written as its name and value (`r_bloom
+// "0.2"`), so a name no game has any more (renamed or taken away) is an unknown line when the file
+// is read and is gone from the next save; what only a `seta` made (a player's own variable) or
+// archived is written with `seta`, which makes it again.
 //
 // SAVING ONE PART (`save_text(SaveScope)`): the binds or not, and only the settings of the layers
 // `layers` accepts (console/cvar.hpp § LAYERS), each with the value it has THERE: a definition a
@@ -59,22 +75,27 @@ inline constexpr std::string_view kDefaultFile = "default.cfg";
 inline constexpr std::string_view kConfigFile = "config.cfg";
 inline constexpr std::string_view kAutoexecFile = "autoexec.cfg";
 inline constexpr std::string_view kServerFile = "server.cfg";
+// The player's START and EXIT HOOKS (STARTUP above): aliases the program runs when the player
+// defined them, whatever tp_triggers says (that gates only what fires inside a match).
+inline constexpr std::string_view kStartHook = "f_start";  // last in `start`, once
+inline constexpr std::string_view kExitHook = "f_exit";    // on quit, before the program's save
 // The first line cfg_save writes (SAVING above), and the one it wrote before settings were written
 // by their names: a file with the older line has its `seta` lines of names no game has left out
 // as it is read, once (the next save writes the newer line).
 inline constexpr std::string_view kSavedHeader =
-    "// written by cfg_save: binds, aliases, settings by name, the player's own with seta";
+    "// written by cfg_save: what you changed from the defaults: binds, aliases, settings";
 inline constexpr std::string_view kOldSavedHeader =
     "// written by cfg_save: every archived cvar, alias and bind";
 
 // One step of a startup order (STARTUP above).
 struct StartStep {
   enum class Kind : uint8_t {
-    file,          // `file`, run to its end when it is there
-    command_sets,  // the command line's `+set` pairs
-    command_rest,  // its other `+commands`
-    command_line,  // the whole command line, in its own order
-    own,           // `run`: the program's own step
+    file,           // `file`, run to its end when it is there
+    command_sets,   // the command line's `+set` pairs
+    command_rest,   // its other `+commands`
+    command_line,   // the whole command line, in its own order
+    own,            // `run`: the program's own step
+    keep_defaults,  // the binds and aliases as they stand become the defaults (binds.hpp)
   };
   Kind kind = Kind::file;
   std::string file;
@@ -83,6 +104,23 @@ struct StartStep {
 // The engine's client order and a dedicated server's (STARTUP above).
 std::vector<StartStep> client_order(const Console& c);
 std::vector<StartStep> server_order();
+// A config's file name: `name` with ".cfg" put on when it has no extension, so `cfg_save mine` and
+// `cfg_save mine.cfg` are one file. Every cfg command names its file through this.
+std::string cfg_file_name(std::string_view name);
+// NAMED CONFIGS IN A FOLDER (a game's own configs): `save_named` writes `scope`'s part of the
+// config (pretty, cfg_tidy.hpp) to `dir`/cfg_file_name(`name`) and prints what it wrote or why it
+// could not; `dir` empty is the config folder itself. Refused, with a line saying so, when the
+// folder or the name leads out of the config folder. `load_named` runs that file and answers
+// whether it was there (a missing file prints nothing).
+bool save_named(Console& c, std::string_view dir, std::string_view name,
+                const SaveScope& scope = {});
+bool load_named(Console& c, std::string_view dir, std::string_view name,
+                Source source = Source::local);
+// The alias `alias` run to its end when the player defined it; false (and nothing said) when not.
+bool run_hook(Console& c, std::string_view alias);
+// THE EXIT HOOK: a program calls it once as it quits, before its own save of config.cfg and before
+// shutting down (`alias f_exit "cfg_save mine"` keeps a named config on the way out).
+bool run_exit_hook(Console& c);
 // `order` run on `c`, each step to its end before the next; `args` the command line's words.
 void start(Console& c, std::span<const StartStep> order, const std::vector<std::string>& args);
 // The command line's words split into its `+set` pairs and its other `+commands`, each with its

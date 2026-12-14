@@ -248,6 +248,13 @@ void q3_scene_own(Q3Scene& scene, const ge::classic::Q3PlayerState& own);
 // The scene's `lines`, from its figures and its effects as they stand. A figure's line starts
 // at its standing eye (a crouched one's is drawn from there too).
 void q3_scene_lines(Q3Scene& scene);
+// A standing body's box about its place (units), as a line is cut by it.
+inline constexpr float kQ3BodyMins[3] = {-15, -15, -24}, kQ3BodyMaxs[3] = {15, 15, 32};
+// How far along `from` to `to` a line first meets a standing body's box about `origin` (mins
+// and maxs about it), 0 to 1; 1: it passes the box by. A line that starts inside meets it at 0.
+float q3_line_meets_box(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to,
+                        const ge::shooter::Vec3f& origin, const float mins[3], const float maxs[3]);
+
 // `scene` drawn `late_ms` past its frame: each other player sent moving on put where its line has
 // it then (it stops at the line's end), and the lines laid anew; nothing moves unless `runs_on`.
 void q3_scene_run_on(Q3Scene& scene, int32_t late_ms);

@@ -300,7 +300,7 @@ constexpr std::string_view kFist = "weapons/melee/fsthum.wav",
                            kRoar = "weapons/rocket/rockfly.wav",
                            kFizz = "weapons/plasma/lasfly.wav",
                            kCharge = "weapons/railgun/rg_hum.wav",
-                           kGlow = "weapons/bfg/bfg_hum.wav", kFlight = "sound/items/flight.wav",
+                           kGlow = "weapons/bfg/bfg_hum.wav", kFlight = "items/flight.wav",
                            kSpin = "weapons/vulcan/wvulfire.wav",
                            kWindDown = "weapons/vulcan/wvulwind.wav";
 

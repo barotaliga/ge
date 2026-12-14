@@ -90,6 +90,7 @@ void Q3EffectMeshes::begin(const Q3Scene& scene) {
   now_ms_ = scene.time_ms;
   muzzles_.clear();
   standing_.clear();
+  torn_.clear();
 }
 
 void Q3EffectMeshes::stands(const Vec3f& origin, float yaw) { standing_.push_back({origin, yaw}); }
@@ -278,13 +279,17 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       if (gibs_.size() + kQ3GibPieces > kGibRoom) {
         gibs_.erase(gibs_.begin(), gibs_.begin() + std::ptrdiff_t(kQ3GibPieces));
       }
-      if (corpse_gibs_) {
+      const bool torn = std::any_of(torn_.begin(), torn_.end(), [&e](const Vec3f& at) {
+        return ge::shooter::length(at - e.at) < 1;
+      });
+      // Torn (r_gore): its pieces are its own figure's, drawn by the things' drawer.
+      if (!torn && corpse_gibs_) {
         // The pieces app/corpse_burst.hpp throws a body (fewer than the room made way for).
         for (const Q3Gib& gib : q3_corpse_gibs(scene, e, now_ms_, chance(e.at, now_ms_))) {
           gibs_.push_back(gib);
           if (!on_.gibs) break;
         }
-      } else {
+      } else if (!torn) {
         for (const Q3Gib& gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
           gibs_.push_back(gib);
           if (!on_.gibs) break;  // the skull or the brain alone

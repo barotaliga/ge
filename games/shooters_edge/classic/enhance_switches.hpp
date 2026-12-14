@@ -5,7 +5,7 @@
 //
 // - **The catalog** (`kSwitches`) is the one list: a switch's id, its group, the words the menu
 //   shows, its default, and whether it changes what the pipeline BAKES into the cache (the
-//   textures' upscaler, the rounding of the models) or only what is DRAWN and PLAYED from it.
+//   textures' upscaler) or only what is DRAWN and PLAYED from it.
 //   The menu's pages (menu.hpp), the cvars and the tests all read it.
 // - **The values** (`Switches`) are one bool a switch, read by whatever draws or plays the thing
 //   (the brush renderer, the effects, the sound) through the cvar bound to it.
@@ -57,7 +57,7 @@ struct Switches {
   // Picture
   bool reflections = true, bloom = true;
   // Models
-  bool models = true, smooth = true, rounded = false, weapons = true;
+  bool models = true, smooth = true, weapons = true;
   // Sound
   bool sounds = true, acoustics = true;
 };

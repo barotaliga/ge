@@ -135,11 +135,16 @@ int64_t steady_now_ns();
 // Which part of the config `save_text` writes (cfg.hpp § SAVING ONE PART): a series' shared config
 // and each game's own file are two parts of one console's settings.
 struct SaveScope {
-  bool binds = true;  // `unbindall`, the binds and the aliases
+  bool binds = true;  // the binds and the aliases
   // With `binds`: only the player's changes to the binds (binds.hpp § THE DEFAULTS), each key
   // bound or unbound, and no `unbindall`, so the file lays them over a game's own defaults.
-  // The aliases too: only those the player made or changed (`keep_alias_defaults`).
-  bool bind_changes = false;
+  // The aliases too: only those the player made or changed (`keep_alias_defaults`). False:
+  // `unbindall` and every bind, a whole snapshot.
+  bool bind_changes = true;
+  // Only the settings whose value differs from their default (and every variable a `seta` made),
+  // so a later change to the shipped defaults reaches a player who never changed that setting.
+  // False: every archived setting at its value, a whole snapshot.
+  bool setting_changes = true;
   // The layers whose settings are written; empty: every layer.
   std::function<bool(std::string_view layer)> layers = {};
   // The game scopes whose own values are written (`<scope>:<name>`, cvar.hpp § SCOPES); empty:
@@ -345,6 +350,18 @@ class Console {
   // defaults and is made by the first save. Empty: the player's, as always.
   void set_config_file(std::filesystem::path file) { config_ = std::move(file); }
   const std::filesystem::path& config_file() const { return config_; }
+  // CONFIG LAYERS: files read after config.cfg at startup (`client_order`), each standing over it
+  // (a game's own config beside the series' one). `cfg_reset all` deletes them with config.cfg.
+  void add_config_layer(std::string file) { layers_.push_back(std::move(file)); }
+  const std::vector<std::string>& config_layers() const { return layers_; }
+  // A host's own way to delete a file, beside `set_files`; without one, a host writer's file is
+  // written empty (a config with nothing in it: every default).
+  void set_remover(std::function<bool(std::string_view name)> remove) {
+    remover_ = std::move(remove);
+  }
+  // `name` deleted where `write_file` would write it (a session's own config for config.cfg); true
+  // when it is gone, also when it was never there.
+  bool remove_file(std::string_view name) const;
   // A host's own command set past the console's: a line whose first word is no command, cvar or
   // alias goes to `run` (the whole line, as typed) and is not refused when it returns true (a
   // window driving bots takes `skill expert` and `bot1 skill expert`). Null: refused as unknown.
@@ -603,7 +620,9 @@ class Console {
   std::map<std::string, Origin> created_;
   std::deque<Entry> buffer_;
   std::vector<std::filesystem::path> search_;
-  std::filesystem::path config_;  // the session's config.cfg, or empty
+  std::filesystem::path config_;     // the session's config.cfg, or empty
+  std::vector<std::string> layers_;  // add_config_layer
+  std::function<bool(std::string_view)> remover_;
   Reader reader_;
   Reader fallback_;
   std::function<bool(const Args&)> unknown_;

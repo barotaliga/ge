@@ -117,7 +117,11 @@ bool load_player(Ctx& ctx, Player& p, bool run_config = true) {
 
 // The whole save split for a series: the game's own names to config.cfg, the rest to the series'.
 bool write_player(Player& p) {
-  const std::string all = p.console->save_text();
+  // Split by line between two files, so every setting is written whole: a value left out of the
+  // game's own file would fall back to the series' one, not to the game's default.
+  const std::string all = p.console->save_text(
+      p.series.empty() ? con::SaveScope{}
+                       : con::SaveScope{.bind_changes = false, .setting_changes = false});
   if (p.series.empty()) return p.console->write_file(con::kConfigFile, all);
   std::string series, own;
   std::istringstream in(all);

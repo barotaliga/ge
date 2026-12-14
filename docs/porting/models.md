@@ -16,7 +16,7 @@ player carries in the third person. The held weapon in the first person is its o
 | Morph plugin | `kits/morph/read.hpp`, `model.hpp` | EVERY classic model family (the first's, the second's, the third's) and the sprite families into ONE form: skins, the seam split, every frame a morph target; damage refused |
 | Morph plugin | `kits/morph/tags.hpp`, `skin_file.hpp`, `blend.hpp` | The third family's own: a tag between two frames and what hangs on it, skin files (a material a surface), a frame blended on the CPU with its packed directions, a frame's reach and the level of detail by size in the view |
 | Morph plugin | `kits/morph/skeletal.hpp` | A skeletal model posed through its clips into morph frames, so the morph pass draws it unchanged |
-| Morph plugin | `kits/morph/smooth.hpp` | Per-frame smooth normals and the optional point-normal rounding (`r_models_smooth`, `r_models_rounded`) |
+| Morph plugin | `kits/morph/smooth.hpp` | Per-frame smooth normals (`r_models_smooth`) |
 | Morph plugin | `kits/morph/carry.hpp` | A figure's pieces cut out by shared edges, a piece's rigid fit across frames, a held model placed per frame (`carried`, `carried_by`), a mesh's geodesic ends (`surface_distance`, `surface_ends`: hands, feet, head) |
 | Morph plugin | `kits/morph/glb.hpp`, `overview_mesh.hpp` | A model as glTF (classic enhance's models stage); one frame for the overview |
 | Brush plugin | `kits/brush/app/grid_light.hpp`, `material_scene.hpp` (`add_entity_material`, `PlacedMesh`) | A 46 map's light grid read at a place, the frame's lights that move added, and laid on a mesh's vertices; a mesh that is not the map drawn by the classic picture with a material of its own |

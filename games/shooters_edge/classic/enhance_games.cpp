@@ -27,7 +27,9 @@ constexpr GameReach kReach[] = {
      "q2: its light styles not checked yet; q3: its own lights not checked yet"},
     {"r_shadows_live", "WWWW", ""},  // q2: its lamp panels cast (brush/lights.hpp)
     {"r_ao", "WWWW", ""},
-    {"r_decals", "WWUM", "q2: not checked yet; q3: its own marks, the switch not read (M107f)"},
+    {"r_decals", "WWUP",
+     "q2: not checked yet; q3: scorches, holes and the rail's, plasma's and BFG's melts shared; "
+     "its lightning, nail and blood marks its own"},
     {"r_water", "WWUW", "q2: not checked yet"},
     {"r_lava", "WWUW", "q2: not checked yet"},
     {"r_slime", "WWUW", "q2: not checked yet"},
@@ -65,13 +67,12 @@ constexpr GameReach kReach[] = {
      "q2: not checked yet; q3: traced on its polished floors (r_raytrace 2), no gloss for the "
      "probe at r_raytrace 0 on q3dm1 (M107e)"},
     {"r_bloom", "WWUU", "q2: q3: not checked yet"},
-    {"r_models_upscale", "WWUM",
-     "q2: not checked yet; q3: its models are md3s, not enhanced (M107f)"},
+    {"r_models_upscale", "WWUW",
+     "q2: not checked yet; q3: its figures', weapons' and items' pictures from the cache's skins"},
     {"r_models_smooth", "WWUP",
      "q2: not checked yet; q3: read, md3s not smoothed as Quake's (M107f)"},
-    {"r_models_rounded", "WWUM", "q2: not checked yet; q3: md3s not rounded (M107f)"},
     {"r_viewmodel_light", "WWUW", "q2: not checked yet"},
-    {"s_upscale", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
+    {"s_upscale", "WWUW", "q2: not checked yet; q3: its steps and borrowed voices by their files"},
     {"s_acoustics", "WWUW", "q2: not checked yet"},
 };
 

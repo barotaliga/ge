@@ -15,6 +15,7 @@
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/app/corpse_burst.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/client/ragdoll_gore.hpp"
 
 namespace shooters_edge::client {
 
@@ -261,6 +262,7 @@ void drop(Ragdolls& r, size_t i) {
   const Ragdoll& b = r.bodies[i];
   auto it = r.used.find(b.model);
   if (it != r.used.end()) it->second &= ~(1u << b.slot);
+  if (b.cap_slot != ~0u) r.caps_used &= ~(1u << b.cap_slot);
   r.bodies.erase(r.bodies.begin() + std::ptrdiff_t(i));
 }
 
@@ -274,7 +276,7 @@ std::vector<Ragdoll>::iterator handed_over(Ragdolls& r, const RagdollIn& in) {
   const auto best = std::find_if(r.bodies.begin(), r.bodies.end(), [&](const Ragdoll& b) {
     // The same figure: its model, or another of the same shape (the player drawn with the weapon
     // he holds, his corpse without it). It keeps drawing in its own model's spare frames.
-    if (b.burst || b.shape != in.shape) return false;
+    if (b.burst || b.gore || b.shape != in.shape) return false;
     if (b.left_t < 0 && b.seen >= r.frame) return false;  // its own entity, drawn dead this frame
     const double d[3] = {b.entity_at[0] - in.pose->position[0],
                          b.entity_at[1] - in.pose->position[1],
@@ -358,6 +360,7 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   rg::Settings settings;
   settings.gravity = {0, -world.gravity_m, 0};
   Ragdoll b;
+  b.shape = s.shape;
   b.body = rg::make_body(*s.shape, fit, s.velocity, settings);
   for (int32_t i = 0; i < b.body.points; i++)
     b.body.radius[size_t(i)] = std::max(b.body.radius[size_t(i)], kMinRadiusM);
@@ -464,6 +467,55 @@ void run_body(Ragdoll& b, const RagdollWorld& world, double t, BlowsOn* blew = n
   if (b.steps < due) b.steps = due;  // behind: the time is let go
 }
 
+// A body new at `t` from the figure `in` as it stands this frame, in a free spare-frame slot of
+// its model; the end when none is free. `born_blows`: the blows of the last moments push it.
+std::vector<Ragdoll>::iterator new_body(Ragdolls& r, const RagdollWorld& world, const RagdollIn& in,
+                                        double t, bool born_blows) {
+  const uint32_t n = in.mesh->vertex_count();
+  uint32_t& used = r.used[in.model];
+  uint32_t slot = 0;
+  while (slot < kRagdollBodies && (used & (1u << slot)) != 0) slot++;
+  if (slot == kRagdollBodies) return r.bodies.end();
+  const gr::MorphPose& p = *in.pose;
+  if (std::max(p.frame_a, p.frame_b) >= in.spare) return r.bodies.end();
+  // The mesh as it stands this frame, in the world.
+  const std::vector<float>& fa = in.mesh->positions[p.frame_a];
+  const std::vector<float>& fb = in.mesh->positions[p.frame_b];
+  const ge::core::Quat q{p.rotation[0], p.rotation[1], p.rotation[2], p.rotation[3]};
+  const Vec3 origin{p.position[0], p.position[1], p.position[2]};
+  r.verts.resize(n);
+  for (uint32_t v = 0; v < n; v++) {
+    const size_t k = size_t(v) * 3;
+    const double f = p.blend;
+    const Vec3 local{(fa[k] + (fb[k] - fa[k]) * f) * p.scale,
+                     (fa[k + 1] + (fb[k + 1] - fa[k + 1]) * f) * p.scale,
+                     (fa[k + 2] + (fb[k + 2] - fa[k + 2]) * f) * p.scale};
+    r.verts[v] = add(origin, ge::core::rotate(q, local));
+  }
+  const auto tracked = r.ways.find(in.entity);
+  const Vec3 velocity = tracked == r.ways.end() ? Vec3{0, 0, 0} : tracked->second.velocity;
+  const BodyStart start{in.shape,
+                        r.verts,
+                        in.mesh->indices,
+                        origin,
+                        ge::core::rotate(q, Vec3{0, 1, 0}),
+                        ge::core::rotate(q, Vec3{1, 0, 0}),  // the file's +x, the way it faces
+                        velocity,
+                        born_blows};
+  Ragdoll b = start_body(world, start, t, r.normals);
+  b.entity = in.entity;
+  b.modelindex = in.modelindex;
+  b.model = in.model;
+  b.shape = in.shape;
+  b.mesh = in.mesh;
+  b.spare = in.spare;
+  b.base = in.base;
+  b.slot = slot;
+  used |= 1u << slot;
+  r.bodies.push_back(std::move(b));
+  return r.bodies.end() - 1;
+}
+
 // `b` burst by the blows `blew` at `t`: noted for the effects (Ragdolls::bursts).
 void note_burst(Ragdolls& r, Ragdoll& b, const BlowsOn& blew, double t) {
   b.burst = true;
@@ -490,7 +542,67 @@ void note_burst(Ragdolls& r, Ragdoll& b, const BlowsOn& blew, double t) {
   r.bursts.push_back(std::move(out));
 }
 
+// Its pose into a spare frame (and its caps', torn), unless both already hold it.
+void write_frame(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r, Ragdoll& b) {
+  if (b.written >= 2) return;
+  b.flip ^= 1u;
+  b.written++;
+  const uint32_t bn = b.mesh->vertex_count();
+  r.verts.resize(bn);
+  rg::pose_skin(b.body, b.skin, r.verts, {});
+  normals_of(r.verts, b.mesh->indices, b.normal_sign, r.normals);
+  r.packed.resize(size_t(bn) * 4);
+  std::vector<float>& cpu = b.mesh->positions[b.spare + b.slot * 2 + b.flip];
+  for (uint32_t v = 0; v < bn; v++) {
+    const float at[3] = {float(r.verts[v].x - b.place[0]), float(r.verts[v].y - b.place[1]),
+                         float(r.verts[v].z - b.place[2])};
+    const float nr[3] = {float(r.normals[v].x), float(r.normals[v].y), float(r.normals[v].z)};
+    gr::pack_morph_vertex(at, nr, &r.packed[size_t(v) * 4]);
+    for (int k = 0; k < 3; k++) cpu[size_t(v) * 3 + size_t(k)] = at[k];
+  }
+  if (device != nullptr && morph != nullptr && morph->vertices) {
+    const uint64_t frame = b.spare + b.slot * 2 + b.flip;
+    device->queue.WriteBuffer(morph->vertices, (b.base + frame * bn) * 16, r.packed.data(),
+                              size_t(bn) * 16);
+  }
+  if (b.gore) write_caps(device, morph, r, b, b.flip);
+}
+
+// `r.bodies[i]` burst by `blew` at `t`: torn from its own model (r_gore), else noted for the
+// effects to throw the game's pieces.
+void burst_or_tear(Ragdolls& r, size_t i, const RagdollWorld& world, const BlowsOn& blew,
+                   double t) {
+  // The blow copied first: it may be the body's own (its last), and tearing moves the bodies.
+  const LimpBlow hardest = *blew.hardest;
+  BlowsOn kept = blew;
+  kept.hardest = &hardest;
+  const bool torn = world.gore && tear_ragdoll(r, i, hardest, blew.damage, t);
+  note_burst(r, r.bodies[i], kept, t);
+  r.bursts.back().gore = torn;
+}
+
 }  // namespace
+
+void mark_slug_blows(std::span<LimpBlow> blows, std::span<const SlugLine> slugs) {
+  for (LimpBlow& b : blows) {
+    if (b.blast || b.beam) continue;
+    const Vec3 at{b.at[0], b.at[1], b.at[2]};
+    for (const SlugLine& g : slugs) {
+      if (std::abs(g.t - b.t) > kSlugSameS) continue;
+      const Vec3 from{g.from[0], g.from[1], g.from[2]};
+      const Vec3 way = sub(Vec3{g.to[0], g.to[1], g.to[2]}, from);
+      const double len = length(way);
+      if (len < 1e-6) continue;
+      const Vec3 dir = mul(way, 1 / len);
+      const double along = std::clamp(dot(sub(at, from), dir), 0.0, len);
+      if (length(sub(at, add(from, mul(dir, along)))) > kSlugReachM) continue;
+      b.beam = true;
+      b.dir[0] = dir.x, b.dir[1] = dir.y, b.dir[2] = dir.z;
+      b.damage = std::max(b.damage, kSlugDamage);
+      break;
+    }
+  }
+}
 
 LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const double dir[3],
                     double t) {
@@ -515,6 +627,7 @@ LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const do
       break;
     case By::arc:
       b.speed = 0.4;
+      b.beam = true;
       break;
     case By::blast:
       b.speed = 3.0;
@@ -618,14 +731,38 @@ void begin_ragdolls(Ragdolls& r, double t) {
   for (size_t i = r.bodies.size(); i-- > 0;) {
     const Ragdoll& b = r.bodies[i];
     const bool left = b.left_t >= 0;
-    if (left ? (b.left_t > t || t - b.left_t > kHandOverS) : b.seen + 1 < r.frame) drop(r, i);
+    if (b.gore ? (b.torn_t > t || t - b.torn_t > kGoreKeepS || b.seen + 1 < r.frame)
+        : left ? (b.left_t > t || t - b.left_t > kHandOverS)
+               : b.seen + 1 < r.frame)
+      drop(r, i);
   }
   std::erase_if(r.bursts, [t](const RagdollBurst& b) { return b.t > t || t - b.t > kBurstKeepS; });
   std::erase_if(r.ways, [&r](const auto& w) { return w.second.seen + 1 < r.frame; });
+  std::erase_if(r.alive, [&r](const auto& a) { return a.second.frame + 1 < r.frame; });
 }
 
 void burst_ragdolls_now(Ragdolls& r, const RagdollWorld& world, double t) {
-  for (const int entity : world.burst_now) {
+  // r_gore's gib kills: a body begun where the figure last stood alive, taking the blows of the
+  // moment before as the ones that burst it.
+  std::vector<int> due(world.burst_now.begin(), world.burst_now.end());
+  for (const int entity : world.gore_kills) {
+    const auto a = r.alive.find(entity);
+    if (!world.gore || a == r.alive.end() || a->second.frame + 1 < r.frame) continue;
+    if (std::any_of(r.bodies.begin(), r.bodies.end(),
+                    [entity](const Ragdoll& b) { return b.entity == entity; }))
+      continue;
+    RagdollAlive alive = a->second;
+    alive.in.pose = &alive.pose;
+    r.alive.erase(a);
+    const auto made = new_body(r, world, alive.in, t, false);
+    if (made == r.bodies.end()) continue;
+    made->blows_t = t - kBurstBlowS;
+    made->look = alive.look;
+    made->has_look = alive.has_look;
+    made->seen = r.frame;
+    due.push_back(entity);
+  }
+  for (const int entity : due) {
     auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
                               [entity](const Ragdoll& b) { return b.entity == entity; });
     if (found == r.bodies.end() || found->burst) continue;
@@ -643,7 +780,7 @@ void burst_ragdolls_now(Ragdolls& r, const RagdollWorld& world, double t) {
       blew.hardest = &up;
       blew.damage = up.damage;
     }
-    note_burst(r, b, blew, t);
+    burst_or_tear(r, size_t(found - r.bodies.begin()), world, blew, t);
   }
 }
 
@@ -652,11 +789,18 @@ bool ragdoll_falling(const Ragdolls& r, int entity) {
                      [entity](const Ragdoll& b) { return b.entity == entity; });
 }
 
+bool ragdoll_killed_outright(const Ragdolls& r, int entity, int modelindex) {
+  const auto a = r.alive.find(entity);
+  return a != r.alive.end() && a->second.frame == r.frame && a->second.in.modelindex != modelindex;
+}
+
 void clear_ragdolls(Ragdolls& r) {
   r.bodies.clear();
   r.ways.clear();
   r.used.clear();
   r.bursts.clear();
+  r.alive.clear();
+  r.caps_used = 0;
 }
 
 bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
@@ -669,7 +813,10 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   if (n == 0 || in.mesh->positions.size() < size_t(in.spare) + kRagdollFrames) return false;
   auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
                             [&in](const Ragdoll& b) { return b.entity == in.entity; });
-  if (found != r.bodies.end() && in.step == 0 && !found->burst) {
+  if (found != r.bodies.end() && found->gore && (found->shape != in.shape || in.step == 0)) {
+    found->entity = 0;  // torn: its pieces lie on whatever the entity does now
+    found = r.bodies.end();
+  } else if (found != r.bodies.end() && in.step == 0 && !found->burst) {
     // Alive again: the body waits a moment for the corpse the game leaves where it lay.
     found->entity = 0;
     found->left_t = t;
@@ -679,49 +826,18 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     found = r.bodies.end();
   }
   if (found == r.bodies.end() && in.step >= 1) found = handed_over(r, in);
+  if (found == r.bodies.end() && in.step == 0 && world.gore) {  // alive: kept for a gib kill
+    RagdollAlive& a = r.alive[in.entity];
+    a.in = in;
+    a.pose = *in.pose;
+    a.in.pose = &a.pose;
+    a.in.drawn = nullptr;
+    a.frame = r.frame;
+  }
   if (found == r.bodies.end()) {
     if (in.step < 1 || in.step > 2) return false;  // seen first well into its death
-    uint32_t& used = r.used[in.model];
-    uint32_t slot = 0;
-    while (slot < kRagdollBodies && (used & (1u << slot)) != 0) slot++;
-    if (slot == kRagdollBodies) return false;
-    const gr::MorphPose& p = *in.pose;
-    if (std::max(p.frame_a, p.frame_b) >= in.spare) return false;
-    // The mesh as it stands this frame, in the world.
-    const std::vector<float>& fa = in.mesh->positions[p.frame_a];
-    const std::vector<float>& fb = in.mesh->positions[p.frame_b];
-    const ge::core::Quat q{p.rotation[0], p.rotation[1], p.rotation[2], p.rotation[3]};
-    const Vec3 origin{p.position[0], p.position[1], p.position[2]};
-    r.verts.resize(n);
-    for (uint32_t v = 0; v < n; v++) {
-      const size_t k = size_t(v) * 3;
-      const double f = p.blend;
-      const Vec3 local{(fa[k] + (fb[k] - fa[k]) * f) * p.scale,
-                       (fa[k + 1] + (fb[k + 1] - fa[k + 1]) * f) * p.scale,
-                       (fa[k + 2] + (fb[k + 2] - fa[k + 2]) * f) * p.scale};
-      r.verts[v] = add(origin, ge::core::rotate(q, local));
-    }
-    const auto tracked = r.ways.find(in.entity);
-    const Vec3 velocity = tracked == r.ways.end() ? Vec3{0, 0, 0} : tracked->second.velocity;
-    const BodyStart start{in.shape,
-                          r.verts,
-                          in.mesh->indices,
-                          origin,
-                          ge::core::rotate(q, Vec3{0, 1, 0}),
-                          ge::core::rotate(q, Vec3{1, 0, 0}),  // the file's +x, the way it faces
-                          velocity};
-    Ragdoll b = start_body(world, start, t, r.normals);
-    b.entity = in.entity;
-    b.modelindex = in.modelindex;
-    b.model = in.model;
-    b.shape = in.shape;
-    b.mesh = in.mesh;
-    b.spare = in.spare;
-    b.base = in.base;
-    b.slot = slot;
-    used |= 1u << slot;
-    r.bodies.push_back(std::move(b));
-    found = r.bodies.end() - 1;
+    found = new_body(r, world, in, t, true);
+    if (found == r.bodies.end()) return false;
   }
   Ragdoll& b = *found;
   b.seen = r.frame;
@@ -735,34 +851,12 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   BlowsOn blew;
   run_body(b, world, t, &blew);
   if (world.burst_damage > 0 && b.taken >= world.burst_damage && blew.hardest != nullptr) {
-    note_burst(r, b, blew, t);
+    burst_or_tear(r, size_t(found - r.bodies.begin()), world, blew, t);
     pose = gr::MorphPose{};
     pose.scale = 0;
     return true;
   }
-  // Its pose into a spare frame, unless both already hold it.
-  if (b.written < 2) {
-    b.flip ^= 1u;
-    b.written++;
-    const uint32_t bn = b.mesh->vertex_count();
-    r.verts.resize(bn);
-    rg::pose_skin(b.body, b.skin, r.verts, {});
-    normals_of(r.verts, b.mesh->indices, b.normal_sign, r.normals);
-    r.packed.resize(size_t(bn) * 4);
-    std::vector<float>& cpu = b.mesh->positions[b.spare + b.slot * 2 + b.flip];
-    for (uint32_t v = 0; v < bn; v++) {
-      const float at[3] = {float(r.verts[v].x - b.place[0]), float(r.verts[v].y - b.place[1]),
-                           float(r.verts[v].z - b.place[2])};
-      const float nr[3] = {float(r.normals[v].x), float(r.normals[v].y), float(r.normals[v].z)};
-      gr::pack_morph_vertex(at, nr, &r.packed[size_t(v) * 4]);
-      for (int k = 0; k < 3; k++) cpu[size_t(v) * 3 + size_t(k)] = at[k];
-    }
-    if (device != nullptr && morph != nullptr && morph->vertices) {
-      const uint64_t frame = b.spare + b.slot * 2 + b.flip;
-      device->queue.WriteBuffer(morph->vertices, (b.base + frame * bn) * 16, r.packed.data(),
-                                size_t(bn) * 16);
-    }
-  }
+  write_frame(device, morph, r, b);
   pose = gr::MorphPose{};
   for (int k = 0; k < 3; k++) pose.position[k] = b.place[k];
   pose.frame_a = pose.frame_b = b.spare + b.slot * 2 + b.flip;
@@ -785,7 +879,9 @@ bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in
   }
   if (found == r.bodies.end()) {
     if (in.step < 1 || in.step > 2) return false;  // seen first well into its death
-    if (r.bodies.size() >= kRagdollBodies) return false;
+    const auto whole =
+        std::count_if(r.bodies.begin(), r.bodies.end(), [](const Ragdoll& b) { return !b.gore; });
+    if (size_t(whole) >= kRagdollBodies) return false;
     Vec3 velocity{0, 0, 0};
     if (in.has_velocity) {
       velocity = in.velocity;
@@ -809,6 +905,67 @@ bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in
   rg::pose_skin(b.body, b.skin, verts, {});
   normals_of(verts, in.tris, b.normal_sign, normals);
   return true;
+}
+
+void ragdoll_normals(std::span<const Vec3> verts, std::span<const uint32_t> tris, float sign,
+                     std::vector<Vec3>& normals) {
+  normals_of(verts, tris, sign, normals);
+}
+
+void step_gore_points(Ragdolls& r, const RagdollWorld& world, double t) {
+  for (Ragdoll& b : r.bodies) {
+    if (!b.gore || b.mesh != nullptr || b.gore_ran == r.frame) continue;
+    b.gore_ran = r.frame;
+    b.seen = r.frame;
+    if (world.hull != nullptr || world.brushes != nullptr) run_body(b, world, t);
+  }
+}
+
+void note_ragdoll_look(Ragdolls& r, int entity, const gr::MorphDraw& look) {
+  if (const auto a = r.alive.find(entity); a != r.alive.end() && a->second.frame == r.frame) {
+    a->second.look = look;
+    a->second.has_look = true;
+  }
+  for (Ragdoll& b : r.bodies)
+    if (b.entity == entity && entity != 0) {
+      b.look = look;
+      b.has_look = true;
+    }
+}
+
+void step_gore(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
+               const RagdollWorld& world, double t, std::vector<gr::MorphDraw>& draws) {
+  for (Ragdoll& b : r.bodies) {
+    if (!b.gore || !b.has_look || b.gore_ran == r.frame) continue;
+    b.gore_ran = r.frame;
+    b.seen = r.frame;
+    if (world.hull != nullptr || world.brushes != nullptr) run_body(b, world, t);
+    write_frame(device, morph, r, b);
+    // Drawn as the body it was torn from was, in its own frame and about its own place.
+    gr::MorphDraw g = b.look;
+    g.model = b.model;
+    g.now = gr::MorphPose{};
+    for (int k = 0; k < 3; k++) g.now.position[k] = b.place[k];
+    g.now.frame_a = g.now.frame_b = b.spare + b.slot * 2 + b.flip;
+    g.last = b.last_drawn.scale > 0 ? b.last_drawn : g.now;
+    b.last_drawn = g.now;
+    g.warp = gr::MorphWarp{};
+    g.alpha = 1;
+    if (draws.size() < gr::kMaxMorphDraws) draws.push_back(g);
+    if (b.cap_slot == ~0u || r.cap_model == ~0u || draws.size() >= gr::kMaxMorphDraws) continue;
+    gr::MorphDraw cap = g;  // its caps: flesh lit as its skin is
+    cap.model = r.cap_model;
+    cap.skin = gr::kOwnSkin;
+    cap.slot = gr::kNoSlot;
+    cap.burn = gr::MorphBurn{};
+    cap.blood = gr::MorphBlood{};
+    cap.now.frame_a = cap.now.frame_b = b.cap_slot * 2 + b.flip;
+    cap.last = cap.now;
+    if (g.last.frame_a != g.now.frame_a)
+      cap.last.frame_a = cap.last.frame_b = b.cap_slot * 2 + (b.flip ^ 1u);
+    for (int k = 0; k < 3; k++) cap.last.position[k] = g.last.position[k];
+    draws.push_back(cap);
+  }
 }
 
 }  // namespace shooters_edge::client

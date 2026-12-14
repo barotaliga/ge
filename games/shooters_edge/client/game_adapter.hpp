@@ -144,6 +144,11 @@ struct GameAdapter {
   // The sound `name` (as the server or a demo names it) read; false as open_model is.
   bool (*open_sound)(const GameAdapter& self, const SearchPath& files, const std::string& name,
                      ge::audio::Pcm& out, std::string& error) = nullptr;
+  // The file under the sounds' folder that the sound `name` is read from, where the game reads
+  // another than the name says (a figure's step by its kind, a voice another figure lends):
+  // what classic enhance's cache is asked for under s_upscale. None: the name itself.
+  std::string (*sound_file)(const GameAdapter& self, const SearchPath& files,
+                            const std::string& name) = nullptr;
   // The HUD's and the menus' pictures the files hold, each from a picture file of its name when
   // there is one, else classic-enhance's upscaled copy when `enhance` (the packs' cache under
   // `cache_root`, empty: its own folder), else the game's own.

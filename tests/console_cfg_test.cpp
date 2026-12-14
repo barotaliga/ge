@@ -163,8 +163,10 @@ TEST(saving_one_part_writes_each_setting_with_its_value_there) {
   v.set("gamma", "0.8", Source::local);
   const auto game = [](std::string_view l) { return l.starts_with("game:"); };
   const std::string series =
-      c.save_text({.binds = true, .layers = [&](std::string_view l) { return !game(l); }});
-  const std::string own = c.save_text({.binds = false, .layers = game});
+      c.save_text({.binds = true, .setting_changes = false, .layers = [&](std::string_view l) {
+                     return !game(l);
+                   }});
+  const std::string own = c.save_text({.binds = false, .setting_changes = false, .layers = game});
   CHECK_MSG(series.find("\ncrosshair \"5\"") != std::string::npos, series);  // set aside
   CHECK(series.find("\ngamma \"0.8\"") != std::string::npos);
   CHECK(series.find("\ncentertime \"2\"") != std::string::npos);  // unset: the engine's
@@ -186,7 +188,7 @@ TEST(an_archived_cheat_is_left_out_of_the_saved_config) {
   Console c;
   c.cvars().add({.name = "cl_kick", .fallback = "1", .flags = kArchive | kCheat});
   c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
-  const std::string saved = c.save_text();
+  const std::string saved = c.save_text({.setting_changes = false});
   CHECK_MSG(saved.find("cl_kick") == std::string::npos, saved);
   CHECK(saved.find("\nfov \"90\"") != std::string::npos);
 }
@@ -233,7 +235,7 @@ TEST(saving_only_the_changes_leaves_the_game_s_aliases_out) {
   CHECK_MSG(text.find("alias d1") == std::string::npos, text);
   CHECK_MSG(text.find("alias zoom \"fov 30\"") != std::string::npos, text);
   CHECK_MSG(text.find("alias newgame \"map base2\"") != std::string::npos, text);
-  CHECK(c.save_text().find("alias d1") != std::string::npos);  // a whole save keeps every one
+  CHECK(c.save_text({.bind_changes = false}).find("alias d1") != std::string::npos);  // whole
   CHECK(c.drop_default_aliases() == 1);
   CHECK(c.aliases().count("d1") == 0 && c.aliases().count("zoom") == 1 &&
         c.aliases().count("newgame") == 1);
@@ -305,4 +307,116 @@ TEST(related_names_come_from_the_stored_list_the_words_and_the_family) {
   CHECK(related_names(c, "adr0", "", "", "") == "adr1");
   CHECK(related_names(c, "cl_bob", "", "", "").empty());  // "cl" is a category, not a family
   CHECK(related_names(c, "cl_bob", "", "Like cl_roll, not fov.", "") == "cl_roll");
+}
+
+namespace {
+
+void keep_files(Console& c, std::map<std::string, std::string>& files) {
+  c.set_files(
+      [&files](std::string_view name, std::string& text) {
+        const auto it = files.find(std::string(name));
+        if (it == files.end()) return false;
+        text = it->second;
+        return true;
+      },
+      [&files](std::string_view name, std::string_view text) {
+        files[std::string(name)] = std::string(text);
+        return true;
+      });
+}
+
+}  // namespace
+
+// ONE NAME RULE: ".cfg" may be left off every cfg command's name; a name leading out is refused.
+TEST(a_config_name_is_the_same_file_with_or_without_cfg) {
+  CHECK(cfg_file_name("mine") == "mine.cfg");
+  CHECK(cfg_file_name("mine.cfg") == "mine.cfg");
+  Console c;
+  std::map<std::string, std::string> files;
+  keep_files(c, files);
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
+  c.execute("fov 110; cfg_save empezar");
+  CHECK(files.count("empezar.cfg") == 1);
+  c.execute("fov 90; cfg_load empezar.cfg");
+  CHECK(c.cvars().find("fov")->value == "110");
+  c.execute("fov 90; exec empezar");
+  CHECK(c.cvars().find("fov")->value == "110");
+  CHECK(!save_named(c, "q2", "../../escape"));
+  CHECK(files.count("../escape.cfg") == 0);
+}
+
+// A game's own configs in its folder: written and read by name, a missing one quietly false.
+TEST(named_configs_save_and_load_in_a_folder_the_game_picks) {
+  Console c;
+  std::map<std::string, std::string> files;
+  keep_files(c, files);
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
+  c.execute("fov 105");
+  CHECK(save_named(c, "baseq2", "duel"));
+  CHECK_MSG(files.count("baseq2/duel.cfg") == 1, c.output().back());
+  CHECK(files["baseq2/duel.cfg"].find("fov") != std::string::npos);
+  c.execute("fov 90");
+  CHECK(load_named(c, "baseq2", "duel.cfg"));
+  c.run();
+  CHECK(c.cvars().find("fov")->value == "105");
+  const size_t said = c.problems().size();
+  CHECK(!load_named(c, "baseq2", "nothing"));
+  CHECK(c.problems().size() == said);
+}
+
+// A SAVE HOLDS ONLY THE CHANGES: a setting at its default is left out, so a new default reaches
+// it; a seta'd variable of the player's own is always kept.
+TEST(a_save_writes_only_what_the_player_changed) {
+  Console c;
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
+  c.cvars().add({.name = "gamma", .fallback = "1", .flags = kArchive});
+  c.execute("bind space +jump");
+  c.binds().keep_defaults();
+  c.execute("gamma 0.8; seta my_note 1; bind f +attack");
+  const std::string text = c.save_text();
+  CHECK_MSG(text.find("fov") == std::string::npos, text);
+  CHECK(text.find("gamma \"0.8\"") != std::string::npos);
+  CHECK(text.find("seta my_note \"1\"") != std::string::npos);
+  CHECK(text.find("bind f \"+attack\"") != std::string::npos);
+  CHECK(text.find("space") == std::string::npos && text.find("unbindall") == std::string::npos);
+  const std::string whole = c.save_text({.bind_changes = false, .setting_changes = false});
+  CHECK(whole.find("fov \"90\"") != std::string::npos &&
+        whole.find("unbindall") != std::string::npos);
+}
+
+// THE HOOKS: f_start runs last in the startup order when the player made it, f_exit when the
+// program quits; neither says anything when not defined.
+TEST(f_start_runs_after_every_config_and_f_exit_on_quit) {
+  Console c;
+  std::map<std::string, std::string> files{
+      {"config.cfg", "alias f_start \"cfg_load empezar\"\nalias f_exit \"cfg_save leaving\"\n"},
+      {"empezar.cfg", "fov 120\n"}};
+  keep_files(c, files);
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
+  start(c, client_order(c), {"+fov", "100"});
+  CHECK_MSG(c.cvars().find("fov")->value == "120", c.cvars().find("fov")->value);
+  CHECK(run_exit_hook(c));
+  CHECK(files.count("leaving.cfg") == 1);
+  Console quiet;
+  start(quiet, client_order(quiet), {});
+  CHECK(!run_exit_hook(quiet));
+  CHECK(quiet.problems().empty());
+}
+
+// THE SYNONYMS' LEVEL: 1 saves the name a setting was set by, 2 works but saves ours and hides
+// them from completion, 0 refuses them.
+TEST(con_synonyms_picks_which_names_work_and_which_a_save_writes) {
+  Console c;
+  c.cvars().add({.name = "r_viewmodel_size", .fallback = "1", .flags = kArchive});
+  CHECK(c.cvars().add_synonym("r_viewmodelsize", "r_viewmodel_size"));
+  c.execute("r_viewmodelsize 0.5");
+  CHECK(c.cvars().find("r_viewmodel_size")->value == "0.5");
+  CHECK_MSG(c.save_text().find("\nr_viewmodelsize \"0.5\"") != std::string::npos, c.save_text());
+  c.execute("con_synonyms 2; r_viewmodelsize 0.6");
+  CHECK(c.cvars().find("r_viewmodel_size")->value == "0.6");
+  CHECK(c.save_text().find("\nr_viewmodel_size \"0.6\"") != std::string::npos);
+  c.execute("con_synonyms 0");
+  c.execute("r_viewmodelsize 0.7");
+  CHECK(c.cvars().find("r_viewmodel_size")->value == "0.6");
+  CHECK(!c.problems().empty());
 }

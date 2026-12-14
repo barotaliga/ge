@@ -134,11 +134,6 @@ Q3Mote q3_plasma_spark(const ge::shooter::Vec3f& origin, const ge::shooter::Vec3
 // Where a mote that `falls` is `age_ms` after it started.
 ge::shooter::Vec3f q3_mote_at(const Q3Mote& mote, int32_t age_ms, bool falls);
 
-// How far along `from` to `to` a line first meets a standing body's box about `origin` (mins
-// and maxs about it), 0 to 1; 1: it passes the box by. A line that starts inside meets it at 0.
-float q3_line_meets_box(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to,
-                        const ge::shooter::Vec3f& origin, const float mins[3], const float maxs[3]);
-
 // Where a line ends: at the first wall (by `world`; null: no world is asked) or the first of
 // the scene's living figures that is not `owner`'s.
 struct Q3LineCut {
@@ -176,6 +171,9 @@ class Q3EffectMeshes {
   void begin(const Q3Scene& scene);
   void muzzle(int32_t client, const std::array<float, 3>& at);
   void stands(const ge::shooter::Vec3f& origin, float yaw);
+  // r_gore: a body the game burst at `at` this frame was torn from its own figure by the things'
+  // drawer (client/ragdoll_gore.hpp): its burst throws its blood and none of the game's pieces.
+  void torn(const ge::shooter::Vec3f& at) { torn_.push_back(at); }
   // A figure (by its entity) running or running backwards under haste, standing at `origin`: a
   // puff at its feet every tenth of a second, widening and thinning over half a second.
   void hurries(int32_t entity, const ge::shooter::Vec3f& origin);
@@ -255,6 +253,7 @@ class Q3EffectMeshes {
   const ge::brush::Map* traced_ = nullptr;
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
+  std::vector<ge::shooter::Vec3f> torn_;  // this frame's bursts torn from their figures (`torn`)
   bool corpse_gibs_ = false;  // v_ragdoll_gibs in the modern look: bursts thrown by the blow
   double gib_blood_ = 0;  // r_blood_gibs as the frame has it (0: the classic picture, r_blood off)
   struct GibFlight {

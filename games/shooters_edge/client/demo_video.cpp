@@ -488,7 +488,9 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   }
   std::vector<ge::lab::Picture> gif_frames;
 
-  DemoSounds sounds(synth, files, o.volume);
+  // Heard as its own game reads sounds (Quake III's steps by the figure's kind, its borrowed
+  // voices): the recording's adapter, the home one when none is named.
+  DemoSounds sounds(synth, files, o.volume, 0, o.game != nullptr ? *o.game : home_adapter());
   DemoVoices voices(synth, o.voice_volume);
   const look::Picture look_default;
   const look::Picture& look = o.picture ? *o.picture : look_default;

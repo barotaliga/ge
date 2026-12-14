@@ -4,8 +4,7 @@
 // - A model (`progs/<name>.mdl`) becomes `models/<name>.glb`: its skins enhanced by the texture
 //   enhancer (glowing texels as an emissive picture), its mesh smooth-shaded with every frame's
 //   own normals, every frame a morph target and its frames played as clips (`morph::write_glb`),
-//   in metres. Rounding the facets (`morph::smooth_model`) is an option, off: smooth shading
-//   alone keeps the silhouettes the artists drew.
+//   in metres; the facets stay as built, so the silhouettes are the ones the artists drew.
 // - A sprite (`progs/<name>.spr`) becomes `sprites/<name>/<frame>.png`, each frame with its
 //   transparent texels (index 255) clear, at the source size.
 // - The second family's models and sprites keep their pictures outside, in the game's picture
@@ -47,7 +46,6 @@ struct ModelOptions {
   // name; false stops the stage (its error already set by the caller). None: not called.
   std::function<bool(const std::string& name, uint32_t done, uint32_t total)> each;
   int skin_scale = 4;  // the skins' upscale (1..8); the rest of the texture options apply
-  int round = 0;       // 0: smooth shading only; n > 1: every triangle rounded into n * n
 };
 
 struct ModelStats {

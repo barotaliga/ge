@@ -88,10 +88,17 @@ TEST(resetall_returns_every_setting_but_the_read_only) {
   CHECK(c.cvars().find("version")->value == "1");
 }
 
-TEST(cfg_reset_puts_settings_and_keys_back_and_saves) {
+TEST(cfg_reset_puts_settings_and_keys_back_and_deletes_the_config) {
   Console c;
   std::map<std::string, std::string> files;
   use_files(c, files);
+  c.set_remover([&files](std::string_view name) {
+    files.erase(std::string(name));
+    return true;
+  });
+  files["config.cfg"] = "fov 110\n";
+  files["config.q2.cfg"] = "fov 100\n";
+  c.add_config_layer("config.q2.cfg");
   c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
   c.cvars().add({.name = "sensitivity", .fallback = "3", .flags = kArchive});
   c.binds().set(BindMode::game, "space", "+jump");
@@ -100,14 +107,14 @@ TEST(cfg_reset_puts_settings_and_keys_back_and_saves) {
   CHECK(c.cvars().find("fov")->value == "90");
   CHECK(c.cvars().find("sensitivity")->value == "3");
   CHECK(c.binds().get(BindMode::game, "space") == "+jump");
-  bool saved = false;
-  for (const auto& [name, text] : files)
-    if (name.ends_with("config.cfg")) saved = text.find("110") == std::string::npos;
-  CHECK(saved);
+  // The config is gone, so the defaults (new ones too) rule; a game's own layer stays.
+  CHECK(files.count("config.cfg") == 0 && files.count("config.q2.cfg") == 1);
   bool told = false;
   for (const std::string& line : c.output())
     told = told || line == "2 settings put back to default, and every key.";
   CHECK(told);
+  c.execute("cfg_reset all");
+  CHECK(files.count("config.q2.cfg") == 0);
 }
 
 TEST(writeconfig_writes_binds_and_archived_by_default) {

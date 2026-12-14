@@ -9,6 +9,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 
 namespace {
@@ -154,4 +155,65 @@ TEST(a_players_teleport_flash_is_a_warp_for_the_shared_effects_once) {
   scene.time_ms = 3010;  // the same flashes in the next scene: taken already
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.game_warps.empty());
+}
+
+TEST(a_rails_plasmas_and_bfgs_mark_is_the_shared_glowing_melt_once) {
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  cl::Q3SceneEffect rail = blast_of(gc::kQ3Railgun, 1990, false);
+  rail.mark = cl::Q3Mark::energy;
+  rail.facing = {0, 0, 1};
+  cl::Q3SceneEffect bfg = blast_of(gc::kQ3Bfg, 1991);
+  bfg.mark = cl::Q3Mark::burn;
+  cl::Q3SceneEffect lightning = blast_of(gc::kQ3LightningGun, 1992, false);
+  lightning.mark = cl::Q3Mark::hole;  // its own mark stays
+  scene.effects = {rail, bfg, lightning};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 2 && fx.explosions.empty());
+  CHECK(fx.effects[0].kind == cl::EffectKind::named && fx.effects[0].name == "q3_slug_mark");
+  CHECK(fx.effects[0].at.x == 1990.0f && fx.effects[0].way.z == 1.0f);
+  CHECK(fx.effects[1].name == "q3_ball_mark");
+  CHECK(cl::q3_glow_name(gc::kQ3PlasmaGun) == "q3_bolt_mark");
+  CHECK(cl::q3_glow_name(gc::kQ3LightningGun).empty());
+  cl::q3_scene_fx(scene, fx);  // the same scene again
+  CHECK(fx.effects.size() == 2);
+}
+
+TEST(a_shotguns_pellets_go_to_the_shared_effects_as_their_lines_once) {
+  cl::Q3Scene scene;
+  scene.time_ms = 3000;
+  cl::Q3SceneEffect shot;
+  shot.kind = cl::Q3EffectKind::spread;
+  shot.owner = 1;
+  shot.number = 7;
+  shot.born_ms = 2990;
+  shot.at = {0, 0, 0};
+  shot.to = {1000, 0, 0};
+  scene.effects = {shot};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == size_t(gc::kQ3PelletCount));
+  for (const cl::Effect& e : fx.effects) {
+    CHECK(e.line && e.kind == cl::EffectKind::impact && e.end.x == 0.0f);
+    CHECK(e.at.x > 1000.0f);  // out in the open: the walls are the shared effects' to find
+  }
+  cl::q3_scene_fx(scene, fx);  // the same scene again
+  CHECK(fx.effects.size() == size_t(gc::kQ3PelletCount));
+  // A body standing in the way bleeds where the pellets meet it; the shooter's own does not.
+  cl::Q3SceneFigure body;
+  body.client = 2;
+  body.origin = {200, 0, 0};
+  cl::Q3SceneFigure own;
+  own.client = 1;
+  scene.figures = {body, own};
+  scene.effects[0].born_ms = 2995;
+  cl::q3_scene_fx(scene, fx);
+  int blood = 0;
+  for (size_t i = gc::kQ3PelletCount; i < fx.effects.size(); ++i)
+    if (fx.effects[i].kind == cl::EffectKind::blood) {
+      ++blood;
+      CHECK(fx.effects[i].at.x >= 184.0f && fx.effects[i].at.x <= 216.0f);  // in its box
+    }
+  CHECK(blood > 0);
 }

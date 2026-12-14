@@ -26,6 +26,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/world_films.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
@@ -218,12 +219,19 @@ const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { 
 
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
-                          std::span<const std::string> figures,
-                          std::span<const std::string> models) {
-  const ba::PictureSource source = [&files](std::string_view name, ge::assets::Image* out) {
+                          std::span<const std::string> figures, std::span<const std::string> models,
+                          const std::filesystem::path* skins) {
+  const ba::PictureSource source = [&files, skins](std::string_view name, ge::assets::Image* out) {
     if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
     std::optional<ge::assets::Image> img = cc::open_picture(files, name);
     if (!img) return false;
+    // A model's enhanced picture in its place: its stages' coordinates are shares of the
+    // picture, so a finer one wraps the model the same.
+    ge::assets::Image big;
+    if (skins != nullptr && !skins->empty() && img->width > 0 && img->height > 0 &&
+        ge::classic::cached_skin(*skins, name, uint32_t(img->width), uint32_t(img->height), &big) >
+            0)
+      *img = std::move(big);
     *out = std::move(*img);
     return true;
   };

@@ -305,7 +305,10 @@ TEST(cfg_save_keeps_the_players_value_under_a_meta) {
   c.cvars().find("fov")->explicit_set = false;  // as a fresh start would have it
   c.execute("cl_comp 1");
   CHECK(c.cvars().find("fov")->value == "120");
-  CHECK_MSG(c.save_text().find("\nfov \"90\"\n") != std::string::npos, c.save_text());
+  // The player's value is the default: a save of the changes leaves it out, a whole one keeps it.
+  CHECK_MSG(c.save_text().find("\nfov ") == std::string::npos, c.save_text());
+  const std::string whole = c.save_text({.setting_changes = false});
+  CHECK_MSG(whole.find("\nfov \"90\"\n") != std::string::npos, whole);
 }
 
 TEST(a_tap_sees_every_line_printed_and_the_sink_still_gets_it) {
