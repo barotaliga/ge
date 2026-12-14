@@ -262,6 +262,9 @@ struct Options {
   // A teleporter's face drawn as a shimmering field (v2); off: its own warped picture, as the
   // classic draws it (r_teleports).
   bool teleport_field = true;
+  // The field lit by the light on the floor in front of it (draw_data.hpp's `tele_lit`), as the
+  // room lights a painted face; off: lit full (r_teleports_lit).
+  bool teleport_lit = true;
   // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, r_bonfires): from higher
   // up, softer and brighter (`fire_light_gain`).
   bool bonfires = false;
@@ -495,7 +498,7 @@ struct GpuBsp {
   // The sky box's turn this frame (sky_box.hpp's `sky_box_turn`): the matrix's rows; the first
   // row's w the GL look's wave clock (Options::wave_clock), the second's its ripple's most in
   // texels (Scene::warp_reach), the third's 1 for the teleporters' faces as their warped pictures
-  // (Options::teleport_field off).
+  // (Options::teleport_field off), 2 for their field lit by the room (Options::teleport_lit).
   float sky_turn[3][4];
   // The textures' detail: x the mip they are drawn from at the nearest (Options::picmip), y 1 for
   // the faces as painted (Options::fullbright), zw unused.
