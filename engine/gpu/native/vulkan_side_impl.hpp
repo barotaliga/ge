@@ -25,6 +25,8 @@ namespace vk_side {
 
 inline constexpr VkFormat kViewFormats[] = {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB};
 inline constexpr VkFormat kHdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
+inline constexpr VkFormat kDepthOutFormat = VK_FORMAT_R32_SFLOAT;  // a pass's depth, shared
+inline constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;     // the pass's own depth test
 inline constexpr VkImageSubresourceRange kWhole{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 
 // The image's create info with the chain it was made with: Dawn makes its own VkImage over the
@@ -43,18 +45,19 @@ struct ImageInfo {
             uint32_t share_with = VK_QUEUE_FAMILY_IGNORED) {
     const bool storage = use == SideImageUse::compute;
     const bool hdr = use == SideImageUse::hdr;
+    const bool depth = use == SideImageUse::depth;
     formats.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO;
-    formats.viewFormatCount = storage || hdr ? 1 : 2;
-    formats.pViewFormats = hdr ? &kHdrFormat : kViewFormats;
+    formats.viewFormatCount = storage || hdr || depth ? 1 : 2;
+    formats.pViewFormats = hdr ? &kHdrFormat : depth ? &kDepthOutFormat : kViewFormats;
     external.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
     external.pNext = &formats;
     external.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
     create.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     create.pNext = &external;
     // Dawn views an RGBA8 texture as sRGB too, so the format is mutable within the list.
-    create.flags = hdr ? 0 : VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+    create.flags = hdr || depth ? 0 : VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
     create.imageType = VK_IMAGE_TYPE_2D;
-    create.format = hdr ? kHdrFormat : VK_FORMAT_R8G8B8A8_UNORM;
+    create.format = hdr ? kHdrFormat : depth ? kDepthOutFormat : VK_FORMAT_R8G8B8A8_UNORM;
     create.extent = {width, height, 1};
     create.mipLevels = 1;
     create.arrayLayers = 1;
@@ -85,6 +88,7 @@ struct Image {
   VkImageView storage_view = VK_NULL_HANDLE;  // a compute image's view for dispatches, made once
   bool storage = false;                       // made for dispatches to write (SideImageUse)
   bool hdr = false;                           // RGBA16F (SideImageUse::hdr)
+  bool depth = false;                         // R32F, a pass's depth (SideImageUse::depth)
   bool handed_over = false;  // Dawn holds it now (access begun): the side path keeps off it
   bool from_dawn = false;  // given back by Dawn: the next submit takes it from the external family
   wgpu::SharedTextureMemory shared;  // Dawn's import of the memory, made at the first share
@@ -102,6 +106,15 @@ struct Pipeline {
   uint32_t images = 0;        // a compute pipeline's storage images, bound after its buffers
   uint32_t uniform_mask = 0;  // bit b: buffer binding b is a uniform buffer
   uint32_t push_bytes = 0;
+  bool depth = false;  // a mesh pipeline that tests depth and writes it out (SideMeshInputs)
+};
+
+// The depth a pass with depth tests against (D32F, kept between draws of the same size).
+struct DepthTarget {
+  VkImage image = VK_NULL_HANDLE;
+  VkDeviceMemory memory = VK_NULL_HANDLE;
+  VkImageView view = VK_NULL_HANDLE;
+  uint32_t width = 0, height = 0;
 };
 
 // A storage buffer in host-visible memory, written once at its making.
@@ -167,10 +180,13 @@ struct VulkanSide::Impl {
   uint32_t family = 0;
   VkCommandPool pool = VK_NULL_HANDLE;
   VkPhysicalDeviceMemoryProperties memory{};
-  std::vector<vk_side::Image> images;        // ImageId - 1
-  VkRenderPass pass = VK_NULL_HANDLE;        // one RGBA8 colour target, cleared, kept for drawing
-  std::vector<vk_side::Pipeline> pipelines;  // PipelineId - 1
-  std::vector<vk_side::Buffer> buffers;      // BufferId - 1
+  std::vector<vk_side::Image> images;  // ImageId - 1
+  VkRenderPass pass = VK_NULL_HANDLE;  // one RGBA8 colour target, cleared, kept for drawing
+  // RGBA8 colour, the R32F depth written out, the D32F depth tested (all cleared).
+  VkRenderPass depth_pass = VK_NULL_HANDLE;
+  vk_side::DepthTarget depth_target;
+  std::vector<vk_side::Pipeline> pipelines;       // PipelineId - 1
+  std::vector<vk_side::Buffer> buffers;           // BufferId - 1
   VkDescriptorPool descriptors = VK_NULL_HANDLE;  // reset before each draw (draws wait idle)
 
   // Async compute (M105j): a queue of a family that computes and does not draw, where the GPU has
@@ -317,6 +333,11 @@ struct VulkanSide::Impl {
       }
       if (descriptors != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, descriptors, nullptr);
       if (pass != VK_NULL_HANDLE) vkDestroyRenderPass(device, pass, nullptr);
+      if (depth_pass != VK_NULL_HANDLE) vkDestroyRenderPass(device, depth_pass, nullptr);
+      if (depth_target.view != VK_NULL_HANDLE)
+        vkDestroyImageView(device, depth_target.view, nullptr);
+      if (depth_target.image != VK_NULL_HANDLE) vkDestroyImage(device, depth_target.image, nullptr);
+      if (depth_target.memory != VK_NULL_HANDLE) vkFreeMemory(device, depth_target.memory, nullptr);
       for (vk_side::Image& im : images) {
         for (VkSemaphore s : im.waits) vkDestroySemaphore(device, s, nullptr);
         if (im.storage_view != VK_NULL_HANDLE) vkDestroyImageView(device, im.storage_view, nullptr);

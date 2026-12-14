@@ -14,7 +14,9 @@
 //   DawnMeshletMesh dawn;  create_dawn_meshlets(device, meshlets, positions, format, dawn, &why);
 //   draw_dawn_meshlets(device, dawn, encoder, target_view, view, clear);
 //
-// No depth yet: the pass draws one closed mesh, whose front faces never overlap.
+// With depth (made so), the nearest triangle wins on both paths: the side pass writes the depth
+// out as an R32F side image (SideImageUse::depth) beside its colour, Dawn's into a Depth32Float
+// target; `copy_side_depth` (render/side_depth.hpp) puts the side's into Dawn's frame.
 //
 // ge:summary Meshlets drawn by the side device's mesh shader or by Dawn's indexed draws, same cull
 // ge:keywords render meshlets mesh-shaders meshlet-draw cluster-culling frustum normal-cone
@@ -54,16 +56,22 @@ struct SideMeshletMesh {
   gpu::VulkanSide::BufferId buffers[5] = {};
   std::vector<Meshlet> meshlets;  // the bounds the cull reads
   std::vector<uint32_t> visible;
+  bool depth = false;  // tests depth and writes it out (draws take a depth image)
 };
 
-// The mesh's buffers and the pass's pipeline on the side device. False with `why` where the GPU
-// has no mesh shaders or the driver refuses them (draw it with Dawn instead).
+// The mesh's buffers and the pass's pipeline on the side device, with `depth` one that tests
+// depth and writes it out. False with `why` where the GPU has no mesh shaders or the driver
+// refuses them (draw it with Dawn instead).
 bool create_side_meshlets(gpu::VulkanSide& side, const Meshlets& meshlets,
-                          std::span<const float> positions, SideMeshletMesh& out, std::string* why);
+                          std::span<const float> positions, SideMeshletMesh& out, std::string* why,
+                          bool depth = false);
 
-// Clear `image` to `clear_rgba`, draw the visible meshlets over it and wait.
+// Clear `image` to `clear_rgba`, draw the visible meshlets over it and wait. A mesh made with
+// depth also takes `depth`, a SideImageUse::depth image of the same size: cleared to 1 (far) and
+// left holding the depth of every pixel drawn.
 bool draw_side_meshlets(SideMeshletMesh& s, gpu::VulkanSide::ImageId image, const MeshletView& view,
-                        const float clear_rgba[4], std::string* why);
+                        const float clear_rgba[4], std::string* why,
+                        gpu::VulkanSide::ImageId depth = 0);
 
 struct DawnMeshletMesh {
   wgpu::Buffer positions, indices, uniform;
@@ -72,18 +80,19 @@ struct DawnMeshletMesh {
   std::vector<Meshlet> meshlets;
   std::vector<uint32_t> first_index;  // each meshlet's first entry in `indices`
   std::vector<uint32_t> visible;
+  bool depth = false;  // tests against a Depth32Float target (draws take its view)
 };
 
-// The mesh's buffers and a pipeline drawing into a `format` target. False with `why` on a mesh
-// with no triangles.
+// The mesh's buffers and a pipeline drawing into a `format` target, with `depth` testing against
+// a Depth32Float one too (less, written). False with `why` on a mesh with no triangles.
 bool create_dawn_meshlets(gpu::Device& device, const Meshlets& meshlets,
                           std::span<const float> positions, wgpu::TextureFormat format,
-                          DawnMeshletMesh& out, std::string* why);
+                          DawnMeshletMesh& out, std::string* why, bool depth = false);
 
-// Record a pass clearing `target` to `clear_rgba` and drawing the visible meshlets over it (the
-// view goes up by a queue write before the pass).
+// Record a pass clearing `target` to `clear_rgba` (and a mesh made with depth, `depth` to 1) and
+// drawing the visible meshlets over it (the view goes up by a queue write before the pass).
 void draw_dawn_meshlets(gpu::Device& device, DawnMeshletMesh& d, wgpu::CommandEncoder& encoder,
                         const wgpu::TextureView& target, const MeshletView& view,
-                        const float clear_rgba[4]);
+                        const float clear_rgba[4], const wgpu::TextureView& depth = {});
 
 }  // namespace ge::render
