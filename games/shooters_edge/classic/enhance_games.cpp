@@ -29,7 +29,7 @@ constexpr GameReach kReach[] = {
     {"r_ao", "WWWW", ""},
     {"r_decals", "WWUP",
      "q2: not checked yet; q3: scorches, holes and the rail's, plasma's and BFG's melts shared; "
-     "its lightning, nail, pellet and blood marks its own"},
+     "its lightning, nail and blood marks its own"},
     {"r_water", "WWUW", "q2: not checked yet"},
     {"r_lava", "WWUW", "q2: not checked yet"},
     {"r_slime", "WWUW", "q2: not checked yet"},

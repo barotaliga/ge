@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
@@ -157,6 +158,30 @@ bool monster_spit_hit(const FxScene& l, FxState& s, const Effect& e, const doubl
   return true;
 }
 
+// A round given as its whole line (Effect::line) cut by the map's walls: `out` the hit on the
+// first wall before its end, or the blood on the body it met; false: it struck nothing to show.
+// The brushes' tracer is the limp bodies' (FxState::ragdoll_brushes), made here for the map.
+bool round_cut(const FxScene& l, FxState& s, const Effect& e, Effect& out) {
+  if (l.map == nullptr) return false;
+  const ge::brush::Map& m = l.map->bsp.map;
+  if (m.family != ge::brush::Family::v38 && m.family != ge::brush::Family::v46) return false;
+  if (s.ragdoll_map != &m || s.ragdoll_brushes == nullptr) {
+    s.ragdoll_brushes = std::make_shared<ge::brush::BrushTracer>(m);
+    s.ragdoll_map = &m;
+  }
+  constexpr int32_t kSolid = 1;  // both families' solid contents
+  const float from[3] = {e.end.x, e.end.y, e.end.z}, to[3] = {e.at.x, e.at.y, e.at.z};
+  const float point[3] = {0, 0, 0};
+  const ge::brush::Trace hit = s.ragdoll_brushes->trace(from, to, point, point, kSolid);
+  out = e;
+  if (hit.fraction < 1 && !hit.start_solid) {
+    out.kind = EffectKind::impact;
+    out.at = {hit.end[0], hit.end[1], hit.end[2]};
+    return true;
+  }
+  return e.kind == EffectKind::blood;
+}
+
 }  // namespace
 
 // The missiles' flights kept for the next frame, then a campaign's other effects: a shot's or a
@@ -182,6 +207,12 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
       continue;
     if (l.game_fx->shots_enhanced_only && !s.on.blood && sent->kind == EffectKind::blood) continue;
     if (l.game_fx->shots_enhanced_only && sent->flash >= 0) continue;  // its cases alone
+    // A round sent as its line: where it struck (round_cut), or nothing.
+    Effect cut;
+    if (sent->line) {
+      if (!round_cut(l, s, *sent, cut)) continue;
+      sent = &cut;
+    }
     // The viewer's round through a dead body stops there, and the body bleeds (corpse_struck).
     Effect struck;
     if (corpse_struck(l, s, eye_map, *sent, t, struck)) sent = &struck;
@@ -232,7 +263,8 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
           shot_into_liquid(s, *map, eye_map, e.at, out);
         double normal[3], dir[3];
         ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
-        if (s.on.hits || s.on.decals) sc = face(eye_map, normal, dir);
+        // Seen along the round's own line where it came as one, else from the eye.
+        if (s.on.hits || s.on.decals) sc = face(e.line ? e.end : eye_map, normal, dir);
         const bool nail = e.kind == EffectKind::spike;
         // The hole it leaves in a solid face (none in the sky or a liquid).
         if (s.on.decals && on_face && sc != ge::detail::SurfaceClass::sky &&

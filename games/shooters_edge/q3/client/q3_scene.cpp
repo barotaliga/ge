@@ -7,6 +7,7 @@
 #include "shooters_edge/q3/client/q3_scene.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
@@ -126,6 +127,26 @@ void q3_scene_own(Q3Scene& scene, const gc::Q3PlayerState& own) {
   f.own = true;
   f.bob_cycle = own.bob_cycle;
   scene.figures.push_back(f);
+}
+
+float q3_line_meets_box(const Vec3f& from, const Vec3f& to, const Vec3f& origin,
+                        const float mins[3], const float maxs[3]) {
+  // The slab of each axis narrows the stretch of the line that lies inside the box.
+  const float a[3] = {from.x - origin.x, from.y - origin.y, from.z - origin.z};
+  const float d[3] = {to.x - from.x, to.y - from.y, to.z - from.z};
+  float enter = 0, leave = 1;
+  for (int k = 0; k < 3; ++k) {
+    if (d[k] == 0) {
+      if (a[k] < mins[k] || a[k] > maxs[k]) return 1;
+      continue;
+    }
+    float first = (mins[k] - a[k]) / d[k], second = (maxs[k] - a[k]) / d[k];
+    if (first > second) std::swap(first, second);
+    enter = std::max(enter, first);
+    leave = std::min(leave, second);
+    if (enter > leave) return 1;
+  }
+  return enter;
 }
 
 void q3_scene_lines(Q3Scene& scene) {
