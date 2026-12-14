@@ -121,11 +121,11 @@ TEST(entity_places_and_the_class_glob) {
   CHECK(!br::glob_match("light", "light_torch") && !br::glob_match("torch*", "light_torch"));
 }
 
-TEST(a_march_up_meets_a_38_maps_sky_face_and_the_halls_ceiling) {
-  // The weather fixture: a hall under a ceiling, a courtyard open to the sky. The 38 family's sky
-  // is a wall's face, found by the face marked where the march leaves the yard (the 29 family's
-  // compilers leave sky leaves, which the fixture writer does not make).
-  for (const br::Family family : {br::Family::v38}) {
+TEST(a_march_up_meets_a_38_or_46_maps_sky_face_and_the_halls_ceiling) {
+  // The weather fixture: a hall under a ceiling, a courtyard open to the sky. The 38 and 46
+  // families' sky is a wall's face, found by the face marked where the march leaves the yard (the
+  // 29 family's compilers leave sky leaves, which the fixture writer does not make).
+  for (const br::Family family : {br::Family::v38, br::Family::v46}) {
     std::vector<uint8_t> bytes;
     std::string error;
     br::Map m;

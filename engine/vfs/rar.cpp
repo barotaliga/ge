@@ -14,6 +14,7 @@
 #include <memory>
 
 #include "core/inflate.hpp"
+#include "core/size.hpp"
 
 // libarchive's temporary-file names draw random bytes through this; reading from memory never
 // makes one, so it refuses (ARCHIVE_FATAL) rather than pull in a source of randomness.
@@ -100,7 +101,7 @@ std::vector<uint32_t> rar5_crcs(std::span<const uint8_t> b) {
       crcs.push_back(crc);
     }
     if (data > b.size() - body - size) return {};
-    at = body + size + data;
+    at = core::to_size(body + size + data);
   }
   return crcs;
 }

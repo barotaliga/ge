@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "core/num.hpp"
+#include "core/size.hpp"
 #include "play/inputs.hpp"
 #include "play/saves.hpp"
 #include "play/session.hpp"
@@ -100,7 +101,7 @@ bool apply_delta(std::span<const uint8_t> delta, std::vector<uint8_t>& base, int
             std::to_string(base_step);
     return false;
   }
-  std::vector<uint8_t> save(size);
+  std::vector<uint8_t> save(core::to_size(size));
   for (size_t i = 0; i < save.size(); i++)
     save[i] = static_cast<uint8_t>(delta[in.at + i] ^ (i < base.size() ? base[i] : 0));
   base = std::move(save);

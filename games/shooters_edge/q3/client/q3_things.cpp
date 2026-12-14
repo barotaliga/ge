@@ -127,6 +127,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   own_muzzle_ = {};
   const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
   if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
+  scene = with_own_shots(f, *scene);
   // The scene's clock a frame ago; the same clock drawn twice is one frame.
   if (scene->time_ms != now_ms_) {
     before_ms_ = now_ms_;
@@ -183,6 +184,29 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   }
   casters_.insert(casters_.end(), thing_casters_.begin(), thing_casters_.end());
   return {list_.placed(), lights_, casters_};
+}
+
+const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& scene) {
+  const ge::shooter::ViewAxes view =
+      ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
+  const bool drawn = f.picture == nullptr || f.picture->q3fx.draw_gun;
+  double u[3] = {0, 0, 0};
+  if (f.fx->held != nullptr && drawn) view::gun_shift_units(*f.fx->held, 1.0, u);
+  gun_shift_ = view.right * float(u[0]) + view.up * float(u[1]) + view.forward * float(u[2]);
+  own_shots_begin(own_shots_, gun_shift_, {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]},
+                  view.forward);
+  if (!own_shots_.on) return &scene;
+  int32_t own = -1;  // the viewer's client
+  for (const Q3SceneFigure& fig : scene.figures)
+    if (fig.own) own = fig.client;
+  moved_ = scene;  // its lists' room kept from frame to frame
+  for (Q3SceneShot& shot : moved_.shots)
+    if (!shot.hook) shot.origin = own_shot_at(own_shots_, shot.entity, shot.origin);
+  for (Q3SceneEffect& e : moved_.effects)
+    if (e.kind == Q3EffectKind::rail && own >= 0 && e.owner == own)
+      e.at = e.at + own_line_shift(own_shots_, e.born_ms);
+  own_shots_end(own_shots_);
+  return &moved_;
 }
 
 }  // namespace detail::q3_things

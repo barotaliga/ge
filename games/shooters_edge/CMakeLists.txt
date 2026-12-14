@@ -297,12 +297,16 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
 # still's camera. No GPU; the stills themselves are drawn by `shooters_edge_hub_gpu` (below).
-add_library(shooters_edge_hub STATIC hub/cards.cpp)
-target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub)
+add_library(shooters_edge_hub STATIC hub/cards.cpp hub/map_fetch.cpp hub/relay_names.cpp)
+target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
+# It links the stills' library when that is built (it carries shooters_edge_hub), else the card
+# library alone: one of them, so no static library is named twice on the link line.
 ge_add_hub(shooters_edge_hub_bin OUTPUT_NAME sehub SOURCES hub/main.cpp
-           LINK shooters_edge_classic shooters_edge_hub ge_gamecli)
+           LINK shooters_edge_classic
+                $<IF:$<TARGET_EXISTS:shooters_edge_hub_gpu>,shooters_edge_hub_gpu,shooters_edge_hub>
+                ge_gamecli)
 target_include_directories(shooters_edge_hub_bin PRIVATE ${PROJECT_SOURCE_DIR}/games)
 
 # The bot team, headless (net/bots_main.cpp), named `sebots` on disk at the build's
@@ -437,7 +441,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_films|world_models|world_models_read|world_models_place|ragdolls|burning|demo_video|title|map_load)\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -494,6 +498,7 @@ if(GE_GPU AND TARGET ge_brush_app)
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_things_meshes.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_effect_meshes.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_effect_meshes_kept.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_corpse_gibs.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_effect_meshes_shapes.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_marks.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_model_meshes.cpp
@@ -525,7 +530,6 @@ if(TARGET shooters_edge_client_gpu)
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
                        kits/brush games/shooters_edge/classic/app engine/render engine/gpu)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_hub_gpu)
-  target_link_libraries(shooters_edge_hub_bin PRIVATE shooters_edge_hub_gpu)
   target_compile_definitions(shooters_edge_hub_bin PRIVATE SE_HUB_STILLS=1)
 endif()
 # The web viewer (web/viewer.cpp, docs/hub.md § Watching in a browser): the world drawn on the hub

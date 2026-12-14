@@ -34,6 +34,7 @@ namespace {
 constexpr double kRoundReachM = 1.0;   // a round's blow reaches a body this near where it struck
 constexpr double kBlastReachM = 4.0;   // an explosion's push: a rocket's splash and a bit
 constexpr double kBlastSpeed = 9.0;    // m/s at the blast's heart
+constexpr double kBurstBlowS = 0.5;    // a blow this recent burst a body its server gibbed
 constexpr double kBlastLift = 0.5;     // the push's share turned upward (the floor throws it up)
 constexpr double kBornBlowsS = 0.5;    // a body just dead takes the blows of this long before
 constexpr double kWayWindowS = 0.15;   // s: a figure's way is measured over this, or longer
@@ -263,6 +264,29 @@ void drop(Ragdolls& r, size_t i) {
   r.bodies.erase(r.bodies.begin() + std::ptrdiff_t(i));
 }
 
+// The body a corpse new this frame takes over: one of the same model whose entity stood just where
+// the corpse stands, and has left it (the player respawned) or is not drawn yet this frame (it
+// will be drawn alive). The corpse a game leaves on a respawn is a new entity with the dead
+// player's model and last death frame at the dead player's place; without this it would stand
+// up in that frame again.
+std::vector<Ragdoll>::iterator handed_over(Ragdolls& r, const RagdollIn& in) {
+  constexpr double kSameSpotM = 0.25;
+  const auto best = std::find_if(r.bodies.begin(), r.bodies.end(), [&](const Ragdoll& b) {
+    // The same figure: its model, or another of the same shape (the player drawn with the weapon
+    // he holds, his corpse without it). It keeps drawing in its own model's spare frames.
+    if (b.burst || b.shape != in.shape) return false;
+    if (b.left_t < 0 && b.seen >= r.frame) return false;  // its own entity, drawn dead this frame
+    const double d[3] = {b.entity_at[0] - in.pose->position[0],
+                         b.entity_at[1] - in.pose->position[1],
+                         b.entity_at[2] - in.pose->position[2]};
+    return d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= kSameSpotM * kSameSpotM;
+  });
+  if (best == r.bodies.end()) return best;
+  best->entity = in.entity;
+  best->left_t = -1;
+  return best;
+}
+
 std::string stem(std::string_view name) {
   std::string s;
   for (char c : name) s.push_back(char(std::tolower(static_cast<unsigned char>(c))));
@@ -414,6 +438,11 @@ void run_body(Ragdoll& b, const RagdollWorld& world, double t, BlowsOn* blew = n
   if (on.n > 0) {
     b.ground_s = b.rest_s = 0;  // moving again
     b.taken += on.damage;
+    if (on.hardest != nullptr) {
+      b.last_blow = *on.hardest;
+      b.last_damage = on.damage;
+      b.last_t = t;
+    }
     if (blew != nullptr) *blew = on;
   }
   b.blows_t = std::max(b.blows_t, t);
@@ -518,6 +547,7 @@ const rg::Shape* ragdoll_shape_of(std::string_view path) {
   };
   static constexpr Row kRows[] = {
       {"progs/player.mdl", rg::biped},
+      {"progs/vwplayer.mdl", rg::biped},  // a player carrying the weapon he holds
       {"progs/soldier.mdl", rg::biped},
       {"progs/enforcer.mdl", rg::biped},
       {"progs/knight.mdl", rg::biped},
@@ -585,10 +615,36 @@ void begin_ragdolls(Ragdolls& r, double t) {
   r.frame++;
   r.dt = t - r.t;
   r.t = t;
-  for (size_t i = r.bodies.size(); i-- > 0;)
-    if (r.bodies[i].seen + 1 < r.frame) drop(r, i);
+  for (size_t i = r.bodies.size(); i-- > 0;) {
+    const Ragdoll& b = r.bodies[i];
+    const bool left = b.left_t >= 0;
+    if (left ? (b.left_t > t || t - b.left_t > kHandOverS) : b.seen + 1 < r.frame) drop(r, i);
+  }
   std::erase_if(r.bursts, [t](const RagdollBurst& b) { return b.t > t || t - b.t > kBurstKeepS; });
   std::erase_if(r.ways, [&r](const auto& w) { return w.second.seen + 1 < r.frame; });
+}
+
+void burst_ragdolls_now(Ragdolls& r, const RagdollWorld& world, double t) {
+  for (const int entity : world.burst_now) {
+    auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
+                              [entity](const Ragdoll& b) { return b.entity == entity; });
+    if (found == r.bodies.end() || found->burst) continue;
+    Ragdoll& b = *found;
+    BlowsOn blew;
+    run_body(b, world, t, &blew);
+    LimpBlow up;  // nothing seen to burst it: a burst's least, straight up
+    if (blew.hardest == nullptr && b.last_t >= 0 && t - b.last_t <= kBurstBlowS) {
+      blew.hardest = &b.last_blow;
+      blew.damage = b.last_damage;
+    } else if (blew.hardest == nullptr) {
+      up.dir[1] = 1;
+      up.t = t;
+      up.damage = effects::kCorpseBurstDamage;
+      blew.hardest = &up;
+      blew.damage = up.damage;
+    }
+    note_burst(r, b, blew, t);
+  }
 }
 
 bool ragdoll_falling(const Ragdolls& r, int entity) {
@@ -613,11 +669,16 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   if (n == 0 || in.mesh->positions.size() < size_t(in.spare) + kRagdollFrames) return false;
   auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
                             [&in](const Ragdoll& b) { return b.entity == in.entity; });
-  if (found != r.bodies.end() &&
-      (found->modelindex != in.modelindex || found->model != in.model || in.step == 0)) {
-    drop(r, size_t(found - r.bodies.begin()));  // gibbed, respawned or another skin
+  if (found != r.bodies.end() && in.step == 0 && !found->burst) {
+    // Alive again: the body waits a moment for the corpse the game leaves where it lay.
+    found->entity = 0;
+    found->left_t = t;
+    found = r.bodies.end();
+  } else if (found != r.bodies.end() && (found->shape != in.shape || in.step == 0)) {
+    drop(r, size_t(found - r.bodies.begin()));  // gibbed
     found = r.bodies.end();
   }
+  if (found == r.bodies.end() && in.step >= 1) found = handed_over(r, in);
   if (found == r.bodies.end()) {
     if (in.step < 1 || in.step > 2) return false;  // seen first well into its death
     uint32_t& used = r.used[in.model];
@@ -653,6 +714,10 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     b.entity = in.entity;
     b.modelindex = in.modelindex;
     b.model = in.model;
+    b.shape = in.shape;
+    b.mesh = in.mesh;
+    b.spare = in.spare;
+    b.base = in.base;
     b.slot = slot;
     used |= 1u << slot;
     r.bodies.push_back(std::move(b));
@@ -660,6 +725,8 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   }
   Ragdoll& b = *found;
   b.seen = r.frame;
+  for (int k = 0; k < 3; k++) b.entity_at[k] = in.pose->position[k];
+  if (in.drawn != nullptr) *in.drawn = b.model;  // a corpse handed over draws the body's own
   if (b.burst) {  // gone to pieces: nothing of it drawn until it is dropped
     pose = gr::MorphPose{};
     pose.scale = 0;
@@ -677,12 +744,13 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   if (b.written < 2) {
     b.flip ^= 1u;
     b.written++;
-    r.verts.resize(n);
+    const uint32_t bn = b.mesh->vertex_count();
+    r.verts.resize(bn);
     rg::pose_skin(b.body, b.skin, r.verts, {});
-    normals_of(r.verts, in.mesh->indices, b.normal_sign, r.normals);
-    r.packed.resize(size_t(n) * 4);
-    std::vector<float>& cpu = in.mesh->positions[in.spare + b.slot * 2 + b.flip];
-    for (uint32_t v = 0; v < n; v++) {
+    normals_of(r.verts, b.mesh->indices, b.normal_sign, r.normals);
+    r.packed.resize(size_t(bn) * 4);
+    std::vector<float>& cpu = b.mesh->positions[b.spare + b.slot * 2 + b.flip];
+    for (uint32_t v = 0; v < bn; v++) {
       const float at[3] = {float(r.verts[v].x - b.place[0]), float(r.verts[v].y - b.place[1]),
                            float(r.verts[v].z - b.place[2])};
       const float nr[3] = {float(r.normals[v].x), float(r.normals[v].y), float(r.normals[v].z)};
@@ -690,14 +758,14 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
       for (int k = 0; k < 3; k++) cpu[size_t(v) * 3 + size_t(k)] = at[k];
     }
     if (device != nullptr && morph != nullptr && morph->vertices) {
-      const uint64_t frame = in.spare + b.slot * 2 + b.flip;
-      device->queue.WriteBuffer(morph->vertices, (in.base + frame * n) * 16, r.packed.data(),
-                                size_t(n) * 16);
+      const uint64_t frame = b.spare + b.slot * 2 + b.flip;
+      device->queue.WriteBuffer(morph->vertices, (b.base + frame * bn) * 16, r.packed.data(),
+                                size_t(bn) * 16);
     }
   }
   pose = gr::MorphPose{};
   for (int k = 0; k < 3; k++) pose.position[k] = b.place[k];
-  pose.frame_a = pose.frame_b = in.spare + b.slot * 2 + b.flip;
+  pose.frame_a = pose.frame_b = b.spare + b.slot * 2 + b.flip;
   return true;
 }
 

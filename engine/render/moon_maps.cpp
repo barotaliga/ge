@@ -52,9 +52,9 @@ namespace {
 
 using Bytes = std::span<const uint8_t>;
 
+#if GE_MOON_MAPS
 constexpr int kKinds = 10;
 
-#if GE_MOON_MAPS
 Bytes map_png(int kind) {
   static const std::array<Bytes, kKinds> maps = {{
       {ge_moon_map_phobos, ge_moon_map_phobos_size},

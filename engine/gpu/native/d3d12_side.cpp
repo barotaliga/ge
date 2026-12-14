@@ -11,7 +11,9 @@
 #include "gpu/native/d3d12_side.hpp"
 
 #include <algorithm>
+#include <climits>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -23,6 +25,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <d3d12.h>
+#include <d3dcompiler.h>
 #include <dxgi1_4.h>
 #include <windows.h>
 #include <wrl/client.h>
@@ -145,6 +148,29 @@ struct Image {
   std::vector<std::pair<ComPtr<ID3D12Fence>, uint64_t>> waits;
 };
 
+struct Pipeline {
+  ComPtr<ID3D12RootSignature> root;
+  ComPtr<ID3D12PipelineState> state;
+};
+
+// A tier-2 rate image: one R8_UINT texel a tile, in the shading-rate-source state.
+struct RateImage {
+  uint32_t width = 0;  // the screen it is for
+  uint32_t height = 0;
+  ComPtr<ID3D12Resource> texture;
+};
+
+// The state a rate image is read in (D3D12_RESOURCE_STATE_SHADING_RATE_SOURCE).
+constexpr D3D12_RESOURCE_STATES kShadingRateSource = static_cast<D3D12_RESOURCE_STATES>(0x1000000);
+
+// D3D12's shading rate for `side` pixels a side (log2 of each axis, x in bits 2-3).
+int rate_code(uint32_t side) {
+  const int l = side >= 4 ? 2 : side >= 2 ? 1 : 0;
+  return (l << 2) | l;
+}
+
+bool is_side(uint32_t side) { return side == 1 || side == 2 || side == 4; }
+
 }  // namespace
 
 struct D3D12Side::Impl {
@@ -162,8 +188,14 @@ struct D3D12Side::Impl {
   wgpu::SharedFence done_fence;  // `done` imported into Dawn's device (the first share)
   WGPUDevice fence_device = nullptr;
   std::vector<Image> images;
+  std::vector<Pipeline> pipelines;
+  std::vector<RateImage> rate_images;
+  uint32_t rate_tile = 0;      // the rate image's tile (tier 2), 0 without it
+  HMODULE compiler = nullptr;  // d3dcompiler_47.dll, loaded at the first pipeline
+  pD3DCompile compile = nullptr;
 
   ~Impl() {
+    if (compiler != nullptr) FreeLibrary(compiler);
     for (Image& im : images)
       if (im.handle != nullptr) CloseHandle(im.handle);
     if (done_handle != nullptr) CloseHandle(done_handle);
@@ -236,6 +268,8 @@ std::unique_ptr<D3D12Side> D3D12Side::open(const Device& dawn, std::string* why)
   impl->device = make_device(dawn.report.vendor_id, dawn.report.device_id, &name, &vendor, why);
   if (!impl->device) return nullptr;
   impl->caps = read_caps(impl->device.Get(), name, vendor);
+  if (impl->caps.vrs_image)
+    impl->rate_tile = option<Options6>(impl->device.Get(), kFeatureOptions6).rate_image_tile;
   D3D12_COMMAND_QUEUE_DESC qd{};
   qd.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
   ID3D12Device* dev = impl->device.Get();
@@ -384,6 +418,240 @@ bool D3D12Side::read_back(ImageId which, std::vector<uint8_t>* rgba, std::string
   return true;
 }
 
+// The system's shader compiler, loaded once (it ships with Windows 10 and later).
+static pD3DCompile shader_compiler(D3D12Side::Impl& m, std::string* why) {
+  if (m.compile == nullptr) {
+    m.compiler = LoadLibraryW(L"d3dcompiler_47.dll");
+    if (m.compiler != nullptr)
+      m.compile = reinterpret_cast<pD3DCompile>(
+          reinterpret_cast<void*>(GetProcAddress(m.compiler, "D3DCompile")));
+    if (m.compile == nullptr) *why = "This Windows has no Direct3D shader compiler.";
+  }
+  return m.compile;
+}
+
+static ComPtr<ID3DBlob> compile_stage(pD3DCompile compile, std::string_view hlsl, const char* entry,
+                                      const char* target, std::string* why) {
+  ComPtr<ID3DBlob> code;
+  ComPtr<ID3DBlob> errors;
+  if (FAILED(compile(hlsl.data(), hlsl.size(), "side_path.hlsl", nullptr, nullptr, entry, target,
+                     D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors))) {
+    *why = std::string("The side path's shader did not compile (") + entry + "): " +
+           (errors ? std::string(static_cast<const char*>(errors->GetBufferPointer()),
+                                 errors->GetBufferSize())
+                   : std::string("no reason given"));
+    return {};
+  }
+  return code;
+}
+
+D3D12Side::PipelineId D3D12Side::pipeline(std::string_view hlsl, std::string* why) {
+  Impl& m = *impl_;
+  const pD3DCompile compile = shader_compiler(m, why);
+  if (compile == nullptr) return 0;
+  const ComPtr<ID3DBlob> vs = compile_stage(compile, hlsl, "vs_main", "vs_5_1", why);
+  if (!vs) return 0;
+  const ComPtr<ID3DBlob> ps = compile_stage(compile, hlsl, "ps_main", "ps_5_1", why);
+  if (!ps) return 0;
+  D3D12_ROOT_SIGNATURE_DESC rs{};  // no resources
+  ComPtr<ID3DBlob> rs_blob;
+  Pipeline p;
+  if (FAILED(D3D12SerializeRootSignature(&rs, D3D_ROOT_SIGNATURE_VERSION_1, &rs_blob, nullptr)) ||
+      FAILED(m.device->CreateRootSignature(0, rs_blob->GetBufferPointer(), rs_blob->GetBufferSize(),
+                                           IID_PPV_ARGS(&p.root)))) {
+    *why = "The Direct3D 12 side path could not make a root signature.";
+    return 0;
+  }
+  D3D12_GRAPHICS_PIPELINE_STATE_DESC pd{};
+  pd.pRootSignature = p.root.Get();
+  pd.VS = {vs->GetBufferPointer(), vs->GetBufferSize()};
+  pd.PS = {ps->GetBufferPointer(), ps->GetBufferSize()};
+  pd.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+  pd.SampleMask = UINT_MAX;
+  pd.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
+  pd.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
+  pd.RasterizerState.DepthClipEnable = TRUE;
+  pd.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+  pd.NumRenderTargets = 1;
+  pd.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+  pd.SampleDesc.Count = 1;
+  if (FAILED(m.device->CreateGraphicsPipelineState(&pd, IID_PPV_ARGS(&p.state)))) {
+    *why = "Direct3D 12 refused the side path's pipeline.";
+    return 0;
+  }
+  m.pipelines.push_back(std::move(p));
+  return static_cast<PipelineId>(m.pipelines.size());
+}
+
+uint32_t D3D12Side::rate_tile() const { return impl_->rate_tile; }
+
+D3D12Side::RateImageId D3D12Side::make_rate_image(uint32_t width, uint32_t height,
+                                                  const std::vector<uint8_t>& sides,
+                                                  std::string* why) {
+  Impl& m = *impl_;
+  if (!m.caps.vrs_image || m.rate_tile == 0) {
+    *why = "This GPU has no shading rate images.";
+    return 0;
+  }
+  const uint32_t tw = (width + m.rate_tile - 1) / m.rate_tile;
+  const uint32_t th = (height + m.rate_tile - 1) / m.rate_tile;
+  if (width == 0 || height == 0 || sides.size() != size_t{tw} * th) {
+    *why = "A rate image needs one side for each tile of the screen.";
+    return 0;
+  }
+  for (const uint8_t side : sides) {
+    if (!is_side(side)) {
+      *why = "A shading rate is 1, 2 or 4 pixels a side.";
+      return 0;
+    }
+  }
+  D3D12_HEAP_PROPERTIES heap{};
+  heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+  D3D12_RESOURCE_DESC rd{};
+  rd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  rd.Width = tw;
+  rd.Height = th;
+  rd.DepthOrArraySize = 1;
+  rd.MipLevels = 1;
+  rd.Format = DXGI_FORMAT_R8_UINT;
+  rd.SampleDesc.Count = 1;
+  RateImage r;
+  r.width = width;
+  r.height = height;
+  D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
+  UINT64 size = 0;
+  m.device->GetCopyableFootprints(&rd, 0, 1, 0, &footprint, nullptr, nullptr, &size);
+  D3D12_HEAP_PROPERTIES up{};
+  up.Type = D3D12_HEAP_TYPE_UPLOAD;
+  D3D12_RESOURCE_DESC bd{};
+  bd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+  bd.Width = size;
+  bd.Height = 1;
+  bd.DepthOrArraySize = 1;
+  bd.MipLevels = 1;
+  bd.SampleDesc.Count = 1;
+  bd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  ComPtr<ID3D12Resource> upload;
+  void* mapped = nullptr;
+  if (FAILED(m.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &rd,
+                                               D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                               IID_PPV_ARGS(&r.texture))) ||
+      FAILED(m.device->CreateCommittedResource(&up, D3D12_HEAP_FLAG_NONE, &bd,
+                                               D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
+                                               IID_PPV_ARGS(&upload))) ||
+      FAILED(upload->Map(0, nullptr, &mapped))) {
+    *why = "The Direct3D 12 side path could not make a rate image.";
+    return 0;
+  }
+  auto* p = static_cast<uint8_t*>(mapped);
+  for (uint32_t y = 0; y < th; ++y) {
+    for (uint32_t x = 0; x < tw; ++x) {
+      p[size_t{y} * footprint.Footprint.RowPitch + x] =
+          static_cast<uint8_t>(rate_code(sides[size_t{y} * tw + x]));
+    }
+  }
+  upload->Unmap(0, nullptr);
+  const bool ok = m.run(
+      nullptr,
+      [&](ID3D12GraphicsCommandList* cl) {
+        D3D12_TEXTURE_COPY_LOCATION src{};
+        src.pResource = upload.Get();
+        src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        src.PlacedFootprint = footprint;
+        D3D12_TEXTURE_COPY_LOCATION dst{};
+        dst.pResource = r.texture.Get();
+        dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        cl->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+        D3D12_RESOURCE_BARRIER b =
+            transition(r.texture.Get(), D3D12_RESOURCE_STATE_COPY_DEST, kShadingRateSource);
+        cl->ResourceBarrier(1, &b);
+      },
+      why);
+  if (!ok) return 0;
+  m.rate_images.push_back(std::move(r));
+  return static_cast<RateImageId>(m.rate_images.size());
+}
+
+bool D3D12Side::draw(ImageId which, PipelineId pipeline, uint32_t vertices,
+                     const float clear_rgba[4], const Rate& rate, std::string* why) {
+  Impl& m = *impl_;
+  Image* im = m.get(which);
+  if (im == nullptr || im->handed_over || pipeline == 0 || pipeline > m.pipelines.size()) {
+    *why = "That image or pipeline is not the side path's to draw.";
+    return false;
+  }
+  if (!is_side(rate.side)) {
+    *why = "A shading rate is 1, 2 or 4 pixels a side.";
+    return false;
+  }
+  const RateImage* image = nullptr;
+  if (rate.image != 0) {
+    image = rate.image <= m.rate_images.size() ? &m.rate_images[rate.image - 1] : nullptr;
+    if (image == nullptr || image->width != im->width || image->height != im->height) {
+      *why = "That rate image is not the side path's, or not made for this image's size.";
+      return false;
+    }
+  }
+  const bool rated = rate.side > 1 || image != nullptr;
+  if (rate.side > 1 && !m.caps.vrs_draw) {
+    *why = "This GPU has no shading rate for a whole draw.";
+    return false;
+  }
+#if defined(__ID3D12GraphicsCommandList5_INTERFACE_DEFINED__)
+  ComPtr<ID3D12GraphicsCommandList5> rates;
+  if (rated && FAILED(m.list.As(&rates))) {
+    *why = "This Direct3D 12 runtime has no shading rates.";
+    return false;
+  }
+#else
+  if (rated) {
+    *why = "This build's Direct3D 12 headers have no shading rates.";
+    return false;
+  }
+#endif
+  const Pipeline& p = m.pipelines[pipeline - 1];
+  return m.run(
+      im,
+      [&](ID3D12GraphicsCommandList* cl) {
+        D3D12_RESOURCE_BARRIER b = transition(im->texture.Get(), D3D12_RESOURCE_STATE_COMMON,
+                                              D3D12_RESOURCE_STATE_RENDER_TARGET);
+        cl->ResourceBarrier(1, &b);
+        const D3D12_CPU_DESCRIPTOR_HANDLE rtv = im->rtv->GetCPUDescriptorHandleForHeapStart();
+        cl->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+        cl->ClearRenderTargetView(rtv, clear_rgba, 0, nullptr);
+        const D3D12_VIEWPORT vp{
+            0.0f, 0.0f, static_cast<float>(im->width), static_cast<float>(im->height), 0.0f, 1.0f};
+        const D3D12_RECT scissor{0, 0, static_cast<LONG>(im->width), static_cast<LONG>(im->height)};
+        cl->RSSetViewports(1, &vp);
+        cl->RSSetScissorRects(1, &scissor);
+        cl->SetGraphicsRootSignature(p.root.Get());
+        cl->SetPipelineState(p.state.Get());
+        cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+#if defined(__ID3D12GraphicsCommandList5_INTERFACE_DEFINED__)
+        if (rated) {
+          // The draw's rate, then the image's over it where there is one.
+          const D3D12_SHADING_RATE_COMBINER combine[2] = {
+              D3D12_SHADING_RATE_COMBINER_PASSTHROUGH,
+              image != nullptr ? D3D12_SHADING_RATE_COMBINER_OVERRIDE
+                               : D3D12_SHADING_RATE_COMBINER_PASSTHROUGH};
+          rates->RSSetShadingRate(static_cast<D3D12_SHADING_RATE>(rate_code(rate.side)), combine);
+          rates->RSSetShadingRateImage(image != nullptr ? image->texture.Get() : nullptr);
+        }
+#endif
+        cl->DrawInstanced(vertices, 1, 0, 0);
+#if defined(__ID3D12GraphicsCommandList5_INTERFACE_DEFINED__)
+        if (rated) {
+          rates->RSSetShadingRate(D3D12_SHADING_RATE_1X1, nullptr);
+          rates->RSSetShadingRateImage(nullptr);
+        }
+#endif
+        b = transition(im->texture.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+                       D3D12_RESOURCE_STATE_COMMON);
+        cl->ResourceBarrier(1, &b);
+      },
+      why);
+}
+
 wgpu::Texture D3D12Side::share(ImageId which, Device& dawn, std::string* why) {
   Impl& m = *impl_;
   Image* im = m.get(which);
@@ -496,6 +764,20 @@ D3D12Side::ImageId D3D12Side::make_image(uint32_t, uint32_t, std::string* why) {
   return 0;
 }
 bool D3D12Side::clear(ImageId, const float*, std::string*) { return false; }
+D3D12Side::PipelineId D3D12Side::pipeline(std::string_view, std::string* why) {
+  *why = "This build has no Direct3D 12 side path.";
+  return 0;
+}
+uint32_t D3D12Side::rate_tile() const { return 0; }
+D3D12Side::RateImageId D3D12Side::make_rate_image(uint32_t, uint32_t, const std::vector<uint8_t>&,
+                                                  std::string* why) {
+  *why = "This build has no Direct3D 12 side path.";
+  return 0;
+}
+bool D3D12Side::draw(ImageId, PipelineId, uint32_t, const float*, const Rate&, std::string* why) {
+  *why = "This build has no Direct3D 12 side path.";
+  return false;
+}
 bool D3D12Side::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
 wgpu::Texture D3D12Side::share(ImageId, Device&, std::string*) { return {}; }
 bool D3D12Side::give_back(ImageId, Device&, std::string*) { return false; }

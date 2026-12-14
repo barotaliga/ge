@@ -97,6 +97,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_lerp.hpp"
 #include "shooters_edge/client/own_beam.hpp"
+#include "shooters_edge/client/own_shots.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/shells.hpp"
@@ -285,6 +286,11 @@ struct GameFxFree {
 
 struct FxState {
   FxSwitches on;  // set by the caller each frame
+  // The player's held-weapon settings (r_viewmodel_*: its place, sway and idle), set by the caller
+  // each frame while the view is his own eyes; null: as the game draws it (a free view, a camera
+  // behind him). His own shots are drawn from the gun he moved (own_shots.hpp).
+  const view::ViewSettings* held = nullptr;
+  OwnShots own_shots;
   // The map's place points (`loc_draw` stands a marker at each within reach of where the player
   // is, place_names.hpp); null: none. Set by the caller.
   const PlaceNames* places = nullptr;
@@ -323,6 +329,22 @@ struct FxState {
   ge::detail::DebrisPool corpse_pool;
   std::vector<CorpsePiece> corpse_pieces;  // by the pool's slot
   uint64_t bursts_seen = 0;
+  // A game whose rules gib their own dead (FxModule::gibs_its_dead): the server's pieces of a limp
+  // body it burst, unseen while they keep the model they came as (by entity), the places and
+  // moments such a body burst (pieces new near one are its), and each such body's own pieces'
+  // models (the server's head first), for its burst to throw as.
+  std::unordered_map<int, int> claimed;
+  struct Claim {
+    sh::Vec3f at;
+    double t = 0;
+    int entity = 0;
+  };
+  std::vector<Claim> claims;
+  struct OwnPieces {
+    double t = 0;
+    std::vector<int> models;
+  };
+  std::unordered_map<int, OwnPieces> own_pieces;
   struct BurstHidden {
     int modelindex = 0;
     sh::Vec3f origin;  // where the game's corpse lay (map units): moved, it is another body
@@ -547,6 +569,9 @@ struct FxFrame {
   // v_ragdoll_gibs: the damage after its death a limp body bursts at (RagdollWorld::burst_damage);
   // 0 never (off, or a game whose rules gib their own dead).
   double burst_damage = 0;
+  // And the bodies a game whose rules gib their own dead burst this frame (their entities), for
+  // the bodies to burst by the blows that last reached them (RagdollWorld::burst_now).
+  std::vector<int> burst_now;
   // The local player's own arrival (r_warps): s into it (below 0: none), and the colour of its
   // flash, the pack's teleport fog's brightest (sRGB-encoded), for the post pass's warp of the
   // whole view (render/post.hpp's `arrival_warp`, at FxSwitches::arrival).
@@ -571,6 +596,8 @@ struct FxFrame {
   // shadow, M54); `has_self` false when he is dead or there is no server.
   Placed self;
   float held_shown = 1;  // the weapon in hand's warp: the local player's arrival
+  // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
+  const view::ViewSettings* held = nullptr;
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;
   bool has_self = false;
@@ -757,6 +784,11 @@ void body_burst_blood(FxState& s, const double at[3], const double carry[3], dou
 // the pieces flown, bounced, bleeding and drawn; and the damage the bodies burst at this frame
 // (FxFrame::burst_damage).
 void step_corpses(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
+// A game whose rules gib their own dead (Quake II's), v_ragdoll_gibs on: a limp body its server
+// burst this frame (its entity turned a piece) is named for bursting as ours do
+// (FxFrame::burst_now), and the server's pieces of it are taken out of the frame's models
+// (FxState::claimed): its burst throws the same models its own way.
+void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out);
 // The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding
 // down and smearing, then falling back onto the game's own place.
 void hold_stuck_pieces(FxState& s, double t, FxFrame& out);

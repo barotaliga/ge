@@ -19,7 +19,8 @@
 
 namespace ge::brush::app {
 
-// The world model's drawn faces (not sky, not liquid) as triangles in the engine's frame, metres:
+// The world model's drawn faces (not sky, not liquid, none that lets light through: `Texture::
+// clear`) as triangles in the engine's frame, metres:
 // `positions` three floats a corner, `indices` three a triangle, each wound so its normal (the
 // first edge across the second) is its face's, the side the face is seen from.
 void world_triangles(const Map& map, std::vector<float>& positions, std::vector<uint32_t>& indices);
@@ -33,8 +34,9 @@ render::TracePack world_trace(const Map& map);
 std::vector<render::TraceBody> caster_bodies(std::span<const CasterBox> boxes);
 
 // `boxes`' capsules written as the world's pass reads them (bsp_draw.hpp's GpuBsp::ray_bodies:
-// two rows a capsule, the radius in the first's w), kRayBodies at most; how many.
-int ray_bodies(std::span<const CasterBox> boxes, float (*rows)[4]);
+// two rows a capsule, the radius in the first's w), kRayBodies at most, the boxes nearest `eye`
+// (engine metres; null: the first ones); how many.
+int ray_bodies(std::span<const CasterBox> boxes, const double eye[3], float (*rows)[4]);
 
 // The same tree on the CPU (render::TracePack's nodes and corners back as a bake::Bvh), for the
 // rays a frame sends from the moving lights (bounce_points).

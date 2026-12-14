@@ -11,6 +11,8 @@
 #include <cstring>
 #include <limits>
 
+#include "core/size.hpp"
+
 namespace ge::mod::wasm {
 
 static_assert(std::endian::native == std::endian::little,
@@ -234,7 +236,7 @@ Trap run(Instance& in, uint32_t fn, size_t base) {
       }
       case kOpBrTable: {
         const uint32_t i = u32(S[--sp]);
-        const Target& t = f.table[ins.a + (i < ins.b ? i : ins.b)];
+        const Target& t = f.table[core::to_size(ins.a + (i < ins.b ? i : ins.b))];
         const size_t dst = opbase + t.height;
         if (dst + t.keep != sp) std::memmove(S + dst, S + sp - t.keep, t.keep * sizeof(uint64_t));
         sp = dst + t.keep;
@@ -438,10 +440,11 @@ Trap run(Instance& in, uint32_t fn, size_t base) {
       case 0x40: {
         const uint32_t pages = static_cast<uint32_t>(mem_size / kPageBytes);
         const uint64_t want = static_cast<uint64_t>(pages) + u32(S[sp - 1]);
-        if (want > in.memory_max) {
+        // A memory past this machine's size_t (a 32-bit host) fails the grow as one past the max.
+        if (want > in.memory_max || want > std::numeric_limits<size_t>::max() / kPageBytes) {
           S[sp - 1] = w32s(-1);
         } else {
-          in.memory.resize(want * kPageBytes, 0);
+          in.memory.resize(core::to_size(want * kPageBytes), 0);
           mem = in.memory.data();
           mem_size = in.memory.size();
           S[sp - 1] = pages;
@@ -801,7 +804,7 @@ Trap run(Instance& in, uint32_t fn, size_t base) {
         const uint64_t dst = u32(S[--sp]);
         if (src + n > mem_size || dst + n > mem_size)
           TRAP(Trap::memory, "a memory.copy past the end");
-        if (n > 0) std::memmove(mem + dst, mem + src, n);
+        if (n > 0) std::memmove(mem + dst, mem + src, core::to_size(n));
         break;
       }
       case kPrefixFC + 11: {
@@ -809,7 +812,7 @@ Trap run(Instance& in, uint32_t fn, size_t base) {
         const uint8_t v = static_cast<uint8_t>(S[--sp]);
         const uint64_t dst = u32(S[--sp]);
         if (dst + n > mem_size) TRAP(Trap::memory, "a memory.fill past the end");
-        if (n > 0) std::memset(mem + dst, v, n);
+        if (n > 0) std::memset(mem + dst, v, core::to_size(n));
         break;
       }
       default:

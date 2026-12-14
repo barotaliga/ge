@@ -7,6 +7,7 @@
 #include "hub/http.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 #include "core/json_write.hpp"
@@ -184,12 +185,16 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
       while (!v.empty() && v.front() == ' ') v.remove_prefix(1);
       while (!v.empty() && v.back() == ' ') v.remove_suffix(1);
       if (name == "content-length") {
-        size_t n = 0;
+        // Counted in 64 bits and capped at 2^40 or what size_t holds, whichever is less (a
+        // 32-bit build), so a long run of digits never wraps.
+        constexpr uint64_t kMost =
+            std::min<uint64_t>(uint64_t{1} << 40, std::numeric_limits<size_t>::max() / 10 - 9);
+        uint64_t n = 0;
         for (const char ch : v) {
-          if (ch < '0' || ch > '9' || n > (size_t{1} << 40)) return HttpParse::bad;
-          n = n * 10 + static_cast<size_t>(ch - '0');
+          if (ch < '0' || ch > '9' || n > kMost) return HttpParse::bad;
+          n = n * 10 + static_cast<uint64_t>(ch - '0');
         }
-        out.content_length = n;
+        out.content_length = static_cast<size_t>(n);
       } else if (name == "expect") {
         out.expect_continue = lower_ascii(v) == "100-continue";
       } else if (name == "x-ge-server") {

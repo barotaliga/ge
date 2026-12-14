@@ -326,6 +326,42 @@ float status_bar_unit(const Hud& hud) {
   return hud.sbar > 0 && bar.shown ? bar.drawn_unit : 0;
 }
 
+bool draw_bar_fill(ge::ui::DrawList& dl, const Hud& hud, const HudArt& art, int width, int height) {
+  const bool on = hud.sbar_fill >= 2 || (hud.sbar_fill == 1 && hud.classic_picture);
+  if (!on || hud.sbar < 1 || art.backtile.empty() || width <= 0 || height <= 0) return false;
+  const gh::Layout& L = hud.layout;
+  const gh::Element& bar = L[sbar];
+  if (!bar.shown || bar.drawn_unit <= 0) return false;
+  ui::Rect bars = bar.drawn;
+  if (L[ibar].shown) {
+    const ui::Rect& i = L[ibar].drawn;
+    const float x0 = std::min(bars.x, i.x), y0 = std::min(bars.y, i.y);
+    bars = {x0, y0, std::max(bars.right(), i.right()) - x0,
+            std::max(bars.bottom(), i.bottom()) - y0};
+  }
+  const auto W = static_cast<float>(width), H = static_cast<float>(height);
+  const float top = std::floor(bars.y);
+  if (top >= H) return false;
+  // Picture pixels a screen pixel: the bars' own size (an art pixel is drawn_unit screen pixels,
+  // `density` picture pixels).
+  const float k = art.density / bar.drawn_unit;
+  const auto tile = [&](float x0, float x1) {
+    if (x1 <= x0) return;
+    ui::Box b;
+    b.rect = {x0, top, x1 - x0, H - top};
+    b.fill = ui::solid({1, 1, 1, 1});
+    b.image = &art.backtile;
+    b.uv = {x0 * k, top * k, (x1 - x0) * k, (H - top) * k};  // from the screen's top left
+    b.tile = true;
+    b.nearest = art.density <= 1;
+    b.feather = 0;
+    dl.box(b);
+  };
+  tile(0, std::ceil(bars.x));
+  tile(std::floor(bars.right()), W);
+  return true;
+}
+
 double view_over_bars(Hud& hud, int height) {
   const float share = status_lift(hud, height);
   hud.layout.view_rise = share * static_cast<float>(height) * 0.5f;

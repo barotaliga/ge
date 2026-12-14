@@ -366,6 +366,7 @@ cl::GameBindings game_bindings(MainEarly& early) {
                             .items_still = &picture.items_still,
                             .model_shadows = &picture.model_shadows,
                             .flash_blend = &picture.flash_blend,
+                            .sbar_fill = &hud.sbar_fill,
                             .nquake = nquake.on(),
                             .view = &view_settings,
                             .stuff_level = &remote.stuff.level,

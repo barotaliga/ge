@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/size.hpp"
 #include "render/flame.wgsl.hpp"
 
 namespace ge::render {
@@ -251,7 +252,8 @@ void prepare_flames(gpu::Device& device, Flames& fl, std::span<const Flame> list
     g.bound[3] = static_cast<float>(r);
   }
   if (fl.count > 0) {
-    device.queue.WriteBuffer(fl.list, 0, fl.staged.data(), uint64_t{fl.count} * sizeof(GpuFlame));
+    device.queue.WriteBuffer(fl.list, 0, fl.staged.data(),
+                             core::to_size(uint64_t{fl.count} * sizeof(GpuFlame)));
   }
 }
 

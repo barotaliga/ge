@@ -285,6 +285,10 @@ FrameEnd main_frame(MainRun& r) {
   // The classic HUD prints its notices as the games did, on the console's own notify lines in its
   // letters, gone at once when their time is up; every other look shows the HUD's feed instead.
   con_view.set_host_notify(se::look_from(r.hud.look) != se::Look::classic);
+  // And its centre print the same way, in the console's letters and size (draw_classic_centre).
+  r.hud.console_centre = se::look_from(r.hud.look) == se::Look::classic;
+  // Quake's tiles beside the bar follow the picture's look (cl_sbar_fill 1: the classic look).
+  r.hud.classic_picture = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
   if (con_view.typing() != text_on) {
     text_on = con_view.typing();
     ge::platform::set_text_input(*window, text_on);

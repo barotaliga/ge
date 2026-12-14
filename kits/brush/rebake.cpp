@@ -286,17 +286,18 @@ bool read_rebaked(std::span<const uint8_t> bytes, Rebaked* out, std::string* err
   if (w > 16384 || h > 16384 || bytes.size() != 20 + luxels * per + uint64_t{verts} * 8) {
     return refuse("its size does not match its header");
   }
+  const auto count = static_cast<size_t>(luxels);  // at most 16384 squared: fits any size_t
   out->width = w;
   out->height = h;
-  out->rgb9e5.resize(luxels);
+  out->rgb9e5.resize(count);
   const uint8_t* p = bytes.data() + 20;
-  for (size_t i = 0; i < luxels; i++, p += 4) out->rgb9e5[i] = get32(p);
-  out->dir.assign(p, p + luxels * 4);
-  p += luxels * 4;
+  for (size_t i = 0; i < count; i++, p += 4) out->rgb9e5[i] = get32(p);
+  out->dir.assign(p, p + count * 4);
+  p += count * 4;
   out->bounce.clear();
   if (version >= 2) {
-    out->bounce.resize(luxels);
-    for (size_t i = 0; i < luxels; i++, p += 4) out->bounce[i] = get32(p);
+    out->bounce.resize(count);
+    for (size_t i = 0; i < count; i++, p += 4) out->bounce[i] = get32(p);
   }
   out->lm.resize(size_t{verts} * 2);
   for (float& f : out->lm) {

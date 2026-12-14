@@ -8,6 +8,8 @@
 
 #include <bit>
 
+#include "core/size.hpp"
+
 namespace ge::capture {
 namespace {
 
@@ -114,7 +116,7 @@ std::optional<ReadFile> read_mkv(std::span<const uint8_t> bytes, std::string& er
              "cluster (skill: replay)");
       return std::nullopt;
     }
-    const std::span<const uint8_t> body = bytes.subspan(c.at, size);
+    const std::span<const uint8_t> body = bytes.subspan(c.at, core::to_size(size));
     const uint32_t parent = open.empty() ? 0 : open.back().first;
     ReadTrack* t = f.tracks.empty() ? nullptr : &f.tracks.back();
     switch (id) {
@@ -146,7 +148,7 @@ std::optional<ReadFile> read_mkv(std::span<const uint8_t> bytes, std::string& er
         k.ms = cluster_ms + rel;
         k.key = (body[b.at + 2] & 0x80) != 0;
         k.offset = c.at + b.at + 3;
-        k.size = size - b.at - 3;
+        k.size = core::to_size(size - b.at - 3);
         f.blocks.push_back(k);
         break;
       }

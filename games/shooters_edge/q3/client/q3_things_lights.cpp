@@ -301,8 +301,9 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
   if (fig.own) {
     const ge::shooter::ViewAxes aim =
         ge::shooter::angle_vectors({fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]});
+    // ... moved with the gun the player moved (r_viewmodel_x/y/z, client/own_shots.hpp).
     const Vec3f under = fig.origin + Vec3f{0, 0, kOwnEye} + aim.forward * kOwnMuzzle[0] +
-                        aim.right * kOwnMuzzle[1] + aim.up * kOwnMuzzle[2];
+                        aim.right * kOwnMuzzle[1] + aim.up * kOwnMuzzle[2] + gun_shift_;
     effects_.muzzle(fig.client, {under.x, under.y, under.z});
   } else if (mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
     effects_.muzzle(fig.client, mo::hung_on(gun.place, tag).origin);
@@ -346,7 +347,8 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   const ge::shooter::ViewAxes view =
       ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
   const Vec3f at_eye{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
-  if (!on.draw_gun) {
+  const view::ViewSettings* gun_set = f.fx->held;  // the player's r_viewmodel_* (null: as made)
+  if (!on.draw_gun || (gun_set != nullptr && !gun_set->draw)) {
     // The weapon hidden: a bolt starts a little under the eye instead.
     const Vec3f under = at_eye - view.up * kHiddenBoltDrop;
     effects_.muzzle(fig.client, {under.x, under.y, under.z});
@@ -358,8 +360,17 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   if (!fits(need.times(3))) return;  // itself and two shells at most
   const float floor_speed = std::sqrt(fig.pose.velocity[0] * fig.pose.velocity[0] +
                                       fig.pose.velocity[1] * fig.pose.velocity[1]);
-  const std::array<float, 3> sway = gc::q3_held_sway(floor_speed, fig.bob_cycle, scene.time_ms);
-  const Vec3f eye = at_eye + view.forward * on.gun_ahead - view.right * on.gun_left +
+  std::array<float, 3> sway = gc::q3_held_sway(floor_speed, fig.bob_cycle, scene.time_ms);
+  // r_viewmodel_sway scales the stride's swing, r_viewmodel_idle the drift that never rests (at
+  // 1 and 1, the game's own to the bit).
+  if (gun_set != nullptr && (gun_set->sway != 1 || gun_set->idle != 1)) {
+    const std::array<float, 3> stride = gc::q3_held_sway(floor_speed, fig.bob_cycle, 0);
+    for (size_t k = 0; k < 3; ++k)
+      sway[k] = float(stride[k] * gun_set->sway + (sway[k] - stride[k]) * gun_set->idle);
+  }
+  // Moved where the player moved it: the cheats' cg_gunX/Y/Z, and r_viewmodel_x/y/z (the shift
+  // his own shots start from, with_own_shots).
+  const Vec3f eye = at_eye + view.forward * on.gun_ahead - view.right * on.gun_left + gun_shift_ +
                     view.up * (on.gun_up + gc::q3_held_drop(f.eye->fov_x) +
                                gc::kQ3HeldLandShare *
                                    gc::q3_land_dip(fig.land_dip, scene.time_ms - fig.landed_ms));

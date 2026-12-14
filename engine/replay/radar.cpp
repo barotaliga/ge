@@ -8,6 +8,8 @@
 
 #include <algorithm>
 
+#include "core/size.hpp"
+
 namespace ge::replay {
 
 namespace {
@@ -64,7 +66,7 @@ struct Reader {
       bad = true;
       return {};
     }
-    std::string s(reinterpret_cast<const char*>(b.data() + at), n);
+    std::string s(reinterpret_cast<const char*>(b.data() + at), core::to_size(n));
     at += n;
     return s;
   }
@@ -132,7 +134,7 @@ bool read_radar(std::span<const uint8_t> chunk, int64_t time_ms, Radar& r) {
   if (in.bad || n > chunk.size()) return false;  // each entry takes a byte at least
   if (tag == 'R') {
     std::vector<RadarPlayer> roster;
-    roster.reserve(n);
+    roster.reserve(core::to_size(n));
     for (uint64_t i = 0; i < n && !in.bad; i++) {
       RadarPlayer p;
       p.slot = in.byte();
@@ -147,7 +149,7 @@ bool read_radar(std::span<const uint8_t> chunk, int64_t time_ms, Radar& r) {
   if (tag == 'P') {
     RadarFrame f;
     f.time_ms = time_ms;
-    f.dots.reserve(n);
+    f.dots.reserve(core::to_size(n));
     for (uint64_t i = 0; i < n && !in.bad; i++) {
       RadarDot d;
       d.slot = in.byte();
@@ -164,7 +166,7 @@ bool read_radar(std::span<const uint8_t> chunk, int64_t time_ms, Radar& r) {
   }
   if (tag == 'O') {
     std::vector<RadarLine> lines;
-    lines.reserve(n);
+    lines.reserve(core::to_size(n));
     for (uint64_t i = 0; i < n && !in.bad; i++) {
       RadarLine l;
       l.x0 = coord(in.s());

@@ -25,7 +25,7 @@ constexpr GameReach kReach[] = {
     {"r_rebake", "WWWW", ""},
     {"r_flicker", "WWUU",
      "q2: its light styles not checked yet; q3: its own lights not checked yet"},
-    {"r_shadows_live", "WWUW", "q2: not checked yet"},
+    {"r_shadows_live", "WWWW", ""},  // q2: its lamp panels cast (brush/lights.hpp)
     {"r_ao", "WWWW", ""},
     {"r_decals", "WWUM", "q2: not checked yet; q3: its own marks, the switch not read (M107f)"},
     {"r_water", "WWUW", "q2: not checked yet"},
@@ -61,7 +61,9 @@ constexpr GameReach kReach[] = {
      "map's (M107f)"},
     {"r_clouds", "WWUU", "q2: q3: not checked yet"},
     {"r_wind", "WWUU", "q2: q3: not checked yet"},
-    {"r_reflections", "WWUU", "q2: q3: not checked yet (q3: M107e)"},
+    {"r_reflections", "WWUP",
+     "q2: not checked yet; q3: traced on its polished floors (r_raytrace 2), no gloss for the "
+     "probe at r_raytrace 0 on q3dm1 (M107e)"},
     {"r_bloom", "WWUU", "q2: q3: not checked yet"},
     {"r_models_upscale", "WWUM",
      "q2: not checked yet; q3: its models are md3s, not enhanced (M107f)"},
@@ -70,7 +72,7 @@ constexpr GameReach kReach[] = {
     {"r_models_rounded", "WWUM", "q2: not checked yet; q3: md3s not rounded (M107f)"},
     {"r_viewmodel_light", "WWUW", "q2: not checked yet"},
     {"s_upscale", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
-    {"s_acoustics", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
+    {"s_acoustics", "WWUW", "q2: not checked yet"},
 };
 
 }  // namespace
