@@ -79,7 +79,7 @@ struct Knobs {
 };
 
 // A master that is a list on the web: text (one address a line) or records of `record` bytes.
-struct WebList {
+struct HttpListing {
   std::string url;
   int record{0};  // 0: text
   net::HttpFetch fetch;
@@ -102,7 +102,7 @@ struct ServerBrowser::State {
   // Rows, keys, words (browser_rows.cpp).
   void read_choices();
   std::vector<net::ServerSortKey> effective_keys() const;
-  void build_rows();
+  void rank_shown();
   int pick_entry() const;
   // The console, when there is one (browser_settings.cpp).
   void put(std::string_view name, std::string_view value);
@@ -135,7 +135,7 @@ struct ServerBrowser::State {
   net::Transport list_own;
   net::Transport dir_own;
   net::Directory dir;
-  std::vector<WebList> web;
+  std::vector<HttpListing> web;
   Routes routes;
   std::vector<std::string> sources;
 
@@ -160,7 +160,7 @@ struct ServerBrowser::State {
 // Text helpers (browser_rows.cpp): the printable form of a server's words, words split at spaces,
 // commas and semicolons, a-to-z capitals, and a right cut with "..." to a width.
 std::string printable(std::string_view text);
-std::vector<std::string> split_words(std::string_view text);
+std::vector<std::string> tokens_of(std::string_view text);
 std::string capitals(std::string_view text);
 std::string cut_to(const ui::Font& font, float size, std::string_view text, float width,
                    float tracking = 0);

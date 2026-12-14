@@ -124,14 +124,14 @@ class ServerBrowser {
   const std::vector<int>& rows() const;
   int selected() const;
   std::string sort_words() const;
-  std::string filter_words() const;
+  std::string filter_label() const;
   int hidden() const;
   std::string note() const;
   int64_t clock_us() const;
   // The ping column's words for entry `index`, and its best route.
-  std::string ping_words(int index) const;
+  std::string latency_text(int index) const;
   std::optional<forward::Route> route_to(int index) const;
-  std::string route_words() const;
+  std::string path_summary() const;
 
   // After `input` said join or door.
   const std::string& address() const;  // the selected server, printed

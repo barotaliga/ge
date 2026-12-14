@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdlib>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <sstream>
 #include <string>
@@ -110,7 +111,7 @@ std::string printable(std::string_view text) {
   return out;
 }
 
-std::vector<std::string> split_words(std::string_view text) {
+std::vector<std::string> tokens_of(std::string_view text) {
   std::vector<std::string> out(1);
   for (const char c : text) {
     if (c == ' ' || c == ',' || c == ';') {
@@ -130,21 +131,27 @@ std::string capitals(std::string_view text) {
   return out;
 }
 
-std::string cut_to(const ui::Font& font, float size, std::string_view text, float width,
+namespace {
+// How many leading bytes of `text` stay within `room`: prefix widths grow with their length,
+// so the first prefix that overflows ends the search.
+size_t prefix_within(const ui::Font& font, float size, float tracking, std::string_view text,
+                     float room) {
+  const auto lengths = std::views::iota(size_t{0}, text.size() + 1);
+  const auto over = std::ranges::partition_point(
+      lengths, [&](size_t n) { return font.advance(text.substr(0, n), size, tracking) <= room; });
+  return over == lengths.end() ? text.size() : std::max<size_t>(*over, 1) - 1;
+}
+}  // namespace
+
+std::string cut_to(const ui::Font& face, float px, std::string_view words, float room,
                    float tracking) {
-  const auto wide = [&](std::string_view t) { return font.advance(t, size, tracking); };
-  if (wide(text) <= width) return std::string(text);
-  const float room = std::max(0.0f, width - wide("..."));
-  // The longest start that fits, found by halving.
-  size_t lo = 0, hi = text.size();
-  while (lo < hi) {
-    const size_t mid = (lo + hi + 1) / 2;
-    if (wide(text.substr(0, mid)) <= room)
-      lo = mid;
-    else
-      hi = mid - 1;
+  std::string shown(words);
+  if (face.advance(shown, px, tracking) > room) {
+    const float before_dots = std::max(0.0f, room - face.advance("...", px, tracking));
+    shown.resize(prefix_within(face, px, tracking, words, before_dots));
+    shown += "...";
   }
-  return std::string(text.substr(0, lo)) + "...";
+  return shown;
 }
 
 bool folded_equal(std::string_view a, std::string_view b) {
@@ -219,19 +226,12 @@ net::ServerFilter shown_filter(const ServerBrowser::State& st) {
 
 // Order found: by entry, those that answered ahead of the silent, each kept in that order.
 void found_order(const net::ServerList& list, std::vector<int>& rows) {
-  std::vector<int> quiet;
-  std::sort(rows.begin(), rows.end());
-  auto keep = rows.begin();
-  for (const int i : rows) {
-    if (list.entries[static_cast<size_t>(i)].answered)
-      *keep++ = i;
-    else
-      quiet.push_back(i);
-  }
-  std::copy(quiet.begin(), quiet.end(), keep);
+  std::ranges::sort(rows);
+  std::ranges::stable_partition(
+      rows, [&](int i) { return list.entries[static_cast<size_t>(i)].answered; });
 }
 
-void ServerBrowser::State::build_rows() {
+void ServerBrowser::State::rank_shown() {
   read_choices();
   const net::ServerFilter filter = shown_filter(*this);
   net::server_list_view(list, filter, effective_keys(), rows);
@@ -439,7 +439,7 @@ bool press_list_keys(ServerBrowser::State& st, const BrowserInput& in) {
   if (in.ping) next_ping(st);
   if (in.flip) flip_sort(st);
   if (!in.flip && (in.left || in.right)) step_sort(st, in.right ? 1 : -1);
-  st.build_rows();
+  st.rank_shown();
   keep_on(st, was ? &*was : nullptr);
   return true;
 }
@@ -524,7 +524,7 @@ const net::ServerList& ServerBrowser::list() const { return st_->list; }
 const std::vector<int>& ServerBrowser::rows() const { return st_->rows; }
 int ServerBrowser::selected() const { return st_->pick; }
 std::string ServerBrowser::sort_words() const { return sort_text(*st_); }
-std::string ServerBrowser::filter_words() const { return filters_text(*st_); }
+std::string ServerBrowser::filter_label() const { return filters_text(*st_); }
 int ServerBrowser::hidden() const { return st_->hidden_count; }
 std::string ServerBrowser::note() const {
   return st_->note.empty() ? st_->filter_fault : st_->note;

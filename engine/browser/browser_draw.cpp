@@ -170,7 +170,7 @@ std::string field_text(const net::ServerEntry& e, Cell cell) {
 }
 
 std::string cell_text(const ServerBrowser& page, int index, Cell cell) {
-  if (cell == Cell::ping) return page.ping_words(index);
+  if (cell == Cell::ping) return page.latency_text(index);
   const net::ServerEntry& e = page.list().entries[static_cast<size_t>(index)];
   const char* key = limit_key(cell);
   if (key == nullptr) return field_text(e, cell);
@@ -200,7 +200,7 @@ std::string title_words(const ServerBrowser& page) {
   std::vector<std::string> parts(2);
   parts[0] = tally_words(page.list());
   parts[1] = page.refreshing() ? "REFRESHING" : "SORTED BY " + capitals(page.sort_words());
-  if (const std::string f = page.filter_words(); !f.empty())
+  if (const std::string f = page.filter_label(); !f.empty())
     parts.push_back(f + " (" + std::to_string(page.hidden()) + " HIDDEN)");
   return joined(parts);
 }
@@ -252,22 +252,25 @@ std::string facts_line(const ServerBrowser& page, const net::ServerEntry& e) {
                                 std::to_string(in.max_spectators) + " WATCHING"
                           : std::string());
   parts.emplace_back((e.from & net::kServerFromLan) != 0 ? "LAN" : "");
-  parts.push_back(page.route_words());
+  parts.push_back(page.path_summary());
   std::erase(parts, std::string());
   return joined(parts);
 }
 
+// "name (team) frags" for each player in the game, spectators left out.
 std::string roster_line(const net::ServerEntry& e) {
-  std::ostringstream line;
-  bool any = false;
+  std::vector<std::string> playing;
   for (const net::ServerPlayer& pl : e.info.roster) {
     if (pl.spectator) continue;
-    line << (any ? ", " : "") << printable(pl.name);
-    if (!pl.team.empty()) line << " (" << pl.team << ')';
-    line << ' ' << pl.frags;
-    any = true;
+    std::string who = printable(pl.name);
+    if (!pl.team.empty()) who.append(" (").append(pl.team).append(")");
+    playing.push_back(who.append(" ").append(std::to_string(pl.frags)));
   }
-  return any ? line.str() : std::string("NOBODY PLAYING");
+  if (playing.empty()) return "NOBODY PLAYING";
+  std::string all = playing.front();
+  for (auto it = std::next(playing.begin()); it != playing.end(); ++it)
+    all.append(", ").append(*it);
+  return all;
 }
 
 void put_line(const Paper& p, float baseline, const std::string& words, ui::Color tone) {
@@ -275,17 +278,18 @@ void put_line(const Paper& p, float baseline, const std::string& words, ui::Colo
              tone);
 }
 
-const net::ServerEntry* picked(const ServerBrowser& page) {
-  const std::vector<int>& rows = page.rows();
-  const int at = page.selected();
-  if (at < 0 || at >= static_cast<int>(rows.size())) return nullptr;
-  return &page.list().entries[static_cast<size_t>(rows[static_cast<size_t>(at)])];
+// The entry under the highlight, or none when the highlight is off the shown rows.
+const net::ServerEntry* entry_under_cursor(const ServerBrowser& page) {
+  const auto at = static_cast<size_t>(page.selected());
+  if (page.selected() < 0 || at >= page.rows().size()) return nullptr;
+  const int index = page.rows()[at];
+  return &page.list().entries.at(static_cast<size_t>(index));
 }
 
 void put_footer(const Paper& p, const ServerBrowser& page, bool facts_on) {
   put_line(p, p.keys_base(), std::string(kKeysLine), p.look.text_dim);
   const std::string note = page.note();
-  const net::ServerEntry* e = facts_on ? picked(page) : nullptr;
+  const net::ServerEntry* e = facts_on ? entry_under_cursor(page) : nullptr;
   if (!note.empty())
     put_line(p, p.facts_base(), note, p.look.accent_hi);
   else if (e != nullptr)

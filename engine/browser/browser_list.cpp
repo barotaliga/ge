@@ -35,7 +35,7 @@ void meet_rendezvous(ServerBrowser::State& st);
 void pace_list(const ServerBrowser::State& st, net::ServerListConfig& cfg);
 bool read_kept_list(ServerBrowser::State& st);
 void step_web(ServerBrowser::State& st);
-void write_caches(ServerBrowser::State& st);
+void store_lists(ServerBrowser::State& st);
 void keep_master_lists(const ServerBrowser::State& st);
 void refresh_hook(ServerBrowser::State& st);
 void start_routes(ServerBrowser::State& st);
@@ -63,12 +63,12 @@ bool web_address(std::string_view word) {
 // What one open asks, gathered before any name is resolved.
 struct Plan {
   std::vector<std::string> masters, servers;
-  std::vector<WebList> web;
+  std::vector<HttpListing> web;
   bool lan = false, community = false, book = false;
 };
 
 // A master word that is a list on the web; false (and said) for a broken one.
-bool web_word(ServerBrowser::State& st, const std::string& word, std::vector<WebList>& into) {
+bool web_word(ServerBrowser::State& st, const std::string& word, std::vector<HttpListing>& into) {
   if (web_address(word)) {
     into.push_back({word, 0, {}, false});
     return true;
@@ -110,7 +110,7 @@ void file_servers(const ServerBrowser::State& st, const std::string& name, Plan&
   std::string flat;
   flat.reserve(text->size());
   for (const char c : *text) flat += (c == '\n' || c == '\r' || c == '\t') ? ' ' : c;
-  const std::vector<std::string> got = split_words(flat);
+  const std::vector<std::string> got = tokens_of(flat);
   plan.servers.insert(plan.servers.end(), got.begin(), got.end());
 }
 
@@ -146,9 +146,9 @@ void plan_from_settings(ServerBrowser::State& st, Plan& plan) {
   plan.lan = st.k.from.lan;
   plan.community = true;
   plan.book = true;
-  plan.masters = split_words(st.k.from.masters);
+  plan.masters = tokens_of(st.k.from.masters);
   plan.masters.insert(plan.masters.end(), st.game.masters.begin(), st.game.masters.end());
-  plan.servers = split_words(st.k.from.servers);
+  plan.servers = tokens_of(st.k.from.servers);
 }
 
 void add_once(std::vector<net::Address>& to, const net::Address& a) {
@@ -215,7 +215,7 @@ double http_wait(const ServerBrowser::State& st) {
 }
 
 // A web list's answer read as addresses: a line each, or packed records.
-std::vector<net::Address> web_addresses(const WebList& w) {
+std::vector<net::Address> web_addresses(const HttpListing& w) {
   const std::vector<uint8_t>& body = w.fetch.body;
   if (w.record == 0)
     return net::parse_address_lines(
@@ -343,7 +343,7 @@ bool ServerBrowser::open(const BrowserGame& game) {
   }
   st.community = plan.community;
   if (plan.community && game.query.protocol != 0)
-    resolve_all(st, split_words(st.k.from.hubmasters), 27900, cfg.own_masters);
+    resolve_all(st, tokens_of(st.k.from.hubmasters), 27900, cfg.own_masters);
   if (plan.community)
     meet_rendezvous(st);
   else
@@ -352,7 +352,7 @@ bool ServerBrowser::open(const BrowserGame& game) {
   for (int n = 0; plan.book; ++n) {
     const console::Cvar* slot = st.other("adr" + std::to_string(n));
     if (slot == nullptr) break;
-    resolve_all(st, split_words(slot->value), game.lan_first, cfg.servers);
+    resolve_all(st, tokens_of(slot->value), game.lan_first, cfg.servers);
   }
   pace_list(st, cfg);
   const bool fresh = !st.list_started || st.list_on != on;
@@ -367,7 +367,7 @@ bool ServerBrowser::open(const BrowserGame& game) {
   if ((first && !from_cache) || st.k.keep.reopen || given)
     refresh();
   else
-    st.build_rows();
+    st.rank_shown();
   return true;
 }
 
@@ -380,7 +380,7 @@ void ServerBrowser::refresh() {
   how.redirects = 0;
   how.most_bytes = kWebMost;
   how.stall_s = http_wait(st);
-  for (WebList& w : st.web) {
+  for (HttpListing& w : st.web) {
     net::http_start(w.fetch, w.url, how, static_cast<double>(st.now_us) / 1e6);
     w.going = true;
   }
@@ -397,7 +397,7 @@ void ServerBrowser::refresh() {
   st.routes.table = {};
   st.pick = 0;
   st.top = 0;
-  st.build_rows();
+  st.rank_shown();
 }
 
 void ServerBrowser::frame(double seconds) {
@@ -420,13 +420,13 @@ void ServerBrowser::frame(double seconds) {
     net::server_list_take_listed(st.list, st.dir, st.now_us);
   }
   net::server_list_update(st.list, st.now_us);
-  write_caches(st);
+  store_lists(st);
   refresh_hook(st);
   step_routes(st);
   const int at = st.pick_entry();
   const net::Address was =
       at >= 0 ? st.list.entries[static_cast<size_t>(at)].address : net::Address{};
-  st.build_rows();
+  st.rank_shown();
   if (at >= 0)
     for (size_t r = 0; r < st.rows.size(); ++r)
       if (st.list.entries[static_cast<size_t>(st.rows[r])].address == was)
@@ -436,7 +436,7 @@ void ServerBrowser::frame(double seconds) {
 namespace {
 void step_web(ServerBrowser::State& st) {
   const double now_s = static_cast<double>(st.now_us) / 1e6;
-  for (WebList& w : st.web) {
+  for (HttpListing& w : st.web) {
     if (!w.going || !net::http_step(w.fetch, now_s)) continue;
     w.going = false;
     const bool came = w.fetch.state == net::HttpState::done && w.fetch.status < 400;
@@ -465,7 +465,7 @@ void keep_master_lists(const ServerBrowser::State& st) {
 }  // namespace
 
 namespace {
-void write_caches(ServerBrowser::State& st) {
+void store_lists(ServerBrowser::State& st) {
   if (st.cache_written || !net::server_list_done(st.list, st.now_us)) return;
   st.cache_written = true;
   const bool skip = std::exchange(st.skip_list_write, false);
@@ -506,7 +506,7 @@ void start_routes(ServerBrowser::State& st) {
   st.routes.finder.timeout_us = int64_t{st.k.hops.wait_ms} * 1000;
   st.routes.finder.gap_us = std::max<int64_t>(1, 1000000 / std::max(1, st.k.hops.per_second));
   forward::route_finder_start(st.routes.finder, st.game.routes, *via, st.list, st.now_us);
-  const std::vector<std::string> skip = split_words(st.k.hops.skip);
+  const std::vector<std::string> skip = tokens_of(st.k.hops.skip);
   std::erase_if(st.routes.finder.asked, [&](const forward::RouteFinder::Asked& a) {
     const std::string printed = net::to_string(a.forwarder);
     return std::any_of(skip.begin(), skip.end(), [&](const std::string& part) {
@@ -536,7 +536,7 @@ forward::Route best(const ServerBrowser::State& st, int index) {
 }
 }  // namespace
 
-std::string ServerBrowser::ping_words(int index) const {
+std::string ServerBrowser::latency_text(int index) const {
   if (const std::optional<forward::Route> way = route_to(index); way && !way->forwarders.empty())
     return "*" + std::to_string(way->ping_ms);
   const int ms = st_->list.entries[static_cast<size_t>(index)].ping_ms;
@@ -549,7 +549,7 @@ std::optional<forward::Route> ServerBrowser::route_to(int index) const {
   return r;
 }
 
-std::string ServerBrowser::route_words() const {
+std::string ServerBrowser::path_summary() const {
   const State& st = *st_;
   if (!st.k.hops.find) return {};
   constexpr std::array<std::string_view, 3> kPlain = {"FINDING ROUTES", "NO ROUTE FOUND",

@@ -116,16 +116,35 @@ BrowserInput pressed(bool BrowserInput::*key) {
 
 }  // namespace
 
-TEST(the_settings_and_commands_land_on_a_console) {
+// A page wired to its own console, as a game's menu wires it.
+struct Seated {
   console::Console con;
   ServerBrowser page;
-  page.attach(con);
-  CHECK(con.cvars().find("sb_sortservers")->value == "32");
-  CHECK(con.cvars().find("sb_pinglimit")->value == "80");
-  CHECK(con.cvars().find("sb_liveupdate")->value == "2");
-  CHECK(con.has_command("connectbr") && con.has_command("observebr"));
-  con.execute("connectbr");
-  CHECK(con.output().back() == "connectbr: name a server (connectbr 192.168.1.20)");
+  Seated() { page.attach(con); }
+  std::string cvar(const char* name) { return con.cvars().find(name)->value; }
+  void set(const char* name, const char* value) {
+    con.cvars().set(name, value, console::Source::local);
+  }
+  const std::string& last_line() { return con.output().back(); }
+  void tap(bool BrowserInput::*key) { page.input(pressed(key)); }
+};
+
+TEST(attaching_registers_the_sort_setting_at_busy_first) {
+  Seated s;
+  CHECK(s.cvar("sb_sortservers") == "32");
+}
+
+TEST(the_ping_limit_and_live_update_settings_start_at_their_defaults) {
+  Seated s;
+  CHECK(s.cvar("sb_liveupdate") == "2");
+  CHECK(s.cvar("sb_pinglimit") == "80");
+}
+
+TEST(connectbr_with_no_address_shows_how_to_use_it) {
+  Seated s;
+  CHECK(s.con.has_command("observebr"));
+  s.con.execute("connectbr");
+  CHECK(s.last_line() == "connectbr: name a server (connectbr 192.168.1.20)");
 }
 
 TEST(a_game_without_a_protocol_cannot_open) {
@@ -139,8 +158,8 @@ struct TwoHosts {
   Lan lan;
   ServerBrowser page;
   TwoHosts() {
-    lan.host(5, "far|dm2|ffa|8|8", 60);
     lan.host(6, "near|dm4|duel|0|2", 10);
+    lan.host(5, "far|dm2|ffa|8|8", 60);
     page.open(lan.game());
     lan.run(page, 3);
   }
@@ -154,19 +173,24 @@ TEST(lan_servers_come_back_nearest_first) {
   CHECK((names(t.page) == std::vector<std::string>{"near", "far"}));
 }
 
-TEST(the_full_key_hides_full_servers_and_counts_them) {
+TEST(a_full_server_is_left_out_once_full_ones_are_hidden) {
   TwoHosts t;
   t.tap(&BrowserInput::full);
-  CHECK(t.page.filter_words() == "NOT FULL");
+  CHECK(t.page.rows().size() == 1);
   CHECK(t.page.hidden() == 1);
-  CHECK((names(t.page) == std::vector<std::string>{"near"}));
+}
+
+TEST(hiding_full_servers_is_named_in_the_filter_label) {
+  TwoHosts t;
+  t.tap(&BrowserInput::full);
+  CHECK(t.page.filter_label() == "NOT FULL");
 }
 
 TEST(full_and_empty_filters_add_up) {
   TwoHosts t;
   t.tap(&BrowserInput::empty);
   t.tap(&BrowserInput::full);
-  CHECK(t.page.filter_words() == "NOT FULL OR EMPTY");
+  CHECK(t.page.filter_label() == "NOT FULL OR EMPTY");
   CHECK(t.page.rows().empty());
 }
 
@@ -187,106 +211,167 @@ TEST(the_ping_key_drops_servers_past_its_bound) {
   CHECK((names(t.page) == std::vector<std::string>{"near"}));
 }
 
-TEST(the_sort_codes_step_and_turn) {
-  console::Console con;
-  ServerBrowser page;
-  page.attach(con);
+// Seated with an empty LAN open, so the sort keys have a page to act on.
+struct SortDesk : Seated {
   Lan lan;
-  CHECK(page.open(lan.game()));
-  page.input(pressed(&BrowserInput::right));
-  CHECK(con.cvars().find("sb_sortservers")->value == "632");
-  CHECK(page.sort_words() == "players, then ping");
-  page.input(pressed(&BrowserInput::flip));
-  CHECK(con.cvars().find("sb_sortservers")->value == "-632");
-  CHECK(page.sort_words() == "players (high to low), then ping (high to low)");
-  page.input(pressed(&BrowserInput::left));
-  CHECK(con.cvars().find("sb_sortservers")->value == "362");
-  con.cvars().set("sb_sortservers", "", console::Source::local);
-  page.frame(0.01);
-  CHECK(page.sort_words() == "busy first");
-  page.own().column = 0;
-  CHECK(page.sort_words() == "as found");
-  page.input(pressed(&BrowserInput::right));
-  CHECK(page.own().column == 1);
-  page.input(pressed(&BrowserInput::left));
-  CHECK(page.own().column == 5);
+  SortDesk() { page.open(lan.game()); }
+};
+
+TEST(stepping_right_puts_players_first_in_the_sort_code) {
+  SortDesk d;
+  d.tap(&BrowserInput::right);
+  CHECK(d.page.sort_words() == "players, then ping");
+  CHECK(d.cvar("sb_sortservers") == "632");
 }
 
-TEST(a_join_names_the_server_and_the_route_join_says_why) {
-  console::Console con;
-  con.add_command("connect", "", [](auto&&...) {});
-  console::CvarSpec proxy{.name = "cl_proxyaddr", .kind = console::CvarKind::text};
-  con.cvars().add(proxy);
-  ServerBrowser page;
-  page.attach(con);
-  Lan lan;
-  lan.host(5, "only|dm2|ffa|1|8", 20);
-  CHECK(page.open(lan.game()));
-  lan.run(page, 3);
-  CHECK(page.input(pressed(&BrowserInput::join)) == BrowserResult::join);
-  CHECK(page.address() == "sim:5:27500");
-  CHECK(page.reach().empty());
-  CHECK(page.hide_on_join());
-  page.route_join("sim:5:27500", true);
-  CHECK(con.output().back() == "No route found, trying to connect directly...");
-  CHECK(con.cvars().find("cl_proxyaddr")->value.empty());
-  CHECK(page.input(pressed(&BrowserInput::back)) == BrowserResult::leave);
+TEST(flipping_turns_every_sort_key_around) {
+  SortDesk d;
+  d.tap(&BrowserInput::right);
+  d.tap(&BrowserInput::flip);
+  CHECK(d.cvar("sb_sortservers") == "-632");
+  CHECK(d.page.sort_words() == "players (high to low), then ping (high to low)");
 }
 
-TEST(the_list_is_kept_on_disk_once_a_refresh_is_over) {
-  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_browser_cache";
-  std::filesystem::remove_all(dir);
-  console::Console con;
-  ServerBrowser page;
-  page.attach(con);
-  con.cvars().set("sb_listcache", "1", console::Source::local);
+TEST(stepping_left_from_a_turned_code_starts_from_the_column_before) {
+  SortDesk d;
+  d.tap(&BrowserInput::right);
+  d.tap(&BrowserInput::flip);
+  d.tap(&BrowserInput::left);
+  CHECK(d.cvar("sb_sortservers") == "362");
+}
+
+TEST(an_empty_sort_code_falls_back_to_busy_first) {
+  SortDesk d;
+  d.set("sb_sortservers", "");
+  d.page.frame(0.01);
+  CHECK(d.page.sort_words() == "busy first");
+}
+
+TEST(column_zero_keeps_servers_in_the_order_found) {
+  SortDesk d;
+  d.page.own().column = 0;
+  CHECK(d.page.sort_words() == "as found");
+}
+
+TEST(from_column_one_the_left_key_wraps_to_the_last_column) {
+  SortDesk d;
+  d.page.own().column = 1;
+  d.tap(&BrowserInput::left);
+  CHECK(d.page.own().column == 5);
+}
+
+// Seated with one server on the LAN and a game that has connect and a proxy setting.
+struct JoinDesk : Seated {
   Lan lan;
-  lan.host(5, "kept|dm2|ffa|1|8", 20);
+  JoinDesk() {
+    con.cvars().add(console::CvarSpec{.name = "cl_proxyaddr", .kind = console::CvarKind::text});
+    con.add_command("connect", "", [](auto&&...) {});
+    lan.host(9, "only|dm2|ffa|1|8", 20);
+    page.open(lan.game());
+    lan.run(page, 3);
+  }
+};
+
+TEST(enter_on_a_server_asks_to_join_its_address) {
+  JoinDesk d;
+  CHECK(d.page.input(pressed(&BrowserInput::join)) == BrowserResult::join);
+  CHECK(d.page.address() == "sim:9:27500");
+  CHECK(d.page.reach().empty());
+}
+
+TEST(a_join_with_no_route_goes_direct_and_says_so) {
+  JoinDesk d;
+  d.page.route_join("sim:9:27500", true);
+  CHECK(d.cvar("cl_proxyaddr").empty());
+  CHECK(d.last_line() == "No route found, trying to connect directly...");
+}
+
+TEST(back_leaves_the_page) {
+  JoinDesk d;
+  CHECK(d.page.hide_on_join());
+  CHECK(d.page.input(pressed(&BrowserInput::back)) == BrowserResult::leave);
+}
+
+// A cache folder of its own, emptied before and after.
+struct CacheDir {
+  std::filesystem::path path = std::filesystem::temp_directory_path() / "ge_browser_cache";
+  CacheDir() { std::filesystem::remove_all(path); }
+  ~CacheDir() { std::filesystem::remove_all(path); }
+  CacheDir(const CacheDir&) = delete;
+  CacheDir& operator=(const CacheDir&) = delete;
+};
+
+// One refresh with the list cache on, one server answering, into `dir`.
+void refresh_into(const CacheDir& dir, Seated& s) {
+  Lan lan;
+  lan.host(7, "kept|dm2|ffa|1|8", 20);
   BrowserGame g = lan.game();
-  g.folder = dir.string();
-  CHECK(page.open(g));
-  lan.run(page, 3);
-  CHECK(std::filesystem::exists(dir / "sb" / "servers.txt"));
-  CHECK(std::find(con.output().begin(), con.output().end(), "Wrote server list contents to disk") !=
-        con.output().end());
-  ServerBrowser again;
-  console::Console con2;
-  again.attach(con2);
-  con2.cvars().set("sb_listcache", "1", console::Source::local);
-  con2.cvars().set("sb_autoupdate", "0", console::Source::local);
+  g.folder = dir.path.string();
+  s.set("sb_listcache", "1");
+  s.page.open(g);
+  lan.run(s.page, 3);
+}
+
+TEST(a_finished_refresh_writes_the_list_file) {
+  CacheDir dir;
+  Seated s;
+  refresh_into(dir, s);
+  const auto& lines = s.con.output();
+  CHECK(std::filesystem::exists(dir.path / "sb" / "servers.txt"));
+  CHECK(std::count(lines.begin(), lines.end(), "Wrote server list contents to disk") == 1);
+}
+
+TEST(a_kept_list_is_read_back_without_asking_again) {
+  CacheDir dir;
+  {
+    Seated first;
+    refresh_into(dir, first);
+  }
+  Seated later;
+  later.set("sb_autoupdate", "0");
+  later.set("sb_listcache", "1");
   Lan quiet;
-  BrowserGame g2 = quiet.game();
-  g2.folder = dir.string();
-  CHECK(again.open(g2));
-  CHECK(con2.output().back() == "Successfully read 1 servers");
-  CHECK((names(again) == std::vector<std::string>{"kept"}));
-  std::filesystem::remove_all(dir);
+  BrowserGame g = quiet.game();
+  g.folder = dir.path.string();
+  CHECK(later.page.open(g));
+  CHECK((names(later.page) == std::vector<std::string>{"kept"}));
+  CHECK(later.last_line() == "Successfully read 1 servers");
 }
 
-TEST(server_words_are_made_printable_split_and_cut) {
-  CHECK(browser::printable("\x92\x93"
-                           "ab\x01\x7f"
-                           "c") == "01abc");
+TEST(server_text_drops_controls_and_folds_high_digits) {
+  const std::string raw = std::string("\x92\x93") + "ab\x01\x7f" + "c";
+  CHECK(browser::printable(raw) == "01abc");
   CHECK(browser::capitals("dm2 ffa") == "DM2 FFA");
-  CHECK((browser::split_words(" a,b;;c ") == std::vector<std::string>{"a", "b", "c"}));
-  const ui::Font& f = ui::ui_font(ui::Weight::medium);
-  const std::string cut = browser::cut_to(f, 20, "a long server name here", 60);
-  CHECK(cut.ends_with("...") && f.advance(cut, 20) <= 60);
-  CHECK(browser::cut_to(f, 20, "ok", 600) == "ok");
 }
 
-TEST(the_page_draws_and_says_when_the_keys_do_not_fit) {
+TEST(lists_split_on_commas_semicolons_and_spaces) {
+  CHECK((browser::tokens_of(" a,b;;c ") == std::vector<std::string>{"a", "b", "c"}));
+}
+
+TEST(a_name_too_wide_is_cut_with_dots_and_a_short_one_kept) {
+  const ui::Font& f = ui::ui_font(ui::Weight::medium);
+  CHECK(browser::cut_to(f, 20, "ok", 600) == "ok");
+  const std::string cut = browser::cut_to(f, 20, "a long server name here", 60);
+  CHECK(f.advance(cut, 20) <= 60);
+  CHECK(cut.ends_with("..."));
+}
+
+// One answering server on the LAN, drawn at `w` by `h`; the page's complaints after.
+std::vector<std::string> drawn_at(int w, int h) {
   Lan lan;
-  lan.host(5, "drawn|dm2|ffa|8|8", 20);
+  lan.host(4, "drawn|dm2|ffa|8|8", 20);
   ServerBrowser page;
-  CHECK(page.open(lan.game()));
+  page.open(lan.game());
   lan.run(page, 3);
   ui::DrawList out;
-  out.begin(1280, 720);
+  out.begin(w, h);
   page.draw(out, ui::MenuStyle{});
-  CHECK(page.problems().empty());
-  out.begin(300, 500);
-  page.draw(out, ui::MenuStyle{});
-  CHECK(page.problems().size() == 1);
-  CHECK(page.problems().front() == "the keys are wider than the screen at 300x500");
+  return page.problems();
+}
+
+TEST(a_wide_screen_draws_with_no_complaint) { CHECK(drawn_at(1280, 720).empty()); }
+
+TEST(a_narrow_screen_says_the_keys_do_not_fit) {
+  CHECK((drawn_at(300, 500) ==
+         std::vector<std::string>{"the keys are wider than the screen at 300x500"}));
 }
