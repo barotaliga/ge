@@ -1,0 +1,6 @@
+Source: this repository's GPL-2.0-or-later TV demo sources in the game's client folder (the source address, the listing of an archive item, a repository or a hub, archives read by their directory over ranged requests, playlists from folders, one recording fetched and unpacked, the node's hold and cache), with the shooter genre's repository address reader
+Release: barotaliga/ge, 2026-12-14
+Licence: GPL-2.0-or-later
+Names: Shooter's Edge, shooters_edge, DemoSource, SourceRecording, SourceOptions, SourceState, SourceListing, SourceFetch, SourceHold, read_demo_source, source_list_start, source_list_step, source_read_metadata, source_read_tree, source_read_hub, zip_tail, zip_directory, is_recording_name, source_playlists, source_fetch_start, source_fetch_step, source_unpack, source_hold_add, source_hold_step, kRecordingEndings, kMostSourceRecordings, kSourceFetches, key_of, add_recording, next_archive, archive_failed, archive_answer, dzip_recordings, take_file, sort_archives, escaped_path, name_of, shelf_of, small_archives, small_bytes, most_directory, check_sha, read_map_repo, MapRepo, list_head, list_tail, DzipEntry, dzip_head, dzip_directory, dzip_entry
+Reader: thread "Refactor Shooter's Edge shared code and labs"
+Date: 2026-12-14
