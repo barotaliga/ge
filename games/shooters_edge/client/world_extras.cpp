@@ -187,6 +187,7 @@ void bind_extras_targets(ge::gpu::Device& d, WorldExtras& x, const gr::FrameTarg
 
 void dress_switches(const ge::classic::Switches& on, ba::Options& options) {
   options.portal_lights = options.portal_lights && on.teleports;
+  options.teleport_field = on.teleports;
   options.bonfires = false;  // only a world with its flames made (dress_extras) has them
   if (!on.lava) options.lava_glow = 0;
   if (!on.slime) options.slime_glow = 0;
