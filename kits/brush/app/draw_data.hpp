@@ -155,6 +155,9 @@ struct Portal {
   double normal[3] = {0, 0, 1};
   double width = 0, height = 0;
   double area = 0;  // m^2
+  // A curved one (a column, its corners' normals apart): its `normal` is only its first corner's,
+  // so a view through it faces the eye (tele_view.hpp).
+  bool round = false;
 };
 
 // How a light entity's brightness moves (our own functions, picked by the entity's style number).

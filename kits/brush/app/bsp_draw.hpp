@@ -265,6 +265,10 @@ struct Options {
   // The field lit by the light on the floor in front of it (draw_data.hpp's `tele_lit`), as the
   // room lights a painted face; off: lit full (r_teleports_lit).
   bool teleport_lit = true;
+  // This frame a teleporter's panel shows the other side (r_teleports_view, tele_view.hpp): its
+  // faces read the view's picture `set_tele_window` gave, texel for pixel (v2). Set only on a
+  // frame whose view is drawn.
+  bool teleport_view = false;
   // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, r_bonfires): from higher
   // up, softer and brighter (`fire_light_gain`).
   bool bonfires = false;
@@ -713,6 +717,10 @@ struct BspDraw {
   wgpu::Texture scene_copy;
   wgpu::TextureView scene_copy_view;
   wgpu::BindGroup scene_group, copy_group;
+  // The view through a teleporter (Options::teleport_view): its picture, read in place of
+  // `rebake_bounce` by the teleporters' faces alone, through `tele_group`.
+  wgpu::TextureView tele_window;
+  wgpu::BindGroup tele_group;
   // The world's pass and its see-through pass, a pipeline a look (by `WorldLook`); kNone for a
   // look whose set this load did not make. `looks_made`: the sets made, as bits.
   std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{};
@@ -795,6 +803,9 @@ inline constexpr int kMaxDynamic = 32;
 // `probe_cube`: the room's while it is drawn, else nullptr, the blank); the group made again
 // when it changes.
 void set_bsp_probe(gpu::Device& device, BspDraw& draw, const wgpu::TextureView* cube);
+// The picture of the view through a teleporter (bsp_views.hpp's `BspPortal`, the frame's size),
+// which its faces show while Options::teleport_view is on; the groups made again when it changes.
+void set_tele_window(gpu::Device& device, BspDraw& draw, const wgpu::TextureView& window);
 // The map's faces for r_raytrace's rays (world_rays.hpp's `world_trace`); before create_bsp,
 // which otherwise makes an empty one. The figures' capsules go in each frame by prepare_bsp, from
 // the casters' boxes (GpuBsp::ray_bodies).

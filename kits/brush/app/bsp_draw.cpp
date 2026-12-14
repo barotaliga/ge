@@ -256,11 +256,15 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     for (Kind k : drawn) {
       if (!drawn_here(d.options, k) || see_through(d.options, k)) continue;
       if (d.range[k][1] == 0) continue;
+      // A teleporter's faces showing the other side read its view's picture in the bounce's place.
+      const bool window = k == kTele && tele_window_on(d);
+      if (window) pass.SetBindGroup(2, d.tele_group);
       if (culled)
         pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, k));
       else
         pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
       ++rec.current().draws;
+      if (window) pass.SetBindGroup(2, d.group);
     }
     pass.End();
   };

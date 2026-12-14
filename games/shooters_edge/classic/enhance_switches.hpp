@@ -48,6 +48,8 @@ struct Switches {
   // Liquids and sky
   bool water = true, lava = true, slime = true, heathaze = true, fumes = true, wade = true,
        teleports = true, teleports_lit = true, skies = true;
+  // The only switch off by default: a teleporter showing the other side is no game's own look.
+  bool teleports_view = false;
   // Effects
   bool flames = true, bonfires = true, muzzles = true, explosions = true, trails = true,
        hits = true, blood = true, flares = true, bubbles = true, beams = true, warps = true,

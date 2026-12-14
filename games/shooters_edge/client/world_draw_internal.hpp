@@ -67,6 +67,7 @@
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/client/world_tele_view.hpp"
 #include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {
@@ -151,6 +152,7 @@ struct WorldDraw {
   // The room round the eye the reflections fall back to off the screen (r_reflections_probe):
   // made with the map (its pipeline at load), drawn only while asked for.
   ba::BspProbe room;
+  TeleView tele;  // the view through a teleporter (r_teleports_view)
   gr::FrameHistory history;
   gr::Post post[2];
   // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked

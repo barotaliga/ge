@@ -189,6 +189,8 @@ void dress_switches(const ge::classic::Switches& on, ba::Options& options) {
   options.portal_lights = options.portal_lights && on.teleports;
   options.teleport_field = on.teleports;
   options.teleport_lit = on.teleports_lit;
+  // Asked for: world_tele_view.hpp keeps it on only on a frame that draws a view.
+  options.teleport_view = on.teleports_view;
   options.bonfires = false;  // only a world with its flames made (dress_extras) has them
   if (!on.lava) options.lava_glow = 0;
   if (!on.slime) options.slime_glow = 0;

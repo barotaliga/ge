@@ -88,7 +88,10 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
     const bool own = (k == kWater && !d.options.warped_water) ||
                      (k == kSlime && !d.options.warped_slime) ||
                      (k == kLava && !d.options.warped_lava);
-    if ((v2 && own) || d.range[k][1] == 0) continue;
+    // A teleporter showing the other side is left out of a view: its picture is this one's.
+    if ((v2 && own) || d.range[k][1] == 0 ||
+        (k == kTele && v2 && d.options.teleport_view && d.tele_group))
+      continue;
     pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
     ++rec.current().draws;
   }

@@ -2272,8 +2272,16 @@ fn modern_face(in: Frag) -> ModernFace {
     return f;
   }
 
-  // sky_turn[2].w: 0 the field lit full, 1 the warped picture, 2 the field lit by its room.
+  // sky_turn[2].w: 0 the field lit full, 1 the warped picture, 2 the field lit by its room, 3 the
+  // other side: the view through it (r_teleports_view), drawn at the frame's size and bound in
+  // rebake_bounce's place for these faces alone, read texel for pixel.
   let tele_mode = bsp.sky_turn[2].w;
+  if (in.kind == kTele && tele_mode > 2.5) {
+    let size = vec2i(textureDimensions(rebake_bounce)) - vec2i(1);
+    let at = clamp(vec2i(in.clip.xy), vec2i(0), size);
+    f.out.colour = vec4f(textureLoad(rebake_bounce, at, 0).rgb, 1.0);
+    return f;
+  }
   if (in.kind == kTele && (tele_mode < 0.5 || tele_mode > 1.5)) {
     var nt = normalize(in.nrm);
     if (dot(nt, eye_dir) > 0.0) {
@@ -2645,7 +2653,8 @@ fn fs_over_modern(io: ModernIo) -> FsOut {
   // swirls whole and is added to under its bright ones (colour c over at a share of the field's
   // brightness g: c / g at g times the alpha adds c times the alpha).
   let mode = bsp.sky_turn[2].w;
-  if (in.kind == kTele && (mode < 0.5 || mode > 1.5) && ((in.styles >> 24u) & 2u) != 0u) {
+  let field = mode < 0.5 || (mode > 1.5 && mode < 2.5);
+  if (in.kind == kTele && field && ((in.styles >> 24u) & 2u) != 0u) {
     let c = out.colour.rgb;
     let g = clamp(max(c.r, max(c.g, c.b)), 1e-3, 1.0);
     out.colour = vec4f(c / g, g * out.colour.a);

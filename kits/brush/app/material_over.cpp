@@ -136,11 +136,16 @@ bool over_portal(OverDraw& over, const MaterialView& eye, PortalView* through) {
 void portal_frame(const render::FrameUniforms& frame, const MaterialView& eye,
                   const PortalView& through, float view_proj[16], float inverse[16], float eye_m[3],
                   float plane[4]) {
+  portal_frame(frame, eye_of(eye), through, view_proj, inverse, eye_m, plane);
+}
+
+void portal_frame(const render::FrameUniforms& frame, const SceneEye& own,
+                  const PortalView& through, float view_proj[16], float inverse[16], float eye_m[3],
+                  float plane[4]) {
   // A point seen from the view's eye lies, measured along the view's axes, where the frame's
   // eye is to see it along its own: the turn takes each of the view's axes onto the eye's.
   // The frame's x, y and z are the map's x, z and y (kToMap), so the turn is written there.
   constexpr int kToMap[3] = {0, 2, 1};
-  const SceneEye own = eye_of(eye);
   const float* mine[3] = {own.ahead, own.left, own.up};
   const float* theirs[3] = {through.eye.ahead, through.eye.left, through.eye.up};
   float turn[3][3];  // [row][column], in the frame's axes

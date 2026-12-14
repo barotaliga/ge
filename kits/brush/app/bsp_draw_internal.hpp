@@ -60,8 +60,8 @@ inline double alpha_of(const Options& o, Kind k) {
       return o.liquid_alpha[1];
     case kLava:
       return o.liquid_alpha[2];
-    case kTele:
-      return o.liquid_alpha[3];
+    case kTele:  // solid while it shows the view through it
+      return o.teleport_view && o.mode == Mode::v2 ? 1 : o.liquid_alpha[3];
     case kGlass:  // a window, as its map marks it (Texture::alpha)
     case kWarpGlass:
       return 2.0 / 3;
@@ -81,6 +81,11 @@ inline bool see_through(const Options& o, Kind k) { return alpha_of(o, k) < 1; }
 inline bool own_alpha(const Options& o, Kind k) {
   return o.face_alpha && o.mode == Mode::classic && k != kGlass && k != kGlassThin &&
          alpha_of(o, k) == 1;
+}
+
+// Whether this frame's teleporters' faces show the view through one (Options::teleport_view).
+inline bool tele_window_on(const BspDraw& d) {
+  return d.options.teleport_view && d.options.mode == Mode::v2 && d.tele_group;
 }
 
 // Whether any liquid drawn here is see-through (the visibility then cannot hide what lies past it).

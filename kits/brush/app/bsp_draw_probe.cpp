@@ -25,6 +25,12 @@ void set_bsp_probe(gpu::Device& device, BspDraw& d, const wgpu::TextureView* cub
   make_bsp_group(device, d);
 }
 
+void set_tele_window(gpu::Device& device, BspDraw& d, const wgpu::TextureView& window) {
+  if (window.Get() == d.tele_window.Get()) return;
+  d.tele_window = window;
+  make_bsp_group(device, d);
+}
+
 void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, const Scene& scene,
                 const wgpu::BindGroupLayout& frame, uint32_t looks) {
   d.scene = &scene;
