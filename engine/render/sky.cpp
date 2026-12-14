@@ -450,7 +450,8 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
   }
   if (sky.build_shafts) {
     open("sky.shafts");
-    run(sky.p_shafts, sky.g_shafts, groups(kShaftW, 8), groups(kShaftH, 8));
+    static_assert(kShaftD == 32, "sky_shafts.wgsl scans 32 slices a workgroup");
+    run(sky.p_shafts, sky.g_shafts, kShaftW, kShaftH);  // a column a workgroup
   }
   pass.End();
   sky.build_tables = false;
