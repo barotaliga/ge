@@ -315,7 +315,7 @@ FrameEnd main_frame(MainRun& r) {
   // watched at its pace (its play bar); without the menu's bit the keys drive the menu.
   if (input.focus_lost) focused = false;
   if (input.focus_gained) focused = true;
-  if (input.focus_gained) cl::team_event(console, "f_focusgained");
+  if (input.focus_gained) cl::hook_event(console, "f_focusgained");
   // SHIFT held over a demo playing at its pace takes the mouse for free look (demo_free_look).
   const bool shift_look = bench.active && bench.paced && !remote.active && !con_view.open() &&
                           !game_menu.open() &&

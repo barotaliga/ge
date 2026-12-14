@@ -434,7 +434,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
       {.tracked =
            [&bench, &console, &p](int track) {
              bench.demo.track = track;
-             spectate_event(console, "f_trackspectate");  // the camera locked on a player
+             hook_event(console, "f_trackspectate");  // the camera locked on a player
              if (p.autotrack != 0)
                console.cvars().set("cam_autotrack", "0", ge::console::Source::code);
              if (p.hightrack != 0)
@@ -548,7 +548,7 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
   // The match server's start marker read: the player's f_demomatchstart (a seek back reads the
   // recording again from its start, so only a count that grew runs it).
   if (t.demo.state.match_starts > p.match_starts && p.hooks != nullptr)
-    team_event(*p.hooks, "f_demomatchstart");
+    hook_event(*p.hooks, "f_demomatchstart");
   p.match_starts = t.demo.state.match_starts;
   // A skip and a jump become a seek from where the playhead stands.
   const double here = t.timeline.t;

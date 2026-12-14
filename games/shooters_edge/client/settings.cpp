@@ -13,6 +13,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -24,6 +25,7 @@
 #include "console/cfg_tidy.hpp"
 #include "core/num_text.hpp"
 #include "core/output.hpp"
+#include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "ui/console_keys.hpp"
 
@@ -84,7 +86,7 @@ void binds_in_our_words(ge::console::Console& con) {
 
 }  // namespace
 
-bool save_settings(ge::console::Console& con, const std::filesystem::path& series) {
+bool save_settings(ge::console::Console& con, const std::filesystem::path& series, bool to_series) {
   namespace con_ = ge::console;
   const bool split = !series.empty() && con.config_file().empty();
   binds_in_our_words(con);
@@ -97,10 +99,14 @@ bool save_settings(ge::console::Console& con, const std::filesystem::path& serie
   const std::string own = con_::saved_pretty(
       con, split ? con.save_text({.binds = false, .layers = is_game_layer, .scopes = mine})
                  : con.save_text());
-  if (split && !write_series(series, con_::saved_pretty(con, con.save_text({.binds = true,
-                                                                            .bind_changes = true,
-                                                                            .layers = outside,
-                                                                            .scopes = others})))) {
+  // A game with its own config (classic/game_configs.hpp) keeps the player's changes there, and
+  // the series' config stays as it was, so the other games never see them.
+  const bool game_own = !to_series && ge::classic::save_game_config(con);
+  if (split && !game_own &&
+      !write_series(series, con_::saved_pretty(con, con.save_text({.binds = true,
+                                                                   .bind_changes = true,
+                                                                   .layers = outside,
+                                                                   .scopes = others})))) {
     ge::core::output::status("shooters_edge: the settings were not saved: " + series.string() +
                              " cannot be written; next: check the data folder's permissions");
     return false;
@@ -126,12 +132,62 @@ void add_save_global_command(ge::console::Console& con,
                   [&series](ge::console::Console& c, const ge::console::Args&) {
                     if (series.empty()) {
                       c.print("There is no folder of your own to save the settings in.");
-                    } else if (save_settings(c, series.front())) {
+                    } else if (save_settings(c, series.front(), true)) {
                       c.print("Saved the settings to " + series.front().string() + ".");
                     } else {
                       c.print("Couldn't save the settings to " + series.front().string() + ".");
                     }
                   });
+}
+
+void add_series_config_commands(ge::console::Console& con,
+                                const std::vector<std::filesystem::path>& series,
+                                const std::function<void()>& save) {
+  namespace con_ = ge::console;
+  if (series.empty() || !con.config_file().empty()) return;
+  // The named config's folder first, the console's own after it, for the length of `run`.
+  const auto in_series = [&series](con_::Console& c, const std::function<void()>& run) {
+    std::vector<std::filesystem::path> dirs = c.search_path();
+    std::vector<std::filesystem::path> first{series.back().parent_path()};
+    first.insert(first.end(), dirs.begin(), dirs.end());
+    c.set_search_path(first);
+    run();
+    c.set_search_path(dirs);
+  };
+  if (const auto it = con.commands().find("cfg_save"); it != con.commands().end()) {
+    con_::CommandFn named = it->second.fn;
+    con.add_command(
+        "cfg_save",
+        "cfg_save [<name>]: Saves what you changed from the defaults (settings, aliases and key "
+        "binds) to your config for every game, as the game does on its own. With a name, saves "
+        "<name>.cfg beside it instead (.cfg may be left off), which changes only when you save it "
+        "again and is read only by cfg_load <name>. A setting left at its default is not saved, "
+        "so a new default reaches it.",
+        [named, in_series, &save](con_::Console& c, const con_::Args& a) {
+          if (a.size() < 2) {
+            save();
+            c.print("Saved your settings.");
+            return;
+          }
+          in_series(c, [&] { named(c, a); });
+        });
+    con.set_command_related("cfg_save", "cfg_load cfg_save_game cfg_reset exec");
+  }
+  if (const auto it = con.commands().find("cfg_load"); it != con.commands().end()) {
+    con_::CommandFn load = it->second.fn;
+    con.add_command(
+        "cfg_load",
+        "cfg_load [<name>]: Runs a config you saved with cfg_save <name> (.cfg may be left off), "
+        "or this game's saved settings without a name.",
+        [load, in_series](con_::Console& c, const con_::Args& a) {
+          if (a.size() < 2) {
+            load(c, a);
+            return;
+          }
+          in_series(c, [&] { load(c, a); });
+        });
+    con.set_command_related("cfg_load", "cfg_save cfg_load_game exec");
+  }
 }
 
 void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
