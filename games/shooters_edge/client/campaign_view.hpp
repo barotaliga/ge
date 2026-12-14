@@ -86,6 +86,10 @@ struct Effect {
   // spent cases its gun throws (shells.hpp).
   int flash = -1;
   bool flash_monster = false;
+  // A round given as its whole line (a game that sends the shot, not where it struck): `end` the
+  // muzzle it left, `at` where it would end in the open (a hit, dropped where no wall stops it
+  // first) or on the body it met (blood, a hit on the wall instead where one stands before it).
+  bool line = false;
 };
 
 inline constexpr double kPrintSpeed = 8;  // scr_printspeed's default, characters a second

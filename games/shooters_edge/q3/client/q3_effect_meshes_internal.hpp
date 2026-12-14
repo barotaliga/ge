@@ -94,8 +94,6 @@ constexpr float kDripSinks = 40;   // and how far it sinks meanwhile
 constexpr float kDripNear = 20;    // an eye this near does not see it
 constexpr float kPlumApart = 20;   // two scores this near in height: the later starts lower
 constexpr std::array<float, 3> kOwnColour{1, 1, 1};  // a pellet's dent: the wall's own shade
-// A standing body about its place, and how a living one is told from the line's own shooter.
-constexpr float kBodyMins[3] = {-15, -15, -24}, kBodyMaxs[3] = {15, 15, 32};
 
 struct Trail {
   int32_t weapon;
