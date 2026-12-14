@@ -6,11 +6,11 @@
 # `bot_q1`: the squad on a QuakeWorld server (q1/team.hpp), its map file (q1/squad_map.hpp), its
 # world rebuilt from what each client is sent (q1/mirror.hpp), its nav (q1/team_nav.hpp), the
 # picture of what it believes (q1/team_view.hpp) and the match feed (q1/feed.hpp). It links the
-# QuakeWorld network client and the classic content layer, never the game's client. The shared
-# brain it still takes from the game's bots (`shooters_edge_bots`) moves to bot/brain at M100c.
+# QuakeWorld network client, the classic content layer and the bots' tables
+# (`shooters_edge_bot_tables`: arsenals, team words, the map book), never the game's client or server.
 add_library(bot_q1 STATIC q1/feed.cpp q1/mirror.cpp q1/squad_map.cpp q1/team.cpp
                           q1/team_areas.cpp q1/team_nav.cpp q1/team_view.cpp)
-target_link_libraries(bot_q1 PUBLIC shooters_edge_q1_netclient ge_classic shooters_edge_bots
+target_link_libraries(bot_q1 PUBLIC shooters_edge_q1_netclient ge_classic shooters_edge_bot_tables
                                     ge_shooterbots ge_brush ge_lab ge_play)
 # Its headers are spelled "bot/<dir>/<file>.hpp" from the tree's root. The root holds VERSION, which
 # a case-insensitive disk (macOS, Windows) would hand to `#include <version>`, so GCC and Clang get
@@ -23,7 +23,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1)
 # `bot_q1_match`: the recorded team game over our own server that the labs and tests play
 # (q1/match.hpp): a server and the game's client beside the squad, so never part of `sebot`.
 add_library(bot_q1_match STATIC q1/match.cpp)
-target_link_libraries(bot_q1_match PUBLIC bot_q1 shooters_edge_classic)
+target_link_libraries(bot_q1_match PUBLIC bot_q1 shooters_edge_bots shooters_edge_classic)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1_match)
 
 # `sebot` on disk at the build's root (build/<preset>/sebot), beside `se` and `sesv`: `sebot
@@ -35,3 +35,49 @@ set_target_properties(sebot PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_D
 if(GE_WEB)  # a web build makes the viewers alone: no host tool is part of `all`
   set_target_properties(sebot PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
+
+# THE PROBE: `sebot` reaches the engine, the kits, the network clients and the bots' tables, never a
+# game's server, rules, simulation, client or window. Checked once every target exists: a link that
+# brings one in fails the configure, naming the path to it.
+function(sebot_link_probe)
+  set(never shooters_edge_server shooters_edge_rules shooters_edge_sim shooters_edge_client
+            shooters_edge_classic shooters_edge_bots shooters_edge_hud)
+  set(seen)
+  set(queue "sebot")
+  set(via_sebot "sebot")
+  while(queue)
+    list(POP_FRONT queue t)
+    if(NOT TARGET ${t} OR t IN_LIST seen)
+      continue()
+    endif()
+    list(APPEND seen ${t})
+    get_target_property(type ${t} TYPE)
+    set(deps)
+    if(NOT type STREQUAL "INTERFACE_LIBRARY")
+      get_target_property(direct ${t} LINK_LIBRARIES)
+      if(direct)
+        list(APPEND deps ${direct})
+      endif()
+    endif()
+    get_target_property(iface ${t} INTERFACE_LINK_LIBRARIES)
+    if(iface)
+      list(APPEND deps ${iface})
+    endif()
+    foreach(d IN LISTS deps)
+      string(REGEX REPLACE "^\\$<LINK_ONLY:(.*)>$" "\\1" d "${d}")
+      if(NOT TARGET ${d} OR d IN_LIST seen)
+        continue()
+      endif()
+      if(NOT DEFINED via_${d})
+        set(via_${d} "${via_${t}} -> ${d}")
+      endif()
+      if(d IN_LIST never)
+        message(FATAL_ERROR "sebot links ${d} (${via_${d}}): the bots join as clients and carry no "
+                            "game's server, client or simulation. Next: link the piece it needs "
+                            "from a library without it (bot/CMakeLists.txt, docs/sebot.md).")
+      endif()
+      list(APPEND queue ${d})
+    endforeach()
+  endwhile()
+endfunction()
+cmake_language(DEFER DIRECTORY ${PROJECT_SOURCE_DIR} CALL sebot_link_probe)

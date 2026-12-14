@@ -248,13 +248,24 @@ endif()  # se_rules_built
 # Its bots (bots/): the pilot (kits/shooterbots/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
 # `se-pilot` lab (skills: shooter, bots).
+# The bots' TABLES (`shooters_edge_bot_tables`): each arsenal, the team's words, the map book and its
+# tricks, routes and item rules. No server: `sebot` (bot/) links them alone, and so do the readers
+# of recordings (demo rows, said places).
+set(SHOOTERS_EDGE_BOT_TABLES)
+foreach(name arsenals gap_tricks item_routes rocket_tricks talk)
+  list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/bots/${name}.cpp)
+endforeach()
+add_library(shooters_edge_bot_tables STATIC ${SHOOTERS_EDGE_BOT_TABLES})
+target_link_libraries(shooters_edge_bot_tables PUBLIC ge_shooterbots ge_classic)
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bot_tables)
 file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp)
+list(REMOVE_ITEM SHOOTERS_EDGE_BOTS_SOURCES ${SHOOTERS_EDGE_BOT_TABLES})
 se_module_sources(SHOOTERS_EDGE_BOTS_SOURCES bots)
 se_drop_unbuilt(SHOOTERS_EDGE_BOTS_SOURCES)
 se_module_table(bots bot_module BotModule se_bot_modules_cpp)
 list(APPEND SHOOTERS_EDGE_BOTS_SOURCES ${se_bot_modules_cpp})
 add_library(shooters_edge_bots STATIC ${SHOOTERS_EDGE_BOTS_SOURCES})
-target_link_libraries(shooters_edge_bots PUBLIC shooters_edge_server)
+target_link_libraries(shooters_edge_bots PUBLIC shooters_edge_server shooters_edge_bot_tables)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 
 # The QuakeWorld protocol (q1/net/qw_*, and the single-player netgame's q1/net/q1_*): the codec, the net channel, the classic server over the
