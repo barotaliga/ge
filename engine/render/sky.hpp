@@ -51,6 +51,10 @@ inline constexpr uint64_t kSkyLightBytes = 80;  // frame.wgsl's SkyLight: five v
 // Rebuild thresholds: the sun's turn (the cosine of the angle) and the eye's move, m.
 inline constexpr double kSunTurnCos = 0.99996;  // about half a degree
 inline constexpr double kEyeMove = 50.0;
+// The aerial volume is kept while the view it was made for holds (render/sky.cpp's `aerial_key`),
+// and made again at least this often, frames, so a change the key leaves out (the screen's shape)
+// heals within a moment.
+inline constexpr uint32_t kAerialKeepFrames = 30;
 
 // Group 0 of every draw (frame.wgsl's bindings), or only those `reads` names: made once a device.
 wgpu::BindGroupLayout frame_layout(gpu::Device& device, uint32_t reads = kFrameAll);
@@ -104,6 +108,13 @@ struct Sky {
   bool build_tables = true;
   bool build_view = true;
   bool build_moon = false;
+  // The aerial volume (only when the view it was made for moved) and the shafts' (only while the
+  // cloud's shadow can reach the air: frame.wgsl's `shafts` reads nothing otherwise).
+  bool build_aerial = true;
+  bool build_shafts = true;
+  double built_aerial[13] = {};
+  uint32_t aerial_age = 0;
+  bool prepared = false;  // prepare ran since the last tables' pass; else that pass makes both
   bool built = false;
   double built_sun[3] = {0, 0, 0};
   double built_eye_m = 0;

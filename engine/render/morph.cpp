@@ -404,6 +404,15 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   morph.group = make_group(device, "morph", morph.layout,
                            {morph.models, morph.vertices, morph.uvs, morph.indices, morph.draws,
                             morph.ramps, morph.atlas.CreateView(), morph.slots.CreateView(&sv)});
+  // Models read again in the same set (a recording, a server adding one) keep the pipelines the
+  // first read made: a group layout made from the same descriptor is compatible with them, so
+  // only the buffers, the atlas and the group are new, and no shader is compiled mid-level.
+  if (const uint32_t first = pipelines.find("morph.draw"), second = pipelines.find("morph.blend");
+      first != gpu::PipelineSet::kNone && second != gpu::PipelineSet::kNone) {
+    morph.p_draw = first;
+    morph.p_blend = second;
+    return true;
+  }
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::morph, "morph");
   wgpu::ColorTargetState colours[2]{};
   colours[0].format = kHdrFormat;

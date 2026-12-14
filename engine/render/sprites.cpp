@@ -178,6 +178,16 @@ bool create_sprites(gpu::Device& device, gpu::PipelineSet& pipelines, Sprites& s
       make_layout(device, "sprites", {Slot::storage_read, Slot::storage_read, Slot::texture}, vf);
   sprites.group = make_group(device, "sprites", sprites.layout,
                              {sprites.frames, sprites.draws, sprites.atlas.CreateView()});
+  // Models read again in the same set (a recording, a server adding one) keep the pipelines the
+  // first read made: a group layout made from the same descriptor is compatible with them, so
+  // only the buffers, the atlas and the group are new, and no shader is compiled mid-level.
+  if (const uint32_t first = pipelines.find("sprites.cutout"),
+      second = pipelines.find("sprites.blend");
+      first != gpu::PipelineSet::kNone && second != gpu::PipelineSet::kNone) {
+    sprites.p_cutout = first;
+    sprites.p_blend = second;
+    return true;
+  }
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::sprites, "sprites");
   const wgpu::PipelineLayout pl = make_pipeline_layout(device, "sprites", {frame, sprites.layout});
 
