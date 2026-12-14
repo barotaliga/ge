@@ -95,6 +95,9 @@ struct NavSettings {
   // lip as a walk over lava is (`nav_mark_beams`: `NavLink::brink_side`). Off by default: Quake's
   // campaign turns it on (e1m6's zigzag beam over the spike pit).
   bool beams = false;
+  // The view is a client's (a standalone bot's, `docs/sebot.md`): triggers are never sent, so a
+  // teleporter counts by the map's entity text alone, left out only by a deathmatch's spawnflag.
+  bool client_view = false;
 };
 
 // `ride`: stand on a mover's top at rest and be carried to its far end (a plat). `swim`: through

@@ -1,7 +1,7 @@
 // ge:summary A fighter's world rebuilt from what its QuakeWorld client was sent, for any server
 // ge:keywords client-mirror mirror_update put show item_box prediction water_level
 // ge:skill bots net shooter
-#include "shooters_edge/q1/net/qw_mirror.hpp"
+#include "bot/q1/mirror.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -77,7 +77,7 @@ void put(ClientMirror& m, int e, const sh::Vec3f& origin, const sh::Vec3f& angle
 }
 
 // The world entity row the rules show, off the edict.
-void show(server::WorldEntity& w, const sh::Edict& d) {
+void show(sh::WorldEntity& w, const sh::Edict& d) {
   w.free = d.free;
   w.origin = d.origin;
   w.angles = d.angles;
@@ -163,7 +163,7 @@ bool mirror_start(ClientMirror& m, const std::vector<sh::BrushModel>& models, co
   set.move = client_move_settings(c);
   sh::create_server(m.s.sv, set, by_index, sh::Program{});
   m.s.world.max_clients = set.maxclients;
-  m.s.world.entities.assign(m.s.sv.edicts.size(), server::WorldEntity{});
+  m.s.world.entities.assign(m.s.sv.edicts.size(), sh::WorldEntity{});
   m.linked.clear();
   return true;
 }
@@ -187,14 +187,12 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
     const bool spectator = !info_get(info, "*spectator").empty();
     sv.clients[static_cast<size_t>(i)].active = !info.empty() && !spectator;
     sv.clients[static_cast<size_t>(i)].spectator = spectator;
-    server::WorldClient& w = m.s.world.clients[i];
+    sh::WorldClient& w = m.s.world.clients[i];
     w.active = !info.empty();
     w.spectator = spectator;
     w.name = info_get(info, "name");
     w.numbers = {};
     w.numbers.frags = static_cast<float>(c.frags[i]);
-    m.s.clients[i].active = w.active;
-    m.s.clients[i].spectator = spectator;
   }
 
   // The newest frame's entities (and, with `baselines`, the rest at their baselines).
@@ -204,7 +202,7 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
     if (vf.valid && vf.sequence == static_cast<uint32_t>(c.valid_frame)) f = &vf;
   }
   m.entities_sent = 0;
-  if (f != nullptr) {
+  if (f != nullptr && !m.at_rest) {
     for (const EntityState& e : f->ents) {
       if (e.number <= sv.set.maxclients || e.number >= static_cast<int>(sv.edicts.size())) continue;
       put(m, e.number, e.origin, e.angles, e.modelindex, 0);
@@ -276,7 +274,7 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
       m.predicted++;
     }
     // Its stats.
-    server::PlayerNumbers& n = m.s.world.clients[me].numbers;
+    sh::PlayerNumbers& n = m.s.world.clients[me].numbers;
     n.health = static_cast<float>(c.stats[kStatHealth]);
     n.armour = static_cast<float>(c.stats[kStatArmour]);
     const int32_t items = c.stats[kStatItems];

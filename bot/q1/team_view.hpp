@@ -1,4 +1,4 @@
-// THE TEAM'S WORLD, PICTURED: one picture of a bot team (qw_bot_team.hpp) as its bots
+// THE TEAM'S WORLD, PICTURED: one picture of a bot team (bot/q1/team.hpp) as its bots
 // believe it, drawn on the CPU (engine/lab/raster.hpp) for a window, a snapshot or a video.
 //
 // THE MAP from above: the nav graph's floor, each node a square shaded by its height (the higher,
@@ -34,9 +34,9 @@
 #include <memory>
 #include <string>
 
+#include "bot/q1/team.hpp"
 #include "capture/av_export.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/q1/net/qw_bot_team.hpp"
 
 namespace shooters_edge::net {
 

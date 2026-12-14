@@ -64,7 +64,9 @@ export function unitOf(path, isModule) {
   }
   if ((parts[0] === "genres" || parts[0] === "kits" || parts[0] === "engine") && parts.length > 2)
     return { kind: parts[0] === "engine" ? "engine" : "plugin", unit: parts.slice(0, 2).join("/") };
-  return { wide: `${path} is outside engine/, genres/, kits/, games/ and tests/` };
+  // The standalone bots (docs/sebot.md): one unit, as a game is.
+  if (parts[0] === "bot" && parts.length > 1) return { kind: "game", unit: "bot" };
+  return { wide: `${path} is outside engine/, genres/, kits/, games/, bot/ and tests/` };
 }
 
 // Whether a file is one of a unit's own: under its directory (a module's defs/ are the game's).
@@ -158,7 +160,7 @@ function changedSince(base) {
 
 function treeTexts() {
   const texts = new Map();
-  for (const f of lines(git("ls-files", "--cached", "--others", "--exclude-standard", "--", "engine", "genres", "kits", "games", "tests"))) {
+  for (const f of lines(git("ls-files", "--cached", "--others", "--exclude-standard", "--", "engine", "genres", "kits", "games", "bot", "tests"))) {
     if (!/\.(cpp|hpp|h|inc|inl|c|cc)$/.test(f) || !existsSync(join(ROOT, f))) continue;
     texts.set(f, readFileSync(join(ROOT, f), "utf8"));
   }
@@ -180,6 +182,7 @@ function selftest() {
   eq(unit("games/shooters_edge/q3/LICENSE.md"), "wide", "a module's licence changes the build");
   eq(unit("engine/core/math.hpp"), "engine/core", "an engine module");
   eq(unit("kits/brush/read.cpp"), "kits/brush", "a plugin");
+  eq(unit("bot/q1/team.cpp"), "bot", "the standalone bots");
   eq(unit("tests/core_math_test.cpp"), "tests/core_math_test.cpp", "a test");
   eq(unit("tests/main.cpp"), "wide", "the tests' runner");
   eq(unit("tests/golden/core_num.txt"), "tests/golden/core_num.txt", "test data");

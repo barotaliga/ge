@@ -220,6 +220,10 @@ if(PROJECT_IS_TOP_LEVEL)
     add_subdirectory(${game_dir})
     list(APPEND GE_GAME_PATHS ${game_dir})
   endforeach()
+  # The standalone bots (bot/, docs/sebot.md): built where a game module they play is.
+  if(TARGET shooters_edge_q1_netclient)
+    add_subdirectory(bot)
+  endif()
   # Each game's licence by the modules it builds, printed and written as BUILD-LICENCE.txt.
   include(cmake/Licence.cmake)
   ge_build_licence(${GE_GAME_PATHS})

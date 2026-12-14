@@ -1,5 +1,5 @@
 // A BOT TEAM'S MATCH AS A FEED, AND A CONTROL FILE BACK: what a person (or an agent) directing a
-// team of bots on a live server (qw_bot_team.hpp) reads as the match goes, and how its lines
+// team of bots on a live server (bot/q1/team.hpp) reads as the match goes, and how its lines
 // reach the bots while they play.
 //
 // THE FEED is JSON, one object a line, appended as the match goes, so `tail -f` reads it live:
@@ -27,7 +27,7 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/q1/net/qw_bot_team.hpp"
+#include "bot/q1/team.hpp"
 
 namespace shooters_edge::net {
 

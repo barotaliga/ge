@@ -1,9 +1,9 @@
-// The map's areas as a bot team believes them (qw_team_areas.hpp).
+// The map's areas as a bot team believes them (bot/q1/team_areas.hpp).
 //
 // ge:summary The map's areas as a bot team believes them: safe, lost, contested, unknown; the feed
 // ge:keywords team-areas cut-areas node-area liquids news feed
 // ge:skill bots net
-#include "shooters_edge/q1/net/qw_team_areas.hpp"
+#include "bot/q1/team_areas.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -49,7 +49,7 @@ sim_dirs() {
   done
 }
 dirs=()
-for d in $(sim_dirs) genres kits games/*/sim games/*/server games/*/labs games/*/mods; do [[ -d "$d" ]] && dirs+=("$d"); done
+for d in $(sim_dirs) genres kits bot games/*/sim games/*/server games/*/labs games/*/mods; do [[ -d "$d" ]] && dirs+=("$d"); done
 hits="$(git ls-files --cached --others --exclude-standard -- "${dirs[@]}" | grep -E '\.(cpp|hpp|h)$' | grep -v '^engine/core/libm/' | grep -Ev '^(genres|kits)/[^/]*/app/' \
   | xargs -r grep -nE "$FNS|hypot|__builtin_" /dev/null | scan)"
 if [[ -n "$hits" ]]; then
