@@ -2,11 +2,15 @@
 // clip square cut by `render::build_meshlets` into small meshlets, uploaded as storage buffers and
 // drawn one workgroup a meshlet, covers every pixel in several meshlets' colours; a push constant
 // that moves the grid off the target leaves only the clear. Runs where the side device has mesh
-// shaders (lavapipe has them); elsewhere it returns at once.
+// shaders (lavapipe has them); elsewhere it returns at once. Then the meshlet pass itself
+// (render/meshlet_draw.hpp): a sphere drawn in perspective by the side device's mesh shader and by
+// Dawn's indexed draws gives the same pixels, both keeping the same meshlets.
 //
 // ge:summary Tests for meshlets drawn by a mesh shader on the side path, from storage buffers
 // ge:keywords test render meshlets mesh-shaders vulkan_side storage-buffer push-constants
+// ge:keywords meshlet-draw visible_meshlets readback-match
 // ge:skill render gpu testing
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <set>
@@ -16,9 +20,11 @@
 
 #include "check.hpp"
 #include "gpu/native/vulkan_side.hpp"
+#include "gpu/target.hpp"
 #include "gpu_support.hpp"
 #include "gpu_vulkan_side_meshlet_shader.hpp"
 #include "gpu_vulkan_side_shaders.hpp"
+#include "render/meshlet_draw.hpp"
 #include "render/meshlets.hpp"
 
 namespace {
@@ -31,6 +37,60 @@ std::vector<uint8_t> bytes_of(const std::vector<T>& v) {
   std::vector<uint8_t> out(v.size() * sizeof(T));
   if (!out.empty()) std::memcpy(out.data(), v.data(), out.size());
   return out;
+}
+
+// A sphere of radius 1 at `centre`, `rings` by `segments` quads, every triangle wound
+// counter-clockwise seen from outside.
+void sphere(const float centre[3], int rings, int segments, std::vector<float>& pos,
+            std::vector<uint32_t>& idx) {
+  const float pi = 3.14159265f;
+  for (int r = 0; r <= rings; ++r) {
+    const float t = pi * static_cast<float>(r) / static_cast<float>(rings);
+    for (int s = 0; s <= segments; ++s) {
+      const float p = 2.0f * pi * static_cast<float>(s) / static_cast<float>(segments);
+      pos.insert(pos.end(), {centre[0] + (std::sin(t) * std::cos(p)), centre[1] + std::cos(t),
+                             centre[2] + (std::sin(t) * std::sin(p))});
+    }
+  }
+  const auto at = [&](int r, int s) { return static_cast<uint32_t>((r * (segments + 1)) + s); };
+  const auto add = [&](uint32_t a, uint32_t b, uint32_t c) {
+    // Outward when the face's normal points away from the centre; else turned over.
+    const float* A = &pos[size_t{a} * 3];
+    const float* B = &pos[size_t{b} * 3];
+    const float* C = &pos[size_t{c} * 3];
+    const float u[3] = {B[0] - A[0], B[1] - A[1], B[2] - A[2]};
+    const float v[3] = {C[0] - A[0], C[1] - A[1], C[2] - A[2]};
+    const float n[3] = {(u[1] * v[2]) - (u[2] * v[1]), (u[2] * v[0]) - (u[0] * v[2]),
+                        (u[0] * v[1]) - (u[1] * v[0])};
+    const float out =
+        (n[0] * (A[0] - centre[0])) + (n[1] * (A[1] - centre[1])) + (n[2] * (A[2] - centre[2]));
+    if (out >= 0.0f) {
+      idx.insert(idx.end(), {a, b, c});
+    } else {
+      idx.insert(idx.end(), {a, c, b});
+    }
+  };
+  for (int r = 0; r < rings; ++r) {
+    for (int s = 0; s < segments; ++s) {
+      if (r > 0) add(at(r, s), at(r, s + 1), at(r + 1, s));
+      if (r < rings - 1) add(at(r, s + 1), at(r + 1, s + 1), at(r + 1, s));
+    }
+  }
+}
+
+// A camera at (0, 0, 3) looking down -z, 60 degrees high, square, WebGPU's depth 0..1.
+r::MeshletView camera() {
+  r::MeshletView v;
+  const float f = 1.0f / std::tan(0.5f * 1.0471976f);
+  const float near_ = 0.1f, far_ = 100.0f;
+  const float a = far_ / (near_ - far_), b = (near_ * far_) / (near_ - far_);
+  const float m[16] = {f, 0, 0, 0, 0, f, 0, 0, 0, 0, a, -1, 0, 0, (-3.0f * a) + b, 3.0f};
+  std::memcpy(v.view_proj, m, sizeof m);
+  v.eye[2] = 3.0f;
+  v.colour[0] = 0.0f;
+  v.colour[1] = 1.0f;
+  v.colour[2] = 0.0f;
+  return v;
 }
 
 }  // namespace
@@ -112,5 +172,120 @@ TEST(meshlets_drawn_by_a_mesh_shader_cover_the_target_and_move_by_push_constant)
 
   // A draw whose buffers do not match the pipeline's inputs is refused.
   CHECK(!side->draw_mesh(image, pipeline, 1, magenta, &why, std::span(buffers, 2)));
+  CHECK(d->errors.load() == 0);
+}
+
+TEST(the_meshlet_pass_draws_the_same_pixels_on_the_side_device_and_on_dawn) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  constexpr uint32_t kSize = 64;
+  const r::MeshletView view = camera();
+
+  for (const float x : {0.0f, 1.6f}) {  // in the middle; then half out of the view on the right
+    const float centre[3] = {x, 0.0f, 0.0f};
+    std::vector<float> pos;
+    std::vector<uint32_t> idx;
+    sphere(centre, 12, 16, pos, idx);
+    const r::Meshlets ms = r::build_meshlets(pos, idx, 32, 24);
+    std::vector<uint32_t> keep;
+    r::visible_meshlets(ms.meshlets, view.view_proj, view.eye, keep);
+    // The far side faces away as a whole and is dropped; half out, fewer still.
+    CHECK(!keep.empty());
+    CHECK(keep.size() < ms.meshlets.size());
+
+    // Dawn's indexed draws, everywhere.
+    std::string why;
+    r::DawnMeshletMesh dawn;
+    CHECK(r::create_dawn_meshlets(*d, ms, pos, wgpu::TextureFormat::RGBA8Unorm, dawn, &why));
+    ge::gpu::Target target = ge::gpu::create_target(*d, "test.meshlets", kSize, kSize);
+    wgpu::CommandEncoder enc = d->device.CreateCommandEncoder();
+    r::draw_dawn_meshlets(*d, dawn, enc, target.view, view, black);
+    const wgpu::CommandBuffer cb = enc.Finish();
+    d->queue.Submit(1, &cb);
+    const ge::gpu::Image dawn_px = ge::gpu::read_now(*d, target);
+    CHECK(dawn.visible == keep);
+    size_t covered = 0;
+    for (size_t i = 0; i + 3 < dawn_px.rgba.size(); i += 4) covered += dawn_px.rgba[i + 1] > 127;
+    // The sphere's disc: radius 1 seen from 3 spans 0.61 of the half-height at 60 degrees, so
+    // about pi * 19.6^2 pixels whole; centred near the right edge, a little over half of it.
+    const size_t whole = 1206;
+    CHECK(covered > (x == 0.0f ? whole * 9 / 10 : whole * 4 / 10));
+    CHECK(covered < (x == 0.0f ? whole * 11 / 10 : whole * 8 / 10));
+    CHECK(d->errors.load() == 0);
+
+    // The side device's mesh shader, where it has one: the same pixels.
+    if (d->report.backend != "vulkan") continue;
+    auto side = VulkanSide::open(*d, &why);
+    if (!side || !side->caps().mesh_shaders) continue;
+    r::SideMeshletMesh mesh;
+    CHECK(r::create_side_meshlets(*side, ms, pos, mesh, &why));
+    const VulkanSide::ImageId image = side->make_image(kSize, kSize, &why);
+    CHECK(r::draw_side_meshlets(mesh, image, view, black, &why));
+    CHECK(mesh.visible == keep);
+    std::vector<uint8_t> side_px;
+    CHECK(side->read_back(image, &side_px, &why));
+    CHECK(side_px.size() == dawn_px.rgba.size());
+    size_t differ = 0;
+    for (size_t i = 0; i + 3 < side_px.size() && i + 3 < dawn_px.rgba.size(); i += 4) {
+      differ += (side_px[i + 1] > 127) != (dawn_px.rgba[i + 1] > 127);
+    }
+    // The same rasteriser either way; at most an edge pixel here and there may round apart.
+    CHECK(differ <= covered / 100);
+  }
+}
+
+TEST(the_meshlet_pass_culls_the_triangles_that_face_away_on_both_paths) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  // Two triangles in one meshlet, side by side at z = 0 before the camera: the left one wound
+  // counter-clockwise as seen (the front), the right one clockwise. The meshlet's normals point
+  // both ways, so it is kept whole and each triangle is culled on its own.
+  const std::vector<float> pos = {-1.0f, -1.0f, 0.0f, -0.1f, -1.0f, 0.0f, -0.1f, 1.0f,  0.0f,
+                                  0.1f,  -1.0f, 0.0f, 1.0f,  1.0f,  0.0f, 1.0f,  -1.0f, 0.0f};
+  const std::vector<uint32_t> idx = {0, 1, 2, 3, 4, 5};
+  const r::Meshlets ms = r::build_meshlets(pos, idx);
+  CHECK(ms.meshlets.size() == 1);
+  const r::MeshletView view = camera();
+  const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  constexpr uint32_t kSize = 64;
+  // Green pixels left and right of the middle column.
+  const auto halves = [&](const std::vector<uint8_t>& px, size_t* left, size_t* right) {
+    *left = *right = 0;
+    for (uint32_t y = 0; y < kSize; ++y) {
+      for (uint32_t x = 0; x < kSize; ++x) {
+        if (px[((size_t{y} * kSize) + x) * 4 + 1] <= 127) continue;
+        ++*(x < kSize / 2 ? left : right);
+      }
+    }
+  };
+
+  std::string why;
+  r::DawnMeshletMesh dawn;
+  CHECK(r::create_dawn_meshlets(*d, ms, pos, wgpu::TextureFormat::RGBA8Unorm, dawn, &why));
+  ge::gpu::Target target = ge::gpu::create_target(*d, "test.meshlets.cull", kSize, kSize);
+  wgpu::CommandEncoder enc = d->device.CreateCommandEncoder();
+  r::draw_dawn_meshlets(*d, dawn, enc, target.view, view, black);
+  const wgpu::CommandBuffer cb = enc.Finish();
+  d->queue.Submit(1, &cb);
+  const ge::gpu::Image dawn_px = ge::gpu::read_now(*d, target);
+  size_t left = 0, right = 0;
+  halves(dawn_px.rgba, &left, &right);
+  CHECK(left > 100);
+  CHECK(right == 0);
+
+  if (d->report.backend != "vulkan") return;
+  auto side = VulkanSide::open(*d, &why);
+  if (!side || !side->caps().mesh_shaders) return;
+  r::SideMeshletMesh mesh;
+  CHECK(r::create_side_meshlets(*side, ms, pos, mesh, &why));
+  const VulkanSide::ImageId image = side->make_image(kSize, kSize, &why);
+  CHECK(r::draw_side_meshlets(mesh, image, view, black, &why));
+  std::vector<uint8_t> side_px;
+  CHECK(side->read_back(image, &side_px, &why));
+  size_t side_left = 0, side_right = 0;
+  halves(side_px, &side_left, &side_right);
+  CHECK(side_right == 0);
+  CHECK(side_left + (left / 100) >= left && side_left <= left + (left / 100));
   CHECK(d->errors.load() == 0);
 }
