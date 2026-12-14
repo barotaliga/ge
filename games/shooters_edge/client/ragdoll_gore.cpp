@@ -231,6 +231,7 @@ bool tear_ragdoll(Ragdolls& r, size_t i, const LimpBlow& hit, double damage, dou
     const double reach = 0.4 + 0.004 * damage;
     const int most = 1 + int(damage / 60);
     std::vector<std::pair<double, int>> near;
+    near.reserve(size_t(shape.bones));
     for (int k = 0; k < shape.bones; ++k)
       near.emplace_back(length(sub(joints[shape.bone[size_t(k)].a], at)), k);
     std::sort(near.begin(), near.end());

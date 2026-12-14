@@ -135,51 +135,70 @@ struct RagdollWorld {
 };
 
 struct Ragdoll {
-  int entity = 0, modelindex = 0;
-  uint32_t model = 0, slot = 0;
   // The shape it was fitted as, and the morph model it is drawn in: its CPU copy, its first spare
-  // frame and first vertex in the morph buffer (a corpse that takes it over draws in these).
+  // frame (`spare`) and first vertex in the morph buffer (a corpse that takes it over draws in
+  // these).
   const ge::ragdoll::Shape* shape = nullptr;
   ge::render::MorphModel* mesh = nullptr;
-  uint32_t spare = 0;
   uint64_t base = 0;
   ge::ragdoll::Body body;
   ge::ragdoll::Skin skin;
   double place[3] = {0, 0, 0};  // the world point the frames are written about
   double born_t = 0, blows_t = 0;
   int64_t steps = 0;
-  uint32_t flip = 0;      // the spare frame written last, 0 or 1
-  uint32_t written = 0;   // frames written since it last moved (asleep: none past two)
-  double ground_s = 0;    // how long it has lain on the ground, s of its steps
-  double rest_s = 0;      // how long it has been nearly still there
-  float normal_sign = 1;  // the triangles' winding toward the outside
-  // Died on something that moves (no map under its feet): it lies on a level ground at this height.
-  bool ground = false;
+  double ground_s = 0;  // how long it has lain on the ground, s of its steps
+  double rest_s = 0;    // how long it has been nearly still there
+  // Died on something that moves (no map under its feet): it lies on a level ground at this height
+  // (`ground`).
   double ground_y = 0;
   uint64_t seen = 0;
   double taken = 0;    // the damage of the blows since its death (v_ragdoll_gibs)
   LimpBlow last_blow;  // the hardest blow of the last that reached it, its damage and when
   double last_damage = 0, last_t = -1;
-  bool burst = false;  // burst into pieces: drawn no more
   // Where its entity stood, as last drawn (world m): a corpse the game hands to a new entity on
   // the player's respawn stands there, and takes this body over (`handed_over`).
   double entity_at[3] = {0, 0, 0};
   // Left by its entity (the player lives again) at this time: kept kHandOverS for the corpse the
   // game leaves in its place; its entity is 0 meanwhile.
   double left_t = -1;
-  // Torn (r_gore, ragdoll_gore.hpp): a piece of a body cut from its own model, drawn by the gore
-  // pass whatever its entity does, kept kGoreKeepS from `torn_t`. Its caps' vertices (bound to its
-  // body, five triangles a cap edge) are drawn in the cap model's frames of `cap_slot`.
-  bool gore = false;
+  // Torn (r_gore, ragdoll_gore.hpp, `gore`): a piece of a body cut from its own model, drawn by the
+  // gore pass whatever its entity does, kept kGoreKeepS from `torn_t`. Its caps' vertices (bound to
+  // its body, five triangles a cap edge) are drawn in the cap model's frames of `cap_slot`.
   double torn_t = -1;
-  uint32_t cap_slot = ~0u;
   std::vector<ge::ragdoll::Bound> cap_bound;
   std::vector<uint32_t> cap_tris;
-  // How it was last drawn (light, tint, skin): what its pieces are drawn with.
+  // How it was last drawn (light, tint, skin): what its pieces are drawn with (`has_look`).
   ge::render::MorphDraw look;
-  bool has_look = false;
   ge::render::MorphPose last_drawn;
   uint64_t gore_ran = 0;  // the frame the gore pass last stepped it
+  int entity = 0, modelindex = 0;
+  uint32_t model = 0, slot = 0;
+  uint32_t spare = 0;
+  uint32_t flip = 0;      // the spare frame written last, 0 or 1
+  uint32_t written = 0;   // frames written since it last moved (asleep: none past two)
+  float normal_sign = 1;  // the triangles' winding toward the outside
+  uint32_t cap_slot = ~0u;
+  bool ground = false;
+  bool burst = false;  // burst into pieces: drawn no more
+  bool gore = false;
+  bool has_look = false;
+};
+// Left by its entity (the player lives again) at this time: kept kHandOverS for the corpse the
+// game leaves in its place; its entity is 0 meanwhile.
+double left_t = -1;
+// Torn (r_gore, ragdoll_gore.hpp): a piece of a body cut from its own model, drawn by the gore
+// pass whatever its entity does, kept kGoreKeepS from `torn_t`. Its caps' vertices (bound to its
+// body, five triangles a cap edge) are drawn in the cap model's frames of `cap_slot`.
+bool gore = false;
+double torn_t = -1;
+uint32_t cap_slot = ~0u;
+std::vector<ge::ragdoll::Bound> cap_bound;
+std::vector<uint32_t> cap_tris;
+// How it was last drawn (light, tint, skin): what its pieces are drawn with.
+ge::render::MorphDraw look;
+bool has_look = false;
+ge::render::MorphPose last_drawn;
+uint64_t gore_ran = 0;  // the frame the gore pass last stepped it
 };
 
 // A limp body burst into pieces this moment (v_ragdoll_gibs): its points as they were (world m,

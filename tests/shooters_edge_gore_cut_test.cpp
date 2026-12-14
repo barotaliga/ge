@@ -163,7 +163,7 @@ TEST(a_beam_slices_across_the_bone_it_passed_exactly_on_its_plane) {
   CHECK((c.pieces) == (2));
   CHECK(c.torn_tris > 0);
   CHECK((c.caps) == (2));
-  const int far = c.vert_piece[20 * 12];  // the hand's ring
+  const int far = c.vert_piece[size_t(20) * 12];  // the hand's ring
   CHECK(far != c.vert_piece[0]);
   for (int p = 0; p < 2; ++p) {
     const auto& piece = c.piece[p];
