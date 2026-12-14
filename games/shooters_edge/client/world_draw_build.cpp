@@ -114,6 +114,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
                                  wgpu::BufferUsage::Uniform);
     f.layout = gr::frame_layout(d);
     f.classic_grade = std::move(read.classic_grade);
+    f.speck_palette = std::move(read.speck_palette);
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
     if (f.pictured) return;  // the materials' picture: none of the modern frame's passes

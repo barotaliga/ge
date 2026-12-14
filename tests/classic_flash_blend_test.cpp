@@ -28,7 +28,8 @@ cl::FlashIn blast(cl::FlashGame game) {
 TEST(a_disc_is_a_third_of_the_light_across_pulled_toward_the_eye) {
   const cl::Glow g = cl::flash_glow(blast(cl::FlashGame::quake));
   CHECK(g.disc && g.tint == 0);
-  CHECK(near(g.radius_units, 122.5));
+  // Shrunk to the cone's rim as seen from the eye 1000 units off: 122.5 x (1000 - 122.5) / 1000.
+  CHECK(near(g.radius_units, 122.5 * 877.5 / 1000));
   CHECK(near(g.centre[0], 122.5) && near(g.centre[1], 0) && near(g.centre[2], 0));
 }
 

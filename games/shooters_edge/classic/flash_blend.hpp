@@ -5,7 +5,8 @@
 // light from it; the figures, monsters and items still do.
 //
 // - THE DISC: 0.35 of the light's radius across from its middle to its rim, its middle pulled
-//   that same distance toward the eye, drawn after the world and the models, depth tested.
+//   that same distance toward the eye, drawn after the world and the models, depth tested. Drawn
+//   here flat at its middle, shrunk so its rim on the screen is where the classic cone's was.
 // - ITS COLOUR: Quake's one dim orange (0.2, 0.1, 0) for every light; QuakeWorld's the light's
 //   own of four: dim orange (0.2, 0.1, 0.05), blue (0.05, 0.05, 0.3), red (0.5, 0.05, 0.05) or
 //   purple (0.5, 0.05, 0.4), picked here as the nearest to the light's colour.
@@ -44,7 +45,7 @@ struct FlashIn {
 struct Glow {
   bool disc = false;             // a disc drawn
   double centre[3] = {0, 0, 0};  // its middle, map units (pulled toward the eye)
-  double radius_units = 0;       // middle to rim
+  double radius_units = 0;       // middle to rim, as drawn flat at the middle
   double colour[3] = {0, 0, 0};  // its middle's colour, added; the rim black
   double tint = 0;               // the eye inside: the screen's orange tint, 0..1
 };

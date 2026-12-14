@@ -8,10 +8,10 @@
       "why": "numbers: kQ3VideoModes, the window size each of the game's mode numbers names. A config and the game's menus pick a size by that number (`r_mode 4`), so a row of another size is another window than the player asked for. One table of data under the origin's copyright line; the mode settings over it (the custom size, the full screen's pick, the list) are our code in classic/video_modes"
     },
     {
-      "file": "games/shooters_edge/app/effects.cpp",
+      "file": "games/shooters_edge/app/classic_particles.hpp",
       "name": "(file scope)",
       "level": "fail",
-      "why": "numbers: kRamp1, kRamp2 and kRamp3, the palette indices a speck of an explosion, a fire trail or a rocket's smoke steps through as it burns out. The classic picture fixes them: a speck of another index is another colour at quality 0. Three rows of data apart from the code, under the origin's copyright line; the specks' motion and life are our own functions"
+      "why": "numbers: kClassicRamp1, kClassicRamp2 and kClassicRamp3, the palette indices a speck of an explosion, a fire trail or a rocket's smoke steps through as it burns out. The classic picture fixes them: a speck of another index is another colour at quality 0. Three rows of data apart from the code, under the origin's copyright line; the specks' motion and life are our own functions"
     },
     {
       "file": "games/shooters_edge/classicenhance/labs/gpu_weapons_fire_lab.cpp",

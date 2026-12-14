@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "core/prng.hpp"
+#include "shooters_edge/app/classic_particles.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 
 namespace shooters_edge::effects {
@@ -301,12 +302,15 @@ void classic_spit_hit(MonsterShot k, const double p[3], uint32_t seed, Palette p
     double q[3];
     for (int c = 0; c < 3; ++c) q[c] = p[c] + rnd(r, -8, 8) * kUnit;
     Particle s = at(q);
-    palette_rgb(pal, (acid ? 20 : 226) + pick(r, 8), s.tint);
+    // The classic's colour: the entry's row of eight (16 and 224), one of them at random.
+    const int c = (acid ? 16 : 224) + pick(r, 8), tenths = pick(r, 5);
+    palette_rgb(pal, c, s.tint);
     s.albedo = 0.2126f * s.tint[0] + 0.7152f * s.tint[1] + 0.0722f * s.tint[2];
     s.kelvin = -1;
     s.size = 0.05f;
     s.fall = kClassicFall;
-    s.life = float(0.1 * pick(r, 5) + 0.02);
+    s.life = float(0.1 * tenths + 0.02);
+    mark_classic(s, ClassicKind::fall, 0, c, 0.1 * tenths);
     out->push_back(s);
   }
 }

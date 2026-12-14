@@ -14,6 +14,7 @@
 #include <cmath>
 
 #include "core/prng.hpp"
+#include "shooters_edge/app/classic_particles.hpp"
 #include "shooters_edge/app/effects_internal.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 
@@ -527,12 +528,15 @@ void lava_splash(const double p[3], uint32_t seed, Palette pal, Particles* out) 
     for (int j = -16; j < 16; ++j) {
       const double dx = j * 8 + rnd(r, 0, 8), dz = i * 8 + rnd(r, 0, 8);
       const double q[3] = {p[0] + dx * kUnit, p[1] + rnd(r, 0, 64) * kUnit, p[2] + dz * kUnit};
-      Particle s = speck(q, pal, 224 + pick(r, 8), 0, 0, 2 + 0.02 * pick(r, 32));
+      const int c = 224 + pick(r, 8);
+      const double life = 2 + 0.02 * pick(r, 32);
+      Particle s = speck(q, pal, c, 0, 0, life);
       const double l = std::sqrt(dx * dx + dz * dz + 256.0 * 256.0);
       const double v = rnd(r, 50, 114) * kUnit;
       s.v[0] = float(dx / l * v);
       s.v[1] = float(256.0 / l * v);
       s.v[2] = float(dz / l * v);
+      mark_classic(s, ClassicKind::fall, 0, c, life);
       out->push_back(s);
     }
 }

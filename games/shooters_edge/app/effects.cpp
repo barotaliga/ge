@@ -17,6 +17,7 @@
 #include <cmath>
 
 #include "core/prng.hpp"
+#include "shooters_edge/app/classic_particles.hpp"
 #include "shooters_edge/app/effects_internal.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 
@@ -69,13 +70,10 @@ void turn(const float q[4], bool back, const double v[3], double out[3]) {
 
 namespace {
 
-// The palette's ramps the classic specks run along (indices into the pack's palette): an
-// explosion's bright yellow to dark brown, its second ramp slower, the fire ramp to its greys.
-constexpr int kRamp1[8] = {111, 109, 107, 105, 103, 101, 99, 97};
-
-constexpr int kRamp2[8] = {111, 110, 109, 108, 107, 106, 104, 102};
-
-constexpr int kRamp3[6] = {109, 107, 6, 5, 4, 3};
+// The palette's ramps the classic specks run along (classic_particles.hpp).
+constexpr const int (&kRamp1)[8] = kClassicRamp1;
+constexpr const int (&kRamp2)[8] = kClassicRamp2;
+constexpr const int (&kRamp3)[6] = kClassicRamp3;
 
 // A point jittered by up to `j` units each way.
 void jitter(Rng& r, const double p[3], double j, double out[3]) {
@@ -98,6 +96,7 @@ void trail(const double from[3], const double to[3], uint32_t seed, bool rocket,
     const int r0 = rocket ? pick(r, 4) : 2 + pick(r, 4);
     Particle s = speck(q, pal, kRamp3[r0], kRamp3[5], rocket && r0 < 2 ? 0.3 : 0, (6 - r0) / 5.0);
     s.fall = -kFall;
+    mark_classic(s, ClassicKind::fire, r0, kRamp3[r0], 2);
     out->push_back(s);
   }
 }
@@ -218,6 +217,8 @@ void explosion(const double p[3], uint32_t seed, Palette pal, Particles* out) {
                       : speck(q, pal, kRamp2[r0], kRamp2[7], life * 0.6, life);
     for (int k = 0; k < 3; ++k) s.v[k] = float(rnd(r, -256, 256) * kUnit);
     s.drag = fast ? -4.0f : 1.0f;
+    // The classic: both halves start at the bright ramp's first entry, stepping from `r0`.
+    mark_classic(s, fast ? ClassicKind::explode : ClassicKind::explode2, r0, kRamp1[0], 5);
     out->push_back(s);
   }
 }
@@ -232,6 +233,7 @@ void explosion2(const double p[3], int start, int length, uint32_t seed, Palette
     Particle s = speck(q, pal, (start + i % length) & 255, 0, 0, 0.3);
     for (int k = 0; k < 3; ++k) s.v[k] = float(rnd(r, -256, 256) * kUnit);
     s.drag = -4.0f;
+    mark_classic(s, ClassicKind::blob, 0, (start + i % length) & 255, 0.3);
     out->push_back(s);
   }
 }
@@ -242,8 +244,10 @@ void burst(const double p[3], int specks, int colour, const double way[3], uint3
   for (int i = 0; i < specks; ++i) {
     double q[3];
     jitter(r, p, 8, q);
-    Particle s = speck(q, pal, (colour & ~7) + pick(r, 8), 0, 0, 0.1 * pick(r, 5) + 0.02);
+    const int c = (colour & ~7) + pick(r, 8), tenths = pick(r, 5);
+    Particle s = speck(q, pal, c, 0, 0, 0.1 * tenths + 0.02);
     for (int k = 0; k < 3; ++k) s.v[k] = float(way[k]);
+    mark_classic(s, ClassicKind::fall, 0, c, 0.1 * tenths);
     out->push_back(s);
   }
 }
@@ -254,19 +258,27 @@ void impact(const double p[3], int specks, uint32_t seed, Palette pal, Particles
   for (int i = 0; i < specks; ++i) {
     double q[3];
     jitter(r, p, spread, q);
-    out->push_back(speck(q, pal, pick(r, 8), 0, 0, 0.1 * pick(r, 5) + 0.02));
+    const int c = pick(r, 8), tenths = pick(r, 5);
+    Particle s = speck(q, pal, c, 0, 0, 0.1 * tenths + 0.02);
+    mark_classic(s, ClassicKind::fall, 0, c, 0.1 * tenths);
+    out->push_back(s);
   }
 }
 
 void blood(const double p[3], int specks, bool arc, uint32_t seed, Palette pal, Particles* out,
            const double way[3]) {
   Rng r = ge::core::make_rng(seed);
+  // A match's blood spreads wider the more there is (as a gunshot's dust does); a program's own
+  // burst (`way`) always over 8 units each way.
+  const double spread = way != nullptr ? 8 : specks > 130 ? 24 : specks > 20 ? 16 : 8;
   for (int i = 0; i < specks; ++i) {
     double q[3];
-    jitter(r, p, 8, q);
-    Particle s = speck(q, pal, (arc ? 224 : 72) + pick(r, 8), 0, 0, 0.1 * pick(r, 5) + 0.02);
+    jitter(r, p, spread, q);
+    const int c = (arc ? 224 : 72) + pick(r, 8), tenths = pick(r, 5);
+    Particle s = speck(q, pal, c, 0, 0, 0.1 * tenths + 0.02);
     if (way != nullptr)
       for (int k = 0; k < 3; ++k) s.v[k] = float(way[k]);
+    mark_classic(s, ClassicKind::fall, 0, c, 0.1 * tenths);
     out->push_back(s);
   }
 }
@@ -283,7 +295,10 @@ double blood_trail(const double from[3], const double to[3], double step, double
     const double p[3] = {from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t};
     double q[3];
     jitter(r, p, 3, q);
-    out->push_back(speck(q, pal, 67 + pick(r, 4), 0, 0, 2));
+    const int c = 67 + pick(r, 4);
+    Particle s = speck(q, pal, c, 0, 0, 2);
+    mark_classic(s, ClassicKind::fall, 0, c, 2);
+    out->push_back(s);
   }
   return carry + step * n - len;
 }
@@ -297,9 +312,12 @@ void teleport_splash(const double p[3], uint32_t seed, Palette pal, Particles* o
                              p[2] + (i + rnd(r, 0, 4)) * kUnit};
         double d[3] = {8.0 * j, 8.0 * k, 8.0 * i};
         const double l = std::max(std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), 1e-6);
-        Particle s = speck(q, pal, 7 + pick(r, 8), 0, 0, 0.2 + 0.02 * pick(r, 8));
+        const int c0 = 7 + pick(r, 8);
+        const double life = 0.2 + 0.02 * pick(r, 8);
+        Particle s = speck(q, pal, c0, 0, 0, life);
         const double v = rnd(r, 50, 114) * kUnit;
         for (int c = 0; c < 3; ++c) s.v[c] = float(d[c] / l * v);
+        mark_classic(s, ClassicKind::fall, 0, c0, life);
         out->push_back(s);
       }
 }

@@ -168,6 +168,9 @@ void add_shadow(WorldModels& m, const Placed& p, const ModelKind& k, const World
   m.morph_draws.push_back(shadow);
 }
 
+// The shown brightness (0..1) a glow disc's added colour is matched over: a lit wall's.
+constexpr double kGlowOverShown = 0.3;
+
 // gl_flashblend: each of the moment's `lights` a glow disc turned to the eye, added to the picture
 // (shooters_edge/classic/flash_blend.hpp, QuakeWorld's colours), none for the player's own
 // (`self`); an eye inside one tints the screen instead (`flash_tint`).
@@ -195,7 +198,12 @@ void add_glow_discs(WorldModels& m, const gr::FrameView& view,
     s.smooth = true;
     s.glow = 1;
     s.scale = float(2 * g.radius_units * br::kUnitM / kGlowDiscPx);
-    for (int c = 0; c < 3; c++) s.colour[c] = float(std::pow(g.colour[c], 2.2));  // added as shown
+    // The classic renderer added the disc's colour to the colours shown; the frame here adds in
+    // linear light, where the same colour over a lit wall would all but vanish. So the disc adds
+    // the linear step that takes a shown colour of kGlowOverShown up by the disc's colour.
+    for (int c = 0; c < 3; c++)
+      s.colour[c] =
+          float(std::pow(kGlowOverShown + g.colour[c], 2.2) - std::pow(kGlowOverShown, 2.2));
     for (int a = 0; a < 3; a++) s.position[a] = s.last[a] = g.centre[a] * br::kUnitM;
     m.sprite_draws.push_back(s);
   }

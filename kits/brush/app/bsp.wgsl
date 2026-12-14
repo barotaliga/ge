@@ -766,12 +766,13 @@ fn teleport(world: vec3f, n: vec3f, eye_dir: vec3f, t: f32) -> vec3f {
 
 // The classic looks' dynamic lights on the lightmaps' light (the modern look's are
 // `modern_dynamic_light`): each falls off in a straight line from its middle to nothing at its
-// radius, whichever way the face faces. One
+// radius, whichever way the face faces, its distance measured as the classic renderers measured
+// it on the face whose normal is `n` (`classic_reach`). One
 // with a cube (`info.x` its first layer, `info.y` the cube's far: a moving caster over the
 // lightmaps, bsp_draw.cpp's dynamic_cubes) lights only what its walls let it see. One marked
 // `info.w` adds a share of `own`, the light the face holds already (DynamicLight::of_wall): a
 // dark wall stays dark under it.
-fn dynamic_light(p: vec3f, own: vec3f) -> vec3f {
+fn dynamic_light(p: vec3f, n: vec3f, own: vec3f) -> vec3f {
   var e = vec3f();
   let count = u32(bsp.info.z);
   for (var i = 0u; i < count; i++) {
@@ -780,11 +781,12 @@ fn dynamic_light(p: vec3f, own: vec3f) -> vec3f {
       continue;
     }
     let d = length(p - l.pos.xyz);
-    var f = max(1.0 - d / l.pos.w, 0.0);
+    let r = classic_reach(p - l.pos.xyz, n);
+    var f = max(1.0 - r / l.pos.w, 0.0);
     if (bsp.paint.w > 1.5) {  // Options::dlight_falloff 2: cut off kDlightHardM short of its reach
-      f = select(0.0, f, l.pos.w - d >= 1.6);
+      f = select(0.0, f, l.pos.w - r >= 1.6);
     } else if (bsp.paint.w > 0.5) {  // 1: nothing kDlightSoftM short of it
-      f = max(1.0 - d / max(l.pos.w - 1.28, 1e-3), 0.0);
+      f = max(1.0 - r / max(l.pos.w - 1.28, 1e-3), 0.0);
     }
     if (l.info.x >= 0.0 && f > 0.0) {
       let q = p - l.pos.xyz;
@@ -793,6 +795,24 @@ fn dynamic_light(p: vec3f, own: vec3f) -> vec3f {
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
   }
   return e;
+}
+
+// How far a classic dynamic light reaches to a point `q` from it (m) on a face whose normal is `n`:
+// its distance off the face's plane, plus its way across the face along the face's two axes (the
+// two world axes least along the normal, as an axial face's texture lies), the longer of the two
+// and half the shorter. So a light reaches less far across a wall than straight out from it, and
+// a blast's light shrinks off the walls round it as the classic's did.
+fn classic_reach(q: vec3f, n: vec3f) -> f32 {
+  let off = dot(q, n);
+  let a = q - n * off;
+  let m = abs(n);
+  var w = vec2f(abs(a.y), abs(a.z));
+  if (m.y >= m.x && m.y >= m.z) {
+    w = vec2f(abs(a.x), abs(a.z));
+  } else if (m.z >= m.x && m.z >= m.y) {
+    w = vec2f(abs(a.x), abs(a.y));
+  }
+  return abs(off) + max(w.x, w.y) + 0.5 * min(w.x, w.y);
 }
 
 // The modern look's dynamic lights: real light, not the classic straight line. Each falls off as
@@ -2717,7 +2737,7 @@ fn shade_gl(in: Frag) -> FsOut {
     return out;
   }
   let own = lightmap(in.lm, in.styles);
-  var lit = own + dynamic_light(in.world, own);
+  var lit = own + dynamic_light(in.world, flat_normal(k.dpx, k.dpy, -k.eye_dir), own);
   // The classic games' own light: the painted colour times the light, in the display's
   // values (their renderers multiplied the encoded colours), clipped per channel at white;
   // the post pass shows it as worked out (post.hpp's PostSettings::display).
@@ -2813,7 +2833,7 @@ fn shade_soft(in: Frag) -> FsOut {
     out.colour = vec4f(albedo * white, 1.0);
     return out;
   }
-  let dl = dynamic_light(in.world, vec3f(1.0));
+  let dl = dynamic_light(in.world, flat_normal(k.dpx, k.dpy, -k.eye_dir), vec3f(1.0));
   let extra = i32(round(max(max(dl.r, dl.g), dl.b) * 128.0 * 12.0 * bsp.soft.y));
   var mip = soft_mip(soft_scale(in.world, k.dx, k.dy, k.dpx, k.dpy, facing(in, k.eye_dir)));
   if (bsp.soft.w > 0.5) {  // the face's own level, from where it comes nearest the eye

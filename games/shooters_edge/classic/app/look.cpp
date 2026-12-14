@@ -370,6 +370,9 @@ double upscale_sharpen(const Picture& picture) {
 }
 
 double render_step(const Picture& picture) {
+  // The classic look as the 3D cards drew it (vid_ref gl): at the screen's own size, its textures
+  // and specks filtered, whatever r_scale (the software look's smaller picture) says.
+  if (look_of(picture) == Look::classic && !picture.software()) return 1.0;
   const double s = picture.render_scale;
   return s >= 0.7071 ? 1.0 : s >= 0.3536 ? 0.5 : 0.25;
 }

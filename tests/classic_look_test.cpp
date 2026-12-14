@@ -255,5 +255,9 @@ TEST(the_classic_looks_specks_are_as_small_as_the_originals) {
         1e-9);
   // The 3D card's dot: 1.03 units near, 5 times that at 1000; half the thrown speck or more.
   CHECK(std::fabs(ge::classic::classic_speck_scale(false, 10, 640, 320) - 0.515) < 1e-9);
+  // Quake's 3D-card dot: 0.75 units within 20 of the eye (a quad of 0.865 for the sharp dot),
+  // grown by 0.004 of the depth past them.
+  CHECK(std::fabs(ge::classic::quake_gl_dot_scale(10) - 0.4325) < 1e-9);
+  CHECK(std::fabs(ge::classic::quake_gl_dot_scale(1000) - 0.4325 * 5) < 1e-9);
   CHECK(std::fabs(ge::classic::classic_speck_scale(false, 1000, 640, 320) - 0.515 * 5) < 1e-9);
 }

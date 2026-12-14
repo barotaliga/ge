@@ -12,8 +12,10 @@
 // picture (the pixel match's size): the law in pixels grows by powers of two with the width, so at
 // a modern width every speck would be the largest square.
 //
-// The engine's dot is soft (full at its middle, gone at its rim), so it is drawn as large as covers
-// the same area as the original's: 1.6 times a square's side, 1.03 units for the 3D card's dot.
+// Quake's classic look draws its specks in the pool's square (the middle 5/8 of the quad) and
+// Quake II's in the engine's soft dot (full at its middle, gone at its rim): both are drawn 1.6
+// times a square's side, the square then exactly the original's and the soft dot covering the same
+// area; 1.03 units for the 3D card's dot.
 //
 // ge:summary The classic renderers' particle size (software squares by depth, the 3D card's dot)
 // as a share of the thrown speck
@@ -55,6 +57,16 @@ inline double classic_speck_scale(bool software, double depth_units, double widt
   }
   const double grown = depth_units < 20 ? 1 : 1 + 0.004 * depth_units;
   return 1.03 * grown / kThrownSpeckUnits;
+}
+
+// Quake's 3D-card dot as the pool's sharp round dot draws it (world_draw.cpp, Quake's classic look
+// under vid_ref gl): the renderer laid each speck on a triangle 1.5 units a side (grown past 20
+// units by 0.004 of the depth) whose texture's dot is half of it across, so 0.75 units; the sharp
+// dot covers about 0.87 of its quad, so the quad is 0.865 units across, a share of the thrown
+// speck.
+inline double quake_gl_dot_scale(double depth_units) {
+  const double grown = depth_units < 20 ? 1 : 1 + 0.004 * depth_units;
+  return 0.865 * grown / kThrownSpeckUnits;
 }
 
 }  // namespace ge::classic
