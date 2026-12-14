@@ -30,6 +30,10 @@ Liquid liquid_by_name(std::string_view name) {
   return Liquid::other;
 }
 
+bool portal_field_name(std::string_view name) {
+  return name == "models/mapobjects/teleporter/energy" || name == "textures/sfx/portal_sfx";
+}
+
 const char* liquid_name(Liquid l) {
   switch (l) {
     case Liquid::none:
