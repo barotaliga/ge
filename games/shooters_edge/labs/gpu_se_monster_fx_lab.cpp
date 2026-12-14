@@ -538,7 +538,7 @@ void run(gl::Lab& lab) {
   for (int v = 0; v < kLooks; ++v) {
     ge::console::Console con;
     shooters_edge::look::add_picture_cvars(con, s.looks[v]);
-    if (v == 0) con.execute("r_look classic");
+    if (v == 0) con.execute("vid_classic 1");
     con.execute(lab.arg("cvars"));
     con.execute(lab.cvars());
   }
@@ -586,7 +586,7 @@ const gl::LabSpec kSpec{
          "whose side the camera stands behind: player, or monster (to see "
          "where a shot lands with --pass=1)"},
         {"size", "400,250", "with --game: each look's width and height in pixels"},
-        {"cvars", "", "with --game: picture cvars for every look (r_look ...)"},
+        {"cvars", "", "with --game: picture cvars for every look (vid_classic ...)"},
     },
     "",
     run,

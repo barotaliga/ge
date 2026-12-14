@@ -292,8 +292,9 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player)
   cl::demo_event(console, chat, false, !by_player);  // ran out: the game's nextdemo
   cl::tv_watch_stop(tv_watch);
   const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
-                            ", drawn offscreen, shown at 30 Hz, r_look " + picture.look + ", " +
-                            device->report.name + " on " + device->report.backend;
+                            ", drawn offscreen, shown at 30 Hz, vid_classic " +
+                            (picture.classic ? "1" : "0") + ", " + device->report.name + " on " +
+                            device->report.backend;
   if (cl::bench_end_report(console, bench, why, by_player, setup, playback.bench_dumps,
                            cl::settings_dir(args.basedir, args.game).parent_path() / "timedemo.log",
                            [&](const std::string& line) { tell(line, now_s); }))

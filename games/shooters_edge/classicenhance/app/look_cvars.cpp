@@ -29,7 +29,7 @@ void add_look_cvars(ge::console::Console& con, look::Picture& picture) {
        .values = "0: none of it, every classic-enhance switch kept as set for when it is on "
                  "again; 1: each "
                  "classic-enhance switch as set (the default)",
-       .related = "r_quality r_look"},
+       .related = "r_quality vid_classic"},
       &picture.enhance);
   look::bind_setting(
       cv,

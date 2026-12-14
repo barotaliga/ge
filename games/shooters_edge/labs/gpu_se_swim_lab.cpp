@@ -569,7 +569,7 @@ const gl::LabSpec kSpec{
         {"surface", "0.05,0.02,-0.02",
          "with --game: m over the water's level of the swimmer's own eye, a picture each (empty: "
          "none)"},
-        {"cvars", "", "with --game: picture cvars (r_look ...)"},
+        {"cvars", "", "with --game: picture cvars (vid_classic ...)"},
         {"demo", "", "with --game: a recording's swimmers tallied instead (its maps from --game)"},
     },
     "",

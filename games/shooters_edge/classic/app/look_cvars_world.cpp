@@ -23,6 +23,7 @@
 #include "brush/map_fog.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 
 namespace ge::classic::look {
 
@@ -92,7 +93,7 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         .kind = gc::CvarKind::text,
         .values = "soft: as the original software renderer drew it (the default); gl: as the "
                   "original 3D-card renderer drew it",
-        .related = "r_look r_texturemode"},
+        .related = "vid_classic r_texturemode"},
        &picture.vid_ref);
   const struct {
     const char* name;
@@ -382,14 +383,15 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         ++picture.fog_serial;
       });
   con.set_command_related("fog", "r_fog");
-  bind(cv,
-       {.name = "r_farland_warm",
-        .help = "How much warmer the far land's air is than its own, in degrees C.",
-        .min = -40,
-        .max = 40,
-        .values = "-40..40: that many degrees, below 0 colder, the snow coming down the "
-                  "mountains and the lakes freezing (0 the default)"},
-       &picture.far_warm);
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_farland_warm",
+            .help = "How much warmer the far land's air is than its own, in degrees C.",
+            .min = -40,
+            .max = 40,
+            .values = "-40..40: that many degrees, below 0 colder, the snow coming down the "
+                      "mountains and the lakes freezing (0 the default)"},
+           &picture.far_warm));
   bind(cv,
        {.name = "gamma",
         .flags = gc::kArchive,

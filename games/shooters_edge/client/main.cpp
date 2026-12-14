@@ -42,7 +42,8 @@
 // video or a GIF with no window and quits (client/demo_video.hpp, client/video_cfg.hpp).
 // ge:summary Shooter's Edge's window: the listen server, the keys and mouse, the world and the HUD
 // ge:keywords app main window listen-server basedir game-folder plus-commands map console relative-
-// ge:keywords mouse mouse-look hud first-person effects r_look quit shooters-edge benchmark title
+// ge:keywords mouse mouse-look hud first-person effects vid_classic quit shooters-edge benchmark
+// ge:keywords title
 // ge:keywords timedemo demo vsync-off fps playdemo demo_track demo_speed demovideo main-menu
 // ge:keywords escape vid_fullscreen offscreen vid_display vid_displays lobby scores-key cinematic
 // ge:keywords scoreboard scr_levelstats settings config-cfg topcolor bottomcolor gamma binds f12

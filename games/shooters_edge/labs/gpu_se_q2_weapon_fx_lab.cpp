@@ -438,7 +438,7 @@ void run(gl::Lab& lab) {
         continue;
       }
       shooters_edge::look::Picture look;
-      look.look = look_name;
+      look.classic = std::string_view(look_name) == "classic";
       if (std::string_view(look_name) == "classic")
         for (const ge::classic::SwitchSpec& sw : ge::classic::switches()) look.ce.*sw.field = false;
       if (std::string_view(look_name) == "modern" && !lab.cvars().empty()) {

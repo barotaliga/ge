@@ -271,7 +271,7 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   if (args.recipes) cl::add_entity_debug_commands(console, place_seen);  // entlist, enthide
   ge::render::add_speeds_cvar(console.cvars(), early.speeds);  // r_speeds: the frame's counters
   ge::render::add_gpu_debug(console, gpu_debug, device.get(), [&] {
-    return cl::gpu_debug_notes({&view_from, &listen, &place_seen, &picture.look, &w, &h});
+    return cl::gpu_debug_notes({&view_from, &listen, &place_seen, &picture.classic, &w, &h});
   });
   console.add_command(
       "gfxinfo",
