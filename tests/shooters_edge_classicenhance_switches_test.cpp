@@ -42,7 +42,7 @@ TEST(every_switch_has_its_own_id_field_and_group) {
   }
   // What the player asked for by name.
   for (const char* id : {"r_decals", "r_flames", "r_skies", "r_water", "r_lava",
-                         "r_muzzleflash_smoke", "r_teleports"}) {
+                         "r_muzzleflash_smoke", "r_teleports", "r_teleports_lit"}) {
     CHECK_MSG(ge::classic::find_switch(id) != nullptr, std::string(id) + " is not a switch");
   }
   CHECK(ge::classic::find_switch("nothing") == nullptr);

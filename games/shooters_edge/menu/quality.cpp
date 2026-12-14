@@ -86,6 +86,7 @@ constexpr PresetRow kRows[] = {
     {"r_slime",           "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_wade",            "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_teleports",       "0      1      1      1      1      1      1      1      1      1      1"},
+    {"r_teleports_lit",   "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_flames",          "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_bonfires",        "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_muzzleflash_smoke",         "0      1      1      1      1      1      1      1      1      1      1"},
