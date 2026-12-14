@@ -36,9 +36,9 @@ constexpr std::array<FieldWord, 10> kFieldWords{{
 }};
 
 const FieldWord* word_entry(char letter) {
-  const auto* it = std::find_if(kFieldWords.begin(), kFieldWords.end(),
-                                [letter](const FieldWord& f) { return f.letter == letter; });
-  return it == kFieldWords.end() ? nullptr : it;
+  const auto it = std::find_if(kFieldWords.begin(), kFieldWords.end(),
+                               [letter](const FieldWord& f) { return f.letter == letter; });
+  return it == kFieldWords.end() ? nullptr : &*it;
 }
 
 bool is_digit(char c) { return c >= '0' && c <= '9'; }
