@@ -679,8 +679,13 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
     const double dx = w[0] - view.eye[0], dy = w[1] - view.eye[1], dz = w[2] - view.eye[2];
     if (dx * dx + dy * dy + dz * dz > kCasterReachM * kCasterReachM) return;
     if (brush ? !brush_triangles(m, k, body) : !body_triangles(m, p, view.time_s, body)) return;
+    // Turned as it is drawn (an item spinning where it lies), so its shadow turns with it.
+    Placed turned = p;
+    float ang[3];
+    drawn_angles(k, p, view.time_s, ang);
+    turned.angles = {ang[0], ang[1], ang[2]};
     const size_t first = out.size();
-    placed_in_world(m, p, !brush, body, out);
+    placed_in_world(m, turned, !brush, body, out);
     ge::brush::app::CasterBox box{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
     for (size_t i = first; i < out.size(); i += 3)
       for (int a = 0; a < 3; ++a) {

@@ -224,7 +224,7 @@ TEST(a_blow_pushes_the_body_its_way_and_a_load_of_pellets_no_harder_than_one) {
   CHECK(loaded.low > -0.05);
 }
 
-TEST(a_body_is_dropped_when_its_death_ends) {
+TEST(a_body_is_left_when_its_player_respawns_and_the_corpse_takes_it_over) {
   const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
   const sh::Hull hull = floor.hull();
   gr::MorphModel mesh = column_figure();
@@ -246,8 +246,26 @@ TEST(a_body_is_dropped_when_its_death_ends) {
   cl::begin_ragdolls(r, 0.1);
   CHECK(!cl::ragdoll_pose(nullptr, nullptr, r, world, in, 0.1, pose));
   CHECK(!cl::ragdoll_falling(r, 9));
-  in.step = 5;  // first seen well into a death: animated as the game has it
-  CHECK(!cl::ragdoll_pose(nullptr, nullptr, r, world, in, 0.2, pose));
+  // First seen well into a death somewhere else: animated as the game has it.
+  gr::MorphPose elsewhere = standing;
+  elsewhere.position[0] = 3;
+  cl::RagdollIn other = in;
+  other.entity = 30;
+  other.step = 5;
+  other.pose = &elsewhere;
+  CHECK(!cl::ragdoll_pose(nullptr, nullptr, r, world, other, 0.2, pose));
+  // The corpse the game leaves where he lay (a new entity in his last death frame) takes his body
+  // over, and lies limp in his place.
+  other.entity = 31;
+  other.pose = &standing;
+  uint32_t drawn = 77;
+  other.drawn = &drawn;
+  CHECK(cl::ragdoll_pose(nullptr, nullptr, r, world, other, 0.2, pose));
+  CHECK(cl::ragdoll_falling(r, 31) && drawn == 0);
+  // The corpse no longer drawn (the game reused it): the body goes with it.
+  cl::begin_ragdolls(r, 0.3);
+  cl::begin_ragdolls(r, 0.3 + cl::kHandOverS + 0.1);
+  CHECK(!cl::ragdoll_falling(r, 31));
 }
 
 TEST(a_body_pushed_along_the_floor_stops_on_it_rather_than_sliding_on) {

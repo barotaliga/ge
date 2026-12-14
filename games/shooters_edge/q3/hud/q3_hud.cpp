@@ -86,10 +86,12 @@ std::string two_wide(int v) {
 struct Board {
   const Q3HudInput& in;
   std::vector<Q3HudOp>& ops;
+  Q3Anchor anchor = Q3Anchor::centre;  // the edge the ops added now are held to
 
   Q3HudOp& add(Q3HudOp::Kind kind, float x, float y, float w, float h, Q3Tint tint) {
     Q3HudOp& op = ops.emplace_back();
     op.kind = kind;
+    op.anchor = anchor;
     op.x = x, op.y = y, op.w = w, op.h = h;
     op.tint = tint;
     return op;
@@ -652,6 +654,7 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
   out.clear();
   if (!in.on.draw_2d || in.intermission) return;
   Board b{in, out};
+  const auto held = [&b](Q3Anchor a) { b.anchor = a; };
   blood(b);
   if (in.watching) {
     watching(b);
@@ -664,15 +667,21 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
     crosshair(b);
     crosshair_name(b);
     weapon_bar(b);
+    held(Q3Anchor::right);
     b.picture(in.holdable_icon, kRight - kIcon, (kQ3FieldHeight - kIcon) / 2, kIcon, kIcon);
+    held(Q3Anchor::centre);
     reward(b);
   }
+  held(Q3Anchor::left);
   if (!in.watching) team_chat(b);
   vote(b, "VOTE", in.vote_since, in.vote_text, in.vote_yes, in.vote_no, 58);
   vote(b, "TEAMVOTE", in.team_vote_since, in.team_vote_text, in.team_vote_yes, in.team_vote_no, 90);
+  held(Q3Anchor::right);
   upper_right(b);
   powers(b, scores(b, team_overlay(b, 2, kBarY, true, false)));
+  held(Q3Anchor::left);
   pickup(b, team_overlay(b, 3, kBarY, false, false));
+  held(Q3Anchor::centre);
   if (!following(b)) warm_up(b);
   if (!in.scores_up) centre_message(b);
 }

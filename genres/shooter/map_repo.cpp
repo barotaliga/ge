@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "core/json_read.hpp"
+#include "vfs/search.hpp"
 
 namespace ge::shooter {
 
@@ -22,7 +23,9 @@ namespace gn = ge::net;
 namespace {
 
 constexpr std::string_view kPointer = "version https://git-lfs.github.com/spec/";
-constexpr int kStageList = 3;  // after the two packs and the map: the package folder's listing
+// The stages: the two packs and the map under `maps/`, then (a repository's top only) the flat
+// mirror's three (`<name>.bsp`, `<name>.pk3`, `<name>.bsp.zip`), then the package folder's listing.
+constexpr int kStageFlat = 3, kStageFlatZip = 5, kStageList = 6;
 
 std::string folded(std::string_view text) {
   std::string out(text);
@@ -44,18 +47,53 @@ std::string under(const MapRepoFetch& f) { return f.game == "." ? std::string() 
 
 std::string map_file(const MapRepoFetch& f) { return "maps/" + f.map + f.options.map_ending; }
 
-// The candidate of `stage` as a path from the game folder ("" for the listing).
+// The candidate of `stage` as a path from the game folder, as it is kept ("" for the listing).
 std::string candidate(const MapRepoFetch& f, int stage) {
   switch (stage) {
     case 0:
       return "maps/" + f.map + ".pak";
     case 1:
+    case 4:
       return "maps/" + f.map + ".pk3";
     case 2:
+    case 3:
+    case 5:
       return map_file(f);
     default:
       return {};
   }
+}
+
+// ... as it is asked of the repository: a flat mirror holds the files at its top.
+std::string asked(const MapRepoFetch& f, int stage) {
+  switch (stage) {
+    case 3:
+      return f.map + f.options.map_ending;
+    case 4:
+      return f.map + ".pk3";
+    case 5:
+      return f.map + f.options.map_ending + ".zip";
+    default:
+      return candidate(f, stage);
+  }
+}
+
+bool is_pack_stage(int stage) { return stage == 0 || stage == 1 || stage == 4; }
+
+// A zip holding the map (a flat mirror's `<name>.bsp.zip`): the map's bytes out of it, at its top
+// or in any folder; false when it holds none.
+bool unzip_map(const MapRepoFetch& f, std::vector<uint8_t> zip, std::vector<uint8_t>* out) {
+  ge::vfs::SearchPath sp;
+  std::string why;
+  if (!ge::vfs::add_archive(&sp, "map.zip", std::move(zip), "", &why)) return false;
+  const std::string want = folded(f.map + f.options.map_ending);
+  for (const ge::vfs::Listed& l : ge::vfs::list(sp)) {
+    const std::string name(l.name);
+    const size_t slash = name.rfind('/');
+    if ((slash == std::string::npos ? name : name.substr(slash + 1)) != want) continue;
+    return ge::vfs::read(sp, l.ref, out, &why);
+  }
+  return false;
 }
 
 // A package file's path may be taken: plain, of a kind a map carries, and not a note in the
@@ -114,8 +152,9 @@ void next_repo(MapRepoFetch& f, double now_s) {
 
 void start_stage(MapRepoFetch& f, double now_s) {
   const MapRepo& r = f.repos[f.repo];
+  if (f.stage >= kStageFlat && f.stage <= kStageFlatZip && f.game != ".") f.stage = kStageList;
   if (f.stage < kStageList) {
-    ask(f, f.one, r.files + gn::url_escape(under(f) + candidate(f, f.stage)), now_s);
+    ask(f, f.one, r.files + gn::url_escape(under(f) + asked(f, f.stage)), now_s);
     return;
   }
   if (r.list_head.empty() && r.list_tail.empty()) {
@@ -243,12 +282,22 @@ bool step_one(MapRepoFetch& f, double now_s) {
     return f.state != MapRepoState::running;
   }
   if (ok && is_pointer(f.one.body) && !r.media.empty() && !starts(f.one.url, r.media)) {
-    ask(f, f.one, r.media + gn::url_escape(under(f) + candidate(f, f.stage)), now_s);
+    ask(f, f.one, r.media + gn::url_escape(under(f) + asked(f, f.stage)), now_s);
     return false;
   }
   if (ok) {
     const std::string path = candidate(f, f.stage);
-    if (f.stage < 2) {  // a pack must be this map's
+    if (f.stage == kStageFlatZip) {
+      std::vector<uint8_t> map;
+      if (!unzip_map(f, std::move(f.one.body), &map)) {
+        f.said.push_back(r.named + ": " + asked(f, f.stage) + " holds no " + map_file(f));
+        ++f.stage;
+        start_stage(f, now_s);
+        return f.state != MapRepoState::running;
+      }
+      f.one.body = std::move(map);
+    }
+    if (is_pack_stage(f.stage)) {  // a pack must be this map's
       ge::vfs::SearchPath pack;
       std::string why;
       if (!ge::vfs::open_map_pack(path, f.one.body, map_file(f), &pack, &why)) {
@@ -261,7 +310,7 @@ bool step_one(MapRepoFetch& f, double now_s) {
     f.bytes = f.one.body.size();
     f.files.clear();
     f.files.emplace_back(path, std::move(f.one.body));
-    finish(f, f.stage < 2 ? MapRepoShape::pack : MapRepoShape::map);
+    finish(f, is_pack_stage(f.stage) ? MapRepoShape::pack : MapRepoShape::map);
     return true;
   }
   ++f.stage;

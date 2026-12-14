@@ -538,7 +538,8 @@ void run(gl::Lab& lab) {
       effects.push_back(e);
       next_hit += kHitEvery;
     }
-    if (corpse && bleeding) scene.models[0].frame = t < 0.1 ? death_first : death_second;
+    if (corpse && bleeding && pieces.empty())
+      scene.models[0].frame = t < 0.1 ? death_first : death_second;
     if (blast_s > 0 && t >= blast_s && scene.explosions.empty()) {
       // Between him and the wall, so his pieces fly out into the room.
       blasts.push_back(
@@ -546,8 +547,15 @@ void run(gl::Lab& lab) {
       scene.explosions = blasts;
     }
     if (burst_s > 0 && pieces.empty() && t >= burst_s) {
-      if (bleeding) scene.models.erase(scene.models.begin());
-      for (int i = 0; i < 5; ++i) {
+      // Quake II gibs its own dead: the body's entity turns into its head and the gibs come new
+      // beside it (with v_ragdoll_gibs the client claims them and throws its own pieces).
+      if (bleeding && corpse && q2) {
+        scene.models[0].modelindex = model_of(kGibs[3][0], kGibs[3][1]);
+        scene.models[0].bleeds = true;
+      } else if (bleeding) {
+        scene.models.erase(scene.models.begin());
+      }
+      for (int i = 0; i < (corpse && q2 ? 3 : 5); ++i) {
         Piece p;
         p.m.entity = 200 + i;
         const int kind = i < 3 ? 0 : std::min(i, 3);  // the three flung at the wall: small ones

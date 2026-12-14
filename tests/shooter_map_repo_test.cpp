@@ -231,6 +231,48 @@ TEST(a_map_is_fetched_in_each_shape_and_kept) {
   ge::test::clear_dir(dir);
 }
 
+// A flat mirror at a repository's top: the map, the map's pk3 and a zip holding the map, each by
+// its name with no `maps/` folder; a zip without the map passed over; not tried under a folder.
+TEST(a_flat_mirror_serves_maps_by_name) {
+  Served s;
+  if (!open(s)) return;
+  std::vector<uint8_t> pk3 = vfs::write_stored_zip({{"maps/arena.bsp", text("ARENA")}});
+  s.files["flat/aerowalk.bsp"] = text("AERO");
+  s.files["flat/arena.pk3"] = pk3;
+  s.files["flat/q2dm9.bsp.zip"] = vfs::write_stored_zip({{"Q2DM9.BSP", text("NINE")}});
+  s.files["flat/empty.bsp.zip"] = vfs::write_stored_zip({{"readme.txt", text("no map")}});
+  sh::MapRepo flat = repo_at(s, "flat");
+  flat.list_head.clear();
+  flat.list_tail.clear();
+  flat.media.clear();
+  const std::vector<sh::MapRepo> repos = {flat};
+  double now = 0;
+  sh::MapRepoFetch f;
+  sh::map_repo_start(f, repos, ".", "aerowalk", {}, now);
+  CHECK(run(s, f, now));
+  CHECK(f.state == sh::MapRepoState::done && f.shape == sh::MapRepoShape::map);
+  CHECK(f.files.size() == 1 && f.files[0].first == "maps/aerowalk.bsp" &&
+        f.files[0].second == text("AERO"));
+  sh::map_repo_start(f, repos, ".", "arena", {}, now);
+  CHECK(run(s, f, now));
+  CHECK(f.state == sh::MapRepoState::done && f.shape == sh::MapRepoShape::pack);
+  CHECK(f.files[0].first == "maps/arena.pk3" && f.files[0].second == pk3);
+  sh::map_repo_start(f, repos, ".", "q2dm9", {}, now);
+  CHECK(run(s, f, now));
+  CHECK(f.state == sh::MapRepoState::done && f.shape == sh::MapRepoShape::map);
+  CHECK(f.files[0].first == "maps/q2dm9.bsp" && f.files[0].second == text("NINE"));
+  sh::map_repo_start(f, repos, ".", "empty", {}, now);
+  CHECK(run(s, f, now));
+  CHECK(f.state == sh::MapRepoState::failed);
+  CHECK(!f.said.empty() && f.said[0].find("holds no maps/empty.bsp") != std::string::npos);
+  s.asked.clear();
+  sh::map_repo_start(f, repos, "fortress", "aerowalk", {}, now);
+  CHECK(run(s, f, now));
+  CHECK(f.state == sh::MapRepoState::failed);
+  for (const std::string& a : s.asked) CHECK(a.find("fortress/") != std::string::npos);
+  gn::file_server_close(s.server);
+}
+
 // A map carrying its own files as a zip on its end opens them as its pack when it is read.
 TEST(a_map_with_its_files_appended_is_its_own_pack) {
   const std::vector<uint8_t> zip = vfs::write_stored_zip(

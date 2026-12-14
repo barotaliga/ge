@@ -19,7 +19,8 @@
 
 namespace ge::brush::app {
 
-// The world model's drawn faces (not sky, not liquid) as triangles in the engine's frame, metres:
+// The world model's drawn faces (not sky, not liquid, none that lets light through: `Texture::
+// clear`) as triangles in the engine's frame, metres:
 // `positions` three floats a corner, `indices` three a triangle, each wound so its normal (the
 // first edge across the second) is its face's, the side the face is seen from.
 void world_triangles(const Map& map, std::vector<float>& positions, std::vector<uint32_t>& indices);
