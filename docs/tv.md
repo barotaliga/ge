@@ -359,6 +359,26 @@ writes the stream its broadcast would have been, and `spectate_inputs` reads a s
 first block back into the log, text for text, so a kept broadcast is a replay `ge replay`,
 `ge diverge` and `ge why` can read once it is turned back.
 
+## A recording that grows (M106h5a)
+
+A game that writes its own recording format can put a match on TV while it is still being played
+(`engine/tv/growing_file.hpp`, `tv::GrowingFile`). The game gives its name, its recording's bytes
+as they come and its clock in milliseconds; the engine wraps them in the replay file above:
+
+- **The header** marks the payload as raw game bytes of a size not yet known (`format` `bytes`,
+  `bytes` 0, `keyframe_seconds` 0), then the caller's own meta, and has one track: 2, messages,
+  zstd, `recording`, the track a finished recording is packed on, so one unpacker reads both.
+- **Blocks of a second**: bytes wait until the clock shows a second has passed since the open block
+  began, then go out as one message at that block's start. Only the first block is a keyframe: the
+  game's frames build on what came before, so a viewer who joins late is sent the match from its
+  start.
+- **The end** writes the last block and the trailer: `duration_ms`, `recording_bytes` and the
+  caller's own meta. Nothing is taken after it.
+- **To a node**: `fresh` hands over the part of the file not yet handed, each byte once, in order,
+  header first. Unpacking the track gives the game's bytes back exactly, finished or still growing.
+
+Each game's live recording moves onto it next.
+
 ## The field codec
 
 The coder (`engine/replay/codec.hpp`) is an adaptive binary range coder: integers only, so it
