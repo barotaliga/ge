@@ -65,7 +65,7 @@ void raw_mouse_attach() {
     if (responds(mouse, "setHandlerQueue:")) {
       send<void>(mouse, "setHandlerQueue:", static_cast<Id>(handler_queue()));
     }
-    // y is up in the framework's deltas; the feed's is the screen's, down.
+    // y is up in GCMouse's deltas; the feed's is the screen's, down.
     MovedHandler moved = ^(Id, float delta_x, float delta_y) {
       raw_mouse_feed().add(delta_x, -delta_y);
     };

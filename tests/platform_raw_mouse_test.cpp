@@ -58,6 +58,7 @@ TEST(the_counts_are_linear_whatever_the_pace_and_the_thread) {
   slow.want(true);
   for (int i = 0; i < 4; i++) fast.add(64, -16);
   std::vector<std::thread> threads;
+  threads.reserve(4);
   for (int t = 0; t < 4; t++) {
     threads.emplace_back([&slow] {
       for (int i = 0; i < 256; i++) slow.add(0.25f, -0.0625f);
