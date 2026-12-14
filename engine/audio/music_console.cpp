@@ -1,7 +1,7 @@
 // The music's console: see music_console.hpp.
 //
 // ge:summary The bgmvolume cvar, the cd and music commands over a music player
-// ge:keywords music bgmvolume cd console ogg music-command manual-track
+// ge:keywords music bgmvolume s_musicvolume cd console ogg music-command manual-track
 // ge:skill audio console
 // ge:test tests/audio_music_test.cpp
 #include "audio/music_console.hpp"
@@ -102,8 +102,9 @@ void add_music_commands(console::Console& con, MusicConsole& m) {
                     .min = 0,
                     .max = 1,
                     .values = "0: no music; 0..1: that loudness (1 the default)",
-                    .related = "volume music cd"},
+                    .related = "volume s_effectsvolume s_ambientvolume music cd"},
                    &m.volume);
+  con.cvars().add_synonym("s_musicvolume", "bgmvolume");  // the faders' family name, faders.hpp
   con.add_command(
       "cd",
       "cd play|loop <track>, cd stop, cd pause, cd resume, cd info: Plays, loops, stops, pauses or "
@@ -249,7 +250,6 @@ void music_frame(MusicConsole& m, Synth& synth, console::Console& con) {
       m.player.play(m.track_of(t), false);
     }
   }
-  m.player.gain(static_cast<float>(m.volume));
   m.player.frame(synth);
   if (const std::string e = m.player.take_error(); !e.empty()) {
     con.print("The music for track " + std::to_string(m.track) + " could not be played.");

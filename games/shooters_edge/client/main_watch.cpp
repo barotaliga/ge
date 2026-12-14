@@ -181,7 +181,6 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& view_settings = r.early.view_settings;
   auto& view_from = r.early.view_from;
   auto& told = r.late.told;
-  auto& synth = r.early.synth;
   auto& stride_cvars = r.early.stride_cvars;
   auto& shown = r.late.shown;
   auto& shots = r.shots;
@@ -235,7 +234,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& ready_fx = r.ready_fx;
   auto& present_frame = r.present_frame;
   auto& hud_look = r.hud_look;
-  auto& heard = r.heard;
+  auto& set_faders = r.set_faders;
   auto& behind_movers = r.behind_movers;
   auto& bar_chat_lines = r.bar_chat_lines;
   auto& acquire_frame = r.acquire_frame;
@@ -361,7 +360,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (cl::busy(demo_load) && !cl::step_demo_world(demo_load, window_at(t), false, world))
     return exit_with(1);
   if (paced) {  // what the frames read carried: heard, and its lines shown
-    synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
+    set_faders();
     std::vector<std::string> lines;
     std::vector<bool> chat_lines;  // which are chat (cl_chat_notify, scr_chathud)
     cl::DemoHeard joined_heard;    // a game joined: what its frames read carried (remote_step)

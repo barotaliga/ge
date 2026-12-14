@@ -45,13 +45,14 @@ ge::core::Vec3 at_of(sh::Vec3f p) { return {p.x, p.y, p.z}; }
 }  // namespace
 
 DemoSounds::DemoSounds(au::Synth& synth, const SearchPath& files, float volume, int bus,
-                       const GameAdapter& game)
+                       const GameAdapter& game, int ambience_bus)
     : synth_(synth),
       files_(files),
       game_(game),
       volume_(volume),
-      bus_(bus),
-      channels_(synth, kDemoChannels, bus) {}
+      ambience_bus_(ambience_bus),
+      channels_(synth, kDemoChannels, bus),
+      loops_(synth, kDemoLoopChannels, ambience_bus) {}
 
 void DemoSounds::enhance_from(const bool* on, std::filesystem::path cache) {
   enhanced_ = on;
@@ -183,7 +184,7 @@ void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
   }
   if (map != map_) {
     channels_.stop(-1);  // the old level's world sounds
-    for (size_t i = 0; i < static_ever_.size(); i++) channels_.stop(static_entity(i));
+    for (size_t i = 0; i < static_ever_.size(); i++) loops_.stop(static_entity(i));
     static_ever_.clear();
     stop_entity_loops();
     map_ = map;
@@ -215,19 +216,21 @@ void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
     if (beds) {
       const au::Pcm* water = load("ambience/water1.wav");
       const au::Pcm* sky = load("ambience/wind2.wav");
-      if (water && sky) ambience_.emplace(*water, *sky, bus_);
+      if (water && sky) ambience_.emplace(*water, *sky, ambience_bus_);
     }
   }
 }
 
 void DemoSounds::silence() {
   later_.clear();
-  std::vector<int> entities;  // every entity sounding, once (stopping changes the slots)
-  for (const au::Channels::Slot& slot : channels_.slots())
-    if (slot.voice.valid() &&
-        std::find(entities.begin(), entities.end(), slot.entity) == entities.end())
-      entities.push_back(slot.entity);
-  for (int e : entities) channels_.stop(e);
+  for (au::Channels* pool : {&channels_, &loops_}) {
+    std::vector<int> entities;  // every entity sounding, once (stopping changes the slots)
+    for (const au::Channels::Slot& slot : pool->slots())
+      if (slot.voice.valid() &&
+          std::find(entities.begin(), entities.end(), slot.entity) == entities.end())
+        entities.push_back(slot.entity);
+    for (int e : entities) pool->stop(e);
+  }
   entity_loop_.assign(entity_loop_.size(), 0);
   merged_on_.assign(merged_on_.size(), 0);
   if (ambience_) ambience_->silence(synth_);
@@ -235,7 +238,7 @@ void DemoSounds::silence() {
 
 void DemoSounds::stop_entity_loops() {
   for (size_t n = 0; n < entity_loop_.size(); n++)
-    if (entity_loop_[n] != 0) channels_.stop(static_cast<int>(n), kLoopChannel);
+    if (entity_loop_[n] != 0) loops_.stop(static_cast<int>(n), kLoopChannel);
   entity_loop_.assign(entity_loop_.size(), 0);
   stop_merged_loops();
 }
@@ -244,7 +247,7 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
 #if SE_BUILT_Q2
   // Every copy heard on its own stopped first (the switch turned): they come back merged.
   for (size_t n = 1; n < entity_loop_.size(); n++)
-    if (std::exchange(entity_loop_[n], 0) != 0) channels_.stop(static_cast<int>(n), kLoopChannel);
+    if (std::exchange(entity_loop_[n], 0) != 0) loops_.stop(static_cast<int>(n), kLoopChannel);
   std::fill(merged_sum_.begin(), merged_sum_.end(), ge::classic::Q2Ears{});
   if (merged_sum_.size() < list_.size()) merged_sum_.resize(list_.size());
   const double yaw = s.angles.y * (3.14159265358979323846 / 180.0);
@@ -275,7 +278,7 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
     const int entity = kMergedEntity0 - static_cast<int>(k);
     const bool on = merged_on_.size() > k && merged_on_[k] != 0;
     if (m.gain <= 0) {
-      if (on) channels_.stop(entity, kLoopChannel), merged_on_[k] = 0;
+      if (on) loops_.stop(entity, kLoopChannel), merged_on_[k] = 0;
       continue;
     }
     const double far = (1 - m.gain) * 1000;
@@ -283,10 +286,10 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
     const ge::core::Vec3 at{s.eye.x + (right[0] * m.pan) * far, s.eye.y + (right[1] * m.pan) * far,
                             s.eye.z + up * far};
     bool sounding = false;
-    for (const au::Channels::Slot& slot : channels_.slots())
+    for (const au::Channels::Slot& slot : loops_.slots())
       sounding = sounding || (slot.voice.valid() && slot.entity == entity);
     if (on && sounding) {
-      channels_.move(entity, at);
+      loops_.move(entity, at);
       continue;
     }
     au::Emit e;
@@ -297,7 +300,7 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
     e.attenuation = 0.001f;
     e.loop = au::Loop::whole;
     if (merged_on_.size() <= k) merged_on_.resize(k + 1, 0);
-    merged_on_[k] = channels_.play(*list_[k], e).valid() ? 1 : 0;
+    merged_on_[k] = loops_.play(*list_[k], e).valid() ? 1 : 0;
     if (merged_on_[k] != 0) stats_.entity_loops++;
   }
 #else
@@ -308,7 +311,7 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
 void DemoSounds::stop_merged_loops() {
   for (size_t k = 0; k < merged_on_.size(); k++)
     if (std::exchange(merged_on_[k], uint8_t{0}) != 0)
-      channels_.stop(kMergedEntity0 - static_cast<int>(k), kLoopChannel);
+      loops_.stop(kMergedEntity0 - static_cast<int>(k), kLoopChannel);
 }
 
 void DemoSounds::entity_loops(const DemoState& s, int listener) {
@@ -325,7 +328,7 @@ void DemoSounds::entity_loops(const DemoState& s, int listener) {
   }
   // A loop's slot can be taken by a louder sound: what still plays is read off the slots.
   std::fill(loop_heard_.begin(), loop_heard_.end(), uint8_t{0});
-  for (const au::Channels::Slot& slot : channels_.slots())
+  for (const au::Channels::Slot& slot : loops_.slots())
     if (slot.voice.valid() && slot.channel == kLoopChannel && slot.entity >= 0 &&
         static_cast<size_t>(slot.entity) < loop_heard_.size())
       loop_heard_[static_cast<size_t>(slot.entity)] = 1;
@@ -337,7 +340,7 @@ void DemoSounds::entity_loops(const DemoState& s, int listener) {
     const int want = d != nullptr && d->present && kept ? d->loop : 0;
     const au::Pcm* pcm = want > 0 ? recording(want) : nullptr;
     if (pcm == nullptr) {  // gone, quiet now, or a sound no pack holds
-      if (entity_loop_[n] != 0) channels_.stop(static_cast<int>(n), kLoopChannel);
+      if (entity_loop_[n] != 0) loops_.stop(static_cast<int>(n), kLoopChannel);
       entity_loop_[n] = 0;
       continue;
     }
@@ -351,7 +354,7 @@ void DemoSounds::entity_loops(const DemoState& s, int listener) {
                                               : kLoopAttenuation) /
                     kUnitsPerAttenuation;
     e.loop = au::Loop::whole;  // the whole file round, its cue (a one-shot's loop point) aside
-    const bool heard = channels_.play(*pcm, e).valid();  // no slot: tried again next frame
+    const bool heard = loops_.play(*pcm, e).valid();  // no slot: tried again next frame
     if (heard) stats_.entity_loops++;
     entity_loop_[n] = heard ? want : 0;
   }
@@ -383,7 +386,7 @@ void DemoSounds::static_loops(const DemoState& s) {
   }
   static_heard_.assign(n, 0);
   int free = 0;
-  for (const au::Channels::Slot& slot : channels_.slots()) {
+  for (const au::Channels::Slot& slot : loops_.slots()) {
     if (!slot.voice.valid()) free++;
     if (!slot.voice.valid() || slot.entity > kStaticEntity0) continue;
     const size_t i = static_cast<size_t>(kStaticEntity0 - slot.entity);
@@ -391,7 +394,7 @@ void DemoSounds::static_loops(const DemoState& s) {
   }
   for (size_t i = 0; i < n; i++) {
     if (static_lead_[i] != static_cast<int>(i)) {  // heard through its lead
-      if (static_heard_[i] != 0) channels_.stop(static_entity(i));
+      if (static_heard_[i] != 0) loops_.stop(static_entity(i));
       static_ever_[i] = kStaticDone;
       continue;
     }
@@ -417,7 +420,7 @@ void DemoSounds::static_loops(const DemoState& s) {
     e.loop = au::Loop::file;
     const bool retry = static_ever_[i] != 0;
     static_ever_[i] = pcm->loops() ? kStaticTried : kStaticDone;  // a one-shot plays once
-    if (!channels_.play(*pcm, e).valid()) continue;  // no slot: tried again once one frees
+    if (!loops_.play(*pcm, e).valid()) continue;  // no slot: tried again once one frees
     if (retry)
       free--;
     else
@@ -426,7 +429,7 @@ void DemoSounds::static_loops(const DemoState& s) {
   if (!merge) return;
   for (size_t i = 0; i < n; i++)
     if (static_heard_[i] != 0 && static_lead_[i] == static_cast<int>(i))
-      channels_.move(static_entity(i), merged_static_at(s, i));
+      loops_.move(static_entity(i), merged_static_at(s, i));
 }
 
 ge::core::Vec3 DemoSounds::merged_static_at(const DemoState& s, size_t lead) const {
@@ -570,10 +573,13 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
   if (ambient_settings().statics) {
     static_loops(s);
   } else if (!static_ever_.empty()) {  // cl_staticsounds 0: the level's fixed sounds stopped
-    for (size_t i = 0; i < static_ever_.size(); i++) channels_.stop(static_entity(i));
+    for (size_t i = 0; i < static_ever_.size(); i++) loops_.stop(static_entity(i));
     static_ever_.clear();  // so they start again where they stand once it is 1
   }
-  for (const auto& [entity, channel] : stopped) channels_.stop(entity, channel);
+  for (const auto& [entity, channel] : stopped) {  // channel 0: the entity's loop too
+    channels_.stop(entity, channel);
+    loops_.stop(entity, channel);
+  }
   // The delayed ones due: each counts down by the frame's time (a shotgun's pump after its shot).
   for (DemoSound& d : later_) d.delay -= dt;
   for (const DemoSound& d : later_)
@@ -590,7 +596,8 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
   // Sounds ride their entities: a door grinding as it opens, a rocket's roar in flight; with the
   // Doppler shift on, at the speed they moved since the last frame.
   const bool doppler = doppler_ != nullptr && *doppler_ > 0 && sound_speed_ > 0 && dt > 0;
-  channels_.set_doppler(doppler ? *doppler_ : 0, doppler ? sound_speed_ : 0);
+  for (au::Channels* pool : {&channels_, &loops_})
+    pool->set_doppler(doppler ? *doppler_ : 0, doppler ? sound_speed_ : 0);
   std::vector<uint8_t> seen_now(doppler ? seen_.size() : 0, 0);
   const auto ride = [&](int n, ge::core::Vec3 at) {
     ge::core::Vec3 vel{0, 0, 0};
@@ -612,10 +619,16 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
       seen_now[k] = 1;
     }
     channels_.move(n, at, vel);
+    loops_.move(n, at, vel);
   };
-  for (const au::Channels::Slot& slot : channels_.slots()) {
-    const int n = slot.entity;
-    if (n <= 0) continue;
+  std::vector<int>& riders = riders_;  // each entity sounding in either pool, once
+  riders.clear();
+  for (const au::Channels* pool : {&channels_, &loops_})
+    for (const au::Channels::Slot& slot : pool->slots())
+      if (slot.voice.valid() && slot.entity > 0 &&
+          std::find(riders.begin(), riders.end(), slot.entity) == riders.end())
+        riders.push_back(slot.entity);
+  for (const int n : riders) {
     if (static_cast<size_t>(n) < s.entities.size() && s.entities[static_cast<size_t>(n)].present)
       ride(n, at_of(s.entities[static_cast<size_t>(n)].origin));
     else if (n - 1 < static_cast<int>(s.players.size()) && s.format != DemoFormat::single &&
@@ -629,6 +642,7 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
   l.right = {std::sin(yaw), -std::cos(yaw), 0};  // the map's yaw turns counter-clockwise from +x
   l.entity = listener;
   channels_.update(l);
+  loops_.update(l);
   if (ambience_ && map_) {
     const float at[3] = {s.eye.x, s.eye.y, s.eye.z};
     ambience_->step(synth_, *map_, at, dt, ambient_settings().level * volume_ / kDemoVolume);

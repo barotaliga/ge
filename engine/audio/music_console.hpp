@@ -1,17 +1,19 @@
-// THE MUSIC'S CONSOLE, for any game with a soundtrack: the music's loudness (`bgmvolume`, 0..1, on
-// its own fader beside the game's `volume`), the CD player's buttons (`cd play <n>`, `cd loop
-// <n>`, `cd stop`, `cd pause`, `cd resume`, `cd info`) and the level's own track. A game binds them
-// once with the way a track number becomes a kept file (`track_of`: "" when the game has none),
-// calls `music_frame` each frame and `play_level_music` when a level starts or a server names a
-// track. The words are the player's (docs/architecture.md § Player text). With `shuffle` (a game's
-// own switch bound to it) a level plays every track the game has in a random order instead of its
-// own, each once through, a new one as one ends (never the same twice running when there are two).
-// `menu_track` (a game's own setting bound to it, 0 none) is the track `play_menu_music` starts
-// while no game runs. A track may also be a NAME (`file_of`: a name's kept file, "" none): a
-// server that names its level's music by file (`play_level_named`), or `music play <name>`.
-// `off_pauses` (a game that pauses its music when switched off, as Quake II does): `enabled` off
-// pauses the music where it is and on resumes it there; otherwise off stops it. While a game's
-// movie plays (`held`) the music is stopped and forgotten: the next level starts its track afresh.
+// THE MUSIC'S CONSOLE, for any game with a soundtrack: the music's loudness (`bgmvolume`, 0..1,
+// also spelt `s_musicvolume`; the music bus's fader beside the game's `volume`, which the game
+// hands the synth with the others: faders.hpp's `Faders::music`), the CD player's buttons (`cd play
+// <n>`, `cd loop <n>`, `cd stop`, `cd pause`, `cd resume`, `cd info`) and the level's own track. A
+// game binds them once with the way a track number becomes a kept file (`track_of`: "" when the
+// game has none), calls `music_frame` each frame and `play_level_music` when a level starts or a
+// server names a track. The words are the player's (docs/architecture.md § Player text). With
+// `shuffle` (a game's own switch bound to it) a level plays every track the game has in a random
+// order instead of its own, each once through, a new one as one ends (never the same twice running
+// when there are two). `menu_track` (a game's own setting bound to it, 0 none) is the track
+// `play_menu_music` starts while no game runs. A track may also be a NAME (`file_of`: a name's kept
+// file, "" none): a server that names its level's music by file (`play_level_named`), or `music
+// play <name>`. `off_pauses` (a game that pauses its music when switched off, as Quake II does):
+// `enabled` off pauses the music where it is and on resumes it there; otherwise off stops it. While
+// a game's movie plays (`held`) the music is stopped and forgotten: the next level starts its track
+// afresh.
 //
 // THE PLAYER'S BUTTONS (`music`, which a game may also spell its own way): `music info` names the
 // track playing ("Playback stopped." when none), `music play <n|name> [soft]` plays track n (or the
@@ -23,7 +25,8 @@
 //
 // ge:summary The music's console for any game: bgmvolume, cd play/loop/stop/pause/resume/info,
 // ge:summary music info/play/stop/next/pause
-// ge:keywords music bgmvolume cd cdtrack console track level-music play loop pause resume
+// ge:keywords music bgmvolume s_musicvolume cd cdtrack console track level-music play loop
+// ge:keywords pause resume
 // ge:keywords shuffle menu-track play_menu_music music-command ogg manual-track toggle
 // ge:skill audio console
 // ge:test tests/audio_music_test.cpp
@@ -40,7 +43,7 @@ namespace ge::audio {
 
 struct MusicConsole {
   MusicPlayer player;
-  double volume = 1;        // bgmvolume
+  double volume = 1;        // bgmvolume (s_musicvolume): faders.hpp's `Faders::music`
   bool enabled = true;      // `cd on|off`, or a game's own switch bound to it
   bool was_enabled = true;  // music_frame's: turned off, the music stops; on, the track again
   std::function<std::string(int)> track_of;  // a track number's kept file, "" when none
@@ -74,8 +77,9 @@ void play_level_named(MusicConsole& m, const std::string& name);
 // music left as it is), again only after a level's track or when `menu_track` changes.
 void play_menu_music(MusicConsole& m);
 
-// Once a frame: the volume followed, `enabled` followed (off stops the music, on again plays the
-// last track asked), a decode finished started, a failure printed to `con`.
+// Once a frame (the volume is the game's to hand the synth, faders.hpp): `enabled` followed (off
+// stops the music, on again plays the last track asked), a decode finished started, a failure
+// printed to `con`.
 void music_frame(MusicConsole& m, Synth& synth, console::Console& con);
 
 }  // namespace ge::audio

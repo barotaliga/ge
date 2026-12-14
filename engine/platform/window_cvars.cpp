@@ -106,8 +106,30 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .min = 0,
                     .max = 1,
                     .values = "0: silent; 0..1: that loudness (0.7 the default)",
-                    .related = "bgmvolume s_enable"},
+                    .related = "s_effectsvolume s_ambientvolume bgmvolume s_enable"},
                    &w.volume);
+  con.cvars().bind({.name = "s_effectsvolume",
+                    .fallback = "1",
+                    .flags = console::kArchive,
+                    .help = "The loudness of the game's sound effects (weapons, pickups, doors, "
+                            "voices), under volume.",
+                    .kind = console::CvarKind::number,
+                    .min = 0,
+                    .max = 1,
+                    .values = "0: no effects; 0..1: that share of volume (1 the default)",
+                    .related = "volume s_ambientvolume s_musicvolume"},
+                   &w.effects);
+  con.cvars().bind({.name = "s_ambientvolume",
+                    .fallback = "1",
+                    .flags = console::kArchive,
+                    .help = "The loudness of the places' own sound (the level's ambient loops, "
+                            "water, wind, humming machines), under volume.",
+                    .kind = console::CvarKind::number,
+                    .min = 0,
+                    .max = 1,
+                    .values = "0: no ambience; 0..1: that share of volume (1 the default)",
+                    .related = "volume s_effectsvolume s_musicvolume"},
+                   &w.ambience);
   con.cvars().bind({.name = "s_autofocus",
                     .fallback = "0",
                     .flags = console::kArchive,
@@ -371,10 +393,12 @@ bool alt_enter(const InputSnapshot& in, console::Console& con) {
   return true;
 }
 
+bool heard(const WindowCvars& w, bool focused, bool minimised) {
+  return w.sound != 0 && !(w.auto_focus >= 1 && minimised) && !(w.auto_focus >= 2 && !focused);
+}
+
 double heard_volume(const WindowCvars& w, bool focused, bool minimised) {
-  const bool silent =
-      w.sound == 0 || (w.auto_focus >= 1 && minimised) || (w.auto_focus >= 2 && !focused);
-  return silent ? 0 : w.volume;
+  return heard(w, focused, minimised) ? w.volume : 0;
 }
 
 }  // namespace ge::platform
