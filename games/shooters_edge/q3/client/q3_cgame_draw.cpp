@@ -175,6 +175,19 @@ int draw_q3_cgame_figures(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt&
   return missing;
 }
 
+void q3_cgame_widen(Q3CgameFrame& frame, float told_w, float screen_w) {
+  if (!(told_w > 0) || told_w == screen_w) return;
+  const float shift = (screen_w - told_w) / 2, across = screen_w / told_w;
+  for (Q3CgamePicture& p : frame.pictures) {
+    if (p.x <= 0.5F && p.x + p.w >= told_w - 0.5F) {
+      p.x *= across, p.w *= across;
+    } else {
+      p.x += shift;
+    }
+  }
+  for (Q3CgameScene& s : frame.scenes) s.x += static_cast<int32_t>(std::lround(shift));
+}
+
 int draw_q3_cgame_frame(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt& art,
                         const Q3ScreenModule* module, const Q3CgameFrame& frame) {
   int missing = 0, place = 0;

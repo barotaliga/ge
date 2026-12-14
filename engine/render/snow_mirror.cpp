@@ -11,6 +11,7 @@
 #include <cstring>
 #include <string>
 
+#include "core/size.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
 #include "render/snow_probe.wgsl.hpp"
@@ -298,7 +299,7 @@ void make_probe(gpu::Device& device, SnowMirror& m) {
 std::vector<uint32_t> run_probe(gpu::Device& device, SnowMirror& m,
                                 const wgpu::ComputePipeline& pipeline, const int32_t rect[4],
                                 std::span<const float> xz, uint32_t count, uint64_t words) {
-  std::vector<uint32_t> out(words, 0);
+  std::vector<uint32_t> out(core::to_size(words), 0);
   if (!count) return out;
   const wgpu::Buffer params = make_buffer(device, "snow.probe.params", 16, BU::Uniform);
   device.queue.WriteBuffer(params, 0, rect, 16);
@@ -329,11 +330,11 @@ std::vector<uint32_t> run_probe(gpu::Device& device, SnowMirror& m,
   encoder.CopyBufferToBuffer(result, 0, readback, 0, words * 4);
   wgpu::CommandBuffer commands = encoder.Finish();
   device.queue.Submit(1, &commands);
-  gpu::wait(device,
-            readback.MapAsync(wgpu::MapMode::Read, 0, words * 4, wgpu::CallbackMode::WaitAnyOnly,
-                              [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
-  if (const void* p = readback.GetConstMappedRange(0, words * 4)) {
-    std::memcpy(out.data(), p, words * 4);
+  gpu::wait(device, readback.MapAsync(wgpu::MapMode::Read, 0, core::to_size(words * 4),
+                                      wgpu::CallbackMode::WaitAnyOnly,
+                                      [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
+  if (const void* p = readback.GetConstMappedRange(0, core::to_size(words * 4))) {
+    std::memcpy(out.data(), p, core::to_size(words * 4));
   }
   readback.Unmap();
   return out;

@@ -16,6 +16,7 @@
 //
 // ge:summary A hosted Quake III Arena client game's 2D pictures drawn on the 2D layer
 // ge:keywords q3 cgame draw_q3_cgame_2d stretch-pic 2d-layer mod-hud material-part
+// ge:keywords q3_cgame_widen cg_widehud widescreen hud-aspect
 // ge:keywords draw_q3_cgame_frame hud-figure figure-scene no-world-view additive-glow
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
@@ -38,6 +39,12 @@ int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3ScreenModule* 
 // figures drawn this frame (the picture each keeps in `figures`). How many models were not drawn.
 int draw_q3_cgame_figures(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt& art,
                           const Q3ScreenModule* module, const Q3CgameScene& scene, int& place);
+
+// A frame a module drew for a screen `told_w` wide moved onto one `screen_w` wide: each picture and
+// figure view shifted to the middle, and a picture across the whole told width stretched across
+// the screen (a fade, a board's backing). The HUD keeps its shape on a wide screen this way
+// (cg_widehud, q3_hud_draw.hpp); the same widths leave the frame as it is.
+void q3_cgame_widen(Q3CgameFrame& frame, float told_w, float screen_w);
 
 // A whole frame: its pictures, and each figure view in its place among them. How many pictures
 // and models had nothing to draw.

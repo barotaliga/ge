@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "core/output.hpp"
+#include "core/size.hpp"
 
 namespace ge::gpu {
 
@@ -106,7 +107,8 @@ void Readback::copy(Device& device, wgpu::CommandEncoder& encoder, const Target&
 void Readback::request(Device&) {
   if (failed_ || !buffer_) return;
   future_ = buffer_.MapAsync(
-      wgpu::MapMode::Read, 0, buffer_.GetSize(), wgpu::CallbackMode::AllowProcessEvents,
+      wgpu::MapMode::Read, 0, core::to_size(buffer_.GetSize()),
+      wgpu::CallbackMode::AllowProcessEvents,
       [this](wgpu::MapAsyncStatus status, wgpu::StringView message) {
         if (status == wgpu::MapAsyncStatus::Success) {
           mapped_ = true;

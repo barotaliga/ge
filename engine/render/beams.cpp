@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/size.hpp"
 #include "render/beams.wgsl.hpp"
 #include "render/room_probe.hpp"
 
@@ -270,11 +271,11 @@ void prepare_beams(gpu::Device& device, Beams& beams, std::span<const BeamDraw> 
   device.queue.WriteBuffer(beams.params, 0, &beams.staged, sizeof beams.staged);
   if (beams.seg_count > 0) {
     device.queue.WriteBuffer(beams.segs, 0, beams.seg_staging.data(),
-                             uint64_t{beams.seg_count} * sizeof(GpuBeamSeg));
+                             core::to_size(uint64_t{beams.seg_count} * sizeof(GpuBeamSeg)));
   }
   if (beams.burn_count > 0) {
     device.queue.WriteBuffer(beams.burns, 0, beams.burn_staging.data(),
-                             uint64_t{beams.burn_count} * sizeof(GpuBurnVert));
+                             core::to_size(uint64_t{beams.burn_count} * sizeof(GpuBurnVert)));
   }
 }
 

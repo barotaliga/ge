@@ -95,6 +95,7 @@ DedicatedHost current(const DedicatedHost& host) {
 // running one changed to it, and joined. `word` is the server's word for the map: `map`, or the
 // single-player game's (`spmap`). A running server is told each rule (`set`) before the word; a
 // new one is started with them, so a caller starting the single-player game names its rules too.
+// The single-player word always starts a new one, the running one stopped first.
 void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::console::Args& a,
                 std::string_view word) {
   const std::string here = "127.0.0.1:" + std::to_string(host.port);
@@ -106,8 +107,21 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
   for (size_t i = 2; i + 1 < a.size(); i += 2) rules.emplace_back(a[i], a[i + 1]);
   const bool single = word != "map";
   gs::Hosted was;
-  if (gs::hosted_read(gs::hosted_path(host.state, host.port), was) && gs::hosted_alive(was)) {
-    if (host.only || single) {  // the map asked for is the match wanted: the server changes to it
+  bool alive =
+      gs::hosted_read(gs::hosted_path(host.state, host.port), was) && gs::hosted_alive(was);
+  // A single-player arena is a new game on a fresh server, as the game's own `spmap` starts one:
+  // the one running (another match, its bots, a program older than this window) is stopped and
+  // the arena started in its place, so the window joins the arena and never the map before it.
+  if (alive && single) {
+    std::string why;
+    if (!gs::stop_hosted(host.state, was, why)) {
+      c.print("Your server did not stop for the arena: " + why + ".");
+      return;
+    }
+    alive = false;
+  }
+  if (alive) {
+    if (host.only) {  // the map asked for is the match wanted: the server changes to it
       std::string why;
       bool told = true;
       for (const auto& [name, value] : rules) {

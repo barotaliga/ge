@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "core/libm/libm.hpp"
+#include "core/size.hpp"
 
 namespace ge::account {
 
@@ -187,7 +188,7 @@ const Duo* duo_of(const Ladder& l, uint64_t a, uint64_t b) {
 }
 
 const Duo* duo_by_id(const Ladder& l, uint64_t id) {
-  return id >= 1 && id <= l.duos.size() ? &l.duos[id - 1] : nullptr;
+  return id >= 1 && id <= l.duos.size() ? &l.duos[core::to_size(id - 1)] : nullptr;
 }
 
 bool ladder_add(Ladder& l, const net::MatchReport& r) {

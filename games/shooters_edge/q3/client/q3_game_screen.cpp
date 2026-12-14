@@ -257,14 +257,17 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
   if (!hosted_ || view.stream == nullptr) return false;
   const net::Q3ServerStream& stream = *view.stream;
   if (!hosted_->fault.empty()) return false;
+  // A wide screen whose HUD keeps its shape (cg_widehud) tells the module a 4:3 screen as tall,
+  // and its pictures are moved to the middle (q3_cgame_widen).
+  const int told_w = art.keep_shape && width * 3 > height * 4 ? height * 4 / 3 : width;
   const bool again = !hosted_->vm || view.stream != hosted_stream_ ||
-                     view.server_time < hosted_time_ || width != hosted_width_ ||
+                     view.server_time < hosted_time_ || told_w != hosted_width_ ||
                      height != hosted_height_;
   if (again) {
     Q3CgameHost host;
     host.core.cvars = console_ != nullptr ? &console_->cvars() : &hosted_cvars_;
     host.core.read = ge::classic::content::file_reader(*art.files);
-    host.width = width, host.height = height;
+    host.width = told_w, host.height = height;
     level_named(net::q3_info_value(stream.game.strings[0], "mapname"));
     if (hosted_level_->tracer) {
       host.map = &hosted_level_->collide;
@@ -292,7 +295,7 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     }
     if (hosted_stream_ == nullptr) say("The mod's own HUD is drawn.");
     hosted_stream_ = view.stream;
-    hosted_width_ = width, hosted_height_ = height;
+    hosted_width_ = told_w, hosted_height_ = height;
   }
   hosted_time_ = view.server_time;
   hosted_frame_.clear();
@@ -301,6 +304,7 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     return false;
   }
   art.seconds = 0.001 * view.server_time;  // its pictures move on the match's clock
+  q3_cgame_widen(hosted_frame_, static_cast<float>(told_w), static_cast<float>(width));
   draw_q3_cgame_frame(dl, hosted_figures_, art, q3_cgame_module(*hosted_), hosted_frame_);
   // The sounds it started, heard in place of ours (q3_hosted_sounds.hpp).
   std::vector<Q3HostedSound> started;
@@ -472,6 +476,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     if (!lines.empty()) draw_q3_hud(dl, art, lines, width, height, nullptr);
     draw_screen_graph(dl, graph, shared_2d_, t, width, height, std::max(1, height / 480));
   };
+  art.keep_shape = on.wide;  // cg_widehud, read each frame
   if (draw_hosted(dl, *view, width, height)) return engine_lines(), true;
   q3_hosted_sounds_end(view->stream);  // our HUD: our sounds
   draw_q3_view_border(dl, art, view_share, width, height);
@@ -551,7 +556,9 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     hud::Q3LagInput li;
     li.time = static_cast<int>(std::lround(t * 1000.0));
     li.graph = show_lag;
-    li.columns = std::max(1, 48 * width / 640);
+    // A column a pixel of the graph's square, at the field's width as drawn (q3_hud_draw.hpp).
+    const int field_w = on.wide ? std::min(width, height * 4 / 3) : width;
+    li.columns = std::max(1, 48 * field_w / 640);
     li.interrupted = unanswered >= kUnansweredCut;
     hud::q3_lagometer_layout(lag_memory, li, ops);
   }

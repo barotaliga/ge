@@ -221,10 +221,13 @@ std::vector<Scene> scenes(bool flat) {
 
 // The scene's picture: its backdrop (or a plain dark field), the list drawn, and an outline
 // where a picture or a line has no art to draw.
+// The screen drawn when no backdrop sizes it (`--size`).
+int g_screen_w = 640, g_screen_h = 480;
+
 gl::Picture draw(const std::vector<hud::Q3HudOp>& ops, client::Q3HudArt& art,
                  const ge::assets::Image* backdrop, int& missing) {
-  const int w = backdrop != nullptr ? backdrop->width : 640;
-  const int h = backdrop != nullptr ? backdrop->height : 480;
+  const int w = backdrop != nullptr ? backdrop->width : g_screen_w;
+  const int h = backdrop != nullptr ? backdrop->height : g_screen_h;
   ui::Image target = ui::make_image(w, h, ui::Color{0.09F, 0.1F, 0.12F, 1});
   if (backdrop != nullptr) target.rgba = backdrop->rgba;
   ui::DrawList dl;
@@ -535,6 +538,13 @@ void run(gl::Lab& lab) {
   cl::content::SearchPath files;
   cl::content::MaterialSet materials;
   client::Q3HudArt art;
+  art.keep_shape = lab.arg("widehud") != "0";
+  if (std::sscanf(lab.arg("size").c_str(), "%dx%d", &g_screen_w, &g_screen_h) != 2 ||
+      g_screen_w < 64 || g_screen_h < 48)
+    return lab.fail("se-q3-hud: --size=" + lab.arg("size") +
+                        " is not a screen of at least 64x48; next: pass it as WIDTHxHEIGHT, "
+                        "as --size=1280x720",
+                    "name the screen as WIDTHxHEIGHT");
   bool have_pack = false;
   for (std::string rest = lab.arg("pack"); !rest.empty();) {
     const size_t comma = rest.find(',');
@@ -609,6 +619,9 @@ const gl::LabSpec kSpec{
     {{"pack", "", "the game's packs to draw with (comma-separated paths to .pk3 files)"},
      {"cache", "", "classic-enhance's cache of the packs, read in their pictures' place"},
      {"icons", "turned", "turned: figures where the game turns a model; flat: its flat icons"},
+     {"size", "640x480",
+      "the screen drawn, WIDTHxHEIGHT, where no backdrop sizes it (1280x720: wide)"},
+     {"widehud", "1", "cg_widehud: 1 the HUD keeps its shape on a wide screen; 0 stretched"},
      {"backdrop-bar", "", "a PNG the plain bar is drawn over"},
      {"backdrop-full", "", "a PNG the full bar is drawn over"},
      {"backdrop-moments", "", "a PNG the passing moments are drawn over"},

@@ -136,8 +136,11 @@ struct Texture {
   //   light's panel (38: the light flag 0x1 with its texinfo's value, the most of the name's
   //   faces); 0 on any other (29 lights its rooms from entities alone).
   // - `flowing`: its faces' picture slides along them (38: the flag 0x40).
+  // - `clear`: its faces are drawn but let light through, so they cast no shadow (46: its shader's
+  //   translucent contents: a flame, a beam, a flare, a banner, a grate, glass).
   bool sky = false;
   bool flowing = false;
+  bool clear = false;
   Liquid liquid = Liquid::none;
   int32_t next = -1;
   int32_t lamp = 0;

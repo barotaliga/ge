@@ -13,6 +13,7 @@
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num.hpp"
+#include "core/size.hpp"
 #include "snow/press.hpp"
 
 namespace ge::snow {
@@ -386,7 +387,8 @@ Groomed groom(Layer& layer, const Shape& swath, double t) {
   const double rho = mean_density > groomed ? mean_density : groomed;
   const uint64_t base = units / n, rest = units % n;
   for (uint64_t i = 0; i < n; i++) {
-    Cell* c = const_cast<Cell*>(cell_at(layer, picked[2 * i], picked[2 * i + 1]));
+    Cell* c = const_cast<Cell*>(
+        cell_at(layer, picked[core::to_size(2 * i)], picked[core::to_size(2 * i + 1)]));
     const uint64_t u = base + (i < rest ? 1 : 0);
     c->mass = static_cast<uint16_t>(u);
     c->depth_mm = quantize(static_cast<double>(u) * kMassUnit / rho, 0.001, kMaxDepthMm);

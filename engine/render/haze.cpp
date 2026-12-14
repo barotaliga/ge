@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 
+#include "core/size.hpp"
 #include "render/haze.wgsl.hpp"
 #include "render/haze_copy.wgsl.hpp"
 
@@ -168,7 +169,7 @@ void prepare_haze(gpu::Device& device, Haze& haze, std::span<const HazeTrail> tr
   device.queue.WriteBuffer(haze.params, 0, &haze.staged, sizeof haze.staged);
   if (haze.count > 0)
     device.queue.WriteBuffer(haze.segs, 0, haze.staging.data(),
-                             uint64_t{haze.count} * sizeof(GpuHazeSeg));
+                             core::to_size(uint64_t{haze.count} * sizeof(GpuHazeSeg)));
 }
 
 void encode_haze(const Haze& haze, const gpu::PipelineSet& pipelines, FrameRecorder& rec,

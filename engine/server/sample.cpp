@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "core/size.hpp"
 #include "net/packet.hpp"
 
 namespace ge::server {
@@ -244,7 +245,7 @@ bool sample_watch_keyframe(SampleWatch& w, std::span<const uint8_t> bytes) {
     w.error = "a keyframe's head is damaged";
     return false;
   }
-  std::vector<int32_t> ring(count);
+  std::vector<int32_t> ring(core::to_size(count));
   for (int32_t& a : ring) {
     uint64_t v = 0;
     if (!get_u(bytes, at, v) || v >= kRing) {

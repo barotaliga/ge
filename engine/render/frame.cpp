@@ -14,6 +14,7 @@
 #include <limits>
 #include <vector>
 
+#include "core/size.hpp"
 #include "render/clouds.hpp"
 #include "render/night.hpp"
 #include "render/valley_fog.hpp"
@@ -670,11 +671,11 @@ std::vector<float> read_red(gpu::Device& device, const wgpu::Texture& texture, u
   encoder.CopyTextureToBuffer(&src, &dst, &size);
   wgpu::CommandBuffer commands = encoder.Finish();
   device.queue.Submit(1, &commands);
-  gpu::wait(device,
-            buffer.MapAsync(wgpu::MapMode::Read, 0, bd.size, wgpu::CallbackMode::WaitAnyOnly,
-                            [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
+  gpu::wait(device, buffer.MapAsync(wgpu::MapMode::Read, 0, core::to_size(bd.size),
+                                    wgpu::CallbackMode::WaitAnyOnly,
+                                    [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
   std::vector<float> out(size_t{w} * h);
-  if (const void* p = buffer.GetConstMappedRange(0, bd.size)) {
+  if (const void* p = buffer.GetConstMappedRange(0, core::to_size(bd.size))) {
     const auto* bytes = static_cast<const uint8_t*>(p);
     for (uint32_t y = 0; y < h; ++y) {
       for (uint32_t x = 0; x < w; ++x) {

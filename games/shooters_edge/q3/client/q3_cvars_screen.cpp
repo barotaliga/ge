@@ -49,6 +49,10 @@ constexpr Switch kSwitches[] = {
     {"cg_crosshairhealth", "1", "Whether the crosshair takes its colour from your health.",
      "1: white when well, yellow to red as it falls (the default); 0: always white",
      &hud::Q3HudSwitches::crosshair_health},
+    {"cg_widehud", "1", "Whether the HUD keeps its shape on a wide screen.",
+     "1: each piece keeps its proportions, held to its edge of the screen or the middle (the "
+     "default); 0: stretched across the whole screen as the original game drew it",
+     &hud::Q3HudSwitches::wide},
 };
 
 // A whole number and a measure: the same with the range a value is held to. The crosshair's

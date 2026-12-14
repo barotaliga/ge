@@ -199,6 +199,10 @@ class Q3Things final : public WorldThings {
   void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
                    uint8_t shown, uint8_t tint = 0);
   void add_wounds(const Q3Scene& scene);
+  // The scene with the player's own shots drawn from the gun he moved (r_viewmodel_x/y/z,
+  // client/own_shots.hpp): his missiles fading onto their paths, his rails' starts moved; `scene`
+  // itself when his gun is where the game holds it.
+  const Q3Scene* with_own_shots(const ThingsFrame& f, const Q3Scene& scene);
 
   std::vector<Figure> figures_;
   std::vector<std::array<Thing, 2>> items_;  // by the item table's row
@@ -252,6 +256,9 @@ class Q3Things final : public WorldThings {
   bool limp_on_ = false;
   Q3SharedFx shared_;        // what the shared effects light in place of ours this frame
   ThingsMuzzle own_muzzle_;  // the viewer's gun's muzzle the shared fire burns on (own_muzzle)
+  OwnShots own_shots_;       // his own shots drawn from the gun he moved (with_own_shots)
+  Q3Scene moved_;            // the scene with them, this frame
+  Vec3f gun_shift_{};        // the gun's shift this frame, map units
   std::unique_ptr<ge::brush::BrushTracer> tracer_;
   const ge::brush::Map* tracer_map_ = nullptr;
   std::vector<LimpBlow> blows_;

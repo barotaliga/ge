@@ -32,10 +32,18 @@
 // A figure is a model turned in a square of the field. With `icons_3d` off, or wherever the window
 // has no model to turn, its `fallback` picture stands there.
 //
+// Each op names the edge it is held to (`Q3Anchor`): on a wide screen whose HUD keeps its shape
+// (cg_widehud, q3_hud_draw.hpp) the field is drawn at its height's scale both ways, and a piece
+// held to the left or the right sits against that edge of the screen while the middle's stay in
+// the middle; on a 4:3 screen, or with the field stretched as the original drew it, every edge is
+// the same. The bar stays whole in the middle; the upper and lower right, the holdable item and a
+// right-hand team overlay go right; the pickup, the vote, the team chat's words and a lower-left
+// team overlay go left.
+//
 // ge:summary Quake III Arena's HUD as pictures, text, fills and figures on a 640x480 field
 // ge:keywords q3 hud status-bar number-field weapon-bar crosshair centre-print scores powerups
 // ge:keywords pickup warm-up vote ammo-warning attacker figure icons-3d field-640 q3_hud_layout
-// ge:keywords rewards medals crosshair-name aimed-at
+// ge:keywords rewards medals crosshair-name aimed-at q3anchor widescreen hud-aspect
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #pragma once
@@ -63,6 +71,9 @@ struct Q3Tint {
   bool operator==(const Q3Tint&) const = default;
 };
 
+// The screen's edge an op is held to on a wide screen (the file's header).
+enum class Q3Anchor : uint8_t { centre, left, right };
+
 // One thing drawn, its top left on the field.
 struct Q3HudOp {
   enum class Kind : uint8_t { picture, text, fill, figure };
@@ -81,6 +92,10 @@ struct Q3HudOp {
   // A picture that keeps its shape on any screen: drawn about its centre at the field's height
   // scale both ways, so a wide window does not stretch it (the crosshair stays round).
   bool square = false;
+  // The edge it is held to on a wide screen. A picture or a fill across the whole field's width
+  // (a team's band, a black board behind everything) is stretched across the screen whatever it
+  // names.
+  Q3Anchor anchor = Q3Anchor::centre;
 };
 
 // One player's line in what the HUD knows of the others.
@@ -122,6 +137,7 @@ struct Q3HudSwitches {
   int team_chat_lines = 0;  // the team chat box's lines (0: no box)
   int team_chat_ms = 3000;  // how long a line stays in it
   int team_overlay = 0;     // the team overlay: 0 none, 1 upper right, 2 lower right, 3 lower left
+  bool wide = true;  // cg_widehud: the field keeps its shape on a wide screen (q3_hud_draw.hpp)
 };
 
 struct Q3HudInput {
