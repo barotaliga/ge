@@ -13,6 +13,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "platform/devices_sdl.hpp"
+#include "platform/raw_mouse.hpp"
 
 #if defined(__APPLE__)
 #include <CoreGraphics/CGColorSpace.h>
@@ -153,6 +154,7 @@ void pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* que
   in.quit = in.focus_lost = in.focus_gained = in.resized = false;
   if (devices) {
     devices_begin(*devices, *queue);
+    devices_raw_begin(*devices, relative_mouse(window));
     SDL_UpdateJoysticks();
   }
   SDL_Event e;
@@ -202,6 +204,7 @@ void pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* que
         break;
     }
   }
+  if (devices) devices_end(*devices, *queue);
   window.pixel_size(in.width_px, in.height_px);
   if (queue) queue->read_ns = SDL_GetTicksNS();  // the events' clock, for their ages
 }
@@ -217,6 +220,8 @@ void poll_input(Window& window, InputSnapshot& in, Devices& devices, input::Queu
 
 void set_relative_mouse(Window& window, bool on, bool raw) {
   SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, raw ? "0" : "1");
+  // Raw counts from the raw feed where the window's own are accelerated (macOS).
+  raw_mouse_feed().want(on && raw);
   // Grabbed too: the pointer kept inside the window, so even while the OS holds relative mode back
   // (the window not yet given the keys) it never reaches a screen corner (macOS's hot corners).
   SDL_SetWindowMouseGrab(window.impl_->window, on);
