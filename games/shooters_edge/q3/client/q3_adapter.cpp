@@ -214,19 +214,29 @@ bool own_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, st
   return false;
 }
 
-// A sound by name. A figure's step is the file of the kind its table names (boots when it has
-// none that reads); a figure with no voice file of its own speaks with the first figure's.
-bool open_q3_sound(const GameAdapter& self, const SearchPath& files, const std::string& name,
-                   ge::audio::Pcm& out, std::string& error) {
+// The file a sound's name is read from. A figure's step is the file of the kind its table names
+// (boots when it has none that reads); a figure with no voice file of its own speaks with the
+// first figure's.
+std::string q3_sound_file(const GameAdapter& self, const SearchPath& files,
+                          const std::string& name) {
   if (Q3FigureStep step; q3_figure_step(name, step)) {
     ge::classic::Q3AnimTable table;
     std::string why;
     ge::classic::content::open_q3_anim_table(files, step.figure, table, why);
-    return parts::open_sound(self, files, q3_step_file(table.footsteps, step.number), out, error);
+    return q3_step_file(table.footsteps, step.number);
   }
-  if (parts::open_sound(self, files, name, out, error)) return true;
   const std::string stand_in = q3_voice_stand_in(name);
-  return !stand_in.empty() && parts::open_sound(self, files, stand_in, out, error);
+  if (stand_in.empty()) return name;
+  std::vector<uint8_t> store;
+  const std::string path =
+      std::string(shooters_edge::profiles::content_of(*self.game).sounds.dir) + name;
+  return ge::classic::content::find_file(files, path, store).empty() ? stand_in : name;
+}
+
+// A sound by name, read from the file it stands for.
+bool open_q3_sound(const GameAdapter& self, const SearchPath& files, const std::string& name,
+                   ge::audio::Pcm& out, std::string& error) {
+  return parts::open_sound(self, files, q3_sound_file(self, files, name), out, error);
 }
 
 // A name that ends in a protocol's own extension names that protocol: for one this game cannot
@@ -293,6 +303,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .map_textures = parts::map_textures,
                            .open_model = parts::open_model,
                            .open_sound = open_q3_sound,
+                           .sound_file = q3_sound_file,
                            .pictures = console_pictures,
                            .find_config = parts::find_config,
                            .open_locations = parts::open_locations,

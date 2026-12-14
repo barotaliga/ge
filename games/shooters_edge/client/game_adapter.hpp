@@ -32,6 +32,7 @@
 //   window draws (kits/morph's `Model`, a sprite, a brush item), with a picture with alpha for
 //   each skin the files hold one for (`progs/player.mdl_0.png`, or `.tga`); an `.iqm` baked.
 // - **open_sound**: a sound the server or a demo names read to samples (`sound/*.wav`).
+// - **sound_file**: the file a sound's name is read from, when the game reads another.
 // - **pictures**: the HUD's and the menus' pictures (client/classic_pictures.hpp), each from a PNG
 //   or TGA of its name where the files hold one (`gfx/sbar.png`; alpha kept, its size a whole
 //   multiple), else classic-enhance's upscaled copy when asked, else the pack's lump.
@@ -144,6 +145,11 @@ struct GameAdapter {
   // The sound `name` (as the server or a demo names it) read; false as open_model is.
   bool (*open_sound)(const GameAdapter& self, const SearchPath& files, const std::string& name,
                      ge::audio::Pcm& out, std::string& error) = nullptr;
+  // The file under the sounds' folder that the sound `name` is read from, where the game reads
+  // another than the name says (a figure's step by its kind, a voice another figure lends):
+  // what classic enhance's cache is asked for under s_upscale. None: the name itself.
+  std::string (*sound_file)(const GameAdapter& self, const SearchPath& files,
+                            const std::string& name) = nullptr;
   // The HUD's and the menus' pictures the files hold, each from a picture file of its name when
   // there is one, else classic-enhance's upscaled copy when `enhance` (the packs' cache under
   // `cache_root`, empty: its own folder), else the game's own.
