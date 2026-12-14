@@ -48,7 +48,10 @@ Glow flash_glow(const FlashIn& in) {
     return g;
   }
   g.disc = true;
-  g.radius_units = r;
+  // The classic's disc is a cone: its rim round the light, its middle pulled toward the eye. A
+  // flat disc at the middle covers the same on the screen when its rim is shrunk by the middle's
+  // distance against the light's.
+  g.radius_units = r * (dist - r) / dist;
   for (int a = 0; a < 3; a++) g.centre[a] = in.light[a] + to_eye[a] / dist * r;
   const double* c = in.game == FlashGame::quake ? kQuakeGlow : world_glow(in.colour);
   for (int a = 0; a < 3; a++) g.colour[a] = c[a];

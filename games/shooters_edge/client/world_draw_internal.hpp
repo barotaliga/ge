@@ -52,6 +52,7 @@
 #include "render/ui_pass.hpp"
 #include "render/viewmodel.hpp"
 #include "render/xray.hpp"
+#include "shooters_edge/app/classic_particles.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -184,6 +185,13 @@ struct WorldDraw {
   std::vector<gr::BeamDraw> beam_draws;
   // This frame's births, blasts and flames with the room's light on their smoke (light_at).
   std::vector<gr::Particle> lit_births;
+  // Quake's classic look: the effects' specks stepped by the classic rules (app/classic_particles),
+  // in the pack's palette.
+  shooters_edge::effects::ClassicParticles classic_specks;
+  std::vector<uint8_t> speck_palette;
+  // The same raised to the 3D-card renderer's gamma (the content row's gl_gamma), made once.
+  double speck_gamma = 0;
+  std::vector<uint8_t> speck_gl_palette;
   std::vector<gr::Blast> lit_puffs;
   std::vector<gr::MuzzleFire> lit_flames;
   WorldModels models;
@@ -216,6 +224,9 @@ struct WorldDraw {
   int warm_cubes = -1;  // a warm-up frame's cube budget (warm_world); -1: a frame shown
   wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
   std::span<const ge::viewmodel::HeldModel> weapons;
+  // The held weapons with their skins raised to the 3D-card renderer's gamma (the classic look
+  // under vid_ref gl), `weapons` then pointing here.
+  std::vector<ge::viewmodel::HeldModel> gl_weapons;
   std::string build_error;
 };
 
@@ -228,7 +239,8 @@ struct WorldRead {
   bool dark = false;
   double top_y = 0;
   std::vector<uint8_t> grade_palette;
-  std::vector<float> classic_grade;  // the classic look's grade to the palette (look.hpp)
+  std::vector<float> classic_grade;    // the classic look's grade to the palette (look.hpp)
+  std::vector<uint8_t> speck_palette;  // the pack's, for the classic specks (WorldDraw's)
   ge::brush::LightProbe probe;
   ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)

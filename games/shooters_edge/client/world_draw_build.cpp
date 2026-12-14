@@ -114,6 +114,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
                                  wgpu::BufferUsage::Uniform);
     f.layout = gr::frame_layout(d);
     f.classic_grade = std::move(read.classic_grade);
+    f.speck_palette = std::move(read.speck_palette);
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
     if (f.pictured) return;  // the materials' picture: none of the modern frame's passes
@@ -324,6 +325,26 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->top_y = read->top_y;
   f->format = format;
   f->weapons = weapons;
+  // The classic look under vid_ref gl: the held weapons' skins raised to the 3D-card renderer's
+  // gamma, as the world's textures and its models' skins are (world_draw_read.cpp).
+  {
+    const ge::classic::content::Profile* light = f->scene.map.family == ge::brush::Family::v38
+                                                     ? ge::classic::content::find_profile("q2")
+                                                     : &ge::classic::content::q1_profile();
+    const double g = light != nullptr ? light->gl_gamma : 1;
+    if (look::look_of(picture) == look::Look::classic && !picture.software() && g > 0 && g != 1 &&
+        !weapons.empty()) {
+      f->gl_weapons.assign(weapons.begin(), weapons.end());
+      for (ge::viewmodel::HeldModel& w : f->gl_weapons) {
+        std::vector<uint8_t>& px = w.skin.image.rgba;
+        for (size_t i = 0; i < px.size(); ++i)
+          if (i % 4 != 3)
+            px[i] = static_cast<uint8_t>(
+                std::clamp(std::floor(std::pow((px[i] + 1) / 256.0, g) * 255.0 + 0.5), 0.0, 255.0));
+      }
+      f->weapons = f->gl_weapons;
+    }
+  }
   f->pictured = read->materials && look::look_of(read->picture) == look::Look::classic;
   f->pending = std::move(read);
   build_step(d, *f);
@@ -444,6 +465,8 @@ bool world_stale(const WorldDraw& f) {
   const look::Picture& a = f.made;
   const look::Picture& b = *f.picture;
   return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
+         // The classic look's skins and sprites are read in the 3D-card palette under vid_ref gl.
+         (look::look_of(b) == look::Look::classic && a.software() != b.software()) ||
          a.ce.rebake != b.ce.rebake || a.load_lit != b.load_lit || a.ce.bloom != b.ce.bloom ||
          a.bloom != b.bloom || a.far_land != b.far_land ||
          // A 46 map's flames are paced when its materials are read (r_fire_speed).

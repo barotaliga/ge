@@ -523,6 +523,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       o.painted_gain *= light->light_step / static_cast<double>(ba::Options{}.software_step);
       o.wave_clock = f.wave_clock;
       o.gl_gamma = light->gl_gamma;  // the 3D-card renderer's look (vid_ref gl)
+      if (f.speck_gamma != light->gl_gamma) f.speck_gl_palette.clear();
+      f.speck_gamma = light->gl_gamma;  // its specks' palette too
       o.gl_light_gain = light->gl_light_gain;
       o.gl_light_cap = light->gl_light_cap;
       o.gl_intensity = light->gl_intensity;
@@ -744,6 +746,28 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // The smoke lit as the room round it is: a puff (a particle that spreads) shines the light
     // where it was born, the blasts' and the flames' smoke the light where they are.
     f.lit_births.assign(fx.births.begin(), fx.births.end());
+    // Quake's classic look (not a 46 map's, not Quake II's): the effects' specks stepped by the
+    // classic rules, each frame's handed to the pool as opaque squares that live that frame alone
+    // (app/classic_particles.hpp); every other look flies them as thrown.
+    const bool quake_specks = lk == look::Look::classic && !f.materials &&
+                              f.picture->q2fx.part_shape < 0 && f.speck_palette.size() >= 768;
+    if (quake_specks) {
+      // Under vid_ref gl in the palette the 3D-card renderer uploaded (raised to its gamma).
+      const bool gl = !f.picture->software() && f.speck_gamma > 0;
+      if (gl && f.speck_gl_palette.empty()) {
+        f.speck_gl_palette.resize(f.speck_palette.size());
+        for (size_t i = 0; i < f.speck_palette.size(); ++i)
+          f.speck_gl_palette[i] = static_cast<uint8_t>(std::clamp(
+              std::floor(std::pow((f.speck_palette[i] + 1) / 256.0, f.speck_gamma) * 255.0 + 0.5),
+              0.0, 255.0));
+      }
+      effects::take_classic(f.classic_specks, f.lit_births);
+      effects::step_classic(f.classic_specks, dt, gl ? f.speck_gl_palette : f.speck_palette,
+                            f.lit_births);
+    } else {
+      f.classic_specks.live.clear();
+      for (gr::Particle& q : f.lit_births) effects::unmark_classic(q);
+    }
     f.lit_births.insert(f.lit_births.end(), f.burning.births.begin(), f.burning.births.end());
     // r_particles_scale: the specks (not the smoke's puffs, which grow) as large as the player
     // asks.
@@ -771,10 +795,16 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
         const double scale =
             !classic_specks ? ge::classic::q2_speck_scale(f.picture->q2fx, units)
             : soft          ? ge::classic::classic_speck_scale(true, units, f.w, focal_px)
-                   : ge::classic::classic_speck_scale(false, units, f.w, focal_px) * gl_share;
+            : quake_specks
+                ? ge::classic::quake_gl_dot_scale(units)
+                : ge::classic::classic_speck_scale(false, units, f.w, focal_px) * gl_share;
         q.size *= static_cast<float>(scale);
       }
     }
+    // Quake's specks opaque: the pool's square and sharp dot are drawn at 60 % of a speck.
+    if (quake_specks)
+      for (gr::Particle& q : f.lit_births)
+        if (q.grow <= 0) q.opacity = std::min(q.opacity, 1.0f) * effects::kClassicSquareOpacity;
     for (gr::Particle& q : f.lit_births) {
       if (q.grow <= 0 || q.kelvin != 0) continue;
       const double at[3] = {q.p[0], q.p[1], q.p[2]};
@@ -798,8 +828,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     }
     f.particles.settings.glow = static_cast<float>(look::effects_glow(lk, *f.picture));
     // Quake II's gl_partshape and gl_partstyle (-1 and 0 in another game: the engine's own).
+    // Quake's classic look: the software renderer's square, the 3D card's round dot.
     f.particles.settings.shape =
-        f.picture->q2fx.part_shape < 0
+        quake_specks
+            ? (f.picture->software() ? gr::ParticleShape::square : gr::ParticleShape::sharp_dot)
+        : f.picture->q2fx.part_shape < 0
             ? gr::ParticleShape::capsule
             : static_cast<gr::ParticleShape>(f.picture->q2fx.part_shape + 1);
     f.particles.settings.additive = f.picture->q2fx.additive_parts;

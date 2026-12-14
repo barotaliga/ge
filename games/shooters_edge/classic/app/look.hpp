@@ -243,7 +243,8 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_scale: the size the 3D picture is drawn at against the window's: 1, 0.5 or 0.25 (any other
   // value is taken to the nearest of them, render_step); under 1 it is drawn smaller and
   // upscaled to the window (the HUD stays sharp). Whole ratios only, so every drawn pixel covers
-  // whole window pixels (2x2 or 4x4). Either look.
+  // whole window pixels (2x2 or 4x4). Either look, but the classic look under vid_ref gl is always
+  // drawn at the window's size, as the 3D-card renderers drew it.
   double render_scale = 1;
   // r_scale_smooth: under r_scale 1, 0 shows each drawn pixel as a crisp square of the window's
   // (the default); 1 smooths the picture over time (TAA-U) and sharpens it (r_scale_sharpen); 2

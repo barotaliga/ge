@@ -53,6 +53,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/labs/staged.hpp"
+#include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/messages.hpp"
@@ -217,8 +218,16 @@ void run(gl::Lab& lab) {
   const char* kLooks[2] = {lab.arg("before").empty() ? "classic" : "before", "enhanced"};
   shooters_edge::look::Picture looks[2];
   ge::console::Console con[2];
-  for (int k = 0; k < 2; ++k) shooters_edge::look::add_picture_cvars(con[k], looks[k]);
-  con[0].execute(lab.arg("before").empty() ? "vid_classic 1" : lab.arg("before"));
+  for (int k = 0; k < 2; ++k) {
+    shooters_edge::look::add_picture_cvars(con[k], looks[k]);
+    shooters_edge::menu::add_quality(con[k]);  // the quality table, as the window holds it
+  }
+  // The classic side is the game as first made: r_quality 0, which sets vid_classic 1 and holds
+  // every quality row at its first level (the pack's own textures, the software renderer's light).
+  // vid_classic 1 alone keeps the cache's enhanced textures, and with them the 3D card's light.
+  con[0].execute(lab.arg("before").empty() ? "r_quality 0" : lab.arg("before"));
+  // gl_flashblend is the game's own setting (q1_cvars.cpp), not the picture's: set here.
+  looks[0].flash_blend = lab.arg("flash-blend") == "1";
   con[1].execute(lab.arg("cvars"));
   con[1].execute(lab.cvars());
   cl::WorldDrawPtr world[2];
@@ -227,7 +236,10 @@ void run(gl::Lab& lab) {
     for (int k = 0; k < 2; ++k) {
       world[k] =
           cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm,
-                                looks[k], weapons, error, {l.server->models, {}, {}});
+                                looks[k], weapons, error, {l.server->models, {}, {}},
+                                // A game folder: its own world (the software look's palette and
+                                // colourmap, the classic light), as the game's window draws it.
+                                folder.empty() ? cl::home_adapter() : cl::qw_adapter());
       if (!world[k]) {
         lab.fail(error, "Read the gpu: lines above. Skill: render.");
         return;
@@ -300,6 +312,7 @@ void run(gl::Lab& lab) {
     turn_yaw = static_cast<float>(sweep_deg * (0.5 - u));
     turn_pitch = static_cast<float>(0.12 * sweep_deg * ge::core::libm::sin(ge::core::kPi * u));
   };
+  const bool god = lab.arg("god") == "1";
   // Every weapon and its ammunition (rules/common_decl.hpp's W_ bits and the ammo fields).
   const auto arm = [&] {
     cl::set_field_named(l, 1, "items", 1 + 2 + 4 + 8 + 16 + 32 + 64 + 4096);
@@ -307,6 +320,9 @@ void run(gl::Lab& lab) {
     cl::set_field_named(l, 1, "ammo_nails", 200);
     cl::set_field_named(l, 1, "ammo_rockets", 100);
     cl::set_field_named(l, 1, "ammo_cells", 200);
+    // --god: the player takes no harm (and so no hit's flash on the screen), as the classic
+    // game's god mode leaves him.
+    if (god) cl::set_field_named(l, 1, "takedamage", 0);
   };
   // One server frame with `cmd`, its effects in both looks, each drawn so the particles fly.
   // The target: the bot stood where `target_at` says (between the player and the wall), facing
@@ -752,6 +768,10 @@ const gl::LabSpec kSpec{
      {"before", "", "the left side's cvars in the modern look instead of the classic look"},
      {"mod-effects", "0",
       "1: after the weapons, a mod's own effects (pointparticles, trailparticles) by its book"},
+     {"god", "0", "1: the player takes no harm from his own blasts (no hit's flash on the screen)"},
+     {"flash-blend", "0",
+      "1: the left side's moment's lights drawn as glowing discs (gl_flashblend 1), not lighting "
+      "the walls"},
      {"hand-lerp", "1",
       "0: the held weapon's frames shown as stepped, each held (r_lerpmodels 0); 1: blended"},
      {"draw-all", "1",
