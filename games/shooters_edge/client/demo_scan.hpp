@@ -35,30 +35,17 @@
 
 namespace shooters_edge::client {
 
-struct DemoKill {
-  double t = 0;     // the death, timeline s
-  int killer = -1;  // the killer's slot (-1: the world's or his own)
-  int victim = 0;
+// A kill as the scan found it (ge::shooter::MatchKill: the places, the flight, the air, the
+// stack), in the game's own words.
+struct DemoKill : ge::shooter::MatchKill {
   hud::Weapon weapon = hud::Weapon::melee;  // the killer's weapon in hand
-  float distance = 0;                       // killer to victim, units
-  float rocket_flight = 0;                  // the rocket's flight, units (0: none matched)
-  ge::shooter::Vec3f killer_at, victim_at;  // where they stood (the victim the frame before)
-  bool shot = false;                        // a rocket or grenade was matched to the kill
-  ge::shooter::Vec3f shot_from, shot_to;    // where it was first seen and where it went
-  bool airborne = false;
-  bool gib = false;
-  bool telefrag = false;  // the killer teleported onto him
   // The game's own word for it where it tells each death (DemoNotice::what); "" where the scan
   // found the kill itself. With one, a `killer` equal to the victim is his own doing.
   const char* told = "";
-  int stack = 0;         // the victim's health + armour at their most (0: unknown)
-  double stack_s = 0;    // how long before the death the stack was at its most, s
-  int stack_armour = 0;  // the armour part of it
   // The victim's weapon in hand while last alive, and whether he owned the rocket launcher (the
   // hide: an owner killed with another weapon in hand drops no launcher; melee: unknown).
   hud::Weapon victim_weapon = hud::Weapon::melee;
   bool victim_launcher = false;
-  int victim_rockets = 0;  // his rockets while last alive (none: the launcher could not be held)
 };
 
 struct DemoScan {
