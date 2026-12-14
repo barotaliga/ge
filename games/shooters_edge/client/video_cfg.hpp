@@ -1,6 +1,6 @@
 // VIDEO.CFG IN THIS GAME: the engine's (`capture/video_cfg.hpp`: the demovideo_ cvars, the
 // defaults and the order video.cfg is read in) with this game's look as the defaults put it back:
-// `r_look modern`, the look's other `r_` cvars and every classic-enhance switch and its levels, the
+// `vid_classic 0`, the look's other `r_` cvars and every classic-enhance switch and its levels, the
 // newer look whatever config.cfg chose for play. video.cfg is looked for in the game folder
 // (the install's `-game` folder), then the current folder; `-demovideo` (demo_video.hpp) applies
 // it, and its flags (`--resolution`, `--fps`, `--codec`) win over the cvars.
@@ -29,7 +29,7 @@ using ge::capture::VideoSettings;
 
 // The look's cvars besides the classic-enhance switches that video.cfg's defaults put back
 // (app/look.hpp): the switches' levels and amounts among them.
-inline constexpr std::string_view kVideoLookCvars[] = {"r_look",           "r_fx_lights",
+inline constexpr std::string_view kVideoLookCvars[] = {"vid_classic",      "r_fx_lights",
                                                        "r_fx_glow",        "r_bloom_strength",
                                                        "r_glow_strength",  "r_lava_glow",
                                                        "r_slime_glow",     "r_lava_bright",

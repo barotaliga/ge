@@ -199,7 +199,7 @@ void real(gl::Lab& lab, const std::string& folder) {
   const std::vector<std::string> names = {"", "maps/" + map_name + ".bsp", "progs/player.mdl"};
   const cl::ModelLoad load{names, {}, kList};
   shooters_edge::look::Picture look;
-  look.look = lab.arg("look").empty() ? "classic" : lab.arg("look");
+  look.classic = lab.arg("look").empty() || lab.arg("look") == "classic";
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
                             error, load, cl::qw_adapter());
@@ -242,8 +242,8 @@ void real(gl::Lab& lab, const std::string& folder) {
     look.draw_vweps = on;
     pics.push_back(draw(s, row, eye, mid, 64));
   }
-  const std::vector<std::pair<std::string, std::string>> params = {{"map", map_name},
-                                                                   {"look", look.look}};
+  const std::vector<std::pair<std::string, std::string>> params = {
+      {"map", map_name}, {"look", look.classic ? "classic" : "modern"}};
   lab.shot({"row-plain", "R_DRAWVWEPS 0: EVERY FIGURE ITS OWN GUN",
             "Eight players on " + map_name +
                 ", left to right holding the axe, shotgun, super shotgun, nailgun, super "

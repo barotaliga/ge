@@ -203,7 +203,7 @@ void run(gl::Lab& lab) {
   ge::gpu::Target out = ge::gpu::create_target(*device, "se-see-through.final", w, h);
   for (const char* look_name : kLooks) {
     shooters_edge::look::Picture look;
-    look.look = look_name;
+    look.classic = std::string_view(look_name) == "classic";
     cl::WorldDrawPtr frame = cl::create_world_draw(
         *device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {}, error, load);
     if (!frame) {

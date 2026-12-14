@@ -14,6 +14,7 @@
 #include "console/preset.hpp"
 #include "hud/crosshair.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
@@ -84,7 +85,7 @@ TEST(each_level_differs_from_its_neighbours_and_zero_is_classic) {
                               std::to_string(level - 1) + " again");
   }
   CHECK(std::string(t.rows[0].cvar) == "vid_classic" && gc::preset_value(t.rows[0], 0) == "1");
-  CHECK(std::string(t.rows[1].cvar) == "r_look" && gc::preset_value(t.rows[1], 0) == "classic");
+  for (const gc::PresetRow& r : t.rows) CHECK(std::string(r.cvar) != "r_look");  // vid_classic's
 }
 
 TEST(a_level_writes_the_settings_and_they_stay_the_players) {
@@ -93,20 +94,29 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   CHECK(w.picture.render_scale == 1 && !w.picture.ce.shadows && !w.picture.ce.water);
   CHECK(gc::preset_level(w.con.cvars(), sm::quality_table()) == 5);
   w.con.execute("r_quality 0");
-  CHECK(w.picture.look == "classic" && !w.picture.ce.textures);
-  // vid_classic 1 (level 0's) holds the later settings off: a change is refused and says why.
+  CHECK(w.picture.classic && !w.picture.ce.textures);
+  // vid_classic 1 (level 0's) holds the later settings off: a change is refused and says why and
+  // how to turn classic mode off; a modern setting outside the table, marked where it is
+  // registered (`classic_mode`), the same.
   w.con.execute("r_textures_upscale 1");
   CHECK(!w.picture.ce.textures);
   CHECK_MSG(w.con.output().back() ==
-                "r_textures_upscale stays as the game was first made while vid_classic is 1. Set "
-                "vid_classic 0 to change it.",
+                "Classic mode (vid_classic 1) has disabled r_textures_upscale. Type vid_classic 0 "
+                "to turn classic mode off.",
             w.con.output().back());
+  w.con.execute("r_raytrace 2");
+  CHECK(w.picture.raytrace == 0);
+  CHECK_MSG(w.con.output().back() == ge::classic::classic_mode_refusal("r_raytrace"),
+            w.con.output().back());
+  w.con.execute("r_bloom_strength 0.5");  // a strength: held at its default
+  CHECK(w.con.cvars().find("r_bloom_strength")->is_default());
   // The crosshair's colour and see-through stay the game's own too, then come back as set.
   w.con.execute("crosshair_alpha 0.5");
   w.con.execute("crosshair_color 79");
   CHECK(w.crosshair.alpha == 1 && w.crosshair.colour.empty());
   w.con.execute("vid_classic 0");
   CHECK(w.crosshair.alpha == 0.5 && w.crosshair.colour == "79");
+  CHECK(w.picture.raytrace == 2 && !w.picture.classic);  // the player's own, back
   w.con.execute("r_textures_upscale 1");  // the player's own change holds: no override
   CHECK(w.picture.ce.textures);
   const size_t before = w.con.output().size();

@@ -299,7 +299,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
 - **The console** (the key under ESCAPE): `map <name>` changes the map, `sv <line>` runs a line on
   the server's console (`sv timelimit 10`, `sv fraglimit 20`, `sv sv_gravity 600`),
   `sensitivity <degrees a mouse count>` (0.066 by default), `m_invert 1` (both cvars, saved
-  with the player's settings), `menu_look auto|classic|modern`, `togglemenu`, `r_look classic`
+  with the player's settings), `menu_look auto|classic|modern`, `togglemenu`, `vid_classic 1`
   (the pack's own picture; `modern`, the default, is our sky, filtered textures, real-time
   lights, water, lava, slime, torch flames and weather) with the picture's other cvars
   (`r_fx_lights`, `r_fx_glow`, `r_bloom_strength`, `r_lava_glow`, `r_slime_glow`; the bloom's from the next
@@ -438,7 +438,7 @@ the report and exits non-zero if the demo stopped early), plays a recorded game 
 machine draws it**: every frame drawn, one in 33 ms shown and the rest drawn offscreen (a
 window's present waits for the display on some platforms whatever its mode: on macOS a window's
 image comes back once a refresh), no frame cap, one demo frame a drawn frame whatever
-the demo's own clock says, at the window's settings (its size, `r_look` and the picture cvars, `hud_style`). The
+the demo's own clock says, at the window's settings (its size, `vid_classic` and the picture cvars, `hud_style`). The
 listen server waits meanwhile; ESCAPE stops the run early. At the end the console and the
 terminal print the frames timed and their seconds, the **average** frame rate, the **max** and
 **min** (one over the shortest and longest frame), the **1% low** and **0.1% low** (the slowest
@@ -456,7 +456,7 @@ a word:
 ```sh
 build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic -timedemo demo1
 build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic +vid_display 2 \
-    +vid_fullscreen 1 +r_look modern -timedemo demo1
+    +vid_fullscreen 1 +vid_classic 0 -timedemo demo1
 build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2560x1600 \
     -timedemo ~/Downloads/match.dem
 ```
@@ -693,7 +693,7 @@ a frame of each other however slowly the machine draws. The file is written by `
 `--codec=none` uncompressed); `--codec` auto, h264, hevc or av1; `--resolution` the picture,
 as `WxH` (each side 16 to 8192, an odd side rounded down to even) or a name: `480p`, `720p`,
 `1080p` (video.cfg's default, below), `1440p`, `4k` (`--size` is the same flag);
-`--seconds` the most video. The `+` lines run first, so `+r_look classic` and `+demo_track 2`
+`--seconds` the most video. The `+` lines run first, so `+vid_classic 1` and `+demo_track 2`
 shape it.
 
 **The words and the HUD.** The picture's upper left says what the video shows
@@ -716,7 +716,7 @@ and centre message.
 
 **video.cfg.** A video is drawn in the newer look whatever the player plays with
 (`client/video_cfg.hpp`). After the usual startup (`default.cfg`, `config.cfg`, `autoexec.cfg`,
-the `+` lines), `-demovideo` resets `r_look` (modern), the look's other `r_` cvars and every
+the `+` lines), `-demovideo` resets `vid_classic` (the modern look), the look's other `r_` cvars and every
 classic-enhance switch to the engine's defaults, then reads the player's own `video.cfg` from the game
 folder (`<basedir>/<game>/video.cfg`), or else the current folder, then runs the `+` lines again,
 and the flags `--resolution`, `--fps` and `--codec` win over the cvars a video.cfg sets:
@@ -821,7 +821,7 @@ server's frames go on under it). Its pages are Quake's:
 | SETUP | NAME, SHIRT COLOUR (`topcolor`), PANTS COLOUR (`bottomcolor`): the player's user info, sent to the server as it changes |
 | OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, SCREENSHOTS, CLASSIC REMIX, RULESET, SERVER SETTINGS |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
-| VIDEO | QUALITY (`r_quality`, 0 to 10; only when classic enhance is built in), WORLD LOOK (`r_look`), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON |
+| VIDEO | QUALITY (`r_quality`, 0 to 10; only when classic enhance is built in), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON |
 | HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, CENTRED, SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`r_muzzleflash_smoke`), SPENT SHELLS (`r_shells`) |
 | HELP | no row: the free episode's end shows it (in the classic look, the pack's help pages) |
 | QUIT | YES (`quit`), NO |
@@ -1901,7 +1901,7 @@ every pass, and judged by captioned screenshots:
   base game's own cache until the pack's is made (M63b);
   `make lab LAB=se-client ARGS="--game=<folder> --map=<name>"` draws a pack's map in
   both looks, for private pictures only. The `se-world` lab pictures every named view in both. The player sets the picture with
-  cvars: `r_look` (classic or modern), and for the modern look `r_fx_lights` (the light the
+  cvars: `vid_classic` (classic mode: 1 the classic look, 0 the modern), and for the modern look `r_fx_lights` (the light the
   effects throw, default 0.2 of the classic's), `r_fx_glow` (a spark's glow, default 0.15) and
   `r_bloom_strength` (default 0.3), `r_lava_glow` (the lava's light on the walls round it, default 0.2)
   and `r_slime_glow` (the slime's faint green light, default 1), `r_lava_bright` (the lava's own glow, times its default) and

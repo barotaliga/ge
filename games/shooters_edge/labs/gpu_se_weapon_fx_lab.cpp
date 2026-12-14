@@ -218,7 +218,7 @@ void run(gl::Lab& lab) {
   shooters_edge::look::Picture looks[2];
   ge::console::Console con[2];
   for (int k = 0; k < 2; ++k) shooters_edge::look::add_picture_cvars(con[k], looks[k]);
-  con[0].execute(lab.arg("before").empty() ? "r_look classic" : lab.arg("before"));
+  con[0].execute(lab.arg("before").empty() ? "vid_classic 1" : lab.arg("before"));
   con[1].execute(lab.arg("cvars"));
   con[1].execute(lab.cvars());
   cl::WorldDrawPtr world[2];

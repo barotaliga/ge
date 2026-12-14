@@ -355,6 +355,37 @@ its draw list, and `air_ended` when its recording finishes.
 shuffles, links) on a fake node; `tests/tv_air_viewer_screen_test.cpp` the layout, keys, clicks and
 drawing. Each game's TV viewer moves onto it next.
 
+## Recordings from the web (M106h5d)
+
+The engine's half of a node that serves recordings it does not hold yet (`engine/tv/web_source.hpp`,
+`web_index.hpp`, `web_download.hpp`, `web_store.hpp`). A game hands it the endings its recordings
+use and, for each bundle kind it can open, a `BundleFormat` (how to find the directory, read it and
+take one member out); zip bundles are the engine's own.
+
+- **An address** (`read_web_source`) is one of three forms: `archive:<item>[/<folder>]` (or an
+  archive.org download link), `github:<owner>/<repo>[@<ref>][/<folder>]` (or a github.com tree
+  link), and `hub:<host>[:<port>]` (a site root, nothing after it). Each gives the files' base,
+  the listing's address and the page a person opens; anything else is refused.
+- **The listing** (`WebIndex::begin`, `WebIndex::step`) walks the item's metadata, the repository's tree
+  or the hub's pages (500 recordings to a page), keeps only what is under the folder, and notes
+  each recording and each bundle. Many small bundles are not opened one by one (`crowd`, `small`);
+  the rest have their directories read by byte ranges (`index_open_bundles`), and each member
+  that is a recording joins the list with the range it sits in. At most 100 000 recordings.
+- **A key** (`stable_id`) is the SHA-256 of the address and the path, so links survive a restart;
+  a hub's recordings carry their own hash, and the bytes fetched must match it.
+- **Playlists** (`playlists_from_index`): one for everything, then one per folder, long folders
+  cut into parts; ids are made unique against the node's.
+- **The store** (`WebStore::add_index`, `WebStore::serve`) puts those playlists on the node; a viewer's ask
+  for a recording not on disk starts a download (`WebDownload::begin` and `step`, four at once),
+  which fetches the range, takes the member out (`extract_recording`), checks the hash, writes it
+  to the cache folder and registers it, so later viewers and runs read the disk. A failed download
+  tells the waiting viewers it is missing.
+
+`tests/tv_web_source_test.cpp` reads the address forms and builds playlists;
+`tests/tv_web_index_test.cpp` reads each listing, a toy bundle kind, zip directories and ranges
+against a server on the loopback; `tests/tv_web_store_test.cpp` serves a listed recording to a
+viewer through the cache.
+
 ## The server as a source
 
 `engine/server/record.hpp`. Any game on the server core (`engine/server`) that fills

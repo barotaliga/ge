@@ -567,7 +567,7 @@ void run(gl::Lab& lab) {
     s.h = static_cast<uint32_t>(size[1]);
   }
   for (int v = 0; v < kLooks; ++v) {
-    s.looks[v].look = kLookNames[v];
+    s.looks[v].classic = std::string_view(kLookNames[v]) == "classic";
     if (v == 0)
       for (const ge::classic::SwitchSpec& sw : ge::classic::switches())
         s.looks[v].ce.*sw.field = false;

@@ -302,7 +302,7 @@ bool video(gl::Lab& lab, ge::gpu::Device* device, const cl::SearchPath& files,
   // The look: the video's default (modern, every classic-enhance switch on) or the classic.
   shooters_edge::look::Picture look;
   if (lab.arg("look") == "classic") {  // the pack as it is: every enhancement off
-    look.look = "classic";
+    look.classic = true;
     for (const ge::classic::SwitchSpec& sw : ge::classic::switches()) look.ce.*sw.field = false;
   }
   // The runner's `--cvars` set the look as the console would ("r_muzzleflash 0", "r_particles

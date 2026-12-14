@@ -509,7 +509,7 @@ const gl::LabSpec kSpec{
          "so its body falls from there (over a pool: the splash a limp body makes)"},
         {"seconds", "2.5", "seconds read (and filmed) after the shot"},
         {"size", "480,300", "with --game: the film's width and height in pixels"},
-        {"cvars", "", "with --game: picture cvars (r_look ...)"},
+        {"cvars", "", "with --game: picture cvars (vid_classic ...)"},
     },
     "--seconds=1.5",
     run,
