@@ -372,6 +372,23 @@ bool open_logins(Listen& l, ge::server::ServerConfig& c, std::string& error) {
   return true;
 }
 
+void pick_port(Listen& l, std::string_view what) {
+  if (l.opt.port <= 0 || l.opt.transport != nullptr) return;
+  const int wanted = l.opt.port, port = free_port(wanted);
+  if (port == wanted) return;
+  if (port == 0) {
+    say(l, std::string(what) + ": ports " + std::to_string(wanted) + " to " +
+               std::to_string(wanted + kPortTries - 1) +
+               " are taken by other programs on this computer, so you play alone. Close them, or "
+               "set sv_port to a free one.");
+  } else {
+    say(l, std::string(what) + ": port " + std::to_string(wanted) +
+               " is taken by another program on this computer, so others join on port " +
+               std::to_string(port) + ".");
+  }
+  l.opt.port = port;
+}
+
 bool start_map(Listen& l, std::string& error) {
   close_match(l);
   if (l.opt.game == nullptr) {
@@ -418,6 +435,7 @@ bool start_map(Listen& l, std::string& error) {
   h->print = host_print;
   h->heard = host_heard;
   h->ctx = &l;
+  pick_port(l, "host");  // a port another program holds passed over, never a refusal to start
   ge::server::ServerConfig c;
   c.hostname = l.opt.hostname;
   c.map = l.map->name;

@@ -1,9 +1,11 @@
 // The host page's dedicated server (games/shooters_edge/client/host_dedicated.hpp): the ask the
 // page's rules make, a missing server program falling back to hosting in the window, a stand-in
-// program started, joined, found again by a second start and stopped, all in a player's words.
+// program started, joined, found again by a second start and stopped, all in a player's words;
+// a taken port passed over, and what the window started stopped when it switches games.
 //
 // ge:summary Tests the host page's dedicated server: the ask, the fallback, start, join and stop
-// ge:keywords test hostdedicated stopdedicated dedicated_ask host-page sesv stand-in
+// ge:keywords test hostdedicated stopdedicated dedicated_ask host-page sesv stand-in free_port
+// ge:keywords stop_window_servers game-switch port-taken
 // ge:skill net testing
 #include <filesystem>
 #include <fstream>
@@ -11,6 +13,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "net/transport.hpp"
 #include "server/process.hpp"
 #include "server/spawn.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
@@ -196,3 +199,80 @@ TEST(the_window_s_commands_follow_the_game_switched_to) {
   con.execute("hostspmap q3dm1");
   CHECK(printed(con, "server is not installed beside the game"));
 }
+
+// A port another program holds is passed over for the next free one, never a refusal.
+TEST(a_taken_port_is_passed_over_for_the_next_free_one) {
+  ge::net::Transport held;
+  int at = 0;
+  for (int p = 27947; p < 27990 && at == 0; p++)  // a port this test can hold
+    if (cl::free_port(p, "", 1) == p && cl::free_port(p + 1, "", 1) == p + 1 &&
+        ge::net::open_udp_transport(held, ge::net::ipv4(0, 0, 0, 0, static_cast<uint16_t>(p)),
+                                    nullptr))
+      at = p;
+  CHECK(at != 0);
+  CHECK_MSG(cl::free_port(at) == at + 1, std::to_string(cl::free_port(at)));
+  CHECK(cl::free_port(at, "", 1) == 0);  // no other port tried: none free
+  ge::net::close_transport(held);
+  CHECK(cl::free_port(at) == at);  // closed, it is free again
+}
+
+#ifndef _WIN32
+// The window's servers take the loaded game's own port, and switching games stops the one the
+// window started (stop_window_servers, as client/main_calls.cpp runs it), so the next game finds
+// its port free: Quake's server on 27500 is gone before Quake III Arena starts on 27960.
+TEST(switching_games_stops_the_server_the_window_started) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_host_switch";
+  ge::test::clear_dir(root);
+  fs::create_directories(root);
+  const fs::path program = root / "sesv";
+  std::ofstream(program) << "#!/bin/sh\necho \"serving $*\"\nexec sleep 600\n";
+  fs::permissions(program, fs::perms::owner_all);
+  const std::string install = root.string();
+  const shooters_edge::profiles::GameProfile* game = &shooters_edge::profiles::game_or_home("q1");
+  ge::console::Console con(false);
+  std::string joined;
+  con.add_command("connect", "connect",
+                  [&](ge::console::Console&, const ge::console::Args& a) { joined = a[1]; });
+  // The window's wiring (add_window_dedicated) with this test's stand-in program and folders.
+  cl::DedicatedHost h;
+  h.program = program.string();
+  h.root = install;
+  h.state = (root / "cli").string();
+  h.logs = (root / "logs").string();
+  h.game_port = [](std::string_view id) {  // a test's own ports, one per game
+    return id == "q1" ? 27951 : id == "q2" ? 27952 : 27953;
+  };
+  h.now = [&](cl::DedicatedHost& d) { d.game_id = std::string(game->id); };
+  cl::add_dedicated_commands(con, h);
+  con.execute("hostdedicated dm4");
+  CHECK_MSG(printed(con, "Started your server on port 27951"),
+            con.output().empty() ? "" : con.output().back());
+  CHECK(joined == "127.0.0.1:27951");
+  std::vector<ge::server::Hosted> found = ge::server::hosted_list(h.state);
+  CHECK(found.size() == 1 && ge::server::hosted_alive(found[0]));
+  // The game switched: what the window started is stopped, its record gone.
+  game = &shooters_edge::profiles::game_or_home("q2");
+  CHECK(cl::stop_window_servers());
+  CHECK(found.empty() || !ge::server::process_alive(found[0].pid));
+  CHECK(ge::server::hosted_list(h.state).empty());
+  CHECK(!cl::stop_window_servers());  // nothing left to stop
+  // The next game's server takes that game's own port.
+  con.execute("hostdedicated q2dm1");
+  CHECK_MSG(printed(con, "Started your server on port 27952"),
+            con.output().empty() ? "" : con.output().back());
+  CHECK(joined == "127.0.0.1:27952");
+  // A server the window did not start (the CLI's, another window's) is never its to stop.
+  found = ge::server::hosted_list(h.state);
+  CHECK(found.size() == 1);
+  CHECK(cl::stop_window_servers());
+  ge::server::Hosted other;
+  std::string why;
+  cl::DedicatedHost cli = h;
+  cli.port = 27954;
+  CHECK(ge::server::spawn_server(cl::dedicated_ask(cli, "dm6", {}), other, why));
+  CHECK(!cl::stop_window_servers());
+  CHECK(ge::server::hosted_alive(other));
+  CHECK(ge::server::stop_hosted(h.state, other, why));
+  ge::test::clear_dir(root);
+}
+#endif

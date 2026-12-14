@@ -1,7 +1,8 @@
 // The host page's dedicated server, defined (host_dedicated.hpp).
 //
 // ge:summary The host page's dedicated server, defined: the ask, start or join, stop
-// ge:keywords hostdedicated stopdedicated dedicated_ask add_dedicated_commands
+// ge:keywords hostdedicated stopdedicated dedicated_ask add_dedicated_commands free_port
+// ge:keywords stop_window_servers game-switch port-taken game_port
 // ge:skill net ui
 // ge:test tests/shooters_edge_host_dedicated_test.cpp
 #include "shooters_edge/client/host_dedicated.hpp"
@@ -11,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 
+#include "net/transport.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/host_local.hpp"
@@ -49,7 +51,65 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
   return ask;
 }
 
+int free_port(int first, const std::string& ip, int tries) {
+  ge::net::Address at = ge::net::ipv4(0, 0, 0, 0, 0);
+  if (!ip.empty() && !ge::net::parse_address(ip + ":0", at)) return 0;
+  for (int i = 0; i < tries; i++) {
+    const int port = first + i;
+    if (port < 1 || port > 65535) break;
+    at.port = static_cast<uint16_t>(port);
+    ge::net::Transport t;
+    if (!ge::net::open_udp_transport(t, at, nullptr)) continue;
+    ge::net::close_transport(t);
+    return port;
+  }
+  return 0;
+}
+
 namespace {
+
+// A server program this window started: its state folder and record, as started.
+struct Started {
+  std::string state;
+  gs::Hosted h;
+};
+
+std::vector<Started>& window_started() {
+  static std::vector<Started> all;
+  return all;
+}
+
+// Whether `s` still runs as started: its record names the same process, alive.
+bool still_ours(const Started& s) {
+  gs::Hosted now;
+  return gs::hosted_read(gs::hosted_path(s.state, s.h.port), now) && now.pid == s.h.pid &&
+         gs::hosted_alive(now);
+}
+
+// The server this window started for `state` that still runs (its record into `out`), else the
+// one on the game's port that the record says runs; false when neither does.
+bool running_one(const DedicatedHost& host, gs::Hosted& out) {
+  for (const Started& s : window_started())
+    if (s.state == host.state && still_ours(s) &&
+        gs::hosted_read(gs::hosted_path(s.state, s.h.port), out))
+      return true;
+  return gs::hosted_read(gs::hosted_path(host.state, host.port), out) && gs::hosted_alive(out);
+}
+
+// The port a new server takes: the game's, or the next free one, said when another; 0 (said)
+// when none of them is free.
+int port_for_new(ge::console::Console& c, int wanted, const std::string& ip) {
+  const int port = free_port(wanted, ip);
+  if (port == 0) {
+    c.print("Ports " + std::to_string(wanted) + " to " + std::to_string(wanted + kPortTries - 1) +
+            " are all taken by other programs on this computer, so the game cannot start. Close "
+            "them, or quit the other game holding them.");
+  } else if (port != wanted) {
+    c.print("Port " + std::to_string(wanted) + " is taken by another program on this computer, " +
+            "so your game uses port " + std::to_string(port) + ".");
+  }
+  return port;
+}
 
 bool same_folder(std::string_view a, std::string_view b) {
   return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
@@ -63,13 +123,15 @@ bool same_folder(std::string_view a, std::string_view b) {
 void add_window_dedicated(
     ge::console::Console& con, const std::string& prefs, const std::string* root,
     const profiles::GameProfile* const* game, const std::string* folder,
-    std::function<const ge::server::ServerGame*(std::string_view id)> own_server) {
+    std::function<const ge::server::ServerGame*(std::string_view id)> own_server,
+    std::function<int(std::string_view id)> game_port) {
   if (prefs.empty() || root == nullptr || game == nullptr) return;
   DedicatedHost host;
   host.program = gs::program_path(gs::self_dir(nullptr), "sesv");
   host.state = (std::filesystem::path(prefs) / "cli").string();
   host.logs = (std::filesystem::path(prefs) / "logs").string();
   host.own_server = std::move(own_server);
+  host.game_port = std::move(game_port);
   host.now = [root, game, folder](DedicatedHost& h) {
     h.root = *root;
     const profiles::GameProfile& loaded = *game != nullptr ? **game : profiles::q1_game();
@@ -88,10 +150,13 @@ void add_window_dedicated(
 
 namespace {
 
-// `host` with the window's game and install as they stand now (DedicatedHost::now).
+// `host` with the window's game and install as they stand now (DedicatedHost::now), its port the
+// game's own when none is set.
 DedicatedHost current(const DedicatedHost& host) {
   DedicatedHost h = host;
   if (h.now) h.now(h);
+  if (h.port <= 0 && h.game_port) h.port = h.game_port(h.game_id);
+  if (h.port <= 0) h.port = 27500;
   return h;
 }
 
@@ -108,7 +173,9 @@ void host_local_match(ge::console::Console& c, const DedicatedHost& host,
                       const std::vector<std::pair<std::string, std::string>>& rules,
                       std::string_view word) {
   LocalServer& local = local_server();
-  if (local_running(local) && word == "map") {
+  const bool single = word != "map";
+  // A match others join is never played on an arena's server, which listens to this computer alone.
+  if (local_running(local) && !single && !local.loopback) {
     for (const auto& [name, value] : rules) {
       std::string set_line = "set ";
       set_line.append(name).append(" \"").append(value).append("\"");
@@ -123,11 +190,20 @@ void host_local_match(ge::console::Console& c, const DedicatedHost& host,
   }
   DedicatedHost h = host;
   h.program.clear();
+  local_stop(local);  // its port free for the new one
+  // A single-player arena is the window's alone: its server listens on 127.0.0.1, nothing opened
+  // to the network.
+  const std::string ip = single ? "127.0.0.1" : "";
+  h.port = port_for_new(c, host.port, ip);
+  if (h.port == 0) return;
+  gs::SpawnAsk ask = dedicated_ask(h, map, rules);
+  if (single) ask.extra.insert(ask.extra.end(), {"+set", "net_ip", ip});
   std::string why;
-  if (!local_start(local, dedicated_ask(h, map, rules), game, why)) {
+  if (!local_start(local, ask, game, why)) {
     c.print("The game could not be started: " + why);
     return;
   }
+  local.loopback = single;
   c.insert("connect 127.0.0.1:" + std::to_string(local.port) + "\n");
 }
 
@@ -138,7 +214,6 @@ void host_local_match(ge::console::Console& c, const DedicatedHost& host,
 // The single-player word always starts a new one, the running one stopped first.
 void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::console::Args& a,
                 std::string_view word) {
-  const std::string here = "127.0.0.1:" + std::to_string(host.port);
   if (a.size() < 2 || a.size() % 2 != 0) {
     c.print("Name a map, then each rule and its value.");
     return;
@@ -151,8 +226,8 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     return;
   }
   gs::Hosted was;
-  bool alive =
-      gs::hosted_read(gs::hosted_path(host.state, host.port), was) && gs::hosted_alive(was);
+  bool alive = running_one(host, was);
+  const std::string there = "127.0.0.1:" + std::to_string(alive ? was.port : host.port);
   // A single-player arena is a new game on a fresh server, as the game's own `spmap` starts one:
   // the one running (another match, its bots, a program older than this window) is stopped and
   // the arena started in its place, so the window joins the arena and never the map before it.
@@ -171,24 +246,24 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
       for (const auto& [name, value] : rules) {
         std::string line = "set ";
         line.append(name).append(" \"").append(value).append("\"");
-        told = told && gs::hosted_command(host.state, host.port, line, why);
+        told = told && gs::hosted_command(host.state, was.port, line, why);
       }
       // The rules go on the map's line too: the server's console may hand the lines before it
       // to the match only on its next frame, after the map has started.
       std::string map_line = std::string(word) + " " + a[1];
       for (const auto& [name, value] : rules)
         map_line.append(" ").append(name).append(" \"").append(value).append("\"");
-      if (!told || !gs::hosted_command(host.state, host.port, map_line, why)) {
+      if (!told || !gs::hosted_command(host.state, was.port, map_line, why)) {
         c.print("Your server did not take the map: " + why + ".");
         return;
       }
-      c.print("Your server on port " + std::to_string(host.port) + " changes to " + a[1] + ".");
-      c.insert("connect " + here + "\n");
+      c.print("Your server on port " + std::to_string(was.port) + " changes to " + a[1] + ".");
+      c.insert("connect " + there + "\n");
       return;
     }
-    c.print("Your server is already running on port " + std::to_string(host.port) +
+    c.print("Your server is already running on port " + std::to_string(was.port) +
             ": joining it. Stop it from the host page to start another.");
-    c.insert("connect " + here + "\n");
+    c.insert("connect " + there + "\n");
     return;
   }
   if (!std::filesystem::exists(host.program) && (host.only || single)) {
@@ -204,15 +279,19 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     c.insert("map " + a[1] + "\n");
     return;
   }
+  DedicatedHost at = host;
+  at.port = port_for_new(c, host.port, "");
+  if (at.port == 0) return;
   gs::Hosted h;
   std::string why;
-  if (!gs::spawn_server(dedicated_ask(host, a[1], rules), h, why)) {
+  if (!gs::spawn_server(dedicated_ask(at, a[1], rules), h, why)) {
     c.print("The server could not be started: " + why + ".");
     return;
   }
-  c.print("Started your server on port " + std::to_string(host.port) +
-          ". It keeps running when you quit; friends join this machine on that port.");
-  c.insert("connect " + here + "\n");
+  window_started().push_back({host.state, h});
+  c.print("Started your server on port " + std::to_string(at.port) +
+          ". It stops when you quit or switch games; friends join this machine on that port.");
+  c.insert("connect 127.0.0.1:" + std::to_string(at.port) + "\n");
 }
 
 }  // namespace
@@ -222,6 +301,8 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
       "hostdedicated",
       "hostdedicated <map> [<setting> <value>]...: Starts this game's own server program on this "
       "machine with those settings, and joins it.",
+      // Held in a std::function: what it throws reaches its caller.
+      // NOLINTNEXTLINE(bugprone-exception-escape)
       [host](ge::console::Console& c, const ge::console::Args& a) {
         host_match(c, current(host), a, "map");
       });
@@ -229,6 +310,8 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
       "hostspmap",
       "hostspmap <map> [<setting> <value>]...: Starts a single-player arena on this game's own "
       "server on this machine, and joins it.",
+      // Held in a std::function: what it throws reaches its caller.
+      // NOLINTNEXTLINE(bugprone-exception-escape)
       [host](ge::console::Console& c, const ge::console::Args& a) {
         const DedicatedHost h = current(host);
         if (!h.only) {
@@ -239,41 +322,63 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
       });
   con.set_command_related("hostdedicated", "stopdedicated");
   con.set_command_related("hostspmap", "hostdedicated hostline");
-  con.add_command(
-      "stopdedicated", "stopdedicated: Stops the server this computer started from the host page.",
-      [host](ge::console::Console& c, const ge::console::Args&) {
-        if (LocalServer& local = local_server(); local_running(local)) {
-          local_stop(local);
-          c.print("Stopped your game's server.");
-          return;
-        }
-        gs::Hosted h;
-        if (!gs::hosted_read(gs::hosted_path(host.state, host.port), h) || !gs::hosted_alive(h)) {
-          c.print("No server you started is running.");
-          return;
-        }
-        std::string why;
-        if (!gs::stop_hosted(host.state, h, why)) {
-          c.print("The server did not stop: " + why + ".");
-          return;
-        }
-        c.print("Stopped your server on port " + std::to_string(host.port) + ".");
-      });
+  con.add_command("stopdedicated",
+                  "stopdedicated: Stops the server this computer started from the host page.",
+                  // Held in a std::function: what it throws reaches its caller.
+                  // NOLINTNEXTLINE(bugprone-exception-escape)
+                  [host](ge::console::Console& c, const ge::console::Args&) {
+                    if (LocalServer& local = local_server(); local_running(local)) {
+                      local_stop(local);
+                      c.print("Stopped your game's server.");
+                      return;
+                    }
+                    const DedicatedHost now = current(host);
+                    gs::Hosted h;
+                    if (!running_one(now, h)) {
+                      c.print("No server you started is running.");
+                      return;
+                    }
+                    std::string why;
+                    if (!gs::stop_hosted(now.state, h, why)) {
+                      c.print("The server did not stop: " + why + ".");
+                      return;
+                    }
+                    c.print("Stopped your server on port " + std::to_string(h.port) + ".");
+                  });
   con.set_command_related("stopdedicated", "hostdedicated");
   con.add_command("hostline",
                   "hostline <line>: Runs a line on the console of the server this computer "
                   "started (a single-player arena played again).",
+                  // Held in a std::function: what it throws reaches its caller.
+                  // NOLINTNEXTLINE(bugprone-exception-escape)
                   [host](ge::console::Console& c, const ge::console::Args& a) {
                     std::string why;
                     if (a.size() < 2) {
                       c.print("Say what your server should run.");
                     } else if (LocalServer& local = local_server(); local_running(local)) {
                       local.run.console(a.rest(0));
-                    } else if (!gs::hosted_command(host.state, host.port, a.rest(0), why)) {
+                    } else if (gs::Hosted h; !running_one(current(host), h)) {
+                      c.print("No server you started is running.");
+                    } else if (!gs::hosted_command(host.state, h.port, a.rest(0), why)) {
                       c.print("Your server did not take it: " + why + ".");
                     }
                   });
   con.set_command_related("hostline", "hostdedicated stopdedicated");
+}
+
+bool stop_window_servers() {
+  bool any = false;
+  if (LocalServer& local = local_server(); local_running(local)) {
+    local_stop(local);
+    any = true;
+  }
+  for (const Started& s : window_started()) {
+    if (!still_ours(s)) continue;
+    std::string why;  // a server that will not stop is left; the next start passes its port over
+    any = gs::stop_hosted(s.state, s.h, why) || any;
+  }
+  window_started().clear();
+  return any;
 }
 
 }  // namespace shooters_edge::client

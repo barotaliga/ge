@@ -208,7 +208,10 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   world.reset();
   world_current = false;
   cl::listen_stop(listen), menu_host.server = nullptr;  // its settings are gone with it
-  sn::remote_leave_game(remote, menu_host.game_open);   // its server plays the game left
+  // Every server this window started for the game left (its own in-process one, a dedicated
+  // program), so the next game finds its ports free.
+  if (cl::stop_window_servers()) console.print("Stopped the server you started for the last game.");
+  sn::remote_leave_game(remote, menu_host.game_open);  // its server plays the game left
   files = std::move(fresh);
   menu_sounds.forget();  // the new game's own clicks
   args.basedir = basedir;

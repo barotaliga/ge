@@ -173,7 +173,9 @@ needs all of it, and Shooter's Edge has its own copy of half of it today.
   the game's own code so a replay and a client's prediction agree to the bit.
 - **Both ways can start the other's work.** The game's HOST page either runs a listen `Server`
   or SPAWNS the dedicated binary as its own process (desktop only: the stores forbid it), hands
-  it a cfg, joins it, and can find and stop it again by its local address. The dedicated server
+  it a cfg, joins it, and can find and stop it again by its local address. What a window started
+  it stops when it switches games or quits, so the next game finds its port free; a port another
+  program holds is passed over for the next free one, never a refusal to start. The dedicated server
   in turn LAUNCHES matches: a map rotation, a mode, a mod, each switch re-reading the config
   layers below and restarting the match.
   Starting, finding and stopping are `engine/server/spawn.hpp`: the binary started detached with
