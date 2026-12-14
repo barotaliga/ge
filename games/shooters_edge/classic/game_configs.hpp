@@ -1,0 +1,68 @@
+// A CLASSIC GAME'S OWN CONFIG: settings that stand over the series' one config for one game.
+//
+// Every classic game reads the series' one config (what `cfg_save` and the automatic save write,
+// every game's) and then its own small file of the meanings only it has (the window's,
+// `<game folder>/settings/config.cfg`). A player who wants one game set apart (a mouse speed,
+// binds, a look kept for Quake III Arena alone) saves THE GAME'S OWN CONFIG over both:
+//
+// - **The file** (`game_config_name`): `config.<game>.cfg` beside the game's own file, `<game>`
+//   the loaded game's scope (cvar.hpp § SCOPES: its base folder, lowercased: `config.baseq3.cfg`).
+//   It holds everything the player changed from the defaults while that game was loaded (settings
+//   of every layer, binds, aliases): `cfg_save_game`. A NAMED game config (`cfg_save_game
+//   empezar`) is `<name>.cfg` in the same folder (".cfg" may be left off), written and read only
+//   when the player asks (`cfg_load_game empezar`, or the start hook `f_start`).
+// - **The order**: read after the series' config and the game's own file at the start and when
+//   the game is loaded in a running window, so it wins.
+// - **The automatic save** (menu closed, another game loaded, quit) keeps it: while the loaded game
+//   has one, what the player changes goes there and the series' config is left as it was, so the
+//   other games never see it (`save_game_config`). A named one is never written on its own.
+// - **Leaving the game** for another in a running window puts the settings and keys back to the
+//   defaults and reads the series' config again, so the next game starts from the series' values,
+//   never the last game's own (the host's `reload_global`).
+// - **Resets**: `cfg_reset_game` deletes the game's own config and reads the series' config again;
+//   with a name, deletes that named config. The engine's `cfg_reset` deletes the series' config
+//   (and the game's own file) and keeps the loaded game's config standing over the defaults;
+//   `cfg_reset all` deletes it too (it is a config layer: `register_game_config`).
+//
+// ge:summary A classic game's own config over the series' one: cfg_save_game, cfg_load_game, resets
+// ge:keywords game-config per-game-config override cfg_save_game cfg_load_game cfg_reset_game
+// ge:keywords game_config_name config-layer named-config series-config reload_global
+// ge:skill classic console
+// ge:test tests/classic_game_configs_test.cpp
+#pragma once
+
+#include <functional>
+#include <string>
+#include <string_view>
+
+#include "console/console.hpp"
+
+namespace ge::classic {
+
+// `config.<scope>.cfg` for the loaded game's scope (`config.game.cfg` with none).
+std::string game_config_name(const ge::console::Console& con);
+// Whether the loaded game has its own config in the console's first search directory.
+bool has_game_config(const ge::console::Console& con);
+// The loaded game's own config run to its end; false when it has none.
+bool run_game_config(ge::console::Console& con);
+// The automatic save's part: the player's changes written to the game's own config when the game
+// has one (nothing said); false when it has none (the series' config is then the one to write).
+bool save_game_config(ge::console::Console& con);
+// Every archived setting the player changed and every key back to the defaults (what the series'
+// config is read over again when the game's own config goes away or another game comes in).
+void put_back_defaults(ge::console::Console& con);
+// The loaded game's own config named among the config layers `cfg_reset all` deletes (once).
+void register_game_config(ge::console::Console& con);
+
+// What the commands need of the window.
+struct GameConfigHost {
+  // The settings as the series' config has them: `put_back_defaults`, then the series' config and
+  // the game's own file run again (the window's start order without the game's own config).
+  std::function<void(ge::console::Console&)> reload_global;
+};
+// `cfg_save_game`, `cfg_load_game` and `cfg_reset_game`, and `cfg_reset` wrapped so the loaded
+// game's own config stands again over the defaults after a reset that kept it. `host` outlives
+// `con`.
+void add_game_config_commands(ge::console::Console& con, const GameConfigHost& host);
+
+}  // namespace ge::classic
