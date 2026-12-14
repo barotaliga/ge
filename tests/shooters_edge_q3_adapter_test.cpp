@@ -96,6 +96,7 @@ TEST(a_step_is_opened_by_the_figures_kind_and_a_missing_voice_by_the_first_figur
   CHECK(frames("player/tankjr/taunt.wav") == -1);  // nobody has it
   // The same files named for the enhanced cache (s_upscale), which keeps them by the file.
   CHECK(a.sound_file != nullptr);
+  if (a.sound_file == nullptr) return;
   CHECK(a.sound_file(a, path, "player/tankjr/+step2.wav") == "player/footsteps/mech2.wav");
   CHECK(a.sound_file(a, path, "player/tankjr/jump1.wav") == "player/sarge/jump1.wav");
   CHECK(a.sound_file(a, path, "player/sarge/jump1.wav") == "player/sarge/jump1.wav");

@@ -32,7 +32,6 @@
 //   window draws (kits/morph's `Model`, a sprite, a brush item), with a picture with alpha for
 //   each skin the files hold one for (`progs/player.mdl_0.png`, or `.tga`); an `.iqm` baked.
 // - **open_sound**: a sound the server or a demo names read to samples (`sound/*.wav`).
-// - **sound_file**: the file a sound's name is read from, when the game reads another.
 // - **pictures**: the HUD's and the menus' pictures (client/classic_pictures.hpp), each from a PNG
 //   or TGA of its name where the files hold one (`gfx/sbar.png`; alpha kept, its size a whole
 //   multiple), else classic-enhance's upscaled copy when asked, else the pack's lump.
