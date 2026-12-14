@@ -742,6 +742,36 @@ is not counted; at the end the console says "<frames> frames, <seconds> seconds:
 (`engine/replay/timedemo.hpp`: `TimeDemo`, `timedemo_line`, `add_timedemo_cvar`). A game steps its
 own playback by a recorded frame while `TimeDemo::active()`.
 
+## Drawing between frames (M106h4d)
+
+A recording holds the world a few times a second; the picture is drawn many more times than that.
+`engine/replay` places the moving parts of the newest frame at the picture's own time, the same way
+for every game, and the game keeps only what its frames hold and how its own scene is drawn.
+
+- **The frames held** (`blend_frames.hpp`): `BlendFrame` is one frame as a game reads it (the time,
+  the level, the followed body, the view, the players, the things, and a pointer to the game's own
+  scene). `FrameRing` keeps the frame before, the older, the newer and one peeked ahead, and says
+  which pairs meet: the same level, time moving forward, no cut between, and a span of at most a
+  quarter second (`kLongestSpan`).
+- **The same body** (`carries_player`, `carries_thing`): a player is drawn between two frames only
+  when both have it, it moved under 150 units, and it neither got up from a corpse nor burst into
+  gibs; a thing when both have it with the same model and it moved under 200 units.
+- **The clocks**: `EvenTime` evens a client recording's coarse stamps into a steady time and
+  starts again after a stall or a jump. `settle_player_offsets` gives each player an own time offset
+  of at most 16 ms from its speed and its move, so a player whose packets came late or early is
+  not drawn jerking.
+- **Strides** (`ThingStrides`): a body that moves in steps, such as a monster walking, glides
+  across the whole gap between two of its steps instead of a single frame span.
+- **The curve** (`blend_curve.hpp`): angles take the short way round (`turn_between`); with the
+  curve on, values ride a cubic through the frames either side, its slope at each frame held to
+  three times the slower side and zero where the move stops or turns back (`knot_pace`).
+- **The picture** (`blend_picture.hpp`): `picture_at` copies the newest frame and places its
+  players, things, view and the game's scene at the picture's time, by `BlendSettings` (the curve,
+  strides, one player's own recording) and two hooks for the game's own scene. It never writes the
+  frames it reads, and `BlendCounts` says how far it went and what it had to snap.
+
+Each game's recordings switch onto it next.
+
 ## Spectating by inputs (M23f)
 
 The deterministic engine has a far cheaper broadcast than video: stream the INPUTS. A player's
