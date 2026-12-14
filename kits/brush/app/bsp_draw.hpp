@@ -624,12 +624,15 @@ struct BspDraw {
   // end) and a word a vertex (`soft_mips`, read by the vertex stage): this frame's level in the
   // low two bits, the face's number (from 1) above.
   std::vector<std::array<uint32_t, 3>> soft_faces;  // first, end, the map's surface
-  // A face's brush model (its row in mover_rows; 0 the world's, which never moves) and, for the
-  // world's faces, the sphere round its vertices (centre, radius): a frame skips a face whose
-  // sphere lies wholly outside a side of the view without clipping it (made beside mover_rows).
+  // A face's brush model (its row in mover_rows; 0 the world's, which never moves), the sphere
+  // round its vertices at the map's place (centre, radius): a frame skips a face whose sphere lies
+  // wholly outside a side of the view without clipping it, and the step its texture's axes make
+  // (1 to 4, from Surface::axes; kept beside the sphere so a frame reads no surface) (made beside
+  // mover_rows).
   std::vector<uint8_t> soft_level;  // each face's level in soft_mip_words now
   std::vector<uint32_t> soft_model;
   std::vector<std::array<double, 4>> soft_bounds;
+  std::vector<uint8_t> soft_step;
   std::vector<uint32_t> soft_mip_words;
   wgpu::Buffer soft_mips;
   // The software look's face numbers (kFaceIdFormat): the number of the face nearest at each

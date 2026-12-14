@@ -155,3 +155,26 @@ TEST(a_players_teleport_flash_is_a_warp_for_the_shared_effects_once) {
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.game_warps.empty());
 }
+
+TEST(a_rails_plasmas_and_bfgs_mark_is_the_shared_glowing_melt_once) {
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  cl::Q3SceneEffect rail = blast_of(gc::kQ3Railgun, 1990, false);
+  rail.mark = cl::Q3Mark::energy;
+  rail.facing = {0, 0, 1};
+  cl::Q3SceneEffect bfg = blast_of(gc::kQ3Bfg, 1991);
+  bfg.mark = cl::Q3Mark::burn;
+  cl::Q3SceneEffect lightning = blast_of(gc::kQ3LightningGun, 1992, false);
+  lightning.mark = cl::Q3Mark::hole;  // its own mark stays
+  scene.effects = {rail, bfg, lightning};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == 2 && fx.explosions.empty());
+  CHECK(fx.effects[0].kind == cl::EffectKind::named && fx.effects[0].name == "q3_slug_mark");
+  CHECK(fx.effects[0].at.x == 1990.0f && fx.effects[0].way.z == 1.0f);
+  CHECK(fx.effects[1].name == "q3_ball_mark");
+  CHECK(cl::q3_glow_name(gc::kQ3PlasmaGun) == "q3_bolt_mark");
+  CHECK(cl::q3_glow_name(gc::kQ3LightningGun).empty());
+  cl::q3_scene_fx(scene, fx);  // the same scene again
+  CHECK(fx.effects.size() == 2);
+}

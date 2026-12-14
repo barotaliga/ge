@@ -250,8 +250,12 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   d.soft_level.assign(d.soft_faces.size(), 0);
   d.soft_model.assign(d.soft_faces.size(), 0);
   d.soft_bounds.assign(d.soft_faces.size(), {0, 0, 0, 0});
+  d.soft_step.assign(d.soft_faces.size(), 1);
   for (size_t f = 0; f < d.soft_faces.size(); ++f) {
     const auto [first, end, face] = d.soft_faces[f];
+    // The texture's axes' mean length as the map stores them, in the renderers' steps.
+    const double len = face < scene.map.surfaces.size() ? scene.map.surfaces[face].axes : 1;
+    d.soft_step[f] = len < 0.32 ? 4 : len < 0.49 ? 3 : len < 0.99 ? 2 : 1;
     for (size_t k = 1; k < d.mover_rows.size(); ++k)
       if (first >= d.mover_rows[k].range[0] && first < d.mover_rows[k].range[1])
         d.soft_model[f] = uint32_t(k);

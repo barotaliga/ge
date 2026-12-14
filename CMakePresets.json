@@ -33,7 +33,7 @@
       "binaryDir": "build/web",
       "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release", "GE_WERROR": "OFF", "GE_ENCODERS": "OFF",
+        "CMAKE_BUILD_TYPE": "Release", "GE_WERROR": "ON", "GE_ENCODERS": "OFF",
         "GE_PLATFORM": "OFF"
       }
     },

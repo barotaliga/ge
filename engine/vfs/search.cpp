@@ -138,7 +138,7 @@ bool read_disk(const std::string& path, std::vector<uint8_t>* out, std::string* 
     out->assign(std::istreambuf_iterator<char>(in), {});
     return true;
   }
-  if (static_cast<uint64_t>(size) > std::numeric_limits<size_t>::max()) {
+  if (static_cast<uint64_t>(size) > (std::numeric_limits<size_t>::max)()) {
     if (error)
       *error = "vfs: " + path +
                " is larger than this machine can hold in memory; next: use a "
