@@ -1,12 +1,17 @@
 // THE HUB'S LINKS (docs/hub.md § Open in the game): the Join, Spectate, Watch and Play buttons on
-// a hub's pages are links in the game's own scheme, its HubSpec's id, which the player's machine
-// hands to the game's CLI (`<game>_cli link open <link>`, engine/gamecli) once the CLI has
-// registered the scheme (`<game>_cli link register`):
+// a hub's pages are links in the game's own scheme (its HubSpec's id, `link_scheme`), which the
+// player's machine hands to the game's CLI (`<game>_cli link open <link>`, engine/gamecli) once the
+// CLI has registered the scheme (`<game>_cli link register`):
 //
-//   <id>://join/<host[:port]>             start the game on that server
-//   <id>://spectate/<host[:port]>         ... as a spectator
-//   <id>://tv/<host:port>/<stream>        watch a broadcast from a TV node
-//   <id>://demo/<sha256>?hub=<host:port>  fetch the demo from that hub and play it
+//   <scheme>://join/<host[:port]>             start the game on that server
+//   <scheme>://spectate/<host[:port]>         ... as a spectator
+//   <scheme>://tv/<host:port>/<stream>        watch a broadcast from a TV node
+//   <scheme>://demo/<sha256>?hub=<host:port>  fetch the demo from that hub and play it
+//
+// THE SCHEME is `link_scheme(id)`: a URL's scheme is a letter, then letters, digits, '+', '-' and
+// '.', so an id such as `shooters_edge` is written `shooters-edge`. A browser reads a link whose
+// scheme breaks that rule as a path under the page's own site (`http://hub/shooters_edge://...`)
+// and never hands it to the game.
 //
 // A link comes from a web page, so it is read strictly: the host is letters, digits, dots, dashes
 // and one port; the hash is 64 lower-case hex characters; anything else is refused, never passed
@@ -45,7 +50,12 @@ struct HubLink {
   std::string hub;      // demo: the hub that serves it, host[:port]
 };
 
-// `url` read as a link in `scheme`; false with `error` (what is wrong with it).
+// The game id `id` as a URL scheme: lower case, '_' and every other character a scheme may not hold
+// written '-', "game-" before one that does not start with a letter; "game" for an empty id. The
+// functions below that take a `scheme` take the game's id and apply this themselves.
+std::string link_scheme(std::string_view id);
+// `url` read as a link in `scheme` (also the id's own spelling, typed by hand); false with `error`
+// (what is wrong with it).
 bool parse_link(std::string_view url, std::string_view scheme, HubLink& out, std::string& error);
 // The link written in `scheme`.
 std::string link_url(std::string_view scheme, const HubLink& link);

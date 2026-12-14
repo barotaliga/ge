@@ -8,14 +8,15 @@
 //   address, and Join, Spectate and Watch links; the mode filters; the empty servers listed after.
 // - `/players`: every person on every server: name, playing, spectating or a bot, where, the score.
 // - `/demos`: the archive (archive.hpp) searched by player, map, mode and tag, newest first; Play
-//   opens the game on the demo (`<id>://demo/<sha256>?hub=<host>`, link.hpp), Download fetches it.
+//   opens the game on the demo (`<scheme>://demo/<sha256>?hub=<host>`, link.hpp), Download fetches
+//   it.
 // - `/scoreboard/{address}`: one server's scoreboard alone, sized for a streamer's overlay.
 // - `/style.css`: the one stylesheet (style.cpp), light or dark as the reader's system asks, in the
 //   game's look (`HubSpec::look`).
 //
 // The game's words come from its HubSpec (the name, the modes, the score's column); the Join and
-// Spectate links use the game's link scheme `<id>://join/<address>` (a client registers it, M56e).
-// `hub_answer` routes a path to the API (`/v1...`, api.hpp) or a page.
+// Spectate links use the game's link scheme `<scheme>://join/<address>` (a client registers it,
+// M56e). `hub_answer` routes a path to the API (`/v1...`, api.hpp) or a page.
 //
 // ge:summary The hub's pages as HTML: servers' cards, players, a scoreboard overlay, the stylesheet
 // ge:keywords hub pages html servers players scoreboard overlay card css refresh join spectate

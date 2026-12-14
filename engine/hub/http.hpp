@@ -65,6 +65,13 @@ HttpParse http_parse(std::string_view data, HttpRequest& out);
 std::string http_response(const Answer& a, bool head_only);
 // An error response: `code` with a one-line JSON body saying what was wrong and what to do.
 std::string http_error(int code, std::string_view what, std::string_view next);
+// A redirect (307) to `location`, the same method and body asked there.
+std::string http_redirect(std::string_view location);
+// The Host a page should be read at instead of `host`, or "" when `host` will do. A hub bound to
+// every address prints and is reached as `0.0.0.0` (or `[::]`), which a browser does not count as
+// a secure page, so it gives the page no WebGPU and the viewer cannot draw; `localhost` is the
+// same machine and does count. So a request for `0.0.0.0[:port]` is sent to `localhost[:port]`.
+std::string local_host(std::string_view host);
 // An event stream's head, and one event (`data` on one line; an id the browser resumes from).
 std::string sse_head();
 std::string sse_event(std::string_view name, std::string_view data, uint64_t id);

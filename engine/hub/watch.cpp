@@ -129,6 +129,15 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        "line=document.getElementById(\"viewer-status\"),total=" +
        std::to_string(ec ? 0 : wasm_size) +
        ",got=0,parts=[];function mb(n){return (n/1048576).toFixed(1);}"
+       // A browser gives WebGPU only to a secure page (https, or localhost on the same machine):
+       // anywhere else the picture cannot start, and the line says what to open instead.
+       "if(!window.isSecureContext||!navigator.gpu){bar.hidden=true;line.className=\"none\";"
+       "line.textContent=window.isSecureContext?\"This browser has no WebGPU, so it cannot draw "
+       "the game. Open this page in a browser with WebGPU, or play it in the game below.\":"
+       "\"This page is not secure (plain http on \"+location.hostname+\"), and a browser draws "
+       "the game only on a secure page. Open the hub at https:// or, on the hub's own machine, "
+       "at http://localhost\"+(location.port?\":\"+location.port:\"\")+\"/. Or play it in the "
+       "game below.\";return;}"
        "function start(){var s=document.createElement(\"script\");s.src=\"/viewer/" +
        name +
        ".js\";document.body.appendChild(s);}"
@@ -144,7 +153,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   return h;
 }
 
-std::string scheme_of(const HubSpec& spec) { return spec.id.empty() ? "game" : spec.id; }
+std::string scheme_of(const HubSpec& spec) { return link_scheme(spec.id); }
 
 Answer not_found(const HubSpec& spec, const char* title, const std::string& why, const char* on) {
   return html(404,

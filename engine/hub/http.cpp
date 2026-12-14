@@ -33,6 +33,8 @@ const char* reason(int code) {
   switch (code) {
     case 200:
       return "OK";
+    case 307:
+      return "Temporary Redirect";
     case 400:
       return "Bad Request";
     case 404:
@@ -234,6 +236,20 @@ std::string http_response(const Answer& a, bool head_only) {
   return r;
 }
 
+std::string http_redirect(std::string_view location) {
+  return "HTTP/1.1 307 Temporary Redirect\r\nLocation: " + std::string(location) +
+         "\r\nContent-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+}
+
+std::string local_host(std::string_view host) {
+  for (const std::string_view any : {"0.0.0.0", "[::]", "[::0]"}) {
+    if (host.substr(0, any.size()) != any) continue;
+    const std::string_view rest = host.substr(any.size());
+    if (rest.empty() || rest.front() == ':') return "localhost" + std::string(rest);
+  }
+  return {};
+}
+
 std::string http_error(int code, std::string_view what, std::string_view next) {
   Answer a;
   a.code = code;
@@ -358,6 +374,9 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         s.stats.errors++;
         send(c, http_error(405, "the hub answers GET and HEAD, and POST to /account and /v1/upload",
                            "send a GET"));
+      } else if (const std::string to = local_host(req.host); !to.empty()) {
+        s.stats.answered++;  // the same page on a host the browser counts as secure
+        send(c, http_redirect("http://" + to + req.target));
       } else if (Answer rs; results_answer(spec, s.results, req.target, s.unix_s, rs)) {
         s.stats.answered++;
         send(c, http_response(rs, req.method == "HEAD"));

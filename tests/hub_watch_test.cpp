@@ -121,9 +121,14 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "<progress id=\"viewer-bar\""));
   CHECK(has(a.body, "Final &lt;A&gt;") && has(a.body, "p&lt;0&gt;"));  // the match's scoreboard
   CHECK(has(a.body, "/watch/10.0.0.5:28000/3\">Other Match"));         // also live
-  CHECK(has(a.body, "test_game://tv/10.0.0.5:28000/2\">Open in the game"));
+  CHECK(has(a.body, "test-game://tv/10.0.0.5:28000/2\">Open in the game"));
   CHECK(has(a.body, "7 watching · 30 s behind"));
   CHECK(has(a.body, "id=\"viewer-status\""));
+  // No WebGPU off a secure page: the line says so and names the page to open, before any fetch.
+  CHECK(has(a.body, "if(!window.isSecureContext||!navigator.gpu)"));
+  CHECK(a.body.find("isSecureContext") < a.body.find("fetch(\"/viewer/"));
+  CHECK(has(a.body, "a browser draws the game only on a secure page") &&
+        has(a.body, "http://localhost"));
   CHECK(!has(a.body, "--pack="));  // no pack beside the viewer: none handed to it
   ge::test::clear_dir(site.viewer_dir);
 }
@@ -184,7 +189,7 @@ TEST(the_demo_page_plays_the_file_by_hash) {
   CHECK(watch_answer(Poller{}, spec(), "/demo/" + row.sha, 0, site, a) && a.code == 200);
   CHECK(has(a.body, "\"--demo=/" + archive_path(row.sha) +
                         "\",\"--pack=/viewer/pak0.pak\",\"--pack=/viewer/pak1.pak\""));
-  CHECK(has(a.body, "test_game://demo/" + row.sha) && has(a.body, "Download"));
+  CHECK(has(a.body, "test-game://demo/" + row.sha) && has(a.body, "Download"));
   CHECK(has(a.body, "Final") && has(a.body, "ann"));
   CHECK(!has(a.body, "/radar/"));  // no radar track, no Map link
   CHECK(watch_answer(Poller{}, spec(), "/demo/" + std::string(64, 'f'), 0, site, a));
@@ -294,7 +299,7 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
   // No forwarder takes pages yet: the page says so, and no card offers Play here.
   CHECK(watch_answer(p, spec(), "/join/" + to_string(server), 0, site, a) && a.code == 200);
   CHECK(has(a.body, "No forwarder this hub knows") && !has(a.body, "--join="));
-  CHECK(has(a.body, "test_game://join/" + to_string(server)));
+  CHECK(has(a.body, "test-game://join/" + to_string(server)));
   CHECK(!has(servers_page(p, spec(), "", 0), "Play here"));
   CHECK(poller_page_forward(p, server) == nullptr);
 
