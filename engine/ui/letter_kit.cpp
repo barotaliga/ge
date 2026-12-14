@@ -94,13 +94,16 @@ void add_strip(std::vector<WordPiece>& pieces, const Image& strip, float density
                float to_x, float shade) {
   const float step = static_cast<float>(strip.width) / density;
   if (step <= 0) return;
-  for (float x = from_x; x < to_x; x += step)
+  for (int copy = 0;; ++copy) {
+    const float x = from_x + step * static_cast<float>(copy);
+    if (x >= to_x) break;
     pieces.push_back({.picture = &strip,
                       .density = density,
                       .x = x,
                       .from = 0,
                       .width = std::min(step, to_x - x),
                       .shade = shade});
+  }
 }
 
 void add_letters(std::vector<WordPiece>& pieces, const LetterSet& set, std::string_view word,

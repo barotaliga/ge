@@ -15,7 +15,8 @@ namespace ge::charset {
 SheetCell sheet_cell(uint8_t code, float density) {
   const float side = kCellUnits * density;
   const auto across = static_cast<float>(code % kSheetSide);
-  const auto down = static_cast<float>(code / kSheetSide);
+  const int row = code / kSheetSide;
+  const auto down = static_cast<float>(row);
   return {.x = across * side, .y = down * side, .side = side};
 }
 
