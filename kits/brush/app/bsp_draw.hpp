@@ -450,9 +450,10 @@ struct GpuJob {
 };
 
 // A brush model as the shaders move it: its run of vertices (first, end), 1 hidden, its texture
-// frame + 1 (0: on the clock), its offset and its turn (a quaternion, x y z w, about the map's
-// origin, before the offset); [0] the world's, its offset's w the textures' frames a second
-// (0: kFrameRate).
+// frame + 1 (0: on the clock) with kMoverAlternate set for its alternate cycles, its offset and its
+// turn (a quaternion, x y z w, about the map's origin, before the offset); [0] the world's, its
+// offset's w the textures' frames a second (0: kFrameRate).
+inline constexpr uint32_t kMoverAlternate = 1u << 31;
 struct GpuMover {
   uint32_t range[4];
   float offset[4];
@@ -834,12 +835,15 @@ void set_shadow_casters(BspDraw& draw, std::span<const float> triangles,
 // sequence's length; an entity's frame, as a family that drives them so asks); -1 turns them on
 // the map's clock as the world's. `rotation` (a unit quaternion x, y, z, w in the engine's frame)
 // turns it about the map's own origin before the offset: a rotating door, a turning fan.
+// `alternate` draws its textures' alternate cycles where they have one (Scene::frames): a button
+// pressed or shot shows its spent look until it is ready again.
 struct Mover {
   uint32_t model = 0;
   double offset[3] = {0, 0, 0};
   float rotation[4] = {0, 0, 0, 1};
   bool hidden = false;
   int32_t frame = -1;
+  bool alternate = false;
 };
 void set_movers(BspDraw& draw, std::span<const Mover> movers);
 // The animated textures' frames a second on the map's clock (kFrameRate unless set; a family

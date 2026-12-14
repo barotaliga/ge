@@ -65,6 +65,7 @@
 #include <utility>
 #include <vector>
 
+#include "audio/faders.hpp"
 #include "capture/build_info.hpp"
 #include "capture/screenshot.hpp"
 #include "console/cfg.hpp"
@@ -668,8 +669,18 @@ int run_main(int argc, char** argv) {
   bool mic_tried = false;
   std::vector<float> mic_samples(static_cast<size_t>(sn::kMicMostSamples));
   bool focused = ge::platform::has_focus(*window);
-  const auto heard = [&] {  // the player's volume, unless s_autofocus silences the window
-    return ge::platform::heard_volume(win, focused, ge::platform::minimised(*window));
+  // The player's faders on the synth's buses (audio/faders.hpp): `volume` the master over the
+  // effects and the ambience (the hearings play at kDemoVolume, so `volume`'s default is their
+  // level), `bgmvolume` the music's; all silent while s_enable or s_autofocus says so.
+  const auto set_faders = [&] {
+    namespace au = ge::audio;
+    const bool on = ge::platform::heard(win, focused, ge::platform::minimised(*window));
+    const au::BusGains g = au::mix_of(
+        {.effects = win.effects, .music = music.volume, .ambience = win.ambience, .heard = on});
+    const float master = static_cast<float>(win.volume) / cl::kDemoVolume;
+    synth.bus_gain(au::kBusEffects, g.effects * master);
+    synth.bus_gain(au::kBusMusic, g.music);
+    synth.bus_gain(au::kBusAmbience, g.ambience * master);
   };
   // The surface at the window's size, its present mode the player's vid_vsync (a timedemo's
   // unlocked one aside), its swap chain's images by vid_framelatency.
@@ -758,7 +769,7 @@ int run_main(int argc, char** argv) {
   const auto forget_seen = [&]() { return main_window::forget_seen(*stages); };
   // The window's own game heard this frame (`dt` s), at the player's volume.
   const auto hear_here = [&](double dt) {
-    synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
+    set_faders();
     heard_here.frame(listen, remix, files, static_cast<float>(dt), voice);
   };
   // THE BOT CLIENT (`--bots=N --server=<host:port> --team=<name>`): client/bot_client.hpp.
@@ -861,7 +872,7 @@ int run_main(int argc, char** argv) {
                     .ready_fx = by_ref(ready_fx),
                     .present_frame = by_ref(present_frame),
                     .hud_look = by_ref(hud_look),
-                    .heard = by_ref(heard),
+                    .set_faders = by_ref(set_faders),
                     .behind_movers = by_ref(behind_movers),
                     .bar_chat_lines = by_ref(bar_chat_lines),
                     .acquire_frame = by_ref(acquire_frame),

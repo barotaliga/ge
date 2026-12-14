@@ -25,6 +25,10 @@ TEST(the_window_cvars_write_the_settings) {
 #endif
   con.execute("vid_minimize 0");
   CHECK(!w.minimize_on_focus_loss);
+  CHECK(w.effects == 1 && w.ambience == 1);  // the faders under volume, whole by default
+  con.execute("s_effectsvolume 0.4; s_ambientvolume 2");
+  CHECK(w.effects == 0.4 && w.ambience == 1);  // clamped
+  CHECK((con.cvars().find("s_effectsvolume")->flags & ge::console::kArchive) != 0);
 }
 
 TEST(alt_enter_flips_full_screen) {

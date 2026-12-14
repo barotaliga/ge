@@ -1,7 +1,8 @@
 // THE WINDOW'S OWN SETTINGS, for any game with a window: whether it covers the screen and which
 // display it covers (`vid_fullscreen`, `vid_display`), the command that lists the displays
 // (`vid_displays`), whether it minimises when another window takes the focus
-// (`vid_minimize`), the game's sound (`volume`, 0..1) and when it is heard
+// (`vid_minimize`), the game's sound (`volume`, 0..1, the master; `s_effectsvolume` and
+// `s_ambientvolume` the faders under it, audio/faders.hpp) and when it is heard
 // (`s_autofocus`: 0 always, 1 not while the window is minimised, 2 only while it has the focus),
 // the window's border and title bar, its place above the others and its edges (`vid_noborder`,
 // `vid_notitle`, `vid_alwaysontop`, `vid_noresize`) and its size and place (`vid_geometry`,
@@ -17,6 +18,7 @@
 // ge:keywords follow_window_cvars window_style borderless always-on-top vid_geometry
 // ge:keywords window_place_of window-size window-position geometry s_device s_devices
 // ge:keywords sound-device follow_sound_device al_device s_enable no-sound
+// ge:keywords s_effectsvolume s_ambientvolume effects-volume ambience-volume fader heard
 // ge:keywords vid_minimize vid_flip_on_switch minimise-on-focus-loss alt-tab vid_hdr hdr edr
 // ge:skill platform console
 // ge:test tests/platform_window_cvars_test.cpp
@@ -48,7 +50,9 @@ struct WindowCvars {
   // made, so a change takes the next start. 0 SDR (the default).
   bool hdr = false;
   int minimize_applied = -1;  // what `follow_window_cvars` last set (-1 not yet)
-  double volume = 0.7;
+  double volume = 0.7;        // the master over every sound but the music (audio/faders.hpp)
+  // s_effectsvolume, s_ambientvolume: the faders under `volume` (audio/faders.hpp's buses).
+  double effects = 1, ambience = 1;
   int sound = 1;       // s_enable: 0 no sound at all, 1 and 2 the sound on
   int auto_focus = 0;  // s_autofocus
   // vid_noborder, vid_notitle (either drops the border and title bar), vid_alwaysontop,
@@ -78,8 +82,10 @@ std::string default_modelist();
 
 // The cvars over `w` (it must outlive `con`), and `vid_displays`.
 void add_window_cvars(console::Console& con, WindowCvars& w);
-// The loudness heard now: `volume`, or 0 while `s_enable` is 0 or `s_autofocus` silences a
-// window that is minimised (1 or 2) or has not the focus (2).
+// Whether the game is heard now: not while `s_enable` is 0 or `s_autofocus` silences a window
+// that is minimised (1 or 2) or has not the focus (2). The music too (audio/faders.hpp's `heard`).
+bool heard(const WindowCvars& w, bool focused, bool minimised);
+// The loudness heard now: `volume` while `heard`, else 0.
 double heard_volume(const WindowCvars& w, bool focused, bool minimised);
 
 // The style the settings ask of the window.

@@ -20,6 +20,10 @@
 // entity (the demo's view entity, or the recording player's) is heard centred; a sound on an
 // entity that moves follows it frame by frame. `volume` is the player's master volume over it all.
 //
+// THE BUSES (audio/faders.hpp): what the frames start (weapons, pickups, pain, doors, the players'
+// own voices) is the effects; the level's static loops, the loops the entities carry (Quake II's
+// `s_ambient`) and the water's and the sky's beds are the ambience, each a fader of its own.
+//
 // ge:summary A recorded game's sounds on the synth: the pack's WAVs, channels, loops, ambience
 // ge:keywords retired-sounds sounding use-after-free audio-thread
 // ge:keywords demo-sound demo sounds sound-list static-sound loop ambience listener channels
@@ -39,6 +43,7 @@
 #include <vector>
 
 #include "audio/channels.hpp"
+#include "audio/faders.hpp"
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
 #include "brush/map.hpp"
@@ -55,8 +60,9 @@
 
 namespace shooters_edge::client {
 
-inline constexpr float kDemoVolume = 0.7f;  // the master volume a demo is heard at by default
-inline constexpr int kDemoChannels = 24;    // sounds at once (static loops among them)
+inline constexpr float kDemoVolume = 0.7f;    // the master volume a demo is heard at by default
+inline constexpr int kDemoChannels = 16;      // the effects' sounds at once
+inline constexpr int kDemoLoopChannels = 10;  // the level's and the entities' loops at once
 
 struct DemoSoundStats {
   int64_t started = 0;       // sounds the frames started that had a recording
@@ -67,8 +73,10 @@ struct DemoSoundStats {
 
 class DemoSounds {
  public:
+  // The effects play on `bus`; the loops and the beds (the ambience) on `ambience_bus`.
   DemoSounds(ge::audio::Synth& synth, const SearchPath& files, float volume = kDemoVolume,
-             int bus = 0, const GameAdapter& game = home_adapter());
+             int bus = ge::audio::kBusEffects, const GameAdapter& game = home_adapter(),
+             int ambience_bus = ge::audio::kBusAmbience);
 
   // A level started (or its static sounds arrived): the sound list read again, the old loops
   // stopped and the level's started, the ambience over `map` (null: none).
@@ -148,8 +156,12 @@ class DemoSounds {
   const SearchPath& files_;
   const GameAdapter& game_;
   float volume_;
-  int bus_;
-  ge::audio::Channels channels_;
+  int ambience_bus_;
+  ge::audio::Channels channels_;  // the effects: what the frames start, on the effects' bus
+  // The ambience, on `ambience_bus_`: the level's static loops, the loops the entities carry and
+  // Quake II's merged loops, in slots of their own so a burst of effects never silences a place.
+  ge::audio::Channels loops_;
+  std::vector<int> riders_;       // frame's: the entities sounding in either pool
   std::vector<DemoSound> later_;  // started with a delay: each counts down to its start
   void start(const DemoState& s, const DemoSound& d);
   std::map<std::string, std::unique_ptr<ge::audio::Pcm>> loaded_;  // by path; null: missing

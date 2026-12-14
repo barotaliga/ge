@@ -372,7 +372,8 @@ fn style_level(id: u32) -> f32 {
   return bsp.styles[id >> 2u][id & 3u];
 }
 
-// The texture frame the vertex's brush model asks (its frame + 1; 0: on the clock), set by `moved`.
+// The texture frame the vertex's brush model asks (its frame + 1; 0: on the clock; the top bit its
+// alternate cycles), set by `moved`.
 var<private> mover_frame: u32 = 0u;
 // The vertex's brush model's turn (a quaternion), set by `moved`; its normal turns with it.
 var<private> mover_turn: vec4f = vec4f(0.0, 0.0, 0.0, 1.0);
@@ -417,17 +418,22 @@ fn vertex(v: VsIn, vi: u32) -> Frag {
   o.nrm = turned(mover_turn, v.nrm);
   o.rect = v.rect;
   o.face = 0u;
-  // An animated texture: the sequence's frame now, from this texture's own place in it.
-  let count = (v.anim >> 16u) & 127u;
-  if (count > 1u) {
-    // On the map's clock at its rate (the world's row's w; 0: kFrameRate), or the model's frame.
-    let rate = select(kFrameRate, movers[0].offset.w, arrayLength(&movers) > 0u && movers[0].offset.w > 0.0);
-    var step = u32(max(bsp.info2.x, 0.0) * rate);
-    if (mover_frame > 0u) {
-      step = mover_frame - 1u;
+  // An animated texture's frame now, from its own place; the mover's top bit: its alternate cycle.
+  var n = (v.anim >> 16u) & 127u;
+  if (n > 0u) {
+    var at = v.anim & 0xffffu;
+    var own = v.anim >> 24u;
+    let alt = frames[at - 1u];
+    if (mover_frame >= 0x80000000u && alt.y > 0.5) {
+      at = u32(alt.x);
+      n = u32(alt.y);
+      own = 0u;
     }
-    let at = (step + (v.anim >> 24u)) % count;
-    o.rect = frames[(v.anim & 0xffffu) + at];
+    // On the map's clock at its rate (the world's row's w; 0: kFrameRate), or the model's frame.
+    let asked = mover_frame & 0x7fffffffu;
+    let rate = select(kFrameRate, movers[0].offset.w, movers[0].offset.w > 0.0);
+    let step = select(u32(max(bsp.info2.x, 0.0) * rate), asked - 1u, asked > 0u);
+    o.rect = frames[at + (step + own) % n];
   }
   // A flowing texture (draw_data.hpp's kAnimFlowing): it slides toward -s, a warped liquid's half
   // a width a second, any other face's 1.6, a whole width at a time seamless.

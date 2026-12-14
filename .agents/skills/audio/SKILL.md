@@ -19,6 +19,7 @@ and the beds a genre shares go in that plugin's `app/` half (`plugins` skill).
 | `dsp.hpp` | Per-sample blocks: the sine table, the saturation curves, the noise pools, polyBLEP oscillators, the state-variable filter (`svf_tune` every `kControl` samples), one-pole glides |
 | `synth.hpp` | The graph: `tone`, `noise`, `layer`/`set`/`stop`, `bus_gain`, `render`; the ring, the voice pool, the echo, the limiter, `stats`; STREAMS (`stream`, `feed`, `queued`, `steer`, `stop`): mono samples made elsewhere (voice chat's talkers, `engine/net/voice.hpp`) on a lock-free ring each, played on a bus, `Stats::starved` when one runs dry |
 | `sound.hpp` | `SoundDef` (id, the sentence it should feel like, its voices), `PlayShape` (gain, pitch, stretch, pan), `play_def`, `find_sound` |
+| `faders.hpp` | The bus convention any game can use: `kBusEffects`, `kBusMusic` (MusicPlayer's), `kBusAmbience`, `kBusVoices`; `Faders` (`volume` the master over effects and ambience, the music apart, `heard`) folded by `mix_of` and handed over by `apply_faders`; the cvars are `s_effectsvolume`, `s_ambientvolume` (window_cvars.hpp) and `bgmvolume`/`s_musicvolume` (music_console.hpp) |
 | `rack.hpp` | A bed's layers: built on the first `rack_apply`, steered every frame |
 | `pcm.hpp` | `Pcm` (mono samples at their own rate, the loop) and `read_wav` (8/16-bit PCM, float, extensible, the loop from `smpl`, `cue ` + `ltxt`, or `cue ` alone) |
 | `synth.hpp` (`sample`) | Sampled voices: a `Pcm` read in 32.32 fixed point with Catmull-Rom interpolation, pitched, looped (`Loop::file`, `once`, `whole`), steered (`sample_set`), stopped with a fade (`sample_stop`), `kMaxSamples` at once, the quietest stolen; `sample_live` from the producer |
@@ -43,7 +44,8 @@ and the beds a genre shares go in that plugin's `app/` half (`plugins` skill).
   and a pure function of the frame's state to targets. A late frame leaves a layer holding.
 - **The faders are buses.** A voice or layer plays on one of `kBuses`; `bus_gain` is applied as it
   renders, so a fader moved mid-sound is heard at once. The game's `mix_of` folds its master and
-  switches into the bus gains; nothing else changes the volume.
+  switches into the bus gains; nothing else changes the volume. A game with no faders of its own
+  takes `faders.hpp`'s: every sound on the effects, music or ambience bus by what it is.
 - **A `SoundDef` is plain data**, one field per parameter the graph reads, `constexpr` in the
   game's bank. A play scales it (`PlayShape`); a new sound never needs code.
 - **Filters are state-variable**, not direct-form biquads, because a cutoff that moves every few
