@@ -6,7 +6,9 @@
 // straight up at the sky. The pyramid is the CPU reference's of the depth, texel for texel; the
 // prepass leaves every covered pixel shaded exactly once; TAA-U upscales a half-size render,
 // and a still camera's resolved frame settles; the jitter cycle is centred and the history's
-// motion is the camera's.
+// motion is the camera's. The sky's tables' pass makes only what moved: a still view and a clear
+// sky dispatch nothing after the first frame, a turn remakes the aerial volume alone, and the
+// kept volume gives the pixels a remade one gives, to the jitter's level.
 //
 // ge:summary Tests for the frame core on a device: sky, terrain, Hi-Z, TAA-U, post, offscreen
 // ge:keywords test render gpu sky terrain post cull indirect offscreen readback hiz taa jitter
@@ -17,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "check.hpp"
@@ -196,6 +199,53 @@ TEST(frame_core_draws_sky_and_ground) {
   v.pitch = 1.5;  // nearly straight up: no ground in view
   draw(d, s, v, out);
   CHECK(read_tiles(d, s.terrain.indirect) == 0);
+  CHECK(d.errors.load() == 0);
+}
+
+uint32_t sky_dispatches(const r::FrameRecorder& rec) {
+  for (int i = 0; i < rec.stats.count; ++i)
+    if (rec.stats.passes[static_cast<size_t>(i)].name == "sky.tables")
+      return rec.stats.passes[static_cast<size_t>(i)].dispatches;
+  return 9999;
+}
+
+// A still view under a clear sky makes the tables once; a turn remakes the aerial volume alone
+// (no cloud: no shafts); the volume kept for a still view gives the pixels a remade one gives,
+// but for the TAA jitter the key leaves out.
+TEST(the_sky_tables_pass_makes_only_what_moved) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene kept, remade;
+  make_scene(d, kept, 1.0);
+  make_scene(d, remade, 1.0);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  r::FrameView v = hills_view();
+  draw(d, kept, v, out);
+  // Transmittance, multiscatter, the sky's view, its light and the aerial volume; no shafts.
+  CHECK_MSG(sky_dispatches(kept.rec) == 5, std::to_string(sky_dispatches(kept.rec)));
+  draw(d, remade, v, out);
+  v.frame = 1;
+  const ge::gpu::Image a = draw(d, kept, v, out);
+  CHECK_MSG(sky_dispatches(kept.rec) == 0, std::to_string(sky_dispatches(kept.rec)));
+  remade.sky.built_aerial[0] += 1;  // as if the view had moved: the volume made again
+  const ge::gpu::Image b = draw(d, remade, v, out);
+  CHECK(sky_dispatches(remade.rec) == 1);
+  int most = 0;
+  size_t off = 0;
+  for (size_t i = 0; i < a.rgba.size() && i < b.rgba.size(); ++i) {
+    const int dlt = std::abs(int{a.rgba[i]} - int{b.rgba[i]});
+    most = std::max(most, dlt);
+    off += dlt > 0;
+  }
+  // The remade volume follows this frame's jitter, the kept one the last frame's: a level at most,
+  // in a few pixels (measured: 1, in 6 of 12288 channels).
+  CHECK_MSG(most <= 1 && off * 100 < a.rgba.size(),
+            std::to_string(most) + " most, " + std::to_string(off) + " apart");
+  v.frame = 2;
+  v.heading = 0.2;
+  draw(d, kept, v, out);
+  CHECK(sky_dispatches(kept.rec) == 1);
   CHECK(d.errors.load() == 0);
 }
 
