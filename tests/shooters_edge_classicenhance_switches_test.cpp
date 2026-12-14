@@ -53,7 +53,7 @@ TEST(each_switch_is_an_archived_cvar_that_writes_its_value) {
   ge::classic::Switches values;
   values.decals = false;  // binding writes the fallback
   ge::classic::bind_switches(cvars, &values);
-  CHECK(values.decals && !values.rounded);
+  CHECK(values.decals);
   for (const ge::classic::SwitchSpec& s : ge::classic::switches()) {
     const ge::console::Cvar* c = cvars.find(s.id);
     CHECK_MSG(c != nullptr, std::string(s.id) + " was not bound");
@@ -64,24 +64,21 @@ TEST(each_switch_is_an_archived_cvar_that_writes_its_value) {
   }
   CHECK(cvars.set("r_decals", "0", ge::console::Source::local) == ge::console::SetResult::changed);
   CHECK(!values.decals);
-  CHECK(cvars.set("r_models_rounded", "1", ge::console::Source::local) ==
+  CHECK(cvars.set("r_models_smooth", "0", ge::console::Source::local) ==
         ge::console::SetResult::changed);
-  CHECK(values.rounded);
+  CHECK(!values.smooth);
 }
 
 TEST(the_bake_switches_reach_the_pipeline_options) {
   ge::classic::Switches values;
   ce::RunOptions opts;
   ce::apply_bakes(values, &opts);
-  CHECK(opts.models.round == 0);
   CHECK(opts.cached_network == ce::kUpscalerWeights.sha256);  // the cache's weights, when there
-  values.rounded = true;
   values.upscaler = false;
   ce::apply_bakes(values, &opts);
-  CHECK(opts.models.round == 4);
   CHECK(opts.textures.network == nullptr);
   CHECK(opts.cached_network.empty());
   int bakes = 0;
   for (const ge::classic::SwitchSpec& s : ge::classic::switches()) bakes += s.bake;
-  CHECK(bakes == 2);
+  CHECK(bakes == 1);
 }

@@ -8,7 +8,7 @@
 //                                      and which known set their files are (known_sets.hpp)
 //   manifest <path>                    the packs' files as a known set's rows, sorted by path
 //   run <path> [--cache=<dir>] [--only=<stage,...>] [--force] [--scale=<n>] [--limit=<n>]
-//       [--maps=<a,b>] [--round=<n>] [--upscaler=network|kernel] [--weights=<file>]
+//       [--maps=<a,b>] [--upscaler=network|kernel] [--weights=<file>]
 //       [--device=auto|gpu|cpu]
 //                                      verify, then run the stages into the cache
 //
@@ -68,7 +68,7 @@ constexpr const char* kHelp =
     "  manifest <path>   the packs' files as a known set's rows (\"rows\"), sorted by path\n"
     "  run <path> [--cache=<dir>] [--only=pack,textures,lightmaps,sounds,models,pictures] "
     "[--force] "
-    "[--scale=<1..8>] [--limit=<n>] [--maps=<a,b>] [--round=<0..4>] [--upscaler=network|kernel] "
+    "[--scale=<1..8>] [--limit=<n>] [--maps=<a,b>] [--upscaler=network|kernel] "
     "[--weights=<file>] [--device=auto|gpu|cpu]\n"
     "  setup <path|https-url> --basedir=<dir> [--cache=<dir>]   the source verified (a URL "
     "fetched once into the cache's downloads/ folder, refused unless a known release) and its "
@@ -136,7 +136,6 @@ struct Flags {
   std::string cache, only, upscaler = "network", weights, device = "auto", basedir;
   bool force = false;
   int scale = 4;
-  int round = 0;
   uint32_t limit = 0;
   std::string maps;  // --maps=a,b: only those maps (a full-colour game's textures and light)
 };
@@ -161,12 +160,6 @@ bool parse(int argc, char** argv, Flags* f, std::string* error) {
       f->scale = std::atoi(v.c_str());
       if (f->scale < 1 || f->scale > 8) {
         *error = "--scale takes 1 to 8";
-        return false;
-      }
-    } else if (value("round", &v)) {
-      f->round = std::atoi(v.c_str());
-      if (f->round < 0 || f->round > 4) {
-        *error = "--round takes 0 (smooth shading only) to 4 (each triangle into 16)";
         return false;
       }
     } else if (value("device", &f->device)) {
@@ -357,7 +350,6 @@ static int run_main(int argc, char** argv) {
   opts.force = f.force;
   opts.textures.scale = f.scale;
   opts.models.skin_scale = f.scale;
-  opts.models.round = f.round;
   opts.texture_limit = f.limit;
   for (size_t at = 0; at < f.maps.size();) {
     const size_t comma = std::min(f.maps.find(',', at), f.maps.size());
