@@ -206,7 +206,7 @@ uint32_t sky_dispatches(const r::FrameRecorder& rec) {
   for (int i = 0; i < rec.stats.count; ++i)
     if (rec.stats.passes[static_cast<size_t>(i)].name == "sky.tables")
       return rec.stats.passes[static_cast<size_t>(i)].dispatches;
-  return 9999;
+  return 0;  // nothing to make: the pass is left out
 }
 
 // A still view under a clear sky makes the tables once; a turn remakes the aerial volume alone
