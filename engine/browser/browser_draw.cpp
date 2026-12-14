@@ -150,32 +150,32 @@ std::optional<ui::Color> row_tint(const net::ServerEntry& e, const Knobs& k) {
   return std::nullopt;
 }
 
+// The serverinfo key a limit column reads, or none for a column that is not a limit.
+const char* limit_key(Cell cell) {
+  if (cell == Cell::frags) return "fraglimit";
+  if (cell == Cell::time) return "timelimit";
+  return nullptr;
+}
+
+// A column read straight off the entry's own fields.
+std::string field_text(const net::ServerEntry& e, Cell cell) {
+  const net::ServerInfo& i = e.info;
+  if (cell == Cell::players)
+    return std::to_string(i.players) + " / " + std::to_string(i.max_players);
+  if (cell == Cell::skill) return i.skill >= 0 ? std::to_string(i.skill) : std::string("-");
+  if (cell == Cell::address) return net::to_string(e.address);
+  if (cell == Cell::mode) return capitals(printable(i.mode));
+  if (cell == Cell::name) return std::string(i.locked ? "* " : "").append(printable(i.name));
+  return cell == Cell::game ? i.game : i.map;
+}
+
 std::string cell_text(const ServerBrowser& page, int index, Cell cell) {
+  if (cell == Cell::ping) return page.ping_words(index);
   const net::ServerEntry& e = page.list().entries[static_cast<size_t>(index)];
-  const auto or_dash = [](const std::string& v) { return v.empty() ? std::string("-") : v; };
-  switch (cell) {
-    case Cell::name:
-      return (e.info.locked ? "* " : "") + printable(e.info.name);
-    case Cell::address:
-      return net::to_string(e.address);
-    case Cell::mode:
-      return capitals(printable(e.info.mode));
-    case Cell::game:
-      return e.info.game;
-    case Cell::map:
-      return e.info.map;
-    case Cell::players:
-      return std::to_string(e.info.players) + " / " + std::to_string(e.info.max_players);
-    case Cell::frags:
-      return or_dash(printable(info_value(e, "fraglimit", false)));
-    case Cell::time:
-      return or_dash(printable(info_value(e, "timelimit", false)));
-    case Cell::ping:
-      return page.ping_words(index);
-    case Cell::skill:
-      return e.info.skill < 0 ? "-" : std::to_string(e.info.skill);
-  }
-  return {};
+  const char* key = limit_key(cell);
+  if (key == nullptr) return field_text(e, cell);
+  std::string value = printable(info_value(e, key, false));
+  return value.empty() ? std::string("-") : value;
 }
 
 // The parts with the separator between.

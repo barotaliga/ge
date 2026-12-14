@@ -115,8 +115,7 @@ class ServerBrowser {
 
   // Read by either look.
   bool refreshing() const;
-  bool asks_anywhere() const;  // the LAN or any master
-  bool asks_masters() const;   // any master, a community one or a web list
+  bool asks_masters() const;  // any master, a community one or a web list
   bool hide_full() const;
   bool hide_empty() const;
   std::string mode_shown() const;

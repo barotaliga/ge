@@ -294,14 +294,15 @@ void ServerBrowser::attach(console::Console& con) {
   for (const RouteCommand& c : kRouteCommands) {
     const bool watch = c.watch;
     const std::string word(c.word);
-    con.add_command(word, c.help,
-                    [this, watch, word](console::Console& on, const console::Args& a) {
-                      if (a.size() >= 2) {
-                        route_join(a[1], watch);
-                        return;
-                      }
-                      on.print(word + ": name a server (" + word + " 192.168.1.20)");
-                    });
+    con.add_command(
+        word, c.help, [this, watch, word](console::Console& on, const console::Args& a) {
+          if (a.size() >= 2) {
+            route_join(a[1], watch);
+            return;
+          }
+          on.print(
+              std::string(word).append(": name a server (").append(word).append(" 192.168.1.20)"));
+        });
     con.set_command_related(word, c.related);
   }
 }

@@ -544,7 +544,7 @@ std::string ServerBrowser::ping_words(int index) const {
 }
 
 std::optional<forward::Route> ServerBrowser::route_to(int index) const {
-  const forward::Route r = best(*st_, index);
+  forward::Route r = best(*st_, index);
   if (!r.found) return std::nullopt;
   return r;
 }
@@ -561,11 +561,6 @@ std::string ServerBrowser::route_words() const {
   std::ostringstream said;
   said << "ROUTE " << legs << (legs > 1 ? " HOPS " : " HOP ") << way.ping_ms << " MS";
   return said.str();
-}
-
-bool ServerBrowser::asks_anywhere() const {
-  const net::ServerListConfig& c = st_->list.config;
-  return !c.lan.empty() || !c.masters.empty() || !c.own_masters.empty() || !st_->web.empty();
 }
 
 bool ServerBrowser::asks_masters() const {
@@ -599,8 +594,9 @@ std::vector<std::string> route_story(const forward::Route& way, std::string_view
   std::vector<std::string> hops(way.forwarders.size());
   std::transform(way.forwarders.begin(), way.forwarders.end(), hops.begin(),
                  [](const net::Address& a) { return net::to_string(a); });
-  chain = std::accumulate(std::next(hops.begin()), hops.end(), hops.front(),
-                          [](std::string all, const std::string& h) { return all + "@" + h; });
+  chain = std::accumulate(
+      std::next(hops.begin()), hops.end(), hops.front(),
+      [](std::string all, const std::string& h) { return std::move(all.append("@").append(h)); });
   const std::string ms = std::to_string(way.ping_ms) + " ms";
   std::ostringstream tail;
   tail << "Connecting using " << hops.size() << (hops.size() > 1 ? " proxies" : " proxy")

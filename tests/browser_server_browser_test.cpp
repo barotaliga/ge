@@ -8,6 +8,7 @@
 #include "browser/server_browser.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -86,7 +87,8 @@ struct Lan {
   void run(ServerBrowser& page, double seconds) {
     uint8_t buf[512];
     net::Address from;
-    for (double t = 0; t < seconds; t += 0.005) {
+    const auto steps = static_cast<int>(std::lround(seconds * 200));
+    for (int step = 0; step < steps; ++step) {
       page.frame(0.005);
       const int64_t now = page.clock_us();
       net::sim_advance(net, now);
