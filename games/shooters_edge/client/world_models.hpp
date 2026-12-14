@@ -43,10 +43,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <iterator>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -242,6 +244,17 @@ void place_returning(const Listen& l, double within_s, std::vector<Returning>& o
 // `item` drawn as the hologram `h` (its see-through share, blue light and shell).
 Placed hologram_of(const Placed& item, const ge::classic::HologramLook& h);
 
+// WHAT A MAP'S MODEL READS KEEP (`ModelLoad::memo`): every file opened and every enhanced skin set
+// read, by name, so a list that grows mid-level (a demo's, a hosted game library's) reads only its
+// new names; the world keeps one from its read to its last `remake_world_models`.
+struct ModelMemo {
+  std::unordered_map<std::string, std::shared_ptr<const OpenedModel>> opened;
+  std::unordered_map<std::string, std::vector<ge::assets::Image>> enhanced;  // stem@WxH
+  std::unordered_map<std::string, ge::render::MorphModel>
+      morphs;                               // name#skin, as made from the file
+  std::unordered_set<std::string> missing;  // names the files do not hold (or that did not read)
+};
+
 struct ModelLoad {
   std::span<const std::string> names;  // the server's model list
   // The enhanced cache (`r_models_upscale`: shooters_edge/classic/enhance/cached.hpp's
@@ -259,6 +272,8 @@ struct ModelLoad {
   // The list a game's things are numbered by where that is not `names` (world_things.hpp's
   // `ThingsRead::models`); empty: `names`.
   std::span<const std::string> listed{};
+  // The reads kept from the last time (none: every file opened afresh).
+  ModelMemo* memo = nullptr;
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is

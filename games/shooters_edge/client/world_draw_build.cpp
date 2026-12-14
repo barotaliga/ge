@@ -271,11 +271,18 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   GE_ZONE("load.models");
   ModelLoad load = models;
   load.cache = f.models_cache;
+  load.memo = f.models_memo.get();                        // only the list's new names are opened
   const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)
-  ModelsRead read = read_models(files, palette, f.scene.map, load, game);
+  ModelsRead read = [&] {
+    GE_ZONE("load.models.read");
+    return read_models(files, palette, f.scene.map, load, game);
+  }();
   const bool in_load = d.loading;
   if (!in_load) ge::gpu::begin_load(d);
-  create_models(d, f.pipelines, f.models, f.layout, std::move(read));
+  {
+    GE_ZONE("load.models.upload");
+    create_models(d, f.pipelines, f.models, f.layout, std::move(read));
+  }
   const bool ok = f.pipelines.finish(d);
   if (!in_load) ge::gpu::end_load(d);
   if (!ok) error = "the models' passes did not compile";
@@ -307,6 +314,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->has_map = read->has_map;
   f->scene = std::move(read->scene);
   f->models_cache = read->models_cache;
+  f->models_memo = std::move(read->models_memo);
   f->listed = read->listed;
   f->fog = ge::brush::map_fog(f->scene.map);
   look::map_liquid_alphas(f->scene.map, f->liquid_alpha);

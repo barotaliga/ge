@@ -350,6 +350,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   part.begin(read_zone(5));
   ModelLoad load = models;
   if (picture.ce.models) load.cache = cache;
+  r->models_memo = std::make_unique<ModelMemo>();
+  load.memo = r->models_memo.get();
   r->models = read_models(files, palette_copy, r->scene.map, load, game);
   r->models_cache = load.cache;
   r->listed = models.names.size();
