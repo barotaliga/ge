@@ -1,8 +1,8 @@
 // The letter kit drawn (ui/letter_kit.hpp): glyph boxes on a scaled canvas, big words, letter
-// sets laid out and drawn as pieces, toned copies made once, a game's word hooks.
+// sets laid out and drawn as pieces, faded copies made once, a game's word hooks.
 //
-// ge:summary Tests the letter kit drawn: glyph boxes, big words, pieces, toned sets, word hooks
-// ge:keywords letter-kit glyph-sheet menu-canvas word-pieces toned word-hooks test
+// ge:summary Tests the letter kit drawn: glyph boxes, big words, pieces, faded sets, word hooks
+// ge:keywords letter-kit glyph-sheet menu-canvas word-pieces faded word-hooks test
 // ge:skill ui
 #include "ui/letter_kit.hpp"
 
@@ -63,7 +63,7 @@ TEST(a_finer_sheet_is_filtered) {
 TEST(spaces_advance_but_draw_nothing) {
   const Image sheet = make_image(128, 128, hex(0xffffff));
   DrawList out = blank_list();
-  SheetWriter(out, MenuCanvas{}, GlyphSheet{.glyph_width = 6, .image = &sheet})
+  SheetWriter(out, MenuCanvas{}, GlyphSheet{.advance = 6, .image = &sheet})
       .line({0, 0}, "a b", false);
   CHECK(out.size() == 2);
   CHECK(nth_box(out, 1).rect.x == 12);
@@ -124,13 +124,13 @@ TEST(pieces_draw_their_part_of_the_picture_with_their_shade) {
 
 TEST(a_grey_copy_is_made_once_and_again_after_a_new_cut) {
   LetterSet set = two_letters();
-  TonedSets toned;
-  const LetterSet& grey = toned.of(set, charset::ColourLevel::grey);
+  FadedSets faded;
+  const LetterSet& grey = faded.of(set, charset::ColourLevel::grey);
   CHECK(grey.pictures.at('a').rgba[0] == 54);
-  CHECK(&toned.of(set, charset::ColourLevel::grey) == &grey);
-  CHECK(&toned.of(set, charset::ColourLevel::full) == &set);
+  CHECK(&faded.of(set, charset::ColourLevel::grey) == &grey);
+  CHECK(&faded.of(set, charset::ColourLevel::full) == &set);
   set.pictures['c'] = make_image(2, 2, hex(0x0000ff));
-  CHECK(toned.of(set, charset::ColourLevel::grey).pictures.count('c') == 1);
+  CHECK(faded.of(set, charset::ColourLevel::grey).pictures.count('c') == 1);
 }
 
 TEST(a_row_word_falls_back_to_big_glyphs_when_the_game_does_not_draw_it) {

@@ -200,7 +200,7 @@ numbers alone) and the same boxes (`engine/ui/letter_kit.hpp`, the drawing).
 - **Pieces**: a word is drawn as pieces back to front, a frame built from repeated strips
   (`add_strip`) and then the letters (`add_letters`), each part of a picture with a shade. The
   focused look uses the second set when it has the piece wanted, else the first.
-- **Toned sets**: `TonedSets` keeps half-colour and grey copies of a set (each pixel's luma
+- **Faded sets**: `FadedSets` keeps half-colour and grey copies of a set (each pixel's luma
   kept, with half or none of its colour; alpha untouched), made again when the set is cut again.
   A list of games shows the one playing in colour, one that mixes in at half, the rest grey.
 - **Word hooks**: a game may draw a menu row's word in its own letters (`WordHooks`); when it

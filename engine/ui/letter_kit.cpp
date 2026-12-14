@@ -1,8 +1,8 @@
-// The letter kit drawn (letter_kit.hpp): glyph boxes, laid-out letters, pieces, toned copies,
+// The letter kit drawn (letter_kit.hpp): glyph boxes, laid-out letters, pieces, faded copies,
 // the game's word hooks.
 //
-// ge:summary The letter kit drawn: glyph boxes, letters, pieces, toned copies, word hooks
-// ge:keywords letter-kit glyph-sheet letter-set word-pieces toned word-hooks
+// ge:summary The letter kit drawn: glyph boxes, letters, pieces, faded copies, word hooks
+// ge:keywords letter-kit glyph-sheet letter-set word-pieces faded word-hooks
 // ge:skill ui
 // ge:test tests/ui_letter_kit_test.cpp
 #include "ui/letter_kit.hpp"
@@ -39,7 +39,7 @@ Box SheetWriter::cell_box(Rect place, uint8_t code) const {
 
 void SheetWriter::glyph(Vec2 at, uint8_t code, float opacity) const {
   if (sheet_.image == nullptr || charset::leaves_no_mark(code)) return;
-  Box b = cell_box({at.x, at.y, sheet_.glyph_width, charset::kCellUnits}, code);
+  Box b = cell_box({at.x, at.y, sheet_.advance, charset::kCellUnits}, code);
   b.opacity = opacity;
   out_.box(b);
 }
@@ -47,7 +47,7 @@ void SheetWriter::glyph(Vec2 at, uint8_t code, float opacity) const {
 void SheetWriter::line(Vec2 at, std::string_view text, bool second, float opacity) const {
   for (size_t n = 0; n < text.size(); ++n) {
     const auto code = static_cast<uint8_t>(text[n]);
-    const float x = at.x + sheet_.glyph_width * static_cast<float>(n);
+    const float x = at.x + sheet_.advance * static_cast<float>(n);
     glyph({x, at.y}, second ? charset::second_set(code) : code, opacity);
   }
 }
@@ -133,16 +133,16 @@ void draw_pieces(DrawList& out, const MenuCanvas& c, Vec2 at, std::span<const Wo
   }
 }
 
-const LetterSet& TonedSets::of(const LetterSet& set, charset::ColourLevel level) {
+const LetterSet& FadedSets::of(const LetterSet& set, charset::ColourLevel level) {
   if (level == charset::ColourLevel::full || set.pictures.empty()) return set;
   const uint8_t* first = set.pictures.begin()->second.rgba.data();
-  const auto same = [&](const Kept& k) { return k.source == &set && k.level == level; };
-  auto it = std::find_if(kept_.begin(), kept_.end(), same);
-  if (it == kept_.end()) {
-    Kept fresh;
+  const auto same = [&](const Faded& k) { return k.source == &set && k.level == level; };
+  auto it = std::find_if(copies_.begin(), copies_.end(), same);
+  if (it == copies_.end()) {
+    Faded fresh;
     fresh.source = &set;
     fresh.level = level;
-    it = kept_.insert(kept_.end(), std::move(fresh));
+    it = copies_.insert(copies_.end(), std::move(fresh));
   }
   if (it->first_pixels == first && it->count == set.pictures.size()) return it->copy;
   it->copy = set;

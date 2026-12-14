@@ -10,7 +10,7 @@
 //   - A LETTER SET is one picture a character, laid out by the game's gap rule (`lay_out`).
 //     A word to draw is a list of PIECES, back to front: a frame built from repeated strips
 //     first, then the letters; each piece is part of a picture, with a shade.
-//   - TONED COPIES of a set in half colour or grey (`TonedSets`), made once and made again
+//   - FADED COPIES of a set in half colour or grey (`FadedSets`), made once and made again
 //     when the set is cut again.
 //   - WORD HOOKS: a game may draw a menu row's word in its own letters; when it cannot, the row
 //     is written big from the sheet.
@@ -19,9 +19,9 @@
 // filtered when finer; no edge is feathered.
 //
 // ge:summary The letter kit drawn: a menu canvas, glyph sheet text (both sets, big), letter
-// ge:summary sets laid out by a gap rule, word pieces, toned copies, a game's word hooks
+// ge:summary sets laid out by a gap rule, word pieces, faded copies, a game's word hooks
 // ge:keywords letter-kit menu-canvas glyph-sheet conchars second-set big-text letter-set
-// ge:keywords word-pieces frame strip shade toned grey half-colour word-hooks menu-word
+// ge:keywords word-pieces frame strip shade faded grey half-colour word-hooks menu-word
 // ge:skill ui
 // ge:test tests/ui_letter_kit_test.cpp
 #pragma once
@@ -51,8 +51,8 @@ struct MenuCanvas {
 
 // A 16 x 16 glyph sheet: the picture, how fine it is, and how wide a glyph is drawn.
 struct GlyphSheet {
-  float glyph_width = 8;  // canvas units a glyph takes and advances
-  float density = 1;      // texels per canvas unit: 1 for the pack's own sheet
+  float advance = 8;  // canvas units a glyph takes and advances
+  float density = 1;  // texels per canvas unit: 1 for the pack's own sheet
   const Image* image = nullptr;
 };
 
@@ -109,19 +109,19 @@ void add_letters(std::vector<WordPiece>& pieces, const LetterSet& set, std::stri
 void draw_pieces(DrawList& out, const MenuCanvas& c, Vec2 at, std::span<const WordPiece> pieces);
 
 // Copies of letter sets in less colour, kept per set and level.
-class TonedSets {
+class FadedSets {
  public:
   const LetterSet& of(const LetterSet& set, charset::ColourLevel level);
 
  private:
-  struct Kept {
+  struct Faded {
     const LetterSet* source = nullptr;
     charset::ColourLevel level = charset::ColourLevel::full;
     const uint8_t* first_pixels = nullptr;
     size_t count = 0;
     LetterSet copy;
   };
-  std::list<Kept> kept_;  // a list: a copy handed out stays where it is
+  std::list<Faded> copies_;  // a list: a copy handed out stays where it is
 };
 
 // A game's own menu words: `draw` answers whether it drew the row's word, `width` its width in

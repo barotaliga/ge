@@ -71,7 +71,7 @@ WordSpan walk_on_frame(std::string_view word, const WidthOf& cell_of, const Fram
 
 namespace {
 // The share of colour each level keeps.
-double kept_share(ColourLevel level) { return level == ColourLevel::half ? 0.5 : 0.0; }
+double colour_share(ColourLevel level) { return level == ColourLevel::half ? 0.5 : 0.0; }
 
 uint8_t to_byte(double v) {
   const double rounded = v < 0 ? 0.0 : v + 0.5;
@@ -81,7 +81,7 @@ uint8_t to_byte(double v) {
 
 void reduce_colour(std::span<uint8_t> rgba, ColourLevel level) {
   if (level == ColourLevel::full) return;
-  const double share = kept_share(level);
+  const double share = colour_share(level);
   for (size_t px = 0; px + 3 < rgba.size(); px += 4) {
     std::span<uint8_t> p = rgba.subspan(px, 3);
     const double luma = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];

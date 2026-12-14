@@ -18,7 +18,7 @@
 // ge:summary The letter kit's numbers: glyph sheet cells, the second set, letter walks with a
 // ge:summary game's gap rule or on a frame, colour levels, first-letter-capital labels
 // ge:keywords letter-kit glyph-sheet cell second-set conchars letter-walk spacing gap kerning
-// ge:keywords frame colour-level desaturate grey luma half-colour label capital sentence-case
+// ge:keywords frame colour-level desaturate grey luma half-colour label capital first-capital
 // ge:skill ui
 // ge:test tests/charset_letter_walk_test.cpp
 #pragma once
