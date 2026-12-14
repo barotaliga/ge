@@ -86,12 +86,6 @@
       "why": "struct: four bytes written little-endian by shifts, an idiom"
     },
     {
-      "file": "engine/charset/pen.cpp",
-      "name": "paint_dot",
-      "level": "warn",
-      "why": "struct: a pen's dot as a circle, square or turned lozenge from our own Style record"
-    },
-    {
       "file": "engine/charset/pixel.cpp",
       "name": "segment",
       "level": "fail",
@@ -198,12 +192,6 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: USB HID usage ids in the key-name table, defined by the HID usage tables"
-    },
-    {
-      "file": "engine/input/names.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "struct: a few USB HID usage ids as named constants, values of the HID usage tables; a list of names with numbers"
     },
     {
       "file": "engine/input/state.cpp",
