@@ -28,6 +28,13 @@ bool q3_shared_hit(int32_t weapon) {
   return weapon == gc::kQ3Machinegun || weapon == gc::kQ3Shotgun || weapon == gc::kQ3Chaingun;
 }
 
+std::string_view q3_glow_name(int32_t weapon) {
+  if (weapon == gc::kQ3Railgun) return "q3_slug_mark";
+  if (weapon == gc::kQ3PlasmaGun) return "q3_bolt_mark";
+  if (weapon == gc::kQ3Bfg) return "q3_ball_mark";
+  return {};
+}
+
 bool q3_shared_shot(int32_t weapon) {
   return weapon == gc::kQ3RocketLauncher || weapon == gc::kQ3GrenadeLauncher ||
          weapon == gc::kQ3ProxLauncher;
@@ -89,17 +96,29 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       continue;
     }
     if (e.kind != Q3EffectKind::burst) continue;
+    bool taken = false;
+    if (e.mark != Q3Mark::none && !q3_glow_name(e.weapon).empty()) {
+      // A slug's, a bolt's or a ball's mark on the wall: the shared glowing melt (r_decals),
+      // pressed on the face it stood off.
+      Effect glow;
+      glow.kind = EffectKind::named;
+      glow.name = q3_glow_name(e.weapon);
+      glow.at = e.at;
+      glow.way = e.facing;
+      fx.effects.push_back(glow);
+      taken = true;
+    }
     if (e.ball && q3_shared_shot(e.weapon)) {
       fx.explosions.push_back(e.at);
+      taken = true;
     } else if (!e.ball && q3_shared_hit(e.weapon)) {  // a bullet's hit on a wall
       Effect hit;
       hit.kind = EffectKind::impact;
       hit.at = e.at;
       fx.effects.push_back(hit);
-    } else {
-      continue;
+      taken = true;
     }
-    newest = std::max(newest, e.born_ms);
+    if (taken) newest = std::max(newest, e.born_ms);
   }
   fx.game_taken_ms = newest;
   // Each shot of a gun that throws cases, once: a flash at the gun's point along the view.
