@@ -209,6 +209,7 @@ class Q3Things final : public WorldThings {
   void begin_gore(const ThingsFrame& f, const Q3Scene& scene);
   void note_alive(const Q3SceneFigure& fig, const Figure& look, const gc::Q3FigurePose& pose);
   void add_gore(const ThingsFrame& f);
+  void add_caps(const Ragdoll& b, const ba::EntityLight& light, uint32_t corners);
   // The scene with the player's own shots drawn from the gun he moved (r_viewmodel_x/y/z,
   // client/own_shots.hpp): his missiles fading onto their paths, his rails' starts moved; `scene`
   // itself when his gun is where the game holds it.
@@ -293,6 +294,17 @@ class Q3Things final : public WorldThings {
   bool gore_on_ = false;
   int32_t gore_flesh_ = -1;
   std::vector<ge::core::Vec3> gore_caps_;
+  // Each piece's meshes as last built (its figure and caps), by its number: drawn again as they
+  // are while none of its points has moved and its light is the same, so a piece at rest costs a
+  // copy (`add_gore`). Dropped when the piece is no longer drawn.
+  struct GoreKept {
+    ca::Q3MeshList meshes;
+    std::vector<ge::core::Vec3> at;  // its body's points it was built at
+    ba::EntityLight light;
+    uint64_t frame = 0;  // the frame it was last drawn
+  };
+  std::unordered_map<uint64_t, GoreKept> gore_kept_;
+  uint64_t gore_frame_ = 0;
 };
 
 }  // namespace detail::q3_things

@@ -272,6 +272,35 @@ TEST(a_limp_figure_is_its_full_detail_vertices_where_they_lie) {
   CHECK_BITS(placed[0].vertices[0].nrm[2], 1.0f);
 }
 
+TEST(meshes_kept_from_one_list_are_added_to_another_as_they_were) {
+  ca::Q3MeshList built;
+  ba::PlacedMesh a, b;
+  a.material = 3;
+  b.material = 5;
+  const ca::Q3MeshList::Open one = built.add(a, 3, 3);
+  for (uint32_t i = 0; i < 3; ++i) one.vertices[i].pos[0] = float(i), one.indices[i] = 2 - i;
+  const ca::Q3MeshList::Open two = built.add(b, 4, 6);
+  for (uint32_t i = 0; i < 4; ++i) two.vertices[i].pos[1] = float(10 + i);
+  for (uint32_t i = 0; i < 6; ++i) two.indices[i] = i % 4;
+  // A list that holds a mesh already takes the second mesh alone: its vertices, its indices.
+  ca::Q3MeshList frame;
+  frame.add(a, 2, 2);
+  const std::span<ba::SceneVertex> added = frame.append(built, 1);
+  CHECK(added.size() == 4);
+  CHECK_BITS(added[3].pos[1], 13.0f);
+  const std::span<const ba::PlacedMesh> placed = frame.placed();
+  CHECK(placed.size() == 2);
+  if (placed.size() != 2) return;
+  CHECK(placed[1].material == 5);
+  CHECK(placed[1].vertices.data() == added.data());
+  CHECK(placed[1].indices.size() == 6 && placed[1].indices[5] == 1);
+  // From the start: every mesh, after what the list holds.
+  const std::span<ba::SceneVertex> all = frame.append(built);
+  CHECK(all.size() == 7);
+  CHECK(frame.room().meshes == 4 && frame.room().vertices == 13 && frame.room().indices == 17);
+  CHECK(frame.placed()[2].indices[0] == 2);
+}
+
 TEST(each_view_picks_its_own_level_of_detail_and_a_model_in_fog_is_drawn_in_it) {
   ct::Q3FigureFiles figure = fixture_figure(true);
   ba::MaterialScene scene;
