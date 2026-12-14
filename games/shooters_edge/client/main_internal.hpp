@@ -43,6 +43,7 @@
 #include "gpu/frame_gate.hpp"
 #include "gpu/surface.hpp"
 #include "gpu/target.hpp"
+#include "gpu/vendor_latency.hpp"
 #include "hud/hud.hpp"
 #include "hud/spinner.hpp"
 #include "input/mouse_capture.hpp"
@@ -464,6 +465,7 @@ struct MainRun {
   uint64_t& frame_start_ns;
   double& game_t;
   ge::gpu::FrameGate& gate;
+  ge::gpu::VendorLatency& vendor;
   const ge::input::InputState& idle;
   uint64_t& last;
   int32_t& latency_applied;
