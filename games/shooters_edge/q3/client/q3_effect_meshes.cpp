@@ -287,7 +287,7 @@ void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
     // A pellet counts on the frame its shot begins: what it leaves is kept here for its life.
     wet_bubbles(line.from, cut.end);
     if (!cut.wall && !cut.body) return;
-    if (cut.wall && on_.marks) {
+    if (cut.wall && on_.marks && !shared_.holes) {  // else the shared hit's hole
       marks_.stamp(*d.f.map, Q3Mark::bullet, cut.end, cut.facing, kPelletDent,
                    float(chance(cut.end, now_ms_) % 360u), kOwnColour, now_ms_);
     }

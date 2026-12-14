@@ -155,26 +155,6 @@ Q3PictureLook q3_drip_look(float age) {
   return {20.0f * gone + 16.0f, byte_of(1.0f - gone)};
 }
 
-float q3_line_meets_box(const Vec3f& from, const Vec3f& to, const Vec3f& origin,
-                        const float mins[3], const float maxs[3]) {
-  // The slab of each axis narrows the stretch of the line that lies inside the box.
-  const float a[3] = {from.x - origin.x, from.y - origin.y, from.z - origin.z};
-  const float d[3] = {to.x - from.x, to.y - from.y, to.z - from.z};
-  float enter = 0, leave = 1;
-  for (int k = 0; k < 3; ++k) {
-    if (d[k] == 0) {
-      if (a[k] < mins[k] || a[k] > maxs[k]) return 1;
-      continue;
-    }
-    float first = (mins[k] - a[k]) / d[k], second = (maxs[k] - a[k]) / d[k];
-    if (first > second) std::swap(first, second);
-    enter = std::max(enter, first);
-    leave = std::min(leave, second);
-    if (enter > leave) return 1;
-  }
-  return enter;
-}
-
 Q3LineCut q3_line_cut(ge::brush::BrushTracer* world, const Q3Scene& scene,
                       const Q3SceneLine& line) {
   Q3LineCut cut;
@@ -192,7 +172,7 @@ Q3LineCut q3_line_cut(ge::brush::BrushTracer* world, const Q3Scene& scene,
   }
   for (const Q3SceneFigure& body : scene.figures) {
     if (body.client == line.owner || body.pose.dead) continue;
-    const float met = q3_line_meets_box(line.from, line.to, body.origin, kBodyMins, kBodyMaxs);
+    const float met = q3_line_meets_box(line.from, line.to, body.origin, kQ3BodyMins, kQ3BodyMaxs);
     if (met < reach) {
       reach = met;
       cut.wall = false;

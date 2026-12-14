@@ -134,11 +134,6 @@ Q3Mote q3_plasma_spark(const ge::shooter::Vec3f& origin, const ge::shooter::Vec3
 // Where a mote that `falls` is `age_ms` after it started.
 ge::shooter::Vec3f q3_mote_at(const Q3Mote& mote, int32_t age_ms, bool falls);
 
-// How far along `from` to `to` a line first meets a standing body's box about `origin` (mins
-// and maxs about it), 0 to 1; 1: it passes the box by. A line that starts inside meets it at 0.
-float q3_line_meets_box(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to,
-                        const ge::shooter::Vec3f& origin, const float mins[3], const float maxs[3]);
-
 // Where a line ends: at the first wall (by `world`; null: no world is asked) or the first of
 // the scene's living figures that is not `owner`'s.
 struct Q3LineCut {
