@@ -2156,6 +2156,16 @@ four bytes of its float, since an IOSurface holds no depth format) and the motio
 MetalFX then scales, and the second submit's post pass reads its output. Everywhere else the
 resolve stays.
 
+**DLSS on NVIDIA GPUs** (M105k, `render/vendor_upscale.hpp`) takes the same place, the same way,
+on the Vulkan side device: the colour copied into a shared RGBA16F image, the depth (reversed-z,
+told to DLSS) into a shared R32F image and the motion into an RG16F one, DLSS writing its output
+into a shared RGBA16F storage image the post pass reads. NVIDIA's SDK is object code under a
+licence that keeps it out of the tree and out of any GPL build, so it is fetched at configure time
+only when the builder asks (`-DGE_DLSS=ON`, `cmake/VendorUpscalers.cmake`), built into its own
+library (`ge_vendor_upscale`) that only an MPL program may link, and registered with the side
+device as a plug-in (`gpu/native/vendor_upscaler.hpp`). A program without it, a GPU it does not run
+on, or a driver without shared semaphores keeps the resolve, and setting it up says why.
+
 **As built (M7c)** (`render/taa.hpp`): the jitter is the Halton (2, 3) cycle, centred, of
 8 points at full size and `ceil(8 / scale²)` (at most 32) below it, applied to the projection
 as a sub-pixel shift (`fill_uniforms`'s `jitter_px`). The resolve is one compute pass at the

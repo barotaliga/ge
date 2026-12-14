@@ -109,7 +109,8 @@ The checklist for a new extension, in every game that gets it:
   the connection, `q3/net/q3_packs.hpp`, and our client end proves itself and fetches the same
   way); open: their wiring into the window (a fetched pack written to the player's folder and
   mounted); the window's server list asks Quake III Arena's masters and servers in the game's
-  own words (`q3/net/q3_list.hpp`, `se-q3-list`);
+  own words (`q3/net/q3_list.hpp`, `se-q3-list`); a local match runs that same server inside the
+  window's process (`client/host_local.hpp`), joined on 127.0.0.1;
   the window's remote joins a server of the game, its frames read through the recording reader
   and its hands sent as the game's moves (`q3/net/q3_remote.hpp`, `se-q3-join`);
   on the native protocol

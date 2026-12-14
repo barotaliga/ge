@@ -61,11 +61,14 @@ inline constexpr int kKinds = 12;
 // kTeleLightReach units down (light_probe.hpp's `light_below`), packed into the face's vertices'
 // style word: kTeleLitMark in the top byte, each colour's luxel byte (red low), as the lightmaps
 // hold it. The modern look's field is drawn under it (bsp.wgsl's `tele_light`); a word without the
-// mark is lit full.
+// lit mark mark is lit full.
 inline constexpr float kTeleLightOut = 16;
 inline constexpr int kTeleLightSteps = 8;
 inline constexpr float kTeleLightReach = 512;
 inline constexpr uint32_t kTeleLitMark = 0x01000000u;
+// A teleporter's face whose field is a glow the room shows through (a 46 map's pad column, as its
+// own material draws it), marked in the same word's top byte (bsp.wgsl's fs_over_modern).
+inline constexpr uint32_t kTeleGlowMark = 0x02000000u;
 inline uint32_t tele_lit(const float rgb[3]) {
   uint32_t w = kTeleLitMark;
   for (int k = 0; k < 3; ++k) {
