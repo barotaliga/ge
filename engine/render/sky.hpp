@@ -150,8 +150,10 @@ FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
 void create_sky_faces(gpu::Device& device, Sky& sky);
 // Decide which tables this frame rebuilds.
 void prepare_sky(Sky& sky, const FrameView& view);
-// The tables' compute pass ("sky.tables"): what prepare decided, then the aerial volume and the
-// shafts' (after the frame block is written: the shafts read its camera and cloud).
+// The tables' compute passes, each only when it has something to make: "sky.tables" (the
+// transmittance, multiscatter, view and moon tables prepare decided), "sky.aerial" (the aerial
+// volume) and "sky.shafts" (after the frame block is written: the shafts read its camera and
+// cloud).
 void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder);
 // What the sky's light buffer holds after the last tables' pass (frame.wgsl's SkyLight), read

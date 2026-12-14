@@ -410,15 +410,25 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
     sky.prepared = false;
     return;
   }
-  wgpu::ComputePassEncoder pass = rec.compute(encoder, "sky.tables");
-  PassStat& stat = rec.current();
+  // Three passes, so gpustats names what a frame remakes: the tables that follow the air, the
+  // sun and the moon ("sky.tables", rare), the aerial volume ("sky.aerial", whenever the view
+  // turns) and the shafts ("sky.shafts", every frame under a lit cloud deck). Each is left out
+  // when it has nothing to make.
+  wgpu::ComputePassEncoder pass;
+  PassStat* stat = nullptr;
+  auto open = [&](const char* name) {
+    if (pass) pass.End();
+    pass = rec.compute(encoder, name);
+    stat = &rec.current();
+  };
   auto run = [&](uint32_t pipeline, const wgpu::BindGroup* g, uint32_t x, uint32_t y) {
     pass.SetPipeline(pipelines.compute(pipeline));
     pass.SetBindGroup(0, g[0]);
     pass.SetBindGroup(1, g[1]);
     pass.DispatchWorkgroups(x, y);
-    ++stat.dispatches;
+    ++stat->dispatches;
   };
+  if (sky.build_tables || sky.build_view || sky.build_moon) open("sky.tables");
   if (sky.build_tables) {
     run(sky.p_transmittance, sky.g_transmittance, groups(kTransmittanceW, 8),
         groups(kTransmittanceH, 8));
@@ -434,8 +444,14 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
     run(sky.p_moon_light, sky.g_moon_light, 1, 1);
   }
   // A column of the volume a workgroup (its slices scanned together, sky_tables.wgsl).
-  if (sky.build_aerial) run(sky.p_aerial, sky.g_aerial, kAerialW, kAerialH);
-  if (sky.build_shafts) run(sky.p_shafts, sky.g_shafts, groups(kShaftW, 8), groups(kShaftH, 8));
+  if (sky.build_aerial) {
+    open("sky.aerial");
+    run(sky.p_aerial, sky.g_aerial, kAerialW, kAerialH);
+  }
+  if (sky.build_shafts) {
+    open("sky.shafts");
+    run(sky.p_shafts, sky.g_shafts, groups(kShaftW, 8), groups(kShaftH, 8));
+  }
   pass.End();
   sky.build_tables = false;
   sky.build_view = false;

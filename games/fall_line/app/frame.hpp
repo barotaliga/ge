@@ -4,7 +4,8 @@
 // `pass_table_faults` holds the order to the engine's check.
 //
 //   sky.tables           -> sky.transmittance sky.multiscatter sky.view sky.moon_view (at night)
-//                           sky.aerial sky.light
+//                           sky.light
+//   sky.aerial           -> sky.aerial
 //   skinning             -> figures.posed (every racer's skier model posed into his mesh)
 //   terrain.cull         -> terrain.tiles terrain.indirect (and terrain.normals, once)
 //   instances.cull       -> instances.early (the forest, the figures and the crowd: the
