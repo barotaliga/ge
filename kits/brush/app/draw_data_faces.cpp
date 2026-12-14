@@ -22,6 +22,7 @@
 #include "brush/app/material_scene.hpp"
 #include "brush/app/warp_grid.hpp"
 #include "brush/bytes.hpp"
+#include "brush/light_probe.hpp"
 #include "brush/lights.hpp"
 #include "brush/read.hpp"
 #include "brush/srgb.hpp"
@@ -146,6 +147,8 @@ void lay_vertices(Loading& L) {
   std::vector<Portal>& faces = L.faces;  // the teleporters' faces, merged into panels later
   s.face_runs.assign(m.surfaces.size(), {0, 0});
   s.model_vertices.assign(m.models.size(), {UINT32_MAX, 0});
+  LightProbe probe;  // made at the first teleporter's face (tele_light)
+  bool probed = false;
   for (size_t si = 0; si < m.surfaces.size(); ++si) {
     const Surface& sf = m.surfaces[si];
     Kind kind = kSolid;
@@ -192,6 +195,26 @@ void lay_vertices(Loading& L) {
     for (uint32_t i = sf.first; i < sf.first + sf.count; ++i) {
       lo = std::min(lo, m.indices[i]);
       hi = std::max(hi, m.indices[i]);
+    }
+    // A teleporter's face is lit by the room it stands in: the baked light on the floor before it
+    // (kTeleLit, read by the modern look's field); with none found it stays lit full.
+    uint32_t tele_light = 0xffffffffu;
+    if (kind == kTele && sf.count > 0 && !m.light_rgb.empty()) {
+      if (!probed) probe = make_light_probe(m), probed = true;
+      float mid[3] = {0, 0, 0};
+      for (uint32_t v = lo; v <= hi; ++v)
+        for (int k = 0; k < 3; ++k) mid[k] += m.vertices[v].pos[k] / float(hi - lo + 1);
+      // The brightest floor along the line out of the face: the alcove a gate stands in is often
+      // darker than the room it opens on.
+      float best = -1;
+      for (int step = 1; step <= kTeleLightSteps; ++step) {
+        float at[3], rgb[3];
+        for (int k = 0; k < 3; ++k)
+          at[k] = mid[k] + kTeleLightOut * float(step) * m.vertices[lo].nrm[k];
+        if (!light_below(probe, m, at, rgb, kTeleLightReach)) continue;
+        const float sum = rgb[0] + rgb[1] + rgb[2];
+        if (sum > best) best = sum, tele_light = tele_lit(rgb);
+      }
     }
     if (sf.count == 0) continue;
     const uint32_t base = uint32_t(s.vertices.size());
@@ -288,6 +311,7 @@ void lay_vertices(Loading& L) {
         for (uint32_t k = 0; k < sf.styles; ++k)
           d.styles &= ~(uint32_t(255 - sf.style[k]) << (8 * k));
       }
+      if (kind == kTele) d.styles = tele_light;  // no lightmap: the word carries the room's light
       d.anim = anim_of[sf.texture] | (sf.flowing && kind != kSky ? kAnimFlowing : 0u);
       s.vertices.push_back(d);
       if (kind == kSolid && size_t(sf.texture) < hard_of.size() && hard_of[size_t(sf.texture)]) {
