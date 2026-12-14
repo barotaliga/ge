@@ -259,6 +259,9 @@ struct Options {
   };
   std::vector<Pool> pools;
   bool portal_lights = true;  // each teleporter's panel lights its room with a slow pulse
+  // A teleporter's face drawn as a shimmering field (v2); off: its own warped picture, as the
+  // classic draws it (r_teleports).
+  bool teleport_field = true;
   // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, r_bonfires): from higher
   // up, softer and brighter (`fire_light_gain`).
   bool bonfires = false;
@@ -491,7 +494,8 @@ struct GpuBsp {
   float fast_sky[4];
   // The sky box's turn this frame (sky_box.hpp's `sky_box_turn`): the matrix's rows; the first
   // row's w the GL look's wave clock (Options::wave_clock), the second's its ripple's most in
-  // texels (Scene::warp_reach), the third's unused.
+  // texels (Scene::warp_reach), the third's 1 for the teleporters' faces as their warped pictures
+  // (Options::teleport_field off).
   float sky_turn[3][4];
   // The textures' detail: x the mip they are drawn from at the nearest (Options::picmip), y 1 for
   // the faces as painted (Options::fullbright), zw unused.
