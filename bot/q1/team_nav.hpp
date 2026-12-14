@@ -1,7 +1,7 @@
 // A TEAM GAME'S MAP, SHARED BY ITS FIGHTERS: the nav graph off the map (shooterbots/map_nav.hpp),
 // the dives into the pockets only the water reaches, and the place names, with the one call that
-// sets a fighter up on its slot over them. Our recorded team game (bot/q1/match.hpp) and a team of bots
-// on someone else's server (bot/q1/team.hpp) set their fighters up the same way.
+// sets a fighter up on its slot over them. Our recorded team game (bot/q1/match.hpp) and a team of
+// bots on someone else's server (bot/q1/team.hpp) set their fighters up the same way.
 //
 // THE DIVES: made once, when the first fighter has read the map's items: for each item no route
 // from the map's main part reaches, the pocket it stands in (the dry nodes reached from it and not

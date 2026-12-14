@@ -8,13 +8,13 @@
 
 #include <string>
 
+#include "bot/q1/team.hpp"
+#include "bot/q1/team_areas.hpp"
+#include "bot/q1/team_view.hpp"
 #include "core/output.hpp"
 #include "platform/window.hpp"
 #include "shooters_edge/client/bot_view.hpp"
 #include "shooters_edge/client/title.hpp"
-#include "bot/q1/team.hpp"
-#include "bot/q1/team_areas.hpp"
-#include "bot/q1/team_view.hpp"
 #include "ui/console.hpp"
 
 namespace shooters_edge::client {

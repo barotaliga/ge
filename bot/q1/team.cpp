@@ -651,8 +651,8 @@ bool bot_team_stop(BotTeam& t, std::string& error) {
   std::ofstream team(t.cfg.out + "/team.txt");
   for (const bt::TeamLine& l : t.team.log)
     team << ge::core::num::to_fixed(l.t, 1) << " " << l.slot << " " << l.text << "\n";
-  std::ofstream log(t.cfg.out + "/log.txt");
-  for (const std::string& l : t.log) log << l << "\n";
+  std::ofstream lines(t.cfg.out + "/log.txt");
+  for (const std::string& l : t.log) lines << l << "\n";
   return true;
 }
 

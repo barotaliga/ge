@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -36,7 +37,6 @@
 #include "shooters_edge/client/demo_dzip.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "bot/q1/match.hpp"
 #include "vfs/bzip2.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/lzma.hpp"

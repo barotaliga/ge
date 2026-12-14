@@ -19,6 +19,8 @@
 #include <memory>
 #include <utility>
 
+#include "bot/q1/mirror.hpp"
+#include "bot/q1/team_nav.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "net/conditions.hpp"
@@ -42,11 +44,9 @@
 #include "shooters_edge/client/record_cvars.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
-#include "bot/q1/mirror.hpp"
 #include "shooters_edge/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
-#include "bot/q1/team_nav.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
 #include "shooters_edge/server/commands.hpp"
 

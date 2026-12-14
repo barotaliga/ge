@@ -21,11 +21,11 @@
 // ge:test tests/shooters_edge_bot_team_test.cpp
 #pragma once
 
+#include "bot/q1/team.hpp"
+#include "bot/q1/team_areas.hpp"
 #include "platform/window.hpp"
 #include "render/view.hpp"
 #include "shooters_edge/client/args.hpp"
-#include "bot/q1/team.hpp"
-#include "bot/q1/team_areas.hpp"
 #include "ui/draw.hpp"
 
 namespace shooters_edge::client {

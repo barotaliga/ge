@@ -40,6 +40,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -58,7 +59,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/wire_inside.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "bot/q1/match.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 

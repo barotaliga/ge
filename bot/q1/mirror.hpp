@@ -1,8 +1,9 @@
 // THE CLIENT'S WORLD: a fighter's world rebuilt from what its QuakeWorld client was sent, so a bot
 // plays on a server it cannot read (an existing server somewhere else) exactly as it plays on
 // ours. The fighter (shooterbots/fighter.hpp) reads a match through `shooterbots::BotView`; the
-// mirror's `ClientWorld` is the shooter kit's state a view is made of, filled only from the client (qw_client.hpp), so whatever the fighter reads is a fact the server
-// sent this player and nothing more.
+// mirror's `ClientWorld` is the shooter kit's state a view is made of, filled only from the client
+// (qw_client.hpp), so whatever the fighter reads is a fact the server sent this player and nothing
+// more.
 //
 // WHAT IS FILLED, each `mirror_update` (one a client tick, before its move is asked for):
 // - THE PLAYERS sent in the newest packet (the client's own always is): their places, their views
@@ -46,9 +47,9 @@
 #include <vector>
 
 #include "shooter/brush_hull.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
 
 namespace shooters_edge::net {
 

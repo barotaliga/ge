@@ -34,9 +34,9 @@
 #include <memory>
 #include <string>
 
+#include "bot/q1/team.hpp"
 #include "capture/av_export.hpp"
 #include "lab/raster.hpp"
-#include "bot/q1/team.hpp"
 
 namespace shooters_edge::net {
 

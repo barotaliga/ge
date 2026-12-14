@@ -36,6 +36,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "hub/archive.hpp"
 #include "hub/content.hpp"
@@ -52,7 +53,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/play_content.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "bot/q1/match.hpp"
 #include "tv/node.hpp"
 #include "tv/websocket.hpp"
 #include "vfs/pak.hpp"

@@ -11,11 +11,11 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
+#include "bot/q1/mirror.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "bot/q1/mirror.hpp"
-#include "bot/q1/match.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

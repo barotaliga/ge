@@ -57,6 +57,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/mirror.hpp"
+#include "bot/q1/team_nav.hpp"
 #include "net/transport.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/features.hpp"
@@ -66,9 +68,7 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
-#include "bot/q1/mirror.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
-#include "bot/q1/team_nav.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::net {

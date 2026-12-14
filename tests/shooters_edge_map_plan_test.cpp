@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
+#include "bot/q1/team_nav.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooterbots/goals.hpp"
@@ -16,8 +18,6 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "bot/q1/match.hpp"
-#include "bot/q1/team_nav.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

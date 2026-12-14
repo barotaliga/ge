@@ -12,16 +12,16 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
+#include "bot/q1/team.hpp"
+#include "bot/q1/team_view.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/entity_text.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "bot/q1/team.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
-#include "bot/q1/match.hpp"
-#include "bot/q1/team_view.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/qc_server.hpp"

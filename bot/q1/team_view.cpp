@@ -6,8 +6,8 @@
 #include "bot/q1/team_view.hpp"
 
 #include <algorithm>
-#include <cmath>
 
+#include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "shooterbots/knowledge.hpp"
 #include "shooterbots/pilot.hpp"
@@ -202,15 +202,16 @@ gl::Picture team_view(TeamView& v, const BotTeam& t, int w, int h) {
         gl::draw_ring(p, px(it.at.x), py(it.at.y), 11, col);
       }
       const double yaw = me.v_angle.y * 3.14159265358979 / 180.0;
-      gl::draw_line(p, mx, my, mx + 14 * std::cos(yaw), my - 14 * std::sin(yaw), col, 2);
+      gl::draw_line(p, mx, my, mx + 14 * ge::core::libm::cos(yaw),
+                    my - 14 * ge::core::libm::sin(yaw), col, 2);
       if (s.index == t.leader) {
         // The team's leader: a gold star round its marker.
         double sx[10], sy[10];
         for (int pt = 0; pt < 10; pt++) {
           const double a = 3.14159265358979 * (0.5 + pt / 5.0);
           const double r = pt % 2 == 0 ? 15 : 7;
-          sx[pt] = mx + r * std::cos(a);
-          sy[pt] = my - r * std::sin(a);
+          sx[pt] = mx + r * ge::core::libm::cos(a);
+          sy[pt] = my - r * ge::core::libm::sin(a);
         }
         for (int pt = 0; pt < 10; pt++)
           gl::draw_line(p, sx[pt], sy[pt], sx[(pt + 1) % 10], sy[(pt + 1) % 10], kLeader, 2);

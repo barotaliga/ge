@@ -28,6 +28,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
+#include "bot/q1/team_nav.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "core/prng.hpp"
@@ -45,8 +47,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "bot/q1/match.hpp"
-#include "bot/q1/team_nav.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/qc_server.hpp"

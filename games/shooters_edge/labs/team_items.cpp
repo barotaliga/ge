@@ -101,8 +101,8 @@ void report_hits(ge::lab::Lab& lab, const cn::TeamMatchReport& r) {
                                  : 0,
                  "share");
   }
-  // A launcher lying with a fighter near holding none (bot/q1/match.hpp kRlNearWhy): what he made of
-  // it, and the role of those not going for it.
+  // A launcher lying with a fighter near holding none (bot/q1/match.hpp kRlNearWhy): what he made
+  // of it, and the role of those not going for it.
   {
     int64_t all = 0;
     for (const int64_t v : r.rl_near) all += v;

@@ -33,8 +33,8 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/classic/locs.hpp"
 #include "bot/q1/team.hpp"
+#include "shooters_edge/classic/locs.hpp"
 
 namespace shooters_edge::net {
 

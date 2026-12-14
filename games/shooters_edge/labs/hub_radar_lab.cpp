@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "hub/archive.hpp"
 #include "hub/pages.hpp"
@@ -30,7 +31,6 @@
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "bot/q1/match.hpp"
 
 namespace {
 

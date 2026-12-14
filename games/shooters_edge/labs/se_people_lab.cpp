@@ -65,6 +65,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -89,7 +90,6 @@
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/show_read.hpp"
 #include "shooters_edge/labs/show_report.hpp"
-#include "bot/q1/match.hpp"
 
 namespace {
 

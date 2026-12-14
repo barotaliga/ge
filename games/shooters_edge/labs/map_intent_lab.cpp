@@ -42,6 +42,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/compile/compile.hpp"
 #include "brush/compile/plan.hpp"
 #include "brush/read.hpp"
@@ -57,7 +58,6 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "bot/q1/match.hpp"
 
 namespace {
 

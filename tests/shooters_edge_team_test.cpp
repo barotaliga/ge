@@ -19,13 +19,13 @@
 #include <string>
 
 #include "ai/why.hpp"
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/bumps_read.hpp"
-#include "bot/q1/match.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

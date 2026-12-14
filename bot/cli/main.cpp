@@ -1,8 +1,9 @@
 // SEBOT, THE STANDALONE BOTS (docs/sebot.md): `sebot connect <host:port> --count 4 --team <name>
 // --basedir <the player's packs>` joins a QuakeWorld server with a squad of bots
-// (bot/q1/team.hpp) and plays until stopped. A flag's value follows it after `=` or a space: a tick every 13 ms on the wall clock, every line
-// typed on stdin a console line for the bots (`bot2 skill novice`, `ready`, `status`, `quit`),
-// what the server prints and the bots say written to stdout, and the team's report every
+// (bot/q1/team.hpp) and plays until stopped. A flag's value follows it after `=` or a space: a tick
+// every 13 ms on the wall clock, every line typed on stdin a console line for the bots (`bot2 skill
+// novice`, `ready`, `status`, `quit`), what the server prints and the bots say written to stdout,
+// and the team's report every
 // `--report` seconds. With `--out=<folder>` the match folder is written when it stops (each bot's
 // client recording, the team's lines, the log). `--seconds` stops it after that long; `--until-end`
 // when the match mod says the match is over. `--view=<file.mp4>` records the team's picture
@@ -29,12 +30,12 @@
 #include <thread>
 #include <vector>
 
-#include "lab/png.hpp"
-#include "shooterbots/handles.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
 #include "bot/q1/feed.hpp"
 #include "bot/q1/team.hpp"
 #include "bot/q1/team_view.hpp"
+#include "lab/png.hpp"
+#include "shooterbots/handles.hpp"
+#include "shooters_edge/bots/arsenals.hpp"
 
 namespace sn = shooters_edge::net;
 

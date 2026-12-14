@@ -30,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -44,7 +45,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
-#include "bot/q1/match.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace {
