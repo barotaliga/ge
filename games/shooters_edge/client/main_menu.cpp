@@ -183,7 +183,7 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
   auto& synth = r.early.synth;
   auto& world = r.world;
   auto& end_bench = r.end_bench;
-  auto& heard = r.heard;
+  auto& set_faders = r.set_faders;
   auto& load_listen_world = r.load_listen_world;
   auto& save_settings = r.save_settings;
   auto& start_attract = r.start_attract;
@@ -241,7 +241,7 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     }
     cl::keys_to_menu(game_menu, menu_host, queue, held);  // CUSTOMIZE CONTROLS' key
     // The clicks (and a mod's own menus' sounds), from the game's recordings, at its volume.
-    synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
+    set_faders();
     cl::play_menu_frame(menu_sounds, game_menu, adapter, files, cl::kDemoVolume);
     if (std::string demo = game_menu.take_demo(); !demo.empty()) {  // DEMOS: checked, played
       bench_ask = std::move(demo);

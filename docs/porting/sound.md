@@ -13,6 +13,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Engine | `engine/audio/room.hpp`, `reverb.hpp` | The room round the listener probed by rays (mean free path, open share, RT60), the reverb it makes |
 | Engine | `engine/audio/music.hpp`, `music_console.hpp`, `flac.hpp` | The soundtrack: a stereo track off the game thread, `cd` and `bgmvolume` |
 | Engine | `engine/net/voice.hpp`, `voice_codec.hpp`, `engine/console/talk.hpp` | Voice chat: Opus, the gate and push-to-talk, the host's relay by route, the jitter buffer, the mix; the talk commands |
+| Engine | `engine/audio/faders.hpp` | The buses by what a sound is: effects, music, ambience; `volume` the master over effects and ambience, `s_volume_effects`, `s_volume_ambience`, `bgmvolume` (`s_volume_music`) |
 | Engine | `engine/audio/meter.hpp` | A sound checked by its meters when nobody can listen |
 | Classic enhance | `games/shooters_edge/classicenhance/sound.hpp` | The pack's sounds denoised, at 48 kHz, the top band rebuilt (`s_upscale`) |
 | Shell | `games/shooters_edge/sound/ambience.hpp` | Ambience by leaf: water and sky levels off the map |
@@ -31,6 +32,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Files | WAV under `sound/` | WAV under `sound/`; player sounds by figure | WAV and other formats | sound lumps in the archive (a new reader) |
 | Ambience | by the map's leaves | by the map's entities' loop sounds | entity loops | sector sounds |
 | Footsteps | none (remix's `cr_sounds q2` makes Quake II's: `g_footsteps 1` on the classic rules) | its own, by the surface's `.mat` material (`cl_footsteps`) | its own | none |
+| On the ambience bus | the water's and the sky's beds, the level's static loops | the entities' loops (`s_ambient`) | entity loops | sector sounds |
 | Looped sounds of one kind | the level's loops of one file merged into one, always | entity loops merged into one (`al_merge_looping`) | merged | none |
 | The music switched off | stops (`cd off`) | pauses where it is (`ogg_enable`, the console's `off_pauses`) | | |
 | Voice on our server | `*ge_ext` voice bit, `sv_voip` off by default | the same route, its own message id | the same route | the same route |

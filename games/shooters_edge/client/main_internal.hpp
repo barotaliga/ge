@@ -494,7 +494,7 @@ struct MainRun {
   std::function<void(FxState&)> ready_fx;
   std::function<void()> present_frame;
   std::function<ge::hud::Style()> hud_look;
-  std::function<double()> heard;
+  std::function<void()> set_faders;  // the player's volumes on the synth's buses
   std::function<std::span<const BehindMover>(const std::vector<ge::shooter::BrushModel>*)>
       behind_movers;
   std::function<void(GameScreen&, const shooters_edge::hud::Status&)> bar_chat_lines;
