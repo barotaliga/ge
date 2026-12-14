@@ -90,7 +90,7 @@ struct Game {
   // Classic remix on a dedicated server (client/remix_dedicated.hpp): the other game's files the
   // maps are read through while the cr_ rules turn it on.
   cl::RemixFiles remix;
-  std::unique_ptr<cl::LoadedMap> map;
+  std::shared_ptr<cl::LoadedMap> map;
   sv::RulesRunner rules;
   Q2NetConfig cfg;
   gs::WebFiles web;                  // the server's own web files (sv_http_port)
@@ -139,6 +139,15 @@ struct Game {
   // The bots `sv_bots` seats (bots/bot_seats.hpp): players with no connection, their moves run
   // each frame after the clients'.
   bots::BotSeats bots;
+  // THE WINDOW'S OWN SERVER (client/listen.hpp's ListenHost; null on a dedicated one): its player
+  // is slot 0, a seat with no connection the window moves; a map the rules ask for is read by the
+  // window (`host->asked`) and handed back (`host_change`).
+  cl::ListenHost* host = nullptr;
+  std::vector<sh::Packet> host_moves;       // the window's player's moves for the next frame
+  bool host_seated = false;                 // slot 0 on the rules now playing
+  std::string host_asked;                   // the map last asked of the window, until it comes
+  std::shared_ptr<cl::LoadedMap> supplied;  // the map the window read for the change under way
+  int changes = 0;                          // maps moved to (the window's view follows them)
 };
 
 // The bots' moves for the next frame, one rules step long.
@@ -189,6 +198,11 @@ void console_lines(void* g, std::vector<std::string>& out);
 void player_view(const void* g, int player, std::vector<uint8_t>& out);
 void tv_commands(const void* g, std::vector<ge::replay::PlayerCommand>& out);
 gs::LobbyPhase phase(const void* g);
+// The window's own server (q2_game_host.cpp).
+void host_bind(Game& g);
+void sync_host(Game& g);
+void host_tap(void* ctx, const sv::RulesCommon& rules);
+void take_host_moves(Game& g, std::vector<sh::Packet>& out);
 
 }  // namespace detail::q2_game
 
