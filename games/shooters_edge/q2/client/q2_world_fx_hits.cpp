@@ -147,6 +147,10 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
     return true;
   }
   if (e.name != "te_railtrail") return false;
+  SlugLine slug;  // its round's blow is a beam's (ragdolls.hpp's mark_slug_blows)
+  for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
+  slug.t = t;
+  s.slugs.push_back(slug);
   // The rail: a beam and a line circling it (r_beams), or cl_railtrail_type's own.
   if (s.on.q2.rail_type > 0) {
     rail_trail(s, e.entity, from, to, t);

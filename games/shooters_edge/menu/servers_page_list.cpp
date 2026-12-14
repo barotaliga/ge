@@ -97,13 +97,11 @@ void ServersPage::write_caches() {
 }
 
 void ServersPage::tell_done() {
-  // f_sbrefreshdone: the player's alias run once a refresh's sweep is over (tp_triggers 0 stops
-  // it, as it stops the other f_ hooks).
+  // f_sbrefreshdone: the player's alias run once a refresh's sweep is over, tp_triggers or not
+  // (that gates only what fires inside a match).
   if (told_done_ || !gn::server_list_done(list_, now_us_)) return;
   told_done_ = true;
   if (con_ == nullptr || con_->aliases().count("f_sbrefreshdone") == 0) return;
-  const ge::console::Cvar* fire = con_->cvars().find("tp_triggers");
-  if (fire != nullptr && std::atof(fire->value.c_str()) == 0) return;
   con_->append("f_sbrefreshdone");
 }
 

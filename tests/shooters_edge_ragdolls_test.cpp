@@ -493,3 +493,20 @@ TEST(with_r_gore_a_figure_killed_outright_tears_from_the_pose_it_last_stood_in) 
     for (const cl::Ragdoll& b : r.bodies) CHECK(b.gore);
   }
 }
+
+TEST(a_round_on_a_rails_line_is_a_beams_blow_along_it_and_no_other_is) {
+  const double on[3] = {1, 1, 0.1}, off[3] = {1, 1, 2}, way[3] = {0, 0, 1};
+  std::vector<cl::LimpBlow> blows = {
+      cl::round_blow(shooters_edge::effects::BloodBy::pellet, 1, on, way, 2.0),
+      cl::round_blow(shooters_edge::effects::BloodBy::pellet, 1, off, way, 2.0),
+      cl::round_blow(shooters_edge::effects::BloodBy::pellet, 1, on, way, 5.0)};
+  cl::SlugLine rail;  // fired along +x through the first
+  rail.from[0] = -3, rail.from[1] = 1, rail.from[2] = 0;
+  rail.to[0] = 6, rail.to[1] = 1, rail.to[2] = 0;
+  rail.t = 2.0;
+  const std::vector<cl::SlugLine> slugs = {rail};
+  cl::mark_slug_blows(blows, slugs);
+  CHECK(blows[0].beam && blows[0].dir[0] > 0.999 && blows[0].damage >= cl::kSlugDamage);
+  CHECK(!blows[1].beam);  // off its line
+  CHECK(!blows[2].beam);  // another moment
+}

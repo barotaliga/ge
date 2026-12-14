@@ -353,6 +353,9 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   // The limp bodies' world: the blows still pushing, and the map's point hull (Quake's family) or
   // its brushes (Quake II's).
   std::erase_if(s.blows, [t](const LimpBlow& b) { return b.t > t || t - b.t > kBlowKeepS; });
+  // A rail's round strikes along its line: the body is sliced on its plane (r_gore).
+  std::erase_if(s.slugs, [t](const SlugLine& g) { return g.t > t || t - g.t > 2 * kSlugSameS; });
+  if (!s.slugs.empty()) mark_slug_blows(s.blows, s.slugs);
   out.blows = s.blows;
   out.hull = nullptr;
   out.brushes = nullptr;

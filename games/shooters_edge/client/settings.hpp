@@ -38,6 +38,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -65,12 +66,26 @@ std::vector<std::filesystem::path> series_settings_files(const std::string& data
 // outside the game: console/cfg.hpp § SAVING ONE PART), and the game's own settings alone in the
 // first search directory's config.cfg. Without it, or with a session's own config, all of them
 // in that one file.
-bool save_settings(ge::console::Console& con, const std::filesystem::path& series = {});
+// While the loaded game has its own config (classic/game_configs.hpp) the changes go there and the
+// series' config is left as it was, unless `to_series` (`cfg_save_global`).
+bool save_settings(ge::console::Console& con, const std::filesystem::path& series = {},
+                   bool to_series = false);
 // `cfg_save_global`: the settings written to the player's own series config (`series.front()`),
 // even when the program's own beside it is the one they are written to (`series_settings_files`).
 // `series` outlives `con`.
 void add_save_global_command(ge::console::Console& con,
                              const std::vector<std::filesystem::path>& series);
+
+// `cfg_save` and `cfg_load` over the series' config: without a name `cfg_save` is the window's own
+// save (`save`: the series' config and the game's own file, or the game's own config,
+// classic/game_configs.hpp); a named config (`cfg_save empezar`) is the player's for every game,
+// written beside the series' config (the folder of `series.back()`) and read from there first by
+// `cfg_load empezar`, so it never meets a game's named config (`cfg_save_game empezar`). With no
+// series' config (a session's own, no data folder) the engine's commands stay as they are.
+// `series` and `save` outlive `con`.
+void add_series_config_commands(ge::console::Console& con,
+                                const std::vector<std::filesystem::path>& series,
+                                const std::function<void()>& save);
 
 struct UserInfo {
   int top = 0, bottom = 0;  // topcolor, bottomcolor

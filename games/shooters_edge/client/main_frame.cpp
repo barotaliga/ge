@@ -152,6 +152,7 @@ FrameEnd main_frame(MainRun& r) {
   auto& frame_start_ns = r.frame_start_ns;
   auto& game_t = r.game_t;
   auto& gate = r.gate;
+  auto& vendor = r.vendor;
   auto& idle = r.idle;
   auto& last = r.last;
   auto& latency_applied = r.latency_applied;
@@ -254,6 +255,7 @@ FrameEnd main_frame(MainRun& r) {
     if (pacing.in_force().vsync != vsync_applied || pacing.in_force().latency != latency_applied)
       configure_surface();
     const double gpu_s = gate.wait(*device, latency_applied);
+    vendor.before_input(latency_applied == 1);  // the driver starts the frame just in time
     frame_start_ns = ge::platform::pace(*window, pacing, gpu_s);
   }
   queue.clear();
@@ -315,7 +317,7 @@ FrameEnd main_frame(MainRun& r) {
   // watched at its pace (its play bar); without the menu's bit the keys drive the menu.
   if (input.focus_lost) focused = false;
   if (input.focus_gained) focused = true;
-  if (input.focus_gained) cl::team_event(console, "f_focusgained");
+  if (input.focus_gained) cl::hook_event(console, "f_focusgained");
   // SHIFT held over a demo playing at its pace takes the mouse for free look (demo_free_look).
   const bool shift_look = bench.active && bench.paced && !remote.active && !con_view.open() &&
                           !game_menu.open() &&

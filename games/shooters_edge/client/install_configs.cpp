@@ -20,6 +20,7 @@
 #include "console/cfg.hpp"
 #include "console/lex.hpp"
 #include "core/output.hpp"
+#include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/client/load_order.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "vfs/search.hpp"
@@ -353,6 +354,8 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
     under_player({&own, 1});
   }
   const bool ran = run_path(c, own);
+  ge::classic::register_game_config(c);
+  ge::classic::run_game_config(c);  // the game's own config stands over both
   const con::Cvar* again = c.cvars().find("fs_autoexec");
   if (again != nullptr && again->on()) {
     run_folder_autoexecs(c, root, game, content, out);
@@ -360,6 +363,21 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   }
   restore_console_keys(c, console_keys);
   return ran;
+}
+
+void run_global_settings(con::Console& c, const std::string& basedir, const std::string& game,
+                         const SeriesConfig& series) {
+  const KeptKeys console_keys = keep_console_keys(c);
+  ge::classic::put_back_defaults(c);
+  const auto run_series = [&] {
+    for (const fs::path& f : series.files) run_path(c, f);
+  };
+  if (series.outside)
+    series.outside(run_series);
+  else
+    run_series();
+  run_path(c, settings_dir(basedir, game) / con::kConfigFile);
+  restore_console_keys(c, console_keys);
 }
 
 bool commands_given(const std::vector<std::string>& plus) {
@@ -442,6 +460,9 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
     else
       run_series();
     run_file(own);
+    ge::classic::register_game_config(c);  // the game's own config: `cfg_reset all` deletes it
+    const fs::path game_own = settings_dir(basedir, game) / ge::classic::game_config_name(c);
+    run_file(game_own);  // over both, when the player saved one (cfg_save_game)
   };
   // The game's order as the engine's steps (console/cfg.hpp's `start`), each of its own kind.
   using Kind = con::StartStep::Kind;
