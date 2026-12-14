@@ -7,7 +7,9 @@
 // ge:keywords test quality r_quality quality-preset custom menu-quality preset_level
 // ge:keywords r_budget quality-auto
 // ge:skill console testing
+#include <cstdlib>
 #include <string>
+#include <string_view>
 
 #include "check.hpp"
 #include "console/console.hpp"
@@ -75,6 +77,28 @@ TEST(every_drawn_switch_is_in_the_table_and_no_bake) {
   }
 }
 
+// A level costs at least the one under it: over level 1, no row is switched off or turned down
+// as the level climbs (a number never falls, low < medium < high). Level 0 is the classic look,
+// apart; how the smaller picture is enlarged (r_scale_smooth, a mode, and r_scale_sharpen) acts
+// only under full size and goes back to its default there, costing nothing.
+TEST(no_row_falls_as_the_level_climbs) {
+  const gc::PresetTable& t = sm::quality_table();
+  const auto rank = [](std::string_view v) {
+    if (v == "low") return 0.0;
+    if (v == "medium") return 1.0;
+    if (v == "high") return 2.0;
+    return std::strtod(std::string(v).c_str(), nullptr);
+  };
+  for (const gc::PresetRow& r : t.rows) {
+    const std::string name(r.cvar);
+    if (name == "vid_classic" || name == "r_scale_smooth" || name == "r_scale_sharpen") continue;
+    for (int level = 2; level < t.levels; ++level)
+      CHECK_MSG(rank(gc::preset_value(r, level)) >= rank(gc::preset_value(r, level - 1)),
+                std::string(r.cvar) + " falls from level " + std::to_string(level - 1) + " to " +
+                    std::to_string(level));
+  }
+}
+
 TEST(each_level_differs_from_its_neighbours_and_zero_is_classic) {
   const gc::PresetTable& t = sm::quality_table();
   for (int level = 1; level < t.levels; ++level) {
@@ -91,7 +115,7 @@ TEST(each_level_differs_from_its_neighbours_and_zero_is_classic) {
 TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   Window w;
   w.con.execute("r_quality 5");
-  CHECK(w.picture.render_scale == 1 && !w.picture.ce.shadows && !w.picture.ce.water);
+  CHECK(w.picture.render_scale == 1 && w.picture.ce.shadows && w.picture.ce.water);
   CHECK(gc::preset_level(w.con.cvars(), sm::quality_table()) == 5);
   w.con.execute("r_quality 0");
   CHECK(w.picture.classic && !w.picture.ce.textures);

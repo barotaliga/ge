@@ -54,7 +54,7 @@ void add_cvars(con::Console& c, Settings& s) {
           .values = "custom: each r_ setting as set (the default); low: the cheapest look; medium: "
                     "between; high: the whole look; top: everything at its best; auto: the best "
                     "that fits r_budget; 0..1: cheapest to best, by measured cost",
-          .related = "r_enhance r_look"},
+          .related = "r_enhance"},
          &s.quality);
   v.bind({.name = "r_budget",
           .fallback = "8.3",
