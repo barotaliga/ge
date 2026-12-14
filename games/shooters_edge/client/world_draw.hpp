@@ -97,11 +97,14 @@ bool world_compiled(ge::gpu::Device& device, WorldDraw& w);
 // The pipelines finished and the targets made at the window's size now. False with the reason.
 bool finish_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height,
                   std::string& error);
-// A recording's model list grown mid-level (a model the server first precached after the level
-// began): the models on `models.names` read and uploaded again, the map, its passes and what is
-// in flight (particles, marks) kept, as the classic clients load the one model where it arrives.
-// False (with the reason in `error` when one failed) where the world is not made yet or draws no
-// models of its own: make the world again then.
+// How many of the server's models the world was read with (its model list's length): a list
+// grown past it has models the world draws nothing for until `remake_world_models`.
+size_t world_listed_models(const WorldDraw& w);
+// A recording's or the window's own server's model list grown mid-level (a model the server first
+// precached after the level began): the models on `models.names` read and uploaded again, the map,
+// its passes and what is in flight (particles, marks) kept, as the classic clients load the one
+// model where it arrives. False (with the reason in `error` when one failed) where the world is not
+// made yet or draws no models of its own: make the world again then.
 bool remake_world_models(ge::gpu::Device& device, WorldDraw& w, const SearchPath& files,
                          const ModelLoad& models, std::string& error,
                          const GameAdapter& game = home_adapter());

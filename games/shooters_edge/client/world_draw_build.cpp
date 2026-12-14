@@ -263,6 +263,8 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
 
 void WorldDrawDeleter::operator()(WorldDraw* w) const { delete w; }
 
+size_t world_listed_models(const WorldDraw& f) { return f.listed; }
+
 bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& files,
                          const ModelLoad& models, std::string& error, const GameAdapter& game) {
   if (f.built < kBuildSteps || f.pictured) return false;  // not made yet, or no models of its own
@@ -277,6 +279,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   const bool ok = f.pipelines.finish(d);
   if (!in_load) ge::gpu::end_load(d);
   if (!ok) error = "the models' passes did not compile";
+  f.listed = models.names.size();
   return ok;
 }
 
@@ -304,6 +307,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->has_map = read->has_map;
   f->scene = std::move(read->scene);
   f->models_cache = read->models_cache;
+  f->listed = read->listed;
   f->fog = ge::brush::map_fog(f->scene.map);
   look::map_liquid_alphas(f->scene.map, f->liquid_alpha);
   f->sky = read->sky;

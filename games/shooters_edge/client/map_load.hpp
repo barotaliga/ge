@@ -80,6 +80,9 @@ struct MapLoad {
   // the load.
   const RemixFiles* remix = nullptr;
   bool plaque_gone = false;  // the loading plaque gave up on this load (kPlaqueMostS)
+  // The server's model list's length the world shown last tried to read its models again for
+  // (take_load): a list grown mid-level is read once at each length, not every frame on a failure.
+  size_t models_tried = 0;
 };
 
 // The most seconds the loading plaque stays over a load: then "Loading plaque timed out." and the
@@ -170,7 +173,8 @@ LoadStep step_load(MapLoad& load, ge::gpu::Device& device, uint32_t width, uint3
 // `con`, the old world kept; a world made warmed up from `at.view` a frame at a time (a measured
 // run: not at all) and then handed over to `world` (`current`: it is the server's map's; `fresh`: a
 // new map's, so what was seen of the last is let go). 0, or the window's exit code (1 the world, 2
-// the server) with the error line said.
+// the server) with the error line said. A world shown whose server's model list grew since (a model
+// a hosted game library first precached mid-level) reads the new models in, the map kept.
 struct LoadWindow {
   ge::gpu::Device* device = nullptr;
   uint32_t width = 0, height = 0;
