@@ -10,12 +10,13 @@
 // colormap's rows are resolved through the palette (the classic software look).
 // A 46 map's coordinates become texels by its pictures' sizes, its light pages go into the
 // atlas lifted, a face lit by its vertices reads a block of luxels a triangle whose corners are
-// its vertices' colours, and a picture's marks hide a face or make it a window.
+// its vertices' colours, and a picture's marks hide a face or make it a window. A texture's
+// alternate cycle sits after its main frames, named by a head before them.
 //
 // ge:summary Tests the BSP scene's texture source: upscaled textures, their rects, st and mips
 // ge:keywords test brush scene load_scene texture-source upscaled atlas mips st rect lit
 // ge:keywords surface-atlas relief seen-lights fill-light fixture palette-indices colormap
-// ge:keywords v46 light-page vertex-light luxel-block light-lift face-marks
+// ge:keywords v46 light-page vertex-light luxel-block light-lift face-marks alternate-cycle
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
@@ -641,6 +642,45 @@ TEST(a_plain_face_the_light_never_reached_is_dark_on_a_quake_map_only) {
       CHECK(dark == 0 && full > 0);
     }
   }
+}
+
+// A texture with an alternate cycle (a button's "+0" lit look and "+a" spent look) is animated
+// even with one main frame: its block in `frames` is a head naming the alternate's frames, the
+// main frames, then the alternate's; the alternate's own faces are drawn still.
+TEST(a_texture_with_an_alternate_cycle_carries_a_head_naming_it) {
+  ge::brush::Fixture f = ge::brush::sample_fixture();
+  f.rooms[0].floor = "+0button";
+  f.rooms[0].ceiling = "+abutton";
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v29, &map, &error), error);
+  ba::Pack pack;
+  pack.bytes = map;
+  pack.files.push_back({"maps/button.bsp", 0, uint32_t(map.size())});
+  ba::Scene s;
+  CHECK_MSG(ba::load_scene(pack, "maps/button.bsp", grey_palette(), &s, &error), error);
+  const auto first_vertex = [&](const std::string& name) -> const ba::DrawVertex* {
+    for (size_t si = 0; si < s.map.surfaces.size(); ++si) {
+      const auto [first, count] = s.face_runs[si];
+      if (count >= 3 && s.map.textures[s.map.surfaces[si].texture].name == name)
+        return &s.vertices[s.indices[first]];
+    }
+    return nullptr;
+  };
+  const ba::DrawVertex* lit = first_vertex("+0button");
+  const ba::DrawVertex* spent = first_vertex("+abutton");
+  CHECK(lit != nullptr && spent != nullptr);
+  if (lit == nullptr || spent == nullptr) return;
+  const uint32_t first = lit->anim & 0xffffu, count = (lit->anim >> 16) & 127u;
+  CHECK(count == 1 && first >= 1 && first + 2 <= s.frames.size());
+  if (count != 1 || first < 1 || first + 2 > s.frames.size()) return;
+  const auto& head = s.frames[first - 1];
+  CHECK(head[0] == float(first + 1) && head[1] == 1.0f);  // the alternate's one frame, next
+  for (int k = 0; k < 4; ++k) {
+    CHECK(s.frames[first][size_t(k)] == lit->rect[k]);        // the main frame: the lit look
+    CHECK(s.frames[first + 1][size_t(k)] == spent->rect[k]);  // the alternate: the spent look
+  }
+  CHECK(spent->anim == 0);
 }
 
 TEST(the_palette_indices_sit_beside_the_colours_until_a_texture_is_replaced) {

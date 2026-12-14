@@ -47,7 +47,8 @@ void set_movers(BspDraw& d, std::span<const Mover> movers) {
     GpuMover& g = d.mover_rows[m.model];
     const float o[3] = {float(m.offset[0]), float(m.offset[1]), float(m.offset[2])};
     const uint32_t hidden = m.hidden ? 1 : 0;
-    const uint32_t frame = m.frame < 0 ? 0 : uint32_t(m.frame) + 1;
+    const uint32_t frame =
+        (m.frame < 0 ? 0 : uint32_t(m.frame) + 1) | (m.alternate ? kMoverAlternate : 0u);
     const float* q = m.rotation;
     if (g.range[2] == hidden && g.range[3] == frame && g.offset[0] == o[0] && g.offset[1] == o[1] &&
         g.offset[2] == o[2] && g.rotation[0] == q[0] && g.rotation[1] == q[1] &&
