@@ -1,7 +1,8 @@
 // Quake's row of the client's game module table (client/client_module.hpp): its adapter, which
 // the window, the web viewer and the demo video read Quake's content with, and nQuake's settings
 // pack (`cfg_nquake`, nquake.hpp), its own settings (q1_cvars.hpp), and its recording formats with
-// their conversions (q1_demo.hpp). Quake's own effects and HUD are the shared client's defaults.
+// their conversions (q1_demo.hpp), and the Dzip archive its single-player recordings are shared in
+// (q1_demo_dzip.hpp). Quake's own effects and HUD are the shared client's defaults.
 //
 // ge:summary Quake's row of the client module table: its adapter, settings pack and recordings
 // ge:keywords client-module q1 module-row adapter qw-adapter
@@ -11,6 +12,7 @@
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/client/q1_cvars.hpp"
 #include "shooters_edge/q1/client/q1_demo.hpp"
+#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 
 namespace shooters_edge::client {
@@ -24,6 +26,7 @@ const ClientModule q1_client_module{
         "a single-player demo (it opens with the music track: digits and a newline), a "
         "client recording (a time and a record type 0..2) or a multiview recording (a "
         "milliseconds byte, a record type and the server data)",
+    .archive = &q1_dzip_archive,
     .adapter = &qw_adapter,
     .add_cvars = &add_q1_cvars,
     .convert_stream = &q1_convert_stream,

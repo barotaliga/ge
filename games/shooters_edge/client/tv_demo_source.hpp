@@ -13,12 +13,13 @@
 // from its search (`/v1/demos?per=500&page=N`, page after page): a hub's recording is named
 // `<server>/<date time> <mode> <map>.ged`, so each server is a playlist, and its key is its own
 // SHA-256 (the archive's name for it, checked again when it is fetched). A file whose
-// ending is a recording's (`kRecordingEndings`) is a recording. A Dzip (`.dz`) or a zip archive is
-// opened by its directory alone, fetched as ranges of the file (its head, then its directory at
-// its end), so an archive of thousands of recordings is listed for a few hundred KB; each entry
-// that is a recording is a recording of the source, fetched later as its own range. An item with
-// more than `small_archives` archives takes the small ones (under `small_bytes`) as one recording
-// each (the demo player opens a packed recording), and lists the large ones.
+// ending is a recording's (`kRecordingEndings`) is a recording. A game's own archive (a module
+// row's, demo_archive.hpp) or a zip archive is opened by its directory alone, fetched as ranges of
+// the file (its head, then its directory at its end), so an archive of thousands of recordings is
+// listed for a few hundred KB; each entry that is a recording is a recording of the source, fetched
+// later as its own range. An item with more than `small_archives` archives takes the small ones
+// (under `small_bytes`) as one recording each (the demo player opens a packed recording), and lists
+// the large ones.
 //
 // THE PLAYLISTS (`source_playlists`): one a folder (an archive's folders are folders too), titled
 // by the folder's last part, described by the item's title and the folder's path; a folder of more
@@ -27,12 +28,14 @@
 // every run and a shared link keeps working.
 //
 // THE FETCH (`source_fetch_start`, `source_fetch_step`): one recording's bytes, a whole file or
-// its range of an archive, unpacked (a Dzip entry written back, a zip entry inflated) and checked
+// its range of an archive, unpacked (a game archive's entry written back, a zip entry
+// inflated) and checked
 // against the archive's checksum.
 //
 // ge:summary A TV demo source: an Internet Archive item or a GitHub repository listed as playlists
 // ge:keywords tv demo-source archive-org internet-archive github repository listing metadata
-// ge:keywords dzip zip range central-directory playlist browse fetch-on-demand read_demo_source
+// ge:keywords demo-archive dzip zip range central-directory playlist browse fetch-on-demand
+// ge:keywords read_demo_source
 // ge:keywords hub demo-master source_read_hub
 // ge:skill replay net
 // ge:test tests/shooters_edge_tv_demo_source_test.cpp
@@ -53,6 +56,8 @@
 #include "tv/playlist.hpp"
 
 namespace shooters_edge::client {
+
+struct DemoArchive;
 
 // The endings (lower case, no dot) of the files a source offers as recordings.
 inline constexpr std::array<std::string_view, 11> kRecordingEndings = {
@@ -79,8 +84,9 @@ struct SourceRecording {
   std::string url;    // where its bytes are
   int64_t from = -1;  // the range of `url` it is (-1: the whole file)
   int64_t to = -1;
-  enum class Pack : uint8_t { none, dzip, zip } pack = Pack::none;
-  uint32_t type = 0;  // a Dzip entry's kind; a zip entry's method
+  enum class Pack : uint8_t { none, game, zip } pack = Pack::none;
+  const DemoArchive* archive = nullptr;  // `game`: whose archive (demo_archive.hpp)
+  uint32_t type = 0;                     // a game archive entry's kind; a zip entry's method
   uint32_t size = 0, packed = 0, middle = 0, check = 0;  // the archive's numbers for it
   uint64_t bytes = 0;                                    // its size as offered
   std::string key;                                       // what a viewer asks the node for
@@ -109,11 +115,12 @@ struct SourceListing {
     std::string path, url;
     uint64_t bytes = 0;
     bool zip = false;
+    const DemoArchive* game = nullptr;  // not a zip: the game's archive it is
   };
   std::vector<Archive> archives;
   size_t archive = 0;
   int stage = 0;
-  uint32_t dir = 0, count = 0;  // a Dzip's, from its head
+  uint32_t dir = 0, count = 0;  // a game archive's, from its head
   int page = 1;                 // a hub: the search's page asked
   ge::net::HttpFetch http;
 };

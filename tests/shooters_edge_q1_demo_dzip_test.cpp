@@ -1,8 +1,8 @@
-// Dzip archives (games/shooters_edge/client/demo_dzip.hpp): a demo's rewritten stream written by
-// hand (the track line; a server info, a baseline by its step and flags and the time in the first
-// block; the time's delta, an entity group moving the entity by a velocity, client data by its
-// changes and a sound by its restored channel and origin in the second; the velocity carried on in
-// the third) comes back as the recording written by hand beside it, byte for byte and under its
+// Dzip archives (games/shooters_edge/q1/client/q1_demo_dzip.hpp): a demo's rewritten stream written
+// by hand (the track line; a server info, a baseline by its step and flags and the time in the
+// first block; the time's delta, an entity group moving the entity by a velocity, client data by
+// its changes and a sound by its restored channel and origin in the second; the velocity carried on
+// in the third) comes back as the recording written by hand beside it, byte for byte and under its
 // checksum; a recording kept whole in the stream's raw tail opens and plays through `open_demo`,
 // alone and inside a zip; the readme beside a demo is not counted; damage and two demos are
 // refused in words.
@@ -16,8 +16,8 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_dzip.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
 #include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
@@ -140,7 +140,7 @@ TEST(a_dz_file_opens_and_plays_through_open_demo_alone_and_in_a_zip) {
     cl::Demo d;
     std::string error;
     CHECK_MSG(cl::open_demo(file, d, error), error);
-    CHECK(d.dzip && d.inner_name == "halls.dem");
+    CHECK(d.archive != nullptr && std::string(d.archive) == "dzip" && d.inner_name == "halls.dem");
     int frames = 0;
     for (;;) {
       const cl::DemoRead r = cl::next_frame(d, error);
