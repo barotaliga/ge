@@ -2,8 +2,8 @@
 // rest made from the player's status, the team's, a demo's and a spectator's events.
 //
 // ge:summary The team chat's canned messages and its events
-// ge:keywords team-chat team_message canned report lost enemypwr team_event demo_event
-// ge:keywords spectate_event carries_flag flooding
+// ge:keywords team-chat team_message canned report lost enemypwr demo_event
+// ge:keywords hook_event carries_flag flooding
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/game_values.hpp"
@@ -229,13 +229,9 @@ std::string team_message(const con::Console& c, const TeamChat& chat, std::strin
   return body.empty() ? body : short_name(c) + body;
 }
 
-void team_event(con::Console& c, std::string_view alias) {
-  if (on(c, "tp_triggers")) run_alias(c, alias);
-}
-
 void demo_event(con::Console& c, TeamChat& chat, bool start, bool ran_out) {
   chat.demo = start;
-  team_event(c, start ? "f_demostart" : "f_demoend");
+  hook_event(c, start ? "f_demostart" : "f_demoend");
   const con::Cvar* next = ran_out ? c.cvars().find("nextdemo") : nullptr;
   if (next == nullptr || next->value.empty()) return;
   const std::string run = next->value;
@@ -243,7 +239,7 @@ void demo_event(con::Console& c, TeamChat& chat, bool start, bool ran_out) {
   c.append(run + "\n");
 }
 
-void spectate_event(con::Console& c, std::string_view alias) { run_alias(c, alias); }
+void hook_event(con::Console& c, std::string_view alias) { run_alias(c, alias); }
 
 bool carries_flag(const DemoState& s) {
   constexpr int kQ1Flags = 16 | 32;                // the red and the blue flag's glow

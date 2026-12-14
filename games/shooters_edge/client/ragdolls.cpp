@@ -571,12 +571,37 @@ void write_frame(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r, R
 // effects to throw the game's pieces.
 void burst_or_tear(Ragdolls& r, size_t i, const RagdollWorld& world, const BlowsOn& blew,
                    double t) {
-  const bool torn = world.gore && tear_ragdoll(r, i, *blew.hardest, blew.damage, t);
-  note_burst(r, r.bodies[i], blew, t);
+  // The blow copied first: it may be the body's own (its last), and tearing moves the bodies.
+  const LimpBlow hardest = *blew.hardest;
+  BlowsOn kept = blew;
+  kept.hardest = &hardest;
+  const bool torn = world.gore && tear_ragdoll(r, i, hardest, blew.damage, t);
+  note_burst(r, r.bodies[i], kept, t);
   r.bursts.back().gore = torn;
 }
 
 }  // namespace
+
+void mark_slug_blows(std::span<LimpBlow> blows, std::span<const SlugLine> slugs) {
+  for (LimpBlow& b : blows) {
+    if (b.blast || b.beam) continue;
+    const Vec3 at{b.at[0], b.at[1], b.at[2]};
+    for (const SlugLine& g : slugs) {
+      if (std::abs(g.t - b.t) > kSlugSameS) continue;
+      const Vec3 from{g.from[0], g.from[1], g.from[2]};
+      const Vec3 way = sub(Vec3{g.to[0], g.to[1], g.to[2]}, from);
+      const double len = length(way);
+      if (len < 1e-6) continue;
+      const Vec3 dir = mul(way, 1 / len);
+      const double along = std::clamp(dot(sub(at, from), dir), 0.0, len);
+      if (length(sub(at, add(from, mul(dir, along)))) > kSlugReachM) continue;
+      b.beam = true;
+      b.dir[0] = dir.x, b.dir[1] = dir.y, b.dir[2] = dir.z;
+      b.damage = std::max(b.damage, kSlugDamage);
+      break;
+    }
+  }
+}
 
 LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const double dir[3],
                     double t) {

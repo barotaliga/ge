@@ -76,6 +76,18 @@ LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const do
                     double t);
 // An explosion's blow at `at` (world m).
 LimpBlow blast_blow(const double at[3], double t);
+// A slug gun's line (Quake II's rail), world m, and when it was fired: the round's blow on its
+// line is a beam's (`mark_slug_blows`).
+struct SlugLine {
+  double from[3] = {0, 0, 0}, to[3] = {0, 0, 0};
+  double t = 0;
+};
+inline constexpr double kSlugReachM = 0.4;  // a blow this near a slug's line was its
+inline constexpr double kSlugSameS = 0.15;  // and struck this near the time it was fired
+inline constexpr double kSlugDamage = 100;  // a slug's least damage (a match's rail)
+// Each round's blow in `blows` that lies on one of `slugs` turned a beam's along it (r_gore slices
+// the body on its plane), its damage the slug's at least.
+void mark_slug_blows(std::span<LimpBlow> blows, std::span<const SlugLine> slugs);
 
 // The shape a figure falls as, by its model's file; null: it keeps its death animation.
 const ge::ragdoll::Shape* ragdoll_shape_of(std::string_view path);

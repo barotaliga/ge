@@ -536,6 +536,15 @@ void run(gl::Lab& lab) {
               spot.body[2] + static_cast<float>(corpse ? ge::core::range(rng, -20, -14)
                                                        : ge::core::range(rng, -12, 14))};
       effects.push_back(e);
+      if (weapon == "rail") {  // a rail's slug through him and on to the wall behind
+        const sh::Vec3f past = e.at + (e.at - scene.staged_from) * 2.0f;
+        const ge::camera::Vec3 a = cl::engine_point(scene.staged_from), b = cl::engine_point(past);
+        cl::SlugLine slug;
+        slug.from[0] = a.x, slug.from[1] = a.y, slug.from[2] = a.z;
+        slug.to[0] = b.x, slug.to[1] = b.y, slug.to[2] = b.z;
+        slug.t = t;
+        fx_state.slugs.push_back(slug);
+      }
       next_hit += kHitEvery;
     }
     if (corpse && bleeding && pieces.empty())

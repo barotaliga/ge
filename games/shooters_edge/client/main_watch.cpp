@@ -384,7 +384,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   const bool was_free = free_look.held;  // SHIFT lets go of the player and takes him back
   cl::free_look_step(free_look, shift_look && mouse.held, held.mouse.dx, held.mouse.dy, controls);
   if (free_look.held != was_free)
-    cl::spectate_event(console, free_look.held ? "f_freeflyspectate" : "f_trackspectate");
+    cl::hook_event(console, free_look.held ? "f_freeflyspectate" : "f_trackspectate");
   cl::free_look_apply(free_look, view);
   const double own_behind =  // cam_chase: the player's own view from behind him
       demo_eyes.behind > 0

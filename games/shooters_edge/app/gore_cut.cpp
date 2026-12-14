@@ -336,12 +336,13 @@ void gore_cut(const GoreBody& body, const GoreMesh& mesh, const GoreCuts& cuts, 
     return ka != kb ? ka : area[a] > area[b];
   });
   std::unordered_map<uint32_t, int> piece_of;
+  const int most = std::clamp(cuts.most, 1, kGoreMostPieces);
   int pieces = 0;
   for (const uint32_t r : roots) {
     // A sliver left by the ragged edge, or a part past the most a body breaks into, stays on the
     // body.
     const bool small = area[r] < 0.005 * total;
-    piece_of[r] = (pieces == 0 || (!small && pieces < kGoreMostPieces)) ? pieces++ : 0;
+    piece_of[r] = (pieces == 0 || (!small && pieces < most)) ? pieces++ : 0;
   }
   out.pieces = std::max(pieces, 1);
   out.vert_piece.resize(nv);

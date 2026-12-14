@@ -385,7 +385,7 @@ TEST(a_death_with_the_flag_runs_f_flagdeath_in_f_deaths_place) {
   f.con.clear_output();
   f.con.run();
   f.con.execute("tp_triggers 0");
-  cl::spectate_event(f.con, "f_trackspectate");  // the camera's hooks have no gate
+  cl::hook_event(f.con, "f_trackspectate");  // the camera's hooks have no gate
   f.con.run();
   std::string got;
   for (const std::string& l : f.con.output()) got += l + "|";

@@ -65,6 +65,9 @@ struct GoreCuts {
   std::span<const uint8_t> torn;
   bool slice = false;
   GoreVec at{0, 0, 0}, normal{0, 1, 0};
+  // The most pieces it may break into (the spare frames a game has left for them), at most
+  // kGoreMostPieces; the rest stays on the body.
+  int most = kGoreMostPieces;
 };
 
 // What a mesh vertex is in one piece: its own skin, a rim vertex of a neighbouring piece laid on
