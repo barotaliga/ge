@@ -27,21 +27,21 @@
 
 namespace ge::hud {
 
-// A key past the cross and the wide pair: its label and whether it is down.
+// A key past the cross and the wide pair: whether it is down and its label.
 struct ExtraKey {
-  std::string label;
   bool down = false;
+  std::string label;
 };
 
-// One moment, already decided: which keys are down, which extra keys exist, the aim's trace.
+// One moment, already decided. The path in the square is drawn from two points up, oldest first,
+// in the pointer's own counts or in degrees of view; then the keys, lit or not.
 struct KeysPicture {
-  // The cross, clockwise from the top: W, D, S, A.
-  std::array<bool, 4> cross{};
-  bool jump = false;
+  std::vector<ui::Vec2> trace;
+  bool trace_in_counts = false;
   bool fire = false;
-  std::vector<ExtraKey> extras;  // in the order drawn
-  std::vector<ui::Vec2> trace;   // oldest first; drawn when it has two points or more
-  bool trace_in_counts = false;  // pointer counts; false: degrees of view
+  bool jump = false;
+  std::array<bool, 4> cross{};   // clockwise from the top: W, D, S, A
+  std::vector<ExtraKey> extras;  // left to right, row by row
 };
 
 // The overlay with its top-left at `at`; returns the height it took, px.

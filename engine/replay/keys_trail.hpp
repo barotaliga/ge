@@ -1,8 +1,8 @@
 // FEEDING THE KEYS OVERLAY (`hud/keys_overlay.hpp`): a recording's commands, loaded once, then
 // asked for any player at any time.
 //
-//   - `InputTrack`: the commands in time order (ties keep the order they came in), plus what the
-//     whole recording used: every button bit anyone held, and whether anyone moved down.
+//   - `InputTrack`: the commands in time order (ties keep the order they came in) and their
+//     layout; beside them a `TrackSummary` of the whole recording, which decides the extra keys.
 //   - `find_input` tries a replay file's commands track, then (for a replay file without one) a
 //     packed recording the game unpacks, then the game's own reader; with nothing found it hands
 //     back the game's words for why, which the window shows once.
@@ -11,8 +11,8 @@
 //   - `aim_trace`: summed pointer counts when the commands kept any; otherwise how the view
 //     turned between neighbours, wrapped to the nearer way round.
 //
-// ge:summary The keys overlay's input: a recording's commands sorted, the facts over them, the
-// ge:summary sources tried in turn, one player's moment and the pointer's path
+// ge:summary The keys overlay's input: a recording's commands in time order, a summary of them,
+// ge:summary the sources tried in turn, a trail at a time and where the aim went
 // ge:keywords keys-overlay demo-keys input-track commands moment trail mouse-path view-turn
 // ge:keywords crouch pressed-buttons replay
 // ge:skill replay
@@ -31,23 +31,30 @@
 
 namespace ge::replay {
 
-// A recording's commands ready to ask: `settle_track` sorts them and fills the two summaries.
-struct InputTrack {
-  CommandLayout layout;
-  bool crouches = false;               // some command moved down
-  uint32_t used = 0;                   // every button bit held somewhere
-  std::vector<TimedCommand> commands;  // time order
+// What the whole recording did, read once: which extra keys the overlay draws.
+struct TrackSummary {
+  uint32_t bits_ever_down = 0;  // the union over the recording
+  bool ever_lower = false;      // a DUCK key is drawn
 };
 
-// Sorts the commands by time, ties kept, and works out `used` and `crouches`.
-void settle_track(InputTrack& track);
+// A recording's commands ready to ask.
+struct InputTrack {
+  std::vector<TimedCommand> commands;
+  CommandLayout layout;
+  TrackSummary summary;
+};
+
+// Puts `commands` in time order (ties as they came) and returns the summary of them.
+TrackSummary settle_track(std::vector<TimedCommand>& commands);
 
 // The other places a game keeps commands, and its words when a recording has none.
 struct InputSources {
   // A replay file with no commands track may wrap a recording of the game's own: its bytes.
   std::function<std::vector<uint8_t>(std::span<const uint8_t> file)> unpack;
-  // The game's own recording read into `out`; false when it kept no commands.
-  std::function<bool(std::span<const uint8_t> file, InputTrack& out)> own_reader;
+  // The game's own recording read into a layout and commands; false when it kept none.
+  std::function<bool(std::span<const uint8_t> file, CommandLayout& layout,
+                     std::vector<TimedCommand>& commands)>
+      own_reader;
   std::string no_keys;  // shown when nothing gives commands
 };
 

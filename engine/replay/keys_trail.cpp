@@ -7,29 +7,30 @@
 #include "replay/keys_trail.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <functional>
 #include <numeric>
 #include <string_view>
-#include <utility>
 
 #include "core/num.hpp"
 #include "replay/stream.hpp"
 
 namespace ge::replay {
 
-void settle_track(InputTrack& track) {
-  std::ranges::stable_sort(track.commands, std::less<>{}, &TimedCommand::time_ms);
-  track.used =
-      std::accumulate(track.commands.begin(), track.commands.end(), uint32_t{0},
-                      [](uint32_t m, const TimedCommand& t) { return m | t.command.buttons; });
-  track.crouches = std::ranges::any_of(track.commands,
-                                       [](const TimedCommand& t) { return t.command.move[2] < 0; });
+TrackSummary settle_track(std::vector<TimedCommand>& commands) {
+  std::ranges::stable_sort(commands, std::less<>{}, &TimedCommand::time_ms);
+  TrackSummary summary;
+  for (const TimedCommand& t : commands) {
+    summary.bits_ever_down |= t.command.buttons;
+    summary.ever_lower = summary.ever_lower || t.command.move[2] < 0;
+  }
+  return summary;
 }
 
 namespace {
 bool settled_if_any(InputTrack& track) {
   if (track.commands.empty()) return false;
-  settle_track(track);
+  track.summary = settle_track(track.commands);
   return true;
 }
 }  // namespace
@@ -45,7 +46,9 @@ std::optional<InputTrack> find_input(std::span<const uint8_t> file, const InputS
   const std::vector<uint8_t> wrapped =
       is_stream(file) && sources.unpack ? sources.unpack(file) : std::vector<uint8_t>{};
   const auto bytes = wrapped.empty() ? file : std::span<const uint8_t>(wrapped);
-  if (sources.own_reader && sources.own_reader(bytes, track) && settled_if_any(track)) return track;
+  if (sources.own_reader && sources.own_reader(bytes, track.layout, track.commands) &&
+      settled_if_any(track))
+    return track;
   why = sources.no_keys;
   return std::nullopt;
 }
@@ -110,10 +113,12 @@ uint32_t mask_named(const CommandLayout& layout, std::string_view name) {
   return 0;
 }
 
-std::string in_capitals(std::string word) {
-  for (char& c : word)
-    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-  return word;
+// A button's name as its key shows it.
+std::string key_label(std::string_view name) {
+  std::string label(name.size(), ' ');
+  std::ranges::transform(name, label.begin(),
+                         [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+  return label;
 }
 
 // The keys past the cross and the pair: each named button someone used but attack and jump,
@@ -123,11 +128,11 @@ std::vector<hud::ExtraKey> extras_of(const InputTrack& track, const PlayerComman
   std::vector<hud::ExtraKey> keys;
   for (int bit = 0; bit < 32; ++bit) {
     const uint32_t m = 1u << bit;
-    std::string name = button_name(track.layout, bit);
-    if ((track.used & m) == 0 || (pair & m) != 0 || name.empty()) continue;
-    keys.push_back({in_capitals(std::move(name)), now != nullptr && (now->buttons & m) != 0});
+    const std::string name = button_name(track.layout, bit);
+    if ((track.summary.bits_ever_down & m) == 0 || (pair & m) != 0 || name.empty()) continue;
+    keys.push_back({now != nullptr && (now->buttons & m) != 0, key_label(name)});
   }
-  if (track.crouches) keys.push_back({"DUCK", now != nullptr && now->move[2] < 0});
+  if (track.summary.ever_lower) keys.push_back({now != nullptr && now->move[2] < 0, "DUCK"});
   return keys;
 }
 }  // namespace

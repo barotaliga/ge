@@ -72,7 +72,7 @@ TEST(each_extra_key_adds_one_cap) {
   KeysPicture p = moving_forward();
   ui::DrawList bare = canvas();
   draw_keys(bare, Style{}, {0, 0}, kSize, p);
-  p.extras = {{"USE", false}};
+  p.extras = {{false, "USE"}};
   ui::DrawList more = canvas();
   draw_keys(more, Style{}, {0, 0}, kSize, p);
   CHECK(boxes_of(more).size() == boxes_of(bare).size() + 1);
@@ -80,7 +80,7 @@ TEST(each_extra_key_adds_one_cap) {
 
 TEST(the_first_extra_row_starts_a_step_below_jump_and_fire) {
   KeysPicture p = moving_forward();
-  p.extras = {{"DUCK", true}};
+  p.extras = {{true, "DUCK"}};
   ui::DrawList out = canvas();
   const Style st;
   draw_keys(out, st, {0, 0}, kSize, p);
@@ -90,7 +90,7 @@ TEST(the_first_extra_row_starts_a_step_below_jump_and_fire) {
 
 TEST(other_buttons_wrap_past_six_steps) {
   KeysPicture p = moving_forward();
-  for (int n = 2; n < 12; ++n) p.extras.push_back({"b" + std::to_string(n), false});
+  for (int n = 2; n < 12; ++n) p.extras.push_back({false, "b" + std::to_string(n)});
   ui::DrawList out = canvas();
   draw_keys(out, Style{}, {0, 0}, kSize, p);
   const std::vector<ui::Box> b = boxes_of(out);

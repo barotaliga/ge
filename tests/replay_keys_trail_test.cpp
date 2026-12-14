@@ -39,7 +39,7 @@ InputTrack two_players() {
     track.commands.push_back(at(ms, 1, ms >= 600 ? 1u : 0u));
     track.commands.push_back(at(ms + 50, 2));
   }
-  settle_track(track);
+  track.summary = settle_track(track.commands);
   return track;
 }
 }  // namespace
@@ -47,7 +47,7 @@ InputTrack two_players() {
 TEST(settling_sorts_by_time_and_keeps_ties_in_order) {
   InputTrack track;
   track.commands = {at(20, 7), at(10, 1), at(10, 2)};
-  settle_track(track);
+  track.summary = settle_track(track.commands);
   CHECK(track.commands[0].command.player == 1);
   CHECK(track.commands[1].command.player == 2);
   CHECK(track.commands[2].time_ms == 20);
@@ -57,15 +57,16 @@ TEST(settling_notes_every_button_held_and_any_crouch) {
   InputTrack track;
   track.commands = {at(0, 1, 4), at(5, 2, 1)};
   track.commands[1].command.move[2] = -200;
-  settle_track(track);
-  CHECK(track.used == 5);
-  CHECK(track.crouches);
+  track.summary = settle_track(track.commands);
+  CHECK(track.summary.bits_ever_down == 5);
+  CHECK(track.summary.ever_lower);
 }
 
 TEST(bytes_that_are_no_replay_file_go_to_the_games_own_reader) {
   InputSources sources;
-  sources.own_reader = [](std::span<const uint8_t>, InputTrack& out) {
-    out.commands = {at(9, 3), at(4, 3)};
+  sources.own_reader = [](std::span<const uint8_t>, CommandLayout&,
+                          std::vector<TimedCommand>& out) {
+    out = {at(9, 3), at(4, 3)};
     return true;
   };
   const std::vector<uint8_t> junk{1, 2, 3};
@@ -143,7 +144,7 @@ TEST(only_named_buttons_someone_used_get_an_extra_key) {
   InputTrack track = two_players();
   track.layout.buttons = "use jump";
   track.commands.front().command.move[2] = -5;
-  settle_track(track);
+  track.summary = settle_track(track.commands);
   const hud::KeysPicture pic = keys_picture(track, 1, 900);
   CHECK(pic.extras.size() == 2);
   CHECK(pic.extras[0].label == "USE" && pic.extras[0].down);
