@@ -56,6 +56,13 @@ void played_listen(const Remote& r, client::ListenOptions& out) {
   out.load_text = own.load_text;
 }
 
+client::ListenOptions game_listen_options(std::string_view id) {
+  client::ListenOptions out;
+  if (const NetModule* m = net_module(id); m != nullptr && m->listen.options != nullptr)
+    m->listen.options(out);
+  return out;
+}
+
 void home_listen_commands(ge::console::Console& con, client::Listen& l, Remote& r) {
   if (const NetModule* home = home_net_module();
       home != nullptr && home->listen.commands != nullptr)

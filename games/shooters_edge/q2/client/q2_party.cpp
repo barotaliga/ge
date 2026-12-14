@@ -50,6 +50,7 @@ void make(Q2Party& p, const sv::RulesCommon& s, int slot) {
   m.fighter = bots::Fighter();
   m.sequence = 0;
   for (sh::MoveCmd& cmd : m.cmds) cmd = {};
+  for (int16_t& d : m.delta_seen) d = 0;
   bots::Fighter& f = m.fighter;
   f.features = sb::features_of(m.skill);
   bots::fighter_init(f, p.nav->graph, s, slot, p.entities.c_str(), m.skill,
@@ -163,8 +164,17 @@ void q2_party_packets(Q2Party& p, const sv::RulesRunner& rules, int msec,
     m.cmds[0] = m.cmds[1];
     m.cmds[1] = m.cmds[2];
     const sh::Vec3f view = s.sv.edicts[static_cast<size_t>(i) + 1].v_angle;
-    const bool forced = sq != nullptr && sq->players[i].forced;
+    // Quake II's own server never hands a client its view: the view is the command's plus the
+    // rules' delta, kept, and a new delta is a turn (a spawn spot's, a teleport's).
+    const int16_t* delta =
+        sq != nullptr && !sq->opt.clients_take_view ? sq->players[i].move.delta_angles : nullptr;
+    const bool forced = delta == nullptr && sq != nullptr && sq->players[i].forced;
     if (forced) m.fighter.bot.yaw = view.y;
+    if (delta != nullptr && (delta[0] != m.delta_seen[0] || delta[1] != m.delta_seen[1] ||
+                             delta[2] != m.delta_seen[2])) {
+      m.fighter.bot.yaw = view.y;
+      for (int k = 0; k < 3; k++) m.delta_seen[k] = delta[k];
+    }
     m.cmds[2] = bots::fighter_command(m.fighter, s, i, msec);
     if (m.work)
       sb::party_work_command(*m.work, m.fighter, *p.nav, s, i + 1, s.sv.time, p.round.people,
@@ -176,6 +186,12 @@ void q2_party_packets(Q2Party& p, const sv::RulesRunner& rules, int msec,
     // A turned view is sent back as it is, whatever turned him this step: the rules let go of the
     // turn only then (else he walks half round from where he means at a spot facing back).
     if (forced) m.cmds[2].angles = view;
+    if (delta != nullptr) {
+      constexpr float kDegrees = 360.0f / 65536;
+      m.cmds[2].angles.x -= static_cast<float>(delta[0]) * kDegrees;
+      m.cmds[2].angles.y -= static_cast<float>(delta[1]) * kDegrees;
+      m.cmds[2].angles.z -= static_cast<float>(delta[2]) * kDegrees;
+    }
     sh::Packet pk;
     pk.client = i;
     pk.sequence = ++m.sequence;
