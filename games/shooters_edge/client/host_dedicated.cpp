@@ -301,6 +301,8 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
       "hostdedicated",
       "hostdedicated <map> [<setting> <value>]...: Starts this game's own server program on this "
       "machine with those settings, and joins it.",
+      // Held in a std::function: what it throws reaches its caller.
+      // NOLINTNEXTLINE(bugprone-exception-escape)
       [host](ge::console::Console& c, const ge::console::Args& a) {
         host_match(c, current(host), a, "map");
       });
@@ -308,6 +310,8 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
       "hostspmap",
       "hostspmap <map> [<setting> <value>]...: Starts a single-player arena on this game's own "
       "server on this machine, and joins it.",
+      // Held in a std::function: what it throws reaches its caller.
+      // NOLINTNEXTLINE(bugprone-exception-escape)
       [host](ge::console::Console& c, const ge::console::Args& a) {
         const DedicatedHost h = current(host);
         if (!h.only) {
@@ -320,6 +324,8 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
   con.set_command_related("hostspmap", "hostdedicated hostline");
   con.add_command("stopdedicated",
                   "stopdedicated: Stops the server this computer started from the host page.",
+                  // Held in a std::function: what it throws reaches its caller.
+                  // NOLINTNEXTLINE(bugprone-exception-escape)
                   [host](ge::console::Console& c, const ge::console::Args&) {
                     if (LocalServer& local = local_server(); local_running(local)) {
                       local_stop(local);
@@ -343,6 +349,8 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
   con.add_command("hostline",
                   "hostline <line>: Runs a line on the console of the server this computer "
                   "started (a single-player arena played again).",
+                  // Held in a std::function: what it throws reaches its caller.
+                  // NOLINTNEXTLINE(bugprone-exception-escape)
                   [host](ge::console::Console& c, const ge::console::Args& a) {
                     std::string why;
                     if (a.size() < 2) {

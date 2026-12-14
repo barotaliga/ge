@@ -449,7 +449,8 @@ int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
     listen_frame(l, c);
     c.impulse = 0;
     n++;
-    if (const sv::RunnerCalls* rc = runner_calls(l); rc != nullptr && rc->take_cinematic != nullptr)
+    if (const sv::RunnerCalls* rc = runner_calls(l);
+        rc != nullptr && rc->take_cinematic != nullptr && l.rules != nullptr)
       l.cinematic = rc->take_cinematic(l.rules->rules);  // the world waits while it plays
   }
   if (l.owed > tic) l.owed = 0;  // a stall: the time is dropped, never paid down
