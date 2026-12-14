@@ -621,6 +621,26 @@ door, since the header says how the track is read and no game's code is needed:
   QuakeWorld's and Quake II's recordings keep a player's place but not his speed, so there a run
   starts where his speed is known: a fresh start.
 
+### The keys overlay (M106h4a)
+
+The keys over a recording are the engine's (`engine/replay/keys_trail.hpp` reads, `engine/hud/keys_overlay.hpp`
+draws), so any game whose recordings keep commands shows them with no drawing of its own.
+
+- **Where the commands come from.** `find_input` reads the replay file's `commands` track; a game may
+  hand `InputSources` a reader for its own client recordings and an unpacker for a packed one inside
+  a replay file. Either way the commands are put in time order (a stable sort) and two facts are
+  noted: whether anyone moved down (a DUCK key) and which buttons anyone pressed (only those get a key).
+  Nothing found: no overlay, and the game's own sentence for the player (`no_keys`), said once.
+- **What is lit.** `held_at` takes the watched player's commands at a time (whole ms): the newest at or
+  before it is the one shown, the others reach back `kTrailMs` (half a second) from it, oldest first.
+  `keys_picture` turns them into a `KeysPicture`: W A S D off the move, JUMP and FIRE by the names the
+  track's layout gives the bits, every other named button pressed in the recording in bit order, DUCK last.
+- **The pointer's path.** Raw pointer counts when any command in the trail has them (a player's own
+  recording), summed from the origin; otherwise the view's turn, the short way round, a step per command.
+- **The picture.** `draw_keys` lays the keys out on a grid of `size` (gap 0.12 size), the extra keys in
+  rows at most six steps wide, and the path in a square to the right, scaled so a small move stays small,
+  its newest point at the centre, labelled MOUSE or VIEW. It returns the height drawn.
+
 ## A recording's name (M91)
 
 Every recording a game or a server keeps is named by a template the player sets, its {words}
