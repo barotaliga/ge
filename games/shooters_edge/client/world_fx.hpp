@@ -97,6 +97,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_lerp.hpp"
 #include "shooters_edge/client/own_beam.hpp"
+#include "shooters_edge/client/own_shots.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/shells.hpp"
@@ -287,6 +288,11 @@ struct GameFxFree {
 
 struct FxState {
   FxSwitches on;  // set by the caller each frame
+  // The player's held-weapon settings (r_viewmodel_*: its place, sway and idle), set by the caller
+  // each frame while the view is his own eyes; null: as the game draws it (a free view, a camera
+  // behind him). His own shots are drawn from the gun he moved (own_shots.hpp).
+  const view::ViewSettings* held = nullptr;
+  OwnShots own_shots;
   // The map's place points (`loc_draw` stands a marker at each within reach of where the player
   // is, place_names.hpp); null: none. Set by the caller.
   const PlaceNames* places = nullptr;
@@ -593,6 +599,8 @@ struct FxFrame {
   // The local player as the world would place him (never drawn in his own eyes, still casting his
   // shadow, M54); `has_self` false when he is dead or there is no server.
   Placed self;
+  // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
+  const view::ViewSettings* held = nullptr;
   float held_shown = 1;  // the weapon in hand's warp: the local player's arrival
   bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).

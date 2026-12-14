@@ -129,4 +129,9 @@ void draw_game_console(ui::DrawList& list, const ge::console::ConsoleView& view,
     ui::draw_console(list, view, {}, nullptr, t);
 }
 
+void draw_game_centre(ui::DrawList& list, const ge::console::ConsoleView& view,
+                      const ClassicConsole& look, std::string_view text) {
+  ui::draw_console_centre(list, view, look.on() ? look.style : ui::ConsoleStyle{}, text);
+}
+
 }  // namespace ge::classic

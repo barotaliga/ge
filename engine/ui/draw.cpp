@@ -212,6 +212,12 @@ void DrawList::pop_clip() {
   if (!clips_.empty()) clips_.pop_back();
 }
 
+void DrawList::sink(size_t from, size_t at) {
+  if (at >= from || from >= cmds_.size()) return;
+  std::rotate(cmds_.begin() + static_cast<std::ptrdiff_t>(at),
+              cmds_.begin() + static_cast<std::ptrdiff_t>(from), cmds_.end());
+}
+
 void DrawList::fade(size_t from, float alpha) {
   for (size_t i = from; i < cmds_.size(); ++i) {
     Cmd& c = cmds_[i];

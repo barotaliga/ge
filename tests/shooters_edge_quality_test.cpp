@@ -17,6 +17,7 @@
 #include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/view/hand.hpp"
 
 // r_quality sets classic enhance's switches, so it exists only when classic enhance is built in.
 #if SE_CLASSIC_ENHANCE
@@ -29,9 +30,11 @@ struct Window {
   shooters_edge::look::Picture picture;
   ge::hud::CrosshairSettings crosshair;
   gc::Console con;
+  shooters_edge::view::ViewSettings held;  // the weapon switch's time is a row too
   sm::QualityAuto automatic;
   Window() {
     shooters_edge::look::add_picture_cvars(con, picture);
+    shooters_edge::view::add_view_cvars(con.cvars(), held);
     ge::hud::add_crosshair_cvars(con.cvars(), crosshair);
     sm::add_quality(con, &automatic);
   }

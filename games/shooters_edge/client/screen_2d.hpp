@@ -12,7 +12,7 @@
 // ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
 // ge:keywords scr_debuggraph_height scr_debuggraph_scale scr_debuggraph_shift
 // ge:keywords bottom-graph hud-switch screenshot frame-time viewsize view_rect
-// ge:keywords screen_scale scr_scale
+// ge:keywords screen_scale scr_scale centre-print centerprint console-letters
 // ge:skill ui console
 // ge:test tests/shooters_edge_screen_2d_test.cpp
 #pragma once
@@ -21,8 +21,10 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "console/view.hpp"
 #include "hud/bottom_graph.hpp"
 #include "hud/layout.hpp"
+#include "shooters_edge/classic/console_look.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "ui/draw.hpp"
 
@@ -74,12 +76,20 @@ std::vector<ge::hud::Placed> draw_hud_2d(ge::ui::DrawList& dl, ge::hud::Layout& 
                                          const Screen2D& s);
 // THE HUD IN EVERY MODE (a map played here, a server joined, a demo or TV): ours filled from
 // `status` in `art` and drawn as scr_draw2d asks in the look `look`, then the frame-time graph
-// (scr_timegraph). Returns how far up from the bottom it reaches, px (demo_playback.hpp's
+// (scr_timegraph), with Quake's tiles beside the classic bars under it (hud::draw_bar_fill,
+// cl_sbar_fill). Returns how far up from the bottom it reaches, px (demo_playback.hpp's
 // hud_inset).
 float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
                      const shooters_edge::hud::Status& status,
                      const shooters_edge::hud::HudArt& art, const ge::hud::Style& look,
                      const Screen2D& s, ScreenGraph& graph, double now, int width, int height);
+// The classic look's centre print (Hud::console_centre), as the classic games printed it: each
+// line cut at 40 letters and drawn in the console's own letters and size, a third of the way
+// down, crisp (ge::classic::draw_game_centre). Nothing while the HUD's look is another (its table's
+// element prints it), the message's time is up, or scr_draw2d is 0.
+void draw_classic_centre(ge::ui::DrawList& dl, const shooters_edge::hud::Hud& hud,
+                         const ge::console::ConsoleView& view,
+                         const ge::classic::ClassicConsole& look, const Screen2D& s, double now);
 // The crosshair as set while the HUD's layout shows it, for a game's own bar to draw in every mode;
 // null: hidden.
 const ge::hud::CrosshairSettings* shown_crosshair(shooters_edge::hud::Hud& hud);

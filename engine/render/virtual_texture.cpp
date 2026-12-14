@@ -12,6 +12,7 @@
 #include <cstring>
 #include <utility>
 
+#include "core/size.hpp"
 #include "render/virtual_texture.wgsl.hpp"
 
 namespace ge::render {
@@ -287,7 +288,7 @@ void VirtualTexture::after_submit(gpu::Device&) {
   for (const std::shared_ptr<Slot>& s : slots_) {
     if (s->state != 1) continue;
     s->state = 2;
-    s->future = s->buffer.MapAsync(wgpu::MapMode::Read, 0, feedback_bytes_,
+    s->future = s->buffer.MapAsync(wgpu::MapMode::Read, 0, core::to_size(feedback_bytes_),
                                    wgpu::CallbackMode::AllowProcessEvents,
                                    [s](wgpu::MapAsyncStatus status, wgpu::StringView) {
                                      s->state = status == wgpu::MapAsyncStatus::Success ? 3 : 4;
@@ -302,7 +303,7 @@ void VirtualTexture::wait_feedback(gpu::Device& device) {
 
 void VirtualTexture::read_slot(Slot& s) {
   const auto* words =
-      static_cast<const uint32_t*>(s.buffer.GetConstMappedRange(0, feedback_bytes_));
+      static_cast<const uint32_t*>(s.buffer.GetConstMappedRange(0, core::to_size(feedback_bytes_)));
   if (words) {
     for (uint32_t w = 0; w < feedback_bytes_ / 4; ++w) {
       uint32_t bits = words[w];

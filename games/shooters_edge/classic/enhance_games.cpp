@@ -61,7 +61,9 @@ constexpr GameReach kReach[] = {
      "map's (M107f)"},
     {"r_clouds", "WWUU", "q2: q3: not checked yet"},
     {"r_wind", "WWUU", "q2: q3: not checked yet"},
-    {"r_reflections", "WWUU", "q2: q3: not checked yet (q3: M107e)"},
+    {"r_reflections", "WWUP",
+     "q2: not checked yet; q3: traced on its polished floors (r_raytrace 2), no gloss for the "
+     "probe at r_raytrace 0 on q3dm1 (M107e)"},
     {"r_bloom", "WWUU", "q2: q3: not checked yet"},
     {"r_models_upscale", "WWUM",
      "q2: not checked yet; q3: its models are md3s, not enhanced (M107f)"},
@@ -70,7 +72,7 @@ constexpr GameReach kReach[] = {
     {"r_models_rounded", "WWUM", "q2: not checked yet; q3: md3s not rounded (M107f)"},
     {"r_viewmodel_light", "WWUW", "q2: not checked yet"},
     {"s_upscale", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
-    {"s_acoustics", "WWUU", "q2: q3: not checked yet (q3: M107f)"},
+    {"s_acoustics", "WWUW", "q2: not checked yet"},
 };
 
 }  // namespace

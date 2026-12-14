@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <system_error>
 #include <utility>
 
@@ -137,8 +138,16 @@ bool read_disk(const std::string& path, std::vector<uint8_t>* out, std::string* 
     out->assign(std::istreambuf_iterator<char>(in), {});
     return true;
   }
+  if (static_cast<uint64_t>(size) > std::numeric_limits<size_t>::max()) {
+    if (error)
+      *error = "vfs: " + path +
+               " is larger than this machine can hold in memory; next: use a "
+               "64-bit build";
+    return false;
+  }
   out->resize(static_cast<size_t>(size));
-  if (size > 0 && !in.read(reinterpret_cast<char*>(out->data()), size)) {
+  if (size > 0 &&
+      !in.read(reinterpret_cast<char*>(out->data()), static_cast<std::streamsize>(size))) {
     if (error)
       *error = "vfs: " + path + " could not be read whole; next: check the disk and the file";
     return false;

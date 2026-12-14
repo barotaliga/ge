@@ -131,7 +131,10 @@ classic pieces without their panels, `hud_vitals right` the mirrored layout (hea
 the guns two to a line by their ammunition (2-2-2-1, the beam gun alone since its picture is two
 wide), each line led by its count or the counts apart, `hud_guns_all` and `hud_ammo_all` every slot
 or only what is held; while the classic bars show, `status_lift` raises the weapon in hand over
-them. Each look is drawn from the game's free art or the classic set's own pictures: the window reads
+them. Quake's own `cl_sbar_fill` tiles the strips beside a centred status bar with the game's
+backtile picture (0 never, 1 in the classic picture at quality 0, the default, 2 always); Quake II and
+Quake III Arena leave it off. In the classic look a centre print (a trigger's words) is drawn in the
+console's own letters and size, centred, crisp and without a band, as the notify lines are. Each look is drawn from the game's free art or the classic set's own pictures: the window reads
 those straight from the player's packs at start (or a lab from classic-enhance's cache). There is
 no choice between the two: with a classic game loaded its own pictures are drawn, and the free art
 only with Shooter's Edge's own content (`client/classic_pictures.hpp`'s `hud_art_of`).

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "account/names.hpp"
+#include "core/size.hpp"
 
 namespace ge::account {
 
@@ -99,7 +100,7 @@ std::string apply(Store& s, std::string_view line) {
     return "";
   }
   if (at > s.accounts.size()) return "names an account no earlier line created";
-  Account& a = s.accounts[at - 1];
+  Account& a = s.accounts[core::to_size(at - 1)];
   if (w[0] == "password") {
     if (!read_secret(w, a.password)) {
       return "want: password <id> <kib> <passes> <salt hex> <hash hex>";

@@ -66,6 +66,7 @@ struct HudArt {
   ge::ui::Image crosshair;
   float crosshair_density = 0;  // the crosshair's own when it is another game's; 0: `density`
   ge::ui::Image turtle, net;    // the slow-frame and the silent-server icons; empty: none drawn
+  ge::ui::Image backtile;       // the tile beside the status bar (Hud::sbar_fill); empty: none
 
   // The game's fill for its items word (items_bar.hpp); empty: the status drawn as it is.
   ItemsBarFill items_bar;

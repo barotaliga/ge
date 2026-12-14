@@ -280,6 +280,10 @@ class DrawList {
   // Every command from the `from`th on drawn `alpha` times as strongly (a HUD element faded as
   // a whole): its opacity, or a text run's colour, scaled.
   void fade(size_t from, float alpha);
+  // Every command from the `from`th on moved back to stand before the `at`th (`at` <= `from`), in
+  // their order: something drawn after its neighbours' places were known, put under them (a
+  // backdrop sized to what was drawn over it).
+  void sink(size_t from, size_t at);
   // Every polygon's points, each command's at its `first`.
   const std::vector<PolyPoint>& points() const { return points_; }
 

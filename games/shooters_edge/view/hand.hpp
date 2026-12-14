@@ -47,13 +47,13 @@
 // ge:summary Shooter's Edge's first-person hand: the switch, the shot's kick and flash, the cvars
 // ge:keywords shooters-edge viewmodel hand weapon-switch put-away raise shot kick flash-light
 // ge:keywords muzzle-light r_viewmodel r_viewmodel_fov r_viewmodel_x r_viewmodel_y r_viewmodel_z
-// ge:keywords r_viewmodel_sway
+// ge:keywords r_viewmodel_sway gun_shift_units gun_lens_k hold_idle idle-frames q2-idle-run
 // ge:keywords step_hand held_row add_view_cvars view-settings fire-clip animation frames death
 // ge:keywords r_viewmodel_center centred-weapon centered r_viewmodel_hands hide-hands muzzle-pose
 // ge:keywords at_eye eye_row classic-weapons axe-swing two-swings takes fire_frame weaponframe
 // ge:keywords r_viewmodel_idle r_viewmodel_idle_rate r_viewmodel_idle_exertion idle-sway breathing
 // ge:keywords breath r_viewmodel_switch r_viewmodel_switch_fire switch-speed rushed-raise
-// ge:keywords fire-during-switch gun_offset_m
+// ge:keywords fire-during-switch gun_offset_m eye_drop switch-lowers-out-of-view
 // ge:keywords r_viewmodel_size r_viewmodel_offset cl_gun_x cl_gun_y cl_gun_z cl_gunfov
 // ge:keywords gun_next gun_prev gun_model add_gun_commands gun-frame-override
 // ge:skill render shooter
@@ -94,8 +94,9 @@ struct ViewSettings {
   double size = 1;         // r_viewmodel_size (Quake's): depth 0.5 + size / 2
   double unit_m = 0.025;   // a game unit, m (the brush maps')
   // THE CLASSIC LOOK'S MOTION (r_look classic: r_quality 0): a weapon at the eye turns with the
-  // look at once, never breathes, kicks or dips, and rides the bob alone (r_viewmodel_sway and
-  // r_viewmodel_idle are the modern look's). Quake's own also sits `classic_lift` game units up
+  // look at once, never breathes, kicks or dips, and rides the bob alone (r_viewmodel_sway still
+  // scales that bob and a game's own sway; r_viewmodel_idle 0 holds a game's idle run, hold_idle).
+  // Quake's own also sits `classic_lift` game units up
   // the WORLD's axis (`classic_gun_lift`), so it slides back looking down, and ignores the roll.
   bool classic = false;
   double classic_lift = 2;
@@ -117,11 +118,28 @@ int gun_side(const ViewSettings& s);
 // The player's move of the gun, m, right, up and forward: `r_viewmodel_x/y/z` in game units.
 void gun_offset_m(const ViewSettings& s, double out[3]);
 
-// How far a model authored at the eye (`eye_row`) drops and tips when put away, m and rad: just
-// out of the picture's bottom edge at the bottom of a switch, so every frame of a fast switch shows
-// the weapon moving instead of most of it spent out of view.
+// THE GUN'S SHIFT AS THE WORLD SEES IT: where the muzzle the player sees has gone from where the
+// game holds the gun, game units along the view's right, up and forward: `r_viewmodel_x/y/z`,
+// mirrored with a gun drawn on the left, and widened by the gun's own lens (`lens_k`: the view's
+// lens over the gun's, 1 when they are one). Zero when no gun is drawn (r_viewmodel 0, `hand`
+// 2). What the player sees of his own shots starts there (client/own_shots.hpp).
+void gun_shift_units(const ViewSettings& s, double lens_k, double out[3]);
+// The lens share above for a view of `view_fov_y` rad up and down.
+double gun_lens_k(const ViewSettings& s, double view_fov_y);
+
+// How far a model authored at the eye (`eye_row`) drops and tips when put away, m and rad, at the
+// least: a gun held low is just out of the picture's bottom edge at the bottom of a switch, so
+// every frame of a fast switch shows the weapon moving instead of most of it spent out of view; a
+// taller one drops as far as `eye_drop` says.
 inline constexpr double kEyeLowerM = 0.07;
 inline constexpr double kEyeLowerPitch = 0.3;
+
+// How far a model authored at the eye drops when put away, m: enough that, tipped by the row's
+// `lower_pitch`, every vertex of its rest frame is `kEyeDropMarginM` under the picture's bottom
+// edge (`fov_y` rad up and down, the gun's own lens when it has one), never less than the row's
+// `lower_m`. A tall weapon (the axe, held upright) drops farther than a gun held low.
+inline constexpr double kEyeDropMarginM = 0.004;
+double eye_drop(const vm::HeldModel& model, const vm::PlaceRow& row, double fov_y);
 
 // The share of a switch spent putting the old weapon away; the rest raises the new one.
 inline constexpr double kSwitchDownShare = 0.4;
@@ -229,8 +247,13 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& setting
 // The muzzle and the arc of `f` (world) found for the frames `f` now draws: `step_hand` ends on
 // it, and a caller that then gives `f` the game's own frames (a classic set's, sent by its rules
 // or read from a recording) calls it again, so a beam leaves the barrel where the gun is drawn
-// (a model's first frame may hold the gun below the picture: the start of its raise).
+// (a model's first frame may hold the gun below the picture: the start of its raise). It holds
+// the idle run first (`hold_idle`).
 void aim_hand(const Hand& hand, const ViewSettings& settings, std::span<const vm::HeldModel> models,
               const ge::camera::Pose& view, HandFrame& f);
+
+// THE IDLE RUN HELD (r_viewmodel_idle 0): a model with an `idle` clip (Quake II's weapons, which
+// fidget at rest) is drawn on the clip's first frame wherever the game has it in that run.
+void hold_idle(const vm::HeldModel& model, const ViewSettings& s, HandFrame& f);
 
 }  // namespace shooters_edge::view

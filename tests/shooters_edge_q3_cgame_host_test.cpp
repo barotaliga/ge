@@ -204,6 +204,22 @@ TEST(a_snapshot_the_stream_no_longer_holds_is_not_handed_over) {
   CHECK(bits(frame.pictures.at(0).s1) == 0);
 }
 
+// cg_widehud: a module told a 4:3 screen 960 wide has its frame moved onto the 1280 one.
+TEST(a_frame_drawn_for_a_four_by_three_screen_is_moved_to_the_wide_one_s_middle) {
+  client::Q3CgameFrame f;
+  f.pictures.resize(2);
+  f.pictures[0].x = 900, f.pictures[0].w = 60;  // against the told screen's right edge
+  f.pictures[1].x = 0, f.pictures[1].w = 960;   // across all of it: a fade
+  f.scenes.resize(1);
+  f.scenes[0].x = 10;
+  client::q3_cgame_widen(f, 960, 1280);
+  CHECK(f.pictures[0].x == 1060 && f.pictures[0].w == 60);
+  CHECK(f.pictures[1].x == 0 && f.pictures[1].w == 1280);
+  CHECK(f.scenes[0].x == 170);
+  client::q3_cgame_widen(f, 1280, 1280);  // the same widths: as it is
+  CHECK(f.pictures[0].x == 1060);
+}
+
 TEST(a_call_the_client_does_not_have_stops_the_module_with_it_named) {
   ge::console::Cvars cvars(false);
   client::Q3Cgame cg;

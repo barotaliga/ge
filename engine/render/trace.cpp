@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "bake/scene.hpp"
+#include "core/size.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
 #include "render/trace_probe.wgsl.hpp"
@@ -151,9 +152,11 @@ std::vector<TraceProbeHit> probe_trace(gpu::Device& device, const TraceScene& sc
   encoder.CopyBufferToBuffer(hit_buf, 0, rb, 0, hit_bytes);
   wgpu::CommandBuffer commands = encoder.Finish();
   device.queue.Submit(1, &commands);
-  gpu::wait(device, rb.MapAsync(wgpu::MapMode::Read, 0, hit_bytes, wgpu::CallbackMode::WaitAnyOnly,
+  gpu::wait(device, rb.MapAsync(wgpu::MapMode::Read, 0, core::to_size(hit_bytes),
+                                wgpu::CallbackMode::WaitAnyOnly,
                                 [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
-  if (const auto* p = static_cast<const float*>(rb.GetConstMappedRange(0, hit_bytes))) {
+  if (const auto* p =
+          static_cast<const float*>(rb.GetConstMappedRange(0, core::to_size(hit_bytes)))) {
     for (uint32_t i = 0; i < n; ++i) {
       const float* h = p + size_t{i} * 8;
       out[i].t = h[0];

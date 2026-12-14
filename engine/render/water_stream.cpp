@@ -12,6 +12,7 @@
 
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "core/size.hpp"
 #include "render/water.hpp"
 
 namespace ge::render {
@@ -400,8 +401,8 @@ void prepare_water_streams(gpu::Device& device, Water& water, const StreamMesh& 
     s.indices =
         make_buffer(device, "water.stream.indices", s.index_bytes, wgpu::BufferUsage::Index);
   }
-  device.queue.WriteBuffer(s.vertices, 0, mesh.vertices.data(), vbytes);
-  device.queue.WriteBuffer(s.indices, 0, mesh.indices.data(), ibytes);
+  device.queue.WriteBuffer(s.vertices, 0, mesh.vertices.data(), core::to_size(vbytes));
+  device.queue.WriteBuffer(s.indices, 0, mesh.indices.data(), core::to_size(ibytes));
   // Each body's optics, four rows a body (water_stream.wgsl's StreamBody).
   std::vector<float> optics(size_t{kStreamBodies} * 16, 0.0f);
   const int n = std::min(static_cast<int>(world.bodies.size()), kStreamBodies);

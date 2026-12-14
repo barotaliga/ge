@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/size.hpp"
 #include "save/xxh64.hpp"
 
 namespace ge::save {
@@ -128,7 +129,7 @@ void FileWriter::close_chunk() {
   if (!open_) return;
   ChunkInfo& c = chunks_.back();
   c.stored = c.raw = out_->size() - c.offset;
-  c.checksum = xxh64(out_->data() + c.offset, c.stored);
+  c.checksum = xxh64(out_->data() + c.offset, core::to_size(c.stored));
   open_ = false;
 }
 
@@ -201,7 +202,7 @@ bool FileReader::open(std::span<const uint8_t> bytes, std::string_view name,
                       std::to_string(dir) + ") does not end the file",
                   kDamaged);
   const uint8_t* d = bytes.data() + dir;
-  if (get_at<uint64_t>(d + dir_bytes) != xxh64(d, dir_bytes))
+  if (get_at<uint64_t>(d + dir_bytes) != xxh64(d, core::to_size(dir_bytes)))
     return refuse("the directory's checksum does not match", kDamaged);
   chunks_.reserve(header_.chunks);
   uint64_t expect = kHeaderBytes;  // where the next chunk may start: chunks are in file order
@@ -223,15 +224,15 @@ bool FileReader::open(std::span<const uint8_t> bytes, std::string_view name,
                         " is not one this build reads",
                     "load it with a newer build of the game");
     if (c.raw != c.stored) return refuse(what + ": a stored chunk's sizes differ", kDamaged);
-    if (c.offset != pad8(expect) || c.offset > dir || c.stored > dir - c.offset)
+    if (c.offset != pad8(core::to_size(expect)) || c.offset > dir || c.stored > dir - c.offset)
       return refuse(what + ": at byte " + std::to_string(c.offset) + " with " +
                         std::to_string(c.stored) +
                         " bytes, it is not where the chunk before it "
                         "ends",
                     kDamaged);
-    if (!zeros(bytes.data() + expect, c.offset - expect))
+    if (!zeros(bytes.data() + expect, core::to_size(c.offset - expect)))
       return refuse(what + ": the padding before it is not zero", kDamaged);
-    const uint64_t sum = xxh64(bytes.data() + c.offset, c.stored);
+    const uint64_t sum = xxh64(bytes.data() + c.offset, core::to_size(c.stored));
     if (sum != c.checksum)
       return refuse(what + " at byte " + std::to_string(c.offset) + ": checksum " + hex(sum) +
                         ", written as " + hex(c.checksum),
@@ -242,7 +243,7 @@ bool FileReader::open(std::span<const uint8_t> bytes, std::string_view name,
     expect = c.offset + c.stored;
     chunks_.push_back(c);
   }
-  if (!zeros(bytes.data() + expect, dir - expect))
+  if (!zeros(bytes.data() + expect, core::to_size(dir - expect)))
     return refuse("the padding before the directory is not zero", kDamaged);
   if (!get(kMetaTag, 0, kMetaVersion, meta_)) return false;
   if (xxh64(meta_.game.data(), meta_.game.size()) != header_.game_hash ||

@@ -679,7 +679,13 @@ default: centred under the crosshair as the classic arena games hold it; 0 to th
 `r_viewmodel_hands` (0: the weapon without the hands and arms it is built holding, the triangles
 `HeldModel::hand` marks, left out by `HeldDraw::hide_hands` on the GPU and `DrawLit::hidden` on
 the CPU). Every shot fires the engine's muzzle fire (§ Muzzle fire) from the muzzle the hand puts
-in the world each frame, scaled with the gun (`games/shooters_edge/app/muzzle.hpp`). The
+in the world each frame, scaled with the gun (`games/shooters_edge/app/muzzle.hpp`). A weapon
+moved by `r_viewmodel_x`/`y`/`z` keeps its own shots: the player's own missiles, bolts and rails are
+drawn from the moved muzzle and join their true path over the first few hundred units
+(`games/shooters_edge/client/own_shots.hpp`); where a shot flies and hits stays the server's. A
+switch lowers an eye-mounted weapon by its own extent, until its tip is out of the picture
+(`eye_drop`). `r_viewmodel_sway` and `r_viewmodel_idle` reach each game's own motion too: Quake's
+stride push, Quake II's lag behind a turn and its idle frames, Quake III Arena's swing and drift. The
 `se-viewmodel` lab pictures every weapon held (centred and to the right), fired in the dark,
 switched and moved by the cvars; `se-muzzle` fires each one in the explosions' yard.
 
