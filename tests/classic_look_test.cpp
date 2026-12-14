@@ -4,7 +4,7 @@
 // parse; vid_ref picks the renderer the classic look draws as: soft or gl.
 //
 // ge:summary Tests a shooter's picture cvars: a game's own defaults, the shared ones, colours
-// ge:keywords test look picture-settings game-defaults r_look r_fx_lights values_for_default
+// ge:keywords test look picture-settings game-defaults vid_classic r_fx_lights values_for_default
 // ge:keywords vid_ref gl-look
 // ge:skill shooter testing
 #include <cmath>
@@ -35,9 +35,9 @@ TEST(the_shared_defaults_are_the_modern_looks_tuning) {
   con::Console c;
   lk::Picture p;
   lk::add_cvars(c, p);
-  const con::Cvar& look = cvar(c, "r_look");
-  CHECK(look.fallback == "modern" && p.look == "modern");
-  CHECK(con::stated_default(look.values) == "modern");
+  const con::Cvar& look = cvar(c, "vid_classic");
+  CHECK(look.fallback == "0" && !p.classic);
+  CHECK(con::stated_default(look.values) == "0");
   CHECK(cvar(c, "r_fx_lights").fallback == "0.2");
   CHECK(cvar(c, "r_rocketlight").fallback == "1");
   CHECK(cvar(c, "r_drawflat_wall").fallback == "150 140 125");
@@ -48,13 +48,13 @@ TEST(the_shared_defaults_are_the_modern_looks_tuning) {
 TEST(a_game_keeps_its_own_defaults) {
   con::Console c;
   lk::Picture p;
-  p.look = "classic";  // a game whose picture starts classic, its effects at full strength
+  p.classic = true;  // a game whose picture starts classic, its effects at full strength
   p.fx_lights = 1;
   p.rocket_light = false;
   p.base_skin = "";
   lk::add_cvars(c, p);
-  const con::Cvar& look = cvar(c, "r_look");
-  CHECK(look.fallback == "classic" && look.is_default() && p.look == "classic");
+  const con::Cvar& look = cvar(c, "vid_classic");
+  CHECK(look.fallback == "1" && look.is_default() && p.classic);
   // Its words name no other default: modern's mark is gone, none put in its place.
   CHECK(look.values.find("the default") == std::string::npos);
   CHECK(con::stated_default(cvar(c, "r_fx_lights").values).empty());
@@ -64,10 +64,10 @@ TEST(a_game_keeps_its_own_defaults) {
   for (const con::Cvar* v : c.cvars().sorted())
     CHECK_MSG(con::words_fault(*v).empty(), v->name + ": " + con::words_fault(*v));
   // The player's setting moves off the game's default and back.
-  c.execute("r_look modern");
-  CHECK(p.look == "modern" && lk::look_of(p) == lk::Look::modern);
-  c.execute("reset r_look");
-  CHECK(p.look == "classic" && lk::look_of(p) == lk::Look::classic);
+  c.execute("vid_classic 0");
+  CHECK(!p.classic && lk::look_of(p) == lk::Look::modern);
+  c.execute("reset vid_classic");
+  CHECK(p.classic && lk::look_of(p) == lk::Look::classic);
 }
 
 TEST(the_centre_message_stays_as_long_as_scr_centertime_says) {

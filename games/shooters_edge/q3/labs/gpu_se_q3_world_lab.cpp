@@ -894,7 +894,7 @@ bool rules_timed(const ge::brush::Map& map, const ge::classic::Q3AnimTable& tabl
 
 struct LookRun {
   const char* id;     // the shot's suffix and the metrics' prefix
-  const char* word;   // r_look's
+  const char* word;   // the look's name: classic is vid_classic 1
   const char* title;  // in a caption
 };
 constexpr LookRun kLooks[2] = {{"classic", "classic", "THE CLASSIC PICTURE (QUALITY 0)"},
@@ -1082,7 +1082,7 @@ void run(gl::Lab& lab) {
   for (const LookRun* l : runs) {
     const std::string pre = std::string(l->id) + ".";
     shooters_edge::look::Picture picture;
-    picture.look = l->word;
+    picture.classic = std::string_view(l->word) == "classic";
     // `--viewsize=80`: Quake III Arena's cg_viewsize, the view drawn smaller with its border.
     const int share = std::clamp(
         lab.arg("viewsize").empty() ? 100 : std::atoi(lab.arg("viewsize").c_str()), 30, 100);
@@ -1185,11 +1185,11 @@ void run(gl::Lab& lab) {
       // is asked to make the world again, and the frame stays in the look the world was read
       // for until it has.
       if (drawn == 1) {
-        picture.look = kLooks[l == &kLooks[0] ? 1 : 0].word;
+        picture.classic = std::string_view(kLooks[l == &kLooks[0] ? 1 : 0].word) == "classic";
         const bool asked = cl::look_stale(world.get(), false) && !cl::look_stale(world.get(), true);
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
         ge::gpu::Image again = ge::gpu::read_now(d, out);
-        picture.look = l->word;
+        picture.classic = std::string_view(l->word) == "classic";
         const gl::Picture crossed{int(again.width), int(again.height), std::move(again.rgba)};
         double kept = 0, loose = 0, off = 0;
         lm::parted(ours, crossed, &kept, &loose, &off);

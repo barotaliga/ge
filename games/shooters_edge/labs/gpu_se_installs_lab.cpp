@@ -138,7 +138,7 @@ void run(gl::Lab& lab) {
   ge::gpu::Target out;
   if (device) out = ge::gpu::create_target(*device, "se-installs.final", w, h);
   shooters_edge::look::Picture look;
-  look.look = "modern";
+  look.classic = false;
   for (const cl::FoundInstall& f : found) {
     const std::string folder = fs::path(f.basedir).filename().string();
     const pf::GameProfile* game = pf::find_game(f.content->id);

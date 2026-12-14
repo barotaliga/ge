@@ -196,7 +196,7 @@ rule, which is a lab's choice of scene, not a default of the game.
 ## The quality setting
 
 Every ported game gets `r_quality 0` to `10`, quality 0 its original look pixel-matched against
-the original's renderers (`vid_ref soft|gl`, one setting in every game), `r_look` set by it,
+the original's renderers (`vid_ref soft|gl`, one setting in every game), classic mode (`vid_classic`) set by it,
 classic enhance's QUALITY and RENDERER rows on the VIDEO page, the left-out build proved equal to quality 0 by
 pixels, and its own pixel-match lab against the original: [`docs/porting/picture.md`](porting/picture.md)
 § The quality setting.

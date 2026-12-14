@@ -3,7 +3,7 @@
 How a classic game is drawn: the CLASSIC look (the game as it was made to look) and the MODERN look
 (the same faces under the engine's lights, shadows, sky, water and bloom), the world pass, the
 effects of shots, blasts and arrivals, and the switches that turn each enhancement on or off. The
-player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in `r_look`.
+player meets it in every frame, in the VIDEO and CLASSIC ENHANCE menus, and in classic mode (`vid_classic`).
 
 ## The quality setting: every ported game gets it
 
@@ -12,15 +12,17 @@ without it:
 
 - **`r_quality 0` to `10`** (`games/shooters_edge/menu/quality.hpp`, its table in `quality.cpp`)
   writes the picture's cvars each level owns; each stays the player's to change after.
-- **Quality 0 is the original game's look.** It draws the classic look (`r_look classic`) and
+- **Quality 0 is the original game's look.** It draws the classic look (`vid_classic 1`, classic mode) and
   matches the original's own renderer pixel for pixel: the new game's light, mips, sky and models
   as its renderer drew them, its numbers data in its content row (`games/shooters_edge/classic/content/profile.hpp`),
   never a branch on the game.
 - **Which original renderer quality 0 matches** is `vid_ref soft|gl`, ONE setting in every game
   (`soft`: the software renderer, the default; `gl`: the 3D-card renderer). A new game keeps that
   name; a game that shipped one renderer only matches that one.
-- **`r_look classic|modern` is set by `r_quality`**: 0 is classic, 1 and up modern; a new game
-  adds no look switch of its own.
+- **Classic mode (`vid_classic`) is the one look switch, set by `r_quality`**: 0 turns it on (the
+  classic look, every later picture setting disabled), 1 and up off (the modern look); a new game
+  adds no look switch of its own. A modern setting is held by it where it is registered (the
+  `variables` skill).
 - **Classic enhance adds two menu rows on the VIDEO page: QUALITY (`r_quality`) and RENDERER
   (`vid_ref`) beside it.** Every other enhancement is a console setting, written in the player's
   manual, never a menu row or page of its own.
@@ -44,7 +46,7 @@ without it:
 | Engine | `engine/detail/decals.hpp`, `hits.hpp`, `surfaces.hpp` | Decals that age (scorch, bullet holes, blood), the marks a fight leaves, a surface's stuff from its texture's name |
 | Brush plugin | `kits/brush/app/bsp_draw.hpp` and its `Options` | THE WORLD RENDERER for every map family: classic or modern, our sky, our liquids, real-time lights; one `Options` field per enhancement |
 | Brush plugin | `kits/brush/app/bsp_sky.hpp`, `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_air.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
-| Classic plugin | `games/shooters_edge/classic/app/look.hpp` | THE TWO LOOKS: `r_look`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
+| Classic plugin | `games/shooters_edge/classic/app/look.hpp` | THE TWO LOOKS: `vid_classic`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
 | Classic enhance | `games/shooters_edge/classic/enhance_switches.hpp` | One classic-enhance switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
 | Classic enhance | `games/shooters_edge/classicenhance/texture.hpp`, `upscaler.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures upscaled with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
 | Shell | `games/shooters_edge/app/look.hpp`, `effects.hpp`, `muzzle.hpp`, `weapon_fx.hpp`, `monster_fx.hpp`; `menu/quality.hpp` | The game's effects joined to the plugin's look: trails, bursts, dynamic lights, muzzle fire, the weapons' and monsters' modern effects, the picture's quality 0 to 10 (`r_quality`) |

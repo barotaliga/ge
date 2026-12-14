@@ -17,11 +17,11 @@ TEST(the_notes_name_the_place_the_look_and_how_to_draw_it_again) {
   cl::ViewFrom vf;
   vf.place = "q1 start";
   vf.last.eye[0] = 5.12, vf.last.eye[1] = -0.45, vf.last.eye[2] = 23.6;
-  const std::string look = "modern";
+  const bool classic = false;
   const int w = 1920, h = 1080;
   cl::GpuDebugSources s;
   s.view_from = &vf;
-  s.look = &look;
+  s.classic = &classic;
   s.width = &w;
   s.height = &h;
   const std::vector<std::string> n = cl::gpu_debug_notes(s);
@@ -36,7 +36,7 @@ TEST(the_notes_name_the_place_the_look_and_how_to_draw_it_again) {
   CHECK(has("eye at (5.12 -0.45 23.60) m"));
   CHECK(has("draw it again: r_viewfrom \"5.12 -0.45 23.60"));
   CHECK(has("# look"));
-  CHECK(has("r_look modern, window 1920x1080 px"));
+  CHECK(has("vid_classic 0, window 1920x1080 px"));
 }
 
 TEST(before_any_level_is_drawn_the_notes_say_so_and_place_nothing) {

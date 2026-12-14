@@ -55,7 +55,9 @@ std::vector<std::string> gpu_debug_notes(const GpuDebugSources& s) {
   }
   // LOOK: the look and the window.
   out.push_back("# look");
-  std::string look = "r_look " + (s.look != nullptr ? *s.look : std::string("?"));
+  std::string look = "vid_classic " + std::string(s.classic == nullptr ? "?"
+                                                  : *s.classic         ? "1"
+                                                                       : "0");
   if (s.width != nullptr && s.height != nullptr)
     look += ", window " + std::to_string(*s.width) + "x" + std::to_string(*s.height) + " px";
   out.push_back(look);

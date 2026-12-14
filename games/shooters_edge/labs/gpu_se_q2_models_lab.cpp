@@ -411,7 +411,7 @@ void run(gl::Lab& lab) {
     v.heading = lm::atan2(dx, dz);
     v.pitch = lm::atan2(dy, std::sqrt(dx * dx + dz * dz));
     for (const char* lk : {"classic", "modern"}) {
-      look.look = lk;
+      look.classic = std::string_view(lk) == "classic";
       cl::draw_world(*device, *frame, v, fx, nullptr, 0, {}, out.view);
       const ge::gpu::Image img = ge::gpu::read_now(*device, out);
       lab.shot({std::string(s.id) + "-" + lk,
@@ -471,7 +471,7 @@ void run(gl::Lab& lab) {
       const double dx = at[0] - eye[0], dy = at[1] - eye[1], dz = at[2] - eye[2];
       v.heading = lm::atan2(dx, dz);
       v.pitch = lm::atan2(dy, std::sqrt(dx * dx + dz * dz));
-      look.look = "classic";
+      look.classic = true;
       cl::draw_world(*device, *frame, v, fx, nullptr, 0, {}, out.view);
       const ge::gpu::Image img = ge::gpu::read_now(*device, out);
       std::string id = "carry-" + wn;
@@ -496,7 +496,7 @@ void run(gl::Lab& lab) {
   const std::string looks = lab.arg("looks");
   float look_eye[3];
   if (!looks.empty() && eye_for(me.origin, 72.0f, 16.0f, look_eye)) {
-    look.look = "classic";
+    look.classic = true;
     int n = 0;
     for (size_t a = 0; a < looks.size(); n++) {
       const size_t b = std::min(looks.find(';', a), looks.size());
@@ -527,7 +527,7 @@ void run(gl::Lab& lab) {
   }
   // THE POSES: a monster's runs and the player's sequences, frame by frame as the rules set them,
   // and an item turning where it lies, a strip each (classic look).
-  look.look = "classic";
+  look.classic = true;
   const auto view_of = [&](const cl::Placed& p, const float e[3], bool figure) {
     ge::render::FrameView v = base;
     const float at_f[3] = {p.origin.x, p.origin.y, p.origin.z + (figure ? 0.0f : 8.0f)};
@@ -641,8 +641,8 @@ void run(gl::Lab& lab) {
       const int n = p->entity, model = p->modelindex;
       sh::WorldEntity& row = l.server->world.entities[size_t(n)];
       sh::Edict& ed = l.server->sv.edicts[size_t(n)];
-      const std::string was_look = look.look;
-      look.look = "modern";
+      const bool was_classic = look.classic;
+      look.classic = false;
       fx_state.on.respawns = true;
       l.owed = 0;
       std::vector<ge::gpu::Image> tiles;
@@ -664,7 +664,7 @@ void run(gl::Lab& lab) {
         tiles.push_back(ge::gpu::read_now(*device, out));
       }
       fx_state.on.respawns = false;
-      look.look = was_look;
+      look.classic = was_classic;
       lab.metric("respawn.armour.hologram-frames", returning, "count", gl::Det::measured);
       lab.shot({"respawn-armour",
                 "THE ARMOUR COMING BACK",

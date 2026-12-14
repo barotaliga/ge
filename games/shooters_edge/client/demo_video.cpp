@@ -817,7 +817,8 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   std::error_code ec;
   const std::filesystem::path cfg = apply_video_cfg(
       console, {std::filesystem::path(files.folder), std::filesystem::current_path(ec)}, args.plus);
-  out::status("shooters_edge: -demovideo in r_look " + picture.look + ", " +
+  out::status(std::string("shooters_edge: -demovideo in vid_classic ") +
+              (picture.classic ? "1" : "0") + ", " +
               (cfg.empty() ? std::string("video.cfg's built-in defaults (no video.cfg in the game "
                                          "folder or here)")
                            : "video.cfg from " + cfg.string()));

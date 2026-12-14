@@ -87,7 +87,7 @@ bool draw_still(std::string_view content, std::string_view game, std::string_vie
   shooters_edge::look::Picture picture;
   ge::console::Console con;
   shooters_edge::look::add_picture_cvars(con, picture);
-  con.execute("r_look classic; r_enhance 0\n");
+  con.execute("vid_classic 1; r_enhance 0\n");
   shooters_edge::look::apply_enhance(picture, con.cvars());
 
   std::lock_guard<std::mutex> l(device_mu);
