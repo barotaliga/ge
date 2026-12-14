@@ -1,8 +1,8 @@
 // A demo scanned for its kills (demo_scan.hpp).
 //
-// ge:summary scan_demo: deaths, frags matched into kills, rockets followed, each player's recent
-// ge:summary heights and stacks
-// ge:keywords scan deaths frags kills rockets airborne stack history timeline
+// ge:summary scan_demo: a recording's frames fed to the shooter's match scan, its kills in the
+// ge:summary game's weapons, the told deaths of a game that tells them
+// ge:keywords scan deaths frags kills rockets timeline match-frame told notices
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #include "shooters_edge/client/demo_scan.hpp"
@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
+#include <utility>
 
 #include "shooters_edge/client/timedemo.hpp"
 
@@ -28,34 +29,12 @@ float dist(sh::Vec3f a, sh::Vec3f b) {
   return static_cast<float>(std::sqrt(static_cast<double>(dx * dx + dy * dy + dz * dz)));
 }
 
-// One frame of a player, kept for the look back at his death.
-struct Past {
-  double t = 0;
-  sh::Vec3f origin;
-  int stack = 0, armour = 0;
-};
-
-// What the scan knows at one death, before its killer is matched.
-struct Death {
-  double t = 0;
-  int victim = 0;
-  bool gib = false;
-  std::array<sh::Vec3f, kSlots> origins{};
-  std::array<int32_t, kSlots> weapons{};
-  std::array<double, kSlots> jumped{};  // each player's last jump across the map, timeline s
-  sh::Vec3f victim_at;                  // where he stood the frame before
-  bool airborne = false;
-  int stack = 0, stack_armour = 0;
-  double stack_s = 0;
-  int32_t victim_weapon = 0, victim_items = 0;  // his active weapon and items while last alive
-  int32_t victim_rockets = 0;                   // and his rockets
-};
-
-struct Gain {
-  double t = 0;
-  int slot = 0;
-  int left = 0;  // frags not yet given to a death
-};
+sh::Launch launch_of(int32_t active) {
+  const hud::Weapon w = weapon_in_hand(active);
+  if (w == hud::Weapon::rocket_launcher) return sh::Launch::rocket;
+  if (w == hud::Weapon::grenade_launcher) return sh::Launch::grenade;
+  return sh::Launch::none;
+}
 
 }  // namespace
 
@@ -83,25 +62,13 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
   const DemoState& s = d.state;
   out.format = s.format;
 
-  std::array<std::vector<Past>, kSlots> past;
-  std::array<bool, kSlots> was_dead{};
-  std::array<int32_t, kSlots> was_health{};
-  // Each player's weapon in hand and items while last alive (the hide: what a death drops).
-  std::array<int32_t, kSlots> alive_weapon{}, alive_items{}, alive_rockets{};
-  std::array<int32_t, kSlots> was_frags{};
-  std::array<double, kSlots> jumped;
-  jumped.fill(-1e9);
-  std::vector<Death> deaths;
-  std::vector<Gain> gains;
-  std::vector<DemoFlight>& rockets = out.flights;
-  std::vector<int> live_rocket;  // by entity number: an index into `flying` + 1 (0: none)
-  std::vector<DemoFlight> flying;
-  std::vector<int> flying_entity;
-
+  sh::MatchScan scan;
+  sh::MatchFrame f;
   const auto stat_of = [&](int slot, int stat) { return demo_player_stat(d, slot, stat); };
   // A game that tells every death itself is believed over what a player's state looks like.
   const bool told = s.format == DemoFormat::q3;
   int64_t notices_read = s.notices_taken;
+  int64_t told_deaths = 0;
 
   for (;;) {
     const TimedemoStep st = timedemo_step(t, error);
@@ -111,16 +78,7 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
     out.frames++;
     if (st == TimedemoStep::new_level) {
       out.levels++;
-      was_dead.fill(false);
-      was_health.fill(0);
-      alive_weapon.fill(0);
-      alive_items.fill(0);
-      alive_rockets.fill(0);
-      was_frags = s.frags;
-      for (auto& p : past) p.clear();
-      flying.clear();
-      flying_entity.clear();
-      live_rocket.clear();
+      scan.level(s.frags);
     }
     out.tracked = s.player;
     if (tracks)
@@ -128,55 +86,38 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
         const DemoEntity& p = s.players[k];
         if (p.present) out.tracks[k].push_back({now, p.origin, p.angles.y, p.angles.x, p.dead});
       }
-    // The rockets and grenades in flight: each followed while it is in the list.
-    live_rocket.resize(s.entities.size(), 0);
-    std::vector<bool> seen(flying.size(), false);
+
+    // The frame as the scan reads it: every player, and the rockets and grenades by their models.
+    f.t = now;
+    f.players = static_cast<int>(std::min(s.players.size(), static_cast<size_t>(kSlots)));
+    for (int k = 0; k < f.players; k++) {
+      const DemoEntity& p = s.players[static_cast<size_t>(k)];
+      sh::MatchPlayer& m = f.player[static_cast<size_t>(k)];
+      m.present = p.present;
+      m.dead = p.dead;
+      m.gib = p.gib;
+      m.origin = p.origin;
+      m.health = stat_of(k, kStatHealth);
+      m.armour = stat_of(k, kStatArmour);
+      m.active = stat_of(k, kStatActiveWeapon);
+      m.items = stat_of(k, kStatItems);
+      m.rockets = stat_of(k, kStatRockets);
+      m.launch = launch_of(m.active);
+    }
+    f.frags = s.frags;
+    f.entities = s.entities.size();
+    f.shots.clear();
     for (size_t n = 1; n < s.entities.size(); n++) {
       const DemoEntity& e = s.entities[n];
       const std::string* model =
           e.present && e.model > 0 && static_cast<size_t>(e.model) < s.models.size()
               ? &s.models[static_cast<size_t>(e.model)]
               : nullptr;
-      const bool missile = model != nullptr && (model->find("missile") != std::string::npos ||
-                                                model->find("objects/rocket") != std::string::npos);
-      const bool grenade = model != nullptr && model->find("grenade") != std::string::npos;
-      int& at = live_rocket[n];
-      if (!missile && !grenade) continue;
-      if (at == 0) {
-        DemoFlight f;
-        f.t0 = f.t1 = now;
-        f.from = f.to = e.origin;
-        f.grenade = grenade;
-        float nearest = kShooterReach;
-        for (size_t k = 0; k < static_cast<size_t>(kSlots) && k < s.players.size(); k++) {
-          const DemoEntity& p = s.players[k];
-          if (!p.present || p.dead) continue;
-          const float dp = dist(p.origin, e.origin);
-          if (dp <= nearest) {
-            nearest = dp;
-            f.shooter = static_cast<int>(k);
-          }
-        }
-        flying.push_back(f);
-        flying_entity.push_back(static_cast<int>(n));
-        seen.push_back(true);
-        at = static_cast<int>(flying.size());
-        if (missile) out.rockets++;
-      } else {
-        flying[static_cast<size_t>(at - 1)].to = e.origin;
-        flying[static_cast<size_t>(at - 1)].t1 = now;
-        seen[static_cast<size_t>(at - 1)] = true;
-      }
-    }
-    for (size_t i = flying.size(); i-- > 0;) {  // gone this frame: landed
-      if (seen[i]) continue;
-      rockets.push_back(flying[i]);
-      rockets.back().t1 = now;
-      live_rocket[static_cast<size_t>(flying_entity[i])] = 0;
-      flying.erase(flying.begin() + static_cast<std::ptrdiff_t>(i));
-      flying_entity.erase(flying_entity.begin() + static_cast<std::ptrdiff_t>(i));
-      for (int& a : live_rocket)
-        if (a > static_cast<int>(i) + 1) a--;
+      if (model == nullptr) continue;
+      const bool missile = model->find("missile") != std::string::npos ||
+                           model->find("objects/rocket") != std::string::npos;
+      const bool grenade = model->find("grenade") != std::string::npos;
+      if (missile || grenade) f.shots.push_back({static_cast<int>(n), e.origin, missile, grenade});
     }
 
     // The deaths told since the last frame, each a kill as the game gave it.
@@ -203,129 +144,49 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
         k.distance = dist(k.killer_at, k.victim_at);
       }
       out.kills.push_back(k);
-      out.deaths++;
+      told_deaths++;
     }
 
-    for (int k = 0; k < kSlots && static_cast<size_t>(k) < s.players.size(); k++) {
-      const DemoEntity& p = s.players[static_cast<size_t>(k)];
-      if (!p.present) continue;
+    for (int k = 0; k < f.players; k++) {
+      if (!s.players[static_cast<size_t>(k)].present) continue;
       out.players |= 1u << k;
       if (!s.names[static_cast<size_t>(k)].empty())
         out.names[static_cast<size_t>(k)] = s.names[static_cast<size_t>(k)];
-      const int32_t health = stat_of(k, kStatHealth);
-      const int32_t armour = stat_of(k, kStatArmour);
-      const bool dead =
-          p.dead || (health >= 0 && health <= 0 && was_health[static_cast<size_t>(k)] > 0);
-      std::vector<Past>& h = past[static_cast<size_t>(k)];
-      if (!h.empty() && dist(p.origin, h.back().origin) >= kTeleportJump)
-        jumped[static_cast<size_t>(k)] = now;
-      if (dead && !was_dead[static_cast<size_t>(k)] && !told) {
-        Death dd;
-        dd.t = now;
-        dd.victim = k;
-        dd.gib = p.gib;
-        for (int j = 0; j < kSlots && static_cast<size_t>(j) < s.players.size(); j++) {
-          dd.origins[static_cast<size_t>(j)] = s.players[static_cast<size_t>(j)].origin;
-          dd.weapons[static_cast<size_t>(j)] = stat_of(j, kStatActiveWeapon);
-        }
-        dd.jumped = jumped;
-        dd.victim_weapon = alive_weapon[static_cast<size_t>(k)];
-        dd.victim_items = alive_items[static_cast<size_t>(k)];
-        dd.victim_rockets = alive_rockets[static_cast<size_t>(k)];
-        dd.victim_at = h.empty() ? p.origin : h.back().origin;
-        // In the air: well over the lowest he stood lately, and moving up or down.
-        float floor = dd.victim_at.z;
-        for (const Past& q : h)
-          if (now - q.t <= kAirLookS) floor = std::min(floor, q.origin.z);
-        float vz = 0;
-        for (size_t i = h.size(); i-- > 0;)
-          if (now - h[i].t >= 0.1 && i + 1 < h.size()) {
-            const double dt = h.back().t - h[i].t;
-            if (dt > 0) vz = static_cast<float>((h.back().origin.z - h[i].origin.z) / dt);
-            break;
-          }
-        dd.airborne = dd.victim_at.z - floor >= kAirHeight && std::fabs(vz) >= kAirSpeed;
-        // His stack at its most lately, and the latest moment it stood there.
-        for (const Past& q : h) {
-          if (now - q.t > kStackLookS) continue;
-          if (q.stack >= dd.stack) {
-            dd.stack = q.stack;
-            dd.stack_armour = q.armour;
-            dd.stack_s = now - q.t;
-          }
-        }
-        deaths.push_back(dd);
-        out.deaths++;
-      }
-      was_dead[static_cast<size_t>(k)] = dead;
-      if (health >= 0) was_health[static_cast<size_t>(k)] = health;
-      if (!dead) {
-        const int32_t aw = stat_of(k, kStatActiveWeapon), it = stat_of(k, kStatItems);
-        if (aw >= 0) alive_weapon[static_cast<size_t>(k)] = aw;
-        if (it >= 0) alive_items[static_cast<size_t>(k)] = it;
-        const int32_t rk = stat_of(k, kStatRockets);
-        if (rk >= 0) alive_rockets[static_cast<size_t>(k)] = rk;
-        h.push_back(
-            {now, p.origin, health >= 0 ? health + std::max(armour, 0) : 0, std::max(armour, 0)});
-        while (!h.empty() && now - h.front().t > kStackLookS + 0.5) h.erase(h.begin());
-      }
     }
-    for (int k = 0; k < kSlots; k++) {
-      const int32_t gain = s.frags[static_cast<size_t>(k)] - was_frags[static_cast<size_t>(k)];
-      if (gain > 0) gains.push_back({now, k, gain});
-      was_frags[static_cast<size_t>(k)] = s.frags[static_cast<size_t>(k)];
-    }
+    scan.frame(f, !told);
   }
-  for (const DemoFlight& r : flying) rockets.push_back(r);
+  scan.finish();
   out.length_s = t.timeline.t;
   out.map = s.map;
   out.frags = s.frags;
+  out.flights = std::move(scan.flights);
+  out.rockets = scan.rockets;
+  out.deaths = told_deaths + scan.deaths;
+  out.unmatched = scan.unmatched;
 
-  // Each death given the nearest frag in time of another player within kKillMatchS.
-  for (const Death& dd : deaths) {
+  // The scan's kills in the game's words: its weapons, and the rocket launcher among the items.
+  for (const sh::MatchKill& m : scan.kills) {
     DemoKill k;
-    k.t = dd.t;
-    k.victim = dd.victim;
-    k.gib = dd.gib;
-    k.airborne = dd.airborne;
-    k.stack = dd.stack;
-    k.stack_armour = dd.stack_armour;
-    k.stack_s = dd.stack_s;
-    k.victim_at = dd.victim_at;
-    k.victim_weapon = weapon_in_hand(dd.victim_weapon);
-    k.victim_launcher = (dd.victim_items & kItemLauncher) != 0;
-    k.victim_rockets = dd.victim_rockets;
-    Gain* best = nullptr;
-    for (Gain& g : gains) {
-      if (g.left <= 0 || g.slot == dd.victim || std::fabs(g.t - dd.t) > kKillMatchS) continue;
-      if (best == nullptr || std::fabs(g.t - dd.t) < std::fabs(best->t - dd.t)) best = &g;
-    }
-    if (best == nullptr) {
-      out.unmatched++;
-    } else {
-      best->left--;
-      k.killer = best->slot;
-      k.weapon = weapon_in_hand(dd.weapons[static_cast<size_t>(k.killer)]);
-      k.killer_at = dd.origins[static_cast<size_t>(k.killer)];
-      k.distance = dist(k.killer_at, dd.victim_at);
-      k.telefrag = k.distance <= kTelefragReach &&
-                   dd.t - dd.jumped[static_cast<size_t>(k.killer)] <= kTelefragS;
-      const bool rl = k.weapon == hud::Weapon::rocket_launcher;
-      if (rl || k.weapon == hud::Weapon::grenade_launcher) {
-        float nearest = kRocketReach;
-        for (const DemoFlight& r : rockets) {
-          if (r.grenade == rl || std::fabs(r.t1 - dd.t) > kRocketWindowS) continue;
-          const float dv = dist(r.to, dd.victim_at);
-          if (dv <= nearest) {
-            nearest = dv;
-            k.shot = true;
-            k.shot_from = r.from;
-            k.shot_to = r.to;
-            if (rl) k.rocket_flight = dist(r.from, r.to);
-          }
-        }
-      }
-    }
+    k.t = m.t;
+    k.killer = m.killer;
+    k.victim = m.victim;
+    if (m.killer >= 0) k.weapon = weapon_in_hand(m.killer_active);
+    k.distance = m.distance;
+    k.rocket_flight = m.rocket_flight;
+    k.killer_at = m.killer_at;
+    k.victim_at = m.victim_at;
+    k.shot = m.shot;
+    k.shot_from = m.shot_from;
+    k.shot_to = m.shot_to;
+    k.airborne = m.airborne;
+    k.gib = m.gib;
+    k.telefrag = m.telefrag;
+    k.stack = m.stack;
+    k.stack_s = m.stack_s;
+    k.stack_armour = m.stack_armour;
+    k.victim_weapon = weapon_in_hand(m.victim_active);
+    k.victim_launcher = (m.victim_items & kItemLauncher) != 0;
+    k.victim_rockets = m.victim_rockets;
     out.kills.push_back(k);
   }
   return true;
