@@ -8,14 +8,14 @@
 //
 // THE MASTER (`volume`) is the game's whole sound but the music: it scales the effects and the
 // ambience, as the classic games' `volume` scales every sound but the CD's, and the music has its
-// own (`bgmvolume`, `s_volume_music` the same setting). Each of the three faders sits under that
-// and multiplies it: `s_volume_effects`, `s_volume_ambience` (window_cvars.hpp binds them beside
+// own (`bgmvolume`, `s_musicvolume` the same setting). Each of the three faders sits under that
+// and multiplies it: `s_effectsvolume`, `s_ambientvolume` (window_cvars.hpp binds them beside
 // `volume`) and the music's. `heard` false (`s_enable 0`, or the window away while `s_autofocus`
 // says to be quiet) silences all three. `mix_of` is the one place they are folded together.
 //
 // ge:summary The faders any game can use: effects, music and ambience buses under the master
 // ge:keywords faders bus effects music ambience ambient-bus mix_of apply_faders volume
-// ge:keywords s_volume_effects s_volume_music s_volume_ambience bgmvolume master bus-convention
+// ge:keywords s_effectsvolume s_musicvolume s_ambientvolume bgmvolume master bus-convention
 // ge:skill audio
 // ge:test tests/audio_faders_test.cpp
 #pragma once

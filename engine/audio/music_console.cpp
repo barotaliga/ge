@@ -1,7 +1,7 @@
 // The music's console: see music_console.hpp.
 //
 // ge:summary The bgmvolume cvar, the cd and music commands over a music player
-// ge:keywords music bgmvolume s_volume_music cd console ogg music-command manual-track
+// ge:keywords music bgmvolume s_musicvolume cd console ogg music-command manual-track
 // ge:skill audio console
 // ge:test tests/audio_music_test.cpp
 #include "audio/music_console.hpp"
@@ -102,9 +102,9 @@ void add_music_commands(console::Console& con, MusicConsole& m) {
                     .min = 0,
                     .max = 1,
                     .values = "0: no music; 0..1: that loudness (1 the default)",
-                    .related = "volume s_volume_effects s_volume_ambience music cd"},
+                    .related = "volume s_effectsvolume s_ambientvolume music cd"},
                    &m.volume);
-  con.cvars().add_synonym("s_volume_music", "bgmvolume");  // the faders' family name, faders.hpp
+  con.cvars().add_synonym("s_musicvolume", "bgmvolume");  // the faders' family name, faders.hpp
   con.add_command(
       "cd",
       "cd play|loop <track>, cd stop, cd pause, cd resume, cd info: Plays, loops, stops, pauses or "

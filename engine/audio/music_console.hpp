@@ -1,5 +1,5 @@
 // THE MUSIC'S CONSOLE, for any game with a soundtrack: the music's loudness (`bgmvolume`, 0..1,
-// also spelt `s_volume_music`; the music bus's fader beside the game's `volume`, which the game
+// also spelt `s_musicvolume`; the music bus's fader beside the game's `volume`, which the game
 // hands the synth with the others: faders.hpp's `Faders::music`), the CD player's buttons (`cd play
 // <n>`, `cd loop <n>`, `cd stop`, `cd pause`, `cd resume`, `cd info`) and the level's own track. A
 // game binds them once with the way a track number becomes a kept file (`track_of`: "" when the
@@ -25,7 +25,7 @@
 //
 // ge:summary The music's console for any game: bgmvolume, cd play/loop/stop/pause/resume/info,
 // ge:summary music info/play/stop/next/pause
-// ge:keywords music bgmvolume s_volume_music cd cdtrack console track level-music play loop
+// ge:keywords music bgmvolume s_musicvolume cd cdtrack console track level-music play loop
 // ge:keywords pause resume
 // ge:keywords shuffle menu-track play_menu_music music-command ogg manual-track toggle
 // ge:skill audio console
@@ -43,7 +43,7 @@ namespace ge::audio {
 
 struct MusicConsole {
   MusicPlayer player;
-  double volume = 1;        // bgmvolume (s_volume_music): faders.hpp's `Faders::music`
+  double volume = 1;        // bgmvolume (s_musicvolume): faders.hpp's `Faders::music`
   bool enabled = true;      // `cd on|off`, or a game's own switch bound to it
   bool was_enabled = true;  // music_frame's: turned off, the music stops; on, the track again
   std::function<std::string(int)> track_of;  // a track number's kept file, "" when none

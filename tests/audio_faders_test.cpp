@@ -1,10 +1,10 @@
 // The faders any game can use (engine/audio/faders.hpp): the master over the effects and the
 // ambience but not the music, each fader held to 0..1, `heard` false silences all three, and the
 // synth's buses carry the gains (a sound on the ambience bus follows its fader alone). The music's
-// own names (`bgmvolume`, `s_volume_music`) are one setting.
+// own names (`bgmvolume`, `s_musicvolume`) are one setting.
 //
 // ge:summary Tests the faders: master over effects and ambience, music apart, buses, synonyms
-// ge:keywords test faders mix_of apply_faders bus effects music ambience bgmvolume s_volume_music
+// ge:keywords test faders mix_of apply_faders bus effects music ambience bgmvolume s_musicvolume
 // ge:skill audio testing
 #include "audio/faders.hpp"
 
@@ -56,13 +56,13 @@ TEST(each_fader_reaches_only_its_own_bus) {
   CHECK(heard_on(kBusMusic, no_master) > 0.001f);  // the music is not under `volume`
 }
 
-TEST(bgmvolume_and_s_volume_music_are_one_setting) {
+TEST(bgmvolume_and_s_musicvolume_are_one_setting) {
   ge::console::Console con;
   MusicConsole m;
   add_music_commands(con, m);
-  con.execute("s_volume_music 0.25");
+  con.execute("s_musicvolume 0.25");
   CHECK(m.volume == 0.25);
   con.execute("bgmvolume 0.5");
   CHECK(m.volume == 0.5);
-  CHECK(con.cvars().find("s_volume_music") == con.cvars().find("bgmvolume"));
+  CHECK(con.cvars().find("s_musicvolume") == con.cvars().find("bgmvolume"));
 }

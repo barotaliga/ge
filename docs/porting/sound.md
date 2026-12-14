@@ -13,7 +13,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Engine | `engine/audio/room.hpp`, `reverb.hpp` | The room round the listener probed by rays (mean free path, open share, RT60), the reverb it makes |
 | Engine | `engine/audio/music.hpp`, `music_console.hpp`, `flac.hpp` | The soundtrack: a stereo track off the game thread, `cd` and `bgmvolume` |
 | Engine | `engine/net/voice.hpp`, `voice_codec.hpp`, `engine/console/talk.hpp` | Voice chat: Opus, the gate and push-to-talk, the host's relay by route, the jitter buffer, the mix; the talk commands |
-| Engine | `engine/audio/faders.hpp` | The buses by what a sound is: effects, music, ambience; `volume` the master over effects and ambience, `s_volume_effects`, `s_volume_ambience`, `bgmvolume` (`s_volume_music`) |
+| Engine | `engine/audio/faders.hpp` | The buses by what a sound is: effects, music, ambience; `volume` the master over effects and ambience, `s_effectsvolume`, `s_ambientvolume`, `bgmvolume` (`s_musicvolume`) |
 | Engine | `engine/audio/meter.hpp` | A sound checked by its meters when nobody can listen |
 | Classic enhance | `games/shooters_edge/classicenhance/sound.hpp` | The pack's sounds denoised, at 48 kHz, the top band rebuilt (`s_upscale`) |
 | Shell | `games/shooters_edge/sound/ambience.hpp` | Ambience by leaf: water and sky levels off the map |

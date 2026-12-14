@@ -106,9 +106,9 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .min = 0,
                     .max = 1,
                     .values = "0: silent; 0..1: that loudness (0.7 the default)",
-                    .related = "s_volume_effects s_volume_ambience bgmvolume s_enable"},
+                    .related = "s_effectsvolume s_ambientvolume bgmvolume s_enable"},
                    &w.volume);
-  con.cvars().bind({.name = "s_volume_effects",
+  con.cvars().bind({.name = "s_effectsvolume",
                     .fallback = "1",
                     .flags = console::kArchive,
                     .help = "The loudness of the game's sound effects (weapons, pickups, doors, "
@@ -117,9 +117,9 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .min = 0,
                     .max = 1,
                     .values = "0: no effects; 0..1: that share of volume (1 the default)",
-                    .related = "volume s_volume_ambience s_volume_music"},
+                    .related = "volume s_ambientvolume s_musicvolume"},
                    &w.effects);
-  con.cvars().bind({.name = "s_volume_ambience",
+  con.cvars().bind({.name = "s_ambientvolume",
                     .fallback = "1",
                     .flags = console::kArchive,
                     .help = "The loudness of the places' own sound (the level's ambient loops, "
@@ -128,7 +128,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .min = 0,
                     .max = 1,
                     .values = "0: no ambience; 0..1: that share of volume (1 the default)",
-                    .related = "volume s_volume_effects s_volume_music"},
+                    .related = "volume s_effectsvolume s_musicvolume"},
                    &w.ambience);
   con.cvars().bind({.name = "s_autofocus",
                     .fallback = "0",
