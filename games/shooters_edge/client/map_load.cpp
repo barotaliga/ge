@@ -254,6 +254,19 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
     }
     if (!measured) break;  // one step a frame; a measured run waits them all out
   }
+  // The level's model list grown after its world was read: the new models read and drawn, the
+  // world kept (a classic client loads the one model where it arrives).
+  if (world && current && !busy(l) && listen.server != nullptr &&
+      listen.server->models.size() > world_listed_models(*world) &&
+      listen.server->models.size() != l.models_tried) {
+    l.models_tried = listen.server->models.size();
+    GE_ZONE("load.models_grown");
+    std::string error;
+    const ModelLoad load{listen.server->models, {}, listen.server->vwep};
+    if (!remake_world_models(*at.device, *world, *at.files, load, error, *at.adapter) &&
+        !error.empty())
+      con.print("map: " + error);
+  }
   return 0;
 }
 

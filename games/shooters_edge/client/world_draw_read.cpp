@@ -350,6 +350,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (picture.ce.models) load.cache = cache;
   r->models = read_models(files, palette_copy, r->scene.map, load, game);
   r->models_cache = load.cache;
+  r->listed = models.names.size();
   return r;
 }
 
