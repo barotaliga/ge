@@ -71,6 +71,7 @@ int run_bot_client(BotClientRun& r) {
   cl::BotCam bot_cam;
   cl::WorldDrawPtr bot_world;
   std::string bot_world_map;
+  std::unique_ptr<cl::LoadedMap> bot_map;  // the squad's map file read again for the drawn world
   ge::ui::Image bot_image;
   sn::TeamViewVideo bot_video;
   if (!args.bots_view.empty() &&
@@ -117,9 +118,12 @@ int run_bot_client(BotClientRun& r) {
     sn::team_areas_update(bot_areas, bot_team);
     // The map's world, made once the team is on it (again on a new map).
     if (bot_team.loaded && bot_world_map != bot_team.map && !bot_team.seats.empty()) {
-      bot_world = cl::create_world_draw(device, files, *bot_team.loaded, static_cast<uint32_t>(w),
-                                        static_cast<uint32_t>(h), surface.format(), picture, {},
-                                        error, {bot_team.seats[0]->c.models, {}, {}});
+      bot_map = cl::map_from_bytes(bot_team.loaded->file, bot_team.loaded->name, error);
+      bot_world = nullptr;
+      if (bot_map)
+        bot_world = cl::create_world_draw(device, files, *bot_map, static_cast<uint32_t>(w),
+                                          static_cast<uint32_t>(h), surface.format(), picture, {},
+                                          error, {bot_team.seats[0]->c.models, {}, {}});
       if (!bot_world)
         out::error("shooters_edge: the bots' map " + bot_team.map + " did not draw: " + error +
                    "; next: the flat team view stands in; check the packs under fs_basedir_q1");
