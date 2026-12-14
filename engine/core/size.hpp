@@ -20,7 +20,7 @@ namespace ge::core {
 
 inline size_t to_size(uint64_t v) {
   if constexpr (sizeof(size_t) < sizeof(uint64_t)) {
-    if (v > std::numeric_limits<size_t>::max()) {
+    if (v > (std::numeric_limits<size_t>::max)()) {  // parenthesised: windows.h defines max
       std::fprintf(stderr,
                    "core::to_size: %llu bytes do not fit this target's size_t; a count this "
                    "large is a corrupt size upstream: find where it was computed\n",
