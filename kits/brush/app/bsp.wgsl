@@ -716,6 +716,20 @@ fn t_fbm(p: vec2f) -> f32 {
   return sum;
 }
 
+// A teleporter's face's light, the room's (draw_data.hpp's `tele_lit`): its style word's luxel
+// bytes read as `lightmap` reads a luxel; lit full without the mark.
+const kTeleGlowLeast = 0.3;
+
+fn tele_light(styles: u32) -> vec3f {
+  if ((styles >> 24u) != 1u) {
+    return vec3f(1.0);
+  }
+  let b = vec3f(f32(styles & 255u), f32((styles >> 8u) & 255u), f32((styles >> 16u) & 255u));
+  // The field keeps a glow of its own, so a gate in a black alcove still reads as one, as a
+  // model is never drawn darker than a least light.
+  return max(b / 128.0, vec3f(kTeleGlowLeast));
+}
+
 fn teleport(world: vec3f, n: vec3f, eye_dir: vec3f, t: f32) -> vec3f {
   // The panel's own axes, m: across it and up.
   let across = normalize(vec3f(-n.z, 0.0, n.x) + vec3f(1e-4, 0.0, 0.0));
@@ -2258,12 +2272,17 @@ fn modern_face(in: Frag) -> ModernFace {
     return f;
   }
 
-  if (in.kind == kTele && bsp.sky_turn[2].w < 0.5) {
+  // sky_turn[2].w: 0 the field lit full, 1 the warped picture, 2 the field lit by its room.
+  let tele_mode = bsp.sky_turn[2].w;
+  if (in.kind == kTele && (tele_mode < 0.5 || tele_mode > 1.5)) {
     var nt = normalize(in.nrm);
     if (dot(nt, eye_dir) > 0.0) {
       nt = -nt;
     }
-    f.out.colour = vec4f(teleport(in.world, nt, eye_dir, t) * white, 1.0);
+    // Lit by the room it stands in, as a painted face is (r_teleports_lit): never brighter than
+    // its lights make it.
+    let lit = select(vec3f(1.0), tele_light(in.styles), tele_mode > 1.5);
+    f.out.colour = vec4f(teleport(in.world, nt, eye_dir, t) * lit * white, 1.0);
     return f;
   }
 
