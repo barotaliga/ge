@@ -1,5 +1,5 @@
 // LAB `se-replay-merge`: A MATCH FILE CUT INTO ITS PLAYERS' RECORDINGS AND PUT TOGETHER AGAIN. A
-// team match of bots on the fixture halls (q1/net/qw_team.hpp) is recorded as every view at once
+// team match of bots on the fixture halls (bot/q1/match.hpp) is recorded as every view at once
 // and packed as a replay file. The engine's export (engine/replay/export.hpp) over the game's
 // writers (cli/demo_formats.hpp) cuts it into one recording a player; the engine's merge
 // (engine/replay/merge.hpp) over the game's readers then places every one of those recordings on
@@ -30,7 +30,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
+#include "bot/q1/match.hpp"
 
 namespace {
 

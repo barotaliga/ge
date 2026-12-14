@@ -1,9 +1,9 @@
-// The team's world, pictured (qw_team_view.hpp).
+// The team's world, pictured (bot/q1/team_view.hpp).
 //
 // ge:summary The team's world pictured: map, bots, routes, goals, believed enemies, items, panel
 // ge:keywords team-view floor items contacts route panel video
 // ge:skill bots net labs
-#include "shooters_edge/q1/net/qw_team_view.hpp"
+#include "bot/q1/team_view.hpp"
 
 #include <algorithm>
 #include <cmath>

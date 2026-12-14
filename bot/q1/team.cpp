@@ -1,9 +1,9 @@
-// A team of bots on any QuakeWorld server (qw_bot_team.hpp).
+// A team of bots on any QuakeWorld server (bot/q1/team.hpp).
 //
 // ge:summary A team of bots on any QuakeWorld server: N fighters on N UDP clients, a console
 // ge:keywords bot-team bot_team_tick bot_team_command seat set-up ready death-line mount
 // ge:skill bots net shooter
-#include "shooters_edge/q1/net/qw_bot_team.hpp"
+#include "bot/q1/team.hpp"
 
 #include <cstdio>
 #include <cstdlib>

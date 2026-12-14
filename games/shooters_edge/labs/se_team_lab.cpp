@@ -1,5 +1,5 @@
 // LAB `se-team`: does a team game of bots play like a team game? Two teams of four fighters
-// (qw_team.hpp: a client each over our server, the team's plan shooterbots/team.hpp) play the
+// (bot/q1/match.hpp: a client each over our server, the team's plan shooterbots/team.hpp) play the
 // baseline mod with `teamplay 1` for `--minutes`, recorded as a multiview demo. By default on the
 // fixture halls (kits/brush, a map written in code); `--basedir` with `--map` plays a map of a
 // game folder's instead (the classic small team map is `e1m2` of the shareware pack).
@@ -13,7 +13,7 @@
 // the path ends in `z` (`.mvdz`: q1/net/qw_record.hpp).
 //
 // ITEM CONTROL (`team.lying.<item>`): each key item's share of the time it lay on its spot, and of
-// that time by what the bots made of it (qw_team.hpp `kLyingWhy`): nobody alive believed it
+// that time by what the bots made of it (bot/q1/match.hpp `kLyingWhy`): nobody alive believed it
 // there, nobody wanted it, the one who wanted it was fighting, one on his way (far, within 400
 // units, standing on it). People take the yellow armour within 4 s of its showing (se-people).
 //
@@ -67,7 +67,7 @@
 #include "shooters_edge/labs/team_watch.hpp"
 #include "shooters_edge/labs/why_log.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
+#include "bot/q1/match.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace {
@@ -375,7 +375,7 @@ void run(gl::Lab& lab) {
   }
   o.on_command_ctx = &watch;
   o.on_command = [](void* ctx, int k, const shooters_edge::bots::Fighter& f,
-                    const shooters_edge::server::RulesCommon& w, const sh::MoveCmd& cmd) {
+                    const ge::shooterbots::BotView& w, const sh::MoveCmd& cmd) {
     Watch& tr = *static_cast<Watch*>(ctx);
     if (k < 0 || k >= 64) return;
     // The fighter's own entity is its slot's (not the client's player number).
@@ -1917,7 +1917,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "kits/shooterbots/team.hpp (the roles, the key areas, the quad's timer) through "
-    "q1/net/qw_team.hpp: fighters on clients of our server, teamplay on the baseline mod",
+    "bot/q1/match.hpp: fighters on clients of our server, teamplay on the baseline mod",
     "bots",
     "Does a team game of bots play like a team game: does each team hold its key area, take the "
     "quad on its timer, leave items to the teammate who needs them and hold its fire for its "
@@ -1977,7 +1977,7 @@ const gl::LabSpec kSpec{
         {"items", "key",
          "the items noted with the nearest a player came: key (the held armour, the quad) or all"},
         {"client-fed", "0",
-         "1: every fighter reads only what its own client was sent (q1/net/qw_mirror.hpp), as "
+         "1: every fighter reads only what its own client was sent (bot/q1/mirror.hpp), as "
          "it must on a server it cannot read"},
         {"latency", "0",
          "ms one way between every client and the server, jitter a tenth of it (50: a round trip "

@@ -17,7 +17,7 @@
 #include "shooters_edge/client/demo_autotrack.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
+#include "bot/q1/match.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

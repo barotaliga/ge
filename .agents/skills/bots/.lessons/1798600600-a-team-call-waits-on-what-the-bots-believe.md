@@ -1,7 +1,7 @@
 ---
 title: A team call on an enemy waits on what the bots believe of him: measure the belief first
 date: 2026-11-21
-scope: kits/shooterbots/mind.cpp, kits/shooterbots/foe_ledger.cpp, games/shooters_edge/q1/net/qw_team.cpp
+scope: kits/shooterbots/mind.cpp, kits/shooterbots/foe_ledger.cpp, bot/q1/match.cpp
 concepts: [rlgang, rlhunt, rlknown, foe-has-key, belief, kill-feed, obituary, gate, push, lapsed, zsh]
 ---
 

@@ -1,7 +1,7 @@
 // A TEAM GAME'S MAP, SHARED BY ITS FIGHTERS: the nav graph off the map (shooterbots/map_nav.hpp),
 // the dives into the pockets only the water reaches, and the place names, with the one call that
-// sets a fighter up on its slot over them. Our recorded team game (qw_team.hpp) and a team of bots
-// on someone else's server (qw_bot_team.hpp) set their fighters up the same way.
+// sets a fighter up on its slot over them. Our recorded team game (bot/q1/match.hpp) and a team of bots
+// on someone else's server (bot/q1/team.hpp) set their fighters up the same way.
 //
 // THE DIVES: made once, when the first fighter has read the map's items: for each item no route
 // from the map's main part reaches, the pocket it stands in (the dry nodes reached from it and not
@@ -73,7 +73,7 @@ struct TeamNav {
 bool plan_fits(const TeamNav& tn, const std::vector<bt::ItemSpot>& items);
 
 // Fighter `f` set up on player slot `slot` from what `seen` holds (our server's world, or a
-// client's: qw_mirror.hpp): its items off the map's `entities`, its yaw, the map's place
+// client's: bot/q1/mirror.hpp): its items off the map's `entities`, its yaw, the map's place
 // names, the dives and the swim field, and the map's team plan (made with the first).
 void team_fighter_setup(TeamNav& tn, bt::Fighter& f, const sb::BotView& seen, int slot,
                         const char* entities, sb::AimSkill skill, const sb::Traits& traits,

@@ -12,9 +12,9 @@
 #include "platform/window.hpp"
 #include "shooters_edge/client/bot_view.hpp"
 #include "shooters_edge/client/title.hpp"
-#include "shooters_edge/q1/net/qw_bot_team.hpp"
-#include "shooters_edge/q1/net/qw_team_areas.hpp"
-#include "shooters_edge/q1/net/qw_team_view.hpp"
+#include "bot/q1/team.hpp"
+#include "bot/q1/team_areas.hpp"
+#include "bot/q1/team_view.hpp"
 #include "ui/console.hpp"
 
 namespace shooters_edge::client {
@@ -55,8 +55,8 @@ int run_bot_client(BotClientRun& r) {
   if (!sn::bot_team_start(bot_team, bc, error)) {
     out::error("shooters_edge: the bot client could not start its team (--bots=" +
                std::to_string(args.bots) + " --server=" + args.server + "): " + error +
-               "; next: check the server answers (sebots --server=" + args.server +
-               " --bots=1), then try again");
+               "; next: check the server answers (sebot connect " + args.server +
+               " --count 1), then try again");
     return 1;
   }
   console.set_unknown([&bot_team](const CArgs& a) {
@@ -65,7 +65,7 @@ int run_bot_client(BotClientRun& r) {
   });
   ge::platform::set_relative_mouse(window, false);
   // The map drawn from above (client/bot_view.hpp) once the team has loaded it; the flat
-  // picture (q1/net/qw_team_view.hpp) until then, and for the recording.
+  // picture (bot/q1/team_view.hpp) until then, and for the recording.
   sn::TeamView bot_flat;
   sn::TeamAreas bot_areas;
   cl::BotCam bot_cam;

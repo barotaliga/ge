@@ -207,13 +207,13 @@ const moduleOf = (dir) => {
 const dirOf = (f) => (f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : "");
 const fullIncludes = (f) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/^\s*#\s*include\s+"([^"]+\/[^"]+)"/gm)].map((m) => m[1]);
 const resolveInclude = (from, inc) => {
-  for (const base of [dirOf(from), "engine", "genres", "kits", "games"]) {
+  for (const base of [dirOf(from), "engine", "genres", "kits", "games", ""]) {
     const p = base ? `${base}/${inc}` : inc;
     if (existsSync(join(ROOT, p))) return p;
   }
   return "";
 };
-for (const f of [...files("engine"), ...files("genres"), ...files("kits"), ...files("games")]) {
+for (const f of [...files("engine"), ...files("genres"), ...files("kits"), ...files("games"), ...files("bot")]) {
   if (!/\.(cpp|hpp|h)$/.test(f)) continue;
   const myTier = tierOf(dirOf(f)), myModule = moduleOf(dirOf(f));
   for (const inc of fullIncludes(f)) {

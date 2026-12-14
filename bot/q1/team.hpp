@@ -4,7 +4,7 @@
 // it. One process is one team; two processes can play the two teams of a bots-only match, neither
 // knowing the other.
 //
-// WHAT A BOT KNOWS: only what its own client is sent (qw_mirror.hpp) and what its teammates
+// WHAT A BOT KNOWS: only what its own client is sent (bot/q1/mirror.hpp) and what its teammates
 // say on `say_team`, read by its own mind. Four bots in one process share no memory: the process
 // holds them side by side, and only the team's report (`bot_team_report`) and the picture of the
 // team (bots/team_view.hpp) read them all, never writing back.
@@ -66,9 +66,9 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_mirror.hpp"
+#include "bot/q1/mirror.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/q1/net/qw_team_nav.hpp"
+#include "bot/q1/team_nav.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::net {

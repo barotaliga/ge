@@ -82,7 +82,7 @@ void report_hits(ge::lab::Lab& lab, const cn::TeamMatchReport& r) {
                  "share");
     }
   }
-  // The key items lying untaken (qw_team.hpp), and what the fighters made of it: nobody
+  // The key items lying untaken (bot/q1/match.hpp), and what the fighters made of it: nobody
   // believed it there, nobody wanted it, the one who wanted it was fighting, one was on his way.
   for (int k = 0; k < cn::kLyingItems; k++) {
     const auto ki = static_cast<size_t>(k);
@@ -101,7 +101,7 @@ void report_hits(ge::lab::Lab& lab, const cn::TeamMatchReport& r) {
                                  : 0,
                  "share");
   }
-  // A launcher lying with a fighter near holding none (qw_team.hpp kRlNearWhy): what he made of
+  // A launcher lying with a fighter near holding none (bot/q1/match.hpp kRlNearWhy): what he made of
   // it, and the role of those not going for it.
   {
     int64_t all = 0;

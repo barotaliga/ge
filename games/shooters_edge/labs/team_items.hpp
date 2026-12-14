@@ -10,7 +10,7 @@
 #pragma once
 
 #include "lab/lab.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
+#include "bot/q1/match.hpp"
 
 namespace shooters_edge::labs {
 

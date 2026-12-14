@@ -2108,7 +2108,7 @@ won: equipment and survival before frags, the best armour's area held, the quad 
 before the other team, the quad carried to where the enemy was last called out, items left to
 the teammate who needs them, backpacks taken to stack ammunition, and no shot fired across a
 teammate. Each player's part is a role (hold, rush, carry or free), and the rest of his choices
-stay his own fighter's. `run_team_match` (`q1/net/qw_team.hpp`) plays eight of them as clients
+stay his own fighter's. `run_team_match` (`bot/q1/match.hpp`) plays eight of them as clients
 of our server and records the match as a multiview demo; the `se-team` lab runs it and writes
 the demo with `--save`, which the game plays with `-playdemo` and turns into a video with
 `-demovideo`.
@@ -2240,7 +2240,7 @@ joins a live classic server running the common match mod and plays a 4on4 agains
 every match leaves data that is read here, learnt from, and played again. The server is an
 existing one, built beside the checkout and never in the tree; the bots are ours.
 
-- **One process, one team.** `sebots --server=<host:port>` runs a whole team: each
+- **One process, one team.** `sebot connect <host:port> --count 4` (docs/sebot.md) runs a whole team: each
   bot is its own classic client (`q1/net/qw_client.hpp`) on its own UDP socket, one move a tick
   at the server's rate, paced by the wall clock as the window's remote client is. The map is
   loaded from the player's own packs by the name serverdata carries, and its nav built as
@@ -2248,7 +2248,7 @@ existing one, built beside the checkout and never in the tree; the bots are ours
   knows nothing of the other but what its clients are sent.
 - **A bot knows only its own client.** On our server a fighter reads the server's world; on
   someone else's there is none. So the fighter's world is rebuilt from what its client was sent
-  (`q1/net/qw_mirror.hpp`): its own player and stats, the other players' places and dead flags,
+  (`bot/q1/mirror.hpp`): its own player and stats, the other players' places and dead flags,
   the entities of the newest frame, the frame's sounds, the frags and the prints. Nothing else
   reaches it, and a fact a client is never sent (another player's health) has no field to read.
   Where the server culls by the map's visibility, an item that stops being sent counts as taken
@@ -2259,7 +2259,7 @@ existing one, built beside the checkout and never in the tree; the bots are ours
   read off its prints, and a map change is followed by the reconnect and a new nav.
 - **The bot client in the window.** `shooters_edge --bots=4 --server=<host:port> --team=<name>`
   runs the same team in the game's window, which draws the team's world as its bots believe it
-  (`q1/net/qw_team_view.hpp`): the map from above, each bot's route, goal and the enemies it
+  (`bot/q1/team_view.hpp`): the map from above, each bot's route, goal and the enemies it
   believes in, the item timers, the enemies the four clients were sent together (which no single
   bot knows), each bot's plan and the team's lines. The console drives the bots: a line no command
   names goes to every bot, `bot<N> <line>` to one (`bot1 skill expert`, `ready`, `status`); the

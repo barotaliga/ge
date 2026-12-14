@@ -471,6 +471,7 @@ characters.
 | `games/shooters_edge/q1/` | The Quake and QuakeWorld module (M73): `net/` the QuakeWorld protocol, the single-player netgame and the TV, `server/`, `client/`, `rules/`; left out by `SE_GAMES` like the others | `shooter`, `net` |
 | `games/shooters_edge/q2/` | Shooter's Edge's Quake II module (M60l): its own files beside the shared tree's layout (`net/`, `server/`, `client/`, `hud/`, `menu/`, `bots/`, `rules/`) | `shooter`, `net` |
 | `games/shooters_edge/hub/` | Shooter's Edge's hub binary (`sehub`): the engine's hub with the game's modes and words | `net` |
+| `bot/` | The standalone bots (`sebot`, `docs/sebot.md`, GPL): a program that joins any server as a client; `<id>/` a game's bot module (the squad, its mirror and nav), `cli/` its command line | `bots`, `shooterbots` |
 | `games/fall_line/web/` | Fall Line's web viewer (`fall_line_viewer`, the `web` preset with `GE_WEB_GAME=fall_line`): a run's input log fetched, played again and drawn on the page's canvas | `net`, `render` |
 | `games/shooters_edge/web/` | Shooter's Edge's web viewer (`shooters_edge_viewer`, the `web` preset): the packs and a demo fetched from a hub, the match played on the page's canvas | `net` |
 | `tests/` | `<topic>_test.cpp`, one CTest case each, one executable a module; `check.hpp` (the harness), `golden.hpp`, `golden/` | `testing` |

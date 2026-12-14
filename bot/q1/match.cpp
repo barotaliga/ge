@@ -1,4 +1,4 @@
-// A recorded team game of bots over our server (qw_team.hpp).
+// A recorded team game of bots over our server (bot/q1/match.hpp).
 //
 // voice: agent (a lab's harness: its errors land in the lab's report; docs/architecture.md § Player
 // text).
@@ -7,7 +7,7 @@
 // ge:keywords run_team_match team-match movers doors plats fighters clients mvd digest
 // ge:skill shooter bots net
 // ge:test tests/shooters_edge_team_test.cpp
-#include "shooters_edge/q1/net/qw_team.hpp"
+#include "bot/q1/match.hpp"
 
 #include <algorithm>
 #include <array>
@@ -42,11 +42,11 @@
 #include "shooters_edge/client/record_cvars.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_mirror.hpp"
+#include "bot/q1/mirror.hpp"
 #include "shooters_edge/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_team_nav.hpp"
+#include "bot/q1/team_nav.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
 #include "shooters_edge/server/commands.hpp"
 
@@ -264,7 +264,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
           if (!sp->ready) return {};
           // Client-fed, its world is what its client was sent, nothing more.
           if (sp->mirror) mirror_update(*sp->mirror, *c);
-          const server::RulesCommon& w = sp->mirror ? sp->mirror->s : s;
+          const sb::BotView w = sp->mirror ? sb::BotView(sp->mirror->s) : sb::BotView(s);
           // The team lines its client was sent, read (or missed) by its own mind.
           for (; sp->heard < c->prints.size(); sp->heard++) {
             std::string who, words;
@@ -347,7 +347,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
         mirror_update(*seat.mirror, ce);
         seat.mirror->baselines = false;
       }
-      const server::RulesCommon& seen = seat.mirror ? seat.mirror->s : s;
+      const sb::BotView seen = seat.mirror ? sb::BotView(seat.mirror->s) : sb::BotView(s);
       seat.fighter.features = r.players[static_cast<size_t>(k)].features;
       team_fighter_setup(tn, seat.fighter, seen, slot, map->spec.entities.c_str(), seat.skill,
                          r.players[static_cast<size_t>(k)].traits, kHz,

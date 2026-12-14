@@ -309,21 +309,8 @@ ge_add_hub(shooters_edge_hub_bin OUTPUT_NAME sehub SOURCES hub/main.cpp
                 ge_gamecli)
 target_include_directories(shooters_edge_hub_bin PRIVATE ${PROJECT_SOURCE_DIR}/games)
 
-# The bot team, headless (net/bots_main.cpp), named `sebots` on disk at the build's
-# root: a team of bots joins a classic server, any server (q1/net/qw_bot_team.hpp). `--help`
-# lists its flags.
-# The team joins Quake's servers alone: a build without Quake has no `sebots`.
-if(q1 IN_LIST se_module_dirs)
-  add_executable(shooters_edge_bots_cli net/bots_main.cpp)
-  target_link_libraries(shooters_edge_bots_cli PRIVATE shooters_edge_classic ge_flags)
-  set_target_properties(shooters_edge_bots_cli PROPERTIES OUTPUT_NAME sebots
-                        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-endif()
 if(GE_WEB)  # a web build makes the viewers alone: no host tool is part of `all`
   set_target_properties(shooters_edge_dedicated shooters_edge_hub_bin PROPERTIES EXCLUDE_FROM_ALL TRUE)
-  if(TARGET shooters_edge_bots_cli)
-    set_target_properties(shooters_edge_bots_cli PROPERTIES EXCLUDE_FROM_ALL TRUE)
-  endif()
 endif()
 
 # The hops, headless (net/hops_main.cpp, one source built three times), at the build's root: our
@@ -548,10 +535,14 @@ if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   # The window, `se` on disk at the build's root (build/<preset>/se) beside `sesv` and the hops;
   # the target keeps the game's name, so `make run:shooters_edge` builds it.
   # The bot client (`--bots`) joins Quake's servers alone: without Quake, a stand-in that says so.
+  # It is the standalone bots' squad in a window (bot/q1/team.hpp, `bot_q1`) until the games start
+  # `sebot` instead (docs/goals/M100.md, M100g).
   if(q1 IN_LIST se_module_dirs)
     set(se_bot_client client/bot_view.cpp client/bot_client.cpp)
+    set(se_bot_libs bot_q1)
   else()
     set(se_bot_client client/bot_client_none.cpp)
+    set(se_bot_libs)
   endif()
   add_executable(shooters_edge client/main.cpp client/main_watch.cpp client/main_frame.cpp client/main_setup.cpp client/main_calls.cpp client/main_menu.cpp client/main_asks.cpp client/main_own.cpp client/crash_note.cpp
                  client/window_cvars.cpp
@@ -559,7 +550,7 @@ if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   set_target_properties(shooters_edge PROPERTIES OUTPUT_NAME se
                         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
   target_link_libraries(shooters_edge PRIVATE shooters_edge_client_gpu shooters_edge_classic
-                                              shooters_edge_menu
+                                              shooters_edge_menu ${se_bot_libs}
                                               ge_platform ge_hud ge_console ge_build_info)
   # The held weapons' models and the game's own content (its sounds for the built-in arena)
   # where the tree is, for a game run from somewhere else (-models wins).

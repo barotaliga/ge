@@ -54,10 +54,10 @@ and the kits (the dependency runs one way).
   and any entity the server did not send, read as unknown.
 - **The map** is read from the player's own packs (`--basedir`) by the name the server sends,
   over the game folder the server names. A missing map comes down the way the game's client
-  fetches it. The nav is built from the map file and its entities (the spawn spots, the doors,
-  plats, buttons and teleporters), with no rules run.
-- **Movers** are named by the server's entity numbers: the entity whose baseline carries the
-  same brush model.
+  fetches it. The nav is built from the map file and what the client is sent when it joins:
+  every entity's baseline, so each door, plat and button stands where the server spawned it,
+  under the server's own entity number. What no client is sent (triggers and teleporters) is read
+  off the map's entity text. No rules are run.
 - **The clock** is the client's own. Every timer is a difference, so the server's clock is never
   read.
 

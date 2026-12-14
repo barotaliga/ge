@@ -244,6 +244,9 @@ let gplCache = null;
 function gplDirs() {
   if (gplCache) return gplCache;
   gplCache = [];
+  // The standalone bots (bot/) are one directory whose own LICENSE.md sets its tier.
+  if (existsSync(resolve(ROOT, "bot", "LICENSE.md")) && /\bGPL-[23]\.0-or-later\b/.test(readFileSync(resolve(ROOT, "bot", "LICENSE.md"), "utf8")))
+    gplCache.push(resolve(ROOT, "bot"));
   for (const top of ["genres", "kits", "games"]) {
     const d = resolve(ROOT, top);
     if (!existsSync(d)) continue;

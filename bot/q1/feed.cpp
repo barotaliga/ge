@@ -1,10 +1,10 @@
-// A bot team's match as a feed, and the control file back (qw_bot_feed.hpp).
+// A bot team's match as a feed, and the control file back (bot/q1/feed.hpp).
 //
 // ge:summary A bot team's live match as a JSON feed, and a control file whose lines reach the bots
 // ge:keywords bot_feed_line bot_feed_status control_poll json-lines
 // ge:skill bots net
 // ge:test tests/shooters_edge_bot_team_test.cpp
-#include "shooters_edge/q1/net/qw_bot_feed.hpp"
+#include "bot/q1/feed.hpp"
 
 #include <cstdio>
 #include <fstream>

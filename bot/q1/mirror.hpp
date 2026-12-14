@@ -1,7 +1,7 @@
 // THE CLIENT'S WORLD: a fighter's world rebuilt from what its QuakeWorld client was sent, so a bot
 // plays on a server it cannot read (an existing server somewhere else) exactly as it plays on
-// ours. The fighter (shooterbots/fighter.hpp) reads a `server::RulesCommon`; the mirror is one,
-// filled only from the client (qw_client.hpp), so whatever the fighter reads is a fact the server
+// ours. The fighter (shooterbots/fighter.hpp) reads a match through `shooterbots::BotView`; the
+// mirror's `ClientWorld` is the shooter kit's state a view is made of, filled only from the client (qw_client.hpp), so whatever the fighter reads is a fact the server
 // sent this player and nothing more.
 //
 // WHAT IS FILLED, each `mirror_update` (one a client tick, before its move is asked for):
@@ -47,14 +47,25 @@
 
 #include "shooter/brush_hull.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/server/rules_runner.hpp"
+#include "shooter/rules_world.hpp"
+#include "shooter/server.hpp"
 
 namespace shooters_edge::net {
 
 namespace sh = ge::shooter;
 
+// What a fighter reads of a match (shooterbots/bot_view.hpp makes its view of these five), held by
+// the bot itself rather than by a server: the entities and the clock, the rules' world, the lists.
+struct ClientWorld {
+  sh::Server sv;
+  sh::RulesWorld world;
+  std::vector<std::string> models;  // the model list; [0] ""
+  std::vector<std::string> sounds;  // the sound list; [0] ""
+  std::string map_name;
+};
+
 struct ClientMirror {
-  server::RulesCommon s;   // the fighter's world: only what the client was sent
+  ClientWorld s;           // the fighter's world: only what the client was sent
   bool predict = true;     // the client's own player run forward through the moves since acked
   bool baselines = false;  // entities the frame left out stand at their baselines (`mirror_update`)
 

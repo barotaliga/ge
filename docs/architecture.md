@@ -233,6 +233,12 @@ first line is written (the `plugins` skill has the questions):
 | `kits/<name>/` | A kit: a part some games use unchanged that is not a genre (a map format, a body's move, the ski mountain, the skier, the bots) | Its world's (a ski kit says skier, piste, gate), never one game's |
 | `games/<game>/` | What makes this game this game: modes, rules, the order of the step, the bot, pinned maps, strings, the HUD, its look | Its own |
 
+One program stands beside the homes: **`bot/`**, the standalone bots (`sebot`, `docs/sebot.md`). It
+is a client of the games' servers, not part of a game: it links the engine, the kits and each game's
+network client library (`shooters_edge_<id>_netclient`), and no game links it. Its game modules
+are `bot/<id>/`; Quake III Arena's own bots, which its players expect inside the server, stay in
+that game's module.
+
 **The contract**, stated here once:
 
 - **Layout.**

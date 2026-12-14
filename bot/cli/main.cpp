@@ -1,19 +1,19 @@
-// THE BOT TEAM, HEADLESS: `sebots --server=<host:port> --bots=4 --team=<name>
-// --basedir=<the player's packs>` joins a QuakeWorld server with a team of bots
-// (qw_bot_team.hpp) and plays until stopped: a tick every 13 ms on the wall clock, every line
+// SEBOT, THE STANDALONE BOTS (docs/sebot.md): `sebot connect <host:port> --count 4 --team <name>
+// --basedir <the player's packs>` joins a QuakeWorld server with a squad of bots
+// (bot/q1/team.hpp) and plays until stopped. A flag's value follows it after `=` or a space: a tick every 13 ms on the wall clock, every line
 // typed on stdin a console line for the bots (`bot2 skill novice`, `ready`, `status`, `quit`),
 // what the server prints and the bots say written to stdout, and the team's report every
 // `--report` seconds. With `--out=<folder>` the match folder is written when it stops (each bot's
 // client recording, the team's lines, the log). `--seconds` stops it after that long; `--until-end`
 // when the match mod says the match is over. `--view=<file.mp4>` records the team's picture
-// (qw_team_view.hpp: the map, the bots, their routes, goals, beliefs and plans) as a video at
+// (bot/q1/team_view.hpp: the map, the bots, their routes, goals, beliefs and plans) as a video at
 // `--view-fps`; `--snapshot=<file.png>` rewrites one picture of it every `--snapshot-every` s.
 //
 // voice: agent (a command-line tool's main: its errors are for whoever scripts it;
 // docs/architecture.md § Player text).
 //
-// ge:summary The bot team headless: N bots join a QuakeWorld server, a stdin console, match folder
-// ge:keywords sebots bots-cli headless-bots live-server stdin-console match-folder
+// ge:summary sebot: `sebot connect <host:port> --count N`, bots joining a server, a stdin console
+// ge:keywords sebot sebot-connect bots-cli headless-bots live-server stdin-console match-folder
 // ge:skill bots net
 #include <algorithm>
 #include <chrono>
@@ -32,9 +32,9 @@
 #include "lab/png.hpp"
 #include "shooterbots/handles.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/q1/net/qw_bot_feed.hpp"
-#include "shooters_edge/q1/net/qw_bot_team.hpp"
-#include "shooters_edge/q1/net/qw_team_view.hpp"
+#include "bot/q1/feed.hpp"
+#include "bot/q1/team.hpp"
+#include "bot/q1/team_view.hpp"
 
 namespace sn = shooters_edge::net;
 
@@ -73,6 +73,22 @@ std::vector<std::string> take_stdin_lines() {
   return out;
 }
 
+// The command line with every `--name value` joined as `--name=value`, so each flag is read one
+// way: a word after a flag is its value unless it is a flag itself (`--until-end`, `--no-ready`
+// take none).
+std::vector<std::string> joined_flags(int argc, char** argv, int from) {
+  std::vector<std::string> out;
+  for (int i = from; i < argc; i++) {
+    std::string a = argv[i];
+    const bool bare = a == "--until-end" || a == "--no-ready" || a == "--help" || a == "-h";
+    if (!bare && a.rfind("--", 0) == 0 && a.find('=') == std::string::npos && i + 1 < argc &&
+        std::string(argv[i + 1]).rfind("--", 0) != 0)
+      a += std::string("=") + argv[++i];
+    out.push_back(a);
+  }
+  return out;
+}
+
 bool flag(const std::string& a, const char* name, std::string& out) {
   const std::string p = std::string("--") + name + "=";
   if (a.rfind(p, 0) != 0) return false;
@@ -93,7 +109,7 @@ std::vector<std::string> split(const std::string& s) {
 
 void usage() {
   std::printf(
-      "sebots --server=<host:port> [--bots=4] [--team=bots] [--colour=4]\n"
+      "sebot connect <host:port> [--count 4] [--team bots] [--colour 4]\n"
       "  [--basedir=<folder holding id1>] [--skills=expert,average,...] [--traits=<a,b,...>]\n"
       "  [--features=<-name,+name,...: every bot's; ';' between bots' own> "
       "(shooterbots/features.hpp)]\n"
@@ -122,15 +138,24 @@ int run(int argc, char** argv) {
   sn::ControlFile control;
   std::string view_file, snapshot_file, locs_folder = "ezquake";
   int view_w = 1280, view_h = 720;
-  for (int i = 1; i < argc; i++) {
-    const std::string a = argv[i];
+  const std::string command = argc > 1 ? argv[1] : "";
+  if (command == "--help" || command == "-h" || command == "help") {
+    usage();
+    return 0;
+  }
+  if (command != "connect" || argc < 3 || std::string(argv[2]).rfind("--", 0) == 0) {
+    std::fprintf(stderr,
+                 "sebot: no server to join; next: sebot connect <host:port> --count 4 "
+                 "(sebot --help lists the flags)\n");
+    return 2;
+  }
+  cfg.server = argv[2];
+  for (const std::string& a : joined_flags(argc, argv, 3)) {
     std::string v;
     if (a == "--help" || a == "-h") {
       usage();
       return 0;
-    } else if (flag(a, "server", v)) {
-      cfg.server = v;
-    } else if (flag(a, "bots", v)) {
+    } else if (flag(a, "count", v)) {
       cfg.bots = std::atoi(v.c_str());
     } else if (flag(a, "team", v)) {
       cfg.team = v;
@@ -180,7 +205,7 @@ int run(int argc, char** argv) {
       view_fps = std::atof(v.c_str());
     } else if (flag(a, "view-size", v)) {
       if (std::sscanf(v.c_str(), "%dx%d", &view_w, &view_h) != 2) {
-        std::fprintf(stderr, "sebots: --view-size=%s is not WxH\n", v.c_str());
+        std::fprintf(stderr, "sebot: --view-size=%s is not WxH\n", v.c_str());
         return 2;
       }
     } else if (flag(a, "snapshot", v)) {
@@ -194,7 +219,7 @@ int run(int argc, char** argv) {
     } else if (flag(a, "paths", v)) {
       cfg.paths = v != "0";
     } else {
-      std::fprintf(stderr, "sebots: unknown argument '%s'; next: --help\n", a.c_str());
+      std::fprintf(stderr, "sebot: unknown argument '%s'; next: --help\n", a.c_str());
       return 2;
     }
   }
@@ -206,7 +231,7 @@ int run(int argc, char** argv) {
   if (!named) cfg.names = shooters_edge::bots::bot_handles(cfg.seed, cfg.bots);
   std::FILE* feed = feed_file.empty() ? nullptr : std::fopen(feed_file.c_str(), "a");
   if (!feed_file.empty() && feed == nullptr) {
-    std::fprintf(stderr, "sebots: --feed=%s does not open; next: a folder that exists\n",
+    std::fprintf(stderr, "sebot: --feed=%s does not open; next: a folder that exists\n",
                  feed_file.c_str());
     return 1;
   }
@@ -229,7 +254,7 @@ int run(int argc, char** argv) {
   sn::TeamViewVideo video;
   if (!view_file.empty() &&
       !sn::team_view_video_open(video, view_file, view_w & ~1, view_h & ~1, view_fps, error)) {
-    std::fprintf(stderr, "sebots: --view=%s: %s\n", view_file.c_str(), error.c_str());
+    std::fprintf(stderr, "sebot: --view=%s: %s\n", view_file.c_str(), error.c_str());
     return 1;
   }
   double next_view = 0, next_snapshot = 0, next_feed = 0;
@@ -289,7 +314,7 @@ int run(int argc, char** argv) {
       next_view += 1.0 / view_fps;
       if (!sn::team_view_video_frame(video, sn::team_view(view, team, view_w & ~1, view_h & ~1),
                                      error))
-        std::fprintf(stderr, "sebots: the view's video: %s\n", error.c_str());
+        std::fprintf(stderr, "sebot: the view's video: %s\n", error.c_str());
     }
     if (!snapshot_file.empty() && t >= next_snapshot) {
       next_snapshot += snapshot_every;
@@ -304,7 +329,7 @@ int run(int argc, char** argv) {
     if (seconds > 0 && t >= seconds) break;
   }
   if (!sn::team_view_video_close(video, error))
-    std::fprintf(stderr, "sebots: the view's video: %s\n", error.c_str());
+    std::fprintf(stderr, "sebot: the view's video: %s\n", error.c_str());
   else if (!view_file.empty())
     std::printf("bots: the team's view is %s (%lld pictures)\n", view_file.c_str(),
                 static_cast<long long>(video.frames));
@@ -327,7 +352,7 @@ int main(int argc, char** argv) {
     return run(argc, argv);
   } catch (const std::exception& e) {
     std::fprintf(stderr,
-                 "sebots: stopped by an error: %s; next: run it again, and report it "
+                 "sebot: stopped by an error: %s; next: run it again, and report it "
                  "with the command line\n",
                  e.what());
     return 1;
