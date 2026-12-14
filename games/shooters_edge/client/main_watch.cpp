@@ -412,11 +412,12 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       sn::remote_unanswered(remote), t, w, h,
       t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(),
       cl::shown_crosshair(hud));  // a game's own bar: its crosshair as on a map played here
-  if (own_bar == nullptr)         // the HUD as on a map played here (scr_draw2d, scr_timegraph)
+  if (own_bar == nullptr) {       // the HUD as on a map played here (scr_draw2d, scr_timegraph)
     playback.bar_bottom_px =
         cl::draw_status_2d(overlay, hud, hud_status, cl::hud_art_of(files, classic_art, free_art),
                            hud_look(), game_cvars.screen_2d, screen_graph, t, w, h);
-  else
+    cl::draw_classic_centre(overlay, hud, con_view, con_look, game_cvars.screen_2d, t);
+  } else
     bar_chat_lines(*own_bar, hud_status);
   cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
                            board_view, se::status_bar_unit(hud),
@@ -455,6 +456,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   const double fx_dt =  // the demo's own clock: it stands while the demo is held
       cl::playback_fx_step(playback, !drawn_remote && bench.paced && !tv_watch.on, wall);
   const double fx_t = playback.fx_t;
+  // His own shots from the gun he moved, while the view is his eyes (own_shots.hpp).
+  bench_fx_state.held = (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0
+                            ? nullptr
+                            : &view_settings;
   cl::demo_fx_step(ds, bench_demo_fx, bench_map.get(), view, bench_fx_state, fx_t, fx_dt, bench_fx);
   bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
   // See-through liquids on a joined server where its `watervis` allows; a demo always may.

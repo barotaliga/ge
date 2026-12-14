@@ -337,6 +337,8 @@ const gl::LabSpec kSpec{
       "with --remix: 1 dresses this game's rules in the other game's things: weapons, armour, "
       "ammunition and health (cr_items)"},
      {"cvars", "", "with --game: the modern side's cvars, as the console takes them"},
+     {"held", "",
+      "with --game: the held weapon's cvars on both sides (`r_viewmodel_x 8; r_viewmodel_y -4`)"},
      {"ruleset", "",
       "with --game: the right side under that competition ruleset (smackdown, duel)"},
      {"views", "", "with --game: x,y,z,yaw,pitch;... where to stand the player (else the start)"},

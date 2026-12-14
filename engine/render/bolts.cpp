@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "core/size.hpp"
 #include "render/bolts.wgsl.hpp"
 #include "render/night.hpp"
 
@@ -73,7 +74,7 @@ void prepare_bolts(gpu::Device& device, Bolts& bolts, std::span<const BoltSegmen
   bolts.count = static_cast<uint32_t>(std::min<size_t>(segments.size(), bolts.capacity));
   if (bolts.count > 0) {
     device.queue.WriteBuffer(bolts.segments, 0, segments.data(),
-                             uint64_t{bolts.count} * sizeof(BoltSegment));
+                             core::to_size(uint64_t{bolts.count} * sizeof(BoltSegment)));
   }
   Params p{};
   p.info[0] = static_cast<float>(bolts.count);

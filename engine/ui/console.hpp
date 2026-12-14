@@ -15,13 +15,14 @@
 //
 // ge:summary The drop-down console as a draw list: panel, background, lines, input, hint, list
 // ge:keywords ui console draw drop-down panel notify suggestion hint cursor scrollback chat-line
-// ge:keywords con_bgtop con_bgbottom con_bgalpha con_bgimage
+// ge:keywords con_bgtop con_bgbottom con_bgalpha con_bgimage centre-print centerprint
 // ge:skill ui console
 // ge:test tests/ui_console_test.cpp
 #pragma once
 
 #include <array>
 #include <optional>
+#include <string_view>
 
 #include "console/view.hpp"
 #include "ui/draw.hpp"
@@ -81,5 +82,13 @@ void select_with_pointer(console::ConsoleView& view, const ConsoleStyle& style, 
 // picture, loaded by the caller (null: the gradient alone). `time_s` blinks the cursor.
 void draw_console(DrawList& list, const console::ConsoleView& view, const ConsoleStyle& style = {},
                   const Image* image = nullptr, double time_s = 0);
+
+// A CENTRE PRINT in the console's own letters: `text`'s lines ('\n' between) each centred across
+// the target, the first `top_share` of the way down, in the font and at the size draw_console
+// writes its notify lines in (the style's font, else con_font's charset, else the UI font; at
+// con_scale), with no band and no shadow, so a level's words read as crisply as the console's.
+// Draw it before draw_console, so the console comes down over it.
+void draw_console_centre(DrawList& list, const console::ConsoleView& view,
+                         const ConsoleStyle& style, std::string_view text, float top_share = 0.35f);
 
 }  // namespace ge::ui

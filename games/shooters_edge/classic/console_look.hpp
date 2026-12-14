@@ -80,4 +80,9 @@ void console_look(const ConsoleArt& art, ClassicConsole& out);
 void draw_game_console(ge::ui::DrawList& list, const ge::console::ConsoleView& view,
                        const ClassicConsole& look, double t);
 
+// The centre print in the console's letters and size (ui::draw_console_centre): in `look`'s font
+// when it is on, else the engine's own; before draw_game_console, so the console covers it.
+void draw_game_centre(ge::ui::DrawList& list, const ge::console::ConsoleView& view,
+                      const ClassicConsole& look, std::string_view text);
+
 }  // namespace ge::classic

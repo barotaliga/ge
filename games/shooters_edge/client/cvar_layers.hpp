@@ -85,6 +85,7 @@ struct GameBindings {
   bool* items_still = nullptr;   // Quake II's `cl_nobob` (the picture's items_still)
   int* model_shadows = nullptr;  // Quake II's `gl_shadows` (the picture's model_shadows)
   bool* flash_blend = nullptr;   // Quake's `gl_flashblend` (the picture's flash_blend); off in II
+  int* sbar_fill = nullptr;      // Quake's `cl_sbar_fill` (the HUD's sbar_fill); 0 in II and III
   // Quake's `cfg_nquake`: the QuakeWorld bundle's configs under the player's settings
   // (q1/client/nquake.hpp's NquakePreset::on); no such setting in II.
   bool* nquake = nullptr;

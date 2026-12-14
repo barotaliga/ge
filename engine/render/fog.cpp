@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "core/size.hpp"
 #include "render/fog.wgsl.hpp"
 #include "render/fog_integrate.wgsl.hpp"
 #include "render/shadows.hpp"
@@ -307,11 +308,11 @@ std::vector<float> read_fog_column(gpu::Device& device, const Fog& fog, uint32_t
   encoder.CopyTextureToBuffer(&src, &dst, &size);
   wgpu::CommandBuffer commands = encoder.Finish();
   device.queue.Submit(1, &commands);
-  gpu::wait(device,
-            buffer.MapAsync(wgpu::MapMode::Read, 0, bd.size, wgpu::CallbackMode::WaitAnyOnly,
-                            [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
+  gpu::wait(device, buffer.MapAsync(wgpu::MapMode::Read, 0, core::to_size(bd.size),
+                                    wgpu::CallbackMode::WaitAnyOnly,
+                                    [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
   std::vector<float> out(size_t{slices} * 4);
-  if (const void* p = buffer.GetConstMappedRange(0, bd.size)) {
+  if (const void* p = buffer.GetConstMappedRange(0, core::to_size(bd.size))) {
     const auto* bytes = static_cast<const uint8_t*>(p);
     for (uint32_t z = 0; z < slices; ++z) {
       for (uint32_t c = 0; c < 4; ++c) {

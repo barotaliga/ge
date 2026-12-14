@@ -16,6 +16,7 @@
 #include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/view/hand.hpp"
 
 namespace gc = ge::console;
 
@@ -55,6 +56,8 @@ TEST(without_classic_enhance_the_look_starts_at_quality_zero) {
   shooters_edge::look::Picture picture;
   gc::Console con;
   shooters_edge::look::add_picture_cvars(con, picture);
+  shooters_edge::view::ViewSettings held;  // the weapon switch's time is a row too
+  shooters_edge::view::add_view_cvars(con.cvars(), held);
 #if SE_CLASSIC_ENHANCE
   shooters_edge::menu::add_quality(con);
   con.execute("r_quality 0");

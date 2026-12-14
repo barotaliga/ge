@@ -8,6 +8,9 @@
 #include "mod/wasm/mod.hpp"
 
 #include <cstring>
+#include <limits>
+
+#include "core/size.hpp"
 
 namespace ge::mod::wasm {
 
@@ -106,8 +109,8 @@ uint32_t reserve(WasmMod& m, uint32_t bytes) {
   const uint64_t at = (in.memory.size() + 15) & ~uint64_t{15};
   const uint64_t end = at + bytes;
   const uint64_t pages = (end + kPageBytes - 1) / kPageBytes;
-  if (pages > in.memory_max) return 0;
-  in.memory.resize(pages * kPageBytes, 0);
+  if (pages > in.memory_max || pages > std::numeric_limits<size_t>::max() / kPageBytes) return 0;
+  in.memory.resize(core::to_size(pages * kPageBytes), 0);
   return static_cast<uint32_t>(at);
 }
 

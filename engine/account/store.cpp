@@ -11,6 +11,7 @@
 
 #include "account/names.hpp"
 #include "account/store_text.hpp"
+#include "core/size.hpp"
 #include "net/crypto.hpp"
 
 namespace ge::account {
@@ -82,7 +83,7 @@ bool password_ok(std::string_view p) { return p.size() >= 8 && p.size() <= 128; 
 
 Account* live(Store& s, uint64_t id) {
   if (id == 0 || id > s.accounts.size()) return nullptr;
-  Account& a = s.accounts[id - 1];
+  Account& a = s.accounts[core::to_size(id - 1)];
   return a.removed_s ? nullptr : &a;
 }
 
@@ -163,7 +164,7 @@ Answer create(Store& s, std::string_view name, std::string_view password, int64_
   const std::string key = name_key(kEveryGame, name);
   const auto it = s.keys.find(key);
   if (it != s.keys.end()) {
-    const Account& held = s.accounts[it->second - 1];
+    const Account& held = s.accounts[core::to_size(it->second - 1)];
     if (!held.removed_s || now_us / 1000000 < held.removed_s + kNameFreeAfter_s) {
       return refuse(Refusal::name_taken);
     }

@@ -13,6 +13,7 @@
 #include <cstring>
 #include <string>
 
+#include "core/size.hpp"
 #include "render/skinning.wgsl.hpp"
 
 namespace ge::render {
@@ -42,7 +43,7 @@ struct Params {
 // `bytes` of `buffer` from `offset`, read back (blocks).
 std::vector<uint32_t> read_words(gpu::Device& device, const wgpu::Buffer& buffer, uint64_t offset,
                                  uint64_t bytes) {
-  std::vector<uint32_t> words(bytes / 4, 0);
+  std::vector<uint32_t> words(core::to_size(bytes / 4), 0);
   if (!bytes) return words;
   wgpu::BufferDescriptor desc{};
   desc.label = "skinning.readback";
@@ -53,9 +54,11 @@ std::vector<uint32_t> read_words(gpu::Device& device, const wgpu::Buffer& buffer
   encoder.CopyBufferToBuffer(buffer, offset, rb, 0, bytes);
   wgpu::CommandBuffer commands = encoder.Finish();
   device.queue.Submit(1, &commands);
-  gpu::wait(device, rb.MapAsync(wgpu::MapMode::Read, 0, bytes, wgpu::CallbackMode::WaitAnyOnly,
+  gpu::wait(device, rb.MapAsync(wgpu::MapMode::Read, 0, core::to_size(bytes),
+                                wgpu::CallbackMode::WaitAnyOnly,
                                 [](wgpu::MapAsyncStatus, wgpu::StringView) {}));
-  if (const void* p = rb.GetConstMappedRange(0, bytes)) std::memcpy(words.data(), p, bytes);
+  if (const void* p = rb.GetConstMappedRange(0, core::to_size(bytes)))
+    std::memcpy(words.data(), p, core::to_size(bytes));
   rb.Unmap();
   return words;
 }

@@ -11,6 +11,7 @@
 #include <set>
 #include <unordered_map>
 
+#include "core/size.hpp"
 #include "save/picture.hpp"
 #include "save/qoi.hpp"
 #include "save/xxh64.hpp"
@@ -110,10 +111,10 @@ bool Store::picture(std::string_view slot_in, int& width, int& height, std::vect
     return fail("there is no save in " + slot, "list the store's slots and pick one of them");
   std::string why;
   const PicturePlace& at = e->picture;
-  if (at.bytes > 0 && disk_->read(slot, scratch_, at.offset + at.bytes) &&
+  if (at.bytes > 0 && disk_->read(slot, scratch_, core::to_size(at.offset + at.bytes)) &&
       scratch_.size() == at.offset + at.bytes &&
-      xxh64(scratch_.data() + at.offset, at.bytes) == at.checksum) {
-    Reader in(scratch_.data() + at.offset, at.bytes, kPictVersion);
+      xxh64(scratch_.data() + at.offset, core::to_size(at.bytes)) == at.checksum) {
+    Reader in(scratch_.data() + at.offset, core::to_size(at.bytes), kPictVersion);
     SavePicture p;
     in(p);
     if (in.ok() && in.at_end() && qoi_decode(p.qoi, width, height, rgba, why)) return true;
