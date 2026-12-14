@@ -145,7 +145,7 @@ struct Suggestion {
   std::string detail;   // a cvar's value, a command's help, an alias's body, a value's meaning
   int uses = 0;         // how often it was submitted from this console
   std::string choices;  // a cvar's few values, "classic, modern" ("" when it takes many)
-  // How it stands to another name: "alias of r_look" (a game's spelling of ours), "alias gl_look"
+  // How it stands to another name: "alias of r_tone" (a game's spelling of ours), "alias gl_tone"
   // (ours, and the game's spellings of it); "" none.
   std::string note;
 };

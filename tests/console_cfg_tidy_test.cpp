@@ -23,7 +23,7 @@ void settings(con::Console& c) {
                  .min = 1,
                  .max = 32,
                  .values = "1..32: that many (8 the default)"});
-  c.cvars().add({.name = "r_look",
+  c.cvars().add({.name = "r_tone",
                  .fallback = "modern",
                  .help = "The picture's look.",
                  .kind = con::CvarKind::text,
@@ -50,12 +50,12 @@ TEST(the_check_finds_unknown_settings_bad_values_and_repeats) {
   settings(c);
   const std::string text =
       "sv_maxclients 40\n"
-      "r_look classik\n"
+      "r_tone classik\n"
       "sensitvity 4\n"
       "set sv_maxclent 4\n"
       "alias +go \"forward\"\n"
       "+go\n"
-      "r_look classic // the crisp one\n"
+      "r_tone classic // the crisp one\n"
       "sensitivity $foo\n";
   const auto f = con::check_cfg(c, text);
   CHECK(f.size() == 5);
@@ -73,15 +73,15 @@ TEST(the_check_finds_unknown_settings_bad_values_and_repeats) {
 TEST(the_plain_and_commented_formats_keep_the_commands) {
   con::Console c{false};
   settings(c);
-  const std::string text = "// mine\nr_look   classic;sensitivity 4 // fast\n\n  exec more\n";
+  const std::string text = "// mine\nr_tone   classic;sensitivity 4 // fast\n\n  exec more\n";
   const std::string plain = con::format_cfg(c, text, {});
-  CHECK_MSG(plain == "// mine\nr_look \"classic\"\nsensitivity \"4\" // fast\n\nexec more\n",
+  CHECK_MSG(plain == "// mine\nr_tone \"classic\"\nsensitivity \"4\" // fast\n\nexec more\n",
             plain);
   const std::string commented = con::format_cfg(c, text, {.comments = true});
   CHECK_MSG(
       commented ==
           "// mine\n// The picture's look. classic: Crisp, modern: Filtered. (Default: modern).\n"
-          "r_look \"classic\"\n// The mouse's turn. (Default: 3).\n"
+          "r_tone \"classic\"\n// The mouse's turn. (Default: 3).\n"
           "sensitivity \"4\" // fast\n\nexec more\n",
       commented);
   CHECK(con::format_cfg(c, commented, {.comments = true}) == commented);  // no second comment
@@ -92,7 +92,7 @@ TEST(the_pretty_format_sorts_into_sections_and_aligns) {
   con::Console c{false};
   settings(c);
   const std::string text =
-      "bind w +forward\nsensitivity 4\nbind a +moveleft\nr_look classic\nsv_maxclients 16\n"
+      "bind w +forward\nsensitivity 4\nbind a +moveleft\nr_tone classic\nsv_maxclients 16\n"
       "exec last\n";
   const std::string pretty = con::format_cfg(c, text, {.pretty = true});
   const size_t server = pretty.find("// SEATS - "), mouse = pretty.find("\n\n// MOUSE AND KEYS - "),
@@ -106,7 +106,7 @@ TEST(the_pretty_format_sorts_into_sections_and_aligns) {
             pretty);
   CHECK(pretty.find("sensitivity   \"4\"       // The mouse's turn. (Default: 3).\n") !=
         std::string::npos);
-  CHECK(pretty.find("r_look        \"classic\" // The picture's look. classic: Crisp, modern: "
+  CHECK(pretty.find("r_tone        \"classic\" // The picture's look. classic: Crisp, modern: "
                     "Filtered. (Default: modern).\n") != std::string::npos);
   CHECK(pretty.rfind("exec last\n") == pretty.size() - 10);
   CHECK(con::format_cfg(c, pretty, {.pretty = true}) == pretty);
@@ -177,7 +177,7 @@ TEST(the_pretty_format_with_defaults_writes_every_setting) {
 TEST(the_import_writes_a_classic_config_in_our_names) {
   con::Console c{false};
   settings(c);
-  c.cvars().add_mapped_synonym("gl_texturemode", "r_look",
+  c.cvars().add_mapped_synonym("gl_texturemode", "r_tone",
                                {{"gl_nearest", "classic"}, {"gl_linear", "modern"}});
   c.cvars().add_scaled_synonym("m_speed", "sensitivity", 10);
   std::vector<std::string> renamed;
@@ -186,9 +186,9 @@ TEST(the_import_writes_a_classic_config_in_our_names) {
       "flood_msgs 6\ngl_texturemode gl_odd\n";
   const std::string ours = con::format_cfg(c, text, {.ours = true, .renamed = &renamed});
   CHECK_MSG(ours ==
-                "// mine\nseta sv_maxclients \"16\"\nbind x +jump\nr_look \"classic\"\n"
+                "// mine\nseta sv_maxclients \"16\"\nbind x +jump\nr_tone \"classic\"\n"
                 "sensitivity \"4.5\"\nflood_msgs \"6\"\ngl_texturemode \"gl_odd\"\n",
             ours);
   CHECK(renamed.size() == 3);
-  CHECK_MSG(renamed[1] == "gl_texturemode \"gl_nearest\" -> r_look \"classic\"", renamed[1]);
+  CHECK_MSG(renamed[1] == "gl_texturemode \"gl_nearest\" -> r_tone \"classic\"", renamed[1]);
 }

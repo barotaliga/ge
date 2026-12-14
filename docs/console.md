@@ -739,14 +739,14 @@ of a few values.
 
 **A setting's few values.** A cvar that takes at most eight values (literal words in its values
 text, a whole-number range of an integer cvar spelled out, a boolean's 0 and 1; `value_choices` in
-`console/words.hpp`) lists them in its row, `r_look = modern  (classic, modern)`. Typed with a blank
-after it, `/r_look `, the list becomes its values in their own order, each with what it does and the
+`console/words.hpp`) lists them in its row, `r_tone = modern  (classic, modern)`. Typed with a blank
+after it, `/r_tone `, the list becomes its values in their own order, each with what it does and the
 one it has now marked `(now)`; the typed text narrows them, Tab takes one and Enter runs the line.
 
 **A game's spellings.** A game's own name for one of ours (a cvar synonym or a command synonym, §
-Layers) is listed too, with the setting's value and its few values, and says whose it is: `gl_look
-= modern  (classic, modern)  alias of r_look`. Our name says the game's: `r_look = modern  alias
-gl_look`.
+Layers) is listed too, with the setting's value and its few values, and says whose it is: `gl_tone
+= modern  (classic, modern)  alias of r_tone`. Our name says the game's: `r_tone = modern  alias
+gl_tone`.
 
 Enter submits the line:
 
