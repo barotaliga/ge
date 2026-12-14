@@ -721,7 +721,7 @@ fn t_fbm(p: vec2f) -> f32 {
 const kTeleGlowLeast = 0.3;
 
 fn tele_light(styles: u32) -> vec3f {
-  if ((styles >> 24u) != 1u) {
+  if (((styles >> 24u) & 1u) == 0u) {
     return vec3f(1.0);
   }
   let b = vec3f(f32(styles & 255u), f32((styles >> 8u) & 255u), f32((styles >> 16u) & 255u));
@@ -2641,6 +2641,15 @@ fn fs_over_modern(io: ModernIo) -> FsOut {
   }
   var out = modern_fogged(in, shade_modern(in));
   out.colour.a = see_through_alpha(in, own);
+  // A teleporter's field marked a glow (draw_data.hpp's kTeleGlowMark) is drawn so: what is behind shows through its dark
+  // swirls whole and is added to under its bright ones (colour c over at a share of the field's
+  // brightness g: c / g at g times the alpha adds c times the alpha).
+  let mode = bsp.sky_turn[2].w;
+  if (in.kind == kTele && (mode < 0.5 || mode > 1.5) && ((in.styles >> 24u) & 2u) != 0u) {
+    let c = out.colour.rgb;
+    let g = clamp(max(c.r, max(c.g, c.b)), 1e-3, 1.0);
+    out.colour = vec4f(c / g, g * out.colour.a);
+  }
   return out;
 }
 
