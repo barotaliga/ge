@@ -466,6 +466,55 @@ void run_body(Ragdoll& b, const RagdollWorld& world, double t, BlowsOn* blew = n
   if (b.steps < due) b.steps = due;  // behind: the time is let go
 }
 
+// A body new at `t` from the figure `in` as it stands this frame, in a free spare-frame slot of
+// its model; the end when none is free. `born_blows`: the blows of the last moments push it.
+std::vector<Ragdoll>::iterator new_body(Ragdolls& r, const RagdollWorld& world, const RagdollIn& in,
+                                        double t, bool born_blows) {
+  const uint32_t n = in.mesh->vertex_count();
+  uint32_t& used = r.used[in.model];
+  uint32_t slot = 0;
+  while (slot < kRagdollBodies && (used & (1u << slot)) != 0) slot++;
+  if (slot == kRagdollBodies) return r.bodies.end();
+  const gr::MorphPose& p = *in.pose;
+  if (std::max(p.frame_a, p.frame_b) >= in.spare) return r.bodies.end();
+  // The mesh as it stands this frame, in the world.
+  const std::vector<float>& fa = in.mesh->positions[p.frame_a];
+  const std::vector<float>& fb = in.mesh->positions[p.frame_b];
+  const ge::core::Quat q{p.rotation[0], p.rotation[1], p.rotation[2], p.rotation[3]};
+  const Vec3 origin{p.position[0], p.position[1], p.position[2]};
+  r.verts.resize(n);
+  for (uint32_t v = 0; v < n; v++) {
+    const size_t k = size_t(v) * 3;
+    const double f = p.blend;
+    const Vec3 local{(fa[k] + (fb[k] - fa[k]) * f) * p.scale,
+                     (fa[k + 1] + (fb[k + 1] - fa[k + 1]) * f) * p.scale,
+                     (fa[k + 2] + (fb[k + 2] - fa[k + 2]) * f) * p.scale};
+    r.verts[v] = add(origin, ge::core::rotate(q, local));
+  }
+  const auto tracked = r.ways.find(in.entity);
+  const Vec3 velocity = tracked == r.ways.end() ? Vec3{0, 0, 0} : tracked->second.velocity;
+  const BodyStart start{in.shape,
+                        r.verts,
+                        in.mesh->indices,
+                        origin,
+                        ge::core::rotate(q, Vec3{0, 1, 0}),
+                        ge::core::rotate(q, Vec3{1, 0, 0}),  // the file's +x, the way it faces
+                        velocity,
+                        born_blows};
+  Ragdoll b = start_body(world, start, t, r.normals);
+  b.entity = in.entity;
+  b.modelindex = in.modelindex;
+  b.model = in.model;
+  b.shape = in.shape;
+  b.mesh = in.mesh;
+  b.spare = in.spare;
+  b.base = in.base;
+  b.slot = slot;
+  used |= 1u << slot;
+  r.bodies.push_back(std::move(b));
+  return r.bodies.end() - 1;
+}
+
 // `b` burst by the blows `blew` at `t`: noted for the effects (Ragdolls::bursts).
 void note_burst(Ragdolls& r, Ragdoll& b, const BlowsOn& blew, double t) {
   b.burst = true;
@@ -663,10 +712,31 @@ void begin_ragdolls(Ragdolls& r, double t) {
   }
   std::erase_if(r.bursts, [t](const RagdollBurst& b) { return b.t > t || t - b.t > kBurstKeepS; });
   std::erase_if(r.ways, [&r](const auto& w) { return w.second.seen + 1 < r.frame; });
+  std::erase_if(r.alive, [&r](const auto& a) { return a.second.frame + 1 < r.frame; });
 }
 
 void burst_ragdolls_now(Ragdolls& r, const RagdollWorld& world, double t) {
-  for (const int entity : world.burst_now) {
+  // r_gore's gib kills: a body begun where the figure last stood alive, taking the blows of the
+  // moment before as the ones that burst it.
+  std::vector<int> due(world.burst_now.begin(), world.burst_now.end());
+  for (const int entity : world.gore_kills) {
+    const auto a = r.alive.find(entity);
+    if (!world.gore || a == r.alive.end() || a->second.frame + 1 < r.frame) continue;
+    if (std::any_of(r.bodies.begin(), r.bodies.end(),
+                    [entity](const Ragdoll& b) { return b.entity == entity; }))
+      continue;
+    RagdollAlive alive = a->second;
+    alive.in.pose = &alive.pose;
+    r.alive.erase(a);
+    const auto made = new_body(r, world, alive.in, t, false);
+    if (made == r.bodies.end()) continue;
+    made->blows_t = t - kBurstBlowS;
+    made->look = alive.look;
+    made->has_look = alive.has_look;
+    made->seen = r.frame;
+    due.push_back(entity);
+  }
+  for (const int entity : due) {
     auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
                               [entity](const Ragdoll& b) { return b.entity == entity; });
     if (found == r.bodies.end() || found->burst) continue;
@@ -693,11 +763,17 @@ bool ragdoll_falling(const Ragdolls& r, int entity) {
                      [entity](const Ragdoll& b) { return b.entity == entity; });
 }
 
+bool ragdoll_killed_outright(const Ragdolls& r, int entity, int modelindex) {
+  const auto a = r.alive.find(entity);
+  return a != r.alive.end() && a->second.frame == r.frame && a->second.in.modelindex != modelindex;
+}
+
 void clear_ragdolls(Ragdolls& r) {
   r.bodies.clear();
   r.ways.clear();
   r.used.clear();
   r.bursts.clear();
+  r.alive.clear();
   r.caps_used = 0;
 }
 
@@ -724,49 +800,18 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     found = r.bodies.end();
   }
   if (found == r.bodies.end() && in.step >= 1) found = handed_over(r, in);
+  if (found == r.bodies.end() && in.step == 0 && world.gore) {  // alive: kept for a gib kill
+    RagdollAlive& a = r.alive[in.entity];
+    a.in = in;
+    a.pose = *in.pose;
+    a.in.pose = &a.pose;
+    a.in.drawn = nullptr;
+    a.frame = r.frame;
+  }
   if (found == r.bodies.end()) {
     if (in.step < 1 || in.step > 2) return false;  // seen first well into its death
-    uint32_t& used = r.used[in.model];
-    uint32_t slot = 0;
-    while (slot < kRagdollBodies && (used & (1u << slot)) != 0) slot++;
-    if (slot == kRagdollBodies) return false;
-    const gr::MorphPose& p = *in.pose;
-    if (std::max(p.frame_a, p.frame_b) >= in.spare) return false;
-    // The mesh as it stands this frame, in the world.
-    const std::vector<float>& fa = in.mesh->positions[p.frame_a];
-    const std::vector<float>& fb = in.mesh->positions[p.frame_b];
-    const ge::core::Quat q{p.rotation[0], p.rotation[1], p.rotation[2], p.rotation[3]};
-    const Vec3 origin{p.position[0], p.position[1], p.position[2]};
-    r.verts.resize(n);
-    for (uint32_t v = 0; v < n; v++) {
-      const size_t k = size_t(v) * 3;
-      const double f = p.blend;
-      const Vec3 local{(fa[k] + (fb[k] - fa[k]) * f) * p.scale,
-                       (fa[k + 1] + (fb[k + 1] - fa[k + 1]) * f) * p.scale,
-                       (fa[k + 2] + (fb[k + 2] - fa[k + 2]) * f) * p.scale};
-      r.verts[v] = add(origin, ge::core::rotate(q, local));
-    }
-    const auto tracked = r.ways.find(in.entity);
-    const Vec3 velocity = tracked == r.ways.end() ? Vec3{0, 0, 0} : tracked->second.velocity;
-    const BodyStart start{in.shape,
-                          r.verts,
-                          in.mesh->indices,
-                          origin,
-                          ge::core::rotate(q, Vec3{0, 1, 0}),
-                          ge::core::rotate(q, Vec3{1, 0, 0}),  // the file's +x, the way it faces
-                          velocity};
-    Ragdoll b = start_body(world, start, t, r.normals);
-    b.entity = in.entity;
-    b.modelindex = in.modelindex;
-    b.model = in.model;
-    b.shape = in.shape;
-    b.mesh = in.mesh;
-    b.spare = in.spare;
-    b.base = in.base;
-    b.slot = slot;
-    used |= 1u << slot;
-    r.bodies.push_back(std::move(b));
-    found = r.bodies.end() - 1;
+    found = new_body(r, world, in, t, true);
+    if (found == r.bodies.end()) return false;
   }
   Ragdoll& b = *found;
   b.seen = r.frame;
@@ -835,6 +880,10 @@ bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in
 }
 
 void note_ragdoll_look(Ragdolls& r, int entity, const gr::MorphDraw& look) {
+  if (const auto a = r.alive.find(entity); a != r.alive.end() && a->second.frame == r.frame) {
+    a->second.look = look;
+    a->second.has_look = true;
+  }
   for (Ragdoll& b : r.bodies)
     if (b.entity == entity && entity != 0) {
       b.look = look;

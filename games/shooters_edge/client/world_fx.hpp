@@ -569,6 +569,8 @@ struct FxFrame {
   // And the bodies a game whose rules gib their own dead burst this frame (their entities), for
   // the bodies to burst by the blows that last reached them (RagdollWorld::burst_now).
   std::vector<int> burst_now;
+  // r_gore: the figures killed outright this frame (RagdollWorld::gore_kills).
+  std::vector<int> gore_kills;
   // The local player's own arrival (r_warps): s into it (below 0: none), and the colour of its
   // flash, the pack's teleport fog's brightest (sRGB-encoded), for the post pass's warp of the
   // whole view (render/post.hpp's `arrival_warp`, at FxSwitches::arrival).
@@ -782,7 +784,9 @@ void step_corpses(const FxScene& l, FxState& s, double t, double dt, FxFrame& ou
 // A game whose rules gib their own dead (Quake II's), v_ragdoll_gibs on: a limp body its server
 // burst this frame (its entity turned a piece) is named for bursting as ours do
 // (FxFrame::burst_now), and the server's pieces of it are taken out of the frame's models
-// (FxState::claimed): its burst throws the same models its own way.
+// (FxState::claimed): its burst throws the same models its own way. Under r_gore, in every game, a
+// figure killed outright (its entity turned its head) is named for tearing (FxFrame::gore_kills)
+// and the head and the pieces the game threw are taken out the same way.
 void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out);
 // The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding
 // down and smearing, then falling back onto the game's own place.

@@ -205,8 +205,10 @@ void throw_burst(const FxScene& l, FxState& s, const RagdollBurst& b, double t, 
 
 void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
   out.burst_now.clear();
+  out.gore_kills.clear();
+  const bool own_dead = l.game_fx != nullptr && l.game_fx->gibs_its_dead;
   if (!s.on.ragdoll_gibs || s.models == nullptr || l.game_fx == nullptr ||
-      !l.game_fx->gibs_its_dead) {
+      (!own_dead && !s.on.gore)) {
     s.claimed.clear();
     s.claims.clear();
     s.own_pieces.clear();
@@ -233,13 +235,23 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
                 [t](const auto& kv) { return kv.second.t > t || t - kv.second.t > kOwnKeepS; });
   // The limp bodies the server burst: each one's entity turned one of its pieces (the head).
   for (const Placed& m : l.models) {
-    if (!bleeds(m) || !first_seen(m) || s.claimed.contains(m.entity) ||
+    if (!own_dead || !bleeds(m) || !first_seen(m) || s.claimed.contains(m.entity) ||
         !ragdoll_falling(wm.ragdolls, m.entity))
       continue;
     out.burst_now.push_back(m.entity);
     s.claims.push_back({m.origin, t, m.entity});
     s.claimed[m.entity] = m.modelindex;
     s.own_pieces[m.entity] = {t, {m.modelindex}};
+  }
+  // r_gore: a figure killed outright (drawn alive the frame before, its entity turned its head):
+  // torn from the pose it stood in, the head and the pieces the game threw hidden.
+  for (const Placed& m : l.models) {
+    if (!s.on.gore || !bleeds(m) || s.claimed.contains(m.entity) ||
+        !ragdoll_killed_outright(wm.ragdolls, m.entity, m.modelindex))
+      continue;
+    out.gore_kills.push_back(m.entity);
+    s.claims.push_back({m.origin, t, m.entity});
+    s.claimed[m.entity] = m.modelindex;
   }
   // The pieces new near one of those just now: its own, thrown our way in their place.
   for (const Placed& m : l.models) {

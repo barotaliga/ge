@@ -441,3 +441,55 @@ TEST(with_r_gore_a_bursting_body_tears_into_limp_pieces_drawn_whatever_its_entit
     CHECK(r.bodies.empty() && r.used[0] == 0);
   }
 }
+
+TEST(with_r_gore_a_figure_killed_outright_tears_from_the_pose_it_last_stood_in) {
+  const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
+  const sh::Hull hull = floor.hull();
+  for (const bool gore : {false, true}) {
+    gr::MorphModel mesh = column_figure();
+    cl::Ragdolls r;
+    gr::MorphPose standing, pose;
+    cl::RagdollIn in;
+    in.entity = 9;
+    in.modelindex = 3;
+    in.spare = 1;
+    in.step = 0;  // alive
+    in.shape = &ge::ragdoll::biped();
+    in.mesh = &mesh;
+    in.pose = &standing;
+    cl::RagdollWorld world;
+    world.hull = &hull;
+    world.gore = gore;
+    for (int n = 0; n < 60; n++) {
+      cl::begin_ragdolls(r, n / 60.0);
+      CHECK(!cl::ragdoll_pose(nullptr, nullptr, r, world, in, n / 60.0, pose));  // as animated
+      cl::note_ragdoll_look(r, 9, gr::MorphDraw{});
+    }
+    // A quad rocket at his chest: the entity turns its head (another model) the next frame.
+    CHECK(cl::ragdoll_killed_outright(r, 9, 4) == gore);
+    CHECK(!cl::ragdoll_killed_outright(r, 9, 3));  // still the figure: alive, or dying slowly
+    const double chest[3] = {0, 1.2, 0.2};
+    const std::vector<cl::LimpBlow> blows = {cl::blast_blow(chest, 0.99)};
+    world.blows = blows;
+    const std::vector<int> killed = {9};
+    world.gore_kills = killed;
+    std::vector<gr::MorphDraw> draws;
+    for (int n = 60; n <= 90; n++) {
+      const double t = n / 60.0;
+      cl::begin_ragdolls(r, t);
+      cl::burst_ragdolls_now(r, world, t);
+      world.gore_kills = {};
+      draws.clear();
+      cl::step_gore(nullptr, nullptr, r, world, t, draws);
+    }
+    if (!gore) {
+      CHECK(r.bodies.empty() && draws.empty());  // the game's own gibs
+      continue;
+    }
+    // Torn from the standing pose into limp pieces, each drawn, the burst throwing blood only.
+    CHECK(!r.bursts.empty() && r.bursts.back().gore);
+    CHECK(r.bodies.size() >= 2);
+    CHECK(draws.size() == r.bodies.size());
+    for (const cl::Ragdoll& b : r.bodies) CHECK(b.gore);
+  }
+}

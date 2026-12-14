@@ -129,9 +129,22 @@ struct RagdollWorld {
   // v_ragdoll_gibs in a game whose rules gib their own dead: the bodies its server burst this
   // frame (their entities), burst now by the blows that last reached them.
   std::span<const int> burst_now;
+  // r_gore: the figures killed outright this frame (their entities: a gib kill, the entity turned
+  // its head), torn at once from the pose they were last drawn alive in.
+  std::span<const int> gore_kills;
   // r_gore under v_ragdoll_gibs: a body that bursts is torn from its own model where the blow
   // struck (ragdoll_gore.hpp) rather than thrown as the game's pieces.
   bool gore = false;
+};
+
+// r_gore: a figure of a kind that falls as it was last drawn alive (its pose and look), for the
+// gib kill that turns it into a head in the next frame (RagdollWorld::gore_kills).
+struct RagdollAlive {
+  RagdollIn in;  // `pose` points at `pose` below; `drawn` unset
+  ge::render::MorphPose pose;
+  ge::render::MorphDraw look;
+  uint64_t frame = 0;
+  bool has_look = false;
 };
 
 struct Ragdoll {
@@ -183,23 +196,6 @@ struct Ragdoll {
   bool gore = false;
   bool has_look = false;
 };
-// Left by its entity (the player lives again) at this time: kept kHandOverS for the corpse the
-// game leaves in its place; its entity is 0 meanwhile.
-double left_t = -1;
-// Torn (r_gore, ragdoll_gore.hpp): a piece of a body cut from its own model, drawn by the gore
-// pass whatever its entity does, kept kGoreKeepS from `torn_t`. Its caps' vertices (bound to its
-// body, five triangles a cap edge) are drawn in the cap model's frames of `cap_slot`.
-bool gore = false;
-double torn_t = -1;
-uint32_t cap_slot = ~0u;
-std::vector<ge::ragdoll::Bound> cap_bound;
-std::vector<uint32_t> cap_tris;
-// How it was last drawn (light, tint, skin): what its pieces are drawn with.
-ge::render::MorphDraw look;
-bool has_look = false;
-ge::render::MorphPose last_drawn;
-uint64_t gore_ran = 0;  // the frame the gore pass last stepped it
-};
 
 // A limp body burst into pieces this moment (v_ragdoll_gibs): its points as they were (world m,
 // x y z a point) and their ways (m/s), the blow that burst it (its damage, its way or its heart).
@@ -239,6 +235,7 @@ struct Ragdolls {
   ge::render::MorphModel* cap_mesh = nullptr;
   uint32_t caps_used = 0;
   uint32_t seed = 1;
+  std::unordered_map<int, RagdollAlive> alive;  // r_gore: as last drawn alive, by entity
   // Scratch.
   std::vector<ge::core::Vec3> verts, normals;
   std::vector<uint32_t> packed;
@@ -253,6 +250,9 @@ void begin_ragdolls(Ragdolls& r, double t);
 // burst of kCorpseBurstDamage straight up.
 void burst_ragdolls_now(Ragdolls& r, const RagdollWorld& world, double t);
 bool ragdoll_falling(const Ragdolls& r, int entity);
+// r_gore: whether `entity`, drawn now in `modelindex`, was drawn alive as a figure that falls in
+// another model the frame before (a gib kill: its entity turned its head).
+bool ragdoll_killed_outright(const Ragdolls& r, int entity, int modelindex);
 // Every body dropped (a new map, ragdolls off).
 void clear_ragdolls(Ragdolls& r);
 // The figure `in` this frame: falling, its body stepped to `t`, its pose written into one of its
