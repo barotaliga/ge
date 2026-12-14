@@ -42,22 +42,22 @@ TEST(with_no_sides_the_cubic_is_a_straight_line) {
 
 TEST(the_cubic_meets_both_frames) {
   gr::SpanSides sides;
-  sides.came = 1;
-  sides.goes = 9;
+  sides.came = 1.0f;
+  sides.goes = 9.0f;
   CHECK(gr::curve_value(5, 4, sides, 0) == 5);
   CHECK(gr::curve_value(5, 4, sides, 1) == 9);
 }
 
 TEST(a_stop_before_the_span_starts_it_slowly) {
   gr::SpanSides stopped;
-  stopped.came = 0;
+  stopped.came = 0.0f;
   const gr::SpanSides none;
   CHECK(gr::curve_value(0, 10, stopped, 0.1f) < gr::curve_value(0, 10, none, 0.1f));
 }
 
 TEST(the_ratio_after_scales_the_arriving_pace) {
   gr::SpanSides sides;
-  sides.goes = 10;
+  sides.goes = 10.0f;
   sides.k_after = 2;
   // arrive = knot(10, 10, 2) / 2 = 10 / 2, so the value at the end of the span is still the newer.
   CHECK(gr::curve_value(0, 10, sides, 1) == 10);
