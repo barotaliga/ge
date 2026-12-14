@@ -2,10 +2,12 @@
 // net/net_module.hpp): the server game its matches run on, the coop door, a campaign's text save,
 // filled into the listen server's options (client/listen.hpp), and the administrator's words in
 // the window's console. The window, the hub's page play
-// and the web viewer take the home game's (`home_listen`), so none of them names a game's server.
+// and the web viewer take the home game's (`home_listen`), the window the game it plays
+// (`played_listen`), so none of them names a game's server.
 //
 // ge:summary A game row's listen server: its options filled in, and the home game's taken
 // ge:keywords module-listen listen-server listen-options home-listen net-module module-table
+// ge:keywords played-listen played-game
 // ge:skill shooter net
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
@@ -34,6 +36,10 @@ struct ModuleListen {
 // The listen server's options of the home game (the first SE_GAMES names); the defaults when it
 // has none.
 void home_listen(client::ListenOptions& out);
+// The game parts of the listen server's options (its server game, its coop door, its text saves)
+// set to the window's played game's (`window_module`), the home game's while that game hosts none;
+// the rest of `out` (the window's own settings) kept. Called at the start and at each game switch.
+void played_listen(const Remote& r, client::ListenOptions& out);
 // The home game's administrator's words added to the window's console (none when it has none).
 void home_listen_commands(ge::console::Console& con, client::Listen& l, Remote& r);
 

@@ -601,6 +601,7 @@ void change_level(Game& g) {
     return;
   }
   g.host_asked.clear();
+  const bool carried = s.pending_change != sv::MapChange::new_game;  // the companions follow
   if (!next) {
     next = cl::load_remixed_map(g.files, asked, &g.remix, error);
     if (next) mend(g, *next);
@@ -637,6 +638,7 @@ void change_level(Game& g) {
   sync_host(g);
   host_bind(g);
   bots_enter(g);
+  mates_follow(g, carried);
   g.cfg.wire.map_checksum = sv::q2_map_checksum(g.map->file);
   sv::q2_sky(*g.map->spec.brushes, g.cfg.wire);
   if (g.net) q2_net_level(*g.net, g.cfg.wire);
