@@ -132,6 +132,9 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
   // Reflex on the presenter: the probe found VK_NV_low_latency2; it also needs present ids.
   impl->reflex = impl->swapchain && impl->caps.latency == "reflex" &&
                  vk_side::has_device_extension(gipa, inst, impl->gpu, "VK_KHR_present_id");
+  // Anti-Lag on the presenter: the probe found VK_AMD_anti_lag (and no Reflex, which goes first).
+  impl->anti_lag = impl->swapchain && impl->caps.latency == "anti-lag";
+  vk_side::AntiLagFeatures anti_lag{};
   VkPhysicalDevicePresentIdFeaturesKHR present_id{};
   present_id.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
   VkPhysicalDeviceTimelineSemaphoreFeatures timeline{};
@@ -164,6 +167,12 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     timeline.pNext = features.pNext;
     features.pNext = &present_id;
   }
+  if (impl->anti_lag) {
+    extensions.push_back("VK_AMD_anti_lag");
+    anti_lag.anti_lag = VK_TRUE;
+    anti_lag.next = features.pNext;
+    features.pNext = &anti_lag;
+  }
   VkDeviceCreateInfo dev{};
   dev.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   dev.pNext = &features;
@@ -188,6 +197,11 @@ std::unique_ptr<VulkanSide> VulkanSide::open(const Device& dawn, std::string* wh
     m.fences = true;
   }
 #undef GE_VK_D
+  if (m.anti_lag) {
+    m.anti_lag_update = reinterpret_cast<vk_side::AntiLagUpdate>(
+        vkGetDeviceProcAddr(m.device, "vkAntiLagUpdateAMD"));
+    m.anti_lag = m.anti_lag_update != nullptr;
+  }
   if (m.caps.mesh_shaders) {
     m.vkCmdDrawMeshTasksEXT = reinterpret_cast<PFN_vkCmdDrawMeshTasksEXT>(
         vkGetDeviceProcAddr(m.device, "vkCmdDrawMeshTasksEXT"));

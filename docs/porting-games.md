@@ -292,6 +292,9 @@ so a game's own meaning never takes the series' value, and each setting is saved
 it has outside the game (`console/cfg.hpp` § SAVING ONE PART): Quake's crosshair stays
 Quake's while Quake II is loaded. A game folder's config from before the series file
 holds everything; it is read once as the game's file and written back split.
+Over both, the player may give one game its own config, `config.<game>.cfg` beside the game's file
+(`cfg_save_game`, `classic/game_configs.hpp`), read last so it wins in that game alone; a new game
+gets it with no code of its own (`docs/console.md` § Startup).
 
 **A game's own value over the common one.** In a config, the game's spelling of one of our
 settings is that game's own value (`vid_gamma 0.9` beside `gamma 1`: Quake II shows 0.9, every

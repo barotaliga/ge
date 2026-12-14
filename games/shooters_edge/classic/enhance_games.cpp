@@ -67,8 +67,8 @@ constexpr GameReach kReach[] = {
      "q2: not checked yet; q3: traced on its polished floors (r_raytrace 2), no gloss for the "
      "probe at r_raytrace 0 on q3dm1 (M107e)"},
     {"r_bloom", "WWUU", "q2: q3: not checked yet"},
-    {"r_models_upscale", "WWUM",
-     "q2: not checked yet; q3: its models are md3s, not enhanced (M107f)"},
+    {"r_models_upscale", "WWUW",
+     "q2: not checked yet; q3: its figures', weapons' and items' pictures from the cache's skins"},
     {"r_models_smooth", "WWUP",
      "q2: not checked yet; q3: read, md3s not smoothed as Quake's (M107f)"},
     {"r_models_rounded", "WWUM", "q2: not checked yet; q3: md3s not rounded (M107f)"},

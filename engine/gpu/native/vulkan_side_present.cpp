@@ -109,6 +109,20 @@ void mark(VulkanSide::Impl& m, const vk_side::Presenter& p, VkLatencyMarkerNV wh
 
 }  // namespace
 
+namespace vk_side {
+
+void anti_lag_at(VkDevice device, AntiLagUpdate update, uint32_t stage, uint64_t frame) {
+  AntiLagStage at{};
+  at.stage = stage;
+  at.frame = frame;
+  AntiLagData data{};
+  data.mode = 1;
+  data.stage = &at;
+  update(device, &data);
+}
+
+}  // namespace vk_side
+
 std::vector<const char*> vk_side::surface_extensions(PFN_vkGetInstanceProcAddr gipa) {
   const auto list = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(
       gipa(nullptr, "vkEnumerateInstanceExtensionProperties"));
@@ -177,6 +191,10 @@ void VulkanSide::Impl::drop_presenter(vk_side::Presenter& p) {
   if (p.acquired != VK_NULL_HANDLE) vkDestroyFence(device, p.acquired, nullptr);
   if (p.ready != VK_NULL_HANDLE) drop_semaphore(device, p.ready, nullptr);
   if (p.sleep != VK_NULL_HANDLE) drop_semaphore(device, p.sleep, nullptr);
+  if (p.info.anti_lag) {  // the driver stops holding frames back
+    vk_side::AntiLagData off{};
+    anti_lag_update(device, &off);
+  }
   if (p.surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, p.surface, nullptr);
   p = vk_side::Presenter{};
 }
@@ -298,6 +316,7 @@ VulkanSide::PresenterId VulkanSide::make_presenter(const platform::NativeWindow&
     p.info.reflex = m.present_semaphore(m.device, &ti, nullptr, &p.sleep) == VK_SUCCESS &&
                     m.vkSetLatencySleepModeNV(m.device, p.swapchain, &sleep_mode) == VK_SUCCESS;
   }
+  p.info.anti_lag = low_latency && !p.info.reflex && m.anti_lag;
   p.info.colour = format.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT
                       ? PresentColour::scrgb
                       : PresentColour::sdr;
@@ -321,6 +340,10 @@ bool VulkanSide::latency_sleep(PresenterId id, std::string* why) {
     return false;
   }
   vk_side::Presenter& p = m.presenters[id - 1];
+  if (p.info.anti_lag) {  // the driver holds the frame here until it should start
+    vk_side::anti_lag_at(m.device, m.anti_lag_update, 0, p.frame);
+    return true;
+  }
   if (!p.info.reflex) return true;
   VkLatencySleepInfoNV sleep{};
   sleep.sType = VK_STRUCTURE_TYPE_LATENCY_SLEEP_INFO_NV;
@@ -456,16 +479,15 @@ bool VulkanSide::present(PresenterId id, ImageId image_id, std::string* why,
     info.pNext = &present_id;
     mark(m, p, VK_LATENCY_MARKER_PRESENT_START_NV);
   }
+  if (p.info.anti_lag) vk_side::anti_lag_at(m.device, m.anti_lag_update, 1, p.frame);
   info.waitSemaphoreCount = 1;
   info.pWaitSemaphores = &p.ready;
   info.swapchainCount = 1;
   info.pSwapchains = &p.swapchain;
   info.pImageIndices = &index;
   const VkResult shown_result = m.vkQueuePresentKHR(m.queue, &info);
-  if (p.info.reflex) {
-    mark(m, p, VK_LATENCY_MARKER_PRESENT_END_NV);
-    ++p.frame;  // the next frame's id, which its marks carry
-  }
+  if (p.info.reflex) mark(m, p, VK_LATENCY_MARKER_PRESENT_END_NV);
+  if (p.info.reflex || p.info.anti_lag) ++p.frame;  // the next frame's id, which its marks carry
   if (shown_result != VK_SUCCESS && shown_result != VK_SUBOPTIMAL_KHR) {
     *why = shown_result == VK_ERROR_OUT_OF_DATE_KHR
                ? "The window changed: make the presenter again at its new size."

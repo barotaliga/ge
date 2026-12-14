@@ -319,7 +319,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   }
   if (r->materials &&
       !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error, make_things,
-                            models.figures, models.listed.empty() ? models.names : models.listed)) {
+                            models.figures, models.listed.empty() ? models.names : models.listed,
+                            picture.ce.models ? &cache : nullptr)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }
