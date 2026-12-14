@@ -460,7 +460,7 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   p.plan_state = 0;
   p.track_name_done = false;
   p.match_starts = 0;
-  p.watched = DemoStatus{};
+  p.watched = nullptr;
   p.keys_state = 0;
   p.keys_read = nullptr;
   const bool ok = scan_demo(t.start, p.scan, error);
@@ -469,6 +469,12 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
 }
 
 namespace {
+
+// The watched player's record moved on a frame, begun by the game whose recording it is.
+void watch_record(DemoPlayback& p, const Demo& d) {
+  if (p.watched == nullptr) p.watched = demo_record_for(d);
+  if (p.watched != nullptr) p.watched->frame(d);
+}
 
 // A series' next recording began (demo.hpp's DemoSeries): said, and its highlights found again.
 void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
@@ -483,7 +489,7 @@ void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& 
   p.plan = {};
   p.plan_state = 0;
   p.match_starts = 0;
-  p.watched = DemoStatus{};
+  p.watched = nullptr;
   p.keys_state = 0;
   p.keys_read = nullptr;
   std::string error;
@@ -499,7 +505,7 @@ TimedemoStep live_step(DemoPlayback& p, Timedemo& t, double wall_dt_s, int zoom,
   zoom_third_person(p, zoom, wall_dt_s);
   watch_choices(p, t, say);
   const TimedemoStep step = playdemo_step(t, wall_dt_s, p.rate, error);
-  demo_status_frame(p.watched, t.demo);
+  watch_record(p, t.demo);
   return step;
 }
 
@@ -595,14 +601,14 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
     t.seek_prints = p.skip_messages == 0;
     const TimedemoStep step = demo_seek(t, to, error);
     series_entry_begun(p, t, say);
-    p.watched = DemoStatus{};  // what a seek passed over is not known: gathered again from here
-    demo_status_frame(p.watched, t.demo);
+    p.watched = nullptr;  // what a seek passed over is not known: gathered again from here
+    watch_record(p, t.demo);
     if (t.demo.state.intermission && to > t.timeline.t + 0.5) p.paused = true;  // stopped at one
     return step;
   }
   const TimedemoStep step = playdemo_step(t, wall_dt_s, p.paused ? 0.0 : p.speed * p.rate, error);
   series_entry_begun(p, t, say);
-  demo_status_frame(p.watched, t.demo);
+  watch_record(p, t.demo);
   if (step != TimedemoStep::end || p.hold_end == 0) return step;
   if (!p.paused) p.shown_until = now_s + kBarShowS;  // held: the bar shows the way back
   p.paused = true;
@@ -688,7 +694,7 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
       top += cell;
     }
   }
-  if (p.status != 0 && p.console != nullptr) {  // the watched player's record (demo_status.hpp)
+  if (p.status != 0 && p.console != nullptr) {  // the watched player's record (demo_record.hpp)
     const ge::hud::Style style = hud::hud_style();
     const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
     const float size = frame.px(style.caption_size) * 0.8f;
@@ -698,7 +704,8 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     float top = p.status_y >= 0 ? frame.safe.y + p.status_y * cell : hud_top + p.status_y * cell;
     const bool from_right = p.status_x < 0;
     const float x = from_right ? right + p.status_x * cell : frame.safe.x + p.status_x * cell;
-    for (const DemoStatusLine& line : demo_status_lines(p.watched, t.demo, *p.console)) {
+    for (const DemoStatusLine& line : p.watched != nullptr ? p.watched->lines(t.demo, *p.console)
+                                                           : std::vector<DemoStatusLine>{}) {
       ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, line.text,
                              line.title ? style.accent : style.caption, style.shadow,
                              frame.px(style.shadow_drop) * 0.5f,

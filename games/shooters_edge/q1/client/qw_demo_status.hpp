@@ -1,8 +1,8 @@
-// THE WATCHED PLAYER'S RECORD IN A MULTIVIEW DEMO (`demo_status`): what he took, lost and killed
-// with, his lives and his quad runs, gathered frame by frame from every player's stats and frags
-// as the demo plays (`demo_status_frame`) and drawn as a block of lines (`demo_status_lines`;
-// demo_playback.hpp draws it at `demo_status_x`, `demo_status_y`, in the demo clock's cells, the
-// first line at the point itself).
+// QUAKEWORLD'S RECORD OF THE WATCHED PLAYER IN A MULTIVIEW DEMO (`demo_status`, the shell's seam
+// client/demo_record.hpp): what he took, lost and killed with, his lives and his quad runs,
+// gathered frame by frame from every player's stats and frags as the demo plays
+// (`demo_status_frame`) and drawn as a block of lines (`demo_status_lines`, the first line at the
+// point demo_playback.hpp places it).
 //
 // WHAT IS COUNTED, per player:
 // - TOOK: the launcher, the beam and the grenades each time the weapon newly shows in his items
@@ -22,11 +22,11 @@
 // A seek, a new level or another demo starts it all over. Shown: the tracked player; one not in
 // the list, the first listed; none listed, a blank name and zeroes.
 //
-// ge:summary The watched player's took, lost and kills record in a multiview demo (demo_status)
+// ge:summary QuakeWorld's took, lost and kills record of the watched player in a multiview demo
 // ge:keywords demo_status demo_status_x demo_status_y took lost kills teamkills lives quad-runs
-// ge:keywords last-fired-weapon demo_status_frame demo_status_lines
+// ge:keywords last-fired-weapon demo_status_frame demo_status_lines qw_demo_record
 // ge:skill shooter replay ui
-// ge:test tests/shooters_edge_demo_info_test.cpp
+// ge:test tests/shooters_edge_q1_demo_status_test.cpp
 #pragma once
 
 #include <array>
@@ -35,6 +35,7 @@
 
 #include "console/console.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_record.hpp"
 
 namespace shooters_edge::client {
 
@@ -72,11 +73,11 @@ void demo_status_frame(DemoStatus& m, const Demo& d);
 
 // The block's lines for the player the view rides in `d` (`con` gives the weapon words): the
 // section titles (Took, Lost, Kills, Teamkills) flagged `title`.
-struct DemoStatusLine {
-  std::string text;
-  bool title = false;
-};
 std::vector<DemoStatusLine> demo_status_lines(const DemoStatus& m, const Demo& d,
                                               const ge::console::Console& con);
+
+// The record kept for `d` when it is a QuakeWorld multiview demo (the client row's
+// `demo_record`); null for any other recording.
+std::unique_ptr<DemoRecord> qw_demo_record(const Demo& d);
 
 }  // namespace shooters_edge::client
