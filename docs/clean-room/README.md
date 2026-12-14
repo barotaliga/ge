@@ -31,7 +31,7 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `replay-keys-overlay/` | the engine's pressed-keys overlay for replays (M106h4) | audited: no resemblance (PR 2621) |
 | `replay-player-table/` | the engine's replay player table (M106h4) | audited: no resemblance (PR 2623) |
 | `replay-player-face/` | the engine's replay player face (M106h4) | audited: no resemblance (PR 2627) |
-| `replay-between-frames/` | the engine's replay between frames (M106h4) | in progress |
+| `replay-between-frames/` | the engine's replay between frames (M106h4) | audited: no resemblance (PR 2631) |
 | `replay-export-clock/` | the engine's replay export clock (M106h4) | in progress |
 | `tv-growing-recording/` | the engine's growing recording for TV (M106h5) | in progress |
 | `tv-playlist-viewer/` | the engine's TV playlist viewer (M106h5) | in progress |
