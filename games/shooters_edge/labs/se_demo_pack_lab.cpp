@@ -33,9 +33,9 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_dzip.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
 #include "shooters_edge/q1/net/qw_team.hpp"
 #include "vfs/bzip2.hpp"
 #include "vfs/lha.hpp"
@@ -184,11 +184,11 @@ void run(gl::Lab& lab) {
     cl::Demo d;
     std::string why;
     std::string layers = "none";
-    if (cl::open_demo(bytes, d, why) && (!d.layers.empty() || d.dzip)) {
+    if (cl::open_demo(bytes, d, why) && (!d.layers.empty() || d.archive != nullptr)) {
       layers.clear();
       for (const vfs::Wrapping w : d.layers)
         layers += (layers.empty() ? "" : " > ") + std::string(vfs::wrapping_name(w));
-      if (d.dzip) layers += (layers.empty() ? "" : " > ") + std::string("dzip");
+      if (d.archive != nullptr) layers += (layers.empty() ? "" : " > ") + std::string(d.archive);
     }
     const int64_t frames = frames_of(bytes, why);
     if (want < 0) want = frames;

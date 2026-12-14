@@ -1,4 +1,4 @@
-// demo_dzip.hpp's reader. The archive is read whole and checked before anything is unpacked; a
+// q1_demo_dzip.hpp's reader. The archive is read whole and checked before anything is unpacked; a
 // demo's rewritten stream is written back block by block with a model of every entity (its
 // baseline, the frame last written and the frame being built), the client data last written and
 // the running time and view angles, as the stream's form defines them. Each rebuilt message is the
@@ -8,8 +8,8 @@
 // ge:summary The Dzip archive and its demo stream written back as a recording, byte for byte
 // ge:keywords dzip dz entity-group client-data delta force-bits baseline raw-tail time-delta
 // ge:skill shooter vfs
-// ge:test tests/shooters_edge_demo_dzip_test.cpp
-#include "shooters_edge/client/demo_dzip.hpp"
+// ge:test tests/shooters_edge_q1_demo_dzip_test.cpp
+#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
 
 #include <algorithm>
 #include <array>
