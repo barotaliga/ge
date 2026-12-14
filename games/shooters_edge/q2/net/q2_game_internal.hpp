@@ -125,13 +125,15 @@ struct Game {
   // first map), else base1.
   std::string first_map = "base1";
   bool show_taken = false, show_new_game = false, cinematics = true;
-  bool drop_told = false;  // the stopped map's error handed to the core (drop_error)
+  bool drop_told = false;    // the stopped map's error handed to the core (drop_error)
+  bool host_seated = false;  // the window's player (slot 0) on the rules now playing
   // What the console printed and was handed on (console_lines): the rules' lines told so far.
   const sv::RulesCommon* told_rules = nullptr;
   size_t told = 0;
   // Each slot's shots told to the recording's commands track so far (tv_commands).
   mutable uint32_t shots_told[sh::kMaxClients] = {};
-  Q2Votes votes;  // the players' votes and the settings sheet (q2_votes.hpp)
+  int changes = 0;  // maps moved to (the window's own server: its view follows them)
+  Q2Votes votes;    // the players' votes and the settings sheet (q2_votes.hpp)
   // The match: the lobby, timeouts, overtime (q2_match.hpp), opened with the network from the
   // settings the server started with.
   Q2Match match;
@@ -144,10 +146,8 @@ struct Game {
   // window (`host->asked`) and handed back (`host_change`).
   cl::ListenHost* host = nullptr;
   std::vector<sh::Packet> host_moves;       // the window's player's moves for the next frame
-  bool host_seated = false;                 // slot 0 on the rules now playing
   std::string host_asked;                   // the map last asked of the window, until it comes
   std::shared_ptr<cl::LoadedMap> supplied;  // the map the window read for the change under way
-  int changes = 0;                          // maps moved to (the window's view follows them)
 };
 
 // The bots' moves for the next frame, one rules step long.
