@@ -73,8 +73,8 @@
 #include "shooter/demo_transport.hpp"
 #include "shooters_edge/client/demo_autotrack.hpp"
 #include "shooters_edge/client/demo_keys.hpp"
+#include "shooters_edge/client/demo_record.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/client/demo_status.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -132,9 +132,10 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   int info = 0, info_header = 0;
   std::string info_setup;
   float info_x = 0, info_y = 0;
-  int status = 0;  // `demo_status`: the watched player's record (demo_status.hpp)
+  int status = 0;  // `demo_status`: the watched player's record (demo_record.hpp)
   float status_x = 0, status_y = 0;
-  DemoStatus watched;      // gathered as the demo plays
+  // Gathered as the demo plays, by the game whose recording it is (null: none keeps one yet).
+  std::shared_ptr<DemoRecord> watched;
   std::string track_name;  // `demo_playlist_track_name`: picked at a multiview demo's start
   bool track_name_done = false;
   int bench_dumps = 1;  // `demo_benchmarkdumps`: each timedemo's result kept in timedemo.log
