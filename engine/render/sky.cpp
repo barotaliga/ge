@@ -389,9 +389,10 @@ void prepare_sky(Sky& sky, const FrameView& view) {
   }
   double key[13];
   aerial_key(view, key);
+  bool moved = false;
+  for (int i = 0; i < 13; ++i) moved = moved || key[i] != sky.built_aerial[i];
   sky.build_aerial = !sky.built || sky.build_tables || sky.build_view || sky.build_moon ||
-                     ++sky.aerial_age >= kAerialKeepFrames ||
-                     std::memcmp(key, sky.built_aerial, sizeof(key)) != 0;
+                     ++sky.aerial_age >= kAerialKeepFrames || moved;
   if (sky.build_aerial) {
     std::memcpy(sky.built_aerial, key, sizeof(key));
     sky.aerial_age = 0;

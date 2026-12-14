@@ -307,7 +307,7 @@ std::vector<uint8_t> draw_square(ge::gpu::Device& d, const ge::gpu::PipelineSet&
   rec.after_submit(d);
   // The HDR target's half floats, 32 x 32 x 8 bytes: a row is 256, the copy's alignment.
   wgpu::BufferDescriptor bd{};
-  bd.size = 32 * 32 * 8;
+  bd.size = uint64_t{32} * 32 * 8;
   bd.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
   const wgpu::Buffer rb = d.device.CreateBuffer(&bd);
   wgpu::CommandEncoder copy = d.device.CreateCommandEncoder();
