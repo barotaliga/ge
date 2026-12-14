@@ -109,7 +109,9 @@ struct Bsp {
   flat_wall: vec4f,
   flat_floor: vec4f,
   fast_sky: vec4f,
-  // the sky box's turn this frame: the rows of the matrix that turns a direction back into the box
+  // the sky box's turn this frame: the rows of the matrix that turns a direction back into the box;
+  // the first row's w the GL look's wave clock, the second's the ripple's most, the third's 1 for
+  // the teleporters' faces drawn as their warped pictures (r_teleports 0)
   sky_turn: array<vec4f, 3>,
   // the textures' detail: x the mip they are drawn from at the nearest (r_picmip), y 1 for every
   // solid face as painted (r_fullbright), z 1 for a level seen from above (Options::from_above:
@@ -2256,7 +2258,7 @@ fn modern_face(in: Frag) -> ModernFace {
     return f;
   }
 
-  if (in.kind == kTele) {
+  if (in.kind == kTele && bsp.sky_turn[2].w < 0.5) {
     var nt = normalize(in.nrm);
     if (dot(nt, eye_dir) > 0.0) {
       nt = -nt;

@@ -441,6 +441,11 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // The moves of players with no connection (the bots the game seats, bots/bot_seats.hpp), run in
   // the next frame after the clients' and emptied.
   std::vector<sh::Packet> local_moves;
+  // The window's own player when the server is the window's (-1: none): a seat with no connection,
+  // never given to a client; `local_tap` sees each frame's rules before they are sent.
+  int local_seat = -1;
+  void (*local_tap)(void* ctx, const sv::RulesCommon& rules) = nullptr;
+  void* local_ctx = nullptr;
   // A client's `nextserver <count>` (a cinematic or picture level watched to its end, while
   // `cfg.wire.show` names one): the game decides (q2_game.cpp); null: ignored.
   std::function<void(int32_t count)> nextserver;

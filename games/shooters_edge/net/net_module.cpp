@@ -45,6 +45,17 @@ void home_listen(client::ListenOptions& out) {
     home->listen.options(out);
 }
 
+void played_listen(const Remote& r, client::ListenOptions& out) {
+  const NetModule* played = window_module(r);
+  if (played == nullptr || played->listen.options == nullptr) played = home_net_module();
+  client::ListenOptions own;
+  if (played != nullptr && played->listen.options != nullptr) played->listen.options(own);
+  out.game = own.game;
+  out.door = own.door;
+  out.save_text = own.save_text;
+  out.load_text = own.load_text;
+}
+
 void home_listen_commands(ge::console::Console& con, client::Listen& l, Remote& r) {
   if (const NetModule* home = home_net_module();
       home != nullptr && home->listen.commands != nullptr)

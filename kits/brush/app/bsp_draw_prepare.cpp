@@ -489,14 +489,15 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   const double inset = box ? 0.5 / double(s.sky_box_face) : 0;
   // w: how strongly a face reflects the room (r_reflections; v2 only).
   set4(d.staged.sky_box, box ? 1 : 0, inset, inset, o.mode == Mode::v2 ? o.reflections : 0);
-  // Its turn by the level's clock (the map's skyaxis and skyrotate).
+  // Its turn by the level's clock (the map's skyaxis and skyrotate); the third row's w 1 draws
+  // the teleporters' faces as their warped pictures (Options::teleport_field off).
   double turn[3][3];
   sky_box_turn(s.sky_axis, s.sky_rotate, view.time_s, turn);
   for (int r = 0; r < 3; ++r)
     set4(d.staged.sky_turn[r], turn[r][0], turn[r][1], turn[r][2],
          r == 0   ? (o.wave_clock >= 0 ? o.wave_clock : view.time_s)
          : r == 1 ? d.warp_reach
-                  : 0);
+                  : (o.teleport_field ? 0 : 1));
   // How opaque each liquid is (the see-through pass reads it).
   set4(d.staged.liquid_alpha, o.liquid_alpha[0], o.liquid_alpha[1], o.liquid_alpha[2],
        o.liquid_alpha[3]);

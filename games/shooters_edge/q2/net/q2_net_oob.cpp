@@ -202,8 +202,8 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   for (int i = 0; i < q2_net_slots(s); i++) {
     const Q2NetClient& o = s.clients[i];
     const sv::ClientInfo& seat = (**s.rules).clients[i];
-    if (o.stage == Q2Slot::free && seat.active && seat.bot) {
-      players++;  // a bot the server seated (sv_bots): a player, with no connection
+    if (o.stage == Q2Slot::free && ((seat.active && seat.bot) || i == s.local_seat)) {
+      players++;  // a bot the server seated (sv_bots), or the window's own player: no connection
     } else if (o.stage == Q2Slot::free) {
       if (slot < 0 && !seat.active) slot = i;
     } else if (o.stage != Q2Slot::dummy) {

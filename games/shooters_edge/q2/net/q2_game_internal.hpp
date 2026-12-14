@@ -46,6 +46,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/classic/content/web_serve.hpp"
+#include "shooters_edge/client/companions.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -90,7 +91,7 @@ struct Game {
   // Classic remix on a dedicated server (client/remix_dedicated.hpp): the other game's files the
   // maps are read through while the cr_ rules turn it on.
   cl::RemixFiles remix;
-  std::unique_ptr<cl::LoadedMap> map;
+  std::shared_ptr<cl::LoadedMap> map;
   sv::RulesRunner rules;
   Q2NetConfig cfg;
   gs::WebFiles web;                  // the server's own web files (sv_http_port)
@@ -125,13 +126,15 @@ struct Game {
   // first map), else base1.
   std::string first_map = "base1";
   bool show_taken = false, show_new_game = false, cinematics = true;
-  bool drop_told = false;  // the stopped map's error handed to the core (drop_error)
+  bool drop_told = false;    // the stopped map's error handed to the core (drop_error)
+  bool host_seated = false;  // the window's player (slot 0) on the rules now playing
   // What the console printed and was handed on (console_lines): the rules' lines told so far.
   const sv::RulesCommon* told_rules = nullptr;
   size_t told = 0;
   // Each slot's shots told to the recording's commands track so far (tv_commands).
   mutable uint32_t shots_told[sh::kMaxClients] = {};
-  Q2Votes votes;  // the players' votes and the settings sheet (q2_votes.hpp)
+  int changes = 0;  // maps moved to (the window's own server: its view follows them)
+  Q2Votes votes;    // the players' votes and the settings sheet (q2_votes.hpp)
   // The match: the lobby, timeouts, overtime (q2_match.hpp), opened with the network from the
   // settings the server started with.
   Q2Match match;
@@ -139,6 +142,16 @@ struct Game {
   // The bots `sv_bots` seats (bots/bot_seats.hpp): players with no connection, their moves run
   // each frame after the clients'.
   bots::BotSeats bots;
+  // THE WINDOW'S OWN SERVER (client/listen.hpp's ListenHost; null on a dedicated one): its player
+  // is slot 0, a seat with no connection the window moves; a map the rules ask for is read by the
+  // window (`host->asked`) and handed back (`host_change`).
+  cl::ListenHost* host = nullptr;
+  // The window's companions outside deathmatch (client/companions.hpp, the rules' client row's):
+  // `addbot` turns a single-player game cooperative for the first one.
+  std::unique_ptr<cl::Companions> mates;
+  std::vector<sh::Packet> host_moves;       // the window's player's moves for the next frame
+  std::string host_asked;                   // the map last asked of the window, until it comes
+  std::shared_ptr<cl::LoadedMap> supplied;  // the map the window read for the change under way
 };
 
 // The bots' moves for the next frame, one rules step long.
@@ -189,6 +202,14 @@ void console_lines(void* g, std::vector<std::string>& out);
 void player_view(const void* g, int player, std::vector<uint8_t>& out);
 void tv_commands(const void* g, std::vector<ge::replay::PlayerCommand>& out);
 gs::LobbyPhase phase(const void* g);
+// The window's own server (q2_game_host.cpp).
+void host_bind(Game& g);
+void sync_host(Game& g);
+void host_tap(void* ctx, const sv::RulesCommon& rules);
+void take_host_moves(Game& g, std::vector<sh::Packet>& out);
+// The companions onto a level just started: made afresh on it when the rules carried the players,
+// sent away on a new game.
+void mates_follow(Game& g, bool same_rules);
 
 }  // namespace detail::q2_game
 

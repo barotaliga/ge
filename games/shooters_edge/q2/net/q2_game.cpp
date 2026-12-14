@@ -106,7 +106,9 @@ void frame(void* g) {
   if (game.relay.spawned) return;  // no game while it relays
   std::vector<sh::Packet> moves;
   bot_moves(game, moves);
+  take_host_moves(game, moves);
   game.rules.frame(moves.data(), static_cast<int>(moves.size()));
+  host_tap(game.host, *game.rules);
   change_level(game);
 }
 
@@ -184,6 +186,11 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
     game.cfg.web_pin = game.web.pin;
   }
   if (!q2_net_start(*game.net, game.rules, port, game.cfg, error)) return false;
+  if (game.host != nullptr) {  // the window's player: slot 0, a seat with no connection
+    game.net->local_seat = 0;
+    game.net->local_tap = host_tap;
+    game.net->local_ctx = game.host;
+  }
   for (std::string& line : game.said) game.net->log.push_back(std::move(line));
   game.said.clear();
   gs::ban_file_read(game.net->bans, game.cfg.ban_file, game.cfg.unix_time(),
@@ -250,6 +257,7 @@ void net_frame(void* g, int64_t now_us) {
   }
   game.net->local_moves.clear();
   bot_moves(game, game.net->local_moves);
+  take_host_moves(game, game.net->local_moves);
   q2_net_frame(*game.net, now_us);
   gs::web_files_frame(game.web, game.now_s);
   if (!game.relay.conns.empty()) q2_relay_frame(game.relay, now_us);

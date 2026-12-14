@@ -287,6 +287,7 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
   packets.insert(packets.end(), s.local_moves.begin(), s.local_moves.end());  // the bots'
   s.local_moves.clear();
   s.rules->frame(packets.data(), static_cast<int>(packets.size()));
+  if (s.local_tap != nullptr) s.local_tap(s.local_ctx, **s.rules);
   if (s.game != nullptr)  // a seat watches as the rules say: a switch mid-match lands here
     for (int i = 0; i < sh::kMaxClients; i++)
       if (s.clients[i].stage == Q2Slot::active)
