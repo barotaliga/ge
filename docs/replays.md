@@ -783,6 +783,41 @@ Edge this is the native multi-view demo stream; Quake's demo formats are read an
 written by that game (M18h). A test: every spectator's digest equals the player's at the same
 step, through every preset of the simulated network.
 
+## Filming a recording (M106h4e)
+
+Any game's recording becomes a video with its sound, or an animated GIF, by one run in
+`engine/replay` (`film_clock.hpp`, `film_run.hpp`). The game hands it calls, never its world: read
+the next recorded frame (and say whether a level started or the recording ended), load a level,
+draw one picture at the size asked, keep the level's lasting sounds going, and start a frame's
+sounds and voices on the engine's synth. Its camera choice runs before each read and its highlights
+are asked for when the clip is a highlight's.
+
+- **The ask** (`FilmOptions`): the file (its ending picks .mp4, .webm, .mkv or .gif; none keeps the
+  bytes in memory), the container and codec, the size (1280 by 720) and rate (30), the clip (a
+  start and a length, or a highlight's number from 1), a GIF and its width (480), and the looks
+  (sound, drawing between frames, the curve). An odd or empty size, no rate or a GIF under 16
+  pixels wide is refused before anything is read, naming what was asked.
+- **The timeline** (`FilmTimeline`): the recording's own time as video time. It only grows; each
+  frame read adds its own step, a quarter second at most, and nothing at a level's first frame, so
+  a stall or a new level costs the film at most a quarter second.
+- **The pictures**: picture `k` is at the clip's start plus `k` over the rate. Frames are read
+  until the timeline reaches it; the end of the recording stops the film without it, and the
+  clip's length stops it at the first picture past. The game draws it with the lead the timeline
+  holds over it (`FilmPicture::lead_s`), to take off every clock the drawing reads.
+- **The sound**: for a video with sound, each frame read keeps the lasting sounds going, then, from
+  the clip's start on, the synth renders up to the frame's sample (`film_sample`) and the frame's
+  sounds start there, so sound and picture agree within a frame however slowly the film runs. The
+  level's sounds play under the voices (0.5 and 1.5 by default).
+- **A highlight's clip**: one frame is read with nothing heard, the game's highlights are asked
+  for, and the clip becomes that highlight's window; a number past the list is refused, saying how
+  many there are and whose.
+- **A GIF**: no sound; each picture shrunk to the GIF's width and kept, then encoded at a delay of
+  at least two hundredths a picture. A clip with no pictures is refused with the recording's length.
+- **The report** (`FilmReport`): pictures, seconds, levels, frames read, the sounds started and
+  missing, the voices, the bytes, the container and codec, and the clip's start, end and words.
+
+Each game's demo video moves onto it next.
+
 ## Discord (M23g)
 
 Discord shows what a friend is playing (Rich Presence) and lets them ask to join or watch. The
