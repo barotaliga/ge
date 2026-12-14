@@ -360,6 +360,7 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   rg::Settings settings;
   settings.gravity = {0, -world.gravity_m, 0};
   Ragdoll b;
+  b.shape = s.shape;
   b.body = rg::make_body(*s.shape, fit, s.velocity, settings);
   for (int32_t i = 0; i < b.body.points; i++)
     b.body.radius[size_t(i)] = std::max(b.body.radius[size_t(i)], kMinRadiusM);
@@ -878,7 +879,9 @@ bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in
   }
   if (found == r.bodies.end()) {
     if (in.step < 1 || in.step > 2) return false;  // seen first well into its death
-    if (r.bodies.size() >= kRagdollBodies) return false;
+    const auto whole =
+        std::count_if(r.bodies.begin(), r.bodies.end(), [](const Ragdoll& b) { return !b.gore; });
+    if (size_t(whole) >= kRagdollBodies) return false;
     Vec3 velocity{0, 0, 0};
     if (in.has_velocity) {
       velocity = in.velocity;
@@ -902,6 +905,20 @@ bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in
   rg::pose_skin(b.body, b.skin, verts, {});
   normals_of(verts, in.tris, b.normal_sign, normals);
   return true;
+}
+
+void ragdoll_normals(std::span<const Vec3> verts, std::span<const uint32_t> tris, float sign,
+                     std::vector<Vec3>& normals) {
+  normals_of(verts, tris, sign, normals);
+}
+
+void step_gore_points(Ragdolls& r, const RagdollWorld& world, double t) {
+  for (Ragdoll& b : r.bodies) {
+    if (!b.gore || b.mesh != nullptr || b.gore_ran == r.frame) continue;
+    b.gore_ran = r.frame;
+    b.seen = r.frame;
+    if (world.hull != nullptr || world.brushes != nullptr) run_body(b, world, t);
+  }
 }
 
 void note_ragdoll_look(Ragdolls& r, int entity, const gr::MorphDraw& look) {

@@ -14,12 +14,14 @@
 //
 // ge:summary r_gore: a bursting limp body torn from its own model into limp pieces with caps
 // ge:keywords r_gore gore tear slice ragdoll pieces caps cap-model flesh bone tear_ragdoll
-// ge:keywords gore_cap_model write_caps v_ragdoll_gibs
+// ge:keywords gore_cap_model write_caps v_ragdoll_gibs tear_points gore_points gore_cap_layer
 // ge:skill shooter morph
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <span>
+#include <vector>
 
 #include "gpu/device.hpp"
 #include "render/morph.hpp"
@@ -41,6 +43,20 @@ ge::render::MorphModel gore_cap_model();
 // torn (a cut that leaves one piece, no spare frames free), the body left whole.
 bool tear_ragdoll(Ragdolls& r, size_t i, const LimpBlow& hit, double damage, double t);
 
+// tear_ragdoll for a body drawn from its points (LimpPoints: Quake III's figures), its skin's
+// triangles `tris`: as many pieces as the cut makes (kGoreMostPieces at most), none in a model's
+// spare frames; each drawn by the game from `gore_points`, every piece's entity -1.
+bool tear_points(Ragdolls& r, size_t i, std::span<const uint32_t> tris, const LimpBlow& hit,
+                 double damage, double t);
+// A torn body drawn from its points, as it lies now (world m): its skin's vertices and their
+// directions (the folded-away ones in its middle, out of sight), and its caps' triangles, three
+// corners each, each corner's layer `gore_cap_layer(its place in caps)`.
+void gore_points(const Ragdoll& b, std::span<const uint32_t> tris,
+                 std::vector<ge::core::Vec3>& verts, std::vector<ge::core::Vec3>& normals,
+                 std::vector<ge::core::Vec3>& caps);
+// The layer of a cap's corner by its place in a piece's cap triangles: 0 the cut's rim, 1 flesh,
+// 2 bone, 3 marrow.
+uint8_t gore_cap_layer(size_t corner);
 // The caps of `b` posed into its cap slot's frame `flip` of the cap model (its CPU copy and, with a
 // device, the GPU's), about `b.place`.
 void write_caps(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdolls& r,

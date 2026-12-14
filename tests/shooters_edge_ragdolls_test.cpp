@@ -510,3 +510,52 @@ TEST(a_round_on_a_rails_line_is_a_beams_blow_along_it_and_no_other_is) {
   CHECK(!blows[1].beam);  // off its line
   CHECK(!blows[2].beam);  // another moment
 }
+
+TEST(with_r_gore_a_figure_worked_out_each_frame_tears_into_pieces_drawn_from_their_points) {
+  const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
+  const sh::Hull hull = floor.hull();
+  const gr::MorphModel mesh = column_figure();
+  std::vector<ge::core::Vec3> verts;
+  for (size_t i = 0; i + 2 < mesh.positions[0].size(); i += 3)
+    verts.push_back({mesh.positions[0][i], mesh.positions[0][i + 1], mesh.positions[0][i + 2]});
+  cl::Ragdolls r;
+  cl::RagdollWorld world;
+  world.hull = &hull;
+  std::vector<ge::core::Vec3> out, normals, caps;
+  cl::LimpPoints in;
+  in.entity = 0;  // a figure's numbers start at 0: its pieces are no entity's
+  in.key = 1;
+  in.step = 1;
+  in.shape = &ge::ragdoll::biped();
+  in.verts = verts;
+  in.tris = mesh.indices;
+  cl::begin_ragdolls(r, 0);
+  CHECK(cl::ragdoll_points(r, world, in, 0, out, normals));
+  CHECK(r.bodies.size() == 1 && r.bodies[0].shape == &ge::ragdoll::biped());
+  // A rocket at its chest tears it apart: more pieces than a model has spare frames, if it likes.
+  const double chest[3] = {0, 1.2, 0.2};
+  const cl::LimpBlow blast = cl::blast_blow(chest, 0);
+  CHECK(!cl::tear_ragdoll(r, 0, blast, 200, 0));  // no model's frames to draw it in
+  CHECK(cl::tear_points(r, 0, mesh.indices, blast, 200, 0));
+  CHECK(r.bodies.size() >= 2);
+  size_t capped = 0;
+  for (int n = 1; n <= 30; n++) {
+    const double t = n / 60.0;
+    cl::begin_ragdolls(r, t);
+    cl::step_gore_points(r, world, t);
+  }
+  for (const cl::Ragdoll& b : r.bodies) {
+    CHECK(b.gore && b.entity == -1 && b.cap_slot == ~0u);
+    cl::gore_points(b, mesh.indices, out, normals, caps);
+    CHECK(out.size() == verts.size() && normals.size() == verts.size());
+    CHECK(caps.size() % 3 == 0);
+    capped += caps.empty() ? 0 : 1;
+    for (const ge::core::Vec3& p : out) CHECK(p.y > -0.05);  // on the floor, not through it
+  }
+  CHECK(capped >= 2);  // the opening on either side of a tear is closed
+  CHECK(cl::gore_cap_layer(0) == 0 && cl::gore_cap_layer(14) == 3);
+  // Its figure seen again (alive, or another death) never takes a piece over.
+  in.step = 0;
+  CHECK(!cl::ragdoll_points(r, world, in, 0.5, out, normals));
+  CHECK(r.bodies.size() >= 2);
+}
