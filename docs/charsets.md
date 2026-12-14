@@ -179,6 +179,34 @@ by default), the menus
 (M22) can use any of the ten for a game's own look, and Fall Line's HUD readouts can use
 `segment`, `rounded` and `matrix`.
 
+## The letter kit: a classic game's menu words
+
+A classic game writes its menus in its own letters: a 16 x 16 glyph sheet for the small text,
+and a set of letter pictures for the big words. Each game keeps its letters and its spacing
+numbers; the engine gives every game the same walk (`engine/charset/letter_walk.hpp`, the
+numbers alone) and the same boxes (`engine/ui/letter_kit.hpp`, the drawing).
+
+- **The menu canvas** is a fixed screen 320 units wide, placed on the window by an origin and
+  one scale. Everything below is in canvas units.
+- **A glyph sheet** holds byte b at column b mod 16, row b div 16, each cell 8 units square (8 x
+  density texels for an upscaled copy). `SheetWriter::line` writes a line one glyph a box at a
+  fixed advance, all in the first set or all in the second (the same code with its top bit set);
+  `SheetWriter::big` writes a word at twice the size from the second set, for a menu word a game
+  has no letters for. Byte 0 and the space advance but draw nothing.
+- **A letter set** is one picture a character. `lay_out` walks a word by the game's gap rule (one
+  gap between touching letters, another across a space that may depend on the next letter); a
+  framed walk lays the word on a frame from its left end to its right end. A width of 0 means
+  the word cannot be written in that set.
+- **Pieces**: a word is drawn as pieces back to front, a frame built from repeated strips
+  (`add_strip`) and then the letters (`add_letters`), each part of a picture with a shade. The
+  focused look uses the second set when it has the piece wanted, else the first.
+- **Faded sets**: `FadedSets` keeps half-colour and grey copies of a set (each pixel's luma
+  kept, with half or none of its colour; alpha untouched), made again when the set is cut again.
+  A list of games shows the one playing in colour, one that mixes in at half, the rest grey.
+- **Word hooks**: a game may draw a menu row's word in its own letters (`WordHooks`); when it
+  answers that it cannot, the row is written big from the sheet.
+- `charset::first_capital_only` turns "MOUSE SPEED" into "Mouse speed".
+
 ## How they are held
 
 - `tests/charset_charset_test.cpp`: the grid; every design parses; every glyph but the space
