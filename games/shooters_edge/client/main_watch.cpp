@@ -181,7 +181,6 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& view_settings = r.early.view_settings;
   auto& view_from = r.early.view_from;
   auto& told = r.late.told;
-  auto& synth = r.early.synth;
   auto& stride_cvars = r.early.stride_cvars;
   auto& shown = r.late.shown;
   auto& shots = r.shots;

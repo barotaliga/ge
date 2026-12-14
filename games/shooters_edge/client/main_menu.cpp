@@ -180,7 +180,6 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
   auto& px_per_unit = r.px_per_unit;
   auto& queue = r.late.queue;
   auto& remote = r.early.remote;
-  auto& synth = r.early.synth;
   auto& world = r.world;
   auto& end_bench = r.end_bench;
   auto& set_faders = r.set_faders;
