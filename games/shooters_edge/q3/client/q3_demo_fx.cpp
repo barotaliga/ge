@@ -11,6 +11,7 @@
 
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
 
@@ -53,6 +54,25 @@ bool q3_shared_muzzle(int32_t weapon) {
          !q3_hand_fires()[size_t(weapon)].empty();
 }
 
+void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx& fx) {
+  for (const Vec3f& end : gc::q3_pellet_ends(spread.at, spread.to, spread.number)) {
+    // The first living body it meets but its shooter's, else the open: the walls are the shared
+    // effects' to find (Effect::line).
+    float reach = 1;
+    for (const Q3SceneFigure& body : scene.figures) {
+      if (body.client == spread.owner || body.pose.dead) continue;
+      reach =
+          std::min(reach, q3_line_meets_box(spread.at, end, body.origin, kQ3BodyMins, kQ3BodyMaxs));
+    }
+    Effect round;
+    round.kind = reach < 1 ? EffectKind::blood : EffectKind::impact;
+    round.line = true;
+    round.end = spread.at;
+    round.at = ge::shooter::mad(spread.at, reach, end - spread.at);
+    fx.effects.push_back(round);
+  }
+}
+
 void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
   // The players for the warps (a corpse is a body of its own, past the clients' numbers).
   fx.game_figures_on = true;
@@ -92,6 +112,11 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     }
     if (e.kind == Q3EffectKind::flash && e.owner >= 0) {  // a player arrived or left
       fx.game_warps.push_back({e.owner + 1, e.at, 0, e.number != 0});
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
+    if (e.kind == Q3EffectKind::spread) {  // a shotgun's shot: its pellets as their lines
+      q3_pellet_rounds(scene, e, fx);
       newest = std::max(newest, e.born_ms);
       continue;
     }

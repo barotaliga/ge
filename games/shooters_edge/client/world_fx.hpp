@@ -307,8 +307,8 @@ struct FxState {
   // The rounds that drew blood and the explosions of the last kBlowKeepS (ragdolls.hpp): what
   // pushes a body falling limp.
   std::vector<LimpBlow> blows;
-  // A map of brushes' tracer for the limp bodies' limbs (Quake II's family), built for the map it
-  // names on the first frame there.
+  // A map of brushes' tracer for the limp bodies' limbs (Quake II's family) and the rounds sent
+  // as lines (Effect::line), built for the map it names on the first frame there.
   std::shared_ptr<ge::brush::BrushTracer> ragdoll_brushes;
   const ge::brush::Map* ragdoll_map = nullptr;
   // The marks: the map they were made for, its faces as receivers, the pool.
