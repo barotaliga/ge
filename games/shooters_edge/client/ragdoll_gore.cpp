@@ -209,18 +209,24 @@ gr::MorphModel gore_cap_model() {
   return m;
 }
 
-bool tear_ragdoll(Ragdolls& r, size_t i, const LimpBlow& hit, double damage, double t) {
+namespace {
+
+// The body `r.bodies[i]`, its skin's triangles `tris`, torn by `hit`: with `frames` its pieces
+// drawn in its model's spare frames (as many as are free) and capped in the cap model; without,
+// drawn by the game from their points (`gore_points`).
+bool tear_body(Ragdolls& r, size_t i, std::span<const uint32_t> tris, bool frames,
+               const LimpBlow& hit, double damage, double t) {
   if (i >= r.bodies.size()) return false;
   const Ragdoll& b = r.bodies[i];
-  if (b.shape == nullptr || b.mesh == nullptr || b.gore) return false;
+  if (b.shape == nullptr || b.gore || b.skin.verts.empty() || tris.empty()) return false;
   const rg::Shape& shape = *b.shape;
-  std::vector<Vec3> verts(b.mesh->vertex_count());
+  std::vector<Vec3> verts(b.skin.verts.size());
   rg::pose_skin(b.body, b.skin, verts, {});
   std::vector<Vec3> joints(size_t(shape.joints));
   for (int j = 0; j < shape.joints && j < b.body.points; ++j)
     joints[size_t(j)] = b.body.at[size_t(j)];
   const fx::GoreBody body{&shape, joints};
-  const fx::GoreMesh mesh{verts, b.mesh->indices, b.skin.verts};
+  const fx::GoreMesh mesh{verts, tris, b.skin.verts};
   const Vec3 at{hit.at[0], hit.at[1], hit.at[2]};
   fx::GoreCuts cuts;
   std::vector<uint8_t> torn;
@@ -242,34 +248,43 @@ bool tear_ragdoll(Ragdolls& r, size_t i, const LimpBlow& hit, double damage, dou
   }
   cuts.torn = torn;
   // No more pieces than the model has spare frames left for (piece 0 keeps the body's own).
-  const uint32_t taken = r.used.contains(b.model) ? r.used.at(b.model) : 0u;
-  cuts.most = 1;
-  for (uint32_t s = 0; s < kRagdollBodies; ++s)
-    if ((taken & (1u << s)) == 0) ++cuts.most;
+  if (frames) {
+    const uint32_t taken = r.used.contains(b.model) ? r.used.at(b.model) : 0u;
+    cuts.most = 1;
+    for (uint32_t s = 0; s < kRagdollBodies; ++s)
+      if ((taken & (1u << s)) == 0) ++cuts.most;
+  }
   fx::GoreCut cut;
   fx::gore_cut(body, mesh, cuts, r.seed++, cut);
   if (cut.pieces < 2) return false;
-  uint32_t& used = r.used[b.model];
   std::vector<uint32_t> slots;
-  for (uint32_t s = 0; s < kRagdollBodies && int(slots.size()) < cut.pieces - 1; ++s)
-    if ((used & (1u << s)) == 0) slots.push_back(s);
-  if (int(slots.size()) < cut.pieces - 1) return false;  // no spare frames: it bursts as before
+  if (frames) {
+    const uint32_t used = r.used[b.model];
+    for (uint32_t s = 0; s < kRagdollBodies && int(slots.size()) < cut.pieces - 1; ++s)
+      if ((used & (1u << s)) == 0) slots.push_back(s);
+    if (int(slots.size()) < cut.pieces - 1) return false;  // no spare frames: it bursts as before
+  }
 
   std::vector<Ragdoll> pieces;
   pieces.reserve(size_t(cut.pieces));
   for (int p = 0; p < cut.pieces; ++p) pieces.push_back(make_piece(b, cut, p, t));
   for (int p = 0; p < cut.pieces; ++p) {
     Ragdoll& q = pieces[size_t(p)];
-    for (uint32_t s = 0; s < kGoreCapSlots; ++s)
+    // Drawn by the game from its points whatever the entity does: no entity's (a figure's numbers
+    // start at 0).
+    if (!frames) q.entity = -1;
+    for (uint32_t s = 0; frames && s < kGoreCapSlots; ++s)
       if ((r.caps_used & (1u << s)) == 0) {
         q.cap_slot = s;
         r.caps_used |= 1u << s;
         break;
       }
     if (p == 0) continue;
-    q.slot = slots[size_t(p - 1)];
-    used |= 1u << q.slot;
-    q.entity = 0;
+    if (frames) {
+      q.slot = slots[size_t(p - 1)];
+      r.used[b.model] |= 1u << q.slot;
+      q.entity = 0;
+    }
     q.left_t = -1;
     // Torn off: pushed away by the blow at its middle.
     Vec3 mid{0, 0, 0};
@@ -280,6 +295,37 @@ bool tear_ragdoll(Ragdolls& r, size_t i, const LimpBlow& hit, double damage, dou
   r.bodies[i] = std::move(pieces[0]);
   for (int p = 1; p < cut.pieces; ++p) r.bodies.push_back(std::move(pieces[size_t(p)]));
   return true;
+}
+
+}  // namespace
+
+bool tear_ragdoll(Ragdolls& r, size_t i, const LimpBlow& hit, double damage, double t) {
+  if (i >= r.bodies.size() || r.bodies[i].mesh == nullptr) return false;
+  if (r.bodies[i].skin.verts.size() != r.bodies[i].mesh->vertex_count()) return false;
+  return tear_body(r, i, r.bodies[i].mesh->indices, true, hit, damage, t);
+}
+
+bool tear_points(Ragdolls& r, size_t i, std::span<const uint32_t> tris, const LimpBlow& hit,
+                 double damage, double t) {
+  if (i >= r.bodies.size() || r.bodies[i].mesh != nullptr) return false;
+  return tear_body(r, i, tris, false, hit, damage, t);
+}
+
+uint8_t gore_cap_layer(size_t corner) { return kUnitLayers[corner % 15]; }
+
+void gore_points(const Ragdoll& b, std::span<const uint32_t> tris, std::vector<Vec3>& verts,
+                 std::vector<Vec3>& normals, std::vector<Vec3>& caps) {
+  verts.resize(b.skin.verts.size());
+  rg::pose_skin(b.body, b.skin, verts, {});
+  ragdoll_normals(verts, tris, b.normal_sign, normals);
+  thread_local rg::Skin skin;
+  thread_local std::vector<Vec3> at;
+  skin.verts.assign(b.cap_bound.begin(), b.cap_bound.end());
+  at.resize(skin.verts.size());
+  rg::pose_skin(b.body, skin, at, {});
+  caps.clear();
+  const Vec3 none = at.empty() ? Vec3{0, 0, 0} : at[0];
+  for (const uint32_t v : b.cap_tris) caps.push_back(v < at.size() ? at[v] : none);
 }
 
 void write_caps(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r, const Ragdoll& b,

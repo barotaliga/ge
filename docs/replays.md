@@ -706,6 +706,33 @@ its default pattern; the engine reads the pattern, lays out the lines and finds 
   left out, separators turned into underscores, small letters, ends trimmed. `seat_by_text` picks
   the playing seat whose plain name holds the text earliest; on a tie the lower seat wins.
 
+### The viewer's face (M106h4c)
+
+What a person watching a recording drives is the same in every game
+(`engine/replay/viewer_face.hpp`, `viewer_step.hpp`, `viewer_words.hpp`). The game keeps its
+recording format, how it seeks and plays a step, its highlight scan, and the words a player reads.
+
+- **Settings and asks.** The speed, the two skip lengths, when the bar shows, the followed slot,
+  the smoothing, quiet jumps and how often a copy is kept for going back; the paused flag. A key,
+  the bar or a typed word leaves an ask for the next step: a time, a skip, highlight hops, the
+  end, or a share of the length.
+- **Keys.** Space or K pauses; Right/L and Left/J skip; Up and Down step the speed along 0.25, 0.5,
+  1, 2, 4 and 8 (a typed speed steps to the nearest rung); Page Down/N and Page Up/P hop highlights;
+  Home and End go to the start and the last second. Any of them keeps the bar up three seconds.
+- **The bar.** It shows always, never, or for three seconds after the pointer moves or a key
+  (and while paused). On it, a press on the button pauses and the end of a drag seeks; a press
+  held from before the bar showed is not new.
+- **One step** (`plan_step`): a share (once a scan knows the length), the end (two seconds short;
+  not when that is too near), a skip from the seek already asked or the playhead, the hops one at
+  a time, then the seek held half a second inside the recording. The game is told what to say
+  (`StepNote`), whether to stop at an intermission on the way, and whether to print what it passes.
+  A seek an intermission cut short pauses there (`pause_after_seek`).
+- **Words.** `demo_speed`, `demo_track`, `demo_pause`, `demo_seek` and `demo_jump` (a time as
+  seconds, minutes:seconds or hours:minutes:seconds; a sign makes a jump a skip), `demo_jump_end`,
+  `demo_skip`, `demo_next`, `demo_prev` and `demo_highlights`. There are five settings bound to the
+  face. The bar's title, the overlay clock and its place, and the highlight list's lines are
+  helpers beside them.
+
 ## Timedemo (M85)
 
 `timedemo 1` set when a recording starts plays it as fast as frames can be drawn: each drawn frame

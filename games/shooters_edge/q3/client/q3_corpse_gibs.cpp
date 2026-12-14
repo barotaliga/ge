@@ -117,6 +117,43 @@ void hardest_blow(const Q3Scene& scene, const Vec3f& at, fx::CorpseBurst& b) {
 
 }  // namespace
 
+LimpBlow q3_burst_blow(const Q3Scene& scene, const Vec3f& at, double t) {
+  LimpBlow out;
+  out.t = t;
+  out.damage = 0;
+  to_world(at, out.at);
+  out.dir[1] = 1;  // nothing seen: a rail's worth, straight up through its middle
+  for (const Q3SceneEffect& e : scene.effects) {
+    if (!e.fresh) continue;
+    double damage = 0, dir[3] = {0, 1, 0};
+    Vec3f hit = e.at;
+    bool blast = false, beam = false;
+    if (e.kind == Q3EffectKind::burst && e.ball && apart(e.at, at) < kBlastUnits) {
+      damage = fx::blast_damage_at(double(apart(e.at, at)) * kUnitM);
+      blast = true;
+    } else if (e.kind == Q3EffectKind::burst && apart(e.at, at) < kNearUnits) {
+      damage = weapon_damage(e.weapon);
+      way_of(e.at, at, dir);
+    } else if (e.kind == Q3EffectKind::rail && apart(nearest_on(e.at, e.to, at), at) < kNearUnits) {
+      damage = kRailDamage;
+      way_of(e.at, e.to, dir);
+      hit = nearest_on(e.at, e.to, at);
+      beam = true;  // the slug slices the body along its line (r_gore)
+    } else if (e.kind == Q3EffectKind::blood && apart(e.at, at) < kNearUnits) {
+      damage = weapon_damage(e.weapon);
+      if (e.from_muzzle) way_of(e.to, e.at, dir);
+    }
+    if (damage <= out.damage) continue;
+    out.damage = damage;
+    out.blast = blast;
+    out.beam = beam;
+    to_world(hit, out.at);
+    for (int k = 0; k < 3; ++k) out.dir[k] = blast ? 0 : dir[k];
+  }
+  if (out.damage <= 0) out.damage = kRailDamage;
+  return out;
+}
+
 std::vector<Q3Gib> q3_corpse_gibs(const Q3Scene& scene, const Q3SceneEffect& burst, int32_t now_ms,
                                   uint32_t seed) {
   // The body lying where it burst, along a way the seed picks, its head at the far end, a little

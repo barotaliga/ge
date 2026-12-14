@@ -82,7 +82,8 @@ struct Arm {
 bool closed(const Arm& arm, const fx::GorePiece& p) {
   std::map<std::tuple<double, double, double>, uint32_t> place;
   const auto id = [&](const V& v) {
-    return place.emplace(std::tuple{v.x, v.y, v.z}, place.size()).first->second;
+    return place.emplace(std::tuple{v.x, v.y, v.z}, static_cast<uint32_t>(place.size()))
+        .first->second;
   };
   std::multiset<std::pair<uint32_t, uint32_t>> dir;
   std::vector<std::array<uint32_t, 3>> tris;

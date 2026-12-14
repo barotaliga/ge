@@ -296,6 +296,12 @@ struct LimpPoints {
   ge::core::Vec3 velocity{0, 0, 0};
 };
 
+// The directions of `verts`' skin over `tris` (unit; `sign` turns the winding outward).
+void ragdoll_normals(std::span<const ge::core::Vec3> verts, std::span<const uint32_t> tris,
+                     float sign, std::vector<ge::core::Vec3>& normals);
+// r_gore: every torn piece drawn from its points (`gore_points`) stepped to `t`, once a frame.
+void step_gore_points(Ragdolls& r, const RagdollWorld& world, double t);
+
 // The figure `in` this frame: falling, its body stepped to `t`, and `verts` and `normals` (world
 // m, `in.verts`' order) set to draw it. False: drawn as the game animates it.
 bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in, double t,
