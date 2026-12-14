@@ -38,7 +38,7 @@ void check_book(std::span<const gc::Ruleset> book) {
   CHECK(book.front().name == "default");
   CHECK(book.front().locks.empty() && book.front().refused.empty());
   for (const gc::Ruleset& r : book.subspan(1)) {
-    for (const char* ours : {"r_enhance", "cr_enabled", "cl_speedjump"}) {
+    for (const char* ours : {"r_enhance", "cr_enabled", "cl_speedjump", "r_teleports_view"}) {
       const gc::RuleLock* l = lock_of(r, ours);
       CHECK(l != nullptr && l->value == "0");
     }
