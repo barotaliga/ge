@@ -363,11 +363,8 @@ std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, con
   };
   // A face's level by 1 / its nearest depth (map units), as the clipped polygon's nearest corner
   // gives it.
-  const auto level_at = [&](double near_zi, uint32_t face) {
-    // The texture's axes' mean length as the map stores them, in the renderers' steps.
-    const double len = face < s.map.surfaces.size() ? s.map.surfaces[face].axes : 1;
-    const double adjust = len < 0.32 ? 4 : len < 0.49 ? 3 : len < 0.99 ? 2 : 1;
-    const double scale = near_zi * scale_px * adjust;
+  const auto level_at = [&](double near_zi, size_t f) {
+    const double scale = near_zi * scale_px * d.soft_step[f];
     return uint32_t(scale >= 1 ? 0 : scale >= 0.4 ? 1 : scale >= 0.2 ? 2 : 3);
   };
   const auto zi_of = [&](double z) { return kUnitM / std::max(z, view.near_m); };
@@ -377,31 +374,45 @@ std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, con
     // The face where it stands now (a door's or a lift's moved), from the eye.
     const uint32_t model = d.soft_model[f];
     const GpuMover* mover = model > 0 ? &d.mover_rows[model] : nullptr;
-    // The view's sides the face may cross (a bit a side): a side it lies wholly inside keeps every
-    // corner, so the clip skips it. A mover's face is clipped by every side.
-    uint32_t crossed = 31;
     if (mover == nullptr && face < seen.size() && seen[face] == 0) {
       set_level(f, 0);  // outside the potentially visible set: never drawn this frame
       continue;
     }
+    // The face's sphere where it stands now (a mover's turned and moved as its corners are).
+    const std::array<double, 4>& ball = d.soft_bounds[f];
+    double c[3] = {ball[0], ball[1], ball[2]};
+    if (mover != nullptr) {
+      turn_by(mover->rotation, c);
+      for (int k = 0; k < 3; ++k) c[k] += mover->offset[k];
+    }
+    for (int k = 0; k < 3; ++k) c[k] -= view.eye[k];
+    // A face wholly outside a side of the view clips to nothing: skip it (its sphere, with a
+    // margin, so a face this test drops is one the clip would have emptied). The view's sides the
+    // face may cross (a bit a side): a side it lies wholly inside keeps every corner, so the clip
+    // skips it.
+    const double margin = ball[3] * 1.001 + 1e-4;
+    bool out = false;
+    uint32_t crossed = 0;
+    for (uint32_t k = 0; k < 5; ++k) {
+      const float* pl = cm.planes[k];
+      const double dist = pl[0] * c[0] + pl[1] * c[1] + pl[2] * c[2] + pl[3];
+      out = out || dist < -margin;
+      if (dist <= margin) crossed |= 1u << k;
+    }
+    if (out) {
+      set_level(f, 0);
+      continue;
+    }
+    // Every corner's depth lies within the sphere's (the view's axis is a unit vector), and the
+    // level only grows with depth: when the sphere's nearest and farthest depths give one level,
+    // every corner and every clipped corner gives it too, so no corner need be looked at.
+    const double zc = c[0] * fwd[0] + c[1] * fwd[1] + c[2] * fwd[2];
+    const uint32_t sure = level_at(zi_of(zc - margin), f);
+    if (sure == level_at(zi_of(zc + margin), f)) {
+      set_level(f, sure);
+      continue;
+    }
     if (mover == nullptr) {
-      // A world face wholly outside a side of the view clips to nothing: skip it (its sphere,
-      // with a margin, so a face this test drops is one the clip would have emptied).
-      const std::array<double, 4>& b = d.soft_bounds[f];
-      const double c[3] = {b[0] - view.eye[0], b[1] - view.eye[1], b[2] - view.eye[2]};
-      const double margin = b[3] * 1.001 + 1e-4;
-      bool out = false;
-      crossed = 0;
-      for (uint32_t k = 0; k < 5; ++k) {
-        const float* pl = cm.planes[k];
-        const double dist = pl[0] * c[0] + pl[1] * c[1] + pl[2] * c[2] + pl[3];
-        out = out || dist < -margin;
-        if (dist <= margin) crossed |= 1u << k;
-      }
-      if (out) {
-        set_level(f, 0);
-        continue;
-      }
       // The nearest corner's depth: the face's level when no side cuts it. A side that does cut
       // it leaves the clipped face's nearest depth between its corners' nearest and farthest,
       // so when both of those give one level, that is the face's level too.
@@ -413,8 +424,8 @@ std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, con
         z_lo = std::min(z_lo, z);
         z_hi = std::max(z_hi, z);
       }
-      const uint32_t near = level_at(zi_of(z_lo), face);
-      if (crossed == 0 || near == level_at(zi_of(z_hi), face)) {
+      const uint32_t near = level_at(zi_of(z_lo), f);
+      if (crossed == 0 || near == level_at(zi_of(z_hi), f)) {
         set_level(f, near);
         continue;
       }
@@ -455,7 +466,7 @@ std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const r::FrameView& view, con
     double near_zi = 0;  // 1 / the nearest depth, in map units
     for (const auto& p : poly)
       near_zi = std::max(near_zi, zi_of(p[0] * fwd[0] + p[1] * fwd[1] + p[2] * fwd[2]));
-    set_level(f, level_at(near_zi, face));
+    set_level(f, level_at(near_zi, f));
   }
   return sent;
 }
