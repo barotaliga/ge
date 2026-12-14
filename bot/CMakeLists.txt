@@ -12,7 +12,12 @@ add_library(bot_q1 STATIC q1/feed.cpp q1/mirror.cpp q1/squad_map.cpp q1/team.cpp
                           q1/team_areas.cpp q1/team_nav.cpp q1/team_view.cpp)
 target_link_libraries(bot_q1 PUBLIC shooters_edge_q1_netclient ge_classic shooters_edge_bots
                                     ge_shooterbots ge_brush ge_lab ge_play)
-target_include_directories(bot_q1 PUBLIC ${PROJECT_SOURCE_DIR})
+# Its headers are spelled "bot/<dir>/<file>.hpp" from the tree's root. The root holds VERSION, which
+# a case-insensitive disk (macOS, Windows) would hand to `#include <version>`, so GCC and Clang get
+# it as a quoted-only path (-iquote: never searched for <...>); MSVC, which has no such path, gets it
+# plainly (its library never includes <version> itself, and nothing here does).
+target_compile_options(bot_q1 PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:-iquote ${PROJECT_SOURCE_DIR}>")
+target_include_directories(bot_q1 PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1)
 
 # `bot_q1_match`: the recorded team game over our own server that the labs and tests play
