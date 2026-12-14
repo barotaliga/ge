@@ -15,6 +15,7 @@
 #include "core/output.hpp"
 #include "input/names.hpp"
 #include "platform/devices_sdl.hpp"
+#include "platform/raw_mouse.hpp"
 
 namespace ge::platform {
 
@@ -84,6 +85,8 @@ class Devices {
   in::DeviceId next_id = 1;
   in::DeviceId keyboard = 0, mouse = 0;
   bool kbm_plugged = false;
+  float pointer_x = 0, pointer_y = 0;  // the last motion's place, for the raw feed's motion
+  uint32_t raw_pumps = 0;              // pumps since the raw feed's handlers were last attached
   std::vector<Plugged> plugged;
   std::deque<VirtualSlot> virtuals;  // a deque: SDL holds pointers to its elements
   uint32_t next_virtual = 1;
@@ -420,6 +423,17 @@ void devices_begin(Devices& d, input::Queue& q) {
   q.plug(t, m);
 }
 
+void devices_raw_begin(Devices& d, bool window_relative) {
+  if (d.raw_pumps++ % 120 == 0) raw_mouse_attach();
+  raw_mouse_feed().begin(window_relative);
+}
+
+void devices_end(Devices& d, input::Queue& q) {
+  float dx = 0, dy = 0;
+  if (!raw_mouse_feed().end(dx, dy) || !d.mouse) return;
+  q.push(in::motion_event(SDL_GetTicksNS(), d.mouse, dx, dy, d.pointer_x, d.pointer_y, true));
+}
+
 bool devices_event(Devices& d, const SDL_Event& e, input::Queue& q) {
   const uint64_t t = e.common.timestamp;
   switch (e.type) {
@@ -437,6 +451,10 @@ bool devices_event(Devices& d, const SDL_Event& e, input::Queue& q) {
       if (!d.mouse || e.motion.which == SDL_TOUCH_MOUSEID || e.motion.which == SDL_PEN_MOUSEID) {
         return false;
       }
+      d.pointer_x = e.motion.x;
+      d.pointer_y = e.motion.y;
+      // This pump's motion is the raw feed's (macOS: the window's deltas are accelerated).
+      if (raw_mouse_feed().active()) return true;
       SDL_Window* w = SDL_GetWindowFromID(e.motion.windowID);
       const bool raw = w && SDL_GetWindowRelativeMouseMode(w);
       q.push(

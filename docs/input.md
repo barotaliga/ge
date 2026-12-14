@@ -112,7 +112,12 @@ A first-person look needs the device's own counts: no pointer acceleration, sub-
 report. The event carries the delta as the device gave it (`aux = 1`: raw), the state sums a
 frame's deltas in doubles, and a `delta` action scales them (a sensitivity in degrees per
 count). The backend asks for relative mode when the game captures the pointer (M19b, SDL3's
-relative mouse mode, which reads raw input on every desktop platform). Because each event is
+relative mouse mode, which reads raw input on Windows and Linux). On macOS the window's
+relative motion carries the system's pointer acceleration whatever the hints say, so there the
+counts come from the GameController framework's mice instead (`platform/raw_mouse.hpp`: each
+mouse's moved handler adds to one feed, and the pump turns a frame's sum into one motion event
+while the window is relative and raw is wanted; until the feed has delivered once, the window's
+motion stays, so the mouse never goes dead). Because each event is
 stamped with its time on the backend's clock, a game that wants mouse input sampled at its own
 rate (a usercmd per server tick) can split the frame's events by time; the log keeps the stamps.
 
