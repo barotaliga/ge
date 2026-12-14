@@ -221,10 +221,12 @@ int replay(const ServerGame& game, const ServerConfig& c) {
   return 0;
 }
 
-// One server, from its command line `args` (the flags and `+commands`) to its end.
-int serve_one(const std::vector<std::string>& args, const ServerGame& game,
-              const console::ManualInfo& manual) {
-  console::Console con(true);
+}  // namespace
+
+namespace main_detail {
+
+int ServerProcess::configure(const std::vector<std::string>& args, const ServerGame& game,
+                             const console::ManualInfo& manual) {
   // THE MANUAL (`--manual`): the program, its game and every flag, its own main's first.
   console::ManualInfo info = manual;
   if (info.program.id.empty())
@@ -262,9 +264,8 @@ int serve_one(const std::vector<std::string>& args, const ServerGame& game,
                     cn.print(server_macro_list(cn, a.size() > 1 ? a[1] : ""));
                   });
   con.set_command_related("macrolist", "draw");
-  ServerConfig c;
   // Each line the terminal prints, `con_prefix` before it (read at every line).
-  con.set_sink([&c](std::string_view line) {
+  con.set_sink([&c = c](std::string_view line) {
     const std::time_t t = std::time(nullptr);
     std::tm now{};
 #if defined(_WIN32)
@@ -274,16 +275,13 @@ int serve_one(const std::vector<std::string>& args, const ServerGame& game,
 #endif
     terminal_print(terminal_prefix(c.console_prefix, LineLevel::normal, now), line);
   });
-  ServerCfg cfg;
-  AdminFeatures admin;
-  Features features;
   if (game.serve == nullptr)
     features.list = admin_features(admin);
   else
     features.list.push_back(admin_log_feature(admin));  // the game's own: its lines, sv_log_file
   std::string error;
   if (!server_configure(con, args, c, cfg, game, error, &features)) {
-    std::fprintf(stderr, "%s: %s\n", game.binary, error.c_str());
+    say(stderr, "%s: %s\n", game.binary, error.c_str());
     return 1;
   }
   if (c.explain) {
@@ -293,7 +291,19 @@ int serve_one(const std::vector<std::string>& args, const ServerGame& game,
         explain(con, cfg, c.explain_prefix).c_str());
     return 0;
   }
-  return c.replay.empty() ? run(game, con, c, cfg, features) : replay(game, c);
+  return -1;
+}
+
+}  // namespace main_detail
+
+namespace {
+
+// One server, from its command line `args` (the flags and `+commands`) to its end.
+int serve_one(const std::vector<std::string>& args, const ServerGame& game,
+              const console::ManualInfo& manual) {
+  const auto p = std::make_unique<ServerProcess>();
+  if (const int code = p->configure(args, game, manual); code >= 0) return code;
+  return p->c.replay.empty() ? run(game, p->con, p->c, p->cfg, p->features) : replay(game, p->c);
 }
 
 // `--ports=27500,27501` (or a range, `27500-27503`, or both) taken out of `args` into `ports`, in

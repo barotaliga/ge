@@ -51,6 +51,7 @@ thread_local gn::PacketLog g_netlog;  // the packet log (net/packet_log.hpp) its
 thread_local const std::string* g_log_prefix = nullptr;
 // What every line a hosted server prints starts with ("[27501] "); "" for a process's only server.
 thread_local std::string g_tag;
+thread_local std::function<void(std::string_view line, bool error)>* g_lines = nullptr;
 
 namespace {
 
@@ -146,6 +147,10 @@ void terminal_print(const std::string& head, std::string_view line) {
 #endif
     console_log_line(g_log, g_log_prefix != nullptr ? *g_log_prefix : "", line, now);
   }
+  if (g_lines != nullptr) {
+    (*g_lines)(head + std::string(line), false);
+    return;
+  }
   if (g_edit == nullptr) {
     std::printf("%s%s%.*s\n", g_tag.c_str(), head.c_str(), static_cast<int>(line.size()),
                 line.data());
@@ -163,6 +168,25 @@ __attribute__((format(printf, 2, 3)))
 void say(FILE* out, const char* format, ...) {
   va_list args;
   va_start(args, format);
+  if (g_lines != nullptr) {  // a hosted run's: each whole line handed to its host
+    va_list copy;
+    va_copy(copy, args);
+    // NOLINTNEXTLINE(clang-analyzer-valist.Uninitialized): va_copy above
+    const int size = std::vsnprintf(nullptr, 0, format, copy);
+    va_end(copy);
+    std::string text(static_cast<size_t>(std::max(size, 0)) + 1, '\0');
+    std::vsnprintf(text.data(), text.size(), format, args);
+    va_end(args);
+    text.pop_back();
+    size_t at = 0;
+    while (at < text.size()) {
+      size_t end = text.find('\n', at);
+      if (end == std::string::npos) end = text.size();
+      (*g_lines)(std::string_view(text).substr(at, end - at), out == stderr);
+      at = end + 1;
+    }
+    return;
+  }
   if (g_tag.empty()) {
     // NOLINTNEXTLINE(clang-analyzer-valist.Uninitialized): va_start above
     std::vfprintf(out, format, args);
