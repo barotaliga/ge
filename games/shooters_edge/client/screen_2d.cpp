@@ -8,6 +8,7 @@
 #include "shooters_edge/client/screen_2d.hpp"
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 #include "shooters_edge/client/demo_playback.hpp"
@@ -117,6 +118,21 @@ int screen_scale(int width, int height, int setting) {
   return side >= (wide ? 2160 : 3840) ? 4 : side >= (wide ? 720 : 1280) ? 2 : 1;
 }
 
+void draw_classic_centre(ge::ui::DrawList& dl, const shooters_edge::hud::Hud& hud,
+                         const ge::console::ConsoleView& view,
+                         const ge::classic::ClassicConsole& look, const Screen2D& s, double now) {
+  if (!hud.console_centre || hud.centre.empty() || now >= hud.centre_until || s.draw2d == 0) return;
+  std::string cut;  // 40 letters a line, as the classic games kept them
+  for (size_t at = 0; at <= hud.centre.size();) {
+    size_t end = hud.centre.find('\n', at);
+    if (end == std::string::npos) end = hud.centre.size();
+    cut.append(hud.centre, at, std::min<size_t>(end - at, 40));
+    if (end < hud.centre.size()) cut += '\n';
+    at = end + 1;
+  }
+  ge::classic::draw_game_centre(dl, view, look, cut);
+}
+
 const ge::hud::CrosshairSettings* shown_crosshair(shooters_edge::hud::Hud& hud) {
   const int cross = hud.layout.find("crosshair");
   return cross >= 0 && hud.layout[static_cast<size_t>(cross)].place.show ? &hud.crosshair : nullptr;
@@ -128,7 +144,12 @@ float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
                      const Screen2D& s, ScreenGraph& graph, double now, int width, int height) {
   shooters_edge::hud::fill_hud(hud, status, art);
   const ge::hud::Frame f = hud.layout.frame(width, height, shooters_edge::hud::hud_style());
+  const size_t under = dl.size();
   const float inset = hud_inset(draw_hud_2d(dl, hud.layout, f, look, s), height);
+  // Quake's cl_sbar_fill: the tiles beside the bars, sized by where they were drawn, put under the
+  // HUD (scr_draw2d 1 and 0 draw no bar, so none).
+  const size_t fill = dl.size();
+  if (shooters_edge::hud::draw_bar_fill(dl, hud, art, width, height)) dl.sink(fill, under);
   draw_screen_graph(dl, graph, &s, now, width, height, screen_scale(width, height));
   return inset;
 }

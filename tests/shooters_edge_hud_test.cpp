@@ -202,6 +202,35 @@ TEST(hud_sbar_half_draws_the_panels_see_through_and_lifts_nothing) {
   CHECK(content(hud, "sbar").color.a == 1.0f);
 }
 
+// cl_sbar_fill: the strips beside a centred status bar tiled with the game's backtile, on in the
+// classic picture by default (1), always at 2, never at 0; nothing without the picture or the bar.
+TEST(sbar_fill_tiles_beside_the_bar_in_the_classic_picture) {
+  se::Hud hud = classic_hud();
+  ge::console::Console con;
+  se::add_cvars(con, hud);
+  con.execute("hud_style classic");
+  se::HudArt a = se::free_art();
+  a.finish();
+  se::fill_hud(hud, armed(), a);
+  draw(hud, 1280, 720);
+  const auto fills = [&] {
+    ui::DrawList dl;
+    dl.begin(1280, 720);
+    return se::draw_bar_fill(dl, hud, a, 1280, 720);
+  };
+  hud.sbar_fill = 2;
+  CHECK(!fills());  // no backtile picture: nothing to tile
+  a.backtile = ui::make_image(64, 64, {0.3f, 0.3f, 0.3f, 1});
+  CHECK(fills());
+  hud.sbar_fill = 1;
+  hud.classic_picture = false;
+  CHECK(!fills());
+  hud.classic_picture = true;
+  CHECK(fills());
+  hud.sbar_fill = 0;
+  CHECK(!fills());
+}
+
 // The frag feed: off until asked for, so a death's line stays in the notify feed; on, the line is
 // read into killer, weapon picture and victim and the caller is told to keep it out of the notify.
 TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {

@@ -2,7 +2,7 @@
 //
 // ge:summary Builds the console's draw list: panel, background, lines, input, hint, list, notify
 // ge:keywords ui console draw drop-down panel notify suggestion hint cursor con_clock clock
-// ge:keywords con_scale foot download-bar remote-prompt wrap line-wrap long-line
+// ge:keywords con_scale foot download-bar remote-prompt wrap line-wrap long-line centre-print
 // ge:skill ui console
 // ge:test tests/ui_console_test.cpp
 #include "ui/console.hpp"
@@ -234,6 +234,32 @@ void select_with_pointer(con::ConsoleView& view, const ConsoleStyle& style, int 
     }
   }
   held = down;
+}
+
+void draw_console_centre(DrawList& list, const con::ConsoleView& view, const ConsoleStyle& style,
+                         std::string_view text, float top_share) {
+  if (text.empty()) return;
+  const Font* named = style.font ? nullptr : charset_font(view.font());
+  const Font& font = style.font ? *style.font : named ? *named : ui_font(Weight::medium);
+  const auto w = static_cast<float>(list.width());
+  const auto h = static_cast<float>(list.height());
+  // The notify lines' size and rows (draw_console below), so both read alike.
+  const float s = h / 720.0f * static_cast<float>(view.text_scale());
+  const float size = style.text_px * s;
+  const VMetrics m = font.metrics(size);
+  const float row = style.row_px * s * std::max(1.0f, (m.ascent + m.descent) / size);
+  float y = std::round(h * top_share);
+  const Color ink = style.kinds[static_cast<size_t>(con::LineKind::output)];
+  for (size_t from = 0; from <= text.size();) {
+    size_t end = text.find('\n', from);
+    if (end == std::string_view::npos) end = text.size();
+    const std::string_view line = text.substr(from, end - from);
+    // Whole pixels, so a pixel charset's cells land on the target's grid and stay sharp.
+    const float x = std::round((w - shown_advance(font, size, line)) * 0.5f);
+    coloured_text(list, font, size, x, std::round(y + (row + m.ascent) * 0.5f - 1 * s), line, ink);
+    y += row;
+    from = end + 1;
+  }
 }
 
 void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleStyle& style,
