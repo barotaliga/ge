@@ -1,6 +1,6 @@
 // The GPU vendor's low-latency mode (engine/gpu/vendor_latency.hpp) on the test adapter.
 //
-// ge:summary Tests the vendor's low-latency mode: open on an AMD D3D12 device,
+// ge:summary Tests the vendor's low-latency mode: open on an AMD or NVIDIA D3D12 device,
 // ge:summary refused with a reason elsewhere
 // ge:keywords test anti-lag anti-lag-2 vendor-latency low-latency
 // ge:skill gpu testing
@@ -20,9 +20,10 @@ TEST(the_vendor_mode_opens_on_its_driver_or_says_why_not) {
   vendor.before_input(true);  // not open: nothing
   std::string why;
   const bool open = vendor.open(*d, &why);
-  if (open) {  // an AMD GPU on Direct3D 12
+  if (open) {  // an AMD or NVIDIA GPU on Direct3D 12
     CHECK(vendor.opened());
-    CHECK(std::string(vendor.name()) == "anti-lag 2");
+    const std::string name = vendor.name();
+    CHECK(name == "anti-lag 2" || name == "reflex");
     for (int i = 0; i < 3; i++) vendor.before_input(true);
     vendor.before_input(false);
     vendor.close();
