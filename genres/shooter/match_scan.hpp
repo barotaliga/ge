@@ -84,9 +84,10 @@ struct MatchKill {
   double t = 0;     // the death, s
   int killer = -1;  // the killer's slot (-1: the world's or his own)
   int victim = 0;
-  int32_t killer_active = 0;  // his weapon in hand at the death (the game's number)
-  float distance = 0;         // killer to victim, units
-  float rocket_flight = 0;    // the rocket's flight, units (0: none matched)
+  int32_t killer_active = 0;     // his weapon in hand at the death (the game's number)
+  Launch launch = Launch::none;  // what it throws (none: no killer, or no launcher in hand)
+  float distance = 0;            // killer to victim, units
+  float rocket_flight = 0;       // the rocket's flight, units (0: none matched)
   Vec3f killer_at, victim_at;
   bool shot = false;  // a missile or grenade was matched to the kill
   Vec3f shot_from, shot_to;

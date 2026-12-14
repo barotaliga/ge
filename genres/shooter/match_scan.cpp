@@ -184,6 +184,7 @@ void MatchScan::finish() {
       k.distance = dist(k.killer_at, dd.victim_at);
       k.telefrag = k.distance <= kTelefragReach && dd.t - dd.jumped[ks] <= kTelefragS;
       const Launch launch = dd.launches[ks];
+      k.launch = launch;
       const bool rl = launch == Launch::rocket;
       if (launch != Launch::none) {
         float nearest = kRocketReach;
