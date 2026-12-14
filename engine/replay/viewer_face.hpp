@@ -1,7 +1,7 @@
 // THE VIEWER'S FACE: what a person watching a recording drives, the same in every game. The
 // settings and the paused flag, the asks a key, the bar or a typed word leave for the next step,
-// the keyboard's part, and pressing or dragging on the play bar (engine/ui/play_bar.hpp)
-// (docs/replays.md § The viewer's face). The console words that set it are in viewer_words.hpp.
+// what each key does, and a touch or a drag along the play bar (engine/ui/play_bar.hpp;
+// docs/replays.md § The viewer's face). The console words that set it are in viewer_words.hpp.
 //
 // THE GAME'S HALF is its recording: it reads the length a scan found, seeks, plays a step of wall
 // time, says whether the match is at its intermission, scans the highlights, and writes the words a

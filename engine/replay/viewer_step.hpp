@@ -57,7 +57,7 @@ struct StepPlan {
   std::vector<StepLine> lines;
   std::optional<double> seek_s;      // held inside the recording; none: play the step
   bool show_passed{false};           // print the messages the seek passes over
-  bool stop_at_intermission{false};  // the seek stops at an intermission met on the way
+  bool stop_at_intermission{false};  // halt early if the jump crosses a match's end screen
 };
 
 // The asks of `face` turned into one step's plan (the order above); the asks are emptied.

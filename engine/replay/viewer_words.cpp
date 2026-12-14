@@ -1,8 +1,8 @@
-// The viewer's words (viewer_words.hpp): the console words and settings over the face, the
-// highlight list, the bar's title and the overlay clock.
+// The viewer's words (viewer_words.hpp): one table of words walked by one loop, the settings, the
+// marks listed, the bar's title and the overlay clock.
 //
-// ge:summary The viewer's console words and settings, highlight lines, title and clock
-// ge:keywords replay viewer words console highlight-list bar_title overlay_clock
+// ge:summary The viewer's console words as one table, its settings, the marks listed, title, clock
+// ge:keywords replay viewer words console marks-listed bar_title overlay_clock word-table
 // ge:skill replay console
 // ge:test tests/replay_viewer_words_test.cpp
 #include "replay/viewer_words.hpp"
@@ -12,6 +12,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdio>
+#include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -44,36 +45,6 @@ std::string shown(double value) {
   return buf;
 }
 
-void add_speed_and_track(Con& con, ViewerFace& face, const ViewerHooks& hooks) {
-  con.add_command("demo_speed", "demo_speed <x>: Plays the recording at x times its pace.",
-                  [&face](Con& c, const Args& a) {
-                    if (const auto x = number_of(a[1]))
-                      face.settings.speed = std::clamp(*x, 0.0, kTopSpeed);
-                    c.print("Playback speed " + shown(face.settings.speed) + ".");
-                  });
-  con.add_command("demo_track", "demo_track <slot>: Follows the player in that slot.",
-                  [&face, watched = hooks.watched](Con& c, const Args& a) {
-                    if (const auto slot = number_of(a[1])) {
-                      face.settings.watched = static_cast<int>(*slot);
-                      if (watched) watched(face.settings.watched);
-                    }
-                    const int slot = face.settings.watched;
-                    c.print(slot < 0 ? "Following the lowest slot playing."
-                                     : "Following slot " + std::to_string(slot) + ".");
-                  });
-}
-
-void add_pause(Con& con, ViewerFace& face) {
-  con.add_command("demo_pause", "demo_pause [0|1]: Pauses or plays the recording.",
-                  [&face](Con& c, const Args& a) {
-                    const bool before = face.paused;
-                    const auto asked = number_of(a[1]);
-                    face.paused = asked ? *asked != 0 : !face.paused;
-                    if (asked && face.paused == before) return;
-                    c.print(face.paused ? "Paused." : "Playing.");
-                  });
-}
-
 // A jump's time: an optional sign, then a time with at most one colon.
 bool read_jump(ViewerFace& face, std::string_view arg) {
   int sign = 0;
@@ -92,47 +63,88 @@ bool read_jump(ViewerFace& face, std::string_view arg) {
   return true;
 }
 
-void add_seeks(Con& con, ViewerFace& face, const ViewerHooks& hooks) {
-  con.add_command("demo_seek", "demo_seek <time>: Goes to a time, in seconds or minutes:seconds.",
-                  [&face](Con& c, const Args& a) {
-                    if (const auto t = read_clock_text(a[1])) {
-                      face.asks.seek_s = *t;
-                      return;
-                    }
-                    c.print("Write the time as seconds (83) or minutes and seconds (1:23).");
-                  });
-  con.add_command("demo_jump", "demo_jump [+|-]<time>: Goes to a time, or on or back by one.",
-                  [&face, own = hooks.own_jump](Con& c, const Args& a) {
-                    if (own && own(face, a[1])) return;
-                    if (read_jump(face, a[1])) return;
-                    c.print("Usage: demo_jump 1:23, demo_jump +30 or demo_jump -0:10");
-                  });
-  con.add_command("demo_jump_end", "demo_jump_end: Goes to just before the recording's end.",
-                  [&face](Con&, const Args&) { face.asks.finish = true; });
-  con.add_command("demo_skip", "demo_skip <seconds>: Skips on, or back when negative.",
-                  [&face](Con& c, const Args& a) {
-                    if (const auto s = number_of(a[1])) {
-                      face.asks.skip_s += *s;
-                      return;
-                    }
-                    c.print("Usage: demo_skip 30 or demo_skip -10");
-                  });
-  con.add_command("demo_next", "demo_next: Goes to the next highlight.",
-                  [&face](Con&, const Args&) { ++face.asks.hops; });
-  con.add_command("demo_prev", "demo_prev: Goes back to the highlight before.",
-                  [&face](Con&, const Args&) { --face.asks.hops; });
+// Each word's work: what it reads from its argument and what it asks of the face.
+using Act = void (*)(Con&, const Args&, ViewerFace&, const ViewerHooks&);
+
+void act_list(Con& c, const Args& a, ViewerFace&, const ViewerHooks& h) {
+  const bool everyone = a[1] == "all";
+  const std::vector<Highlight> found =
+      h.highlights ? h.highlights(everyone) : std::vector<Highlight>{};
+  for (const std::string& row : marks_listed(found, !everyone, h.name_of)) c.print(row);
 }
 
-void add_list(Con& con, const ViewerHooks& hooks) {
-  con.add_command("demo_highlights", "demo_highlights [all]: Lists the recording's highlights.",
-                  [list = hooks.highlights, names = hooks.name_of](Con& c, const Args& a) {
-                    const bool all = a[1] == "all";
-                    const std::vector<Highlight> found =
-                        list ? list(all) : std::vector<Highlight>{};
-                    for (const std::string& line : highlight_lines(found, !all, names))
-                      c.print(line);
-                  });
+void act_to_time(Con& c, const Args& a, ViewerFace& f, const ViewerHooks& h) {
+  const bool taken = (h.own_jump && h.own_jump(f, a[1])) || read_jump(f, a[1]);
+  if (!taken) c.print("Usage: demo_jump 1:23, demo_jump +30 or demo_jump -0:10");
 }
+
+void act_to_end(Con&, const Args&, ViewerFace& f, const ViewerHooks&) { f.asks.finish = true; }
+
+void act_hop_on(Con&, const Args&, ViewerFace& f, const ViewerHooks&) { f.asks.hops += 1; }
+
+void act_hop_back(Con&, const Args&, ViewerFace& f, const ViewerHooks&) { f.asks.hops -= 1; }
+
+void act_hold(Con& c, const Args& a, ViewerFace& f, const ViewerHooks&) {
+  const std::optional<double> wanted = number_of(a[1]);
+  const bool next = wanted.has_value() ? *wanted != 0 : !f.paused;
+  const bool moved = next != f.paused;
+  f.paused = next;
+  if (moved || !wanted.has_value()) c.print(next ? "Paused." : "Playing.");
+}
+
+void act_place(Con& c, const Args& a, ViewerFace& f, const ViewerHooks&) {
+  const std::optional<double> at = read_clock_text(a[1]);
+  if (at.has_value()) {
+    f.asks.seek_s = *at;
+  } else {
+    c.print("Write the time as seconds (83) or minutes and seconds (1:23).");
+  }
+}
+
+void act_by(Con& c, const Args& a, ViewerFace& f, const ViewerHooks&) {
+  const std::optional<double> by = number_of(a[1]);
+  if (by.has_value()) {
+    f.asks.skip_s += *by;
+  } else {
+    c.print("Usage: demo_skip 30 or demo_skip -10");
+  }
+}
+
+void act_pace(Con& c, const Args& a, ViewerFace& f, const ViewerHooks&) {
+  if (const std::optional<double> pace = number_of(a[1])) {
+    f.settings.speed = std::clamp(*pace, 0.0, kTopSpeed);
+  }
+  c.print("Playback speed " + shown(f.settings.speed) + ".");
+}
+
+void act_follow(Con& c, const Args& a, ViewerFace& f, const ViewerHooks& h) {
+  if (const std::optional<double> pick = number_of(a[1])) {
+    f.settings.watched = static_cast<int>(*pick);
+    if (h.watched) h.watched(f.settings.watched);
+  }
+  c.print(f.settings.watched < 0 ? "Following the lowest slot playing."
+                                 : "Following slot " + std::to_string(f.settings.watched) + ".");
+}
+
+struct Word {
+  std::string_view name;
+  std::string_view help;
+  Act act;
+};
+
+// Every word in name order.
+constexpr std::array<Word, 10> kWords{{
+    {"demo_highlights", "demo_highlights [all]: Lists the recording's highlights.", act_list},
+    {"demo_jump", "demo_jump [+|-]<time>: Goes to a time, or on or back by one.", act_to_time},
+    {"demo_jump_end", "demo_jump_end: Goes to just before the recording's end.", act_to_end},
+    {"demo_next", "demo_next: Goes to the next highlight.", act_hop_on},
+    {"demo_pause", "demo_pause [0|1]: Pauses or plays the recording.", act_hold},
+    {"demo_prev", "demo_prev: Goes back to the highlight before.", act_hop_back},
+    {"demo_seek", "demo_seek <time>: Goes to a time, in seconds or minutes:seconds.", act_place},
+    {"demo_skip", "demo_skip <seconds>: Skips on, or back when negative.", act_by},
+    {"demo_speed", "demo_speed <x>: Plays the recording at x times its pace.", act_pace},
+    {"demo_track", "demo_track <slot>: Follows the player in that slot.", act_follow},
+}};
 
 // The face's settings, in the order `targets_of` lists their fields.
 struct SettingText {
@@ -185,15 +197,17 @@ void add_settings(Con& con, ViewerFace& face) {
 }  // namespace
 
 void add_viewer_words(console::Console& con, ViewerFace& face, const ViewerHooks& hooks) {
-  add_speed_and_track(con, face, hooks);
-  add_pause(con, face);
-  add_seeks(con, face, hooks);
-  add_list(con, hooks);
+  // The hooks are copied once and shared by every word, so the caller's may go.
+  const auto kept = std::make_shared<const ViewerHooks>(hooks);
+  for (const Word& w : kWords) {
+    con.add_command(std::string(w.name), std::string(w.help),
+                    [&face, kept, act = w.act](Con& c, const Args& a) { act(c, a, face, *kept); });
+  }
   add_settings(con, face);
 }
 
-std::vector<std::string> highlight_lines(std::span<const Highlight> list, bool numbered,
-                                         const std::function<std::string(int)>& name_of) {
+std::vector<std::string> marks_listed(std::span<const Highlight> list, bool numbered,
+                                      const std::function<std::string(int)>& name_of) {
   std::vector<std::string> lines;
   if (list.empty()) {
     lines.emplace_back("No highlights found.");

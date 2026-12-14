@@ -85,7 +85,7 @@ TEST(arrows_skip_by_the_settings_and_step_the_speed) {
   CHECK(face.settings.speed == 2);
 }
 
-TEST(page_keys_ask_highlights_and_home_and_end_ask_seeks) {
+TEST(page_keys_list_highlights_home_end_seek) {
   gr::ViewerFace face;
   gr::press_key(face, kPageDown, 100, 0);
   gr::press_key(face, kPageDown, 100, 0);

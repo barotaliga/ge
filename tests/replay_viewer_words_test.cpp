@@ -2,7 +2,7 @@
 // face, the highlight list, the bar's title and the overlay clock and its place.
 //
 // ge:summary Tests: viewer console words, settings, highlight lines, title, clock
-// ge:keywords test replay viewer words console demo_seek demo_jump highlight_lines overlay_clock
+// ge:keywords test replay viewer words console demo_seek demo_jump marks_listed overlay_clock
 // ge:skill replay testing
 // ge:test tests/replay_viewer_words_test.cpp
 #include <string>
@@ -117,7 +117,7 @@ TEST(an_empty_list_says_none_were_found) {
 TEST(the_followed_players_list_is_numbered_from_one) {
   const std::vector<gr::Highlight> list{gr::highlight_at(3, 1, 0, "a"),
                                         gr::highlight_at(9, 1, 0, "b")};
-  const auto lines = gr::highlight_lines(list, true, [](int) { return std::string("me"); });
+  const auto lines = gr::marks_listed(list, true, [](int) { return std::string("me"); });
   CHECK(lines.size() == 2);
   CHECK(lines[1] == "2  0:09  me  b");
 }

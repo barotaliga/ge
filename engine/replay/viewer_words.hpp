@@ -1,19 +1,19 @@
-// THE VIEWER'S WORDS: the console words and settings that drive the viewer's face (viewer_face.hpp)
-// in every game, and the text the face shows: the bar's title, the clock over the picture, and the
-// highlights listed on the console (docs/replays.md § The viewer's face).
+// WHAT A WATCHER TYPES, AND WHAT THE FACE PRINTS (docs/replays.md § The viewer's face). Every game
+// gets the same console vocabulary for watching a recording, kept as one table so a game adds
+// nothing of its own but hooks; the names are the ones players have long typed (`demo_` and a
+// verb). The words only leave asks on the face (viewer_face.hpp), which the next step folds; the
+// settings are bound straight to the face's fields, so the face has to live as long as the console.
 //
-// The words keep the names players already type: demo_speed, demo_track, demo_pause, demo_seek,
-// demo_jump, demo_jump_end, demo_skip, demo_next, demo_prev and demo_highlights. Five settings
-// (the skips, the bar, quiet jumps and the kept copies) write the face's own fields, so the face
-// must outlive the console it is added to. A game hands the hooks:
-// who to tell when the followed slot changes, its own reader for its jump spelling, and its
-// highlight list.
+// The game's part (`ViewerHooks`): being told when the followed seat changes, an optional reader
+// for a jump written its own way, the marks to list, and a seat's shown name.
 //
-// ge:summary The viewer's console words and settings, the bar's title, the overlay clock and
-// ge:summary its place, and highlights listed as console lines
-// ge:keywords replay viewer words console commands settings demo_speed demo_seek demo_jump
-// ge:keywords demo_skip
-// ge:keywords demo_track demo_pause demo_bar title clock highlight-list add_viewer_words
+// Text the face shows comes from here too: the marks as console rows, the bar's heading and the
+// clock drawn over the picture, with where that clock sits.
+//
+// ge:summary What a watcher types to drive a recording, as one table, plus the face's settings and
+// ge:summary its printed text: marks as rows, the bar's heading, the clock over the picture
+// ge:keywords replay viewer console vocabulary word-table settings marks-listed heading clock
+// ge:keywords watcher hooks add_viewer_words
 // ge:skill replay console
 // ge:test tests/replay_viewer_words_test.cpp
 #pragma once
@@ -42,13 +42,12 @@ struct ViewerHooks {
   std::function<std::string(int slot)> name_of;
 };
 
-// The words and settings above, added to `con`, acting on `face`.
+// Every word and setting put on `con`, each acting on `face`.
 void add_viewer_words(console::Console& con, ViewerFace& face, const ViewerHooks& hooks);
 
-// The console's lines for `list`: numbered from 1 when `numbered` (the followed player's list), a
-// line saying none were found when it is empty.
-std::vector<std::string> highlight_lines(std::span<const Highlight> list, bool numbered,
-                                         const std::function<std::string(int)>& name_of);
+// `list` as console rows, counted from 1 when `numbered`; one row saying there are none when empty.
+std::vector<std::string> marks_listed(std::span<const Highlight> list, bool numbered,
+                                      const std::function<std::string(int)>& name_of);
 
 // The bar's title: the map alone for one player's own recording, else the followed name and the
 // map; then the number of highlights.
