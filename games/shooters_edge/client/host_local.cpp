@@ -1,0 +1,84 @@
+// The window's own in-process server, defined (host_local.hpp).
+//
+// ge:summary The window's own in-process server, defined: start, frame, stop
+// ge:keywords local_start local_frame local_stop hosted-run in-window
+// ge:skill net
+#include "shooters_edge/client/host_local.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace shooters_edge::client {
+
+namespace gs = ge::server;
+
+LocalServer& local_server() {
+  static LocalServer one;
+  return one;
+}
+
+bool local_running(const LocalServer& s) { return s.run.running(); }
+
+void local_stop(LocalServer& s) {
+  if (s.run.running()) s.run.close();
+  s.port = 0;
+}
+
+bool local_start(LocalServer& s, const gs::SpawnAsk& ask, const gs::ServerGame& game,
+                 std::string& error) {
+  local_stop(s);
+  gs::SpawnAsk own = ask;
+  // Nothing of a process of its own: no program, no record or commands file, no log of its own
+  // (its lines are the window's), no status lines; its cfg lines run as the command line's last.
+  own.program.clear();
+  own.state.clear();
+  own.logs.clear();
+  const std::string cfg = std::move(own.cfg);
+  own.cfg.clear();
+  std::vector<std::string> args = gs::spawn_argv(own);
+  args.erase(args.begin());  // the program's name
+  // No status lines: the window shows its own.
+  for (std::string& a : args)
+    if (a.starts_with("--status=")) a = "--status=0";
+  for (size_t at = 0; at < cfg.size();) {
+    const size_t end = std::min(cfg.find('\n', at), cfg.size());
+    const std::string line = cfg.substr(at, end - at);
+    at = end + 1;
+    // `set <name> "<value>"`: the same set on the command line.
+    if (!line.starts_with("set ")) continue;
+    const size_t space = line.find(' ', 4);
+    if (space == std::string::npos) continue;
+    std::string value = line.substr(space + 1);
+    if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
+      value = value.substr(1, value.size() - 2);
+    args.insert(args.end(), {"+set", line.substr(4, space - 4), value});
+  }
+  LocalServer* self = &s;
+  const auto lines = [self](std::string_view line, bool is_error) {
+    self->lines.emplace_back(std::string(line), is_error);
+  };
+  if (!s.run.open(args, game, lines, error)) return false;
+  s.port = ask.port;
+  return true;
+}
+
+void local_frame(LocalServer& s, ge::console::Console& con) {
+  if (s.run.running() && !s.run.step(std::chrono::steady_clock::now())) {
+    const int code = s.run.close();
+    s.lines.emplace_back(code == 0 ? "Your game's server has ended."
+                                   : "Your game's server stopped on an error (above).",
+                         code != 0);
+    s.port = 0;
+  }
+  for (const auto& [line, is_error] : s.lines) {
+    std::string_view shown = line;
+    while (!shown.empty() && (shown.back() == '\n' || shown.back() == '\r')) shown.remove_suffix(1);
+    con.print(shown);
+  }
+  s.lines.clear();
+}
+
+}  // namespace shooters_edge::client

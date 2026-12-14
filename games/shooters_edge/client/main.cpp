@@ -120,6 +120,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/home_preset.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/host_local.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/install_ask.hpp"
 #include "shooters_edge/client/install_configs.hpp"
@@ -878,6 +879,10 @@ int run_main(int argc, char** argv) {
                     .remix_wear = {by_ref(remix_wear)},
                     .content_row = {by_ref(content_row)}};
   stages = &stage_run;
+  // The window's own server ends with the window, before what it reads (the game's module) goes.
+  struct LocalEnd {
+    ~LocalEnd() { cl::local_stop(cl::local_server()); }
+  } local_end;
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
     const FrameEnd end = main_frame(stage_run);

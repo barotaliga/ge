@@ -211,7 +211,13 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
   cl::point_at_rules(listen_opt, game_content);  // a mod's module or library, a pack's own rules
   listen_opt.voice = remote.voip;  // cl_voip: the window's match relays its players' voices
   cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
-  cl::add_window_dedicated(console, prefs, &args.basedir, &adapter.game, &args.game);
+  // A game whose matches are its own server's plays them on that server inside the window.
+  cl::add_window_dedicated(
+      console, prefs, &args.basedir, &adapter.game, &args.game,
+      [](std::string_view id) -> const ge::server::ServerGame* {
+        const shooters_edge::net::NetModule* m = shooters_edge::net::net_module(id);
+        return m != nullptr && m->server_game != nullptr ? &m->server_game() : nullptr;
+      });
   // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
                                                                 sp::content_of(*adapter.game))) {

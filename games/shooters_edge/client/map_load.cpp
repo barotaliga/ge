@@ -208,8 +208,8 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
       listen.pending_map.clear();  // nothing playing: the window goes back to its title
     }
     // A game whose matches are its own server's (profiles::GameProfile's `module_rules`): the
-    // map is there, so the game's server is started on it on this machine and joined
-    // (host_dedicated.hpp); the window's own server stays out of it.
+    // map is there, so the game's server is started on it inside the window and joined
+    // (host_local.hpp, through host_dedicated.hpp's word); the window's listen server stays out.
     if (step.map && at.adapter->game->module_rules) {
       con.insert("hostdedicated " + step.map->name + "\n");
       listen.pending_map.clear();
