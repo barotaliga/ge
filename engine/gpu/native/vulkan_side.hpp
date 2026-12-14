@@ -47,12 +47,19 @@ struct SideMeshInputs {
   // Variable rate shading (M105l), a mesh pipeline's only: 1 shades every pixel; 2 or 4 shades
   // once for a 2 by 2 or 4 by 4 block, where the GPU shades at a rate per draw (`caps().vrs_draw`).
   uint32_t shading_rate = 1;
+  // Depth, a mesh pipeline's only: its fragments are tested against a depth the pass keeps (less,
+  // written; cleared to 1, the far plane) and the depth that wins is written out as a second
+  // target, location 1 of the fragment stage (`draw_mesh`'s `depth`, an image of
+  // SideImageUse::depth), so Dawn's frame can take the pass's depth after it.
+  bool depth = false;
 };
 
 // What an image is made for: drawn (and sampled by Dawn, also as sRGB), written by side
 // dispatches (storage usage; its views stay RGBA8, since no GPU stores to sRGB), or an HDR frame
-// (RGBA16F, linear: Dawn draws it, the presenter shows it; read back as raw half floats).
-enum class SideImageUse : uint8_t { draw, compute, hdr };
+// (RGBA16F, linear: Dawn draws it, the presenter shows it; read back as raw half floats), or a
+// pass's depth written out (R32F, 0 near to 1 far; Dawn samples it as R32Float; read back as raw
+// floats).
+enum class SideImageUse : uint8_t { draw, compute, hdr, depth };
 
 // The colour a presenter's swap chain shows: 8-bit sRGB, or scRGB (RGBA16F in extended linear
 // sRGB: 1.0 is SDR white, more is brighter, on an HDR display).
@@ -123,10 +130,11 @@ class VulkanSide {
 
   // Clear the image to `clear_rgba`, draw `groups` mesh workgroups of `pipeline` over it with its
   // `buffers` bound in order and its push constants, and wait. The counts must match the
-  // pipeline's inputs.
+  // pipeline's inputs. A pipeline with depth needs `depth`, a SideImageUse::depth image of the
+  // same size, cleared to 1 and written with the depth of every pixel drawn.
   bool draw_mesh(ImageId image, PipelineId pipeline, uint32_t groups, const float clear_rgba[4],
                  std::string* why, std::span<const BufferId> buffers = {},
-                 std::span<const uint8_t> push = {});
+                 std::span<const uint8_t> push = {}, ImageId depth = 0);
 
   // ASYNC COMPUTE (M105j). Whether dispatches run on a queue of their own, beside the drawing
   // queue (a family that computes and does not draw). Where the GPU has none they run on the

@@ -4,11 +4,12 @@
 // that moves the grid off the target leaves only the clear. Runs where the side device has mesh
 // shaders (lavapipe has them); elsewhere it returns at once. Then the meshlet pass itself
 // (render/meshlet_draw.hpp): a sphere drawn in perspective by the side device's mesh shader and by
-// Dawn's indexed draws gives the same pixels, both keeping the same meshlets.
+// Dawn's indexed draws gives the same pixels, both keeping the same meshlets; with depth both keep
+// the nearest of two spheres, and Dawn takes the side pass's depth (R32F) into its own exactly.
 //
 // ge:summary Tests for meshlets drawn by a mesh shader on the side path, from storage buffers
 // ge:keywords test render meshlets mesh-shaders vulkan_side storage-buffer push-constants
-// ge:keywords meshlet-draw visible_meshlets readback-match
+// ge:keywords meshlet-draw visible_meshlets readback-match side-depth depth-copy
 // ge:skill render gpu testing
 #include <cmath>
 #include <cstdint>
@@ -24,8 +25,10 @@
 #include "gpu_support.hpp"
 #include "gpu_vulkan_side_meshlet_shader.hpp"
 #include "gpu_vulkan_side_shaders.hpp"
+#include "render/frame.hpp"
 #include "render/meshlet_draw.hpp"
 #include "render/meshlets.hpp"
+#include "render/side_depth.hpp"
 
 namespace {
 
@@ -287,5 +290,114 @@ TEST(the_meshlet_pass_culls_the_triangles_that_face_away_on_both_paths) {
   halves(side_px, &side_left, &side_right);
   CHECK(side_right == 0);
   CHECK(side_left + (left / 100) >= left && side_left <= left + (left / 100));
+  CHECK(d->errors.load() == 0);
+}
+
+TEST(the_meshlet_pass_with_depth_keeps_the_nearest_surface_on_both_paths_and_dawn_takes_it) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  // Two spheres, the second nearer the camera and to the right, overlapping the first.
+  constexpr uint32_t kSize = 64;
+  const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  const r::MeshletView view = camera();
+  const float far_centre[3] = {0.0f, 0.0f, 0.0f};
+  const float near_centre[3] = {0.7f, 0.0f, 1.0f};
+  std::vector<float> far_pos, near_pos, both_pos;
+  std::vector<uint32_t> far_idx, near_idx, both_idx;
+  sphere(far_centre, 12, 16, far_pos, far_idx);
+  sphere(near_centre, 12, 16, near_pos, near_idx);
+  both_pos = far_pos;
+  both_pos.insert(both_pos.end(), near_pos.begin(), near_pos.end());
+  both_idx = far_idx;
+  const auto shift = static_cast<uint32_t>(far_pos.size() / 3);
+  for (const uint32_t i : near_idx) both_idx.push_back(i + shift);
+
+  std::string why;
+  const auto dawn_depth = [&](const std::vector<float>& pos, const std::vector<uint32_t>& idx) {
+    const r::Meshlets ms = r::build_meshlets(pos, idx, 32, 24);
+    r::DawnMeshletMesh mesh;
+    CHECK(r::create_dawn_meshlets(*d, ms, pos, wgpu::TextureFormat::RGBA8Unorm, mesh, &why, true));
+    ge::gpu::Target target = ge::gpu::create_target(*d, "test.meshlets.depth", kSize, kSize);
+    const wgpu::Texture depth = r::make_texture(
+        *d, "test.meshlets.depth", kSize, kSize, 1, wgpu::TextureFormat::Depth32Float,
+        wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc);
+    wgpu::CommandEncoder enc = d->device.CreateCommandEncoder();
+    r::draw_dawn_meshlets(*d, mesh, enc, target.view, view, black, depth.CreateView());
+    const wgpu::CommandBuffer cb = enc.Finish();
+    d->queue.Submit(1, &cb);
+    return r::read_red(*d, depth, 0, kSize, kSize, wgpu::TextureFormat::Depth32Float);
+  };
+  const std::vector<float> far_alone = dawn_depth(far_pos, far_idx);
+  const std::vector<float> near_alone = dawn_depth(near_pos, near_idx);
+  const std::vector<float> both = dawn_depth(both_pos, both_idx);
+  CHECK(d->errors.load() == 0);
+  // Where both spheres cover a pixel the nearer one's depth is the one kept, whichever meshlet was
+  // drawn last; the overlap is a real part of the picture.
+  size_t overlap = 0, wrong = 0;
+  for (size_t i = 0; i < both.size(); ++i) {
+    const float want = std::fmin(far_alone[i], near_alone[i]);
+    wrong += both[i] != want;
+    overlap += far_alone[i] < 1.0f && near_alone[i] < 1.0f;
+  }
+  CHECK(overlap > 100);
+  CHECK(wrong == 0);
+
+  // Dawn takes a depth written out as R32F (the side pass's, or here Dawn's own as a stand-in)
+  // into its Depth32Float target, every float the same.
+  const auto copied = [&](const std::vector<float>& r32) {
+    const wgpu::Texture side =
+        r::make_texture(*d, "test.side.depth", kSize, kSize, 1, wgpu::TextureFormat::R32Float,
+                        wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
+    wgpu::TexelCopyTextureInfo dst{};
+    dst.texture = side;
+    wgpu::TexelCopyBufferLayout layout{};
+    layout.bytesPerRow = kSize * 4;
+    layout.rowsPerImage = kSize;
+    const wgpu::Extent3D size{kSize, kSize, 1};
+    d->queue.WriteTexture(&dst, r32.data(), r32.size() * 4, &layout, &size);
+    const wgpu::Texture depth =
+        r::make_texture(*d, "test.frame.depth", kSize, kSize, 1, wgpu::TextureFormat::Depth32Float,
+                        wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc);
+    r::SideDepthCopy copy;
+    r::create_side_depth_copy(*d, copy);
+    wgpu::CommandEncoder enc = d->device.CreateCommandEncoder();
+    r::copy_side_depth(*d, copy, enc, side.CreateView(), depth.CreateView());
+    const wgpu::CommandBuffer cb = enc.Finish();
+    d->queue.Submit(1, &cb);
+    return r::read_red(*d, depth, 0, kSize, kSize, wgpu::TextureFormat::Depth32Float);
+  };
+  CHECK(copied(both) == both);
+  CHECK(d->errors.load() == 0);
+
+  // The side device's pass with depth, where it has mesh shaders: the same nearest depth, written
+  // out as R32F, and the same colour where only the colour was kept.
+  if (d->report.backend != "vulkan") return;
+  auto side = VulkanSide::open(*d, &why);
+  if (!side || !side->caps().mesh_shaders) return;
+  const r::Meshlets ms = r::build_meshlets(both_pos, both_idx, 32, 24);
+  r::SideMeshletMesh mesh;
+  CHECK(r::create_side_meshlets(*side, ms, both_pos, mesh, &why, true));
+  const VulkanSide::ImageId image = side->make_image(kSize, kSize, &why);
+  const VulkanSide::ImageId depth =
+      side->make_image(kSize, kSize, &why, ge::gpu::SideImageUse::depth);
+  CHECK(depth != 0);
+  // A pipeline with depth needs its depth image, and only it takes one.
+  CHECK(!r::draw_side_meshlets(mesh, image, view, black, &why));
+  CHECK(r::draw_side_meshlets(mesh, image, view, black, &why, depth));
+  std::vector<uint8_t> raw;
+  CHECK(side->read_back(depth, &raw, &why));
+  CHECK(raw.size() == both.size() * 4);
+  std::vector<float> side_depth(both.size());
+  if (raw.size() == both.size() * 4) std::memcpy(side_depth.data(), raw.data(), raw.size());
+  size_t covered = 0, apart = 0;
+  for (size_t i = 0; i < both.size(); ++i) {
+    covered += both[i] < 1.0f;
+    // The same rasteriser either way: equal depths, an edge pixel here and there aside.
+    apart += std::fabs(side_depth[i] - both[i]) > 1e-6f;
+  }
+  CHECK(covered > 1000);
+  CHECK(apart <= covered / 100);
+  // And what Dawn takes from it is that depth, exactly.
+  CHECK(copied(side_depth) == side_depth);
   CHECK(d->errors.load() == 0);
 }

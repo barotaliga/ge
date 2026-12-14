@@ -1,5 +1,5 @@
-// The native side path's Vulkan device, its mesh half: the colour pass, mesh-shader pipelines from
-// SPIR-V and their draws into a side image.
+// The native side path's Vulkan device, its mesh half: the colour pass (and the one with depth),
+// mesh-shader pipelines from SPIR-V and their draws into a side image.
 //
 // ge:summary Native Vulkan side device: mesh-shader pipelines and their draws into side images
 // ge:keywords gpu native-side-path vulkan mesh-shaders mesh_pipeline draw_mesh vulkan_side
@@ -46,6 +46,98 @@ bool bind_buffers(VulkanSide::Impl& m, const vk_side::Pipeline& p,
   alloc.pSetLayouts = &p.set_layout;
   if (m.vkAllocateDescriptorSets(m.device, &alloc, set) != VK_SUCCESS) return false;
   m.write_buffers(*set, buffers);
+  return true;
+}
+
+// The pass with depth: the RGBA8 colour, the R32F depth written out (both kept, drawn over in the
+// layout their barriers leave them in) and the D32F depth tested (cleared, never kept).
+bool make_depth_pass(VulkanSide::Impl& m) {
+  if (m.depth_pass != VK_NULL_HANDLE) return true;
+  VkAttachmentDescription a[3]{};
+  for (VkAttachmentDescription& d : a) {
+    d.samples = VK_SAMPLE_COUNT_1_BIT;
+    d.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    d.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    d.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    d.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    d.initialLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    d.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+  }
+  a[0].format = VK_FORMAT_R8G8B8A8_UNORM;
+  a[1].format = vk_side::kDepthOutFormat;
+  a[2].format = vk_side::kDepthFormat;
+  a[2].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+  a[2].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  a[2].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+  const VkAttachmentReference colours[2] = {{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL},
+                                            {1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL}};
+  const VkAttachmentReference depth{2, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
+  VkSubpassDescription sub{};
+  sub.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+  sub.colorAttachmentCount = 2;
+  sub.pColorAttachments = colours;
+  sub.pDepthStencilAttachment = &depth;
+  // The last draw's depth tests finished before this one clears the same depth image.
+  VkSubpassDependency after{};
+  after.srcSubpass = VK_SUBPASS_EXTERNAL;
+  after.dstSubpass = 0;
+  after.srcStageMask =
+      VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+  after.dstStageMask = after.srcStageMask;
+  after.srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+  after.dstAccessMask =
+      VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+  VkRenderPassCreateInfo rp{};
+  rp.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+  rp.attachmentCount = 3;
+  rp.pAttachments = a;
+  rp.subpassCount = 1;
+  rp.pSubpasses = &sub;
+  rp.dependencyCount = 1;
+  rp.pDependencies = &after;
+  return m.vkCreateRenderPass(m.device, &rp, nullptr, &m.depth_pass) == VK_SUCCESS;
+}
+
+// The D32F depth a pass with depth tests against, made again when the draw's size changes.
+bool depth_target(VulkanSide::Impl& m, uint32_t width, uint32_t height) {
+  vk_side::DepthTarget& t = m.depth_target;
+  if (t.view != VK_NULL_HANDLE && t.width == width && t.height == height) return true;
+  if (t.view != VK_NULL_HANDLE) m.vkDestroyImageView(m.device, t.view, nullptr);
+  if (t.image != VK_NULL_HANDLE) m.vkDestroyImage(m.device, t.image, nullptr);
+  if (t.memory != VK_NULL_HANDLE) m.vkFreeMemory(m.device, t.memory, nullptr);
+  t = {};
+  VkImageCreateInfo ic{};
+  ic.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+  ic.imageType = VK_IMAGE_TYPE_2D;
+  ic.format = vk_side::kDepthFormat;
+  ic.extent = {width, height, 1};
+  ic.mipLevels = 1;
+  ic.arrayLayers = 1;
+  ic.samples = VK_SAMPLE_COUNT_1_BIT;
+  ic.tiling = VK_IMAGE_TILING_OPTIMAL;
+  ic.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+  ic.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  if (m.vkCreateImage(m.device, &ic, nullptr, &t.image) != VK_SUCCESS) return false;
+  VkMemoryRequirements req{};
+  m.vkGetImageMemoryRequirements(m.device, t.image, &req);
+  const int type = m.find_memory(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+  VkMemoryAllocateInfo ma{};
+  ma.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+  ma.allocationSize = req.size;
+  ma.memoryTypeIndex = static_cast<uint32_t>(type);
+  VkImageViewCreateInfo vi{};
+  vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+  vi.image = t.image;
+  vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+  vi.format = vk_side::kDepthFormat;
+  vi.subresourceRange = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
+  if (type < 0 || m.vkAllocateMemory(m.device, &ma, nullptr, &t.memory) != VK_SUCCESS ||
+      m.vkBindImageMemory(m.device, t.image, t.memory, 0) != VK_SUCCESS ||
+      m.vkCreateImageView(m.device, &vi, nullptr, &t.view) != VK_SUCCESS) {
+    return false;
+  }
+  t.width = width;
+  t.height = height;
   return true;
 }
 
@@ -139,8 +231,13 @@ VulkanSide::PipelineId VulkanSide::mesh_pipeline(std::span<const uint32_t> mesh,
       return 0;
     }
   }
+  if (inputs.depth && !make_depth_pass(m)) {
+    *why = "The Vulkan side path could not make its pass with depth.";
+    return 0;
+  }
   // The layout: the storage buffers at set 0 and the mesh stage's push constants.
   vk_side::Pipeline made;
+  made.depth = inputs.depth;
   made.buffers = inputs.storage_buffers;
   made.push_bytes = inputs.push_bytes;
   VkDescriptorSetLayoutBinding bindings[kMaxBuffers]{};
@@ -199,13 +296,21 @@ VulkanSide::PipelineId VulkanSide::mesh_pipeline(std::span<const uint32_t> mesh,
   VkPipelineMultisampleStateCreateInfo samples{};
   samples.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
   samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-  VkPipelineColorBlendAttachmentState blend_target{};
-  blend_target.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-                                VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+  VkPipelineColorBlendAttachmentState blend_targets[2]{};
+  for (VkPipelineColorBlendAttachmentState& t : blend_targets) {
+    t.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                       VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+  }
   VkPipelineColorBlendStateCreateInfo blend{};
   blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-  blend.attachmentCount = 1;
-  blend.pAttachments = &blend_target;
+  blend.attachmentCount = inputs.depth ? 2 : 1;
+  blend.pAttachments = blend_targets;
+  // The nearest fragment wins and its depth is kept (the far plane is 1).
+  VkPipelineDepthStencilStateCreateInfo depth{};
+  depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+  depth.depthTestEnable = VK_TRUE;
+  depth.depthWriteEnable = VK_TRUE;
+  depth.depthCompareOp = VK_COMPARE_OP_LESS;
   const VkDynamicState dynamic_states[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
   VkPipelineDynamicStateCreateInfo dynamic{};
   dynamic.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
@@ -219,9 +324,10 @@ VulkanSide::PipelineId VulkanSide::mesh_pipeline(std::span<const uint32_t> mesh,
   info.pRasterizationState = &raster;
   info.pMultisampleState = &samples;
   info.pColorBlendState = &blend;
+  info.pDepthStencilState = inputs.depth ? &depth : nullptr;
   info.pDynamicState = &dynamic;
   info.layout = made.layout;
-  info.renderPass = m.pass;
+  info.renderPass = inputs.depth ? m.depth_pass : m.pass;
   // A coarser rate for every fragment the pipeline shades; the primitive's and the image's rates
   // are kept out (KEEP), so the draw's rate is the one.
   VkPipelineFragmentShadingRateStateCreateInfoKHR rate{};
@@ -247,15 +353,36 @@ VulkanSide::PipelineId VulkanSide::mesh_pipeline(std::span<const uint32_t> mesh,
 
 bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
                            const float clear_rgba[4], std::string* why,
-                           std::span<const BufferId> buffers, std::span<const uint8_t> push) {
+                           std::span<const BufferId> buffers, std::span<const uint8_t> push,
+                           ImageId depth_id) {
   Impl& m = *impl_;
   Image* im = m.get(id);
-  if (im == nullptr || im->handed_over || im->hdr || pipeline == 0 ||
+  if (im == nullptr || im->handed_over || im->hdr || im->depth || pipeline == 0 ||
       pipeline > m.pipelines.size()) {
     *why = "That image or pipeline is not the side path's.";
     return false;
   }
   const vk_side::Pipeline& p = m.pipelines[pipeline - 1];
+  const VkExtent3D e = im->info->create.extent;
+  Image* out = p.depth ? m.get(depth_id) : nullptr;
+  if (p.depth != (depth_id != 0) ||
+      (p.depth && (out == nullptr || out->handed_over || !out->depth ||
+                   out->info->create.extent.width != e.width ||
+                   out->info->create.extent.height != e.height))) {
+    *why =
+        "A mesh pipeline with depth draws with a side depth image of the same size, and only "
+        "such a pipeline does.";
+    return false;
+  }
+  // Dawn's last use of the depth image waited on and the image taken back before the draw.
+  if (out != nullptr && (out->from_dawn || !out->waits.empty()) &&
+      !m.run([](VkCommandBuffer) {}, why, out)) {
+    return false;
+  }
+  if (out != nullptr && !depth_target(m, e.width, e.height)) {
+    *why = "The GPU has no memory for the side pass's depth.";
+    return false;
+  }
   if (buffers.size() != p.buffers || push.size() != p.push_bytes) {
     *why = "The draw's buffers or push constants do not match the mesh pipeline's.";
     return false;
@@ -271,7 +398,6 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
     *why = "The Vulkan side path could not bind the draw's buffers.";
     return false;
   }
-  const VkExtent3D e = im->info->create.extent;
   VkImageViewCreateInfo vi{};
   vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
   vi.image = im->image;
@@ -279,14 +405,21 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
   vi.format = VK_FORMAT_R8G8B8A8_UNORM;
   vi.subresourceRange = kWhole;
   VkImageView view = VK_NULL_HANDLE;
+  VkImageView out_view = VK_NULL_HANDLE;
   VkFramebuffer framebuffer = VK_NULL_HANDLE;
   bool ok = m.vkCreateImageView(m.device, &vi, nullptr, &view) == VK_SUCCESS;
+  if (ok && out != nullptr) {
+    vi.image = out->image;
+    vi.format = vk_side::kDepthOutFormat;
+    ok = m.vkCreateImageView(m.device, &vi, nullptr, &out_view) == VK_SUCCESS;
+  }
   if (ok) {
+    const VkImageView views[3] = {view, out_view, m.depth_target.view};
     VkFramebufferCreateInfo fb{};
     fb.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-    fb.renderPass = m.pass;
-    fb.attachmentCount = 1;
-    fb.pAttachments = &view;
+    fb.renderPass = out != nullptr ? m.depth_pass : m.pass;
+    fb.attachmentCount = out != nullptr ? 3 : 1;
+    fb.pAttachments = views;
     fb.width = e.width;
     fb.height = e.height;
     fb.layers = 1;
@@ -297,19 +430,25 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
   } else {
     ok = m.run(
         [&](VkCommandBuffer cb) {
-          m.barrier(cb, *im, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                    VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT,
-                    VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
-          VkClearValue clear{};
-          std::memcpy(clear.color.float32, clear_rgba, sizeof(clear.color.float32));
+          const auto into_pass = [&](Image& target) {
+            m.barrier(cb, target, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                      VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT,
+                      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+          };
+          into_pass(*im);
+          if (out != nullptr) into_pass(*out);
+          VkClearValue clear[3]{};
+          std::memcpy(clear[0].color.float32, clear_rgba, sizeof(clear[0].color.float32));
+          clear[1].color.float32[0] = 1.0f;  // the far plane where nothing is drawn
+          clear[2].depthStencil.depth = 1.0f;
           VkRenderPassBeginInfo begin{};
           begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-          begin.renderPass = m.pass;
+          begin.renderPass = out != nullptr ? m.depth_pass : m.pass;
           begin.framebuffer = framebuffer;
           begin.renderArea.extent = {e.width, e.height};
-          begin.clearValueCount = 1;
-          begin.pClearValues = &clear;
+          begin.clearValueCount = out != nullptr ? 3 : 1;
+          begin.pClearValues = clear;
           m.vkCmdBeginRenderPass(cb, &begin, VK_SUBPASS_CONTENTS_INLINE);
           m.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, p.pipeline);
           if (set != VK_NULL_HANDLE) {
@@ -328,14 +467,20 @@ bool VulkanSide::draw_mesh(ImageId id, PipelineId pipeline, uint32_t groups,
           m.vkCmdDrawMeshTasksEXT(cb, groups, 1, 1);
           m.vkCmdEndRenderPass(cb);
           // The pass's writes made visible to the copies and the hand-over that follow.
-          m.barrier(cb, *im, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                    VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
-                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+          const auto out_of_pass = [&](Image& target) {
+            m.barrier(cb, target, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
+                      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                      VK_PIPELINE_STAGE_TRANSFER_BIT);
+          };
+          out_of_pass(*im);
+          if (out != nullptr) out_of_pass(*out);
         },
         why, im);
   }
   if (framebuffer != VK_NULL_HANDLE) m.vkDestroyFramebuffer(m.device, framebuffer, nullptr);
   if (view != VK_NULL_HANDLE) m.vkDestroyImageView(m.device, view, nullptr);
+  if (out_view != VK_NULL_HANDLE) m.vkDestroyImageView(m.device, out_view, nullptr);
   return ok;
 }
 
@@ -352,7 +497,7 @@ VulkanSide::BufferId VulkanSide::make_buffer(std::span<const uint8_t>, std::stri
   return 0;
 }
 bool VulkanSide::draw_mesh(ImageId, PipelineId, uint32_t, const float*, std::string*,
-                           std::span<const BufferId>, std::span<const uint8_t>) {
+                           std::span<const BufferId>, std::span<const uint8_t>, ImageId) {
   return false;
 }
 
