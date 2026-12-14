@@ -135,6 +135,35 @@ lines to its file and the others' to the series' (`SaveScope::scopes`).
 other games' own) to `<file>.cfg` and the loaded game's own values to `<file>.<game>.cfg`;
 `exec <file>` and `cfg_load <file>` read both (`console.hpp` `game_file`).
 
+### Switching games (M106h6)
+
+A program that loads several games (Shooter's Edge plays Quake, Quake II and Quake III) keeps
+each loaded game's own settings in a layer on top of its own, takes that layer away when another
+game loads and puts the new game's in its place (`console::GameSwitch`, `game_switch.hpp`). The
+program keeps its layer names, what each game registers and what its settings bind to; the switch
+is the same for any program.
+
+- **The game's layer** is `game:` and the game's id (`layer_for_game`); a layer is a game's
+  exactly when its name starts so (`names_a_game`). Before any game loads there is none.
+- **The game's scope** (Scopes above) is its base folder's name in lower case, or its id when it
+  has none (`scope_for_game`), set before anything of the game registers.
+- **A game loading** (`add_game`): its layer and scope noted; the settings every game of the
+  program shares registered in a lower layer the first time (found missing by one name, then kept
+  across switches); the game's layer opened; the program's values that only some game sets reset
+  (`GameSwitchCalls::reset_program`); every other game's kept state rested; the game module's own
+  registration; and what follows it (`after`). Each name a game registers says how it meets the
+  layers under it (Layers above); nothing is printed to the player.
+- **Kept state**: a module's state that must outlive a switch (a log file and the sink it wraps)
+  is a `KeptGameState` held by game id (`keep`, `kept`); while another game is loaded it is rested,
+  and its own game's registration takes it up again.
+- **The switch** (`switch_to`): the game layer there is dropped, the new game added, and the count
+  of settings and names that moved returned (the ones dropped plus the ones gained).
+- **A config in the series' meanings** (`read_in_series`): the settings whose value is the game's
+  own (its own names, and names it set aside with `own`; a `same` setting's value is the series')
+  are noted, the game's layer dropped, the config read, the game added again, and the noted values
+  set back as local changes. So a shared config is read in the meanings every game shares, and the
+  game's own values from an earlier config come back.
+
 ### A setting's words
 
 Every cvar says what it does in ONE SENTENCE where one will do, two where it needs them and THREE
