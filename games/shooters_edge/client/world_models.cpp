@@ -168,8 +168,9 @@ void add_shadow(WorldModels& m, const Placed& p, const ModelKind& k, const World
   m.morph_draws.push_back(shadow);
 }
 
-// The shown brightness (0..1) a glow disc's added colour is matched over: a lit wall's.
-constexpr double kGlowOverShown = 0.3;
+// The shown brightness (0..1) a glow disc's added colour is matched over: a classic map's dark
+// wall's, where the discs mostly fall.
+constexpr double kGlowOverShown = 0.15;
 
 // gl_flashblend: each of the moment's `lights` a glow disc turned to the eye, added to the picture
 // (shooters_edge/classic/flash_blend.hpp, QuakeWorld's colours), none for the player's own
@@ -196,7 +197,9 @@ void add_glow_discs(WorldModels& m, const gr::FrameView& view,
     s.blend = gr::SpriteBlend::add;
     s.outdoor = 0;
     s.smooth = true;
-    s.glow = 1;
+    // At the classic frame's own white (post.hpp's PostSettings::display: a white face's luminance
+    // times the lightmaps' brightness, 2), not the sprites' 1.
+    s.glow = 2;
     s.scale = float(2 * g.radius_units * br::kUnitM / kGlowDiscPx);
     // The classic renderer added the disc's colour to the colours shown; the frame here adds in
     // linear light, where the same colour over a lit wall would all but vanish. So the disc adds

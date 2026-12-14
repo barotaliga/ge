@@ -353,7 +353,16 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (picture.ce.models) load.cache = cache;
   r->models_memo = std::make_unique<ModelMemo>();
   load.memo = r->models_memo.get();
-  r->models = read_models(files, palette_copy, r->scene.map, load, game);
+  // The classic look under vid_ref gl: the models' skins and the sprites in the palette the
+  // 3D-card renderer uploaded them in, raised to its gamma (the content row's gl_gamma), as the
+  // map's textures are (`box_gamma`). The window reads the world again when vid_ref changes.
+  std::vector<uint8_t> model_palette = palette_copy;
+  if (look::look_of(picture) == look::Look::classic && !picture.software() &&
+      content.gl_gamma > 0 && content.gl_gamma != 1)
+    for (uint8_t& c : model_palette)
+      c = static_cast<uint8_t>(std::clamp(
+          std::floor(std::pow((c + 1) / 256.0, content.gl_gamma) * 255.0 + 0.5), 0.0, 255.0));
+  r->models = read_models(files, model_palette, r->scene.map, load, game);
   r->models_cache = load.cache;
   r->listed = models.names.size();
   return r;

@@ -224,6 +224,9 @@ struct WorldDraw {
   int warm_cubes = -1;  // a warm-up frame's cube budget (warm_world); -1: a frame shown
   wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
   std::span<const ge::viewmodel::HeldModel> weapons;
+  // The held weapons with their skins raised to the 3D-card renderer's gamma (the classic look
+  // under vid_ref gl), `weapons` then pointing here.
+  std::vector<ge::viewmodel::HeldModel> gl_weapons;
   std::string build_error;
 };
 
