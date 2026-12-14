@@ -1,10 +1,10 @@
-// The watched player's record in a multiview demo (demo_status.hpp).
+// QuakeWorld's record of the watched player in a multiview demo (qw_demo_status.hpp).
 //
 // ge:summary The watched player's took, lost and kills record in a multiview demo (demo_status)
 // ge:keywords demo_status_frame demo_status_lines
 // ge:skill shooter replay ui
-// ge:test tests/shooters_edge_demo_info_test.cpp
-#include "shooters_edge/client/demo_status.hpp"
+// ge:test tests/shooters_edge_q1_demo_status_test.cpp
+#include "shooters_edge/q1/client/qw_demo_status.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -207,6 +207,26 @@ std::vector<DemoStatusLine> demo_status_lines(const DemoStatus& m, const Demo& d
   out.push_back({"No. Time      Frags TKS"});
   run_rows(out, p.quad_runs, m.time, true);
   return out;
+}
+
+namespace {
+
+class QwDemoRecord final : public DemoRecord {
+ public:
+  void frame(const Demo& d) override { demo_status_frame(status_, d); }
+  std::vector<DemoStatusLine> lines(const Demo& d, const ge::console::Console& con) const override {
+    return demo_status_lines(status_, d, con);
+  }
+
+ private:
+  DemoStatus status_;
+};
+
+}  // namespace
+
+std::unique_ptr<DemoRecord> qw_demo_record(const Demo& d) {
+  if (d.state.format != DemoFormat::multiview) return nullptr;
+  return std::make_unique<QwDemoRecord>();
 }
 
 }  // namespace shooters_edge::client

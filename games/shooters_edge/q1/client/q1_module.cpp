@@ -14,6 +14,7 @@
 #include "shooters_edge/q1/client/q1_demo.hpp"
 #include "shooters_edge/q1/client/q1_demo_dzip.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/q1/client/qw_demo_status.hpp"
 
 namespace shooters_edge::client {
 
@@ -27,6 +28,7 @@ const ClientModule q1_client_module{
         "client recording (a time and a record type 0..2) or a multiview recording (a "
         "milliseconds byte, a record type and the server data)",
     .archive = &q1_dzip_archive,
+    .demo_record = &qw_demo_record,
     .adapter = &qw_adapter,
     .add_cvars = &add_q1_cvars,
     .convert_stream = &q1_convert_stream,
