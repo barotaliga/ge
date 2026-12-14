@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "brush/app/grid_light.hpp"
 #include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "detail/vec.hpp"
@@ -28,8 +29,10 @@
 #include "ragdoll/shapes.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/app/look.hpp"
+#include "shooters_edge/client/ragdoll_gore.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/q3/client/q3_corpse_gibs.hpp"
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_marks.hpp"
@@ -71,6 +74,8 @@ constexpr size_t kMarkCount = 9;
 // Wounds on a figure (q3_wounds.hpp): a hit pinned to skin this near where the blood was struck,
 // the most kept, and the hole and the stain round it (units).
 constexpr float kWoundReach = 16, kWoundHole = 1.6f, kWoundStain = 4.5f, kWoundLift = 0.35f;
+// r_gore: the torn pieces drawn at once (q3_things_gore.cpp); more are left undrawn.
+constexpr uint32_t kGorePieceRoom = 16;
 constexpr size_t kMostWounds = 64;  // the lost connection, talking, six awards, a friend
 constexpr float kFlagBehind = 16,
                 kFlagLift = 16;     // a carried flag from its carrier's origin, units
@@ -199,6 +204,11 @@ class Q3Things final : public WorldThings {
   void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
                    uint8_t shown, uint8_t tint = 0);
   void add_wounds(const Q3Scene& scene);
+  // r_gore (client/ragdoll_gore.hpp, q3_things_gore.cpp): the bodies the game burst this frame torn
+  // from their own figures, then every torn piece drawn with its caps.
+  void begin_gore(const ThingsFrame& f, const Q3Scene& scene);
+  void note_alive(const Q3SceneFigure& fig, const Figure& look, const gc::Q3FigurePose& pose);
+  void add_gore(const ThingsFrame& f);
   // The scene with the player's own shots drawn from the gun he moved (r_viewmodel_x/y/z,
   // client/own_shots.hpp): his missiles fading onto their paths, his rails' starts moved; `scene`
   // itself when his gun is where the game holds it.
@@ -267,6 +277,22 @@ class Q3Things final : public WorldThings {
   std::vector<float> limp_points_, limp_positions_, limp_directions_;
   std::vector<uint32_t> limp_tris_;
   std::vector<ge::core::Vec3> limp_in_, limp_out_, limp_normals_;
+
+  // r_gore under v_ragdoll_gibs in the modern look: a body the game bursts is torn from its own
+  // figure. Each figure as last drawn standing (a gib kill tears it from that pose), each look's
+  // triangles (by its row of `figures_`), the flesh the caps show, and a piece's cap corners.
+  struct Alive {
+    uint32_t key = 0;  // its row of `figures_`
+    gc::Q3FigurePose pose;
+    Vec3f origin{};
+    std::array<float, 3> velocity{};
+    int32_t seen_ms = 0;
+  };
+  std::unordered_map<int32_t, Alive> alive_;  // by entity
+  std::unordered_map<uint32_t, std::vector<uint32_t>> gore_tris_;
+  bool gore_on_ = false;
+  int32_t gore_flesh_ = -1;
+  std::vector<ge::core::Vec3> gore_caps_;
 };
 
 }  // namespace detail::q3_things

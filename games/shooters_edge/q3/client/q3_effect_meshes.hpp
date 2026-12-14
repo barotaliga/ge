@@ -171,6 +171,9 @@ class Q3EffectMeshes {
   void begin(const Q3Scene& scene);
   void muzzle(int32_t client, const std::array<float, 3>& at);
   void stands(const ge::shooter::Vec3f& origin, float yaw);
+  // r_gore: a body the game burst at `at` this frame was torn from its own figure by the things'
+  // drawer (client/ragdoll_gore.hpp): its burst throws its blood and none of the game's pieces.
+  void torn(const ge::shooter::Vec3f& at) { torn_.push_back(at); }
   // A figure (by its entity) running or running backwards under haste, standing at `origin`: a
   // puff at its feet every tenth of a second, widening and thinning over half a second.
   void hurries(int32_t entity, const ge::shooter::Vec3f& origin);
@@ -250,6 +253,7 @@ class Q3EffectMeshes {
   const ge::brush::Map* traced_ = nullptr;
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
+  std::vector<ge::shooter::Vec3f> torn_;  // this frame's bursts torn from their figures (`torn`)
   bool corpse_gibs_ = false;  // v_ragdoll_gibs in the modern look: bursts thrown by the blow
   double gib_blood_ = 0;  // r_blood_gibs as the frame has it (0: the classic picture, r_blood off)
   struct GibFlight {
