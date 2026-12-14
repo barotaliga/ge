@@ -42,6 +42,11 @@ struct NativeCaps {
   // The platform's own upscalers ("metalfx": MetalFX's spatial and temporal scalers;
   // "metalfx-spatial": the spatial one alone); empty: none (M105f).
   std::string upscaler;
+  // The vendors' upscalers opened on the Vulkan side device (gpu/native/vendor_upscaler.hpp:
+  // "dlss"; space-separated; empty: none ran), and why each other one linked did not
+  // ("dlss: <reason>"; "; " between).
+  std::string vendor_upscalers;
+  std::string vendor_why;
 };
 
 // Open the native API beside Dawn and read the adapter that has `vendor_id` and `device_id` (Dawn's

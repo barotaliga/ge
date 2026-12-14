@@ -1,6 +1,6 @@
 // LAB `se-pov`: EVERY PLAYER'S OWN CLIENT RECORDING, WRITTEN BY THE SERVER (sv_demo_pov,
 // q1/net/qw_pov_record.hpp), HELD TO THE ONE HIS OWN CLIENT KEPT. A match of bots, each a
-// QuakeWorld client of our server over the simulated network (q1/net/qw_team.hpp), every client
+// QuakeWorld client of our server over the simulated network (bot/q1/match.hpp), every client
 // recording its own game from before it connects while the server writes one file a player. With
 // `--basedir` the match is on a map of a game folder (dm2 by default); without it, on the fixture
 // halls (the smoke run).
@@ -29,6 +29,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -39,7 +40,6 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
 
 namespace {
 

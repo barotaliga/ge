@@ -7,12 +7,14 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
+#include "prof/zones.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -154,6 +156,33 @@ void own_pictures(std::vector<gr::MorphModel>& morphs, uint32_t first,
     if (pictures[s].width > 0) stand_in_skin(morphs[first + s].skin, pictures[s]);
 }
 
+// The file `path` opened, or the copy `memo` kept from an earlier read (null memo: opened here
+// into `scratch`); null when the files do not hold it or it does not read.
+const OpenedModel* open_kept(const GameAdapter& game, const SearchPath& files,
+                             const std::string& path, ModelMemo* memo, OpenedModel& scratch,
+                             std::string& error) {
+  if (memo != nullptr)
+    if (const auto it = memo->opened.find(path); it != memo->opened.end()) return it->second.get();
+  if (!game.open_model(game, files, path, scratch, error)) return nullptr;
+  if (memo == nullptr) return &scratch;
+  auto shared = std::make_shared<const OpenedModel>(std::move(scratch));
+  const OpenedModel* kept = shared.get();
+  memo->opened.emplace(path, std::move(shared));
+  return kept;
+}
+
+// Skin `skin` of the file `name` made a morph model, or the one `memo` kept from an earlier read.
+gr::MorphModel made_morph(ModelMemo* memo, const std::string& name, const mo::Model& model,
+                          std::span<const uint8_t> palette, size_t skin) {
+  if (memo == nullptr) return models::morph_from_alias(model, palette, int(skin));
+  std::string key = name;
+  key.append("#").append(std::to_string(skin));
+  auto it = memo->morphs.find(key);
+  if (it == memo->morphs.end())
+    it = memo->morphs.emplace(key, models::morph_from_alias(model, palette, int(skin))).first;
+  return it->second;
+}
+
 // THE FIGURES: every folder under `players/` with a figure (`tris.md2`, else `tris.mdl`; at most
 // kMaxFigures; Quake II's own, or one a player of Quake names in `model`, its
 // frames mapped from the game's figure's by name: app/figure_frames.hpp), the weapons the server
@@ -161,7 +190,7 @@ void own_pictures(std::vector<gr::MorphModel>& morphs, uint32_t first,
 // each folder kept while the atlas holds it; and the pictures in each (`<skin>.tga`, `.png` or
 // `.pcx`, not an icon `_i` nor `weapon`) listed, read whole the first time a player wears one, the
 // first of each folder kept for a skin it lacks.
-void read_figures(const SearchPath& files, std::span<const uint8_t> palette,
+void read_figures(const SearchPath& files, std::span<const uint8_t> palette, ModelMemo* memo,
                   const GameAdapter& game, ModelsRead& m) {
   std::vector<std::pair<std::string, std::string>> folders;   // folder, its figure's file
   std::vector<std::pair<std::string, std::string>> pictures;  // key, path
@@ -199,15 +228,17 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette,
   std::vector<gr::AtlasRect> rects;
   std::vector<std::string> own_frames;  // Quake II's figure's frames, the first one read
   for (const auto& [folder, figure_file] : folders) {
-    OpenedModel opened;
+    OpenedModel scratch;
     std::string error;
     std::string path = "players/";
     path.append(folder).append("/").append(figure_file);
     const bool painted = figure_file == "tris.md2";
-    if (!game.open_model(game, files, path, opened, error) || opened.form != ModelForm::morph) {
+    const OpenedModel* got = open_kept(game, files, path, memo, scratch, error);
+    if (got == nullptr || got->form != ModelForm::morph) {
       if (!error.empty()) not_drawn("model", path, error);
       continue;
     }
+    const OpenedModel& opened = *got;
     if (painted && own_frames.empty())
       for (const mo::Frame& fr : opened.morph.frames) own_frames.push_back(fr.name);
     const size_t morphs_before = m.morphs.size(), kinds_before = m.figure_kinds.size();
@@ -407,12 +438,21 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     k.path = name;
     const ge::classic::Replacement* rep = ge::classic::replacement_of(name);
     if (rep != nullptr) k.effect = rep->effect;
-    OpenedModel opened;
+    auto fresh = std::make_shared<OpenedModel>();  // kept by the memo once read
+    OpenedModel& read_now = *fresh;
+    const OpenedModel* kept = nullptr;
     std::string error;
-    if (const int made = own ? made_case(name) : -1; made >= 0) {  // the spent cases: made here
-      opened.form = ModelForm::morph;
-      opened.morph = ge::classic::casing_model(static_cast<ge::classic::Casing>(made), palette);
-    } else if (!game.open_model(game, files, name, opened, error)) {
+    if (load.memo != nullptr)
+      if (const auto it = load.memo->opened.find(name); it != load.memo->opened.end())
+        kept = it->second.get();
+    if (kept != nullptr) {
+      // Read at the level's start or an earlier growth of the list.
+    } else if (const int made = own ? made_case(name) : -1; made >= 0) {  // the spent cases
+      read_now.form = ModelForm::morph;
+      read_now.morph = ge::classic::casing_model(static_cast<ge::classic::Casing>(made), palette);
+    } else if ((load.memo != nullptr && load.memo->missing.contains(name)) ||
+               !game.open_model(game, files, name, read_now, error)) {
+      if (load.memo != nullptr) load.memo->missing.insert(name);
       if (own && rep != nullptr && rep->effect == "bubbles") {
         // The engine's bubble with no pack sprite under it (Quake II's): its made frame alone,
         // placed only while r_bubbles is on (world_fx.cpp's own bubbles).
@@ -421,12 +461,17 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         frames.push_back(gr::bubble_frame(kBubblePx));
         continue;
       }
-      if (!(vwep && stand_in(name, opened, skin_of[i]))) {
+      if (!(vwep && stand_in(name, read_now, skin_of[i]))) {
         // Not in the files (the map itself is not in the packs by this name either) or refused.
         if (!own && !error.empty() && refused.insert(name).second) not_drawn("model", name, error);
         continue;
       }
     }
+    if (kept == nullptr && load.memo != nullptr && skin_of[i].empty()) {
+      kept = fresh.get();
+      load.memo->opened.emplace(name, std::move(fresh));
+    }
+    const OpenedModel& opened = kept != nullptr ? *kept : read_now;
     if (opened.form == ModelForm::morph) {
       const mo::Model& model = opened.morph;
       k.is = ModelKind::Is::alias;
@@ -455,7 +500,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       k.synced = model.synced;
       bool any_stand_in = false;
       for (size_t s = 0; s < std::max<size_t>(1, model.skins.size()); s++) {
-        morphs.push_back(models::morph_from_alias(model, palette, int(s)));
+        morphs.push_back(made_morph(load.memo, name, model, palette, s));
         if (!m.skin_fullbrights) models::plain_fullbrights(morphs.back().skin);
         if (s == 0) k.glow_share = models::glow_colour(morphs.back().skin, k.glow_rgb);
         if (s < opened.skins.size() && opened.skins[s].width > 0) {
@@ -486,9 +531,19 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       if (!load.cache.empty() && !model.skins.empty() && !any_stand_in) {
         std::vector<ge::assets::Image> big;
         const std::string stem = ge::classic::model_name(skin_of[i].empty() ? name : skin_of[i]);
-        if (ge::classic::cached_skins(load.cache, stem, uint32_t(model.skins[0].width),
-                                      uint32_t(model.skins[0].height), &big) &&
-            big.size() == model.skins.size()) {
+        const uint32_t sw = uint32_t(model.skins[0].width), sh = uint32_t(model.skins[0].height);
+        const std::string key = stem + "@" + std::to_string(sw) + "x" + std::to_string(sh);
+        bool have = false;
+        if (load.memo != nullptr)
+          if (const auto it = load.memo->enhanced.find(key); it != load.memo->enhanced.end()) {
+            big = it->second;
+            have = true;
+          }
+        if (!have) {
+          have = ge::classic::cached_skins(load.cache, stem, sw, sh, &big);
+          if (have && load.memo != nullptr) load.memo->enhanced.emplace(key, big);
+        }
+        if (have && big.size() == model.skins.size()) {
           for (size_t s = 0; s < big.size(); s++) {
             const uint32_t from = scale_of(morphs[k.first + s].skin, big[s]);
             if (from == 0) continue;
@@ -547,7 +602,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
   if (any_player) read_player_skins(files, m);
   bool any_figure = false;
   for (const ModelKind& k : m.kinds) any_figure = any_figure || k.figure;
-  if (any_figure || any_player) read_figures(files, palette, game, m);
+  if (any_figure || any_player) read_figures(files, palette, load.memo, game, m);
   // r_gore's caps (ragdoll_gore.hpp), when any figure falls limp.
   bool any_limp = false;
   for (const ModelKind& k : m.kinds) any_limp = any_limp || k.ragdoll != nullptr;
@@ -557,6 +612,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     morphs.push_back(gore_cap_model());
   }
   if (!enhanced.empty()) {
+    GE_ZONE("load.models.enhance");
     // After the figures, so the enhanced skins take only the room they leave (taken first, they
     // filled the atlas and every figure fell back to the default one). The atlas is one square:
     // every skin raised to twice the pack's first, then each again toward the cache's scale, a

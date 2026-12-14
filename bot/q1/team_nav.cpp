@@ -1,9 +1,9 @@
-// A team game's map shared by its fighters (qw_team_nav.hpp).
+// A team game's map shared by its fighters (bot/q1/team_nav.hpp).
 //
 // ge:summary A team game's map shared by its fighters: nav, dives, place names, a fighter's setup
 // ge:keywords team-nav team_fighter_setup dives locs_from_items
 // ge:skill bots net shooter
-#include "shooters_edge/q1/net/qw_team_nav.hpp"
+#include "bot/q1/team_nav.hpp"
 
 #include "ai/path.hpp"
 #include "shooterbots/buttons.hpp"

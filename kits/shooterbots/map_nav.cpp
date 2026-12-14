@@ -908,7 +908,12 @@ bool teleport_dest(const std::vector<sb::EntityBlock>& blocks, const char* targe
 // model's within 2 units (a trigger keeps its box though the program drops its model), or one
 // standing on its pad's centre.
 bool teleporter_in_game(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
-                        const sb::EntityBlock& b) {
+                        const sb::EntityBlock& b, bool client_view) {
+  if (client_view) {
+    constexpr int kNotInDeathmatch = 2048;
+    const char* flags = sb::block_value(b, "spawnflags");
+    return !flags || (std::atoi(flags) & kNotInDeathmatch) == 0;
+  }
   const char* model = sb::block_value(b, "model");
   const char* org = sb::block_value(b, "origin");
   ModelBox box;
@@ -960,10 +965,11 @@ bool walled_off(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& s
 
 std::vector<sb::NavExtraLink> teleport_links(const ge::shooterbots::BotView& s, sb::NavGraph& g,
                                              const ge::shooter::MapSpec& spec,
-                                             const std::vector<sb::EntityBlock>& blocks) {
+                                             const std::vector<sb::EntityBlock>& blocks,
+                                             bool client_view) {
   std::vector<sb::NavExtraLink> out;
   for (const sb::EntityBlock& b : blocks) {
-    if (!teleporter_in_game(s, spec, b)) continue;
+    if (!teleporter_in_game(s, spec, b, client_view)) continue;
     const char* cn = sb::block_value(b, "classname");
     const char* target = sb::block_value(b, "target");
     if (!cn || !target || sb::block_value(b, "targetname")) continue;
@@ -1362,7 +1368,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   out.movers = movers_of(s, spec, out.tracer.get(), blocks, sunk);
   sb::nav_trap_floors(out.movers, out.world, out.bridges);
   sb::build_nav(out.world, out.movers, out.move, set, out.graph);
-  std::vector<sb::NavExtraLink> teleports = teleport_links(s, out.graph, spec, blocks);
+  std::vector<sb::NavExtraLink> teleports =
+      teleport_links(s, out.graph, spec, blocks, set.client_view);
   const std::vector<sb::NavExtraLink> pushes =
       push_links(out.graph, spec, blocks, out.world, out.move);
   teleports.insert(teleports.end(), pushes.begin(), pushes.end());

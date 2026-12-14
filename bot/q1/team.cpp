@@ -1,9 +1,9 @@
-// A team of bots on any QuakeWorld server (qw_bot_team.hpp).
+// A team of bots on any QuakeWorld server (bot/q1/team.hpp).
 //
 // ge:summary A team of bots on any QuakeWorld server: N fighters on N UDP clients, a console
 // ge:keywords bot-team bot_team_tick bot_team_command seat set-up ready death-line mount
 // ge:skill bots net shooter
-#include "shooters_edge/q1/net/qw_bot_team.hpp"
+#include "bot/q1/team.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -12,7 +12,6 @@
 #include <utility>
 
 #include "core/num_text.hpp"
-#include "progs/file.hpp"
 #include "progs/text.hpp"
 #include "shooterbots/foe_ledger.hpp"
 #include "shooterbots/knowledge.hpp"
@@ -28,8 +27,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/server/bsp_map.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -45,7 +42,6 @@ std::string nav_hex(uint64_t h) {
 }
 
 namespace cl = shooters_edge::client;
-namespace sv = shooters_edge::server;
 namespace pg = ge::progs;
 
 constexpr double kHz = 1000.0 / bt::kPilotMsec;
@@ -122,14 +118,14 @@ std::string stem_of(const std::string& file) {
   return dot == std::string::npos ? s : s.substr(0, dot);
 }
 
-// The map the server named, loaded from the packs and spawned locally for its nav.
+// The map the server named, loaded from the packs, its nav built off what a client is sent: the
+// brush entities at their baselines (doors, plats and walls at rest, by the server's own entity
+// numbers) and the map file's entity text for what is never sent (teleporters, pushes).
 bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
   t.map = file;
   t.map_error.clear();
   t.nav.reset();
-  t.local.reset();
   t.loaded.reset();
-  t.movers_named = false;
   t.plan_said = false;
   for (auto& s : t.seats) s->set_up = false;
   Mount& m = *mount_of(t);
@@ -149,32 +145,15 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
     say(t, "bots: " + t.map_error);
     return false;
   }
-  static pg::Progs progs;
-  static bool compiled = false;
-  if (!compiled && !cl::baseline_progs(progs, error)) {
-    t.map_error = "the baseline mod: " + error;
-    say(t, "bots: " + t.map_error);
-    return false;
-  }
-  compiled = true;
-  sv::QcServerOptions so;
-  so.seed = t.cfg.seed;
-  so.loop.max_edicts = 1024;
-  std::unique_ptr<sv::QcServer> qc = sv::make_qc_server(progs, so, error);
-  if (!qc) {
+  ClientMirror rest;
+  if (!mirror_start(rest, t.loaded->spec.models, c, error)) {
     t.map_error = error;
-    return false;
-  }
-  t.local = std::make_unique<sv::RulesRunner>(sv::qc_runner(std::move(qc)));
-  t.local->console("deathmatch 1");
-  t.local->console("teamplay 1");
-  if (!t.local->start(t.loaded->spec, error)) {
-    t.map_error = file + " did not spawn: " + error;
     say(t, "bots: " + t.map_error);
     return false;
   }
-  sv::QcServer& q = *sv::qc_of(*t.local);
-  sv::use_map_sets(q, t.loaded->bsp);
+  rest.at_rest = true;
+  rest.baselines = true;
+  mirror_update(rest, c);
   auto nav = std::make_unique<TeamNav>();
   if (t.cfg.locs) {
     const std::string text = t.cfg.locs(name);
@@ -184,8 +163,10 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
     const cl::GameAdapter& game = cl::qw_adapter();
     game.open_locations(game, m.files, name, nav->given);
   }
-  if (!bt::build_map_nav(q, t.loaded->spec, bt::quake_maps(), "info_player_deathmatch", nav->nav,
-                         error)) {
+  sb::NavSettings set;
+  set.client_view = true;
+  if (!bt::build_map_nav(sb::BotView(rest.s), t.loaded->spec, bt::quake_maps(),
+                         "info_player_deathmatch", nav->nav, error, set)) {
     t.map_error = file + "'s nav: " + error;
     say(t, "bots: " + t.map_error);
     return false;
@@ -200,27 +181,6 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
   return true;
 }
 
-// The nav's movers named by the server's entity numbers: the entity whose baseline carries the
-// same brush model as the local copy's.
-void name_movers(BotTeam& t, const QwClientEnd& c) {
-  const sv::QcServer& q = *sv::qc_of(*t.local);
-  const auto renumber = [&](sb::NavMover& mv) {
-    if (mv.ent <= 0 || static_cast<size_t>(mv.ent) >= q.sv.edicts.size()) return;
-    const int mi = q.sv.edicts[static_cast<size_t>(mv.ent)].modelindex;
-    if (mi <= 0 || static_cast<size_t>(mi) >= q.models.size()) return;
-    const std::string& model = q.models[static_cast<size_t>(mi)];
-    for (const EntityState& b : c.baselines)
-      if (b.modelindex > 0 && static_cast<size_t>(b.modelindex) < c.models.size() &&
-          c.models[static_cast<size_t>(b.modelindex)] == model) {
-        mv.ent = b.number;
-        return;
-      }
-  };
-  for (sb::NavMover& mv : t.nav->nav.graph.movers) renumber(mv);
-  for (sb::NavMover& mv : t.nav->nav.movers) renumber(mv);
-  t.movers_named = true;
-}
-
 void set_up(BotTeam& t, BotSeat& s) {
   const QwClientEnd& c = s.c;
   std::string error;
@@ -233,7 +193,6 @@ void set_up(BotTeam& t, BotSeat& s) {
   s.mirror->baselines = true;
   mirror_update(*s.mirror, c);
   s.mirror->baselines = false;
-  if (!t.movers_named) name_movers(t, c);
   s.fighter = std::make_unique<bt::Fighter>();
   s.fighter->features = s.features;
   team_fighter_setup(*t.nav, *s.fighter, s.mirror->s, c.playernum, t.loaded->spec.entities.c_str(),
@@ -651,8 +610,8 @@ bool bot_team_stop(BotTeam& t, std::string& error) {
   std::ofstream team(t.cfg.out + "/team.txt");
   for (const bt::TeamLine& l : t.team.log)
     team << ge::core::num::to_fixed(l.t, 1) << " " << l.slot << " " << l.text << "\n";
-  std::ofstream log(t.cfg.out + "/log.txt");
-  for (const std::string& l : t.log) log << l << "\n";
+  std::ofstream lines(t.cfg.out + "/log.txt");
+  for (const std::string& l : t.log) lines << l << "\n";
   return true;
 }
 

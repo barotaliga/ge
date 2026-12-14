@@ -20,9 +20,9 @@ Play
   make play                   an agent at the controls: the play protocol on stdio
 
 Command lines and install (INSTALL_DIR, default ~/.local/bin)
-  make cli                    build ge and secli on RUN_PRESET
+  make cli                    build ge, secli and sebot on RUN_PRESET (make sebot: the bots alone)
   make ge ARGS="..."          run ge from the PRESET build (ge help lists its commands)
-  make install                the games (se, quake, quake2, quake3) and the CLIs (ge, secli) on PATH
+  make install                the games (se, quake, quake2, quake3) and the CLIs (ge, secli, sebot) on PATH
   make install:<name>         one: shooters_edge, quake, quake2, quake3, cli, server, tv, forward, proxy, hub, fall_line
   make uninstall              remove every command make install put in INSTALL_DIR
 
@@ -85,7 +85,7 @@ run:
 	@echo "make run:hub runs the hub on this machine (games/shooters_edge/hub/hub.cfg): http://localhost:28080/"
 	@echo "make run:server, run:tv, run:forward, run:proxy run Shooter's Edge's dedicated server, TV node, forward and proxy here (ARGS=--help lists each one's flags)"
 	@echo "make build:web builds the web viewer and player the hub's Watch, Demo and Play pages serve (installs Emscripten once)"
-	@echo "make cli builds ge and secli; make install puts the games and the CLIs on PATH (install:<game>, install:quake3, install:cli, install:server...; INSTALL_DIR=$(INSTALL_DIR))"
+	@echo "make cli builds ge, secli and sebot (make sebot the bots alone); make install puts the games and the CLIs on PATH (install:<game>, install:quake3, install:cli, install:server...; INSTALL_DIR=$(INSTALL_DIR))"
 
 # THE HEADLESS PROGRAMS ON THIS MACHINE (docs/hub.md § Hosting it): make build:<tool> builds one on
 # RUN_PRESET, make run:<tool> builds it and runs it in build/$(RUN_PRESET)/ with ARGS. With no ARGS
@@ -211,16 +211,24 @@ $(addprefix run\:,$(ONE_GAMES)): run\:%:
 	@$(MAKE) --no-print-directory build:$*
 	$(ONE_GAME_DIR)/se $(ARGS)
 
-# The command lines on RUN_PRESET: make cli builds ge (engine/cli) and Shooter's Edge's player CLI
-# (secli, engine/gamecli) at build/$(RUN_PRESET)/.
-CLIS := ge secli
+# The command lines on RUN_PRESET: make cli builds ge (engine/cli), Shooter's Edge's player CLI
+# (secli, engine/gamecli) and the standalone bots (sebot, bot/, docs/sebot.md) at
+# build/$(RUN_PRESET)/; make sebot builds sebot alone.
+CLIS := ge secli sebot
 CLI_TARGET_ge := ge
 CLI_TARGET_secli := shooters_edge_cli
-.PHONY: cli
+CLI_TARGET_sebot := sebot
+.PHONY: cli sebot
 cli:
 	@tools/ccache-share.sh restore
 	@[ -f build/$(RUN_PRESET)/build.ninja ] || cmake --preset $(RUN_PRESET)
 	cmake --build --preset $(RUN_PRESET) --target $(foreach c,$(CLIS),$(CLI_TARGET_$(c)))
+	@tools/ccache-share.sh save
+
+sebot:
+	@tools/ccache-share.sh restore
+	@[ -f build/$(RUN_PRESET)/build.ninja ] || cmake --preset $(RUN_PRESET)
+	cmake --build --preset $(RUN_PRESET) --target sebot
 	@tools/ccache-share.sh save
 
 # ON THE PATH: make install:<name> builds a program on RUN_PRESET and puts a command for it in
@@ -230,7 +238,7 @@ cli:
 # clean` breaks it until the next install. make install does the games and the CLIs; make
 # uninstall removes every command it can put there.
 #   install:shooters_edge  se          install:quake, install:quake2, install:quake3  quake, quake2, quake3
-#   install:cli            ge, secli   install:server, :tv, :forward, :proxy, :hub    sesv, setv, sefwd, seproxy, sehub
+#   install:cli            ge, secli, sebot   install:server, :tv, :forward, :proxy, :hub    sesv, setv, sefwd, seproxy, sehub
 #   install:fall_line      fall_line (needs a build with -DGE_FALL_LINE=ON)
 INSTALL_DIR ?= $(HOME)/.local/bin
 INSTALL_GAMES := shooters_edge $(ONE_GAMES)
@@ -265,6 +273,7 @@ $(addprefix install\:,$(TOOLS)): install\:%:
 install\:cli: cli
 	$(call install_cmd,ge,build/$(RUN_PRESET)/ge)
 	$(call install_cmd,secli,build/$(RUN_PRESET)/secli)
+	$(call install_cmd,sebot,build/$(RUN_PRESET)/sebot)
 
 uninstall:
 	@for c in se fall_line $(ONE_GAMES) $(CLIS) $(foreach t,$(TOOLS),$(TOOL_EXE_$(t))); do \

@@ -1,5 +1,5 @@
 // LAB `se-keymap`: WHICH KEYS A BOT PRESSES AS IT MOVES, drawn from above on the map. A 4on4 of
-// our bots on our server (q1/net/qw_team.hpp), played twice from one seed: with the bots'
+// our bots on our server (bot/q1/match.hpp), played twice from one seed: with the bots'
 // features as given (the pilot's wish pressed as analog axes), then with `+keys` (the wish pressed
 // by a hand on a keyboard, shooterbots/keyboard.hpp). One bot's path over a stretch of each match
 // is drawn to scale on the floor (nav_top.hpp, shaded by height), every command's segment in the
@@ -30,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -44,7 +45,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace {
@@ -273,7 +273,7 @@ void run(gl::Lab& lab) {
     rec.bot = bot;
     o.on_command_ctx = &rec;
     o.on_command = [](void* ctx, int k, const shooters_edge::bots::Fighter& f,
-                      const shooters_edge::server::RulesCommon& w, const sh::MoveCmd& cmd) {
+                      const ge::shooterbots::BotView& w, const sh::MoveCmd& cmd) {
       Recorder& r = *static_cast<Recorder*>(ctx);
       if (k != r.bot) return;
       const auto& e = w.world.entities[static_cast<size_t>(f.slot) + 1];

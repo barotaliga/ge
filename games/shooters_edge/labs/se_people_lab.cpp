@@ -44,7 +44,7 @@
 // metrics do not answer: where people and bots are, with items, health and armour. `--events=`
 // writes the key items' pickups and takers, the deaths and each player's final frags.
 // The map is the demos' own, from `--basedir`'s game folder; demos of another map are skipped.
-// Without a demo it records a short match of our bots on the fixture halls (qw_team.hpp) and
+// Without a demo it records a short match of our bots on the fixture halls (bot/q1/match.hpp) and
 // reads that, which is what `make labs-smoke` runs. Deterministic: the digest holds the counts.
 //
 // ge:summary Lab: people's and bots' matches measured alike: enemy in view, near, speed
@@ -65,6 +65,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -89,7 +90,6 @@
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/show_read.hpp"
 #include "shooters_edge/labs/show_report.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
 
 namespace {
 

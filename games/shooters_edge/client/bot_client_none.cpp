@@ -1,5 +1,5 @@
 // The window's bot client in a build without Quake (bot_client.hpp): the bot team joins Quake's
-// servers alone (q1/net/qw_bot_team.hpp), so a build that leaves Quake out says so and stops. The
+// servers alone (bot/q1/team.hpp), so a build that leaves Quake out says so and stops. The
 // standalone bot program takes the bots out of the games (docs/goals/M100.md).
 //
 // ge:summary The window's bot client where the build has no Quake: says so and stops

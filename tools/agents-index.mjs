@@ -27,6 +27,7 @@ const SKILLS = ".agents/skills";
 // Which tracked files must carry a block. Everything an agent edits as code.
 const TAGGED = [
   "engine/**.hpp", "engine/**.cpp", "genres/**.hpp", "genres/**.cpp", "kits/**.hpp", "kits/**.cpp", "games/**.hpp", "games/**.cpp",
+  "bot/**.hpp", "bot/**.cpp",
   "tests/*.hpp", "tests/*.cpp", "tools/**.mjs", "tools/**.sh", "tools/**.ps1", "porting/**.mjs",
 ];
 const REQUIRED = ["summary", "keywords", "skill"];

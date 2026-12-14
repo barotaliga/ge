@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "lab/lab.hpp"
 #include "shooter/server.hpp"
 #include "shooter/vec.hpp"
@@ -29,7 +30,6 @@
 #include "shooterbots/pilot.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/labs/why_log.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
 
 namespace shooters_edge::labs::se_team {
 

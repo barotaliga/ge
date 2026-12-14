@@ -1,5 +1,5 @@
 // LAB `se-demo-pack`: RECORDINGS PACKED, AND PLAYED OUT OF ARCHIVES. A team match of bots on the
-// fixture halls (q1/net/qw_team.hpp) is recorded twice, once plainly as a multiview recording and
+// fixture halls (bot/q1/match.hpp) is recorded twice, once plainly as a multiview recording and
 // once packed as it goes (`.mvdz`: q1/net/qw_record.hpp over engine/vfs/zstd.hpp); the packed
 // file must unpack to the plain one's bytes exactly. The plain recording is then wrapped every way
 // a player may hand it over (gzip, zstd, xz, tar.gz, tar.xz, zip, zip of zstd, 7z, bzip2, tar.bz2,
@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -36,7 +37,6 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/client/q1_demo_dzip.hpp"
-#include "shooters_edge/q1/net/qw_team.hpp"
 #include "vfs/bzip2.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/lzma.hpp"
