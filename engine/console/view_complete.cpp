@@ -38,6 +38,7 @@ std::string joined(const std::vector<std::string>& words, std::string_view betwe
 // "alias a, b": the game spellings of cvar or command `name` ("" none).
 std::string spellings_of(const Console& c, std::string_view name) {
   std::vector<std::string> names;
+  if (!c.cvars().synonyms_shown()) return {};  // hidden at con_synonyms 2 (and gone at 0)
   for (const Synonym& s : c.cvars().synonyms())
     if (s.part < 0 && s.target != nullptr && s.target->name == name) names.push_back(s.name);
   for (const auto& [syn, target] : c.command_synonyms())
@@ -136,8 +137,10 @@ std::vector<Suggestion> ConsoleView::matches() const {
   const auto listed = [&out](const std::string& name) {
     return std::any_of(out.begin(), out.end(), [&](const Suggestion& s) { return s.name == name; });
   };
+  // Other games' spellings complete only while they are shown (con_synonyms 1).
+  const bool shown = c_.cvars().synonyms_shown();
   for (const Synonym& syn : c_.cvars().synonyms()) {
-    if (syn.part >= 0 || syn.target == nullptr || syn.target->retired ||
+    if (!shown || syn.part >= 0 || syn.target == nullptr || syn.target->retired ||
         syn.name.compare(0, p.size(), p) != 0 || listed(syn.name))
       continue;
     Suggestion s;
@@ -147,7 +150,7 @@ std::vector<Suggestion> ConsoleView::matches() const {
     out.push_back(std::move(s));
   }
   for (const auto& [syn, target] : c_.command_synonyms()) {
-    if (syn.compare(0, p.size(), p) != 0 || listed(syn)) continue;
+    if (!shown || syn.compare(0, p.size(), p) != 0 || listed(syn)) continue;
     Suggestion s;
     s.name = syn;
     if (const auto m = c_.commands().find(target); m != c_.commands().end())

@@ -357,8 +357,9 @@ TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   CHECK_MSG(series.find("\ncrosshair \"5\"") != std::string::npos, series);
   CHECK_MSG(series.find("\ngamma \"0.8\"") != std::string::npos, series);
   CHECK(series.find("vid_gamma") == std::string::npos);
-  // Not set by the player: Quake's own default, never Quake II's 2.5.
-  CHECK_MSG(series.find("\nscr_centertime \"2\"") != std::string::npos, series);
+  // Not set by the player: left out (a save writes only changed settings), so neither Quake's
+  // default nor Quake II's 2.5 is written.
+  CHECK_MSG(series.find("scr_centertime") == std::string::npos, series);
   CHECK_MSG(own.find("\ncrosshair \"3\"") != std::string::npos, own);
   CHECK(own.find("gamma") == std::string::npos && own.find("\nbind ") == std::string::npos);
   CHECK(own.find("scr_centertime") == std::string::npos);

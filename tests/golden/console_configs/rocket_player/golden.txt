@@ -29,30 +29,17 @@ rocket_player loaded
 up = "+forward"
 wrote config.cfg
 --- config.cfg as saved
-// written by cfg_save: binds, aliases, settings by name, the player's own with seta
-
-// PLAYER - Who you are to the others: name, team, colours, skin and rate
-name        "player"
-team        ""
+// written by cfg_save: what you changed from the defaults: binds, aliases, settings
 
 // MOUSE AND KEYS - How the mouse and the keys turn and move you
-m_pitch     "0.022"
 sensitivity "4.5"
-
-// PICTURE - How the world is drawn
-r_viewmodel "1"
-
-// SOUND - The volume and the sound device
-volume      "0.7"
 
 // OTHER SETTINGS - Settings of no section above
 crosshair   "3"
 fov         "105"
-v_rollangle "2"
 seta w_cur  "8"
 
 // BINDS - The keys and what each one does
-unbindall
 bind a "+moveleft"
 bind ctrl "+attack"
 bind d "+moveright"

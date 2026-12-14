@@ -301,29 +301,32 @@ void register_builtin_commands(Console& con) {
   con.add_command("unaliasall", "unaliasall: Takes away every alias.",
                   [](Console& c, const Args&) { c.clear_aliases(); });
   con.set_command_related("unaliasall", "aliaslist");
-  con.add_command("exec", "exec <file>: Runs the commands in a config file.",
+  con.add_command("exec", "exec <file>: Runs the commands in a config file; .cfg may be left off.",
                   [](Console& c, const Args& a) {
                     if (a.size() < 2) {
-                      c.error("exec needs a file", "usage: exec <name>.cfg");
+                      c.error("exec needs a file", "usage: exec <name>");
                       return;
                     }
                     c.exec_file(a[1], a.source, a.where);
                   });
   con.set_command_related("exec", "cfg_load cfg_save");
   con.add_command("cfg_load",
-                  "cfg_load [<file>]: Runs a saved config, config.cfg unless you name another.",
+                  "cfg_load [<name>]: Runs a saved config, config.cfg unless you name another "
+                  "(.cfg may be left off).",
                   [](Console& c, const Args& a) {
-                    c.exec_file(a.size() > 1 ? a[1] : std::string(kConfigFile), a.source, a.where);
+                    c.exec_file(cfg_file_name(a.size() > 1 ? a[1] : kConfigFile), a.source,
+                                a.where);
                   });
   con.set_command_related("cfg_load", "cfg_save exec");
   con.add_command(
       "cfg_save",
-      "cfg_save [<file>]: Saves your settings, aliases and key binds to config.cfg, or to the "
-      "file you name, each setting with its description beside it. With a name, the settings "
-      "this game means its own way go beside it in <file>.<game>.cfg.",
+      "cfg_save [<name>]: Saves what you changed from the defaults (settings, aliases and key "
+      "binds) to config.cfg, or to the config you name (.cfg may be left off), each setting with "
+      "its description beside it. A setting left at its default is not saved, so a new default "
+      "reaches it. With a name, the settings this game means its own way go beside it in "
+      "<name>.<game>.cfg.",
       [](Console& c, const Args& a) {
-        std::string file = a.size() > 1 ? a[1] : std::string(kConfigFile);
-        if (std::filesystem::path(file).extension().empty()) file += ".cfg";
+        const std::string file = cfg_file_name(a.size() > 1 ? a[1] : kConfigFile);
         // A named save under a loaded game is a pair: the common values, and the game's own beside
         // them in name.<game>.cfg (exec reads both).
         const std::string game = c.cvars().scope();
@@ -350,7 +353,7 @@ void register_builtin_commands(Console& con) {
           c.error("couldn't write " + file, "check the directory exists and is writable");
         }
       });
-  con.set_command_related("cfg_save", "exec");
+  con.set_command_related("cfg_save", "cfg_load cfg_reset exec");
   con.add_command(
       "wait", "wait [frames]: Runs the rest of the line on the next frame, or that many later.",
       [](Console& c, const Args& a) {

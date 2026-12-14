@@ -277,6 +277,25 @@ void write_config(Console& c, const Args& a) {
 }  // namespace
 
 void register_more_commands(Console& con) {
+  // Other clients' and games' names for our settings and commands (cvar.hpp § SYNONYMS): off, on
+  // and saved as typed, or on but hidden and saved by our names (Cvars::set_synonym_level).
+  con.cvars().add({.name = "con_synonyms",
+                   .fallback = "1",
+                   .flags = kArchive,
+                   .help = "Whether other clients' and games' names for settings and commands "
+                           "work beside the game's own, and which names a saved config uses.",
+                   .kind = CvarKind::integer,
+                   .min = 0,
+                   .max = 2,
+                   .values = "0: only the game's own names work (a config written with the others "
+                             "stops working); 1: the other names work too and a config saves each "
+                             "setting by the name you set it by (the default); 2: the other names "
+                             "still work but are hidden from completion and lists, and a config "
+                             "saves the game's own names, to move your configs over to them",
+                   .related = "cvarlist cmdlist"});
+  con.cvars().on_change("con_synonyms", [&con](const Cvar& v) {
+    con.cvars().set_synonym_level(v.value == "0" ? 0 : v.value == "2" ? 2 : 1);
+  });
   con.add_command("_echo",
                   "_echo [-e] [-n] [-c <colour>] [-l <level>] <text>: Prints the text exactly as "
                   "written, its spacing kept. -e reads backslash escapes, -n leaves off the line "
@@ -328,10 +347,14 @@ void register_more_commands(Console& con) {
                   });
   con.set_command_related("resetall", "reset");
   // Everything a player changed, back as the game shipped it, and kept so: every setting, every
-  // key, and config.cfg written again (a saved config would otherwise bring the old values back).
+  // key, and config.cfg deleted (a saved config would otherwise bring the old values back, and a
+  // later change to the defaults is picked up). `cfg_reset all` also deletes the config layers a
+  // program added (a game's own config). cfg_reset then cfg_save keeps the reset in a file.
   con.add_command("cfg_reset",
-                  "cfg_reset: Puts every setting and every key back to its default and saves "
-                  "config.cfg so. Your aliases stay.",
+                  "cfg_reset [all]: Puts every setting and every key back to its default and "
+                  "deletes config.cfg, so the defaults are used from now on, new ones too. With "
+                  "all, each game's own config goes too. Your aliases stay; cfg_save afterwards "
+                  "writes a config again.",
                   [](Console& c, const Args& a) {
                     int put_back = 0;
                     for (Cvar* v : c.cvars().sorted()) {
@@ -347,9 +370,14 @@ void register_more_commands(Console& con) {
                     const bool keys = c.binds().restore_defaults();
                     c.print(std::to_string(put_back) + (put_back == 1 ? " setting" : " settings") +
                             " put back to default" + (keys ? ", and every key." : "."));
-                    c.execute("cfg_save");
+                    std::vector<std::string> gone{std::string(kConfigFile)};
+                    if (a.size() > 1 && lower(a[1]) == "all")
+                      gone.insert(gone.end(), c.config_layers().begin(), c.config_layers().end());
+                    for (const std::string& file : gone)
+                      if (!c.remove_file(file))
+                        c.error("couldn't delete " + file, "check the file is not read-only");
                   });
-  con.set_command_related("cfg_reset", "resetall cfg_save reset");
+  con.set_command_related("cfg_reset", "resetall cfg_save cfg_load reset");
   con.add_command(
       "writemanual",
       "writemanual <file>: Writes every setting, command and flag for the reference manual.",
