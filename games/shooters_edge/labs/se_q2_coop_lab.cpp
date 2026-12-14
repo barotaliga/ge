@@ -2,9 +2,9 @@
 // server plays Quake II's maps as a co-op game (`deathmatch 0`, `coop 1`: what NEW GAME's
 // COOPERATIVE and `coopgame` start), the player takes a shotgun, shells and armour on the first
 // map, the level changes to the second, and the window enters it as it would (`listen_change`). In
-// co-op Quake II's server is kept from level to level (q1/net/qw_game.cpp), so the player
-// enters the next level with what he left with; the same run in deathmatch makes new rules on
-// every map and starts him afresh. The table lists what he holds before and after, both ways; the
+// co-op Quake II's own server carries each player's body from level to level
+// (q2/server/q2_campaign.hpp), so the player enters the next level with what he left with; the
+// same run in deathmatch starts him afresh on every map. The table lists what he holds before and after, both ways; the
 // pictures show each map from above (its floors, the single-player starts in green, the co-op
 // starts in blue, where the player came in, ringed in red).
 //
@@ -47,7 +47,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -96,7 +96,6 @@ bool pack(const std::vector<std::pair<std::string, std::vector<uint8_t>>>& files
 
 struct Played {
   bool ok = false;
-  bool kept = false;  // the same rules played the second map
   sv::SqBody before, after;
   sh::Vec3f came_in{};  // where the player stood on the second map
 };
@@ -118,7 +117,8 @@ Played play(const cl::SearchPath& files, const std::string& first, const std::st
   }();
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, first, error);
   if (!map) return out;
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
+  opt.files = &files;  // Quake II's own server reads its maps here
   opt.console = coop ? std::vector<std::string>{"deathmatch 0", "coop 1"}
                      : std::vector<std::string>{"deathmatch 1"};
   cl::Listen l;
@@ -145,7 +145,6 @@ Played play(const cl::SearchPath& files, const std::string& first, const std::st
     error = second + " did not play on Quake II's rules";
     return out;
   }
-  out.kept = now == sq;
   out.after = now->players[0].body;
   out.came_in = l.server->world.entities[1].origin;
   out.ok = true;
@@ -205,7 +204,8 @@ Escorted escort(const cl::SearchPath& files, const std::string& first, int frame
   }();
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, first, error);
   if (!map) return out;
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
+  opt.files = &files;  // Quake II's own server reads its maps here
   opt.console = {"deathmatch 0", "coop 0"};
   cl::Listen l;
   if (!cl::listen_start(l, progs, std::move(map), opt, error)) return out;
@@ -422,30 +422,33 @@ void run(gl::Lab& lab) {
     lab.fail("deathmatch: " + error, "Read the reason above. Skill: shooter.");
     return;
   }
-  lab.metric("coop.rules_kept", coop.kept ? 1 : 0, "bool");
-  lab.metric("deathmatch.rules_kept", dm.kept ? 1 : 0, "bool");
   const auto held_before = holdings(coop.before);
   const auto held_coop = holdings(coop.after);
   const auto held_dm = holdings(dm.after);
   gl::LabTable t;
   t.title = "What the player holds, leaving " + first + " and entering " + second;
   t.columns = {"what", "leaving", "co-op: entering", "deathmatch: entering"};
-  int lost = 0;
+  int lost = 0, carried_dm = 0;
   for (size_t i = 0; i < held_before.size(); i++) {
     if (held_before[i].second == 0 && held_coop[i].second == 0 && held_dm[i].second == 0) continue;
     t.rows.push_back({held_before[i].first, std::to_string(held_before[i].second),
                       std::to_string(held_coop[i].second), std::to_string(held_dm[i].second)});
     if (held_coop[i].second != held_before[i].second) lost++;
+    if (held_before[i].first != "health" && held_dm[i].second != 0 &&
+        held_dm[i].second == held_before[i].second)
+      carried_dm++;
   }
   lab.metric("coop.items_changed", lost, "count");
+  lab.metric("deathmatch.items_carried", carried_dm, "count");
   lab.table(t);
-  if (!coop.kept || lost != 0)
+  if (lost != 0)
     lab.fail("co-op: the player did not carry his body to " + second,
-             "Check q1/net/qw_game.cpp's keeps_campaign and Quake II's campaign_start. "
+             "Check Quake II's campaign_start and the level change in q2/net/q2_game_levels.cpp. "
              "Skill: shooter.");
-  if (dm.kept)
-    lab.fail("deathmatch kept the rules across the level change",
-             "Deathmatch makes new rules on every map; check keeps_campaign. Skill: shooter.");
+  if (carried_dm != 0)
+    lab.fail("deathmatch: the player carried " + std::to_string(carried_dm) + " of his things to " +
+                 second,
+             "Deathmatch starts every map afresh; check Quake II's campaign_start. Skill: shooter.");
   const Escorted e = escort(files, first, static_cast<int>(lab.arg_num("frames")), error);
   if (!e.ok) {
     lab.fail("the companion: " + error, "Read the reason above. Skill: bots.");
@@ -486,7 +489,7 @@ void run(gl::Lab& lab) {
                "multiview branch); read the reason above. Skill: replay.");
     if (!e.turned_coop)
       lab.fail("the companion did not turn the single-player game co-op",
-               "Check q1/net/qw_game.cpp's mate_words. Skill: bots.");
+               "Check q2/net/q2_game_host.cpp's mate_words. Skill: bots.");
     std::unique_ptr<cl::LoadedMap> m = cl::load_named_map(files, first, error);
     br::Map read;
     if (m && br::read_bsp(m->file, &read, &error))
@@ -533,8 +536,8 @@ const gl::LabSpec kSpec{
     "se-q2-coop",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "q1/net/qw_game.cpp's keeps_campaign and Quake II's campaign: a co-op game across a "
-    "level change on the window's listen server",
+    "Quake II's own listen server and its campaign: a co-op game across a level change in "
+    "the window",
     "shooter",
     "Does a co-op game of Quake II carry the player's weapons, ammo and armour to the next "
     "level, does deathmatch still start every map afresh, and does a companion seated by addbot "
