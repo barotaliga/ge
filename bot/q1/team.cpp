@@ -19,7 +19,7 @@
 #include "shooterbots/mind.hpp"
 #include "shooterbots/packs.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
+#include "shooters_edge/bots/command_pace.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/classic/content/files.hpp"

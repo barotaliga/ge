@@ -24,6 +24,7 @@
 #include "shooterbots/features.hpp"
 #include "shooterbots/pilot.hpp"
 #include "shooterbots/rocket_jumps.hpp"
+#include "shooters_edge/bots/command_pace.hpp"
 #include "shooters_edge/server/host.hpp"
 #include "shooters_edge/sim/nav_course.hpp"
 
@@ -32,8 +33,6 @@ namespace shooters_edge::bots {
 namespace sh = ge::shooter;
 
 namespace sb = ge::shooterbots;
-
-constexpr int kPilotMsec = 13;  // the commands' length: the server's 77 a second
 
 struct Course {
   sim::NavCourse map;
