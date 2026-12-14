@@ -278,16 +278,21 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
         }
       }
     }
-    // A client recording's model list may grow after its level started: the window's rule.
+    // A client recording's model list may grow after its level started: the window's rule (the
+    // models read again in the world, the map kept; the world made again only where it cannot).
     if (device && world && map && bench.demo.state.models.size() != world_models) {
       settle();
-      world.reset();
-      world = cl::create_world_draw(
-          *device, rig.files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {}, error,
-          {bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)}, *rig.game);
-      if (!world) {
-        lab.fail(error, "Read the gpu: lines above. Skill: render.");
-        return false;
+      const cl::ModelLoad load{bench.demo.state.models, {}, cl::demo_vweps(bench.demo.state)};
+      std::string grow_error;
+      if (!cl::remake_world_models(*device, *world, rig.files, load, grow_error, *rig.game)) {
+        world.reset();
+        world =
+            cl::create_world_draw(*device, rig.files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm,
+                                  picture, {}, error, load, *rig.game);
+        if (!world) {
+          lab.fail(error, "Read the gpu: lines above. Skill: render.");
+          return false;
+        }
       }
       world_models = bench.demo.state.models.size();
     }
