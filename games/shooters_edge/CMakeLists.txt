@@ -98,9 +98,10 @@ endmacro()
 if(se_unbuilt)
   message(STATUS "Shooter's Edge without the game modules: ${se_unbuilt}")
 endif()
-# A game module left out takes its labs and tests with it (ge_without_off_modules).
+# A game module left out takes its labs and tests with it (ge_without_off_modules), and so does its
+# bot module (bot/<id>/, docs/sebot.md): a lab that includes "bot/q1/..." goes with Quake.
 foreach(id IN LISTS se_unbuilt)
-  set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${id})
+  set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${id} bot/${id})
 endforeach()
 # The games built, to every target (profiles/built_games.hpp): one game's build is its own client.
 list(JOIN se_module_ids "," se_built_games)
