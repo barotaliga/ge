@@ -2112,7 +2112,7 @@ colour along its reflected ray and the share that colour counts for.
   blurred a little as it dries; only where the faces' reflections are on (`r_reflections`), since
   only then is the scene kept.
 
-- **The room round the eye** (`r_reflections_probe`, on only at `r_quality 10`;
+- **The room round the eye** (`r_reflections_probe`, off at every quality level, on by hand;
   `render/room_probe.hpp`, `render/wgsl/room_probe.wgsl`, `brush/app/bsp_views.hpp`'s
   `BspProbe`): the screen holds only what the picture shows, so a floor looked down on mirrored
   nothing of the wall button behind the picture's top, and the reflection vanished as the view
