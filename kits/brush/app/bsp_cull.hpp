@@ -3,7 +3,8 @@
 // picks the POTENTIALLY VISIBLE SET (brush/map.hpp's `potentially_visible`; a brush model's faces,
 // a door's or a lift's, are always in it). On the GPU (bsp_cull.wgsl), in TWO PHASES round the
 // depth pyramid (render/hiz.hpp): the EARLY phase draws the set's faces in the frustum that LAST
-// frame's pyramid does not hide; then the pyramid is built from that depth, and the LATE phase
+// frame's pyramid does not hide, leaving out a flat solid face of the world turned away from the
+// eye (its back is never drawn); then the pyramid is built from that depth, and the LATE phase
 // draws the faces the early one held back that this frame's pyramid shows after all. So a fast
 // turn never leaves a hole. Each phase compacts its faces' triangles by a scan in the faces' own
 // order, so the frame's pixels never hang on the order the GPU's threads ran in, and draws a kind
@@ -34,7 +35,10 @@ struct GpuChunk {
   uint32_t first;
   float hi[3];
   uint32_t count;
-  uint32_t info[4];  // the kind
+  uint32_t info[4];  // the kind, then 1 when `plane` is the face's one side (else 0)
+  // A flat world face's plane (normal, then minus its distance): the face is turned away from an
+  // eye behind it, and so drawn by no view from there (its back is never drawn).
+  float plane[4];
 };
 
 struct BspCull {
@@ -74,6 +78,7 @@ struct CullStats {
   uint32_t frustum = 0;          // outside the frustum
   uint32_t occluded = 0;         // hidden by the last frame's pyramid (tested again late)
   uint32_t hidden = 0;           // hidden by this frame's pyramid too
+  uint32_t away = 0;             // turned away from the eye (a flat world face seen from behind)
   uint32_t early = 0, late = 0;  // drawn by each phase
 };
 
@@ -88,9 +93,11 @@ void create_bsp_cull_targets(gpu::Device& device, BspCull& cull,
 // This frame's set from the eye (engine metres; `pvs` false: every face), the arguments reset.
 // `areas`: the areas shown (brush/map.hpp's `potentially_visible`); empty, every area.
 // `into_water`: the water is drawn see-through, so the set sees on into it (`see_into_water`).
+// `facing_only`: no set, frustum or pyramid; only the faces turned away are left out (a lab's
+// reference picture).
 void prepare_bsp_cull(gpu::Device& device, BspCull& cull, const Scene& scene, const double eye[3],
                       bool pyramid, bool pvs = true, std::span<const uint8_t> areas = {},
-                      bool into_water = false);
+                      bool into_water = false, bool facing_only = false);
 // A phase's three dispatches (0 early, 1 late).
 void encode_bsp_cull(const BspCull& cull, const gpu::PipelineSet& pipelines,
                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,

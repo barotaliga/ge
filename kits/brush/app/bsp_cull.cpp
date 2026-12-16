@@ -4,6 +4,7 @@
 #include "brush/app/bsp_cull.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "brush/app/bsp_cull.wgsl.hpp"
@@ -16,7 +17,7 @@ using BU = wgpu::BufferUsage;
 namespace {
 
 constexpr uint32_t kStatsAt = 2 * kKinds * 5;  // words before the counters (bsp_cull.wgsl)
-constexpr uint32_t kStats = 6;
+constexpr uint32_t kStats = 7;
 
 // The box `lo`..`hi` turned by `q` about the origin: the box round its eight corners turned.
 void turned_box(const std::array<float, 4>& q, float lo[3], float hi[3]) {
@@ -33,6 +34,49 @@ void turned_box(const std::array<float, 4>& q, float lo[3], float hi[3]) {
     for (int k = 0; k < 3; ++k) nlo[k] = std::min(nlo[k], w[k]), nhi[k] = std::max(nhi[k], w[k]);
   }
   for (int k = 0; k < 3; ++k) lo[k] = nlo[k], hi[k] = nhi[k];
+}
+
+// A face's one side: when the run `first`..`first + count` of `scene`'s indices lies in one plane
+// and every triangle winds the same way round it (clockwise seen from the front, as the renderer
+// winds them), that plane in `plane` (its front's normal, minus the distance) and true; false for
+// a curved or folded run.
+bool one_side(const Scene& scene, uint32_t first, uint32_t count, float plane[4]) {
+  if (count < 3) return false;
+  double n[3] = {0, 0, 0};
+  const auto pos = [&](uint32_t i) { return scene.vertices[scene.indices[i]].pos; };
+  for (uint32_t i = first; i + 2 < first + count; i += 3) {
+    const float *a = pos(i), *b = pos(i + 1), *c = pos(i + 2);
+    const double u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    const double v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+    n[0] += u[1] * v[2] - u[2] * v[1];
+    n[1] += u[2] * v[0] - u[0] * v[2];
+    n[2] += u[0] * v[1] - u[1] * v[0];
+  }
+  const double len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+  if (!(len > 1e-12)) return false;
+  for (double& k : n) k /= len;
+  const float* o = pos(first);
+  const double d = n[0] * o[0] + n[1] * o[1] + n[2] * o[2];
+  double reach = 0;
+  for (uint32_t i = first; i < first + count; ++i)
+    for (int k = 0; k < 3; ++k) reach = std::max(reach, double(std::fabs(pos(i)[k] - o[k])));
+  const double off = 1e-4 * reach + 1e-6;  // how far off the plane a corner may lie
+  for (uint32_t i = first; i < first + count; ++i) {
+    const float* p = pos(i);
+    if (std::fabs(n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d) > off) return false;
+  }
+  for (uint32_t i = first; i + 2 < first + count; i += 3) {
+    const float *a = pos(i), *b = pos(i + 1), *c = pos(i + 2);
+    const double u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    const double v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+    const double t[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+                         u[0] * v[1] - u[1] * v[0]};
+    if (t[0] * n[0] + t[1] * n[1] + t[2] * n[2] < 0) return false;  // wound the other way
+  }
+  // Clockwise seen from the front: the front's normal is against the corners' turn.
+  for (int k = 0; k < 3; ++k) plane[k] = float(-n[k]);
+  plane[3] = float(d);
+  return true;
 }
 
 }  // namespace
@@ -78,6 +122,10 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
     g.first = first;
     g.count = count;
     g.info[0] = kind;
+    // Only the world's solid faces: a model's turn moves its planes, a liquid is seen from both
+    // sides, and a sky or a see-through face is drawn as its map's own rules say.
+    const bool world = surface < own.size() && own[surface];
+    if (world && kind == kSolid && one_side(scene, run[0], run[1], g.plane)) g.info[1] = 1;
     chunks.push_back(g);
     c.surface.push_back(surface);
     c.world.push_back(surface < own.size() ? own[surface] : 0);
@@ -139,7 +187,8 @@ void create_bsp_cull_targets(gpu::Device& device, BspCull& c, const r::FrameTarg
 }
 
 void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const double eye[3],
-                      bool pyramid, bool pvs, std::span<const uint8_t> areas, bool into_water) {
+                      bool pyramid, bool pvs, std::span<const uint8_t> areas, bool into_water,
+                      bool facing_only) {
   // The eye in the file's units (brush/map.hpp's `to_engine`, undone).
   const float p[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
   const Map& m = scene.map;
@@ -181,7 +230,8 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
   }
   device.queue.WriteBuffer(c.pvs, 0, c.bits.data(), c.bits.size() * 4);
   device.queue.WriteBuffer(c.args, 0, c.args_reset.data(), c.args_reset.size() * 4);
-  const uint32_t params[4] = {c.chunks, std::max(c.total, 3u), pyramid ? 1u : 0u, 0};
+  const uint32_t params[4] = {c.chunks, std::max(c.total, 3u), pyramid && !facing_only ? 1u : 0u,
+                              facing_only ? 1u : 0u};
   device.queue.WriteBuffer(c.params, 0, params, sizeof params);
 }
 
@@ -230,6 +280,7 @@ CullStats read_bsp_cull(gpu::Device& device, const BspCull& c) {
   s.hidden = v[3];
   s.early = v[4];
   s.late = v[5];
+  s.away = v[6];
   return s;
 }
 

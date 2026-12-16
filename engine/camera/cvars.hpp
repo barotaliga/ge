@@ -15,6 +15,11 @@
 //   cam_blend                    share every transition's length; 0 cuts
 //   v_motion                      0..1  comfort: every motion the player did not command
 //   v_shake                       0..1  the shakes alone
+//   v_body                        0/1   the player's own body drawn under the first-person eye,
+//                                       the eye carried on a neck (camera/own_body.hpp)
+//   v_body_ahead v_body_neck v_body_hide   wu   the eyes ahead of the body's middle, the neck's
+//                                       base under the eyes, the hidden head's depth (0: the
+//                                       game's)
 //
 // The cvars are BOUND to a `CameraCvars` in their own units, so a set (a cfg, the console, the
 // command line) writes a field and the camera never looks a name up. `apply_camera_cvars` turns
@@ -27,7 +32,8 @@
 // ge:keywords camera cvars cvar settings cfg fov v_eyeheight v_bob v_rollangle v_kickpitch
 // ge:keywords cl_camera cam_chase_dist fov_speed cam_blend v_motion v_shake comfort world-unit
 // ge:keywords add_camera_cvars apply_camera_cvars apply_first_person_cvars camera-cvars
-// ge:keywords camera-defaults
+// ge:keywords camera-defaults v_body v_body_ahead v_body_neck v_body_hide own_body_of own-body
+// ge:keywords v_breath breathing
 // ge:skill camera console
 // ge:test tests/camera_cvars_test.cpp
 #pragma once
@@ -38,6 +44,7 @@
 #include <string_view>
 
 #include "camera/camera.hpp"
+#include "camera/own_body.hpp"
 #include "console/cvar.hpp"
 
 namespace ge::camera {
@@ -58,6 +65,15 @@ struct CameraDefaults {
   // false: a game whose views are first-person eyes and its own third person registers none, so no
   // setting is offered that nothing reads.
   bool follow_rows = true;
+  // The own body's rows (v_body, v_body_ahead, v_body_neck, v_body_hide); false: a game that draws
+  // no figure of its own under the first-person eye registers none. `body` is the build of the
+  // game's player model, `body_on` whether it shows at first.
+  bool body_rows = false;
+  bool body_on = false;
+  OwnBody body = {};
+  // The breathing head's row (v_breath); false: none. `breath` is its default scale.
+  bool breath_rows = false;
+  double breath = 0;
   // The rung `cl_camera` starts on; empty: no `cl_camera` (the game names its view its own way).
   std::string_view camera = {};
   std::string_view ladder_names = {};  // the rungs, for cl_camera's help
@@ -79,6 +95,10 @@ struct CameraCvars {
   double idlescale = 0, landdip = 1;
   double chasedist = 0, chaseheight = 0;
   double fovspeed = 1, camblend = 1, motion = 1, shake = 1;
+  bool body = false;                                    // v_body
+  double body_ahead = 0, body_neck = 0, body_hide = 0;  // units; 0: `body_base`'s
+  OwnBody body_base = {};                               // the game's build (CameraDefaults::body)
+  double breath = 0;  // v_breath: the breathing head's scale (times v_motion)
   std::string camera;
   console::Cvar* camera_cvar = nullptr;  // null when the game did not ask for cl_camera
   uint32_t camera_seen = 0;              // the revision of cl_camera last applied
@@ -89,6 +109,13 @@ void add_camera_cvars(console::Cvars& cvars, CameraCvars& out, const CameraDefau
 
 // The settings struct the cvars say (metres, radians, shares).
 CameraSettings camera_settings(const CameraCvars& v);
+
+// The own body the cvars say: the game's build with each length a player set (world units times
+// the unit) written over it; the neck's base keeps its slope behind the eyes as it lengthens.
+// `base` in place of the game's registered build: a game whose figure changes (another player
+// model chosen) hands its build each time.
+OwnBody own_body_of(const CameraCvars& v);
+OwnBody own_body_of(const CameraCvars& v, const OwnBody& base);
 
 // Write the first-person cvars over one row: `base` is the row as the game cut it (its view height
 // and landing dip, which the cvars scale), `out` the row the rig frames with. For a game that
