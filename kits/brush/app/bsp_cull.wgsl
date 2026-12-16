@@ -1,6 +1,7 @@
 // THE WORLD'S CULL (bsp_cull.hpp): which of a map's faces a frame draws, on the GPU, in two
 // phases. A face (a CHUNK: its run of triangles, its box, its kind) is drawn when the eye's
-// potentially visible set holds it, its box meets the frustum, and the depth pyramid does not
+// potentially visible set holds it, it is not a flat solid face turned away, its box meets the
+// frustum, and the depth pyramid does not
 // hide it. The EARLY phase tests against LAST frame's pyramid, reprojected; what that hides it
 // marks for the LATE phase, which tests against this frame's pyramid after the early draws. Each
 // phase compacts the drawn faces' triangles in the faces' own order (a scan, not an atomic
@@ -17,11 +18,12 @@ struct Chunk {
   first: u32,  // its first index in the source
   hi: vec3f,
   count: u32,  // its indices
-  info: vec4u,  // x: its kind
+  info: vec4u,  // x: its kind, y: 1 when `plane` is its one side
+  plane: vec4f,  // a flat world face's plane (normal, minus the distance)
 };
 
 struct Params {
-  info: vec4u,  // chunks, indices in the source, the pyramid usable (1), 0
+  info: vec4u,  // chunks, indices in the source, the pyramid usable (1), facing faces only (1)
 };
 
 @group(1) @binding(0) var<uniform> params: Params;
@@ -45,6 +47,7 @@ const kStatOccluded = 2u;
 const kStatHidden = 3u;
 const kStatEarly = 4u;
 const kStatLate = 5u;
+const kStatAway = 6u;
 
 // True when the camera-relative box (lo, hi) lies wholly behind the pyramid's depth seen
 // through `vp`: its corners' rectangle on screen, read at the mip where it spans at most three
@@ -110,6 +113,19 @@ fn test_early(@builtin(global_invocation_id) id: vec3u) {
   chunk_words[i].y = 0u;
   chunk_words[i].x = 0u;
   let ch = chunks[i];
+  // A flat solid face of the world seen from behind: its back is never drawn. The margin keeps a
+  // face whose plane runs through the eye.
+  if (ch.info.y == 1u && dot(ch.plane.xyz, frame.eye.xyz) + ch.plane.w < -1e-3) {
+    atomicAdd(&args[kStats + kStatAway], 1u);
+    return;
+  }
+  // The reference (bsp_cull.hpp's `facing_only`): every face that faces the eye.
+  if (params.info.w != 0u) {
+    atomicAdd(&args[kStats + kStatEarly], 1u);
+    chunk_words[i].y = 2u;
+    chunk_words[i].x = ch.count;
+    return;
+  }
   if ((pvs[i >> 5u] & (1u << (i & 31u))) == 0u) {
     atomicAdd(&args[kStats + kStatPvs], 1u);
     return;
