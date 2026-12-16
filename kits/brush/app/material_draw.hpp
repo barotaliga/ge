@@ -68,6 +68,7 @@
 
 #include "brush/app/material_light.hpp"
 #include "brush/app/material_lines.hpp"
+#include "brush/app/material_morph_draw.hpp"
 #include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
 #include "brush/app/material_sheet.hpp"
@@ -96,6 +97,11 @@ struct PlacedMesh {
   // 0: in every view; 1: in the frame's own view alone (what the eye itself holds); 2: only
   // through a portal or a mirror (the figure the eye looks out of).
   uint8_t shown = 0;
+  // Played on the GPU (material_morph.hpp): the surface, frames and light the vertex stage
+  // blends and lights it by; its own `vertices` are then read only by what the CPU does with
+  // it (a shadow), never drawn.
+  MeshMorph morph;
+  EntityLight light;
 };
 
 // The most a frame's meshes come to, in all, and the most lights that move it holds (0: their
@@ -214,6 +220,7 @@ struct MaterialDraw {
   wgpu::Buffer frames[2];  // [0] the frame's own view, [1] the view through a portal
   // A frame's own geometry: the sky's box faces and cloud layers, sprites turned to the eye.
   wgpu::Buffer own_vertices, own_indices;
+  MorphDraw morph;  // the scene's models played on the GPU (a call `from` 3)
   std::vector<SceneVertex> own_staged;
   std::vector<uint32_t> own_index_staged;
   MeshRoom mesh_room;                   // meshes the buffers hold a view
@@ -256,7 +263,8 @@ struct MaterialDraw {
     uint32_t first = 0, count = 0;  // indices
     uint32_t base = 0;              // added to each index: a mesh's place in the frame's own
     // 0: the scene's buffers; 1: the frame's own; 2: the scene's vertices by the frame's own
-    // indices (a run with surfaces out of sight or patches thinned by distance).
+    // indices (a run with surfaces out of sight or patches thinned by distance); 3: the models
+    // played on the GPU (MaterialDraw::morph).
     uint8_t from = 0;
     // What the eye itself holds (a mesh `shown` 1): drawn in the nearest part of the depth
     // alone (kHeldDepth), so it never reaches into a wall the eye stands against.

@@ -5,13 +5,14 @@
 // covers by the depth looked into it and by the depth under its surface; a sprite's face turns
 // to the eye or pivots about its long axis; a sky's polygons mark the box faces they cover; a
 // map's surfaces group into runs in drawing order with their fog and sprite faces; a curved
-// patch's columns thin by its distance ahead; a run draws what is in sight of it; and one
-// script's records hold golden (tests/golden/brush_material_scene.txt; rewrite it with
+// patch's columns thin by its distance ahead; a run draws what is in sight of it; a model played
+// on the GPU is kept once with every frame and its draw's record names the two frames' rows; and
+// one script's records hold golden (tests/golden/brush_material_scene.txt; rewrite it with
 // GE_GOLDEN_WRITE=1 when a record deliberately changes).
 //
 // ge:summary Test: the material scene: pictures, lifted light, waves, stage records, fog, sprites
 // ge:keywords test brush material scene picture picmip light wave stage-record fog sprite sky run
-// ge:keywords golden patch thin columns distance sight visibility run-drawn v46
+// ge:keywords golden patch thin columns distance sight visibility run-drawn v46 morph add_morph
 // ge:skill brush testing
 #include <cmath>
 #include <cstdio>
@@ -22,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "brush/app/material_morph_draw.hpp"
 #include "brush/app/material_scene.hpp"
 #include "brush/patch_mesh.hpp"
 #include "check.hpp"
@@ -188,6 +190,41 @@ br::Map hand_map() {
   fog.plane = 0;
   m.fogs.push_back(fog);
   return m;
+}
+
+TEST(a_model_played_on_the_gpu_is_kept_once_and_its_record_names_its_frames) {
+  ba::MorphStore store;
+  const int key_a = 0, key_b = 0;
+  // Two vertices, two frames: places then directions, three a vertex a frame.
+  const float st[] = {0, 0, 1, 1};
+  const uint32_t tri[] = {0, 1, 1};
+  const float places[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+  const float dirs[] = {0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, -1};
+  CHECK(ba::add_morph(store, &key_a, st, tri, places, dirs, 2, 2) == 0);
+  CHECK(ba::add_morph(store, &key_b, st, tri, places, dirs, 2, 2) == 1);
+  CHECK(ba::morph_of(store, &key_a) == 0 && ba::morph_of(store, &key_b) == 1);
+  const uint32_t beyond[] = {0, 2, 1};  // an index past its vertices is refused
+  CHECK(ba::add_morph(store, nullptr, st, beyond, places, dirs, 2, 2) == -1);
+  CHECK(store.frames.size() == size_t{2} * 2 * 2 * 6);
+  // The second surface's frame 1, vertex 0: place, then direction.
+  const ba::SceneMorph& m = store.surfaces[1];
+  CHECK(m.first_vertex == 2 && m.first_frame == 4 && m.first_index == 3);
+  CHECK(store.frames[size_t{m.first_frame + 2} * 6] == 7 &&
+        store.frames[size_t{m.first_frame + 2} * 6 + 3] == 1);
+  ba::EntityLight light;
+  light.ambient_bytes[0] = 9;
+  const ba::StageMorph blended = ba::stage_morph(store, {1, 0, 1, 0.25f}, light);
+  // The vertex the draw sees is its index plus the surface's first vertex: plus the offset, its
+  // row.
+  CHECK(blended.offsets[0] + m.first_vertex == m.first_frame);
+  CHECK(blended.offsets[1] + m.first_vertex == m.first_frame + m.vertex_count);
+  CHECK(blended.offsets[3] == 2 && blended.ambient_bytes[0] == 9);
+  float back = 0;
+  std::memcpy(&back, &blended.offsets[2], sizeof back);
+  CHECK(back == 0.25f);
+  CHECK(ba::stage_morph(store, {1, 1, 1, 0.25f}, light).offsets[3] == 1);  // one frame alone
+  CHECK(ba::stage_morph(store, {1, 5, 0, 0.5f}, light).offsets[3] == 1);   // out of range: frame 0
+  CHECK(ba::stage_morph(store, {-1, 0, 0, 0}, light).offsets[3] == 0);     // the mesh's own
 }
 
 TEST(a_picture_comes_down_to_a_power_of_two_and_boxes_down_to_one_texel) {
