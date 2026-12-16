@@ -10,7 +10,7 @@
 // size). The motion is at the render size and in pixels times `motion_scale`; the depth is read so
 // low-resolution motion can be dilated; the exposure is metered by XeSS itself.
 //
-// ge:summary Intel's XeSS on the Direct3D 12 side device: the context, the mode for the sizes, upscaling
+// ge:summary Intel's XeSS on the Direct3D 12 side device: context, mode for the sizes, upscaling
 // ge:keywords gpu xess intel vendor-upscaler super-resolution native-side-path d3d12 windows
 // ge:skill gpu
 // ge:test tests/gpu_native_caps_test.cpp

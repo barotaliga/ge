@@ -9,7 +9,7 @@
 // them). The feature is made in that same list at the first frame and made again when the frame's
 // shape changes (dlss_words.hpp); it is released when the device closes.
 //
-// ge:summary NVIDIA's DLSS on the Direct3D 12 side device (NGX): opened, its feature made, upscaling
+// ge:summary NVIDIA's DLSS on the Direct3D 12 side device (NGX): opened, feature made, upscaling
 // ge:keywords gpu dlss ngx nvidia vendor-upscaler super-resolution native-side-path d3d12 windows
 // ge:skill gpu
 // ge:test tests/gpu_native_caps_test.cpp
