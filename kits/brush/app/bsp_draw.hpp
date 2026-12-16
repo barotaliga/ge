@@ -417,6 +417,10 @@ inline constexpr double kSunCasterHalfM = 8;  // the sun's tile of them: half it
 // get the cubes and which casters the capsules: casters.hpp.
 // A light's source when the map says nothing of its size, m: a bulb's glow (its shadows sharp).
 inline constexpr double kPointSourceM = 0.04;
+// A light the player cannot see over the lightmaps (a fill light the map hangs in the air, no
+// fitting drawn): it stands for light spread from the room round it, so its figures' shadows are
+// soft, as from a wide source of this radius, m, never a bulb's sharp wedge.
+inline constexpr double kUnseenSourceM = 0.5;
 // A flame's source radius as a share of its height (a flame is tall and thin): a wall torch's
 // 0.14 m, a large flame's 0.26 m, a bonfire's 0.5 m.
 inline constexpr double kFlameWidthShare = 0.25;

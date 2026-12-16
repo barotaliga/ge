@@ -1877,10 +1877,17 @@ fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
   if (full <= 1e-5) {
     return 1.0;
   }
-  // The hidden light, at most what the lightmap holds (a light the map's own bake left dimmer).
+  // The hidden light, at most what the lightmap holds (a light the map's own bake left dimmer),
+  // less what the room bounces back into the shadow (kShadowBounce of it): a lamp's light lands on
+  // the floor and walls round the figure and comes back in, so a shadow is never the black of no
+  // light at all, even where one lamp is all the lightmap holds.
   let have = max(dot(lit, kLuma), 1e-4);
-  return 1.0 - min(full - left, have) / have;
+  return 1.0 - min(full - left, have) * (1.0 - kShadowBounce) / have;
 }
+
+// The share of a hidden lamp's light that reaches a figure's shadow anyway, bounced off the room
+// round it (lightmap_shadow): a lit room's shadows keep about a third of the light beside them.
+const kShadowBounce = 0.35;
 
 // THE MOVING CASTERS' SHARE OF THE ROOM'S OWN LIGHT: a body standing in the light hides the light
 // bounced round the room from what is under it too (the light reaching the floor from the
