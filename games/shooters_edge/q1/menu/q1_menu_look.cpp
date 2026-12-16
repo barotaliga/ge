@@ -2,6 +2,7 @@
 //
 // ge:summary Draws Quake's strip pages and help pictures in the pack's own pictures
 // ge:keywords q1-menu quake menu strip band cursor menudot help plaque title classic-look
+// ge:keywords host-columns quit-box quit-joke
 // ge:skill ui
 // ge:test tests/shooters_edge_menu_pages_test.cpp
 #include "shooters_edge/q1/menu/q1_menu_look.hpp"
@@ -254,6 +255,16 @@ float label_left(const ClassicArt& art, std::string_view page) {
   return plaque != nullptr ? 16 + art.width_of(*plaque) : 0;
 }
 
+// The host page's choices stand in columns of their own, so an episode's or a level's long name
+// fits (20 glyphs from x 160); every other row in the menu's.
+ClassicColumns columns(std::string_view page, const ui::Item& it) {
+  if (page == "host" && it.kind == ui::ItemKind::choice) return {136, 144, 160, 20};
+  return {};
+}
+
+// The quit box a joke stands in: 24 glyphs by four lines, the answers a line under it.
+constexpr ClassicQuestion kQuitBox{.x = 56, .y = 76, .columns = 24, .lines = 4, .gap = 16};
+
 }  // namespace
 
 ClassicLayout q1_strip_layout(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
@@ -282,7 +293,9 @@ const ClassicPages& q1_classic_pages() {
                                   .label_left = label_left,
                                   .word = word,
                                   .word_width = word_width,
-                                  .board = &q1_board()};
+                                  .board = &q1_board(),
+                                  .columns = columns,
+                                  .question = &kQuitBox};
   return pages;
 }
 

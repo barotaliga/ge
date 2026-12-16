@@ -427,7 +427,7 @@ bool same_light(const ba::EntityLight& a, const ba::EntityLight& b) {
 
 void Q3Things::add_gore(const ThingsFrame& f) {
   if (!gore_on_) return;
-  step_gore_points(ragdolls_, limp_world_, double(now_ms_) / 1000);
+  step_gore_points(ragdolls_, limp_world_, double(now_ms_) / 1000, kGorePieceRoom);
   constexpr double kUnit = ge::brush::kUnitM;
   constexpr float kAxis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
   ++gore_frame_;

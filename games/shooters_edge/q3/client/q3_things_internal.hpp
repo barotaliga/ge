@@ -74,7 +74,8 @@ constexpr size_t kMarkCount = 9;
 // Wounds on a figure (q3_wounds.hpp): a hit pinned to skin this near where the blood was struck,
 // the most kept, and the hole and the stain round it (units).
 constexpr float kWoundReach = 16, kWoundHole = 1.6f, kWoundStain = 4.5f, kWoundLift = 0.35f;
-// r_gore: the torn pieces drawn at once (q3_things_gore.cpp); more are left undrawn.
+// r_gore: the torn pieces kept and drawn at once (q3_things_meshes.cpp); a new one past it drops
+// the oldest.
 constexpr uint32_t kGorePieceRoom = 16;
 constexpr size_t kMostWounds = 64;  // the lost connection, talking, six awards, a friend
 constexpr float kFlagBehind = 16,

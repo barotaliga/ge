@@ -33,15 +33,22 @@
 // What it costs: one full-size depth load for the texel, four for its normal and
 // 2 x kAoSlices x kAoSteps along the slices, a half-size texel each, then nine loads to smooth it;
 // the far ground's texels, whose radius on screen is under two pixels, stop after the normal.
+// A step under 4 pixels reads the full-size depth; a longer one reads the DEPTH CHAIN
+// (`ao_depth.wgsl`, the pass's first dispatches): each half-size texel's nearest surface as a
+// scale of the near plane's point, at the half, quarter and eighth size, the level picked so its
+// texel is at most half the stride. The full-size depth read 80 pixels apart misses the cache on
+// every load; the chain's small levels stay in it, and its point is a scale of an affine
+// function of the pixel, not a matrix product.
 //
 // ge:summary Ambient occlusion: a half-size horizon search over the depth, read by the sky's light
 // ge:keywords render ambient-occlusion ao gtao horizon-based ssao sky-visibility half-size
 // ge:keywords create_ao_pipelines create_ao_targets encode_ao set_ao ao-settings r_ao
-// ge:keywords encode_ao_apply create_ao_apply ao-apply no-prepass
+// ge:keywords encode_ao_apply create_ao_apply ao-apply no-prepass depth-chain ao-depth
 // ge:skill render
 // ge:test tests/render_ao_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "gpu/device.hpp"
@@ -53,6 +60,7 @@ namespace ge::render {
 inline constexpr uint32_t kAoSlices = 2;  // the slices round the view ray a texel a frame
 inline constexpr uint32_t kAoSteps = 4;   // the steps out each way along a slice
 inline constexpr uint32_t kAoRays = 4;    // traced: the rays a texel a frame
+inline constexpr uint32_t kAoLevels = 3;  // the depth chain's levels: texels of 2, 4, 8 pixels
 
 struct AoSettings {
   double strength = 0;    // the occlusion's share taken off the sky's light, 0..1; 0: off
@@ -69,6 +77,14 @@ struct Ao {
   wgpu::BindGroupLayout layout, blur_layout;
   wgpu::BindGroup group, blur_group;
   uint32_t pipeline = 0, p_blur = 0;
+  // The depth chain the search's far steps read (`ao_depth.wgsl`): R32F at the half size with
+  // `levels` mips, a view and a group to make each.
+  wgpu::Texture chain;
+  wgpu::TextureView chain_view;
+  std::array<wgpu::TextureView, kAoLevels> chain_levels;
+  std::array<wgpu::BindGroup, kAoLevels> chain_groups;
+  wgpu::BindGroupLayout chain_first, chain_down;  // level 0 off the depth; a level off the last
+  uint32_t chain_count = 0, p_chain_first = 0, p_chain_down = 0;
   // The pass applied after the fact (`create_ao_apply`): its layout, its group over the target and
   // the depth, its pipeline (0: not made).
   wgpu::BindGroupLayout apply_layout;
@@ -90,7 +106,7 @@ void create_ao_targets(gpu::Device& device, Ao& ao, uint32_t width, uint32_t hei
                        const wgpu::Buffer& frame_uniforms, const wgpu::TextureView& depth);
 // The strength and the radius, written to the pass's own block.
 void set_ao(gpu::Device& device, const Ao& ao, const AoSettings& settings);
-// The pass ("ao"): the search, then the smoothing.
+// The pass ("ao"): the depth chain, the search, then the smoothing.
 void encode_ao(const Ao& ao, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                wgpu::CommandEncoder& encoder);
 
