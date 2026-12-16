@@ -16,11 +16,14 @@
 // figure outright (a gib kill), the game's pieces thrown by the blow (`r_gore 0`) beside the figure
 // torn from its own model (`r_gore 1`, client/ragdoll_gore.hpp).
 //
+// With `--deathcam=1` the figure is the viewer's own, filmed from his eyes at v_deathcam 0, 1 and 2
+// (client/death_view.hpp): killed, or burst outright with `--gore=2`.
+//
 // Run: `make lab LAB=se-q3-deaths ARGS="--basedir=<folder> --map=q3dm1 --figure=sarge"`.
 //
 // ge:summary Lab: a Quake III player killed by a rocket, the dying animation beside the limp body
 // ge:keywords se-q3-deaths ragdoll v_ragdoll limp-body death quake3 figure rocket gif side-view
-// ge:keywords r_gore
+// ge:keywords r_gore v_deathcam death-camera
 // ge:skill shooter labs assets
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #include <algorithm>
@@ -44,6 +47,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/death_view.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -171,6 +175,124 @@ cl::Q3Scene staged(const lm::View& v, int32_t now_ms, uint8_t toggle, float ahea
   return scene;
 }
 
+// --deathcam=1: the figure is the viewer's own, filmed from his eyes at v_deathcam 0, 1 and 2
+// (client/death_view.hpp), his limp body drawn by the game's drawer (`ThingsHead`): killed
+// (--gore=0) the eye rides its head bone, burst (--gore=2) the skull the burst threw. Alive his eye
+// stands 26 units over him looking his way; dead the classic view drops to 16 under his origin.
+void film_deathcam(gl::Lab& lab, ge::gpu::Device& d, ge::gpu::Target& out,
+                   const cl::SearchPath& files, const cl::LoadedMap& map, const lm::View& v,
+                   const std::string& figure, const std::string& map_name, uint32_t w, uint32_t h,
+                   double seconds, float ahead, int gore) {
+  constexpr int kModes = 3;
+  cl::WorldDrawPtr drawn[kModes];
+  shooters_edge::look::Picture pictures[kModes];
+  std::string error;
+  const std::vector<std::string> figure_files{figure + "/default"};
+  for (int k = 0; k < kModes; ++k) {
+    pictures[k].classic = false;
+    pictures[k].ce.ragdolls = true;
+    pictures[k].ragdoll_gibs = gore > 0;
+    pictures[k].gore = gore > 0 && lab.arg_num("tear") != 0;
+    pictures[k].fill_shadows = lab.arg_num("fill-shadows");
+    cl::ModelLoad models;
+    models.figures = figure_files;
+    drawn[k] = cl::create_world_draw(d, files, map, w, h, wgpu::TextureFormat::RGBA8Unorm,
+                                     pictures[k], {}, error, models, cl::q3_adapter());
+    if (!drawn[k]) {
+      std::string what = "se-q3-deaths: no world of ";
+      what.append(map_name).append(": ").append(error);
+      lab.fail(what, "Read the gpu: lines above. Skill: render.");
+      return;
+    }
+  }
+  const std::vector<std::string> figure_names{figure};
+  const std::vector<std::string> figure_skins(1);
+  cl::DeathView dv[kModes];
+  std::vector<std::vector<gl::Picture>> moments;
+  std::vector<gl::Picture> gif;
+  double turned[kModes] = {0, 0, 0}, off[kModes] = {-1, -1, -1};
+  bool rode[kModes] = {false, false, false};
+  const auto end_ms = int32_t(seconds * 1000);
+  for (int32_t now = 0; now <= end_ms; now += kStepMs) {
+    cl::Q3Scene scene = staged(v, now, 0, ahead, gore);
+    for (cl::Q3SceneFigure& f : scene.figures) f.own = true;
+    const bool dead = now >= kKillMs;
+    const cl::Q3SceneFigure me = staged(v, 0, 0, ahead, 0).figures.front();
+    std::vector<gl::Picture> row;
+    for (int k = 0; k < kModes; ++k) {
+      cl::FxFrame fx;
+      fx.q3 = &scene;
+      fx.q3_figures = figure_names;
+      fx.q3_skins = figure_skins;
+      fx.own_dead = dead;
+      fx.own_body = cl::death_view_wants_body(k, dead);
+      ge::camera::Pose pose;
+      pose.eye = cl::engine_point({me.origin.x, me.origin.y, me.origin.z + (dead ? -16.f : 26.f)});
+      pose.yaw = cl::engine_heading(me.pose.view[1]);
+      pose.fov_y = double(v.eye.fov_y) * std::numbers::pi / 180;
+      ge::render::FrameView view;
+      pose.near_m = view.near_m;
+      ge::camera::to_frame_view(pose, view);
+      view.time_s = double(now) / 1000;
+      fx.own_head = &dv[k].drawn;
+      const cl::ThingsHead head = dv[k].drawn;
+      const bool drawer = cl::death_view_drawn(dv[k]) != nullptr;
+      cl::death_view(dv[k], k,
+                     {.entity = me.entity, .dead = dead, .things = cl::death_view_drawn(dv[k])},
+                     double(now) / 1000, view);
+      rode[k] = rode[k] || dv[k].active;
+      if (dv[k].active && drawer) {
+        const double* e = head.body ? head.eye : nullptr;
+        const ge::core::Vec3 p = e != nullptr
+                                     ? ge::core::Vec3{e[0], e[1], e[2]}
+                                     : cl::engine_point({head.at[0], head.at[1], head.at[2]});
+        off[k] = ge::core::hypot3(view.eye[0] - p.x, view.eye[1] - p.y, view.eye[2] - p.z);
+        const ge::core::Quat q =
+            dv[k].gib ? dv[k].tumble
+                      : ge::core::Quat{head.turn[0], head.turn[1], head.turn[2], head.turn[3]};
+        turned[k] = std::max(turned[k], 2 * ge::core::libm::acos(std::min(1.0, std::fabs(q.w))) *
+                                            180 / std::numbers::pi);
+      }
+      ge::ui::DrawList overlay;
+      overlay.begin(int(w), int(h));
+      cl::draw_world(d, *drawn[k], view, fx, nullptr, double(kStepMs) / 1000, overlay, out.view);
+      if (now % 50 != 0) continue;
+      const ge::gpu::Image img = ge::gpu::read_now(d, out);
+      row.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
+    }
+    if (row.size() != size_t(kModes)) continue;
+    const std::vector<std::string> names{"v_deathcam 0", "v_deathcam 1", "v_deathcam 2"};
+    gif.push_back(es::sheet_of(row, names, kModes));
+    moments.push_back(row);
+  }
+  for (int k = 0; k < kModes; ++k) {
+    const std::string m = "deathcam" + std::to_string(k);
+    lab.metric(m + ".rode", rode[k] ? 1 : 0, "", gl::Det::measured);
+    lab.metric(m + ".eye_off_head_m", off[k], "m", gl::Det::measured);
+    lab.metric(m + ".head_turn_deg", turned[k], "deg", gl::Det::measured);
+  }
+  if (moments.empty()) return;
+  std::vector<gl::Picture> sheet;
+  std::vector<std::string> names;
+  for (int k = 0; k < kModes; ++k)
+    for (const int32_t at : {kKillMs - 100, kKillMs + 200, kKillMs + 500, kKillMs + 1000, end_ms}) {
+      const size_t i = std::min(moments.size() - 1, size_t(at / 50));
+      sheet.push_back(moments[i][size_t(k)]);
+      names.push_back("v_deathcam " + std::to_string(k) + "  " +
+                      ge::core::num::to_fixed(double(int32_t(i) * 50 - kKillMs) / 1000, 2) + " s");
+    }
+  lab.shot({"deathcam",
+            "A Quake III player's own death at each v_deathcam",
+            figure + " on " + map_name +
+                (gore == 2 ? " burst outright by a rocket" : " killed by a rocket at the chest") +
+                ", seen from his own eyes: a row a v_deathcam (0, 1, 2), moments across.",
+            gore == 2 ? "1: on the flying skull, level; 2: tumbling with it"
+                      : "1: on the limp body's head, level; 2: turning with it",
+            {{"map", map_name}, {"figure", figure}}},
+           es::sheet_of(sheet, names, 5), gl::Det::measured);
+  lab.attach("deathcam.gif", gl::encode_gif_frames(gif, 5), gl::Det::measured);
+}
+
 void run(gl::Lab& lab) {
   const std::string basedir = lab.arg("basedir");
   std::string map_name = lab.arg("map");
@@ -219,6 +341,10 @@ void run(gl::Lab& lab) {
   }
   ge::gpu::Device& d = *device;
   ge::gpu::Target out = ge::gpu::create_target(d, "se-q3-deaths.final", w, h);
+  if (lab.arg_num("deathcam") > 0) {
+    film_deathcam(lab, d, out, files, *map, v, figure, map_name, w, h, seconds, ahead, gore);
+    return;
+  }
   cl::WorldDrawPtr drawn[kLooks];
   const std::vector<std::string> figure_files{figure + "/default"};
   shooters_edge::look::Picture pictures[kLooks];  // the draws read them every frame
@@ -310,6 +436,9 @@ const gl::LabSpec kSpec{
       "1: the second rocket bursts the corpse, 2: the first bursts it outright; "
       "r_gore 0 beside 1"},
      {"pitch", "0", "degrees the eye looks further down than the start's"},
+     {"tear", "1", "with --deathcam and --gore: 0 the game's pieces (its skull), 1 torn (r_gore)"},
+     {"deathcam", "0",
+      "1: the figure is the viewer's own, seen from his eyes at v_deathcam 0, 1 and 2"},
      {"fill-shadows", "0", "1: every map light throws the figures' shadows (r_fill_shadows)"},
      {"width", "400", "the picture's width"},
      {"height", "250", "the picture's height"}},

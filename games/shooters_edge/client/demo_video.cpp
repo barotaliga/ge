@@ -725,13 +725,19 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     thread_local FxScene scene;
     demo_fx_scene(s, demo_fx, map.get(), view, scene);
     step_fx(scene, fx_state, at, 1.0 / o.fps, fx);
-    death_view(death_cam, death_mode,
-               {.entity = fx.has_own ? fx.own.entity : 0,
-                .dead = fx.own_dead,
-                .own = fx.has_own ? &fx.own : nullptr,
-                .models = fx_state.models,
-                .ragdolls = &fx_state.models->ragdolls},
-               at, view);
+    {
+      const int entity = fx.has_own ? fx.own.entity : 0;
+      fx.own_body = death_view_wants_body(death_mode, fx.own_dead);
+      fx.own_head = &death_cam.drawn;
+      death_view(death_cam, death_mode,
+                 {.entity = entity,
+                  .dead = fx.own_dead,
+                  .own = fx.has_own ? &fx.own : nullptr,
+                  .models = fx_state.models,
+                  .ragdolls = &fx_state.models->ragdolls,
+                  .things = death_view_drawn(death_cam)},
+                 at, view);
+    }
     // The game's own things of this frame, as a window's frame hands them to their drawer.
     if (s.module != nullptr && s.module->frame_things != nullptr) {
       const FrameThings own = s.module->frame_things(s);

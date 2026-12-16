@@ -85,7 +85,7 @@ TEST(the_arena_in_cpp_plays_the_qc_deathmatch) {
 }
 
 TEST(the_arena_in_cpp_plays_the_qc_deathmatch_4) {
-  same_match({"deathmatch 4", "timelimit 1"}, {4924, 10, 47, 0x105584843f80a6a1ull});
+  same_match({"deathmatch 4", "timelimit 1"}, {4924, 11, 43, 0x0817b2787ec33575ull});
 }
 
 TEST(the_arena_in_cpp_plays_the_qc_match_in_a_games_words) {

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/math.hpp"
+#include "ragdoll/head.hpp"
 #include "ragdoll/skin.hpp"
 #include "shooters_edge/app/corpse_burst.hpp"
 #include "shooters_edge/app/gore_cut.hpp"
@@ -167,6 +168,11 @@ Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
                     piece.cap_tris.begin() +
                         std::ptrdiff_t(std::min<size_t>(piece.cap_tris.size(), kGoreCapVerts)));
   q.gore = true;
+  q.torn_from = b.gore ? b.torn_from : b.entity;
+  if (b.shape != nullptr) {
+    const int32_t head = rg::head_bone(*b.shape, b.body, {0, 1, 0});
+    q.head_piece = head >= 0 && bones[size_t(head)];
+  }
   q.burst = true;  // its entity, if it keeps one, draws it no more: the gore pass does
   q.torn_t = t;
   q.written = 0;

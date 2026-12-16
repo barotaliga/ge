@@ -266,6 +266,75 @@ SkyColours sky_box_colours(const Scene& scene) {
 
 namespace {
 
+// THE FLAMES' FACES AS FIRES (Texture::fire, a 46 map's under r_flames): the faces of one flame
+// (crossed quads, kFlameJoin units apart at most) are one fire, its base at their box's foot, a
+// wall torch when shorter than kFlameLarge units, else a large flame; it burns in the light of the
+// nearest light entity within kFlameLightReach units that has no fire yet, or of a light of its
+// own that lights nothing when none is.
+constexpr float kFlameJoin = 24, kFlameLarge = 48, kFlameLightReach = 96;
+
+void flame_faces_fires(Scene& s) {
+  const Map& m = s.map;
+  struct Flame {
+    float lo[3], hi[3];
+  };
+  std::vector<Flame> flames;
+  for (const Surface& sf : m.surfaces) {
+    if (sf.texture >= m.textures.size() || !m.textures[sf.texture].fire || sf.count == 0) continue;
+    Flame f{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
+    for (uint32_t i = sf.first; i < sf.first + sf.count && i < m.indices.size(); ++i) {
+      if (m.indices[i] >= m.vertices.size()) continue;
+      const Vertex& v = m.vertices[m.indices[i]];
+      for (int k = 0; k < 3; ++k) {
+        f.lo[k] = std::min(f.lo[k], v.pos[k]);
+        f.hi[k] = std::max(f.hi[k], v.pos[k]);
+      }
+    }
+    if (f.lo[0] > f.hi[0]) continue;
+    Flame* into = nullptr;
+    for (Flame& g : flames) {
+      bool near = true;
+      for (int k = 0; k < 3 && near; ++k)
+        near = f.lo[k] < g.hi[k] + kFlameJoin && f.hi[k] > g.lo[k] - kFlameJoin;
+      if (near) {
+        into = &g;
+        break;
+      }
+    }
+    if (into == nullptr) {
+      flames.push_back(f);
+      continue;
+    }
+    for (int k = 0; k < 3; ++k) {
+      into->lo[k] = std::min(into->lo[k], f.lo[k]);
+      into->hi[k] = std::max(into->hi[k], f.hi[k]);
+    }
+  }
+  for (const Flame& f : flames) {
+    const float foot[3] = {0.5f * (f.lo[0] + f.hi[0]), 0.5f * (f.lo[1] + f.hi[1]), f.lo[2]};
+    double at[3];
+    to_engine(foot, at);
+    PointLight* by = nullptr;
+    double nearest = kFlameLightReach * kUnitM;
+    for (PointLight& l : s.lights) {
+      if (l.fire != Fire::none) continue;
+      const double d = std::hypot(l.pos[0] - at[0], l.pos[1] - at[1], l.pos[2] - at[2]);
+      if (d < nearest) nearest = d, by = &l;
+    }
+    if (by == nullptr) {
+      PointLight own;
+      for (int k = 0; k < 3; ++k) own.pos[k] = at[k];
+      own.value = 0;
+      own.reach = 0;
+      s.lights.push_back(own);
+      by = &s.lights.back();
+    }
+    by->fire = f.hi[2] - f.lo[2] < kFlameLarge ? Fire::wall_torch : Fire::large;
+    by->fire_placed = true;
+    for (int k = 0; k < 3; ++k) by->fire_at[k] = at[k];
+  }
+}
+
 void stand_columns(Scene& s) {
   for (const Entity& e : s.map.entities) {
     double o[3];
@@ -417,6 +486,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       s.lights.push_back(l);
     }
   }
+  flame_faces_fires(s);
   place_fires(s);
   seen_lights(s);
   return true;

@@ -10,7 +10,7 @@
 // the device closes.
 //
 // NGX finds DLSS's run-time library (copied beside the program by the build) in the program's own
-// folder, and writes its logs under the temporary folder's `ge-ngx`.
+// folder, and writes its logs under the temporary folder's `ge-ngx` (dlss_words.hpp).
 //
 // ge:summary NVIDIA's DLSS on the Vulkan side device (NGX): opened, its feature made, upscaling
 // ge:keywords gpu dlss ngx nvidia vendor-upscaler super-resolution native-side-path vulkan
@@ -19,64 +19,36 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
-#include <system_error>
 #include <vector>
 
 #include "gpu/native/vendor_upscaler.hpp"
-
-#if defined(__linux__)
-#include <unistd.h>
-#endif
 
 #include <vulkan/vulkan_core.h>
 
 #include <nvsdk_ngx_helpers_vk.h>
 #include <nvsdk_ngx_vk.h>
 
+#include "gpu/vendor/dlss_words.hpp"
+
 namespace ge::gpu {
 
 namespace {
 
-// This engine's project id for NGX's custom-engine route (a fixed GUID, not a game's).
-constexpr const char* kProjectId = "b53befbe-d2f8-4bdd-85ec-55d6e28989e1";
+using dlss::kProjectId;
+using dlss::program_folder;
+using dlss::result_words;
 
 // The one feature in use: the side device opens DLSS once per process.
 struct Feature {
   NVSDK_NGX_Handle* handle = nullptr;
   NVSDK_NGX_Parameter* params = nullptr;
-  uint32_t width = 0, height = 0, out_width = 0, out_height = 0;
-  bool hdr = false;
-  bool depth_inverted = false;
+  dlss::Shape shape;
 };
 Feature g_feature;
 
 void release(Feature& f) {
   if (f.handle != nullptr) NVSDK_NGX_VULKAN_ReleaseFeature(f.handle);
   f.handle = nullptr;
-}
-
-std::filesystem::path program_folder() {
-#if defined(__linux__)
-  std::error_code ec;
-  const std::filesystem::path exe = std::filesystem::read_symlink("/proc/self/exe", ec);
-  if (!ec) return exe.parent_path();
-#endif
-  return std::filesystem::current_path();
-}
-
-std::string result_words(NVSDK_NGX_Result r) {
-  switch (r) {
-    case NVSDK_NGX_Result_FAIL_FeatureNotSupported:
-      return "this GPU has no DLSS";
-    case NVSDK_NGX_Result_FAIL_PlatformError:
-      return "the driver is not NVIDIA's, or is too old for DLSS";
-    case NVSDK_NGX_Result_FAIL_OutOfDate:
-      return "the NVIDIA driver is too old for DLSS: update it";
-    case NVSDK_NGX_Result_FAIL_UnableToWriteToAppDataPath:
-      return "DLSS could not write its log folder";
-    default:
-      return "DLSS did not start (NGX " + std::to_string(static_cast<unsigned>(r)) + ")";
-  }
 }
 
 void extensions(std::vector<std::string>& instance, std::vector<std::string>& device) {
@@ -90,10 +62,7 @@ void extensions(std::vector<std::string>& instance, std::vector<std::string>& de
 
 bool open(void* instance, void* physical_device, void* device, void* gipa, void* gdpa,
           std::string& why) {
-  const std::filesystem::path logs = std::filesystem::temp_directory_path() / "ge-ngx";
-  std::error_code ec;
-  std::filesystem::create_directories(logs, ec);
-  const std::wstring logs_w = logs.wstring();
+  const std::wstring logs_w = dlss::log_folder().wstring();
   const std::wstring folder = program_folder().wstring();
   const wchar_t* paths[] = {folder.c_str()};
   NVSDK_NGX_FeatureCommonInfo info{};
@@ -136,41 +105,19 @@ NVSDK_NGX_Resource_VK resource(const VendorImageVk& im, bool write) {
 bool evaluate(void* device, void* command_buffer, const VendorFrameVk& frame, std::string& why) {
   const auto cb = static_cast<VkCommandBuffer>(command_buffer);
   Feature& f = g_feature;
-  const bool same = f.handle != nullptr && f.width == frame.colour.width &&
-                    f.height == frame.colour.height && f.out_width == frame.output.width &&
-                    f.out_height == frame.output.height && f.hdr == frame.hdr &&
-                    f.depth_inverted == frame.depth_inverted;
+  const dlss::Shape shape = dlss::shape_of(frame);
+  const bool same = f.handle != nullptr && f.shape == shape;
   if (!same) {
     release(f);
-    NVSDK_NGX_DLSS_Create_Params create{};
-    create.Feature.InWidth = frame.colour.width;
-    create.Feature.InHeight = frame.colour.height;
-    create.Feature.InTargetWidth = frame.output.width;
-    create.Feature.InTargetHeight = frame.output.height;
-    // The quality mode only names a size ratio; the sizes above are what DLSS runs at.
-    create.Feature.InPerfQualityValue = frame.colour.width == frame.output.width
-                                            ? NVSDK_NGX_PerfQuality_Value_DLAA
-                                            : NVSDK_NGX_PerfQuality_Value_MaxQuality;
-    // Motion at the render size, the jitter not in it; DLSS meters the exposure itself.
-    create.InFeatureCreateFlags =
-        NVSDK_NGX_DLSS_Feature_Flags_MVLowRes | NVSDK_NGX_DLSS_Feature_Flags_AutoExposure |
-        (frame.hdr ? NVSDK_NGX_DLSS_Feature_Flags_IsHDR : 0) |
-        (frame.depth_inverted ? NVSDK_NGX_DLSS_Feature_Flags_DepthInverted : 0);
+    NVSDK_NGX_DLSS_Create_Params create = dlss::create_params(shape);
     const NVSDK_NGX_Result r = NGX_VULKAN_CREATE_DLSS_EXT1(static_cast<VkDevice>(device), cb, 1, 1,
                                                            &f.handle, f.params, &create);
     if (NVSDK_NGX_FAILED(r)) {
       f.handle = nullptr;
-      why = "DLSS could not start for " + std::to_string(frame.colour.width) + "x" +
-            std::to_string(frame.colour.height) + " to " + std::to_string(frame.output.width) +
-            "x" + std::to_string(frame.output.height) + " (" + result_words(r) + ")";
+      why = dlss::start_words(shape, r);
       return false;
     }
-    f.width = frame.colour.width;
-    f.height = frame.colour.height;
-    f.out_width = frame.output.width;
-    f.out_height = frame.output.height;
-    f.hdr = frame.hdr;
-    f.depth_inverted = frame.depth_inverted;
+    f.shape = shape;
   }
   NVSDK_NGX_Resource_VK colour = resource(frame.colour, false);
   NVSDK_NGX_Resource_VK depth = resource(frame.depth, false);
