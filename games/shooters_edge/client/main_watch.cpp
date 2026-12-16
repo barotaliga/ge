@@ -183,6 +183,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& told = r.late.told;
   auto& stride_cvars = r.early.stride_cvars;
   auto& shown = r.late.shown;
+  auto& death_cam = r.late.death_cam;
   auto& shots = r.shots;
   auto& shot_copy = r.shot_copy;
   auto& screen_graph = r.early.screen_graph;
@@ -408,7 +409,17 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
           ? 0
           : cl::third_person_view(game_cvars.session, view, ground,
                                   behind_movers(bench_map ? &bench_map->spec.models : nullptr));
-  bench_demo_fx.draw_own = demo_eyes.behind > 0 || own_behind > cl::kOwnFigureUnits;
+  // v_deathcam rides his head while the view is his own eyes: dead, his body drawn to fall limp
+  // (whether he wears one, as of the last frame's effects).
+  const bool own_eyes =
+      !free_look.held && demo_eyes.behind <= 0 && own_behind <= cl::kOwnFigureUnits;
+  const cl::DeathScene last_death{.entity = bench_fx.has_own ? bench_fx.own.entity : 0,
+                                  .dead = bench_fx.own_dead,
+                                  .own = bench_fx.has_own ? &bench_fx.own : nullptr,
+                                  .models = &cl::world_models(*world)};
+  bench_demo_fx.draw_own =
+      demo_eyes.behind > 0 || own_behind > cl::kOwnFigureUnits ||
+      (own_eyes && cl::death_view_draws_own(game_cvars.session.death_cam, last_death));
   bench_demo_fx.own_alpha = demo_eyes.behind > 0 ? 1 : float(cl::own_figure_alpha(own_behind));
   // His own body from his eyes (v_body): none while a camera behind draws the whole figure.
   bench_demo_fx.body = bench_demo_fx.draw_own || own_behind > 0 ? cl::OwnBodyCut{} : demo_eyes.body;
@@ -480,6 +491,14 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                             ? nullptr
                             : &view_settings;
   cl::demo_fx_step(ds, bench_demo_fx, bench_map.get(), view, bench_fx_state, fx_t, fx_dt, bench_fx);
+  {  // v_deathcam: dead, the eyes on his head (death_view.hpp)
+    const cl::DeathScene death{.entity = bench_fx.has_own ? bench_fx.own.entity : 0,
+                               .dead = bench_fx.own_dead,
+                               .own = bench_fx.has_own ? &bench_fx.own : nullptr,
+                               .models = bench_fx_state.models,
+                               .ragdolls = &bench_fx_state.models->ragdolls};
+    cl::death_view(death_cam, own_eyes ? game_cvars.session.death_cam : 0, death, fx_t, view);
+  }
   bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
   // See-through liquids on a joined server where its `watervis` allows; a demo always may.
   bench_fx.see_through = !drawn_remote || shooters_edge::look::watervis_allowed(ds.serverinfo);

@@ -148,6 +148,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
                  : (k & kWaterContents) ? Liquid::water
                                         : Liquid::none;
       t.portal = o.portal_fields && portal_field_name(t.name);
+      t.fire = o.flame_fires && flame_fire_name(t.name);
     }
   }
 

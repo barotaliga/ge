@@ -53,6 +53,9 @@ struct ReadOptions {
   // Whether a 46 map's teleporter fields are marked as such (Texture::portal), to be drawn as a
   // field (r_teleports in the modern look); off, they stay plain faces drawn by their materials.
   bool portal_fields = false;
+  // Whether a 46 map's flames are marked as such (Texture::fire), to be burnt as gas (r_flames in
+  // the modern look); off, they stay faces drawn by their materials.
+  bool flame_fires = false;
 };
 
 // The map in `bytes`; false with the reason in `*error` (`*out` is then unspecified).

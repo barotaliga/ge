@@ -117,18 +117,28 @@ struct ClassicArt {
     return static_cast<float>(img.height) / density;
   }
 
-  // Quake's menu pictures (its strips): the menu, the lobby and the scoreboard drawn in
-  // them.
-  bool loaded() const { return !glyphs.empty() && find("mainmenu") != nullptr; }
-  // Quake II's menu pictures (its main menu's plates, `m_main_game` ..; its adapter reads them):
-  // the menu drawn in them on a 320 x 240 screen, the lobby and the scoreboard staying modern.
-  bool plates() const {
-    return !glyphs.empty() && find("m_main_game") != nullptr && find("mainmenu") == nullptr;
-  }
-  // The menu has a classic look to draw (either set).
-  bool menu_ready() const { return loaded() || plates(); }
-  // The classic screen's height, classic px: 200, or Quake II's 240.
-  float screen_height() const { return plates() ? 240.0f : 200.0f; }
+  // WHAT THE SET IS, said by the game that read it (its adapter or its menu's art loader), never
+  // guessed here from its pictures' names: the game's id (`q1`, `q2`; empty: no menu set), the
+  // classic screen's height its pictures are made for (200, or 240), whether the lobby and the
+  // scoreboard are drawn in it too (else they stay modern), and the SELECT GAME page's rows on it.
+  std::string game;
+  float screen = 200;
+  bool lobby = false;
+  struct GameRows {
+    float name = 20;    // a game's name picture's height, classic px
+    float ease = 14;    // the room under the name at ease, before the 8 px of the next row
+    float edition = 4;  // the edition's line under the name at its tightest
+  };
+  GameRows game_rows;
+
+  // The menu, the lobby and the scoreboard drawn in the set.
+  bool loaded() const { return !glyphs.empty() && !game.empty() && lobby; }
+  // The menu has a classic look to draw.
+  bool menu_ready() const { return !glyphs.empty() && !game.empty(); }
+  // Whether the set is game `id`'s own pictures.
+  bool of(std::string_view id) const { return menu_ready() && game == id; }
+  // The classic screen's height, classic px.
+  float screen_height() const { return screen; }
   const ge::ui::Image* find(std::string_view name) const;
   // The palette's colour `index` (0..255), opaque.
   ge::ui::Color colour(int index) const;

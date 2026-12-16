@@ -194,6 +194,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   auto& shot_copy = r.shot_copy;
   auto& shots = r.shots;
   auto& shown = r.late.shown;
+  auto& death_cam = r.late.death_cam;
   auto& stride_cvars = r.early.stride_cvars;
   auto& surface = r.late.surface;
   auto& synth = r.early.synth;
@@ -350,6 +351,17 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   if (behind > cl::kOwnFigureUnits && fx.has_self) {  // fading as a wall pushes the camera in
     fx.models.push_back(fx.self);
     fx.models.back().alpha *= float(cl::own_figure_alpha(behind));
+  }
+  {  // v_deathcam: dead, the eyes on his head, his body drawn for it to fall as one
+    const cl::DeathScene death{.entity = fx.has_own ? fx.own.entity : 0,
+                               .dead = fx.own_dead,
+                               .own = fx.has_own ? &fx.own : nullptr,
+                               .models = fx_state.models,
+                               .ragdolls = fx_state.models ? &fx_state.models->ragdolls : nullptr};
+    if (behind <= cl::kOwnFigureUnits &&
+        cl::death_view_draws_own(game_cvars.session.death_cam, death))
+      fx.models.push_back(fx.own);
+    cl::death_view(death_cam, game_cvars.session.death_cam, death, drawn_t, view);
   }
   // See-through liquids where the server allows them (its `watervis`).
   fx.see_through =

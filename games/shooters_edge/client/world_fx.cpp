@@ -647,6 +647,8 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   Placed self;
   const bool has_self =
       l.own > 0 && !l.me.dead && l.placed_of && (self = l.placed_of(l.own)).modelindex > 0;
+  out.has_own = l.own > 0 && l.placed_of && (out.own = l.placed_of(l.own)).modelindex > 0;
+  out.own_dead = l.own > 0 && l.me.dead;
   thread_local std::vector<Missile> missiles;
   out.held = s.held;
   step_fx_models(l, s, t, out, self, has_self, missiles);

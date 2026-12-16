@@ -145,6 +145,12 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
       out.menu.pictures.emplace(name, picture(name, std::move(pic)));
   }
   if (printed == kPrinted) out.menu.strip_print = print;
+  // The plates are made for a 320 x 240 screen; the lobby and the scoreboard stay modern.
+  if (!out.menu.glyphs.empty() && out.menu.find("m_main_game") != nullptr) {
+    out.menu.game = "q2";
+    out.menu.screen = 240;
+    out.menu.game_rows = {.name = 32, .ease = 12, .edition = 2};  // its own plate a game
+  }
   shooters_edge::menu::cut_plate_letters(&out.menu);
   return out;
 }

@@ -36,7 +36,8 @@ void add_gravity(Server& sv, Edict& ed, double dt) {
 }
 
 int trace_kind(const Edict& ed) {
-  if (ed.movetype == kMovetypeFlyMissile) return kTraceMissile;
+  if (ed.movetype == kMovetypeFlyMissile || ed.movetype == kMovetypeBounceMissile)
+    return kTraceMissile;
   if (ed.solid == kSolidTrigger || ed.solid == kSolidNot) return kTraceNoMonsters;
   return kTraceNormal;
 }
@@ -154,7 +155,7 @@ void physics_toss(Server& sv, int e, double dt, HullTrace* last) {
   if (tr.fraction == 1 || ent(sv, e).free) return;
 
   Edict& me = ent(sv, e);
-  const bool bounce = me.movetype == kMovetypeBounce;
+  const bool bounce = me.movetype == kMovetypeBounce || me.movetype == kMovetypeBounceMissile;
   me.velocity = clip_velocity(me.velocity, tr.plane.normal, bounce ? kBounce : 1.0f);
   if (tr.plane.normal.z > kFloorZ && (!bounce || me.velocity.z < kBounceRest)) {
     me.flags |= kFlagOnGround;
@@ -295,6 +296,7 @@ void run_entity(Server& sv, int e, double dt) {
       break;
     case kMovetypeToss:
     case kMovetypeBounce:
+    case kMovetypeBounceMissile:
     case kMovetypeFly:
     case kMovetypeFlyMissile:
       physics_toss(sv, e, dt);

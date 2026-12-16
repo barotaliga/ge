@@ -140,6 +140,20 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
              r.field);
     }
   }
+  if (d.breath_rows) {
+    const std::string fallback = text(d.breath);
+    c.bind({.name = "v_breath",
+            .fallback = fallback,
+            .flags = kPlayer,
+            .help = "How much your view breathes: the head lifts and tips back a little on each "
+                    "breath, and after running it breathes faster and deeper, calming down over "
+                    "the next minute.",
+            .kind = con::CvarKind::number,
+            .min = 0,
+            .max = 4,
+            .values = "0: a still view; 1: as a body breathes; 0..4: that much"},
+           &out.breath);
+  }
   if (!d.camera.empty()) {
     // One entry a rung, each its own name (console/words.hpp).
     std::string values;
@@ -175,7 +189,8 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
       {"v_body", "v_body_ahead v_body_neck v_body_hide"},
       {"v_body_ahead", "v_body v_body_neck"},
       {"v_body_neck", "v_body v_body_ahead"},
-      {"v_body_hide", "v_body"}};
+      {"v_body_hide", "v_body"},
+      {"v_breath", "v_motion v_body"}};
   for (const auto& [word, related] : kRelated)
     if (auto* cvar = c.find(word)) cvar->related = related;
 }
