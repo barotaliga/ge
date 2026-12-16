@@ -33,6 +33,7 @@
 // ge:keywords cl_camera cam_chase_dist fov_speed cam_blend v_motion v_shake comfort world-unit
 // ge:keywords add_camera_cvars apply_camera_cvars apply_first_person_cvars camera-cvars
 // ge:keywords camera-defaults v_body v_body_ahead v_body_neck v_body_hide own_body_of own-body
+// ge:keywords v_breath breathing
 // ge:skill camera console
 // ge:test tests/camera_cvars_test.cpp
 #pragma once
@@ -70,6 +71,9 @@ struct CameraDefaults {
   bool body_rows = false;
   bool body_on = false;
   OwnBody body = {};
+  // The breathing head's row (v_breath); false: none. `breath` is its default scale.
+  bool breath_rows = false;
+  double breath = 0;
   // The rung `cl_camera` starts on; empty: no `cl_camera` (the game names its view its own way).
   std::string_view camera = {};
   std::string_view ladder_names = {};  // the rungs, for cl_camera's help
@@ -94,6 +98,7 @@ struct CameraCvars {
   bool body = false;                                    // v_body
   double body_ahead = 0, body_neck = 0, body_hide = 0;  // units; 0: `body_base`'s
   OwnBody body_base = {};                               // the game's build (CameraDefaults::body)
+  double breath = 0;  // v_breath: the breathing head's scale (times v_motion)
   std::string camera;
   console::Cvar* camera_cvar = nullptr;  // null when the game did not ask for cl_camera
   uint32_t camera_seen = 0;              // the revision of cl_camera last applied
