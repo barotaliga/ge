@@ -133,8 +133,8 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
   const double ty = std::tan(double(eye_view.fov_y) * 0.5 * kDegrees);
   const double widest = std::min(std::atan(std::hypot(tx, ty)), kWidestFov * kDegrees);
   ba::TeleDoor door;
-  if (!ba::tele_door(tv.panels, tv.ways, eye, kTeleViewReach, float(std::cos(widest)),
-                     &scene.map, &door)) {
+  if (!ba::tele_door(tv.panels, tv.ways, eye, kTeleViewReach, float(std::cos(widest)), &scene.map,
+                     &door)) {
     if (tv.portal)
       ba::prepare_bsp_portal(device, *tv.portal, frame, nullptr, nullptr, nullptr, nullptr);
     return;
