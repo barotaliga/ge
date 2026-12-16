@@ -328,8 +328,10 @@ void run(ge::lab::Lab& lab) {
     };
     sm::ClassicArt enhanced;
     if (!cache.empty() && sets.back().name == "pack" &&
-        sm::load_q1_menu_art(pack.find(), &enhanced, &error, upgrade) && enhanced.density > 1)
+        sm::load_q1_menu_art(pack.find(), &enhanced, &error, upgrade) && enhanced.density > 1) {
+      enhanced.pages = &sm::q1_classic_pages();
       sets.push_back({"enhanced", std::move(enhanced), ge::lab::Det::measured});
+    }
   }
 
   // The pack as the menu's files too: the setup page's live figure is read from them.
