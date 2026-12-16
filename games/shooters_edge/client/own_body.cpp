@@ -44,6 +44,14 @@ ge::camera::OwnBody own_body_build(std::string_view game_id) {
   return build_units(4, 7, 1, 3, 4, 6);
 }
 
+void breathe(OwnBreath& b, double scale, double speed, bool grounded, double climb, double dt,
+             ge::camera::Pose& pose) {
+  const bool jumped = b.was_grounded && !grounded && climb > 0;
+  b.was_grounded = grounded;
+  ge::camera::step_breath(b.row, b.state, speed * kU, grounded, jumped, dt);
+  if (scale > 0) ge::camera::place_breath(ge::camera::breath_offset(b.row, b.state, scale), pose);
+}
+
 ge::camera::OwnBody own_body_of_game(const ge::camera::CameraCvars& c, std::string_view game_id) {
   return ge::camera::own_body_of(c, own_body_build(game_id));
 }

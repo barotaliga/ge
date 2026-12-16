@@ -39,6 +39,8 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
   d.follow_rows = false;  // first-person eyes and cam_chase / cam_thirdperson (cam_dist, cam_up)
   d.body_rows = true;     // v_body: each game's figure seen under the eye (own_body.hpp)
   d.body = own_body_build("q1");
+  d.breath_rows = true;  // v_breath: the head breathing, harder after running (camera/breath.hpp)
+  d.breath = 1;
   ge::camera::add_camera_cvars(c, out, d);
   if (ge::console::Cvar* lens = c.find("fov")) lens->related = "r_viewmodel_fov +zoom";
   c.bind({.name = "v_viewheight",
@@ -197,6 +199,7 @@ void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
   }
   v.gun_kick = c.gunkick;
   v.motion = c.motion;  // v_motion: the share of the motion you did not command, in every mode
+  v.breath = c.breath;  // v_breath
   auto period = [](double cycle) { return cycle > 0 ? kTau / cycle : 0.0; };
   v.row.idle_pitch_share = -c.idle_level[0];
   v.row.idle_yaw_share = -c.idle_level[1];
@@ -400,6 +403,10 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   v.body_cut = {};
   if (v.body && l.server != nullptr && me.entity > 0 && !me.dead && !intermission)
     v.body_cut = place_own_body(v.body_build, v.pose);
+  // The breathing head (v_breath): alive, its pace from how hard he has run.
+  if (l.server != nullptr && me.entity > 0 && !me.dead && !intermission)
+    breathe(v.breathing, v.breath * v.motion, ge::core::hypot(me.velocity.x, me.velocity.y),
+            me.on_ground, me.velocity.z, dt, v.pose);
   ge::camera::to_frame_view(v.pose, view);
   return view;
 }

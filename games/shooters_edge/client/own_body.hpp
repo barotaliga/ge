@@ -25,6 +25,7 @@
 
 #include <string_view>
 
+#include "camera/breath.hpp"
 #include "camera/cvars.hpp"
 #include "camera/own_body.hpp"
 #include "camera/pose.hpp"
@@ -42,6 +43,21 @@ struct OwnBodyCut {
 // The build of the player figure of the game `game_id` ("q1", "q2", "q3"; any other: Quake's),
 // metres, from that game's eye.
 ge::camera::OwnBody own_body_build(std::string_view game_id);
+
+// THE BREATHING HEAD (v_breath, camera/breath.hpp): the breath's state carried from frame to
+// frame, harder and faster after running.
+struct OwnBreath {
+  ge::camera::BreathRow row;
+  ge::camera::BreathState state;
+  bool was_grounded = true;
+};
+
+// One frame of breathing laid on `pose`: the player's speed over the ground (`speed`, map units a
+// second), whether he stands on it and his climb (`climb`, units a second: leaving the ground
+// rising is a jump), `scale` v_breath times v_motion (0: the eye untouched, the breath still kept
+// so it runs on when turned back on).
+void breathe(OwnBreath& b, double scale, double speed, bool grounded, double climb, double dt,
+             ge::camera::Pose& pose);
 
 // The build for this frame: `game_id`'s with the player's v_body_* over it.
 ge::camera::OwnBody own_body_of_game(const ge::camera::CameraCvars& c, std::string_view game_id);

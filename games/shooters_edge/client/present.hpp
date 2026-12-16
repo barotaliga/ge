@@ -111,6 +111,8 @@ struct ViewState {
   bool body = false;
   ge::camera::OwnBody body_build;
   OwnBodyCut body_cut{};
+  double breath = 0;  // v_breath: the breathing head's scale (apply_view_cvars), 0 off
+  OwnBreath breathing;
 };
 
 // The camera's cvars a player turns (v_bob, v_bob_cycle, v_bob_up, v_rollangle, v_rollspeed,
