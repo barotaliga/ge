@@ -33,6 +33,11 @@ struct Frame {
   // over the sky, y its alpha, z its bias.
   flat_fog: vec4f,
   flat_more: vec4f,
+  // And its fog in areas (render/fog.hpp's froxel volume, `fog_volume`): x the last slice's far
+  // edge in metres (0: none), y the slices, z metres a map unit; `screen` 1 over the frame's
+  // width and height, the volume's column read at the pixel's place on it.
+  area: vec4f,
+  screen: vec4f,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -103,6 +108,10 @@ struct Record {
 @group(0) @binding(3) var frame_under: texture_2d<f32>;
 // The models played on the GPU: a vertex a frame, its place then its direction.
 @group(0) @binding(4) var<storage, read> morph_frames: array<f32>;
+// The fog in areas of the frame played over: in-scatter (rgb) and transmittance (a) from the eye
+// out to each slice (1 x 1 x 1 and unread when there is none).
+@group(0) @binding(5) var fog_volume: texture_3d<f32>;
+@group(0) @binding(6) var fog_sampler: sampler;
 
 @group(1) @binding(0) var first_picture: texture_2d<f32>;
 @group(1) @binding(1) var first_sampler: sampler;
@@ -404,7 +413,35 @@ fn as_display(l: vec3f) -> vec3f {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
-  return flat_fogged(in, stage_colour(in));
+  return area_fogged(in, flat_fogged(in, stage_colour(in)));
+}
+
+// The frame's fog in areas over a draw's colour, as its blend takes it (`Fog::flat`), so a stage
+// stands in the same fog as the surfaces the frame drew: the volume's column at the pixel out to
+// the draw's distance (render/frame.wgsl's `fog_column`), its transmittance on the colour and,
+// laid over, its in-scatter added (premultiplied: times the alpha); added or lifting, the
+// transmittance alone; multiplying, toward 1. The sky's own draws are behind every volume.
+fn area_fogged(in: VertexOut, c: vec4f) -> vec4f {
+  let how = records[in.record].fog.flat;
+  if (frame.over.x < 0.5 || frame.area.x <= 0.0 || how == 0u) {
+    return c;
+  }
+  let n = frame.area.y;
+  let s = sqrt(clamp(min(in.far, 1e8) * frame.area.z / frame.area.x, 0.0, 1.0));
+  let w = max(s - 0.5 / n, 0.5 / n);
+  let uv = in.clip.xy * frame.screen.xy;
+  let v = textureSampleLevel(fog_volume, fog_sampler, vec3f(uv, w), 0.0);
+  let k = clamp(s * n, 0.0, 1.0);
+  let scatter = v.rgb * k;
+  let kept = mix(1.0, v.a, k);
+  if (how == 1u) {
+    return vec4f(c.rgb * kept + scatter, c.a);
+  } else if (how == 2u) {
+    return vec4f(c.rgb * kept + scatter * c.a, c.a);
+  } else if (how == 3u) {
+    return vec4f(c.rgb * kept, c.a);
+  }
+  return vec4f(mix(vec3f(1.0), c.rgb, kept), c.a);
 }
 
 // The frame's flat fog over a draw's colour, as its blend takes it (`Fog::flat`): laid over, it

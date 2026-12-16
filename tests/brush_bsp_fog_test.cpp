@@ -212,6 +212,6 @@ textures/sfx/fog_none
   CHECK(near(v[0].density * 800 * metres_per_unit, 3.0));
   // Its colour, red over green over none, and lit by it.
   CHECK(v[0].albedo[0] > v[0].albedo[1] && v[0].albedo[1] > 0 && v[0].albedo[2] == 0);
-  CHECK(near(v[0].glow[0], v[0].albedo[0] * rows.brush_glow));
+  CHECK(near(v[0].glow[0], v[0].albedo[0] / rows.brush_albedo * rows.brush_glow));
   CHECK(v[0].sky == 0);
 }

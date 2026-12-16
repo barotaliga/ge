@@ -403,13 +403,20 @@ void make_frame_groups(gpu::Device& device, MaterialDraw& d) {
   const wgpu::TextureView white = d.over ? d.over_made.white : d.views[kWhitePicture];
   for (int v = 0; v < 2; ++v) {
     const bool reads = v == 0 && d.under_width != 0;
-    d.frame_groups[v] = r::make_group(
-        device, "material.frame", d.frame_layout,
-        {d.frames[v], d.records, white, reads ? d.under_view : white, d.morph.frames});
+    d.frame_groups[v] =
+        r::make_group(device, "material.frame", d.frame_layout,
+                      {d.frames[v], d.records, white, reads ? d.under_view : white, d.morph.frames,
+                       d.fog_view ? d.fog_view : d.fog_none_view, d.fog_sampler});
   }
 }
 
 }  // namespace detail::material_draw
+
+void material_fog_volume(gpu::Device& device, MaterialDraw& d, const wgpu::TextureView& volume) {
+  if (d.fog_view.Get() == volume.Get()) return;
+  d.fog_view = volume;
+  make_frame_groups(device, d);
+}
 
 void size_material_under(gpu::Device& device, MaterialDraw& d, uint32_t width, uint32_t height) {
   if (d.under_width == width && d.under_height == height) return;
@@ -533,10 +540,24 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   }
 
   using r::Slot;
-  d.frame_layout = r::make_layout(
-      device, "material.frame",
-      {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture, Slot::storage_read},
-      wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  d.frame_layout = r::make_layout(device, "material.frame",
+                                  {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture,
+                                   Slot::storage_read, Slot::texture_3d, Slot::sampler},
+                                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  {
+    wgpu::TextureDescriptor none{};
+    none.label = "material.fog_none";
+    none.usage = wgpu::TextureUsage::TextureBinding;
+    none.dimension = wgpu::TextureDimension::e3D;
+    none.size = {1, 1, 1};
+    none.format = wgpu::TextureFormat::RGBA8Unorm;
+    d.fog_none = device.device.CreateTexture(&none);
+    d.fog_none_view = d.fog_none.CreateView();
+    wgpu::SamplerDescriptor s{};
+    s.magFilter = s.minFilter = wgpu::FilterMode::Linear;
+    s.addressModeU = s.addressModeV = s.addressModeW = wgpu::AddressMode::ClampToEdge;
+    d.fog_sampler = device.device.CreateSampler(&s);
+  }
   d.pair_layout = r::make_layout(device, "material.pair",
                                  {Slot::texture, Slot::sampler, Slot::texture, Slot::sampler},
                                  wgpu::ShaderStage::Fragment);
