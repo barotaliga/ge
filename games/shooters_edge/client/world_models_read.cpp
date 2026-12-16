@@ -518,6 +518,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         frame_names.reserve(model.frames.size());
         for (const mo::Frame& fr : model.frames) frame_names.push_back(fr.name);
         k.death_step = death_steps(frame_names);
+        k.death_length = death_lengths(frame_names);
         k.spare = uint32_t(model.frames.size());
         for (size_t s = k.first; s < morphs.size(); s++) {
           gr::MorphModel& mm = morphs[s];

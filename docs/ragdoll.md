@@ -118,7 +118,20 @@ per joint (anatomy for figures, the animation's reach for the rest) are the next
    `pose_skin` until the game takes the body away.
 
 The classic look keeps the original death animations: a game's ragdoll setting is off at
-`r_quality 0`.
+`r_quality 0`. With it on, `v_ragdoll_start` (a share of the death animation, a third by default)
+plays the start of the death as the game drew it, the stagger and the first of the fall, and the
+body goes limp from that pose.
+
+## The head and the spin
+
+`engine/ragdoll/head.hpp` gives a game what a death camera rides: `head_bone` (the bone ending at
+the joint called "head" or "nose"; a derived rig, whose joints have no such names, the free end
+highest along the world's up), `head_pose` (an eye on that bone's axis, 0.8 of the way out, and the
+bone's turn since death) and `spin_of` (the body's spin about its centre of mass: its angular
+momentum over its inertia tensor). A blow lands on the bone nearest its point, so a blast at the
+head or the feet turns the body as well as throwing it; one at the centre of mass turns it less (it still lands on one bone)
+(`tests/ragdoll_body_test.cpp`). The camera half is `engine/camera/head_view.hpp`
+(`docs/camera.md` § The death camera).
 
 ## Labs
 

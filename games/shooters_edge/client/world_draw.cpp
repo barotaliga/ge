@@ -921,7 +921,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                             .burst_damage = fx.burst_damage,
                             .burst_now = fx.burst_now,
                             .gore_kills = fx.gore_kills,
-                            .gore = fx.gore};
+                            .gore = fx.gore,
+                            .start_share = f.picture->ragdoll_start};
     // The modern look's light on the figures: the other figures in its way, bent across the
     // pools' surfaces (the classic look's passes everything, as the games lit them).
     std::vector<ge::water::SurfacePool> pools;

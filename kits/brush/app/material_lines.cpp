@@ -128,7 +128,7 @@ void gather_material_lines(const MaterialDraw& d, const MaterialView& view, cons
     const float(*place)[4] = d.staged[i].place;
     // The stages of one surface after the first: its lines are there already.
     const bool again = last != nullptr && last->from == call.from && last->first == call.first &&
-                       last->count == call.count;
+                       last->base == call.base && last->count == call.count;
     last = &call;
     const auto culled = Cull(call.pipeline < culls.size() ? culls[call.pipeline] : 2);
     if (normals && !again && !sky) {
@@ -139,7 +139,7 @@ void gather_material_lines(const MaterialDraw& d, const MaterialView& view, cons
       float at[3][3];
       bool whole = true;
       for (int k = 0; k < 3; ++k) {
-        const uint32_t v = indices[call.first + t + uint32_t(k)];
+        const uint32_t v = indices[call.first + t + uint32_t(k)] + call.base;
         if (v >= vertices.size()) {
           whole = false;
           break;

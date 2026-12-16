@@ -135,6 +135,22 @@ TEST(death_steps_count_each_run_of_death_frames) {
   CHECK(steps == want);
 }
 
+TEST(each_death_frame_knows_its_runs_length) {
+  const std::vector<std::string> names = {"stand1",  "death1",  "death2", "death3",
+                                          "deathc1", "deathc2", "run1"};
+  const std::vector<uint8_t> want = {0, 3, 3, 3, 2, 2, 0};
+  CHECK(cl::death_lengths(names) == want);
+}
+
+TEST(v_ragdoll_start_plays_a_share_of_the_death_before_the_body_goes_limp) {
+  CHECK(cl::limp_step(0, 11) == 1);     // limp at once
+  CHECK(cl::limp_step(0.35, 11) == 5);  // Quake's first death: four frames, then limp
+  CHECK(cl::limp_step(0.35, 9) == 4);
+  CHECK(cl::limp_step(1, 9) == 9);  // the whole animation, limp where it ends
+  CHECK(cl::limp_step(2, 9) == 9);
+  CHECK(cl::limp_step(0.5, 1) == 1);
+}
+
 TEST(the_table_names_a_shape_for_the_figures_that_fall) {
   CHECK(cl::ragdoll_shape_of("progs/soldier.mdl") == &ge::ragdoll::biped());
   CHECK(cl::ragdoll_shape_of("progs/dog.mdl") == &ge::ragdoll::quadruped());

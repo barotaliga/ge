@@ -4,8 +4,9 @@
 // wrong way; a step ledge is not fallen through; the mesh bound at death poses back onto itself;
 // a sleeping body stands still until struck; every built-in shape fits and falls; a landing dies
 // away without ringing; bones keep their length through a blast; a body lying on the floor does not
-// crawl along it; a body made with its feet in the floor is put out, not thrown. A set of deaths is
-// held bit for bit by tests/golden/ragdoll_body.txt.
+// crawl along it; a body made with its feet in the floor is put out, not thrown; a blast off the
+// centre spins the body and one through it barely does, and the head bone turns with it. A set of
+// deaths is held bit for bit by tests/golden/ragdoll_body.txt.
 //
 // ge:summary Test: ragdoll fit, fall, sleep, blows, hinges, ledge, skin round trip; golden
 // ge:keywords test ragdoll body fit fall sleep strike hinge skin golden box-world wobble crawl
@@ -20,6 +21,7 @@
 #include "detail_support.hpp"
 #include "ragdoll/body.hpp"
 #include "ragdoll/box_world.hpp"
+#include "ragdoll/head.hpp"
 #include "ragdoll/shapes.hpp"
 #include "ragdoll/skin.hpp"
 
@@ -467,4 +469,33 @@ TEST(a_body_made_with_its_feet_in_the_floor_is_put_out_not_thrown) {
   }
   CHECK_MSG(highest < c0 + 5, "putting the feet out of the floor must not throw the body up");
   CHECK_MSG(low > -0.5, "by a third of a second the feet are out of the floor");
+}
+
+TEST(a_blast_off_the_centre_spins_the_body_and_the_head_turns_with_it) {
+  // In empty space: the same blow at the head and at the feet spins the body opposite ways, about
+  // the axis the blow's lever gives, harder than the blow at its centre of mass; the head bone's
+  // turn since death follows.
+  const gr::World space;
+  gr::Settings s = quake_like();
+  s.gravity = {0, 0, 0};
+  gr::Body mid = dead_biped({0, 0, 0}, s);
+  gr::Body top = dead_biped({0, 0, 0}, s);
+  gr::Body low = dead_biped({0, 0, 0}, s);
+  const int32_t head = gr::head_bone(gr::biped(), top, {0, 1, 0});
+  CHECK_MSG(head == 1, "the biped's head bone is the one ending at its head joint");
+  gr::strike(mid, gr::centre_of(mid), {0, 0, 300});
+  gr::strike(top, top.at[top.bone[head].b], {0, 0, 300});
+  gr::strike(low, low.at[low.bone[4].b], {0, 0, 300});  // the left foot
+  gr::step_body(mid, space);
+  gr::step_body(top, space);
+  gr::step_body(low, space);
+  const Vec3 wm = gr::spin_of(mid), wt = gr::spin_of(top), wl = gr::spin_of(low);
+  // Struck at the top toward +z it pitches forward, about +x (right-handed, y up); at the feet,
+  // back.
+  CHECK_MSG(wt.x > 1 && wl.x < -1, "a blow at the head or the feet turns the body about its side");
+  CHECK_MSG(wt.x > std::fabs(wm.x) && -wl.x > std::fabs(wm.x),
+            "a blow off the centre turns the body harder than one at its centre of mass");
+  run(top, space, 0.3);
+  const gr::HeadPose hp = gr::head_pose(top, head);
+  CHECK_MSG(hp.turn.w < 0.995, "the head bone has turned since death");
 }

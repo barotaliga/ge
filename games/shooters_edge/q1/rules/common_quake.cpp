@@ -1,13 +1,15 @@
 // QUAKE'S OWN RULES on the arena: what a deathmatch of Quake and QuakeWorld does that the arena's
 // own rules leave out or do another way, on while the loaded game asks for them (the server's
 // local info `rules q1`, written by the game's profile; `quake_rules`). Each rule here is called
-// from the arena's own where it differs: the player's body through pain, firing and death, the
-// sounds of a hurt and a death, gibs and the head, the last four corpses kept, the respawn on a
-// press once the body lies still, a landing heard and a hard one hurting, the spawn spot drawn at
-// random with its flash, the kill command, each deathmatch mode's respawn times, the splash that
-// a wall stops, the weapon taken in hand by the player's own `w_switch` and `b_switch`, and the
-// powers' flashes and sounds. The facts are porting/shooters-edge/qw-dm-rules.md's; the campaign
-// never sets the switch, so these are the arena's alone.
+// from the arena's own where it differs: the sounds of a hurt and a death, gibs and the head, the
+// last four corpses kept, the respawn on a press once the body lies still, a landing heard and a
+// hard one hurting, the spawn spot drawn at random with its flash, the kill command, each
+// deathmatch mode's respawn times, the splash that a wall stops, the weapon taken in hand by the
+// player's own `w_switch` and `b_switch`, and the powers' flashes and sounds. The facts are
+// porting/shooters-edge/qw-dm-rules.md's; the campaign never sets the switch, so these are the
+// arena's alone. The body's frames through pain, firing and death (`quake_act`,
+// `body_death_frames`) and the four corpses are every rule set's: a figure is drawn the same way
+// whoever's rules move it.
 //
 // ge:summary Quake's own deathmatch rules on the arena: bodies, deaths, spawns, modes, splash
 // ge:keywords quake-rules rules-q1 deathmatch player-frames pain-frames death-frames gibs
@@ -153,11 +155,13 @@ bool quake_acting(A& q) {
 }
 
 // A firing's frames: the axe one of four swings, a gun its own, the spikers and the arc gun
-// their two in turn while the trigger is held.
-void quake_fire_frames(A& q, float w) {
+// their two in turn while the trigger is held. Quake's rules draw the swing from the game's
+// numbers (`drawn`); the arena's own take it from the body and the clock, as its deaths do.
+void quake_fire_frames(A& q, float w, bool drawn) {
   const int32_t me = q.self();
   if (w == kWBlade) {
-    const float swing = q.floor(q.random() * 4);
+    const float swing = drawn ? q.floor(q.random() * 4)
+                              : static_cast<float>((static_cast<int64_t>(q.time() * 10) + me) % 4);
     const float first = kAxAtt + 6 * (swing > 3 ? 3 : swing);
     quake_act(q, first, first + 5, false, true);
   } else if ((w == kWScatter) | (w == kWDouble)) {
@@ -197,8 +201,7 @@ void quake_pain(A& q) {
     }
   }
   q.sound(me, kChanVoice, sample, 1, kAttnNorm);
-  const float first = q.f(me, q.L.f.weapon) == kWBlade ? kAxPain : kPain;
-  quake_act(q, first, first + 5, false, false);
+  body_pain_frames(q);
 }
 
 // A death heard and seen (the arena's own has put the body down): the health no lower than -99;
@@ -233,10 +236,22 @@ void quake_die(A& q) {
             one_of(q, {s_death1_wav, s_death2_wav, s_death3_wav, s_death4_wav, s_death5_wav}), 1,
             kAttnNone);
   }
+  body_death_frames(q, true);
+}
+
+// The body's death run, on every rule set: the axe's own with the blade in hand, else one of the
+// five (the last twice as likely), a tenth of a second a frame, held on its last. Quake's rules
+// draw the five from the game's numbers (`drawn`); the arena's own take them from the body and
+// the clock, so the frames drawn change nothing else the match draws.
+void body_death_frames(A& q, bool drawn) {
+  const int32_t me = q.self();
   float first = kAxDeath;
   float frames = 9;
   if (q.f(me, q.L.f.weapon) != kWBlade) {
-    float k = 1 + q.floor(q.random() * 6);
+    const float pick =
+        drawn ? q.random()
+              : static_cast<float>((static_cast<int64_t>(q.time() * 10) + me) % 6) / 6.0f;
+    float k = 1 + q.floor(pick * 6);
     if (k > 5) k = 5;
     const int i = static_cast<int>(k) - 1;
     first = kDeathFirst[i];
@@ -244,6 +259,12 @@ void quake_die(A& q) {
   }
   quake_act(q, first, first + frames - 1, true, false);
   q.set_f(me, f_dead_until, q.time() + (frames - 1) * 0.1f);
+}
+
+// The body's pain run (the axe's with the blade in hand), on every rule set.
+void body_pain_frames(A& q) {
+  const float first = q.f(q.self(), q.L.f.weapon) == kWBlade ? kAxPain : kPain;
+  quake_act(q, first, first + 5, false, false);
 }
 
 // A dead player's frame: the body's frames played out; once it lies still, every button let go,
@@ -279,9 +300,12 @@ void quake_corpses_make(A& q) {
   q.set_ge(g_corpse, first);
 }
 
-// The dead body `self` left where it lies, as the next of the four corpses (the oldest goes).
+// The dead body `self` left where it lies, as the next of the four corpses (the oldest goes). The
+// arena's own rules make the four at the first body to keep, so the map's own entities keep the
+// numbers they were spawned with.
 void quake_corpse(A& q) {
   const int32_t me = q.self();
+  if (q.ge(g_corpse) == 0) quake_corpses_make(q);
   const int32_t b = q.ge(g_corpse);
   if (b == 0) return;
   q.set_ge(g_corpse, q.i(b, q.L.f.owner));
@@ -295,6 +319,37 @@ void quake_corpse(A& q) {
   q.set_f(b, q.L.f.flags, 0);
   q.setorigin(b, q.v(me, q.L.f.origin));
   q.setsize(b, q.v(me, q.L.f.mins), q.v(me, q.L.f.maxs));
+  q.set_f(b, q.L.f.health, q.f(me, q.L.f.health));  // what a blast must still take to burst it
+}
+
+// A blast's harm on the bodies lying about: the dead players' own and the four corpses, which the
+// blast's walk passes over (a body is not solid). Each loses what a living one there would (a
+// wall between stops it); one taken below -40 bursts into three pieces and its head, as a death
+// that gibs does. A body gone to its head already is passed over.
+void quake_blast_bodies(A& q, int32_t inflictor, float points) {
+  const Vec3 at = q.v(inflictor, q.L.f.origin);
+  const int32_t was = q.self();
+  for (int32_t e = q.nextent(q.world()); e != 0; e = q.nextent(e)) {
+    const bool dead_player =
+        q.is(q.i(e, q.L.f.classname), "player") && q.f(e, q.L.f.deadflag) != kDeadNo;
+    if (!dead_player && !q.is(q.i(e, q.L.f.classname), "bodyque")) continue;
+    if (!q.is(q.i(e, q.L.f.model), "progs/player.mdl")) continue;
+    const Vec3 centre = q.v(e, q.L.f.origin) + (q.v(e, q.L.f.mins) + q.v(e, q.L.f.maxs)) * 0.5f;
+    const float d = points - 0.5f * q.vlen(at - centre);
+    if (d <= 0 || !quake_sees(q, inflictor, e)) continue;
+    const float health = q.f(e, q.L.f.health) - d;
+    q.set_f(e, q.L.f.health, health);
+    if (health >= -40) continue;
+    q.set_self(e);
+    q.sound(e, kChanVoice, q.s(q.random() < 0.5f ? s_gib_wav : s_udeath_wav), 1, kAttnNone);
+    throw_piece(q, q.s(s_gib1_mdl), health);
+    throw_piece(q, q.s(s_gib2_mdl), health);
+    throw_piece(q, q.s(s_gib3_mdl), health);
+    become_head(q, health);
+    q.set_f(e, f_act_last, 0);  // no death run on the head
+    if (dead_player) q.set_f(e, f_dead_until, std::min(q.f(e, f_dead_until), q.time()));
+  }
+  q.set_self(was);
 }
 
 // A landing: down faster than 300 at the last command's end and on the ground now: in water a

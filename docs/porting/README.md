@@ -41,7 +41,7 @@ The maintainer's order of the games after Quake III Arena (2026-12-14; the phase
 | 1.4 | Return to Castle Wolfenstein | M77 | GPL-3.0-or-later module; links the Quake III Arena engine kit (M114), never Quake III Arena's module |
 | 1.5 | Doom and Doom II | M61 | GPL-2.0-or-later module; the sector family's first game |
 | 1.6 | Wolfenstein 3D | M112 | Its release's licence checked first; tile maps, sprites as Doom's |
-| 1.7 | Doom 3 | M66 | GPL-3.0-or-later module; its engine half split into a kit the way M114 splits Quake III Arena's |
+| 1.7 | Doom 3 | M66 | GPL-3.0-or-later module for its game; its engine half built as a GPL-2.0-or-later kit from its first file (split while porting, never after) |
 | 1.8 | Quake 4 | M67 | The clean room for its SDK; links Doom 3's engine kit |
 | 1.9 | Duke Nukem 3D | M113 | The licence first: its engine is not under the GPL, so its behaviour comes through the clean room |
 | 1.10 | Wolfenstein: Enemy Territory | M78 | Not in the maintainer's list; waits until placed |
@@ -49,6 +49,15 @@ The maintainer's order of the games after Quake III Arena (2026-12-14; the phase
 Two rows come before the first of them: the Quake III Arena engine kit (M114: a survey of what is
 engine and what is game, then the move) and a round over the agent skills once the cleanups are
 done (M115), so a new port follows today's patterns from its first file and needs no refactor after.
+
+A game that brings an engine of its own (Doom 3's, after it Quake 4 on the same one) is split while
+it is ported, never after (the maintainer, 2026-12-16): its engine half lands in a kit from its
+first file, its game half in its module, and the ledger says which each item is before it is built.
+
+AN ENGINE KIT IS NAMED FOR WHAT IT DOES, never after the engine it plays: an engine's name is its
+maker's trademark, and the tree names no source (§ Behaviour, not code). Quake III Arena's is
+`kits/shaded` (M114), Doom 3's `kits/portal_lit` (M66); the next one gets a plain word of the same
+kind, like `kits/brush` and `kits/progs` before them.
 
 ## The systems
 

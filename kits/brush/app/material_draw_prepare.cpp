@@ -88,7 +88,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   const auto base = uint32_t(d.own_staged.size());
   const auto first = uint32_t(d.own_index_staged.size());
   d.own_staged.insert(d.own_staged.end(), mesh.vertices.begin(), mesh.vertices.end());
-  for (const uint32_t i : mesh.indices) d.own_index_staged.push_back(base + i);
+  d.own_index_staged.insert(d.own_index_staged.end(), mesh.indices.begin(), mesh.indices.end());
   ++d.meshes_drawn;
 
   const bool in_fog = mesh.fog >= 0 && size_t(mesh.fog) < scene.fogs.size();
@@ -102,6 +102,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   MaterialDraw::Call call;
   call.first = first;
   call.count = uint32_t(mesh.indices.size());
+  call.base = base;
   call.from = 1;
   call.held = mesh.shown == 1;
   const auto keep = [&](StageRecord record) {
@@ -283,6 +284,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       d.calls.push_back(call);
       StageRecord window;
       window.over = uint32_t(shows ? OverColour::window : OverColour::unlit);
+      // Moved as the surface's stages are (a portal's waving disc), or they would fall behind
+      // the window where it lies nearer.
+      const uint32_t mat = scene.portals[i].material;
+      if (mat < scene.materials.size())
+        keep_deforms(scene.materials[mat].material, view.seconds, &window);
       place_record(eye, nullptr, &window);
       d.staged.push_back(window);
     }
