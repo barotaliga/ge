@@ -38,6 +38,12 @@ bool fail(std::string* error, std::string what) {
   return false;
 }
 
+// THE PADS' COLUMNS (Scene::column_vertices): kColumnSides sides of kColumnRadius units round
+// each pad teleporter's middle, from the pad's top (kColumnFoot under the entity's origin, which
+// stands over the pad) kColumnHeight up: a standing player's height and some.
+constexpr int kColumnSides = 8;
+constexpr float kColumnRadius = 20, kColumnFoot = 16, kColumnHeight = 64;
+
 double number(const std::string& s, double fallback) {
   if (s.empty()) return fallback;
   char* end = nullptr;
@@ -258,6 +264,54 @@ SkyColours sky_box_colours(const Scene& scene) {
   return c;
 }
 
+namespace {
+
+void stand_columns(Scene& s) {
+  for (const Entity& e : s.map.entities) {
+    double o[3];
+    if (e.get("classname") != "misc_teleporter" || !vec3(e.get("origin"), o)) continue;
+    const uint32_t base = uint32_t(s.column_vertices.size());
+    const float foot = float(o[2]) - kColumnFoot;
+    for (int side = 0; side <= kColumnSides; ++side) {
+      const double a = 2.0 * 3.14159265358979323846 * side / kColumnSides;
+      const float c = float(std::cos(a)), n = float(std::sin(a));
+      for (int top = 0; top < 2; ++top) {
+        const float p[3] = {float(o[0]) + kColumnRadius * c, float(o[1]) + kColumnRadius * n,
+                            foot + (top ? kColumnHeight : 0.0f)};
+        double at[3];
+        to_engine(p, at);
+        DrawVertex v{};
+        for (int k = 0; k < 3; ++k) v.pos[k] = float(at[k]);
+        const float out_of[3] = {c, n, 0};
+        double nrm[3];
+        to_engine(out_of, nrm);
+        const double len = std::sqrt(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
+        for (int k = 0; k < 3; ++k) v.nrm[k] = float(nrm[k] / len);
+        v.st[0] = float(side) / kColumnSides;
+        v.st[1] = float(top);
+        v.kind = kTele;
+        s.column_vertices.push_back(v);
+      }
+    }
+    for (uint32_t side = 0; side < uint32_t(kColumnSides); ++side) {
+      const uint32_t a = base + 2 * side, b = a + 2;
+      for (const uint32_t i : {a, b, b + 1, a, b + 1, a + 1}) s.column_indices.push_back(i);
+    }
+    const float mid[3] = {float(o[0]), float(o[1]), foot + 0.5f * kColumnHeight};
+    Portal panel;
+    to_engine(mid, panel.centre);
+    panel.normal[0] = 1;
+    panel.normal[1] = panel.normal[2] = 0;
+    panel.width = 2 * kColumnRadius * kUnitM;
+    panel.height = kColumnHeight * kUnitM;
+    panel.area = panel.width * panel.height;
+    panel.round = true;
+    s.column_portals.push_back(panel);
+  }
+}
+
+}  // namespace
+
 bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t> palette,
                 Scene* out, std::string* error, const TextureSource& source,
                 std::span<const uint8_t> lit, std::string* lit_refused, const ReadOptions& read) {
@@ -285,6 +339,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   detail::draw_data::lay_vertices(L);
   detail::draw_data::group_pools(L);
   detail::draw_data::merge_panels(L);
+  stand_columns(s);
 
   part.begin(ge::prof::zone_id("load.read.scene.lights"));
   // ── The start, and the lights (brush/lights.hpp reads them) ──

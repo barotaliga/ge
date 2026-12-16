@@ -63,6 +63,15 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   d.indices = r::make_buffer(device, "bsp.indices", std::max<size_t>(sorted.size(), 3) * 4,
                              wgpu::BufferUsage::Index | wgpu::BufferUsage::Storage);
   if (!sorted.empty()) device.queue.WriteBuffer(d.indices, 0, sorted.data(), sorted.size() * 4);
+  if (!scene.column_indices.empty()) {
+    const size_t vb = scene.column_vertices.size() * sizeof(DrawVertex);
+    d.column_vertices = r::make_buffer(device, "bsp.columns", vb, wgpu::BufferUsage::Vertex);
+    device.queue.WriteBuffer(d.column_vertices, 0, scene.column_vertices.data(), vb);
+    const size_t ib = scene.column_indices.size() * 4;
+    d.column_indices = r::make_buffer(device, "bsp.column_indices", ib, wgpu::BufferUsage::Index);
+    device.queue.WriteBuffer(d.column_indices, 0, scene.column_indices.data(), ib);
+    d.column_count = uint32_t(scene.column_indices.size());
+  }
 
   const auto sampled = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
   if (create_atlas_pages(device, d, scene)) {
