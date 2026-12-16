@@ -28,7 +28,7 @@
 // Lengths in metres, angles in radians, the pose's conventions (camera/pose.hpp: y up, pitch up
 // positive). Deterministic: the vendored libm, no clock but the steps' `dt`.
 //
-// ge:summary The breathing head: effort from the body's speed, breath rate and depth, the eye's rise and tip
+// ge:summary The breathing head: effort from speed, breath rate and depth, the eye's rise and tip
 // ge:keywords camera breath breathing idle exertion effort heart-rate pulse gasp panting tired
 // ge:keywords recovery v_breath step_breath place_breath breath_offset respiration lungs chest
 // ge:skill camera

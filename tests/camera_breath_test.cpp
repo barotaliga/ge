@@ -8,7 +8,6 @@
 // ge:keywords test camera breath breathing effort recovery gasp heart-rate v_breath
 // ge:skill camera testing
 #include <cmath>
-#include <cstring>
 
 #include "camera/breath.hpp"
 #include "camera/cvars.hpp"
@@ -104,7 +103,12 @@ TEST(the_same_steps_give_the_same_bits) {
     cam::step_breath(row, a, speed, true, f % 97 == 0, kDt);
     cam::step_breath(row, b, speed, true, f % 97 == 0, kDt);
   }
-  CHECK(std::memcmp(&a, &b, sizeof a) == 0);
+  CHECK_BITS(a.effort, b.effort);
+  CHECK_BITS(a.slow, b.slow);
+  CHECK_BITS(a.phase, b.phase);
+  CHECK_BITS(a.volume, b.volume);
+  CHECK_BITS(a.depth, b.depth);
+  CHECK_BITS(a.heart_bpm, b.heart_bpm);
 }
 
 TEST(v_breath_registers_only_when_asked) {

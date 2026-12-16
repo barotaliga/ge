@@ -36,6 +36,8 @@ void run(gl::Lab& lab) {
   std::vector<double> starts;  // each breath's start, s
   double rest_lift = 0, gasp_lift = 0, gasp_tip = 0;
   const int frames = static_cast<int>(kEnd * kHz);
+  for (auto* v : {&t, &effort, &rate, &heart, &lift_mm, &tip_deg})
+    v->reserve(static_cast<size_t>(frames));
   for (int f = 1; f <= frames; ++f) {
     const double now = f / kHz;
     const bool running = now >= kRunFrom && now < kRunTo;
@@ -79,6 +81,8 @@ void run(gl::Lab& lab) {
                 "t (s)", "share; breaths and beats a minute / 200"};
   body.spikes = false;
   std::vector<double> rate_s, heart_s;
+  rate_s.reserve(t.size());
+  heart_s.reserve(t.size());
   for (size_t k = 0; k < t.size(); ++k) {
     rate_s.push_back(rate[k] / 200);
     heart_s.push_back(heart[k] / 200);
@@ -100,6 +104,7 @@ void run(gl::Lab& lab) {
   head.frame = {"THE EYE ON EACH BREATH", "lift (mm) and tip back (deg x 10)", "t (s)", ""};
   head.spikes = false;
   std::vector<double> tip10;
+  tip10.reserve(tip_deg.size());
   for (const double d : tip_deg) tip10.push_back(d * 10);
   head.traces.push_back({"lift mm", t, lift_mm});
   head.traces.push_back({"tip deg x 10", t, tip10});
