@@ -195,8 +195,8 @@ struct Ragdoll {
   // How it was last drawn (light, tint, skin): what its pieces are drawn with (`has_look`).
   ge::render::MorphDraw look;
   ge::render::MorphPose last_drawn;
-  uint64_t gore_ran = 0;  // the frame the gore pass last stepped it
-  uint64_t piece = 0;     // a torn piece's number, from 1, never reused (`Ragdolls::pieces`)
+  uint64_t gore_ran = 0;    // the frame the gore pass last stepped it
+  uint64_t piece = 0;       // a torn piece's number, from 1, never reused (`Ragdolls::pieces`)
   uint64_t own_points = 0;  // a torn piece's own points (its bones'), a bit each; 0: every point
   int entity = 0, modelindex = 0;
   uint32_t model = 0, slot = 0;
