@@ -282,7 +282,11 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   shared_ = q3_shared_fx(f.picture, f.classic);
   collect_lights(*scene, order_);
   list_.lights = lights_;
-  list_.fogs = f.map->fogs;
+  // Under r_fog_areas the fog brushes are the frame's area fog: no figure lays its own.
+  if (f.picture != nullptr && f.picture->ce.fog_areas && !f.classic)
+    list_.fogs = {};
+  else
+    list_.fogs = f.map->fogs;
   eyes_.eye = ba::eye_of(*f.eye);
   eyes_.fov_y = f.eye->fov_y;
   eyes_.through = f.through;

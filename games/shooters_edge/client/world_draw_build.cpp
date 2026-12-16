@@ -87,9 +87,12 @@ constexpr int kBuildSteps = 4 + kExtrasParts;
 
 }  // namespace
 
-// The modern frame's own passes: the cloud and the contact shade (r_ao's, run only while it is on).
+// The modern frame's own passes: the cloud, the areas' fog (r_fog_areas) and the contact shade
+// (r_ao's, run only while it is on).
 void detail::world_draw::create_modern(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
+  gr::create_fog(d, f.pipelines, f.area_fog, f.layout, nullptr);
+  f.area_fog_made = true;
   gr::create_ao_pipelines(d, f.pipelines, f.ao);
   gr::create_ao_apply(d, f.pipelines, f.ao);
 }
@@ -475,6 +478,8 @@ bool world_stale(const WorldDraw& f) {
          (f.materials && a.ce.teleports != b.ce.teleports) ||
          // And its fire faces swapped for fires as the map is read (r_flames).
          (f.materials && a.ce.flames != b.ce.flames) ||
+         // And its fog brushes given to the area fog or laid as its own (r_fog_areas).
+         (f.materials && a.ce.fog_areas != b.ce.fog_areas) ||
          // A 46 map is read for one look: the other look asks for it again.
          (f.materials &&
           materials_classic(*f.materials) != (look::look_of(b) == look::Look::classic));
