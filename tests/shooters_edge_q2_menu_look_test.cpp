@@ -35,6 +35,8 @@ sm::ClassicArt art() {
   a.pictures.emplace("m_banner_game", make_image(274, 32, hex(0x2c2c2c)));
   a.pictures.emplace("m_banner_load_game", make_image(274, 32, hex(0x2c2c2c)));
   a.pictures.emplace("quit", make_image(320, 240, hex(0x2c2c2c)));
+  a.game = "q2";  // what Quake II's adapter says of its plates
+  a.screen = 240;
   return a;
 }
 
@@ -228,7 +230,7 @@ TEST(q2_fill_names_the_map_shows_the_host_name_whole_and_the_skins_icon) {
   std::ofstream(dir / "maps.lst") << "base1 \"Outer Base\"\nq2dm1 \"The Edge\"\n";
   ge::assets::IndexedImage icon;
   icon.width = icon.height = 32;
-  icon.indices.assign(32 * 32, 255);
+  icon.indices.assign(size_t{32} * 32, 255);
   icon.indices[0] = 4;
   icon.palette.assign(768, 0);
   const std::vector<uint8_t> pcx = ge::assets::encode_pcx(icon);

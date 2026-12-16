@@ -26,7 +26,10 @@ TEST(classic_games_page_ends_above_its_foot) {
   sm::ClassicArt art;
   art.glyphs = make_image(128, 128, hex(0xffffff));
   art.pictures.emplace("m_main_game", make_image(99, 32, hex(0x2c2c2c)));
-  CHECK(art.plates());
+  art.game = "q2";  // what Quake II's adapter says of its plates
+  art.screen = 240;
+  art.game_rows = {.name = 32, .ease = 12, .edition = 2};
+  CHECK(art.of("q2"));
   std::vector<sm::GameRow> rows = {{.id = "q1", .install = "/a", .edition = "Registered"},
                                    {.id = "q1", .pack = "hipnotic", .pack_name = "Scourge"},
                                    {.id = "q1", .pack = "rogue", .pack_name = "Dissolution"},

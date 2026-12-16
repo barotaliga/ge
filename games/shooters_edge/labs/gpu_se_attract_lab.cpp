@@ -328,7 +328,7 @@ void run(gl::Lab& lab) {
            [&](ge::ui::DrawList& dl) { menu.draw(dl, iw, ih, t); });
     }
     menu.hide();
-    if (menu.art().plates()) {
+    if (menu.art().of("q2")) {
       // A page Quake II's pack has no banner for: its title written on one of its own.
       menu.show(host, "remix");
       menu.settle();
@@ -476,7 +476,7 @@ void run(gl::Lab& lab) {
          [&](ge::ui::DrawList& dl) { menu.draw(dl, iw, ih, t); });
     // Every carved letter on the measured lines: a capital's top and foot (rows 1 and 16, red), a
     // small capital's (rows 3 and 15, green), the 20 px row (blue).
-    const bool tags = menu.art().plates();
+    const bool tags = menu.art().of("q2");
     shot("letters", "EVERY CARVED LETTER ON ITS LINES",
          tags ? "A to Z and a to z on Quake II's tags, four classic px to a pixel: the capitals "
                 "the tags hold cut out as see-through ink, B C F H J K W X Z pieced from them, "
@@ -511,7 +511,7 @@ void run(gl::Lab& lab) {
              b.feather = 0;
              dl.box(b);
            };
-           if (art.plates()) {
+           if (art.of("q2")) {
              // Quake II's tag letters cut out as ink, each line of them on a tag of its own
              // (the metal as wide as the line); then two words, the second on the lit tag.
              const auto tag = [&](std::string_view text, bool lit, float x, float y) {

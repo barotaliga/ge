@@ -19,6 +19,10 @@ namespace {
 
 // The base of a light's fire, engine m.
 void base_of(const PointLight& l, double out[3]) {
+  if (l.fire_placed) {
+    for (int k = 0; k < 3; ++k) out[k] = l.fire_at[k];
+    return;
+  }
   out[0] = l.pos[0];
   out[1] = l.pos[1] + (l.fire == Fire::wall_torch ? kTorchBase : kLargeBase) * kUnitM;
   out[2] = l.pos[2];

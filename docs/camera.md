@@ -335,8 +335,15 @@ game names) over `ease_s` (0.4 s, smootherstep, toward the head as it moves) and
 scene) by a follower, never more than `pitch_max` off the level; turning (`kHeadTurns`), the view
 held at death is turned by the head's turn since death, eased in the same way, so it rolls and
 tumbles with the body or the gib (`turn_between` makes a gib's turn from its angles at birth and
-now). Coordinate free: the game's units and up, forward and up vectors in and out. Shooter's
-Edge's `v_deathcam` (0 the classic death view, 1 upright, 2 turning) runs it.
+now). Coordinate free: the game's units and up, forward and up vectors in and out.
+
+Shooter's Edge's `v_deathcam` (0 the classic death view, 1 upright, 2 turning;
+`games/shooters_edge/client/death_view.hpp`) runs it after the view is built, in every mode: a map
+played here, a joined server, a demo, TV and `-demovideo`. Dead, his own figure is drawn so it
+falls limp (`v_ragdoll`), and the eye rides its head bone, a little out of the face, looking at
+the body's centre of mass; gibbed, it rides his head entity 8 units over its origin, turned by its
+angles where the server turns it, else tumbling by how fast it flies, looking back at where he
+died. The `se-deathcam` lab films his own death by rocket at each setting.
 
 ## Modifiers
 
