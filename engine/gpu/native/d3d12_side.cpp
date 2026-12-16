@@ -1,14 +1,17 @@
 // The native side path's Direct3D 12 device (d3d12_side.hpp): the device on Dawn's adapter, its
-// direct queue and shared fence, textures in a shared heap, the clear, the read-back, and the
-// exchange with Dawn through DXGI shared handles (the texture's and the fence's). Windows builds
-// only; elsewhere every call answers that this build has no Direct3D 12.
+// direct queue and shared fence, textures in a shared heap, the clear, the read-back, the
+// exchange with Dawn through DXGI shared handles (the texture's and the fence's), and the
+// vendors' upscalers opened on the device. Windows builds only; elsewhere every call answers that
+// this build has no Direct3D 12.
 //
 // ge:summary Native Direct3D 12 device beside Dawn: shared textures, the clear, the fenced exchange
 // ge:keywords gpu native-side-path d3d12 direct3d-12 dxgi-shared-handle shared-fence d3d12_side
-// ge:keywords probe_d3d12 mesh-shader-tier variable-shading-rate-tier windows
+// ge:keywords probe_d3d12 mesh-shader-tier variable-shading-rate-tier windows vendor-upscaler
 // ge:skill gpu
 // ge:test tests/gpu_d3d12_side_test.cpp
 #include "gpu/native/d3d12_side.hpp"
+
+#include <initializer_list>
 
 #include <algorithm>
 #include <climits>
@@ -29,6 +32,8 @@
 #include <dxgi1_4.h>
 #include <windows.h>
 #include <wrl/client.h>
+
+#include "gpu/native/vendor_upscaler.hpp"
 #endif
 
 namespace ge::gpu {
@@ -138,6 +143,8 @@ D3D12_RESOURCE_BARRIER transition(ID3D12Resource* r, D3D12_RESOURCE_STATES from,
 struct Image {
   uint32_t width = 0;
   uint32_t height = 0;
+  SideImageUse use = SideImageUse::draw;
+  DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM;
   ComPtr<ID3D12Resource> texture;  // COMMON at rest, so Dawn may take it
   ComPtr<ID3D12DescriptorHeap> rtv;
   HANDLE handle = nullptr;  // the texture's DXGI shared handle (owned here)
@@ -171,6 +178,43 @@ int rate_code(uint32_t side) {
 
 bool is_side(uint32_t side) { return side == 1 || side == 2 || side == 4; }
 
+DXGI_FORMAT format_of(SideImageUse use) {
+  switch (use) {
+    case SideImageUse::hdr:
+      return DXGI_FORMAT_R16G16B16A16_FLOAT;
+    case SideImageUse::depth:
+      return DXGI_FORMAT_R32_FLOAT;
+    case SideImageUse::motion:
+      return DXGI_FORMAT_R16G16_FLOAT;
+    default:
+      return DXGI_FORMAT_R8G8B8A8_UNORM;
+  }
+}
+
+uint32_t texel_bytes(SideImageUse use) { return use == SideImageUse::hdr ? 8 : 4; }
+
+// What is wrong with an upscale's images, or empty: each the side path's, of its use, the three
+// inputs one size and the output no smaller.
+std::string check_upscale(const Image* colour, const Image* depth, const Image* motion,
+                          const Image* output) {
+  if (colour == nullptr || depth == nullptr || motion == nullptr || output == nullptr)
+    return "An upscale needs a colour, a depth, a motion and an output image.";
+  for (const Image* im : {colour, depth, motion, output})
+    if (im->handed_over) return "Dawn still holds an image of the upscale: give it back first.";
+  if (colour->use != SideImageUse::draw && colour->use != SideImageUse::hdr)
+    return "The upscale's colour must be a drawn or HDR image.";
+  if (depth->use != SideImageUse::depth) return "The upscale's depth must be a depth image.";
+  if (motion->use != SideImageUse::motion) return "The upscale's motion must be a motion image.";
+  if (output->use != SideImageUse::hdr && output->use != SideImageUse::compute)
+    return "The upscale's output must be an HDR or compute image (one storage writes reach).";
+  if (colour->width != depth->width || colour->height != depth->height ||
+      colour->width != motion->width || colour->height != motion->height)
+    return "The upscale's colour, depth and motion must be the same size.";
+  if (output->width < colour->width || output->height < colour->height)
+    return "The upscale's output must be at least the size of its colour.";
+  return {};
+}
+
 }  // namespace
 
 struct D3D12Side::Impl {
@@ -193,8 +237,10 @@ struct D3D12Side::Impl {
   uint32_t rate_tile = 0;      // the rate image's tile (tier 2), 0 without it
   HMODULE compiler = nullptr;  // d3dcompiler_47.dll, loaded at the first pipeline
   pD3DCompile compile = nullptr;
+  std::vector<const VendorUpscalerD3D12*> vendors;  // the vendors' upscalers opened here
 
   ~Impl() {
+    for (const VendorUpscalerD3D12* v : vendors) v->close(device.Get());
     if (compiler != nullptr) FreeLibrary(compiler);
     for (Image& im : images)
       if (im.handle != nullptr) CloseHandle(im.handle);
@@ -206,9 +252,13 @@ struct D3D12Side::Impl {
     return which == 0 || which > images.size() ? nullptr : &images[which - 1];
   }
 
-  // One submit: wait on the image's fences, record, signal `done`, and wait for it on the CPU.
+  // One submit: wait on the images' fences, record, signal `done`, and wait for it on the CPU.
   template <class Record>
   bool run(Image* im, Record&& record, std::string* why) {
+    return run_on({im}, std::forward<Record>(record), why);
+  }
+  template <class Record>
+  bool run_on(std::initializer_list<Image*> ims, Record&& record, std::string* why) {
     if (FAILED(allocator->Reset()) || FAILED(list->Reset(allocator.Get(), nullptr))) {
       *why = "The Direct3D 12 side path could not start its commands.";
       return false;
@@ -218,7 +268,8 @@ struct D3D12Side::Impl {
       *why = "The Direct3D 12 side path's commands were refused.";
       return false;
     }
-    if (im != nullptr) {
+    for (Image* im : ims) {
+      if (im == nullptr) continue;
       for (const auto& [fence, value] : im->waits) queue->Wait(fence.Get(), value);
       im->waits.clear();
     }
@@ -290,6 +341,18 @@ std::unique_ptr<D3D12Side> D3D12Side::open(const Device& dawn, std::string* why)
     *why = "The Direct3D 12 side path could not make its wait event.";
     return nullptr;
   }
+  // The vendors' upscalers linked into this program, each opened on the device (or why not).
+  for (const VendorUpscalerD3D12* u : vendor_upscalers_d3d12()) {
+    std::string said;
+    if (u->open(dev, said)) {
+      impl->vendors.push_back(u);
+      impl->caps.vendor_upscalers +=
+          (impl->caps.vendor_upscalers.empty() ? "" : " ") + std::string(u->name);
+    } else {
+      impl->caps.vendor_why +=
+          (impl->caps.vendor_why.empty() ? "" : "; ") + std::string(u->name) + ": " + said;
+    }
+  }
   return std::unique_ptr<D3D12Side>(new D3D12Side(std::move(impl)));
 }
 
@@ -297,7 +360,8 @@ bool D3D12Side::can_share(const Device& dawn) const {
   return dawn.features.has(Feature::shared_texture) && dawn.features.has(Feature::shared_fence);
 }
 
-D3D12Side::ImageId D3D12Side::make_image(uint32_t width, uint32_t height, std::string* why) {
+D3D12Side::ImageId D3D12Side::make_image(uint32_t width, uint32_t height, std::string* why,
+                                         SideImageUse use) {
   Impl& m = *impl_;
   D3D12_HEAP_PROPERTIES heap{};
   heap.Type = D3D12_HEAP_TYPE_DEFAULT;
@@ -307,13 +371,17 @@ D3D12Side::ImageId D3D12Side::make_image(uint32_t width, uint32_t height, std::s
   rd.Height = height;
   rd.DepthOrArraySize = 1;
   rd.MipLevels = 1;
-  rd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  rd.Format = format_of(use);
   rd.SampleDesc.Count = 1;
   rd.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
   rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+  if (use == SideImageUse::compute || use == SideImageUse::hdr)
+    rd.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
   Image im;
   im.width = width;
   im.height = height;
+  im.use = use;
+  im.format = rd.Format;
   D3D12_DESCRIPTOR_HEAP_DESC hd{};
   hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
   hd.NumDescriptors = 1;
@@ -408,7 +476,7 @@ bool D3D12Side::read_back(ImageId which, std::vector<uint8_t>* rgba, std::string
     *why = "The Direct3D 12 side path could not map its read-back buffer.";
     return false;
   }
-  const size_t row = size_t{im->width} * 4;
+  const size_t row = size_t{im->width} * texel_bytes(im->use);
   rgba->resize(row * im->height);
   const auto* p = static_cast<const uint8_t*>(mapped);
   for (uint32_t y = 0; y < im->height; ++y)
@@ -652,6 +720,74 @@ bool D3D12Side::draw(ImageId which, PipelineId pipeline, uint32_t vertices,
       why);
 }
 
+bool D3D12Side::upscale(std::string_view vendor, const SideUpscale& job, std::string* why) {
+  Impl& m = *impl_;
+  const VendorUpscalerD3D12* u = nullptr;
+  for (const VendorUpscalerD3D12* v : m.vendors)
+    if (vendor == v->name) u = v;
+  if (u == nullptr) {
+    *why = "The upscaler \"" + std::string(vendor) + "\" is not running on this GPU" +
+           (m.caps.vendor_why.empty() ? "." : " (" + m.caps.vendor_why + ").");
+    return false;
+  }
+  Image* colour = m.get(job.colour);
+  Image* depth = m.get(job.depth);
+  Image* motion = m.get(job.motion);
+  Image* output = m.get(job.output);
+  if (std::string bad = check_upscale(colour, depth, motion, output); !bad.empty()) {
+    *why = std::move(bad);
+    return false;
+  }
+  auto as_vendor = [](const Image* im) {
+    return VendorImageD3D12{im->texture.Get(), static_cast<uint32_t>(im->format), im->width,
+                            im->height};
+  };
+  VendorFrameD3D12 frame;
+  frame.colour = as_vendor(colour);
+  frame.depth = as_vendor(depth);
+  frame.motion = as_vendor(motion);
+  frame.output = as_vendor(output);
+  frame.jitter[0] = job.jitter[0];
+  frame.jitter[1] = job.jitter[1];
+  frame.motion_scale[0] = job.motion_scale[0];
+  frame.motion_scale[1] = job.motion_scale[1];
+  frame.reset = job.reset;
+  frame.hdr = colour->use == SideImageUse::hdr;
+  frame.depth_inverted = job.depth_inverted;
+  std::string said;
+  bool evaluated = false;
+  const bool ran = m.run_on(
+      {colour, depth, motion, output},
+      [&](ID3D12GraphicsCommandList* cl) {
+        // The inputs read by the vendor's compute passes, the output written by them; all back to
+        // COMMON after, where Dawn may take them.
+        D3D12_RESOURCE_BARRIER to[4] = {
+            transition(colour->texture.Get(), D3D12_RESOURCE_STATE_COMMON,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+            transition(depth->texture.Get(), D3D12_RESOURCE_STATE_COMMON,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+            transition(motion->texture.Get(), D3D12_RESOURCE_STATE_COMMON,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+            transition(output->texture.Get(), D3D12_RESOURCE_STATE_COMMON,
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS)};
+        cl->ResourceBarrier(4, to);
+        evaluated = u->evaluate(m.device.Get(), cl, frame, said);
+        D3D12_RESOURCE_BARRIER back[4];
+        for (int i = 0; i < 4; ++i) {
+          back[i] = to[i];
+          std::swap(back[i].Transition.StateBefore, back[i].Transition.StateAfter);
+        }
+        cl->ResourceBarrier(4, back);
+      },
+      why);
+  if (!ran) return false;
+  if (!evaluated) {
+    *why = said.empty() ? "The upscaler refused the frame." : said;
+    return false;
+  }
+  return true;
+}
+
 wgpu::Texture D3D12Side::share(ImageId which, Device& dawn, std::string* why) {
   Impl& m = *impl_;
   Image* im = m.get(which);
@@ -759,7 +895,7 @@ std::unique_ptr<D3D12Side> D3D12Side::open(const Device&, std::string* why) {
   return nullptr;
 }
 bool D3D12Side::can_share(const Device&) const { return false; }
-D3D12Side::ImageId D3D12Side::make_image(uint32_t, uint32_t, std::string* why) {
+D3D12Side::ImageId D3D12Side::make_image(uint32_t, uint32_t, std::string* why, SideImageUse) {
   *why = "This build has no Direct3D 12 side path.";
   return 0;
 }
@@ -779,6 +915,10 @@ bool D3D12Side::draw(ImageId, PipelineId, uint32_t, const float*, const Rate&, s
   return false;
 }
 bool D3D12Side::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
+bool D3D12Side::upscale(std::string_view, const SideUpscale&, std::string* why) {
+  *why = "This build has no Direct3D 12 side path.";
+  return false;
+}
 wgpu::Texture D3D12Side::share(ImageId, Device&, std::string*) { return {}; }
 bool D3D12Side::give_back(ImageId, Device&, std::string*) { return false; }
 

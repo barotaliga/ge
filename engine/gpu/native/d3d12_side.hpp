@@ -12,13 +12,17 @@
 // fences opened here, the side path's next submit on the texture waits on their values). The side
 // path's own submits still wait until they end.
 //
+// A VENDOR'S UPSCALER (M105k): `upscale` hands one frame drawn small (its colour, depth and motion)
+// to an upscaler the device opened (DLSS, XeSS: gpu/native/vendor_upscaler.hpp, linked only into
+// MPL programs), which writes it at the shown size, as on the Vulkan side device.
+//
 // Built only on Windows (d3d12.lib and dxgi.lib); elsewhere `open` answers that this build has
 // none.
 //
 // ge:summary Native Direct3D 12 device beside Dawn: textures it draws, shared with Dawn's frame
 // ge:keywords gpu native-side-path d3d12 direct3d-12 dxgi-shared-handle shared-fence d3d12_side
 // ge:keywords shared-texture-memory mesh-shaders variable-rate-shading give_back windows
-// ge:keywords shading-rate-image rate_tile make_rate_image d3dcompiler hlsl
+// ge:keywords shading-rate-image rate_tile make_rate_image d3dcompiler hlsl upscale dlss xess
 // ge:skill gpu
 // ge:test tests/gpu_d3d12_side_test.cpp
 #pragma once
@@ -52,14 +56,18 @@ class D3D12Side {
   // texture and fence features (every D3D12 device Dawn opens has both).
   bool can_share(const Device& dawn) const;
 
-  // An RGBA8 texture in a shared heap, which the side path draws and Dawn may open (0 is none).
+  // A texture in a shared heap, which the side path draws and Dawn may open (0 is none), of `use`'s
+  // format: RGBA8 (draw, compute), RGBA16F (hdr), R32F (depth) or RG16F (motion). Compute and HDR
+  // images also take unordered-access writes (a vendor's upscaler writes its output into one).
   using ImageId = uint32_t;
-  ImageId make_image(uint32_t width, uint32_t height, std::string* why);
+  ImageId make_image(uint32_t width, uint32_t height, std::string* why,
+                     SideImageUse use = SideImageUse::draw);
 
   // Fill the texture with one colour (linear 0..1) and wait for it.
   bool clear(ImageId image, const float rgba[4], std::string* why);
 
-  // The texture's pixels read back on the side path (RGBA8, row after row).
+  // The texture's texels read back on the side path, row after row, as stored (RGBA8: 4 bytes a
+  // pixel; RGBA16F 8; R32F and RG16F 4).
   bool read_back(ImageId image, std::vector<uint8_t>* rgba, std::string* why);
 
   // DRAWS (M105l): a pipeline from HLSL source with `vs_main` and `ps_main` and no inputs or
@@ -87,6 +95,11 @@ class D3D12Side {
   // and wait. A rate the GPU lacks is refused with `why`, never drawn at full rate unasked.
   bool draw(ImageId image, PipelineId pipeline, uint32_t vertices, const float clear_rgba[4],
             const Rate& rate, std::string* why);
+
+  // A VENDOR'S UPSCALER: `vendor` (a name `caps().vendor_upscalers` lists) makes `job.output` from
+  // the small frame, its depth and motion, and waits. False with `why` when this vendor is not
+  // running here, an image is of the wrong use or size or is Dawn's, or the vendor refuses it.
+  bool upscale(std::string_view vendor, const SideUpscale& job, std::string* why);
 
   // The texture handed to Dawn: a Dawn texture over the same memory (opened at the first share,
   // the same texture after), access begun behind the side path's last fence value. A null texture
