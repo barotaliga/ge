@@ -280,6 +280,18 @@ impulse. Under that, a fine GRAIN of the surface as motion.
   that holds its size in frame; given up when the line to the subject closes.
 - **Free**: the developer's flying camera, under the input's actions, through anything.
 
+### The death camera (`HeadView`)
+
+When the player dies, `step_head_view` (`engine/camera/head_view.hpp`) moves the eye from where it
+was onto the HEAD (a limp body's head bone, `ragdoll::head_pose`; a flying head gib; any point the
+game names) over `ease_s` (0.4 s, smootherstep, toward the head as it moves) and rides it. Upright
+(`kHeadUpright`), the view stays level and turns toward a target the game names (the body, the
+scene) by a follower, never more than `pitch_max` off the level; turning (`kHeadTurns`), the view
+held at death is turned by the head's turn since death, eased in the same way, so it rolls and
+tumbles with the body or the gib (`turn_between` makes a gib's turn from its angles at birth and
+now). Coordinate free: the game's units and up, forward and up vectors in and out. Shooter's
+Edge's `v_deathcam` (0 the classic death view, 1 upright, 2 turning) runs it.
+
 ## Modifiers
 
 Added to the rig's pose in a fixed order, each scaled by the player's COMFORT settings:
