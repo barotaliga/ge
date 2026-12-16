@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "brush/app/draw_data.hpp"
 #include "brush/map.hpp"
@@ -139,6 +140,44 @@ bool tele_door(std::span<const Portal> panels, std::span<const TeleWay> ways, co
     }
   }
   return found;
+}
+
+void tele_oblique(const float plane[4], const float eye_m[3], float view_proj[16],
+                  float inverse[16]) {
+  // The plane as the matrix sees a point: relative to the eye.
+  const double rel[4] = {plane[0], plane[1], plane[2],
+                         double(plane[0]) * eye_m[0] + double(plane[1]) * eye_m[1] +
+                             double(plane[2]) * eye_m[2] + plane[3]};
+  // Depth row = w row less the slope times the plane: depth <= w exactly where the plane keeps.
+  double m[16];
+  for (int i = 0; i < 16; ++i) m[i] = view_proj[i];
+  for (int col = 0; col < 4; ++col) m[col * 4 + 2] = m[col * 4 + 3] - kTeleObliqueSlope * rel[col];
+  for (int i = 0; i < 16; ++i) view_proj[i] = float(m[i]);
+  // Undone by elimination: the matrix beside the unit one, rows swept until the left is the unit
+  // and the right its undoing. a[r][c] is row r, column c (the array holds columns).
+  double a[4][8];
+  for (int r = 0; r < 4; ++r)
+    for (int c = 0; c < 4; ++c) {
+      a[r][c] = m[c * 4 + r];
+      a[r][4 + c] = r == c ? 1.0 : 0.0;
+    }
+  for (int lead = 0; lead < 4; ++lead) {
+    int best = lead;
+    for (int r = lead + 1; r < 4; ++r)
+      if (std::abs(a[r][lead]) > std::abs(a[best][lead])) best = r;
+    if (std::abs(a[best][lead]) < 1e-12) return;  // no undoing: the old inverse stays
+    if (best != lead)
+      for (int c = 0; c < 8; ++c) std::swap(a[lead][c], a[best][c]);
+    const double scale = 1.0 / a[lead][lead];
+    for (int c = 0; c < 8; ++c) a[lead][c] *= scale;
+    for (int r = 0; r < 4; ++r) {
+      if (r == lead || a[r][lead] == 0) continue;
+      const double f = a[r][lead];
+      for (int c = 0; c < 8; ++c) a[r][c] -= f * a[lead][c];
+    }
+  }
+  for (int r = 0; r < 4; ++r)
+    for (int c = 0; c < 4; ++c) inverse[c * 4 + r] = float(a[r][4 + c]);
 }
 
 }  // namespace ge::brush::app
