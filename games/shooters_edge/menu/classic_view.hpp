@@ -190,7 +190,8 @@ struct SetupFigureBox {
 SetupFigureBox setup_figure_box(const ge::ui::Page& page, const ClassicLayout& layout,
                                 const ClassicArt& art);
 
-// How many help pictures the art has (0: HELP is drawn as words).
+// How many help pictures the game's look turns through on HELP (`ClassicPages::help_pages`;
+// 0: HELP is drawn as words).
 int help_pages(const ClassicArt& art);
 
 // A GAME'S OWN PAGE LAYOUTS IN THE CLASSIC LOOK (`OwnLook::classic`, own_look.hpp): a game whose
@@ -223,9 +224,13 @@ void classic_shell_title(const ClassicPen& pen, const ClassicTitle& title);
 
 // A SETTINGS ROW'S COLUMNS (`ClassicPages::columns`), classic px: where its label ends, where its
 // cursor and its value stand, and the glyphs its value holds. The defaults are the menu's own.
+// A row with `line_x` above 0 is a whole line instead (a save slot's comment): its text as it
+// stands, from `line_x`, at most `line_chars` glyphs, its cursor at `cursor_x`, no value.
 struct ClassicColumns {
   float label_end = 192, cursor_x = 200, value_x = 220;
   size_t value_chars = 12;
+  float line_x = 0;
+  size_t line_chars = 0;
 };
 
 // A QUESTION OF SEVERAL LINES on the quit page (`ClassicPages::question`: a game's own quit text,
@@ -267,6 +272,9 @@ struct ClassicPages {
   // `bottom` (`ClassicArt::player_in`), drawn in the game's own frame under the rows, whose last
   // ends at classic y `below`; may be null (the page shows none).
   void (*setup_still)(const ClassicPen& pen, int top, int bottom, float below) = nullptr;
+  // How many help pictures `art` holds for HELP, which LEFT and RIGHT turn through; may be null
+  // (HELP drawn as words).
+  int (*help_pages)(const ClassicArt& art) = nullptr;
 };
 
 }  // namespace shooters_edge::menu
