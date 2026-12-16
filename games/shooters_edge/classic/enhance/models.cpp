@@ -123,4 +123,26 @@ morph::Model largest_piece(const morph::Model& m) {
   return keep_triangles(m, keep);
 }
 
+morph::Model without_reach(const morph::Model& m, float ahead, float above) {
+  const size_t tris = m.indices.size() / 3;
+  if (tris == 0 || m.frames.empty()) return m;
+  const morph::Frame* stand = &m.frames[0];
+  for (const morph::Frame& f : m.frames)
+    if (f.name.starts_with("stand")) {
+      stand = &f;
+      break;
+    }
+  std::vector<bool> keep(tris, true);
+  for (size_t t = 0; t < tris; t++) {
+    float x = 0, z = 0;
+    for (size_t c = 0; c < 3; c++) {
+      const size_t v = m.indices[t * 3 + c];
+      x += stand->positions[v * 3];
+      z += stand->positions[v * 3 + 2];
+    }
+    keep[t] = !(x / 3 > ahead && z / 3 > above);
+  }
+  return keep_triangles(m, keep);
+}
+
 }  // namespace ge::classic

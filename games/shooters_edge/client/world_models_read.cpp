@@ -56,6 +56,9 @@ using namespace detail::world_models;
 
 namespace {
 
+// v_body: what of Quake's player reaches forward to his gun on his standing frame, units in front
+// of his origin and over it (classic/enhance/models.hpp's without_reach).
+constexpr float kReachUnits = 3, kReachOver = 2;
 constexpr uint32_t kSpin = 8;  // a model file's flag: the item turns
 
 // How many times the pack's skin `skin` the enhanced copy `big` is across and down; 0 when it is
@@ -554,7 +557,9 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         }
       }
       if (k.player) {  // your own body in your eyes (v_body): the figure without what it holds
-        const mo::Model unarmed = ge::classic::largest_piece(model);
+        // Quake's player: no gun, and no arms held out to it (the held weapon's hands are there).
+        const mo::Model unarmed =
+            ge::classic::without_reach(ge::classic::largest_piece(model), kReachUnits, kReachOver);
         if (unarmed.indices.size() < model.indices.size()) {
           k.unarmed = uint32_t(morphs.size());
           for (size_t s = 0; s < std::max<size_t>(1, unarmed.skins.size()); s++)

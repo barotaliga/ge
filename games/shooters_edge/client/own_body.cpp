@@ -32,15 +32,16 @@ ge::camera::OwnBody build_units(double ahead, double neck_below, double neck_beh
 }  // namespace
 
 ge::camera::OwnBody own_body_build(std::string_view game_id) {
-  // Quake II's man leans his head forward: his face is some 6 units ahead of his middle, his neck
-  // meets the shoulders 6 under the eye.
-  if (game_id == "q2") return build_units(5, 6, 4, 2, 3, 5);
+  // Every build keeps the eye in front of the chest at the deepest look down (75 degrees), so it
+  // never looks out from inside the figure. Quake II's man has a deep chest, its front some 9
+  // units ahead of his middle where the eye sinks to; his neck meets the shoulders 6 under it.
+  if (game_id == "q2") return build_units(9, 6, 4, 2, 3, 5);
   // Quake III Arena's figures carry the eye 26 over the origin and their head on a tag of its
   // own, so only the neck's bend matters: the torso's neck ends 8 under the eye.
-  if (game_id == "q3") return build_units(3, 8, 3, 2, 4, 6);
-  // Quake's player: the face's front over his middle, the chin 5 units under the eye, the
-  // shoulders 7 under it, the skull's nod a little behind and under the eye.
-  return build_units(0, 7, 1, 3, 4, 11);
+  if (game_id == "q3") return build_units(6, 8, 3, 2, 4, 6);
+  // Quake's player: his chest's front 3 to 6 units ahead of his middle under the eye, the chin 5
+  // units under it, the shoulders 7, the skull's nod a little behind and under the eye.
+  return build_units(4, 7, 1, 3, 4, 6);
 }
 
 ge::camera::OwnBody own_body_of_game(const ge::camera::CameraCvars& c, std::string_view game_id) {
@@ -52,7 +53,9 @@ OwnBodyCut place_own_body(const ge::camera::OwnBody& build, ge::camera::Pose& po
   ge::camera::place_own_body_eye(build, pose);
   OwnBodyCut cut;
   cut.on = true;
-  cut.cut_y = std::min(standing - build.hide_below_m, pose.eye.y - kBodyCutUnderEyeM);
+  // The cut stays at the neck whatever the look: lower, it would open the chest under an eye
+  // looking down into it.
+  cut.cut_y = standing - build.hide_below_m;
   // The engine's heading turns clockwise from +z; the map's yaw counter-clockwise from +x.
   cut.yaw_deg = static_cast<float>(90 - pose.yaw * 180 / 3.14159265358979323846);
   return cut;

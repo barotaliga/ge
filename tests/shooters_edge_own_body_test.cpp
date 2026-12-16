@@ -60,8 +60,8 @@ TEST(the_eye_bends_forward_and_down_on_the_neck_as_it_looks_down) {
   CHECK(flat.on && bent.on);
   CHECK(down.eye.z > level.eye.z);  // the head goes forward over the body
   CHECK(down.eye.y < level.eye.y);  // and down
-  CHECK(bent.cut_y < down.eye.y);   // the cut is always under the eye
-  CHECK(flat.cut_y <= 1.0 - b.hide_below_m);
+  CHECK(bent.cut_y == flat.cut_y);  // the cut stays at the neck as the head bends
+  CHECK(flat.cut_y == 1.0 - b.hide_below_m);
   CHECK(flat.yaw_deg == 90);  // engine heading 0 (+z) is the map's yaw 90 (+y)
 }
 

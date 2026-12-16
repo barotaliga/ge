@@ -39,10 +39,6 @@ struct OwnBodyCut {
   float yaw_deg = 0;
 };
 
-// v_body: the drawn figure is always cut at least this far under the eye, m, so a head bent far
-// down never looks into the cut neck.
-inline constexpr double kBodyCutUnderEyeM = 0.05;
-
 // The build of the player figure of the game `game_id` ("q1", "q2", "q3"; any other: Quake's),
 // metres, from that game's eye.
 ge::camera::OwnBody own_body_build(std::string_view game_id);

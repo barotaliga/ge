@@ -121,6 +121,35 @@ TEST(largest_piece_keeps_the_body_and_drops_what_it_holds) {
   CHECK(ge::classic::largest_piece(one).indices == one.indices);
 }
 
+TEST(without_reach_drops_what_stands_ahead_and_up_on_the_standing_frame) {
+  // The fixture body with one more triangle 40 units ahead and 10 up on every frame: it goes, the
+  // body stays; lowered under `above`, it stays.
+  const mo::Model one = mo::sample_model();
+  const auto with_extra = [&](float up) {
+    mo::Model m = one;
+    const uint32_t n = one.vertex_count();
+    for (uint32_t k = 0; k < 3; k++) {
+      const uint32_t v = one.indices[k];
+      m.st.insert(m.st.end(), {one.st[size_t(v) * 2], one.st[size_t(v) * 2 + 1]});
+      m.source_vertex.push_back(one.source_vertex[v]);
+      m.indices.push_back(n + k);
+      for (size_t f = 0; f < m.frames.size(); f++)
+        m.frames[f].positions.insert(m.frames[f].positions.end(), {40.0f, 0.0f, up});
+    }
+    return m;
+  };
+  float most_x = -1e9f, most_z = -1e9f;
+  for (size_t i = 0; i < one.frames[0].positions.size(); i += 3) {
+    most_x = std::max(most_x, one.frames[0].positions[i]);
+    most_z = std::max(most_z, one.frames[0].positions[i + 2]);
+  }
+  const float ahead = std::max(most_x, 0.0f) + 1, above = 5;
+  CHECK(ge::classic::without_reach(with_extra(10), ahead, above).indices == one.indices);
+  CHECK(ge::classic::without_reach(with_extra(1), ahead, above).indices.size() ==
+        one.indices.size() + 3);
+  (void)most_z;
+}
+
 TEST(replacements_name_each_file_once) {
   std::set<std::string> paths;
   for (const ge::classic::Replacement& r : ge::classic::kReplacements) {

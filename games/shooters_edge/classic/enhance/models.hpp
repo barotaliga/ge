@@ -5,7 +5,7 @@
 //
 // ge:summary A classic model's name in the enhanced cache, and the model without its glowing pieces
 // ge:keywords models cache model_name drop_glowing glow fullbright flame pieces largest_piece
-// ge:keywords unarmed own-body
+// ge:keywords unarmed own-body without_reach arms reach
 // ge:skill classic
 // ge:test tests/shooters_edge_classicenhance_models_test.cpp
 #pragma once
@@ -31,5 +31,11 @@ morph::Model drop_glowing(const morph::Model& m);
 // player figure whose weapons are pieces of their own (Quake's player holds his gun, his axe and
 // a flame as three), drawn unarmed as your own body in your eyes (v_body).
 morph::Model largest_piece(const morph::Model& m);
+
+// The model without what reaches forward on its standing frame (the first frame whose name begins
+// "stand", else the first): every triangle whose middle there is more than `ahead` in front of
+// the origin (+x) and higher than `above` over it. Quake's player holds his arms out to his gun:
+// drawn from his own eyes, those arms would cross the view where the held weapon's own hands are.
+morph::Model without_reach(const morph::Model& m, float ahead, float above);
 
 }  // namespace ge::classic
