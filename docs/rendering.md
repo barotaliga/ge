@@ -2348,6 +2348,14 @@ boots, and a figure stands on the snow instead of floating over it:
   history it would average is the one it rejects where a figure moves. A texel whose radius spans under two pixels (the
   far ground) stops after its first load; the few hundredths of occlusion open ground reads off
   the depth's own steps are dropped, so a flat slope is as lit as with the pass off.
+- **The depth chain** (`ao_depth.wgsl`, the pass's first dispatches): each half-size texel's
+  nearest surface as a scale of the near plane's point under its centre, then the same at a
+  quarter and an eighth of the size, each texel the nearest of the four under it. A step under 4
+  pixels reads the render-size depth; a longer one reads the level whose texel is at most half its
+  stride, and rebuilds its point as that scale times the near plane's point, which is affine in
+  the pixel (three matrix products a texel instead of one a step). On the Mac at 2560 x 1440 the
+  search read the full depth up to 80 pixels apart and cost 0.61-0.66 ms at quality 10, a cache
+  miss a load; the classic maps at quality 10 look the same through it (49-56 dB on dm2).
 - **Read in the lit passes** (`sky_seen`, the frame group's binding 10): the four half-size texels
   round the pixel, each weighted by how near it is and how like the pixel's own its depth is, so
   one surface's shade does not bleed onto the one behind it. With the pass off the frame group
