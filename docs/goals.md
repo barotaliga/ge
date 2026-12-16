@@ -114,8 +114,12 @@ finished.
 The maintainer's names for the stretches of the roadmap (2026-11-29). **Phase 1** is the
 first-person shooters Shooter's Edge plays: Quake and QuakeWorld are phase 1.1, Quake II 1.2,
 Quake III Arena 1.3 (M65), then one point for each game added after it, in the order its rows'
-priorities give (the sector-based sprite shooters, M61, are 1.4; Doom 3, M66, 1.5; Quake 4, M67,
-1.6; Return to Castle Wolfenstein, M77, 1.7; Wolfenstein: Enemy Territory, M78, 1.8). A row of a game names its point in a `Phase:` header line. Phase 1 can take more shooters
+priorities give. The maintainer set that order on 2026-12-14: Return to Castle Wolfenstein, M77,
+is 1.4; Doom and Doom II, M61, 1.5; Wolfenstein 3D, M112, 1.6; Doom 3, M66, 1.7; Quake 4, M67,
+1.8; Duke Nukem 3D, M113, 1.9; Wolfenstein: Enemy Territory, M78, after them at 1.10. Two rows
+gate the first of them: Quake III Arena's engine half split into a kit of its own that the next
+game on that technology links instead of the whole game (M114), and a round over the agent skills
+once the cleanups are done, so each new port comes out in today's patterns (M115). A row of a game names its point in a `Phase:` header line. Phase 1 can take more shooters
 later where they are viable (Half-Life, Unreal Tournament, Counter-Strike), each a new point.
 **Phase 2** is finishing Fall Line and adding more games. Fall Line and engine work no shooter
 needs wait until phase 1's games are in.

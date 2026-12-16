@@ -471,6 +471,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
         portal.first = uint32_t(scene.indices.size()) - s.count;
         portal.surface = i;
         portal.range = drawn_by.portal_range;
+        portal.material = run.material;
         scene.portals.push_back(portal);
       }
     }

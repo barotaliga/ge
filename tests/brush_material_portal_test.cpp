@@ -177,6 +177,10 @@ TEST(a_maps_portal_surfaces_come_out_with_their_planes) {
   // The mesh: the plane of its first triangle, facing the side that sees it wound clockwise.
   CHECK(near3(mesh->plane, 0, -1, 0) && near(mesh->plane[3], -300));
   CHECK(mesh->count == 6 && mesh->range == 256);
+  // Each knows the material that draws it (its window is moved as that material's stages are).
+  CHECK(pane->material < scene.materials.size() && mesh->material < scene.materials.size());
+  CHECK(scene.materials[mesh->material].material.portal_range == 256);
+  CHECK(scene.materials[pane->material].material.portal_range == 0);
   // Its indices are the scene's own.
   for (uint32_t i = 0; i < mesh->count; ++i) {
     CHECK(near(scene.vertices[scene.indices[mesh->first + i]].pos[1], 300));

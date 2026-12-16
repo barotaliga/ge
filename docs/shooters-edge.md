@@ -31,6 +31,9 @@ is the family of those games and the layers they share.
 | Quake II: its content, campaign, client, server, protocol and demos | Quake II | `q2` |
 | Quake III Arena | Quake III Arena | `q3` |
 | Doom, the sector-based sprite shooter (M61) | Doom | `doom` |
+| Return to Castle Wolfenstein (M77) | Return to Castle Wolfenstein | `rtcw` |
+| Wolfenstein 3D (M112) | Wolfenstein 3D | `wolf3d` |
+| Duke Nukem 3D (M113) | Duke Nukem 3D | `duke3d` |
 | The family and the layers shared by these games: `games/shooters_edge/classic`, classic enhance and its switches, the classic look, `hud_style classic`, the `classic_arena` move preset | the classic games | `classic` |
 
 - **Names say what, never who we are.** The names are id Software's trademarks. We use them to say
