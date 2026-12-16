@@ -381,6 +381,10 @@ struct Listen {
   // masters on it, goes before it.
   std::unique_ptr<ge::net::Transport> port;
   std::unique_ptr<ge::server::Server> match;
+  // The loopback port a match the window plays alone opened for its bots (`listen_bot_port`;
+  // 0 none): the bots are `sebot` children joining as players do, and a match started again
+  // opens it again, so nobody but this computer reaches the match.
+  int bot_port = 0;
   std::unique_ptr<ListenHost> host;
   std::unique_ptr<ge::server::ServerAccounts> accounts;  // a match's logins' (`opt.login`)
   std::unique_ptr<sv::Campaign> campaign_host;           // a campaign's host (null in a match)
@@ -482,6 +486,10 @@ void listen_farewell(Listen& l, const std::string& reason, bool restart);
 // (ServerGame::reopened); what went wrong in `said`. False when no match takes players over the
 // network (nothing to open) or no port opened.
 bool listen_net_restart(Listen& l, int& port, std::string& said);
+// The port the window's bots (`sebot` children, bot_children.hpp) join the hosted match on: the
+// one others join on, else a loopback port opened on the match's socket for them (from 27500, a
+// taken one passed over). 0, with why in `said`, when no deathmatch is hosted or none opened.
+int listen_bot_port(Listen& l, std::string& said);
 
 // Each frame in the window: the home router asked to forward the port others join on while a match
 // or a coop campaign is open to them and `sv_open_port` is 1 (none: the forward taken down), what

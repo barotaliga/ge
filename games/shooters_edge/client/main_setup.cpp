@@ -323,19 +323,26 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
 // Where a bot the window starts plays (client/bot_children.hpp): the server joined, or the match
 // hosted here when others can join it; none where the server seats its own (Quake III Arena's
 // bots, a campaign's companions) or the window plays alone.
-cl::BotPlace bot_place(MainEarly& early) {
+// Where a bot of the window's plays (bot_children.hpp): the server joined, else the deathmatch
+// the window hosts, on the port others join, else on a loopback port opened for the bots when
+// `open` (an `addbot`); what kept it from opening in `said`.
+cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
   cl::BotPlace p;
   const sn::Remote& r = early.remote;
-  const cl::Listen& l = early.listen;
+  cl::Listen& l = early.listen;
   if (r.active) {
     if (r.watch || r.joined == nullptr) return p;
     p.game = r.joined->id;
     p.server = r.server_name;
-  } else if (l.server != nullptr && l.campaign_host == nullptr && l.opt.port > 0) {
+  } else if (l.server != nullptr && l.campaign_host == nullptr) {
     const cl::ClientModule* m = cl::listen_module(l);
-    if (m == nullptr || cl::listen_setting(l.opt, "deathmatch", "1") == "0") return p;
+    if (m == nullptr || std::string_view(m->id) == "q3" || cl::listen_setting(l.opt, "deathmatch", "1") == "0")
+      return p;
+    int port = l.opt.port > 0 ? l.opt.port : l.bot_port;
+    if (open) port = cl::listen_bot_port(l, said);
+    if (port <= 0) return p;
     p.game = m->id;
-    p.server = "127.0.0.1:" + std::to_string(l.opt.port);
+    p.server = "127.0.0.1:" + std::to_string(port);
   }
   if (p.game == "q3") p.server.clear();  // its own bots, in the game
   return p;
@@ -365,7 +372,13 @@ void add_client_commands(MainEarly& early) {
   sn::add_remote_commands(console, remote);
   cl::add_lobby_commands(console, listen, [&remote, &early](const std::string& w) {
     std::string said;  // `addbot` and `removebot`: sebot beside the game, where it plays
-    if (cl::bot_children_word(early.bot_children, bot_place(early), w, said)) {
+    const bool add = w == "addbot" || w.starts_with("addbot ");
+    const cl::BotPlace place = bot_place(early, add, said);
+    if (add && place.server.empty() && !said.empty()) {
+      early.console.print(said);
+      return true;
+    }
+    if (cl::bot_children_word(early.bot_children, place, w, said)) {
       if (!said.empty()) early.console.print(said);
       return true;
     }

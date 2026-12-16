@@ -316,6 +316,22 @@ TEST(net_restart_and_the_farewell_need_a_match_others_join) {
   CHECK(l.match != nullptr);  // the game goes on until the window closes
 }
 
+// The window's bots (`sebot` children) join over the network: a match played alone opens a port
+// on this computer's loopback for them, once; a hosted one gives the port others join on; with no
+// match there is none.
+TEST(the_windows_bots_join_a_game_played_alone_on_a_loopback_port) {
+  cl::Listen none;
+  std::string said;
+  CHECK(cl::listen_bot_port(none, said) == 0 && !said.empty());
+  cl::Listen l;
+  if (!start(l)) return;
+  const int port = cl::listen_bot_port(l, said);
+  CHECK_MSG(port > 0, said);
+  CHECK(l.port->kind == ge::net::TransportKind::udp && l.bot_port == port);
+  CHECK(l.port->local == ge::net::ipv4(127, 0, 0, 1, static_cast<uint16_t>(port)));
+  CHECK(cl::listen_bot_port(l, said) == port && l.opt.port == 0);  // nobody else may join
+}
+
 // sv_open_port in the window: the router is asked to forward the port others join on while a match
 // is hosted and the setting is on, and the forward goes once it is off (after the grace a change of
 // map is let pass) and when the window closes. The router named answers nothing here.
