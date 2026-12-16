@@ -346,7 +346,11 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   f.bot.lag_s = static_cast<float>(c.latency());  // live: the server's answers, smoothed
   f.bot.rewound = c.rewound();
   const sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
-  for (const std::string& line : f.outbox) c.command("say_team \"" + line + "\"");
+  // Said only to a team it has mates on: a lone player's team line reaches nobody, and on a game
+  // whose teams are looks (Quake II) a deathmatch's `say_team` is said to everyone.
+  const uint32_t mates = f.bot.senses.friends & ~(c.slot() >= 0 ? 1u << c.slot() : 0u);
+  if (mates != 0)
+    for (const std::string& line : f.outbox) c.command("say_team \"" + line + "\"");
   f.outbox.clear();
   const double now_s = static_cast<double>(t.now_us) / 1e6;
   for (bt::VoiceLine& l : f.voice_out)

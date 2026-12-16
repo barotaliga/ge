@@ -1,0 +1,197 @@
+// Quake II's row for the squad (bot/q2/squad_q2.hpp).
+//
+// ge:summary Quake II's row for the squad: the Quake II client behind a bot's seat
+// ge:keywords squad-q2 q2-squad-client q2_client_tick news prints delta-angles use-weapon
+// ge:skill bots net shooter
+#include "bot/q2/squad_q2.hpp"
+
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "bot/q2/mirror.hpp"
+#include "shooter/pmove.hpp"
+#include "shooterbots/map_nav.hpp"
+#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q2/bots/q2_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+
+namespace shooters_edge::net {
+
+namespace {
+
+namespace dc = shooters_edge::client;
+namespace sv2 = shooters_edge::server;
+
+constexpr uint8_t kQ2ButtonUse = 2;  // Quake II's use button in a move's buttons byte
+constexpr int kStatFrags = 14;
+
+float angle16(int16_t v) { return static_cast<float>(v) * (360.0f / 65536.0f); }
+
+std::string lower(std::string s) {
+  for (char& ch : s)
+    if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+  return s;
+}
+
+class Q2SquadClient final : public SquadClient {
+ public:
+  Q2ClientEnd c;
+  dc::Demo d;                       // what the server sent, read as it comes (`cfg.into`)
+  std::vector<std::string> said;    // every print, in order
+  std::string team_name;            // as it joined
+  std::string pending;              // a weapon's `use` the brain asked for, sent next tick
+  std::function<sh::MoveCmd()> brain;
+
+  const dc::DemoState& st() const { return d.state; }
+
+  void tick(int64_t now_us) override {
+    c.news.started.clear();  // the mirror read the last tick's sounds
+    c.news.effects.clear();
+    c.news.stopped.clear();
+    c.news.voice.clear();
+    if (!pending.empty()) q2_client_command(c, std::exchange(pending, std::string()));
+    q2_client_tick(c, now_us);
+    for (dc::DemoPrint& p : c.news.prints) said.push_back(std::move(p.text));
+    c.news.prints.clear();
+  }
+  void command(const std::string& line) override { q2_client_command(c, line); }
+  ClientStage stage() const override { return c.stage; }
+  const std::string& refused() const override { return c.refused; }
+  bool in_game() const override {
+    return c.stage == ClientStage::active && st().player >= 0 && !st().map.empty() &&
+           static_cast<size_t>(st().player) < st().players.size() &&
+           st().players[static_cast<size_t>(st().player)].present && st().models.size() >= 2;
+  }
+  std::string map_file() const override {
+    return st().map.empty() ? std::string() : "maps/" + st().map + ".bsp";
+  }
+  std::string gamedir() const override { return st().game; }
+  int level() const override { return st().levels; }
+  int slot() const override { return st().player; }
+  double now() const override { return c.now; }
+  const std::vector<std::string>& prints() const override { return said; }
+  bool present(int i) const override {
+    return i >= 0 && i < 32 && !st().names[static_cast<size_t>(i)].empty();
+  }
+  std::string name_of(int i) const override {
+    return present(i) ? st().names[static_cast<size_t>(i)] : std::string();
+  }
+  // A team is a look: the slot's model and skin.
+  std::string team_of(int i) const override {
+    return present(i) ? lower(st().looks[static_cast<size_t>(i)]) : std::string();
+  }
+  bool spectator(int) const override { return false; }
+  int frags(int i) const override {
+    if (i < 0 || i >= 32) return 0;
+    if (st().scores_told) return st().frags[static_cast<size_t>(i)];
+    return i == st().player ? st().q2_stats[kStatFrags] : 0;
+  }
+  std::string team() const override { return team_name; }
+  int health() const override { return st().stats[dc::kStatHealth]; }
+  int armour() const override { return st().stats[dc::kStatArmour]; }
+  std::string weapon() const override {
+    const int g = st().stats[dc::kStatWeapon];
+    const int row = g > 0 && static_cast<size_t>(g) < st().models.size()
+                        ? q2_row_of_view_model(st().models[static_cast<size_t>(g)])
+                        : -1;
+    return row >= 0 ? std::string(sv2::kSqWeapons[row].name) : std::string("-");
+  }
+  double latency() const override { return c.latency; }
+  bool rewound() const override {
+    for (const auto& [k, v] : st().serverinfo)
+      if (k == "sv_antilag") return !v.empty() && v != "0";
+    return false;
+  }
+  bool lobby_waits() const override { return lower(d.match_status) == "standby"; }
+  float yaw() const override { return st().angles.y; }
+  std::unique_ptr<SquadMirror> mirror() const override {
+    auto m = std::make_unique<Q2ClientMirror>();
+    m->c = &c;
+    return m;
+  }
+  // Not kept on Quake II yet: the client reads into the squad's recording, its bytes dropped.
+  std::vector<uint8_t> recording() override { return {}; }
+
+  // The squad's move made Quake II's.
+  sh::MoveCmd move() {
+    sh::MoveCmd m = brain ? brain() : sh::MoveCmd{};
+    // The server turns the view it is sent by its delta angles: send the view less that turn.
+    if (d.last_frame >= 0) {
+      const dc::Q2View& v = d.views[static_cast<size_t>(d.last_frame & 15)];
+      m.angles = m.angles - sh::Vec3f{angle16(v.delta[0]), angle16(v.delta[1]), angle16(v.delta[2])};
+    }
+    if (m.impulse >= 1 && m.impulse <= sv2::kSqWeaponCount)
+      pending = std::string("use ") + sv2::kSqWeapons[m.impulse - 1].name;
+    m.impulse = 0;
+    if ((m.buttons & sh::kButtonJump) != 0) {
+      m.up = std::max<int16_t>(m.up, ge::classic::kSqJumpUp);
+      m.buttons = static_cast<uint8_t>(m.buttons & ~sh::kButtonJump);
+    }
+    if ((m.buttons & sh::kButtonUse) != 0)
+      m.buttons = static_cast<uint8_t>((m.buttons & ~sh::kButtonUse) | kQ2ButtonUse);
+    return m;
+  }
+};
+
+std::unique_ptr<SquadClient> join(const SeatJoin& j) {
+  auto q = std::make_unique<Q2SquadClient>();
+  Q2SquadClient* self = q.get();
+  Q2ClientConfig cc;
+  cc.name = j.name;
+  // A team that names a look is worn; any other plays deathmatch in the stock look.
+  const bool look = j.team.find('/') != std::string::npos;
+  if (look) cc.skin = j.team;
+  q->team_name = look ? lower(j.team) : j.team;
+  cc.qport = j.qport;
+  cc.seed = j.seed;
+  cc.fetch = false;
+  cc.ask_arsenal = true;
+  cc.ask_scores = true;
+  cc.ask_feel = true;
+  cc.into = &q->d;
+  if (j.read_file)
+    cc.read_file = [self, read = j.read_file](const std::string& path) {
+      return read(self->d.state.game, path);
+    };
+  q->brain = j.brain;
+  cc.brain = [self](int) { return self->move(); };
+  q2_client_start(q->c, *j.transport, j.server, cc, 0);
+  return q;
+}
+
+const ge::shooterbots::BotArsenal& arsenal() { return bots::q2_arsenal(); }
+const ge::shooterbots::MapBook& book() { return bots::quake_maps(); }
+
+bool nav_move(const SquadClient& c, sh::MoveSettings& out) {
+  const auto* q = dynamic_cast<const Q2SquadClient*>(&c);
+  if (q == nullptr) return false;
+  out = ge::shooterbots::q2_nav_move(q->d.state.air_accelerate);
+  return true;
+}
+
+const SquadGame kQ2{
+    .id = "q2",
+    .name = "Quake II",
+    .port = 27910,
+    .arsenal = &arsenal,
+    .book = &book,
+    .start_class = "info_player_deathmatch",
+    .nav_move = &nav_move,
+    .content = "q2",
+    .join = &join,
+};
+
+}  // namespace
+
+const SquadGame& squad_q2() { return kQ2; }
+
+const Q2ClientEnd* q2_client_of(const SquadClient& c) {
+  const auto* q = dynamic_cast<const Q2SquadClient*>(&c);
+  return q != nullptr ? &q->c : nullptr;
+}
+
+}  // namespace shooters_edge::net

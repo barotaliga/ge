@@ -39,6 +39,15 @@ if(TARGET shooters_edge_q1_netclient)
   list(APPEND SEBOT_GAMES q1)
 endif()
 
+# `bot_q2`: Quake II's (q2/squad_q2.hpp): the Quake II network client and its mirror
+# (q2/mirror.hpp), its nav walked by the shooter kit's Quake II move.
+if(TARGET shooters_edge_q2_netclient)
+  add_library(bot_q2 STATIC q2/mirror.cpp q2/squad_q2.cpp)
+  target_link_libraries(bot_q2 PUBLIC bot_squad shooters_edge_q2_netclient)
+  set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q2)
+  list(APPEND SEBOT_GAMES q2)
+endif()
+
 # `bot_q1_match`: the recorded team game over our own server that the labs and tests play
 # (q1/match.hpp): a server and the game's client beside the squad, so never part of `sebot`.
 if(TARGET bot_q1)
@@ -67,14 +76,20 @@ ${rows}    nullptr};\n\
 }\n\
 }  // namespace shooters_edge::net\n" @ONLY)
 
+# `bot_games`: that table and every game module it names, the one library a program playing any
+# built game links (`sebot`; a test: `// test-links: bot_games`).
+add_library(bot_games STATIC ${CMAKE_CURRENT_BINARY_DIR}/squad_games.cpp)
+foreach(id IN LISTS SEBOT_GAMES)
+  target_link_libraries(bot_games PUBLIC bot_${id})
+endforeach()
+target_link_libraries(bot_games PUBLIC bot_squad)
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_games)
+
 # `sebot` on disk at the build's root (build/<preset>/sebot), beside `se` and `sesv`: `sebot
 # connect <host:port> --count N` (cli/main.cpp); `sebot --help` lists its flags. `make sebot`
 # builds it alone.
-add_executable(sebot cli/main.cpp ${CMAKE_CURRENT_BINARY_DIR}/squad_games.cpp)
-foreach(id IN LISTS SEBOT_GAMES)
-  target_link_libraries(sebot PRIVATE bot_${id})
-endforeach()
-target_link_libraries(sebot PRIVATE bot_squad ge_flags)
+add_executable(sebot cli/main.cpp)
+target_link_libraries(sebot PRIVATE bot_games ge_flags)
 set_target_properties(sebot PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 if(GE_WEB)  # a web build makes the viewers alone: no host tool is part of `all`
   set_target_properties(sebot PROPERTIES EXCLUDE_FROM_ALL TRUE)
