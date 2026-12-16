@@ -162,7 +162,7 @@ std::vector<r::FogVolume> brush_fogs(const Map& map, const FogRows& rows) {
     v.phase = 0;
     for (int k = 0; k < 3; ++k) {
       const double c = srgb_decode(std::clamp(double(m->fog_colour[k]), 0.0, 1.0));
-      v.albedo[k] = c;
+      v.albedo[k] = c * rows.brush_albedo;
       v.glow[k] = c * rows.brush_glow;
     }
     v.sky = 0;  // its own colour, whatever the sky

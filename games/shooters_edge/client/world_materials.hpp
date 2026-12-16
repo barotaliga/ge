@@ -175,9 +175,12 @@ bool materials_classic_depth(const WorldMaterials& w, ge::render::XrayDepth& dep
 // Then, after the frame's uniforms are written (`staged`) and the map prepared: what is played
 // over the frame from the same `eye`, the things with it, and the view through the portal.
 // `white_share`: bsp_draw.hpp's `Options::brightness`. A frame that began nothing has no things.
+// `fog_volume`: the frame's fog in areas (render/fog.hpp's `Fog::volume_view`), which every stage
+// stands in as the frame's own surfaces do; null: none.
 void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::Map& map,
                             const ge::brush::app::MaterialView& eye,
-                            const ge::render::FrameUniforms& staged, double white_share);
+                            const ge::render::FrameUniforms& staged, double white_share,
+                            const wgpu::TextureView* fog_volume = nullptr);
 // The view through a portal, before the map's own passes.
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,

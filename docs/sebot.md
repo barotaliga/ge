@@ -36,7 +36,7 @@ It lives in `bot/` at the top of the tree (GPL-2.0-or-later, `bot/LICENSE.md`), 
 | `bot/squad/` | The squad every game's bots play in (`bot_squad`): the team, its nav and areas off the map file, its picture, its feed, over the seam a game fills (`squad_client.hpp`) |
 | `bot/<id>/` | One game's bot module (`q1`, `q2`, `q3`): its row of the seam (`squad_<id>`), its network client turned into a bot's world (the mirror), its arsenal, its move for the nav |
 | `bot/cli/` | The `sebot` program: `connect`, `train`, `status`, the console on stdin |
-| `bot/labs/` | The bots' labs: a server and `sebot` in one process on the simulated network |
+| `bot/<id>/labs/` | A game's bots' labs: a server and `sebot` in one process on the simulated network, left out with the module |
 | `bot/train/` | The offline trainer (Python, run on its own, never in a game) |
 
 `SEBOT_GAMES` (a CMake list, by default every game the build has) picks the modules a `sebot` is
@@ -45,7 +45,7 @@ answers that this `sebot` cannot play that game. `make sebot` builds the program
 engine's libraries it uses, the kits and each module's network client library
 (`shooters_edge_<id>_netclient`), and nothing of a game's window, HUD, recordings or server.
 
-`sebot connect <host:port> --game=<id>` plays the game `<id>` (`q1`, `q2`; by default the first
+`sebot connect <host:port> --game=<id>` plays the game `<id>` (`q1`, `q2`, `q3`; by default the first
 built), on that game's port when the address names none.
 
 ## A game's module
@@ -66,6 +66,20 @@ own numbers) and the `SquadMirror` it makes (the bot's world off what that clien
   the squad's voice and shares no brain: the bots of one process are each other's foes. Our server is asked
   for every player's frags, the bot's arsenal and the feel its move runs on; a stock server
   ignores the asks and the bot knows what a stock client knows.
+
+- **Quake III Arena** (`bot/q3/`): the client end runs on the bot's own socket; a move a tick is
+  made for the server time the newest snapshot has reached by the bot's clock, its view sent less
+  the server's turn of it, the jump as the up move, anything held as the game's "any key" (which
+  brings a dead player back), and a weapon key the weapon the next moves name when it is carried.
+  The mirror fills the rows the game's own server fills for the bots it seats: the level's brushes
+  and curved patches with the snapshot's doors and lifts traced by the game's rules, the items by
+  their rows of the game's item table, the shots, the players, and its own player run ahead
+  through the game's move. A team game's side is asked for once a level (`team red|blue`); in a
+  game without sides the squad's bots are foes. Team lines come in as `tchat`, read as
+  `(name): words`; the scoreboard (`score`) is asked for every few seconds for everyone's frags.
+  A bot's recording is the game's own (`.dm_68`). Not yet: sounds (the game sends events) and
+  another player's weapon. These are the shared bots on a Quake III Arena server; the game's own
+  bots are another thing (below).
 
 Nothing under `games/` includes or links `bot/`. `bot/` links the games' network client libraries
 and the kits (the dependency runs one way).
@@ -137,6 +151,11 @@ A lab runs a server and `sebot` in one process over the engine's simulated netwo
 (`engine/net`), on a fixed clock with a set ping, loss and jitter, so a run repeats to the bit
 like any other lab. Bots that see with a delay play differently from bots seated in the server,
 so the bots' labs' digests are written again once, in the row that moves them.
+
+The benchmarks hold `sebot` against each game's best-known bots, on our server, headless and
+faster than real time. `sebot-q3-versus` (`bot/q3/labs/`) seats Quake III Arena's own bots by
+`addbot` and joins the sebots over links of a set ping, in a duel, a free for all or team
+deathmatch, and counts each side's frags; a sweep over maps, skills and seeds sums its metrics.
 
 ## Training
 

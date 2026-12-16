@@ -237,6 +237,8 @@ TEST(classic_pictures_are_read_from_the_packs_files) {
   CHECK(art.glyphs.width == 128 && art.glyphs.height == 128);
   for (std::string_view n : sm::q1_menu_picture_names())
     CHECK_MSG(art.find(n) != nullptr, std::string(n));
+  CHECK(sm::help_pages(art) == 0);  // no game's look turns them
+  art.pages = &sm::q1_classic_pages();
   CHECK(sm::help_pages(art) == 6);
   // Without the main strip the pack offers no classic look.
   auto lacking = files;

@@ -267,6 +267,14 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     std::copy_n(view.flat_fog[0], 4, frame.flat_fog);
     std::copy_n(view.flat_fog[1], 4, frame.flat_more);
     frame.flat_fog[3] = view.flat_fog[0][3] * float(kUnitM);
+    // Its fog in areas, read at this frame's pixels: none in a portal's view.
+    if (pass.frame == 0 && view.area_fog[0] > 0 && d.fog_view) {
+      frame.area[0] = view.area_fog[0];
+      frame.area[1] = view.area_fog[1];
+      frame.area[2] = float(kUnitM);
+      frame.screen[0] = view.area_screen[0];
+      frame.screen[1] = view.area_screen[1];
+    }
   }
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
   device.queue.WriteBuffer(d.frames[pass.frame], 0, &frame, sizeof frame);

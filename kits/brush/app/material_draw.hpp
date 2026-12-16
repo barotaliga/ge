@@ -175,6 +175,12 @@ struct MaterialView {
   // stage as the stage's blend takes it (`flat_fade`), so a mark, a glow or a figure stands in
   // the same fog as the surfaces under it. Zero: none.
   float flat_fog[2][4] = {};
+  // And its fog in areas (render/frame.hpp's `FrameUniforms::fog`: the froxel volume's range in
+  // metres, 0 none, and its slices), read from the volume `material_fog_volume` bound and laid
+  // over each stage as its blend takes it, as the flat fog is; and 1 over that frame's width and
+  // height, the volume's column read at a pixel's place on it.
+  float area_fog[2] = {};
+  float area_screen[2] = {};
 };
 
 // A DRAW OVER ANOTHER FRAME (material_over.hpp): made with this, a draw fills no picture of its
@@ -245,6 +251,11 @@ struct MaterialDraw {
   wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
   wgpu::BindGroup frame_groups[2];  // in step with `frames`
+  // The fog in areas of the frame played over (`material_fog_volume`), or a 1 x 1 x 1 stand-in
+  // never read; and the sampler it is read with.
+  wgpu::Texture fog_none;
+  wgpu::TextureView fog_view, fog_none_view;
+  wgpu::Sampler fog_sampler;
   // Over another frame, a copy of it as it stood before the first call that reads it, its
   // size (0 none yet: the frame's group binds the 1 x 1 white there, read as nothing).
   wgpu::Texture under;
@@ -348,6 +359,9 @@ void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
 void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
                            const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass,
                            uint32_t width, uint32_t height, size_t from, size_t to);
+// The froxel volume of the fog in areas of the frame a draw is played over (render/fog.hpp's
+// `Fog::volume_view`), bound for its stages; null: none (`MaterialView::area_fog` then 0).
+void material_fog_volume(gpu::Device& device, MaterialDraw& draw, const wgpu::TextureView& volume);
 // The copy of the frame under a draw over it made `width` by `height` (the frame's), and bound.
 void size_material_under(gpu::Device& device, MaterialDraw& draw, uint32_t width, uint32_t height);
 // The first of the frame's own calls that reads the frame under it, or `calls.size()`.

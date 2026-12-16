@@ -38,6 +38,10 @@ struct GpuFrame {
   // Frame::flat_more (its share over the sky, its alpha, its bias): none at a density of 0.
   float flat_fog[4];
   float flat_more[4];
+  // material.wgsl's Frame::area (the fog in areas: its range in metres, 0 none; its slices;
+  // metres a map unit) and Frame::screen (1 over the frame's width and height).
+  float area[4];
+  float screen[4];
 };
 
 // How a draw's colour gives way to the flat fog of the frame it is played over, by its blend

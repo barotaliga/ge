@@ -316,7 +316,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     const bool figure = o.fill_shadows || overlay || offer.dynamic || (l.seen && !l.physical);
     // Its shadows as soft as its source is big: a flame's over its size, a bulb's sharp; z 1 when
     // it throws a figure's.
-    set4(g.more, -1, std::max(soft * kFlameWidthShare, kPointSourceM), figure ? 1 : 0, 0);
+    // A fill light over the lightmaps, its source nowhere to be seen: soft, as light from round
+    // the room is (kUnseenSourceM).
+    const double source = overlay && !l.seen && !offer.dynamic ? kUnseenSourceM : kPointSourceM;
+    set4(g.more, -1, std::max(soft * kFlameWidthShare, source), figure ? 1 : 0, 0);
     if (l.spot)
       set4(g.spot, l.dir[0], l.dir[1], l.dir[2], l.cone_cos[1]);
     else
@@ -366,9 +369,12 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       // x: its cube's first layer (-1 none), y: the cube's far, m.
       set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, dl.of_wall ? 1 : 0);
       set4(g.spot, 0, -1, 0, -2);
-      // Every one throws the figures' shadows (a flash, a blast, a shot going by): a casters'
-      // cube needs no cube of the walls, which the moment's lights do without as the classic's.
-      set4(g.more, -1, kPointSourceM, 1, 0);
+      // One with a cube of the walls (`moving_casters` of them, the nearest) throws the figures'
+      // shadows too (a flash, a blast, a shot going by). One without lights through the walls as
+      // the classic's did, so it throws none: a figure's shadow from it would fall where the bars
+      // and walls between cast none, the world lit through itself and only the figure dark.
+      const bool walls = d.dynamic_cubes[i][0] >= 0;
+      set4(g.more, -1, kPointSourceM, walls ? 1 : 0, 0);
       d.frame_lights.push_back(g);
     }
   }
