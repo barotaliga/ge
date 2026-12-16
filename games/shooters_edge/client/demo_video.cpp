@@ -87,8 +87,10 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& bytes, std:
 }
 
 // The words' type: classic-enhance's copy of the packs' glyph sheet in the packs' cache, else
-// the packs' own; `from` says which ("charset" with neither: `glyphs` left empty).
-void caption_type(const SearchPath& files, ge::ui::Image& glyphs, std::string& from) {
+// the packs' own as `game`'s client row reads it; `from` says which ("charset" with neither:
+// `glyphs` left empty).
+void caption_type(const SearchPath& files, const GameAdapter& game, ge::ui::Image& glyphs,
+                  std::string& from) {
   if (!content_packs(files).empty()) {
     const std::filesystem::path cache = content_cache(files);
     // The enhanced sheet (upscaled, still 16 x 16 cells) first, then the cache's original.
@@ -102,8 +104,12 @@ void caption_type(const SearchPath& files, ge::ui::Image& glyphs, std::string& f
   const CaptionFind find = [&files](std::string_view p, std::vector<uint8_t>& store) {
     return find_file(files, p, store);
   };
+  // The game's own sheet off its packs, where its client row reads one (caption_glyphs.hpp).
+  const ClientModule* m = game.game != nullptr ? client_module(game.game->id) : nullptr;
   std::string why;
-  from = caption_glyphs_from_packs(find, &glyphs, &why) ? "packs" : "charset";
+  from = m != nullptr && m->caption_glyphs != nullptr && m->caption_glyphs(find, &glyphs, &why)
+             ? "packs"
+             : "charset";
 }
 
 // A Quake II entity's look bits (q2_look.hpp) onto its placing; its effect bits are the
@@ -518,7 +524,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   if (art.bar.empty()) art = se::free_art();
   art.finish();
   ge::ui::Image glyphs;
-  if (o.text || o.messages) caption_type(files, glyphs, report.text_font);
+  if (o.text || o.messages)
+    caption_type(files, o.game != nullptr ? *o.game : home_adapter(), glyphs, report.text_font);
   DemoNotices notices;          // the prints and the centre print the recorded player read
   std::vector<DemoPrint> told;  // a frame's prints less the deaths the frag feed shows
   const auto w = static_cast<uint32_t>(o.width), h = static_cast<uint32_t>(o.height);
