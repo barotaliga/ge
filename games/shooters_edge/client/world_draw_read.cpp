@@ -271,6 +271,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   read.patch_error = std::clamp(picture.q3fx.subdivisions, 1.0f, 64.0f);
   // Its teleporters' fields drawn as the modern look's shimmering field (r_teleports).
   read.portal_fields = picture.ce.teleports && look::look_of(picture) != look::Look::classic;
+  read.flame_fires = picture.ce.flames && look::look_of(picture) != look::Look::classic;
   if (!ba::load_scene(pack, pack.files[0].name, map_palette, &r->scene, &error, source, lit,
                       &lit_refused, read)) {
     error = "the map " + map.name + " cannot be drawn: " + error;
