@@ -244,6 +244,7 @@ void emit_particles(Particles& ps, std::span<const Particle> births) {
 void clear_particles(gpu::Device& device, Particles& ps) {
   ps.births.clear();
   ps.head = 0;
+  ps.span = 0;
   const std::vector<Particle> dead(ps.settings.capacity, Particle{});
   device.queue.WriteBuffer(ps.slots, 0, dead.data(), dead.size() * sizeof(Particle));
 }
@@ -251,20 +252,35 @@ void clear_particles(gpu::Device& device, Particles& ps) {
 void prepare_particles(gpu::Device& device, Particles& ps, double dt, double near_m,
                        const double* air) {
   const uint32_t cap = ps.settings.capacity;
+  if (ps.dies_at.size() != cap) ps.dies_at.assign(cap, 0.0);
+  ps.dt = static_cast<float>(std::clamp(dt, 0.0, 0.1));
   // More births than slots: only the last `cap` live to be seen.
   size_t first = ps.births.size() > cap ? ps.births.size() - cap : 0;
   size_t left = ps.births.size() - first;
   ps.born += left;
+  ps.span = static_cast<uint32_t>(std::min<size_t>(size_t{ps.span} + left, cap));
   while (left > 0) {
     const size_t n = std::min<size_t>(left, cap - ps.head);
     device.queue.WriteBuffer(ps.slots, uint64_t{ps.head} * sizeof(Particle),
                              ps.births.data() + first, n * sizeof(Particle));
+    // Its age grows by each step from this frame's on: dead once that reaches its life.
+    for (size_t k = 0; k < n; ++k) {
+      const Particle& b = ps.births[first + k];
+      ps.dies_at[ps.head + k] = ps.clock + double(b.life) - double(b.age);
+    }
     ps.head = static_cast<uint32_t>((ps.head + n) % cap);
     first += n;
     left -= n;
   }
   ps.births.clear();
-  ps.dt = static_cast<float>(std::clamp(dt, 0.0, 0.1));
+  ps.clock += ps.dt;
+  // The tail past the slots whose death has come (a margin for the sim's float ages).
+  constexpr double kMargin = 0.05;
+  while (ps.span > 0) {
+    const uint32_t tail = (ps.head + cap - ps.span) % cap;
+    if (ps.dies_at[tail] + kMargin > ps.clock) break;
+    --ps.span;
+  }
   Params p{};
   p.step[0] = ps.dt;
   p.step[1] = static_cast<float>(near_m);
@@ -321,7 +337,14 @@ void draw_particles(const Particles& ps, const gpu::PipelineSet& pipelines, Fram
   pass.SetBindGroup(1, ps.light_group);
   pass.SetBindGroup(2, ps.draw_group);
   pass.SetBindGroup(3, ps.shadows);
-  pass.Draw(6, ps.settings.capacity);
+  // The live window, in slot order as the whole ring would draw it: the wrapped part from slot 0
+  // first, then the tail's part up to the end.
+  const uint32_t cap = ps.settings.capacity;
+  const uint32_t tail = (ps.head + cap - ps.span) % cap;
+  const uint32_t to_end = std::min(ps.span, cap - tail);
+  const uint32_t wrapped = ps.span - to_end;
+  if (wrapped > 0) pass.Draw(6, wrapped, 0, 0);
+  if (to_end > 0) pass.Draw(6, to_end, 0, tail);
   ++rec.current().draws;
 }
 

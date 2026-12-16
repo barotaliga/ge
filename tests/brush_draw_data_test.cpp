@@ -11,12 +11,14 @@
 // A 46 map's coordinates become texels by its pictures' sizes, its light pages go into the
 // atlas lifted, a face lit by its vertices reads a block of luxels a triangle whose corners are
 // its vertices' colours, and a picture's marks hide a face or make it a window. A texture's
-// alternate cycle sits after its main frames, named by a head before them.
+// alternate cycle sits after its main frames, named by a head before them. A pad teleporter
+// gets a column of teleporter faces of its own, apart from the map's faces.
 //
 // ge:summary Tests the BSP scene's texture source: upscaled textures, their rects, st and mips
 // ge:keywords test brush scene load_scene texture-source upscaled atlas mips st rect lit
 // ge:keywords surface-atlas relief seen-lights fill-light fixture palette-indices colormap
 // ge:keywords v46 light-page vertex-light luxel-block light-lift face-marks alternate-cycle
+// ge:keywords misc_teleporter column_vertices pad-column
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
@@ -984,4 +986,44 @@ TEST(a_46_maps_curves_are_cut_as_finely_as_the_read_asks) {
   CHECK(plain > 0);
   CHECK_MSG(fine > plain && plain >= coarse,
             std::to_string(fine) + " " + std::to_string(plain) + " " + std::to_string(coarse));
+}
+
+TEST(a_pad_teleporter_gets_a_column_kept_apart_from_the_faces) {
+  ge::brush::Fixture f = ge::brush::sample_fixture();
+  std::vector<uint8_t> plain_map, pad_map;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v38, &plain_map, &error), error);
+  ge::brush::Entity pad;
+  pad.pairs = {{"classname", "misc_teleporter"}, {"origin", "64 32 24"}, {"target", "t1"}};
+  f.entities.push_back(pad);
+  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v38, &pad_map, &error), error);
+  const std::vector<uint8_t> palette = grey_palette();
+  const auto scene_of = [&](const std::vector<uint8_t>& map, ba::Scene* s) {
+    ba::Pack pack;
+    pack.bytes = map;
+    pack.files.push_back({"maps/hall.bsp", 0, uint32_t(map.size())});
+    CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, s, &error), error);
+  };
+  ba::Scene plain, padded;
+  scene_of(plain_map, &plain);
+  scene_of(pad_map, &padded);
+  CHECK(plain.column_vertices.empty() && plain.column_portals.empty());
+  // The faces and their panels are the map's alone either way.
+  CHECK(padded.vertices.size() == plain.vertices.size());
+  CHECK(padded.indices.size() == plain.indices.size());
+  CHECK(padded.portals.size() == plain.portals.size());
+  // Eight sides, two triangles each, every one a teleporter's face, round the pad's middle.
+  CHECK(padded.column_indices.size() == 48);
+  CHECK(padded.column_portals.size() == 1 && padded.column_portals[0].round);
+  const float mid[3] = {64, 32, 24 - 16 + 32};
+  double at[3];
+  ge::brush::to_engine(mid, at);
+  for (int k = 0; k < 3; ++k) CHECK(std::abs(padded.column_portals[0].centre[k] - at[k]) < 1e-4);
+  for (const uint32_t i : padded.column_indices) {
+    CHECK(i < padded.column_vertices.size());
+    const ba::DrawVertex& v = padded.column_vertices[i];
+    CHECK(v.kind == ba::kTele);
+    const double dx = v.pos[0] - at[0], dz = v.pos[2] - at[2];
+    CHECK(std::abs(std::sqrt(dx * dx + dz * dz) - 20 * ge::brush::kUnitM) < 1e-4);
+  }
 }
