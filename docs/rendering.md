@@ -834,6 +834,10 @@ frame a list of `MorphDraw`s.
   hair above it, so the two never fight for depth (Shooter's Edge's `client/model_shadow.hpp`,
   Quake II's `gl_shadows`). The squashed copy covers the silhouette once, since the dither drops
   the same pixels from every overlapping triangle, so it never darkens twice.
+- **The level cut** (`MorphDraw::cut`): every fragment that stood above `cut_y` (world, sent
+  relative to the eye) is left out, so the player's own figure under a first-person eye draws
+  without its head and neck (`camera/own_body.hpp`, `v_body`). A shadow cuts by the heights its
+  points had before they were laid flat; each draw cuts only by its own. One compare and a discard.
 - The draws go into the HDR and motion targets after the opaque world. Depth is tested and
   written (reversed z) and back faces are culled.
 

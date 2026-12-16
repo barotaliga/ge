@@ -206,6 +206,13 @@ struct MorphDraw {
   bool flat = false;
   float flat_y = 0;
   float flat_lean[2] = {0, 0};
+  // A LEVEL CUT (`cut` set): every part of it above the height `cut_y` (world, m) left undrawn, as
+  // a player's own figure under a first-person eye is drawn without its head and neck
+  // (camera/own_body.hpp). A shadow (`flat`) cuts by the heights its points stood at before they
+  // were laid on the floor. Each draw cuts only by its own: a figure's shadow or shell drawn
+  // beside it keeps its head unless its own draw says too.
+  bool cut = false;
+  float cut_y = 0;
 };
 
 // Where each model's skin sits in the atlas, texels.
