@@ -79,7 +79,8 @@ void team_fighter_setup(TeamNav& tn, bt::Fighter& f, const sb::BotView& seen, in
     std::string map = seen.map_name;
     if (map.rfind("maps/", 0) == 0) map.erase(0, 5);
     if (map.size() > 4 && map.ends_with(".bsp")) map.resize(map.size() - 4);
-    tn.goals = bt::map_goals(tn.plan, f.items, map, tn.book != nullptr ? *tn.book : bt::quake_maps());
+    tn.goals =
+        bt::map_goals(tn.plan, f.items, map, tn.book != nullptr ? *tn.book : bt::quake_maps());
     tn.plan_items.clear();
     for (const bt::ItemSpot& it : f.items) tn.plan_items.push_back(it.label);
     tn.plan_made = true;

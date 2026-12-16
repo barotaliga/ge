@@ -176,8 +176,8 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     return false;
   }
   nav->book = &t.game->book();
-  if (!bt::build_map_nav(sb::BotView(rest->s), t.loaded->spec, t.game->book(),
-                         t.game->start_class, nav->nav, error, set)) {
+  if (!bt::build_map_nav(sb::BotView(rest->s), t.loaded->spec, t.game->book(), t.game->start_class,
+                         nav->nav, error, set)) {
     t.map_error = file + "'s nav: " + error;
     say(t, "bots: " + t.map_error);
     return false;
@@ -346,18 +346,20 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   f.bot.lag_s = static_cast<float>(c.latency());  // live: the server's answers, smoothed
   f.bot.rewound = c.rewound();
   const sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
-  // Said only to a team it has mates on: a lone player's team line reaches nobody, and on a game
-  // whose teams are looks (Quake II) a deathmatch's `say_team` is said to everyone.
+  // Said, spoken and shared only with mates: a lone player's team line reaches nobody, on a game
+  // whose teams are looks (Quake II) a deathmatch's `say_team` is said to everyone, and the bots
+  // of one squad in a deathmatch are each other's foes.
   const uint32_t mates = f.bot.senses.friends & ~(c.slot() >= 0 ? 1u << c.slot() : 0u);
   if (mates != 0)
     for (const std::string& line : f.outbox) c.command("say_team \"" + line + "\"");
   f.outbox.clear();
   const double now_s = static_cast<double>(t.now_us) / 1e6;
-  for (bt::VoiceLine& l : f.voice_out)
-    sebot::brain::voice_say(t.voice, {s.index, s.name, std::move(l.text), l.at, l.has_at, 0},
-                            now_s);
+  if (mates != 0)
+    for (bt::VoiceLine& l : f.voice_out)
+      sebot::brain::voice_say(t.voice, {s.index, s.name, std::move(l.text), l.at, l.has_at, 0},
+                              now_s);
   f.voice_out.clear();
-  if (t.cfg.shared_brain) share_sight(t, s);
+  if (t.cfg.shared_brain && mates != 0) share_sight(t, s);
   s.commands++;
   return cmd;
 }
@@ -479,8 +481,8 @@ bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
   if (cfg.address) {
     t.server = *cfg.address;
   } else if (!gn::parse_address(text, t.server)) {
-    error = "bots: '" + cfg.server + "' is not host:port (such as 127.0.0.1:" +
-            std::to_string(t.game->port) + ")";
+    error = "bots: '" + cfg.server +
+            "' is not host:port (such as 127.0.0.1:" + std::to_string(t.game->port) + ")";
     return false;
   }
   if (cfg.bots < 1 || cfg.bots > 16) {

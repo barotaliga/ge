@@ -1,14 +1,15 @@
 // SEBOT, THE STANDALONE BOTS (docs/sebot.md): `sebot connect <host:port> --count 4 --team <name>
 // --basedir <the player's packs>` joins a server with a squad of bots of the game `--game` names
 // (`q1` QuakeWorld, `q2` Quake II: those this program was built with, bot/squad/squad_games.hpp)
-// (bot/squad/team.hpp) and plays until stopped. A flag's value follows it after `=` or a space: a tick
-// every 13 ms on the wall clock, every line typed on stdin a console line for the bots (`bot2 skill
-// novice`, `ready`, `status`, `quit`), what the server prints and the bots say written to stdout,
-// and the team's report every
+// (bot/squad/team.hpp) and plays until stopped. A flag's value follows it after `=` or a space: a
+// tick every 13 ms on the wall clock, every line typed on stdin a console line for the bots (`bot2
+// skill novice`, `ready`, `status`, `quit`), what the server prints and the bots say written to
+// stdout, and the team's report every
 // `--report` seconds. With `--out=<folder>` the match folder is written when it stops (each bot's
 // client recording, the team's lines, the log). `--seconds` stops it after that long; `--until-end`
 // when the match mod says the match is over. `--view=<file.mp4>` records the team's picture
-// (bot/squad/team_view.hpp: the map, the bots, their routes, goals, beliefs and plans) as a video at
+// (bot/squad/team_view.hpp: the map, the bots, their routes, goals, beliefs and plans) as a video
+// at
 // `--view-fps`; `--snapshot=<file.png>` rewrites one picture of it every `--snapshot-every` s.
 //
 // voice: agent (a command-line tool's main: its errors are for whoever scripts it;
@@ -202,13 +203,15 @@ int run(int argc, char** argv) {
     if (flag(a, "game", v)) game_id = v;
   }
   if (sn::squad_games().empty()) {
-    std::fprintf(stderr, "sebot: built with no game's bots; next: build it with SE_GAMES naming one\n");
+    std::fprintf(stderr,
+                 "sebot: built with no game's bots; next: build it with SE_GAMES naming one\n");
     return 2;
   }
   cfg.game = game_id.empty() ? sn::squad_games()[0] : sn::squad_game(game_id);
   if (cfg.game == nullptr) {
     std::string ids;
-    for (const sn::SquadGame* g : sn::squad_games()) ids += (ids.empty() ? "" : ", ") + std::string(g->id);
+    for (const sn::SquadGame* g : sn::squad_games())
+      ids += (ids.empty() ? "" : ", ") + std::string(g->id);
     std::fprintf(stderr, "sebot: this sebot holds no bots for the game '%s'; next: --game=<%s>\n",
                  game_id.c_str(), ids.c_str());
     return 2;
@@ -217,7 +220,8 @@ int run(int argc, char** argv) {
   {
     std::error_code ec;
     if (config.empty() && std::filesystem::exists("bot.cfg", ec)) config = "bot.cfg";
-    const ge::classic::content::Profile* row = ge::classic::content::find_profile(cfg.game->content);
+    const ge::classic::content::Profile* row =
+        ge::classic::content::find_profile(cfg.game->content);
     const std::string beside =
         basedir + "/" + std::string(row != nullptr ? row->base_dir : "id1") + "/bot.cfg";
     if (config.empty() && std::filesystem::exists(beside, ec)) config = beside;

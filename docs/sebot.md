@@ -33,7 +33,8 @@ It lives in `bot/` at the top of the tree (GPL-2.0-or-later, `bot/LICENSE.md`), 
 | Path | What |
 | --- | --- |
 | `bot/brain/` | The brain every game's bots share: the fighter, the mind, the nav and the map's nav built from its file, the pilot, the senses, aim, dodge, talk, the trained nets and the where head |
-| `bot/<id>/` | One game's bot module (`q1`, `q2`, `q3`): its network client turned into a bot's world (the mirror), its arsenal, its move for the nav, its words |
+| `bot/squad/` | The squad every game's bots play in (`bot_squad`): the team, its nav and areas off the map file, its picture, its feed, over the seam a game fills (`squad_client.hpp`) |
+| `bot/<id>/` | One game's bot module (`q1`, `q2`, `q3`): its row of the seam (`squad_<id>`), its network client turned into a bot's world (the mirror), its arsenal, its move for the nav |
 | `bot/cli/` | The `sebot` program: `connect`, `train`, `status`, the console on stdin |
 | `bot/labs/` | The bots' labs: a server and `sebot` in one process on the simulated network |
 | `bot/train/` | The offline trainer (Python, run on its own, never in a game) |
@@ -43,6 +44,28 @@ built with. A server whose protocol has no module in the build is refused: `sebo
 answers that this `sebot` cannot play that game. `make sebot` builds the program alone: the
 engine's libraries it uses, the kits and each module's network client library
 (`shooters_edge_<id>_netclient`), and nothing of a game's window, HUD, recordings or server.
+
+`sebot connect <host:port> --game=<id>` plays the game `<id>` (`q1`, `q2`; by default the first
+built), on that game's port when the address names none.
+
+## A game's module
+
+The squad names no game. A module fills one row (`SquadGame`, `bot/squad/squad_client.hpp`): its
+id and port, the arsenal and map book its bots read, the move its nav is walked with, the content
+row the player's packs are opened by, and the call that joins a bot: a `SquadClient` (the network
+client, read for its stage, map, level, slot, the prints, the players' names, teams and frags, its
+own numbers) and the `SquadMirror` it makes (the bot's world off what that client was sent).
+
+- **QuakeWorld** (`bot/q1/`): teams by the user info's `team`; the move as sent.
+- **Quake II** (`bot/q2/`): the client reads into its own recording; the mirror traces the map's
+  brushes under Quake II's trace rules with every brush entity of the newest frame where it stands,
+  and runs its own player ahead through Quake II's move. The view is sent less the server's turn
+  of it, the jump is the up move, a weapon key is `use <weapon>`. A team is a look (`model/skin`):
+  a bot whose team names one wears it, any other plays deathmatch and, having no mates, says no
+  team line (a Quake II server says a deathmatch's `say_team` to everyone), speaks nothing over
+  the squad's voice and shares no brain: the bots of one process are each other's foes. Our server is asked
+  for every player's frags, the bot's arsenal and the feel its move runs on; a stock server
+  ignores the asks and the bot knows what a stock client knows.
 
 Nothing under `games/` includes or links `bot/`. `bot/` links the games' network client libraries
 and the kits (the dependency runs one way).
@@ -88,7 +111,7 @@ voice: they hear each other through teamsays alone.
 ## Settings: `bot.cfg`
 
 `sebot` reads `bot.cfg` (`--config=<file>`, else `bot.cfg` in the working folder, else in
-`<basedir>/id1/`): one flag a line, named as on the command line without the dashes (`count 4`,
+the game's base folder under `<basedir>`: `id1/`, `baseq2/`): one flag a line, named as on the command line without the dashes (`count 4`,
 `skills expert,average`, `traits ...`), and the command line wins over it. The brain, the voice,
 the name pool and the trained net and where-head files join it as their rows land; a setting has
 the same name in the file, on the command line and on `sebot`'s console (`bot2 skill expert`).

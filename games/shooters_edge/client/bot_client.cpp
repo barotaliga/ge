@@ -121,9 +121,10 @@ int run_bot_client(BotClientRun& r) {
       bot_map = cl::map_from_bytes(bot_team.loaded->file, bot_team.loaded->name, error);
       bot_world = nullptr;
       if (bot_map)
-        bot_world = cl::create_world_draw(device, files, *bot_map, static_cast<uint32_t>(w),
-                                          static_cast<uint32_t>(h), surface.format(), picture, {},
-                                          error, {sn::qw_client_of(*bot_team.seats[0]->c)->models, {}, {}});
+        bot_world =
+            cl::create_world_draw(device, files, *bot_map, static_cast<uint32_t>(w),
+                                  static_cast<uint32_t>(h), surface.format(), picture, {}, error,
+                                  {sn::qw_client_of(*bot_team.seats[0]->c)->models, {}, {}});
       if (!bot_world)
         out::error("shooters_edge: the bots' map " + bot_team.map + " did not draw: " + error +
                    "; next: the flat team view stands in; check the packs under fs_basedir_q1");

@@ -10,7 +10,8 @@
 // - TEAMS: a Quake II player has no team key; a team is a look (`model/skin`, the teamplay by
 //   skin or model a server's `dmflags` asks for). A bot whose team names a look (`female/athena`)
 //   wears it and counts everyone who wears it a friend; any other team plays deathmatch.
-// - THE PRINTS: every line the payloads carried, kept in order (the client's own list stops at 256).
+// - THE PRINTS: every line the payloads carried, kept in order (the client's own list stops at
+// 256).
 // - ON OUR SERVER the client asks for every player's frags, its arsenal and the server's feel (the
 //   prediction's move); a stock server ignores the asks and the bot reads what a stock client does.
 //

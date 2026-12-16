@@ -168,6 +168,9 @@ TEST(a_sebot_team_joins_a_quake_ii_server_runs_arms_itself_and_fights) {
   // In a deathmatch they have no mates: no team line, which Quake II would say to everyone.
   for (const std::string& p : ana.prints)
     CHECK_MSG(p.find("enemy at") == std::string::npos && p.find("help [") == std::string::npos, p);
+  CHECK(
+      team.voice.stats.said == 0 &&
+      team.voice.waiting.empty());  // nor a word over the squad's voice: they are each other's foes
   CHECK(cn::bot_team_stop(team, error));
   sv::server_close(s);
 }

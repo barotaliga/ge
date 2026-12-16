@@ -40,10 +40,10 @@ std::string lower(std::string s) {
 class Q2SquadClient final : public SquadClient {
  public:
   Q2ClientEnd c;
-  dc::Demo d;                       // what the server sent, read as it comes (`cfg.into`)
-  std::vector<std::string> said;    // every print, in order
-  std::string team_name;            // as it joined
-  std::string pending;              // a weapon's `use` the brain asked for, sent next tick
+  dc::Demo d;                     // what the server sent, read as it comes (`cfg.into`)
+  std::vector<std::string> said;  // every print, in order
+  std::string team_name;          // as it joined
+  std::string pending;            // a weapon's `use` the brain asked for, sent next tick
   std::function<sh::MoveCmd()> brain;
 
   const dc::DemoState& st() const { return d.state; }
@@ -122,7 +122,8 @@ class Q2SquadClient final : public SquadClient {
     // The server turns the view it is sent by its delta angles: send the view less that turn.
     if (d.last_frame >= 0) {
       const dc::Q2View& v = d.views[static_cast<size_t>(d.last_frame & 15)];
-      m.angles = m.angles - sh::Vec3f{angle16(v.delta[0]), angle16(v.delta[1]), angle16(v.delta[2])};
+      m.angles =
+          m.angles - sh::Vec3f{angle16(v.delta[0]), angle16(v.delta[1]), angle16(v.delta[2])};
     }
     if (m.impulse >= 1 && m.impulse <= sv2::kSqWeaponCount)
       pending = std::string("use ") + sv2::kSqWeapons[m.impulse - 1].name;

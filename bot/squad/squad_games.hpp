@@ -3,7 +3,7 @@
 // a sebot built without a game cannot join its servers.
 //
 // ge:summary The games a sebot holds: each built bot module's squad row, by its id
-// ge:keywords squad-games sebot-games se_games modular-build --game game-id
+// ge:keywords squad-games sebot-games se_games modular-build game-flag game-id
 // ge:skill bots net
 // ge:test tests/shooters_edge_bot_team_test.cpp
 #pragma once

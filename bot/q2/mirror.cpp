@@ -72,8 +72,8 @@ void put(Q2ClientMirror& m, int e, const dc::DemoEntity& d) {
       x.maxs = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
       // A solid mover (packed 31): traced at its place by the pool's trace.
       if (d.solid == 31) {
-        m.movers.push_back(sh::brushes_solid(*m.tracer, static_cast<uint32_t>(k), d.origin, x.mins,
-                                             x.maxs));
+        m.movers.push_back(
+            sh::brushes_solid(*m.tracer, static_cast<uint32_t>(k), d.origin, x.mins, x.maxs));
         m.mover_ents.push_back(e);
       }
     }
