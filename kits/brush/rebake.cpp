@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 
 #include "bake/chart.hpp"
@@ -137,8 +138,8 @@ bool rebake_map(const Map& map, const RebakeInput& input, const RebakeOptions& o
     const Surface& s = map.surfaces[si];
     first[si] = static_cast<uint32_t>(scene.indices.size());
     if (clear(s)) continue;
-    scene.indices.insert(scene.indices.end(), map.indices.begin() + s.first,
-                         map.indices.begin() + s.first + s.count / 3 * 3);
+    const auto from = map.indices.begin() + std::ptrdiff_t{s.first};
+    scene.indices.insert(scene.indices.end(), from, from + std::ptrdiff_t{s.count / 3} * 3);
   }
   scene.tri_material.assign(scene.triangles(), 0);
   scene.tri_chart.assign(scene.triangles(), bake::kNoChart);
