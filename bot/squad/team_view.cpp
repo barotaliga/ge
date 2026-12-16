@@ -1,9 +1,9 @@
-// The team's world, pictured (bot/q1/team_view.hpp).
+// The team's world, pictured (bot/squad/team_view.hpp).
 //
 // ge:summary The team's world pictured: map, bots, routes, goals, believed enemies, items, panel
 // ge:keywords team-view floor items contacts route panel video
 // ge:skill bots net labs
-#include "bot/q1/team_view.hpp"
+#include "bot/squad/team_view.hpp"
 
 #include <algorithm>
 
@@ -14,7 +14,6 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/profiles/items.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -155,7 +154,7 @@ gl::Picture team_view(TeamView& v, const BotTeam& t, int w, int h) {
       for (const auto& s : t.seats) {
         if (!s->set_up || !s->mirror) continue;
         const sh::Edict& e = s->mirror->s.sv.edicts[static_cast<size_t>(slot) + 1];
-        if (e.free || slot == s->c.playernum || (s->fighter->bot.senses.friends >> slot & 1u))
+        if (e.free || slot == s->c->slot() || (s->fighter->bot.senses.friends >> slot & 1u))
           continue;
         if (e.health <= 0) continue;
         enemy_sent = true;
@@ -174,7 +173,7 @@ gl::Picture team_view(TeamView& v, const BotTeam& t, int w, int h) {
       const BotSeat& s = *sp;
       const bt::Fighter& f = *s.fighter;
       const double tn = s.mirror->s.sv.time;
-      const sh::Edict& me = s.mirror->s.sv.edicts[static_cast<size_t>(s.c.playernum) + 1];
+      const sh::Edict& me = s.mirror->s.sv.edicts[static_cast<size_t>(s.c->slot()) + 1];
       const double mx = px(me.origin.x), my = py(me.origin.y);
       for (const sb::Contact& c : f.bot.senses.contacts) {
         if (c.ent < 0) continue;
@@ -226,13 +225,7 @@ gl::Picture team_view(TeamView& v, const BotTeam& t, int w, int h) {
   gl::fill_rect(p, w - kPanel, 0, kPanel, h, {16, 17, 20, 255});
   int y = 10;
   int ours = 0, theirs = 0;
-  if (!t.seats.empty()) {
-    const QwClientEnd& c = t.seats[0]->c;
-    for (int i = 0; i < 32; i++) {
-      if (c.userinfos[i].empty() || !info_get(c.userinfos[i], "*spectator").empty()) continue;
-      (info_get(c.userinfos[i], "team") == c.cfg.team ? ours : theirs) += c.frags[i];
-    }
-  }
+  if (!t.seats.empty()) team_score(*t.seats[0]->c, ours, theirs);
   gl::draw_text(p, x0, y, "TEAM " + t.cfg.team + "  " + (t.map.empty() ? "-" : t.map), kInk, 2);
   y += 20;
   gl::draw_text(
@@ -248,16 +241,15 @@ gl::Picture team_view(TeamView& v, const BotTeam& t, int w, int h) {
     std::string head =
         s.name + " " + sb::aim_skill_name(s.skill) + (s.index == t.leader ? "  LEAD" : "");
     if (!s.set_up || !s.fighter) {
-      gl::draw_text(p, x0 + 12, y, head + "  " + client_stage_name(s.c.stage), kDim);
+      gl::draw_text(p, x0 + 12, y, head + "  " + client_stage_name(s.c->stage()), kDim);
       y += 30;
       continue;
     }
     const bt::Fighter& f = *s.fighter;
-    const QwClientEnd& c = s.c;
-    const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(c.playernum) + 1].origin;
-    head += "  H" + std::to_string(c.stats[0]) + " A" + std::to_string(c.stats[4]) + " " +
-            shooters_edge::profiles::q1_weapon_name(c.stats[10], "-") + "  F" +
-            std::to_string(c.frags[c.playernum]);
+    const SquadClient& c = *s.c;
+    const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(c.slot()) + 1].origin;
+    head += "  H" + std::to_string(c.health()) + " A" + std::to_string(c.armour()) + " " +
+            c.weapon() + "  F" + std::to_string(c.frags(c.slot()));
     gl::draw_text(p, x0 + 12, y, head, kInk);
     std::string goal = "-";
     if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
@@ -286,7 +278,7 @@ gl::Picture team_view(TeamView& v, const BotTeam& t, int w, int h) {
   for (size_t i = from; i < log.size() && y < h - 10; i++) {
     std::string who = "?";
     for (const auto& s : t.seats)
-      if (s->c.playernum == log[i].slot) who = s->name;
+      if (s->c->slot() == log[i].slot) who = s->name;
     gl::draw_text(p, x0, y, clock_text(log[i].t) + " " + who + ": " + log[i].text, kDim);
     y += 10;
   }

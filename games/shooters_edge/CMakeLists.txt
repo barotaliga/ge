@@ -134,7 +134,7 @@ set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum
     q2/net/q2_net_ext q2/net/q2_proto_in q2/net/q2_predict q2/net/q2_native_ents q2/net/q2_fetch
     q2/client/q2_demo_dm2 q2/client/q2_demo_dm2_frames q2/client/q2_demo_dm2_temp
     q2/client/q2_flash_fx q2/server/q2_wire_ext q2/server/q2_wire_limits q2/server/q2_wire_codec
-    q2/server/q2_flash q2/server/q2_arms_names)
+    q2/server/q2_flash q2/server/q2_arms_names q2/server/q2_sweep_box)
 set(se_netclient_files ${CMAKE_CURRENT_SOURCE_DIR}/server/md4.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/client_stage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client/demo_stream.cpp)
@@ -255,12 +255,16 @@ set(SHOOTERS_EDGE_BOT_TABLES)
 foreach(name arsenals gap_tricks item_routes rocket_tricks talk)
   list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/bots/${name}.cpp)
 endforeach()
+# Quake II's arsenal is a table too: the standalone bots read it on Quake II's servers.
+if(q2 IN_LIST se_module_ids)
+  list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/q2/bots/q2_arsenal.cpp)
+endif()
 add_library(shooters_edge_bot_tables STATIC ${SHOOTERS_EDGE_BOT_TABLES})
 target_link_libraries(shooters_edge_bot_tables PUBLIC ge_shooterbots ge_classic)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bot_tables)
 file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp)
-list(REMOVE_ITEM SHOOTERS_EDGE_BOTS_SOURCES ${SHOOTERS_EDGE_BOT_TABLES})
 se_module_sources(SHOOTERS_EDGE_BOTS_SOURCES bots)
+list(REMOVE_ITEM SHOOTERS_EDGE_BOTS_SOURCES ${SHOOTERS_EDGE_BOT_TABLES})
 se_drop_unbuilt(SHOOTERS_EDGE_BOTS_SOURCES)
 se_module_table(bots bot_module BotModule se_bot_modules_cpp)
 list(APPEND SHOOTERS_EDGE_BOTS_SOURCES ${se_bot_modules_cpp})
@@ -552,7 +556,7 @@ if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   # The window, `se` on disk at the build's root (build/<preset>/se) beside `sesv` and the hops;
   # the target keeps the game's name, so `make run:shooters_edge` builds it.
   # The bot client (`--bots`) joins Quake's servers alone: without Quake, a stand-in that says so.
-  # It is the standalone bots' squad in a window (bot/q1/team.hpp, `bot_q1`) until the games start
+  # It is the standalone bots' squad in a window (bot/squad/team.hpp, `bot_q1`) until the games start
   # `sebot` instead (docs/goals/M100.md, M100g).
   if(q1 IN_LIST se_module_dirs)
     set(se_bot_client client/bot_view.cpp client/bot_client.cpp)

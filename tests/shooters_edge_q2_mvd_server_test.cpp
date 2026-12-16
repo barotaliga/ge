@@ -152,12 +152,12 @@ struct Message {
   std::vector<uint8_t> payload;
 };
 
-// The server's messages in `bytes` from `at` on.
+// The server's messages in `bytes` from `at` on; none until a whole one has arrived.
 std::vector<Message> messages(const std::vector<uint8_t>& bytes, size_t at = 0) {
   std::vector<Message> out;
-  while (bytes.size() - at >= 3) {
+  while (at + 3 <= bytes.size()) {
     const size_t len = size_t(bytes[at]) | size_t(bytes[at + 1]) << 8;
-    if (len == 0 || bytes.size() - at - 2 < len) break;
+    if (len == 0 || at + 2 + len > bytes.size()) break;
     Message m;
     m.id = bytes[at + 2];
     m.payload.assign(bytes.begin() + static_cast<std::ptrdiff_t>(at + 3),
@@ -176,6 +176,20 @@ void pump_until(gn::TcpStream& relay, std::vector<uint8_t>& got,
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
   for (;;) {
     gn::tcp_pump(relay);
+    gn::tcp_take_bytes(relay, got);
+    if (done(got) || relay.closed || std::chrono::steady_clock::now() > deadline) return;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+}
+
+// The server run a tick at a time with the relay's bytes appended to `got`, until `done` says they
+// hold the answer, the server closes the stream, or two seconds pass: as in `pump_until`, a fixed
+// count of ticks is over before a loaded machine's loopback has carried the hello and the answer.
+void run_until(Rig& r, gn::TcpStream& relay, std::vector<uint8_t>& got,
+               const std::function<bool(const std::vector<uint8_t>&)>& done) {
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+  for (;;) {
+    run(r, 1, &relay);
     gn::tcp_take_bytes(relay, got);
     if (done(got) || relay.closed || std::chrono::steady_clock::now() > deadline) return;
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -432,15 +446,15 @@ TEST(the_wrong_password_a_ban_and_a_stranger_are_refused) {
     gn::tcp_send_bytes(relay, magic, 4);
     const std::vector<uint8_t> h = hello(0, password);
     gn::tcp_send_bytes(relay, h.data(), h.size());
-    run(*r, 30, &relay);
     std::vector<uint8_t> got;
-    gn::tcp_take_bytes(relay, got);
+    run_until(*r, relay, got,
+              [](const std::vector<uint8_t>& b) { return !messages(b, 4).empty(); });
     gn::tcp_close(relay);
     const std::vector<Message> ms = messages(got, 4);
     return ms.empty() ? -1 : int(ms[0].id);
   };
   CHECK(attempt("guess") == cn::kGtsNoAccess);
-  CHECK(r->log.back().find("dropped: not authorized") != std::string::npos);
+  CHECK(!r->log.empty() && r->log.back().find("dropped: not authorized") != std::string::npos);
   CHECK(attempt("secret") == cn::kGtsHello);
   // The allow list lets an address in without the password; the ban list refuses it.
   CHECK(admin(*r, "addgtvhost 127.0.0.1 this machine").empty());
@@ -455,10 +469,9 @@ TEST(the_wrong_password_a_ban_and_a_stranger_are_refused) {
   gn::TcpStream http = dial(*r);
   const std::string get = "GET / HTTP/1.0\r\n\r\n";
   gn::tcp_send_bytes(http, reinterpret_cast<const uint8_t*>(get.data()), get.size());
-  run(*r, 30, &http);
   std::vector<uint8_t> got;
-  gn::tcp_take_bytes(http, got);
-  CHECK(got.empty());
+  run_until(*r, http, got, [](const std::vector<uint8_t>& b) { return !b.empty(); });
+  CHECK(got.empty() && http.closed);
   CHECK(r->log.size() == logged);
   gn::tcp_close(http);
 }

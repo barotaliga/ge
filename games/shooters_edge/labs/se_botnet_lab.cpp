@@ -29,7 +29,7 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
-#include "bot/q1/team_nav.hpp"
+#include "bot/squad/team_nav.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "core/prng.hpp"

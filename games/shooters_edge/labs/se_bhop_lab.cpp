@@ -44,7 +44,7 @@
 #include <string>
 #include <vector>
 
-#include "bot/q1/team_nav.hpp"
+#include "bot/squad/team_nav.hpp"
 #include "brush/compile/compile.hpp"
 #include "brush/compile/plan.hpp"
 #include "core/math.hpp"

@@ -20,7 +20,7 @@
 #include <utility>
 
 #include "bot/q1/mirror.hpp"
-#include "bot/q1/team_nav.hpp"
+#include "bot/squad/team_nav.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "net/conditions.hpp"

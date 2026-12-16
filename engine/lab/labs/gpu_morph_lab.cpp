@@ -9,7 +9,8 @@
 // runner WARPING in (MorphWarp) at four shares, as dust (dissolving head first, the cut turned to
 // ash) and as a beam (pinched into a shimmering column, the cut burning); and a runner SEE-THROUGH
 // (MorphDraw::alpha) at four shares, one frame and sixteen averaged; and its ground SHADOW
-// (MorphDraw::flat). Checks: each team's shirt
+// (MorphDraw::flat); and CUT at a level (MorphDraw::cut), seen level and as the player's own body
+// looked down at from the eyes on the neck (camera/own_body.hpp). Checks: each team's shirt
 // reads as its colour, the eyes glow at dusk, the in-between frame lies between its two frames, a
 // warp gone draws nothing and one whole draws the plain runner, alpha 0 draws nothing and 1 the
 // plain runner, no GPU error, no pipeline after the
@@ -20,7 +21,7 @@
 // ge:keywords lab gpu morph morph-mesh vertex-animation frames blend tint team-colours
 // ge:keywords player-colours skin sharp smooth glow indoor-light runner picture
 // ge:keywords warp dissolve materialize spawn teleport burning-edge see-through alpha dither
-// ge:keywords shadow flat-shadow
+// ge:keywords shadow flat-shadow level-cut own-body first-person-body
 // ge:skill render labs
 // ge:test tests/render_morph_test.cpp
 #include <chrono>
@@ -31,6 +32,7 @@
 #include <string>
 #include <vector>
 
+#include "camera/own_body.hpp"
 #include "core/heightfield.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -355,7 +357,9 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"teams", "sharp-smooth", "frames", "dusk", "indoor", "warp", "see-through"},
+    placeholders(lab,
+                 {"teams", "sharp-smooth", "frames", "dusk", "indoor", "warp", "see-through", "cut",
+                  "own-body"},
                  w, h);
     return;
   }
@@ -687,6 +691,94 @@ void run(gl::Lab& lab) {
     }
   }
 
+  // A level cut (MorphDraw::cut) and the own body (camera/own_body.hpp): a runner seen from the
+  // side at the cut's height, whole and cut (nothing above the horizon may change); then the same
+  // runner as the player's own body, looked down at from inside its head, cut, and from the eyes
+  // carried forward and down on the neck, cut.
+  {
+    const auto changed_above = [](const gl::Picture& a, const gl::Picture& b, int rows) {
+      double n = 0;
+      for (int y = 0; y < rows; ++y) {
+        for (int x = 0; x < a.width; ++x) {
+          const size_t i = (static_cast<size_t>(y) * static_cast<size_t>(a.width) + x) * 4;
+          int diff = 0;
+          for (int k = 0; k < 3; ++k) diff += std::abs(a.rgba[i + k] - b.rgba[i + k]);
+          n += diff > 6 ? 1 : 0;
+        }
+      }
+      return n;
+    };
+    constexpr double kCut = 1.45;  // the runner's shoulders: its head and neck above
+    const gr::FrameView side = eye(0, kCut, 0, 0, 0, 0.7);
+    const gr::MorphDraw whole = runner_at(0, 3, 1.5707963267948966, 1.5, 0);
+    gr::MorphDraw cut = whole;
+    cut.cut = true;
+    cut.cut_y = static_cast<float>(kCut);
+    const gl::Picture empty = draw(*device, s, side, {}).pic;
+    const gl::Picture uncut_side = draw(*device, s, side, {whole}).pic;
+    const gl::Picture cut_side = draw(*device, s, side, {cut}).pic;
+    lab.shot({"cut",
+              "A LEVEL CUT",
+              "MorphDraw::cut at 1.45 m, the runner's shoulders, seen level from that height: the "
+              "head and anything else above the horizon left undrawn.",
+              "left the whole runner; right the same runner with no head, its shoulders' top "
+              "on the horizon line",
+              {{"cut", "1.45 m"}, {"view", "3 m, level"}}},
+             es::sheet_of({uncut_side, cut_side}, {"WHOLE", "CUT AT 1.45 M"}, 2), Det::measured);
+    const int above = static_cast<int>(h) / 2 - 2;
+    const double whole_above = changed_above(empty, uncut_side, above);
+    const double cut_above = changed_above(empty, cut_side, above);
+    lab.metric("cut.whole-above", whole_above, "count", Det::measured);
+    lab.metric("cut.cut-above", cut_above, "count", Det::measured);
+    if (whole_above == 0 || cut_above > 0) {
+      lab.fail("above the cut the whole runner changed " + fixed(whole_above, 0) +
+                   " pixels and the cut one " + fixed(cut_above, 0),
+               "fs_main in morph.wgsl discards a fragment whose `stood` is over cut.x; check "
+               "morph.cpp packs cut relative to the eye. Skill: render.");
+    }
+
+    // The own body: the runner stands at the origin facing +z; the game's eye on its middle line,
+    // 1.64 m up, looking 70 degrees down through a player's 90-degree lens; the body cut 0.17 m
+    // under the eye (this runner has no neck: its head's box starts at 1.48 m).
+    ge::camera::OwnBody body;
+    body.hide_below_m = 0.17;
+    const double stand = 1.64, pitch = -70 * 3.141592653589793 / 180;
+    const double lens = ge::camera::fov_y_of(3.141592653589793 / 2);
+    gr::MorphDraw own = runner_at(0, 0, 0, 2, 1);  // mid-stride
+    own.cut = true;
+    own.cut_y = static_cast<float>(stand - body.hide_below_m);
+    gr::FrameView middle = eye(0, stand, 0, 0, pitch, 0.7);
+    middle.fov_y = lens;
+    const gl::Picture on_middle = draw(*device, s, middle, {own}).pic;
+    const ge::core::Vec3 off = ge::camera::own_body_eye(body, 0, pitch);
+    gr::FrameView neck = eye(off.x, stand + off.y, off.z, 0, pitch, 0.7);
+    neck.fov_y = lens;
+    const gl::Picture on_neck = draw(*device, s, neck, {own}).pic;
+    const gl::Picture no_body = draw(*device, s, neck, {}).pic;
+    lab.shot({"own-body",
+              "THE OWN BODY, LOOKING DOWN",
+              "The runner as the player's own body, cut 0.17 m under the eye, looked at 70 "
+              "degrees down through a 90-degree lens: from the game's eye on the body's middle "
+              "line, and from the eyes carried forward and down on the neck "
+              "(camera/own_body.hpp).",
+              "left the arms and both legs seen from straight over the body, as from a camera "
+              "floating in its chest; right the chest's front along the bottom edge, the leg "
+              "striding out ahead of it and its boot, seen from in front of the body as a person "
+              "sees their own",
+              {{"pitch", "-70 deg"},
+               {"eye moved", fixed(off.z, 3) + " m ahead, " + fixed(-off.y, 3) + " m down"}}},
+             es::sheet_of({on_middle, on_neck}, {"EYE ON THE MIDDLE LINE", "EYE ON THE NECK"}, 2),
+             Det::measured);
+    const double shown = changed_above(no_body, on_neck, static_cast<int>(h));
+    lab.metric("own-body.share", shown / (double(w) * h), "share", Det::measured);
+    if (shown < 0.05 * w * h) {
+      lab.fail("from the neck the own body fills " + fixed(100 * shown / (double(w) * h), 1) +
+                   "% of the view",
+               "the cut must sit under the eye and the eye ahead of the chest; check "
+               "own_body_eye and MorphDraw::cut. Skill: camera.");
+    }
+  }
+
   // The cost: 64 runners in a crowd.
   {
     std::vector<gr::MorphDraw> crowd;
@@ -723,7 +815,7 @@ const gl::LabSpec kSpec{
     "render",
     "Do vertex-animated models draw in their teams' colours, sharp or smooth, blend smoothly "
     "between their frames, glow where their skin says, take a game's own light, warp in, and "
-    "show see-through?",
+    "show see-through, and cut at a level for the player's own body?",
     {
         {"width", "640", "each view's width, px"},
         {"height", "360", "each view's height, px"},

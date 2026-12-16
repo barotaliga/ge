@@ -6,6 +6,9 @@
 //   extinction at its floor, 1/m), `albedo "r g b"`, `glow "r g b"` (its own light, cd/m2 a metre
 //   of extinction), `falloff` (1/m), `edge` (m), `phase`, `noise`, `noise_size` (m), `wind "x y z"`
 //   (m/s, map axes), `flicker` and `sky` (0..1; unset, measured). A hall's dust, a crypt's mist.
+// - ITS FOG BRUSHES (46, `brush_fogs`): each `Map::fogs` box as an even fog of its material's
+//   colour, opaque at its depth, lit by that colour (`FogRows::book`, `brush_glow`), in place of
+//   the game's own blend toward it.
 // - OVER ITS LIQUIDS: a glowing haze over each pool of lava, thickest at the melt and rising on its
 //   heat, flickering as it glows, and a faint green one over each pool of slime (`FogRows`).
 // - FROM THE AIR (M51c): with the day's air handed in (`FogRows::air`, a `wind::Climate`, and the
@@ -29,7 +32,7 @@
 // ge:summary A classic map's own areas of fog: placed fog volumes, the haze over its lava and slime
 // ge:keywords bsp brush fog fog-volume fog_volume dust haze lava-haze slime-haze sky-share
 // ge:keywords bsp_fog sun-map casters shafts window bsp_fog_shadow steam-fog pool_mist climate
-// ge:keywords map_flat_fog flat-fog map-fog skyfog
+// ge:keywords map_flat_fog flat-fog map-fog skyfog brush_fogs fog-brush fogparms r_fog_areas
 // ge:skill brush render
 // ge:test tests/brush_bsp_fog_test.cpp
 #pragma once
@@ -39,6 +42,7 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/map_fog.hpp"
+#include "brush/material.hpp"
 #include "gpu/device.hpp"
 #include "render/fog.hpp"
 #include "render/shadows.hpp"
@@ -63,6 +67,10 @@ struct FogRows {
   // of water and slime. Its wind drifts the fog along the map's +x, by the pool's sky share.
   const wind::Climate* air = nullptr;
   double hour = 21;
+  // A 46 map's fog brushes (Map::fogs), each by its material's colour and depth in `book` (null:
+  // none): a uniform fog lit by its own colour, as thick at its depth as the game's opaque.
+  const MaterialBook* book = nullptr;
+  double brush_glow = 2000;  // cd/m2 a metre of extinction, at the colour's full white
 };
 
 // One `fog_volume` entity as a volume (its sky share left at 1); false when it is not one, or has
@@ -76,8 +84,12 @@ double sky_share(const Scene& scene, const render::FogVolume& volume);
 // the sky (`MistKind::none` when the pool is lava or nothing lies).
 wind::Mist pool_mist(const LiquidPatch& pool, const wind::Climate& air, double hour, double sky);
 
-// Every volume of the scene: the placed, then the lava's, then the slime's, then the air's over
-// the pools (with `rows.air`), each with its sky share (a placed one's `sky` key kept).
+// A 46 map's fog brushes as volumes, by their materials in `rows.book` (none without it).
+std::vector<render::FogVolume> brush_fogs(const Map& map, const FogRows& rows);
+
+// Every volume of the scene: the placed, then the fog brushes', then the lava's, then the slime's,
+// then the air's over the pools (with `rows.air`), each with its sky share (a placed one's `sky`
+// key kept).
 std::vector<render::FogVolume> bsp_fog(const Scene& scene, const FogRows& rows = {});
 
 // THE MAP'S FLAT FOG (map_fog.hpp) as the renderer's (render/view.hpp's `FlatFog`): its density

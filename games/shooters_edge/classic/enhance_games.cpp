@@ -63,8 +63,9 @@ constexpr GameReach kReach[] = {
      "qw: no monsters; q2: read by its own monsters' effects, not checked yet; q3: no monsters"},
     {"r_burning", "WWUM", "q2: not checked yet; q3: no effects of ours (M107f)"},
     {"r_fog", "WWUW",
-     "q2: not checked yet; q3: over its figures, marks and sky too; its own fog volumes stay the "
-     "map's (M107f)"},
+     "q2: not checked yet; q3: over its figures, marks and sky too; its fog brushes are "
+     "r_fog_areas's"},
+    {"r_fog_areas", "WWUW", "q2: not checked yet; q3: its fog brushes, in place of its own fog"},
     {"r_clouds", "WWUU", "q2: q3: not checked yet"},
     {"r_wind", "WWUU", "q2: q3: not checked yet"},
     {"r_reflections", "WWUP",
