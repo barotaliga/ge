@@ -207,8 +207,9 @@ struct Ragdoll {
   // How it was last drawn (light, tint, skin): what its pieces are drawn with (`has_look`).
   ge::render::MorphDraw look;
   ge::render::MorphPose last_drawn;
-  uint64_t gore_ran = 0;  // the frame the gore pass last stepped it
-  uint64_t piece = 0;     // a torn piece's number, from 1, never reused (`Ragdolls::pieces`)
+  uint64_t gore_ran = 0;    // the frame the gore pass last stepped it
+  uint64_t piece = 0;       // a torn piece's number, from 1, never reused (`Ragdolls::pieces`)
+  uint64_t own_points = 0;  // a torn piece's own points (its bones'), a bit each; 0: every point
   int entity = 0, modelindex = 0;
   uint32_t model = 0, slot = 0;
   uint32_t spare = 0;
@@ -313,8 +314,14 @@ struct LimpPoints {
 // The directions of `verts`' skin over `tris` (unit; `sign` turns the winding outward).
 void ragdoll_normals(std::span<const ge::core::Vec3> verts, std::span<const uint32_t> tris,
                      float sign, std::vector<ge::core::Vec3>& normals);
-// r_gore: every torn piece drawn from its points (`gore_points`) stepped to `t`, once a frame.
-void step_gore_points(Ragdolls& r, const RagdollWorld& world, double t);
+// The points `b` is made of, into `own`, and how many: a torn piece keeps the whole body's points,
+// but only its own bones' are the piece (the rest lie wherever they fell and say nothing of how it
+// lies or whether it is still); every point of a whole body.
+size_t ragdoll_own_points(const Ragdoll& b, std::array<int32_t, ge::ragdoll::kMaxPoints>& own);
+
+// r_gore: every torn piece drawn from its points (`gore_points`) stepped to `t`, once a frame;
+// no more than `most` of them: the oldest past that are dropped, so a piece torn now shows now.
+void step_gore_points(Ragdolls& r, const RagdollWorld& world, double t, size_t most);
 
 // The figure `in` this frame: falling, its body stepped to `t`, and `verts` and `normals` (world
 // m, `in.verts`' order) set to draw it. False: drawn as the game animates it.

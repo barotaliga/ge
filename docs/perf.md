@@ -343,6 +343,25 @@ moves by only colours its vertices again. A run that rebuilt every piece beside 
 | Before | 4.76 ms | 2.83 ms | 1.93 ms | |
 | A piece's meshes kept while it lies still, its light recoloured | 3.91 ms | 2.89 ms | 1.02 ms (−47%) | `q3/client/q3_things_meshes.cpp` (`add_gore`), `Q3MeshList::append` |
 
+The pieces' steps then made `add_gore`'s long frames: 81% of its time was stepping the pieces'
+bodies, in frames where up to 39 pieces were stepped and 29 of them awake. A torn piece keeps the
+whole body's points, and its landing test counted the ones it does not hold, which lie scattered,
+so a still piece never fell asleep; and every piece past the 16 drawn was stepped unseen until an
+older one went. Now a piece lands and rests by its own points, and past 16 the oldest goes. Timed
+around `add_gore` on the same run (1,085 frames with gore, an instrumented build):
+
+| | Mean | Median | 99th percentile | Worst | Body steps |
+| --- | --- | --- | --- | --- | --- |
+| Before | 1.32 ms | 0.29 ms | 11.5 ms | 22.3 ms | 9,734 |
+| A piece rests by its own points | 1.10 ms | 0.24 ms | 10.5 ms | 23.2 ms | 7,818 |
+| No more than 16 pieces, the oldest dropped | 0.96 ms | 0.25 ms | 6.8 ms | 13.4 ms | 6,154 |
+
+`cpu.world` on a plain release build, r_gore 1: 3.27 ms before, 2.92 ms after (`client/ragdolls.cpp`
+`settle`, `ragdoll_own_points`, `step_gore_points`).
+
+What is left is one step of a flying piece (about 0.1 ms: eight small steps over every point and
+bone of the body it came from, the ones it does not hold too).
+
 ## The classic look's frame
 
 `labs se-timedemo --basedir=<install> --game=<id1|baseq2> --demo=<demo> --size=480,270
