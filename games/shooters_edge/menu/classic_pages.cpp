@@ -75,14 +75,13 @@ std::string fit_chars(std::string_view s, size_t n, bool left) {
   return std::string(s.substr(0, n - 2)) + "..";
 }
 
-void classic_list_frame(const ClassicPen& pen, std::string_view page, std::string_view title,
-                        std::string_view carved, std::string_view words) {
+void classic_list_frame(const ClassicPen& pen, std::string_view page, std::string_view carved,
+                        std::string_view words) {
   pen.dl.rect({0, 0, static_cast<float>(pen.dl.width()), static_cast<float>(pen.dl.height())},
               ui::hex(0x000000, 0.6f));
   for (const ClassicArt::Decor& d : pen.art.decor)
     if (d.page == page) pen.picture(pen.art.find(d.picture), d.x, d.y);
-  classic_title(pen,
-                {.page = page, .words = words, .picture = title, .carved = carved, .list = true});
+  classic_title(pen, {.page = page, .words = words, .carved = carved, .list = true});
 }
 
 void classic_cursor(const ClassicPen& pen, float y, double t) {
@@ -99,7 +98,7 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   buttons_.clear();
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
-  classic_list_frame(pen, "demos", "", "demos", "DEMOS");
+  classic_list_frame(pen, "demos", "demos", "DEMOS");
   const float x = kListLeft + 8;
   // The glyphs a row and the foot hold, at the look's glyph width.
   const float wide = art.glyph_width;
@@ -171,7 +170,7 @@ void ServersPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int wi
   buttons_.clear();
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
-  classic_list_frame(pen, "servers", "p_multi", "", "SERVERS");
+  classic_list_frame(pen, "servers", "", "SERVERS");
   const float x = kListLeft + 8;
 
   // The columns: the name, the map, players over slots and the ping; the sorted one's head lit.

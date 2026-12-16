@@ -34,10 +34,10 @@ std::string glyph_safe(std::string_view s);
 std::string fit_chars(std::string_view s, size_t n, bool left = false);
 
 // The darkened view, the look's dressing of the page (`ClassicArt::decor`), and the page's
-// plaque and title (`classic_title`, classic_view.hpp): the picture `title` a game may have for
-// it, the strip word `carved`, or `words`.
-void classic_list_frame(const ClassicPen& pen, std::string_view page, std::string_view title,
-                        std::string_view carved, std::string_view words);
+// plaque and title (`classic_title`, classic_view.hpp): the game's own picture for it, the strip
+// word `carved`, or `words`.
+void classic_list_frame(const ClassicPen& pen, std::string_view page, std::string_view carved,
+                        std::string_view words);
 
 // The blinking cursor before a row at classic y `y`.
 void classic_cursor(const ClassicPen& pen, float y, double t);
