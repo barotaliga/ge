@@ -4,13 +4,16 @@
 // while the two ran side by side and agreed frame by frame (every path, mover, print, frag line,
 // hook call and builtin count too); a change that moves one is a change to the rules. The
 // matches: a deathmatch on the baseline arena with its door and plat to the time limit, the same
-// in deathmatch 4, and one in a loaded game's words with teams.
+// in deathmatch 4, and one in a loaded game's words with teams. The figures' frames through pain,
+// firing and death and the four corpses kept, given the arena's own rules later, moved the
+// digests and nothing else: the frames, frag lines and prints are still the QC's.
 //
 // ge:summary Tests: the arena's rules in C++ play the QC arena's matches to the bit, pinned
 // ge:keywords test arena native-arena parity baseline-mod mod-match deathmatch dmm4 words
 // ge:keywords loop-digest pinned
 // ge:skill progs shooter testing
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -48,6 +51,12 @@ uint64_t fold(const sv::ModMatchReport& r) {
   return h;
 }
 
+std::string hex(uint64_t v) {
+  char buf[24];
+  std::snprintf(buf, sizeof buf, "%016llx", static_cast<unsigned long long>(v));
+  return buf;
+}
+
 void same_match(const std::vector<std::string>& console, const Pin& qc) {
   sv::ModMatchOptions o;
   o.native = &sv::arena_rules();
@@ -62,27 +71,28 @@ void same_match(const std::vector<std::string>& console, const Pin& qc) {
   CHECK(n.frames == qc.frames);
   CHECK(n.frag_log.size() == qc.frags);
   CHECK(n.prints.size() == qc.prints);
-  CHECK_MSG(fold(n) == qc.hash,
-            "the match parts from the QC's: frames " + std::to_string(n.frames) + ", frag lines " +
-                std::to_string(n.frag_log.size()) + ", prints " + std::to_string(n.prints.size()) +
-                "; next: a deliberate change to the rules rewrites the pin");
+  CHECK_MSG(fold(n) == qc.hash, "the match parts from the QC's: frames " +
+                                    std::to_string(n.frames) + ", frag lines " +
+                                    std::to_string(n.frag_log.size()) + ", prints " +
+                                    std::to_string(n.prints.size()) + ", hash 0x" + hex(fold(n)) +
+                                    "; next: a deliberate change to the rules rewrites the pin");
 }
 
 }  // namespace
 
 TEST(the_arena_in_cpp_plays_the_qc_deathmatch) {
-  same_match({"deathmatch 1", "timelimit 1"}, {4924, 19, 58, 0xb68f506cd41ba69bull});
+  same_match({"deathmatch 1", "timelimit 1"}, {4924, 19, 58, 0x0fdea800749b24e8ull});
 }
 
 TEST(the_arena_in_cpp_plays_the_qc_deathmatch_4) {
-  same_match({"deathmatch 4", "timelimit 1"}, {4924, 10, 47, 0xa94b0ab5a15ebcf0ull});
+  same_match({"deathmatch 4", "timelimit 1"}, {4924, 10, 47, 0x105584843f80a6a1ull});
 }
 
 TEST(the_arena_in_cpp_plays_the_qc_match_in_a_games_words) {
   std::vector<std::string> console = pf::item_name_lines(pf::kQ1Names);
   for (std::string& line : pf::word_lines(pf::kQ1ServerWords)) console.push_back(line);
   console.insert(console.end(), {"deathmatch 1", "teamplay 1", "timelimit 1"});
-  same_match(console, {4924, 19, 156, 0x5652a81935aee329ull});
+  same_match(console, {4924, 19, 156, 0xcc9d9ac7317a98faull});
 }
 
 TEST(the_baseline_mod_is_the_native_arena) {

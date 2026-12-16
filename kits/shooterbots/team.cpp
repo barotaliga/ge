@@ -10,8 +10,8 @@
 
 namespace ge::shooterbots {
 
-bool team_say(Fighter& f, double t, const std::string& text) {
-  if (!f.team || !f.features[ge::shooterbots::Feature::talk] || t - f.said_at < kSayGap_s)
+bool team_say(Fighter& f, double t, const std::string& text, const sh::Vec3f* at) {
+  if (!f.team || !f.features[ge::shooterbots::Feature::talk] || t - f.said_at < f.team->say_gap_s)
     return false;
   for (const HeardLine& h : f.mind.heard)
     if (h.text == text && t - h.t < kRepeat_s) return false;  // a mate just said it
@@ -20,6 +20,7 @@ bool team_say(Fighter& f, double t, const std::string& text) {
   tm.stats.messages++;
   tm.log.push_back({t, f.slot, text});
   f.outbox.push_back(text);
+  if (f.voiced) f.voice_out.push_back({text, at ? *at : sh::Vec3f{}, at != nullptr});
   return true;
 }
 

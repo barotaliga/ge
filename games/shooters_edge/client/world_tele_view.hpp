@@ -46,6 +46,7 @@ std::vector<ge::brush::app::TeleWay> tele_ways(const ge::brush::Map& map);
 struct TeleView {
   bool read = false;  // `ways` read off the map
   std::vector<ge::brush::app::TeleWay> ways;
+  std::vector<ge::brush::app::Portal> panels;  // the map's and its pads' columns, read with `ways`
   std::unique_ptr<ge::brush::app::BspPortal> portal;  // made the first frame a view is drawn
   int panel = -1;                                     // this frame's (-1 none)
 };

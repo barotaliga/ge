@@ -5,11 +5,13 @@
 // ge:skill bots net shooter
 #include "bot/q1/team.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
@@ -211,6 +213,8 @@ void set_up(BotTeam& t, BotSeat& s) {
       o->fighter->team = &t.team;
     }
   t.team.name = t.cfg.team;
+  t.team.say_gap_s = t.cfg.say_gap_s;
+  s.fighter->voiced = t.cfg.voice;
   bt::team_init(t.team);
   if (t.nav->plan_made && !t.plan_said) {
     t.plan_said = true;
@@ -225,6 +229,53 @@ void set_up(BotTeam& t, BotSeat& s) {
   }
   say(t, s.name + ": set up on " + t.map + " in slot " + std::to_string(c.playernum) + ", " +
              std::to_string(s.fighter->items.size()) + " items known of");
+}
+
+// A bot ready to think: on the map it was set up on.
+bool thinking(const BotSeat& s) {
+  return s.set_up && !s.reset && s.spawncount == s.c.spawncount && s.mirror && s.fighter;
+}
+
+// THE SHARED BRAIN: what bot `s` knows of the enemy, its mates know at once, as news rather than
+// as a sound (a sound draws a bot to it: across the map that is a chase it would never choose).
+// Each foe in its sight is where the mates' minds place the enemy, the nearest one to each mate;
+// its ledger of a foe's body, arms and powers is theirs wherever it is the newer. Their aim still
+// turns to a foe only once they see him.
+void share_sight(BotTeam& t, const BotSeat& s) {
+  const bt::Fighter& f = *s.fighter;
+  for (auto& o : t.seats) {
+    if (o.get() == &s || !thinking(*o)) continue;
+    bt::Fighter& m = *o->fighter;
+    const double now = o->mirror->s.sv.time;
+    const sh::Vec3f me = o->mirror->s.sv.edicts[static_cast<size_t>(o->c.playernum) + 1].origin;
+    float best = -1;
+    for (const sb::Contact& c : f.bot.senses.contacts) {
+      if (!c.visible || c.ent < 1) continue;
+      const sh::Vec3f at{static_cast<float>(c.seen.x), static_cast<float>(c.seen.y),
+                         static_cast<float>(c.seen.z)};
+      const sh::Vec3f d{at.x - me.x, at.y - me.y, at.z - me.z};
+      const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
+      if (best < 0 || d2 < best) {
+        best = d2;
+        m.mind.enemy_at = at;
+        m.mind.enemy_t = now;
+      }
+    }
+    const size_t n = std::min(f.foes.size(), m.foes.size());
+    for (size_t e = 0; e < n; e++)
+      if (f.foes[e].t > m.foes[e].t) m.foes[e] = f.foes[e];
+  }
+}
+
+// The voice's lines said by now, each heard by every bot but its speaker.
+void voice_heard(BotTeam& t) {
+  std::vector<sebot::brain::VoiceTalk> heard;
+  sebot::brain::voice_tick(t.voice, static_cast<double>(t.now_us) / 1e6, heard);
+  for (const sebot::brain::VoiceTalk& h : heard)
+    for (auto& o : t.seats)
+      if (o->index != h.seat && thinking(*o))
+        bt::mind_hear(*o->fighter, h.from, h.text, o->mirror->s.sv.time, h.has_at ? &h.at : nullptr,
+                      true);
 }
 
 // The slots on the bot's own team, as its client's user infos say (people too).
@@ -245,10 +296,13 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   t.team.friends = f.bot.senses.friends;
   for (; s.heard < c.prints.size(); s.heard++) {
     std::string who, words;
-    if (bt::split_team_line(c.prints[s.heard], who, words))
+    if (bt::split_team_line(c.prints[s.heard], who, words)) {
+      // Read like any player reads the team's lines, a squad mate's too: the keys are quicker
+      // than speech, and the voice brings the same news later with its exact point.
       bt::mind_hear(f, who, words, s.mirror->s.sv.time);
-    else
+    } else {
       bt::mind_obituary(f, plain(c.prints[s.heard]), s.mirror->s.sv.time);
+    }
     bt::packs_obituary(f, s.mirror->s, plain(c.prints[s.heard]), s.mirror->s.sv.time);
     bt::key_obituary(f, s.mirror->s, plain(c.prints[s.heard]), s.mirror->s.sv.time);
   }
@@ -259,6 +313,12 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   const sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.playernum, bt::kPilotMsec);
   for (const std::string& line : f.outbox) client_command(c, "say_team \"" + line + "\"");
   f.outbox.clear();
+  const double now_s = static_cast<double>(t.now_us) / 1e6;
+  for (bt::VoiceLine& l : f.voice_out)
+    sebot::brain::voice_say(t.voice, {s.index, s.name, std::move(l.text), l.at, l.has_at, 0},
+                            now_s);
+  f.voice_out.clear();
+  if (t.cfg.shared_brain) share_sight(t, s);
   s.commands++;
   return cmd;
 }
@@ -436,6 +496,7 @@ void bot_team_tick(BotTeam& t, int64_t now_us) {
   t.now_us = now_us;
   t.ticks++;
   for (auto& s : t.seats) client_tick(s->c, now_us);
+  if (t.cfg.voice) voice_heard(t);
   // The server's lines, once (the first bot's client hears everything said to all).
   if (!t.seats.empty()) {
     BotSeat& first = *t.seats[0];
@@ -626,6 +687,12 @@ std::string bot_team_report(const BotTeam& t) {
   }
   r += "team " + t.cfg.team + " on " + (t.map.empty() ? std::string("no map yet") : t.map) +
        ": frags " + std::to_string(ours) + " to " + std::to_string(theirs) + "\n";
+  if (t.cfg.voice) {
+    const sebot::brain::VoiceStats& v = t.voice.stats;
+    r += "  voice: " + std::to_string(v.said) + " said, " + std::to_string(v.dropped) +
+         " dropped stale, " + std::to_string(v.repeats) + " repeats, busy " +
+         std::to_string(static_cast<int>(v.busy_s)) + " s\n";
+  }
   for (const auto& sp : t.seats) {
     const BotSeat& s = *sp;
     const QwClientEnd& c = s.c;

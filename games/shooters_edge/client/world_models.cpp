@@ -441,6 +441,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       in.model = g.model;
       in.spare = k.spare;
       in.step = frame_b < k.death_step.size() ? k.death_step[frame_b] : 0;
+      if (frame_b < k.death_length.size())
+        in.start = limp_step(limp_world.start_share, k.death_length[frame_b]);
       in.shape = k.ragdoll;
       in.mesh = &m.shapes[g.model];
       in.base = m.morph_base[g.model];

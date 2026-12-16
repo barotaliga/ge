@@ -4,13 +4,16 @@
 // best weapon after ammunition, the OctaPower's warning, a spectator's impulse 1, a switching light
 // and the fluorescent lights' sounds, a body that slows on the ground; and the server's own lines:
 // the operator's chat, the pause words, "Server is paused." to one who joins, the release when the
-// last player leaves and the refused suicide. Each rule off leaves the arena's own as it was.
+// last player leaves and the refused suicide. Each rule off leaves the arena's own as it was. And
+// what every rule set shares: the figure's shot and death frames and the body kept on the arena's
+// own rules, a blast that bursts a body lying dead (and one that falls short of it).
 //
 // ge:summary Tests: Quake's deathmatch rules on the arena, rule by rule, and the server's lines
 // ge:keywords test arena quake-rules rules-q1 squish door-crush pentagram telefrag satans-power
 // ge:keywords dq dr dropped-power octapower spectator-impulse light-switch fluoro operator-say
 // ge:keywords pause server-is-paused pause-released suicide-refused item_sigil rune serverflags
 // ge:keywords func_episodegate func_bossgate trigger_onlyregistered misc_teleporttrain
+// ge:keywords body-gibs corpse-burst death-frames bodyque
 // ge:skill progs shooter testing
 #include <string>
 #include <vector>
@@ -585,5 +588,104 @@ TEST(the_arenas_own_rules_have_no_rune) {
   Rig r(quake({"deathmatch 1"}, false));
   r.frames(1);
   CHECK(r.first("item_sigil") == 0);
+  r.no_fault();
+}
+
+namespace {
+
+constexpr float kItRocketLauncher = 32;
+
+// `p` killed by a blow of 15 from 10 health: down to -5, a death that does not gib.
+void fell(Rig& r, int p) {
+  const int door = r.first("func_door");
+  CHECK(door > 0);
+  r.set(p, "health", 10);
+  r.set(door, "dmg", 15);
+  r.run("door_blocked", door, p);
+  CHECK(r.get(p, "deadflag") != 0);
+}
+
+// A rocket's blast where `p` lies: the door, moved there, is the missile (it goes with the blast).
+void blast_on(Rig& r, int p, int owner) {
+  const int door = r.first("func_door");
+  CHECK(door > 0);
+  r.fx.call(2, {ent(door), r.fx.s->sv.edicts[static_cast<size_t>(p)].origin});
+  r.set(door, "weapon", kItRocketLauncher);
+  r.set_ent(door, "owner", owner);
+  r.run("blast", door);
+}
+
+int count(Rig& r, const char* classname) {
+  int n = 0;
+  for (int e = r.first(classname); e != 0; e = r.first(classname, e)) n++;
+  return n;
+}
+
+bool a_death_frame(float f) { return f >= 41 && f <= 102; }
+
+}  // namespace
+
+TEST(the_arenas_own_rules_play_the_figures_shot_pain_and_death_and_keep_the_body) {
+  Rig r(quake({"deathmatch 1"}, false));
+  const int a = r.join("a");
+  r.frames(3);
+  // A shot: the shotgun's frames on the body.
+  r.set(a, "attack_finished", 0);
+  r.set(a, "button0", 1);
+  r.run("PlayerPostThink", a);
+  CHECK_MSG(r.get(a, "frame") == 113, std::to_string(r.get(a, "frame")));
+  // A death: a run of death frames played out and held, and the body kept on the respawn.
+  r.set(a, "button0", 0);
+  fell(r, a);
+  const float first = r.get(a, "frame");
+  CHECK_MSG(a_death_frame(first), std::to_string(first));
+  r.frames(40);
+  CHECK(a_death_frame(r.get(a, "frame")) && r.get(a, "frame") > first);
+  r.frames(500);  // the arena brings him back by himself
+  CHECK(r.get(a, "deadflag") == 0);
+  const int body = r.first("bodyque");
+  CHECK(body > 0);
+  bool kept = false;
+  for (int e = body; e != 0; e = r.first("bodyque", e))
+    kept = kept || (r.fx.str_field(e, r.fd("model")) == "progs/player.mdl" &&
+                    a_death_frame(r.get(e, "frame")));
+  CHECK(kept);
+  r.no_fault();
+}
+
+TEST(a_blast_bursts_a_body_lying_dead_into_its_pieces_and_its_head) {
+  Rig r(quake({"deathmatch 1"}));
+  const int a = r.join("a");
+  const int b = r.join("b");
+  r.frames(3);
+  fell(r, a);
+  CHECK(r.fx.str_field(a, r.fd("model")) == "progs/player.mdl");
+  CHECK(a_death_frame(r.get(a, "frame")));
+  const int pieces = count(r, "gib");
+  blast_on(r, a, b);
+  CHECK_MSG(r.fx.str_field(a, r.fd("model")) == "progs/h_player.mdl",
+            r.fx.str_field(a, r.fd("model")));
+  CHECK(count(r, "gib") == pieces + 3);
+  CHECK(r.get(a, "frame") == 0);
+  r.no_fault();
+}
+
+TEST(a_blast_that_does_not_reach_minus_40_leaves_the_body_whole) {
+  Rig r(quake({"deathmatch 1"}));
+  const int a = r.join("a");
+  const int b = r.join("b");
+  r.frames(3);
+  fell(r, a);
+  r.set(a, "health", -5);
+  // Far off: a blast 400 units away reaches nothing.
+  const int door = r.first("func_door");
+  sh::Vec3f far = r.fx.s->sv.edicts[static_cast<size_t>(a)].origin;
+  far.x += 400;
+  r.fx.call(2, {ent(door), far});
+  r.set(door, "weapon", kItRocketLauncher);
+  r.set_ent(door, "owner", b);
+  r.run("blast", door);
+  CHECK(r.fx.str_field(a, r.fd("model")) == "progs/player.mdl");
+  CHECK(r.get(a, "health") == -5);
   r.no_fault();
 }

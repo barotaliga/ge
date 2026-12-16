@@ -2532,7 +2532,11 @@ horizon.
 ring: the game hands each frame's births (`emit_particles`) and `prepare_particles` writes
 them into the next slots, so a full pool lets its oldest go first. There is no compaction or
 indirect count yet: `particles.sim` (one thread a slot) skips a dead slot, and `particles`
-draws one quad a slot with a dead one folded away in the vertex stage. The flight is gravity
+draws one quad a slot with a dead one folded away in the vertex stage. The draw covers only
+the ring's live window: each slot's death is known when it is written (the sim only ages a
+particle or ends it early), so the window's tail steps past the slots whose time has come and
+a quiet pool draws a few quads, not 16384 (in slot order, two draws where the window wraps,
+so the unsorted blend lands as before). The flight is gravity
 times the particle's `fall` (1 a grain, about a tenth a fine that drifts), an exponential drag
 toward the still air, and the ground off the terrain's heights: a grain coming down on the
 snow is gone, a fine one settles and fades, and one under the snow and rising flies on (a ski
