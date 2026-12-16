@@ -64,15 +64,6 @@ SqStep grenade_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
 
 }  // namespace
 
-int sq_weapon_of_item(int item, SqArsenal worn) {
-  if (item < 0 || item >= kSqItemCount) return -1;
-  for (int w = 0; w < kSqWeaponCount; w++)
-    if (kSqWeapons[w].arsenal == worn && kSqWeapons[w].item != nullptr &&
-        std::string_view(kSqWeapons[w].item) == kSqItems[item].classname)
-      return w;
-  return -1;
-}
-
 bool sq_holds(const SqBody& body, int w) {
   if (w < 0 || w >= kSqWeaponCount) return false;
   if (kSqWeapons[w].arsenal != body.worn) return false;  // the worn game's alone, else never

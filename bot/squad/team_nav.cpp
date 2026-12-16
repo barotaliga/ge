@@ -1,9 +1,9 @@
-// A team game's map shared by its fighters (bot/q1/team_nav.hpp).
+// A team game's map shared by its fighters (bot/squad/team_nav.hpp).
 //
 // ge:summary A team game's map shared by its fighters: nav, dives, place names, a fighter's setup
 // ge:keywords team-nav team_fighter_setup dives locs_from_items
 // ge:skill bots net shooter
-#include "bot/q1/team_nav.hpp"
+#include "bot/squad/team_nav.hpp"
 
 #include "ai/path.hpp"
 #include "shooterbots/buttons.hpp"
@@ -42,14 +42,15 @@ void locs_from_items(const std::vector<bt::ItemSpot>& items, ge::classic::Locs& 
 
 void team_fighter_setup(TeamNav& tn, bt::Fighter& f, const sb::BotView& seen, int slot,
                         const char* entities, sb::AimSkill skill, const sb::Traits& traits,
-                        double hz, uint32_t seed, const std::string& name) {
+                        double hz, uint32_t seed, const std::string& name,
+                        const sb::BotArsenal& arsenal) {
   bt::MapNav& nav = tn.nav;
   const sb::NavGraph& graph = nav.graph;
   sh::MoveWorld& world = nav.world;
   const sb::SwimField& sw = nav.swim;
   const std::vector<uint8_t>& wet = nav.wet;
   const std::vector<sb::NavExtraLink>& entries = nav.entries;
-  bt::fighter_init(f, graph, seen, slot, entities, skill, traits, hz, seed, bt::first_arsenal());
+  bt::fighter_init(f, graph, seen, slot, entities, skill, traits, hz, seed, arsenal);
   f.bot.yaw = seen.sv.edicts[static_cast<size_t>(slot) + 1].v_angle.y;
   f.bot.pilot.world = &world;  // the hop looks ahead through the map
   f.bot.view_book = tn.view_book;
@@ -78,7 +79,7 @@ void team_fighter_setup(TeamNav& tn, bt::Fighter& f, const sb::BotView& seen, in
     std::string map = seen.map_name;
     if (map.rfind("maps/", 0) == 0) map.erase(0, 5);
     if (map.size() > 4 && map.ends_with(".bsp")) map.resize(map.size() - 4);
-    tn.goals = bt::map_goals(tn.plan, f.items, map, bt::quake_maps());
+    tn.goals = bt::map_goals(tn.plan, f.items, map, tn.book != nullptr ? *tn.book : bt::quake_maps());
     tn.plan_items.clear();
     for (const bt::ItemSpot& it : f.items) tn.plan_items.push_back(it.label);
     tn.plan_made = true;

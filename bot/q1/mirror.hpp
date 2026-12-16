@@ -46,6 +46,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/squad/squad_client.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
@@ -55,21 +56,11 @@ namespace shooters_edge::net {
 
 namespace sh = ge::shooter;
 
-// What a fighter reads of a match (shooterbots/bot_view.hpp makes its view of these five), held by
-// the bot itself rather than by a server: the entities and the clock, the rules' world, the lists.
-struct ClientWorld {
-  sh::Server sv;
-  sh::RulesWorld world;
-  std::vector<std::string> models;  // the model list; [0] ""
-  std::vector<std::string> sounds;  // the sound list; [0] ""
-  std::string map_name;
-};
-
-struct ClientMirror {
-  ClientWorld s;           // the fighter's world: only what the client was sent
-  bool predict = true;     // the client's own player run forward through the moves since acked
-  bool baselines = false;  // entities the frame left out stand at their baselines (`mirror_update`)
-  bool at_rest = false;    // the frame read not at all: every entity at its baseline (the nav's)
+// The squad's mirror (bot/squad/squad_client.hpp) of client `c`, which must outlive it: `s`, the
+// fighter's world, holds only what the client was sent; `baselines` and `at_rest` as there.
+struct ClientMirror : SquadMirror {
+  const QwClientEnd* c = nullptr;
+  bool predict = true;  // the client's own player run forward through the moves since acked
 
   // Counts.
   int64_t updates = 0;
@@ -80,6 +71,9 @@ struct ClientMirror {
   std::vector<sh::BrushModel> map_models;  // the map's: [0] the world, [k] submodel *k
   std::vector<int> linked;                 // entities linked into the area tree last update
   std::vector<std::string> sound_names;    // the sound list the sounds' samples point into
+
+  bool start(const SquadMap& map, std::string& error) override;
+  void update() override;
 };
 
 // Ready to mirror a client whose signon has named the map's lists (the model list read; the

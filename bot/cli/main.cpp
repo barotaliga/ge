@@ -1,13 +1,14 @@
 // SEBOT, THE STANDALONE BOTS (docs/sebot.md): `sebot connect <host:port> --count 4 --team <name>
-// --basedir <the player's packs>` joins a QuakeWorld server with a squad of bots
-// (bot/q1/team.hpp) and plays until stopped. A flag's value follows it after `=` or a space: a tick
+// --basedir <the player's packs>` joins a server with a squad of bots of the game `--game` names
+// (`q1` QuakeWorld, `q2` Quake II: those this program was built with, bot/squad/squad_games.hpp)
+// (bot/squad/team.hpp) and plays until stopped. A flag's value follows it after `=` or a space: a tick
 // every 13 ms on the wall clock, every line typed on stdin a console line for the bots (`bot2 skill
 // novice`, `ready`, `status`, `quit`), what the server prints and the bots say written to stdout,
 // and the team's report every
 // `--report` seconds. With `--out=<folder>` the match folder is written when it stops (each bot's
 // client recording, the team's lines, the log). `--seconds` stops it after that long; `--until-end`
 // when the match mod says the match is over. `--view=<file.mp4>` records the team's picture
-// (bot/q1/team_view.hpp: the map, the bots, their routes, goals, beliefs and plans) as a video at
+// (bot/squad/team_view.hpp: the map, the bots, their routes, goals, beliefs and plans) as a video at
 // `--view-fps`; `--snapshot=<file.png>` rewrites one picture of it every `--snapshot-every` s.
 //
 // voice: agent (a command-line tool's main: its errors are for whoever scripts it;
@@ -31,12 +32,14 @@
 #include <thread>
 #include <vector>
 
-#include "bot/q1/feed.hpp"
-#include "bot/q1/team.hpp"
-#include "bot/q1/team_view.hpp"
+#include "bot/squad/feed.hpp"
+#include "bot/squad/squad_games.hpp"
+#include "bot/squad/team.hpp"
+#include "bot/squad/team_view.hpp"
 #include "lab/png.hpp"
 #include "shooterbots/handles.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 
 namespace sn = shooters_edge::net;
 
@@ -140,8 +143,10 @@ std::vector<std::string> split(const std::string& s) {
 
 void usage() {
   std::printf(
-      "sebot connect <host:port> [--config=bot.cfg] [--count 4] [--team bots] [--colour 4]\n"
-      "  [--basedir=<folder holding id1>] [--skills=expert,average,...] [--traits=<a,b,...>]\n"
+      "sebot connect <host:port> [--game=<id: the game the server plays>] [--config=bot.cfg]\n"
+      "  [--count 4] [--team bots] [--colour 4]\n"
+      "  [--basedir=<folder holding the game's folder>] [--skills=expert,average,...]\n"
+      "  [--traits=<a,b,...>]\n"
       "  [--features=<-name,+name,...: every bot's; ';' between bots' own> "
       "(shooterbots/features.hpp)]\n"
       "  [--name=<prefix: name1, name2 ...> | --names=<a,b,c,d>: else made-up handles]\n"
@@ -154,7 +159,8 @@ void usage() {
       "  [--brain=own|shared: each bot its own mind, or what any sees all know]\n"
       "  [--voice=1|0: the bots' voice to each other, at the pace of speech] [--say-gap=0: s\n"
       "  between one bot's teamsays]\n"
-      "bot.cfg (--config, else ./bot.cfg, else <basedir>/id1/bot.cfg): one flag a line without\n"
+      "bot.cfg (--config, else ./bot.cfg, else <basedir>/<the game's folder>/bot.cfg): one flag\n"
+      "a line without\n"
       "the dashes ('count 4', 'skills expert,average'); the command line wins over it.\n"
       "Console (stdin): a line goes to every bot; 'bot<N> <line>' to one. Bot settings: skill,\n"
       "temper, traits, <trait> <1..10>, features <-name,+name>; 'status'; 'autoready 0|1'; 'paths "
@@ -188,17 +194,32 @@ int run(int argc, char** argv) {
   cfg.server = argv[2];
   // bot.cfg first, then the command line over it.
   const std::vector<std::string> typed = joined_flags(argc, argv, 3);
-  std::string config, basedir = ".";
+  std::string config, basedir = ".", game_id;
   for (const std::string& a : typed) {
     std::string v;
     if (flag(a, "config", v)) config = v;
     if (flag(a, "basedir", v)) basedir = v;
+    if (flag(a, "game", v)) game_id = v;
+  }
+  if (sn::squad_games().empty()) {
+    std::fprintf(stderr, "sebot: built with no game's bots; next: build it with SE_GAMES naming one\n");
+    return 2;
+  }
+  cfg.game = game_id.empty() ? sn::squad_games()[0] : sn::squad_game(game_id);
+  if (cfg.game == nullptr) {
+    std::string ids;
+    for (const sn::SquadGame* g : sn::squad_games()) ids += (ids.empty() ? "" : ", ") + std::string(g->id);
+    std::fprintf(stderr, "sebot: this sebot holds no bots for the game '%s'; next: --game=<%s>\n",
+                 game_id.c_str(), ids.c_str());
+    return 2;
   }
   std::vector<std::string> args;
   {
     std::error_code ec;
     if (config.empty() && std::filesystem::exists("bot.cfg", ec)) config = "bot.cfg";
-    const std::string beside = basedir + "/id1/bot.cfg";
+    const ge::classic::content::Profile* row = ge::classic::content::find_profile(cfg.game->content);
+    const std::string beside =
+        basedir + "/" + std::string(row != nullptr ? row->base_dir : "id1") + "/bot.cfg";
     if (config.empty() && std::filesystem::exists(beside, ec)) config = beside;
     std::string error;
     if (!config.empty() && !config_flags(config, args, error)) {
@@ -212,7 +233,7 @@ int run(int argc, char** argv) {
     if (a == "--help" || a == "-h") {
       usage();
       return 0;
-    } else if (flag(a, "config", v)) {
+    } else if (flag(a, "config", v) || flag(a, "game", v)) {
       // Read above.
     } else if (flag(a, "count", v)) {
       cfg.bots = std::atoi(v.c_str());

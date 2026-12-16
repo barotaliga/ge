@@ -1,7 +1,7 @@
 // THE BOT CLIENT (`se --bots=N --server=<host:port> --team=<name>`): a team of bots joins the
-// server (bot/q1/team.hpp) and the window shows the team's world as its bots believe it: the
+// server (bot/squad/team.hpp) and the window shows the team's world as its bots believe it: the
 // map from above (client/bot_view.hpp) once the team has loaded it, the flat picture
-// (bot/q1/team_view.hpp) until then and for `--bots-view=<file>`'s video. The console drives
+// (bot/squad/team_view.hpp) until then and for `--bots-view=<file>`'s video. The console drives
 // them: a line no command names goes to every bot, `bot<N> <line>` to one (`bot1 skill expert`,
 // `ready`, `status`). `--seconds=N` takes a screenshot a second before the end and quits.
 //

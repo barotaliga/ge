@@ -555,7 +555,14 @@ inline constexpr float kSqThrowLeast = 400, kSqThrowMost = 800;
 
 // The weapon `item` (an item row) gives, or -1 when it gives none; `worn`: among that game's, by
 // the item that stands for it (q2_quake_arms.hpp, q2_arena_arms.hpp).
-int sq_weapon_of_item(int item, SqArsenal worn = SqArsenal::own);
+inline int sq_weapon_of_item(int item, SqArsenal worn = SqArsenal::own) {
+  if (item < 0 || item >= kSqItemCount) return -1;
+  for (int w = 0; w < kSqWeaponCount; w++)
+    if (kSqWeapons[w].arsenal == worn && kSqWeapons[w].item != nullptr &&
+        std::string_view(kSqWeapons[w].item) == kSqItems[item].classname)
+      return w;
+  return -1;
+}
 // The weapon called `name` (its name, any case), or -1; `worn`: among that game's.
 int sq_weapon_named(std::string_view name, SqArsenal worn = SqArsenal::own);
 

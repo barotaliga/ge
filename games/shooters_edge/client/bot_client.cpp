@@ -8,9 +8,9 @@
 
 #include <string>
 
-#include "bot/q1/team.hpp"
-#include "bot/q1/team_areas.hpp"
-#include "bot/q1/team_view.hpp"
+#include "bot/squad/team.hpp"
+#include "bot/squad/team_areas.hpp"
+#include "bot/squad/team_view.hpp"
 #include "core/output.hpp"
 #include "platform/window.hpp"
 #include "shooters_edge/client/bot_view.hpp"
@@ -65,7 +65,7 @@ int run_bot_client(BotClientRun& r) {
   });
   ge::platform::set_relative_mouse(window, false);
   // The map drawn from above (client/bot_view.hpp) once the team has loaded it; the flat
-  // picture (bot/q1/team_view.hpp) until then, and for the recording.
+  // picture (bot/squad/team_view.hpp) until then, and for the recording.
   sn::TeamView bot_flat;
   sn::TeamAreas bot_areas;
   cl::BotCam bot_cam;
@@ -123,7 +123,7 @@ int run_bot_client(BotClientRun& r) {
       if (bot_map)
         bot_world = cl::create_world_draw(device, files, *bot_map, static_cast<uint32_t>(w),
                                           static_cast<uint32_t>(h), surface.format(), picture, {},
-                                          error, {bot_team.seats[0]->c.models, {}, {}});
+                                          error, {sn::qw_client_of(*bot_team.seats[0]->c)->models, {}, {}});
       if (!bot_world)
         out::error("shooters_edge: the bots' map " + bot_team.map + " did not draw: " + error +
                    "; next: the flat team view stands in; check the packs under fs_basedir_q1");

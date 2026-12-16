@@ -3,42 +3,78 @@
 # link them: the window's bot client (`se --bots`) is the one user left until the games start
 # `sebot` instead (M100g).
 #
-# `bot_q1`: the squad on a QuakeWorld server (q1/team.hpp), its map file (q1/squad_map.hpp), its
-# world rebuilt from what each client is sent (q1/mirror.hpp), its nav (q1/team_nav.hpp), the
-# picture of what it believes (q1/team_view.hpp) and the match feed (q1/feed.hpp). It links the
-# QuakeWorld network client, the classic content layer and the bots' tables
-# (`shooters_edge_bot_tables`: arsenals, team words, the map book), never the game's client or server.
+# `bot_squad`: the team of bots any game's module plays (squad/team.hpp) over the seam a game fills
+# (squad/squad_client.hpp): its map file (squad/squad_map.hpp), its nav (squad/team_nav.hpp), the
+# picture of what it believes (squad/team_view.hpp), its areas and the match feed. It links the
+# classic content layer and the bots' tables (`shooters_edge_bot_tables`: arsenals, team words, the
+# map book), never a game's network client, client or server.
 # `bot_brain`: what every game's squad shares and no game's library holds: the squad's voice
 # (brain/voice.hpp). The brain proper joins it from kits/shooterbots at M100c's second step.
 add_library(bot_brain STATIC brain/voice.cpp)
 target_link_libraries(bot_brain PUBLIC ge_shooter PRIVATE ge_flags)
-target_compile_options(bot_brain PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:-iquote ${PROJECT_SOURCE_DIR}>")
-target_include_directories(bot_brain PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
-set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_brain)
-
-add_library(bot_q1 STATIC q1/feed.cpp q1/mirror.cpp q1/squad_map.cpp q1/team.cpp
-                          q1/team_areas.cpp q1/team_nav.cpp q1/team_view.cpp)
-target_link_libraries(bot_q1 PUBLIC bot_brain shooters_edge_q1_netclient ge_classic shooters_edge_bot_tables
-                                    ge_shooterbots ge_brush ge_lab ge_play)
 # Its headers are spelled "bot/<dir>/<file>.hpp" from the tree's root. The root holds VERSION, which
 # a case-insensitive disk (macOS, Windows) would hand to `#include <version>`, so GCC and Clang get
 # it as a quoted-only path (-iquote: never searched for <...>); MSVC, which has no such path, gets it
 # plainly (its library never includes <version> itself, and nothing here does).
-target_compile_options(bot_q1 PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:-iquote ${PROJECT_SOURCE_DIR}>")
-target_include_directories(bot_q1 PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
-set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1)
+target_compile_options(bot_brain PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:-iquote ${PROJECT_SOURCE_DIR}>")
+target_include_directories(bot_brain PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_brain)
+
+add_library(bot_squad STATIC squad/feed.cpp squad/squad_map.cpp squad/team.cpp squad/team_areas.cpp
+                             squad/team_nav.cpp squad/team_view.cpp)
+target_link_libraries(bot_squad PUBLIC bot_brain shooters_edge_netbase ge_classic shooters_edge_bot_tables
+                                       ge_shooterbots ge_brush ge_lab ge_play)
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_squad)
+
+# A game's bot module, `bot_<id>`, built where its game module is (SE_GAMES): its row of the squad's
+# seam, on that game's network client. `sebot` links each one built and plays the game it is asked
+# (`--game`).
+set(SEBOT_GAMES "")
+# `bot_q1`: QuakeWorld's (q1/squad_q1.hpp): the QuakeWorld network client and its mirror
+# (q1/mirror.hpp).
+if(TARGET shooters_edge_q1_netclient)
+  add_library(bot_q1 STATIC q1/mirror.cpp q1/squad_q1.cpp)
+  target_link_libraries(bot_q1 PUBLIC bot_squad shooters_edge_q1_netclient)
+  set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1)
+  list(APPEND SEBOT_GAMES q1)
+endif()
 
 # `bot_q1_match`: the recorded team game over our own server that the labs and tests play
 # (q1/match.hpp): a server and the game's client beside the squad, so never part of `sebot`.
-add_library(bot_q1_match STATIC q1/match.cpp)
-target_link_libraries(bot_q1_match PUBLIC bot_q1 shooters_edge_bots shooters_edge_classic)
-set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1_match)
+if(TARGET bot_q1)
+  add_library(bot_q1_match STATIC q1/match.cpp)
+  target_link_libraries(bot_q1_match PUBLIC bot_q1 shooters_edge_bots shooters_edge_classic)
+  set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1_match)
+endif()
+
+# The games `sebot` holds, in SEBOT_GAMES's order: a table written at configure time
+# (`squad_games()`, squad/squad_games.hpp), each row its module's `squad_<id>()`.
+set(rows "")
+set(includes "")
+foreach(id IN LISTS SEBOT_GAMES)
+  string(APPEND includes "#include \"bot/${id}/squad_${id}.hpp\"\n")
+  string(APPEND rows "    &shooters_edge::net::squad_${id}(),\n")
+endforeach()
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/squad_games.cpp CONTENT
+"// Written by bot/CMakeLists.txt from SEBOT_GAMES: the games this sebot holds.\n\
+#include \"bot/squad/squad_games.hpp\"\n\
+${includes}\n\
+namespace shooters_edge::net {\n\
+std::span<const SquadGame* const> squad_games() {\n\
+  static const SquadGame* const kGames[] = {\n\
+${rows}    nullptr};\n\
+  return {kGames, sizeof kGames / sizeof kGames[0] - 1};\n\
+}\n\
+}  // namespace shooters_edge::net\n" @ONLY)
 
 # `sebot` on disk at the build's root (build/<preset>/sebot), beside `se` and `sesv`: `sebot
 # connect <host:port> --count N` (cli/main.cpp); `sebot --help` lists its flags. `make sebot`
 # builds it alone.
-add_executable(sebot cli/main.cpp)
-target_link_libraries(sebot PRIVATE bot_q1 ge_flags)
+add_executable(sebot cli/main.cpp ${CMAKE_CURRENT_BINARY_DIR}/squad_games.cpp)
+foreach(id IN LISTS SEBOT_GAMES)
+  target_link_libraries(sebot PRIVATE bot_${id})
+endforeach()
+target_link_libraries(sebot PRIVATE bot_squad ge_flags)
 set_target_properties(sebot PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 if(GE_WEB)  # a web build makes the viewers alone: no host tool is part of `all`
   set_target_properties(sebot PROPERTIES EXCLUDE_FROM_ALL TRUE)
