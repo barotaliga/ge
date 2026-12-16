@@ -263,6 +263,34 @@ TEST(births_wrap_the_ring_and_a_clear_kills_every_slot) {
   CHECK(d.errors.load() == 0);
 }
 
+// The draw covers only the live window of the ring: every live particle stays inside it, and once
+// they have all run out of life it is empty, so a quiet pool draws nothing.
+TEST(the_draw_window_holds_every_live_particle_and_empties_when_they_die) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene s;
+  make_scene(d, s);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  std::vector<r::Particle> born;
+  for (uint32_t k = 0; k < 8; ++k) {
+    r::Particle g = grain(200 + static_cast<float>(k), 20, 150, 0, 0, 0);
+    g.life = 0.3f + 0.1f * static_cast<float>(k);  // 0.3 s to 1 s
+    born.push_back(g);
+  }
+  r::emit_particles(s.particles, born);
+  auto last = static_cast<uint32_t>(born.size());
+  for (int f = 0; f < 30; ++f) {  // 3 s of 0.1 s steps
+    frame(d, s, out, 0.1, true);
+    const uint32_t live = r::live_particles(r::read_particles(d, s.particles));
+    CHECK(s.particles.span >= live);  // nothing live outside the window
+    CHECK(s.particles.span <= last);  // no births: it only shrinks
+    last = s.particles.span;
+  }
+  CHECK(s.particles.span == 0);
+  CHECK(d.errors.load() == 0);
+}
+
 TEST(the_draw_puts_the_cloud_where_it_is) {
   auto device = ge::test::test_device();
   if (!device) return;
