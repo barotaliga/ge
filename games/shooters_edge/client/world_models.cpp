@@ -158,6 +158,7 @@ void add_shadow(WorldModels& m, const Placed& p, const ModelKind& k, const World
   if (s.alpha <= 0) return;
   gr::MorphDraw shadow = plain;
   shadow.flat = true;
+  shadow.cut = false;  // the own body's shadow is the whole figure's
   shadow.flat_y = float(double(lit.floor.z + kShadowLiftUnits) * br::kUnitM);
   shadow.flat_lean[0] = s.lean_x;  // the map's x is the engine's x, its y the engine's z
   shadow.flat_lean[1] = s.lean_y;
@@ -454,6 +455,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.last = last == m.last_pose.end() || p.warp.shown < 1 ? g.now : last->second;
     g.warp = p.warp;
     g.alpha = p.alpha;
+    g.cut = p.cut;
+    g.cut_y = p.cut_y;
     if (burning != nullptr) g.burn = burn_skin_of(*burning, p.entity);
     for (const auto& [entity, blood] : bloodied)
       if (entity == p.entity) g.blood = blood;
@@ -462,6 +465,11 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.tint[1] = p.bottom;
     models::forced_colours(m.skin_choice, p.side, &g.tint[0], &g.tint[1]);
     g.skin = worn.model;
+    // Your own body in your eyes (v_body): a Quake figure without the gun it holds, in its skin.
+    if (p.cut && k.unarmed != ModelKind::kNone && g.model >= k.first) {
+      if (g.skin == gr::kOwnSkin) g.skin = g.model;
+      g.model = k.unarmed + (g.model - k.first);
+    }
     if (worn.file != Worn::kNoFile) g.slot = worn_slot(d, m, worn.file);
     if (k.figure || !k.carried.empty()) {  // Quake II's skins wear their own colours
       g.tint[0] = models::kShirtRow;
@@ -604,7 +612,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (power.shell) add_shell(m, p, power, g, t);
     if (p.holo_shell > 0) add_hologram_shell(m, p, g);
     // The weapon in a copied-in figure's hand: the same place, light and frame, its own picture.
-    if (k.held != ModelKind::kNone && k.held < m.figure_kinds.size() &&
+    if (k.held != ModelKind::kNone && k.held < m.figure_kinds.size() && !p.cut &&
         m.morph_draws.size() < gr::kMaxMorphDraws) {
       const ModelKind& h = m.figure_kinds[k.held];
       gr::MorphDraw hw = g;

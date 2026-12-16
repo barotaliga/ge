@@ -66,6 +66,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_filters.hpp"
+#include "shooters_edge/client/own_body.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 
 namespace shooters_edge::effects {
@@ -120,6 +121,10 @@ struct Placed {
   bool no_shadow = false;  // Quake II's render bit: it casts no ground shadow (model_shadow.hpp)
   // Seen through infra-red goggles: its skin times pure red, no light of the room, no glow.
   bool infra_red = false;
+  // The player's own body seen from his eyes (v_body, own_body.hpp): drawn only below `cut_y`
+  // (world y, m), its head and neck hidden; it casts no shadow of its own (the whole self does).
+  bool cut = false;
+  float cut_y = 0;
   float alpha = 1;  // how much of it shows, 0..1 (a mod's or the map's `alpha`; 1 solid)
   float scale = 1;  // its size about the origin (a mod's `scale`)
   float colormod[3] = {1, 1, 1};  // its light tinted, glowing texels kept (a mod's `colormod`)
@@ -223,6 +228,10 @@ inline constexpr int kGlow = 8, kGlowBlue = 64, kGlowRed = 128;
 inline constexpr int kCarriedEntity = 1 << 20;
 inline constexpr int kPlateEntity = 1 << 21;  // a power screen's plate: its bearer + this
 
+// v_body (own_body.hpp): the player's own figure as drawn from his eyes: `self` stood upright,
+// turned to the cut's yaw, cut above its height, its shadow left to `self`.
+Placed own_body_figure(const Placed& self, const OwnBodyCut& cut);
+
 // Every entity to draw this frame (not the local player); a carried model right after its holder.
 struct ModelKind;
 
@@ -293,6 +302,9 @@ struct ModelKind {
   uint32_t first = 0;  // its first morph model (a skin each) or sprite frame
   static constexpr uint32_t kNone = ~0u;
   uint32_t bare = kNone;  // a flame's first morph model without its painted flame
+  // A Quake player's first morph model without what he holds (his gun, his axe: pieces of their
+  // own, ge::classic::largest_piece), drawn as your own body in your eyes (v_body); kNone: none.
+  uint32_t unarmed = kNone;
   // The engine's effect drawn in its place (shooters_edge/classic/enhance/replace.hpp's table:
   // "explosion", "flare", "bubbles", "fire.<kind>"; empty: none), and for a flare or bubble sprite
   // the made frame drawn instead (render/sprite_shapes.hpp).

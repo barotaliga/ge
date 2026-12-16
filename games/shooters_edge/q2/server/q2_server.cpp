@@ -118,6 +118,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   s.models.emplace_back(kSqPowerScreenModel);  // the plate a power screen shows when struck
   map_precache(s);
   s.models.push_back(kQ2PlayerModel);
+  s.player_model = static_cast<int>(s.models.size()) - 1;
   s.frame_number = 0;
   s.level_time = 0;
   s.fps = level_fps(s);

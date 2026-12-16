@@ -41,6 +41,7 @@
 #include "shooters_edge/classic/stride_view.hpp"
 #include "shooters_edge/client/arms_kick.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/own_body.hpp"
 #include "shooters_edge/client/rules_view.hpp"
 
 namespace shooters_edge::client {
@@ -103,6 +104,15 @@ struct ViewState {
   ge::classic::StrideClock stride_clock;
   int64_t rules_frame = -1;   // Quake II's rules frame the kick and offset were last taken at
   double rules_frame_s = -1;  // the server's time it was taken at
+  // YOUR OWN BODY IN YOUR EYES (v_body, own_body.hpp): `body` the switch and `body_build` the
+  // build the eye rides on (the game's figure's, the player's v_body_* over it). Each frame
+  // `frame_view` puts the eye on its neck when the body is seen (alive, no intermission, a server)
+  // and leaves where the drawn figure is cut in `body_cut` (off: not seen).
+  bool body = false;
+  ge::camera::OwnBody body_build;
+  OwnBodyCut body_cut{};
+  double breath = 0;  // v_breath: the breathing head's scale (apply_view_cvars), 0 off
+  OwnBreath breathing;
 };
 
 // The camera's cvars a player turns (v_bob, v_bob_cycle, v_bob_up, v_rollangle, v_rollspeed,

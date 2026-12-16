@@ -1,5 +1,5 @@
 // ge:summary A classic model's cache name and the model without its glowing pieces
-// ge:keywords models cache model_name drop_glowing glow fullbright
+// ge:keywords models cache model_name drop_glowing glow fullbright largest_piece unarmed
 // ge:skill classic
 // ge:test tests/shooters_edge_classicenhance_models_test.cpp
 #include "shooters_edge/classic/enhance/models.hpp"
@@ -20,15 +20,16 @@ std::string model_name(std::string_view path) {
       path.substr(from, (dot == std::string_view::npos || dot < from ? path.size() : dot) - from));
 }
 
-morph::Model drop_glowing(const morph::Model& m) {
-  if (m.skins.empty()) return m;
-  const morph::Skin& skin = m.skins[0];
+namespace {
+
+// Each triangle's piece: triangles joined through a shared file vertex are one piece, named by a
+// root file vertex (`root` sized to the file's vertices).
+std::vector<int> pieces_of(const morph::Model& m, std::vector<int>& root) {
   const size_t tris = m.indices.size() / 3;
-  // The pieces: triangles joined through a shared file vertex.
-  std::vector<int> root(
-      m.source_vertex.empty()
-          ? 0
-          : size_t(*std::max_element(m.source_vertex.begin(), m.source_vertex.end())) + 1);
+  root.assign(m.source_vertex.empty()
+                  ? 0
+                  : size_t(*std::max_element(m.source_vertex.begin(), m.source_vertex.end())) + 1,
+              0);
   for (size_t i = 0; i < root.size(); i++) root[i] = int(i);
   auto find = [&](int x) {
     while (root[size_t(x)] != x) x = root[size_t(x)] = root[size_t(root[size_t(x)])];
@@ -38,31 +39,21 @@ morph::Model drop_glowing(const morph::Model& m) {
     const int a = find(m.source_vertex[m.indices[t * 3]]);
     for (size_t k = 1; k < 3; k++) root[size_t(find(m.source_vertex[m.indices[t * 3 + k]]))] = a;
   }
-  // A triangle glows when its skin is fullbright at its middle; a piece goes when a quarter of
-  // its triangles glow (a painted flame's pieces glow over half; a torch's stick not at all).
-  std::vector<int> count(root.size(), 0), glowing(root.size(), 0);
   std::vector<int> piece(tris);
-  for (size_t t = 0; t < tris; t++) {
-    float u = 0, v = 0;
-    for (size_t k = 0; k < 3; k++) {
-      u += m.st[size_t(m.indices[t * 3 + k]) * 2] / 3.0f;
-      v += m.st[size_t(m.indices[t * 3 + k]) * 2 + 1] / 3.0f;
-    }
-    const int x = std::clamp(int(u * float(skin.width)), 0, skin.width - 1);
-    const int y = std::clamp(int(v * float(skin.height)), 0, skin.height - 1);
-    piece[t] = find(m.source_vertex[m.indices[t * 3]]);
-    count[size_t(piece[t])]++;
-    if (skin.indices[size_t(y) * size_t(skin.width) + size_t(x)] >= kFullbrightFirst)
-      glowing[size_t(piece[t])]++;
-  }
+  for (size_t t = 0; t < tris; t++) piece[t] = find(m.source_vertex[m.indices[t * 3]]);
+  return piece;
+}
+
+// The model with only the triangles `keep` says (one flag a triangle), and only the vertices they
+// still use, in their order.
+morph::Model keep_triangles(const morph::Model& m, const std::vector<bool>& keep) {
   morph::Model out = m;
   out.indices.clear();
-  for (size_t t = 0; t < tris; t++) {
-    if (4 * glowing[size_t(piece[t])] >= count[size_t(piece[t])]) continue;
+  for (size_t t = 0; t < keep.size(); t++) {
+    if (!keep[t]) continue;
     out.indices.insert(out.indices.end(), m.indices.begin() + long(t * 3),
                        m.indices.begin() + long(t * 3 + 3));
   }
-  // Keep only the vertices a triangle still uses, in their order.
   std::vector<int64_t> remap(m.vertex_count(), -1);
   for (const uint32_t i : out.indices) remap[i] = 0;
   uint32_t next = 0;
@@ -85,6 +76,73 @@ morph::Model drop_glowing(const morph::Model& m) {
     }
   }
   return out;
+}
+
+}  // namespace
+
+morph::Model drop_glowing(const morph::Model& m) {
+  if (m.skins.empty()) return m;
+  const morph::Skin& skin = m.skins[0];
+  const size_t tris = m.indices.size() / 3;
+  std::vector<int> root;
+  const std::vector<int> piece = pieces_of(m, root);
+  // A triangle glows when its skin is fullbright at its middle; a piece goes when a quarter of
+  // its triangles glow (a painted flame's pieces glow over half; a torch's stick not at all).
+  std::vector<int> count(root.size(), 0), glowing(root.size(), 0);
+  for (size_t t = 0; t < tris; t++) {
+    float u = 0, v = 0;
+    for (size_t k = 0; k < 3; k++) {
+      u += m.st[size_t(m.indices[t * 3 + k]) * 2] / 3.0f;
+      v += m.st[size_t(m.indices[t * 3 + k]) * 2 + 1] / 3.0f;
+    }
+    const int x = std::clamp(int(u * float(skin.width)), 0, skin.width - 1);
+    const int y = std::clamp(int(v * float(skin.height)), 0, skin.height - 1);
+    count[size_t(piece[t])]++;
+    if (skin.indices[size_t(y) * size_t(skin.width) + size_t(x)] >= kFullbrightFirst)
+      glowing[size_t(piece[t])]++;
+  }
+  std::vector<bool> keep(tris);
+  for (size_t t = 0; t < tris; t++)
+    keep[t] = 4 * glowing[size_t(piece[t])] < count[size_t(piece[t])];
+  return keep_triangles(m, keep);
+}
+
+morph::Model largest_piece(const morph::Model& m) {
+  const size_t tris = m.indices.size() / 3;
+  if (tris == 0) return m;
+  std::vector<int> root;
+  const std::vector<int> piece = pieces_of(m, root);
+  std::vector<int> count(root.size(), 0);
+  for (const int p : piece) count[size_t(p)]++;
+  // The most triangles wins; a tie goes to the piece named first.
+  int best = piece[0];
+  for (const int p : piece)
+    if (count[size_t(p)] > count[size_t(best)]) best = p;
+  std::vector<bool> keep(tris);
+  for (size_t t = 0; t < tris; t++) keep[t] = piece[t] == best;
+  return keep_triangles(m, keep);
+}
+
+morph::Model without_reach(const morph::Model& m, float ahead, float above) {
+  const size_t tris = m.indices.size() / 3;
+  if (tris == 0 || m.frames.empty()) return m;
+  const morph::Frame* stand = &m.frames[0];
+  for (const morph::Frame& f : m.frames)
+    if (f.name.starts_with("stand")) {
+      stand = &f;
+      break;
+    }
+  std::vector<bool> keep(tris, true);
+  for (size_t t = 0; t < tris; t++) {
+    float x = 0, z = 0;
+    for (size_t c = 0; c < 3; c++) {
+      const size_t v = m.indices[t * 3 + c];
+      x += stand->positions[v * 3];
+      z += stand->positions[v * 3 + 2];
+    }
+    keep[t] = !(x / 3 > ahead && z / 3 > above);
+  }
+  return keep_triangles(m, keep);
 }
 
 }  // namespace ge::classic

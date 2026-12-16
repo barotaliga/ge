@@ -2,7 +2,8 @@
 // hall: a player thrown apart leaves 4 small meats flying up and his head thrown and landing,
 // spinning and coming to rest on the floor, his row his head, every piece gone within 20 s; a
 // tank's metal bounces before it rests; each monster names its set; the pieces' rows carry the gib
-// bit; god mode wears the white shell.
+// bit; god mode wears the white shell; a piece listed mid-level leaves the players drawn as
+// themselves.
 //
 // ge:summary Tests: Quake II's gibs thrown, spun, landed and gone; god mode's shell
 // ge:keywords test q2 gibs meat head skull metal bounce god-mode shell
@@ -130,6 +131,19 @@ TEST(a_player_thrown_apart_leaves_four_meats_and_his_head) {
   CHECK(ben.move.velocity[2] == 0);
   run(*a, 77 * 18);  // past 20 s: all gone
   CHECK(live(s) == 0);
+}
+
+TEST(a_piece_listed_mid_level_leaves_players_drawn_as_themselves) {
+  auto a = arena();
+  run(*a, 20);
+  sv::Q2Server& s = a->s();
+  const size_t listed = s.models.size();
+  sv::gibs_part_model(s, 2);  // a spawner's head, listed after the player's model
+  CHECK(s.models.size() == listed + 1);
+  run(*a, 2);
+  const sv::WorldEntity& ana = a->r->world.entities[1];
+  CHECK(ana.modelindex == s.player_model);
+  CHECK(s.models[size_t(ana.modelindex)] == sv::kQ2PlayerModel);
 }
 
 TEST(metal_bounces_before_it_rests) {

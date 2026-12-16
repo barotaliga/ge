@@ -319,6 +319,9 @@ const gl::LabSpec kSpec{
     {{"size", "960,540", "the frame's width and height, px"},
      {"models", "games/shooters_edge/content/models/view", "the held weapons' folder"},
      {"hand", "0", "with --game: 1 draws the game's own weapon in hand in every view"},
+     {"body", "0",
+      "with --game: 1 shows the player's own body under the eye in every view (v_body on the "
+      "game's figure's build)"},
      {"game", "",
       "a game folder of packs to draw instead of the halls (private pictures only), or fixture: "
       "the halls torch-lit with their textures enhanced"},

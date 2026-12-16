@@ -479,6 +479,13 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   const se::HudArt& art = se::pick_art(hud_art, classic_art, free_art);
   lab.metric("hud.classic_art", &art == &classic_art ? 1 : 0, "");
   cl::ViewState shown;
+  // `--body=1`: the player's own body under the eye (v_body), on the game's figure's build.
+  if (lab.arg("body") == "1") {
+    const bool q2 =
+        folder.ends_with("/" + std::string(ge::classic::content::find_profile("q2")->base_dir));
+    shown.body = true;
+    shown.body_build = cl::own_body_build(q2 ? "q2" : "q1");
+  }
   // `--locs`' places (team lines name them; `--locdraw=1` stands loc_draw's markers at them).
   ge::console::Console place_words{false};
   cl::PlaceNames places_named;
@@ -662,6 +669,15 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       cl::step_fx(l, shown, fx_state, t, 0.013, fx);
       if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
     }
+    // The level's model list grown while it ran (a model the rules listed as the player entered):
+    // the worlds read it again, as the window does (map_load.cpp), so a row names the same model
+    // on both sides.
+    for (int k = 0; k < 2; ++k)
+      if (l.server->models.size() > cl::world_listed_models(*world[k]) &&
+          !cl::remake_world_models(*device, *world[k], files, {l.server->models, {}, {}}, error,
+                                   draw_game) &&
+          !error.empty())
+        lab.note("the grown model list did not read: " + error);
     // `--point=1`: what the player points at from here as team chat's `%t` says it, in the feed.
     // `--teamsay=<line>`: the line as say_team sends it from here, its `$` macros and percent
     // codes filled from the player's state and `--locs`' places.

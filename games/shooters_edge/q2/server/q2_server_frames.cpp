@@ -413,7 +413,7 @@ void fill_rows(Q2Server& s) {
     e.health = p.health;
     e.frame = p.pose.frame;
     const bool unseen = c.spectator || s.intermission_at > 0;
-    e.modelindex = unseen ? 0 : static_cast<int>(s.models.size()) - 1;
+    e.modelindex = unseen ? 0 : s.player_model;
     e.carried_model = unseen || !p.alive ? 0 : s.carried_models[p.hand.weapon];
     if (p.gibbed && !unseen) {  // thrown apart: his head lies where his body is
       gibs_player_head(s, i, e.modelindex, e.skin);

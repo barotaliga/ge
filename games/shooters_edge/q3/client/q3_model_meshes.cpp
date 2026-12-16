@@ -165,6 +165,35 @@ std::span<ba::SceneVertex> Q3MeshList::append(const Q3MeshList& from, size_t fir
   return {vertices_.data() + start, vertices_.size() - start};
 }
 
+namespace {
+
+// The triangles of `surface` the viewer's own body leaves out (`Q3OwnCut`), folded to a point.
+template <typename Indices>
+void cut_own_body(const Q3ModelOnFrame& on, const float (&axis)[3][3],
+                  const std::vector<float>& local, const morph::Model& mesh,
+                  const morph::Surface& surface, Indices& indices) {
+  const Q3OwnCut& c = on.cut;
+  for (uint32_t t = 0; t + 2 < surface.index_count; t += 3) {
+    bool over = false;
+    float middle[3] = {0, 0, 0};
+    for (uint32_t k = 0; k < 3; ++k) {
+      const size_t v = size_t(mesh.indices[surface.first_index + t + k]);
+      float w[3];
+      for (int a = 0; a < 3; ++a) {
+        w[a] = on.place.origin[size_t(a)];
+        for (int b = 0; b < 3; ++b) w[a] += local[v * 3 + size_t(b)] * axis[b][a];
+        middle[a] += w[a] / 3;
+      }
+      over = over || w[2] > c.neck_z;
+    }
+    const float ahead = (middle[0] - c.at[0]) * c.forward[0] + (middle[1] - c.at[1]) * c.forward[1];
+    if (over || (ahead > c.ahead && middle[2] > c.over_z))
+      indices[t + 1] = indices[t + 2] = indices[t];
+  }
+}
+
+}  // namespace
+
 void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::MaterialLook& look,
                   const Q3ModelOnFrame& on) {
   if (on.model == nullptr || on.model->levels.empty()) return;
@@ -182,7 +211,8 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::Mate
   // Played on the GPU when every surface of its level is kept there: only its places are made
   // here, for what the CPU does with it (its shadow).
   const std::vector<int32_t>* played = nullptr;
-  if (!given && on.look != nullptr && level < on.look->morphs.size()) {
+  // A cut model is blended here: its triangles over the cut are left out of its own indices.
+  if (!given && !on.cut.on && on.look != nullptr && level < on.look->morphs.size()) {
     played = &on.look->morphs[level];
     if (played->size() != mesh.surfaces.size() ||
         std::find(played->begin(), played->end(), -1) != played->end()) {
@@ -263,6 +293,7 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::Mate
     for (uint32_t i = 0; i < surface.index_count; ++i) {
       open.indices[i] = mesh.indices[surface.first_index + i] - surface.first_vertex;
     }
+    if (on.cut.on) cut_own_body(on, axis, blended.positions, mesh, surface, open.indices);
   }
 }
 
@@ -345,6 +376,7 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
   const bool limp = !on.limp_positions.empty();
   size_t first = 0;  // the part's first vertex of the limp body's
   for (const Part& part : parts) {
+    if (on.headless && part.model == &figure.head) break;  // the head is the last part
     Q3ModelOnFrame model;
     if (limp) {
       const size_t n = size_t(part.model->levels[0].vertex_count()) * 3;
@@ -363,6 +395,7 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
     model.shown = on.shown;
     model.clock_from = on.clock_from;
     model.material = on.material;
+    model.cut = on.cut;
     add_q3_model_by_eye(list, grid, look, model, on);
     if (on.material >= 0) continue;
     for (const int32_t shell : {on.shell, on.more_shells[0], on.more_shells[1]}) {

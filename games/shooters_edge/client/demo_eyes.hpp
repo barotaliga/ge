@@ -46,6 +46,7 @@
 #include "shooters_edge/classic/stride_view.hpp"
 #include "shooters_edge/client/arms_kick.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/own_body.hpp"
 
 namespace shooters_edge::client {
 
@@ -89,6 +90,8 @@ struct DemoEyes {
   bool lock_pos = false;  // cam_lockpos: the third-person camera stays, turned to the player
   bool locked = false;    // `locked_at` holds where it stays
   double locked_at[3] = {0, 0, 0};  // engine metres
+  OwnBreath breathing{};            // the breathing head's state (v_breath)
+  OwnBodyCut body{};                // his own body as the last look saw it (v_body; off: not seen)
 };
 
 inline constexpr float kBehindWallGap =

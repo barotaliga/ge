@@ -616,7 +616,7 @@ struct Q2ServerOptions {
   gc::Q2Pack pack = gc::Q2Pack::base;
 };
 
-// The player's model, last in the model list.
+// The player's model, listed last when a level starts (Q2Server::player_model keeps its row).
 inline constexpr const char* kQ2PlayerModel = "players/male/tris.md2";
 
 // The time budget `sv_speedcheck` holds a player to (Q2Player::time_budget_ms).
@@ -701,8 +701,11 @@ struct Q2Server : RulesCommon {
   Q2Gib gibs[kQ2Gibs];
   int next_gib = 0;                   // the gib slot the next piece takes
   int gib_models[kSqGibModels] = {};  // each piece's model in the model list
-  int next_body = 0;                  // the body slot the next respawn fills
-  std::vector<int> item_models;       // each item row's world model in the model list (the drops')
+  // The player's model in the model list: listed last when the level starts, but a piece a
+  // spawner throws later is listed after it, so every player and body is drawn by this row.
+  int player_model = 0;
+  int next_body = 0;             // the body slot the next respawn fills
+  std::vector<int> item_models;  // each item row's world model in the model list (the drops')
   // Classic remix (`sv_wear`): the other game's things the rules wear, renamed as the players are
   // told them (profiles/remix_arsenal.hpp's `Look`), and each model's look by its index (null: its
   // own). Read as a map starts.

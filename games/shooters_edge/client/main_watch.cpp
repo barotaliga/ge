@@ -377,6 +377,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (!world || (!drawn_remote && !demo_world)) return kNextFrame;
   // Bob, roll and kick rebuilt on the recorded eye; a game joined by its prediction.
   cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
+  shown.body = camera_cvars.body;  // v_body, on the figure's build of the game played
+  shown.body_build = cl::own_body_of_game(camera_cvars, ds.module != nullptr      ? ds.module->id
+                                                        : adapter.game != nullptr ? adapter.game->id
+                                                                                  : "q1");
   cl::DemoBody body;
   if (drawn_remote && remote.predicted) {
     body.known = true;
@@ -417,6 +421,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       demo_eyes.behind > 0 || own_behind > cl::kOwnFigureUnits ||
       (own_eyes && cl::death_view_draws_own(game_cvars.session.death_cam, last_death));
   bench_demo_fx.own_alpha = demo_eyes.behind > 0 ? 1 : float(cl::own_figure_alpha(own_behind));
+  // His own body from his eyes (v_body): none while a camera behind draws the whole figure.
+  bench_demo_fx.body = bench_demo_fx.draw_own || own_behind > 0 ? cl::OwnBodyCut{} : demo_eyes.body;
   view.frame = static_cast<uint64_t>(presented);
   cl::from_above(*world,
                  watching && slm::watch_fly_view(live_map, view, w, h, playback.bar_bottom_px));

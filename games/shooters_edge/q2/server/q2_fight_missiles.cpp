@@ -264,7 +264,7 @@ void fight_rows(Q2Server& s) {
     e.absmax = e.origin + e.maxs;
     e.health = b.health;
     e.frame = b.frame;
-    e.modelindex = static_cast<int>(s.models.size()) - 1;  // the player's model, last
+    e.modelindex = s.player_model;  // a body lying there: the player's model
   }
   for (int k = 0; k < kQ2Drops; k++) {
     const Q2Drop& d = s.drops[k];
