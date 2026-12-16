@@ -703,7 +703,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
     ba::prepare_bsp(d, f.bsp, view, o);
     if (f.materials) {
-      prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness);
+      prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
+                             f.area_fog_made ? &f.area_fog.volume_view : nullptr);
     }
     // The far land shows through the sky faces where our sky does (the modern look's own sky), at
     // the skies' top stop.

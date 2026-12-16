@@ -594,11 +594,13 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
 
 void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
                             const ba::MaterialView& eye, const gr::FrameUniforms& staged,
-                            double white_share) {
+                            double white_share, const wgpu::TextureView* fog_volume) {
   if (!w.begun) begin_materials_over(w, map, eye, nullptr);
   w.begun = false;
   if (!w.made_over) return;
   MaterialsRead& r = *w.read;
+  ba::material_fog_volume(device, r.over.draw,
+                          fog_volume != nullptr ? *fog_volume : wgpu::TextureView{});
   ba::MaterialView from = eye;
   from.sight = &map;
   from.portals = r.portals;
