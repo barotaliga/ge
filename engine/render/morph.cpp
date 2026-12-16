@@ -49,9 +49,10 @@ struct GpuDraw {
   float burn[4];                  // charred, embers, etched, seed
   uint32_t skin[4];               // the model whose skin it wears
   float flat[4];                  // a shadow: the floor's height from the eye, the lean, 1
+  float cut[4];                   // a level cut: its height from the eye, 0, 0, 1
   float blood[kMorphWounds * 8];  // a wound two vec4: at, size; run, wet, seed, 0
 };
-static_assert(sizeof(GpuDraw) == 272 + kMorphWounds * 32, "match morph.wgsl's Draw");
+static_assert(sizeof(GpuDraw) == 288 + kMorphWounds * 32, "match morph.wgsl's Draw");
 
 float srgb_to_linear(uint8_t v) {
   const double c = v / 255.0;
@@ -558,6 +559,10 @@ void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float s
     g.flat[1] = d.flat_lean[0];
     g.flat[2] = d.flat_lean[1];
     g.flat[3] = 1;
+  }
+  if (d.cut) {  // a level cut, relative to this frame's eye
+    g.cut[0] = static_cast<float>(double(d.cut_y) - view.eye[1]);
+    g.cut[3] = 1;
   }
   std::memcpy(&morph.staged[morph.drawn * sizeof(GpuDraw)], &g, sizeof g);
   morph.staged_models[morph.drawn] = d.model;

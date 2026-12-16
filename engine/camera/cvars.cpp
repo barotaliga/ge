@@ -103,6 +103,43 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
             .values = r.values},
            r.field);
   }
+  if (d.body_rows) {
+    out.body_base = d.body;
+    c.bind({.name = "v_body",
+            .fallback = d.body_on ? "1" : "0",
+            .flags = kPlayer,
+            .help = "Whether you see your own body when you look down in first person. The eyes "
+                    "then sit on a neck, coming forward and down as you look down like a real "
+                    "head.",
+            .kind = con::CvarKind::boolean,
+            .values = "0: no body, the eye where the game puts it; 1: your body under you"},
+           &out.body);
+    const Row body[] = {
+        {"v_body_ahead", 0, 0, 1e3,
+         "With v_body on, how far the eyes sit ahead of the middle of the body, in world units.",
+         "0: the player model's own; 0..1000: that many units", &out.body_ahead},
+        {"v_body_neck", 0, 0, 1e3,
+         "With v_body on, how far under the eyes the neck bends, in world units. A longer neck "
+         "carries the eyes further forward when you look down.",
+         "0: the player model's own; 0..1000: that many units", &out.body_neck},
+        {"v_body_hide", 0, 0, 1e3,
+         "With v_body on, how far under the eyes the body is cut away so the head and neck never "
+         "cover the view, in world units.",
+         "0: the player model's own; 0..1000: that many units", &out.body_hide},
+    };
+    for (const Row& r : body) {
+      const std::string fallback = text(r.fallback);
+      c.bind({.name = r.name,
+              .fallback = fallback,
+              .flags = kPlayer,
+              .help = r.help,
+              .kind = con::CvarKind::number,
+              .min = r.min,
+              .max = r.max,
+              .values = r.values},
+             r.field);
+    }
+  }
   if (!d.camera.empty()) {
     // One entry a rung, each its own name (console/words.hpp).
     std::string values;
@@ -134,7 +171,11 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
       {"v_shake", "v_motion"},
       {"v_eyeheight", "v_viewheight"},
       {"v_kickpitch", "v_kickroll v_kicktime"},
-      {"v_rollangle", "v_motion"}};
+      {"v_rollangle", "v_motion"},
+      {"v_body", "v_body_ahead v_body_neck v_body_hide"},
+      {"v_body_ahead", "v_body v_body_neck"},
+      {"v_body_neck", "v_body v_body_ahead"},
+      {"v_body_hide", "v_body"}};
   for (const auto& [word, related] : kRelated)
     if (auto* cvar = c.find(word)) cvar->related = related;
 }
@@ -147,6 +188,21 @@ CameraSettings camera_settings(const CameraCvars& v) {
   s.fov_speed = v.fovspeed;
   s.fov_h = v.fov * kDeg;
   return s;
+}
+
+OwnBody own_body_of(const CameraCvars& v) { return own_body_of(v, v.body_base); }
+
+OwnBody own_body_of(const CameraCvars& v, const OwnBody& base) {
+  const double u = v.unit_m;
+  OwnBody b = base;
+  if (v.body_ahead > 0) b.eyes_ahead_m = v.body_ahead * u;
+  if (v.body_neck > 0) {
+    const double scale = b.neck_below_m > 0 ? v.body_neck * u / b.neck_below_m : 1;
+    b.neck_below_m *= scale;
+    b.neck_behind_m *= scale;
+  }
+  if (v.body_hide > 0) b.hide_below_m = v.body_hide * u;
+  return b;
 }
 
 void apply_first_person_cvars(const CameraCvars& v, const FirstPersonRow& b, FirstPersonRow& r) {
