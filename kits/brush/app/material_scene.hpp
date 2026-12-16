@@ -220,6 +220,7 @@ struct ScenePortal {
   uint32_t first = 0, count = 0;  // MaterialScene::indices, three a triangle
   uint32_t surface = 0;           // the map's number for it
   float range = 0;                // a camera's view shows from no farther (the material's)
+  uint32_t material = 0;          // MaterialScene::materials: the one that draws it
 };
 
 // A video a material plays (`videoMap`): its picture row, a frame the game hands in at a time
@@ -500,6 +501,9 @@ float fog_factor(float across, float down);
 // model standing at `place` (null: the world's).
 StageFog fog_on_frame(const SceneFog& fog, const float eye[3], const float forward[3],
                       const ScenePlace* place = nullptr);
+// `m`'s deforms at `seconds` on `record` (a portal's window moved as its stages are, so they
+// meet it depth for depth).
+void keep_deforms(const Material& m, float seconds, StageRecord* record);
 // The fog's own pass over a run of `m`: the fog's colour through kFogPicture, the material's
 // deforms kept, blended over what the stages drew.
 StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const StageFog& fog,
