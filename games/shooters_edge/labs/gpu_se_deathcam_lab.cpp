@@ -11,7 +11,8 @@
 // only, each death filmed at 30 frames a second three times, once at each `v_deathcam` (0 the
 // classic view, 1 the eyes on the head kept level, 2 turning with the head), a sheet of moments
 // with the three side by side and a GIF of each; and, measured off the frames drawn, how far the
-// eye is from the head, how far the view rolls, and the limp body's spin (engine/ragdoll's
+// eye is from the head at the end (a gibbed head's eye rides 8 units, 0.2 m, over its origin), how
+// far the view rolls, and the limp body's spin (engine/ragdoll's
 // `spin_of`) and the head's turn. Without `--game` it is the fixture halls (kits/brush): the
 // numbers alone (no models, so no body and no pictures), so the smoke run checks the deaths.
 //
@@ -103,8 +104,8 @@ struct Film {
   int mode = 0;
   std::vector<gl::Picture> frames;
   std::vector<double> t, eye_off, roll_deg, turn;  // a drawn frame each
-  double body_spin = 0;  // the limp body's fastest spin, rad/s
-  bool rode = false;     // the camera took the head
+  double body_spin = 0;                            // the limp body's fastest spin, rad/s
+  bool rode = false;                               // the camera took the head
 };
 
 struct Shot {
@@ -211,7 +212,6 @@ void die(gl::Lab& lab, const Setup& s, Shot& shot, int mode, bool count) {
                               double(me.avelocity.z) * me.avelocity.z);
       shot.rows.push_back(r);
     }
-    if (count && shot.gib && i % 6 == 0) lab.note("DBG o " + std::to_string(me.origin.x) + "," + std::to_string(me.origin.y) + "," + std::to_string(me.origin.z) + " v " + std::to_string(me.velocity.z) + " own " + std::to_string(fx.own.origin.z) + " mi " + std::to_string(fx.own.modelindex) + " emt " + std::to_string(me.movetype) + " spc " + std::to_string(l.server->sv.set.single_player_clock) + " pm " + std::to_string(int(l.server->sv.set.playermove)));
     if (!drawn || t < next_draw) continue;
     next_draw += 1.0 / 30;
     ge::render::FrameView view = cl::frame_view(l, shown, 0, t, 0);
@@ -282,15 +282,13 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
     const std::string m = id + ".deathcam" + std::to_string(f.mode);
     double near_off = -1, most_roll = 0, most_turn = 0;
     for (size_t i = 0; i < f.t.size(); i++) {
-      if (f.t[i] >= 0.6 && f.eye_off[i] >= 0) near_off = std::max(near_off, f.eye_off[i]);
+      if (i + 1 == f.t.size()) near_off = f.eye_off[i];  // the last frame: the ease done
       most_roll = std::max(most_roll, std::fabs(f.roll_deg[i]));
       most_turn = std::max(most_turn, f.turn[i]);
     }
     lab.metric(m + ".eye_off_head_m", near_off, "m", gl::Det::measured);
-    lab.metric(m + ".most_roll_deg", most_roll, "deg",
-               gl::Det::measured);
-    lab.metric(m + ".head_turn_deg", most_turn, "deg",
-               gl::Det::measured);
+    lab.metric(m + ".most_roll_deg", most_roll, "deg", gl::Det::measured);
+    lab.metric(m + ".head_turn_deg", most_turn, "deg", gl::Det::measured);
     lab.metric(m + ".body_spin_rad_s", f.body_spin, "rad/s", gl::Det::measured);
   }
   // The sheet: a row a setting, six moments after the death across.
@@ -307,11 +305,13 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
                       ge::core::num::to_fixed(at, 1) + " s");
     }
     std::vector<gl::Picture> gif;
+    gif.reserve(f.frames.size());
     for (const gl::Picture& p : f.frames) gif.push_back(gl::shrink(p, std::min(p.width, 640)));
     lab.attach(id + ".deathcam" + std::to_string(f.mode) + ".gif", gl::encode_gif_frames(gif, 3),
                gl::Det::measured);
   }
-  lab.shot({id + ".sheet", id,
+  lab.shot({id + ".sheet",
+            id,
             shot.gib ? "His own rocket at his feet on 1 health: gibbed. A row a v_deathcam (0, 1, "
                        "2), moments after his death across."
                      : "His own rocket at his feet on 30 health: killed, falling limp. A row a "
@@ -403,7 +403,9 @@ const gl::LabSpec kSpec{
     {
         {"game", "", "a game folder (<base>/<folder>); empty: the fixture halls, numbers only"},
         {"map", "e1m1", "with --game: the map"},
-        {"progs", "", "with --game: campaign: our campaign program; else the packs' own progs.dat (the fixture: ours)"},
+        {"progs", "",
+         "with --game: campaign: our campaign program; else the packs' own progs.dat (the fixture: "
+         "ours)"},
         {"pitch", "70", "degrees down he fires at the floor"},
         {"seconds", "2.5", "seconds read (and filmed) after the shot"},
         {"size", "480,300", "with --game: the film's width and height in pixels"},

@@ -537,8 +537,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   size_t world_models = 0;  // the model list's length the world was made with
   FxFrame fx;
   DeathView death_cam;  // v_deathcam (death_view.hpp)
-  FxState fx_state;  // the demo's effects as they live (world_fx.hpp)
-  DemoFx demo_fx;    // its temporary entities this level (demo_fx.hpp)
+  FxState fx_state;     // the demo's effects as they live (world_fx.hpp)
+  DemoFx demo_fx;       // its temporary entities this level (demo_fx.hpp)
   fx_state.on = fx_switches(look);
   {
     std::vector<uint8_t> store;
@@ -688,11 +688,11 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     if (!o.classic_view) demo_view_behind(s, o.behind, ground, view);
     const int death_mode = o.classic_view && o.behind <= 0 ? o.death_cam : 0;
     demo_fx.draw_own =
-        o.behind > 0 || death_view_draws_own(death_mode, DeathScene{.entity = fx.own.entity,
-                                                                    .dead = fx.own_dead,
-                                                                    .own = fx.has_own ? &fx.own
-                                                                                      : nullptr,
-                                                                    .models = fx_state.models});
+        o.behind > 0 ||
+        death_view_draws_own(death_mode, DeathScene{.entity = fx.own.entity,
+                                                    .dead = fx.own_dead,
+                                                    .own = fx.has_own ? &fx.own : nullptr,
+                                                    .models = fx_state.models});
     view.frame = static_cast<uint64_t>(k);
     ge::ui::DrawList overlay;
     overlay.begin(o.width, o.height);

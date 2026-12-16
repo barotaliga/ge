@@ -1,6 +1,6 @@
-// THE DEATH CAMERA (v_deathcam), in every game and every mode (a map played here, a joined server, a
-// demo, TV, a demo's video): when the player whose eyes the view is dies, the eye moves smoothly to
-// his HEAD and rides it (engine/camera/head_view.hpp).
+// THE DEATH CAMERA (v_deathcam), in every game and every mode (a map played here, a joined server,
+// a demo, TV, a demo's video): when the player whose eyes the view is dies, the eye moves smoothly
+// to his HEAD and rides it (engine/camera/head_view.hpp).
 //
 // - THE HEAD: his limp body's head bone (v_ragdoll, `ragdoll_head`: the eye a little out of the
 //   face); gibbed, his entity is his head (a figure that wears a model no body falls as: Quake's
@@ -18,12 +18,13 @@
 //
 // ge:summary The death camera (v_deathcam): the eye eased onto your head, level or tumbling with it
 // ge:keywords v_deathcam death-camera deathcam head gib ragdoll head-view tumble dead-view
-// ge:keywords death_view death_view_draws_own own-body
+// ge:keywords death_view death_view_draws_own own-body ragdoll_head
 // ge:skill camera shooter
 // ge:test tests/shooters_edge_death_view_test.cpp
 #pragma once
 
 #include "camera/head_view.hpp"
+#include "ragdoll/head.hpp"
 #include "render/view.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/world_models.hpp"
@@ -65,16 +66,24 @@ struct DeathScene {
   const Ragdolls* ragdolls = nullptr;
 };
 
+// v_deathcam: where `entity`'s limp body's head is (world m): an eye on its head bone, set a
+// share of the head's girth out toward the face so it looks out of it, the head's turn since death
+// and the body's centre of mass. False: no body for it.
+struct RagdollHead {
+  ge::core::Vec3 eye{0, 0, 0}, centre{0, 0, 0};
+  ge::core::Quat turn{0, 0, 0, 1};
+};
+bool ragdoll_head(const Ragdolls& r, int entity, RagdollHead& out);
+
 // Whether `own` wears a model a body falls as (a figure), not a head.
 bool wears_figure(const WorldModels& m, const Placed& own);
 
 // `v_deathcam` (`mode` 0, 1 or 2) on `view` at `t` (s): the classic view as it came, or the eye on
 // the head. Ends (and forgets the head) when he lives again or the setting is 0.
-void death_view(DeathView& d, int mode, const DeathScene& s, double t,
-                ge::render::FrameView& view);
+void death_view(DeathView& d, int mode, const DeathScene& s, double t, ge::render::FrameView& view);
 
-// Whether his own figure is drawn this frame: dead with the camera on and wearing a figure (his body,
-// for its ragdoll), never a head the camera rides.
+// Whether his own figure is drawn this frame: dead with the camera on and wearing a figure (his
+// body, for its ragdoll), never a head the camera rides.
 bool death_view_draws_own(int mode, const DeathScene& s);
 
 // The view's heading, pitch and roll (engine/camera's conventions) of a forward and an up.

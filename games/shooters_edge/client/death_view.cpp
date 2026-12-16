@@ -44,6 +44,25 @@ ge::camera::HeadAxes axes_of(const ge::render::FrameView& view) {
 
 }  // namespace
 
+bool ragdoll_head(const Ragdolls& r, int entity, RagdollHead& out) {
+  if (entity == 0) return false;
+  for (const Ragdoll& b : r.bodies) {
+    if (b.entity != entity || b.burst || b.shape == nullptr) continue;
+    const int32_t bone = ge::ragdoll::head_bone(*b.shape, b.body, {0, 1, 0});
+    if (bone < 0) return false;
+    const ge::ragdoll::HeadPose h = ge::ragdoll::head_pose(b.body, bone);
+    const ge::ragdoll::BoneFrame f = ge::ragdoll::bone_frame(b.body, bone);
+    // Out of the face: the head's own girth toward its front, so the eye is not inside it.
+    const double out_m = 1.1 * b.body.capsule[static_cast<size_t>(bone)];
+    out.eye = {h.eye.x + f.front.x * out_m, h.eye.y + f.front.y * out_m,
+               h.eye.z + f.front.z * out_m};
+    out.turn = h.turn;
+    out.centre = ge::ragdoll::centre_of(b.body);
+    return true;
+  }
+  return false;
+}
+
 bool wears_figure(const WorldModels& m, const Placed& own) {
   return own.modelindex > 0 && static_cast<size_t>(own.modelindex) < m.kinds.size() &&
          ragdoll_shape_of(m.kinds[static_cast<size_t>(own.modelindex)].path) != nullptr;
@@ -135,8 +154,7 @@ void death_view(DeathView& d, int mode, const DeathScene& s, double t,
     const Vec3 over = core::rotate(turn, {0, kHeadEyeUnits * ge::brush::kUnitM, 0});
     eye = {o.x + over.x, o.y + over.y, o.z + over.z};
   }
-  const ge::camera::HeadLook look =
-      mode >= 2 ? ge::camera::kHeadTurns : ge::camera::kHeadUpright;
+  const ge::camera::HeadLook look = mode >= 2 ? ge::camera::kHeadTurns : ge::camera::kHeadUpright;
   ge::camera::HeadViewSettings set;
   set.near = 0.05;  // m: a body's centre this near its head keeps the look
   d.last = ge::camera::step_head_view(d.head, dt, look, eye, turn, look_at, {0, 1, 0}, set);

@@ -409,14 +409,13 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   // (whether he wears one, as of the last frame's effects).
   const bool own_eyes =
       !free_look.held && demo_eyes.behind <= 0 && own_behind <= cl::kOwnFigureUnits;
-  const cl::DeathScene last_death{
-      .entity = bench_fx.has_own ? bench_fx.own.entity : 0,
-      .dead = bench_fx.own_dead,
-      .own = bench_fx.has_own ? &bench_fx.own : nullptr,
-      .models = &cl::world_models(*world)};
-  bench_demo_fx.draw_own = demo_eyes.behind > 0 || own_behind > cl::kOwnFigureUnits ||
-                           (own_eyes && cl::death_view_draws_own(game_cvars.session.death_cam,
-                                                                 last_death));
+  const cl::DeathScene last_death{.entity = bench_fx.has_own ? bench_fx.own.entity : 0,
+                                  .dead = bench_fx.own_dead,
+                                  .own = bench_fx.has_own ? &bench_fx.own : nullptr,
+                                  .models = &cl::world_models(*world)};
+  bench_demo_fx.draw_own =
+      demo_eyes.behind > 0 || own_behind > cl::kOwnFigureUnits ||
+      (own_eyes && cl::death_view_draws_own(game_cvars.session.death_cam, last_death));
   bench_demo_fx.own_alpha = demo_eyes.behind > 0 ? 1 : float(cl::own_figure_alpha(own_behind));
   view.frame = static_cast<uint64_t>(presented);
   cl::from_above(*world,

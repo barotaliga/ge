@@ -808,25 +808,6 @@ bool ragdoll_falling(const Ragdolls& r, int entity) {
                      [entity](const Ragdoll& b) { return b.entity == entity; });
 }
 
-bool ragdoll_head(const Ragdolls& r, int entity, RagdollHead& out) {
-  if (entity == 0) return false;
-  for (const Ragdoll& b : r.bodies) {
-    if (b.entity != entity || b.burst || b.shape == nullptr) continue;
-    const int32_t bone = ge::ragdoll::head_bone(*b.shape, b.body, {0, 1, 0});
-    if (bone < 0) return false;
-    const ge::ragdoll::HeadPose h = ge::ragdoll::head_pose(b.body, bone);
-    const ge::ragdoll::BoneFrame f = ge::ragdoll::bone_frame(b.body, bone);
-    // Out of the face: the head's own girth toward its front, so the eye is not inside it.
-    const double out_m = 1.1 * b.body.capsule[static_cast<size_t>(bone)];
-    out.eye = {h.eye.x + f.front.x * out_m, h.eye.y + f.front.y * out_m,
-               h.eye.z + f.front.z * out_m};
-    out.turn = h.turn;
-    out.centre = ge::ragdoll::centre_of(b.body);
-    return true;
-  }
-  return false;
-}
-
 bool ragdoll_killed_outright(const Ragdolls& r, int entity, int modelindex) {
   const auto a = r.alive.find(entity);
   return a != r.alive.end() && a->second.frame == r.frame && a->second.in.modelindex != modelindex;

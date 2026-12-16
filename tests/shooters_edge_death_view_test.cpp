@@ -34,8 +34,8 @@ std::vector<Vec3> standing_mesh(const Vec3& at) {
       const double t = i / 4.0;
       const Vec3 c{at.x + (p.x + (q.x - p.x) * t) * 0.8, at.y + (p.y + (q.y - p.y) * t) * 1.6,
                    at.z + (p.z + (q.z - p.z) * t) * 0.4};
-      for (const Vec3& o : {Vec3{0.05, 0, 0}, Vec3{-0.05, 0, 0}, Vec3{0, 0, 0.05},
-                            Vec3{0, 0, -0.05}})
+      for (const Vec3& o :
+           {Vec3{0.05, 0, 0}, Vec3{-0.05, 0, 0}, Vec3{0, 0, 0.05}, Vec3{0, 0, -0.05}})
         m.push_back({c.x + o.x, c.y + o.y, c.z + o.z});
     }
   return m;
@@ -110,6 +110,7 @@ TEST(on_the_eye_rides_the_head_level_at_1_and_turning_at_2) {
                                  (v.eye[2] - head.eye.z) * (v.eye[2] - head.eye.z));
     CHECK_MSG(off < 1e-9, "after the ease the eye is on the head");
     if (mode == 1) CHECK_MSG(std::fabs(v.roll) < 1e-6, "level: no roll");
-    if (mode == 2) CHECK_MSG(std::fabs(v.roll - classic_view().roll) > 0.05, "turned with the head");
+    if (mode == 2)
+      CHECK_MSG(std::fabs(v.roll - classic_view().roll) > 0.05, "turned with the head");
   }
 }
