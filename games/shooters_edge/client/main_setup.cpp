@@ -275,8 +275,9 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   cl::read_configs_from(console, adapter, files);  // `exec` finds a cfg in the game's packs too
   con_view.load_history();                         // the lines typed in the last run
   places.game_dir = std::filesystem::path(args.basedir) / args.game;
-  playback.places = &places;       // the demo's players' table names their places
-  recorder.places = &places.locs;  // a recording keeps the place names it is played with
+  early.bot_children.basedir = args.basedir;  // sebot reads the maps from the player's packs
+  playback.places = &places;                  // the demo's players' table names their places
+  recorder.places = &places.locs;             // a recording keeps the place names it is played with
   cl::add_place_queries(console, places, listen, place_seen, adapter, files);
   if (args.recipes) cl::add_entity_debug_commands(console, place_seen);  // entlist, enthide
   ge::render::add_speeds_cvar(console.cvars(), early.speeds);  // r_speeds: the frame's counters
@@ -319,6 +320,27 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   });
 }
 
+// Where a bot the window starts plays (client/bot_children.hpp): the server joined, or the match
+// hosted here when others can join it; none where the server seats its own (Quake III Arena's
+// bots, a campaign's companions) or the window plays alone.
+cl::BotPlace bot_place(MainEarly& early) {
+  cl::BotPlace p;
+  const sn::Remote& r = early.remote;
+  const cl::Listen& l = early.listen;
+  if (r.active) {
+    if (r.watch || r.joined == nullptr) return p;
+    p.game = r.joined->id;
+    p.server = r.server_name;
+  } else if (l.server != nullptr && l.campaign_host == nullptr && l.opt.port > 0) {
+    const cl::ClientModule* m = cl::listen_module(l);
+    if (m == nullptr || cl::listen_setting(l.opt, "deathmatch", "1") == "0") return p;
+    p.game = m->id;
+    p.server = "127.0.0.1:" + std::to_string(l.opt.port);
+  }
+  if (p.game == "q3") p.server.clear();  // its own bots, in the game
+  return p;
+}
+
 void add_client_commands(MainEarly& early) {
   auto& bench = early.bench;
   auto& bench_ask = early.bench_ask;
@@ -341,7 +363,12 @@ void add_client_commands(MainEarly& early) {
   ge::platform::add_pacing_cvars(console, pacing);
   cl::add_demo_commands(console, bench_ask, play_ask);
   sn::add_remote_commands(console, remote);
-  cl::add_lobby_commands(console, listen, [&remote](const std::string& w) {
+  cl::add_lobby_commands(console, listen, [&remote, &early](const std::string& w) {
+    std::string said;  // `addbot` and `removebot`: sebot beside the game, where it plays
+    if (cl::bot_children_word(early.bot_children, bot_place(early), w, said)) {
+      if (!said.empty()) early.console.print(said);
+      return true;
+    }
     return sn::remote_lobby(remote, w);  // a server joined takes the lobby's words
   });
   ge::console::add_talk(console, con_view, talk);

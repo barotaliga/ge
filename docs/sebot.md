@@ -118,10 +118,12 @@ the same name in the file, on the command line and on `sebot`'s console (`bot2 s
 
 ## How a game starts bots
 
-- `addbot [N]` in the game's console starts `sebot connect <this server> --count N` as a child
-  process; the process ends when the game quits. `removebot [name|all]` lets bots go and ends the
-  process when none is left. These commands, and the bot rows of the menus, are shown only when
-  the `sebot` program is beside the game.
+- `addbot [novice|average|expert|perfect] [team]` in the game's console, in a Quake or Quake II
+  deathmatch (hosted in the window or joined elsewhere), starts `sebot connect <this server>
+  --count=1 --parent=<the game's process>` as a child process: one bot a child. `removebot` ends
+  the newest. A child leaves within a second of the game's end however the game ends, and the game
+  also stops its children when it quits or switches games. These commands, and the bot rows of the
+  menus, are shown only when the `sebot` program is beside the game; without it `addbot` says so.
 - A dedicated server has no bot setting: its owner runs `sebot` beside it.
 - `secli bot ...` hands its words to `sebot`.
 
