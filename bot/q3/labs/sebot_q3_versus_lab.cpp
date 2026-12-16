@@ -7,7 +7,8 @@
 // himself. The chart is each side's frags over the match; the table every player's score at the
 // end, and the metrics each side's frags, so seeds and maps can be swept and summed.
 //
-// ge:summary Lab: sebots against Quake III Arena's own bots on our server, headless and faster than real time
+// ge:summary Lab: sebots against Quake III Arena's own bots on our server, headless
+// ge:summary and faster than real time
 // ge:keywords lab sebot q3 benchmark versus botlib addbot frags ping sebot-q3-versus
 // ge:skill bots labs
 // ge:test tests/bot_q3_squad_test.cpp
