@@ -38,6 +38,7 @@
 #include "shooters_edge/q3/defs/q3_built.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -273,24 +274,21 @@ inline void q3_add_ammo(Q3PlayerState& ps, int32_t weapon, int32_t count) {
 // its taker dies; 0: not given back this way, a flag); what a client can tell from the pickup
 // alone.
 inline int32_t q3_return_seconds(const Q3Item& item, const Q3Pickup& how) {
-  switch (item.kind) {
-    case kQ3ItemWeapon:
-      return how.game_type == kQ3GameTeam ? how.weapon_team_return : how.weapon_return;
-    case kQ3ItemAmmo:
-      return kQ3ReturnAmmo;
-    case kQ3ItemArmor:
-      return kQ3ReturnArmour;
-    case kQ3ItemHealth:
-      return item.quantity == 100 ? kQ3ReturnMegaHealth : kQ3ReturnHealth;
-    case kQ3ItemPowerup:
-      return kQ3ReturnPower;
-    case kQ3ItemHoldable:
-      return kQ3ReturnHoldable;
-    case kQ3ItemPersistantPowerup:
-      return kQ3ReturnNever;
-    default:
-      return 0;
-  }
+  // By kind, in Q3ItemKind's order: none, weapon (the rules' own), ammo, armour, health (the
+  // mega's the same), powerup, holdable, persistent, flag.
+  static constexpr std::array<int32_t, 9> kBack = {0,
+                                                   0,
+                                                   kQ3ReturnAmmo,
+                                                   kQ3ReturnArmour,
+                                                   kQ3ReturnHealth,
+                                                   kQ3ReturnPower,
+                                                   kQ3ReturnHoldable,
+                                                   kQ3ReturnNever,
+                                                   0};
+  if (item.kind == kQ3ItemWeapon)
+    return how.game_type == kQ3GameTeam ? how.weapon_team_return : how.weapon_return;
+  const auto at = size_t(item.kind);
+  return at < kBack.size() ? kBack[at] : 0;
 }
 
 // The player picks the item of row `item_index` up (after `q3_can_grab`): the state and `health`
