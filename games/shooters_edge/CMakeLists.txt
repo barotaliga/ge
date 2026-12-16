@@ -129,7 +129,8 @@ set(se_netclient_q1 q1/net/qw_client q1/net/qw_client_downloads q1/net/qw_client
     q1/net/qw_native_ents q1/net/qw_svc q1/net/qw_wire q1/net/qw_client_record)
 set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs q3/server/q3_bits q3/server/q3_channel
     q3/server/q3_client_message q3/server/q3_oob q3/server/q3_server_message q3/server/q3_adaptive
-    q3/server/q3_delta)
+    q3/server/q3_delta q3/net/q3_predict q3/net/q3_predict_solids q3/server/q3_space
+    q3/server/q3_brush_collide)
 set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum_table q2/net/q2_net
     q2/net/q2_net_ext q2/net/q2_proto_in q2/net/q2_predict q2/net/q2_native_ents q2/net/q2_fetch
     q2/client/q2_demo_dm2 q2/client/q2_demo_dm2_frames q2/client/q2_demo_dm2_temp
@@ -255,9 +256,13 @@ set(SHOOTERS_EDGE_BOT_TABLES)
 foreach(name arsenals gap_tricks item_routes rocket_tricks talk)
   list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/bots/${name}.cpp)
 endforeach()
-# Quake II's arsenal is a table too: the standalone bots read it on Quake II's servers.
+# Quake II's and Quake III Arena's arsenals are tables too: the standalone bots read them on those
+# games' servers.
 if(q2 IN_LIST se_module_ids)
   list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/q2/bots/q2_arsenal.cpp)
+endif()
+if(q3 IN_LIST se_module_ids)
+  list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/q3/bots/q3_arsenal.cpp)
 endif()
 add_library(shooters_edge_bot_tables STATIC ${SHOOTERS_EDGE_BOT_TABLES})
 target_link_libraries(shooters_edge_bot_tables PUBLIC ge_shooterbots ge_classic)

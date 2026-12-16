@@ -48,6 +48,16 @@ if(TARGET shooters_edge_q2_netclient)
   list(APPEND SEBOT_GAMES q2)
 endif()
 
+# `bot_q3`: Quake III Arena's (q3/squad_q3.hpp): the Quake III Arena network client and its mirror
+# (q3/mirror.hpp), its nav walked by the game's own ground and air. The game's own bots stay in the
+# game: this is the shared bots joining its servers.
+if(TARGET shooters_edge_q3_netclient)
+  add_library(bot_q3 STATIC q3/mirror.cpp q3/squad_q3.cpp)
+  target_link_libraries(bot_q3 PUBLIC bot_squad shooters_edge_q3_netclient)
+  set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q3)
+  list(APPEND SEBOT_GAMES q3)
+endif()
+
 # `bot_q1_match`: the recorded team game over our own server that the labs and tests play
 # (q1/match.hpp): a server and the game's client beside the squad, so never part of `sebot`.
 if(TARGET bot_q1)
