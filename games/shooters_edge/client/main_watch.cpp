@@ -486,12 +486,17 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                             : &view_settings;
   cl::demo_fx_step(ds, bench_demo_fx, bench_map.get(), view, bench_fx_state, fx_t, fx_dt, bench_fx);
   {  // v_deathcam: dead, the eyes on his head (death_view.hpp)
-    const cl::DeathScene death{.entity = bench_fx.has_own ? bench_fx.own.entity : 0,
+    const int entity = bench_fx.has_own ? bench_fx.own.entity : 0;
+    const cl::DeathScene death{.entity = entity,
                                .dead = bench_fx.own_dead,
                                .own = bench_fx.has_own ? &bench_fx.own : nullptr,
                                .models = bench_fx_state.models,
-                               .ragdolls = &bench_fx_state.models->ragdolls};
-    cl::death_view(death_cam, own_eyes ? game_cvars.session.death_cam : 0, death, fx_t, view);
+                               .ragdolls = &bench_fx_state.models->ragdolls,
+                               .things = cl::death_view_drawn(death_cam)};
+    const int mode = own_eyes ? game_cvars.session.death_cam : 0;
+    bench_fx.own_body = cl::death_view_wants_body(mode, bench_fx.own_dead);
+    bench_fx.own_head = &death_cam.drawn;
+    cl::death_view(death_cam, mode, death, fx_t, view);
   }
   bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
   // See-through liquids on a joined server where its `watervis` allows; a demo always may.

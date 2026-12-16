@@ -297,7 +297,10 @@ played here, a joined server, a demo, TV and `-demovideo`. Dead, his own figure 
 falls limp (`v_ragdoll`), and the eye rides its head bone, a little out of the face, looking at
 the body's centre of mass; gibbed, it rides his head entity 8 units over its origin, turned by its
 angles where the server turns it, else tumbling by how fast it flies, looking back at where he
-died. The `se-deathcam` lab films his own death by rocket at each setting.
+died. Quake III Arena's drawer answers for its own figures (`WorldThings::head_of`): his limp
+body's head bone, or the skull of his burst; a body torn apart (`r_gore`) gives the piece that
+carries the head. The `se-deathcam` lab films his own death by rocket at each setting on our rules
+(and the pack's), `se-q3-deaths --deathcam=1` Quake III Arena's.
 
 ## Modifiers
 

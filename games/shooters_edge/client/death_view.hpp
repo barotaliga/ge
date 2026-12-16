@@ -28,6 +28,7 @@
 #include "render/view.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/world_things.hpp"
 
 namespace shooters_edge::client {
 
@@ -42,11 +43,14 @@ struct DeathView {
   ge::core::Quat born{0, 0, 0, 1};  // the head entity's turn when the camera took it
   ge::core::Vec3 died{0, 0, 0};     // the eye when the camera first took a head, world m
   ge::camera::HeadAxes last;        // the last view it gave
+  // Where a game that draws its own figures last drew his head (FxFrame::own_head points here).
+  ThingsHead drawn;
   // A head its server does not turn (a player's body is moved by the player move, which spins
   // nothing): its own tumble, from how fast it flies.
   ge::core::Vec3 head_at{0, 0, 0};    // where it was last frame, world m
   ge::core::Vec3 spin{0, 0, 0};       // rad/s about each world axis
   ge::core::Quat tumble{0, 0, 0, 1};  // turned since the camera took it
+  bool turned = false;  // its own angles have turned since: they are its turn from then on
 };
 
 // The flying head's own tumble: `kHeadSpinPerMs` rad/s for each m/s it flies, at most
@@ -64,6 +68,9 @@ struct DeathScene {
   const Placed* own = nullptr;
   const WorldModels* models = nullptr;
   const Ragdolls* ragdolls = nullptr;
+  // A game that draws its own figures (Quake III Arena's): where it last drew his head
+  // (`DeathView::drawn`, through FxFrame::own_head); null: none.
+  const ThingsHead* things = nullptr;
 };
 
 // v_deathcam: where `entity`'s limp body's head is (world m): an eye on its head bone, set a
@@ -85,6 +92,11 @@ void death_view(DeathView& d, int mode, const DeathScene& s, double t, ge::rende
 // Whether his own figure is drawn this frame: dead with the camera on and wearing a figure (his
 // body, for its ragdoll), never a head the camera rides.
 bool death_view_draws_own(int mode, const DeathScene& s);
+inline bool death_view_wants_body(int mode, bool dead) { return mode != 0 && dead; }
+// The drawer's last answer for his head, when it has one.
+inline const ThingsHead* death_view_drawn(const DeathView& d) {
+  return d.drawn.body || d.drawn.piece ? &d.drawn : nullptr;
+}
 
 // The view's heading, pitch and roll (engine/camera's conventions) of a forward and an up.
 void angles_of_axes(const ge::core::Vec3& forward, const ge::core::Vec3& up, double& heading,
