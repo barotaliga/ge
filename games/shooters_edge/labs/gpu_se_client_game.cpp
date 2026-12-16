@@ -669,6 +669,15 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       cl::step_fx(l, shown, fx_state, t, 0.013, fx);
       if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
     }
+    // The level's model list grown while it ran (a model the rules listed as the player entered):
+    // the worlds read it again, as the window does (map_load.cpp), so a row names the same model
+    // on both sides.
+    for (int k = 0; k < 2; ++k)
+      if (l.server->models.size() > cl::world_listed_models(*world[k]) &&
+          !cl::remake_world_models(*device, *world[k], files, {l.server->models, {}, {}}, error,
+                                   draw_game) &&
+          !error.empty())
+        lab.note("the grown model list did not read: " + error);
     // `--point=1`: what the player points at from here as team chat's `%t` says it, in the feed.
     // `--teamsay=<line>`: the line as say_team sends it from here, its `$` macros and percent
     // codes filled from the player's state and `--locs`' places.
