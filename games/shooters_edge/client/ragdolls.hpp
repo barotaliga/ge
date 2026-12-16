@@ -4,8 +4,9 @@
 // blast's push from where it went off), and falls in the map's world under the game's gravity.
 //
 // - WHO FALLS: a model of the table (`ragdoll_shape_of`: each figure's shape by its file) whose
-//   frame turns to one of the first two frames of a death run (app/figure_frames.hpp's kinds). A
-//   figure first seen further into its death, or past the bodies a model keeps
+//   frame reaches the step of its death run v_ragdoll_start names (`limp_step`: the run's start
+//   played first; app/figure_frames.hpp's kinds) or one of the two after it. A figure first seen
+//   further into its death, or past the bodies a model keeps
 //   (`kRagdollBodies`), dies as the game animates it. A body is dropped when its entity is gone,
 //   wears another model (gibbed) or leaves its death frames (a player respawned).
 // - THE BLOWS (`LimpBlow`): every round that drew blood and every explosion of the last second,
@@ -94,6 +95,11 @@ const ge::ragdoll::Shape* ragdoll_shape_of(std::string_view path);
 // For each frame (by its name), its place in a run of death frames: 1 the first, 2 the second...;
 // 0 not a death frame.
 std::vector<uint8_t> death_steps(std::span<const std::string> names);
+// For each frame, the length of the run of death frames it is in; 0 not a death frame.
+std::vector<uint8_t> death_lengths(std::span<const std::string> names);
+// The step of a death run of `length` frames a body goes limp at under v_ragdoll_start `share`
+// (0: its first frame; 1: its last): the animation's start played first, then the fall.
+uint8_t limp_step(double share, uint8_t length);
 
 inline constexpr uint32_t kRagdollBodies = 8;  // falling at once, a model
 inline constexpr uint32_t kRagdollFrames = 2 * kRagdollBodies;
@@ -104,6 +110,9 @@ struct RagdollIn {
   uint32_t model = 0;  // the morph model drawn (a skin of the kind)
   uint32_t spare = 0;  // that model's first spare frame
   uint8_t step = 0;    // the death step of the frame it is going to (death_steps)
+  // The step it goes limp at (limp_step: v_ragdoll_start); before it the death animation plays.
+  // A body first seen more than two steps past it dies as the game animates it.
+  uint8_t start = 1;
   const ge::ragdoll::Shape* shape = nullptr;
   // The CPU copy of the morph model's frames (what shadows and wounds read): its spare frame is
   // written with the GPU's.
@@ -147,6 +156,9 @@ struct RagdollWorld {
   // r_gore under v_ragdoll_gibs: a body that bursts is torn from its own model where the blow
   // struck (ragdoll_gore.hpp) rather than thrown as the game's pieces.
   bool gore = false;
+  // v_ragdoll_start: how far into its death animation a body plays before it goes limp, a share
+  // of the run (limp_step).
+  double start_share = 0;
 };
 
 // r_gore: a figure of a kind that falls as it was last drawn alive (its pose and look), for the

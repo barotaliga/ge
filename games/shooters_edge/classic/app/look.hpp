@@ -150,6 +150,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // v_ragdoll_gibs: a limp body (v_ragdoll) shot or blasted again bursts into pieces once the blows
   // after its death have done a body's worth of damage (app/corpse_burst.hpp); off, it only moves.
   bool ragdoll_gibs = true;
+  // v_ragdoll_start: how far into its death animation a body plays before it goes limp (v_ragdoll),
+  // a share of the animation: 0 limp at once, 1 the whole animation first.
+  double ragdoll_start = 0.35;
   // r_gore: under v_ragdoll_gibs a body that bursts is torn from its own model where it was struck
   // (a limb, the head, half a torso, the lightning gun's beam slicing it), each cut opened onto
   // flesh and bone, instead of thrown as the game's pieces.

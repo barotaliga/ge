@@ -118,7 +118,9 @@ per joint (anatomy for figures, the animation's reach for the rest) are the next
    `pose_skin` until the game takes the body away.
 
 The classic look keeps the original death animations: a game's ragdoll setting is off at
-`r_quality 0`.
+`r_quality 0`. With it on, `v_ragdoll_start` (a share of the death animation, a third by default)
+plays the start of the death as the game drew it, the stagger and the first of the fall, and the
+body goes limp from that pose.
 
 ## Labs
 

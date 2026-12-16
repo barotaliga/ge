@@ -627,7 +627,7 @@ void quake_weapon_frame(A& q) {
   q.set_f(me, f_attack_finished, q.time() + weapon_delay(q, w));
   q.set_f(me, f_show_hostile, q.time() + 1);
   q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
-  quake_fire_frames(q, w);
+  quake_fire_frames(q, w, true);
   quake_quad_heard(q);
   if (w == kWBlade) {
     weapon_sound(q, me, w, 11);
@@ -702,6 +702,30 @@ void quake_weapon_frame(A& q) {
 
 }  // namespace
 
+namespace {
+
+// Which of the figure's firing runs a row's way of firing plays (`quake_fire_frames` reads the
+// weapon it is given): the blade swings, the spikers alternate, the launchers kick, the arc gun
+// flickers; pellets, and any way not named here, the shotgun's.
+struct BodyRun {
+  std::string_view fire;
+  float as;
+};
+constexpr BodyRun kBodyRuns[] = {{"melee", kWBlade},
+                                 {"spike", kWSpiker},
+                                 {"grenade", kWGrenades},
+                                 {"rocket", kWRockets},
+                                 {"beam", kWArc}};
+
+float body_weapon_of(A& q, int32_t fire) {
+  const std::string_view way = q.text(fire);
+  for (const BodyRun& r : kBodyRuns)
+    if (r.fire == way) return r.as;
+  return kWScatter;
+}
+
+}  // namespace
+
 // Fires the held weapon when attack is down and it is ready: its row says how.
 void weapon_frame(A& q) {
   const int32_t me = q.self();
@@ -726,6 +750,7 @@ void weapon_frame(A& q) {
   q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
   weapon_sound(q, me, w, 11);
   const int32_t fire = weapon_word(q, w, 0);
+  quake_fire_frames(q, body_weapon_of(q, fire), false);  // the body's shot, by the way it fires
   if (q.is(fire, "melee")) {
     fire_blade(q, w);
   } else if (q.is(fire, "pellets")) {
