@@ -442,11 +442,7 @@ void quake_user_info(Remote& r) {
 ClientConfig quake_config(const JoinConfig& join) {
   ClientConfig c;
   static_cast<JoinConfig&>(c) = join;
-  if (!join.vweps) c.ask[ExtFamily::z] &= ~kZVwep;  // neither the list nor the index sent
-  if (!join.weapon_state) c.ask[ExtFamily::mvd] &= ~kMvdWeaponPred;
-  // The high-lag teleport is not asked for when the moves in flight stay as made, nor when the
-  // client foresees the teleport and makes them the new way itself.
-  if (!join.lag_turn || join.predict_teleport) c.ask[ExtFamily::mvd] &= ~kMvdTeleport;
+  ask_by_switches(c);
   return c;
 }
 

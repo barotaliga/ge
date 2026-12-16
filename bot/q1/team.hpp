@@ -133,9 +133,10 @@ struct BotSeat {
   bool set_up = false;                   // the fighter is on the map
   bool reset = false;                    // set up again on the next tick (a setting changed)
   bool said_ready = false;
-  int spawncount = -1;  // the map the fighter was set up on
-  size_t heard = 0;     // its client's prints read so far
-  size_t printed = 0;   // its client's prints already in the team's log
+  int spawncount = -1;                         // the map the fighter was set up on
+  size_t heard = 0;                            // its client's prints read so far
+  double answered_at[3] = {-1e9, -1e9, -1e9};  // each chat query last answered (chat_queries.hpp)
+  size_t printed = 0;                          // its client's prints already in the team's log
   int64_t commands = 0;
   int last_health = 0;  // its health at the last tick (a fall to 0 is a death, logged)
   int64_t deaths = 0;

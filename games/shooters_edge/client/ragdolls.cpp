@@ -389,27 +389,43 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   return b;
 }
 
+}  // namespace
+
+size_t ragdoll_own_points(const Ragdoll& b, std::array<int32_t, rg::kMaxPoints>& own) {
+  size_t n = 0;
+  for (int32_t i = 0; i < b.body.points; i++)
+    if (b.own_points == 0 || (b.own_points >> i & 1u) != 0) own[n++] = i;
+  return n;
+}
+
+namespace {
+
 // After a step: a body that has touched ground soaks up its fall and comes to rest (the constants
 // above).
 void settle(Ragdoll& b) {
   rg::Body& body = b.body;
   const double dt = body.s.dt_s;
-  const auto n = body.points;
-  if (n <= 0) return;
+  if (body.points <= 0) return;
+  std::array<int32_t, rg::kMaxPoints> own{};
+  const auto n = int32_t(ragdoll_own_points(b, own));
   bool down = false;
   double ground = 0, top = 0;
-  for (int32_t i = 0; i < n; i++) {
-    const auto k = size_t(i);
-    top = i == 0 ? body.at[k].y : std::max(top, body.at[k].y);
+  for (int32_t j = 0; j < n; j++) {
+    const auto k = size_t(own[size_t(j)]);
+    top = j == 0 ? body.at[k].y : std::max(top, body.at[k].y);
     if (body.touch_n[k].y < kGroundUp) continue;
     ground = down ? std::min(ground, body.touch_at[k].y) : body.touch_at[k].y;
     down = true;
   }
-  const bool lying = down && top - ground < kLyingHigh * body.height;
+  // A piece lies once it touches the ground: it is too small a part of the body's height to stand.
+  const bool lying = down && (b.gore || top - ground < kLyingHigh * body.height);
   if (!lying && b.ground_s == 0) return;  // still standing or falling: the body has not landed
   b.ground_s += dt;
   Vec3 mean{0, 0, 0};
-  for (int32_t i = 0; i < n; i++) mean = add(mean, sub(body.at[size_t(i)], body.last[size_t(i)]));
+  for (int32_t j = 0; j < n; j++) {
+    const auto k = size_t(own[size_t(j)]);
+    mean = add(mean, sub(body.at[k], body.last[k]));
+  }
   mean = mul(mean, 1.0 / n);
   // The whole body's slide along the ground loses kGripG of gravity's speed a second while it lies.
   Vec3 slide = mean;
@@ -421,8 +437,8 @@ void settle(Ragdoll& b) {
     slide = Vec3{kept.x, mean.y, kept.z};
   }
   double fastest = 0;
-  for (int32_t i = 0; i < n; i++) {
-    const auto k = size_t(i);
+  for (int32_t j = 0; j < n; j++) {
+    const auto k = size_t(own[size_t(j)]);
     const Vec3 v = add(slide, sub(sub(body.at[k], body.last[k]), mean));
     body.last[k] = sub(body.at[k], v);
     fastest = std::max(fastest, length(v) / dt);
@@ -430,7 +446,7 @@ void settle(Ragdoll& b) {
   b.rest_s = fastest < kRestSpeed ? b.rest_s + dt : 0;
   if (b.rest_s >= kRestS || b.ground_s >= kRestLatestS) {
     body.asleep = true;
-    for (int32_t i = 0; i < n; i++) body.last[size_t(i)] = body.at[size_t(i)];
+    for (int32_t i = 0; i < body.points; i++) body.last[size_t(i)] = body.at[size_t(i)];
   }
 }
 
@@ -932,7 +948,20 @@ void ragdoll_normals(std::span<const Vec3> verts, std::span<const uint32_t> tris
   normals_of(verts, tris, sign, normals);
 }
 
-void step_gore_points(Ragdolls& r, const RagdollWorld& world, double t) {
+void step_gore_points(Ragdolls& r, const RagdollWorld& world, double t, size_t most) {
+  const auto points_piece = [](const Ragdoll& b) { return b.gore && b.mesh == nullptr; };
+  const auto pieces = size_t(std::count_if(r.bodies.begin(), r.bodies.end(), points_piece));
+  if (pieces > most) {
+    // The oldest go first: the pieces are numbered as they are torn.
+    std::vector<uint64_t> numbers;
+    for (const Ragdoll& b : r.bodies)
+      if (points_piece(b)) numbers.push_back(b.piece);
+    std::nth_element(numbers.begin(), numbers.begin() + std::ptrdiff_t(pieces - most),
+                     numbers.end());
+    const uint64_t keep_from = numbers[pieces - most];
+    for (size_t i = r.bodies.size(); i-- > 0;)
+      if (points_piece(r.bodies[i]) && r.bodies[i].piece < keep_from) drop(r, i);
+  }
   for (Ragdoll& b : r.bodies) {
     if (!b.gore || b.mesh != nullptr || b.gore_ran == r.frame) continue;
     b.gore_ran = r.frame;

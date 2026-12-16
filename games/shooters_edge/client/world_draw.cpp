@@ -1024,6 +1024,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (f.has_map) {
       const bool engine_sky = !(f.materials && materials_own_sky(*f.materials) && !f.own_sky);
       encode_tele_view(f.tele, f.bsp, f.pipelines, f.rec, e, engine_sky ? &f.skypass : nullptr);
+      // The figures and items at the other side, into the view (the window shows them too).
+      gr::FrameTargets through;
+      if (const gr::FrameGroup* tf = tele_view_model_targets(f.tele, &through)) {
+        encode_models(f.models, f.pipelines, f.rec, e, through, *tf);
+        encode_model_sprites(f.models, f.pipelines, f.rec, e, through, *tf);
+      }
     }
     // The world without its see-through faces: they are blended in after the models and the
     // flames (encode_extras), which would otherwise be drawn over them from behind.
