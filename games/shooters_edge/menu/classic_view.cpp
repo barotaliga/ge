@@ -25,7 +25,6 @@ constexpr int kScreenW = 320, kScreenH = 200;
 constexpr float kRowTop = 32;
 constexpr float kLabelEnd = ClassicColumns{}.label_end;
 constexpr size_t kLabelChars = 22;
-constexpr size_t kSlotChars = 39;  // a save slot's comment line, the whole width from x 16
 
 // A row's columns: the game's own where it sets a row apart (`ClassicPages::columns`), else the
 // menu's.
@@ -102,9 +101,7 @@ std::string value_of(const ui::Item& it) {
 }  // namespace
 
 int help_pages(const ClassicArt& art) {
-  int n = 0;
-  while (art.find("help" + std::to_string(n)) != nullptr) n++;
-  return n;
+  return art.pages != nullptr && art.pages->help_pages != nullptr ? art.pages->help_pages(art) : 0;
 }
 
 ClassicLayout classic_screen(int width, int height, float tall, float want, float share) {
@@ -198,10 +195,9 @@ std::vector<std::string> classic_problems(const ui::Menu& menu, const ClassicLay
         r.bottom() > screen.bottom())
       out.push_back("page '" + page.id + "', row '" + it.id + "' is off the screen");
     if (layout.strip) continue;
-    const bool slot = (page.id == "load" || page.id == "save") && it.kind != ui::ItemKind::back;
     const ClassicColumns cols = columns_of(layout.pages, page, it);
     const size_t cap = it.kind == ui::ItemKind::label ? 40
-                       : slot                         ? kSlotChars
+                       : cols.line_x > 0              ? cols.line_chars
                                                       : label_chars(layout, cols.label_end);
     size_t widest = 0;  // a label of several lines (the quit joke): its widest
     for (size_t at = 0; at <= it.text.size();) {
@@ -271,7 +267,6 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
           ui::hex(0x000000, 0.6f));
   const ui::Page& page = menu.top();
   classic_title(pen, {.page = page.id, .words = page.title});
-  const bool slots = page.id == "load" || page.id == "save";  // the save slots' wide lines
   const auto local_y = [&](const ui::Rect& r) { return (r.y - l.y) / l.scale; };
 
   const ClassicQuestion* question = question_of(art.pages, page);
@@ -315,15 +310,16 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
       continue;
     }
     std::string label = sentence(it.text);
-    if (slots && it.kind != ui::ItemKind::back) {  // a slot's whole comment line, then its cursor
-      label = it.text;                             // the comment as the save wrote it
-      if (label.size() > kSlotChars) label.resize(kSlotChars);
-      pen.text(label, 16, y, false, alpha);
+    const ClassicColumns cols = columns_of(art.pages, page, it);
+    if (cols.line_x > 0) {  // a whole line as its text stands (a save's comment), then its cursor
+      label = it.text;
+      if (label.size() > cols.line_chars) label.resize(cols.line_chars);
+      pen.text(label, cols.line_x, y, false, alpha);
       if (static_cast<int>(i) == page.focus)
-        pen.glyph(static_cast<uint8_t>(12 + (static_cast<int>(std::floor(t * 4)) & 1)), 8, y);
+        pen.glyph(static_cast<uint8_t>(12 + (static_cast<int>(std::floor(t * 4)) & 1)),
+                  cols.cursor_x, y);
       continue;
     }
-    const ClassicColumns cols = columns_of(art.pages, page, it);
     if (const size_t most = label_chars(l, cols.label_end); label.size() > most) label.resize(most);
     if (page.id == "quit" || page.id == "newgame") {
       // The answers centred in the box, the cursor before the focused one.

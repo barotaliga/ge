@@ -123,11 +123,18 @@ void draw_strip(const ClassicPen& pen, const ui::Page& page, const Strip& s, dou
   }
 }
 
+// The help pictures the pack holds, `help0` up.
+int q1_help_pages(const ClassicArt& art) {
+  int n = 0;
+  while (art.find("help" + std::to_string(n)) != nullptr) n++;
+  return n;
+}
+
 bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const ClassicPageFrame& f,
           std::vector<ui::Rect>* hits) {
   const ui::Page& page = menu.top();
   if (page.id == "help") {
-    const int helps = help_pages(art);
+    const int helps = q1_help_pages(art);
     if (helps <= 0) return false;
     const ClassicLayout l = classic_screen(art, f.width, f.height);
     darken(dl);
@@ -257,9 +264,12 @@ float label_left(const ClassicArt& art, std::string_view page) {
 }
 
 // The host page's choices stand in columns of their own, so an episode's or a level's long name
-// fits (20 glyphs from x 160); every other row in the menu's.
+// fits (20 glyphs from x 160); a save slot is its comment's whole line from x 16 (39 glyphs), the
+// cursor at x 8; every other row in the menu's.
 ClassicColumns columns(std::string_view page, const ui::Item& it) {
   if (page == "host" && it.kind == ui::ItemKind::choice) return {136, 144, 160, 20};
+  if ((page == "load" || page == "save") && it.kind != ui::ItemKind::back)
+    return {.cursor_x = 8, .line_x = 16, .line_chars = 39};
   return {};
 }
 
@@ -306,7 +316,8 @@ const ClassicPages& q1_classic_pages() {
                                   .board = &q1_board(),
                                   .columns = columns,
                                   .question = &kQuitBox,
-                                  .setup_still = setup_still};
+                                  .setup_still = setup_still,
+                                  .help_pages = q1_help_pages};
   return pages;
 }
 
