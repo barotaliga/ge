@@ -408,3 +408,35 @@ TEST(a_teleporter_panel_carries_the_eye_to_its_arrival) {
 }
 
 }  // namespace
+
+TEST(the_arrivals_plane_is_the_views_near_plane) {
+  // A plain reversed-depth matrix looking down -z: x, y as they are, depth = 0.1 near, w = -z.
+  float view_proj[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1f, 0};
+  float inverse[16] = {};
+  // The plane z = -5 in the world (the eye at 0 0 2): kept where it lies farther than that.
+  const float plane[4] = {0, 0, -1, -5};
+  const float eye[3] = {0, 0, 2};
+  ba::tele_oblique(plane, eye, view_proj, inverse);
+  const auto clip = [&](float x, float y, float z, float out[4]) {
+    const float p[4] = {x - eye[0], y - eye[1], z - eye[2], 1};
+    for (int r = 0; r < 4; ++r) {
+      out[r] = 0;
+      for (int c = 0; c < 4; ++c) out[r] += view_proj[c * 4 + r] * p[c];
+    }
+  };
+  float c[4];
+  clip(0, 0, -3, c);  // before the plane: past the near side, clipped
+  CHECK(c[2] > c[3]);
+  clip(0.5f, 0, -8, c);  // past it: kept, nearer points deeper
+  CHECK(c[2] <= c[3] && c[2] >= 0);
+  const float near_depth = c[2] / c[3];
+  clip(0.5f, 0, -12, c);
+  CHECK(c[2] / c[3] < near_depth);
+  // The inverse undoes it.
+  for (int i = 0; i < 4; ++i)
+    for (int j = 0; j < 4; ++j) {
+      float s = 0;
+      for (int k = 0; k < 4; ++k) s += inverse[k * 4 + i] * view_proj[j * 4 + k];
+      CHECK(std::abs(s - (i == j ? 1.0f : 0.0f)) < 1e-4f);
+    }
+}
