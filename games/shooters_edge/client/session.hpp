@@ -33,6 +33,7 @@
 // ge:keywords session cl_beginmapcmd cl_changemapcmd cl_disconnectcmd auto-record map-change
 // ge:keywords timescale cl_autopause cl_maxfps cl_warn_on_fps_rounding fps-rounding cl_running
 // ge:keywords cl_paused sv_running sv_paused cam_chase cam_chase_angle cam_dist third-person m_grab
+// ge:keywords v_deathcam death-camera
 // ge:keywords net_clientport session_step takes_mouse
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q2_session_test.cpp
@@ -68,6 +69,7 @@ struct Session {
   bool autopause = true;       // cl_autopause: a game played alone waits under the menu
   bool third_person = false;   // cam_chase (a cheat)
   double third_angle = 0;      // cam_chase_angle, degrees round the player
+  int death_cam = 0;           // v_deathcam: 0 the classic death view, 1 on the head, 2 turning
   double third_range = 100;    // cam_dist, units behind him (Quake II 60), when `dist` is none
   const ge::console::Cvar* dist = nullptr;  // cam_dist, where the window registered it
   const ge::console::Cvar* up = nullptr;    // cam_up, the same

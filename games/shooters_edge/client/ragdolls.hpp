@@ -27,7 +27,7 @@
 // ge:summary Shooter's Edge's limp bodies at death (v_ragdoll): who falls, the blows, the drawing
 // ge:keywords ragdoll ragdolls v_ragdoll limp-body corpse death blow knockback spare-frames
 // ge:keywords ragdoll_shape_of death_steps ragdoll_pose limp-blow ragdoll_points limp-points q3
-// ge:keywords v_ragdoll_gibs ragdoll-burst corpse-burst burst_damage
+// ge:keywords v_ragdoll_gibs ragdoll-burst corpse-burst burst_damage ragdoll_head v_deathcam
 // ge:skill shooter morph
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #pragma once
@@ -41,6 +41,7 @@
 
 #include "gpu/device.hpp"
 #include "ragdoll/body.hpp"
+#include "ragdoll/head.hpp"
 #include "ragdoll/shapes.hpp"
 #include "ragdoll/skin.hpp"
 #include "render/morph.hpp"
@@ -264,6 +265,14 @@ void begin_ragdolls(Ragdolls& r, double t);
 // burst of kCorpseBurstDamage straight up.
 void burst_ragdolls_now(Ragdolls& r, const RagdollWorld& world, double t);
 bool ragdoll_falling(const Ragdolls& r, int entity);
+// v_deathcam: where `entity`'s limp body's head is (world m): an eye on its head bone, set a
+// share of the head's girth out toward the face so it looks out of it, the head's turn since death
+// and the body's centre of mass. False: no body for it.
+struct RagdollHead {
+  ge::core::Vec3 eye{0, 0, 0}, centre{0, 0, 0};
+  ge::core::Quat turn{0, 0, 0, 1};
+};
+bool ragdoll_head(const Ragdolls& r, int entity, RagdollHead& out);
 // r_gore: whether `entity`, drawn now in `modelindex`, was drawn alive as a figure that falls in
 // another model the frame before (a gib kill: its entity turned its head).
 bool ragdoll_killed_outright(const Ragdolls& r, int entity, int modelindex);
