@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_chat_ignore_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -31,7 +32,7 @@ inline constexpr const char* kVersionLine = "Shooter's Edge";
 // One query answered at most this often, s.
 inline constexpr double kQueryAnswerEvery_s = 20;
 
-enum class ChatQuery { none = -1, version = 0, server = 1, fakeshaft = 2 };
+enum class ChatQuery : int8_t { none = -1, version = 0, server = 1, fakeshaft = 2 };
 
 // The query a chat line's words ask: the word, then only digits and blanks.
 inline ChatQuery chat_query(std::string_view words) {
