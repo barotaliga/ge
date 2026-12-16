@@ -65,15 +65,21 @@ and the kits (the dependency runs one way).
 
 One `sebot` process is one squad. Its bots talk to each other in two ways:
 
-- **Voice**: an internal channel between the bots of one process, for facts (a foe seen at a
-  place, an item taken, where each one goes). It is held to speech: a message takes as long as
-  saying it would, and one bot speaks at a time.
+- **Voice**: an internal channel between the bots of one process (`bot/brain/voice.hpp`), for
+  the same facts a teamsay carries (a foe seen at a place, a place lost or safe, where each one
+  goes), with the exact point the speaker means rather than a place name to look up. It is held
+  to speech: a line takes 0.25 s to start plus 0.3 s a word, one bot speaks at a time, the same
+  words from the same bot are not queued twice, and a line kept waiting over 3 s is dropped. A
+  novice in a fight may miss what is said, as with a teamsay. `--voice=0` turns it off.
 - **Teamsays**: the lines a team types, sent as `say_team` like a player's bound keys, with no
-  rate limit. They are what spectators, recordings and human teammates see; a person's teamsay
-  is read by the bots the same way.
+  gap between them (`--say-gap=<s>` sets one). They are what spectators, recordings and human
+  teammates see; a person's teamsay is read by the bots the same way, and so is a squadmate's:
+  the keys are quicker than speech, and the voice brings the same news a moment later with its
+  exact point.
 
 `--brain own` (the default) gives each bot its own mind: it knows what its client sees and what
-it hears. `--brain shared` gives the squad one mind: what any bot sees, all of them know.
+it hears. `--brain shared` gives the squad one mind: every foe a bot sees goes into each
+squadmate's ears at once, as a sound heard from where that foe is.
 
 Several `sebot` processes may join one server. Bots in different processes share no brain and no
 voice: they hear each other through teamsays alone.

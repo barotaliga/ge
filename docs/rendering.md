@@ -2532,7 +2532,11 @@ horizon.
 ring: the game hands each frame's births (`emit_particles`) and `prepare_particles` writes
 them into the next slots, so a full pool lets its oldest go first. There is no compaction or
 indirect count yet: `particles.sim` (one thread a slot) skips a dead slot, and `particles`
-draws one quad a slot with a dead one folded away in the vertex stage. The flight is gravity
+draws one quad a slot with a dead one folded away in the vertex stage. The draw covers only
+the ring's live window: each slot's death is known when it is written (the sim only ages a
+particle or ends it early), so the window's tail steps past the slots whose time has come and
+a quiet pool draws a few quads, not 16384 (in slot order, two draws where the window wraps,
+so the unsorted blend lands as before). The flight is gravity
 times the particle's `fall` (1 a grain, about a tenth a fine that drifts), an exponential drag
 toward the still air, and the ground off the terrain's heights: a grain coming down on the
 snow is gone, a fine one settles and fades, and one under the snow and rising flies on (a ski
@@ -2926,6 +2930,15 @@ adapter at 640 x 360 (`gpu-explosion`, the pass's own timestamps), a frame of th
 them small and far), and one filling the whole screen 1.9 ms, since dense smoke ends the march early
 (about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A real
 GPU's times need the Mac. The CPU stages 32 blasts in about 0.1 ms in the debug build.
+
+**Half size on big renders.** From a render `ExplosionSettings::half_from` wide up (1600 px), the
+march runs at half size: one ray through the centre of each 2 x 2 block, stopped at the block's
+nearest surface, into a half-size target (pass `explosions`). The pass `explosions.up` then lays it
+over the picture inside the staged balls' rectangle (a scissor). Each pixel blends the four texels
+round it, weighted by distance and by how close each block's depth is to its own surface's, so a
+wall in front of a fireball keeps a crisp edge (the same weighting as the AO's, `sky_seen`). At
+1600 x 900 in `gpu-explosion` the half-size views come within 45 to 55 dB of the full-size ones.
+Smaller renders (the low quality levels' `r_scale`) march every pixel as before.
 
 **The flash and the scorch in the world (M47b).** Each frame `flash_lights` turns every live
 blast's `flash_at` into a local light (§ Local lights): a point at the fireball's centre, its

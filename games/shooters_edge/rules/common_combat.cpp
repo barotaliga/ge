@@ -326,6 +326,8 @@ void radius_damage(A& q, int32_t inflictor, int32_t attacker, float points, int3
     }
     e = q.i(e, q.L.f.chain);
   }
+  // Quake's: the bodies lying about take it too, and burst (its gib models are the packs').
+  if (quake_rules(q)) quake_blast_bodies(q, inflictor, points);
 }
 
 }  // namespace shooters_edge::server::rules::SE_RULES_NS

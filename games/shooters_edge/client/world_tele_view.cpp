@@ -116,13 +116,15 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
   tv.panel = -1;
   const bool asked = options.teleport_view && options.mode == ba::Mode::v2;
   options.teleport_view = false;
-  if (!asked || scene.portals.empty()) {
+  if (!asked || (scene.portals.empty() && scene.column_portals.empty())) {
     if (tv.portal)
       ba::prepare_bsp_portal(device, *tv.portal, frame, nullptr, nullptr, nullptr, nullptr);
     return;
   }
   if (!tv.read) {
     tv.ways = tele_ways(scene.map);
+    tv.panels = scene.portals;
+    tv.panels.insert(tv.panels.end(), scene.column_portals.begin(), scene.column_portals.end());
     tv.read = true;
   }
   const ba::MaterialView eye_view = materials_view(view, width, height);
@@ -131,8 +133,8 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
   const double ty = std::tan(double(eye_view.fov_y) * 0.5 * kDegrees);
   const double widest = std::min(std::atan(std::hypot(tx, ty)), kWidestFov * kDegrees);
   ba::TeleDoor door;
-  if (!ba::tele_door(scene.portals, tv.ways, eye, kTeleViewReach, float(std::cos(widest)),
-                     &scene.map, &door)) {
+  if (!ba::tele_door(tv.panels, tv.ways, eye, kTeleViewReach, float(std::cos(widest)), &scene.map,
+                     &door)) {
     if (tv.portal)
       ba::prepare_bsp_portal(device, *tv.portal, frame, nullptr, nullptr, nullptr, nullptr);
     return;

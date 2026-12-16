@@ -23,6 +23,7 @@ void player_dead_frame(A& q) {
     return;
   }
   const int32_t me = q.self();
+  quake_acting(q);  // the death run's next frame
   const float ready = q.f(me, f_respawn_ready);
   if (q.time() < ready) return;
   // Midair: back by himself 2 s after the death (`ready` is a second after it).
@@ -116,10 +117,11 @@ void player_water(A& q) {
 
 // The player model's cycles, a frame every 0.1 s: running (0-5 with the blade, 6-11 with any
 // other weapon) while he moves across the plan, standing (17-28 with the blade, 12-16 otherwise)
-// when he does not; a change of cycle starts the new one at its first frame.
+// when he does not; a change of cycle starts the new one at its first frame. Pain and firing
+// play their own frames first (`quake_act`), under every rule set.
 void player_body(A& q) {
   const int32_t me = q.self();
-  if (quake_rules(q) && quake_acting(q)) return;  // pain, firing: their own frames
+  if (quake_acting(q)) return;  // pain, firing: their own frames
   if (q.time() < q.f(me, f_body_next)) return;
   q.set_f(me, f_body_next, q.time() + 0.1f);
   const Vec3 vel = q.v(me, q.L.f.velocity);
@@ -221,6 +223,7 @@ void player_pain(A& q) {
   }
   if (q.time() < q.f(me, f_pain_finished)) return;
   q.set_f(me, f_pain_finished, q.time() + 0.5f);
+  if (q.f(me, f_act_fire) == 0) body_pain_frames(q);  // never over a shot's frames
   if (q.is(q.i(me, f_deathtype), "drowned")) {
     q.sound(me, kChanVoice, q.s(s_drown1_wav), 1, kAttnNorm);
   } else {
@@ -265,6 +268,8 @@ void player_die(A& q) {
   } else {
     q.sound(s, kChanVoice, q.s(s_death1_wav), 1, kAttnNorm);
   }
+  q.set_f(s, f_act_fire, 0);
+  body_death_frames(q, false);  // the body falls as Quake's figure does, whoever's rules
 }
 
 // A jump leaving the ground: its sound on the body.
