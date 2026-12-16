@@ -88,7 +88,7 @@ TEST(a_sebot_team_joins_a_quake_ii_server_runs_arms_itself_and_fights) {
   c.map = "hall";
   c.maxclients = 4;
   c.seed = 3;
-  const std::filesystem::path root = std::filesystem::temp_directory_path() / "ge_sebot_q2_test";
+  const std::filesystem::path root = std::filesystem::temp_directory_path() / "ge_bot_q2_squad_test";
   std::filesystem::create_directories(root / "baseq2" / "maps");
   std::ofstream(root / "baseq2" / "maps" / "hall.bsp", std::ios::binary)
       .write(reinterpret_cast<const char*>(bsp.data()), static_cast<std::streamsize>(bsp.size()));

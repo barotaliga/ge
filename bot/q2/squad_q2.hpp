@@ -19,7 +19,7 @@
 // ge:keywords squad-q2 q2-squad-client q2_client_start delta-angles use-weapon team-skin
 // ge:keywords quake-ii sebot-q2 ask_arsenal ask_scores
 // ge:skill bots net shooter
-// ge:test tests/sebot_q2_test.cpp
+// ge:test tests/bot_q2_squad_test.cpp
 #pragma once
 
 #include "bot/squad/squad_client.hpp"

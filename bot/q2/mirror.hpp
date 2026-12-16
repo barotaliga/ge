@@ -26,7 +26,7 @@
 // ge:keywords q2-mirror client-mirror client-world fighter-world q2 quake-ii brush-trace
 // ge:keywords world_trace movers q2_predict arsenal-told scores-told only-what-is-sent
 // ge:skill bots net shooter
-// ge:test tests/sebot_q2_test.cpp
+// ge:test tests/bot_q2_squad_test.cpp
 #pragma once
 
 #include <memory>
