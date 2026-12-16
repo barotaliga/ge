@@ -11,6 +11,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/client/chat_ignore.hpp"
+#include "shooters_edge/net/chat_queries.hpp"
 
 namespace cl = shooters_edge::client;
 namespace con = ge::console;
@@ -257,6 +258,21 @@ TEST(f_fakeshaft_is_answered_with_the_beams_smoothing) {
   c.run();
   CHECK_MSG(said.size() == 1 && said[0] == "fakeshaft 25.0%",
             said.empty() ? std::string("nothing said") : said[0]);
+}
+
+// The queries' words and our answers, as the game's window and the standalone bots both give them.
+TEST(a_version_query_is_read_and_answered_alike_by_every_client) {
+  namespace sn = shooters_edge::net;
+  CHECK(sn::chat_query("f_version\n") == sn::ChatQuery::version);
+  CHECK(sn::chat_query("!version 12") == sn::ChatQuery::version);
+  CHECK(sn::chat_query("f_server") == sn::ChatQuery::server);
+  CHECK(sn::chat_query("f_version please") == sn::ChatQuery::none);  // only digits may follow
+  CHECK(sn::chat_query("hi") == sn::ChatQuery::none);
+  CHECK(sn::chat_query_answer(sn::ChatQuery::version, "", 1) ==
+        "say \"" + std::string(sn::kVersionLine) + "\"");
+  CHECK(sn::chat_query_answer(sn::ChatQuery::server, "10.0.0.1:27500", 1) ==
+        "say \"f_server response: 10.0.0.1:27500\"");
+  CHECK(sn::chat_query_answer(sn::ChatQuery::server, "", 1).empty());  // no server: nothing
 }
 
 // Quake II's version reply: a line ENDING in !version, answered 1 to 2 s on, once in two minutes.
