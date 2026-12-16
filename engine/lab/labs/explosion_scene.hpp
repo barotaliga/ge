@@ -102,7 +102,8 @@ struct Scene {
   uint32_t w = 0, h = 0;
 };
 
-inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uint32_t steps) {
+inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uint32_t steps,
+                       uint32_t half_from = gr::ExplosionSettings{}.half_from) {
   s.w = w;
   s.h = h;
   s.field = ge::core::create_heightfield(0, 0, 1, 257, 257);
@@ -132,7 +133,8 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   src.levels = 7;
   gr::create_terrain(d, s.pipelines, s.terrain, src, s.layout);
   gr::create_particles(d, s.pipelines, s.particles, s.layout, s.terrain, {.capacity = 4096});
-  gr::create_explosions(d, s.pipelines, s.explosions, s.layout, {.steps = steps});
+  gr::create_explosions(d, s.pipelines, s.explosions, s.layout,
+                        {.steps = steps, .half_from = half_from});
   gr::create_lights(d, s.lights);
   gr::create_beams(d, s.pipelines, s.beams, s.layout, gr::mark_beam_settings(kYardMarks));
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
@@ -232,10 +234,13 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   out.frame_ms = out.ms;
   if (s.rec.timed) {
     out.frame_ms = 0;
+    out.ms = 0;
     for (int i = 0; i < s.rec.stats.count; ++i) {
       const gr::PassStat& p = s.rec.stats.passes[static_cast<size_t>(i)];
       if (p.gpu_ms == p.gpu_ms) out.frame_ms += p.gpu_ms;  // NaN: not measured
-      if (p.name == "explosions") out.ms = p.gpu_ms;
+      // At half size the march and its laying over the picture.
+      if ((p.name == "explosions" || p.name == "explosions.up") && p.gpu_ms == p.gpu_ms)
+        out.ms += p.gpu_ms;
       if (p.gpu_ms == p.gpu_ms && p.gpu_start_ms == p.gpu_start_ms)
         out.span_ms = std::max(out.span_ms, p.gpu_start_ms + p.gpu_ms);
     }
