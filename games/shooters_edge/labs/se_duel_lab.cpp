@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
-#include "bot/q1/team.hpp"
+#include "bot/squad/team.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"

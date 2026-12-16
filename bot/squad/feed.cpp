@@ -1,10 +1,10 @@
-// A bot team's match as a feed, and the control file back (bot/q1/feed.hpp).
+// A bot team's match as a feed, and the control file back (bot/squad/feed.hpp).
 //
 // ge:summary A bot team's live match as a JSON feed, and a control file whose lines reach the bots
 // ge:keywords bot_feed_line bot_feed_status control_poll json-lines
 // ge:skill bots net
 // ge:test tests/shooters_edge_bot_team_test.cpp
-#include "bot/q1/feed.hpp"
+#include "bot/squad/feed.hpp"
 
 #include <cstdio>
 #include <fstream>
@@ -14,7 +14,6 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/profiles/items.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -52,15 +51,15 @@ std::string plain_name(const std::string& s) {
 }
 
 // The client every bot shares the server's lists through: the first.
-const QwClientEnd* first_client(const BotTeam& t) {
-  return t.seats.empty() ? nullptr : &t.seats[0]->c;
+const SquadClient* first_client(const BotTeam& t) {
+  return t.seats.empty() ? nullptr : t.seats[0]->c.get();
 }
 
 bool is_name(const BotTeam& t, const std::string& name) {
-  const QwClientEnd* c = first_client(t);
+  const SquadClient* c = first_client(t);
   if (!c || name.empty()) return false;
-  for (const std::string& u : c->userinfos)
-    if (!u.empty() && plain_name(info_get(u, "name")) == name) return true;
+  for (int i = 0; i < 32; i++)
+    if (c->present(i) && plain_name(c->name_of(i)) == name) return true;
   return false;
 }
 
@@ -85,49 +84,49 @@ std::string bot_feed_line(const BotTeam& t, double t_s, const std::string& line)
 std::string bot_feed_status(const BotTeam& t, double t_s) {
   std::string j = "{\"t\":" + to_fixed(t_s, 2) + ",\"type\":\"status\",\"map\":" + str(t.map) +
                   ",\"team\":" + str(t.cfg.team);
-  const QwClientEnd* c = first_client(t);
+  const SquadClient* c = first_client(t);
   int ours = 0, theirs = 0;
   std::string players;
   if (c)
     for (int i = 0; i < 32; i++) {
-      const std::string& u = c->userinfos[i];
-      if (u.empty() || !info_get(u, "*spectator").empty()) continue;
-      const std::string team = info_get(u, "team");
-      (team == t.cfg.team ? ours : theirs) += c->frags[i];
+      if (!c->present(i) || c->spectator(i)) continue;
+      const std::string team = c->team_of(i);
+      (team == t.cfg.team ? ours : theirs) += c->frags(i);
       bool bot = false;
-      for (const auto& s : t.seats) bot = bot || s->c.playernum == i;
+      for (const auto& s : t.seats) bot = bot || s->c->slot() == i;
       if (!players.empty()) players += ",";
-      players += "{\"slot\":" + std::to_string(i) + ",\"name\":" + str(info_get(u, "name")) +
-                 ",\"team\":" + str(team) + ",\"frags\":" + std::to_string(c->frags[i]) +
+      players += "{\"slot\":" + std::to_string(i) + ",\"name\":" + str(c->name_of(i)) +
+                 ",\"team\":" + str(team) + ",\"frags\":" + std::to_string(c->frags(i)) +
                  ",\"ours\":" + (bot ? "true" : "false") + "}";
     }
   j += ",\"score\":{\"us\":" + std::to_string(ours) + ",\"them\":" + std::to_string(theirs) +
        "},\"players\":[" + players + "],\"bots\":[";
   for (size_t k = 0; k < t.seats.size(); k++) {
     const BotSeat& s = *t.seats[k];
-    const QwClientEnd& sc = s.c;
+    const SquadClient& sc = *s.c;
     if (k > 0) j += ",";
     j += "{\"bot\":" + std::to_string(k + 1) + ",\"name\":" + str(s.name) +
          ",\"skill\":" + str(sb::aim_skill_name(s.skill)) +
-         ",\"ping\":" + to_fixed(sc.latency_avg * 1000, 0);
-    if (s.set_up && s.fighter && s.mirror && sc.playernum >= 0) {
+         ",\"ping\":" + to_fixed(sc.latency() * 1000, 0);
+    if (s.set_up && s.fighter && s.mirror && sc.slot() >= 0) {
       const bt::Fighter& f = *s.fighter;
-      const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(sc.playernum) + 1].origin;
+      const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(sc.slot()) + 1].origin;
+      const sh::PlayerNumbers& n = s.mirror->s.world.clients[sc.slot()].numbers;
       std::string goal = "-";
       if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
         goal = bt::item_call(f.items[static_cast<size_t>(f.goal_item)]);
-      j += ",\"h\":" + std::to_string(sc.stats[0]) + ",\"a\":" + std::to_string(sc.stats[4]) +
-           ",\"weapon\":" + str(shooters_edge::profiles::q1_weapon_name(sc.stats[10], "-")) +
-           ",\"rockets\":" + std::to_string(sc.stats[8]) +
-           ",\"cells\":" + std::to_string(sc.stats[9]) +
+      j += ",\"h\":" + std::to_string(sc.health()) + ",\"a\":" + std::to_string(sc.armour()) +
+           ",\"weapon\":" + str(sc.weapon()) +
+           ",\"rockets\":" + std::to_string(static_cast<int>(n.ammo[2])) +
+           ",\"cells\":" + std::to_string(static_cast<int>(n.ammo[3])) +
            ",\"mode\":" + str(bt::fight_mode_name(f.mode)) +
            ",\"role\":" + str(bt::role_name(f.role)) + ",\"goal\":" + str(goal) +
            ",\"at\":" + str(f.locs ? ge::classic::loc_name_at(*f.locs, at) : std::string("?")) +
            ",\"xyz\":[" + to_fixed(at.x, 0) + "," + to_fixed(at.y, 0) + "," + to_fixed(at.z, 0) +
-           "],\"frags\":" + std::to_string(sc.frags[sc.playernum]) +
+           "],\"frags\":" + std::to_string(sc.frags(sc.slot())) +
            ",\"deaths\":" + std::to_string(s.deaths);
     } else {
-      j += ",\"stage\":" + str(client_stage_name(sc.stage));
+      j += ",\"stage\":" + str(client_stage_name(sc.stage()));
     }
     j += "}";
   }
