@@ -244,15 +244,16 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   # The one `labs` executable every lab is linked into (docs/labs.md).
   # A lab registers itself from a static initializer, so labs are compiled into the executable,
   # never into a static library (whose unreferenced objects the linker would drop). Any file in
-  # a `labs/` directory under engine/lab, genres/<name>, kits/<name> or games/<name> is part of it, and it
-  # links every plugin, so a plugin's labs need no wiring. This tree's labs are never published;
-  # a game builds its own `labs` executable over ge::lab.
+  # a `labs/` directory under engine/lab, genres/<name>, kits/<name>, games/<name> or a bot
+  # module (bot/<id>) is part of it, and it links every plugin, so a plugin's labs need no wiring.
+  # This tree's labs are never published; a game builds its own `labs` executable over ge::lab.
   file(GLOB GE_LAB_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/lab/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/labs/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/*/labs/*.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/*/labs/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/bot/*/labs/*.cpp)
   # GPU and window labs (gpu_*_lab.cpp, platform_*_lab.cpp, in any labs/ directory) build only
   # with the layer they measure; a game's GPU labs link its app library (<game>_app).
   set(GE_LAB_EXTRA "")

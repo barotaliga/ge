@@ -36,7 +36,7 @@ It lives in `bot/` at the top of the tree (GPL-2.0-or-later, `bot/LICENSE.md`), 
 | `bot/squad/` | The squad every game's bots play in (`bot_squad`): the team, its nav and areas off the map file, its picture, its feed, over the seam a game fills (`squad_client.hpp`) |
 | `bot/<id>/` | One game's bot module (`q1`, `q2`, `q3`): its row of the seam (`squad_<id>`), its network client turned into a bot's world (the mirror), its arsenal, its move for the nav |
 | `bot/cli/` | The `sebot` program: `connect`, `train`, `status`, the console on stdin |
-| `bot/labs/` | The bots' labs: a server and `sebot` in one process on the simulated network |
+| `bot/<id>/labs/` | A game's bots' labs: a server and `sebot` in one process on the simulated network, left out with the module |
 | `bot/train/` | The offline trainer (Python, run on its own, never in a game) |
 
 `SEBOT_GAMES` (a CMake list, by default every game the build has) picks the modules a `sebot` is
@@ -149,6 +149,11 @@ A lab runs a server and `sebot` in one process over the engine's simulated netwo
 (`engine/net`), on a fixed clock with a set ping, loss and jitter, so a run repeats to the bit
 like any other lab. Bots that see with a delay play differently from bots seated in the server,
 so the bots' labs' digests are written again once, in the row that moves them.
+
+The benchmarks hold `sebot` against each game's best-known bots, on our server, headless and
+faster than real time. `sebot-q3-versus` (`bot/q3/labs/`) seats Quake III Arena's own bots by
+`addbot` and joins the sebots over links of a set ping, in a duel, a free for all or team
+deathmatch, and counts each side's frags; a sweep over maps, skills and seeds sums its metrics.
 
 ## Training
 

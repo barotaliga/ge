@@ -4,6 +4,7 @@
 #include "bot/q3/mirror.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <span>
 
 #include "shooter/entity.hpp"
@@ -111,8 +112,9 @@ bool put(Q3ClientMirror& m, const gc::Q3EntityState& e, int32_t at_ms, sh::World
     model = shot == sh::WorldShot::rocket    ? m.rocket_model
             : shot == sh::WorldShot::grenade ? m.grenade_model
                                              : 0;
-  } else if (e.type == gc::kQ3KindMover && e.solid == server::kQ3SolidBrushModel && m.map != nullptr &&
-             e.model > 0 && static_cast<size_t>(e.model) < m.map->models.size()) {
+  } else if (e.type == gc::kQ3KindMover && e.solid == server::kQ3SolidBrushModel &&
+             m.map != nullptr && e.model > 0 &&
+             static_cast<size_t>(e.model) < m.map->models.size()) {
     model = e.model + 1;  // inline model N is the list's N + 1th (the map is the first)
     const ge::brush::Model& bm = m.map->models[static_cast<size_t>(e.model)];
     mins = {bm.mins[0], bm.mins[1], bm.mins[2]};

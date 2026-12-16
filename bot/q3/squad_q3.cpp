@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "bot/q3/mirror.hpp"
-#include "shooters_edge/q3/net/q3_packs.hpp"
 #include "net/transport.hpp"
 #include "shooter/pmove.hpp"
 #include "shooterbots/map_nav.hpp"
@@ -26,6 +25,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_hand.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 
 namespace shooters_edge::net {
@@ -35,11 +35,11 @@ namespace {
 namespace gc = ge::classic;
 namespace cp = ge::classic::protocol;
 
-constexpr int32_t kMoveGapMs = 8;       // 125 moves a second at most, as the game's own client
-constexpr int32_t kLoadingGapMs = 50;   // while the level loads: the server hears the client
+constexpr int32_t kMoveGapMs = 8;         // 125 moves a second at most, as the game's own client
+constexpr int32_t kLoadingGapMs = 50;     // while the level loads: the server hears the client
 constexpr int32_t kScoresEveryMs = 4000;  // a glance at the scoreboard
-constexpr int kFullPush = 400;          // the squad's axis at a full key
-constexpr char kNameMark = '\x19';      // sets a speaker's name off from what he says
+constexpr int kFullPush = 400;            // the squad's axis at a full key
+constexpr char kNameMark = '\x19';        // sets a speaker's name off from what he says
 
 int8_t axis(int units) {
   return static_cast<int8_t>(std::clamp(units * 127 / kFullPush, -127, 127));
@@ -94,7 +94,9 @@ class Q3SquadClient final : public SquadClient {
 
   int32_t ms() const { return static_cast<int32_t>(now_us / 1000); }
   const std::string& config(int i) const { return end.stream.game.strings[static_cast<size_t>(i)]; }
-  std::string server_info(const char* key) const { return cp::info_get(config(kQ3CsServerInfo), key); }
+  std::string server_info(const char* key) const {
+    return cp::info_get(config(kQ3CsServerInfo), key);
+  }
   const std::string& player_info(int i) const { return config(server::kQ3CsPlayers + i); }
   int side_of(int i) const { return std::atoi(cp::info_get(player_info(i), "t").c_str()); }
   bool team_game() const { return std::atoi(server_info("g_gametype").c_str()) >= gc::kQ3GameTeam; }
@@ -221,9 +223,7 @@ class Q3SquadClient final : public SquadClient {
   std::string team_of(int i) const override {
     return present(i) ? std::string(side_name(side_of(i))) : std::string();
   }
-  bool spectator(int i) const override {
-    return present(i) && side_of(i) == gc::kQ3TeamSpectator;
-  }
+  bool spectator(int i) const override { return present(i) && side_of(i) == gc::kQ3TeamSpectator; }
   int frags(int i) const override {
     if (i == slot()) return end.stream.newest.player.persistant[gc::kQ3PersScore];
     return i >= 0 && i < 64 ? scores[static_cast<size_t>(i)] : 0;
@@ -238,7 +238,7 @@ class Q3SquadClient final : public SquadClient {
   std::string weapon() const override {
     const int32_t w = end.stream.newest.player.weapon;
     return w > gc::kQ3WeaponNone && w < gc::kQ3WeaponCount ? std::string(gc::q3_arm(w).name)
-                                                             : std::string("-");
+                                                           : std::string("-");
   }
   double latency() const override { return latency_s; }
   bool rewound() const override {
