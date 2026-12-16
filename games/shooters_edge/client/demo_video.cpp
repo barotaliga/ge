@@ -5,7 +5,9 @@
 // ge:skill shooter replay render
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/client/demo_video.hpp"
+
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/death_view.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
@@ -534,8 +536,9 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   WorldDrawPtr world;
   size_t world_models = 0;  // the model list's length the world was made with
   FxFrame fx;
-  FxState fx_state;  // the demo's effects as they live (world_fx.hpp)
-  DemoFx demo_fx;    // its temporary entities this level (demo_fx.hpp)
+  DeathView death_cam;  // v_deathcam (death_view.hpp)
+  FxState fx_state;     // the demo's effects as they live (world_fx.hpp)
+  DemoFx demo_fx;       // its temporary entities this level (demo_fx.hpp)
   fx_state.on = fx_switches(look);
   {
     std::vector<uint8_t> store;
@@ -683,7 +686,13 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
                              ground, {}, fov, read.time - (vt - at), at)
             : demo_view(s, fov, at);
     if (!o.classic_view) demo_view_behind(s, o.behind, ground, view);
-    demo_fx.draw_own = o.behind > 0;
+    const int death_mode = o.classic_view && o.behind <= 0 ? o.death_cam : 0;
+    demo_fx.draw_own =
+        o.behind > 0 ||
+        death_view_draws_own(death_mode, DeathScene{.entity = fx.own.entity,
+                                                    .dead = fx.own_dead,
+                                                    .own = fx.has_own ? &fx.own : nullptr,
+                                                    .models = fx_state.models});
     view.frame = static_cast<uint64_t>(k);
     ge::ui::DrawList overlay;
     overlay.begin(o.width, o.height);
@@ -716,6 +725,13 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     thread_local FxScene scene;
     demo_fx_scene(s, demo_fx, map.get(), view, scene);
     step_fx(scene, fx_state, at, 1.0 / o.fps, fx);
+    death_view(death_cam, death_mode,
+               {.entity = fx.has_own ? fx.own.entity : 0,
+                .dead = fx.own_dead,
+                .own = fx.has_own ? &fx.own : nullptr,
+                .models = fx_state.models,
+                .ragdolls = &fx_state.models->ragdolls},
+               at, view);
     // The game's own things of this frame, as a window's frame hands them to their drawer.
     if (s.module != nullptr && s.module->frame_things != nullptr) {
       const FrameThings own = s.module->frame_things(s);
@@ -866,6 +882,8 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   o.autotrack = args.autotrack;
   o.picture = &picture;
   o.xray = &playback.xray;  // a recording is watched: demo_xray as in the window
+  if (const ge::console::Cvar* c = console.cvars().find("v_deathcam"))  // as in the window
+    o.death_cam = c->integer();
   DemoVideoReport r;
   std::string error;
   const auto shown = [](int64_t frame, double t, const ge::lab::Picture&) {

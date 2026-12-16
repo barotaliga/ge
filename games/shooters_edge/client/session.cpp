@@ -83,6 +83,20 @@ void add_shared_session_cvars(con::Cvars& v, Session& s) {
           .values = "0: behind you (the default); 90: to your right; 180: in front, looking back "
                     "at you; -360..360: any angle between"},
          &s.third_angle);
+  // The death camera (death_view.hpp): your eyes moved onto your head when you die, in every game
+  // and mode. Not a cheat: it shows only where you lie.
+  v.bind({.name = "v_deathcam",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Where your eyes go when you die: the classic view, or onto your head.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "0: the classic death view (the default); 1: your eyes move onto your head "
+                    "(your body's, or your head when you are gibbed) and stay level, looking at "
+                    "your body; 2: the same, turning and tumbling with your head",
+          .related = "v_ragdoll"},
+         &s.death_cam);
   // The camera's distance behind the player is ours, `cam_dist`, the one a player watched in a
   // demo is seen from too (demo_playback.cpp registers it first, in this layer).
   s.dist = v.find("cam_dist");

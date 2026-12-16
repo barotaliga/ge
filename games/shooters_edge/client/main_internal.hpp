@@ -72,6 +72,7 @@
 #include "shooters_edge/client/corners.hpp"
 #include "shooters_edge/client/crash_note.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/death_view.hpp"
 #include "shooters_edge/client/demo_check.hpp"
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/demo_free_look.hpp"
@@ -391,6 +392,7 @@ struct MainLate {
   double game_paused = 0;  // s the game stood paused: its effects', view's, hand's clock held
   ge::platform::InputSnapshot input;
   ViewState shown;
+  DeathView death_cam;     // v_deathcam (death_view.hpp), whichever way the view is drawn
   DemoFreeLook free_look;  // SHIFT held over a demo (demo_free_look.hpp)
   ge::ui::Vec2 last_pointer;
   shooters_edge::client::FxFrame fx;
