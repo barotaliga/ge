@@ -162,7 +162,7 @@ constexpr LetterWord kLetterWords[] = {{"demos", "Demos"},
                                        {"game-q3", std::string_view(kQ3Name, std::size(kQ3Name))}};
 // Row `id`'s word in the strips' cut letters, or empty.
 std::string_view letter_word(const ClassicArt& art, std::string_view id) {
-  if (art.letters.empty() || art.plates()) return {};
+  if (art.letters.empty() || !art.of("q1")) return {};
   for (const LetterWord& w : kLetterWords)
     if (w.row == id && carved_text_width(art, w.text) > 0) return w.text;
   return {};

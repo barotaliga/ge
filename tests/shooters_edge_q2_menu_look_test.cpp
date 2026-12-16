@@ -35,6 +35,8 @@ sm::ClassicArt art() {
   a.pictures.emplace("m_banner_game", make_image(274, 32, hex(0x2c2c2c)));
   a.pictures.emplace("m_banner_load_game", make_image(274, 32, hex(0x2c2c2c)));
   a.pictures.emplace("quit", make_image(320, 240, hex(0x2c2c2c)));
+  a.game = "q2";  // what Quake II's adapter says of its plates
+  a.screen = 240;
   return a;
 }
 
