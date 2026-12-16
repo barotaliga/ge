@@ -54,6 +54,11 @@ A game that brings an engine of its own (Doom 3's, after it Quake 4 on the same 
 it is ported, never after (the maintainer, 2026-12-16): its engine half lands in a kit from its
 first file, its game half in its module, and the ledger says which each item is before it is built.
 
+AN ENGINE KIT IS NAMED FOR WHAT IT DOES, never after the engine it plays: an engine's name is its
+maker's trademark, and the tree names no source (§ Behaviour, not code). Quake III Arena's is
+`kits/shaded` (M114), Doom 3's `kits/portal_lit` (M66); the next one gets a plain word of the same
+kind, like `kits/brush` and `kits/progs` before them.
+
 ## The systems
 
 | System | Page | In one line |
