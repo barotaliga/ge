@@ -473,6 +473,8 @@ bool world_stale(const WorldDraw& f) {
          (f.materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
          // And its teleporters' fields marked as the map is read (r_teleports).
          (f.materials && a.ce.teleports != b.ce.teleports) ||
+         // And its fire faces swapped for fires as the map is read (r_flames).
+         (f.materials && a.ce.flames != b.ce.flames) ||
          // A 46 map is read for one look: the other look asks for it again.
          (f.materials &&
           materials_classic(*f.materials) != (look::look_of(b) == look::Look::classic));
