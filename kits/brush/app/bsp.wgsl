@@ -1604,6 +1604,24 @@ fn soft_shadow(q: vec3f, cube_far: f32, l: Light, spin: vec2f, rays: bool) -> ve
 // pool's floor falls where the bent rays put it, wobbling with the ripples, and a figure by a lamp
 // under the water throws its shadow up into the room bent the other way. The first pool between
 // them, or `crosses` false.
+// How far `p` is under a drawn pool's surface, 0 over it to 1 kUnderPoolBlend m under, and 0 again
+// past kUnderPoolDeep (a room under the pool's plan is not in it).
+const kUnderPoolBlend = 0.3;
+const kUnderPoolDeep = 4.0;
+fn under_pool(p: vec3f) -> f32 {
+  var most = 0.0;
+  for (var i = 0u; i < u32(bsp.pool_info.x); i++) {
+    let w = bsp.pools[i];
+    let depth = w.level.x - p.y;
+    if (depth <= 0.0 || depth > kUnderPoolDeep || p.x < w.box.x || p.x > w.box.z ||
+        p.z < w.box.y || p.z > w.box.w) {
+      continue;
+    }
+    most = max(most, smoothstep(0.0, kUnderPoolBlend, depth));
+  }
+  return most;
+}
+
 fn across_pools(light: vec3f, p: vec3f) -> Through {
   for (var i = 0u; i < u32(bsp.pool_info.x); i++) {
     let w = through_pool(light, p, bsp.pools[i], bsp.info2.x);
@@ -1877,10 +1895,17 @@ fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
   if (full <= 1e-5) {
     return 1.0;
   }
-  // The hidden light, at most what the lightmap holds (a light the map's own bake left dimmer).
+  // The hidden light, at most what the lightmap holds (a light the map's own bake left dimmer),
+  // less what the room bounces back into the shadow (kShadowBounce of it): a lamp's light lands on
+  // the floor and walls round the figure and comes back in, so a shadow is never the black of no
+  // light at all, even where one lamp is all the lightmap holds.
   let have = max(dot(lit, kLuma), 1e-4);
-  return 1.0 - min(full - left, have) / have;
+  return 1.0 - min(full - left, have) * (1.0 - kShadowBounce) / have;
 }
+
+// The share of a hidden lamp's light that reaches a figure's shadow anyway, bounced off the room
+// round it (lightmap_shadow): a lit room's shadows keep about a third of the light beside them.
+const kShadowBounce = 0.35;
 
 // THE MOVING CASTERS' SHARE OF THE ROOM'S OWN LIGHT: a body standing in the light hides the light
 // bounced round the room from what is under it too (the light reaching the floor from the
@@ -2588,7 +2613,16 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
     if (bsp.faces.w < 0.0 || bsp.bounce_info.y > 0.5) {
       e = own;
     } else {
-      e *= dot(own, kLuma) / max(dot(e, kLuma), 1e-4);
+      // A luxel the rebake left dark where the map's own light holds some (a pool's bed in a cache
+      // baked before the bake let light through water came out black, in the blocks of its
+      // luxels): the map's own light there, its colour as well.
+      // Under a pool's surface the rebake's brightness is kept too: the bake lets the light through
+      // the water evenly, where the map's own luxels under it come out blotched.
+      let have = dot(own, kLuma);
+      let rebaked = dot(e, kLuma);
+      let trust = smoothstep(kRebakeDarkFrom, kRebakeDarkTo, rebaked / max(have, 1e-4));
+      let lit = mix(e * have / max(rebaked, 1e-4), e, under_pool(in.world));
+      e = mix(own, lit, trust);
     }
   }
   if (bsp.detail.w > 0.5 && !second_view()) {
@@ -2600,6 +2634,12 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
   e = floor_light(e, bsp.info3.x);
   return compose_modern(in, f, e, f.albedo * white * f.glow);
 }
+
+// The rebake's luxel against the map's own (`rebaked`): under kRebakeDarkFrom of it the bake saw no
+// light where the map's own compile did (its liquids let light through, the bake's do not), and the
+// map's own light is taken whole; over kRebakeDarkTo the rebake's colour is trusted.
+const kRebakeDarkFrom = 0.02;
+const kRebakeDarkTo = 0.1;
 
 // The modern look under the map's own lightmaps (`info.y` 0).
 fn lightmapped(in: Frag, f: ModernFace) -> FsOut {

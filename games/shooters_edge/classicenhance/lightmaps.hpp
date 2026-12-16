@@ -42,7 +42,8 @@ namespace ge::classicenhance {
 // spots read (brush/lights.hpp), so the bright lights of a falling kind no longer blow it out.
 // 4: a light's near limit (bake::Light::core), so a torch no longer blows out the wall it is on.
 // 5: the 46 family's maps lit by their compile's rules (`lights_46`), not the first game's.
-inline constexpr int kLightmapStageVersion = 5;
+// 6: water lets the light through (a pool's floor lit as the room over it), not a solid face.
+inline constexpr int kLightmapStageVersion = 6;
 
 // Each of `map`'s textures' mean colour in linear light: the cache's enhanced albedo
 // (`<cache>/textures/<name>/albedo.png`) where there is one, else the map's own pixels through

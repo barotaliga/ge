@@ -154,6 +154,64 @@ TEST(rebake_a_lamp_s_panel_lights_the_room) {
   CHECK(lamp[1] < lamp[0] * 0.1f);  // the hue squared: an orange lamp lights far more red than blue
 }
 
+// Water lets the light through: a sheet of water across the hall between its light and its floor
+// leaves the rebake as it was without it, while a sheet of slime (a glowing liquid, solid in the
+// bake) shades the floor under it.
+TEST(rebake_water_lets_the_light_through) {
+  const Map plain = fixture_map();
+  const auto with_sheet = [&](Liquid kind) {
+    Map m = plain;
+    Texture t;
+    t.name = "sheet";
+    t.liquid = kind;
+    m.textures.push_back(t);
+    const auto base = static_cast<uint32_t>(m.vertices.size());
+    const float corners[4][2] = {{1, 1}, {511, 1}, {511, 383}, {1, 383}};
+    for (const auto& c : corners) {
+      Vertex v;
+      v.pos[0] = c[0];
+      v.pos[1] = c[1];
+      v.pos[2] = 64;
+      v.nrm[2] = 1;
+      m.vertices.push_back(v);
+    }
+    Surface s;
+    s.texture = static_cast<uint32_t>(m.textures.size() - 1);
+    s.kind = SurfaceKind::liquid;
+    s.first = static_cast<uint32_t>(m.indices.size());
+    s.count = 6;
+    for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) m.indices.push_back(base + i);
+    m.surfaces.push_back(s);
+    return m;
+  };
+  const auto bake = [](const Map& m) {
+    RebakeInput in;
+    in.lights = lights_of(m);
+    RebakeOptions o;
+    o.atlas_width = 1024;
+    o.bake.samples = 8;
+    o.bake.bounces = 0;
+    Rebaked out;
+    std::string err;
+    CHECK(rebake_map(m, in, o, &out, &err));
+    return out;
+  };
+  const auto total = [](const Rebaked& r) {
+    double sum = 0;
+    for (const uint32_t p : r.rgb9e5) {
+      float c[3];
+      unpack_rgb9e5(p, c);
+      sum += c[1];
+    }
+    return sum;
+  };
+  const Rebaked open = bake(plain);
+  const Rebaked water = bake(with_sheet(Liquid::water));
+  const Rebaked slime = bake(with_sheet(Liquid::slime));
+  CHECK(water.rgb9e5 == open.rgb9e5);
+  CHECK(total(slime) < total(open) * 0.97);  // the hall's floor and low walls of a few rooms
+}
+
 // RGB9E5 keeps each channel within half a step of the largest channel's precision.
 TEST(rebake_rgb9e5) {
   const float cases[][3] = {
