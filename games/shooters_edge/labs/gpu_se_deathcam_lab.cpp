@@ -216,13 +216,17 @@ void die(gl::Lab& lab, const Setup& s, Shot& shot, int mode, bool count) {
     next_draw += 1.0 / 30;
     ge::render::FrameView view = cl::frame_view(l, shown, 0, t, 0);
     const cl::WorldModels& wm = cl::world_models(*drawn);
-    const cl::DeathScene death{.entity = fx.has_own ? fx.own.entity : 0,
+    const int entity = fx.has_own ? fx.own.entity : 0;
+    const cl::DeathScene death{.entity = entity,
                                .dead = fx.own_dead,
                                .own = fx.has_own ? &fx.own : nullptr,
                                .models = &wm,
-                               .ragdolls = &wm.ragdolls};
+                               .ragdolls = &wm.ragdolls,
+                               .things = cl::death_view_drawn(dv)};
     cl::FxFrame shown_fx = fx;
     if (cl::death_view_draws_own(mode, death)) shown_fx.models.push_back(fx.own);
+    shown_fx.own_body = cl::death_view_wants_body(mode, fx.own_dead);
+    shown_fx.own_head = &dv.drawn;
     cl::death_view(dv, mode, death, t, view);
     // How far the eye is from his head, and the head's turn since death, before the draw steps the
     // body on.
@@ -341,7 +345,7 @@ void run(gl::Lab& lab) {
     }
   }
   ge::progs::Progs progs;
-  if (!folder.empty() && lab.arg("progs") != "campaign") {
+  if (lab.arg("progs") == "pack") {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
     if (!ge::progs::load_progs(bytes.data(), bytes.size(), progs, error, ge::progs::every_form())) {

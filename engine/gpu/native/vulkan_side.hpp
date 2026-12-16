@@ -55,27 +55,6 @@ struct SideMeshInputs {
   bool depth = false;
 };
 
-// What an image is made for: drawn (and sampled by Dawn, also as sRGB), written by side
-// dispatches (storage usage; its views stay RGBA8, since no GPU stores to sRGB), or an HDR frame
-// (RGBA16F, linear: Dawn draws it, the presenter shows it; read back as raw half floats), or a
-// pass's depth written out (R32F, 0 near to 1 far; Dawn samples it as R32Float; read back as raw
-// floats), or a frame's motion (RG16F: where each pixel was last frame, in pixels, Dawn draws it).
-// An HDR image also takes storage writes: a vendor's upscaler writes its output into one.
-enum class SideImageUse : uint8_t { draw, compute, hdr, depth, motion };
-
-// One frame for a vendor's upscaler (`VulkanSide::upscale`): the frame drawn small and jittered,
-// its depth and its motion, all the render size, and the output it writes at the shown size.
-struct SideUpscale {
-  uint32_t colour = 0;       // SideImageUse::hdr (linear) or draw (sRGB-encoded 8-bit)
-  uint32_t depth = 0;        // SideImageUse::depth, 0 near to 1 far (or 1 near, `depth_inverted`)
-  uint32_t motion = 0;       // SideImageUse::motion, render pixels from this frame to the last
-  uint32_t output = 0;       // SideImageUse::hdr or compute, the shown size
-  float jitter[2] = {0, 0};  // the projection's offset this frame, in render pixels
-  float motion_scale[2] = {1, 1};  // what turns `motion`'s values into render pixels
-  bool reset = false;              // the history means nothing (a cut, a new map)
-  bool depth_inverted = false;     // reversed-z: 1 is the near plane
-};
-
 // The colour a presenter's swap chain shows: 8-bit sRGB, or scRGB (RGBA16F in extended linear
 // sRGB: 1.0 is SDR white, more is brighter, on an HDR display).
 enum class PresentColour : uint8_t { sdr, scrgb };

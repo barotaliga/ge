@@ -142,8 +142,11 @@ struct Texture {
   // - `portal`: its faces are a teleporter's glowing field, where the family's liquids do not say
   //   it (46: the field's materials by name, `portal_field_name`, when ReadOptions::portal_fields
   //   asks); 29 and 38 mark it as a liquid.
+  // - `fire`: its faces are a flame's picture the modern look burns as gas instead (46: the flames'
+  //   materials by name, `flame_fire_name`, when ReadOptions::flame_fires asks).
   bool sky = false;
   bool portal = false;
+  bool fire = false;
   bool flowing = false;
   bool clear = false;
   Liquid liquid = Liquid::none;
@@ -160,6 +163,9 @@ const char* liquid_name(Liquid l);
 // Whether a 46 map's material is a teleporter's glowing field: the column of energy over a pad,
 // not a doorway's swirling disc, which looks through to where it leads (its material's portal).
 bool portal_field_name(std::string_view name);
+// Whether a 46 map's material is a burning flame's picture (a torch's, a brazier's); not a
+// wall of fire nor a team's coloured flame.
+bool flame_fire_name(std::string_view name);
 
 struct Lightmap {
   uint32_t width = 0, height = 0;

@@ -7,8 +7,10 @@
 # get them.
 #
 # What a program gets: the library `ge_vendor_upscale` (engine/gpu/vendor/), which registers each
-# upscaler built with the Vulkan side device (gpu/native/vendor_upscaler.hpp) from a static
-# initializer, and the vendor's run-time library copied beside the program.
+# upscaler built with the side device (gpu/native/vendor_upscaler.hpp) from a static initializer,
+# and the vendor's run-time library copied beside the program. The side device is Vulkan's on
+# Linux and Direct3D 12's on Windows: DLSS has a half for each (dlss.cpp, dlss_d3d12.cpp); XeSS is
+# Direct3D 12's alone (xess_d3d12.cpp), so Windows only.
 #
 # The SDK is fetched as a sparse git checkout of the vendor's public repository at a pinned
 # commit (only the headers, this platform's libraries and the licence) into GE_DEPS_DIR
@@ -18,12 +20,15 @@ include_guard(GLOBAL)
 option(GE_DLSS "Fetch NVIDIA's DLSS SDK at configure time (accepting its licence) for MPL programs" OFF)
 option(GE_XESS "Fetch Intel's XeSS SDK at configure time (accepting its licence) for MPL programs; Windows" OFF)
 
-# THE PINS. Moving one: the tag and the commit together, then run tests/gpu_dlss_test.cpp on a
-# machine with the vendor's GPU.
+# THE PINS. Moving one: the tag and the commit together (a tag's commit, not the tag object), then
+# run the gpu tests and a game with the upscaler on a machine with the vendor's GPU.
 set(GE_DLSS_REPO "https://github.com/NVIDIA/DLSS.git")
 set(GE_DLSS_TAG "v310.9.16")
 set(GE_DLSS_COMMIT "9981c6350dc58c0ce21f024fd65e31e851c31689")
 set(GE_DLSS_VERSION "310.9.16")
+set(GE_XESS_REPO "https://github.com/intel/xess.git")
+set(GE_XESS_TAG "v3.0.2")
+set(GE_XESS_COMMIT "8fe81bdbbaf00b3c1b733fd0d830c333dc84e6f0")
 
 set(GE_DEPS_DIR "${PROJECT_SOURCE_DIR}/.cache/deps" CACHE PATH
   "Where prebuilt dependencies are downloaded and unpacked")
@@ -75,23 +80,32 @@ endfunction()
 set(GE_VENDOR_UPSCALERS "")
 set(GE_VENDOR_RUNTIME "")  # the run-time libraries copied beside a program
 
+set(GE_VENDOR_SOURCES "")
+
 if(GE_DLSS)
-  if(NOT GE_GPU OR NOT GE_VULKAN_INCLUDE OR APPLE OR EMSCRIPTEN)
-    message(FATAL_ERROR "ge: GE_DLSS needs the native Vulkan side path (the Vulkan headers were "
-      "not found): install them, or configure with -DGE_DLSS=OFF; skill: gpu.")
+  if(NOT GE_GPU OR APPLE OR EMSCRIPTEN)
+    message(FATAL_ERROR "ge: GE_DLSS runs on the native side path of Linux (Vulkan) or Windows "
+      "(Direct3D 12), with the GPU build. next: configure with -DGE_DLSS=OFF here; skill: gpu.")
   endif()
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-    set(_ge_dlss_plat "Linux_x86_64")
-    set(_ge_dlss_static "libnvsdk_ngx.a")
-    set(_ge_dlss_runtime "rel/libnvidia-ngx-dlss.so.${GE_DLSS_VERSION}")
-  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(_ge_dlss_plat "Linux_aarch64")
-    set(_ge_dlss_static "libnvsdk_ngx.a")
-    set(_ge_dlss_runtime "rel/libnvidia-ngx-dlss.so.${GE_DLSS_VERSION}")
+  if(WIN32)
+    # Windows's side path is Direct3D 12 (d3d12_side.hpp): the static library for the dynamic CRT.
+    set(_ge_dlss_plat "Windows_x86_64")
+    set(_ge_dlss_static "x64/nvsdk_ngx_d.lib")
+    set(_ge_dlss_runtime "rel/nvngx_dlss.dll")
+    list(APPEND GE_VENDOR_SOURCES dlss_d3d12)
   else()
-    # Windows's side path is Direct3D 12 (d3d12_side.hpp): DLSS there comes with its D3D12 half.
-    message(FATAL_ERROR "ge: DLSS runs on Linux's Vulkan side path today (Windows's Direct3D 12 "
-      "half is still to come, M105k). next: configure with -DGE_DLSS=OFF here; see docs/goals/M105.md")
+    if(NOT GE_VULKAN_INCLUDE)
+      message(FATAL_ERROR "ge: GE_DLSS on Linux needs the native Vulkan side path (the Vulkan "
+        "headers were not found): install them, or configure with -DGE_DLSS=OFF; skill: gpu.")
+    endif()
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+      set(_ge_dlss_plat "Linux_x86_64")
+    else()
+      set(_ge_dlss_plat "Linux_aarch64")
+    endif()
+    set(_ge_dlss_static "libnvsdk_ngx.a")
+    set(_ge_dlss_runtime "rel/libnvidia-ngx-dlss.so.${GE_DLSS_VERSION}")
+    list(APPEND GE_VENDOR_SOURCES dlss)
   endif()
   set(_ge_dlss_dir "${GE_DEPS_DIR}/dlss-${GE_DLSS_TAG}")
   ge_vendor_checkout(GE_DLSS "${GE_DLSS_REPO}" "${GE_DLSS_TAG}" "${GE_DLSS_COMMIT}" "${_ge_dlss_dir}"
@@ -110,18 +124,39 @@ if(GE_DLSS)
 endif()
 
 if(GE_XESS)
-  message(FATAL_ERROR "ge: XeSS is not wired yet (M105k). next: configure with -DGE_XESS=OFF; see docs/goals/M105.md")
+  if(NOT WIN32 OR NOT GE_GPU OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "ge: XeSS runs on Windows's Direct3D 12 side path (64-bit) only. next: "
+      "configure with -DGE_XESS=OFF here; skill: gpu.")
+  endif()
+  set(_ge_xess_dir "${GE_DEPS_DIR}/xess-${GE_XESS_TAG}")
+  ge_vendor_checkout(GE_XESS "${GE_XESS_REPO}" "${GE_XESS_TAG}" "${GE_XESS_COMMIT}" "${_ge_xess_dir}"
+    /inc/ /LICENSE.txt /lib/libxess.lib /bin/libxess.dll)
+  add_library(ge_xess_sdk UNKNOWN IMPORTED GLOBAL)
+  set_target_properties(ge_xess_sdk PROPERTIES
+    IMPORTED_LOCATION "${_ge_xess_dir}/lib/libxess.lib"
+    INTERFACE_INCLUDE_DIRECTORIES "${_ge_xess_dir}/inc")
+  list(APPEND GE_VENDOR_UPSCALERS xess)
+  list(APPEND GE_VENDOR_SOURCES xess_d3d12)
+  list(APPEND GE_VENDOR_RUNTIME "${_ge_xess_dir}/bin/libxess.dll")
+  message(STATUS "ge: XeSS ${GE_XESS_TAG} on: MPL programs that call ge_link_vendor_upscalers get it")
 endif()
 
 if(GE_VENDOR_UPSCALERS)
   add_library(ge_vendor_upscale STATIC)
-  foreach(kind IN LISTS GE_VENDOR_UPSCALERS)
-    target_sources(ge_vendor_upscale PRIVATE "${PROJECT_SOURCE_DIR}/engine/gpu/vendor/${kind}.cpp")
+  foreach(source IN LISTS GE_VENDOR_SOURCES)
+    target_sources(ge_vendor_upscale PRIVATE "${PROJECT_SOURCE_DIR}/engine/gpu/vendor/${source}.cpp")
   endforeach()
-  target_include_directories(ge_vendor_upscale PRIVATE "${GE_VULKAN_INCLUDE}")
   target_link_libraries(ge_vendor_upscale PUBLIC ge_gpu PRIVATE ge_flags)
+  if(WIN32)
+    target_link_libraries(ge_vendor_upscale PRIVATE d3d12)
+  else()
+    target_include_directories(ge_vendor_upscale SYSTEM PRIVATE "${GE_VULKAN_INCLUDE}")
+  endif()
   if(GE_DLSS)
     target_link_libraries(ge_vendor_upscale PRIVATE ge_dlss_sdk)
+  endif()
+  if(GE_XESS)
+    target_link_libraries(ge_vendor_upscale PRIVATE ge_xess_sdk)
   endif()
 endif()
 

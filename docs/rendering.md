@@ -2166,6 +2166,18 @@ library (`ge_vendor_upscale`) that only an MPL program may link, and registered 
 device as a plug-in (`gpu/native/vendor_upscaler.hpp`). A program without it, a GPU it does not run
 on, or a driver without shared semaphores keeps the resolve, and setting it up says why.
 
+**On Windows** the same frame runs on the Direct3D 12 side device (`render::VendorSide` is
+`gpu::D3D12Side` there): the shared images are textures in a shared heap Dawn opens by their DXGI
+handles, and `D3D12Side::upscale` moves the inputs to the non-pixel-shader read state and the
+output to unordered access around the vendor's commands. DLSS has a Direct3D 12 half
+(`gpu/vendor/dlss_d3d12.cpp`, sharing its project id, sizes and words with the Vulkan half in
+`dlss_words.hpp`), and **Intel's XeSS** (`-DGE_XESS=ON`, Windows only, `gpu/vendor/xess_d3d12.cpp`)
+plugs in beside it under the same rules: fetched at a pinned commit, never in the tree, MPL
+programs only. XeSS is set up for one output size and a quality mode whose range of input sizes
+holds the render size (its AA mode at the same size), set up again when the sizes change, and
+meters the exposure itself. Neither runs in CI (no Windows GPU); the side device's half is held by
+a stand-in vendor in `gpu_d3d12_side_upscale_test` where Dawn draws with Direct3D 12.
+
 **As built (M7c)** (`render/taa.hpp`): the jitter is the Halton (2, 3) cycle, centred, of
 8 points at full size and `ceil(8 / scale²)` (at most 32) below it, applied to the projection
 as a sub-pixel shift (`fill_uniforms`'s `jitter_px`). The resolve is one compute pass at the

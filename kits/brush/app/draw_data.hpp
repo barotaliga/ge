@@ -180,8 +180,12 @@ struct PointLight {
   uint32_t seed = 0;       // the flicker's phase
   bool flame = false;      // a torch or a flame (warmer)
   Fire fire = Fire::none;  // the fire drawn at it (bsp_flames.hpp)
-  float sky = 0;           // the share of open sky over its fire, 0..1 (bsp_flames' place_fires)
-  bool physical = false;   // `value` is a luminous intensity, cd (a glowing liquid's light)
+  // Where its fire's base stands, engine metres, when it is not over the light (a 46 map's flame
+  // faces' foot, `flame_faces_fires`); else the base is the light's, lowered by its kind.
+  bool fire_placed = false;
+  double fire_at[3] = {0, 0, 0};
+  float sky = 0;          // the share of open sky over its fire, 0..1 (bsp_flames' place_fires)
+  bool physical = false;  // `value` is a luminous intensity, cd (a glowing liquid's light)
   // A light whose source the player can see (`seen_lights`): a flame, a globe, or a lamp beside a
   // face that glows. Only such a light throws a figure's shadow (bsp_draw.hpp); a fill light (an
   // entity alone in the air, standing in for light bounced round the room) lights without one.

@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
 #include "brush/map.hpp"
@@ -32,6 +33,16 @@ Liquid liquid_by_name(std::string_view name) {
 
 bool portal_field_name(std::string_view name) {
   return name == "models/mapobjects/teleporter/energy";
+}
+
+bool flame_fire_name(std::string_view name) {
+  if (!name.starts_with("textures/sfx/flame") && !name.starts_with("textures/sfx/xflame"))
+    return false;
+  // A wall of fire (dark, hell) and a team's coloured flame keep their own picture: the modern
+  // fire is a torch's or a brazier's, and orange.
+  for (std::string_view own : {"dark", "hell", "blue", "green", "red"})
+    if (name.find(own) != std::string_view::npos) return false;
+  return true;
 }
 
 const char* liquid_name(Liquid l) {
