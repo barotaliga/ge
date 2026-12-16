@@ -31,6 +31,7 @@
 
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/client/caption_glyphs.hpp"
 
 namespace ge::shooter {
 class ObituaryBook;
@@ -130,6 +131,9 @@ struct ClientModule {
   // Its record of the watched player over a recording of its own (demo_record.hpp, `demo_status`):
   // one begun for `d` when `d` is its, null when it is not or it keeps none.
   std::unique_ptr<DemoRecord> (*demo_record)(const Demo& d) = nullptr;
+  // Its glyph sheet read off its packs (caption_glyphs.hpp), the demo video's corner written in it;
+  // null: the engine's charset.
+  CaptionGlyphsFn caption_glyphs = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
   // What an entity of a recording it began flies as, by its effect bits; false: no missile.

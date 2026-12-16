@@ -2,7 +2,8 @@
 // the window, the web viewer and the demo video read Quake's content with, and nQuake's settings
 // pack (`cfg_nquake`, nquake.hpp), its own settings (q1_cvars.hpp), and its recording formats with
 // their conversions (q1_demo.hpp), and the Dzip archive its single-player recordings are shared in
-// (q1_demo_dzip.hpp). Quake's own effects and HUD are the shared client's defaults.
+// (q1_demo_dzip.hpp), and its glyph sheet for the demo video's words (q1_caption_glyphs.hpp).
+// Quake's own effects and HUD are the shared client's defaults.
 //
 // ge:summary Quake's row of the client module table: its adapter, settings pack and recordings
 // ge:keywords client-module q1 module-row adapter qw-adapter
@@ -10,6 +11,7 @@
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
+#include "shooters_edge/q1/client/q1_caption_glyphs.hpp"
 #include "shooters_edge/q1/client/q1_cvars.hpp"
 #include "shooters_edge/q1/client/q1_demo.hpp"
 #include "shooters_edge/q1/client/q1_demo_dzip.hpp"
@@ -29,6 +31,7 @@ const ClientModule q1_client_module{
         "milliseconds byte, a record type and the server data)",
     .archive = &q1_dzip_archive,
     .demo_record = &qw_demo_record,
+    .caption_glyphs = &q1_caption_glyphs,
     .adapter = &qw_adapter,
     .add_cvars = &add_q1_cvars,
     .convert_stream = &q1_convert_stream,
