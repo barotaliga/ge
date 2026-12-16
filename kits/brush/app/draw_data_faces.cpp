@@ -165,7 +165,8 @@ void lay_vertices(Loading& L) {
     const bool plain = sf.kind != SurfaceKind::sky && sf.kind != SurfaceKind::liquid;
     // A 46 map's teleporter field (ReadOptions::portal_fields) is drawn whatever its picture.
     const bool field = m.textures[sf.texture].portal;
-    if (hidden[size_t(model_of[si])] ||
+    // A 46 map's flame burnt as gas (ReadOptions::flame_fires) leaves its faces undrawn.
+    if (hidden[size_t(model_of[si])] || m.textures[sf.texture].fire ||
         (!field && plain && sf.texture < mips.size() && mips[sf.texture].hidden))
       kind = kHidden;
     else if (field)

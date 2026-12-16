@@ -18,7 +18,7 @@
 // ge:keywords test brush scene load_scene texture-source upscaled atlas mips st rect lit
 // ge:keywords surface-atlas relief seen-lights fill-light fixture palette-indices colormap
 // ge:keywords v46 light-page vertex-light luxel-block light-lift face-marks alternate-cycle
-// ge:keywords misc_teleporter column_vertices pad-column
+// ge:keywords misc_teleporter column_vertices pad-column flame_fires fire-faces
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
@@ -1026,4 +1026,55 @@ TEST(a_pad_teleporter_gets_a_column_kept_apart_from_the_faces) {
     const double dx = v.pos[0] - at[0], dz = v.pos[2] - at[2];
     CHECK(std::abs(std::sqrt(dx * dx + dz * dz) - 20 * ge::brush::kUnitM) < 1e-4);
   }
+}
+
+TEST(a_46_maps_flame_faces_become_a_fire_when_the_read_asks) {
+  // A torch's flame picture is hidden and stood as a fire of the modern look at its foot; a wall
+  // of fire and a team's coloured flame keep their own picture.
+  namespace br = ge::brush;
+  CHECK(br::flame_fire_name("textures/sfx/flame2") &&
+        br::flame_fire_name("textures/sfx/xflame1side"));
+  CHECK(!br::flame_fire_name("textures/sfx/flame1dark") &&
+        !br::flame_fire_name("textures/sfx/flameanim_blue") &&
+        !br::flame_fire_name("textures/sfx/fog"));
+  br::Fixture f = br::sample_fixture();
+  f.rooms[1].wall = "textures/sfx/flame2";  // the east door's walls
+  std::vector<uint8_t> file;
+  std::string error;
+  CHECK_MSG(br::write_bsp(f, br::Family::v46, &file, &error), error);
+  ba::Pack pack;
+  pack.bytes = file;
+  pack.files.push_back({"maps/hall.bsp", 0, uint32_t(file.size())});
+  const auto scene_of = [&](bool fires, ba::Scene* s) {
+    br::ReadOptions read;
+    read.flame_fires = fires;
+    CHECK_MSG(
+        ba::load_scene(pack, "maps/hall.bsp", grey_palette(), s, &error, {}, {}, nullptr, read),
+        error);
+  };
+  ba::Scene plain, burning;
+  scene_of(false, &plain);
+  scene_of(true, &burning);
+  const auto placed = [](const ba::Scene& s) {
+    size_t n = 0;
+    for (const ba::PointLight& l : s.lights)
+      n += l.fire_placed && l.fire != ba::Fire::none;  // large, or a lantern in the narrow door
+    return n;
+  };
+  // The door's two burning walls stand 64 units apart: a fire each.
+  CHECK_MSG(placed(plain) == 0 && placed(burning) == 2,
+            std::to_string(placed(plain)) + " " + std::to_string(placed(burning)));
+  size_t flame_faces = 0;
+  for (const ba::DrawVertex& v : burning.vertices) {
+    for (const br::Surface& sf : burning.map.surfaces) {
+      if (!burning.map.textures[sf.texture].fire) continue;
+      for (uint32_t i = sf.first; i < sf.first + sf.count; ++i)
+        if (burning.map.indices[i] == v.source) {
+          CHECK(v.kind == ba::kHidden);
+          ++flame_faces;
+        }
+    }
+  }
+  CHECK(flame_faces > 0);
+  for (const br::Texture& t : plain.map.textures) CHECK(!t.fire);
 }

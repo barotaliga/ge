@@ -277,8 +277,10 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     const bool is_sky = m != nullptr && m->sky;
     if (whole && !is_sky && !r.pictures[i].hidden) r.played[i] = 0;
     if (!whole && (r.pictures[i].hidden || r.pictures[i].rgba.empty())) r.played[i] = 0;
-    // A teleporter's field the frame draws as its own (r_teleports): none of its stages over it.
-    if (i < map.textures.size() && map.textures[i].portal) r.played[i] = 0;
+    // A teleporter's field (r_teleports) or a fire face (r_flames) the frame draws as its own:
+    // none of its stages over it.
+    if (i < map.textures.size() && (map.textures[i].portal || map.textures[i].fire))
+      r.played[i] = 0;
     r.own_sky = r.own_sky || (r.played[i] != 0 && is_sky);
     r.has_portal = r.has_portal || (r.played[i] != 0 && m != nullptr && br::looked_through(*m));
   }
