@@ -24,16 +24,17 @@
 namespace ge::shooter {
 
 // Movetypes: what moves an entity (gameloop's § Running an entity).
-constexpr int kMovetypeNone = 0;        // nothing; only thinks
-constexpr int kMovetypeWalk = 3;        // the player move (players only)
-constexpr int kMovetypeStep = 4;        // falls when off the ground, else only thinks
-constexpr int kMovetypeFly = 5;         // the toss rules without gravity
-constexpr int kMovetypeToss = 6;        // the toss rules
-constexpr int kMovetypePush = 7;        // the pusher rules (doors, plats, trains)
-constexpr int kMovetypeNoclip = 8;      // straight-line motion through everything
-constexpr int kMovetypeFlyMissile = 9;  // fly, with a missile's larger clip against monsters
-constexpr int kMovetypeBounce = 10;     // toss with a 1.5 rebound
-constexpr int kMovetypeLock = 12;       // nothing; the server holds the player
+constexpr int kMovetypeNone = 0;            // nothing; only thinks
+constexpr int kMovetypeWalk = 3;            // the player move (players only)
+constexpr int kMovetypeStep = 4;            // falls when off the ground, else only thinks
+constexpr int kMovetypeFly = 5;             // the toss rules without gravity
+constexpr int kMovetypeToss = 6;            // the toss rules
+constexpr int kMovetypePush = 7;            // the pusher rules (doors, plats, trains)
+constexpr int kMovetypeNoclip = 8;          // straight-line motion through everything
+constexpr int kMovetypeFlyMissile = 9;      // fly, with a missile's larger clip against monsters
+constexpr int kMovetypeBounce = 10;         // toss with a 1.5 rebound
+constexpr int kMovetypeBounceMissile = 11;  // bounce, with a missile's larger clip against monsters
+constexpr int kMovetypeLock = 12;           // nothing; the server holds the player
 
 // Solids: how an entity meets others.
 constexpr int kSolidNot = 0;       // no interaction (unlinked from the area tree)
