@@ -1,4 +1,9 @@
-// The squad's voice (bot/brain/voice.hpp).
+// The squad's voice (bot/brain/voice.hpp): the queue said line by line on the caller's clock.
+//
+// ge:summary The squad's voice: the queue said line by line, stale lines dropped
+// ge:keywords voice squad-voice speech-pace speaker queue stale-line
+// ge:skill bots
+// ge:test tests/bot_voice_test.cpp
 #include "bot/brain/voice.hpp"
 
 #include <algorithm>

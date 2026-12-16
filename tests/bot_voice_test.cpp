@@ -2,7 +2,8 @@
 // the pace of speech; the same words from the same bot are not queued twice; a line waiting too
 // long is dropped; the point a line is about comes with it.
 //
-// ge:summary Tests: the squad's voice paces lines like speech, one speaker at a time, drops stale ones
+// ge:summary Tests: the squad's voice paces lines like speech, one speaker at a time,
+// ge:summary drops stale ones
 // ge:keywords test voice squad-voice speech-pace speaker stale-line exact-point
 // ge:skill bots testing
 #include <string>
@@ -27,7 +28,8 @@ br::VoiceTalk talk(int seat, const char* text) {
 // The voice ticked every 13 ms from `from` to `to`, s; the lines heard with the time each came.
 std::vector<std::pair<double, br::VoiceTalk>> run(br::Voice& v, double from, double to) {
   std::vector<std::pair<double, br::VoiceTalk>> out;
-  for (double t = from; t <= to; t += 0.013) {
+  for (int i = 0; from + i * 0.013 <= to; i++) {
+    const double t = from + i * 0.013;
     std::vector<br::VoiceTalk> heard;
     br::voice_tick(v, t, heard);
     for (br::VoiceTalk& h : heard) out.emplace_back(t, std::move(h));

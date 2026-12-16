@@ -8,7 +8,8 @@
 // queue words it already has waiting. The clock is the caller's, in seconds; nothing here reads a
 // game, so every game module's squad uses it alike.
 //
-// ge:summary The squad's voice: lines between one process's bots, one speaker at a time, at speech pace
+// ge:summary The squad's voice: lines between one process's bots, one speaker at a time,
+// ge:summary at the pace of speech
 // ge:keywords voice squad-voice speech-pace speaker queue words-per-second stale-line exact-point
 // ge:keywords voice_say voice_tick voice_seconds sebot brain
 // ge:skill bots shooterbots
