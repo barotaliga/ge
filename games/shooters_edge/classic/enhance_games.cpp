@@ -58,7 +58,9 @@ constexpr GameReach kReach[] = {
      "q2: read by its own effects, not checked yet; q3: no effects of ours (M107f)"},
     {"r_warps", "WWUP",
      "q2: not checked yet; q3: the dust and the view's warp, its figures not dissolved (M107f)"},
-    {"r_respawns", "WWUM", "q2: not checked yet; q3: no effects of ours (M107f)"},
+    {"r_respawns", "WWUW",
+     "q2: not checked yet; q3: clocked from each pickup seen by the game's own times (a map's "
+     "wait or spread is not known to a client)"},
     {"r_missiles", "WNUN",
      "qw: no monsters; q2: read by its own monsters' effects, not checked yet; q3: no monsters"},
     {"r_burning", "WWUM", "q2: not checked yet; q3: no effects of ours (M107f)"},

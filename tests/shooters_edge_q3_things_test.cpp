@@ -28,6 +28,7 @@
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
+#include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
@@ -195,6 +196,45 @@ TEST(a_power_is_a_shell_over_each_part_and_the_unseen_wear_the_shimmer_alone) {
   CHECK(unseen.meshes.size() == plain);
   for (const ba::PlacedMesh& mesh : unseen.meshes)
     CHECK(mesh.material == unseen.meshes[0].material);
+}
+
+TEST(an_item_coming_back_is_its_hologram_for_the_last_half_second_under_r_respawns) {
+  // The game's own clock for an item taken from the map, which a client reads off the pickup.
+  gc::Q3Pickup how;
+  const auto items = gc::q3_items(true);
+  const auto seconds = [&](const char* name) {
+    return gc::q3_return_seconds(items[size_t(gc::q3_find_item(name))], how);
+  };
+  CHECK(seconds("item_armor_combat") == 25 && seconds("item_health_mega") == 35);
+  CHECK(seconds("weapon_rocketlauncher") == 5 && seconds("item_quad") == 120);
+  how.game_type = gc::kQ3GameTeam;
+  CHECK(seconds("weapon_rocketlauncher") == 30);
+
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  const int32_t rocket_gun = gc::q3_find_item(gc::kQ3ItemWeapon, gc::kQ3RocketLauncher);
+  scene.returning.push_back({.entity = 41, .item = rocket_gun, .origin = {200, 64, 16}});
+  // The materials of the meshes drawn (a frame's meshes live until the next frame).
+  const auto drawn = [&](int32_t left_ms) {
+    scene.returning[0].left_ms = left_ms;
+    std::vector<uint32_t> materials;
+    for (const ba::PlacedMesh& mesh : stage.frame(scene).meshes) materials.push_back(mesh.material);
+    return materials;
+  };
+  stage.picture.ce.respawns = true;
+  CHECK(drawn(800).empty());  // too long left to show
+  const std::vector<uint32_t> holo = drawn(250);
+  CHECK(holo.size() == size_t{1});  // the likeness alone, in the blue shell
+  const std::vector<uint32_t> last = drawn(40);
+  CHECK(last.size() == size_t{2});  // and the item itself under it, at the end
+  if (holo.size() == 1 && last.size() == 2) {
+    CHECK(holo[0] == last[0]);
+    CHECK(last[1] != last[0]);
+  }
+  stage.picture.ce.respawns = false;  // the game's own: nothing until it is back
+  CHECK(drawn(250).empty());
 }
 
 TEST(the_viewers_own_figure_stands_in_no_view_of_its_own_eyes) {

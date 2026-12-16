@@ -108,6 +108,10 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
     p.fired[size_t(h.entity)] = time;  // the flash at its muzzle
     if (size_t(h.entity) < kSlots) s.fired[size_t(h.entity)] = s.time;
   }
+  // A pickup, for the item's way back (r_respawns): matched to the item gone from the frame.
+  if ((h.event == gc::kQ3EvItemPickup || h.event == gc::kQ3EvGlobalItemPickup) && h.parm > 0 &&
+      p.picked.size() < kPickedKept)
+    p.picked.push_back({h.parm, h.at, time});
   if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0)
     p.landed = time, p.land_dip = dip;  // the watched player's view dips
   if (p.hosted) return;                 // the mod's client game starts its own

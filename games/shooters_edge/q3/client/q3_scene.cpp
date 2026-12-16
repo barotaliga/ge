@@ -323,6 +323,7 @@ void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene, const Q3Scene*
     if (const Q3SceneItem* was = same(from.items, item.entity); was != nullptr)
       between(was->origin, f, item.origin);
   }
+  for (Q3SceneReturning& r : scene.returning) r.left_ms += ahead;
   for (Q3SceneProp& prop : scene.props) {  // a mover's two props ride together
     const auto was = std::ranges::find_if(from.props, [&](const Q3SceneProp& w) {
       return w.entity == prop.entity && w.model == prop.model;

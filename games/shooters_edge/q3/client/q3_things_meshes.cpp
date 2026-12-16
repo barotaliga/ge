@@ -10,6 +10,8 @@
 #include <bit>
 #include <cstring>
 
+#include "shooters_edge/classic/enhance/hologram.hpp"
+
 namespace shooters_edge::client {
 
 using namespace detail::q3_things;
@@ -197,7 +199,8 @@ void Q3Things::add_mark(const ThingsFrame& f, const Q3SceneFigure& fig) {
   if (second) add_picture(*eyes_.through, at, kMarkRadius, marks_[which], 2, 255);
 }
 
-void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item) {
+void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item,
+                        int32_t material) {
   if (item.item <= 0 || size_t(item.item) >= items_.size()) return;
   const size_t row = size_t(item.item);
   if (!item_read_[row][0]) return;
@@ -209,7 +212,7 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   // turn.
   if (f.picture != nullptr && f.picture->q3fx.simple_items && kind.kind != gc::kQ3ItemTeam &&
       icons_[row] >= 0) {
-    if (!fits(Size{2, 8, 12})) return;
+    if (material >= 0 || !fits(Size{2, 8, 12})) return;  // an icon comes back as it is
     add_picture(eyes_.eye, item.origin, kSimpleItemRadius, icons_[row],
                 eyes_.through != nullptr ? 1 : 0, 255);
     if (eyes_.through != nullptr)
@@ -222,9 +225,10 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
       ge::shooter::angle_vectors({0, health ? clock.turn_fast : clock.turn, 0});
   Vec3f at = item.origin;
   at.z += clock.lift;
-  // One that came back for taking grows to its size over a second.
-  const float grown =
-      item.back_ms >= 0 && item.back_ms < kItemGrowMs ? float(item.back_ms) / kItemGrowMs : 1.0f;
+  // One that came back for taking grows to its size over a second (not after its hologram).
+  const float grown = !holograms_ && item.back_ms >= 0 && item.back_ms < kItemGrowMs
+                          ? float(item.back_ms) / kItemGrowMs
+                          : 1.0f;
   float scale = grown;
   if (kind.kind == gc::kQ3ItemWeapon && kind.tag > 0 && kind.tag < gc::kQ3TeamArenaWeaponCount) {
     // A weapon's model is made about its grip: it turns about its middle here.
@@ -238,10 +242,13 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   on.look = &items_[row][0].look;
   on.place = place_of(at, turned, scale);
   on.lit_at = on.place.origin;
+  on.material = material;
   const auto first = uint32_t(list_.size());
   ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
-  // It throws its shadow under the moving lights (the sphere or ring with it, mostly light, not).
-  if (list_.size() > first) thing_casters_.push_back({first, uint32_t(list_.size()) - first});
+  // It throws its shadow under the moving lights (the sphere or ring with it, mostly light, not);
+  // a hologram none.
+  if (material < 0 && list_.size() > first)
+    thing_casters_.push_back({first, uint32_t(list_.size()) - first});
 
   // What goes with it: a health's sphere standing still, a power-up's ring turning the other way.
   const bool power = kind.kind == gc::kQ3ItemPowerup;
@@ -252,7 +259,27 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   with.look = &items_[row][1].look;
   with.place = place_of(at, ge::shooter::angle_vectors({0, power ? clock.ring : 0, 0}), grown);
   with.lit_at = with.place.origin;
+  with.material = material;
   ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, with, eyes_);
+}
+
+// Each item coming back within the hologram's lead (classic/enhance/hologram.hpp): its likeness in
+// the blue shell where it will lie, and over the last of it the item itself under that shell, so
+// the real one takes its place with no step.
+void Q3Things::add_returning(const ThingsFrame& f, const Q3Scene& scene) {
+  if (!holograms_ || shells_.hologram < 0) return;
+  for (const Q3SceneReturning& r : scene.returning) {
+    const ge::classic::HologramLook h =
+        ge::classic::hologram_look(double(r.left_ms) / 1000.0, double(scene.time_ms) / 1000.0);
+    if (!h.shown) continue;
+    Q3SceneItem item;
+    item.entity = r.entity;
+    item.item = r.item;
+    item.origin = r.origin;
+    item.angles = r.angles;
+    add_item(f, scene, item, shells_.hologram);
+    if (h.blue < 0.5f) add_item(f, scene, item);
+  }
 }
 
 // A model stood as its entity stands: one of its own, or the second one a platform carries.

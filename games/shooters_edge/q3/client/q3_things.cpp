@@ -280,6 +280,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
 
   // Every light before any mesh: a model is lit by all of the frame's.
   shared_ = q3_shared_fx(f.picture, f.classic);
+  holograms_ = f.picture != nullptr && f.picture->ce.respawns && !f.classic;
   collect_lights(*scene, order_);
   list_.lights = lights_;
   // Under r_fog_areas the fog brushes are the frame's area fog: no figure lays its own.
@@ -302,6 +303,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
       add_shot(f, *scene, scene->shots[at - figures - items]);
     }
   }
+  add_returning(f, *scene);
   for (const Q3SceneProp& prop : scene->props) add_prop(f, prop);
   bases_.add(f, *scene, eyes_, list_, room_);
   looks_.add_blasts(f, *scene, eyes_, list_, room_);

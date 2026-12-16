@@ -88,6 +88,7 @@ bool Q3Things::read(const ThingsRead& r) {
   shells_.suit_weapon = q3_material_of(r, "powerups/battleWeapon");
   shells_.unseen = q3_material_of(r, "powerups/invisibility");
   shells_.regen = q3_material_of(r, "powerups/regen");
+  shells_.hologram = q3_material_of(r, "powerups/blueflag");  // r_respawns
 
   // The figures the match shows, each once; and, a level read before anyone in it is known (a
   // server just joined), the default one, which whoever is met first wears until the level is
