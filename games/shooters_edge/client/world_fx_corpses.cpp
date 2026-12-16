@@ -6,9 +6,12 @@
 // wears the model it burst in (the game's corpse goes on lying unseen; a respawn, a new model or
 // the entity gone lets it be seen again).
 //
-// - **Which games.** Those whose rules leave their dead whole (Quake's family: a corpse there
-//   is not even struck by a shot, so the hits that meet it are the effects' own,
-//   world_fx_shot.cpp's `corpse_struck`). A game whose rules gib their own dead (Quake II's, Quake
+// - **Which games.** Those whose rules leave their dead whole (Quake's family on other servers: a
+//   corpse there is not even struck by a shot, so the hits that meet it are the effects' own,
+//   world_fx_shot.cpp's `corpse_struck`). Quake's rules on our own servers burst a body a blast
+//   takes below its gib line: its entity turns its head as Quake II's does, and the body bursts at
+//   once the same way (one ours burst first keeps the server's pieces hidden). A game whose rules
+//   gib their own dead (Quake II's, Quake
 //   III Arena's: FxModule::gibs_its_dead) says when a body bursts, and its pieces fly our way:
 //   Quake II's limp body whose entity the server turns a piece bursts as ours do, the server's
 //   pieces of it hidden and their models thrown in their place (`claim_server_gibs`); Quake III
@@ -206,9 +209,7 @@ void throw_burst(const FxScene& l, FxState& s, const RagdollBurst& b, double t, 
 void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
   out.burst_now.clear();
   out.gore_kills.clear();
-  const bool own_dead = l.game_fx != nullptr && l.game_fx->gibs_its_dead;
-  if (!s.on.ragdoll_gibs || s.models == nullptr || l.game_fx == nullptr ||
-      (!own_dead && !s.on.gore)) {
+  if (!s.on.ragdoll_gibs || s.models == nullptr || l.game_fx == nullptr) {
     s.claimed.clear();
     s.claims.clear();
     s.own_pieces.clear();
@@ -233,15 +234,20 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
   std::erase_if(s.claims, [t](const FxState::Claim& c) { return c.t > t || t - c.t > kClaimS; });
   std::erase_if(s.own_pieces,
                 [t](const auto& kv) { return kv.second.t > t || t - kv.second.t > kOwnKeepS; });
-  // The limp bodies the server burst: each one's entity turned one of its pieces (the head).
+  // The limp bodies the server burst: each one's entity turned one of its pieces (the head). In
+  // every game: one whose rules gib their own dead does it always, Quake's on our servers when a
+  // blast takes a body below its gib line; the server's word bursts ours at once.
   for (const Placed& m : l.models) {
-    if (!own_dead || !bleeds(m) || !first_seen(m) || s.claimed.contains(m.entity) ||
-        !ragdoll_falling(wm.ragdolls, m.entity))
+    if (!bleeds(m) || !first_seen(m) || s.claimed.contains(m.entity)) continue;
+    if (ragdoll_falling(wm.ragdolls, m.entity)) {
+      out.burst_now.push_back(m.entity);
+      s.own_pieces[m.entity] = {t, {m.modelindex}};
+    } else if (!s.burst_hidden.contains(m.entity)) {
       continue;
-    out.burst_now.push_back(m.entity);
+    }
+    // A body ours burst already (its own tally first): the server's pieces of it hidden too.
     s.claims.push_back({m.origin, t, m.entity});
     s.claimed[m.entity] = m.modelindex;
-    s.own_pieces[m.entity] = {t, {m.modelindex}};
   }
   // r_gore: a figure killed outright (drawn alive the frame before, its entity turned its head):
   // torn from the pose it stood in, the head and the pieces the game threw hidden.

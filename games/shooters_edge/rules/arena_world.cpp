@@ -237,7 +237,7 @@ void worldspawn(A& q) {
   midair_read(q);
   quake_read(q);
   if (quake_rules(q)) {
-    quake_corpses_make(q);
+    quake_corpses_make(q);  // the last four bodies kept (the arena's own make them at a death)
     q.cvar_set(q.s(s_sv_gravity), q.s(q.is(q.mapname(), "e1m8") ? s_g100 : s_g800));
   }
   player_precache(q);

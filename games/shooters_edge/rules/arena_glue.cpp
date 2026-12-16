@@ -330,10 +330,8 @@ void give_inventory(A& q) {
 }
 
 void player_respawn(A& q) {
-  if (quake_rules(q)) {
-    quake_corpse(q);         // the body stays where it lies
-    q.set_gf(q.parm(1), 0);  // and the kit is the default one
-  }
+  quake_corpse(q);                             // the body stays where it lies
+  if (quake_rules(q)) q.set_gf(q.parm(1), 0);  // and Quake's kit is the default one
   q.set_f(q.self(), q.L.f.deadflag, kDeadRespawnable);
   PutClientInServer(q);
 }

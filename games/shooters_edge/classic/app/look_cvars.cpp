@@ -241,6 +241,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
            .related = "v_ragdoll"},
           &picture.ragdoll_gibs),
       "0");
+  bind(cv,
+       {.name = "v_ragdoll_start",
+        .flags = gc::kArchive,
+        .help = "With v_ragdoll on, how much of its death animation a body plays before it goes "
+                "limp: the stagger and the start of the fall as the game drew them, then the body "
+                "falls the rest of the way as it would. A share of the animation.",
+        .min = 0,
+        .max = 1,
+        .values = "0: limp at the first frame of the death; 0.35: about a third of it first (the "
+                  "default); 1: the whole animation, then limp where it ends",
+        .related = "v_ragdoll"},
+       &picture.ragdoll_start);
   ge::classic::classic_mode(bind(
       cv,
       {.name = "r_gore",
