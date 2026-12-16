@@ -337,7 +337,8 @@ TEST(at_half_size_the_fire_lands_alike_and_only_in_its_rectangle) {
   const ge::gpu::Image b = frame(d, half, out, one, 0.1);
   // The staged ball's rectangle holds the middle of the picture and not its edges.
   const uint32_t* rect = half.explosions.rect;
-  CHECK(rect[0] > 8 && rect[0] < kW / 2 && rect[0] + rect[2] > kW / 2 && rect[0] + rect[2] < kW - 8);
+  CHECK(rect[0] > 8 && rect[0] < kW / 2 && rect[0] + rect[2] > kW / 2 &&
+        rect[0] + rect[2] < kW - 8);
   // The same fire, a texel's blur apart: as much change as at full size, about the same place.
   double fire_a = 0, fire_b = 0, edge = 0, at_a[2] = {0, 0}, at_b[2] = {0, 0};
   for (uint32_t y = 0; y < kH; ++y) {

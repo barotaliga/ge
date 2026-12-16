@@ -22,9 +22,9 @@
 // - THE COST is a pixel's steps where a fireball covers the screen, and nothing elsewhere: two
 //   fetches a step (five where the smoke is lit), one draw for every blast. From a render
 //   `ExplosionSettings::half_from` wide up the march runs at HALF SIZE (one ray a 2 x 2 block)
-//   and explosions_up.wgsl lays it over the picture by depth, so a big render pays a quarter. At most kMaxExplosions are
-//   drawn a frame (the nearest kept), back to front, premultiplied over the picture; each writes
-//   the motion target's reactive channel so TAA does not smear it.
+//   and explosions_up.wgsl lays it over the picture by depth, so a big render pays a quarter. At
+//   most kMaxExplosions are drawn a frame (the nearest kept), back to front, premultiplied over the
+//   picture; each writes the motion target's reactive channel so TAA does not smear it.
 // - MUZZLE FIRE (render/muzzle.hpp) is drawn by the same march: a shot's flame is a ball
 //   STRETCHED along the barrel (the ray's offset squeezed along the axis by the flame's length
 //   over its width, the noise read in the squeezed frame so its billows streak down the

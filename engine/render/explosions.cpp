@@ -238,7 +238,8 @@ void cover(const GpuBlast& g, const CameraMatrices& cam, uint32_t width, uint32_
   for (int k = 0; k < 4; ++k) {
     const double sx = (k & 1) ? 1 : -1, sy = (k & 2) ? 1 : -1;
     float p[4], q[4];
-    for (int i = 0; i < 3; ++i) p[i] = static_cast<float>(c[i] + (side[i] * sx + up[i] * sy) * half);
+    for (int i = 0; i < 3; ++i)
+      p[i] = static_cast<float>(c[i] + (side[i] * sx + up[i] * sy) * half);
     p[3] = 1;
     transform(cam.view_proj, p, q);
     if (q[3] <= 1e-6f) return all();
