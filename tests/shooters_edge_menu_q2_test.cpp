@@ -118,7 +118,10 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   for (const char* b : {"m_banner_game", "m_banner_multiplayer", "m_banner_options",
                         "m_banner_video", "m_banner_join_server"})
     art.pictures.emplace(b, make_image(275, 32, hex(0x505050)));
-  CHECK(art.plates() && !art.loaded() && art.menu_ready());
+  art.game = "q2";  // what Quake II's adapter says of its plates
+  art.screen = 240;
+  art.game_rows = {.name = 32, .ease = 12, .edition = 2};
+  CHECK(art.of("q2") && !art.loaded() && art.menu_ready());
   CHECK(art.screen_height() == 240);
   CHECK(sm::banner_of("options") == "m_banner_options" && sm::banner_of("help").empty());
 

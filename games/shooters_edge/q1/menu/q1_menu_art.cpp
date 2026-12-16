@@ -254,6 +254,8 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
     *out = {};
     return false;
   }
+  out->game = "q1";
+  out->lobby = true;  // the lobby and the scoreboard in the strips' pictures too
   return true;
 }
 
