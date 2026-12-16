@@ -542,7 +542,7 @@ TEST(with_r_gore_a_figure_worked_out_each_frame_tears_into_pieces_drawn_from_the
   for (int n = 1; n <= 30; n++) {
     const double t = n / 60.0;
     cl::begin_ragdolls(r, t);
-    cl::step_gore_points(r, world, t);
+    cl::step_gore_points(r, world, t, 64);
   }
   for (const cl::Ragdoll& b : r.bodies) {
     CHECK(b.gore && b.entity == -1 && b.cap_slot == ~0u);
@@ -558,4 +558,29 @@ TEST(with_r_gore_a_figure_worked_out_each_frame_tears_into_pieces_drawn_from_the
   in.step = 0;
   CHECK(!cl::ragdoll_points(r, world, in, 0.5, out, normals));
   CHECK(r.bodies.size() >= 2);
+  // A piece is its own bones' points, fewer than the body's it keeps; every link it keeps holds
+  // two of them.
+  for (const cl::Ragdoll& b : r.bodies) {
+    std::array<int32_t, ge::ragdoll::kMaxPoints> own{};
+    const size_t n = cl::ragdoll_own_points(b, own);
+    CHECK(n > 0 && n < size_t(b.body.points));
+    std::array<bool, ge::ragdoll::kMaxPoints> is_own{};
+    for (size_t j = 0; j < n; j++) is_own[size_t(own[j])] = true;
+    for (int32_t l = 0; l < b.body.links; l++)
+      CHECK(is_own[size_t(b.body.link[size_t(l)].a)] && is_own[size_t(b.body.link[size_t(l)].b)]);
+  }
+  // On the floor, each piece comes to rest by its own points (not the body's others it keeps,
+  // which lie about where they fell), and is stepped no more.
+  for (int n = 31; n <= 240; n++) {
+    const double t = n / 60.0;
+    cl::begin_ragdolls(r, t);
+    cl::step_gore_points(r, world, t, 64);
+  }
+  for (const cl::Ragdoll& b : r.bodies) CHECK(b.body.asleep);
+  // No more pieces than room for: the newest are kept.
+  uint64_t newest = 0;
+  for (const cl::Ragdoll& b : r.bodies) newest = std::max(newest, b.piece);
+  cl::begin_ragdolls(r, 4.1);
+  cl::step_gore_points(r, world, 4.1, 1);
+  CHECK(r.bodies.size() == 1 && r.bodies[0].piece == newest);
 }
