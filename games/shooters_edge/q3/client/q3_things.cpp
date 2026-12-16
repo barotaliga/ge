@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things.hpp"
 
+#include "shooters_edge/client/death_view.hpp"
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
 namespace shooters_edge::client {
@@ -66,6 +67,33 @@ void Q3Things::begin_limp(const ThingsFrame& f, const Q3Scene& scene) {
   limp_world_.brush_mask = uint32_t(gc::kQ3MaskDeadSolid);
   limp_world_.blows = blows_;
   limp_world_.gravity_m = kGravityUnits * kUnitM;
+}
+
+// A burst this near where a player last stood (units) is his (v_deathcam's head).
+constexpr float kHeadBurstReach = 64;
+
+bool Q3Things::head_of(int entity, ThingsHead& out) const {
+  const int32_t e = entity > 0 ? entity : own_entity_;
+  if (e <= 0) return false;
+  RagdollHead bone;
+  if (ragdoll_head(ragdolls_, e, bone)) {
+    out.body = true;
+    out.eye[0] = bone.eye.x, out.eye[1] = bone.eye.y, out.eye[2] = bone.eye.z;
+    out.centre[0] = bone.centre.x, out.centre[1] = bone.centre.y, out.centre[2] = bone.centre.z;
+    out.turn[0] = bone.turn.x, out.turn[1] = bone.turn.y, out.turn[2] = bone.turn.z;
+    out.turn[3] = bone.turn.w;
+    return true;
+  }
+  // Burst: the skull of the burst where he last stood.
+  const auto seen = memory_.find(e);
+  if (seen == memory_.end()) return false;
+  ge::shooter::Vec3f at{}, angles{};
+  bool spun = false;
+  if (!effects_.skull_near(seen->second.at, kHeadBurstReach, at, angles, spun)) return false;
+  out.piece = true;
+  out.spun = spun;
+  for (int k = 0; k < 3; ++k) out.at[k] = at[k], out.angles[k] = angles[k];
+  return true;
 }
 
 // A figure that has started to die: its three parts' vertices as the animation stands them, fallen
@@ -254,7 +282,11 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   shared_ = q3_shared_fx(f.picture, f.classic);
   collect_lights(*scene, order_);
   list_.lights = lights_;
-  list_.fogs = f.map->fogs;
+  // Under r_fog_areas the fog brushes are the frame's area fog: no figure lays its own.
+  if (f.picture != nullptr && f.picture->ce.fog_areas && !f.classic)
+    list_.fogs = {};
+  else
+    list_.fogs = f.map->fogs;
   eyes_.eye = ba::eye_of(*f.eye);
   eyes_.fov_y = f.eye->fov_y;
   eyes_.through = f.through;
@@ -284,6 +316,11 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
     });
   }
   casters_.insert(casters_.end(), thing_casters_.begin(), thing_casters_.end());
+  // v_deathcam: the viewer's head as this frame drew it, for the next view.
+  if (f.fx->own_head != nullptr) {
+    *f.fx->own_head = {};
+    head_of(f.fx->has_own ? f.fx->own.entity : 0, *f.fx->own_head);
+  }
   return {list_.placed(), lights_, casters_};
 }
 

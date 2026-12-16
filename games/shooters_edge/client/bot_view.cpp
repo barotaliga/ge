@@ -256,7 +256,7 @@ void draw_bot_view(ge::ui::DrawList& o, const ge::render::FrameView& view, int w
       const sn::BotSeat& s = *sp;
       const bt::Fighter& f = *s.fighter;
       const double tn = s.mirror->s.sv.time;
-      const sh::Edict& me = s.mirror->s.sv.edicts[static_cast<size_t>(s.c.playernum) + 1];
+      const sh::Edict& me = s.mirror->s.sv.edicts[static_cast<size_t>(s.c->slot()) + 1];
       Vec2 m;
       if (!pr.at(me.origin, m)) continue;
       for (const sb::Contact& c : f.bot.senses.contacts) {
@@ -309,15 +309,14 @@ void draw_bot_view(ge::ui::DrawList& o, const ge::render::FrameView& view, int w
       for (const auto& s : t.seats) {
         if (!s->set_up || !s->mirror || !s->fighter) continue;
         const sh::Edict& e = s->mirror->s.sv.edicts[static_cast<size_t>(slot) + 1];
-        if (e.free || slot == s->c.playernum || (s->fighter->bot.senses.friends >> slot & 1u) ||
+        if (e.free || slot == s->c->slot() || (s->fighter->bot.senses.friends >> slot & 1u) ||
             e.health <= 0)
           continue;
         Vec2 p;
         if (!pr.at(e.origin, p)) break;
         o.line({p.x - 7, p.y - 7}, {p.x + 7, p.y + 7}, 3, {1, 0.6f, 0.1f, 1});
         o.line({p.x - 7, p.y + 7}, {p.x + 7, p.y - 7}, 3, {1, 0.6f, 0.1f, 1});
-        const std::string& info = s->c.userinfos[slot];
-        o.text(font, 11, p.x, p.y + 18, sn::info_get(info, "name"), {1, 0.6f, 0.1f, 1},
+        o.text(font, 11, p.x, p.y + 18, s->c->name_of(slot), {1, 0.6f, 0.1f, 1},
                ge::ui::Align::center);
         break;
       }
@@ -330,13 +329,7 @@ void draw_bot_view(ge::ui::DrawList& o, const ge::render::FrameView& view, int w
          {0.05f, 0.055f, 0.07f, 0.9f});
   float y = 26;
   int ours = 0, theirs = 0;
-  if (!t.seats.empty()) {
-    const sn::QwClientEnd& c = t.seats[0]->c;
-    for (int i = 0; i < 32; i++) {
-      if (c.userinfos[i].empty() || !sn::info_get(c.userinfos[i], "*spectator").empty()) continue;
-      (sn::info_get(c.userinfos[i], "team") == c.cfg.team ? ours : theirs) += c.frags[i];
-    }
-  }
+  if (!t.seats.empty()) sn::team_score(*t.seats[0]->c, ours, theirs);
   o.text(font, 20, x0, y, "TEAM " + t.cfg.team + "   " + (t.map.empty() ? "-" : t.map), kInk);
   y += 24;
   o.text(font, 18, x0, y,
@@ -350,16 +343,15 @@ void draw_bot_view(ge::ui::DrawList& o, const ge::render::FrameView& view, int w
     o.rect({x0, y - 10, 9, 9}, col, 2);
     std::string head = s.name + "  " + sb::aim_skill_name(s.skill);
     if (!s.set_up || !s.fighter) {
-      o.text(font, 13, x0 + 14, y, head + "  " + sn::client_stage_name(s.c.stage), kDim);
+      o.text(font, 13, x0 + 14, y, head + "  " + sn::client_stage_name(s.c->stage()), kDim);
       y += 34;
       continue;
     }
     const bt::Fighter& f = *s.fighter;
-    const sn::QwClientEnd& c = s.c;
-    const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(c.playernum) + 1].origin;
-    head += "   h" + std::to_string(c.stats[0]) + " a" + std::to_string(c.stats[4]) + " " +
-            shooters_edge::profiles::q1_weapon_name(c.stats[10], "-") + "   frags " +
-            std::to_string(c.frags[c.playernum]);
+    const sn::SquadClient& c = *s.c;
+    const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(c.slot()) + 1].origin;
+    head += "   h" + std::to_string(c.health()) + " a" + std::to_string(c.armour()) + " " +
+            c.weapon() + "   frags " + std::to_string(c.frags(c.slot()));
     o.text(font, 13, x0 + 14, y, head, kInk);
     std::string goal = "-";
     if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
@@ -420,6 +412,7 @@ void draw_bot_view(ge::ui::DrawList& o, const ge::render::FrameView& view, int w
 
 sn::BotTeamConfig bot_team_config(const Args& a) {
   sn::BotTeamConfig bc;
+  bc.game = &sn::squad_q1();
   bc.server = a.server;
   bc.bots = a.bots;
   bc.team = a.team;

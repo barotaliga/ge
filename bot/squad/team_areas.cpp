@@ -1,9 +1,9 @@
-// The map's areas as a bot team believes them (bot/q1/team_areas.hpp).
+// The map's areas as a bot team believes them (bot/squad/team_areas.hpp).
 //
 // ge:summary The map's areas as a bot team believes them: safe, lost, contested, unknown; the feed
 // ge:keywords team-areas cut-areas node-area liquids news feed
 // ge:skill bots net
-#include "bot/q1/team_areas.hpp"
+#include "bot/squad/team_areas.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -94,7 +94,7 @@ void team_areas_update(TeamAreas& a, const BotTeam& t) {
     const BotSeat& s = *sp;
     if (!s.set_up || !s.fighter || !s.mirror) continue;
     const bt::Fighter& f = *s.fighter;
-    const sh::Edict& me = s.mirror->s.sv.edicts[static_cast<size_t>(s.c.playernum) + 1];
+    const sh::Edict& me = s.mirror->s.sv.edicts[static_cast<size_t>(s.c->slot()) + 1];
     const int32_t here = area_at(a, t, me.origin);
     bool sees = false;
     for (const sb::Contact& c : f.bot.senses.contacts) {
@@ -119,14 +119,15 @@ void team_areas_update(TeamAreas& a, const BotTeam& t) {
   }
   // The team's lines.
   if (!t.seats.empty()) {
-    const QwClientEnd& c = t.seats[0]->c;
-    if (a.spawncount != c.spawncount) {
-      a.spawncount = c.spawncount;
-      a.prints_read = std::min(a.prints_read, c.prints.size());
+    const SquadClient& c = *t.seats[0]->c;
+    const std::vector<std::string>& prints = c.prints();
+    if (a.spawncount != c.level()) {
+      a.spawncount = c.level();
+      a.prints_read = std::min(a.prints_read, prints.size());
     }
-    for (; a.prints_read < c.prints.size(); a.prints_read++) {
+    for (; a.prints_read < prints.size(); a.prints_read++) {
       std::string who, words;
-      if (!bt::split_team_line(c.prints[a.prints_read], who, words)) continue;
+      if (!bt::split_team_line(prints[a.prints_read], who, words)) continue;
       while (!words.empty() && (words.back() == '\n' || words.back() == ' ')) words.pop_back();
       a.feed.push_back({now, who, words});
       if (a.feed.size() > 200) a.feed.erase(a.feed.begin());

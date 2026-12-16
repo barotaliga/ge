@@ -46,8 +46,13 @@ ge::camera::HeadAxes axes_of(const ge::render::FrameView& view) {
 
 bool ragdoll_head(const Ragdolls& r, int entity, RagdollHead& out) {
   if (entity == 0) return false;
+  // His whole body; torn (r_gore), the piece that carries his head.
+  const auto his = [entity](const Ragdoll& b) {
+    return b.shape != nullptr &&
+           ((b.entity == entity && !b.burst) || (b.gore && b.torn_from == entity && b.head_piece));
+  };
   for (const Ragdoll& b : r.bodies) {
-    if (b.entity != entity || b.burst || b.shape == nullptr) continue;
+    if (!his(b)) continue;
     const int32_t bone = ge::ragdoll::head_bone(*b.shape, b.body, {0, 1, 0});
     if (bone < 0) return false;
     const ge::ragdoll::HeadPose h = ge::ragdoll::head_pose(b.body, bone);
@@ -84,15 +89,36 @@ bool death_view_draws_own(int mode, const DeathScene& s) {
 
 void death_view(DeathView& d, int mode, const DeathScene& s, double t,
                 ge::render::FrameView& view) {
-  if (mode == 0 || !s.dead || s.entity <= 0) {
+  const bool own_drawer = s.things != nullptr && (s.things->body || s.things->piece);
+  if (mode == 0 || !s.dead || (s.entity <= 0 && !own_drawer)) {
     d.active = false;
     return;
   }
-  // The head this frame: his body's head bone, else his entity when it is a head.
+  // The head this frame: his body's head bone (the world's models' bodies, or a game drawer's),
+  // else the head he became (his entity wearing a head, or the drawer's piece of his burst).
   RagdollHead body;
-  const bool on_body = s.ragdolls != nullptr && ragdoll_head(*s.ragdolls, s.entity, body);
-  const bool on_head = !on_body && s.own != nullptr && s.models != nullptr &&
-                       s.own->modelindex > 0 && !wears_figure(*s.models, *s.own);
+  bool on_body = s.ragdolls != nullptr && ragdoll_head(*s.ragdolls, s.entity, body);
+  if (!on_body && s.things != nullptr && s.things->body) {
+    on_body = true;
+    body.eye = {s.things->eye[0], s.things->eye[1], s.things->eye[2]};
+    body.centre = {s.things->centre[0], s.things->centre[1], s.things->centre[2]};
+    body.turn = {s.things->turn[0], s.things->turn[1], s.things->turn[2], s.things->turn[3]};
+  }
+  bool on_head = false, turns = true;
+  Vec3 piece{0, 0, 0};
+  Quat piece_turn{0, 0, 0, 1};
+  if (!on_body && s.own != nullptr && s.models != nullptr && s.own->modelindex > 0 &&
+      !wears_figure(*s.models, *s.own)) {
+    on_head = true;
+    piece = engine_point(s.own->origin);
+    piece_turn = turn_of(*s.own);
+  } else if (!on_body && s.things != nullptr && s.things->piece) {
+    on_head = true;
+    piece = engine_point({s.things->at[0], s.things->at[1], s.things->at[2]});
+    piece_turn = core::from_euler(engine_heading(s.things->angles[1]),
+                                  engine_pitch(s.things->angles[0]), s.things->angles[2] * kDegRad);
+    turns = s.things->spun;
+  }
   if (!on_body && !on_head) {  // nothing to ride yet: the classic view, or the last one given
     if (d.active && d.entity == s.entity) {
       double h = 0, p = 0, r = 0;
@@ -110,11 +136,12 @@ void death_view(DeathView& d, int mode, const DeathScene& s, double t,
     d.active = true;
     d.entity = s.entity;
     d.gib = on_head;
-    d.born = on_head ? turn_of(*s.own) : Quat{0, 0, 0, 1};
+    d.born = on_head ? piece_turn : Quat{0, 0, 0, 1};
     d.t = t;
-    if (on_head) d.head_at = engine_point(s.own->origin);
+    if (on_head) d.head_at = piece;
     d.spin = {0, 0, 0};
     d.tumble = Quat{0, 0, 0, 1};
+    d.turned = false;
   }
   const double dt = std::clamp(t - d.t, 0.0, kMostStepS);
   d.t = t;
@@ -125,8 +152,8 @@ void death_view(DeathView& d, int mode, const DeathScene& s, double t,
     turn = body.turn;
     look_at = body.centre;
   } else {
-    const Vec3 o = engine_point(s.own->origin);
-    turn = ge::camera::turn_between(d.born, turn_of(*s.own));
+    const Vec3 o = piece;
+    turn = ge::camera::turn_between(d.born, piece_turn);
     if (dt > 0) {  // its own tumble while it flies, dying away once it lies
       const Vec3 v{(o.x - d.head_at.x) / dt, (o.y - d.head_at.y) / dt, (o.z - d.head_at.z) / dt};
       const double speed = core::hypot3(v.x, v.y, v.z);
@@ -148,9 +175,10 @@ void death_view(DeathView& d, int mode, const DeathScene& s, double t,
       }
     }
     d.head_at = o;
-    // Where its server turns it, its own angles; else its own tumble.
-    const double w = std::fabs(turn.w);
-    if (w > 0.99996) turn = d.tumble;  // under a degree: the server does not turn it
+    // Where its server (or the game's drawer) turns it, its own angles; else its own tumble. Its
+    // angles are taken once they have turned a degree since the camera took it.
+    if (turns && std::fabs(turn.w) <= 0.99996) d.turned = true;
+    if (!d.turned) turn = d.tumble;
     const Vec3 over = core::rotate(turn, {0, kHeadEyeUnits * ge::brush::kUnitM, 0});
     eye = {o.x + over.x, o.y + over.y, o.z + over.z};
   }

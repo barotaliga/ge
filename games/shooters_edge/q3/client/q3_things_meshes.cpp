@@ -36,6 +36,8 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     return;
   }
   Remembered& memory = memory_[fig.entity];
+  memory.at = fig.origin;
+  if (fig.own) own_entity_ = fig.entity;
   gc::Q3FigureInput in = fig.pose;
   in.now_ms = scene.time_ms;
   // His own body seen from his eyes (v_body): the torso stays upright while the head looks down.
@@ -134,11 +136,14 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     copies += uint32_t(n);
   }
   if (eyes_.through != nullptr && on.shown == 0) copies *= 2;
-  if ((fig.own && !own_body && eyes_.through == nullptr) || !fits(need.times(copies))) {
+  // The viewer's own is drawn from his eyes only under v_body, or dead under v_deathcam (its limp
+  // body the camera's).
+  const bool own_hidden =
+      fig.own && eyes_.through == nullptr && !own_body && !(limp && f.fx->own_body);
+  if (own_hidden || !fits(need.times(copies))) {
     // Not drawn, yet its barrel's clock runs on.
     const float roll = q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing);
-    if (fig.own && eyes_.through == nullptr)
-      add_own_weapon(f, scene, fig, &look->files.table, pose, roll);
+    if (own_hidden) add_own_weapon(f, scene, fig, &look->files.table, pose, roll);
     return;
   }
   const std::array<float, 3> origin{fig.origin.x, fig.origin.y, fig.origin.z};

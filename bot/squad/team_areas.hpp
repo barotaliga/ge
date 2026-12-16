@@ -1,5 +1,5 @@
 // THE MAP'S AREAS AS A BOT TEAM BELIEVES THEM: safe, lost, contested or unknown, read off the
-// team's bots (bot/q1/team.hpp) and the team's own lines, for the team's view to colour the
+// team's bots (bot/squad/team.hpp) and the team's own lines, for the team's view to colour the
 // map by. Nothing is written back: the bots plan from their own beliefs, never from this.
 //
 // THE AREAS are the map's place names (its `.loc` points): every nav node belongs to the place
@@ -33,7 +33,7 @@
 #include <string>
 #include <vector>
 
-#include "bot/q1/team.hpp"
+#include "bot/squad/team.hpp"
 #include "shooters_edge/classic/locs.hpp"
 
 namespace shooters_edge::net {

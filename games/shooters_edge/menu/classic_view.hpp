@@ -13,7 +13,7 @@
 // strips and help pictures (q1/menu/q1_menu_look.hpp), Quake II's plates and placed pages
 // (q2/menu/q2_menu_look.hpp).
 //
-// QUAKE II'S PLATES (`ClassicArt::plates`): its pictures are drawn on a 320 x 240 screen, the
+// QUAKE II'S PLATES (`ClassicArt::screen` 240): its pictures are drawn on a 320 x 240 screen, the
 // 320 x 200 one above sitting in its middle (classic y 0 is the taller screen's y 20), so a page
 // its own look leaves keeps the layout above under the page's banner (275 x 32, centred at classic
 // y -16) in place of the plaque and the title. Its root and its quit picture are its own look's
@@ -209,10 +209,8 @@ struct ClassicPageFrame {
 struct ClassicBoard;
 
 struct ClassicTitle {
-  std::string_view page = {};   // the page's id (`options`, `servers`)
-  std::string_view words = {};  // its title in words
-  std::string_view picture =
-      {};  // a list page: the title picture the game may have for it, or empty
+  std::string_view page = {};    // the page's id (`options`, `servers`)
+  std::string_view words = {};   // its title in words
   std::string_view carved = {};  // a list page: the row whose cut word stands for it, or empty
   bool list = false;
 };
@@ -265,6 +263,10 @@ struct ClassicPages {
   // The box a quit question of several lines stands in; null: the game has none (a label of
   // several lines on the quit page is laid out as one row).
   const ClassicQuestion* question = nullptr;
+  // The setup page's still figure (with no live one) dressed in the rows' shirt `top` and pants
+  // `bottom` (`ClassicArt::player_in`), drawn in the game's own frame under the rows, whose last
+  // ends at classic y `below`; may be null (the page shows none).
+  void (*setup_still)(const ClassicPen& pen, int top, int bottom, float below) = nullptr;
 };
 
 }  // namespace shooters_edge::menu

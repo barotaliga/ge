@@ -1,9 +1,9 @@
-// A TEAM OF BOTS ON A SERVER IT CANNOT READ (bot/q1/team.hpp): four
+// A TEAM OF BOTS ON A SERVER IT CANNOT READ (bot/squad/team.hpp): four
 // bots join our classic server over the simulated network as a server somewhere else (the team
 // reads nothing but what each client is sent and the map file it loads), set up on the map, say
 // `ready`, play and talk. The console takes a line for one bot (`bot2 skill novice`: that bot set
 // up again as a novice, the others untouched), refuses a bot that is not there with the next step,
-// and answers `report` with every bot's line. The team's picture (bot/q1/team_view.hpp) is drawn
+// and answers `report` with every bot's line. The team's picture (bot/squad/team_view.hpp) is drawn
 // at the asked size with each bot in its colour.
 //
 // ge:summary Tests: a bot team joins a server, sets up, readies, plays; the console; the team view
@@ -13,8 +13,9 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
-#include "bot/q1/team.hpp"
-#include "bot/q1/team_view.hpp"
+#include "bot/q1/squad_q1.hpp"
+#include "bot/squad/team.hpp"
+#include "bot/squad/team_view.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
@@ -67,6 +68,7 @@ TEST(a_bot_team_joins_a_server_sets_up_readies_and_takes_console_lines) {
   CHECK(cn::qw_start(*server, rules, st, scfg, error));
 
   cn::BotTeamConfig bc;
+  bc.game = &cn::squad_q1();
   bc.bots = 4;
   bc.team = "blue";
   bc.colour = 13;

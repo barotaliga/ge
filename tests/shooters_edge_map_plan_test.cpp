@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
-#include "bot/q1/team_nav.hpp"
+#include "bot/squad/team_nav.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooterbots/goals.hpp"

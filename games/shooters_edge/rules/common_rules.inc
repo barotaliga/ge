@@ -90,6 +90,9 @@ bool quake_acting(A& q);
 void quake_fire_frames(A& q, float w, bool drawn);
 void quake_pain(A& q);
 void quake_die(A& q);
+// A player blown below -40 by any rules: three pieces and his head, his body the head.
+void gib_player(A& q);
+void gib_precache(A& q);
 void body_death_frames(A& q, bool drawn);
 void body_pain_frames(A& q);
 void quake_dead_frame(A& q);

@@ -2116,7 +2116,7 @@ colour along its reflected ray and the share that colour counts for.
   blurred a little as it dries; only where the faces' reflections are on (`r_reflections`), since
   only then is the scene kept.
 
-- **The room round the eye** (`r_reflections_probe`, on only at `r_quality 10`;
+- **The room round the eye** (`r_reflections_probe`, off at every quality level, on by hand;
   `render/room_probe.hpp`, `render/wgsl/room_probe.wgsl`, `brush/app/bsp_views.hpp`'s
   `BspProbe`): the screen holds only what the picture shows, so a floor looked down on mirrored
   nothing of the wall button behind the picture's top, and the reflection vanished as the view
@@ -2169,6 +2169,18 @@ only when the builder asks (`-DGE_DLSS=ON`, `cmake/VendorUpscalers.cmake`), buil
 library (`ge_vendor_upscale`) that only an MPL program may link, and registered with the side
 device as a plug-in (`gpu/native/vendor_upscaler.hpp`). A program without it, a GPU it does not run
 on, or a driver without shared semaphores keeps the resolve, and setting it up says why.
+
+**On Windows** the same frame runs on the Direct3D 12 side device (`render::VendorSide` is
+`gpu::D3D12Side` there): the shared images are textures in a shared heap Dawn opens by their DXGI
+handles, and `D3D12Side::upscale` moves the inputs to the non-pixel-shader read state and the
+output to unordered access around the vendor's commands. DLSS has a Direct3D 12 half
+(`gpu/vendor/dlss_d3d12.cpp`, sharing its project id, sizes and words with the Vulkan half in
+`dlss_words.hpp`), and **Intel's XeSS** (`-DGE_XESS=ON`, Windows only, `gpu/vendor/xess_d3d12.cpp`)
+plugs in beside it under the same rules: fetched at a pinned commit, never in the tree, MPL
+programs only. XeSS is set up for one output size and a quality mode whose range of input sizes
+holds the render size (its AA mode at the same size), set up again when the sizes change, and
+meters the exposure itself. Neither runs in CI (no Windows GPU); the side device's half is held by
+a stand-in vendor in `gpu_d3d12_side_upscale_test` where Dawn draws with Direct3D 12.
 
 **As built (M7c)** (`render/taa.hpp`): the jitter is the Halton (2, 3) cycle, centred, of
 8 points at full size and `ceil(8 / scale²)` (at most 32) below it, applied to the projection

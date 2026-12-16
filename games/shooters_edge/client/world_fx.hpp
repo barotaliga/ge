@@ -111,6 +111,7 @@ namespace shooters_edge::client {
 struct Q3Scene;  // a game module's own (q3/client/q3_scene.hpp)
 struct ThingsRead;
 class WorldThings;
+struct ThingsHead;
 
 // The enhanced effects asked for (all off: the classic effects).
 struct FxSwitches {
@@ -616,6 +617,10 @@ struct FxFrame {
   Placed own;
   bool has_own = false;
   bool own_dead = false;  // he is dead (the view's own word)
+  // v_deathcam rides his head: a game that draws its own figures (Quake III Arena's) draws his
+  // limp body from his own eyes, and writes where his head is into `own_head` (null: not asked).
+  bool own_body = false;
+  ThingsHead* own_head = nullptr;
   // Quake III Arena's frame sorted for a drawer (shooters_edge/q3/client/q3_scene.hpp), and each
   // client's figure as the frame names it (a whole figure's line, or a body's name with its skin
   // beside it; "": none), for the game's things in a map

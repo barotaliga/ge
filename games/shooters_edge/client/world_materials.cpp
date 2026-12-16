@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "assets/image.hpp"
+#include "brush/app/bsp_fog.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/material_over.hpp"
 #include "brush/app/material_portal.hpp"
@@ -133,6 +134,8 @@ struct MaterialsRead {
   std::vector<ba::PortalPlace> portals;
   std::unique_ptr<WorldThings> things;  // the game's own, in either look, or none
   WorldFilms films, over_films;         // the films the classic scene and the played-over one show
+  bool area_fogs = false;  // the fog brushes are the frame's area fog (r_fog_areas), not laid here
+  std::vector<ge::render::FogVolume> brush_fogs;
 };
 
 void MaterialsReadDeleter::operator()(MaterialsRead* r) const { delete r; }
@@ -217,6 +220,13 @@ ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on) {
 
 const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { return r.pictures; }
 
+void materials_area_fogs(MaterialsRead& r, bool on) { r.area_fogs = on; }
+
+std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials& w) {
+  if (!w.read) return {};
+  return w.read->brush_fogs;
+}
+
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
@@ -292,8 +302,14 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   const std::vector<uint32_t> swappable = ge::classic::app::q3_swap_sources(map);
   for (const uint32_t t : swappable)
     if (t < r.played.size() && r.played[t] == 0) r.played[t] = kSwapOnly;
-  const bool fogged = std::any_of(map.surfaces.begin(), map.surfaces.end(),
-                                  [](const br::Surface& s) { return s.fog >= 0; });
+  // r_fog_areas: the fog brushes go to the frame's area fog, and none is laid over it here.
+  if (r.area_fogs) {
+    ba::FogRows rows;
+    rows.book = &r.set.book;
+    r.brush_fogs = ba::brush_fogs(map, rows);
+  }
+  const bool fogged = !r.area_fogs && std::any_of(map.surfaces.begin(), map.surfaces.end(),
+                                                  [](const br::Surface& s) { return s.fog >= 0; });
   // A game with things of its own plays them over the frame, whatever the map plays.
   r.plays = fogged || make_things != nullptr ||
             std::any_of(r.played.begin(), r.played.end(), [](uint32_t b) { return b != 0; });
@@ -301,6 +317,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   if (!ba::build_material_scene(map, r.set.book, source, r.look, &r.over.scene, &error, r.played)) {
     return false;
   }
+  if (r.area_fogs) r.over.scene.fogs.clear();
   join(r.over.scene);
   open_world_films(r.over_films, files, r.over.scene);
   if (!swappable.empty()) {

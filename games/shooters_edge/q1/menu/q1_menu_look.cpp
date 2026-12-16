@@ -224,7 +224,8 @@ void title(const ClassicPen& pen, const ClassicTitle& t) {
       pen.picture(own, std::floor((kScreenW - art.width_of(*own)) / 2), 4);
       return;
     }
-    if (const ui::Image* pic = t.picture.empty() ? nullptr : art.find(t.picture)) {
+    // JOIN A GAME under the multiplayer title picture.
+    if (const ui::Image* pic = t.page == "servers" ? art.find("p_multi") : nullptr) {
       pen.picture(pic, std::floor((kScreenW - art.width_of(*pic)) / 2), 4);
       return;
     }
@@ -262,6 +263,15 @@ ClassicColumns columns(std::string_view page, const ui::Item& it) {
   return {};
 }
 
+// The setup page's still figure in the shirt and pants its rows hold, in its big box under them.
+void setup_still(const ClassicPen& pen, int top, int bottom, float below) {
+  const ui::Image* fig = pen.art.player_in(top, bottom);
+  if (fig == nullptr) return;
+  const float bx = std::floor((kScreenW - 72) / 2.0f), by = below + 8;
+  pen.picture(pen.art.find("bigbox"), bx, by);
+  pen.picture(fig, bx + 12, by + 8);
+}
+
 // The quit box a joke stands in: 24 glyphs by four lines, the answers a line under it.
 constexpr ClassicQuestion kQuitBox{.x = 56, .y = 76, .columns = 24, .lines = 4, .gap = 16};
 
@@ -295,7 +305,8 @@ const ClassicPages& q1_classic_pages() {
                                   .word_width = word_width,
                                   .board = &q1_board(),
                                   .columns = columns,
-                                  .question = &kQuitBox};
+                                  .question = &kQuitBox,
+                                  .setup_still = setup_still};
   return pages;
 }
 

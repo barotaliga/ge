@@ -5,12 +5,14 @@
 // its yard takes all of it; a pool of lava gets a glowing haze over its top and a pool of slime a
 // faint green one, each switched off by its row; with the day's air handed in, a pool of water far
 // warmer than a cold, windy night's air steams in rising wisps (indoors and out), one by a cold
-// night's air does not, and without the air nothing is asked.
+// night's air does not, and without the air nothing is asked; a 46 map's fog brush is an even fog
+// of its material's colour, opaque at its depth, and one with no depth or no script is none.
 //
 // ge:summary Tests for a classic map's own fog: entity keys, brush boxes, sky share, liquids' hazes
 // ge:keywords test brush bsp fog fog-volume fog_volume sky-share lava-haze slime-haze pool_mist
-// ge:keywords steam-fog climate
+// ge:keywords steam-fog climate brush_fogs fog-brush fogparms
 // ge:skill brush testing
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -168,4 +170,48 @@ TEST(a_warm_pool_steams_on_a_cold_windy_night_and_a_cold_one_does_not) {
         ge::wind::MistKind::none);
   night.water_c = 3;  // a pool as cold as the night
   CHECK(ba::bsp_fog(s, rows).empty());
+}
+
+TEST(a_fog_brush_is_an_even_fog_of_its_materials_colour_and_depth) {
+  const br::ScriptFile file{"scripts/f.shader", R"(
+textures/sfx/fog_orange
+{
+	surfaceparm fog
+	surfaceparm trans
+	fogparms ( .75 .38 0 ) 800
+}
+textures/sfx/fog_none
+{
+	surfaceparm fog
+}
+)"};
+  const br::MaterialBook book = br::read_materials({&file, 1});
+  br::Map map;
+  br::Fog f;
+  f.material = "textures/sfx/fog_orange";
+  f.mins[0] = 0, f.mins[1] = 0, f.mins[2] = -256;
+  f.maxs[0] = 512, f.maxs[1] = 256, f.maxs[2] = -128;
+  map.fogs.push_back(f);
+  f.material = "textures/sfx/fog_none";  // no depth: the game draws no fog there either
+  map.fogs.push_back(f);
+  f.material = "textures/sfx/unknown";  // no script: none
+  map.fogs.push_back(f);
+
+  ba::FogRows rows;
+  CHECK(ba::brush_fogs(map, rows).empty());  // without the book, nothing is read
+  rows.book = &book;
+  const std::vector<gr::FogVolume> v = ba::brush_fogs(map, rows);
+  CHECK(v.size() == 1);
+  if (v.empty()) return;
+  // The box in metres, 512 x 256 x 128 units: the ratio of its sides holds whatever the scale.
+  const double width = std::max(v[0].half[0], v[0].half[2]);
+  const double tall = v[0].half[1];
+  CHECK(near(width / tall, 4.0));
+  // Opaque at its depth: extinction 3 over 800 units, in the same metres as the box's.
+  const double metres_per_unit = tall * 2 / 128;
+  CHECK(near(v[0].density * 800 * metres_per_unit, 3.0));
+  // Its colour, red over green over none, and lit by it.
+  CHECK(v[0].albedo[0] > v[0].albedo[1] && v[0].albedo[1] > 0 && v[0].albedo[2] == 0);
+  CHECK(near(v[0].glow[0], v[0].albedo[0] * rows.brush_glow));
+  CHECK(v[0].sky == 0);
 }

@@ -1,9 +1,9 @@
-// A team of bots on any QuakeWorld server (bot/q1/team.hpp).
+// A team of bots on any server (bot/squad/team.hpp).
 //
-// ge:summary A team of bots on any QuakeWorld server: N fighters on N UDP clients, a console
+// ge:summary A team of bots on any server: N fighters on N UDP clients of its game, a console
 // ge:keywords bot-team bot_team_tick bot_team_command seat set-up ready death-line mount
 // ge:skill bots net shooter
-#include "bot/q1/team.hpp"
+#include "bot/squad/team.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -26,6 +26,7 @@
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/net/chat_queries.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -52,6 +53,7 @@ constexpr int64_t kReadyAfterUs = 2000000;  // set up this long before it says `
 // The game folders mounted for reading the map and its place names: mounted once per game folder
 // (the packs are read whole), and kept.
 struct Mount {
+  const cl::Profile* content = nullptr;  // the game's content row (null: the first's)
   std::string basedir, gamedir;
   bool open = false;
   cl::SearchPath files;
@@ -63,18 +65,18 @@ std::vector<uint8_t> read_from(Mount& m, const std::string& gamedir, const std::
   if (!m.open || m.gamedir != gamedir) {
     std::string why;
     m.files = {};
-    m.open = cl::open_game_dir(m.basedir, gamedir, m.files, why);
+    const cl::Profile& row = m.content != nullptr ? *m.content : cl::q1_profile();
+    m.open = cl::open_game_dir(m.basedir, gamedir, m.files, why, row);
     // A server's game folder the player does not have (a match mod's): the multiplayer client's
     // folder every such server shares (where downloaded maps go) over the base game's, else the
     // base game's alone.
-    if (!m.open) {
+    if (!m.open && !row.multiplayer_dir.empty()) {
       m.files = {};
-      const std::string mp(cl::q1_profile().multiplayer_dir);
-      m.open = cl::open_game_dir(m.basedir, mp, m.files, why);
+      m.open = cl::open_game_dir(m.basedir, std::string(row.multiplayer_dir), m.files, why, row);
     }
     if (!m.open) {
       m.files = {};
-      m.open = cl::open_game_dir(m.basedir, "", m.files, why);
+      m.open = cl::open_game_dir(m.basedir, "", m.files, why, row);
     }
     m.gamedir = gamedir;
     if (!m.open) return store;
@@ -123,7 +125,7 @@ std::string stem_of(const std::string& file) {
 // The map the server named, loaded from the packs, its nav built off what a client is sent: the
 // brush entities at their baselines (doors, plats and walls at rest, by the server's own entity
 // numbers) and the map file's entity text for what is never sent (teleporters, pushes).
-bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
+bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
   t.map = file;
   t.map_error.clear();
   t.nav.reset();
@@ -131,10 +133,11 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
   t.plan_said = false;
   for (auto& s : t.seats) s->set_up = false;
   Mount& m = *mount_of(t);
+  const std::string gamedir = c.gamedir();
   const std::vector<uint8_t> bytes =
-      t.cfg.read_file ? t.cfg.read_file(c.gamedir, file) : read_from(m, c.gamedir, file);
+      t.cfg.read_file ? t.cfg.read_file(gamedir, file) : read_from(m, gamedir, file);
   if (bytes.empty()) {
-    t.map_error = "no " + file + " in " + t.cfg.basedir + " (game folder " + c.gamedir +
+    t.map_error = "no " + file + " in " + t.cfg.basedir + " (game folder " + gamedir +
                   " over the base game's)";
     say(t, "bots: " + t.map_error);
     return false;
@@ -148,15 +151,15 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
     say(t, "bots: " + t.map_error);
     return false;
   }
-  ClientMirror rest;
-  if (!mirror_start(rest, t.loaded->spec.models, c, error)) {
+  const std::unique_ptr<SquadMirror> rest = c.mirror();
+  if (!rest->start(*t.loaded, error)) {
     t.map_error = error;
     say(t, "bots: " + t.map_error);
     return false;
   }
-  rest.at_rest = true;
-  rest.baselines = true;
-  mirror_update(rest, c);
+  rest->at_rest = true;
+  rest->baselines = true;
+  rest->update();
   auto nav = std::make_unique<TeamNav>();
   if (t.cfg.locs) {
     const std::string text = t.cfg.locs(name);
@@ -167,8 +170,14 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
   }
   sb::NavSettings set;
   set.client_view = true;
-  if (!bt::build_map_nav(sb::BotView(rest.s), t.loaded->spec, bt::quake_maps(),
-                         "info_player_deathmatch", nav->nav, error, set)) {
+  if (t.game->nav_move != nullptr && !t.game->nav_move(c, nav->nav.move)) {
+    t.map_error = file + "'s nav: the server has not said how its players move yet";
+    say(t, "bots: " + t.map_error);
+    return false;
+  }
+  nav->book = &t.game->book();
+  if (!bt::build_map_nav(sb::BotView(rest->s), t.loaded->spec, t.game->book(), t.game->start_class,
+                         nav->nav, error, set)) {
     t.map_error = file + "'s nav: " + error;
     say(t, "bots: " + t.map_error);
     return false;
@@ -184,28 +193,28 @@ bool load_map(BotTeam& t, const QwClientEnd& c, const std::string& file) {
 }
 
 void set_up(BotTeam& t, BotSeat& s) {
-  const QwClientEnd& c = s.c;
+  const SquadClient& c = *s.c;
   std::string error;
-  s.mirror = std::make_unique<ClientMirror>();
-  if (!mirror_start(*s.mirror, t.loaded->spec.models, c, error)) {
+  s.mirror = c.mirror();
+  if (!s.mirror->start(*t.loaded, error)) {
     say(t, s.name + ": " + error);
     s.mirror.reset();
     return;
   }
   s.mirror->baselines = true;
-  mirror_update(*s.mirror, c);
+  s.mirror->update();
   s.mirror->baselines = false;
   s.fighter = std::make_unique<bt::Fighter>();
   s.fighter->features = s.features;
-  team_fighter_setup(*t.nav, *s.fighter, s.mirror->s, c.playernum, t.loaded->spec.entities.c_str(),
+  team_fighter_setup(*t.nav, *s.fighter, s.mirror->s, c.slot(), t.loaded->spec.entities.c_str(),
                      s.skill, s.traits, kHz, t.cfg.seed + 31u * static_cast<uint32_t>(s.index),
-                     s.name);
-  s.fighter->bot.yaw = c.set_angles[1];
+                     s.name, t.game->arsenal());
+  s.fighter->bot.yaw = c.yaw();
   s.set_up = true;
   s.reset = false;
   s.said_ready = false;
-  s.spawncount = c.spawncount;
-  s.heard = c.prints.size();
+  s.level = c.level();
+  s.heard = c.prints().size();
   // The team's roster: every bot set up, in slot order.
   t.team.members.clear();
   for (auto& o : t.seats)
@@ -228,13 +237,13 @@ void set_up(BotTeam& t, BotSeat& s) {
       at = nl == std::string::npos ? text.size() : nl + 1;
     }
   }
-  say(t, s.name + ": set up on " + t.map + " in slot " + std::to_string(c.playernum) + ", " +
+  say(t, s.name + ": set up on " + t.map + " in slot " + std::to_string(c.slot()) + ", " +
              std::to_string(s.fighter->items.size()) + " items known of");
 }
 
 // A bot ready to think: on the map it was set up on.
 bool thinking(const BotSeat& s) {
-  return s.set_up && !s.reset && s.spawncount == s.c.spawncount && s.mirror && s.fighter;
+  return s.set_up && !s.reset && s.level == s.c->level() && s.mirror && s.fighter;
 }
 
 // THE SHARED BRAIN: what bot `s` knows of the enemy, its mates know at once, as news rather than
@@ -248,7 +257,7 @@ void share_sight(BotTeam& t, const BotSeat& s) {
     if (o.get() == &s || !thinking(*o)) continue;
     bt::Fighter& m = *o->fighter;
     const double now = o->mirror->s.sv.time;
-    const sh::Vec3f me = o->mirror->s.sv.edicts[static_cast<size_t>(o->c.playernum) + 1].origin;
+    const sh::Vec3f me = o->mirror->s.sv.edicts[static_cast<size_t>(o->c->slot()) + 1].origin;
     float best = -1;
     for (const sb::Contact& c : f.bot.senses.contacts) {
       if (!c.visible || c.ent < 1) continue;
@@ -284,10 +293,10 @@ void voice_heard(BotTeam& t) {
 // kQueryAnswerEvery_s: a bot is never the one client in the game that stays quiet.
 void answer_query(BotTeam& t, BotSeat& s, const std::string& print, double now) {
   namespace sn = shooters_edge::net;
-  QwClientEnd& c = s.c;
+  SquadClient& c = *s.c;
   for (int i = 0; i < 32; i++) {
-    if (i == c.playernum || c.userinfos[i].empty()) continue;
-    const std::string who = info_get(c.userinfos[i], "name");
+    if (i == c.slot() || !c.present(i)) continue;
+    const std::string who = c.name_of(i);
     if (who.empty() || print.size() <= who.size() + 2 || print.compare(0, who.size(), who) != 0 ||
         print.compare(who.size(), 2, ": ") != 0)
       continue;
@@ -298,53 +307,59 @@ void answer_query(BotTeam& t, BotSeat& s, const std::string& print, double now) 
     last = now;
     // The game's own defaults: its server as joined, the beam's smoothing at 1.
     const std::string line = sn::chat_query_answer(q, t.cfg.server, 1);
-    if (!line.empty()) client_command(c, line);
+    if (!line.empty()) c.command(line);
     return;
   }
 }
 
 // The slots on the bot's own team, as its client's user infos say (people too).
-uint32_t friends_of(const QwClientEnd& c) {
+uint32_t friends_of(const SquadClient& c) {
   uint32_t bits = 0;
+  const std::string ours = c.team();
   for (int i = 0; i < 32; i++)
-    if (!c.userinfos[i].empty() && info_get(c.userinfos[i], "team") == c.cfg.team)
-      bits |= 1u << static_cast<uint32_t>(i);
+    if (c.present(i) && c.team_of(i) == ours) bits |= 1u << static_cast<uint32_t>(i);
   return bits;
 }
 
 sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
-  QwClientEnd& c = s.c;
-  if (!s.set_up || s.reset || s.spawncount != c.spawncount || !s.mirror || !s.fighter) return {};
+  SquadClient& c = *s.c;
+  if (!thinking(s)) return {};
   bt::Fighter& f = *s.fighter;
-  mirror_update(*s.mirror, c);
+  s.mirror->update();
   f.bot.senses.friends = friends_of(c);
   t.team.friends = f.bot.senses.friends;
-  for (; s.heard < c.prints.size(); s.heard++) {
+  const std::vector<std::string>& prints = c.prints();
+  for (; s.heard < prints.size(); s.heard++) {
     std::string who, words;
-    if (bt::split_team_line(c.prints[s.heard], who, words)) {
+    if (bt::split_team_line(prints[s.heard], who, words)) {
       // Read like any player reads the team's lines, a squad mate's too: the keys are quicker
       // than speech, and the voice brings the same news later with its exact point.
       bt::mind_hear(f, who, words, s.mirror->s.sv.time);
     } else {
-      answer_query(t, s, c.prints[s.heard], static_cast<double>(t.now_us) / 1e6);
-      bt::mind_obituary(f, plain(c.prints[s.heard]), s.mirror->s.sv.time);
+      answer_query(t, s, prints[s.heard], static_cast<double>(t.now_us) / 1e6);
+      bt::mind_obituary(f, plain(prints[s.heard]), s.mirror->s.sv.time);
     }
-    bt::packs_obituary(f, s.mirror->s, plain(c.prints[s.heard]), s.mirror->s.sv.time);
-    bt::key_obituary(f, s.mirror->s, plain(c.prints[s.heard]), s.mirror->s.sv.time);
+    bt::packs_obituary(f, s.mirror->s, plain(prints[s.heard]), s.mirror->s.sv.time);
+    bt::key_obituary(f, s.mirror->s, plain(prints[s.heard]), s.mirror->s.sv.time);
   }
-  // Its shots led on the round trip; hitscan not, where the server rewinds it (sv_antilag 1, 2).
-  f.bot.lag_s = static_cast<float>(c.latency_avg);  // live: the server's answers, smoothed
-  const std::string antilag = info_get(c.serverinfo, "sv_antilag");
-  f.bot.rewound = !antilag.empty() && antilag != "0";
-  const sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.playernum, bt::kPilotMsec);
-  for (const std::string& line : f.outbox) client_command(c, "say_team \"" + line + "\"");
+  // Its shots led on the round trip; hitscan not, where the server rewinds it.
+  f.bot.lag_s = static_cast<float>(c.latency());  // live: the server's answers, smoothed
+  f.bot.rewound = c.rewound();
+  const sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
+  // Said, spoken and shared only with mates: a lone player's team line reaches nobody, on a game
+  // whose teams are looks (Quake II) a deathmatch's `say_team` is said to everyone, and the bots
+  // of one squad in a deathmatch are each other's foes.
+  const uint32_t mates = f.bot.senses.friends & ~(c.slot() >= 0 ? 1u << c.slot() : 0u);
+  if (mates != 0)
+    for (const std::string& line : f.outbox) c.command("say_team \"" + line + "\"");
   f.outbox.clear();
   const double now_s = static_cast<double>(t.now_us) / 1e6;
-  for (bt::VoiceLine& l : f.voice_out)
-    sebot::brain::voice_say(t.voice, {s.index, s.name, std::move(l.text), l.at, l.has_at, 0},
-                            now_s);
+  if (mates != 0)
+    for (bt::VoiceLine& l : f.voice_out)
+      sebot::brain::voice_say(t.voice, {s.index, s.name, std::move(l.text), l.at, l.has_at, 0},
+                              now_s);
   f.voice_out.clear();
-  if (t.cfg.shared_brain) share_sight(t, s);
+  if (t.cfg.shared_brain && mates != 0) share_sight(t, s);
   s.commands++;
   return cmd;
 }
@@ -405,7 +420,7 @@ bool seat_command(BotTeam& t, BotSeat& s, const std::string& line) {
     } else {
       // Anything else is the bot's console line to the server (`ready`, `break`, `say hi`).
       if (cmd == "ready" || cmd == "break") s.said_ready = true;
-      client_command(s.c, line);
+      s.c->command(line);
       return true;
     }
   }
@@ -415,10 +430,22 @@ bool seat_command(BotTeam& t, BotSeat& s, const std::string& line) {
 
 }  // namespace
 
+void team_score(const SquadClient& c, int& ours, int& theirs) {
+  ours = theirs = 0;
+  const std::string team = c.team();
+  for (int i = 0; i < 32; i++) {
+    if (!c.present(i) || c.spectator(i)) continue;
+    (c.team_of(i) == team ? ours : theirs) += c.frags(i);
+  }
+}
+
 bool bot_team_locs_from(BotTeamConfig& cfg, const std::string& folder) {
   auto files = std::make_shared<cl::SearchPath>();
   std::string why;
-  if (folder.empty() || cfg.basedir.empty() || !cl::open_game_dir(cfg.basedir, folder, *files, why))
+  const cl::Profile* row = cfg.game != nullptr ? cl::find_profile(cfg.game->content) : nullptr;
+  if (folder.empty() || cfg.basedir.empty() ||
+      !cl::open_game_dir(cfg.basedir, folder, *files, why,
+                         row != nullptr ? *row : cl::q1_profile()))
     return false;
   cfg.locs = [files](const std::string& map) {
     std::vector<uint8_t> store;
@@ -444,12 +471,18 @@ bool aim_skill_named(std::string_view name, sb::AimSkill& out) {
 
 bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
   t.cfg = cfg;
+  t.game = cfg.game;
+  if (t.game == nullptr || t.game->join == nullptr) {
+    error = "bots: no game given to play (BotTeamConfig::game: a bot module's SquadGame)";
+    return false;
+  }
   std::string text = cfg.server;
-  if (text.find(':') == std::string::npos) text += ":27500";
+  if (text.find(':') == std::string::npos) text += ":" + std::to_string(t.game->port);
   if (cfg.address) {
     t.server = *cfg.address;
   } else if (!gn::parse_address(text, t.server)) {
-    error = "bots: '" + cfg.server + "' is not host:port (such as 127.0.0.1:27500)";
+    error = "bots: '" + cfg.server +
+            "' is not host:port (such as 127.0.0.1:" + std::to_string(t.game->port) + ")";
     return false;
   }
   if (cfg.bots < 1 || cfg.bots > 16) {
@@ -458,6 +491,7 @@ bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
   }
   std::shared_ptr<Mount> mount = mount_of(t);
   mount->basedir = cfg.basedir;
+  mount->content = cl::find_profile(t.game->content);
   for (int k = 0; k < cfg.bots; k++) {
     auto s = std::make_unique<BotSeat>();
     s->index = k;
@@ -490,27 +524,25 @@ bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
       error = std::move(why);
       return false;
     }
-    ClientConfig cc;
-    cc.name = s->name;
-    cc.team = cfg.team;
-    cc.topcolor = cc.bottomcolor = cfg.colour;
-    cc.qport = static_cast<uint16_t>(cfg.first_qport + k);
-    cc.seed = k + 1;
-    cc.files = {"skins/base.pcx"};  // a bot needs no skin: never wait on its download
+    SeatJoin j;
+    j.transport = &s->transport;
+    j.server = t.server;
+    j.name = s->name;
+    j.team = cfg.team;
+    j.colour = cfg.colour;
+    j.qport = static_cast<uint16_t>(cfg.first_qport + k);
+    j.seed = k + 1;
+    j.record = !cfg.out.empty();
     if (cfg.read_file)
-      cc.read_file = cfg.read_file;
+      j.read_file = cfg.read_file;
     else
-      cc.read_file = [mount](const std::string& gamedir, const std::string& path) {
+      j.read_file = [mount](const std::string& gamedir, const std::string& path) {
         return read_from(*mount, gamedir, path);
       };
     BotSeat* sp = s.get();
     BotTeam* tp = &t;
-    cc.brain = [tp, sp](int) { return brain(*tp, *sp); };
-    client_start(s->c, s->transport, t.server, cc, 0);
-    if (!cfg.out.empty()) {
-      record_start(s->recording, false);
-      s->c.record = &s->recording;
-    }
+    j.brain = [tp, sp] { return brain(*tp, *sp); };
+    s->c = t.game->join(j);
     t.seats.push_back(std::move(s));
   }
   t.leader = bot_team_most_experienced(t);
@@ -521,42 +553,42 @@ bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
 void bot_team_tick(BotTeam& t, int64_t now_us) {
   t.now_us = now_us;
   t.ticks++;
-  for (auto& s : t.seats) client_tick(s->c, now_us);
+  for (auto& s : t.seats) s->c->tick(now_us);
   if (t.cfg.voice) voice_heard(t);
   // The server's lines, once (the first bot's client hears everything said to all).
   if (!t.seats.empty()) {
     BotSeat& first = *t.seats[0];
-    for (; first.printed < first.c.prints.size(); first.printed++) {
-      std::string line = plain(first.c.prints[first.printed]);
+    const std::vector<std::string>& prints = first.c->prints();
+    for (; first.printed < prints.size(); first.printed++) {
+      std::string line = plain(prints[first.printed]);
       while (!line.empty() && line.back() == '\n') line.pop_back();
       say(t, line);
     }
   }
   for (auto& sp : t.seats) {
     BotSeat& s = *sp;
-    const QwClientEnd& c = s.c;
-    if (c.stage == ClientStage::dropped) {
-      if (s.set_up || !s.reset) say(t, s.name + ": dropped: " + c.refused);
+    const SquadClient& c = *s.c;
+    if (c.stage() == ClientStage::dropped) {
+      if (s.set_up || !s.reset) say(t, s.name + ": dropped: " + c.refused());
       s.set_up = false;
       s.reset = true;  // said once
       continue;
     }
-    if (c.stage != ClientStage::active || c.playernum < 0 || !c.player_seen[c.playernum] ||
-        c.models.size() < 2)
-      continue;
-    if (c.models[1] != t.map && !load_map(t, c, c.models[1])) continue;
+    if (!c.in_game()) continue;
+    const std::string file = c.map_file();
+    if (file != t.map && !load_map(t, c, file)) continue;
     if (!t.nav) continue;
-    if (!s.set_up || s.reset || s.spawncount != c.spawncount) {
+    if (!s.set_up || s.reset || s.level != c.level()) {
       set_up(t, s);
-      s.printed = s.c.prints.size();
+      s.printed = c.prints().size();
       s.commands = 0;
       continue;
     }
     // A death: what it was doing, read back by cause after the match.
-    const int health = c.stats[0];
+    const int health = c.health();
     if (s.last_health > 0 && health <= 0 && s.fighter && s.mirror) {
       const bt::Fighter& f = *s.fighter;
-      const sh::Edict& me = s.mirror->s.sv.edicts[static_cast<size_t>(c.playernum) + 1];
+      const sh::Edict& me = s.mirror->s.sv.edicts[static_cast<size_t>(c.slot()) + 1];
       const double tn = s.mirror->s.sv.time;
       std::string goal = "-";
       if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
@@ -581,11 +613,11 @@ void bot_team_tick(BotTeam& t, int64_t now_us) {
       say(t, line);
     }
     s.last_health = health;
-    // Ready only in a lobby's warmup (the server says "Standby"): a server with no lobby has no
-    // `ready` and answers it as a bad command.
+    // Ready only in a lobby's warmup: a server with no lobby has no `ready` and answers it as a
+    // bad command.
     if (t.cfg.ready && !s.said_ready && s.commands * bt::kPilotMsec * 1000 >= kReadyAfterUs &&
-        info_get(s.c.serverinfo, "status") == "Standby") {
-      client_command(s.c, "ready");
+        s.c->lobby_waits()) {
+      s.c->command("ready");
       s.said_ready = true;
       say(t, s.name + ": ready");
     }
@@ -647,7 +679,7 @@ void bot_team_command(BotTeam& t, const std::string& line_in) {
     }
     if (t.seats.empty()) return;
     BotSeat& lead = *t.seats[static_cast<size_t>(t.leader) % t.seats.size()];
-    client_command(lead.c, "say_team \"" + words + "\"");
+    lead.c->command("say_team \"" + words + "\"");
     if (lead.fighter && lead.mirror)
       bt::mind_take_plan(*lead.fighter, said, lead.mirror->s.sv.time);
     say(t, "bots: " + lead.name + " leads: " + bt::plan_name(said.plan) + " " + said.item +
@@ -678,16 +710,16 @@ void bot_team_command(BotTeam& t, const std::string& line_in) {
 }
 
 bool bot_team_stop(BotTeam& t, std::string& error) {
-  for (auto& s : t.seats) client_command(s->c, "drop");
+  for (auto& s : t.seats) s->c->command("drop");
   for (int i = 0; i < 3; i++)
-    for (auto& s : t.seats) client_tick(s->c, t.now_us + static_cast<int64_t>(i + 1) * 13000);
+    for (auto& s : t.seats) s->c->tick(t.now_us + static_cast<int64_t>(i + 1) * 13000);
   if (t.cfg.out.empty()) return true;
   for (auto& s : t.seats) {
-    record_stop(s->recording);
+    const std::vector<uint8_t> bytes = s->c->recording();
     const std::string path = t.cfg.out + "/" + s->name + ".demo";
     std::ofstream out(path, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(s->recording.bytes.data()),
-              static_cast<std::streamsize>(s->recording.bytes.size()));
+    out.write(reinterpret_cast<const char*>(bytes.data()),
+              static_cast<std::streamsize>(bytes.size()));
     if (!out) {
       error = "bots: could not write " + path + " (does the folder " + t.cfg.out + " exist?)";
       return false;
@@ -705,11 +737,7 @@ std::string bot_team_report(const BotTeam& t) {
   std::string r;
   int ours = 0, theirs = 0;
   if (!t.seats.empty()) {
-    const QwClientEnd& c = t.seats[0]->c;
-    for (int i = 0; i < 32; i++) {
-      if (c.userinfos[i].empty() || !info_get(c.userinfos[i], "*spectator").empty()) continue;
-      (info_get(c.userinfos[i], "team") == c.cfg.team ? ours : theirs) += c.frags[i];
-    }
+    team_score(*t.seats[0]->c, ours, theirs);
   }
   r += "team " + t.cfg.team + " on " + (t.map.empty() ? std::string("no map yet") : t.map) +
        ": frags " + std::to_string(ours) + " to " + std::to_string(theirs) + "\n";
@@ -721,22 +749,22 @@ std::string bot_team_report(const BotTeam& t) {
   }
   for (const auto& sp : t.seats) {
     const BotSeat& s = *sp;
-    const QwClientEnd& c = s.c;
+    const SquadClient& c = *s.c;
     r += "  " + s.name + " (" + sb::aim_skill_name(s.skill) + ") ";
     if (!s.set_up || !s.fighter) {
-      r += std::string(client_stage_name(c.stage)) +
-           (c.refused.empty() ? std::string() : ": " + c.refused) + "\n";
+      r += std::string(client_stage_name(c.stage())) +
+           (c.refused().empty() ? std::string() : ": " + c.refused()) + "\n";
       continue;
     }
     const bt::Fighter& f = *s.fighter;
-    const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(c.playernum) + 1].origin;
+    const sh::Vec3f at = s.mirror->s.sv.edicts[static_cast<size_t>(c.slot()) + 1].origin;
     std::string goal = "-";
     if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
       goal = bt::item_call(f.items[static_cast<size_t>(f.goal_item)]);
-    r += "h" + std::to_string(c.stats[0]) + " a" + std::to_string(c.stats[4]) + " " +
+    r += "h" + std::to_string(c.health()) + " a" + std::to_string(c.armour()) + " " +
          bt::fight_mode_name(f.mode) + "/" + bt::role_name(f.role) + " goal " + goal + " at " +
          (f.locs ? ge::classic::loc_name_at(*f.locs, at) : std::string("?")) + " frags " +
-         std::to_string(c.frags[c.playernum]) + "\n";
+         std::to_string(c.frags(c.slot())) + "\n";
   }
   return r;
 }

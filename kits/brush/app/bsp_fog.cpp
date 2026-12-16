@@ -145,6 +145,32 @@ double sky_share(const Scene& s, const r::FogVolume& v) {
   return seen > 0 ? double(open) / seen : 1.0;
 }
 
+std::vector<r::FogVolume> brush_fogs(const Map& map, const FogRows& rows) {
+  std::vector<r::FogVolume> out;
+  if (rows.book == nullptr) return out;
+  for (const Fog& f : map.fogs) {
+    const Material* m = rows.book->find(f.material);
+    if (m == nullptr || m->refused() || m->fog_depth <= 0) continue;
+    r::FogVolume v;
+    box_of(f.mins, f.maxs, v);
+    if (v.half[0] <= 0 || v.half[1] <= 0 || v.half[2] <= 0) continue;
+    // Opaque at its depth: a visual range of 3 / density metres.
+    v.density = 3.0 / (double(m->fog_depth) * kUnitM);
+    v.edge = std::min({0.25, v.half[0], v.half[1], v.half[2]});
+    v.noise = 0.15;  // the game's fog is even: a little life, no holes
+    v.noise_size = 6;
+    v.phase = 0;
+    for (int k = 0; k < 3; ++k) {
+      const double c = srgb_decode(std::clamp(double(m->fog_colour[k]), 0.0, 1.0));
+      v.albedo[k] = c;
+      v.glow[k] = c * rows.brush_glow;
+    }
+    v.sky = 0;  // its own colour, whatever the sky
+    out.push_back(v);
+  }
+  return out;
+}
+
 std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
   std::vector<r::FogVolume> out;
   if (rows.placed) {
@@ -155,6 +181,7 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       out.push_back(v);
     }
   }
+  for (const r::FogVolume& v : brush_fogs(s.map, rows)) out.push_back(v);
   for (const LiquidPatch& p : s.liquids) {
     const bool lava = p.kind == kLava && rows.lava;
     const bool slime = p.kind == kSlime && rows.slime;
