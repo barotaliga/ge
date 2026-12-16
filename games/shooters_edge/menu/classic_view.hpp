@@ -29,6 +29,7 @@
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -39,6 +40,8 @@
 #include "ui/menu.hpp"
 
 namespace shooters_edge::menu {
+
+struct ClassicPages;
 
 struct ClassicLayout {
   float scale = 1;     // screen px a classic pixel
@@ -55,6 +58,8 @@ struct ClassicLayout {
   // carved capitals; classic_view.cpp), or, on strips it was not measured on, the glyph sheet's
   // menu letters at twice their size.
   std::vector<int> bands;
+  // The game's own pages the layout was made for (`art.pages`), for its rows' columns; may be null.
+  const ClassicPages* pages = nullptr;
 };
 
 // Draws on the classic screen of a layout: pictures and the glyph sheet's text at its scale.
@@ -218,6 +223,23 @@ void classic_title(const ClassicPen& pen, const ClassicTitle& title);
 // The shell's own title alone (what `classic_title` draws with no game's hook).
 void classic_shell_title(const ClassicPen& pen, const ClassicTitle& title);
 
+// A SETTINGS ROW'S COLUMNS (`ClassicPages::columns`), classic px: where its label ends, where its
+// cursor and its value stand, and the glyphs its value holds. The defaults are the menu's own.
+struct ClassicColumns {
+  float label_end = 192, cursor_x = 200, value_x = 220;
+  size_t value_chars = 12;
+};
+
+// A QUESTION OF SEVERAL LINES on the quit page (`ClassicPages::question`: a game's own quit text,
+// one label whose lines are split by '\n'): the box's top left in classic px and its size in
+// glyphs; the text starts a glyph in from the box's left and a glyph down, the answers `gap` px
+// under its last line.
+struct ClassicQuestion {
+  float x = 0, y = 0;
+  int columns = 0, lines = 0;
+  float gap = 0;
+};
+
 struct ClassicPages {
   // The page up drawn, `hits` filled index for index with its items (an empty box: not drawn).
   bool (*draw)(ge::ui::DrawList& list, const ge::ui::Menu& menu, const ClassicArt& art,
@@ -237,6 +259,12 @@ struct ClassicPages {
   float (*word_width)(const ClassicArt& art, std::string_view id) = nullptr;
   // The game's own scoreboard (scoreboard.hpp); null: the shell's modern board.
   const ClassicBoard* board = nullptr;
+  // A settings row's columns on `page` where the game sets them apart (a long value); may be null
+  // (every row in the menu's own columns).
+  ClassicColumns (*columns)(std::string_view page, const ge::ui::Item& item) = nullptr;
+  // The box a quit question of several lines stands in; null: the game has none (a label of
+  // several lines on the quit page is laid out as one row).
+  const ClassicQuestion* question = nullptr;
 };
 
 }  // namespace shooters_edge::menu

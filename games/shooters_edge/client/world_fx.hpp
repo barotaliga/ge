@@ -607,6 +607,11 @@ struct FxFrame {
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;
   bool has_self = false;
+  // The local player's entity as placed this frame, dead or alive (v_deathcam's: his body, drawn
+  // while the death camera rides its head, or the head he became); `has_own` false: none.
+  Placed own;
+  bool has_own = false;
+  bool own_dead = false;  // he is dead (the view's own word)
   // Quake III Arena's frame sorted for a drawer (shooters_edge/q3/client/q3_scene.hpp), and each
   // client's figure as the frame names it (a whole figure's line, or a body's name with its skin
   // beside it; "": none), for the game's things in a map

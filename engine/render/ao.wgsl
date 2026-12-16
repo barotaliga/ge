@@ -5,6 +5,8 @@
 // side is that side's horizon, and the arc of sky between the two horizons, weighted by the
 // cosine to the normal, is the share of the sky's light the surface gets (a ground-truth horizon
 // search: the integral is exact for a slice; the slices and the steps are what is sampled).
+// The steps read the depth chain (ao_depth.wgsl), each at the level whose texel is at most half
+// its stride: the far steps' loads stay in the cache.
 #include "render/wgsl/frame_types.wgsl"
 
 override kSlices: u32 = 2u;
@@ -17,6 +19,7 @@ struct Params {
 @group(0) @binding(1) var<uniform> params: Params;
 @group(0) @binding(2) var depth: texture_depth_2d;  // reversed-z: 0 where nothing was drawn
 @group(0) @binding(3) var dst: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(4) var chain: texture_2d<f32>;  // ao_depth.wgsl's: a near-plane point's scale
 
 const kHalfPi = 1.57079632679490;
 const kFalloff = 0.6;    // the outer share of the radius over which a blocker fades out
@@ -40,6 +43,24 @@ fn nearer(c: vec3f, a: vec3f, b: vec3f) -> vec3f {
   let da = c - a;
   let db = b - c;
   return select(db, da, dot(da, da) < dot(db, db));
+}
+
+// The surface a step of `stride` render pixels lands on at `x` (w 0: nothing drawn there). A step
+// under 4 pixels reads the render-size depth; a longer one the chain's level whose texel (2 <<
+// level pixels) is at most half the stride. `q0 + x * qx + y * qy` is the near plane's point
+// under pixel (x, y), so a point is that times the chain's scale.
+fn step_point(x: vec2f, stride: f32, q0: vec3f, qx: vec3f, qy: vec3f) -> vec4f {
+  if (stride < 4.0) {
+    let a = vec2i(floor(x));
+    let z = depth_at(a);
+    return vec4f(point_at(vec2f(a) + 0.5, z), z);
+  }
+  let level = clamp(i32(floor(log2(stride))) - 2, 0, i32(textureNumLevels(chain)) - 1);
+  let cell = f32(2 << u32(level));
+  let a = clamp(vec2i(floor(x / cell)), vec2i(0), vec2i(textureDimensions(chain, level)) - 1);
+  let sc = textureLoad(chain, a, level).r;
+  let c = (vec2f(a) + 0.5) * cell;
+  return vec4f((q0 + c.x * qx + c.y * qy) * sc, sc);
 }
 
 // Interleaved gradient noise (a pixel's place in a pattern every small window holds evenly).
@@ -85,6 +106,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     textureStore(dst, t, vec4f(0.0, z, 0.0, 1.0));
     return;
   }
+  // The near plane's point under a render pixel, affine in the pixel: three products here
+  // instead of one a step.
+  let q0 = point_at(vec2f(0.0), 1.0);
+  let qx = point_at(vec2f(1.0, 0.0), 1.0) - q0;
+  let qy = point_at(vec2f(0.0, 1.0), 1.0) - q0;
   let shift = f32(n_frame % 64u) * 5.588238;
   let turn = noise(vec2f(t) + shift);
   let jitter = noise(vec2f(f32(t.y), f32(t.x)) + shift + 17.0);
@@ -111,18 +137,16 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       f = f * f;
       let step = max(f * reach_px, f32(k) + 1.0);
       let o = w * step;
-      let a = vec2i(floor(pc + o));
-      let b = vec2i(floor(pc - o));
-      let za = depth_at(a);
-      let zb = depth_at(b);
-      if (za > 0.0) {
-        let e = point_at(vec2f(a) + 0.5, za) - p;
+      let ea = step_point(pc + o, step, q0, qx, qy);
+      let eb = step_point(pc - o, step, q0, qx, qy);
+      if (ea.w > 0.0) {
+        let e = ea.xyz - p;
         let dist = length(e);
         let fade = clamp((radius - dist) / range, 0.0, 1.0);
         h_pos = max(h_pos, mix(low_pos, dot(e, v) / max(dist, 1e-6), fade));
       }
-      if (zb > 0.0) {
-        let e = point_at(vec2f(b) + 0.5, zb) - p;
+      if (eb.w > 0.0) {
+        let e = eb.xyz - p;
         let dist = length(e);
         let fade = clamp((radius - dist) / range, 0.0, 1.0);
         h_neg = max(h_neg, mix(low_neg, dot(e, v) / max(dist, 1e-6), fade));
