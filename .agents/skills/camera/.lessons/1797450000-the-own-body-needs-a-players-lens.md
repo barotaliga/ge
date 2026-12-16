@@ -2,7 +2,7 @@
 title: The own body is seen only through a player's lens and from in front of the chest; a camera inside a box sees nothing of it
 date: 2026-12-16
 scope: engine/camera/own_body.hpp, engine/lab/labs/gpu_morph_lab.cpp
-concepts: [own-body, v_body, first-person, neck, level-cut, fov, back-face-culling]
+concepts: [own-body, v-body, first-person, neck, level-cut, fov, back-face-culling]
 ---
 
 Looking down from the eyes on the neck, the body sits at the bottom of the view: a lab's narrow
