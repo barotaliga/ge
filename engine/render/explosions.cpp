@@ -14,6 +14,7 @@
 
 #include "render/blackbody.hpp"
 #include "render/explosions.wgsl.hpp"
+#include "render/explosions_up.wgsl.hpp"
 
 namespace ge::render {
 
@@ -89,11 +90,49 @@ void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosi
   fragment.constantCount = 1;
   fragment.constants = &steps;
   ex.p_draw = pipelines.add_render(device, desc);
+
+  // Half size: the same march into the half-size target alone (no depth, no motion) ...
+  wgpu::FragmentState half_fragment = fragment;
+  half_fragment.entryPoint = "fs_half";
+  half_fragment.targetCount = 1;
+  wgpu::RenderPipelineDescriptor half = desc;
+  half.label = "explosions.half";
+  half.depthStencil = nullptr;
+  half.fragment = &half_fragment;
+  ex.p_half = pipelines.add_render(device, half);
+  // ... and laid over the picture by depth.
+  ex.up_layout = make_layout(device, "explosions.up", {Slot::texture_raw, Slot::depth},
+                             wgpu::ShaderStage::Fragment);
+  const wgpu::ShaderModule up = gpu::create_shader(device, wgsl::explosions_up, "explosions_up");
+  wgpu::FragmentState up_fragment{};
+  up_fragment.module = up;
+  up_fragment.entryPoint = "fs_up";
+  up_fragment.targetCount = 2;
+  up_fragment.targets = colours;
+  wgpu::RenderPipelineDescriptor lay{};
+  lay.label = "explosions.up";
+  lay.layout = make_pipeline_layout(device, "explosions.up", {frame, ex.up_layout});
+  lay.vertex.module = up;
+  lay.vertex.entryPoint = "vs_full";
+  lay.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  lay.fragment = &up_fragment;
+  ex.p_up = pipelines.add_render(device, lay);
 }
 
 void bind_explosion_targets(gpu::Device& device, Explosions& ex, const FrameTargets& targets) {
   ex.group =
       make_group(device, "explosions", ex.layout, {ex.params, ex.blasts, targets.depth_view});
+  ex.halved = ex.settings.half_from > 0 && targets.width >= ex.settings.half_from;
+  ex.half = {};
+  ex.half_view = {};
+  ex.up_group = {};
+  if (!ex.halved) return;
+  ex.half = make_texture(device, "explosions.half", (targets.width + 1) / 2,
+                         (targets.height + 1) / 2, 1, kHdrFormat,
+                         wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  ex.half_view = ex.half.CreateView();
+  ex.up_group =
+      make_group(device, "explosions.up", ex.up_layout, {ex.half_view, targets.depth_view});
 }
 
 namespace {
@@ -169,6 +208,50 @@ bool alive_at(const MuzzleFire& m, double now_s) {
   return t >= 0 && t < look_of(m.shot).life_s;
 }
 
+// Grows `lo`..`hi` (render pixels, y down) by staged blast `g`'s quad as explosions.wgsl's
+// vs_main draws it: the whole screen when the eye is inside its bound or a corner is behind the
+// eye, else the square round its outline.
+void cover(const GpuBlast& g, const CameraMatrices& cam, uint32_t width, uint32_t height,
+           double lo[2], double hi[2]) {
+  const double w = width, h = height;
+  auto all = [&] {
+    lo[0] = lo[1] = 0;
+    hi[0] = w;
+    hi[1] = h;
+  };
+  if (g.more[0] > 0.5f) return all();
+  const double c[3] = {g.centre[0], g.centre[1], g.centre[2]};
+  const double d = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+  const double e[3] = {-c[0] / d, -c[1] / d, -c[2] / d};  // toward the eye
+  double side[3] = {e[2], 0, -e[0]};                      // (0, 1, 0) x e
+  if (side[0] * side[0] + side[2] * side[2] < 1e-6) {
+    side[0] = 0;  // (1, 0, 0) x e
+    side[1] = -e[2];
+    side[2] = e[1];
+  }
+  const double sl = std::sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
+  for (double& v : side) v /= sl;
+  const double up[3] = {e[1] * side[2] - e[2] * side[1], e[2] * side[0] - e[0] * side[2],
+                        e[0] * side[1] - e[1] * side[0]};
+  const double r = g.look[3];
+  const double half = r * d / std::sqrt(std::max(d * d - r * r, 1e-6));
+  for (int k = 0; k < 4; ++k) {
+    const double sx = (k & 1) ? 1 : -1, sy = (k & 2) ? 1 : -1;
+    float p[4], q[4];
+    for (int i = 0; i < 3; ++i)
+      p[i] = static_cast<float>(c[i] + (side[i] * sx + up[i] * sy) * half);
+    p[3] = 1;
+    transform(cam.view_proj, p, q);
+    if (q[3] <= 1e-6f) return all();
+    const double x = (q[0] / q[3] * 0.5 + 0.5) * w;
+    const double y = (0.5 - q[1] / q[3] * 0.5) * h;
+    lo[0] = std::min(lo[0], x);
+    lo[1] = std::min(lo[1], y);
+    hi[0] = std::max(hi[0], x);
+    hi[1] = std::max(hi[1], y);
+  }
+}
+
 }  // namespace
 
 void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const FrameView& view,
@@ -211,6 +294,8 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     ex.order.resize(kMaxExplosions);
   }
   ex.drawn = static_cast<uint32_t>(ex.order.size());
+  // The rectangle the staged balls cover on the screen (half size lays the fire over it alone).
+  double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
   for (uint32_t n = 0; n < ex.drawn; ++n) {
     const auto [dist, i] = ex.order[ex.drawn - 1 - n];
     const Ball o = i < nb ? ball_of(blasts[i], view.time_s) : ball_of(fires[i - nb], view.time_s);
@@ -249,6 +334,19 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     g.side[3] = static_cast<float>(o.prongs);
     for (int c = 0; c < 3; ++c) g.light[c] = o.light.lit[c];
     g.light[3] = static_cast<float>(o.light.sky);
+    cover(g, cam, width, height, lo, hi);
+  }
+  ex.rect[0] = ex.rect[1] = ex.rect[2] = ex.rect[3] = 0;
+  if (ex.drawn > 0 && hi[0] > lo[0] && hi[1] > lo[1]) {
+    // Two pixels more each way: the laying over reads the half-size texels round a pixel.
+    const auto x0 = static_cast<uint32_t>(std::clamp(std::floor(lo[0]) - 2, 0.0, double(width)));
+    const auto y0 = static_cast<uint32_t>(std::clamp(std::floor(lo[1]) - 2, 0.0, double(height)));
+    const auto x1 = static_cast<uint32_t>(std::clamp(std::ceil(hi[0]) + 2, 0.0, double(width)));
+    const auto y1 = static_cast<uint32_t>(std::clamp(std::ceil(hi[1]) + 2, 0.0, double(height)));
+    ex.rect[0] = x0;
+    ex.rect[1] = y0;
+    ex.rect[2] = x1 - x0;
+    ex.rect[3] = y1 - y0;
   }
 }
 
@@ -268,9 +366,58 @@ void prepare_explosions(gpu::Device& device, Explosions& ex, std::span<const Bla
   }
 }
 
+namespace {
+
+// Half size: the march into the half-size target, then laid over the picture in `ex.rect`.
+void encode_halved(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
+                   const wgpu::BindGroup& frame) {
+  wgpu::RenderPassColorAttachment fire{};
+  fire.view = ex.half_view;
+  fire.loadOp = wgpu::LoadOp::Clear;
+  fire.storeOp = wgpu::StoreOp::Store;
+  fire.clearValue = {0, 0, 0, 0};
+  wgpu::RenderPassDescriptor march{};
+  march.colorAttachmentCount = 1;
+  march.colorAttachments = &fire;
+  wgpu::RenderPassEncoder pass = rec.render(encoder, march, "explosions");
+  pass.SetPipeline(pipelines.render(ex.p_half));
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, ex.group);
+  pass.Draw(6, ex.drawn);
+  ++rec.current().draws;
+  pass.End();
+
+  wgpu::RenderPassColorAttachment colours[2]{};
+  colours[0].view = targets.hdr_view;
+  colours[1].view = targets.motion_view;
+  for (auto& c : colours) {
+    c.loadOp = wgpu::LoadOp::Load;
+    c.storeOp = wgpu::StoreOp::Store;
+  }
+  motion_ops(colours[1], targets);
+  wgpu::RenderPassDescriptor lay{};
+  lay.colorAttachmentCount = 2;
+  lay.colorAttachments = colours;
+  wgpu::RenderPassEncoder up = rec.render(encoder, lay, "explosions.up");
+  up.SetPipeline(pipelines.render(ex.p_up));
+  up.SetBindGroup(0, frame);
+  up.SetBindGroup(1, ex.up_group);
+  up.SetScissorRect(ex.rect[0], ex.rect[1], ex.rect[2], ex.rect[3]);
+  up.Draw(3);
+  ++rec.current().draws;
+  up.End();
+}
+
+}  // namespace
+
 void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame) {
+  if (ex.halved && ex.drawn > 0 && ex.rect[2] > 0 && ex.rect[3] > 0) {
+    encode_halved(ex, pipelines, rec, encoder, targets, frame);
+    return;
+  }
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;

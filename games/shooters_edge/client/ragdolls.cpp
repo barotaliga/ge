@@ -724,6 +724,25 @@ std::vector<uint8_t> death_steps(std::span<const std::string> names) {
   return out;
 }
 
+std::vector<uint8_t> death_lengths(std::span<const std::string> names) {
+  const std::vector<uint8_t> steps = death_steps(names);
+  std::vector<uint8_t> out(steps.size(), 0);
+  for (size_t i = steps.size(); i-- > 0;) {
+    if (steps[i] == 0) continue;
+    // The run's last frame names its length; each frame before it in the run takes it.
+    out[i] = i + 1 < steps.size() && steps[i + 1] == steps[i] + 1 ? out[i + 1] : steps[i];
+  }
+  return out;
+}
+
+uint8_t limp_step(double share, uint8_t length) {
+  if (length <= 1 || !(share > 0)) return 1;
+  const double s = share >= 1 ? 1 : share;
+  // Rounded to the nearest step: twice the steps, one more, halved.
+  const int twice = static_cast<int>(s * (length - 1) * 2);
+  return static_cast<uint8_t>(1 + (twice + 1) / 2);
+}
+
 void begin_ragdolls(Ragdolls& r, double t) {
   r.frame++;
   r.dt = t - r.t;
@@ -854,7 +873,8 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     a.frame = r.frame;
   }
   if (found == r.bodies.end()) {
-    if (in.step < 1 || in.step > 2) return false;  // seen first well into its death
+    // Before its start the death animation plays; seen first well past it, it dies as animated.
+    if (in.step < in.start || in.step > in.start + 2) return false;
     found = new_body(r, world, in, t, true);
     if (found == r.bodies.end()) return false;
   }

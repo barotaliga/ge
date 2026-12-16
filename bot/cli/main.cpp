@@ -151,6 +151,9 @@ void usage() {
       "  [--no-ready] [--paths=0|1] [--seed=1] [--qport=2100] [--view=<file.mp4>] [--view-fps=10] "
       "[--view-size=1280x720]\n"
       "  [--snapshot=<file.png>] [--snapshot-every=5] [--locs=<folder with locs/>]\n"
+      "  [--brain=own|shared: each bot its own mind, or what any sees all know]\n"
+      "  [--voice=1|0: the bots' voice to each other, at the pace of speech] [--say-gap=0: s\n"
+      "  between one bot's teamsays]\n"
       "bot.cfg (--config, else ./bot.cfg, else <basedir>/id1/bot.cfg): one flag a line without\n"
       "the dashes ('count 4', 'skills expert,average'); the command line wins over it.\n"
       "Console (stdin): a line goes to every bot; 'bot<N> <line>' to one. Bot settings: skill,\n"
@@ -274,6 +277,16 @@ int run(int argc, char** argv) {
       cfg.ready = false;
     } else if (flag(a, "paths", v)) {
       cfg.paths = v != "0";
+    } else if (flag(a, "brain", v)) {
+      if (v != "own" && v != "shared") {
+        std::fprintf(stderr, "sebot: --brain is own or shared, not '%s'\n", v.c_str());
+        return 2;
+      }
+      cfg.shared_brain = v == "shared";
+    } else if (flag(a, "voice", v)) {
+      cfg.voice = v != "0";
+    } else if (flag(a, "say-gap", v)) {
+      cfg.say_gap_s = std::atof(v.c_str());
     } else {
       std::fprintf(stderr, "sebot: unknown argument '%s'; next: --help\n", a.c_str());
       return 2;

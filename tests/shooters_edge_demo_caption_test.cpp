@@ -19,6 +19,7 @@
 #include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/video_cfg.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/q1/client/q1_caption_glyphs.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "temp_dir.hpp"
 
@@ -102,7 +103,7 @@ TEST(the_packs_glyph_sheet_is_read_with_index_0_see_through_and_drawn) {
   };
   ge::ui::Image sheet;
   std::string why;
-  CHECK(cl::caption_glyphs_from_packs(find, &sheet, &why));
+  CHECK(cl::q1_caption_glyphs(find, &sheet, &why));
   CHECK(sheet.width == 128 && sheet.height == 128);
   bool clear = false, solid = false;
   for (size_t i = 3; i < sheet.rgba.size(); i += 4) (sheet.rgba[i] == 0 ? clear : solid) = true;
@@ -112,7 +113,7 @@ TEST(the_packs_glyph_sheet_is_read_with_index_0_see_through_and_drawn) {
     return std::span<const uint8_t>{};
   };
   ge::ui::Image missing;
-  CHECK(!cl::caption_glyphs_from_packs(none, &missing, &why));
+  CHECK(!cl::q1_caption_glyphs(none, &missing, &why));
   CHECK(why.find("palette") != std::string::npos);
 
   const std::vector<cl::CaptionLine> lines = {{"hall", true}, {"0:12", false}};

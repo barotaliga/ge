@@ -254,6 +254,7 @@ struct MaterialDraw {
     uint32_t pipeline = 0;
     uint32_t first_picture = 0, second_picture = 0;
     uint32_t first = 0, count = 0;  // indices
+    uint32_t base = 0;              // added to each index: a mesh's place in the frame's own
     // 0: the scene's buffers; 1: the frame's own; 2: the scene's vertices by the frame's own
     // indices (a run with surfaces out of sight or patches thinned by distance).
     uint8_t from = 0;

@@ -204,8 +204,12 @@ struct Stats;
 bool mind_take_plan(Fighter& f, const Said& said, double t);
 
 // A team line this player's client was sent, from the player named `from`: read or missed by its
-// skill, and what it says taken into its beliefs when read.
-void mind_hear(Fighter& f, const std::string& from, const std::string& text, double t);
+// skill, and what it says taken into its beliefs when read. `exact`, when given, is the point the
+// speaker meant (the squad's voice carries it), taken in place of the place its words name.
+// `voice`: heard by voice rather than read on the screen, so caught even in a fight (a novice
+// still misses some).
+void mind_hear(Fighter& f, const std::string& from, const std::string& text, double t,
+               const ge::shooter::Vec3f* exact = nullptr, bool voice = false);
 
 // Whether a server line's rest after a player's name reads as his death ("was nailed by", ...).
 bool death_words(std::string_view rest);

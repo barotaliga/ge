@@ -4,17 +4,21 @@
 // it. One process is one team; two processes can play the two teams of a bots-only match, neither
 // knowing the other.
 //
-// WHAT A BOT KNOWS: only what its own client is sent (bot/q1/mirror.hpp) and what its teammates
-// say on `say_team`, read by its own mind. Four bots in one process share no memory: the process
-// holds them side by side, and only the team's report (`bot_team_report`) and the picture of the
-// team (bots/team_view.hpp) read them all, never writing back.
+// WHAT A BOT KNOWS: what its own client is sent (bot/q1/mirror.hpp) and what it hears. Teamsays
+// are the bound keys a player presses, sent with no gap between them (`say_gap_s`, 0 here), and
+// read by every bot's mind, a person's too. With `voice` on, the bots of this process also talk
+// over their own channel (bot/brain/voice.hpp), held to the pace of speech, one speaker at a
+// time, and brings a teamsay's news again with the exact point meant. With `shared_brain`, what any
+// bot sees, all of them know (a sighting goes into every mind's ears). Bots of different processes
+// share nothing but teamsays. Only the team's report (`bot_team_report`) and the picture of the
+// team (bots/team_view.hpp) read every bot, never writing back.
 //
 // THE MAP: loaded from the player's own packs (`basedir`, the game folder serverdata names over
-// the base game's) by the name the model list carries, its nav built off a local copy of the map
-// spawned by the baseline mod (shooterbots/map_nav.hpp: the floor, the movers, the water), so it is
-// the map's own shape whatever mod the server runs. The nav's movers are then named by the server's
-// entity numbers (the entity whose baseline carries the same brush model). A map change (the
-// server's reconnect) loads the new map and sets every bot up again.
+// the base game's) by the name the model list carries (bot/q1/squad_map.hpp), its nav built off
+// the map file and the baselines the server sent at signon, with no rules run
+// (`ClientMirror::at_rest`, `NavSettings::client_view`), so it is the map's own shape whatever mod
+// the server runs and its movers carry the server's entity numbers. A map change (the server's
+// reconnect) loads the new map and sets every bot up again.
 //
 // THE MATCH MOD'S WAYS: the team and colours are the user info's from the start; any `color`,
 // `team` or `setinfo` a mod stuffs is obeyed (qw_client.hpp). With `ready` set, each bot says
@@ -57,6 +61,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/voice.hpp"
 #include "bot/q1/mirror.hpp"
 #include "bot/q1/squad_map.hpp"
 #include "bot/q1/team_nav.hpp"
@@ -91,9 +96,17 @@ struct BotTeamConfig {
   std::vector<std::string> features;
   std::string basedir;  // the folder holding the game folders (the player's own packs)
   bool ready = true;    // say `ready` once set up on the map
-  bool paths = true;    // the team's pictures draw each bot's path (the console's `paths 0|1`)
-  std::string out;      // the match folder ("": nothing written)
-  uint32_t seed = 1;    // bot k's hands seed + 31 k
+  // THE BRAIN (docs/sebot.md § Brains and talk): `own` (each bot knows what its client sees and
+  // what it hears) or `shared` (what any bot sees, every bot knows, as heard of it).
+  bool shared_brain = false;
+  // The squad's voice between its bots (bot/brain/voice.hpp): their news carried at the pace of
+  // speech with the point it is about; a mate's teamsay is then taken by voice, not read.
+  bool voice = true;
+  // A bot's least gap between two teamsays, s: 0, since they are bound keys pressed, not typed.
+  double say_gap_s = 0;
+  bool paths = true;  // the team's pictures draw each bot's path (the console's `paths 0|1`)
+  std::string out;    // the match folder ("": nothing written)
+  uint32_t seed = 1;  // bot k's hands seed + 31 k
   uint16_t first_qport = 2100;
   // When set, gives a place name file's text for a map ("" none): `locs/<map>.loc` in the packs is
   // read when this is unset.
@@ -142,6 +155,7 @@ struct BotTeam {
   bool plan_said = false;  // the map plan's lines in the log
   int maps = 0;            // maps loaded
 
+  sebot::brain::Voice voice;  // the squad's voice (cfg.voice)
   int leader = 0;  // the seat whose words set the team's plan: its most experienced at the start
   int64_t now_us = 0, ticks = 0;
   std::vector<std::string> log;  // what the process prints: the server's lines once, the console's

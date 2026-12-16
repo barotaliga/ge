@@ -327,10 +327,10 @@ struct ModelKind {
   std::string path;  // its file in the game's files ("progs/soldier.mdl"), as the list names it
   std::vector<std::string> frame_names;  // the players' own figure's frames' names (`player`)
   // A figure that falls limp at death (v_ragdoll, ragdolls.hpp): its shape (null: it keeps its
-  // death animation), each frame's step in a run of death frames, and the first of the
-  // kRagdollFrames spare frames each of its morph models carries after its own.
+  // death animation), each frame's step in a run of death frames and that run's length, and the
+  // first of the kRagdollFrames spare frames each of its morph models carries after its own.
   const ge::ragdoll::Shape* ragdoll = nullptr;
-  std::vector<uint8_t> death_step;
+  std::vector<uint8_t> death_step, death_length;
   uint32_t spare = kNone;
 };
 
