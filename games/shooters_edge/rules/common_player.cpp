@@ -263,11 +263,12 @@ void player_die(A& q) {
     quake_die(q);
     return;
   }
-  if (q.f(s, q.L.f.health) < -40) {
+  if (q.f(s, q.L.f.health) < -40) {  // gibbed, as Quake's rules gib him: pieces and his head
     q.sound(s, kChanVoice, q.s(s_udeath_wav), 1, kAttnNone);
-  } else {
-    q.sound(s, kChanVoice, q.s(s_death1_wav), 1, kAttnNorm);
+    gib_player(q);
+    return;
   }
+  q.sound(s, kChanVoice, q.s(s_death1_wav), 1, kAttnNorm);
   q.set_f(s, f_act_fire, 0);
   body_death_frames(q, false);  // the body falls as Quake's figure does, whoever's rules
 }
@@ -390,6 +391,7 @@ void player_precache(A& q) {
                  s_outwater_wav, s_slimbrn2_wav})
       q.precache_sound(q.s(s));
   if (q.cvar(q.s(s_sv_falldamage)) != 0) q.precache_sound(q.s(s_land2_wav));  // player_fall
+  gib_precache(q);
   if (quake_rules(q)) quake_precache(q);
 }
 

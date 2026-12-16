@@ -350,6 +350,9 @@ struct Options {
   // r_novis's opposite: the cull's first step, the potentially visible set; off, every face goes
   // on to the frustum and the pyramid (a map whose visibility is not conservative).
   bool pvs = true;
+  // The cull's reference (labs): every face it would test is drawn but the flat solid faces turned
+  // away from the eye, so a picture with the whole cull shows what the cull lost and nothing else.
+  bool cull_facing_only = false;
   // v2 leaves the liquids' faces to the engine's water and liquid passes; these draw a kind's
   // faces warped as the classic does instead (a game whose pass for that kind is switched off).
   bool warped_water = false, warped_slime = false, warped_lava = false;

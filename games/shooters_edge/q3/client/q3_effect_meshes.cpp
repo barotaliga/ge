@@ -492,3 +492,25 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
 }
 
 }  // namespace shooters_edge::client
+
+namespace shooters_edge::client {
+
+bool Q3EffectMeshes::skull_near(const ge::shooter::Vec3f& near, float reach, ge::shooter::Vec3f& at,
+                                ge::shooter::Vec3f& angles, bool& spun) const {
+  // The newest burst's (later in the list), its skull before its brain.
+  const Q3Gib* best = nullptr;
+  for (const Q3Gib& gib : gibs_) {
+    if (gib.part != Q3GibPart::skull && gib.part != Q3GibPart::brain) continue;
+    if (ge::shooter::length(gib.burst - near) > reach) continue;
+    if (best == nullptr || gib.part == Q3GibPart::skull || best->part != Q3GibPart::skull ||
+        ge::shooter::length(gib.burst - best->burst) > 1)
+      best = &gib;
+  }
+  if (best == nullptr) return false;
+  at = q3_gib_shown(*best, now_ms_);
+  angles = best->spun ? q3_gib_turned(*best) : best->lay;
+  spun = best->spun;
+  return true;
+}
+
+}  // namespace shooters_edge::client

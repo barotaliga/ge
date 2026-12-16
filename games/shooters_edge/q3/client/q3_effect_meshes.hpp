@@ -177,6 +177,11 @@ class Q3EffectMeshes {
   // A figure (by its entity) running or running backwards under haste, standing at `origin`: a
   // puff at its feet every tenth of a second, widening and thinning over half a second.
   void hurries(int32_t entity, const ge::shooter::Vec3f& origin);
+  // v_deathcam: the skull (else the brain) of the newest burst within `reach` units of `near`, as
+  // the last frame drew it: where (map units), how it lies (the map's angles, degrees) and whether
+  // it turns as it flies. False: none.
+  bool skull_near(const ge::shooter::Vec3f& near, float reach, ge::shooter::Vec3f& at,
+                  ge::shooter::Vec3f& angles, bool& spun) const;
   // The pace `e` is played at: a rocket's or a grenade's fireball at its material's
   // (br::Material::pace), so it and its light end sooner; 1 for anything else.
   float pace(const Q3SceneEffect& e) const;
