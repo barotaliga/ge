@@ -35,6 +35,7 @@
 #include "shooterbots/bot_arsenal.hpp"
 #include "shooterbots/map_book.hpp"
 #include "shooters_edge/net/client_stage.hpp"
+#include "vfs/search.hpp"
 
 namespace shooters_edge::net {
 
@@ -115,6 +116,9 @@ struct SeatJoin {
   // A game file by the server's game folder and its path ("" folder: the base game's).
   std::function<std::vector<uint8_t>(const std::string& gamedir, const std::string& path)>
       read_file;
+  // The player's packs mounted for a server's game folder, for a server that asks a client to
+  // prove it plays out of the same packs (null, or a null answer: none to show).
+  std::function<const ge::vfs::SearchPath*(const std::string& gamedir)> packs;
   std::function<sh::MoveCmd()> brain;  // the move a tick
 };
 

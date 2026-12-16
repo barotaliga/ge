@@ -45,7 +45,7 @@ answers that this `sebot` cannot play that game. `make sebot` builds the program
 engine's libraries it uses, the kits and each module's network client library
 (`shooters_edge_<id>_netclient`), and nothing of a game's window, HUD, recordings or server.
 
-`sebot connect <host:port> --game=<id>` plays the game `<id>` (`q1`, `q2`; by default the first
+`sebot connect <host:port> --game=<id>` plays the game `<id>` (`q1`, `q2`, `q3`; by default the first
 built), on that game's port when the address names none.
 
 ## A game's module
@@ -66,6 +66,20 @@ own numbers) and the `SquadMirror` it makes (the bot's world off what that clien
   the squad's voice and shares no brain: the bots of one process are each other's foes. Our server is asked
   for every player's frags, the bot's arsenal and the feel its move runs on; a stock server
   ignores the asks and the bot knows what a stock client knows.
+
+- **Quake III Arena** (`bot/q3/`): the client end runs on the bot's own socket; a move a tick is
+  made for the server time the newest snapshot has reached by the bot's clock, its view sent less
+  the server's turn of it, the jump as the up move, anything held as the game's "any key" (which
+  brings a dead player back), and a weapon key the weapon the next moves name when it is carried.
+  The mirror fills the rows the game's own server fills for the bots it seats: the level's brushes
+  and curved patches with the snapshot's doors and lifts traced by the game's rules, the items by
+  their rows of the game's item table, the shots, the players, and its own player run ahead
+  through the game's move. A team game's side is asked for once a level (`team red|blue`); in a
+  game without sides the squad's bots are foes. Team lines come in as `tchat`, read as
+  `(name): words`; the scoreboard (`score`) is asked for every few seconds for everyone's frags.
+  A bot's recording is the game's own (`.dm_68`). Not yet: sounds (the game sends events) and
+  another player's weapon. These are the shared bots on a Quake III Arena server; the game's own
+  bots are another thing (below).
 
 Nothing under `games/` includes or links `bot/`. `bot/` links the games' network client libraries
 and the kits (the dependency runs one way).

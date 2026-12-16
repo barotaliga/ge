@@ -59,9 +59,9 @@ struct Mount {
   cl::SearchPath files;
 };
 
-std::vector<uint8_t> read_from(Mount& m, const std::string& gamedir, const std::string& path) {
-  std::vector<uint8_t> store;
-  if (m.basedir.empty()) return store;
+// The packs of the server's game folder mounted (once a folder), or null when none opens.
+const cl::SearchPath* mounted(Mount& m, const std::string& gamedir) {
+  if (m.basedir.empty()) return nullptr;
   if (!m.open || m.gamedir != gamedir) {
     std::string why;
     m.files = {};
@@ -79,9 +79,15 @@ std::vector<uint8_t> read_from(Mount& m, const std::string& gamedir, const std::
       m.open = cl::open_game_dir(m.basedir, "", m.files, why, row);
     }
     m.gamedir = gamedir;
-    if (!m.open) return store;
   }
-  const std::span<const uint8_t> got = cl::find_file(m.files, path, store);
+  return m.open ? &m.files : nullptr;
+}
+
+std::vector<uint8_t> read_from(Mount& m, const std::string& gamedir, const std::string& path) {
+  std::vector<uint8_t> store;
+  const cl::SearchPath* files = mounted(m, gamedir);
+  if (files == nullptr) return store;
+  const std::span<const uint8_t> got = cl::find_file(*files, path, store);
   return std::vector<uint8_t>(got.begin(), got.end());
 }
 
@@ -538,6 +544,11 @@ bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
     else
       j.read_file = [mount](const std::string& gamedir, const std::string& path) {
         return read_from(*mount, gamedir, path);
+      };
+    if (!cfg.read_file)
+      j.packs = [mount](const std::string& gamedir) -> const ge::vfs::SearchPath* {
+        const cl::SearchPath* files = mounted(*mount, gamedir);
+        return files != nullptr ? &files->vfs : nullptr;
       };
     BotSeat* sp = s.get();
     BotTeam* tp = &t;
