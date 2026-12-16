@@ -79,16 +79,31 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   const Material& m = sm.material;
   const bool own_view = pass.frame == 0;
   if ((mesh.shown == 1 && !own_view) || (mesh.shown == 2 && own_view)) return;
-  if (m.sky || mesh.indices.empty() || mesh.vertices.empty()) return;
+  // Played on the GPU: its surface's own vertices and indices, sent once.
+  const bool played = mesh.morph.surface >= 0 &&
+                      size_t(mesh.morph.surface) < scene.morphs.surfaces.size() &&
+                      size_t(mesh.morph.surface) < d.morph.sent_surfaces;
+  if (m.sky || (!played && (mesh.indices.empty() || mesh.vertices.empty()))) return;
   if (d.staged.size() + records_of(sm, d.over) > d.record_room ||
-      d.own_staged.size() + mesh.vertices.size() > d.own_vertex_room ||
-      d.own_index_staged.size() + mesh.indices.size() > d.own_index_room) {
+      (!played && (d.own_staged.size() + mesh.vertices.size() > d.own_vertex_room ||
+                   d.own_index_staged.size() + mesh.indices.size() > d.own_index_room))) {
     return;
   }
-  const auto base = uint32_t(d.own_staged.size());
-  const auto first = uint32_t(d.own_index_staged.size());
-  d.own_staged.insert(d.own_staged.end(), mesh.vertices.begin(), mesh.vertices.end());
-  d.own_index_staged.insert(d.own_index_staged.end(), mesh.indices.begin(), mesh.indices.end());
+  uint32_t base = 0, first = 0, drawn = 0;
+  StageMorph morph;
+  if (played) {
+    const SceneMorph& surface = scene.morphs.surfaces[size_t(mesh.morph.surface)];
+    base = surface.first_vertex;
+    first = surface.first_index;
+    drawn = surface.index_count;
+    morph = stage_morph(scene.morphs, mesh.morph, mesh.light);
+  } else {
+    base = uint32_t(d.own_staged.size());
+    first = uint32_t(d.own_index_staged.size());
+    drawn = uint32_t(mesh.indices.size());
+    d.own_staged.insert(d.own_staged.end(), mesh.vertices.begin(), mesh.vertices.end());
+    d.own_index_staged.insert(d.own_index_staged.end(), mesh.indices.begin(), mesh.indices.end());
+  }
   ++d.meshes_drawn;
 
   const bool in_fog = mesh.fog >= 0 && size_t(mesh.fog) < scene.fogs.size();
@@ -101,12 +116,13 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   const float seconds = material_seconds(m, clock);
   MaterialDraw::Call call;
   call.first = first;
-  call.count = uint32_t(mesh.indices.size());
+  call.count = drawn;
   call.base = base;
-  call.from = 1;
+  call.from = played ? 3 : 1;
   call.held = mesh.shown == 1;
   const auto keep = [&](StageRecord record) {
     place_record(pass.eye.at, &mesh.place, &record);
+    record.morph = morph;
     d.staged.push_back(record);
     d.calls.push_back(call);
   };
@@ -550,6 +566,7 @@ void show_video_frame(gpu::Device& device, MaterialDraw& d, uint32_t picture,
 
 void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialView& view) {
   const MaterialScene& scene = *d.scene;
+  if (send_morphs(device, scene.morphs, d.morph)) make_frame_groups(device, d);
   d.calls.clear();
   d.staged.clear();
   d.own_staged.clear();

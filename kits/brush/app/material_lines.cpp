@@ -116,6 +116,7 @@ void gather_material_lines(const MaterialDraw& d, const MaterialView& view, cons
   const MaterialDraw::Call* last = nullptr;
   for (size_t i = d.portal_calls; i < d.calls.size() && i < d.staged.size(); ++i) {
     const MaterialDraw::Call& call = d.calls[i];
+    if (call.from == 3) continue;  // a model played on the GPU: its places are made there
     const std::span<const SceneVertex> vertices =
         call.from == 1 ? std::span<const SceneVertex>(d.own_staged)
                        : std::span<const SceneVertex>(scene.vertices);

@@ -267,6 +267,15 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       ++rec.current().draws;
       if (window) pass.SetBindGroup(2, d.group);
     }
+    // The pads' columns, standing only while a window shows (Scene::column_vertices).
+    if (d.column_count > 0 && tele_window_on(d) && drawn_here(d.options, kTele) &&
+        !see_through(d.options, kTele)) {
+      pass.SetBindGroup(2, d.tele_group);
+      pass.SetVertexBuffer(0, d.column_vertices);
+      pass.SetIndexBuffer(d.column_indices, wgpu::IndexFormat::Uint32);
+      pass.DrawIndexed(d.column_count, 1, 0, 0, 0);
+      ++rec.current().draws;
+    }
     pass.End();
   };
   if (one_phase) encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 0);

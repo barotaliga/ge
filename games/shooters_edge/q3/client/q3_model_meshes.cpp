@@ -25,6 +25,62 @@ bool stands_in(const brush::Material& m) {
          m.stages[0].layers[0].frames[0].kind == brush::PictureKind::stand_in;
 }
 
+// The places alone of `m` between two frames, as `morph::blend_frames` makes them.
+void blend_places(const morph::Model& m, int before, int frame, float back,
+                  std::vector<float>& out) {
+  out.clear();
+  const auto frames = int(m.frames.size());
+  if (frames == 0) return;
+  if (before < 0 || before >= frames || frame < 0 || frame >= frames) before = frame = 0;
+  const std::vector<float>& to = m.frames[size_t(frame)].positions;
+  if (before == frame || back == 0) {
+    out = to;
+    return;
+  }
+  const std::vector<float>& from = m.frames[size_t(before)].positions;
+  out.resize(to.size());
+  const float rest = 1.0f - back;
+  for (size_t i = 0; i < to.size() && i < from.size(); ++i) out[i] = from[i] * back + to[i] * rest;
+}
+
+// `surface` of `level` kept in `scene` to play on the GPU, once whatever the skin: its rows'
+// texture coordinates and indices, every frame's places and directions.
+int32_t morph_surface(ba::MaterialScene& scene, const morph::Model& level,
+                      const morph::Surface& surface) {
+  const auto frames = uint32_t(level.frames.size());
+  const uint32_t first = surface.first_vertex, count = surface.vertex_count;
+  const int32_t kept = ba::morph_of(scene.morphs, &surface);
+  if (kept >= 0) {
+    const ba::SceneMorph& m = scene.morphs.surfaces[size_t(kept)];
+    if (m.vertex_count == count && m.frames == frames) return kept;
+  }
+  if (frames == 0 || count == 0 || size_t(first + count) * 2 > level.st.size() ||
+      size_t(surface.first_index) + surface.index_count > level.indices.size()) {
+    return -1;
+  }
+  std::vector<float> places, directions;
+  places.reserve(size_t(count) * frames * 3);
+  directions.reserve(size_t(count) * frames * 3);
+  for (const morph::Frame& f : level.frames) {
+    if (size_t(first + count) * 3 > f.positions.size() || first + count > f.packed_normals.size())
+      return -1;
+    places.insert(places.end(), f.positions.begin() + std::ptrdiff_t(first) * 3,
+                  f.positions.begin() + std::ptrdiff_t(first + count) * 3);
+    for (uint32_t v = first; v < first + count; ++v) {
+      float n[3];
+      morph::unpack_normal(f.packed_normals[v], n);
+      directions.insert(directions.end(), n, n + 3);
+    }
+  }
+  std::vector<uint32_t> indices(surface.index_count);
+  for (uint32_t i = 0; i < surface.index_count; ++i)
+    indices[i] = level.indices[surface.first_index + i] - first;
+  return ba::add_morph(
+      scene.morphs, &surface,
+      std::span<const float>(level.st).subspan(size_t(first) * 2, size_t(count) * 2), indices,
+      places, directions, count, frames);
+}
+
 }  // namespace
 
 Q3ModelLook q3_model_look(ba::MaterialScene& scene, const brush::MaterialBook& book,
@@ -33,7 +89,9 @@ Q3ModelLook q3_model_look(ba::MaterialScene& scene, const brush::MaterialBook& b
   Q3ModelLook look;
   for (const morph::Model& level : model.levels) {
     std::vector<uint32_t>& row = look.rows.emplace_back();
+    std::vector<int32_t>& played = look.morphs.emplace_back();
     for (const morph::Surface& surface : level.surfaces) {
+      played.push_back(morph_surface(scene, level, surface));
       bool named = skin == nullptr;
       for (size_t i = 0; skin != nullptr && i < skin->pairs.size() && !named; ++i) {
         named = skin->pairs[i].surface == surface.name;
@@ -121,10 +179,22 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::Mate
   const auto frames = int(on.model->levels[0].frames.size());
   int before = on.before, frame = on.frame;
   if (before < 0 || before >= frames || frame < 0 || frame >= frames) before = frame = 0;
+  // Played on the GPU when every surface of its level is kept there: only its places are made
+  // here, for what the CPU does with it (its shadow).
+  const std::vector<int32_t>* played = nullptr;
+  if (!given && on.look != nullptr && level < on.look->morphs.size()) {
+    played = &on.look->morphs[level];
+    if (played->size() != mesh.surfaces.size() ||
+        std::find(played->begin(), played->end(), -1) != played->end()) {
+      played = nullptr;
+    }
+  }
   if (given) {
     const size_t n = size_t(mesh.vertex_count()) * 3;
     list.scratch.positions.assign(on.positions, on.positions + n);
     list.scratch.directions.assign(on.directions, on.directions + n);
+  } else if (played != nullptr) {
+    blend_places(mesh, before, frame, on.back, list.scratch.positions);
   } else {
     morph::blend_frames(mesh, before, frame, on.back, &list.scratch);
   }
@@ -167,8 +237,18 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::Mate
       continue;
     }
     placed.material = material;
+    if (played != nullptr) {
+      placed.morph = {(*played)[s], before, frame, on.back};
+      placed.light = light;
+    }
     const Q3MeshList::Open open = list.add(placed, surface.vertex_count, surface.index_count);
-    for (uint32_t i = 0; i < surface.vertex_count; ++i) {
+    if (played != nullptr) {
+      for (uint32_t i = 0; i < surface.vertex_count; ++i) {
+        const size_t v = size_t(surface.first_vertex) + i;
+        std::copy_n(&blended.positions[v * 3], 3, open.vertices[i].pos);
+      }
+    }
+    for (uint32_t i = 0; i < surface.vertex_count && played == nullptr; ++i) {
       const size_t v = size_t(surface.first_vertex) + i;
       ba::SceneVertex& out = open.vertices[i];
       for (int k = 0; k < 3; ++k) {

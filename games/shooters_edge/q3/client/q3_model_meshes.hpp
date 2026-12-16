@@ -61,9 +61,12 @@ namespace ge::classic::app {
 // A surface that is not drawn.
 inline constexpr uint32_t kQ3NoMaterial = ~0u;
 
-// A model's surfaces as rows of a scene's materials: `rows[level][surface]`.
+// A model's surfaces as rows of a scene's materials: `rows[level][surface]`; and each as the
+// scene keeps it to play on the GPU (brush/app/material_morph.hpp), `morphs[level][surface]`, -1
+// where it is not (drawn off the CPU).
 struct Q3ModelLook {
   std::vector<std::vector<uint32_t>> rows;
+  std::vector<std::vector<int32_t>> morphs;
 };
 
 // `model`'s look in `scene`: with a skin file, each surface's material by it; with none, the

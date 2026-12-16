@@ -69,6 +69,7 @@
 #include <vector>
 
 #include "assets/image.hpp"
+#include "brush/app/material_morph.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
 
@@ -251,6 +252,7 @@ struct MaterialScene {
   std::vector<float> order_sorts;
   std::vector<std::pair<std::string, uint32_t>> entity_materials;
   std::vector<SceneVideo> videos;    // one a video, however many materials play it
+  MorphStore morphs;                 // the models played on the GPU (material_morph.hpp)
   float mins[3] = {}, maxs[3] = {};  // the world model's box
   // What a lab says of the build.
   uint32_t scripted = 0, plain = 0, stand_ins = 0;  // materials by how they were found
@@ -420,8 +422,9 @@ struct StageRecord {
   StageFog fog;
   StageDeform deforms[3];
   StageLayer layers[2];
+  StageMorph morph;  // a mesh played on the GPU: its blend and light (material_morph.hpp)
 };
-static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176);
+static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80);
 
 // ── A stage over a frame that keeps light ──
 
