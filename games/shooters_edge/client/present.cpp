@@ -37,6 +37,8 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
   d.landdip = 0;
   d.fov = 90;             // the classic games' lens, 90 degrees across, shown as such
   d.follow_rows = false;  // first-person eyes and cam_chase / cam_thirdperson (cam_dist, cam_up)
+  d.body_rows = true;     // v_body: each game's figure seen under the eye (own_body.hpp)
+  d.body = own_body_build("q1");
   ge::camera::add_camera_cvars(c, out, d);
   if (ge::console::Cvar* lens = c.find("fov")) lens->related = "r_viewmodel_fov +zoom";
   c.bind({.name = "v_viewheight",
@@ -393,6 +395,11 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
                            d = engine_point({me.eye_nudge, me.eye_nudge, me.eye_nudge});
     v.pose.eye = {v.pose.eye.x + d.x - o.x, v.pose.eye.y + d.y - o.y, v.pose.eye.z + d.z - o.z};
   }
+  // Your own body (v_body): the eye moved from the body's middle line onto its head, which bends
+  // forward on the neck as it looks down; the figure drawn below the neck, facing the look.
+  v.body_cut = {};
+  if (v.body && l.server != nullptr && me.entity > 0 && !me.dead && !intermission)
+    v.body_cut = place_own_body(v.body_build, v.pose);
   ge::camera::to_frame_view(v.pose, view);
   return view;
 }

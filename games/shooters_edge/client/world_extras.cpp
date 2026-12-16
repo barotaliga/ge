@@ -393,6 +393,7 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* s
   constexpr double kPlayerHeightM = 1.4;
   x.waders.clear();
   auto add = [&](const Placed& p) {
+    if (p.cut) return;  // the own body seen from his eyes: the self wades
     // In it when the point a few units over his feet is lava or slime.
     const float probe[3] = {p.origin.x, p.origin.y, p.origin.z + kFeetUnits + 6};
     const Cell c = ge::brush::cell_at(x.scene->map, probe);

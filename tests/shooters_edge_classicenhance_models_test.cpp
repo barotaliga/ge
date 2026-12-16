@@ -1,7 +1,8 @@
 // The models stage's pieces (games/shooters_edge/classicenhance/models.hpp, replace.hpp): a model
 // of a dull piece and a glowing one (a torch's stick and its painted flame) loses the glowing piece
 // whole and keeps the dull one exactly; a model with nothing glowing comes back as it was; and the
-// replacement table names its rows' files once.
+// replacement table names its rows' files once; a figure's largest piece is kept without what it
+// holds.
 //
 // ge:summary Tests dropping a model's glowing pieces and the table of replaced effects
 // ge:keywords test classicenhance models drop-glowing fullbright replace effect torch
@@ -16,6 +17,7 @@
 #include "check.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classicenhance/models.hpp"
 #include "temp_dir.hpp"
@@ -90,6 +92,33 @@ TEST(drop_glowing_keeps_a_model_without_glow) {
   const mo::Model d = ge::classic::drop_glowing(m);
   CHECK(d.indices == m.indices && d.st == m.st);
   CHECK(d.frames[1].positions == m.frames[1].positions);
+}
+
+TEST(largest_piece_keeps_the_body_and_drops_what_it_holds) {
+  // The fixture body and a gun of one triangle of its own beside it: the gun goes, the body stays
+  // whole and as it was.
+  const mo::Model one = mo::sample_model();
+  mo::Model m = one;
+  const uint32_t n = one.vertex_count();
+  int files = 0;
+  for (const int v : one.source_vertex) files = std::max(files, v + 1);
+  for (uint32_t k = 0; k < 3; k++) {
+    const uint32_t v = one.indices[k];
+    m.st.insert(m.st.end(), {one.st[size_t(v) * 2], one.st[size_t(v) * 2 + 1]});
+    m.source_vertex.push_back(files + int(k));
+    m.indices.push_back(n + k);
+    for (size_t f = 0; f < m.frames.size(); f++) {
+      const float* q = &one.frames[f].positions[size_t(v) * 3];
+      m.frames[f].positions.insert(m.frames[f].positions.end(), {q[0] + 40, q[1], q[2]});
+    }
+  }
+  const mo::Model body = ge::classic::largest_piece(m);
+  CHECK(body.indices == one.indices && body.st == one.st);
+  CHECK(body.source_vertex == one.source_vertex);
+  for (size_t f = 0; f < body.frames.size(); f++)
+    CHECK(body.frames[f].positions == one.frames[f].positions);
+  // A figure of one piece comes back whole.
+  CHECK(ge::classic::largest_piece(one).indices == one.indices);
 }
 
 TEST(replacements_name_each_file_once) {

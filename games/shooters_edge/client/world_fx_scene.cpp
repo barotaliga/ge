@@ -23,6 +23,7 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   if (l.server != nullptr) out.light_styles = l.server->world.lightstyles;
   out.server = l.server ? &l.server->sv : nullptr;
   out.pose = v.pose;
+  out.body = v.body_cut;
   out.missiles = v.missiles;
   out.explosions = l.explosions;
   out.explosion_codes = l.explosion_codes;

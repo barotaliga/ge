@@ -607,6 +607,10 @@ struct FxFrame {
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;
   bool has_self = false;
+  // His own body seen from his eyes (v_body, FxScene::body): its figure is among `models` (cut at
+  // the neck) where the game draws figures from them, and a game's own drawer (Quake III Arena's)
+  // draws it by this.
+  OwnBodyCut body{};
   // Quake III Arena's frame sorted for a drawer (shooters_edge/q3/client/q3_scene.hpp), and each
   // client's figure as the frame names it (a whole figure's line, or a body's name with its skin
   // beside it; "": none), for the game's things in a map
@@ -650,10 +654,12 @@ struct FxScene {
   // The level's light styles (demo.hpp's DemoState::light_styles, the rules' world): passed on in
   // FxFrame::light_styles for the world's draw. Empty: every style steady.
   std::span<const std::string> light_styles;
-  const LoadedMap* map = nullptr;         // the map's faces (marks, floors, what a blast hit)
-  const sh::Server* server = nullptr;     // the brush entities an explosion's floor is traced
-                                          // through too (null: the map's world alone)
-  ge::camera::Pose pose;                  // the eye this frame
+  const LoadedMap* map = nullptr;      // the map's faces (marks, floors, what a blast hit)
+  const sh::Server* server = nullptr;  // the brush entities an explosion's floor is traced
+                                       // through too (null: the map's world alone)
+  ge::camera::Pose pose;               // the eye this frame
+  // Your own body seen from your eyes this frame (v_body, own_body.hpp); off: unseen.
+  OwnBodyCut body{};
   std::span<const Missile> missiles;      // in flight now
   std::span<const sh::Vec3f> explosions;  // every one this map so far, in order
   // Quake II's: each one's kind byte (q2_model_fx.hpp: its ball, light and specks; 0 not Quake

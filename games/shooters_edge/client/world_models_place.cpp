@@ -609,7 +609,9 @@ std::span<const Placed> filtered_models(const WorldModels& m, const ModelFilters
       kept.push_back(p);
       kept.back().modelindex = int(m.vweps.first);
     }
-    if (weapon != 0) {  // the weapon on the body's frame, in its own skin and colours
+    // The weapon on the body's frame, in its own skin and colours; never on your own body in your
+    // eyes (v_body), where the held weapon is the one drawn.
+    if (weapon != 0 && !p.cut) {
       Placed w = p;
       w.entity = p.entity + kCarriedEntity;
       w.modelindex = int(weapon);
@@ -676,6 +678,7 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
     if ((k.is != ModelKind::Is::alias && !brush) || k.effect.starts_with("fire")) return;
     if (p.warp.shown < 1) return;  // half ash: its shadow would be whole
     if (p.alpha < 0.5f) return;    // mostly see-through: a whole shadow would give it away
+    if (p.cut) return;             // the own body seen from his eyes: the whole self casts
     double w[3];
     to_world(p.origin, w);
     const double dx = w[0] - view.eye[0], dy = w[1] - view.eye[1], dz = w[2] - view.eye[2];
@@ -713,6 +716,7 @@ void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Pl
     const ModelKind& k = drawn_kind(m, p, &worn_skin);
     if (k.is != ModelKind::Is::alias || k.effect.starts_with("fire")) return;
     if (p.warp.shown <= 0 || p.alpha <= 0) return;  // not in the world this frame
+    if (p.cut) return;  // the own body seen from his eyes: the whole self is boxed
     double w[3];
     to_world(p.origin, w);
     if (!near(ctx, w) || !body_triangles(m, p, time_s, body)) return;
@@ -760,6 +764,15 @@ void own_figure(const Placed* self, const gr::FrameView& view, bool from_above,
   b.lo[2] = float(view.eye[2] - kHalfUnits * u);
   b.hi[2] = float(view.eye[2] + kHalfUnits * u);
   out.push_back(b);
+}
+
+Placed own_body_figure(const Placed& self, const OwnBodyCut& cut) {
+  Placed p = self;
+  p.angles = {0, cut.yaw_deg, 0};  // upright, facing the look: the eye turns, the body follows it
+  p.carried = 0;  // what he carries is the held weapon's to show (world_models: no gun, no vwep)
+  p.cut = true;
+  p.cut_y = static_cast<float>(cut.cut_y);
+  return p;
 }
 
 }  // namespace shooters_edge::client

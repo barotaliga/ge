@@ -345,6 +345,7 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
   const bool limp = !on.limp_positions.empty();
   size_t first = 0;  // the part's first vertex of the limp body's
   for (const Part& part : parts) {
+    if (on.headless && part.model == &figure.head) break;  // the head is the last part
     Q3ModelOnFrame model;
     if (limp) {
       const size_t n = size_t(part.model->levels[0].vertex_count()) * 3;

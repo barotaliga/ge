@@ -479,6 +479,13 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   const se::HudArt& art = se::pick_art(hud_art, classic_art, free_art);
   lab.metric("hud.classic_art", &art == &classic_art ? 1 : 0, "");
   cl::ViewState shown;
+  // `--body=1`: the player's own body under the eye (v_body), on the game's figure's build.
+  if (lab.arg("body") == "1") {
+    const bool q2 =
+        folder.ends_with("/" + std::string(ge::classic::content::find_profile("q2")->base_dir));
+    shown.body = true;
+    shown.body_build = cl::own_body_build(q2 ? "q2" : "q1");
+  }
   // `--locs`' places (team lines name them; `--locdraw=1` stands loc_draw's markers at them).
   ge::console::Console place_words{false};
   cl::PlaceNames places_named;

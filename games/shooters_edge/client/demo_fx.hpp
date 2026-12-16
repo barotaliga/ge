@@ -27,6 +27,7 @@
 #include "shooters_edge/client/campaign_view.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/own_body.hpp"
 #include "shooters_edge/client/warps.hpp"
 
 namespace shooters_edge::client {
@@ -61,6 +62,7 @@ struct DemoFx {
   bool game_figures_on = false;
   bool draw_own = false;  // the tracked player's figure drawn too (cam_thirdperson)
   float own_alpha = 1;    // the share of that figure shown (cam_chase's fade near a wall)
+  OwnBodyCut body{};      // his own body seen from his eyes (v_body), drawn cut at the neck
 };
 
 // The listen server's form of a demo's temporary entity (not an explosion: those are points).

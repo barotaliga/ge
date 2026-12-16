@@ -553,6 +553,14 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
           }
         }
       }
+      if (k.player) {  // your own body in your eyes (v_body): the figure without what it holds
+        const mo::Model unarmed = ge::classic::largest_piece(model);
+        if (unarmed.indices.size() < model.indices.size()) {
+          k.unarmed = uint32_t(morphs.size());
+          for (size_t s = 0; s < std::max<size_t>(1, unarmed.skins.size()); s++)
+            morphs.push_back(models::morph_from_alias(unarmed, palette, int(s)));
+        }
+      }
       if (rep != nullptr &&
           !rep->keep_glowing) {  // the engine's fire burns in its painted flame's place
         const mo::Model bare = ge::classic::drop_glowing(model);

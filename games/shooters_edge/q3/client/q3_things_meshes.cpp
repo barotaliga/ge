@@ -89,8 +89,13 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
 
   ca::Q3FigureOnFrame on;
   static_cast<ca::Q3FrameEyes&>(on) = eyes_;
-  // The viewer's own stands where the eye is: seen in a mirror or through a portal alone.
-  on.shown = fig.own ? 2 : 0;
+  // The viewer's own stands where the eye is: seen in a mirror or through a portal alone. With
+  // v_body (FxFrame::body) and no such view this frame, he sees it below him: no head, nothing
+  // held but the gun in his hands.
+  const bool own_body =
+      fig.own && eyes_.through == nullptr && f.fx != nullptr && f.fx->body.on && !limp;
+  on.shown = fig.own && !own_body ? 2 : 0;
+  on.headless = own_body;
   Size need = look->size;
   need += arm_size_;
   uint32_t copies = 1;
@@ -110,7 +115,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     copies += uint32_t(n);
   }
   if (eyes_.through != nullptr && on.shown == 0) copies *= 2;
-  if ((fig.own && eyes_.through == nullptr) || !fits(need.times(copies))) {
+  if ((fig.own && !own_body && eyes_.through == nullptr) || !fits(need.times(copies))) {
     // Not drawn, yet its barrel's clock runs on.
     const float roll = q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing);
     if (fig.own && eyes_.through == nullptr)
@@ -134,6 +139,12 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   };
   const gc::Q3FigurePlaces at = ca::add_q3_figure(list_, f.map->light_grid, *f.look, look->files,
                                                   look->look, pose, origin, on);
+  if (own_body) {
+    casts();
+    add_own_weapon(f, scene, fig, &look->files.table, pose,
+                   q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing));
+    return;
+  }
   looks_.add_worn(f, scene, fig, at.torso, eyes_, list_, room_);
   if (limp) {
     casts();

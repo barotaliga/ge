@@ -333,11 +333,14 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   shown.lerp = picture.lerp_move != 0;  // r_lerpmove: the eye between the server's frames too
   shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
   cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
+  shown.body = camera_cvars.body;  // v_body, on the game's figure's build
+  shown.body_build = cl::own_body_of_game(camera_cvars, adapter.game->id);
   ge::render::FrameView view = cl::frame_view(listen, shown, frames, drawn_t, drawn_dt);
   const double behind = cl::third_person_view(  // cam_chase
       game_cvars.session, view,
       listen.map && !listen.map->spec.models.empty() ? &listen.map->spec.models[0] : nullptr,
       behind_movers(listen.map ? &listen.map->spec.models : nullptr));
+  if (behind > 0) shown.body_cut = {};  // the camera behind draws the whole figure
   view.frame = static_cast<uint64_t>(presented);
   fx_state.models = world ? &cl::world_models(*world) : nullptr;
   ready_fx(fx_state);

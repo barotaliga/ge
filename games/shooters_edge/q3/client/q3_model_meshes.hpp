@@ -187,6 +187,8 @@ struct Q3FigureOnFrame : Q3FrameEyes {
   // A limp body (v_ragdoll): every part's full-detail vertices where they lie in the world, map
   // units, in `q3_figure_points`' order, and their directions; empty: posed by the animation.
   std::span<const float> limp_positions, limp_directions;
+  // The head left out: the viewer's own body seen from its own eyes (v_body).
+  bool headless = false;
 };
 
 // The figure posed as `pose` says, standing at `origin`. Returns where its parts stand, for
