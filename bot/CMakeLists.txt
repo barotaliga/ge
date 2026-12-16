@@ -8,9 +8,17 @@
 # picture of what it believes (q1/team_view.hpp) and the match feed (q1/feed.hpp). It links the
 # QuakeWorld network client, the classic content layer and the bots' tables
 # (`shooters_edge_bot_tables`: arsenals, team words, the map book), never the game's client or server.
+# `bot_brain`: what every game's squad shares and no game's library holds: the squad's voice
+# (brain/voice.hpp). The brain proper joins it from kits/shooterbots at M100c's second step.
+add_library(bot_brain STATIC brain/voice.cpp)
+target_link_libraries(bot_brain PUBLIC ge_shooter PRIVATE ge_flags)
+target_compile_options(bot_brain PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:-iquote ${PROJECT_SOURCE_DIR}>")
+target_include_directories(bot_brain PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_brain)
+
 add_library(bot_q1 STATIC q1/feed.cpp q1/mirror.cpp q1/squad_map.cpp q1/team.cpp
                           q1/team_areas.cpp q1/team_nav.cpp q1/team_view.cpp)
-target_link_libraries(bot_q1 PUBLIC shooters_edge_q1_netclient ge_classic shooters_edge_bot_tables
+target_link_libraries(bot_q1 PUBLIC bot_brain shooters_edge_q1_netclient ge_classic shooters_edge_bot_tables
                                     ge_shooterbots ge_brush ge_lab ge_play)
 # Its headers are spelled "bot/<dir>/<file>.hpp" from the tree's root. The root holds VERSION, which
 # a case-insensitive disk (macOS, Windows) would hand to `#include <version>`, so GCC and Clang get

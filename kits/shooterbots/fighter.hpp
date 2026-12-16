@@ -423,6 +423,14 @@ struct OwnRocket {
 
 struct MapPlan;
 
+// A team message as the squad's voice carries it: the words, and the point they are about when
+// the speaker gave one (a place name read off the words is only near it).
+struct VoiceLine {
+  std::string text;
+  sh::Vec3f at;
+  bool has_at = false;
+};
+
 // The hand on the keys (feature `keys`, keyboard.hpp): the keyboard, the key set wanted last (-1
 // none), whether feathering has the keys on, and the steering's tally (the way wished less the
 // way pressed, summed over time, in sets times seconds).
@@ -503,6 +511,10 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   sb::HearSkill ears;  // what it takes in of the sounds it is sent (hearing.hpp)
   // Its team messages (team.hpp's `team_say`), sent as `say_team` by whoever drives its client.
   std::vector<std::string> outbox;
+  // With `voiced` (a squad with a voice between its bots, `sebot`), the same messages with the
+  // point each is about, for the squad's voice to carry; whoever drives it empties both.
+  std::vector<VoiceLine> voice_out;
+  bool voiced = false;
   double held = 0;               // in the mode this long (worked out when it changes)
   double mode_at = 0;            // server time it entered the mode
   double heard_t = -1;           // the server time whose sounds were last taken in

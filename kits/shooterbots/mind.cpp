@@ -455,7 +455,7 @@ bool mind_say(Fighter& f, double t, Said said, sh::Vec3f at) {
   if (said.loc.empty() && said.kind != SayKind::get && said.kind != SayKind::over &&
       said.kind != SayKind::timer)
     said.loc = place_of(f, at);
-  return team_say(f, t, f.arsenal->talk->say_text(said));
+  return team_say(f, t, f.arsenal->talk->say_text(said), &at);
 }
 
 bool wants_help(const Fighter& f, sh::Vec3f at, bool weak, double t) {
@@ -571,7 +571,8 @@ bool mind_take_plan(Fighter& f, const Said& said, double t) {
   return true;
 }
 
-void mind_hear(Fighter& f, const std::string& from, const std::string& text, double t) {
+void mind_hear(Fighter& f, const std::string& from, const std::string& text, double t,
+               const sh::Vec3f* exact, bool voice) {
   if (from == f.name || !f.features[sb::Feature::talk]) return;  // its own words, or deaf
   Mind& mn = f.mind;
   // The repeat count: the same words within the window.
@@ -590,7 +591,9 @@ void mind_hear(Fighter& f, const std::string& from, const std::string& text, dou
   // Read, or missed, by how well it plays and whether it is fighting.
   const bool fighting = f.mode == FightMode::fight;
   double chance = 1;
-  if (f.comms == MapSense::average) {
+  if (voice) {
+    chance = f.comms == MapSense::novice && fighting ? 0.6 : 1;  // a voice is hard to miss
+  } else if (f.comms == MapSense::average) {
     chance = count >= 2 ? 0.9 : fighting ? 0.25 : 0.5;
   } else if (f.comms == MapSense::novice) {
     chance = count >= 3 ? (fighting ? 0.3 : 0.6) : fighting ? 0 : 0.15;
@@ -606,7 +609,9 @@ void mind_hear(Fighter& f, const std::string& from, const std::string& text, dou
   sh::Vec3f p;
   // (`placeheard`) The place read round where the speaker was last known.
   const bool known = t - m.at_t < mate_fresh_s(f);
-  const bool has_place = place_pos(f, s.loc, p, known ? &m.at : nullptr);
+  // A voice's exact point stands for the place its words name.
+  const bool has_place = exact && !s.loc.empty() ? (p = *exact, true)
+                                                 : place_pos(f, s.loc, p, known ? &m.at : nullptr);
   const sh::Vec3f* pp = has_place ? &p : nullptr;
   // A trained net at its hands hears it as people do: the place a line names is its place word,
   // else its item word ("lost ra": the red armour's place lost).

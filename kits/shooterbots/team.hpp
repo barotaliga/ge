@@ -78,6 +78,9 @@ struct TeamLine {
 struct Team {
   // Ordered by size, largest first, so the struct packs tight.
   std::string name;
+  // A member's least gap between two team messages, s: `kSayGap_s` where the lines are typed (a
+  // server's seated bots); 0 where they are bound keys pressed (`sebot`, docs/sebot.md).
+  double say_gap_s = kSayGap_s;
   std::vector<TeamLine> log;      // every message said, in order (for the labs)
   std::vector<Fighter*> members;  // the roster, in slot order (slots and names only are read)
   TeamStats stats;
@@ -89,9 +92,11 @@ struct Team {
   double gang_call_t = -1e9;
 };
 
-// Member `f` says `text` to its team (a `say_team` its client sends), unless it spoke within
-// `kSayGap_s` or it was sent the same words within `kRepeat_s`; true when said. Nothing on no team.
-bool team_say(Fighter& f, double t, const std::string& text);
+// Member `f` says `text` to its team (a `say_team` its client sends), unless it spoke within the
+// team's `say_gap_s` or it was sent the same words within `kRepeat_s`; true when said. Nothing on
+// no team. A voiced member (`Fighter::voiced`) also queues the line for its squad's voice, with the
+// point it is about (`at`, when it names one) that the typed words can only name by place.
+bool team_say(Fighter& f, double t, const std::string& text, const sh::Vec3f* at = nullptr);
 
 // The roster's bits and the labs' key areas off the members' items (one map's list).
 void team_init(Team& t);
