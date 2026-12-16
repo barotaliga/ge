@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/locs.hpp"
+#include "shooters_edge/net/chat_queries.hpp"
 #include "shooters_edge/net/protocol.hpp"
 
 namespace sb = ge::shooterbots;
@@ -278,6 +279,30 @@ void voice_heard(BotTeam& t) {
                       true);
 }
 
+// A player's chat line that asks every client what it is (`f_version`, `f_server`, ...) is
+// answered as the game's own client answers it, at once and at most once in
+// kQueryAnswerEvery_s: a bot is never the one client in the game that stays quiet.
+void answer_query(BotTeam& t, BotSeat& s, const std::string& print, double now) {
+  namespace sn = shooters_edge::net;
+  QwClientEnd& c = s.c;
+  for (int i = 0; i < 32; i++) {
+    if (i == c.playernum || c.userinfos[i].empty()) continue;
+    const std::string who = info_get(c.userinfos[i], "name");
+    if (who.empty() || print.size() <= who.size() + 2 || print.compare(0, who.size(), who) != 0 ||
+        print.compare(who.size(), 2, ": ") != 0)
+      continue;
+    const sn::ChatQuery q = sn::chat_query(std::string_view(print).substr(who.size() + 2));
+    if (q == sn::ChatQuery::none) return;
+    double& last = s.answered_at[static_cast<size_t>(q)];
+    if (now - last < sn::kQueryAnswerEvery_s) return;
+    last = now;
+    // The game's own defaults: its server as joined, the beam's smoothing at 1.
+    const std::string line = sn::chat_query_answer(q, t.cfg.server, 1);
+    if (!line.empty()) client_command(c, line);
+    return;
+  }
+}
+
 // The slots on the bot's own team, as its client's user infos say (people too).
 uint32_t friends_of(const QwClientEnd& c) {
   uint32_t bits = 0;
@@ -301,6 +326,7 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
       // than speech, and the voice brings the same news later with its exact point.
       bt::mind_hear(f, who, words, s.mirror->s.sv.time);
     } else {
+      answer_query(t, s, c.prints[s.heard], static_cast<double>(t.now_us) / 1e6);
       bt::mind_obituary(f, plain(c.prints[s.heard]), s.mirror->s.sv.time);
     }
     bt::packs_obituary(f, s.mirror->s, plain(c.prints[s.heard]), s.mirror->s.sv.time);

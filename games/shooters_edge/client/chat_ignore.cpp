@@ -11,6 +11,7 @@
 
 #include "console/cvar.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/net/chat_queries.hpp"
 
 namespace shooters_edge::client {
 
@@ -19,16 +20,6 @@ namespace con = ge::console;
 namespace {
 
 constexpr int kChatLevel = 3, kHighLevel = 2;
-// What a version query is answered with: the game and the system it runs on.
-#if defined(_WIN32)
-constexpr const char* kVersionLine = "Shooter's Edge (Windows)";
-#elif defined(__APPLE__)
-constexpr const char* kVersionLine = "Shooter's Edge (macOS)";
-#elif defined(__linux__)
-constexpr const char* kVersionLine = "Shooter's Edge (Linux)";
-#else
-constexpr const char* kVersionLine = "Shooter's Edge";
-#endif
 
 std::string info(const DemoState& s, const char* key) {
   for (const auto& [k, v] : s.serverinfo)
@@ -194,7 +185,8 @@ void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, dou
       con::re_trigger_line(*g.con, g.triggers, *centre, con::kReCentre, now_s).remove)
     centre->clear();
   if (centre != nullptr && !centre->empty()) run_triggers(g.chat, *centre);  // Quake II's
-  chat_reply_due(g.chat, now_s, kVersionLine);  // Quake II's version reply, when it is due
+  chat_reply_due(g.chat, now_s,
+                 shooters_edge::net::kVersionLine);  // Quake II's version reply, when it is due
   if (prints.empty()) return;
   const con::ChatRoster r = roster_of(s);
   std::vector<bool> gone(prints.size(), false);
@@ -221,7 +213,8 @@ void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, dou
     const con::ChatLine line = chat_line_of(s, prints[i]);
     gone[i] = !chat_line_extras(g.chat, s, line, prints[i], clock);
     if (!gone[i])  // cl_nofake, tp_soundtrigger, the queries, msg_trigger
-      chat_line_teamplay(g.chat, s, line, prints[i], now_s, g.triggers.on, kVersionLine);
+      chat_line_teamplay(g.chat, s, line, prints[i], now_s, g.triggers.on,
+                         shooters_edge::net::kVersionLine);
   }
   for (size_t i = 0; i < prints.size(); ++i)  // Quake II's message triggers: not on chat
     if (!gone[i] && prints[i].level < kChatLevel) run_triggers(g.chat, prints[i].text);

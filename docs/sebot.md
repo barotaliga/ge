@@ -22,8 +22,9 @@ It lives in `bot/` at the top of the tree (GPL-2.0-or-later, `bot/LICENSE.md`), 
   own move and leads its aim by its own latency, as a player does.
 - **Any server.** A server needs nothing for it: ours, a dedicated server somewhere else, a
   server running a match mod. A player on that server cannot tell a bot from a person: a name
-  from a pool, the same client string and user info as the game's own client, nothing on the
-  wire that marks it.
+  from a pool, the same user info and the same protocol extensions asked for as the game's own
+  client (`ask_by_switches`), the same answers to the chat's queries (`f_version`, `f_server`:
+  `shooters_edge/net/chat_queries.hpp`), nothing on the wire that marks it.
 - **The games stay lean.** The bots' code and data (the brain, the nav, the trained nets, the
   map book) are built and shipped with `sebot` alone.
 
