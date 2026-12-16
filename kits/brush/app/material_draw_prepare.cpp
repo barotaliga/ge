@@ -284,6 +284,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       d.calls.push_back(call);
       StageRecord window;
       window.over = uint32_t(shows ? OverColour::window : OverColour::unlit);
+      // Moved as the surface's stages are (a portal's waving disc), or they would fall behind
+      // the window where it lies nearer.
+      const uint32_t mat = scene.portals[i].material;
+      if (mat < scene.materials.size())
+        keep_deforms(scene.materials[mat].material, view.seconds, &window);
       place_record(eye, nullptr, &window);
       d.staged.push_back(window);
     }

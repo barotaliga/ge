@@ -418,6 +418,10 @@ void place_record(const float eye[3], const ScenePlace* place, StageRecord* reco
   record->eye[3] = 1;
 }
 
+void keep_deforms(const Material& m, float seconds, StageRecord* record) {
+  fill_deforms(m, material_seconds(m, seconds), record);
+}
+
 StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const StageFog& fog,
                           float seconds) {
   StageRecord r;

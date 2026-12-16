@@ -171,6 +171,13 @@ function(ge_without_off_modules var)
         # its headers, or a test rig of its own (tests/<game>_<module>_*.hpp)
         string(REPLACE "/" "_" rig ${off})
         file(STRINGS ${src} hits REGEX "^#include \"(${off}/|${rig}_)")
+        # and its own header beside it (a.cpp's a.hpp), which may be what includes the module
+        get_filename_component(dir ${src} DIRECTORY)
+        get_filename_component(stem ${src} NAME_WE)
+        if(EXISTS ${dir}/${stem}.hpp)
+          file(STRINGS ${dir}/${stem}.hpp own REGEX "^#include \"(${off}/|${rig}_)")
+          list(APPEND hits ${own})
+        endif()
         # A game module's defs/ is built whatever is left out (games/<game>/classic/CMakeLists.txt).
         list(FILTER hits EXCLUDE REGEX "^#include \"${off}/defs/")
         if(hits)
