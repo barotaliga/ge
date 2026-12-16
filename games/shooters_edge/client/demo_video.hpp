@@ -69,6 +69,7 @@ namespace shooters_edge::client {
 inline constexpr double kMostDemoGap = 0.25;  // the most one demo frame moves the video's clock, s
 
 struct DemoVideoOptions {
+  int death_cam = 0;      // v_deathcam (death_view.hpp): dead, the eyes on the player's head
   std::string demo;       // as `find_demo` takes it: `demo1`, a pack's file, a path
   std::string file;       // the video: .mp4, .webm, .mkv or .gif ("" in memory: `memory`)
   std::string container;  // "mp4" or "mkv"; "" by the file's name (Matroska in memory)
