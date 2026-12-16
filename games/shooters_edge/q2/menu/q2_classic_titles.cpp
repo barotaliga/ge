@@ -52,7 +52,7 @@ constexpr TagWord kTagWords[] = {{"demos", "DEMOS"},
 
 // Row `id`'s word on Quake II's tags, or empty.
 std::string_view tag_word(const ClassicArt& art, std::string_view id) {
-  if (art.letters.empty() || !art.plates()) return {};
+  if (art.letters.empty() || !art.of("q2")) return {};
   for (const TagWord& w : kTagWords)
     if (w.row == id && plate_layout(art, w.text, nullptr) > 0) return w.text;
   return {};
@@ -99,7 +99,7 @@ std::string_view banner_of(std::string_view page) {
 
 bool banner_title(const ClassicPen& pen, std::string_view title, float y) {
   const ClassicArt& art = pen.art;
-  if (!art.plates() || art.letters.empty()) return false;
+  if (!art.of("q2") || art.letters.empty()) return false;
   // The title in capitals, then each word's first letter a capital and the rest small.
   std::string caps, mixed;
   bool start = true;
@@ -128,7 +128,7 @@ bool banner_title(const ClassicPen& pen, std::string_view title, float y) {
 
 void q2_classic_title(const ClassicPen& pen, const ClassicTitle& t) {
   const ClassicArt& art = pen.art;
-  if (!art.plates()) {  // the pack's pictures are not Quake II's: the shell's titles
+  if (!art.of("q2")) {  // the pack's pictures are not Quake II's: the shell's titles
     classic_shell_title(pen, t);
     return;
   }

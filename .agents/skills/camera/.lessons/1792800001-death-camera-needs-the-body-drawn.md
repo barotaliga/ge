@@ -2,7 +2,7 @@
 title: A camera that rides a limp body must have that body drawn, from its first death frame
 date: 2026-12-16
 scope: games/shooters_edge/client/death_view.cpp, games/shooters_edge/client/ragdolls.cpp
-concepts: [deathcam, ragdoll, own-figure, head, gib, movetype]
+concepts: [deathcam, v-deathcam, ragdoll, own-figure, head, gib, movetype]
 ---
 
 Shooter's Edge makes a limp body only from a figure that is DRAWN on the first steps of its death

@@ -231,11 +231,11 @@ void GamesPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   const ClassicPen pen{list, art, l};
   classic_list_frame(pen, "games", "", "games", "SELECT GAME");
   const float x = kListLeft + 8;
-  // A game: its name's picture 20 px tall (on Quake II's plates, its own plate 32 px tall), in
+  // A game: its name's picture as tall as the set's rows say (`ClassicArt::game_rows`), in
   // colour for the game playing, half for the one remixed, grey for the rest; its edition in the
   // glyphs under it. Then ADD GAME in the big glyphs.
-  const float name_h = art.plates() ? 32.0f : 20.0f;
-  const float edition = art.plates() ? 2.0f : 4.0f;  // the edition's line under the name
+  const float name_h = art.game_rows.name;
+  const float edition = art.game_rows.edition;  // the edition's line under the name
   // Each row's step at its ease and at its tightest (the glyphs 8 px tall touching): when the
   // games and their packs at ease run into the foot, every step gives up the same share of its
   // slack, so two games with all their packs still end above it.
@@ -244,7 +244,7 @@ void GamesPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
     return !game ? 2 : rows_[static_cast<size_t>(i)].pack.empty() ? 0 : 1;  // game, pack, add
   };
   const auto step = [&](int k, float share) {
-    const float ease = k == 0 ? name_h + (art.plates() ? 12 : 14) + 8 : k == 1 ? 16.0f : 12.0f;
+    const float ease = k == 0 ? name_h + art.game_rows.ease + 8 : k == 1 ? 16.0f : 12.0f;
     const float tight = k == 0 ? name_h + edition + 8 : 10.0f;
     return tight + (ease - tight) * share;
   };
