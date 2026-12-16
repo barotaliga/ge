@@ -478,7 +478,7 @@ TEST(q2_s_menu_pictures_are_read_from_its_pics_folder) {
     return a.pictures(a, files, false, {}).menu;
   };
   const shooters_edge::menu::ClassicArt art = read(true);
-  CHECK(art.plates() && !art.loaded() && art.screen_height() == 240);
+  CHECK(art.of("q2") && !art.loaded() && art.screen_height() == 240);
   const ge::ui::Image* game = art.find("m_main_game");
   CHECK(game != nullptr && game->width == 99 && game->rgba[3] == 0 && game->rgba[7] == 255);
   CHECK(art.find("m_cursor3") != nullptr && art.find("m_banner_options") != nullptr);
