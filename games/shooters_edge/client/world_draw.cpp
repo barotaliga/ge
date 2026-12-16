@@ -269,6 +269,25 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
 // `skyfog`, else r_skyfog. A new map is its own fog again. The fog is one of the air's
 // enhancements: with r_fog off (r_quality 0, the games as they first shipped, which drew no fog
 // in the air), the air is clear whatever the map asks.
+// THE MAP'S AREAS OF FOG (r_fog_areas, brush/app/bsp_fog.hpp's `bsp_fog`): its placed volumes,
+// its fog brushes (a 46 map's, read with its materials) and the haze over its lava and slime, read
+// on the first frame that draws them, then the volumes in reach of the eye each frame. The modern
+// look's alone: elsewhere none is in reach and no pixel reads the volume.
+void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern) {
+  if (!f.area_fog_made) return;
+  const bool on = modern && f.has_map && f.picture->ce.fog_areas;
+  if (on && !f.area_fog_read) {
+    f.area_fogs = ba::bsp_fog(f.scene, {});
+    if (f.materials)
+      for (const gr::FogVolume& v : materials_brush_fogs(*f.materials)) f.area_fogs.push_back(v);
+    f.area_fog_read = true;
+  }
+  static const std::vector<gr::FogVolume> kNone;
+  gr::prepare_fog(d, f.area_fog, view, on ? f.area_fogs : kNone, f.area_fog_cut);
+  f.area_fog_cut = !on;  // its history starts again when it comes back on
+  gr::fog_uniforms(f.area_fog, f.staged);
+}
+
 gr::FlatFog world_fog(const WorldDraw& f) {
   if (!f.picture->ce.fog) return {};    // r_fog 0: clear air
   if (!f.picture->q2fx.fog) return {};  // Quake II's gl_fog 0: none at all
@@ -618,6 +637,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   }
   gr::fill_uniforms(f.staged, view, f.w, f.h, o.reflections > 0 || upscale ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
+  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
   // The moment's lights less the kinds the player puts out (r_rocketlight and its kin).
@@ -1018,6 +1038,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       f.rec.compute(e, "sky.tables").End();
     else
       gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
+    // The areas' fog before the map: its faces, figures and liquids read the volume.
+    if (f.area_fog_made) gr::encode_fog(f.area_fog, f.pipelines, f.rec, e, f.frame);
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);

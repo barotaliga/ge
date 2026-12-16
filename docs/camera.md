@@ -228,6 +228,52 @@ Quake II's rules calls it, and its server settings are:
 The `se-view` lab runs the same script on Quake II's rules (`--rules=q2`, or a Quake II's map)
 and holds the fixture's bob, strafe roll, blows, shot and dead view to these numbers.
 
+### The own body (`OwnBody`)
+
+A game that draws the player's own figure under the first-person eye (`v_body`) moves the eye
+the way a real head carries it (`engine/camera/own_body.hpp`), so a look down at the feet sees the
+chest and the legs from where the eyes would be. In the body's forward/up plane, every length
+from the eyes looking level:
+
+| Point | Default | What |
+| --- | --- | --- |
+| the eyes | 0.10 m ahead of the middle line | where a game puts its eye is the middle line, at its eye height |
+| the neck's base | 0.21 m under, 0.10 m behind | the neck bends here, `neck_share` 0.45 of the look |
+| the nod joint | 0.03 m under, 0.085 m behind | the head nods here through the rest |
+
+The look's pitch is held to 75 degrees down and 60 up (past them only the eyes turn, the head
+holds): `E(c) = N + R(c * neck_share)(J - N) + R(c)(E0 - J)`. At the reach down the eyes are about
+6 cm further forward and 14 cm lower than level; looking up they go back a little.
+`place_own_body_eye` moves a pose's eye by its own yaw and pitch; `own_body_eye` gives the offset.
+
+The figure is drawn only below `hide_below_m` (0.12 m) under the standing eye: its head and neck
+are cut off by the morph pass's level cut (`render/morph.hpp`'s `MorphDraw::cut`), so they never
+cover the view. Each game hands its player model's build (`CameraDefaults::body`); the player
+tunes it with `v_body_ahead`, `v_body_neck` and `v_body_hide` (`own_body_of`).
+
+### The breath (`BreathRow`)
+
+The first-person head breathes (`engine/camera/breath.hpp`, `v_breath`): a game steps it each
+frame with the body's speed and adds its offset to the eye. The EFFORT (0 rest, 1 the hardest)
+follows the speed between a walk (1.5 m/s) and a run (7.5 m/s) slowly: it climbs by a 25 s time
+constant, and once the work stops falls in two parts, 60% by 20 s and the rest by 120 s, the way
+breathing recovers after exercise (quickly at first, then over minutes). The effort sets:
+
+| | Rest | Hardest |
+| --- | --- | --- |
+| breaths a minute | 14 | 45 |
+| a breath's size | 1 (about half a litre) | 5 (about 2.5 litres) |
+| inhaling share of a breath | 36%, the exhale passive and done by 80% of the rest, then a pause | 47%, the exhale filling its time |
+| heart (a readout for sound) | 65 | 185 |
+
+On each breath the ribs and collarbones lift the shoulders, which carry the neck and head up; the
+neck extends a little, so the head tips back and comes back over the spine: at rest about 1.2 mm
+up, 0.8 mm back and 0.1 degrees of tip on a full breath. Past half effort the neck's own
+breathing muscles (the scalenes and sternocleidomastoids) join in and lift and tip the head up to
+three times more on each gasp, so after a half-minute run the eye heaves nearly a centimetre a
+breath and calms over the next minute (`camera-breath` lab). `BreathState::volume` (0..1) is
+what a game swells its figure's chest by. Movement is rhythmic; nothing in it is random.
+
 ### Boom (`Boom`): the chase camera
 
 A lens on an arm that stands behind the subject on a yaw that FOLLOWS the way it travels, at a
@@ -505,6 +551,9 @@ binding; every row inside the engine is in metres, seconds and radians.
 | `cam_blend` | share | every transition's length; 0 cuts |
 | `v_motion` | 0..1 | comfort: the bob, the roll, the tremor and the shakes at once |
 | `v_shake` | 0..1 | the shakes alone |
+| `v_body` | 0/1 | the player's own body under the first-person eye, the eye carried on a neck (registered only when a game sets `CameraDefaults::body_rows`) |
+| `v_breath` | 0..4 | the breathing head, times `v_motion` (registered only when a game sets `CameraDefaults::breath_rows`) |
+| `v_body_ahead`, `v_body_neck`, `v_body_hide` | world units | the eyes ahead of the body's middle, the neck's base under the eyes, the cut under the eye (0: the game's build) |
 
 They live in `engine/camera/cvars.hpp`. `add_camera_cvars` registers them on a console with a
 game's `CameraDefaults` (its world unit, `unit_m`, and its own fallbacks, in the cvars' units) and
@@ -531,6 +580,8 @@ horizon that rolls; `camera-shake` holds the shakes still at comfort 0.
 | `camera-world` (Fall Line, GPU) | What does each rung of Fall Line's ladder SHOW at the named moments of a run, and does any lens stand inside a trunk or the snow? | each rung's picture over seed 38 at the start, the hardest carve, the biggest jump, its landing, the closest pass to the trees and a straight run through the densest wood; the camera key's hand-overs as strips; every lens's least height over the snow and least gap to bark over the whole run; in the woods the trees each lens sees through, and on every sheet the share of him each outside lens sees (`--see-through=0`: the trees drawn whole, the before) |
 | `camera-machines` (Fall Line, GPU) | What does each rung of the snowmobile's, the helicopter's and the paramotor's ladders show at the moments of an outing, is the picture handed over on and off without a jump, and does any lens stand inside a trunk or the snow? | each machine's four rungs at four moments of the bot's outing on seed 38 (the board, the climb, the air and the hop off; the lift-off, the cruise, the bank and the drop; the launch, the turn, the height and the landing); every hand-over on and off as a strip on the worn rung and the chase; every lens's least height over the snow, least gap to bark and largest step through a hand-over past his own |
 | `camera-director` (Fall Line, GPU) | Does the film camera draw the director's cut with him in every frame, each shot one continuous move, is every lens planted where it sees its moment, and does the broadcast cut between trackside lenses by its rules? | the cut of the bot's race on seed 38 played through the film camera, a strip a shot, and the first shot through every lens; the share of each shot's stretch its lens sees, him in frame and in sight, the most the lens turns in a frame, its least height over the snow; the broadcast's lenses, cuts, cuts across his line, least hold and share in sight, its first cuts before and after; a timeline of the film's shots and the broadcast's live lens |
+| `camera-breath` | Does the head breathe slowly and barely at rest, heave after a run and calm over a minute? | the effort, the breath rate and the heart through rest, a 30 s run and the recovery; the eye's lift and tip breath by breath |
+| `gpu-morph` (`cut`, `own-body`) | Does a level cut leave out all of a figure above it, and does the own body look like a body from the eyes on the neck? | a runner cut at its shoulders seen level; the runner as the own body looked down at from inside its head and from the eyes on the neck |
 | `se-view` (Shooter's Edge) | Does the first-person view bob, roll and kick as the classic look does? | the eye and the angles through a scripted run, against the formulas at the classic configs' values |
 
 ## Research

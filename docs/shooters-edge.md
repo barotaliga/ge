@@ -2262,7 +2262,7 @@ existing one, built beside the checkout and never in the tree; the bots are ours
   read off its prints, and a map change is followed by the reconnect and a new nav.
 - **The bot client in the window.** `shooters_edge --bots=4 --server=<host:port> --team=<name>`
   runs the same team in the game's window, which draws the team's world as its bots believe it
-  (`bot/q1/team_view.hpp`): the map from above, each bot's route, goal and the enemies it
+  (`bot/squad/team_view.hpp`): the map from above, each bot's route, goal and the enemies it
   believes in, the item timers, the enemies the four clients were sent together (which no single
   bot knows), each bot's plan and the team's lines. The console drives the bots: a line no command
   names goes to every bot, `bot<N> <line>` to one (`bot1 skill expert`, `ready`, `status`); the

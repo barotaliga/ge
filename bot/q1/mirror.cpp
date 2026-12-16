@@ -314,4 +314,10 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
     show(m.s.world.entities[static_cast<size_t>(e)], sv.edicts[static_cast<size_t>(e)]);
 }
 
+bool ClientMirror::start(const SquadMap& map, std::string& error) {
+  return mirror_start(*this, map.spec.models, *c, error);
+}
+
+void ClientMirror::update() { mirror_update(*this, *c); }
+
 }  // namespace shooters_edge::net

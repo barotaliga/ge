@@ -834,6 +834,10 @@ frame a list of `MorphDraw`s.
   hair above it, so the two never fight for depth (Shooter's Edge's `client/model_shadow.hpp`,
   Quake II's `gl_shadows`). The squashed copy covers the silhouette once, since the dither drops
   the same pixels from every overlapping triangle, so it never darkens twice.
+- **The level cut** (`MorphDraw::cut`): every fragment that stood above `cut_y` (world, sent
+  relative to the eye) is left out, so the player's own figure under a first-person eye draws
+  without its head and neck (`camera/own_body.hpp`, `v_body`). A shadow cuts by the heights its
+  points had before they were laid flat; each draw cuts only by its own. One compare and a discard.
 - The draws go into the HDR and motion targets after the opaque world. Depth is tested and
   written (reversed z) and back faces are culled.
 
@@ -2112,7 +2116,7 @@ colour along its reflected ray and the share that colour counts for.
   blurred a little as it dries; only where the faces' reflections are on (`r_reflections`), since
   only then is the scene kept.
 
-- **The room round the eye** (`r_reflections_probe`, on only at `r_quality 10`;
+- **The room round the eye** (`r_reflections_probe`, off at every quality level, on by hand;
   `render/room_probe.hpp`, `render/wgsl/room_probe.wgsl`, `brush/app/bsp_views.hpp`'s
   `BspProbe`): the screen holds only what the picture shows, so a floor looked down on mirrored
   nothing of the wall button behind the picture's top, and the reflection vanished as the view

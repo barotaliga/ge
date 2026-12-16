@@ -1,7 +1,7 @@
 // A TEAM GAME'S MAP, SHARED BY ITS FIGHTERS: the nav graph off the map (shooterbots/map_nav.hpp),
 // the dives into the pockets only the water reaches, and the place names, with the one call that
 // sets a fighter up on its slot over them. Our recorded team game (bot/q1/match.hpp) and a team of
-// bots on someone else's server (bot/q1/team.hpp) set their fighters up the same way.
+// bots on someone else's server (bot/squad/team.hpp) set their fighters up the same way.
 //
 // THE DIVES: made once, when the first fighter has read the map's items: for each item no route
 // from the map's main part reaches, the pocket it stands in (the dry nodes reached from it and not
@@ -49,6 +49,8 @@ struct TeamDive {
 
 struct TeamNav {
   bt::MapNav nav;
+  // The map book its goals are read off (its game's; null: Quake's, bots/quake_maps.hpp).
+  const sb::MapBook* book = nullptr;
   ge::classic::Locs given;  // the map's place names from a file (none: named off its items)
   ge::classic::Locs locs;   // every fighter's, set with the first
   const sb::ViewBook* view_book = nullptr;  // where people look on the map (every fighter's)
@@ -73,10 +75,11 @@ struct TeamNav {
 bool plan_fits(const TeamNav& tn, const std::vector<bt::ItemSpot>& items);
 
 // Fighter `f` set up on player slot `slot` from what `seen` holds (our server's world, or a
-// client's: bot/q1/mirror.hpp): its items off the map's `entities`, its yaw, the map's place
+// client's: its game's mirror): its items off the map's `entities`, its yaw, the map's place
 // names, the dives and the swim field, and the map's team plan (made with the first).
 void team_fighter_setup(TeamNav& tn, bt::Fighter& f, const sb::BotView& seen, int slot,
                         const char* entities, sb::AimSkill skill, const sb::Traits& traits,
-                        double hz, uint32_t seed, const std::string& name);
+                        double hz, uint32_t seed, const std::string& name,
+                        const sb::BotArsenal& arsenal = bt::first_arsenal());
 
 }  // namespace shooters_edge::net

@@ -114,8 +114,10 @@ TEST(a_list_file_measures_each_recording_once) {
 TEST(a_folder_of_lists_becomes_the_shelf) {
   const fs::path dir = fresh_dir("ge_station_shelf");
   put(dir / "a.toy", "TOY 5 q2 base1");
-  put(dir / "Cup.txt", "title: The cup\ndescription: Finals\na.toy\n");
+  // cup.txt is the duplicate id the shelf refuses where a disk tells case apart; written first,
+  // so on a disk that does not (macOS, Windows) Cup.txt's write replaces it and keeps its title.
   put(dir / "cup.txt", "a.toy\n");
+  put(dir / "Cup.txt", "title: The cup\ndescription: Finals\na.toy\n");
   put(dir / "plain.txt", "a.toy\n");
   put(dir / "empty.txt", "\n");
   put(dir / "notes.md", "a.toy\n");

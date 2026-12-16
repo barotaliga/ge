@@ -1,9 +1,9 @@
-// The squad's map read from its bytes (bot/q1/squad_map.hpp).
+// The squad's map read from its bytes (bot/squad/squad_map.hpp).
 //
 // ge:summary The squad's map file read into its brush map, clip hulls and spec, without the game
 // ge:keywords read_squad_map
 // ge:skill bots
-#include "bot/q1/squad_map.hpp"
+#include "bot/squad/squad_map.hpp"
 
 #include <memory>
 

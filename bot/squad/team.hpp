@@ -1,10 +1,11 @@
-// A TEAM OF BOTS ON ANY QUAKEWORLD SERVER: N fighters (shooterbots/fighter.hpp), each at the
-// controls of its own QuakeWorld client (qw_client.hpp) on its own UDP socket, joining one team on
-// a server this process cannot read (an existing server running a match mod, or ours) and playing
-// it. One process is one team; two processes can play the two teams of a bots-only match, neither
-// knowing the other.
+// A TEAM OF BOTS ON ANY SERVER: N fighters (shooterbots/fighter.hpp), each at the controls of its
+// own network client on its own UDP socket, joining one team on a server this process cannot read
+// (an existing server running a match mod, or ours) and playing it. The game is the team's
+// `SquadGame` (bot/squad/squad_client.hpp: QuakeWorld's, bot/q1/squad_q1.hpp; Quake II's,
+// bot/q2/squad_q2.hpp), so nothing here names one. One process is one team; two processes can
+// play the two teams of a bots-only match, neither knowing the other.
 //
-// WHAT A BOT KNOWS: what its own client is sent (bot/q1/mirror.hpp) and what it hears. Teamsays
+// WHAT A BOT KNOWS: what its own client is sent (its game's mirror) and what it hears. Teamsays
 // are the bound keys a player presses, sent with no gap between them (`say_gap_s`, 0 here), and
 // read by every bot's mind, a person's too. With `voice` on, the bots of this process also talk
 // over their own channel (bot/brain/voice.hpp), held to the pace of speech, one speaker at a
@@ -13,15 +14,15 @@
 // share nothing but teamsays. Only the team's report (`bot_team_report`) and the picture of the
 // team (bots/team_view.hpp) read every bot, never writing back.
 //
-// THE MAP: loaded from the player's own packs (`basedir`, the game folder serverdata names over
-// the base game's) by the name the model list carries (bot/q1/squad_map.hpp), its nav built off
+// THE MAP: loaded from the player's own packs (`basedir`, the game folder the server names over
+// the base game's) by the name the server sent (bot/squad/squad_map.hpp), its nav built off
 // the map file and the baselines the server sent at signon, with no rules run
-// (`ClientMirror::at_rest`, `NavSettings::client_view`), so it is the map's own shape whatever mod
+// (`SquadMirror::at_rest`, `NavSettings::client_view`), so it is the map's own shape whatever mod
 // the server runs and its movers carry the server's entity numbers. A map change (the server's
 // reconnect) loads the new map and sets every bot up again.
 //
-// THE MATCH MOD'S WAYS: the team and colours are the user info's from the start; any `color`,
-// `team` or `setinfo` a mod stuffs is obeyed (qw_client.hpp). With `ready` set, each bot says
+// THE MATCH MOD'S WAYS: the team and colours are the user info's from the start; what a mod
+// stuffs is obeyed as the game's client obeys it. With `ready` set, each bot says
 // `ready` once it is set up on the map and again after every map change or match end
 // (a `break` from the console takes it back).
 //
@@ -35,8 +36,8 @@
 // team's leader as typed and taken up by every bot that reads it (a person's plan line too);
 // `leader <N>` makes bot N the one who says it.
 //
-// THE RECORDING: with `out` set, each bot's client recording (every packet read and every command
-// sent, qw_record.hpp) is written to `<out>/<name>.demo` at the end, and the team's lines to
+// THE RECORDING: with `out` set, each bot's client recording (its game's) is written to
+// `<out>/<name>.demo` at the end, and the team's lines to
 // `<out>/team.txt`.
 //
 // THE DEATHS: each bot's death is a line in the log: where (the place name), its mode and role,
@@ -46,7 +47,7 @@
 // THE CLOCK: the caller's (`bot_team_tick` with microseconds since start; the bots' moves are 13
 // ms each, the server's frame), so a window or a headless loop drives it alike.
 //
-// ge:summary A team of bots on any QuakeWorld server: N fighters on N UDP clients, a console
+// ge:summary A team of bots on any server: N fighters on N UDP clients of its game, a console
 // ge:keywords bot-team live-server existing-server mvdsv ktx 4on4 ready udp bots-join
 // ge:keywords bot_team_start bot_team_tick bot_team_command bot_team_report per-bot-settings
 // ge:keywords match-folder recording reconnect map-change mover-remap
@@ -62,9 +63,9 @@
 #include <vector>
 
 #include "bot/brain/voice.hpp"
-#include "bot/q1/mirror.hpp"
-#include "bot/q1/squad_map.hpp"
-#include "bot/q1/team_nav.hpp"
+#include "bot/squad/squad_client.hpp"
+#include "bot/squad/squad_map.hpp"
+#include "bot/squad/team_nav.hpp"
 #include "net/transport.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/features.hpp"
@@ -72,14 +73,13 @@
 #include "shooterbots/team.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
 
 namespace shooters_edge::net {
 
 namespace sb = ge::shooterbots;
 
 struct BotTeamConfig {
+  const SquadGame* game = nullptr;  // the game played (bot/<id>/squad_<id>.hpp); must be set
   std::string server = "127.0.0.1:27500";
   int bots = 4;
   std::string team = "bots";
@@ -126,14 +126,13 @@ struct BotSeat {
   sb::Traits traits;
   sb::Features features;  // its behaviours (shooterbots/features.hpp)
   gn::Transport transport;
-  QwClientEnd c;
-  ClientRecorder recording;
-  std::unique_ptr<ClientMirror> mirror;
+  std::unique_ptr<SquadClient> c;  // its game's client
+  std::unique_ptr<SquadMirror> mirror;
   std::unique_ptr<bt::Fighter> fighter;  // made anew each time it is set up
   bool set_up = false;                   // the fighter is on the map
   bool reset = false;                    // set up again on the next tick (a setting changed)
   bool said_ready = false;
-  int spawncount = -1;                         // the map the fighter was set up on
+  int level = -1;                              // the map the fighter was set up on
   size_t heard = 0;                            // its client's prints read so far
   double answered_at[3] = {-1e9, -1e9, -1e9};  // each chat query last answered (chat_queries.hpp)
   size_t printed = 0;                          // its client's prints already in the team's log
@@ -144,6 +143,7 @@ struct BotSeat {
 
 struct BotTeam {
   BotTeamConfig cfg;
+  const SquadGame* game = nullptr;
   gn::Address server;
   std::vector<std::unique_ptr<BotSeat>> seats;
   bt::Team team;
@@ -179,6 +179,9 @@ bool bot_team_stop(BotTeam& t, std::string& error);
 // The team as the bots believe it, a few lines: the score, each bot's place, health, armour,
 // weapon, mode, role, goal and last words.
 std::string bot_team_report(const BotTeam& t);
+
+// The frags of the team `c` joined and of everyone else, off what its client was sent.
+void team_score(const SquadClient& c, int& ours, int& theirs);
 
 // The maps' place names read from `locs/<map>.loc` in the player's game folder `folder` under
 // `cfg.basedir` (a client's own, its packs or loose: `ezquake`), into `cfg.locs`. False (nothing
