@@ -637,7 +637,7 @@ void encode_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& 
       bound = call.pipeline;
     }
     pass.SetBindGroup(1, pair_group(device, d, call.first_picture, call.second_picture));
-    pass.DrawIndexed(call.count, 1, call.first, 0, uint32_t(i));
+    pass.DrawIndexed(call.count, 1, call.first, int32_t(call.base), uint32_t(i));
   }
   // The frame shown as it is made, over all of its own.
   if (frame != 0 || to != d.calls.size()) return;
