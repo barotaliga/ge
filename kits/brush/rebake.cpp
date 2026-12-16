@@ -123,7 +123,23 @@ bool rebake_map(const Map& map, const RebakeInput& input, const RebakeOptions& o
     to_engine(v.pos, p);
     for (int k = 0; k < 3; k++) scene.positions.push_back(static_cast<float>(p[k]));
   }
-  scene.indices = map.indices;
+  // Water lets the light through: a surface of a liquid that does not glow is left out of the
+  // scene, so a pool's floor and its walls under the surface are lit as the room over them is
+  // (the classic compile lets light through water alike). A glowing liquid (lava, slime, a
+  // teleporter's field) stays a solid face that lights the room.
+  auto clear = [&](const Surface& s) {
+    return s.kind == SurfaceKind::liquid &&
+           (s.texture >= map.textures.size() || glow_of(map.textures[s.texture].liquid) == 0);
+  };
+  std::vector<uint32_t> first(map.surfaces.size(), 0);  // each surface's first index in the scene
+  scene.indices.reserve(map.indices.size());
+  for (size_t si = 0; si < map.surfaces.size(); si++) {
+    const Surface& s = map.surfaces[si];
+    first[si] = static_cast<uint32_t>(scene.indices.size());
+    if (clear(s)) continue;
+    scene.indices.insert(scene.indices.end(), map.indices.begin() + s.first,
+                         map.indices.begin() + s.first + s.count / 3 * 3);
+  }
   scene.tri_material.assign(scene.triangles(), 0);
   scene.tri_chart.assign(scene.triangles(), bake::kNoChart);
   // One material a texture, as it is drawn (sky, liquid or a lit face).
@@ -145,7 +161,8 @@ bool rebake_map(const Map& map, const RebakeInput& input, const RebakeOptions& o
     const uint32_t mat = s.texture < scene.materials.size() ? s.texture : 0;
     bake::Material& m = scene.materials[mat];
     tris.clear();
-    for (uint32_t i = s.first; i + 3 <= s.first + s.count; i += 3) {
+    if (clear(s)) continue;
+    for (uint32_t i = first[si]; i + 3 <= first[si] + s.count; i += 3) {
       scene.tri_material[i / 3] = mat;
       tris.push_back(i / 3);
       face_front(map, scene, i);
@@ -196,9 +213,10 @@ bool rebake_map(const Map& map, const RebakeInput& input, const RebakeOptions& o
   }
   scene.lights = input.lights;
   // A map's maker sinks lights in a pool to make it glow, and the classic compile lets their light
-  // through the surface. The bake's liquids are solid, so such a light is raised to just above its
-  // pool and widened, lighting the room over the pool as it was meant to (and not the walls under
-  // it, whose light would bleed up over the waterline as a bright band).
+  // through the surface. The bake's glowing liquids are solid (water is left out above), so such a
+  // light is raised to just above its pool and widened, lighting the room over the pool as it was
+  // meant to (and not the walls under it, whose light would bleed up over the waterline as a bright
+  // band).
   for (bake::Light& l : scene.lights) {
     if (l.kind == bake::LightKind::sun) continue;
     for (const Pool& p : pools) {
