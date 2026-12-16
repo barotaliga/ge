@@ -125,7 +125,9 @@ constexpr PresetRow kRows[] = {
     {"r_clouds",          "0      0      0      0      0      0      1      1      1      1      1"},
     {"r_fog_areas",       "0      0      0      0      0      0      1      1      1      1      1"},
     {"r_reflections",     "0      0      0      0      0      0      1      1      1      1      1"},
-    {"r_reflections_probe", "0     0      0      0      0      0      0      0      0      0      1"},
+    // The room probe stays off at every level: at 10 it cost 0.44-0.77 ms on a Mac and changed
+    // no pixel of any game's demo. The setting is still there to turn on by hand.
+    {"r_reflections_probe", "0     0      0      0      0      0      0      0      0      0      0"},
     {"r_ao",              "0      0      0      0      0      0      0      1      1      1      1"},
 };
 // clang-format on
