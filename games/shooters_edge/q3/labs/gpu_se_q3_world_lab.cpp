@@ -88,6 +88,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/own_body.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -126,7 +127,8 @@ using gl::Det;
 
 // A map's eye (map units, degrees, pitch down) as the world's frame takes it: a camera's pose
 // through the camera's own seam, at the frame's own near plane.
-ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double seconds) {
+ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double seconds,
+                                 cl::OwnBodyCut* body = nullptr) {
   const auto radians = [](float degrees) { return double(degrees) * (std::numbers::pi / 180.0); };
   ge::render::FrameView view;
   view.time_s = seconds;
@@ -137,6 +139,8 @@ ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double
   pose.pitch = cl::engine_pitch(eye.pitch);
   pose.roll = radians(eye.roll);
   pose.fov_y = radians(eye.fov_y);
+  // v_body: the eye moved as a head on its neck, the figure below it cut at the neck.
+  if (body != nullptr) *body = cl::place_own_body(cl::own_body_build("q3"), pose);
   ge::camera::to_frame_view(pose, view);
   return view;
 }
@@ -953,6 +957,9 @@ void run(gl::Lab& lab) {
     return;
   }
   if (views.empty()) views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")));
+  // `--pitch`: every view looks this far down (degrees), for the own body below the eye.
+  if (!lab.arg("pitch").empty())
+    for (lm::View& v : views) v.eye.pitch = float(lab.arg_num("pitch"));
   const double seconds = lab.arg_num("time");
   const std::string swaps = lab.arg("swaps");
   // A figure doing something in the game: the rules' own player, seen from behind.
@@ -1001,6 +1008,8 @@ void run(gl::Lab& lab) {
   const bool things = acting.empty() && lab.arg_num("things") != 0;
   const bool shells = things && lab.arg_num("things") >= 3;
   const bool effects = things && lab.arg_num("things") == 2;
+  // `--body=1` (with --things=3): the viewer's own body below the eye (v_body).
+  const bool own_body = lab.arg_num("body") != 0;
   // The figures the staged scene shows, as a match names them: the second wears the first's
   // look when the files hold none of its own.
   const std::vector<std::string> figures =
@@ -1134,13 +1143,16 @@ void run(gl::Lab& lab) {
       const std::string id = v.id + "-" + l->id;
       if (!lab.wants(id)) continue;
       const double at_s = seconds > 0 ? seconds : v.eye.seconds;
-      const ge::render::FrameView view = frame_view(acting.empty() ? v.eye : v.figure_eye, at_s);
+      cl::OwnBodyCut body;
+      const ge::render::FrameView view = frame_view(acting.empty() ? v.eye : v.figure_eye, at_s,
+                                                    shells && own_body ? &body : nullptr);
       const int32_t first = 1 + 4 * int32_t(&v - views.data());
       const Stood& held = stood[size_t(&v - views.data())];
       const cl::Q3Scene scene = things ? staged(map->bsp.map, v, int32_t(at_s * 1000), first, 0,
                                                 effects ? tracer.get() : nullptr, shells)
                                        : held.scene;
       cl::FxFrame fx;
+      fx.body = body;
       // The swaps asked for, else those the rules made.
       fx.material_swaps = !swaps.empty() || !by_rules ? std::string_view(swaps) : held.swaps;
       if (by_rules) fx.models = held.movers;
@@ -1365,6 +1377,9 @@ const gl::LabSpec kSpec{
      {"fx", "",
       "the player's effect and map picture settings in either look (cg_marks 0; r_nocurves 1)"},
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},
+     {"pitch", "", "every view looks this far down, degrees (none: as the view has it)"},
+     {"body", "0",
+      "with --things=3: the viewer's own body seen below the eye, cut at the neck (v_body)"},
      {"things", "0",
       "1: a staged scene in each view (the map's items, two figures, a rocket); 2: its effects "
       "too (smoke, bursts, a rail, a bolt, blood, a teleport's flash, pellets); 3: the two "

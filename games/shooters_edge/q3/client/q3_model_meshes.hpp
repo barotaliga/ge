@@ -122,6 +122,17 @@ class Q3MeshList {
 };
 
 // One model as a frame shows it.
+// THE VIEWER'S OWN BODY CUT (v_body), in the world's map units: a triangle with a corner over
+// `neck_z` is left out (the shoulders round the eye), and so is one whose middle is more than
+// `ahead` in front of `at` along `forward` (the figure's facing, flat) and over `over_z` (the arms
+// held out to the gun, whose hands the held weapon draws).
+struct Q3OwnCut {
+  bool on = false;
+  float neck_z = 0;
+  float at[2] = {0, 0}, forward[2] = {1, 0};
+  float ahead = 0, over_z = 0;
+};
+
 struct Q3ModelOnFrame {
   const content::Q3Model* model = nullptr;
   const Q3ModelLook* look = nullptr;
@@ -138,6 +149,8 @@ struct Q3ModelOnFrame {
   // space), drawn in place of its frames at the full level of detail; null: its frames.
   const float* positions = nullptr;
   const float* directions = nullptr;
+  // The viewer's own body seen from its eyes (v_body, `Q3OwnCut`); `on` false: the whole model.
+  Q3OwnCut cut;
 };
 
 void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid,
@@ -187,8 +200,10 @@ struct Q3FigureOnFrame : Q3FrameEyes {
   // A limp body (v_ragdoll): every part's full-detail vertices where they lie in the world, map
   // units, in `q3_figure_points`' order, and their directions; empty: posed by the animation.
   std::span<const float> limp_positions, limp_directions;
-  // The head left out: the viewer's own body seen from its own eyes (v_body).
+  // The head left out: the viewer's own body seen from its own eyes (v_body), and the rest cut
+  // as `cut` says.
   bool headless = false;
+  Q3OwnCut cut;
 };
 
 // The figure posed as `pose` says, standing at `origin`. Returns where its parts stand, for

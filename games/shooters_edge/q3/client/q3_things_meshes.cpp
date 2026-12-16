@@ -8,13 +8,19 @@
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
 #include <bit>
+#include <cmath>
 #include <cstring>
+#include <numbers>
 
 namespace shooters_edge::client {
 
 using namespace detail::q3_things;
 
 namespace detail::q3_things {
+
+// v_body: what of the viewer's own figure reaches out to the gun, units in front of its origin
+// along its facing and over it (`Q3OwnCut::ahead`, `over_z`).
+constexpr float kOwnReachUnits = 7, kOwnReachOver = 2;
 
 void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig) {
   // Team Arena's sphere is seen round its holder, by the holder's own eyes too.
@@ -32,6 +38,8 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   Remembered& memory = memory_[fig.entity];
   gc::Q3FigureInput in = fig.pose;
   in.now_ms = scene.time_ms;
+  // His own body seen from his eyes (v_body): the torso stays upright while the head looks down.
+  if (fig.own && eyes_.through == nullptr && f.fx != nullptr && f.fx->body.on) in.view[0] = 0;
   bool debug_anim = false, debug_position = false;
   if (f.picture != nullptr) {
     in.swing_rate = f.picture->q3fx.swing_rate;
@@ -96,6 +104,17 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
       fig.own && eyes_.through == nullptr && f.fx != nullptr && f.fx->body.on && !limp;
   on.shown = fig.own && !own_body ? 2 : 0;
   on.headless = own_body;
+  if (own_body) {  // cut at the neck, the arms held out to the gun left out (its hands are there)
+    const double yaw = double(memory.figure.torso_yaw.angle) * (std::numbers::pi / 180.0);
+    on.cut.on = true;
+    on.cut.neck_z = float(f.fx->body.cut_y / ge::brush::kUnitM);
+    on.cut.at[0] = fig.origin.x;
+    on.cut.at[1] = fig.origin.y;
+    on.cut.forward[0] = float(std::cos(yaw));
+    on.cut.forward[1] = float(std::sin(yaw));
+    on.cut.ahead = kOwnReachUnits;
+    on.cut.over_z = fig.origin.z + kOwnReachOver;
+  }
   Size need = look->size;
   need += arm_size_;
   uint32_t copies = 1;
