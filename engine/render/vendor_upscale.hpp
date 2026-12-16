@@ -1,6 +1,7 @@
 // A VENDOR'S UPSCALER IN THE FRAME (M105k; docs/rendering.md § Anti-aliasing and resolution): on a
-// GPU whose vendor's upscaler runs on the Vulkan side device (NVIDIA's DLSS, in a build that
-// fetched its SDK: gpu/native/vendor_upscaler.hpp), the frame's upscale by it in place of the
+// GPU whose vendor's upscaler runs on the side device (NVIDIA's DLSS on Linux's Vulkan side device
+// and Windows's Direct3D 12 one, Intel's XeSS on Windows's, in a build that fetched their SDKs:
+// gpu/native/vendor_upscaler.hpp), the frame's upscale by it in place of the
 // TAA-U resolve. The scene renders at the render size with the TAA jitter as for TAA-U; this pass
 // hands the upscaler the colour, the depth (reversed-z) and the motion, and reads its output at
 // the output size, which the post pass reads as it would `taa_output`.
@@ -16,12 +17,13 @@
 //    every image is handed to Dawn again behind the side path's fence.
 // 3. The caller's next encoder reads `vendor_upscale_output` (the post pass).
 //
-// Where the build has no Vulkan side path, the program links no vendor's upscaler, this one does
+// Where the build has no side path for it, the program links no vendor's upscaler, this one does
 // not run on the GPU, or the side path cannot share images with Dawn (lavapipe: no shared
 // semaphores), `create_vendor_upscale` answers false with the reason and the caller keeps TAA-U.
 //
-// ge:summary A vendor's upscaler (DLSS) in the frame: inputs shared, two submits, the output
-// ge:keywords render dlss vendor-upscaler upscale super-resolution native-side-path vulkan taa-u
+// ge:summary A vendor's upscaler (DLSS, XeSS) in the frame: inputs shared, two submits, the output
+// ge:keywords render dlss xess vendor-upscaler upscale super-resolution native-side-path vulkan
+// ge:keywords d3d12 taa-u vendor-side
 // ge:keywords create_vendor_upscale encode_vendor_upscale_inputs run_vendor_upscale jitter
 // ge:keywords vendor_upscale_output reset_vendor_upscale create_vendor_upscale_pack
 // ge:skill render
@@ -33,16 +35,24 @@
 #include <string>
 
 #include "gpu/device.hpp"
+#include "gpu/native/d3d12_side.hpp"
 #include "gpu/native/vulkan_side.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
 
 namespace ge::render {
 
+// The side device the vendors' upscalers open on: Direct3D 12's on Windows, Vulkan's elsewhere.
+#if defined(_WIN32)
+using VendorSide = gpu::D3D12Side;
+#else
+using VendorSide = gpu::VulkanSide;
+#endif
+
 struct VendorUpscale {
-  std::string vendor;  // "dlss": a name the side device's `caps().vendor_upscalers` lists
-  std::unique_ptr<gpu::VulkanSide> side;
-  gpu::VulkanSide::ImageId colour = 0, depth = 0, motion = 0, output = 0;
+  std::string vendor;  // "dlss", "xess": a name the side device's `caps().vendor_upscalers` lists
+  std::unique_ptr<VendorSide> side;
+  VendorSide::ImageId colour = 0, depth = 0, motion = 0, output = 0;
   wgpu::Texture colour_t, depth_t, motion_t, output_t;  // Dawn's textures over the images
   wgpu::TextureView depth_view, motion_view, output_view;
   wgpu::BindGroupLayout layout;
@@ -54,7 +64,7 @@ struct VendorUpscale {
 };
 
 // The side device and the pack's pipeline (added to the manifest) for `vendor`. False with `why`
-// where it cannot run here (no Vulkan side path, the vendor not linked or not running on this GPU,
+// where it cannot run here (no side path, the vendor not linked or not running on this GPU,
 // no shared images with fences).
 bool create_vendor_upscale(gpu::Device& device, gpu::PipelineSet& pipelines, VendorUpscale& up,
                            const std::string& vendor, std::string* why);
