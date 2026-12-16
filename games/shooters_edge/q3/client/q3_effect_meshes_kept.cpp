@@ -285,12 +285,14 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       // Torn (r_gore): its pieces are its own figure's, drawn by the things' drawer.
       if (!torn && corpse_gibs_) {
         // The pieces app/corpse_burst.hpp throws a body (fewer than the room made way for).
-        for (const Q3Gib& gib : q3_corpse_gibs(scene, e, now_ms_, chance(e.at, now_ms_))) {
+        for (Q3Gib gib : q3_corpse_gibs(scene, e, now_ms_, chance(e.at, now_ms_))) {
+          gib.burst = e.at;
           gibs_.push_back(gib);
           if (!on_.gibs) break;
         }
       } else if (!torn) {
-        for (const Q3Gib& gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
+        for (Q3Gib gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
+          gib.burst = e.at;
           gibs_.push_back(gib);
           if (!on_.gibs) break;  // the skull or the brain alone
         }

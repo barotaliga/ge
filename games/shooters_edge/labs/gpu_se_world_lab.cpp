@@ -7,11 +7,12 @@
 // (r_skies: our sky, or the pack's under the modern look). Every view is drawn culled
 // (the eye's potentially visible set, then two-phase Hi-Z; brush/app/bsp_cull.hpp); and the GPU's
 // half of the cull (the frustum and the pyramid, the set off) must draw the same pixels as drawing
-// everything. The set is the map's own data and not held so: the arena's rooms see two doorways
-// deep, so a face three aligned doorways off is dropped by it, as a map with a coarse vis does.
-// Last, a build without classic enhance against this one at `r_quality 0`: the settings a
-// left-out build starts with (`add_unenhanced_picture_cvars`, `hold_level_zero`) drawn from
-// every view beside QUALITY 0's, which must not differ by one pixel.
+// every face that faces the eye (a flat solid face seen from behind is drawn by no view). The set
+// is the map's own data and not held so: the arena's rooms see two doorways deep, so a face three
+// aligned doorways off is dropped by it, as a map with a coarse vis does. Last, a build without
+// classic enhance against this one at `r_quality 0`: the settings a left-out build starts with
+// (`add_unenhanced_picture_cvars`, `hold_level_zero`) drawn from every view beside QUALITY 0's,
+// which must not differ by one pixel.
 //
 // Without `--pak` the map is the lab's own arena (the brush plugin's sample fixture with a light
 // that flickers and a wall that animates), so CI needs no game data, and the arena again with a
@@ -270,8 +271,8 @@ gr::FrameView frame_view(const View& view, const MapState& m, double t) {
 
 // One frame of `m` from `v` in `look`: the world, the sky (modern), the particles, bloom and post.
 gl::Picture draw(ge::gpu::Device& d, Frame& f, MapState& m, const gr::FrameView& v, lk::Look look,
-                 bool cull, double particle_dt = 0, const double* blend = nullptr,
-                 bool pvs = true) {
+                 bool cull, double particle_dt = 0, const double* blend = nullptr, bool pvs = true,
+                 bool facing_only = false) {
   f.rec.begin_frame(d);
   gr::fill_uniforms(f.staged, v, f.w, f.h);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
@@ -279,6 +280,7 @@ gl::Picture draw(ge::gpu::Device& d, Frame& f, MapState& m, const gr::FrameView&
   ba::Options o = lk::world_options(look, {}, f.picture);
   o.cull = cull;
   o.pvs = pvs;
+  o.cull_facing_only = facing_only;
   o.sky_light = m.sky.sky_light;
   o.sky_seen = m.sky.sky_seen;
   for (int k = 0; k < 3; ++k) o.sky_tint[k] = m.sky.tint[k];
@@ -560,7 +562,8 @@ void run(gl::Lab& lab) {
       // set is the map's own data: the arena's rooms see two doorways deep, no further).
       const gl::Picture gpu = draw(d, f, m, fv, look, true, 0, nullptr, false);
       const ba::CullStats gs = ba::read_bsp_cull(d, m.bsp.cull);
-      const gl::Picture all = draw(d, f, m, fv, look, false);
+      // Everything facing the eye: a flat solid face turned away is drawn by no view from here.
+      const gl::Picture all = draw(d, f, m, fv, look, true, 0, nullptr, false, true);
       const int n = differ(gpu, all);
       disagree += n;
       const std::string key = view.id + "." + lk::look_name(look);
@@ -568,6 +571,7 @@ void run(gl::Lab& lab) {
       lab.metric(key + ".faces.pvs-culled", double(cs.pvs), "count", Det::measured);
       lab.metric(key + ".faces.drawn", double(cs.early + cs.late), "count", Det::measured);
       lab.metric(key + ".faces.frustum-culled", double(cs.frustum), "count", Det::measured);
+      lab.metric(key + ".faces.away", double(cs.away), "count", Det::measured);
       lab.metric(key + ".faces.hidden", double(cs.hidden), "count", Det::measured);
       lab.metric(key + ".faces.late", double(cs.late), "count", Det::measured);
       lab.metric(key + ".faces.drawn-without-pvs", double(gs.early + gs.late), "count",
@@ -583,9 +587,10 @@ void run(gl::Lab& lab) {
         lab.shot({view.id + "-" + lk::look_name(look) + "-cull",
                   view.title + ": the cull's miss",
                   "Culled, drawn whole, and the pixels that differ in red.",
-                  "Nothing red: the cull should draw what drawing everything draws.",
+                  "Nothing red: the cull should draw every face that faces the eye.",
                   {}},
-                 row({gpu, all, where}, {"CULLED", "EVERYTHING", "DIFFERENT"}), Det::measured);
+                 row({gpu, all, where}, {"CULLED", "EVERY FACING FACE", "DIFFERENT"}),
+                 Det::measured);
       }
     }
     lab.shot({view.id,
@@ -811,7 +816,8 @@ const gl::LabSpec kSpec{
     "shooter",
     "Does Shooter's Edge's world read in both looks from every named view, with its light styles, "
     "animated textures, effects, dynamic lights and blends, does the cull draw the same "
-    "pixels as drawing everything, and does a build without classic enhance draw what "
+    "pixels as drawing every face that faces the eye, and does a build without classic enhance "
+    "draw what "
     "r_quality 0 draws?",
     {{"width", "640", "a view's width, px (16:9)"},
      {"time", "20", "the views' time, s (the styles, the animation, the sky)"},

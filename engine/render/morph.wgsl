@@ -12,7 +12,8 @@
 // alpha for the blend pipeline, which lays it over what is behind it (MorphSeeThrough).
 // A SHELL (MorphDraw::shell_push, `skin.z` set) is the model pushed out along its normals and one
 // flat colour, no skin and no light. A SHADOW (MorphDraw::flat, `flat.w` 1) is a shell squashed
-// onto a level floor, each point moved across by the lean for its height above the floor.
+// onto a level floor, each point moved across by the lean for its height above the floor. A CUT
+// draw (MorphDraw::cut, `cut.w` 1) leaves out every fragment that stood above its level.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/warp.wgsl"
 
@@ -43,6 +44,8 @@ struct Draw {
   // A SHADOW (MorphDraw::flat, w 1): x the floor's height from the eye, m; yz the lean (x, z) a
   // m above it
   flat: vec4f,
+  // A LEVEL CUT (MorphDraw::cut, w 1): x the height from the eye above which nothing is drawn, m
+  cut: vec4f,
   blood: array<vec4f, 12>,  // MorphBlood: a wound two: at (rest frame, m), size; run, wet, seed
 }
 
@@ -131,6 +134,7 @@ struct VertexOut {
   @location(4) @interpolate(flat) draw: u32,
   @location(5) local: vec4f,  // the point in the model's frame times its scale; along the axis, m
   @location(6) rest: vec3f,   // the point in the model's frame 0 times its scale (the blood's), m
+  @location(7) stood: f32,    // its height from the eye before a shadow laid it flat (the cut's), m
 }
 
 @vertex
@@ -152,6 +156,7 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> 
   out.last_rel = d.last_place.xyz + warp_vertex(d.warp, frame.time.x, last_off);
   out.local = vec4f(now.position * d.now_place.w, dot(off, d.warp.b.xyz));
   out.rest = bitcast<vec3f>(vertices[m.first_vertex + idx].xyz) * d.now_place.w;
+  out.stood = out.rel.y;
   if (d.flat.w > 0.0) {  // squashed onto the floor, leaning
     out.rel = flatten(d.flat, out.rel);
     out.last_rel = flatten(d.flat, out.last_rel);
@@ -323,6 +328,9 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     n = -n;
   }
   if (see_through_gone(d.shade_dir.w, in.position.xy, frame.time.y)) {
+    discard;
+  }
+  if (d.cut.w > 0.0 && in.stood > d.cut.x) {  // above the draw's level cut
     discard;
   }
   if (is_shell(d)) {  // one flat colour in the scene's white, whatever the light

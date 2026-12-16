@@ -204,6 +204,26 @@ void quake_pain(A& q) {
   body_pain_frames(q);
 }
 
+// A player gibbed: three pieces thrown by how far below 0 his health went, and his body turned his
+// head, thrown the same way; no death run on the head, his respawn ready at once. Every rule set's
+// (the arena's own and the campaign's call it below -40 too); the cry is the caller's.
+void gib_player(A& q) {
+  const int32_t me = q.self();
+  if (q.f(me, q.L.f.health) < -99) q.set_f(me, q.L.f.health, -99);
+  const float health = q.f(me, q.L.f.health);
+  throw_piece(q, q.s(s_gib1_mdl), health);
+  throw_piece(q, q.s(s_gib2_mdl), health);
+  throw_piece(q, q.s(s_gib3_mdl), health);
+  become_head(q, health);
+  q.set_f(me, f_act_last, 0);
+  q.set_f(me, f_dead_until, q.time());
+}
+
+// The models a gibbed player needs, for any rules.
+void gib_precache(A& q) {
+  for (St s : {s_h_player_mdl, s_gib1_mdl, s_gib2_mdl, s_gib3_mdl}) q.precache_model(q.s(s));
+}
+
 // A death heard and seen (the arena's own has put the body down): the health no lower than -99;
 // a body gibbed below -40 thrown as three pieces and its head; else one of five deaths (the
 // axe's own with the blade in hand) and its cry, a drowning one under water with five bubbles;
@@ -220,12 +240,7 @@ void quake_die(A& q) {
     const int32_t cry =
         tele ? q.s(s_teledth1_wav) : q.s(q.random() < 0.5f ? s_gib_wav : s_udeath_wav);
     q.sound(me, kChanVoice, cry, 1, kAttnNone);
-    throw_piece(q, q.s(s_gib1_mdl), health);
-    throw_piece(q, q.s(s_gib2_mdl), health);
-    throw_piece(q, q.s(s_gib3_mdl), health);
-    become_head(q, health);
-    q.set_f(me, f_act_last, 0);
-    q.set_f(me, f_dead_until, q.time());
+    gib_player(q);
     return;
   }
   if (q.f(me, q.L.f.waterlevel) == 3) {

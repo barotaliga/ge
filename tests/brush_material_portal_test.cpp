@@ -361,8 +361,8 @@ TEST(a_teleporter_panel_carries_the_eye_to_its_arrival) {
   panel.height = 96 * br::kUnitM;
   ba::TeleWay way;
   for (int k = 0; k < 3; ++k) {
-    way.lo[k] = k == 0 ? 96 : -32;
-    way.hi[k] = k == 0 ? 104 : 80;
+    way.lo[k] = k == 0 ? 96.0f : -32.0f;
+    way.hi[k] = k == 0 ? 104.0f : 80.0f;
   }
   way.eye[0] = 1000;
   way.eye[1] = 500;

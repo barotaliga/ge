@@ -2,7 +2,7 @@
 title: A camera that rides a limp body must have that body drawn, from its first death frame
 date: 2026-12-16
 scope: games/shooters_edge/client/death_view.cpp, games/shooters_edge/client/ragdolls.cpp
-concepts: [deathcam, v-deathcam, ragdoll, own-figure, head, gib, movetype]
+concepts: [deathcam, v-deathcam, death-camera, ragdoll, own-figure, head, gib, movetype, r-gore]
 ---
 
 Shooter's Edge makes a limp body only from a figure that is DRAWN on the first steps of its death
@@ -12,4 +12,5 @@ the frame's models while it is on, or no body ever exists to ride. Gibbed, nothi
 move turns his head entity (the server's `avelocity` turns only tossed things), and some progs give
 the head movetype 11 (the bouncing missile), which our physics did not run at all: the head hung
 in the air until `q1_physics.cpp` ran 11 as the bounce. Stage such a death with the pack's progs
-(`se-deathcam --game`): our own campaign does not gib the player yet.
+(`se-deathcam --game`) or our own rules, which gib a player below -40 since M94m. A body torn
+apart (`r_gore`) loses its entity: the piece carrying the head keeps `Ragdoll::torn_from`.

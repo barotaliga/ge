@@ -553,7 +553,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     // The modern water drawn by its own pass is see-through too: the set sees on into it.
     const bool own_water = o.mode == Mode::v2 && !o.warped_water;
     prepare_bsp_cull(device, d.cull, s, view.eye, d.culled_frames > 0 && occlusion_culled(o),
-                     o.pvs && !see_through_any(o), d.areas, own_water);
+                     o.pvs && !see_through_any(o), d.areas, own_water, o.cull_facing_only);
     ++d.culled_frames;
   } else {
     d.culled_frames = 0;

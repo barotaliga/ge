@@ -229,7 +229,7 @@ void GamesPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   cells_.clear();
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
-  classic_list_frame(pen, "games", "", "games", "SELECT GAME");
+  classic_list_frame(pen, "games", "games", "SELECT GAME");
   const float x = kListLeft + 8;
   // A game: its name's picture as tall as the set's rows say (`ClassicArt::game_rows`), in
   // colour for the game playing, half for the one remixed, grey for the rest; its edition in the

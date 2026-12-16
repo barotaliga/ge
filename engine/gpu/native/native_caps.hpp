@@ -42,9 +42,9 @@ struct NativeCaps {
   // The platform's own upscalers ("metalfx": MetalFX's spatial and temporal scalers;
   // "metalfx-spatial": the spatial one alone); empty: none (M105f).
   std::string upscaler;
-  // The vendors' upscalers opened on the Vulkan side device (gpu/native/vendor_upscaler.hpp:
-  // "dlss"; space-separated; empty: none ran), and why each other one linked did not
-  // ("dlss: <reason>"; "; " between).
+  // The vendors' upscalers opened on the side device, Vulkan's or Direct3D 12's
+  // (gpu/native/vendor_upscaler.hpp: "dlss", "xess"; space-separated; empty: none ran), and why
+  // each other one linked did not ("dlss: <reason>"; "; " between).
   std::string vendor_upscalers;
   std::string vendor_why;
 };
@@ -65,5 +65,29 @@ void* vulkan_loader();
 // One line for a log or the gpu-modern lab: "vulkan on <device>: mesh-shaders vrs-draw ...", with
 // " latency-marks=<kind>" at the end where the driver takes them.
 std::string native_line(const NativeCaps& caps);
+
+// THE SIDE DEVICES' SHARED WORDS (Vulkan's and Direct3D 12's).
+
+// What an image is made for: drawn (and sampled by Dawn, also as sRGB), written by side
+// dispatches (storage usage; its views stay RGBA8, since no GPU stores to sRGB), or an HDR frame
+// (RGBA16F, linear: Dawn draws it, the presenter shows it; read back as raw half floats), or a
+// pass's depth written out (R32F, 0 near to 1 far; Dawn samples it as R32Float; read back as raw
+// floats), or a frame's motion (RG16F: where each pixel was last frame, in pixels, Dawn draws it).
+// An HDR image also takes storage writes: a vendor's upscaler writes its output into one.
+enum class SideImageUse : uint8_t { draw, compute, hdr, depth, motion };
+
+// One frame for a vendor's upscaler (`VulkanSide::upscale`, `D3D12Side::upscale`): the frame drawn
+// small and jittered, its depth and its motion, all the render size, and the output it writes at
+// the shown size.
+struct SideUpscale {
+  uint32_t colour = 0;       // SideImageUse::hdr (linear) or draw (sRGB-encoded 8-bit)
+  uint32_t depth = 0;        // SideImageUse::depth, 0 near to 1 far (or 1 near, `depth_inverted`)
+  uint32_t motion = 0;       // SideImageUse::motion, render pixels from this frame to the last
+  uint32_t output = 0;       // SideImageUse::hdr or compute, the shown size
+  float jitter[2] = {0, 0};  // the projection's offset this frame, in render pixels
+  float motion_scale[2] = {1, 1};  // what turns `motion`'s values into render pixels
+  bool reset = false;              // the history means nothing (a cut, a new map)
+  bool depth_inverted = false;     // reversed-z: 1 is the near plane
+};
 
 }  // namespace ge::gpu

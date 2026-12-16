@@ -91,6 +91,9 @@ struct Q3Gib {
   // at its own size, turned by `lay` and `turning` as a shell is.
   float scale = 1;
   bool spun = false;
+  // The burst it came from (map units): a player's head is the skull of the burst where he stood
+  // (v_deathcam, client/death_view.hpp).
+  ge::shooter::Vec3f burst{};
 };
 
 // The pieces of a body burst at `at` at `now_ms`; `seed` picks their ways.

@@ -1,7 +1,7 @@
-// A vendor's upscaler in the frame (vendor_upscale.hpp): the Vulkan side device, the shared images
-// handed to Dawn, the pack pass, and each frame's exchange around the upscaler.
+// A vendor's upscaler in the frame (vendor_upscale.hpp): the side device (VendorSide), the
+// shared images handed to Dawn, the pack pass, and each frame's exchange around the upscaler.
 //
-// ge:summary A vendor's upscaler (DLSS) in the frame: shared images, the pack, the exchange
+// ge:summary A vendor's upscaler (DLSS, XeSS) in the frame: shared images, the pack, the exchange
 // ge:keywords render dlss vendor-upscaler upscale native-side-path vulkan pack-depth
 // ge:skill render
 // ge:test tests/render_vendor_upscale_test.cpp
@@ -15,7 +15,7 @@ namespace ge::render {
 
 namespace {
 
-using Side = gpu::VulkanSide;
+using Side = VendorSide;
 using Use = gpu::SideImageUse;
 
 // Every image handed to Dawn (after their creation, and after each scale).
