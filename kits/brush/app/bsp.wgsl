@@ -2595,7 +2595,13 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
     if (bsp.faces.w < 0.0 || bsp.bounce_info.y > 0.5) {
       e = own;
     } else {
-      e *= dot(own, kLuma) / max(dot(e, kLuma), 1e-4);
+      // A luxel the rebake left dark where the map's own light holds some (a pool's bed: the bake
+      // takes a liquid's surface for solid, so the floor under a shallow pool came out black, in
+      // the blocks of its luxels): the map's own light there, its colour as well.
+      let have = dot(own, kLuma);
+      let rebaked = dot(e, kLuma);
+      let trust = smoothstep(kRebakeDarkFrom, kRebakeDarkTo, rebaked / max(have, 1e-4));
+      e = mix(own, e * have / max(rebaked, 1e-4), trust);
     }
   }
   if (bsp.detail.w > 0.5 && !second_view()) {
@@ -2607,6 +2613,12 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
   e = floor_light(e, bsp.info3.x);
   return compose_modern(in, f, e, f.albedo * white * f.glow);
 }
+
+// The rebake's luxel against the map's own (`rebaked`): under kRebakeDarkFrom of it the bake saw no
+// light where the map's own compile did (its liquids let light through, the bake's do not), and the
+// map's own light is taken whole; over kRebakeDarkTo the rebake's colour is trusted.
+const kRebakeDarkFrom = 0.02;
+const kRebakeDarkTo = 0.1;
 
 // The modern look under the map's own lightmaps (`info.y` 0).
 fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
