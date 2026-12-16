@@ -45,6 +45,8 @@ struct GpuFrame {
 // 2 laid over premultiplied (toward the fog's colour times its alpha), 3 added or lifting what is
 // there (toward nothing), 4 multiplying what is there (toward 1).
 uint32_t flat_fade(const MaterialDraw::State& state);
+// The frame's two bind groups, made again when what they read is new (the morph store sent).
+void make_frame_groups(gpu::Device& device, MaterialDraw& d);
 
 // One draw of a stage: its pipeline's state and what its colour is to the frame.
 struct StagePart {

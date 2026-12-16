@@ -38,9 +38,8 @@ constexpr GameReach kReach[] = {
     {"r_wade", "WWUM", "q2: not checked yet; q3: its liquids are shader stages (M107f)"},
     {"r_teleports", "WWUW", "q2: not checked yet"},
     {"r_teleports_lit", "WWUW", "q2: not checked yet"},
-    {"r_teleports_view", "WWMP",
-     "q2: its teleporters are models, no face to look into; q3: its doorways show their own view, "
-     "its pads not yet"},
+    {"r_teleports_view", "WWWW",
+     "q2: a column stands over each pad teleporter; q3: its doorways keep their own view"},
     {"r_skies", "WWUW", "q2: not checked yet"},
     {"r_flames", "WWUM", "q2: not checked yet; q3: its flames are shader stages (M107f)"},
     {"r_bonfires", "WWUM", "q2: not checked yet; q3: its flames are shader stages (M107f)"},

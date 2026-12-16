@@ -66,6 +66,16 @@ struct Deform {
   cycle: u32,
   pad: u32,
 };
+// A mesh played on the GPU (material_morph.hpp's StageMorph): the grid's light on it, and its
+// two frames' rows less the surface's first vertex, the older frame's share, and how (0 its own
+// vertices, 1 the newer frame alone, 2 the two blended).
+struct Morph {
+  toward: vec4f,
+  ambient: vec4f,
+  directed: vec4f,
+  ambient_bytes: vec4f,
+  offsets: vec4u,
+};
 struct Record {
   add: vec4f,
   sign: vec4f,
@@ -83,6 +93,7 @@ struct Record {
   fog: Fog,
   deforms: array<Deform, 3>,
   layers: array<Layer, 2>,
+  morph: Morph,
 };
 @group(0) @binding(1) var<storage, read> records: array<Record>;
 // 1 x 1: red is the white of the frame played over (its luminance for a display value of 1).
@@ -90,6 +101,8 @@ struct Record {
 // The frame under a draw over it, as it stood before the first stage that reads it (1 x 1: none
 // read, so such a stage gives its colour as light).
 @group(0) @binding(3) var frame_under: texture_2d<f32>;
+// The models played on the GPU: a vertex a frame, its place then its direction.
+@group(0) @binding(4) var<storage, read> morph_frames: array<f32>;
 
 @group(1) @binding(0) var first_picture: texture_2d<f32>;
 @group(1) @binding(1) var first_sampler: sampler;
@@ -103,6 +116,7 @@ struct VertexIn {
   @location(3) nrm: vec3f,
   @location(4) rgba: vec4f,
   @builtin(instance_index) record: u32,
+  @builtin(vertex_index) vertex: u32,
 };
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -166,6 +180,45 @@ fn drift(at: vec4f) -> f32 {
     sum += drift_point(vec4i(low) + vec4i(step)) * near.x * near.y * near.z * near.w;
   }
   return sum;
+}
+
+// The length's inverse as the CPU blend takes it: a guess made on the bits, one Newton step.
+fn quick_inverse_root(v: f32) -> f32 {
+  let guess = bitcast<f32>(0x5f3759df - (bitcast<i32>(v) >> 1u));
+  let half = v * 0.5;
+  return guess * (1.5 - half * guess * guess);
+}
+
+fn morph_row(row: u32) -> array<vec3f, 2> {
+  let at = row * 6u;
+  return array<vec3f, 2>(
+      vec3f(morph_frames[at], morph_frames[at + 1u], morph_frames[at + 2u]),
+      vec3f(morph_frames[at + 3u], morph_frames[at + 4u], morph_frames[at + 5u]));
+}
+
+// A mesh played on the GPU: its place and direction between its two frames, and its colour by
+// the grid's light, as the CPU would have made the vertex (morph/blend.hpp, `lit_colour`).
+fn played(record: u32, v: VertexIn) -> VertexIn {
+  var out = v;
+  let m = records[record].morph;
+  let newer = morph_row(v.vertex + m.offsets.y);
+  out.pos = newer[0];
+  out.nrm = newer[1];
+  if (m.offsets.w == 2u) {
+    let older = morph_row(v.vertex + m.offsets.x);
+    let back = bitcast<f32>(m.offsets.z);
+    let rest = 1.0 - back;
+    out.pos = older[0] * back + newer[0] * rest;
+    let dir = older[1] * back + newer[1] * rest;
+    out.nrm = dir * quick_inverse_root(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+  }
+  let facing = out.nrm.x * m.toward.x + out.nrm.y * m.toward.y + out.nrm.z * m.toward.z;
+  var bytes = m.ambient_bytes.xyz;
+  if (facing > 0.0) {
+    bytes = min(trunc(m.ambient.xyz + facing * m.directed.xyz), vec3f(255.0));
+  }
+  out.rgba = vec4f(bytes / 255.0, 1.0);
+  return out;
 }
 
 // A vertex and its normal where the record's deforms leave them.
@@ -262,7 +315,11 @@ fn layer_coords(record: u32, which: u32, v: VertexIn, pos: vec3f, nrm: vec3f) ->
 }
 
 @vertex
-fn vs_main(v: VertexIn) -> VertexOut {
+fn vs_main(given: VertexIn) -> VertexOut {
+  var v = given;
+  if (records[given.record].morph.offsets.w != 0u) {
+    v = played(given.record, given);
+  }
   var o: VertexOut;
   let moved = deformed(v.record, v);
   let pos = moved.pos;

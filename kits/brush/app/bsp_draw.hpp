@@ -722,6 +722,9 @@ struct BspDraw {
   // `rebake_bounce` by the teleporters' faces alone, through `tele_group`.
   wgpu::TextureView tele_window;
   wgpu::BindGroup tele_group;
+  // The pads' columns (Scene::column_vertices), their own buffers, drawn with the window alone.
+  wgpu::Buffer column_vertices, column_indices;
+  uint32_t column_count = 0;
   // The world's pass and its see-through pass, a pipeline a look (by `WorldLook`); kNone for a
   // look whose set this load did not make. `looks_made`: the sets made, as bits.
   std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{};
