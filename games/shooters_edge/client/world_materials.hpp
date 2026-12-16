@@ -50,6 +50,7 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/debug_views.hpp"
+#include "render/fog.hpp"
 #include "render/frame.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
@@ -87,6 +88,9 @@ const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead
 // null: none), read here with the `figures` the match shows and the `models` its frames number.
 // `skins` (r_models_upscale): the enhanced cache whose model pictures (`cached_skin`) stand in
 // for the pack's wherever a material names one; null or empty: the pack's own.
+// r_fog_areas in the modern look, before read_materials_scene: the map's fog brushes become the
+// frame's area fog (`materials_brush_fogs`) and the played-over scene lays none of its own.
+void materials_area_fogs(MaterialsRead& r, bool on);
 using MakeThings = std::unique_ptr<WorldThings> (*)(const ThingsRead& read);
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::brush::Map& map,
                           ge::brush::app::SkyPick& sky, std::string& error,
@@ -101,6 +105,9 @@ struct WorldMaterialsDeleter {
   void operator()(WorldMaterials* w) const;
 };
 using WorldMaterialsPtr = std::unique_ptr<WorldMaterials, WorldMaterialsDeleter>;
+// The fog brushes as volumes (brush/app/bsp_fog.hpp's `brush_fogs`), read with the materials when
+// `materials_area_fogs` asked; empty else.
+std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials& w);
 
 // Everything built at load (after `bsp` is created), for a surface of `format`;
 // `pipelines.finish` after it.

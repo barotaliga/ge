@@ -41,6 +41,7 @@
 #include "render/clouds.hpp"
 #include "render/explosions.hpp"
 #include "render/far_land.hpp"
+#include "render/fog.hpp"
 #include "render/frame.hpp"
 #include "render/haze.hpp"
 #include "render/metalfx.hpp"
@@ -149,6 +150,12 @@ struct WorldDraw {
   // The scene kept a frame for the faces' reflections (r_reflections), and the last frame's camera
   // its march steps through.
   gr::Ao ao;  // the contact shade (r_ao): its passes run only while it is on
+  // The map's areas of fog (r_fog_areas, brush/app/bsp_fog.hpp): the froxel volume, made with the
+  // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its lava
+  // and slime), read on the first frame that draws them.
+  gr::Fog area_fog;
+  bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
+  std::vector<gr::FogVolume> area_fogs;
   gr::Mirror mirror;
   // The room round the eye the reflections fall back to off the screen (r_reflections_probe):
   // made with the map (its pipeline at load), drawn only while asked for.
@@ -310,7 +317,8 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   }
   // Group 0 with the scene the faces reflect, kept at the targets' size.
   gr::create_mirror_targets(d, f.mirror, f.targets, f.uniforms);
-  f.frame = gr::frame_group(d, f.layout, f.uniforms, f.skypass, nullptr, nullptr, nullptr, nullptr,
+  f.frame = gr::frame_group(d, f.layout, f.uniforms, f.skypass, nullptr,
+                            f.area_fog_made ? f.area_fog.volume_view : nullptr, nullptr, nullptr,
                             f.mirror.last_view);
   f.history = {};
   if (!f.modern_later) gr::bind_cloud_targets(d, f.clouds, f.targets);
