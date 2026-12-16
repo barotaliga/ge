@@ -288,6 +288,13 @@ struct Scene {
   std::vector<std::array<uint32_t, 2>> model_vertices;
   std::vector<LiquidPatch> liquids;
   std::vector<Portal> portals;  // the teleporters' panels, largest first
+  // A pad teleporter with no face of its own (Quake II's `misc_teleporter`): a column of kTele
+  // faces stands over each pad, drawn only while a teleporter window shows (bsp_draw's main pass),
+  // kept out of `vertices` and `indices` so nothing else draws or reads it; its panel apart from
+  // `portals` (round), so no light pulses there.
+  std::vector<DrawVertex> column_vertices;
+  std::vector<uint32_t> column_indices;
+  std::vector<Portal> column_portals;
   std::vector<PointLight> lights;
   double mins[3] = {0, 0, 0}, maxs[3] = {0, 0, 0};  // engine metres
   // Where the player starts: engine metres and a heading.

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "brush/app/grid_light.hpp"
+#include "brush/app/material_morph_draw.hpp"
 #include "brush/app/material_scene.hpp"
 #include "brush/material.hpp"
 #include "check.hpp"
@@ -36,6 +37,34 @@ bool any_picture(std::string_view, ge::assets::Image* out) {
   out->width = out->height = 4;
   out->rgba.assign(64, 180);
   return true;
+}
+
+// A mesh played on the GPU, each vertex's colour as its vertex stage makes it: the direction
+// from the kept frames (blended and its length set by the quick inverse root, or the newer frame
+// alone), lit by the mesh's light.
+std::vector<std::array<uint8_t, 4>> lit_as_drawn(const ba::MaterialScene& scene,
+                                                 const ba::PlacedMesh& mesh) {
+  std::vector<std::array<uint8_t, 4>> out;
+  if (mesh.morph.surface < 0) return out;
+  const ba::SceneMorph& m = scene.morphs.surfaces[size_t(mesh.morph.surface)];
+  const ba::StageMorph record = ba::stage_morph(scene.morphs, mesh.morph, mesh.light);
+  for (uint32_t v = 0; v < m.vertex_count; ++v) {
+    const uint32_t seen = m.first_vertex + v;
+    const float* newer = &scene.morphs.frames[size_t(seen + record.offsets[1]) * 6 + 3];
+    float dir[3] = {newer[0], newer[1], newer[2]};
+    if (record.offsets[3] == 2) {
+      const float* older = &scene.morphs.frames[size_t(seen + record.offsets[0]) * 6 + 3];
+      const float back = mesh.morph.back, rest = 1.0f - back;
+      for (int k = 0; k < 3; ++k) dir[k] = older[k] * back + newer[k] * rest;
+      const float shrink =
+          ge::morph::quick_inverse_root(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+      for (float& d : dir) d *= shrink;
+    }
+    std::array<uint8_t, 4> rgba{};
+    ba::lit_colour(mesh.light, dir, rgba.data());
+    out.push_back(rgba);
+  }
+  return out;
 }
 
 ct::Q3FigureFiles fixture_figure(bool coarser) {
@@ -161,16 +190,23 @@ TEST(a_model_on_a_frame_is_its_surfaces_blended_lit_and_placed) {
   for (int a = 0; a < 3; ++a) {
     for (int k = 0; k < 3; ++k) axis[a][k] = on.place.axis[size_t(a)][size_t(k)];
   }
+  // It is played on the GPU: the frames it stands between and the light it is lit by go with it.
   const ba::EntityLight light = ba::entity_light(kNoGrid, lit, on.lit_at.data(), axis);
+  CHECK(mesh.morph.surface == look.legs.morphs[0][0] && mesh.morph.surface >= 0);
+  CHECK(mesh.morph.before == 0 && mesh.morph.frame == 1 && mesh.morph.back == 0.25f);
+  for (int k = 0; k < 3; ++k) {
+    CHECK(mesh.light.ambient[k] == light.ambient[k] && mesh.light.directed[k] == light.directed[k]);
+    CHECK(mesh.light.toward[k] == light.toward[k] &&
+          mesh.light.ambient_bytes[k] == light.ambient_bytes[k]);
+  }
   int facing_away = 0;
-  for (const ba::SceneVertex& v : mesh.vertices) {
-    uint8_t want[4];
-    ba::lit_colour(light, v.nrm, want);
-    CHECK(std::memcmp(want, v.rgba, 4) == 0);
-    facing_away += std::memcmp(v.rgba, light.ambient_bytes, 3) == 0 ? 1 : 0;
+  const std::vector<std::array<uint8_t, 4>> drawn = lit_as_drawn(scene, mesh);
+  CHECK(drawn.size() == 24);
+  for (const std::array<uint8_t, 4>& rgba : drawn) {
+    facing_away += std::memcmp(rgba.data(), light.ambient_bytes, 3) == 0 ? 1 : 0;
+    CHECK(rgba[3] == 255);
   }
   CHECK(facing_away == 12);  // three of the six sides
-  CHECK(mesh.vertices[0].rgba[3] == 255);
 
   // A frame outside the model: both are its first. A material of the caller's own covers every
   // surface; a surface with no material is left out.
@@ -395,8 +431,7 @@ TEST(a_shell_draws_each_part_once_more_and_moving_lights_reach_the_figure) {
   ca::Q3FigureOnFrame on;
   on.eye.at[0] = -100;
   ca::add_q3_figure(list, kNoGrid, {}, figure, look, pose, {0, 0, 24}, on);
-  uint8_t unlit[4];
-  std::memcpy(unlit, list.placed()[0].vertices[0].rgba, 4);
+  const std::array<uint8_t, 4> unlit = lit_as_drawn(scene, list.placed()[0])[0];
 
   // The shell: legs, their shell, torso, its shell, head, its shell.
   list.clear();
@@ -424,12 +459,13 @@ TEST(a_shell_draws_each_part_once_more_and_moving_lights_reach_the_figure) {
   CHECK(placed.size() == 3);
   if (placed.size() != 3) return;
   bool redder = false;
-  for (const ba::SceneVertex& v : placed[0].vertices) {
-    CHECK(v.rgba[0] >= v.rgba[1]);
-    redder = redder || v.rgba[0] == 255;
+  const std::vector<std::array<uint8_t, 4>> drawn = lit_as_drawn(scene, placed[0]);
+  for (const std::array<uint8_t, 4>& rgba : drawn) {
+    CHECK(rgba[0] >= rgba[1]);
+    redder = redder || rgba[0] == 255;
   }
-  CHECK(redder);
-  CHECK(placed[0].vertices[0].rgba[1] == unlit[1]);
+  CHECK(redder && !drawn.empty());
+  CHECK(!drawn.empty() && drawn[0][1] == unlit[1]);
 }
 
 }  // namespace

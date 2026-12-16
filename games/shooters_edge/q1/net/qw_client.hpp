@@ -91,6 +91,17 @@ struct ClientConfig : JoinConfig {
   ClientScript script = &default_script;
 };
 
+// The extensions asked for, as the join's switches have them: what the game's window asks and the
+// standalone bots ask alike, so a server sees one client.
+inline void ask_by_switches(ClientConfig& c) {
+  c.ask = first_tier(true);
+  if (!c.vweps) c.ask[ExtFamily::z] &= ~kZVwep;  // neither the list nor the index sent
+  if (!c.weapon_state) c.ask[ExtFamily::mvd] &= ~kMvdWeaponPred;
+  // The high-lag teleport is not asked for when the moves in flight stay as made, nor when the
+  // client foresees the teleport and makes them the new way itself.
+  if (!c.lag_turn || c.predict_teleport) c.ask[ExtFamily::mvd] &= ~kMvdTeleport;
+}
+
 // A SCREENSHOT THE SERVER ASKED FOR (a stuffed "cmd snap"): `asked` until the window hands the
 // picture to `client_upload_start`; then sent in blocks of kUploadBlock bytes, each with the
 // share done, the next when the server stuffs "nextul"; "stopul" stops it. `said`: the lines the

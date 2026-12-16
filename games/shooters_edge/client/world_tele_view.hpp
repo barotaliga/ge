@@ -46,8 +46,13 @@ std::vector<ge::brush::app::TeleWay> tele_ways(const ge::brush::Map& map);
 struct TeleView {
   bool read = false;  // `ways` read off the map
   std::vector<ge::brush::app::TeleWay> ways;
+  std::vector<ge::brush::app::Portal> panels;  // the map's and its pads' columns, read with `ways`
   std::unique_ptr<ge::brush::app::BspPortal> portal;  // made the first frame a view is drawn
   int panel = -1;                                     // this frame's (-1 none)
+  // The models' own block of the view: they are placed relative to the frame's eye, not the
+  // view's, so its matrix carries them from the one to the other.
+  wgpu::Buffer model_uniforms;
+  ge::render::FrameGroup model_frame;
 };
 
 // This frame's view, after the frame's block (`frame`) is staged and before `prepare_bsp`:
@@ -64,5 +69,11 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ge::brush::app::Bs
 void encode_tele_view(const TeleView& tv, const ge::brush::app::BspDraw& bsp,
                       const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
                       wgpu::CommandEncoder& encoder, const ge::render::Sky* sky);
+// The view's targets and frame group when a view is drawn this frame (null: none), for the
+// figures and items standing at the other side (world_draw.cpp draws the models into it).
+const ge::render::FrameGroup* tele_view_targets(const TeleView& tv, ge::render::FrameTargets* into);
+// The same for the models (`TeleView::model_frame`).
+const ge::render::FrameGroup* tele_view_model_targets(const TeleView& tv,
+                                                      ge::render::FrameTargets* into);
 
 }  // namespace shooters_edge::client

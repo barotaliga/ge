@@ -116,13 +116,15 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
   tv.panel = -1;
   const bool asked = options.teleport_view && options.mode == ba::Mode::v2;
   options.teleport_view = false;
-  if (!asked || scene.portals.empty()) {
+  if (!asked || (scene.portals.empty() && scene.column_portals.empty())) {
     if (tv.portal)
       ba::prepare_bsp_portal(device, *tv.portal, frame, nullptr, nullptr, nullptr, nullptr);
     return;
   }
   if (!tv.read) {
     tv.ways = tele_ways(scene.map);
+    tv.panels = scene.portals;
+    tv.panels.insert(tv.panels.end(), scene.column_portals.begin(), scene.column_portals.end());
     tv.read = true;
   }
   const ba::MaterialView eye_view = materials_view(view, width, height);
@@ -131,8 +133,8 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
   const double ty = std::tan(double(eye_view.fov_y) * 0.5 * kDegrees);
   const double widest = std::min(std::atan(std::hypot(tx, ty)), kWidestFov * kDegrees);
   ba::TeleDoor door;
-  if (!ba::tele_door(scene.portals, tv.ways, eye, kTeleViewReach, float(std::cos(widest)),
-                     &scene.map, &door)) {
+  if (!ba::tele_door(tv.panels, tv.ways, eye, kTeleViewReach, float(std::cos(widest)), &scene.map,
+                     &door)) {
     if (tv.portal)
       ba::prepare_bsp_portal(device, *tv.portal, frame, nullptr, nullptr, nullptr, nullptr);
     return;
@@ -140,6 +142,9 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
   if (!tv.portal) {
     tv.portal = std::make_unique<ba::BspPortal>();
     ba::create_bsp_portal(device, *tv.portal, layout, sky);
+    tv.model_uniforms = ge::render::make_buffer(
+        device, "bsp.portal.models", sizeof(gr::FrameUniforms), wgpu::BufferUsage::Uniform);
+    tv.model_frame = gr::frame_group(device, layout, tv.model_uniforms, sky);
   }
   if (tv.portal->view.width != width || tv.portal->view.height != height) {
     ba::create_bsp_portal_targets(device, bsp, *tv.portal, width, height);
@@ -148,9 +153,42 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
   const ba::PortalView through = ba::tele_through(door, eye);
   float view_proj[16], inverse[16], at[3], plane[4];
   ba::portal_frame(frame, eye, through, view_proj, inverse, at, plane);
+  ba::tele_oblique(plane, at, view_proj, inverse);
   ba::prepare_bsp_portal(device, *tv.portal, frame, view_proj, inverse, at, plane);
+  if (tv.portal->view.on) {
+    // The models' place is relative to the frame's eye: a point that far from it is the view's
+    // matrix of that place plus (frame's eye - view's eye).
+    gr::FrameUniforms models = tv.portal->view.staged;
+    float delta[3];
+    for (int k = 0; k < 3; ++k) delta[k] = frame.eye[k] - at[k];
+    for (int row = 0; row < 4; ++row) {
+      float sum = 0;
+      for (int k = 0; k < 3; ++k) sum += models.view_proj[k * 4 + row] * delta[k];
+      models.view_proj[12 + row] += sum;
+    }
+    for (int col = 0; col < 4; ++col)
+      for (int k = 0; k < 3; ++k)
+        models.inv_view_proj[col * 4 + k] -= delta[k] * models.inv_view_proj[col * 4 + 3];
+    std::copy_n(frame.eye, 3, models.eye);
+    device.queue.WriteBuffer(tv.model_uniforms, 0, &models, sizeof models);
+  }
   tv.panel = door.panel;
   options.teleport_view = true;
+}
+
+const gr::FrameGroup* tele_view_targets(const TeleView& tv, gr::FrameTargets* into) {
+  if (!tv.portal || !tv.portal->view.on) return nullptr;
+  const ba::BspView& v = tv.portal->view;
+  into->width = v.width;
+  into->height = v.height;
+  into->hdr_view = v.colour_view;
+  into->depth_view = v.depth_view;
+  into->motion_view = v.motion_view;
+  return &v.frame;
+}
+
+const gr::FrameGroup* tele_view_model_targets(const TeleView& tv, gr::FrameTargets* into) {
+  return tele_view_targets(tv, into) != nullptr && tv.model_frame ? &tv.model_frame : nullptr;
 }
 
 void encode_tele_view(const TeleView& tv, const ba::BspDraw& bsp,
@@ -158,15 +196,10 @@ void encode_tele_view(const TeleView& tv, const ba::BspDraw& bsp,
                       wgpu::CommandEncoder& encoder, const gr::Sky* sky) {
   if (!tv.portal) return;
   ba::encode_bsp_portal(bsp, *tv.portal, pipelines, rec, encoder);
-  const ba::BspView& v = tv.portal->view;
-  if (sky == nullptr || !v.on) return;
   gr::FrameTargets into;
-  into.width = v.width;
-  into.height = v.height;
-  into.hdr_view = v.colour_view;
-  into.depth_view = v.depth_view;
-  into.motion_view = v.motion_view;
-  gr::encode_sky(*sky, pipelines, rec, encoder, into, v.frame);
+  const gr::FrameGroup* frame = tele_view_targets(tv, &into);
+  if (sky != nullptr && frame != nullptr)
+    gr::encode_sky(*sky, pipelines, rec, encoder, into, *frame);
 }
 
 }  // namespace shooters_edge::client

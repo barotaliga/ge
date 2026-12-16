@@ -23,19 +23,14 @@ namespace ui = ge::ui;
 
 constexpr int kScreenW = 320, kScreenH = 200;
 constexpr float kRowTop = 32;
-constexpr float kLabelEnd = 192, kCursorX = 200, kValueX = 220;
-constexpr size_t kLabelChars = 22, kValueChars = 12;
+constexpr float kLabelEnd = ClassicColumns{}.label_end;
+constexpr size_t kLabelChars = 22;
 constexpr size_t kSlotChars = 39;  // a save slot's comment line, the whole width from x 16
 
-// A row's columns: where its label ends, its cursor and its value stand, and the value's glyphs.
-// The host page's choices stand in Quake's own columns, so an episode's or a level's long name
-// fits (20 glyphs from x 160); every other row in the menu's.
-struct Columns {
-  float label_end = kLabelEnd, cursor_x = kCursorX, value_x = kValueX;
-  size_t value_chars = kValueChars;
-};
-Columns columns_of(const ui::Page& page, const ui::Item& it) {
-  if (page.id == "host" && it.kind == ui::ItemKind::choice) return {136, 144, 160, 20};
+// A row's columns: the game's own where it sets a row apart (`ClassicPages::columns`), else the
+// menu's.
+ClassicColumns columns_of(const ClassicPages* pages, const ui::Page& page, const ui::Item& it) {
+  if (pages != nullptr && pages->columns != nullptr) return pages->columns(page.id, it);
   return {};
 }
 
@@ -74,12 +69,14 @@ namespace {
 
 bool drawn(const ui::Item& it) { return !(it.kind == ui::ItemKind::back && it.disabled); }
 
-// Whether `page` is the quit box showing one of Quake's jokes (a label of several lines).
-bool shows_joke(const ui::Page& page) {
-  if (page.id != "quit") return false;
+// The game's box when `page` is the quit page asking a question of several lines (a label of
+// several lines), else null.
+const ClassicQuestion* question_of(const ClassicPages* pages, const ui::Page& page) {
+  if (pages == nullptr || pages->question == nullptr || page.id != "quit") return nullptr;
   for (const ui::Item& it : page.items)
-    if (it.kind == ui::ItemKind::label && it.text.find('\n') != std::string::npos) return true;
-  return false;
+    if (it.kind == ui::ItemKind::label && it.text.find('\n') != std::string::npos)
+      return pages->question;
+  return nullptr;
 }
 
 std::string lower(std::string_view s) {
@@ -167,17 +164,19 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
   const ui::Page& page = menu.top();
   l.items.assign(page.items.size(), {});
   l.bands.assign(page.items.size(), -1);
+  l.pages = art.pages;
   const bool quit = page.id == "quit" || page.id == "newgame";  // a question in its box
-  float row = quit ? 84 : kRowTop;
+  const ClassicQuestion* q = question_of(art.pages, page);
+  float row = q != nullptr ? q->y + 8 : quit ? 84 : kRowTop;
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
     if (!drawn(it)) continue;
     l.items[i] = {l.x + 16 * l.scale, l.y + row * l.scale, (kScreenW - 32) * l.scale, 8 * l.scale};
     row += 8;
-    // Quake's quit joke: its four lines in the box, the answers a line under it.
-    if (quit && it.kind == ui::ItemKind::label && it.text.find('\n') != std::string::npos) {
-      l.items[i].h = 32 * l.scale;
-      row += 24 + 16;
+    // The game's quit question of several lines: its lines in the box, the answers `gap` under.
+    if (q != nullptr && it.kind == ui::ItemKind::label && it.text.find('\n') != std::string::npos) {
+      l.items[i].h = 8 * static_cast<float>(q->lines) * l.scale;
+      row += 8 * static_cast<float>(q->lines - 1) + q->gap;
     }
   }
   if (!quit) scroll_rows(page, l, kRowTop * l.scale + l.y);
@@ -200,7 +199,7 @@ std::vector<std::string> classic_problems(const ui::Menu& menu, const ClassicLay
       out.push_back("page '" + page.id + "', row '" + it.id + "' is off the screen");
     if (layout.strip) continue;
     const bool slot = (page.id == "load" || page.id == "save") && it.kind != ui::ItemKind::back;
-    const Columns cols = columns_of(page, it);
+    const ClassicColumns cols = columns_of(layout.pages, page, it);
     const size_t cap = it.kind == ui::ItemKind::label ? 40
                        : slot                         ? kSlotChars
                                                       : label_chars(layout, cols.label_end);
@@ -275,8 +274,9 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
   const bool slots = page.id == "load" || page.id == "save";  // the save slots' wide lines
   const auto local_y = [&](const ui::Rect& r) { return (r.y - l.y) / l.scale; };
 
-  if (shows_joke(page)) {
-    pen.box(56, 76, 24, 4);  // the game's own box: 24 characters by four lines
+  const ClassicQuestion* question = question_of(art.pages, page);
+  if (question != nullptr) {
+    pen.box(question->x, question->y, question->columns, question->lines);  // the game's own box
   } else if (page.id == "quit" || page.id == "newgame") {
     pen.box(56, 68, 24, 5);
   }
@@ -304,11 +304,11 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
     const float y = local_y(r);
     const float alpha = it.disabled ? 0.3f : 1.0f;
     if (it.kind == ui::ItemKind::label) {
-      if (it.text.find('\n') != std::string::npos) {  // the quit joke's lines, gold, as written
-        float line_y = y;
+      if (question != nullptr && it.text.find('\n') != std::string::npos) {
+        float line_y = y;  // the question's lines, gold, as written
         for (size_t at = 0; at <= it.text.size();) {
           const size_t end = std::min(it.text.find('\n', at), it.text.size());
-          pen.text(it.text.substr(at, end - at), 64, line_y, true);
+          pen.text(it.text.substr(at, end - at), question->x + 8, line_y, true);
           line_y += 8;
           at = end + 1;
         }
@@ -327,7 +327,7 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
         pen.glyph(static_cast<uint8_t>(12 + (static_cast<int>(std::floor(t * 4)) & 1)), 8, y);
       continue;
     }
-    const Columns cols = columns_of(page, it);
+    const ClassicColumns cols = columns_of(art.pages, page, it);
     if (const size_t most = label_chars(l, cols.label_end); label.size() > most) label.resize(most);
     if (page.id == "quit" || page.id == "newgame") {
       // The answers centred in the box, the cursor before the focused one.

@@ -403,9 +403,9 @@ void make_frame_groups(gpu::Device& device, MaterialDraw& d) {
   const wgpu::TextureView white = d.over ? d.over_made.white : d.views[kWhitePicture];
   for (int v = 0; v < 2; ++v) {
     const bool reads = v == 0 && d.under_width != 0;
-    d.frame_groups[v] =
-        r::make_group(device, "material.frame", d.frame_layout,
-                      {d.frames[v], d.records, white, reads ? d.under_view : white});
+    d.frame_groups[v] = r::make_group(
+        device, "material.frame", d.frame_layout,
+        {d.frames[v], d.records, white, reads ? d.under_view : white, d.morph.frames});
   }
 }
 
@@ -533,12 +533,14 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   }
 
   using r::Slot;
-  d.frame_layout = r::make_layout(device, "material.frame",
-                                  {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture},
-                                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  d.frame_layout = r::make_layout(
+      device, "material.frame",
+      {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture, Slot::storage_read},
+      wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   d.pair_layout = r::make_layout(device, "material.pair",
                                  {Slot::texture, Slot::sampler, Slot::texture, Slot::sampler},
                                  wgpu::ShaderStage::Fragment);
+  send_morphs(device, scene.morphs, d.morph);
   make_frame_groups(device, d);
 
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::material, "material");
@@ -629,8 +631,13 @@ void encode_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& 
     }
     if (buffers != int(call.from)) {
       buffers = int(call.from);
-      pass.SetVertexBuffer(0, call.from == 1 ? d.own_vertices : d.vertices);
-      pass.SetIndexBuffer(call.from == 0 ? d.indices : d.own_indices, wgpu::IndexFormat::Uint32);
+      if (call.from == 3) {
+        pass.SetVertexBuffer(0, d.morph.vertices);
+        pass.SetIndexBuffer(d.morph.indices, wgpu::IndexFormat::Uint32);
+      } else {
+        pass.SetVertexBuffer(0, call.from == 1 ? d.own_vertices : d.vertices);
+        pass.SetIndexBuffer(call.from == 0 ? d.indices : d.own_indices, wgpu::IndexFormat::Uint32);
+      }
     }
     if (call.pipeline != bound) {
       pass.SetPipeline(pipelines.render(call.pipeline));

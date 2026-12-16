@@ -14,6 +14,7 @@
 #include "console/cvar.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/net/chat_queries.hpp"
 
 namespace shooters_edge::client {
 
@@ -435,41 +436,6 @@ bool chat_line_extras(ChatExtras& x, DemoState& s, const con::ChatLine& line, De
   return true;
 }
 
-namespace {
-
-// The query a chat line's words ask: 0 f_version or !version, 1 f_server, 2 f_fakeshaft, -1 none.
-// The word, then only digits and blanks.
-int query_of(std::string_view words) {
-  std::string plain;
-  for (const char ch : words) plain += static_cast<char>(static_cast<unsigned char>(ch) & 0x7f);
-  while (!plain.empty() && (plain.back() == '\n' || plain.back() == '\r')) plain.pop_back();
-  const auto only_after = [&plain](size_t from) {
-    for (size_t i = from; i < plain.size(); ++i)
-      if (plain[i] != ' ' && (plain[i] < '0' || plain[i] > '9')) return false;
-    return true;
-  };
-  for (const auto& [word, kind] :
-       {std::pair<const char*, int>{"f_version", 0}, std::pair<const char*, int>{"!version", 0},
-        std::pair<const char*, int>{"f_server", 1},
-        std::pair<const char*, int>{"f_fakeshaft", 2}}) {
-    const std::string_view w = word;
-    if (plain.starts_with(w) && only_after(w.size())) return kind;
-  }
-  return -1;
-}
-
-// Any of the replies' words in a chat line: such a line fires no trigger.
-bool asks_or_answers(std::string_view words) {
-  static constexpr const char* kWords[] = {"f_version", "f_skins",   "f_fakeshaft",
-                                           "f_server",  "f_scripts", "f_cmdline",
-                                           "f_system",  "f_speed",   "f_modified"};
-  for (const char* w : kWords)
-    if (words.find(w) != std::string_view::npos) return true;
-  return false;
-}
-
-}  // namespace
-
 void chat_line_teamplay(ChatExtras& x, DemoState& s, const con::ChatLine& line, DemoPrint& p,
                         double now_s, bool triggers_on, std::string_view version) {
   const bool chat = p.level == kChatLevel;
@@ -516,7 +482,7 @@ void chat_line_teamplay(ChatExtras& x, DemoState& s, const con::ChatLine& line, 
     }
   }
   const std::string words = p.text.substr(std::min(words_at, p.text.size()));
-  const bool asking = chat && asks_or_answers(words);
+  const bool asking = chat && shooters_edge::net::chat_asks_or_answers(words);
   const bool watching = s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
                         s.spectator[static_cast<size_t>(s.player)];
   const bool spoken = line.kind == con::ChatKind::everyone || line.kind == con::ChatKind::spectator;
@@ -536,18 +502,20 @@ void chat_line_teamplay(ChatExtras& x, DemoState& s, const con::ChatLine& line, 
   }
   if (!q2 && chat && x.queries && x.con != nullptr && spoken && line.place != s.player &&
       !watching) {
-    const int q = query_of(words);
-    if (q >= 0 && now_s - x.answered_at[static_cast<size_t>(q)] >= 20) {
-      x.answered_at[static_cast<size_t>(q)] = now_s;
-      const std::string server = x.con->expand_text("$cl_server");
+    namespace sn = shooters_edge::net;
+    const sn::ChatQuery q = sn::chat_query(words);
+    const auto qi = static_cast<size_t>(q);
+    if (q != sn::ChatQuery::none && now_s - x.answered_at[qi] >= sn::kQueryAnswerEvery_s) {
+      x.answered_at[qi] = now_s;
+      std::string server = x.con->expand_text("$cl_server");
+      if (server == "$cl_server") server.clear();
       const ge::console::Cvar* shaft = x.con->cvars().find("cl_fakeshaft");
-      if (q == 0)
-        x.con->append("say \"" + std::string(version) + "\"");
-      else if (q == 2 && shaft != nullptr)  // the beam's smoothing, as the setting has it
-        x.con->append("say \"" + ge::classic::fakeshaft_words(std::atof(shaft->value.c_str())) +
-                      "\"");
-      else if (q == 1 && server != "$cl_server" && !server.empty())
-        x.con->append("say \"f_server response: " + server + "\"");
+      std::string answer;
+      if (q == sn::ChatQuery::version)
+        answer = "say \"" + std::string(version) + "\"";
+      else if (q != sn::ChatQuery::fakeshaft || shaft != nullptr)  // the beam's, as it is set
+        answer = sn::chat_query_answer(q, server, shaft ? std::atof(shaft->value.c_str()) : 1);
+      if (!answer.empty()) x.con->append(answer);
     }
   }
   if (triggers_on && x.con != nullptr && !asking) {

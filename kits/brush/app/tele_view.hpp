@@ -63,4 +63,14 @@ PortalView tele_through(const TeleDoor& door, const SceneEye& eye);
 bool tele_door(std::span<const Portal> panels, std::span<const TeleWay> ways, const SceneEye& eye,
                float reach, float fov_cos, const Map* sight, TeleDoor* out);
 
+// THE NEAR PLANE ON THE ARRIVAL'S PLANE: the view's matrix (`portal_frame`'s, camera-relative,
+// reversed depth) with its depth row turned so whatever lies behind `plane` (engine metres, kept
+// where >= 0) falls before the near plane and is clipped for every pass drawn with it, the models
+// too, which read no plane of their own. `eye_m` is the view's eye; `inverse` is made again.
+// kTeleObliqueSlope: how fast the depth falls with the distance past the plane (a point farther
+// past it than 1/kTeleObliqueSlope times its depth falls behind the far side).
+inline constexpr double kTeleObliqueSlope = 0.25;
+void tele_oblique(const float plane[4], const float eye_m[3], float view_proj[16],
+                  float inverse[16]);
+
 }  // namespace ge::brush::app
