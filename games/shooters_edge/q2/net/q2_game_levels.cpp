@@ -85,12 +85,14 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (!said.empty()) g->said.push_back(said.substr(0, said.size() - 1));
   g->root = c.root;
   g->folder = mod.empty() ? base : mod;
-  // The window's own server plays from the window's files and first map, its player on slot 0.
+  // The window's own server plays from the window's files and first map, its player on slot 0;
+  // a host with no files (a lab's map made in memory) plays its one map with none of a folder's.
   g->host = static_cast<cl::ListenHost*>(c.host);
-  if (g->host != nullptr && g->host->files != nullptr)
-    g->files = *g->host->files;
-  else if (!cl::open_game_dir(c.root, g->folder, g->files, error, *q2))
+  if (g->host != nullptr) {
+    if (g->host->files != nullptr) g->files = *g->host->files;
+  } else if (!cl::open_game_dir(c.root, g->folder, g->files, error, *q2)) {
     return nullptr;
+  }
   {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> cfg = cl::find_file(g->files, "default.cfg", store);

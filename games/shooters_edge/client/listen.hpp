@@ -411,9 +411,13 @@ struct Listen {
   // The easy jump (shooter/speedjump_assist.hpp): the aid strafing for him while his slot asks
   // (`cl_speedjump 1`), at the server's pm_speedjump; `speedjump_view` of its swing is drawn.
   sh::SpeedJumpAid jump_aid;
-  float speedjump_view = 0.5f;      // cl_speedjump_view
-  bool forced = false;              // the server turned the view in the last frame
-  bool load_menu_asked = false;     // the rules asked his client for the load menu (a death)
+  float speedjump_view = 0.5f;   // cl_speedjump_view
+  bool forced = false;           // the server turned the view in the last frame
+  bool load_menu_asked = false;  // the rules asked his client for the load menu (a death)
+  // The events already taken from the server's sink (its `events_total` after them) and which
+  // sink: a server that keeps its events across frames hands each one over once.
+  int64_t events_taken = 0;
+  const void* events_sink = nullptr;
   uint8_t taps = 0;                 // buttons down in wall frames that ran no server frame
   int impulse = 0;                  // waiting for a frame
   std::string pending_map;          // the mod or the console asked for this map
