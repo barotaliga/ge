@@ -428,8 +428,11 @@ struct StageRecord {
   // a map unit. `warp_from` the point its sweep is measured from (map units: the figure's foot).
   float warp[16] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   float warp_from[4] = {};
+  // A figure's burns (render/morph.hpp's MorphBurn: charred, embers, etched, seed), patches of
+  // its skin by the warp's noise in its own frame; all 0: none.
+  float burn[4] = {};
 };
-static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80);
+static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80 + 16);
 
 // ── A stage over a frame that keeps light ──
 
