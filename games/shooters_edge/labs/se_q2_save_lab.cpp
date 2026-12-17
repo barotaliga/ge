@@ -42,6 +42,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
@@ -105,11 +106,14 @@ const ge::progs::Progs& progs() {
 }
 
 cl::ListenOptions options(const cl::SearchPath& files) {
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0", "coop 0"};
   opt.files = &files;
   return opt;
 }
+
+// Where the player stands: the world his rules show (Quake II's own server's row 1).
+sh::Vec3f player_at(const cl::Listen& l) { return sv::q2_of(*l.rules)->world.entities[1].origin; }
 
 // The walk's move at frame `f`: toward the nearest item still lying, a quarter turn left for a
 // second when a wall stopped him.
@@ -118,7 +122,7 @@ struct Walker {
   sh::Vec3f last{};
   int turned = 0;  // frames left walking the turned way
   sh::MoveCmd step(cl::Listen& l, int f) {
-    const sh::Vec3f me = l.server->sv.edicts[1].origin;
+    const sh::Vec3f me = player_at(l);
     if (f % 24 == 23) {
       const float dx = me.x - last.x, dy = me.y - last.y;
       if (dx * dx + dy * dy < 24 * 24) {
@@ -218,7 +222,7 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
   // The walk, saved half way and played on: the frames' digests and moves kept.
   Walker w;
   w.yaw = l.view.y;
-  w.last = l.server->sv.edicts[1].origin;
+  w.last = player_at(l);
   std::vector<uint8_t> file;
   std::vector<sh::MoveCmd> after;
   std::vector<uint64_t> digests;
@@ -229,7 +233,7 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
       after.back().angles.y = l.view.y;
     }
     cl::listen_frame(l, cmd);
-    if (f % 8 == 0) out.walk.push_back(l.server->sv.edicts[1].origin);
+    if (f % 8 == 0) out.walk.push_back(player_at(l));
     if (!file.empty()) digests.push_back(sv::q2_digest(*sv::q2_of(*l.rules)));
 
     if (f == frames / 2) {

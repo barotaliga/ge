@@ -30,7 +30,8 @@ void run_command(Q2Server& s, int slot, const sh::MoveCmd& c) {
                            : ge::classic::Q2Type::dead;
   pm.s.gravity = static_cast<int16_t>(float(s.cvars.find("sv_gravity")->integer()) * p.gravity);
   pm.cmd = ge::classic::q2_command(c);  // the jump button the up move (q2_move.hpp)
-  if (s.opt.clients_take_view && p.forced && pm.cmd.angles[0] == p.forced_angles[0] &&
+  const bool takes_view = s.opt.clients_take_view || ((s.opt.view_takers >> slot) & 1u) != 0;
+  if (takes_view && p.forced && pm.cmd.angles[0] == p.forced_angles[0] &&
       pm.cmd.angles[1] == p.forced_angles[1] && pm.cmd.angles[2] == p.forced_angles[2]) {
     for (int16_t& d : pm.s.delta_angles) d = 0;  // the client took the turn as its own
     p.forced = false;
