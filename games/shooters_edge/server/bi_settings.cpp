@@ -170,6 +170,19 @@ void bi_logfrag(pg::Vm& vm) {
   }
 }
 
+// The server's settings a classic server keeps in its server info (and so a mod reads off the
+// world): the slot count and the match's rules, as the console has them.
+static std::string serverinfo_setting(const QcServer& s, const char* key) {
+  if (std::strcmp(key, "maxclients") == 0) return std::to_string(s.sv.set.maxclients);
+  for (const char* name : {"maxspectators", "deathmatch", "teamplay", "timelimit", "fraglimit",
+                           "samelevel", "maxfps", "watervis"}) {
+    if (std::strcmp(key, name) != 0) continue;
+    const ge::console::Cvar* c = s.cvars.find(name);
+    return c != nullptr ? c->value : std::string();
+  }
+  return {};
+}
+
 void bi_infokey(pg::Vm& vm) {
   QcServer& s = server_of(vm);
   const int e = pg::entity_number(vm, pg::arg_int(vm, 0));
@@ -179,6 +192,7 @@ void bi_infokey(pg::Vm& vm) {
   if (e == 0) {
     value = info_value(s.serverinfo, key);
     if (value.empty()) value = info_value(s.localinfo, key);
+    if (value.empty()) value = serverinfo_setting(s, key);
   } else if (const int slot = client_slot_of(s, e); slot >= 0) {
     const ClientInfo& c = s.clients[slot];
     if (std::strcmp(key, "ip") == 0 || std::strcmp(key, "realip") == 0)

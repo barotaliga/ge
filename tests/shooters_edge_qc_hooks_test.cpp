@@ -281,6 +281,10 @@ TEST(info_changes_call_their_hooks_only_when_the_value_moves) {
   sv::server_command(*h.fx.s, "localinfo motd hi");
   sv::set_local_info(*h.fx.s, "motd", "bye");
   CHECK(h.since(m) == (Lines{"localinfoChanged motd  hi", "localinfoChanged motd hi bye"}));
+  m = h.mark();  // read back: one key's value, then every key
+  CHECK(sv::server_command(*h.fx.s, "localinfo motd"));
+  CHECK(sv::server_command(*h.fx.s, "localinfo"));
+  CHECK(h.since(m) == (Lines{"bye", "Local info settings:", "motd bye"}));
 }
 
 TEST(the_console_offers_unknown_lines_to_consolecmd) {

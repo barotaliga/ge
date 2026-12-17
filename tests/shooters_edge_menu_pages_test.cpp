@@ -205,6 +205,7 @@ TEST(select_game_opens_a_kept_install_and_asks_for_a_folder_otherwise) {
   // The names are pictures, never words: each game's decodes, an unknown id's is empty.
   CHECK(!sm::game_name_picture("q1").rgba.empty());
   CHECK(!sm::game_name_picture("q2").rgba.empty());
+  CHECK(!sm::game_name_picture("q3").rgba.empty());
   CHECK(sm::game_name_picture("other").rgba.empty());
   // The cursor starts on the game playing; ENTER on it goes back to the root.
   MenuInput accept;
