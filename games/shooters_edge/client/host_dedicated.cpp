@@ -22,8 +22,6 @@ namespace shooters_edge::client {
 
 namespace gs = ge::server;
 
-bool bots_by_sebot(const DedicatedHost& host) { return host.sebot_bots && host.game_id != "q3"; }
-
 gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
                            const std::vector<std::pair<std::string, std::string>>& settings) {
   gs::SpawnAsk ask;
@@ -36,14 +34,14 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
   if (!host.base_game.empty()) ask.extra = {"+set", "fs_basegame", std::string(host.base_game)};
   if (!host.mod.empty()) ask.extra.push_back("--mod=" + host.mod);
   for (const auto& [name, value] : settings) {
-    // The server's name, password and bots go on its command line, the password never into the
-    // cfg file left on the disk; every other rule is a cfg line.
+    // The server's name and password go on its command line, the password never into the cfg
+    // file left on the disk; the bots are the window's (`sebot`); every other rule is a cfg line.
     if (name == "sv_hostname") {
       ask.name = value;
     } else if (name == "sv_password") {
       ask.password = value;
-    } else if (name == "sv_bots") {
-      if (!bots_by_sebot(host)) ask.bots = std::atoi(value.c_str());
+    } else if (name == "cl_bots") {
+      continue;  // the window's `sebot` children join it (host_match), not the server's seats
     } else {
       // `set`, not the bare name: a rule may be the game's own, made only once its rules load,
       // after the cfg has run.
@@ -293,9 +291,9 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     return;
   }
   window_started().push_back({host.state, h});
-  if (bots_by_sebot(at))
+  if (at.sebot_bots)
     for (const auto& [name, value] : rules)
-      if (name == "sv_bots" && std::atoi(value.c_str()) > 0)
+      if (name == "cl_bots" && std::atoi(value.c_str()) > 0)
         at.sebot_bots("127.0.0.1:" + std::to_string(at.port), std::atoi(value.c_str()));
   c.print("Started your server on port " + std::to_string(at.port) +
           ". It stops when you quit or switch games; friends join this machine on that port.");

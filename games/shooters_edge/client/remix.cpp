@@ -130,7 +130,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "match's bodies and weapons and picking up its items, from the next map.",
               .kind = ge::console::CvarKind::text,
               .values = "\"\": the played game's own bots (the default); q3: Quake III Arena's",
-              .related = "cr_items cr_physics sv_bots"},
+              .related = "cr_items cr_physics cl_bots"},
              &out->bots);
   cvars.bind({.name = "cr_over_mods",
               .fallback = "0",

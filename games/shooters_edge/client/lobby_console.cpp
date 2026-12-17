@@ -3,7 +3,7 @@
 // mission pack plays on.
 //
 // ge:summary The lobby's console commands and settings: ready, break, team, start, addbot
-// ge:keywords lobby console add_lobby_commands lobby_keys sv_lobby sv_countdown sv_minplayers
+// ge:keywords cl_bots lobby console add_lobby_commands lobby_keys sv_lobby sv_countdown sv_minplayers
 // ge:keywords warmup sv_port sv_maxclients listen-server hosting sv_login sv_accountmaster
 // ge:keywords sv_packrules mission-pack-rules
 // ge:skill shooter console
@@ -28,12 +28,19 @@ void add_lobby_commands(ge::console::Console& con, Listen& l, const LobbyElsewhe
                                              .login = l.opt.login,
                                              .hostname = l.opt.hostname,
                                              .password = l.opt.password,
-                                             .bots = l.opt.bots,
                                              .open_port = l.opt.open_port,
                                              .gateway = l.opt.gateway,
                                              .masters = l.opt.masters,
                                              .rendezvous = l.opt.rendezvous,
                                              .visibility = l.opt.visibility});
+  // The window's own: the bots a match it hosts starts beside the player, each a `sebot` child
+  // (client/bot_children.hpp), whether the window hosts the match or starts a server for it.
+  con.cvars().bind({.name = "cl_bots",
+                    .fallback = "0",
+                    .help = "The bots that join a match you host when it opens (0..31), each one "
+                            "a sebot beside the game; takes effect with the next map.",
+                    .kind = ge::console::CvarKind::integer},
+                   &l.opt.bots);
   con.cvars().bind({.name = "sv_packrules",
                     .fallback = "0",
                     .help = shooters_edge::server::kPackRulesHelp,
@@ -62,8 +69,8 @@ void lobby_keys(Listen& l, const LobbyKeys& k, const LobbyElsewhere& elsewhere) 
   if (k.f4) word("togglewarmup");
   if (!l.room || !on_lobby_screen(l))
     return;  // the rest are the lobby's screen's: on the map they are the game's keys
-  if (k.f5) listen_lobby(l, "addbot");
-  if (k.f6) listen_lobby(l, "removebot");
+  if (k.f5) word("addbot");  // a sebot beside the game where it plays one; else a companion
+  if (k.f6) word("removebot");
   if (k.enter) listen_lobby(l, "start");
 }
 

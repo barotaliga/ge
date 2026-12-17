@@ -23,13 +23,14 @@
 // or named for a map whose rules take no mods yet (Quake II's) or for a coop campaign, stops the
 // server with the reason.
 //
-// BOTS AND THE LOBBY: `sv_bots` seats the listen server's fighters (client/lobby_room.hpp) in the
-// slots after 0, each a local seat of the endpoint every client sees as a player. `sv_lobby 1`
-// runs the engine's lobby (engine/server/match.hpp): every map warms up with the limits held, a
-// client's `ready`, `break`, `team`, `start` and `lobby` (and the leader's `addbot`, `removebot`)
-// are taken before the mod, a seat's team goes into its user info and the mod's `.team`, the
-// countdown run out restarts the map into the match, and the match's next map warms up again.
-// Bots alone never count down. Without `sv_lobby` the bots play every map as a match.
+// BOTS AND THE LOBBY: the server's bot seats (`ServerConfig::bots`) seat the fighters
+// (client/lobby_room.hpp) in the slots after 0, each a local seat of the endpoint every client sees
+// as a player. `sv_lobby 1` runs the engine's lobby (engine/server/match.hpp): every map warms up
+// with the limits held, a client's `ready`, `break`, `team`, `start` and `lobby` (and the leader's
+// `addbot`, `removebot`) are taken before the mod, a seat's team goes into its user info and the
+// mod's `.team`, the countdown run out restarts the map into the match, and the match's next map
+// warms up again. Bots alone never count down. Without `sv_lobby` the bots play every map as a
+// match.
 //
 // COOP (`sv_coop 1`, a dedicated server only): the game folder's campaign in coop in place of a
 // match, with `sv_coop_bots` companions, listed as coop (qw_coop_game.hpp).
@@ -46,7 +47,7 @@
 // ge:summary Shooter's Edge's playable dedicated server: the mod on the QuakeWorld protocol
 // ge:keywords dedicated-server qw-server servergame serve net_frame baseline-mod deathmatch
 // ge:keywords qw_game playable-server game-rules fraglimit timelimit map-change maprotation
-// ge:keywords sv_bots sv_lobby bots lobby warmup addbot removebot listen-server listen_options
+// ge:keywords sv_lobby bots lobby warmup addbot removebot listen-server listen_options
 // ge:keywords sv_coop dedicated-coop mod-package cpp-mod
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_game_test.cpp
