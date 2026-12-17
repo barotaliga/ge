@@ -47,14 +47,7 @@ struct Args {
   double from = 0, to = -1;  // -demovideo's clip on the demo's timeline, s (to < 0: the end)
   int highlight = 0;         // -demovideo's clip: the tracked player's Nth highlight
   bool autotrack = false;    // -demovideo of a multiview recording: follow the hottest player
-  // The bot client (`--bots=N --server=host:port`): a team of bots joins the server and the window
-  // shows the team's world (bot/squad/team_view.hpp), the console driving the bots.
-  int bots = 0;
-  std::string server = "127.0.0.1:27500", team = "bots", skills, bots_out, bots_view;
-  std::string bot_features;  // `--bot-features=-dodge,+rj`: every bot's (shooterbots/features.hpp)
-  int colour = 4;
-  bool bots_paths = true;  // `--bots-paths=0`: the bots' overview draws no paths
-  int gif_width = 480;     // -demovideo to a .gif: its width in pixels
+  int gif_width = 480;       // -demovideo to a .gif: its width in pixels
   std::string codec = "auto";
   std::string playdemo;  // a demo to play at its own pace ("": none)
   std::string tv;        // a live broadcast to watch, its TV node's host:port ("": none)
@@ -109,15 +102,6 @@ inline constexpr Flag kFlags[] = {
     {"--highlight=", "N", "Make the video of the tracked player's Nth highlight (-demovideo)."},
     {"--gif-width=", "N", "A GIF's width in pixels (-demovideo)."},
     {"--codec=", "<codec>", "The video's codec (-demovideo)."},
-    {"--bots=", "N", "Join a server with a team of N bots and watch their game."},
-    {"--server=", "<host:port>", "The server the bots join (--bots)."},
-    {"--team=", "<name>", "The bots' team (--bots)."},
-    {"--colour=", "N", "The bots' colour (--bots).", "--color="},
-    {"--skills=", "<list>", "Each bot's skill (--bots)."},
-    {"--bot-features=", "<list>", "Every bot's features turned on or off: -dodge,+rj (--bots)."},
-    {"--bots-paths=", "0|1", "Whether the bots' overview draws their paths (--bots)."},
-    {"--bots-out=", "<file>", "Where the bots' game is written (--bots)."},
-    {"--bots-view=", "<file>", "Where the bots' overview is written (--bots)."},
 };
 // Whether `word` is one of kFlags.
 bool known_flag(std::string_view word);

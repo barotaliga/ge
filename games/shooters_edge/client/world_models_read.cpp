@@ -673,6 +673,10 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     for (gr::MorphModel& mm : morphs) models::plain_fullbrights(mm.skin);
   m.glow_disc = uint32_t(frames.size());  // gl_flashblend's disc, whatever the map holds
   frames.push_back(gr::glow_disc_frame(kGlowDiscPx));
+  if (!map.flares.empty()) {  // the map's own flares (46's), drawn under r_flares
+    m.map_flare = uint32_t(frames.size());
+    frames.push_back(gr::flare_frame(kFlarePx));
+  }
   m.ramps = models::palette_ramps(palette);
   if (!map.models.empty()) m.probe = models::make_probe(map);
   if (!m.skin_files.empty()) {

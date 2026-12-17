@@ -56,12 +56,6 @@
       "why": "translation: ours is the older side (2026-11-12; tests/shooters_edge_qw_record_server_test.cpp TEST, 2026-11-15): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "games/fall_line/app/play_render.cpp",
-      "name": "at",
-      "level": "fail",
-      "why": "struct: ours is the older side (2026-10-23; games/shooters_edge/client/bot_view.cpp at, 2026-11-10): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
-    },
-    {
       "file": "engine/lab/labs/climate_lab.cpp",
       "name": "temp_colour",
       "level": "fail",

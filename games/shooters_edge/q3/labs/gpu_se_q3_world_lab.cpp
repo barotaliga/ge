@@ -1114,10 +1114,11 @@ void run(gl::Lab& lab) {
     // The game's own rockets, blasts, hits, blood, cases, muzzle and teleport flashes: this lab
     // runs no shared effects loop to draw the enhanced ones (r_trails, r_explosions, r_hits,
     // r_blood, r_shells, r_muzzleflash_smoke, r_warps, r_decals' glowing melts, r_respawns'
-    // holograms, r_beams' bolt, r_bubbles' bubbles) in their place, whatever the console above set.
+    // holograms, r_beams' bolt, r_bubbles' bubbles) in their place, whatever the console above set;
+    // nor the maps' own flares (r_flares), which go with the look asked for, not the world's.
     picture.ce.trails = picture.ce.explosions = picture.ce.hits = picture.ce.blood =
         picture.ce.shells = picture.ce.muzzles = picture.ce.warps = picture.ce.decals =
-            picture.ce.respawns = picture.ce.beams = picture.ce.bubbles = false;
+            picture.ce.respawns = picture.ce.beams = picture.ce.bubbles = picture.ce.flares = false;
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;

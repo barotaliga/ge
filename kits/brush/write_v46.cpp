@@ -178,6 +178,22 @@ bool write_v46(const Fixture& fx, const Compiled& c, Out* out, std::string* err)
     face(faces, int32_t(names.size() - 1), 2, vertex_count, kCols * kRows, 0, 0, int32_t(page), at,
          size, down, kCols, kRows);
   }
+  // The flares: a billboard each, no vertices, its place in the lightmap's origin and its colour
+  // in the first axis (the first shader's).
+  for (const Flare& fl : fx.flares) {
+    faces.i32(0);
+    faces.i32(-1);
+    faces.i32(4);
+    for (int k = 0; k < 4; ++k) faces.i32(0);
+    faces.i32(-1);
+    for (int k = 0; k < 4; ++k) faces.i32(0);
+    for (const float x : fl.origin) faces.f32(x);
+    for (const float x : fl.colour) faces.f32(x);
+    for (int k = 0; k < 3; ++k) faces.f32(0);
+    for (const float x : fl.normal) faces.f32(x);
+    faces.i32(0);
+    faces.i32(0);
+  }
   for (const auto& p : pages) lightmaps.bytes(p);
 
   for (const CNode& n : c.nodes) {
