@@ -78,9 +78,9 @@ constexpr GameReach kReach[] = {
      "q2: not checked yet; q3: its skies are its own materials, with their own cloud layers"},
     {"r_wind", "WWUW",
      "q2: not checked yet; q3: its fires under an open sky sway, as Quake's (indoors sheltered)"},
-    {"r_reflections", "WWUP",
-     "q2: not checked yet; q3: traced on its polished floors (r_raytrace 2), no gloss for the "
-     "probe at r_raytrace 0 on q3dm1 (M107e)"},
+    {"r_reflections", "WWUW",
+     "q2: not checked yet; q3: traced on its polished floors (r_raytrace 2); at r_raytrace 0 the "
+     "probe's gloss is as faint as Quake's, its metal floors as rough in the cache"},
     {"r_bloom", "WWUW", "q2: not checked yet"},
     {"r_models_upscale", "WWUW",
      "q2: not checked yet; q3: its figures', weapons' and items' pictures from the cache's skins"},
