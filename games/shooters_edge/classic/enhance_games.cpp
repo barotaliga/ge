@@ -84,8 +84,9 @@ constexpr GameReach kReach[] = {
     {"r_bloom", "WWUW", "q2: not checked yet"},
     {"r_models_upscale", "WWUW",
      "q2: not checked yet; q3: its figures', weapons' and items' pictures from the cache's skins"},
-    {"r_models_smooth", "WWUP",
-     "q2: not checked yet; q3: read, md3s not smoothed as Quake's (M107f)"},
+    {"r_models_smooth", "WWUN",
+     "q2: not checked yet; q3: its models' pictures are always filtered and their frames drawn "
+     "between, as the game drew them"},
     {"r_viewmodel_light", "WWUW", "q2: not checked yet"},
     {"s_upscale", "WWUW", "q2: not checked yet; q3: its steps and borrowed voices by their files"},
     {"s_acoustics", "WWUW", "q2: not checked yet"},
