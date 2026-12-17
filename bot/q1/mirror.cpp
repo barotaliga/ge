@@ -133,6 +133,7 @@ bool mirror_start(ClientMirror& m, const std::vector<sh::BrushModel>& models, co
     return false;
   }
   m.map_models = models;
+  m.figure_slot.clear();  // a new map's entities are numbered anew
   m.s.models = c.models;
   m.s.sounds = c.sounds;
   m.s.map_name = c.level;
@@ -270,6 +271,9 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
       }
       if (!sv.edicts[static_cast<size_t>(slot) + 1].free) continue;
       const bool dead = e.frame >= kFigureDeathFirst && e.frame <= kFigureDeathLast;
+      if (static_cast<size_t>(e.number) >= m.figure_slot.size())
+        m.figure_slot.resize(static_cast<size_t>(e.number) + 1, -1);
+      m.figure_slot[static_cast<size_t>(e.number)] = slot;
       // The entity itself leaves the walk: the figure stands in the slot's own entity.
       sv.edicts[static_cast<size_t>(e.number)].free = true;
       sv.edicts[static_cast<size_t>(e.number)].modelindex = 0;
@@ -342,6 +346,10 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
     if (sv.sound_count >= sh::kMaxSounds) break;
     sh::SoundEvent& se = sv.sounds[sv.sound_count++];
     se.ent = h.ent;
+    // A figure's own entity: the sound is its slot's player's.
+    if (h.ent > 0 && static_cast<size_t>(h.ent) < m.figure_slot.size() &&
+        m.figure_slot[static_cast<size_t>(h.ent)] >= 0)
+      se.ent = m.figure_slot[static_cast<size_t>(h.ent)] + 1;
     se.channel = h.channel;
     se.sample = h.sound >= 0 && static_cast<size_t>(h.sound) < m.sound_names.size()
                     ? m.sound_names[static_cast<size_t>(h.sound)].c_str()
