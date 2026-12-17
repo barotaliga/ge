@@ -63,7 +63,7 @@ struct Session {
   cn::ClientRecorder voiced, plain;  // client 0's (voice format) and client 1's (plain)
   cn::MultiviewRecorder mvd;
   int64_t now = 0;
-  bool packed = false;  // every recorder packs as it goes
+  bool packed = false;    // every recorder packs as it goes
   bool teamplay = false;  // a team game: the server's recording keeps the team's lines
 
   bool run() {

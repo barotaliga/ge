@@ -2,7 +2,7 @@
 title: A video export's corner words are not HUD elements, so a layout's `under` misses them
 date: 2026-12-17
 scope: games/shooters_edge/client/demo_video.cpp
-concepts: [frag-feed, notify, under, caption, demovideo, overlap, feed_below]
+concepts: [frag-feed, notify, under, caption, demovideo, overlap, feed-below]
 ---
 
 In the window the prints are the HUD's `notify` element, so an element kept `under` it clears every

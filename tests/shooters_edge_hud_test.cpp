@@ -269,7 +269,7 @@ TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {
   const auto placed = draw(hud, 1280, 720);
   const gh::Element& e = hud.layout[static_cast<size_t>(hud.layout.find("fragfeed"))];
   CHECK(e.shown && e.drawn.x < 200 && e.drawn.y < 300);  // top left
-  CHECK(e.under == hud.layout.find("notify"));            // kept under all the notify lines
+  CHECK(e.under == hud.layout.find("notify"));           // kept under all the notify lines
   {  // kept under a recording's corner words for one draw, the player's place put back after
     const gh::Frame f = hud.layout.frame(1280, 720, se::hud_style());
     const gh::ElementPlace kept = se::feed_below(hud, f, 400);

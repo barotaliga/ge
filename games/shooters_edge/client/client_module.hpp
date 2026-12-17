@@ -36,7 +36,7 @@
 namespace ge::shooter {
 class ObituaryBook;
 struct TeamInfo;
-}
+}  // namespace ge::shooter
 
 namespace ge::brush {
 struct Map;
