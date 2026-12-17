@@ -10,6 +10,8 @@
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/q1/client/q1_demo.hpp"
 
+#include "shooters_edge/q1/client/q1_items_back.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -375,7 +377,9 @@ int q1_demo_begin(std::vector<uint8_t>& bytes, Demo& out, std::string& error) {
   return 1;
 }
 
-DemoRead q1_demo_next(Demo& d, std::string& error) {
+namespace {
+
+DemoRead next_of_format(Demo& d, std::string& error) {
   if (d.state.format == DemoFormat::client) return next_client(d, error);
   if (d.state.format == DemoFormat::multiview) {
     const DemoRead r = next_multiview(d, error);
@@ -385,6 +389,15 @@ DemoRead q1_demo_next(Demo& d, std::string& error) {
   // A single-player entity is seen only in the frames whose message updates it.
   for (DemoEntity& e : d.state.entities) e.present = false;
   return next_single(d, error);
+}
+
+}  // namespace
+
+DemoRead q1_demo_next(Demo& d, std::string& error) {
+  const DemoRead r = next_of_format(d, error);
+  // The items taken clocked back for r_respawns, where the stream tells none of its own.
+  if (r == DemoRead::frame) q1_clock_items_back(d.state);
+  return r;
 }
 
 std::unique_ptr<ConvertStream> client_to_single_stream() {
