@@ -15,6 +15,22 @@ read for this note; where the manual leaves a choice open, this note makes it an
   do not nest. Identifiers are a letter or `_`, then letters, digits and `_`; they are case
   sensitive.
 
+- **Directives** (M100, the extended dialect larger mods are written in): a line whose first
+  non-blank character is `#` is a directive. `#include "file"` (or `<file>`) reads that file in
+  place, relative to the including file's folder (32 deep at most); `#define NAME` and
+  `#undef NAME` mark a name (no value, no macro expansion); `#ifdef`, `#ifndef`, `#else` and
+  `#endif` keep or drop the lines between (nested; dropped lines still honour comments, so a
+  `#` line inside a `/* */` comment is not a directive); `#pragma` is ignored; `#error text`
+  stops the build. `#if` and `#elif` (expressions) are refused with an error that says so. A
+  conditional left open at the end of a file is an error. Names are defined from outside with
+  `progs build --define=NAME,...` (`QcOptions::defines`); none is predefined.
+- **String escapes**: `\n`, `\t`, `\r`, `\a`, `\v`, `\f`, `\"`, `\'`, `\\` as in C; the
+  charset's pictures `\[` `\]` (16, 17), `\.` (28), `\<` `\-` `\>` (29..31), `\(` `\=` `\)`
+  (128..130); `\xH` or `\xHH` a byte;
+  `\0`..`\9` the gold digits (bytes 18..27); `\{N}` a decimal byte and `\{xHH}` a hex byte;
+  `\s` and `\b` toggle the high bit (the bronze/red text) for the characters after them in the
+  string. Any other escape is an error.
+
 ## Types
 
 | Type | Words | Value |
@@ -53,6 +69,11 @@ void() wait_frame = [$stand1, wait_next] { ... };  // a frame function (below)
   once.
 - **Constants**: a global declared with an initialiser is a constant: assigning to it is an
   error. `float`, `vector`, `string`, function and entity-less constants only.
+- **`var`**: written first in a declaration, it makes a plain global even of a function type
+  (`var void() hook;` is a variable holding a function, not a prototype); `var float x = 3;` is
+  initialised but stays assignable and saved. **Ours** (the extended dialect).
+- **Parameter names are optional in a type without a body** (`float(float, vector) f;`); a
+  function with a body names every parameter.
 - **Vector members**: declaring a vector `v` (a global, a local or a field) also declares
   `v_x`, `v_y`, `v_z` as floats at its three words (fields `.float v_x` at the field's three
   offsets).
