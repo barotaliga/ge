@@ -159,6 +159,7 @@ struct WorldDraw {
   // and slime), read on the first frame that draws them.
   gr::Fog area_fog;
   bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
+  int area_fog_liquids = 0;  // the lava and slime switches the volumes were read with (bits 1, 2)
   std::vector<gr::FogVolume> area_fogs;
   gr::Mirror mirror;
   // The room round the eye the reflections fall back to off the screen (r_reflections_probe):

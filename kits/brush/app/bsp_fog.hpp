@@ -53,16 +53,19 @@ namespace ge::brush::app {
 
 struct FogRows {
   bool placed = true;  // the map's `fog_volume` entities
-  // The haze over a pool of lava: its height (m), its extinction at the melt (1/m) thinning by
-  // `falloff` (1/m) upward, its own light (cd/m2 a metre of extinction) and its flicker.
+  // The haze over a pool of lava: its height (m; no more than the room over the pool), its
+  // extinction at the melt (1/m) thinning by `falloff` (1/m) upward, its own light (cd/m2 a metre
+  // of extinction) and its flicker.
   bool lava = true;
   double lava_height = 1.6, lava_density = 0.25, lava_falloff = 1.5;
-  double lava_glow[3] = {25000, 7000, 1000};
+  // As bright as the melt seen through it, no brighter: looked at along a long pool, a haze 25
+  // times this whited the whole view out.
+  double lava_glow[3] = {1000, 280, 40};
   float lava_flicker = 0.2f;
   // The faint green haze over a pool of slime.
   bool slime = true;
   double slime_height = 1, slime_density = 0.08;
-  double slime_glow[3] = {1000, 4000, 700};
+  double slime_glow[3] = {40, 160, 28};
   // The day's air (null: none) and the solar hour it is asked at: the fog it lays over each pool
   // of water and slime. Its wind drifts the fog along the map's +x, by the pool's sky share.
   const wind::Climate* air = nullptr;

@@ -137,8 +137,15 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
 void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern) {
   if (!f.area_fog_made) return;
   const bool on = modern && f.has_map && f.picture->ce.fog_areas;
-  if (on && !f.area_fog_read) {
-    f.area_fogs = ba::bsp_fog(f.scene, {});
+  // The hazes over lava and slime belong to those liquids' looks (r_lava, r_slime): read again
+  // when either switch turns.
+  const int liquids = (f.picture->ce.lava ? 1 : 0) | (f.picture->ce.slime ? 2 : 0);
+  if (on && (!f.area_fog_read || liquids != f.area_fog_liquids)) {
+    ba::FogRows rows;
+    rows.lava = f.picture->ce.lava;
+    rows.slime = f.picture->ce.slime;
+    f.area_fog_liquids = liquids;
+    f.area_fogs = ba::bsp_fog(f.scene, rows);
     if (f.materials)
       for (const gr::FogVolume& v : materials_brush_fogs(*f.materials)) f.area_fogs.push_back(v);
     f.area_fog_read = true;
