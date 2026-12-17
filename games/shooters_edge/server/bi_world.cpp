@@ -11,6 +11,7 @@
 // ge:test tests/shooters_edge_qc_builtins_test.cpp
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <string>
 
 #include "core/num_text.hpp"
@@ -575,8 +576,11 @@ void bi_nextent(pg::Vm& vm) {
   const QcServer& s = server_of(vm);
   const int start = any_entity(vm, 0, "nextent");
   if (start < 0) return;
+  // A player slot's entity is never free to the walk, filled or not: a mod that takes the entity
+  // after the world as its first player (its admin, say) finds slot 1 on an empty server too.
+  const int slots = static_cast<int>(std::size(s.clients));
   for (int e = start + 1; e < s.sv.num_edicts; e++) {
-    if (in_use(s, e)) {
+    if (in_use(s, e) || e <= slots) {
       pg::return_int(vm, pg::entity_value(vm, e));
       return;
     }

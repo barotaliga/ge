@@ -414,6 +414,8 @@ bool seat_command(BotTeam& t, BotSeat& s, const std::string& line) {
       return false;
     }
     s.impulse = n;
+    say(t, s.name + ": impulse " + std::to_string(n) + " on its next command");
+    return true;
   } else if (cmd == "features") {
     // The rest of the line: "features -dodge, +rj" as well as "features -dodge,+rj".
     const size_t at = line.find("features") + 8;
