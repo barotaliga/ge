@@ -146,11 +146,20 @@ void read_snapshot(Demo& d, Play& p) {
   {
     const std::string& info = p.reader.stream.game.strings[size_t(net::kQ3CsServerInfo)];
     scene.game_type = net::q3_number(info_get(info, "g_gametype"));
+    // Another game's weapons in the slots: drawn and heard as their own.
+    p.wear = server::q3_wear(
+        info_get(p.reader.stream.game.strings[size_t(net::kQ3CsSystemInfo)], "sv_wear"));
+    scene.wear = p.wear;
     // Our rules' spelling, or the one a hosted module of the pack's sends.
     for (const char* key : {"g_obeliskrespawndelay", "g_obeliskRespawnDelay"})
       if (const std::string down = info_get(info, key); !down.empty())
         scene.obelisk_down_s = net::q3_number(down);
   }
+  // A slot another game's weapon fills hums with nothing of the slot's own.
+  const auto worn_slot = [&p](int32_t weapon) {
+    return p.wear != nullptr && weapon > gc::kQ3WeaponNone && weapon < gc::kQ3WeaponCount &&
+           p.wear->arm[size_t(weapon)] != nullptr;
+  };
   for (int i = 0; i < snap.entity_count; i++) {
     const net::Q3EntityState& e = stream.entity(snap, i);
     if (e.number < 0 || e.number >= gc::kQ3MaxEntities) continue;
@@ -256,7 +265,7 @@ void read_snapshot(Demo& d, Play& p) {
         x.present = true;
         x.dead = (e.flags & gc::kQ3EfDead) != 0;
         // The weapon in their hands hums, unless the server gave them a loop of its own.
-        if (x.loop == 0 && !x.dead)
+        if (x.loop == 0 && !x.dead && !worn_slot(e.weapon))
           x.loop = hum_index(q3_weapon_hum(e.weapon, (e.flags & gc::kQ3EfFiring) != 0));
         // Whoever flies hums with it, over every other loop of theirs.
         if ((e.powerups & (1 << gc::kQ3PowerFlight)) != 0) x.loop = hum_index(q3_flight_hum());
@@ -269,7 +278,7 @@ void read_snapshot(Demo& d, Play& p) {
         }
         break;
       case gc::kQ3KindMissile:
-        if (x.loop == 0) x.loop = hum_index(q3_missile_hum(e.weapon));
+        if (x.loop == 0 && !worn_slot(e.weapon)) x.loop = hum_index(q3_missile_hum(e.weapon));
         [[fallthrough]];
       case gc::kQ3KindGrapple:
         x.present = true;
@@ -313,7 +322,9 @@ void read_snapshot(Demo& d, Play& p) {
       !s.intermission && me.stats[gc::kQ3StatHealth] > 0) {
     const bool firing = (me.entity_flags & gc::kQ3EfFiring) != 0;
     const bool flying = me.powerups[gc::kQ3PowerFlight] != 0;
-    if (const int hum = hum_index(flying ? q3_flight_hum() : q3_weapon_hum(me.weapon, firing));
+    if (const int hum = hum_index(flying                 ? q3_flight_hum()
+                                  : worn_slot(me.weapon) ? std::string_view()
+                                                         : q3_weapon_hum(me.weapon, firing));
         hum != 0) {
       DemoEntity& own = s.entities[size_t(me.client)];
       own = DemoEntity{};

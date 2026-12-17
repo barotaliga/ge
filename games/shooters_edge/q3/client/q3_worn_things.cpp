@@ -1,0 +1,131 @@
+// Another game's weapons in Quake III Arena's window: their models read (q3_worn_things.hpp).
+//
+// ge:summary Another game's weapons' models read as one surface each, and found by the slot
+// ge:keywords q3 remix sv_wear worn-things mdl md2 one-surface palette-skin smooth-normals
+// ge:skill render shooter classic
+// ge:test tests/shooters_edge_q3_things_test.cpp
+#include "shooters_edge/q3/client/q3_worn_things.hpp"
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <utility>
+
+#include "assets/image.hpp"
+#include "brush/material.hpp"
+#include "morph/read.hpp"
+#include "morph/smooth.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/q3/client/q3_model_meshes.hpp"
+
+namespace shooters_edge::client {
+namespace {
+
+namespace cc = ge::classic::content;
+namespace mo = ge::morph;
+
+// The model's first picture: inside it through the game's palette, or the file it names.
+bool first_picture(const ThingsRead& r, const mo::Model& m, ge::assets::Image& out) {
+  if (!m.skins.empty()) {
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> palette = cc::game_palette(*r.files, store, cc::q1_profile());
+    const mo::Skin& skin = m.skins[0];
+    if (palette.size() < 768 || skin.width <= 0 || skin.height <= 0 ||
+        skin.indices.size() < size_t(skin.width) * size_t(skin.height))
+      return false;
+    out.width = skin.width, out.height = skin.height;
+    out.rgba.resize(size_t(skin.width) * size_t(skin.height) * 4);
+    for (size_t i = 0; i < skin.indices.size() && i * 4 < out.rgba.size(); ++i) {
+      const size_t at = size_t(skin.indices[i]) * 3;
+      out.rgba[i * 4] = palette[at];
+      out.rgba[i * 4 + 1] = palette[at + 1];
+      out.rgba[i * 4 + 2] = palette[at + 2];
+      out.rgba[i * 4 + 3] = 255;
+    }
+    return true;
+  }
+  if (m.skin_paths.empty()) return false;
+  std::optional<ge::assets::Image> img = cc::open_picture(*r.files, m.skin_paths[0]);
+  if (!img) return false;
+  out = std::move(*img);
+  return true;
+}
+
+}  // namespace
+
+bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out) {
+  if (name.empty() || name == "-") return false;
+  if (name.ends_with(".md3")) return q3_read_thing(r, name, out);
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> bytes = cc::find_file(*r.files, name, store);
+  if (bytes.empty()) return false;
+  mo::Model m;
+  std::string why;
+  if (!mo::read_model(bytes, name, &m, &why) || m.frames.empty() || m.vertex_count() == 0)
+    return false;
+  ge::assets::Image picture;
+  if (!first_picture(r, m, picture)) return false;
+  // One surface over the whole model, its material named for the model alone (a material's name
+  // ends at its first dot), lit by each frame's smooth normals packed as the third family's.
+  const std::string material = name.substr(0, name.rfind('.')) + "_skin";
+  mo::Surface whole;
+  whole.name = "skin";
+  whole.materials = {material};
+  whole.vertex_count = m.vertex_count();
+  whole.index_count = uint32_t(m.indices.size());
+  m.surfaces = {whole};
+  for (mo::Frame& f : m.frames) {
+    const std::vector<float> normals = mo::frame_normals(m, f);
+    f.packed_normals.resize(m.vertex_count());
+    for (size_t v = 0; v < f.packed_normals.size() && v * 3 + 2 < normals.size(); ++v)
+      f.packed_normals[v] = mo::pack_normal(&normals[v * 3]);
+  }
+  const std::string key = ge::brush::material_key(material);
+  const ge::brush::app::PictureSource own = [&](std::string_view asked, ge::assets::Image* img) {
+    if (ge::brush::material_key(asked) == key) {
+      *img = picture;
+      return true;
+    }
+    return (*r.pictures)(asked, img);
+  };
+  out.model.levels.clear();
+  out.model.levels.push_back(std::move(m));
+  out.look = ge::classic::app::q3_model_look(*r.scene, *r.book, own, out.model, nullptr);
+  return true;
+}
+
+std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
+  std::vector<Q3WornSet> sets;
+  for (const std::string_view id : {"q1", "q2"}) {
+    const server::Q3Wear* wear = server::q3_wear(id);
+    if (wear == nullptr) continue;
+    Q3WornSet set;
+    set.wear = wear;
+    bool any = false;
+    for (size_t w = 0; w < set.arms.size(); ++w) {
+      const profiles::WeaponRow* row = wear->arm[w];
+      if (row == nullptr) continue;
+      Q3WornArm& arm = set.arms[w];
+      arm.has_view = q3_read_any_thing(r, std::string(row->view), arm.view);
+      arm.has_held = q3_read_any_thing(r, std::string(row->pickup), arm.held);
+      arm.has_missile = q3_read_any_thing(r, std::string(row->missile), arm.missile);
+      any = any || arm.has_view || arm.has_held || arm.has_missile;
+    }
+    if (any) sets.push_back(std::move(set));
+  }
+  return sets;
+}
+
+const Q3WornArm* q3_worn_arm(const std::vector<Q3WornSet>& sets, const server::Q3Wear* wear,
+                             int32_t weapon) {
+  if (wear == nullptr || weapon <= ge::classic::kQ3WeaponNone ||
+      weapon >= ge::classic::kQ3WeaponCount || wear->arm[size_t(weapon)] == nullptr)
+    return nullptr;
+  for (const Q3WornSet& s : sets)
+    if (s.wear == wear) return &s.arms[size_t(weapon)];
+  return nullptr;
+}
+
+}  // namespace shooters_edge::client

@@ -73,6 +73,14 @@ bool Q3Things::read(const ThingsRead& r) {
       shot_size_ = shot_size_.larger(q3_size_of(missiles_[size_t(weapon)].model));
     }
   }
+  // Another game's weapons in the slots, as far as the files hold their models.
+  worn_ = q3_read_worn(r);
+  for (const Q3WornSet& set : worn_) {
+    for (const Q3WornArm& a : set.arms) {
+      arm_size_ = arm_size_.larger(q3_size_of(a.view.model)).larger(q3_size_of(a.held.model));
+      shot_size_ = shot_size_.larger(q3_size_of(a.missile.model));
+    }
+  }
   blue_mine_read_ = q3_read_thing(r, "models/weaphits/proxmineb.md3", blue_mine_);
   if (blue_mine_read_) shot_size_ = shot_size_.larger(q3_size_of(blue_mine_.model));
   plasma_ = q3_material_of(r, "sprites/plasma1");
@@ -292,6 +300,33 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
       ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, part, on);
     }
   };
+  // Another game's weapon in the slot: the model it lies on a map as, its middle in the hand;
+  // its shots start from its far end (the viewer's own from under the eye, as below).
+  if (const Q3WornArm* worn = worn_arm(fig.weapon); worn != nullptr && worn->has_held) {
+    const mo::Frame& rest = worn->held.model.levels[0].frames[0];
+    const mo::TagPose grip = mo::hung_on(torso, hand);
+    ca::Q3ModelOnFrame held;
+    held.model = &worn->held.model;
+    held.look = &worn->held.look;
+    held.place = grip;
+    for (size_t a = 0; a < 3; ++a) {
+      const float middle = (rest.min[a] + rest.max[a]) * 0.5f;
+      for (size_t k = 0; k < 3; ++k) held.place.origin[k] -= grip.axis[a][k] * middle;
+    }
+    add(held);
+    const float reach = (rest.max[0] - rest.min[0]) * 0.5f;
+    const Vec3f at = Vec3f{grip.origin[0], grip.origin[1], grip.origin[2]} +
+                     Vec3f{grip.axis[0][0], grip.axis[0][1], grip.axis[0][2]} * reach;
+    if (!fig.own) effects_.muzzle(fig.client, {at.x, at.y, at.z});
+    if (fig.own) {
+      const ge::shooter::ViewAxes aim =
+          ge::shooter::angle_vectors({fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]});
+      const Vec3f under = fig.origin + Vec3f{0, 0, kOwnEye} + aim.forward * kOwnMuzzle[0] +
+                          aim.right * kOwnMuzzle[1] + aim.up * kOwnMuzzle[2] + gun_shift_;
+      effects_.muzzle(fig.client, {under.x, under.y, under.z});
+    }
+    return;
+  }
   const Thing& weapon = items_[size_t(arm.item)][0];
   ca::Q3ModelOnFrame gun;
   gun.model = &weapon.model;
@@ -357,6 +392,11 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
     // The weapon hidden: a bolt starts a little under the eye instead.
     const Vec3f under = at_eye - view.up * kHiddenBoltDrop;
     effects_.muzzle(fig.client, {under.x, under.y, under.z});
+    return;
+  }
+  // Another game's weapon in the slot: its own view model at the eye, as its own game draws it.
+  if (const Q3WornArm* worn = worn_arm(fig.weapon); worn != nullptr && worn->has_view) {
+    add_worn_view(f, scene, fig, *worn);
     return;
   }
   const Arm& arm = arms_[size_t(fig.weapon)];
@@ -451,6 +491,39 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
     flash.shown = 1;
     flash.lit_at = {fig.origin.x, fig.origin.y, fig.origin.z};
     ca::add_q3_model(list_, f.map->light_grid, *f.look, flash);
+  }
+}
+
+// Another game's weapon the eye looks along: its view model stood at the eye and turned as the
+// view is (the player's r_viewmodel_x/y/z moving it), on the frame its own game shows: at rest,
+// or running its fire frames from the last shot (server::q3_worn_view_frame).
+void Q3Things::add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                             const Q3WornArm& worn) {
+  const mo::Model& level = worn.view.model.levels[0];
+  if (!fits(q3_size_of(worn.view.model).times(3))) return;
+  const profiles::WeaponRow& row = *wear_->arm[size_t(fig.weapon)];
+  const int frame = server::q3_worn_view_frame(row, fig.flash_ms, fig.firing, scene.time_ms,
+                                               int(level.frames.size()));
+  const Vec3f at_eye{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
+  ca::Q3ModelOnFrame gun;
+  gun.model = &worn.view.model;
+  gun.look = &worn.view.look;
+  gun.before = gun.frame = frame;
+  gun.place = place_of(at_eye + gun_shift_,
+                       ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll}));
+  gun.shown = 1;
+  gun.lit_at = {fig.origin.x, fig.origin.y, fig.origin.z};
+  const bool unseen = (fig.powers & 1 << gc::kQ3PowerInvisibility) != 0;
+  if (unseen) gun.material = shells_.unseen;
+  ca::add_q3_model(list_, f.map->light_grid, *f.look, gun);
+  const int32_t over[2] = {
+      (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
+      (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
+  };
+  for (const int32_t shell : over) {
+    if (unseen || shell < 0) continue;
+    gun.material = shell;
+    ca::add_q3_model(list_, f.map->light_grid, *f.look, gun);
   }
 }
 

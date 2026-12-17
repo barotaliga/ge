@@ -97,28 +97,49 @@ inline constexpr Q3Wear kQ3WearsQuake = q3_wear_bouncing(
 
 #if SE_REMIX_Q2_Q3
 
-// Quake II's eight, numbered here by the slot each takes: its rounds a shot and its time between
-// shots from its own row.
-constexpr profiles::WeaponRow q3_worn_q2(int32_t slot, ge::classic::Q2ArmId id) {
-  return profiles::q2_worn(slot, id, profiles::Ammo::none, "-", "-", "-", "-", "-", "-", 0);
+// Quake II's nine, numbered here by the slot each takes: its rounds a shot and its time between
+// shots from its own row; the files it is drawn and heard by (its view model, its fire, its
+// missile, a grenade's bounce, its blast, the model it is held as) are Quake II's own, which the
+// window draws and plays in place of the slot's (q3/client/q3_worn_things.hpp).
+constexpr profiles::WeaponRow q3_worn_q2(int32_t slot, ge::classic::Q2ArmId id,
+                                         std::string_view view, std::string_view fire,
+                                         std::string_view missile = "-",
+                                         std::string_view land = "-", std::string_view blast = "-",
+                                         std::string_view held = "-") {
+  return profiles::q2_worn(slot, id, profiles::Ammo::none, view, fire, missile, land, blast, held,
+                           0);
 }
 // The BFG takes one of the arena's boxes of its ammunition a shot (15), as Quake II's takes one
 // pack of cells (50): its shots in a box as Quake II's in a pack.
 inline constexpr int32_t kQ3WornBfgCost = 15;
 constexpr profiles::WeaponRow q3_worn_q2_bfg() {
-  profiles::WeaponRow row = q3_worn_q2(9, ge::classic::Q2ArmId::bfg);
+  profiles::WeaponRow row =
+      q3_worn_q2(9, ge::classic::Q2ArmId::bfg, "models/weapons/v_bfg/tris.md2",
+                 "weapons/bfg__f1y.wav", "-", "-", "-", "models/weapons/g_bfg/tris.md2");
   row.cost = kQ3WornBfgCost;
   return row;
 }
 inline constexpr profiles::WeaponRow kQ3WornQ2Rows[] = {
-    q3_worn_q2(1, ge::classic::Q2ArmId::blaster),
-    q3_worn_q2(2, ge::classic::Q2ArmId::machinegun),
-    q3_worn_q2(3, ge::classic::Q2ArmId::super_shotgun),
-    q3_worn_q2(4, ge::classic::Q2ArmId::grenade_launcher),
-    q3_worn_q2(5, ge::classic::Q2ArmId::rocket_launcher),
-    q3_worn_q2(6, ge::classic::Q2ArmId::chaingun),
-    q3_worn_q2(7, ge::classic::Q2ArmId::railgun),
-    q3_worn_q2(8, ge::classic::Q2ArmId::hyperblaster),
+    q3_worn_q2(1, ge::classic::Q2ArmId::blaster, "models/weapons/v_blast/tris.md2",
+               "weapons/blastf1a.wav", "models/objects/laser/tris.md2"),
+    q3_worn_q2(2, ge::classic::Q2ArmId::machinegun, "models/weapons/v_machn/tris.md2",
+               "weapons/machgf1b.wav", "-", "-", "-", "models/weapons/g_machn/tris.md2"),
+    q3_worn_q2(3, ge::classic::Q2ArmId::super_shotgun, "models/weapons/v_shotg2/tris.md2",
+               "weapons/sshotf1b.wav", "-", "-", "-", "models/weapons/g_shotg2/tris.md2"),
+    q3_worn_q2(4, ge::classic::Q2ArmId::grenade_launcher, "models/weapons/v_launch/tris.md2",
+               "weapons/grenlf1a.wav", "models/objects/grenade/tris.md2",
+               ge::classic::kQ2GrenadeBounce, ge::classic::kQ2GrenadeBoom,
+               "models/weapons/g_launch/tris.md2"),
+    q3_worn_q2(5, ge::classic::Q2ArmId::rocket_launcher, "models/weapons/v_rocket/tris.md2",
+               "weapons/rocklf1a.wav", "models/objects/rocket/tris.md2", "-",
+               ge::classic::kQ2RocketBoom, "models/weapons/g_rocket/tris.md2"),
+    q3_worn_q2(6, ge::classic::Q2ArmId::chaingun, "models/weapons/v_chain/tris.md2",
+               "weapons/machgf1b.wav", "-", "-", "-", "models/weapons/g_chain/tris.md2"),
+    q3_worn_q2(7, ge::classic::Q2ArmId::railgun, "models/weapons/v_rail/tris.md2",
+               "weapons/railgf1a.wav", "-", "-", "-", "models/weapons/g_rail/tris.md2"),
+    q3_worn_q2(8, ge::classic::Q2ArmId::hyperblaster, "models/weapons/v_hyperb/tris.md2",
+               "weapons/hyprbf1a.wav", "models/objects/laser/tris.md2", "-", "-",
+               "models/weapons/g_hyperb/tris.md2"),
     q3_worn_q2_bfg(),
 };
 inline constexpr int8_t kQ3SlotsAsQuake2[ge::classic::kQ3WeaponCount] = {0, 1, 2, 3, 4, 5,
@@ -196,6 +217,34 @@ constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
     default:
       return {.damage = whole(row.damage * static_cast<float>(row.count)), .pellets = row.count};
   }
+}
+
+// THE FRAME A WORN WEAPON'S OWN VIEW MODEL SHOWS, of a model of `frames`: `since_ms` after its
+// last shot (-1: none known), `firing` while the trigger is held, `now_ms` the clock. Quake's
+// rests on its first frame and plays the rest once a shot, ten a second; Quake II's rests on its
+// first idle frame and plays its fire frames the same. A weapon that fires as it is held (Quake's
+// nailguns and lightning gun, Quake II's machinegun, chaingun and hyperblaster) goes round its
+// fire frames while it fires.
+constexpr int q3_worn_view_frame(const profiles::WeaponRow& row, int32_t since_ms, bool firing,
+                                 int32_t now_ms, int frames) {
+  using profiles::Fire;
+  int rest = 0, first = 1, last = frames - 1;
+  bool held = row.fire == Fire::spike || row.fire == Fire::beam;
+#if SE_REMIX_Q2_Q3
+  if (profiles::fire_is_q2(row.fire)) {
+    const ge::classic::Q2Arm& a = ge::classic::q2_arm(q3_worn_q2_id(row));
+    rest = a.frames.last_fire + 1;
+    first = a.frames.last_activate + 1;
+    last = a.frames.last_fire;
+    held = a.held != ge::classic::Q2Held::once;
+  }
+#endif
+  if (frames <= 0) return 0;
+  const auto fits = [frames](int f) { return f >= 0 && f < frames ? f : 0; };
+  if (last < first) return fits(rest);
+  if (held && firing) return fits(first + (now_ms / 100) % (last - first + 1));
+  if (since_ms < 0 || first + since_ms / 100 > last) return fits(rest);
+  return fits(first + since_ms / 100);
 }
 
 // The wear `sv_wear` names, or null (the game's own weapons).

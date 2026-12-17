@@ -89,6 +89,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/own_body.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -924,6 +925,22 @@ void run(gl::Lab& lab) {
     mounted = cc::open_game_dir(basedir, game.empty() ? std::string(content->base_dir) : game,
                                 files, error, *content);
   }
+  // `--remix=<install>` with `--remix-game`: classic remix on, that install the other game's,
+  // its files under this game's, and the staged figures and shots firing its weapons from the
+  // slots (the server's `sv_wear`): drawn as their own.
+  const shooters_edge::server::Q3Wear* wear = nullptr;
+  if (mounted && !lab.arg("remix").empty() && !basedir.empty()) {
+    cl::RemixFiles remix;
+    cl::RemixState state;
+    state.on = true;
+    state.other = lab.arg("remix-game");
+    state.other_basedir = lab.arg("remix");
+    const std::string& game = lab.arg("game");
+    mounted = cl::open_remix(remix, state, "q3", basedir,
+                             game.empty() ? std::string(content->base_dir) : game, error);
+    if (mounted) files = std::move(remix.files);
+    wear = shooters_edge::server::q3_wear(state.other);
+  }
   if (!mounted) {
     lab.fail("se-q3-world: the files did not mount: " + error,
              "next: point --basedir at the folder that holds the game's own folder of packs");
@@ -1150,9 +1167,10 @@ void run(gl::Lab& lab) {
                                                     shells && own_body ? &body : nullptr);
       const int32_t first = 1 + 4 * int32_t(&v - views.data());
       const Stood& held = stood[size_t(&v - views.data())];
-      const cl::Q3Scene scene = things ? staged(map->bsp.map, v, int32_t(at_s * 1000), first, 0,
-                                                effects ? tracer.get() : nullptr, shells)
-                                       : held.scene;
+      cl::Q3Scene scene = things ? staged(map->bsp.map, v, int32_t(at_s * 1000), first, 0,
+                                          effects ? tracer.get() : nullptr, shells)
+                                 : held.scene;
+      scene.wear = wear;
       cl::FxFrame fx;
       fx.body = body;
       // The swaps asked for, else those the rules made.
@@ -1180,8 +1198,9 @@ void run(gl::Lab& lab) {
       // made as it flies.
       for (int32_t lead = kBurstMs; (effects || shells) && lead > 0;
            lead -= lead > 300 ? 100 : 50) {
-        const cl::Q3Scene before = staged(map->bsp.map, v, int32_t(at_s * 1000), first, lead,
-                                          effects ? tracer.get() : nullptr, shells);
+        cl::Q3Scene before = staged(map->bsp.map, v, int32_t(at_s * 1000), first, lead,
+                                    effects ? tracer.get() : nullptr, shells);
+        before.wear = wear;
         fx.q3 = &before;
         ge::render::FrameView earlier = view;
         earlier.time_s = at_s - double(lead) * 0.001;
@@ -1371,6 +1390,12 @@ const gl::LabSpec kSpec{
       "map materials swapped as the rules send them, from=to:time@ each "
       "(textures/ctf2/redteam01=team_icon/pagans_red:0@); none: with --rules, the rules' own"},
      {"map", "", "the map drawn (q3dm1); with --orig, only that map's views"},
+     {"remix", "",
+      "classic remix: the other game's install (its base folder's parent), its files under this "
+      "game's"},
+     {"remix-game", "",
+      "with --remix: the other game (q1, q2), whose weapons the staged figures and shots fire "
+      "from the slots, drawn as their own"},
      {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"look", "both", "classic, modern or both"},

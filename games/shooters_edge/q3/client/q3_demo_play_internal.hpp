@@ -40,6 +40,7 @@
 #include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/hud/q3_hud_feed.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace shooters_edge::client {
 extern const ClientModule q3_client_module;  // q3_module.cpp
@@ -66,6 +67,9 @@ struct Play final : DemoModuleState {
   // announcer are not (q3_hosted_sounds.hpp).
   bool hosted = false;
   std::string long_string;  // a long config string's pieces so far
+  // Another game's weapons in the slots (the server's `sv_wear`), as of the last frame read:
+  // heard as their own (q3_event_sounds.hpp's `Q3SoundAsk::worn`); null: the game's own.
+  const server::Q3Wear* wear = nullptr;
   // The swaps the server told by word (`remapShader from to time`), in the shader state's form,
   // drawn after the shader state's own.
   std::string said_swaps;
