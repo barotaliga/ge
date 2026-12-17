@@ -641,6 +641,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
 
 void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.models = l.models;
+  out.game_bodies = l.game_bodies;
   // The local player as the world would place him: unseen in his own eyes, his shadow still his
   // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
   // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.

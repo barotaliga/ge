@@ -403,6 +403,7 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
     return e >= 1 && static_cast<size_t>(e) <= count && !players[e - 1].dead ? 1.0f : 0.0f;
   };
   out.game_warps.clear();
+  out.game_bodies.clear();
   if (!fx.game_figures_on) return;
   // A game's own figures: its players for the warps, placed where they stand (no model of ours,
   // so a warp's dust takes the shape of a standing player), and the warps it says began.
@@ -410,6 +411,13 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   out.game_warps = fx.game_warps;
   out.own = fx.game_own;
   const std::vector<DemoFx::GameFigure>* figures = &fx.game_figures;
+  for (const DemoFx::GameFigure& g : fx.game_figures) {
+    Placed p;
+    p.entity = g.entity;
+    p.origin = g.origin;
+    p.angles = {0, g.yaw, 0};
+    out.game_bodies.push_back(p);
+  }
   out.placed_of = [figures](int e) {
     Placed p;
     for (const DemoFx::GameFigure& g : *figures) {

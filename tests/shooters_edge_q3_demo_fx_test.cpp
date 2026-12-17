@@ -8,6 +8,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
+#include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
@@ -303,4 +304,27 @@ TEST(shots_and_missiles_send_their_bubbles_as_lines_which_r_bubbles_keeps_as_the
   cl::Effect other = wet;
   other.name = "q3_other";
   CHECK(!q3.named_trail(s, other, p, p, 1.0, out));
+}
+
+TEST(the_games_own_figures_stand_in_the_shared_scene_for_what_burns_them) {
+  // Quake III's players are its own figures, no models of ours: the shared loop is told where
+  // each stands (r_burning burns them in lava and fumes them in slime as it does a model).
+  cl::Q3Scene scene;
+  cl::Q3SceneFigure fig;
+  fig.entity = 4;
+  fig.origin = {100, 200, 300};
+  fig.pose.view[1] = 90;
+  scene.figures = {fig};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  const cl::DemoState state;
+  cl::FxScene shared;
+  cl::demo_fx_scene(state, fx, nullptr, ge::render::FrameView{}, shared);
+  CHECK(shared.game_bodies.size() == size_t{1});
+  if (shared.game_bodies.empty()) return;
+  CHECK(shared.game_bodies[0].entity == 5 && shared.game_bodies[0].modelindex == 0);
+  CHECK(shared.game_bodies[0].origin.z == 300.0f && shared.game_bodies[0].angles.y == 90.0f);
+  fx.game_figures_on = false;  // a game whose figures are models of ours: none of its own
+  cl::demo_fx_scene(state, fx, nullptr, ge::render::FrameView{}, shared);
+  CHECK(shared.game_bodies.empty());
 }

@@ -732,7 +732,15 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // the liquid go to the extras before they are prepared.
     GE_ZONE("world.burning");
     const bool on = f.has_map && o.mode == ba::Mode::v2 && f.on.burning;
-    step_burning(f.burning, f.scene.map, drawn, view.time_s, on,
+    // A game's own figures (Quake III Arena's) burn beside the models of ours.
+    thread_local std::vector<Placed> bodies;
+    std::span<const Placed> burnt = drawn;
+    if (!fx.game_bodies.empty()) {
+      bodies.assign(drawn.begin(), drawn.end());
+      bodies.insert(bodies.end(), fx.game_bodies.begin(), fx.game_bodies.end());
+      burnt = bodies;
+    }
+    step_burning(f.burning, f.scene.map, burnt, view.time_s, on,
                  f.extras ? extras_level_at : nullptr, f.extras.get());
     if (f.extras) stir_extras(*f.extras, f.burning.stirs, f.burning.fell_in, view.time_s);
   }
