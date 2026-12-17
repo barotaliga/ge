@@ -15,6 +15,7 @@
 //
 // ge:summary The world's cull: the eye's PVS on the CPU, the frustum and Hi-Z in two GPU phases
 // ge:keywords bsp cull r_cull pvs potentially-visible hi-z occlusion two-phase indirect chunk scan
+// ge:keywords r_nocull r_drawworld r_showtris bsp_set_edges
 // ge:skill brush render
 #pragma once
 
@@ -24,6 +25,7 @@
 #include <vector>
 
 #include "brush/app/draw_data.hpp"
+#include "brush/app/material_lines.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
@@ -104,16 +106,27 @@ void create_bsp_cull_targets(gpu::Device& device, BspCull& cull,
 // `areas`: the areas shown (brush/map.hpp's `potentially_visible`); empty, every area.
 // `into_water`: the water is drawn see-through, so the set sees on into it (`see_into_water`).
 // `facing_only`: no set, frustum or pyramid; only the faces turned away are left out (a lab's
-// reference picture).
+// reference picture). `no_frustum` (r_nocull): no frustum or pyramid; `no_world` (r_drawworld 0):
+// no face of the world's, only the brush models'.
+struct CullAsks {
+  bool facing_only = false, no_frustum = false, no_world = false;
+};
 void prepare_bsp_cull(gpu::Device& device, BspCull& cull, const Scene& scene, const double eye[3],
                       bool pyramid, bool pvs = true, std::span<const uint8_t> areas = {},
-                      bool into_water = false, bool facing_only = false);
+                      bool into_water = false, CullAsks asks = {});
 // A phase's three dispatches (0 early, 1 late).
 void encode_bsp_cull(const BspCull& cull, const gpu::PipelineSet& pipelines,
                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                      const wgpu::BindGroup& frame, int phase);
 // A phase's draw for kind `k`: the offset of its indirect arguments in `args`.
 inline uint64_t cull_args_at(int phase, int kind) { return uint64_t(phase * kKinds + kind) * 20; }
+
+// r_showtris: the line ends (three floats each, two a line) of every triangle's edges in this
+// frame's set (`culled`; else every face but the removed brush models'), the sky's left out, round
+// the eye (engine metres: each point minus `eye`), at most kMostLinePoints (material_lines.hpp).
+// The frustum and the pyramid run on the GPU: edges they leave out are drawn too.
+void bsp_set_edges(const BspCull& c, const Scene& scene, const double eye[3], bool culled,
+                   std::vector<float>* points);
 
 // Labs and tests (block): the last frame's counts.
 CullStats read_bsp_cull(gpu::Device& device, const BspCull& cull);

@@ -3,10 +3,10 @@
 // halls for a minute with `client_fed`: both teams score, no player is fragged by a teammate, every
 // fighter played on its mirror with its own place predicted, that place within a few units of the
 // server's on average, and the mod never faults. The classic items' boxes are the ones the mirror
-// gives an item off its model's name.
+// gives an item off its model's name. A mod's bot drawn as an entity is a player.
 //
 // ge:summary Tests: fighters fed only their clients' packets play a 4on4; the mirror's own place
-// ge:keywords test client-mirror client_fed only-what-is-sent item_box prediction team-game
+// ge:keywords test client-mirror client_fed only-what-is-sent item_box prediction mod-bots
 // ge:skill bots net testing
 #include <string>
 #include <vector>
@@ -45,6 +45,49 @@ TEST(the_classic_items_stand_in_their_boxes) {
   CHECK(lo.x == -16 && lo.z == -24 && hi.z == 32);
   cn::item_box("progs/g_rock2.mdl", lo, hi);
   CHECK(lo.x == -16 && lo.z == 0 && hi.x == 16 && hi.z == 56);
+}
+
+// A mod's bots with no client behind them: the player's figure as an ordinary entity past the
+// client slots, its colour map naming a scoreboard slot above `maxclients`. The mirror seats it in
+// that slot's entity, alive or dead by its frame, at the speed its place moved.
+TEST(a_mods_bot_drawn_as_an_entity_is_a_player) {
+  cn::QwClientEnd c;
+  c.models = {"", "maps/hall.bsp", "progs/player.mdl"};
+  c.serverinfo = "\\maxclients\\8";
+  c.playernum = 0;
+  c.userinfos[0] = "\\name\\me";
+  c.userinfos[23] = "\\name\\figure";
+  c.frags[23] = 4;
+  cn::ClientMirror m;
+  m.c = &c;
+  std::string error;
+  CHECK_MSG(cn::mirror_start(m, {ge::shooter::BrushModel{}}, c, error), error);
+  const auto frame = [&](uint32_t seq, double now, float x, int frame_no) {
+    c.now = now;
+    cn::ClientFrame& f = c.ring[seq & 63];
+    f.sequence = seq;
+    f.valid = true;
+    cn::EntityState e;
+    e.number = 40;
+    e.modelindex = 2;
+    e.colormap = 24;
+    e.frame = frame_no;
+    e.origin = {x, 0, 24};
+    f.ents = {e};
+    c.valid_frame = static_cast<int>(seq);
+    m.update();
+  };
+  frame(1, 1.0, 100, 0);
+  frame(2, 1.1, 132, 1);
+  const ge::shooter::Server& sv = m.s.sv;
+  CHECK(sv.set.maxclients == 24 && m.s.world.max_clients == 24);
+  const ge::shooter::Edict& d = sv.edicts[24];
+  CHECK(!d.free && d.health > 0 && d.origin.x == 132);
+  CHECK_MSG(d.velocity.x > 300 && d.velocity.x < 340, std::to_string(d.velocity.x));
+  CHECK(sv.edicts[40].free);  // the figure stands in the slot's entity, not its own
+  CHECK(m.s.world.clients[23].name == "figure" && m.s.world.clients[23].numbers.frags == 4);
+  frame(3, 1.2, 132, 50);  // a death frame: a body
+  CHECK(sv.edicts[24].health == 0);
 }
 
 TEST(fighters_fed_only_their_clients_play_a_team_game) {

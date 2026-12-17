@@ -40,6 +40,7 @@
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/weapon_groups.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
@@ -120,7 +121,7 @@ TEST(changelevel_typed_in_a_hosted_q2_coop_game_is_not_said_as_chat) {
   const std::vector<uint8_t> hall = brush_hall();
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", hall}, {"maps/next.bsp", hall}}),
                         error));
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0", "coop 1"};
   cl::Listen l;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
@@ -243,7 +244,7 @@ TEST(a_companion_joins_q2_s_single_player_game_and_follows_through_a_level_chang
   const std::vector<uint8_t> hall = brush_hall();
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", hall}, {"maps/next.bsp", hall}}),
                         error));
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0", "coop 0"};
   cl::Listen l;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
@@ -301,7 +302,7 @@ TEST(a_q2_recording_keeps_the_remix_its_server_played_with) {
   cl::SearchPath files;
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", brush_hall()}}), error));
   files.folder = (std::filesystem::temp_directory_path() / "ge_q2_remix_record").string();
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 1"};
   opt.remix_info = {"serverinfo cr_enabled 1", "serverinfo cr_items q1"};
   cl::Listen l;
@@ -339,7 +340,7 @@ TEST(a_q2_coop_game_records_every_player_s_view) {
   cl::SearchPath files;
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", brush_hall()}}), error));
   files.folder = (std::filesystem::temp_directory_path() / "ge_q2_coop_record").string();
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0", "coop 0"};
   cl::Listen l;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
@@ -389,7 +390,7 @@ TEST(a_helper_joins_q2_s_coop_game_and_keeps_to_the_people) {
   cl::SearchPath files;
   const std::vector<uint8_t> hall = brush_hall();
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", hall}}), error));
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0", "coop 0"};
   cl::Listen l;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);

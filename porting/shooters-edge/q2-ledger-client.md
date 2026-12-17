@@ -429,7 +429,7 @@ Every setting the client, its renderer, sound, menus, the shared core and the pl
 | cvar.gl_swapinterval | `gl_swapinterval` | vertical sync (default 1, saved) | done | Settings lift (2026-11-23): a synonym of our `vid_vsync` in its layer (`client/cvar_layers.cpp`) |
 | cvar.gl_drawsky | `gl_drawsky` | 0 skips the sky (default 1) | done | Quake II's: 0 draws the sky's faces solid black (the world's fast sky in black, `shooters_edge/classic/app/look.cpp`'s world_options), either look |
 | cvar.gl_clear | `gl_clear` | clear the screen each frame (default 0) | not-taken | `client-gaps.md`: rendering internals left out |
-| cvar.gl_novis | `gl_novis` | 0 uses visibility, 1 draws every leaf (default 0) | not-taken | `client-gaps.md`: rendering internals left out |
+| cvar.gl_novis | `gl_novis` | 0 uses visibility, 1 draws every leaf (default 0) | done | our `r_novis`, a cheat (`games/shooters_edge/client/cvar_layers.cpp`'s `add_map_cheats`; `gl_novis` its synonym in `q2/client/q2_cvars.cpp`) |
 | cvar.gl_lockpvs | `gl_lockpvs` | keeps the last visibility; cheat-protected (default 0) | not-taken | `client-gaps.md`: rendering internals left out |
 | cvar.gl_lightmap | `gl_lightmap` | draw lightmaps only; cheat-protected (default 0) | done | synonym of `r_lightmap` (`client/cvar_layers.cpp`) |
 | cvar.r_fullbright | `r_fullbright` | no lighting; cheat-protected (default 0) | done | `games/shooters_edge/classic/app/look.cpp` |
@@ -452,9 +452,9 @@ Every setting the client, its renderer, sound, menus, the shared core and the pl
 | cvar.gl_downsample_skins | `gl_downsample_skins` | halve big skins (default 1) | not-taken | `client-gaps.md`: rendering internals left out |
 | cvar.gl_cubemaps | `gl_cubemaps` | load cube-map skies (default 0) | not-taken | ours reads the map's six sky box faces always (`brush/app/sky_box.hpp`), the same picture as its cube map from the `env/` faces; single-file `sky/` layouts are not read |
 | cvar.gl_znear | `gl_znear` | the near clip plane; cheat-protected (default 2) | not-taken | `client-gaps.md`: rendering internals left out |
-| cvar.gl_drawworld | `gl_drawworld` | 0 skips the world; cheat-protected (default 1) | not-taken | `client-gaps.md`: developer tools left out |
+| cvar.gl_drawworld | `gl_drawworld` | 0 skips the world; cheat-protected (default 1) | done | our `r_drawworld` (`add_map_cheats`; the map's cull leaves the world's faces, sky and liquids out: `client/world_debug_views.cpp`) |
 | cvar.gl_drawentities | `gl_drawentities` | 0 skips entities; cheat-protected (default 1) | not-taken | `client-gaps.md`: developer tools left out |
-| cvar.gl_showtris | `gl_showtris` | debug: wireframe; cheat-protected | not-taken | `client-gaps.md`: developer tools left out |
+| cvar.gl_showtris | `gl_showtris` | debug: wireframe; cheat-protected | done | our `r_showtris` (`add_map_cheats`; the edges of the frame's set over the picture, under the 2D: `client/world_debug_views.cpp`) |
 | cvar.gl_showorigins | `gl_showorigins` | debug: entity origins; cheat-protected | not-taken | `client-gaps.md`: developer tools left out |
 | cvar.gl_showtearing | `gl_showtearing` | debug: tearing test; cheat-protected | not-taken | `client-gaps.md`: developer tools left out |
 | cvar.gl_showbloom | `gl_showbloom` | debug: bloom buffer; cheat-protected | not-taken | `client-gaps.md`: developer tools left out |

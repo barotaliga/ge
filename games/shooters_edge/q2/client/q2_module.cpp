@@ -40,6 +40,7 @@
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_team_info.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::client {
@@ -87,6 +88,14 @@ bool status(const Listen& l, double t, hud::Status& out) {
   const server::Q2Server* sq = l.rules != nullptr ? server::q2_of(*l.rules) : nullptr;
   if (sq == nullptr) return false;
   out = worn_status(*sq, t);
+  return true;
+}
+
+// A player's team line off Quake II's rules hosted in the window (its servers send the same).
+bool listen_team(const Listen& l, int slot, ge::shooter::TeamInfo& out) {
+  const server::Q2Server* sq = l.rules != nullptr ? server::q2_of(*l.rules) : nullptr;
+  if (sq == nullptr || slot < 0 || slot >= ge::shooter::kMaxClients) return false;
+  out = server::sq_team_info(*sq, slot);
   return true;
 }
 
@@ -169,6 +178,7 @@ const ClientModule q2_client_module{
     .held = &q2_held,
     .status = &status,
     .sent_fov = &sent_fov,
+    .listen_team = &listen_team,
     .map_version = &q2_map_version,
     .map_sky = &map_sky,
     .adapter = &q2_adapter,

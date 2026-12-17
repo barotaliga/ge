@@ -104,6 +104,17 @@ void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, 
   hud.teamscores = watching ? plain_text(match_line(s, hud.shown)) : std::string();
 }
 
+namespace {
+
+// A player's team line off the rules hosted, from the first game module that answers.
+bool module_team(const Listen& l, int slot, sh::TeamInfo& out) {
+  for (const ClientModule* m : client_modules())
+    if (m->listen_team != nullptr && m->listen_team(l, slot, out)) return true;
+  return false;
+}
+
+}  // namespace
+
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t) {
   hud.watching.clear(), hud.teamscores.clear();
   std::array<std::string, sh::kTeamSlots> names, teams;
@@ -113,7 +124,7 @@ void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, dou
     const sv::RulesCommon& s = *l.server;
     const ge::console::Cvar* tp = s.cvars.find("teamplay");
     teamplay = tp != nullptr && tp->on();
-    const bool told = hud::team_overlay_on(hud) && l.progs != nullptr;
+    const bool told = hud::team_overlay_on(hud);
     for (int slot = 0; slot < sh::kTeamSlots && slot < sh::kMaxClients; ++slot) {
       const sv::ClientInfo& c = s.clients[slot];
       if (!c.active || c.spectator) continue;
@@ -122,6 +133,11 @@ void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, dou
       teams[k] = sv::info_value(c.userinfo, "team");
       if (!told || names[k].empty()) continue;
       sh::TeamInfo info;
+      if (module_team(l, slot, info)) {  // rules of a game's own (Quake II's)
+        book.take(info, t);
+        continue;
+      }
+      if (l.progs == nullptr) continue;
       info.slot = slot;
       float at[3] = {};
       if (vector_field_named(l, slot + 1, "origin", at)) info.origin = {at[0], at[1], at[2]};

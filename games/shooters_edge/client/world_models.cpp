@@ -393,6 +393,22 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       if (k.effect == "explosion" && in_place.explosions) continue;
       const bool flare = k.made != ModelKind::kNone && k.effect == "flare" && in_place.flares;
       const bool bubble = k.made != ModelKind::kNone && k.effect == "bubbles" && in_place.bubbles;
+      if (k.effect == "glow" && k.made != ModelKind::kNone) {
+        // Another game's shot drawn as its glow: its picture facing the eye, added over the scene,
+        // turned as its material turns it.
+        gr::SpriteDraw s;
+        s.frame = k.made;
+        s.facing = gr::SpriteFacing::parallel_oriented;
+        s.roll = float(std::fmod(double(k.glow_spin) * t, 360.0) * 3.14159265358979 / 180);
+        s.blend = gr::SpriteBlend::add;
+        s.scale = k.glow_scale;
+        s.glow = 1;
+        s.outdoor = 0;
+        s.smooth = true;
+        for (int a = 0; a < 3; a++) s.position[a] = s.last[a] = w[a];
+        m.sprite_draws.push_back(s);
+        continue;
+      }
       if (flare || bubble) {
         gr::SpriteDraw s;
         s.frame = k.made;

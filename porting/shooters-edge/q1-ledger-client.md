@@ -247,7 +247,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C189 | `r_mirroralpha` (both, 1) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C190 | `r_wateralpha` (both, 1) | see-through water | done | games/shooters_edge/classic/app/look.cpp |  |
 | C191 | `r_dynamic` (both, 1) | dynamic lights on the world | done | games/shooters_edge/classic/app/look.cpp |  |
-| C192 | `r_novis` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
+| C192 | `r_novis` (both, 0) | a renderer switch or diagnostic | done | a cheat on the map's cull (`games/shooters_edge/client/cvar_layers.cpp`'s `add_map_cheats`, with `r_nocull`, `r_drawworld` and `r_showtris`) |  |
 | C193 | `gl_finish` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C194 | `gl_clear` (both, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C195 | `gl_cull` (both, 1) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |

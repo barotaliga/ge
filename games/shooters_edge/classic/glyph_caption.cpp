@@ -95,6 +95,15 @@ float line_step(const ge::ui::Image& glyphs, float px) {
 
 }  // namespace
 
+float caption_bottom(const ge::ui::Image& glyphs, int height, size_t lines, size_t notices) {
+  if (lines + notices == 0) return 0;
+  const auto px = static_cast<float>(caption_size(height));
+  const float step = line_step(glyphs, px), margin = px;
+  float baseline = margin + (glyphs.empty() ? std::round(px * 1.4f) : px);
+  baseline += step * static_cast<float>(lines + notices) + (lines > 0 ? step / 2 : 0);
+  return baseline - step + px / 2;  // the last line's baseline and its descent
+}
+
 void draw_caption(ge::ui::DrawList& dl, const ge::ui::Image& glyphs, int width, int height,
                   std::span<const CaptionLine> lines, std::span<const CaptionLine> notices) {
   (void)width;

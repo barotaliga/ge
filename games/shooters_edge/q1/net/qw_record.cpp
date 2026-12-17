@@ -207,6 +207,28 @@ void player(const QwServer& s, int k, gn::Writer& w) {
   write_byte(w, static_cast<int>(world.clients[k].numbers.weapon_frame));
 }
 
+// THE TEAM'S LINES (shooter/team_overlay.hpp) in a team game, twice a second, each player's as
+// a stuffed text to himself: a recording is a watcher's, so it keeps every team's whatever
+// `sv_teaminfo` tells the players, and its viewer takes the lines sent to any player
+// (q1/client/q1_demo_multiview.cpp). Our four fields ride along; a client that does not know the
+// line skips it as a comment.
+void team_lines(const QwServer& s, MultiviewRecorder& r) {
+  constexpr double kEvery = 0.5;
+  const ge::console::Cvar* tp = s.game->cvars.find("teamplay");
+  const double now = s.game->sv.time;
+  if (tp == nullptr || tp->number == 0 || now - r.team_told < kEvery) return;
+  r.team_told = now;
+  for (int k = 0; k < sh::kMaxClients; k++) {
+    if (!playing(s, k)) continue;
+    SvcMsg m;
+    m.id = svc::stufftext;
+    m.strings = {team_line(s, k, true)};
+    Scratch o;
+    write_svc(o.w, m, WireCtx{});
+    put_record(r.bytes, 0, kRecSingle, k, 0, o.bytes());
+  }
+}
+
 }  // namespace
 
 // ---- the server's multiview recording ----
@@ -328,6 +350,7 @@ void mvd_frame(QwServer& s, MultiviewRecorder& r) {
   if (r.spawncount != s.spawncount) {
     signon(s, r);
     r.held.clear();
+    r.team_told = -1e9;
   }
   statics(s, r);
   // The frame's clock: whole milliseconds since the signon, at least one a frame.
@@ -394,6 +417,7 @@ void mvd_frame(QwServer& s, MultiviewRecorder& r) {
     put_record(r.bytes, 0, kRecAll, 0, 0, ui.bytes());
     r.info[k] = std::move(info);
   }
+  team_lines(s, r);
   for (const MultiviewRecorder::Held& h : r.held)
     put_record(r.bytes, 0, h.kind, h.target, h.mask, h.msg);
   r.held.clear();

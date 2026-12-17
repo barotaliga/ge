@@ -362,6 +362,11 @@ struct Options {
   // The cull's reference (labs): every face it would test is drawn but the flat solid faces turned
   // away from the eye, so a picture with the whole cull shows what the cull lost and nothing else.
   bool cull_facing_only = false;
+  // r_nocull: the cull's frustum and depth pyramid left out (the set still decides, unless `pvs`
+  // is off). r_drawworld 0 (`no_world`): the world's own faces and sky not drawn; the brush models
+  // (doors, lifts) still are. Both need `cull`.
+  bool no_frustum = false;
+  bool no_world = false;
   // v2 leaves the liquids' faces to the engine's water and liquid passes; these draw a kind's
   // faces warped as the classic does instead (a game whose pass for that kind is switched off).
   bool warped_water = false, warped_slime = false, warped_lava = false;
