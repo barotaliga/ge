@@ -36,12 +36,18 @@
 # own token may use. The token arms with SQUASH, as the ruleset merges. It runs on the label's
 # events, on every arm, on a closed or merged pull request, on every push to main, when a `ci` run completes, every ten
 # minutes as a backstop, and by hand. One run at a time; a run never cancels another.
+#
+# The pull request events come as `pull_request`, not `pull_request_target`: GitHub refuses
+# `pull_request_target` on a public repository unless an Actions policy allows it (every such run
+# ended in startup_failure). A pull request from a branch of this repository gets the write token
+# this file asks for; one from a fork gets a read-only token and no secrets, so its runs are
+# skipped, and the ten-minute schedule covers it.
 name: queue
 
 on:
   push:
     branches: [main]
-  pull_request_target:
+  pull_request:
     types: [labeled, unlabeled, closed, auto_merge_enabled]
   workflow_run:
     workflows: [ci]
@@ -63,7 +69,11 @@ concurrency:
 jobs:
   queue:
     # Of the ci runs, only the merge queue's can eject anything.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'merge_group'
+    # A fork's pull request has no write token to act with: the schedule does its work.
+    if: >-
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'merge_group') &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -79,7 +89,7 @@ jobs:
       RUN_URL: ${{ github.event.workflow_run.html_url }}
     steps:
       # No checkout: this job reads and writes pull requests through the API and runs no code
-      # from any of them (pull_request_target runs with the base's token).
+      # from any of them.
       - name: The open pull requests, as the queue sees them
         run: |
           gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -f query='

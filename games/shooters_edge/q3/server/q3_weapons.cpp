@@ -47,10 +47,9 @@ namespace shooters_edge::server {
 
 namespace {
 
-constexpr float kTrailBeside = 4, kTrailBelow = -1;  // a rail's trail starts nearer the drawn gun
-constexpr int32_t kNoMark = 255;                     // a rail's end that leaves no explosion
-constexpr float kGlanceReach = 8192;                 // how far a line goes on off a sphere
-constexpr float kPlayerTop = 32;                     // a standing player's box over his place
+constexpr int32_t kNoMark = 255;      // a rail's end that leaves no explosion
+constexpr float kGlanceReach = 8192;  // how far a line goes on off a sphere
+constexpr float kPlayerTop = 32;      // a standing player's box over his place
 constexpr std::string_view kMissileNames[gc::kQ3TeamArenaWeaponCount] = {
     "", "", "", "", "grenade", "rocket", "", "", "plasma", "bfg", "hook", "nail", "prox mine", ""};
 
@@ -218,8 +217,8 @@ void fire_rail(Shot& shot, const gc::Q3Arm& arm, int32_t knock = -1) {
     Q3Ent& told = q3_temp_entity(g, gc::q3_snap_towards(end.end, start), gc::kQ3EvRailTrail);
     told.s.event_parm = parm;
     told.s.client = shot.by.s.client;
-    gc::q3_put(told.s.origin2,
-               sh::mad(sh::mad(start, kTrailBeside, shot.aim.right), kTrailBelow, shot.aim.up));
+    gc::q3_put(told.s.origin2, sh::mad(sh::mad(start, gc::kQ3RailTrailBeside, shot.aim.right),
+                                       gc::kQ3RailTrailBelow, shot.aim.up));
   };
   int32_t passed[gc::kQ3RailMaxHits];
   int through = 0, hits = 0;

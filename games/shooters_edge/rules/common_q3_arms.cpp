@@ -186,7 +186,10 @@ void fire_rail(A& q, Vec3 muzzle, int a) {
     ignore = m.ent;
     from = m.at;
   }
-  q.trailparticles(me, q.particleeffectnum(q3s(q, idx(gc::kQ3RailLine))), muzzle, last);
+  // Its trail from nearer the drawn gun.
+  const Vec3 start =
+      muzzle + q.v_right() * gc::kQ3RailTrailBeside + q.v_up() * gc::kQ3RailTrailBelow;
+  q.trailparticles(me, q.particleeffectnum(q3s(q, idx(gc::kQ3RailLine))), start, last);
 }
 
 // A missile of row `w` launched from the muzzle: on its trajectory's rate, 50 ms on its way.
