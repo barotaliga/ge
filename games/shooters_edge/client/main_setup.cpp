@@ -314,6 +314,7 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   });
   menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
   menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
+  menu_host.sebot = cl::sebot_installed(early.bot_children);  // the BOTS row only with sebot
   // SELECT GAME: the games added here, the one remix plays with marked (client/installs.hpp).
   game_menu.games().set_lister([&] {
     return cl::game_rows(base, args.profile, game_menu.game(),
@@ -321,9 +322,6 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   });
 }
 
-// Where a bot the window starts plays (client/bot_children.hpp): the server joined, or the match
-// hosted here when others can join it; none where the server seats its own (Quake III Arena's
-// bots, a campaign's companions) or the window plays alone.
 // Where a bot of the window's plays (bot_children.hpp): the server joined, else the deathmatch
 // the window hosts, on the port others join, else on a loopback port opened for the bots when
 // `open` (an `addbot`); what kept it from opening in `said`.

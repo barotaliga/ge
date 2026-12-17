@@ -160,6 +160,69 @@ std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a) {
 
 namespace {
 
+// The flags `secli bot` hands to sebot: sebot's own (bot/cli/main.cpp), named here so secli
+// refuses a typo the same way as for its own commands.
+const std::vector<gc::Flag>& bot_flags() {
+  static const std::vector<gc::Flag> flags = {
+      {"game", "<id>", "the game the server plays (q1, q2, q3)"},
+      {"config", "<bot.cfg>", "the bots' settings file"},
+      {"count", "<n>", "how many bots join"},
+      {"team", "<name>", "the bots' team"},
+      {"colour", "<n>", "the bots' colour"},
+      {"basedir", "<folder>", "the folder holding the game's folder"},
+      {"skills", "<a,b,...>", "each bot's skill (expert, average ...)"},
+      {"traits", "<a,b,...>", "the bots' traits"},
+      {"features", "<-name,+name>", "features off and on"},
+      {"name", "<prefix>", "names prefix1, prefix2 ..."},
+      {"names", "<a,b,c>", "each bot's name"},
+      {"seconds", "<n>", "leave after this long"},
+      {"until-end", "", "leave when the match ends"},
+      {"report", "<s>", "seconds between status lines (0: none)"},
+      {"seed", "<n>", "the bots' seed"},
+      {"qport", "<n>", "the first bot's qport"},
+      {"brain", "own|shared", "each bot its own mind, or one shared"},
+      {"voice", "1|0", "the bots' voice to each other"},
+      {"say-gap", "<s>", "seconds between one bot's teamsays"},
+      {"locs", "<folder>", "a folder with locs/"},
+      {"out", "<folder>", "the match folder"},
+  };
+  return flags;
+}
+
+// `secli bot ...`: the standalone bots' program, `sebot`, run beside this one with the same words
+// (docs/sebot.md): `secli bot connect 127.0.0.1:27500 --count=4`. Refused, saying so, where the
+// build or the install has no `sebot`.
+int cmd_bot(gc::Ctx& ctx) {
+  const std::string program = ge::server::program_path(ctx.self_dir, "sebot");
+  std::error_code ec;
+  if (!fs::is_regular_file(program, ec))
+    return gc::refuse(ctx, 2,
+                      "the bots are a program of their own, sebot, and none is beside secli",
+                      "build it: make sebot (it goes beside secli)");
+  // Run through the shell so sebot's lines reach this terminal as it plays (its console reads
+  // this one's input too).
+  const auto word = [](const std::string& w) {
+    std::string out = "\"";
+    for (char c : w) {
+      if (c == '"' || c == '\\' || c == '$' || c == '`') out += '\\';
+      out += c;
+    }
+    return out + "\"";
+  };
+  std::string command = word(program);
+  for (const std::string& w : ctx.words) command += " " + word(w);
+  for (const gc::Flag& f : bot_flags())
+    if (const auto it = ctx.flags.find(f.name); it != ctx.flags.end())
+      command += " " + word("--" + it->first + (it->second.empty() ? "" : "=" + it->second));
+  std::fflush(stdout);
+  std::fflush(stderr);
+  if (std::system(command.c_str()) != 0)
+    return gc::refuse(ctx, 1, "sebot ended with an error (" + command + ")",
+                      "run " + program + " --help");
+  return gc::answer(ctx, json_obj({{"program", json_str(program)}, {"code", json_num(0)}}), "",
+                    "sebot ran");
+}
+
 // The one of them the window writes its settings to.
 fs::path series_file(const gc::Ctx& ctx) {
   const std::vector<fs::path> files = series_files(ctx);
@@ -517,6 +580,11 @@ gc::Spec make() {
        {{"pov", "<player>", "whose eye of a server's replay file (default: the first in it)"}}});
   for (const gc::Command& c : hotspots_commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : hotspots_flags()) s.command_flags.push_back(f);
+  s.commands.push_back({"bot", "<sebot's words>...",
+                        "the standalone bots (sebot, beside secli) run with these words: bots that "
+                        "join a server as players",
+                        "bot connect 127.0.0.1:27500 --count=4", "shooters_edge", cmd_bot});
+  s.command_flags.push_back({"bot", bot_flags()});
   for (const gc::Command& c : bots_train_commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : bots_train_flags()) s.command_flags.push_back(f);
   s.commands.push_back(
