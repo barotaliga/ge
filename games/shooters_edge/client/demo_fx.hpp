@@ -47,6 +47,9 @@ struct DemoFx {
   std::unordered_map<int32_t, int32_t> game_shots;
   // The scene's time each player's held beam was last sent (a game's lines, sent anew each frame).
   std::unordered_map<int32_t, int32_t> game_beams;
+  // The scene's time each flying shot was last seen (a game's missiles, for the stretch each
+  // flew since: its bubbles under water).
+  std::unordered_map<int32_t, int32_t> game_flown;
   // A game whose players are its own figures, not entities (ClientModule::effects_frame): each one
   // this frame (`entity` 1 up) and the viewer's own (0: none), and the warps its own events began
   // this frame (a player's arrival or departure where the game says, never one read off where

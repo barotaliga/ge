@@ -832,6 +832,12 @@ void piece_struck(FxState& s, const double at[3], const double v[3], double t, i
 // flying entity's effect-bit mark. The running game's row (FxScene::game_fx, by its client
 // module) also says what its game does itself: its own arrivals' bursts, its rules' tint over the
 // view, its own cases from the flash bit, and its lasers in the world.
+// A GAME'S BUBBLES AS THE ENGINE'S (r_bubbles): `b` kept from `t` s in `s.own_bubbles` (no more
+// than the classic's particles could hold of them; one past is dropped), and each live one placed
+// as the engine's bubble sprite (EffectModel::bubble) where it has risen to, the spent dropped. A
+// game's row names `place_own_bubbles` as its `place_bubbles` when its trails keep bubbles here.
+void keep_bubble(FxState& s, const effects::RisingBubble& b, double t);
+void place_own_bubbles(FxState& s, int effect_models, double t, FxFrame& out);
 // Where step_fx_effects put a temporary entity, for a game module's own branches (FxModule's
 // `effect`): the scene, the effect, its point `p` (engine m), the eye (map units), the map, and
 // the face it landed on seen from a point (`at_face`, which sets `*on_face`).

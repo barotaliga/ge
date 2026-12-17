@@ -13,6 +13,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
+#include "shooters_edge/q3/client/q3_effect_meshes.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
 
 namespace shooters_edge::client {
@@ -40,6 +41,24 @@ bool q3_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxF
 // else nothing of the shared loop's (its drawer's own bolt stands).
 bool q3_beam(FxState&, const Effect&, bool beams, double) { return !beams; }
 
+// The bubbles a shot or a missile leaves under water, sent as its line (q3_scene_fx, cut to the
+// stretch under water by the shared loop): the engine's rising bubbles under r_bubbles, one every
+// `count` units, each starting, drifting and lasting as its drawer's own would; else nothing of
+// the shared loop's (its drawer's own bubbles stand).
+bool q3_named_trail(FxState& s, const Effect& e, const double*, const double*, double t, FxFrame&) {
+  if (e.name != kQ3BubblesTrail) return false;
+  if (!s.on.bubbles) return true;
+  const uint32_t seed = s.seed++;
+  for (const Q3Mote& m : q3_bubbles_along(e.end, e.at, float(e.count), seed)) {
+    effects::RisingBubble b;
+    b.at[0] = m.at.x, b.at[1] = m.at.y, b.at[2] = m.at.z;
+    b.vel[0] = m.drift.x, b.vel[1] = m.drift.y, b.vel[2] = m.drift.z;
+    b.life = double(m.life_ms) / 1000;
+    keep_bubble(s, b, t);
+  }
+  return true;
+}
+
 }  // namespace
 
 extern const FxModule q3_fx_module;
@@ -54,6 +73,8 @@ const FxModule q3_fx_module = [] {
   row.pack_point = &q3_pack_point;
   row.own_arrivals = true;  // its teleport flash, unless r_warps draws the shared warp
   row.beam = &q3_beam;
+  row.named_trail = &q3_named_trail;
+  row.place_bubbles = &place_own_bubbles;
   return row;
 }();
 
@@ -72,6 +93,7 @@ Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic)
   out.muzzles = on.muzzles;
   out.warps = on.warps;
   out.beams = on.beams;
+  out.bubbles = on.bubbles;
   return out;
 }
 

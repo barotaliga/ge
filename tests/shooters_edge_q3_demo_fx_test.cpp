@@ -8,6 +8,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
+#include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -33,6 +34,14 @@ cl::Q3SceneEffect blast_of(int32_t weapon, int32_t born_ms, bool ball = true) {
   e.born_ms = born_ms;
   e.at = {float(born_ms), 0, 0};
   return e;
+}
+
+// The effects but the bubbles' trails.
+std::vector<cl::Effect> but_bubbles(const cl::DemoFx& fx) {
+  std::vector<cl::Effect> out;
+  for (const cl::Effect& e : fx.effects)
+    if (e.name != cl::kQ3BubblesTrail) out.push_back(e);
+  return out;
 }
 
 }  // namespace
@@ -193,13 +202,13 @@ TEST(a_shotguns_pellets_go_to_the_shared_effects_as_their_lines_once) {
   scene.effects = {shot};
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == size_t(gc::kQ3PelletCount));
-  for (const cl::Effect& e : fx.effects) {
+  CHECK(but_bubbles(fx).size() == size_t(gc::kQ3PelletCount));
+  for (const cl::Effect& e : but_bubbles(fx)) {
     CHECK(e.line && e.kind == cl::EffectKind::impact && e.end.x == 0.0f);
     CHECK(e.at.x > 1000.0f);  // out in the open: the walls are the shared effects' to find
   }
   cl::q3_scene_fx(scene, fx);  // the same scene again
-  CHECK(fx.effects.size() == size_t(gc::kQ3PelletCount));
+  CHECK(but_bubbles(fx).size() == size_t(gc::kQ3PelletCount));
   // A body standing in the way bleeds where the pellets meet it; the shooter's own does not.
   cl::Q3SceneFigure body;
   body.client = 2;
@@ -209,11 +218,12 @@ TEST(a_shotguns_pellets_go_to_the_shared_effects_as_their_lines_once) {
   scene.figures = {body, own};
   scene.effects[0].born_ms = 2995;
   cl::q3_scene_fx(scene, fx);
+  const std::vector<cl::Effect> rounds = but_bubbles(fx);
   int blood = 0;
-  for (size_t i = gc::kQ3PelletCount; i < fx.effects.size(); ++i)
-    if (fx.effects[i].kind == cl::EffectKind::blood) {
+  for (size_t i = gc::kQ3PelletCount; i < rounds.size(); ++i)
+    if (rounds[i].kind == cl::EffectKind::blood) {
       ++blood;
-      CHECK(fx.effects[i].at.x >= 184.0f && fx.effects[i].at.x <= 216.0f);  // in its box
+      CHECK(rounds[i].at.x >= 184.0f && rounds[i].at.x <= 216.0f);  // in its box
     }
   CHECK(blood > 0);
 }
@@ -243,4 +253,54 @@ TEST(a_lightning_guns_bolt_is_the_shared_beam_as_its_line_stopped_at_a_body) {
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.effects.size() == size_t{2});
   CHECK(fx.effects[1].end.x >= 284.0f && fx.effects[1].end.x <= 316.0f);
+}
+
+TEST(shots_and_missiles_send_their_bubbles_as_lines_which_r_bubbles_keeps_as_the_engines) {
+  cl::Q3Scene scene;
+  scene.time_ms = 5000;
+  cl::Q3SceneEffect rail = blast_of(gc::kQ3Railgun, 4990, false);
+  rail.from_muzzle = true;
+  rail.to = {0, 0, 0};  // its muzzle
+  rail.at = {320, 0, 0};
+  scene.effects = {rail};
+  cl::Q3SceneShot rocket = shot_of(80, gc::kQ3RocketLauncher);
+  rocket.velocity = {900, 0, 0};
+  scene.shots = {rocket};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);  // the rocket new to the frame: no stretch flown yet
+  CHECK(fx.effects.size() == size_t{1});
+  const cl::Effect shot = fx.effects[0];
+  CHECK(shot.kind == cl::EffectKind::named_trail && shot.name == cl::kQ3BubblesTrail);
+  CHECK(shot.line && shot.end.x == 0.0f && shot.at.x == 320.0f);
+  CHECK(shot.count == cl::kQ3ShotBubbleSpace);
+  scene.time_ms = 5100;  // a tenth of a second on: the rail's taken, the rocket flew 90 units
+  scene.shots[0].origin.x += 90;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == size_t{2});
+  CHECK(fx.effects[1].count == cl::kQ3MissileBubbleSpace);
+  CHECK(fx.effects[1].end.x > 79.0f && fx.effects[1].end.x < 81.0f);  // from where it was
+  CHECK(fx.effects[1].at.x > 169.0f && fx.effects[1].at.x < 171.0f);
+  // The shared loop's row: the engine's rising bubbles under r_bubbles, one every 32 units of the
+  // stretch it kept, else none of its own (the drawer's bubbles stand).
+  const cl::FxModule& q3 = cl::fx_of("q3");
+  cl::FxState s;
+  cl::Effect wet = shot;
+  wet.line = false;
+  const double p[3] = {0, 0, 0};
+  cl::FxFrame out;
+  CHECK(q3.named_trail(s, wet, p, p, 1.0, out) && s.own_bubbles.empty());
+  s.on.bubbles = true;
+  CHECK(q3.named_trail(s, wet, p, p, 1.0, out));
+  CHECK(s.own_bubbles.size() >= size_t{9} && s.own_bubbles.size() <= size_t{10});
+  for (const cl::FxState::OwnBubble& b : s.own_bubbles) {
+    CHECK(b.b.at[0] >= 0 && b.b.at[0] < 320 && b.b.vel[2] > 0 && b.born == 1.0);
+    CHECK(b.b.life >= 1.0 && b.b.life <= 1.25);
+  }
+  q3.place_bubbles(s, 100, 1.5, out);
+  CHECK(out.models.size() == s.own_bubbles.size());
+  q3.place_bubbles(s, 100, 3.0, out);  // all risen and gone
+  CHECK(s.own_bubbles.empty());
+  cl::Effect other = wet;
+  other.name = "q3_other";
+  CHECK(!q3.named_trail(s, other, p, p, 1.0, out));
 }

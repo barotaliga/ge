@@ -47,11 +47,11 @@ constexpr float kFlashDrop = 24;     // the teleport's model under the place it 
 constexpr float kCrackleBack = 16;   // the crackle, short of what the bolt struck
 constexpr int32_t kPuffStepMs = 50;  // a puff of smoke this often
 // A bubble: half its side, how fast it drifts each way and rises, how long it lasts at least and
-// how much longer at most; a shot's bubbles are this far apart, a missile's this near; the most
-// one line throws.
+// how much longer at most; a shot's bubbles are this far apart, a missile's this near
+// (q3_demo_fx.hpp's, the shared bubbles' too); the most one line throws.
 constexpr float kBubbleRadius = 3, kBubbleDrift = 5, kBubbleRise = 6;
 constexpr int32_t kBubbleMs = 1000, kBubbleMoreMs = 250;
-constexpr float kShotBubbles = 32, kMissileBubbles = 8;
+constexpr float kShotBubbles = kQ3ShotBubbleSpace, kMissileBubbles = kQ3MissileBubbleSpace;
 constexpr size_t kBubbleMost = 64;
 // A rail's rings: how far below the shot its muzzle end lies, how far out the first is, the
 // step along it (a ring every other step), their distance from the line and drift out from it,
