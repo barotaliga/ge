@@ -211,6 +211,8 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   // Every server this window started for the game left (its own in-process one, a dedicated
   // program), so the next game finds its ports free.
   if (cl::stop_window_servers()) console.print("Stopped the server you started for the last game.");
+  if (cl::bot_children_stop(r.early.bot_children))  // its bots played on that server
+    console.print("Your bots left with the last game.");
   sn::remote_leave_game(remote, menu_host.game_open);  // its server plays the game left
   files = std::move(fresh);
   menu_sounds.forget();  // the new game's own clicks

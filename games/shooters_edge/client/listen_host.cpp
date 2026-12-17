@@ -467,6 +467,12 @@ bool start_map(Listen& l, std::string& error) {
       return false;
     }
   }
+  // A match the window plays alone with bots of its own: their loopback port again (none opened:
+  // they wait in vain and leave with the window, `listen_bot_port` opens one at the next addbot).
+  if (l.opt.port <= 0 && l.opt.transport == nullptr && l.bot_port > 0 &&
+      !ge::net::open_udp_transport(
+          *port, ge::net::ipv4(127, 0, 0, 1, static_cast<uint16_t>(l.bot_port)), nullptr))
+    l.bot_port = 0;
   if ((l.opt.port > 0 || l.opt.transport != nullptr) && !open_logins(l, c, error)) {
     if (l.opt.transport == nullptr) ge::net::close_transport(*port);
     return false;
