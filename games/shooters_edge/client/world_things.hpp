@@ -44,6 +44,7 @@ struct Picture;
 namespace shooters_edge::client {
 
 struct FxFrame;
+struct Burning;
 
 // What the read hands a game: where its things' materials join, and what the match shows.
 struct ThingsRead {
@@ -101,6 +102,8 @@ struct ThingsFrame {
   const ge::brush::app::SceneEye* through = nullptr;
   // The player's picture settings, a game's own effect switches among them; null: as made.
   const ge::classic::look::Picture* picture = nullptr;
+  // Who is burning (r_burning, burning.hpp) as the last frame left them; null: no one.
+  const Burning* burning = nullptr;
   // The world was read for the classic picture: it draws that until it is read again, whatever
   // look `picture` names now (world_draw.cpp's look_stale), and so do the things.
   bool classic = false;

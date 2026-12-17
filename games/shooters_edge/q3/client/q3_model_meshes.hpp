@@ -105,6 +105,8 @@ class Q3MeshList {
   // Meshes [first, first + count) come into being by `warp` (PlacedMesh::warp: its axis in the
   // map's axes), its sweep measured from `from` (map units).
   void warp(size_t first, size_t count, const ge::render::MorphWarp& warp, const float from[3]);
+  // Meshes [first, first + count) burn by `burn` (PlacedMesh::burn).
+  void burn(size_t first, size_t count, const ge::render::MorphBurn& burn);
   morph::Blended scratch;  // a model between its frames, kept from one model to the next
   // The frame's lights that move, as the view is given them: every model added while they are
   // set is lit by them too. `clear` leaves them as they are.

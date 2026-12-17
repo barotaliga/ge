@@ -121,9 +121,10 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
 void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::app::BspDraw& bsp,
                     uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height);
 
-// The player's picture settings for the game's things (ThingsFrame::picture), which must outlive
-// the draws; null: as made.
-void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture);
+// The player's picture settings for the game's things (ThingsFrame::picture), and who is burning
+// (ThingsFrame::burning), which must outlive the draws; null: as made, none.
+void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture,
+                       const Burning* burning = nullptr);
 // What the read holds, for the window's lists: the pictures (`imagelist`), the materials
 // (`shaderlist`), and the game's things' models and skins (`modellist`, `skinlist`).
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
