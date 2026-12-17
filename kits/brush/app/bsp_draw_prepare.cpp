@@ -570,8 +570,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     GE_ZONE("bsp.cull");
     // The modern water drawn by its own pass is see-through too: the set sees on into it.
     const bool own_water = o.mode == Mode::v2 && !o.warped_water;
-    prepare_bsp_cull(device, d.cull, s, view.eye, d.culled_frames > 0 && occlusion_culled(o),
-                     o.pvs && !see_through_any(o), d.areas, own_water, o.cull_facing_only);
+    prepare_bsp_cull(
+        device, d.cull, s, view.eye, d.culled_frames > 0 && occlusion_culled(o),
+        o.pvs && !see_through_any(o), d.areas, own_water,
+        {.facing_only = o.cull_facing_only, .no_frustum = o.no_frustum, .no_world = o.no_world});
     ++d.culled_frames;
   } else {
     d.culled_frames = 0;

@@ -51,7 +51,8 @@ struct MaterialLines {
   uint32_t count = 0;   // line ends the frame draws
 };
 
-// The pipeline, for a pass over `colour` and `depth` (the depth is neither read nor written).
+// The pipeline, for a pass over `colour` and `depth` (the depth is neither read nor written;
+// Undefined: a pass with no depth).
 void create_material_lines(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialLines& lines,
                            wgpu::TextureFormat colour, wgpu::TextureFormat depth);
 // The frame's line ends (map units, three floats each) written, with the rows from map units

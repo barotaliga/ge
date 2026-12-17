@@ -23,7 +23,7 @@ struct Chunk {
 };
 
 struct Params {
-  info: vec4u,  // chunks, indices in the source, the pyramid usable (1), facing faces only (1)
+  info: vec4u,  // chunks, indices in the source, the pyramid usable (1), facing faces only (1) | no frustum (2)
 };
 
 @group(1) @binding(0) var<uniform> params: Params;
@@ -130,7 +130,7 @@ fn test_early(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   // The reference (bsp_cull.hpp's `facing_only`): every face that faces the eye.
-  if (params.info.w != 0u) {
+  if ((params.info.w & 1u) != 0u) {
     atomicAdd(&args[kStats + kStatEarly], 1u);
     chunk_words[i].y = 2u;
     chunk_words[i].x = ch.count;
@@ -142,7 +142,7 @@ fn test_early(@builtin(global_invocation_id) id: vec3u) {
   }
   let lo = ch.lo - frame.eye.xyz;
   let hi = ch.hi - frame.eye.xyz;
-  if (outside(lo, hi)) {
+  if ((params.info.w & 2u) == 0u && outside(lo, hi)) {
     atomicAdd(&args[kStats + kStatFrustum], 1u);
     return;
   }

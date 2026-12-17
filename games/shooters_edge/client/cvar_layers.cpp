@@ -18,6 +18,7 @@
 // ge:keywords gl_picmip gl_texturemode r_wallcolor r_floorcolor r_skycolor r_drawviewmodel
 // ge:keywords r_viewmodelsize r_viewmodeloffset r_viewmodellastfired cl_muzzleflash cl_gunalpha
 // ge:keywords cl_bob cl_bobcycle cl_bobup cl_rollangle cl_rollspeed gl_cshiftpercent gl_polyblend
+// ge:keywords add_map_cheats r_novis r_nocull r_drawworld r_showtris
 // ge:keywords crosshairsize crosshaircolor cl_crossx cl_thirdperson cl_hightrack mvd_autotrack
 // ge:skill console shooter
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
@@ -189,6 +190,36 @@ int switch_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GamePr
   const size_t before = c.cvars().size() + c.cvars().synonyms().size();
   add_game_cvars(c, v, now, b);
   return moved + static_cast<int>(c.cvars().size() + c.cvars().synonyms().size() - before);
+}
+
+void add_map_cheats(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on) {
+  namespace gc = ge::console;
+  struct Cheat {
+    const char *name, *fallback, *help, *values, *related;
+    bool ge::classic::Q3FxSwitches::*field;
+  };
+  static constexpr Cheat kCheats[] = {
+      {"r_novis", "0", "Ignores what the map says can be seen from where you stand.",
+       "0: off (the default); 1: only the view's edges leave walls out", "r_nocull",
+       &ge::classic::Q3FxSwitches::no_vis},
+      {"r_nocull", "0", "Draws walls outside the view's edges too.",
+       "0: off (the default); 1: nothing is left out by the view's edges", "r_novis",
+       &ge::classic::Q3FxSwitches::no_cull},
+      {"r_drawworld", "1", "Draws the level's walls, floors and sky.",
+       "1: drawn (the default); 0: only doors, lifts and what moves", "r_drawentities",
+       &ge::classic::Q3FxSwitches::draw_world},
+      {"r_showtris", "0", "Draws the edges of every triangle in sight over the picture.",
+       "0: off (the default); 1: white edges, never hidden by a wall", "r_drawworld",
+       &ge::classic::Q3FxSwitches::show_tris}};
+  for (const Cheat& c : kCheats)
+    v.bind({.name = c.name,
+            .fallback = c.fallback,
+            .flags = gc::kCheat,
+            .help = c.help,
+            .kind = gc::CvarKind::boolean,
+            .values = c.values,
+            .related = c.related},
+           &(on.*c.field));
 }
 
 }  // namespace shooters_edge::client
