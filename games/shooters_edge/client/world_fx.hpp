@@ -630,6 +630,8 @@ struct FxFrame {
   std::span<const std::string> q3_figures, q3_skins;
   // The map materials the rules swap now, as the server sends them ("" none; 46 maps).
   std::string_view material_swaps;
+  // The game's own figures where they stand (FxScene::game_bodies): burnt in lava, fumed in slime.
+  std::vector<Placed> game_bodies;
 };
 
 // A player's dust and the sweep of his warp from where he stands (`origin`, `angles`: map units
@@ -700,8 +702,11 @@ struct FxScene {
   // `bodies`.
   std::vector<Warp> game_warps;
   std::function<Placed(int)> placed_of;  // a player as placed (empty Placed: not known)
-  std::function<float(int)> health_of;   // an entity's health (a wound healed by a respawn)
-  std::function<bool(int)> corpse_of;    // a dead body lying (its rules' deadflag): shots meet it
+  // A game whose players are its own figures, not models of ours (Quake III Arena's): where each
+  // stands this frame (entity 1 up, no model), for what the world does to a body (r_burning).
+  std::vector<Placed> game_bodies;
+  std::function<float(int)> health_of;  // an entity's health (a wound healed by a respawn)
+  std::function<bool(int)> corpse_of;   // a dead body lying (its rules' deadflag): shots meet it
   // The local player (`own` 0: none, as in a demo's free view).
   int own = 0;
   PlayerState me;

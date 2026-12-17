@@ -65,7 +65,9 @@ constexpr GameReach kReach[] = {
      "wait or spread is not known to a client)"},
     {"r_missiles", "WNUN",
      "qw: no monsters; q2: read by its own monsters' effects, not checked yet; q3: no monsters"},
-    {"r_burning", "WWUM", "q2: not checked yet; q3: no effects of ours (M107f)"},
+    {"r_burning", "WWUP",
+     "q2: not checked yet; q3: its players smoke, catch fire and fume, their skins not charred "
+     "(its figures are drawn by its own materials)"},
     {"r_fog", "WWUW",
      "q2: not checked yet; q3: over its figures, marks and sky too; its fog brushes are "
      "r_fog_areas's"},
