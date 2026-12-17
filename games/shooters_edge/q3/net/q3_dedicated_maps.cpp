@@ -74,6 +74,35 @@ void told_state(Game& g) {
   tell("sv_running", g.serve.running ? "1" : "0");
 }
 
+// The level's map played out of its map pack (genres/shooter/map_pack_slot.hpp), when nothing the
+// server mounted holds the map: a zip pack is listed last under its alias in the game folder's
+// top (q3_packs.hpp), wanted, so a client that lacks it fetches it and mounts it as its own; our
+// client is told its path too (`sv_mapPack`) and keeps it beside the map. A pack of another kind
+// is no pack to a client of this game, and is not told.
+void tell_map_pack(Game& g, Q3PackList& list, const std::string& map) {
+  list.map_pack.clear();
+  std::string file = "maps/" + map + ".bsp";
+  for (char& c : file) c = char(std::tolower(uint8_t(c)));
+  if (ge::vfs::find(g.files.vfs, file) != nullptr) return;
+  const gc::content::MapPackOpen open = gc::content::open_map_pack_of(g.files);
+  if (open.map != file || open.name.empty()) return;
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> bytes = gc::content::find_file(g.files, open.name, store);
+  const std::string folder = g.mod.empty() ? std::string(g.content->base_dir) : g.mod;
+  Q3Pack pack;
+  if (!q3_pack_of_zip(q3_map_pack_alias(folder, map), bytes, pack)) return;
+  pack.wanted = true;
+  const std::string alias = pack.name + ".pk3";
+  auto kept = std::find_if(g.map_packs.begin(), g.map_packs.end(),
+                           [&](const auto& p) { return p.first == alias; });
+  if (kept == g.map_packs.end())
+    g.map_packs.emplace_back(alias, std::vector<uint8_t>(bytes.begin(), bytes.end()));
+  else if (!std::equal(bytes.begin(), bytes.end(), kept->second.begin(), kept->second.end()))
+    kept->second.assign(bytes.begin(), bytes.end());
+  list.map_pack = open.name;
+  list.packs.push_back(std::move(pack));
+}
+
 // `fresh` served to whoever is in; the level before it is let go once the match has left it.
 // The packs clients are told for the level on `map`, and whether they must prove them.
 void tell_packs(Game& g, const std::string& map) {
@@ -88,10 +117,13 @@ void tell_packs(Game& g, const std::string& map) {
         "No pk3 under the game folder holds the game's two programs (vm/cgame.qvm and "
         "vm/ui.qvm), so clients' files are not checked. Set sv_pure 0 to say so yourself.");
   }
+  tell_map_pack(g, list, map);
   if (!g.serve.host.end.pack_bytes) {
-    const gc::content::SearchPath* files = &g.files;
-    g.serve.host.end.pack_bytes = [files](std::string_view name) {
-      return q3_pack_file(files->vfs, name);
+    Game* game = &g;
+    g.serve.host.end.pack_bytes = [game](std::string_view name) -> std::span<const uint8_t> {
+      for (const auto& [alias, bytes] : game->map_packs)
+        if (ge::vfs::same_name(alias, name)) return bytes;
+      return q3_pack_file(game->files.vfs, name);
     };
   }
 }

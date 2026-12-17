@@ -42,6 +42,7 @@
 #include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "temp_dir.hpp"
+#include "vfs/search.hpp"
 
 namespace {
 
@@ -170,7 +171,8 @@ struct Session {
   ge::forward::Forward first, second;
   uint16_t next_up = 31000;
   std::string map = "hall";
-  fs::path window_base;  // the window's own install when it is not the server's
+  fs::path window_base;     // the window's own install when it is not the server's
+  std::string window_game;  // the game folder the window opens ("" the install alone)
 
   bool sends_files = false;  // the server's sv_allowdownload
   bool synchronous = false;  // the server's g_synchronousClients
@@ -187,8 +189,8 @@ struct Session {
     CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
     if (server.state == nullptr) return false;
     std::string why;
-    CHECK_MSG(gc::content::open_game_dir((window_base.empty() ? base : window_base).string(), "",
-                                         files, why, *gc::content::find_profile("q3")),
+    CHECK_MSG(gc::content::open_game_dir((window_base.empty() ? base : window_base).string(),
+                                         window_game, files, why, *gc::content::find_profile("q3")),
               why);
     remote.game = [] { return net_module("q3"); };
     if (with_packs) remote.packs_from = &files.vfs;
@@ -620,4 +622,59 @@ TEST(the_connections_words_say_what_the_join_holds) {
   });
   CHECK_MSG(frames > 10, std::to_string(frames));
   remote_disconnect(s.remote);
+}
+
+TEST(a_map_played_out_of_its_pack_is_fetched_whole_and_kept_beside_it) {
+  const fs::path there = game_folder("ge_q3_remote_map_pack_sv");
+  const fs::path here = game_folder("ge_q3_remote_map_pack_cl");
+  // The server reads the level out of its map pack: no pack it mounts holds the map.
+  const std::vector<uint8_t> yard = yard_pack();
+  fs::create_directories(there / "baseq3" / "maps");
+  write_pack(there / "baseq3" / "maps" / "yard.pk3", yard);
+  const auto join = [&](Session& s) {
+    s.map = "yard";
+    s.sends_files = true;
+    s.window_base = here;
+    s.window_game = "baseq3";  // as the window opens it: a pack written beside a map is found
+    s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
+                              std::string& why) {
+      return keep_fetched_pack(s.files, name, bytes, why);
+    };
+    return s.open(there, true);
+  };
+  const auto said = [](const Session& s, std::string_view part) {
+    return std::any_of(s.said.begin(), s.said.end(), [part](const std::string& line) {
+      return line.find(part) != std::string::npos;
+    });
+  };
+  {
+    Session s;
+    if (!join(s)) return;
+    s.run(8);
+    CHECK_MSG(s.remote.active, s.remote.why);
+    // Fetched under its alias, kept beside the map: not a pack of the game folder's top.
+    CHECK(said(s, "Fetching baseq3/maps-yard.pk3") && said(s, "Fetched baseq3/maps-yard.pk3"));
+    CHECK(q3_dedicated_serve(s.server.state).host.end.packs_sent == 1);
+    CHECK(!fs::exists(here / "baseq3" / "maps-yard.pk3"));
+    std::ifstream kept(here / "baseq3" / "maps" / "yard.pk3", std::ios::binary);
+    const std::vector<uint8_t> on_disk((std::istreambuf_iterator<char>(kept)),
+                                       std::istreambuf_iterator<char>());
+    CHECK(on_disk == yard);
+    CHECK(ge::vfs::find(s.files.vfs, "maps/yard.bsp") == nullptr);  // opened with its map alone
+    std::vector<uint8_t> store;
+    CHECK(gc::content::find_file(s.files, "maps/yard.bsp", store).size() == floor_bsp().size());
+    CHECK_MSG(s.new_levels == 1, std::to_string(s.new_levels) + " levels");
+    remote_disconnect(s.remote);
+  }
+  {
+    // Joined again, the pack beside the map is the window's own: nothing is fetched.
+    Session s;
+    if (!join(s)) return;
+    s.run(6);
+    CHECK_MSG(s.remote.active, s.remote.why);
+    CHECK(!said(s, "Fetching") && q3_dedicated_serve(s.server.state).host.end.packs_sent == 0);
+    remote_disconnect(s.remote);
+  }
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
 }

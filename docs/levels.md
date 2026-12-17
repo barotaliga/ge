@@ -788,15 +788,19 @@ keys, the world's music, any other key whose value ends like a sound, a model or
 mod's entities name files under keys of their own), the sky box's six sides, a 38 map's wall
 textures and the pictures standing in for pixels a 29 map does not carry, and the files beside the
 map (its coloured light, entity file, place names, notes). What a game's logic loads by itself is
-not in the map and is not followed; a 46 map's materials are named by scripts and not followed
-yet.
+not in the map and is not followed. A 46 map's materials are named by scripts, so building its pack
+(`classic/content/map_pack_build.hpp`) follows each name its surfaces and fog volumes give to the
+script that defines it and every picture that definition draws (its stages, its sky box), or, with
+no definition, to the plain picture of that name.
 
 **Building one** (`classic/content/map_pack_build.hpp`, `secli map pack`): each need is PACKED
 when it is a loose file in a game folder (or comes out of the map's own pack, packed again),
 INSTALLED when an archive the game mounted holds it (the game's own packs and a mod's are every
 player's already, and not ours to hand on), and MISSING when no place holds it. The pack is a
 pack archive while every path fits its 55 bytes, a zip of stored entries (`.pk3`) past that,
-written whole and renamed in; the same files give the same bytes on every platform.
+written whole and renamed in; the same files give the same bytes on every platform. A game whose
+every pack is a zip (Quake III Arena) always gets a `.pk3`, so a player of the original game can
+mount it too.
 
 ```sh
 secli map pack 2forts5 --dry-run     # the plan: packed, installed, missing
@@ -817,6 +821,20 @@ them all, from the server's web address first, then the channel:
 | --- | --- | --- |
 | QuakeWorld | the server info key `*mappack` (`maps/2forts5.pak`) | our client; any other client ignores a key it does not know |
 | Quake II | the stuffed line `mappack <path>` before `precache` | sent only to a client that agreed bit 32768 of the ge set (`net/ge_ext.hpp`) |
+| Quake III Arena | the system info's `sv_mapPack` (`maps/q3ctfx.pk3`), the pack listed among the level's packs under an alias, `baseq3/maps-q3ctfx` | every client fetches the alias; ours, told the path, keeps it beside the map |
+
+Quake III Arena fetches nothing but whole packs, so its server lists a zip map pack among the
+packs the level needs under an ALIAS in the game folder's top (`<folder>/maps-<name>`,
+`q3/net/q3_packs.hpp`): a client of the original game fetches it and mounts it as a pack of its own
+(`maps-` sorts before the game's `pak`, so the game's files still win), which is what the loose
+files are to the other games' stock clients. Our client, told the pack's path (`sv_mapPack`), keeps
+the same bytes as `maps/<name>.pk3` beside the map instead, where it is opened with that map alone,
+and counts the pack it holds there among its own, so it is not fetched again. A map pack of any
+other kind than a zip is played by the server and not offered.
+
+While a map is read out of its pack, its materials come with it (`classic/content/materials.hpp`):
+the pack's scripts are read after every script the game lists, so a name the game defines keeps the
+game's definition, and the pack's pictures count as there.
 
 The client takes a pack only for a map it lacks and only when the pack is named after that map;
 its files count as fetched, so none is asked for again, and the pack is kept as it came in
@@ -828,7 +846,8 @@ by one. A server's download switches for maps gate the pack as they gate the map
 `maps/<name>.pak` in the player's folder: the map starts the pack and every file fetched after it
 for that level joins it, the pack written whole again each time and opened at once. Players'
 skins and figures are no map's and stay where they always went; so does a file the server said
-comes out of an archive.
+comes out of an archive. Quake III Arena fetches no loose file, so there the setting has nothing
+to keep.
 
 **Carried by the map itself.** A map's file may carry its files as a zip on its end
 (`maps/<name>.bsp`, the map's bytes and then a whole zip, each file pathed from the game folder):

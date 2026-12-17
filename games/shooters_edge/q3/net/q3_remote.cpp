@@ -652,7 +652,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       q.in_level = false;
       // Packs the level needs and the window lacks: fetched before anything of it is read.
       if (r.keep_pack && r.packs_from != nullptr) {
-        q.fetching = q3_packs_missing(system, q3_packs_mounted(*r.packs_from));
+        q.fetching = q3_packs_missing(system, q3_window_packs(r, system, q.loading));
         for (const std::string& name : q.fetching)
           if (std::find(q.fetched.begin(), q.fetched.end(), name) != q.fetched.end()) {
             dropped = "The server's " + name + " is not the one it sent";
@@ -716,7 +716,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     if (e.kind == Q3ClientEvent::Kind::fetched && !q.fetching.empty()) {
       const std::string name = q.fetching.front();
       std::string why;
-      if (!r.keep_pack(name, end.fetch.bytes, why)) {
+      const std::string& system = end.stream.game.strings[size_t(kQ3CsSystemInfo)];
+      if (!r.keep_pack(q3_kept_pack_name(system, q.loading, name), end.fetch.bytes, why)) {
         dropped = name;
         dropped += " came but was not kept: ";
         dropped += why;

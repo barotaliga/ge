@@ -157,11 +157,14 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
   namespace fs = std::filesystem;
   const size_t slash = name.find('/');
   const std::string folder = name.substr(0, slash);
-  const std::string file = slash == std::string::npos ? std::string() : name.substr(slash + 1);
+  std::string file = slash == std::string::npos ? std::string() : name.substr(slash + 1);
   const auto folded = [](std::string text) {
     for (char& c : text) c = char(std::tolower(uint8_t(c)));
     return text;
   };
+  // A map's pack ("baseq3/maps/q3ctfx.pk3") is kept beside its map and opened with it alone.
+  const bool map_pack = folded(file).starts_with("maps/");
+  if (map_pack) file.erase(0, 5);
   bool plain =
       file.size() > 4 && file.ends_with(".pk3") && file.front() != '_' && file.front() != '.';
   for (const char c : file)
@@ -179,20 +182,30 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
     why = "it is no pack of this game's folder";
     return false;
   }
-  const fs::path at = home / file;
+  const fs::path at = map_pack ? home / "maps" / file : home / file;
   std::error_code ec;
   if (fs::exists(at, ec)) {
     why = "a file of that name is there already";
     return false;
   }
-  if (!ge::vfs::add_archive(&files.vfs, at.generic_string(),
-                            std::vector<uint8_t>(bytes.begin(), bytes.end()), game, &why)) {
+  const std::string map_file = "maps/" + folded(file.substr(0, file.size() - 4)) + ".bsp";
+  if (map_pack) {
+    ge::vfs::SearchPath pack;
+    if (!ge::vfs::open_map_pack(name, std::vector<uint8_t>(bytes.begin(), bytes.end()), map_file,
+                                &pack, &why)) {
+      why = "it does not open as the map's pack (" + why + ")";
+      return false;
+    }
+    fs::create_directories(at.parent_path(), ec);
+  } else if (!ge::vfs::add_archive(&files.vfs, at.generic_string(),
+                                   std::vector<uint8_t>(bytes.begin(), bytes.end()), game, &why)) {
     why = "it does not open as a pack (" + why + ")";
     return false;
   }
   // Written beside the game's packs under another name first, so a write cut short leaves no
   // pack behind; the next start mounts it from there.
-  const fs::path part = home / (file + ".part");
+  fs::path part = at;
+  part += ".part";
   {
     std::ofstream out(part, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
@@ -202,10 +215,11 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
   if (!ec) fs::rename(part, at, ec);
   if (ec) {
     fs::remove(part, ec);
-    files.vfs.sources.pop_back();
+    if (!map_pack) files.vfs.sources.pop_back();
     why = "it could not be written to the game's folder";
     return false;
   }
+  if (map_pack) ge::classic::content::refresh_map_pack(files, map_file);
   return true;
 }
 
