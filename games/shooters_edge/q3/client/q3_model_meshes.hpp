@@ -102,6 +102,9 @@ class Q3MeshList {
   // The meshes of `from` from its `first` on, added as they are (a mesh built once and kept);
   // their vertices as added here.
   std::span<brush::app::SceneVertex> append(const Q3MeshList& from, size_t first = 0);
+  // Meshes [first, first + count) come into being by `warp` (PlacedMesh::warp: its axis in the
+  // map's axes), its sweep measured from `from` (map units).
+  void warp(size_t first, size_t count, const ge::render::MorphWarp& warp, const float from[3]);
   morph::Blended scratch;  // a model between its frames, kept from one model to the next
   // The frame's lights that move, as the view is given them: every model added while they are
   // set is lit by them too. `clear` leaves them as they are.

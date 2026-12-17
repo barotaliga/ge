@@ -211,6 +211,9 @@ class Q3Things final : public WorldThings {
   void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
                    uint8_t shown, uint8_t tint = 0);
   void add_wounds(const Q3Scene& scene);
+  // r_warps: the figures the shared effects say are coming into being (FxFrame::game_bodies)
+  // dissolve in.
+  void warp_arrivals(const ThingsFrame& f);
   // r_gore (client/ragdoll_gore.hpp, q3_things_gore.cpp): the bodies the game burst this frame torn
   // from their own figures, then every torn piece drawn with its caps.
   void begin_gore(const ThingsFrame& f, const Q3Scene& scene);

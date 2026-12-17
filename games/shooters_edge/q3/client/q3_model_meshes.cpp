@@ -137,6 +137,14 @@ std::span<const ba::PlacedMesh> Q3MeshList::placed() {
   return meshes_;
 }
 
+void Q3MeshList::warp(size_t first, size_t count, const ge::render::MorphWarp& warp,
+                      const float from[3]) {
+  for (size_t i = first; i < first + count && i < meshes_.size(); ++i) {
+    meshes_[i].warp = warp;
+    std::copy_n(from, 3, meshes_[i].warp_from);
+  }
+}
+
 ba::MeshRoom Q3MeshList::room() const {
   return {uint32_t(meshes_.size()), uint32_t(vertices_.size()), uint32_t(indices_.size())};
 }

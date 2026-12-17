@@ -592,6 +592,13 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
       m.warp = player_dust(m.origin, m.angles, m.entity, pitch_up).warp;
       m.warp.shown = float(shown);
     }
+    // A game's own figures (Quake III Arena's) come into being the same way, drawn by the game.
+    for (Placed& m : out.game_bodies) {
+      const double shown = arrival_shown(s.warps, m.entity, t);
+      if (shown >= 1) continue;
+      m.warp = player_dust(m.origin, m.angles, m.entity, pitch_up).warp;
+      m.warp.shown = float(shown);
+    }
     out.held_shown = 1;  // his own weapon is never warped: he fights on at once
     // His own arrival's warp of the whole view, in the colour of the pack's teleport fog (its
     // specks' brightest, 7..14), made as bright as a colour goes.

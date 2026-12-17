@@ -398,6 +398,8 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
       continue;  // the shared hit's hole
     if (shared_.glows && e.kind == Q3EffectKind::burst && !q3_glow_name(e.weapon).empty())
       continue;  // the shared glowing melt
+    if (shared_.burns && e.kind == Q3EffectKind::burst && e.weapon == gc::kQ3LightningGun)
+      continue;  // the shared beam's burn
     // In the effect's second colour (a rail's is its shooter's; white leaves the mark its own).
     marks_.stamp(*f.map, e.mark, e.at, e.facing, e.mark_radius,
                  float(chance(e.at, int32_t(e.mark)) % 360u), e.colour2, now_ms_);

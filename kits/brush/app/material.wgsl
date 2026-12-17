@@ -19,6 +19,13 @@
 // ge:keywords moving-light light-blob
 // ge:skill brush render
 
+// A stage's colour is a display value, 1 its white: what the warp's edge is measured in.
+fn white_luminance() -> f32 {
+  return 1.0;
+}
+
+#include "render/wgsl/warp.wgsl"
+
 struct Frame {
   clip: mat4x4f,  // map units to clip space
   eye: vec4f,     // the eye, map units
@@ -99,6 +106,10 @@ struct Record {
   deforms: array<Deform, 3>,
   layers: array<Layer, 2>,
   morph: Morph,
+  // Coming into being (material_scene.hpp's `warp`): the warp in the map's axes, its `d.w` the
+  // metres a map unit; `warp_from` the point its sweep is measured from.
+  warp: Warp,
+  warp_from: vec4f,
 };
 @group(0) @binding(1) var<storage, read> records: array<Record>;
 // 1 x 1: red is the white of the frame played over (its luminance for a display value of 1).
@@ -135,6 +146,8 @@ struct VertexOut {
   @location(3) @interpolate(flat) record: u32,
   @location(4) kept: f32,
   @location(5) far: f32,  // map units from the eye (1e30: the sky, at the far plane)
+  // The warp's place: the point in the mesh's own frame (m), and how far along the sweep (m).
+  @location(6) warp_at: vec4f,
 };
 
 // The sine table read at `place` turns of a wave: 1024 steps, the fraction of a step dropped
@@ -343,6 +356,8 @@ fn vs_main(given: VertexIn) -> VertexOut {
     o.clip = frame.clip * vec4f(placed, 1.0);
   }
   o.kept = dot(placed, frame.keep.xyz) - frame.keep.w;
+  let w = records[v.record].warp;
+  o.warp_at = vec4f(pos * w.d.w, dot((placed - records[v.record].warp_from.xyz) * w.d.w, w.b.xyz));
   o.far = select(length(placed - frame.eye.xyz), 1e30, records[v.record].at_far == 1u);
   if (records[v.record].at_far == 1u) {
     // The sky: behind everything.
@@ -413,7 +428,20 @@ fn as_display(l: vec3f) -> vec3f {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
-  return area_fogged(in, flat_fogged(in, stage_colour(in)));
+  // Coming into being: not there yet past the cut, the band at it turned to ash.
+  let w = records[in.record].warp;
+  var burn = 0.0;
+  if (w.a.x < 1.0) {
+    burn = warp_burn(w, in.warp_at.xyz, in.warp_at.w);
+    if (burn < 0.0) {
+      discard;
+    }
+  }
+  var c = stage_colour(in);
+  if (burn > 0.0) {
+    c = vec4f(warp_shade(w, c.rgb, burn), c.a);
+  }
+  return area_fogged(in, flat_fogged(in, c));
 }
 
 // The frame's fog in areas over a draw's colour, as its blend takes it (`Fog::flat`), so a stage

@@ -339,6 +339,24 @@ void Q3Things::add_picture(const ba::SceneEye& eye, const Vec3f& at, float radiu
   add_q3_picture(list_, eye, at, radius, 0, mesh);
 }
 
+void Q3Things::warp_arrivals(const ThingsFrame& f) {
+  if (f.fx == nullptr || f.classic) return;
+  for (const Placed& body : f.fx->game_bodies) {
+    if (body.warp.shown >= 1) continue;
+    // The shared effects number a figure one past the game's entity.
+    for (const ThingsCaster& c : casters_) {
+      if (c.entity + 1 != body.entity) continue;
+      // Its sweep in the map's axes (z up), where the shared effects' are the engine's (y up).
+      ge::render::MorphWarp warp = body.warp;
+      warp.axis[1] = body.warp.axis[2];
+      warp.axis[2] = body.warp.axis[1];
+      const float from[3] = {body.origin.x, body.origin.y, body.origin.z};
+      list_.warp(c.first, c.count, warp, from);
+      break;
+    }
+  }
+}
+
 // The frame's fresh blood pinned to the skin of the figure it was struck from, and every wound
 // drawn where its figure's skin stands now: a dark hole, the blood stained round it. A figure that
 // got up again (a respawn) is whole.

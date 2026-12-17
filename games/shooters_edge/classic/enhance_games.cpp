@@ -19,17 +19,18 @@ constexpr GameReach kReach[] = {
     {"r_upscaler", "WWWW", ""},  // the bake's, the same enhancer for every pack
     {"r_relief", "WWWW", ""},
     {"r_parallax", "WWWW", ""},
-    {"r_glow", "WWUU", "q2: q3: no glowing texel on the lab's spot, not checked yet"},
+    {"r_glow", "WWUN",
+     "q2: not checked yet; q3: its lamps glow by their own stages in every look, nothing to add"},
     {"scr_upscale", "WWWP",
      "q3: its HUD and menus draw their own pictures, only some from the cache"},
     {"r_rebake", "WWWW", ""},
-    {"r_flicker", "WWUU",
-     "q2: its light styles not checked yet; q3: its own lights not checked yet"},
+    {"r_flicker", "WWUN",
+     "q2: its light styles not checked yet; q3: no light styles, its torches' light is baked"},
     {"r_shadows_live", "WWWW", ""},  // q2: its lamp panels cast (brush/lights.hpp)
     {"r_ao", "WWWW", ""},
-    {"r_decals", "WWUP",
-     "q2: not checked yet; q3: scorches, holes and the rail's, plasma's and BFG's melts shared; "
-     "its lightning, nail and blood marks its own"},
+    {"r_decals", "WWUW",
+     "q2: not checked yet; q3: scorches, holes, nail holes, the lightning's burn and the rail's, "
+     "plasma's and BFG's melts shared; its gibs' stains stay with its own gibs"},
     {"r_water", "WWUW", "q2: not checked yet"},
     {"r_lava", "WWUW", "q2: not checked yet"},
     {"r_slime", "WWUW", "q2: not checked yet"},
@@ -59,8 +60,9 @@ constexpr GameReach kReach[] = {
     {"r_beams", "WWUW",
      "q2: read by its own effects, not checked yet; q3: the lightning gun's bolt, sent as its "
      "line"},
-    {"r_warps", "WWUP",
-     "q2: not checked yet; q3: the dust and the view's warp, its figures not dissolved (M107f)"},
+    {"r_warps", "WWUW",
+     "q2: not checked yet; q3: the dust, the view's warp and its figures dissolving in; one "
+     "leaving goes at once, its dust where it stood"},
     {"r_respawns", "WWUW",
      "q2: not checked yet; q3: clocked from each pickup seen by the game's own times (a map's "
      "wait or spread is not known to a client)"},
@@ -73,16 +75,19 @@ constexpr GameReach kReach[] = {
      "q2: not checked yet; q3: over its figures, marks and sky too; its fog brushes are "
      "r_fog_areas's"},
     {"r_fog_areas", "WWUW", "q2: not checked yet; q3: its fog brushes, in place of its own fog"},
-    {"r_clouds", "WWUU", "q2: q3: not checked yet"},
-    {"r_wind", "WWUU", "q2: q3: not checked yet"},
+    {"r_clouds", "WWUN",
+     "q2: not checked yet; q3: its skies are its own materials, with their own cloud layers"},
+    {"r_wind", "WWUW",
+     "q2: not checked yet; q3: its fires under an open sky sway, as Quake's (indoors sheltered)"},
     {"r_reflections", "WWUP",
      "q2: not checked yet; q3: traced on its polished floors (r_raytrace 2), no gloss for the "
      "probe at r_raytrace 0 on q3dm1 (M107e)"},
-    {"r_bloom", "WWUU", "q2: q3: not checked yet"},
+    {"r_bloom", "WWUW", "q2: not checked yet"},
     {"r_models_upscale", "WWUW",
      "q2: not checked yet; q3: its figures', weapons' and items' pictures from the cache's skins"},
-    {"r_models_smooth", "WWUP",
-     "q2: not checked yet; q3: read, md3s not smoothed as Quake's (M107f)"},
+    {"r_models_smooth", "WWUN",
+     "q2: not checked yet; q3: its models' pictures are always filtered and their frames drawn "
+     "between, as the game drew them"},
     {"r_viewmodel_light", "WWUW", "q2: not checked yet"},
     {"s_upscale", "WWUW", "q2: not checked yet; q3: its steps and borrowed voices by their files"},
     {"s_acoustics", "WWUW", "q2: not checked yet"},

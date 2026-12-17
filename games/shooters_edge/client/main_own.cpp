@@ -53,7 +53,6 @@
 #include "render/debug_views.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/client/args.hpp"
-#include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/client_module.hpp"

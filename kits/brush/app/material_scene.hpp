@@ -423,8 +423,13 @@ struct StageRecord {
   StageDeform deforms[3];
   StageLayer layers[2];
   StageMorph morph;  // a mesh played on the GPU: its blend and light (material_morph.hpp)
+  // A mesh coming into being (a figure arriving through a teleporter): render/morph.hpp's
+  // `pack_warp` of its warp in the map's axes, `shown` 1 the plain draw; the last word the metres
+  // a map unit. `warp_from` the point its sweep is measured from (map units: the figure's foot).
+  float warp[16] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  float warp_from[4] = {};
 };
-static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80);
+static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80);
 
 // ── A stage over a frame that keeps light ──
 

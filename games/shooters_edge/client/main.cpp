@@ -95,7 +95,6 @@
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/client/args.hpp"
-#include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -495,10 +494,7 @@ int run_main(int argc, char** argv) {
   auto& bench_folder = late.bench_folder;
   auto& bench_models = late.bench_models;
   auto& bench_failed = late.bench_failed;
-  auto& queue = late.queue;
-  auto& held = late.held;
   auto& con_keys = late.con_keys;
-  auto& input = late.input;
   auto& shown = late.shown;
   auto& switching = late.switching;
   auto& switch_t = late.switch_t;
@@ -772,15 +768,6 @@ int run_main(int argc, char** argv) {
     set_faders();
     heard_here.frame(listen, remix, files, static_cast<float>(dt), voice);
   };
-  // THE BOT CLIENT (`--bots=N --server=<host:port> --team=<name>`): client/bot_client.hpp.
-  if (args.bots > 0) {
-    cl::BotClientRun bots{args,    *window,     *devices,  input,         queue,
-                          held,    console,     con_view,  con_keys,      text_on,
-                          *device, surface,     *title,    files,         picture,
-                          overlay, con_look,    shot_copy, shots,         w,
-                          h,       px_per_unit, quit,      acquire_frame, present_frame};
-    return cl::run_bot_client(bots);
-  }
   size_t printed = 0, centred = 0;
   uint64_t last = first_ns;
   double game_t = 0;         // the game's clock, s: the sum of the frames' game times

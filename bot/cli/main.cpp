@@ -33,14 +33,6 @@
 #include <thread>
 #include <vector>
 
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#else
-#include <unistd.h>
-#endif
-
 #include "bot/squad/feed.hpp"
 #include "bot/squad/squad_games.hpp"
 #include "bot/squad/team.hpp"
@@ -49,6 +41,18 @@
 #include "shooterbots/handles.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+
+// The OS header last: windows.h defines `near` and `far` as empty macros, which would wipe the
+// bots' fields of those names out of the headers above.
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#undef near
+#undef far
+#else
+#include <unistd.h>
+#endif
 
 namespace sn = shooters_edge::net;
 
