@@ -42,6 +42,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
@@ -149,7 +150,7 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
            bool quiet) {
   std::string error;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(*s.files, map_name, error);
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0"};
   if (!map || !cl::listen_start(g.l, progs(), std::move(map), opt, error)) {
     lab.note(std::string("se-q2-deaths: ") + k.name + ": " + error);

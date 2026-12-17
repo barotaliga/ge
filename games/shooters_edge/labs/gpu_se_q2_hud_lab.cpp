@@ -43,6 +43,7 @@
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/client/q2_bar.hpp"
@@ -348,7 +349,7 @@ void run(gl::Lab& lab) {
     ge::hud::net_arrived(lag, 40 + 30 * ((i * 7) % 11) / 10.0);
   }
   for (int m = 0; m < int(std::size(kMoments)); m++) {
-    cl::ListenOptions opt = shooters_edge::net::listen_options();
+    cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
     opt.console = {"deathmatch 0"};
     cl::Listen l;
     std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, map_name, error);

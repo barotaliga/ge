@@ -1,0 +1,125 @@
+// A third-family weapon joined from its parts at the eye (games/shooters_edge/classic/
+// held_parts.hpp): the weapon hung on its hands' tag_weapon and the barrel on the weapon's
+// tag_barrel, every vertex moved where it then stands; each surface's picture in a band of the one
+// skin; a weapon whose hands the files lack refused with the file named, one the files lack
+// refused with no reason.
+//
+// ge:summary Tests a third-family weapon joined from its weapon, hands and barrel files
+// ge:keywords test held_parts md3 tag_weapon tag_barrel hands atlas joined-model
+// ge:skill classic testing
+#include <array>
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "assets/image.hpp"
+#include "assets/tga.hpp"
+#include "check.hpp"
+#include "morph/write.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/held_parts.hpp"
+#include "vfs/zip.hpp"
+
+namespace ct = ge::classic::content;
+namespace mo = ge::morph;
+
+namespace {
+
+// The sample octahedron with one tag placed at `at` on every frame, its picture `skin`.
+mo::Model weapon(const char* tag, std::array<float, 3> at, const char* skin) {
+  mo::Model m = mo::sample_model();
+  m.skins.clear();
+  m.skin_paths = {skin};
+  if (tag != nullptr) {
+    m.tag_names = {tag};
+    for (mo::Frame& f : m.frames) f.tags = {mo::TagPose{at, {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}}};
+  }
+  return m;
+}
+
+// Hands of tags alone, their tag_weapon at `at`, turned a quarter about the upright.
+mo::Model hands(std::array<float, 3> at) {
+  mo::Model m;
+  m.tag_names = {"tag_weapon"};
+  m.frames.resize(1);
+  m.frames[0].name = "rest";
+  m.frames[0].tags = {mo::TagPose{at, {{{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}}}};
+  return m;
+}
+
+// Within a 64th of a unit: the family keeps its positions in 64ths.
+void near(float got, double want, double within) {
+  CHECK_MSG(std::abs(double(got) - want) <= within,
+            "got " + std::to_string(got) + ", want " + std::to_string(want));
+}
+
+ge::assets::Image picture(int w, int h, uint8_t grey) {
+  return {w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4, grey)};
+}
+
+ct::SearchPath files(bool with_barrel, bool with_hands) {
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> in = {
+      {"models/w/w.md3", mo::write_model3(weapon("tag_barrel", {4, 0, 0}, "models/w/w.tga"))},
+      {"models/w/w.tga", ge::assets::encode_tga(picture(8, 4, 60))},
+      {"models/w/b.tga", ge::assets::encode_tga(picture(4, 8, 200))}};
+  if (with_hands) in.push_back({"models/w/w_hand.md3", mo::write_model3(hands({10, -4, -6}))});
+  if (with_barrel)
+    in.push_back(
+        {"models/w/w_barrel.md3", mo::write_model3(weapon(nullptr, {}, "models/w/b.tga"))});
+  ct::SearchPath f;
+  std::string error;
+  CHECK_MSG(ct::add_archive(f, "pak0.pk3", ge::vfs::write_stored_zip(in), error), error);
+  return f;
+}
+
+}  // namespace
+
+TEST(a_weapon_is_hung_on_its_hands_and_its_barrel_on_the_weapon) {
+  const mo::Model own = mo::sample_model();
+  const uint32_t n = own.vertex_count();
+  ct::OpenedModel m;
+  std::string error;
+  CHECK(ge::classic::joins_parts("models/w/W.MD3") && !ge::classic::joins_parts("progs/a.mdl"));
+  CHECK_MSG(ge::classic::held_parts(files(true, true), "models/w/w.md3", m, error), error);
+  CHECK(m.form == ct::ModelForm::morph && m.morph.frames.size() == 1);
+  CHECK(m.morph.vertex_count() == 2 * n && m.morph.indices.size() == 2 * own.indices.size());
+  CHECK(m.morph.source_vertex.size() == std::size_t{2} * n);
+  // The hands' tag turns the weapon a quarter (its forward is the eye's left) and moves it.
+  const std::vector<float>& p = m.morph.frames[0].positions;
+  for (uint32_t v = 0; v < n; ++v) {
+    const float* q = &own.frames[0].positions[size_t(v) * 3];
+    near(p[size_t(v) * 3 + 0], 10 - q[1], 1.0 / 64);
+    near(p[size_t(v) * 3 + 1], -4 + q[0], 1.0 / 64);
+    near(p[size_t(v) * 3 + 2], -6 + q[2], 1.0 / 64);
+    // The barrel four units along the weapon's own forward: the eye's left.
+    near(p[size_t(n + v) * 3 + 0], 10 - q[1], 1.0 / 64);
+    near(p[size_t(n + v) * 3 + 1], -4 + 4 + q[0], 1.0 / 64);
+  }
+  // One skin: the weapon's picture over the barrel's, each surface's coordinates in its band.
+  CHECK(m.skins.size() == 1 && m.skins[0].width == 8 && m.skins[0].height == 12);
+  CHECK(m.skins[0].rgba[0] == 60 && m.skins[0].rgba[size_t(4 * 8 + 0) * 4] == 200);
+  CHECK(m.skins[0].rgba[size_t(4 * 8 + 5) * 4 + 3] == 0);  // past the barrel's own width
+  for (uint32_t v = 0; v < n; ++v) {
+    CHECK(m.morph.st[size_t(v) * 2 + 1] <= 4.0f / 12);
+    CHECK(m.morph.st[size_t(n + v) * 2 + 1] >= 4.0f / 12);
+    CHECK(m.morph.st[size_t(n + v) * 2] <= 0.5f);
+  }
+}
+
+TEST(a_weapon_without_a_barrel_file_is_the_weapon_alone) {
+  ct::OpenedModel m;
+  std::string error;
+  CHECK_MSG(ge::classic::held_parts(files(false, true), "models/w/w.md3", m, error), error);
+  CHECK(m.morph.vertex_count() == mo::sample_model().vertex_count());
+  CHECK(m.skins.size() == 1 && m.skins[0].height == 4);
+}
+
+TEST(a_weapon_whose_hands_are_missing_is_refused_with_the_file) {
+  ct::OpenedModel m;
+  std::string error;
+  CHECK(!ge::classic::held_parts(files(true, false), "models/w/w.md3", m, error));
+  CHECK_MSG(error.find("models/w/w_hand.md3") != std::string::npos, error);
+  // A weapon the files lack: no reason, as open_model says it.
+  CHECK(!ge::classic::held_parts(files(true, true), "models/x/x.md3", m, error) && error.empty());
+}

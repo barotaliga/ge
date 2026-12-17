@@ -1,0 +1,221 @@
+// A third-family weapon joined from its parts at the eye (held_parts.hpp).
+//
+// ge:summary Joins a third-family weapon's weapon, hands and barrel files into one at-eye model
+// ge:keywords held_parts md3 tag_weapon tag_barrel hands atlas joined-model
+// ge:skill classic morph
+// ge:test tests/classic_held_parts_test.cpp
+#include "shooters_edge/classic/held_parts.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "morph/tags.hpp"
+
+namespace ge::classic {
+
+namespace {
+
+namespace mo = ge::morph;
+
+// One part of the weapon: its model and where it stands against the eye.
+struct Part {
+  content::OpenedModel opened;
+  mo::TagPose place;
+};
+
+// `stem` with `tail` and the family's ending after it ("models/x/x" + "_hand").
+std::string beside(std::string_view stem, std::string_view tail) {
+  std::string s(stem);
+  s.append(tail).append(".md3");
+  return s;
+}
+
+// The model `path` when the files hold it and it reads as the third family's.
+bool open_part(const content::SearchPath& files, const std::string& path, content::OpenedModel& out,
+               std::string& error) {
+  error.clear();
+  if (!content::open_model(files, path, out, error)) return false;
+  if (out.form != content::ModelForm::morph || out.morph.frames.empty()) {
+    error = path + " is not a model of the third family";
+    return false;
+  }
+  return true;
+}
+
+// The most times a surface's picture repeats each way in its band.
+constexpr int kMostRepeats = 8;
+
+// The grey a surface whose picture the files lack is drawn in.
+assets::Image grey() {
+  assets::Image g;
+  g.width = g.height = 1;
+  g.rgba = {128, 128, 128, 255};
+  return g;
+}
+
+}  // namespace
+
+bool joins_parts(std::string_view name) {
+  const std::string f = content::folded(name);
+  return f.size() > 4 && f.ends_with(".md3");
+}
+
+std::string surface_picture(const brush::MaterialBook* book, const std::string& material) {
+  const brush::Material* m = book != nullptr ? book->find(material) : nullptr;
+  if (m == nullptr || !m->scripted) return material;
+  // A material that only adds light over what is behind it (a glow, a sheen) hides nothing.
+  if (!m->stages.empty() && m->stages[0].src == brush::Factor::one &&
+      m->stages[0].dst == brush::Factor::one)
+    return "";
+  for (const brush::Stage& st : m->stages) {
+    if (!st.active) break;
+    const brush::Layer& l = st.layers[0];
+    if (!l.frames.empty() && l.frames[0].kind == brush::PictureKind::file) return l.frames[0].name;
+  }
+  return material;
+}
+
+bool held_parts(const content::SearchPath& files, std::string_view name, content::OpenedModel& out,
+                std::string& error, const brush::MaterialBook* book) {
+  out = {};
+  error.clear();
+  if (!joins_parts(name)) {
+    error = std::string(name) + " is not a model of the third family";
+    return false;
+  }
+  const std::string_view stem = name.substr(0, name.size() - 4);
+  std::vector<Part> parts(1);
+  if (!open_part(files, std::string(name), parts[0].opened, error)) return false;
+  // The hands at the eye on their rest frame; the weapon on their tag.
+  content::OpenedModel hands;
+  if (!open_part(files, beside(stem, "_hand"), hands, error)) {
+    if (error.empty()) error = "the files lack its hands, " + beside(stem, "_hand");
+    return false;
+  }
+  mo::TagPose grip;
+  if (!mo::tag_between(hands.morph, "tag_weapon", 0, 0, 1, &grip)) {
+    error = beside(stem, "_hand") + " carries no tag_weapon";
+    return false;
+  }
+  parts[0].place = mo::hung_on(mo::TagPose{}, grip);
+  // A barrel of its own (the machinegun's, the gauntlet's) on the weapon's tag.
+  mo::TagPose at_barrel;
+  if (mo::tag_between(parts[0].opened.morph, "tag_barrel", 0, 0, 1, &at_barrel)) {
+    Part barrel;
+    std::string why;
+    if (open_part(files, beside(stem, "_barrel"), barrel.opened, why)) {
+      barrel.place = mo::hung_on(parts[0].place, at_barrel);
+      parts.push_back(std::move(barrel));
+    }
+  }
+  // Each surface's picture, and the bands they are laid in: a surface whose coordinates run past
+  // its picture's edge (a pattern repeated along it) gets the picture as many times over as they
+  // run, so its band holds every repeat.
+  struct Band {
+    assets::Image picture;
+    int top = 0;
+    bool drawn = true;
+    float from[2] = {0, 0};  // the whole repeats its coordinates start in
+    int over[2] = {1, 1};    // the repeats across and down
+    int one[2] = {1, 1};     // one repeat's size, px
+  };
+  std::vector<std::vector<Band>> bands(parts.size());
+  int width = 1, height = 0;
+  for (size_t p = 0; p < parts.size(); ++p) {
+    const mo::Model& m = parts[p].opened.morph;
+    for (const mo::Surface& s : m.surfaces) {
+      Band b;
+      std::optional<assets::Image> img;
+      if (!s.materials.empty() && !s.materials[0].empty()) {
+        const std::string pic = surface_picture(book, s.materials[0]);
+        b.drawn = !pic.empty();
+        if (b.drawn) img = content::open_picture(files, pic);
+      }
+      if (!b.drawn) {
+        bands[p].push_back(std::move(b));
+        continue;
+      }
+      const assets::Image one = img && img->width > 0 && img->height > 0 ? std::move(*img) : grey();
+      for (int k = 0; k < 2; ++k) {
+        float lo = 0, hi = 1;
+        for (uint32_t v = s.first_vertex; v < s.first_vertex + s.vertex_count; ++v) {
+          lo = std::min(lo, m.st[size_t(v) * 2 + size_t(k)]);
+          hi = std::max(hi, m.st[size_t(v) * 2 + size_t(k)]);
+        }
+        b.from[k] = std::floor(lo);
+        b.over[k] = std::clamp(int(std::ceil(hi) - b.from[k]), 1, kMostRepeats);
+      }
+      b.one[0] = one.width;
+      b.one[1] = one.height;
+      b.picture.width = one.width * b.over[0];
+      b.picture.height = one.height * b.over[1];
+      b.picture.rgba.resize(size_t(b.picture.width) * size_t(b.picture.height) * 4);
+      for (int y = 0; y < b.picture.height; ++y)
+        for (int x = 0; x < b.picture.width; ++x)
+          std::copy_n(
+              one.rgba.begin() + (ptrdiff_t(y % one.height) * one.width + x % one.width) * 4, 4,
+              b.picture.rgba.begin() + (ptrdiff_t(y) * b.picture.width + x) * 4);
+      b.top = height;
+      height += b.picture.height;
+      width = std::max(width, b.picture.width);
+      bands[p].push_back(std::move(b));
+    }
+  }
+  if (height == 0) {
+    error = std::string(name) + " has no surfaces";
+    return false;
+  }
+  mo::Model& joined = out.morph;
+  joined.frames.resize(1);
+  mo::Frame& frame = joined.frames[0];
+  frame.name = "joined";
+  frame.min = {1e30f, 1e30f, 1e30f};
+  frame.max = {-1e30f, -1e30f, -1e30f};
+  joined.skin_width = width;
+  joined.skin_height = height;
+  assets::Image atlas;
+  atlas.width = width;
+  atlas.height = height;
+  atlas.rgba.assign(size_t(width) * size_t(height) * 4, 0);
+  for (size_t p = 0; p < parts.size(); ++p) {
+    const mo::Model& m = parts[p].opened.morph;
+    const mo::TagPose& at = parts[p].place;
+    const mo::Frame& f0 = m.frames[0];
+    for (size_t si = 0; si < m.surfaces.size(); ++si) {
+      const mo::Surface& s = m.surfaces[si];
+      const Band& b = bands[p][si];
+      if (!b.drawn) continue;
+      const uint32_t base = joined.vertex_count();
+      for (uint32_t v = s.first_vertex; v < s.first_vertex + s.vertex_count; ++v) {
+        const float* q = &f0.positions[size_t(v) * 3];
+        for (size_t k = 0; k < 3; ++k) {
+          const float x =
+              at.origin[k] + at.axis[0][k] * q[0] + at.axis[1][k] * q[1] + at.axis[2][k] * q[2];
+          frame.positions.push_back(x);
+          frame.min[k] = std::min(frame.min[k], x);
+          frame.max[k] = std::max(frame.max[k], x);
+        }
+        joined.source_vertex.push_back(int(joined.source_vertex.size()));  // smoothed apart
+        // Into the surface's band, past its first repeat's corner; held to the band.
+        const float u = std::clamp(m.st[size_t(v) * 2] - b.from[0], 0.0f, float(b.over[0]));
+        const float w = std::clamp(m.st[size_t(v) * 2 + 1] - b.from[1], 0.0f, float(b.over[1]));
+        joined.st.push_back(u * float(b.one[0]) / float(width));
+        joined.st.push_back((float(b.top) + w * float(b.one[1])) / float(height));
+      }
+      for (uint32_t i = s.first_index; i < s.first_index + s.index_count; ++i)
+        joined.indices.push_back(base + (m.indices[i] - s.first_vertex));
+      for (int y = 0; y < b.picture.height; ++y)
+        std::copy_n(b.picture.rgba.begin() + ptrdiff_t(y) * b.picture.width * 4,
+                    size_t(b.picture.width) * 4,
+                    atlas.rgba.begin() + (ptrdiff_t(b.top + y) * width) * 4);
+    }
+  }
+  out.form = content::ModelForm::morph;
+  out.skins.push_back(std::move(atlas));
+  return true;
+}
+
+}  // namespace ge::classic

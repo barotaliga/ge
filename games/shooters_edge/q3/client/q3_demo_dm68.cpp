@@ -23,7 +23,7 @@ void put_i32(std::vector<uint8_t>& out, int32_t v) {
   for (int i = 0; i < 4; i++) out.push_back(uint8_t(uint32_t(v) >> (8 * i)));
 }
 
-enum class Block : uint8_t { message, end, cut, bad };
+enum class Block : uint8_t { message, end, mark, cut, bad };
 
 // The block at `at`: its sequence and message, `at` moved past it.
 Block next_block(std::span<const uint8_t> file, size_t& at, int32_t& sequence,
@@ -32,7 +32,7 @@ Block next_block(std::span<const uint8_t> file, size_t& at, int32_t& sequence,
   if (file.size() - at < 8) return Block::cut;
   sequence = read_i32(file, at);
   length = read_i32(file, at + 4);
-  if (length == -1) return Block::end;
+  if (length == -1) return Block::mark;
   if (length < 0 || size_t(length) > net::kQ3MaxMessage) return Block::bad;
   if (file.size() - at - 8 < size_t(length)) return Block::cut;
   message = file.subspan(at + 8, size_t(length));
@@ -67,6 +67,9 @@ Q3DemoRead q3_demo_next(Q3DemoReader& d, std::string& error) {
   int32_t length = 0;
   switch (next_block(d.file, d.at, d.sequence, message, length)) {
     case Block::end:
+      return Q3DemoRead::end;
+    case Block::mark:
+      d.marked = true;
       return Q3DemoRead::end;
     case Block::cut:
       d.cut = true;

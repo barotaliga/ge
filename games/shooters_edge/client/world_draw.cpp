@@ -449,6 +449,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // From above (the live map's dive): faces seen from behind left out, every leaf's faces drawn.
   o.from_above = f.from_above;
   if (f.from_above) o.pvs = false;
+  if (f.picture != nullptr && f.picture->q3fx.no_vis) o.pvs = false;  // r_novis
   f.rec.begin_frame(d);
   // The last frame's camera for the reflections' march (none with them off: nothing reads it).
   // The night lifted through the sky faces (the veil): the moon's disc drawn so as to come out as

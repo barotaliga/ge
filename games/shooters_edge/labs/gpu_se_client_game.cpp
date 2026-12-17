@@ -69,6 +69,7 @@
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
@@ -328,10 +329,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     }
     lab.note(said);
     // `--remix-items=1` (`cr_items` naming the other game): this game's rules wear its things.
-    // Quake II's rules wear Quake's by name instead (`sv_wear`).
+    // Quake II's rules wear Quake's by name instead, and fire Quake III Arena's whole
+    // (`sv_wear`).
     if (lab.arg("remix-items") == "1") {
       remix.worn = shooters_edge::profiles::remix_arsenal(played, state.other);
       remix.looks = shooters_edge::profiles::remix_looks(played, state.other);
+      remix.arms = shooters_edge::profiles::remix_arms(played, state.other);  // weapons alone
       lo.arsenal = cl::worn_lines(remix, lo.arsenal);
     }
     // `--remix-models=1` (`cr_models` naming the other game): every player its figure.
@@ -625,14 +628,32 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   }
   // `--weapon=<impulse>`: every weapon and ammunition given, that one taken in hand and raised.
   if (const int impulse = static_cast<int>(lab.arg_num("weapon")); impulse > 0) {
-    cl::set_field_named(l, 1, "items", 1 + 2 + 4 + 8 + 16 + 32 + 64 + 4096);
-    for (const char* ammo : {"ammo_shells", "ammo_nails", "ammo_rockets", "ammo_cells"})
-      cl::set_field_named(l, 1, ammo, 100);
+    // Quake II's rules: the weapon its key `impulse` chooses (1 the blaster, 2 the shotgun ...)
+    // given with its ammunition and used, as its `use` command does.
+    if (auto* sq = l.rules ? shooters_edge::server::q2_of(*l.rules) : nullptr;
+        sq != nullptr && impulse <= shooters_edge::server::kSqWeaponCount) {
+      const auto& row = shooters_edge::server::kSqWeapons[static_cast<size_t>(impulse - 1)];
+      auto& body = sq->players[0].body;
+      if (row.item != nullptr) body.counts[shooters_edge::server::sq_item(row.item, row.pack)] = 1;
+      if (row.ammo != shooters_edge::server::SqAmmo::none)
+        body.ammo[static_cast<int>(row.ammo)] = 200;
+      l.rules->client_command(0, std::string("use ") + row.name);
+    } else {
+      cl::set_field_named(l, 1, "items", 1 + 2 + 4 + 8 + 16 + 32 + 64 + 4096);
+      for (const char* ammo : {"ammo_shells", "ammo_nails", "ammo_rockets", "ammo_cells"})
+        cl::set_field_named(l, 1, ammo, 100);
+    }
     sh::MoveCmd cmd;
     cmd.msec = 13;
     cmd.angles = {l.view.x, l.view.y, 0};
     cmd.impulse = static_cast<uint8_t>(impulse);
-    for (int i = 0; i < 60; i++) {
+    // A second, or until Quake II's hand is ready (the blaster put away, the new weapon raised:
+    // a shot held before that is never fired).
+    const auto* sq = l.rules ? shooters_edge::server::q2_of(*l.rules) : nullptr;
+    for (int i = 0;
+         i < 60 || (sq != nullptr && i < 400 &&
+                    sq->players[0].hand.state != shooters_edge::server::SqHandState::ready);
+         i++) {
       cl::listen_frame(l, cmd);
       cmd.impulse = 0;
       t += 0.013;

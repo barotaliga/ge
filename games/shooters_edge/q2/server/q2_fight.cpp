@@ -445,7 +445,10 @@ void fight_print(Q2Server& s, int slot, const std::string& text, int level) {
 
 void fight_monster_bullet(Q2Server& s, int from, sh::Vec3f start, sh::Vec3f end, int damage,
                           int kick, int cause) {
-  const Line l = shoot_line(s, start, end, 0, from);
+  Line l = shoot_line(s, start, end, 0, from);
+  sh::Vec3f wet_from;
+  const bool wet =
+      wet_course(s, start, end, gc::kQ2BulletSpreadH, gc::kQ2BulletSpreadV, 0, from, l, wet_from);
   sh::Vec3f dir = end - start;
   sh::normalize(dir);
   if (l.player >= 0) {
@@ -459,6 +462,7 @@ void fight_monster_bullet(Q2Server& s, int from, sh::Vec3f start, sh::Vec3f end,
       map_damage(s, l.mover, -1, damage);
     effect(s, "te_gunshot", l.end, l.normal);
   }
+  if (wet) wet_bubbles(s, wet_from, l.end);
 }
 
 void fight_monster_launch(Q2Server& s, int from, SqShot kind, sh::Vec3f start, sh::Vec3f dir,

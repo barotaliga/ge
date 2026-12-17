@@ -530,13 +530,18 @@ TEST(a_mods_named_effects_reach_the_player_by_name_or_as_the_classic_effect) {
     return ev;
   };
   namespace sv = shooters_edge::server;
-  l.server->out.events.push_back(event(sv::EventKind::point_effect, "spark_fountain"));
-  l.server->out.events.push_back(event(sv::EventKind::point_effect, "TE_GUNSHOT"));
-  l.server->out.events.push_back(event(sv::EventKind::point_effect, "te_explosion"));
-  l.server->out.events.push_back(event(sv::EventKind::trail_effect, "spark_trail"));
+  // Each as the server sends one: counted in the sink's total, which the window takes from.
+  const auto push = [&l](sv::NetEvent ev) {
+    l.server->out.events.push_back(std::move(ev));
+    l.server->out.events_total++;
+  };
+  push(event(sv::EventKind::point_effect, "spark_fountain"));
+  push(event(sv::EventKind::point_effect, "TE_GUNSHOT"));
+  push(event(sv::EventKind::point_effect, "te_explosion"));
+  push(event(sv::EventKind::trail_effect, "spark_trail"));
   sv::NetEvent other = event(sv::EventKind::point_effect, "for_someone_else");
   other.to = 2;
-  l.server->out.events.push_back(other);
+  push(other);
   cl::listen_frame(l, {});
   CHECK_MSG(l.effects.size() == before + 3, std::to_string(l.effects.size() - before));
   if (l.effects.size() != before + 3) return;

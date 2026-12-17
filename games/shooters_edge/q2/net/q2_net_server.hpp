@@ -477,8 +477,11 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   ge::server::StuffLists stuff_lists;  // `addstuffcmd`: run at connect and at begin
   std::string force_reconnect;         // sv_force_reconnect as the level started with it
   bool killed = false;                 // `killserver`: nothing answered until the next map
-  std::vector<gn::Address> acks;       // masters' acknowledgements, for the game to read
-  uint32_t junk = 0x2545F491u;         // the forced reconnect's random strings' state
+  // Only bots on (the core's `sv_bots_rest`): the datagrams are still read, so the next person
+  // can connect, but the rules run no frame and the level's clock stands.
+  bool resting = false;
+  std::vector<gn::Address> acks;  // masters' acknowledgements, for the game to read
+  uint32_t junk = 0x2545F491u;    // the forced reconnect's random strings' state
 };
 
 // Serves the started Quake II runner `rules` (a map loaded) on `t`. False when `rules` is not the

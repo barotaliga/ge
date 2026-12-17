@@ -8,6 +8,11 @@
 // not stall at once; after that each block grows the open demo. The player that runs out before
 // the next block holds its last frame (`tv_live_hold`) until the broadcast ends.
 //
+// A MATCH OF EVERY PLAYER (a Quake III Arena server's broadcast, or its TV node's on the engine's
+// wire) is no recording: the game module that knows the stream reads it as one player's eye
+// (`ClientModule::live_eye`), written as the game's own recording as the blocks come, and the
+// viewer changes the eye with `demo_track <slot>` or the track keys.
+//
 // THE WINDOW'S END (`TvWatch`): a UDP socket and a TV client (engine/tv/net_link.hpp) joined to
 // the node, `se -tv <host:port>` (the hub's `<game>://tv/<node>/<stream>` link through the CLI).
 //
@@ -16,7 +21,7 @@
 //
 // ge:summary A live TV broadcast played as a growing demo: the web viewer's and the window's
 // ge:keywords tv live broadcast watch growing-demo unpack_more lead hold tv_watch tv-client
-// ge:keywords se-tv open-in-the-game
+// ge:keywords se-tv open-in-the-game live-eye eye q3 demo_track
 // ge:skill net replay
 // ge:test tests/shooters_edge_tv_live_test.cpp
 #pragma once
@@ -29,6 +34,7 @@
 
 #include "net/address.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "tv/net_link.hpp"
@@ -41,6 +47,12 @@ inline constexpr int64_t kLiveLead = 2;
 
 struct TvLive {
   DemoUnpacker unpacker;
+  // A broadcast that is no recording (Quake III Arena's match of every player): a game module's
+  // reader of one player's eye in the unpacker's place (`ClientModule::live_eye`). The demo's
+  // `track` (demo_track, the track keys) picks the eye; the change shows from the blocks not yet
+  // in hand, a second or two on.
+  std::unique_ptr<LiveEye> eye;
+  bool probed = false;           // the modules were asked for an eye reader
   std::vector<uint8_t> opening;  // the recording before it opens (`kLiveLead` blocks)
   bool open = false;             // the recording is the demo's and grows there
 };

@@ -679,6 +679,20 @@ TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
   for (const sv::SqWeaponRow& row : sv::kSqWeapons) {
     if (row.pack != gc::Q2Pack::base) continue;
     const std::string name = row.view_model;
+    // Quake III Arena's weapons are their own family, held by their hands' tag_weapon.
+    if (name.ends_with(".md3")) {
+      ge::morph::Model weapon = ge::morph::sample_model();
+      weapon.skins.clear();
+      weapon.skin_paths = {name.substr(0, name.size() - 4) + ".tga"};
+      listed.push_back({name, ge::morph::write_model3(weapon)});
+      ge::morph::Model hand;
+      hand.tag_names = {"tag_weapon"};
+      hand.frames.resize(1);
+      hand.frames[0].tags = {ge::morph::TagPose{{0, 0, 0}, {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}}};
+      listed.push_back(
+          {name.substr(0, name.size() - 4) + "_hand.md3", ge::morph::write_model3(hand)});
+      continue;
+    }
     listed.push_back({name, name.ends_with(".mdl")
                                 ? ge::morph::write_model(ge::morph::sample_model())
                                 : ge::morph::write_model2(ge::morph::sample_model())});

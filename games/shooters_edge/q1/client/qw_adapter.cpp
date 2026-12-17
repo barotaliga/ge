@@ -32,8 +32,10 @@
 #include "morph/read.hpp"
 #include "morph/skeletal.hpp"
 #include "progs/layout.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/weapons.hpp"
+#include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -86,10 +88,20 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     return false;
   }
   std::copy_n(lmp.begin(), palette.rgb.size(), palette.rgb.begin());
+  // The game's materials, read once a third-family weapon asks for its surfaces' pictures.
+  std::optional<ge::classic::content::MaterialSet> book;
+  const auto materials = [&]() -> const ge::brush::MaterialBook* {
+    if (!book) book = ge::classic::content::open_materials(files);
+    return &book->book;
+  };
   // One held weapon read from the files, its fire clips made; false with why when it does not read.
   const auto read = [&](std::string_view name, ge::viewmodel::HeldModel& h, std::string& error) {
     OpenedModel m;
-    if (!open_model_(self, files, std::string(name), m, error) || m.form != ModelForm::morph)
+    // A weapon of the third family (classic remix's `cr_items q3`): its weapon, hands and barrel
+    // files joined at the eye (classic/held_parts.hpp).
+    if (ge::classic::joins_parts(name)
+            ? !ge::classic::held_parts(files, name, m, error, materials())
+            : !open_model_(self, files, std::string(name), m, error) || m.form != ModelForm::morph)
       return false;
     // A view model of Quake II's (classic remix's `cr_items q2`): Quake II's weapon whole, every
     // frame kept, drawn on the frame its hand is on (the rules' `weaponframe`, client/held.cpp).

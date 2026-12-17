@@ -1,10 +1,10 @@
 // Quake II's dedicated server fills its bot seats (bots/bot_seats.hpp, the bots every classic
 // game's server and lobby share): the bots take their slots with no connection, a client joining
 // gets another, the status lists them as bots, they fight, and the match's end names them in its
-// stats.
+// stats; with only bots on, the match rests until a person joins.
 //
 // ge:summary Tests Quake II's server's bots: seated, listed, fighting, named in the end stats
-// ge:keywords q2 bot-seats dedicated-bots q2-bots-server
+// ge:keywords q2 bot-seats dedicated-bots q2-bots-server sv_bots_rest rest people
 // ge:skill bots shooter net
 #include <algorithm>
 #include <filesystem>
@@ -164,5 +164,51 @@ TEST(a_q2_server_says_the_stats_when_the_time_runs_out_with_one_player) {
   CHECK_MSG(all.find("Timelimit hit.") != std::string::npos, all);
   CHECK_MSG(all.find("Player statistics:") != std::string::npos, all);
   CHECK_MSG(all.find(" ana: ") != std::string::npos, all);
+  sv::server_close(s);
+}
+
+// Only bots on a server people can join (`sv_bots_rest`, the core's): the match rests (the
+// rules' state stands still), and a person connecting wakes it.
+TEST(a_q2_server_with_only_bots_rests_until_a_person_joins) {
+  sv::ServerConfig c;
+  c.root = hall_folder();
+  c.map = "hall";
+  c.maxclients = 4;
+  c.bots = 2;
+  c.seed = 5;
+  gn::SimNetwork net = gn::make_sim_network(3, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, cn::kPortQ2));
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, cn::q2_game(), c, &port, nullptr, error), error);
+  if (!s.state) return;
+  CHECK(s.game->game_speed && s.game->people != nullptr);
+  const auto step = [&] {
+    gn::sim_advance(net, s.now_us);
+    sv::server_frame(s);
+  };
+  for (int f = 0; f < 20; f++) step();
+  CHECK(s.resting);
+  CHECK(s.game->people(s.state) == 0 && s.game->seated(s.state) == 2);
+  const uint64_t still = s.game->hash(s.state);
+  for (int f = 0; f < 50; f++) step();
+  CHECK(s.game->hash(s.state) == still);  // no rules frame ran
+  gn::Transport mine;
+  gn::open_sim_transport(mine, net, gn::sim_address(1, 27901));
+  cn::Q2ClientEnd ana;
+  cn::Q2ClientConfig cc;
+  cc.name = "ana";
+  cc.brain = stand;
+  cc.qport = 101;
+  cn::q2_client_start(ana, mine, gn::sim_address(0, cn::kPortQ2), cc,
+                      static_cast<double>(s.now_us) / 1e6);
+  for (int f = 0; f < 200; f++) {
+    gn::sim_advance(net, s.now_us);
+    cn::q2_client_tick(ana, s.now_us);
+    sv::server_frame(s);
+  }
+  CHECK(!s.resting && s.game->people(s.state) == 1);
+  CHECK(s.game->hash(s.state) != still);  // the match runs again
   sv::server_close(s);
 }

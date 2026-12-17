@@ -499,6 +499,11 @@ DemoRead next_q3(Demo& d, std::string& error) {
     d.pos = p->reader.at;
     if (read == Q3DemoRead::error) return DemoRead::error;
     if (read == Q3DemoRead::end) {
+      // A live broadcast's recording that ran out waits for its next block (tv_live.hpp).
+      if (d.growing && !p->reader.marked) {
+        p->reader.cut = false;
+        return DemoRead::end;
+      }
       d.truncated = d.truncated || p->reader.cut;
       d.ended = true;
       return DemoRead::end;
