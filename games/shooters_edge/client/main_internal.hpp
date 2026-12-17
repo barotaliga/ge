@@ -290,6 +290,10 @@ struct MainEarly {
   Timedemo bench;
   shooters_edge::net::Remote remote;                // `connect`: the window on a server elsewhere
   shooters_edge::client::BotChildren bot_children;  // `addbot`: sebot started beside the game
+  // A server this window started with BOTS (host_dedicated.hpp's `sebot_bots`): that many sebot
+  // children join it once the window has (start_due_bots).
+  std::string joined_bots_at;
+  int joined_bots_due = 0;
   DemoPlayback playback;  // a played demo's bar, controls and highlights (demo_playback.hpp)
   shooters_edge::livemap::Watch
       live_map;  // a match from above on TV and in demos (demo_map, livemap/watch.hpp)

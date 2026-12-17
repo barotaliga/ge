@@ -74,7 +74,14 @@ struct DedicatedHost {
   // The window's: fills `root`, `base_game`, `mod` and `only` from the game loaded when a command
   // runs, since the window switches games without starting again; empty, the fields above stand.
   std::function<void(DedicatedHost&)> now{};
+  // The window's: a match's BOTS (`sv_bots`) handed to `sebot` (client/bot_children.hpp), that
+  // many bots joining `server` once the window has joined it; the server seats none. Unset, or
+  // Quake III Arena (its own bots), the server seats them.
+  std::function<void(const std::string& server, int bots)> sebot_bots{};
 };
+
+// Whether a match's BOTS are `sebot`'s here (DedicatedHost::sebot_bots), not the server's.
+bool bots_by_sebot(const DedicatedHost& host);
 
 // What starting a server for `map` with the page's `settings` asks: `sv_hostname`, `sv_password`
 // and `sv_bots` as its flags (the password kept out of the cfg file), the rest as cfg lines.
@@ -110,6 +117,7 @@ void add_window_dedicated(
     ge::console::Console& console, const std::string& prefs, const std::string* root,
     const profiles::GameProfile* const* game, const std::string* folder,
     std::function<const ge::server::ServerGame*(std::string_view id)> own_server = {},
-    std::function<int(std::string_view id)> game_port = {});
+    std::function<int(std::string_view id)> game_port = {},
+    std::function<void(const std::string& server, int bots)> sebot_bots = {});
 
 }  // namespace shooters_edge::client
