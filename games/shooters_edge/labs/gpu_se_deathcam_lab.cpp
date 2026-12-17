@@ -158,7 +158,7 @@ void die(gl::Lab& lab, const Setup& s, Shot& shot, int mode, bool count) {
   fx_state.book = &s.book;
   cl::FxFrame fx;
   double t = 0;
-  const float health = shot.gib ? 1 : 30;
+  const float health = shot.gib ? 1.0f : 30.0f;
   for (int i = 0; i < 60; i++) {  // the launcher comes up; he stays put on his health
     me.origin = stand;
     me.velocity = {};

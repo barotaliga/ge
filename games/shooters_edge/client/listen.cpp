@@ -29,6 +29,7 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/host_dedicated.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/campaign_save.hpp"
@@ -243,6 +244,25 @@ bool listen_net_restart(Listen& l, int& port, std::string& said) {
   if (game != nullptr && game->reopened != nullptr && l.match->state != nullptr)
     game->reopened(l.match->state, *l.port);
   return true;
+}
+
+int listen_bot_port(Listen& l, std::string& said) {
+  said.clear();
+  if (!l.match || !l.port || l.campaign_host || l.opt.transport != nullptr) {
+    said = "Bots join a deathmatch: start one first.";
+    return 0;
+  }
+  if (l.port->kind != ge::net::TransportKind::none) return l.port->local.port;
+  const int port = free_port(l.bot_port > 0 ? l.bot_port : 27500, "127.0.0.1");
+  std::string error;
+  if (port == 0 || !ge::net::open_udp_transport(
+                       *l.port, ge::net::ipv4(127, 0, 0, 1, static_cast<uint16_t>(port)), &error)) {
+    said = "The bots found no free port on this computer to join on" +
+           (error.empty() ? std::string(".") : ": " + error);
+    return 0;
+  }
+  l.bot_port = port;
+  return port;
 }
 
 void listen_router(Listen& l, ge::server::RouterKeep& k, int64_t now_us) {
