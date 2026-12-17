@@ -310,6 +310,9 @@ struct ModelKind {
   // the made frame drawn instead (render/sprite_shapes.hpp).
   std::string_view effect;
   uint32_t made = kNone;
+  // A missile named by a glow material (classic/shot_glow.hpp, effect "glow"): its picture's
+  // turn, degrees a second, and its size, metres a texel.
+  float glow_spin = 0, glow_scale = 0;
   models::Groups frames, skins;
   bool spin = false, synced = true;
   bool q2_turns = false;  // one of Quake II's items that turn where they lie (sq_turns)
