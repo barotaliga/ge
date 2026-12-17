@@ -236,9 +236,11 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   e.body = {};
   if (e.view != nullptr && e.view->body && !dead && !gib && !drawn.intermission && !(e.behind > 0))
     e.body = place_own_body(e.view->body_build, pose);
-  if (e.view != nullptr && !dead && !gib && !drawn.intermission)  // the breathing head (v_breath)
+  if (e.view != nullptr && !dead && !gib && !drawn.intermission) {  // the breathing head (v_breath)
+    const sh::Vec3f eye{origin.x, origin.y, origin.z + static_cast<float>(over)};
     breathe(e.breathing, e.view->breath * e.view->motion, ge::core::hypot(velocity.x, velocity.y),
-            s.grounded, velocity.z, dt, pose);
+            s.grounded, velocity.z, eye_under_liquid(world, eye), dt, pose);  // held under water
+  }
   if ((dead || gib) && !own_motion) pose.roll = kDeadRollDeg * kDeg;  // lying on the floor
   ge::render::FrameView view;
   ge::camera::to_frame_view(pose, view);

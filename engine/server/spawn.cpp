@@ -128,7 +128,6 @@ std::vector<std::string> spawn_argv(const SpawnAsk& ask) {
   if (!ask.map.empty()) argv.push_back("--map=" + ask.map);
   if (!ask.name.empty()) argv.push_back("--name=" + ask.name);
   if (ask.maxclients > 0) argv.push_back("--maxclients=" + std::to_string(ask.maxclients));
-  if (ask.bots >= 0) argv.push_back("--bots=" + std::to_string(ask.bots));
   if (!ask.password.empty()) argv.push_back("--password=" + ask.password);
   // The console a launcher writes to later (hosted_command).
   if (!ask.state.empty())

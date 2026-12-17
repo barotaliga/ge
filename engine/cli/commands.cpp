@@ -403,7 +403,6 @@ constexpr FlagSpec kSnowShowFlags[] = {
 constexpr FlagSpec kServerRunFlags[] = {
     {"game", "<binary>", "the dedicated binary (default the repo's one ge_add_server)"},
     {"map", "<name>", "the map the server starts on"},
-    {"bots", "<n>", "slots the game's bots fill"},
     {"for", "<s>", "seconds of server time to run (default 60)"},
     {"port", "<n>", "listen on this UDP port instead of running offline"},
     {"log", "<file>", "where the input log goes (default runs/<binary>.inputs)"},
@@ -684,9 +683,9 @@ const CommandSpec kCommands[] = {
      "mod.manifest), then checked as the game's loader would; errors come back as findings",
      kModBuildFlags, "ge mod build faster-rockets", "mod"},
     {"server", "", 0, 0, "see",
-     "the game's dedicated server built and run headless with its bots: its digest and an input "
-     "log that --replay runs again to the bit",
-     kServerRunFlags, "ge server --map=dm4 --bots=4 --for=30", "ge"},
+     "the game's dedicated server built and run headless: its digest and an input log that "
+     "--replay runs again to the bit",
+     kServerRunFlags, "ge server --map=dm4 --for=30", "ge"},
     {"server cfg", "[<prefix>]", 0, 1, "see",
      "every server setting with the file and line that set it and what it overrode, over the "
      "base game's, the mods' and a profile's server.cfg",

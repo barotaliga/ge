@@ -74,7 +74,6 @@ struct SpawnAsk {
   int port = 0;
   std::string map, name, password;
   int maxclients = 0;              // 0: the server's own
-  int bots = -1;                   // -1: the server's own
   std::vector<std::string> mods;   // --mod, lowest first
   std::string cfg;                 // cfg lines handed to it (`server-<port>.cfg`), "" none
   double seconds = 0;              // --for (0: until stopped)

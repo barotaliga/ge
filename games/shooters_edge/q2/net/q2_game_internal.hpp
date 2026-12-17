@@ -139,7 +139,7 @@ struct Game {
   // settings the server started with.
   Q2Match match;
   gs::ServerConfig match_cfg;
-  // The bots `sv_bots` seats (bots/bot_seats.hpp): players with no connection, their moves run
+  // The server's bot seats (bots/bot_seats.hpp): players with no connection, their moves run
   // each frame after the clients'.
   bots::BotSeats bots;
   // THE WINDOW'S OWN SERVER (client/listen.hpp's ListenHost; null on a dedicated one): its player

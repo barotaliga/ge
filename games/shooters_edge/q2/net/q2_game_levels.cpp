@@ -19,21 +19,23 @@ void bot_moves(Game& g, std::vector<sh::Packet>& out) {
   bots::bot_seats_packets(g.bots, g.rules, msec, out);
 }
 
-// `sv_bots` fighters seated on the first map: deathmatch only, on our own rules.
+// The server's bot seats (`ServerConfig::bots`) filled on the first map: deathmatch only, on our
+// own rules.
 bool seat_bots(Game& g, int count, std::string& error) {
   if (count <= 0) return true;
   const ge::console::Cvar* dm = g.rules->cvars.find("deathmatch");
   if (sv::q2_of(g.rules) == nullptr || dm == nullptr || !dm->on()) {
-    g.said.emplace_back("sv_bots " + std::to_string(count) +
-                        ": the bots play deathmatch on the server's own rules, so this game has "
-                        "none");
+    g.said.emplace_back(
+        std::to_string(count) +
+        " bots: the bots play deathmatch on the server's own rules, so this game has "
+        "none");
     return true;
   }
   for (int i = 0; i < count; i++)
     if (bots::bot_seats_add(g.bots, g.rules, g.map->spec, ge::shooterbots::AimSkill::average, 0,
                             error) < 0) {
-      std::string why = "sv_bots " + std::to_string(count) + ": ";
-      why.append(error).append(" (keep sv_bots under sv_maxclients)");
+      std::string why = std::to_string(count) + " bots: ";
+      why.append(error).append(" (keep the bots under sv_maxclients)");
       error = std::move(why);
       return false;
     }

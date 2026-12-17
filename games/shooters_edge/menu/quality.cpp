@@ -203,8 +203,8 @@ void hold_classic(ge::console::Cvars& cvars, bool on) {
 // which picks the classic or the modern drawing); added here when a console has no picture, and
 // given its hold. Settings registered below the classic layer are marked here by name: the
 // engine's crosshair tint and see-through (a later client's; each game's spelling is a synonym of
-// these) and the held weapon's breath (view/hand.cpp), each held at its default (the game's own),
-// and your own body in your eyes and the breathing head (the engine's v_body, v_breath), held off.
+// these) and the held weapon's breath (view/hand.cpp), each held at its default (the game's own).
+// The view's own (v_body, v_breath) are marked where the view registers them (client/present.cpp).
 void add_classic(ge::console::Console& con) {
   auto& cv = con.cvars();
   if (cv.find("vid_classic") == nullptr) cv.add(ge::classic::classic_switch_spec());
@@ -213,8 +213,6 @@ void add_classic(ge::console::Console& con) {
   ge::classic::classic_mode("r_viewmodel_idle");
   ge::classic::classic_mode("r_viewmodel_idle_rate");
   ge::classic::classic_mode("r_viewmodel_idle_exertion");
-  ge::classic::classic_mode("v_body", "0");    // your own body in your eyes (camera/own_body.hpp)
-  ge::classic::classic_mode("v_breath", "0");  // the breathing head (camera/breath.hpp)
   cv.on_change("vid_classic",
                [&cv](const ge::console::Cvar& c) { hold_classic(cv, c.number != 0); });
 }

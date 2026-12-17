@@ -5,12 +5,13 @@
 //
 // ge:summary Tests the picture quality 0 to 10: the table against the console, the menu's row
 // ge:keywords test quality r_quality quality-preset custom menu-quality preset_level
-// ge:keywords r_budget quality-auto
+// ge:keywords r_budget quality-auto classic-mode v_breath v_body
 // ge:skill console testing
 #include <cstdlib>
 #include <string>
 #include <string_view>
 
+#include "camera/cvars.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/preset.hpp"
@@ -18,6 +19,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
+#include "shooters_edge/client/present.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/view/hand.hpp"
@@ -34,10 +36,12 @@ struct Window {
   ge::hud::CrosshairSettings crosshair;
   gc::Console con;
   shooters_edge::view::ViewSettings held;  // the weapon switch's time is a row too
+  ge::camera::CameraCvars camera;          // the first-person view's (v_body, v_breath)
   sm::QualityAuto automatic;
   Window() {
     shooters_edge::look::add_picture_cvars(con, picture);
     shooters_edge::view::add_view_cvars(con.cvars(), held);
+    shooters_edge::client::add_view_camera_cvars(con.cvars(), camera);
     ge::hud::add_crosshair_cvars(con.cvars(), crosshair);
     sm::add_quality(con, &automatic);
   }
@@ -152,6 +156,28 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   CHECK(w.con.output().back().starts_with("Related: "));  // after the levels
   CHECK(w.con.output()[w.con.output().size() - 4].find("10: every map light") != std::string::npos);
   CHECK(w.con.output()[w.con.output().size() - 3].find("auto: the level") != std::string::npos);
+}
+
+// The classic view has no breath and no body of your own: classic mode holds v_breath and v_body
+// at 0 and refuses a change; classic mode off, the default is back, or the change the player asked
+// for while it was held.
+TEST(classic_mode_holds_the_breath_and_the_body_off) {
+  Window w;
+  CHECK(w.camera.breath == 1 && !w.camera.body);  // the modern default breathes
+  w.con.execute("vid_classic 1");
+  CHECK(w.camera.breath == 0 && !w.camera.body);
+  w.con.execute("vid_classic 0");
+  CHECK_MSG(w.camera.breath == 1, std::to_string(w.camera.breath));  // the default, back
+  CHECK(w.con.cvars().find("v_breath")->is_default());
+  w.con.execute("vid_classic 1");
+  w.con.execute("v_breath 0.5");
+  CHECK(w.camera.breath == 0);
+  CHECK_MSG(w.con.output().back() == ge::classic::classic_mode_refusal("v_breath"),
+            w.con.output().back());
+  w.con.execute("v_body 1");
+  CHECK(!w.camera.body);
+  w.con.execute("vid_classic 0");
+  CHECK(w.camera.breath == 0.5 && w.camera.body);  // the player's own, back
 }
 
 TEST(auto_steps_down_while_the_gpu_is_over_budget_and_never_back_over) {

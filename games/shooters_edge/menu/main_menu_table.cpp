@@ -37,7 +37,7 @@ constexpr Choice kServerKind[] = {{"THIS WINDOW", "window"}, {"DEDICATED", "dedi
 // Where the hosted server is found: the internet's server lists, or this network's alone.
 constexpr Choice kListed[] = {{"INTERNET", "1"}, {"LAN ONLY", "0"}};
 constexpr Choice kMaxPlayers[] = {{"2", "2"}, {"4", "4"}, {"8", "8"}, {"16", "16"}};
-// The bots seated beside the player when the match opens (`sv_bots`).
+// The bots that join beside the player when the match opens (`cl_bots`, each a `sebot`).
 constexpr Choice kBots[] = {{"NONE", "0"}, {"1", "1"}, {"2", "2"},   {"3", "3"},  {"4", "4"},
                             {"5", "5"},    {"7", "7"}, {"11", "11"}, {"15", "15"}};
 constexpr Choice kColours[] = {{"0", "0"},   {"1", "1"},   {"2", "2"},   {"3", "3"},  {"4", "4"},
@@ -235,11 +235,11 @@ constexpr Entry kEntries[] = {
      .hint = "The map the match starts on.",
      .needs = "map"},
     {.page = "host",
-     .id = "sv_bots",
+     .id = "cl_bots",
      .text = "BOTS",
      .kind = ItemKind::choice,
      .hint = "Bots in the match from the start. Add or remove more in the lobby (F5, F6).",
-     .needs = "sv_bots",
+     .needs = "cl_bots",
      .target = Target::host,
      .choices = kBots},
     {.page = "host",

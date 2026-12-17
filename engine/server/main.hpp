@@ -13,7 +13,7 @@
 // `--explain[=prefix]` prints every server value, where it was set and what it overrode, and
 // exits.
 //
-// THE FLAGS (each a cvar, server.hpp): --name --description --ip --port --maxclients --map --bots
+// THE FLAGS (each a cvar, server.hpp): --name --description --ip --port --maxclients --map
 // --seed --password --visibility --motd --admin; where the settings are read: --root --base --mod
 // --cfg --explain; and how the process runs: --for --status --realtime --offline --log --replay
 // --record --commands --ports --manual --help (`--manual=PATH`: every setting, command and flag

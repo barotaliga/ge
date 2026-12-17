@@ -111,7 +111,8 @@ struct Game {
   // sv_map_repo (genres/shooter/map_repo.hpp): a map the server lacks fetched before the change,
   // which waits on it; `repo_over` (below): whether that change ends the match.
   ge::shooter::MapRepoHost repo;
-  // The lobby and the bots (sv_lobby, sv_bots; null: neither); without sv_lobby, one long match.
+  // The lobby and the bots (sv_lobby, the server's bot seats; null: neither); without sv_lobby, one
+  // long match.
   std::unique_ptr<cl::Room> room;
   // A game module's companions outside deathmatch (`addbot` on its own rules; null: none ever).
   std::unique_ptr<cl::Companions> mates;

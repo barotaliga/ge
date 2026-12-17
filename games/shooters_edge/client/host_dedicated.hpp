@@ -74,17 +74,15 @@ struct DedicatedHost {
   // The window's: fills `root`, `base_game`, `mod` and `only` from the game loaded when a command
   // runs, since the window switches games without starting again; empty, the fields above stand.
   std::function<void(DedicatedHost&)> now{};
-  // The window's: a match's BOTS (`sv_bots`) handed to `sebot` (client/bot_children.hpp), that
-  // many bots joining `server` once the window has joined it; the server seats none. Unset, or
-  // Quake III Arena (its own bots), the server seats them.
+  // The window's: a match's BOTS (`cl_bots`) handed to `sebot` (client/bot_children.hpp), that
+  // many bots joining `server` once the window has joined it. The server seats none (Quake III
+  // Arena's page asks for its own bots by name, as rules). Unset, the count is dropped.
   std::function<void(const std::string& server, int bots)> sebot_bots{};
 };
 
-// Whether a match's BOTS are `sebot`'s here (DedicatedHost::sebot_bots), not the server's.
-bool bots_by_sebot(const DedicatedHost& host);
-
-// What starting a server for `map` with the page's `settings` asks: `sv_hostname`, `sv_password`
-// and `sv_bots` as its flags (the password kept out of the cfg file), the rest as cfg lines.
+// What starting a server for `map` with the page's `settings` asks: `sv_hostname` and
+// `sv_password` as its flags (the password kept out of the cfg file), `cl_bots` left to the
+// window's `sebot`, the rest as cfg lines.
 ge::server::SpawnAsk dedicated_ask(
     const DedicatedHost& host, const std::string& map,
     const std::vector<std::pair<std::string, std::string>>& settings);

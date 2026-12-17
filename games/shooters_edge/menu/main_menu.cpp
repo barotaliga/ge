@@ -127,7 +127,7 @@ long bits_of(const Entry& e) {
 }
 
 bool shown(const Entry& e, const Host& host) {
-  if (!host.sebot && e.needs == "sv_bots") return false;  // the shared bots are sebot's
+  if (!host.sebot && e.needs == "cl_bots") return false;  // the shared bots are sebot's
   return e.built && (!e.needs_game || host.game_open) &&
          (e.needs.empty() || host_knows(host, e.needs));
 }

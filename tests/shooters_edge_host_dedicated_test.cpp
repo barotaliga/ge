@@ -53,19 +53,18 @@ TEST(a_mods_folder_goes_to_the_server_so_it_plays_the_same_files) {
   CHECK_MSG(ask.cfg == "set g_gametype \"6\"\n", ask.cfg);
 }
 
-TEST(the_name_password_and_bots_are_flags_and_the_password_stays_out_of_the_cfg) {
+TEST(the_name_and_password_are_flags_and_the_password_stays_out_of_the_cfg) {
   const cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", "",
                             27500};
   const ge::server::SpawnAsk ask = cl::dedicated_ask(h, "dm6",
                                                      {{"fraglimit", "30"},
                                                       {"sv_hostname", "Friday night"},
                                                       {"sv_password", "moon"},
-                                                      {"sv_bots", "3"},
+                                                      {"cl_bots", "3"},
                                                       {"sv_lobby", "1"}});
-  CHECK(ask.name == "Friday night" && ask.password == "moon" && ask.bots == 3);
+  CHECK(ask.name == "Friday night" && ask.password == "moon");
   CHECK_MSG(ask.cfg == "set fraglimit \"30\"\nset sv_lobby \"1\"\n", ask.cfg);
-  CHECK(ask.cfg.find("moon") == std::string::npos);
-  CHECK(cl::dedicated_ask(h, "dm6", {}).bots == -1);  // none asked: the server's own
+  CHECK(ask.cfg.find("moon") == std::string::npos);  // nor the bots: they are the window's
 }
 
 TEST(no_server_program_hosts_in_the_window_instead) {
@@ -110,20 +109,6 @@ TEST(a_game_only_its_own_server_hosts_says_so_and_never_falls_back_to_the_window
 }
 
 #ifndef _WIN32
-// The window's BOTS are sebot's (client/bot_children.hpp): a Quake or Quake II server it starts
-// seats none and the window is told how many to start once it has joined; Quake III Arena's
-// server seats its own bots.
-TEST(the_window_hands_its_bots_to_sebot_but_quake_three_seats_its_own) {
-  cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", "", 27500};
-  CHECK(cl::dedicated_ask(h, "dm6", {{"sv_bots", "3"}}).bots == 3);  // no window: the server's
-  h.sebot_bots = [](const std::string&, int) {};
-  h.game_id = "q1";
-  CHECK(cl::bots_by_sebot(h));
-  CHECK(cl::dedicated_ask(h, "dm6", {{"sv_bots", "3"}}).bots == -1);
-  h.game_id = "q3";
-  CHECK(!cl::bots_by_sebot(h));
-  CHECK(cl::dedicated_ask(h, "q3dm17", {{"sv_bots", "3"}}).bots == 3);
-}
 
 TEST(a_started_server_is_joined_found_again_and_stopped) {
   const fs::path root = fs::temp_directory_path() / "ge_se_host_run";
@@ -138,15 +123,23 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
                       (root / "logs").string(),
                       "",
                       27942};
+  // The page's BOTS are the window's `sebot` children: handed over, never in the server's cfg.
+  std::string bots_at;
+  int bots = 0;
+  h.sebot_bots = [&](const std::string& server, int n) {
+    bots_at = server;
+    bots = n;
+  };
   ge::console::Console con(false);
   std::string joined;
   con.add_command("connect", "connect",
                   [&](ge::console::Console&, const ge::console::Args& a) { joined = a[1]; });
   cl::add_dedicated_commands(con, h);
-  con.execute("hostdedicated dm4 fraglimit 20 timelimit 10");
+  con.execute("hostdedicated dm4 fraglimit 20 cl_bots 3 timelimit 10");
   CHECK_MSG(printed(con, "Started your server on port 27942"),
             con.output().empty() ? "" : con.output().back());
   CHECK(joined == "127.0.0.1:27942");
+  CHECK(bots_at == "127.0.0.1:27942" && bots == 3);
   std::vector<ge::server::Hosted> found = ge::server::hosted_list(h.state);
   CHECK(found.size() == 1 && ge::server::hosted_alive(found[0]));
   {

@@ -244,7 +244,7 @@ void run(gl::Lab& lab) {
           "join",
           {{{"server", "set", "sv_hostname", "Friday frags"}, 0},
            {{"server", "settings", "sv_host"}, 0},
-           {{"host", "--dedicated", "--map=e1m2", "--maxclients=8", "--bots=3", "--dry-run"}, 0},
+           {{"host", "--dedicated", "--map=e1m2", "--maxclients=8", "--dry-run"}, 0},
            {{"host", "--map=e1m2", "--dry-run"}, 0},
            {{"join", "192.0.2.7:27500", "--dry-run"}, 0}});
   session("json", "THE ANSWERS AN AGENT READS",

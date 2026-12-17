@@ -10,9 +10,11 @@
 #include "brush/app/atlas_pages.hpp"
 #include "brush/app/bsp_draw_internal.hpp"
 #include "brush/app/bsp_runs.wgsl.hpp"
+#include "render/meshlets.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 
 namespace ge::brush::app {
 
@@ -31,23 +33,79 @@ void set_tele_window(gpu::Device& device, BspDraw& d, const wgpu::TextureView& w
   make_bsp_group(device, d);
 }
 
+namespace {
+
+// A solid curved patch's run `first`..`first + count` of `scene`'s indices cut into meshlets
+// (render/meshlets.hpp), each laid onto `sorted` as one chunk of the cull with its normal cone, so
+// a piece of a column or an arch that faces away from the eye is left out whole. The meshlets are
+// cut with each triangle turned round (the renderer winds a front clockwise; the cut's cone takes
+// counter-clockwise as the front) and laid back in the renderer's winding.
+// A patch piece's triangles at most: small enough that most pieces of a column or an arch bend
+// little and so get a cone (q3dm1: 229 of 341 pieces, against 109 of 194 at the cut's own 124).
+constexpr uint32_t kPatchPieceTriangles = 32;
+
+void patch_pieces(const Scene& scene, uint32_t first, uint32_t count, uint32_t surface,
+                  std::vector<uint32_t>& sorted, std::vector<std::array<uint32_t, 4>>& chunk_of,
+                  std::vector<std::array<float, 4>>& cones) {
+  std::vector<uint32_t> local;   // the patch's vertices, into scene.vertices
+  std::vector<uint32_t> turned;  // its triangles over `local`, turned round
+  std::vector<float> positions;
+  std::unordered_map<uint32_t, uint32_t> slot;  // a scene vertex's place in `local`
+  turned.reserve(count);
+  const auto at = [&](uint32_t v) {
+    const auto [it, added] = slot.try_emplace(v, uint32_t(local.size()));
+    if (added) {
+      local.push_back(v);
+      for (int k = 0; k < 3; ++k) positions.push_back(scene.vertices[v].pos[k]);
+    }
+    return it->second;
+  };
+  for (uint32_t i = first; i + 2 < first + count; i += 3) {
+    const uint32_t a = at(scene.indices[i]), b = at(scene.indices[i + 1]),
+                   c = at(scene.indices[i + 2]);
+    turned.insert(turned.end(), {a, c, b});
+  }
+  const r::Meshlets cut =
+      r::build_meshlets(positions, turned, r::kMeshletMaxVertices, kPatchPieceTriangles);
+  for (const r::Meshlet& m : cut.meshlets) {
+    chunk_of.push_back({uint32_t(sorted.size()), m.triangle_count * 3, uint32_t(kSolid), surface});
+    cones.push_back({m.cone_axis[0], m.cone_axis[1], m.cone_axis[2], m.cone_cutoff});
+    for (uint32_t t = 0; t < m.triangle_count; ++t) {
+      const uint8_t* tri = &cut.triangles[m.triangle_offset + t * 3];
+      const auto vertex = [&](int k) { return local[cut.vertices[m.vertex_offset + tri[k]]]; };
+      sorted.insert(sorted.end(), {vertex(0), vertex(2), vertex(1)});
+    }
+  }
+}
+
+}  // namespace
+
 void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, const Scene& scene,
                 const wgpu::BindGroupLayout& frame, uint32_t looks) {
   d.scene = &scene;
   if (!d.trace.group) r::create_trace_scene(device, d.trace, r::build_trace({}, {}));
   // The indices by kind, so a mode draws the ranges it wants, each kind's faces in the map's
-  // order; a face is a chunk of the cull (bsp_cull.hpp).
+  // order; a face is a chunk of the cull (bsp_cull.hpp), and a solid curved patch one chunk a
+  // meshlet (patch_pieces), so the cull can leave out the pieces turned away.
   std::vector<uint32_t> sorted;
   sorted.reserve(scene.indices.size());
   d.face_draws.assign(scene.face_runs.size(), {0, 0});
   std::vector<std::array<uint32_t, 4>> chunk_of;  // first, count, kind, surface
+  std::vector<std::array<float, 4>> cones;        // each chunk's normal cone (axis, cutoff)
   for (int k = 0; k < kKinds; ++k) {
     d.range[k][0] = uint32_t(sorted.size());
     for (size_t f = 0; f < scene.face_runs.size(); ++f) {
       const auto [first, count] = scene.face_runs[f];
       if (count < 3 || scene.vertices[scene.indices[first]].kind != uint32_t(k)) continue;
-      chunk_of.push_back({uint32_t(sorted.size()), count, uint32_t(k), uint32_t(f)});
       d.face_draws[f] = {uint32_t(sorted.size()), count};
+      const bool curved = k == kSolid && f < scene.map.surfaces.size() &&
+                          scene.map.surfaces[f].kind == SurfaceKind::patch;
+      if (curved) {
+        patch_pieces(scene, first, count, uint32_t(f), sorted, chunk_of, cones);
+        continue;
+      }
+      chunk_of.push_back({uint32_t(sorted.size()), count, uint32_t(k), uint32_t(f)});
+      cones.push_back({0, 0, 0, 1});
       sorted.insert(sorted.end(), scene.indices.begin() + first,
                     scene.indices.begin() + first + count);
     }
@@ -487,7 +545,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     desc.fragment = nullptr;  // the near plane's depth, straight from the triangle
     d.p_ortho_shut = pipelines.add_render(device, desc);
   }
-  create_bsp_cull(device, pipelines, d.cull, scene, chunk_of, d.indices, frame);
+  create_bsp_cull(device, pipelines, d.cull, scene, chunk_of, sorted, cones, d.indices, frame);
   d.lava = lava_lights(scene, 1150, 0.3);
   d.slime = slime_lights(scene);
   d.portals = portal_lights(scene);

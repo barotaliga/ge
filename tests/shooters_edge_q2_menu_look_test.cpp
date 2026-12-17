@@ -190,7 +190,7 @@ TEST(q2_start_server_stands_the_games_rows_centred_and_ours_on_the_page_under) {
   for (size_t i = 0; i < want.size() && i < p.items.size(); i++)
     CHECK_MSG(p.items[i].id == want[i], p.items[i].id);
   CHECK(item(m, "host", "episode") == nullptr && item(m, "host", "teamplay") == nullptr);
-  CHECK(item(m, "hostmore", "sv_bots") != nullptr && item(m, "hostmore", "stop") != nullptr);
+  CHECK(item(m, "hostmore", "cl_bots") != nullptr && item(m, "hostmore", "stop") != nullptr);
   // The page centred on its 138 px: the map 69 px above the middle, BEGIN 128 px under it, the
   // boxes 18 px apart from 36 px, the actions' cursor on the middle.
   CHECK(from_mid_y(l, d.hits[0].y) == -69);

@@ -1,8 +1,8 @@
 // A hosting window's lobby words and settings: listen_console.hpp's header lists them.
 //
-// ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port, sv_bots
+// ge:summary A hosting window's lobby words and settings: ready, team, sv_lobby, sv_port
 // ge:keywords lobby console add_lobby_words add_listen_cvars sv_lobby sv_port sv_login hosting
-// ge:keywords sv_hostname net_port sv_password sv_bots sv_login sv_open_port sv_gateway
+// ge:keywords sv_hostname net_port sv_password sv_login sv_open_port sv_gateway
 // ge:keywords sv_master sv_rendezvous sv_visibility
 // ge:skill net console
 // ge:test tests/shooters_edge_lobby_test.cpp
@@ -33,10 +33,6 @@ constexpr Word kWords[] = {
     {"togglewarmup",
      "togglewarmup: Goes between the warmup and the lobby's screen. The same as F4."},
     {"lobby", "lobby: Prints the lobby's players and seats."},
-    {"addbot",
-     "addbot [novice|average|expert]: Seats a bot in the warmup, at the skill you name. The same "
-     "as F5."},
-    {"removebot", "removebot: Frees the highest bot seat. The same as F6."},
 };
 
 }  // namespace
@@ -51,12 +47,10 @@ void add_lobby_words(console::Console& con, const std::function<void(const std::
     });
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {
-      {"addbot", "removebot"},
       {"break", "ready notready toggleready"},
       {"lobby", "ready start"},
       {"notready", "ready break"},
       {"ready", "notready break start"},
-      {"removebot", "addbot"},
       {"sitout", "warmup togglewarmup"},
       {"start", "ready lobby"},
       {"team", "name"},
@@ -108,12 +102,6 @@ void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
                       "joins); takes effect with the next map",
               .kind = console::CvarKind::text},
              &t.password);
-  cvars.bind({.name = "sv_bots",
-              .fallback = "0",
-              .help = "the bots seated beside you when a match opens (0..31); takes effect with "
-                      "the next map",
-              .kind = console::CvarKind::integer},
-             &t.bots);
   cvars.bind({.name = "sv_open_port",
               .fallback = "0",
               .help = "1 asks your home router to forward the hosted match's port from the "

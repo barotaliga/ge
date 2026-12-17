@@ -355,7 +355,6 @@ std::string_view cfg_section(std::string_view name) {
       {"sv_lobby", "Match"},
       {"sv_countdown", "Match"},
       {"sv_intermission", "Match"},
-      {"sv_bots", "Match"},
       {"sv_seed", "Match"},
       {"sv_longfraglog", "Match"},
       {"sv_fullspectate", "Match"},
