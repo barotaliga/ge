@@ -340,14 +340,35 @@ struct BodyStart {
   bool born_blows = true;
 };
 
-// Whether a figure whose feet are at `feet` (world m) over (`x`, `z`) stands on one of `movers`:
-// its top within a few centimetres of the feet and the point inside its plan.
-bool on_mover(std::span<const LimpMover> movers, double x, double feet, double z) {
+// The one of `movers` a figure whose feet are at `feet` (world m) over (`x`, `z`) stands on: its
+// top within a few centimetres of the feet and the point inside its plan; null: none.
+const LimpMover* on_mover(std::span<const LimpMover> movers, double x, double feet, double z) {
   for (const LimpMover& m : movers)
     if (x >= m.lo[0] - kMoverSlackM && x <= m.hi[0] + kMoverSlackM && z >= m.lo[2] - kMoverSlackM &&
         z <= m.hi[2] + kMoverSlackM && std::abs(m.hi[1] - feet) <= kMoverReachM)
-      return true;
-  return false;
+      return &m;
+  return nullptr;
+}
+
+// A body that died on a mover carried by the move it made since the last step: every point and
+// its last place shifted alike (its own motion kept), its ground with them, the body woken. A
+// mover gone from the frame (out of view) leaves it where it was.
+void ride_mover(Ragdoll& b, std::span<const LimpMover> movers) {
+  if (b.mover == 0) return;
+  for (const LimpMover& m : movers) {
+    if (m.entity != b.mover) continue;
+    const Vec3 d{m.lo[0] - b.mover_at[0], m.lo[1] - b.mover_at[1], m.lo[2] - b.mover_at[2]};
+    for (int k = 0; k < 3; k++) b.mover_at[k] = m.lo[k];
+    if (std::abs(d.x) + std::abs(d.y) + std::abs(d.z) < 1e-6) return;
+    rg::Body& body = b.body;
+    for (int32_t i = 0; i < body.points; i++) {
+      body.at[size_t(i)] = add(body.at[size_t(i)], d);
+      body.last[size_t(i)] = add(body.last[size_t(i)], d);
+    }
+    b.ground_y += d.y;
+    b.written = 0;
+    return;
+  }
 }
 
 Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
@@ -382,7 +403,12 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   const bool near = sweep_map(map_only, s.origin, Vec3{s.origin.x, feet - 0.35, s.origin.z}, 0).hit;
   const bool further =
       sweep_map(map_only, s.origin, Vec3{s.origin.x, feet - kDropReachM, s.origin.z}, 0).hit;
-  b.ground = on_mover(world.movers, s.origin.x, feet, s.origin.z) || (!near && !further);
+  const LimpMover* under = on_mover(world.movers, s.origin.x, feet, s.origin.z);
+  b.ground = under != nullptr || (!near && !further);
+  if (under != nullptr && under->entity != 0) {
+    b.mover = under->entity;
+    for (int k = 0; k < 3; k++) b.mover_at[k] = under->lo[k];
+  }
   b.born_t = t;
   b.blows_t = t;
   if (s.born_blows) (void)blows_on(b.body, world.blows, t - kBornBlowsS, t);
@@ -465,6 +491,7 @@ void run_body(Ragdoll& b, const RagdollWorld& world, double t, BlowsOn* blew = n
     if (blew != nullptr) *blew = on;
   }
   b.blows_t = std::max(b.blows_t, t);
+  ride_mover(b, world.movers);
   Sweep ways{world.hull, world.brushes, world.brush_mask, b.ground, b.ground_y};
   const rg::World hull_world{sweep, &ways};
   const int64_t due = int64_t(std::floor((t - b.born_t) / b.body.s.dt_s));

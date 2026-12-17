@@ -18,7 +18,8 @@
 // - THE WORLD: the map's point hull (Quake's family) or its brushes (Quake II's and Quake III
 //   Arena's, with each game's mask), a ball the size of each bone swept through it; one that died
 //   on something that moves (a lift, a bridge: one of `RagdollWorld::movers` under its feet) lies
-//   on a level ground at its feet's height; one that died in the air (a scrag, a leap) falls.
+//   on a level ground at its feet's height and rides it as it moves (the lift goes down, the body
+//   with it); one that died in the air (a scrag, a leap) falls.
 // - DRAWN: each model that can fall carries spare frames after its own (`kRagdollFrames`, two a
 //   body: this frame's pose and the last frame's, for the motion the temporal resolve reads), its
 //   vertices written each frame the body moves, posed in the world about the place it died. A
@@ -126,9 +127,11 @@ struct RagdollIn {
 // The contents of Quake II's brushes a limb cannot pass: solid and windows.
 inline constexpr uint32_t kLimpBrushMask = ge::shooter::kSqSolid | ge::shooter::kSqWindow;
 
-// A brush that moves (a lift, a door, a bridge), as it stands this frame: its box, world m.
+// A brush that moves (a lift, a door, a bridge), as it stands this frame: its box, world m, and
+// its entity (a body that died on it rides it by this).
 struct LimpMover {
   double lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+  int entity = 0;
 };
 
 struct RagdollWorld {
@@ -188,6 +191,10 @@ struct Ragdoll {
   // Died on something that moves (no map under its feet): it lies on a level ground at this height
   // (`ground`).
   double ground_y = 0;
+  // Died on one of `RagdollWorld::movers` (a lift going down, a bridge): its entity (0: none) and
+  // where its box's low corner stood when last stepped; the body rides each move it makes.
+  int mover = 0;
+  double mover_at[3] = {0, 0, 0};
   uint64_t seen = 0;
   double taken = 0;    // the damage of the blows since its death (v_ragdoll_gibs)
   LimpBlow last_blow;  // the hardest blow of the last that reached it, its damage and when

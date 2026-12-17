@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 #include "bake/trace.hpp"
 #include "brush/srgb.hpp"
@@ -352,20 +353,48 @@ bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {
     return false;
   }
   constexpr double kDarkest = 1e-3;  // the light under which a luxel's ratio means nothing
+  // Each covered luxel's light in both bakes, and the plain bake's in octaves (the weights' key).
+  std::vector<double> ls(n, 0), lp(n, 0), key(n, 0);
+  std::vector<uint8_t> covered(n, 0);
   for (size_t i = 0; i < n; ++i) {
-    uint8_t& a = sourced->dir[i * 4 + 3];
-    if (a == 0) {
-      a = 128;
-      continue;
-    }
+    if (sourced->dir[i * 4 + 3] == 0) continue;
     float s[3], p[3];
     unpack_rgb9e5(sourced->rgb9e5[i], s);
     unpack_rgb9e5(plain.rgb9e5[i], p);
-    const double ls = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
-    const double lp = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
-    const double octaves = std::clamp(core::libm::log2((ls + kDarkest) / (lp + kDarkest)),
-                                      -kGainOctaves, kGainOctaves);
-    a = uint8_t(std::clamp(std::lround(128 + kGainStep * octaves), 1L, 254L));
+    ls[i] = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
+    lp[i] = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+    key[i] = core::libm::log2(lp[i] + kDarkest);
+    covered[i] = 1;
+  }
+  // The ratio of the two bakes' light gathered over the luxels round each (kGainRadius a side),
+  // each weighted by how near its plain light is to this one's: the bakes' grain (each a few
+  // hundred rays a luxel) cancels out, the edges of the plain bake's light and shadow hold.
+  const auto w = int64_t(plain.width), h = int64_t(plain.height);
+  for (int64_t y = 0; y < h; ++y) {
+    for (int64_t x = 0; x < w; ++x) {
+      const size_t i = size_t(y * w + x);
+      uint8_t& a = sourced->dir[i * 4 + 3];
+      if (covered[i] == 0) {
+        a = 128;
+        continue;
+      }
+      double sum_s = 0, sum_p = 0;
+      for (int64_t v = std::max<int64_t>(0, y - kGainRadius);
+           v <= std::min<int64_t>(h - 1, y + kGainRadius); ++v) {
+        for (int64_t u = std::max<int64_t>(0, x - kGainRadius);
+             u <= std::min<int64_t>(w - 1, x + kGainRadius); ++u) {
+          const size_t j = size_t(v * w + u);
+          if (covered[j] == 0) continue;
+          const double d = (key[j] - key[i]) / kGainEdgeOctaves;
+          const double k = 1 / (1 + d * d);
+          sum_s += k * ls[j];
+          sum_p += k * lp[j];
+        }
+      }
+      const double octaves = std::clamp(core::libm::log2((sum_s + kDarkest) / (sum_p + kDarkest)),
+                                        -kGainOctaves, kGainOctaves);
+      a = uint8_t(std::clamp(std::lround(128 + kGainStep * octaves), 1L, 254L));
+    }
   }
   return true;
 }

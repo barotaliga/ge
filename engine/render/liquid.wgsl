@@ -257,6 +257,54 @@ fn air_layer(dir: vec3f, t0: f32, t1: f32, scale: f32) -> f32 {
   return scale * abs(e0 - e1) / abs(dir.y);
 }
 
+// Whether the air stands over cell (i, j) of the body's cover (render/liquid.hpp's LiquidCover):
+// 1 open, 0 a floor, a pillar or a bank between its tops; outside the grid, none.
+fn cover_cell(i: i32, j: i32) -> f32 {
+  let n = vec2i(body.cover_info.xy);
+  if (i < 0 || j < 0 || i >= n.x || j >= n.y) {
+    return 0.0;
+  }
+  let k = u32(j * n.x + i);
+  let word = body.cover[k / 128u][(k / 32u) % 4u];
+  return f32((word >> (k % 32u)) & 1u);
+}
+
+// The share of the air standing over a camera-relative plan point: the cover's cells round it
+// blended (an edge fades over a cell); 1 where the body has no cover.
+fn cover_at(rel_xz: vec2f) -> f32 {
+  if (body.cover_info.z < 0.5) {
+    return 1.0;
+  }
+  let w = rel_xz + frame.eye.xz;
+  let size = vec2f(body.box.z - body.box.x, body.box.w - body.box.y);
+  let c = (w - body.box.xy) / max(size, vec2f(1e-3)) * body.cover_info.xy - 0.5;
+  let f = floor(c);
+  let t = c - f;
+  let i = i32(f.x);
+  let j = i32(f.y);
+  return mix(mix(cover_cell(i, j), cover_cell(i + 1, j), t.x),
+             mix(cover_cell(i, j + 1), cover_cell(i + 1, j + 1), t.x), t.y);
+}
+
+// `air_layer` over the cover: the ray's stretch cut in kCoverSteps, each weighted by the share of
+// air over its middle.
+const kCoverSteps = 8;
+fn covered_layer(dir: vec3f, t0: f32, t1: f32, scale: f32) -> f32 {
+  if (body.cover_info.z < 0.5) {
+    return air_layer(dir, t0, t1, scale);
+  }
+  var sum = 0.0;
+  let dt = (t1 - t0) / f32(kCoverSteps);
+  for (var k = 0; k < kCoverSteps; k++) {
+    let a = t0 + dt * f32(k);
+    let share = cover_at(dir.xz * (a + 0.5 * dt));
+    if (share > 0.0) {
+      sum += share * air_layer(dir, a, a + dt, scale);
+    }
+  }
+  return sum;
+}
+
 // Stir `k`'s plume's weight along the ray: its Gaussian across the axis (radius r) integrated
 // through the closest approach, times exp(-h / kStirScale) there, the stretch clipped to [t0, t1].
 fn air_plume(dir: vec3f, t0: f32, t1: f32, k: u32) -> f32 {
@@ -281,7 +329,7 @@ fn air_plume(dir: vec3f, t0: f32, t1: f32, k: u32) -> f32 {
 const kStirHeat = 8.0;
 const kStirSmoke = 1.2;  // 1/m: a plume's gas at its axis, at full smoke
 fn air_heat(dir: vec3f, t0: f32, t1: f32) -> f32 {
-  var w = air_layer(dir, t0, t1, kHeatScale);
+  var w = covered_layer(dir, t0, t1, kHeatScale);
   let n = u32(body.fume.w);
   for (var k = 0u; k < n; k++) {
     w += kStirHeat * body.stirs[k].w * air_plume(dir, t0, t1, k);
@@ -747,7 +795,7 @@ fn fs_air(in: ShimmerOut) -> AirOut {
   let low = mix(t0, t1, select(0.3, 0.7, dir.y < 0.0));
   let w = frame.eye.xyz + dir * low;
   // The plumes once: their heat for the haze, their smoke for the gas.
-  var heat = air_layer(dir, t0, t1, kHeatScale);
+  var heat = covered_layer(dir, t0, t1, kHeatScale);
   var tau_stirs = 0.0;
   let stirs = u32(body.fume.w);
   for (var k = 0u; k < stirs; k++) {
@@ -759,13 +807,14 @@ fn fs_air(in: ShimmerOut) -> AirOut {
   var c = vec3f(0.0);
   // The gas's most along the ray (its wisps at their thickest): under a 512th of cover it is not
   // lit or drawn.
-  let thick = body.fume.x * air_layer(dir, t0, t1, body.fume.y) * 2.4 +
+  let layer = covered_layer(dir, t0, t1, body.fume.y);
+  let thick = body.fume.x * layer * 2.4 +
               body.fume_light.w * tau_stirs * 1.55;
   if (thick > 1.0 / 512.0) {
     let drift = body.fume.z * t;
     let n = value_noise(w.xz * 0.7 + vec2f(drift, 0.31 * drift)) *
             (0.5 + value_noise(w.xz * 1.9 - vec2f(0.6 * drift, drift) + w.y * 0.8));
-    let tau = body.fume.x * air_layer(dir, t0, t1, body.fume.y) * (0.2 + 2.2 * n) +
+    let tau = body.fume.x * layer * (0.2 + 2.2 * n) +
               body.fume_light.w * tau_stirs * (0.55 + n);
     alpha = 1.0 - exp(-tau);
     let over = max(w.y - body.info.x, 0.0);

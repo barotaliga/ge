@@ -45,6 +45,27 @@ bool reaches_sky(const Map& map, double x, double y, double z, double dx, double
 
 }  // namespace
 
+render::LiquidCover air_cover(const Map& map, const LiquidPatch& p) {
+  render::LiquidCover c;
+  const double dx = p.box[2] - p.box[0], dz = p.box[3] - p.box[1];
+  if (!(dx > 0) || !(dz > 0)) return c;
+  const double cell = std::max(kCoverLeastM, std::max(dx, dz) / render::kLiquidCoverSide);
+  c.nx = std::clamp(int(std::ceil(dx / cell)), 1, render::kLiquidCoverSide);
+  c.nz = std::clamp(int(std::ceil(dz / cell)), 1, render::kLiquidCoverSide);
+  c.open.assign(size_t(c.nx) * size_t(c.nz), 0);
+  for (int j = 0; j < c.nz; ++j) {
+    for (int i = 0; i < c.nx; ++i) {
+      const double x = p.box[0] + (i + 0.5) / c.nx * dx;
+      const double z = p.box[1] + (j + 0.5) / c.nz * dz;
+      bool open = liquid(cell_of(map, x, p.level - 0.1, z));
+      for (double up = 0.1; open && up <= kCoverLidM + 1e-9; up += 0.1)
+        open = cell_of(map, x, p.level + up, z) != Cell::solid;
+      c.open[size_t(j) * size_t(c.nx) + size_t(i)] = open ? 1 : 0;
+    }
+  }
+  return c;
+}
+
 double open_sky_of(const Map& map, const LiquidPatch& p) {
   int seen = 0, open = 0;
   for (int i = 0; i < 8; ++i) {
@@ -161,7 +182,7 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
   ge::wind::Field f;
   f.mean = wind;
   f.from = from;
-  LiquidWorld out{water::World(f), {}, {}, {}, {}, {0, 0, 0}, wind, from};
+  LiquidWorld out{water::World(f), {}, {}, {}, {}, {}, {0, 0, 0}, wind, from};
   water::World& world = out.world;
   const LightProbe probe = make_light_probe(scene.map);
   int waters = 0;
@@ -205,6 +226,7 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
     out.open.push_back(open_sky_of(scene.map, p));
     out.sites.push_back(site);
     out.patches.push_back(p);
+    out.covers.push_back(p.kind == kWater ? render::LiquidCover{} : air_cover(scene.map, p));
   }
   return out;
 }
@@ -317,9 +339,10 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
         here.lava.crust_rough = rows.lava_rough;
       }
       here.room = rows.room;
-      render::add_liquid_body(device, liquids, b, here, world.wind.mean * lw.sites[i].exposure,
-                              world.wind.from + kPi,
-                              std::max(b.box[2] - b.box[0], b.box[3] - b.box[1]));
+      const int at = render::add_liquid_body(
+          device, liquids, b, here, world.wind.mean * lw.sites[i].exposure, world.wind.from + kPi,
+          std::max(b.box[2] - b.box[0], b.box[3] - b.box[1]));
+      if (i < lw.covers.size()) render::set_liquid_cover(liquids, at, lw.covers[i]);
     } else {
       render::WaterDraw draw;
       // The sky the surface mirrors where nothing else is reflected; the day lights the water

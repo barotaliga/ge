@@ -105,11 +105,20 @@ struct LiquidWorld {
   std::vector<Kind> kinds;   // a body's: kWater, kSlime or kLava
   std::vector<double> open;  // the share of its surface the sky is over (open_sky_of)
   std::vector<PoolSite> sites;
-  std::vector<LiquidPatch> patches;  // each body's top, as the map gave it
-  double sun[3] = {0, 0, 0};         // the sun the pools' sunlit shares were last found for
-  double wind = 0, from = 0;         // the open map's air the waves were laid under (m/s, rad)
+  std::vector<LiquidPatch> patches;         // each body's top, as the map gave it
+  std::vector<render::LiquidCover> covers;  // where each body's air stands (`air_cover`)
+  double sun[3] = {0, 0, 0};                // the sun the pools' sunlit shares were last found for
+  double wind = 0, from = 0;  // the open map's air the waves were laid under (m/s, rad)
 };
 
+// WHERE A POOL'S AIR STANDS (render/liquid.hpp's LiquidCover): a grid over its box, cells at least
+// kCoverLeastM across (at most render::kLiquidCoverSide a side), open where the map has its liquid
+// just under the level and nothing solid over it for kCoverLidM. A walkway, a pillar or a bank
+// inside the box is closed, and so is a bridge low over the liquid (e1m1's walkways stand a hand
+// over its slime), so the fumes and the heat over the liquid never stand on a floor above it.
+inline constexpr double kCoverLeastM = 0.25;
+inline constexpr double kCoverLidM = 1.0;
+render::LiquidCover air_cover(const Map& map, const LiquidPatch& patch);
 // The share of the points over a pool's top from which straight up is the sky (a leaf of sky
 // before any wall), on a grid of up to 8 x 8 over its box.
 double open_sky_of(const Map& map, const LiquidPatch& patch);

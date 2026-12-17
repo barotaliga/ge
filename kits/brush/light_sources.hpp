@@ -125,10 +125,16 @@ std::vector<bake::Light> sourced_bake_lights(const Map& map, std::span<const Tex
 // sorted lights would change nothing a player sees. Folded in, each luxel of `sourced` carries how
 // much brighter or darker it came out than the same luxel of `plain` (the bake from the lights
 // where the map put them), in its direction's fourth byte: 128 + kGainStep * log2(ratio), the
-// ratio held to [2^-kGainOctaves, 2^kGainOctaves]; an uncovered luxel 128 (unchanged). False
-// (and `sourced` untouched) when the two bakes are not of one layout.
+// ratio held to [2^-kGainOctaves, 2^kGainOctaves]; an uncovered luxel 128 (unchanged). The ratio
+// is of the light gathered over the luxels within kGainRadius, each weighted by how near its
+// plain light is to the luxel's (kGainEdgeOctaves apart: half the weight): a luxel by luxel ratio
+// of two bakes' grain came out in bright and dark blotches (e1m1's lift shaft, Niclas 12-17),
+// where the gathered one keeps only the change the moved lights make. False (and `sourced`
+// untouched) when the two bakes are not of one layout.
 inline constexpr double kGainStep = 32.0;
 inline constexpr double kGainOctaves = 3.5;
+inline constexpr int kGainRadius = 3;
+inline constexpr double kGainEdgeOctaves = 0.5;
 bool fold_source_gain(Rebaked* sourced, const Rebaked& plain);
 
 }  // namespace ge::brush

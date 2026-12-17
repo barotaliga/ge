@@ -102,7 +102,14 @@ struct FogVolume {
   // `centre[1]` is then unused. Without a terrain it stands on y = 0.
   bool hug_ground = false;
   Shape shape = Shape::box;
+  // WHERE IT STANDS within its box, from above: a grid of `cover_nx` by `cover_nz` cells over its
+  // own x and z (each at most kFogCoverSide), x fastest, 1 where it stands (a haze over a pool's
+  // liquid alone, none over the walkways inside its box). Empty: the whole box.
+  int cover_nx = 0, cover_nz = 0;
+  std::vector<uint8_t> cover;
 };
+inline constexpr int kFogCoverSide = 128;
+inline constexpr int kFogCoverWords = kFogCoverSide * kFogCoverSide / 32;
 
 struct FogSettings {
   uint32_t width = 160, height = 90, slices = 64;  // the froxels
@@ -114,7 +121,7 @@ struct Fog {
   FogSettings settings;
   wgpu::Texture media[2], volume;
   wgpu::TextureView media_view[2], volume_view;
-  wgpu::Buffer params, volumes;
+  wgpu::Buffer params, volumes, covers;  // covers: each volume's cells, kFogCoverWords a volume
   wgpu::BindGroupLayout inject_layout, integrate_layout, ground_layout, shadow_layout;
   wgpu::BindGroup inject_group[2], integrate_group[2], ground_group, shadow_group;
   uint32_t p_inject = 0, p_integrate = 0;
