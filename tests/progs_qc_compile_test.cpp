@@ -429,6 +429,28 @@ TEST(a_var_function_global_is_assigned_and_called) {
   CHECK(run(src, "go", {1}) == 36);
 }
 
+TEST(the_extended_dialects_constants_markers_and_void_returns) {
+  const char* src = R"(
+    .void fields_begin;
+    .float speed;
+    .void fields_end;
+    float IT_A = 4, IT_B = 16, IT_C = 64;
+    float IT_AB = IT_A | IT_B;
+    float IT_ALL = (IT_AB | IT_C) - -1 * 2;
+    float noted;
+    void() note = { noted = noted + 1; };
+    void() twice = { note(); return note(); };
+    float(float which) go = {
+      twice();
+      if (which) return IT_ALL + noted;
+      return IT_AB;
+    };
+  )";
+  CHECK(run(src, "go", {0}) == 20);
+  CHECK(run(src, "go", {1}) == 88);
+  CHECK(!build("float x; float y = x | 1;").ok);  // a variable is no constant
+}
+
 TEST(directive_mistakes_say_what_to_write) {
   const struct {
     const char* src;

@@ -72,6 +72,13 @@ void() wait_frame = [$stand1, wait_next] { ... };  // a frame function (below)
 - **`var`**: written first in a declaration, it makes a plain global even of a function type
   (`var void() hook;` is a variable holding a function, not a prototype); `var float x = 3;` is
   initialised but stays assignable and saved. **Ours** (the extended dialect).
+- **A float constant's value may be an expression** of numbers and float constants declared
+  above it: parentheses, unary minus, `* / + - & |` in C's order, worked out at compile time in
+  32-bit floats (`&` and `|` as the bytecode does them). **Ours** (the extended dialect).
+- **A void field** (`.void list_start;`) holds nothing but takes one field slot, so it can mark
+  a place in the list of fields.
+- **`return f();` in a void function** is allowed when `f` returns nothing: the call, then a
+  plain return.
 - **Parameter names are optional in a type without a body** (`float(float, vector) f;`); a
   function with a body names every parameter.
 - **Vector members**: declaring a vector `v` (a global, a local or a field) also declares

@@ -12,6 +12,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "progs/native.hpp"
 #include "progs/qc_compiler.hpp"
 
 namespace ge::progs {
@@ -330,9 +331,9 @@ int Compiler::declare_global(const std::string& name, int t, int line) {
   };
   if (base(t) == kTypeField) {
     const int inner = type(t).inner;
-    if (base(inner) == kTypeVoid) fail("a field cannot be void");
+    // A void field holds nothing, but takes one slot so it marks a place in the list of fields.
     const int field = next_field;
-    next_field += size_of(inner);
+    next_field += std::max(1, size_of(inner));
     // A field: its definition, and a global holding its offset (what LOAD and ADDRESS name).
     auto field_def = [&](const std::string& n, int value_type, int at) {
       Def d{};
@@ -397,19 +398,67 @@ int Compiler::declare_function(const std::string& name, int t, int line) {
   return static_cast<int>(globals.size()) - 1;
 }
 
-// `= literal` after a global: it becomes a constant holding the literal.
+// A float constant's value worked out at compile time: numbers, float constants already given a
+// value, parentheses, unary minus and `* / + - & |` in C's order (`&` and `|` as the bytecode
+// does them), each step in 32-bit floats.
+float Compiler::constant_float(int min_prec) {
+  float v = 0;
+  const int line = peek().line;
+  if (accept("-")) {
+    v = 0.0f - constant_float(5);
+  } else if (accept("(")) {
+    v = constant_float(0);
+    expect(")", "to close the parenthesis");
+  } else if (peek().kind == Tok::number) {
+    v = next().number;
+  } else if (peek().kind == Tok::name) {
+    const std::string n = next().text;
+    const Symbol* c = lookup(n);
+    if (c == nullptr || !c->constant || base(c->type) != kTypeFloat || c->function >= 0) {
+      fail_at(line, "'" + n + "' is not a float constant: a constant's value is worked out from "
+                              "numbers and float constants declared above it");
+    }
+    v = std::bit_cast<float>(prog.globals[size_t(c->ofs)]);
+  } else {
+    fail_at(line, "a float constant takes a number, a float constant or an expression of them");
+  }
+  for (;;) {
+    const std::string op = peek().kind == Tok::punct ? peek().text : std::string();
+    const int prec = op == "|" ? 1 : op == "&" ? 2 : op == "+" || op == "-" ? 3
+                   : op == "*" || op == "/" ? 4 : 0;
+    if (prec == 0 || prec <= min_prec) return v;
+    next();
+    const float r = constant_float(prec);
+    if (op == "|") v = bit_or(v, r);
+    else if (op == "&") v = bit_and(v, r);
+    else if (op == "+") v = v + r;
+    else if (op == "-") v = v - r;
+    else if (op == "*") v = v * r;
+    else v = v / r;
+  }
+}
+
+// `= value` after a global: it becomes a constant holding the value (a float's may be an
+// expression of numbers and float constants, worked out here).
 void Compiler::constant_value(int sym, int t) {
   Symbol& s = globals[size_t(sym)];
   if (s.constant) fail("'" + s.name + "' already has a value");
   const uint16_t b = base(t);
   const int line = peek().line;
+  uint32_t* w = &prog.globals[size_t(s.ofs)];
+  if (b == kTypeFloat && (peek().kind == Tok::number || peek().kind == Tok::name || is("-") ||
+                          is("("))) {
+    w[0] = std::bit_cast<uint32_t>(constant_float(0));
+    s.constant = true;
+    for (Def& d : prog.globaldefs) {  // a constant is not saved with a game
+      if (d.offset == s.ofs) d.type &= static_cast<uint16_t>(~kTypeSaved);
+    }
+    return;
+  }
   bool negative = false;
   if (accept("-")) negative = true;
   const Token& lit = next();
-  uint32_t* w = &prog.globals[size_t(s.ofs)];
-  if (b == kTypeFloat && lit.kind == Tok::number) {
-    w[0] = std::bit_cast<uint32_t>(negative ? -lit.number : lit.number);
-  } else if (b == kTypeString && lit.kind == Tok::string && !negative) {
+  if (b == kTypeString && lit.kind == Tok::string && !negative) {
     w[0] = static_cast<uint32_t>(intern_string(lit.text));
   } else if (b == kTypeVector && lit.kind == Tok::vector && !negative) {
     for (int k = 0; k < 3; ++k) w[k] = std::bit_cast<uint32_t>(lit.vec[size_t(k)]);

@@ -138,6 +138,7 @@ struct Compiler {
   int declare_global(const std::string& name, int t, int line);
   int declare_function(const std::string& name, int t, int line);
   void constant_value(int sym, int t);
+  float constant_float(int min_prec);
   void function_body(int sym, const std::vector<std::string>& parm_names);
   void finish();
 
