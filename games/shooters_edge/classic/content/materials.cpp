@@ -6,7 +6,10 @@
 // ge:test tests/classic_content_materials_test.cpp
 #include "shooters_edge/classic/content/materials.hpp"
 
+#include <algorithm>
 #include <cstdint>
+#include <mutex>
+#include <set>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -28,13 +31,51 @@ bool plays(const SearchPath& files, std::string_view name) {
   return bytes.size() >= 2 && bytes[0] == kVideoMark[0] && bytes[1] == kVideoMark[1];
 }
 
+std::string folded(std::string_view text) {
+  std::string out(text);
+  for (char& c : out) c = c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+  return out;
+}
+
+// "maps/<name>.bsp" of a map named either way ("q3ctfx" or "maps/q3ctfx.bsp"), lower case.
+std::string map_file_of(std::string_view map) {
+  std::string out = folded(map);
+  if (!out.starts_with("maps/")) out.insert(0, "maps/");
+  if (!out.ends_with(".bsp")) out += ".bsp";
+  return out;
+}
+
+// The scripts of the map pack open now that the files' own listing lacks, by name (a pack fills
+// in under the game: listed after every mounted script, so a definition the game has wins).
+void add_pack_scripts(const SearchPath& files, std::string_view map,
+                      std::vector<std::string>& out) {
+  OpenMapPack& slot = *files.map_pack;
+  const std::scoped_lock held(slot.lock);
+  if (slot.map.empty() || (!map.empty() && slot.map != map_file_of(map))) return;
+  std::set<std::string> listed;
+  for (const std::string& path : out) listed.insert(folded(path));
+  std::vector<std::string> more;
+  for (const ge::vfs::Listed& l : ge::vfs::list(slot.vfs)) {
+    const std::string name = folded(l.name);
+    if (!name.starts_with("scripts/") || !name.ends_with(".shader")) continue;
+    if (name.find('/', 8) != std::string::npos || !listed.insert(name).second) continue;
+    more.emplace_back(l.name);
+  }
+  std::sort(more.begin(), more.end());
+  out.insert(out.end(), more.begin(), more.end());
+}
+
 }  // namespace
 
 brush::MaterialFiles material_files(const SearchPath& files) {
   brush::MaterialFiles out;
   out.has_picture = [&files](std::string_view name) {
+    // The mounted files, then the map pack open now, whose pictures fill in what they lack.
     const auto held = [&files](std::string_view file) {
-      return ge::vfs::find(files.vfs, file) != nullptr;
+      if (ge::vfs::find(files.vfs, file) != nullptr) return true;
+      OpenMapPack& slot = *files.map_pack;
+      const std::scoped_lock lock(slot.lock);
+      return !slot.map.empty() && ge::vfs::find(slot.vfs, file) != nullptr;
     };
     return !brush::picture_file(name, held).empty();
   };
@@ -42,9 +83,11 @@ brush::MaterialFiles material_files(const SearchPath& files) {
   return out;
 }
 
-MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options) {
+MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options,
+                           std::string_view map) {
   MaterialSet out;
   out.scripts = files_as_listed(files, "scripts/", ".shader");
+  add_pack_scripts(files, map, out.scripts);
   std::vector<brush::ScriptFile> texts;
   texts.reserve(out.scripts.size());
   for (const std::string& path : out.scripts) {

@@ -135,7 +135,9 @@ TEST(find_nextent_and_findradius) {
   fx.call(18, {ent(0), qcfix::raw(pg::kFClassname), "no_such_class"});
   CHECK(fx.re == 0);
   fx.call(47, {ent(0)});
-  CHECK(fx.re == first);  // the client slots are not in use
+  CHECK(fx.re == 1);  // a player slot's entity is never free to the walk, filled or not
+  fx.call(47, {ent(sh::kMaxClients)});
+  CHECK(fx.re == first);  // past the slots: the map's entities in use
   const int p1 = fx.join(0, "one");
   const int p2 = fx.join(1, "two");
   const sh::Vec3f at = fx.s->sv.edicts[static_cast<size_t>(p1)].origin;
@@ -382,6 +384,12 @@ TEST(infokey_reads_server_and_client_info) {
   CHECK(fx.rs == "arena");
   fx.call(80, {ent(0), "motd"});
   CHECK(fx.rs == "hello");
+  // The settings a classic server keeps in its server info: the slot count and the rules.
+  fx.call(80, {ent(0), "maxclients"});
+  CHECK_MSG(fx.rs == std::to_string(fx.s->sv.set.maxclients), fx.rs);
+  sv::server_command(*fx.s, "timelimit 5");
+  fx.call(80, {ent(0), "timelimit"});
+  CHECK_MSG(fx.rs == "5", fx.rs);
   const int p = fx.join(0, "named");
   fx.call(80, {ent(p), "name"});
   CHECK(fx.rs == "named");

@@ -46,6 +46,7 @@
 // ge:keywords remote-client connect join-server q3 protocol-68 q3-join q3_remote_start
 // ge:keywords q3_remote_step q3remote hands usercmd weapon-key packs pure growing-recording
 // ge:keywords q3_remote_world prediction run-ahead postgame-report menupause menu-stand
+// ge:keywords map-pack q3_window_packs q3_kept_pack_name
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_remote_test.cpp
 #pragma once
@@ -77,6 +78,7 @@ namespace shooters_edge::net {
 inline constexpr int kQ3MoveGapMs = 8;  // 125 moves a second at most
 
 struct Q3Sweep;  // q3_remote_words.hpp
+struct Q3Pack;   // q3_packs.hpp
 
 struct Q3Remote {
   // Servers looked for from the console (`localservers`, `ping`), kept across joins.
@@ -195,5 +197,18 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
 void q3_remote_world(Remote& r, const ge::brush::Map* level);
 // Its goodbye sent at once, and the end let go.
 void q3_remote_stop(Remote& r);
+
+// A LEVEL PLAYED OUT OF ITS MAP PACK (q3_packs.hpp: the system info's `sv_mapPack`, the pack
+// listed under its alias "<folder>/maps-<name>"): the packs the window holds for the level on
+// `map` are its mounted ones and, when no mounted pack holds the map, the zip pack beside it that
+// holds it (listed at the mount, or written since in a game folder mounted), so a pack it holds is
+// never fetched again.
+std::vector<Q3Pack> q3_window_packs(const Remote& r, std::string_view system_info,
+                                    std::string_view map);
+// The name a fetched pack is kept under (`Remote::keep_pack`): the level's map pack, fetched under
+// its alias, as "<folder>/maps/<map>.pk3" beside the map, where it is opened with the map alone;
+// any other as it was asked for.
+std::string q3_kept_pack_name(std::string_view system_info, std::string_view map,
+                              const std::string& fetched);
 
 }  // namespace shooters_edge::net

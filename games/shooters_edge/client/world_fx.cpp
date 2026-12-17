@@ -477,7 +477,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
     s.blows.push_back(blast_blow(p, t));  // what pushes a limp body (v_ragdoll)
     BlastSays says;
-    module_fx().blast_says(s, l, code, says);
+    l.arms_fx->blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {
@@ -526,8 +526,8 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
       }
       s.mains.push_back(s.blasts[first]);   // its light
       if (no_ball) s.blasts.resize(first);  // and no ball of fire
-    } else if (module_fx().classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
-                                         out)) {
+    } else if (l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
+                                        out)) {
       // the game's own: its specks, its ball or burst and its light
     } else if (no_specks || !throw_scripted(s, "explosion", p, kUpWay, 1, -1e9, t, out)) {
       if (!no_specks) fx::explosion(p, s.seed++, s.palette, &out.births);

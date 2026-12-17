@@ -351,7 +351,11 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   // Its shots led on the round trip; hitscan not, where the server rewinds it.
   f.bot.lag_s = static_cast<float>(c.latency());  // live: the server's answers, smoothed
   f.bot.rewound = c.rewound();
-  const sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
+  sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
+  if (s.impulse != 0) {  // one asked for at the console goes before the fighter's own
+    cmd.impulse = static_cast<uint8_t>(s.impulse);
+    s.impulse = 0;
+  }
   // Said, spoken and shared only with mates: a lone player's team line reaches nobody, on a game
   // whose teams are looks (Quake II) a deathmatch's `say_team` is said to everyone, and the bots
   // of one squad in a deathmatch are each other's foes.
@@ -401,6 +405,17 @@ bool seat_command(BotTeam& t, BotSeat& s, const std::string& line) {
       return false;
     }
     s.reset = true;
+  } else if (cmd == "impulse") {
+    // A key a player has bound to an impulse: the number rides on the bot's next command, as a
+    // mod's own menu or admin commands are reached (the game's rules read it, not the server).
+    const int n = std::atoi(arg.c_str());
+    if (n < 1 || n > 255) {
+      say(t, s.name + ": an impulse is a number from 1 to 255");
+      return false;
+    }
+    s.impulse = n;
+    say(t, s.name + ": impulse " + std::to_string(n) + " on its next command");
+    return true;
   } else if (cmd == "features") {
     // The rest of the line: "features -dodge, +rj" as well as "features -dodge,+rj".
     const size_t at = line.find("features") + 8;

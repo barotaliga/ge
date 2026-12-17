@@ -267,7 +267,7 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
 void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame& out,
                      std::vector<Missile>& missiles) {
   monster_missiles(l, s, t, dt, out, missiles);
-  const FxModule& own = module_fx();
+  const FxModule& own = *l.arms_fx;
 
   // The eye's aim turning (rad/s: right and up), for a rocket's launch it fires.
   if (s.aimed && dt > 0) {
