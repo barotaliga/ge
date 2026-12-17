@@ -312,7 +312,7 @@ struct ListenOptions {
   // Others join the match on this UDP port (0: nobody: the match is the window's alone).
   int port = 0;
   int maxclients = 32;
-  // A match opens with this many bots seated beside the player (sv_bots; a campaign's companions
+  // A match opens with this many bots seated beside the player (cl_bots; a campaign's companions
   // are `companions`'), as many as the slots after the player's hold.
   int bots = 0;
   // The window's own: a Quake or Quake II deathmatch's `bots` join as `sebot` children
@@ -343,7 +343,7 @@ struct ListenOptions {
 };
 
 // What the console set on the window's listen (`from`: the lobby, its settings, sv_port,
-// maxclients, sv_hostname, sv_password, sv_bots, sv_open_port, sv_master, sv_login and the rest)
+// maxclients, sv_hostname, sv_password, cl_bots, sv_open_port, sv_master, sv_login and the rest)
 // copied onto the options a new game opens with.
 inline void take_console_settings(ListenOptions& to, const ListenOptions& from) {
   to.lobby = from.lobby;

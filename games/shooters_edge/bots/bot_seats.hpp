@@ -1,7 +1,7 @@
 // THE BOTS IN A GAME'S SEATS, FOR EVERY CLASSIC GAME: fighters (shooterbots/fighter.hpp: each reads
 // only what a client is sent) seated in the rules' free slots, as a listen server's lobby
-// (client/lobby_room.hpp) and a dedicated server's `sv_bots` (QuakeWorld's q1/net/qw_game.cpp,
-// Quake II's q2/net/q2_game.cpp) both seat them:
+// (client/lobby_room.hpp) and a server's own bot seats (`ServerConfig::bots`, labs and tests)
+// (QuakeWorld's q1/net/qw_game.cpp, Quake II's q2/net/q2_game.cpp) both seat them:
 //
 // - `bot_seats_add` seats one in the lowest slot free on the rules, under their player limit and
 //   outside the slots held elsewhere (a dedicated server's clients), named `bot1`, `bot2`...;
@@ -25,7 +25,7 @@
 // Deterministic: a bot's hands are seeded off the seats' seed and its slot.
 //
 // ge:summary The bots in a game's seats: fighters seated, their nav per map, their packets a frame
-// ge:keywords bot-seats sv_bots bot_seats_add bot_seats_enter bot_seats_packets fighters seats
+// ge:keywords bot-seats bot_seats_add bot_seats_enter bot_seats_packets fighters seats
 // ge:keywords dedicated-bots q2-bots addbot nav-per-map bot_seats_call bot-call cr-bots guest-bots
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q2_bots_server_test.cpp

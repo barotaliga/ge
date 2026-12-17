@@ -506,7 +506,7 @@ TEST(game_server_seats_bots_by_name_skill_and_side) {
                 .files = &sp};
   g.show(host, "host");
   Menu& m = g.main();
-  CHECK(item(m, "host", "sv_bots") == nullptr);  // Quake's count of bots gives way
+  CHECK(item(m, "host", "cl_bots") == nullptr);  // Quake's count of bots gives way
   // The bots stand on the page itself, a place a row, each opening SELECT BOT.
   CHECK(item(m, "host", "slot1") != nullptr && item(m, "host", "slot1")->opens == "selectbot");
   const auto pick = [&](std::string_view id) {

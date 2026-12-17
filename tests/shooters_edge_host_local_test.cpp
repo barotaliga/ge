@@ -37,7 +37,7 @@ TEST(the_windows_own_server_opens_from_an_ask_says_its_lines_and_stops) {
   ask.state = (root / "state").string();
   ask.port = 27931;
   ask.name = "Window Arena";
-  ask.cfg = "set sv_bots \"2\"\n";
+  ask.cfg = "set sv_maxclients \"5\"\n";
   ask.extra = {"--offline"};
   cl::LocalServer s;
   std::string error;
@@ -52,7 +52,7 @@ TEST(the_windows_own_server_opens_from_an_ask_says_its_lines_and_stops) {
   CHECK(s.lines.empty());
   CHECK(s.run.server()->frame >= 1);
   // The cfg's set reached the server's console.
-  CHECK(s.run.server()->config.bots == 2);
+  CHECK(s.run.server()->config.maxclients == 5);
   cl::local_stop(s);
   CHECK(!cl::local_running(s) && s.port == 0);
   cl::local_stop(s);  // nothing when none runs

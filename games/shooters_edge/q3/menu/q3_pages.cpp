@@ -356,7 +356,7 @@ const MenuTable& q3_menu() {
         continue;
       }
       if (e.page == "host" && (e.id == "teamplay" || e.id == "skill")) continue;
-      if (e.page == "host" && e.id == "sv_bots") {  // the bots by name, a place a row
+      if (e.page == "host" && e.id == "cl_bots") {  // the bots by name, a place a row
         out.insert(out.end(), std::begin(kHostBots), std::end(kHostBots));
         continue;
       }
