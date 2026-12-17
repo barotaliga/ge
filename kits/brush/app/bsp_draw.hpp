@@ -185,6 +185,12 @@ struct Options {
   // before). The walls' own shadows are every shadowed light's either way: they keep its light in
   // its room, as the map's own lightmaps do.
   bool fill_shadows = false;
+  // THE REAL SOURCES (r_light_sources; draw_data.hpp's sort_scene_lights sorts the lights once a
+  // map): 0 every map light as the map placed it, each throwing figures' shadows as above; 1 or 2
+  // only a light at a source the player can see (a lamp, the sky, a glowing pool) throws one, and
+  // over the lightmaps a fill light is not offered for a cube at all (2: the scene's fill lights
+  // were handed to their nearest sources when it was read, so far fewer are left as fills).
+  int light_sources = 0;
   // THE FIGURES' SHADOWS ON THE LIGHTMAPS (v2 under `Lighting::lightmaps` or `rebaked`,
   // r_shadows_live on a map lit by its own light): the map's nearest `overlay_lights` lights are
   // picked as the real-time lights would be, their walls' cubes and the moving casters' drawn, and
@@ -427,6 +433,10 @@ inline constexpr double kPointSourceM = 0.04;
 // fitting drawn): it stands for light spread from the room round it, so its figures' shadows are
 // soft, as from a wide source of this radius, m, never a bulb's sharp wedge.
 inline constexpr double kUnseenSourceM = 0.5;
+// A light handed to the sky or to a glowing pool (Options::light_sources): the opening or the pool
+// is wide, so its figures' shadows are soft over this radius, m; a lamp face's stay a bulb's.
+inline constexpr double kSkySourceM = 1.0;
+inline constexpr double kPoolSourceM = 0.6;
 // A flame's source radius as a share of its height (a flame is tall and thin): a wall torch's
 // 0.14 m, a large flame's 0.26 m, a bonfire's 0.5 m.
 inline constexpr double kFlameWidthShare = 0.25;
@@ -453,6 +463,9 @@ struct DynamicLight {
   // It casts the walls' shadows (Options::moving_casters of the brightest such lights a frame):
   // its cube drawn afresh every frame it shines, as it moves (a lightning bolt's hit).
   bool casts = false;
+  // A bright detail's glow on a wall (add_accents): no thing carries it, so no figure beside it
+  // is taken for its lamp (mark_lamps).
+  bool accent = false;
 };
 
 struct GpuJob {
@@ -849,6 +862,13 @@ void begin_bsp_pages(BspDraw& draw, wgpu::CommandEncoder& encoder);
 void end_bsp_pages(gpu::Device& device, BspDraw& draw, wgpu::CommandEncoder& encoder);
 void bsp_pages_submitted(gpu::Device& device, BspDraw& draw);
 void set_dynamic_lights(BspDraw& draw, std::span<const DynamicLight> lights);
+
+// THE BRIGHT DETAILS' GLOWS (Scene::accents, r_light_accents): the `most` whose light reaches
+// nearest `eye` appended to `out` as dynamic lights that cast nothing, the nearest first, so the
+// frame's own lights keep their room under kMaxDynamic.
+inline constexpr size_t kAccentsDrawn = 8;
+void add_accents(const Scene& scene, const double eye[3], size_t most,
+                 std::vector<DynamicLight>& out);
 // The areas this frame shows (a version 38 map's, one bit an area: brush/map.hpp's
 // `potentially_visible`); empty, every area. A leaf in an unshown area draws none of its faces.
 void set_areas(BspDraw& draw, std::span<const uint8_t> areas);

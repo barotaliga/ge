@@ -162,7 +162,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   d.dynamic_cubes.assign(d.dynamic.size(), {-1.0f, 0.0f});
   d.lamp_points.clear();  // a thing carrying a light of the moment casts no shadow (mark_lamps)
   for (const DynamicLight& dl : d.dynamic)
-    for (const double c : dl.pos) d.lamp_points.push_back(static_cast<float>(c));
+    if (!dl.accent)
+      for (const double c : dl.pos) d.lamp_points.push_back(static_cast<float>(c));
   mark_lamps(d.caster_boxes, d.lamp_points);
   if (lights || overlay) {
     // The pools' lights at the options' strengths, copied before any is offered.
@@ -193,7 +194,11 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   std::vector<LightOffer>& offers = d.offers;
   offers.clear();
   if (picked) {
-    for (const PointLight& l : s.lights) offers.push_back({&l, false});
+    // Over the lightmaps the map's lights are offered for their shadows alone: under the real
+    // sources (Options::light_sources) a fill light, its source nowhere to be seen, throws none.
+    const bool sources_only = overlay && o.light_sources > 0;
+    for (const PointLight& l : s.lights)
+      if (!sources_only || l.seen) offers.push_back({&l, false});
   }
   if (overlay && o.moving_casters > 0) {
     // Over the lightmaps every dynamic light (a flash, a blast, a fireball) is offered for a cube
@@ -313,12 +318,18 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     // Whether it throws a figure's shadow (Options::fill_shadows): a source he can see.
     // Over the lightmaps every picked light throws one: a map lit by its lightmaps (Quake II's)
     // names few of its lights' sources.
-    const bool figure = o.fill_shadows || overlay || offer.dynamic || (l.seen && !l.physical);
+    // Under the real sources (Options::light_sources) only a light at a source he can see does.
+    const bool figure = o.light_sources > 0
+                            ? offer.dynamic || (l.seen && !l.physical)
+                            : o.fill_shadows || overlay || offer.dynamic || (l.seen && !l.physical);
     // Its shadows as soft as its source is big: a flame's over its size, a bulb's sharp; z 1 when
     // it throws a figure's.
     // A fill light over the lightmaps, its source nowhere to be seen: soft, as light from round
     // the room is (kUnseenSourceM).
-    const double source = overlay && !l.seen && !offer.dynamic ? kUnseenSourceM : kPointSourceM;
+    double source = overlay && !l.seen && !offer.dynamic ? kUnseenSourceM : kPointSourceM;
+    if (o.light_sources > 0 && !offer.dynamic && l.source == LightSource::sky) source = kSkySourceM;
+    if (o.light_sources > 0 && !offer.dynamic && l.source == LightSource::liquid)
+      source = kPoolSourceM;
     set4(g.more, -1, std::max(soft * kFlameWidthShare, source), figure ? 1 : 0, 0);
     if (l.spot)
       set4(g.spot, l.dir[0], l.dir[1], l.dir[2], l.cone_cos[1]);
@@ -458,7 +469,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                      : 0;
   // y: the map's own light is coloured in its lightmaps (a 46 map's are), so the rebake lends it
   // only its direction, never its colour (bsp.wgsl's `rebaked`).
-  set4(d.staged.bounce_info, bounced, s.map.family == ge::brush::Family::v46 ? 1 : 0, 0, 0);
+  set4(d.staged.bounce_info, bounced, s.map.family == ge::brush::Family::v46 ? 1 : 0,
+       s.rebake_gain ? 1 : 0, 0);
   // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
   // for its fog), drawn only when their camera moved.
   {

@@ -406,6 +406,18 @@ bool rebake_one(const std::string& name, std::span<const uint8_t> bytes, std::st
   if (!light_map(map, name, dir / "lightmaps", albedo, error, o.lightmaps, &baked, &size,
                  lit ? &*lit : nullptr))
     return false;
+  // And again from the sources the player sees (r_light_sources 2), beside it.
+  if (sourced_light(map)) {
+    const std::vector<brush::TextureGlow> glows =
+        brush::palette_glows(map, palette, o.textures.fullbright_first);
+    brush::Rebaked sourced;
+    size_t more = 0;
+    if (!light_map(map, name, dir / "lightmaps", albedo, error, o.lightmaps, &sourced, &more,
+                   nullptr, &glows))
+      return false;
+    luxels += sourced.stats.luxels;
+    size += more;
+  }
   luxels += baked.stats.luxels;
   bytes_out += size;
   r.files++;

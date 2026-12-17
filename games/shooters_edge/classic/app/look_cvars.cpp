@@ -361,14 +361,38 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   bind(cv,
        {.name = "r_fill_shadows",
         .flags = gc::kArchive,
-        .help = "Whether every map light throws a figure's shadow, the unseen fill lights too.",
+        .help = "Whether every map light throws a figure's shadow, the unseen fill lights too. "
+                "With r_light_sources on, the unseen lights throw none either way.",
         .min = 0,
         .max = 1,
         .values =
             "0: only lights whose source shows, flames, globes and lamps at their glowing fittings "
             "(the default); 1: every light, and a figure darkens the light bounced round him",
-        .related = "r_dynamic"},
+        .related = "r_light_sources"},
        &picture.fill_shadows);
+  bind(cv,
+       {.name = "r_light_sources",
+        .flags = gc::kArchive,
+        .help = "Where the map's light comes from in the modern look: only the lamps, the sky and "
+                "the glowing pools the player can see throw shadows.",
+        .min = 0,
+        .max = 2,
+        .values = "0: every light where the map placed it, as before; 1: the lights hanging unseen "
+                  "in the air give their light but throw no shadows; 2: those lights are moved to "
+                  "the nearest lamp, sky opening or pool they can see, so the light and the "
+                  "shadows come from it (the modern look's)",
+        .related = "r_light_accents"},
+       &picture.light_sources);
+  bind(cv,
+       {.name = "r_light_accents",
+        .flags = gc::kArchive,
+        .help = "Whether the bright details, a red button, a rune or an exit sign, light the walls "
+                "round them in their own colour in the modern look.",
+        .min = 0,
+        .max = 1,
+        .values = "0: no; 1: a small glow of their colour, throwing no shadow (the modern look's)",
+        .related = "r_light_sources"},
+       &picture.light_accents);
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_figure_shadows",

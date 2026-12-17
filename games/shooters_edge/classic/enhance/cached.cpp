@@ -179,10 +179,12 @@ bool cached_skins(const fs::path& dir, std::string_view name, uint32_t w, uint32
   return true;
 }
 
-bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices,
-                   brush::Rebaked* out) {
+bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices, brush::Rebaked* out,
+                   bool sourced) {
   if (dir.empty() || name.empty()) return false;
-  std::ifstream f(dir / "lightmaps" / (safe_name(std::string(name)) + ".gerb"), std::ios::binary);
+  std::ifstream f(dir / "lightmaps" /
+                      (safe_name(std::string(name)) + (sourced ? kSourcedRebake : "") + ".gerb"),
+                  std::ios::binary);
   if (!f) return false;
   const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
                                    std::istreambuf_iterator<char>());
