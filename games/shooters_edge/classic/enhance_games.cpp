@@ -19,12 +19,13 @@ constexpr GameReach kReach[] = {
     {"r_upscaler", "WWWW", ""},  // the bake's, the same enhancer for every pack
     {"r_relief", "WWWW", ""},
     {"r_parallax", "WWWW", ""},
-    {"r_glow", "WWUU", "q2: q3: no glowing texel on the lab's spot, not checked yet"},
+    {"r_glow", "WWUN",
+     "q2: not checked yet; q3: its lamps glow by their own stages in every look, nothing to add"},
     {"scr_upscale", "WWWP",
      "q3: its HUD and menus draw their own pictures, only some from the cache"},
     {"r_rebake", "WWWW", ""},
-    {"r_flicker", "WWUU",
-     "q2: its light styles not checked yet; q3: its own lights not checked yet"},
+    {"r_flicker", "WWUN",
+     "q2: its light styles not checked yet; q3: no light styles, its torches' light is baked"},
     {"r_shadows_live", "WWWW", ""},  // q2: its lamp panels cast (brush/lights.hpp)
     {"r_ao", "WWWW", ""},
     {"r_decals", "WWUP",
@@ -73,8 +74,10 @@ constexpr GameReach kReach[] = {
      "q2: not checked yet; q3: over its figures, marks and sky too; its fog brushes are "
      "r_fog_areas's"},
     {"r_fog_areas", "WWUW", "q2: not checked yet; q3: its fog brushes, in place of its own fog"},
-    {"r_clouds", "WWUU", "q2: q3: not checked yet"},
-    {"r_wind", "WWUU", "q2: q3: not checked yet"},
+    {"r_clouds", "WWUN",
+     "q2: not checked yet; q3: its skies are its own materials, with their own cloud layers"},
+    {"r_wind", "WWUW",
+     "q2: not checked yet; q3: its fires under an open sky sway, as Quake's (indoors sheltered)"},
     {"r_reflections", "WWUP",
      "q2: not checked yet; q3: traced on its polished floors (r_raytrace 2), no gloss for the "
      "probe at r_raytrace 0 on q3dm1 (M107e)"},
