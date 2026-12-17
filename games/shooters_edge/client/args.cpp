@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
+#include <utility>
 
 namespace shooters_edge::client {
 
@@ -95,13 +96,109 @@ std::string usage() {
   return out + " [+<command> ...]";
 }
 
+// A flag the window took once and takes no more, said with where its work went; "" for any other.
+static std::string retired(std::string_view arg) {
+  if (arg == "-benchmark" || arg == "--benchmark")
+    return std::string(arg) + " was renamed: use -timedemo <demo>.";
+  if (arg.rfind("--bots=", 0) == 0)
+    return "the bots are a program of their own beside the game: sebot connect <server> "
+           "--count=N.";
+  return {};
+}
+
+// What one argument was to `take_flag`.
+enum class Took { flag, word, refused };
+
+// The flag at argv[i] read into `a` (its value after it moves `i` on), or a console line's word,
+// or refused with `why`. The flags are read wherever they stand, a console line's words
+// (`+vid_classic 0`) running from a `+` to the next flag or `+`, so `+vid_classic 0 -timedemo
+// demo1` is a look and a benchmark, not one console line of four words.
+static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) {
+  const std::string_view arg = argv[i];
+  if (!flag_like(arg)) return Took::word;
+  // The flag's name without its dashes, and the value after its `=` ("" when it has none).
+  std::string_view name = arg.substr(arg.find_first_not_of('-'));
+  const size_t eq = name.find('=');
+  const bool has_value = eq != std::string_view::npos;
+  const std::string value = has_value ? std::string(name.substr(eq + 1)) : std::string();
+  if (has_value) name = name.substr(0, eq);
+  // Switches.
+  for (const auto& [word, field] :
+       {std::pair{"hidden", &Args::hidden}, std::pair{"recipes", &Args::recipes},
+        std::pair{"autotrack", &Args::autotrack}})
+    if (!has_value && name == word) {
+      a.*field = true;
+      return Took::flag;
+    }
+  // Files named by the word after the flag, `~` read as the home folder.
+  for (const auto& [word, field] :
+       {std::pair{"commands", &Args::commands}, std::pair{"progs", &Args::progs},
+        std::pair{"models", &Args::models}, std::pair{"timedemo", &Args::timedemo},
+        std::pair{"playdemo", &Args::playdemo}, std::pair{"manual", &Args::manual}})
+    if (!has_value && name == word && i + 1 < argc) {
+      a.*field = expand_home(argv[++i]);
+      return Took::flag;
+    }
+  if (!has_value && name == "demovideo" && i + 2 < argc) {
+    a.demovideo = expand_home(argv[++i]);
+    a.video = expand_home(argv[++i]);
+    return Took::flag;
+  }
+  if (!has_value && name == "tv" && i + 1 < argc) {
+    a.tv = argv[++i];
+    return Took::flag;
+  }
+  if (name == "game" && (has_value || i + 1 < argc)) {
+    a.game = has_value ? value : std::string(argv[++i]);
+    a.game_set = true;
+    return Took::flag;
+  }
+  if (!has_value) {
+    why = std::string(arg) + " needs its value after it.";
+    return Took::refused;
+  }
+  // `--name=value` flags.
+  if (name == "fps") {
+    a.fps = std::strtod(value.c_str(), nullptr);
+    a.fps_given = true;
+  } else if (name == "seconds") {
+    a.seconds = std::strtod(value.c_str(), nullptr);
+  } else if (name == "from" || name == "to") {
+    const double t = parse_clock(value);
+    if (t < 0) {
+      why = "the time in " + std::string(arg) + " is not m:ss, h:mm:ss or seconds.";
+      return Took::refused;
+    }
+    (name == "from" ? a.from : a.to) = t;
+  } else if (name == "highlight" || name == "gif-width") {
+    (name == "highlight" ? a.highlight : a.gif_width) =
+        static_cast<int>(std::strtol(value.c_str(), nullptr, 10));
+  } else if (name == "codec") {
+    a.codec = value;
+    a.codec_given = true;
+  } else if (name == "frames") {
+    a.frames = std::strtol(value.c_str(), nullptr, 10);
+  } else if (name == "size" || name == "resolution") {
+    if (!size_named(value, a.width, a.height)) {
+      why = "the size in " + std::string(arg) +
+            " is not WxH (16 to 8192 a side) or 480p, 720p, 1080p, 1440p, 2160p, 4k.";
+      return Took::refused;
+    }
+    a.size_given = true;
+  } else {
+    why = std::string(arg) + " needs its value after it.";
+    return Took::refused;
+  }
+  return Took::flag;
+}
+
 // False with `why` (the word refused and the next step) on a flag it does not know, wherever it
 // stands: a flag inside a `+` console line is never taken as one of the line's words.
 bool parse(int argc, char** argv, Args& a, std::string& why) {
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg = argv[i];
-    if (arg == "-benchmark" || arg == "--benchmark") {
-      why = std::string(arg) + " was renamed: use -timedemo <demo>.";
+    if (std::string gone = retired(arg); !gone.empty()) {
+      why = std::move(gone);
       return false;
     }
     if (arg == "-h" || arg == "-help" || arg == "--help") {
@@ -115,90 +212,14 @@ bool parse(int argc, char** argv, Args& a, std::string& why) {
             ".";
       return false;
     }
-    // The flags are read wherever they stand, a console line's words (`+vid_classic 0`) running
-    // from a `+` to the next flag or `+`, so `+vid_classic 0 -timedemo demo1` is a look and a
-    // benchmark, not one console line of four words.
-    if (arg == "-hidden" || arg == "--hidden") {
-      a.hidden = true;
-    } else if (arg == "-recipes" || arg == "--recipes") {
-      a.recipes = true;
-    } else if ((arg == "-commands" || arg == "--commands") && i + 1 < argc) {
-      a.commands = expand_home(argv[++i]);
-    } else if ((arg == "-progs" || arg == "--progs") && i + 1 < argc) {
-      a.progs = expand_home(argv[++i]);
-    } else if ((arg == "-models" || arg == "--models") && i + 1 < argc) {
-      a.models = expand_home(argv[++i]);
-    } else if ((arg == "-timedemo" || arg == "--timedemo") && i + 1 < argc) {
-      a.timedemo = expand_home(argv[++i]);
-    } else if ((arg == "-demovideo" || arg == "--demovideo") && i + 2 < argc) {
-      a.demovideo = expand_home(argv[++i]);
-      a.video = expand_home(argv[++i]);
-    } else if (arg.rfind("--fps=", 0) == 0) {
-      a.fps = std::strtod(argv[i] + 6, nullptr);
-      a.fps_given = true;
-    } else if (arg.rfind("--seconds=", 0) == 0) {
-      a.seconds = std::strtod(argv[i] + 10, nullptr);
-    } else if (arg.rfind("--from=", 0) == 0 || arg.rfind("--to=", 0) == 0) {
-      const double t = parse_clock(std::string(arg.substr(arg.find('=') + 1)));
-      if (t < 0) {
-        why = "the time in " + std::string(arg) + " is not m:ss, h:mm:ss or seconds.";
+    switch (take_flag(argc, argv, i, a, why)) {
+      case Took::refused:
         return false;
-      }
-      (arg[2] == 'f' ? a.from : a.to) = t;
-    } else if (arg.rfind("--highlight=", 0) == 0) {
-      a.highlight = static_cast<int>(std::strtol(argv[i] + 12, nullptr, 10));
-    } else if (arg.rfind("--bots=", 0) == 0) {
-      a.bots = static_cast<int>(std::strtol(argv[i] + 7, nullptr, 10));
-    } else if (arg.rfind("--server=", 0) == 0) {
-      a.server = std::string(arg.substr(9));
-    } else if (arg.rfind("--team=", 0) == 0) {
-      a.team = std::string(arg.substr(7));
-    } else if (arg.rfind("--colour=", 0) == 0 || arg.rfind("--color=", 0) == 0) {
-      a.colour = static_cast<int>(std::strtol(argv[i] + arg.find('=') + 1, nullptr, 10));
-    } else if (arg.rfind("--skills=", 0) == 0) {
-      a.skills = std::string(arg.substr(9));
-    } else if (arg.rfind("--bot-features=", 0) == 0) {
-      a.bot_features = std::string(arg.substr(15));
-    } else if (arg.rfind("--bots-paths=", 0) == 0) {
-      a.bots_paths = arg.substr(13) != "0";
-    } else if (arg.rfind("--bots-out=", 0) == 0) {
-      a.bots_out = expand_home(std::string(arg.substr(11)));
-    } else if (arg.rfind("--bots-view=", 0) == 0) {
-      a.bots_view = expand_home(std::string(arg.substr(12)));
-    } else if (arg == "--autotrack" || arg == "-autotrack") {
-      a.autotrack = true;
-    } else if (arg.rfind("--gif-width=", 0) == 0) {
-      a.gif_width = static_cast<int>(std::strtol(argv[i] + 12, nullptr, 10));
-    } else if (arg.rfind("--codec=", 0) == 0) {
-      a.codec = std::string(arg.substr(8));
-      a.codec_given = true;
-    } else if ((arg == "-tv" || arg == "--tv") && i + 1 < argc) {
-      a.tv = argv[++i];
-    } else if ((arg == "-playdemo" || arg == "--playdemo") && i + 1 < argc) {
-      a.playdemo = expand_home(argv[++i]);
-    } else if ((arg == "-game" || arg == "--game") && i + 1 < argc) {
-      a.game = argv[++i];
-      a.game_set = true;
-    } else if (arg.rfind("--game=", 0) == 0) {
-      a.game = std::string(arg.substr(7));
-      a.game_set = true;
-    } else if (arg.rfind("--frames=", 0) == 0) {
-      a.frames = std::strtol(argv[i] + 9, nullptr, 10);
-    } else if (arg.rfind("--size=", 0) == 0 || arg.rfind("--resolution=", 0) == 0) {
-      if (!size_named(arg.substr(arg.find('=') + 1), a.width, a.height)) {
-        why = "the size in " + std::string(arg) +
-              " is not WxH (16 to 8192 a side) or 480p, 720p, 1080p, 1440p, 2160p, 4k.";
-        return false;
-      }
-      a.size_given = true;
-    } else if ((arg == "-manual" || arg == "--manual") && i + 1 < argc) {
-      a.manual = expand_home(argv[++i]);
-    } else if (flag_like(arg)) {
-      why = std::string(arg) + " needs its value after it.";
-      return false;
-    } else {
-      // A console line's word, or the first command, which needs no `+` (`coopgame 2 expert`).
-      a.plus.emplace_back(arg);
+      case Took::word:  // a console line's word, or the first command (`coopgame 2 expert`)
+        a.plus.emplace_back(arg);
+        break;
+      case Took::flag:
+        break;
     }
   }
   // A launcher's own spelling of the mod's folder (`+set fs_game <folder>`, Quake III Arena's):

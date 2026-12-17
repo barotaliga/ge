@@ -53,7 +53,6 @@
 #include "render/debug_views.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/client/args.hpp"
-#include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -222,6 +221,10 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
       [](std::string_view id) {  // each game's own port: Quake's QuakeWorld 27500, 27910, 27960
         const shooters_edge::net::NetModule* m = shooters_edge::net::net_module(id);
         return m != nullptr ? static_cast<int>(m->port) : 0;
+      },
+      [&early](const std::string& server, int bots) {  // its BOTS: sebot children, once joined
+        early.joined_bots_at = server;
+        early.joined_bots_due = bots;
       });
   // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
@@ -348,7 +351,27 @@ cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
   return p;
 }
 
+// The BOTS of a server this window started (MainEarly::joined_bots_due), once the window is on it.
+void start_joined_bots(MainEarly& early) {
+  if (early.joined_bots_due <= 0 || !early.remote.active || early.remote.joined == nullptr) return;
+  std::string said;
+  const cl::BotPlace place = bot_place(early, false, said);
+  if (place.server != early.joined_bots_at) {  // the window went elsewhere: the bots stay out
+    if (!place.server.empty()) early.joined_bots_due = 0;
+    return;
+  }
+  for (; early.joined_bots_due > 0; early.joined_bots_due--) {
+    if (!cl::bot_children_word(early.bot_children, place, "addbot", said)) break;
+    if (!said.empty()) early.console.print(said);
+    if (!cl::sebot_installed(early.bot_children)) {  // said once, not for every bot asked
+      early.joined_bots_due = 0;
+      break;
+    }
+  }
+}
+
 void start_due_bots(MainEarly& early) {
+  start_joined_bots(early);
   cl::Listen& l = early.listen;
   if (l.bots_due <= 0 || !l.match) return;
   std::string said;
