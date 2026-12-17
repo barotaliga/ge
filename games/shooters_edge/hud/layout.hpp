@@ -227,6 +227,11 @@ bool team_overlay_on(const Hud& hud);
 ge::hud::ElementPlace place_chat_px(Hud& hud, const ge::hud::Frame& f, double x, double y,
                                     int scale);
 void restore_chat(Hud& hud, const ge::hud::ElementPlace& kept);
+// The frag feed kept at least `px` down frame `f` (words a caller draws itself in the top left,
+// a recording's corner), while it hangs from the top of the screen and from no other element.
+// Returns the player's place, which `restore_feed` puts back after the draw.
+ge::hud::ElementPlace feed_below(Hud& hud, const ge::hud::Frame& f, float px);
+void restore_feed(Hud& hud, const ge::hud::ElementPlace& kept);
 
 // The share of a `height` px screen the classic status bars covered when last drawn (0 with
 // hud_sbar 0, another look, or the bars hidden).

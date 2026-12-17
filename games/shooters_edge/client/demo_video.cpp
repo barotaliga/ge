@@ -710,21 +710,28 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     // Our HUD, or under a game's own bar our overlays alone (the feed, the team, the watcher's
     // lines), as the window draws them.
     const bool hud_drawn = o.hud && !s.intermission;
+    // The corner's words: the caption and the prints the recorded player read.
+    const std::string title =
+        map->bsp.map.entities.empty() ? "" : map->bsp.map.entities[0].get("message");
+    const std::vector<CaptionLine> said =
+        o.text ? demo_caption(s, title, at, !hud_drawn) : std::vector<CaptionLine>{};
+    const std::vector<CaptionLine> read_lines =
+        o.messages ? notices.at(at) : std::vector<CaptionLine>{};
     if (hud_drawn) {
       const bool own_bar = draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width,
                                              o.height, {}) != nullptr;
       overlay_frame(hud, read, no_places);
       se::fill_hud(hud, demo_status(s, at), art);
       if (own_bar) se::keep_overlays_only(hud);
-      hud.layout.draw(overlay, hud.layout.frame(o.width, o.height, se::hud_style()),
-                      se::hud_style(art));
+      const ge::hud::Frame f = hud.layout.frame(o.width, o.height, se::hud_style());
+      // The frag feed kept under the corner's words, as the window keeps it under its notify lines.
+      const float words = caption_bottom(glyphs, o.height, said.size(), read_lines.size());
+      const ge::hud::ElementPlace kept = se::feed_below(hud, f, words);
+      hud.layout.draw(overlay, f, se::hud_style(art));
+      se::restore_feed(hud, kept);
     }
     if (o.text || o.messages) {
-      const std::string title =
-          map->bsp.map.entities.empty() ? "" : map->bsp.map.entities[0].get("message");
-      draw_caption(overlay, glyphs, o.width, o.height,
-                   o.text ? demo_caption(s, title, at, !hud_drawn) : std::vector<CaptionLine>{},
-                   o.messages ? notices.at(at) : std::vector<CaptionLine>{});
+      draw_caption(overlay, glyphs, o.width, o.height, said, read_lines);
       if (o.messages && at < notices.centre_until)
         draw_centre(overlay, glyphs, o.width, o.height, notices.centre);
     }

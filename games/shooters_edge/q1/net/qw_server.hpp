@@ -621,5 +621,8 @@ void player_stats(const QwServer& s, int slot, int32_t out[kStats], bool view_he
 // bit 23 up when it defines one (a mission pack's new weapons and items), else the runes from bit
 // 28.
 int32_t items_word(const sv::RulesWorld& w, const sv::PlayerNumbers& n);
+// Player `slot`'s team line (shooter/team_overlay.hpp) as text: the first eight fields alone, or
+// with ours (`geared`: the weapons' word, the rounds, the armour's class, the powerups).
+std::string team_line(const QwServer& s, int slot, bool geared);
 
 }  // namespace shooters_edge::net

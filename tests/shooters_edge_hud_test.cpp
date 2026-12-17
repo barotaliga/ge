@@ -269,6 +269,16 @@ TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {
   const auto placed = draw(hud, 1280, 720);
   const gh::Element& e = hud.layout[static_cast<size_t>(hud.layout.find("fragfeed"))];
   CHECK(e.shown && e.drawn.x < 200 && e.drawn.y < 300);  // top left
+  CHECK(e.under == hud.layout.find("notify"));            // kept under all the notify lines
+  {  // kept under a recording's corner words for one draw, the player's place put back after
+    const gh::Frame f = hud.layout.frame(1280, 720, se::hud_style());
+    const gh::ElementPlace kept = se::feed_below(hud, f, 400);
+    draw(hud, 1280, 720);
+    CHECK(e.drawn.y >= 400);
+    se::restore_feed(hud, kept);
+    draw(hud, 1280, 720);
+    CHECK(e.drawn.y < 300 && e.place.y == kept.y);
+  }
   // The lines fade and the element goes; viewsize 120 and a game's own bar keep it.
   con.execute("viewsize 120");
   se::fill_hud(hud, s, art());

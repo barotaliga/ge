@@ -120,6 +120,7 @@ struct MultiviewRecorder {
   int frags[32] = {};  // each player's frags as last written (the scoreboard a viewer reads)
   bool frags_known[32] = {};
   std::string info[32];  // each slot's public user info as last written (name, team, colours)
+  double team_told = -1e9;  // the server's time the team's lines were last written (a team game)
   struct Held {
     int kind = 6;  // all, multiple or single
     int target = 0;

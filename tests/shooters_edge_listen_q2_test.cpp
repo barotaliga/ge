@@ -34,6 +34,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
@@ -394,4 +395,22 @@ TEST(the_next_games_settings_are_known_before_a_server_is_up) {
   CHECK(other != nullptr && other->find("g_gametype") == nullptr);
   CHECK(cl::listen_settings(l, "q1") == nullptr);
   CHECK(cl::listen_settings(l, "") == nullptr);
+}
+
+// The team overlay over Quake II's rules hosted in the window: each player's row off the rules
+// themselves (their servers send the same line), once the player turns the overlay on.
+TEST(the_team_overlay_reads_q2_s_hosted_rules) {
+  cl::Listen l;
+  if (!open_lift_hall(l, "0 -256 24")) return;
+  for (int i = 0; i < 10; i++) cl::listen_frame(l, {});
+  shooters_edge::hud::Hud hud = shooters_edge::hud::make_hud();
+  const cl::PlaceNames places;
+  cl::overlay_frame(hud, l, places, 1.0);
+  CHECK(hud.team_rows.empty());  // off until the player turns it on
+  const int team = hud.layout.find("team");
+  CHECK(team >= 0);
+  hud.layout[static_cast<size_t>(team)].place.show = true;
+  cl::overlay_frame(hud, l, places, 1.0);
+  CHECK_MSG(hud.team_rows.size() == 1, std::to_string(hud.team_rows.size()));
+  if (hud.team_rows.size() == 1) CHECK(hud.team_rows[0].health == 100);
 }

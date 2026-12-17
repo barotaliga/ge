@@ -35,6 +35,7 @@
 
 namespace ge::shooter {
 class ObituaryBook;
+struct TeamInfo;
 }
 
 namespace ge::brush {
@@ -166,6 +167,9 @@ struct ClientModule {
                double t, double dt, view::HandFrame& out) = nullptr;
   bool (*status)(const Listen& l, double t, hud::Status& out) = nullptr;
   bool (*sent_fov)(const Listen& l, double fov, double& sent) = nullptr;
+  // A player's team line (shooter/team_overlay.hpp) off its rules when they are not a program
+  // the window reads by field (hud_overlays.cpp's team rows of the game it hosts).
+  bool (*listen_team)(const Listen& l, int slot, ge::shooter::TeamInfo& out) = nullptr;
   // A level's stated map checksum (`stated`, a recording's or a joined server's) against the map
   // file's: the line that says they differ (`server`: joined), "" when they match or it is not
   // the game's to say. Asked of every module.
