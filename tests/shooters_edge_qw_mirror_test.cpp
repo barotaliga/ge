@@ -88,6 +88,23 @@ TEST(a_mods_bot_drawn_as_an_entity_is_a_player) {
   CHECK(m.s.world.clients[23].name == "figure" && m.s.world.clients[23].numbers.frags == 4);
   frame(3, 1.2, 132, 50);  // a death frame: a body
   CHECK(sv.edicts[24].health == 0);
+  // His sounds come from his own entity (40): heard as the slot's player's, also in a packet that
+  // no longer carries his figure.
+  c.sounds = {"", "items/armor1.wav"};
+  m.sound_names = c.sounds;
+  cn::ClientSound h;
+  h.ent = 40;
+  h.sound = 1;
+  h.origin = {500, 0, 24};
+  c.heard = {h};
+  cn::ClientFrame& empty = c.ring[4 & 63];
+  empty.sequence = 4;
+  empty.valid = true;
+  empty.ents.clear();
+  c.valid_frame = 4;
+  c.now = 1.3;
+  m.update();
+  CHECK(sv.sound_count == 1 && sv.sounds[0].ent == 24);
 }
 
 TEST(fighters_fed_only_their_clients_play_a_team_game) {

@@ -78,6 +78,10 @@ struct ClientMirror : SquadMirror {
     sh::Vec3f origin;
   };
   std::vector<FigureSeen> figures;
+  // The slot each figure's own entity number was last seen drawing (-1 none): a sound the mod
+  // starts on that entity (his pickup, his spawn, his cry, his shot) is the slot's player's, so it
+  // is heard as his even while his figure is out of sight.
+  std::vector<int> figure_slot;
 
   bool start(const SquadMap& map, std::string& error) override;
   void update() override;
