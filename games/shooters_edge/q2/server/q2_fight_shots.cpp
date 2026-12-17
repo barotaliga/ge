@@ -19,6 +19,8 @@ void bullet(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f start, const sh::
   const LagScope lag(s, slot);
   const uint32_t me = 1u << slot;
   Line l = shoot_line(s, origin, start, me);  // the shooter's own reach to the start
+  bool wet = false;
+  sh::Vec3f wet_from;
   if (l.fraction >= 1) {
     // The draws in a fixed order: operands of one expression are evaluated in an order the
     // compiler picks, so two draws in one would differ from compiler to compiler.
@@ -26,6 +28,7 @@ void bullet(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f start, const sh::
     const float up = crandom(s) * v;
     const sh::Vec3f end = start + ax.forward * kRange + ax.right * across + ax.up * up;
     l = shoot_line(s, start, end, me);
+    wet = wet_course(s, start, end, h, v, me, -1, l, wet_from);
   }
   if (l.player >= 0) {
     hurt(s, l.player, slot, ax.forward, damage, kick, false, weapon);
@@ -42,6 +45,47 @@ void bullet(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f start, const sh::
                                        : "te_blood",
            l.end, l.normal);
   }
+  if (wet) wet_bubbles(s, wet_from, l.end);
+}
+
+constexpr int32_t kLava = 8, kSlime = 16, kWater = 32;  // what a point holds (map_contents)
+constexpr int32_t kLiquids = kWater | kSlime | kLava;
+
+bool wet_course(Q2Server& s, sh::Vec3f start, sh::Vec3f end, float h, float v, uint32_t skip,
+                int skip_entity, Line& l, sh::Vec3f& wet_from) {
+  if ((map_contents(s, start) & kLiquids) != 0) {  // shot from under the surface: wet all along
+    wet_from = start;
+    return true;
+  }
+  const gc::Q2Trace in = map_trace(s, start, {}, {}, l.end, kLiquids);
+  if (in.fraction >= 1) return false;
+  wet_from = in.end;
+  if (in.fraction <= 0) return true;
+  effect(s,
+         (in.contents & kWater) != 0   ? "te_splash_water"
+         : (in.contents & kSlime) != 0 ? "te_splash_slime"
+                                       : "te_splash_lava",
+         in.end, in.normal);
+  // The surface turns it: a new spread, twice as wide, about the line it came in on.
+  float yaw = 0, pitch = 0;
+  sh::aim_angles(start, end, yaw, pitch);
+  const sh::ViewAxes turned = sh::angle_vectors({pitch, yaw, 0});
+  const float across = crandom(s) * h * 2;
+  const float up = crandom(s) * v * 2;
+  l = shoot_line(s, in.end,
+                 in.end + turned.forward * kRange + turned.right * across + turned.up * up, skip,
+                 skip_entity);
+  return true;
+}
+
+void wet_bubbles(Q2Server& s, sh::Vec3f wet_from, sh::Vec3f to) {
+  // The trail stops where the line came out of the liquid, if it did before it hit.
+  sh::Vec3f way = to - wet_from;
+  sh::normalize(way);
+  sh::Vec3f last = to - way * 2;
+  if ((map_contents(s, last) & kLiquids) == 0)
+    last = map_trace(s, last, {}, {}, wet_from, kLiquids).end;
+  line_effect(s, "te_bubbletrail", wet_from, last, 0);
 }
 
 // The railgun's line: through every player it meets to the first wall.

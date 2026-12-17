@@ -370,7 +370,7 @@ const gl::LabSpec kSpec{
       "8388608`): a mission pack's weapons and items on the status bar"},
      {"weapon", "0",
       "with --game: every weapon and its ammunition given and this impulse's taken in hand first "
-      "(7: the rocket launcher)"},
+      "(7: the rocket launcher; Quake II: its weapon key's, 3 the super shotgun)"},
      {"film", "0",
       "with --game: the enhanced look run on this many frames (--film-step apart) from each view, "
       "attached as film-<view>.gif (the flames and the sparks moving)"},
