@@ -391,7 +391,8 @@ void run(ge::lab::Lab& lab) {
           g.menu.games().set_lister([] {
             return std::vector<sm::GameRow>{
                 {.id = "q1", .install = "/games/classic", .edition = "Registered", .playing = true},
-                {.id = "q2", .install = "/games/q2", .edition = "Full game", .remixed = true}};
+                {.id = "q2", .install = "/games/q2", .edition = "Full game", .remixed = true},
+                {.id = "q3", .install = "/games/q3"}};
           });
         // NEW GAME's question is opened from the single-player page, so its NO goes back there.
         const bool asked = std::string_view(ps.page) == "newgame";
