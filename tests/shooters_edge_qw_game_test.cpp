@@ -320,7 +320,7 @@ TEST(classic_game_the_settings_reach_the_endpoint) {
     Server s;
     std::string error;
     CHECK(!server_open(s, se::qw_game(), c, nullptr, nullptr, error));
-    CHECK_MSG(error.find("keep sv_bots under sv_maxclients") != std::string::npos, error);
+    CHECK_MSG(error.find("keep the bots under sv_maxclients") != std::string::npos, error);
   }
   {
     ServerConfig c = arena();

@@ -60,6 +60,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/client.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/present.hpp"
@@ -272,9 +273,10 @@ void run_script(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
     ge::console::Cvars cvars;
     cm::CameraCvars cam;
     cl::add_view_camera_cvars(cvars, cam);
+    // The classic formulas: classic mode holds every later view setting off (v_breath, v_body);
+    // the breath's own lab is camera-breath.
+    ge::classic::hold_classic_mode(cvars, true);
     cl::apply_view_cvars(cam, shown);
-    // The classic formulas have no breath; v_breath's own lab is camera-breath.
-    shown.breath = 0;
   }
   cl::WorldDrawPtr drawn;
   ge::gpu::Target out;

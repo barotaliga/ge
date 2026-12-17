@@ -301,8 +301,9 @@ void hold_limits(const sv::RulesRunner& rules) {
   rules.console("timelimit 0");
 }
 
-// The room: the lobby, the `sv_bots` fighters, the bots the rules want (`bot_minplayers`). With
-// none of them none is opened until `asked` (a deathmatch's first `addbot`).
+// The room: the lobby, the seated fighters (`ServerConfig::bots`), the bots the rules want
+// (`bot_minplayers`). With none of them none is opened until `asked` (a deathmatch's first
+// `addbot`).
 bool open_room(Game& g, std::string& error, bool asked) {
   const gs::ServerConfig& c = g.settings;
   if (c.bots == 0 && c.lobby == 0 && !asked && !bots::bot_seats_wanted(g.rules)) return true;
@@ -331,8 +332,8 @@ bool open_room(Game& g, std::string& error, bool asked) {
     g.rules->console.push_back("The bots do not play this kind of map yet, so the match has none.");
   for (int i = 0; i < bots; i++)
     if (cl::room_add_bot(r, g.rules, g.map->spec, sb::AimSkill::average, error) < 0) {
-      std::string why = "sv_bots " + std::to_string(c.bots) + ": ";
-      why.append(error).append(" (keep sv_bots under sv_maxclients)");
+      std::string why = std::to_string(c.bots) + " bots: ";
+      why.append(error).append(" (keep the bots under sv_maxclients)");
       error = std::move(why);
       return false;
     }

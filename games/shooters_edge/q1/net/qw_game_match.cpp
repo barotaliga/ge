@@ -336,7 +336,7 @@ bool room_words(void* ctx, int slot, const std::string& line) {
     }
     if (timeout_words(g, slot, line)) return true;
   }
-  // A deathmatch with no lobby and no `sv_bots` has no room until its first bot is asked for.
+  // A deathmatch with no lobby and no seated bots has no room until its first bot is asked for.
   if (!g.room && (line == "addbot" || line.starts_with("addbot ")) &&
       bots::bot_seats_match(g.rules) && g.qw) {
     std::string error;
@@ -348,7 +348,7 @@ bool room_words(void* ctx, int slot, const std::string& line) {
     if (g.host != nullptr) g.host->room = g.room.get();
   }
   // With no lobby, `team <name>` keeps Quake's meaning: the player's team in his user info, in a
-  // room of bots (`sv_bots`, `addbot`) as much as alone.
+  // room of bots (seated, or `addbot`) as much as alone.
   if ((!g.room || g.settings.lobby == 0) && g.qw && (line == "team" || line.starts_with("team ")) &&
       slot >= 0 && slot < 32) {
     std::string name = line.substr(4);

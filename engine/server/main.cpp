@@ -86,7 +86,6 @@ constexpr ServerFlag kServerFlags[] = {
     {"--port", "N", "net_port", "the UDP port", 0},
     {"--maxclients", "N", "sv_maxclients", "player slots", 0},
     {"--map", "NAME", "sv_map", "the map", 0},
-    {"--bots", "N", "sv_bots", "slots the game's bots fill", 0},
     {"--lobby", "1", "sv_lobby", "warm up every map until everyone is ready", 0},
     {"--seed", "N", "sv_seed", "the run's seed", 0},
     {"--password", "TEXT", "sv_password", "joining takes it", 0},

@@ -1,7 +1,7 @@
 // The player's view frame by frame (present.hpp).
 //
 // ge:summary The player's view frame by frame: the first-person eyes, the missiles and blasts
-// ge:keywords present frame_view missiles blasts
+// ge:keywords present frame_view missiles blasts classic-mode v_breath v_body
 // ge:skill camera ui shooter
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/present.hpp"
@@ -14,6 +14,7 @@
 #include "brush/map.hpp"
 #include "camera/to_view.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/view.hpp"
 
 namespace shooters_edge::client {
@@ -42,6 +43,10 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
   d.breath_rows = true;  // v_breath: the head breathing, harder after running (camera/breath.hpp)
   d.breath = 1;
   ge::camera::add_camera_cvars(c, out, d);
+  // The classic look has neither: classic mode (vid_classic 1) holds both off, in every mode
+  // (local, joined, demos, TV), wherever this console's view is drawn.
+  ge::classic::classic_mode("v_body", "0");    // your own body in your eyes (camera/own_body.hpp)
+  ge::classic::classic_mode("v_breath", "0");  // the breathing head (camera/breath.hpp)
   if (ge::console::Cvar* lens = c.find("fov")) lens->related = "r_viewmodel_fov +zoom";
   c.bind({.name = "v_viewheight",
           .fallback = "0",
@@ -403,10 +408,16 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   v.body_cut = {};
   if (v.body && l.server != nullptr && me.entity > 0 && !me.dead && !intermission)
     v.body_cut = place_own_body(v.body_build, v.pose);
-  // The breathing head (v_breath): alive, its pace from how hard he has run.
-  if (l.server != nullptr && me.entity > 0 && !me.dead && !intermission)
+  // The breathing head (v_breath): alive, its pace from how hard he has run, held under water.
+  if (l.server != nullptr && me.entity > 0 && !me.dead && !intermission) {
+    const sh::BrushModel* world =
+        l.map != nullptr && l.map->from_file && !l.map->bsp.world.models.empty()
+            ? &l.map->bsp.world.models[0]
+            : nullptr;
     breathe(v.breathing, v.breath * v.motion, ge::core::hypot(me.velocity.x, me.velocity.y),
-            me.on_ground, me.velocity.z, dt, v.pose);
+            me.on_ground, me.velocity.z, eye_under_liquid(world, me.origin + me.view_ofs), dt,
+            v.pose);
+  }
   ge::camera::to_frame_view(v.pose, view);
   return view;
 }
