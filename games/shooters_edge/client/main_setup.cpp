@@ -336,7 +336,8 @@ cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
     p.server = r.server_name;
   } else if (l.server != nullptr && l.campaign_host == nullptr) {
     const cl::ClientModule* m = cl::listen_module(l);
-    if (m == nullptr || std::string_view(m->id) == "q3" || cl::listen_setting(l.opt, "deathmatch", "1") == "0")
+    if (m == nullptr || std::string_view(m->id) == "q3" ||
+        cl::listen_setting(l.opt, "deathmatch", "1") == "0")
       return p;
     int port = l.opt.port > 0 ? l.opt.port : l.bot_port;
     if (open) port = cl::listen_bot_port(l, said);
