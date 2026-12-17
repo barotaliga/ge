@@ -48,6 +48,15 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
   if (b.no_glow != nullptr) *b.no_glow = false;
   if (b.q2fx != nullptr) *b.q2fx = {};  // Quake II's effect switches set aside
   if (b.q3fx != nullptr) *b.q3fx = {};  // and Quake III Arena's
+  if (b.q3fx != nullptr)  // its map cheat over the classic picture (the world draw's visible set)
+    c.cvars().bind({.name = "r_novis",
+                    .fallback = "0",
+                    .flags = con::kCheat,
+                    .help = "Ignores what the map says can be seen from where you stand.",
+                    .kind = con::CvarKind::boolean,
+                    .values = "0: off (the default); 1: only the view's edges leave walls out",
+                    .related = "r_drawentities"},
+                   &b.q3fx->no_vis);
   if (b.controls != nullptr) b.controls->zoom_lens = ge::shooter::kZoomFov;  // its zoom lens too
   if (b.music != nullptr) {  // its ogg_enable, ogg_shuffle and ogg_menu_track set aside
     b.music->enabled = true;

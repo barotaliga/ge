@@ -524,11 +524,56 @@ double after_world_frame(const WorldDraw& w, gr::GpuWatch& watch,
   return ms;
 }
 
+namespace {
+
+// A map of the other families' lists (29, 38): its wall pictures as the map names them, and the
+// models and skins the server's model list opened (ModelMemo), by name.
+void classic_lists(const WorldDraw& w, int kind, std::vector<gr::AssetRow>& rows) {
+  if (kind == 0) {
+    for (const ge::brush::Texture& t : w.scene.map.textures) {
+      if (t.name.empty()) continue;
+      const bool sized = t.width > 0 && t.height > 0;
+      rows.push_back({t.name, t.indexed.size(),
+                      sized ? std::to_string(t.width) + " x " + std::to_string(t.height)
+                            : std::string("a wall picture read from its own file")});
+    }
+    return;
+  }
+  if (w.models_memo == nullptr) return;
+  if (kind == 2) {
+    for (const auto& [name, model] : w.models_memo->opened) {
+      if (model == nullptr) continue;
+      using Form = ge::classic::content::ModelForm;
+      std::string detail = "a brush model";
+      if (model->form == Form::morph)
+        detail = std::to_string(model->morph.frames.size()) + " frames, " +
+                 std::to_string(model->morph.skins.size() + model->morph.skin_paths.size()) +
+                 " skins";
+      else if (model->form == Form::sprite)
+        detail = std::to_string(model->sprite.frames.size()) + " sprite frames";
+      rows.push_back({name, 0, std::move(detail)});
+    }
+  } else if (kind == 3) {
+    for (const auto& [name, morph] : w.models_memo->morphs)
+      rows.push_back(
+          {name, morph.skin.rgba.size(),
+           std::to_string(morph.skin.width) + " x " + std::to_string(morph.skin.height)});
+  }
+  std::sort(rows.begin(), rows.end(),
+            [](const gr::AssetRow& a, const gr::AssetRow& b) { return a.name < b.name; });
+}
+
+}  // namespace
+
 ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world) {
   using Rows = std::vector<gr::AssetRow>;
   const auto of = [&world](int kind) {
     Rows rows;
-    if (world == nullptr || world->materials == nullptr) return rows;
+    if (world == nullptr) return rows;
+    if (world->materials == nullptr) {  // a map of the other families (29, 38), when one is read
+      if (world->has_map && kind != 1) classic_lists(*world, kind, rows);  // no materials there
+      return rows;
+    }
     Rows* want[4] = {};
     want[kind] = &rows;
     materials_list(*world->materials, want[0], want[1], want[2], want[3]);

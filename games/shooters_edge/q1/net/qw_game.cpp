@@ -228,8 +228,10 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
 void net_frame(void* g, int64_t now_us) {
   Game& game = *static_cast<Game*>(g);
   if (game.coop) return coop_net_frame(*game.coop, now_us);
-  if (game.room) cl::room_packets(*game.room, game.rules, frame_msec(game), game.qw->local_moves);
-  if (game.mates) game.mates->packets(game.rules, frame_msec(game), game.qw->local_moves);
+  if (!game.qw->resting) {  // resting, the bots think nothing either
+    if (game.room) cl::room_packets(*game.room, game.rules, frame_msec(game), game.qw->local_moves);
+    if (game.mates) game.mates->packets(game.rules, frame_msec(game), game.qw->local_moves);
+  }
   const gs::LobbyPhase phase = game.room ? game.room->lobby.phase : gs::LobbyPhase::warmup;
   game.qw->match_on = game.settings.lobby != 0 &&
                       (phase == gs::LobbyPhase::countdown || phase == gs::LobbyPhase::match);
@@ -297,6 +299,24 @@ int seated(const void* g) {
   const Game& game = *static_cast<const Game*>(g);
   if (game.coop) return coop_seated(*game.coop);
   return game.qw ? qw_count(*game.qw, ConnState::spawned) : 0;
+}
+
+// The people on the server: players, spectators and anyone connecting, and the window's own
+// player on a match it hosts (slot 0, a local seat); every other local seat is a bot. A co-op
+// game cannot tell its seats apart here: each counts, so it never rests.
+int people(const void* g) {
+  const Game& game = *static_cast<const Game*>(g);
+  if (game.coop) return coop_seated(*game.coop);
+  int n = game.host != nullptr ? 1 : 0;
+  if (game.qw)
+    for (const QwClient& c : game.qw->clients) n += c.state != ConnState::free && !c.local ? 1 : 0;
+  return n;
+}
+
+// ONLY BOTS LEFT (the core's `sv_bots_rest`): the match stands until a person connects.
+void rest(void* g, bool resting) {
+  Game& game = *static_cast<Game*>(g);
+  if (game.qw) game.qw->resting = resting;
 }
 
 uint64_t hash(const void* g) {
@@ -474,6 +494,9 @@ gs::ServerGame make() {
   g.frame_seconds = frame_seconds;
   g.frame = frame;
   g.seated = seated;
+  g.people = people;
+  g.rest = rest;
+  g.game_speed = true;  // the core's `timescale` and `fixedtime` pace the frames
   g.hash = hash;
   g.status = status;
   g.console_lines = console_lines;

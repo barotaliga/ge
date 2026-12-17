@@ -99,6 +99,7 @@ Session run_session(uint32_t seed, int bots, double seconds, double match_s, dou
   c.maxclients = 8;
   c.seed = seed;
   c.bots = bots;
+  c.bots_rest = 0;  // the match plays from the first frame, before anyone joins
   c.lobby = 1;
   c.countdown_s = countdown_s;
   c.intermission_s = intermission_s;
