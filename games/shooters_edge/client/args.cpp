@@ -104,6 +104,12 @@ bool parse(int argc, char** argv, Args& a, std::string& why) {
       why = std::string(arg) + " was renamed: use -timedemo <demo>.";
       return false;
     }
+    if (arg.rfind("--bots=", 0) == 0) {
+      why =
+          "the bots are a program of their own beside the game: sebot connect <server> "
+          "--count=N.";
+      return false;
+    }
     if (arg == "-h" || arg == "-help" || arg == "--help") {
       a.help = true;
       continue;
@@ -147,11 +153,6 @@ bool parse(int argc, char** argv, Args& a, std::string& why) {
       (arg[2] == 'f' ? a.from : a.to) = t;
     } else if (arg.rfind("--highlight=", 0) == 0) {
       a.highlight = static_cast<int>(std::strtol(argv[i] + 12, nullptr, 10));
-    } else if (arg.rfind("--bots=", 0) == 0) {
-      why =
-          "The bots are a program of their own beside the game: sebot connect <server> "
-          "--count=N.";
-      return false;
     } else if (arg == "--autotrack" || arg == "-autotrack") {
       a.autotrack = true;
     } else if (arg.rfind("--gif-width=", 0) == 0) {
