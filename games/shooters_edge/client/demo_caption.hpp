@@ -50,6 +50,7 @@
 namespace shooters_edge::client {
 
 // The words drawn in a classic game's glyph sheet (classic/glyph_caption.hpp).
+using ge::classic::caption_bottom;
 using ge::classic::caption_glyphs_from_png;
 using ge::classic::caption_size;
 using ge::classic::CaptionLine;

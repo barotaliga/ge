@@ -5,7 +5,7 @@
 //
 // ge:summary Tests the window's cvar layers: no clash in any game, Quake II's crosshair, swaps
 // ge:keywords test cvar-layer game-cvars per-game-cvar clash one-name-one-meaning game-switch
-// ge:keywords series-config one-config save-scope without_game_cvars
+// ge:keywords series-config one-config save-scope without_game_cvars add_map_cheats gl_showtris
 // ge:skill console shooter testing
 
 #include <cmath>
@@ -157,6 +157,7 @@ struct Window {
                         .light_intensity = &picture.light_intensity,
                         .light_lift = &picture.light_lift,
                         .no_glow = &picture.no_glow,
+                        .q3fx = &picture.q3fx,
                         .chat = &chat});
   }
 };
@@ -306,6 +307,29 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(v.clashes().empty());
 }
 
+// The map's debugging views (cvar_layers.hpp's add_map_cheats): cheats on the picture's q3fx,
+// Quake II's `gl_showtris` its spelling of `r_showtris`.
+TEST(the_maps_debug_views_are_cheats_on_the_picture_and_quake_two_spells_showtris_its_way) {
+  Window w(pr::kGameProfiles[0]);
+  con::Cvars& v = w.console.cvars();
+  v.set("r_nocull", "1", con::Source::local);
+  CHECK(!w.picture.q3fx.no_cull);  // no cheats: refused
+  v.set("sv_cheats", "1", con::Source::code);
+  v.set("r_nocull", "1", con::Source::local);
+  v.set("r_drawworld", "0", con::Source::local);
+  CHECK(w.picture.q3fx.no_cull && !w.picture.q3fx.draw_world);
+  const pr::GameProfile* q2 = pr::find_game("q2");
+  CHECK(q2 != nullptr);
+  if (q2 == nullptr) return;
+  cl::switch_game_cvars(w.console, w.game, *q2,
+                        {.crosshair = &w.hud.crosshair, .q3fx = &w.picture.q3fx});
+  v.set("gl_showtris", "1", con::Source::local);
+  CHECK(w.picture.q3fx.show_tris);
+  CHECK(v.find("r_showtris") != nullptr && v.find("r_showtris")->value == "1");
+  CHECK(v.find("r_novis") != nullptr);
+  CHECK_MSG(v.clashes().empty(), clash_lines(w.console));
+}
+
 TEST(loading_another_game_takes_the_old_games_own_away_and_back) {
   const pr::GameProfile& first = pr::kGameProfiles[0];
   for (const pr::GameProfile& next : pr::kGameProfiles) {
@@ -321,10 +345,12 @@ TEST(loading_another_game_takes_the_old_games_own_away_and_back) {
       return out;
     };
     const std::vector<std::string> own_first = in_layer(cl::game_layer(first.id));
-    cl::switch_game_cvars(w.console, w.game, next, {.crosshair = &w.hud.crosshair});
+    cl::switch_game_cvars(w.console, w.game, next,
+                          {.crosshair = &w.hud.crosshair, .q3fx = &w.picture.q3fx});
     CHECK(in_layer(cl::game_layer(first.id)).empty());
     const std::vector<std::string> own_next = in_layer(cl::game_layer(next.id));
-    cl::switch_game_cvars(w.console, w.game, first, {.crosshair = &w.hud.crosshair});
+    cl::switch_game_cvars(w.console, w.game, first,
+                          {.crosshair = &w.hud.crosshair, .q3fx = &w.picture.q3fx});
     CHECK(in_layer(cl::game_layer(next.id)).empty());
     CHECK(in_layer(cl::game_layer(first.id)) == own_first);
     for (const std::string& name : own_next)

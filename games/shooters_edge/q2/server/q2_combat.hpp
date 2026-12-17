@@ -513,8 +513,8 @@ inline constexpr const char* kSqShotModels[kSqShotKinds] = {"models/objects/lase
                                                             "progs/missile.mdl",
                                                             "models/ammo/grenade1.md3",
                                                             "models/ammo/rocket/rocket.md3",
-                                                            "",
-                                                            ""};
+                                                            "sprites/plasma1",
+                                                            "models/weaphits/bfg.md3"};
 
 // The pack each shot kind belongs to, by `SqShot` (its missile model registered only under it).
 inline constexpr gc::Q2Pack kSqShotPacks[kSqShotKinds] = {

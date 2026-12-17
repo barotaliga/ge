@@ -421,9 +421,10 @@ std::vector<Row> table() {
   e = {.id = "fragfeed",
        .kind = Kind::strip,
        .anchor = Anchor::top_left,
-       .y = 0.2,  // clear of the notify lines
+       .y = 0.2,  // clear of the notify lines, and kept under all of them (`under`)
        .show = false,
-       .help = "the frag feed: killer, weapon and victim (hud_fragfeed_show 1 turns it on)"};
+       .help = "the frag feed: killer, weapon and victim (hud_fragfeed_show 1 turns it on)",
+       .under = "notify"};
   e.unit = 2, e.snap = true, e.strip = strip(0, 0, 4);
   e.strip.line_gap = 2, e.strip.text_size = kOverlayType;
   put(fragfeed, e, kAll);

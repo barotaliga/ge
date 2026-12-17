@@ -606,6 +606,9 @@ struct Q2ServerOptions {
   // spent once a client sends the turned view back (`Q2Player::forced`). False: Quake II's
   // own model, where a client keeps its angles and the delta stays.
   bool clients_take_view = false;
+  // The slots whose client takes the view whatever `clients_take_view` says, a bit each: the
+  // window's own player on its game's own server (slot 0), beside companions that keep theirs.
+  uint32_t view_takers = 0;
   // pm_speedjump's default: the easy jump's share (0 off). The runner keeps pm_speedjump in
   // `sv.set.move.speedjump` and a client's `cl_speedjump 1` ask in `sv.clients[slot].speedjump`, as
   // the classic runners do; it reads a command's jump button as the up move

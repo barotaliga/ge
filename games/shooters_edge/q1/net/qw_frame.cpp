@@ -529,19 +529,8 @@ void send_team_info(QwServer& s) {
   const auto make = [&](int k) {
     if (made[static_cast<size_t>(k)]) return;
     made[static_cast<size_t>(k)] = true;
-    int32_t st[kStats] = {};
-    player_stats(s, k, st, false);
-    sh::TeamInfo t;
-    t.slot = k;
-    t.origin = s.game->sv.edicts[static_cast<size_t>(k) + 1].origin;
-    t.health = st[0], t.armour = st[4];
-    t.items = static_cast<uint32_t>(st[15]);
-    plain[static_cast<size_t>(k)] = sh::team_info_line(t);
-    t.geared = true;
-    t.gear = ge::classic::q1_team_gear(t.items);
-    const int ammo[4] = {st[6], st[7], st[8], st[9]};
-    t.ammo = ge::classic::q1_team_ammo(t.items, ammo);
-    geared[static_cast<size_t>(k)] = sh::team_info_line(t);
+    plain[static_cast<size_t>(k)] = team_line(s, k, false);
+    geared[static_cast<size_t>(k)] = team_line(s, k, true);
   };
   for (int k = 0; k < sh::kMaxClients; k++)
     if (playing(k)) team[static_cast<size_t>(k)] = info_get(s.clients[k].userinfo, "team");
@@ -563,6 +552,23 @@ void send_team_info(QwServer& s) {
 }
 
 }  // namespace
+
+std::string team_line(const QwServer& s, int slot, bool geared) {
+  int32_t st[kStats] = {};
+  player_stats(s, slot, st, false);
+  sh::TeamInfo t;
+  t.slot = slot;
+  t.origin = s.game->sv.edicts[static_cast<size_t>(slot) + 1].origin;
+  t.health = st[0], t.armour = st[4];
+  t.items = static_cast<uint32_t>(st[15]);
+  if (geared) {
+    t.geared = true;
+    t.gear = ge::classic::q1_team_gear(t.items);
+    const int ammo[4] = {st[6], st[7], st[8], st[9]};
+    t.ammo = ge::classic::q1_team_ammo(t.items, ammo);
+  }
+  return sh::team_info_line(t);
+}
 
 void route_events(QwServer& s) {
   sv::MessageSink& out = s.game->out;
