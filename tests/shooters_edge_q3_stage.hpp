@@ -65,7 +65,7 @@ struct Stage {
   ge::classic::look::Picture picture = [] {
     ge::classic::look::Picture p;
     p.ce.trails = p.ce.explosions = p.ce.hits = p.ce.blood = p.ce.shells = p.ce.muzzles =
-        p.ce.warps = p.ce.decals = p.ce.respawns = false;
+        p.ce.warps = p.ce.decals = p.ce.respawns = p.ce.beams = false;
     p.ragdoll_gibs = false;  // the game's own gibs; v_ragdoll_gibs's throw is tested on its own
     return p;
   }();

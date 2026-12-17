@@ -217,3 +217,30 @@ TEST(a_shotguns_pellets_go_to_the_shared_effects_as_their_lines_once) {
     }
   CHECK(blood > 0);
 }
+
+TEST(a_lightning_guns_bolt_is_the_shared_beam_as_its_line_stopped_at_a_body) {
+  cl::Q3Scene scene;
+  scene.time_ms = 4000;
+  scene.lines.push_back(
+      {.weapon = gc::kQ3LightningGun, .owner = 1, .from = {0, 0, 0}, .to = {768, 0, 0}});
+  scene.lines.push_back({.weapon = gc::kQ3Shotgun, .owner = 2, .from = {0, 0, 0}, .to = {9, 0, 0}});
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == size_t{1});
+  const cl::Effect& beam = fx.effects[0];
+  CHECK(beam.kind == cl::EffectKind::beam && beam.line && beam.entity == 2);
+  CHECK(beam.at.x == 0.0f && beam.end.x == 768.0f);  // the walls are the shared effects' to find
+  cl::q3_scene_fx(scene, fx);                        // the same moment again: not sent twice
+  CHECK(fx.effects.size() == size_t{1});
+  // Held a moment later, it is sent anew, stopped at the body in its way but not its shooter's.
+  cl::Q3SceneFigure body;
+  body.client = 3;
+  body.origin = {300, 0, 0};
+  cl::Q3SceneFigure own;
+  own.client = 1;
+  scene.figures = {body, own};
+  scene.time_ms = 4050;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.effects.size() == size_t{2});
+  CHECK(fx.effects[1].end.x >= 284.0f && fx.effects[1].end.x <= 316.0f);
+}

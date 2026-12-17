@@ -54,6 +54,7 @@ struct Q3SharedFx {
   bool shells = false;      // the spent cases a shot throws (r_shells)
   bool muzzles = false;     // the fire on the viewer's own gun's muzzle (r_muzzleflash_smoke)
   bool warps = false;       // a player's arrival and departure (r_warps)
+  bool beams = false;       // the lightning gun's bolt as the shared live beam (r_beams)
 };
 Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
 // The name of the shared glowing melt (r_decals) that takes `weapon`'s mark on a wall in place of

@@ -182,6 +182,20 @@ bool round_cut(const FxScene& l, FxState& s, const Effect& e, Effect& out) {
   return e.kind == EffectKind::blood;
 }
 
+// A beam given as its whole line (Effect::line: `at` its root, `end` as far as it reaches) cut
+// at the first wall between them, as round_cut cuts a round.
+Effect beam_cut(const FxScene& l, FxState& s, const Effect& e) {
+  Effect out = e;
+  Effect round = e;
+  round.kind = EffectKind::impact;
+  round.at = e.end;
+  round.end = e.at;
+  Effect hit;
+  if (round_cut(l, s, round, hit)) out.end = hit.at;
+  out.line = false;
+  return out;
+}
+
 }  // namespace
 
 // The missiles' flights kept for the next frame, then a campaign's other effects: a shot's or a
@@ -209,7 +223,10 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
     if (l.game_fx->shots_enhanced_only && sent->flash >= 0) continue;  // its cases alone
     // A round sent as its line: where it struck (round_cut), or nothing.
     Effect cut;
-    if (sent->line) {
+    if (sent->line && sent->kind == EffectKind::beam) {
+      cut = beam_cut(l, s, *sent);
+      sent = &cut;
+    } else if (sent->line) {
       if (!round_cut(l, s, *sent, cut)) continue;
       sent = &cut;
     }
