@@ -968,6 +968,9 @@ std::span<const FxModule* const> fx_modules();
 const FxModule& no_fx();
 // The effects of game module `id` (a client module's id), or no_fx() when this build has none.
 const FxModule& fx_of(std::string_view id);
+// The effects of the game module a named effect's prefix names (`q3_railtrail`: "q3"), else
+// no_fx().
+const FxModule& fx_named_by(std::string_view name);
 // A decal pressed onto the marks' faces in the light where it lies; its slot, -1 when none took it.
 int press_mark(FxState& s, const ge::detail::DecalAt& d);
 // The floor under `at` (map units) seen from `from`, world y (m) (world_fx.cpp).
