@@ -120,6 +120,17 @@ struct Q3SceneItem {
   int32_t back_ms = -1;  // ms since it came back for taking; -1: it was not seen to
 };
 
+// An item taken from where it lies and coming back (`r_respawns`): where it lay and how it stood,
+// and the ms left until it is back by the game's own clock from the pickup seen
+// (`q3_return_seconds`).
+struct Q3SceneReturning {
+  int32_t entity = 0;
+  int32_t item = 0;  // the item table's row
+  ge::shooter::Vec3f origin{};
+  ge::shooter::Vec3f angles{};
+  int32_t left_ms = 0;
+};
+
 // A model of the level's own list standing or riding somewhere: one a map placed, or the second
 // model a door, a lift or a platform carries with it (the jets under one that floats).
 struct Q3SceneProp {
@@ -228,6 +239,7 @@ struct Q3Scene {
   bool runs_on = false;
   std::vector<Q3SceneFigure> figures;
   std::vector<Q3SceneItem> items;
+  std::vector<Q3SceneReturning> returning;  // taken items coming back, by the pickups seen
   std::vector<Q3SceneProp> props;
   std::vector<Q3SceneBase> bases;
   int32_t game_type = 0;        // g_gametype, which says what a base is drawn as

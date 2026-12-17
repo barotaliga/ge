@@ -54,6 +54,11 @@ constexpr size_t kAheadKept = 16;    // the player's own events heard ahead that
 constexpr float kMuzzleAhead = 14;   // a bullet's tracer starts this far ahead of the eye
 constexpr float kStandingEye = 26, kCrouchedEye = 12;  // another's eye over its place
 constexpr int kWorldEntity = gc::kQ3MaxEntities - 2;   // a sound of no one's
+constexpr size_t kPickedKept = 64;           // pickups heard and not yet matched to an item gone
+constexpr int32_t kPickedForMs = 1000;       // a pickup not matched by then is let go
+constexpr float kPickedReach = 96;           // units from the taker the item it took lay
+constexpr int32_t kOverdueMs = 2000;         // an item not back this long after it was due
+constexpr int32_t kReturningShownMs = 1000;  // the scene lists an item this long before it is back
 
 struct Play final : DemoModuleState {
   Q3DemoReader reader;  // `reader.file` is set from the demo's bytes at each read
@@ -116,6 +121,22 @@ struct Play final : DemoModuleState {
   // The `fired` a scene has shown new, and that scene's clock.
   std::array<int32_t, gc::kQ3MaxEntities> flashed{}, flashed_at{};
   std::array<int32_t, gc::kQ3MaxEntities> returned{};  // ms: when an item came back; 0 never
+  // r_respawns: each map item as last seen lying (its row, 0 none or a dropped one), and once a
+  // pickup of it was seen, when the game's own clock brings it back (`back_at`, ms).
+  struct Lying {
+    int32_t item = 0;
+    ge::shooter::Vec3f origin{}, angles{};
+    int32_t back_at = 0;  // 0: lying there (or not known taken)
+  };
+  std::array<Lying, gc::kQ3MaxEntities> lying{};
+  // Pickups heard and not yet matched to an item gone from the frame: the row, where the taker
+  // stood, when.
+  struct Picked {
+    int32_t item = 0;
+    ge::shooter::Vec3f at{};
+    int32_t time = 0;
+  };
+  std::vector<Picked> picked;
   // Overload's obelisks: when each was first seen destroyed (0: standing), and whether the sound
   // of its coming back has been heard since.
   std::array<int32_t, gc::kQ3MaxEntities> base_down{};

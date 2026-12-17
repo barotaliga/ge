@@ -38,6 +38,7 @@
 #include "shooters_edge/q3/defs/q3_built.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -269,6 +270,27 @@ inline void q3_add_ammo(Q3PlayerState& ps, int32_t weapon, int32_t count) {
   if (ps.ammo[weapon] > kQ3AmmoMost) ps.ammo[weapon] = kQ3AmmoMost;
 }
 
+// The seconds until an item of `item`'s kind taken from the map is back (kQ3ReturnNever: only when
+// its taker dies; 0: not given back this way, a flag); what a client can tell from the pickup
+// alone.
+inline int32_t q3_return_seconds(const Q3Item& item, const Q3Pickup& how) {
+  // By kind, in Q3ItemKind's order: none, weapon (the rules' own), ammo, armour, health (the
+  // mega's the same), powerup, holdable, persistent, flag.
+  static constexpr std::array<int32_t, 9> kBack = {0,
+                                                   0,
+                                                   kQ3ReturnAmmo,
+                                                   kQ3ReturnArmour,
+                                                   kQ3ReturnHealth,
+                                                   kQ3ReturnPower,
+                                                   kQ3ReturnHoldable,
+                                                   kQ3ReturnNever,
+                                                   0};
+  if (item.kind == kQ3ItemWeapon)
+    return how.game_type == kQ3GameTeam ? how.weapon_team_return : how.weapon_return;
+  const auto at = size_t(item.kind);
+  return at < kBack.size() ? kBack[at] : 0;
+}
+
 // The player picks the item of row `item_index` up (after `q3_can_grab`): the state and `health`
 // changed, and the seconds until the item returns. 0: not an item given this way (a flag is the
 // team rules').
@@ -291,17 +313,17 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
       ps.stats[kQ3StatWeapons] |= 1 << item.tag;
       q3_add_ammo(ps, item.tag, rounds);
       if (item.tag == kQ3GrapplingHook) ps.ammo[item.tag] = -1;
-      return how.game_type == kQ3GameTeam ? how.weapon_team_return : how.weapon_return;
+      return q3_return_seconds(item, how);
     }
     case kQ3ItemAmmo:
       q3_add_ammo(ps, item.tag, amount);
-      return kQ3ReturnAmmo;
+      return q3_return_seconds(item, how);
     case kQ3ItemArmor: {
       const bool guard = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard;
       const int32_t most = ps.stats[kQ3StatMaxHealth] * (guard ? 1 : 2);
       ps.stats[kQ3StatArmor] += item.quantity;
       if (ps.stats[kQ3StatArmor] > most) ps.stats[kQ3StatArmor] = most;
-      return kQ3ReturnArmour;
+      return q3_return_seconds(item, how);
     }
     case kQ3ItemHealth: {
       const bool guard = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard;
@@ -310,19 +332,19 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
       health += amount;
       if (health > most) health = most;
       ps.stats[kQ3StatHealth] = health;
-      return item.quantity == 100 ? kQ3ReturnMegaHealth : kQ3ReturnHealth;
+      return q3_return_seconds(item, how);
     }
     case kQ3ItemPowerup:
       // Timed from the whole second, so several powers' clocks tick together.
       if (!ps.powerups[item.tag]) ps.powerups[item.tag] = how.now_ms - how.now_ms % 1000;
       ps.powerups[item.tag] += amount * 1000;
-      return kQ3ReturnPower;
+      return q3_return_seconds(item, how);
     case kQ3ItemHoldable:
       ps.stats[kQ3StatHoldable] = item_index;
-      return kQ3ReturnHoldable;
+      return q3_return_seconds(item, how);
     case kQ3ItemPersistantPowerup:  // what each does to the taker's most is the rules'
       ps.stats[kQ3StatPersistent] = item_index;
-      return kQ3ReturnNever;
+      return q3_return_seconds(item, how);
     default:
       return 0;
   }

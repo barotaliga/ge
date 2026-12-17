@@ -183,7 +183,7 @@ class Q3Things final : public WorldThings {
  private:
   struct Shells {
     int32_t quad = -1, red_quad = -1, quad_weapon = -1, suit = -1, suit_weapon = -1, unseen = -1,
-            regen = -1;
+            regen = -1, hologram = -1;
   };
   const Figure* figure_of(const FxFrame& fx, int32_t client);
   bool fits(const Size& more) const;
@@ -198,7 +198,12 @@ class Q3Things final : public WorldThings {
                 int torso_frame, float torso_back, Remembered& memory, int32_t now_ms);
   void add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                       const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
-  void add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item);
+  // `material` 0 or more: every surface drawn in it (an item coming back, as its hologram).
+  void add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item,
+                int32_t material = -1);
+  // r_respawns: the scene's items coming back, as holograms where they will lie.
+  void add_returning(const ThingsFrame& f, const Q3Scene& scene);
+  bool holograms_ = false;  // r_respawns in the modern look: items come back with no grow
   void add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig);
   void add_mark(const ThingsFrame& f, const Q3SceneFigure& fig);
   void add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot);

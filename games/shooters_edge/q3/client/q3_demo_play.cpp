@@ -8,12 +8,63 @@
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 
 #include "shooters_edge/q3/client/q3_demo_play_internal.hpp"
+#include "shooters_edge/q3/defs/q3_body.hpp"
 
 namespace shooters_edge::client {
 
 using namespace detail::q3_demo_play;
 
 namespace detail::q3_demo_play {
+
+// r_respawns: each pickup heard matched to the nearest item of its row gone from the frame, which
+// is then due back by the game's own clock; every item due back within a second is the scene's.
+// One not back a while after it was due (a map's own wait, a team's pick) is forgotten.
+void take_back(Play& p, Q3Scene& scene, const std::array<bool, gc::kQ3MaxEntities>& seen,
+               int32_t now) {
+  const std::span<const gc::Q3Item> items = gc::q3_items(true);
+  gc::Q3Pickup how;
+  how.game_type = scene.game_type;
+  for (size_t n = 0; n < p.lying.size(); ++n)
+    if (seen[n]) p.lying[n].back_at = 0;  // there (again)
+  std::erase_if(p.picked, [&](const Play::Picked& pick) {
+    if (now - pick.time > kPickedForMs) return true;
+    size_t best = p.lying.size();
+    float best_d = kPickedReach * kPickedReach;
+    for (size_t n = 0; n < p.lying.size(); ++n) {
+      const Play::Lying& l = p.lying[n];
+      if (seen[n] || l.item != pick.item || l.back_at != 0) continue;
+      const ge::shooter::Vec3f d = l.origin - pick.at;
+      const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
+      if (d2 < best_d) best_d = d2, best = n;
+    }
+    if (best == p.lying.size()) return false;  // not gone yet: the next frame's
+    Play::Lying& l = p.lying[best];
+    const int32_t secs =
+        size_t(l.item) < items.size() ? gc::q3_return_seconds(items[size_t(l.item)], how) : 0;
+    if (secs > 0)
+      l.back_at = pick.time + secs * 1000;
+    else
+      l = {};
+    return true;
+  });
+  for (size_t n = 0; n < p.lying.size(); ++n) {
+    Play::Lying& l = p.lying[n];
+    if (l.back_at == 0) continue;
+    if (now - l.back_at > kOverdueMs) {
+      l = {};
+      continue;
+    }
+    const int32_t left = l.back_at - now;
+    if (left < 0 || left > kReturningShownMs) continue;
+    Q3SceneReturning r;
+    r.entity = int32_t(n);
+    r.item = l.item;
+    r.origin = l.origin;
+    r.angles = l.angles;
+    r.left_ms = left;
+    scene.returning.push_back(r);
+  }
+}
 
 void read_snapshot(Demo& d, Play& p) {
   DemoState& s = d.state;
@@ -189,6 +240,11 @@ void read_snapshot(Demo& d, Play& p) {
         x.present = true;
         break;
       case gc::kQ3KindItem:
+        // One the map laid (a dropped one is marked) lies here until a pickup takes it.
+        if (e.model2 == 0 && (e.flags & gc::kQ3EfNoDraw) == 0)
+          p.lying[n] = {e.model, at, x.angles, 0};
+        else
+          p.lying[n] = {};
         if (e.model > 0 && size_t(e.model) < items.size()) {
           x.model = model_index(s, items[size_t(e.model)].models[0]);
           x.more[0] = model_index(s, items[size_t(e.model)].models[1]);
@@ -309,6 +365,7 @@ void read_snapshot(Demo& d, Play& p) {
   for (Q3SceneItem& item : scene.items)
     if (const int32_t since = p.returned[size_t(item.entity)]; since != 0)
       item.back_ms = snap.server_time - since;
+  take_back(p, scene, seen, snap.server_time);
   // A destroyed obelisk sounds as it starts coming back, five seconds before it stands.
   for (const Q3SceneBase& base : scene.bases) {
     const auto n = size_t(base.entity);
