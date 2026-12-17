@@ -45,6 +45,7 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   in.weapon = static_cast<view::Weapon>(w);
   in.q2 = true;
   in.dead = p.dead;
+  in.air = v.breathing.air;  // the breath held under water, as the head's
   // A shot each time the hand passes a frame that fires since the last step. The server fires a
   // frame and steps past it at once, so a gun that fires on its first frame (the shotguns, the
   // blaster) is never seen on it: the step that starts firing counts from the first fire frame,
@@ -116,6 +117,7 @@ view::HandFrame step_native_held(const server::NativeQ2& ns, const PlayerState& 
                                                                 : w);
   in.q2 = true;
   in.dead = p.dead || w < 0;
+  in.air = v.breathing.air;  // the breath held under water, as the head's
   in.place.look_yaw = v.pose.yaw;
   in.place.look_pitch = v.pose.pitch;
   const double vx = p.velocity.x, vy = p.velocity.y;

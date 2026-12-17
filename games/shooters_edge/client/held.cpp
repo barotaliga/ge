@@ -160,6 +160,7 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
   in.weapon = static_cast<view::Weapon>(settings.gun_model >= 0 ? settings.gun_model : w);
   in.q2 = true;
   in.dead = p.dead;
+  in.air = v.breathing.air;  // the breath held under water, as the head's
   in.place.look_yaw = v.pose.yaw;
   in.place.look_pitch = v.pose.pitch;
   const double vx = p.velocity.x, vy = p.velocity.y;
@@ -230,7 +231,8 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
       pack >= 0)
     game = static_cast<view::Weapon>(pack);
   in.weapon = s.show >= 0 ? static_cast<view::Weapon>(s.show) : game;
-  in.dead = p.dead;  // the weapon sinks out of view (view/hand.hpp)
+  in.dead = p.dead;          // the weapon sinks out of view (view/hand.hpp)
+  in.air = v.breathing.air;  // the breath held under water, as the head's
   const float attack = field_named(l, p.entity, "attack_finished");
   const double now = l.server ? l.server->sv.time : 0;
   in.fired = !p.dead && in.weapon == game && attack > s.attack_finished &&
@@ -317,6 +319,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   // Dead, the recorder's weapon sinks out of view (the recording clears the weapon at once: the
   // one shown goes on being drawn as it sinks).
   in.dead = s.stats[kStatHealth] <= 0;
+  in.air = walk != nullptr ? walk->breathing.air : 1.0;  // held under water, as the head's
   // A joined server's weapon predicted: each shot it fired fires the hand (net/remote_weapon.hpp).
   if (h.own_shots >= 0 && s.own_shots > h.own_shots && !in.dead && in.weapon == game) {
     in.fired = true;
