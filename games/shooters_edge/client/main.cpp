@@ -892,8 +892,12 @@ int run_main(int argc, char** argv) {
   stages = &stage_run;
   // The window's own server ends with the window, before what it reads (the game's module) goes.
   struct LocalEnd {
-    ~LocalEnd() { cl::stop_window_servers(); }  // what this window started, its ports freed
-  } local_end;
+    cl::BotChildren& bots;
+    ~LocalEnd() {  // what this window started, its ports freed
+      cl::bot_children_stop(bots);
+      cl::stop_window_servers();
+    }
+  } local_end{early.bot_children};
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
     const FrameEnd end = main_frame(stage_run);

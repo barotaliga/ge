@@ -63,6 +63,7 @@
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/client/args.hpp"
+#include "shooters_edge/client/bot_children.hpp"
 #include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
@@ -287,7 +288,8 @@ struct MainEarly {
   std::string bench_ask;  // a demo the console asked to benchmark (`timedemo`) or play
   bool play_ask = false;  // the demo asked for is played at its own pace (`playdemo`)
   Timedemo bench;
-  shooters_edge::net::Remote remote;  // `connect`: the window on a server elsewhere
+  shooters_edge::net::Remote remote;                // `connect`: the window on a server elsewhere
+  shooters_edge::client::BotChildren bot_children;  // `addbot`: sebot started beside the game
   DemoPlayback playback;  // a played demo's bar, controls and highlights (demo_playback.hpp)
   shooters_edge::livemap::Watch
       live_map;  // a match from above on TV and in demos (demo_map, livemap/watch.hpp)

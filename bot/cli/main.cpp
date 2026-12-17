@@ -33,6 +33,14 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 #include "bot/squad/feed.hpp"
 #include "bot/squad/squad_games.hpp"
 #include "bot/squad/team.hpp"
@@ -48,6 +56,20 @@ namespace {
 
 volatile std::sig_atomic_t g_stop = 0;
 void on_signal(int) { g_stop = 1; }
+
+// Whether the process that started this one (`--parent`, a game's window) still runs: its bots
+// leave with it, however it ended.
+bool parent_alive(long pid) {
+#ifdef _WIN32
+  HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(pid));
+  if (h == nullptr) return false;
+  const bool running = WaitForSingleObject(h, 0) == WAIT_TIMEOUT;
+  CloseHandle(h);
+  return running;
+#else
+  return getppid() == static_cast<pid_t>(pid) || kill(static_cast<pid_t>(pid), 0) == 0;
+#endif
+}
 
 // The console's lines from stdin, read on a thread of their own so the tick never blocks on them
 // and no OS header is needed (Windows has no poll on a console handle). The thread is detached:
@@ -153,7 +175,7 @@ void usage() {
       "  [--name=<prefix: name1, name2 ...> | --names=<a,b,c,d>: else made-up handles]\n"
       "  [--feed=<file: the match as JSON lines>] [--feed-every=5] [--control=<file: lines\n"
       "  appended to it are console lines>] [--out=<match folder>] [--seconds=<n>] [--until-end]\n"
-      "  [--report=10]\n"
+      "  [--report=10] [--parent=<pid: the bots leave when that process ends>]\n"
       "  [--no-ready] [--paths=0|1] [--seed=1] [--qport=2100] [--view=<file.mp4>] [--view-fps=10] "
       "[--view-size=1280x720]\n"
       "  [--snapshot=<file.png>] [--snapshot-every=5] [--locs=<folder with locs/>]\n"
@@ -176,6 +198,7 @@ int run(int argc, char** argv) {
   sn::BotTeamConfig cfg;
   double seconds = 0, report_s = 10, view_fps = 10, snapshot_every = 5;
   bool until_end = false, named = false;
+  long parent = 0;  // --parent: the process whose end ends this one (0: none)
   std::string feed_file;
   double feed_every = 5;
   sn::ControlFile control;
@@ -296,6 +319,8 @@ int run(int argc, char** argv) {
       snapshot_file = v;
     } else if (flag(a, "snapshot-every", v)) {
       snapshot_every = std::atof(v.c_str());
+    } else if (flag(a, "parent", v)) {
+      parent = std::atol(v.c_str());
     } else if (a == "--until-end") {
       until_end = true;
     } else if (a == "--no-ready") {
@@ -351,7 +376,7 @@ int run(int argc, char** argv) {
     std::fprintf(stderr, "sebot: --view=%s: %s\n", view_file.c_str(), error.c_str());
     return 1;
   }
-  double next_view = 0, next_snapshot = 0, next_feed = 0;
+  double next_view = 0, next_snapshot = 0, next_feed = 0, next_parent = 0;
   const auto start = std::chrono::steady_clock::now();
   int64_t next_tick = 0;
   double next_report = report_s;
@@ -421,6 +446,10 @@ int run(int argc, char** argv) {
       seconds = t + 5;
     }
     if (seconds > 0 && t >= seconds) break;
+    if (parent > 0 && t >= next_parent) {  // once a second
+      next_parent = t + 1;
+      if (!parent_alive(parent)) break;
+    }
   }
   if (!sn::team_view_video_close(video, error))
     std::fprintf(stderr, "sebot: the view's video: %s\n", error.c_str());
