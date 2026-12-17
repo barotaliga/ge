@@ -294,7 +294,7 @@ bool server_info(Demo& d, DemoMsg& m, std::string& error) {
   d.single_flags = s.protocol == 999 ? static_cast<uint32_t>(m.i32()) : 0u;
   m.single_flags = d.single_flags;
   s.max_clients = m.u8();  // the most clients: the players' entities
-  m.u8();                  // the game type
+  s.game_type = m.u8();    // the game type (1 deathmatch)
   s.title = m.str();       // the level's title
   s.models.assign(1, "");
   for (std::string name = m.str(); !name.empty() && !m.bad; name = m.str())

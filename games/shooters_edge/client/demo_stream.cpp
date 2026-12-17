@@ -164,6 +164,7 @@ void take_item_back(DemoState& s, const DemoItemBack& b) {
   std::erase_if(s.items_back,
                 [&](const DemoItemBack& k) { return k.entity == b.entity || k.at + 1 < s.time; });
   s.items_back.push_back(b);
+  s.items_told = true;
 }
 
 namespace {
