@@ -30,11 +30,13 @@
 #include "render/sprite_shapes.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/shot_glow.hpp"
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
@@ -435,6 +437,12 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     out.form = ModelForm::morph;
     return ge::classic::vwep_stand_in(path, *figure, parts, open, out.morph, &skin);
   };
+  // The game's materials, read the first time a name is one (a glow shot's).
+  std::optional<ge::classic::content::MaterialSet> book;
+  const auto shot_glow = [&](const std::string& name) {
+    if (!book) book = ge::classic::content::open_materials(files);
+    return ge::classic::shot_glow(files, book->book, name);
+  };
   m.kinds.assign(names.size(), {});
   m.brush_of.assign(names.size(), 0);
   m.brushes = uint32_t(map.models.size());
@@ -465,6 +473,23 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     } else if (const int made = own ? made_case(name) : -1; made >= 0) {  // the spent cases
       read_now.form = ModelForm::morph;
       read_now.morph = ge::classic::casing_model(static_cast<ge::classic::Casing>(made), palette);
+    } else if (std::optional<ge::classic::ShotGlow> glow =
+                   ge::classic::names_material(name) ? shot_glow(name) : std::nullopt) {
+      // Another game's shot drawn as its glow, added facing the eye (Quake III Arena's plasma).
+      k.is = ModelKind::Is::sprite;
+      k.effect = "glow";
+      k.glow_spin = glow->spin;
+      // Quake III Arena's plasma ball: 16 units about its middle.
+      k.glow_scale = float(32 * br::kUnitM / double(glow->picture.width));
+      k.first = k.made = uint32_t(frames.size());
+      gr::SpriteFrame f;
+      f.width = uint32_t(glow->picture.width);
+      f.height = uint32_t(glow->picture.height);
+      f.rgba = std::move(glow->picture.rgba);
+      f.origin[0] = float(f.width) * 0.5f;
+      f.origin[1] = float(f.height) * 0.5f;
+      frames.push_back(std::move(f));
+      continue;
     } else if ((load.memo != nullptr && load.memo->missing.contains(name)) ||
                !game.open_model(game, files, name, read_now, error)) {
       if (load.memo != nullptr) load.memo->missing.insert(name);

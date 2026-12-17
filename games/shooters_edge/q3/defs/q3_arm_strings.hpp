@@ -56,6 +56,9 @@ inline constexpr const char* kQ3GrenadeBounce = "weapons/grenade/hgrenb1a.wav";
 inline constexpr const char* kQ3BlastSound = "weapons/rocket/rocklx1a.wav";
 inline constexpr const char* kQ3PlasmaHitSound = "weapons/plasma/plasmx1a.wav";
 inline constexpr const char* kQ3NoAmmoSound = "weapons/noammo.wav";
+// The missile another game's window draws for the plasma gun's shot: the plasma ball's glow
+// material (a name with no kind: classic/shot_glow.hpp).
+inline constexpr const char* kQ3PlasmaGlow = "sprites/plasma1";
 // The rail's line as a named effect a client draws.
 inline constexpr const char* kQ3RailLine = "te_railtrail";
 
