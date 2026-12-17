@@ -304,7 +304,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                      },
                      const_cast<void*>(static_cast<const void*>(&face)),
                      &on_face};
-    const FxModule& own = module_fx();
+    const FxModule& own = *l.arms_fx;
     switch (e.kind) {
       case EffectKind::impact:
       case EffectKind::spike: {
@@ -452,12 +452,8 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         }
         break;
       }
-      case EffectKind::explosion:  // the mission packs' blast in its colours (12); the rest above
-        if (e.code == 12) {
-          if (!throw_scripted(s, "explosion2", p, kUpWay, 1, -1e9, t, out))
-            fx::explosion2(p, e.colour, e.count, s.seed++, s.palette, &out.births);
-          s.lit.push_back({at, t, e.at, true});  // its light, no sprite
-        }
+      case EffectKind::explosion:  // a game's own (Quake's mission packs' coloured one); the rest
+        own.effect(FxStage::blast, here, s, t, out);  // above
         break;
       case EffectKind::burst: {  // a program's burst of a colour's shades
         const ge::camera::Vec3 way = engine_point(e.way * 15);
@@ -470,7 +466,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         // The game's arrivals (effects.hpp): a player's own warp is the dust's when it is on,
         // so his teleport's or entry's burst is not thrown over it.
         if (e.name.starts_with("sq_")) {
-          module_fx().named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
+          l.arms_fx->named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
           break;
         }
         if (s.on.hits && l.game_fx->named_pack_hit(s, e, p, t, out))

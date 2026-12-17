@@ -18,6 +18,7 @@
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
+#include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
@@ -376,6 +377,118 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   run(2.5);
   CHECK(last_of(2, Q3ClientEvent::Kind::unfetched).find("does not send files") !=
         std::string::npos);
+  gs::server_close(server);
+  ge::test::clear_dir(base);
+}
+
+TEST(a_map_pack_is_told_under_an_alias_and_kept_beside_its_map) {
+  CHECK(q3_map_pack_alias("BaseQ3", "Q3CTFx") == "baseq3/maps-q3ctfx");
+  CHECK(q3_map_pack_of_alias("baseq3/maps-q3ctfx") == "q3ctfx");
+  CHECK(q3_map_pack_of_alias("baseq3/maps-q3ctfx.pk3") == "q3ctfx");
+  CHECK(q3_map_pack_of_alias("baseq3/arena").empty() && q3_map_pack_of_alias("maps-").empty());
+  Q3Pack pack;
+  const std::vector<uint8_t> zip =
+      stored_zip({{"maps/q3ctfx.bsp", text("map")}, {"empty.txt", {}}, {"vm/ui.qvm", text("m")}});
+  CHECK(q3_pack_of_zip("baseq3/maps-q3ctfx", zip, pack));
+  CHECK(pack.name == "baseq3/maps-q3ctfx" && pack.sums.size() == 2 && pack.menus);
+  CHECK(pack.id == q3_pack_id(pack.sums) && !pack.client_game && !pack.wanted);
+  CHECK(!q3_pack_of_zip("x", text("no zip"), pack));
+
+  // Told: the path beside the map, for our client alone to read.
+  Q3PackList list = three_packs();
+  list.map_pack = "maps/q3ctfx.pk3";
+  std::string info;
+  q3_packs_tell(list, info);
+  CHECK(q3_info_value(info, "sv_mapPack") == "maps/q3ctfx.pk3");
+  // Fetched under its alias, ours keeps it beside the map; any other pack as it was asked for.
+  CHECK(q3_kept_pack_name(info, "Q3CTFx", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps/q3ctfx.pk3");
+  CHECK(q3_kept_pack_name(info, "q3dm1", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps-q3ctfx.pk3");
+  CHECK(q3_kept_pack_name(info, "q3ctfx", "baseq3/arena.pk3") == "baseq3/arena.pk3");
+  CHECK(q3_kept_pack_name("\\sv_pure\\0", "q3ctfx", "baseq3/maps-q3ctfx.pk3") ==
+        "baseq3/maps-q3ctfx.pk3");
+}
+
+TEST(the_dedicated_server_plays_a_map_out_of_its_pack_and_sends_it_whole) {
+  namespace br = ge::brush;
+  const fs::path base = fs::temp_directory_path() / "ge_q3_map_pack";
+  ge::test::clear_dir(base);
+  br::Fixture halls = br::sample_fixture();
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
+  halls.entities.push_back(spot);
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(br::write_bsp(halls, br::Family::v46, &map, &error), error);
+  const std::vector<uint8_t> pak0 =
+      stored_zip({{"vm/cgame.qvm", text("the client's game")}, {"vm/ui.qvm", text("the menus")}});
+  // The map and its own picture in its pack beside it; nothing mounted holds the map.
+  const std::vector<uint8_t> pack =
+      stored_zip({{"maps/hall.bsp", map}, {"textures/hall/floor.tga", text("floor")}});
+  write_file(base / "server" / "baseq3" / "pak0.pk3", pak0);
+  write_file(base / "server" / "baseq3" / "maps" / "hall.pk3", pack);
+  write_file(base / "lacking" / "baseq3" / "pak0.pk3", pak0);
+
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport port, client_port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
+  gn::open_sim_transport(client_port, net, gn::sim_address(1, kPortQ3));
+  gs::ServerConfig c;
+  c.root = (base / "server").string();
+  c.map = "hall";
+  c.maxclients = 2;
+  c.rules["sv_protocol"] = "classic";
+  c.created["sv_allowdownload"] = "1";
+  gs::Server server;
+  CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
+  if (server.state == nullptr) return;
+  Q3Serve& serve = q3_dedicated_serve(server.state);
+  const Q3PackList& told = serve.host.end.packs;
+  CHECK(told.map_pack == "maps/hall.pk3" && !told.packs.empty());
+  CHECK(!told.packs.empty() && told.packs.back().name == "baseq3/maps-hall" &&
+        told.packs.back().wanted);
+
+  gc::content::SearchPath files;
+  CHECK_MSG(gc::content::open_game_dir((base / "lacking").string(), "", files, error,
+                                       *gc::content::find_profile("q3")),
+            error);
+  Q3PackList lacking;
+  lacking.packs = q3_packs_mounted(files.vfs);
+  q3_packs_want(lacking.packs, files.vfs, "hall");
+  Q3Join join;
+  Q3ClientConfig cc;
+  cc.info = "\\name\\Lacking\\rate\\25000\\snaps\\20";
+  cc.packs = lacking;
+  q3_join_start(join, client_port, cc, gn::sim_address(0, kPortQ3), false, 9, server.now_us);
+  std::vector<Q3ClientEvent> events;
+  int32_t next_move = 0;
+  const auto run = [&](double seconds) {
+    const int64_t until = server.now_us + int64_t(seconds * 1e6);
+    while (server.now_us < until) {
+      const int32_t now = int32_t(server.now_us / 1000);
+      gn::sim_advance(net, server.now_us);
+      q3_join_frame(join, server.now_us);
+      events.insert(events.end(), join.end.events.begin(), join.end.events.end());
+      join.end.events.clear();
+      if (join.end.stage >= Q3ClientStage::primed && now >= next_move) {
+        q3_client_move(join.end, q3_scripted_move(join.end, 0, now, now, true), now);
+        next_move = now + 10;
+      }
+      q3_join_flush(join, server.now_us);
+      gs::server_frame(server);
+    }
+  };
+  run(2);
+  const std::string& system = join.end.stream.game.strings[kQ3CsSystemInfo];
+  CHECK(q3_info_value(system, "sv_mapPack") == "maps/hall.pk3");
+  const std::vector<std::string> missing = q3_packs_missing(system, lacking.packs);
+  CHECK(missing.size() == 1 && !missing.empty() && missing[0] == "baseq3/maps-hall.pk3");
+  if (missing.empty()) return;
+  q3_client_fetch(join.end, missing[0]);
+  run(4);
+  std::string said;
+  for (const Q3ClientEvent& e : events) said += e.text + "; ";
+  CHECK_MSG(join.end.fetch.bytes == pack && serve.host.end.packs_sent == 1, said);
+  CHECK(q3_kept_pack_name(system, "hall", missing[0]) == "baseq3/maps/hall.pk3");
   gs::server_close(server);
   ge::test::clear_dir(base);
 }

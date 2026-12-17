@@ -684,7 +684,10 @@ struct FxScene {
   bool campaign = false;                  // a campaign's program (its own fog and blows)
   bool flash_bit = true;  // the effects' bit 2 is a gun's flash (Quake II's means another thing)
   const FxModule* game_fx = &no_fx();  // the running game's own effects (fx_of its module's id)
-  bool q2_arms = false;        // Quake II's weapons fired whole by ours: their trails, hits, blasts
+  bool q2_arms = false;  // Quake II's weapons fired whole by ours: their trails, hits, blasts
+  // The effects the loop's hooks ask (its hits, blasts, trails, lights): the running game's, or
+  // Quake II's while another game's rules fire its weapons whole (`q2_arms`).
+  const FxModule* arms_fx = &no_fx();
   int effect_models = 0;       // where the effects' own models start (EffectModel)
   int beam_model = -1;         // the model list's `progs/beam.mdl` (the grappling beam's), -1 none
   std::vector<Placed> models;  // every entity to draw (not the local player)
@@ -828,19 +831,20 @@ void piece_struck(FxState& s, const double at[3], const double v[3], double t, i
                   double size_m = 1e9);
 // A GAME MODULE'S OWN EFFECTS (Quake II's: q2/client/q2_world_fx.hpp), its row's `fx` in the
 // effects' module table (`fx_modules`, written from SE_GAMES like the client's), asked by the
-// effect loop (`module_fx`: the built module's, else none of them, each answering false). A named
-// effect of its own at `p` (`dust`: a warp's dust covers it); a trail of its own along
-// `from`..`to`; its bubbles placed; its model effects of kind `code` at `at` off a face along
-// `way`; a mission pack's hit; its own blast (false: drawn as any game's); a cable, a beam of its
-// own by its code (a laser, a heat beam under r_beams), a held line, a pack's point effect and a
-// beam of its own by its name; its model effects drawn each frame; its growing sustains; and a
-// flying entity's effect-bit mark. The running game's row (FxScene::game_fx, by its client
-// module) also says what its game does itself: its own arrivals' bursts, its rules' tint over the
-// view, its own cases from the flash bit, and its lasers in the world.
-// A GAME'S BUBBLES AS THE ENGINE'S (r_bubbles): `b` kept from `t` s in `s.own_bubbles` (no more
-// than the classic's particles could hold of them; one past is dropped), and each live one placed
-// as the engine's bubble sprite (EffectModel::bubble) where it has risen to, the spent dropped. A
-// game's row names `place_own_bubbles` as its `place_bubbles` when its trails keep bubbles here.
+// effect loop as the running game's row (FxScene::game_fx and arms_fx; no_fx() for a game with
+// none, each hook answering false), or Quake II's while another game's rules fire its weapons,
+// never just the first game built. A named effect of its own at `p` (`dust`: a warp's dust covers
+// it); a trail of its own along `from`..`to`; its bubbles placed; its model effects of kind `code`
+// at `at` off a face along `way`; a mission pack's hit; its own blast (false: drawn as any game's);
+// a cable, a beam of its own by its code (a laser, a heat beam under r_beams), a held line, a
+// pack's point effect and a beam of its own by its name; its model effects drawn each frame; its
+// growing sustains; and a flying entity's effect-bit mark. The row also says what its game does
+// itself: its own arrivals' bursts, its rules' tint over the view, its own cases from the flash
+// bit, and its lasers in the world. A GAME'S BUBBLES AS THE ENGINE'S (r_bubbles): `b` kept from `t`
+// s in `s.own_bubbles` (no more than the classic's particles could hold of them; one past is
+// dropped), and each live one placed as the engine's bubble sprite (EffectModel::bubble) where it
+// has risen to, the spent dropped. A game's row names `place_own_bubbles` as its `place_bubbles`
+// when its trails keep bubbles here.
 void keep_bubble(FxState& s, const effects::RisingBubble& b, double t);
 void place_own_bubbles(FxState& s, int effect_models, double t, FxFrame& out);
 // Where step_fx_effects put a temporary entity, for a game module's own branches (FxModule's
@@ -867,6 +871,7 @@ enum class FxStage : uint8_t {
   blood_puff,  // blood with r_blood off: the module's own puff of it
   named,       // a named effect, before the shared names
   trail,       // a named line, before the shared trails
+  blast,       // an explosion the effects list holds (the shared loop draws none of its own)
 };
 
 // What a game says of a blast of its kind `code` (FxModule's `blast_says`): its specks or its ball
@@ -959,7 +964,6 @@ struct FxModule {
   std::unique_ptr<WorldThings> (*make_things)(const ThingsRead& read) = nullptr;
 };
 std::span<const FxModule* const> fx_modules();
-const FxModule& module_fx();
 // No game's own effects: every hook answers that the effect is not its own.
 const FxModule& no_fx();
 // The effects of game module `id` (a client module's id), or no_fx() when this build has none.

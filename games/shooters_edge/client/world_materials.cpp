@@ -198,7 +198,7 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
     };
   else
     options.pace_of = [flame_of](const br::Material& m) { return modern_pace(m, flame_of(m)); };
-  r->set = cc::open_materials(files, options);
+  r->set = cc::open_materials(files, options, name);
   return r;
 }
 
