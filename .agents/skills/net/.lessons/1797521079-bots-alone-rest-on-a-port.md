@@ -2,7 +2,7 @@
 title: A game that counts its people makes every bots-alone match on a port rest
 date: 2026-12-17
 scope: games/shooters_edge/q1/net/qw_game.cpp, games/shooters_edge/q2/net/q2_game.cpp, games/shooters_edge/labs/, tests/
-concepts: [sv_bots_rest, rest, people, bots, lab-digest, sim-network]
+concepts: [bots-rest, rest, people, bots, lab-digest, sim-network]
 ---
 
 `sv_bots_rest` is on by default: once a game fills `ServerGame::people`, a server opened on any
