@@ -379,9 +379,9 @@ TEST(host_and_join_as_dry_runs) {
   CHECK(run({"host", "--map=dm6", "--name=Friday night", "--password=moon", "--dry-run", "--json"},
             out, root) == 0);
   const std::string named = parse(out)["result.command"].text;
-  CHECK_MSG(named.find("+sv_hostname \"Friday night\" +sv_password *** +map dm6") !=
-                std::string::npos,
-            named);
+  CHECK_MSG(
+      named.find("+sv_hostname \"Friday night\" +sv_password *** +map dm6") != std::string::npos,
+      named);
   CHECK_MSG(named.find("moon") == std::string::npos, named);
   CHECK(run({"join", "10.0.0.5:27500", "--dry-run", "--json"}, out, root) == 0);
   CHECK(parse(out)["result.command"].text.find("+connect 10.0.0.5:27500") != std::string::npos);

@@ -127,8 +127,7 @@ TEST(a_hosted_run_plays_the_same_frames_as_the_server_driven_by_hand) {
   Printed out;
   std::string error;
   HostedRun run;
-  CHECK_MSG(run.open({"--offline", "--root=" + root, "--seed=7"}, sample_game(),
-                     out.sink(), error),
+  CHECK_MSG(run.open({"--offline", "--root=" + root, "--seed=7"}, sample_game(), out.sink(), error),
             error);
   const Clock::time_point t0 = Clock::now();
   CHECK(run.step(after(t0, 2.0)));

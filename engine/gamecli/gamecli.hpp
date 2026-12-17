@@ -116,8 +116,8 @@ struct CommandFlags {
 struct HostAsk {
   std::string map, name, password;
   int port = 0, maxclients = 0;  // 0: the game's own default
-  bool open_port = false;  // ask the home router to forward the port (sv_open_port)
-  std::string gateway;     // the router to ask (sv_gateway; "": the default route's)
+  bool open_port = false;        // ask the home router to forward the port (sv_open_port)
+  std::string gateway;           // the router to ask (sv_gateway; "": the default route's)
   // Listed at this rendezvous (`--listed`: sv_rendezvous, sv_visibility listed), so players find
   // it in their browser even behind a home router ("": not listed).
   std::string rendezvous;

@@ -190,8 +190,8 @@ TEST(server_settings_refused_with_where_and_next) {
 TEST(server_help_names_every_flag) {
   const std::string help = server_help(sample_game());
   for (const char* f :
-       {"--name", "--description", "--ip", "--port", "--maxclients", "--map", "--for",
-        "--realtime", "--offline", "--replay", "--root", "--base", "--mod", "--cfg", "--explain"})
+       {"--name", "--description", "--ip", "--port", "--maxclients", "--map", "--for", "--realtime",
+        "--offline", "--replay", "--root", "--base", "--mod", "--cfg", "--explain"})
     CHECK(help.find(f) != std::string::npos);
   // A player's bots join as clients from the game's bot program: the server takes no count.
   CHECK(help.find("--bots") == std::string::npos);
@@ -278,8 +278,8 @@ TEST(the_port_answers_to_both_names) {
   window.set("net_port", "27511", ge::console::Source::local);
   CHECK(port == 27511 && window.find("net_port") == window.find("sv_port"));
   // The password is the dedicated server's name too, so a cfg line serves both.
-  for (const char* name : {"sv_password", "sv_hostname", "sv_open_port", "sv_gateway",
-                           "sv_master", "sv_rendezvous", "sv_visibility"})
+  for (const char* name : {"sv_password", "sv_hostname", "sv_open_port", "sv_gateway", "sv_master",
+                           "sv_rendezvous", "sv_visibility"})
     CHECK_MSG(window.find(name) != nullptr && dedicated.find(name) != nullptr, name);
   // Bots are not a hosting setting: they join as clients (ServerConfig::bots is set in code).
   CHECK(window.find("sv_bots") == nullptr && dedicated.find("sv_bots") == nullptr);

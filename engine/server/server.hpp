@@ -97,9 +97,9 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   // The slots the game's own bots fill at the start: no cvar or flag sets it (a player's bots join
   // as clients from the game's bot program); labs and tests set it in code.
   int32_t bots = 0;
-  int32_t lobby = 0;                // sv_lobby: 1 warms up every map until the lobby's match
-  uint32_t seed = 1;                // sv_seed: the run's seed
-  int32_t autorecord = 0;           // sv_autorecord: 1 records every match (autorecord.hpp)
+  int32_t lobby = 0;        // sv_lobby: 1 warms up every map until the lobby's match
+  uint32_t seed = 1;        // sv_seed: the run's seed
+  int32_t autorecord = 0;   // sv_autorecord: 1 records every match (autorecord.hpp)
   int32_t demo_pov = 0;     // sv_demo_pov: 1 keeps each player's own recording (pov_record.hpp)
   int32_t demo_inputs = 1;  // sv_demo_inputs: recordings keep the players' input
   // Where the server's recordings go and how much they may take (demo_folder.hpp).
