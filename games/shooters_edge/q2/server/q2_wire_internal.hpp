@@ -179,6 +179,9 @@ constexpr TeName kTeNames[] = {
     {"q1_blood", 132, TeBody::count_point, 0},
     {"q1_explosion", 133, TeBody::point, 0},
     {"q1_lightning2", 134, TeBody::entity_line, 0},
+    // Quake III Arena's rail's line (its weapons fired whole by Quake II's rules), to our client
+    // alone the same way.
+    {"q3_railtrail", 135, TeBody::line, 0},
 };
 
 bool write_flash(Out& o, const NetEvent& e);

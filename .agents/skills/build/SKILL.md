@@ -229,7 +229,9 @@ false`, so one row's golden failure shows alongside the others.
 - **Public repo**: workflows use `permissions:` scoped to the minimum (`contents: read`
   by default). Credentials are only `${{ secrets.NAME }}`. Never echo a secret, never
   put one in `env:` at workflow level, and never take secrets in a `pull_request_target`
-  job that checks out PR code.
+  job that checks out PR code. GitHub refuses `pull_request_target` here altogether (a public
+  repository with no Actions policy allowing it: every run ends in `startup_failure`); a workflow
+  that acts on pull request events uses `pull_request` and skips forks (`queue.yml`).
 - Pin third-party actions to a major version tag from a trusted publisher. Prefer
   `actions/*`.
 - A new OS or compiler row is a promise of the same bits there too.

@@ -8,17 +8,22 @@
 // ge:keywords q3_pack_point glow-mark melt r_decals
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q3_things_test.cpp
+#include "brush/map.hpp"
 #include "core/math.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
+#include "shooters_edge/q3/client/q3_effect_meshes_internal.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
+#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
+
+namespace gc = ge::classic;
 
 // The shared glowing melts in place of Quake III's own marks (q3_demo_fx.cpp's q3_glow_name),
 // pressed on the face each burst stood off, out along its way.
@@ -41,11 +46,45 @@ bool q3_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxF
 // else nothing of the shared loop's (its drawer's own bolt stands).
 bool q3_beam(FxState&, const Effect&, bool beams, double) { return !beams; }
 
+// Quake III Arena's rail in another game's window (its railgun fired whole by that game's rules,
+// classic remix): its core as its own game draws it by default (`cg_oldRail` 1): one glowing line
+// from the muzzle to where it ended, `r_railCoreWidth`'s 6 units each side, in the default first
+// colour (blue) at three quarters, fading out over `cg_railTrailTime`'s 400 ms, lying 12 units
+// below its shot at the muzzle's end and 8 at the far one. Its round's blow on a body is a slug's
+// (ragdolls.hpp's SlugLine).
+constexpr double kRailCoreUnits = 6, kRailFadeS = 0.4;
+using detail::q3_effect_meshes::kRailDropFar;  // the drops its own drawer gives it
+using detail::q3_effect_meshes::kRailDropNear;
+constexpr float kRailCoreRgb[3] = {0, 0, 0.75f};
+bool rail_line(FxState& s, const double from[3], const double to[3], double t) {
+  SlugLine slug;
+  for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
+  slug.t = t;
+  s.slugs.push_back(slug);
+  HeldBeam b;         // held by no one: it stays where it was fired
+  b.q2_trail = true;  // the shared fading line, drawn in either look
+  b.shot.born_s = t;
+  b.shot.end_s = t;  // let go at once: the whole of its life its fade
+  b.shot.seed = s.seed++;
+  for (int k = 0; k < 3; ++k) b.shot.from[k] = from[k], b.shot.to[k] = to[k];
+  // It lies a little lower than its shot went, the muzzle's end lower than the far one.
+  b.shot.from[1] -= double(kRailDropNear) * ge::brush::kUnitM;
+  b.shot.to[1] -= double(kRailDropFar) * ge::brush::kUnitM;
+  b.seen = t;
+  b.trail_fade_s = float(kRailFadeS);
+  b.trail_m = float(2 * kRailCoreUnits * ge::brush::kUnitM);
+  for (int k = 0; k < 3; ++k) b.trail_rgb[k] = kRailCoreRgb[k];
+  s.beams.push_back(b);
+  return true;
+}
+
 // The bubbles a shot or a missile leaves under water, sent as its line (q3_scene_fx, cut to the
 // stretch under water by the shared loop): the engine's rising bubbles under r_bubbles, one every
 // `count` units, each starting, drifting and lasting as its drawer's own would; else nothing of
 // the shared loop's (its drawer's own bubbles stand).
-bool q3_named_trail(FxState& s, const Effect& e, const double*, const double*, double t, FxFrame&) {
+bool q3_named_trail(FxState& s, const Effect& e, const double* from, const double* to, double t,
+                    FxFrame&) {
+  if (e.name == gc::kQ3RailLine) return rail_line(s, from, to, t);
   if (e.name != kQ3BubblesTrail) return false;
   if (!s.on.bubbles) return true;
   const uint32_t seed = s.seed++;

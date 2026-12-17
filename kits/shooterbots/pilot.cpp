@@ -443,7 +443,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     const NavLink* lp = link_of(g, a, b);
     const NavLink l = lp ? *lp : NavLink{b, NavKind::walk, 0, -1, 0};
     const Vec3f A = node(g, a).origin, B = node(g, b).origin;
-    const NavLink* l2 = p.k + 2 < p.route.size() ? link_of(g, b, p.route[p.k + 2]) : nullptr;
+    // The node after next, read once with the link to it: a hop's stretch moves `p.k` on within
+    // this command, and the route read again there ran past its end.
+    const int32_t after_next = p.k + 2 < p.route.size() ? p.route[p.k + 2] : -1;
+    const NavLink* l2 = after_next >= 0 ? link_of(g, b, after_next) : nullptr;
     // (`swim_waits`) In the water with a lift over the node swum to (parked over the pool's floor
     // it is boarded from): waited for clear of it as a walker does, never swum round.
     const bool wet_wait =
@@ -583,7 +586,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         if (leaps(l.kind))
           missed_jump(p, {a, b, l.kind, l.time_s});
         else if (l2 && leaps(l2->kind))
-          missed_jump(p, {b, p.route[p.k + 2], l2->kind, l2->time_s});
+          missed_jump(p, {b, after_next, l2->kind, l2->time_s});
         replanned = true;
         replan(p, s);
         because = "the hop is no nearer: plan again";
@@ -615,7 +618,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         ((leaps(l.kind) && l.gap) || (l2 && l2->gap && leaps(l2->kind)))) {
       p.stats.gap_refused++;
       gap_off(p, l.gap ? NavExtraLink{a, b, l.kind, l.time_s}
-                       : NavExtraLink{b, p.route[p.k + 2], l2->kind, l2->time_s});
+                       : NavExtraLink{b, after_next, l2->kind, l2->time_s});
       replanned = true;
       replan(p, s);
       because = "a gap trick not hopped into: planned round it";
@@ -1562,7 +1565,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
             across(s.origin, B) < kAirCorner) {
           // A point a little past the target toward the next node: the landing stays on the
           // target, the velocity already turning the route's way.
-          Vec3f on = node(g, p.route[p.k + 2]).origin - B;
+          Vec3f on = node(g, after_next).origin - B;
           on.z = 0;
           const float len = root_of(on.x * on.x + on.y * on.y);
           if (len > 1) aim = B + on * (kAirPast / len);
@@ -1628,10 +1631,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // A jump: from this link's start, or (a walk into a jump's start) from the next one's.
       const bool on_it = leaps(l.kind);
       const Vec3f S = on_it ? A : B;
-      const Vec3f T = on_it ? B : node(g, p.route[p.k + 2]).origin;
+      const Vec3f T = on_it ? B : node(g, after_next).origin;
       const float v = on_it ? l.speed : l2->speed;
       const NavExtraLink jl = on_it ? NavExtraLink{a, b, l.kind, l.time_s}
-                                    : NavExtraLink{b, p.route[p.k + 2], l2->kind, l2->time_s};
+                                    : NavExtraLink{b, after_next, l2->kind, l2->time_s};
       // FALLEN OFF THE RUN-UP (`underway`): well under the jump's start, or in water, it is not
       // made from here: plan again (the jump itself is not to blame).
       const bool dry_start = !node(g, on_it ? a : b).wet;
@@ -1738,7 +1741,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // in the shaft under it as it came down onto them and went back up).
       bool lift_brake = false;
       if (p.set.lift_brake && s.onground && l2 != nullptr && l2->mover >= 0 &&
-          mover_in_way(p, s, *l2, b, p.route[p.k + 2])) {
+          mover_in_way(p, s, *l2, b, after_next)) {
         const float v = root_of(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
         if (across(s.origin, B) < v * kLiftStop_s + kLiftStopPad) {
           w.forward = 0;
@@ -1817,7 +1820,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         if (leaps(l.kind))
           missed_jump(p, {a, b, l.kind, l.time_s});
         else if (l2 && leaps(l2->kind))
-          missed_jump(p, {b, p.route[p.k + 2], l2->kind, l2->time_s});
+          missed_jump(p, {b, after_next, l2->kind, l2->time_s});
         replan(p, s);
         because = "no nearer: plan again";
       } else if (p.k + 1 < p.route.size() &&

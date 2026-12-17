@@ -488,6 +488,10 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         put(engine_point(trail.end), to);
         // The game's own trails along their lines (bubbles, force walls).
         if (l.game_fx->named_trail(s, trail, from, to, t, out)) break;
+        // Another game's own line by its name's module (a remixed weapon's: `q3_railtrail`).
+        if (const FxModule& by = fx_named_by(e.name);
+            &by != l.game_fx && by.named_trail(s, trail, from, to, t, out))
+          break;
         if (l.game_fx->named_beam(s, e, s.on.beams, t)) break;  // a hot strip under r_beams
         // The game's own lines held by their sources (bolts, heat beams).
         if (l.game_fx->held_line(s, e, t)) break;

@@ -292,6 +292,10 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
       line(DemoEffectKind::beam);
       e.code = 6;  // Quake's shaft, its own bolt
       break;
+    case 135:  // Quake III Arena's rail's line, drawn as its own (classic remix, as 129..134)
+      line(DemoEffectKind::named_trail);
+      e.name = "q3_railtrail";
+      break;
     case 128: {  // damage dealt: the hit marker's (q2_bar.hpp) and its sound, heard everywhere
       if (m.i16() > 0 && !m.bad) {
         s.hits++;

@@ -142,7 +142,9 @@ inline constexpr float kQ3GauntletReach = 32;
 inline constexpr float kQ3BulletSpread = 200;
 inline constexpr float kQ3PelletSpread = 700;
 inline constexpr int kQ3PelletCount = 11;
-inline constexpr int kQ3RailMaxHits = 4;            // bodies a rail passes through
+inline constexpr int kQ3RailMaxHits = 4;  // bodies a rail passes through
+// A rail's trail starts this far to the right of the muzzle and below it, nearer the drawn gun.
+inline constexpr float kQ3RailTrailBeside = 4, kQ3RailTrailBelow = -1;
 inline constexpr int kQ3LineMaxPasses = 10;         // tries a bullet's or a beam's line is given
 inline constexpr float kQ3MuzzleForward = 14;       // the shot's start along the view from the eye
 inline constexpr int32_t kQ3MissilePrestepMs = 50;  // a missile is this long on its way at once

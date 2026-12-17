@@ -56,4 +56,9 @@ const FxModule& fx_of(std::string_view id) {
   return kNoFx;
 }
 
+const FxModule& fx_named_by(std::string_view name) {
+  const size_t cut = name.find('_');
+  return cut == std::string_view::npos ? kNoFx : fx_of(name.substr(0, cut));
+}
+
 }  // namespace shooters_edge::client
