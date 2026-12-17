@@ -798,10 +798,13 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
       const bool riding =
           f.bot.pilot.pilot.mode == sb::PilotMode::ride && self.waterlevel == 0 &&
           (carried || (f.bot.pilot.pilot.set.under_plat && (ed.flags & sh::kFlagOnGround) != 0));
-      // Nor halfway up a ladder, where no node is near either: walked to the nearest
-      // he pressed back off the rungs, fell and climbed again for good (The Reckoning's xsewer1).
+      // Nor halfway up a ladder, where no node is near either: walked to the nearest he pressed
+      // back off the rungs, fell and climbed again for good (The Reckoning's xsewer1); nor in
+      // flight over lava or slime (dm4's quad jump: walked at a node, it braked over the pit).
       const bool climbing = f.bot.pilot.pilot.climbing;
-      if (!escaping && !was_diving && !riding && !climbing &&
+      const bool flying = (ed.flags & sh::kFlagOnGround) == 0 && self.waterlevel == 0 &&
+                          sb::nav_harm_near(g, self.origin, 128);
+      if (!escaping && !was_diving && !riding && !climbing && !flying &&
           ((pool && (f.dry_pockets || swim)) || sb::nav_nearest(g, self.origin) < 0)) {
         f.lost++;
         // The nearest few by distance; the first of them in a clear line is walked or swum at (out
