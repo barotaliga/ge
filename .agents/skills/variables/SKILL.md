@@ -88,6 +88,10 @@ code or a list of names of your own:
    A setting registered below the classic layer (the engine's crosshair, the held weapon's
    breath in `view/hand.cpp`) is marked by name beside the switch's hold in
    `games/shooters_edge/menu/quality.cpp`'s `add_classic`: `ge::classic::classic_mode("name")`.
+   One the engine registers for Shooter's Edge's own call (the view's `v_body`, `v_breath` in
+   `client/present.cpp`'s `add_view_camera_cvars`) is marked by name in that call, so every console
+   that registers it holds it, the menu or not (a lab's bare console: `hold_classic_mode(cvars,
+   true)` is classic mode, never a field zeroed by hand).
 
 The value held must draw the original: a feature off, or a share at the game's own (a share of 1
 that means "as the game did" stays at 1, so a game's own drift or bob is kept).

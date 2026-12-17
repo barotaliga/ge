@@ -254,7 +254,9 @@ tunes it with `v_body_ahead`, `v_body_neck` and `v_body_hide` (`own_body_of`).
 ### The breath (`BreathRow`)
 
 The first-person head breathes (`engine/camera/breath.hpp`, `v_breath`): a game steps it each
-frame with the body's speed and adds its offset to the eye. The EFFORT (0 rest, 1 the hardest)
+frame with the body's speed and adds its offset to the eye, and leaves the offset out while the eye
+is under water (Shooter's Edge fades it out in 0.2 s and back in over 0.6 s, the effort still
+stepped, so a swimmer comes up breathing hard: `client/own_body.hpp`'s `OwnBreath::air`). The EFFORT (0 rest, 1 the hardest)
 follows the speed between a walk (1.5 m/s) and a run (7.5 m/s) slowly: it climbs by a 25 s time
 constant, and once the work stops falls in two parts, 60% by 20 s and the rest by 120 s, the way
 breathing recovers after exercise (quickly at first, then over minutes). The effort sets:

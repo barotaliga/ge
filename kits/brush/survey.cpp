@@ -60,6 +60,42 @@ Cell march(const Map& map, const double from[3], const double dir[3], double rea
   return Cell::empty;
 }
 
+namespace {
+
+// One piece of the segment, from `a` to `b`, down the tree from `node`; `depth` stops a tree that
+// loops (a checked map's never does).
+bool piece_clear(const Map& map, int32_t node, std::array<double, 3> a,
+                 const std::array<double, 3>& b, size_t depth) {
+  while (node >= 0) {
+    if (depth++ > map.nodes.size()) return true;
+    const Node& n = map.nodes[size_t(node)];
+    const Plane& pl = map.planes[n.plane];
+    const double da = pl.n[0] * a[0] + pl.n[1] * a[1] + pl.n[2] * a[2] - pl.d;
+    const double db = pl.n[0] * b[0] + pl.n[1] * b[1] + pl.n[2] * b[2] - pl.d;
+    const int near = da >= 0 ? 0 : 1;
+    if ((db >= 0 ? 0 : 1) == near) {
+      node = n.child[near];
+      continue;
+    }
+    const double t = da / (da - db);
+    const std::array<double, 3> cut = {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
+                                       a[2] + (b[2] - a[2]) * t};
+    if (!piece_clear(map, n.child[near], a, cut, depth)) return false;
+    node = n.child[1 - near];
+    a = cut;
+  }
+  const auto leaf = size_t(-(int64_t(node) + 1));
+  return leaf >= map.leaves.size() || leaf_cell(map, map.leaves[leaf]) != Cell::solid;
+}
+
+}  // namespace
+
+bool line_clear(const Map& map, const double from[3], const double to[3]) {
+  if (map.nodes.empty() || map.leaves.empty()) return true;
+  const int32_t head = map.models.empty() ? 0 : map.models[0].head_node;
+  return piece_clear(map, head, {from[0], from[1], from[2]}, {to[0], to[1], to[2]}, 0);
+}
+
 Cell leaf_cell(const Map& map, const Leaf& leaf) {
   switch (map.family) {
     case Family::v29:

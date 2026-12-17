@@ -132,10 +132,12 @@ the same name in the file, on the command line and on `sebot`'s console (`bot2 s
 
 ## How a game starts bots
 
-- `addbot [novice|average|expert|perfect] [team]` in the game's console, in a Quake or Quake II
-  deathmatch (hosted in the window or joined elsewhere), starts `sebot connect <this server>
-  --count=1 --parent=<the game's process>` as a child process: one bot a child. `removebot` ends
-  the newest. A game played alone opens a port on the computer's loopback for its bots, so
+- `addbot [N] [novice|average|expert|perfect] [team]` in the game's console, in a Quake or Quake
+  II deathmatch (hosted in the window or joined elsewhere, any community QuakeWorld or Quake II
+  server included), starts `sebot connect <this server> --count=1 --parent=<the game's process>`
+  as a child process, N of them (1 to 16; one bot a child). `removebot` (or `delbot`) ends the
+  newest, `removebot all` every one. A bot reads the map from the player's own files, the ones
+  the window downloaded from the server included. A game played alone opens a port on the computer's loopback for its bots, so
   nobody else can join it. A child leaves within a second of the game's end however the game ends, and the game
   also stops its children when it quits or switches games. Without the `sebot` program beside the
   game, `addbot` says so and the host page's BOTS row is dimmed.
