@@ -273,6 +273,8 @@ void run_script(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
     cm::CameraCvars cam;
     cl::add_view_camera_cvars(cvars, cam);
     cl::apply_view_cvars(cam, shown);
+    // The classic formulas have no breath; v_breath's own lab is camera-breath.
+    shown.breath = 0;
   }
   cl::WorldDrawPtr drawn;
   ge::gpu::Target out;
