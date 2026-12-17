@@ -125,6 +125,11 @@ struct GameBindings {
   shooters_edge::menu::GameMenu* menu = nullptr;
 };
 
+// The cheats over the map's picture a game of the 29 and 38 maps binds in its own layer (Quake III
+// Arena binds its own spellings): `r_novis`, `r_nocull`, `r_drawworld`, `r_showtris`, onto the
+// picture's q3fx (the world draw reads them).
+void add_map_cheats(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
+
 // Quake II's gender for a skin ("male/grunt"): its figure's folder, male for male and cyborg,
 // female for female and crackhor, else none.
 std::string auto_gender(std::string_view skin);

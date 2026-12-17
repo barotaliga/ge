@@ -237,52 +237,6 @@ void prepare_players_xray(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
                    rect);
 }
 
-// Quake III Arena's map cheats on the classic picture's view (Q3FxSwitches), and the eye's
-// cluster and area noted each time they change while r_showcluster asks.
-void classic_view_switches(WorldDraw& f, ba::MaterialView& eye) {
-  const ge::classic::Q3FxSwitches& on = f.picture->q3fx;
-  eye.near_units = std::clamp(on.near_units, 0.001f, 200.0f);
-  eye.no_vis = on.no_vis;
-  eye.no_cull = on.no_cull;
-  eye.no_world = !on.draw_world;
-  eye.no_curves = on.no_curves;
-  eye.show_tris = on.show_tris;
-  eye.show_normals = on.show_normals;
-  eye.measure_overdraw = on.measure_overdraw;
-  eye.show_images = on.show_images;
-  if (!on.lock_vis) {
-    f.sight_held = false;
-  } else {
-    if (!f.sight_held) std::copy_n(eye.eye, 3, f.sight_kept);
-    f.sight_held = true;
-    eye.sight_at = f.sight_kept;
-  }
-  const ge::brush::Map& map = f.scene.map;
-  if (!on.show_cluster || map.leaves.empty()) {
-    f.said_cluster = f.said_area = -2;
-    return;
-  }
-  const size_t at = std::min<size_t>(ge::brush::leaf_at(map, eye.eye), map.leaves.size() - 1);
-  const ge::brush::Leaf& leaf = map.leaves[at];
-  if (leaf.cluster == f.said_cluster && leaf.area == f.said_area) return;
-  f.said_cluster = leaf.cluster;
-  f.said_area = leaf.area;
-  f.note = "cluster:" + std::to_string(leaf.cluster) + "  area:" + std::to_string(leaf.area);
-}
-
-// r_measureOverdraw's line, once a second while it is on.
-void say_overdraw(WorldDraw& f, double now_s) {
-  if (!f.picture->q3fx.measure_overdraw) {
-    f.overdraw_said_s = -1;
-    return;
-  }
-  if (f.overdraw_said_s >= 0 && now_s - f.overdraw_said_s < 1 && now_s >= f.overdraw_said_s) return;
-  f.overdraw_said_s = now_s;
-  char line[64];
-  std::snprintf(line, sizeof line, "%.2f overdraw", materials_stats(*f.materials).overdraw);
-  f.note = line;
-}
-
 // A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
 // as the display showed it, the overlay over it. The player's `gamma` (under 1 brightens) is the
 // display's turned over.
@@ -350,6 +304,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   const int p = lk == look::Look::classic ? 0 : 1;
   f.stops = look::custom_stops(*f.picture);
   f.on = f.picture->ce;
+  // r_drawworld 0: the world's liquids are the world's too (none of the engine's water over them).
+  if (!f.picture->q3fx.draw_world) f.on.water = f.on.slime = f.on.lava = false;
   // The classic look's pull to the palette is the software renderer's (vid_ref soft); the 3D-card
   // renderer's picture keeps every colour its filter and light make.
   if (!f.pictured && (f.picture->gamma != f.gamma || f.picture->software() != f.grade_software)) {
@@ -450,6 +406,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   o.from_above = f.from_above;
   if (f.from_above) o.pvs = false;
   if (f.picture != nullptr && f.picture->q3fx.no_vis) o.pvs = false;  // r_novis
+  bsp_debug_views(f, o);                                              // r_drawworld 0, r_nocull
   f.rec.begin_frame(d);
   // The last frame's camera for the reflections' march (none with them off: nothing reads it).
   // The night lifted through the sky faces (the veil): the moon's disc drawn so as to come out as
@@ -570,6 +527,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     world_look_step(d, f, ba::looks_for(o, f.scene));
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
     ba::prepare_bsp(d, f.bsp, view, o);
+    prepare_bsp_tris(d, f, view, o);  // r_showtris: the edges of the cull's set
     if (f.materials) {
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr);
@@ -945,7 +903,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
     // under it, nor its land, cloud or veil.
     const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
-    if (!map_sky) {
+    if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
       gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
       // The map's cloud from the skies' medium stop up (none to fill under the pack's own sky).
@@ -1002,12 +960,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       f.ui.hdr_white = static_cast<float>(g_hdr_white);
       gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
     }
+    const bool tris = f.tris.count >= 2;  // r_showtris: over the picture, under the 2D
     gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target,
-                    ui && !xray ? &f.ui : nullptr);
-    if (xray) {
-      gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture, under the 2D
-      if (ui) gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
-    }
+                    ui && !xray && !tris ? &f.ui : nullptr);
+    if (xray) gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture
+    if (tris) encode_bsp_tris(f, e, target);
+    if (ui && (xray || tris)) gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
     if (f.has_map) ba::end_bsp_pages(d, f.bsp, e);
     f.rec.end_frame(e);
     c = e.Finish();

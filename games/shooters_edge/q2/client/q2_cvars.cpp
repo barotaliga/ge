@@ -164,15 +164,12 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
             .values = "0: they pulse as r_itempulse says (the default); 1: never"},
            b.no_glow);
   if (b.q2fx != nullptr) add_q2_fx_cvars(v, *b.q2fx);
-  if (b.q3fx != nullptr)  // its map cheat over the classic picture (the world draw's visible set)
-    v.bind({.name = "r_novis",
-            .fallback = "0",
-            .flags = con::kCheat,
-            .help = "Ignores what the map says can be seen from where you stand.",
-            .kind = con::CvarKind::boolean,
-            .values = "0: off (the default); 1: only the view's edges leave walls out",
-            .related = "r_drawentities"},
-           &b.q3fx->no_vis);
+  if (b.q3fx != nullptr) {  // over the map's picture; its own spellings
+    add_map_cheats(v, *b.q3fx);
+    v.add_synonym("gl_showtris", "r_showtris");
+    v.add_synonym("gl_drawworld", "r_drawworld");
+    v.add_synonym("gl_novis", "r_novis");
+  }
   const con::CvarSpec music_on{.name = "ogg_enable",
                                .fallback = "1",
                                .flags = con::kArchive,

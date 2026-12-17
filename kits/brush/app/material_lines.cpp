@@ -218,7 +218,7 @@ void create_material_lines(gpu::Device& device, gpu::PipelineSet& pipelines, Mat
   desc.vertex.bufferCount = 1;
   desc.vertex.buffers = &layout;
   desc.primitive.topology = wgpu::PrimitiveTopology::LineList;
-  desc.depthStencil = &over;
+  desc.depthStencil = depth == wgpu::TextureFormat::Undefined ? nullptr : &over;
   desc.fragment = &fragment;
   lines.pipeline = pipelines.add_render(device, desc);
   lines.made = true;
