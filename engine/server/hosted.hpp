@@ -4,7 +4,7 @@
 // and console (the layers, the command line, the features) and runs the same frames; a hosted run
 // only leaves out what belongs to a process of its own:
 // - OPEN from the same arguments `server_main` takes (without the program's name: `--root`,
-//   `--port`, `--map`, `--name`, `--password`, `--bots`, `--mod`, `+set` and `+exec` lines) and the
+//   `--port`, `--map`, `--name`, `--password`, `--mod`, `+set` and `+exec` lines) and the
 //   game's ServerGame: the layers read, the socket and the server opened, the features attached.
 //   `--replay`, `--explain`, `--manual` and `--ports` are a process's own and refused.
 // - STEP: `step(now)` from the host's frame runs every frame due by `now` (the wall clock at the

@@ -190,9 +190,11 @@ TEST(server_settings_refused_with_where_and_next) {
 TEST(server_help_names_every_flag) {
   const std::string help = server_help(sample_game());
   for (const char* f :
-       {"--name", "--description", "--ip", "--port", "--maxclients", "--map", "--bots", "--for",
+       {"--name", "--description", "--ip", "--port", "--maxclients", "--map", "--for",
         "--realtime", "--offline", "--replay", "--root", "--base", "--mod", "--cfg", "--explain"})
     CHECK(help.find(f) != std::string::npos);
+  // A player's bots join as clients from the game's bot program: the server takes no count.
+  CHECK(help.find("--bots") == std::string::npos);
 }
 
 // Shooter's Edge through the core is its host, frame for frame.
@@ -270,20 +272,21 @@ TEST(the_port_answers_to_both_names) {
   int port = 0, maxclients = 0;
   LoginSettings login;
   std::string hostname = "host", password, gateway, masters, rendezvous, visibility;
-  int bots = 0, open_port = 0;
+  int open_port = 0;
   add_listen_cvars(window, {lobby, lobby_settings, port, maxclients, login, hostname, password,
-                            bots, open_port, gateway, masters, rendezvous, visibility});
+                            open_port, gateway, masters, rendezvous, visibility});
   window.set("net_port", "27511", ge::console::Source::local);
   CHECK(port == 27511 && window.find("net_port") == window.find("sv_port"));
-  // The password and the bots are the dedicated server's names too, so a cfg line serves both.
-  for (const char* name : {"sv_password", "sv_bots", "sv_hostname", "sv_open_port", "sv_gateway",
+  // The password is the dedicated server's name too, so a cfg line serves both.
+  for (const char* name : {"sv_password", "sv_hostname", "sv_open_port", "sv_gateway",
                            "sv_master", "sv_rendezvous", "sv_visibility"})
     CHECK_MSG(window.find(name) != nullptr && dedicated.find(name) != nullptr, name);
+  // Bots are not a hosting setting: they join as clients (ServerConfig::bots is set in code).
+  CHECK(window.find("sv_bots") == nullptr && dedicated.find("sv_bots") == nullptr);
   window.set("sv_password", "moon", ge::console::Source::local);
-  window.set("sv_bots", "3", ge::console::Source::local);
   window.set("sv_open_port", "1", ge::console::Source::local);
   window.set("sv_gateway", "192.168.1.1", ge::console::Source::local);
-  CHECK(password == "moon" && bots == 3 && open_port == 1 && gateway == "192.168.1.1");
+  CHECK(password == "moon" && open_port == 1 && gateway == "192.168.1.1");
 }
 
 // sv_mapcmd runs once after each map loads: the first map, then each the game's status names anew.

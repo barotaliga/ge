@@ -56,7 +56,7 @@ TEST(a_hosted_run_steps_by_the_hosts_clock_and_quits_like_the_dedicated_server) 
   Printed out;
   HostedRun run;
   std::string error;
-  CHECK_MSG(run.open({"--offline", "--root=" + root, "--name=Hosted Arena", "+set", "sv_bots", "2"},
+  CHECK_MSG(run.open({"--offline", "--root=" + root, "--name=Hosted Arena", "+set", "sv_seed", "2"},
                      sample_game(), out.sink(), error),
             error);
   CHECK(run.running() && run.code() == -1);
@@ -127,7 +127,7 @@ TEST(a_hosted_run_plays_the_same_frames_as_the_server_driven_by_hand) {
   Printed out;
   std::string error;
   HostedRun run;
-  CHECK_MSG(run.open({"--offline", "--root=" + root, "--seed=7", "--bots=3"}, sample_game(),
+  CHECK_MSG(run.open({"--offline", "--root=" + root, "--seed=7"}, sample_game(),
                      out.sink(), error),
             error);
   const Clock::time_point t0 = Clock::now();
@@ -140,7 +140,6 @@ TEST(a_hosted_run_plays_the_same_frames_as_the_server_driven_by_hand) {
   c.offline = true;
   c.map = "ring";
   c.seed = 7;
-  c.bots = 3;
   Server s;
   CHECK_MSG(server_open(s, sample_game(), c, nullptr, nullptr, error), error);
   for (int64_t n = 0; n < frames; n++) server_frame(s);

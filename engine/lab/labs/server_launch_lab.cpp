@@ -160,9 +160,8 @@ void run(gl::Lab& lab) {
   // The game's folders: the base game's settings, and a mod's over them.
   fs::create_directories(state / "base");
   fs::create_directories(state / "arena");
-  std::ofstream(state / "base" / "server.cfg") << "sv_maxclients 6\nsv_bots 2\n";
-  std::ofstream(state / "arena" / "server.cfg")
-      << "sv_maxclients 4\nsv_bots 3\nsv_hostname \"Arena Night\"\n";
+  std::ofstream(state / "base" / "server.cfg") << "sv_maxclients 6\n";
+  std::ofstream(state / "arena" / "server.cfg") << "sv_maxclients 4\nsv_hostname \"Arena Night\"\n";
   gs::Hosted h;
   std::string error;
   Clock::time_point t = Clock::now();
@@ -263,8 +262,8 @@ void run(gl::Lab& lab) {
             "naming it, joined and left; then a second program reads the game's state folder, "
             "pings the recorded port, reads the name and seats back, switches its mods to arena "
             "by a console line, sees arena's seats under the cfg's name, and stops it.",
-            "every outcome green; the server's bar runs from the start to the stop; 2 of 6 seats "
-            "before the switch, 3 of 4 after it, the cfg's name on both.",
+            "every outcome green; the server's bar runs from the start to the stop; 0 of 6 seats "
+            "before the switch, 0 of 4 after it, the cfg's name on both.",
             {{"port", lab.arg("port")}, {"name", lab.arg("name")}}},
            steps_picture(steps, good));
   lab.table(std::move(steps));

@@ -189,7 +189,7 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
   }
   if (config.bots < 0 || config.bots > config.maxclients) {
     error = std::to_string(config.bots) + " bots do not fit " + std::to_string(config.maxclients) +
-            " slots: raise sv_maxclients or lower sv_bots";
+            " slots: raise sv_maxclients or seat fewer bots";
     return false;
   }
   FloodRule flood;
@@ -388,7 +388,7 @@ bool server_set_seats(Server& s, int seats, std::string& error) {
   }
   if (s.config.bots > seats) {
     error = std::to_string(s.config.bots) + " bots do not fit " + std::to_string(seats) +
-            " slots: lower sv_bots first";
+            " slots: seat fewer bots first";
     return false;
   }
   if (seats == s.config.maxclients) return true;

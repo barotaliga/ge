@@ -375,12 +375,11 @@ TEST(host_and_join_as_dry_runs) {
   const std::string program = (root / "bin" / "se").string();
 #endif
   CHECK_MSG(listen.rfind(program + " -game ", 0) == 0, listen);
-  // The window's own server takes the name, the password and the bots as its hosting settings.
-  CHECK(run({"host", "--map=dm6", "--name=Friday night", "--password=moon", "--bots=3", "--dry-run",
-             "--json"},
+  // The window's own server takes the name and the password as its hosting settings.
+  CHECK(run({"host", "--map=dm6", "--name=Friday night", "--password=moon", "--dry-run", "--json"},
             out, root) == 0);
   const std::string named = parse(out)["result.command"].text;
-  CHECK_MSG(named.find("+sv_hostname \"Friday night\" +sv_password *** +sv_bots 3 +map dm6") !=
+  CHECK_MSG(named.find("+sv_hostname \"Friday night\" +sv_password *** +map dm6") !=
                 std::string::npos,
             named);
   CHECK_MSG(named.find("moon") == std::string::npos, named);
@@ -479,15 +478,15 @@ TEST(a_started_program_is_kept_listed_and_stopped) {
   CHECK_MSG(parse(out)["result.command"].text.find("-commands " + fs::absolute(console).string()) !=
                 std::string::npos,
             out);
-  CHECK_MSG(run({"host", "send", "27933", "sv_bots", "4", "--json"}, out, root) == 0, out);
+  CHECK_MSG(run({"host", "send", "27933", "sv_countdown", "4", "--json"}, out, root) == 0, out);
   j = parse(out);
-  CHECK(j["result.kind"].text == "listen" && j["result.line"].text == "sv_bots 4");
+  CHECK(j["result.kind"].text == "listen" && j["result.line"].text == "sv_countdown 4");
   CHECK(j["next"].text.find("logs listen-27933") != std::string::npos);
   {
     std::ifstream f(console);
     std::string line;
     std::getline(f, line);
-    CHECK_MSG(line == "sv_bots 4", line);
+    CHECK_MSG(line == "sv_countdown 4", line);
   }
   CHECK(run({"host", "stop", "27933"}, out, root) == 0);
   ge::test::clear_dir(root);

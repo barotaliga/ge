@@ -1,9 +1,9 @@
 // `ge server`: A GAME'S DEDICATED SERVER RUN FROM ITS REPO (docs/servers.md, M53d): the binary a
-// game makes with `ge_add_server` (cmake/Server.cmake) built and run headless with its bots, for
-// a digest and an input log, or its settings explained.
+// game makes with `ge_add_server` (cmake/Server.cmake) built and run headless, for a digest and an
+// input log, or its settings explained.
 //
-//   ge server [--game=<binary>] [--map=M] [--bots=N] [--for=S]   built, then run offline (no
-//       socket) for S seconds of server time (default 60) with its bots; the input log written to
+//   ge server [--game=<binary>] [--map=M] [--for=S]   built, then run offline (no socket) for
+//       S seconds of server time (default 60); the input log written to
 //       runs/<binary>.inputs (--log), the digest and the frames read from its last line
 //   ge server --replay=<log>                  the log run again: its digest, or the first frame
 //                                             that leaves it (an error)
@@ -17,7 +17,7 @@
 // after `--` goes to the binary as given (`-- +set sv_seed 7`).
 //
 // ge:summary ge server: a game's dedicated server built and run headless, replayed, explained
-// ge:keywords cli ge server dedicated-server headless bots digest input-log replay explain cfg
+// ge:keywords cli ge server dedicated-server headless digest input-log replay explain cfg
 // ge:keywords run_server run_server_cfg server_binaries server_argv read_server_run ge_add_server
 // ge:skill agent-interface net
 // ge:test tests/cli_server_test.cpp
@@ -35,7 +35,7 @@ namespace ge::cli {
 
 struct ServerOptions {
   std::string game;  // the binary's name; "" the repo's one
-  std::string map, bots, seconds, port, log, replay;
+  std::string map, seconds, port, log, replay;
   std::string prefix;  // `server cfg`: only the values starting with this
   std::string mod, cfg, root;
   std::vector<std::string> passthrough;  // after `--`, to the binary as given
@@ -48,7 +48,7 @@ std::vector<std::string> server_binaries(const std::filesystem::path& repo);
 std::vector<std::pair<std::string, std::string>> server_targets(const std::filesystem::path& repo);
 
 // The arguments a run hands the binary (without the program): offline unless a port is given,
-// --for, the map and bots, the input log (or the replay), then the passthrough.
+// --for, the map, the input log (or the replay), then the passthrough.
 std::vector<std::string> server_argv(const ServerOptions& s, const std::string& log);
 
 // What a run printed, read: the frames and the digest from its `done:` line (or a replay's
