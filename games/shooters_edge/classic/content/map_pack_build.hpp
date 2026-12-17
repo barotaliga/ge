@@ -13,6 +13,10 @@
 // packs. Deleting the loose files a pack took is the caller's step, after every pack is written:
 // two maps may share a sound, and each pack carries its own copy.
 //
+// A 46 MAP'S MATERIALS are followed too: each name its surfaces and fog volumes give, to the
+// script that defines it (packed when loose, like any file) and the pictures that definition
+// draws, or, with none, the plain picture of that name.
+//
 // ge:summary A map pack's files gathered off the search path: packed, installed or missing
 // ge:keywords map-pack map-pak plan_map_pack loose_maps repack map_needs installed missing loose
 // ge:keywords secli-map-pack dependencies
@@ -58,6 +62,14 @@ struct MapPackPlan {
 // hold no such map, it does not read, or it is installed content (in an archive the game mounted).
 bool plan_map_pack(const SearchPath& files, const Profile& content, std::string_view map,
                    MapPackPlan& out, std::string& error);
+
+// Writes the plan's pack beside where its map belongs in `plan.folder`. A game whose every pack is
+// a zip (Quake III Arena's `.pk3`) gets a zip of stored entries, the map first and the rest by
+// name, so its players' games can mount it as a pack of their own; any other game's is written as
+// the engine writes one (a pack archive while every path fits). A pack of the other kind beside
+// it (`.pak`) is removed, so a map has one. False with the reason and the next step.
+bool write_planned_map_pack(const MapPackPlan& plan, const Profile& content,
+                            ge::vfs::MapPackWritten* out, std::string& error);
 
 // The maps the game folders hold as loose files (no archive's, no map pack's), by name.
 std::vector<std::string> loose_maps(const SearchPath& files, const Profile& content);

@@ -141,6 +141,34 @@ void q3_packs_want_read(std::vector<Q3Pack>& packs, const ge::vfs::SearchPath& f
   }
 }
 
+std::string q3_map_pack_alias(std::string_view folder, std::string_view map) {
+  std::string out = std::string(folder) + "/maps-" + std::string(map);
+  for (char& c : out) c = char(std::tolower(uint8_t(c)));
+  return out;
+}
+
+std::string_view q3_map_pack_of_alias(std::string_view name) {
+  std::string_view file = file_of(name);
+  if (file.size() > 4 && ge::vfs::same_name(file.substr(file.size() - 4), ".pk3"))
+    file.remove_suffix(4);
+  if (file.size() <= 5 || !ge::vfs::same_name(file.substr(0, 5), "maps-")) return {};
+  return file.substr(5);
+}
+
+bool q3_pack_of_zip(std::string name, std::span<const uint8_t> bytes, Q3Pack& out) {
+  ge::vfs::Zip zip;
+  std::string why;
+  if (bytes.empty() || !ge::vfs::read_zip(bytes, &zip, &why)) return false;
+  out = Q3Pack{};
+  out.name = std::move(name);
+  for (const ge::vfs::ZipEntry& entry : zip.entries)
+    if (entry.size != 0) out.sums.push_back(entry.crc);
+  out.id = q3_pack_id(out.sums);
+  out.client_game = ge::vfs::zip_find(zip, "vm/cgame.qvm") != nullptr;
+  out.menus = ge::vfs::zip_find(zip, "vm/ui.qvm") != nullptr;
+  return true;
+}
+
 bool q3_packs_checkable(std::span<const Q3Pack> packs) {
   bool game = false, menus = false;
   for (const Q3Pack& p : packs) game = game || p.client_game, menus = menus || p.menus;
@@ -172,6 +200,7 @@ void q3_packs_tell(const Q3PackList& list, std::string& info) {
   pair(info, "sv_pakNames", names);
   pair(info, "sv_referencedPaks", wanted_ids);
   pair(info, "sv_referencedPakNames", wanted_names);
+  if (!list.map_pack.empty()) pair(info, "sv_mapPack", list.map_pack);
 }
 
 std::vector<std::string> q3_packs_missing(std::string_view system_info,

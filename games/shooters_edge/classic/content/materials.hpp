@@ -6,6 +6,12 @@
 // script gives (a `.tga` also as the `.jpg` of the same name), and a video plays when its file
 // is there and starts as a video does (`video/<name>` for a bare name).
 //
+// A MAP'S PACK (engine/vfs/map_pack.hpp) brings its own materials: while one is open (its map
+// read), the scripts it holds that the listing lacks are read after every listed one, so a name
+// the game defines keeps the game's definition, and its pictures count as there. Named `map`, the
+// pack's scripts join only when the open pack is that map's (a pack left open by the map before
+// gives nothing to the next).
+//
 //   const content::MaterialSet set = content::open_materials(files);
 //   const brush::Material* wall = set.book.find("textures/base_wall/concrete");
 //
@@ -14,12 +20,13 @@
 //
 // ge:summary A game's material scripts read from its files into one book, in the game's order
 // ge:keywords open_materials material_files materials shader-scripts scripts material-book
-// ge:keywords has_picture has_video listing-order content-layer q3
+// ge:keywords has_picture has_video listing-order content-layer q3 map-pack pack-scripts
 // ge:skill classic brush
 // ge:test tests/classic_content_materials_test.cpp
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "brush/material.hpp"
@@ -36,7 +43,9 @@ struct MaterialSet {
   std::vector<std::string> scripts;  // the scripts read, by path, in the order they were listed
 };
 
-// Every script the files hold, read. A game with no script gives an empty book.
-MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options = {});
+// Every script the files hold, read, then the open map pack's (above; `map` "q3ctfx" or
+// "maps/q3ctfx.bsp", "" any open pack's). A game with no script gives an empty book.
+MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options = {},
+                           std::string_view map = {});
 
 }  // namespace ge::classic::content

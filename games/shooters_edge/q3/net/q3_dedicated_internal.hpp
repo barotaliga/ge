@@ -123,7 +123,11 @@ struct Game {
   std::string reserved_password;  // sv_privatepassword
   std::string keywords;           // sv_keywords
   std::string mod;                // the mod folder ("" the base game alone)
-  int64_t clock_us = 0;           // an offline game's
+  // The map packs levels were played out of, by the alias clients fetch them under
+  // (q3_packs.hpp `q3_map_pack_alias`, ".pk3" on): kept while the server runs, since a pack going
+  // down to a client is sent from these bytes; replaced only when the pack itself changed.
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> map_packs;
+  int64_t clock_us = 0;  // an offline game's
   uint64_t maps_served = 0;
   // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
   // const, so it is reached by pointers (`serve_ptr` is `&serve`).
