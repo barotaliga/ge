@@ -9,6 +9,7 @@
 #include <chrono>
 #include <utility>
 
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 
 namespace shooters_edge::client {
@@ -27,19 +28,35 @@ TvLiveTake tv_live_take(TvLive& live, const ge::tv::Watch& watch, Timedemo& t, s
     return TvLiveTake::failed;
   }
   if (!watch.have_header) return TvLiveTake::waiting;
+  if (!live.probed) {  // a match of every player: the module that knows it reads one eye
+    live.probed = true;
+    for (const ClientModule* m : client_modules())
+      if (m->live_eye != nullptr) {
+        live.eye = m->live_eye(watch.stream);
+        if (live.eye != nullptr) break;
+      }
+  }
+  // The viewer asked for another player's eye: from the blocks still to come.
+  if (live.eye != nullptr && live.open && t.demo.track >= 0 &&
+      t.demo.track != live.eye->following())
+    live.eye->follow(t.demo.track);
   std::vector<uint8_t>& into = live.open ? t.demo.bytes : live.opening;
   std::string cut;
-  if (!unpack_more(live.unpacker, watch.stream, into, cut)) {
+  const bool read = live.eye != nullptr ? live.eye->more(watch.stream, into, cut)
+                                        : unpack_more(live.unpacker, watch.stream, into, cut);
+  if (!read) {
     line = "This broadcast cannot be shown here.";
     error = cut;
     return TvLiveTake::failed;
   }
   if (live.open) return TvLiveTake::playing;
-  if (live.unpacker.blocks < kLiveLead || live.opening.empty()) return TvLiveTake::waiting;
+  const int64_t blocks = live.eye != nullptr ? live.eye->blocks() : live.unpacker.blocks;
+  if (blocks < kLiveLead || live.opening.empty()) return TvLiveTake::waiting;
   if (!open_demo(std::move(live.opening), t.demo, error)) {
     line = "This broadcast cannot be shown here.";
     return TvLiveTake::failed;
   }
+  t.demo.growing = true;
   t.start = t.demo;
   t.active = true;
   live.open = true;

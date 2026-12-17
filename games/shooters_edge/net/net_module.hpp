@@ -81,6 +81,9 @@ struct TvOpen {
   // A second face for the game's single-player clients, the recording played as a netgame
   // (port 0: none), for a game whose TV has one.
   ge::net::Address netgame_bind{};
+  // The match also broadcast on the engine's TV wire for our own game windows (`se -tv`), on this
+  // address (port 0: none), for a game whose TV's face speaks only the game's own protocol.
+  ge::net::Address wire_bind{};
 };
 
 // A module's open TV node, behind its calls: a step (new log lines appended to `log`), its status

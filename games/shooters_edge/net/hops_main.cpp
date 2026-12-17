@@ -47,7 +47,7 @@
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
 //   setv +set fs_basegame q3 --port=27961 --server=<host:tv port> | --watch=<host:port> |
 //        --demo=<file.ged or file.dm_68> [--delay=15] [--password=<pw>] [--name=tv]
-//        (q3_tv_relay.hpp)
+//        [--wire=<udp port>: our windows too, q3_tv_wire.hpp]   (q3_tv_relay.hpp)
 //        a recording played round and round instead   (q2_tv_demo.hpp)
 //
 // voice: agent (a command-line tool's main: its errors are for whoever runs it;
@@ -180,7 +180,9 @@ void usage() {
         "      or --watch=<host:port> [--server-password=<pw>]: any server of the game,\n"
         "      watched as a spectator riding with a player\n"
         "      or --demo=<file.ged or file.dm_68>: a recording, a server's or a player's\n"
-        "      own, played round and round\n");
+        "      own, played round and round\n"
+        "      [--wire=<udp port>]: the same match on our TV wire too, for our own game\n"
+        "      windows (se -tv <host:port>), each watching the player it picks\n");
   std::printf(
       "Every one: [--bind=<ip>] (default every interface; the proxy's pair: 127.0.0.1)\n"
       "  [--copies=3] [--name=<name>] [--seconds=<n>, 0 until stopped] [--status=10]\n");
@@ -228,6 +230,7 @@ struct Options {
   const sn::NetModule* module = nullptr;  // tv: a game module's own (fs_basegame <id>)
   int port = 0, copies = 3, webtransport = 0, websocket = 0, web = 0;
   int netgame_port = 26000;  // tv --demo: the netgame face for single-player clients (0: none)
+  int wire_port = 0;         // tv: the match on our TV wire for our own windows (0: none)
   double link_loss = 0, delay = 15, seconds = 0, status = 10;
   bool autotrack = true;  // a multiview recording's followed view rides the hottest player
   bool open = false;
@@ -463,6 +466,8 @@ int run(int argc, char** argv) {
       o.demo = v;
     } else if (flag(a, "netgame-port", v)) {
       o.netgame_port = std::atoi(v.c_str());
+    } else if (flag(a, "wire", v)) {
+      o.wire_port = std::atoi(v.c_str());
     } else if (flag(a, "autotrack", v)) {
       o.autotrack = v != "0";
     } else if (flag(a, "name", v)) {
@@ -652,6 +657,7 @@ int run(int argc, char** argv) {
     to.web_port = o.web;
     to.autotrack = o.autotrack;
     if (o.netgame_port > 0) to.netgame_bind = at(o.bind, o.netgame_port);
+    if (o.wire_port > 0) to.wire_bind = at(o.bind, o.wire_port);
     if (!o.demo.empty()) {
       std::ifstream in(o.demo, std::ios::binary);
       to.demo_bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());

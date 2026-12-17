@@ -2,7 +2,8 @@
 // (`sesv +set fs_basegame q3`, q3_dedicated.hpp), the window joined to its servers
 // (q3_remote.hpp), and its TV node, which `setv +set fs_basegame q3` opens: one of our servers'
 // broadcast, or a recording one made played round and round, shown to the game's own clients on
-// port 27961 unless told another (q3_tv_relay.hpp).
+// port 27961 unless told another (q3_tv_relay.hpp), and with `--wire=<port>` to our own windows on
+// the engine's TV wire (q3_tv_wire.hpp).
 //
 // ge:summary Quake III Arena's network module row: its server game, the window's join, its TV
 // ge:keywords q3 net-module module-row q3_net_module dedicated-server fs_basegame q3-tv setv
@@ -37,7 +38,7 @@ constexpr int kTvPort = 27961;
 // ITS TV NODE (q3_tv_relay.hpp): one of our servers' broadcast, or a recording one made, shown to
 // the game's own clients.
 struct Q3TvNode {
-  gn::Transport up, face;
+  gn::Transport up, face, wire;  // wire: our own windows' (--wire), when asked for
   Q3TvRelay relay;
   size_t logged = 0;
 };
@@ -56,8 +57,10 @@ std::string tv_status(const void* node) {
 void tv_close(void* node) {
   auto* n = static_cast<Q3TvNode*>(node);
   q3_tv_relay_close(n->relay, n->relay.now_us);
+  n->relay.wire_host.reset();
   gn::close_transport(n->up);
   gn::close_transport(n->face);
+  gn::close_transport(n->wire);
   delete n;
 }
 
@@ -116,6 +119,18 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
            (o.has_watch ? ", a spectator on " + gn::to_string(o.watch)
                         : ", watching " + gn::to_string(o.server)) +
            ", " + std::to_string(int(o.delay_s)) + " s behind";
+  }
+  if (o.wire_bind.port != 0) {  // our own windows on the engine's TV wire too
+    if (!gn::open_udp_transport(n->wire, o.wire_bind, &error)) {
+      gn::close_transport(n->face);
+      gn::close_transport(n->up);
+      error = "the socket for our own windows did not open on " + gn::to_string(o.wire_bind) +
+              ": " + error;
+      next = "pick a free --wire port";
+      return false;
+    }
+    q3_tv_relay_serve_wire(n->relay, n->wire, 32);
+    said += "; our own windows on " + gn::to_string(o.wire_bind) + " (se -tv)";
   }
   out.node = n.release();
   out.update = &tv_update;
@@ -191,7 +206,10 @@ int replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>
   return -1;
 }
 const struct EyeHandedOver {
-  EyeHandedOver() { client::q3_set_replay_eye(&replay_eye); }
+  EyeHandedOver() {
+    client::q3_set_replay_eye(&replay_eye);
+    client::q3_set_live_eye(&q3_live_eye);
+  }
 } kEyeHandedOver;
 
 // EVERY PLAYER'S RECORDING OUT OF A REPLAY FILE, A LEVEL AT A TIME (q3_demo_convert.hpp).

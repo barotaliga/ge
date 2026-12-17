@@ -24,17 +24,23 @@
 // ge:summary Quake III Arena's client recording to and from the server's replay file
 // ge:keywords q3 demo-convert dm_68 ged replay-file single-view multi-view pov q3_demo_to_replay
 // ge:keywords q3_replay_to_demo conversion round-trip q3_replay_export every-player level-cut
+// ge:keywords q3_live_eye live-eye growing-stream tv-live
 // ge:skill net replay
 // ge:test tests/shooters_edge_q3_demo_convert_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "shooters_edge/q3/net/q3_tv.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
+
+namespace shooters_edge::client {
+struct LiveEye;
+}  // namespace shooters_edge::client
 
 namespace shooters_edge::net {
 
@@ -85,5 +91,15 @@ bool q3_replay_export(std::span<const uint8_t> replay, int player, std::vector<Q
 
 // The players a replay file holds at any time (their slots, rising): whose eye can be taken.
 bool q3_replay_players(std::span<const uint8_t> replay, std::vector<int>& out, std::string& error);
+
+// ONE EYE OF A BROADCAST AS IT COMES (the window watching a server's or a TV node's match live,
+// client/tv_live.hpp): the growing replay file read block by block, each frame written as the
+// followed player's next message, as `q3_replay_to_demo` writes the whole file. A stream joined
+// late starts at its first keyframe. The eye changes at the next frame written, without a new
+// game state: the recording's own player stays the one the game state names, and the eye is
+// ridden as a spectator rides a player. A match that goes back in time (a TV node playing its
+// recording round again) is a new level. Null for a stream that is not a Quake III Arena match of
+// one of our servers.
+std::unique_ptr<client::LiveEye> q3_live_eye(std::span<const uint8_t> stream);
 
 }  // namespace shooters_edge::net

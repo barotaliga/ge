@@ -25,6 +25,11 @@
 // whose one player is the recorder (q3_demo_convert.hpp), so every viewer rides with them and
 // sees what they were sent.
 //
+// OUR OWN WINDOWS: with `config.wire` every step the face is shown is written again as a
+// broadcast on the engine's TV wire (q3_tv_wire.hpp, `wire`), already behind by the delay, which
+// the caller's node hands to game windows (`se -tv`) and the window plays through one player's
+// eye of its choosing (client/tv_live.hpp).
+//
 // EACH STEP is played when its time in the stream, anchored at the first one seen, has come on
 // the relay's clock plus the delay, so a file read at once and a stream that comes in second-long
 // blocks both run at the match's own pace. The face is shown the match only when a step moved
@@ -33,7 +38,7 @@
 // ge:summary Our TV for Quake III Arena: a server's broadcast or a recording, delayed, to the face
 // ge:keywords q3 tv relay delay recording round-and-round tv-client stream blocks steps face
 // ge:keywords q3_tv_relay_open q3_tv_relay_play q3_tv_relay_watch q3_tv_relay_update redial setv
-// ge:keywords spectator follow stock-server single-view eye
+// ge:keywords spectator follow stock-server single-view eye wire own-windows
 // ge:skill net replay
 // ge:test tests/shooters_edge_q3_tv_relay_test.cpp
 #pragma once
@@ -51,6 +56,7 @@
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_tv_face.hpp"
+#include "shooters_edge/q3/net/q3_tv_wire.hpp"
 #include "tv/net_link.hpp"
 
 namespace shooters_edge::net {
@@ -65,6 +71,9 @@ struct Q3TvRelayConfig {
   // The game's masters the face is listed with: a heartbeat to each when the face opens, when
   // its viewers go between none, some and full, on the game's own interval, and at the close.
   std::vector<ge::net::Address> masters;
+  // What the face shows also written as a broadcast on the engine's TV wire (`Q3TvRelay::wire`,
+  // q3_tv_wire.hpp), for our own game windows; set by `q3_tv_relay_serve_wire`.
+  bool wire = false;
 };
 
 struct Q3TvRelay {
@@ -100,6 +109,9 @@ struct Q3TvRelay {
   Q3TvState state;  // the match as the viewers see it
   bool started = false;
   Q3TvFace face;
+  Q3TvWire wire;  // with `config.wire`: the match as the face shows it, on the engine's wire
+  std::unique_ptr<ge::tv::TvHost> wire_host;  // the node our windows join (`serve_wire`)
+  std::string wire_error;                     // why that node stopped taking the broadcast
   Q3Beats beats;
 
   int64_t now_us = 0;  // this frame's clock
@@ -123,6 +135,9 @@ void q3_tv_relay_watch(Q3TvRelay& relay, ge::net::Transport& up_port, ge::net::T
 bool q3_tv_relay_play(Q3TvRelay& relay, ge::net::Transport& face_port,
                       std::span<const uint8_t> recording, const Q3TvRelayConfig& config,
                       std::string& error);
+// Our own game windows served too, on `port` (the engine's TV wire, `se -tv`): every step the
+// face is shown, broadcast again (q3_tv_wire.hpp). After the open, play or watch.
+void q3_tv_relay_serve_wire(Q3TvRelay& relay, ge::net::Transport& port, int max_viewers);
 // One frame: the source, the steps due, the viewers.
 void q3_tv_relay_update(Q3TvRelay& relay, int64_t now_us);
 // The masters told the face is going (one last heartbeat; they ask and get no answer).

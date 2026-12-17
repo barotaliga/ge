@@ -628,6 +628,9 @@ struct Demo {
   uint32_t single_flags = 0;          // a single-player demo of protocol 999: its encoding flags
   int player_model = 0;  // the client format's `progs/player.mdl` index: a playerinfo's default
   bool ended = false;
+  // A live broadcast's (tv_live.hpp): its bytes still come, so a reader that runs out has not
+  // ended; only the recording's own end mark ends it.
+  bool growing = false;
   // The stream is a live connection's that agreed the game's own set (the ge set): its ids 120
   // and 121 are read as named effects, 122 as the aim help's bend. Off (every file), they are ids
   // this reader does not know.

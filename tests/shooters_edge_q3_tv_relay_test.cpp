@@ -1,10 +1,12 @@
 // Our TV for Quake III Arena (q3/net/q3_tv_relay.hpp): a dedicated server's own TV port relayed
 // with a further delay to a client of the game's own protocol, which sees the first player
 // exactly where the live server had him at that time of the match, that far behind; and a
-// finished recording played round and round to such a client.
+// finished recording played round and round to such a client; and our own game window on the
+// node's engine wire, reading the match as one player's eye and changing it.
 //
 // ge:summary Tests of our TV for Quake III Arena: a server's broadcast and a recording relayed
-// ge:keywords q3 tv relay delay stock-viewer server-tv recording round-and-round test
+// ge:keywords q3 tv relay delay stock-viewer server-tv recording round-and-round test wire
+// ge:keywords live-eye se-tv own-window demo_track
 // ge:skill net replay
 #include <filesystem>
 #include <fstream>
@@ -18,7 +20,11 @@
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "server/spectators.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
@@ -27,6 +33,7 @@
 #include "shooters_edge/q3/net/q3_tv_relay.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "temp_dir.hpp"
+#include "tv/net_link.hpp"
 
 using namespace shooters_edge::net;
 
@@ -371,6 +378,76 @@ TEST(a_server_of_the_game_is_watched_as_a_spectator_and_shown_behind_the_delay) 
   m.run(0.5, [](int64_t) {});
   CHECK_MSG(seated() == with_relay - 1,
             std::to_string(with_relay) + " then " + std::to_string(seated()));
+}
+
+// Our own game window on the node's engine wire (q3_tv_wire.hpp, client/tv_live.hpp): the match
+// read as the first player's eye as the blocks come, held to where the server had him, behind
+// both delays; then `demo_track 1` and the next blocks are the second player's.
+TEST(our_own_window_watches_the_node_on_our_wire_and_changes_the_eye_it_rides) {
+  namespace cl = shooters_edge::client;
+  Match m("ge_q3_tv_relay_wire");
+  if (m.server.state == nullptr) return;
+  gn::Transport up, face, wire, window;
+  gn::open_sim_transport(up, m.net, gn::sim_address(5, 27971));
+  gn::open_sim_transport(face, m.net, gn::sim_address(5, 27961));
+  gn::open_sim_transport(wire, m.net, gn::sim_address(5, 27962));
+  gn::open_sim_transport(window, m.net, gn::sim_address(9, 27900));
+  Q3TvRelayConfig rc;
+  rc.delay_s = 1;
+  Q3TvRelay relay;
+  q3_tv_relay_open(relay, up, face, m.tv_port.local, rc, m.server.now_us);
+  q3_tv_relay_serve_wire(relay, wire, 4);
+  ge::tv::TvClient client;
+  ge::tv::tv_client_init(client, window, wire.local, "window", false, 5, m.server.now_us);
+  cl::TvLive live;
+  cl::Timedemo t;
+  int frames = 0, checked = 0, wrong = 0, of_first = 0, of_second = 0;
+  int32_t least_behind = 1 << 30;
+  std::string failed;
+  const auto watch = [&](int64_t now_us) {
+    q3_tv_relay_update(relay, now_us);
+    ge::tv::tv_client_update(client, now_us);
+    std::string line, error;
+    if (cl::tv_live_take(live, client.watch, t, line, error) == cl::TvLiveTake::failed)
+      failed = line + " " + error;
+    if (!live.open) return;
+    while (cl::next_frame(t.demo, error) == cl::DemoRead::frame) {
+      const Q3ServerStream* stream = cl::q3_demo_stream(t.demo);
+      if (stream == nullptr) break;
+      const Q3Snapshot& s = stream->newest;
+      frames++;
+      (s.player.client == 0 ? of_first : of_second)++;
+      const auto& where = s.player.client == 0 ? m.where : m.where_second;
+      const auto at = where.find(s.server_time);
+      if (at == where.end()) continue;
+      checked++;
+      wrong += at->second != s.player.origin[2] ? 1 : 0;
+      if (const auto told = m.when.find(s.server_time); told != m.when.end())
+        least_behind = std::min(least_behind, int32_t((now_us - told->second) / 1000));
+    }
+  };
+  m.run(12, watch);
+  CHECK_MSG(failed.empty(), failed);
+  CHECK(live.eye != nullptr && live.open && t.demo.growing && !t.demo.ended);
+  CHECK_MSG(relay.wire.keyframes >= 2 && relay.wire.blocks > 5,
+            std::to_string(relay.wire.keyframes) + " keyframes, " +
+                std::to_string(relay.wire.blocks) + " blocks");
+  CHECK_MSG(frames > 100 && of_second == 0,
+            std::to_string(frames) + " frames, " + std::to_string(of_second) + " of the second");
+  CHECK_MSG(checked > 80 && wrong == 0,
+            std::to_string(wrong) + " of " + std::to_string(checked) + " wrong");
+  // The server holds its TV back two seconds and the node one more.
+  CHECK_MSG(least_behind >= 3000, std::to_string(least_behind));
+  CHECK_MSG(q3_tv_relay_status(relay).find("1 windows") != std::string::npos,
+            q3_tv_relay_status(relay));
+  // The viewer asks for the second player's eye: the blocks still to come are his.
+  t.demo.track = 1;
+  const int second_before = of_second, wrong_before = wrong;
+  m.run(5, watch);
+  CHECK_MSG(failed.empty(), failed);
+  CHECK(live.eye->following() == 1 && t.demo.state.player == 1);
+  CHECK_MSG(of_second - second_before > 40, std::to_string(of_second - second_before));
+  CHECK_MSG(wrong == wrong_before, std::to_string(wrong - wrong_before) + " wrong");
 }
 
 // The game's row of the module table, which `setv +set fs_basegame q3` asks.
