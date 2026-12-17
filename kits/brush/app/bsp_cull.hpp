@@ -20,6 +20,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "brush/app/draw_data.hpp"
@@ -35,9 +36,13 @@ struct GpuChunk {
   uint32_t first;
   float hi[3];
   uint32_t count;
-  uint32_t info[4];  // the kind, then 1 when `plane` is the face's one side (else 0)
+  // The kind, then how it can face away: 1 when `plane` is the face's one side, 2 when `plane` is
+  // a curved piece's normal cone (its axis, then the cone's cutoff: render/meshlets.hpp), 0 never.
+  uint32_t info[4];
   // A flat world face's plane (normal, then minus its distance): the face is turned away from an
-  // eye behind it, and so drawn by no view from there (its back is never drawn).
+  // eye behind it, and so drawn by no view from there (its back is never drawn). A curved piece's
+  // cone: every triangle in it faces away from an eye that the cone's test, made round the box's
+  // sphere, puts behind them all.
   float plane[4];
 };
 
@@ -78,14 +83,19 @@ struct CullStats {
   uint32_t frustum = 0;          // outside the frustum
   uint32_t occluded = 0;         // hidden by the last frame's pyramid (tested again late)
   uint32_t hidden = 0;           // hidden by this frame's pyramid too
-  uint32_t away = 0;             // turned away from the eye (a flat world face seen from behind)
+  uint32_t away = 0;             // turned away from the eye (a flat face seen from behind, a
+                                 // curved piece whose cone faces away)
   uint32_t early = 0, late = 0;  // drawn by each phase
 };
 
-// The chunks for `scene` over the renderer's kind-sorted `src` (made with Storage use): `chunk_of`
-// (first, count, kind, surface) in the source's order. The pipelines go to the manifest.
+// The chunks for `scene` over the renderer's kind-sorted `src` (made with Storage use; `sorted`
+// its indices on the CPU): `chunk_of` (first, count, kind, surface) in the source's order. A
+// surface may be cut into several chunks (a curved patch into meshlets); `cones` holds each
+// chunk's normal cone (axis, cutoff; a cutoff of 1 or more, or an empty span: none). The pipelines
+// go to the manifest.
 void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& cull,
                      const Scene& scene, const std::vector<std::array<uint32_t, 4>>& chunk_of,
+                     std::span<const uint32_t> sorted, std::span<const std::array<float, 4>> cones,
                      const wgpu::Buffer& src, const wgpu::BindGroupLayout& frame);
 // The pyramid at the targets' size, and the group that reads it (again when they change).
 void create_bsp_cull_targets(gpu::Device& device, BspCull& cull,

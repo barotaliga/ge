@@ -51,7 +51,7 @@ enum class Target : uint8_t {
   none,    // an action or a heading: nothing stored
   client,  // a client cvar, set at once (`<cvar> <value>`)
   server,  // a listen server cvar, set by START (`sv <cvar> <value>`)
-  // A hosting setting of the window's (`sv_bots`, `sv_lobby`, `sv_hostname`, `sv_password`): set
+  // A hosting setting of the window's (`cl_bots`, `sv_lobby`, `sv_hostname`, `sv_password`): set
   // by START on the window (`<cvar> <value>`) before the map loads, or handed to the dedicated
   // server program under the same name. A text one (`field`) is typed in the console.
   host,
@@ -232,7 +232,7 @@ struct Host {
   const MenuTable* table = nullptr;  // the game's menu (null: classic_menu())
   bool in_level = false;             // a level is being played (ESCAPE opens `in_level`)
   // `sebot` is installed beside the game (client/bot_children.hpp): without it the rows that ask
-  // for the shared bots (`sv_bots`) are dimmed.
+  // for the shared bots (`cl_bots`) are dimmed.
   bool sebot = true;
   bool game_open = true;  // a classic game's folder is open (false: `needs_game` dims)
   // In a level, a screen of the rules is up (Quake II's help computer, scoreboard or inventory):

@@ -1,10 +1,10 @@
-// Quake II's dedicated server seats `sv_bots` (bots/bot_seats.hpp, the bots every classic game's
-// server and lobby share): the bots take their slots with no connection, a client joining gets
-// another, the status lists them as bots, they fight, and the match's end names them in its
+// Quake II's dedicated server fills its bot seats (bots/bot_seats.hpp, the bots every classic
+// game's server and lobby share): the bots take their slots with no connection, a client joining
+// gets another, the status lists them as bots, they fight, and the match's end names them in its
 // stats.
 //
 // ge:summary Tests Quake II's server's bots: seated, listed, fighting, named in the end stats
-// ge:keywords q2 sv_bots bot-seats dedicated-bots q2-bots-server
+// ge:keywords q2 bot-seats dedicated-bots q2-bots-server
 // ge:skill bots shooter net
 #include <algorithm>
 #include <filesystem>

@@ -93,7 +93,7 @@ void mate_words(Game& g, bool add, const std::string& named) {
               ") joins the game\n");
 }
 
-// `addbot [words]` and `removebot`: in deathmatch the bots `sv_bots` seats, else companions.
+// `addbot [words]` and `removebot`: in deathmatch the server's bot seats, else companions.
 bool host_words(void* g, const std::string& line) {
   Game& game = of(g);
   const size_t sp = line.find(' ');
@@ -164,7 +164,7 @@ void host_bind(Game& g) {
   cl::ListenHost& h = *g.host;
   h.game = &g;
   h.rules = &g.rules;
-  h.room = nullptr;  // no lobby yet: the bots are seated as `sv_bots` seats them
+  h.room = nullptr;  // no lobby yet: the bots are seated as the server's bot seats hold them
   h.map = g.map;
   h.changes = g.changes;
   h.words = host_words;

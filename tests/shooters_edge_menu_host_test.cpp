@@ -3,7 +3,7 @@
 // program under the same names, the password never shown on the screen.
 //
 // ge:summary Tests NEW GAME's hosting rows: bots, lobby, name and password set by START
-// ge:keywords test menu host-page new-game sebot sv_bots sv_lobby sv_hostname sv_password
+// ge:keywords test menu host-page new-game sebot cl_bots sv_lobby sv_hostname sv_password
 // ge:keywords hostdedicated
 // ge:skill ui testing
 #include <string>
@@ -52,7 +52,7 @@ TEST(new_game_sets_the_bots_lobby_name_and_password_for_the_hosted_match) {
   int bots = 0;
   bool lobby = false;
   std::string name = "Shooter's Edge", password;
-  w.con.cvars().bind({.name = "sv_bots", .fallback = "0", .kind = ge::console::CvarKind::integer},
+  w.con.cvars().bind({.name = "cl_bots", .fallback = "0", .kind = ge::console::CvarKind::integer},
                      &bots);
   w.con.cvars().bind({.name = "sv_lobby", .fallback = "0", .kind = ge::console::CvarKind::boolean},
                      &lobby);
@@ -68,7 +68,7 @@ TEST(new_game_sets_the_bots_lobby_name_and_password_for_the_hosted_match) {
   w.con.execute("sv_hostname \"Friday night\"");
   w.con.execute("sv_password moon");
   sm::refresh(m, host);
-  CHECK(!item(m, "host", "sv_bots")->disabled && !item(m, "host", "sv_lobby")->disabled);
+  CHECK(!item(m, "host", "cl_bots")->disabled && !item(m, "host", "sv_lobby")->disabled);
   CHECK_MSG(item(m, "host", "sv_hostname")->text == "HOST NAME  Frida..",
             item(m, "host", "sv_hostname")->text);
   CHECK_MSG(item(m, "host", "sv_password")->text == "PASSWORD  SET",
@@ -79,7 +79,7 @@ TEST(new_game_sets_the_bots_lobby_name_and_password_for_the_hosted_match) {
   right.right = true;
   CHECK(m.focus("map"));
   for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
-  CHECK(m.focus("sv_bots"));
+  CHECK(m.focus("cl_bots"));
   for (int i = 0; i < 3; i++)
     for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
   CHECK(m.focus("sv_lobby"));
@@ -97,7 +97,7 @@ TEST(new_game_sets_the_bots_lobby_name_and_password_for_the_hosted_match) {
   for (const MenuEvent& e : press(m, "start")) sm::apply_event(e, m, host);
   CHECK(!w.ran.empty());
   const std::string line = w.ran.empty() ? std::string() : w.ran.back();
-  for (const char* want : {"hostdedicated dm6", " sv_bots \"3\"", " sv_lobby \"1\"",
+  for (const char* want : {"hostdedicated dm6", " cl_bots \"3\"", " sv_lobby \"1\"",
                            " sv_hostname \"Friday night\"", " sv_password \"moon\""})
     CHECK_MSG(line.find(want) != std::string::npos, line + " lacks" + want);
 }
@@ -108,7 +108,7 @@ TEST(the_bots_row_is_dimmed_without_sebot) {
   World w;
   int bots = 0;
   bool lobby = false;
-  w.con.cvars().bind({.name = "sv_bots", .fallback = "0", .kind = ge::console::CvarKind::integer},
+  w.con.cvars().bind({.name = "cl_bots", .fallback = "0", .kind = ge::console::CvarKind::integer},
                      &bots);
   w.con.cvars().bind({.name = "sv_lobby", .fallback = "0", .kind = ge::console::CvarKind::boolean},
                      &lobby);
@@ -119,9 +119,9 @@ TEST(the_bots_row_is_dimmed_without_sebot) {
   sm::Host host{.console = &w.con, .server = &server, .maps = {"dm6"}};
   host.sebot = false;
   sm::refresh(m, host);
-  CHECK(item(m, "host", "sv_bots")->disabled);
+  CHECK(item(m, "host", "cl_bots")->disabled);
   CHECK(!item(m, "host", "sv_lobby")->disabled);
   host.sebot = true;
   sm::refresh(m, host);
-  CHECK(!item(m, "host", "sv_bots")->disabled);
+  CHECK(!item(m, "host", "cl_bots")->disabled);
 }

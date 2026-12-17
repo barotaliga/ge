@@ -91,7 +91,7 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   // The fallbacks copied first: binding writes each into the field it is read from.
   const std::string port = std::to_string(c.port), clients = std::to_string(c.maxclients);
   const std::string ip6 = c.ip6, ipv6 = std::to_string(c.ipv6);
-  const std::string bots = std::to_string(c.bots), seed = std::to_string(c.seed);
+  const std::string seed = std::to_string(c.seed);
   const std::string lobby = std::to_string(c.lobby);
   const std::string name = c.hostname, about = c.description, ip = c.ip, map = c.map;
   const std::string password = c.password, visibility = c.visibility;
@@ -119,8 +119,6 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   };
   constexpr double kAny = std::numeric_limits<double>::infinity();
   const std::string slots_values = "1.." + std::to_string(most) + ": that many players";
-  const std::string bots_values =
-      "0: no bots (the default); 1.." + std::to_string(most) + ": that many slots";
   bind("sv_hostname", name, info, "The server's name in the server browser and the lobby.",
        CvarKind::text, -kAny, kAny, "TEXT: the name shown", &c.hostname);
   bind("sv_description", about, info, "A line or two shown under the name in the browser.",
@@ -142,8 +140,6 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        CvarKind::integer, 1, static_cast<double>(most), slots_values, &c.maxclients);
   bind("sv_map", map, info, "The map the server starts on.", CvarKind::text, -kAny, kAny,
        "TEXT: the map's name", &c.map);
-  bind("sv_bots", bots, latched, "How many player slots the game's bots fill at the start.",
-       CvarKind::integer, 0, static_cast<double>(most), bots_values, &c.bots);
   bind("sv_lobby", lobby, latched_info,
        "Whether every map warms up in a lobby until everyone is ready.", CvarKind::integer, 0, 1,
        "0: the match starts at once (the default); 1: a warm-up until all say ready", &c.lobby);

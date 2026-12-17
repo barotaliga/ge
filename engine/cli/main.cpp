@@ -534,7 +534,6 @@ Outcome run(const Args& a) {
     ServerOptions so;
     so.game = flag_value(a, "game");
     so.map = flag_value(a, "map");
-    so.bots = flag_value(a, "bots");
     so.seconds = flag_value(a, "for");
     so.port = flag_value(a, "port");
     so.log = flag_value(a, "log");

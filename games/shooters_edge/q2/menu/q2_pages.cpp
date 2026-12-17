@@ -621,7 +621,7 @@ constexpr HostRow kHostRows[] = {
     {"more", ""},
     {"back", ""},
     {"skill", "skill", "hostmore"},
-    {"sv_bots", "bots", "hostmore"},
+    {"cl_bots", "bots", "hostmore"},
     {"sv_lobby", "lobby", "hostmore"},
     {"sv_password", "password", "hostmore"},
     {"sv_pure", "pure server", "hostmore"},
