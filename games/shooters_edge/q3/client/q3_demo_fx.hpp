@@ -55,8 +55,14 @@ struct Q3SharedFx {
   bool muzzles = false;     // the fire on the viewer's own gun's muzzle (r_muzzleflash_smoke)
   bool warps = false;       // a player's arrival and departure (r_warps)
   bool beams = false;       // the lightning gun's bolt as the shared live beam (r_beams)
+  bool bubbles = false;     // the bubbles shots and missiles leave under water (r_bubbles)
 };
 Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
+// The name of the bubbles a shot or a missile leaves under water, a named trail sent as its line
+// (Effect::line: `end` where it left, `at` as far as it went; `count` units between bubbles).
+inline constexpr std::string_view kQ3BubblesTrail = "q3_bubbles";
+// A shot's bubbles one every this many units under water, a missile's one every this many.
+inline constexpr int32_t kQ3ShotBubbleSpace = 32, kQ3MissileBubbleSpace = 8;
 // The name of the shared glowing melt (r_decals) that takes `weapon`'s mark on a wall in place of
 // its own ("q3_slug_mark" the rail's, "q3_bolt_mark" the plasma's, "q3_ball_mark" the BFG's); ""
 // for a weapon whose mark stays its own.

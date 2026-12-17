@@ -196,6 +196,40 @@ Effect beam_cut(const FxScene& l, FxState& s, const Effect& e) {
   return out;
 }
 
+// A trail given as its whole line (Effect::line: `end` where it left, `at` as far as it goes in
+// the open), cut at the first wall between them and then to its stretch under water: `out` that
+// stretch (from `end` to `at` still); false: none of it is under water, or the map has no brushes
+// to tell (round_cut's tracer).
+bool wet_cut(const FxScene& l, FxState& s, const Effect& e, Effect& out) {
+  if (l.map == nullptr) return false;
+  Effect walled;
+  Effect round = e;
+  round.kind = EffectKind::impact;
+  if (!round_cut(l, s, round, walled)) walled.at = e.at;  // no wall: as far as it goes
+  if (s.ragdoll_brushes == nullptr || s.ragdoll_map != &l.map->bsp.map) return false;
+  constexpr int32_t kWater = 32;  // both families' water contents
+  ge::brush::BrushTracer& b = *s.ragdoll_brushes;
+  const float from[3] = {e.end.x, e.end.y, e.end.z};
+  const float to[3] = {walled.at.x, walled.at.y, walled.at.z};
+  const float point[3] = {0, 0, 0};
+  const bool wet_from = (b.contents(from) & kWater) != 0, wet_to = (b.contents(to) & kWater) != 0;
+  out = e;
+  out.line = false;
+  out.at = walled.at;
+  if (wet_from && wet_to) return true;
+  if (wet_from) {  // out of the water: up to where it leaves it
+    const ge::brush::Trace t = b.trace(to, from, point, point, kWater);
+    out.at = {t.end[0], t.end[1], t.end[2]};
+    return true;
+  }
+  if (wet_to) {  // into it: from where it enters
+    const ge::brush::Trace t = b.trace(from, to, point, point, kWater);
+    out.end = {t.end[0], t.end[1], t.end[2]};
+    return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 // The missiles' flights kept for the next frame, then a campaign's other effects: a shot's or a
@@ -450,11 +484,14 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         break;
       }
       case EffectKind::named_trail: {  // a mod's own trail over its stretch
+        Effect wet;
+        if (e.line && !wet_cut(l, s, e, wet)) break;  // a line's under water, or nothing
+        const Effect& trail = e.line ? wet : e;
         double from[3], to[3];
-        put(engine_point(e.at), from);
-        put(engine_point(e.end), to);
+        put(engine_point(trail.at), from);
+        put(engine_point(trail.end), to);
         // The game's own trails along their lines (bubbles, force walls).
-        if (module_fx().named_trail(s, e, from, to, t, out)) break;
+        if (l.game_fx->named_trail(s, trail, from, to, t, out)) break;
         if (l.game_fx->named_beam(s, e, s.on.beams, t)) break;  // a hot strip under r_beams
         // The game's own lines held by their sources (bolts, heat beams).
         if (l.game_fx->held_line(s, e, t)) break;

@@ -116,7 +116,8 @@ void Q3EffectMeshes::muzzle(int32_t client, const std::array<float, 3>& at) {
 }
 
 void Q3EffectMeshes::bubbles(const Vec3f& from, const Vec3f& to, float spacing) {
-  if (on_.no_trails || materials_.bubble < 0) return;
+  // Under r_bubbles the shared loop's (q3_scene_fx sends each stretch).
+  if (on_.no_trails || shared_.bubbles || materials_.bubble < 0) return;
   for (const Q3Mote& b : q3_bubbles_along(from, to, spacing, chance(to, now_ms_))) {
     Kept kept;
     kept.mote = true;
