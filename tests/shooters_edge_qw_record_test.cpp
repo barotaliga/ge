@@ -63,7 +63,8 @@ struct Session {
   cn::ClientRecorder voiced, plain;  // client 0's (voice format) and client 1's (plain)
   cn::MultiviewRecorder mvd;
   int64_t now = 0;
-  bool packed = false;  // every recorder packs as it goes
+  bool packed = false;    // every recorder packs as it goes
+  bool teamplay = false;  // a team game: the server's recording keeps the team's lines
 
   bool run() {
     std::string error;
@@ -72,6 +73,7 @@ struct Session {
     so.loop.max_edicts = 1024;
     qc = sv::make_qc_server(progs, so, error);
     if (!qc) return false;
+    if (teamplay) qc->cvars.set("teamplay", "1", ge::console::Source::code);
     sv::MapSpec map;
     map.name = "arena";
     map.models = sv::arena_models();
@@ -331,4 +333,29 @@ TEST(a_recording_file_never_keeps_the_game_s_own_named_effects) {
   live.live = true;
   cn::record_packet(live, 1.0, header, payload, messages);
   CHECK(live.stripped == 0 && live.bytes.size() == file.bytes.size() + 12);
+}
+
+// A team game's multiview recording keeps every player's team line, whatever the server tells the
+// players (`sv_teaminfo` is off), with our fields: a watcher of it sees every team's rows. A game
+// without teams keeps none.
+TEST(a_team_game_s_recording_keeps_every_player_s_team_line) {
+  for (const bool teams : {false, true}) {
+    auto owned = std::make_unique<Session>();
+    Session& s = *owned;
+    s.teamplay = teams;
+    CHECK(s.run());
+    cl::Demo d;
+    std::string error;
+    CHECK_MSG(cl::open_demo(s.mvd.bytes, d, error), error);
+    while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    }
+    for (int i = 0; i < kClients; i++) {
+      const int slot = s.c[i].playernum;
+      const ge::shooter::TeamInfo& t = d.state.team.info[static_cast<size_t>(slot)];
+      const bool told = d.state.team.at[static_cast<size_t>(slot)] > 0;
+      CHECK_MSG(told == teams, "slot " + std::to_string(slot));
+      if (!teams) continue;
+      CHECK(t.slot == slot && t.geared && t.health > 0);
+    }
+  }
 }

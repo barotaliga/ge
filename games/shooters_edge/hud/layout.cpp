@@ -311,6 +311,18 @@ gh::ElementPlace place_chat_px(Hud& hud, const gh::Frame& f, double x, double y,
 
 void restore_chat(Hud& hud, const gh::ElementPlace& kept) { hud.layout[chat].place = kept; }
 
+gh::ElementPlace feed_below(Hud& hud, const gh::Frame& f, float px) {
+  gh::Element& e = hud.layout[fragfeed];
+  const gh::ElementPlace kept = e.place;
+  const std::optional<gh::Anchor> a = gh::anchor_from(e.place.anchor);
+  if (px <= 0 || !e.place.parent.empty() || !a || static_cast<int>(*a) / 3 != 0) return kept;
+  const double gap = 4.0 * f.scale, sh = std::max(f.safe.h, 1.0f);
+  e.place.y = std::max(e.place.y, (px + gap - f.safe.y) / sh);
+  return kept;
+}
+
+void restore_feed(Hud& hud, const gh::ElementPlace& kept) { hud.layout[fragfeed].place = kept; }
+
 float status_lift(const Hud& hud, int height) {
   if (hud.sbar < 1 || height <= 0) return 0;  // a see-through bar covers nothing
   const gh::Layout& L = hud.layout;

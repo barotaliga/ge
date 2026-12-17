@@ -47,6 +47,9 @@ bool caption_glyphs_from_png(const std::filesystem::path& path, ge::ui::Image* o
 // `notices` under them after a gap.
 void draw_caption(ge::ui::DrawList& dl, const ge::ui::Image& glyphs, int width, int height,
                   std::span<const CaptionLine> lines, std::span<const CaptionLine> notices = {});
+// How far down the picture (px) `draw_caption` reaches with that many lines and notices: 0 for
+// none.
+float caption_bottom(const ge::ui::Image& glyphs, int height, size_t lines, size_t notices);
 // A centre print's lines, each centred, the block a third of the way down.
 void draw_centre(ge::ui::DrawList& dl, const ge::ui::Image& glyphs, int width, int height,
                  std::string_view text);
