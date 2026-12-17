@@ -448,10 +448,10 @@ TEST(select_game_is_the_looks_own_and_its_rows_are_pressed) {
     in.pointer_y = 2 * y;
     return games.input(in);
   };
-  // The rows stand centred between the frames, top to bottom: a click on the middle of the
-  // screen's upper part picks the first game, near the floor ADD GAME.
-  CHECK(click(320, 120) == sm::GamesAction::open && games.chosen().id == "q1");
-  CHECK(click(320, 360) == sm::GamesAction::browse);
+  // The rows stand centred between the frames, top to bottom, each name a line of the red
+  // capitals: a click on the first line picks the first game, on the last ADD GAME.
+  CHECK(click(320, 175) == sm::GamesAction::open && games.chosen().id == "q1");
+  CHECK(click(320, 305) == sm::GamesAction::browse);
   CHECK(click(40, 240) == sm::GamesAction::none);
   // Twenty packs run past the frames, and the page says so.
   std::vector<sm::GameRow> many;
