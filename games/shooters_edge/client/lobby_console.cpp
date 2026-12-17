@@ -3,9 +3,9 @@
 // mission pack plays on.
 //
 // ge:summary The lobby's console commands and settings: ready, break, team, start, addbot
-// ge:keywords cl_bots lobby console add_lobby_commands lobby_keys sv_lobby sv_countdown sv_minplayers
-// ge:keywords warmup sv_port sv_maxclients listen-server hosting sv_login sv_accountmaster
-// ge:keywords sv_packrules mission-pack-rules
+// ge:keywords cl_bots lobby console add_lobby_commands lobby_keys sv_lobby sv_countdown
+// ge:keywords sv_minplayers warmup sv_port sv_maxclients listen-server hosting sv_login
+// ge:keywords sv_accountmaster sv_packrules mission-pack-rules
 // ge:skill shooter console
 // ge:test tests/shooters_edge_lobby_test.cpp
 #include "shooters_edge/client/lobby_console.hpp"
