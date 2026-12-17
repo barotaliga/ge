@@ -63,6 +63,12 @@ constexpr LookSet kLookSets[] = {
 // The software look's face numbers (bsp.wgsl's fs_ids and fs_ids_over), its set's other two.
 constexpr const char* kIdsEntry = "fs_ids";
 constexpr const char* kIdsOverEntry = "fs_ids_over";
+// The figures' own pass (bsp.wgsl's fs_figure_at, vs_figures, fs_figures), in the modern set, and
+// the label of its faces' pass (`figure_pass` set).
+constexpr const char* kFigureAtEntry = "fs_figure_at";
+constexpr const char* kFiguresVertex = "vs_figures";
+constexpr const char* kFiguresEntry = "fs_figures";
+constexpr const char* kFigureDrawLabel = "bsp.draw.figures";
 
 }  // namespace detail::bsp_draw
 
@@ -160,6 +166,11 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kIdsEntry);
       reach(kIdsOverEntry);
     }
+    if (set.bit == kLooksModern) {
+      reach(kFigureAtEntry);
+      reach(kFiguresVertex);
+      reach(kFiguresEntry);
+    }
     const wgpu::ShaderModule module =
         gpu::create_shader(device, text, gpu::ShaderCut{features, entries}, set.module);
     wgpu::RenderPipelineDescriptor desc{};
@@ -182,11 +193,20 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       stage.entryPoint = fragment;
       stage.targetCount = targets.size();
       stage.targets = targets.data();
+      // The faces' pass after the figures' own: bsp.wgsl's `figure_pass` set.
+      wgpu::ConstantEntry figure_pass{};
+      figure_pass.key = "figure_pass";
+      figure_pass.value = 1.0;
+      if (std::string_view(plain) == kFigureDrawLabel) {
+        stage.constantCount = 1;
+        stage.constants = &figure_pass;
+      }
       wgpu::RenderPipelineDescriptor one = desc;
       one.label = label;
       one.vertex.entryPoint = vertex;
-      one.depthStencil = &pass_depth;
+      one.depthStencil = pass_depth.format == wgpu::TextureFormat::Undefined ? nullptr : &pass_depth;
       one.fragment = &stage;
+      if (std::string_view(vertex) == kFiguresVertex) one.vertex.bufferCount = 0;
       return pipelines.add_render(device, one);
     };
     // The look's pass, and its see-through pass (`over`: blended over the world by the faces'
@@ -211,6 +231,25 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       }
       (e.over ? d.p_liquid : d.p_draw)[size_t(e.look)] =
           pipeline(e.label, e.vertex, e.fragment, colours, pass_depth);
+    }
+    if (set.bit == kLooksModern) {
+      // The figures' own pass (BspDraw::figure_at): the faces' depth and points, the light the
+      // figures hide at each (one triangle over the screen, no depth), the faces tested equal.
+      wgpu::ColorTargetState at_target{};
+      at_target.format = kFigureAtFormat;
+      d.p_figure_at = pipeline("bsp.figures.at", "vs_modern", kFigureAtEntry, {&at_target, 1}, depth);
+      wgpu::ColorTargetState hidden_target{};
+      hidden_target.format = kFigureHiddenFormat;
+      d.p_figures = pipeline("bsp.figures", kFiguresVertex, kFiguresEntry, {&hidden_target, 1},
+                             wgpu::DepthStencilState{});
+      wgpu::ColorTargetState colours[3] = {};
+      colours[0].format = r::kHdrFormat;
+      colours[1].format = r::kMotionFormat;
+      colours[2].format = wgpu::TextureFormat::R8Unorm;
+      wgpu::DepthStencilState equal = depth;
+      equal.depthWriteEnabled = wgpu::OptionalBool::False;
+      equal.depthCompare = wgpu::CompareFunction::Equal;
+      d.p_figure_draw = pipeline(kFigureDrawLabel, "vs_modern", "fs_modern", colours, equal);
     }
     if (set.bit != kLooksSoft) continue;
     // The software look's face numbers: the same faces, a number a pixel; then the see-through
@@ -475,9 +514,11 @@ namespace detail::bsp_draw {
 
 // Group 1 over the draw's inputs and its room probe (set_bsp_probe makes it again).
 void make_bsp_group(gpu::Device& device, BspDraw& d) {
-  // `bounce`: binding 13's texture; `faces`: the software look's face numbers (binding 22).
+  // `bounce`: binding 13's texture; `faces`: the software look's face numbers (binding 22);
+  // `hidden`, `at`: the figures' own pass's (23, 24).
   const auto make = [&](std::string_view label, const wgpu::TextureView& bounce,
-                        const wgpu::TextureView& faces) {
+                        const wgpu::TextureView& faces, const wgpu::TextureView& hidden,
+                        const wgpu::TextureView& at) {
     return r::make_group(device, label, d.layout,
                          {d.uniform,
                           d.atlas.CreateView(),
@@ -501,14 +542,22 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
                           d.palette_indices.CreateView(),
                           d.colormap.CreateView(),
                           d.soft_mips,
-                          faces});
+                          faces,
+                          hidden,
+                          at});
   };
   const wgpu::TextureView blank = d.face_ids_blank.CreateView();
   const wgpu::TextureView faces = d.face_ids_view ? d.face_ids_view : blank;
-  d.group = make("bsp", d.rebake_bounce.CreateView(), faces);
-  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank);
-  if (d.scene_copy_view) d.scene_group = make("bsp.scene", d.scene_copy_view, faces);
-  if (d.tele_window) d.tele_group = make("bsp.tele", d.tele_window, faces);
+  const wgpu::TextureView hidden = d.figure_hidden_view ? d.figure_hidden_view : blank;
+  d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank);
+  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank);
+  d.figure_group = {};
+  if (d.figure_at_view)
+    d.figure_group = make("bsp.figures", d.rebake_bounce.CreateView(), blank, blank,
+                          d.figure_at_view);
+  if (d.scene_copy_view)
+    d.scene_group = make("bsp.scene", d.scene_copy_view, faces, hidden, blank);
+  if (d.tele_window) d.tele_group = make("bsp.tele", d.tele_window, faces, hidden, blank);
 }
 
 }  // namespace detail::bsp_draw
