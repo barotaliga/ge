@@ -15,7 +15,8 @@
 //                   deepest at least 32 units across both ways (an eye fits), else the deepest
 //   slice <map> --x=|--y=|--z=<units> [--step=<units>]   the leaf contents on that plane as rows of
 //                   characters (`.` empty, `#` solid, `~` water, `%` slime, `!` lava, `^` sky)
-//   check          every `.bsp` on the search path read, its counts, and every refusal named
+//   check          every `.bsp` on the search path read (and every map held only by its map pack),
+//                   its counts, and every refusal named
 //   trace <map> --cases=<file> --out=<file> [--rules=q2|q3]   a file of queries answered through
 //                   the map's brushes and curved patches (trace.hpp), by the map's own collision
 //                   rules or the game's named: a line `T` and fourteen words is a sweep (start,
@@ -44,11 +45,12 @@
 //   help           the commands and flags
 //
 // A <map> is a file on disk, or with `--root=<dir> --game=<name>[,<mod>...]` a name on that search
-// path (vfs/search.hpp: `maps/start.bsp` in any case). `check` needs the search path. Nothing read
+// path (vfs/search.hpp: `maps/start.bsp` in any case), read out of its map pack (`maps/start.pk3`,
+// vfs/map_pack.hpp) when no mounted file holds it. `check` needs the search path. Nothing read
 // is written anywhere but the file `--out` names: the answer is counts and names.
 //
 // ge:summary The brush tool: a map's counts, entities near a point, liquids, a slice, maps checked
-// ge:keywords brush bsp tool executable info ents entities check json search-path ge-tool
+// ge:keywords brush bsp tool executable info ents entities check json search-path ge-tool map-pack
 // ge:keywords near radius liquids deepest slice cross-section class-glob trace cases rules patches
 // ge:keywords picture jpeg tga decode hash material shader script grid patch-mesh
 // ge:keywords texture-sequences bspx counts classname
