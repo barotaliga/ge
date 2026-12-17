@@ -9,6 +9,7 @@
 //
 // ge:summary Quake III Arena's packs told to clients: ids, the pure proof, a pack sent in blocks
 // ge:keywords q3 packs pure sv_paks pack-id proof cp download upload blocks window referenced
+// ge:keywords map-pack sv_mappack alias maps-
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_packs_test.cpp
 #pragma once
@@ -46,7 +47,22 @@ struct Q3PackList {
   std::vector<Q3Pack> packs;  // the first is searched first
   bool pure = false;          // clients must prove they read these packs alone
   bool sends = true;          // a client may be sent a pack it lacks
+  // The level's map played out of its MAP PACK (engine/vfs/map_pack.hpp): the pack's own path in
+  // the game ("maps/q3ctfx.pk3"), told in the system info as `sv_mapPack`; "" none.
+  std::string map_pack;
 };
+
+// A MAP PACK (`maps/<name>.pk3` beside where the map would be, M76) a server plays its level out
+// of is listed among its packs under an ALIAS in the game folder's top, "<folder>/maps-<name>",
+// so every client that fetches it mounts it as one of its own packs; "maps-" sorts before the
+// game's "pak", so the game's own files win over the pack's. Our client, told the pack's path
+// (`sv_mapPack`), keeps it beside its map instead, where it is opened only with that map.
+std::string q3_map_pack_alias(std::string_view folder, std::string_view map);
+// The map's name an alias stands for ("baseq3/maps-q3ctfx" or its file gives "q3ctfx"), "" when
+// `name` is no alias.
+std::string_view q3_map_pack_of_alias(std::string_view name);
+// The pack the zip `bytes` makes, named `name` ("baseq3/maps-q3ctfx"); false when they are no zip.
+bool q3_pack_of_zip(std::string name, std::span<const uint8_t> bytes, Q3Pack& out);
 
 // The zips mounted in `files` as packs, the last mounted first; none wanted yet.
 std::vector<Q3Pack> q3_packs_mounted(const ge::vfs::SearchPath& files);
@@ -69,7 +85,8 @@ bool q3_packs_checkable(std::span<const Q3Pack> packs);
 std::span<const uint8_t> q3_pack_file(const ge::vfs::SearchPath& files, std::string_view name);
 
 // The system info's pairs about `list`, appended to `info`: sv_pure, the ids and names of all
-// packs on a pure server, and of the wanted ones always.
+// packs on a pure server, and of the wanted ones always; `sv_mapPack` when the level's map is
+// played out of its pack.
 void q3_packs_tell(const Q3PackList& list, std::string& info);
 
 // The packs a level needs (its system info) that are not among `mine`, each as a client asks

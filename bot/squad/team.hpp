@@ -139,6 +139,7 @@ struct BotSeat {
   int64_t commands = 0;
   int last_health = 0;  // its health at the last tick (a fall to 0 is a death, logged)
   int64_t deaths = 0;
+  int impulse = 0;  // `impulse N` from the console: sent on its next command (a mod's own menu)
 };
 
 struct BotTeam {

@@ -51,8 +51,10 @@ void wire_team_chat(client::TeamChat& chat, client::Listen& listen, Remote& remo
 // the game's folder of `files` and mounted over what is there, so the level that needs it reads.
 // Kept only when the name is a plain pack file of that very folder (letters, digits, `-`, `_`
 // and `.`, ending in .pk3, not one a leading `_` turns off) that is not there yet and whose
-// bytes mount as an archive. False with `why` in a player's words otherwise; nothing is left
-// behind then.
+// bytes mount as an archive. A map's pack, named "<folder>/maps/<map>.pk3" (Quake III Arena's
+// level played out of its map pack, q3/net/q3_remote.hpp), is written beside where its map would
+// be and opened with the map, never mounted. False with `why` in a player's words otherwise;
+// nothing is left behind then.
 bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::string& name,
                        std::span<const uint8_t> bytes, std::string& why);
 

@@ -280,6 +280,8 @@ bool q2_effect(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out
       return named(h, s, t, out);
     case FxStage::trail:
       return trail(h, s, t, out);
+    case FxStage::blast:  // its blasts come as explosions, drawn by the shared loop
+      return false;
   }
   return false;
 }
