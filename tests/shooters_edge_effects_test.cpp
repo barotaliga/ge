@@ -263,6 +263,8 @@ TEST(the_picture_cvars_tune_the_modern_look_and_leave_the_classic) {
   CHECK(lk::post_settings(lk::Look::modern, pic).bloom == 0.1);
   CHECK(lk::world_options(lk::Look::classic, {}, pic).dynamic_strength == 1);
   CHECK(lk::post_settings(lk::Look::classic, pic).bloom == 0);
+  con.execute("r_bloom 0");  // the switch takes the post's share away, whatever the strength
+  CHECK(lk::post_settings(lk::Look::modern, pic).bloom == 0);
   CHECK(con.cvars().find("r_look") == nullptr);  // vid_classic is the one switch
 }
 #endif

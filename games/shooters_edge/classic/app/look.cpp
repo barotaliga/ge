@@ -351,7 +351,7 @@ double effects_glow(Look look, const Picture& picture) {
 
 gr::PostSettings post_settings(Look look, const Picture& picture) {
   gr::PostSettings s;
-  s.bloom = look == Look::classic ? 0 : picture.bloom;
+  s.bloom = look == Look::classic || !picture.ce.bloom ? 0 : picture.bloom;  // r_bloom 0: none
   // The classic look is the painted colours times their light, worked out as the games did: shown
   // as it is, at the scale the world's passes write (a white face's luminance times the lightmaps'
   // brightness), never exposed or through the tone curve's toe, which sank the dark textures
