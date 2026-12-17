@@ -56,6 +56,10 @@ using namespace detail::world_models;
 namespace {
 
 constexpr double kFlareM = 1.3, kBubbleM = 0.07, kBubbleWobbleM = 0.015;
+// A map's own flares (Map::flares): drawn this far out at most (units), each this wide (m), as
+// bright over its wall as a lamp's (the sprites' glow), from the light's colour (brightest channel
+// 1) washed this far toward the white of its hot middle.
+constexpr double kMapFlareReach = 2048, kMapFlareM = 0.9, kMapFlareGlow = 2.5, kMapFlareWhite = 0.3;
 
 // Whether the bubble the server moves as `entity` is one of the `share` (0..1) drawn: a fixed pick
 // by its number, so a bubble kept stays kept all the way up and a column thins evenly.
@@ -213,6 +217,47 @@ void add_glow_discs(WorldModels& m, const gr::FrameView& view,
   }
 }
 
+// The map's own flares under r_flares (46's billboards at its lights): each within reach whose
+// light faces the eye, nearest first while the sprites have room, as a glow in its light's colour.
+void add_map_flares(WorldModels& m, const br::Map& map, const gr::FrameView& view) {
+  if (!m.has_sprites || m.map_flare == ModelKind::kNone) return;
+  thread_local std::vector<std::pair<double, size_t>> near;
+  near.clear();
+  for (size_t i = 0; i < map.flares.size(); i++) {
+    const br::Flare& fl = map.flares[i];
+    double w[3];
+    to_world({fl.origin[0], fl.origin[1], fl.origin[2]}, w);
+    const double d[3] = {view.eye[0] - w[0], view.eye[1] - w[1], view.eye[2] - w[2]};
+    const double dist_sq = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+    const double reach = kMapFlareReach * br::kUnitM;
+    if (dist_sq > reach * reach) continue;
+    // Its light's way in the engine's axes (z up becomes y up): seen from behind, it is dark.
+    const double facing = d[0] * fl.normal[0] + d[1] * fl.normal[2] + d[2] * fl.normal[1];
+    if (facing < 0) continue;
+    near.push_back({dist_sq, i});
+  }
+  std::sort(near.begin(), near.end());
+  for (const auto& [dist_sq, i] : near) {
+    if (m.sprite_draws.size() >= gr::kMaxSprites) break;
+    const br::Flare& fl = map.flares[i];
+    gr::SpriteDraw s;
+    s.frame = m.map_flare;
+    s.facing = gr::SpriteFacing::parallel;
+    s.blend = gr::SpriteBlend::add;
+    s.outdoor = 0;
+    s.smooth = true;
+    s.glow = float(kMapFlareGlow);
+    s.scale = float(kMapFlareM / kFlarePx);
+    const float top = std::max({fl.colour[0], fl.colour[1], fl.colour[2], 1e-3f});
+    for (int c = 0; c < 3; c++)
+      s.colour[c] = float(kMapFlareWhite + (1 - kMapFlareWhite) * fl.colour[c] / top);
+    double w[3];
+    to_world({fl.origin[0], fl.origin[1], fl.origin[2]}, w);
+    for (int a = 0; a < 3; a++) s.position[a] = s.last[a] = float(w[a]);
+    m.sprite_draws.push_back(s);
+  }
+}
+
 }  // namespace
 
 void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldModels& m,
@@ -229,6 +274,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.figure_kinds = std::move(read.figure_kinds);
   m.vweps = read.vweps;
   m.glow_disc = read.glow_disc;
+  m.map_flare = read.map_flare;
   m.skin_files = std::move(read.skin_files);
   m.files = read.files;
   m.palette = std::move(read.palette);
@@ -630,6 +676,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   }
   m.flash_tint = 0;
   if (in_place.flash_blend) add_glow_discs(m, view, dynamic, in_place.self);
+  if (in_place.flares) add_map_flares(m, map, view);
   // r_gore: the bodies torn from their own models, drawn whatever their entities do.
   if (ragdolls != nullptr && m.has_morph)
     step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws);

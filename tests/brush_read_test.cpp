@@ -99,6 +99,30 @@ TEST(every_family_reads_the_fixture_back) {
   }
 }
 
+TEST(a_46_map_keeps_the_flares_its_compiler_left_at_its_lights) {
+  br::Fixture fx = br::sample_fixture();
+  br::Flare lamp;
+  lamp.origin[0] = 32, lamp.origin[1] = -16, lamp.origin[2] = 96;
+  lamp.colour[0] = 1, lamp.colour[1] = 0.5f, lamp.colour[2] = 0.25f;
+  lamp.normal[2] = -1;
+  fx.flares = {lamp, br::Flare{}};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK(br::write_bsp(fx, br::Family::v46, &bytes, &error));
+  br::Map m;
+  CHECK(br::read_bsp(bytes, &m, &error));
+  CHECK(m.billboards == 2);
+  CHECK(m.flares.size() == 2);
+  if (m.flares.size() == 2) {
+    CHECK(m.flares[0].origin[0] == 32 && m.flares[0].origin[1] == -16 &&
+          m.flares[0].origin[2] == 96);
+    CHECK(m.flares[0].colour[1] == 0.5f && m.flares[0].colour[2] == 0.25f);
+    CHECK(m.flares[0].normal[2] == -1);
+    CHECK(m.flares[1].normal[0] == 0 && m.flares[1].normal[2] == 0);
+  }
+  CHECK(read(br::Family::v46).flares.empty());  // the plain fixture has none
+}
+
 TEST(a_room_s_centre_is_its_leaf_and_outside_is_solid) {
   const br::Fixture fx = br::sample_fixture();
   for (br::Family f : kFamilies) {

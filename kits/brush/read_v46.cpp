@@ -225,7 +225,9 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
       const int32_t vertex = c.i32(), n_vertexes = c.i32();
       const int32_t meshvert = c.i32(), n_meshverts = c.i32();
       const int32_t lm_index = c.i32();
-      c.skip(28);  // the lightmap's corner and size on its page, and its origin
+      c.skip(16);       // the lightmap's corner and size on its page
+      float origin[3];  // its origin; a billboard's place
+      for (float& x : origin) x = c.f32();
       // A patch keeps its group's box here (the patches that thin alike); a polygon, its
       // lightmap's axes.
       float group[2][3];
@@ -317,7 +319,13 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
         meshes.push_back(mesh);
         wound = true;
         ++m.patches;
-      } else if (type == kBillboard) {
+      } else if (type == kBillboard) {  // a flare: the light's colour in the first axis' place
+        Flare fl;
+        fl.texture = uint32_t(shader);
+        std::copy_n(origin, 3, fl.origin);
+        std::copy_n(group[0], 3, fl.colour);
+        std::copy_n(face_normal, 3, fl.normal);
+        m.flares.push_back(fl);
         ++m.billboards;
       } else {
         return detail::refuse(err, f, where + " is of type " + std::to_string(type) + " (1..4)",
