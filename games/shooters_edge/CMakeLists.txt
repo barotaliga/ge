@@ -453,7 +453,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|bot_view|bot_client|bot_client_none|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_read|world_models_place|ragdolls|ragdoll_gore|death_view|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|install_ask|world_draw|world_draw_read|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_read|world_models_place|ragdolls|ragdoll_gore|death_view|burning|demo_video|title|map_load)\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -560,23 +560,13 @@ endif()
 if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   # The window, `se` on disk at the build's root (build/<preset>/se) beside `sesv` and the hops;
   # the target keeps the game's name, so `make run:shooters_edge` builds it.
-  # The bot client (`--bots`) joins Quake's servers alone: without Quake, a stand-in that says so.
-  # It is the standalone bots' squad in a window (bot/squad/team.hpp, `bot_q1`) until the games start
-  # `sebot` instead (docs/goals/M100.md, M100g).
-  if(q1 IN_LIST se_module_dirs)
-    set(se_bot_client client/bot_view.cpp client/bot_client.cpp)
-    set(se_bot_libs bot_q1)
-  else()
-    set(se_bot_client client/bot_client_none.cpp)
-    set(se_bot_libs)
-  endif()
   add_executable(shooters_edge client/main.cpp client/main_watch.cpp client/main_frame.cpp client/main_setup.cpp client/main_calls.cpp client/main_menu.cpp client/main_asks.cpp client/main_own.cpp client/crash_note.cpp
                  client/window_cvars.cpp
-                 ${se_bot_client} client/install_ask.cpp)
+                 client/install_ask.cpp)
   set_target_properties(shooters_edge PROPERTIES OUTPUT_NAME se
                         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
   target_link_libraries(shooters_edge PRIVATE shooters_edge_client_gpu shooters_edge_classic
-                                              shooters_edge_menu ${se_bot_libs}
+                                              shooters_edge_menu
                                               ge_platform ge_hud ge_console ge_build_info)
   # The held weapons' models and the game's own content (its sounds for the built-in arena)
   # where the tree is, for a game run from somewhere else (-models wins).

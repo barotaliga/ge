@@ -2260,13 +2260,13 @@ existing one, built beside the checkout and never in the tree; the bots are ours
 - **The match mod's ways.** The team and colours it stuffs are taken, `ready` and `break` are
   said on the owner's word or once every person is ready, the countdown and the match's end are
   read off its prints, and a map change is followed by the reconnect and a new nav.
-- **The bot client in the window.** `shooters_edge --bots=4 --server=<host:port> --team=<name>`
-  runs the same team in the game's window, which draws the team's world as its bots believe it
-  (`bot/squad/team_view.hpp`): the map from above, each bot's route, goal and the enemies it
-  believes in, the item timers, the enemies the four clients were sent together (which no single
-  bot knows), each bot's plan and the team's lines. The console drives the bots: a line no command
-  names goes to every bot, `bot<N> <line>` to one (`bot1 skill expert`, `ready`, `status`); the
-  picture records as a video with `--bots-view=<file>`.
+- **Watching the team.** `sebot connect <host:port> --count=4 --view=<file.mp4>` records the
+  team's world as its bots believe it (`bot/squad/team_view.hpp`): the map from above, each bot's
+  route, goal and the enemies it believes in, the item timers, the enemies the four clients were
+  sent together (which no single bot knows), each bot's plan and the team's lines;
+  `--snapshot=<file.png>` keeps one picture of it fresh. Its console drives the bots: a line goes
+  to every bot, `bot<N> <line>` to one (`bot1 skill expert`, `ready`, `status`). The game's window
+  has no bot mode of its own (`se --bots` says to run `sebot`): no game links `bot/`.
 - **The narrator.** The process describes its own team's game, read off its bots' beliefs and the
   public scores and never written back into them: the score and its trend; each area by its
   place name (held, lost, contested, last seen when) and the key items' believed timers; each
