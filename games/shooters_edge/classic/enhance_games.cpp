@@ -69,7 +69,9 @@ constexpr GameReach kReach[] = {
      "q2: its spawn rings (demo1); q3: the dust, the view's warp and its figures dissolving "
      "in; one leaving goes at once, its dust where it stood"},
     {"r_respawns", "WWWW",
-     "q2: its items' holograms (the se-q2-models lab); q3: clocked from each pickup seen by "
+     "q1/qw: from our servers' word, else clocked from each pickup heard (a recording, a classic "
+     "server); q2: its items' holograms (the se-q2-models lab); q3: clocked from each pickup seen "
+     "by "
      "the game's own times (a map's wait or spread is not known to a client)"},
     {"r_missiles", "WNWN", "q2: its monsters' bolts (demo1); qw: no monsters; q3: no monsters"},
     {"r_burning", "WWWW",

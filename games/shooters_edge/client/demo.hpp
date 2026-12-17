@@ -285,6 +285,26 @@ struct DemoItemBack {
   double at = 0;
 };
 
+// A game's own clock on its items taken, for a recording or a server that tells none
+// (`DemoItemBack`'s other source): the items seen lying, by entity, and the pickups heard and not
+// yet matched to one gone. Kept in the state so a seek's copy carries it; emptied each level.
+struct DemoItemWatch {
+  struct Lying {
+    int model = 0, skin = 0;  // 0: no item of the game's coming back seen here
+    sh::Vec3f origin;
+    float yaw = 0;
+    double back_at = 0;  // the demo's clock it is due back at; 0 lying (or not known gone)
+  };
+  struct Picked {
+    sh::Vec3f at;     // where the taker stood, units
+    int kind = 0;     // the game's item kind the sound names
+    double time = 0;  // the demo's clock it was heard at
+  };
+  std::vector<Lying> lying;    // by entity
+  std::vector<Picked> picked;  // heard, waiting for the item gone from the frame
+  int level = -1;              // `DemoState::levels` it was filled in
+};
+
 // A command the recording player sent, as a client recording keeps it (its command records): what
 // his hands did, at his own frame rate. `time` is the record's clock, s.
 struct DemoCmd {
@@ -507,13 +527,20 @@ struct DemoState {
   // extended protocol, else the movement flag 128): a flip since the frame before is a teleport,
   // the view drawn at the new frame with nothing between (demo_lerp.hpp).
   bool teleport_bit = false;
+  // A server told items coming back (`take_item_back`): the game's own clock (`item_watch`)
+  // stands aside.
+  bool items_told = false;
   std::string finale;
   double finale_at = -1;
   uint32_t set_angles = 0;  // client, multiview: a bit a slot whose view the server set (setangle)
   int aim_bend = -1;        // a live stream's: the entity the aim help bent the player's shot onto
+  // Single: the server data's game type (0 alone or cooperative, 1 deathmatch); -1 not read.
+  int game_type = -1;
   // A live stream's items taken and coming back (`take_item_back`), one an entity, kept a second
   // past their time, emptied with the map.
   std::vector<DemoItemBack> items_back;
+  // The game's own clock on items taken, for a recording or a server that tells none.
+  DemoItemWatch item_watch;
   int64_t frames = 0;  // frames read
 };
 
