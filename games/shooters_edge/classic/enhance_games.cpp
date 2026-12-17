@@ -96,7 +96,9 @@ constexpr GameReach kReach[] = {
      "drew them"},
     {"r_viewmodel_light", "WWWW",
      "q1/qw/q2: lit only by the lamps its grip sees (a wall shades it); q3: its light grid"},
-    {"s_upscale", "WWUW", "q2: not checked yet; q3: its steps and borrowed voices by their files"},
+    {"s_upscale", "WWWW",
+     "q2: its sounds from the cache's sound stage (demo1's top band twice as full); q3: its steps "
+     "and borrowed voices by their files"},
     {"s_acoustics", "WWWW", "q2: base1's rooms ring 1.5 to 2.8 s by their size"},
 };
 
