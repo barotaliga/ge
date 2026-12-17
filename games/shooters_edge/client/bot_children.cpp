@@ -1,11 +1,12 @@
 // The window's bots as sebot child processes (bot_children.hpp).
 //
 // ge:summary The window's bots as sebot child processes: started, ended, stopped with the window
-// ge:keywords addbot removebot sebot child-process spawn_detached process_stop
+// ge:keywords addbot removebot delbot sebot child-process spawn_detached process_stop
 // ge:skill bots net
 // ge:test tests/shooters_edge_bot_children_test.cpp
 #include "shooters_edge/client/bot_children.hpp"
 
+#include <cstdlib>
 #include <filesystem>
 #include <system_error>
 
@@ -29,6 +30,14 @@ long own_pid() {
 #else
   return static_cast<long>(getpid());
 #endif
+}
+
+// A count of bots to add at once: 1 to 16 (one sebot each).
+bool is_count(const std::string& w) {
+  if (w.empty() || w.size() > 2 || w.find_first_not_of("0123456789") != std::string::npos)
+    return false;
+  const int n = std::atoi(w.c_str());
+  return n >= 1 && n <= 16;
 }
 
 bool is_skill(const std::string& w) {
@@ -78,14 +87,25 @@ bool bot_children_word(BotChildren& b, const BotPlace& place, const std::string&
   if ((word != "addbot" && word != "removebot") || place.server.empty()) return false;
   for (size_t k = b.pids.size(); k-- > 0;)  // the ones that ended on their own are gone
     if (!gs::process_alive(b.pids[k])) b.pids.erase(b.pids.begin() + static_cast<long>(k));
+  std::vector<std::string> words;  // the words after the command
+  for (size_t at = space; at != std::string::npos && at < line.size();) {
+    const size_t from = line.find_first_not_of(' ', at);
+    if (from == std::string::npos) break;
+    const size_t end = line.find(' ', from);
+    words.push_back(line.substr(from, end == std::string::npos ? end : end - from));
+    at = end;
+  }
   if (word == "removebot") {
     if (b.pids.empty()) {
       said = "There are no bots of yours to remove.";
       return true;
     }
-    std::string why;
-    if (!gs::process_stop(b.pids.back(), 2000, why)) said = "The bot did not leave: " + why;
-    b.pids.pop_back();
+    const bool all = !words.empty() && words[0] == "all";
+    for (size_t n = all ? b.pids.size() : 1; n > 0; n--) {
+      std::string why;
+      if (!gs::process_stop(b.pids.back(), 2000, why)) said = "The bot did not leave: " + why;
+      b.pids.pop_back();
+    }
     return true;
   }
   if (!sebot_installed(b)) {
@@ -93,26 +113,28 @@ bool bot_children_word(BotChildren& b, const BotPlace& place, const std::string&
     return true;
   }
   std::string skill = "average", team = "bots";
-  for (size_t at = space; at != std::string::npos && at < line.size();) {
-    const size_t from = line.find_first_not_of(' ', at);
-    if (from == std::string::npos) break;
-    const size_t end = line.find(' ', from);
-    const std::string w = line.substr(from, end == std::string::npos ? end : end - from);
-    (is_skill(w) ? skill : team) = w;
-    at = end;
+  int count = 1;
+  for (const std::string& w : words) {
+    if (is_count(w))
+      count = std::atoi(w.c_str());
+    else
+      (is_skill(w) ? skill : team) = w;
   }
-  const std::string log =
-      (std::filesystem::path(logs_folder(b)) / ("sebot-" + std::to_string(b.started) + ".log"))
-          .string();
-  long pid = 0;
-  std::string why;
-  if (!gs::spawn_detached(bot_child_args(b, place, skill, team, own_pid()), "", log, pid, why)) {
-    said = "The bot could not start: " + why;
-    return true;
+  for (int k = 0; k < count; k++) {
+    const std::string log =
+        (std::filesystem::path(logs_folder(b)) / ("sebot-" + std::to_string(b.started) + ".log"))
+            .string();
+    long pid = 0;
+    std::string why;
+    if (!gs::spawn_detached(bot_child_args(b, place, skill, team, own_pid()), "", log, pid, why)) {
+      said = "The bot could not start: " + why;
+      return true;
+    }
+    b.pids.push_back(pid);
+    b.started++;
   }
-  b.pids.push_back(pid);
-  b.started++;
-  said = "A bot (" + skill + ") is joining the game.";
+  said = count == 1 ? "A bot (" + skill + ") is joining the game."
+                    : std::to_string(count) + " bots (" + skill + ") are joining the game.";
   return true;
 }
 

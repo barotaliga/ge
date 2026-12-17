@@ -9,13 +9,17 @@
 // campaign's or a coop game's companions are the rules' own; those words go to the server as
 // before (`bot_place` answers with no server for them).
 //
-//   addbot [novice|average|expert|perfect] [team]   one more bot, at that skill, on that team
-//   removebot                                       the newest bot this window started, ended
+//   addbot [N] [novice|average|expert|perfect] [team]   N more bots (1 to 16, one sebot each)
+//   removebot [all]     (`delbot`) the newest bot this window started ended, or every one of them
+//
+// WHATEVER SERVER THE WINDOW HAS JOINED: a server of ours, a hosted one, or any community
+// QuakeWorld or Quake II server: the bots join it as players beside you, read the map from your
+// own files (the ones the window downloaded too) and leave when you remove them or quit.
 //
 // Without `sebot` beside the game, `addbot` in a deathmatch says so in a player's words.
 //
 // ge:summary The window's bots: addbot starts sebot as a child process, removebot ends it
-// ge:keywords addbot removebot sebot child-process bots-beside-game parent-pid bot_children
+// ge:keywords addbot removebot delbot sebot child-process bots-beside-game parent-pid bot_children
 // ge:skill bots net
 // ge:test tests/shooters_edge_bot_children_test.cpp
 #pragma once
