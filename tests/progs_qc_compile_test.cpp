@@ -31,6 +31,10 @@ using namespace ge::progs;
 
 namespace {
 
+// One byte of a string by its value, 0 to 255 (a constant cast to char past 127 is a warning
+// under MSVC).
+char byte(unsigned v) { return static_cast<char>(static_cast<unsigned char>(v)); }
+
 constexpr const char* kGolden = "tests/golden/progs_qc_compile.txt";
 
 // The sample program's builtins, as a QC source declares them.
@@ -398,10 +402,10 @@ TEST(string_escapes_are_the_bytes_they_name) {
   CHECK(d != nullptr);
   if (d == nullptr) return;
   const std::string s = progs_string(r.progs, static_cast<int32_t>(r.progs.globals[d->offset]));
-  const std::string want = std::string("\n\t\r\a\v\f\"'\\|") + char(193) + char(226) + char(160) +
-                           "c|" + char(18) + char(27) + "|" + char(16) + char(17) + char(28) +
-                           char(29) + char(30) + char(31) + char(128) + char(129) + char(130) +
-                           "|" + char(135) + char(135) + "A" + char(4) + "g";
+  const std::string want = std::string("\n\t\r\a\v\f\"'\\|") + byte(193) + byte(226) + byte(160) +
+                           "c|" + byte(18) + byte(27) + "|" + byte(16) + byte(17) + byte(28) +
+                           byte(29) + byte(30) + byte(31) + byte(128) + byte(129) + byte(130) +
+                           "|" + byte(135) + byte(135) + "A" + byte(4) + "g";
   CHECK_MSG(s == want, "got " + std::to_string(s.size()) + " bytes");
   for (const char* bad :
        {"string S = \"\\e\";", "string S = \"\\{0x87}\";", "string S = \"\\{300}\";"}) {
