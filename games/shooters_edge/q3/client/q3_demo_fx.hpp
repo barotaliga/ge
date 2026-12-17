@@ -55,6 +55,7 @@ struct Q3SharedFx {
   bool muzzles = false;     // the fire on the viewer's own gun's muzzle (r_muzzleflash_smoke)
   bool warps = false;       // a player's arrival and departure (r_warps)
   bool beams = false;       // the lightning gun's bolt as the shared live beam (r_beams)
+  bool burns = false;       // and the line it burns where it lands (r_beams with r_decals)
   bool bubbles = false;     // the bubbles shots and missiles leave under water (r_bubbles)
 };
 Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic);
@@ -74,7 +75,7 @@ void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx&
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
 bool q3_shared_shot(int32_t weapon);
 // A weapon whose bullets' hits the shared effects draw (the machine gun, the shotgun, the chain
-// gun).
+// gun, and the nail gun's nails).
 bool q3_shared_hit(int32_t weapon);
 // Each gun's muzzle fire by its weapon number as the classic table names it (FxModule::
 // own_hand_fires; "": none, its own flash stays): the guns that burn powder, the energy weapons'

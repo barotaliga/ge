@@ -26,7 +26,8 @@ constexpr float kGunHigh = 24, kGunAhead = 16;
 constexpr Ejection kQ3Pair{Casing::hull, 2, 0, 0.03f, 8, 2, 1, 1.4f, 1.6f, 0.3f};
 
 bool q3_shared_hit(int32_t weapon) {
-  return weapon == gc::kQ3Machinegun || weapon == gc::kQ3Shotgun || weapon == gc::kQ3Chaingun;
+  return weapon == gc::kQ3Machinegun || weapon == gc::kQ3Shotgun || weapon == gc::kQ3Chaingun ||
+         weapon == gc::kQ3Nailgun;
 }
 
 std::string_view q3_glow_name(int32_t weapon) {

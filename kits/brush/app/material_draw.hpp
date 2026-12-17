@@ -75,6 +75,7 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
+#include "render/morph.hpp"
 
 namespace ge::brush::app {
 
@@ -102,6 +103,11 @@ struct PlacedMesh {
   // it (a shadow), never drawn.
   MeshMorph morph;
   EntityLight light;
+  // Coming into being (`warp.shown` under 1): it dissolves in by render/morph.hpp's warp, its
+  // sweep's axis in the map's axes and its span (`low`, `high`, m) measured from `warp_from` (map
+  // units), the same for every mesh of one figure.
+  ge::render::MorphWarp warp;
+  float warp_from[3] = {};
 };
 
 // The most a frame's meshes come to, in all, and the most lights that move it holds (0: their

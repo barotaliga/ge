@@ -93,6 +93,7 @@ Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic)
   out.muzzles = on.muzzles;
   out.warps = on.warps;
   out.beams = on.beams;
+  out.burns = on.beams && on.decals;
   out.bubbles = on.bubbles;
   return out;
 }
