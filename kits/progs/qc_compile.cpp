@@ -415,8 +415,9 @@ float Compiler::constant_float(int min_prec) {
     const std::string n = next().text;
     const Symbol* c = lookup(n);
     if (c == nullptr || !c->constant || base(c->type) != kTypeFloat || c->function >= 0) {
-      fail_at(line, "'" + n + "' is not a float constant: a constant's value is worked out from "
-                              "numbers and float constants declared above it");
+      fail_at(line, "'" + n +
+                        "' is not a float constant: a constant's value is worked out from "
+                        "numbers and float constants declared above it");
     }
     v = std::bit_cast<float>(prog.globals[size_t(c->ofs)]);
   } else {
@@ -424,17 +425,26 @@ float Compiler::constant_float(int min_prec) {
   }
   for (;;) {
     const std::string op = peek().kind == Tok::punct ? peek().text : std::string();
-    const int prec = op == "|" ? 1 : op == "&" ? 2 : op == "+" || op == "-" ? 3
-                   : op == "*" || op == "/" ? 4 : 0;
+    const int prec = op == "|"                ? 1
+                     : op == "&"              ? 2
+                     : op == "+" || op == "-" ? 3
+                     : op == "*" || op == "/" ? 4
+                                              : 0;
     if (prec == 0 || prec <= min_prec) return v;
     next();
     const float r = constant_float(prec);
-    if (op == "|") v = bit_or(v, r);
-    else if (op == "&") v = bit_and(v, r);
-    else if (op == "+") v = v + r;
-    else if (op == "-") v = v - r;
-    else if (op == "*") v = v * r;
-    else v = v / r;
+    if (op == "|")
+      v = bit_or(v, r);
+    else if (op == "&")
+      v = bit_and(v, r);
+    else if (op == "+")
+      v = v + r;
+    else if (op == "-")
+      v = v - r;
+    else if (op == "*")
+      v = v * r;
+    else
+      v = v / r;
   }
 }
 
@@ -446,8 +456,8 @@ void Compiler::constant_value(int sym, int t) {
   const uint16_t b = base(t);
   const int line = peek().line;
   uint32_t* w = &prog.globals[size_t(s.ofs)];
-  if (b == kTypeFloat && (peek().kind == Tok::number || peek().kind == Tok::name || is("-") ||
-                          is("("))) {
+  if (b == kTypeFloat &&
+      (peek().kind == Tok::number || peek().kind == Tok::name || is("-") || is("("))) {
     w[0] = std::bit_cast<uint32_t>(constant_float(0));
     s.constant = true;
     for (Def& d : prog.globaldefs) {  // a constant is not saved with a game

@@ -20,11 +20,13 @@ bool is_name_char(char c) { return is_name_start(c) || is_digit(c); }
 
 bool is_space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\f' || c == '\v'; }
 
-int hex_digit(char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
+// The worth of one written digit in a number of `radix` (10 or 16, either case of letter), or -1
+// when the character is no digit of that radix.
+int digit_worth(char c, int radix) {
+  constexpr std::string_view kDigits = "0123456789abcdef";
+  const char lower = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
+  const size_t at = kDigits.find(lower);
+  return at != std::string_view::npos && static_cast<int>(at) < radix ? static_cast<int>(at) : -1;
 }
 
 // An escape that names one byte by its letter (the toggles, the digits and the numeric forms are
@@ -230,7 +232,7 @@ struct Scanner {
           int n = 0;
           int digits = 0;
           for (; at() != '}' && at() != '\0' && at() != '\n'; ++i, ++digits) {
-            const int d = base == 16 ? hex_digit(at()) : (is_digit(at()) ? at() - '0' : -1);
+            const int d = digit_worth(at(), base);
             if (d < 0) {
               error(std::string("a character code \\{...} holds ") +
                     (base == 16 ? "hexadecimal digits after x: \\{x87}" : "a number: \\{135}"));
@@ -246,11 +248,11 @@ struct Scanner {
           }
           ++i;
           t.text += static_cast<char>(n);
-        } else if (e == 'x' && hex_digit(at()) >= 0) {
-          int n = hex_digit(at());
+        } else if (e == 'x' && digit_worth(at(), 16) >= 0) {
+          int n = digit_worth(at(), 16);
           ++i;
-          if (hex_digit(at()) >= 0) {
-            n = n * 16 + hex_digit(at());
+          if (digit_worth(at(), 16) >= 0) {
+            n = n * 16 + digit_worth(at(), 16);
             ++i;
           }
           t.text += static_cast<char>(n);
