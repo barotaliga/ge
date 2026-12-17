@@ -1,7 +1,7 @@
-// The effect loop's game module (world_fx.hpp's FxModule): the one SE_GAMES built, else none.
+// The effect loop's game modules (world_fx.hpp's FxModule): a game's row by its id, else none.
 //
-// ge:summary The effect loop's game module hooks: the built module's, else ones that answer false
-// ge:keywords fx-module module_fx fx_modules no-module se_games modular-build
+// ge:summary The effect loop's game module hooks: a game's row by id, else ones that answer false
+// ge:keywords fx-module fx_of fx_modules no-module se_games modular-build
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q2_pack_fx_test.cpp
 #include <span>
@@ -54,14 +54,6 @@ const FxModule& fx_of(std::string_view id) {
   for (const FxModule* m : fx_modules())
     if (id == m->id) return *m;
   return kNoFx;
-}
-
-const FxModule& module_fx() {
-  static const FxModule* const fx = [] {
-    const std::span<const FxModule* const> built = fx_modules();
-    return built.empty() ? &kNoFx : built.front();
-  }();
-  return *fx;
 }
 
 }  // namespace shooters_edge::client

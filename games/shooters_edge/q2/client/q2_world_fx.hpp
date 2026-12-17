@@ -5,7 +5,7 @@
 // a flying entity's effect bits leave.
 //
 // ge:summary Quake II's own effects as the effect loop's module hooks (q2_fx_module)
-// ge:keywords q2-effects fx-module module_fx q2_fx_module fx_modules q2_named_fx q2_model_fx
+// ge:keywords q2-effects fx-module fx_of q2_fx_module fx_modules q2_named_fx q2_model_fx
 // ge:keywords q2_classic_blast
 // ge:keywords q2_cable q2_held_line q2_pack_point q2_sustains q2_mark_fx client-module
 // ge:skill render shooter

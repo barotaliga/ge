@@ -326,6 +326,11 @@ bool room_words(void* ctx, int slot, const std::string& line) {
     }
     return true;
   }
+  // A dedicated server seats no bots for its players (they bring sebot's): `addbot` and
+  // `removebot` are the program's own words there, a mod's bots for one.
+  if (g.host == nullptr && (line == "addbot" || line.starts_with("addbot ") ||
+                            line == "removebot" || line.starts_with("removebot ")))
+    return false;
   if (g.qw) {
     if (qw_referee_line(g.referee, referee_game(g), slot, line)) return true;
     if (qw_standby_line(g.referee, referee_game(g), slot, line)) return sheet_resend(g), true;

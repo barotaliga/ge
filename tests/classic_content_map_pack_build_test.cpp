@@ -3,7 +3,11 @@
 // pack written from the plan plays with the loose files gone; a packed map is planned again from
 // its own pack; an installed map is refused; and the loose maps of a folder are listed.
 //
-// ge:summary Test: plan_map_pack's packed, installed and missing; the pack played; loose_maps
+// A 46 map's materials are followed to their scripts and pictures, its pack is a zip, and the
+// pack's own scripts and pictures are read with its map.
+//
+// ge:summary Test: plan_map_pack's packed, installed and missing; the pack played; loose_maps;
+// ge:summary a 46 map's materials followed and read out of its pack
 // ge:keywords test classic content map-pack plan_map_pack loose_maps repack
 // ge:skill classic vfs brush testing
 #include <filesystem>
@@ -12,14 +16,17 @@
 #include <utility>
 #include <vector>
 
+#include "brush/material.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/map_pack_build.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/zip.hpp"
 
 namespace {
 
@@ -126,5 +133,85 @@ TEST(a_loose_map_packs_its_loose_files_and_leaves_the_games_own) {
   CHECK(error.find("already mounts") != std::string::npos);
   CHECK(!cc::plan_map_pack(again, q1, "nowhere", second, error));
   CHECK(error.find("hold no maps/nowhere.bsp") != std::string::npos);
+  ge::test::clear_dir(root);
+}
+
+TEST(a_46_maps_materials_follow_it_into_its_pack_and_are_read_out_of_it) {
+  const cc::Profile& q3 = *cc::find_profile("q3");
+  const fs::path root = fs::temp_directory_path() / "ge_se_map_pack_build_q3";
+  ge::test::clear_dir(root);
+  const fs::path base = root / std::string(q3.base_dir);
+  ge::brush::Fixture fx = ge::brush::sample_fixture();
+  for (ge::brush::FixtureRoom& room : fx.rooms) {
+    room.floor = "textures/base/floor";
+    room.wall = "textures/keep/wall";
+    room.ceiling = "textures/keep/sky";
+  }
+  fx.rooms[1].wall = "textures/keep/trim";  // no script, no picture: missing
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(fx, ge::brush::Family::v46, &map, &error), error);
+  // The game's own pack: a script and its picture, installed.
+  write(base / "pak0.pk3",
+        ge::vfs::write_stored_zip(
+            {{"scripts/base.shader",
+              bytes_of("textures/base/floor\n{\n\t{\n\t\tmap textures/base/floor.tga\n\t}\n}\n")},
+             {"textures/base/floor.tga", bytes_of("floor")}}));
+  write(base / "maps" / "arena.bsp", map);
+  write(base / "scripts" / "keep.shader",
+        bytes_of("textures/keep/wall\n{\n\t{\n\t\tmap textures/keep/wall_a.tga\n\t}\n"
+                 "\t{\n\t\tmap $lightmap\n\t\tblendfunc filter\n\t}\n}\n"
+                 "textures/keep/sky\n{\n\tskyparms env/keep - -\n\tsurfaceparm sky\n}\n"));
+  write(base / "textures" / "keep" / "wall_a.jpg",
+        bytes_of("wall"));  // a .tga written, a .jpg kept
+  for (int side = 0; side < 6; side++)
+    write(base / ge::brush::sky_side("env/keep", side), bytes_of("sky"));
+  write(base / "textures" / "fixture" / "vault.jpg", bytes_of("vault"));  // the vault's plain one
+
+  cc::SearchPath files;
+  CHECK_MSG(cc::open_game_dir(root.string(), "", files, error, q3), error);
+  cc::MapPackPlan plan;
+  CHECK_MSG(cc::plan_map_pack(files, q3, "arena", plan, error), error);
+  const cc::MapPackLine* script = line(plan, "scripts/keep.shader");
+  CHECK(script != nullptr && script->state == cc::NeedState::packed && script->kind == "material");
+  CHECK(script != nullptr && script->from == "textures/keep/wall");
+  const cc::MapPackLine* wall = line(plan, "textures/keep/wall_a.jpg");
+  CHECK(wall != nullptr && wall->state == cc::NeedState::packed && wall->kind == "picture");
+  CHECK(line(plan, "env/keep_rt.tga") != nullptr && line(plan, "env/keep_dn.tga") != nullptr);
+  CHECK(line(plan, "textures/fixture/vault.jpg") != nullptr);
+  const cc::MapPackLine* own = line(plan, "scripts/base.shader");
+  CHECK(own != nullptr && own->state == cc::NeedState::installed);
+  const cc::MapPackLine* floor = line(plan, "textures/base/floor.tga");
+  CHECK(floor != nullptr && floor->state == cc::NeedState::installed);
+  const cc::MapPackLine* trim = line(plan, "textures/keep/trim.tga");
+  CHECK(trim != nullptr && trim->state == cc::NeedState::missing);
+  CHECK_MSG(plan.packed == 10 && plan.installed == 2 && plan.missing == 1,
+            std::to_string(plan.packed) + " " + std::to_string(plan.installed) + " " +
+                std::to_string(plan.missing));
+
+  // Written as a zip, since every pack of this game is one; the loose files gone.
+  ge::vfs::MapPackWritten w;
+  CHECK_MSG(cc::write_planned_map_pack(plan, q3, &w, error), error);
+  CHECK(w.zip && fs::path(w.on_disk) == base / "maps" / "arena.pk3" && w.files == plan.packed);
+  ge::vfs::Zip zip;
+  std::vector<uint8_t> written(fs::file_size(w.on_disk));
+  std::ifstream(w.on_disk, std::ios::binary)
+      .read(reinterpret_cast<char*>(written.data()), std::streamsize(written.size()));
+  CHECK(ge::vfs::read_zip(written, &zip, &error) && !zip.entries.empty() &&
+        zip.entries.front().name == "maps/arena.bsp");
+  for (const std::string& f : plan.loose) fs::remove(f);
+  cc::SearchPath again;
+  CHECK(cc::open_game_dir(root.string(), "", again, error, q3));
+  std::vector<uint8_t> store;
+  CHECK(cc::find_file(again, "maps/arena.bsp", store).size() == map.size());
+  // The pack's script is read after the game's, and its pictures are there.
+  const cc::MaterialSet set = cc::open_materials(again, {}, "arena");
+  const ge::brush::Material* keep = set.book.find("textures/keep/wall");
+  CHECK(keep != nullptr && keep->file == "scripts/keep.shader");
+  CHECK(set.book.find("textures/base/floor") != nullptr);
+  CHECK(cc::material_files(again).has_picture("textures/keep/wall_a.tga"));
+  CHECK(!cc::material_files(again).has_picture("textures/keep/trim.tga"));
+  // Named for another map, a pack left open gives nothing.
+  CHECK(cc::open_materials(again, {}, "q3dm1").book.find("textures/keep/wall") == nullptr);
   ge::test::clear_dir(root);
 }

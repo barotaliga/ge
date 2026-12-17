@@ -70,7 +70,7 @@ int run_map_pack(gc::Ctx& ctx, const std::string& basedir, const std::string& ga
       continue;
     }
     ge::vfs::MapPackWritten w;
-    if (!dry && !ge::vfs::write_map_pack(plan.folder, plan.files, plan.map_file, &w, &error)) {
+    if (!dry && !cc::write_planned_map_pack(plan, content, &w, error)) {
       if (!all) return gc::refuse(ctx, 1, error, "check the game folder is writable");
       ++failed;
       rows.push_back(json_obj({{"map", json_str(map)}, {"error", json_str(error)}}));
