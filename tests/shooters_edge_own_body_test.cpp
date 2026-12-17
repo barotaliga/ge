@@ -2,9 +2,13 @@
 // the neck under and behind the eye, and the figure drawn from the eyes stands upright, faces the
 // look, carries nothing and is cut at the neck.
 //
-// ge:summary Tests v_body's game half: the builds by game and the figure cut at the neck
+// ge:summary Tests v_body's game half (builds, the neck cut) and the breath held under water
 // ge:keywords test v_body own-body own_body_build own_body_figure body-cut
 // ge:skill camera shooter
+#include <algorithm>
+#include <cmath>
+#include <string>
+
 #include "check.hpp"
 #include "shooters_edge/client/own_body.hpp"
 #include "shooters_edge/client/world_models.hpp"
@@ -66,3 +70,34 @@ TEST(the_eye_bends_forward_and_down_on_the_neck_as_it_looks_down) {
 }
 
 }  // namespace
+
+// Under water the breath is held: after a run the eye breathes in the air, goes still within a
+// moment of going under (the effort kept), and breathes again, eased in, after it comes up.
+TEST(the_breath_is_held_under_water) {
+  namespace cl = shooters_edge::client;
+  cl::OwnBreath b;
+  const double dt = 1.0 / 60;
+  const auto moved = [&](bool under) {  // how far one frame's breath moves the eye, m
+    ge::camera::Pose pose{};
+    cl::breathe(b, 1, 0, true, 0, under, dt, pose);
+    return std::abs(pose.eye.x) + std::abs(pose.eye.y) + std::abs(pose.eye.z) +
+           std::abs(pose.pitch);
+  };
+  ge::camera::Pose pose{};
+  for (int i = 0; i < 60 * 8; i++) cl::breathe(b, 1, 320, true, 0, false, dt, pose);  // a run
+  double most_air = 0;
+  for (int i = 0; i < 60 * 3; i++) most_air = std::max(most_air, moved(false));
+  CHECK_MSG(most_air > 0, "the eye breathes in the air");
+  for (int i = 0; i < int(cl::kBreathHoldS * 60) + 2; i++) moved(true);
+  double most_under = 0;
+  for (int i = 0; i < 60 * 3; i++) most_under = std::max(most_under, moved(true));
+  CHECK_MSG(most_under == 0, std::to_string(most_under));
+  CHECK(b.air == 0);
+  const double first = moved(false);  // just up: eased in, not at once
+  CHECK(b.air > 0 && b.air < 1 && first < most_air);
+  for (int i = 0; i < int(cl::kBreathBackS * 60) + 2; i++) moved(false);
+  CHECK(b.air == 1);
+  double most_back = 0;
+  for (int i = 0; i < 60 * 3; i++) most_back = std::max(most_back, moved(false));
+  CHECK(most_back > 0);
+}

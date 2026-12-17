@@ -408,10 +408,16 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   v.body_cut = {};
   if (v.body && l.server != nullptr && me.entity > 0 && !me.dead && !intermission)
     v.body_cut = place_own_body(v.body_build, v.pose);
-  // The breathing head (v_breath): alive, its pace from how hard he has run.
-  if (l.server != nullptr && me.entity > 0 && !me.dead && !intermission)
+  // The breathing head (v_breath): alive, its pace from how hard he has run, held under water.
+  if (l.server != nullptr && me.entity > 0 && !me.dead && !intermission) {
+    const sh::BrushModel* world =
+        l.map != nullptr && l.map->from_file && !l.map->bsp.world.models.empty()
+            ? &l.map->bsp.world.models[0]
+            : nullptr;
     breathe(v.breathing, v.breath * v.motion, ge::core::hypot(me.velocity.x, me.velocity.y),
-            me.on_ground, me.velocity.z, dt, v.pose);
+            me.on_ground, me.velocity.z, eye_under_liquid(world, me.origin + me.view_ofs), dt,
+            v.pose);
+  }
   ge::camera::to_frame_view(v.pose, view);
   return view;
 }

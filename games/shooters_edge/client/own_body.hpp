@@ -19,6 +19,7 @@
 // ge:summary neck drawn in first person
 // ge:keywords v_body own-body full-body-awareness first-person-body own_body_build apply_own_body
 // ge:keywords own_body_figure body-cut neck look-down v_body_ahead v_body_neck v_body_hide
+// ge:keywords v_breath breath-held under-water eye_under_liquid
 // ge:skill camera shooter
 // ge:test tests/shooters_edge_own_body_test.cpp
 #pragma once
@@ -29,6 +30,7 @@
 #include "camera/cvars.hpp"
 #include "camera/own_body.hpp"
 #include "camera/pose.hpp"
+#include "shooter/brush_hull.hpp"
 
 namespace shooters_edge::client {
 
@@ -45,19 +47,29 @@ struct OwnBodyCut {
 ge::camera::OwnBody own_body_build(std::string_view game_id);
 
 // THE BREATHING HEAD (v_breath, camera/breath.hpp): the breath's state carried from frame to
-// frame, harder and faster after running.
+// frame, harder and faster after running. Under water the breath is held: the eye's breathing
+// fades out as the eye goes under and back in after it comes up (`air`, 0 to 1), the effort still
+// kept, so a long swim comes up panting.
 struct OwnBreath {
   ge::camera::BreathRow row;
   ge::camera::BreathState state;
   bool was_grounded = true;
+  double air = 1;  // how much of the breath the eye shows: 0 under water, 1 in the air
 };
+
+// The seconds the breath takes to stop as the eye goes under, and to come back after it surfaces.
+inline constexpr double kBreathHoldS = 0.2;
+inline constexpr double kBreathBackS = 0.6;
+
+// Whether `eye` (map units) is in water, slime or lava in `world`'s point hull; no world: never.
+bool eye_under_liquid(const ge::shooter::BrushModel* world, ge::shooter::Vec3f eye);
 
 // One frame of breathing laid on `pose`: the player's speed over the ground (`speed`, map units a
 // second), whether he stands on it and his climb (`climb`, units a second: leaving the ground
 // rising is a jump), `scale` v_breath times v_motion (0: the eye untouched, the breath still kept
-// so it runs on when turned back on).
-void breathe(OwnBreath& b, double scale, double speed, bool grounded, double climb, double dt,
-             ge::camera::Pose& pose);
+// so it runs on when turned back on), `under` the eye in a liquid (the breath held).
+void breathe(OwnBreath& b, double scale, double speed, bool grounded, double climb, bool under,
+             double dt, ge::camera::Pose& pose);
 
 // The build for this frame: `game_id`'s with the player's v_body_* over it.
 ge::camera::OwnBody own_body_of_game(const ge::camera::CameraCvars& c, std::string_view game_id);
