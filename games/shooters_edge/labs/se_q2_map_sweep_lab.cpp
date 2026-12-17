@@ -36,6 +36,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -128,7 +129,7 @@ Row sweep(const cl::SearchPath& files, const std::string& name, int frames) {
   r.kinds = kinds.size();
   const bool dm = deathmatch_only(bsp);
   r.mode = dm ? "deathmatch" : "single";
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {dm ? "deathmatch 1" : "deathmatch 0", "coop 0", "skill 1"};
   opt.files = &files;  // the game folder: a mission pack's plays its rules
   cl::Listen l;

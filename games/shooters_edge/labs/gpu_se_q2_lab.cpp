@@ -50,6 +50,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -227,7 +228,8 @@ Walk walk(const std::vector<uint8_t>& file, const std::string& name, float turn,
   std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(file, name, error);
   if (!map) return out;
   cl::Listen l;
-  if (!cl::listen_start(l, progs, std::move(map), shooters_edge::net::listen_options(), error))
+  if (!cl::listen_start(l, progs, std::move(map), shooters_edge::net::game_listen_options("q2"),
+                        error))
     return out;
   out.started = true;
   if (const shooters_edge::server::Q2Server* sq = shooters_edge::server::q2_of(*l.rules)) {

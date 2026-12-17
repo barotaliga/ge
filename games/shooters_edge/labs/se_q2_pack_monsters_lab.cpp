@@ -32,6 +32,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/defs/q2_pack.hpp"
@@ -82,7 +83,7 @@ sv::Q2Server* start(gl::Lab& lab, const cl::SearchPath& files, const std::string
                     cl::Listen& l, gc::Q2Pack pack) {
   std::string error;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, name, error);
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0", "skill 1"};
   opt.files = &files;  // the pack's rules
   if (!map || !cl::listen_start(l, progs(), std::move(map), opt, error)) {
