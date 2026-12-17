@@ -318,3 +318,19 @@ TEST(quakes_lightning_gun_discharges_under_water_in_the_arena) {
     }
   }
 }
+
+// Quake's view models rest on their first frame and play the rest once a shot, ten a second;
+// the nailgun goes round them while it fires.
+TEST(quakes_view_models_rest_and_fire_on_their_own_frames) {
+  const sv::Q3Wear* wear = sv::q3_wear("q1");
+  if (wear == nullptr) return;
+  const pf::WeaponRow& rocket = *wear->arm[gc::kQ3RocketLauncher];
+  CHECK(rocket.view == "progs/v_rock2.mdl");
+  CHECK(sv::q3_worn_view_frame(rocket, -1, false, 0, 7) == 0);
+  CHECK(sv::q3_worn_view_frame(rocket, 0, true, 0, 7) == 1);
+  CHECK(sv::q3_worn_view_frame(rocket, 550, false, 0, 7) == 6);
+  CHECK(sv::q3_worn_view_frame(rocket, 700, false, 0, 7) == 0);
+  const pf::WeaponRow& nails = *wear->arm[gc::kQ3PlasmaGun];
+  CHECK(sv::q3_worn_view_frame(nails, 0, true, 800, 9) == 1);
+  CHECK(sv::q3_worn_view_frame(nails, 0, true, 900, 9) == 2);
+}

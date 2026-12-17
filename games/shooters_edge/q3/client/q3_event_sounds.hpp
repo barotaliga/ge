@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 
 namespace shooters_edge::client {
@@ -73,6 +74,9 @@ struct Q3SoundAsk {
   // start only on the first press (its arc hums on while it is held).
   bool held_beam = false;
   uint32_t roll = 0;  // the chance, the same for the same moment
+  // Another game's weapon fired from the slot (the server's `sv_wear`): its own fire and its
+  // missile's blast or hit are heard in the slot's place; null: the slot's own.
+  const profiles::WeaponRow* worn = nullptr;
 };
 
 // The cues of `ask`, added to `out` in the order they start; none for an event that is silent

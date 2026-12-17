@@ -65,6 +65,7 @@
 #include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace shooters_edge::client {
 
@@ -249,6 +250,9 @@ struct Q3Scene {
   std::vector<Q3SceneLight> lights;
   std::vector<Q3SceneEffect> effects;
   std::vector<Q3SceneLine> lines;
+  // Another game's weapons in the slots (the server's `sv_wear`, its system info), drawn as their
+  // own (q3_worn_things.hpp); null: Quake III Arena's own.
+  const server::Q3Wear* wear = nullptr;
 };
 
 // `e` of a snapshot at `scene.time_ms` put in the list its kind belongs to (none: a trigger, an

@@ -463,7 +463,10 @@ void Q3Things::add_wounds(const Q3Scene& scene) {
 void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot) {
   if (shot.weapon <= gc::kQ3WeaponNone || shot.weapon >= gc::kQ3TeamArenaWeaponCount) return;
   if (!fits(shot_size_.times(2))) return;
-  if (shot.weapon == gc::kQ3PlasmaGun) {
+  // Another game's missile in the slot's place: its own model, along the way it flies.
+  const Q3WornArm* worn = worn_arm(shot.weapon);
+  if (worn != nullptr && !worn->has_missile) worn = nullptr;
+  if (worn == nullptr && shot.weapon == gc::kQ3PlasmaGun) {
     // Each view sees it face on.
     add_picture(eyes_.eye, shot.origin, kPlasmaRadius, plasma_, eyes_.through != nullptr ? 1 : 0);
     if (eyes_.through != nullptr) {
@@ -471,9 +474,11 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
     }
     return;
   }
-  if (!missile_read_[size_t(shot.weapon)]) return;
+  if (worn == nullptr && !missile_read_[size_t(shot.weapon)]) return;
   const bool blue = shot.weapon == gc::kQ3ProxLauncher && shot.team == gc::kQ3TeamBlue;
-  const Thing& missile = blue && blue_mine_read_ ? blue_mine_ : missiles_[size_t(shot.weapon)];
+  const Thing& missile = worn != nullptr           ? worn->missile
+                         : blue && blue_mine_read_ ? blue_mine_
+                                                   : missiles_[size_t(shot.weapon)];
   ca::Q3ModelOnFrame on;
   on.model = &missile.model;
   on.look = &missile.look;

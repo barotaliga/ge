@@ -215,7 +215,49 @@ std::string q3_step_file(gc::Q3Footsteps kind, char number) {
   return out;
 }
 
+namespace {
+
+// A file of a worn row's ("-": none).
+bool named(std::string_view file) { return !file.empty() && file != "-"; }
+
+// What another game's missile is heard by where it ends (`on_wall`: on no body): its blast, or a
+// nail's tink off a wall (one in five a ricochet), or a bolt's hiss; nothing else.
+std::string worn_end(const profiles::WeaponRow& row, bool on_wall, uint32_t roll) {
+  if (named(row.blast_sound)) return std::string(row.blast_sound);
+  if (!on_wall) return {};
+  if (row.fire == profiles::Fire::spike) {
+    if (roll % 5 != 0) return "weapons/tink1.wav";
+    const uint32_t ric = (roll / 5) & 3;
+    return ric == 1 ? "weapons/ric1.wav" : ric == 2 ? "weapons/ric2.wav" : "weapons/ric3.wav";
+  }
+  if (row.fire == profiles::Fire::q2_blaster || row.fire == profiles::Fire::q2_hyperblaster)
+    return "weapons/lashit.wav";
+  return {};
+}
+
+}  // namespace
+
 void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
+  // Another game's weapon in the slot: its own fire, and its missile's end, in the slot's place.
+  if (ask.worn != nullptr) {
+    switch (ask.event) {
+      case gc::kQ3EvFireWeapon:
+        if (ask.held_beam && ask.worn->fire == profiles::Fire::beam) return;
+        if (ask.quad) add(out, "items/damage3.wav", kQ3ChanItem);
+        if (named(ask.worn->fire_sound)) add(out, std::string(ask.worn->fire_sound), kQ3ChanWeapon);
+        return;
+      case gc::kQ3EvMissileHit:
+      case gc::kQ3EvMissileMiss:
+      case gc::kQ3EvMissileMissMetal:
+        add(out, worn_end(*ask.worn, ask.event != gc::kQ3EvMissileHit, ask.roll));
+        return;
+      case gc::kQ3EvGrenadeBounce:
+        if (named(ask.worn->land_sound)) add(out, std::string(ask.worn->land_sound));
+        return;
+      default:
+        break;
+    }
+  }
   for (const EventRow& row : kByEvent)
     if (row.event == ask.event)
       add(out, drawn(row.file, row.count, ask.roll), row.channel, row.from);

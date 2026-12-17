@@ -172,6 +172,8 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   }
   Q3SoundAsk ask;
   ask.event = h.event, ask.parm = h.parm, ask.weapon = h.weapon, ask.quad = h.quad;
+  if (p.wear != nullptr && h.weapon > gc::kQ3WeaponNone && h.weapon < gc::kQ3WeaponCount)
+    ask.worn = p.wear->arm[size_t(h.weapon)];
   ask.held_beam = h.entity >= 0 && h.entity < gc::kQ3MaxClients && p.firing[size_t(h.entity)];
   // The chance: folded from the moment and the entity, the same on every playing.
   ask.roll = (uint32_t(time) * 2654435761u ^ uint32_t(h.entity) * 40503u ^ uint32_t(h.event)) >> 7;

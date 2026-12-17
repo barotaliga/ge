@@ -41,6 +41,7 @@
 #include "shooters_edge/q3/client/q3_team_arena_looks.hpp"
 #include "shooters_edge/q3/client/q3_team_bases.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
+#include "shooters_edge/q3/client/q3_worn_things.hpp"
 #include "shooters_edge/q3/client/q3_wounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
@@ -198,6 +199,8 @@ class Q3Things final : public WorldThings {
                 int torso_frame, float torso_back, Remembered& memory, int32_t now_ms);
   void add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                       const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
+  void add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                     const Q3WornArm& worn);
   // `material` 0 or more: every surface drawn in it (an item coming back, as its hologram).
   void add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item,
                 int32_t material = -1);
@@ -234,6 +237,11 @@ class Q3Things final : public WorldThings {
   std::array<Arm, gc::kQ3TeamArenaWeaponCount> arms_{};
   std::array<Thing, gc::kQ3TeamArenaWeaponCount> missiles_{};
   std::array<bool, gc::kQ3TeamArenaWeaponCount> missile_read_{};
+  // Another game's weapons in the slots (q3_worn_things.hpp): every wear the files can draw, and
+  // the one the frame's scene wears (null: the slots' own).
+  std::vector<Q3WornSet> worn_;
+  const server::Q3Wear* wear_ = nullptr;
+  const Q3WornArm* worn_arm(int32_t weapon) const { return q3_worn_arm(worn_, wear_, weapon); }
   Thing blue_mine_;  // a mine the blue side laid
   bool blue_mine_read_ = false;
   std::vector<std::unique_ptr<Thing>> props_;  // by the number a frame names a model with

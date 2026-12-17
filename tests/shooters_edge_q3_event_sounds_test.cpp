@@ -1,18 +1,20 @@
 // Tests of Quake III Arena's events as sound cues (q3/client/q3_event_sounds.hpp): a step's four
 // files, a weapon's shot and where it ends, an item's own sound, a holdable used, the voice by
-// the health left and by the figure.
+// the health left and by the figure; another game's weapon in a slot heard as its own.
 //
 // ge:summary Tests of Quake III Arena's event sound cues: steps, shots, impacts, items, voices
 // ge:keywords test q3 event-sounds cues footsteps weapon-fire impact item-pickup voice pain
 // ge:skill shooter audio
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace {
 
@@ -212,3 +214,55 @@ TEST(team_arena_s_obelisk_and_sphere_are_struck_the_kamikaze_heard_everywhere) {
   c = cues(int32_t(gc::kQ3EvUseItem0) + int32_t(gc::kQ3HoldInvulnerability));
   CHECK(c.size() == 1 && c[0].name == "items/invul_activate.wav");
 }
+
+#if SE_REMIX_Q1_Q3 || SE_REMIX_Q2_Q3
+// Another game's weapon in a slot (the server's `sv_wear`): its own fire, its missile's blast,
+// bounce and hit off a wall, in the slot's place; none of the slot's own.
+namespace {
+std::vector<cl::Q3SoundCue> worn_cues(std::string_view game, int32_t event, int32_t weapon,
+                                      uint32_t roll = 0, bool held_beam = false) {
+  cl::Q3SoundAsk ask;
+  ask.event = event, ask.weapon = weapon, ask.roll = roll, ask.held_beam = held_beam;
+  const shooters_edge::server::Q3Wear* wear = shooters_edge::server::q3_wear(game);
+  CHECK(wear != nullptr);
+  if (wear != nullptr) ask.worn = wear->arm[size_t(weapon)];
+  std::vector<cl::Q3SoundCue> out;
+  cl::q3_event_cues(ask, out);
+  return out;
+}
+}  // namespace
+#endif
+
+#if SE_REMIX_Q1_Q3
+TEST(quakes_weapons_in_the_slots_are_heard_as_their_own) {
+  auto c = worn_cues("q1", gc::kQ3EvFireWeapon, gc::kQ3RocketLauncher);
+  CHECK(c.size() == 1 && c[0].name == "weapons/sgun1.wav" && c[0].channel == cl::kQ3ChanWeapon);
+  c = worn_cues("q1", gc::kQ3EvMissileMiss, gc::kQ3RocketLauncher);
+  CHECK(c.size() == 1 && c[0].name == "weapons/r_exp3.wav");
+  c = worn_cues("q1", gc::kQ3EvGrenadeBounce, gc::kQ3GrenadeLauncher);
+  CHECK(c.size() == 1 && c[0].name == "weapons/bounce.wav");
+  // A nail tinks off a wall, one in five a ricochet, and is silent in a body.
+  std::set<std::string> ends;
+  for (uint32_t roll = 0; roll < 40; roll++)
+    for (const cl::Q3SoundCue& e : worn_cues("q1", gc::kQ3EvMissileMiss, gc::kQ3PlasmaGun, roll))
+      ends.insert(e.name);
+  CHECK(ends.count("weapons/tink1.wav") == 1 && ends.count("weapons/ric1.wav") == 1);
+  CHECK(worn_cues("q1", gc::kQ3EvMissileHit, gc::kQ3PlasmaGun).empty());
+  // The lightning gun is heard as its firing starts, not again while it is held.
+  CHECK(worn_cues("q1", gc::kQ3EvFireWeapon, gc::kQ3LightningGun).size() == 1);
+  CHECK(worn_cues("q1", gc::kQ3EvFireWeapon, gc::kQ3LightningGun, 0, true).empty());
+}
+#endif
+
+#if SE_REMIX_Q2_Q3
+TEST(quake_twos_weapons_in_the_slots_are_heard_as_their_own) {
+  auto c = worn_cues("q2", gc::kQ3EvFireWeapon, gc::kQ3PlasmaGun);
+  CHECK(c.size() == 1 && c[0].name == "weapons/hyprbf1a.wav");
+  c = worn_cues("q2", gc::kQ3EvMissileMiss, gc::kQ3Gauntlet);
+  CHECK(c.size() == 1 && c[0].name == "weapons/lashit.wav");
+  c = worn_cues("q2", gc::kQ3EvMissileHit, gc::kQ3RocketLauncher);
+  CHECK(c.size() == 1 && c[0].name == gc::kQ2RocketBoom);
+  c = worn_cues("q2", gc::kQ3EvGrenadeBounce, gc::kQ3GrenadeLauncher);
+  CHECK(c.size() == 1 && c[0].name == gc::kQ2GrenadeBounce);
+}
+#endif

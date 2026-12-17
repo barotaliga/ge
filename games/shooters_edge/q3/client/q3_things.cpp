@@ -255,6 +255,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
   if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
   scene = with_own_shots(f, *scene);
+  wear_ = scene->wear;
   // The scene's clock a frame ago; the same clock drawn twice is one frame.
   if (scene->time_ms != now_ms_) {
     before_ms_ = now_ms_;
