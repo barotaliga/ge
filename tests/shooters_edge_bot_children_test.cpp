@@ -1,7 +1,8 @@
 // The window's bots as sebot child processes (games/shooters_edge/client/bot_children.hpp): the
 // arguments a child is given, lines that are not the window's (another word, a server that seats
 // its own bots), sebot missing said in a player's words, and a stand-in program started by
-// addbot, ended by removebot and stopped with the window.
+// addbot (a count of them at once), ended by removebot (one or all) and stopped with the
+// window.
 //
 // ge:summary Tests the window's bots: sebot's arguments, its absence, addbot, removebot and stop
 // ge:keywords test addbot removebot sebot child-process stand-in bot_children
@@ -93,8 +94,17 @@ TEST(addbot_starts_a_child_removebot_ends_the_newest_and_stop_ends_the_rest) {
   CHECK(b.pids.size() == 1 && b.pids[0] == first);
   CHECK(!ge::server::process_alive(second));
 
+  CHECK(cl::bot_children_word(b, place, "addbot 3 novice", said));
+  CHECK_MSG(said == "3 bots (novice) are joining the game.", said);
+  CHECK(b.pids.size() == 4 && b.started == 5);
+  CHECK(cl::bot_children_word(b, place, "removebot all", said));
+  CHECK(b.pids.empty());
+
+  CHECK(cl::bot_children_word(b, place, "addbot", said));
+  const long first_again = b.pids[0];
   CHECK(cl::bot_children_stop(b));
-  CHECK(b.pids.empty() && !ge::server::process_alive(first));
+  CHECK(b.pids.empty() && !ge::server::process_alive(first_again));
+  CHECK(!ge::server::process_alive(first));
   std::ifstream log(root / "sebot-0.log");
   std::string text((std::istreambuf_iterator<char>(log)), std::istreambuf_iterator<char>());
   CHECK_MSG(text.find("connect 127.0.0.1:27500 --game=q2") != std::string::npos, text);

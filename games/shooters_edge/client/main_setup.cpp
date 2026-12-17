@@ -427,6 +427,7 @@ void add_client_commands(MainEarly& early) {
     }
     return sn::remote_lobby(remote, w);  // a server joined takes the lobby's words
   });
+  console.add_command_synonym("delbot", "removebot");  // the window's bots, by either name
   ge::console::add_talk(console, con_view, talk);
   remote.talk = &talk;
   sn::add_server_commands(console, listen, remote);  // users, status, rcon, cmd, score, inven
