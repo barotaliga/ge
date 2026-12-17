@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -23,9 +24,11 @@
 #include <vector>
 
 #include "assets/pcx.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/palette.hpp"
 #include "shooters_edge/classic/enhance/weapons.hpp"
+#include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -279,6 +282,12 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     why = "no gfx/palette.lmp in the files to colour Quake's held weapons";
     return false;
   }
+  // The game's materials, read once a third-family weapon asks for its surfaces' pictures.
+  std::optional<ge::classic::content::MaterialSet> book;
+  const auto materials = [&]() -> const ge::brush::MaterialBook* {
+    if (!book) book = ge::classic::content::open_materials(files);
+    return &book->book;
+  };
   int found = 0;
   std::string missing;
   for (size_t w = 0; w < size_t(server::kSqWeaponCount); w++) {
@@ -287,7 +296,11 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
                                  : std::string(server::kSqWeapons[w].view_model);
     OpenedModel m;
     std::string error;
-    if (!open_model(self, files, name, m, error) || m.form != ModelForm::morph) {
+    // A weapon of the third family (Quake III Arena's, `sv_wear q3`): its weapon, hands and
+    // barrel files joined at the eye (classic/held_parts.hpp).
+    if (ge::classic::joins_parts(name)
+            ? !ge::classic::held_parts(files, name, m, error, materials())
+            : !open_model(self, files, name, m, error) || m.form != ModelForm::morph) {
       // A mission pack's weapon is held only under that pack, whose files have it, and Quake's
       // weapons only while the rules wear them, whose files have those: elsewhere its place in
       // the order is kept by the blaster's model, never drawn. A remix's list names every row,
