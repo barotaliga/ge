@@ -463,6 +463,10 @@ target_link_libraries(shooters_edge_client PUBLIC shooters_edge_server shooters_
                                                   ge_brush ge_camera ge_input ge_audio ge_net
                                                   ge_ui ge_replay ge_morph shooters_edge_menu
                                                   shooters_edge_enhance ge_tv)
+# The client's game modules point at faces the protocol's library holds (Quake II's replay face,
+# kQ2Replay in q2/net/q2_tv.cpp), and that library links the client: the two are a cycle, said
+# here so CMake repeats them on the link line, as a one-pass linker (GNU ld) needs.
+target_link_libraries(shooters_edge_client PUBLIC shooters_edge_classic)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_client)
 # The QuakeWorld bundle's configs, the pack `cfg_nquake` lays under the player's settings
 # (q1/client/nquake.hpp; q1/client/nq/README.md says which files and their licence).
