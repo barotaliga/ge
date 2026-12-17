@@ -59,8 +59,9 @@ inline constexpr const char* kQ3NoAmmoSound = "weapons/noammo.wav";
 // The missile another game's window draws for the plasma gun's shot: the plasma ball's glow
 // material (a name with no kind: classic/shot_glow.hpp).
 inline constexpr const char* kQ3PlasmaGlow = "sprites/plasma1";
-// The rail's line as a named effect a client draws.
-inline constexpr const char* kQ3RailLine = "te_railtrail";
+// The rail's line as a named effect a client draws: Quake III Arena's own (its module's named
+// trail, q3/client/q3_world_fx.cpp), never another game's rail by its name.
+inline constexpr const char* kQ3RailLine = "q3_railtrail";
 
 // What a kill by `weapon` reads; `blast`: by its missile's blast rather than its hit.
 struct Q3ArmWords {

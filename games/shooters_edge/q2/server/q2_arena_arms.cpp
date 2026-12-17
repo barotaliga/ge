@@ -44,7 +44,7 @@ constexpr float kPrestep = float(gc::kQ3MissilePrestepMs) * 0.001f;
 constexpr const char* kBlood = "te_blood";
 constexpr const char* kBulletMark = "te_gunshot";
 constexpr const char* kPelletMark = "te_shotgun";
-constexpr const char* kRailTrail = "te_railtrail";
+constexpr const char* kRailTrail = gc::kQ3RailLine;  // its own, to our client alone
 constexpr const char* kBeam = "te_heatbeam";
 
 int at(SqAmmo a) { return static_cast<int>(a); }
@@ -94,7 +94,8 @@ int32_t draw(Q2Server& s, double below) {
 }
 
 // The rail: a line through up to `kQ3RailMaxHits` players, each harmed, to the first thing solid.
-void rail(Q2Server& s, int slot, sh::Vec3f from, sh::Vec3f forward, int damage, int w) {
+void rail(Q2Server& s, int slot, sh::Vec3f from, const sh::ViewAxes& ax, int damage, int w) {
+  const sh::Vec3f forward = ax.forward;
   const sh::Vec3f to = from + forward * gc::kQ3RailReach;
   uint32_t skip = 1u << slot;
   Line l;
@@ -105,7 +106,9 @@ void rail(Q2Server& s, int slot, sh::Vec3f from, sh::Vec3f forward, int damage, 
     skip |= 1u << l.player;
   }
   strike(s, slot, l, forward, damage, w, nullptr);
-  fight_line_effect(s, kRailTrail, from, l.end, slot + 1);
+  // Its trail from nearer the drawn gun.
+  const sh::Vec3f start = from + ax.right * gc::kQ3RailTrailBeside + ax.up * gc::kQ3RailTrailBelow;
+  fight_line_effect(s, kRailTrail, start, l.end, slot + 1);
 }
 
 // The missile of `weapon` launched from `muzzle` along `forward`, already 50 ms on its way.
@@ -256,7 +259,7 @@ void arena_fire(Q2Server& s, int slot, int shots) {
     }
     case gc::Q3Shot::rail: {
       const FightLagScope lag(s, slot);
-      rail(s, slot, muzzle, ax.forward, damage, w);
+      rail(s, slot, muzzle, ax, damage, w);
       return;
     }
     case gc::Q3Shot::missile:
