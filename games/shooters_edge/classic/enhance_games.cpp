@@ -60,8 +60,9 @@ constexpr GameReach kReach[] = {
     {"r_beams", "WWUW",
      "q2: read by its own effects, not checked yet; q3: the lightning gun's bolt, sent as its "
      "line"},
-    {"r_warps", "WWUP",
-     "q2: not checked yet; q3: the dust and the view's warp, its figures not dissolved (M107f)"},
+    {"r_warps", "WWUW",
+     "q2: not checked yet; q3: the dust, the view's warp and its figures dissolving in; one "
+     "leaving goes at once, its dust where it stood"},
     {"r_respawns", "WWUW",
      "q2: not checked yet; q3: clocked from each pickup seen by the game's own times (a map's "
      "wait or spread is not known to a client)"},

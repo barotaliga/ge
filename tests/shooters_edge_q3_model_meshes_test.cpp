@@ -468,4 +468,21 @@ TEST(a_shell_draws_each_part_once_more_and_moving_lights_reach_the_figure) {
   CHECK(!drawn.empty() && drawn[0][1] == unlit[1]);
 }
 
+TEST(a_figure_coming_into_being_carries_its_warp_on_its_own_meshes_alone) {
+  ca::Q3MeshList list;
+  ba::PlacedMesh mesh;
+  for (int i = 0; i < 4; ++i) (void)list.add(mesh, 3, 3);
+  ge::render::MorphWarp warp;
+  warp.shown = 0.25f;
+  warp.axis[2] = 1;
+  const float from[3] = {10, 20, 30};
+  list.warp(1, 2, warp, from);
+  const std::span<const ba::PlacedMesh> placed = list.placed();
+  CHECK(placed[0].warp.shown == 1 && placed[3].warp.shown == 1);
+  CHECK(placed[1].warp.shown == 0.25f && placed[2].warp.shown == 0.25f);
+  CHECK(placed[2].warp_from[0] == 10 && placed[2].warp_from[2] == 30);
+  // A record of an unwarped mesh is whole.
+  CHECK(ba::StageRecord{}.warp[0] == 1);
+}
+
 }  // namespace
