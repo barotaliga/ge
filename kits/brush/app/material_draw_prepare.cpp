@@ -120,19 +120,24 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   call.base = base;
   call.from = played ? 3 : 1;
   call.held = mesh.shown == 1;
-  // Coming into being: every draw of it dissolves alike.
+  // Coming into being: every draw of it dissolves alike. Burning: every draw chars alike. Both
+  // read the mesh's own frame in metres (the warp's last word).
   const bool warped = mesh.warp.shown < 1;
+  const ge::render::MorphBurn& b = mesh.burn;
+  const bool burnt = b.charred > 0 || b.embers > 0 || b.etched > 0;
   float warp[16] = {};
-  if (warped) {
-    ge::render::pack_warp(mesh.warp, warp);
-    warp[15] = float(kUnitM);
-  }
+  ge::render::pack_warp(mesh.warp, warp);
+  warp[15] = float(kUnitM);
   const auto keep = [&](StageRecord record) {
     place_record(pass.eye.at, &mesh.place, &record);
     record.morph = morph;
-    if (warped) {
-      std::copy_n(warp, 16, record.warp);
-      std::copy_n(mesh.warp_from, 3, record.warp_from);
+    if (warped || burnt) std::copy_n(warp, 16, record.warp);
+    if (warped) std::copy_n(mesh.warp_from, 3, record.warp_from);
+    if (burnt) {
+      record.burn[0] = b.charred;
+      record.burn[1] = b.embers;
+      record.burn[2] = b.etched;
+      record.burn[3] = b.seed;
     }
     d.staged.push_back(record);
     d.calls.push_back(call);

@@ -108,6 +108,8 @@ struct PlacedMesh {
   // units), the same for every mesh of one figure.
   ge::render::MorphWarp warp;
   float warp_from[3] = {};
+  // Burning (r_burning): its skin charred, its embers glowing, etched by acid; all 0: none.
+  ge::render::MorphBurn burn;
 };
 
 // The most a frame's meshes come to, in all, and the most lights that move it holds (0: their

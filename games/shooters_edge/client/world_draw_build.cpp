@@ -233,7 +233,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
-      materials_picture(*f.materials, f.picture);
+      materials_picture(*f.materials, f.picture, &f.burning);
       return;
     }
     if (!f.modern_later) create_modern_map(d, f);
@@ -246,7 +246,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     if (read.materials) {
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
-      materials_picture(*f.materials, f.picture);
+      materials_picture(*f.materials, f.picture, &f.burning);
     }
   } else if (step == 3) {
     GE_ZONE("load.models");

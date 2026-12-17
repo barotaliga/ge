@@ -24,6 +24,12 @@ constexpr float kFeetUnits = -20, kEyesUnits = 22;
 constexpr double kPlayerHeightM = 1.4, kPlayerRadiusM = 0.35;
 constexpr double kThingHeightM = 0.5, kThingRadiusM = 0.2;  // a gib, a head, a pack
 constexpr double kMostStep = 0.1;                           // s: a longer gap is a pause
+// The skin a burn leaves, toned down for the games: the char's reach at its blackest covers
+// patches of the body, about two fifths of it, never the whole (the char's soot reaches every
+// texel whose noise passes 1.15 - 1.1 x charred: 0.55 of it stops near the noise's middle), and the
+// embers in its cracks glow a fifth as bright.
+constexpr float kCharShare = 0.55f;
+constexpr float kEmberShare = 0.2f;
 
 }  // namespace
 
@@ -112,7 +118,7 @@ gr::MorphBurn burn_skin_of(const Burning& s, int entity) {
   const auto found = s.bodies.find(entity);
   if (found == s.bodies.end()) return {};
   const gr::BurnSkin k = gr::body_burn_skin(found->second.scorch);
-  return {k.charred, k.embers, k.etched, k.seed};
+  return {k.charred * kCharShare, k.embers * kEmberShare, k.etched, k.seed};
 }
 
 }  // namespace shooters_edge::client

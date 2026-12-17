@@ -110,6 +110,8 @@ struct Record {
   // metres a map unit; `warp_from` the point its sweep is measured from.
   warp: Warp,
   warp_from: vec4f,
+  // A figure's burns (material_scene.hpp's `burn`): charred, embers, etched, seed; all 0 none.
+  burn: vec4f,
 };
 @group(0) @binding(1) var<storage, read> records: array<Record>;
 // 1 x 1: red is the white of the frame played over (its luminance for a display value of 1).
@@ -426,6 +428,33 @@ fn as_display(l: vec3f) -> vec3f {
   return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
 }
 
+// A burning figure's skin at `at` (its own frame, m): blotches by noise fixed to the skin, as many
+// as each burn's level reaches. The acid pales and yellows them with pits; the fire browns their
+// rims and blackens their middles, whose cracks glow orange while the embers last.
+fn burnt_skin(b: vec4f, colour: vec3f, at: vec3f) -> vec3f {
+  let q = at * 9.0 + vec3f(b.w * 37.0);
+  let blotch = 0.65 * warp_noise(q) + 0.35 * warp_noise(q * 2.7 + vec3f(5.3));
+  var c = colour;
+  if (b.z > 0.0) {
+    let pale = vec3f(dot(c, vec3f(0.3, 0.6, 0.1))) * 0.5 + vec3f(0.27, 0.26, 0.11);
+    let pitted = 1.0 - 0.6 * smoothstep(0.55, 0.75, warp_noise(q * 4.1 + vec3f(1.7)));
+    let eaten = smoothstep(1.05 - b.z, 1.25 - b.z, blotch) * min(b.z * 1.3, 1.0);
+    c = mix(c, pale * pitted, eaten);
+  }
+  if (b.x > 0.0) {
+    let edge = 1.15 - 1.1 * b.x;
+    let black = smoothstep(edge - 0.05, edge + 0.08, blotch);
+    let rim = smoothstep(edge - 0.2, edge, blotch) * (1.0 - black);
+    c = mix(c, c * vec3f(0.45, 0.32, 0.22), rim * 0.8);
+    c = mix(c, c * 0.12, black);
+    if (b.y > 0.0) {
+      let crack = 1.0 - abs(warp_noise(q * 3.3) * 2.0 - 1.0);
+      c = c + vec3f(1.0, 0.32, 0.06) * (black * smoothstep(0.82, 0.97, crack) * b.y * 0.7);
+    }
+  }
+  return c;
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
   // Coming into being: not there yet past the cut, the band at it turned to ash.
@@ -438,6 +467,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     }
   }
   var c = stage_colour(in);
+  let b = records[in.record].burn;
+  if (any(b.xyz > vec3f(0.0))) {
+    c = vec4f(burnt_skin(b, c.rgb, in.warp_at.xyz), c.a);
+  }
   if (burn > 0.0) {
     c = vec4f(warp_shade(w, c.rgb, burn), c.a);
   }
