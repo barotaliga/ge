@@ -54,8 +54,9 @@ constexpr GameReach kReach[] = {
     {"r_flares", "WWUM", "q2: not checked yet; q3: its flares are its own (M107f)"},
     {"r_bubbles", "WWUM",
      "q2: read by its own effects, not checked yet; q3: no effects of ours (M107f)"},
-    {"r_beams", "WWUM",
-     "q2: read by its own effects, not checked yet; q3: no effects of ours (M107f)"},
+    {"r_beams", "WWUW",
+     "q2: read by its own effects, not checked yet; q3: the lightning gun's bolt, sent as its "
+     "line"},
     {"r_warps", "WWUP",
      "q2: not checked yet; q3: the dust and the view's warp, its figures not dissolved (M107f)"},
     {"r_respawns", "WWUW",

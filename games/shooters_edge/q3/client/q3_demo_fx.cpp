@@ -146,6 +146,31 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     if (taken) newest = std::max(newest, e.born_ms);
   }
   fx.game_taken_ms = newest;
+  // Each lightning gun firing: its bolt as a held beam (Effect::line, cut at the walls by the
+  // shared effects), from its muzzle to the first body it meets but its shooter's, sent anew
+  // every few hundredths of a second while it fires.
+  constexpr int32_t kBeamResendMs = 30;
+  for (const Q3SceneLine& line : scene.lines) {
+    if (line.weapon != gc::kQ3LightningGun) continue;
+    int32_t& sent = fx.game_beams[line.owner];
+    if (scene.time_ms >= sent && scene.time_ms - sent < kBeamResendMs) continue;
+    sent = scene.time_ms;
+    float reach = 1;
+    for (const Q3SceneFigure& body : scene.figures) {
+      if (body.client == line.owner || body.pose.dead) continue;
+      reach = std::min(
+          reach, q3_line_meets_box(line.from, line.to, body.origin, kQ3BodyMins, kQ3BodyMaxs));
+    }
+    Effect beam;
+    beam.kind = EffectKind::beam;
+    beam.code = 5;  // the arc gun's bolt
+    beam.entity = line.owner + 1;
+    beam.line = true;
+    beam.at = line.from;
+    beam.end = ge::shooter::mad(line.from, reach, line.to - line.from);
+    fx.effects.push_back(beam);
+  }
+  if (fx.game_beams.size() > 256) fx.game_beams.clear();
   // Each shot of a gun that throws cases, once: a flash at the gun's point along the view.
   for (const Q3SceneFigure& fig : scene.figures) {
     if (fig.fired_ms != 0 || q3_flash_case(fig.weapon, false) == nullptr) continue;

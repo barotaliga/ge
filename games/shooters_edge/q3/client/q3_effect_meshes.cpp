@@ -301,7 +301,7 @@ void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
     keep(left);
     return;
   }
-  if (line.weapon != gc::kQ3LightningGun) return;
+  if (line.weapon != gc::kQ3LightningGun || shared_.beams) return;  // else the shared beam
   const auto held = muzzles_.find(line.owner);
   const Vec3f from =
       held != muzzles_.end() ? Vec3f{held->second[0], held->second[1], held->second[2]} : line.from;

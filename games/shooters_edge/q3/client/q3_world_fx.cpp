@@ -36,6 +36,10 @@ bool q3_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxF
   return true;
 }
 
+// The lightning gun's bolt sent as its line (q3_scene_fx): the shared live beam under r_beams,
+// else nothing of the shared loop's (its drawer's own bolt stands).
+bool q3_beam(FxState&, const Effect&, bool beams, double) { return !beams; }
+
 }  // namespace
 
 extern const FxModule q3_fx_module;
@@ -49,6 +53,7 @@ const FxModule q3_fx_module = [] {
   row.own_hand_fires = q3_hand_fires();
   row.pack_point = &q3_pack_point;
   row.own_arrivals = true;  // its teleport flash, unless r_warps draws the shared warp
+  row.beam = &q3_beam;
   return row;
 }();
 
@@ -66,6 +71,7 @@ Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic)
   out.shells = on.shells;
   out.muzzles = on.muzzles;
   out.warps = on.warps;
+  out.beams = on.beams;
   return out;
 }
 
