@@ -37,6 +37,7 @@ gs::ServerConfig arena(int demo_inputs) {
   c.bots = 4;
   c.seed = 5;
   c.demo_inputs = demo_inputs;
+  c.bots_rest = 0;  // a match of bots alone, recorded: it plays on with no person on
   return c;
 }
 

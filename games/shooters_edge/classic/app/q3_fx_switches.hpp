@@ -61,11 +61,12 @@ struct Q3FxSwitches {
   float flame_pace = 2.5f;
   // The map's picture (the classic look's 46 maps), the cheats first: `r_znear` the near plane in
   // map units; `r_novis` the map's own visibility unread (only the view's edges leave surfaces
-  // out); `r_nocull` the view's edges leave none out; `r_lockpvs` what is in sight kept as it was
-  // from where the eye stood when it was set; `r_drawworld 0` the map's own surfaces and sky not
-  // drawn (doors, lifts and everything that moves still are); `r_nocurves` no curved patch drawn;
-  // `r_showcluster` the eye's cluster and area said each time they change. `r_inGameVideo 0`: a
-  // film on a wall holds its first frame.
+  // out; Quake's and Quake II's own `r_novis` set it too, over their 29 and 38 maps); `r_nocull`
+  // the view's edges leave none out; `r_lockpvs` what is in sight kept as it was from where the eye
+  // stood when it was set; `r_drawworld 0` the map's own surfaces and sky not drawn (doors, lifts
+  // and everything that moves still are); `r_nocurves` no curved patch drawn; `r_showcluster` the
+  // eye's cluster and area said each time they change. `r_inGameVideo 0`: a film on a wall holds
+  // its first frame.
   float near_units = 4;
   bool no_vis = false, no_cull = false, lock_vis = false, draw_world = true, no_curves = false;
   bool show_cluster = false;

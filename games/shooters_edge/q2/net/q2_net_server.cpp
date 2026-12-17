@@ -281,6 +281,7 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
     if (c.stage == Q2Slot::zombie && s.now - c.heard > s.cfg.zombie_time) c = Q2NetClient{};
   }
   if (s.killed) return;   // `killserver`: no game runs until the next map
+  if (s.resting) return;  // only bots on: the match stands
   if (s.game != nullptr)  // what the rules check a switch to or from watching against
     s.game->gate = {s.cfg.password, s.cfg.spectator_password,
                     s.cfg.max_spectators > 0 ? s.cfg.max_spectators : sh::kMaxClients};

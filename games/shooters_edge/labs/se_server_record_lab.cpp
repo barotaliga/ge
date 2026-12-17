@@ -185,6 +185,7 @@ void run_game(gl::Lab& lab, const std::string& game) {
   c.map = q2 ? "hall" : "arena";
   c.maxclients = slots;
   c.bots = q2 ? 0 : static_cast<int>(lab.arg_num("bots"));
+  c.bots_rest = 0;  // the match plays from the first frame, before anyone joins
   c.seed = seed;
   if (q2) c.root = hall_folder(error);
   const sv::ServerGame& g = q2 ? cn::q2_game() : cn::qw_game();
