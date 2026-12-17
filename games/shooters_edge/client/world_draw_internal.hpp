@@ -105,7 +105,11 @@ struct WorldDraw {
   bool sight_held = false;
   int32_t said_cluster = -2, said_area = -2;
   double overdraw_said_s = -1;  // r_measureOverdraw's last line, view seconds (-1 none)
-  mutable std::string note;     // said by after_world_frame
+  // r_showtris over a 29 or 38 map (world_debug_views.cpp): its pipeline made the first frame it
+  // is on.
+  ba::MaterialLines tris;
+  std::vector<float> tris_points;
+  mutable std::string note;  // said by after_world_frame
   ba::Scene scene;
   // The models' enhanced cache the world was read with (ModelLoad::cache): `remake_world_models`
   // reads the grown list the same way.
@@ -356,6 +360,18 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
 ge::render::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
                                const ge::render::FrameView& view, bool engine_fire, float shown,
                                std::span<const effects::Light> moment);
+
+// THE MAP'S DEBUG VIEWS (world_debug_views.cpp). Quake III Arena's cheats on its classic picture's
+// view, the eye's cluster and area noted while r_showcluster asks; r_measureOverdraw's line once
+// a second.
+void classic_view_switches(WorldDraw& f, ba::MaterialView& eye);
+void say_overdraw(WorldDraw& f, double now_s);
+// r_drawworld 0 and r_nocull on a 29 or 38 map's options; r_showtris's lines made for the frame
+// (after prepare_bsp: the cull's set) and drawn over the finished picture, under the 2D.
+void bsp_debug_views(const WorldDraw& f, ba::Options& o);
+void prepare_bsp_tris(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view,
+                      const ba::Options& o);
+void encode_bsp_tris(WorldDraw& f, wgpu::CommandEncoder& e, const wgpu::TextureView& target);
 
 }  // namespace detail::world_draw
 

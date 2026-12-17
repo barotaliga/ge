@@ -19,18 +19,24 @@ namespace {
 constexpr uint32_t kStatsAt = 2 * kKinds * 5;  // words before the counters (bsp_cull.wgsl)
 constexpr uint32_t kStats = 7;
 
+// The point `v` turned by the quaternion `q` about the origin, into `w`.
+void turned_point(const std::array<float, 4>& q, const float v[3], float w[3]) {
+  // v + 2w(u x v) + 2u x (u x v), u the quaternion's vector part
+  const float t[3] = {2 * (q[1] * v[2] - q[2] * v[1]), 2 * (q[2] * v[0] - q[0] * v[2]),
+                      2 * (q[0] * v[1] - q[1] * v[0])};
+  w[0] = v[0] + q[3] * t[0] + (q[1] * t[2] - q[2] * t[1]);
+  w[1] = v[1] + q[3] * t[1] + (q[2] * t[0] - q[0] * t[2]);
+  w[2] = v[2] + q[3] * t[2] + (q[0] * t[1] - q[1] * t[0]);
+}
+
 // The box `lo`..`hi` turned by `q` about the origin: the box round its eight corners turned.
 void turned_box(const std::array<float, 4>& q, float lo[3], float hi[3]) {
   float nlo[3] = {1e30f, 1e30f, 1e30f}, nhi[3] = {-1e30f, -1e30f, -1e30f};
   for (int corner = 0; corner < 8; ++corner) {
     const float v[3] = {corner & 1 ? hi[0] : lo[0], corner & 2 ? hi[1] : lo[1],
                         corner & 4 ? hi[2] : lo[2]};
-    // v + 2w(u x v) + 2u x (u x v), u the quaternion's vector part
-    const float t[3] = {2 * (q[1] * v[2] - q[2] * v[1]), 2 * (q[2] * v[0] - q[0] * v[2]),
-                        2 * (q[0] * v[1] - q[1] * v[0])};
-    const float w[3] = {v[0] + q[3] * t[0] + (q[1] * t[2] - q[2] * t[1]),
-                        v[1] + q[3] * t[1] + (q[2] * t[0] - q[0] * t[2]),
-                        v[2] + q[3] * t[2] + (q[0] * t[1] - q[1] * t[0])};
+    float w[3];
+    turned_point(q, v, w);
     for (int k = 0; k < 3; ++k) nlo[k] = std::min(nlo[k], w[k]), nhi[k] = std::max(nhi[k], w[k]);
   }
   for (int k = 0; k < 3; ++k) lo[k] = nlo[k], hi[k] = nhi[k];
@@ -196,7 +202,8 @@ void create_bsp_cull_targets(gpu::Device& device, BspCull& c, const r::FrameTarg
 
 void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const double eye[3],
                       bool pyramid, bool pvs, std::span<const uint8_t> areas, bool into_water,
-                      bool facing_only) {
+                      CullAsks asks) {
+  const bool facing_only = asks.facing_only;
   // The eye in the file's units (brush/map.hpp's `to_engine`, undone).
   const float p[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
   const Map& m = scene.map;
@@ -218,6 +225,7 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
     const uint32_t s = c.surface[i];
     const uint32_t mi = c.model[i];
     if (mi > 0 && mi < c.moves.size() && c.moves[mi][3] > 0.5f) continue;  // removed
+    if (c.world[i] && asks.no_world) continue;
     if (!c.world[i] || (s < c.seen.size() && c.seen[s])) {
       c.bits[i / 32] |= 1u << (i % 32);
       ++c.in_set;
@@ -238,8 +246,10 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
   }
   device.queue.WriteBuffer(c.pvs, 0, c.bits.data(), c.bits.size() * 4);
   device.queue.WriteBuffer(c.args, 0, c.args_reset.data(), c.args_reset.size() * 4);
-  const uint32_t params[4] = {c.chunks, std::max(c.total, 3u), pyramid && !facing_only ? 1u : 0u,
-                              facing_only ? 1u : 0u};
+  // w: 1 the faces facing the eye only, 2 no frustum (and no pyramid).
+  const bool pyramid_on = pyramid && !facing_only && !asks.no_frustum;
+  const uint32_t params[4] = {c.chunks, std::max(c.total, 3u), pyramid_on ? 1u : 0u,
+                              (facing_only ? 1u : 0u) | (asks.no_frustum ? 2u : 0u)};
   device.queue.WriteBuffer(c.params, 0, params, sizeof params);
 }
 
@@ -290,6 +300,39 @@ CullStats read_bsp_cull(gpu::Device& device, const BspCull& c) {
   s.late = v[5];
   s.away = v[6];
   return s;
+}
+
+void bsp_set_edges(const BspCull& c, const Scene& scene, const double eye[3], bool culled,
+                   std::vector<float>* points) {
+  points->clear();
+  uint32_t last = UINT32_MAX;
+  for (uint32_t i = 0; i < c.chunks && i < c.surface.size(); ++i) {
+    const uint32_t s = c.surface[i];
+    if (s == last || c.placed[i].info[0] == uint32_t(kSky)) continue;  // a patch's next piece
+    if (culled && (c.bits[i / 32] & (1u << (i % 32))) == 0) continue;
+    const uint32_t mi = c.model[i];
+    if (!culled && mi > 0 && mi < c.moves.size() && c.moves[mi][3] > 0.5f) continue;  // removed
+    if (s >= scene.face_runs.size()) continue;
+    last = s;
+    const auto [first, count] = scene.face_runs[s];
+    const bool moves = mi > 0 && mi < c.moves.size();
+    const bool turns = moves && mi < c.turns.size() && c.turns[mi][3] != 1.0f;
+    for (uint32_t t = first; t + 2 < first + count && t + 2 < scene.indices.size(); t += 3) {
+      float at[3][3];
+      for (int k = 0; k < 3; ++k) {
+        const float* p = scene.vertices[scene.indices[t + uint32_t(k)]].pos;
+        float q[3] = {p[0], p[1], p[2]};
+        if (turns) turned_point(c.turns[mi], p, q);
+        for (int a = 0; a < 3; ++a)
+          at[k][a] = float(double(q[a]) + (moves ? c.moves[mi][size_t(a)] : 0.0f) - eye[a]);
+      }
+      for (int k = 0; k < 3; ++k) {
+        points->insert(points->end(), at[k], at[k] + 3);
+        points->insert(points->end(), at[(k + 1) % 3], at[(k + 1) % 3] + 3);
+      }
+      if (points->size() / 3 >= kMostLinePoints) return;
+    }
+  }
 }
 
 }  // namespace ge::brush::app

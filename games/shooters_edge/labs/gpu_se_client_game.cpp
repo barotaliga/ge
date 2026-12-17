@@ -45,6 +45,7 @@
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "shooters_edge/client/corners.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/held.hpp"
@@ -370,6 +371,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   for (int k = 0; k < 2; ++k) {
     shooters_edge::look::add_picture_cvars(con[k], looks[k]);
     shooters_edge::menu::add_quality(con[k]);  // `--cvars="r_quality 5"`: a level of the preset
+    // `--cvars="r_showtris 1"`: the map's debugging views (r_novis, r_nocull, r_drawworld)
+    shooters_edge::client::add_map_cheats(con[k].cvars(), looks[k].q3fx);
+    con[k].cvars().set("sv_cheats", "1", ge::console::Source::code);  // the lab's own server
     if (remix.figure != nullptr) looks[k].all_figures = remix.figure->folder;
   }
   const std::string before = lab.arg("before");
