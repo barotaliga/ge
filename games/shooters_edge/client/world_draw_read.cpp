@@ -296,9 +296,18 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   read_sky_box(files, map_palette, r->scene, picture, map.name);
   // r_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
   // adds its bounce under the live lights (look.cpp).
+  // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
+  // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
+  const bool modern = look::look_of(picture) != look::Look::classic;
+  const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
+  const bool accents = modern && picture.light_accents > 0.5;
+  if (sources > 0 || accents) ba::sort_scene_lights(r->scene, sources >= 2, accents);
   if (picture.ce.rebake && !cache.empty()) {
     ge::brush::Rebaked baked;
-    if (ge::classic::cached_rebake(cache, map.name, r->scene.map.vertices.size(), &baked)) {
+    const size_t vertices = r->scene.map.vertices.size();
+    // Under r_light_sources 2 the light made from the real sources, where the cache has it.
+    if ((sources >= 2 && ge::classic::cached_rebake(cache, map.name, vertices, &baked, true)) ||
+        ge::classic::cached_rebake(cache, map.name, vertices, &baked)) {
       ba::attach_rebake(r->scene, std::move(baked));
       ge::core::output::status("shooters_edge: the rebaked light of " + map.name + " from " +
                                cache.string());

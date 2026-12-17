@@ -17,6 +17,7 @@
 #include <string_view>
 #include <vector>
 
+#include "brush/light_sources.hpp"
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
 #include "brush/read.hpp"
@@ -195,6 +196,11 @@ struct PointLight {
   // where the map's own light comes from its panels; never baked (the panels' faces light a
   // rebake).
   bool panel = false;
+  // What it shines from, under the modern look's real sources (`sort_scene_lights`,
+  // brush/light_sources.hpp): a lamp, the sky, a glowing pool, or nothing seen (a fill light).
+  // `home` is where the map placed it; `pos` is moved to its source when the light is handed.
+  LightSource source = LightSource::fill;
+  double home[3] = {0, 0, 0};
   // Its fall-off and its cone, as the entity's (brush/lights.hpp's LightEntity).
   double gain = 1;
   double soft_m = 0;
@@ -300,6 +306,9 @@ struct Scene {
   std::vector<uint32_t> column_indices;
   std::vector<Portal> column_portals;
   std::vector<PointLight> lights;
+  // The bright details' own small lights (brush/light_sources.hpp's accents; `sort_scene_lights`
+  // fills them under r_light_accents): never shadowed, added over the map's light.
+  std::vector<AccentLight> accents;
   double mins[3] = {0, 0, 0}, maxs[3] = {0, 0, 0};  // engine metres
   // Where the player starts: engine metres and a heading.
   double start[3] = {0, 0, 0};
@@ -423,6 +432,14 @@ inline constexpr double kFixtureM = 1.0;
 inline constexpr double kFixtureGlow = 0.03;
 // Sets every light's `seen` (above) in `scene`; returns how many are seen.
 size_t seen_lights(Scene& scene);
+
+// THE REAL SOURCES (brush/light_sources.hpp), sorted once a map when the modern look asks:
+// every light's `source` set, and with `hand` the fill lights that see a source within their reach
+// moved there (`pos`; `home` keeps where the map put them); a light is `seen` when it is a lamp
+// or was handed one. With `accents` the bright details' lights are made. `glows` reads each
+// texture's glowing texels off the atlas (alpha 255). Returns how many lights were handed.
+std::vector<TextureGlow> atlas_glows(const Scene& scene);
+size_t sort_scene_lights(Scene& scene, bool hand, bool accents);
 
 // Each texture's mean colour in linear light (rebake.hpp's albedo), from the atlas's mip 0.
 std::vector<std::array<float, 3>> texture_means(const Scene& scene);

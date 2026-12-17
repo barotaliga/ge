@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "assets/image.hpp"
+#include "brush/light_sources.hpp"
 #include "brush/lights.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
@@ -43,7 +44,9 @@ namespace ge::classicenhance {
 // 4: a light's near limit (bake::Light::core), so a torch no longer blows out the wall it is on.
 // 5: the 46 family's maps lit by their compile's rules (`lights_46`), not the first game's.
 // 6: water lets the light through (a pool's floor lit as the room over it), not a solid face.
-inline constexpr int kLightmapStageVersion = 6;
+// 7: a second light a map, made from the sources the player sees (`<name>.src.gerb`,
+// brush/light_sources.hpp: the fill lights handed to the nearest lamp, sky or glowing pool).
+inline constexpr int kLightmapStageVersion = 7;
 
 // Each of `map`'s textures' mean colour in linear light: the cache's enhanced albedo
 // (`<cache>/textures/<name>/albedo.png`) where there is one, else the map's own pixels through
@@ -78,10 +81,17 @@ struct LightmapOptions {
 
 // The map's light rebaked and written to `dir` as `<name>.gerb`; false with the reason. `stats`
 // (when set) gets the bake's counts and the file's size in bytes. `lights46` (when set) lights it
-// in place of the map's light entities read the first game's way.
+// in place of the map's light entities read the first game's way. `sourced` (when set): its light
+// entities each where the sources the player sees put them (brush/light_sources.hpp, these
+// textures' glows), written as `<name>.src.gerb`.
 bool light_map(const brush::Map& map, const std::string& name, const std::filesystem::path& dir,
                std::span<const std::array<float, 3>> albedo, std::string* error,
                const LightmapOptions& options = {}, brush::Rebaked* out = nullptr,
-               size_t* bytes = nullptr, const brush::Map46Lights* lights46 = nullptr);
+               size_t* bytes = nullptr, const brush::Map46Lights* lights46 = nullptr,
+               const std::vector<brush::TextureGlow>* sourced = nullptr);
+
+// Whether a map is rebaked a second time from the sources the player sees: a map lit by its light
+// entities (not the 46 family's, lit by its compile's own rules).
+bool sourced_light(const brush::Map& map);
 
 }  // namespace ge::classicenhance
