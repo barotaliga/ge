@@ -304,6 +304,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
     }
   }
   warp_arrivals(f);
+  char_burning(f);
   add_returning(f, *scene);
   for (const Q3SceneProp& prop : scene->props) add_prop(f, prop);
   bases_.add(f, *scene, eyes_, list_, room_);
