@@ -71,6 +71,13 @@ struct ClientMirror : SquadMirror {
   std::vector<sh::BrushModel> map_models;  // the map's: [0] the world, [k] submodel *k
   std::vector<int> linked;                 // entities linked into the area tree last update
   std::vector<std::string> sound_names;    // the sound list the sounds' samples point into
+  // A player a mod draws as an entity of its own (its bots' bodies): the last place each slot's
+  // figure was seen, and when, for its speed.
+  struct FigureSeen {
+    double at = -1;
+    sh::Vec3f origin;
+  };
+  std::vector<FigureSeen> figures;
 
   bool start(const SquadMap& map, std::string& error) override;
   void update() override;

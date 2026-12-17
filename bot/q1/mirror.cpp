@@ -1,5 +1,5 @@
 // ge:summary A fighter's world rebuilt from what its QuakeWorld client was sent, for any server
-// ge:keywords client-mirror mirror_update put show item_box prediction water_level
+// ge:keywords client-mirror mirror_update put show item_box prediction water_level mod-bots figures
 // ge:skill bots net shooter
 #include "bot/q1/mirror.hpp"
 
@@ -22,6 +22,9 @@ constexpr int kStatHealth = 0, kStatArmour = 4, kStatShells = 6, kStatNails = 7,
 constexpr int32_t kItArmour1 = 8192, kItArmour2 = 16384, kItArmour3 = 32768;
 
 bool starts(const std::string& s, const char* p) { return s.rfind(p, 0) == 0; }
+
+// The player figure's death frames: a body on the floor is no player to fight.
+constexpr int kFigureDeathFirst = 41, kFigureDeathLast = 102;
 
 // The player slots: the server info's `maxclients`, else every number below the first entity the
 // signon's baselines name (the players come first; a packet's entities are never players).
@@ -240,6 +243,49 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
     d.velocity = p.velocity;
     if (p.onground) d.flags |= sh::kFlagOnGround;
     m.players_sent++;
+  }
+
+  // Players a mod draws as entities of their own (bots with no client behind them): the player's
+  // figure past the client slots, its colour map naming the scoreboard slot (colormap - 1). The
+  // speed is the change of place since the last time that slot's figure was seen.
+  // A mod seats its bots from the top of the scoreboard's slots, past the server's `maxclients`:
+  // the slots then reach the highest one seen.
+  m.figures.resize(static_cast<size_t>(sh::kMaxClients));
+  if (f != nullptr && player_model != 0) {
+    for (const EntityState& e : f->ents) {
+      const int slot = e.colormap - 1;
+      if (e.modelindex != player_model || e.number <= sh::kMaxClients || slot < 0 ||
+          slot >= sh::kMaxClients || slot == me)
+        continue;
+      if (slot >= sv.set.maxclients) {
+        for (int k = sv.set.maxclients; k <= slot; k++) {
+          sv.edicts[static_cast<size_t>(k) + 1].free = true;
+          m.s.world.clients[k].name = info_get(c.userinfos[k], "name");
+          m.s.world.clients[k].numbers.frags = static_cast<float>(c.frags[k]);
+        }
+        sv.set.maxclients = slot + 1;
+        sv.clients.resize(static_cast<size_t>(sv.set.maxclients));
+        m.s.world.max_clients = sv.set.maxclients;
+        if (sv.num_edicts < slot + 2) sv.num_edicts = slot + 2;
+      }
+      if (!sv.edicts[static_cast<size_t>(slot) + 1].free) continue;
+      const bool dead = e.frame >= kFigureDeathFirst && e.frame <= kFigureDeathLast;
+      // The entity itself leaves the walk: the figure stands in the slot's own entity.
+      sv.edicts[static_cast<size_t>(e.number)].free = true;
+      sv.edicts[static_cast<size_t>(e.number)].modelindex = 0;
+      put(m, slot + 1, e.origin, e.angles, player_model, dead ? 0.f : 100.f);
+      sh::Edict& d = sv.edicts[static_cast<size_t>(slot) + 1];
+      d.v_angle = {-e.angles.x * 3, e.angles.y, e.angles.z};
+      ClientMirror::FigureSeen& seen = m.figures[static_cast<size_t>(slot)];
+      const double dt = c.now - seen.at;
+      d.velocity = seen.at >= 0 && dt > 0 && dt < 0.5
+                       ? (e.origin - seen.origin) * static_cast<float>(1.0 / dt)
+                       : sh::Vec3f{};
+      if (dt > 0) seen = {c.now, e.origin};
+      sv.clients[static_cast<size_t>(slot)].active = true;
+      m.s.world.clients[slot].active = true;
+      m.players_sent++;
+    }
   }
 
   // The client's own player, run forward to now.
