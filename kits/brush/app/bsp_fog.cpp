@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 #include "render/frame.hpp"
 #include "render/mist_fog.hpp"
@@ -145,6 +146,48 @@ double sky_share(const Scene& s, const r::FogVolume& v) {
   return seen > 0 ? double(open) / seen : 1.0;
 }
 
+namespace {
+
+// How far over its box a haze shows as the frame's fog cells draw it (m): a haze's top kept this
+// far under a floor laid over its pool shows none through it.
+constexpr double kHazeBleedM = 0.5;
+
+// The room over a pool: at 6 by 6 points of its box, how far up from its surface (m) the
+// first wall or sky face lies, the middle of those heights. A pool under a floor (lava run
+// beneath a walkway, a glimpse through a grate) has a few units; an open pit, the room's height.
+double room_over(const Scene& s, const LiquidPatch& p) {
+  std::vector<double> ups;
+  for (int i = 0; i < 6; ++i) {
+    for (int j = 0; j < 6; ++j) {
+      const double x = p.box[0] + (i + 0.5) / 6 * (p.box[2] - p.box[0]);
+      const double z = p.box[1] + (j + 0.5) / 6 * (p.box[3] - p.box[1]);
+      double best = 1e30;
+      for (size_t t = 0; t + 2 < s.indices.size(); t += 3) {
+        const DrawVertex& a = s.vertices[s.indices[t]];
+        if (a.kind != kSolid && a.kind != kSky) continue;
+        const DrawVertex& b = s.vertices[s.indices[t + 1]];
+        const DrawVertex& c = s.vertices[s.indices[t + 2]];
+        const double d = (b.pos[2] - c.pos[2]) * (a.pos[0] - c.pos[0]) +
+                         (c.pos[0] - b.pos[0]) * (a.pos[2] - c.pos[2]);
+        if (std::fabs(d) < 1e-12) continue;
+        const double wa =
+            ((b.pos[2] - c.pos[2]) * (x - c.pos[0]) + (c.pos[0] - b.pos[0]) * (z - c.pos[2])) / d;
+        const double wb =
+            ((c.pos[2] - a.pos[2]) * (x - c.pos[0]) + (a.pos[0] - c.pos[0]) * (z - c.pos[2])) / d;
+        const double wc = 1 - wa - wb;
+        if (wa < 0 || wb < 0 || wc < 0) continue;
+        const double y = wa * a.pos[1] + wb * b.pos[1] + wc * c.pos[1];
+        if (y > p.level + 0.02 && y < best) best = y;
+      }
+      ups.push_back(best - p.level);
+    }
+  }
+  std::nth_element(ups.begin(), ups.begin() + long(ups.size() / 2), ups.end());
+  return ups[ups.size() / 2];
+}
+
+}  // namespace
+
 std::vector<r::FogVolume> brush_fogs(const Map& map, const FogRows& rows) {
   std::vector<r::FogVolume> out;
   if (rows.book == nullptr) return out;
@@ -187,7 +230,12 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
     const bool slime = p.kind == kSlime && rows.slime;
     if (!lava && !slime) continue;
     r::FogVolume v;
-    const double h = lava ? rows.lava_height : rows.slime_height;
+    // No taller than the room over it, less the depth a haze reaches past its box as it is
+    // drawn: rising through the floor laid over a pool (lava run beneath a walkway) it would fill
+    // the room above. None where that leaves too little.
+    const double h =
+        std::min(lava ? rows.lava_height : rows.slime_height, room_over(s, p) - kHazeBleedM);
+    if (h < 0.25) continue;
     v.centre[0] = (p.box[0] + p.box[2]) / 2;
     v.centre[1] = p.level + h / 2;
     v.centre[2] = (p.box[1] + p.box[3]) / 2;

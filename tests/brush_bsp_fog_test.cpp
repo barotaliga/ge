@@ -134,6 +134,7 @@ TEST(lava_glows_through_its_haze_and_slime_faintly) {
   CHECK(near(lava.centre[1] - lava.half[1], -0.25));  // its floor on the melt
   CHECK(near(2 * lava.half[1], rows.lava_height));
   CHECK(lava.glow[0] > lava.glow[1] && lava.glow[1] > lava.glow[2] && lava.glow[2] > 0);
+  CHECK(lava.glow[0] <= 2000);  // brighter, a long pool's haze whites the whole view out
   CHECK(lava.flicker > 0 && lava.falloff > 0 && lava.wind[1] > 0);  // thinning as it rises
   CHECK(lava.sky == 0.0f);                                          // the store is closed
   const gr::FogVolume& slime = fog[1];
@@ -143,6 +144,38 @@ TEST(lava_glows_through_its_haze_and_slime_faintly) {
   CHECK(ba::bsp_fog(s, rows).size() == 1);
   rows.slime = false;
   CHECK(ba::bsp_fog(s, rows).empty());
+}
+
+// A floor laid over the pool (x 20..30, z 20..30 m) `up` metres over its surface.
+void floor_over(ba::Scene& s, double level, double up) {
+  const uint32_t at = uint32_t(s.vertices.size());
+  const float y = float(level + up);
+  for (const auto& xz : {std::pair{19.0f, 19.0f}, {31.0f, 19.0f}, {31.0f, 31.0f}, {19.0f, 31.0f}}) {
+    ba::DrawVertex v{};
+    v.pos[0] = xz.first, v.pos[1] = y, v.pos[2] = xz.second;
+    v.kind = ba::kSolid;
+    s.vertices.push_back(v);
+  }
+  for (const uint32_t k : {0u, 1u, 2u, 0u, 2u, 3u}) s.indices.push_back(at + k);
+}
+
+TEST(a_haze_stays_under_a_floor_laid_over_its_lava) {
+  ba::FogRows rows;
+  rows.placed = false;
+  ba::Scene low = fixture_scene();
+  low.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));  // high over the fixture's halls
+  floor_over(low, 40.0, 1.0);                                    // lava run a metre under a walkway
+  std::vector<gr::FogVolume> fog = ba::bsp_fog(low, rows);
+  CHECK(fog.size() == 1);
+  CHECK(fog[0].half[1] * 2 <= 0.5 + 1e-4);  // its top half a metre under the walkway
+  ba::Scene shut = fixture_scene();
+  shut.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));
+  floor_over(shut, 40.0, 0.4);  // lava 0.4 m under the floor: no haze, none bleeding through it
+  CHECK(ba::bsp_fog(shut, rows).empty());
+  ba::Scene open = fixture_scene();
+  open.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));
+  fog = ba::bsp_fog(open, rows);
+  CHECK(fog.size() == 1 && near(fog[0].half[1] * 2, rows.lava_height));  // an open pit's full haze
 }
 
 TEST(a_warm_pool_steams_on_a_cold_windy_night_and_a_cold_one_does_not) {
