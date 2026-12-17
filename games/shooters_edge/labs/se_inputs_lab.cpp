@@ -345,6 +345,7 @@ bool serve(gl::Lab& lab, const std::string& game, Match& out, std::string& error
   c.hostname = "The lab's";
   c.maxclients = 8;
   c.seed = seed;
+  c.bots_rest = 0;  // the match plays from the first frame, before anyone joins
   if (game == "q1") {
     c.map = "arena";
     c.bots = static_cast<int>(lab.arg_num("bots"));

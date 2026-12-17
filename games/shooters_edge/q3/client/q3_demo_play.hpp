@@ -41,6 +41,7 @@
 #pragma once
 
 #include <array>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -52,6 +53,8 @@
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 
 namespace shooters_edge::client {
+
+struct LiveEye;  // client_module.hpp
 
 // `d` set up to read the format from `d.bytes` (open_demo has checked `is_q3_demo`).
 void q3_play_begin(Demo& d);
@@ -66,6 +69,12 @@ using Q3ReplayEye = int (*)(std::span<const uint8_t> replay, int player, std::ve
                             std::string& error);
 void q3_set_replay_eye(Q3ReplayEye make);
 Q3ReplayEye q3_replay_eye();
+// The same for a broadcast watched live (client/tv_live.hpp): a reader of one eye of the growing
+// stream, handed in by the network code (q3/net/q3_demo_convert.hpp's `q3_live_eye`), and the
+// module's `live_eye` over it (null without it, or for a stream of another game).
+using Q3LiveEyeMake = std::unique_ptr<LiveEye> (*)(std::span<const uint8_t> stream);
+void q3_set_live_eye(Q3LiveEyeMake make);
+std::unique_ptr<LiveEye> q3_live_eye_open(std::span<const uint8_t> stream);
 // The module's `demo_unwrap` and `demo_follow` over it.
 int q3_demo_unwrap(std::vector<uint8_t>& bytes, Demo& out, std::string& error);
 bool q3_demo_follow(Demo& d, int slot, std::string& error);

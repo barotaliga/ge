@@ -216,6 +216,13 @@ size_t missile_row(const Q2Server& s, const Q2Missile& m);
 void explode(Q2Server& s, Q2Missile& m, sh::Vec3f at, int ignore, int ignore_entity = -1);
 void bullet(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f start, const sh::ViewAxes& ax,
             float h, float v, int damage, int kick, int weapon);
+// A bullet's line from `start` toward `end` (its spread already in) through water, slime or lava:
+// `l` the line as shot. Where it goes in from the air the liquid splashes and the course bends by
+// twice the spread (`h`, `v`) from there, `l` traced again; the wet part is returned in `wet_from`
+// (true when there is one) for the bubbles `wet_bubbles` sends once the hit is known.
+bool wet_course(Q2Server& s, sh::Vec3f start, sh::Vec3f end, float h, float v, uint32_t skip,
+                int skip_entity, Line& l, sh::Vec3f& wet_from);
+void wet_bubbles(Q2Server& s, sh::Vec3f wet_from, sh::Vec3f to);
 void rail(Q2Server& s, int slot, sh::Vec3f start, const sh::ViewAxes& ax, int damage, int kick,
           int weapon);
 bool aim_helped_weapon(const Q2Server& s, int slot, int w);

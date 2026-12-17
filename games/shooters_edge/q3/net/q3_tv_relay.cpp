@@ -26,6 +26,7 @@ constexpr size_t kLargestDatagram = 2048;
 int64_t us_of(double seconds) { return int64_t(seconds * 1e6); }
 
 void start_face(Q3TvRelay& r) {
+  r.wire.server = r.config.face.name;
   Q3TvRelay* self = &r;
   q3_tv_face_start(
       r.face, r.config.face, [self](const gn::Address& to, std::span<const uint8_t> datagram) {
@@ -106,6 +107,9 @@ void play(Q3TvRelay& r, int64_t now_us) {
     // A keyframe is where a viewer of the stream starts; one already watching has the match.
     if (!step.keyframe || !r.started) {
       const int32_t before = r.state.server_time;
+      // Our windows' broadcast keyed now and then, the match before this frame whole.
+      if (r.config.wire && !step.keyframe && r.started && q3_tv_wire_due(r.wire, now_ms))
+        q3_tv_wire_keyframe(r.wire, r.state, now_ms);
       std::string error;
       if (!q3_tv_read(r.state, step.bytes, error)) {
         r.error = "the source is not a Quake III Arena match of one of our servers (" + error + ")";
@@ -113,6 +117,10 @@ void play(Q3TvRelay& r, int64_t now_us) {
         r.steps.clear();
         return;
       }
+      if (r.config.wire && step.keyframe)  // the source began, or began again: keyed there
+        q3_tv_wire_keyframe(r.wire, r.state, now_ms);
+      else if (r.config.wire && r.started)
+        q3_tv_wire_frame(r.wire, step.bytes, now_ms);
       if (step.keyframe || r.state.server_time != before || !r.state.lines.empty()) moved = true;
       for (Q3TvLine& line : r.state.lines) lines.push_back(std::move(line));
       r.started = r.started || step.keyframe;
@@ -120,6 +128,7 @@ void play(Q3TvRelay& r, int64_t now_us) {
     }
     r.steps.pop_front();
   }
+  if (r.config.wire) q3_tv_wire_tick(r.wire, now_ms);
   if (!moved || !r.started) return;
   r.state.lines = std::move(lines);
   q3_tv_face_show(r.face, r.state);
@@ -326,6 +335,16 @@ void beat(Q3TvRelay& relay, int64_t now_us, bool force) {
 
 }  // namespace
 
+void q3_tv_relay_serve_wire(Q3TvRelay& relay, gn::Transport& port, int max_viewers) {
+  relay.config.wire = true;
+  relay.wire_host = std::make_unique<ge::tv::TvHost>();
+  ge::tv::Config tc;
+  tc.name = relay.config.face.name;
+  tc.max_viewers = max_viewers;
+  ge::tv::tv_host_init(*relay.wire_host, tc, port, std::min(max_viewers, 32),
+                       relay.config.seed + 101);
+}
+
 void q3_tv_relay_update(Q3TvRelay& relay, int64_t now_us) {
   relay.now_us = now_us;
   const int32_t now_ms = int32_t(now_us / 1000);
@@ -337,6 +356,15 @@ void q3_tv_relay_update(Q3TvRelay& relay, int64_t now_us) {
     rewind(relay);
   }
   play(relay, now_us);
+  if (relay.wire_host != nullptr) {  // our own windows: the match as the face was shown it
+    const std::vector<uint8_t> fresh = q3_tv_wire_fresh(relay.wire);
+    if (!fresh.empty() && !ge::tv::tv_feed(relay.wire_host->tv, fresh, now_us / 1000) &&
+        relay.wire_host->tv.error != relay.wire_error) {
+      relay.wire_error = relay.wire_host->tv.error;
+      relay.log.push_back("the broadcast to our own windows stopped: " + relay.wire_error);
+    }
+    ge::tv::tv_host_update(*relay.wire_host, now_us);
+  }
   uint8_t bytes[kLargestDatagram];
   gn::Address from;
   for (int n; (n = gn::transport_receive(*relay.face_port, bytes, sizeof bytes, from, now_us)) > 0;)
@@ -361,7 +389,10 @@ std::string q3_tv_relay_status(const Q3TvRelay& relay) {
   if (!relay.error.empty()) return out + ": " + relay.error;
   out += relay.started ? ", " + map + " at " + std::to_string(relay.state.server_time / 1000) + " s"
                        : ", waiting for the match";
-  return out + ", " + std::to_string(q3_tv_face_viewers(relay.face)) + " viewers";
+  out += ", " + std::to_string(q3_tv_face_viewers(relay.face)) + " viewers";
+  if (relay.wire_host != nullptr)
+    out += ", " + std::to_string(ge::tv::tv_viewer_count(relay.wire_host->tv)) + " windows";
+  return out;
 }
 
 }  // namespace shooters_edge::net

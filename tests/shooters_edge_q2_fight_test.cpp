@@ -186,6 +186,41 @@ TEST(a_shot_is_its_muzzle_flash_and_a_silenced_one_says_so) {
   CHECK(!values.empty() && values[0] == (2 | 128));
 }
 
+// A pellet into a pool splashes where it goes in and leaves a trail of bubbles from its side to
+// where it hits (a client's bubbles); a shot at dry floor does neither.
+TEST(a_shot_into_the_pool_splashes_and_leaves_bubbles_down_to_its_hit) {
+  auto a = facing(300);
+  give(*a, sv::SqWeapon::shotgun, 10);
+  const auto shot = [&](float pitch) {
+    std::vector<std::string> names;
+    std::vector<sv::NetEvent> trails;
+    for (int i = 0; i < 8; i++) {
+      const int64_t before = a->s().out.events_total;
+      run(*a, 1, sh::kButtonAttack, pitch);
+      const std::vector<sv::NetEvent>& ev = a->s().out.events;
+      const int64_t first = a->s().out.events_total - static_cast<int64_t>(ev.size());
+      for (size_t k = static_cast<size_t>(std::max<int64_t>(0, before - first)); k < ev.size();
+           k++) {
+        names.push_back(ev[k].text);
+        if (ev[k].text == "te_bubbletrail") trails.push_back(ev[k]);
+      }
+    }
+    run(*a, 120);  // the next shot ready
+    return std::make_pair(names, trails);
+  };
+  const auto dry = shot(30);
+  CHECK(std::find(dry.first.begin(), dry.first.end(), "te_bubbletrail") == dry.first.end());
+  place(*a, 0, 650);  // on the floor before the pool, looking down into its side
+  run(*a, 20);
+  const auto [names, trails] = shot(20);
+  CHECK(std::find(names.begin(), names.end(), "te_splash_lava") != names.end());
+  CHECK(!trails.empty());
+  for (const sv::NetEvent& t : trails) {
+    CHECK_MSG(t.origin.x >= 699.5f && t.origin.x <= 700.5f, std::to_string(t.origin.x));
+    CHECK(t.values[0] > 700 && t.values[2] < 40);  // on into the pool to its floor
+  }
+}
+
 TEST(the_rail_kills_through_armour_and_the_obituary_scores) {
   auto a = facing(300);
   a->p(1).body.armour = sv::SqArmour::jacket;

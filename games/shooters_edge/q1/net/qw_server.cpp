@@ -685,6 +685,7 @@ void frame_body(QwServer& s, int64_t now_us) {
       s.packets.push_back(p);
   s.local_moves.clear();
   part.end();
+  if (s.resting) return;  // only bots on: the match stands (qw_server.hpp's `resting`)
 
   s.rules->frame(s.packets.data(), static_cast<int>(s.packets.size()));
   part.begin(zone_events());  // what the frame did, told: frags, events, recordings, drops

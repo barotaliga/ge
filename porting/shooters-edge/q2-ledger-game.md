@@ -507,6 +507,7 @@ full stop is part of the text only where shown.
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | rule.spawn-telefrag | spawn telefrag | placing a player kills whatever is in his box (100 000 damage, obituary telefrag, +1) | done | q2_targets.cpp targets_telefrag from spawn_player |
+| rule.shot-water | bullets through water | a bullet or pellet that goes into water, slime or lava from the air splashes there (colour by the liquid, 8 specks), turns by a new spread twice as wide, and leaves a bubble trail from where it went wet (or its start, under the surface) to where it hit or came out | done | q2_fight_shots.cpp wet_course and wet_bubbles (a player's and a monster's; the brown splash of `*brwater` is drawn blue, as our trace keeps no surface name) |
 | rule.respawn-press | deathmatch respawn | after 1 s, on a FRESH press of attack (held through death does not count); dmflags 1024 forces | done | q2_server.cpp: a fresh press since death, first chance after 1 s |
 | rule.coop-respawn | co-op respawn | after 1 s on a fresh press of ANY button; body left, teleport effect, 14×8 ms hold; back as he entered the level, keys kept | done | q2_server.cpp: any fresh button; teleport effect and hold |
 | rule.sp-death | single player death | any button after 1 s asks for the load menu | done | q2_server.cpp |

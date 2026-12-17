@@ -49,6 +49,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/livemap/live_map.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
@@ -212,7 +213,7 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
     r.problem = error;
     return r;
   }
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0", "coop 1"};
   if (pack) opt.files = &files;  // a mission pack's folder plays its rules (`q2_pack_of_folder`)
   cl::Listen l;

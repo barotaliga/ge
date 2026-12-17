@@ -266,7 +266,15 @@ void entered(Listen& l) {
 }
 
 void take_events(Listen& l, const sv::RulesCommon& s, bool prints) {
-  for (const sv::NetEvent& ev : s.out.events) {
+  // Only the events since the last take: a server whose frame does not empty its sink (Quake II's
+  // own) still holds the ones taken before.
+  const int64_t first = s.out.events_total - static_cast<int64_t>(s.out.events.size());
+  if (l.events_sink != &s.out || l.events_taken > s.out.events_total) l.events_taken = first;
+  l.events_sink = &s.out;
+  const size_t from = static_cast<size_t>(std::max<int64_t>(0, l.events_taken - first));
+  l.events_taken = s.out.events_total;
+  for (size_t i = from; i < s.out.events.size(); i++) {
+    const sv::NetEvent& ev = s.out.events[i];
     take_sound(l, s, ev);
     if (prints && ev.kind == sv::EventKind::print && (ev.to & 1u) != 0)
       listen_print(l, ev.level, ev.text);

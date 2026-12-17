@@ -203,7 +203,8 @@ ge::render::MorphBurn world_burn(const WorldDraw& w, int entity);
 
 // `imagelist`, `shaderlist`, `modellist` and `skinlist` over whatever world `world` holds when
 // asked (render/debug_views.hpp's AssetLists; `world` must outlive the console): a 46 map's
-// pictures and materials and its game's models and skins; nothing for a map of another family.
+// pictures and materials and its game's models and skins; a 29 or 38 map's wall pictures and the
+// models and skins its model list opened (no materials).
 ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world);
 
 // What a 46 map's materials drew in the last frame (world_materials.hpp); all 0 for a map of
