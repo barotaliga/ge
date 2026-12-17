@@ -398,7 +398,12 @@ static bool run_console_line(QcServer& s, const std::string& line) {
   // The operator reads the local info back: every key with no word, one key's value with one.
   if (cmd == "localinfo" && w.count == 1) {
     console_print(s, "Local info settings:");
-    for (const auto& [k, v] : s.localinfo) console_print(s, k + " " + v);
+    for (const auto& [k, v] : s.localinfo) {
+      std::string row = k;
+      row += ' ';
+      row += v;
+      console_print(s, row);
+    }
     return true;
   }
   if (cmd == "localinfo" && w.count == 2) {
