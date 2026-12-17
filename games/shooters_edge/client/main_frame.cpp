@@ -409,9 +409,15 @@ FrameEnd main_frame(MainRun& r) {
     if (!end_bench(stop ? "stopdemo" : "Escape pressed", t, true)) return exit_with(1);
     return kNextFrame;
   }
-  if (std::string why; !cl::tv_watch_feed(tv_watch, bench, now / 1000, why) && !end_bench(why, t))
-    return exit_with(
-        1);  // a live broadcast's blocks onto the demo, played once the lead came (tv_live.hpp)
+  // A live broadcast's blocks onto the demo, played once the lead came (tv_live.hpp); held while
+  // the game asked at the start (`+set fs_basegame`) is still being opened, so its map is found.
+  const bool live_before = bench.active;
+  const bool game_coming = !r.folder_ask.empty() || r.copy_in.running();
+  if (std::string why;
+      !game_coming && !cl::tv_watch_feed(tv_watch, bench, now / 1000, why) && !end_bench(why, t))
+    return exit_with(1);
+  // The broadcast came in: it takes the screen from a menu the game opened at its start.
+  if (!live_before && bench.active && tv_watch.on) game_menu.hide();
   if (bench.active || drawn_remote) {
     // A demo, a broadcast or a joined game drawn this frame (main_watch.cpp).
     const FrameEnd end = watch_frame(r, {t, wall, shift_look, joined, drawn_remote});
