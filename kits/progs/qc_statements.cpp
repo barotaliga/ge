@@ -262,7 +262,7 @@ void Compiler::finish_function(int sym) {
   f.first_statement = static_cast<int32_t>(prog.statements.size());
   f.parm_start = start;
   f.locals = block_words;
-  f.file = file_name;
+  f.file = fn_file_name;
   for (const Pending& p : code) {
     prog.statements.push_back({p.op, place(p.a), place(p.b), place(p.c)});
     prog.lines.push_back(p.line);

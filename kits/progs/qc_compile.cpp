@@ -143,8 +143,16 @@ std::string Compiler::expect_name(std::string_view what) {
 void Compiler::fail(std::string message) const { fail_at(peek().line, std::move(message)); }
 
 void Compiler::fail_at(int line, std::string message) const {
-  throw CompileError{line, std::move(message)};
+  throw CompileError{line, std::move(message), toks == nullptr ? 0 : peek().file};
 }
+
+const std::string& Compiler::here_file() const {
+  if (toks == nullptr || tok_files == nullptr) return file;
+  const int f = peek().file;
+  return f > 0 && size_t(f) < tok_files->size() ? (*tok_files)[size_t(f)] : file;
+}
+
+int Compiler::here_file_name() { return intern_string(here_file()); }
 
 // --- types ---
 
@@ -240,7 +248,8 @@ int Compiler::parse_params(int ret, std::vector<std::string>* names) {
       if (pt == t_void && params.empty() && accept(")")) break;  // `float(void)`
       if (size_of(pt) == 0) fail("a parameter cannot be void");
       params.push_back(pt);
-      pnames.push_back(expect_name("a parameter name"));
+      // A name is optional in a type that gets no body: `var void(entity) hook;`.
+      pnames.push_back(is(",") || is(")") ? std::string() : expect_name("a parameter name"));
       if (accept(",")) continue;
       expect(")", "to close the parameter list");
       break;
@@ -366,7 +375,7 @@ int Compiler::declare_function(const std::string& name, int t, int line) {
   }
   Function f{};
   f.name = intern_string(name);
-  f.file = file_name;
+  f.file = here_file_name();
   const Type& ty = type(t);
   f.num_parms = static_cast<int32_t>(ty.params.size());
   for (size_t i = 0; i < ty.params.size(); ++i) {
@@ -416,6 +425,9 @@ void Compiler::constant_value(int sym, int t) {
 
 void Compiler::declaration() {
   const int line = peek().line;
+  // `var`: a variable even where the type is a function's (a global holding a function value,
+  // empty until assigned, called through) or where an initialiser would make a constant.
+  const bool variable = accept("var");
   std::vector<std::string> names;
   const int t = parse_type(&names);
   for (;;) {
@@ -424,7 +436,17 @@ void Compiler::declaration() {
     std::vector<std::string> pnames = names;
     if (base(t) != kTypeFunction && is("(")) dt = parse_params(t, &pnames);  // the C form
     bool had_body = false;
-    if (base(dt) == kTypeFunction) {
+    if (variable) {
+      const int sym = declare_global(name, dt, line);
+      if (accept("=")) {
+        constant_value(sym, dt);
+        Symbol& v = globals[size_t(sym)];
+        v.constant = false;  // its first value, still assignable and saved
+        for (Def& d : prog.globaldefs) {
+          if (d.offset == v.ofs && base(dt) != kTypeVoid) d.type |= kTypeSaved;
+        }
+      }
+    } else if (base(dt) == kTypeFunction) {
       const int sym = declare_function(name, dt, line);
       const bool assigned = accept("=");
       if (assigned && accept("#")) {
@@ -466,6 +488,7 @@ void Compiler::function_body(int sym, const std::vector<std::string>& parm_names
   }
   const int t = globals[size_t(sym)].type;
   fn_return = type(t).inner;
+  fn_file_name = here_file_name();
   locals.clear();
   local_by_name.clear();
   code.clear();
@@ -476,7 +499,9 @@ void Compiler::function_body(int sym, const std::vector<std::string>& parm_names
   temps3.clear();
   const std::vector<int> params = type(t).params;
   for (size_t i = 0; i < params.size(); ++i) {
-    if (i >= parm_names.size()) fail("every parameter of a function with a body needs a name");
+    if (i >= parm_names.size() || parm_names[i].empty()) {
+      fail("every parameter of a function with a body needs a name");
+    }
     declare_local(parm_names[i], params[i]);
   }
   if (accept("[")) {
@@ -578,9 +603,12 @@ std::string diagnostic_text(const QcDiagnostic& d) {
          d.message;
 }
 
-QcResult compile_qc(std::span<const QcSource> sources) {
+QcResult compile_qc(std::span<const QcSource> sources, const QcOptions& options) {
   qc::Compiler c;
   QcResult out;
+  Preprocessor pre;
+  pre.defined.insert(options.defines.begin(), options.defines.end());
+  pre.read = options.read;
   auto stop = [&](const std::string& f, int line, const std::string& message) {
     c.diagnostics.push_back({f, line, true, message});
     out.diagnostics = std::move(c.diagnostics);
@@ -589,14 +617,20 @@ QcResult compile_qc(std::span<const QcSource> sources) {
   for (const QcSource& f : sources) {
     c.file = f.name;
     c.file_name = c.intern_string(f.name);
-    const Lexed lexed = lex_file(f.text);
+    const Lexed lexed = lex_file(f.text, f.name, &pre);
+    auto file_of = [&](int i) -> const std::string& {
+      return i > 0 && size_t(i) < lexed.files.size() ? lexed.files[size_t(i)] : f.name;
+    };
     if (!lexed.errors.empty()) {
       for (size_t i = 0; i + 1 < lexed.errors.size(); ++i) {
-        c.diagnostics.push_back({f.name, lexed.errors[i].line, true, lexed.errors[i].message});
+        const LexError& e = lexed.errors[i];
+        c.diagnostics.push_back({file_of(e.file), e.line, true, e.message});
       }
-      return stop(f.name, lexed.errors.back().line, lexed.errors.back().message);
+      const LexError& e = lexed.errors.back();
+      return stop(file_of(e.file), e.line, e.message);
     }
     c.toks = &lexed.tokens;
+    c.tok_files = &lexed.files;
     c.pos = 0;
     try {
       while (c.peek().kind != Tok::end) {
@@ -604,9 +638,10 @@ QcResult compile_qc(std::span<const QcSource> sources) {
         c.declaration();
       }
     } catch (const qc::CompileError& e) {
-      return stop(f.name, e.line, e.message);
+      return stop(file_of(e.file), e.line, e.message);
     }
     c.toks = nullptr;
+    c.tok_files = nullptr;
   }
   try {
     c.finish();
@@ -619,7 +654,7 @@ QcResult compile_qc(std::span<const QcSource> sources) {
   return out;
 }
 
-QcProject compile_project(const std::filesystem::path& project) {
+QcProject compile_project(const std::filesystem::path& project, QcOptions options) {
   QcProject out;
   auto read = [](const std::filesystem::path& p, std::string& text) {
     std::ifstream in(p, std::ios::binary);
@@ -652,6 +687,11 @@ QcProject compile_project(const std::filesystem::path& project) {
   }
   const std::filesystem::path dir = project.parent_path();
   out.output = dir / words[0];
+  if (!options.read) {
+    options.read = [dir, read](const std::string& name, std::string& body) {
+      return read(dir / name, body);
+    };
+  }
   std::vector<QcSource> files;
   for (size_t i = 1; i < words.size(); ++i) {
     QcSource f;
@@ -663,7 +703,7 @@ QcProject compile_project(const std::filesystem::path& project) {
     }
     files.push_back(std::move(f));
   }
-  out.result = compile_qc(files);
+  out.result = compile_qc(files, options);
   return out;
 }
 
