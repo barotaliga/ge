@@ -110,6 +110,21 @@ TEST(a_game_only_its_own_server_hosts_says_so_and_never_falls_back_to_the_window
 }
 
 #ifndef _WIN32
+// The window's BOTS are sebot's (client/bot_children.hpp): a Quake or Quake II server it starts
+// seats none and the window is told how many to start once it has joined; Quake III Arena's
+// server seats its own bots.
+TEST(the_window_hands_its_bots_to_sebot_but_quake_three_seats_its_own) {
+  cl::DedicatedHost h{"/opt/se/sesv", "/games/install", "/prefs/cli", "/prefs/logs", "", 27500};
+  CHECK(cl::dedicated_ask(h, "dm6", {{"sv_bots", "3"}}).bots == 3);  // no window: the server's
+  h.sebot_bots = [](const std::string&, int) {};
+  h.game_id = "q1";
+  CHECK(cl::bots_by_sebot(h));
+  CHECK(cl::dedicated_ask(h, "dm6", {{"sv_bots", "3"}}).bots == -1);
+  h.game_id = "q3";
+  CHECK(!cl::bots_by_sebot(h));
+  CHECK(cl::dedicated_ask(h, "q3dm17", {{"sv_bots", "3"}}).bots == 3);
+}
+
 TEST(a_started_server_is_joined_found_again_and_stopped) {
   const fs::path root = fs::temp_directory_path() / "ge_se_host_run";
   ge::test::clear_dir(root);
