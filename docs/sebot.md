@@ -139,6 +139,7 @@ the same name in the file, on the command line and on `sebot`'s console (`bot2 s
   nobody else can join it. A child leaves within a second of the game's end however the game ends, and the game
   also stops its children when it quits or switches games. These commands, and the bot rows of the
   menus, are shown only when the `sebot` program is beside the game; without it `addbot` says so.
+- The host page's BOTS row starts that many children when the match opens.
 - A dedicated server has no bot setting: its owner runs `sebot` beside it.
 - `secli bot ...` hands its words to `sebot`.
 

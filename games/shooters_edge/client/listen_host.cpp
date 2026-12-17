@@ -451,6 +451,11 @@ bool start_map(Listen& l, std::string& error) {
   // The bots beside the player in a match (a campaign's companions are its party's), as many as
   // the slots after the player's hold.
   c.bots = wants_campaign(l.opt) ? 0 : std::clamp(l.opt.bots, 0, std::max(0, c.maxclients - 1));
+  l.bots_due = 0;
+  if (c.bots > 0 && l.opt.bots_by_sebot) {  // the window starts them as sebot children
+    l.bots_due = c.bots;
+    c.bots = 0;
+  }
   c.lobby = lobby ? 1 : 0;
   c.port = l.opt.port;
   // A hub on this machine asks the hosted match by hand (engine/hub/config.hpp's `hub_servers

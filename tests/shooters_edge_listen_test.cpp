@@ -19,6 +19,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -119,7 +120,8 @@ const ge::progs::Progs& baseline() {
 // The listen server on the halls, found in the second of two packs; `lines` run on its server.
 bool start(cl::Listen& l, const std::vector<std::string>& lines = {},
            const std::vector<uint8_t>* module = nullptr, const std::string* library = nullptr,
-           int port = 0, const std::string& masters = "") {
+           int port = 0, const std::string& masters = "",
+           const std::function<void(cl::ListenOptions&)>& tune = {}) {
   cl::SearchPath files;
   std::string error;
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/halls.bsp", {1, 2, 3}}}), error));
@@ -133,6 +135,7 @@ bool start(cl::Listen& l, const std::vector<std::string>& lines = {},
   opt.native_library = library;
   opt.port = port;
   opt.masters = masters;
+  if (tune) tune(opt);
   const bool ok = cl::listen_start(l, baseline(), std::move(map), opt, error);
   CHECK_MSG(ok, error);
   return ok;
@@ -330,6 +333,23 @@ TEST(the_windows_bots_join_a_game_played_alone_on_a_loopback_port) {
   CHECK(l.port->kind == ge::net::TransportKind::udp && l.bot_port == port);
   CHECK(l.port->local == ge::net::ipv4(127, 0, 0, 1, static_cast<uint16_t>(port)));
   CHECK(cl::listen_bot_port(l, said) == port && l.opt.port == 0);  // nobody else may join
+}
+
+// The window's BOTS row with `bots_by_sebot`: the server seats none, and the match keeps the count
+// for the window to start as sebot children; without it the server seats them as before.
+TEST(the_windows_bots_row_is_left_to_sebot_children) {
+  const auto three = [](cl::ListenOptions& o) { o.bots = 3; };
+  cl::Listen by_sebot;
+  if (!start(by_sebot, {}, nullptr, nullptr, 0, "", [&](cl::ListenOptions& o) {
+        three(o);
+        o.bots_by_sebot = true;
+      }))
+    return;
+  CHECK_MSG(by_sebot.bots_due == 3 && by_sebot.match->config.bots == 0,
+            std::to_string(by_sebot.bots_due));
+  cl::Listen seated;
+  if (!start(seated, {}, nullptr, nullptr, 0, "", three)) return;
+  CHECK(seated.bots_due == 0 && seated.match->config.bots == 3);
 }
 
 // sv_open_port in the window: the router is asked to forward the port others join on while a match

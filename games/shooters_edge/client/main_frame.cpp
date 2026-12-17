@@ -229,6 +229,7 @@ FrameEnd main_frame(MainRun& r) {
   auto& world = r.world;
   commands.feed(console, ge::platform::now_ns());
   cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
+  start_due_bots(r.early);                      // a hosted match's BOTS row: sebot children
   ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
   cl::start_apply_speed(console, game_start);
   view_settings.lerp = picture.lerp_models;  // r_lerpmodels: the held weapon's frames too

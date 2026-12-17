@@ -199,6 +199,7 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
   listen_opt.files = &files;
   listen_opt.remix = &remix;          // a campaign's own map changes read through it (cr_monsters)
   listen_opt.bots_background = true;  // no frame waits for the bots' nav (bots/bot_seats.hpp)
+  listen_opt.bots_by_sebot = true;    // the BOTS row starts sebot beside the game (M100g)
   if (const ge::console::Cvar* n = console.cvars().find("name"); n != nullptr && !n->value.empty())
     listen_opt.player = n->value;
   cl::take_console_settings(listen_opt, listen.opt);  // the lobby, sv_port, sv_hostname, sv_login
@@ -347,6 +348,26 @@ cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
   }
   if (p.game == "q3") p.server.clear();  // its own bots, in the game
   return p;
+}
+
+void start_due_bots(MainEarly& early) {
+  cl::Listen& l = early.listen;
+  if (l.bots_due <= 0 || !l.match) return;
+  std::string said;
+  const cl::BotPlace place = bot_place(early, true, said);
+  if (place.server.empty()) {
+    if (!said.empty()) early.console.print(said);
+    l.bots_due = 0;
+    return;
+  }
+  for (; l.bots_due > 0; l.bots_due--) {
+    if (!cl::bot_children_word(early.bot_children, place, "addbot", said)) break;
+    if (!said.empty()) early.console.print(said);
+    if (!cl::sebot_installed(early.bot_children)) {  // said once, not for every bot asked
+      l.bots_due = 0;
+      break;
+    }
+  }
 }
 
 void add_client_commands(MainEarly& early) {
