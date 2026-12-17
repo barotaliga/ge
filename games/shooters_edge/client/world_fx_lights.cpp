@@ -327,7 +327,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   module_fx().draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
   step_cases(l, s, t, dt, out);    // the guns' spent cases (r_shells)
   step_corpses(l, s, t, dt, out);  // the dead shot apart (v_ragdoll_gibs)
-  module_fx().place_bubbles(s, l.effect_models, t, out);
+  l.game_fx->place_bubbles(s, l.effect_models, t, out);
 
   // The powers held: a glow round each holder (blue the quad's, red the shield's), the local
   // player's own among them.
@@ -371,6 +371,30 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
       }
       out.brushes = s.ragdoll_brushes.get();
     }
+  }
+}
+
+// The engine's bubbles' own entity numbers (below every other effect's), and as many alive at
+// once as the classic's particles could hold of them.
+constexpr int kBubbleEntities = -(1 << 24);
+constexpr size_t kOwnBubbles = 1024;
+
+void keep_bubble(FxState& s, const fx::RisingBubble& b, double t) {
+  if (s.own_bubbles.size() >= kOwnBubbles) return;
+  s.own_bubbles.push_back({b, t, s.bubble_ids++});
+}
+
+void place_own_bubbles(FxState& s, int effect_models, double t, FxFrame& out) {
+  std::erase_if(s.own_bubbles,
+                [&](const FxState::OwnBubble& b) { return t - b.born >= b.b.life || t < b.born; });
+  for (const FxState::OwnBubble& b : s.own_bubbles) {
+    double at[3];
+    fx::rising_bubble_at(b.b, t - b.born, at);
+    Placed d;
+    d.entity = kBubbleEntities - static_cast<int>(b.id % (1u << 20));
+    d.modelindex = effect_models + static_cast<int>(EffectModel::bubble);
+    d.origin = {static_cast<float>(at[0]), static_cast<float>(at[1]), static_cast<float>(at[2])};
+    out.models.push_back(d);
   }
 }
 

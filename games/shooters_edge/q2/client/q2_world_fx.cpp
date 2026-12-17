@@ -46,10 +46,6 @@ namespace {
 constexpr double kSqBeamOutS = 2.1;  // a widow beam-out's life
 // The placed model effects' entity numbers (below every other effect's).
 constexpr int kQ2FxEntities = -(1 << 23);
-// The engine's bubbles for Quake II's (r_bubbles): their own entity numbers, and as many alive at
-// once as the classic's particles could hold of them.
-constexpr int kBubbleEntities = -(1 << 24);
-constexpr size_t kOwnBubbles = 1024;
 
 void put_point(const sh::Vec3f& at, double p[3]) {
   const ge::camera::Vec3 e = engine_point(at);
@@ -270,20 +266,6 @@ void q2_enhance_heat_beam(FxState& s, const Effect& e, double t) {
   for (int k = 0; k < 3; ++k) z.rgb[k] = kQ2HeatBeamRgb[k];
   z.width_u = kQ2HeatBeamU;
   if (q2_fx(s).lasers.size() < 256) q2_fx(s).lasers.push_back(z);
-}
-
-void q2_place_bubbles(FxState& s, int effect_models, double t, FxFrame& out) {
-  std::erase_if(s.own_bubbles,
-                [&](const FxState::OwnBubble& b) { return t - b.born >= b.b.life || t < b.born; });
-  for (const FxState::OwnBubble& b : s.own_bubbles) {
-    double at[3];
-    fx::rising_bubble_at(b.b, t - b.born, at);
-    Placed d;
-    d.entity = kBubbleEntities - static_cast<int>(b.id % (1u << 20));
-    d.modelindex = effect_models + static_cast<int>(EffectModel::bubble);
-    d.origin = {static_cast<float>(at[0]), static_cast<float>(at[1]), static_cast<float>(at[2])};
-    out.models.push_back(d);
-  }
 }
 
 void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int me_entity, double t,
@@ -519,10 +501,7 @@ bool q2_named_trail(FxState& s, const Effect& e, const double from[3], const dou
     const double a[3] = {e.at.x, e.at.y, e.at.z}, b[3] = {e.end.x, e.end.y, e.end.z};
     std::vector<fx::RisingBubble> made;
     fx::q2_rising_bubbles(a, b, second, s.seed++, &made);
-    for (const fx::RisingBubble& r : made) {
-      if (s.own_bubbles.size() >= kOwnBubbles) break;
-      s.own_bubbles.push_back({r, t, s.bubble_ids++});
-    }
+    for (const fx::RisingBubble& r : made) keep_bubble(s, r, t);
     return true;
   }
   if (e.name == "sq_force_wall") {
@@ -593,7 +572,7 @@ void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], 
 const FxModule q2_fx_module = {.id = "q2",
                                .named_fx = &q2_named_fx,
                                .named_trail = &q2_named_trail,
-                               .place_bubbles = &q2_place_bubbles,
+                               .place_bubbles = &place_own_bubbles,
                                .model_fx = &q2_model_fx,
                                .pack_hit = &q2_enhance_pack_hit,
                                .named_pack_hit = &q2_named_pack_hit,

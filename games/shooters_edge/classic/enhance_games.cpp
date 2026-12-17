@@ -52,8 +52,9 @@ constexpr GameReach kReach[] = {
     {"v_ragdoll", "WWWW", ""},
     {"r_shells", "WWUW", "q2: not checked yet"},
     {"r_flares", "WWUM", "q2: not checked yet; q3: its flares are its own (M107f)"},
-    {"r_bubbles", "WWUM",
-     "q2: read by its own effects, not checked yet; q3: no effects of ours (M107f)"},
+    {"r_bubbles", "WWUW",
+     "q2: read by its own effects, not checked yet; q3: its shots' and missiles' bubbles under "
+     "water, each sent as its line"},
     {"r_beams", "WWUW",
      "q2: read by its own effects, not checked yet; q3: the lightning gun's bolt, sent as its "
      "line"},

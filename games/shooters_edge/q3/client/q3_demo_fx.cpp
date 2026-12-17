@@ -54,6 +54,30 @@ bool q3_shared_muzzle(int32_t weapon) {
          !q3_hand_fires()[size_t(weapon)].empty();
 }
 
+namespace {
+
+// The bubbles a shot or a missile leaves under water over `from` to `to`, one every `space` units:
+// sent as the line it went (the shared loop keeps the stretch of it under water).
+void bubbles_along(const Vec3f& from, const Vec3f& to, int32_t space, DemoFx& fx) {
+  Effect wet;
+  wet.kind = EffectKind::named_trail;
+  wet.name = kQ3BubblesTrail;
+  wet.line = true;
+  wet.end = from;
+  wet.at = to;
+  wet.count = space;
+  fx.effects.push_back(wet);
+}
+
+// A missile whose trail turns to bubbles under water (a smoke trail's: the rocket's, the
+// grenades', the nails').
+bool bubbles_behind(int32_t weapon) {
+  return weapon == gc::kQ3RocketLauncher || weapon == gc::kQ3GrenadeLauncher ||
+         weapon == gc::kQ3ProxLauncher || weapon == gc::kQ3Nailgun;
+}
+
+}  // namespace
+
 void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx& fx) {
   for (const Vec3f& end : gc::q3_pellet_ends(spread.at, spread.to, spread.number)) {
     // The first living body it meets but its shooter's, else the open: the walls are the shared
@@ -70,6 +94,7 @@ void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx&
     round.end = spread.at;
     round.at = ge::shooter::mad(spread.at, reach, end - spread.at);
     fx.effects.push_back(round);
+    bubbles_along(round.end, round.at, kQ3ShotBubbleSpace, fx);
   }
 }
 
@@ -94,6 +119,20 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     m.yaw = shot.angles.y;
     fx.missiles.push_back(m);
   }
+  // Each missile's stretch since it was last seen (none the frame it is first seen, or when the
+  // clock ran back): its bubbles where that was under water.
+  for (const Q3SceneShot& shot : scene.shots) {
+    if (shot.hook || shot.resting || !bubbles_behind(shot.weapon)) continue;
+    const auto seen = fx.game_flown.find(shot.entity);
+    const int32_t last =
+        seen != fx.game_flown.end() && seen->second <= scene.time_ms ? seen->second : scene.time_ms;
+    fx.game_flown[shot.entity] = scene.time_ms;
+    if (last == scene.time_ms) continue;
+    const Vec3f was =
+        ge::shooter::mad(shot.origin, float(last - scene.time_ms) * 0.001f, shot.velocity);
+    bubbles_along(was, shot.origin, kQ3MissileBubbleSpace, fx);
+  }
+  if (fx.game_flown.size() > 256) fx.game_flown.clear();
   // A clock run back past a moment (a seek, not a frame drawn between two): every blast the
   // scene still shows comes again.
   constexpr int32_t kSeekMs = 1000;
@@ -102,6 +141,10 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
   int32_t newest = fx.game_taken_ms;
   for (const Q3SceneEffect& e : scene.effects) {
     if (e.born_ms <= fx.game_taken_ms) continue;
+    if (e.from_muzzle) {  // a shot's line from its muzzle: its bubbles under water
+      bubbles_along(e.to, e.at, kQ3ShotBubbleSpace, fx);
+      newest = std::max(newest, e.born_ms);
+    }
     if (e.kind == Q3EffectKind::blood) {  // a body struck
       Effect blood;
       blood.kind = EffectKind::blood;
