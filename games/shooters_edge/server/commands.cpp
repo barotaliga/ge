@@ -395,6 +395,16 @@ static bool run_console_line(QcServer& s, const std::string& line) {
     set_local_info(s, pg::word(w, 1), pg::word(w, 2));
     return true;
   }
+  // The operator reads the local info back: every key with no word, one key's value with one.
+  if (cmd == "localinfo" && w.count == 1) {
+    console_print(s, "Local info settings:");
+    for (const auto& [k, v] : s.localinfo) console_print(s, k + " " + v);
+    return true;
+  }
+  if (cmd == "localinfo" && w.count == 2) {
+    console_print(s, info_value(s.localinfo, pg::word(w, 1)));
+    return true;
+  }
   if ((cmd == "map" || cmd == "changelevel") && w.count >= 2) {
     s.pending_map = pg::word(w, 1);
     s.pending_change = cmd == "map" ? MapChange::new_game : MapChange::change_level;
