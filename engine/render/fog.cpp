@@ -8,6 +8,7 @@
 #include "render/fog.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -40,7 +41,7 @@ struct Volume {
   float albedo[4];
   float glow[4];
   float drift[4];
-  float light[4];  // the open sky's share; 0, 0, 0
+  float light[4];  // the open sky's share; 1 with a cover; its cells across x and z
 };
 
 double wrap01(double v) { return v - std::floor(v); }
@@ -73,11 +74,14 @@ void create_fog(gpu::Device& device, gpu::PipelineSet& pipelines, Fog& fog,
   fog.volume_view = fog.volume.CreateView();
   fog.params = make_buffer(device, "fog.params", sizeof(Params), BU::Uniform);
   fog.volumes = make_buffer(device, "fog.volumes", sizeof(Volume) * kMaxFogVolumes, BU::Storage);
+  fog.covers = make_buffer(device, "fog.covers",
+                           sizeof(uint32_t) * size_t{kFogCoverWords} * kMaxFogVolumes, BU::Storage);
 
   const auto cs = wgpu::ShaderStage::Compute;
-  fog.inject_layout =
-      make_layout(device, "fog.inject",
-                  {Slot::uniform, Slot::storage_read, Slot::texture_3d, Slot::store_3d}, cs);
+  fog.inject_layout = make_layout(
+      device, "fog.inject",
+      {Slot::uniform, Slot::storage_read, Slot::texture_3d, Slot::store_3d, Slot::storage_read},
+      cs);
   fog.ground_layout = make_layout(
       device, "fog.ground",
       {Slot::uniform, Slot::texture, Slot::texture, Slot::texture_raw, Slot::texture}, cs);
@@ -127,7 +131,7 @@ void create_fog(gpu::Device& device, gpu::PipelineSet& pipelines, Fog& fog,
   for (int k = 0; k < 2; ++k) {
     fog.inject_group[k] =
         make_group(device, "fog.inject", fog.inject_layout,
-                   {fog.params, fog.volumes, fog.media_view[1 - k], fog.media_view[k]});
+                   {fog.params, fog.volumes, fog.media_view[1 - k], fog.media_view[k], fog.covers});
     fog.integrate_group[k] = make_group(device, "fog.integrate", fog.integrate_layout,
                                         {fog.params, fog.media_view[k], fog.volume_view});
   }
@@ -234,6 +238,21 @@ void prepare_fog(gpu::Device& device, Fog& fog, const FrameView& view,
     }
     g.drift[3] = static_cast<float>(1.0 / tile);
     g.light[0] = std::clamp(v.sky, 0.0f, 1.0f);
+    const bool covered = v.cover_nx > 0 && v.cover_nz > 0 && v.cover_nx <= kFogCoverSide &&
+                         v.cover_nz <= kFogCoverSide &&
+                         v.cover.size() == static_cast<size_t>(v.cover_nx) * v.cover_nz;
+    g.light[1] = covered ? 1.0f : 0.0f;
+    g.light[2] = covered ? static_cast<float>(v.cover_nx) : 0.0f;
+    g.light[3] = covered ? static_cast<float>(v.cover_nz) : 0.0f;
+    if (covered) {
+      // Its cells a bit each, at its own place in the covers' buffer.
+      std::array<uint32_t, kFogCoverWords> bits{};
+      for (size_t i = 0; i < v.cover.size(); ++i)
+        if (v.cover[i] != 0) bits[i / 32] |= 1u << (i % 32);
+      const size_t words = (v.cover.size() + 31) / 32;
+      device.queue.WriteBuffer(fog.covers, sizeof(uint32_t) * size_t{kFogCoverWords} * k,
+                               bits.data(), sizeof(uint32_t) * ((words + 3) / 4 * 4));
+    }
   }
   device.queue.WriteBuffer(fog.volumes, 0, staged, sizeof(Volume) * fog.count);
   // This frame writes the other media; the last frame's is the history.

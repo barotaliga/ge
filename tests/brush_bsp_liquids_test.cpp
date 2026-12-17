@@ -68,3 +68,29 @@ TEST(an_eye_in_lava_or_slime_is_under_no_water) {
 TEST(an_eye_in_the_air_is_in_no_body) { CHECK(body_with_contents(-1) == -1); }
 
 }  // namespace
+
+TEST(a_pools_air_stands_over_its_liquid_and_not_over_the_floor_round_it) {
+  // Niclas, 2026-12-17 (e1m1): "the slime fog rises up THROUGH FLOOR". The pit's leaf made slime,
+  // its top at the room's floor (0 m), and a pool's box reaching well past the pit: the air's
+  // cover is open over the pit and shut over the floor round it.
+  ba::Scene s = fixture_scene();
+  const float p[3] = {320, -536, -16};
+  s.map.leaves[br::leaf_at(s.map, p)].contents = -4;
+  ba::LiquidPatch patch;
+  patch.kind = ba::kSlime;
+  patch.level = 0;
+  patch.box[0] = 2, patch.box[1] = -19, patch.box[2] = 14, patch.box[3] = -8;
+  const ge::render::LiquidCover c = ba::air_cover(s.map, patch);
+  CHECK(c.nx > 0 && c.nz > 0);
+  CHECK(c.open.size() == size_t(c.nx) * size_t(c.nz));
+  const auto at = [&](double x, double z) {
+    const int i = int((x - patch.box[0]) / (patch.box[2] - patch.box[0]) * c.nx);
+    const int j = int((z - patch.box[1]) / (patch.box[3] - patch.box[1]) * c.nz);
+    return c.open[size_t(j) * size_t(c.nx) + size_t(i)];
+  };
+  CHECK_MSG(at(kEye[0], kEye[2]) == 1, "no air over the pit's slime");
+  size_t open = 0;
+  for (const uint8_t o : c.open) open += o;
+  CHECK_MSG(open > 0 && open < c.open.size(), "the cover is all one way: " + std::to_string(open) +
+                                                  " of " + std::to_string(c.open.size()) + " open");
+}

@@ -363,6 +363,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       br::to_engine(lo, a);
       br::to_engine(hi, b);
       LimpMover mv;
+      mv.entity = p.entity;
       for (int k = 0; k < 3; k++) mv.lo[k] = std::min(a[k], b[k]), mv.hi[k] = std::max(a[k], b[k]);
       m.movers.push_back(mv);
     }

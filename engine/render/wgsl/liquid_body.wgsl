@@ -29,6 +29,8 @@ struct LiquidBody {
   wade2: vec4f,  // the crust's healing (s), a stamp's life (s)
   wades: array<vec4f, 48>,   // x, z, time, strength (render/liquid_wade.hpp)
   wade_v: array<vec4f, 48>,  // vx, vz, the span to the stamp before (s), head
+  cover_info: vec4f,         // the air's cover: cells across x and z, 1 when set
+  cover: array<vec4u, 128>,  // its cells a bit each, x fastest (render/liquid.hpp's LiquidCover)
 }
 
 struct Ripple {

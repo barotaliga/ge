@@ -11,6 +11,7 @@
 #include "brush/light_sources.hpp"
 
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include "check.hpp"
@@ -179,23 +180,60 @@ TEST(sourced_bake_lights_shine_from_their_sources) {
 }
 
 TEST(fold_source_gain_carries_the_sourced_bakes_brightness_over_the_plain_one) {
+  // A row of 9 luxels, all covered but the last, the plain bake even: the sourced bake twice as
+  // bright on all of them reads an octave up; half as bright, an octave down.
+  const float one[3] = {1, 1, 1}, two[3] = {2, 2, 2}, half[3] = {0.5f, 0.5f, 0.5f};
   Rebaked plain;
-  plain.width = 3;
+  plain.width = 9;
   plain.height = 1;
   plain.lm = {0.5f, 0.5f};
-  const float one[3] = {1, 1, 1}, two[3] = {2, 2, 2}, half[3] = {0.5f, 0.5f, 0.5f};
-  plain.rgb9e5 = {pack_rgb9e5(one), pack_rgb9e5(one), pack_rgb9e5(one)};
-  plain.dir = {128, 128, 255, 255, 128, 128, 255, 255, 128, 128, 255, 0};
-  Rebaked sourced = plain;
-  sourced.rgb9e5 = {pack_rgb9e5(two), pack_rgb9e5(half), pack_rgb9e5(two)};
-  CHECK(fold_source_gain(&sourced, plain));
-  CHECK(std::abs(int(sourced.dir[3]) - (128 + 32)) <= 1);  // twice as bright: an octave up
-  CHECK(std::abs(int(sourced.dir[7]) - (128 - 32)) <= 1);  // half: an octave down
-  CHECK(sourced.dir[11] == 128);                           // uncovered: unchanged
+  plain.rgb9e5.assign(9, pack_rgb9e5(one));
+  plain.dir.clear();
+  for (int i = 0; i < 9; ++i) plain.dir.insert(plain.dir.end(), {128, 128, 255, 255});
+  plain.dir[8 * 4 + 3] = 0;  // uncovered
+  Rebaked up = plain, down = plain;
+  up.rgb9e5.assign(9, pack_rgb9e5(two));
+  down.rgb9e5.assign(9, pack_rgb9e5(half));
+  CHECK(fold_source_gain(&up, plain));
+  CHECK(fold_source_gain(&down, plain));
+  CHECK(std::abs(int(up.dir[4 * 4 + 3]) - (128 + 32)) <= 1);    // twice as bright: an octave up
+  CHECK(std::abs(int(down.dir[4 * 4 + 3]) - (128 - 32)) <= 1);  // half: an octave down
+  CHECK(up.dir[8 * 4 + 3] == 128);                              // uncovered: unchanged
   // Another layout: refused, untouched.
   Rebaked other = plain;
   other.lm = {0.25f, 0.5f};
   const std::vector<uint8_t> before = other.dir;
   CHECK(!fold_source_gain(&other, plain));
   CHECK(other.dir == before);
+}
+
+TEST(fold_source_gain_smooths_the_bakes_grain_and_keeps_the_plain_lights_edges) {
+  // Niclas, 2026-12-17 (e1m1's lift shaft): blotches of light and shade. The sourced bake's
+  // luxels alternate twice and half the plain's (a bake's grain): gathered over the luxels round
+  // each, the gain stays near none. Where the plain bake itself steps (a shadow's edge: 1 to 1/8),
+  // a luxel on each side keeps its own side's ratio.
+  const float one[3] = {1, 1, 1}, two[3] = {2, 2, 2}, half[3] = {0.5f, 0.5f, 0.5f};
+  const float dark[3] = {0.125f, 0.125f, 0.125f}, dark3[3] = {0.375f, 0.375f, 0.375f};
+  Rebaked plain;
+  plain.width = 16;
+  plain.height = 1;
+  plain.lm = {0.5f, 0.5f};
+  plain.rgb9e5.assign(16, pack_rgb9e5(one));
+  for (int i = 0; i < 16; ++i) plain.dir.insert(plain.dir.end(), {128, 128, 255, 255});
+  Rebaked grain = plain;
+  for (int i = 0; i < 16; ++i) grain.rgb9e5[size_t(i)] = pack_rgb9e5(i % 2 == 0 ? two : half);
+  CHECK(fold_source_gain(&grain, plain));
+  for (int i = 3; i < 13; ++i)
+    CHECK_MSG(std::abs(int(grain.dir[size_t(i) * 4 + 3]) - 128) <= 16,
+              "luxel " + std::to_string(i) +
+                  " kept the grain: " + std::to_string(int(grain.dir[size_t(i) * 4 + 3])));
+  Rebaked edge = plain;
+  for (int i = 8; i < 16; ++i) {
+    plain.rgb9e5[size_t(i)] = pack_rgb9e5(dark);
+    edge.rgb9e5[size_t(i)] = pack_rgb9e5(dark3);  // three times the plain's in the shadow
+  }
+  for (int i = 0; i < 8; ++i) edge.rgb9e5[size_t(i)] = pack_rgb9e5(one);  // unchanged in the light
+  CHECK(fold_source_gain(&edge, plain));
+  CHECK(std::abs(int(edge.dir[7 * 4 + 3]) - 128) <= 12);  // the lit side: near none
+  CHECK(int(edge.dir[8 * 4 + 3]) > 128 + 32);             // the shadow's side: well up
 }

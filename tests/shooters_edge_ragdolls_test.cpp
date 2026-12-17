@@ -62,7 +62,8 @@ struct Run {
 // `seconds`; `blows` hit it as it dies. With `brushes` (a map of brushes) it stands at `at`
 // (engine axes, m) and its limbs sweep through that map instead.
 Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brushes = nullptr,
-         const float at[3] = nullptr, std::vector<cl::LimpMover> movers = {}) {
+         const float at[3] = nullptr, std::vector<cl::LimpMover> movers = {},
+         double lift_down_mps = 0, double lift_stop_s = 0) {
   const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
   const sh::Hull hull = floor.hull();
   gr::MorphModel mesh = column_figure();
@@ -71,6 +72,7 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
   world.hull = brushes == nullptr ? &hull : nullptr;
   world.brushes = brushes;
   world.blows = blows;
+  const std::vector<cl::LimpMover> movers_at_death = movers;
   world.movers = movers;
   gr::MorphPose standing;
   if (at != nullptr)
@@ -80,6 +82,12 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
   const int frames = int(seconds * 60);
   for (int n = 0; n <= frames; n++) {
     const double t = n / 60.0;
+    // The lifts go down at `lift_down_mps` until `lift_stop_s`.
+    for (size_t m = 0; m < movers.size(); m++) {
+      const double down = lift_down_mps * std::min(t, lift_stop_s);
+      movers[m].lo[1] = movers_at_death[m].lo[1] - down;
+      movers[m].hi[1] = movers_at_death[m].hi[1] - down;
+    }
     cl::begin_ragdolls(r, t);
     cl::RagdollIn in;
     in.entity = 5;
@@ -184,6 +192,21 @@ TEST(a_figure_killed_in_the_air_falls_to_the_floor_unless_a_lift_carries_it) {
   CHECK(carried.fell);
   CHECK_MSG(carried.low > 2.9,
             "the body fell through its lift: its lowest " + std::to_string(carried.low));
+}
+
+TEST(a_body_on_a_lift_rides_it_down) {
+  // Niclas, 2026-12-17 (e1m1): "the monster body is stuck midair when the elevator goes down". A
+  // figure killed on a lift whose top is 3 m up lies on it as it goes down 2 m (at 2 m/s, then
+  // still): the body ends on the lift's top at 1 m, not hung where it died.
+  const float high[3] = {0, 3, 0};
+  cl::LimpMover lift;
+  lift.entity = 9;
+  lift.lo[0] = -1, lift.lo[1] = 2.8, lift.lo[2] = -1;
+  lift.hi[0] = 1, lift.hi[1] = 3, lift.hi[2] = 1;
+  const Run rode = fall({}, 4, nullptr, high, {lift}, 2, 1);
+  CHECK(rode.fell);
+  CHECK_MSG(rode.low > 0.9 && rode.low < 1.1,
+            "the body did not ride its lift down to 1 m: its lowest " + std::to_string(rode.low));
 }
 
 TEST(a_body_that_lands_goes_still_soon_after_and_does_not_wobble_on) {

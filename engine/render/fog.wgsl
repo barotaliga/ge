@@ -20,13 +20,42 @@ struct FogVol {
   albedo: vec4f,  // the scattered share; w: the phase's asymmetry
   glow: vec4f,    // its own light, cd/m2 a metre of extinction; w: the noise's share
   drift: vec4f,   // the noise's offset, tiles; w: one over its tile (1/m)
-  light: vec4f,   // x: the share of the open sky's light that reaches it
+  light: vec4f,   // x: the share of the open sky's light that reaches it; y: 1 with a cover;
+                  // zw: its cells across x and z (render/fog.hpp's FogVolume::cover)
 }
 
 @group(1) @binding(0) var<uniform> fp: FogParams;
 @group(1) @binding(1) var<storage, read> vols: array<FogVol>;
 @group(1) @binding(2) var history: texture_3d<f32>;
 @group(1) @binding(3) var media_out: texture_storage_3d<rgba16float, write>;
+@group(1) @binding(4) var<storage, read> covers: array<u32>;  // kFogCoverWords a volume
+
+const kFogCoverWords = 512u;  // render/fog.hpp's
+
+// Whether volume `i` stands over cell (a, b) of its cover; outside the grid, not.
+fn cover_cell(i: u32, n: vec2i, a: i32, b: i32) -> f32 {
+  if (a < 0 || b < 0 || a >= n.x || b >= n.y) {
+    return 0.0;
+  }
+  let k = u32(b * n.x + a);
+  return f32((covers[i * kFogCoverWords + k / 32u] >> (k % 32u)) & 1u);
+}
+
+// The share of volume `i` standing at its own plan point (x, z) (its frame, from its centre): its
+// cover's cells round it blended, an edge faded over a cell; 1 with no cover.
+fn cover_share(v: FogVol, i: u32, x: f32, z: f32) -> f32 {
+  if (v.light.y < 0.5) {
+    return 1.0;
+  }
+  let n = vec2i(v.light.zw);
+  let c = (vec2f(x, z) + v.half.xz) / (2.0 * v.half.xz) * v.light.zw - 0.5;
+  let f = floor(c);
+  let t = c - f;
+  let a = i32(f.x);
+  let b = i32(f.y);
+  return mix(mix(cover_cell(i, n, a, b), cover_cell(i, n, a + 1, b), t.x),
+             mix(cover_cell(i, n, a, b + 1), cover_cell(i, n, a + 1, b + 1), t.x), t.y);
+}
 @group(2) @binding(0) var<uniform> ground: TerrainParams;
 @group(2) @binding(1) var horizon0: texture_2d<f32>;
 @group(2) @binding(2) var horizon1: texture_2d<f32>;
@@ -60,7 +89,7 @@ fn over_ground(rel: vec3f) -> f32 {
 // One volume's extinction at a camera-relative point `above` m over the ground. A volume hugging
 // the ground stands on it: its own height is measured up from the ground under the point, so a
 // mist lies the same depth over a slope as over a flat.
-fn volume_density(v: FogVol, rel: vec3f, above: f32, noisy: bool) -> f32 {
+fn volume_density(v: FogVol, i: u32, rel: vec3f, above: f32, noisy: bool) -> f32 {
   let o = rel - v.centre.xyz;
   let h = v.half.xyz;
   let hug = v.centre.w > 1.5;
@@ -78,7 +107,11 @@ fn volume_density(v: FogVol, rel: vec3f, above: f32, noisy: bool) -> f32 {
     return 0.0;
   }
   let w = clamp(inside / max(v.half.w, 1e-3), 0.0, 1.0);
-  var d = v.turn.z * exp(-v.turn.w * (q.y + h.y)) * w * w * (3.0 - 2.0 * w);
+  let share = cover_share(v, i, q.x, q.z);
+  if (share <= 0.0) {
+    return 0.0;
+  }
+  var d = v.turn.z * exp(-v.turn.w * (q.y + h.y)) * w * w * (3.0 - 2.0 * w) * share;
   if (!noisy) {
     // The noise's mean share kept: what a coarse march toward the light sees.
     return d * (1.0 - 0.5 * v.glow.w);
@@ -98,7 +131,7 @@ fn fog_medium_at(rel: vec3f, above: f32) -> FogMedium {
   var gw = 0.0;
   for (var i = 0u; i < fp.grid.w; i++) {
     let v = vols[i];
-    let d = volume_density(v, rel, above, true);
+    let d = volume_density(v, i, rel, above, true);
     if (d <= 0.0) {
       continue;
     }
@@ -125,7 +158,7 @@ fn depth_along(rel: vec3f, toward: vec3f) -> f32 {
     let p = rel + toward * (t + 0.5 * step);
     let above = over_ground(p);
     for (var i = 0u; i < fp.grid.w; i++) {
-      tau += volume_density(vols[i], p, above, false) * step;
+      tau += volume_density(vols[i], i, p, above, false) * step;
     }
     t += step;
     step *= 2.0;

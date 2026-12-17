@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <utility>
 
 #include "render/liquid.wgsl.hpp"
@@ -434,6 +435,18 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
     slot.staged.fx[3] = static_cast<float>(liquids.under_reach);
     device.queue.WriteBuffer(slot.uniform, 0, &slot.staged, sizeof slot.staged);
   }
+}
+
+void set_liquid_cover(Liquids& liquids, int index, const LiquidCover& cover) {
+  LiquidGpuBody& b = liquids.bodies[static_cast<size_t>(index)].staged;
+  std::memset(b.cover, 0, sizeof b.cover);
+  const bool set = cover.nx > 0 && cover.nz > 0 && cover.nx <= kLiquidCoverSide &&
+                   cover.nz <= kLiquidCoverSide &&
+                   cover.open.size() == static_cast<size_t>(cover.nx) * cover.nz;
+  put(b.cover_info, set ? cover.nx : 0, set ? cover.nz : 0, set ? 1 : 0, 0);
+  if (!set) return;
+  for (size_t i = 0; i < cover.open.size(); ++i)
+    if (cover.open[i] != 0) b.cover[i / 128][(i / 32) % 4] |= 1u << (i % 32);
 }
 
 int liquid_body_at(const Liquids& liquids, double x, double y, double z, double reach) {

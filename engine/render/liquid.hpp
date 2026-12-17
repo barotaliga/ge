@@ -76,16 +76,18 @@
 
 namespace ge::render {
 
-inline constexpr uint32_t kLiquidGrid = 96;  // the surface's quads a side (liquid.wgsl's override)
-inline constexpr int kLiquidRipples = 16;    // the ripple components a body draws
-inline constexpr int kGlowEntries = 32;      // the glow table's entries
-inline constexpr double kGlowLo = 600;       // K: the table's first (under any visible glow)
-inline constexpr double kGlowHi = 1700;      // K: its last
-inline constexpr int kLiquidBreaks = 8;      // the crust's breaks a body remembers (the latest)
-inline constexpr double kShimmerHeight = 3;  // m: the air's layer over a body, drawn as a box
-inline constexpr int kLiquidStirs = 8;       // the stirs a body draws a frame (the strongest)
-inline constexpr double kStirScale = 1.2;    // m: a plume's density's e-folding height
-inline constexpr double kHeatScale = 0.5;    // m: the heat haze's e-folding height over the melt
+inline constexpr uint32_t kLiquidGrid = 96;   // the surface's quads a side (liquid.wgsl's override)
+inline constexpr int kLiquidRipples = 16;     // the ripple components a body draws
+inline constexpr int kGlowEntries = 32;       // the glow table's entries
+inline constexpr double kGlowLo = 600;        // K: the table's first (under any visible glow)
+inline constexpr double kGlowHi = 1700;       // K: its last
+inline constexpr int kLiquidBreaks = 8;       // the crust's breaks a body remembers (the latest)
+inline constexpr double kShimmerHeight = 3;   // m: the air's layer over a body, drawn as a box
+inline constexpr int kLiquidStirs = 8;        // the stirs a body draws a frame (the strongest)
+inline constexpr double kStirScale = 1.2;     // m: a plume's density's e-folding height
+inline constexpr double kHeatScale = 0.5;     // m: the heat haze's e-folding height over the melt
+inline constexpr int kLiquidCoverSide = 128;  // the most cells a side of a body's cover
+inline constexpr int kLiquidCoverWords = kLiquidCoverSide * kLiquidCoverSide / 32;
 
 enum class LiquidKind : uint8_t { lava, slime };
 
@@ -187,6 +189,18 @@ struct LiquidGpuBody {
   float wade0[4], wade1[4], wade2[4];
   float wades[kLiquidWades][4];   // x, z (m), the time (s), the strength (0..1)
   float wade_v[kLiquidWades][4];  // vx, vz (m/s), the span to the stamp before (s), head (1)
+  // The air's cover (`LiquidCover`): cells across x, cells across z, 1 when it is set (0: the
+  // whole box); then its cells a bit each, x fastest.
+  float cover_info[4];
+  uint32_t cover[kLiquidCoverWords / 4][4];
+};
+
+// WHERE THE AIR STANDS over a body (`set_liquid_cover`): a grid over its box, `nx` by `nz` cells
+// (each at most kLiquidCoverSide), x fastest, 1 where the surface lies open to the air above it.
+// Its gas and its heat stand over those cells alone, faded over a cell at the edge.
+struct LiquidCover {
+  int nx = 0, nz = 0;
+  std::vector<uint8_t> open;
 };
 
 struct Liquids {
@@ -257,6 +271,9 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
 // holds it and whose level is within a body's height of it; the rest are dropped. Replaces the
 // last frame's; call before prepare_liquid.
 void set_liquid_stirs(Liquids& liquids, std::span<const LiquidStir> stirs);
+// Body `index`'s air over `cover`'s open cells alone (an empty cover: over the whole box). Kept
+// over set_liquid_body.
+void set_liquid_cover(Liquids& liquids, int index, const LiquidCover& cover);
 // The body whose box holds (x, z) and whose level is within `reach` m of y, or -1.
 int liquid_body_at(const Liquids& liquids, double x, double y, double z, double reach = 2);
 // Something fell into body `index` at (x, z) at time `t` (s, the frame's clock), breaking its

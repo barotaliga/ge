@@ -6,6 +6,7 @@
 // ge:skill brush render
 // ge:test tests/brush_bsp_fog_test.cpp
 #include "brush/app/bsp_fog.hpp"
+#include "brush/app/bsp_liquids.hpp"
 #include "brush/srgb.hpp"
 
 #include <algorithm>
@@ -264,6 +265,11 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       v.wind[1] = 0.1;
     }
     v.sky = float(sky_share(s, v));
+    // Over the liquid alone: none on a walkway or a bank inside the pool's box.
+    const r::LiquidCover cover = air_cover(s.map, p);
+    v.cover_nx = cover.nx;
+    v.cover_nz = cover.nz;
+    v.cover = cover.open;
     out.push_back(v);
   }
   if (rows.air != nullptr) {
@@ -289,6 +295,10 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       at.drift[0] = std::max(rows.air->wind, 0.0) * sky;
       r::FogVolume v = r::mist_volume(mist, at);
       v.sky = float(sky);
+      const r::LiquidCover cover = air_cover(s.map, p);
+      v.cover_nx = cover.nx;
+      v.cover_nz = cover.nz;
+      v.cover = cover.open;
       v.seed = uint32_t(out.size());
       out.push_back(v);
     }
