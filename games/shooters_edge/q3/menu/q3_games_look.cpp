@@ -1,15 +1,17 @@
 // SELECT GAME in Quake III Arena's own letters (q3_look.hpp): the banner over the frames, each game
-// its name's picture centred with its edition under it in the small proportional capitals, a
-// mission pack's title and ADD GAME in the red capitals, the focused one glowing, and whose the
+// its name in the red capitals as the game's own rows are written (never the shared page's name
+// pictures, which are another look's), its edition under it in the small proportional capitals,
+// a mission pack's title and ADD GAME in the red capitals, the focused one glowing, and whose the
 // games are along the rights line.
 //
 // ge:summary SELECT GAME drawn in Quake III Arena's own letters, its rows' boxes handed back
-// ge:keywords q3-menu select-game games-page proportional capitals glow name-picture edition
+// ge:keywords q3-menu select-game games-page proportional capitals glow game-name edition
 // ge:keywords add-game rights-line draw
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,7 +30,6 @@ constexpr float kScreenW = 640, kMiddle = kScreenW / 2;
 constexpr float kSmallW = 8, kSmallH = 16;
 constexpr float kBannerTop = 16, kListTop = 84, kListFloor = 404;
 constexpr float kNoteTop = 430, kFootTop = 450;
-constexpr float kNameTall = 44;      // a game's name picture, px of the 640 x 480 screen
 constexpr float kSmallSize = 0.75f;  // the game's small proportional capitals
 constexpr float kGap = 4;            // between a name and its edition
 // The two frames: the left one at the screen's edge, the right one eight short of the other edge,
@@ -72,6 +73,18 @@ void capitals_line(const Q3Pen& pen, const Q3MenuArt& art, std::string_view text
   if (focus && art.glow.ready()) pen.words(art.glow, up, x, y, size, shade(kRed, 1, pulse));
 }
 
+// A game's name as the other games' SELECT GAME pages write it on their own letters; the id
+// itself for one with none. Spelt letter by letter: the tree names no game in a word.
+constexpr char kQ1Word[] = {'Q', 'U', 'A', 'K', 'E'};
+constexpr char kQ2Word[] = {'Q', 'U', 'A', 'K', 'E', ' ', 'I', 'I'};
+constexpr char kQ3Word[] = {'Q', 'U', 'A', 'K', 'E', ' ', 'I', 'I', 'I'};
+std::string_view game_word(std::string_view id) {
+  if (id == "q1") return {kQ1Word, std::size(kQ1Word)};
+  if (id == "q2") return {kQ2Word, std::size(kQ2Word)};
+  if (id == "q3") return {kQ3Word, std::size(kQ3Word)};
+  return id;
+}
+
 }  // namespace
 
 void draw_q3_games(ui::DrawList& list, GamesPage& page, const Q3MenuArt& art,
@@ -100,13 +113,15 @@ void draw_q3_games(ui::DrawList& list, GamesPage& page, const Q3MenuArt& art,
            : rows[static_cast<size_t>(i)].pack.empty() ? 0
                                                        : 1;  // game, pack, add
   };
-  const auto tall = [&](int k) {
-    return k == 0   ? kNameTall + kGap + words_h * kSmallSize + 14
-           : k == 1 ? words_h * kSmallSize + 8
-                    : words_h + 8;
+  // A game's row holds its edition's line only when it has one.
+  const auto tall = [&](int i) {
+    const int k = kind(i);
+    if (k != 0) return k == 1 ? words_h * kSmallSize + 8 : words_h + 8;
+    const bool edition = !rows[static_cast<size_t>(i)].edition.empty();
+    return words_h + 8 + (edition ? kGap + words_h * kSmallSize + 6 : 0.0f);
   };
   float natural = 0;
-  for (int i = 0; i < count; i++) natural += tall(kind(i));
+  for (int i = 0; i < count; i++) natural += tall(i);
   const float room = kListFloor - kListTop;
   const float k = std::clamp(room / natural, 0.6f, 1.0f);
   if (natural * k > room + 0.5f)
@@ -116,7 +131,7 @@ void draw_q3_games(ui::DrawList& list, GamesPage& page, const Q3MenuArt& art,
 
   for (int i = 0; i < count; i++) {
     const bool focus = i == page.selected();
-    const float h = tall(kind(i)) * k;
+    const float h = tall(i) * k;
     cells.push_back(pen.at(kMiddle - 200, y, 400, h));
     if (kind(i) == 2) {
       capitals_line(pen, art, kAdd, y, k, focus, pulse, shade(kRed, 0.7f));
@@ -129,17 +144,12 @@ void draw_q3_games(ui::DrawList& list, GamesPage& page, const Q3MenuArt& art,
       y += h;
       continue;
     }
-    // The name's picture in white for the game focused (pulsing), else lit by how it stands:
-    // the game playing nearly full, the one remixed less, the rest grey.
-    const ui::Image& name = game_name_picture(g.id);
-    const float name_h = kNameTall * k;
-    const float lit = focus ? 0.85f + 0.15f * pulse : g.playing ? 0.8f : g.remixed ? 0.7f : 0.55f;
-    if (!name.empty()) {
-      const float w = name_h * static_cast<float>(name.width) / static_cast<float>(name.height);
-      pen.picture(&name, {kMiddle - w / 2, y, w, name_h}, shade(kWhite, lit));
-    } else {
-      capitals_line(pen, art, g.id, y, k, focus, pulse, shade(kRed, 0.7f));
-    }
+    // The game's name as the other games' pages write it, lit by how it stands: the game playing
+    // nearly full, the one remixed less, the rest dim; the focused one at full red under its glow.
+    const std::string_view name = game_word(g.id);
+    const float lit = g.playing ? 0.9f : g.remixed ? 0.75f : 0.55f;
+    capitals_line(pen, art, name, y, k, focus, pulse, shade(kRed, lit));
+    const float name_h = words_h * k;
     if (!g.edition.empty())
       capitals_line(pen, art, g.edition, y + name_h + kGap * k, kSmallSize * k, false, pulse,
                     focus ? kWhite : kOrange);
