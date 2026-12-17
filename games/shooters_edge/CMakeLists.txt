@@ -493,9 +493,10 @@ if(TARGET ge_brush_app)
                                                     ge_assets ge_ui ge_console)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_livemap)
 endif()
-if(GE_GPU AND TARGET ge_brush_app)
-  se_module_table(client fx_module FxModule se_fx_modules_cpp world_fx)
-  set(se_client_gpu_sources ${se_fx_modules_cpp} client/world_draw.cpp client/world_draw_read.cpp
+# The GPU client's own files, listed with or without the GPU: a test that includes one of their
+# headers links shooters_edge_client_gpu and is built only when it is (tests/CMakeLists.txt reads
+# GE_CLIENT_GPU_SOURCES), so a build without the GPU never compiles a header that reaches Dawn.
+set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_draw_build.cpp client/world_extras.cpp
       client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp
       client/world_fx_lights.cpp client/world_fx_module.cpp client/world_fx_book.cpp
@@ -523,6 +524,13 @@ if(GE_GPU AND TARGET ge_brush_app)
       client/world_models_place.cpp client/ragdolls.cpp client/ragdoll_gore.cpp client/burning.cpp
       client/death_view.cpp
       client/demo_video.cpp client/title.cpp client/map_load.cpp)
+foreach(file IN LISTS se_client_gpu_files)
+  get_filename_component(file ${file} ABSOLUTE)
+  set_property(GLOBAL APPEND PROPERTY GE_CLIENT_GPU_SOURCES ${file})
+endforeach()
+if(GE_GPU AND TARGET ge_brush_app)
+  se_module_table(client fx_module FxModule se_fx_modules_cpp world_fx)
+  set(se_client_gpu_sources ${se_fx_modules_cpp} ${se_client_gpu_files})
   se_drop_unbuilt(se_client_gpu_sources)
   add_library(shooters_edge_client_gpu STATIC ${se_client_gpu_sources})
   target_link_libraries(shooters_edge_client_gpu PUBLIC shooters_edge_client shooters_edge_app

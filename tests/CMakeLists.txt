@@ -163,13 +163,18 @@ foreach(src ${GE_TEST_SOURCES})
   if(missing_app)
     continue()
   endif()
-  # A test that includes a game's world effects ("<game>/client/world_fx.hpp"), its maps'
-  # materials ("<game>/client/world_materials.hpp") or its own body ("own_body.hpp") links the game's GPU client library that holds
-  # them, and is built only when it is.
-  file(STRINGS ${src} game_world_includes
-       REGEX "^#include \"[a-z0-9_]+/client/(world_(fx|materials|films)|own_body)")
-  foreach(line IN LISTS game_world_includes)
-    string(REGEX REPLACE "^#include \"([a-z0-9_]+)/client/.*" "\\1" game "${line}")
+  # A test that includes a header of a game's GPU client library (its files are the game's
+  # GE_CLIENT_GPU_SOURCES, listed with or without the GPU: the world's effects, materials and
+  # models, the limp bodies, the death camera, ...) links that library, and is built only when it
+  # is: without the GPU such a header reaches Dawn's, which the build does not have.
+  get_property(client_gpu_sources GLOBAL PROPERTY GE_CLIENT_GPU_SOURCES)
+  file(STRINGS ${src} game_includes REGEX "^#include \"[a-z0-9_]+/[a-z0-9_/]+\\.hpp\"")
+  foreach(line IN LISTS game_includes)
+    string(REGEX REPLACE "^#include \"(([a-z0-9_]+)/[a-z0-9_/]+)\\.hpp\".*" "\\2" game "${line}")
+    string(REGEX REPLACE "^#include \"([a-z0-9_/]+)\\.hpp\".*" "\\1" stem "${line}")
+    if(NOT "${PROJECT_SOURCE_DIR}/games/${stem}.cpp" IN_LIST client_gpu_sources)
+      continue()
+    endif()
     if(TARGET ${game}_client_gpu)
       list(APPEND extra ${game}_client_gpu)
     else()
