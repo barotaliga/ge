@@ -13,6 +13,7 @@
 #include <numbers>
 
 #include "shooters_edge/classic/enhance/hologram.hpp"
+#include "shooters_edge/client/burning.hpp"
 
 namespace shooters_edge::client {
 
@@ -354,6 +355,16 @@ void Q3Things::warp_arrivals(const ThingsFrame& f) {
       list_.warp(c.first, c.count, warp, from);
       break;
     }
+  }
+}
+
+void Q3Things::char_burning(const ThingsFrame& f) {
+  if (f.burning == nullptr || f.classic) return;
+  for (const ThingsCaster& c : casters_) {
+    if (c.entity < 0) continue;
+    // The burning number a figure as the shared effects do, one past the game's entity.
+    const ge::render::MorphBurn burn = burn_skin_of(*f.burning, c.entity + 1);
+    if (burn.charred > 0 || burn.embers > 0 || burn.etched > 0) list_.burn(c.first, c.count, burn);
   }
 }
 
