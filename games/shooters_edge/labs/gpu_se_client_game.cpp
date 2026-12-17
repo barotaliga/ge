@@ -328,10 +328,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     }
     lab.note(said);
     // `--remix-items=1` (`cr_items` naming the other game): this game's rules wear its things.
-    // Quake II's rules wear Quake's by name instead (`sv_wear`).
+    // Quake II's rules wear Quake's by name instead, and fire Quake III Arena's whole
+    // (`sv_wear`).
     if (lab.arg("remix-items") == "1") {
       remix.worn = shooters_edge::profiles::remix_arsenal(played, state.other);
       remix.looks = shooters_edge::profiles::remix_looks(played, state.other);
+      remix.arms = shooters_edge::profiles::remix_arms(played, state.other);  // weapons alone
       lo.arsenal = cl::worn_lines(remix, lo.arsenal);
     }
     // `--remix-models=1` (`cr_models` naming the other game): every player its figure.
