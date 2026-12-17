@@ -1,7 +1,7 @@
 // The player's view frame by frame (present.hpp).
 //
 // ge:summary The player's view frame by frame: the first-person eyes, the missiles and blasts
-// ge:keywords present frame_view missiles blasts
+// ge:keywords present frame_view missiles blasts classic-mode v_breath v_body
 // ge:skill camera ui shooter
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/present.hpp"
@@ -14,6 +14,7 @@
 #include "brush/map.hpp"
 #include "camera/to_view.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/view.hpp"
 
 namespace shooters_edge::client {
@@ -42,6 +43,10 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
   d.breath_rows = true;  // v_breath: the head breathing, harder after running (camera/breath.hpp)
   d.breath = 1;
   ge::camera::add_camera_cvars(c, out, d);
+  // The classic look has neither: classic mode (vid_classic 1) holds both off, in every mode
+  // (local, joined, demos, TV), wherever this console's view is drawn.
+  ge::classic::classic_mode("v_body", "0");    // your own body in your eyes (camera/own_body.hpp)
+  ge::classic::classic_mode("v_breath", "0");  // the breathing head (camera/breath.hpp)
   if (ge::console::Cvar* lens = c.find("fov")) lens->related = "r_viewmodel_fov +zoom";
   c.bind({.name = "v_viewheight",
           .fallback = "0",
