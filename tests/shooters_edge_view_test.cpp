@@ -11,6 +11,7 @@
 // ge:keywords test shooters-edge viewmodel weapons mount switch flash cvars hand fire-clip built
 // ge:keywords arms elbow wrist range-of-motion
 // ge:skill render testing
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -229,6 +230,26 @@ TEST(r_viewmodel_switch_0_changes_the_weapon_at_once) {
   in.weapon = se::Weapon::rocket_launcher;
   const se::HandFrame f = se::step_hand(hand, in, s, models(), eye(), 1.0 / 60);
   CHECK(f.weapon == se::Weapon::rocket_launcher && f.drawn && !f.switching && f.lowered == 0);
+}
+
+// Under water the holder's breath is held: with `air` 0 the gun's breath lifts it nothing, with 1
+// it rises and falls as at rest.
+TEST(the_weapon_holds_its_breath_under_water) {
+  se::ViewSettings s;
+  const auto most_lift = [&](double air) {
+    se::Hand hand;
+    se::HandInput in;
+    in.weapon = se::Weapon::shotgun;
+    in.air = air;
+    double most = 0;
+    for (int i = 0; i < 60 * 8; ++i)
+      most = std::max(
+          most, std::abs(se::step_hand(hand, in, s, models(), eye(), 1.0 / 60).placement.breath));
+    return most;
+  };
+  CHECK(most_lift(1) > 0);
+  CHECK_MSG(most_lift(0) == 0, std::to_string(most_lift(0)));
+  CHECK(most_lift(0.5) < most_lift(1));
 }
 
 TEST(a_shot_lights_the_muzzle_and_fades) {
