@@ -93,7 +93,7 @@ constexpr GameReach kReach[] = {
      "q3: its models' pictures are always filtered and their frames drawn between, as the game "
      "drew them"},
     {"r_viewmodel_light", "WWWW",
-     "q2: its blaster lit red by base1's lamps (the window, under a recipe)"},
+     "q1/qw/q2: lit only by the lamps its grip sees (a wall shades it); q3: its light grid"},
     {"s_upscale", "WWUW", "q2: not checked yet; q3: its steps and borrowed voices by their files"},
     {"s_acoustics", "WWUW", "q2: not checked yet"},
 };

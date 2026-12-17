@@ -142,6 +142,21 @@ TEST(a_march_up_meets_a_38_or_46_maps_sky_face_and_the_halls_ceiling) {
   CHECK(br::march(m, hall, up, 4096, 8) == br::Cell::solid);
 }
 
+TEST(a_clear_line_stays_in_the_hall_and_a_wall_or_ceiling_blocks_it) {
+  // The halls' middle is open: a line across it is clear, one up through the ceiling and on out of
+  // the map is not, nor is one from the middle to the rock beyond the box's far corner.
+  for (br::Family f : {br::Family::v29, br::Family::v38}) {
+    const br::Map m = fixture(f);
+    const double hall[3] = {256, 192, 32}, across[3] = {288, 200, 40}, up[3] = {256, 192, 4096};
+    CHECK(br::line_clear(m, hall, across));
+    CHECK(br::line_clear(m, across, hall));
+    CHECK(!br::line_clear(m, hall, up));
+    CHECK(!br::line_clear(m, up, hall));
+  }
+  CHECK(br::line_clear(br::Map{}, std::array<double, 3>{0, 0, 0}.data(),
+                       std::array<double, 3>{1, 1, 1}.data()));
+}
+
 TEST(cell_at_reads_a_points_liquid_in_either_family) {
   // A hall's leaf in each family filled with lava by its own code (29: -5; 38: the lava bit): a
   // point in it reads lava either way, as a body burning or a player wading asks.

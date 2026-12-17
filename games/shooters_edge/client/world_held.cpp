@@ -1,0 +1,307 @@
+// The held weapon's draw in the world's frame (world_draw_internal.hpp's `held_draw`): its model
+// and placement, and the light on it from the place the player stands in.
+//
+// THE LIGHT ON THE GUN, as the room's light on its walls:
+// - **The floor's light** under the eye (the lightmap, the light as baked), all round and from
+//   above (kHeldAmbient, kHeldDirect); with r_viewmodel_light off, the classic's flat light, the
+//   floor's all round alone.
+// - **The room's lamps and flames** (r_viewmodel_light), each its classic light at half its reach
+//   matched by an inverse square as the walls' are, at kHeldRoomShare of it (the floor's light
+//   already holds them as baked), wavering as the walls' do (r_flicker: a flame's puffs, a light
+//   style's steps), inside its cone when it is aimed. A light is SEEN from the gun or not: from
+//   the gun's grip, kSightRays lines through the map's tree to its middle and to points round it
+//   as far as its source is big (`held_sight`), each clear or blocked, so a lamp behind a wall
+//   never lights the gun, and walking past a pillar the gun goes into its shadow and out again,
+//   softly over the edge, eased over kSightEaseS so a shadow slides rather than snaps.
+// - **The moment's lights** (a rocket going by, a blast, another's flash), each lit only when the
+//   line from the grip to it is clear; the player's own flash is the hand's (`HandFrame::flash`).
+// - **The roll-off**: the whole rolled off past the floor's light (kHeldMostShare), so no lamp
+//   washes the gun out to white.
+//
+// ge:summary The held weapon's draw: its placement and its light, lamps seen from the gun only
+// ge:keywords held_draw view-model-light r_viewmodel_light held-weapon gun-shadow lamp-sight
+// ge:keywords held_sight flicker spot-cone room-lights
+// ge:skill render shooter
+// ge:test tests/brush_survey_test.cpp
+#include <algorithm>
+#include <cmath>
+#include <span>
+#include <utility>
+#include <vector>
+
+#include "brush/app/bsp_draw.hpp"
+#include "brush/app/bsp_flames.hpp"
+#include "brush/app/draw_data.hpp"
+#include "brush/light_probe.hpp"
+#include "brush/map.hpp"
+#include "brush/survey.hpp"
+#include "camera/pose.hpp"
+#include "shooters_edge/client/world_draw_internal.hpp"
+#include "viewmodel/light.hpp"
+
+namespace shooters_edge::client::detail::world_draw {
+
+namespace {
+
+namespace ba = ge::brush::app;
+namespace gr = ge::render;
+namespace vm = ge::viewmodel;
+
+// The weapon's light off the floor's: the share that is all round and the share from above, and
+// the brightest the floor's light is taken as (twice the light as baked).
+constexpr float kHeldAmbient = 0.55f, kHeldDirect = 0.45f, kHeldMost = 1.6f;
+
+// THE GUN'S ROLL-OFF (viewmodel::tone_held), measured against the floor's light under the eye (the
+// light the walls around the player show, `level`, its brightest channel, at least kHeldLeast):
+// the gun's light shows as it adds up to `level`, and past it eases toward kHeldMostShare times
+// it. The room's lamps light the gun by an inverse square on top of the floor's light, which
+// already holds them as baked, so a step from a torch they add several whites: with no roll-off
+// the gun outshone the wall behind it and the frame's tone map paled it almost to white. The
+// classic flat light never passes `level`, so the classic look is as it was. kHeldLeast lets a
+// muzzle flash still light the gun in a dark corridor.
+constexpr float kHeldMostShare = 2.0f, kHeldLeast = 0.5f;
+
+// A lamp's share of its light on the gun: the floor's light under the eye already holds the room's
+// light as baked.
+constexpr double kHeldRoomShare = 0.5;
+
+// The map's lights nearest the gun asked whether the gun sees them, a frame; the strongest of
+// those seen are kept by `light_held`.
+constexpr size_t kHeldCandidates = 12;
+
+// A moment's light this near the eye is the player's own flash, the hand's.
+constexpr double kOwnFlashM = 0.9;
+
+// THE SIGHT: lines from the grip to the light's middle and to four points round it across the line,
+// its source's size out (at least kLeastSourceM: a bulb's glass); a line ends kSightShortU map
+// units short of the light, so a lamp set into its wall still sees the room. The share seen eases
+// toward the share clear with a time constant of kSightEaseS.
+constexpr int kSightRays = 5;
+constexpr double kLeastSourceM = 0.08;
+constexpr double kSightShortU = 4;
+constexpr double kSightEaseS = 0.06;
+
+// Engine metres (y up) into map units (z up), and back.
+void to_map(const double e[3], double m[3]) {
+  m[0] = e[0] / ge::brush::kUnitM;
+  m[1] = e[2] / ge::brush::kUnitM;
+  m[2] = e[1] / ge::brush::kUnitM;
+}
+
+// The share of the lines from `gun` (map units) to `light` (map units) and round it, `size` units
+// out across the line, that cross no wall of the map.
+double share_seen(const ge::brush::Map& map, const double gun[3], const double light[3],
+                  double size, int rays) {
+  double d[3] = {light[0] - gun[0], light[1] - gun[1], light[2] - gun[2]};
+  const double len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  if (len <= kSightShortU) return 1;
+  for (double& x : d) x /= len;
+  // Two directions across the line: one level (or along x when the line is upright), the other
+  // across both.
+  double a[3] = {-d[1], d[0], 0};
+  double al = std::sqrt(a[0] * a[0] + a[1] * a[1]);
+  if (al < 1e-6) {
+    a[0] = 1;
+    a[1] = 0;
+    al = 1;
+  }
+  a[0] /= al;
+  a[1] /= al;
+  const double b[3] = {d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2],
+                       d[0] * a[1] - d[1] * a[0]};
+  const double reach = len - kSightShortU;
+  const double around[kSightRays][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+  int clear = 0;
+  for (int r = 0; r < rays && r < kSightRays; ++r) {
+    double to[3];
+    for (int k = 0; k < 3; ++k)
+      to[k] = gun[k] + d[k] * reach + (a[k] * around[r][0] + b[k] * around[r][1]) * size;
+    clear += ge::brush::line_clear(map, gun, to) ? 1 : 0;
+  }
+  return double(clear) / std::max(1, std::min(rays, kSightRays));
+}
+
+// A light added to the gun's: at `p` (engine metres), `at1` its strength a metre off.
+void add_light(std::vector<vm::PointLight>& out, const double p[3], const double rgb[3], double at1,
+               double range, double radius) {
+  vm::PointLight l;
+  for (int k = 0; k < 3; ++k) {
+    l.position[k] = p[k];
+    l.colour[k] = static_cast<float>(rgb[k]);
+  }
+  l.intensity = static_cast<float>(at1 * kHeldRoomShare);
+  l.range_m = static_cast<float>(range);
+  l.radius_m = static_cast<float>(radius);
+  out.push_back(l);
+}
+
+// How much of an aimed light's cone reaches `p` (engine metres): all inside the first cosine,
+// none outside the second; 1 for a light that is not aimed.
+double cone_share(const ba::PointLight& l, const double p[3]) {
+  if (!l.spot) return 1;
+  double d[3] = {p[0] - l.pos[0], p[1] - l.pos[1], p[2] - l.pos[2]};
+  const double len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  if (len < 1e-6) return 1;
+  const double c = (d[0] * l.dir[0] + d[1] * l.dir[1] + d[2] * l.dir[2]) / len;
+  const double inner = l.cone_cos[0], outer = l.cone_cos[1];
+  if (inner <= outer) return c >= inner ? 1 : 0;
+  return std::clamp((c - outer) / (inner - outer), 0.0, 1.0);
+}
+
+// The room's lights on the gun at `gun` (engine metres): the moment's and the map's, each as far
+// as the gun sees it.
+void room_lights(WorldDraw& f, std::span<const effects::Light> moment, const double eye[3],
+                 const double gun[3], bool flashing, double t_s, std::vector<vm::PointLight>& out) {
+  const auto dist2 = [](const double a[3], const double b[3]) {
+    const double d[3] = {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    return d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+  };
+  double gun_u[3];
+  to_map(gun, gun_u);
+  for (const effects::Light& m : moment) {
+    if (m.radius <= 0 || dist2(m.pos, gun) >= m.radius * m.radius) continue;
+    if (flashing && dist2(m.pos, eye) < kOwnFlashM * kOwnFlashM) continue;
+    if (f.has_map) {
+      double at[3];
+      to_map(m.pos, at);
+      if (share_seen(f.scene.map, gun_u, at, 0, 1) <= 0) continue;
+    }
+    // Its light at its middle in the lightmaps' units, straight to nothing at its radius: half of
+    // it half way out, in whites (a lightmap's 1 is half a white).
+    const double rgb[3] = {m.colour[0] * m.boost, m.colour[1] * m.boost, m.colour[2] * m.boost};
+    const double half = m.radius / 2;
+    add_light(out, m.pos, rgb, 0.5 * 2 * 0.5 * half * half, m.radius, 0.2);
+  }
+  if (!f.has_map) return;
+  const ba::Options& o = f.bsp.options;
+  ba::FireLook look;
+  look.bonfires = o.bonfires;
+  look.pace = o.fire_pace;
+  // The sight remembered a light, -1 while unknown; a new map starts over.
+  const std::vector<ba::PointLight>& lights = f.scene.lights;
+  if (f.held_sight.size() != lights.size()) f.held_sight.assign(lights.size(), -1.0f);
+  const double dt = f.held_sight_t >= 0 ? t_s - f.held_sight_t : -1;
+  f.held_sight_t = t_s;
+  const double ease = dt < 0 || dt > 0.5 ? 1 : 1 - std::exp(-dt / kSightEaseS);
+  std::vector<std::pair<double, size_t>> near;
+  for (size_t i = 0; i < lights.size(); ++i) {
+    const ba::PointLight& l = lights[i];
+    const double reach = l.physical ? l.reach : l.reach * 1.5;
+    if (dist2(l.pos, gun) >= reach * reach) {
+      f.held_sight[i] = -1;
+      continue;
+    }
+    near.push_back({dist2(l.pos, gun), i});
+  }
+  std::sort(near.begin(), near.end());
+  for (size_t n = 0; n < near.size(); ++n) {
+    const size_t i = near[n].second;
+    if (n >= kHeldCandidates) {
+      f.held_sight[i] = -1;
+      continue;
+    }
+    const ba::PointLight& l = lights[i];
+    double at[3];
+    to_map(l.pos, at);
+    const double size =
+        std::max({ba::fire_light_size(l, o.bonfires), l.soft_m, kLeastSourceM}) / ge::brush::kUnitM;
+    const double seen = share_seen(f.scene.map, gun_u, at, size, kSightRays);
+    float& kept = f.held_sight[i];
+    kept = kept < 0 ? float(seen) : float(kept + (seen - kept) * ease);
+    const double share = kept * cone_share(l, gun);
+    if (share <= 0.01) continue;
+    if (l.physical) {  // a glowing pool's light, its candelas
+      add_light(out, l.pos, l.colour, l.value * share, l.reach, 0.5);
+      continue;
+    }
+    // The classic's light at half its reach: value / 2 of 128, in whites; a flame's swelling and
+    // dimming with its puffs about its mean, a light style's steps as the walls show them.
+    double wave = 1;
+    if (o.flicker || l.flicker != ba::Flicker::candle)
+      wave = l.fire != ba::Fire::none ? ba::fire_flicker(l, t_s, look) / ba::kFireFlickerMean
+                                      : ba::flicker_at(l, t_s);
+    const double half = l.value * ge::brush::kUnitM / 2;
+    add_light(out, l.pos, l.colour, l.value / 256.0 * l.gain * half * half * wave * share,
+              l.reach * 1.5, 0.2);
+  }
+}
+
+}  // namespace
+
+gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
+                       const gr::FrameView& view, bool engine_fire, float shown,
+                       std::span<const effects::Light> moment) {
+  gr::HeldDraw g;
+  g.model = static_cast<uint32_t>(h.weapon);
+  // A spawn assembles it muzzle first, along the held frame's forward.
+  if (shown < 1 && g.model < f.weapons.size()) {
+    float lo[3], hi[3];
+    vm::held_bounds(f.weapons[g.model], lo, hi);
+    g.warp.shown = shown;
+    g.warp.axis[0] = g.warp.axis[1] = 0;
+    g.warp.axis[2] = 1;
+    g.warp.low = lo[2];
+    g.warp.high = hi[2];
+  }
+  g.frame_a = h.frame_a;
+  g.frame_b = h.frame_b;
+  g.blend = static_cast<float>(h.frame_t);
+  g.now = h.placement;
+  g.last = f.held_fresh ? h.placement : f.last_place;
+  f.last_place = h.placement;
+  f.held_fresh = false;
+  g.fov_y = h.placement.fov_y;
+  g.lamps = false;
+  g.hide_flame = !h.flashing || engine_fire;  // the engine's muzzle fire burns in its place
+  g.hide_hands = !h.hands;
+  g.opacity = h.opacity;
+  vm::Probe probe;
+  float rgb[3];
+  const float at[3] = {static_cast<float>(view.eye[0] / ge::brush::kUnitM),
+                       static_cast<float>(view.eye[2] / ge::brush::kUnitM),
+                       static_cast<float>(view.eye[1] / ge::brush::kUnitM)};
+  const bool lit_by_room = f.picture == nullptr || f.picture->ce.weapons;
+  float level = 1;  // the floor's light, its brightest channel (1: the light as baked, no map)
+  if (f.has_map && ge::brush::light_below(f.probe, f.scene.map, at, rgb)) {
+    level = 0;
+    for (int k = 0; k < 3; ++k) {
+      const float lit = std::min(2 * rgb[k], kHeldMost);
+      level = std::max(level, lit);
+      probe.ambient[k] = lit_by_room ? kHeldAmbient * lit : lit;
+      probe.direct[k] = lit_by_room ? kHeldDirect * lit : 0;
+    }
+  }
+  ge::camera::Pose pose;
+  pose.eye = {view.eye[0], view.eye[1], view.eye[2]};
+  pose.yaw = view.heading;
+  pose.pitch = view.pitch;
+  pose.fov_y = view.fov_y;
+  pose.near_m = view.near_m;
+  // A gun drawn on the left is lit where it is seen (its flash is already beside it).
+  const double right = h.placement.mirror ? -h.placement.m[3] : h.placement.m[3];
+  const float grip[3] = {static_cast<float>(right), static_cast<float>(h.placement.m[7]),
+                         static_cast<float>(h.placement.m[11])};
+  f.held_lights.clear();
+  if (lit_by_room) {
+    if (h.flashing) f.held_lights.push_back(h.flash);
+    // The grip in the world: where the gun looks out at the lamps from; pushed into a wall, the
+    // eye.
+    double gun[3];
+    vm::view_to_world(pose, grip, gun);
+    if (f.has_map) {
+      double eye_u[3], gun_u[3];
+      to_map(view.eye, eye_u);
+      to_map(gun, gun_u);
+      if (!ge::brush::line_clear(f.scene.map, eye_u, gun_u))
+        for (int k = 0; k < 3; ++k) gun[k] = view.eye[k];
+    }
+    room_lights(f, moment, view.eye, gun, h.flashing, view.time_s, f.held_lights);
+  }
+  g.light = vm::light_held(probe, f.held_lights, pose, grip);
+  g.light.knee = std::max(level, kHeldLeast);
+  g.light.most = kHeldMostShare * g.light.knee;
+  if (h.placement.mirror) vm::mirror_lighting(g.light);
+  return g;
+}
+
+}  // namespace shooters_edge::client::detail::world_draw

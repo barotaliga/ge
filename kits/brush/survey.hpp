@@ -21,6 +21,7 @@
 // ge:summary A map surveyed: leaf cells by family, liquid bodies, a slice, entities near a point
 // ge:keywords survey cell contents slice cross-section liquid liquids pool deepest depth near
 // ge:keywords radius entity-place brush-bounds origin glob class-glob cell_at point-contents
+// ge:keywords line_clear line-of-sight segment occlusion
 // ge:skill brush agent-interface
 // ge:test tests/brush_survey_test.cpp
 #pragma once
@@ -57,6 +58,12 @@ char cell_char(Cell c);
 // wall entered through a sky face (one marked in the leaf just left whose box, widened by a pace,
 // holds the point) is the sky.
 Cell march(const Map& map, const double from[3], const double dir[3], double reach, double step);
+
+// THE CLEAR LINE: whether the segment from `from` to `to` (map units, z up) crosses no solid leaf
+// of the world model's tree: the segment cut at every node plane it crosses, each piece sent down
+// the side it lies on, the near piece first. Light seen past a wall's corner, a pillar between a
+// lamp and the gun in the player's hands. A map with no tree is all clear.
+bool line_clear(const Map& map, const double from[3], const double to[3]);
 
 struct LiquidBody {
   Cell kind = Cell::water;
