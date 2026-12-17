@@ -221,7 +221,7 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   CHECK(sv::lobby_seated(l.room->lobby) == 3);
 }
 
-// A deathmatch with sv_lobby 0 and no sv_bots has no room at its start: its first `addbot`
+// A deathmatch with sv_lobby 0 and no seated bots has no room at its start: its first `addbot`
 // opens one and seats the bot, the next ones seat more, and the match plays on.
 TEST(addbot_seats_bots_in_a_deathmatch_with_no_lobby) {
   ge::progs::Progs progs;

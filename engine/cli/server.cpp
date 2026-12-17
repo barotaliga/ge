@@ -137,7 +137,6 @@ std::vector<std::string> server_argv(const ServerOptions& s, const std::string& 
       argv.push_back("--port=" + s.port);
     argv.push_back("--for=" + (s.seconds.empty() ? std::string("60") : s.seconds));
     if (!s.map.empty()) argv.push_back("--map=" + s.map);
-    if (!s.bots.empty()) argv.push_back("--bots=" + s.bots);
     if (!log.empty()) argv.push_back("--log=" + log);
   }
   if (!s.root.empty()) argv.push_back("--root=" + s.root);

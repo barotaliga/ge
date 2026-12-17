@@ -153,12 +153,13 @@ what `join --reach` takes, and the answer's next step names the join for the fir
   CLI started, through the console file beside its record (`console-<port>.txt`, read by
   `engine/console/commands_file.hpp`: the server's `--commands`, the window's `-commands`).
   `host send 27500 mod arena` switches a server's mods (the settings' layers read again, the
-  match restarted under them); `host send 27500 sv_bots 4` changes the window's setting live, as
+  match restarted under them); `host send 27500 sv_countdown 4` changes the window's setting live, as
   if typed on its console. Either prints its answer to its log (`logs listen-<port>`).
 - `host` alone starts the window as a listen server, with the game's own words
-  (`Spec::listen_words`: Shooter's Edge's `+sv_port`, `+sv deathmatch 1`, `+map`). `--name`,
-  `--password` and `--bots` reach the window's hosting settings (`+sv_hostname`, `+sv_password`,
-  `+sv_bots`: the dedicated server's names), so either kind of server takes the same flags.
+  (`Spec::listen_words`: Shooter's Edge's `+sv_port`, `+sv deathmatch 1`, `+map`). `--name`
+  and `--password` reach the window's hosting settings (`+sv_hostname`, `+sv_password`: the
+  dedicated server's names), so either kind of server takes the same flags. No flag seats bots:
+  the game's bot program (Shooter's Edge's `secli bot`, docs/sebot.md) joins them as clients.
 - Each is recorded in the state folder (`hosted-<port>.txt`): `host list` says which still run,
   `host stop <port>` (or `--all`) ends them. A second server on a port the CLI runs is refused.
 - `join <address>` starts the window on a server (`Spec::join_words`: `+connect <address>`).

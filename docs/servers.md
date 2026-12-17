@@ -30,14 +30,15 @@ the game folder's loose files or its packs, and when a match ends the server mov
 the next map (`sv_maprotation`'s when set). M53c part one: the lobby's match flow lives in the
 engine (`engine/server/match`: seats, teams, ready and break, the leader's start, warmup, the
 countdown, the match), and Shooter's Edge's lobby is that plus what a team is in its game.
-M53c part two: the dedicated server runs it. `sv_bots` seats the game's bots (Shooter's Edge's
-are local seats of its classic endpoint: shown to every client as players, sent nothing) and
+M53c part two: the dedicated server runs it. A player's bots are clients: the game's bot program
+(`sebot`, docs/sebot.md) joins them like people, and no setting, flag or lobby word seats a bot on
+the server. The server's own bot seats (`ServerConfig::bots`: local seats of the game's endpoint,
+shown to every client as players, sent nothing) are a helper the labs and tests set in code.
 `sv_lobby 1` opens every map in warmup with the game's limits held; the players' `ready`,
-`break`, `team` and `start` (and the leader's `addbot`, `removebot`) arrive as their own console
-lines, a countdown run out restarts the map into the match, and the match's end brings the next
+`break`, `team` and `start` arrive as their own console lines, a countdown run out restarts the map into the match, and the match's end brings the next
 map up in warmup. With `LobbySettings::humans` set (a dedicated server's 1) bots alone never
 count down, and a bot never leads while a player is seated (the `se-dedicated-lobby` lab).
-Quake II's server seats `sv_bots` too, in deathmatch on its own rules: the same bot seats
+Quake II's server has the same seats for its labs and tests, in deathmatch on its own rules: the same bot seats
 (`games/shooters_edge/bots/bot_seats.hpp`, which QuakeWorld's lobby keeps its bots in), their nav
 built off the map's brushes, Quake II's arsenal, their moves run after the clients' each frame, a
 client never given a bot's slot, and the status listing them as bots.
@@ -190,7 +191,7 @@ needs all of it, and Shooter's Edge has its own copy of half of it today.
   players told to reconnect: both exit with success, so a supervisor (a script, a service) starts
   the server again. The operator's console also has `showip`, `dns`, `net_stats`, `macrolist` and the macros
   (`$com_date`, `$com_time`, `$com_uptime`, `$com_uptime_long`, `$random`, `$com_maplist`, the
-  game's maps by `ServerGame::maps`). From a game's repo, `ge server --map --bots --for` builds the
+  game's maps by `ServerGame::maps`). From a game's repo, `ge server --map --for` builds the
   game's dedicated binary (the one `ge_add_server` names, or `--game`) and runs it headless for
   its digest and input log; `--replay=<log>` runs a log again to the bit.
 - **A dedicated server hosted in a game's window.** A game whose window hosts its own local match
@@ -286,7 +287,6 @@ same result as the lock).
 | `sv_rendezvous` | the rendezvous to register and list with (host:port, 3478 when none is given): with `sv_visibility` invite or listed, the core's node registers there, and a game on its own protocol registers the node it runs for its own clients (`ServerGame::native_node`, Shooter's Edge's native link), listed with its slots and seats | server, latched |
 | `sv_master` | the masters a community's hub reads (`docs/hub.md`), space-separated, port 27900 when none is given; the server beats to each and answers status asks on its own port, a game on its own protocol too; a game's server browser lists them from there (Shooter's Edge's `sb_hubmasters`) | server, latched |
 | `sv_map`, `sv_maprotation` | the first map and the rotation | server info |
-| `sv_bots` | seats the game's bots fill at the start | server, latched |
 | `sv_lobby` | 1: every map warms up until everyone is ready, then the countdown and the match (0, the default: the match starts with the map) | server info, latched |
 | `sv_countdown` | with `sv_lobby`: seconds from everyone ready to the match (5) | server |
 | `sv_intermission` | with `sv_lobby`: seconds the scores stay up after a match before the next map (0: none) | server |
@@ -309,7 +309,7 @@ same result as the lock).
 | `sv_pauses`, `sv_pauses_length`, `sv_pauses_resume` | timeouts each side may call in a map (1; 0 none), how long one stops the game (60 s), the count from its end back to play (5 s) (§ Timeouts) | server |
 
 and the flags `--port`, `--ip`, `--maxclients`, `--name`, `--description`, `--cfg`, `--mod`,
-`--map`, `--bots`, `--lobby`, which are the same cvars set at layer 6. The game adds its own (`fraglimit`, a mountain's
+`--map`, `--lobby`, which are the same cvars set at layer 6. The game adds its own (`fraglimit`, a mountain's
 seed) the same way.
 
 **A game's own names for these settings** (M53i). A game whose configs, admins and mods already

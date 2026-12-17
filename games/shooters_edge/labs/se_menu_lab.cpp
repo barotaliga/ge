@@ -148,7 +148,7 @@ constexpr std::pair<const char*, const char*> kWindowCvars[] = {
     {"bottomcolor", "12"},
     {"ruleset", "default"},
     // The hosting settings (server/listen_console.hpp, bound on the window's listen server).
-    {"sv_bots", "3"},
+    {"cl_bots", "3"},
     {"sv_lobby", "1"},
 };
 

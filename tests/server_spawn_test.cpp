@@ -53,7 +53,6 @@ TEST(server_spawn_argv_hands_the_cfg_last_and_hides_the_password) {
   ask.mods = {"arena", "ctf"};
   ask.name = "Friday Night";
   ask.password = "hunter2";
-  ask.bots = 2;
   ask.cfg = "sv_motd \"hi\"\n";
   const std::vector<std::string> argv = gs::spawn_argv(ask);
   CHECK(argv.front() == ask.program);
@@ -103,7 +102,6 @@ TEST(server_spawn_a_started_server_answers_is_found_again_and_stops) {
   ask.root = state.string();
   ask.state = state.string();
   ask.port = 27651;
-  ask.bots = 2;
   ask.cfg = "sv_hostname \"Launched Ring\"\n";
   gs::Hosted h;
   std::string error;
