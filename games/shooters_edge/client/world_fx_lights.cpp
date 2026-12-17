@@ -148,7 +148,7 @@ void turn_own(const FxScene& l, FxState& s, HeldBeam& b, FxFrame& out) {
 // bolt's chain, the marks' glow, the sparks and sprites, the powers' glows, the screen, the
 // limp bodies' world.
 void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
-  const FxModule& own = module_fx();
+  const FxModule& own = *l.arms_fx;
   LightsSay say;
   own.lights_say(s, say);
   // The monsters' flashes: a light each look draws, the fire the modern look's.
@@ -324,7 +324,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     spr.origin = b.map_at;
     out.models.push_back(spr);
   }
-  module_fx().draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
+  l.arms_fx->draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
   step_cases(l, s, t, dt, out);    // the guns' spent cases (r_shells)
   step_corpses(l, s, t, dt, out);  // the dead shot apart (v_ragdoll_gibs)
   l.game_fx->place_bubbles(s, l.effect_models, t, out);

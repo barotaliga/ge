@@ -35,6 +35,7 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   const ClientModule* game = listen_module(l);
   out.game_fx = game != nullptr ? &fx_of(game->id) : &no_fx();
   out.q2_arms = game_fires_q2_arms(l) || listen_q2_arms(l);
+  out.arms_fx = out.q2_arms ? &fx_of("q2") : out.game_fx;
   const auto* rules = out.game_fx->rules_tint && l.server != nullptr
                           ? &l.server->world.clients[0].numbers
                           : nullptr;
