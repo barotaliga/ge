@@ -245,6 +245,14 @@ struct PatchGrid {
   float lod_radius = 0;
 };
 
+// A flare a 46 map's compiler left at a light (a billboard face): where it stands, the light's
+// colour (0..1 a channel, brighter past 1), the way the light faces (zero: every way), and its
+// material (an index into `textures`).
+struct Flare {
+  float origin[3] = {}, colour[3] = {}, normal[3] = {};
+  uint32_t texture = 0;
+};
+
 // A fog volume (46): the box of the brush that holds it, the material that colours it (by name;
 // its script says how deep the fog turns solid), and the plane of the brush's side the fog is
 // looked into through (the fog lies behind it; −1: it has no such side and shows from inside
@@ -351,8 +359,9 @@ struct Map {
   std::string entity_text;
   std::vector<Entity> entities;
 
-  // What was read but has no place in the view yet (46's billboards), and the patches: counts, so
-  // a lab can say it is there.
+  std::vector<Flare> flares;  // 46: the lights' flares its compiler left (its billboards)
+
+  // The patches and the billboards read: counts, so a lab can say they are there.
   uint32_t patches = 0, billboards = 0;
 
   size_t triangles() const { return indices.size() / 3; }

@@ -58,6 +58,7 @@ struct Fixture {
   int ambient = 28;     // 0..255 everywhere
   std::vector<std::pair<std::string, std::string>> world_keys;  // more of worldspawn's keys
   std::vector<Entity> entities;  // more entities, after the start and the lights
+  std::vector<Flare> flares;     // 46: billboards left at the lights (`texture` ignored)
 };
 
 // The fixture the tests and the lab use: a hall, a side room, a corridor and a vaulted room joined

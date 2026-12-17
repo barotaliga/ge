@@ -388,6 +388,8 @@ struct WorldModels {
   // The glow disc's made frame (gl_flashblend), ModelKind::kNone when there are no sprites, and the
   // screen's orange tint this frame from an eye inside one of the moment's lights (0..1).
   uint32_t glow_disc = ModelKind::kNone;
+  // The flare's made frame for a map's own flares (Map::flares, under r_flares).
+  uint32_t map_flare = ModelKind::kNone;
   double flash_tint = 0;
   models::LightProbe probe;
   struct Lit {
@@ -456,6 +458,7 @@ struct ModelsRead {
   std::vector<ge::render::MorphModel> morphs;
   std::vector<ge::render::SpriteFrame> frames;
   uint32_t glow_disc = ModelKind::kNone;  // the glow disc's frame among them (gl_flashblend)
+  uint32_t map_flare = ModelKind::kNone;  // the flare's, for the map's own flares (r_flares)
   uint32_t gore_caps = ModelKind::kNone;  // r_gore's cap model among the morphs (ragdoll_gore.hpp)
   ge::render::TintRamps ramps;
   models::LightProbe probe;
