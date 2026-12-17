@@ -33,7 +33,7 @@ namespace {
 constexpr const char* kUsage =
     "usage: qc disasm|run|trace|profile <progs> [--function=<name>] [--args=<n,...>] "
     "[--builtins=sample] [--entities=<n>] [--statements] [--repeat=<n>] [--top=<n>]; "
-    "qc build <progs.src|file.qc> [--out=<progs>]";
+    "qc build <progs.src|file.qc> [--out=<progs>] [--define=<NAME,...>]";
 
 std::string json_escape(const std::string& s) {
   std::string out = "\"";
@@ -72,6 +72,7 @@ struct Answer {
 
 struct Flags {
   std::string command, file, function, args, builtins, entities, repeat = "1", top = "10", out;
+  std::vector<std::string> defines;  // `build`: names defined before the first source
   bool statements = false;
   std::string bad;  // the first usage error
 };
@@ -100,6 +101,12 @@ Flags parse(int argc, const char* const* argv) {
         f.statements = true;
       else if (k == "out")
         f.out = v;
+      else if (k == "define")
+        for (size_t b = 0; b <= v.size();) {
+          const size_t e = std::min(v.find(',', b), v.size());
+          if (e > b) f.defines.push_back(v.substr(b, e - b));
+          b = e + 1;
+        }
       else if (f.bad.empty())
         f.bad = "unknown flag --" + k;
     } else if (f.command.empty()) {
@@ -420,10 +427,23 @@ int build(const Flags& f, Answer& a) {
     std::ostringstream text;
     text << file.rdbuf();
     const QcSource src[] = {{in.filename().string(), text.str()}};
-    project.result = compile_qc(src);
+    QcOptions options;
+    options.defines = f.defines;
+    const std::filesystem::path dir = in.parent_path();
+    options.read = [dir](const std::string& name, std::string& body) {
+      std::ifstream inc(dir / name, std::ios::binary);
+      if (!inc) return false;
+      std::ostringstream all;
+      all << inc.rdbuf();
+      body = all.str();
+      return true;
+    };
+    project.result = compile_qc(src, options);
     project.output = std::filesystem::path(in).replace_extension(".dat");
   } else {
-    project = compile_project(in);
+    QcOptions options;
+    options.defines = f.defines;
+    project = compile_project(in, options);
   }
   const std::filesystem::path dir = in.parent_path();
   for (const QcDiagnostic& d : project.result.diagnostics) {

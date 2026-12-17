@@ -336,7 +336,7 @@ Val Compiler::call(const Val& callee) {
   // the parameter slots last held.
   if (args.size() < ft.params.size()) {
     diagnostics.push_back(
-        {file, peek().line, false,
+        {here_file(), peek().line, false,
          "this function takes " + std::to_string(ft.params.size()) +
              (ft.varargs ? " or more" : "") + " arguments (" + type_name(callee.type) + "), got " +
              std::to_string(args.size()) +
