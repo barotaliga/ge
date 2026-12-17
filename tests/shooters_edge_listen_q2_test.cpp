@@ -42,6 +42,7 @@
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/weapon_groups.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
@@ -106,9 +107,9 @@ bool open_lift_hall(cl::Listen& l, const char* origin) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "fixture", error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return false;
-  CHECK_MSG(
-      cl::listen_start(l, baseline(), std::move(map), shooters_edge::net::listen_options(), error),
-      error);
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map),
+                             shooters_edge::net::game_listen_options("q2"), error),
+            error);
   return l.rules != nullptr;
 }
 
@@ -275,9 +276,9 @@ TEST(q2_pads_rise_and_its_items_glow_back_in_the_windows_own_game) {
   CHECK_MSG(map != nullptr, error);
   if (!map) return;
   cl::Listen l;
-  CHECK_MSG(
-      cl::listen_start(l, baseline(), std::move(map), shooters_edge::net::listen_options(), error),
-      error);
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map),
+                             shooters_edge::net::game_listen_options("q2"), error),
+            error);
   if (l.rules == nullptr) return;
   shooters_edge::server::Q2Server* sq = shooters_edge::server::q2_of(*l.rules);
   CHECK(sq != nullptr);

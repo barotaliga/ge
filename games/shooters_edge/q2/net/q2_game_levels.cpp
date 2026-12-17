@@ -71,6 +71,27 @@ void mend(Game& g, cl::LoadedMap& m) {
   if (!said.empty()) say(std::move(said));
 }
 
+namespace {
+
+// A save the window asked to load (ListenHost::load): asked of the rules, so their next start
+// reads it back. True when there is none; false with `error` when the rules refuse it.
+bool take_host_load(Game& g, std::string& error) {
+  if (g.host == nullptr || g.host->load.empty()) return true;
+  const std::vector<uint8_t> bytes = std::move(g.host->load);
+  g.host->load.clear();
+  std::string map;
+  if (sv::NativeQ2* nq = sv::native_q2_of(g.rules); nq != nullptr)
+    map = sv::native_q2_load_ask(*nq, bytes, g.host->load_name, error);
+  else if (sv::Q2Server* sq = sv::q2_of(g.rules); sq != nullptr)
+    map = sv::q2_load_ask(*sq, bytes, g.host->load_name, error);
+  else
+    error = "this game cannot read saves";
+  if (map.empty()) error = g.host->load_name + ": " + error;
+  return !map.empty();
+}
+
+}  // namespace
+
 void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
   const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
@@ -177,7 +198,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   if (g->host != nullptr)  // the window's lines: the items' names, the arsenal, its settings
     for (const std::string& line : g->host->lines) g->rules.console(line);
-  if (!g->rules.start(g->map->spec, error)) return nullptr;
+  // The window's player takes every turn the rules give him as his own view (the window's
+  // `forced`), so its delta angles are spent; the companions keep theirs.
+  if (sv::Q2Server* sq = sv::q2_of(g->rules); sq != nullptr && g->host != nullptr)
+    sq->opt.view_takers |= 1u;
+  if (!take_host_load(*g, error) || !g->rules.start(g->map->spec, error)) return nullptr;
   sync_host(*g);  // the window's player first, on slot 0
   g->bots.seed = c.seed;
   // Classic remix's `cr_bots`: another game's own bots play the bots as guests (bot_guest.hpp).
@@ -516,7 +541,9 @@ void next_server(Game& g, int32_t count) {
 }
 
 // The autosave the rules wrote as a level of a unit started (not in deathmatch), kept as `save0`.
+// In a window the window takes it (`listen_take_autosave`) and keeps it in the player's folder.
 void keep_autosave(Game& g) {
+  if (g.host != nullptr) return;
   const sv::RunnerCalls* c = g.rules.calls;
   if (c == nullptr || c->take_autosave == nullptr) return;
   const std::vector<uint8_t> bytes = c->take_autosave(g.rules.rules);
@@ -625,6 +652,7 @@ void change_level(Game& g) {
   g.rules.carry();
   if (sv::NativeQ2* ns = sv::native_q2_of(g.rules); ns != nullptr && next)
     ns->map_checksum = sv::q2_map_checksum(next->file);
+  if (next && !take_host_load(g, error)) next.reset();  // the save refused: the level stays
   if (!next || !g.rules.start(next->spec, error)) {
     if (g.net) g.net->log.push_back("the level stays on " + g.map->name + ": " + error);
     if (sv::NativeQ2* ns = sv::native_q2_of(g.rules); ns != nullptr)
