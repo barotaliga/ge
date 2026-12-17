@@ -3,7 +3,8 @@
 // program under the same names, the password never shown on the screen.
 //
 // ge:summary Tests NEW GAME's hosting rows: bots, lobby, name and password set by START
-// ge:keywords test menu host-page new-game sv_bots sv_lobby sv_hostname sv_password hostdedicated
+// ge:keywords test menu host-page new-game sebot sv_bots sv_lobby sv_hostname sv_password
+// ge:keywords hostdedicated
 // ge:skill ui testing
 #include <string>
 #include <string_view>
@@ -99,4 +100,28 @@ TEST(new_game_sets_the_bots_lobby_name_and_password_for_the_hosted_match) {
   for (const char* want : {"hostdedicated dm6", " sv_bots \"3\"", " sv_lobby \"1\"",
                            " sv_hostname \"Friday night\"", " sv_password \"moon\""})
     CHECK_MSG(line.find(want) != std::string::npos, line + " lacks" + want);
+}
+
+// The bots are sebot's (client/bot_children.hpp): where no `sebot` sits beside the game, the host
+// page's BOTS row is dimmed and the other hosting rows stay.
+TEST(the_bots_row_is_dimmed_without_sebot) {
+  World w;
+  int bots = 0;
+  bool lobby = false;
+  w.con.cvars().bind({.name = "sv_bots", .fallback = "0", .kind = ge::console::CvarKind::integer},
+                     &bots);
+  w.con.cvars().bind({.name = "sv_lobby", .fallback = "0", .kind = ge::console::CvarKind::boolean},
+                     &lobby);
+  Menu m = sm::build_menu();
+  ge::console::Cvars server(true);
+  for (const char* c : {"deathmatch", "fraglimit", "timelimit", "teamplay"})
+    server.add({.name = c, .fallback = "0"});
+  sm::Host host{.console = &w.con, .server = &server, .maps = {"dm6"}};
+  host.sebot = false;
+  sm::refresh(m, host);
+  CHECK(item(m, "host", "sv_bots")->disabled);
+  CHECK(!item(m, "host", "sv_lobby")->disabled);
+  host.sebot = true;
+  sm::refresh(m, host);
+  CHECK(!item(m, "host", "sv_bots")->disabled);
 }

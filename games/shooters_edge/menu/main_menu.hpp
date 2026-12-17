@@ -231,7 +231,10 @@ struct Host {
   std::vector<std::string> saves = {};
   const MenuTable* table = nullptr;  // the game's menu (null: classic_menu())
   bool in_level = false;             // a level is being played (ESCAPE opens `in_level`)
-  bool game_open = true;             // a classic game's folder is open (false: `needs_game` dims)
+  // `sebot` is installed beside the game (client/bot_children.hpp): without it the rows that ask
+  // for the shared bots (`sv_bots`) are dimmed.
+  bool sebot = true;
+  bool game_open = true;  // a classic game's folder is open (false: `needs_game` dims)
   // In a level, a screen of the rules is up (Quake II's help computer, scoreboard or inventory):
   // ESCAPE sends `putaway` to take it down and opens no menu; held on (`escape_held`, ESCAPE down
   // this frame) to its first repeat, it opens the in-game page after all.
