@@ -687,7 +687,8 @@ struct BspDraw {
   // `ids_group`, into `figure_at`), the light the figures hide at each ("bsp.figures",
   // `p_figures` through `figure_group`, into `figure_hidden`), then the faces over that depth,
   // tested equal (`p_figure_draw`), reading it: each pixel's shadow worked out once, and the
-  // faces' shader lighter by the whole of it (bsp.wgsl's `figure_pass`). kNone without the set.
+  // faces' shader lighter by the whole of it (bsp.wgsl's `fs_modern_figures`). kNone without the
+  // set.
   wgpu::Texture figure_at, figure_hidden;
   wgpu::TextureView figure_at_view, figure_hidden_view;
   wgpu::BindGroup figure_group;

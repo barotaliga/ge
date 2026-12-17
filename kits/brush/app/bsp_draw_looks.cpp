@@ -63,12 +63,12 @@ constexpr LookSet kLookSets[] = {
 // The software look's face numbers (bsp.wgsl's fs_ids and fs_ids_over), its set's other two.
 constexpr const char* kIdsEntry = "fs_ids";
 constexpr const char* kIdsOverEntry = "fs_ids_over";
-// The figures' own pass (bsp.wgsl's fs_figure_at, vs_figures, fs_figures), in the modern set, and
-// the label of its faces' pass (`figure_pass` set).
+// The figures' own pass (bsp.wgsl's fs_figure_at, vs_figures, fs_figures) and the faces' pass
+// over it (fs_modern_figures), in the modern set.
 constexpr const char* kFigureAtEntry = "fs_figure_at";
 constexpr const char* kFiguresVertex = "vs_figures";
 constexpr const char* kFiguresEntry = "fs_figures";
-constexpr const char* kFigureDrawLabel = "bsp.draw.figures";
+constexpr const char* kFigureDrawEntry = "fs_modern_figures";
 
 }  // namespace detail::bsp_draw
 
@@ -170,6 +170,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kFigureAtEntry);
       reach(kFiguresVertex);
       reach(kFiguresEntry);
+      reach(kFigureDrawEntry);
     }
     const wgpu::ShaderModule module =
         gpu::create_shader(device, text, gpu::ShaderCut{features, entries}, set.module);
@@ -193,18 +194,11 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       stage.entryPoint = fragment;
       stage.targetCount = targets.size();
       stage.targets = targets.data();
-      // The faces' pass after the figures' own: bsp.wgsl's `figure_pass` set.
-      wgpu::ConstantEntry figure_pass{};
-      figure_pass.key = "figure_pass";
-      figure_pass.value = 1.0;
-      if (std::string_view(plain) == kFigureDrawLabel) {
-        stage.constantCount = 1;
-        stage.constants = &figure_pass;
-      }
       wgpu::RenderPipelineDescriptor one = desc;
       one.label = label;
       one.vertex.entryPoint = vertex;
-      one.depthStencil = pass_depth.format == wgpu::TextureFormat::Undefined ? nullptr : &pass_depth;
+      one.depthStencil =
+          pass_depth.format == wgpu::TextureFormat::Undefined ? nullptr : &pass_depth;
       one.fragment = &stage;
       if (std::string_view(vertex) == kFiguresVertex) one.vertex.bufferCount = 0;
       return pipelines.add_render(device, one);
@@ -237,7 +231,8 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       // figures hide at each (one triangle over the screen, no depth), the faces tested equal.
       wgpu::ColorTargetState at_target{};
       at_target.format = kFigureAtFormat;
-      d.p_figure_at = pipeline("bsp.figures.at", "vs_modern", kFigureAtEntry, {&at_target, 1}, depth);
+      d.p_figure_at =
+          pipeline("bsp.figures.at", "vs_modern", kFigureAtEntry, {&at_target, 1}, depth);
       wgpu::ColorTargetState hidden_target{};
       hidden_target.format = kFigureHiddenFormat;
       d.p_figures = pipeline("bsp.figures", kFiguresVertex, kFiguresEntry, {&hidden_target, 1},
@@ -249,7 +244,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       wgpu::DepthStencilState equal = depth;
       equal.depthWriteEnabled = wgpu::OptionalBool::False;
       equal.depthCompare = wgpu::CompareFunction::Equal;
-      d.p_figure_draw = pipeline(kFigureDrawLabel, "vs_modern", "fs_modern", colours, equal);
+      d.p_figure_draw = pipeline("bsp.draw.figures", "vs_modern", kFigureDrawEntry, colours, equal);
     }
     if (set.bit != kLooksSoft) continue;
     // The software look's face numbers: the same faces, a number a pixel; then the see-through
@@ -553,10 +548,9 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
   d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank);
   d.figure_group = {};
   if (d.figure_at_view)
-    d.figure_group = make("bsp.figures", d.rebake_bounce.CreateView(), blank, blank,
-                          d.figure_at_view);
-  if (d.scene_copy_view)
-    d.scene_group = make("bsp.scene", d.scene_copy_view, faces, hidden, blank);
+    d.figure_group =
+        make("bsp.figures", d.rebake_bounce.CreateView(), blank, blank, d.figure_at_view);
+  if (d.scene_copy_view) d.scene_group = make("bsp.scene", d.scene_copy_view, faces, hidden, blank);
   if (d.tele_window) d.tele_group = make("bsp.tele", d.tele_window, faces, hidden, blank);
 }
 

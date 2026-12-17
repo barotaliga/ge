@@ -226,9 +226,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
                      d.staged.faces[0] < 0.5f;
   // THE FIGURES' SHADOWS IN THEIR OWN PASS (BspDraw::figure_at): the modern look with the
   // figures' shadows over the lightmaps, in the frame's own view.
-  const bool figures = !equal && world_look(d) == WorldLook::modern &&
-                       d.staged.detail[3] > 0.5f && d.figure_group &&
-                       d.p_figure_draw != gpu::PipelineSet::kNone;
+  const bool figures = !equal && world_look(d) == WorldLook::modern && d.staged.detail[3] > 0.5f &&
+                       d.figure_group && d.p_figure_draw != gpu::PipelineSet::kNone;
   const auto draw_pass = [&](std::string_view name, int phase) {
     wgpu::RenderPassColorAttachment colours[3]{};
     colours[0].view = targets.hdr_view;

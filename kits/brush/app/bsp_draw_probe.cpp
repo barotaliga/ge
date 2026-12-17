@@ -308,11 +308,12 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   const auto both = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
   d.layout = r::make_layout(
       device, "bsp",
-      {Slot::uniform,      Slot::texture,      Slot::texture,     Slot::sampler, Slot::storage_read,
-       Slot::depth_array,  Slot::compare,      Slot::depth_array, Slot::texture, Slot::texture,
-       Slot::storage_read, Slot::storage_read, Slot::texture,     Slot::texture, Slot::texture,
-       Slot::storage_read, Slot::depth_array,  Slot::texture,     Slot::cube,    Slot::texture,
-       Slot::texture,      Slot::storage_read, Slot::texture_raw, Slot::texture_raw,
+      {Slot::uniform,      Slot::texture,      Slot::texture,      Slot::sampler,
+       Slot::storage_read, Slot::depth_array,  Slot::compare,      Slot::depth_array,
+       Slot::texture,      Slot::texture,      Slot::storage_read, Slot::storage_read,
+       Slot::texture,      Slot::texture,      Slot::texture,      Slot::storage_read,
+       Slot::depth_array,  Slot::texture,      Slot::cube,         Slot::texture,
+       Slot::texture,      Slot::storage_read, Slot::texture_raw,  Slot::texture_raw,
        Slot::texture_raw},
       both);
   d.face_ids_blank = r::make_texture(device, "bsp.ids.blank", 1, 1, 1, kFaceIdFormat,
