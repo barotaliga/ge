@@ -60,6 +60,10 @@
 #budget fs_over_soft 26500
 #budget fs_ids 600
 #budget fs_ids_over 1400
+#budget fs_figure_at 8000
+#budget vs_figures 300
+#budget fs_figures 17500
+#budget fs_modern_figures 62000
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
@@ -232,6 +236,14 @@ struct Mover {
 // The software look's face numbers ("bsp.ids", fs_ids): the number of the face nearest at each
 // pixel in r, where that face's run on the row starts in g (bsp_runs.wgsl), or a 1 x 1 blank.
 @group(2) @binding(22) var face_ids: texture_2d<f32>;
+// THE FIGURES' OWN PASS (bsp_draw.hpp's BspDraw::figure_at): where the figures' shadows over the
+// lightmaps are worked out once a pixel, before the faces are shaded. "bsp.figures.at" writes each
+// pixel's nearest face (`fs_figure_at`: its point lifted off the face, its flat normal packed in w,
+// 0 for none); "bsp.figures" (`fs_figures`) writes the light the figures hide there (`hidden`,
+// lightmap units) from it; the faces' pass, tested equal to the first's depth, reads it back
+// (`fs_modern_figures`). A 1 x 1 blank in the passes that write them.
+@group(2) @binding(23) var figure_hidden: texture_2d<f32>;
+@group(2) @binding(24) var figure_at: texture_2d<f32>;
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
 const kGridCells = 16384u;
@@ -303,7 +315,7 @@ struct Frag {
 };
 
 struct ModernIo {
-  @builtin(position) clip: vec4f,
+  @invariant @builtin(position) clip: vec4f,  // the figures' pass and the faces' meet depth
   @location(0) world: vec3f,
   @location(1) st: vec2f,
   @location(2) lm: vec2f,
@@ -1844,10 +1856,10 @@ fn spot_edge(l: Light, c: f32) -> f32 {
 }
 
 // THE FIGURES' SHADOWS OVER THE LIGHTMAPS (bsp_draw.hpp's Options::lightmap_shadows, `detail.w`
-// 1): the share of the lightmap's light `lit` at `p` (on the face of normal `nf`) the moving casters
-// leave, by the lights nearest the eye, so a figure darkens the floor by what of the room's light it
-// hides and no more (1 where no picked light reaches).
-fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
+// 1): the light of the lightmaps' (their units) the moving casters hide at `p` (on the face of
+// normal `nf`), by the lights nearest the eye, so a figure darkens the floor by what of the room's
+// light it hides and no more (0 where no picked light reaches).
+fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f) -> f32 {
   var full = 0.0;
   var left = 0.0;
   let count = u32(bsp.info.z);
@@ -1893,14 +1905,53 @@ fn lightmap_shadow(p: vec3f, nf: vec3f, lit: vec3f, spin: vec2f) -> f32 {
     left += strength * seen.y;
   }
   if (full <= 1e-5) {
-    return 1.0;
+    return 0.0;
   }
-  // The hidden light, at most what the lightmap holds (a light the map's own bake left dimmer),
-  // less what the room bounces back into the shadow (kShadowBounce of it): a lamp's light lands on
-  // the floor and walls round the figure and comes back in, so a shadow is never the black of no
-  // light at all, even where one lamp is all the lightmap holds.
+  return full - left;
+}
+
+// The share of the lightmap's light `lit` the figures leave where they hide `hidden` of it: the
+// hidden light, at most what the lightmap holds (a light the map's own bake left dimmer), less
+// what the room bounces back into the shadow (kShadowBounce of it): a lamp's light lands on the
+// floor and walls round the figure and comes back in, so a shadow is never the black of no light
+// at all, even where one lamp is all the lightmap holds.
+fn shadow_share(hidden: f32, lit: vec3f) -> f32 {
   let have = max(dot(lit, kLuma), 1e-4);
-  return 1.0 - min(full - left, have) * (1.0 - kShadowBounce) / have;
+  return 1.0 - min(hidden, have) * (1.0 - kShadowBounce) / have;
+}
+
+// The figures' share of the lightmap's light `lit` on face `f` (normal `n`): read where the
+// figures' own pass worked it out (`figures`, a constant of the entry: fs_modern_figures), else
+// worked out here.
+fn lightmap_shadow(in: Frag, f: ModernFace, n: vec3f, lit: vec3f, figures: bool) -> f32 {
+  if (figures) {
+    let at = min(vec2i(in.clip.xy), vec2i(textureDimensions(figure_hidden)) - 1);
+    return shadow_share(textureLoad(figure_hidden, at, 0).r, lit);
+  }
+  let nf = flat_normal(f.k.dpx, f.k.dpy, n);
+  return shadow_share(figures_hidden(in.world + n * 0.03, nf, disc_spin(in.clip.xy)), lit);
+}
+
+// A unit normal packed in one float the figures' target keeps exactly: its octahedral square at 12
+// bits an axis, plus 1 (0 is "no face").
+fn figure_normal_pack(n: vec3f) -> f32 {
+  let a = n / (abs(n.x) + abs(n.y) + abs(n.z));
+  var o = a.xy;
+  if (a.z < 0.0) {
+    o = (1.0 - abs(a.yx)) * select(vec2f(-1.0), vec2f(1.0), a.xy >= vec2f(0.0));
+  }
+  let q = vec2u(clamp(round((o * 0.5 + 0.5) * 4095.0), vec2f(0.0), vec2f(4095.0)));
+  return 1.0 + f32(q.x * 4096u + q.y);
+}
+
+fn figure_normal_unpack(w: f32) -> vec3f {
+  let k = u32(w - 1.0);
+  let o = vec2f(f32(k >> 12u), f32(k & 4095u)) / 4095.0 * 2.0 - 1.0;
+  var n = vec3f(o, 1.0 - abs(o.x) - abs(o.y));
+  if (n.z < 0.0) {
+    n = vec3f((1.0 - abs(n.yx)) * select(vec2f(-1.0), vec2f(1.0), n.xy >= vec2f(0.0)), n.z);
+  }
+  return normalize(n);
 }
 
 // The share of a hidden lamp's light that reaches a figure's shadow anyway, bounced off the room
@@ -2587,7 +2638,7 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
 }
 
 // Rebaked: the map's light worked out again (rebake.hpp), shaded by the light's direction.
-fn rebaked(in: Frag, f: ModernFace) -> FsOut {
+fn rebaked(in: Frag, f: ModernFace, figures: bool) -> FsOut {
   let ng = f.ng;
   let white = f.k.white;
   let raw = textureSampleLevel(rebake_dir, light_sampler, in.lm2, 0.0).xyz;
@@ -2626,8 +2677,7 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
     }
   }
   if (bsp.detail.w > 0.5 && !second_view()) {
-    e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(f.k.dpx, f.k.dpy, ng), e,
-                         disc_spin(in.clip.xy));
+    e *= lightmap_shadow(in, f, ng, e, figures);
   }
   e = e * directional_scale(d, nd, ng0) +
       modern_dynamic_light(in.world, nd, e, disc_spin(in.clip.xy));
@@ -2642,13 +2692,12 @@ const kRebakeDarkFrom = 0.02;
 const kRebakeDarkTo = 0.1;
 
 // The modern look under the map's own lightmaps (`info.y` 0).
-fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
+fn lightmapped(in: Frag, f: ModernFace, figures: bool) -> FsOut {
   let n = f.ng;
   let own = lightmap(in.lm, in.styles);
   var lit = own;
   if (bsp.detail.w > 0.5 && !second_view()) {
-    lit *= lightmap_shadow(in.world + n * 0.03, flat_normal(f.k.dpx, f.k.dpy, n), lit,
-                           disc_spin(in.clip.xy));
+    lit *= lightmap_shadow(in, f, n, lit, figures);
   }
   lit += modern_dynamic_light(in.world, n, own, disc_spin(in.clip.xy));
   lit = floor_light(lit, bsp.info3.x);
@@ -2665,20 +2714,21 @@ fn shade_lit(in: Frag) -> FsOut {
   return real_time(in, f);
 }
 
-// The modern look whole: by the frame's `info.y`, the rebake, the lightmaps or the lights.
-fn shade_modern(in: Frag) -> FsOut {
+// The modern look whole: by the frame's `info.y`, the rebake, the lightmaps or the lights;
+// `figures`: the figures' shadows read from their own pass.
+fn shade_modern(in: Frag, figures: bool) -> FsOut {
   let f = modern_face(in);
   if (f.done) {
     return f.out;
   }
   if (bsp.info.y > 1.5 && in.lm2.x >= 0.0) {
-    return rebaked(in, f);
+    return rebaked(in, f, figures);
   }
   // Under the lightmaps; and under the rebake, a 46 map's face it never reached (its models and
   // curves, lit by their vertices): the map's own light, not the real-time lights alone, which
   // such a map, with no lights of the engine's, leaves black.
   if (bsp.info.y < 0.5 || (bsp.info.y > 1.5 && bsp.bounce_info.y > 0.5)) {
-    return lightmapped(in, f);
+    return lightmapped(in, f, figures);
   }
   return real_time(in, f);
 }
@@ -2702,7 +2752,58 @@ fn fs_modern(io: ModernIo) -> FsOut {
   if (left_out(in, own_alpha(in), false)) {
     discard;
   }
-  return modern_fogged(in, shade_modern(in));
+  return modern_fogged(in, shade_modern(in, false));
+}
+
+// The same after the figures' own pass, over its depth: their shadows read, not worked out.
+@fragment
+fn fs_modern_figures(io: ModernIo) -> FsOut {
+  let in = modern_frag(io);
+  if (left_out(in, own_alpha(in), false)) {
+    discard;
+  }
+  return modern_fogged(in, shade_modern(in, true));
+}
+
+// THE FIGURES' OWN PASS (`fs_modern_figures` reads it). "bsp.figures.at": the faces' depth, every fragment the
+// faces' pass keeps kept (left out, cut by its cover), and each pixel's point lifted off its face
+// as the shading lifts it, with the face's flat normal; none for the sky.
+@fragment
+fn fs_figure_at(io: ModernIo) -> @location(0) vec4f {
+  let in = modern_frag(io);
+  if (left_out(in, own_alpha(in), false)) {
+    discard;
+  }
+  var st = sound_st(in);
+  if (is_liquid(in.kind)) {
+    st = sine_warped(st);
+  }
+  let k = tapped(in, st);
+  if (in.kind == kSky) {
+    return vec4f(0.0);
+  }
+  var ng = normalize(in.nrm);
+  if (dot(ng, k.eye_dir) > 0.0) {
+    ng = -ng;
+  }
+  return vec4f(in.world + ng * 0.03, figure_normal_pack(flat_normal(k.dpx, k.dpy, ng)));
+}
+
+// "bsp.figures": one triangle over the screen, the light the figures hide at each pixel's point.
+@vertex
+fn vs_figures(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
+  let uv = vec2f(f32((vi << 1u) & 2u), f32(vi & 2u));
+  return vec4f(uv * 2.0 - 1.0, 0.0, 1.0);
+}
+
+@fragment
+fn fs_figures(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  let at = textureLoad(figure_at, vec2i(clip.xy), 0);
+  if (at.w < 0.5) {
+    return vec4f(0.0);
+  }
+  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(clip.xy)), 0.0, 0.0,
+               1.0);
 }
 
 // The modern look's see-through faces: blended by the target, in linear light.
@@ -2713,7 +2814,7 @@ fn fs_over_modern(io: ModernIo) -> FsOut {
   if (left_out(in, own, true)) {
     discard;
   }
-  var out = modern_fogged(in, shade_modern(in));
+  var out = modern_fogged(in, shade_modern(in, false));
   out.colour.a = see_through_alpha(in, own);
   // A teleporter's field marked a glow (draw_data.hpp's kTeleGlowMark) is drawn so: what is behind shows through its dark
   // swirls whole and is added to under its bright ones (colour c over at a share of the field's
