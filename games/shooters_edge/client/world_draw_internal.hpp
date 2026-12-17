@@ -207,6 +207,10 @@ struct WorldDraw {
   bool has_held = false;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
+  // How much of each map light (Scene::lights) the gun saw last frame, 0..1, -1 not asked
+  // (world_held.cpp's sight), and the frame's time it was asked at.
+  std::vector<float> held_sight;
+  double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   bool held_fresh = true;
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
@@ -346,6 +350,12 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   if (f.extras) bind_extras_targets(d, *f.extras, f.targets);
   if (f.ao.p_apply != 0) gr::create_ao_targets(d, f.ao, f.w, f.h, f.uniforms, f.targets.depth_view);
 }
+
+// The weapon's draw this frame: its model and placement, lit by the floor's light under the eye,
+// its own flash and the room's lights the gun sees (r_viewmodel_light; world_held.cpp).
+ge::render::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
+                               const ge::render::FrameView& view, bool engine_fire, float shown,
+                               std::span<const effects::Light> moment);
 
 }  // namespace detail::world_draw
 

@@ -363,6 +363,10 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
     row.lower_m = eye_drop(models[static_cast<size_t>(hand.held)], row,
                            row.fov_y > 0 ? row.fov_y : view.fov_y);
   if (in.game_sway) row.sway_max = row.sway_shift = row.bob_side = 0;  // the game's sway alone
+  const double air = std::clamp(in.air, 0.0, 1.0);  // the breath held under water
+  row.breath_m *= air;
+  row.breath_pitch *= air;
+  row.breath_wander_m *= air;
   const bool classic = s.classic && hand.at_eye;
   if (classic) {  // the classic look's motion: the look followed at once, the bob alone on top
     row.sway_max = row.sway_shift = row.bob_side = 0;
