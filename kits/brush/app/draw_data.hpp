@@ -328,6 +328,7 @@ struct Scene {
   double sky_rotate = 0;
   uint32_t counts[kKinds] = {};  // triangles of each kind
   Rebaked rebaked;               // the map's light rebaked (attach_rebake), or empty
+  bool rebake_gain = false;      // `rebaked` carries the sourced bake's gain (fold_source_gain)
 };
 
 // The sky box's six faces in their order (Scene::sky_box): the way each is looked along from

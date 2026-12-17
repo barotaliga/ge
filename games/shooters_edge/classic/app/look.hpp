@@ -112,10 +112,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // figures' shadows, the fill lights none; 2 (the modern look's) the fill lights handed to the
   // nearest source they see too, their light and shadows coming from it, and the rebake's light
   // the one made so (lightmaps/<map>.src.gerb). Read with the map.
-  double light_sources = 0;
+  double light_sources = 2;
   // r_light_accents: 1 the bright details (a red button, a rune, an exit sign) light the walls
   // round them in their own colour, with no shadow; 0 none. Read with the map.
-  double light_accents = 0;
+  double light_accents = 1;
   // r_figure_shadows: 1 (the default) lets a figure darken another in the modern look, from the
   // moving lights and the map's lamps, bent across a pool's surface (effects.hpp's LightWay); 0
   // none (the figures' shadows on the floors and walls stay)

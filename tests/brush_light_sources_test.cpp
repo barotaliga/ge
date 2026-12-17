@@ -177,3 +177,25 @@ TEST(sourced_bake_lights_shine_from_their_sources) {
   // Nothing in its reach: it stays, softened.
   CHECK(b[1].radius == kFillSoftM);
 }
+
+TEST(fold_source_gain_carries_the_sourced_bakes_brightness_over_the_plain_one) {
+  Rebaked plain;
+  plain.width = 3;
+  plain.height = 1;
+  plain.lm = {0.5f, 0.5f};
+  const float one[3] = {1, 1, 1}, two[3] = {2, 2, 2}, half[3] = {0.5f, 0.5f, 0.5f};
+  plain.rgb9e5 = {pack_rgb9e5(one), pack_rgb9e5(one), pack_rgb9e5(one)};
+  plain.dir = {128, 128, 255, 255, 128, 128, 255, 255, 128, 128, 255, 0};
+  Rebaked sourced = plain;
+  sourced.rgb9e5 = {pack_rgb9e5(two), pack_rgb9e5(half), pack_rgb9e5(two)};
+  CHECK(fold_source_gain(&sourced, plain));
+  CHECK(std::abs(int(sourced.dir[3]) - (128 + 32)) <= 1);  // twice as bright: an octave up
+  CHECK(std::abs(int(sourced.dir[7]) - (128 - 32)) <= 1);  // half: an octave down
+  CHECK(sourced.dir[11] == 128);                           // uncovered: unchanged
+  // Another layout: refused, untouched.
+  Rebaked other = plain;
+  other.lm = {0.25f, 0.5f};
+  const std::vector<uint8_t> before = other.dir;
+  CHECK(!fold_source_gain(&other, plain));
+  CHECK(other.dir == before);
+}

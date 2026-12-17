@@ -469,7 +469,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                      : 0;
   // y: the map's own light is coloured in its lightmaps (a 46 map's are), so the rebake lends it
   // only its direction, never its colour (bsp.wgsl's `rebaked`).
-  set4(d.staged.bounce_info, bounced, s.map.family == ge::brush::Family::v46 ? 1 : 0, 0, 0);
+  set4(d.staged.bounce_info, bounced, s.map.family == ge::brush::Family::v46 ? 1 : 0,
+       s.rebake_gain ? 1 : 0, 0);
   // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
   // for its fog), drawn only when their camera moved.
   {

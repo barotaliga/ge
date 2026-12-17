@@ -147,7 +147,9 @@ struct Bsp {
   ray_bodies: array<vec4f, 32>,
   // r_raytrace 3's bounce points (GpuBsp::bounce): three rows each, the point and its share (w),
   // its wall's normal, the light it took; how many in bounce_info.x; bounce_info.y 1 the map's
-  // own light coloured in its lightmaps (a 46 map's), which the rebake keeps
+  // own light coloured in its lightmaps (a 46 map's), which the rebake keeps; bounce_info.z 1 the
+  // rebake's direction carrying the sourced light's gain in its w (light_sources.hpp's
+  // fold_source_gain: 128 + 32 log2 of it, a byte)
   bounce: array<vec4f, 96>,
   bounce_info: vec4f,
   // The water the lights shine through (bsp_draw.hpp's Options::pools): x how many, then each
@@ -2590,8 +2592,8 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
 fn rebaked(in: Frag, f: ModernFace) -> FsOut {
   let ng = f.ng;
   let white = f.k.white;
-  let raw = textureSampleLevel(rebake_dir, light_sampler, in.lm2, 0.0).xyz;
-  let d = raw * (255.0 / 127.5) - vec3f(128.0 / 127.5);
+  let dir4 = textureSampleLevel(rebake_dir, light_sampler, in.lm2, 0.0);
+  let d = dir4.xyz * (255.0 / 127.5) - vec3f(128.0 / 127.5);
   // The face's normal as the map has it (its light's direction is read against that side).
   let ng0 = normalize(in.nrm);
   var nd = relief_normal(ng0, f.st, in.rect, f.k.lod, f.k.dx, f.k.dy, f.k.dpx, f.k.dpy, bsp.info4.x);
@@ -2623,6 +2625,10 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
       let trust = smoothstep(kRebakeDarkFrom, kRebakeDarkTo, rebaked / max(have, 1e-4));
       let lit = mix(e * have / max(rebaked, 1e-4), e, under_pool(in.world));
       e = mix(own, lit, trust);
+    }
+    // r_light_sources 2: the map's own brightness moved as the real sources move it.
+    if (bsp.bounce_info.z > 0.5) {
+      e *= exp2((dir4.w * 255.0 - 128.0) / 32.0);
     }
   }
   if (bsp.detail.w > 0.5 && !second_view()) {

@@ -47,6 +47,7 @@
 #include "bake/scene.hpp"
 #include "brush/lights.hpp"
 #include "brush/map.hpp"
+#include "brush/rebake.hpp"
 
 namespace ge::brush {
 
@@ -118,5 +119,16 @@ std::vector<AccentLight> accent_lights(const Map& map, std::span<const TextureGl
 inline constexpr double kFillSoftM = 2.0;
 std::vector<bake::Light> sourced_bake_lights(const Map& map, std::span<const TextureGlow> glows,
                                              double strength = 1);
+
+// THE SOURCED BAKE'S SHARE (`fold_source_gain`): a renderer keeps each face's brightness from the
+// map's own lightmap and takes only colour and direction from a rebake, so the bake from the
+// sorted lights would change nothing a player sees. Folded in, each luxel of `sourced` carries how
+// much brighter or darker it came out than the same luxel of `plain` (the bake from the lights
+// where the map put them), in its direction's fourth byte: 128 + kGainStep * log2(ratio), the
+// ratio held to [2^-kGainOctaves, 2^kGainOctaves]; an uncovered luxel 128 (unchanged). False
+// (and `sourced` untouched) when the two bakes are not of one layout.
+inline constexpr double kGainStep = 32.0;
+inline constexpr double kGainOctaves = 3.5;
+bool fold_source_gain(Rebaked* sourced, const Rebaked& plain);
 
 }  // namespace ge::brush

@@ -305,11 +305,18 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (picture.ce.rebake && !cache.empty()) {
     ge::brush::Rebaked baked;
     const size_t vertices = r->scene.map.vertices.size();
-    // Under r_light_sources 2 the light made from the real sources, where the cache has it.
-    if ((sources >= 2 && ge::classic::cached_rebake(cache, map.name, vertices, &baked, true)) ||
-        ge::classic::cached_rebake(cache, map.name, vertices, &baked)) {
+    if (ge::classic::cached_rebake(cache, map.name, vertices, &baked)) {
+      // Under r_light_sources 2 the light made from the real sources, where the cache has it:
+      // its brightness against the plain bake's carried luxel by luxel (fold_source_gain).
+      ge::brush::Rebaked sourced;
+      const bool sourced_in =
+          sources >= 2 && ge::classic::cached_rebake(cache, map.name, vertices, &sourced, true) &&
+          ge::brush::fold_source_gain(&sourced, baked);
+      if (sourced_in) baked = std::move(sourced);
+      r->scene.rebake_gain = sourced_in;
       ba::attach_rebake(r->scene, std::move(baked));
-      ge::core::output::status("shooters_edge: the rebaked light of " + map.name + " from " +
+      ge::core::output::status("shooters_edge: the rebaked light of " + map.name +
+                               (sourced_in ? " (from its real sources)" : "") + " from " +
                                cache.string());
     }
   }

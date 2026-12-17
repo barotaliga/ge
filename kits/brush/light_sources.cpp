@@ -13,6 +13,7 @@
 
 #include "bake/trace.hpp"
 #include "brush/srgb.hpp"
+#include "core/libm/libm.hpp"
 
 namespace ge::brush {
 
@@ -341,6 +342,32 @@ std::vector<bake::Light> sourced_bake_lights(const Map& map, std::span<const Tex
     out.push_back(b);
   }
   return out;
+}
+
+bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {
+  const size_t n = size_t(plain.width) * plain.height;
+  if (sourced->width != plain.width || sourced->height != plain.height ||
+      sourced->rgb9e5.size() != n || plain.rgb9e5.size() != n || sourced->dir.size() != n * 4 ||
+      sourced->lm != plain.lm) {
+    return false;
+  }
+  constexpr double kDarkest = 1e-3;  // the light under which a luxel's ratio means nothing
+  for (size_t i = 0; i < n; ++i) {
+    uint8_t& a = sourced->dir[i * 4 + 3];
+    if (a == 0) {
+      a = 128;
+      continue;
+    }
+    float s[3], p[3];
+    unpack_rgb9e5(sourced->rgb9e5[i], s);
+    unpack_rgb9e5(plain.rgb9e5[i], p);
+    const double ls = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
+    const double lp = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+    const double octaves = std::clamp(core::libm::log2((ls + kDarkest) / (lp + kDarkest)),
+                                      -kGainOctaves, kGainOctaves);
+    a = uint8_t(std::clamp(std::lround(128 + kGainStep * octaves), 1L, 254L));
+  }
+  return true;
 }
 
 }  // namespace ge::brush
