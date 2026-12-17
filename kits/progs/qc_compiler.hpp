@@ -57,6 +57,7 @@ struct Val {
 struct CompileError {
   int line;
   std::string message;
+  int file = 0;  // the token's file (Lexed::files)
 };
 
 // A statement as emitted while its function is read: operands as ints, so a local's operand can
@@ -84,10 +85,12 @@ struct Compiler {
   std::string file;
   int file_name = 0;  // its string offset
   const std::vector<Token>* toks = nullptr;
+  const std::vector<std::string>* tok_files = nullptr;  // the tokens' files (Lexed::files)
   size_t pos = 0;
 
   // The function being emitted.
   int fn_return = 0;
+  int fn_file_name = 0;  // the string offset of the file its body is in
   std::vector<Symbol> locals;
   std::map<std::string, int, std::less<>> local_by_name;
   std::vector<Pending> code;
@@ -107,6 +110,8 @@ struct Compiler {
   std::string expect_name(std::string_view what);
   [[noreturn]] void fail(std::string message) const;
   [[noreturn]] void fail_at(int line, std::string message) const;
+  const std::string& here_file() const;  // the file of the token being read
+  int here_file_name();                  // its string offset (a function record's file)
 
   // --- types ---
   int intern(const Type& t);
@@ -133,6 +138,7 @@ struct Compiler {
   int declare_global(const std::string& name, int t, int line);
   int declare_function(const std::string& name, int t, int line);
   void constant_value(int sym, int t);
+  float constant_float(int min_prec);
   void function_body(int sym, const std::vector<std::string>& parm_names);
   void finish();
 

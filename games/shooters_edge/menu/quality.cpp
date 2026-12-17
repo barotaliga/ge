@@ -66,6 +66,9 @@ constexpr PresetRow kRows[] = {
     {"r_scale_smooth",     "0      0      0      1      1      0      0      0      0      0      0"},
     {"r_scale_sharpen",    "0.5    0.5    0.5    0.8    0.8    0.5    0.5    0.5    0.5    0.5    0.5"},
     {"r_fill_shadows",     "0      0      0      0      0      0      0      0      0      0      1"},
+    // The map's light from the sources the player sees, and the bright details' own glow.
+    {"r_light_sources",    "0      2      2      2      2      2      2      2      2      2      2"},
+    {"r_light_accents",    "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_enhance",         "1      1      1      1      1      1      1      1      1      1      1"},
     // The enhanced pack: from 1.
     {"r_textures_upscale",        "0      1      1      1      1      1      1      1      1      1      1"},

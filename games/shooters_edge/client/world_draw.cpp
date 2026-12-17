@@ -674,6 +674,12 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
         lit = f.lit;
       }
     }
+    // r_light_accents: the bright details nearest the eye glow in their colour (light_sources.hpp).
+    if (!f.scene.accents.empty() && !(f.picture && f.picture->flash_blend)) {
+      if (lit.data() != f.lit.data()) f.lit.assign(lit.begin(), lit.end());
+      ba::add_accents(f.scene, view.eye, ba::kAccentsDrawn, f.lit);
+      lit = f.lit;
+    }
     ba::set_dynamic_lights(
         f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lit);
     for (size_t k = 0; k < fx.light_styles.size();

@@ -308,6 +308,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.water_specks = picture.water_specks;
     base.water_warp = picture.water_warp;
     base.fill_shadows = picture.fill_shadows > 0.5;
+    base.light_sources = int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0)));
     base.glow =
         picture.ce.glow ? picture.glow : 1;  // r_glow off: the bright texels as the classic's
     base.near_soft = kNearSoft;

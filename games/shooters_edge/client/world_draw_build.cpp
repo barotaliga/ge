@@ -471,6 +471,10 @@ bool world_stale(const WorldDraw& f) {
          // The classic look's skins and sprites are read in the 3D-card palette under vid_ref gl.
          (look::look_of(b) == look::Look::classic && a.software() != b.software()) ||
          a.ce.rebake != b.ce.rebake || a.load_lit != b.load_lit || a.ce.bloom != b.ce.bloom ||
+         // The lights sorted by their sources as the map is read (r_light_sources and accents).
+         a.light_sources != b.light_sources || a.light_accents != b.light_accents ||
+         ((b.light_sources > 0 || b.light_accents > 0) &&
+          (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
          a.bloom != b.bloom || a.far_land != b.far_land ||
          // A 46 map's flames are paced when its materials are read (r_fire_speed).
          (f.materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||

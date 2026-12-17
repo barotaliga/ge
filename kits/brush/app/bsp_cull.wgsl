@@ -1,12 +1,12 @@
 // THE WORLD'S CULL (bsp_cull.hpp): which of a map's faces a frame draws, on the GPU, in two
-// phases. A face (a CHUNK: its run of triangles, its box, its kind) is drawn when the eye's
-// potentially visible set holds it, it is not a flat solid face turned away, its box meets the
-// frustum, and the depth pyramid does not
-// hide it. The EARLY phase tests against LAST frame's pyramid, reprojected; what that hides it
-// marks for the LATE phase, which tests against this frame's pyramid after the early draws. Each
-// phase compacts the drawn faces' triangles in the faces' own order (a scan, not an atomic
-// append), so a frame's pixels never depend on the order threads ran in, and writes each kind's
-// indexed draw's arguments.
+// phases. A face (a CHUNK: its run of triangles, its box, its kind; a curved patch is cut into
+// meshlets, one chunk each) is drawn when the eye's potentially visible set holds it, it is not a
+// solid face turned away (a flat face's plane, a patch piece's normal cone), its box meets the
+// frustum, and the depth pyramid does not hide it. The EARLY phase tests against LAST frame's
+// pyramid, reprojected; what that hides it marks for the LATE phase, which tests against this
+// frame's pyramid after the early draws. Each phase compacts the drawn faces' triangles in the
+// faces' own order (a scan, not an atomic append), so a frame's pixels never depend on the order
+// threads ran in, and writes each kind's indexed draw's arguments.
 //
 // ge:summary The world's cull: PVS, frustum and Hi-Z in two phases, compacted in order by a scan
 // ge:keywords bsp cull pvs hi-z occlusion two-phase compaction scan indirect draw chunk
@@ -18,8 +18,8 @@ struct Chunk {
   first: u32,  // its first index in the source
   hi: vec3f,
   count: u32,  // its indices
-  info: vec4u,  // x: its kind, y: 1 when `plane` is its one side
-  plane: vec4f,  // a flat world face's plane (normal, minus the distance)
+  info: vec4u,  // x: its kind, y: 1 when `plane` is its one side, 2 when it is its normal cone
+  plane: vec4f,  // a flat world face's plane (normal, minus the distance), or a cone (axis, cutoff)
 };
 
 struct Params {
@@ -118,6 +118,16 @@ fn test_early(@builtin(global_invocation_id) id: vec3u) {
   if (ch.info.y == 1u && dot(ch.plane.xyz, frame.eye.xyz) + ch.plane.w < -1e-3) {
     atomicAdd(&args[kStats + kStatAway], 1u);
     return;
+  }
+  // A curved piece (a patch's meshlet) whose every triangle faces away: the cone's test round the
+  // sphere about its box (render/meshlets.hpp), with the same margin.
+  if (ch.info.y == 2u) {
+    let to = 0.5 * (ch.lo + ch.hi) - frame.eye.xyz;
+    let reach = 0.5 * length(ch.hi - ch.lo);
+    if (dot(to, ch.plane.xyz) >= ch.plane.w * length(to) + reach + 1e-3) {
+      atomicAdd(&args[kStats + kStatAway], 1u);
+      return;
+    }
   }
   // The reference (bsp_cull.hpp's `facing_only`): every face that faces the eye.
   if (params.info.w != 0u) {

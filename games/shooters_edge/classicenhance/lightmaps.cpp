@@ -17,6 +17,7 @@
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 
 namespace ge::classicenhance {
 
@@ -126,10 +127,12 @@ brush::Map46Lights lights_46(const brush::Map& map, const brush::MaterialBook& b
 bool light_map(const brush::Map& map, const std::string& name, const std::filesystem::path& dir,
                std::span<const std::array<float, 3>> albedo, std::string* error,
                const LightmapOptions& options, brush::Rebaked* out, size_t* bytes,
-               const brush::Map46Lights* lights46) {
+               const brush::Map46Lights* lights46, const std::vector<brush::TextureGlow>* sourced) {
   brush::RebakeInput in;
   in.albedo.assign(albedo.begin(), albedo.end());
-  if (lights46 != nullptr) {
+  if (sourced != nullptr) {
+    in.lights = brush::sourced_bake_lights(map, *sourced);
+  } else if (lights46 != nullptr) {
     in.lights = lights46->lights;
     for (int k = 0; k < 3; k++) in.sky[k] = lights46->sky[k];
   } else {
@@ -145,7 +148,9 @@ bool light_map(const brush::Map& map, const std::string& name, const std::filesy
     return false;
   }
   const std::vector<uint8_t> file = brush::write_rebaked(baked);
-  const std::filesystem::path at = dir / (classic::safe_name(name) + ".gerb");
+  const std::filesystem::path at =
+      dir /
+      (classic::safe_name(name) + (sourced != nullptr ? classic::kSourcedRebake : "") + ".gerb");
   if (!classic::write_whole(at, file)) {
     *error =
         "cannot write " + at.string() + "; check the cache folder is writable (GE_CLASSIC_CACHE)";
@@ -155,5 +160,7 @@ bool light_map(const brush::Map& map, const std::string& name, const std::filesy
   if (out) *out = std::move(baked);
   return true;
 }
+
+bool sourced_light(const brush::Map& map) { return map.family != brush::Family::v46; }
 
 }  // namespace ge::classicenhance

@@ -197,7 +197,6 @@ int host_dedicated(Ctx& ctx, const HostAsk& ask) {
   sp.name = ask.name;
   sp.password = ask.password;
   sp.maxclients = ask.maxclients;
-  sp.bots = ask.bots;
   sp.open_port = ask.open_port;
   sp.gateway = ask.gateway;
   sp.rendezvous = ask.rendezvous;
@@ -242,7 +241,6 @@ int cmd_host(Ctx& ctx) {
   ask.password = ctx.flag("password");
   ask.port = int_flag(ctx, "port", ctx.spec.default_port);
   ask.maxclients = int_flag(ctx, "maxclients", 0);
-  ask.bots = int_flag(ctx, "bots", -1);
   ask.open_port = ctx.has("open-port") || ctx.has("gateway");
   ask.gateway = ctx.flag("gateway");
   ask.rendezvous = ctx.flag("listed");

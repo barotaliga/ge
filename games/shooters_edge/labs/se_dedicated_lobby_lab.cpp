@@ -11,7 +11,7 @@
 // itself (sv_autorecord's recorder): each played back against the live server's views.
 //
 // ge:summary Lab: the lobby on the dedicated server: bots seated, clients ready, warmup to match
-// ge:keywords lab se-dedicated-lobby lobby sv_lobby sv_bots bots warmup countdown match ready
+// ge:keywords lab se-dedicated-lobby lobby sv_lobby bots warmup countdown match ready
 // ge:keywords scoreboard local-seat match-restart sv_countdown sv_intermission intermission
 // ge:skill net labs
 // ge:test tests/shooters_edge_qw_game_test.cpp
@@ -374,7 +374,7 @@ const gl::LabSpec kSpec{
     "the match and back, with its bots as seats every client sees, and replay to the bit; does "
     "the core see each phase, and is each match recorded by itself as it was played?",
     {
-        {"bots", "3", "bots seated at the start (sv_bots)"},
+        {"bots", "3", "bots seated at the start (ServerConfig::bots)"},
         {"countdown", "5", "everyone ready to the match, s (sv_countdown)"},
         {"intermission", "0",
          "the scores up after each match before the next map, s (sv_intermission)"},

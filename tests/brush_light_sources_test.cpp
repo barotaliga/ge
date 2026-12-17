@@ -1,0 +1,201 @@
+// kits/brush/light_sources.hpp: textures told apart as lamps (a bright glow), accents (a dim,
+// coloured one) or neither; a map's lights sorted into lamps (a fixture, or at a lamp face's
+// fitting), lights handed to the nearest lamp, sky or glowing pool they see within their reach,
+// and fills; a wall between keeps a source from a light; the bright details' own lights; and the
+// bake's lights placed where the sorting puts them.
+//
+// ge:summary Test: a map's lights sorted by the sources the player sees; lamp and accent textures
+// ge:keywords test light-sources sort_lights glow_of palette_glows accent_lights fill-light handed
+// ge:keywords sourced_bake_lights lamp-texture accent sky-light
+// ge:skill brush
+#include "brush/light_sources.hpp"
+
+#include <cmath>
+#include <vector>
+
+#include "check.hpp"
+
+using namespace ge::brush;
+
+namespace {
+
+// A flat four-cornered face (file units, z up) of `texture` looking along `n`.
+void quad(Map& m, uint32_t texture, SurfaceKind kind, const float c[4][3], const float n[3]) {
+  Surface s;
+  s.texture = texture;
+  s.kind = kind;
+  s.first = uint32_t(m.indices.size());
+  const auto base = uint32_t(m.vertices.size());
+  for (int i = 0; i < 4; ++i) {
+    Vertex v;
+    for (int k = 0; k < 3; ++k) {
+      v.pos[k] = c[i][k];
+      v.nrm[k] = n[k];
+    }
+    m.vertices.push_back(v);
+  }
+  for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) m.indices.push_back(base + i);
+  s.count = 6;
+  m.surfaces.push_back(s);
+}
+
+// A room: a lamp on the ceiling over the origin, a red button on a wall, a sky window over the
+// far side, and a wall at x 500 between the two.
+Map room() {
+  Map m;
+  m.textures.resize(4);
+  m.textures[0].name = "tlight";
+  m.textures[1].name = "button";
+  m.textures[2].name = "sky1";
+  m.textures[2].sky = true;
+  m.textures[3].name = "wall";
+  const float down[3] = {0, 0, -1};
+  const float lamp[4][3] = {{0, 0, 200}, {64, 0, 200}, {64, 64, 200}, {0, 64, 200}};
+  quad(m, 0, SurfaceKind::planar, lamp, down);
+  const float east[3] = {1, 0, 0};
+  const float button[4][3] = {{-200, 0, 40}, {-200, 16, 40}, {-200, 16, 56}, {-200, 0, 56}};
+  quad(m, 1, SurfaceKind::planar, button, east);
+  const float sky[4][3] = {{600, -100, 300}, {800, -100, 300}, {800, 100, 300}, {600, 100, 300}};
+  quad(m, 2, SurfaceKind::sky, sky, down);
+  const float west[3] = {-1, 0, 0};
+  const float wall[4][3] = {
+      {500, -1000, -1000}, {500, 1000, -1000}, {500, 1000, 1000}, {500, -1000, 1000}};
+  quad(m, 3, SurfaceKind::planar, wall, west);
+  return m;
+}
+
+std::vector<TextureGlow> room_glows() {
+  std::vector<TextureGlow> g(4);
+  g[0].share = 0.2;
+  for (double& c : g[0].colour) c = 0.9;  // a white tube
+  g[1].share = 0.1;
+  g[1].colour[0] = 0.4;  // a red button
+  return g;
+}
+
+LightAt at(float x, float y, float z, double reach, bool fixture = false) {
+  LightAt l;
+  const float f[3] = {x, y, z};
+  to_engine(f, l.pos);
+  l.reach = reach;
+  l.fixture = fixture;
+  return l;
+}
+
+}  // namespace
+
+TEST(glow_of_tells_lamps_from_accents) {
+  Map m = room();
+  const std::vector<TextureGlow> g = room_glows();
+  CHECK(glow_of(m.textures[0], g[0]) == Glow::lamp);
+  CHECK(glow_of(m.textures[1], g[1]) == Glow::accent);
+  CHECK(glow_of(m.textures[2], g[0]) == Glow::none);  // the sky is its own source
+  CHECK(glow_of(m.textures[3], g[3]) == Glow::none);
+  TextureGlow few = g[0];
+  few.share = kGlowLeast / 2;
+  CHECK(glow_of(m.textures[3], few) == Glow::none);
+  // A family's light panel is a lamp whatever its texels.
+  m.textures[3].lamp = 300;
+  CHECK(glow_of(m.textures[3], {}) == Glow::lamp);
+}
+
+TEST(palette_glows_reads_the_fullbright_texels) {
+  Map m;
+  m.textures.resize(1);
+  m.textures[0].indexed = {0, 0, 250, 250};
+  std::vector<uint8_t> palette(768, 0);
+  palette[size_t(250) * 3] = 255;  // index 250: pure red
+  const std::vector<TextureGlow> g = palette_glows(m, palette, 224);
+  CHECK(g.size() == 1);
+  CHECK(g[0].share == 0.5);
+  CHECK(std::fabs(g[0].colour[0] - 1) < 1e-12 && g[0].colour[1] == 0);
+  // No fullbright range: nothing glows.
+  CHECK(palette_glows(m, palette, 256)[0].share == 0);
+}
+
+TEST(sort_lights_finds_lamps_hands_fills_and_keeps_the_rest) {
+  const Map m = room();
+  const std::vector<LightAt> lights = {
+      at(-150, 32, 150, 7.5, true),  // a flame: a lamp where it is
+      at(-30, 32, 190, 7.5),         // just off the lamp's edge: its fitting
+      at(32, 32, 50, 7.5),           // the room under the lamp: handed to it
+      at(700, 0, 50, 7.5),           // past the wall: the sky window is its nearest
+      at(700, 0, 50, 2.0),           // the same, reaching too short: a fill
+  };
+  const std::vector<SourcedLight> s = sort_lights(m, lights, room_glows());
+  CHECK(s.size() == 5);
+  CHECK(s[0].kind == LightSource::lamp && !s[0].handed);
+  CHECK(s[1].kind == LightSource::lamp && !s[1].handed);
+  for (int k = 0; k < 3; ++k) CHECK(s[1].at[k] == lights[1].pos[k]);
+  CHECK(s[2].kind == LightSource::lamp && s[2].handed);
+  // Moved straight up to the lamp, kOutM under it.
+  CHECK(std::fabs(s[2].at[1] - (200 * kUnitM - kOutM)) < 1e-9);
+  CHECK(std::fabs(s[2].at[0] - lights[2].pos[0]) < 1e-9);
+  CHECK(s[3].kind == LightSource::sky && s[3].handed);
+  CHECK(std::fabs(s[3].at[1] - (300 * kUnitM - kOutM)) < 1e-9);
+  CHECK(s[4].kind == LightSource::fill && !s[4].handed);
+  for (int k = 0; k < 3; ++k) CHECK(s[4].at[k] == lights[4].pos[k]);
+}
+
+TEST(sort_lights_sees_no_source_through_a_wall) {
+  const Map m = room();
+  // Past the wall with the lamp in reach and no sky (the window taken out): a fill.
+  Map no_sky = m;
+  no_sky.surfaces.erase(no_sky.surfaces.begin() + 2);
+  const std::vector<LightAt> lights = {at(520, 32, 150, 20)};
+  CHECK(sort_lights(no_sky, lights, room_glows())[0].kind == LightSource::fill);
+  // Without the wall it sees the lamp.
+  Map open = no_sky;
+  open.surfaces.pop_back();
+  CHECK(sort_lights(open, lights, room_glows())[0].kind == LightSource::lamp);
+}
+
+TEST(accent_lights_glow_in_their_colour_off_the_face) {
+  const Map m = room();
+  const std::vector<AccentLight> a = accent_lights(m, room_glows());
+  CHECK(a.size() == 1);
+  CHECK(a[0].texture == 1);
+  // Red, at kAccentLevel's luminance, kOutM out from the wall.
+  CHECK(a[0].colour[0] > 0 && a[0].colour[1] == 0 && a[0].colour[2] == 0);
+  CHECK(std::fabs(0.2126 * a[0].colour[0] - kAccentLevel) < 1e-12);
+  CHECK(std::fabs(a[0].pos[0] - (-200 * kUnitM + kOutM)) < 1e-9);
+  CHECK(a[0].radius >= kAccentLeastM && a[0].radius <= kAccentMostM);
+}
+
+TEST(sourced_bake_lights_shine_from_their_sources) {
+  Map m = room();
+  Entity e;
+  e.pairs = {{"classname", "light"}, {"origin", "32 32 50"}, {"light", "300"}};
+  m.entities.push_back(e);
+  Entity f;
+  f.pairs = {{"classname", "light"}, {"origin", "-900 0 0"}, {"light", "100"}};
+  m.entities.push_back(f);
+  const std::vector<ge::bake::Light> b = sourced_bake_lights(m, room_glows());
+  CHECK(b.size() == 2);
+  CHECK(std::fabs(b[0].pos[1] - (200 * kUnitM - kOutM)) < 1e-9);
+  CHECK(b[0].radius < kFillSoftM);
+  // Nothing in its reach: it stays, softened.
+  CHECK(b[1].radius == kFillSoftM);
+}
+
+TEST(fold_source_gain_carries_the_sourced_bakes_brightness_over_the_plain_one) {
+  Rebaked plain;
+  plain.width = 3;
+  plain.height = 1;
+  plain.lm = {0.5f, 0.5f};
+  const float one[3] = {1, 1, 1}, two[3] = {2, 2, 2}, half[3] = {0.5f, 0.5f, 0.5f};
+  plain.rgb9e5 = {pack_rgb9e5(one), pack_rgb9e5(one), pack_rgb9e5(one)};
+  plain.dir = {128, 128, 255, 255, 128, 128, 255, 255, 128, 128, 255, 0};
+  Rebaked sourced = plain;
+  sourced.rgb9e5 = {pack_rgb9e5(two), pack_rgb9e5(half), pack_rgb9e5(two)};
+  CHECK(fold_source_gain(&sourced, plain));
+  CHECK(std::abs(int(sourced.dir[3]) - (128 + 32)) <= 1);  // twice as bright: an octave up
+  CHECK(std::abs(int(sourced.dir[7]) - (128 - 32)) <= 1);  // half: an octave down
+  CHECK(sourced.dir[11] == 128);                           // uncovered: unchanged
+  // Another layout: refused, untouched.
+  Rebaked other = plain;
+  other.lm = {0.25f, 0.5f};
+  const std::vector<uint8_t> before = other.dir;
+  CHECK(!fold_source_gain(&other, plain));
+  CHECK(other.dir == before);
+}

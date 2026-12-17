@@ -18,7 +18,7 @@
 //
 // THE SETTINGS are `ServerConfig`, every field a cvar on the server's tier (`add_server_cvars`):
 // `sv_hostname`, `sv_description`, `net_ip`, `net_port` (and `net_ip6` with `net_ipv6` 2:
-// an IPv6 socket on the same port beside the IPv4 one), `sv_maxclients`, `sv_map`, `sv_bots`,
+// an IPv6 socket on the same port beside the IPv4 one), `sv_maxclients`, `sv_map`,
 // `sv_lobby` (the engine's lobby, match.hpp, before every match) and its timers `sv_countdown`
 // and `sv_intermission`, `sv_seed`, `sv_password`,
 // `sv_visibility`; and those kept for what reads them as it lands:
@@ -39,7 +39,7 @@
 // ge:keywords server dedicated-server listen-server server-core servergame server_frame
 // ge:keywords server_open hostname description port listen-address maxclients bots seed
 // ge:keywords recorded match-recording-hook demo_name_pov demo_name_multiview
-// ge:keywords sv_hostname sv_description net_ip net_port sv_maxclients sv_map sv_bots sv_seed
+// ge:keywords sv_hostname sv_description net_ip net_port sv_maxclients sv_map sv_seed
 // ge:keywords sv_lobby sv_timeout sv_floodprot sv_floodprot_msg client-timeout sv_countdown
 // ge:keywords sv_prewar sv_idlekick sv_teamsize_min sv_lockjoin sv_homemap sv_timelimit_max
 // ge:keywords sv_intermission intermission sv_vote sv_vote_time sv_vote_wait sv_vote_allow
@@ -94,10 +94,12 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   int32_t ipv6 = 1;                 // net_ipv6: 2 opens an IPv6 socket too
   int32_t maxclients = 8;           // sv_maxclients: 1..32
   std::string map;                  // sv_map (empty: the game's default)
-  int32_t bots = 0;                 // sv_bots: slots the game's bots fill at the start
-  int32_t lobby = 0;                // sv_lobby: 1 warms up every map until the lobby's match
-  uint32_t seed = 1;                // sv_seed: the run's seed
-  int32_t autorecord = 0;           // sv_autorecord: 1 records every match (autorecord.hpp)
+  // The slots the game's own bots fill at the start: no cvar or flag sets it (a player's bots join
+  // as clients from the game's bot program); labs and tests set it in code.
+  int32_t bots = 0;
+  int32_t lobby = 0;        // sv_lobby: 1 warms up every map until the lobby's match
+  uint32_t seed = 1;        // sv_seed: the run's seed
+  int32_t autorecord = 0;   // sv_autorecord: 1 records every match (autorecord.hpp)
   int32_t demo_pov = 0;     // sv_demo_pov: 1 keeps each player's own recording (pov_record.hpp)
   int32_t demo_inputs = 1;  // sv_demo_inputs: recordings keep the players' input
   // Where the server's recordings go and how much they may take (demo_folder.hpp).

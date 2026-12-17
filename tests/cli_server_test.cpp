@@ -35,11 +35,10 @@ TEST(cli_server_finds_the_repos_dedicated_binaries) {
 TEST(cli_server_argv_is_offline_with_its_log_unless_a_port_or_a_replay) {
   gc::ServerOptions s;
   s.map = "dm4";
-  s.bots = "3";
   s.passthrough = {"+set", "sv_seed", "7"};
   std::vector<std::string> a = gc::server_argv(s, "runs/x.inputs");
   CHECK(a.front() == "--offline" && a[1] == "--for=60");
-  CHECK(a[2] == "--map=dm4" && a[3] == "--bots=3" && a[4] == "--log=runs/x.inputs");
+  CHECK(a[2] == "--map=dm4" && a[3] == "--log=runs/x.inputs");
   CHECK(a.back() == "7");
   s.port = "27660";
   s.seconds = "5";
@@ -79,7 +78,6 @@ TEST(cli_server_runs_the_sample_server_twice_to_one_digest) {
   fs::create_directories(repo);
   gc::ServerOptions s;
   s.seconds = "3";
-  s.bots = "2";
   s.log = (repo / "runs" / "sample.inputs").string();
   const gc::Outcome run = gc::run_server_binary(repo, exe, s, repo / "server.log");
   CHECK_MSG(ge::toolkit::exit_of(run) == 0, run.findings.empty() ? run.text : run.findings[0].what);

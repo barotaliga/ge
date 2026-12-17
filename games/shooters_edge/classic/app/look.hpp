@@ -107,6 +107,15 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_fill_shadows: 1 lets every map light throw a figure's shadow and dims the bounce round him,
   // 0 (the default) only the lights whose source shows (brush/app/bsp_draw.hpp's fill_shadows)
   double fill_shadows = 0;
+  // r_light_sources: the map lit from the sources the player sees (brush/light_sources.hpp): 0 as
+  // the map placed its lights; 1 only the lights at a lamp, the sky or a glowing pool throw the
+  // figures' shadows, the fill lights none; 2 (the modern look's) the fill lights handed to the
+  // nearest source they see too, their light and shadows coming from it, and the rebake's light
+  // the one made so (lightmaps/<map>.src.gerb). Read with the map.
+  double light_sources = 2;
+  // r_light_accents: 1 the bright details (a red button, a rune, an exit sign) light the walls
+  // round them in their own colour, with no shadow; 0 none. Read with the map.
+  double light_accents = 1;
   // r_figure_shadows: 1 (the default) lets a figure darken another in the modern look, from the
   // moving lights and the map's lamps, bent across a pool's surface (effects.hpp's LightWay); 0
   // none (the figures' shadows on the floors and walls stay)

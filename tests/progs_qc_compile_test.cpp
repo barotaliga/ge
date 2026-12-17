@@ -11,16 +11,19 @@
 //
 // ge:summary Tests: QC source compiled, run on the VM, its bytecode held golden, errors with lines
 // ge:keywords test qc compiler compile golden disassembly recursion loops vectors fields
-// ge:keywords diagnostics determinism compile_qc
+// ge:keywords diagnostics determinism compile_qc directives include ifdef string-escapes var
 // ge:skill progs testing
 // ge:test tests/progs_qc_compile_test.cpp
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "progs/disasm.hpp"
 #include "progs/qc_compile.hpp"
+#include "progs/qc_lexer.hpp"
 #include "progs/sample.hpp"
 #include "progs/vm.hpp"
 
@@ -289,4 +292,186 @@ TEST(too_few_arguments_warn_and_build_too_many_refuse) {
       "float(float a) one = { return a; };\n"
       "float() f = { return one(1, 2); };");
   CHECK(!many.ok);
+}
+
+// The directives: names defined by the build, by one source for the next, kept and dropped lines
+// nested, a branch of an if chain chosen inside a body, comments after a directive, and a
+// directive-shaped line inside a block comment that is only a comment.
+TEST(the_directives_keep_and_drop_lines) {
+  const QcSource src[] = {
+      {"builtins.qc", kBuiltins},
+      {"defs.qc", "#define TEAMS // two sides\n#ifndef SOLO\n#define DUEL\n#endif\n"},
+      {"test.qc", R"(
+  #ifdef TEAMS
+float sides = 2;
+  #else
+float sides = 1;
+  #endif // TEAMS
+/*
+#endif
+*/
+float() go = {
+  local float n = sides * 100;
+#ifdef BUILD_FLAG
+  n = n + 10;
+#endif
+  if (n < 0)
+    return -1;
+#ifdef DUEL
+  else if (n > 0)
+    return n + 1;
+#else
+  else if (n > 0)
+    return n + 2;
+#endif
+  return 0;
+};
+)"}};
+  QcOptions o;
+  o.defines = {"BUILD_FLAG"};
+  const QcResult r = compile_qc(src, o);
+  CHECK_MSG(r.ok, diagnostics(r));
+  if (!r.ok) return;
+  const std::vector<uint8_t> bytes = write_progs(r.progs);
+  Progs p;
+  std::string error;
+  LoadOptions lo;
+  lo.any_crc = true;
+  lo.check_layout = false;
+  CHECK_MSG(load_progs(bytes.data(), bytes.size(), p, error, lo), error);
+  Vm vm;
+  create_vm(vm, p);
+  CHECK_MSG(call_function(vm, find_function(p, "go")), fault_text(vm));
+  CHECK(global_float(vm, kGlobalReturn) == 211);
+}
+
+// `#include` reads the file named from the including file's folder, in place, once per
+// directive; a guard keeps a header's declarations from repeating; an error inside an included
+// file names that file.
+TEST(an_include_is_read_from_the_including_files_folder) {
+  const std::map<std::string, std::string> disk = {
+      {"common.qh", "#ifndef COMMON\n#define COMMON\nfloat BASE = 40;\n#endif\n"},
+      {"maps/dm2.qc", "#include \"../common.qh\"\nfloat() dm2 = { return BASE + 2; };\n"},
+      {"maps/bad.qc", "\n\nfloat() bad = { return \"x\\q\"; };\n"},
+  };
+  QcOptions o;
+  std::vector<std::string> asked;
+  o.read = [&](const std::string& name, std::string& text) {
+    asked.push_back(name);
+    const auto it = disk.find(name);
+    if (it == disk.end()) return false;
+    text = it->second;
+    return true;
+  };
+  const QcSource ok[] = {{"main.qc",
+                          "#include \"common.qh\"\n#include \"maps/dm2.qc\"\n"
+                          "float() go = { return dm2() + BASE; };\n"}};
+  const QcResult r = compile_qc(ok, o);
+  CHECK_MSG(r.ok, diagnostics(r));
+  CHECK((asked == std::vector<std::string>{"common.qh", "maps/dm2.qc", "common.qh"}));
+  CHECK(include_path("a/b/c.qc", "../../d.qh") == "d.qh");
+  CHECK(include_path("c.qc", "./x/./y.qh") == "x/y.qh");
+  const QcSource bad[] = {{"main.qc", "#include \"maps/bad.qc\"\n"}};
+  const QcResult b = compile_qc(bad, o);
+  CHECK(!b.ok);
+  if (!b.diagnostics.empty()) {
+    const QcDiagnostic& d = b.diagnostics.back();
+    CHECK_MSG(d.file == "maps/bad.qc" && d.line == 3 &&
+                  d.message.find("unknown escape") != std::string::npos,
+              diagnostic_text(d));
+  }
+  const QcSource missing[] = {{"main.qc", "#include \"nowhere.qc\"\n"}};
+  const QcResult m = compile_qc(missing, o);
+  CHECK(!m.ok && !m.diagnostics.empty() &&
+        m.diagnostics.back().message.find("cannot read \"nowhere.qc\"") != std::string::npos);
+}
+
+// Every escape a string may hold, byte by byte: the high-bit toggle, the gold digits, the
+// console's glyphs, a code by number in decimal and hexadecimal, two hexadecimal digits.
+TEST(string_escapes_are_the_bytes_they_name) {
+  const QcResult r = build(
+      "string S = \"\\n\\t\\r\\a\\v\\f\\\"\\'\\\\|\\sAb \\sc|\\0\\9|\\[\\]\\.\\<\\-\\>\\(\\=\\)|"
+      "\\{135}\\{x87}\\x41\\x4g\";");
+  CHECK_MSG(r.ok, diagnostics(r));
+  if (!r.ok) return;
+  const Def* d = find_global(r.progs, "S");
+  CHECK(d != nullptr);
+  if (d == nullptr) return;
+  const std::string s = progs_string(r.progs, static_cast<int32_t>(r.progs.globals[d->offset]));
+  const std::string want = std::string("\n\t\r\a\v\f\"'\\|") + char(193) + char(226) + char(160) +
+                           "c|" + char(18) + char(27) + "|" + char(16) + char(17) + char(28) +
+                           char(29) + char(30) + char(31) + char(128) + char(129) + char(130) +
+                           "|" + char(135) + char(135) + "A" + char(4) + "g";
+  CHECK_MSG(s == want, "got " + std::to_string(s.size()) + " bytes");
+  for (const char* bad :
+       {"string S = \"\\e\";", "string S = \"\\{0x87}\";", "string S = \"\\{300}\";"}) {
+    const QcResult e = build(bad);
+    CHECK_MSG(!e.ok, bad);
+  }
+}
+
+// `var`: a global of a function's type that starts empty, is assigned at run time and is called
+// through; a `var` float with a first value stays assignable.
+TEST(a_var_function_global_is_assigned_and_called) {
+  const char* src = R"(
+    var float(float x) pick;
+    var float bonus = 5;
+    float(float x) twice = { return x * 2; };
+    float(float x) thrice = { return x * 3; };
+    float(float which) go = {
+      if (pick) return -1;
+      if (which) pick = thrice; else pick = twice;
+      bonus = bonus + 1;
+      return pick(10) + bonus;
+    };
+  )";
+  CHECK(run(src, "go", {0}) == 26);
+  CHECK(run(src, "go", {1}) == 36);
+}
+
+TEST(the_extended_dialects_constants_markers_and_void_returns) {
+  const char* src = R"(
+    .void fields_begin;
+    .float speed;
+    .void fields_end;
+    float IT_A = 4, IT_B = 16, IT_C = 64;
+    float IT_AB = IT_A | IT_B;
+    float IT_ALL = (IT_AB | IT_C) - -1 * 2;
+    float noted;
+    void() note = { noted = noted + 1; };
+    void() twice = { note(); return note(); };
+    float(float which) go = {
+      twice();
+      if (which) return IT_ALL + noted;
+      return IT_AB;
+    };
+  )";
+  CHECK(run(src, "go", {0}) == 20);
+  CHECK(run(src, "go", {1}) == 88);
+  CHECK(!build("float x; float y = x | 1;").ok);  // a variable is no constant
+}
+
+TEST(directive_mistakes_say_what_to_write) {
+  const struct {
+    const char* src;
+    int line;
+    const char* says;
+  } cases[] = {
+      {"#ifdef A\nfloat x;\n", 1, "never closed"},
+      {"float x;\n#endif\n", 2, "#endif without"},
+      {"#if A > 1\n#endif\n", 1, "#ifdef NAME"},
+      {"#ifdef A\n#else\n#else\n#endif\n", 3, "second #else"},
+      {"#warp 9\n", 1, "unknown directive #warp"},
+      {"#ifndef A\n#error the mod needs A\n#endif\n", 2, "#error the mod needs A"},
+      {"#include defs.qc\n", 1, "in quotes"},
+  };
+  for (const auto& c : cases) {
+    const QcResult r = build(c.src);
+    CHECK_MSG(!r.ok, std::string("compiled: ") + c.src);
+    if (r.ok || r.diagnostics.empty()) continue;
+    const QcDiagnostic& d = r.diagnostics.back();
+    CHECK_MSG(
+        d.file == "test.qc" && d.line == c.line && d.message.find(c.says) != std::string::npos,
+        diagnostic_text(d) + " (want line " + std::to_string(c.line) + ": " + c.says + ")");
+  }
 }

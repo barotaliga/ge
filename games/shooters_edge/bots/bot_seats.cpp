@@ -1,7 +1,7 @@
 // The bots in a game's seats: bot_seats.hpp's header says what they do.
 //
 // ge:summary The bots in a game's seats: fighters seated, their nav per map, their packets a frame
-// ge:keywords bot-seats sv_bots bot_seats_add bot_seats_enter bot_seats_packets
+// ge:keywords bot-seats bot_seats_add bot_seats_enter bot_seats_packets
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q2_bots_server_test.cpp
 #include "shooters_edge/bots/bot_seats.hpp"

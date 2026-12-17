@@ -24,7 +24,8 @@
 //   picture a model is painted with (Quake III's figures and things), its alpha the glow; alpha.png
 //   beside it when the picture has see-through texels of its own. The same size rule.
 // - `cached_rebake`: lightmaps/<map>.gerb, the map's light rebaked (lightmaps.hpp), when it is
-//   whole and made for a map of the same vertices.
+//   whole and made for a map of the same vertices; lightmaps/<map>.src.gerb the same light made
+//   from the sources the player sees (`sourced`: brush/light_sources.hpp, r_light_sources 2).
 // - `cached_sound`: sounds/<name> (its letter case ignored), a sound cleaned and brought to 48 kHz
 //   (sound.hpp), as the WAV the sounds' stage wrote; a game plays it in place of the pack's under
 //   s_upscale.
@@ -98,11 +99,14 @@ uint32_t cached_picture(const std::filesystem::path& dir, std::string_view name,
 uint32_t cached_skin(const std::filesystem::path& dir, std::string_view path, uint32_t w,
                      uint32_t h, assets::Image* out, assets::Image* glow = nullptr);
 
+// The ending before ".gerb" of a map's light made from the sources the player sees.
+inline constexpr const char* kSourcedRebake = ".src";
+
 // The rebaked light of map `name` (the file's stem, "e1m1" for maps/e1m1.bsp) made for a map of
 // `vertices` vertices; false (and `out` untouched) when the cache has none, it does not read, or it
-// was made for another map.
+// was made for another map. `sourced`: the light made from the sources the player sees.
 bool cached_rebake(const std::filesystem::path& dir, std::string_view name, size_t vertices,
-                   brush::Rebaked* out);
+                   brush::Rebaked* out, bool sourced = false);
 
 // The enhanced copy of sound `name` (its path under the game's sounds folder,
 // "weapons/rocket1i.wav" under Quake's `sound/`) as WAV bytes into `*wav`; false (and

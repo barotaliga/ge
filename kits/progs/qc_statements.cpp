@@ -233,7 +233,13 @@ void Compiler::statement() {
       return;
     }
     const Val v = expression();
-    if (base(fn_return) == kTypeVoid) fail("this function returns void: write return;");
+    if (base(fn_return) == kTypeVoid) {
+      // `return f();` where f returns nothing: the call, then a plain return.
+      if (base(v.type) != kTypeVoid) fail("this function returns void: write return;");
+      emit(kOpReturn, 0, 0, 0);
+      expect(";", "after the return");
+      return;
+    }
     check_assign(fn_return, v.type, "the return value");
     emit(kOpReturn, rv(v), 0, 0);
     expect(";", "after the return value");
@@ -262,7 +268,7 @@ void Compiler::finish_function(int sym) {
   f.first_statement = static_cast<int32_t>(prog.statements.size());
   f.parm_start = start;
   f.locals = block_words;
-  f.file = file_name;
+  f.file = fn_file_name;
   for (const Pending& p : code) {
     prog.statements.push_back({p.op, place(p.a), place(p.b), place(p.c)});
     prog.lines.push_back(p.line);
